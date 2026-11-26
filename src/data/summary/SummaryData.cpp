@@ -1,5 +1,6 @@
 #include "data/summary/SummaryData.h"
 
+#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
 #include <zlib.h>
@@ -49,12 +50,8 @@ string uppercase(string value) {
     return value;
 }
 
-double median(vector<double> values) {
-    if (values.empty()) return 0.0;
-    std::stable_sort(values.begin(), values.end());
-    size_t size = values.size();
-    if (size % 2) return values[(size - 1) / 2];
-    return (values[size / 2] + values[size / 2 - 1]) / 2.0;
+double median(const vector<double> &values) {
+    return values.empty() ? 0.0 : CommFunc::median(values);
 }
 
 vector<string> read_snp_metafile(const string &filename, map<string, int> &gws_snp_name_map, double thresh) {

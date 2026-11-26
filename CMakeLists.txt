@@ -183,6 +183,7 @@ target_link_libraries(relationshipio logger zlib)
 target_link_libraries(matrixoperations logger)
 target_link_libraries(erm expressiondata relationshipio)
 target_link_libraries(ecojo expressiondata matrixoperations statlib)
+target_link_libraries(summarydata commfunc logger)
 
 add_executable(gcta64 ${MAIN_SOURCE})
 
