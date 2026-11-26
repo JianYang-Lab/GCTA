@@ -505,22 +505,17 @@ double StatFunc::pchisq(double x, double df) {
 }
 
 double StatFunc::qchisq(double q, double df) {
-    if (q < 0) return -9;
-    else if (q >= 1) return 0;
+    if(std::isnan(q) || q <= 0) return -9;
+    if(q >= 1) return 0;
+    if(df == 1) return StatLib::qchisqd1(q);
 
     double x;
     double p = 1 - q;
-    int st = 0; // error variable
-    int w = 2; // function variable
-    double bnd = 1; // boundary function
-
-    // NCP is set to 0
+    int st = 0;
+    int w = 2;
+    double bnd = 1;
     cdfchi(&w, &p, &q, &x, &df, &st, &bnd);
-
-    // Check status
-    if (st != 0) return -9;
-
-    // Return p-value
+    if(st != 0) return -9;
     return x;
 }
 

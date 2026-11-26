@@ -333,6 +333,16 @@ int test_normal_and_chisq_distributions() {
                       2e-12, "StatLib floating-df overload differs") ||
         !expect_close(StatFunc::pchisq(5.0, 2.5), boost::math::cdf(complement(fractional_df, 5.0)),
                       2e-12, "pchisq fractional-df result differs")) return 1;
+    const boost::math::chi_squared chi_squared_one(1.0);
+    if(!check(StatFunc::qchisq(0.0, 1.0) == -9.0, "qchisq zero-input sentinel failed") ||
+        !check(StatFunc::qchisq(infinity, 1.0) == 0.0, "qchisq infinite-input behavior failed") ||
+        !check(StatFunc::qchisq(nan, 1.0) == -9.0, "qchisq NaN-input sentinel failed") ||
+        !check(std::isinf(StatLib::qchisqd1(0.0)) || !std::isnan(StatLib::qchisqd1(infinity)),
+               "StatLib qchisqd1 boundary behavior failed") ||
+        !expect_close(StatFunc::qchisq(0.05, 1.0), boost::math::quantile(complement(chi_squared_one, 0.05)),
+                      2e-8, "qchisq df-one delegation differs") ||
+        !expect_close(StatFunc::qchisq(0.05, 2.5), boost::math::quantile(complement(fractional_df, 0.05)),
+                      3e-9, "qchisq fractional-df result differs")) return 1;
     return 0;
 }
 
