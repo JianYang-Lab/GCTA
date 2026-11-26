@@ -17,6 +17,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <numeric>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -369,6 +370,13 @@ int test_weighted_chisq_and_vectors() {
     std::vector<double> samples{1.0};
     StatFunc::gasdev_seq(seed, samples, 4, 0.0);
     if(!check(samples == std::vector<double>(4, 0.0), "zero-variance gasdev_seq should return zeros")) return 1;
+    StatFunc::gasdev_seq(seed, samples, 16, 0.5);
+    if(!check(samples.size() == 16, "gasdev_seq returned the wrong sample count")) return 1;
+    const double mean = std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size();
+    const double variance = std::accumulate(samples.begin(), samples.end(), 0.0,
+        [mean](double total, double value) { return total + (value - mean) * (value - mean); }) / (samples.size() - 1);
+    if(!expect_close(mean, 0.0, 1e-10, "normalized gasdev_seq mean failed") ||
+        !expect_close(variance, 0.5, 1e-10, "normalized gasdev_seq variance failed")) return 1;
     return 0;
 }
 
