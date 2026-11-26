@@ -275,19 +275,17 @@
     },
     "--burden": {
       "scope": "M1",
-      "status": "excluded",
-      "tests": [],
-      "evidence": "excluded",
-      "details": "Attempted cli.v2_flags.burden: model loads and genes are processed, but burden output declares START/END columns and writes a different field count. Requires an output-format/statistical decision before it can be characterized safely.",
+      "status": "covered",
+      "tests": [
+        "analysis.burden"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Binary burden scenarios verify the exact output schema, causal/null genes, variant compaction, empty-gene omission, joint/non-joint models, and 1/4-thread agreement. The known linear burden initialization defect is not characterized as valid behavior.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "v2"
-      ],
-      "exclusion": {
-        "attempted": "v2_flags.run_burden with --load-model, --set-list, --burden",
-        "required": "Agreement on burden output schema and an independent statistic oracle."
-      }
+      ]
     },
     "--c-inf": {
       "scope": "M1",
@@ -4090,19 +4088,17 @@
     },
     "--set-list": {
       "scope": "M1",
-      "status": "excluded",
-      "tests": [],
-      "evidence": "excluded",
-      "details": "Exercised only through the blocked burden path (cli.v2_flags.burden). Requires the same burden output-schema decision plus a stable gene-list/result oracle.",
+      "status": "covered",
+      "tests": [
+        "analysis.burden"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Binary burden scenarios use a deterministic gene list to verify causal, null, compacted, and empty regions with exact output and 1/4-thread agreement.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "v2"
-      ],
-      "exclusion": {
-        "attempted": "v2_flags.run_burden with a deterministic gene list",
-        "required": "Burden output schema decision and a passing region-test assertion."
-      }
+      ]
     },
     "--simu-causal-loci": {
       "scope": "M2",
