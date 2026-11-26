@@ -80,7 +80,7 @@ For GCC line and branch coverage, install `gcovr` and run:
 tests/run_coverage.sh
 ```
 
-The script uses `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. Set `MIN_LINE_COVERAGE=90` to enforce the line-coverage target. `GCOVR`, `GCOV`, `JOBS`, and `MKL_DIR` can be set when the defaults are not appropriate.
+The script uses `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. It requires at least 90% line coverage by default; set `MIN_LINE_COVERAGE` to override the threshold. `GCOVR`, `GCOV`, `JOBS`, and `MKL_DIR` can be set when the defaults are not appropriate.
 
 #### Install
 

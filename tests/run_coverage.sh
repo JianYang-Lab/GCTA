@@ -7,7 +7,7 @@ BUILD="${1:-${ROOT}/build/Coverage}"
 JOBS="${JOBS:-4}"
 GCOVR="${GCOVR:-gcovr}"
 GCOV="${GCOV:-gcov}"
-MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-0}"
+MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-90}"
 CMAKE_ARGS=()
 if [[ -n "${MKL_DIR:-}" ]]; then
     CMAKE_ARGS+=("-DMKL_DIR=${MKL_DIR}")
