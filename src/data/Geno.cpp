@@ -1172,11 +1172,13 @@ void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
         dec_data = curbuf;
     }
 
-    uint32_t n_sample = *(uint32_t *)dec_data;
+    uint32_t n_sample;
+    std::memcpy(&n_sample, dec_data, sizeof(n_sample));
     if(n_sample != rawCountSamples[fileIndex]){
         LOGGER.e(0, "inconsistent number of individuals in " + error_promp);
     }
-    uint16_t num_alleles = *(uint16_t *)(dec_data + 4);
+    uint16_t num_alleles;
+    std::memcpy(&num_alleles, dec_data + 4, sizeof(num_alleles));
     if(num_alleles != 2){
         LOGGER.e(0, "multi-allelic SNPs detected in " + error_promp);
     }
@@ -1860,11 +1862,13 @@ void Geno::bgen2bed(const vector<uint32_t> &raw_marker_index){
             LOGGER.e(0, "decompressing genotype data error in " + to_string(raw_index) + "th SNP."); 
         }
 
-        uint32_t n_sample = *(uint32_t *)dec_data;
+        uint32_t n_sample;
+        std::memcpy(&n_sample, dec_data, sizeof(n_sample));
         if(n_sample != num_raw_sample){
             LOGGER.e(0, "inconsistent number of samples in " + to_string(raw_index) + "th SNP." );
         }
-        uint16_t num_alleles = *(uint16_t *)(dec_data + 4);
+        uint16_t num_alleles;
+        std::memcpy(&num_alleles, dec_data + 4, sizeof(num_alleles));
         if(num_alleles != 2){
             LOGGER.e(0, "multi-allelic SNPs detected likely because the bgen file is malformed.");
         }
