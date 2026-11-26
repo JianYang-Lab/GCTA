@@ -1027,6 +1027,50 @@ def write_eigen_files(work, sample_count):
     return prefix
 
 
+def run_pc_adjust(gcta, work, name, prefix, pcs, target, covariate, threads=1):
+    case = Path(work) / name
+    case.mkdir(parents=True, exist_ok=True)
+    file_list = case / "pcadjust.txt"
+    file_list.write_text(f"{target.resolve()}\n{covariate.resolve()}\n", encoding="utf-8")
+    return run_legacy(
+        gcta,
+        case,
+        "pcadj",
+        ["--bfile", prefix, "--gwas-adj-pc", file_list, "--gwas-adj-pc-wind", 10000, "--pc-loading", pcs],
+        threads,
+        "PC1, bxy =",
+    )
+
+
+def assert_pc_adjust_output(output, statistics, retained_indices=None):
+    if retained_indices is None:
+        retained_indices = range(len(statistics))
+    rows = read_table(path_with(output, ".pcadj.cma"))
+    assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bzx"]
+    assert len(rows) == len(retained_indices) + 1
+    changed = False
+    for index, row in zip(retained_indices, rows[1:]):
+        assert row[:3] == [f"rs{index}", "A", "G"]
+        assert_close(float(row[3]), statistics[index]["freq"], "PC-adjust frequency")
+        assert_close(float(row[4]), statistics[index]["beta"], "PC-adjust original beta")
+        assert_close(float(row[5]), statistics[index]["se"], "PC-adjust original SE")
+        assert_close(float(row[6]), statistics[index]["p"], "PC-adjust original p")
+        assert all(math.isfinite(float(row[column])) for column in (7, 8, 9))
+        assert float(row[7]) > 0.0
+        changed |= not math.isclose(float(row[8]), statistics[index]["beta"], rel_tol=1e-4, abs_tol=1e-6)
+    assert changed
+
+
+def write_reversed_summary(source, destination, snp_index):
+    lines = source.read_text(encoding="utf-8").splitlines()
+    fields = lines[snp_index + 1].split()
+    fields[1], fields[2] = fields[2], fields[1]
+    fields[3] = f"{1.0 - float(fields[3]):.17g}"
+    fields[4] = f"{-float(fields[4]):.17g}"
+    lines[snp_index + 1] = " ".join(fields)
+    destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def scenario_gwas_adj_pc(gcta, work):
     prefix, _, meta, statistics = make_summary_fixture(work)
     pcs = write_eigen_files(work, 48)
@@ -1044,33 +1088,71 @@ def scenario_gwas_adj_pc(gcta, work):
         ),
         encoding="utf-8",
     )
-    file_list = Path(work) / "pcadjust.txt"
-    file_list.write_text(f"{meta}\n{covariate}\n", encoding="utf-8")
-    outputs = []
+    summary_inputs = {"text": (meta, covariate)}
+    compressed = []
+    for source in (meta, covariate):
+        destination = Path(f"{source}.gz")
+        with gzip.open(destination, "wb") as stream:
+            stream.write(source.read_bytes())
+        compressed.append(destination)
+    summary_inputs["gzip"] = tuple(compressed)
+
+    outputs = {}
+    for input_format, (target, covariate_summary) in summary_inputs.items():
+        for threads in (1, 4):
+            output = run_pc_adjust(
+                gcta, work, f"{input_format}/threads_{threads}", prefix, pcs, target, covariate_summary, threads
+            )
+            assert_pc_adjust_output(output, statistics)
+            outputs[(input_format, threads)] = output
     for threads in (1, 4):
-        output = run_legacy(
+        text_output = path_with(outputs[("text", threads)], ".pcadj.cma").read_bytes()
+        gzip_output = path_with(outputs[("gzip", threads)], ".pcadj.cma").read_bytes()
+        assert text_output == gzip_output
+    compare_suffixes(outputs[("text", 1)], outputs[("text", 4)], (".pcadj.cma",))
+    compare_suffixes(outputs[("gzip", 1)], outputs[("gzip", 4)], (".pcadj.cma",))
+
+    # Terminal-SNP filtering is independent of the legacy non-compacted output-indexing defect.
+    bad_index = len(statistics) - 1
+    bad_snp = f"rs{bad_index}"
+    dirty_cases = (
+        ("missing-b", 4, "NA", False),
+        ("missing-se", 5, ".", True),
+        ("missing-p", 6, "NAN", False),
+        ("missing-n", 7, "NA", True),
+        ("tiny-se", 5, "1e-7", False),
+    )
+    for name, column, value, edit_covariate in dirty_cases:
+        source = covariate if edit_covariate else meta
+        dirty = Path(work) / f"{name}.ma"
+        lines = source.read_text(encoding="utf-8").splitlines()
+        fields = lines[bad_index + 1].split()
+        fields[column] = value
+        lines[bad_index + 1] = " ".join(fields)
+        dirty.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        output = run_pc_adjust(
             gcta,
-            Path(work) / f"threads_{threads}",
-            "pcadj",
-            ["--bfile", prefix, "--gwas-adj-pc", file_list, "--gwas-adj-pc-wind", 10000, "--pc-loading", pcs],
-            threads,
-            "PC1, bxy =",
+            work,
+            name,
+            prefix,
+            pcs,
+            meta if edit_covariate else dirty,
+            dirty if edit_covariate else covariate,
         )
-        rows = read_table(path_with(output, ".pcadj.cma"))
-        assert len(rows) == len(statistics) + 1
-        changed = False
-        for index, row in enumerate(rows[1:]):
-            assert row[0] == f"rs{index}"
-            assert_close(float(row[3]), statistics[index]["freq"], "PC-adjust frequency")
-            assert_close(float(row[4]), statistics[index]["beta"], "PC-adjust original beta")
-            assert_close(float(row[5]), statistics[index]["se"], "PC-adjust original SE")
-            assert_close(float(row[6]), statistics[index]["p"], "PC-adjust original p")
-            assert math.isfinite(float(row[7]))
-            assert math.isfinite(float(row[8])) and math.isfinite(float(row[9]))
-            changed |= not math.isclose(float(row[8]), statistics[index]["beta"], rel_tol=1e-4, abs_tol=1e-6)
-        assert changed
-        outputs.append(output)
-    compare_suffixes(outputs[0], outputs[1], (".pcadj.cma",))
+        assert path_with(output, ".badsnps").read_text(encoding="utf-8") == f"{bad_snp}\n"
+        assert_pc_adjust_output(output, statistics, range(bad_index))
+
+    reversed_target = Path(work) / "reversed-target.ma"
+    reversed_covariate = Path(work) / "reversed-covariate.ma"
+    write_reversed_summary(meta, reversed_target, 5)
+    write_reversed_summary(covariate, reversed_covariate, 6)
+    reversed_output = run_pc_adjust(
+        gcta, work, "reversed-alleles", prefix, pcs, reversed_target, reversed_covariate
+    )
+    assert not path_with(reversed_output, ".badsnps").exists()
+    assert path_with(reversed_output, ".pcadj.cma").read_bytes() == path_with(
+        outputs[("text", 1)], ".pcadj.cma"
+    ).read_bytes()
 
 
 def scenario_pc_loading(gcta, work):
