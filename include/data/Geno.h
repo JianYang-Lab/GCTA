@@ -25,7 +25,6 @@
 
 #include "infra/AsyncBuffer.hpp"
 #include "infra/Logger.h"
-#include "infra/tables.h"
 
 #include <functional>
 #include <map>
@@ -64,11 +63,8 @@ public:
     Geno(Pheno* pheno, Marker* marker);
     ~Geno();
     void loop_64block(const vector<uint32_t>& raw_marker_index, vector<function<void (uint64_t *buf, int num_marker)>> callbacks = vector<function<void (uint64_t *buf, int num_marker)>>(), bool showLog = true);
-    void freq(uint8_t *buf, int num_marker);
-    void freq2(uint8_t *buf, int num_marker);
     void freq64(uint64_t *buf, int num_marker);
     void save_bed(uint64_t *buf, int num_marker);
-    void sum_geno(uint64_t *buf, int num_marker);
     void sum_geno_x(uint64_t *buf, int num_marker);
     void closeOut();
     void init_keep();
@@ -107,7 +103,6 @@ private:
     Marker* marker;
     FILE* hOut = NULL;
     int64_t num_byte_per_marker;
-    int last_byte_NA_sample;
     int64_t num_byte_buffer;
     int num_blocks;
     int num_finished_markers = 0;
@@ -115,14 +110,8 @@ private:
     bool bFreqFiltered = false;
     AsyncBuffer<uint8_t>* asyncBuffer = NULL;
 
-    GBitCountTable g_table;
     vector<double> AFA1;
-    
-    //vector<uint32_t> countA1A1;
-    //vector<uint32_t> countA1A2;
-    //vector<uint32_t> countA2A2;
     vector<uint32_t> countMarkers;
-    //vector<double> RDev;
     uint32_t total_markers;
 
     

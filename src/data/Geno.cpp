@@ -195,7 +195,6 @@ Geno::Geno(Pheno* pheno, Marker* marker) {
     num_raw_sample = pheno->count_raw();
     num_byte_per_marker = (num_raw_sample + 3) / 4;
     num_byte_buffer = num_byte_per_marker * Constants::NUM_MARKER_READ;
-    last_byte_NA_sample = (4 - (num_raw_sample % 4)) % 4;
 
     string alleleFileName = "";
     if(options.find("update_freq_file") != options.end()){
@@ -320,28 +319,16 @@ bool Geno::filterMAF(){
         }
 
         vector<double> AFA1o = AFA1;
-        //vector<uint32_t> countA1A1o = countA1A1;
-        //vector<uint32_t> countA1A2o = countA1A2;
-        //vector<uint32_t> countA2A2o = countA2A2;
         vector<uint32_t> countMarkerso = countMarkers;
-        //vector<double> RDevo = RDev;
 
         AFA1.resize(extract_index.size());
-        //countA1A1.resize(extract_index.size());
-        //countA1A2.resize(extract_index.size());
-        //countA2A2.resize(extract_index.size());
         countMarkers.resize(extract_index.size());
-        //RDev.resize(extract_index.size());
 
         #pragma omp parallel for
         for(uint32_t index = 0; index < extract_index.size(); index++){
             uint32_t cur_index = extract_index[index];
             AFA1[index] = AFA1o[cur_index];
-            //countA1A1[index] = countA1A1[cur_index];
-            //countA1A2[index] = countA1A2[cur_index];
-            //countA2A2[index] = countA2A2[cur_index];
             countMarkers[index] = countMarkerso[cur_index];
-            //RDev[index] = RDevo[cur_index];
         }
 
         marker->keep_extracted_index(extract_index);
@@ -363,11 +350,7 @@ bool Geno::filterMAF(){
 
 void Geno::init_AF(string alleleFileName) {
     AFA1.clear();
-    //countA1A2.clear();
-    //countA1A1.clear();
-    //countA2A2.clear();
     countMarkers.clear();
-    //RDev.clear();
     if(!alleleFileName.empty()){
         LOGGER.i(0, "Reading frequencies from [" + alleleFileName + "]...");
         vector<int> field_return = {2};
@@ -405,7 +388,6 @@ void Geno::init_AF(string alleleFileName) {
 
         marker->keep_extracted_index(extract_index);
         vector<double> AFA1o = AFA1;
-        //vector<uint32_t> countMarkerso = countMarkers;
 
         AFA1.resize(extract_index.size());
         countMarkers.resize(extract_index.size());
@@ -414,7 +396,6 @@ void Geno::init_AF(string alleleFileName) {
         for(uint32_t index = 0; index < extract_index.size(); index++){
             uint32_t cur_index = extract_index[index];
             AFA1[index] = AFA1o[cur_index];
-           // countMarkers[index] = countMarkerso[cur_index];
         }
         if(filterByMaf)LOGGER << "  " << extract_index.size() << " SNPs remain after MAF filtering." << std::endl;
         bHasPreAF = true;
@@ -1419,129 +1400,6 @@ void Geno::closeGFiles(){
 }
 
 
-/*
-void Geno::freq(uint8_t *buf, int num_marker){
-    if(num_marker_freq >= marker->count_extract()) return;
-    for(int cur_marker_index = 0; cur_marker_index < num_marker; ++cur_marker_index){
-        uint32_t curA1A1 = 0, curA1A2 = 0, curA2A2 = 0;
-        uint64_t *pbuf = (uint64_t *) (buf + cur_marker_index * num_byte_per_marker);
-        for(auto &index : pheno->keep_block_index){
-            uint64_t geno_temp = *(pbuf + index);
-            if(pheno->mask_add_items[index]){
-                geno_temp = (geno_temp & pheno->mask_items[index]) + pheno->mask_add_items[index];
-            }
-            vector<uint16_t> genos = {(uint16_t)(geno_temp), (uint16_t)(geno_temp >> 16), 
-                                       (uint16_t)(geno_temp >> 32), (uint16_t)(geno_temp >> 48)};
-            g_table.set_count(genos, curA1A1, curA1A2, curA2A2); 
-
-            int raw_index_marker = num_marker_freq + cur_marker_index;
-            countA1A1[raw_index_marker] = curA1A1;
-            countA1A2[raw_index_marker] = curA1A2;
-            countA2A2[raw_index_marker] = curA2A2;
-            AFA1[raw_index_marker] = (2.0 * curA1A1 + curA1A2) / (2.0 * (curA1A1 + curA1A2 + curA2A2));
-        }
-    }
-    num_marker_freq += num_marker;
-}
-*/
-
-/*
-void Geno::freq(uint8_t *buf, int num_marker) {
-    if(num_marker_freq >= marker->count_extract()) return;
-    //pheno->mask_geno_keep(buf, num_marker);
-    int cur_num_marker_read = num_marker;
-    static bool isLastTrunkSingle = (num_byte_per_marker % 2 != 0);
-    static int num_trunk_per_marker = num_byte_per_marker / 2 + isLastTrunkSingle;
-    uint16_t *p_buf;
-    uint16_t *trunk_buf;      
-    uint32_t curA1A1, curA1A2, curA2A2;
-    int raw_index_marker;
-    for(int cur_marker_index = 0; cur_marker_index < cur_num_marker_read; ++cur_marker_index){
-        //It will cause problems when memory in critical stage.
-        //However, other part of this program will also goes wrong in this situation.
-        p_buf = (uint16_t *) (buf + cur_marker_index * num_byte_per_marker);
-        trunk_buf = p_buf;
-        curA1A1 = 0;
-        curA1A2 = 0;
-        curA2A2 = 0;
-        for(int cur_trunk = 0; cur_trunk < num_trunk_per_marker - 1; ++cur_trunk){
-            curA1A1 += g_table.get(*trunk_buf, 0);
-            curA1A2 += g_table.get(*trunk_buf, 1);
-            curA2A2 += g_table.get(*trunk_buf, 2);
-            trunk_buf++;
-        }
-
-        uint16_t last_trunk = *trunk_buf;
-        if(isLastTrunkSingle){
-            last_trunk = last_trunk & 255;
-            curA1A1 += (g_table.get(last_trunk, 0) - 4 - last_byte_NA_sample);
-        }else{
-            curA1A1 += (g_table.get(last_trunk, 0) - last_byte_NA_sample); 
-        }
-
-        curA1A2 += g_table.get(last_trunk, 1);
-        curA2A2 += g_table.get(last_trunk, 2);
-
-        raw_index_marker = num_marker_freq + cur_marker_index;
-        
-
-        countA1A1[raw_index_marker] = curA1A1;
-        countA1A2[raw_index_marker] = curA1A2;
-        countA2A2[raw_index_marker] = curA2A2;
-        AFA1[raw_index_marker] = (2.0 * curA1A1 + curA1A2) / (2.0 * (curA1A1 + curA1A2 + curA2A2));
-    }
-    num_marker_freq += num_marker;
-}
-
-void Geno::freq2(uint8_t *buf, int num_marker) {
-    //pheno->mask_geno_keep(buf, num_marker);
-    const static uint64_t MASK = 6148914691236517205UL; 
-    static int pheno_count = pheno->count_keep();
-    static int num_trunk = num_byte_per_marker / 8;
-    static int remain_bit = (num_byte_per_marker % 8) * 8;
-    static int move_bit = 64 - remain_bit;
-
-    if(num_marker_freq >= marker->count_extract()) return;
-
-    int cur_num_marker_read = num_marker;
-    
-    #pragma omp parallel for schedule(dynamic) 
-    for(int cur_marker_index = 0; cur_marker_index < cur_num_marker_read; ++cur_marker_index){
-        uint32_t curA1A1, curA1A2, curA2A2;
-        uint32_t even_ct = 0, odd_ct = 0, both_ct = 0;
-        uint64_t *p_buf = (uint64_t *) (buf + cur_marker_index * num_byte_per_marker);
-        int index = 0;
-        for(; index < num_trunk ; index++){
-            uint64_t g_buf = p_buf[index];
-            uint64_t g_buf_h = MASK & (g_buf >> 1);
-            odd_ct += popcount(g_buf & MASK);
-            even_ct += popcount(g_buf_h);
-            both_ct += popcount(g_buf & g_buf_h);
-        }
-        if(remain_bit){
-            uint64_t g_buf = p_buf[index];
-            g_buf = (g_buf << move_bit) >> move_bit;
-            uint64_t g_buf_h = MASK & (g_buf >> 1);
-            odd_ct += popcount(g_buf & MASK);
-            even_ct += popcount(g_buf_h);
-            both_ct += popcount(g_buf & g_buf_h);
-        }
-
-        curA1A1 = pheno_count + both_ct - even_ct - odd_ct;
-        curA1A2 = even_ct - both_ct;
-        curA2A2 = both_ct;
-
-        int raw_index_marker = num_marker_freq + cur_marker_index;
-
-        countA1A1[raw_index_marker] = curA1A1;
-        countA1A2[raw_index_marker] = curA1A2;
-        countA2A2[raw_index_marker] = curA2A2;
-        AFA1[raw_index_marker] = (2.0 * curA1A1 + curA1A2) / (2.0 * (curA1A1 + curA1A2 + curA2A2));
-    }
-    num_marker_freq += num_marker;
-}
-*/
-
 void Geno::sum_geno_x(uint64_t *buf, int num_marker) {
     if(!osOut.is_open()){
         osOut.open((options["out"] + ".sum").c_str());
@@ -1643,7 +1501,6 @@ void Geno::freq64_x(uint64_t *buf, int num_marker) {
             cur_af = 1.0 - cur_af;
         }
         AFA1[raw_index_marker] = cur_af;
-        //RDev[raw_index_marker] = 2.0 * cur_af * (1.0 - cur_af);
         countMarkers[raw_index_marker] = cur_total_markers;
     }
     num_marker_freq += num_marker;
@@ -1951,16 +1808,12 @@ void Geno::freq64(uint64_t *buf, int num_marker) {
 
         int raw_index_marker = num_marker_freq + cur_marker_index;
 
-        //countA1A1[raw_index_marker] = curA1A1;
-        //countA1A2[raw_index_marker] = curA1A2;
-        //countA2A2[raw_index_marker] = curA2A2;
         uint32_t cur_total_markers = (total_markers - 2 * (odd_ct - both_ct));
         double cur_af = 1.0*(even_ct + both_ct) / cur_total_markers;
         if(!marker->isEffecRev(raw_index_marker)){
             cur_af = 1.0 - cur_af;
         }
         AFA1[raw_index_marker] = cur_af;
-        //RDev[raw_index_marker] = 2.0 * cur_af * (1.0 - cur_af);
         countMarkers[raw_index_marker] = cur_total_markers;
     }
     num_marker_freq += num_marker;
@@ -2281,7 +2134,6 @@ void Geno::makeMarkerX(uint64_t *buf, int cur_marker, double *w_buf, bool center
     if(std){
         double dev = mu * (1.0 - af);
         rdev = (dev < 1.0e-50) ? 0 : sqrt(1.0 / dev);
-        //use RDev
     }
 
     double g1_lookup[4];
