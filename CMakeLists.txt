@@ -42,7 +42,7 @@ if(GCTA_COVERAGE)
     if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         message(FATAL_ERROR "GCTA_COVERAGE currently requires GCC")
     endif()
-    add_compile_options(--coverage -fprofile-abs-path -O0 -g)
+    add_compile_options(--coverage -fprofile-abs-path -O1 -g)
     add_link_options(--coverage)
 endif()
 # Dependency projects share BUILD_TESTING; keep their test suites disabled.
