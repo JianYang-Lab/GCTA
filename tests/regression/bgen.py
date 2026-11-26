@@ -1,10 +1,35 @@
+import ctypes
+import ctypes.util
 import sqlite3
 import struct
 from pathlib import Path
 import zlib
 
 
-def write_bgen(prefix, genotypes, chromosomes=None, sample_indices=None):
+def compress_zstd(payload):
+    library_name = ctypes.util.find_library("zstd")
+    if library_name is None:
+        raise RuntimeError("zstd is unavailable")
+    library = ctypes.CDLL(library_name)
+    library.ZSTD_compressBound.argtypes = [ctypes.c_size_t]
+    library.ZSTD_compressBound.restype = ctypes.c_size_t
+    library.ZSTD_compress.argtypes = [
+        ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+    ]
+    library.ZSTD_compress.restype = ctypes.c_size_t
+    library.ZSTD_isError.argtypes = [ctypes.c_size_t]
+    library.ZSTD_isError.restype = ctypes.c_uint
+    library.ZSTD_getErrorName.argtypes = [ctypes.c_size_t]
+    library.ZSTD_getErrorName.restype = ctypes.c_char_p
+    destination = ctypes.create_string_buffer(library.ZSTD_compressBound(len(payload)))
+    size = library.ZSTD_compress(destination, len(destination), payload, len(payload), 3)
+    if library.ZSTD_isError(size):
+        message = library.ZSTD_getErrorName(size).decode("utf-8")
+        raise RuntimeError(f"zstd compression failed: {message}")
+    return destination.raw[:size]
+
+
+def write_bgen(prefix, genotypes, chromosomes=None, sample_indices=None, compression="zlib"):
     prefix = Path(prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
     marker_count = len(genotypes)
@@ -13,6 +38,9 @@ def write_bgen(prefix, genotypes, chromosomes=None, sample_indices=None):
         chromosomes = [1] * marker_count
     assert all(len(marker) == sample_count for marker in genotypes)
     assert len(chromosomes) == marker_count
+    compression_codes = {"none": 0, "zlib": 1, "zstd": 2}
+    assert compression in compression_codes
+    compression_code = compression_codes[compression]
 
     variants = []
     bgen_path = prefix.with_suffix(".bgen")
@@ -20,7 +48,7 @@ def write_bgen(prefix, genotypes, chromosomes=None, sample_indices=None):
         stream.write(struct.pack("<I", 20))
         stream.write(struct.pack("<III", 20, marker_count, sample_count))
         stream.write(b"bgen")
-        stream.write(struct.pack("<I", 1 | (2 << 2)))
+        stream.write(struct.pack("<I", compression_code | (2 << 2)))
         for marker_index, marker in enumerate(genotypes):
             variant_start = stream.tell()
             rsid = f"rs{marker_index}".encode()
@@ -46,9 +74,13 @@ def write_bgen(prefix, genotypes, chromosomes=None, sample_indices=None):
                     probabilities.extend({0: (0, 0), 1: (0, 255), 2: (255, 0)}[genotype])
             payload = struct.pack("<I H B B", sample_count, 2, 2, 2)
             payload += ploidy + b"\x00\x08" + probabilities
-            compressed = zlib.compress(payload)
-            stream.write(struct.pack("<II", len(compressed) + 4, len(payload)))
-            stream.write(compressed)
+            if compression == "none":
+                stream.write(struct.pack("<I", len(payload)))
+                stream.write(payload)
+            else:
+                compressed = zlib.compress(payload) if compression == "zlib" else compress_zstd(payload)
+                stream.write(struct.pack("<II", len(compressed) + 4, len(payload)))
+                stream.write(compressed)
             variants.append((
                 chromosome.decode(), 1000 + marker_index, rsid.decode(), "A", "G",
                 variant_start, stream.tell() - variant_start, 2,
