@@ -18,6 +18,7 @@
 #include "infra/cpu.h"
 
 #include "analysis/FastFAM.h"
+#include "analysis/SPA.h"
 #include "analysis/StatLib.h"
 
 #include "data/Covar.h"
@@ -80,245 +81,11 @@ struct MDLHeader{
 
 using std::to_string;
 using Eigen::Matrix;
-using Eigen::ArrayXd;
 
 map<string, string> FastFAM::options;
 map<string, double> FastFAM::options_d;
 vector<string> FastFAM::processFunctions;
 
-
-struct K1Res{
-    double root;
-    int nIter;
-    bool bConverge;
-};
-
-class SPA{
-private:
-    double q, qinv;
-    double gPos, gNeg;
-    static ArrayXd mu;
-    static int nSample;
-    ArrayXd mu1muG;
-    ArrayXd geno;
-    bool bFast;
-    ArrayXd muNZ;
-    ArrayXd mu1muNZG;
-    ArrayXd gNZ;
-    double NAmu;
-    double NAsigma;
-
-    double K1adj(double t1, double q){
-        //ArrayXd temp1 = mu1 * (-geno * t1).exp() + mu;
-        //ArrayXd temp2 = mu * geno;
-        if(bFast){
-            double temp2dtemp1 = ((muNZ * gNZ)/((1.0 - muNZ) * (-gNZ * t1).exp() + muNZ)).sum();
-            return temp2dtemp1 + NAmu + NAsigma * t1 - q;
-        }else{
-            return ((mu * geno)/((1.0 - mu) * (-geno * t1).exp() + mu)).sum() - q;
-        }
-    }
-
-    double K2(double t1){
-        if(bFast){
-            static thread_local ArrayXd genot1exp, div21;
-            genot1exp.resize(gNZ.size());
-            div21.resize(gNZ.size());
-            genot1exp = (-gNZ * t1).exp();
-            div21 = (mu1muNZG * genot1exp) / ((1.0 - muNZ) * genot1exp + muNZ).square();
-            return ((!div21.isNaN()).select(div21, 0)).sum() + NAsigma;
-        }else{
-            static thread_local ArrayXd genot1exp, div21;
-            genot1exp.resize(geno.size());
-            div21.resize(geno.size());
-            genot1exp = (-geno * t1).exp();
-            div21 = (mu1muG * genot1exp) / ((1.0 - mu) * genot1exp + mu).square();
-            return ((!div21.isNaN()).select(div21, 0)).sum();
-        }
-    }
-
-    double Korg(double t1){
-        return (1.0 - mu + mu * (geno * t1).exp()).log().sum();
-    }
-
-    struct KS{ double k1; double k2;};
-
-    inline void KorgK2(double t1, KS *ks){
-        if(bFast){
-            static thread_local ArrayXd genot1exp, div21;
-            genot1exp.resize(gNZ.size());
-            div21.resize(gNZ.size());
-            genot1exp = (-gNZ * t1).exp();
-            div21 = (mu1muNZG * genot1exp) / ((1.0 - muNZ) * genot1exp + muNZ).square();
-            ks->k2 = ((!div21.isNaN()).select(div21, 0)).sum() + NAsigma;
-            ks->k1 = (1.0 - muNZ + muNZ / genot1exp).log().sum() + NAmu * t1 + 0.5 * NAsigma * t1 * t1;
-        }else{
-            static thread_local ArrayXd genot1exp, div21;
-            genot1exp.resize(geno.size());
-            div21.resize(geno.size());
-            genot1exp = (-geno * t1).exp();
-            div21 = (mu1muG * genot1exp) / ((1.0 - mu) * genot1exp + mu).square();
-            ks->k2 = ((!div21.isNaN()).select(div21, 0)).sum();
-            ks->k1 = (1.0 - mu + mu / genot1exp).log().sum();
-        }
-    }
-
-    double getSaddleProb(double zeta, double q){
-        KS ks;
-        KorgK2(zeta, &ks);
-        //double k1 = Korg(zeta);
-        //double k2 = K2(zeta);
-        double k1 = ks.k1;
-        double k2 = ks.k2;
-        double pval = 0;
-        if(std::isfinite(k1) && std::isfinite(k2)){
-            double temp1 = zeta * q - k1;
-            double w = sgn(zeta) * std::sqrt(2.0) * std::sqrt(temp1);
-            double wi = 1.0 / w;
-            double v = zeta * std::sqrt(k2);
-            double z_test = w + wi * std::log(v * wi); 
-            if(z_test > 0){
-                pval = StatLib::pnorm(z_test, false);
-            }else{
-                pval = StatLib::pnorm(z_test, true);
-            }
-        }
-        return(pval);
-    }
-
-    K1Res getRootK1(double init, double q, double thresh=0.0001220703, int maxIter=1000){
-        K1Res res;
-        if(q >= gPos || q <= gNeg){
-            res.root = std::numeric_limits<double>::infinity();
-            res.nIter = 0;
-            res.bConverge = true;
-            return(res);
-        }else{
-            double t1 = init;
-            double K1eval = K1adj(t1, q);
-            double prevJump = std::numeric_limits<double>::infinity();
-            int nIter = 1;
-            while(true){
-                double K2eval = K2(t1);
-                double tnew = t1 - K1eval / K2eval;
-                if(!std::isfinite(tnew)){
-                    res.bConverge = false;
-                    break;
-                }
-                if(std::abs(tnew - t1) <= thresh){
-                    res.bConverge = true;
-                    break;
-                }
-                if(nIter == maxIter){
-                    res.bConverge = false;
-                    break;
-                }
-                double newK1 = K1adj(tnew, q);
-                if(sgn(K1eval) != sgn(newK1)){
-                    double absTnewT1 = std::abs(tnew - t1);
-                    if(absTnewT1 > prevJump - thresh){
-                        tnew = t1 + sgn(newK1 - K1eval) * prevJump * 0.5;
-                        newK1 = K1adj(tnew, q);
-                        prevJump = prevJump * 0.5;
-                    }else{
-                        prevJump = absTnewT1;
-                    }
-                }
-                nIter++;
-                t1 = tnew;
-                K1eval = newK1;
-            }
-            res.root = t1;
-            res.nIter = nIter;
-            /*
-               if(!res.bConverge){
-               printVector(K1evals, "K1eval");
-               printVector(prevJumps, "prevJump");
-               printVector(K2evals, "K2eval");
-               printVector(newK1s, "newK1");
-               printVector(tnews, "tnew");
-            //output the tempory
-            }
-            */
-            return(res);
-        }
-    }
-
-public:
-    static void setMu(VectorXd mu){
-        SPA::mu = mu.array();
-        //SPA::mu1 = 1.0 - SPA::mu;
-        //SPA::mu1mu = SPA::mu1 * SPA::mu;
-        SPA::nSample = mu.size();
-    }
-
-    SPA(double q, double qinv, const Ref<const VectorXd> &rgen, const vector<uint32_t> &index){
-        this->q = q;
-        this->qinv = qinv;
-        //new (&geno) Map<VectorXd>(xp, nSample);
-        this->geno = rgen.array();
-        //LOGGER << "geno address: " << static_cast<void *>(geno.data()) << std::endl;
-        //LOGGER << "orig address: " << static_cast<void *>(rgen.data()) << std::endl;
-        //LOGGER.e(0, "debug");
-        //double gPos = (geno.array()>0).select(geno, 0).sum();
-        //double gNeg = (geno.array()<0).select(geno, 0).sum();
-        gPos = 0;
-        gNeg = 0;
-        for(int i = 0; i < nSample; i++){
-            double tgeno = geno[i];
-            if(tgeno > 0){
-                gPos+=tgeno;
-            }else{
-                gNeg+=tgeno;
-            }
-        }
-
-        mu1muG = mu * (1.0 - mu) * geno.square();
-
-        int nNZ = index.size();
-        bFast = false;
-        if((double)nNZ / nSample < 0.5){
-            bFast = true;
-            muNZ.resize(nNZ);
-            mu1muNZG.resize(nNZ);
-            gNZ.resize(nNZ);
-            int curIndex = 0;
-            for(int i=0; i < nNZ; i++){
-                int tempIndex = index[i];
-                muNZ[curIndex] = mu[tempIndex];
-                mu1muNZG[curIndex] = mu1muG[tempIndex];
-                gNZ[curIndex] = geno[tempIndex];
-                curIndex++;
-            }
-
-            NAmu = (qinv + q) * 0.5 - (gNZ * muNZ).sum();
-            NAsigma = mu1muG.sum() - mu1muNZG.sum();
-
-        }
-    }
-
-    void saddleProb(SPARes *res){
-        K1Res k1Res = getRootK1(0, q);
-        K1Res k2Res = getRootK1(0, qinv);
-        if(k1Res.bConverge && k2Res.bConverge){
-            double p1 = getSaddleProb(k1Res.root, q);
-            double p2 = getSaddleProb(k2Res.root, qinv);
-            res->p_adj = std::abs(p1) + std::abs(p2);
-            res->bConverge = true;
-        }else{
-            res->p_adj = std::numeric_limits<double>::quiet_NaN();
-            res->bConverge = false;
-        }
-
-        if(res->p_adj != 0 && res->p / res->p_adj > 1000){
-            res->p_adj = res->p;
-            res->bConverge = false;
-        }
-    }
-
-};
-ArrayXd SPA::mu;
-int SPA::nSample = 0;
 
 void FastFAM::loadBinModel(){
         LOGGER << "Loading saved GLM model file prefixed with [" << options["model_file"] << "]..." << std::endl;
@@ -4049,7 +3816,7 @@ void FastFAM::processFAMreg(){
             if(!bPreciseCovar) conditionCovarBinReg(GW1);
             double q = GW1.dot(phenoVec);
             double qinv = q - res.score - res.score;
-            SPA spa(q, qinv, GW1, index0);
+            SPA spa(mu, q, qinv, GW1, index0);
             spa.saddleProb(&res);
         }
 
@@ -4498,7 +4265,7 @@ bool FastFAM::binGridREML(const SpMat& fam, Ref<VectorXd> est_a, int maxIter, do
 void FastFAM::initVar(){
     numi_indi = num_indi;
     phenoVecMu = phenoVec - mu;
-    SPA::setMu(mu);
+
     dWp = mu.array() * (-mu.array() + 1);
 
     if(spaCutOff < 0.1){
@@ -4884,7 +4651,7 @@ void FastFAM::calculate_spa(uintptr_t *genobuf, const vector<uint32_t> &markerIn
 
             double q = xvec.dot(phenoVec);
             double qinv = q - res.score - res.score;
-            SPA spa(q, qinv, xvec, index0);
+            SPA spa(mu, q, qinv, xvec, index0);
             spa.saddleProb(&res);
 
             Tscore[i] = (float)res.score;
@@ -4951,7 +4718,7 @@ void FastFAM::calculate_spa_marker(uintptr_t *genobuf, const vector<uint32_t> &m
 
             double q = xvec.dot(phenoVec);
             double qinv = q - res.score - res.score;
-            SPA spa(q, qinv, xvec, index0);
+            SPA spa(mu, q, qinv, xvec, index0);
             spa.saddleProb(&res);
         }
 

@@ -19,6 +19,8 @@
 #ifndef GCTA2_FASTFAM_H
 #define GCTA2_FASTFAM_H
 
+#include "analysis/SPA.h"
+
 #include "infra/cpu.h"
 
 #include <Eigen/Dense>
@@ -51,13 +53,6 @@ class Geno;
 class Marker;
 class Pheno;
 
-// SPA
-struct SPARes {
-    double p_adj;
-    double p;
-    double score;
-    bool bConverge;
-};
 
 class FastFAM {
 public:
@@ -229,8 +224,7 @@ private:
     //void conditionCovarRegBin(Eigen::Ref<VectorXd> pheno);
     bool binGridREML(const SpMat& fam, Ref<VectorXd> est_a, int maxIter, double threshold);
     double binLogL(double cur_tao, const SpMat& fam, const SpMat& W, const Ref<VectorXd> Y, const Ref<MatrixXd> X);
-    SPARes saddleProb(double q, double var, const Ref<VectorXd> geno, double cutOff);
-    SPARes saddleProbSP();
+
     void output_res_spa(const vector<uint8_t> &isValids, const vector<uint32_t> markerIndex);
     float *Tscore = NULL;
     float *Tse = NULL;

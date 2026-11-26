@@ -13,6 +13,7 @@ legacy/                    v1 implementation and fallback option parser
 
 Current module groups include:
 
+- `analysis/SPA`: self-contained saddlepoint approximation with caller-supplied means.
 - `data/io`: BGEN variant metadata, compressed payload, and per-sample dosage decoding.
 - `data/expression` and `analysis/expression`: expression input, ERM, and eCOJO.
 - `data/summary` and `analysis/mr`: summary statistics, reference genotypes, GSMR, and mtCOJO.
