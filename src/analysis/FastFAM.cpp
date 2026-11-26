@@ -93,14 +93,6 @@ struct K1Res{
     bool bConverge;
 };
 
-void printVector(const vector<double> &v, string label){
-    LOGGER << label << ": ";
-    for(int i = 0; i < v.size(); i++){
-        LOGGER << v[i] << " ";
-    }
-    LOGGER << std::endl;
-}
-
 class SPA{
 private:
     double q, qinv;
@@ -1341,14 +1333,6 @@ void FastFAM::makeIH(MatrixXd &X){
     H = lu.solve(X.transpose()); 
 }
 
-
-void FastFAM::conditionCovarReg(VectorXd &y, VectorXd &condPheno){
-    if(covarFlag){
-        condPheno.noalias() = H * y;
-    }else{
-        condPheno = y;
-    }
-}
 
 void FastFAM::conditionCovarBinReg(Eigen::Ref<VectorXd> y){
     double *Hy = new double[num_indi];
@@ -4150,11 +4134,6 @@ double varVector(const Ref<VectorXd> vec){
     VectorXd vec_mean = vec.array() - vec.mean();
     return(vec_mean.dot(vec_mean) / (vec.size() - 1));
 }
-
-bool checkNAN(const MatrixXd &mat){
-    return (!mat.array().isFinite()).any();
-}
-
 
 double FastFAM::binLogL(double cur_tao, const SpMat& fam, const SpMat& W, const Ref<VectorXd> Y, const Ref<MatrixXd> X){
     SpMat V = W + cur_tao * fam;

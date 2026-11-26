@@ -94,7 +94,6 @@ public:
     double spREML_2df(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig, const double rho, double &logLikelihood);
 
     void conditionCovarReg(Eigen::Ref<VectorXd> pheno);
-    void conditionCovarReg(VectorXd &pheno, VectorXd &condPheno);
     void conditionCovarBinReg(Eigen::Ref<VectorXd> y);
 
     
