@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import random
 import struct
+from statistics import median
 
 from gcta_runner import (
     assert_floats_close,
@@ -17,6 +18,7 @@ from gcta_runner import (
 )
 from plink import synthetic_markers, write_plink
 from synthetic import family_markers, write_family_phenotypes
+from test_errors import expect_error
 from test_grm_x import MARKERS as X_MARKERS
 from test_grm_x import SEXES as X_SEXES
 from test_grm_x import expected_grm as expected_special_grm
@@ -366,8 +368,24 @@ def assert_gz_grm(output, stem, expected_values, expected_counts):
 def scenario_make_grm_formats(gcta, work):
     prefix, markers = make_basic_fixture(work)
     expected, counts = expected_legacy_grm(markers, 0)
+    f3_expected = list(expected)
+    for sample in range(len(markers[0])):
+        diagonal = 0.0
+        for marker in markers:
+            observed = [value for value in marker if value is not None]
+            mu = sum(observed) / len(observed)
+            variance = mu * (1.0 - 0.5 * mu)
+            if variance > 1e-50 and marker[sample] is not None:
+                diagonal += (marker[sample] - mu) * (marker[sample] - 1.0) / variance
+        f3_expected[sample * (sample + 1) // 2 + sample] = diagonal / len(markers)
+    variants = (
+        ("--make-grm-bin", expected),
+        ("--make-grm-v1", expected),
+        ("--make-grm-gz", expected),
+        ("--make-grm-f3", f3_expected),
+    )
     outputs = {}
-    for option in ("--make-grm-bin", "--make-grm-gz"):
+    for option, reference in variants:
         for threads in (1, 4):
             output = run_legacy(
                 gcta,
@@ -377,16 +395,19 @@ def scenario_make_grm_formats(gcta, work):
                 threads,
                 "Calculating the genetic relationship matrix",
             )
-            if option.endswith("bin"):
-                assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected, output)
-                assert_floats_close(read_floats(output.with_suffix(".grm.N.bin")), counts, output)
+            if option.endswith("gz"):
+                assert_gz_grm(output, "", reference, counts)
             else:
-                assert_gz_grm(output, "", expected, counts)
+                assert_floats_close(read_floats(output.with_suffix(".grm.bin")), reference, output)
+                assert_floats_close(read_floats(output.with_suffix(".grm.N.bin")), counts, output)
             outputs[(option, threads)] = output
-        if option.endswith("bin"):
-            assert_grm_equal(outputs[(option, 1)], outputs[(option, 4)])
+        if option.endswith("gz"):
+            assert_gzip_tables_close(
+                path_with(outputs[(option, 1)], ".grm.gz"), path_with(outputs[(option, 4)], ".grm.gz")
+            )
         else:
-            assert_gzip_tables_close(path_with(outputs[(option, 1)], ".grm.gz"), path_with(outputs[(option, 4)], ".grm.gz"))
+            assert_grm_equal(outputs[(option, 1)], outputs[(option, 4)])
+    assert_grm_equal(outputs[("--make-grm-bin", 1)], outputs[("--make-grm-v1", 1)])
 
 
 def make_x_fixture(work, chromosome):
@@ -564,7 +585,7 @@ def scenario_ld(gcta, work):
     prefix = Path(work) / "input" / "ld"
     write_plink(prefix, markers)
     target = Path(work) / "input" / "target.txt"
-    target.write_text("rs5\n", encoding="utf-8")
+    target.write_text("rs5\nmissing\n", encoding="utf-8")
     outputs = []
     expected_snps = ["rs1", "rs4", "rs7", "rs10", "rs13", "rs16"]
     expected_r = correlation(markers[5], markers[1])
@@ -577,6 +598,8 @@ def scenario_ld(gcta, work):
             threads,
             "Estimating LD structure",
         )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "2 target SNPs are read" in log and "1 of which exist in the data" in log
         summary = read_table(path_with(output, ".rsq.ld"))
         assert len(summary) == 2
         assert summary[1][0] == "rs5" and summary[1][6] == "6"
@@ -588,6 +611,68 @@ def scenario_ld(gcta, work):
             assert_close(float(value), expected_r, "signed LD correlation")
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".rsq.ld", ".r.ld", ".snp.ld"))
+
+    window_prefix = Path(work) / "window_input" / "ld"
+    write_plink(window_prefix, markers)
+    window_prefix.with_suffix(".bim").write_text(
+        "".join(f"1 rs{index} 0 {1000 + 2000 * index} A G\n" for index in range(len(markers))),
+        encoding="utf-8",
+    )
+    for window in (1, 2):
+        window_outputs = []
+        for threads in (1, 4):
+            output = run_legacy(
+                gcta,
+                Path(work) / f"window_{window}" / f"threads_{threads}",
+                "ld",
+                ["--bfile", window_prefix, "--ld", target, "--ld-wind", window, "--ld-sig", 2.0],
+                threads,
+                "Estimating LD structure",
+            )
+            expected_indices = [] if window == 1 else [4, 6]
+            expected_correlations = [correlation(markers[5], markers[index]) for index in expected_indices]
+            summary = read_table(path_with(output, ".rsq.ld"))
+            assert len(summary) == 2
+            if expected_indices:
+                assert summary[1][1:7] == ["0.5", "2000", "2000", "rs4", "rs6", "2"]
+                expected_rsq = [value * value for value in expected_correlations]
+                for column, reference in ((7, sum(expected_rsq) / 2), (8, sum(expected_rsq) / 2), (9, max(expected_rsq))):
+                    assert_close(float(summary[1][column]), reference, f"LD window {window} summary")
+                assert summary[1][10] == "rs4"
+            else:
+                assert summary[1] == ["rs5", "0.5", "0", "0", "NA", "NA", "0", "0", "0", "0", "NA"]
+            snp_rows = read_table(path_with(output, ".snp.ld"))
+            r_rows = read_table(path_with(output, ".r.ld"))
+            assert snp_rows[0] == ([f"rs{index}" for index in expected_indices] if expected_indices else ["NA"])
+            assert len(r_rows) == 1 and len(r_rows[0]) == max(1, len(expected_indices))
+            for observed, reference in zip(r_rows[0], expected_correlations or [0.0]):
+                assert_close(float(observed), reference, f"LD window {window} correlation")
+            window_outputs.append(output)
+        compare_suffixes(window_outputs[0], window_outputs[1], (".rsq.ld", ".r.ld", ".snp.ld"))
+
+    pruning_markers = [
+        [0, 2, 1, 0, 1, 1, 0, 2],
+        [0, 2, 2, 1, 1, 2, 1, 2],
+        [1, 0, 1, 2, 1, 1, 2, 0],
+    ]
+    pruning_rsq = [[correlation(first, second) ** 2 for second in pruning_markers] for first in pruning_markers]
+    assert pruning_rsq[0][1] > 0.5 and pruning_rsq[0][2] > 0.5 and pruning_rsq[1][2] < 0.5
+    pruning_prefix = Path(work) / "pruning_input" / "ld"
+    write_plink(pruning_prefix, pruning_markers)
+    pruning_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "pruning" / f"threads_{threads}",
+            "prune",
+            ["--bfile", pruning_prefix, "--ld-pruning", 0.5, "--ld-wind", 1000],
+            threads,
+            "Pruning SNPs for LD",
+        )
+        assert output.with_suffix(".prune.in").read_text(encoding="utf-8") == "rs1\nrs2\n\n"
+        assert "After LD-pruning, 2 SNPs remain." in output.with_suffix(".log").read_text(encoding="utf-8")
+        pruning_outputs.append(output)
+    assert pruning_outputs[0].with_suffix(".prune.in").read_bytes() == pruning_outputs[1].with_suffix(".prune.in").read_bytes()
 
 
 def scenario_ld_file(gcta, work):
@@ -874,31 +959,127 @@ def scenario_cojo_select(gcta, work):
         compare_suffixes(outputs[0], outputs[1], (".jma.cojo", ".ldr.cojo"))
 
 
+def expected_conditional(markers, statistics, given_index):
+    sample_count = len(markers[0])
+    variances = []
+    for stat in statistics:
+        h = 2.0 * stat["freq"] * (1.0 - stat["freq"])
+        variances.append(
+            h * sample_count * stat["se"] ** 2
+            + h * stat["beta"] ** 2 * sample_count / (sample_count - 1.0)
+        )
+    phenotypic_variance = median(variances)
+    msx = [2.0 * stat["freq"] * (1.0 - stat["freq"]) for stat in statistics]
+    nd = [
+        (phenotypic_variance - msx[index] * stat["beta"] ** 2) / (msx[index] * stat["se"] ** 2) + 1.0
+        for index, stat in enumerate(statistics)
+    ]
+    centered = []
+    msx_b = []
+    for marker in markers:
+        mu = sum(marker) / sample_count
+        values = [value - mu for value in marker]
+        centered.append(values)
+        msx_b.append(sum(value * value for value in values) / sample_count)
+    expected = {}
+    for index, stat in enumerate(statistics):
+        if index == given_index:
+            continue
+        covariance = sum(
+            first * second for first, second in zip(centered[index], centered[given_index])
+        ) / sample_count
+        z = (
+            covariance
+            * min(nd[index], nd[given_index])
+            * math.sqrt(msx[index] * msx[given_index] / (msx_b[index] * msx_b[given_index]))
+        )
+        b2 = msx[index] * nd[index]
+        beta = stat["beta"] - z * statistics[given_index]["beta"] / b2
+        se = math.sqrt(phenotypic_variance / b2)
+        expected[index] = (nd[index], beta, se, normal_pvalue(beta / se))
+    return expected
+
+
+def assert_conditional_output(output, statistics, expected, threshold=None):
+    expected_indices = [
+        index for index, values in expected.items() if threshold is None or values[3] < threshold
+    ]
+    rows = read_table(path_with(output, ".cma.cojo"))
+    assert rows[0] == [
+        "Chr", "SNP", "bp", "refA", "freq", "b", "se", "p", "n", "freq_geno", "bC", "bC_se", "pC"
+    ]
+    assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in expected_indices]
+    for row, index in zip(rows[1:], expected_indices):
+        stat = statistics[index]
+        assert row[:4] == ["1", f"rs{index}", str(1000 + index), "A"]
+        for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
+            assert_close(float(row[column]), stat[key], f"conditional marginal {index}")
+        assert_close(float(row[8]), expected[index][0], f"conditional effective N {index}")
+        assert_close(float(row[9]), stat["freq"], f"conditional genotype frequency {index}")
+        for column, reference in zip((10, 11, 12), expected[index][1:]):
+            assert_close(float(row[column]), reference, f"conditional statistic {index}")
+
+
 def scenario_cojo_cond(gcta, work):
-    prefix, _, meta, statistics = make_summary_fixture(work)
+    prefix, markers, meta, statistics = make_summary_fixture(work)
     given = Path(work) / "given.txt"
     given.write_text("rs1\n", encoding="utf-8")
-    outputs = []
-    for threads in (1, 4):
-        output = run_legacy(
-            gcta,
-            Path(work) / f"threads_{threads}",
-            "conditional",
-            ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", given],
-            threads,
-            "Performing single-SNP association analysis conditional",
-        )
-        given_rows = read_table(path_with(output, ".given.cojo"))
-        assert len(given_rows) == 2 and given_rows[1][1] == "rs1"
-        for column, key in ((5, "beta"), (6, "se"), (7, "p")):
-            assert_close(float(given_rows[1][column]), statistics[1][key], "given COJO statistic")
-        rows = read_table(path_with(output, ".cma.cojo"))
-        assert len(rows) == len(statistics)
-        assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in range(len(statistics)) if index != 1]
-        for row in rows[1:]:
-            assert all(math.isfinite(float(row[column])) for column in (10, 11, 12))
-        outputs.append(output)
-    compare_suffixes(outputs[0], outputs[1], (".given.cojo", ".cma.cojo"))
+    expected = expected_conditional(markers, statistics, 1)
+    for name, extra, threshold in (("all", [], None), ("restricted", ["--restrict-output-pC", 0.05], 0.05)):
+        outputs = []
+        for threads in (1, 4):
+            output = run_legacy(
+                gcta,
+                Path(work) / name / f"threads_{threads}",
+                "conditional",
+                ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", given, *extra],
+                threads,
+                "Performing single-SNP association analysis conditional",
+            )
+            given_rows = read_table(path_with(output, ".given.cojo"))
+            assert given_rows[0] == ["Chr", "SNP", "bp", "refA", "freq", "b", "se", "p"]
+            assert len(given_rows) == 2 and given_rows[1][1] == "rs1"
+            for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
+                assert_close(float(given_rows[1][column]), statistics[1][key], "given COJO statistic")
+            assert_conditional_output(output, statistics, expected, threshold)
+            outputs.append(output)
+        compare_suffixes(outputs[0], outputs[1], (".given.cojo", ".cma.cojo"))
+
+    weak = Path(work) / "weak.ma"
+    weak.write_text(
+        "SNP A1 A2 freq b se p N\n"
+        + "".join(
+            f"rs{index} A G {stat['freq']:.17g} {0.2 * stat['se']:.17g} {stat['se']:.17g} "
+            f"0.9 {len(markers[0])}\n"
+            for index, stat in enumerate(statistics)
+        ),
+        encoding="utf-8",
+    )
+    no_signal = run_legacy(
+        gcta,
+        Path(work) / "no_signal",
+        "cojo",
+        ["--bfile", prefix, "--cojo-file", weak, "--cojo-slct", "--cojo-p", 0.05],
+        1,
+        "Performing stepwise model selection",
+    )
+    assert "No SNPs have been selected." in no_signal.with_suffix(".log").read_text(encoding="utf-8")
+    assert not any(path_with(no_signal, suffix).exists() for suffix in (".jma.cojo", ".ldr.cojo", ".cma.cojo"))
+
+    unmatched = Path(work) / "unmatched.txt"
+    unmatched.write_text("notPresent\n", encoding="utf-8")
+    error_work = Path(work) / "errors"
+    expect_error(
+        gcta,
+        error_work,
+        "unmatched_conditional",
+        [
+            "--bfile", prefix.resolve(), "--cojo-file", meta.resolve(), "--cojo-cond", unmatched.resolve(),
+            "--out", (error_work / "unmatched").resolve(),
+        ],
+    )
+    console = (error_work / "unmatched_conditional.console").read_text(encoding="utf-8")
+    assert "none of the given SNPs can be matched to the genotype and summary data." in console
 
 
 def scenario_cojo_sblup(gcta, work):
@@ -928,14 +1109,20 @@ def scenario_cojo_sblup(gcta, work):
 
 def write_snp_sets(work):
     sets = Path(work) / "sets.txt"
-    sets.write_text("SET1 rs1 rs2 rs3 END\nSET2 rs4 rs5 END\n", encoding="utf-8")
+    sets.write_text(
+        "SET1 rs1 rs2 rs2 rs3 rsMissing END\n"
+        "SET2 rs4 rs5 END\n"
+        "SINGLE rs9 END\n"
+        "EMPTY rsMissing END\n",
+        encoding="utf-8",
+    )
     return sets
 
 
 def scenario_fastbat_set(gcta, work):
-    prefix, _, meta, statistics = make_summary_fixture(work)
+    prefix, markers, meta, statistics = make_summary_fixture(work)
     sets = write_snp_sets(work)
-    groups = (("SET1", (1, 2, 3)), ("SET2", (4, 5)))
+    groups = (("SET1", (1, 2, 3)), ("SET2", (4, 5)), ("SINGLE", (9,)))
     outputs = []
     for threads in (1, 4):
         output = run_legacy(
@@ -947,23 +1134,62 @@ def scenario_fastbat_set(gcta, work):
             "Running fastBAT analysis",
         )
         rows = read_table(path_with(output, ".fastbat"))
-        assert len(rows) == 3
+        assert rows[0] == ["Set", "No.SNPs", "Chisq(Obs)", "Pvalue", "TopSNP.Pvalue", "TopSNP"]
+        assert len(rows) == len(groups) + 1
         for row, (name, indices) in zip(rows[1:], groups):
             assert row[0] == name and row[1] == str(len(indices))
             assert_close(float(row[2]), sum(statistics[index]["chisq"] for index in indices), "fastBAT chisq")
             best = min(indices, key=lambda index: statistics[index]["p"])
             assert_close(float(row[4]), statistics[best]["p"], "fastBAT top p")
             assert row[5] == f"rs{best}"
-            assert 0.0 < float(row[3]) < 1.0
+            if len(indices) == 1:
+                assert_close(float(row[3]), statistics[indices[0]]["p"], "fastBAT singleton p")
+            else:
+                assert 0.0 < float(row[3]) < 1.0
         assert path_with(output, ".snpset").read_text(encoding="utf-8") == (
             "SET1\nrs1\nrs2\nrs3\nEND\n\nSET2\nrs4\nrs5\nEND\n\n"
         )
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".fastbat", ".snpset"))
 
+    pair = (9, 10)
+    pair_rsq = correlation(markers[pair[0]], markers[pair[1]]) ** 2
+    assert pair_rsq > 0.1
+    pair_sets = Path(work) / "pruned_set.txt"
+    pair_sets.write_text("PRUNED rs9 rs10 END\n", encoding="utf-8")
+    pruned_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "pruned" / f"threads_{threads}",
+            "fastbat",
+            [
+                "--bfile", prefix, "--fastBAT", meta, "--fastBAT-set-list", pair_sets,
+                "--fastBAT-write-snpset", "--fastBAT-ld-cutoff", 0.1,
+            ],
+            threads,
+            "Running fastBAT analysis",
+        )
+        rows = read_table(path_with(output, ".fastbat"))
+        assert len(rows) == 2 and rows[1][0] == "PRUNED"
+        assert rows[1][1] == "1"
+        assert_close(float(rows[1][2]), statistics[9]["chisq"], "pruned fastBAT chisq")
+        assert 0.0 < float(rows[1][3]) < 1.0
+        assert_close(float(rows[1][4]), statistics[10]["p"], "pruned fastBAT top p")
+        assert rows[1][5] == "rs10"
+        assert path_with(output, ".snpset").read_text(encoding="utf-8") == "PRUNED\nrs9\nEND\n\n"
+        pruned_outputs.append(output)
+    compare_suffixes(pruned_outputs[0], pruned_outputs[1], (".fastbat", ".snpset"))
+
 
 def scenario_fastbat_seg(gcta, work):
     prefix, _, meta, statistics = make_summary_fixture(work)
+    positions = [1000 + 20000 * (index // 3) + index % 3 for index in range(len(statistics))]
+    prefix.with_suffix(".bim").write_text(
+        "".join(f"1 rs{index} 0 {positions[index]} A G\n" for index in range(len(statistics))),
+        encoding="utf-8",
+    )
+    groups = tuple(tuple(range(start, start + 3)) for start in range(0, len(statistics), 3))
     outputs = []
     for threads in (1, 4):
         output = run_legacy(
@@ -975,33 +1201,68 @@ def scenario_fastbat_seg(gcta, work):
             "Running fastBAT analysis at genomic segments",
         )
         rows = read_table(path_with(output, ".seg.fastbat"))
-        assert len(rows) == 2
-        assert rows[1][:4] == ["1", "1000", "1011", str(len(statistics))]
-        assert_close(float(rows[1][4]), sum(stat["chisq"] for stat in statistics), "segment chisq")
-        best = min(range(len(statistics)), key=lambda index: statistics[index]["p"])
-        assert_close(float(rows[1][6]), statistics[best]["p"], "segment top p")
-        assert rows[1][7] == f"rs{best}"
-        assert 0.0 < float(rows[1][5]) < 1.0
+        assert rows[0] == ["Chr", "Start", "End", "No.SNPs", "Chisq(Obs)", "Pvalue", "TopSNP.Pvalue", "TopSNP"]
+        assert len(rows) == len(groups) + 1
+        expected_snpsets = []
+        for segment, (row, indices) in enumerate(zip(rows[1:], groups)):
+            assert row[:4] == [
+                "1", str(positions[indices[0]]), str(positions[indices[-1]]), str(len(indices))
+            ]
+            assert_close(float(row[4]), sum(statistics[index]["chisq"] for index in indices), "segment chisq")
+            best = min(indices, key=lambda index: statistics[index]["p"])
+            assert_close(float(row[6]), statistics[best]["p"], "segment top p")
+            assert row[7] == f"rs{best}"
+            assert 0.0 < float(row[5]) < 1.0
+            expected_snpsets.append(
+                f"SEG{segment}:{positions[indices[0]]}-{positions[indices[-1]]}\n"
+                + "".join(f"rs{index}\n" for index in indices)
+                + "END\n\n"
+            )
+        assert path_with(output, ".seg.snpset").read_text(encoding="utf-8") == "".join(expected_snpsets)
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".seg.fastbat", ".seg.snpset"))
 
 
+def assert_mbat_singleton(row, stat):
+    chisq = stat["chisq"] / 0.9999997
+    p_mbat = normal_pvalue(math.sqrt(chisq))
+    cct = 0.5 * (
+        math.tan((0.5 - p_mbat) * math.pi) + math.tan((0.5 - stat["p"]) * math.pi)
+    )
+    combined = 0.5 - math.atan(cct) / math.pi
+    assert row[4] == "1"
+    assert_close(float(row[5]), chisq, "mBAT singleton chisq")
+    assert_close(float(row[6]), combined, "mBAT singleton combined p")
+    assert_close(float(row[7]), p_mbat, "mBAT singleton p")
+    assert_close(float(row[8]), stat["chisq"], "mBAT singleton fastBAT chisq")
+    assert_close(float(row[9]), stat["p"], "mBAT singleton fastBAT p")
+
+
 def scenario_mbat_set(gcta, work):
-    prefix, _, meta, statistics = make_summary_fixture(work)
+    prefix, markers, meta, statistics = make_summary_fixture(work)
     sets = write_snp_sets(work)
-    groups = (("SET1", (1, 2, 3)), ("SET2", (4, 5)))
-    outputs = []
+    groups = (("SET1", (1, 2, 3)), ("SET2", (4, 5)), ("SINGLE", (9,)))
+    outputs = {}
+    compact_outputs = {}
     for threads in (1, 4):
+        common = [
+            "--bfile", prefix, "--mBAT-combo", meta, "--mBAT-set-list", sets, "--mBAT-write-snpset",
+            "--mBAT-svd-gamma", 0.9, "--mBAT-wind", 50,
+        ]
         output = run_legacy(
             gcta,
             Path(work) / f"threads_{threads}",
             "mbat",
-            ["--bfile", prefix, "--mBAT-combo", meta, "--mBAT-set-list", sets, "--mBAT-write-snpset", "--mBAT-svd-gamma", 0.9, "--mBAT-wind", 50, "--mBAT-print-all-p"],
+            [*common, "--mBAT-print-all-p"],
             threads,
             "Running mBAT-combo analysis",
         )
         rows = read_table(path_with(output, ".set.assoc.mbat"))
-        assert len(rows) == 3
+        assert rows[0] == [
+            "Set", "No.SNPs", "TopSNP", "TopSNP_Pvalue", "No.Eigenvalues", "Chisq_mBAT",
+            "P_mBATcombo", "P_mBAT", "Chisq_fastBAT", "P_fastBAT",
+        ]
+        assert len(rows) == len(groups) + 1
         for row, (name, indices) in zip(rows[1:], groups):
             assert row[0] == name and row[1] == str(len(indices))
             best = min(indices, key=lambda index: statistics[index]["p"])
@@ -1009,8 +1270,67 @@ def scenario_mbat_set(gcta, work):
             assert_close(float(row[3]), statistics[best]["p"], "mBAT top p")
             assert 1 <= int(row[4]) <= len(indices)
             assert float(row[5]) > 0.0 and 0.0 < float(row[6]) < 1.0
-        outputs.append(output)
-    compare_suffixes(outputs[0], outputs[1], (".set.assoc.mbat", ".set.snpset.mbat"))
+            assert_close(
+                float(row[8]), sum(statistics[index]["chisq"] for index in indices), "mBAT fastBAT chisq"
+            )
+            if len(indices) == 1:
+                assert_mbat_singleton(row, statistics[indices[0]])
+            else:
+                assert 0.0 < float(row[7]) < 1.0 and 0.0 < float(row[9]) < 1.0
+        assert path_with(output, ".set.snpset.mbat").read_text(encoding="utf-8") == (
+            "SET1\nrs1\nrs2\nrs3\nEND\n\nSET2\nrs4\nrs5\nEND\n\n"
+        )
+        outputs[threads] = output
+
+        compact = run_legacy(
+            gcta,
+            Path(work) / "compact" / f"threads_{threads}",
+            "mbat",
+            common,
+            threads,
+            "Running mBAT-combo analysis",
+        )
+        compact_rows = read_table(path_with(compact, ".set.assoc.mbat"))
+        assert compact_rows[0] == [
+            "Set", "No.SNPs", "TopSNP", "TopSNP_Pvalue", "No.Eigenvalues", "Chisq_mBAT", "P_mBATcombo"
+        ]
+        assert compact_rows[1:] == [row[:7] for row in rows[1:]]
+        compact_outputs[threads] = compact
+    compare_suffixes(outputs[1], outputs[4], (".set.assoc.mbat", ".set.snpset.mbat"))
+    compare_suffixes(compact_outputs[1], compact_outputs[4], (".set.assoc.mbat", ".set.snpset.mbat"))
+
+    pair_rsq = correlation(markers[9], markers[10]) ** 2
+    assert pair_rsq > 0.1
+    pair_sets = Path(work) / "pruned_set.txt"
+    pair_sets.write_text("PRUNED rs9 rs10 END\n", encoding="utf-8")
+    pruned_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "pruned" / f"threads_{threads}",
+            "mbat",
+            [
+                "--bfile", prefix, "--mBAT-combo", meta, "--mBAT-set-list", pair_sets,
+                "--mBAT-write-snpset", "--mBAT-svd-gamma", 0.9, "--mBAT-print-all-p",
+                "--fastBAT-ld-cutoff", 0.1,
+            ],
+            threads,
+            "Running mBAT-combo analysis",
+        )
+        rows = read_table(path_with(output, ".set.assoc.mbat"))
+        assert len(rows) == 2 and rows[1][0] == "PRUNED"
+        assert rows[1][1] == "2"
+        assert rows[1][2] == "rs10"
+        assert_close(float(rows[1][3]), statistics[10]["p"], "pruned mBAT top p")
+        assert 1 <= int(rows[1][4]) <= 2
+        assert_close(float(rows[1][8]), statistics[9]["chisq"], "pruned mBAT fastBAT chisq")
+        assert 0.0 < float(rows[1][9]) < 1.0
+        assert 0.0 < float(rows[1][6]) < 1.0 and 0.0 < float(rows[1][7]) < 1.0
+        assert path_with(output, ".set.snpset.mbat").read_text(encoding="utf-8") == (
+            "PRUNED\nrs9\nrs10\nEND\n\n"
+        )
+        pruned_outputs.append(output)
+    compare_suffixes(pruned_outputs[0], pruned_outputs[1], (".set.assoc.mbat", ".set.snpset.mbat"))
 
 
 def write_eigen_files(work, sample_count):
@@ -1293,6 +1613,132 @@ def assert_hsq(path, sample_count):
     assert_close(values["V(G)"] / values["Vp"], values["V(G)/Vp"], "REML heritability")
 
 
+def invert_matrix(matrix):
+    size = len(matrix)
+    augmented = [
+        [float(value) for value in row] + [float(row_index == column) for column in range(size)]
+        for row_index, row in enumerate(matrix)
+    ]
+    for column in range(size):
+        pivot = max(range(column, size), key=lambda row: abs(augmented[row][column]))
+        assert abs(augmented[pivot][column]) > 1e-12
+        augmented[column], augmented[pivot] = augmented[pivot], augmented[column]
+        divisor = augmented[column][column]
+        augmented[column] = [value / divisor for value in augmented[column]]
+        for row in range(size):
+            if row == column:
+                continue
+            factor = augmented[row][column]
+            augmented[row] = [
+                value - factor * pivot_value
+                for value, pivot_value in zip(augmented[row], augmented[column])
+            ]
+    return [row[size:] for row in augmented]
+
+
+def expected_mlma(markers, phenotypes, covariates, indices):
+    expected = {}
+    for index in indices:
+        marker = markers[index]
+        observed = [value for value in marker if value is not None]
+        mu = sum(observed) / len(observed)
+        genotypes = [0.0 if value is None else value - mu for value in marker]
+        design = [
+            [1.0, *covariates[sample], genotypes[sample]] if covariates else [1.0, genotypes[sample]]
+            for sample in range(len(phenotypes))
+        ]
+        width = len(design[0])
+        xtx = [
+            [sum(row[first] * row[second] for row in design) for second in range(width)]
+            for first in range(width)
+        ]
+        xty = [sum(row[column] * value for row, value in zip(design, phenotypes)) for column in range(width)]
+        inverse = invert_matrix(xtx)
+        coefficients = [sum(a * b for a, b in zip(row, xty)) for row in inverse]
+        beta = coefficients[-1]
+        se = math.sqrt(inverse[-1][-1])
+        frequency = sum(observed) / (2.0 * len(observed))
+        expected[index] = (frequency, beta, se, normal_pvalue(beta / se))
+    return expected
+
+
+def assert_mlma_output(output, chromosomes, indices, expected):
+    rows = read_table(output.with_suffix(".mlma"))
+    assert rows[0] == ["Chr", "SNP", "bp", "A1", "A2", "Freq", "b", "se", "p"]
+    assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in indices]
+    for row, index in zip(rows[1:], indices):
+        assert row[:5] == [str(chromosomes[index]), f"rs{index}", str(1000 + index), "A", "G"]
+        for column, reference in zip((5, 6, 7, 8), expected[index]):
+            assert_close(float(row[column]), reference, f"MLMA rs{index}")
+
+
+def check_mlma_variants(gcta, work, grm, pheno):
+    prefix = pheno.with_suffix("")
+    markers, chromosomes = family_markers(sample_count=64, marker_count=201)
+    indices = list(range(1, 200))
+    exclude = Path(work) / "monomorphic.txt"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    exclude.write_text("rs0\nrs200\n", encoding="utf-8")
+    phenotypes = [float(line.split()[2]) for line in pheno.read_text(encoding="utf-8").splitlines()]
+    qcovar = pheno.with_suffix(".qcovar")
+    covariates = [
+        tuple(float(value) for value in line.split()[2:4])
+        for line in qcovar.read_text(encoding="utf-8").splitlines()
+    ]
+    expected = expected_mlma(markers, phenotypes, [], indices)
+    expected_covariate = expected_mlma(markers, phenotypes, covariates, indices)
+    grm_list = Path(work) / "grms.txt"
+    grm_list.write_text(f"{grm.resolve()}\n{grm.resolve()}\n", encoding="utf-8")
+    variants = (
+        ("fixed", ["--grm", grm, "--reml-fixed-var", 0, 1], expected),
+        (
+            "covariate",
+            [
+                "--grm", grm, "--qcovar", qcovar, "--mlma-no-preadj-covar",
+                "--reml-fixed-var", 0, 1,
+            ],
+            expected_covariate,
+        ),
+        ("multi-grm", ["--mgrm-bin", grm_list, "--reml-fixed-var", 0, 0, 1], expected),
+    )
+    outputs = {}
+    for name, options, reference in variants:
+        for threads in (1, 4):
+            output = run_legacy(
+                gcta,
+                Path(work) / name / f"threads_{threads}",
+                "mlma",
+                ["--bfile", prefix, "--pheno", pheno, "--mlma", "--exclude", exclude, *options],
+                threads,
+                "Running association tests",
+            )
+            assert_mlma_output(output, chromosomes, indices, reference)
+            outputs[(name, threads)] = output
+        compare_suffixes(outputs[(name, 1)], outputs[(name, 4)], (".mlma",))
+    compare_suffixes(outputs[("fixed", 1)], outputs[("multi-grm", 1)], (".mlma",))
+
+    error_work = Path(work) / "errors"
+    expect_error(
+        gcta,
+        error_work,
+        "missing_phenotype",
+        ["--bfile", prefix.resolve(), "--mlma", "--out", (error_work / "missing_phenotype").resolve()],
+    )
+    assert "no file name in --pheno." in (error_work / "missing_phenotype.console").read_text(encoding="utf-8")
+    expect_error(
+        gcta,
+        error_work,
+        "subtract_mgrm",
+        [
+            "--bfile", prefix.resolve(), "--mgrm-bin", grm_list.resolve(), "--mlma-subtract-grm", grm.resolve(),
+            "--pheno", pheno.resolve(), "--mlma", "--out", (error_work / "subtract_mgrm").resolve(),
+        ],
+    )
+    assert "the --mlma-subtract-grm option cannot be used in combination with the --mgrm option." in (
+        error_work / "subtract_mgrm.console"
+    ).read_text(encoding="utf-8")
+
+
 def scenario_reml_variants(gcta, work):
     grm, pheno = make_family_grm(gcta, work)
     for option in ("--reml-no-constrain", "--reml-wfam"):
@@ -1312,6 +1758,7 @@ def scenario_reml_variants(gcta, work):
             assert_hsq(output.with_suffix(".hsq"), 64)
             outputs.append(output)
         compare_suffixes(outputs[0], outputs[1], (".hsq",))
+    check_mlma_variants(gcta, Path(work) / "mlma", grm, pheno)
 
 
 def scenario_grm_align(gcta, work):
