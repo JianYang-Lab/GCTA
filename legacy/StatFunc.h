@@ -56,9 +56,6 @@ namespace StatFunc
     // (0, 1) uniform distribution generator
     double ran1(int &idum);
 
-    // (a, b) uniform distribution generator
-    double UniformDev(double a, double b, int &idum);
-
     // normal distribution generator
     double gasdev(int &idum);
 
@@ -67,15 +64,6 @@ namespace StatFunc
 
     // generate a sequence following normal distribution with zero average
     void gasdev_seq(int &idum, vector<double> &vec, int size, double var);
-
-    // generate a gamma random variable when alpha is larger than 1.0
-    double cheng_gamdev(int &idum, const double alpha);
-
-    // generate a random variable follow chi-square distribution
-    double chidev(int &idum, const double df);
-
-    // generate a integer between a and b
-    int RandAbs(int a, int b, int &seed);
 
     // Function for get a Chi value of right tail when given a df and prob.
     double chi_val(double df, double prob);
@@ -88,9 +76,6 @@ namespace StatFunc
 
     // Control the experimental-wise type I error by FDR method
     double ControlFDR(const vector<double> &P_Value, double alpha, bool Restrict);
-    double ControlFDR_Zou(const vector<double> &GenePValue, double FDR);
-    double ControlFDR_Storey(vector<double> &P_Value, vector<double> &Q_Value, double CrtQ, double &FDR);
-    double CalcuPi0(vector<double> &P_Value, vector<double> &Lambda);
     void spline(vector<double> &x, vector<double> &y, const double yp1, const double ypn, vector<double> &y2);
     void splint(vector<double> &xa, vector<double> &ya, vector<double> &y2a, const double x, double &y);
     vector<double> ControlFDR_BH(const vector<double> p_value);

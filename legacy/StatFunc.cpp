@@ -224,12 +224,6 @@ double StatFunc::gasdev(int &idum) {
     }
 }
 
-double StatFunc::UniformDev(double a, double b, int &idum) {
-    if (a >= b) LOGGER.e(0, "b must be larger than a. StatFunc::UniformDev");
-    if (idum > 0) idum *= -1;
-    return a + (b - a) * ran1(idum);
-}
-
 static std::random_device ran_device;
 static std::mt19937 gen(ran_device());
 static std::uniform_real_distribution<double> u_dis(0, 1);
@@ -267,51 +261,6 @@ double StatFunc::ran1(int &idum) {
     else return temp;
 }
 */
-
-double StatFunc::chidev(int &idum, const double df) {
-    if (df > 2.0) return 2.0 * cheng_gamdev(idum, df * 0.5);
-    else LOGGER.e(0, "invalid degree of freedom. StatFunc::chidev");
-    return 0;
-}
-
-double StatFunc::cheng_gamdev(int &idum, const double alpha) {
-    double u1 = 0.0, u2 = 0.0, nu = 0.0, d_buf = 0.0;
-    double beta = (alpha - 1.0);
-    while (1) {
-        u1 = StatFunc::UniformDev(0.0, 1.0, idum);
-        u2 = StatFunc::UniformDev(0.0, 1.0, idum);
-        ;
-        nu = (alpha - 1.0 / (6.0 * alpha)) * u1;
-        nu /= (beta * u2);
-        d_buf = 2.0 * (u2 - 1.0) / beta + nu + 1.0 / nu;
-        if (d_buf < 2.0) return beta * nu;
-        else {
-            d_buf = 2.0 * log(u2) / beta - log(nu) + nu;
-            if (d_buf < 1.0) return beta * nu;
-        }
-    }
-}
-
-int StatFunc::RandAbs(int a, int b, int &seed) { //a,bΪ������Ҷ˵㣬seedΪ����
-    int rand;
-    int stk = b - a + 1;
-    int stl = 2;
-    while (stl < stk) stl = stl + stl;
-    int modul = 4 * stl;
-    stk = seed;
-    int sti = 1;
-    while (sti <= 1) {
-        stk = 5 * stk;
-        stk = stk % modul;
-        stl = stk / 4 + a;
-        if (stl <= b) {
-            rand = stl;
-            sti = sti + 1;
-        }
-    }
-    seed = stk;
-    return (rand);
-}
 
 ///////// Random Number Generation Functions End ////////
 
@@ -431,88 +380,6 @@ double StatFunc::ControlFDR(const vector<double> &P_Value, double alpha, bool Re
         } else if (i == Size - 1) FDR_Threshold = -1.0;
     }
     return FDR_Threshold;
-}
-
-double StatFunc::ControlFDR_Zou(const vector<double> &GenePValue, double FDR) {
-    int i = 0, Size = GenePValue.size();
-    double PValue = 0.0;
-    vector<double> Temp(Size);
-    for (i = 0; i < Size; i++) Temp[i] = GenePValue[i];
-    sort(Temp.begin(), Temp.end());
-    for (i = 0; i < Size; i++) {
-        if (Temp[i] <= (i + 1) * FDR / Size && Temp[i + 1]>(i + 1) * FDR / Size) {
-            PValue = (i + 1) * FDR / Size;
-            break;
-        } else if (Temp[i] <= (i + 1) * FDR / Size && i == Size - 1) {
-            PValue = (i + 1) * FDR / Size;
-            break;
-        } else if (i == Size - 1) {
-            PValue = FDR;
-        }
-    }
-    return PValue;
-}
-
-double StatFunc::ControlFDR_Storey(vector<double> &P_Value, vector<double> &Q_Value, double CrtQ, double &FDR) {
-    if (P_Value.empty()) return CrtQ;
-
-    // Initialize Lambda
-    double dBuf = 0.0;
-    vector<double> Lambda;
-    for (dBuf = 0.0; dBuf < 0.9001; dBuf += 0.05) Lambda.push_back(dBuf);
-
-    // Calculate Pi0
-    stable_sort(P_Value.begin(), P_Value.end());
-    double Pi0 = CalcuPi0(P_Value, Lambda);
-
-    // Calculate q-value
-    int i = 0, m = P_Value.size();
-    double m0 = Pi0 * (double) m;
-    Q_Value.clear();
-    Q_Value.resize(m);
-    Q_Value[m - 1] = Pi0 * P_Value[m - 1];
-    for (i = m - 2; i >= 0; i--) {
-        Q_Value[i] = (m0 * P_Value[i]) / (double) (i + 1);
-        if (Q_Value[i] > Q_Value[i + 1]) Q_Value[i] = Q_Value[i + 1];
-    }
-
-    // Calculate FDR-adjusted critical p-value
-    bool Flag = false;
-    double CrtVal = 1.0;
-    for (i = 0; i < m - 1; i++) {
-        if (Q_Value[i] < CrtQ && Q_Value[i + 1] > CrtQ) {
-            CrtVal = 0.5 * (P_Value[i] + P_Value[i + 1]);
-            Flag = true;
-            break;
-        }
-    }
-    if (!Flag) CrtVal = 0.5 * (P_Value[0] + P_Value[1]);
-
-    // Estimate FDR
-    int iBuf = 0;
-    for (i = 0; i < m; i++) {
-        if (P_Value[i] < CrtVal) iBuf++;
-    }
-    FDR = (CrtVal * m0) / (double) iBuf;
-    if (FDR > 1.0) FDR = 1.0;
-
-    return CrtVal;
-}
-
-double StatFunc::CalcuPi0(vector<double> &P_Value, vector<double> &Lambda) {
-    int i = 0, j = 0, P_Size = P_Value.size(), LambdaSize = Lambda.size();
-    vector<double> Pi(LambdaSize), NewPi(LambdaSize);
-    for (i = 0; i < LambdaSize; i++) {
-        int Count = 0;
-        for (j = 0; j < P_Size; j++) {
-            if (P_Value[j] > Lambda[i]) Count++;
-        }
-        Pi[i] = Count / (P_Size * (1.0 - Lambda[i]));
-    }
-    double PrePi = 0.0;
-    spline(Lambda, Pi, 0.0, 0.0, NewPi);
-    splint(Lambda, Pi, NewPi, Lambda[LambdaSize - 1], PrePi);
-    return PrePi < 1.0 ? PrePi : 1.0;
 }
 
 void StatFunc::spline(vector<double> &x, vector<double> &y, const double yp1, const double ypn, vector<double> &y2) {
