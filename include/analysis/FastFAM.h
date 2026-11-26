@@ -21,6 +21,8 @@
 
 #include "analysis/SPA.h"
 
+#include "data/io/SparseGRM.h"
+
 #include "infra/cpu.h"
 
 #include <Eigen/Dense>
@@ -47,7 +49,6 @@ using std::map;
 using std::string;
 using std::vector;
 
-typedef SparseMatrix<double, Eigen::ColMajor, long long> SpMat;
 
 class Geno;
 class Marker;
@@ -79,7 +80,7 @@ public:
     //void output(string filename);
     //void initMarkerVars();
 
-    static void readFAM(string filename, SpMat& fam, const vector<string> &ids, vector<uint32_t> &remain_index);
+
     static double HEreg(vector<double> &Zij, vector<double> &Aij, bool &isSig);
     static double HEreg(vector<double> &Zij, vector<double> &Aij, bool &isSig, double &pvalue);
     static double HEreg(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);
