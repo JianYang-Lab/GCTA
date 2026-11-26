@@ -37,36 +37,6 @@ void gcta::init_gwas_variable(vector<vector<string>> &snp_a1, vector<vector<stri
     snp_pval.resize(nsnp, npheno); n.resize(nsnp, npheno);
 }
 
-void gcta::update_meta_snp_list(vector<string> &snplist, map<string, int> snp_id_map) {
-    int i = 0, nsnpbuf = 0;
-    vector<string> snpbuf(snplist);
-    nsnpbuf = snplist.size();
-
-    snplist.clear();
-    for(i=0; i<nsnpbuf; i++) {
-        if(snp_id_map.find(snpbuf[i]) == snp_id_map.end()) continue;
-        snplist.push_back(snpbuf[i]);
-    }
-}
-
-void gcta::update_meta_snp_map(vector<string> snplist, map<string, int> &snp_id_map, vector<string> &snp_id, vector<int> &snp_indx, bool indx_flag) {
-    int i = 0, j = 0, size = 0, nsnp = snplist.size();
-    map<string,int> snp_add_map;
-    
-    for(i=0, j=snp_id_map.size(); i<nsnp; i++) {
-        // Check duplicated SNP ID
-        snp_add_map.insert(pair<string,int>(snplist[i], i));
-        if(size==snp_add_map.size()) LOGGER.e(0, "Duplicated SNP ID found: " + snplist[i] + ".");
-        size = snp_add_map.size();
-
-        if(snp_id_map.find(snplist[i]) != snp_id_map.end()) continue;
-        snp_id_map.insert(pair<string, int>(snplist[i], j));
-        snp_id.push_back(snplist[i]);
-        if(indx_flag) snp_indx.push_back(j);
-        j++;
-    }
-}
-
 void gcta::update_meta_snp(map<string,int> &snp_name_map, vector<string> &snp_name, vector<int> &snp_remain) {
     int i = 0, nsnp = snp_remain.size();
     vector<int> snp_remain_buf;
@@ -85,23 +55,6 @@ void gcta::update_meta_snp(map<string,int> &snp_name_map, vector<string> &snp_na
     snp_name_map.clear();
     for(i=0; i<nsnp; i++) 
         snp_name_map.insert(pair<string, int>(snp_name[i], i));
-}
-
-void update_mtcojo_snp_kp(const vector<string> adjsnps, map<string,int> &snp_id_map, vector<int> &remain_snp_indx) {
-    
-    int i=0, nsnpbuf = adjsnps.size();
-    map<string,int> snp_id_map_buf(snp_id_map);
-    for(i=0; i<nsnpbuf; i++) snp_id_map_buf.erase(adjsnps[i]);
-    
-    std::map<string,int>::iterator iter;
-    for(iter=snp_id_map_buf.begin(); iter!=snp_id_map_buf.end(); iter++)
-        snp_id_map.erase(iter->first);
-    
-    nsnpbuf = snp_id_map.size();
-    remain_snp_indx.clear(); remain_snp_indx.resize(nsnpbuf);
-    for(iter=snp_id_map.begin(), i=0; iter!=snp_id_map.end(); iter++, i++) remain_snp_indx[i] = iter->second;
-    
-    stable_sort(remain_snp_indx.begin(), remain_snp_indx.end());
 }
 
 void gcta::update_mtcojo_snp_rm(vector<string> adjsnps, map<string,int> &snp_id_map, vector<int> &remain_snp_indx) {
@@ -472,47 +425,4 @@ vector<string> gcta::remove_freq_diff_snps(vector<string> meta_snp_name, vector<
             LOGGER.e(0, "there are too many SNPs that have large difference in allele frequency. Please check the GWAS summary data.");
     }
     return(afsnps);
-}
-
-vector<string> gcta::remove_mono_snps(map<string,int> snp_name_map, vector<double> ref_snpfreq, string outfile_name) {
-    int i = 0, n_raresnp = 0;
-    vector<string> afsnps;
-    map<string,int>::iterator iter;
-
-    for(iter=snp_name_map.begin(); iter!=snp_name_map.end(); iter++) {
-        double af = ref_snpfreq[iter->second]/2;
-        if(af > 0.5) af = 1.0 - af;
-        if(CommFunc::FloatEqual(af, 0.0)) afsnps.push_back(iter->first);
-        if(af < 0.01) n_raresnp++;
-    }
-
-    if(n_raresnp > 0) LOGGER.w(0,  "There are " + to_string(n_raresnp) + " SNPs with MAF < 0.01 in the reference sample.");
-
-    if (!afsnps.empty()) {
-        string afsnpfile = outfile_name + ".mono.badsnps", strbuf="";
-        ofstream oafsnp(afsnpfile.c_str());
-        if(!oafsnp) LOGGER.e(0, "cannot open file [" + afsnpfile + "] to write bad SNPs.");
-        int nafsnps = afsnps.size();
-        for (i = 0; i < nafsnps; i++) oafsnp << afsnps[i] << endl;
-        oafsnp.close();
-        LOGGER.i(0,  to_string(nafsnps) + " monomorphic SNP(s) have been saved in [" + afsnpfile + "].");
-    }
-
-    return(afsnps);
-}
-
-vector<string> gcta::filter_meta_snp_pval(vector<string> snp_name, vector<int> remain_snp_indx,  eigenMatrix snp_pval, int start_indx, int end_indx, vector<vector<bool>> snp_flag, double pval_thresh) {
-    
-    int i=0, j=0, nsnpbuf = remain_snp_indx.size();
-    vector<string> kpsnps;
-   
-    for(i=0; i<nsnpbuf; i++) {
-        for(j=start_indx; j<end_indx; j++) {
-            if((snp_pval(remain_snp_indx[i],j) <  pval_thresh) && (snp_flag[j][remain_snp_indx[i]])) {
-                kpsnps.push_back(snp_name[remain_snp_indx[i]]);
-                break;
-            }
-        }
-    }
-    return kpsnps;
 }
