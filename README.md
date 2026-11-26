@@ -74,6 +74,14 @@ ctest --test-dir build/Release --output-on-failure -j 4
 
 Tests include independent numerical oracles, format and error paths, and 1/4-thread comparisons. New statistical code should be covered before its legacy implementation is removed.
 
+For GCC line and branch coverage, install `gcovr` and run:
+
+```sh
+tests/run_coverage.sh
+```
+
+The script uses `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. Set `MIN_LINE_COVERAGE=90` to enforce the line-coverage target. `GCOVR`, `GCOV`, `JOBS`, and `MKL_DIR` can be set when the defaults are not appropriate.
+
 #### Install
 
 Set `CMAKE_INSTALL_PREFIX` at configure time when a non-default installation location is needed:

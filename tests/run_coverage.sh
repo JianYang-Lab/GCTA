@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD="${1:-${ROOT}/build/Coverage}"
+JOBS="${JOBS:-4}"
+GCOVR="${GCOVR:-gcovr}"
+GCOV="${GCOV:-gcov}"
+MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-0}"
+CMAKE_ARGS=()
+if [[ -n "${MKL_DIR:-}" ]]; then
+    CMAKE_ARGS+=("-DMKL_DIR=${MKL_DIR}")
+fi
+
+if ! command -v "${GCOVR}" >/dev/null 2>&1; then
+    echo "gcovr is required; set GCOVR to its executable path" >&2
+    exit 1
+fi
+
+cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DGCTA_COVERAGE=ON \
+    "${CMAKE_ARGS[@]}"
+cmake --build "${BUILD}" -j "${JOBS}"
+
+find "${BUILD}" -name '*.gcda' -delete
+ctest --test-dir "${BUILD}" --output-on-failure -j "${JOBS}"
+
+REPORT_DIR="${BUILD}/coverage"
+mkdir -p "${REPORT_DIR}"
+"${GCOVR}" \
+    --root "${ROOT}" \
+    --gcov-executable "${GCOV}" \
+    --filter "${ROOT}/src/" \
+    --filter "${ROOT}/legacy/" \
+    --filter "${ROOT}/include/" \
+    --txt "${REPORT_DIR}/coverage.txt" \
+    --cobertura "${REPORT_DIR}/coverage.xml" \
+    --json-summary-pretty \
+    --json-summary "${REPORT_DIR}/coverage.json" \
+    --html-details "${REPORT_DIR}/coverage.html" \
+    --print-summary \
+    --fail-under-line "${MIN_LINE_COVERAGE}" \
+    "${BUILD}"
+
+echo "Coverage reports saved to ${REPORT_DIR}"
