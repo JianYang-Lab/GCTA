@@ -196,6 +196,14 @@ target_include_directories(legacy_zfstream_test PRIVATE "${CMAKE_SOURCE_DIR}" ${
 target_link_libraries(legacy_zfstream_test zlib)
 add_test(NAME legacy.zfstream COMMAND legacy_zfstream_test)
 set_tests_properties(legacy.zfstream PROPERTIES LABELS "unit" TIMEOUT 120)
+add_executable(legacy_utils_test legacy_utils_test.cpp
+    "${CMAKE_SOURCE_DIR}/legacy/CommFunc.cpp"
+    "${CMAKE_SOURCE_DIR}/legacy/StatFunc.cpp"
+    "${CMAKE_SOURCE_DIR}/legacy/StrFunc.cpp")
+target_include_directories(legacy_utils_test PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/include")
+target_link_libraries(legacy_utils_test logger dcdflib Eigen3::Eigen Boost::math)
+add_test(NAME legacy.utils COMMAND legacy_utils_test)
+set_tests_properties(legacy.utils PROPERTIES LABELS "unit" TIMEOUT 120)
 gcta_add_regression_test(linkage.numeric_symbols test_linkage.py numeric_symbols integration)
 set_tests_properties(linkage.numeric_symbols PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 gcta_add_regression_test(backend.grm test_backends.py grm integration)
