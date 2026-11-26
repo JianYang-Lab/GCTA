@@ -1,4 +1,5 @@
 #include "data/io/BgenPayload.h"
+#include "data/io/BgenVariant.h"
 
 #include <zlib.h>
 #include <zstd.h>
@@ -64,6 +65,54 @@ bool check_contents(BgenPayload &payload, const std::vector<uint8_t> &expected){
         check(std::equal(expected.begin(), expected.end(), payload.data()), "payload contents differ");
 }
 
+void append_text(std::vector<uint8_t> &output, const std::string &text){
+    output.insert(output.end(), text.begin(), text.end());
+}
+
+std::vector<uint8_t> variant_record(const std::vector<uint8_t> &payload, int compression){
+    std::vector<uint8_t> record;
+    append(record, static_cast<uint16_t>(0));
+    append(record, static_cast<uint16_t>(3));
+    append_text(record, "rs1");
+    append(record, static_cast<uint16_t>(1));
+    append_text(record, "1");
+    append(record, static_cast<uint32_t>(1000));
+    append(record, static_cast<uint16_t>(2));
+    append(record, static_cast<uint32_t>(1));
+    append_text(record, "A");
+    append(record, static_cast<uint32_t>(1));
+    append_text(record, "G");
+    const auto payload_record = compression == 0
+        ? uncompressed_record(payload)
+        : compressed_record(payload, zlib_compress(payload));
+    record.insert(record.end(), payload_record.begin(), payload_record.end());
+    return record;
+}
+
+bool check_variant(bool phased){
+    std::vector<uint8_t> payload;
+    append(payload, static_cast<uint32_t>(3));
+    append(payload, static_cast<uint16_t>(2));
+    append(payload, static_cast<uint8_t>(2));
+    append(payload, static_cast<uint8_t>(2));
+    const std::vector<uint8_t> ploidy{2, 2, 0x82};
+    payload.insert(payload.end(), ploidy.begin(), ploidy.end());
+    append(payload, static_cast<uint8_t>(phased ? 1 : 0));
+    append(payload, static_cast<uint8_t>(8));
+    const std::vector<uint8_t> probabilities{0, 255, 255, 0, 128, 127};
+    payload.insert(payload.end(), probabilities.begin(), probabilities.end());
+
+    const auto record = variant_record(payload, phased ? 1 : 0);
+    BgenVariant variant(phased ? 1 : 0, record.data(), "test SNP.", 3);
+    BgenVariant moved = std::move(variant);
+    return check(moved.samples() == 3, "variant sample count differs") &&
+        check(moved.phased() == phased, "variant phase differs") &&
+        check(moved.probability_bits() == 8, "variant probability width differs") &&
+        check(moved.probability_bytes() == probabilities.size(), "variant probability size differs") &&
+        check(std::equal(ploidy.begin(), ploidy.end(), moved.ploidy()), "variant ploidy differs") &&
+        check(std::equal(probabilities.begin(), probabilities.end(), moved.probabilities()), "variant probabilities differ");
+}
+
 }
 
 int main(){
@@ -91,5 +140,6 @@ int main(){
     auto empty_record = uncompressed_record(empty);
     BgenPayload empty_payload(0, empty_record.data(), "empty SNP.");
     if(!check_contents(empty_payload, empty)) return 1;
+    if(!check_variant(false) || !check_variant(true)) return 1;
     return 0;
 }

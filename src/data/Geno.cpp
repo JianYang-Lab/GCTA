@@ -19,7 +19,7 @@
 #define NOMINMAX
 #include "data/Geno.h"
 
-#include "data/io/BgenPayload.h"
+#include "data/io/BgenVariant.h"
 
 #include "infra/constants.hpp"
 #include "infra/cpu.h"
@@ -1091,68 +1091,18 @@ void calDosagePhase_bgen(uint32_t prob1, uint32_t prob2, uint64_t &dosage, uint3
 
 
 void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
-    SNPInfo snpinfo;
     uintptr_t *cur_buf = buf + idx * bgenRawGenoBuf1PtrSize;
-    // skip the header
-    uint8_t *curbuf = (uint8_t*)cur_buf;
     int fileIndex = fileIndexBuf[curBufferIndex];
-
-    int compressFormat = compressFormats[fileIndex];
-
-    uint16_t L16;
-    uint32_t L32;
-    //skip Lid
-    memcpy(&L16, curbuf, sizeof(L16));
-    curbuf += sizeof(L16) + L16;
-
-    //skip rs
-    memcpy(&L16, curbuf, sizeof(L16));
-    curbuf += sizeof(L16) + L16;
-
-    //skip chr
-    memcpy(&L16, curbuf, sizeof(L16));
-    curbuf += sizeof(L16) + L16;
-
-    //skip pos
-    curbuf += sizeof(uint32_t);
-
-        // skip n allels
-    memcpy(&L16, curbuf, sizeof(L16));
-    curbuf += sizeof(L16);
-    for(int i = 0; i < L16; i++){
-        memcpy(&L32, curbuf, sizeof(L32));
-        curbuf += sizeof(L32) + L32;
-    }
-
     string error_promp = to_string(gbuf->extractedMarkerIndex) + "th SNP of [" + geno_files[fileIndex] + "].";
-    BgenPayload payload(compressFormat, curbuf, error_promp);
-    const uint8_t *dec_data = payload.data();
-    uint32_t len_decomp = payload.size();
-
-    uint32_t n_sample;
-    std::memcpy(&n_sample, dec_data, sizeof(n_sample));
-    if(n_sample != rawCountSamples[fileIndex]){
-        LOGGER.e(0, "inconsistent number of individuals in " + error_promp);
-    }
-    uint16_t num_alleles;
-    std::memcpy(&num_alleles, dec_data + 4, sizeof(num_alleles));
-    if(num_alleles != 2){
-        LOGGER.e(0, "multi-allelic SNPs detected in " + error_promp);
-    }
-
-    uint8_t min_ploidy = *(uint8_t *)(dec_data + 6);//2
-    uint8_t max_ploidy = *(uint8_t *)(dec_data + 7); //2
-    uint8_t * sample_ploidy = (uint8_t *)(dec_data + 8);
-    //check all ploidy are 2 or not
-    if(min_ploidy != 2){
-        LOGGER.e(0, "multiploidy detected in " + error_promp);
-    }
-
-    uint8_t *geno_prob = sample_ploidy + n_sample;
-    uint8_t is_phased = *(geno_prob);
-    uint8_t bits_prob = *(geno_prob+1);
-    uint8_t* X_prob = geno_prob + 2;
-    uint32_t len_prob = len_decomp - n_sample - 10;
+    BgenVariant variant(
+        compressFormats[fileIndex],
+        reinterpret_cast<const uint8_t *>(cur_buf),
+        error_promp,
+        rawCountSamples[fileIndex]);
+    const uint8_t *sample_ploidy = variant.ploidy();
+    bool is_phased = variant.phased();
+    uint8_t bits_prob = variant.probability_bits();
+    const uint8_t *X_prob = variant.probabilities();
     void (*calFunc)(uint32_t, uint32_t, uint64_t&, uint32_t &prob1d);
     if(is_phased){
         calFunc = &calDosagePhase_bgen;
