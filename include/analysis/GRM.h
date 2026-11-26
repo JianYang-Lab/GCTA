@@ -51,7 +51,6 @@ public:
     void calculate_GRM(uintptr_t* genobuf, const vector<uint32_t> &markerIndex);
     void calculate_GRM_blas(uintptr_t* genobuf, const vector<uint32_t> &markerIndex);
     
-    void grm_thread(int grm_index_from, int grm_index_to);
     void N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cmask);
     void allocate_N();
     void deduce_GRM();
