@@ -34,20 +34,44 @@ SCENARIOS = (
 )
 
 
-def frequency_ids(output):
-    return [line.split()[0] for line in Path(output.with_suffix(".freq")).read_text().splitlines()]
+def expected_freq_rows(markers, marker_indices, sample_indices=None, references=None):
+    if sample_indices is None:
+        sample_indices = range(len(markers[0]))
+    expected = []
+    for index in marker_indices:
+        observed = [markers[index][sample] for sample in sample_indices if markers[index][sample] is not None]
+        frequency = sum(observed) / (2.0 * len(observed))
+        reference = references[index] if references is not None else "A"
+        if reference == "G":
+            frequency = 1.0 - frequency
+        expected.append((f"rs{index}", reference, frequency))
+    return expected
 
 
-def run_freq_case(gcta, work, name, prefix, extra, expected_ids, threads):
+def assert_frequencies(output, expected):
+    rows = read_table(output.with_suffix(".freq"))
+    assert len(rows) == len(expected)
+    for fields, (snp, reference, frequency) in zip(rows, expected):
+        assert len(fields) == 3
+        assert fields[:2] == [snp, reference]
+        assert math.isclose(float(fields[2]), frequency, rel_tol=1e-12, abs_tol=1e-12), (
+            output,
+            snp,
+            fields[2],
+            frequency,
+        )
+
+
+def run_freq_case(gcta, work, name, prefix, extra, expected, threads):
     output = run_legacy(
         gcta,
         work,
         name,
         ["--bfile", prefix, "--freq-v1", *extra],
         threads,
-        "Calculating allele frequencies",
+        "Writing allele frequencies",
     )
-    assert frequency_ids(output) == expected_ids
+    assert_frequencies(output, expected)
     return Path(output.with_suffix(".freq"))
 
 
@@ -58,20 +82,75 @@ def scenario_filters(gcta, work, threads):
         "".join(f"1 rs{index} 0 {positions[index]} A G\n" for index in range(len(markers))),
         encoding="utf-8",
     )
-    all_ids = [f"rs{index}" for index in range(len(markers))]
+    work = Path(work)
+    all_indices = list(range(len(markers)))
+    kept_samples = [1, 2, 5, 7]
+    removed_samples = [0, 3, 6]
+    retained_samples = [index for index in range(len(markers[0])) if index not in removed_samples]
+    keep = work / "keep.txt"
+    keep.write_text("".join(f"F1 I{index}\n" for index in kept_samples), encoding="utf-8")
+    remove = work / "remove.txt"
+    remove.write_text("".join(f"F1 I{index}\n" for index in removed_samples), encoding="utf-8")
+    exclude = work / "exclude.txt"
+    exclude.write_text("rs2\nrs7\n", encoding="utf-8")
+
+    frequencies = []
+    for marker in markers:
+        observed = [value for value in marker if value is not None]
+        frequencies.append(sum(observed) / (2.0 * len(observed)))
+    minor_frequencies = [min(value, 1.0 - value) for value in frequencies]
+    maf_indices = [index for index in all_indices if minor_frequencies[index] > 0.2]
+    max_maf_indices = [index for index in all_indices if minor_frequencies[index] <= 0.3]
+    assert 0 < len(maf_indices) < len(markers)
+    assert 0 < len(max_maf_indices) < len(markers)
+
+    supplied = [0.125 + 0.0625 * (index % 6) for index in all_indices]
+    update_freq = work / "update.freq"
+    update_freq.write_text(
+        "".join(
+            f"rs{index} {'A' if index % 2 == 0 else 'G'} {supplied[index]}\n"
+            for index in all_indices
+        ),
+        encoding="utf-8",
+    )
+    references = ["A" if index % 2 == 0 else "G" for index in all_indices]
+    update_ref = work / "update_ref.txt"
+    update_ref.write_text(
+        "".join(f"rs{index} {references[index]}\n" for index in all_indices),
+        encoding="utf-8",
+    )
+
     cases = (
-        ("extract-snp", ["--extract-snp", "rs3"], [all_ids[3]]),
-        ("exclude-snp", ["--exclude-snp", "rs3"], [value for value in all_ids if value != "rs3"]),
-        ("extract-region-snp", ["--extract-region-snp", "rs3", 2], [all_ids[3]]),
-        ("extract-region-bp", ["--extract-region-bp", 1, positions[3], 2], [all_ids[3]]),
-        ("exclude-region-snp", ["--exclude-region-snp", "rs3", 2], [value for value in all_ids if value != "rs3"]),
-        ("exclude-region-bp", ["--exclude-region-bp", 1, positions[3], 2], [value for value in all_ids if value != "rs3"]),
+        ("extract-snp", ["--extract-snp", "rs3"], expected_freq_rows(markers, [3])),
+        ("exclude-snp", ["--exclude-snp", "rs3"], expected_freq_rows(markers, [index for index in all_indices if index != 3])),
+        ("extract-region-snp", ["--extract-region-snp", "rs3", 2], expected_freq_rows(markers, [3])),
+        ("extract-region-bp", ["--extract-region-bp", 1, positions[3], 2], expected_freq_rows(markers, [3])),
+        ("exclude-region-snp", ["--exclude-region-snp", "rs3", 2], expected_freq_rows(markers, [index for index in all_indices if index != 3])),
+        ("exclude-region-bp", ["--exclude-region-bp", 1, positions[3], 2], expected_freq_rows(markers, [index for index in all_indices if index != 3])),
+        ("maf", ["--maf", 0.2], expected_freq_rows(markers, maf_indices)),
+        ("max-maf", ["--max-maf", 0.3], expected_freq_rows(markers, max_maf_indices)),
+        ("keep", ["--keep", keep], expected_freq_rows(markers, all_indices, kept_samples)),
+        ("remove", ["--remove", remove], expected_freq_rows(markers, all_indices, retained_samples)),
+        ("exclude", ["--exclude", exclude], expected_freq_rows(markers, [index for index in all_indices if index not in (2, 7)])),
+        (
+            "update-freq",
+            ["--update-freq", update_freq],
+            [
+                (f"rs{index}", "A", supplied[index] if index % 2 == 0 else 1.0 - supplied[index])
+                for index in all_indices
+            ],
+        ),
+        (
+            "update-ref-allele",
+            ["--update-ref-allele", update_ref],
+            expected_freq_rows(markers, all_indices, references=references),
+        ),
     )
     results = []
     for name, extra, expected in cases:
         outputs = []
         for threads in (1, 4):
-            outputs.append(run_freq_case(gcta, Path(work) / name / f"threads_{threads}", "freq", prefix, extra, expected, threads))
+            outputs.append(run_freq_case(gcta, work / name / f"threads_{threads}", "freq", prefix, extra, expected, threads))
         assert outputs[0].read_bytes() == outputs[1].read_bytes()
         results.append(outputs[0])
     return results
