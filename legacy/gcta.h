@@ -65,7 +65,6 @@ typedef DynamicSparseMatrix<double> eigenDynSparseMat;
 class gcta {
 public:
     gcta(int autosome_num, double rm_ld_cutoff, string out);
-    gcta();
     virtual ~gcta();
 
     void read_famfile(string famfile);
