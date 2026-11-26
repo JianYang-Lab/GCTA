@@ -1,0 +1,95 @@
+#include "data/io/BgenPayload.h"
+
+#include <zlib.h>
+#include <zstd.h>
+
+#include <algorithm>
+#include <cstring>
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+bool check(bool condition, const char *message){
+    if(condition) return true;
+    std::cerr << message << std::endl;
+    return false;
+}
+
+template<typename T>
+void append(std::vector<uint8_t> &output, const T &value){
+    const size_t offset = output.size();
+    output.resize(offset + sizeof(T));
+    std::memcpy(output.data() + offset, &value, sizeof(T));
+}
+
+std::vector<uint8_t> uncompressed_record(const std::vector<uint8_t> &payload){
+    std::vector<uint8_t> record;
+    append(record, static_cast<uint32_t>(payload.size()));
+    record.insert(record.end(), payload.begin(), payload.end());
+    return record;
+}
+
+std::vector<uint8_t> compressed_record(const std::vector<uint8_t> &payload, const std::vector<uint8_t> &compressed){
+    std::vector<uint8_t> record;
+    append(record, static_cast<uint32_t>(compressed.size() + sizeof(uint32_t)));
+    append(record, static_cast<uint32_t>(payload.size()));
+    record.insert(record.end(), compressed.begin(), compressed.end());
+    return record;
+}
+
+std::vector<uint8_t> zlib_compress(const std::vector<uint8_t> &payload){
+    uLongf size = compressBound(payload.size());
+    std::vector<uint8_t> compressed(size);
+    if(compress2(compressed.data(), &size, payload.data(), payload.size(), Z_BEST_SPEED) != Z_OK){
+        return {};
+    }
+    compressed.resize(size);
+    return compressed;
+}
+
+std::vector<uint8_t> zstd_compress(const std::vector<uint8_t> &payload){
+    std::vector<uint8_t> compressed(ZSTD_compressBound(payload.size()));
+    const size_t size = ZSTD_compress(
+        compressed.data(), compressed.size(), payload.data(), payload.size(), 3);
+    if(ZSTD_isError(size)) return {};
+    compressed.resize(size);
+    return compressed;
+}
+
+bool check_contents(BgenPayload &payload, const std::vector<uint8_t> &expected){
+    return check(payload.size() == expected.size(), "payload size differs") &&
+        check(std::equal(expected.begin(), expected.end(), payload.data()), "payload contents differ");
+}
+
+}
+
+int main(){
+    for(size_t size : {size_t(1), size_t(7), size_t(64), size_t(4096)}){
+        std::vector<uint8_t> expected(size);
+        for(size_t index = 0; index < size; index++) expected[index] = static_cast<uint8_t>(index * 37 + 11);
+
+        auto raw = uncompressed_record(expected);
+        BgenPayload raw_payload(0, raw.data(), "test SNP.");
+        if(!check(raw_payload.data() == raw.data() + sizeof(uint32_t), "uncompressed payload was copied") ||
+            !check_contents(raw_payload, expected)) return 1;
+
+        auto zlib = compressed_record(expected, zlib_compress(expected));
+        BgenPayload zlib_payload(1, zlib.data(), "test SNP.");
+        BgenPayload moved_zlib = std::move(zlib_payload);
+        if(!check_contents(moved_zlib, expected)) return 1;
+
+        auto zstd = compressed_record(expected, zstd_compress(expected));
+        BgenPayload zstd_payload(2, zstd.data(), "test SNP.");
+        BgenPayload moved_zstd = std::move(zstd_payload);
+        if(!check_contents(moved_zstd, expected)) return 1;
+    }
+
+    const std::vector<uint8_t> empty;
+    auto empty_record = uncompressed_record(empty);
+    BgenPayload empty_payload(0, empty_record.data(), "empty SNP.");
+    if(!check_contents(empty_payload, empty)) return 1;
+    return 0;
+}

@@ -13,6 +13,7 @@ legacy/                    v1 implementation and fallback option parser
 
 Current module groups include:
 
+- `data/io`: compressed genotype payload decoding and ownership.
 - `data/expression` and `analysis/expression`: expression input, ERM, and eCOJO.
 - `data/summary` and `analysis/mr`: summary statistics, reference genotypes, GSMR, and mtCOJO.
 - `infra/io`: relationship-matrix output and other shared I/O.

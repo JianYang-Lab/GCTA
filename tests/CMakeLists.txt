@@ -226,6 +226,11 @@ add_test(
     NAME geno.lifecycle
     COMMAND geno_lifecycle_test "${GCTA_TEST_DATA}/gcta_legacy/toy")
 set_tests_properties(geno.lifecycle PROPERTIES LABELS "unit" TIMEOUT 120)
+add_executable(bgen_payload_test bgen_payload_test.cpp)
+target_include_directories(bgen_payload_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
+target_link_libraries(bgen_payload_test bgenpayload)
+add_test(NAME bgen.payload COMMAND bgen_payload_test)
+set_tests_properties(bgen.payload PROPERTIES LABELS "unit" TIMEOUT 120)
 add_executable(infra_utils_test infra_utils_test.cpp)
 target_include_directories(infra_utils_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
 target_link_libraries(infra_utils_test optionio utils mem tables)

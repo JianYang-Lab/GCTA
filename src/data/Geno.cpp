@@ -19,6 +19,8 @@
 #define NOMINMAX
 #include "data/Geno.h"
 
+#include "data/io/BgenPayload.h"
+
 #include "infra/constants.hpp"
 #include "infra/cpu.h"
 #include "infra/OptionIO.h"
@@ -31,7 +33,6 @@
 #include "omp.h"
 #include "third_party/Pgenlib/PgenReader.h"
 #include "zlib.h"
-#include "zstd.h"
 #include <boost/algorithm/string.hpp>
 
 #include <algorithm>
@@ -1123,54 +1124,10 @@ void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
         curbuf += sizeof(L32) + L32;
     }
 
-    uint32_t len_comp, len_decomp;
-    memcpy(&len_comp, curbuf, sizeof(len_comp));
-    curbuf += sizeof(len_comp);
-
-    if(compressFormat == 0){
-        len_decomp = len_comp;
-    }else{
-        len_comp -= 4;
-        memcpy(&len_decomp, curbuf, sizeof(len_decomp));
-        curbuf += sizeof(len_decomp);
-    }
-
-    string error_promp = to_string(gbuf->extractedMarkerIndex) + "th SNP of [" + geno_files[fileIndex] + "]."; 
-    uint8_t *dec_data;
-    if(compressFormat != 0){
-        dec_data = new uint8_t[len_decomp + 8];
-        uint32_t curCompSize = len_comp;
-        if(compressFormat == 1){
-            uLongf Ldecomp = len_decomp;
-            int z_result = uncompress((Bytef*)dec_data, &Ldecomp, (Bytef*)curbuf, curCompSize);
-            if(z_result != Z_OK || len_decomp != Ldecomp){
-                LOGGER.e(0, "decompressing genotype data error in " + error_promp); 
-            }
-        }else if(compressFormat == 2){
-            //zstd  
-            uint64_t const rSize = ZSTD_getFrameContentSize((void*)curbuf, curCompSize);
-            switch(rSize){
-                case ZSTD_CONTENTSIZE_ERROR:
-                    LOGGER.e(0, "not compressed by zstd in " + error_promp);
-                    break;
-                case ZSTD_CONTENTSIZE_UNKNOWN:
-                    LOGGER.e(0, "original size unknown in " + error_promp);
-                    break;
-            }
-            if(rSize != len_decomp){
-                LOGGER.e(0, "size stated in the compressed file is different from " + error_promp);
-            }
-            size_t const dSize = ZSTD_decompress((void *)dec_data, len_decomp, (void*)curbuf, curCompSize); 
-
-            if(ZSTD_isError(dSize)){
-                LOGGER.e(0, "decompressing genotype error: " + string(ZSTD_getErrorName(dSize)) + " in " + error_promp);
-            }
-        }else{
-            LOGGER.e(0, "unknown compress format in " + error_promp);
-        }
-    }else{
-        dec_data = curbuf;
-    }
+    string error_promp = to_string(gbuf->extractedMarkerIndex) + "th SNP of [" + geno_files[fileIndex] + "].";
+    BgenPayload payload(compressFormat, curbuf, error_promp);
+    const uint8_t *dec_data = payload.data();
+    uint32_t len_decomp = payload.size();
 
     uint32_t n_sample;
     std::memcpy(&n_sample, dec_data, sizeof(n_sample));
@@ -1293,11 +1250,6 @@ void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
                 validAllele--;
             }
         }
-    }
-
-
-    if(compressFormat != 0){
-        delete[] dec_data;
     }
 
 
