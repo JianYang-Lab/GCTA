@@ -1928,7 +1928,7 @@ double FastFAM::spREML_2df(const Ref<const SpMat> fam, const Ref<const VectorXd>
         vector<double> varcomps(n_trails);
         vector<double> logLs(n_trails);
         
-#pragma omp parallel for
+        #pragma omp parallel for
         for(int i = 0; i < n_trails; i++){
             vector<double> varcomp(n_comp);
             varcomp[0] = start + i * step;

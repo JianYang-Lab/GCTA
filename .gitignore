@@ -3,6 +3,7 @@
 !.gitignore
 !.gitmodules
 !.gitattributes
+!.clang-format
 !.opencode/
 compile_commands.json
 *[Bb]uild*/

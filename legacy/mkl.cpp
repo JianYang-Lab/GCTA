@@ -82,7 +82,7 @@ void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool grm_xchr_flag, bo
     sd_SNP.clear();
     sd_SNP.resize(m);
     if (_dosage_flag) {
-#pragma omp parallel for private(i)
+        #pragma omp parallel for private(i)
         for (j = 0; j < m; j++) {
             for (i = 0; i < n; i++) {
                 double d_buf = X[i * m + j] - _mu[_include[j]];
@@ -100,7 +100,7 @@ void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool grm_xchr_flag, bo
         }
     }
 
-#pragma omp parallel for private(j, k)
+    #pragma omp parallel for private(j, k)
     for (i = 0; i < n; i++) {
         for (j = 0; j < m; j++) {
             k = i * m + j;
@@ -116,7 +116,7 @@ void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool grm_xchr_flag, bo
     check_sex();
     double f_buf = sqrt(0.5);
 
-#pragma omp parallel for private(j, k)
+    #pragma omp parallel for private(j, k)
     for (i = 0; i < n; i++) {
         if (_sex[_keep[i]] == 1) {
             for (j = 0; j < m; j++) {
@@ -135,7 +135,7 @@ void gcta::std_XMat_d_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu, b
     sd_SNP.clear();
     sd_SNP.resize(m);
     if (_dosage_flag) {
-#pragma omp parallel for private(i)
+        #pragma omp parallel for private(i)
         for (j = 0; j < m; j++) {
             for (i = 0; i < n; i++) {
                 double d_buf = (X[i * m + j] - _mu[_include[j]]);
@@ -157,7 +157,7 @@ void gcta::std_XMat_d_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu, b
     vector<double> psq(m);
     for (j = 0; j < m; j++) psq[j] = 0.5 * _mu[_include[j]] * _mu[_include[j]];
 
-#pragma omp parallel for private(j, k)
+    #pragma omp parallel for private(j, k)
     for (i = 0; i < n; i++) {
         for (j = 0; j < m; j++) {
             k = i * m + j;
@@ -562,7 +562,7 @@ void gcta::LD_pruning_mkl(double rsq_cutoff, int wind_size) {
     rm_snp_indx.erase(unique(rm_snp_indx.begin(), rm_snp_indx.end()), rm_snp_indx.end());
     int m_sub = rm_snp_indx.size();
     vector<string> rm_snp_name(m_sub);
-#pragma omp parallel for
+    #pragma omp parallel for
     for (i = 0; i < m_sub; i++) rm_snp_name[i] = _snp_name[_include[rm_snp_indx[i]]];
     update_id_map_rm(rm_snp_name, _snp_name_map, _include);
     m = _include.size();
