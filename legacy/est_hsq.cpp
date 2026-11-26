@@ -732,12 +732,13 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
         if (!(fabs(_y_Ssq) < 1e30)) LOGGER.e(0, "the phenotypic variance is infinite. Please check the missing data in your phenotype file. Missing values should be represented by \"NA\" or \"-9\".");
     }
     bool reml_priors_flag = !reml_priors.empty(), reml_priors_var_flag = !reml_priors_var.empty();
-    if (reml_priors_flag && reml_priors.size() < _r_indx.size() - 1) {
-        errmsg << "in option --reml-priors. There are " << _r_indx.size() << " variance components. At least " << _r_indx.size() - 1 << " prior values should be specified.";
+    const size_t required_priors = _r_indx.size() - (_bivar_reml ? 0 : 1);
+    if (reml_priors_flag && reml_priors.size() < required_priors) {
+        errmsg << "in option --reml-priors. There are " << _r_indx.size() << " variance components. At least " << required_priors << " prior values should be specified.";
         LOGGER.e(0, errmsg.str());
     }
-    if (reml_priors_var_flag && reml_priors_var.size() < _r_indx.size() - 1) {
-        errmsg << "in option --reml-priors-var. There are " << _r_indx.size() << " variance components. At least " << _r_indx.size() - 1 << " prior values should be specified.";
+    if (reml_priors_var_flag && reml_priors_var.size() < required_priors) {
+        errmsg << "in option --reml-priors-var. There are " << _r_indx.size() << " variance components. At least " << required_priors << " prior values should be specified.";
         LOGGER.e(0, errmsg.str());
     }
 

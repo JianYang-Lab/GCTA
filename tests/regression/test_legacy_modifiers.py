@@ -578,7 +578,7 @@ def scenario_bivar_controls(gcta, work, threads):
         ("prevalence", ["--reml-no-lrt", "--reml-bivar-prevalence", 0.1, 0.1]),
         ("lrt-rg", ["--reml-bivar-lrt-rg", 0]),
         ("covariates", ["--reml-no-lrt", "--qcovar", qcovar, "--covar", discrete]),
-        ("priors", ["--reml-no-lrt", "--reml-priors", 0.4, 0.4, 0.1, 0, 0]),
+        ("priors", ["--reml-no-lrt", "--reml-priors", 0.4, 0.4, 0.1, 0, 0, 0]),
         ("priors-var", ["--reml-no-lrt", "--reml-priors-var", 0.4, 0.4, 0.1, 0.6, 0.6, 0.1]),
         ("fisher-scoring", ["--reml-no-lrt", "--reml-alg", 1]),
     )
@@ -729,7 +729,7 @@ def scenario_bivar_controls(gcta, work, threads):
         "multigrm_bad_priors",
         [
             "--mgrm", grm_list, "--pheno", pheno, "--reml-bivar", 1, 2,
-            "--reml-priors", 0.8, 0.5, 0, 0.8, 0.5, 0, 0, 0,
+            "--reml-priors", 0.8, 0.5, 0, 0.8, 0.5, 0, 0, 0, 0,
             "--out", Path(work) / "multigrm_bad_priors_result",
         ],
     )
