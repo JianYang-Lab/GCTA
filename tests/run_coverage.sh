@@ -18,6 +18,7 @@ if ! command -v "${GCOVR}" >/dev/null 2>&1; then
     exit 1
 fi
 
+cmake -E remove_directory "${BUILD}"
 cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DGCTA_COVERAGE=ON \
