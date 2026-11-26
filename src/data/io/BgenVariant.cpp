@@ -55,27 +55,3 @@ BgenVariant::BgenVariant(
     is_phased = genotype_probabilities[0] != 0;
     bits_probability = genotype_probabilities[1];
 }
-
-uint32_t BgenVariant::samples() const {
-    return sample_count;
-}
-
-bool BgenVariant::phased() const {
-    return is_phased;
-}
-
-uint8_t BgenVariant::probability_bits() const {
-    return bits_probability;
-}
-
-const uint8_t *BgenVariant::ploidy() const {
-    return payload.data() + 8;
-}
-
-const uint8_t *BgenVariant::probabilities() const {
-    return payload.data() + sample_count + 10;
-}
-
-uint32_t BgenVariant::probability_bytes() const {
-    return payload.size() - sample_count - 10;
-}

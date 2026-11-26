@@ -13,7 +13,7 @@ legacy/                    v1 implementation and fallback option parser
 
 Current module groups include:
 
-- `data/io`: BGEN variant metadata, compressed payload decoding, and ownership.
+- `data/io`: BGEN variant metadata, compressed payload, and per-sample dosage decoding.
 - `data/expression` and `analysis/expression`: expression input, ERM, and eCOJO.
 - `data/summary` and `analysis/mr`: summary statistics, reference genotypes, GSMR, and mtCOJO.
 - `infra/io`: relationship-matrix output and other shared I/O.

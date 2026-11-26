@@ -105,12 +105,26 @@ bool check_variant(bool phased){
     const auto record = variant_record(payload, phased ? 1 : 0);
     BgenVariant variant(phased ? 1 : 0, record.data(), "test SNP.", 3);
     BgenVariant moved = std::move(variant);
-    return check(moved.samples() == 3, "variant sample count differs") &&
-        check(moved.phased() == phased, "variant phase differs") &&
-        check(moved.probability_bits() == 8, "variant probability width differs") &&
-        check(moved.probability_bytes() == probabilities.size(), "variant probability size differs") &&
-        check(std::equal(ploidy.begin(), ploidy.end(), moved.ploidy()), "variant ploidy differs") &&
-        check(std::equal(probabilities.begin(), probabilities.end(), moved.probabilities()), "variant probabilities differ");
+    if(!check(moved.samples() == 3, "variant sample count differs") ||
+        !check(moved.phased() == phased, "variant phase differs") ||
+        !check(moved.probability_bits() == 8, "variant probability width differs") ||
+        !check(moved.probability_bytes() == probabilities.size(), "variant probability size differs") ||
+        !check(std::equal(ploidy.begin(), ploidy.end(), moved.ploidy()), "variant ploidy differs") ||
+        !check(std::equal(probabilities.begin(), probabilities.end(), moved.probabilities()), "variant probabilities differ")){
+        return false;
+    }
+
+    const BgenDosage first = moved.dosage_at(0);
+    const BgenDosage second = moved.dosage_at(1);
+    const BgenDosage third = moved.dosage_at(2);
+    const uint64_t expected_values[] = {
+        255, phased ? uint64_t{255} : uint64_t{510}, phased ? uint64_t{255} : uint64_t{383}};
+    const uint32_t expected_fij[] = {
+        0, phased ? uint32_t{0} : uint32_t{510}, phased ? uint32_t{32512} : uint32_t{256}};
+    return check(first.value == expected_values[0] && second.value == expected_values[1] && third.value == expected_values[2],
+                 "variant dosages differ") &&
+        check(first.fij == expected_fij[0] && second.fij == expected_fij[1] && third.fij == expected_fij[2],
+              "variant dosage information differs");
 }
 
 }

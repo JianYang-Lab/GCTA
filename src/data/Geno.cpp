@@ -1079,16 +1079,6 @@ void Geno::setMaleWeight(double &weight, bool &needWeight){
     }
 }
 
-void calDosage_bgen(uint32_t prob1, uint32_t prob2, uint64_t &dosage, uint32_t &prob1d){
-    prob1d = prob1 * 2;
-    dosage = prob1d + prob2;
-}
-
-void calDosagePhase_bgen(uint32_t prob1, uint32_t prob2, uint64_t &dosage, uint32_t &prob1d){
-    dosage = prob1 + prob2;
-    prob1d = 2 * prob1 * prob2;
-}
-
 
 void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
     uintptr_t *cur_buf = buf + idx * bgenRawGenoBuf1PtrSize;
@@ -1101,21 +1091,12 @@ void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
         rawCountSamples[fileIndex]);
     const uint8_t *sample_ploidy = variant.ploidy();
     bool is_phased = variant.phased();
-    uint8_t bits_prob = variant.probability_bits();
-    const uint8_t *X_prob = variant.probabilities();
-    void (*calFunc)(uint32_t, uint32_t, uint64_t&, uint32_t &prob1d);
-    if(is_phased){
-        calFunc = &calDosagePhase_bgen;
-    }else{
-        calFunc = &calDosage_bgen;
-    }
 
-    uint8_t double_bits_prob = bits_prob * 2;
     vector<uint32_t> miss_index;
 
     uint8_t isSexXY = isMarkersSexXYs[curBufferIndex];
 
-    uint64_t mask = (1U << bits_prob) - 1;
+    uint64_t mask = (1U << variant.probability_bits()) - 1;
     uint64_t dosage_sum = 0, fij_sum = 0, dosage2_sum = 0;
     uint32_t validN = 0;
     uint32_t validAllele = 0;
@@ -1140,26 +1121,11 @@ void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
             has_miss = true;
             dosages[j] = max_dos;
         }else if(item_ploidy == 2){
-            uint32_t start_bits = sindex * double_bits_prob;
-            uint64_t geno_temp;
-            memcpy(&geno_temp, &(X_prob[start_bits/CHAR_BIT]), sizeof(geno_temp));
-            geno_temp = geno_temp >> (start_bits % CHAR_BIT);
-            uint32_t prob1 = geno_temp & mask;
-            uint32_t prob2 = (geno_temp >> bits_prob) & mask;
-            /*
-            uint32_t prob1d = prob1 * 2;
-            uint64_t dosage = prob1d + prob2;
-            */
-            uint32_t prob1d;
-            uint64_t dosage;
-            calFunc(prob1, prob2, dosage, prob1d);
-            dosages[j] = dosage;
-            dosage_sum += dosage;
-            dosage2_sum += dosage * dosage;
-
-            //uint64_t fij = dosage + prob1d;
-            //fij_sum += fij;
-            fij_sum += prob1d;
+            BgenDosage dosage = variant.dosage_at(sindex);
+            dosages[j] = dosage.value;
+            dosage_sum += dosage.value;
+            dosage2_sum += dosage.value * dosage.value;
+            fij_sum += dosage.fij;
             validN++;
             validAllele += 2;
         }else{
@@ -1175,28 +1141,10 @@ void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
             uint32_t sindex = keepMaleIndex[j];
             uint8_t item_ploidy = sample_ploidy[sindex];
             if(item_ploidy == 2){
-                uint32_t start_bits = sindex * double_bits_prob;
-                uint64_t geno_temp;
-                memcpy(&geno_temp, &(X_prob[start_bits/CHAR_BIT]), sizeof(geno_temp));
-                geno_temp = geno_temp >> (start_bits % CHAR_BIT);
-                uint32_t prob1 = geno_temp & mask;
-                uint32_t prob2 = (geno_temp >> bits_prob) & mask;
-                // check prob2 equal to 0 in male?
-                /*
-                uint32_t prob1d = prob1 * 2;
-                uint64_t dosage = prob1d + prob2;
-                */
-                //dosages[j] = dosage;
-                uint32_t prob1d;
-                uint64_t dosage;
-                calFunc(prob1, prob2, dosage, prob1d);
-                uint32_t prob1_true = prob1d / 2;
+                BgenDosage dosage = variant.dosage_at(sindex);
+                uint32_t prob1_true = dosage.fij / 2;
                 dosage_sum_half -= prob1_true;
-                dosage2_sum_half -= (dosage * dosage - (uint64_t)prob1_true * prob1_true);
-                //dosage_sum -= (prob1 + prob2);
-                //dosage2_sum -= (dosage * dosage - (uint64_t)prob1 * prob1);
-                //
-                //fij_sum -= prob1_true;
+                dosage2_sum_half -= (dosage.value * dosage.value - (uint64_t)prob1_true * prob1_true);
                 validAllele--;
             }
         }
