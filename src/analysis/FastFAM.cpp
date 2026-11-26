@@ -1550,6 +1550,12 @@ double FastFAM::HEreg(const Ref<const SpMat> fam, const Ref<const VectorXd> phen
     VectorXd XtY = VectorXd::Zero(col_X);
     double SSy = 0;
 
+    if(fam.nonZeros() == 0){
+        LOGGER.w(0, "the XtX matrix is not invertible.");
+        isSig = false;
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+
     uint64_t size = fam.cols() * fam.rows();
     XtX(0, 0) = size;
 
