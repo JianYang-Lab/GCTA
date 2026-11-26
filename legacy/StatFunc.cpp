@@ -10,6 +10,8 @@
 
 #include "StatFunc.h"
 
+#include "analysis/StatLib.h"
+
 #include "infra/Logger.h"
 
 #include "numeric"
@@ -497,21 +499,9 @@ double StatFunc::qnorm(double p, bool upper) {
 }
 
 double StatFunc::pchisq(double x, double df) {
-    if (x < 0) return -9;
-
-    double p, q;
-    int st = 0; // error variable
-    int w = 1; // function variable
-    double bnd = 1; // boundary function
-
-    // NCP is set to 0
-    cdfchi(&w, &p, &q, &x, &df, &st, &bnd);
-
-    // Check status
-    if (st != 0) return -9;
-
-    // Return p-value
-    return q;
+    if(x < 0 || !std::isfinite(df) || df <= 0) return -9;
+    if(std::isinf(x)) return 0.0;
+    return StatLib::pchisq(x, df);
 }
 
 double StatFunc::qchisq(double q, double df) {

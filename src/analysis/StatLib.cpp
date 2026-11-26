@@ -49,12 +49,22 @@ namespace StatLib{
         }
     }
 
-    double pchisq(double x, int df){
-        if(x >= 0 && std::isfinite(x)){
-            chi_squared distribution(df);
-            return cdf(complement(distribution, x));
+    namespace {
+        double pchisq_upper(double x, double df){
+            if(x >= 0 && std::isfinite(x)){
+                chi_squared distribution(df);
+                return cdf(complement(distribution, x));
+            }
+            return std::numeric_limits<double>::quiet_NaN();
         }
-        return std::numeric_limits<double>::quiet_NaN();
+    }
+
+    double pchisq(double x, int df){
+        return pchisq_upper(x, df);
+    }
+
+    double pchisq(double x, double df){
+        return pchisq_upper(x, df);
     }
 
     double qchisqd1(double x){

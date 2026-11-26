@@ -1,3 +1,5 @@
+#include "analysis/StatLib.h"
+
 #include "infra/CommFunc.h"
 
 #include "legacy/StatFunc.h"
@@ -317,6 +319,20 @@ int test_normal_and_chisq_distributions() {
        !check(StatFunc::qchisq(1.0, 4.0) == 0.0, "qchisq at one should be zero") ||
        !expect_close(StatFunc::qchisq(0.05, 4.0), boost::math::quantile(complement(chi_squared, 0.05)),
                      3e-9, "qchisq differs from Boost.Math")) return 1;
+    const double infinity = std::numeric_limits<double>::infinity();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const boost::math::chi_squared fractional_df(2.5);
+    if(!check(StatFunc::pchisq(infinity, 4.0) == 0.0, "pchisq infinite-input behavior failed") ||
+        !check(StatFunc::pchisq(1.0, 0.0) == -9.0, "pchisq invalid-df sentinel failed") ||
+        !check(std::isnan(StatFunc::pchisq(nan, 4.0)), "pchisq NaN input was not propagated") ||
+        !check(std::isnan(StatLib::pchisq(-1.0, 4)) || !std::isnan(StatLib::pchisq(infinity, 4.0)),
+               "StatLib invalid-input behavior failed") ||
+        !expect_close(StatLib::pchisq(5.0, 4), boost::math::cdf(complement(chi_squared, 5.0)),
+                      2e-12, "StatLib integer-df overload differs") ||
+        !expect_close(StatLib::pchisq(5.0, 4.0), boost::math::cdf(complement(chi_squared, 5.0)),
+                      2e-12, "StatLib floating-df overload differs") ||
+        !expect_close(StatFunc::pchisq(5.0, 2.5), boost::math::cdf(complement(fractional_df, 5.0)),
+                      2e-12, "pchisq fractional-df result differs")) return 1;
     return 0;
 }
 
