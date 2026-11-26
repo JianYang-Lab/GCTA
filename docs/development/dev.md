@@ -13,7 +13,7 @@ legacy/                    v1 implementation and fallback option parser
 
 Current module groups include:
 
-- `analysis/HE`: HE regression on vectorized relationship and phenotype products.
+- `analysis/HE`: HE regression on sparse relationships and vectorized pair products.
 - `analysis/SPA`: self-contained saddlepoint approximation with caller-supplied means.
 - `data/io`: BGEN variant metadata, compressed payload, dosage decoding, and sparse GRM input.
 - `data/expression` and `analysis/expression`: expression input, ERM, and eCOJO.

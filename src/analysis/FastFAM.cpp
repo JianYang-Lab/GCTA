@@ -734,7 +734,7 @@ FastFAM::FastFAM(){
                             
                             string vgEstMethod = options["VgEstMethod"];
                             if(vgEstMethod == "HE"){
-                                VG_temp[iteration] = HEreg(fam_temp, phenoVec, fam_flag_temp, pvalue_temp[iteration]);
+                                VG_temp[iteration] = HE::regress(fam_temp, phenoVec, fam_flag_temp, pvalue_temp[iteration]);
                                 fam_flag_vec[iteration] = fam_flag_temp;
                                 
                             }else if(vgEstMethod == "MCREML"){
@@ -805,7 +805,7 @@ FastFAM::FastFAM(){
                     }else{
                         string vgEstMethod = options["VgEstMethod"];
                         if(vgEstMethod == "HE"){
-                            VG = HEreg(fam, phenoVec, fam_flag);
+                            VG = HE::regress(fam, phenoVec, fam_flag);
                         }else if(vgEstMethod == "MCREML"){
                             VG = MCREML(fam, phenoVec, fam_flag);
                         }else if (vgEstMethod == "REML"){
@@ -1305,98 +1305,6 @@ double FastFAM::MCREML(const Ref<const SpMat> fam, const Ref<const VectorXd> phe
     return h2;
 }
 
-double FastFAM::HEreg(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig){
-    double p_val;
-    return HEreg(fam, pheno, isSig, p_val);
-}
-
-double FastFAM::HEreg(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig, double &pvalue){
-    int num_covar = 1;
-    int num_component = 1;
-    int col_X = num_covar + num_component;
-    MatrixXd XtX = MatrixXd::Zero(col_X, col_X);
-    VectorXd XtY = VectorXd::Zero(col_X);
-    double SSy = 0;
-
-    if(fam.nonZeros() == 0){
-        LOGGER.w(0, "the XtX matrix is not invertible.");
-        isSig = false;
-        return std::numeric_limits<double>::quiet_NaN();
-    }
-
-    uint64_t size = fam.cols() * fam.rows();
-    XtX(0, 0) = size;
-
-    int n = fam.cols();
-    VectorXd SSys(n);
-    VectorXd XtY0s(n);
-    VectorXd XtY1s(n);
-    VectorXd XtX01s(n);
-    VectorXd XtX11s(n);
-    #pragma omp parallel for
-    for(int i = 1; i < n; i++){
-        double temp_pheno = pheno[i];
-        auto fam_block = fam.block(0, i, i, 1);
-        auto pheno_block = pheno.head(i) * temp_pheno;
-        SSys[i] = pheno_block.dot(pheno_block);
-        XtY0s[i] = pheno_block.sum();
-        XtY1s[i] = (pheno_block.transpose() * fam_block)[0];
-        XtX01s[i] = fam_block.sum();
-        XtX11s[i] = (fam_block.cwiseProduct(fam_block)).sum();
-    }
-    SSy = SSys.sum();
-    XtY[0] = XtY0s.sum();
-    XtY[1] = XtY1s.sum();
-    XtX(0, 1) = XtX01s.sum();
-    XtX(1, 1) = XtX11s.sum();
-
-    //MatrixXd XtXi = XtX.selfadjointView<Eigen::Upper>().inverse();
-    XtX(1,0) = XtX(0,1);
-    LOGGER << "XtX:" << endl;
-    LOGGER << XtX << endl;
-
-    Eigen::FullPivLU<MatrixXd> lu(XtX);
-    if(lu.rank() < XtX.rows()){
-        LOGGER.w(0, "the XtX matrix is not invertible.");
-        isSig = false;
-        return std::numeric_limits<double>::quiet_NaN();
-    }
-
-    MatrixXd XtXi = lu.inverse();
-
-    VectorXd betas = XtXi * XtY;
-    LOGGER << "beta:" << endl;
-    LOGGER << betas.transpose() << endl;
-
-    double sse = (SSy - betas.dot(XtY)) / (size - col_X);
-    LOGGER << "SSE: " << sse << endl;
-
-    VectorXd SDs = sse * XtXi.diagonal();
-    LOGGER << "SD: " << SDs.transpose() << endl;
-
-    double hsq = betas[betas.size() - 1];
-    double SD = SDs[SDs.size() - 1];
-    double Zsq = hsq * hsq / SD;
-    double p = StatLib::pchisqd1(Zsq);
-
-    pvalue = p + 0.0;
-
-    double Vpheno = pheno.array().square().sum() / (pheno.size() - 1);
-    //LOGGER.i(2, "Vg = " + to_string(hsq) + ", se = " + to_string(sqrt(SD)) +  ", P = " + to_string(p));
-    LOGGER << "\nSource\tVariance\tSE" << std::endl;
-    LOGGER << "Vg\t" << hsq << "\t" << sqrt(SD) << std::endl;
-    LOGGER << "Ve\t" << Vpheno - hsq << std::endl;
-    LOGGER << "Vp\t" << Vpheno << std::endl;
-    
-    LOGGER << "\nHeritability = " << hsq / Vpheno << " (Pval = " << p << ")" << std::endl;
-
-    if(p > 0.05){
-        isSig = false;
-    }else{
-        isSig = true;
-    }
-    return hsq;
-}
 
 void FastFAM::logLREML(const Ref<const VectorXd> pheno, vector<double> &varcomp, double &logL, double *Hinv){
     int n_comp = varcomp.size();

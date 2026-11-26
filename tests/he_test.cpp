@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <map>
 #include <numeric>
 #include <vector>
 
@@ -77,6 +78,95 @@ bool run_case(const std::vector<double> &z, const std::vector<double> &a, double
         check(significant_without_p == significant, "HE overloads return different significance");
 }
 
+using Relationships = std::map<std::pair<int, int>, double>;
+
+Relationships relationships(){
+    return {
+        {{0, 1}, 0.5}, {{0, 2}, 0.1}, {{0, 3}, 0.2},
+        {{1, 2}, 0.3}, {{1, 3}, 0.4}, {{2, 3}, 0.6},
+    };
+}
+
+Expected independent_sparse_regression(const Eigen::VectorXd &pheno, const Relationships &relationships){
+    const int n = static_cast<int>(pheno.size());
+    double ssy = 0.0;
+    double xty0 = 0.0;
+    double xty1 = 0.0;
+    for(int row = 1; row < n; row++){
+        for(int column = 0; column < row; column++){
+            const double product = pheno[row] * pheno[column];
+            ssy += product * product;
+            xty0 += product;
+            xty1 += product * relationships.at({column, row});
+        }
+    }
+
+    const double xx00 = static_cast<double>(n * n);
+    double xx01 = 0.0;
+    double xx11 = 0.0;
+    for(const auto &entry : relationships){
+        xx01 += entry.second;
+        xx11 += entry.second * entry.second;
+    }
+    const double determinant = xx00 * xx11 - xx01 * xx01;
+    const double inverse00 = xx11 / determinant;
+    const double inverse01 = -xx01 / determinant;
+    const double inverse11 = xx00 / determinant;
+    const double beta0 = inverse00 * xty0 + inverse01 * xty1;
+    const double slope = inverse01 * xty0 + inverse11 * xty1;
+    const double sse = (ssy - beta0 * xty0 - slope * xty1) / (n * n - 2);
+    const double variance = sse * inverse11;
+    const double z_square = slope * slope / variance;
+    const boost::math::chi_squared distribution(1.0);
+    const double pvalue = boost::math::cdf(boost::math::complement(distribution, z_square));
+    return {slope, pvalue, pvalue <= 0.05};
+}
+
+SpMat sparse_relationships(bool symmetric){
+    const Relationships entries = relationships();
+    SpMat fam(4, 4);
+    for(int index = 0; index < 4; index++) fam.insert(index, index) = 1.0;
+    for(const auto &entry : entries){
+        const int row = entry.first.first;
+        const int column = entry.first.second;
+        fam.insert(row, column) = entry.second;
+        if(symmetric) fam.insert(column, row) = entry.second;
+    }
+    fam.makeCompressed();
+    return fam;
+}
+
+bool run_sparse_case(const Eigen::VectorXd &pheno, double expected_slope){
+    const Expected expected = independent_sparse_regression(pheno, relationships());
+    if(!check(close(expected.slope, expected_slope, 1e-10), "sparse test fixture slope differs")) return false;
+
+    for(bool symmetric : {false, true}){
+        SpMat fam = sparse_relationships(symmetric);
+        bool significant = !expected.significant;
+        double pvalue = -1.0;
+        const double slope = HE::regress(fam, pheno, significant, pvalue);
+        if(!check(close(slope, expected.slope, 1e-10), "sparse HE slope differs from independent normal equations") ||
+            !check(close(pvalue, expected.pvalue, 1e-10), "sparse HE p-value differs from independent chi-square calculation") ||
+            !check(significant == expected.significant, "sparse HE significance threshold differs")) return false;
+
+        bool significant_without_p = !expected.significant;
+        const double slope_without_p = HE::regress(fam, pheno, significant_without_p);
+        if(!check(close(slope_without_p, slope, 1e-10), "sparse HE overloads return different slopes") ||
+            !check(significant_without_p == significant, "sparse HE overloads return different significance")) return false;
+    }
+    return true;
+}
+
+bool check_invalid_sparse(const SpMat &fam){
+    const Eigen::VectorXd pheno = (Eigen::VectorXd(4) << 1.0, 2.0, 3.0, 4.0).finished();
+    bool significant = true;
+    double pvalue = 0.375;
+    const double slope = HE::regress(fam, pheno, significant, pvalue);
+    return check(std::isnan(slope), "invalid sparse HE did not return NaN") &&
+        check(!significant, "invalid sparse HE was marked significant") &&
+        check(pvalue == 0.375, "invalid sparse HE modified the p-value");
+}
+
 }
 
 int main(){
@@ -88,5 +178,23 @@ int main(){
         std::cerr << "nonsignificant HE regression failed" << std::endl;
         return 1;
     }
+
+    const Eigen::VectorXd significant_pheno = (Eigen::VectorXd(4) << 1.0, 2.0, 3.0, 4.0).finished();
+    if(!run_sparse_case(significant_pheno, 15.300492610837436)){
+        std::cerr << "significant sparse HE regression failed" << std::endl;
+        return 1;
+    }
+    const Eigen::VectorXd nonsignificant_pheno = (Eigen::VectorXd(4) << 0.2, 1.0, -0.5, 1.5).finished();
+    if(!run_sparse_case(nonsignificant_pheno, 0.10197044334975394)){
+        std::cerr << "nonsignificant sparse HE regression failed" << std::endl;
+        return 1;
+    }
+
+    const SpMat empty(4, 4);
+    if(!check_invalid_sparse(empty)) return 1;
+    SpMat diagonal(4, 4);
+    for(int index = 0; index < 4; index++) diagonal.insert(index, index) = 1.0;
+    diagonal.makeCompressed();
+    if(!check_invalid_sparse(diagonal)) return 1;
     return 0;
 }

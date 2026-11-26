@@ -81,8 +81,6 @@ public:
     //void initMarkerVars();
 
 
-    static double HEreg(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);
-    static double HEreg(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig, double &pvalue);
     double MCREML(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);
     double spREML(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);
     double spREML_2df(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig, const double rho, double &logLikelihood);
