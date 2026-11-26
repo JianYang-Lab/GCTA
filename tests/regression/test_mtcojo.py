@@ -44,15 +44,19 @@ def summary_statistics(trait):
     return statistics
 
 
-def write_summary(path, trait):
+def write_statistics(path, statistics):
     Path(path).write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
             f"rs{index} A G 0.5 {stat['b']} {stat['se']} {stat['p']} 1000\n"
-            for index, stat in enumerate(summary_statistics(trait))
+            for index, stat in enumerate(statistics)
         ),
         encoding="utf-8",
     )
+
+
+def write_summary(path, trait):
+    write_statistics(path, summary_statistics(trait))
 
 
 def write_ld_scores(work_dir, scores=LD_SCORES, marker_count=MARKER_COUNT):
@@ -106,12 +110,26 @@ def mtcojo_arguments(prefix, trait_list, bxy, reference, weights):
     ]
 
 
+def read_log_matrix(output, label, size):
+    lines = Path(f"{output}.log").read_text(encoding="utf-8").splitlines()
+    start = lines.index(label)
+    values = [[float(value) for value in line.split()] for line in lines[start + 1:start + size + 1]]
+    assert len(values) == size and all(len(row) == size for row in values)
+    return values
+
+
 def check_zero_cross_intercept(output):
-    lines = output.with_suffix(".log").read_text(encoding="utf-8").splitlines()
-    start = lines.index("Intercept:")
-    values = [[float(value) for value in line.split()] for line in lines[start + 1:start + 3]]
+    values = read_log_matrix(output, "Intercept:", 2)
     assert values[0][0] == 1.0 and values[1][1] == 1.0
     assert values[0][1] == 0.0 and values[1][0] == 0.0
+
+
+def assert_matrix_close(actual, expected):
+    assert len(actual) == len(expected)
+    for actual_row, expected_row in zip(actual, expected):
+        assert len(actual_row) == len(expected_row)
+        for observed, reference in zip(actual_row, expected_row):
+            assert math.isclose(observed, reference, rel_tol=2e-5, abs_tol=1e-6)
 
 
 def compress_summary(source, destination, flip_index=None):
@@ -126,7 +144,7 @@ def compress_summary(source, destination, flip_index=None):
         stream.write("\n".join(lines) + "\n")
 
 
-def run_output(gcta, work_dir, threads, compressed_flip=False):
+def run_output(gcta, work_dir, threads, compressed_flip=False, compressed_ld=False):
     prefix, trait_list, bxy, reference, weights = make_fixture(work_dir)
     if compressed_flip:
         target = Path(trait_list.read_text(encoding="utf-8").splitlines()[0].split()[1])
@@ -136,6 +154,11 @@ def run_output(gcta, work_dir, threads, compressed_flip=False):
         compress_summary(target, target_gz)
         compress_summary(covariate, covariate_gz, flip_index=4)
         trait_list.write_text(f"Y {target_gz}\nX {covariate_gz}\n", encoding="utf-8")
+    if compressed_ld:
+        for directory in (reference, weights):
+            for source in directory.glob("*.l2.ldscore"):
+                compress_summary(source, Path(f"{source}.gz"))
+                source.unlink()
     output = run_gcta(
         gcta,
         work_dir,
@@ -182,48 +205,71 @@ def internal_statistics(trait):
 
 
 def write_internal_summary(path, trait):
-    Path(path).write_text(
-        "SNP A1 A2 freq b se p N\n"
-        + "".join(
-            f"rs{index} A G 0.5 {stat['b']} {stat['se']} {stat['p']} 1000\n"
-            for index, stat in enumerate(internal_statistics(trait))
-        ),
-        encoding="utf-8",
-    )
+    write_statistics(path, internal_statistics(trait))
 
 
-def expected_internal_bxy():
-    exposure = internal_statistics("X")[:10]
-    outcome = internal_statistics("Y")[:10]
-    ratios = [outcome[index]["b"] / exposure[index]["b"] for index in range(10)]
+def expected_gsmr(outcome, exposure, indices):
+    indices = list(indices)
+    ratios = [outcome[index]["b"] / exposure[index]["b"] for index in indices]
     ordered = sorted(ratios)
-    median = (ordered[4] + ordered[5]) / 2.0
+    middle = len(ordered) // 2
+    median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2.0
     variances = [
         (outcome[index]["se"] / exposure[index]["b"]) ** 2
         + median**2 * (exposure[index]["se"] / exposure[index]["b"]) ** 2
         + 1e-6
-        for index in range(10)
+        for index in indices
     ]
     precision = sum(1.0 / variance for variance in variances)
-    return sum(ratio / variance for ratio, variance in zip(ratios, variances)) / precision
+    estimate = sum(ratio / variance for ratio, variance in zip(ratios, variances)) / precision
+    return estimate, math.sqrt(1.0 / precision)
+
+
+def expected_internal_bxy():
+    return expected_gsmr(internal_statistics("Y"), internal_statistics("X"), range(10))[0]
+
+
+def make_internal_fixture(work_dir, target_statistics=None, covariate_statistics=None, markers=None):
+    work_dir = Path(work_dir)
+    prefix = work_dir / "input" / "reference"
+    write_plink(prefix, orthogonal_markers(64, INTERNAL_COUNT) if markers is None else markers)
+    target = work_dir / "target.ma"
+    covariate = work_dir / "covariate.ma"
+    if target_statistics is None:
+        write_internal_summary(target, "Y")
+    else:
+        write_statistics(target, target_statistics)
+    if covariate_statistics is None:
+        write_internal_summary(covariate, "X")
+    else:
+        write_statistics(covariate, covariate_statistics)
+    trait_list = work_dir / "traits.txt"
+    trait_list.write_text(f"Y {target}\nX {covariate}\n", encoding="utf-8")
+    reference, weights = write_ld_scores(work_dir, INTERNAL_LD_SCORES, INTERNAL_COUNT)
+    return prefix, trait_list, reference, weights
+
+
+def internal_mtcojo_arguments(prefix, trait_list, reference, weights):
+    return [
+        "--bfile",
+        prefix,
+        "--mtcojo-file",
+        trait_list,
+        "--ref-ld-chr",
+        reference,
+        "--w-ld-chr",
+        weights,
+    ]
 
 
 def run_internal_bxy(gcta, work_dir, threads):
     work_dir = Path(work_dir)
-    prefix = work_dir / "input" / "reference"
-    write_plink(prefix, orthogonal_markers(64, INTERNAL_COUNT))
-    target = work_dir / "target.ma"
-    covariate = work_dir / "covariate.ma"
-    write_internal_summary(target, "Y")
-    write_internal_summary(covariate, "X")
-    trait_list = work_dir / "traits.txt"
-    trait_list.write_text(f"Y {target}\nX {covariate}\n", encoding="utf-8")
-    reference, weights = write_ld_scores(work_dir, INTERNAL_LD_SCORES, INTERNAL_COUNT)
+    prefix, trait_list, reference, weights = make_internal_fixture(work_dir)
     output = run_gcta(
         gcta,
         work_dir,
         "internal",
-        ["--bfile", prefix, "--mtcojo-file", trait_list, "--ref-ld-chr", reference, "--w-ld-chr", weights, "--heidi-thresh", 0],
+        internal_mtcojo_arguments(prefix, trait_list, reference, weights) + ["--heidi-thresh", 0],
         threads=threads,
     )
     check_zero_cross_intercept(output)
@@ -244,17 +290,244 @@ def run_internal_bxy(gcta, work_dir, threads):
     return result
 
 
-def expect_missing_ld(gcta, work_dir):
+def internal_ld_statistics(ld_coefficient, se_start, se_step, se_period):
+    statistics = []
+    for index in range(INTERNAL_COUNT):
+        z_value = math.sqrt(1.0 + ld_coefficient * INTERNAL_LD_SCORES[index // 2])
+        se = se_start + se_step * (index % se_period)
+        statistics.append(
+            {
+                "b": z_value * se,
+                "se": se,
+                "p": math.erfc(abs(z_value) / math.sqrt(2.0)),
+                "z": z_value,
+            }
+        )
+    return statistics
+
+
+def assert_single_covar_output(result, target, covariate, bxy, indices=None, cross_intercept=0.0):
+    if indices is None:
+        indices = range(len(target))
+    indices = list(indices)
+    rows = read_table(result)
+    assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bC_se", "bC_pval"]
+    assert len(rows) == len(indices) + 1
+    for row, index in zip(rows[1:], indices):
+        assert len(row) == 11
+        assert row[:4] == [f"rs{index}", "A", "G", "0.5"]
+        assert math.isclose(float(row[4]), target[index]["b"], rel_tol=2e-5, abs_tol=1e-6)
+        assert math.isclose(float(row[5]), target[index]["se"], rel_tol=2e-5, abs_tol=1e-6)
+        assert math.isclose(float(row[6]), target[index]["p"], rel_tol=2e-5, abs_tol=1e-100)
+        assert row[7] == "1000"
+        expected_b = target[index]["b"] - bxy * covariate[index]["b"]
+        expected_se = math.sqrt(
+            target[index]["se"] ** 2
+            + bxy**2 * covariate[index]["se"] ** 2
+            - 2.0 * bxy * cross_intercept * covariate[index]["se"] * target[index]["se"]
+        )
+        expected_p = math.erfc(abs(expected_b / expected_se) / math.sqrt(2.0))
+        assert math.isclose(float(row[8]), expected_b, rel_tol=2e-5, abs_tol=1e-6)
+        assert math.isclose(float(row[9]), expected_se, rel_tol=2e-5, abs_tol=1e-6)
+        assert math.isclose(float(row[10]), expected_p, rel_tol=2e-5, abs_tol=1e-100)
+
+
+def read_finite_bxy(output):
+    lines = Path(f"{output}.log").read_text(encoding="utf-8").splitlines()
+    for line in lines:
+        fields = line.split()
+        if len(fields) == 3 and fields[0] == "bxy":
+            values = [float(fields[1]), float(fields[2])]
+            if all(math.isfinite(value) for value in values):
+                return values
+    raise AssertionError(f"No finite bxy estimate in {output}.log")
+
+
+def run_beta_heidi_global(gcta, work_dir, threads):
     work_dir = Path(work_dir)
-    prefix, trait_list, bxy, _, _ = make_fixture(work_dir)
-    output = work_dir / "missing_ld"
-    arguments = mtcojo_arguments(
-        prefix,
-        trait_list,
-        bxy,
-        work_dir / "absent_reference",
-        work_dir / "absent_weights",
+    target = internal_ld_statistics(0.01, 0.04, 0.001, 12)
+    covariate = internal_statistics("X")
+    prefix, trait_list, reference, weights = make_internal_fixture(work_dir, target_statistics=target)
+    arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + [
+        "--gsmr2-beta",
+        "--gsmr-snp-min",
+        "5",
+        "--heidi-thresh",
+        "0",
+        "0.3",
+    ]
+    output = run_gcta(gcta, work_dir, "mtcojo", arguments, threads=threads)
+    log = Path(f"{output}.log").read_text(encoding="utf-8")
+    for message in (
+        "10 of 10 SNPs remain eligible for focal-SNP selection",
+        "8 of 10 focal-SNP candidates remain after restricting bxy",
+        "1 pleiotropic SNPs are filtered by HEIDI-outlier analysis.",
+        "9 index SNPs are retained after HEIDI-outlier analysis.",
+    ):
+        assert message in log
+    assert Path(f"{output}.pleio_snps").read_text(encoding="utf-8") == "X Y rs4\n"
+    check_zero_cross_intercept(output)
+    retained = [index for index in range(10) if index != 4]
+    expected_bxy, expected_se = expected_gsmr(target, covariate, retained)
+    observed_bxy, observed_se = read_finite_bxy(output)
+    assert math.isclose(observed_bxy, expected_bxy, rel_tol=2e-5, abs_tol=1e-6)
+    assert math.isclose(observed_se, expected_se, rel_tol=2e-5, abs_tol=1e-6)
+    result = Path(f"{output}.mtcojo.cma")
+    assert_single_covar_output(result, target, covariate, expected_bxy)
+    assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
+    return result
+
+
+def run_beta_heidi_shortfall(gcta, work_dir, threads):
+    work_dir = Path(work_dir)
+    prefix, trait_list, reference, weights = make_internal_fixture(work_dir)
+    output = run_gcta(
+        gcta,
+        work_dir,
+        "mtcojo",
+        internal_mtcojo_arguments(prefix, trait_list, reference, weights) + ["--gsmr2-beta"],
+        threads=threads,
     )
+    log = Path(f"{output}.log").read_text(encoding="utf-8")
+    assert "Not enough SNPs to perform GSMR analysis. At least 10 SNPs are required." in log
+    assert "bxy is estimated from rg." in log
+    assert "bxy nan nan" in log
+    result = Path(f"{output}.mtcojo.cma")
+    rows = read_table(result)
+    assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bC_se", "bC_pval"]
+    assert len(rows) == INTERNAL_COUNT + 1
+    assert all(math.isnan(float(row[column])) for row in rows[1:] for column in (8, 9, 10))
+    assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
+    return result
+
+
+def run_multi_covar_external_bxy(gcta, work_dir, threads):
+    work_dir = Path(work_dir)
+    target = internal_ld_statistics(0.02, 0.04, 0.001, 12)
+    covariate1 = internal_statistics("X")
+    covariate2 = internal_ld_statistics(0.01, 0.045, 0.0015, 10)
+    prefix, trait_list, reference, weights = make_internal_fixture(work_dir, target_statistics=target)
+    covariate2_path = work_dir / "covariate2.ma"
+    write_statistics(covariate2_path, covariate2)
+    target_path = work_dir / "target.ma"
+    covariate1_path = work_dir / "covariate.ma"
+    trait_list.write_text(
+        f"Y {target_path}\nX1 {covariate1_path}\nX2 {covariate2_path}\n",
+        encoding="utf-8",
+    )
+    bxy = work_dir / "bxy.txt"
+    bxy.write_text("X1 0.4\nX2 -0.2\n", encoding="utf-8")
+    arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + ["--mtcojo-bxy", bxy]
+    output = run_gcta(gcta, work_dir, "mtcojo", arguments, threads=threads)
+    intercept = read_log_matrix(output, "Intercept:", 3)
+    genetic_correlation = read_log_matrix(output, "rg:", 3)
+    assert_matrix_close(intercept, [[1.0, 0.0, 1.00052], [0.0, 1.0, 0.0], [1.00052, 0.0, 1.0]])
+    assert_matrix_close(
+        genetic_correlation,
+        [[0.044, 0.0, 1.04736], [0.0, 3.29529, 0.0], [1.04736, 0.0, 0.022]],
+    )
+    result = Path(f"{output}.mtcojo.cma")
+    rows = read_table(result)
+    assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bC_se", "bC_pval"]
+    assert len(rows) == INTERNAL_COUNT + 1
+    for index, row in enumerate(rows[1:]):
+        assert len(row) == 11
+        assert row[:4] == [f"rs{index}", "A", "G", "0.5"]
+        assert math.isclose(float(row[4]), target[index]["b"], rel_tol=2e-5, abs_tol=1e-6)
+        assert math.isclose(float(row[5]), target[index]["se"], rel_tol=2e-5, abs_tol=1e-6)
+        expected_b = target[index]["b"] - 0.4 * covariate1[index]["b"] + 0.2 * covariate2[index]["b"]
+        covariance = -0.2 * intercept[0][2] * covariate2[index]["se"] * target[index]["se"]
+        expected_se = math.sqrt(
+            target[index]["se"] ** 2
+            + 0.4**2 * covariate1[index]["se"] ** 2
+            + 0.2**2 * covariate2[index]["se"] ** 2
+            - 2.0 * covariance
+        )
+        expected_p = math.erfc(abs(expected_b / expected_se) / math.sqrt(2.0))
+        assert math.isclose(float(row[8]), expected_b, rel_tol=2e-5, abs_tol=1e-6)
+        assert math.isclose(float(row[9]), expected_se, rel_tol=2e-5, abs_tol=1e-6)
+        assert math.isclose(float(row[10]), expected_p, rel_tol=2e-5, abs_tol=1e-100)
+    assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
+    return result
+
+
+def run_qc_badsnps(gcta, work_dir, threads):
+    work_dir = Path(work_dir)
+    prefix, trait_list, bxy, reference, weights = make_fixture(work_dir)
+    target_path = work_dir / "target.ma"
+    covariate_path = work_dir / "covariate.ma"
+    target_lines = target_path.read_text(encoding="utf-8").splitlines()
+    fields = target_lines[10].split()
+    fields[4] = "NA"
+    target_lines[10] = " ".join(fields)
+    fields = target_lines[12].split()
+    fields[1], fields[2] = "C", "T"
+    target_lines[12] = " ".join(fields)
+    target_path.write_text("\n".join(target_lines) + "\n", encoding="utf-8")
+    covariate_lines = covariate_path.read_text(encoding="utf-8").splitlines()
+    fields = covariate_lines[11].split()
+    fields[5] = "1e-9"
+    covariate_lines[11] = " ".join(fields)
+    covariate_path.write_text("\n".join(covariate_lines) + "\n", encoding="utf-8")
+    output = run_gcta(
+        gcta,
+        work_dir,
+        "mtcojo",
+        mtcojo_arguments(prefix, trait_list, bxy, reference, weights),
+        threads=threads,
+    )
+    assert Path(f"{output}.badsnps").read_text(encoding="utf-8") == "rs9\nrs10\nrs11\n"
+    log = Path(f"{output}.log").read_text(encoding="utf-8")
+    assert "3 SNPs have missing value or mismatched alleles." in log
+    cross_intercept = read_log_matrix(output, "Intercept:", 2)[0][1]
+    result = Path(f"{output}.mtcojo.cma")
+    assert_single_covar_output(
+        result,
+        summary_statistics("Y"),
+        summary_statistics("X"),
+        BXY,
+        indices=range(9),
+        cross_intercept=cross_intercept,
+    )
+    assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
+    return result
+
+
+def run_clump_ld_prune(gcta, work_dir, threads):
+    work_dir = Path(work_dir)
+    markers = orthogonal_markers(64, INTERNAL_COUNT)
+    markers[4] = markers[3].copy()
+    prefix, trait_list, reference, weights = make_internal_fixture(work_dir, markers=markers)
+    arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + [
+        "--clump-kb",
+        "0",
+        "--gsmr-snp-min",
+        "9",
+        "--heidi-thresh",
+        "0",
+    ]
+    output = run_gcta(gcta, work_dir, "mtcojo", arguments, threads=threads)
+    log = Path(f"{output}.log").read_text(encoding="utf-8")
+    assert "9 index SNPs are obtained from the clumping analysis" in log
+    assert "9 index SNPs are retained after HEIDI-outlier analysis." in log
+    check_zero_cross_intercept(output)
+    target = internal_statistics("Y")
+    covariate = internal_statistics("X")
+    retained = [index for index in range(10) if index != 3]
+    expected_bxy, expected_se = expected_gsmr(target, covariate, retained)
+    observed_bxy, observed_se = read_finite_bxy(output)
+    assert math.isclose(observed_bxy, expected_bxy, rel_tol=2e-5, abs_tol=1e-6)
+    assert math.isclose(observed_se, expected_se, rel_tol=2e-5, abs_tol=1e-6)
+    result = Path(f"{output}.mtcojo.cma")
+    assert_single_covar_output(result, target, covariate, expected_bxy)
+    assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
+    return result
+
+
+def run_gcta_failure(gcta, work_dir, name, arguments):
+    work_dir = Path(work_dir).resolve()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    output = work_dir / name
     environment = os.environ.copy()
     environment["OMP_NUM_THREADS"] = "1"
     environment["MKL_NUM_THREADS"] = "1"
@@ -276,10 +549,45 @@ def expect_missing_ld(gcta, work_dir):
         timeout=30,
         check=False,
     )
-    (work_dir / "missing_ld.console").write_text(result.stdout, encoding="utf-8")
-    assert result.returncode != 0
-    assert "cannot open the file" in result.stdout
-    assert "1.l2.M_5_50" in result.stdout
+    (work_dir / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode != 0, f"GCTA unexpectedly succeeded: {' '.join(command)}\n{result.stdout}"
+    return output, result.stdout
+
+
+def expect_missing_ld(gcta, work_dir):
+    work_dir = Path(work_dir)
+    prefix, trait_list, bxy, _, _ = make_fixture(work_dir)
+    arguments = mtcojo_arguments(
+        prefix,
+        trait_list,
+        bxy,
+        work_dir / "absent_reference",
+        work_dir / "absent_weights",
+    )
+    _, console = run_gcta_failure(gcta, work_dir, "missing_ld", arguments)
+    assert "cannot open the file" in console
+    assert "1.l2.M_5_50" in console
+
+
+def expect_freq_overflow(gcta, work_dir):
+    work_dir = Path(work_dir)
+    prefix, trait_list, bxy, reference, weights = make_fixture(work_dir)
+    for path in (work_dir / "target.ma", work_dir / "covariate.ma"):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        fields = lines[1].split()
+        fields[3] = "0.9"
+        lines[1] = " ".join(fields)
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    output, console = run_gcta_failure(
+        gcta,
+        work_dir,
+        "mtcojo",
+        mtcojo_arguments(prefix, trait_list, bxy, reference, weights),
+    )
+    assert "1 SNP(s) have large difference of allele frequency" in console
+    assert "there are too many SNPs that have large difference in allele frequency" in console
+    assert Path(f"{output}.freq.badsnps").read_text(encoding="utf-8") == "rs0\n"
+    assert not Path(f"{output}.mtcojo.cma").exists()
 
 
 def main():
@@ -287,17 +595,52 @@ def main():
     parser.add_argument("--gcta", required=True)
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
-    parser.add_argument("--scenario", required=True, choices=("output", "compressed_flip", "internal_bxy", "missing_ld"))
+    parser.add_argument(
+        "--scenario",
+        required=True,
+        choices=(
+            "output",
+            "compressed_flip",
+            "internal_bxy",
+            "missing_ld",
+            "beta_heidi_global",
+            "beta_heidi_shortfall",
+            "multi_covar_external_bxy",
+            "compressed_ld",
+            "qc_badsnps",
+            "freq_overflow_error",
+            "clump_ld_prune",
+        ),
+    )
     args = parser.parse_args()
     if args.scenario == "missing_ld":
         expect_missing_ld(args.gcta, args.work)
-    elif args.scenario == "internal_bxy":
-        single = run_internal_bxy(args.gcta, Path(args.work) / "single", 1)
-        multi = run_internal_bxy(args.gcta, Path(args.work) / "multi", 4)
+    elif args.scenario == "freq_overflow_error":
+        expect_freq_overflow(args.gcta, args.work)
+    elif args.scenario == "compressed_ld":
+        plain = run_output(args.gcta, Path(args.work) / "plain", 1)
+        single = run_output(args.gcta, Path(args.work) / "single", 1, compressed_ld=True)
+        multi = run_output(args.gcta, Path(args.work) / "multi", 4, compressed_ld=True)
+        assert_tables_close(plain, single)
         assert_tables_close(single, multi)
-    else:
+        for result in (single, multi):
+            assert not (result.parent / "mtcojo.freq.badsnps").exists()
+            assert not (result.parent / "mtcojo.mono.badsnps").exists()
+    elif args.scenario in ("output", "compressed_flip"):
         single = run_output(args.gcta, Path(args.work) / "single", 1, args.scenario == "compressed_flip")
         multi = run_output(args.gcta, Path(args.work) / "multi", 4, args.scenario == "compressed_flip")
+        assert_tables_close(single, multi)
+    else:
+        runners = {
+            "internal_bxy": run_internal_bxy,
+            "beta_heidi_global": run_beta_heidi_global,
+            "beta_heidi_shortfall": run_beta_heidi_shortfall,
+            "multi_covar_external_bxy": run_multi_covar_external_bxy,
+            "qc_badsnps": run_qc_badsnps,
+            "clump_ld_prune": run_clump_ld_prune,
+        }
+        single = runners[args.scenario](args.gcta, Path(args.work) / "single", 1)
+        multi = runners[args.scenario](args.gcta, Path(args.work) / "multi", 4)
         assert_tables_close(single, multi)
     print(f"Passed mtCOJO regression scenario: {args.scenario}")
 
