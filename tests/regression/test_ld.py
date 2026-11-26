@@ -86,6 +86,34 @@ def check_boundaries(gcta, work):
     assert outputs[0] == outputs[1], "LD boundary fixture differs between thread counts"
 
 
+def check_maf(gcta, work, prefix):
+    markers = synthetic_markers()
+    minimum_maf = 0.2
+    kept = []
+    for index, marker in enumerate(markers):
+        observed = [value for value in marker if value is not None]
+        frequency = sum(observed) / (2.0 * len(observed))
+        if min(frequency, 1.0 - frequency) > minimum_maf:
+            kept.append(index)
+    assert 0 < len(kept) < len(markers)
+    filtered = [markers[index] for index in kept]
+    for window in (0, 1000):
+        expected = expected_values(filtered, window)
+        outputs = [
+            check_output(
+                gcta,
+                prefix,
+                work / f"maf_window_{window}" / f"threads_{threads}",
+                window,
+                threads,
+                expected,
+                ("--maf", minimum_maf),
+            )
+            for threads in (1, 4)
+        ]
+        assert outputs[0] == outputs[1], f"MAF-filtered LD output differs between thread counts for window {window}"
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA LD matrix regression test")
     parser.add_argument("--gcta", required=True)
@@ -103,7 +131,8 @@ def main():
         multi = check_output(args.gcta, prefix, work / f"window_{window}" / "multi", window, 4, expected)
         assert single == multi, f"LD output differs between thread counts for window {window}"
     check_boundaries(args.gcta, work / "boundaries")
-    print("Passed LD matrix numeric, window, and thread regression checks")
+    check_maf(args.gcta, work, prefix)
+    print("Passed LD matrix numeric, MAF filter, window, and thread regression checks")
 
 
 if __name__ == "__main__":

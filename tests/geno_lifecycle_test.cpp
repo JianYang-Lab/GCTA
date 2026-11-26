@@ -56,9 +56,96 @@ bool check_layout(uint32_t sample_count){
     return false;
 }
 
+std::vector<uint64_t> reference_subset_copy(
+    const std::vector<uint8_t>& input,
+    const std::vector<uint32_t>& keep_indices,
+    uint32_t raw_sample_count,
+    uint32_t marker_count){
+    const uint32_t input_bytes = (raw_sample_count + 3) / 4;
+    const uint32_t output_bytes = (keep_indices.size() + 3) / 4;
+    const uint32_t output_words = (output_bytes + 7) / 8;
+    std::vector<uint64_t> expected(marker_count * output_words, 0);
+    uint8_t *output = reinterpret_cast<uint8_t *>(expected.data());
+    for(uint32_t marker = 0; marker < marker_count; marker++){
+        for(uint32_t output_index = 0; output_index < keep_indices.size(); output_index++){
+            const uint32_t input_index = keep_indices[output_index];
+            const uint8_t code = (
+                input[marker * input_bytes + input_index / 4] >> (2 * (input_index % 4))) & 3;
+            const size_t output_offset = marker * output_words * sizeof(uint64_t) + output_index / 4;
+            output[output_offset] |= code << (2 * (output_index % 4));
+        }
+    }
+    return expected;
+}
+
+bool check_subset_copy(
+    const std::string& name,
+    uint32_t raw_sample_count,
+    const std::vector<uint32_t>& keep_indices,
+    uint32_t marker_count){
+    const uint32_t input_bytes = (raw_sample_count + 3) / 4;
+    const uint32_t output_bytes = (keep_indices.size() + 3) / 4;
+    const uint32_t output_words = (output_bytes + 7) / 8;
+    std::vector<uint8_t> input(marker_count * input_bytes);
+    for(size_t index = 0; index < input.size(); index++){
+        input[index] = static_cast<uint8_t>(0x5b + 73 * index);
+    }
+    std::vector<uint64_t> keep_mask((raw_sample_count + 63) / 64, 0);
+    for(uint32_t index : keep_indices){
+        keep_mask[index / 64] |= 1ULL << (index % 64);
+    }
+    std::vector<uint64_t> actual(marker_count * output_words, 0x9e3779b97f4a7c15ULL);
+    const std::vector<uint64_t> expected = reference_subset_copy(
+        input, keep_indices, raw_sample_count, marker_count);
+    Geno::move_geno(
+        input.data(),
+        keep_mask.data(),
+        raw_sample_count,
+        keep_indices.size(),
+        marker_count,
+        actual.data());
+    if(actual == expected) return true;
+    std::cerr << "move_geno subset mismatch: " << name << std::endl;
+    for(size_t index = 0; index < actual.size(); index++){
+        if(actual[index] != expected[index]){
+            std::cerr << "word " << index << ": " << actual[index]
+                      << " != " << expected[index] << std::endl;
+        }
+    }
+    return false;
+}
+
+bool check_subset_edges(){
+    bool passed = true;
+    passed = check_subset_copy(
+        "sparse_byte_and_word_boundaries",
+        70,
+        {0, 1, 3, 4, 7, 8, 15, 16, 31, 32, 33, 34, 63, 64, 65, 69},
+        7) && passed;
+    passed = check_subset_copy(
+        "sparse_partial_output_word",
+        39,
+        {2, 5, 6, 11, 17, 30, 35, 38},
+        5) && passed;
+
+    std::vector<uint32_t> keep_indices;
+    for(uint32_t index = 0; index < 65; index++){
+        if(index != 31 && index != 32) keep_indices.push_back(index);
+    }
+    passed = check_subset_copy("dense_output_word_boundaries", 65, keep_indices, 4) && passed;
+
+    keep_indices.clear();
+    for(uint32_t index = 0; index < 37; index++){
+        keep_indices.push_back(index);
+    }
+    passed = check_subset_copy("all_keep_unaligned", 37, keep_indices, 3) && passed;
+    return passed;
+}
+
 int main(int argc, char **argv){
     if(argc != 2) return 2;
     if(!check_layout(8) || !check_layout(16) || !check_layout(40)) return 1;
+    if(!check_subset_edges()) return 1;
 
     std::map<std::string, std::vector<std::string>> options;
     options["--bfile"] = {argv[1]};

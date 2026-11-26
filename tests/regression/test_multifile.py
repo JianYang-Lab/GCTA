@@ -33,6 +33,30 @@ def make_fixture(work_dir, scenario):
     return prefixes, list_path
 
 
+def check_make_bed(gcta, work_dir, prefixes, list_path, threads):
+    output = run_gcta(
+        gcta,
+        work_dir,
+        "converted",
+        ["--mbfile", list_path, "--make-bed"],
+        threads=threads,
+    )
+    expected = Path(work_dir) / "input" / "expected"
+    write_plink(expected, MARKERS)
+    assert output.with_suffix(".bed").read_bytes() == expected.with_suffix(".bed").read_bytes()
+    expected_bim = "".join(
+        "\t".join(line.split()) + "\n"
+        for prefix in prefixes
+        for line in prefix.with_suffix(".bim").read_text(encoding="utf-8").splitlines()
+    )
+    assert output.with_suffix(".bim").read_text(encoding="utf-8") == expected_bim
+    expected_fam = "".join(
+        f"F1\tI{index}\t0\t0\t0\tnan\n" for index in range(len(MARKERS[0]))
+    )
+    assert output.with_suffix(".fam").read_text(encoding="utf-8") == expected_fam
+    return output
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA multi-file input regression tests")
     parser.add_argument("--gcta", required=True)
@@ -56,6 +80,7 @@ def main():
     else:
         expected_values, expected_counts = expected_grm(MARKERS, 0)
     outputs = []
+    converted = []
     for threads in (1, 4):
         work = Path(args.work) / f"threads_{threads}"
         prefixes, list_path = make_fixture(work, args.scenario)
@@ -66,7 +91,12 @@ def main():
         assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected_values, output)
         assert read_floats(output.with_suffix(".grm.N.bin")) == expected_counts
         outputs.append(output)
+        if args.scenario == "mbfile":
+            converted.append(check_make_bed(args.gcta, work, prefixes, list_path, threads))
     assert_grm_equal(*outputs)
+    if args.scenario == "mbfile":
+        for suffix in (".bed", ".bim", ".fam"):
+            assert converted[0].with_suffix(suffix).read_bytes() == converted[1].with_suffix(suffix).read_bytes()
     print(f"Passed multi-file regression scenario: {args.scenario}")
 
 
