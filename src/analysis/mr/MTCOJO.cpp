@@ -1,10 +1,10 @@
 #include "analysis/mr/MTCOJO.h"
 
 #include "infra/Logger.h"
+#include "infra/io/zfstream.h"
 
 #include "legacy/CommFunc.h"
 #include "legacy/StatFunc.h"
-#include "legacy/zfstream.h"
 
 #include <algorithm>
 #include <cmath>

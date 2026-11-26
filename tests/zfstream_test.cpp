@@ -1,4 +1,4 @@
-#include "legacy/zfstream.h"
+#include "infra/io/zfstream.h"
 
 #include <array>
 #include <filesystem>
@@ -33,7 +33,7 @@ public:
     TemporaryDirectory(){
         const fs::path parent = fs::temp_directory_path();
         for(unsigned int attempt = 0; attempt < 100; attempt++){
-            const fs::path candidate = parent / ("gcta_legacy_zfstream_test_" + std::to_string(attempt));
+            const fs::path candidate = parent / ("gcta_zfstream_test_" + std::to_string(attempt));
             std::error_code error;
             if(fs::create_directory(candidate, error)){
                 path_ = candidate;

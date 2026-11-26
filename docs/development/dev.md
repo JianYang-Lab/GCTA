@@ -16,10 +16,10 @@ Current module groups include:
 - `data/io`: BGEN variant metadata, compressed payload, and per-sample dosage decoding.
 - `data/expression` and `analysis/expression`: expression input, ERM, and eCOJO.
 - `data/summary` and `analysis/mr`: summary statistics, reference genotypes, GSMR, and mtCOJO.
-- `infra/io`: relationship-matrix output and other shared I/O.
+- `infra/io`: compressed streams, relationship-matrix output, and other shared I/O.
 - `infra/numeric`: matrix operations and numerical backends.
 
-The legacy PC-adjustment workflow still uses shared legacy summary support. `StatFunc`, string utilities, and compressed text helpers have not been fully consolidated and must not be replaced merely for architectural symmetry.
+The legacy PC-adjustment workflow still uses shared legacy summary support. `StatFunc` and string utilities have not been fully consolidated and must not be replaced merely for architectural symmetry.
 
 ## Option dispatch
 

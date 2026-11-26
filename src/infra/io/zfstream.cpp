@@ -7,7 +7,7 @@
  * This version is standard-compliant and compatible with gcc 3.x.
  */
 
-#include "zfstream.h"
+#include "infra/io/zfstream.h"
 
 #include <cstdio>           // for BUFSIZ
 #include <cstring>          // for strcpy, strcat, strlen (mode strings)

@@ -1,8 +1,7 @@
 #include "analysis/mr/GSMR.h"
 
 #include "infra/Logger.h"
-
-#include "legacy/zfstream.h"
+#include "infra/io/zfstream.h"
 
 #include <cmath>
 #include <iomanip>

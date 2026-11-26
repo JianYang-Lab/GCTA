@@ -252,11 +252,11 @@ target_include_directories(logger_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
 target_link_libraries(logger_test logger)
 add_test(NAME infra.logger COMMAND logger_test)
 set_tests_properties(infra.logger PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(legacy_zfstream_test legacy_zfstream_test.cpp "${CMAKE_SOURCE_DIR}/legacy/zfstream.cpp")
-target_include_directories(legacy_zfstream_test PRIVATE "${CMAKE_SOURCE_DIR}" ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
-target_link_libraries(legacy_zfstream_test zlib)
-add_test(NAME legacy.zfstream COMMAND legacy_zfstream_test)
-set_tests_properties(legacy.zfstream PROPERTIES LABELS "unit" TIMEOUT 120)
+add_executable(zfstream_test zfstream_test.cpp)
+target_include_directories(zfstream_test PRIVATE "${CMAKE_SOURCE_DIR}" ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
+target_link_libraries(zfstream_test zfstream)
+add_test(NAME infra.zfstream COMMAND zfstream_test)
+set_tests_properties(infra.zfstream PROPERTIES LABELS "unit" TIMEOUT 120)
 add_executable(legacy_utils_test legacy_utils_test.cpp
     "${CMAKE_SOURCE_DIR}/legacy/CommFunc.cpp"
     "${CMAKE_SOURCE_DIR}/legacy/StatFunc.cpp"
