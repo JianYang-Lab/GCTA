@@ -114,6 +114,7 @@ gcta_add_regression_test(error.unwritable_output test_errors.py unwritable_outpu
 gcta_add_regression_test(error.grm_short_write test_errors.py grm_short_write integration)
 set_tests_properties(error.grm_short_write PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 gcta_add_regression_test(error.legacy_invalid_option test_errors.py legacy_invalid_option integration)
+gcta_add_regression_test(error.geno_options test_errors.py geno_options integration)
 gcta_add_regression_test(legacy.grm_v1 test_legacy.py grm integration)
 gcta_add_regression_test(legacy.freq_v1 test_legacy.py frequency integration)
 gcta_add_regression_test(cli.threads_alias test_legacy.py threads_alias integration)

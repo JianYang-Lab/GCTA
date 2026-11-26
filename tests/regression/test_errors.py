@@ -15,6 +15,7 @@ SCENARIOS = (
     "legacy_invalid_option",
     "ld_invalid_window",
     "ld_file_sparse",
+    "geno_options",
 )
 
 
@@ -57,6 +58,201 @@ def prepare_bed(data_dir, work_dir, scenario):
     return prefix
 
 
+def check_geno_options(gcta, data_dir, work_dir):
+    data_dir = Path(data_dir).resolve()
+    work_dir = Path(work_dir).resolve()
+    prefix = data_dir / "gcta_legacy" / "toy"
+
+    x_prefix = work_dir / "fixtures" / "x" / "toy"
+    x_prefix.parent.mkdir(parents=True, exist_ok=True)
+    for suffix in (".bed", ".bim", ".fam"):
+        shutil.copyfile(prefix.with_suffix(suffix), x_prefix.with_suffix(suffix))
+    x_bim = x_prefix.with_suffix(".bim")
+    x_bim.write_text(
+        "".join(
+            "23 " + " ".join(line.split()[1:]) + "\n"
+            for line in x_bim.read_text(encoding="utf-8").splitlines()
+        ),
+        encoding="utf-8",
+    )
+    truncated_prefix = prepare_bed(data_dir, work_dir / "fixtures" / "truncated", "truncated_bed")
+
+    cases = (
+        {
+            "name": "bfile_multiple",
+            "arguments": ["--bfile", prefix, "otherprefix", "--freq"],
+            "returncode": 0,
+            "diagnostics": (
+                "Warning: There are multiple --bfile. Only the first item will be used in the analysis.",
+                "Warning: Marker: multiple --bfile, using the first one only",
+                "Warning: Geno: multiple --bfile, use the first one only",
+            ),
+            "v2": True,
+        },
+        {
+            "name": "maf_invalid",
+            "arguments": ["--bfile", prefix, "--freq", "--maf", "bad"],
+            "returncode": 1,
+            "diagnostics": ("Error: invalid value for --maf",),
+            "v2": False,
+        },
+        {
+            "name": "maf_out_of_range",
+            "arguments": ["--bfile", prefix, "--freq", "--maf", "-0.1"],
+            "returncode": 1,
+            "diagnostics": ("Error: value specified for--maf can't be smaller than 0 or larger than 0.5",),
+            "v2": False,
+        },
+        {
+            "name": "maf_zero",
+            "arguments": ["--bfile", prefix, "--freq", "--maf", "0"],
+            "returncode": 0,
+            "diagnostics": (),
+            "v2": True,
+        },
+        {
+            "name": "maf_multiple",
+            "arguments": ["--bfile", prefix, "--freq", "--maf", "0.1", "0.2"],
+            "returncode": 1,
+            "diagnostics": ("Error: GCTA does not support multiple values for --maf currently",),
+            "v2": False,
+        },
+        {
+            "name": "max_maf_out_of_range",
+            "arguments": ["--bfile", prefix, "--freq", "--max-maf", "0.6"],
+            "returncode": 1,
+            "diagnostics": (
+                "Error: the value specified for --max-maf can't be smaller than 0 or larger than 0.5",
+            ),
+            "v2": False,
+        },
+        {
+            "name": "max_maf_multiple",
+            "arguments": ["--bfile", prefix, "--freq", "--max-maf", "0.1", "0.2"],
+            "returncode": 1,
+            "diagnostics": ("Error:  GCTA does not support multiple values for --maf currently ",),
+            "v2": False,
+        },
+        {
+            "name": "maf_contradictory",
+            "arguments": ["--bfile", prefix, "--freq", "--maf", "0.4", "--max-maf", "0.3"],
+            "returncode": 1,
+            "diagnostics": (
+                "Error: value specified for --max-maf can't be smaller than that for --min-maf",
+            ),
+            "v2": False,
+        },
+        {
+            "name": "geno_zero",
+            "arguments": ["--bfile", prefix, "--freq", "--geno", "0"],
+            "returncode": 0,
+            "diagnostics": (),
+            "v2": True,
+        },
+        {
+            "name": "hard_call_thresh_invalid",
+            "arguments": ["--bfile", prefix, "--freq", "--hard-call-thresh", "bad"],
+            "returncode": 1,
+            "diagnostics": ("Error: invalid value in --hard-call-thresh",),
+            "v2": False,
+        },
+        {
+            "name": "hard_call_thresh_multiple",
+            "arguments": ["--freq", "--hard-call-thresh", "0.1", "0.2"],
+            "returncode": 1,
+            "diagnostics": ("Error:  GCTA does not support multiple values for --hard-call-thresh currently.",),
+            "v2": False,
+        },
+        {
+            "name": "freq_with_parameter",
+            "arguments": ["--bfile", prefix, "--freq", "0.1"],
+            "returncode": 0,
+            "diagnostics": (
+                "Warning: --freq should not be followed by any parameter, if you want to calculate the allele "
+                "frequencies in founders only, please specify by --founders option",
+            ),
+            "v2": True,
+        },
+        {
+            "name": "freqx_with_parameter",
+            "arguments": ["--bfile", x_prefix, "--freqx", "0.1"],
+            "returncode": 0,
+            "diagnostics": (
+                "Warning: --freq should not be followed by any other parameter, if you want to calculate the allele "
+                "frequencies in founders only, please specify by --founders option",
+            ),
+            "v2": True,
+        },
+        {
+            "name": "recodet_invalid",
+            "arguments": ["--bfile", prefix, "--recodet", "nope"],
+            "returncode": 1,
+            "diagnostics": ("Error: can't recognize recode method: nope",),
+            "v2": False,
+        },
+        {
+            "name": "truncated_bed_make_bed",
+            "arguments": ["--bfile", truncated_prefix, "--make-bed"],
+            "returncode": 1,
+            "diagnostics": (f"Error: error in reading data from [{truncated_prefix}.bed].",),
+            "v2": True,
+        },
+    )
+
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    failures = []
+    for case in cases:
+        name = case["name"]
+        case_work = work_dir / name
+        case_work.mkdir(parents=True, exist_ok=True)
+        output = case_work / "result"
+        command = [
+            str(Path(gcta).resolve()),
+            *map(str, case["arguments"]),
+            "--out",
+            str(output),
+            "--thread-num",
+            "1",
+        ]
+        try:
+            result = subprocess.run(
+                command,
+                cwd=case_work,
+                env=environment,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as error:
+            raise AssertionError(f"GCTA did not finish within 30 seconds: {name}") from error
+        (case_work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+
+        case_failures = []
+        if result.returncode != case["returncode"]:
+            case_failures.append(f"exit code {result.returncode} != {case['returncode']}")
+        diagnostics = tuple(
+            line for line in result.stdout.splitlines() if line.startswith(("Warning:", "Error:"))
+        )
+        if diagnostics != case["diagnostics"]:
+            case_failures.append(f"diagnostics {diagnostics!r} != {case['diagnostics']!r}")
+        if "Accepted options:" in result.stdout:
+            case_failures.append("unexpected legacy parser fallback")
+        if case["v2"] and "Options:" not in result.stdout:
+            case_failures.append("missing v2 option listing")
+        if case["returncode"] == 0 and result.returncode == 0 and not output.with_suffix(".frq").is_file():
+            case_failures.append("missing allele-frequency output")
+        if case_failures:
+            failures.append(f"{name}: " + "; ".join(case_failures))
+        else:
+            print(f"Passed Geno option case: {name}")
+
+    assert not failures, "Geno option validation failures:\n" + "\n".join(failures)
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA I/O error regression tests")
     parser.add_argument("--gcta", required=True)
@@ -66,6 +262,10 @@ def main():
     args = parser.parse_args()
     work = Path(args.work).resolve()
     output = work / "result"
+    if args.scenario == "geno_options":
+        check_geno_options(args.gcta, args.data, work)
+        print(f"Passed Geno option regression scenario: {args.scenario}")
+        return
     if args.scenario == "missing_input":
         prefix = work / "absent" / "missing"
         arguments = ["--bfile", prefix, "--make-grm", "--out", output]
