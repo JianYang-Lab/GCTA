@@ -496,6 +496,33 @@ def run_grm_merge(gcta, work, threads):
     assert_floats_close(read_floats(Path(f"{outputs[0]}.grm.bin")), expected_first, outputs[0])
     assert_floats_close(read_floats(Path(f"{outputs[1]}.grm.bin")), expected_second, outputs[1])
 
+    for mode, flag, selected, expected_ids in (
+        ("keep", "--keep", [1, 2, 4], [1, 2]),
+        ("remove", "--remove", [2, 9], [1, 3]),
+    ):
+        sample_list = work / f"{mode}.txt"
+        sample_list.write_text("".join(f"F1\tI{index}\n" for index in selected), encoding="utf-8")
+        filtered = run_gcta(
+            gcta,
+            work,
+            f"unified_{mode}",
+            ["--mgrm", file_list, "--unify-grm", flag, sample_list],
+            threads=threads,
+        )
+        assert_v2(filtered, "Writing unified GRM in binary format")
+        for output, ids, values in (
+            (Path(f"{work}first_unified_{mode}"), first_ids, first),
+            (Path(f"{work}second_unified_{mode}"), second_ids, second),
+        ):
+            assert read_ids(Path(f"{output}.grm.id")) == expected_ids
+            indices = [ids.index(index) for index in expected_ids]
+            expected = [
+                values[row][indices[column]]
+                for row_index, row in enumerate(indices)
+                for column in range(row_index + 1)
+            ]
+            assert_floats_close(read_floats(Path(f"{output}.grm.bin")), expected, output)
+
     subtract_ids = [0, 1, 2]
     subtract_matrix = [[1.0 if row == column else 0.1 for column in range(3)] for row in range(3)]
     subtract_prefix = work / "input" / "subtract"
