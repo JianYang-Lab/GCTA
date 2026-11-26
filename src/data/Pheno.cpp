@@ -193,7 +193,6 @@ void Pheno::reinit(){
     if(num_keep == 0){
         LOGGER.e(0, "0 individual remains for further analysis.");
     }
-    //init_mask_block();
     index_keep_male.clear();
     index_keep_sex.clear();
     index_keep_male_extract.clear();
@@ -543,7 +542,6 @@ void Pheno::read_fam(string fam_file) {
         //LOGGER.p(0, to_string(line_number) + " subjects in fam processed");
     }
     num_ind = fid.size();
-    num_bytes = (num_ind + 3) / 4;
     num_keep = index_keep.size();
     LOGGER.i(0, to_string(num_ind) + " individuals to be included from FAM file.");
     fam.close();
@@ -568,21 +566,6 @@ vector<string> Pheno::get_id(int from_index, int to_index, string delim ){
         //out_id.push_back(mark[raw_index]);
     }
     return out_id;
-}
-
-// ori_index, original raw count in fam file
-PhenoMask Pheno::get_indi_mask(uint32_t ori_index){
-    uint32_t pos_byte = ori_index % 4;
-    switch(pos_byte){
-        case 0:
-            return PhenoMask(3, 0);
-        case 1:
-            return PhenoMask(12, 2);
-        case 2:
-            return PhenoMask(48, 4);
-        default:
-            return PhenoMask(192, 6);
-    }
 }
 
 vector<uint32_t>& Pheno::get_index_keep() {
@@ -627,25 +610,6 @@ void Pheno::get_pheno(vector<string>& ids, vector<double>& pheno){
 }
 
 
-uint8_t Pheno::extract_genobit(uint8_t *const buf, int index_in_keep) {
-    //return 3;
-    uint32_t raw_index = index_keep[index_in_keep];
-    //PhenoMask mask = get_indi_mask(raw_index);
-    uint8_t mask, shift;
-    switch(raw_index % 4){
-        case 0:
-            mask = 3; shift = 0; break;
-        case 1:
-            mask = 12; shift = 2; break;
-        case 2:
-            mask = 48; shift = 4; break;
-        default:
-            mask = 192; shift = 6;
-    }
-    uint8_t extract_byte = *(buf + raw_index / 4);
-    return (extract_byte & mask) >> shift;
-}
-
 uint32_t Pheno::count_raw(){
     return num_ind;
 }
@@ -656,10 +620,6 @@ uint32_t Pheno::count_keep(){
 
 uint32_t Pheno::count_male(){
     return index_keep_male.size();
-}
-
-int8_t Pheno::get_sex(uint32_t index){
-    return sex[index_keep[index]];
 }
 
 // remove have larger priority than keep, once the SNP has been removed, it
@@ -796,140 +756,9 @@ void Pheno::reinit_rm(vector<uint32_t> &keeps, vector<uint32_t> &rms, int total_
 }
 
 
-void Pheno::init_bmask_block(){
-    int max_block = (index_keep[index_keep.size()-1] + 31) / 32;
-    block_num = max_block;
-    int max_index = max_block * 32 - 1;
-
-    int start_rm_index;
-    if(index_rm.size() == 0){
-        start_rm_index = index_keep[index_keep.size()-1] + 1;
-    }else{
-        start_rm_index = index_rm[index_rm.size() - 1] + 1;
-    }
-
-    for(int rm_index = start_rm_index; rm_index <= max_index; rm_index++){
-        index_rm.push_back(rm_index);
-    }
-
-    int cur_block = 0;
-    auto last_it_keep = index_keep.begin();
-    auto last_it_rm = index_rm.begin();
-    while(cur_block < max_block){
-        uint32_t start_val = cur_block * 32;
-        uint32_t end_val = start_val + 31;
-        auto it_keep = std::upper_bound(last_it_keep, index_keep.end(), end_val); 
-        bool keep_found = true;
-        uint32_t cur_index = *(it_keep - 1);
-        if(cur_index >= start_val && cur_index <= end_val){
-            keep_block_index.push_back(cur_block);
-            uint64_t mask_item = 0xFFFFFFFFFFFFFFFF;
-            uint64_t mask_add_item = 0;
-            auto begin_it_rm = std::upper_bound(last_it_rm, index_rm.end(), start_val);
-            auto end_it_rm = std::upper_bound(begin_it_rm, index_rm.end(), end_val);
-            if((*begin_it_rm) >= start_val && (*end_it_rm) <= end_val){
-                for(auto it = begin_it_rm; it <= end_it_rm; it++){
-                    uint32_t cur_offset = (*it) - start_val;
-                    int cur_byte = cur_offset / 4;
-                    uint8_t *mask_pos = (uint8_t *) ((&mask_item) + cur_byte);
-                    uint8_t *mask_add_pos = (uint8_t *)((&mask_add_item) + cur_byte);
-                    int cur_bitpos = cur_offset % 4;
-                    uint8_t mask_piece;
-                    uint8_t mask_add_piece;
-                    switch(cur_bitpos){
-                        case 0:
-                            mask_piece = 0b11111100;
-                            mask_add_piece = 0b00000001;
-                            break;
-                        case 1:
-                            mask_piece = 0b11110011;
-                            mask_add_piece = 0b00000100;
-                            break;
-                        case 2:
-                            mask_piece = 0b11001111;
-                            mask_add_piece = 0b00010000;
-                            break;
-                        case 3:
-                            mask_piece = 0b00111111;
-                            mask_add_piece = 0b01000000;
-                    }
-                    (*mask_pos) &= mask_piece;
-                    (*mask_add_pos) += mask_add_piece;
-                }
-            }
-            mask_items.push_back(mask_item);
-            mask_add_items.push_back(mask_add_item);
-            last_it_rm = end_it_rm;
-        }
-        last_it_keep = it_keep;
-        cur_block++;
-    }
-}
-
-
-void Pheno::init_mask_block(){
-    mask_block.clear();
-    mask_add_block.clear();
-    for(const auto &index : index_rm){
-        int byte_pos = index / 4;
-        Mask_t::iterator cur_item = mask_block.lower_bound(byte_pos);
-        Mask_t::iterator cur_add_item = mask_add_block.lower_bound(byte_pos);
-        uint8_t mask_item = 0;
-        uint8_t mask_add_item = 0;
-        switch(index % 4){
-            case 0:
-                mask_item = 0b11111100;
-                mask_add_item = 0b00000001;
-                break;
-            case 1:
-                mask_item = 0b11110011;
-                mask_add_item = 0b00000100;
-                break;
-            case 2:
-                mask_item = 0b11001111;
-                mask_add_item = 0b00010000;
-                break;
-            case 3:
-                mask_item = 0b00111111;
-                mask_add_item = 0b01000000;
-        }
-
-        if(cur_item != mask_block.end() && !(mask_block.key_comp()(byte_pos, cur_item->first))){
-            cur_item->second = cur_item->second & mask_item;
-            cur_add_item->second = cur_add_item->second + mask_add_item;
-        }else{
-            mask_block.insert(cur_item, Mask_t::value_type(byte_pos, mask_item));
-            mask_add_block.insert(cur_add_item, Mask_t::value_type(byte_pos, mask_add_item));
-        }
-
-    }
-}
-
-void Pheno::mask_geno_keep(uint8_t *const geno_1block, int num_blocks) {
-    if(mask_block.size() == 0){
-        return;
-    }
-    #pragma omp parallel for schedule(dynamic) 
-    for(int cur_block = 0; cur_block < num_blocks; cur_block++){
-        uint8_t *cur_pos =  geno_1block + cur_block * num_bytes;
-        for(const auto &item : mask_block){
-            uint8_t *mask_pos = cur_pos + item.first;
-            *mask_pos = ((*mask_pos) & item.second) + mask_add_block[item.first];
-        }
-    }
-}
 //maskp must be zeroed
 void Pheno::getMaskBit(uint64_t *maskp){
     for(auto keep_item : index_keep){
-        uint32_t cur_qword = keep_item / 64;
-        uint32_t cur_offset = keep_item % 64;
-        maskp[cur_qword] |= k1LU << cur_offset;
-    }
-}
-
-//maskp must be zeroed
-void Pheno::getMaskBitMale(uint64_t *maskp){
-    for(auto keep_item : index_keep_male){
         uint32_t cur_qword = keep_item / 64;
         uint32_t cur_offset = keep_item % 64;
         maskp[cur_qword] |= k1LU << cur_offset;
