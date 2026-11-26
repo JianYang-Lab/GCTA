@@ -78,11 +78,11 @@ double HE::regress(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eig
     XtX(0, 0) = size;
 
     int n = fam.cols();
-    Eigen::VectorXd SSys(n);
-    Eigen::VectorXd XtY0s(n);
-    Eigen::VectorXd XtY1s(n);
-    Eigen::VectorXd XtX01s(n);
-    Eigen::VectorXd XtX11s(n);
+    Eigen::VectorXd SSys = Eigen::VectorXd::Zero(n);
+    Eigen::VectorXd XtY0s = Eigen::VectorXd::Zero(n);
+    Eigen::VectorXd XtY1s = Eigen::VectorXd::Zero(n);
+    Eigen::VectorXd XtX01s = Eigen::VectorXd::Zero(n);
+    Eigen::VectorXd XtX11s = Eigen::VectorXd::Zero(n);
     #pragma omp parallel for
     for(int i = 1; i < n; i++){
         double temp_pheno = pheno[i];
