@@ -102,6 +102,12 @@ int main(){
         std::cerr << "Actual file list: " << options["beds"] << "\nExpected file list: " << expected_files << std::endl;
         return fail("multi-file option normalization failed");
     }
+    std::map<std::string, double> numeric_options;
+    addOneValOption("maf", "--maf", parsed, numeric_options, 0.05, 0.0, 0.5);
+    if(numeric_options["maf"] != 0.05) return fail("numeric option default failed");
+    std::map<std::string, std::vector<std::string>> numeric_input{{"--maf", {"0.25"}}};
+    addOneValOption("maf", "--maf", numeric_input, numeric_options, 0.05, 0.0, 0.5);
+    if(numeric_options["maf"] != 0.25) return fail("numeric option parsing failed");
 
     const auto table_path = directory / "table.txt";
     std::ofstream(table_path) << "# FID IID VALUE\nF1 I1 1.5 okay\nF2 I2 2.5 extra surplus\n";
