@@ -167,6 +167,7 @@ endforeach(lib_src)
 
 target_link_libraries(numericbackend logger)
 target_link_libraries(optionio logger)
+target_link_libraries(commfunc logger)
 target_link_libraries(pheno logger optionio utils)
 target_link_libraries(marker logger optionio utils)
 target_link_libraries(bgenpayload logger zlib libzstd)

@@ -13,7 +13,7 @@
 
 #include <cstdio>
 
-#include "CommFunc.h"
+#include "infra/CommFunc.h"
 
 #include <dcdflib.h>
 #include <Eigen/Dense>

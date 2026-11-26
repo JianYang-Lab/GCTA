@@ -1,4 +1,5 @@
-#include "legacy/CommFunc.h"
+#include "infra/CommFunc.h"
+
 #include "legacy/StatFunc.h"
 #include "legacy/StrFunc.h"
 

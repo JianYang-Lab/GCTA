@@ -19,11 +19,11 @@
 
 #include "infra/cpu.h"
 
+#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 #include "infra/Matrix.hpp"
 #include "infra/io/zfstream.h"
 
-#include "CommFunc.h"
 #include "StatFunc.h"
 #include "StrFunc.h"
 

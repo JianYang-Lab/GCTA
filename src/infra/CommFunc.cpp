@@ -8,7 +8,7 @@
  * details
  */
 
-#include "CommFunc.h"
+#include "infra/CommFunc.h"
 
 #include "infra/Logger.h"
 
