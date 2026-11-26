@@ -45,8 +45,6 @@ typedef struct GenoBufItem{
 
     // out
     bool valid;
-  //  int refAllele; //0 as 1, 1 as GCTA
-    uint8_t isSexXY;   // 0: no, 1: X, 2: Y
     vector<double> geno;
     vector<uintptr_t> missing;
     double af;
@@ -104,7 +102,6 @@ private:
     FILE* hOut = NULL;
     int64_t num_byte_per_marker;
     int64_t num_byte_buffer;
-    int num_blocks;
     int num_finished_markers = 0;
     int num_marker_freq = 0;
     bool bFreqFiltered = false;
@@ -153,7 +150,6 @@ private:
     double min_maf = 0.0;
     double max_maf = 0.5;
     double dFilterInfo = 0;
-    bool bFilterMAF = false;
     double dFilterMiss = 0; // 1 - missingrate
     void deterFilterMAF();
 
@@ -198,8 +194,6 @@ private:
     bool f_std = false;
     void setMaleWeight(double &weight, bool &needWeight); // set the male weight by bGRM, dc specity
 
-    int8_t alleModel = 1; // 1: add; 2: Dom; 3: Reces; 4: Het; //currently unused affect a0 a1 a2 na;
-
     int curBufferIndex;
     vector<int> numMarkersReadBlocks;
     vector<uint8_t> isMarkersSexXYs;
@@ -232,7 +226,6 @@ private:
     uintptr_t *keepMaskPtr = NULL;
     uintptr_t *keepMaskInterPtr = NULL; 
     
-    uint32_t keepSexSampleCT;
     uint32_t keepMaleSampleCT;
 
     vector<uint32_t> keepSexIndex;  // in the raw index of fam
@@ -255,7 +248,6 @@ private:
     int pgenDosageMainPtrSize;
 
     std::ofstream osOut;
-    FILE * bOut = NULL;
     vector<char> osBuf;
     uint32_t numMarkerOutput = 0;
 

@@ -54,12 +54,6 @@
       _BitScanForward64(&tz, value);
       return tz;
   }
-  
-  uint32_t __inline CLZ64U(uint64_t value){
-      unsigned long lz = 0;
-      _BitScanReverse64(&lz, value);
-      return 63 - lz;
-  }
 #else
   //#define CTZU __builtin_ctz
   //#define CLZU __builtin_clz
@@ -333,10 +327,6 @@ bool Geno::filterMAF(){
 
         marker->keep_extracted_index(extract_index);
 
-        //init_AsyncBuffer();
-        num_blocks = marker->count_extract() / Constants::NUM_MARKER_READ +
-                     (marker->count_extract() % Constants::NUM_MARKER_READ != 0);
-        //LOGGER << "num_blocks: " << num_blocks << ", count extract: " << marker->count_extract() << std::endl;
         LOGGER.i(0, to_string(extract_index.size()) + " SNPs remain from --maf or --max-maf,  ");
         num_marker_freq = extract_index.size();
         bFreqFiltered = true;
@@ -401,11 +391,6 @@ void Geno::init_AF(string alleleFileName) {
         bHasPreAF = true;
     }
 
-    //init_AsyncBuffer();
-    num_blocks = marker->count_extract() / Constants::NUM_MARKER_READ +
-        (marker->count_extract() % Constants::NUM_MARKER_READ != 0);
-
-    
 }
 
 void Geno::init_AsyncBuffer(){
@@ -494,7 +479,6 @@ void Geno::preGenoDouble(int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, boo
     keepSexIndex = pheno->getSexValidRawIndex();
     keepMaleIndex = pheno->getMaleRawIndex();
     keepMaleExtractIndex = pheno->getMaleExtractIndex();
-    keepSexSampleCT = keepSexIndex.size();
     keepMaleSampleCT = keepMaleIndex.size();
 
     this->bMakeGeno = bMakeGeno;
@@ -852,18 +836,11 @@ void Geno::getGenoDouble_bed(uintptr_t *buf, int idx, GenoBufItem* gbuf){
     SNPInfo snpinfo;
     uintptr_t *cur_buf = buf + idx * bedRawGenoBuf1PtrSize;
     uint8_t isSexXY = isMarkersSexXYs[curBufferIndex];
-    bool hasNoHET = true;
     if(isSexXY != 1){
         PgenReader::CountHardFreqMissExt(cur_buf, keepMaskInterPtr, rawSampleCT, keepSampleCT, &snpinfo, f_std);
     }else{
         string errmsg;
-        hasNoHET = PgenReader::CountHardFreqMissExtX(cur_buf, keepMaskInterPtr, maleMaskInterPtr, rawSampleCT, keepSampleCT, keepMaleSampleCT, &snpinfo, errmsg, iDC==1, f_std);
-        /*
-            if(errmsg == "het"){
-                LOGGER.e(0, "found heterozygote coding (=1) on ChrX (23) for male samples. GCTA treats ChrX (23) as non-PAR and codes male genotype on ChrX as either 0 or 2. \nPlease check the gender information in your genotype file, or use PLINK --split-x to separate the ChrX into non-PAR (chr23) and PAR (chr25) regions for further analysis.\nThe non-PAR region is assumed to have the dosage compensation issue, and you can specify it with the --dc flag, with 0: no compensation, and 1: dosage compensation (the default is 1 in GCTA).");
-            }
-        }
-        */
+        PgenReader::CountHardFreqMissExtX(cur_buf, keepMaskInterPtr, maleMaskInterPtr, rawSampleCT, keepSampleCT, keepMaleSampleCT, &snpinfo, errmsg, iDC==1, f_std);
     }
     uint32_t curExtractIndex = gbuf->extractedMarkerIndex;
     bool isEffRev = marker->isEffecRev(curExtractIndex);
@@ -949,16 +926,6 @@ void Geno::getGenoDouble_bed(uintptr_t *buf, int idx, GenoBufItem* gbuf){
                 PgenReader::ExtractDoubleExt(cur_buf, keepMaskPtr, rawSampleCT, keepSampleCT, lookup, gbuf->geno.data(), pmiss); 
                 // adjust for chr X;
                 if(isSexXY == 1){
-                    /* don't set to missing
-                    if(!hasNoHET){
-                        for(int i = 0 ; i < keepMaleSampleCT; i++){
-                            uint32_t curMaleIndex = keepMaleExtractIndex[i];
-                            if(gbuf->geno[curMaleIndex] == a1){
-                                gbuf->geno[curMaleIndex] = na;
-                            }
-                        }
-                    }
-                    */
                     double weight;
                     bool needWeight;
                     setMaleWeight(weight, needWeight);
@@ -1087,12 +1054,6 @@ void Geno::getGenoDouble_bgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
 
     uint32_t curSampleCT = keepSampleCT;
     vector<uint32_t> *curSampleIndexPtr = &sampleKeepIndex;
-    /* // use default female mode
-    if(isSexXY == 1){
-        curSampleCT = keepSexSampleCT;
-        curSampleIndexPtr = &keepSexIndex;
-    }
-    */
 
     for(int j = 0; j < curSampleCT; j++){
         uint32_t sindex = (*curSampleIndexPtr)[j];
@@ -2208,12 +2169,6 @@ double Geno::getFilterMiss(){
 void Geno::deterFilterMAF(){
     if(max_maf < min_maf){
         LOGGER.e(0, "the value specified for --max-maf can't be smaller than that for --min-maf");
-    }
-
-    if(std::abs(min_maf) <= 1e-10 && std::abs(max_maf - 0.5) <= 1e-10){
-        this->bFilterMAF = false;
-    }else{
-        this->bFilterMAF = true;
     }
 }
 
