@@ -81,8 +81,6 @@ public:
     //void initMarkerVars();
 
 
-    static double HEreg(vector<double> &Zij, vector<double> &Aij, bool &isSig);
-    static double HEreg(vector<double> &Zij, vector<double> &Aij, bool &isSig, double &pvalue);
     static double HEreg(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);
     static double HEreg(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig, double &pvalue);
     double MCREML(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);

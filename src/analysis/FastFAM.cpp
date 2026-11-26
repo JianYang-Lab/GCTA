@@ -18,6 +18,7 @@
 #include "infra/cpu.h"
 
 #include "analysis/FastFAM.h"
+#include "analysis/HE.h"
 #include "analysis/SPA.h"
 #include "analysis/StatLib.h"
 
@@ -703,7 +704,7 @@ FastFAM::FastFAM(){
                                 }
                             }
                             
-                            VG_temp[iteration] = HEreg(Zij, Aij, fam_flag_temp, pvalue_temp[iteration]);
+                            VG_temp[iteration] = HE::regress(Zij, Aij, fam_flag_temp, pvalue_temp[iteration]);
                             fam_flag_vec[iteration] = fam_flag_temp;
                             
                             Aij.clear();
@@ -800,7 +801,7 @@ FastFAM::FastFAM(){
                             }
                         }
 
-                        VG = HEreg(Zij, Aij, fam_flag);
+                        VG = HE::regress(Zij, Aij, fam_flag);
                     }else{
                         string vgEstMethod = options["VgEstMethod"];
                         if(vgEstMethod == "HE"){
@@ -1823,51 +1824,6 @@ double FastFAM::spREML_2df(const Ref<const SpMat> fam, const Ref<const VectorXd>
     
     return Vg;
 }
-
-double FastFAM::HEreg(vector<double> &Zij, vector<double> &Aij, bool &isSig){
-    double p_val;
-    return HEreg(Zij, Aij, isSig, p_val);
-}
-
-double FastFAM::HEreg(vector<double> &Zij, vector<double> &Aij, bool &isSig, double &pvalue){
-    Map<VectorXd> ZVec(Zij.data(), Zij.size());
-    Map<VectorXd> AVec(Aij.data(), Aij.size());
-
-    double Zmean = ZVec.mean();
-    double Amean = AVec.mean();
-    ZVec -= (VectorXd::Ones(ZVec.size())) * Zmean;
-    AVec -= (VectorXd::Ones(AVec.size())) * Amean;
-
-    double A2v = (AVec.transpose() * AVec)(0, 0);
-    if(A2v < 1e-6){
-        LOGGER.e(0, "can't solve the regression");
-    }
-    double AZ = (AVec.transpose() * ZVec)(0, 0);
-    double hsq = (1.0 / A2v) * AZ;
-
-    VectorXd RZVec = ZVec - AVec * hsq;
-
-    double delta = RZVec.array().square().sum() / (RZVec.size() - 2);
-    double se = sqrt(delta / A2v);
-
-    double z = hsq / se;
-
-    double p = StatLib::pchisqd1(z * z);
-
-    pvalue = p + 0.0;
-
-    LOGGER.i(2, "Vg = " + to_string(hsq) + ", se = " + to_string(se) +  ", P = " + to_string(p));
-
-    if(p > 0.05){
-        isSig = false;
-    }else{
-        isSig = true;
-    }
-
-    return hsq;
-}
-    
-
 
 
 void FastFAM::grammar_func(uintptr_t *genobuf, const vector<uint32_t> &markerIndex){
