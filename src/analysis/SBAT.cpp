@@ -105,6 +105,41 @@ SBAT::FastBATResult SBAT::evaluateFastBAT(const std::vector<double> &chisq, doub
     return result;
 }
 
+SBAT::SetResult SBAT::evaluateSet(const std::vector<int> &indices, const std::vector<std::string> &snpNames,
+                                  const std::vector<double> &snpPvalues,
+                                  const std::vector<double> &snpChisq, double cutoff,
+                                  const std::function<Result(const std::vector<int> &)> &lambdaCalculator) {
+    SetResult result;
+    result.count = indices.size();
+    result.chisq = 0.0;
+    result.topPvalue = 2.0;
+    result.topName = "na";
+    result.multiSNP = false;
+    for(int index : indices) {
+        if(result.topPvalue > snpPvalues[index]) {
+            result.topPvalue = snpPvalues[index];
+            result.topName = snpNames[index];
+        }
+        result.chisq += snpChisq[index];
+    }
+
+    if(result.count == 1) {
+        result.pvalue = Distributions::chiSquareUpperSentinel(result.chisq, 1.0);
+        return result;
+    }
+
+    result.multiSNP = true;
+    const Result lambda = lambdaCalculator(indices);
+    std::vector<double> chisq;
+    for(int index : indices) chisq.push_back(snpChisq[index]);
+    const FastBATResult fastbat = evaluateFastBAT(chisq, result.chisq, cutoff, lambda);
+    result.chisq = fastbat.chisq;
+    result.count = lambda.count;
+    result.pvalue = fastbat.pvalue;
+    result.subset = lambda.subset;
+    return result;
+}
+
 std::vector<SBAT::Segment> SBAT::makeSegments(const std::vector<int> &include,
                                               const std::vector<int> &chromosomes,
                                               const std::vector<int> &positions, int segmentSize) {

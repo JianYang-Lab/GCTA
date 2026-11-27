@@ -46,8 +46,54 @@ bool testSegments() {
     return true;
 }
 
+bool testSetTopSNP() {
+    bool calculatorCalled = false;
+    const SBAT::SetResult result = SBAT::evaluateSet(
+        {2, 0, 1}, {"snp0", "snp1", "snp2"}, {0.05, 0.2, 0.05}, {2.0, 4.0, 1.0}, 1.0,
+        [&calculatorCalled](const std::vector<int> &indices) {
+            calculatorCalled = true;
+            return SBAT::Result{Eigen::MatrixXf(), {0, 1, 2}, static_cast<int>(indices.size()),
+                                Eigen::VectorXd::Ones(3)};
+        });
+    return check(calculatorCalled && result.multiSNP, "SBAT set multi-SNP path differs") &&
+        check(result.count == 3 && close(result.chisq, 7.0), "SBAT set initial count or chisq sum differs") &&
+        check(close(result.topPvalue, 0.05) && result.topName == "snp2", "SBAT set top-SNP tie handling differs");
+}
+
+bool testSetSingleton() {
+    bool calculatorCalled = false;
+    const SBAT::SetResult result = SBAT::evaluateSet(
+        {1}, {"snp0", "snp1"}, {0.1, 0.2}, {9.0, 4.0}, 0.9,
+        [&calculatorCalled](const std::vector<int> &) {
+            calculatorCalled = true;
+            return SBAT::Result{Eigen::MatrixXf(), {}, 0, Eigen::VectorXd()};
+        });
+    return check(!calculatorCalled, "SBAT singleton called the lambda calculator") &&
+        check(result.count == 1 && close(result.chisq, 4.0) && !result.multiSNP && result.subset.empty(),
+              "SBAT singleton result differs") &&
+        check(close(result.pvalue, std::erfc(std::sqrt(2.0))), "SBAT singleton pvalue differs");
+}
+
+bool testSetPruning() {
+    int calculatorCalls = 0;
+    std::vector<int> calculatorIndices;
+    const SBAT::SetResult result = SBAT::evaluateSet(
+        {2, 0, 1}, {"snp0", "snp1", "snp2"}, {0.2, 0.3, 0.05}, {4.0, 9.0, 1.0}, 0.9,
+        [&calculatorCalls, &calculatorIndices](const std::vector<int> &indices) {
+            calculatorCalls++;
+            calculatorIndices = indices;
+            return SBAT::Result{Eigen::MatrixXf(), {0, 2}, 2, Eigen::VectorXd::Ones(2)};
+        });
+    return check(calculatorCalls == 1 && calculatorIndices == std::vector<int>({2, 0, 1}),
+                 "SBAT pruned set lambda invocation differs") &&
+        check(result.multiSNP && result.count == 2 && result.subset == std::vector<int>({0, 2}),
+              "SBAT pruned set count or subset differs") &&
+        check(close(result.chisq, 10.0), "SBAT pruned set chisq differs") &&
+        check(close(result.pvalue, 0.00689306), "SBAT pruned set pvalue differs");
+}
+
 int main() {
-    if(!testSegments()) return 1;
+    if(!testSegments() || !testSetTopSNP() || !testSetSingleton() || !testSetPruning()) return 1;
     Eigen::MatrixXf genotypes(4, 3);
     genotypes.col(0) << 1.0f, -1.0f, 1.0f, -1.0f;
     genotypes.col(1) = genotypes.col(0);
