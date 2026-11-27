@@ -249,8 +249,8 @@
       "legacy_flags": ["--blup-snp"],
       "script": "test_legacy_commands.py",
       "scenario": "blup-snp",
-      "invocation": "scenario_blup invokes SNP BLUP at 1 and 4 threads",
-      "outputs": ["threads_*/blup.snp.blp"],
+      "invocation": "scenario_blup invokes hard-call and fractional-dosage SNP BLUP at 1 and 4 threads, asserting independent values and trailing tabs",
+      "outputs": ["threads_*/blup.snp.blp", "dosage/threads_*/blup.snp.blp"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {

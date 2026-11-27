@@ -18,6 +18,7 @@ from gcta_runner import (
 )
 from plink import synthetic_markers, write_plink
 from synthetic import family_markers, write_family_phenotypes
+from test_dosage import write_fixture as write_dosage_fixture
 from test_errors import expect_error
 from test_grm_x import MARKERS as X_MARKERS
 from test_grm_x import SEXES as X_SEXES
@@ -845,6 +846,17 @@ def scenario_ld_max(gcta, work):
 
 
 def scenario_blup(gcta, work):
+    def check_output(output, expected):
+        result = path_with(output, ".snp.blp")
+        contents = result.read_bytes()
+        assert contents.endswith(b"\t\n")
+        assert all(line.endswith(b"\t") for line in contents.splitlines())
+        rows = read_table(result)
+        assert len(rows) == len(expected)
+        for index, (row, reference) in enumerate(zip(rows, expected)):
+            assert row[:2] == [f"rs{index}", "A"]
+            assert_close(float(row[2]), reference, f"BLUP SNP {index}")
+
     prefix, markers = make_polymorphic_fixture(work)
     sample_count = len(markers[0])
     genetic_values = [(index - 3.5) / 3.0 + 0.2 * math.sin(index + 1) for index in range(sample_count)]
@@ -874,11 +886,47 @@ def scenario_blup(gcta, work):
             threads,
             "Calculating the BLUP solutions to SNP effects",
         )
-        rows = read_table(path_with(output, ".snp.blp"))
-        assert len(rows) == len(markers)
-        for index, (row, reference) in enumerate(zip(rows, expected)):
-            assert row[:2] == [f"rs{index}", "A"]
-            assert_close(float(row[2]), reference, f"BLUP SNP {index}")
+        check_output(output, expected)
+        outputs.append(output)
+    compare_suffixes(outputs[0], outputs[1], (".snp.blp",))
+
+    dosage_markers = [
+        [0.0, 0.25, 1.0, 1.75, 2.0, 1.25, 0.5, 0.125],
+        [2.0, 1.75, 1.0, 0.25, 0.0, 0.75, 1.5, 1.875],
+        [0.5, 1.5, 0.25, 1.25, 1.75, 0.75, 1.125, 0.375],
+        [1.875, 0.125, 1.25, 0.625, 0.375, 1.625, 0.875, 1.125],
+    ]
+    dose, info = write_dosage_fixture(Path(work) / "input" / "mach", "mach")
+    dose.write_text(
+        "".join(
+            f"F1:I{sample} DOSE " + " ".join(str(marker[sample]) for marker in dosage_markers) + "\n"
+            for sample in range(sample_count)
+        ),
+        encoding="utf-8",
+    )
+    dosage_blup_file = Path(work) / "input" / "dosage_individual.blup"
+    dosage_blup_file.write_text(
+        "".join(f"F1:I{index} F1:I{index} {value:.17g} 0.1\n" for index, value in enumerate(genetic_values)),
+        encoding="utf-8",
+    )
+    dosage_expected = []
+    for marker in dosage_markers:
+        mu = sum(marker) / sample_count
+        centered = [value - mu for value in marker]
+        variance = sum(value * value for value in centered) / (sample_count - 1)
+        total = sum(centered[sample] * genetic_values[sample] for sample in range(sample_count))
+        dosage_expected.append(total / variance / len(dosage_markers))
+    outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "dosage" / f"threads_{threads}",
+            "blup",
+            ["--dosage-mach", dose, info, "--blup-snp", dosage_blup_file],
+            threads,
+            "Calculating the BLUP solutions to SNP effects using imputed dosage scores",
+        )
+        check_output(output, dosage_expected)
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".snp.blp",))
 
