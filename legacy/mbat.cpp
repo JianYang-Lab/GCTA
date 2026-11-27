@@ -13,6 +13,7 @@
 #include "gcta.h"
 
 #include "analysis/MBAT.h"
+#include "analysis/SBAT.h"
 
 #include <Eigen/Core>
 #include <Eigen/Eigenvalues> 
@@ -34,53 +35,14 @@ using namespace std;
 
 void gcta::mbat_calcu_lambda(vector<int> &snp_indx, MatrixXf &rval, VectorXd &eigenval, int &snp_count, double sbat_ld_cutoff, vector<int> &sub_indx)
 {
-    int i = 0, j = 0, k = 0, n = _keep.size(), m = snp_indx.size();
-
     MatrixXf X;
     make_XMat_subset(X, snp_indx, false);
-    vector<int> rm_ID1;
-    double R_cutoff = sbat_ld_cutoff;
-    int qi = 0; //alternate index
-
-    VectorXd sumsq_x(m);
-    for (j = 0; j < m; j++) sumsq_x[j] = X.col(j).dot(X.col(j));
-
-    MatrixXf C = X.transpose() * X;
-    X.resize(0,0);
-    #pragma omp parallel for private(j)
-    for (i = 0; i < m; i++) {
-        for (j = 0; j < m; j++) {
-            double d_buf = sqrt(sumsq_x[i] * sumsq_x[j]);
-            if(d_buf>0.0) C(i,j) /= d_buf;
-            else C(i,j) = 0.0;
-        }
-    }
-    
-    rval = C;
-    if (sbat_ld_cutoff < 1) rm_cor_sbat(C, R_cutoff, m, rm_ID1);
-        //Create new index
-        for (int i=0 ; i<m ; i++) {
-            if (rm_ID1.size() == 0) sub_indx.push_back(i);
-            else {
-                if (rm_ID1[qi] == i) qi++; //Skip removed snp
-                else sub_indx.push_back(i);
-            }
-        }
-        snp_count = sub_indx.size();
-        if (sub_indx.size() < C.size()) { //Build new matrix
-            MatrixXf D(sub_indx.size(),sub_indx.size());
-            for (i = 0 ; i < sub_indx.size() ; i++) {
-               for (j = 0 ; j < sub_indx.size() ; j++) {
-                   D(i,j) = C(sub_indx[i],sub_indx[j]);
-               }
-            }
-            C = D; 
-        }
-    
-    SelfAdjointEigenSolver<MatrixXf> saes(C);
-    eigenval = saes.eigenvalues().cast<double>();
+    SBAT::Result result = SBAT::calculateLambda(X, sbat_ld_cutoff);
+    rval = std::move(result.correlation);
+    sub_indx = std::move(result.subset);
+    snp_count = result.count;
+    eigenval = std::move(result.eigenvalues);
 }
-
 
 void gcta::mbat_ACATO(double &mbat_svd_pvalue,double &fastbat_pvalue, double &P_mBATcombo){
     P_mBATcombo = MBAT::combinedPvalue(mbat_svd_pvalue, fastbat_pvalue);

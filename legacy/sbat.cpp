@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/SBAT.h"
+
 #include <set>
 
 void gcta::sbat_read_snpAssoc(string snpAssoc_file, vector<string> &snp_name, vector<int> &snp_chr, vector<int> &snp_bp, vector<double> &snp_pval)
@@ -578,90 +580,10 @@ void gcta::get_sbat_seg_blk(int seg_size, vector< vector<int> > &snp_set_indx, v
 
 void gcta::sbat_calcu_lambda(vector<int> &snp_indx, VectorXd &eigenval, int &snp_count, double sbat_ld_cutoff, vector<int> &sub_indx)
 {
-    int i = 0, j = 0, k = 0, n = _keep.size(), m = snp_indx.size();
-
     MatrixXf X;
     make_XMat_subset(X, snp_indx, false);
-    vector<int> rm_ID1;
-    double R_cutoff = sbat_ld_cutoff;
-    int qi = 0; //alternate index
-
-    VectorXd sumsq_x(m);
-    for (j = 0; j < m; j++) sumsq_x[j] = X.col(j).dot(X.col(j));
-
-    MatrixXf C = X.transpose() * X;
-    X.resize(0,0);
-    #pragma omp parallel for private(j)
-    for (i = 0; i < m; i++) {
-        for (j = 0; j < m; j++) {
-            double d_buf = sqrt(sumsq_x[i] * sumsq_x[j]);
-            if(d_buf>0.0) C(i,j) /= d_buf;
-            else C(i,j) = 0.0;
-        }
-    }
-
-    if (sbat_ld_cutoff < 1) rm_cor_sbat(C, R_cutoff, m, rm_ID1);
-        //Create new index
-        for (int i=0 ; i<m ; i++) {
-            if (rm_ID1.size() == 0) sub_indx.push_back(i);
-            else {
-                if (rm_ID1[qi] == i) qi++; //Skip removed snp
-                else sub_indx.push_back(i);
-            }
-        }
-        snp_count = sub_indx.size();
-        if (sub_indx.size() < C.size()) { //Build new matrix
-            MatrixXf D(sub_indx.size(),sub_indx.size());
-            for (i = 0 ; i < sub_indx.size() ; i++) {
-               for (j = 0 ; j < sub_indx.size() ; j++) {
-                   D(i,j) = C(sub_indx[i],sub_indx[j]);
-               }
-            }
-            C = D; 
-        }
-    
-    SelfAdjointEigenSolver<MatrixXf> saes(C);
-    eigenval = saes.eigenvalues().cast<double>();
-}
-
-void gcta::rm_cor_sbat(MatrixXf &R, double R_cutoff, int m, vector<int> &rm_ID1) {
-    //Modified version of rm_cor_indi from grm.cpp
-    
-    int i = 0, j = 0, i_buf = 0;
-    vector<int> rm_ID2;
-
-    //float tmpr = 0;
-    for (i = 0; i < m; i++) {
-        for (j = 0; j < i; j++) {
-            if (fabs(R(i,j)) > R_cutoff ) { 
-                rm_ID1.push_back(i);
-                rm_ID2.push_back(j);
-            }
-        }
-    }
-
-    // count the number of appearance of each "position" in the vector, which involves a few steps
-    vector<int> rm_uni_ID(rm_ID1);
-    rm_uni_ID.insert(rm_uni_ID.end(), rm_ID2.begin(), rm_ID2.end());
-    stable_sort(rm_uni_ID.begin(), rm_uni_ID.end());
-    rm_uni_ID.erase(unique(rm_uni_ID.begin(), rm_uni_ID.end()), rm_uni_ID.end());
-    map<int, int> rm_uni_ID_count;
-    for (i = 0; i < rm_uni_ID.size(); i++) {
-        i_buf = count(rm_ID1.begin(), rm_ID1.end(), rm_uni_ID[i]) + count(rm_ID2.begin(), rm_ID2.end(), rm_uni_ID[i]);
-        rm_uni_ID_count.insert(pair<int, int>(rm_uni_ID[i], i_buf));
-    }
-
-    // swapping
-    map<int, int>::iterator iter1, iter2;
-    for (i = 0; i < rm_ID1.size(); i++) {
-        iter1 = rm_uni_ID_count.find(rm_ID1[i]);
-        iter2 = rm_uni_ID_count.find(rm_ID2[i]);
-        if (iter1->second < iter2->second) {
-            i_buf = rm_ID1[i];
-            rm_ID1[i] = rm_ID2[i];
-            rm_ID2[i] = i_buf;
-        }
-    }
-    stable_sort(rm_ID1.begin(), rm_ID1.end());
-    rm_ID1.erase(unique(rm_ID1.begin(), rm_ID1.end()), rm_ID1.end());
+    SBAT::Result result = SBAT::calculateLambda(X, sbat_ld_cutoff);
+    sub_indx = std::move(result.subset);
+    snp_count = result.count;
+    eigenval = std::move(result.eigenvalues);
 }
