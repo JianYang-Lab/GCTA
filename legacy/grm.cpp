@@ -16,6 +16,7 @@
 #include "analysis/GRMPruning.h"
 #include "analysis/PCA.h"
 #include "analysis/PCALoading.h"
+#include "analysis/ProjectLoading.h"
 
 #include "data/io/DenseGRM.h"
 
@@ -549,168 +550,10 @@ void gcta::snp_pc_loading(string pc_file)
 
 //This function changes the original _geno, _include, never use genotype variable after it!!
 void gcta::project_loading(string pc_load, int N){
-
+    ProjectLoading::Input input{_keep, _snp_1, _snp_2, _include, _snp_name, _allele1, _allele2, _ref_A, _fid, _pid};
     #ifdef SINGLE_PRECISION
-    typedef float t_val;
+    ProjectLoading::project<float>(pc_load, _out, N, input);
     #else
-    typedef double t_val;
+    ProjectLoading::project<double>(pc_load, _out, N, input);
     #endif
-
-    string f_pc_load = pc_load + ".pcl";
-    ifstream h_pc_load(f_pc_load.c_str());
-    if (!h_pc_load) LOGGER.e(0, "cannot open the loading file [" + f_pc_load + "] to read.");
-    
-    // output eigenvec. Moving this up to save the time for user when running in an unwritable directory.
-    string out_filename = _out + ".proj.eigenvec";
-    //LOGGER << "\nOpen the project file [" << out_filename << "] to write."<< endl;
-    ofstream ofile(out_filename.c_str());
-    if(!ofile) LOGGER.e(0, "failed to open the file [" + out_filename + "] to write.");
-
-    LOGGER << "Reading PC loadings of SNPs from [" + f_pc_load + "]." << endl;
-    string buf;
-    vector<string> vsec_buf;
-    string header;
-    getline(h_pc_load,header);
-    size_t N_loading_file = count(header.begin(),header.end(),'p');
-    LOGGER << "Number of PC loading vectors: " << N_loading_file << endl;
-    while(h_pc_load >> buf){
-        vsec_buf.push_back(buf);
-    }
-    h_pc_load.close();
-    buf.clear();
-    header.clear();
-
-    int len_col = N_loading_file + 4;
-    int num_snp = vsec_buf.size() / len_col;
-    LOGGER << "Number of SNPs in loading array: " << num_snp << "." << endl; 
-    if(vsec_buf.size() % len_col != 0){
-        LOGGER.e(0, "invalid number of columns in the PC loading file. Please check.");
-    }
-    if(N > N_loading_file){
-        LOGGER.e(0, "only " + to_string(N_loading_file) + " vectors of PC loadings available, thus not able to project onto " + to_string(N) + " PCs.");
-    }
-
-    vector<string> snps(num_snp);
-    vector<string> A1(num_snp);
-    vector<string> A2(num_snp);
-    vector<t_val> mu(num_snp);
-    vector<t_val> snp_loading (num_snp * N);
-    for(int read_snp_index=0; read_snp_index < num_snp; read_snp_index++){
-       int base_index = read_snp_index * len_col;
-       snps[read_snp_index] = vsec_buf[base_index];
-       A1[read_snp_index] = vsec_buf[base_index + 1];
-       A2[read_snp_index] = vsec_buf[base_index + 2];
-       #ifdef SINGLE_PRECISION
-       mu[read_snp_index] = atof(vsec_buf[base_index + 3].c_str());
-       #else
-       mu[read_snp_index] = stod(vsec_buf[base_index + 3]);
-       #endif
-       for(int N_index=0; N_index<N; N_index++){
-           // atof .c_str()
-            #ifdef SINGLE_PRECISION
-            snp_loading[read_snp_index*N + N_index] = atof(vsec_buf[base_index+4+N_index].c_str());
-            #else
-            snp_loading[read_snp_index*N + N_index] = stod(vsec_buf[base_index+4+N_index]);
-            #endif
-        }
-    }
-
-    vsec_buf.clear();
-    vsec_buf.shrink_to_fit();
-    
-    LOGGER << "Matching alleles..." << endl;
-    vector<int> snp_index_include(snps.size());
-    StrFunc::match(snps,_snp_name,snp_index_include);
-    // _include should be fixed here, it cause maf caculation go vain; 
-    unordered_set<int> ori_SNPs(_include.begin(),_include.end());
-    _include.clear();
-
-    vector<t_val> filter_snp_loading;
-    filter_snp_loading.reserve(num_snp * N);
-
-    LOGGER << "Adjusting A1" << endl;
-    bool remove_flag = true;
-    vector<string> missnp_list;
-    vector<t_val> mu_adj;
-    for(int snp_index=0; snp_index < snps.size(); snp_index++){
-        int cur_snp_index = snp_index_include[snp_index];
-        if(cur_snp_index >= 0 && ori_SNPs.find(cur_snp_index) != ori_SNPs.end() ){
-            if((StrFunc::i_compare(A1[snp_index],_allele1[cur_snp_index]) && 
-                StrFunc::i_compare(A2[snp_index],_allele2[cur_snp_index])) 
-               || (StrFunc::i_compare(A1[snp_index],_allele2[cur_snp_index]) && 
-                StrFunc::i_compare(A2[snp_index],_allele1[cur_snp_index]))){
-                     _include.push_back(cur_snp_index);
-                     mu_adj.push_back(mu[snp_index]);
-                     _ref_A[cur_snp_index] = A1[snp_index];
-                     filter_snp_loading.insert(filter_snp_loading.end(), snp_loading.begin() + N*snp_index, snp_loading.begin() + N*snp_index + N );
-                     continue;
-            }
-        }
-        missnp_list.push_back(snps[snp_index]);
-    }
-
-    snp_loading.clear();
-    snp_loading.shrink_to_fit();
-
-    //Map the vector to Matrix, share the same memory, thus to save the memory.
-    eigenMatrix m_snp_loading = Map< Matrix<t_val,Dynamic,Dynamic,RowMajor> > (filter_snp_loading.data(), _include.size(), N);
-    LOGGER << " " << m_snp_loading.rows() << " SNPs are included for loading" << endl;
-
-    if(missnp_list.size() > 0){
-        LOGGER.w(0, to_string(missnp_list.size()) + " SNPs are not found or alleles mismatch in the target genotype"); 
-        string miss_file = _out + ".proj.missnp";
-        LOGGER << " See [" << miss_file << "] for details. If there are many missing SNPs, the projection might be biased." << endl;
-        ofstream h_miss(miss_file);
-        ostream_iterator<string> output_iterator(h_miss,"\n");
-        copy(missnp_list.begin(), missnp_list.end(), output_iterator);
-    }
-    missnp_list.clear();
-    missnp_list.shrink_to_fit();
-
-    //if(_mu.empty()) calcu_mu();
-    LOGGER << "Standardizing genotypes and projecting PCs..." << endl;
-    LOGGER << "Total number of subjects: " << _keep.size() << "\n" << endl;
-    //ofstream demo(_out + ".proj.matrix");
-    LOGGER << "Processing subject number: " << endl;
-    eigenMatrix PCs(_keep.size(),N);
-    #pragma omp parallel for ordered schedule(dynamic)
-    for(int ind_index=0; ind_index < _keep.size(); ind_index++){
-        LOGGER <<  to_string(ind_index+1) + "\r" << flush;
-        Matrix<t_val,1,Dynamic> geno(_include.size());
-        for(int snp_index=0; snp_index < _include.size(); snp_index++){
-            if (!_snp_1[_include[snp_index]][_keep[ind_index]] || _snp_2[_include[snp_index]][_keep[ind_index]]) {
-                geno(snp_index) = _snp_1[_include[snp_index]][_keep[ind_index]] + _snp_2[_include[snp_index]][_keep[ind_index]];
-                if (_allele1[_include[snp_index]] != _ref_A[_include[snp_index]]) geno(snp_index) = 2.0 - geno(snp_index);
-                geno(snp_index) = (geno(snp_index) - mu_adj[snp_index]) / sqrt(mu_adj[snp_index]*(1.0 - 0.5*mu_adj[snp_index]));
-            }else{
-                geno(snp_index) = 0.0;
-            }
-        }
-        PCs.row(ind_index) = geno * m_snp_loading;
-        /*
-        if(ind_index==0){
-            demo << "geno:" << endl;
-            demo << geno << endl;
-            demo << "m_snp_loading" << endl;
-            demo << m_snp_loading << endl;
-            demo << "PC" << endl;
-            demo << PCs << endl;
-            demo.close();
-        }
-        */
-        geno.resize(0);
-    }
-    
-    // Output the values
-    for(int ind_index=0; ind_index < _keep.size(); ind_index++){
-        ofile << _fid[_keep[ind_index]] << "\t" << _pid[_keep[ind_index]] << "\t";
-        for(int pc_index=0; pc_index<N; pc_index++){
-            ofile << PCs(ind_index,pc_index) << "\t"; 
-        }
-        ofile << "\n";
-    }
-    ofile.close();
-    
-    LOGGER << "\nFinished, and the PCs have all been saved to " << out_filename << endl;
 }
-
