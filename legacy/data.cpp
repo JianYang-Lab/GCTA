@@ -12,6 +12,8 @@
 
 #include <sstream>
 
+#include "data/io/PlinkWriter.h"
+
 #include "infra/Logger.h"
 
 #include "gcta.h"
@@ -1109,9 +1111,19 @@ void gcta::read_imp_dose_beagle(string zdosefile, string kp_indi_file, string rm
 
 void gcta::save_plink() {
     if (_dosage_flag) dose2bed();
-    save_famfile();
-    save_bimfile();
-    save_bedfile();
+
+    vector<PlinkWriter::Sample> samples(_keep.size());
+    for (int i = 0; i < _keep.size(); i++) {
+        const int sample = _keep[i];
+        samples[i] = {_fid[sample], _pid[sample], _fa_id[sample], _mo_id[sample], _sex[sample], _pheno[sample]};
+    }
+    vector<PlinkWriter::Marker> markers(_include.size());
+    for (int i = 0; i < _include.size(); i++) {
+        const int marker = _include[i];
+        markers[i] = {_chr[marker], _snp_name[marker], _genet_dst[marker], _bp[marker], _allele1[marker], _allele2[marker]};
+    }
+    PlinkWriter::Input input{samples, markers, _snp_1, _snp_2, _include, _keep};
+    PlinkWriter::write(input, _out);
 }
 
 void gcta::save_bedfile() {
