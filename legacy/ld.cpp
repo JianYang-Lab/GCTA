@@ -45,53 +45,20 @@ void gcta::read_LD_target_SNPs(string snplistfile)
 
 void gcta::LD_Blocks(int stp, double wind_size, double alpha, bool IncldQ, bool save_ram)
 {
-    int i = 0, j = 0;
     if (_mu.empty()) calcu_mu();
 
-    // Read snplist file
     vector<int> smpl_buf, smpl;
     vector<string> uni_snp;
-    for (i = 0; i < _include.size(); i++) uni_snp.push_back(_snp_name[_include[i]]);
+    for (int i = 0; i < _include.size(); i++) uni_snp.push_back(_snp_name[_include[i]]);
     StrFunc::match(_ld_target_snp, uni_snp, smpl_buf);
-    for (i = 0; i < smpl_buf.size(); i++) {
+    for (int i = 0; i < smpl_buf.size(); i++) {
         if (smpl_buf[i]>-1) smpl.push_back(smpl_buf[i]);
     }
-    int SNP_SmplNum = smpl.size(); // smpl is the position of _include
 
-    // Calculate LD structure
     LOGGER << "Estimating LD structure..." << endl;
-    vector<int> K(SNP_SmplNum);
-    vector<double> r2(SNP_SmplNum), md_r2(SNP_SmplNum), max_r2(SNP_SmplNum), dL(SNP_SmplNum), dR(SNP_SmplNum);
-    vector<string> max_r2_snp(SNP_SmplNum);
-    vector< vector<double> > r(SNP_SmplNum);
-    vector<string> L_SNP(SNP_SmplNum), R_SNP(SNP_SmplNum);
-    vector< vector<string> > snp_ls(SNP_SmplNum);
-    EstLD(smpl, wind_size, snp_ls, r, r2, md_r2, max_r2, max_r2_snp, dL, dR, K, L_SNP, R_SNP, alpha, IncldQ);
-
-    // Save result
-    string SavFileName = _out + ".rsq.ld";
-    ofstream SavFile(SavFileName.c_str());
-    if (!SavFile) LOGGER.e(0, "cannot open the file [" + SavFileName + "] to save result!");
-    SavFile << "target_SNP\tfreq\tL_region\tR_region\tL_snp\tR_snp\tnSNPs\tmean_rsq\tmedian_rsq\tmax_rsq\tmax_rsq_snp" << endl;
-    for (i = 0; i < SNP_SmplNum; i++) SavFile << _snp_name[_include[smpl[i]]] << "\t" << 0.5 * _mu[_include[smpl[i]]] << "\t" << dL[i] << "\t" << dR[i] << "\t" << L_SNP[i] << "\t" << R_SNP[i] << "\t" << K[i] << "\t" << r2[i] << "\t" << md_r2[i] << "\t" << max_r2[i] << "\t" << max_r2_snp[i] << endl;
-    SavFile.close();
-    SavFileName = _out + ".r.ld";
-    SavFile.open(SavFileName.c_str());
-    if (!SavFile) LOGGER.e(0, "cannot open the file [" + SavFileName + "] to save result.");
-    for (i = 0; i < SNP_SmplNum; i++) {
-        for (j = 0; j < r[i].size(); j++) SavFile << r[i][j] << " ";
-        SavFile << endl;
-    }
-    SavFile.close();
-    SavFileName = _out + ".snp.ld";
-    SavFile.open(SavFileName.c_str());
-    if (!SavFile) LOGGER.e(0, "cannot open the file [" + SavFileName + "] to save result.");
-    for (i = 0; i < SNP_SmplNum; i++) {
-        for (j = 0; j < snp_ls[i].size(); j++) SavFile << snp_ls[i][j] << " ";
-        SavFile << endl;
-    }
-    SavFile.close();
-    LOGGER << "Results have been saved in [" + _out + ".rsq.ld]" + ", [" + _out + ".r.ld]" + " and [" + _out + ".snp.ld].\n" << endl;
+    LDSearch::GenotypeReader reader = [this](int index, vector<double> &x) { makex(index, x); };
+    LDSearch::Input input{smpl, wind_size, alpha, IncldQ, _include, _chr, _bp, _snp_name, reader};
+    LDSearch::writeBlocks(input, _mu, _out);
 }
 
 void gcta::EstLD(vector<int> &smpl, double wind_size, vector< vector<string> > &snp, vector< vector<double> > &r, vector<double> &r2, vector<double> &md_r2, vector<double> &max_r2, vector<string> &max_r2_snp, vector<double> &dL, vector<double> &dR, vector<int> &K, vector<string> &L_SNP, vector<string> &R_SNP, double alpha, bool IncldQ)

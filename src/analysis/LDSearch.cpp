@@ -6,6 +6,7 @@
 #include "infra/Logger.h"
 
 #include <algorithm>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -113,4 +114,43 @@ LDSearch::Result LDSearch::estimate(const Input &input) {
         LOGGER << i + 1 << " of " << targetCount << " target SNPs.\r";
     }
     return result;
+}
+
+void LDSearch::writeBlocks(const Input &input, const std::vector<double> &mu,
+                           const std::string &outputPrefix) {
+    const Result result = estimate(input);
+    const int targetCount = input.targets.size();
+
+    std::string filename = outputPrefix + ".rsq.ld";
+    std::ofstream summary(filename);
+    if(!summary) LOGGER.e(0, "cannot open the file [" + filename + "] to save result!");
+    summary << "target_SNP\tfreq\tL_region\tR_region\tL_snp\tR_snp\tnSNPs\tmean_rsq\tmedian_rsq\tmax_rsq\tmax_rsq_snp" << std::endl;
+    for(int i = 0; i < targetCount; i++) {
+        summary << input.snpNames[input.include[input.targets[i]]] << "\t"
+                << 0.5 * mu[input.include[input.targets[i]]] << "\t"
+                << result.dL[i] << "\t" << result.dR[i] << "\t"
+                << result.leftSnp[i] << "\t" << result.rightSnp[i] << "\t"
+                << result.K[i] << "\t" << result.r2[i] << "\t" << result.mdR2[i] << "\t"
+                << result.maxR2[i] << "\t" << result.maxR2Snp[i] << std::endl;
+    }
+    summary.close();
+
+    filename = outputPrefix + ".r.ld";
+    std::ofstream correlations(filename);
+    if(!correlations) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
+    for(int i = 0; i < targetCount; i++) {
+        for(double value : result.r[i]) correlations << value << " ";
+        correlations << std::endl;
+    }
+    correlations.close();
+
+    filename = outputPrefix + ".snp.ld";
+    std::ofstream snps(filename);
+    if(!snps) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
+    for(int i = 0; i < targetCount; i++) {
+        for(const auto &name : result.snp[i]) snps << name << " ";
+        snps << std::endl;
+    }
+    snps.close();
+    LOGGER << "Results have been saved in [" + outputPrefix + ".rsq.ld]" + ", [" + outputPrefix + ".r.ld]" + " and [" + outputPrefix + ".snp.ld].\n" << std::endl;
 }

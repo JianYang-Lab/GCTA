@@ -35,6 +35,8 @@ namespace LDSearch {
     };
 
     Result estimate(const Input &input);
+    void writeBlocks(const Input &input, const std::vector<double> &mu,
+                     const std::string &outputPrefix);
 }
 
 #endif
