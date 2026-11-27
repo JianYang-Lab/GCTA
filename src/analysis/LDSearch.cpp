@@ -1,0 +1,116 @@
+#include "analysis/LDSearch.h"
+
+#include "analysis/LinearRegression.h"
+
+#include "infra/CommFunc.h"
+#include "infra/Logger.h"
+
+#include <algorithm>
+#include <map>
+#include <string>
+#include <vector>
+
+LDSearch::Result LDSearch::estimate(const Input &input) {
+    const int targetCount = input.targets.size();
+    Result result;
+    result.snp.resize(targetCount);
+    result.r.resize(targetCount);
+    result.r2.resize(targetCount);
+    result.mdR2.resize(targetCount);
+    result.maxR2.resize(targetCount);
+    result.maxR2Snp.resize(targetCount);
+    result.dL.resize(targetCount);
+    result.dR.resize(targetCount);
+    result.K.resize(targetCount);
+    result.leftSnp.resize(targetCount);
+    result.rightSnp.resize(targetCount);
+
+    std::map<int, int> targetMap;
+    for(int i = 0; i < targetCount; i++) targetMap.insert({input.include[input.targets[i]], i});
+    LOGGER << "Parameters used to search for SNPs in LD with the given SNPs: window size="
+           << static_cast<int>(input.windowSize * 0.001) << "Kb, significant level=" << input.alpha << std::endl;
+
+    for(int i = 0; i < targetCount; i++) {
+        std::vector<int> indices;
+        std::vector<double> rSquaredValues;
+        std::vector<double> rValues;
+        int maxLeft = input.targets[i];
+        int maxRight = input.targets[i];
+        int left = input.targets[i];
+        int right = input.targets[i];
+        std::vector<double> y;
+        input.readGenotype(left, y);
+        if(input.includeSelf) {
+            indices.push_back(left);
+            rSquaredValues.push_back(1.0);
+            rValues.push_back(1.0);
+        }
+
+        while(true) {
+            if(right == static_cast<int>(input.include.size()) - 1) break;
+            if(input.chromosomes[input.include[right]] != input.chromosomes[input.include[right + 1]]) break;
+            if(input.positions[input.include[right + 1]] - input.positions[input.include[input.targets[i]]] > input.windowSize) break;
+            right++;
+            if(targetMap.find(input.include[right]) != targetMap.end()) continue;
+            std::vector<double> x;
+            input.readGenotype(right, x);
+            std::vector<double> fit;
+            LinearRegression::fit(y, x, fit, false);
+            if(fit[2] < input.alpha) {
+                maxRight = right;
+                indices.push_back(right);
+                rSquaredValues.push_back(fit[3]);
+                rValues.push_back(fit[4]);
+            }
+        }
+
+        while(true) {
+            if(left == 0) break;
+            if(input.chromosomes[input.include[left]] != input.chromosomes[input.include[left - 1]]) break;
+            if(input.positions[input.include[input.targets[i]]] - input.positions[input.include[left - 1]] > input.windowSize) break;
+            left--;
+            if(targetMap.find(input.include[left]) != targetMap.end()) continue;
+            std::vector<double> x;
+            input.readGenotype(left, x);
+            std::vector<double> fit;
+            LinearRegression::fit(y, x, fit, false);
+            if(fit[2] < input.alpha) {
+                maxLeft = left;
+                indices.insert(indices.begin(), left);
+                rSquaredValues.insert(rSquaredValues.begin(), fit[3]);
+                rValues.insert(rValues.begin(), fit[4]);
+            }
+        }
+
+        if(indices.empty()) {
+            result.K[i] = 0;
+            result.dL[i] = 0;
+            result.dR[i] = 0;
+            result.leftSnp[i] = "NA";
+            result.rightSnp[i] = "NA";
+            result.r[i].push_back(0.0);
+            result.snp[i].push_back("NA");
+            result.r2[i] = 0.0;
+            result.mdR2[i] = 0.0;
+            result.maxR2[i] = 0.0;
+            result.maxR2Snp[i] = "NA";
+        } else {
+            result.K[i] = indices.size();
+            result.dL[i] = input.positions[input.include[input.targets[i]]] - input.positions[input.include[maxLeft]];
+            result.dR[i] = input.positions[input.include[maxRight]] - input.positions[input.include[input.targets[i]]];
+            result.leftSnp[i] = input.snpNames[input.include[maxLeft]];
+            result.rightSnp[i] = input.snpNames[input.include[maxRight]];
+            for(int j = 0; j < result.K[i]; j++) {
+                result.r[i].push_back(rValues[j]);
+                result.snp[i].push_back(input.snpNames[input.include[indices[j]]]);
+            }
+            result.r2[i] = CommFunc::mean(rSquaredValues);
+            result.mdR2[i] = CommFunc::median(rSquaredValues);
+            const int maxIndex = std::max_element(rSquaredValues.begin(), rSquaredValues.end()) - rSquaredValues.begin();
+            result.maxR2[i] = rSquaredValues[maxIndex];
+            result.maxR2Snp[i] = result.snp[i][maxIndex];
+        }
+        LOGGER << i + 1 << " of " << targetCount << " target SNPs.\r";
+    }
+    return result;
+}

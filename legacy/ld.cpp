@@ -12,7 +12,10 @@
 
 #include "gcta.h"
 
+#include "analysis/LDSearch.h"
 #include "analysis/LinearRegression.h"
+
+#include <utility>
 
 void gcta::set_ldscore_adj_flag(bool ldscore_adj){
     _ldscore_adj = ldscore_adj;
@@ -93,82 +96,20 @@ void gcta::LD_Blocks(int stp, double wind_size, double alpha, bool IncldQ, bool 
 
 void gcta::EstLD(vector<int> &smpl, double wind_size, vector< vector<string> > &snp, vector< vector<double> > &r, vector<double> &r2, vector<double> &md_r2, vector<double> &max_r2, vector<string> &max_r2_snp, vector<double> &dL, vector<double> &dR, vector<int> &K, vector<string> &L_SNP, vector<string> &R_SNP, double alpha, bool IncldQ)
 {
-    int i = 0, j = 0, L = 0, R = 0, maxL = 0, maxR = 0, i_buf = 0;
-    map<int, int> smpl_snp_map;
-    for (i = 0; i < smpl.size(); i++) smpl_snp_map.insert(pair<int, int>(_include[smpl[i]], i));
-
-    LOGGER << "Parameters used to search for SNPs in LD with the given SNPs: window size=" << (int) (wind_size * 0.001) << "Kb, significant level=" << alpha << endl;
-    vector<double> rst, y, x;
-    for (i = 0; i < smpl.size(); i++) {
-        vector<int> buf;
-        vector<double> r_buf, rsq_buf;
-        maxL = maxR = L = R = smpl[i];
-        makex(L, y);
-        if (IncldQ) {
-            buf.push_back(L);
-            rsq_buf.push_back(1.0);
-            r_buf.push_back(1.0);
-        }
-        while (1) {
-            if (R == _include.size() - 1) break;
-            if (_chr[_include[R]] != _chr[_include[R + 1]]) break;
-            if (_bp[_include[R + 1]] - _bp[_include[smpl[i]]] > wind_size) break;
-            R++;
-            if (smpl_snp_map.find(_include[R]) != smpl_snp_map.end()) continue;
-            makex(R, x);
-            reg(y, x, rst);
-            if (rst[2] < alpha) {
-                maxR = R;
-                buf.push_back(R);
-                rsq_buf.push_back(rst[3]);
-                r_buf.push_back(rst[4]);
-            }
-        }
-        while (1) {
-            if (L == 0) break;
-            if (_chr[_include[L]] != _chr[_include[L - 1]]) break;
-            if (_bp[_include[smpl[i]]] - _bp[_include[L - 1]] > wind_size) break;
-            L--;
-            if (smpl_snp_map.find(_include[L]) != smpl_snp_map.end()) continue;
-            makex(L, x);
-            reg(y, x, rst);
-            if (rst[2] < alpha) {
-                maxL = L;
-                buf.insert(buf.begin(), L);
-                rsq_buf.insert(rsq_buf.begin(), rst[3]);
-                r_buf.insert(r_buf.begin(), rst[4]);
-            }
-        }
-        if (buf.size() == 0) {
-            K[i] = 0;
-            dL[i] = 0;
-            dR[i] = 0;
-            L_SNP[i] = "NA";
-            R_SNP[i] = "NA";
-            r[i].push_back(0.0);
-            snp[i].push_back("NA");
-            r2[i] = 0.0;
-            md_r2[i] = 0.0;
-            max_r2[i] = 0.0;
-            max_r2_snp[i] = "NA";
-        } else {
-            K[i] = buf.size();
-            dL[i] = _bp[_include[smpl[i]]] - _bp[_include[maxL]];
-            dR[i] = _bp[_include[maxR]] - _bp[_include[smpl[i]]];
-            L_SNP[i] = _snp_name[_include[maxL]];
-            R_SNP[i] = _snp_name[_include[maxR]];
-            for (j = 0; j < K[i]; j++) {
-                r[i].push_back(r_buf[j]);
-                snp[i].push_back(_snp_name[_include[buf[j]]]);
-            }
-            r2[i] = CommFunc::mean(rsq_buf);
-            md_r2[i] = CommFunc::median(rsq_buf);
-            i_buf = max_element(rsq_buf.begin(), rsq_buf.end()) - rsq_buf.begin();
-            max_r2[i] = rsq_buf[i_buf];
-            max_r2_snp[i] = snp[i][i_buf];
-        }
-        LOGGER << i + 1 << " of " << smpl.size() << " target SNPs.\r";
-    }
+    LDSearch::GenotypeReader reader = [this](int index, vector<double> &x) { makex(index, x); };
+    LDSearch::Input input{smpl, wind_size, alpha, IncldQ, _include, _chr, _bp, _snp_name, reader};
+    LDSearch::Result result = LDSearch::estimate(input);
+    snp = std::move(result.snp);
+    r = std::move(result.r);
+    r2 = std::move(result.r2);
+    md_r2 = std::move(result.mdR2);
+    max_r2 = std::move(result.maxR2);
+    max_r2_snp = std::move(result.maxR2Snp);
+    dL = std::move(result.dL);
+    dR = std::move(result.dR);
+    K = std::move(result.K);
+    L_SNP = std::move(result.leftSnp);
+    R_SNP = std::move(result.rightSnp);
 }
 
 eigenMatrix gcta::reg(vector<double> &y, vector<double> &x, vector<double> &rst, bool table) {
