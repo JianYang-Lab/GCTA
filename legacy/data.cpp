@@ -1128,29 +1128,8 @@ void gcta::save_plink() {
 }
 
 void gcta::dose2bed() {
-    int i = 0, j = 0;
-    double d_buf = 0.0;
-
-    LOGGER << "Converting dosage data into PLINK binary PED format ... " << endl;
-    _snp_1.resize(_snp_num);
-    _snp_2.resize(_snp_num);
-    for (i = 0; i < _snp_num; i++){
-        _snp_1[i].resize(_indi_num);
-        _snp_2[i].resize(_indi_num);       
-    }  
-    for (i = 0; i < _include.size(); i++) {  
-        for (j = 0; j < _keep.size(); j++) {
-           d_buf = _geno_dose[_keep[j]][_include[i]];
-            if (d_buf > 1e5) {
-                _snp_2[_include[i]][_keep[j]] = false;
-                _snp_1[_include[i]][_keep[j]] = true;
-            } else if (d_buf >= 1.5) _snp_1[_include[i]][_keep[j]] = _snp_2[_include[i]][_keep[j]] = true;
-            else if (d_buf > 0.5) {
-                _snp_2[_include[i]][_keep[j]] = true;
-                _snp_1[_include[i]][_keep[j]] = false;
-            } else if (d_buf <= 0.5) _snp_1[_include[i]][_keep[j]] = _snp_2[_include[i]][_keep[j]] = false;
-        }
-    }
+    PlinkWriter::DosageInput input{_geno_dose, _include, _keep, _snp_num, _indi_num, _snp_1, _snp_2};
+    PlinkWriter::toHardCall(input);
 }
 
 void gcta::update_id_map_kp(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep) {

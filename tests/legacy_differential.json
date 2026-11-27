@@ -76,6 +76,18 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "format.mach_make_bed",
+      "legacy_flags": ["--make-bed"],
+      "script": "test_dosage_extra.py",
+      "scenario": "make_bed",
+      "invocation": "check_make_bed converts MACH dosage to hard calls and writes PLINK output at 1 and 4 threads",
+      "outputs": [
+        "single/bed.bed", "single/bed.bim", "single/bed.fam",
+        "multi/bed.bed", "multi/bed.bim", "multi/bed.fam"
+      ],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "workflow.pca",
       "legacy_flags": ["--make-grm", "--pca"],
       "script": "test_workflows.py",

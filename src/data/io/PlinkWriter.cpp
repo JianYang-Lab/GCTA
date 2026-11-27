@@ -87,3 +87,29 @@ void PlinkWriter::write(const Input &input, const std::string &outputPrefix) {
     writeBim(input.markers, outputPrefix);
     writeBed(input, outputPrefix);
 }
+
+void PlinkWriter::toHardCall(const DosageInput &input) {
+    LOGGER << "Converting dosage data into PLINK binary PED format ... " << std::endl;
+    input.snp1.resize(input.snpCount);
+    input.snp2.resize(input.snpCount);
+    for(int i = 0; i < input.snpCount; i++) {
+        input.snp1[i].resize(input.individualCount);
+        input.snp2[i].resize(input.individualCount);
+    }
+    for(int marker : input.include) {
+        for(int sample : input.keep) {
+            const double value = input.dosage[sample][marker];
+            if(value > 1e5) {
+                input.snp2[marker][sample] = false;
+                input.snp1[marker][sample] = true;
+            } else if(value >= 1.5) {
+                input.snp1[marker][sample] = input.snp2[marker][sample] = true;
+            } else if(value > 0.5) {
+                input.snp2[marker][sample] = true;
+                input.snp1[marker][sample] = false;
+            } else if(value <= 0.5) {
+                input.snp1[marker][sample] = input.snp2[marker][sample] = false;
+            }
+        }
+    }
+}

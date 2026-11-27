@@ -32,7 +32,18 @@ namespace PlinkWriter {
         const std::vector<int> &keep;
     };
 
+    struct DosageInput {
+        const std::vector<std::vector<float>> &dosage;
+        const std::vector<int> &include;
+        const std::vector<int> &keep;
+        int snpCount;
+        int individualCount;
+        std::vector<std::vector<bool>> &snp1;
+        std::vector<std::vector<bool>> &snp2;
+    };
+
     void write(const Input &input, const std::string &outputPrefix);
+    void toHardCall(const DosageInput &input);
 }
 
 #endif
