@@ -44,8 +44,20 @@ struct FrequencyMismatch {
     double geno_A1_freq = 0.0;
 };
 
+struct FrequencyMatchResult {
+    std::vector<std::string> acceptedNames;
+    std::vector<int> acceptedRows;
+    std::vector<FrequencyMismatch> mismatches;
+};
+
 ParseResult parse(std::istream &input, const std::map<std::string, int> &genotypeNameMap,
                   bool GC);
+
+FrequencyMatchResult matchFrequencies(
+    const std::vector<Row> &rows, const std::vector<int> &include,
+    const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
+    const std::vector<std::string> &allele2, std::vector<std::string> &refA,
+    std::vector<std::string> &otherA, std::vector<double> &mu, double frequencyThreshold);
 
 void writeAlleleMismatches(std::ostream &output, const std::vector<AlleleMismatch> &records);
 void writeFrequencyMismatches(std::ostream &output, const std::vector<FrequencyMismatch> &records);

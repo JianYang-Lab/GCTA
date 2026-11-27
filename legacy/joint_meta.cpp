@@ -31,9 +31,8 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
     string str_buf;
 
     vector<string> snplist, vs_buf;
-    vector<string> ref_A1_buf, ref_A2_buf;
+    vector<AssociationSummary::Row> rows;
     vector<AssociationSummary::AlleleMismatch> allele_mismatches;
-    vector<double> freq_buf, beta_buf, beta_se_buf, pval_buf, N_o_buf;
     map<string, int>::iterator iter;
     getline(Meta, str_buf); // the header line
     if (StrFunc::split_string(str_buf, vs_buf) < 7) LOGGER.e(0, "format error in the input file [" + metafile + "].");
@@ -53,13 +52,7 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
             continue;
         }
         snplist.push_back(row.SNP);
-        ref_A1_buf.push_back(row.A1);
-        ref_A2_buf.push_back(row.A2);
-        freq_buf.push_back(row.freq);
-        beta_buf.push_back(row.beta);
-        beta_se_buf.push_back(row.se);
-        pval_buf.push_back(row.p);
-        N_o_buf.push_back(row.N);
+        rows.push_back(row);
     }
     LOGGER << "GWAS summary statistics of " << count << " SNPs read from [" + metafile + "]." << endl;
     _jma_Vp = CommFunc::median(Vp_v_buf);
@@ -79,36 +72,12 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
     update_id_map_kp(snplist, _snp_name_map, _include);
     if (_mu.empty()) calcu_mu();
 
-    vector<int> indx;
-    vector<string> snplist_freq;
-    vector<AssociationSummary::FrequencyMismatch> frequency_mismatches;
-    map<string, int> id_map;
-    for (i = 0; i < snplist.size(); i++) id_map.insert(pair<string, int>(snplist[i], i));
-    for (i = 0; i < _include.size(); i++) {
-        int include_i = _include[i];
-        bool flip_flag = false;
-        string cur_snp_name = _snp_name[include_i];
-        iter = id_map.find(cur_snp_name);
-        _ref_A[include_i] = ref_A1_buf[iter->second];
-        _other_A[include_i] = ref_A2_buf[iter->second];
-        if (!_mu.empty() && ref_A1_buf[iter->second] == _allele2[include_i]) {
-            _mu[include_i] = 2.0 - _mu[include_i];
-            flip_flag = true;
-        }
-        double cur_freq_value =  _mu[include_i] / 2.0;
-        double freq_diff = abs(cur_freq_value - freq_buf[iter->second]);
-        if(freq_diff < freq_diff_thresh){
-            snplist_freq.push_back(cur_snp_name);
-            indx.push_back(iter->second);
-        }else{
-            if(flip_flag) cur_freq_value = 1.0 - cur_freq_value;
-            frequency_mismatches.push_back(AssociationSummary::FrequencyMismatch{
-                cur_snp_name, _ref_A[include_i], _other_A[include_i], freq_buf[iter->second],
-                _allele1[include_i], _allele2[include_i], cur_freq_value});
-        }
-        
-    }
-    update_id_map_kp(snplist_freq, _snp_name_map, _include);
+    const AssociationSummary::FrequencyMatchResult frequency_match =
+        AssociationSummary::matchFrequencies(rows, _include, _snp_name, _allele1, _allele2,
+                                             _ref_A, _other_A, _mu, freq_diff_thresh);
+    const vector<int> &indx = frequency_match.acceptedRows;
+    const vector<AssociationSummary::FrequencyMismatch> &frequency_mismatches = frequency_match.mismatches;
+    update_id_map_kp(frequency_match.acceptedNames, _snp_name_map, _include);
 
     if (!allele_mismatches.empty()) {
         string badsnpfile = _out + ".badsnps";
@@ -137,15 +106,16 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
     _chisq.resize(_include.size());
     _N_o.resize(_include.size());
     for (i = 0; i < _include.size(); i++) {
-        _freq[i] = freq_buf[indx[i]];
-        _beta[i] = beta_buf[indx[i]];
-        _beta_se[i] = beta_se_buf[indx[i]];
+        const AssociationSummary::Row &row = rows[indx[i]];
+        _freq[i] = row.freq;
+        _beta[i] = row.beta;
+        _beta_se[i] = row.se;
         chi_buf = _beta[i] / _beta_se[i];
         _chisq[i] = chi_buf * chi_buf;
         if (GC) {
             _pval[i] = StatFunc::pchisq(_chisq[i] / _GC_val, 1);
         } else _pval[i] = StatFunc::pchisq(_chisq[i], 1);
-        _N_o[i] = N_o_buf[indx[i]];
+        _N_o[i] = row.N;
     }
     _jma_Ve = _jma_Vp;
 }

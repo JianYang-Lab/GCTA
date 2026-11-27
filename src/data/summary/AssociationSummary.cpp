@@ -2,8 +2,10 @@
 
 #include "infra/Logger.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <sstream>
+#include <utility>
 
 AssociationSummary::ParseResult AssociationSummary::parse(
     std::istream &input, const std::map<std::string, int> &genotypeNameMap, bool GC) {
@@ -52,6 +54,39 @@ AssociationSummary::ParseResult AssociationSummary::parse(
         result.count++;
         if (iter == genotypeNameMap.end()) continue;
         result.rows.push_back(Row{snp_buf, A1_buf, A2_buf, f_buf, b_buf, se_buf, p_buf, N_buf});
+    }
+    return result;
+}
+
+AssociationSummary::FrequencyMatchResult AssociationSummary::matchFrequencies(
+    const std::vector<Row> &rows, const std::vector<int> &include,
+    const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
+    const std::vector<std::string> &allele2, std::vector<std::string> &refA,
+    std::vector<std::string> &otherA, std::vector<double> &mu, double frequencyThreshold) {
+    FrequencyMatchResult result;
+    std::map<std::string, int> rowByName;
+    for (int i = 0; i < rows.size(); i++) rowByName.insert(std::make_pair(rows[i].SNP, i));
+    for (int includeI : include) {
+        const std::string &currentName = snpNames[includeI];
+        std::map<std::string, int>::const_iterator iter = rowByName.find(currentName);
+        const Row &row = rows[iter->second];
+        refA[includeI] = row.A1;
+        otherA[includeI] = row.A2;
+        bool flipped = false;
+        if (!mu.empty() && row.A1 == allele2[includeI]) {
+            mu[includeI] = 2.0 - mu[includeI];
+            flipped = true;
+        }
+        double currentFrequency = mu[includeI] / 2.0;
+        if (std::abs(currentFrequency - row.freq) < frequencyThreshold) {
+            result.acceptedNames.push_back(currentName);
+            result.acceptedRows.push_back(iter->second);
+        } else {
+            if (flipped) currentFrequency = 1.0 - currentFrequency;
+            result.mismatches.push_back(FrequencyMismatch{
+                currentName, refA[includeI], otherA[includeI], row.freq,
+                allele1[includeI], allele2[includeI], currentFrequency});
+        }
     }
     return result;
 }

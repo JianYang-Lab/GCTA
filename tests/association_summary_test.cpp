@@ -125,6 +125,100 @@ bool testGcDisabled() {
                  "disabled GC changed read count, Vp, or GC membership");
 }
 
+bool testFrequencyMatching() {
+    const std::vector<AssociationSummary::Row> rows{
+        {"accepted-direct", "A", "C", 0.25},
+        {"rejected-direct", "G", "T", 0.25},
+        {"accepted-flip", "C", "A", 0.75},
+        {"rejected-flip", "T", "G", 0.25},
+    };
+    const std::vector<int> include{2, 0, 3, 1};
+    const std::vector<std::string> snpNames{
+        "accepted-direct", "rejected-direct", "accepted-flip", "rejected-flip"};
+    const std::vector<std::string> allele1{"A", "G", "A", "G"};
+    const std::vector<std::string> allele2{"C", "T", "C", "T"};
+    std::vector<std::string> refA(4);
+    std::vector<std::string> otherA(4);
+    std::vector<double> mu{0.5, 1.0, 0.5, 0.5};
+
+    const AssociationSummary::FrequencyMatchResult result = AssociationSummary::matchFrequencies(
+        rows, include, snpNames, allele1, allele2, refA, otherA, mu, 0.05);
+
+    if (!check(result.acceptedNames == std::vector<std::string>{"accepted-flip", "accepted-direct"},
+               "accepted names did not follow include order") ||
+        !check(result.acceptedRows == std::vector<int>{2, 0},
+               "accepted source-row indices differ") ||
+        !check(result.mismatches.size() == 2, "frequency mismatch count differs")) return false;
+
+    const AssociationSummary::FrequencyMismatch &rejectedFlip = result.mismatches[0];
+    const AssociationSummary::FrequencyMismatch &rejectedDirect = result.mismatches[1];
+    if (!check(rejectedFlip.SNP == "rejected-flip" &&
+                   rejectedFlip.summary_A1 == "T" && rejectedFlip.summary_A2 == "G" &&
+                   rejectedFlip.summary_A1_freq == 0.25 &&
+                   rejectedFlip.geno_A1 == "G" && rejectedFlip.geno_A2 == "T" &&
+                   rejectedFlip.geno_A1_freq == 0.25,
+               "rejected flip record or original genotype frequency differs") ||
+        !check(rejectedDirect.SNP == "rejected-direct" &&
+                   rejectedDirect.summary_A1 == "G" && rejectedDirect.summary_A2 == "T" &&
+                   rejectedDirect.summary_A1_freq == 0.25 &&
+                   rejectedDirect.geno_A1 == "G" && rejectedDirect.geno_A2 == "T" &&
+                   rejectedDirect.geno_A1_freq == 0.5,
+               "rejected nonflip record differs")) return false;
+
+    return check(refA == std::vector<std::string>{"A", "G", "C", "T"},
+                 "refA mutations differ") &&
+        check(otherA == std::vector<std::string>{"C", "T", "A", "G"},
+              "otherA mutations differ") &&
+        check(mu == std::vector<double>{0.5, 1.0, 1.5, 1.5},
+              "mu flip mutations differ");
+}
+
+bool testFrequencyMatchingUsesFirstDuplicateRow() {
+    const std::vector<AssociationSummary::Row> rows{
+        {"duplicate", "A", "C", 0.25},
+        {"duplicate", "C", "A", 0.5},
+    };
+    const std::vector<int> include{0};
+    const std::vector<std::string> snpNames{"duplicate"};
+    const std::vector<std::string> allele1{"A"};
+    const std::vector<std::string> allele2{"C"};
+    std::vector<std::string> refA(1);
+    std::vector<std::string> otherA(1);
+    std::vector<double> mu{0.5};
+
+    const AssociationSummary::FrequencyMatchResult result = AssociationSummary::matchFrequencies(
+        rows, include, snpNames, allele1, allele2, refA, otherA, mu, 0.05);
+    return check(result.acceptedNames == std::vector<std::string>{"duplicate"} &&
+                     result.acceptedRows == std::vector<int>{0} && result.mismatches.empty(),
+                 "duplicate summary ID did not select the first row") &&
+        check(refA == std::vector<std::string>{"A"} &&
+                  otherA == std::vector<std::string>{"C"} && mu == std::vector<double>{0.5},
+              "duplicate summary ID changed allele or mu mutations");
+}
+
+bool testFrequencyMatchingRejectsThresholdEquality() {
+    const std::vector<AssociationSummary::Row> rows{{"threshold", "A", "C", 0.25}};
+    const std::vector<int> include{0};
+    const std::vector<std::string> snpNames{"threshold"};
+    const std::vector<std::string> allele1{"A"};
+    const std::vector<std::string> allele2{"C"};
+    std::vector<std::string> refA(1);
+    std::vector<std::string> otherA(1);
+    std::vector<double> mu{1.0};
+
+    const AssociationSummary::FrequencyMatchResult result = AssociationSummary::matchFrequencies(
+        rows, include, snpNames, allele1, allele2, refA, otherA, mu, 0.25);
+    return check(result.acceptedNames.empty() && result.acceptedRows.empty() &&
+                     result.mismatches.size() == 1,
+                 "frequency difference equal to the threshold was accepted") &&
+        check(result.mismatches[0].SNP == "threshold" &&
+                  result.mismatches[0].summary_A1_freq == 0.25 &&
+                  result.mismatches[0].geno_A1_freq == 0.5 &&
+                  refA == std::vector<std::string>{"A"} &&
+                  otherA == std::vector<std::string>{"C"} && mu == std::vector<double>{1.0},
+              "threshold rejection fields or mutations differ");
+}
+
 bool testAlleleMismatchWriter() {
     std::ostringstream emptyOutput;
     AssociationSummary::writeAlleleMismatches(emptyOutput, {});
@@ -172,9 +266,12 @@ int main() {
         testFrequencyUsesAtofWithoutSentinelSkip() &&
         testFinalNewlineControlsLastRow() &&
         testGcDisabled() &&
+        testFrequencyMatching() &&
+        testFrequencyMatchingUsesFirstDuplicateRow() &&
+        testFrequencyMatchingRejectsThresholdEquality() &&
         testAlleleMismatchWriter() &&
         testFrequencyMismatchWriter();
     if (!passed) return 1;
-    std::cout << "AssociationSummary parser and writer tests passed" << std::endl;
+    std::cout << "AssociationSummary tests passed" << std::endl;
     return 0;
 }
