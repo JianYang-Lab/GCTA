@@ -3,6 +3,7 @@
 import argparse
 import math
 from pathlib import Path
+import platform
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
 from plink import write_plink
@@ -48,14 +49,43 @@ def check_qtl(gcta, work_dir, case_control, threads):
     return output.with_suffix(".phen"), output.with_suffix(".par")
 
 
+def check_emb(gcta, work_dir, output_causal, threads):
+    prefix, qtl = make_fixture(work_dir)
+    arguments = [
+        "--bfile", prefix,
+        "--simu-qt",
+        "--simu-rep", 1,
+        "--simu-hsq", 0.5,
+        "--simu-causal-loci", qtl,
+        "--simu-seed", 12345,
+        "--simu-embayesb",
+    ]
+    if output_causal:
+        arguments.append("--simu-ouput-causal")
+    output = run_gcta(gcta, work_dir, "simulated", arguments, threads=threads)
+    rows = read_table(output.with_suffix(".emb"))
+    assert len(rows) == 256
+    marker_count = 2 if output_causal else 0
+    assert all(len(row) == (3 if index % 2 == 0 else marker_count) for index, row in enumerate(rows))
+    assert all(math.isfinite(float(value)) for row in rows for value in row[1:])
+    return output.with_suffix(".emb")
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA simulation regression tests")
     parser.add_argument("--gcta", required=True)
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
-    parser.add_argument("--scenario", required=True, choices=("qt", "cc", "bad_seed"))
+    parser.add_argument("--scenario", required=True, choices=("qt", "cc", "emb", "bad_seed"))
     args = parser.parse_args()
-    if args.scenario == "bad_seed":
+    if args.scenario == "emb":
+        for output_causal in (False, True):
+            name = "causal" if output_causal else "default"
+            single = check_emb(args.gcta, Path(args.work) / "single" / name, output_causal, 1)
+            multi = check_emb(args.gcta, Path(args.work) / "multi" / name, output_causal, 4)
+            if platform.system() == "Linux":
+                assert single.read_bytes() == multi.read_bytes()
+    elif args.scenario == "bad_seed":
         prefix, qtl = make_fixture(Path(args.work))
         expect_error(
             args.gcta,

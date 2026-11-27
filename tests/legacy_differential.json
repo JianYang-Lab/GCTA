@@ -478,6 +478,20 @@
         "purpose": "Make the unmodified production random_device seed deterministic in both old and new processes; case-control RNG and --simu-seed behavior remain unchanged",
         "evidence": "Without the test-only preload, legacy/StatFunc.cpp:229-235 seeds static std::mt19937 from std::random_device and ran1 ignores idum. Repeated baseline CC case assignments differ. With the preload, repeated baseline CC phenotypes match byte-for-byte at 1 and 4 threads."
       }
+    },
+    {
+      "name": "workflow.simu_emb",
+      "legacy_flags": ["--simu-qt"],
+      "script": "test_simu.py",
+      "scenario": "emb",
+      "invocation": "check_emb invokes emBayesB output with default QTL removal and --simu-ouput-causal at 1 and 4 threads with deterministic random_device interposition",
+      "outputs": ["single/default/simulated.emb", "single/causal/simulated.emb", "multi/default/simulated.emb", "multi/causal/simulated.emb"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"],
+      "requires_preload": {
+        "symbol": "_ZNSt13random_device9_M_getvalEv",
+        "purpose": "Make the unmodified production random_device seed deterministic in both old and new processes; emBayesB RNG and output-causal behavior remain unchanged",
+        "evidence": "The scenario checks 128 three-field records alternating with blank genotype lines by default or two causal genotype values, then compares every emitted value exactly at 1 and 4 threads."
+      }
     }
   ]
 }
