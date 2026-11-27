@@ -588,95 +588,19 @@ bool gcta::insert_B_and_Z(const vector<int> &indx, int insert_indx)
                  "slct size is zero will cause Eigen Matrix of Vector "
                  "operation error.");
     }
-    int i = 0, j = 0, n = _keep.size();
-    double d_buf = 0.0;
-    vector<int> ix(indx);
-    ix.push_back(insert_indx);
-    stable_sort(ix.begin(), ix.end());
-    eigenSparseMat B_buf(_B), B_N_buf(_B_N);
-    _B.resize(ix.size(), ix.size());
-    _B_N.resize(ix.size(), ix.size());
-    bool get_insert_col = false, get_insert_row = false;
-    int pos = find(ix.begin(), ix.end(), insert_indx) - ix.begin();
-    eigenVector diagB(ix.size());
-    eigenVector x_i(_keep.size()), x_j(_keep.size());
-    for (j = 0; j < ix.size(); j++) {
-        _B.startVec(j);
-        _B_N.startVec(j);
-        _B.insertBack(j, j) = _MSX_B[ix[j]];
-        _B_N.insertBack(j, j) = _MSX[ix[j]] * _Nd[ix[j]];
-        diagB[j] = _MSX_B[ix[j]];
-        if (insert_indx == ix[j]) get_insert_col = true;
-        get_insert_row = get_insert_col;
-        makex_eigenVector(ix[j], x_j, false, true);
-        for (i = j + 1; i < ix.size(); i++) {
-            if (insert_indx == ix[i]) get_insert_row = true;
-            if (insert_indx == ix[j] || insert_indx == ix[i]) {
-                if (_jma_actual_geno || (_chr[_include[ix[i]]] == _chr[_include[ix[j]]] && abs(_bp[_include[ix[i]]] - _bp[_include[ix[j]]]) < _jma_wind_size)) {
-                    makex_eigenVector(ix[i], x_i, false, true);
-                    d_buf = x_i.dot(x_j) / (double)n;
-                    _B.insertBack(i, j) = d_buf;
-                    _B_N.insertBack(i, j) = d_buf * min(_Nd[ix[i]], _Nd[ix[j]]) * sqrt(_MSX[ix[i]] * _MSX[ix[j]] / (_MSX_B[ix[i]] * _MSX_B[ix[j]]));
-                }
-            } else {
-                if (B_buf.coeff(i - get_insert_row, j - get_insert_col) != 0) {
-                    _B.insertBack(i, j) = B_buf.coeff(i - get_insert_row, j - get_insert_col);
-                    _B_N.insertBack(i, j) = B_N_buf.coeff(i - get_insert_row, j - get_insert_col);
-                }
-            }
-        }
-    }
-    _B.finalize();
-    _B_N.finalize();
-    SimplicialLDLT<eigenSparseMat> ldlt_B(_B);
-    _B_i.resize(ix.size(), ix.size());
-    _B_i.setIdentity();
-    _B_i = ldlt_B.solve(_B_i).eval();
-    if (ldlt_B.vectorD().minCoeff() < 0 || sqrt(ldlt_B.vectorD().maxCoeff() / ldlt_B.vectorD().minCoeff()) > 30 || (1 - eigenVector::Constant(ix.size(), 1).array() / (diagB.array() * _B_i.diagonal().array())).maxCoeff() > _jma_collinear) {
-        _jma_snpnum_collienar++;
-        _B = B_buf;
-        _B_N = B_N_buf;
-        return false;
-    }
-    SimplicialLDLT<eigenSparseMat> ldlt_B_N(_B_N);
-    _B_N_i.resize(ix.size(), ix.size());
-    _B_N_i.setIdentity();
-    _B_N_i = ldlt_B_N.solve(_B_N_i).eval();
-    _D_N.resize(ix.size());
-    for (j = 0; j < ix.size(); j++) {
-        _D_N[j] = _MSX[ix[j]] * _Nd[ix[j]];
-    }
-
-    if (_Z_N.cols() < 1) return true;
-    eigenSparseMat Z_buf(_Z), Z_N_buf(_Z_N);
-    _Z.resize(ix.size(), _include.size());
-    _Z_N.resize(ix.size(), _include.size());
-    for (j = 0; j < _include.size(); j++) {
-        _Z.startVec(j);
-        _Z_N.startVec(j);
-        get_insert_row = false;
-        makex_eigenVector(j, x_j, false, true);
-        for (i = 0; i < ix.size(); i++) {
-            if (insert_indx == ix[i]) {
-                if (_jma_actual_geno || (ix[i] != j && _chr[_include[ix[i]]] == _chr[_include[j]] && abs(_bp[_include[ix[i]]] - _bp[_include[j]]) < _jma_wind_size)) {
-                    makex_eigenVector(ix[i], x_i, false, true);
-                    d_buf = x_j.dot(x_i) / (double)n;
-                    _Z.insertBack(i, j) = d_buf;
-                    _Z_N.insertBack(i, j) = d_buf * min(_Nd[ix[i]], _Nd[j]) * sqrt(_MSX[ix[i]] * _MSX[j] / (_MSX_B[ix[i]] * _MSX_B[j])); // added by Jian Yang 18/12/2013
-                }
-                get_insert_row = true;
-            } else {
-                if (Z_buf.coeff(i - get_insert_row, j) != 0) {
-                    _Z.insertBack(i, j) = Z_buf.coeff(i - get_insert_row, j);
-                    _Z_N.insertBack(i, j) = Z_N_buf.coeff(i - get_insert_row, j);
-                }
-            }
-        }
-    }
-    _Z.finalize();
-    _Z_N.finalize();
-
-    return true;
+    eigenVector x(_keep.size());
+    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &x](int index) {
+        makex_eigenVector(index, x, false, true);
+        return x;
+    };
+    COJO::SparseInput<eigenVector::Scalar> input{
+        _Nd, _MSX, _MSX_B, _include, _chr, _bp, static_cast<int>(_keep.size()),
+        _jma_wind_size, _jma_actual_geno, _jma_collinear, reader,
+    };
+    COJO::SparseInsertionState<eigenVector::Scalar> state{
+        _B, _B_N, _B_i, _B_N_i, _D_N, _Z, _Z_N, _jma_snpnum_collienar,
+    };
+    return COJO::insertBAndZ(input, indx, insert_indx, state);
 }
 
 void gcta::erase_B_and_Z(const vector<int> &indx, int erase_indx) {

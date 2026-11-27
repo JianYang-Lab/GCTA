@@ -33,6 +33,20 @@ bool matches(const COJO::Sparse<Scalar> &matrix, const COJO::Matrix<Scalar> &exp
 }
 
 template<typename Scalar>
+bool sameSparse(const COJO::Sparse<Scalar> &actual, const COJO::Sparse<Scalar> &expected) {
+    if(actual.rows() != expected.rows() || actual.cols() != expected.cols() ||
+       actual.nonZeros() != expected.nonZeros()) return false;
+    for(int j = 0; j <= static_cast<int>(expected.cols()); j++) {
+        if(actual.outerIndexPtr()[j] != expected.outerIndexPtr()[j]) return false;
+    }
+    for(int k = 0; k < static_cast<int>(expected.nonZeros()); k++) {
+        if(actual.innerIndexPtr()[k] != expected.innerIndexPtr()[k] ||
+           actual.valuePtr()[k] != expected.valuePtr()[k]) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
 struct SparseFixture {
     COJO::Vector<Scalar> Nd, MSX, MSX_B;
     std::vector<int> include, chromosomes, positions;
@@ -254,6 +268,139 @@ bool testInitializeZ() {
 }
 
 template<typename Scalar>
+bool testInsertBAndZ() {
+    SparseFixture<Scalar> fixture;
+    const COJO::SparseInput<Scalar> input{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+    };
+    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Vector<Scalar> D_N;
+    if(!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+              "COJO insertion base B initialization failed")) return false;
+    COJO::initializeZ(input, {0, 2}, Z, Z_N);
+    int collinearRemovals = 0;
+    COJO::SparseInsertionState<Scalar> state{
+        B, B_N, B_i, B_N_i, D_N, Z, Z_N, collinearRemovals,
+    };
+    if(!check(COJO::insertBAndZ(input, {0, 2}, 1, state),
+              "COJO B and Z insertion failed")) return false;
+
+    COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i, expectedZ, expectedZ_N;
+    COJO::Vector<Scalar> expectedD_N;
+    if(!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedB_N, expectedB_i,
+                                expectedB_N_i, expectedD_N),
+              "COJO full B initialization failed")) return false;
+    COJO::initializeZ(input, {0, 1, 2}, expectedZ, expectedZ_N);
+    const COJO::Matrix<Scalar> expectedB_dense(expectedB);
+    const COJO::Matrix<Scalar> expectedB_N_dense(expectedB_N);
+    const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i);
+    const COJO::Matrix<Scalar> expectedB_N_i_dense(expectedB_N_i);
+    const COJO::Matrix<Scalar> expectedZ_dense(expectedZ);
+    const COJO::Matrix<Scalar> expectedZ_N_dense(expectedZ_N);
+    if(!check(collinearRemovals == 0, "COJO insertion counted a collinearity removal") ||
+       !check(matches(B, expectedB_dense, true), "COJO inserted B matrix differs") ||
+       !check(matches(B_N, expectedB_N_dense, true), "COJO inserted B_N matrix differs") ||
+       !check(matches(B_i, expectedB_i_dense, false), "COJO inserted B inverse differs") ||
+       !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO inserted B_N inverse differs")) return false;
+    if(!check(D_N.size() == expectedD_N.size(), "COJO inserted D_N size differs")) return false;
+    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if(!check(close(D_N[i], expectedD_N[i]), "COJO inserted D_N differs")) return false;
+    }
+    return check(matches(Z, expectedZ_dense, false), "COJO inserted Z matrix differs") &&
+        check(matches(Z_N, expectedZ_N_dense, false), "COJO inserted Z_N matrix differs");
+}
+
+template<typename Scalar>
+bool testInsertBAndZCollinearFailure() {
+    SparseFixture<Scalar> fixture;
+    const COJO::SparseInput<Scalar> input{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+    };
+    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Vector<Scalar> D_N;
+    if(!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+              "COJO failed insertion base B initialization failed")) return false;
+    COJO::initializeZ(input, {0, 2}, Z, Z_N);
+    const COJO::Sparse<Scalar> oldB(B), oldB_N(B_N), oldB_N_i(B_N_i), oldZ(Z), oldZ_N(Z_N);
+    const COJO::Vector<Scalar> oldD_N(D_N);
+    int collinearRemovals = 0;
+    COJO::SparseInsertionState<Scalar> state{
+        B, B_N, B_i, B_N_i, D_N, Z, Z_N, collinearRemovals,
+    };
+    const COJO::SparseInput<Scalar> failingInput{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, -1.0, fixture.reader,
+    };
+    if(!check(!COJO::insertBAndZ(failingInput, {0, 2}, 1, state),
+              "COJO collinear insertion was accepted")) return false;
+
+    COJO::Sparse<Scalar> attemptB, attemptB_N, attemptB_i, attemptB_N_i;
+    COJO::Vector<Scalar> attemptD_N;
+    if(!check(!COJO::initializeB(failingInput, {0, 1, 2}, attemptB, attemptB_N, attemptB_i,
+                                 attemptB_N_i, attemptD_N),
+              "COJO full collinear initialization was accepted")) return false;
+    const COJO::Matrix<Scalar> attemptB_i_dense(attemptB_i);
+    if(!check(collinearRemovals == 1, "COJO failed insertion did not increment the counter") ||
+       !check(sameSparse(B, oldB), "COJO failed insertion did not restore B") ||
+       !check(sameSparse(B_N, oldB_N), "COJO failed insertion did not restore B_N") ||
+       !check(B_i.rows() == 3 && B_i.cols() == 3, "COJO failed insertion did not resize B inverse") ||
+       !check(matches(B_i, attemptB_i_dense, false), "COJO failed insertion B inverse differs") ||
+       !check(sameSparse(B_N_i, oldB_N_i), "COJO failed insertion changed B_N inverse") ||
+       !check(sameSparse(Z, oldZ), "COJO failed insertion changed Z") ||
+       !check(sameSparse(Z_N, oldZ_N), "COJO failed insertion changed Z_N")) return false;
+    if(!check(D_N.size() == oldD_N.size(), "COJO failed insertion changed D_N size")) return false;
+    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if(!check(D_N[i] == oldD_N[i], "COJO failed insertion changed D_N")) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testInsertBAndZEmptyZ() {
+    SparseFixture<Scalar> fixture;
+    const COJO::SparseInput<Scalar> input{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+    };
+    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Vector<Scalar> D_N;
+    if(!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+              "COJO insertion without Z base B initialization failed")) return false;
+    int collinearRemovals = 0;
+    COJO::SparseInsertionState<Scalar> state{
+        B, B_N, B_i, B_N_i, D_N, Z, Z_N, collinearRemovals,
+    };
+    if(!check(COJO::insertBAndZ(input, {0, 2}, 1, state),
+              "COJO insertion without Z failed")) return false;
+    if(!check(collinearRemovals == 0, "COJO insertion without Z counted a collinearity removal") ||
+       !check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
+              "COJO insertion without Z changed Z") ||
+       !check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
+              "COJO insertion without Z changed Z_N")) return false;
+
+    COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i;
+    COJO::Vector<Scalar> expectedD_N;
+    if(!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedB_N, expectedB_i,
+                                expectedB_N_i, expectedD_N),
+              "COJO full B initialization without Z failed")) return false;
+    const COJO::Matrix<Scalar> expectedB_dense(expectedB);
+    const COJO::Matrix<Scalar> expectedB_N_dense(expectedB_N);
+    const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i);
+    const COJO::Matrix<Scalar> expectedB_N_i_dense(expectedB_N_i);
+    if(!check(matches(B, expectedB_dense, true), "COJO inserted B matrix without Z differs") ||
+       !check(matches(B_N, expectedB_N_dense, true), "COJO inserted B_N matrix without Z differs") ||
+       !check(matches(B_i, expectedB_i_dense, false), "COJO inserted B inverse without Z differs") ||
+       !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO inserted B_N inverse without Z differs")) return false;
+    if(!check(D_N.size() == expectedD_N.size(), "COJO inserted D_N size without Z differs")) return false;
+    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if(!check(close(D_N[i], expectedD_N[i]), "COJO inserted D_N without Z differs")) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
 COJO::Sparse<Scalar> identity(int size) {
     COJO::Sparse<Scalar> matrix(size, size);
     matrix.setIdentity();
@@ -340,5 +487,8 @@ bool testPrecision() {
 int main() {
     return testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
         testInitializeB<float>() && testInitializeB<double>() &&
-        testInitializeZ<float>() && testInitializeZ<double>() ? 0 : 1;
+        testInitializeZ<float>() && testInitializeZ<double>() &&
+        testInsertBAndZ<float>() && testInsertBAndZ<double>() &&
+        testInsertBAndZCollinearFailure<float>() && testInsertBAndZCollinearFailure<double>() &&
+        testInsertBAndZEmptyZ<float>() && testInsertBAndZEmptyZ<double>() ? 0 : 1;
 }
