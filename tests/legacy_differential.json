@@ -312,7 +312,7 @@
       "legacy_flags": ["--fastBAT"],
       "script": "test_legacy_commands.py",
       "scenario": "fastbat-set",
-      "invocation": "scenario_fastbat_set invokes set-based fastBAT with and without LD pruning at 1 and 4 threads",
+      "invocation": "scenario_fastbat_set checks set-based fastBAT with independent eigensystem, weighted-chi-square and LD-pruning oracles at 1 and 4 threads",
       "outputs": ["**/threads_*/*.fastbat", "**/threads_*/*.snpset"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
@@ -330,7 +330,7 @@
       "legacy_flags": ["--mBAT-combo"],
       "script": "test_legacy_commands.py",
       "scenario": "mbat-set",
-      "invocation": "scenario_mbat_set checks full, compact and pruned mBAT-combo analyses with independent Jacobi eigensystem and chi-square oracles at 1 and 4 threads",
+      "invocation": "scenario_mbat_set checks full, compact and pruned mBAT-combo analyses with independent eigensystem, chi-square and weighted-chi-square oracles at 1 and 4 threads",
       "outputs": ["**/threads_*/*.set.assoc.mbat", "**/threads_*/*.set.snpset.mbat"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },

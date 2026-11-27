@@ -1258,7 +1258,10 @@ def scenario_fastbat_set(gcta, work):
             if len(indices) == 1:
                 assert_close(float(row[3]), statistics[indices[0]]["p"], "fastBAT singleton p")
             else:
-                assert 0.0 < float(row[3]) < 1.0
+                count, chisq, pvalue = expected_fastbat(markers, statistics, indices, math.sqrt(0.9))
+                assert row[1] == str(count)
+                assert_close(float(row[2]), chisq, f"{name} fastBAT weighted chisq")
+                assert_close(float(row[3]), pvalue, f"{name} fastBAT weighted p")
         assert path_with(output, ".snpset").read_text(encoding="utf-8") == (
             "SET1\nrs1\nrs2\nrs3\nEND\n\nSET2\nrs4\nrs5\nEND\n\n"
         )
@@ -1285,9 +1288,10 @@ def scenario_fastbat_set(gcta, work):
         )
         rows = read_table(path_with(output, ".fastbat"))
         assert len(rows) == 2 and rows[1][0] == "PRUNED"
-        assert rows[1][1] == "1"
-        assert_close(float(rows[1][2]), statistics[9]["chisq"], "pruned fastBAT chisq")
-        assert 0.0 < float(rows[1][3]) < 1.0
+        count, chisq, pvalue = expected_fastbat(markers, statistics, (9, 10), 0.1)
+        assert rows[1][1] == str(count)
+        assert_close(float(rows[1][2]), chisq, "pruned fastBAT chisq")
+        assert_close(float(rows[1][3]), pvalue, "pruned fastBAT weighted p")
         assert_close(float(rows[1][4]), statistics[10]["p"], "pruned fastBAT top p")
         assert rows[1][5] == "rs10"
         assert path_with(output, ".snpset").read_text(encoding="utf-8") == "PRUNED\nrs9\nEND\n\n"
@@ -1381,6 +1385,8 @@ def scenario_fastbat_seg(gcta, work):
 
 def symmetric_eigen(matrix):
     size = len(matrix)
+    if size == 1:
+        return [matrix[0][0]], [[1.0]]
     values = [row[:] for row in matrix]
     vectors = [[float(row == column) for column in range(size)] for row in range(size)]
     for _ in range(100):
@@ -1425,6 +1431,136 @@ def chi_square_upper(value, degrees):
     if degrees == 2:
         return math.exp(-value / 2.0)
     return math.erfc(math.sqrt(value / 2.0)) + math.sqrt(2.0 * value / math.pi) * math.exp(-value / 2.0)
+
+
+def gamma_upper(shape, value):
+    if value < 0.0 or shape <= 0.0:
+        return -9.0
+    if value == 0.0:
+        return 1.0
+    if value < shape + 1.0:
+        term = 1.0 / shape
+        total = term
+        for index in range(1, 1000):
+            term *= value / (shape + index)
+            total += term
+            if abs(term) < abs(total) * 1e-12:
+                break
+        return 1.0 - total * math.exp(-value + shape * math.log(value) - math.lgamma(shape))
+    tiny = 1e-300
+    b = value + 1.0 - shape
+    c = 1.0 / tiny
+    d = 1.0 / b
+    result = d
+    for index in range(1, 1000):
+        factor = -index * (index - shape)
+        b += 2.0
+        d = factor * d + b
+        if abs(d) < tiny:
+            d = tiny
+        c = b + factor / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1.0 / d
+        delta = d * c
+        result *= delta
+        if abs(delta - 1.0) < 1e-12:
+            break
+    return math.exp(-value + shape * math.log(value) - math.lgamma(shape)) * result
+
+
+def normal_upper(value):
+    z = -value if value > 0.0 else value
+    t = 1.0 / (1.0 + 0.2316419 * abs(z))
+    density = math.exp(-0.5 * z * z) / 2.50662827463
+    p = density * t * (0.31938153 + t * (-0.356563782 + t *
+        (1.781477937 + t * (-1.821255978 + 1.330274429 * t))))
+    return p if value >= 0.0 else 1.0 - p
+
+
+def weighted_chi_square_upper(value, eigenvalues):
+    largest = max(eigenvalues)
+    if largest <= 0.0:
+        return 2.0
+    weights = [value / largest for value in eigenvalues]
+    observed = value / largest
+    minimum = min(weights)
+    if minimum < 0.0:
+        lower = 0.499995 / minimum
+    elif observed > sum(weights):
+        lower = -0.01
+    else:
+        lower = -0.5 * len(weights) / observed
+    upper = 0.499995 / max(weights)
+
+    def first(zeta):
+        return sum(weight / (1.0 - 2.0 * zeta * weight) for weight in weights) - observed
+
+    lower_value = first(lower)
+    upper_value = first(upper)
+    if lower_value * upper_value >= 0.0:
+        zeta = lower if lower_value < upper_value else upper
+    else:
+        zeta = (lower + upper) / 2.0
+        for _ in range(200):
+            zeta = (lower + upper) / 2.0
+            middle = first(zeta)
+            if abs(middle) < 1e-12 or upper - lower < 1e-12:
+                break
+            if lower_value * middle < 0.0:
+                upper = zeta
+                upper_value = middle
+            else:
+                lower = zeta
+                lower_value = middle
+
+    pvalue = 2.0
+    if zeta <= upper + 9.0 and abs(zeta) >= 1e-4:
+        cumulant = -0.5 * sum(math.log(1.0 - 2.0 * zeta * weight) for weight in weights)
+        second = 2.0 * sum((weight / (1.0 - 2.0 * zeta * weight)) ** 2 for weight in weights)
+        sign = -1.0 if zeta < 0.0 else 1.0
+        w = sign * math.sqrt(2.0 * (zeta * observed - cumulant))
+        v = zeta * math.sqrt(second)
+        pvalue = normal_upper(w + math.log(v / w) / w)
+    if pvalue <= 1.0:
+        return pvalue
+    total = sum(weights)
+    if abs(total) < 1e-12:
+        return 2.0
+    square_total = sum(weight * weight for weight in weights)
+    scale = square_total / total
+    degrees = total * total / square_total
+    return gamma_upper(degrees / 2.0, observed / scale / 2.0)
+
+
+def remove_correlated_pairs(matrix, cutoff):
+    first = []
+    second = []
+    for row in range(len(matrix)):
+        for column in range(row):
+            if abs(matrix[row][column]) > cutoff:
+                first.append(row)
+                second.append(column)
+    counts = {
+        index: first.count(index) + second.count(index)
+        for index in set(first + second)
+    }
+    for index in range(len(first)):
+        if counts[first[index]] < counts[second[index]]:
+            first[index], second[index] = second[index], first[index]
+    return sorted(set(first))
+
+
+def expected_fastbat(markers, statistics, indices, cutoff):
+    matrix = [[correlation(markers[first], markers[second]) for second in indices] for first in indices]
+    removed = set(remove_correlated_pairs(matrix, cutoff)) if cutoff < 1.0 else set()
+    retained = [index for index in range(len(indices)) if index not in removed]
+    reduced = [[matrix[first][second] for second in retained] for first in retained]
+    eigenvalues, _ = symmetric_eigen(reduced)
+    chisq = sum(statistics[indices[index]]["chisq"] for index in retained)
+    if len(retained) == 1 and chisq == 0.0:
+        return len(retained), chisq, 1.0
+    return len(retained), chisq, weighted_chi_square_upper(chisq, eigenvalues)
 
 
 def combine_mbat_pvalues(first, second):
@@ -1536,11 +1672,12 @@ def scenario_mbat_set(gcta, work):
                 assert_mbat_singleton(row, statistics[indices[0]])
             else:
                 count, chisq, p_mbat = expected_mbat(markers, statistics, indices, 0.9)
+                _, _, fastbat_p = expected_fastbat(markers, statistics, indices, math.sqrt(0.9))
                 assert int(row[4]) == count
                 assert_close(float(row[5]), chisq, f"{name} mBAT chisq")
-                assert_close(float(row[6]), combine_mbat_pvalues(p_mbat, float(row[9])), f"{name} mBAT combined p")
+                assert_close(float(row[6]), combine_mbat_pvalues(p_mbat, fastbat_p), f"{name} mBAT combined p")
                 assert_close(float(row[7]), p_mbat, f"{name} mBAT p")
-                assert 0.0 < float(row[9]) < 1.0
+                assert_close(float(row[9]), fastbat_p, f"{name} fastBAT weighted p")
         assert path_with(output, ".set.snpset.mbat").read_text(encoding="utf-8") == (
             "SET1\nrs1\nrs2\nrs3\nEND\n\nSET2\nrs4\nrs5\nEND\n\n"
         )
@@ -1587,11 +1724,12 @@ def scenario_mbat_set(gcta, work):
         assert rows[1][2] == "rs10"
         assert_close(float(rows[1][3]), statistics[10]["p"], "pruned mBAT top p")
         count, chisq, p_mbat = expected_mbat(markers, statistics, (9, 10), 0.9)
+        _, _, fastbat_p = expected_fastbat(markers, statistics, (9, 10), 0.1)
         assert int(rows[1][4]) == count
         assert_close(float(rows[1][5]), chisq, "pruned mBAT chisq")
         assert_close(float(rows[1][8]), statistics[9]["chisq"], "pruned mBAT fastBAT chisq")
-        assert 0.0 < float(rows[1][9]) < 1.0
-        assert_close(float(rows[1][6]), combine_mbat_pvalues(p_mbat, float(rows[1][9])), "pruned mBAT combined p")
+        assert_close(float(rows[1][9]), fastbat_p, "pruned fastBAT weighted p")
+        assert_close(float(rows[1][6]), combine_mbat_pvalues(p_mbat, fastbat_p), "pruned mBAT combined p")
         assert_close(float(rows[1][7]), p_mbat, "pruned mBAT p")
         assert path_with(output, ".set.snpset.mbat").read_text(encoding="utf-8") == (
             "PRUNED\nrs9\nrs10\nEND\n\n"
