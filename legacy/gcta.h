@@ -202,9 +202,6 @@ private:
     void get_rsnp(vector<int> &rsnp);
     void get_rindi(vector<int> &rindi);
 
-    void save_famfile();
-    void save_bimfile();
-    void save_bedfile();
 
     void update_bim(vector<int> &rsnp);
     void update_fam(vector<int> &rindi);
