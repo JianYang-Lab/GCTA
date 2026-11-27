@@ -1035,6 +1035,28 @@ def write_strong_summary(path, markers):
     return statistics
 
 
+def write_cojo_erase_summary(path, markers, betas, standard_errors):
+    sample_size = 100
+    statistics = []
+    for marker, beta, se in zip(markers, betas, standard_errors):
+        statistics.append({
+            "freq": sum(marker) / (2.0 * len(marker)),
+            "beta": beta,
+            "se": se,
+            "p": normal_pvalue(beta / se),
+        })
+    path.write_text(
+        "SNP A1 A2 freq b se p N\n"
+        + "".join(
+            f"rs{index} A G {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} "
+            f"{stat['p']:.17g} {sample_size}\n"
+            for index, stat in enumerate(statistics)
+        ),
+        encoding="utf-8",
+    )
+    return statistics
+
+
 def scenario_cojo_select(gcta, work):
     prefix, markers, meta, statistics = make_summary_fixture(work)
     variants = (
@@ -1109,6 +1131,76 @@ def scenario_cojo_select(gcta, work):
         assert "1 SNPs filtered by collinearity test" in log
         collinear_outputs.append(output)
     compare_suffixes(collinear_outputs[0], collinear_outputs[1], (".jma.cojo", ".ldr.cojo"))
+
+    # rs0 is selected first and rs1 is inserted, leaving non-empty Z/Z_N.
+    # The final backward pass then erases rs0 and retains only rs1.
+    erase_markers = [
+        [int(value) for value in "0000000000111111111111111111112222222222"],
+        [int(value) for value in "0001000101212011011211011111111222112222"],
+        [int(value) for value in "0010100020111111112111201111010222122122"],
+        [int(value) for value in "1201210112022110011111111001122110002122"],
+    ]
+    erase_prefix = Path(work) / "input" / "erase_stay"
+    write_plink(erase_prefix, erase_markers)
+    erase_summary = Path(work) / "erase_stay.ma"
+    erase_statistics = write_cojo_erase_summary(
+        erase_summary,
+        erase_markers,
+        [0.9894748447265573, 0.9643596441268798, 0.7979647222304347, 0.2082974902860708],
+        [0.012804223346796732, 0.014034418373255983, 0.12852721389361269, 0.08476170441071294],
+    )
+    erase_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "z_present_erase" / f"threads_{threads}",
+            "cojo",
+            ["--bfile", erase_prefix, "--cojo-file", erase_summary, "--cojo-slct", "--cojo-p", 0.05,
+             "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-gc", 1],
+            threads,
+            "Performing stepwise model selection",
+        )
+        assert_jma(output, erase_statistics, ["rs1"], erase_markers)
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert (
+            "(1 SNPs eliminated by backward selection and 0 SNPs filtered by collinearity test "
+            "are not included in the output)" in log
+        )
+        erase_outputs.append(output)
+    compare_suffixes(erase_outputs[0], erase_outputs[1], (".jma.cojo", ".ldr.cojo"))
+
+    # rs0 is selected first and rs3 is inserted. The final backward pass erases
+    # rs0 and then rs3, exercising Z-present deletion and the final 0x0 Z rebuild.
+    zero_markers = [
+        [int(value) for value in "0000000000111111111111111111112222222222"],
+        [int(value) for value in "0100102111121211102110112011122120100212"],
+        [int(value) for value in "1100010000011111110112111110222222222111"],
+        [int(value) for value in "1010101001121021111110111120001222222121"],
+    ]
+    zero_prefix = Path(work) / "input" / "erase_zero"
+    write_plink(zero_prefix, zero_markers)
+    zero_summary = Path(work) / "erase_zero.ma"
+    write_cojo_erase_summary(
+        zero_summary,
+        zero_markers,
+        [0.45994912561155044, -0.10822596307314081, -0.05543869758971964, -0.09954712410950672],
+        [0.1916712963946919, 0.06198455465212401, 0.034581916552810586, 0.05330537928506351],
+    )
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "erase_to_zero" / f"threads_{threads}",
+            "cojo",
+            ["--bfile", zero_prefix, "--cojo-file", zero_summary, "--cojo-slct", "--cojo-p", 0.05,
+             "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-gc", 1],
+            threads,
+            "Performing stepwise model selection",
+        )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "Finally, 0 associated SNPs are selected." in log
+        assert "No SNPs have been selected." in log
+        for suffix in (".jma.cojo", ".ldr.cojo", ".cma.cojo"):
+            assert not path_with(output, suffix).exists()
 
 
 def expected_conditional(markers, statistics, given_indices, positions=None, window_size=None):
