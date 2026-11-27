@@ -13,96 +13,15 @@
 
 #include "gcta.h"
 
+#include "analysis/Population.h"
+
 // paa: proportion of ancestral alleles
 void gcta::paa(string aa_file)
 {
     check_autosome();
     if(_mu.empty()) calcu_mu();
-	//rm_high_ld();
-    
-    int i=0, j=0, k=0;
-    
-    // read ancestral alleles from a file
-    ifstream i_aa(aa_file.c_str());
-    if(!i_aa) LOGGER.e(0, "cannot open the file ["+aa_file+"] to read.");
-    string cbuf=".";
-    string str_buf;
-	LOGGER<<"Reading ancestral alleles of the SNPs from ["+aa_file+"]."<<endl;
-    map<string, int>::iterator iter, End=_snp_name_map.end();
-    vector<string> aa(_snp_num);
-    for(i=0; i<_snp_num; i++) aa[i]=".";
-    int icount=0;
-	while(i_aa){
-		i_aa>>str_buf;
-		if(i_aa.eof()) break;
-		iter=_snp_name_map.find(str_buf);
-		i_aa>>cbuf;
-		if(iter!=End && cbuf!="."){
-		    aa[iter->second]=cbuf;
-		    icount++;
-		}
-	}
-    i_aa.close();
-	LOGGER<<"Ancestral alleles for "<<icount<<" SNPs are included from ["+aa_file+"]."<<endl;
-    
-	LOGGER<<"Calculating proportion of ancestral alleles ..."<<endl;
-	double x=0.0;
-	vector<double> hom_aa_rare(_keep.size()), hom_aa_comm(_keep.size()), hom_da_rare(_keep.size()), hom_da_comm(_keep.size()), het_aa_rare(_keep.size()), het_aa_comm(_keep.size()), nomiss(_keep.size());
-	for(i=0; i<_keep.size(); i++){
- 		for(k=0; k<_include.size(); k++){
- 		    if(aa[_include[k]]==".") continue;
-            if(!_snp_1[_include[k]][_keep[i]] || _snp_2[_include[k]][_keep[i]]){
-                x=_snp_1[_include[k]][_keep[i]]+_snp_2[_include[k]][_keep[i]];
-                if(x<0.1){
-                    if(_ref_A[_include[k]]==aa[_include[k]]){
-                        if(_mu[_include[k]]>1.0) hom_da_rare[i]+=1.0;
-                        else hom_da_comm[i]+=1.0;
-                    }
-                    else{
-                        if(_mu[_include[k]]>1.0) hom_aa_rare[i]+=1.0;
-                        else hom_aa_comm[i]+=1.0;
-                    }
-                }
-                else if(x>1.9){
-                    if(_ref_A[_include[k]]==aa[_include[k]]){
-                        if(_mu[_include[k]]>1.0) hom_aa_comm[i]+=1.0;
-                        else hom_aa_rare[i]+=1.0;
-                    }
-                    else{
-                        if(_mu[_include[k]]>1.0) hom_da_comm[i]+=1.0;
-                        else hom_da_rare[i]+=1.0;
-                    }
-                }
-                else{
-                    if(_ref_A[_include[k]]==aa[_include[k]]){
-                        if(_mu[_include[k]]>1.0) het_aa_comm[i]+=1.0;
-                        else het_aa_rare[i]+=1.0;
-                    }
-                    else{
-                        if(_mu[_include[k]]>1.0) het_aa_rare[i]+=1.0;
-                        else het_aa_comm[i]+=1.0;
-                    }
-                }
-                nomiss[i]+=1.0;
-            }
-        }
-        hom_aa_rare[i]/=nomiss[i];
-        hom_aa_comm[i]/=nomiss[i];
-        hom_da_rare[i]/=nomiss[i];
-        hom_da_comm[i]/=nomiss[i];
-        het_aa_rare[i]/=nomiss[i];
-        het_aa_comm[i]/=nomiss[i];
-        LOGGER<<i+1<<" of "<<_keep.size()<<" individuals.\r";
-	}
-    
-    // Save matrix A in binary file
-	string paa_file=_out+".paa";
-	ofstream o_paa(paa_file.c_str());
-	if(!o_paa) LOGGER.e(0, "cannot open the file ["+paa_file+"] to write.");
-	o_paa<<"FID\tIID\tNOMISS\tHOM_AA_RARE\tHOM_AA_COMM\tHOM_DA_RARE\tHOM_DA_COMM\tHET_AA_RARE\tHET_AA_COMM"<<endl;
-	for(i=0; i<_keep.size(); i++) o_paa<<_fid[i]<<"\t"<<_pid[i]<<"\t"<<nomiss[i]<<"\t"<<hom_aa_rare[i]<<"\t"<<hom_aa_comm[i]<<"\t"<<hom_da_rare[i]<<"\t"<<hom_da_comm[i]<<"\t"<<het_aa_rare[i]<<"\t"<<het_aa_comm[i]<<endl;
-	o_paa.close();
-	LOGGER<<"Proportion of ancestral alleles has been saved in file ["+paa_file+"]."<<endl;
+    Population::PaaInput input{_include, _keep, _snp_1, _snp_2, _snp_name_map, _ref_A, _mu, _fid, _pid};
+    Population::writePaa(aa_file, input, _out);
 }
 
 // inbreeding coefficient
