@@ -114,6 +114,27 @@ namespace COJO {
                      Vector<Scalar> &standardErrors, Vector<Scalar> &pvalues);
 
     template<typename Scalar>
+    using EntryConditional = std::function<void(const std::vector<int> &, const std::vector<int> &,
+        Vector<Scalar> &, Vector<Scalar> &, Vector<Scalar> &)>;
+
+    template<typename Scalar>
+    using EntryInsert = std::function<bool(const std::vector<int> &, int)>;
+
+    template<typename Scalar>
+    struct EntryState {
+        std::vector<int> &selected;
+        std::vector<int> &remaining;
+        Vector<Scalar> &effects;
+        Vector<Scalar> &standardErrors;
+        Vector<Scalar> &pvalues;
+        const EntryConditional<Scalar> &conditionalCallback;
+        const EntryInsert<Scalar> &insertCallback;
+    };
+
+    template<typename Scalar>
+    bool selectEntry(const EntryState<Scalar> &state, double pCutoff);
+
+    template<typename Scalar>
     using BackwardJoint = std::function<void(const std::vector<int> &, Vector<Scalar> &,
         Vector<Scalar> &, Vector<Scalar> &)>;
 
@@ -166,6 +187,8 @@ namespace COJO {
         const std::vector<int> &, Vector<float> &, Vector<float> &, Vector<float> &);
     extern template void conditional<double>(const Input<double> &, const std::vector<int> &,
         const std::vector<int> &, Vector<double> &, Vector<double> &, Vector<double> &);
+    extern template bool selectEntry<float>(const EntryState<float> &, double);
+    extern template bool selectEntry<double>(const EntryState<double> &, double);
     extern template void selectBackward<float>(const BackwardState<float> &, double);
     extern template void selectBackward<double>(const BackwardState<double> &, double);
 }

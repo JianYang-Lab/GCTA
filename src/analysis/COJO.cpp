@@ -392,6 +392,28 @@ void COJO::conditional(const Input<Scalar> &input, const std::vector<int> &selec
 }
 
 template<typename Scalar>
+bool COJO::selectEntry(const EntryState<Scalar> &state, double pCutoff) {
+    state.conditionalCallback(state.selected, state.remaining, state.effects,
+                              state.standardErrors, state.pvalues);
+    std::vector<double> pvalueBuffer;
+    pvalueBuffer.resize(state.pvalues.size());
+    for(int i = 0; i < static_cast<int>(state.pvalues.size()); i++) pvalueBuffer[i] = state.pvalues[i];
+    while(true) {
+        const int m = static_cast<int>(
+            std::min_element(pvalueBuffer.begin(), pvalueBuffer.end()) - pvalueBuffer.begin());
+        if(pvalueBuffer[m] >= pCutoff) return false;
+        if(state.insertCallback(state.selected, state.remaining[m])) {
+            state.selected.push_back(state.remaining[m]);
+            std::stable_sort(state.selected.begin(), state.selected.end());
+            state.remaining.erase(state.remaining.begin() + m);
+            return true;
+        }
+        pvalueBuffer.erase(pvalueBuffer.begin() + m);
+        state.remaining.erase(state.remaining.begin() + m);
+    }
+}
+
+template<typename Scalar>
 void COJO::selectBackward(const BackwardState<Scalar> &state, double pCutoff) {
     std::vector<double> pvalueBuffer;
     while(!state.selected.empty()) {
@@ -440,5 +462,7 @@ template void COJO::conditional<float>(const Input<float> &, const std::vector<i
     const std::vector<int> &, Vector<float> &, Vector<float> &, Vector<float> &);
 template void COJO::conditional<double>(const Input<double> &, const std::vector<int> &,
     const std::vector<int> &, Vector<double> &, Vector<double> &, Vector<double> &);
+template bool COJO::selectEntry<float>(const EntryState<float> &, double);
+template bool COJO::selectEntry<double>(const EntryState<double> &, double);
 template void COJO::selectBackward<float>(const BackwardState<float> &, double);
 template void COJO::selectBackward<double>(const BackwardState<double> &, double);

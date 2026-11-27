@@ -619,6 +619,180 @@ bool testPrecision() {
 }
 
 template<typename Scalar>
+bool testSelectEntry() {
+    const double cutoff = 0.05;
+    {
+        std::vector<int> selected{9, 2, 7};
+        std::vector<int> remaining{12, 4, 8};
+        COJO::Vector<Scalar> effects, standardErrors, pvalues;
+        std::vector<int> events;
+        std::vector<std::vector<int>> conditionalSelected, conditionalRemaining, insertSelected;
+        const COJO::EntryConditional<Scalar> conditionalCallback =
+            [&](const std::vector<int> &indices, const std::vector<int> &candidates,
+                COJO::Vector<Scalar> &e, COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+                events.push_back(1000);
+                conditionalSelected.push_back(indices);
+                conditionalRemaining.push_back(candidates);
+                e.resize(3);
+                se.resize(3);
+                p.resize(3);
+                e << Scalar(1.0), Scalar(2.0), Scalar(3.0);
+                se << Scalar(4.0), Scalar(5.0), Scalar(6.0);
+                p << Scalar(0.2), Scalar(0.001), Scalar(0.01);
+            };
+        const COJO::EntryInsert<Scalar> insertCallback =
+            [&](const std::vector<int> &indices, int insertIndex) {
+                events.push_back(insertIndex);
+                insertSelected.push_back(indices);
+                return true;
+            };
+        COJO::EntryState<Scalar> state{
+            selected, remaining, effects, standardErrors, pvalues, conditionalCallback, insertCallback,
+        };
+        if(!check(COJO::selectEntry(state, cutoff), "COJO entry immediate insertion failed")) return false;
+        if(!check(events == std::vector<int>{1000, 4}, "COJO entry immediate callback order differs") ||
+           !check(conditionalSelected == std::vector<std::vector<int>>{{9, 2, 7}},
+                  "COJO entry conditional saw wrong selected indices") ||
+           !check(conditionalRemaining == std::vector<std::vector<int>>{{12, 4, 8}},
+                  "COJO entry conditional saw wrong remaining indices") ||
+           !check(insertSelected == std::vector<std::vector<int>>{{9, 2, 7}},
+                  "COJO entry insert saw mutated selected indices")) return false;
+        if(!check(selected == std::vector<int>{2, 4, 7, 9}, "COJO entry selection is not sorted") ||
+           !check(remaining == std::vector<int>{12, 8}, "COJO entry remaining erasure differs")) return false;
+        if(!check(effects.size() == 3 && effects[0] == Scalar(1.0) && effects[1] == Scalar(2.0) &&
+                  effects[2] == Scalar(3.0), "COJO entry immediate effects differ") ||
+           !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(4.0) &&
+                  standardErrors[1] == Scalar(5.0) && standardErrors[2] == Scalar(6.0),
+                  "COJO entry immediate SE differ") ||
+           !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.2) && pvalues[1] == Scalar(0.001) &&
+                  pvalues[2] == Scalar(0.01), "COJO entry immediate p-values differ")) return false;
+    }
+
+    {
+        std::vector<int> selected{5};
+        std::vector<int> remaining{11, 3, 7};
+        COJO::Vector<Scalar> effects, standardErrors, pvalues;
+        std::vector<int> inserted;
+        int conditionalCalls = 0;
+        const COJO::EntryConditional<Scalar> conditionalCallback =
+            [&](const std::vector<int> &, const std::vector<int> &, COJO::Vector<Scalar> &e,
+                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+                conditionalCalls++;
+                e = COJO::Vector<Scalar>::Constant(3, Scalar(7.0));
+                se = COJO::Vector<Scalar>::Constant(3, Scalar(8.0));
+                p.resize(3);
+                p << Scalar(0.01), Scalar(0.001), Scalar(0.001);
+            };
+        const COJO::EntryInsert<Scalar> insertCallback =
+            [&](const std::vector<int> &indices, int insertIndex) {
+                if(!check(indices == std::vector<int>{5}, "COJO entry tie insert saw wrong selection")) return false;
+                inserted.push_back(insertIndex);
+                return true;
+            };
+        COJO::EntryState<Scalar> state{
+            selected, remaining, effects, standardErrors, pvalues, conditionalCallback, insertCallback,
+        };
+        if(!check(COJO::selectEntry(state, cutoff), "COJO entry tie insertion failed")) return false;
+        if(!check(conditionalCalls == 1 && inserted == std::vector<int>{3},
+                  "COJO entry tie did not choose the first minimum") ||
+           !check(selected == std::vector<int>{3, 5}, "COJO entry tie selection differs") ||
+           !check(remaining == std::vector<int>{11, 7}, "COJO entry tie remaining differs")) return false;
+        if(!check(effects.size() == 3 && effects[0] == Scalar(7.0) && effects[2] == Scalar(7.0),
+                  "COJO entry tie effects differ") ||
+           !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(8.0) &&
+                  standardErrors[2] == Scalar(8.0), "COJO entry tie SE differ") ||
+           !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.01) && pvalues[1] == Scalar(0.001) &&
+                  pvalues[2] == Scalar(0.001), "COJO entry tie p-values differ")) return false;
+    }
+
+    {
+        std::vector<int> selected{2, 6};
+        std::vector<int> remaining{1, 3, 5};
+        COJO::Vector<Scalar> effects = COJO::Vector<Scalar>::Constant(1, Scalar(40.0));
+        COJO::Vector<Scalar> standardErrors = COJO::Vector<Scalar>::Constant(1, Scalar(41.0));
+        COJO::Vector<Scalar> pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(42.0));
+        int conditionalCalls = 0, insertCalls = 0;
+        const COJO::EntryConditional<Scalar> conditionalCallback =
+            [&](const std::vector<int> &, const std::vector<int> &, COJO::Vector<Scalar> &e,
+                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+                conditionalCalls++;
+                e.resize(3);
+                se.resize(3);
+                p.resize(3);
+                e << Scalar(10.0), Scalar(11.0), Scalar(12.0);
+                se << Scalar(13.0), Scalar(14.0), Scalar(15.0);
+                p << Scalar(0.4), Scalar(0.25), Scalar(0.8);
+            };
+        const COJO::EntryInsert<Scalar> insertCallback =
+            [&](const std::vector<int> &, int) {
+                insertCalls++;
+                return true;
+            };
+        COJO::EntryState<Scalar> state{
+            selected, remaining, effects, standardErrors, pvalues, conditionalCallback, insertCallback,
+        };
+        if(!check(!COJO::selectEntry(state, 0.25), "COJO entry accepted p-value equal to cutoff")) return false;
+        if(!check(conditionalCalls == 1 && insertCalls == 0, "COJO entry cutoff rejection made wrong calls") ||
+           !check(selected == std::vector<int>{2, 6}, "COJO entry cutoff rejection changed selection") ||
+           !check(remaining == std::vector<int>{1, 3, 5}, "COJO entry cutoff rejection changed remaining")) return false;
+        if(!check(effects.size() == 3 && effects[0] == Scalar(10.0) && effects[1] == Scalar(11.0) &&
+                  effects[2] == Scalar(12.0), "COJO entry cutoff rejection effects differ") ||
+           !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(13.0) &&
+                  standardErrors[1] == Scalar(14.0) && standardErrors[2] == Scalar(15.0),
+                  "COJO entry cutoff rejection SE differ") ||
+           !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.4) && pvalues[1] == Scalar(0.25) &&
+                  pvalues[2] == Scalar(0.8), "COJO entry cutoff rejection p-values differ")) return false;
+    }
+
+    {
+        std::vector<int> selected{6, 1};
+        std::vector<int> remaining{10, 2, 8, 4};
+        COJO::Vector<Scalar> effects, standardErrors, pvalues;
+        std::vector<int> events;
+        std::vector<std::vector<int>> insertSelected, insertRemaining;
+        const COJO::EntryConditional<Scalar> conditionalCallback =
+            [&](const std::vector<int> &, const std::vector<int> &, COJO::Vector<Scalar> &e,
+                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+                events.push_back(1000);
+                e.resize(4);
+                se.resize(4);
+                p.resize(4);
+                e << Scalar(20.0), Scalar(21.0), Scalar(22.0), Scalar(23.0);
+                se << Scalar(24.0), Scalar(25.0), Scalar(26.0), Scalar(27.0);
+                p << Scalar(0.4), Scalar(0.02), Scalar(0.001), Scalar(0.003);
+            };
+        const COJO::EntryInsert<Scalar> insertCallback =
+            [&](const std::vector<int> &indices, int insertIndex) {
+                events.push_back(insertIndex);
+                insertSelected.push_back(indices);
+                insertRemaining.push_back(remaining);
+                return insertIndex == 2;
+            };
+        COJO::EntryState<Scalar> state{
+            selected, remaining, effects, standardErrors, pvalues, conditionalCallback, insertCallback,
+        };
+        if(!check(COJO::selectEntry(state, cutoff), "COJO entry insertion retry failed")) return false;
+        if(!check(events == std::vector<int>{1000, 8, 4, 2}, "COJO entry retry callback order differs") ||
+           !check(insertSelected == std::vector<std::vector<int>>{{6, 1}, {6, 1}, {6, 1}},
+                  "COJO entry retry insert saw mutated selected indices") ||
+           !check(insertRemaining == std::vector<std::vector<int>>{
+                      {10, 2, 8, 4}, {10, 2, 4}, {10, 2}},
+                  "COJO entry retry insert saw wrong remaining indices")) return false;
+        if(!check(selected == std::vector<int>{1, 2, 6}, "COJO entry retry selection differs") ||
+           !check(remaining == std::vector<int>{10}, "COJO entry retry remaining erasure differs")) return false;
+        return check(effects.size() == 4 && effects[0] == Scalar(20.0) && effects[1] == Scalar(21.0) &&
+                     effects[2] == Scalar(22.0) && effects[3] == Scalar(23.0),
+                     "COJO entry retry effects differ") &&
+            check(standardErrors.size() == 4 && standardErrors[0] == Scalar(24.0) &&
+                  standardErrors[1] == Scalar(25.0) && standardErrors[2] == Scalar(26.0) &&
+                  standardErrors[3] == Scalar(27.0), "COJO entry retry SE differ") &&
+            check(pvalues.size() == 4 && pvalues[0] == Scalar(0.4) && pvalues[1] == Scalar(0.02) &&
+                  pvalues[2] == Scalar(0.001) && pvalues[3] == Scalar(0.003),
+                  "COJO entry retry p-values differ");
+    }
+}
+
+template<typename Scalar>
 bool testSelectBackward() {
     const double cutoff = 0.05;
     {
@@ -787,6 +961,7 @@ bool testSelectBackward() {
 
 int main() {
     return testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
+        testSelectEntry<float>() && testSelectEntry<double>() &&
         testSelectBackward<float>() && testSelectBackward<double>() &&
         testInitializeB<float>() && testInitializeB<double>() &&
         testInitializeZ<float>() && testInitializeZ<double>() &&

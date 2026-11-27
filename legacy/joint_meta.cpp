@@ -473,22 +473,19 @@ bool gcta::slct_entry(vector<int> &slct, vector<int> &remain, eigenVector &bC, e
     if (slct.size() < 1) {
         LOGGER.e(0, "Warning, this should not happend");
     } 
-    int i = 0, m = 0;
-    massoc_cond(slct, remain, bC, bC_se, pC);
-    vector<double> pC_buf;
-    eigenVector2Vector(pC, pC_buf);
-    while (true) {
-        m = min_element(pC_buf.begin(), pC_buf.end()) - pC_buf.begin();
-        if (pC_buf[m] >= _jma_p_cutoff) return (false);
-        if (insert_B_and_Z(slct, remain[m])) {
-            slct.push_back(remain[m]);
-            stable_sort(slct.begin(), slct.end());
-            remain.erase(remain.begin() + m);
-            return (true);
-        }
-        pC_buf.erase(pC_buf.begin() + m);
-        remain.erase(remain.begin() + m);
-    }
+    const COJO::EntryConditional<eigenVector::Scalar> conditionalCallback =
+        [this](const vector<int> &indx, const vector<int> &remain_indx, eigenVector &b,
+               eigenVector &b_se, eigenVector &p) {
+            massoc_cond(indx, remain_indx, b, b_se, p);
+        };
+    const COJO::EntryInsert<eigenVector::Scalar> insertCallback =
+        [this](const vector<int> &indx, int insert_indx) {
+            return insert_B_and_Z(indx, insert_indx);
+        };
+    COJO::EntryState<eigenVector::Scalar> state{
+        slct, remain, bC, bC_se, pC, conditionalCallback, insertCallback,
+    };
+    return COJO::selectEntry(state, _jma_p_cutoff);
 }
 
 void gcta::slct_stay(vector<int> &slct, eigenVector &bJ, eigenVector &bJ_se, eigenVector &pJ) {
