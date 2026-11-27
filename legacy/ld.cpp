@@ -12,6 +12,7 @@
 
 #include "gcta.h"
 
+#include "analysis/LDPruning.h"
 #include "analysis/LDScore.h"
 #include "analysis/LDSearch.h"
 #include "analysis/LinearRegression.h"
@@ -86,40 +87,7 @@ eigenMatrix gcta::reg(vector<double> &y, vector<double> &x, vector<double> &rst,
 
 void gcta::rm_cor_snp(int m, int start, float *rsq, double rsq_cutoff, vector<int> &rm_snp_ID1)
 {
-    int i = 0, j = 0, i_buf = 0;
-
-    rm_snp_ID1.clear();
-    vector<int> rm_snp_ID2;
-    for (i = 0; i < m; i++) {
-        for (j = 0; j < i; j++) {
-            if (rsq[i * m + j] > rsq_cutoff) {
-                rm_snp_ID1.push_back(i + start);
-                rm_snp_ID2.push_back(j + start);
-            }
-        }
-    }
-    vector<int> rm_uni_ID(rm_snp_ID1);
-    rm_uni_ID.insert(rm_uni_ID.end(), rm_snp_ID2.begin(), rm_snp_ID2.end());
-    stable_sort(rm_uni_ID.begin(), rm_uni_ID.end());
-    rm_uni_ID.erase(unique(rm_uni_ID.begin(), rm_uni_ID.end()), rm_uni_ID.end());
-    map<int, int> rm_uni_ID_count;
-    for (i = 0; i < rm_uni_ID.size(); i++) {
-        i_buf = count(rm_snp_ID1.begin(), rm_snp_ID1.end(), rm_uni_ID[i]) + count(rm_snp_ID2.begin(), rm_snp_ID2.end(), rm_uni_ID[i]);
-        rm_uni_ID_count.insert(pair<int, int>(rm_uni_ID[i], i_buf));
-    }
-    #pragma omp parallel for
-    for (i = 0; i < rm_snp_ID1.size(); i++) {
-        map<int, int>::iterator iter1, iter2;
-        iter1 = rm_uni_ID_count.find(rm_snp_ID1[i]);
-        iter2 = rm_uni_ID_count.find(rm_snp_ID2[i]);
-        if (iter1->second < iter2->second) {
-            i_buf = rm_snp_ID1[i];
-            rm_snp_ID1[i] = rm_snp_ID2[i];
-            rm_snp_ID2[i] = i_buf;
-        }
-    }
-    stable_sort(rm_snp_ID1.begin(), rm_snp_ID1.end());
-    rm_snp_ID1.erase(unique(rm_snp_ID1.begin(), rm_snp_ID1.end()), rm_snp_ID1.end());
+    rm_snp_ID1 = LDPruning::correlatedMarkers(m, start, rsq, rsq_cutoff);
 }
 
 void gcta::calcu_mean_rsq(int wind_size, double rsq_cutoff, bool dominance_flag)
