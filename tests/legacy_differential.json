@@ -317,6 +317,15 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "cli.legacy_commands.fastbat-seg",
+      "legacy_flags": ["--fastBAT"],
+      "script": "test_legacy_commands.py",
+      "scenario": "fastbat-seg",
+      "invocation": "scenario_fastbat_seg checks regular segments plus singleton, skipped-small-segment and chromosome-boundary behavior at 1 and 4 threads",
+      "outputs": ["threads_*/segment.seg.fastbat", "threads_*/segment.seg.snpset", "boundary/threads_*/segment.seg.fastbat", "boundary/threads_*/segment.seg.snpset"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "cli.legacy_commands.mbat-set",
       "legacy_flags": ["--mBAT-combo"],
       "script": "test_legacy_commands.py",

@@ -1335,6 +1335,49 @@ def scenario_fastbat_seg(gcta, work):
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".seg.fastbat", ".seg.snpset"))
 
+    positions = [1000, 1001, 1002, 20000, 20001, 40000, 100, 101, 102, 70000, 70001, 70002]
+    chromosomes = [1] * 6 + [2] * 6
+    prefix.with_suffix(".bim").write_text(
+        "".join(
+            f"{chromosomes[index]} rs{index} 0 {positions[index]} A G\n"
+            for index in range(len(statistics))
+        ),
+        encoding="utf-8",
+    )
+    groups = ((0, 1, 2), (3, 4), (5,), (6, 7, 8), (9, 10, 11))
+    outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "boundary" / f"threads_{threads}",
+            "segment",
+            ["--bfile", prefix, "--fastBAT", meta, "--fastBAT-seg", 10, "--fastBAT-write-snpset"],
+            threads,
+            "Running fastBAT analysis at genomic segments",
+        )
+        rows = read_table(path_with(output, ".seg.fastbat"))
+        assert len(rows) == len(groups) + 1
+        expected_snpsets = []
+        for segment, (row, indices) in enumerate(zip(rows[1:], groups)):
+            assert row[:4] == [
+                str(chromosomes[indices[0]]), str(positions[indices[0]]),
+                str(positions[indices[-1]]), str(len(indices)),
+            ]
+            assert_close(float(row[4]), sum(statistics[index]["chisq"] for index in indices), "boundary segment chisq")
+            best = min(indices, key=lambda index: statistics[index]["p"])
+            assert_close(float(row[6]), statistics[best]["p"], "boundary segment top p")
+            assert row[7] == f"rs{best}"
+            assert 0.0 < float(row[5]) < 1.0
+            if len(indices) > 1:
+                expected_snpsets.append(
+                    f"SEG{segment}:{positions[indices[0]]}-{positions[indices[-1]]}\n"
+                    + "".join(f"rs{index}\n" for index in indices)
+                    + "END\n\n"
+                )
+        assert path_with(output, ".seg.snpset").read_text(encoding="utf-8") == "".join(expected_snpsets)
+        outputs.append(output)
+    compare_suffixes(outputs[0], outputs[1], (".seg.fastbat", ".seg.snpset"))
+
 
 def assert_mbat_singleton(row, stat):
     chisq = stat["chisq"] / 0.9999997
