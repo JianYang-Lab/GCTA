@@ -1,0 +1,439 @@
+{
+  "schema": 1,
+  "reference_commit": "2357c4a",
+  "expected_main_flag_count": 59,
+  "ledger": "tests/cli_ledger.json",
+  "comparison": {
+    "default": "exact bytes for every declared primary artifact, including text",
+    "gzip": "always compare exact decompressed content and compare compressed bytes; permit only a recorded header-only difference when the deflate payload and trailer are byte-identical",
+    "threads": "compare corresponding artifacts produced by the existing scenario at 1 and 4 threads; shared-final-output is an explicit exception for scenarios that do not retain both",
+    "numeric_normalization": "none",
+    "text_normalization": "none",
+    "sentinel_normalization": "none",
+    "pca_sign_normalization": "none",
+    "cojo_padding_normalization": "none"
+  },
+  "exclusion_rules": {
+    "logs": {
+      "patterns": ["*.log", "**/*.log"],
+      "reason": "GCTA logs contain timestamps and absolute fixture/output paths; they are diagnostics, not declared primary results"
+    },
+    "consoles": {
+      "patterns": ["*.console", "**/*.console"],
+      "reason": "Console captures contain absolute commands and paths; they are retained for diagnosis, not compared as results"
+    },
+    "fixtures": {
+      "patterns": ["input/**", "**/input/**", "raw/**", "**/raw/**"],
+      "reason": "Generated input fixtures can contain absolute paths and are not analysis results"
+    },
+    "normalized": {
+      "patterns": ["*.normalized", "**/*.normalized"],
+      "reason": "Existing oracle tests may write normalized scratch copies for their own assertions; differential comparisons never use those copies"
+    }
+  },
+  "scenarios": [
+    {
+      "name": "legacy.grm_v1",
+      "legacy_flags": ["--make-grm-v1", "--make-grm-alg"],
+      "script": "test_legacy.py",
+      "scenario": "grm",
+      "invocation": "check_grm invokes algorithms 0 and 1 and check_mbfile_grm invokes the multi-file legacy GRM at 1 and 4 threads",
+      "outputs": ["**/*.grm.bin", "**/*.grm.N.bin", "**/*.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "legacy.freq_v1",
+      "legacy_flags": ["--freq-v1"],
+      "script": "test_legacy.py",
+      "scenario": "frequency",
+      "invocation": "check_frequency invokes --freq-v1 at 1 and 4 threads",
+      "outputs": ["single/freq.freq", "multi/freq.freq"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "geno.decoding",
+      "legacy_flags": ["--freq"],
+      "script": "test_geno.py",
+      "scenario": "decoding",
+      "invocation": "the decoding scenario invokes --freq at 1 and 4 threads",
+      "outputs": ["threads_1/freq.frq", "threads_4/freq.frq"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "format.make_bed",
+      "legacy_flags": ["--make-bed"],
+      "script": "test_make_bed.py",
+      "scenario": "plink",
+      "invocation": "check_conversion invokes --make-bed for PLINK input at 1 and 4 threads",
+      "outputs": [
+        "single/converted.bed",
+        "single/converted.bim",
+        "single/converted.fam",
+        "multi/converted.bed",
+        "multi/converted.bim",
+        "multi/converted.fam"
+      ],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.pca",
+      "legacy_flags": ["--make-grm", "--pca"],
+      "script": "test_workflows.py",
+      "scenario": "pca",
+      "invocation": "run_workflow builds a GRM with --make-grm and invokes --pca 10 at 1 and 4 threads",
+      "outputs": [
+        "single/grm.grm.bin",
+        "single/grm.grm.N.bin",
+        "single/grm.grm.id",
+        "single/pca.eigenval",
+        "single/pca.eigenvec",
+        "multi/grm.grm.bin",
+        "multi/grm.grm.N.bin",
+        "multi/grm.grm.id",
+        "multi/pca.eigenval",
+        "multi/pca.eigenvec"
+      ],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "grm.xchr",
+      "legacy_flags": ["--make-grm-xchr"],
+      "script": "test_grm_x.py",
+      "scenario": "x",
+      "invocation": "the x scenario invokes --make-grm-xchr at 1 and 4 threads",
+      "outputs": ["threads_*/grm.grm.bin", "threads_*/grm.grm.N.bin", "threads_*/grm.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.make-grm-formats",
+      "legacy_flags": ["--make-grm-bin", "--make-grm-gz", "--make-grm-f3"],
+      "script": "test_legacy_commands.py",
+      "scenario": "make-grm-formats",
+      "invocation": "scenario_make_grm_formats invokes each declared format variant at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.grm.bin", "**/threads_*/*.grm.N.bin", "**/threads_*/*.grm.gz", "**/threads_*/*.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.make-grm-d-formats",
+      "legacy_flags": ["--make-grm-d-bin", "--make-grm-d-gz", "--make-grm-d-v1"],
+      "script": "test_legacy_commands.py",
+      "scenario": "make-grm-d-formats",
+      "invocation": "scenario_special_grm(kind=d) invokes each dominance GRM format at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.d.grm.bin", "**/threads_*/*.d.grm.N.bin", "**/threads_*/*.d.grm.gz", "**/threads_*/*.d.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.make-grm-xchr-formats",
+      "legacy_flags": ["--make-grm-xchr-bin", "--make-grm-xchr-gz"],
+      "script": "test_legacy_commands.py",
+      "scenario": "make-grm-xchr-formats",
+      "invocation": "scenario_special_grm(kind=xchr) invokes both X-chromosome GRM formats at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.grm.bin", "**/threads_*/*.grm.N.bin", "**/threads_*/*.grm.gz", "**/threads_*/*.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.make-grm-inbred-formats",
+      "legacy_flags": ["--make-grm-inbred", "--make-grm-inbred-bin", "--make-grm-inbred-gz"],
+      "script": "test_legacy_commands.py",
+      "scenario": "make-grm-inbred-formats",
+      "invocation": "scenario_inbred_grm invokes all three inbred GRM options at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.grm.bin", "**/threads_*/*.grm.N.bin", "**/threads_*/*.grm.gz", "**/threads_*/*.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.recode",
+      "legacy_flags": ["--recode", "--recode-nomiss", "--recode-std"],
+      "script": "test_legacy_commands.py",
+      "scenario": "recode",
+      "invocation": "scenario_recode invokes raw, no-missing, and standardized recoding at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.xmat.gz"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.raw-files",
+      "legacy_flags": ["--raw-files"],
+      "script": "test_legacy_commands.py",
+      "scenario": "raw-files",
+      "invocation": "scenario_raw_files invokes modern and old raw conversion at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.ped", "**/threads_*/*.map"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.hapmap-genet-dst",
+      "legacy_flags": ["--hapmap-genet-dst"],
+      "script": "test_legacy_commands.py",
+      "scenario": "hapmap-genet-dst",
+      "invocation": "scenario_hapmap invokes --hapmap-genet-dst at 1 and 4 threads",
+      "outputs": ["threads_*/distance.genetdst"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.paa",
+      "legacy_flags": ["--paa"],
+      "script": "test_legacy_commands.py",
+      "scenario": "paa",
+      "invocation": "scenario_paa invokes ancestral-allele proportions for all samples and a --keep subset at 1 and 4 threads",
+      "outputs": ["threads_*/paa.paa", "keep/threads_*/paa.paa"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.ibc",
+      "legacy_flags": ["--ibc"],
+      "script": "test_legacy_commands.py",
+      "scenario": "ibc",
+      "invocation": "scenario_ibc invokes --ibc and the --ibc-all modifier at 1 and 4 threads",
+      "outputs": ["ibc/threads_*/*.ibc", "ibc-all/threads_*/*.ibc"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.ld",
+      "legacy_flags": ["--ld", "--ld-pruning"],
+      "script": "test_legacy_commands.py",
+      "scenario": "ld",
+      "invocation": "scenario_ld invokes target LD calculations and LD pruning at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.rsq.ld", "**/threads_*/*.r.ld", "**/threads_*/*.snp.ld", "**/threads_*/*.prune.in"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "legacy.ld_score",
+      "legacy_flags": ["--ld-score"],
+      "script": "test_ld_legacy.py",
+      "scenario": "score",
+      "invocation": "check_score invokes --ld-score at 1 and 4 threads",
+      "outputs": ["single/score.score.ld", "multi/score.score.ld"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.ld-score-multi",
+      "legacy_flags": ["--ld-score-multi"],
+      "script": "test_legacy_commands.py",
+      "scenario": "ld-score-multi",
+      "invocation": "scenario_ld_multi invokes multi-component LD scores at 1 and 4 threads",
+      "outputs": ["threads_*/multi.multi_score.ld"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.ld-score-region",
+      "legacy_flags": ["--ld-score-region"],
+      "script": "test_legacy_commands.py",
+      "scenario": "ld-score-region",
+      "invocation": "scenario_ld_region invokes regional LD scores at 1 and 4 threads",
+      "outputs": ["threads_*/region.score.ld"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.ld-max-rsq",
+      "legacy_flags": ["--ld-max-rsq"],
+      "script": "test_legacy_commands.py",
+      "scenario": "ld-max-rsq",
+      "invocation": "scenario_ld_max invokes maximum pairwise LD at 1 and 4 threads",
+      "outputs": ["threads_*/max.max_rsq.ld"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.blup-snp",
+      "legacy_flags": ["--blup-snp"],
+      "script": "test_legacy_commands.py",
+      "scenario": "blup-snp",
+      "invocation": "scenario_blup invokes SNP BLUP at 1 and 4 threads",
+      "outputs": ["threads_*/blup.snp.blp"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.cojo-select",
+      "legacy_flags": ["--cojo-backward", "--cojo-forward", "--cojo-slct", "--cojo-stepwise", "--cojo-top-SNPs"],
+      "script": "test_legacy_commands.py",
+      "scenario": "cojo-select",
+      "invocation": "scenario_cojo_select invokes stepwise, forward, backward, slct, and top-SNP selection at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.jma.cojo", "**/threads_*/*.ldr.cojo"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.cojo-cond",
+      "legacy_flags": ["--cojo-cond"],
+      "script": "test_legacy_commands.py",
+      "scenario": "cojo-cond",
+      "invocation": "scenario_cojo_cond invokes conditional analysis with and without output restriction at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.given.cojo", "**/threads_*/*.cma.cojo"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.cojo_joint",
+      "legacy_flags": ["--cojo-joint"],
+      "script": "test_summary.py",
+      "scenario": "cojo_joint",
+      "invocation": "run_scenario invokes --cojo-joint at 1 and 4 threads",
+      "outputs": ["single/joint.jma.cojo", "multi/joint.jma.cojo"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.cojo-sblup",
+      "legacy_flags": ["--cojo-sblup"],
+      "script": "test_legacy_commands.py",
+      "scenario": "cojo-sblup",
+      "invocation": "scenario_cojo_sblup invokes joint-effect estimation at 1 and 4 threads",
+      "outputs": ["threads_*/sblup.sblup.cojo"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.fastbat-set",
+      "legacy_flags": ["--fastBAT"],
+      "script": "test_legacy_commands.py",
+      "scenario": "fastbat-set",
+      "invocation": "scenario_fastbat_set invokes set-based fastBAT with and without LD pruning at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.fastbat", "**/threads_*/*.snpset"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.mbat-set",
+      "legacy_flags": ["--mBAT-combo"],
+      "script": "test_legacy_commands.py",
+      "scenario": "mbat-set",
+      "invocation": "scenario_mbat_set invokes full, compact, and pruned mBAT-combo analyses at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.set.assoc.mbat", "**/threads_*/*.set.snpset.mbat"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.gwas-adj-pc",
+      "legacy_flags": ["--gwas-adj-pc"],
+      "script": "test_legacy_commands.py",
+      "scenario": "gwas-adj-pc",
+      "invocation": "scenario_gwas_adj_pc invokes PC-adjusted GWAS with plain and gzip summaries at 1 and 4 threads",
+      "outputs": ["text/threads_*/*.pcadj.cma", "gzip/threads_*/*.pcadj.cma"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.pc-loading",
+      "legacy_flags": ["--pc-loading"],
+      "script": "test_legacy_commands.py",
+      "scenario": "pc-loading",
+      "invocation": "scenario_pc_loading invokes SNP PC loading calculation at 1 and 4 threads",
+      "outputs": ["threads_*/loading.pcl"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.project-loading",
+      "legacy_flags": ["--project-loading"],
+      "script": "test_legacy_commands.py",
+      "scenario": "project-loading",
+      "invocation": "scenario_project_loading invokes PC projection at 1 and 4 threads",
+      "outputs": ["threads_*/project.proj.eigenvec", "threads_*/project.proj.missnp"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.hereg",
+      "legacy_flags": ["--HEreg"],
+      "script": "test_he.py",
+      "scenario": "output",
+      "invocation": "the HE scenario invokes --HEreg at 1 and 4 threads",
+      "outputs": ["threads_*/he.HEreg"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.hereg-bivar",
+      "legacy_flags": ["--HEreg-bivar"],
+      "script": "test_legacy_commands.py",
+      "scenario": "hereg-bivar",
+      "invocation": "scenario_hereg_bivar invokes bivariate Haseman-Elston regression at 1 and 4 threads",
+      "outputs": ["threads_*/he.HEreg"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.fst",
+      "legacy_flags": ["--fst"],
+      "script": "test_fst.py",
+      "scenario": "output",
+      "invocation": "the Fst scenario invokes --fst at 1 and 4 threads",
+      "outputs": ["threads_*/fst.fst"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.greml",
+      "legacy_flags": ["--reml"],
+      "script": "test_workflows.py",
+      "scenario": "greml",
+      "invocation": "run_workflow invokes --reml at 1 and 4 threads",
+      "outputs": ["single/greml.hsq", "multi/greml.hsq"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.bivar_reml",
+      "legacy_flags": ["--reml-bivar"],
+      "script": "test_bivar.py",
+      "scenario": "reml",
+      "invocation": "run_bivar invokes --reml-bivar at 1 and 4 threads",
+      "outputs": ["single/bivar.hsq", "multi/bivar.hsq"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.reml-variants",
+      "legacy_flags": ["--reml-no-constrain", "--reml-wfam", "--mlma"],
+      "script": "test_legacy_commands.py",
+      "scenario": "reml-variants",
+      "invocation": "scenario_reml_variants invokes both REML variants and check_mlma_variants invokes --mlma at 1 and 4 threads",
+      "outputs": ["reml-no-constrain/threads_*/*.hsq", "reml-wfam/threads_*/*.hsq", "mlma/*/threads_*/*.mlma"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.mlma_loco",
+      "legacy_flags": ["--mlma-loco"],
+      "script": "test_workflows.py",
+      "scenario": "mlma_loco",
+      "invocation": "run_family_workflow invokes --mlma-loco at 1 and 4 threads",
+      "outputs": ["single/loco.loco.mlma", "multi/loco.loco.mlma"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.grm-align",
+      "legacy_flags": ["--grm-align"],
+      "script": "test_legacy_commands.py",
+      "scenario": "grm-align",
+      "invocation": "scenario_grm_align invokes --grm-align at 1 and 4 threads but writes both runs to the same aligned source prefixes",
+      "thread_mode": "shared-final-output",
+      "thread_note": "The existing scenario exercises 1 then 4 threads but retains only the final shared aligned artifacts; exact old/new comparison therefore covers the retained 4-thread result, not a separate 1-thread artifact",
+      "outputs": ["*.aligned.grm.*"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "cli.legacy_commands.make-bk",
+      "legacy_flags": ["--make-bK"],
+      "script": "test_legacy_commands.py",
+      "scenario": "make-bk",
+      "invocation": "scenario_make_bk invokes --make-bK 0.05 --save-ram at 1 and 4 threads",
+      "outputs": ["threads_*/bk.grm.bin", "threads_*/bk.grm.N.bin", "threads_*/bk.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.simu_qt",
+      "legacy_flags": ["--simu-qt"],
+      "script": "test_simu.py",
+      "scenario": "qt",
+      "invocation": "check_qtl would invoke --simu-qt --simu-rep 2 --simu-hsq 0.5 --simu-causal-loci qtl.txt --simu-seed 12345 at 1 and 4 threads",
+      "outputs": ["single/simulated.phen", "single/simulated.par", "multi/simulated.phen", "multi/simulated.par"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"],
+      "blocked": {
+        "reason": "Quantitative phenotypes are nondeterministic even with a fixed --simu-seed; comparing them would characterize random output rather than migration behavior",
+        "command": "gcta64 --bfile <work>/input/family --simu-qt --simu-rep 2 --simu-hsq 0.5 --simu-causal-loci <work>/qtl.txt --simu-seed 12345 --out <work>/simulated --thread-num <1-or-4>",
+        "log": "legacy/StatFunc.cpp:229-235 initializes static std::mt19937 gen from std::random_device and ran1(int &idum) returns u_dis(gen) without reading idum; gasdev at lines 207-226 uses ran1",
+        "attempted": "The existing test_simu.py qt scenario fixes --simu-seed 12345 but deliberately compares only simulated.par between thread runs, not simulated.phen; no old/new phenotype comparison is claimed",
+        "required_inputs": ["Existing family_markers() PLINK fixture generated by test_simu.py", "qtl.txt containing rs1 0.2 and rs2 -0.1"]
+      }
+    },
+    {
+      "name": "workflow.simu_cc",
+      "legacy_flags": ["--simu-cc"],
+      "script": "test_simu.py",
+      "scenario": "cc",
+      "invocation": "check_qtl would invoke --simu-cc 20 20 --simu-k 0.5 --simu-hsq 0.5 --simu-causal-loci qtl.txt --simu-seed 12345 at 1 and 4 threads",
+      "outputs": ["single/simulated.phen", "single/simulated.par", "multi/simulated.phen", "multi/simulated.par"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"],
+      "blocked": {
+        "reason": "Case-control liabilities and affected/unaffected assignments are nondeterministic even with a fixed --simu-seed; primary phenotype outputs cannot be reproducibly compared",
+        "command": "gcta64 --bfile <work>/input/family --simu-cc 20 20 --simu-k 0.5 --simu-hsq 0.5 --simu-causal-loci <work>/qtl.txt --simu-seed 12345 --out <work>/simulated --thread-num <1-or-4>",
+        "log": "legacy/StatFunc.cpp:229-235 initializes static std::mt19937 gen from std::random_device and ran1(int &idum) ignores its seed argument; the simulation's Gaussian draws through gasdev therefore do not reproduce --simu-seed",
+        "attempted": "The existing test_simu.py cc scenario fixes --simu-seed 12345 and checks case counts but does not establish repeatability of simulated.phen; only simulated.par is compared between thread runs",
+        "required_inputs": ["Existing family_markers() PLINK fixture generated by test_simu.py", "qtl.txt containing rs1 0.2 and rs2 -0.1"]
+      }
+    }
+  ]
+}

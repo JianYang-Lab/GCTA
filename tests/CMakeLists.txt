@@ -1,5 +1,30 @@
 set(GCTA_TEST_DATA "${CMAKE_CURRENT_SOURCE_DIR}/data")
 set(GCTA_TEST_REGRESSION "${CMAKE_CURRENT_SOURCE_DIR}/regression")
+set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Legacy gcta64 reference binary for old/new differential tests")
+
+add_test(
+    NAME cli.legacy.differential.manifest
+    COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_REGRESSION}/test_legacy_differential.py" --list
+)
+set_tests_properties(cli.legacy.differential.manifest PROPERTIES
+    LABELS "audit" TIMEOUT 30 ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+)
+if(GCTA_LEGACY_REFERENCE)
+    if(NOT EXISTS "${GCTA_LEGACY_REFERENCE}")
+        message(FATAL_ERROR "GCTA_LEGACY_REFERENCE does not exist: ${GCTA_LEGACY_REFERENCE}")
+    endif()
+    add_test(
+        NAME cli.legacy.differential
+        COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_REGRESSION}/test_legacy_differential.py"
+            --old-gcta "${GCTA_LEGACY_REFERENCE}"
+            --new-gcta $<TARGET_FILE:gcta64>
+            --data "${GCTA_TEST_DATA}"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/output/cli.legacy.differential"
+    )
+    set_tests_properties(cli.legacy.differential PROPERTIES
+        LABELS "differential" TIMEOUT 3700 ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+    )
+endif()
 
 add_test(
     NAME data.integrity

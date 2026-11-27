@@ -12,6 +12,9 @@ CMAKE_ARGS=()
 if [[ -n "${MKL_DIR:-}" ]]; then
     CMAKE_ARGS+=("-DMKL_DIR=${MKL_DIR}")
 fi
+if [[ -n "${GCTA_LEGACY_REFERENCE:-}" ]]; then
+    CMAKE_ARGS+=("-DGCTA_LEGACY_REFERENCE=${GCTA_LEGACY_REFERENCE}")
+fi
 
 if ! command -v "${GCOVR}" >/dev/null 2>&1; then
     echo "gcovr is required; set GCOVR to its executable path" >&2
