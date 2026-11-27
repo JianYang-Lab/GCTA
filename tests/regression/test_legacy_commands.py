@@ -1805,7 +1805,7 @@ def scenario_make_bk(gcta, work):
             "bk",
             ["--grm", grm, "--make-bK", 0.05, "--save-ram"],
             threads,
-            "Pruning the GRM to a sparse matrix with a cutoff of 0.050000",
+            "The off-diagonals that are < 0.05 are set to zero.",
         )
         assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected, output)
         assert path_with(output, ".grm.N.bin").read_bytes() == path_with(grm, ".grm.N.bin").read_bytes()
