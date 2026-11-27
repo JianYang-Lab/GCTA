@@ -111,6 +111,14 @@ def validate_configuration(config, repository):
             missing = [field for field in required if not blocked.get(field)]
             if missing:
                 raise HarnessError(f"Blocked scenario {name} lacks: {', '.join(missing)}")
+        preload = entry.get("requires_preload")
+        if preload:
+            required = ("symbol", "purpose", "evidence")
+            missing = [field for field in required if not preload.get(field)]
+            if missing:
+                raise HarnessError(f"Preload scenario {name} lacks: {', '.join(missing)}")
+            if preload["symbol"] != "_ZNSt13random_device9_M_getvalEv":
+                raise HarnessError(f"Unsupported preload symbol in scenario {name}")
 
     missing = set(main_flags) - covered
     extra = covered - set(main_flags)
@@ -325,7 +333,7 @@ def compare_artifact(relative, old_path, new_path):
     }
 
 
-def run_script(script, scenario, binary, data, work, timeout):
+def run_script(script, scenario, binary, data, work, timeout, preload=None):
     console = work / "harness.console"
     command = [
         sys.executable,
@@ -349,6 +357,10 @@ def run_script(script, scenario, binary, data, work, timeout):
         "LANG": "C",
         "TZ": "UTC",
     })
+    if preload:
+        environment["LD_PRELOAD"] = str(preload) + (
+            ":" + environment["LD_PRELOAD"] if environment.get("LD_PRELOAD") else ""
+        )
     started = time.monotonic()
     timed_out = False
     with console.open("w", encoding="utf-8") as stream:
@@ -383,7 +395,14 @@ def prepare_side(path):
     path.mkdir(parents=True, exist_ok=True)
 
 
-def compare_scenario(entry, old, new, data, work, timeout, exclusion_rules):
+def compare_scenario(entry, old, new, data, work, timeout, exclusion_rules, preload=None):
+    if entry.get("requires_preload") and preload is None:
+        return {
+            "name": entry["name"],
+            "legacy_flags": entry["legacy_flags"],
+            "status": "blocked",
+            "blocked": entry["requires_preload"],
+        }
     case_work = work / entry["name"]
     old_work = case_work / "old"
     new_work = case_work / "new"
@@ -391,8 +410,9 @@ def compare_scenario(entry, old, new, data, work, timeout, exclusion_rules):
     prepare_side(new_work)
     script = Path(__file__).resolve().parent / entry["script"]
 
-    old_run = run_script(script, entry["scenario"], old, data, old_work, timeout)
-    new_run = run_script(script, entry["scenario"], new, data, new_work, timeout)
+    scenario_preload = preload if entry.get("requires_preload") else None
+    old_run = run_script(script, entry["scenario"], old, data, old_work, timeout, scenario_preload)
+    new_run = run_script(script, entry["scenario"], new, data, new_work, timeout, scenario_preload)
     record = {
         "name": entry["name"],
         "legacy_flags": entry["legacy_flags"],
@@ -401,6 +421,9 @@ def compare_scenario(entry, old, new, data, work, timeout, exclusion_rules):
         "old": old_run,
         "new": new_run,
     }
+    if scenario_preload:
+        record["preload"] = binary_record(scenario_preload)
+        record["preload_evidence"] = entry["requires_preload"]
     if old_run["returncode"] or new_run["returncode"]:
         record.update({
             "status": "failed",
@@ -460,6 +483,9 @@ def print_listing(entries, main_flag_count):
             print(f"BLOCKED {entry['name']}: {flags}")
             print(f"  reason: {entry['blocked']['reason']}")
             print(f"  evidence: {entry['blocked']['log']}")
+        elif entry.get("requires_preload"):
+            print(f"PRELOAD {entry['name']}: {flags}")
+            print(f"  evidence: {entry['requires_preload']['evidence']}")
         else:
             print(f"READY   {entry['name']}: {flags}")
             print(f"  run: {entry['script']} --scenario {entry['scenario']}")
@@ -488,6 +514,7 @@ def main():
         help="manifest scenario name; repeat to select multiple scenarios (default: all)",
     )
     parser.add_argument("--list", action="store_true", dest="list_only", help="list and validate scenarios")
+    parser.add_argument("--preload", help="test-only LD_PRELOAD library for scenarios that declare requires_preload")
     parser.add_argument("--config", default=str(default_config), help=argparse.SUPPRESS)
     parser.add_argument("--timeout", type=int, default=1800, help="seconds per old/new scenario process")
     args = parser.parse_args()
@@ -505,6 +532,14 @@ def main():
         if args.timeout <= 0:
             raise HarnessError("--timeout must be positive")
         old, new = resolve_distinct_binaries(args.old_gcta, args.new_gcta)
+        preload = None
+        if args.preload:
+            try:
+                preload = Path(args.preload).expanduser().resolve(strict=True)
+            except OSError as error:
+                raise HarnessError(f"Cannot resolve preload library {args.preload}: {error}") from error
+            if not preload.is_file():
+                raise HarnessError(f"Preload path is not a file: {preload}")
         data = Path(args.data).expanduser().resolve() if args.data else repository / "tests" / "data"
         if not data.is_dir():
             raise HarnessError(f"Regression data directory does not exist: {data}")
@@ -516,6 +551,7 @@ def main():
             "reference_commit": config["reference_commit"],
             "old": binary_record(old),
             "new": binary_record(new),
+            "preload": binary_record(preload) if preload else None,
             "data": str(data),
             "comparison": config["comparison"],
             "coverage": {
@@ -539,7 +575,7 @@ def main():
                 continue
             print(f"RUN     {entry['name']}", flush=True)
             record = compare_scenario(
-                entry, old, new, data, work, args.timeout, exclusion_rules
+                entry, old, new, data, work, args.timeout, exclusion_rules, preload
             )
             report["scenarios"].append(record)
             if record["status"] == "passed":
@@ -550,6 +586,8 @@ def main():
                     f"{normalizations} gzip-header normalizations",
                     flush=True,
                 )
+            elif record["status"] == "blocked":
+                print(f"BLOCKED {entry['name']}: {record['blocked']['purpose']}", flush=True)
             else:
                 failed = True
                 print(f"FAIL    {entry['name']}: {record['error']}", flush=True)

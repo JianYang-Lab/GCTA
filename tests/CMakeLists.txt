@@ -1,6 +1,9 @@
 set(GCTA_TEST_DATA "${CMAKE_CURRENT_SOURCE_DIR}/data")
 set(GCTA_TEST_REGRESSION "${CMAKE_CURRENT_SOURCE_DIR}/regression")
 set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Legacy gcta64 reference binary for old/new differential tests")
+if(LINUX)
+    add_library(gcta_test_random_device SHARED random_device_determinism.cpp)
+endif()
 
 add_test(
     NAME cli.legacy.differential.manifest
@@ -14,15 +17,25 @@ if(GCTA_LEGACY_REFERENCE)
         message(FATAL_ERROR "GCTA_LEGACY_REFERENCE does not exist: ${GCTA_LEGACY_REFERENCE}")
     endif()
     add_test(
+        NAME cli.legacy.differential.clean
+        COMMAND ${CMAKE_COMMAND} -E remove_directory "${CMAKE_CURRENT_BINARY_DIR}/output/cli.legacy.differential"
+    )
+    set_tests_properties(cli.legacy.differential.clean PROPERTIES
+        LABELS "differential" FIXTURES_SETUP "legacy_differential_work"
+    )
+    add_test(
         NAME cli.legacy.differential
         COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_REGRESSION}/test_legacy_differential.py"
             --old-gcta "${GCTA_LEGACY_REFERENCE}"
             --new-gcta $<TARGET_FILE:gcta64>
             --data "${GCTA_TEST_DATA}"
             --work "${CMAKE_CURRENT_BINARY_DIR}/output/cli.legacy.differential"
+            $<$<BOOL:${LINUX}>:--preload>
+            $<$<BOOL:${LINUX}>:$<TARGET_FILE:gcta_test_random_device>>
     )
     set_tests_properties(cli.legacy.differential PROPERTIES
         LABELS "differential" TIMEOUT 3700 ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+        FIXTURES_REQUIRED "legacy_differential_work"
     )
 endif()
 
