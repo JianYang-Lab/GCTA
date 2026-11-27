@@ -14,6 +14,7 @@
 
 #include "analysis/GRMAlignment.h"
 #include "analysis/GRMBuilder.h"
+#include "analysis/GRMMerge.h"
 #include "analysis/GRMPruning.h"
 #include "analysis/PCA.h"
 #include "analysis/PCALoading.h"
@@ -272,46 +273,26 @@ void gcta::merge_grm(string merge_grm_file) {
     vector<string> grm_files, grm_id;
     read_grm_filenames(merge_grm_file, grm_files);
 
-    int f = 0, i = 0, j = 0;
-    for (f = 0; f < grm_files.size(); f++) {
+    for (int f = 0; f < grm_files.size(); f++) {
         read_grm(grm_files[f], grm_id, false, true);
         update_id_map_kp(grm_id, _id_map, _keep);
     }
     vector<string> uni_id;
-    for (i = 0; i < _keep.size(); i++) uni_id.push_back(_fid[_keep[i]] + ":" + _pid[_keep[i]]);
+    for (int i = 0; i < _keep.size(); i++) uni_id.push_back(_fid[_keep[i]] + ":" + _pid[_keep[i]]);
     _n = uni_id.size();
     if (_n == 0) LOGGER.e(0, "no individual is in common among the GRM files.");
     else LOGGER << _n << " individuals in common in the GRM files." << endl;
 
-    vector<int> kp;
-    eigenMatrix grm = eigenMatrix::Zero(_n, _n);
-    eigenMatrix grm_N = eigenMatrix::Zero(_n, _n);
-    for (f = 0; f < grm_files.size(); f++) {
+    vector<GRMMerge::Source> sources;
+    sources.reserve(grm_files.size());
+    for (int f = 0; f < grm_files.size(); f++) {
         LOGGER << "Reading the GRM from the " << f + 1 << "th file ..." << endl;
         read_grm(grm_files[f], grm_id);
-        StrFunc::match(uni_id, grm_id, kp);
-        for (i = 0; i < _n; i++) {
-            for (j = 0; j <= i; j++) {
-                if (kp[i] >= kp[j]) {
-                    grm(i, j) += _grm(kp[i], kp[j]) * _grm_N(kp[i], kp[j]);
-                    grm_N(i, j) += _grm_N(kp[i], kp[j]);
-                } else {
-                    grm(i, j) += _grm(kp[j], kp[i]) * _grm_N(kp[j], kp[i]);
-                    grm_N(i, j) += _grm_N(kp[j], kp[i]);
-                }
-            }
-        }
+        sources.push_back({grm_id, DenseGRM::MatrixData{_grm, _grm_N}});
     }
-    for (i = 0; i < _n; i++) {
-        for (j = 0; j <= i; j++) {
-            if (grm_N(i, j) == 0) _grm(i, j) = 0;
-            else _grm(i, j) = grm(i, j) / grm_N(i, j);
-            _grm_N(i, j) = grm_N(i, j);
-        }
-    }
-    grm.resize(0, 0);
-    grm_N.resize(0, 0);
-    LOGGER << "\n" << grm_files.size() << " GRMs have been merged together." << endl;
+    DenseGRM::MatrixData merged = GRMMerge::merge(sources, uni_id);
+    _grm = merged.matrix;
+    _grm_N = merged.counts;
 }
 
 void gcta::align_grm(string m_grm_file) {
