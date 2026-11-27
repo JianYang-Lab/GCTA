@@ -31,6 +31,19 @@ std::string conditionalOutput(const std::vector<COJO::ConditionalRecord> &record
     return out.str();
 }
 
+std::string jointOutput(const std::vector<COJO::JointRecord> &records, bool gcAdjusted) {
+    std::ostringstream out;
+    COJO::writeJoint(out, records, gcAdjusted);
+    return out.str();
+}
+
+template<typename Scalar>
+std::string ldOutput(const std::vector<std::string> &names, const COJO::Matrix<Scalar> &correlation) {
+    std::ostringstream out;
+    COJO::writeLd(out, names, correlation);
+    return out.str();
+}
+
 bool testWriteConditional() {
     const std::string header =
         "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp\tn\tfreq_geno\tbC\tbC_se\tpC\n";
@@ -82,6 +95,45 @@ bool testWriteConditional() {
        !check(conditionalOutput({}, true, -1.0) == gcHeader,
               "COJO conditional empty input differs")) return false;
     return true;
+}
+
+bool testWriteJoint() {
+    const std::string header =
+        "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp\tn\tfreq_geno\tbJ\tbJ_se\tpJ\tLD_r\n";
+    const std::string gcHeader =
+        "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp_GC\tn\tfreq_geno\tbJ\tbJ_se\tpJ_GC\tLD_r\n";
+    const COJO::JointRecord first{
+        2, "rsB", 202, "G", 0.4, 2.5, 0.25, 0.02, 2000, 0.3, 1.75, 0.125, 0.005, 0.75,
+    };
+    const COJO::JointRecord second{
+        1, "rsA", 101, "A", 0.25, 1.5, 0.5, 0.01, 1000, 0.2, 1.25, 0.0625, 0.0025, 0.875,
+    };
+    const std::string rows =
+        "2\trsB\t202\tG\t0.4\t2.5\t0.25\t0.02\t2000\t0.3\t1.75\t0.125\t0.005\t0.75\n"
+        "1\trsA\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t1.25\t0.0625\t0.0025\t0\n";
+    return check(jointOutput({first, second}, false) == header + rows,
+                 "COJO joint non-GC output differs") &&
+        check(jointOutput({first, second}, true) == gcHeader + rows,
+              "COJO joint GC output differs") &&
+        check(jointOutput({}, false) == header, "COJO joint empty output differs");
+}
+
+template<typename Scalar>
+bool testWriteLd() {
+    COJO::Matrix<Scalar> correlation(2, 2);
+    correlation << Scalar(1.0), Scalar(0.25), Scalar(0.5), Scalar(1.0);
+    const std::string expected =
+        "SNP\trsB\trsA\t\n"
+        "rsB\t1\t0.25\t\n"
+        "rsA\t0.5\t1\t\n";
+    COJO::Matrix<Scalar> single(1, 1);
+    single << Scalar(0.125);
+    const COJO::Matrix<Scalar> empty(0, 0);
+    return check(ldOutput({"rsB", "rsA"}, correlation) == expected,
+                 "COJO LD matrix output differs") &&
+        check(ldOutput({"only"}, single) == "SNP\tonly\t\nonly\t0.125\t\n",
+              "COJO one-SNP LD output differs") &&
+        check(ldOutput({}, empty) == "SNP\t\n", "COJO empty LD output differs");
 }
 
 template<typename Scalar>
@@ -1284,7 +1336,8 @@ bool testSelectStepwise() {
 }
 
 int main() {
-    return testWriteConditional() &&
+    return testWriteConditional() && testWriteJoint() &&
+        testWriteLd<float>() && testWriteLd<double>() &&
         testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
         testSelectEntry<float>() && testSelectEntry<double>() &&
         testSelectBackward<float>() && testSelectBackward<double>() &&

@@ -38,6 +38,29 @@ namespace COJO {
     void writeConditional(std::ostream &out, const std::vector<ConditionalRecord> &records,
                           bool gcAdjusted, double pThreshold);
 
+    struct JointRecord {
+        int chr;
+        std::string snp;
+        int bp;
+        std::string refA;
+        double freq;
+        double b;
+        double se;
+        double p;
+        double n;
+        double freqGeno;
+        double bJ;
+        double bJSe;
+        double pJ;
+        double nextLd;
+    };
+
+    void writeJoint(std::ostream &out, const std::vector<JointRecord> &records, bool gcAdjusted);
+
+    template<typename Scalar>
+    void writeLd(std::ostream &out, const std::vector<std::string> &names,
+                 const Matrix<Scalar> &correlation);
+
     template<typename Scalar>
     struct Input {
         const Vector<Scalar> &beta;
@@ -243,6 +266,10 @@ namespace COJO {
     extern template void selectBackward<double>(const BackwardState<double> &, double);
     extern template void selectStepwise<float>(const StepwiseState<float> &);
     extern template void selectStepwise<double>(const StepwiseState<double> &);
+    extern template void writeLd<float>(std::ostream &, const std::vector<std::string> &,
+        const Matrix<float> &);
+    extern template void writeLd<double>(std::ostream &, const std::vector<std::string> &,
+        const Matrix<double> &);
 }
 
 #endif

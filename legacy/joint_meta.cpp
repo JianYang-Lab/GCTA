@@ -329,16 +329,20 @@ void gcta::massoc_slct_output(bool joint_only, vector<int> &slct, eigenVector &b
     else LOGGER << "Saving the " << slct.size() << " independent signals to [" + filename + "] ..." << endl;
     ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << ((_GC_val > 0) ? "_GC" : "") << "\tn\tfreq_geno\tbJ\tbJ_se\tpJ" << ((_GC_val > 0) ? "_GC" : "") << "\tLD_r" << endl;
-    int i = 0, j = 0;
-    for (i = 0; i < slct.size(); i++) {
-        j = slct[i];
-        ofile << _chr[_include[j]] << "\t" << _snp_name[_include[j]] << "\t" << _bp[_include[j]] << "\t";
-        ofile << _ref_A[_include[j]] << "\t" << _freq[j] << "\t" << _beta[j] << "\t" << _beta_se[j] << "\t";
-        ofile << _pval[j] << "\t" << _Nd[j] << "\t" << 0.5 * _mu[_include[j]] << "\t" << bJ[i] << "\t" << bJ_se[i] << "\t" << pJ[i] << "\t";
-        if (i == slct.size() - 1) ofile << 0 << endl;
-        else ofile << rval(i, i + 1) << endl;
+    vector<COJO::JointRecord> records;
+    vector<string> names;
+    records.reserve(slct.size());
+    names.reserve(slct.size());
+    for (int i = 0; i < slct.size(); i++) {
+        int j = slct[i];
+        records.push_back({
+            _chr[_include[j]], _snp_name[_include[j]], _bp[_include[j]], _ref_A[_include[j]],
+            _freq[j], _beta[j], _beta_se[j], _pval[j], _Nd[j], 0.5 * _mu[_include[j]],
+            bJ[i], bJ_se[i], pJ[i], i == slct.size() - 1 ? 0.0 : rval(i, i + 1),
+        });
+        names.push_back(_snp_name[_include[j]]);
     }
+    COJO::writeJoint(ofile, records, _GC_val > 0);
     ofile.close();
 
     filename = _out + ".ldr.cojo";
@@ -346,14 +350,7 @@ void gcta::massoc_slct_output(bool joint_only, vector<int> &slct, eigenVector &b
     else LOGGER << "Saving the LD structure of " << slct.size() << " independent signals to [" + filename + "] ..." << endl;
     ofile.open(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "SNP\t";
-    for (i = 0; i < slct.size(); i++) ofile << _snp_name[_include[slct[i]]] << "\t";
-    ofile << endl;
-    for (i = 0; i < slct.size(); i++) {
-        ofile << _snp_name[_include[slct[i]]] << "\t";
-        for (j = 0; j < slct.size(); j++) ofile << rval(i, j) << "\t";
-        ofile << endl;
-    }
+    COJO::writeLd(ofile, names, rval);
     ofile.close();
 }
 

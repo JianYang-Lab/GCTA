@@ -31,6 +31,33 @@ void COJO::writeConditional(std::ostream &out, const std::vector<ConditionalReco
     }
 }
 
+void COJO::writeJoint(std::ostream &out, const std::vector<JointRecord> &records, bool gcAdjusted) {
+    out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << (gcAdjusted ? "_GC" : "")
+        << "\tn\tfreq_geno\tbJ\tbJ_se\tpJ" << (gcAdjusted ? "_GC" : "") << "\tLD_r" << std::endl;
+    for(size_t i = 0; i < records.size(); i++) {
+        const JointRecord &record = records[i];
+        out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
+            << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << "\t"
+            << record.n << "\t" << record.freqGeno << "\t" << record.bJ << "\t" << record.bJSe << "\t"
+            << record.pJ << "\t";
+        if(i == records.size() - 1) out << 0 << std::endl;
+        else out << record.nextLd << std::endl;
+    }
+}
+
+template<typename Scalar>
+void COJO::writeLd(std::ostream &out, const std::vector<std::string> &names,
+                   const Matrix<Scalar> &correlation) {
+    out << "SNP\t";
+    for(const std::string &name : names) out << name << "\t";
+    out << std::endl;
+    for(size_t i = 0; i < names.size(); i++) {
+        out << names[i] << "\t";
+        for(size_t j = 0; j < names.size(); j++) out << correlation(i, j) << "\t";
+        out << std::endl;
+    }
+}
+
 template<typename Scalar>
 bool COJO::initializeB(const SparseInput<Scalar> &input, const std::vector<int> &indices,
                        Sparse<Scalar> &B, Sparse<Scalar> &B_N, Sparse<Scalar> &B_i,
@@ -565,3 +592,7 @@ template void COJO::selectBackward<float>(const BackwardState<float> &, double);
 template void COJO::selectBackward<double>(const BackwardState<double> &, double);
 template void COJO::selectStepwise<float>(const StepwiseState<float> &);
 template void COJO::selectStepwise<double>(const StepwiseState<double> &);
+template void COJO::writeLd<float>(std::ostream &, const std::vector<std::string> &,
+    const Matrix<float> &);
+template void COJO::writeLd<double>(std::ostream &, const std::vector<std::string> &,
+    const Matrix<double> &);
