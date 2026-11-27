@@ -218,6 +218,24 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "legacy.ld_large_split",
+      "legacy_flags": ["--ld-score", "--ld-score-multi"],
+      "script": "test_ld_blocks.py",
+      "scenario": "large_split",
+      "invocation": "check invokes single-set and multi-set LD scores across the 10001-SNP split boundary at 1 and 4 threads",
+      "outputs": ["single/single.score.ld", "single/multi.multi_score.ld", "multi/single.score.ld", "multi/multi.multi_score.ld"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "legacy.ld_dominance_split",
+      "legacy_flags": ["--ld-score-multi"],
+      "script": "test_ld_blocks.py",
+      "scenario": "dominance_split",
+      "invocation": "check_dominance invokes multi-set dominance LD scores across the 10001-SNP split boundary at 1 and 4 threads",
+      "outputs": ["single/dominance.d.multi_score.ld", "multi/dominance.d.multi_score.ld"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "cli.legacy_commands.ld-score-multi",
       "legacy_flags": ["--ld-score-multi"],
       "script": "test_legacy_commands.py",
