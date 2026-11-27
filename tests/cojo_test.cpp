@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <functional>
 #include <iostream>
 #include <vector>
 
@@ -957,12 +959,273 @@ bool testSelectBackward() {
     }
 }
 
+template<typename Scalar>
+struct StepwiseFixture {
+    std::vector<int> selected, remaining;
+    COJO::Vector<Scalar> effects, standardErrors, pvalues;
+    COJO::Vector<Scalar> marginalChisq, marginalPvalues;
+    int includeCount;
+    double cutoff;
+    int algorithm;
+    uint64_t topSNPs;
+    std::vector<int> events;
+    std::vector<std::vector<int>> entrySelected, entryRemaining, backwardSelected;
+    bool aliases;
+    std::function<bool(std::vector<int> &, std::vector<int> &)> entryAction;
+    std::function<void(std::vector<int> &)> backwardAction;
+    COJO::StepwiseEntry<Scalar> entryCallback;
+    COJO::StepwiseBackward<Scalar> backwardCallback;
+
+    StepwiseFixture(const std::vector<int> &initialSelected, const COJO::Vector<Scalar> &chisq,
+                    const COJO::Vector<Scalar> &pvalue, int count, double pCutoff,
+                    int selectionAlgorithm, uint64_t top) :
+        selected(initialSelected), effects(COJO::Vector<Scalar>::Constant(2, Scalar(-1.0))),
+        standardErrors(COJO::Vector<Scalar>::Constant(2, Scalar(-2.0))),
+        pvalues(COJO::Vector<Scalar>::Constant(2, Scalar(-3.0))),
+        marginalChisq(chisq), marginalPvalues(pvalue), includeCount(count), cutoff(pCutoff),
+        algorithm(selectionAlgorithm), topSNPs(top), aliases(true) {
+        entryCallback = [this](std::vector<int> &indices, std::vector<int> &candidates,
+                               COJO::Vector<Scalar> &e, COJO::Vector<Scalar> &se,
+                               COJO::Vector<Scalar> &p) {
+            const int call = static_cast<int>(entrySelected.size());
+            events.push_back(1);
+            entrySelected.push_back(indices);
+            entryRemaining.push_back(candidates);
+            aliases = aliases && &indices == &selected && &candidates == &remaining &&
+                &e == &effects && &se == &standardErrors && &p == &pvalues;
+            effects = COJO::Vector<Scalar>::Constant(1, Scalar(10 + call));
+            standardErrors = COJO::Vector<Scalar>::Constant(1, Scalar(20 + call));
+            pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(30 + call));
+            if(entryAction) return entryAction(indices, candidates);
+            return false;
+        };
+        backwardCallback = [this](std::vector<int> &indices, COJO::Vector<Scalar> &e,
+                                  COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+            const int call = static_cast<int>(backwardSelected.size());
+            events.push_back(2);
+            backwardSelected.push_back(indices);
+            aliases = aliases && &indices == &selected && &e == &effects &&
+                &se == &standardErrors && &p == &pvalues;
+            effects = COJO::Vector<Scalar>::Constant(1, Scalar(100 + call));
+            standardErrors = COJO::Vector<Scalar>::Constant(1, Scalar(200 + call));
+            pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(300 + call));
+            if(backwardAction) backwardAction(indices);
+        };
+    }
+
+    COJO::StepwiseState<Scalar> state() {
+        return {selected, remaining, effects, standardErrors, pvalues, marginalChisq,
+            marginalPvalues, includeCount, cutoff, algorithm, topSNPs, entryCallback,
+            backwardCallback};
+    }
+};
+
+template<typename Scalar>
+bool testSelectStepwise() {
+    {
+        COJO::Vector<Scalar> chisq(8), pvalues(8);
+        chisq << 8.0, 8.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0;
+        pvalues << 0.05, 0.01, 0.01, 0.5, 0.5, 0.5, 0.5, 0.5;
+        StepwiseFixture<Scalar> fixture({8}, chisq, pvalues, 3, 0.05, 1, 100);
+        fixture.remaining.push_back(7);
+        const COJO::StepwiseState<Scalar> state = fixture.state();
+        COJO::selectStepwise(state);
+        if(!check(fixture.events.empty(), "COJO stepwise initial rejection made callbacks") ||
+           !check(fixture.selected == std::vector<int>{8},
+                  "COJO stepwise initial rejection changed selection") ||
+           !check(fixture.remaining == std::vector<int>{7, 0, 1, 2},
+                  "COJO stepwise initial rejection did not append remaining indices") ||
+           !check(fixture.aliases && state.algorithm == 1,
+                  "COJO stepwise initial rejection changed aliases or algorithm")) return false;
+        if(!check(fixture.effects.size() == 2 && fixture.effects[0] == Scalar(-1.0) &&
+                  fixture.effects[1] == Scalar(-1.0),
+                  "COJO stepwise initial rejection changed effects") ||
+           !check(fixture.standardErrors.size() == 2 && fixture.standardErrors[0] == Scalar(-2.0) &&
+                  fixture.standardErrors[1] == Scalar(-2.0),
+                  "COJO stepwise initial rejection changed SE") ||
+           !check(fixture.pvalues.size() == 2 && fixture.pvalues[0] == Scalar(-3.0) &&
+                  fixture.pvalues[1] == Scalar(-3.0),
+                  "COJO stepwise initial rejection changed p-values")) return false;
+    }
+
+    {
+        COJO::Vector<Scalar> chisq(3), pvalues(3);
+        chisq << 9.0, 8.0, 7.0;
+        pvalues << 0.001, 0.001, 0.001;
+        StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 3, 0.05, 0, 100);
+        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
+            if(selected != std::vector<int>{0}) return false;
+            selected.push_back(remaining.front());
+            remaining.erase(remaining.begin());
+            return true;
+        };
+        const COJO::StepwiseState<Scalar> state = fixture.state();
+        COJO::selectStepwise(state);
+        if(!check(fixture.events == std::vector<int>{1, 1, 2},
+                  "COJO stepwise forward switch callback order differs") ||
+           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {0, 1}} &&
+                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}, {2}},
+                  "COJO stepwise forward switch entry inputs differ") ||
+           !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}},
+                  "COJO stepwise forward switch did not make one final backward call") ||
+           !check(state.algorithm == 0 && fixture.algorithm == 0,
+                  "COJO stepwise forward switch wrote back the algorithm") ||
+           !check(fixture.aliases, "COJO stepwise forward switch changed output aliases")) return false;
+        if(!check(fixture.selected == std::vector<int>{0, 1} &&
+                  fixture.remaining == std::vector<int>{2},
+                  "COJO stepwise forward switch selection differs") ||
+           !check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(100.0) &&
+                  fixture.standardErrors[0] == Scalar(200.0) && fixture.pvalues[0] == Scalar(300.0),
+                  "COJO stepwise forward switch outputs differ")) return false;
+    }
+
+    {
+        COJO::Vector<Scalar> chisq(4), pvalues(4);
+        chisq << 9.0, 8.0, 7.0, 6.0;
+        pvalues = COJO::Vector<Scalar>::Constant(4, Scalar(0.0001));
+        StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 4, 0.001, 0, 100);
+        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
+            if(selected.size() >= 3) return false;
+            selected.push_back(remaining.front());
+            remaining.erase(remaining.begin());
+            return true;
+        };
+        const COJO::StepwiseState<Scalar> state = fixture.state();
+        COJO::selectStepwise(state);
+        if(!check(fixture.events == std::vector<int>{1, 2, 1, 2, 1},
+                  "COJO true stepwise callback order differs") ||
+           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {0, 1}, {0, 1, 2}} &&
+                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3}, {2, 3}, {3}},
+                  "COJO true stepwise entry inputs differ") ||
+           !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}, {0, 1, 2}},
+                  "COJO true stepwise inner backward calls differ") ||
+           !check(state.algorithm == 0 && fixture.aliases,
+                  "COJO true stepwise changed algorithm or aliases")) return false;
+        if(!check(fixture.selected == std::vector<int>{0, 1, 2} &&
+                  fixture.remaining == std::vector<int>{3},
+                  "COJO true stepwise selection differs") ||
+           !check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(12.0) &&
+                  fixture.standardErrors[0] == Scalar(22.0) && fixture.pvalues[0] == Scalar(32.0),
+                  "COJO true stepwise outputs differ")) return false;
+    }
+
+    {
+        COJO::Vector<Scalar> chisq(3), pvalues(3);
+        chisq << 9.0, 8.0, 7.0;
+        pvalues = COJO::Vector<Scalar>::Constant(3, Scalar(0.0001));
+        StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 3, 0.001, 1, 100);
+        const COJO::StepwiseState<Scalar> state = fixture.state();
+        COJO::selectStepwise(state);
+        if(!check(fixture.events == std::vector<int>{1},
+                  "COJO stepwise entry rejection did not break immediately") ||
+           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
+                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}} &&
+                  fixture.backwardSelected.empty(),
+                  "COJO stepwise entry rejection callback inputs differ") ||
+           !check(fixture.selected == std::vector<int>{0} &&
+                  fixture.remaining == std::vector<int>{1, 2},
+                  "COJO stepwise entry rejection changed selection") ||
+           !check(fixture.aliases, "COJO stepwise entry rejection changed aliases")) return false;
+        if(!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(10.0) &&
+                  fixture.standardErrors[0] == Scalar(20.0) && fixture.pvalues[0] == Scalar(30.0),
+                  "COJO stepwise entry rejection outputs differ")) return false;
+    }
+
+    {
+        COJO::Vector<Scalar> chisq(4), pvalues(4);
+        chisq << 9.0, 8.0, 6.0, 7.0;
+        pvalues = COJO::Vector<Scalar>::Constant(4, Scalar(0.0001));
+        StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 4, 0.001, 0, 100);
+        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
+            if(selected != std::vector<int>{0}) return false;
+            selected.push_back(remaining.front());
+            remaining.erase(remaining.begin());
+            return true;
+        };
+        fixture.backwardAction = [](std::vector<int> &selected) { selected.clear(); };
+        const COJO::StepwiseState<Scalar> state = fixture.state();
+        COJO::selectStepwise(state);
+        if(!check(fixture.events == std::vector<int>{1, 2, 1},
+                  "COJO stepwise reselection callback order differs") ||
+           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {3}} &&
+                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3}, {2}},
+                  "COJO stepwise reselection did not choose the largest remaining chisq") ||
+           !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}},
+                  "COJO stepwise reselection made an unexpected backward call") ||
+           !check(fixture.selected == std::vector<int>{3} &&
+                  fixture.remaining == std::vector<int>{2},
+                  "COJO stepwise reselection final indices differ") ||
+           !check(fixture.aliases, "COJO stepwise reselection changed aliases")) return false;
+        if(!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(11.0) &&
+                  fixture.standardErrors[0] == Scalar(21.0) && fixture.pvalues[0] == Scalar(31.0),
+                  "COJO stepwise reselection outputs differ")) return false;
+    }
+
+    {
+        COJO::Vector<Scalar> chisq(3), pvalues(3);
+        chisq << 9.0, 8.0, 7.0;
+        pvalues = COJO::Vector<Scalar>::Constant(3, Scalar(0.0001));
+        StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 3, 0.001, 0, 100);
+        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
+            selected.push_back(remaining.front());
+            remaining.erase(remaining.begin());
+            return true;
+        };
+        fixture.backwardAction = [](std::vector<int> &selected) {
+            if(selected == std::vector<int>{0, 1}) selected.clear();
+        };
+        const COJO::StepwiseState<Scalar> state = fixture.state();
+        COJO::selectStepwise(state);
+        if(!check(fixture.events == std::vector<int>{1, 2, 2},
+                  "COJO stepwise remain-only post-loop callback order differs") ||
+           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
+                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}},
+                  "COJO stepwise remain-only reselection called entry") ||
+           !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}, {2}},
+                  "COJO stepwise remain-only post-loop backward inputs differ") ||
+           !check(fixture.selected == std::vector<int>{2} && fixture.remaining.empty(),
+                  "COJO stepwise remain-only final indices differ") ||
+           !check(fixture.aliases, "COJO stepwise remain-only path changed aliases")) return false;
+        if(!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(101.0) &&
+                  fixture.standardErrors[0] == Scalar(201.0) && fixture.pvalues[0] == Scalar(301.0),
+                  "COJO stepwise remain-only outputs differ")) return false;
+    }
+
+    {
+        COJO::Vector<Scalar> chisq(5), pvalues(5);
+        chisq << 9.0, 8.0, 7.0, 6.0, 5.0;
+        pvalues = COJO::Vector<Scalar>::Constant(5, Scalar(0.0001));
+        StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 5, 0.001, 1, 2);
+        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
+            selected.push_back(remaining.front());
+            remaining.erase(remaining.begin());
+            return true;
+        };
+        const COJO::StepwiseState<Scalar> state = fixture.state();
+        COJO::selectStepwise(state);
+        if(!check(fixture.events == std::vector<int>{1},
+                  "COJO stepwise topSNPs termination callback order differs") ||
+           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
+                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3, 4}} &&
+                  fixture.backwardSelected.empty(),
+                  "COJO stepwise topSNPs termination inputs differ") ||
+           !check(fixture.selected == std::vector<int>{0, 1} &&
+                  fixture.remaining == std::vector<int>{2, 3, 4},
+                  "COJO stepwise topSNPs termination indices differ") ||
+           !check(fixture.aliases, "COJO stepwise topSNPs termination changed aliases")) return false;
+        return check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(10.0) &&
+                     fixture.standardErrors[0] == Scalar(20.0) && fixture.pvalues[0] == Scalar(30.0),
+                     "COJO stepwise topSNPs termination outputs differ");
+    }
+}
+
 }
 
 int main() {
     return testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
         testSelectEntry<float>() && testSelectEntry<double>() &&
         testSelectBackward<float>() && testSelectBackward<double>() &&
+        testSelectStepwise<float>() && testSelectStepwise<double>() &&
         testInitializeB<float>() && testInitializeB<double>() &&
         testInitializeZ<float>() && testInitializeZ<double>() &&
         testInsertBAndZ<float>() && testInsertBAndZ<double>() &&

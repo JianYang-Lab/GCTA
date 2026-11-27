@@ -4,6 +4,7 @@
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>
 
+#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -155,6 +156,34 @@ namespace COJO {
     template<typename Scalar>
     void selectBackward(const BackwardState<Scalar> &state, double pCutoff);
 
+    template<typename Scalar>
+    using StepwiseEntry = std::function<bool(std::vector<int> &, std::vector<int> &,
+        Vector<Scalar> &, Vector<Scalar> &, Vector<Scalar> &)>;
+
+    template<typename Scalar>
+    using StepwiseBackward = std::function<void(std::vector<int> &, Vector<Scalar> &,
+        Vector<Scalar> &, Vector<Scalar> &)>;
+
+    template<typename Scalar>
+    struct StepwiseState {
+        std::vector<int> &selected;
+        std::vector<int> &remaining;
+        Vector<Scalar> &effects;
+        Vector<Scalar> &standardErrors;
+        Vector<Scalar> &pvalues;
+        const Vector<Scalar> &marginalChisq;
+        const Vector<Scalar> &marginalPvalues;
+        int includeCount;
+        double pCutoff;
+        int algorithm;
+        uint64_t topSNPs;
+        const StepwiseEntry<Scalar> &entryCallback;
+        const StepwiseBackward<Scalar> &backwardCallback;
+    };
+
+    template<typename Scalar>
+    void selectStepwise(const StepwiseState<Scalar> &state);
+
     extern template bool initializeB<float>(const SparseInput<float> &, const std::vector<int> &,
         Sparse<float> &, Sparse<float> &, Sparse<float> &, Sparse<float> &, Vector<float> &);
     extern template bool initializeB<double>(const SparseInput<double> &, const std::vector<int> &,
@@ -191,6 +220,8 @@ namespace COJO {
     extern template bool selectEntry<double>(const EntryState<double> &, double);
     extern template void selectBackward<float>(const BackwardState<float> &, double);
     extern template void selectBackward<double>(const BackwardState<double> &, double);
+    extern template void selectStepwise<float>(const StepwiseState<float> &);
+    extern template void selectStepwise<double>(const StepwiseState<double> &);
 }
 
 #endif

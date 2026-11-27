@@ -430,6 +430,87 @@ void COJO::selectBackward(const BackwardState<Scalar> &state, double pCutoff) {
     }
 }
 
+template<typename Scalar>
+void COJO::selectStepwise(const StepwiseState<Scalar> &state) {
+    int i = 0;
+    std::vector<double> chisq;
+
+    for(i = 0; i < state.includeCount; i++) {
+        state.remaining.push_back(i);
+    }
+
+    for(i = 0; i < static_cast<int>(state.remaining.size()); i++) {
+        chisq.push_back(state.marginalChisq[state.remaining[i]]);
+    }
+
+    int max_chisq_index = static_cast<int>(
+        std::max_element(chisq.begin(), chisq.end()) - chisq.begin());
+    if(state.marginalPvalues[state.remaining[max_chisq_index]] >= state.pCutoff) {
+        return;
+    } else {
+        state.selected.push_back(state.remaining[max_chisq_index]);
+    }
+
+    state.remaining.erase(state.remaining.begin() + max_chisq_index);
+
+    int prev_num = 0;
+    int algorithm = state.algorithm;
+    if(algorithm == 0 && state.pCutoff > 1e-3) {
+        LOGGER << "Switched to perform a forward model selection because the significance level is too low..." << endl;
+        algorithm = 1;
+    }
+    bool slct_only_contain_remain = true;
+    while(!state.remaining.empty()) {
+        if(state.selected.size() > 0) {
+            slct_only_contain_remain = false;
+            if(state.entryCallback(state.selected, state.remaining, state.effects,
+                                   state.standardErrors, state.pvalues)) {
+                if(algorithm == 0) {
+                    state.backwardCallback(state.selected, state.effects,
+                                           state.standardErrors, state.pvalues);
+                }
+            } else {
+                break;
+            }
+        } else {
+            chisq.clear();
+            for(i = 0; i < static_cast<int>(state.remaining.size()); i++) {
+                chisq.push_back(state.marginalChisq[state.remaining[i]]);
+            }
+            int max_chisq_index = static_cast<int>(
+                std::max_element(chisq.begin(), chisq.end()) - chisq.begin());
+            if(state.marginalPvalues[state.remaining[max_chisq_index]] >= state.pCutoff) {
+                break;
+            } else {
+                state.selected.push_back(state.remaining[max_chisq_index]);
+            }
+            state.remaining.erase(state.remaining.begin() + max_chisq_index);
+            slct_only_contain_remain = true;
+        }
+        if(!slct_only_contain_remain) {
+            if(state.selected.size() % 5 == 0 && state.selected.size() > static_cast<size_t>(prev_num))
+                LOGGER << state.selected.size() << " associated SNPs have been selected." << endl;
+            if(state.selected.size() > static_cast<size_t>(prev_num)) prev_num = state.selected.size();
+            if(state.selected.size() >= state.topSNPs) break;
+        }
+    }
+    if(slct_only_contain_remain) {
+        if(algorithm == 0) {
+            state.backwardCallback(state.selected, state.effects,
+                                   state.standardErrors, state.pvalues);
+        } else {
+            LOGGER.e(0, "Warning, this should not happend");
+        }
+    }
+
+    if(state.pCutoff > 1e-3) {
+        LOGGER << "Performing backward elimination..." << endl;
+        state.backwardCallback(state.selected, state.effects,
+                               state.standardErrors, state.pvalues);
+    }
+    LOGGER << "Finally, " << state.selected.size() << " associated SNPs are selected." << endl;
+}
+
 template bool COJO::initializeB<float>(const SparseInput<float> &, const std::vector<int> &,
     Sparse<float> &, Sparse<float> &, Sparse<float> &, Sparse<float> &, Vector<float> &);
 template bool COJO::initializeB<double>(const SparseInput<double> &, const std::vector<int> &,
@@ -466,3 +547,5 @@ template bool COJO::selectEntry<float>(const EntryState<float> &, double);
 template bool COJO::selectEntry<double>(const EntryState<double> &, double);
 template void COJO::selectBackward<float>(const BackwardState<float> &, double);
 template void COJO::selectBackward<double>(const BackwardState<double> &, double);
+template void COJO::selectStepwise<float>(const StepwiseState<float> &);
+template void COJO::selectStepwise<double>(const StepwiseState<double> &);

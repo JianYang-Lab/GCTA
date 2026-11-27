@@ -397,76 +397,20 @@ void gcta::massoc_cond_output(vector<int> &remain, eigenVector &bC, eigenVector 
 
 void gcta::stepwise_slct(vector<int> &slct, vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC, int mld_slct_alg, uint64_t top_SNPs)
 {
-    int i = 0, i_buf = 0;
-    vector<double> p_buf, chisq;
-    
-    for (i = 0; i < _include.size(); i++) {
-        remain.push_back(i);
-    }
-    
-    for (i = 0; i < remain.size(); i++) {
-        chisq.push_back(_chisq[remain[i]]);
-    }
-
-    int max_chisq_index = max_element(chisq.begin(), chisq.end()) - chisq.begin();
-    if (_pval[remain[max_chisq_index]] >= _jma_p_cutoff) {
-        return;
-    } else {
-        slct.push_back(remain[max_chisq_index]);
-    }
-
-    remain.erase(remain.begin() + max_chisq_index);
-    
-    int prev_num = 0;
-    if (mld_slct_alg==0 && _jma_p_cutoff > 1e-3){
-        LOGGER << "Switched to perform a forward model selection because the significance level is too low..." << endl;
-        mld_slct_alg=1;
-    }
-    bool slct_only_contain_remain = true;
-    while (!remain.empty()) {
-        if (slct.size() > 0) {
-            slct_only_contain_remain = false;
-            if (slct_entry(slct, remain, bC, bC_se, pC)) {
-                if (mld_slct_alg == 0) slct_stay(slct, bC, bC_se, pC);
-            } else {
-                break;
-            }
-        } else {
-            chisq.clear();
-            for (i = 0; i < remain.size(); i++) {
-                chisq.push_back(_chisq[remain[i]]);
-            }
-            int max_chisq_index =
-                max_element(chisq.begin(), chisq.end()) - chisq.begin();
-            if (_pval[remain[max_chisq_index]] >= _jma_p_cutoff) {
-                break;
-            } else {
-                slct.push_back(remain[max_chisq_index]);
-            }
-            remain.erase(remain.begin() + max_chisq_index);
-            slct_only_contain_remain = true;
-        }
-        if (!slct_only_contain_remain) {
-            if (slct.size() % 5 == 0 && slct.size() > prev_num)
-                LOGGER << slct.size() << " associated SNPs have been selected."
-                       << endl;
-            if (slct.size() > prev_num) prev_num = slct.size();
-            if (slct.size() >= top_SNPs) break;
-        }
-    }
-    if (slct_only_contain_remain) {
-        if (mld_slct_alg == 0) {
-            slct_stay(slct, bC, bC_se, pC);
-        } else {
-            LOGGER.e(0, "Warning, this should not happend");
-        }
-    }
-
-    if (_jma_p_cutoff > 1e-3) {
-        LOGGER << "Performing backward elimination..." << endl;
-        slct_stay(slct, bC, bC_se, pC);
-    }
-    LOGGER << "Finally, " << slct.size() << " associated SNPs are selected." << endl;
+    const COJO::StepwiseEntry<eigenVector::Scalar> entryCallback =
+        [this](vector<int> &slct, vector<int> &remain, eigenVector &bC,
+               eigenVector &bC_se, eigenVector &pC) {
+            return slct_entry(slct, remain, bC, bC_se, pC);
+        };
+    const COJO::StepwiseBackward<eigenVector::Scalar> backwardCallback =
+        [this](vector<int> &slct, eigenVector &bJ, eigenVector &bJ_se, eigenVector &pJ) {
+            slct_stay(slct, bJ, bJ_se, pJ);
+        };
+    const COJO::StepwiseState<eigenVector::Scalar> state{
+        slct, remain, bC, bC_se, pC, _chisq, _pval, static_cast<int>(_include.size()),
+        _jma_p_cutoff, mld_slct_alg, top_SNPs, entryCallback, backwardCallback,
+    };
+    COJO::selectStepwise(state);
 }
 
 bool gcta::slct_entry(vector<int> &slct, vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC) {
