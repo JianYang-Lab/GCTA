@@ -299,6 +299,15 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "workflow.fastbat",
+      "legacy_flags": ["--fastBAT"],
+      "script": "test_summary.py",
+      "scenario": "fastbat",
+      "invocation": "run_scenario invokes gene-based fastBAT at 1 and 4 threads",
+      "outputs": ["single/fastbat.gene.fastbat", "multi/fastbat.gene.fastbat"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "cli.legacy_commands.cojo-sblup",
       "legacy_flags": ["--cojo-sblup"],
       "script": "test_legacy_commands.py",
