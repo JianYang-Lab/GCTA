@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/GeneticDistance.h"
+
 int gcta::read_QTL_file(string qtl_file, vector<string> &qtl_name, vector<int> &qtl_pos, vector<double> &qtl_eff, vector<int> &have_eff)
 {
     qtl_name.clear();
@@ -219,64 +221,10 @@ void gcta::GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, 
 
 void gcta::genet_dst(string bfile, string hapmap_genet_map)
 {
-    // Read bim file
     read_bimfile(bfile + ".bim");
-    int snp_num = _snp_name.size();
-
-    // Read HAPMAP genetic map files
-    int i = 0, j = 0;
-    string str_buf;
-    vector<string> vs_buf;
-    string genet_mapfile;
-    vector< vector< vector<double> > > hap_genet(_autosome_num);
-    for (i = 0; i < _autosome_num; i++) {
-        stringstream str_strm;
-        str_strm << hapmap_genet_map << i + 1 << "_CEU_b36.txt";
-        genet_mapfile = str_strm.str();
-        ifstream i_genet_map(genet_mapfile.c_str());
-        if (!i_genet_map) LOGGER.e(0, "cannot open the HAPMAP genetic map file " + genet_mapfile + ".");
-        hap_genet[i].resize(2);
-        getline(i_genet_map, str_buf);
-        while (getline(i_genet_map, str_buf)) {
-            if (StrFunc::split_string(str_buf, vs_buf) < 3) continue;
-            hap_genet[i][0].push_back(atof(vs_buf[0].c_str()));
-            hap_genet[i][1].push_back(atof(vs_buf[1].c_str()));
-        }
-        i_genet_map.close();
+    vector<GeneticDistance::Marker> markers(_snp_name.size());
+    for (int i = 0; i < _snp_num; i++) {
+        markers[i] = {_chr[i], _snp_name[i], _bp[i], _allele1[i], _allele2[i]};
     }
-
-    // calculate genetic distance
-    int pos1 = 0, pos2 = 0;
-    double prev_bp = 0.0;
-    vector<double> dst(snp_num);
-    vector<double>::iterator iter1, iter2;
-    for (i = 0; i < snp_num; i++) {
-        if (i == 0 || _chr[i - 1] != _chr[i]) {
-            dst[i] = 0.0;
-            continue;
-        }
-        iter1 = upper_bound(hap_genet[_chr[i] - 1][0].begin(), hap_genet[_chr[i] - 1][0].end(), _bp[i - 1]);
-        iter2 = upper_bound(hap_genet[_chr[i] - 1][0].begin(), hap_genet[_chr[i] - 1][0].end(), _bp[i]);
-        if (iter1 == hap_genet[_chr[i] - 1][0].end() || iter2 == hap_genet[_chr[i] - 1][0].end()) {
-            dst[i] = _bp[i] - _bp[i - 1];
-            continue;
-        }
-        pos1 = iter1 - hap_genet[_chr[i] - 1][0].begin();
-        pos2 = iter2 - hap_genet[_chr[i] - 1][0].begin();
-        prev_bp = _bp[i - 1];
-        while (pos1 < pos2) {
-            dst[i] += (hap_genet[_chr[i] - 1][0][pos1] - prev_bp) * hap_genet[_chr[i] - 1][1][pos1 - 1];
-            prev_bp = hap_genet[_chr[i] - 1][0][pos1];
-            pos1++;
-        }
-        dst[i] += (_bp[i] - prev_bp) * hap_genet[_chr[i] - 1][1][pos1 - 1];
-    }
-
-    // Output fam file
-    string out_bimfile = _out + ".genetdst";
-    ofstream out_bim(out_bimfile.c_str());
-    if (!out_bim) LOGGER.e(0, "cannot open file " + out_bimfile + " to write.");
-    for (i = 0; i < snp_num; i++) out_bim << _chr[i] << "\t" << _snp_name[i] << "\t" << dst[i]*1e-6 << "\t" << _bp[i] << "\t" << _allele1[i] << "\t" << _allele2[i] << endl;
-    out_bim.close();
-    LOGGER << "Genetic distances have been created, and been saved in [" + out_bimfile + "]." << endl;
+    GeneticDistance::writeHapMap(hapmap_genet_map, _autosome_num, markers, _out);
 }
