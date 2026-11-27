@@ -56,6 +56,7 @@ SCENARIOS = (
     "project-loading",
     "hereg-bivar",
     "reml-variants",
+    "grm-manipulate",
     "grm-merge",
     "grm-align",
     "make-bk",
@@ -1784,6 +1785,70 @@ def scenario_reml_variants(gcta, work):
     check_mlma_variants(gcta, Path(work) / "mlma", grm, pheno)
 
 
+def scenario_grm_manipulate(gcta, work):
+    prefix = Path(work) / "input" / "source"
+    matrix = [
+        [1.0, 0.9, 0.8, 0.2],
+        [0.9, 1.1, 0.1, 0.3],
+        [0.8, 0.1, 1.2, 0.7],
+        [0.2, 0.3, 0.7, 1.4],
+    ]
+    counts = [
+        [10, 11, 12, 13],
+        [11, 20, 14, 15],
+        [12, 14, 30, 16],
+        [13, 15, 16, 40],
+    ]
+    write_manual_grm(prefix, [0, 1, 2, 3], matrix, counts)
+    sex = Path(work) / "input" / "sex.txt"
+    sex.write_text("F1 I0 1\nF1 I1 1\nF1 I2 1\nF1 I3 2\n", encoding="utf-8")
+
+    diag_mean = sum(matrix[index][index] for index in range(4)) / 4.0
+    off_values = [matrix[row][column] for row in range(4) for column in range(row)]
+    off_mean = sum(off_values) / len(off_values)
+    diag_var = sum((matrix[index][index] - diag_mean) ** 2 for index in range(4)) / 3.0
+    off_var = sum((value - off_mean) ** 2 for value in off_values) / 5.0
+    adjusted = []
+    for row in range(4):
+        for column in range(row + 1):
+            value = matrix[row][column]
+            count = counts[row][column]
+            if row == column:
+                factor = 1.0 - (0.05 + 1.0 / count) / diag_var
+                adjusted.append(1.0 + factor * (value - 1.0) if value > 0 else value)
+            elif count > 0:
+                adjusted.append(value * (1.0 - (0.05 + 1.0 / count) / off_var))
+            else:
+                adjusted.append(value)
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "adjust" / f"threads_{threads}",
+            "adjusted",
+            ["--grm", prefix, "--make-grm", "--grm-adj", 0.05],
+            threads,
+            "Adjusting the GRM for sampling errors ...",
+        )
+        assert_floats_close(read_floats(output.with_suffix(".grm.bin")), adjusted, output)
+        assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == "F1\tI0\nF1\tI1\nF1\tI2\nF1\tI3\n"
+
+    for mode in (0, 1):
+        # Legacy dc scales loop indices before subsetting with keep, leaving these values unchanged.
+        expected = [1.1, 0.3, 1.4]
+        for threads in (1, 4):
+            output = run_legacy(
+                gcta,
+                Path(work) / f"dc{mode}" / f"threads_{threads}",
+                "pruned",
+                ["--grm", prefix, "--make-grm", "--grm-cutoff-v1", 0.5, "--update-sex", sex, "--dc", mode],
+                threads,
+                "Parameterizing the GRM under the assumption of ",
+            )
+            assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected, output)
+            assert read_floats(output.with_suffix(".grm.N.bin")) == [20.0, 15.0, 40.0]
+            assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == "F1\tI1\nF1\tI3\n"
+
+
 def scenario_grm_merge(gcta, work):
     first_prefix = Path(work) / "input" / "first"
     second_prefix = Path(work) / "input" / "second"
@@ -1959,6 +2024,8 @@ def main():
         scenario_hereg_bivar(args.gcta, work)
     elif scenario == "reml-variants":
         scenario_reml_variants(args.gcta, work)
+    elif scenario == "grm-manipulate":
+        scenario_grm_manipulate(args.gcta, work)
     elif scenario == "grm-merge":
         scenario_grm_merge(args.gcta, work)
     elif scenario == "grm-align":
