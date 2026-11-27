@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/LinearRegression.h"
+
 void gcta::set_ldscore_adj_flag(bool ldscore_adj){
     _ldscore_adj = ldscore_adj;
 }
@@ -170,66 +172,7 @@ void gcta::EstLD(vector<int> &smpl, double wind_size, vector< vector<string> > &
 }
 
 eigenMatrix gcta::reg(vector<double> &y, vector<double> &x, vector<double> &rst, bool table) {
-    int N = x.size();
-    if (N != y.size() || N < 1) LOGGER.e(0, "The lengths of x and y do not match.");
-
-    int i = 0;
-    double d_buf = 0.0, y_mu = 0.0, x_mu = 0.0, x_var = 0.0, y_var = 0.0, cov = 0.0;
-    for (i = 0; i < N; i++) {
-        x_mu += x[i];
-        y_mu += y[i];
-    }
-    x_mu /= (double) N;
-    y_mu /= (double) N;
-    for (i = 0; i < N; i++) {
-        d_buf = (x[i] - x_mu);
-        x_var += d_buf*d_buf;
-        d_buf = (y[i] - y_mu);
-        y_var += d_buf*d_buf;
-    }
-    x_var /= (double) (N - 1.0);
-    y_var /= (double) (N - 1.0);
-    for (i = 0; i < N; i++) cov += (x[i] - x_mu)*(y[i] - y_mu);
-    cov /= (double) (N - 1);
-    double a = 0.0, b = 0.0, sse = 0.0, a_se = 0.0, b_se = 0.0, p = 0.0, rsq = 0.0, r = 0.0;
-    if (x_var > 0.0) b = cov / x_var;
-    a = y_mu - b*x_mu;
-    for (i = 0; i < N; i++) {
-        d_buf = y[i] - a - b * x[i];
-        sse += d_buf*d_buf;
-    }
-    if (x_var > 0.0) {
-        a_se = sqrt((sse / (N - 2.0))*(1.0 / N + x_mu * x_mu / (x_var * (N - 1.0))));
-        b_se = sqrt(sse / x_var / (N - 1.0) / (N - 2.0));
-    }
-    if (x_var > 0.0 && y_var > 0.0) {
-        r = cov / sqrt(y_var * x_var);
-        rsq = r*r;
-    }
-    double t = 0.0;
-    if (b_se > 0.0) t = fabs(b / b_se);
-    p = StatFunc::t_prob(N - 2.0, t, true);
-    rst.clear();
-    rst.push_back(b);
-    rst.push_back(b_se);
-    rst.push_back(p);
-    rst.push_back(rsq);
-    rst.push_back(r);
-
-    eigenMatrix reg_sum(3, 3);
-    if (table) {
-        reg_sum(2, 0) = rsq;
-        reg_sum(1, 0) = b;
-        reg_sum(1, 1) = b_se;
-        reg_sum(1, 2) = p;
-        if (a_se > 0.0) t = fabs(a / a_se);
-        p = StatFunc::t_prob(N - 2.0, t, true);
-        reg_sum(0, 0) = a;
-        reg_sum(0, 1) = a_se;
-        reg_sum(0, 2) = p;
-        return (reg_sum);
-    }
-    return (reg_sum);
+    return LinearRegression::fit(y, x, rst, table);
 }
 
 void gcta::rm_cor_snp(int m, int start, float *rsq, double rsq_cutoff, vector<int> &rm_snp_ID1)
