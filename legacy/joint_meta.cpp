@@ -550,46 +550,16 @@ bool gcta::init_B(const vector<int> &indx)
         LOGGER.e(0, "slct size is zero will cause Eigen Matrix of"
             "Vector operation error.");
     }
-    int i = 0, j = 0, k = 0, n = _keep.size();
-    double d_buf = 0.0;
-    eigenVector diagB(indx.size());
-    _B.resize(indx.size(), indx.size());
-    _B_N.resize(indx.size(), indx.size());
-    _D_N.resize(indx.size());
-    eigenVector x_i(_keep.size()), x_j(_keep.size());
-    for (i = 0; i < indx.size(); i++) {
-        _D_N[i] = _MSX[indx[i]] * _Nd[indx[i]];
-        _B.startVec(i);
-        _B_N.startVec(i);
-        _B.insertBack(i, i) = _MSX_B[indx[i]];
-        _B_N.insertBack(i, i) = _D_N[i];
-        diagB[i] = _MSX_B[indx[i]];
-        makex_eigenVector(indx[i], x_i, false, true);
-        for (j = i + 1; j < indx.size(); j++) {
-            if (_jma_actual_geno || (_chr[_include[indx[i]]] == _chr[_include[indx[j]]] && abs(_bp[_include[indx[i]]] - _bp[_include[indx[j]]]) < _jma_wind_size)) {
-                makex_eigenVector(indx[j], x_j, false, true);
-                d_buf = x_i.dot(x_j) / (double)n;
-                _B.insertBack(j, i) = d_buf;
-                _B_N.insertBack(j, i) = d_buf * min(_Nd[indx[i]], _Nd[indx[j]]) * sqrt(_MSX[indx[i]] * _MSX[indx[j]] / (_MSX_B[indx[i]] * _MSX_B[indx[j]]));
-            }
-        }
-    }
-    _B.finalize();
-    _B_N.finalize();
-
-    SimplicialLDLT<eigenSparseMat> ldlt_B(_B);
-
-    if (ldlt_B.vectorD().minCoeff() < 0 || sqrt(ldlt_B.vectorD().maxCoeff() / ldlt_B.vectorD().minCoeff()) > 30) return false;
-
-    _B_i.resize(indx.size(), indx.size());
-    _B_i.setIdentity();
-    _B_i = ldlt_B.solve(_B_i).eval();
-    if ((1 - eigenVector::Constant(indx.size(), 1).array() / (diagB.array() * _B_i.diagonal().array())).maxCoeff() > _jma_collinear) return false;
-    SimplicialLDLT<eigenSparseMat> ldlt_B_N(_B_N);
-    _B_N_i.resize(indx.size(), indx.size());
-    _B_N_i.setIdentity();
-    _B_N_i = ldlt_B_N.solve(_B_N_i).eval();
-    return true;
+    eigenVector x(_keep.size());
+    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &x](int index) {
+        makex_eigenVector(index, x, false, true);
+        return x;
+    };
+    COJO::SparseInput<eigenVector::Scalar> input{
+        _Nd, _MSX, _MSX_B, _include, _chr, _bp, static_cast<int>(_keep.size()),
+        _jma_wind_size, _jma_actual_geno, _jma_collinear, reader,
+    };
+    return COJO::initializeB(input, indx, _B, _B_N, _B_i, _B_N_i, _D_N);
 }
 
 void gcta::init_Z(const vector<int> &indx)
@@ -599,26 +569,16 @@ void gcta::init_Z(const vector<int> &indx)
                  "slct size is zero will cause Eigen Matrix of Vector "
                  "operation error.");
     }
-    int i = 0, j = 0, n = _keep.size();
-    double d_buf = 0.0;
-    _Z.resize(indx.size(), _include.size());
-    _Z_N.resize(indx.size(), _include.size());
-    eigenVector x_i(_keep.size()), x_j(_keep.size());
-    for (j = 0; j < _include.size(); j++) {
-        _Z.startVec(j);
-        _Z_N.startVec(j);
-        makex_eigenVector(j, x_j, false, true);
-        for (i = 0; i < indx.size(); i++) {
-            if (_jma_actual_geno || (indx[i] != j && _chr[_include[indx[i]]] == _chr[_include[j]] && abs(_bp[_include[indx[i]]] - _bp[_include[j]]) < _jma_wind_size)) {
-                makex_eigenVector(indx[i], x_i, false, true);
-                d_buf = x_j.dot(x_i) / (double)n;
-                _Z.insertBack(i, j) = d_buf;
-                _Z_N.insertBack(i, j) = d_buf * min(_Nd[indx[i]], _Nd[j]) * sqrt(_MSX[indx[i]] * _MSX[j] / (_MSX_B[indx[i]] * _MSX_B[j])); // added by Jian Yang 18/12/2013
-            }
-        }
-    }
-    _Z.finalize();
-    _Z_N.finalize();
+    eigenVector x(_keep.size());
+    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &x](int index) {
+        makex_eigenVector(index, x, false, true);
+        return x;
+    };
+    COJO::SparseInput<eigenVector::Scalar> input{
+        _Nd, _MSX, _MSX_B, _include, _chr, _bp, static_cast<int>(_keep.size()),
+        _jma_wind_size, _jma_actual_geno, _jma_collinear, reader,
+    };
+    COJO::initializeZ(input, indx, _Z, _Z_N);
 }
 
 bool gcta::insert_B_and_Z(const vector<int> &indx, int insert_indx)

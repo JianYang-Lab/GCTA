@@ -39,6 +39,33 @@ namespace COJO {
     };
 
     template<typename Scalar>
+    using GenotypeReader = std::function<Vector<Scalar>(int)>;
+
+    template<typename Scalar>
+    struct SparseInput {
+        const Vector<Scalar> &Nd;
+        const Vector<Scalar> &MSX;
+        const Vector<Scalar> &MSX_B;
+        const std::vector<int> &include;
+        const std::vector<int> &chromosomes;
+        const std::vector<int> &positions;
+        int sampleCount;
+        int windowSize;
+        bool actualGenotypes;
+        double collinear;
+        const GenotypeReader<Scalar> &readGenotype;
+    };
+
+    template<typename Scalar>
+    bool initializeB(const SparseInput<Scalar> &input, const std::vector<int> &indices,
+                     Sparse<Scalar> &B, Sparse<Scalar> &B_N, Sparse<Scalar> &B_i,
+                     Sparse<Scalar> &B_N_i, Vector<Scalar> &D_N);
+
+    template<typename Scalar>
+    void initializeZ(const SparseInput<Scalar> &input, const std::vector<int> &indices,
+                     Sparse<Scalar> &Z, Sparse<Scalar> &Z_N);
+
+    template<typename Scalar>
     Matrix<Scalar> ldCorrelation(const Sparse<Scalar> &B, const Vector<Scalar> &MSX_B,
                                  const std::vector<int> &indices);
 
@@ -55,6 +82,14 @@ namespace COJO {
                      const std::vector<int> &remaining, Vector<Scalar> &effects,
                      Vector<Scalar> &standardErrors, Vector<Scalar> &pvalues);
 
+    extern template bool initializeB<float>(const SparseInput<float> &, const std::vector<int> &,
+        Sparse<float> &, Sparse<float> &, Sparse<float> &, Sparse<float> &, Vector<float> &);
+    extern template bool initializeB<double>(const SparseInput<double> &, const std::vector<int> &,
+        Sparse<double> &, Sparse<double> &, Sparse<double> &, Sparse<double> &, Vector<double> &);
+    extern template void initializeZ<float>(const SparseInput<float> &, const std::vector<int> &,
+        Sparse<float> &, Sparse<float> &);
+    extern template void initializeZ<double>(const SparseInput<double> &, const std::vector<int> &,
+        Sparse<double> &, Sparse<double> &);
     extern template Matrix<float> ldCorrelation<float>(const Sparse<float> &, const Vector<float> &,
         const std::vector<int> &);
     extern template Matrix<double> ldCorrelation<double>(const Sparse<double> &, const Vector<double> &,

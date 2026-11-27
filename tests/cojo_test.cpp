@@ -21,6 +21,239 @@ bool close(double actual, double expected, double tolerance = 2e-5) {
 }
 
 template<typename Scalar>
+bool matches(const COJO::Sparse<Scalar> &matrix, const COJO::Matrix<Scalar> &expected, bool lower) {
+    if(matrix.rows() != expected.rows() || matrix.cols() != expected.cols()) return false;
+    for(int j = 0; j < static_cast<int>(expected.cols()); j++) {
+        for(int i = 0; i < static_cast<int>(expected.rows()); i++) {
+            if(lower && i < j) continue;
+            if(!close(matrix.coeff(i, j), expected(i, j))) return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
+struct SparseFixture {
+    COJO::Vector<Scalar> Nd, MSX, MSX_B;
+    std::vector<int> include, chromosomes, positions;
+    std::vector<COJO::Vector<Scalar>> genotypes;
+    std::vector<int> reads;
+    COJO::GenotypeReader<Scalar> reader;
+
+    SparseFixture() :
+        Nd(8), MSX(8), MSX_B(8),
+        include{2, 4, 6, 1, 3, 5, 0, 7},
+        chromosomes{3, 2, 1, 1, 1, 1, 1, 1},
+        positions{500, 1200, 1000, 2500, 1500, 3000, 2000, 5000},
+        genotypes(8, COJO::Vector<Scalar>(4)),
+        reader([this](int index) {
+            reads.push_back(index);
+            return genotypes[index];
+        }) {
+        Nd << 100.0, 200.0, 150.0, 300.0, 50.0, 250.0, 400.0, 120.0;
+        MSX << 2.0, 0.5, 3.0, 1.5, 1.0, 2.5, 0.75, 4.0;
+        MSX_B << 1.0, 2.0, 1.5, 1.0, 2.0, 1.0, 3.0, 2.5;
+        genotypes[0] << 1.0, -1.0, 1.0, -1.0;
+        genotypes[1] << 1.0, 1.0, 1.0, -1.0;
+        genotypes[2] << -1.0, -1.0, 1.0, 1.0;
+        genotypes[3] << 1.0, 1.0, 1.0, 1.0;
+        genotypes[4] << 0.0, 1.0, -1.0, 0.0;
+        genotypes[5] << 1.0, 0.0, 0.0, -1.0;
+        genotypes[6] << 2.0, -2.0, 1.0, -1.0;
+        genotypes[7] << -1.0, 2.0, -1.0, 2.0;
+    }
+};
+
+template<typename Scalar>
+bool testInitializeB() {
+    SparseFixture<Scalar> fixture;
+    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i;
+    COJO::Vector<Scalar> D_N;
+    const COJO::SparseInput<Scalar> input{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, false, 0.9, fixture.reader,
+    };
+    if(!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, B, B_N, B_i, B_N_i, D_N),
+              "COJO B initialization failed")) return false;
+    if(!check(fixture.reads == std::vector<int>{0, 1, 1, 2, 2, 4, 3, 4},
+              "COJO B reader calls differ")) return false;
+
+    COJO::Matrix<Scalar> expectedB = COJO::Matrix<Scalar>::Zero(5, 5);
+    expectedB(0, 0) = 1.0;
+    expectedB(1, 1) = 2.0;
+    expectedB(2, 2) = 1.5;
+    expectedB(3, 3) = 1.0;
+    expectedB(4, 4) = 2.0;
+    expectedB(1, 0) = expectedB(0, 1) = 0.5;
+    expectedB(2, 1) = expectedB(1, 2) = -0.5;
+    expectedB(4, 2) = expectedB(2, 4) = -0.5;
+
+    COJO::Matrix<Scalar> expectedB_N = COJO::Matrix<Scalar>::Zero(5, 5);
+    expectedB_N(0, 0) = 200.0;
+    expectedB_N(1, 1) = 100.0;
+    expectedB_N(2, 2) = 450.0;
+    expectedB_N(3, 3) = 450.0;
+    expectedB_N(4, 4) = 50.0;
+    expectedB_N(1, 0) = expectedB_N(0, 1) = 50.0 * std::sqrt(0.5);
+    expectedB_N(2, 1) = expectedB_N(1, 2) = -75.0 * std::sqrt(0.5);
+    expectedB_N(4, 2) = expectedB_N(2, 4) = -25.0;
+
+    const COJO::Matrix<Scalar> expectedB_i = expectedB.inverse();
+    const COJO::Matrix<Scalar> expectedB_N_i = expectedB_N.inverse();
+    if(!check(matches(B, expectedB, true), "COJO B matrix differs") ||
+       !check(matches(B_N, expectedB_N, true), "COJO B_N matrix differs") ||
+       !check(matches(B_i, expectedB_i, false), "COJO B inverse differs") ||
+       !check(matches(B_N_i, expectedB_N_i, false), "COJO B_N inverse differs")) return false;
+    for(int i = 0; i < 5; i++) {
+        if(!check(close(D_N[i], expectedB_N(i, i)), "COJO D_N differs")) return false;
+    }
+
+    fixture.reads.clear();
+    const COJO::SparseInput<Scalar> actualInput{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+    };
+    if(!check(COJO::initializeB(actualInput, {0, 1, 2, 3}, B, B_N, B_i, B_N_i, D_N),
+              "COJO actual B initialization failed")) return false;
+    if(!check(fixture.reads == std::vector<int>{0, 1, 2, 3, 1, 2, 3, 2, 3, 3},
+              "COJO actual B reader calls differ")) return false;
+
+    COJO::Matrix<Scalar> actualB = COJO::Matrix<Scalar>::Zero(4, 4);
+    actualB(0, 0) = 1.0;
+    actualB(1, 1) = 2.0;
+    actualB(2, 2) = 1.5;
+    actualB(3, 3) = 1.0;
+    actualB(1, 0) = actualB(0, 1) = 0.5;
+    actualB(2, 1) = actualB(1, 2) = -0.5;
+    actualB(3, 1) = actualB(1, 3) = 0.5;
+
+    COJO::Matrix<Scalar> actualB_N = COJO::Matrix<Scalar>::Zero(4, 4);
+    actualB_N(0, 0) = 200.0;
+    actualB_N(1, 1) = 100.0;
+    actualB_N(2, 2) = 450.0;
+    actualB_N(3, 3) = 450.0;
+    actualB_N(1, 0) = actualB_N(0, 1) = 50.0 * std::sqrt(0.5);
+    actualB_N(2, 1) = actualB_N(1, 2) = -75.0 * std::sqrt(0.5);
+    actualB_N(3, 1) = actualB_N(1, 3) = 100.0 * std::sqrt(0.375);
+
+    const COJO::Matrix<Scalar> actualB_i = actualB.inverse();
+    const COJO::Matrix<Scalar> actualB_N_i = actualB_N.inverse();
+    if(!check(matches(B, actualB, true), "COJO actual B matrix differs") ||
+       !check(matches(B_N, actualB_N, true), "COJO actual B_N matrix differs") ||
+       !check(matches(B_i, actualB_i, false), "COJO actual B inverse differs") ||
+       !check(matches(B_N_i, actualB_N_i, false), "COJO actual B_N inverse differs")) return false;
+    for(int i = 0; i < 4; i++) {
+        if(!check(close(D_N[i], actualB_N(i, i)), "COJO actual D_N differs")) return false;
+    }
+
+    COJO::Vector<Scalar> degenerateMSX_B = fixture.MSX_B;
+    degenerateMSX_B[1] = degenerateMSX_B[0];
+    std::vector<COJO::Vector<Scalar>> degenerateGenotypes(2, COJO::Vector<Scalar>(4));
+    degenerateGenotypes[0] << 1.0, -1.0, 1.0, -1.0;
+    degenerateGenotypes[1] = degenerateGenotypes[0];
+    const COJO::GenotypeReader<Scalar> degenerateReader = [&](int index) {
+        return degenerateGenotypes[index];
+    };
+    const COJO::SparseInput<Scalar> degenerateInput{
+        fixture.Nd, fixture.MSX, degenerateMSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, false, 0.9, degenerateReader,
+    };
+    if(!check(!COJO::initializeB(degenerateInput, {0, 1}, B, B_N, B_i, B_N_i, D_N),
+              "COJO duplicate B was accepted")) return false;
+    degenerateGenotypes[1] << 1.0, -1.0, 1.0, -0.9;
+    if(!check(!COJO::initializeB(degenerateInput, {0, 1}, B, B_N, B_i, B_N_i, D_N),
+              "COJO collinear B was accepted")) return false;
+
+    fixture.reads.clear();
+    if(!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, B, B_N, B_i, B_N_i, D_N),
+              "COJO B reinitialization failed")) return false;
+    return check(fixture.reads == std::vector<int>{0, 1, 1, 2, 2, 4, 3, 4},
+                 "COJO B repeated reader calls differ") &&
+        check(matches(B, expectedB, true), "COJO repeated B matrix differs") &&
+        check(matches(B_N, expectedB_N, true), "COJO repeated B_N matrix differs") &&
+        check(matches(B_i, expectedB_i, false), "COJO repeated B inverse differs") &&
+        check(matches(B_N_i, expectedB_N_i, false), "COJO repeated B_N inverse differs");
+}
+
+template<typename Scalar>
+bool testInitializeZ() {
+    SparseFixture<Scalar> fixture;
+    COJO::Sparse<Scalar> Z, Z_N;
+    const COJO::SparseInput<Scalar> input{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, false, 0.9, fixture.reader,
+    };
+    COJO::initializeZ(input, {0, 1, 2, 3}, Z, Z_N);
+    if(!check(fixture.reads == std::vector<int>{0, 1, 1, 0, 2, 2, 1, 3, 4, 2, 5, 6, 7},
+              "COJO Z reader calls differ")) return false;
+
+    COJO::Matrix<Scalar> expectedZ = COJO::Matrix<Scalar>::Zero(4, 8);
+    expectedZ(1, 0) = 0.5;
+    expectedZ(0, 1) = 0.5;
+    expectedZ(2, 1) = -0.5;
+    expectedZ(1, 2) = -0.5;
+    expectedZ(2, 4) = -0.5;
+
+    COJO::Matrix<Scalar> expectedZ_N = COJO::Matrix<Scalar>::Zero(4, 8);
+    expectedZ_N(1, 0) = 50.0 * std::sqrt(0.5);
+    expectedZ_N(0, 1) = 50.0 * std::sqrt(0.5);
+    expectedZ_N(2, 1) = -75.0 * std::sqrt(0.5);
+    expectedZ_N(1, 2) = -75.0 * std::sqrt(0.5);
+    expectedZ_N(2, 4) = -25.0;
+
+    if(!check(matches(Z, expectedZ, false), "COJO Z matrix differs") ||
+       !check(matches(Z_N, expectedZ_N, false), "COJO Z_N matrix differs")) return false;
+
+    fixture.reads.clear();
+    const COJO::SparseInput<Scalar> actualInput{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+    };
+    COJO::initializeZ(actualInput, {0, 1, 2, 3}, Z, Z_N);
+    std::vector<int> expectedReads;
+    for(int j = 0; j < 8; j++) {
+        expectedReads.push_back(j);
+        expectedReads.push_back(0);
+        expectedReads.push_back(1);
+        expectedReads.push_back(2);
+        expectedReads.push_back(3);
+    }
+    if(!check(fixture.reads == expectedReads, "COJO actual Z reader calls differ")) return false;
+
+    COJO::Matrix<Scalar> actualZ = COJO::Matrix<Scalar>::Zero(4, 8);
+    actualZ(0, 0) = 1.0;
+    actualZ(0, 1) = 0.5;
+    actualZ(0, 4) = -0.5;
+    actualZ(0, 5) = 0.5;
+    actualZ(0, 6) = 1.5;
+    actualZ(0, 7) = -1.5;
+    actualZ(1, 0) = 0.5;
+    actualZ(1, 1) = 1.0;
+    actualZ(1, 2) = -0.5;
+    actualZ(1, 3) = 0.5;
+    actualZ(1, 5) = 0.5;
+    actualZ(1, 6) = 0.5;
+    actualZ(1, 7) = -0.5;
+    actualZ(2, 1) = -0.5;
+    actualZ(2, 2) = 1.0;
+    actualZ(2, 4) = -0.5;
+    actualZ(2, 5) = -0.5;
+    actualZ(3, 1) = 0.5;
+    actualZ(3, 3) = 1.0;
+    actualZ(3, 7) = 0.5;
+
+    COJO::Matrix<Scalar> actualZ_N = actualZ;
+    for(int i = 0; i < 4; i++) {
+        for(int j = 0; j < 8; j++) {
+            actualZ_N(i, j) = actualZ(i, j) * std::min(fixture.Nd[i], fixture.Nd[j]) *
+                std::sqrt(fixture.MSX[i] * fixture.MSX[j] / (fixture.MSX_B[i] * fixture.MSX_B[j]));
+        }
+    }
+    return check(matches(Z, actualZ, false), "COJO actual Z matrix differs") &&
+        check(matches(Z_N, actualZ_N, false), "COJO actual Z_N matrix differs");
+}
+
+template<typename Scalar>
 COJO::Sparse<Scalar> identity(int size) {
     COJO::Sparse<Scalar> matrix(size, size);
     matrix.setIdentity();
@@ -105,5 +338,7 @@ bool testPrecision() {
 }
 
 int main() {
-    return testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() ? 0 : 1;
+    return testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
+        testInitializeB<float>() && testInitializeB<double>() &&
+        testInitializeZ<float>() && testInitializeZ<double>() ? 0 : 1;
 }

@@ -8,10 +8,90 @@
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
+#include <Eigen/SparseCholesky>
 #include <Eigen/SparseCore>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
+
+template<typename Scalar>
+bool COJO::initializeB(const SparseInput<Scalar> &input, const std::vector<int> &indices,
+                       Sparse<Scalar> &B, Sparse<Scalar> &B_N, Sparse<Scalar> &B_i,
+                       Sparse<Scalar> &B_N_i, Vector<Scalar> &D_N) {
+    const int n = input.sampleCount;
+    double d_buf = 0.0;
+    Vector<Scalar> diagB(indices.size());
+    B.resize(indices.size(), indices.size());
+    B_N.resize(indices.size(), indices.size());
+    D_N.resize(indices.size());
+    for(int i = 0; i < static_cast<int>(indices.size()); i++) {
+        D_N[i] = input.MSX[indices[i]] * input.Nd[indices[i]];
+        B.startVec(i);
+        B_N.startVec(i);
+        B.insertBack(i, i) = input.MSX_B[indices[i]];
+        B_N.insertBack(i, i) = D_N[i];
+        diagB[i] = input.MSX_B[indices[i]];
+        const Vector<Scalar> x_i = input.readGenotype(indices[i]);
+        for(int j = i + 1; j < static_cast<int>(indices.size()); j++) {
+            if(input.actualGenotypes ||
+               (input.chromosomes[input.include[indices[i]]] == input.chromosomes[input.include[indices[j]]] &&
+                std::abs(input.positions[input.include[indices[i]]] - input.positions[input.include[indices[j]]]) < input.windowSize)) {
+                const Vector<Scalar> x_j = input.readGenotype(indices[j]);
+                d_buf = x_i.dot(x_j) / static_cast<double>(n);
+                B.insertBack(j, i) = d_buf;
+                B_N.insertBack(j, i) = d_buf * std::min(input.Nd[indices[i]], input.Nd[indices[j]]) *
+                    std::sqrt(input.MSX[indices[i]] * input.MSX[indices[j]] /
+                              (input.MSX_B[indices[i]] * input.MSX_B[indices[j]]));
+            }
+        }
+    }
+    B.finalize();
+    B_N.finalize();
+
+    Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B(B);
+    if(ldlt_B.vectorD().minCoeff() < 0 ||
+       std::sqrt(ldlt_B.vectorD().maxCoeff() / ldlt_B.vectorD().minCoeff()) > 30) return false;
+    B_i.resize(indices.size(), indices.size());
+    B_i.setIdentity();
+    B_i = ldlt_B.solve(B_i).eval();
+    if((1 - Vector<Scalar>::Constant(indices.size(), 1).array() /
+        (diagB.array() * B_i.diagonal().array())).maxCoeff() > input.collinear) return false;
+    Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B_N(B_N);
+    B_N_i.resize(indices.size(), indices.size());
+    B_N_i.setIdentity();
+    B_N_i = ldlt_B_N.solve(B_N_i).eval();
+    return true;
+}
+
+template<typename Scalar>
+void COJO::initializeZ(const SparseInput<Scalar> &input, const std::vector<int> &indices,
+                       Sparse<Scalar> &Z, Sparse<Scalar> &Z_N) {
+    const int n = input.sampleCount;
+    double d_buf = 0.0;
+    Z.resize(indices.size(), input.include.size());
+    Z_N.resize(indices.size(), input.include.size());
+    for(int j = 0; j < static_cast<int>(input.include.size()); j++) {
+        Z.startVec(j);
+        Z_N.startVec(j);
+        const Vector<Scalar> x_j = input.readGenotype(j);
+        for(int i = 0; i < static_cast<int>(indices.size()); i++) {
+            if(input.actualGenotypes ||
+               (indices[i] != j &&
+                input.chromosomes[input.include[indices[i]]] == input.chromosomes[input.include[j]] &&
+                std::abs(input.positions[input.include[indices[i]]] - input.positions[input.include[j]]) < input.windowSize)) {
+                const Vector<Scalar> x_i = input.readGenotype(indices[i]);
+                d_buf = x_j.dot(x_i) / static_cast<double>(n);
+                Z.insertBack(i, j) = d_buf;
+                Z_N.insertBack(i, j) = d_buf * std::min(input.Nd[indices[i]], input.Nd[j]) *
+                    std::sqrt(input.MSX[indices[i]] * input.MSX[j] /
+                              (input.MSX_B[indices[i]] * input.MSX_B[j]));
+            }
+        }
+    }
+    Z.finalize();
+    Z_N.finalize();
+}
 
 template<typename Scalar>
 COJO::Matrix<Scalar> COJO::ldCorrelation(const Sparse<Scalar> &B, const Vector<Scalar> &MSX_B,
@@ -136,6 +216,14 @@ void COJO::conditional(const Input<Scalar> &input, const std::vector<int> &selec
     }
 }
 
+template bool COJO::initializeB<float>(const SparseInput<float> &, const std::vector<int> &,
+    Sparse<float> &, Sparse<float> &, Sparse<float> &, Sparse<float> &, Vector<float> &);
+template bool COJO::initializeB<double>(const SparseInput<double> &, const std::vector<int> &,
+    Sparse<double> &, Sparse<double> &, Sparse<double> &, Sparse<double> &, Vector<double> &);
+template void COJO::initializeZ<float>(const SparseInput<float> &, const std::vector<int> &,
+    Sparse<float> &, Sparse<float> &);
+template void COJO::initializeZ<double>(const SparseInput<double> &, const std::vector<int> &,
+    Sparse<double> &, Sparse<double> &);
 template COJO::Matrix<float> COJO::ldCorrelation<float>(const Sparse<float> &, const Vector<float> &,
     const std::vector<int> &);
 template COJO::Matrix<double> COJO::ldCorrelation<double>(const Sparse<double> &, const Vector<double> &,
