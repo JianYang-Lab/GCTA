@@ -30,6 +30,41 @@ double logGamma(double xx) {
     return -tmp + std::log(2.5066282746310005 * ser / x);
 }
 
+double betaContinuedFraction(double a, double b, double x) {
+    const int MAXIT = 300;
+    const double Eps = 1.0e-08;
+    const double FPMIN = std::numeric_limits<double>::min() / std::numeric_limits<double>::epsilon();
+    const double qab = a + b;
+    const double qap = a + 1.0;
+    const double qam = a - 1.0;
+    double c = 1.0;
+    double d = 1.0 - qab * x / qap;
+    if(CommFunc::Abs(d) < FPMIN) d = FPMIN;
+    d = 1.0 / d;
+    double h = d;
+
+    for(int m = 1; m <= MAXIT; m++) {
+        const int m2 = 2 * m;
+        double aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+        d = 1.0 + aa * d;
+        if(CommFunc::Abs(d) < FPMIN) d = FPMIN;
+        c = 1.0 + aa / c;
+        if(CommFunc::Abs(c) < FPMIN) c = FPMIN;
+        d = 1.0 / d;
+        h *= d * c;
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+        d = 1.0 + aa * d;
+        if(CommFunc::Abs(d) < FPMIN) d = FPMIN;
+        c = 1.0 + aa / c;
+        if(CommFunc::Abs(c) < FPMIN) c = FPMIN;
+        d = 1.0 / d;
+        const double del = d * c;
+        h *= del;
+        if(CommFunc::Abs(del - 1.0) <= Eps) break;
+    }
+    return h;
+}
+
 void gammaSeries(double &gamser, const double a, const double x, double &gln) {
     const int ITMAX = 500;
     const double Eps = 1.0e-08;
@@ -230,6 +265,23 @@ double momentUpper(double x, const Eigen::VectorXd &lambda) {
 }
 
 namespace Distributions {
+
+double incompleteBeta(double a, double b, double x) {
+    if(x < 0.0 || x > 1.0) LOGGER.e(0, "bad x in routine betai!");
+
+    double bt = 0.0;
+    if(x != 0.0 && x != 1.0) {
+        bt = std::exp(logGamma(a + b) - logGamma(a) - logGamma(b) +
+            a * std::log(x) + b * std::log(1.0 - x));
+    }
+    if(x < (a + 1.0) / (a + b + 2.0)) return bt * betaContinuedFraction(a, b, x) / a;
+    return 1.0 - bt * betaContinuedFraction(b, a, 1.0 - x) / b;
+}
+
+double studentT(double df, double tValue, bool twoTail) {
+    const double p = incompleteBeta(df * 0.5, 0.5, df / (df + tValue * tValue));
+    return twoTail ? p : p * 0.5;
+}
 
 double chiSquareUpper(double df, double chiSquare) {
     return 1 - gammaP(df * 0.5, chiSquare * 0.5);

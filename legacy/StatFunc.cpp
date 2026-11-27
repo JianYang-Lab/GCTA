@@ -21,27 +21,15 @@
 ////////// P-value Calculatiion Functions Start ////////////////
 
 double StatFunc::t_prob(double df, double t_value, bool two_tail) {
-    double p = StatFunc::betai(df * 0.5, 0.5, df / (df + (t_value * t_value)));
-
-    if (two_tail) return p;
-
-    return p * 0.5;
+    return Distributions::studentT(df, t_value, two_tail);
 }
 
 double StatFunc::F_prob(double df_1, double df_2, double F_value) {
-    return StatFunc::betai(df_2 * 0.5, df_1 * 0.5, df_2 / (df_2 + df_1 * F_value));
+    return Distributions::incompleteBeta(df_2 * 0.5, df_1 * 0.5, df_2 / (df_2 + df_1 * F_value));
 }
 
 double StatFunc::betai(double a, double b, double x) {
-    double bt;
-
-    if (x < 0.0 || x > 1.0) LOGGER.e(0, "bad x in routine betai!");
-
-    if (x == 0.0 || x == 1.0) bt = 0.0;
-    else bt = exp(gammln(a + b) - gammln(a) - gammln(b) + a * log(x) + b * log(1.0 - x));
-
-    if (x < (a + 1.0) / (a + b + 2.0)) return bt * betacf(a, b, x) / a;
-    else return 1.0 - bt * betacf(b, a, 1.0 - x) / b;
+    return Distributions::incompleteBeta(a, b, x);
 }
 
 double StatFunc::gammln(double xx) {
