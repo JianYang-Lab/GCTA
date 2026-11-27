@@ -18,6 +18,8 @@
 
 #include <cstdio>
 
+#include "data/io/RawIllumina.h"
+
 #include "infra/Logger.h"
 
 #include "gcta.h"
@@ -1105,7 +1107,7 @@ void option(int option_num, char* option_str[])
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
     if (!RG_fname_file.empty()) {
         if (RG_summary_file.empty()) LOGGER.e(0, "please input the summary information for the raw data files by the option --raw-summary.");
-        pter_gcta->read_IRG_fnames(RG_summary_file, RG_fname_file, GC_cutoff);
+        RawIllumina::convert(RG_summary_file, RG_fname_file, GC_cutoff, out);
     } 
     else if (bfile_flag) {
         if (hapmap_genet_dst) pter_gcta->genet_dst(bfile, hapmap_genet_dst_file);
