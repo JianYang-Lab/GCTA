@@ -1012,6 +1012,29 @@ def assert_jma(output, statistics, expected_ids, markers):
             assert_close(float(ld_rows[row + 1][column + 1]), expected, "JMA LD matrix")
 
 
+def write_strong_summary(path, markers):
+    # GCTA recomputes p from b/se, so the output p_GC is chi-square(25), not 1e-6.
+    statistics = [
+        {
+            "freq": sum(marker) / (2.0 * len(marker)),
+            "beta": 1.0,
+            "se": 0.2,
+            "p": normal_pvalue(5.0),
+        }
+        for marker in markers
+    ]
+    path.write_text(
+        "SNP A1 A2 freq b se p N\n"
+        + "".join(
+            f"rs{index} A G {stat['freq']:.17g} {stat['beta']:.17g} "
+            f"{stat['se']:.17g} 1e-6 {len(marker)}\n"
+            for index, (marker, stat) in enumerate(zip(markers, statistics))
+        ),
+        encoding="utf-8",
+    )
+    return statistics
+
+
 def scenario_cojo_select(gcta, work):
     prefix, markers, meta, statistics = make_summary_fixture(work)
     variants = (
@@ -1036,6 +1059,56 @@ def scenario_cojo_select(gcta, work):
             outputs.append(output)
         # The legacy conditional output has uninitialized padding fields after selection.
         compare_suffixes(outputs[0], outputs[1], (".jma.cojo", ".ldr.cojo"))
+
+    strong = Path(work) / "strong.ma"
+    strong_statistics = write_strong_summary(strong, markers)
+    insert_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "insert_heavy" / f"threads_{threads}",
+            "cojo",
+            ["--bfile", prefix, "--cojo-file", strong, "--cojo-top-SNPs", 4, "--cojo-collinear", 0.9,
+             "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-gc", 1],
+            threads,
+            "threshold p-value has been set to 0.5",
+        )
+        assert_jma(output, strong_statistics, ["rs0", "rs1", "rs5", "rs9"], markers)
+        insert_outputs.append(output)
+    compare_suffixes(insert_outputs[0], insert_outputs[1], (".jma.cojo", ".ldr.cojo"))
+
+    # rs1 is an exact duplicate of rs0, but the conditional collinearity guard
+    # marks it with pC = 2.0, so it is skipped before insert_B_and_Z is reached.
+    # Inserting rs3 into the selected rs0/rs2 pair pushes rs0 over the
+    # collinearity cutoff, so insert_B_and_Z rejects it and slct_entry retries
+    # the next candidate, rs4.
+    collinear_markers = [
+        [int(value) for value in "120010200202100220221002021211020202011020220202"],
+        [int(value) for value in "120010200202100220221002021211020202011020220202"],
+        [int(value) for value in "102212022011222102001220101011202020212202002120"],
+        [int(value) for value in "112211022020012002211220221011102020200202002021"],
+        [int(value) for value in "212020120222121012100211121220201112210120220222"],
+    ]
+    collinear_prefix = Path(work) / "input" / "collinear"
+    write_plink(collinear_prefix, collinear_markers)
+    collinear_summary = Path(work) / "collinear.ma"
+    collinear_statistics = write_strong_summary(collinear_summary, collinear_markers)
+    collinear_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "collinear_retry" / f"threads_{threads}",
+            "cojo",
+            ["--bfile", collinear_prefix, "--cojo-file", collinear_summary, "--cojo-top-SNPs", 3,
+             "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-gc", 1],
+            threads,
+            "Performing stepwise model selection",
+        )
+        assert_jma(output, collinear_statistics, ["rs0", "rs2", "rs4"], collinear_markers)
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "1 SNPs filtered by collinearity test" in log
+        collinear_outputs.append(output)
+    compare_suffixes(collinear_outputs[0], collinear_outputs[1], (".jma.cojo", ".ldr.cojo"))
 
 
 def expected_conditional(markers, statistics, given_indices, positions=None, window_size=None):
