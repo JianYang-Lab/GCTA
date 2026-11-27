@@ -14,6 +14,7 @@
 
 #include "analysis/GRMAlignment.h"
 #include "analysis/GRMBuilder.h"
+#include "analysis/GRMManipulation.h"
 #include "analysis/GRMMerge.h"
 #include "analysis/GRMPruning.h"
 #include "analysis/PCA.h"
@@ -131,105 +132,21 @@ void gcta::read_grm(string grm_file, vector<string> &grm_id, bool out_id_log, bo
 
 void gcta::rm_cor_indi(double grm_cutoff) {
     LOGGER << "Pruning the GRM with a cutoff of " << grm_cutoff << " ..." << endl;
-
-    int i = 0, j = 0, i_buf = 0;
-
-    // identify the positions where you see a value > than the threshold
-    vector<int> rm_grm_ID1, rm_grm_ID2;
-    for (i = 0; i < _keep.size(); i++) {
-        for (j = 0; j < i; j++) {
-            if (_grm(_keep[i], _keep[j]) > grm_cutoff) {
-                rm_grm_ID1.push_back(_keep[i]);
-                rm_grm_ID2.push_back(_keep[j]);
-            }
-        }
-    }
-
-    // count the number of appearance of each "position" in the vector, which involves a few steps
-    vector<int> rm_uni_ID(rm_grm_ID1);
-    rm_uni_ID.insert(rm_uni_ID.end(), rm_grm_ID2.begin(), rm_grm_ID2.end());
-    stable_sort(rm_uni_ID.begin(), rm_uni_ID.end());
-    rm_uni_ID.erase(unique(rm_uni_ID.begin(), rm_uni_ID.end()), rm_uni_ID.end());
-    map<int, int> rm_uni_ID_count;
-    for (i = 0; i < rm_uni_ID.size(); i++) {
-        i_buf = count(rm_grm_ID1.begin(), rm_grm_ID1.end(), rm_uni_ID[i]) + count(rm_grm_ID2.begin(), rm_grm_ID2.end(), rm_uni_ID[i]);
-        rm_uni_ID_count.insert(pair<int, int>(rm_uni_ID[i], i_buf));
-    }
-
-    // swapping
-    map<int, int>::iterator iter1, iter2;
-    for (i = 0; i < rm_grm_ID1.size(); i++) {
-        iter1 = rm_uni_ID_count.find(rm_grm_ID1[i]);
-        iter2 = rm_uni_ID_count.find(rm_grm_ID2[i]);
-        if (iter1->second < iter2->second) {
-            i_buf = rm_grm_ID1[i];
-            rm_grm_ID1[i] = rm_grm_ID2[i];
-            rm_grm_ID2[i] = i_buf;
-        }
-    }
-    
-    stable_sort(rm_grm_ID1.begin(), rm_grm_ID1.end());
-    rm_grm_ID1.erase(unique(rm_grm_ID1.begin(), rm_grm_ID1.end()), rm_grm_ID1.end());
-    vector<string> removed_ID;
-    for (i = 0; i < rm_grm_ID1.size(); i++) removed_ID.push_back(_fid[rm_grm_ID1[i]] + ":" + _pid[rm_grm_ID1[i]]);
-
-    // update _keep and _id_map
+    vector<string> removed_ID = GRMManipulation::correlatedSamples(_grm, _keep, _fid, _pid, grm_cutoff);
     update_id_map_rm(removed_ID, _id_map, _keep);
-
     LOGGER << "After pruning the GRM, there are " << _keep.size() << " individuals (" << removed_ID.size() << " individuals removed)." << endl;
 }
 
 void gcta::adj_grm(double adj_grm_fac) {
     LOGGER << "Adjusting the GRM for sampling errors ..." << endl;
-    int i = 0, j = 0, n = _keep.size();
-    double off_mean = 0.0, diag_mean = 0.0, off_var = 0.0, diag_var = 0.0, d_buf = 0.0;
-    for (i = 0; i < n; i++) {
-        diag_mean += _grm(_keep[i], _keep[i]);
-        for (j = 0; j < i; j++) off_mean += _grm(_keep[i], _keep[j]);
-    }
-    diag_mean /= n;
-    off_mean /= 0.5 * n * (n - 1.0);
-    for (i = 0; i < n; i++) {
-        d_buf = _grm(_keep[i], _keep[i]) - diag_mean;
-        diag_var += d_buf*d_buf;
-        for (j = 0; j < i; j++) {
-            d_buf = _grm(_keep[i], _keep[j]) - off_mean;
-            off_var += d_buf*d_buf;
-        }
-    }
-    diag_var /= n - 1.0;
-    off_var /= 0.5 * n * (n - 1.0) - 1.0;
-    for (i = 0; i < _keep.size(); i++) {
-        d_buf = 1.0 - (adj_grm_fac + 1.0 / _grm_N(_keep[i], _keep[i])) / diag_var;
-        if (_grm(_keep[i], _keep[i]) > 0) _grm(_keep[i], _keep[i]) = 1.0 + d_buf * (_grm(_keep[i], _keep[i]) - 1.0);
-        for (j = 0; j < i; j++) {
-            if (_grm_N(_keep[i], _keep[j]) > 0) _grm(_keep[i], _keep[j]) *= 1.0 - (adj_grm_fac + 1.0 / _grm_N(_keep[i], _keep[j])) / off_var;
-        }
-    }
+    GRMManipulation::adjust(_grm, _grm_N, _keep, adj_grm_fac);
 }
 
 void gcta::dc(int dosage_compen) {
     LOGGER << "Parameterizing the GRM under the assumption of ";
     if (dosage_compen == 1) LOGGER << "full dosage compensation ..." << endl;
     else if (dosage_compen == 0) LOGGER << "no dosage compensation ..." << endl;
-
-    int i = 0, j = 0, i_buf = 0;
-    double c1 = 1.0, c2 = 1.0;
-    if (dosage_compen == 1) {
-        c1 = 2.0;
-        c2 = sqrt(2.0);
-    }// full dosage compensation
-    else if (dosage_compen == 0) {
-        c1 = 0.5;
-        c2 = sqrt(0.5);
-    } // on dosage compensation
-    for (i = 0; i < _keep.size(); i++) {
-        for (j = 0; j <= i; j++) {
-            i_buf = _sex[_keep[i]] * _sex[_keep[j]];
-            if (i_buf == 1) _grm(i, j) *= c1;
-            else if (i_buf == 2) _grm(i, j) *= c2;
-        }
-    }
+    GRMManipulation::dosageCompensate(_grm, _keep, _sex, dosage_compen);
 }
 
 void gcta::manipulate_grm(string grm_file, string keep_indi_file, string remove_indi_file, string sex_file, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool merge_grm_flag, bool dont_read_N)
