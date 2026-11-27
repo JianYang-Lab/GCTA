@@ -98,6 +98,9 @@ def validate_configuration(config, repository):
         for rule in entry.get("exclusions", []):
             if rule not in exclusion_rules:
                 raise HarnessError(f"Scenario {name} uses unknown exclusion rule {rule!r}")
+        normalization = entry.get("normalization")
+        if normalization not in (None, "eigenvector-sign"):
+            raise HarnessError(f"Scenario {name} has unsupported normalization {normalization!r}")
 
         thread_mode = entry.get("thread_mode", "paired")
         if thread_mode not in ("paired", "shared-final-output"):
@@ -268,7 +271,61 @@ def mismatch_result(relative, old, new, kind):
     }
 
 
-def compare_artifact(relative, old_path, new_path):
+def compare_eigenvectors(relative, old_path, new_path):
+    old_text = old_path.read_text(encoding="utf-8")
+    new_text = new_path.read_text(encoding="utf-8")
+    base = {
+        "artifact": relative,
+        "old_size": len(old_text.encode()),
+        "new_size": len(new_text.encode()),
+        "old_sha256": sha256(old_text.encode()),
+        "new_sha256": sha256(new_text.encode()),
+        "raw_first_difference": first_difference(old_text.encode(), new_text.encode()),
+    }
+    if old_text == new_text:
+        return {**base, "status": "exact", "kind": "bytes"}
+    old_lines = old_text.splitlines()
+    new_lines = new_text.splitlines()
+    if len(old_lines) != len(new_lines):
+        return {**base, "status": "mismatch", "kind": "eigenvector-row-count"}
+    flipped = set()
+    for line_number, (old_line, new_line) in enumerate(zip(old_lines, new_lines), start=1):
+        old_fields = old_line.split()
+        new_fields = new_line.split()
+        if len(old_fields) != len(new_fields) or len(old_fields) < 2:
+            return {**base, "status": "mismatch", "kind": "eigenvector-column-count", "line": line_number}
+        if old_fields[:2] != new_fields[:2]:
+            return {**base, "status": "mismatch", "kind": "eigenvector-id", "line": line_number}
+        for column, (old_value, new_value) in enumerate(zip(old_fields[2:], new_fields[2:]), start=1):
+            old_absolute = old_value[1:] if old_value.startswith("-") else old_value
+            new_absolute = new_value[1:] if new_value.startswith("-") else new_value
+            if old_absolute != new_absolute:
+                return {
+                    **base,
+                    "status": "mismatch",
+                    "kind": "eigenvector-numeric",
+                    "line": line_number,
+                    "column": column,
+                    "old_value": old_value,
+                    "new_value": new_value,
+                }
+            if old_value != new_value:
+                flipped.add(column)
+    return {
+        **base,
+        "status": "exact-after-sign-normalization",
+        "kind": "eigenvector-sign",
+        "normalization": {
+            "fields": "exact absolute numeric text; IDs, row/column counts and eigenvalues are not normalized",
+            "flipped_columns": sorted(flipped),
+        },
+    }
+
+
+def compare_artifact(relative, old_path, new_path, normalization=None):
+    if normalization == "eigenvector-sign" and relative.endswith(".eigenvec"):
+        return compare_eigenvectors(relative, old_path, new_path)
+
     old = old_path.read_bytes()
     new = new_path.read_bytes()
     base = {
@@ -446,12 +503,15 @@ def compare_scenario(entry, old, new, data, work, timeout, exclusion_rules, prel
             )
         thread_coverage = audit_thread_coverage(sorted(old_names), entry)
         artifacts = [
-            compare_artifact(relative, old_outputs[relative], new_outputs[relative])
+            compare_artifact(relative, old_outputs[relative], new_outputs[relative], entry.get("normalization"))
             for relative in sorted(old_names)
         ]
         mismatches = [item for item in artifacts if item["status"] == "mismatch"]
         normalizations = [
             item for item in artifacts if item["status"] == "exact-after-header-normalization"
+        ]
+        sign_normalizations = [
+            item for item in artifacts if item["status"] == "exact-after-sign-normalization"
         ]
         record.update({
             "status": "failed" if mismatches else "passed",
@@ -459,6 +519,7 @@ def compare_scenario(entry, old, new, data, work, timeout, exclusion_rules, prel
             "artifacts": artifacts,
             "artifact_count": len(artifacts),
             "gzip_header_normalizations": normalizations,
+            "sign_normalizations": sign_normalizations,
         })
         if mismatches:
             record["error"] = f"{len(mismatches)} primary artifact(s) differ"
@@ -580,10 +641,12 @@ def main():
             report["scenarios"].append(record)
             if record["status"] == "passed":
                 normalizations = len(record["gzip_header_normalizations"])
+                sign_normalizations = len(record["sign_normalizations"])
                 print(
                     f"PASS    {entry['name']}: {record['artifact_count']} artifacts, "
                     f"{record['thread_coverage']['paired_artifacts']} 1/4-thread pairs, "
-                    f"{normalizations} gzip-header normalizations",
+                    f"{normalizations} gzip-header normalizations, "
+                    f"{sign_normalizations} eigenvector-sign normalizations",
                     flush=True,
                 )
             elif record["status"] == "blocked":

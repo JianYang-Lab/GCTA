@@ -14,6 +14,7 @@
 
 #include "analysis/GRMAlignment.h"
 #include "analysis/GRMPruning.h"
+#include "analysis/PCA.h"
 
 #include "data/io/DenseGRM.h"
 
@@ -487,30 +488,7 @@ void gcta::pca(string grm_file, string keep_indi_file, string remove_indi_file, 
 {
     manipulate_grm(grm_file, keep_indi_file, remove_indi_file, "", grm_cutoff, -2.0, -2, merge_grm_flag, true);
     _grm_N.resize(0, 0);
-    int i = 0, j = 0, n = _keep.size();
-    LOGGER << "\nPerforming principal component analysis ..." << endl;
-
-    SelfAdjointEigenSolver<MatrixXd> eigensolver(_grm.cast<double>());
-    MatrixXd evec = (eigensolver.eigenvectors());
-    VectorXd eval = eigensolver.eigenvalues();
-
-    string eval_file = _out + ".eigenval";
-    ofstream o_eval(eval_file.c_str());
-    if (!o_eval) LOGGER.e(0, "cannot open the file [" + eval_file + "] to read.");
-    for (i = n - 1; i >= 0; i--) o_eval << eval(i) << endl;
-    o_eval.close();
-    LOGGER << "Eigenvalues of " << n << " individuals have been saved in [" + eval_file + "]." << endl;
-    string evec_file = _out + ".eigenvec";
-    ofstream o_evec(evec_file.c_str());
-    if (!o_evec) LOGGER.e(0, "cannot open the file [" + evec_file + "] to read.");
-    if (out_pc_num > n) out_pc_num = n;
-    for (i = 0; i < n; i++) {
-        o_evec << _fid[_keep[i]] << " " << _pid[_keep[i]];
-        for (j = n - 1; j >= (n - out_pc_num); j--) o_evec << " " << evec(i, j);
-        o_evec << endl;
-    }
-    o_evec.close();
-    LOGGER << "The first " << out_pc_num << " eigenvectors of " << n << " individuals have been saved in [" + evec_file + "]." << endl;
+    PCA::write(_grm, _fid, _pid, _keep, _out, out_pc_num);
 }
 
 void gcta::snp_pc_loading(string pc_file)

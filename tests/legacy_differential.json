@@ -10,7 +10,7 @@
     "numeric_normalization": "none",
     "text_normalization": "none",
     "sentinel_normalization": "none",
-    "pca_sign_normalization": "none",
+    "pca_sign_normalization": "only for scenarios marked eigenvector-sign: require exact IDs, columns and absolute numeric text; record raw hashes and flipped column indices",
     "cojo_padding_normalization": "none"
   },
   "exclusion_rules": {
@@ -88,24 +88,26 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
-      "name": "workflow.pca",
-      "legacy_flags": ["--make-grm", "--pca"],
+      "name": "workflow.make_grm",
+      "legacy_flags": ["--make-grm"],
       "script": "test_workflows.py",
       "scenario": "pca",
-      "invocation": "run_workflow builds a GRM with --make-grm and invokes --pca 10 at 1 and 4 threads",
+      "invocation": "run_workflow builds a GRM with --make-grm at 1 and 4 threads; PCA outputs are excluded from this ready scenario because eigenvector signs are addressed separately",
       "outputs": [
-        "single/grm.grm.bin",
-        "single/grm.grm.N.bin",
-        "single/grm.grm.id",
-        "single/pca.eigenval",
-        "single/pca.eigenvec",
-        "multi/grm.grm.bin",
-        "multi/grm.grm.N.bin",
-        "multi/grm.grm.id",
-        "multi/pca.eigenval",
-        "multi/pca.eigenvec"
+        "single/grm.grm.bin", "single/grm.grm.N.bin", "single/grm.grm.id",
+        "multi/grm.grm.bin", "multi/grm.grm.N.bin", "multi/grm.grm.id"
       ],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "workflow.pca",
+      "legacy_flags": ["--pca"],
+      "script": "test_workflows.py",
+      "scenario": "pca",
+      "invocation": "run_workflow invokes --pca 10 at 1 and 4 threads; eigenvalues compare exactly and eigenvectors compare exact absolute text with raw sign-flip evidence",
+      "outputs": ["single/pca.eigenval", "single/pca.eigenvec", "multi/pca.eigenval", "multi/pca.eigenvec"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"],
+      "normalization": "eigenvector-sign"
     },
     {
       "name": "grm.xchr",
