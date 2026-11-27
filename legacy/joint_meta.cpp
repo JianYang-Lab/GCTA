@@ -15,6 +15,8 @@
 #include "analysis/COJO.h"
 #include "analysis/SBLUP.h"
 
+#include "data/summary/AssociationSummary.h"
+
 void gcta::set_diff_freq(double freq_diff){
     _diff_freq = freq_diff;
 }
@@ -24,71 +26,42 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
     ifstream Meta(metafile.c_str());
     if (!Meta) LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
 
-    int i = 0, count = 0;
-    double f_buf = 0.0, b_buf = 0.0, se_buf = 0.0, p_buf = 0.0, N_buf = 0.0, Vp_buf = 0.0, GC_buf = 0.0, chi_buf = 0.0, h_buf = 0.0;
-    string A1_buf, A2_buf;
-    string snp_buf, str_buf0, str_buf;
+    int i = 0;
+    double chi_buf = 0.0;
+    string str_buf;
 
     vector<string> snplist, vs_buf, bad_snp;
     vector<string> ref_A1_buf, ref_A2_buf, bad_A1, bad_A2, bad_refA;
-    vector<double> freq_buf, beta_buf, beta_se_buf, pval_buf, N_o_buf, Vp_v_buf, GC_v_buf;
+    vector<double> freq_buf, beta_buf, beta_se_buf, pval_buf, N_o_buf;
     map<string, int>::iterator iter;
     getline(Meta, str_buf); // the header line
     if (StrFunc::split_string(str_buf, vs_buf) < 7) LOGGER.e(0, "format error in the input file [" + metafile + "].");
     _jma_Vp = 0.0;
     _GC_val = -1;
-    while (Meta) {
-        getline(Meta, str_buf0);
-        stringstream iss(str_buf0);
-        iss >> snp_buf >> A1_buf >> A2_buf;
-        StrFunc::to_upper(A1_buf);
-        StrFunc::to_upper(A2_buf);
-        iss >> str_buf;
-        f_buf = atof(str_buf.c_str());
-        iss >> str_buf;
-        if (str_buf == "NA" || str_buf == ".") continue;
-        b_buf = atof(str_buf.c_str());
-        iss >> str_buf;
-        if (str_buf == "NA" || str_buf == "." || str_buf == "0") continue;
-        se_buf = atof(str_buf.c_str());
-        iss >> str_buf;
-        if (str_buf == "NA" || str_buf == ".") continue;
-        p_buf = atof(str_buf.c_str());
-        iss >> str_buf;
-        if (str_buf == "NA" || str_buf == ".") continue;
-        N_buf = atof(str_buf.c_str());
-        if (N_buf < 10) LOGGER.e(0, "invalid sample size in line:\n\"" + str_buf0 + "\"");
-        if (Meta.eof()) break;
-        iter = _snp_name_map.find(snp_buf);
-        h_buf = 2.0 * f_buf * (1.0 - f_buf);
-        Vp_buf = h_buf * N_buf * se_buf * se_buf + h_buf * b_buf * b_buf * N_buf / (N_buf - 1.0);
-        if (Vp_buf < 0.0) LOGGER.e(0, "in line:\n\"" + str_buf0 + "\"");
-        Vp_v_buf.push_back(Vp_buf);
-        if (GC) {
-            GC_buf = b_buf * b_buf / se_buf / se_buf;
-            if (GC_buf < 0) LOGGER.e(0, "in line:\n\"" + str_buf0 + "\"");
-            GC_v_buf.push_back(GC_buf);
-        }
-        count++;
-        if (iter == _snp_name_map.end()) continue;
+    const AssociationSummary::ParseResult parsed = AssociationSummary::parse(Meta, _snp_name_map, GC);
+    Meta.close();
+    const int count = parsed.count;
+    const vector<double> &Vp_v_buf = parsed.Vp;
+    const vector<double> &GC_v_buf = parsed.GC;
+    for (const AssociationSummary::Row &row : parsed.rows) {
+        iter = _snp_name_map.find(row.SNP);
         i = iter->second;
-        if (A1_buf != _allele1[i] && A1_buf != _allele2[i]) {
+        if (row.A1 != _allele1[i] && row.A1 != _allele2[i]) {
             bad_snp.push_back(_snp_name[i]);
             bad_A1.push_back(_allele1[i]);
             bad_A2.push_back(_allele2[i]);
-            bad_refA.push_back(A1_buf);
+            bad_refA.push_back(row.A1);
             continue;
         }
-        snplist.push_back(snp_buf);
-        ref_A1_buf.push_back(A1_buf);
-        ref_A2_buf.push_back(A2_buf);
-        freq_buf.push_back(f_buf);
-        beta_buf.push_back(b_buf);
-        beta_se_buf.push_back(se_buf);
-        pval_buf.push_back(p_buf);
-        N_o_buf.push_back(N_buf);
+        snplist.push_back(row.SNP);
+        ref_A1_buf.push_back(row.A1);
+        ref_A2_buf.push_back(row.A2);
+        freq_buf.push_back(row.freq);
+        beta_buf.push_back(row.beta);
+        beta_se_buf.push_back(row.se);
+        pval_buf.push_back(row.p);
+        N_o_buf.push_back(row.N);
     }
-    Meta.close();
     LOGGER << "GWAS summary statistics of " << count << " SNPs read from [" + metafile + "]." << endl;
     _jma_Vp = CommFunc::median(Vp_v_buf);
     LOGGER << "Phenotypic variance estimated from summary statistics of all " << count << " SNPs: " << _jma_Vp << " (variance of logit for case-control studies)." << endl;

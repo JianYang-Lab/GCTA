@@ -250,6 +250,11 @@ gcta_add_regression_test(geno.freq_x_filtered test_freqx.py frequency_max_maf in
 gcta_add_regression_test(geno.sum_x test_freqx.py sum_geno integration)
 gcta_add_regression_test(error.freqx_no_x test_freqx.py no_x integration)
 
+add_executable(association_summary_test association_summary_test.cpp)
+target_include_directories(association_summary_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
+target_link_libraries(association_summary_test associationsummary logger)
+add_test(NAME data.association_summary COMMAND association_summary_test)
+set_tests_properties(data.association_summary PROPERTIES LABELS "unit" TIMEOUT 120)
 add_executable(async_buffer_test async_buffer_test.cpp)
 target_include_directories(async_buffer_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
 target_link_libraries(async_buffer_test Threads::Threads)
