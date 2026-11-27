@@ -156,8 +156,6 @@ public:
     void save_plink();
     void dose2bed();
 
-    void read_IRG_fnames(string snp_info_file, string fname_file, double GC_cutoff);
-
     // population genetics
     void Fst(string filename);
     void paa(string aa_file);
@@ -345,8 +343,6 @@ private:
     void massoc_cond_output(vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC);
 
     // read raw genotype data (Illumina)
-    char flip_allele(char a);
-    void read_one_IRG(ofstream &oped, int ind, string IRG_fname, double GC_cutoff);
 
     // mkl 
     void make_XMat_mkl(float* X, bool grm_d_flag);
