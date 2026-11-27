@@ -1382,7 +1382,7 @@ def assert_conditional_output(output, statistics, expected, threshold=None, posi
     for row, index in zip(rows[1:], expected_indices):
         stat = statistics[index]
         bp = 1000 + index if positions is None else positions[index]
-        assert row[:4] == ["1", f"rs{index}", str(bp), "A"]
+        assert row[:4] == ["1", f"rs{index}", str(bp), stat.get("refA", "A")]
         for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
             reference = stat[key]
             if key == "p" and gc is not None:
@@ -1507,6 +1507,10 @@ def scenario_cojo_cond(gcta, work):
     bad_frequency = 0.01 if mixed_statistics[2]["freq"] > 0.5 else 0.99
     original_bad_frequency = mixed_statistics[2]["freq"]
     mixed_statistics[2]["freq"] = bad_frequency
+    mixed_statistics[3]["freq"] = 1.0 - mixed_statistics[3]["freq"]
+    mixed_statistics[3]["refA"] = "G"
+    original_flipped_bad_frequency = mixed_statistics[4]["freq"]
+    mixed_statistics[4]["freq"] = bad_frequency
     unmatched_stat = {
         "freq": 0.42,
         "beta": 0.37,
@@ -1517,9 +1521,10 @@ def scenario_cojo_cond(gcta, work):
     mixed_meta = Path(work) / "mixed_qc.ma"
     mixed_lines = ["SNP A1 A2 freq b se p N\n"]
     for index, stat in enumerate(mixed_statistics):
-        a1 = "C" if index == 0 else "A"
+        a1 = "C" if index == 0 else "G" if index in (3, 4) else "A"
+        a2 = "A" if index in (3, 4) else "G"
         mixed_lines.append(
-            f"rs{index} {a1} G {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} "
+            f"rs{index} {a1} {a2} {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} "
             f"{stat['p']:.17g} {len(markers[0])}\n"
         )
     mixed_lines.extend([
@@ -1550,11 +1555,14 @@ def scenario_cojo_cond(gcta, work):
     mixed_valid_statistics = [*mixed_statistics, unmatched_stat]
     mixed_vp = median([summary_vp(stat) for stat in mixed_valid_statistics])
     mixed_gc = median([stat["beta"] ** 2 / stat["se"] ** 2 for stat in mixed_valid_statistics]) / 0.455
+    mixed_markers = [list(marker) for marker in markers]
+    mixed_markers[3] = [2 - value for value in mixed_markers[3]]
     mixed_expected = expected_conditional(
-        markers, mixed_statistics, [1], phenotypic_variance=mixed_vp
+        mixed_markers, mixed_statistics, [1], phenotypic_variance=mixed_vp
     )
     del mixed_expected[0]
     del mixed_expected[2]
+    del mixed_expected[4]
     qc_given = Path(work) / "qc_given.txt"
     qc_given.write_text("rs1\n", encoding="utf-8")
     mixed_outputs = check_conditional(
@@ -1568,11 +1576,12 @@ def scenario_cojo_cond(gcta, work):
         assert path_with(output, ".freq.badsnps").read_text(encoding="utf-8") == (
             "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq\n"
             f"rs2\tA\tG\t{bad_frequency:.6g}\tA\tG\t{original_bad_frequency:.6g}\n"
+            f"rs4\tG\tA\t{bad_frequency:.6g}\tA\tG\t{original_flipped_bad_frequency:.6g}\n"
         )
         log = output.with_suffix(".log").read_text(encoding="utf-8")
         assert "GWAS summary statistics of 13 SNPs read from [" in log
-        assert "10 SNPs are matched to the genotype data." in log
-        assert "Saving the conditional analysis results of 9 remaining SNPs" in log
+        assert "9 SNPs are matched to the genotype data." in log
+        assert "Saving the conditional analysis results of 8 remaining SNPs" in log
         assert (
             "Phenotypic variance estimated from summary statistics of all 13 SNPs: "
             f"{mixed_vp:.6g} (variance of logit for case-control studies)."

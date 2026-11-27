@@ -285,7 +285,7 @@
       "legacy_flags": ["--cojo-cond"],
       "script": "test_legacy_commands.py",
       "scenario": "cojo-cond",
-      "invocation": "scenario_cojo_cond invokes conditional analysis with and without output restriction at 1 and 4 threads, including independent multi-given and window initialization checks, mixed summary QC with automatic GC, final-newline sensitivity, and reader error checks",
+      "invocation": "scenario_cojo_cond invokes conditional analysis with and without output restriction at 1 and 4 threads, including independent multi-given and window initialization checks, mixed summary QC with accepted and rejected allele flips and automatic GC, final-newline sensitivity, and reader error checks",
       "outputs": ["**/threads_*/*.given.cojo", "**/threads_*/*.cma.cojo", "mixed_qc/threads_*/conditional.badsnps", "mixed_qc/threads_*/conditional.freq.badsnps"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
