@@ -1784,15 +1784,15 @@ def scenario_reml_variants(gcta, work):
 
 def scenario_grm_align(gcta, work):
     prefix, _ = make_basic_fixture(work)
-    full = run_gcta(gcta, work, "full", ["--bfile", prefix, "--make-grm-v1"])
     keep = Path(work) / "keep.txt"
     keep.write_text("".join(f"F1 I{index}\n" for index in range(2, 8)), encoding="utf-8")
-    subset = run_gcta(gcta, work, "subset", ["--bfile", prefix, "--keep", keep, "--make-grm-v1"])
-    grm_list = Path(work) / "grms.txt"
-    grm_list.write_text(f"{full}\n{subset}\n", encoding="utf-8")
+    outputs = []
     for threads in (1, 4):
         case = Path(work) / f"threads_{threads}"
-        case.mkdir(parents=True, exist_ok=True)
+        full = run_gcta(gcta, case, "full", ["--bfile", prefix, "--make-grm-v1"])
+        subset = run_gcta(gcta, case, "subset", ["--bfile", prefix, "--keep", keep, "--make-grm-v1"])
+        grm_list = case / "grms.txt"
+        grm_list.write_text(f"{full}\n{subset}\n", encoding="utf-8")
         run_legacy(
             gcta,
             case,
@@ -1804,6 +1804,10 @@ def scenario_grm_align(gcta, work):
         assert path_with(full, ".aligned.grm.id").read_bytes() == path_with(subset, ".aligned.grm.id").read_bytes()
         assert all(math.isfinite(value) for value in read_floats(path_with(full, ".aligned.grm.bin")))
         assert all(math.isfinite(value) for value in read_floats(path_with(subset, ".aligned.grm.bin")))
+        outputs.append((full, subset))
+    for first, second in zip(outputs[0], outputs[1]):
+        for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
+            assert path_with(first, suffix).read_bytes() == path_with(second, suffix).read_bytes()
 
 
 def scenario_make_bk(gcta, work):
