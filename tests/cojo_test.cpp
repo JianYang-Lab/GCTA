@@ -24,6 +24,12 @@ bool close(double actual, double expected, double tolerance = 2e-5) {
     return std::abs(actual - expected) < tolerance * std::max(1.0, std::abs(expected));
 }
 
+std::string givenOutput(const std::vector<COJO::GivenRecord> &records) {
+    std::ostringstream out;
+    COJO::writeGiven(out, records);
+    return out.str();
+}
+
 std::string conditionalOutput(const std::vector<COJO::ConditionalRecord> &records,
                               bool gcAdjusted, double pThreshold) {
     std::ostringstream out;
@@ -42,6 +48,29 @@ std::string ldOutput(const std::vector<std::string> &names, const COJO::Matrix<S
     std::ostringstream out;
     COJO::writeLd(out, names, correlation);
     return out.str();
+}
+
+bool testPartitionGiven() {
+    const std::vector<std::string> names{"rs0", "rs1", "rs2", "rs3", "rs4", "rs5"};
+    const std::vector<int> include{4, 1, 5, 2, 0, 3};
+    const std::vector<std::string> requested{"rs2", "rs5", "rs2", "missing", "rs4"};
+    std::vector<int> given{99}, remaining{98};
+    COJO::partitionGiven(requested, names, include, given, remaining);
+    return check(given == std::vector<int>{0, 2, 3},
+                 "COJO given partition did not follow include order or handle duplicate/unmatched IDs") &&
+        check(remaining == std::vector<int>{1, 4, 5}, "COJO remaining partition order differs");
+}
+
+bool testWriteGiven() {
+    const std::string header = "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp\n";
+    const COJO::GivenRecord first{2, "rsB", 202, "G", 0.4, 2.5, 0.25, 0.02};
+    const COJO::GivenRecord second{1, "rsA", 101, "A", 0.25, 1.5, 0.5, 0.01};
+    const std::string rows =
+        "2\trsB\t202\tG\t0.4\t2.5\t0.25\t0.02\n"
+        "1\trsA\t101\tA\t0.25\t1.5\t0.5\t0.01\n";
+    return check(givenOutput({first, second}) == header + rows,
+                 "COJO given output bytes or row order differ") &&
+        check(givenOutput({}) == header, "COJO given empty output differs");
 }
 
 bool testWriteConditional() {
@@ -1336,7 +1365,7 @@ bool testSelectStepwise() {
 }
 
 int main() {
-    return testWriteConditional() && testWriteJoint() &&
+    return testPartitionGiven() && testWriteGiven() && testWriteConditional() && testWriteJoint() &&
         testWriteLd<float>() && testWriteLd<double>() &&
         testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
         testSelectEntry<float>() && testSelectEntry<double>() &&

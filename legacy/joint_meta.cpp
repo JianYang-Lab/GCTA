@@ -220,18 +220,10 @@ void gcta::init_massoc(string metafile, bool GC, double GC_val)
 }
 
 void gcta::read_fixed_snp(string snplistfile, string msg, vector<int> &pgiven, vector<int> &remain) {
-    int i = 0, j = 0;
     vector<string> givenSNPs;
     read_snplist(snplistfile, givenSNPs, msg);
     if (givenSNPs.empty()) LOGGER.e(0, "failed to read any SNP from the file [" + snplistfile + "].");
-    map<string, int> givenSNPs_map;
-    pgiven.clear();
-    remain.clear();
-    for (i = 0; i < givenSNPs.size(); i++) givenSNPs_map.insert(pair<string, int>(givenSNPs[i], i));
-    for (i = 0; i < _include.size(); i++) {
-        if (givenSNPs_map.find(_snp_name[_include[i]]) != givenSNPs_map.end()) pgiven.push_back(i);
-        else remain.push_back(i);
-    }
+    COJO::partitionGiven(givenSNPs, _snp_name, _include, pgiven, remain);
     if (pgiven.size() > 0) LOGGER << pgiven.size() << " of them are matched to the genotype and summary data." << endl;
     else LOGGER.e(0, "none of the given SNPs can be matched to the genotype and summary data.");
 }
@@ -310,12 +302,16 @@ void gcta::run_massoc_cond(string metafile, string snplistfile, int wind_size, d
     LOGGER<<"Saving the summary statistics of the given SNPs in the file [" + filename + "] ..." << endl;
     ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << endl;
-    int i = 0, j = 0;
-    for (i = 0; i < pgiven.size(); i++) {
-        j = pgiven[i];
-        ofile << _chr[_include[j]] << "\t" << _snp_name[_include[j]] << "\t" << _bp[_include[j]] << "\t" << _ref_A[_include[j]] << "\t" << _freq[j] << "\t" << _beta[j] << "\t" << _beta_se[j] << "\t" << _pval[j] << endl;
+    vector<COJO::GivenRecord> records;
+    records.reserve(pgiven.size());
+    for (int i = 0; i < pgiven.size(); i++) {
+        int j = pgiven[i];
+        records.push_back({
+            _chr[_include[j]], _snp_name[_include[j]], _bp[_include[j]], _ref_A[_include[j]],
+            _freq[j], _beta[j], _beta_se[j], _pval[j],
+        });
     }
+    COJO::writeGiven(ofile, records);
     ofile.close();
     
     massoc_cond(pgiven, remain, bC, bC_se, pC);

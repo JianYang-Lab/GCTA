@@ -19,6 +19,23 @@ namespace COJO {
     using Sparse = Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>;
     using Initialize = std::function<bool(const std::vector<int> &)>;
 
+    void partitionGiven(const std::vector<std::string> &requestedSnps,
+                        const std::vector<std::string> &snpNames, const std::vector<int> &include,
+                        std::vector<int> &given, std::vector<int> &remaining);
+
+    struct GivenRecord {
+        int chr;
+        std::string snp;
+        int bp;
+        std::string refA;
+        double freq;
+        double b;
+        double se;
+        double p;
+    };
+
+    void writeGiven(std::ostream &out, const std::vector<GivenRecord> &records);
+
     struct ConditionalRecord {
         int chr;
         std::string snp;

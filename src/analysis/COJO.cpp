@@ -13,8 +13,30 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <ostream>
 #include <vector>
+
+void COJO::partitionGiven(const std::vector<std::string> &requestedSnps,
+                          const std::vector<std::string> &snpNames, const std::vector<int> &include,
+                          std::vector<int> &given, std::vector<int> &remaining) {
+    std::map<std::string, int> requested;
+    given.clear();
+    remaining.clear();
+    for(size_t i = 0; i < requestedSnps.size(); i++) requested.insert({requestedSnps[i], i});
+    for(size_t i = 0; i < include.size(); i++) {
+        if(requested.find(snpNames[include[i]]) != requested.end()) given.push_back(i);
+        else remaining.push_back(i);
+    }
+}
+
+void COJO::writeGiven(std::ostream &out, const std::vector<GivenRecord> &records) {
+    out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << std::endl;
+    for(const GivenRecord &record : records) {
+        out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
+            << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << std::endl;
+    }
+}
 
 void COJO::writeConditional(std::ostream &out, const std::vector<ConditionalRecord> &records,
                             bool gcAdjusted, double pThreshold) {
