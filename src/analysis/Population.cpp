@@ -2,6 +2,7 @@
 
 #include "infra/Logger.h"
 
+#include <cmath>
 #include <fstream>
 #include <map>
 #include <string>
@@ -91,4 +92,116 @@ void Population::writePaa(const std::string &ancestralAlleleFile, const PaaInput
     }
     output.close();
     LOGGER << "Proportion of ancestral alleles has been saved in file [" + outputFile + "]." << std::endl;
+}
+
+void Population::writeIbc(bool allEstimators, const IbcInput &input,
+                          const std::string &outputPrefix) {
+    LOGGER << "Calculating the inbreeding coefficients ..." << std::endl;
+    const int markerCount = input.include.size();
+    const int sampleCount = input.keep.size();
+    std::vector<double> h(markerCount), hInverse(markerCount), weight(markerCount);
+    std::vector<double> p(markerCount), pOverQ(markerCount), qOverP(markerCount);
+    #pragma omp parallel for
+    for(int j = 0; j < markerCount; j++) {
+        const int marker = input.include[j];
+        p[j] = 0.5 * input.mu[marker];
+        h[j] = 2.0 * p[j] * (1.0 - p[j]);
+        pOverQ[j] = p[j] / (1.0 - p[j]);
+        if(std::fabs(pOverQ[j]) < 1.0e-50) qOverP[j] = 0.0;
+        else qOverP[j] = 1.0 / pOverQ[j];
+        weight[j] = h[j] / (1.0 - h[j]);
+        if(std::fabs(h[j]) < 1.0e-50) hInverse[j] = 0.0;
+        else hInverse[j] = 1.0 / h[j];
+    }
+
+    std::vector<double> f1(sampleCount), f2(sampleCount), f3(sampleCount), noMiss(sampleCount);
+    std::vector<double> f1Weighted, f2Weighted, f4, f5, f6, f7, rareHom, commonHom;
+    if(allEstimators) {
+        f4.resize(sampleCount);
+        f5.resize(sampleCount);
+        f6.resize(sampleCount);
+        f7.resize(sampleCount);
+        f1Weighted.resize(sampleCount);
+        f2Weighted.resize(sampleCount);
+        rareHom.resize(sampleCount);
+        commonHom.resize(sampleCount);
+    }
+
+    #pragma omp parallel for
+    for(int i = 0; i < sampleCount; i++) {
+        double sumWeight = 0.0;
+        double sumH = 0.0;
+        for(int k = 0; k < markerCount; k++) {
+            const int marker = input.include[k];
+            const int sample = input.keep[i];
+            if(!input.snp1[marker][sample] || input.snp2[marker][sample]) {
+                double value = input.snp1[marker][sample] + input.snp2[marker][sample];
+                if(input.secondAlleles[marker] == input.referenceAlleles[marker]) value = 2.0 - value;
+                double buffer = (value - input.mu[marker]) * (value - input.mu[marker]);
+                if(allEstimators) f4[i] += buffer;
+                buffer *= hInverse[k];
+                f1[i] += buffer;
+                if(allEstimators) f1Weighted[i] += buffer * weight[k];
+                buffer = h[k] - value * (2.0 - value);
+                if(allEstimators) f6[i] += buffer;
+                buffer *= hInverse[k];
+                f2[i] += buffer;
+                if(allEstimators) f2Weighted[i] += buffer * weight[k];
+                buffer = value * (value - 1.0 - input.mu[marker]) + input.mu[marker] * p[k];
+                f3[i] += buffer * hInverse[k];
+                if(allEstimators) {
+                    f5[i] += buffer;
+                    sumWeight += weight[k];
+                    sumH += h[k];
+                    if(value < 0.1) f7[i] += pOverQ[k];
+                    else if(value > 1.9) f7[i] += qOverP[k];
+                    if(value < 0.1) {
+                        if(p[k] > 0.5) rareHom[i] += 1.0;
+                        else commonHom[i] += 1.0;
+                    } else if(value > 1.9) {
+                        if(p[k] < 0.5) rareHom[i] += 1.0;
+                        else commonHom[i] += 1.0;
+                    }
+                }
+                noMiss[i] += 1.0;
+            }
+        }
+        f1[i] /= noMiss[i];
+        f2[i] /= noMiss[i];
+        f3[i] /= noMiss[i];
+        if(allEstimators) {
+            f1Weighted[i] /= sumWeight;
+            f2Weighted[i] /= sumWeight;
+            f4[i] /= sumH;
+            f5[i] /= sumH;
+            f6[i] /= sumH;
+            rareHom[i] /= noMiss[i];
+            commonHom[i] /= noMiss[i];
+            f7[i] /= noMiss[i];
+        }
+    }
+
+    const std::string outputFile = outputPrefix + ".ibc";
+    std::ofstream output(outputFile);
+    if(!output) LOGGER.e(0, "cannot open the file [" + outputFile + "] to write.");
+    if(allEstimators) {
+        output << "FID\tIID\tNOMISS\tP_RARE_HOM\tP_COMM_HOM\tFhat1\tFhat1_w\tFhat2\tFhat2_w\tFhat3\tFhat4\tFhat5\tFhat6\tFhat7" << std::endl;
+        for(int i = 0; i < sampleCount; i++) {
+            const int sample = input.keep[i];
+            output << input.familyIds[sample] << "\t" << input.individualIds[sample] << "\t" << noMiss[i]
+                   << "\t" << rareHom[i] << "\t" << commonHom[i] << "\t" << f1[i] - 1.0
+                   << "\t" << f1Weighted[i] - 1.0 << "\t" << f2[i] << "\t" << f2Weighted[i]
+                   << "\t" << f3[i] << "\t" << f4[i] - 1.0 << "\t" << f5[i] << "\t" << f6[i]
+                   << "\t" << f7[i] << std::endl;
+        }
+    } else {
+        output << "FID\tIID\tNOMISS\tFhat1\tFhat2\tFhat3" << std::endl;
+        for(int i = 0; i < sampleCount; i++) {
+            const int sample = input.keep[i];
+            output << input.familyIds[sample] << "\t" << input.individualIds[sample] << "\t" << noMiss[i]
+                   << "\t" << f1[i] - 1.0 << "\t" << f2[i] << "\t" << f3[i] << std::endl;
+        }
+    }
+    output.close();
+    LOGGER << "Inbreeding coefficients have been saved in the file [" + outputFile + "]." << std::endl;
 }
