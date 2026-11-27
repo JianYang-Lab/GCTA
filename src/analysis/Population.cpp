@@ -205,3 +205,58 @@ void Population::writeIbc(bool allEstimators, const IbcInput &input,
     output.close();
     LOGGER << "Inbreeding coefficients have been saved in the file [" + outputFile + "]." << std::endl;
 }
+
+void Population::writeFst(const FstInput &input, const std::string &outputPrefix) {
+    const int populationCount = input.subpopulationNames.size();
+    Eigen::VectorXd nSub(populationCount);
+    for(int i = 0; i < populationCount; i++) nSub[i] = input.design.col(i).sum();
+    const double nBar = nSub.mean();
+    const double nBarTotal = nBar * populationCount;
+    const double nC = (nBarTotal - nSub.squaredNorm() / nBarTotal) / (populationCount - 1.0);
+
+    const std::string outputFile = outputPrefix + ".fst";
+    LOGGER << "\nSaving the Fst test results" << input.include.size() << " SNPs to [" + outputFile + "] ..." << std::endl;
+    std::ofstream output(outputFile);
+    if(!output) LOGGER.e(0, "cannot open the file [" + outputFile + "] to write.");
+    output << "Chr\tSNP\tbp\trefA\t";
+    for(int i = 0; i < populationCount; i++) {
+        output << "freq_" << input.subpopulationNames[i] << "(n=" << nSub[i] << ")\t";
+    }
+    output << "Fst" << std::endl;
+
+    for(int i = 0; i < static_cast<int>(input.include.size()); i++) {
+        const int marker = input.include[i];
+        output << input.chromosomes[marker] << "\t" << input.snpNames[marker] << "\t"
+               << input.positions[marker] << "\t" << input.referenceAlleles[marker] << "\t";
+        Eigen::VectorXd genotypes(input.keep.size());
+        for(int sampleIndex = 0; sampleIndex < static_cast<int>(input.keep.size()); sampleIndex++) {
+            const int sample = input.keep[sampleIndex];
+            if(!input.snp1[marker][sample] || input.snp2[marker][sample]) {
+                const double value = input.snp1[marker][sample] + input.snp2[marker][sample];
+                genotypes[sampleIndex] = input.firstAlleles[marker] == input.referenceAlleles[marker]
+                    ? value : 2.0 - value;
+            } else {
+                genotypes[sampleIndex] = input.mu[marker];
+            }
+        }
+
+        Eigen::VectorXd pSub(populationCount);
+        for(int j = 0; j < populationCount; j++) {
+            pSub[j] = genotypes.dot(input.design.col(j)) * 0.5 / nSub[j];
+            output << pSub[j] << "\t";
+        }
+        const double pBar = pSub.dot(nSub) / nBarTotal;
+        const Eigen::VectorXd tmp = pSub.array() - pBar;
+        const double sSq = (tmp.array() * tmp.array() * nSub.array()).sum() /
+            ((populationCount - 1.0) * nBar);
+        const Eigen::VectorXd hSub = 2 * pSub.array() * (1.0 - pSub.array());
+        const double hBar = hSub.dot(nSub) / nBarTotal;
+        const double dBuf = pBar * (1.0 - pBar) - (populationCount - 1.0) * sSq / populationCount;
+        const double a = (nBar / nC) * (sSq - (1.0 / (nBar - 1.0)) * (dBuf - 0.25 * hBar));
+        const double b = (nBar / (nBar - 1.0)) *
+            (dBuf - (2 * nBar - 1.0) * hBar / (4 * nBar));
+        const double c = 0.5 * hBar;
+        output << a / (a + b + c) << std::endl;
+    }
+    output.close();
+}

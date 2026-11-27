@@ -37,55 +37,13 @@ void gcta::Fst(string filename)
 {
     vector<string> subpopu, subpopu_name;
     read_subpopu(filename, subpopu, subpopu_name);
-   
+
     eigenMatrix S;
     coeff_mat(subpopu, S, "too many subpopulations specified in the file ["+filename+"].", "at least two sub-populations are required.");
-    int r=subpopu_name.size();
-    eigenVector x(_keep.size()), tmp, n_sub(r), xt_S, p_sub(r), h_sub(r);//Fst(_include.size()),  f_all(_include.size()), chisq(_include.size()), pval=eigenVector::Constant(_include.size(), 1.0);
     if(_mu.empty()) calcu_mu();
-    
-    int i = 0, j = 0;
-    for(i=0; i<r; i++) n_sub[i]=S.col(i).sum();
-    double n_bar = n_sub.mean();
-    double n_bar_r = n_bar * r;
-    double n_c = (n_bar_r - n_sub.squaredNorm() / n_bar_r) / (r - 1.0);
-    
-    string outfile=_out+".fst";
-    LOGGER<<"\nSaving the Fst test results"<<_include.size()<<" SNPs to ["+outfile+"] ..."<<endl;
-    ofstream ofile(outfile.c_str());
-    if(!ofile) LOGGER.e(0, "cannot open the file ["+outfile+"] to write.");
-    ofile<<"Chr\tSNP\tbp\trefA\t";
-    for(i=0; i<r; i++) ofile<<"freq_"<<subpopu_name[i]<<"(n="<<n_sub[i]<<")\t";
-    ofile<<"Fst"<<endl;
-    double p_bar=0.0, s_sq=0.0, h_bar=0.0, a=0.0, b=0.0, c=0.0, Fst=0.0, d_buf=0.0;
-    for(i=0; i<_include.size(); i++){
-        ofile<<_chr[_include[i]]<<"\t"<<_snp_name[_include[i]]<<"\t"<<_bp[_include[i]]<<"\t"<<_ref_A[_include[i]]<<"\t";
-        makex_eigenVector(i, x, false, false);
-        for(j=0; j<r; j++){
-            p_sub[j]=x.dot(S.col(j))*0.5/n_sub[j];
-            ofile<<p_sub[j]<<"\t";
-        }
-        p_bar = p_sub.dot(n_sub) / n_bar_r;
-        tmp = p_sub.array() - p_bar;
-        s_sq = (tmp.array() * tmp.array() * n_sub.array()).sum() / ((r - 1.0) * n_bar);
-        h_sub = 2 * p_sub.array() * (1.0 - p_sub.array());
-        h_bar = h_sub.dot(n_sub) / n_bar_r;
-        d_buf = p_bar * (1.0 - p_bar) - (r - 1.0) * s_sq / r;
-        a = (n_bar / n_c) * (s_sq - (1.0 / (n_bar - 1.0)) * (d_buf - 0.25 * h_bar));
-        b = (n_bar / (n_bar - 1.0)) * (d_buf - (2 * n_bar - 1.0) * h_bar / (4 * n_bar));
-        c = 0.5 * h_bar;
-
-        Fst= a / (a + b + c);
-
-        /*double p_mean = p_sub.mean();
-        tmp = p_sub.array() - p_mean;
-        double Fst_fixed = (tmp.array() * tmp.array() * n_sub.array()).sum();
-        Fst_fixed = Fst_fixed / (p_mean * (1.0 - p_mean));
-        Fst_fixed = Fst_fixed / ((r - 1.0) * n_bar);*/
-
-        ofile<<Fst<<endl;
-    }
-    ofile.close();
+    Population::FstInput input{_include, _keep, _snp_1, _snp_2, _allele1, _ref_A, _mu,
+        _chr, _snp_name, _bp, S, subpopu_name};
+    Population::writeFst(input, _out);
 }
 
 void gcta::read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name)
