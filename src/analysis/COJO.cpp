@@ -13,7 +13,23 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ostream>
 #include <vector>
+
+void COJO::writeConditional(std::ostream &out, const std::vector<ConditionalRecord> &records,
+                            bool gcAdjusted, double pThreshold) {
+    out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << (gcAdjusted ? "_GC" : "")
+        << "\tn\tfreq_geno\tbC\tbC_se\tpC" << (gcAdjusted ? "_GC" : "") << std::endl;
+    const bool writeAll = pThreshold < 0;
+    for(const ConditionalRecord &record : records) {
+        if(!writeAll && !(record.pC < pThreshold)) continue;
+        out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
+            << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << "\t"
+            << record.n << "\t" << record.freqGeno << "\t";
+        if(writeAll && record.pC > 1.5) out << "NA\tNA\tNA" << std::endl;
+        else out << record.bC << "\t" << record.bCSe << "\t" << record.pC << std::endl;
+    }
+}
 
 template<typename Scalar>
 bool COJO::initializeB(const SparseInput<Scalar> &input, const std::vector<int> &indices,

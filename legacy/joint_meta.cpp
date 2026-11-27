@@ -364,34 +364,23 @@ void gcta::set_massoc_pC_thresh(double thresh){
 void gcta::massoc_cond_output(vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC)
 {
     double out_thresh = g_massoc_out_thresh;
-    int i = 0, j = 0;
     string filename = _out + ".cma.cojo";
     LOGGER << "Saving the conditional analysis results of " << remain.size() << " remaining SNPs to [" + filename + "] ..." << endl;
     ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << ((_GC_val > 0) ? "_GC" : "") << "\tn\tfreq_geno\tbC\tbC_se\tpC" << ((_GC_val > 0) ? "_GC" : "") << endl;
+    if(out_thresh >= 0) LOGGER << "Restricting output threshold to " << out_thresh << "." << endl;
 
-    if(out_thresh < 0){
-        for (i = 0; i < remain.size(); i++) {
-            j = remain[i];
-            ofile << _chr[_include[j]] << "\t" << _snp_name[_include[j]] << "\t" << _bp[_include[j]] << "\t";
-            ofile << _ref_A[_include[j]] << "\t" << _freq[j] << "\t" << _beta[j] << "\t" << _beta_se[j] << "\t";
-            ofile << _pval[j] << "\t" << _Nd[j] << "\t" << 0.5 * _mu[_include[j]] << "\t";
-            if (pC[i] > 1.5) ofile << "NA\tNA\tNA" << endl;
-            else ofile << bC[i] << "\t" << bC_se[i] << "\t" << pC[i] << endl;
-        }
-    }else{
-        LOGGER << "Restricting output threshold to " << out_thresh << "." << endl;
-        for (i = 0; i < remain.size(); i++) {
-            if(pC[i] < out_thresh){
-                j = remain[i];
-                ofile << _chr[_include[j]] << "\t" << _snp_name[_include[j]] << "\t" << _bp[_include[j]] << "\t";
-                ofile << _ref_A[_include[j]] << "\t" << _freq[j] << "\t" << _beta[j] << "\t" << _beta_se[j] << "\t";
-                ofile << _pval[j] << "\t" << _Nd[j] << "\t" << 0.5 * _mu[_include[j]] << "\t";
-                ofile << bC[i] << "\t" << bC_se[i] << "\t" << pC[i] << endl;
-            }
-        }
+    vector<COJO::ConditionalRecord> records;
+    records.reserve(remain.size());
+    for (int i = 0; i < remain.size(); i++) {
+        int j = remain[i];
+        records.push_back({
+            _chr[_include[j]], _snp_name[_include[j]], _bp[_include[j]], _ref_A[_include[j]],
+            _freq[j], _beta[j], _beta_se[j], _pval[j], _Nd[j], 0.5 * _mu[_include[j]],
+            bC[i], bC_se[i], pC[i],
+        });
     }
+    COJO::writeConditional(ofile, records, _GC_val > 0, out_thresh);
     ofile.close();
 }
 

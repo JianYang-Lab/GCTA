@@ -6,6 +6,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <iosfwd>
+#include <string>
 #include <vector>
 
 namespace COJO {
@@ -16,6 +18,25 @@ namespace COJO {
     template<typename Scalar>
     using Sparse = Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>;
     using Initialize = std::function<bool(const std::vector<int> &)>;
+
+    struct ConditionalRecord {
+        int chr;
+        std::string snp;
+        int bp;
+        std::string refA;
+        double freq;
+        double b;
+        double se;
+        double p;
+        double n;
+        double freqGeno;
+        double bC;
+        double bCSe;
+        double pC;
+    };
+
+    void writeConditional(std::ostream &out, const std::vector<ConditionalRecord> &records,
+                          bool gcAdjusted, double pThreshold);
 
     template<typename Scalar>
     struct Input {

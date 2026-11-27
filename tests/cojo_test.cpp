@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <functional>
 #include <iostream>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace {
@@ -20,6 +22,66 @@ bool check(bool condition, const char *message) {
 
 bool close(double actual, double expected, double tolerance = 2e-5) {
     return std::abs(actual - expected) < tolerance * std::max(1.0, std::abs(expected));
+}
+
+std::string conditionalOutput(const std::vector<COJO::ConditionalRecord> &records,
+                              bool gcAdjusted, double pThreshold) {
+    std::ostringstream out;
+    COJO::writeConditional(out, records, gcAdjusted, pThreshold);
+    return out.str();
+}
+
+bool testWriteConditional() {
+    const std::string header =
+        "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp\tn\tfreq_geno\tbC\tbC_se\tpC\n";
+    const std::string gcHeader =
+        "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp_GC\tn\tfreq_geno\tbC\tbC_se\tpC_GC\n";
+    const COJO::ConditionalRecord record{
+        1, "rs1", 101, "A", 0.25, 1.5, 0.5, 0.01, 1000, 0.2, 1.25, 0.125, 0.005,
+    };
+    const std::string row =
+        "1\trs1\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t1.25\t0.125\t0.005\n";
+    if(!check(conditionalOutput({record}, false, -1.0) == header + row,
+              "COJO conditional non-GC output differs") ||
+       !check(conditionalOutput({record}, true, -1.0) == gcHeader + row,
+              "COJO conditional GC output differs")) return false;
+
+    COJO::ConditionalRecord boundary = record;
+    boundary.snp = "boundary";
+    boundary.bC = 2.5;
+    boundary.bCSe = 0.25;
+    boundary.pC = 1.5;
+    COJO::ConditionalRecord sentinel = record;
+    sentinel.snp = "sentinel";
+    sentinel.pC = 2.0;
+    const std::string boundaryRow =
+        "1\tboundary\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t2.5\t0.25\t1.5\n";
+    const std::string sentinelPrefix =
+        "1\tsentinel\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t";
+    if(!check(conditionalOutput({boundary, sentinel}, false, -1.0) ==
+                  header + boundaryRow + sentinelPrefix + "NA\tNA\tNA\n",
+              "COJO conditional default sentinel or 1.5 boundary differs")) return false;
+
+    COJO::ConditionalRecord zero = record;
+    zero.snp = "zero";
+    zero.bC = 3.5;
+    zero.bCSe = 0.35;
+    zero.pC = 0.0;
+    COJO::ConditionalRecord equal = record;
+    equal.snp = "equal";
+    equal.pC = 0.05;
+    const std::string zeroRow =
+        "1\tzero\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t3.5\t0.35\t0\n";
+    if(!check(conditionalOutput({zero, equal}, false, 0.05) == header + zeroRow,
+              "COJO conditional restricted zero or equality behavior differs") ||
+       !check(conditionalOutput({zero, equal}, false, 0.0) == header,
+              "COJO conditional zero threshold did not write only the header") ||
+       !check(conditionalOutput({sentinel}, false, 2.5) ==
+                  header + sentinelPrefix + "1.25\t0.125\t2\n",
+              "COJO conditional restricted sentinel was not numeric") ||
+       !check(conditionalOutput({}, true, -1.0) == gcHeader,
+              "COJO conditional empty input differs")) return false;
+    return true;
 }
 
 template<typename Scalar>
@@ -1222,7 +1284,8 @@ bool testSelectStepwise() {
 }
 
 int main() {
-    return testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
+    return testWriteConditional() &&
+        testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
         testSelectEntry<float>() && testSelectEntry<double>() &&
         testSelectBackward<float>() && testSelectBackward<double>() &&
         testSelectStepwise<float>() && testSelectStepwise<double>() &&
