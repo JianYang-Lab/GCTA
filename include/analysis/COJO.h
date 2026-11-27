@@ -82,6 +82,21 @@ namespace COJO {
                      int insertIndex, SparseInsertionState<Scalar> &state);
 
     template<typename Scalar>
+    struct SparseErasureState {
+        Sparse<Scalar> &B;
+        Sparse<Scalar> &B_N;
+        Sparse<Scalar> &B_i;
+        Sparse<Scalar> &B_N_i;
+        Vector<Scalar> &D_N;
+        Sparse<Scalar> &Z;
+        Sparse<Scalar> &Z_N;
+    };
+
+    template<typename Scalar>
+    void eraseBAndZ(const SparseInput<Scalar> &input, const std::vector<int> &selectedIndices,
+                    int eraseIndex, SparseErasureState<Scalar> &state);
+
+    template<typename Scalar>
     Matrix<Scalar> ldCorrelation(const Sparse<Scalar> &B, const Vector<Scalar> &MSX_B,
                                  const std::vector<int> &indices);
 
@@ -110,6 +125,10 @@ namespace COJO {
         int, SparseInsertionState<float> &);
     extern template bool insertBAndZ<double>(const SparseInput<double> &, const std::vector<int> &,
         int, SparseInsertionState<double> &);
+    extern template void eraseBAndZ<float>(const SparseInput<float> &, const std::vector<int> &,
+        int, SparseErasureState<float> &);
+    extern template void eraseBAndZ<double>(const SparseInput<double> &, const std::vector<int> &,
+        int, SparseErasureState<double> &);
     extern template Matrix<float> ldCorrelation<float>(const Sparse<float> &, const Vector<float> &,
         const std::vector<int> &);
     extern template Matrix<double> ldCorrelation<double>(const Sparse<double> &, const Vector<double> &,

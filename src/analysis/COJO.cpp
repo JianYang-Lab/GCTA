@@ -198,6 +198,72 @@ bool COJO::insertBAndZ(const SparseInput<Scalar> &input, const std::vector<int> 
 }
 
 template<typename Scalar>
+void COJO::eraseBAndZ(const SparseInput<Scalar> &input, const std::vector<int> &selectedIndices,
+                      int eraseIndex, SparseErasureState<Scalar> &state) {
+    Sparse<Scalar> B_buf(state.B), B_N_buf(state.B_N);
+    state.B.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
+    state.B_N.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
+    state.D_N.resize(selectedIndices.size() - 1);
+    bool get_insert_col = false, get_insert_row = false;
+    for(int j = 0; j < static_cast<int>(selectedIndices.size()); j++) {
+        if(eraseIndex == selectedIndices[j]) {
+            get_insert_col = true;
+            continue;
+        }
+        state.B.startVec(j - get_insert_col);
+        state.B_N.startVec(j - get_insert_col);
+        state.D_N[j - get_insert_col] = input.MSX[selectedIndices[j]] * input.Nd[selectedIndices[j]];
+        get_insert_row = get_insert_col;
+        for(int i = j; i < static_cast<int>(selectedIndices.size()); i++) {
+            if(eraseIndex == selectedIndices[i]) {
+                get_insert_row = true;
+                continue;
+            }
+            if(B_buf.coeff(i, j) != 0) {
+                state.B.insertBack(i - get_insert_row, j - get_insert_col) = B_buf.coeff(i, j);
+                state.B_N.insertBack(i - get_insert_row, j - get_insert_col) = B_N_buf.coeff(i, j);
+            }
+        }
+    }
+    state.B.finalize();
+    state.B_N.finalize();
+
+    if(state.Z_N.cols() < 1) return;
+
+    state.B_i.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
+    state.B_i.setIdentity();
+    state.B_N_i.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
+    state.B_N_i.setIdentity();
+    if(selectedIndices.size() > 1) {
+        Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B(state.B);
+        state.B_i = ldlt_B.solve(state.B_i).eval();
+        Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B_N(state.B_N);
+        state.B_N_i = ldlt_B_N.solve(state.B_N_i).eval();
+    }
+
+    Sparse<Scalar> Z_buf(state.Z), Z_N_buf(state.Z_N);
+    state.Z.resize(selectedIndices.size() - 1, input.include.size());
+    state.Z_N.resize(selectedIndices.size() - 1, input.include.size());
+    for(int j = 0; j < static_cast<int>(input.include.size()); j++) {
+        state.Z.startVec(j);
+        state.Z_N.startVec(j);
+        get_insert_row = false;
+        for(int i = 0; i < static_cast<int>(selectedIndices.size()); i++) {
+            if(eraseIndex == selectedIndices[i]) {
+                get_insert_row = true;
+                continue;
+            }
+            if(Z_buf.coeff(i, j) != 0) {
+                state.Z.insertBack(i - get_insert_row, j) = Z_buf.coeff(i, j);
+                state.Z_N.insertBack(i - get_insert_row, j) = Z_N_buf.coeff(i, j);
+            }
+        }
+    }
+    state.Z.finalize();
+    state.Z_N.finalize();
+}
+
+template<typename Scalar>
 COJO::Matrix<Scalar> COJO::ldCorrelation(const Sparse<Scalar> &B, const Vector<Scalar> &MSX_B,
                                          const std::vector<int> &indices) {
     Vector<Scalar> sd(indices.size());
@@ -332,6 +398,10 @@ template bool COJO::insertBAndZ<float>(const SparseInput<float> &, const std::ve
     int, SparseInsertionState<float> &);
 template bool COJO::insertBAndZ<double>(const SparseInput<double> &, const std::vector<int> &,
     int, SparseInsertionState<double> &);
+template void COJO::eraseBAndZ<float>(const SparseInput<float> &, const std::vector<int> &,
+    int, SparseErasureState<float> &);
+template void COJO::eraseBAndZ<double>(const SparseInput<double> &, const std::vector<int> &,
+    int, SparseErasureState<double> &);
 template COJO::Matrix<float> COJO::ldCorrelation<float>(const Sparse<float> &, const Vector<float> &,
     const std::vector<int> &);
 template COJO::Matrix<double> COJO::ldCorrelation<double>(const Sparse<double> &, const Vector<double> &,

@@ -401,6 +401,142 @@ bool testInsertBAndZEmptyZ() {
 }
 
 template<typename Scalar>
+bool testEraseBAndZ() {
+    SparseFixture<Scalar> fixture;
+    const COJO::SparseInput<Scalar> input{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+    };
+    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Vector<Scalar> D_N;
+    const std::vector<int> selected{0, 1, 2, 3};
+    if(!check(COJO::initializeB(input, selected, B, B_N, B_i, B_N_i, D_N),
+              "COJO erasure base B initialization failed")) return false;
+    COJO::initializeZ(input, selected, Z, Z_N);
+    fixture.reads.clear();
+    COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
+    COJO::eraseBAndZ(input, selected, 1, state);
+    if(!check(fixture.reads.empty(), "COJO erasure read genotypes")) return false;
+
+    COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i, expectedZ, expectedZ_N;
+    COJO::Vector<Scalar> expectedD_N;
+    const std::vector<int> retained{0, 2, 3};
+    if(!check(COJO::initializeB(input, retained, expectedB, expectedB_N, expectedB_i,
+                                expectedB_N_i, expectedD_N),
+              "COJO erasure full B initialization failed")) return false;
+    COJO::initializeZ(input, retained, expectedZ, expectedZ_N);
+    const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
+    const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i), expectedB_N_i_dense(expectedB_N_i);
+    const COJO::Matrix<Scalar> expectedZ_dense(expectedZ), expectedZ_N_dense(expectedZ_N);
+    if(!check(matches(B, expectedB_dense, true), "COJO erased B matrix differs") ||
+       !check(matches(B_N, expectedB_N_dense, true), "COJO erased B_N matrix differs") ||
+       !check(matches(B_i, expectedB_i_dense, false), "COJO erased B inverse differs") ||
+       !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO erased B_N inverse differs") ||
+       !check(matches(Z, expectedZ_dense, false), "COJO erased Z matrix differs") ||
+       !check(matches(Z_N, expectedZ_N_dense, false), "COJO erased Z_N matrix differs") ||
+       !check(D_N.size() == expectedD_N.size(), "COJO erased D_N size differs")) return false;
+    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if(!check(D_N[i] == expectedD_N[i], "COJO erased D_N differs")) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testEraseBAndZEmptyZ() {
+    SparseFixture<Scalar> fixture;
+    const COJO::SparseInput<Scalar> input{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+    };
+    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Vector<Scalar> D_N;
+    const std::vector<int> selected{0, 1, 2};
+    if(!check(COJO::initializeB(input, selected, B, B_N, B_i, B_N_i, D_N),
+              "COJO erasure without Z base B initialization failed")) return false;
+    const COJO::Sparse<Scalar> oldB_i(B_i), oldB_N_i(B_N_i);
+    fixture.reads.clear();
+    COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
+    COJO::eraseBAndZ(input, selected, 1, state);
+    if(!check(fixture.reads.empty(), "COJO erasure without Z read genotypes") ||
+       !check(sameSparse(B_i, oldB_i), "COJO erasure without Z changed B inverse") ||
+       !check(sameSparse(B_N_i, oldB_N_i), "COJO erasure without Z changed B_N inverse") ||
+       !check(B_i.isCompressed() == oldB_i.isCompressed() &&
+              B_N_i.isCompressed() == oldB_N_i.isCompressed(),
+              "COJO erasure without Z changed inverse compression") ||
+       !check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
+              "COJO erasure without Z changed Z") ||
+       !check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
+              "COJO erasure without Z changed Z_N")) return false;
+
+    COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i;
+    COJO::Vector<Scalar> expectedD_N;
+    if(!check(COJO::initializeB(input, {0, 2}, expectedB, expectedB_N, expectedB_i,
+                                expectedB_N_i, expectedD_N),
+              "COJO erasure without Z full B initialization failed")) return false;
+    const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
+    if(!check(matches(B, expectedB_dense, true), "COJO erased B matrix without Z differs") ||
+       !check(matches(B_N, expectedB_N_dense, true), "COJO erased B_N matrix without Z differs") ||
+       !check(D_N.size() == expectedD_N.size(), "COJO erased D_N size without Z differs")) return false;
+    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if(!check(D_N[i] == expectedD_N[i], "COJO erased D_N without Z differs")) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testEraseBAndZToEmpty() {
+    SparseFixture<Scalar> fixture;
+    const COJO::SparseInput<Scalar> input{
+        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
+        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+    };
+    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Vector<Scalar> D_N;
+    if(!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+              "COJO repeated erasure base B initialization failed")) return false;
+    COJO::initializeZ(input, {0, 2}, Z, Z_N);
+    fixture.reads.clear();
+    COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
+    COJO::eraseBAndZ(input, {0, 2}, 0, state);
+    if(!check(fixture.reads.empty(), "COJO first repeated erasure read genotypes")) return false;
+
+    COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i, expectedZ, expectedZ_N;
+    COJO::Vector<Scalar> expectedD_N;
+    if(!check(COJO::initializeB(input, {2}, expectedB, expectedB_N, expectedB_i,
+                                expectedB_N_i, expectedD_N),
+              "COJO repeated erasure full B initialization failed")) return false;
+    COJO::initializeZ(input, {2}, expectedZ, expectedZ_N);
+    const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
+    const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i), expectedB_N_i_dense(expectedB_N_i);
+    const COJO::Matrix<Scalar> expectedZ_dense(expectedZ), expectedZ_N_dense(expectedZ_N);
+    if(!check(matches(B, expectedB_dense, true), "COJO first repeated erasure B differs") ||
+       !check(matches(B_N, expectedB_N_dense, true), "COJO first repeated erasure B_N differs") ||
+       !check(matches(B_i, expectedB_i_dense, false), "COJO first repeated erasure B inverse differs") ||
+       !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO first repeated erasure B_N inverse differs") ||
+       !check(matches(Z, expectedZ_dense, false), "COJO first repeated erasure Z differs") ||
+       !check(matches(Z_N, expectedZ_N_dense, false), "COJO first repeated erasure Z_N differs") ||
+       !check(D_N.size() == 1 && D_N[0] == expectedD_N[0],
+              "COJO first repeated erasure D_N differs")) return false;
+
+    fixture.reads.clear();
+    COJO::eraseBAndZ(input, {2}, 2, state);
+    return check(fixture.reads.empty(), "COJO final erasure read genotypes") &&
+        check(B.rows() == 0 && B.cols() == 0 && B.nonZeros() == 0,
+              "COJO final erasure B is not empty") &&
+        check(B_N.rows() == 0 && B_N.cols() == 0 && B_N.nonZeros() == 0,
+              "COJO final erasure B_N is not empty") &&
+        check(B_i.rows() == 0 && B_i.cols() == 0 && B_i.nonZeros() == 0,
+              "COJO final erasure B inverse is not empty") &&
+        check(B_N_i.rows() == 0 && B_N_i.cols() == 0 && B_N_i.nonZeros() == 0,
+              "COJO final erasure B_N inverse is not empty") &&
+        check(D_N.size() == 0, "COJO final erasure D_N is not empty") &&
+        check(Z.rows() == 0 && Z.cols() == static_cast<int>(fixture.include.size()) && Z.nonZeros() == 0,
+              "COJO final erasure Z dimensions differ") &&
+        check(Z_N.rows() == 0 && Z_N.cols() == static_cast<int>(fixture.include.size()) && Z_N.nonZeros() == 0,
+              "COJO final erasure Z_N dimensions differ");
+}
+
+template<typename Scalar>
 COJO::Sparse<Scalar> identity(int size) {
     COJO::Sparse<Scalar> matrix(size, size);
     matrix.setIdentity();
@@ -490,5 +626,8 @@ int main() {
         testInitializeZ<float>() && testInitializeZ<double>() &&
         testInsertBAndZ<float>() && testInsertBAndZ<double>() &&
         testInsertBAndZCollinearFailure<float>() && testInsertBAndZCollinearFailure<double>() &&
-        testInsertBAndZEmptyZ<float>() && testInsertBAndZEmptyZ<double>() ? 0 : 1;
+        testInsertBAndZEmptyZ<float>() && testInsertBAndZEmptyZ<double>() &&
+        testEraseBAndZ<float>() && testEraseBAndZ<double>() &&
+        testEraseBAndZEmptyZ<float>() && testEraseBAndZEmptyZ<double>() &&
+        testEraseBAndZToEmpty<float>() && testEraseBAndZToEmpty<double>() ? 0 : 1;
 }
