@@ -49,9 +49,16 @@ bool testAssociation() {
     if(!check(both.eigenvalueCount == 2 && close(both.chisq, 4.0) && close(both.pvalue, std::exp(-2.0)),
               "mBAT two-component association differs")) return false;
     const MBAT::AssociationResult largest = MBAT::association(correlation, 0.7, zscores);
-    return check(largest.eigenvalueCount == 1 && close(largest.chisq, 3.0) &&
-                 close(largest.pvalue, std::erfc(std::sqrt(1.5))),
-                 "mBAT largest-component association differs");
+    if(!check(largest.eigenvalueCount == 1 && close(largest.chisq, 3.0) &&
+              close(largest.pvalue, std::erfc(std::sqrt(1.5))),
+              "mBAT largest-component association differs")) return false;
+
+    const MBAT::AssociationResult singleton = MBAT::singletonAssociation(1.25);
+    const float projected = 1.25f;
+    const float expected = projected * (1.0f / 0.9999997f) * projected;
+    return check(singleton.eigenvalueCount == 1 && close(singleton.chisq, expected) &&
+                 close(singleton.pvalue, std::erfc(std::sqrt(expected / 2.0f))),
+                 "mBAT singleton association differs");
 }
 
 int main() {

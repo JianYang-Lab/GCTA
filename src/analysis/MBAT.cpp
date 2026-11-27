@@ -92,3 +92,13 @@ MBAT::AssociationResult MBAT::association(Eigen::MatrixXf &correlation, double p
     result.pvalue = Distributions::chiSquareUpperSentinel(result.chisq, result.eigenvalueCount);
     return result;
 }
+
+MBAT::AssociationResult MBAT::singletonAssociation(double zscore) {
+    AssociationResult result;
+    result.eigenvalueCount = 1;
+    const float projected = 1.0f * static_cast<float>(zscore);
+    const float inverse = 1.0f / 0.9999997f;
+    result.chisq = projected * inverse * projected;
+    result.pvalue = Distributions::chiSquareUpperSentinel(result.chisq, result.eigenvalueCount);
+    return result;
+}

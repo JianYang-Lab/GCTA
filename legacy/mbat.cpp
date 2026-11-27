@@ -273,28 +273,12 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
             fastbat_gene_pvalue[j] = StatFunc::pchisq(chisq_o[j], 1.0);
             
             // mbat
-            float U_prop1;
-            float eigenvalueUsed1;
-            float zscore_in_set1;
-            float Uprop_z1;
-            float lambda_prop_diag_inv1;
-            // svdDecomposition(rval, mbat_svd_gamma,eigenvalueNum_mBAT[i],eigenvalueUsed, U_prop);
-            U_prop1 =1.0;
-            eigenvalueNum_mBAT[i] = 1;
-            eigenvalueUsed1 = 0.9999997;
-            // zscore_in_set.resize(snp_indx.size());
-            // // min_snp_pval[j]=2;
-            // // min_snp_name[j]="na";
-            // for(int k = 0; k < snp_indx.size(); k++){
-            //     zscore_in_set[k] = beta[snp_indx[k]]/beta_se[snp_indx[k]];
-            // }
-            int k = 0;
-            zscore_in_set1 = _beta[include_in_gene[snp_indx[k]]]/_beta_se[include_in_gene[snp_indx[k]]];
-
-            Uprop_z1 = U_prop1 * zscore_in_set1; 
-            lambda_prop_diag_inv1 = 1 / eigenvalueUsed1;        
-            Chisq_mBAT[i] = Uprop_z1 * lambda_prop_diag_inv1 * Uprop_z1;
-            P_mbat_svd_prop[i] = StatFunc::pchisq(Chisq_mBAT[i], eigenvalueNum_mBAT[i]);
+            const int k = 0;
+            const MBAT::AssociationResult association = MBAT::singletonAssociation(
+                _beta[include_in_gene[snp_indx[k]]]/_beta_se[include_in_gene[snp_indx[k]]]);
+            eigenvalueNum_mBAT[i] = association.eigenvalueCount;
+            Chisq_mBAT[i] = association.chisq;
+            P_mbat_svd_prop[i] = association.pvalue;
 
         } else {
             snp_count=snp_num_in_gene[j];
@@ -513,28 +497,12 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
             // consider fastbat
             fastbat_set_pvalue[i] = StatFunc::pchisq(chisq_o[i], 1.0);
             // mbat
-            float U_prop1;
-            float eigenvalueUsed1;
-            float zscore_in_set1;
-            float Uprop_z1;
-            float lambda_prop_diag_inv1;
-            // svdDecomposition(rval, mbat_svd_gamma,eigenvalueNum_mBAT[i],eigenvalueUsed, U_prop);
-            U_prop1 =1.0;
-            eigenvalueNum_mBAT[i] = 1;
-            eigenvalueUsed1 = 0.9999997;
-            // zscore_in_set.resize(snp_indx.size());
-            // // min_snp_pval[j]=2;
-            // // min_snp_name[j]="na";
-            // for(int k = 0; k < snp_indx.size(); k++){
-            //     zscore_in_set[k] = beta[snp_indx[k]]/beta_se[snp_indx[k]];
-            // }
-            int k = 0;
-            zscore_in_set1 = beta[snp_indx[k]]/beta_se[snp_indx[k]];
-
-            Uprop_z1 = U_prop1 * zscore_in_set1; 
-            lambda_prop_diag_inv1 = 1 / eigenvalueUsed1;        
-            Chisq_mBAT[i] = Uprop_z1 * lambda_prop_diag_inv1 * Uprop_z1;
-            P_mbat_svd_prop[i] = StatFunc::pchisq(Chisq_mBAT[i], eigenvalueNum_mBAT[i]);
+            const int k = 0;
+            const MBAT::AssociationResult association = MBAT::singletonAssociation(
+                beta[snp_indx[k]]/beta_se[snp_indx[k]]);
+            eigenvalueNum_mBAT[i] = association.eigenvalueCount;
+            Chisq_mBAT[i] = association.chisq;
+            P_mbat_svd_prop[i] = association.pvalue;
         } else {
             snp_count=snp_num_in_set[i];
             VectorXd eigenval;

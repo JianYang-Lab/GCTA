@@ -15,6 +15,7 @@ namespace MBAT {
                           Eigen::VectorXd &eigenvaluesUsed, Eigen::MatrixXd &vectorsUsed);
     AssociationResult association(Eigen::MatrixXf &correlation, double proportion,
                                   const Eigen::VectorXd &zscores);
+    AssociationResult singletonAssociation(double zscore);
 }
 
 #endif
