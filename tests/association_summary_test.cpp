@@ -125,6 +125,45 @@ bool testGcDisabled() {
                  "disabled GC changed read count, Vp, or GC membership");
 }
 
+bool testAlleleMismatchWriter() {
+    std::ostringstream emptyOutput;
+    AssociationSummary::writeAlleleMismatches(emptyOutput, {});
+    if (!check(emptyOutput.str() == "SNP\tA1\tA2\tRefA\n",
+               "empty allele mismatch output header differs")) return false;
+
+    const std::vector<AssociationSummary::AlleleMismatch> records{
+        {"rs2", "A", "G", "T"},
+        {"rs1", "C", "T", "G"},
+    };
+    std::ostringstream output;
+    AssociationSummary::writeAlleleMismatches(output, records);
+    return check(output.str() ==
+                     "SNP\tA1\tA2\tRefA\n"
+                     "rs2\tA\tG\tT\n"
+                     "rs1\tC\tT\tG\n",
+                 "allele mismatch bytes or record order differ");
+}
+
+bool testFrequencyMismatchWriter() {
+    std::ostringstream emptyOutput;
+    AssociationSummary::writeFrequencyMismatches(emptyOutput, {});
+    if (!check(emptyOutput.str() ==
+                   "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq\n",
+               "empty frequency mismatch output header differs")) return false;
+
+    const std::vector<AssociationSummary::FrequencyMismatch> records{
+        {"rs2", "A", "G", 0.123456789, "C", "T", 0.0000001},
+        {"rs1", "C", "T", 0.25, "A", "G", 0.75},
+    };
+    std::ostringstream output;
+    AssociationSummary::writeFrequencyMismatches(output, records);
+    return check(output.str() ==
+                     "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq\n"
+                     "rs2\tA\tG\t0.123457\tC\tT\t1e-07\n"
+                     "rs1\tC\tT\t0.25\tA\tG\t0.75\n",
+                 "frequency mismatch bytes, numeric formatting, or record order differ");
+}
+
 }
 
 int main() {
@@ -132,8 +171,10 @@ int main() {
         testSkipSentinels() &&
         testFrequencyUsesAtofWithoutSentinelSkip() &&
         testFinalNewlineControlsLastRow() &&
-        testGcDisabled();
+        testGcDisabled() &&
+        testAlleleMismatchWriter() &&
+        testFrequencyMismatchWriter();
     if (!passed) return 1;
-    std::cout << "AssociationSummary parser tests passed" << std::endl;
+    std::cout << "AssociationSummary parser and writer tests passed" << std::endl;
     return 0;
 }

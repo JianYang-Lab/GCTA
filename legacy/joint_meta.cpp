@@ -30,8 +30,9 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
     double chi_buf = 0.0;
     string str_buf;
 
-    vector<string> snplist, vs_buf, bad_snp;
-    vector<string> ref_A1_buf, ref_A2_buf, bad_A1, bad_A2, bad_refA;
+    vector<string> snplist, vs_buf;
+    vector<string> ref_A1_buf, ref_A2_buf;
+    vector<AssociationSummary::AlleleMismatch> allele_mismatches;
     vector<double> freq_buf, beta_buf, beta_se_buf, pval_buf, N_o_buf;
     map<string, int>::iterator iter;
     getline(Meta, str_buf); // the header line
@@ -47,10 +48,8 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
         iter = _snp_name_map.find(row.SNP);
         i = iter->second;
         if (row.A1 != _allele1[i] && row.A1 != _allele2[i]) {
-            bad_snp.push_back(_snp_name[i]);
-            bad_A1.push_back(_allele1[i]);
-            bad_A2.push_back(_allele2[i]);
-            bad_refA.push_back(row.A1);
+            allele_mismatches.push_back(AssociationSummary::AlleleMismatch{
+                _snp_name[i], _allele1[i], _allele2[i], row.A1});
             continue;
         }
         snplist.push_back(row.SNP);
@@ -82,8 +81,7 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
 
     vector<int> indx;
     vector<string> snplist_freq;
-    vector<string> bad_snp_freq, bad_A1_freq, bad_A2_freq, bad_refA_freq, bad_otherA_freq;
-    vector<double> bad_freq_value, bad_freq_ma;
+    vector<AssociationSummary::FrequencyMismatch> frequency_mismatches;
     map<string, int> id_map;
     for (i = 0; i < snplist.size(); i++) id_map.insert(pair<string, int>(snplist[i], i));
     for (i = 0; i < _include.size(); i++) {
@@ -104,42 +102,27 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
             indx.push_back(iter->second);
         }else{
             if(flip_flag) cur_freq_value = 1.0 - cur_freq_value;
-            bad_snp_freq.push_back(cur_snp_name);
-            bad_A1_freq.push_back(_allele1[include_i]);
-            bad_A2_freq.push_back(_allele2[include_i]);
-            bad_refA_freq.push_back(_ref_A[include_i]);
-            bad_otherA_freq.push_back(_other_A[include_i]);
-            bad_freq_value.push_back(cur_freq_value);
-            bad_freq_ma.push_back(freq_buf[iter->second]);
+            frequency_mismatches.push_back(AssociationSummary::FrequencyMismatch{
+                cur_snp_name, _ref_A[include_i], _other_A[include_i], freq_buf[iter->second],
+                _allele1[include_i], _allele2[include_i], cur_freq_value});
         }
         
     }
     update_id_map_kp(snplist_freq, _snp_name_map, _include);
 
-    if (!bad_snp.empty()) {
+    if (!allele_mismatches.empty()) {
         string badsnpfile = _out + ".badsnps";
         ofstream obadsnp(badsnpfile.c_str());
-        obadsnp << "SNP\tA1\tA2\tRefA" << endl;
-        for (i = 0; i < bad_snp.size(); i++) obadsnp << bad_snp[i] << "\t" << bad_A1[i] << "\t" << bad_A2[i] << "\t" << bad_refA[i] << endl;
+        AssociationSummary::writeAlleleMismatches(obadsnp, allele_mismatches);
         obadsnp.close();
-        LOGGER << "Warning: can't match the reference alleles of " << bad_snp.size() << " SNPs to those in the genotype data. These SNPs have been saved in [" + badsnpfile + "]." << endl;
+        LOGGER << "Warning: can't match the reference alleles of " << allele_mismatches.size() << " SNPs to those in the genotype data. These SNPs have been saved in [" + badsnpfile + "]." << endl;
     }
-    if(!bad_snp_freq.empty()){
+    if(!frequency_mismatches.empty()){
         string badsnpfile = _out + ".freq.badsnps";
         ofstream obadsnp(badsnpfile.c_str());
-        obadsnp << "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq" << endl;
-        for (int i = 0; i < bad_snp_freq.size(); i++){
-            obadsnp << bad_snp_freq[i] << "\t"
-                    << bad_refA_freq[i] << "\t"
-                    << bad_otherA_freq[i] << "\t"
-                    << bad_freq_ma[i] << "\t"
-                    << bad_A1_freq[i] << "\t"
-                    << bad_A2_freq[i] << "\t"
-                    << bad_freq_value[i]
-                    << endl;
-        }
+        AssociationSummary::writeFrequencyMismatches(obadsnp, frequency_mismatches);
         obadsnp.close();
-        LOGGER << bad_snp_freq.size() << " SNP(s) have large difference of allele frequency between the GWAS summary data and the reference sample. These SNPs have been saved in [" << badsnpfile << "]." << endl; 
+        LOGGER << frequency_mismatches.size() << " SNP(s) have large difference of allele frequency between the GWAS summary data and the reference sample. These SNPs have been saved in [" << badsnpfile << "]." << endl;
     }
 
     if (_include.empty()) LOGGER.e(0, "none of the SNPs in the GWAS summary data can be found in the genotype data.");

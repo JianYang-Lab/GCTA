@@ -55,3 +55,26 @@ AssociationSummary::ParseResult AssociationSummary::parse(
     }
     return result;
 }
+
+void AssociationSummary::writeAlleleMismatches(
+    std::ostream &output, const std::vector<AlleleMismatch> &records) {
+    output << "SNP\tA1\tA2\tRefA" << std::endl;
+    for (const AlleleMismatch &record : records) {
+        output << record.SNP << "\t" << record.A1 << "\t" << record.A2 << "\t" << record.RefA << std::endl;
+    }
+}
+
+void AssociationSummary::writeFrequencyMismatches(
+    std::ostream &output, const std::vector<FrequencyMismatch> &records) {
+    output << "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq" << std::endl;
+    for (const FrequencyMismatch &record : records) {
+        output << record.SNP << "\t"
+               << record.summary_A1 << "\t"
+               << record.summary_A2 << "\t"
+               << record.summary_A1_freq << "\t"
+               << record.geno_A1 << "\t"
+               << record.geno_A2 << "\t"
+               << record.geno_A1_freq
+               << std::endl;
+    }
+}
