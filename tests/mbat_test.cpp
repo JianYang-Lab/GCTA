@@ -1,5 +1,7 @@
 #include "analysis/MBAT.h"
 
+#include <Eigen/Dense>
+
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -18,7 +20,28 @@ bool close(double actual, double expected, double tolerance = 2e-5) {
 
 }
 
+bool testSvd() {
+    Eigen::MatrixXf matrix = Eigen::MatrixXf::Zero(4, 4);
+    matrix.diagonal() << 1.0, 2.0, 3.0, 4.0;
+    const double proportions[] = {0.39, 0.65, 0.95};
+    const int counts[] = {1, 2, 4};
+    for(int test = 0; test < 3; test++) {
+        int count = 0;
+        Eigen::VectorXd values;
+        Eigen::MatrixXd vectors;
+        MBAT::svdDecomposition(matrix, proportions[test], count, values, vectors);
+        if(!check(count == counts[test] && values.size() == counts[test] && vectors.cols() == counts[test],
+                  "mBAT SVD selected dimensions differ") ||
+           !check(vectors.rows() == 4, "mBAT SVD vector row count differs")) return false;
+        for(int index = 0; index < count; index++) {
+            if(!check(close(values[index], 4.0 - count + index + 1.0), "mBAT SVD eigenvalues differ")) return false;
+        }
+    }
+    return true;
+}
+
 int main() {
+    if(!testSvd()) return 1;
     const double first = 0.2;
     const double second = 0.1;
     const double statistic = 0.5 * (std::tan((0.5 - first) * M_PI) + std::tan((0.5 - second) * M_PI));

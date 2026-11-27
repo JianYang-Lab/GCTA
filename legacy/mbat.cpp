@@ -87,42 +87,7 @@ void gcta::mbat_ACATO(double &mbat_svd_pvalue,double &fastbat_pvalue, double &P_
 }
 
 void gcta::svdDecomposition( MatrixXf &X,double &prop, int &eigenvalueNum, VectorXd &eigenvalueUsed,MatrixXd &U_prop){
-    VectorXd cumsumNonNeg; // cumulative sums of non-negative values
-    double sumNonNeg;
-
-    SelfAdjointEigenSolver<MatrixXf> eigensolver(X);
-    VectorXd eigenVal = eigensolver.eigenvalues().cast<double>();
-    MatrixXd eigenVec = eigensolver.eigenvectors().cast<double>();
-    int revIdx = eigenVal.size();
-    cumsumNonNeg.resize(revIdx);
-    cumsumNonNeg.setZero(); 
-    revIdx = revIdx -1;
-    if(eigenVal(revIdx) < 0) cout << "Error, all eigenvector are negative" << endl;
-    cumsumNonNeg(revIdx) = eigenVal(revIdx);
-    sumNonNeg = eigenVal(revIdx);
-    revIdx = revIdx -1;
-    
-    while( eigenVal(revIdx) > 1e-10 ){
-        sumNonNeg = sumNonNeg + eigenVal(revIdx);
-        cumsumNonNeg(revIdx) = eigenVal(revIdx) + cumsumNonNeg(revIdx + 1);
-        revIdx =revIdx - 1;
-        if(revIdx < 0) break; 
-    }
-    cumsumNonNeg = cumsumNonNeg * 1/sumNonNeg;
-    bool haveValue = false;
-    for (revIdx = revIdx + 1; revIdx < eigenVal.size(); revIdx ++ ){
-        if(prop >= cumsumNonNeg(revIdx) ){
-            revIdx = revIdx -1;
-            haveValue = true;
-            break;
-        }
-    }
-    if(!haveValue) revIdx = eigenVal.size() - 1;
-    // block matrix;
-
-    U_prop = eigenVec.rightCols(eigenVal.size() - revIdx);
-    eigenvalueUsed = eigenVal.tail(eigenVal.size() - revIdx);
-    eigenvalueNum = eigenVal.size() - revIdx;
+    MBAT::svdDecomposition(X, prop, eigenvalueNum, eigenvalueUsed, U_prop);
 }
 
 void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_wind, double mbat_svd_gamma, double sbat_ld_cutoff, bool mbat_write_snpset, bool GC, double GC_val,bool mbat_print_all_p)

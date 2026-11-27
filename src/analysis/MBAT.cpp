@@ -1,6 +1,11 @@
+#include "infra/cpu.h"
+
 #include "analysis/MBAT.h"
 
+#include <Eigen/Eigenvalues>
+
 #include <cmath>
+#include <iostream>
 
 #if defined _WIN32 || defined _WIN64
 #include <corecrt_math_defines.h>
@@ -33,4 +38,42 @@ double MBAT::combinedPvalue(double mbatPvalue, double fastbatPvalue) {
 
     if(statistic > 1e15) return 1.0 / statistic / M_PI;
     return 0.5 - std::atan(statistic) / M_PI;
+}
+
+void MBAT::svdDecomposition(Eigen::MatrixXf &matrix, double proportion, int &eigenvalueCount,
+                            Eigen::VectorXd &eigenvaluesUsed, Eigen::MatrixXd &vectorsUsed) {
+    Eigen::VectorXd cumulative;
+    double sum = 0.0;
+    const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXf> solver(matrix);
+    const Eigen::VectorXd eigenvalues = solver.eigenvalues().cast<double>();
+    const Eigen::MatrixXd eigenvectors = solver.eigenvectors().cast<double>();
+    int reverse = eigenvalues.size();
+    cumulative.resize(reverse);
+    cumulative.setZero();
+    reverse--;
+    if(eigenvalues(reverse) < 0) std::cout << "Error, all eigenvector are negative" << std::endl;
+    cumulative(reverse) = eigenvalues(reverse);
+    sum = eigenvalues(reverse);
+    reverse--;
+
+    while(eigenvalues(reverse) > 1e-10) {
+        sum += eigenvalues(reverse);
+        cumulative(reverse) = eigenvalues(reverse) + cumulative(reverse + 1);
+        reverse--;
+        if(reverse < 0) break;
+    }
+    cumulative *= 1.0 / sum;
+    bool haveValue = false;
+    for(reverse = reverse + 1; reverse < eigenvalues.size(); reverse++) {
+        if(proportion >= cumulative(reverse)) {
+            reverse--;
+            haveValue = true;
+            break;
+        }
+    }
+    if(!haveValue) reverse = eigenvalues.size() - 1;
+
+    vectorsUsed = eigenvectors.rightCols(eigenvalues.size() - reverse);
+    eigenvaluesUsed = eigenvalues.tail(eigenvalues.size() - reverse);
+    eigenvalueCount = eigenvalues.size() - reverse;
 }
