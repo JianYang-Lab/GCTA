@@ -257,6 +257,27 @@ def scenario_paa(gcta, work):
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".paa",))
 
+    keep = Path(work) / "input" / "keep.txt"
+    keep.write_text("".join(f"F1 I{index}\n" for index in range(2, 8)), encoding="utf-8")
+    outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "keep" / f"threads_{threads}",
+            "paa",
+            ["--bfile", prefix, "--keep", keep, "--paa", ancestral_file],
+            threads,
+            "Calculating proportion of ancestral alleles",
+        )
+        rows = read_table(output.with_suffix(".paa"))
+        assert len(rows) == 7
+        for sample, row in enumerate(rows[1:]):
+            assert row[:2] == ["F1", f"I{sample + 2}"]
+            for column, value in enumerate(expected[sample + 2]):
+                assert_close(float(row[column + 2]), value, f"PAA kept sample {sample} column {column}")
+        outputs.append(output)
+    compare_suffixes(outputs[0], outputs[1], (".paa",))
+
 
 def expected_ibc(markers, all_estimators):
     sample_count = len(markers[0])
