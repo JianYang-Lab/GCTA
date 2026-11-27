@@ -21,7 +21,33 @@ bool close(double actual, double expected) {
 
 }
 
+bool testSegments() {
+    std::vector<int> include(12);
+    std::vector<int> chromosomes(25, 0);
+    std::vector<int> positions(25, 0);
+    const std::vector<int> inputPositions{
+        1000, 1001, 1002, 20000, 20001, 40000, 100, 101, 102, 70000, 70001, 70002,
+    };
+    for(int index = 0; index < 12; index++) {
+        include[index] = 2 * (index + 1);
+        chromosomes[include[index]] = index < 6 ? 1 : 2;
+        positions[include[index]] = inputPositions[index];
+    }
+    const std::vector<SBAT::Segment> segments = SBAT::makeSegments(include, chromosomes, positions, 10000);
+    const std::vector<std::vector<int>> expected{{0, 1, 2}, {3, 4}, {5}, {6, 7, 8}, {9, 10, 11}};
+    if(!check(segments.size() == expected.size(), "SBAT segment count differs")) return false;
+    for(int index = 0; index < static_cast<int>(expected.size()); index++) {
+        if(!check(segments[index].indices == expected[index], "SBAT segment indices differ") ||
+           !check(segments[index].chromosome == (index < 3 ? 1 : 2), "SBAT segment chromosome differs") ||
+           !check(segments[index].start == positions[include[expected[index].front()]] &&
+                  segments[index].end == positions[include[expected[index].back()]],
+                  "SBAT segment boundaries differ")) return false;
+    }
+    return true;
+}
+
 int main() {
+    if(!testSegments()) return 1;
     Eigen::MatrixXf genotypes(4, 3);
     genotypes.col(0) << 1.0f, -1.0f, 1.0f, -1.0f;
     genotypes.col(1) = genotypes.col(0);

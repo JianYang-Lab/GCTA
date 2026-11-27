@@ -540,41 +540,16 @@ void gcta::sbat_seg(string sAssoc_file, int seg_size, double sbat_ld_cutoff, boo
 
 void gcta::get_sbat_seg_blk(int seg_size, vector< vector<int> > &snp_set_indx, vector<int> &set_chr, vector<int> &set_start_bp, vector<int> &set_end_bp)
 {
-    int i = 0, j = 0, k = 0, m = _include.size();
-
-    vector<int> brk_pnt;
-    brk_pnt.push_back(0);
-    for (i = 1, j = 0; i < m; i++) {
-        if (i == (m - 1)) brk_pnt.push_back(m - 1);
-        else if (_chr[_include[i]] != _chr[_include[brk_pnt[j]]]) {
-            brk_pnt.push_back(i - 1);
-            j++;
-            brk_pnt.push_back(i);
-            j++;
-        }
-        else if (_bp[_include[i]] - _bp[_include[brk_pnt[j]]] > seg_size) {
-            brk_pnt.push_back(i - 1);
-            j++;
-            brk_pnt.push_back(i);
-            j++;
-        }
-    }
-
+    const std::vector<SBAT::Segment> segments = SBAT::makeSegments(_include, _chr, _bp, seg_size);
     snp_set_indx.clear();
     set_chr.clear();
     set_start_bp.clear();
     set_end_bp.clear();
-    for (i = 0; i < brk_pnt.size() - 1; i++) {
-        int size = brk_pnt[i + 1] - brk_pnt[i] + 1;
-        if(size < 3 && (i%2 != 0)) continue;
-        vector<int> snp_indx(size);
-        for (j = brk_pnt[i], k = 0; j <= brk_pnt[i + 1]; j++, k++){
-            snp_indx[k] = j;  
-        } 
-        snp_set_indx.push_back(snp_indx);
-        set_chr.push_back(_chr[_include[brk_pnt[i]]]);
-        set_start_bp.push_back(_bp[_include[brk_pnt[i]]]);
-        set_end_bp.push_back(_bp[_include[brk_pnt[i + 1]]]);
+    for (const SBAT::Segment &segment : segments) {
+        snp_set_indx.push_back(segment.indices);
+        set_chr.push_back(segment.chromosome);
+        set_start_bp.push_back(segment.start);
+        set_end_bp.push_back(segment.end);
     }
 }
 

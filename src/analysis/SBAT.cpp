@@ -89,3 +89,40 @@ SBAT::Result SBAT::calculateLambda(const Eigen::MatrixXf &genotypes, double cuto
     result.eigenvalues = solver.eigenvalues().cast<double>();
     return result;
 }
+
+std::vector<SBAT::Segment> SBAT::makeSegments(const std::vector<int> &include,
+                                              const std::vector<int> &chromosomes,
+                                              const std::vector<int> &positions, int segmentSize) {
+    const int m = include.size();
+    std::vector<int> breakpoints{0};
+    for(int i = 1, j = 0; i < m; i++) {
+        if(i == m - 1) breakpoints.push_back(m - 1);
+        else if(chromosomes[include[i]] != chromosomes[include[breakpoints[j]]]) {
+            breakpoints.push_back(i - 1);
+            j++;
+            breakpoints.push_back(i);
+            j++;
+        } else if(positions[include[i]] - positions[include[breakpoints[j]]] > segmentSize) {
+            breakpoints.push_back(i - 1);
+            j++;
+            breakpoints.push_back(i);
+            j++;
+        }
+    }
+
+    std::vector<Segment> segments;
+    for(int i = 0; i < static_cast<int>(breakpoints.size()) - 1; i++) {
+        const int size = breakpoints[i + 1] - breakpoints[i] + 1;
+        if(size < 3 && i % 2 != 0) continue;
+        Segment segment;
+        segment.indices.resize(size);
+        for(int j = breakpoints[i], k = 0; j <= breakpoints[i + 1]; j++, k++) {
+            segment.indices[k] = j;
+        }
+        segment.chromosome = chromosomes[include[breakpoints[i]]];
+        segment.start = positions[include[breakpoints[i]]];
+        segment.end = positions[include[breakpoints[i + 1]]];
+        segments.push_back(segment);
+    }
+    return segments;
+}
