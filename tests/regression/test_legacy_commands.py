@@ -26,6 +26,7 @@ from test_ld_legacy import MARKERS as LD_MARKERS
 from test_legacy import expected_legacy_grm
 from test_raw import GENOTYPES as RAW_GENOTYPES
 from test_raw import make_fixture as make_raw_fixture
+from test_v2_flags import write_manual_grm
 
 
 SCENARIOS = (
@@ -55,6 +56,7 @@ SCENARIOS = (
     "project-loading",
     "hereg-bivar",
     "reml-variants",
+    "grm-merge",
     "grm-align",
     "make-bk",
 )
@@ -1782,6 +1784,61 @@ def scenario_reml_variants(gcta, work):
     check_mlma_variants(gcta, Path(work) / "mlma", grm, pheno)
 
 
+def scenario_grm_merge(gcta, work):
+    first_prefix = Path(work) / "input" / "first"
+    second_prefix = Path(work) / "input" / "second"
+    write_manual_grm(
+        first_prefix,
+        [0, 1, 2, 3],
+        [
+            [1.0, 0.1, 0.2, 0.3],
+            [0.1, 1.1, 0.4, 0.5],
+            [0.2, 0.4, 1.2, 0.6],
+            [0.3, 0.5, 0.6, 1.3],
+        ],
+        [
+            [10, 11, 12, 13],
+            [11, 20, 14, 15],
+            [12, 14, 30, 16],
+            [13, 15, 16, 40],
+        ],
+    )
+    write_manual_grm(
+        second_prefix,
+        [2, 3, 4, 5],
+        [
+            [2.0, 0.7, 0.8, 0.9],
+            [0.7, 2.1, 1.0, 1.1],
+            [0.8, 1.0, 2.2, 1.2],
+            [0.9, 1.1, 1.2, 2.3],
+        ],
+        [
+            [21, 22, 23, 24],
+            [22, 25, 26, 27],
+            [23, 26, 28, 29],
+            [24, 27, 29, 31],
+        ],
+    )
+    grm_list = Path(work) / "input" / "grms.txt"
+    grm_list.write_text(f"{first_prefix}\n{second_prefix}\n", encoding="utf-8")
+    expected = [78.0 / 51.0, 25.0 / 38.0, 104.5 / 65.0]
+    outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / f"threads_{threads}",
+            "merged",
+            ["--mgrm-bin", grm_list, "--make-grm"],
+            threads,
+            "2 GRMs have been merged together.",
+        )
+        assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected, output)
+        assert read_floats(output.with_suffix(".grm.N.bin")) == [51.0, 38.0, 65.0]
+        assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == "F1\tI2\nF1\tI3\n"
+        outputs.append(output)
+    assert_grm_equal(outputs[0], outputs[1])
+
+
 def scenario_grm_align(gcta, work):
     prefix, _ = make_basic_fixture(work)
     keep = Path(work) / "keep.txt"
@@ -1902,6 +1959,8 @@ def main():
         scenario_hereg_bivar(args.gcta, work)
     elif scenario == "reml-variants":
         scenario_reml_variants(args.gcta, work)
+    elif scenario == "grm-merge":
+        scenario_grm_merge(args.gcta, work)
     elif scenario == "grm-align":
         scenario_grm_align(args.gcta, work)
     else:

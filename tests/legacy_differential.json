@@ -398,6 +398,15 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "cli.legacy_commands.grm-merge",
+      "legacy_flags": ["--make-grm"],
+      "script": "test_legacy_commands.py",
+      "scenario": "grm-merge",
+      "invocation": "scenario_grm_merge invokes --mgrm-bin with disjoint sample IDs and --make-grm at 1 and 4 threads, asserting common-ID weighted sums",
+      "outputs": ["threads_*/merged.grm.bin", "threads_*/merged.grm.N.bin", "threads_*/merged.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "cli.legacy_commands.grm-align",
       "legacy_flags": ["--grm-align"],
       "script": "test_legacy_commands.py",
