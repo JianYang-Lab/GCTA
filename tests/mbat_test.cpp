@@ -40,8 +40,22 @@ bool testSvd() {
     return true;
 }
 
+bool testAssociation() {
+    Eigen::MatrixXf correlation(2, 2);
+    correlation << 1.0f, 0.5f, 0.5f, 1.0f;
+    Eigen::VectorXd zscores(2);
+    zscores << 1.0, 2.0;
+    const MBAT::AssociationResult both = MBAT::association(correlation, 0.9, zscores);
+    if(!check(both.eigenvalueCount == 2 && close(both.chisq, 4.0) && close(both.pvalue, std::exp(-2.0)),
+              "mBAT two-component association differs")) return false;
+    const MBAT::AssociationResult largest = MBAT::association(correlation, 0.7, zscores);
+    return check(largest.eigenvalueCount == 1 && close(largest.chisq, 3.0) &&
+                 close(largest.pvalue, std::erfc(std::sqrt(1.5))),
+                 "mBAT largest-component association differs");
+}
+
 int main() {
-    if(!testSvd()) return 1;
+    if(!testSvd() || !testAssociation()) return 1;
     const double first = 0.2;
     const double second = 0.1;
     const double statistic = 0.5 * (std::tan((0.5 - first) * M_PI) + std::tan((0.5 - second) * M_PI));

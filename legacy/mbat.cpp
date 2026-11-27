@@ -48,10 +48,6 @@ void gcta::mbat_ACATO(double &mbat_svd_pvalue,double &fastbat_pvalue, double &P_
     P_mBATcombo = MBAT::combinedPvalue(mbat_svd_pvalue, fastbat_pvalue);
 }
 
-void gcta::svdDecomposition( MatrixXf &X,double &prop, int &eigenvalueNum, VectorXd &eigenvalueUsed,MatrixXd &U_prop){
-    MBAT::svdDecomposition(X, prop, eigenvalueNum, eigenvalueUsed, U_prop);
-}
-
 void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_wind, double mbat_svd_gamma, double sbat_ld_cutoff, bool mbat_write_snpset, bool GC, double GC_val,bool mbat_print_all_p)
 {
     int i = 0, j = 0;
@@ -308,9 +304,6 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
             mbat_calcu_lambda(snp_include_gene, rval, eigenval, snp_count, sbat_ld_cutoff, sub_indx);
             ///////////////////////////////////////////////////////////////////////////////
             // Step 3.1 run mBAT analysis
-            MatrixXd U_prop;
-            VectorXd eigenvalueUsed;
-            svdDecomposition(rval, mbat_svd_gamma,eigenvalueNum_mBAT[j],eigenvalueUsed, U_prop);
             VectorXd zscore_in_gene;
             zscore_in_gene.resize(snp_indx.size());
             min_snp_pval[j]=2;
@@ -324,10 +317,10 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
                 zscore_in_gene[k] = _beta[include_in_gene[snp_indx[k]]]/_beta_se[include_in_gene[snp_indx[k]]];
             }
 
-            MatrixXd Uprop_z = U_prop.transpose() * zscore_in_gene; 
-            MatrixXd lambda_prop_diag_inv = eigenvalueUsed.asDiagonal().inverse();        
-            Chisq_mBAT[j] = (Uprop_z.transpose() * lambda_prop_diag_inv * Uprop_z)(0);
-            P_mbat_svd_prop[j] = StatFunc::pchisq(Chisq_mBAT[j], eigenvalueNum_mBAT[j]);
+            const MBAT::AssociationResult association = MBAT::association(rval, mbat_svd_gamma, zscore_in_gene);
+            eigenvalueNum_mBAT[j] = association.eigenvalueCount;
+            Chisq_mBAT[j] = association.chisq;
+            P_mbat_svd_prop[j] = association.pvalue;
             ///////////////////////////////////////////////////////////////////////////////
             //Step 3.2 recalculate chisq value from low correlation snp subset
             if (sbat_ld_cutoff < 1) {
@@ -551,12 +544,7 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
             mbat_calcu_lambda(snp_indx, rval, eigenval, snp_count, sbat_ld_cutoff, sub_indx);
             ///////////////////////////////////////////////////////////////////////////////
             // Step 3.1 run mBAT analysis
-            MatrixXd U_prop;
-            VectorXd eigenvalueUsed;
             VectorXd zscore_in_set;
-            MatrixXd Uprop_z;
-            MatrixXd lambda_prop_diag_inv;
-            svdDecomposition(rval, mbat_svd_gamma,eigenvalueNum_mBAT[i],eigenvalueUsed, U_prop);
             zscore_in_set.resize(snp_indx.size());
             // min_snp_pval[j]=2;
             // min_snp_name[j]="na";
@@ -565,10 +553,10 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
                 zscore_in_set[k] = beta[snp_indx[k]]/beta_se[snp_indx[k]];
             }
 
-            Uprop_z = U_prop.transpose() * zscore_in_set; 
-            lambda_prop_diag_inv = eigenvalueUsed.asDiagonal().inverse();        
-            Chisq_mBAT[i] = (Uprop_z.transpose() * lambda_prop_diag_inv * Uprop_z)(0);
-            P_mbat_svd_prop[i] = StatFunc::pchisq(Chisq_mBAT[i], eigenvalueNum_mBAT[i]);
+            const MBAT::AssociationResult association = MBAT::association(rval, mbat_svd_gamma, zscore_in_set);
+            eigenvalueNum_mBAT[i] = association.eigenvalueCount;
+            Chisq_mBAT[i] = association.chisq;
+            P_mbat_svd_prop[i] = association.pvalue;
             ///////////////////////////////////////////////////////////////////////////////
             //Step 3.2 recalculate chisq value from low correlation snp subset
             if (sbat_ld_cutoff < 1) {

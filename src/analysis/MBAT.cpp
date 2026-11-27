@@ -2,6 +2,8 @@
 
 #include "analysis/MBAT.h"
 
+#include "analysis/Distributions.h"
+
 #include <Eigen/Eigenvalues>
 
 #include <cmath>
@@ -76,4 +78,17 @@ void MBAT::svdDecomposition(Eigen::MatrixXf &matrix, double proportion, int &eig
     vectorsUsed = eigenvectors.rightCols(eigenvalues.size() - reverse);
     eigenvaluesUsed = eigenvalues.tail(eigenvalues.size() - reverse);
     eigenvalueCount = eigenvalues.size() - reverse;
+}
+
+MBAT::AssociationResult MBAT::association(Eigen::MatrixXf &correlation, double proportion,
+                                           const Eigen::VectorXd &zscores) {
+    AssociationResult result;
+    Eigen::VectorXd eigenvalues;
+    Eigen::MatrixXd vectors;
+    svdDecomposition(correlation, proportion, result.eigenvalueCount, eigenvalues, vectors);
+    const Eigen::MatrixXd projected = vectors.transpose() * zscores;
+    const Eigen::MatrixXd inverse = eigenvalues.asDiagonal().inverse();
+    result.chisq = (projected.transpose() * inverse * projected)(0);
+    result.pvalue = Distributions::chiSquareUpperSentinel(result.chisq, result.eigenvalueCount);
+    return result;
 }
