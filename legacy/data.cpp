@@ -1626,18 +1626,9 @@ void gcta::update_freq(string freq) {
 
 void gcta::save_freq(bool ssq_flag) {
     if (_mu.empty()) calcu_mu(ssq_flag);
-    string save_freq = _out + ".freq";
-    ofstream ofreq(save_freq.c_str());
-    if (!ofreq) LOGGER.e(0, "cannot open the file [" + save_freq + "] to write.");
-    int i = 0;
-    LOGGER << "Writing allele frequencies of " << _include.size() << " SNPs to [" + save_freq + "]." << endl;
-    for (i = 0; i < _include.size(); i++) {
-        ofreq << _snp_name[_include[i]] << "\t" << _ref_A[_include[i]] << "\t" << setprecision(15) << _mu[_include[i]]*0.5;
-        //        if(ssq_flag) ofreq<<"\t"<<_ssq[_include[i]]<<"\t"<<_w[_include[i]];
-        ofreq << endl;
-    }
-    ofreq.close();
-    LOGGER << "Allele frequencies of " << _include.size() << " SNPs have been saved in the file [" + save_freq + "]." << endl;
+    GenotypeTextWriter::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _fid, _pid,
+        _snp_name, _allele1, _ref_A, _mu, _dosage_flag};
+    GenotypeTextWriter::writeFrequencies(input, _out);
 }
 
 void gcta::read_indi_blup(string blup_indi_file) {
