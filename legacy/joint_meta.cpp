@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/COJO.h"
+
 void gcta::set_diff_freq(double freq_diff){
     _diff_freq = freq_diff;
 }
@@ -512,96 +514,33 @@ void gcta::eigenVector2Vector(eigenVector &x, vector<double> &y) {
 }
 
 double gcta::massoc_calcu_Ve(const vector<int> &slct, eigenVector &bJ, eigenVector &b) {
-    double Ve = 0.0;
-    int n = bJ.size();
-    vector<double> Nd_buf(n);
-    for (int k = 0; k < n; k++) {
-        Nd_buf[k] = _Nd[slct[k]];
-        Ve += _D_N[k] * bJ[k] * b[k];
-    }
-    double d_buf = CommFunc::median(Nd_buf);
-    if (d_buf - n < 1) LOGGER.e(0, "no degree of freedom is left for the residues. The model is over-fitted. Please specify a more stringent p-value cut-off.");
-    Ve = ((d_buf - 1) * _jma_Vp - Ve) / (d_buf - n);
-    if (Ve <= 0.0) LOGGER.e(0, "residual variance is out of boundary. The model is over-fitted. Please specify a more stringent p-value cut-off.");
-    return Ve;
+    COJO::Initialize initializeB = [this](const vector<int> &indices) { return init_B(indices); };
+    COJO::Initialize initializeZ = [this](const vector<int> &indices) { init_Z(indices); return true; };
+    COJO::Input<eigenVector::Scalar> input{
+        _beta, _beta_se, _D_N, _Nd, _MSX, _MSX_B, _B_N, _B_N_i, _B_i, _Z_N, _Z,
+        _jma_Ve, _jma_Vp, _jma_collinear, _GC_val, _jma_actual_geno, initializeB, initializeZ,
+    };
+    return COJO::residualVariance(input, slct, bJ, b);
 }
 
 void gcta::massoc_joint(const vector<int> &indx, eigenVector &bJ, eigenVector &bJ_se, eigenVector &pJ) {
-    if (_B_N.cols() < 1) {
-        if (!init_B(indx)) LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
-    }
-
-    int i = 0, n = indx.size();
-    double chisq = 0.0;
-    eigenVector b(n);
-    for (i = 0; i < n; i++) b[i] = _beta[indx[i]];
-    bJ.resize(n);
-    bJ_se.resize(n);
-    pJ.resize(n);
-    bJ = _B_N_i * _D_N.asDiagonal() * b;
-    bJ_se = _B_N_i.diagonal();
-    pJ = eigenVector::Ones(n);
-    if (_jma_actual_geno) _jma_Ve = massoc_calcu_Ve(indx, bJ, b);
-    bJ_se *= _jma_Ve;
-    for (i = 0; i < n; i++) {
-        if (bJ_se[i] > 1.0e-30) {
-            bJ_se[i] = sqrt(bJ_se[i]);
-            chisq = bJ[i] / bJ_se[i];
-            if (_GC_val > 0) pJ[i] = StatFunc::pchisq(chisq * chisq / _GC_val, 1);
-            else pJ[i] = StatFunc::pchisq(chisq*chisq, 1);
-        } else {
-            bJ[i] = 0.0;
-            bJ_se[i] = 0.0;
-        }
-    }
+    COJO::Initialize initializeB = [this](const vector<int> &indices) { return init_B(indices); };
+    COJO::Initialize initializeZ = [this](const vector<int> &indices) { init_Z(indices); return true; };
+    COJO::Input<eigenVector::Scalar> input{
+        _beta, _beta_se, _D_N, _Nd, _MSX, _MSX_B, _B_N, _B_N_i, _B_i, _Z_N, _Z,
+        _jma_Ve, _jma_Vp, _jma_collinear, _GC_val, _jma_actual_geno, initializeB, initializeZ,
+    };
+    COJO::joint(input, indx, bJ, bJ_se, pJ);
 }
 
 void gcta::massoc_cond(const vector<int> &slct, const vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC) {
-    if (slct.size() < 1) {
-        LOGGER.e(0, "Warning, this should not happend");
-    }
-    if (_B_N.cols() < 1) {
-        if (!init_B(slct)) LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
-    }
-    if (_Z_N.cols() < 1) init_Z(slct);
-
-    int i = 0, j = 0, n = slct.size();
-    double chisq = 0.0;
-    eigenVector b(n), se(n);
-    for (i = 0; i < n; i++) {
-        b[i] = _beta[slct[i]];
-        se[i] = _beta_se[slct[i]];
-    }
-    eigenVector bJ1 = _B_N_i * _D_N.asDiagonal() * b;
-    if (_jma_actual_geno) _jma_Ve = massoc_calcu_Ve(slct, bJ1, b);
-
-    double B2 = 0.0;
-    bC = eigenVector::Zero(remain.size());
-    bC_se = eigenVector::Zero(remain.size());
-    pC = eigenVector::Constant(remain.size(), 2);
-    eigenVector Z_Bi(n), Z_Bi_buf(n);
-    double cutoff = 1e-10 * _jma_Vp;
-    //LOGGER << "Cutoff of bC_se " << cutoff << endl;
-    for (i = 0; i < remain.size(); i++) {
-        j = remain[i];
-        B2 = _MSX[j] * _Nd[j];
-        if (!CommFunc::FloatEqual(B2, 0.0)) {
-            Z_Bi = _Z_N.col(j).transpose() * _B_N_i;
-            Z_Bi_buf = _Z.col(j).transpose() * _B_i;
-            if (_Z.col(j).dot(Z_Bi_buf) / _MSX_B[j] < _jma_collinear) {
-                bC[i] = _beta[j] - Z_Bi.cwiseProduct(_D_N).dot(b) / B2;
-                bC_se[i] = 1/B2;     // Revised by Zhihong 4 April 2017 //bC_se[i] = (B2 - _Z_N.col(j).dot(Z_Bi)) / (B2 * B2);
-            }
-        }
-        if (_jma_actual_geno) bC_se[i] *= _jma_Ve - (B2 * bC[i] * _beta[j]) / (_Nd[j] - n - 1);
-        else bC_se[i] *= _jma_Ve;
-        if (bC_se[i] > cutoff) {
-            bC_se[i] = sqrt(bC_se[i]);
-            chisq = bC[i] / bC_se[i];
-            if (_GC_val > 0) pC[i] = StatFunc::pchisq(chisq * chisq / _GC_val, 1);
-            else pC[i] = StatFunc::pchisq(chisq*chisq, 1);
-        }
-    }
+    COJO::Initialize initializeB = [this](const vector<int> &indices) { return init_B(indices); };
+    COJO::Initialize initializeZ = [this](const vector<int> &indices) { init_Z(indices); return true; };
+    COJO::Input<eigenVector::Scalar> input{
+        _beta, _beta_se, _D_N, _Nd, _MSX, _MSX_B, _B_N, _B_N_i, _B_i, _Z_N, _Z,
+        _jma_Ve, _jma_Vp, _jma_collinear, _GC_val, _jma_actual_geno, initializeB, initializeZ,
+    };
+    COJO::conditional(input, slct, remain, bC, bC_se, pC);
 }
 
 bool gcta::init_B(const vector<int> &indx)

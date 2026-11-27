@@ -1,0 +1,135 @@
+#include "infra/cpu.h"
+
+#include "analysis/COJO.h"
+
+#include "analysis/Distributions.h"
+
+#include "infra/CommFunc.h"
+#include "infra/Logger.h"
+
+#include <Eigen/Dense>
+#include <Eigen/SparseCore>
+
+#include <cmath>
+#include <vector>
+
+template<typename Scalar>
+double COJO::residualVariance(const Input<Scalar> &input, const std::vector<int> &selected,
+                              const Vector<Scalar> &jointEffects, const Vector<Scalar> &marginalEffects) {
+    double variance = 0.0;
+    const int n = jointEffects.size();
+    std::vector<double> sampleSizes(n);
+    for(int k = 0; k < n; k++) {
+        sampleSizes[k] = input.Nd[selected[k]];
+        variance += input.D_N[k] * jointEffects[k] * marginalEffects[k];
+    }
+    const double medianSampleSize = CommFunc::median(sampleSizes);
+    if(medianSampleSize - n < 1) {
+        LOGGER.e(0, "no degree of freedom is left for the residues. The model is over-fitted. Please specify a more stringent p-value cut-off.");
+    }
+    variance = ((medianSampleSize - 1) * input.phenotypicVariance - variance) / (medianSampleSize - n);
+    if(variance <= 0.0) {
+        LOGGER.e(0, "residual variance is out of boundary. The model is over-fitted. Please specify a more stringent p-value cut-off.");
+    }
+    return variance;
+}
+
+template<typename Scalar>
+void COJO::joint(const Input<Scalar> &input, const std::vector<int> &indices,
+                 Vector<Scalar> &effects, Vector<Scalar> &standardErrors, Vector<Scalar> &pvalues) {
+    if(input.B_N.cols() < 1) {
+        if(!input.initializeB(indices)) {
+            LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
+        }
+    }
+
+    const int n = indices.size();
+    double chisq = 0.0;
+    Vector<Scalar> marginal(n);
+    for(int i = 0; i < n; i++) marginal[i] = input.beta[indices[i]];
+    effects.resize(n);
+    standardErrors.resize(n);
+    pvalues.resize(n);
+    effects = input.B_N_i * input.D_N.asDiagonal() * marginal;
+    standardErrors = input.B_N_i.diagonal();
+    pvalues = Vector<Scalar>::Ones(n);
+    if(input.actualGenotypes) input.residualVariance = residualVariance(input, indices, effects, marginal);
+    standardErrors *= input.residualVariance;
+    for(int i = 0; i < n; i++) {
+        if(standardErrors[i] > 1.0e-30) {
+            standardErrors[i] = std::sqrt(standardErrors[i]);
+            chisq = effects[i] / standardErrors[i];
+            if(input.gc > 0) pvalues[i] = Distributions::chiSquareUpperSentinel(chisq * chisq / input.gc, 1);
+            else pvalues[i] = Distributions::chiSquareUpperSentinel(chisq * chisq, 1);
+        } else {
+            effects[i] = 0.0;
+            standardErrors[i] = 0.0;
+        }
+    }
+}
+
+template<typename Scalar>
+void COJO::conditional(const Input<Scalar> &input, const std::vector<int> &selected,
+                       const std::vector<int> &remaining, Vector<Scalar> &effects,
+                       Vector<Scalar> &standardErrors, Vector<Scalar> &pvalues) {
+    if(selected.size() < 1) LOGGER.e(0, "Warning, this should not happend");
+    if(input.B_N.cols() < 1) {
+        if(!input.initializeB(selected)) {
+            LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
+        }
+    }
+    if(input.Z_N.cols() < 1) input.initializeZ(selected);
+
+    const int n = selected.size();
+    double chisq = 0.0;
+    Vector<Scalar> marginal(n), marginalSe(n);
+    for(int i = 0; i < n; i++) {
+        marginal[i] = input.beta[selected[i]];
+        marginalSe[i] = input.betaSe[selected[i]];
+    }
+    const Vector<Scalar> jointEffects = input.B_N_i * input.D_N.asDiagonal() * marginal;
+    if(input.actualGenotypes) input.residualVariance = residualVariance(input, selected, jointEffects, marginal);
+
+    double B2 = 0.0;
+    effects = Vector<Scalar>::Zero(remaining.size());
+    standardErrors = Vector<Scalar>::Zero(remaining.size());
+    pvalues = Vector<Scalar>::Constant(remaining.size(), 2.0);
+    Vector<Scalar> Z_Bi(n), Z_Bi_buf(n);
+    const double cutoff = 1e-10 * input.phenotypicVariance;
+    for(int i = 0; i < static_cast<int>(remaining.size()); i++) {
+        const int j = remaining[i];
+        B2 = input.MSX[j] * input.Nd[j];
+        if(!CommFunc::FloatEqual(B2, 0.0)) {
+            Z_Bi = input.Z_N.col(j).transpose() * input.B_N_i;
+            Z_Bi_buf = input.Z.col(j).transpose() * input.B_i;
+            if(input.Z.col(j).dot(Z_Bi_buf) / input.MSX_B[j] < input.collinear) {
+                effects[i] = input.beta[j] - Z_Bi.cwiseProduct(input.D_N).dot(marginal) / B2;
+                standardErrors[i] = 1 / B2;
+            }
+        }
+        if(input.actualGenotypes) {
+            standardErrors[i] *= input.residualVariance - (B2 * effects[i] * input.beta[j]) / (input.Nd[j] - n - 1);
+        } else {
+            standardErrors[i] *= input.residualVariance;
+        }
+        if(standardErrors[i] > cutoff) {
+            standardErrors[i] = std::sqrt(standardErrors[i]);
+            chisq = effects[i] / standardErrors[i];
+            if(input.gc > 0) pvalues[i] = Distributions::chiSquareUpperSentinel(chisq * chisq / input.gc, 1);
+            else pvalues[i] = Distributions::chiSquareUpperSentinel(chisq * chisq, 1);
+        }
+    }
+}
+
+template double COJO::residualVariance<float>(const Input<float> &, const std::vector<int> &,
+    const Vector<float> &, const Vector<float> &);
+template double COJO::residualVariance<double>(const Input<double> &, const std::vector<int> &,
+    const Vector<double> &, const Vector<double> &);
+template void COJO::joint<float>(const Input<float> &, const std::vector<int> &,
+    Vector<float> &, Vector<float> &, Vector<float> &);
+template void COJO::joint<double>(const Input<double> &, const std::vector<int> &,
+    Vector<double> &, Vector<double> &, Vector<double> &);
+template void COJO::conditional<float>(const Input<float> &, const std::vector<int> &,
+    const std::vector<int> &, Vector<float> &, Vector<float> &, Vector<float> &);
+template void COJO::conditional<double>(const Input<double> &, const std::vector<int> &,
+    const std::vector<int> &, Vector<double> &, Vector<double> &, Vector<double> &);
