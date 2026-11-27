@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "data/io/DenseGRM.h"
+
 #include <iterator>
 #include <unordered_set>
 
@@ -188,67 +190,8 @@ void gcta::calcu_grm_var(double &diag_m, double &diag_v, double &off_m, double &
 
 void gcta::output_grm(bool output_grm_bin)
 {
-    int i = 0, j = 0;
-    string grm_file;
-    if (output_grm_bin) {
-        // Save matrix A in binary file
-        grm_file = _out + ".grm.bin";
-        fstream A_Bin(grm_file.c_str(), ios::out | ios::binary);
-        if (!A_Bin) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
-        float f_buf = 0.0;
-        int size = sizeof (float);
-        for (i = 0; i < _keep.size(); i++) {
-            for (j = 0; j <= i; j++) {
-                f_buf = (float) (_grm(i, j));
-                A_Bin.write((char*) &f_buf, size);
-            }
-        }
-        A_Bin.close();
-        LOGGER << "GRM of " << _keep.size() << " individuals has been saved in the file [" + grm_file + "] (in binary format)." << endl;
-
-        string grm_N_file = _out + ".grm.N.bin";
-        fstream N_Bin(grm_N_file.c_str(), ios::out | ios::binary);
-        if (!N_Bin) LOGGER.e(0, "cannot open the file [" + grm_N_file + "] to write.");
-        f_buf = 0.0;
-        size = sizeof (int);
-        for (i = 0; i < _keep.size(); i++) {
-            for (j = 0; j <= i; j++) {
-                f_buf = (float) (_grm_N(i, j));
-                N_Bin.write((char*) &f_buf, size);
-            }
-        }
-        N_Bin.close();
-        LOGGER << "Number of SNPs to calculate the genetic relationship between each pair of individuals has been saved in the file [" + grm_N_file + "] (in binary format)." << endl;
-    } 
-    else {
-        // Save A matrix in txt format
-        grm_file = _out + ".grm.gz";
-        gzofstream zoutf;
-        zoutf.open(grm_file.c_str());
-        if (!zoutf.is_open()) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
-        LOGGER << "Saving the genetic relationship matrix to the file [" + grm_file + "] (in compressed text format)." << endl;
-        zoutf.setf(ios::scientific);
-        zoutf.precision(6);
-        for (i = 0; i < _keep.size(); i++) {
-            if (_grm_N.rows() > 0){
-                zoutf.setf(ios::scientific);
-                zoutf.precision(6);
-                for (j = 0; j <= i; j++) zoutf << i + 1 << '\t' << j + 1 << '\t' << _grm_N(i, j) << '\t' << _grm(i, j) << endl;
-            }
-            else{ 
-                for (j = 0; j <= i; j++) zoutf << i + 1 << '\t' << j + 1 << "\t0\t" << _grm(i, j) << endl;
-            }
-        }
-        zoutf.close();
-        LOGGER << "The genetic relationship matrix has been saved in the file [" + grm_file + "] (in compressed text format)." << endl;
-    }
-
-    string famfile = _out + ".grm.id";
-    ofstream Fam(famfile.c_str());
-    if (!Fam) LOGGER.e(0, "cannot open the file [" + famfile + "] to write.");
-    for (i = 0; i < _keep.size(); i++) Fam << _fid[_keep[i]] + "\t" + _pid[_keep[i]] << endl;
-    Fam.close();
-    LOGGER << "IDs for the GRM file [" + grm_file + "] have been saved in the file [" + famfile + "]." << endl;
+    DenseGRM::Output output{_grm, _grm_N, _fid, _pid, _keep};
+    DenseGRM::write(output, _out, output_grm_bin);
 }
 
 int gcta::read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only)
