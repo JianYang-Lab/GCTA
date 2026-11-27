@@ -13,6 +13,7 @@
 #include "gcta.h"
 
 #include "analysis/COJO.h"
+#include "analysis/SBLUP.h"
 
 void gcta::set_diff_freq(double freq_diff){
     _diff_freq = freq_diff;
@@ -835,99 +836,17 @@ void gcta::run_massoc_sblup(string metafile, int wind_size, double lambda)
 
 bool gcta::massoc_sblup(double lambda, eigenVector &bJ)
 {
-    int i = 0, j = 0, k = 0, n = _keep.size(), m = _include.size();
-    //eigenVector D(_include.size());
-    //eigenVector invsqrtvar(_include.size());
-    eigenVector Xty(_include.size());
-    uint64_t num_err_snp = 0;
-    for(int i = 0; i < _include.size(); i++){
-        //D[i] = _MSX[i] * _N_o[i];
-        //invsqrtvar[i] = 1/sqrt(_MSX[i]);
-        Xty[i] = sqrt(_MSX[i]) * _N_o[i] * _beta[i];
-        if(_MSX_B[i] < 1e-10){
-            num_err_snp++;
-        }
-    }
-    if(num_err_snp > 0){
-        LOGGER.e(0, "there are " + to_string(num_err_snp) + " SNPs with MAF=0.");
-    }
-
-    //eigenVector Xty = invsqrtvar.array() * D.array() * _beta.array();
-
-
-    /*
-    vector<int> nz_i(m), nz_j(m);
-    for (i = 0; i < _include.size(); i++){
-        nz_i[i]=0;
-        nz_j[i]=0;
-    }
-    */
-    LOGGER << "Calculating the LD correlation matrix of all the " << _include.size() << " SNPs..." << endl;
-    eigenSparseMat B(_include.size(), _include.size());
-    vector<int> n_elements(_include.size());
-
-    for (i = 0; i < _include.size(); i++) {
-        int count = 1; 
-        for (j = i + 1; j < _include.size(); j++) {
-            if (_chr[_include[i]] == _chr[_include[j]] && abs(_bp[_include[i]] - _bp[_include[j]]) < _jma_wind_size) {
-                count++;
-            }
-        }
-        n_elements[i] = count;
-    }
-    B.reserve(n_elements);
-
-    //ofstream out_debug(_out + ".debug");
-    for (i = 0; i < _include.size(); i++) {
-        // change here: get standardized genotypes
-        eigenVector x_i(_keep.size());
-        makex_eigenVector_std(i, x_i, false, sqrt(_MSX_B[i]));
-        B.insertBackUncompressed(i, i) =  _N_o[i] + lambda;
-       // out_debug << i << "\t" << i << "\t" << _N_o[i] + lambda << endl;
-        #pragma omp parallel for ordered schedule(static) private(j)
-        for (j = i + 1; j < _include.size(); j++) {
-            if (_chr[_include[i]] == _chr[_include[j]] && abs(_bp[_include[i]] - _bp[_include[j]]) < _jma_wind_size) {
-                eigenVector x_j(_keep.size());
-                // change here: get standardized genotypes
-                makex_eigenVector_std(j, x_j, false, sqrt(_MSX_B[j]));
-                double prod = x_i.dot(x_j) / (double)n;
-                double temp = prod * min(_Nd[i], _Nd[j]) * sqrt(_MSX[i] * _MSX[j] / (_MSX_B[i] * _MSX_B[j]));
-                #pragma omp ordered
-                {
-                    B.insertBackUncompressed(j, i) =  temp;
-                }
-                //out_debug << j << "\t" << i << "\t" << _snp_name[_include[j]] << "\t" << _snp_name[_include[i]] << "\t" << temp << endl;
-            }
-        }
-        if((i + 1) % 1000 == 0 || (i + 1) == _include.size()) LOGGER << i + 1 << " of " << _include.size() << " SNPs.\r";
-    }
-    //out_debug.close();
-  
-    LOGGER << "Estimating the joint effects of all SNPs ..." << endl;
-    // change here
-    //eigenVector Xty = D.array() * _beta.array();
-    SimplicialLDLT<eigenSparseMat> solver;
-    solver.compute(B);
-    if(solver.info()!=Success) {
-        LOGGER.e(0, "decomposition failed. The SNP correlation matrix is not positive definite.");
-    }
-    bJ = solver.solve(Xty);
-    if(solver.info()!=Success) {
-        LOGGER.e(0, "solving failed. Unable to solve the BLUP equation.");
-    }
-
-    // debug
-    //LOGGER<<"_MSX: "<<_MSX<<endl;
-    //LOGGER<<"Nd: "<<_Nd<<endl;
-    //LOGGER<<"B: "<<B<<endl;
-    //LOGGER<<"D: "<<D<<endl;
-    //LOGGER<<"_beta: "<<_beta<<endl;
-    //LOGGER<<"bJ: "<<bJ<<endl;
-
-    //LOGGER<<"B inverse: "<<ldlt.solve(eigenMatrix::Identity(_include.size(), _include.size()))<<endl;
-
-
-    return (true);
+    SBLUP::StandardizedReader<eigenVector::Scalar> reader = [this](int index) {
+        eigenVector x(_keep.size());
+        makex_eigenVector_std(index, x, false, sqrt(_MSX_B[index]));
+        return x;
+    };
+    SBLUP::Input<eigenVector::Scalar> input{
+        _MSX, _Nd, _MSX_B, _N_o, _beta, _include, _chr, _bp,
+        static_cast<int>(_keep.size()), _jma_wind_size, lambda, reader,
+    };
+    bJ = SBLUP::estimate(input);
+    return true;
 }
 
 
