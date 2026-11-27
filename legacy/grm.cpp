@@ -232,92 +232,11 @@ int gcta::read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, 
 
 void gcta::read_grm(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only, bool dont_read_N)
 {
-    if (_grm_bin_flag) read_grm_bin(grm_file, grm_id, out_id_log, read_id_only, dont_read_N);
-    else read_grm_gz(grm_file, grm_id, out_id_log, read_id_only);
-}
-
-void gcta::read_grm_gz(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only) {
-    long n = read_grm_id(grm_file, grm_id, out_id_log, read_id_only);
-
+    const int n = read_grm_id(grm_file, grm_id, out_id_log, read_id_only);
     if (read_id_only) return;
-
-    string grm_gzfile = grm_file + ".grm.gz", str_buf;
-    const int MAX_LINE_LENGTH = 1000;
-    char buf[MAX_LINE_LENGTH];
-    gzifstream zinf;
-    zinf.open(grm_gzfile.c_str());
-    if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + grm_gzfile + "] to read.");
-
-    long indx1 = 0, indx2 = 0, nline = 0;
-    double grm_buf = 0.0, grm_N_buf;
-    string errmsg = "failed to read [" + grm_gzfile + "]. The format of the GRM file has been changed?\nError occurs in line:\n";
-    LOGGER << "Reading the GRM from [" + grm_gzfile + "]." << endl;
-    _grm.resize(n, n);
-    _grm_N.resize(n, n);
-    while (1) {
-        zinf.getline(buf, MAX_LINE_LENGTH, '\n');
-        if (zinf.fail() || !zinf.good()) break;
-        stringstream ss(buf);
-        if (!(ss >> indx1)) LOGGER.e(0, errmsg + buf);
-        if (!(ss >> indx2)) LOGGER.e(0, errmsg + buf);
-        if (!(ss >> grm_N_buf)) LOGGER.e(0, errmsg + buf);
-        if (!(ss >> grm_buf)) LOGGER.e(0, errmsg + buf);
-        if (indx1 < indx2 || indx1 > n || indx2 > n) LOGGER.e(0, errmsg + buf);
-        if (grm_N_buf == 0) LOGGER << "Warning: " << buf << endl;
-        _grm_N(indx1 - 1, indx2 - 1) = _grm_N(indx2 - 1, indx1 - 1) = grm_N_buf;
-        _grm(indx1 - 1, indx2 - 1) = _grm(indx2 - 1, indx1 - 1) = grm_buf;
-        nline++;
-        if (ss >> str_buf) LOGGER.e(0, errmsg + buf);
-    }
-    zinf.close();
-    if (!_within_family && nline != (long) n * (n + 1)*0.5){
-        stringstream errmsg_tmp;
-        errmsg_tmp << "there are " << nline << " lines in the [" << grm_gzfile << "] file. The expected number of lines is " << (long) (n * (n + 1)*0.5) << "." << endl;
-        LOGGER.e(0, errmsg_tmp.str());
-        //LOGGER.e(0, "incorrect number of lines in the grm file. Are *.grm.gz file and *.grm.id file mismatched?");
-    }
-    LOGGER << "GRM for " << n << " individuals are included from [" + grm_gzfile + "]." << endl;
-}
-
-void gcta::read_grm_bin(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only, bool dont_read_N)
-{
-    int i = 0, j = 0, n = read_grm_id(grm_file, grm_id, out_id_log, read_id_only);
-
-    if (read_id_only) return;
-
-    string grm_binfile = grm_file + ".grm.bin";
-    ifstream A_bin(grm_binfile.c_str(), ios::in | ios::binary);
-    if (!A_bin.is_open()) LOGGER.e(0, "cannot open the file [" + grm_binfile + "] to read.");
-    _grm.resize(n, n);
-    LOGGER << "Reading the GRM from [" + grm_binfile + "]." << endl;
-    int size = sizeof (float);
-    float f_buf = 0.0;
-    for (i = 0; i < n; i++) {
-        for (j = 0; j <= i; j++) {
-            if (!(A_bin.read((char*) &f_buf, size))) LOGGER.e(0, "Is the size of the [" + grm_binfile + "] file incorrect?");
-            _grm(j, i) = _grm(i, j) = f_buf;
-        }
-    }
-    A_bin.close();
-
-    if(!dont_read_N){
-        string grm_Nfile = grm_file + ".grm.N.bin";
-        ifstream N_bin(grm_Nfile.c_str(), ios::in | ios::binary);
-        if (!N_bin.is_open()) LOGGER.e(0, "cannot open the file [" + grm_Nfile + "] to read.");
-        _grm_N.resize(n, n);
-        LOGGER << "Reading the number of SNPs for the GRM from [" + grm_Nfile + "]." << endl;
-        size = sizeof (float);
-        f_buf = 0.0;
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) {
-                if (!(N_bin.read((char*) &f_buf, size))) LOGGER.e(0, "Is the size of the [" + grm_Nfile + "] file incorrect?");
-                _grm_N(j, i) = _grm_N(i, j) = f_buf;
-            }
-        }
-        N_bin.close();
-    }
-
-    LOGGER << "GRM for " << n << " individuals are included from [" + grm_binfile + "]." << endl;
+    DenseGRM::MatrixData data = DenseGRM::read(grm_file, n, _grm_bin_flag, dont_read_N, _within_family);
+    _grm = data.matrix;
+    if (!dont_read_N) _grm_N = data.counts;
 }
 
 void gcta::rm_cor_indi(double grm_cutoff) {

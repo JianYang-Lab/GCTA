@@ -15,6 +15,13 @@ namespace DenseGRM {
         const std::vector<int> &keep;
     };
 
+    struct MatrixData {
+        Eigen::MatrixXd matrix;
+        Eigen::MatrixXf counts;
+    };
+
+    MatrixData read(const std::string &inputPrefix, int sampleCount, bool binary,
+                    bool skipCounts, bool withinFamily);
     void write(const Output &output, const std::string &outputPrefix, bool binary);
 }
 
