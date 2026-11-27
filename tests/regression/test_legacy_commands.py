@@ -1038,7 +1038,14 @@ def scenario_cojo_select(gcta, work):
         compare_suffixes(outputs[0], outputs[1], (".jma.cojo", ".ldr.cojo"))
 
 
-def expected_conditional(markers, statistics, given_index):
+def expected_conditional(markers, statistics, given_indices, positions=None, window_size=None):
+    given_indices = sorted(given_indices)
+    if positions is None:
+        positions = [1000 + index for index in range(len(markers))]
+
+    def in_window(first, second):
+        return window_size is None or abs(positions[first] - positions[second]) < 1000 * window_size
+
     sample_count = len(markers[0])
     variances = []
     for stat in statistics:
@@ -1061,25 +1068,68 @@ def expected_conditional(markers, statistics, given_index):
         centered.append(values)
         msx_b.append(sum(value * value for value in values) / sample_count)
     expected = {}
-    for index, stat in enumerate(statistics):
-        if index == given_index:
-            continue
-        covariance = sum(
-            first * second for first, second in zip(centered[index], centered[given_index])
-        ) / sample_count
-        z = (
-            covariance
-            * min(nd[index], nd[given_index])
-            * math.sqrt(msx[index] * msx[given_index] / (msx_b[index] * msx_b[given_index]))
+    if len(given_indices) == 1:
+        given_index = given_indices[0]
+        for index, stat in enumerate(statistics):
+            if index == given_index:
+                continue
+            covariance = sum(
+                first * second for first, second in zip(centered[index], centered[given_index])
+            ) / sample_count
+            z = (
+                covariance
+                * min(nd[index], nd[given_index])
+                * math.sqrt(msx[index] * msx[given_index] / (msx_b[index] * msx_b[given_index]))
+                if in_window(given_index, index)
+                else 0.0
+            )
+            b2 = msx[index] * nd[index]
+            beta = stat["beta"] - z * statistics[given_index]["beta"] / b2
+            se = math.sqrt(phenotypic_variance / b2)
+            expected[index] = (nd[index], beta, se, normal_pvalue(beta / se))
+        return expected
+    covariance = [
+        [
+            sum(first * second for first, second in zip(centered[row], centered[column])) / sample_count
+            for column in range(len(markers))
+        ]
+        for row in range(len(markers))
+    ]
+
+    def weighted_covariance(first, second):
+        if first != second and not in_window(first, second):
+            return 0.0
+        return (
+            covariance[first][second]
+            * min(nd[first], nd[second])
+            * math.sqrt(msx[first] * msx[second] / (msx_b[first] * msx_b[second]))
         )
+
+    b_n = [
+        [weighted_covariance(first, second) for second in given_indices]
+        for first in given_indices
+    ]
+    b_n_inverse = invert_matrix(b_n)
+    d_n = [msx[index] * nd[index] for index in given_indices]
+    for index, stat in enumerate(statistics):
+        if index in given_indices:
+            continue
+        z_n = [weighted_covariance(given, index) for given in given_indices]
+        z_bi = [
+            sum(z_n[row] * b_n_inverse[row][column] for row in range(len(given_indices)))
+            for column in range(len(given_indices))
+        ]
         b2 = msx[index] * nd[index]
-        beta = stat["beta"] - z * statistics[given_index]["beta"] / b2
+        beta = stat["beta"] - sum(
+            z_bi[position] * d_n[position] * statistics[given]["beta"]
+            for position, given in enumerate(given_indices)
+        ) / b2
         se = math.sqrt(phenotypic_variance / b2)
         expected[index] = (nd[index], beta, se, normal_pvalue(beta / se))
     return expected
 
 
-def assert_conditional_output(output, statistics, expected, threshold=None):
+def assert_conditional_output(output, statistics, expected, threshold=None, positions=None):
     expected_indices = [
         index for index, values in expected.items() if threshold is None or values[3] < threshold
     ]
@@ -1090,7 +1140,8 @@ def assert_conditional_output(output, statistics, expected, threshold=None):
     assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in expected_indices]
     for row, index in zip(rows[1:], expected_indices):
         stat = statistics[index]
-        assert row[:4] == ["1", f"rs{index}", str(1000 + index), "A"]
+        bp = 1000 + index if positions is None else positions[index]
+        assert row[:4] == ["1", f"rs{index}", str(bp), "A"]
         for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
             assert_close(float(row[column]), stat[key], f"conditional marginal {index}")
         assert_close(float(row[8]), expected[index][0], f"conditional effective N {index}")
@@ -1101,10 +1152,8 @@ def assert_conditional_output(output, statistics, expected, threshold=None):
 
 def scenario_cojo_cond(gcta, work):
     prefix, markers, meta, statistics = make_summary_fixture(work)
-    given = Path(work) / "given.txt"
-    given.write_text("rs1\n", encoding="utf-8")
-    expected = expected_conditional(markers, statistics, 1)
-    for name, extra, threshold in (("all", [], None), ("restricted", ["--restrict-output-pC", 0.05], 0.05)):
+
+    def check_conditional(given, given_indices, expected, name, extra=(), threshold=None, positions=None):
         outputs = []
         for threads in (1, 4):
             output = run_legacy(
@@ -1117,12 +1166,62 @@ def scenario_cojo_cond(gcta, work):
             )
             given_rows = read_table(path_with(output, ".given.cojo"))
             assert given_rows[0] == ["Chr", "SNP", "bp", "refA", "freq", "b", "se", "p"]
-            assert len(given_rows) == 2 and given_rows[1][1] == "rs1"
-            for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
-                assert_close(float(given_rows[1][column]), statistics[1][key], "given COJO statistic")
-            assert_conditional_output(output, statistics, expected, threshold)
+            assert [row[1] for row in given_rows[1:]] == [f"rs{index}" for index in given_indices]
+            for row, index in zip(given_rows[1:], given_indices):
+                bp = 1000 + index if positions is None else positions[index]
+                assert row[2] == str(bp)
+                for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
+                    assert_close(float(row[column]), statistics[index][key], "given COJO statistic")
+            assert_conditional_output(output, statistics, expected, threshold, positions)
             outputs.append(output)
         compare_suffixes(outputs[0], outputs[1], (".given.cojo", ".cma.cojo"))
+
+    given = Path(work) / "given.txt"
+    given.write_text("rs1\n", encoding="utf-8")
+    expected = expected_conditional(markers, statistics, [1])
+    check_conditional(given, [1], expected, "all")
+    check_conditional(
+        given, [1], expected, "restricted", ["--restrict-output-pC", 0.05], 0.05
+    )
+    bim = path_with(prefix, ".bim")
+    original_bim = bim.read_text(encoding="utf-8")
+    positions = [1000 + 2000 * index for index in range(len(markers))]
+    rows = []
+    for index, line in enumerate(original_bim.splitlines()):
+        fields = line.split()
+        fields[3] = str(positions[index])
+        rows.append(" ".join(fields))
+    bim.write_text("".join(f"{row}\n" for row in rows), encoding="utf-8")
+    try:
+        for given_indices in ([1, 4], [1, 3, 4]):
+            name = f"given_{'_'.join(str(index) for index in given_indices)}"
+            given = Path(work) / f"{name}.txt"
+            given.write_text("".join(f"rs{index}\n" for index in given_indices), encoding="utf-8")
+            expected = {
+                wind: expected_conditional(markers, statistics, given_indices, positions, wind)
+                for wind in (1, 2, 100)
+            }
+            for wind in (1, 2):
+                assert any(
+                    not math.isclose(
+                        expected[wind][index][1],
+                        expected[100][index][1],
+                        rel_tol=1e-12,
+                        abs_tol=1e-15,
+                    )
+                    for index in expected[wind]
+                ), f"--cojo-wind {wind} did not exclude any conditional estimator for {name}"
+            for wind in (1, 2, 100):
+                check_conditional(
+                    given,
+                    given_indices,
+                    expected[wind],
+                    f"{name}/wind_{wind}",
+                    ["--cojo-wind", wind],
+                    positions=positions,
+                )
+    finally:
+        bim.write_text(original_bim, encoding="utf-8")
 
     weak = Path(work) / "weak.ma"
     weak.write_text(
