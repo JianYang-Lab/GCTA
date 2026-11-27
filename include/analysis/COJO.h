@@ -75,6 +75,12 @@ namespace COJO {
     void writeJoint(std::ostream &out, const std::vector<JointRecord> &records, bool gcAdjusted);
 
     template<typename Scalar>
+    void summaryMoments(const Vector<Scalar> &frequency, const Vector<Scalar> &beta,
+                        const Vector<Scalar> &betaSe, const Vector<Scalar> &originalN,
+                        const Vector<Scalar> &genotypeVariance, double phenotypicVariance,
+                        bool actualGenotypes, Vector<Scalar> &MSX, Vector<Scalar> &Nd);
+
+    template<typename Scalar>
     void writeLd(std::ostream &out, const std::vector<std::string> &names,
                  const Matrix<Scalar> &correlation);
 
@@ -245,6 +251,12 @@ namespace COJO {
     template<typename Scalar>
     void selectStepwise(const StepwiseState<Scalar> &state);
 
+    extern template void summaryMoments<float>(const Vector<float> &, const Vector<float> &,
+        const Vector<float> &, const Vector<float> &, const Vector<float> &, double, bool,
+        Vector<float> &, Vector<float> &);
+    extern template void summaryMoments<double>(const Vector<double> &, const Vector<double> &,
+        const Vector<double> &, const Vector<double> &, const Vector<double> &, double, bool,
+        Vector<double> &, Vector<double> &);
     extern template bool initializeB<float>(const SparseInput<float> &, const std::vector<int> &,
         Sparse<float> &, Sparse<float> &, Sparse<float> &, Sparse<float> &, Vector<float> &);
     extern template bool initializeB<double>(const SparseInput<double> &, const std::vector<int> &,

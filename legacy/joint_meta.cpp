@@ -210,13 +210,7 @@ void gcta::init_massoc(string metafile, bool GC, double GC_val)
         makex_eigenVector(i, x, true, true);
         _MSX_B[i] = x.squaredNorm() / (double)n;
     }
-    if (_jma_actual_geno) {
-        _MSX = _MSX_B;
-        _Nd = _N_o;
-    } else {
-        _MSX = 2.0 * _freq.array()*(1.0 - _freq.array());
-        for (i = 0; i < m; i++) _Nd[i] = (_jma_Vp - _MSX[i] * _beta[i] * _beta[i]) / (_MSX[i] * _beta_se[i] * _beta_se[i]) + 1; // revised by JY 25/11/13 according to Eq. 13, Yang et al. 2012 NG
-    }
+    COJO::summaryMoments(_freq, _beta, _beta_se, _N_o, _MSX_B, _jma_Vp, _jma_actual_geno, _MSX, _Nd);
 }
 
 void gcta::read_fixed_snp(string snplistfile, string msg, vector<int> &pgiven, vector<int> &remain) {

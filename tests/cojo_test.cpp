@@ -148,6 +148,52 @@ bool testWriteJoint() {
 }
 
 template<typename Scalar>
+bool testSummaryMoments() {
+    COJO::Vector<Scalar> frequency(4), beta(4), betaSe(4), originalN(4), genotypeVariance(4);
+    frequency << 0.2, 0.35, 0.5, 0.75;
+    beta << 0.4, -0.7, 1.2, 0.25;
+    betaSe << 0.1, 0.2, 0.15, 0.3;
+    originalN << 1000.0, 1200.0, 800.0, 1500.0;
+    genotypeVariance << 0.38, 0.46, 0.51, 0.37;
+    const COJO::Vector<Scalar> frequencyCopy = frequency, betaCopy = beta, betaSeCopy = betaSe;
+    const COJO::Vector<Scalar> originalNCopy = originalN, genotypeVarianceCopy = genotypeVariance;
+    const double phenotypicVariance = 1.37;
+    COJO::Vector<Scalar> MSX = COJO::Vector<Scalar>::Constant(5, Scalar(-1.0));
+    COJO::Vector<Scalar> Nd = COJO::Vector<Scalar>::Constant(5, Scalar(-2.0));
+
+    COJO::summaryMoments(frequency, beta, betaSe, originalN, genotypeVariance,
+                         phenotypicVariance, true, MSX, Nd);
+    if(!check(MSX.size() == 4 && Nd.size() == 4, "COJO actual summary moment sizes differ")) {
+        return false;
+    }
+    for(int i = 0; i < 4; i++) {
+        if(!check(MSX[i] == genotypeVariance[i], "COJO actual MSX is not an exact copy") ||
+           !check(Nd[i] == originalN[i], "COJO actual Nd is not an exact copy")) return false;
+    }
+
+    MSX = COJO::Vector<Scalar>::Constant(7, Scalar(-3.0));
+    Nd = COJO::Vector<Scalar>::Constant(7, Scalar(-4.0));
+    COJO::summaryMoments(frequency, beta, betaSe, originalN, genotypeVariance,
+                         phenotypicVariance, false, MSX, Nd);
+    if(!check(MSX.size() == 4 && Nd.size() == 4, "COJO nonactual summary moment sizes differ")) {
+        return false;
+    }
+    for(int i = 0; i < 4; i++) {
+        const Scalar expectedMSX = Scalar(2.0) * frequency[i] * (Scalar(1.0) - frequency[i]);
+        const Scalar expectedNd = (phenotypicVariance - expectedMSX * beta[i] * beta[i]) /
+            (expectedMSX * betaSe[i] * betaSe[i]) + 1;
+        if(!check(MSX[i] == expectedMSX, "COJO nonactual MSX differs from its direct oracle") ||
+           !check(Nd[i] == expectedNd, "COJO nonactual Nd differs from its direct oracle")) return false;
+    }
+    return check((frequency.array() == frequencyCopy.array()).all() &&
+                 (beta.array() == betaCopy.array()).all() &&
+                 (betaSe.array() == betaSeCopy.array()).all() &&
+                 (originalN.array() == originalNCopy.array()).all() &&
+                 (genotypeVariance.array() == genotypeVarianceCopy.array()).all(),
+                 "COJO summary moments modified an input");
+}
+
+template<typename Scalar>
 bool testWriteLd() {
     COJO::Matrix<Scalar> correlation(2, 2);
     correlation << Scalar(1.0), Scalar(0.25), Scalar(0.5), Scalar(1.0);
@@ -1366,6 +1412,7 @@ bool testSelectStepwise() {
 
 int main() {
     return testPartitionGiven() && testWriteGiven() && testWriteConditional() && testWriteJoint() &&
+        testSummaryMoments<float>() && testSummaryMoments<double>() &&
         testWriteLd<float>() && testWriteLd<double>() &&
         testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
         testSelectEntry<float>() && testSelectEntry<double>() &&

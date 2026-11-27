@@ -68,6 +68,24 @@ void COJO::writeJoint(std::ostream &out, const std::vector<JointRecord> &records
 }
 
 template<typename Scalar>
+void COJO::summaryMoments(const Vector<Scalar> &frequency, const Vector<Scalar> &beta,
+                          const Vector<Scalar> &betaSe, const Vector<Scalar> &originalN,
+                          const Vector<Scalar> &genotypeVariance, double phenotypicVariance,
+                          bool actualGenotypes, Vector<Scalar> &MSX, Vector<Scalar> &Nd) {
+    if(actualGenotypes) {
+        MSX = genotypeVariance;
+        Nd = originalN;
+    } else {
+        MSX = 2.0 * frequency.array() * (1.0 - frequency.array());
+        Nd.resize(frequency.size());
+        for(int i = 0; i < static_cast<int>(frequency.size()); i++) {
+            Nd[i] = (phenotypicVariance - MSX[i] * beta[i] * beta[i]) /
+                (MSX[i] * betaSe[i] * betaSe[i]) + 1;
+        }
+    }
+}
+
+template<typename Scalar>
 void COJO::writeLd(std::ostream &out, const std::vector<std::string> &names,
                    const Matrix<Scalar> &correlation) {
     out << "SNP\t";
@@ -576,6 +594,12 @@ void COJO::selectStepwise(const StepwiseState<Scalar> &state) {
     LOGGER << "Finally, " << state.selected.size() << " associated SNPs are selected." << endl;
 }
 
+template void COJO::summaryMoments<float>(const Vector<float> &, const Vector<float> &,
+    const Vector<float> &, const Vector<float> &, const Vector<float> &, double, bool,
+    Vector<float> &, Vector<float> &);
+template void COJO::summaryMoments<double>(const Vector<double> &, const Vector<double> &,
+    const Vector<double> &, const Vector<double> &, const Vector<double> &, double, bool,
+    Vector<double> &, Vector<double> &);
 template bool COJO::initializeB<float>(const SparseInput<float> &, const std::vector<int> &,
     Sparse<float> &, Sparse<float> &, Sparse<float> &, Sparse<float> &, Vector<float> &);
 template bool COJO::initializeB<double>(const SparseInput<double> &, const std::vector<int> &,
