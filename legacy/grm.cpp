@@ -15,6 +15,7 @@
 #include "analysis/GRMAlignment.h"
 #include "analysis/GRMPruning.h"
 #include "analysis/PCA.h"
+#include "analysis/PCALoading.h"
 
 #include "data/io/DenseGRM.h"
 
@@ -530,7 +531,6 @@ void gcta::snp_pc_loading(string pc_file)
         uni_id_map.insert(pair<string,int>(_fid[_keep[i]]+":"+_pid[_keep[i]], i));
     }
     _n = _keep.size();
-    int m = _include.size();
     if(_n < 1) LOGGER.e(0, "no individual is in common among the input files.");
     LOGGER << _n << " individuals in common between the input files are included in the analysis."<<endl;
     
@@ -541,33 +541,10 @@ void gcta::snp_pc_loading(string pc_file)
         for(j = 0; j < eigenvec_num; j++) eigenvec(j, iter->second) = atof(eigenvec_str[i][j].c_str());
     }
 
-    eigenVector inv_eigenval(eigenval_num);
-    for(i = 0; i < eigenval_num; i++)  inv_eigenval(i) = 1.0 / (eigenval_buf[i] * m);
-
-    // calculating SNP loading
     if (_mu.empty()) calcu_mu();
-    LOGGER << "\nCalculating PC loadings of SNPs..." << endl;
-    eigenMatrix snp_loading(m, eigenvec_num);
-    eigenVector x(_n);
-    for(j = 0; j < m ; j++) {
-        makex_eigenVector(j, x, false, true);
-        x = x.array() / sqrt(_mu[_include[j]]*(1.0 - 0.5*_mu[_include[j]]));
-        snp_loading.row(j) = (eigenvec * x).array() * inv_eigenval.array();
-    }
-
-    string filename = _out + ".pcl";
-    LOGGER << "\nSaving the PC loadings of " << m << " SNPs to [" + filename + "] ..." << endl;
-    ofstream ofile(filename.c_str());
-    if(!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "SNP\tA1\tA2\tmu";
-    for(i = 0; i < eigenval_num; i++) ofile << "\tpc" << i+1 << "_loading";
-    ofile << endl;
-    for(i = 0; i < m; i++){
-        ofile << _snp_name[_include[i]] << "\t" << _ref_A[_include[i]] << "\t" << _other_A[_include[i]] << "\t" <<  _mu[_include[i]];
-        for(j = 0; j < eigenvec_num; j++) ofile << "\t" << snp_loading(i, j);
-        ofile << "\n";
-    }
-    ofile.close();
+    PCALoading::Input input{_include, _keep, _snp_1, _snp_2, _allele1, _ref_A, _other_A,
+        _snp_name, _mu, eigenvec, eigenval_buf};
+    PCALoading::write(input, _out);
 }
 
 //This function changes the original _geno, _include, never use genotype variable after it!!
