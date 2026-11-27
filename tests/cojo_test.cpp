@@ -530,9 +530,9 @@ bool testEraseBAndZToEmpty() {
         check(B_N_i.rows() == 0 && B_N_i.cols() == 0 && B_N_i.nonZeros() == 0,
               "COJO final erasure B_N inverse is not empty") &&
         check(D_N.size() == 0, "COJO final erasure D_N is not empty") &&
-        check(Z.rows() == 0 && Z.cols() == static_cast<int>(fixture.include.size()) && Z.nonZeros() == 0,
+        check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
               "COJO final erasure Z dimensions differ") &&
-        check(Z_N.rows() == 0 && Z_N.cols() == static_cast<int>(fixture.include.size()) && Z_N.nonZeros() == 0,
+        check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
               "COJO final erasure Z_N dimensions differ");
 }
 

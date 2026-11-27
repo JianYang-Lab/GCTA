@@ -241,23 +241,28 @@ void COJO::eraseBAndZ(const SparseInput<Scalar> &input, const std::vector<int> &
         state.B_N_i = ldlt_B_N.solve(state.B_N_i).eval();
     }
 
-    Sparse<Scalar> Z_buf(state.Z), Z_N_buf(state.Z_N);
-    state.Z.resize(selectedIndices.size() - 1, input.include.size());
-    state.Z_N.resize(selectedIndices.size() - 1, input.include.size());
-    for(int j = 0; j < static_cast<int>(input.include.size()); j++) {
-        state.Z.startVec(j);
-        state.Z_N.startVec(j);
-        get_insert_row = false;
-        for(int i = 0; i < static_cast<int>(selectedIndices.size()); i++) {
-            if(eraseIndex == selectedIndices[i]) {
-                get_insert_row = true;
-                continue;
-            }
-            if(Z_buf.coeff(i, j) != 0) {
-                state.Z.insertBack(i - get_insert_row, j) = Z_buf.coeff(i, j);
-                state.Z_N.insertBack(i - get_insert_row, j) = Z_N_buf.coeff(i, j);
+    if(selectedIndices.size() > 1) {
+        Sparse<Scalar> Z_buf(state.Z), Z_N_buf(state.Z_N);
+        state.Z.resize(selectedIndices.size() - 1, input.include.size());
+        state.Z_N.resize(selectedIndices.size() - 1, input.include.size());
+        for(int j = 0; j < static_cast<int>(input.include.size()); j++) {
+            state.Z.startVec(j);
+            state.Z_N.startVec(j);
+            get_insert_row = false;
+            for(int i = 0; i < static_cast<int>(selectedIndices.size()); i++) {
+                if(eraseIndex == selectedIndices[i]) {
+                    get_insert_row = true;
+                    continue;
+                }
+                if(Z_buf.coeff(i, j) != 0) {
+                    state.Z.insertBack(i - get_insert_row, j) = Z_buf.coeff(i, j);
+                    state.Z_N.insertBack(i - get_insert_row, j) = Z_N_buf.coeff(i, j);
+                }
             }
         }
+    } else {
+        state.Z.resize(0, 0);
+        state.Z_N.resize(0, 0);
     }
     state.Z.finalize();
     state.Z_N.finalize();
