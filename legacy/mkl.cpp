@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/LDPruning.h"
+
 /////////////////
 // data functions
 
@@ -545,7 +547,7 @@ bool gcta::comput_inverse_logdet_LU_mkl_array(int n, float *Vi, double &logdet) 
 void gcta::LD_pruning_mkl(double rsq_cutoff, int wind_size) {
     check_autosome();
 
-    unsigned long i = 0, j = 0, k = 0, l = 0, n = _keep.size(), m = _include.size();
+    unsigned long i = 0, n = _keep.size(), m = _include.size();
     _geno_mkl = new float[n * m]; // alloc memory to X matrix
     make_XMat_mkl(_geno_mkl, false);
     vector<double> sd_SNP;
@@ -577,34 +579,8 @@ void gcta::LD_pruning_mkl(double rsq_cutoff, int wind_size) {
 
 void gcta::LD_pruning_blk_mkl(float *X, vector<int> &brk_pnt, double rsq_cutoff, vector<int> &rm_snp_ID1)
 {
-    unsigned long i = 0, j = 0, k = 0, l = 0, n = _keep.size(), m = _include.size(), size = 0;
-
-    for (i = 0; i < brk_pnt.size() - 1; i++) {
-        if (_chr[_include[brk_pnt[i]]] != _chr[_include[brk_pnt[i + 1]]]) continue;
-        size = brk_pnt[i + 1] - brk_pnt[i] + 1;
-        if (size < 3) continue;
-
-        float *X_sub = new float[n * size];
-        #pragma omp parallel for private(k, l)
-        for (j = 0; j < n; j++) {
-            for (k = 0, l = brk_pnt[i]; k < size; k++, l++) X_sub[j * size + k] = X[j * m + l];
-        }
-
-        float *rsq_sub = new float[size * size];
-        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, size, size, n, 1.0, X_sub, size, X_sub, size, 0.0, rsq_sub, size);
-        #pragma omp parallel for private(k, l)
-        for (j = 0; j < size; j++) {
-            for (k = 0; k < size; k++) {
-                l = j * size + k;
-                rsq_sub[l] /= (float) n;
-                rsq_sub[l] = rsq_sub[l] * rsq_sub[l];
-            }
-        }
-        vector<int> rm_snp_buf;
-        rm_cor_snp((int) size, brk_pnt[i], rsq_sub, rsq_cutoff, rm_snp_buf);
-        rm_snp_ID1.insert(rm_snp_ID1.end(), rm_snp_buf.begin(), rm_snp_buf.end());
-
-        delete[] X_sub;
-        delete[] rsq_sub;
-    }
+    vector<int> removed;
+    LDPruning::pruneBlocks(X, static_cast<int>(_keep.size()), static_cast<int>(_include.size()),
+                           brk_pnt, _include, _chr, rsq_cutoff, removed);
+    rm_snp_ID1.insert(rm_snp_ID1.end(), removed.begin(), removed.end());
 }

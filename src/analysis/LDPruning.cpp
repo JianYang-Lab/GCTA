@@ -1,3 +1,5 @@
+#include "infra/cpu.h"
+
 #include "analysis/LDPruning.h"
 
 #include <algorithm>
@@ -41,4 +43,39 @@ std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float *
     std::stable_sort(first.begin(), first.end());
     first.erase(std::unique(first.begin(), first.end()), first.end());
     return first;
+}
+
+void LDPruning::pruneBlocks(const float *genotypes, int sampleCount, int markerCount,
+                            const std::vector<int> &points, const std::vector<int> &include,
+                            const std::vector<int> &chromosomes, double cutoff,
+                            std::vector<int> &removed) {
+    const unsigned long n = sampleCount;
+    const unsigned long m = markerCount;
+    for(unsigned long i = 0; i < points.size() - 1; i++) {
+        if(chromosomes[include[points[i]]] != chromosomes[include[points[i + 1]]]) continue;
+        const unsigned long size = points[i + 1] - points[i] + 1;
+        if(size < 3) continue;
+
+        float *block = new float[n * size];
+        #pragma omp parallel for
+        for(unsigned long j = 0; j < n; j++) {
+            for(unsigned long k = 0, l = points[i]; k < size; k++, l++) block[j * size + k] = genotypes[j * m + l];
+        }
+
+        float *rsq = new float[size * size];
+        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, size, size, n, 1.0, block, size, block, size, 0.0, rsq, size);
+        #pragma omp parallel for
+        for(unsigned long j = 0; j < size; j++) {
+            for(unsigned long k = 0; k < size; k++) {
+                const unsigned long index = j * size + k;
+                rsq[index] /= static_cast<float>(n);
+                rsq[index] = rsq[index] * rsq[index];
+            }
+        }
+        const std::vector<int> blockRemoved = correlatedMarkers(static_cast<int>(size), points[i], rsq, cutoff);
+        removed.insert(removed.end(), blockRemoved.begin(), blockRemoved.end());
+
+        delete[] block;
+        delete[] rsq;
+    }
 }
