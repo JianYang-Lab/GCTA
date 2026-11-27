@@ -988,25 +988,32 @@ def make_summary_fixture(work):
     return prefix, markers, meta, statistics
 
 
-def assert_jma(output, statistics, expected_ids):
+def assert_jma(output, statistics, expected_ids, markers):
     rows = read_table(path_with(output, ".jma.cojo"))
     assert len(rows) == len(expected_ids) + 1
     assert [row[1] for row in rows[1:]] == expected_ids
-    for row in rows[1:]:
+    for position, row in enumerate(rows[1:]):
         index = int(row[1][2:])
         assert_close(float(row[4]), statistics[index]["freq"], "JMA frequency")
         assert_close(float(row[5]), statistics[index]["beta"], "JMA marginal beta")
         assert_close(float(row[6]), statistics[index]["se"], "JMA marginal SE")
         assert_close(float(row[7]), statistics[index]["p"], "JMA marginal p")
-        assert all(math.isfinite(float(row[column])) for column in (10, 11, 12, 13))
+        assert all(math.isfinite(float(row[column])) for column in (10, 11, 12))
+        next_index = int(expected_ids[position + 1][2:]) if position + 1 < len(expected_ids) else None
+        expected_ld = 0.0 if next_index is None else correlation(markers[index], markers[next_index])
+        assert_close(float(row[13]), expected_ld, "JMA adjacent LD")
     ld_rows = read_table(path_with(output, ".ldr.cojo"))
     assert len(ld_rows) == len(expected_ids) + 1
-    for index in range(len(expected_ids)):
-        assert_close(float(ld_rows[index + 1][index + 1]), 1.0, "JMA LD diagonal")
+    for row in range(len(expected_ids)):
+        for column in range(len(expected_ids)):
+            first = int(expected_ids[row][2:])
+            second = int(expected_ids[column][2:])
+            expected = correlation(markers[first], markers[second])
+            assert_close(float(ld_rows[row + 1][column + 1]), expected, "JMA LD matrix")
 
 
 def scenario_cojo_select(gcta, work):
-    prefix, _, meta, statistics = make_summary_fixture(work)
+    prefix, markers, meta, statistics = make_summary_fixture(work)
     variants = (
         ("slct", ["--cojo-slct", "--cojo-p", 0.05], ["rs1", "rs4"], "Performing stepwise model selection"),
         ("stepwise", ["--cojo-stepwise", "--cojo-p", 0.05], ["rs1", "rs4"], "Performing stepwise model selection"),
@@ -1025,7 +1032,7 @@ def scenario_cojo_select(gcta, work):
                 threads,
                 terminal_log,
             )
-            assert_jma(output, statistics, expected_ids)
+            assert_jma(output, statistics, expected_ids, markers)
             outputs.append(output)
         # The legacy conditional output has uninitialized padding fields after selection.
         compare_suffixes(outputs[0], outputs[1], (".jma.cojo", ".ldr.cojo"))
