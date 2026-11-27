@@ -803,13 +803,7 @@ double gcta::crossprod(vector<float> &x_i, vector<float> &x_j) {
 */
 
 void gcta::LD_rval(const vector<int> &indx, eigenMatrix &rval) {
-    int i = 0, j = 0;
-    eigenVector sd(indx.size());
-    for (i = 0; i < indx.size(); i++) sd[i] = sqrt(_MSX_B[indx[i]]);
-    for (j = 0; j < indx.size(); j++) {
-        rval(j, j) = 1.0;
-        for (i = j + 1; i < indx.size(); i++) rval(i, j) = rval(j, i) = _B.coeff(i, j) / sd[i] / sd[j];
-    }
+    rval = COJO::ldCorrelation(_B, _MSX_B, indx);
 }
 
 void gcta::run_massoc_sblup(string metafile, int wind_size, double lambda)

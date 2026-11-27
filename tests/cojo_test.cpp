@@ -36,6 +36,19 @@ COJO::Sparse<Scalar> zMatrix(bool normalized) {
 }
 
 template<typename Scalar>
+bool testLD() {
+    COJO::Sparse<Scalar> B(2, 2);
+    B.insert(1, 0) = 1.5;
+    B.finalize();
+    COJO::Vector<Scalar> variances(2);
+    variances << 4.0, 9.0;
+    const COJO::Matrix<Scalar> correlation = COJO::ldCorrelation(B, variances, {0, 1});
+    return check(close(correlation(0, 0), 1.0) && close(correlation(1, 1), 1.0) &&
+                 close(correlation(0, 1), 0.25) && close(correlation(1, 0), 0.25),
+                 "COJO LD correlation differs");
+}
+
+template<typename Scalar>
 bool testPrecision() {
     COJO::Vector<Scalar> beta(2), betaSe(2), D_N(2), Nd(2), MSX(2), MSX_B(2);
     beta << 2.0, 4.0;
@@ -92,5 +105,5 @@ bool testPrecision() {
 }
 
 int main() {
-    return testPrecision<float>() && testPrecision<double>() ? 0 : 1;
+    return testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() ? 0 : 1;
 }

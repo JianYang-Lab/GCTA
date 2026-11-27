@@ -9,6 +9,8 @@
 
 namespace COJO {
     template<typename Scalar>
+    using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
+    template<typename Scalar>
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
     template<typename Scalar>
     using Sparse = Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>;
@@ -37,6 +39,10 @@ namespace COJO {
     };
 
     template<typename Scalar>
+    Matrix<Scalar> ldCorrelation(const Sparse<Scalar> &B, const Vector<Scalar> &MSX_B,
+                                 const std::vector<int> &indices);
+
+    template<typename Scalar>
     double residualVariance(const Input<Scalar> &input, const std::vector<int> &selected,
                             const Vector<Scalar> &jointEffects, const Vector<Scalar> &marginalEffects);
 
@@ -49,6 +55,10 @@ namespace COJO {
                      const std::vector<int> &remaining, Vector<Scalar> &effects,
                      Vector<Scalar> &standardErrors, Vector<Scalar> &pvalues);
 
+    extern template Matrix<float> ldCorrelation<float>(const Sparse<float> &, const Vector<float> &,
+        const std::vector<int> &);
+    extern template Matrix<double> ldCorrelation<double>(const Sparse<double> &, const Vector<double> &,
+        const std::vector<int> &);
     extern template double residualVariance<float>(const Input<float> &, const std::vector<int> &,
         const Vector<float> &, const Vector<float> &);
     extern template double residualVariance<double>(const Input<double> &, const std::vector<int> &,

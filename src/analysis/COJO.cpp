@@ -14,6 +14,21 @@
 #include <vector>
 
 template<typename Scalar>
+COJO::Matrix<Scalar> COJO::ldCorrelation(const Sparse<Scalar> &B, const Vector<Scalar> &MSX_B,
+                                         const std::vector<int> &indices) {
+    Vector<Scalar> sd(indices.size());
+    for(int i = 0; i < static_cast<int>(indices.size()); i++) sd[i] = std::sqrt(MSX_B[indices[i]]);
+    Matrix<Scalar> correlation(indices.size(), indices.size());
+    for(int j = 0; j < static_cast<int>(indices.size()); j++) {
+        correlation(j, j) = 1.0;
+        for(int i = j + 1; i < static_cast<int>(indices.size()); i++) {
+            correlation(i, j) = correlation(j, i) = B.coeff(i, j) / sd[i] / sd[j];
+        }
+    }
+    return correlation;
+}
+
+template<typename Scalar>
 double COJO::residualVariance(const Input<Scalar> &input, const std::vector<int> &selected,
                               const Vector<Scalar> &jointEffects, const Vector<Scalar> &marginalEffects) {
     double variance = 0.0;
@@ -121,6 +136,10 @@ void COJO::conditional(const Input<Scalar> &input, const std::vector<int> &selec
     }
 }
 
+template COJO::Matrix<float> COJO::ldCorrelation<float>(const Sparse<float> &, const Vector<float> &,
+    const std::vector<int> &);
+template COJO::Matrix<double> COJO::ldCorrelation<double>(const Sparse<double> &, const Vector<double> &,
+    const std::vector<int> &);
 template double COJO::residualVariance<float>(const Input<float> &, const std::vector<int> &,
     const Vector<float> &, const Vector<float> &);
 template double COJO::residualVariance<double>(const Input<double> &, const std::vector<int> &,
