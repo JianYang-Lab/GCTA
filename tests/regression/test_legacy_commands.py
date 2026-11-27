@@ -1633,6 +1633,278 @@ def make_family_grm(gcta, work, sample_count=64, marker_count=201):
     return grm, pheno
 
 
+def solve_he_bivar(grm_prefixes, pheno_path):
+    grm_ids = [line.split() for line in path_with(grm_prefixes[0], ".grm.id").read_text().splitlines()]
+    id_indices = {f"{fields[0]}:{fields[1]}": index for index, fields in enumerate(grm_ids)}
+    grms = [read_floats(path_with(prefix, ".grm.bin")) for prefix in grm_prefixes]
+
+    def relatedness(grm, first, second):
+        row, column = max(first, second), min(first, second)
+        return grm[row * (row + 1) // 2 + column]
+
+    raw_traits = [[], []]
+    for line in Path(pheno_path).read_text(encoding="utf-8").splitlines():
+        fields = line.split()
+        grm_index = id_indices[f"{fields[0]}:{fields[1]}"]
+        for trait, column in ((0, 2), (1, 3)):
+            if fields[column] not in ("NA", "-9"):
+                raw_traits[trait].append((grm_index, float(fields[column])))
+
+    traits = []
+    for raw in raw_traits:
+        mean = sum(value for _, value in raw) / len(raw)
+        scale = math.sqrt(sum((value - mean) ** 2 for _, value in raw) / (len(raw) - 1))
+        traits.append(([(value - mean) / scale for _, value in raw], [index for index, _ in raw]))
+
+    observations = []
+    for trait in (0, 1):
+        values, indices = traits[trait]
+        group = []
+        for row in range(len(values)):
+            for column in range(row):
+                design = [1.0] + [
+                    relatedness(grm, indices[row], indices[column]) for grm in grms
+                ]
+                group.append(((row, column), values[row] * values[column], design))
+        observations.append(group)
+    first, second = traits
+    cross = []
+    for row in range(len(first[0])):
+        for column in range(len(second[0])):
+            design = [1.0] + [
+                relatedness(grm, first[1][row], second[1][column]) for grm in grms
+            ]
+            cross.append(((row, column), first[0][row] * second[0][column], design))
+    observations.append(cross)
+
+    first_indices = {grm_index: pheno_index for pheno_index, grm_index in enumerate(first[1])}
+    second_indices = {grm_index: pheno_index for pheno_index, grm_index in enumerate(second[1])}
+    selected_cross = []
+    first_row = second_row = 0
+    for grm_row in range(len(grm_ids)):
+        first_column = second_column = 0
+        for grm_column in range(grm_row + 1):
+            if grm_row == grm_column:
+                continue
+            if grm_row == first[1][first_row] and grm_column == second[1][second_column]:
+                row, column = first_indices[grm_row], second_indices[grm_column]
+                second_column += 1
+            elif grm_row == second[1][second_row] and grm_column == first[1][first_column]:
+                row, column = first_indices[grm_column], second_indices[grm_row]
+                first_column += 1
+            else:
+                continue
+            design = [1.0] + [relatedness(grm, grm_row, grm_column) for grm in grms]
+            selected_cross.append(((row, column), first[0][row] * second[0][column], design))
+        if grm_row == first[1][first_row]:
+            first_row += 1
+        if grm_row == second[1][second_row]:
+            second_row += 1
+
+    def normal_equations(group, trait, omitted=None):
+        width = len(grms) + 1
+        lhs = [[0.0] * width for _ in range(width)]
+        rhs = [0.0] * width
+        total = 0.0
+        if trait == 2:
+            for _, response, _ in group:
+                lhs[0][0] += 1.0
+                rhs[0] += response
+                total += response * response
+            for _, response, design in selected_cross:
+                for first_index in range(1, width):
+                    rhs[first_index] += design[first_index] * response
+                    lhs[0][first_index] += design[first_index]
+                    lhs[first_index][0] += design[first_index]
+                    for second_index in range(1, width):
+                        lhs[first_index][second_index] += design[first_index] * design[second_index]
+            if omitted is None:
+                return lhs, rhs, total
+
+            first_count, second_count = len(first[0]), len(second[0])
+            minimum = min(first_count, second_count)
+            maximum = max(first_count, second_count)
+            shorter, longer = (first[0], second[0]) if first_count == minimum else (second[0], first[0])
+            lhs_jk = [[0.0] * width for _ in range(width)]
+            rhs_jk = [0.0] * width
+            lhs_jk[0][0] = first_count + second_count - 1.0
+            for row in range(minimum):
+                for column in range(maximum):
+                    if column >= minimum:
+                        continue
+                    response = shorter[row] * longer[column]
+                    if row == omitted:
+                        rhs_jk[0] += response
+                    if column == omitted:
+                        rhs_jk[0] += response
+                    if row == omitted and column == omitted:
+                        rhs_jk[0] -= response
+            for (row, column), response, design in selected_cross:
+                if row >= minimum or column >= minimum:
+                    continue
+                multiplier = int(row == omitted) + int(column == omitted)
+                if row == omitted and column == omitted:
+                    multiplier -= 1
+                if multiplier == 0:
+                    continue
+                for first_index in range(1, width):
+                    rhs_jk[first_index] += multiplier * design[first_index] * response
+                    lhs_jk[0][first_index] += multiplier * design[first_index]
+                    lhs_jk[first_index][0] += multiplier * design[first_index]
+                    for second_index in range(1, width):
+                        lhs_jk[first_index][second_index] += multiplier * design[first_index] * design[second_index]
+            lhs = [[lhs[row][column] - lhs_jk[row][column] for column in range(width)] for row in range(width)]
+            rhs = [rhs[index] - rhs_jk[index] for index in range(width)]
+            return lhs, rhs, total
+
+        for (row, column), response, design in group:
+            if omitted is not None and (row == omitted or column == omitted):
+                continue
+            for first_index in range(width):
+                rhs[first_index] += design[first_index] * response
+                for second_index in range(width):
+                    lhs[first_index][second_index] += design[first_index] * design[second_index]
+            total += response * response
+        return lhs, rhs, total
+
+    width = len(grms) + 1
+    beta = []
+    standard_errors = []
+    jackknife = []
+    beta_jackknife = []
+    for trait, group in enumerate(observations):
+        lhs, rhs, total = normal_equations(group, trait)
+        inverse = invert_matrix(lhs)
+        coefficients = [sum(a * b for a, b in zip(row, rhs)) for row in inverse]
+        residual = total - sum(a * b for a, b in zip(coefficients, rhs))
+        degrees = len(group) - width
+        variance = residual / degrees
+        beta.append(coefficients)
+        standard_errors.append([math.sqrt(inverse[index][index] * variance) for index in range(width)])
+
+        leave_out_count = min(len(traits[0][0]), len(traits[1][0])) if trait == 2 else len(traits[trait][0])
+        estimates = []
+        for omitted in range(leave_out_count):
+            lhs_i, rhs_i, _ = normal_equations(group, trait, omitted)
+            inverse_i = invert_matrix(lhs_i)
+            estimates.append([sum(a * b for a, b in zip(row, rhs_i)) for row in inverse_i])
+        beta_jackknife.append(estimates)
+        errors = []
+        for coefficient in range(width):
+            mean = sum(row[coefficient] for row in estimates) / leave_out_count
+            errors.append(math.sqrt((leave_out_count - 1) / leave_out_count *
+                                    sum((row[coefficient] - mean) ** 2 for row in estimates)))
+        jackknife.append(errors)
+
+    expected = {}
+    trait_ids = (1, 2, 12)
+    trait_codes = ("V", "V", "C")
+    for trait in range(3):
+        expected[f"Intercept_tr{trait_ids[trait]}"] = (beta[trait][0], standard_errors[trait][0], jackknife[trait][0])
+    for component in range(len(grms)):
+        for trait in range(3):
+            suffix = "" if len(grms) == 1 else str(component + 1)
+            name = f"{trait_codes[trait]}(G{suffix})/Vp_tr{trait_ids[trait]}"
+            expected[name] = (beta[trait][component + 1], standard_errors[trait][component + 1],
+                              jackknife[trait][component + 1])
+
+    sums = []
+    sum_errors = []
+    sum_jackknife = []
+    if len(grms) > 1:
+        for trait in range(3):
+            sums.append(sum(beta[trait][1:]))
+            inverse = invert_matrix(normal_equations(observations[trait], trait)[0])
+            degrees = len(observations[trait]) - width
+            _, rhs, total = normal_equations(observations[trait], trait)
+            variance = (total - sum(a * b for a, b in zip(beta[trait], rhs))) / degrees
+            sum_variance = sum(inverse[row][column] * variance for row in range(1, width) for column in range(1, width))
+            sum_errors.append(math.sqrt(sum_variance))
+            estimates = [sum(row[1:]) for row in beta_jackknife[trait]]
+            mean = sum(estimates) / len(estimates)
+            sum_jackknife.append(math.sqrt((len(estimates) - 1) / len(estimates) *
+                                           sum((value - mean) ** 2 for value in estimates)))
+            expected[f"Sum of {trait_codes[trait]}(G)/Vp_tr{trait_ids[trait]}"] = (
+                sums[-1], sum_errors[-1], sum_jackknife[-1],
+            )
+
+    def signed_sqrt(value):
+        return math.sqrt(value) if value >= 0.0 else math.nan
+
+    def correlation(first, second, cross_value, first_se, second_se, cross_se):
+        estimate = cross_value / signed_sqrt(first * second)
+        error = signed_sqrt(estimate * estimate * (
+            cross_se * cross_se / (cross_value * cross_value)
+            + first_se * first_se / (4 * first * first)
+            + second_se * second_se / (4 * second * second)
+        ))
+        return estimate, error
+
+    for component in range(len(grms)):
+        estimate, error = correlation(
+            beta[0][component + 1], beta[1][component + 1], beta[2][component + 1],
+            standard_errors[0][component + 1], standard_errors[1][component + 1],
+            standard_errors[2][component + 1],
+        )
+        count = min(len(beta_jackknife[0]), len(beta_jackknife[1]))
+        values = [
+            beta_jackknife[2][index][component + 1] / signed_sqrt(
+                beta_jackknife[0][index][component + 1] * beta_jackknife[1][index][component + 1]
+            )
+            for index in range(count)
+        ]
+        mean = sum(values) / count
+        error_jk = math.sqrt((count - 1) / count * sum((value - mean) ** 2 for value in values))
+        expected["rG" if len(grms) == 1 else f"rG{component + 1}"] = (estimate, error, error_jk)
+
+    if len(grms) > 1:
+        estimate, error = correlation(sums[0], sums[1], sums[2], sum_errors[0], sum_errors[1], sum_errors[2])
+        count = min(len(beta_jackknife[0]), len(beta_jackknife[1]))
+        first_sum = [sum(row[1:]) for row in beta_jackknife[0]][:count]
+        second_sum = [sum(row[1:]) for row in beta_jackknife[1]][:count]
+        cross_sum = [sum(row[1:]) for row in beta_jackknife[2]][:count]
+        values = [cross_sum[index] / signed_sqrt(first_sum[index] * second_sum[index]) for index in range(count)]
+        mean = sum(values) / count
+        error_jk = math.sqrt((count - 1) / count * sum((value - mean) ** 2 for value in values))
+        expected["Total rG"] = (estimate, error, error_jk)
+    return expected, len(traits[0][0]), len(traits[1][0])
+
+
+def assert_he_bivar_output(result, grm_prefixes, pheno_path):
+    expected, first_count, second_count = solve_he_bivar(grm_prefixes, pheno_path)
+    found = set()
+    counts = {}
+    for row in read_table(result):
+        if not row:
+            continue
+        if row[0] == "Sum":
+            name, fields = " ".join(row[:3]), row[3:]
+        elif row[0] == "Total":
+            name, fields = " ".join(row[:2]), row[2:]
+        else:
+            name, fields = row[0], row[1:]
+        if name in expected:
+            found.add(name)
+            for column, reference in zip((1, 2, 3), expected[name]):
+                observed = float(fields[column - 1])
+                if math.isnan(reference):
+                    assert math.isnan(observed), (result, name, column, observed, reference)
+                else:
+                    # The cross-trait leave-one-out systems can be ill-conditioned; the exact
+                    # old/new differential remains byte-for-byte, independent of solver roundoff.
+                    cross_jackknife = column == 3 and (name.endswith("tr12") or name.startswith("rG") or name == "Total rG")
+                    assert_close(
+                        observed,
+                        reference,
+                        f"bivariate HE {name} column {column}",
+                        rel_tol=0.05 if cross_jackknife else 3e-5,
+                    )
+        elif name in ("N_tr1", "N_tr2"):
+            counts[name] = int(fields[0])
+    assert found == set(expected), (result, sorted(set(expected) - found), sorted(found - set(expected)))
+    assert counts == {"N_tr1": first_count, "N_tr2": second_count}
+
+
 def scenario_hereg_bivar(gcta, work):
     grm, pheno = make_family_grm(gcta, work, sample_count=32, marker_count=99)
     two_traits = Path(work) / "two.phen"
@@ -1653,18 +1925,47 @@ def scenario_hereg_bivar(gcta, work):
             "Performing Haseman-Elston regression",
         )
         result = path_with(output, ".HEreg")
-        text = result.read_text(encoding="utf-8")
-        assert "HE-CP" in text and "V(G)/Vp_tr1" in text and "C(G)/Vp_tr12" in text
-        values = {}
-        for row in read_table(result):
-            if len(row) >= 2:
-                try:
-                    values[row[0]] = float(row[1])
-                except ValueError:
-                    pass
-        assert values["N_tr1"] == values["N_tr2"] == 32
-        for name in ("V(G)/Vp_tr1", "V(G)/Vp_tr2", "C(G)/Vp_tr12"):
-            assert math.isfinite(values[name])
+        assert_he_bivar_output(result, [grm], two_traits)
+        outputs.append(result)
+    assert_tables_close(outputs[0], outputs[1])
+
+    prefix = Path(work) / "input" / "family"
+    components = []
+    for name, indices in (("first", range(50)), ("second", range(50, 99))):
+        selected = Path(work) / "input" / f"{name}.snps"
+        selected.write_text("".join(f"rs{index}\n" for index in indices), encoding="utf-8")
+        component = run_gcta(
+            gcta,
+            Path(work) / "components" / name,
+            name,
+            ["--bfile", prefix, "--extract", selected, "--make-grm-v1"],
+        )
+        components.append(component)
+    grm_list = Path(work) / "input" / "grms.txt"
+    grm_list.write_text("".join(f"{component.resolve()}\n" for component in components), encoding="utf-8")
+
+    missing_traits = Path(work) / "missing.phen"
+    rows = []
+    for index, line in enumerate(pheno.read_text(encoding="utf-8").splitlines()):
+        fields = line.split()
+        first = float(fields[2])
+        second = 0.8 * first + 0.05 * (index % 7 - 3)
+        first_text = "-9" if index % 9 == 0 else f"{first:.17g}"
+        second_text = "-9" if index % 7 in (1, 2) else f"{second:.17g}"
+        rows.append(f"{fields[0]} {fields[1]} {first_text} {second_text}\n")
+    missing_traits.write_text("".join(rows), encoding="utf-8")
+    outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "multi-missing" / f"threads_{threads}",
+            "he",
+            ["--mgrm-bin", grm_list, "--pheno", missing_traits, "--HEreg-bivar", 1, 2],
+            threads,
+            "Performing Haseman-Elston regression",
+        )
+        result = path_with(output, ".HEreg")
+        assert_he_bivar_output(result, components, missing_traits)
         outputs.append(result)
     assert_tables_close(outputs[0], outputs[1])
 

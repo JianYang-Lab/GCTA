@@ -366,8 +366,8 @@
       "legacy_flags": ["--HEreg-bivar"],
       "script": "test_legacy_commands.py",
       "scenario": "hereg-bivar",
-      "invocation": "scenario_hereg_bivar invokes bivariate Haseman-Elston regression at 1 and 4 threads",
-      "outputs": ["threads_*/he.HEreg"],
+      "invocation": "scenario_hereg_bivar checks independent OLS and jackknife estimates for one GRM and for two GRMs with unequal non-missing trait counts at 1 and 4 threads",
+      "outputs": ["threads_*/he.HEreg", "multi-missing/threads_*/he.HEreg"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
