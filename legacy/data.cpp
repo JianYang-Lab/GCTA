@@ -12,6 +12,7 @@
 
 #include <sstream>
 
+#include "data/io/GenotypeTextWriter.h"
 #include "data/io/PlinkWriter.h"
 
 #include "infra/Logger.h"
@@ -1889,68 +1890,9 @@ void gcta::save_XMat(bool miss_with_mu, bool std)
 {
     if(std && _dosage_flag) LOGGER.e(0, "the --recode-std is invalid for dosage data.");
     if ( (miss_with_mu || std) && _mu.empty()) calcu_mu();
-
-    int i = 0, j = 0, m = _include.size();
-    eigenVector sd_SNP;
-    if(std){
-        sd_SNP.resize(m);
-        for (j = 0; j < m; j++) {
-            sd_SNP(j) = _mu[_include[j]]*(1.0 - 0.5 * _mu[_include[j]]);
-            if (fabs(sd_SNP(j)) < 1.0e-50) sd_SNP(j) = 0.0;
-            else sd_SNP(j) = sqrt(1.0 / sd_SNP(j));
-        }
-    }
-
-    // Save matrix X
-    double x_buf = 0.0;
-    string X_zFile = _out + ".xmat.gz";
-    gzofstream zoutf;
-    zoutf.open(X_zFile.c_str());
-    if (!zoutf.is_open()) LOGGER.e(0, "cannot open the file [" + X_zFile + "] to write.");
-    LOGGER << "Saving the recoded genotype matrix to the file [" + X_zFile + "]." << endl;
-    zoutf << "FID IID ";
-    for (j = 0; j < _include.size(); j++) zoutf << _snp_name[_include[j]] << " ";
-    zoutf << endl;
-    zoutf << "Reference Allele ";
-    for (j = 0; j < _include.size(); j++) zoutf << _ref_A[_include[j]] << " ";
-    zoutf << endl;
-    for (i = 0; i < _keep.size(); i++) {
-        zoutf << _fid[_keep[i]] << ' ' << _pid[_keep[i]] << ' ';
-        if (_dosage_flag) {
-            for (j = 0; j < _include.size(); j++) {
-                if (_geno_dose[_keep[i]][_include[j]] < 1e5) {
-                    if (_allele1[_include[j]] == _ref_A[_include[j]]) x_buf = _geno_dose[_keep[i]][_include[j]];
-                    else x_buf = 2.0 - _geno_dose[_keep[i]][_include[j]];
-                    if(std) x_buf = (x_buf - _mu[_include[j]]) * sd_SNP(j);
-                    zoutf << x_buf << ' ';
-                } else {
-                    if(std) zoutf << "0 ";
-                    else{
-                        if (miss_with_mu) zoutf << _mu[_include[j]] << ' ';
-                        else zoutf << "NA ";
-                    }
-                }
-            }
-        } else {
-            for (j = 0; j < _include.size(); j++) {
-                if (!_snp_1[_include[j]][_keep[i]] || _snp_2[_include[j]][_keep[i]]) {
-                    if (_allele1[_include[j]] == _ref_A[_include[j]]) x_buf = _snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]];
-                    else x_buf = 2.0 - (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-                    if(std) x_buf = (x_buf - _mu[_include[j]]) * sd_SNP(j);
-                    zoutf << x_buf << ' ';                    
-                } else {
-                    if(std) zoutf << "0 ";
-                    else {
-                        if (miss_with_mu) zoutf << _mu[_include[j]] << ' ';
-                        else zoutf << "NA ";
-                    }
-                }
-            }
-        }
-        zoutf << endl;
-    }
-    zoutf.close();
-    LOGGER << "The recoded genotype matrix has been saved in the file [" + X_zFile + "] (in compressed text format)." << endl;
+    GenotypeTextWriter::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _fid, _pid,
+        _snp_name, _allele1, _ref_A, _mu, _dosage_flag};
+    GenotypeTextWriter::writeXMat(miss_with_mu, std, input, _out);
 }
 
 bool gcta::make_XMat_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std)
