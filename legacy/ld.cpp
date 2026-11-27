@@ -12,6 +12,7 @@
 
 #include "gcta.h"
 
+#include "analysis/LDScore.h"
 #include "analysis/LDSearch.h"
 #include "analysis/LinearRegression.h"
 
@@ -126,33 +127,14 @@ void gcta::calcu_mean_rsq(int wind_size, double rsq_cutoff, bool dominance_flag)
     check_autosome();
     if (_mu.empty()) calcu_mu();
 
-    int i = 0, m = _include.size();
-
-    LOGGER << "\nCalculating LD score for SNPs (block size of " << wind_size / 1000 << "Kb with an overlap of "<<wind_size/2000<<"Kb between blocks); LD rsq threshold = " << rsq_cutoff << ") ... " << endl;
-    if(dominance_flag) LOGGER<<"(SNP genotypes are coded for dominance effects)"<<endl;
-    if(_ldscore_adj) LOGGER << "LD rsq will be adjusted for chance correlation, i.e. rsq_adj = rsq - (1 - rsq) / (n -2)." << endl;
-    vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
-    get_ld_blk_pnt(brk_pnt1, brk_pnt2, brk_pnt3, wind_size);
-
-    eigenVector mean_rsq = eigenVector::Zero(m), snp_num = eigenVector::Zero(m), max_rsq = eigenVector::Zero(m);
-    calcu_ld_blk(brk_pnt1, brk_pnt3, mean_rsq, snp_num, max_rsq, false, rsq_cutoff, dominance_flag);
-    if (brk_pnt2.size() > 1) calcu_ld_blk(brk_pnt2, brk_pnt3, mean_rsq, snp_num, max_rsq, true, rsq_cutoff, dominance_flag);
-
-    string mrsq_file = "";
-    if(dominance_flag) mrsq_file = _out + ".d.score.ld";
-    else mrsq_file = _out + ".score.ld";
-    ofstream o_mrsq(mrsq_file.data());
-    o_mrsq<<"SNP chr bp MAF mean_rsq snp_num max_rsq ldscore"<<endl;
-    double ldscore = 0.0;
-    for (i = 0; i < m; i++){
-        o_mrsq << _snp_name[_include[i]] << " " << _chr[_include[i]] << " " << _bp[_include[i]] << " ";
-        double MAF = 0.5 * _mu[_include[i]];
-        if(MAF > 0.5) MAF = 1.0 - MAF;
-        ldscore = 1.0 + mean_rsq[i] * snp_num[i];
-        o_mrsq << MAF << " " << mean_rsq[i] << " " << snp_num[i] << " " << max_rsq[i] << " " << ldscore << "\n";
-    }
-    o_mrsq << endl;
-    LOGGER << "LD score for " << m << " SNPs have been saved in the file [" + mrsq_file + "]." << endl;
+    LDScore::MatrixReader reader = [this](vector<int> &indices, bool dominance) {
+        MatrixXf genotypes;
+        if(dominance) make_XMat_d_subset(genotypes, indices, true);
+        else make_XMat_subset(genotypes, indices, true);
+        return genotypes;
+    };
+    LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
+    LDScore::write<eigenVector::Scalar>(input, wind_size, rsq_cutoff, dominance_flag, _snp_name, _mu, _out);
 }
 
 void gcta::calcu_ssx_sqrt_i(eigenVector &ssx_sqrt_i)
@@ -168,185 +150,29 @@ void gcta::calcu_ssx_sqrt_i(eigenVector &ssx_sqrt_i)
 
 void gcta::get_ld_blk_pnt(vector<int> &brk_pnt1, vector<int> &brk_pnt2, vector<int> &brk_pnt3, int wind_bp, int wind_snp)
 {
-    unsigned long i = 0, j = 0, k = 0, m = _include.size();
-
-    brk_pnt1.clear();
-    brk_pnt1.push_back(0);
-    bool chr_start = true;
-    for (i = 1, j = 0; i < m; i++) {
-        if (i == (m - 1)){
-            if(chr_start 
-                || ((_bp[_include[i]] - _bp[_include[brk_pnt1[j]]] > 0.5 * wind_bp)
-                && (i - brk_pnt1[j] > 0.5 * wind_snp))) brk_pnt1.push_back(m - 1);
-            else brk_pnt1[j - 1] = brk_pnt1[j] = m - 1;
-        }
-        else if (_chr[_include[i]] != _chr[_include[brk_pnt1[j]]] || _bp[_include[i]] - _bp[_include[i-1]] > 1e6) {
-            if(chr_start 
-                || ((_bp[_include[i-1]] - _bp[_include[brk_pnt1[j]]] > 0.5 * wind_bp)
-                && (i - 1 - brk_pnt1[j] > 0.5 * wind_snp))){                
-                brk_pnt1.push_back(i - 1);
-                j++;
-                brk_pnt1.push_back(i);
-                j++;
-            }
-            else{                
-                brk_pnt1[j - 1] = i - 1;
-                brk_pnt1[j] = i;
-            }
-            chr_start = true;
-        }
-        else if ((_bp[_include[i]] - _bp[_include[brk_pnt1[j]]] > wind_bp) && (i - brk_pnt1[j] >= wind_snp)) {
-            chr_start = false;
-            brk_pnt1.push_back(i - 1);
-            j++;
-            brk_pnt1.push_back(i);
-            j++;
-        }
-    }
-    stable_sort(brk_pnt1.begin(), brk_pnt1.end());
-    brk_pnt1.erase(unique(brk_pnt1.begin(), brk_pnt1.end()), brk_pnt1.end());
-
-    brk_pnt2.clear();
-    brk_pnt3.clear();
-    for (i = 1; i < brk_pnt1.size() && brk_pnt1.size() > 2; i++) {
-        if ((_chr[_include[brk_pnt1[i - 1]]] == _chr[_include[brk_pnt1[i]]]) && (brk_pnt1[i] - brk_pnt1[i - 1] > 1)) {
-            int i_buf = (brk_pnt1[i - 1] + brk_pnt1[i]) / 2;
-            brk_pnt2.push_back(i_buf);
-            brk_pnt2.push_back(i_buf + 1);
-            brk_pnt3.push_back(brk_pnt1[i]);
-            brk_pnt3.push_back(brk_pnt1[i]);
-        }
-    }
+    LDScore::MatrixReader reader = [this](vector<int> &indices, bool dominance) {
+        MatrixXf genotypes;
+        if(dominance) make_XMat_d_subset(genotypes, indices, true);
+        else make_XMat_subset(genotypes, indices, true);
+        return genotypes;
+    };
+    LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
+    LDScore::Partitions partitions = LDScore::partition(input, wind_bp, wind_snp);
+    brk_pnt1 = std::move(partitions.primary);
+    brk_pnt2 = std::move(partitions.secondary);
+    brk_pnt3 = std::move(partitions.limits);
 }
 
 void gcta::calcu_ld_blk(vector<int> &brk_pnt, vector<int> &brk_pnt3, eigenVector &mean_rsq, eigenVector &snp_num, eigenVector &max_rsq, bool second, double rsq_cutoff, bool dominance_flag)
 {
-    int i = 0, j = 0, k = 0, s1 = 0, s2 = 0, n = _keep.size(), m = _include.size(), size = 0, size_limit = 10000;
-
-    for (i = 0; i < brk_pnt.size() - 1; i++) {
-        if (_chr[_include[brk_pnt[i]]] != _chr[_include[brk_pnt[i + 1]]]) continue;
-        size = brk_pnt[i + 1] - brk_pnt[i] + 1;
-        if (size < 3) continue;
-        if (second) {
-            s1 = brk_pnt3[i] - brk_pnt[i];
-            s2 = s1 + 1;
-        }
-        else {
-            s1 = 0;
-            s2 = size - 1;
-        }
-
-        eigenVector rsq_size(size), mean_rsq_sub(size), max_rsq_sub = eigenVector::Constant(size, -1.0);
-
-        // make genotype matrix
-        vector<int> snp_indx(size);
-        for (j = brk_pnt[i], k = 0; j <= brk_pnt[i + 1]; j++, k++) snp_indx[k] = j;
-        MatrixXf X_sub;
-        if(dominance_flag) make_XMat_d_subset(X_sub, snp_indx, true);
-        else make_XMat_subset(X_sub, snp_indx, true);
-        eigenVector ssx_sqrt_i_sub(size);
-        for (j = 0; j < size; j++){
-            ssx_sqrt_i_sub[j] = X_sub.col(j).squaredNorm();
-            if (ssx_sqrt_i_sub[j] < 1.0e-30) ssx_sqrt_i_sub[j] = 0.0;
-            else ssx_sqrt_i_sub[j] = 1.0 / sqrt(ssx_sqrt_i_sub[j]);
-        }
-
-        if (size > size_limit) calcu_ld_blk_split(size, size_limit, X_sub, ssx_sqrt_i_sub, rsq_cutoff, rsq_size, mean_rsq_sub, max_rsq_sub, s1, s2, second);
-        else {
-            MatrixXf rsq_sub = X_sub.transpose() * X_sub;
-            #pragma omp parallel for private(k)
-            for (j = 0; j < size; j++) {
-                rsq_size[j] = 0.0;
-                mean_rsq_sub[j] = 0.0;
-                for (k = 0; k < size; k++) {
-                    if (second) {
-                        if (j <= s1 && k <= s1) continue;
-                        if (j >= s2 && k >= s2) continue;
-                    }
-                    if (k == j) continue;
-                    rsq_sub(j,k) *= (ssx_sqrt_i_sub[j] * ssx_sqrt_i_sub[k]);
-                    rsq_sub(j,k) = rsq_sub(j,k) * rsq_sub(j,k);
-                    if (rsq_sub(j,k) >= rsq_cutoff) {
-                        if(_ldscore_adj) mean_rsq_sub[j] += rsq_sub(j,k) - (1.0 - rsq_sub(j,k)) / (n - 2.0);
-                        else mean_rsq_sub[j] += rsq_sub(j,k);
-                        rsq_size[j] += 1.0;
-                    }
-                    if (rsq_sub(j,k) > max_rsq_sub[j]) max_rsq_sub[j] = rsq_sub(j,k);
-                }
-                if (rsq_size[j] > 0.0) mean_rsq_sub[j] /= rsq_size[j];
-            }
-        }
-
-        for (j = 0, k = brk_pnt[i]; j < size; j++, k++) {
-            if (second) {
-                if (rsq_size[j] > 0.0) {
-                    mean_rsq[k] = (mean_rsq[k] * snp_num[k] + mean_rsq_sub[j] * rsq_size[j]) / (snp_num[k] + rsq_size[j]);
-                    snp_num[k] = (snp_num[k] + rsq_size[j]);
-                    if(max_rsq[k] < max_rsq_sub[j]) max_rsq[k] = max_rsq_sub[j];
-                }
-            }
-            else {
-                mean_rsq[k] = mean_rsq_sub[j];
-                snp_num[k] = rsq_size[j];
-                max_rsq[k] = max_rsq_sub[j];
-            }
-        }
-    }
-}
-
-void gcta::calcu_ld_blk_split(int size, int size_limit, MatrixXf &X_sub, eigenVector &ssx_sqrt_i_sub, double rsq_cutoff, eigenVector &rsq_size, eigenVector &mean_rsq_sub, eigenVector &max_rsq_sub, int s1, int s2, bool second)
-{
-    int i = 0, j = 0, k = 0, m = 0, n = _keep.size();
-    vector<int> brk_pnt_sub;
-    brk_pnt_sub.push_back(0);
-    for (i = size_limit; i < size - size_limit; i += size_limit) {
-        brk_pnt_sub.push_back(i - 1);
-        brk_pnt_sub.push_back(i);
-        j = i;
-    }
-    j = (size - j) / 2 + j;
-    brk_pnt_sub.push_back(j - 1);
-    brk_pnt_sub.push_back(j);
-    brk_pnt_sub.push_back(size - 1);
-
-    for (i = 0; i < brk_pnt_sub.size() - 1; i++) {
-        int size_sub = brk_pnt_sub[i + 1] - brk_pnt_sub[i] + 1;
-        if (size_sub < 3) continue;
-
-        eigenVector ssx_sqrt_i_sub_sub = ssx_sqrt_i_sub.segment(brk_pnt_sub[i], size_sub);
-        MatrixXf rsq_sub_sub = X_sub.block(0,brk_pnt_sub[i],n,size_sub).transpose() * X_sub;
-        eigenVector rsq_size_sub(size_sub), mean_rsq_sub_sub(size_sub), max_rsq_sub_sub = eigenVector::Constant(size_sub, -1.0);
-
-        #pragma omp parallel for private(k)
-        for (j = 0; j < size_sub; j++) {
-            unsigned long s = j + brk_pnt_sub[i];
-            rsq_size_sub[j] = 0.0;
-            mean_rsq_sub_sub[j] = 0.0;
-            for (k = 0; k < size; k++) {
-                if (second) {
-                    if (s <= s1 && k <= s1) continue;
-                    if (s >= s2 && k >= s2) continue;
-                }
-                if (k == s) continue;
-                rsq_sub_sub(j,k) *= (ssx_sqrt_i_sub_sub[j] * ssx_sqrt_i_sub[k]);
-                rsq_sub_sub(j,k) = rsq_sub_sub(j,k) * rsq_sub_sub(j,k); 
-                if (rsq_sub_sub(j,k) >= rsq_cutoff) {
-                    if(_ldscore_adj) mean_rsq_sub_sub[j] += rsq_sub_sub(j,k) - (1.0 - rsq_sub_sub(j,k)) / (n - 2.0);
-                    else mean_rsq_sub_sub[j] += rsq_sub_sub(j,k);
-                    rsq_size_sub[j] += 1.0;
-                }
-                if(rsq_sub_sub(j,k) > max_rsq_sub_sub[j]) max_rsq_sub_sub[j] = rsq_sub_sub(j,k);
-            }
-
-            if (rsq_size_sub[j] > 0.0) mean_rsq_sub_sub[j] /= rsq_size_sub[j];
-        }
-
-        for (j = 0, k = brk_pnt_sub[i]; j < size_sub; j++, k++) {
-            mean_rsq_sub[k] = mean_rsq_sub_sub[j];
-            rsq_size[k] = rsq_size_sub[j];
-            max_rsq_sub[k] = max_rsq_sub_sub[j];
-        }
-    }
+    LDScore::MatrixReader reader = [this](vector<int> &indices, bool dominance) {
+        MatrixXf genotypes;
+        if(dominance) make_XMat_d_subset(genotypes, indices, true);
+        else make_XMat_subset(genotypes, indices, true);
+        return genotypes;
+    };
+    LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
+    LDScore::accumulate(input, brk_pnt, brk_pnt3, mean_rsq, snp_num, max_rsq, second, rsq_cutoff, dominance_flag);
 }
 
 void gcta::calcu_mean_rsq_multiSet(string snpset_filenames_file, int wind_size, double rsq_cutoff, bool dominance_flag)
