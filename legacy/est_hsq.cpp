@@ -12,6 +12,7 @@
 
 #include "gcta.h"
 
+#include "analysis/HERegression.h"
 #include "analysis/SNPBLUP.h"
 
 #include "infra/mem.hpp"
@@ -1822,237 +1823,21 @@ void gcta::HE_reg(string grm_file, bool m_grm_flag, string phen_file, string kee
         _y[iter->second] = atof(phen_buf[i][mphen - 1].c_str());
     }
     
-    LOGGER << "\nPerforming Haseman-Elston regression ...\n" << endl;
-
-    // normalise phenotype
-    LOGGER << "Standardising the phenotype ..." << endl;
-    _y.array() -= _y.mean();
-    _y.array() /= sqrt(_y.squaredNorm() / (_n - 1.0));
-    
-    // grm_kp contains the rows to keep in order of uni_id, which is a subset of and in the same order of grm_id
     vector<int> grm_kp;
     StrFunc::match(uni_id, grm_id, grm_kp);
- 
-    
-    // initialize OLS normal equations for each individual
-    // to use jackknife to estimate SE of heritability estimate
-    int long n_obs = 0.5*long(_n)*(long(_n)-1);
-    double z_cp=0, z_sd=0, totalSS_cp=0, totalSS_sd=0;
-    
-    eigenMatrix Lhs;    // X'X
-    eigenVector Rhs_cp; // X'(yi*yj)
-    eigenVector Rhs_sd; // X'(yi-yj)^2
-    Lhs.setZero(n_term, n_term);
-    Rhs_cp.setZero(n_term);
-    Rhs_sd.setZero(n_term);
-    
-    vector<eigenMatrix> LhsVec(_n);
-    vector<eigenVector> RhsCpVec(_n);
-    vector<eigenVector> RhsSdVec(_n);
-    
-    Lhs(0,0) = n_obs; // X'X for intercept
-    for (i = 0; i < _n; ++i) {
-        LhsVec[i].setZero(n_term, n_term);
-        LhsVec[i](0,0) = _n-1;
-        RhsCpVec[i].setZero(n_term);
-        RhsSdVec[i].setZero(n_term);
-        for (j = 0; j < i; ++j) {
-            z_cp = _y[i]*_y[j];
-            z_sd = (_y[i] - _y[j])*(_y[i] - _y[j]);
-            Rhs_cp[0] += z_cp;
-            Rhs_sd[0] += z_sd;
-            RhsCpVec[i][0] += z_cp;
-            RhsSdVec[i][0] += z_sd;
-            RhsCpVec[j][0] += z_cp;
-            RhsSdVec[j][0] += z_sd;
-            totalSS_cp += z_cp * z_cp;
-            totalSS_sd += z_sd * z_sd;
-        }
-    }
-    
-    
-    // Fill GRMij into the ordinary least squares equations without reading the whole GRM(s) into memory
-    LOGGER << "Constructing ordinary least squares equations ..." << endl;
-    eigenVector aij(n_grm);
-    int size = sizeof (float);
-    float f_buf = 0.0;
-    float grm_cp, r_cp, r_sd;
-    for (i = 0, ii = 0; i < size_grm; i++) {
-        if (i != grm_kp[ii]) {
-            for (j = 0; j <= i; j++) {
-                for (k = 0; k < n_grm; k++) {
-                    (*A_bin[k]).read((char*) &f_buf, size);
-                }
-            }
-        }
-        else {
-            for (j = 0, jj = 0; j <= i; j++) {
-                if (j != grm_kp[jj] || j==i) {
-                    for (k = 0; k < n_grm; k++) {
-                        (*A_bin[k]).read((char*) &f_buf, size);
-                    }
-                }
-                else {
-                    for (k = 0; k < n_grm; k++) {
-                        (*A_bin[k]).read((char*) &f_buf, size);
-                        aij[k] = f_buf;
-                        r = k + 1;
-                        Lhs(0,r) = Lhs(r,0) += aij[k];
-                        LhsVec[ii](0,r) = LhsVec[ii](r,0) += aij[k];
-                        LhsVec[jj](0,r) = LhsVec[jj](r,0) += aij[k];
-                        for (l = 0; l <= k; l++) {
-                            c = l + 1;
-                            grm_cp = aij[k] * aij[l];
-                            Lhs(c,r) = Lhs(r,c) += grm_cp;
-                            LhsVec[ii](c,r) = LhsVec[ii](r,c) += grm_cp;
-                            LhsVec[jj](c,r) = LhsVec[jj](r,c) += grm_cp;
-                        }
-                        r_cp = aij[k] * _y[ii] * _y[jj];
-                        r_sd = aij[k] *(_y[ii] - _y[jj])*(_y[ii] - _y[jj]);
-                        Rhs_cp[r] += r_cp;
-                        Rhs_sd[r] += r_sd;
-                        RhsCpVec[ii][r] += r_cp;
-                        RhsCpVec[jj][r] += r_cp;
-                        RhsSdVec[ii][r] += r_sd;
-                        RhsSdVec[jj][r] += r_sd;
-                    }
-                    ++jj;
-                }
-            }
-            ++ii;
-        }
-    }
 
-    for (k = 0; k < n_grm; k++) {
-        (*A_bin[k]).close();
+    std::vector<HERegression::Reader> readers;
+    for (auto *stream : A_bin) {
+        readers.emplace_back([stream, buffer = 0.0f]() mutable {
+            stream->read(reinterpret_cast<char *>(&buffer), sizeof(float));
+            return buffer;
+        });
     }
-    
-    // compute OLS SE and p-value
-    eigenMatrix invLhs = Lhs.inverse();
-    eigenVector beta_cp = invLhs * Rhs_cp;
-    eigenVector beta_sd = invLhs * Rhs_sd;
-    
-    double sse_cp  = totalSS_cp - beta_cp.dot(Rhs_cp);
-    double sse_sd  = totalSS_sd - beta_sd.dot(Rhs_sd);
-    long int df = n_obs - n_term;
-    double vare_cp = sse_cp/df;
-    double vare_sd = sse_sd/df;
-    eigenVector se_cp = (invLhs.diagonal() * vare_cp).array().sqrt();
-    eigenVector se_sd = (invLhs.diagonal() * vare_sd).array().sqrt();
-    
-    LOGGER << "\nLeft-hand side of OLS equations (X'X)\n" << Lhs  << endl << endl;
-    //LOGGER << "vare_cp " << vare_cp << endl;
-    //LOGGER << "vare_sd " << vare_sd << endl << endl;
-    
-    eigenVector pval_cp(n_term);
-    eigenVector pval_sd(n_term);
-    for (i = 0; i < n_term; ++i) {
-        float t_cp=0, t_sd=0;
-        if (se_cp[i] > 0.0) t_cp = fabs(beta_cp[i] / se_cp[i]);
-        if (se_sd[i] > 0.0) t_sd = fabs(beta_sd[i] / se_sd[i]);
-        pval_cp[i] = StatFunc::t_prob(df, t_cp, true);
-        pval_sd[i] = StatFunc::t_prob(df, t_sd, true);
-    }
-    
-    eigenVector kvec;
-    kvec.setOnes(n_term);
-    kvec[0] = 0;
-    double beta_sum_cp = kvec.dot(beta_cp);
-    double beta_sum_sd = kvec.dot(beta_sd);
-    double se_sum_cp = sqrt((kvec.transpose()*invLhs*kvec * vare_cp)(0,0));
-    double se_sum_sd = sqrt((kvec.transpose()*invLhs*kvec * vare_sd)(0,0));
-    double pval_sum_cp = StatFunc::t_prob(df, abs(beta_sum_cp/se_sum_cp), true);
-    double pval_sum_sd = StatFunc::t_prob(df, abs(beta_sum_sd/se_sum_sd), true);
-    
-    
-    // compute jackknife SE and p-value
-    eigenMatrix betaCpMat(_n, n_term);
-    eigenMatrix betaSdMat(_n, n_term);
-    for (i=0; i<_n; ++i) {
-        eigenMatrix invLhsi = (Lhs - LhsVec[i]).inverse();
-        betaCpMat.row(i) = invLhsi*(Rhs_cp - RhsCpVec[i]);
-        betaSdMat.row(i) = invLhsi*(Rhs_sd - RhsSdVec[i]);
-    }
-    
-    eigenVector ones = eigenVector::Ones(_n);
-    eigenVector jk_mean_cp = betaCpMat.colwise().mean();
-    eigenVector jk_mean_sd = betaSdMat.colwise().mean();
-    eigenVector jk_se_cp = (betaCpMat - ones*jk_mean_cp.transpose()).colwise().squaredNorm();
-    eigenVector jk_se_sd = (betaSdMat - ones*jk_mean_sd.transpose()).colwise().squaredNorm();
-    
-    jk_se_cp *= (_n-1.0)/double(_n);
-    jk_se_sd *= (_n-1.0)/double(_n);
-    
-    jk_se_cp = jk_se_cp.array().sqrt();
-    jk_se_sd = jk_se_sd.array().sqrt();
-    
-    eigenVector betaSumCp = betaCpMat.transpose().colwise().sum();
-    eigenVector betaSumSd = betaSdMat.transpose().colwise().sum();
-    
-    betaSumCp -= betaCpMat.col(0);  // subtract intercept
-    betaSumSd -= betaSdMat.col(0);  // subtract intercept
-    
-    double jk_sum_mean_cp = betaSumCp.mean();
-    double jk_sum_mean_sd = betaSumSd.mean();
-    double jk_sum_se_cp = (betaSumCp.array() - jk_sum_mean_cp).matrix().squaredNorm();
-    double jk_sum_se_sd = (betaSumSd.array() - jk_sum_mean_sd).matrix().squaredNorm();
-    
-    jk_sum_se_cp = sqrt((_n-1.0)/double(_n)*jk_sum_se_cp);
-    jk_sum_se_sd = sqrt((_n-1.0)/double(_n)*jk_sum_se_sd);
-    
-    eigenVector jk_pval_cp(n_term);
-    eigenVector jk_pval_sd(n_term);
-    for (i = 0; i < n_term; ++i) {
-        float t_cp=0, t_sd=0;
-        if (jk_se_cp[i] > 0.0) t_cp = fabs(jk_mean_cp[i] / jk_se_cp[i]);
-        if (jk_se_sd[i] > 0.0) t_sd = fabs(jk_mean_sd[i] / jk_se_sd[i]);
-        jk_pval_cp[i] = StatFunc::t_prob(df, t_cp, true);
-        jk_pval_sd[i] = StatFunc::t_prob(df, t_sd, true);
-    }
-    
-    double jk_pval_sum_cp = StatFunc::t_prob(df, abs(jk_sum_mean_cp/jk_sum_se_cp), true);
-    double jk_pval_sum_sd = StatFunc::t_prob(df, abs(jk_sum_mean_sd/jk_sum_se_sd), true);
-    
-    
-    // output
-    stringstream ss;
-    ss << "HE-CP\n";
-    ss << std::left << setw(16) << "Coefficient" << setw(16) << "Estimate" << setw(16) << "SE_OLS" << setw(16) << "SE_Jackknife" << setw(16) << "P_OLS" << setw(16) << "P_Jackknife" << endl;
-    for (i = 0; i < n_term; ++i) {
-        if (i == 0) {
-            ss << setw(16) << "Intercept";
-        } else if (n_grm==1) {
-            ss << setw(16) << "V(G)/Vp";
-        } else {
-            stringstream vi;
-            vi << "V(G" << i << ")/Vp";
-            ss << setw(16) << vi.str();
-        }
-        ss << setw(16) << beta_cp[i] << setw(16) << se_cp[i] << setw(16) << jk_se_cp[i] << setw(16) << pval_cp[i] << setw(16) << jk_pval_cp[i] << endl;
-    }
-    if (n_grm>1) ss << setw(16) << "Sum of V(G)/Vp" << setw(16) << beta_sum_cp << setw(16) << se_sum_cp << setw(16) << jk_sum_se_cp << setw(16) << pval_sum_cp << setw(16) << jk_pval_sum_cp << endl;
-    ss << endl;
-    ss << "HE-SD\n";
-    ss << setw(16) << "Coefficient" << setw(16) << "Estimate" << setw(16) << "SE_OLS" << setw(16) << "SE_Jackknife" << setw(16) << "P_OLS" << setw(16) << "P_Jackknife" << endl;
-    for (i = 0; i < n_term; ++i) {
-        if (i == 0) {
-            ss << setw(16) << "Intercept";
-        } else if (n_grm==1) {
-            ss << setw(16) << "V(G)/Vp";
-        } else {
-            stringstream vi;
-            vi << "V(G" << i << ")/Vp";
-            ss << setw(16) << vi.str();
-        }
-        ss << setw(16) << -0.5*beta_sd[i] << setw(16) << 0.5*se_sd[i] << setw(16) << 0.5*jk_se_sd[i] << setw(16) << pval_sd[i] << setw(16) << jk_pval_sd[i] << endl;
-    }
-    if (n_grm>1) ss << setw(16) << "Sum of V(G)/Vp" << setw(16) << -0.5*beta_sum_sd << setw(16) << 0.5*se_sum_sd << setw(16) << 0.5*jk_sum_se_sd << setw(16) << pval_sum_sd << setw(16) << jk_pval_sum_sd << endl;
-    LOGGER << ss.str() << endl;
-    string ofile = _out + ".HEreg";
-    ofstream os(ofile.c_str());
-    if (!os) LOGGER.e(0, "cannot open the file [" + ofile + "] to write.");
-    os << ss.str() << endl;
-    LOGGER << "Results from Haseman-Elston regression have been saved in [" + ofile + "]." << endl;
+    HERegression::Finalize closeInputs = [&A_bin] {
+        for (auto *stream : A_bin) stream->close();
+    };
+    HERegression::Input<eigenVector::Scalar> input{_y, grm_kp, size_grm, readers, closeInputs, _out};
+    HERegression::run(input);
 }
 
 void gcta::HE_reg_bivar(string grm_file, bool m_grm_flag, string phen_file, string keep_indi_file, string remove_indi_file, int mphen, int mphen2) {
