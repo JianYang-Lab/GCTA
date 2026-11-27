@@ -14,9 +14,9 @@
 #include "analysis/StatLib.h"
 
 #include "infra/Logger.h"
+#include "infra/RandomNormal.h"
 
 #include "numeric"
-#include <random>
 
 ////////// P-value Calculatiion Functions Start ////////////////
 
@@ -194,33 +194,11 @@ void StatFunc::gasdev_seq(int &idum, vector<double> &vec, int size, double var) 
 }
 
 double StatFunc::gasdev(int &idum) {
-    static int iset = 0;
-    static double gset;
-    double fac, rsq, v1, v2;
-
-    if (idum < 0) iset = 0;
-    if (iset == 0) {
-        do {
-            v1 = 2.0 * ran1(idum) - 1.0;
-            v2 = 2.0 * ran1(idum) - 1.0;
-            rsq = v1 * v1 + v2*v2;
-        } while (rsq >= 1.0 || rsq == 0.0);
-        fac = sqrt(-2.0 * log(rsq) / rsq);
-        gset = v1*fac;
-        iset = 1;
-        return v2*fac;
-    } else {
-        iset = 0;
-        return gset;
-    }
+    return RandomNormal::gasdev(idum);
 }
 
-static std::random_device ran_device;
-static std::mt19937 gen(ran_device());
-static std::uniform_real_distribution<double> u_dis(0, 1);
-
 double StatFunc::ran1(int &idum) {
-    return u_dis(gen);
+    return RandomNormal::ran1(idum);
 }
 /*
     const int IA = 16807, IM = 2147483647, IQ = 127773, IR = 2836, NTAB = 32;

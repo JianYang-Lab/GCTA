@@ -389,7 +389,7 @@ add_executable(legacy_utils_test legacy_utils_test.cpp
     "${CMAKE_SOURCE_DIR}/legacy/StatFunc.cpp"
     "${CMAKE_SOURCE_DIR}/legacy/StrFunc.cpp")
 target_include_directories(legacy_utils_test PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(legacy_utils_test commfunc logger dcdflib statlib distributions Eigen3::Eigen Boost::math)
+target_link_libraries(legacy_utils_test commfunc logger dcdflib statlib distributions randomnormal Eigen3::Eigen Boost::math)
 if(APPLE)
     target_include_directories(legacy_utils_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
     target_link_libraries(legacy_utils_test ${ACCELERATE_LIBRARY})
