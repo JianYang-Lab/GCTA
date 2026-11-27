@@ -15,6 +15,111 @@ def normal_pvalue(z_value):
     return math.erfc(abs(z_value) / math.sqrt(2.0))
 
 
+def assert_close(observed, expected, context):
+    assert math.isfinite(observed), f"Non-finite {context}: {observed}"
+    assert math.isclose(observed, expected, rel_tol=2e-5, abs_tol=2e-6), (
+        f"Value mismatch for {context}: {observed} != {expected}"
+    )
+
+
+def expected_joint(statistics, markers):
+    sample_count = len(markers[0])
+    centered = []
+    genotype_variances = []
+    for marker in markers:
+        mean = sum(marker) / sample_count
+        values = [value - mean for value in marker]
+        centered.append(values)
+        genotype_variances.append(sum(value * value for value in values) / sample_count)
+    genotype_covariance = sum(
+        first * second for first, second in zip(centered[0], centered[1])
+    ) / sample_count
+
+    phenotypic_variances = []
+    for stat in statistics:
+        h = 2.0 * stat["af"] * (1.0 - stat["af"])
+        phenotypic_variances.append(
+            h * sample_count * stat["se"] ** 2
+            + h * stat["beta"] ** 2 * sample_count / (sample_count - 1.0)
+        )
+    phenotypic_variance = sum(phenotypic_variances) / 2.0
+    msx = [2.0 * stat["af"] * (1.0 - stat["af"]) for stat in statistics]
+    effective_n = [
+        (phenotypic_variance - msx[index] * stat["beta"] ** 2)
+        / (msx[index] * stat["se"] ** 2) + 1.0
+        for index, stat in enumerate(statistics)
+    ]
+    d_n = [msx[index] * effective_n[index] for index in range(2)]
+    weighted_covariance = (
+        genotype_covariance
+        * min(effective_n)
+        * math.sqrt(msx[0] * msx[1] / (genotype_variances[0] * genotype_variances[1]))
+    )
+    determinant = d_n[0] * d_n[1] - weighted_covariance ** 2
+    assert determinant > 0.0
+    inverse = [
+        [d_n[1] / determinant, -weighted_covariance / determinant],
+        [-weighted_covariance / determinant, d_n[0] / determinant],
+    ]
+    effects = [
+        sum(inverse[row][column] * d_n[column] * statistics[column]["beta"] for column in range(2))
+        for row in range(2)
+    ]
+    standard_errors = [
+        math.sqrt(phenotypic_variance * inverse[index][index]) for index in range(2)
+    ]
+    return {
+        "n": effective_n,
+        "bJ": effects,
+        "bJ_se": standard_errors,
+        "pJ": [normal_pvalue(effects[index] / standard_errors[index]) for index in range(2)],
+        "ld": genotype_covariance / math.sqrt(genotype_variances[0] * genotype_variances[1]),
+    }
+
+
+def assert_joint_pair(output, markers, genotype_statistics, summary_statistics):
+    expected = expected_joint(summary_statistics, [markers[index] for index in MARKER_INDICES])
+    jma = Path(f"{output}.jma.cojo")
+    rows = read_table(jma)
+    assert rows[0] == [
+        "Chr", "SNP", "bp", "refA", "freq", "b", "se", "p", "n", "freq_geno",
+        "bJ", "bJ_se", "pJ", "LD_r",
+    ]
+    assert len(rows) == 3
+    assert [row[1] for row in rows[1:]] == ["rs1", "rs2"]
+    for position, (row, index) in enumerate(zip(rows[1:], MARKER_INDICES)):
+        marginal = genotype_statistics[position]
+        summary = summary_statistics[position]
+        assert row[:4] == ["1", f"rs{index}", str(1000 + index), "A"]
+        for column, key in ((4, "af"), (5, "beta"), (6, "se"), (7, "p")):
+            assert_close(float(row[column]), summary[key], f"joint marginal rs{index}")
+        assert_close(float(row[8]), expected["n"][position], f"joint effective n rs{index}")
+        assert_close(float(row[9]), marginal["af"], f"joint genotype frequency rs{index}")
+        assert 0.0 < abs(summary["af"] - marginal["af"]) < 0.2
+        assert float(row[4]) != float(row[9])
+        for column, key in ((10, "bJ"), (11, "bJ_se"), (12, "pJ")):
+            assert_close(float(row[column]), expected[key][position], f"joint {key} rs{index}")
+    assert_close(float(rows[1][13]), expected["ld"], "adjacent joint LD_r")
+    assert rows[2][13] == "0"
+
+    ldr = Path(f"{output}.ldr.cojo")
+    raw_lines = ldr.read_text(encoding="utf-8").splitlines(keepends=True)
+    assert len(raw_lines) == 3
+    assert raw_lines[0] == "SNP\trs1\trs2\t\n"
+    assert all(line.endswith("\t\n") and line.count("\t") == 3 for line in raw_lines)
+    fields = [line[:-2].split("\t") for line in raw_lines]
+    assert fields[1][0] == "rs1" and fields[2][0] == "rs2"
+    expected_matrix = [[1.0, expected["ld"]], [expected["ld"], 1.0]]
+    for row_index in range(2):
+        for column_index in range(2):
+            assert_close(
+                float(fields[row_index + 1][column_index + 1]),
+                expected_matrix[row_index][column_index],
+                f"joint LDR [{row_index}][{column_index}]",
+            )
+    return [jma, ldr]
+
+
 def make_fixture(work_dir):
     markers, chromosomes = family_markers()
     prefix = Path(work_dir) / "input" / "family"
@@ -57,11 +162,11 @@ def make_fixture(work_dir):
     )
     genes = Path(work_dir) / "genes.txt"
     genes.write_text("1 1001 1002 GENE1\n", encoding="utf-8")
-    return prefix, meta, genes, statistics
+    return prefix, meta, genes, statistics, markers
 
 
 def run_scenario(gcta, work_dir, scenario, threads):
-    prefix, meta, genes, statistics = make_fixture(work_dir)
+    prefix, meta, genes, statistics, markers = make_fixture(work_dir)
     if scenario == "cojo_joint":
         snplist = Path(work_dir) / "rs.snplist"
         snplist.write_text("rs1\n", encoding="utf-8")
@@ -82,7 +187,30 @@ def run_scenario(gcta, work_dir, scenario, threads):
         assert math.isclose(float(rows[1][10]), expected["beta"], rel_tol=1e-5, abs_tol=1e-6)
         assert math.isclose(float(rows[1][11]), expected["se"], rel_tol=2e-5, abs_tol=2e-6)
         assert math.isclose(float(rows[1][12]), expected["p"], rel_tol=2e-4, abs_tol=1e-6)
-        return Path(f"{output}.jma.cojo")
+        artifacts = [Path(f"{output}.jma.cojo"), Path(f"{output}.ldr.cojo")]
+
+        joint_snplist = Path(work_dir) / "rs_pair.snplist"
+        joint_snplist.write_text("rs1\nrs2\n", encoding="utf-8")
+        summary_statistics = [dict(stat, af=stat["af"] + 0.05) for stat in statistics]
+        joint_meta = Path(work_dir) / "meta_frequency.ma"
+        joint_meta.write_text(
+            "SNP A1 A2 freq b se p N\n"
+            + "".join(
+                f"rs{stat['index']} A G {stat['af']} {stat['beta']} {stat['se']} "
+                f"{stat['p']} {len(markers[0])}\n"
+                for stat in summary_statistics
+            ),
+            encoding="utf-8",
+        )
+        joint_output = run_gcta(
+            gcta,
+            work_dir,
+            "joint_pair",
+            ["--bfile", prefix, "--extract", joint_snplist, "--cojo-file", joint_meta, "--cojo-joint"],
+            threads=threads,
+        )
+        artifacts.extend(assert_joint_pair(joint_output, markers, statistics, summary_statistics))
+        return artifacts
 
     option = "--fastBAT" if scenario == "fastbat" else "--mBAT-combo"
     output = run_gcta(
@@ -121,7 +249,14 @@ def main():
     args = parser.parse_args()
     single = run_scenario(args.gcta, Path(args.work) / "single", args.scenario, 1)
     multi = run_scenario(args.gcta, Path(args.work) / "multi", args.scenario, 4)
-    assert_tables_close(single, multi)
+    if args.scenario == "cojo_joint":
+        assert len(single) == len(multi)
+        for single_artifact, multi_artifact in zip(single, multi):
+            assert single_artifact.read_bytes() == multi_artifact.read_bytes(), (
+                f"Thread-dependent joint artifact: {single_artifact} != {multi_artifact}"
+            )
+    else:
+        assert_tables_close(single, multi)
     print(f"Passed summary-statistics workflow scenario: {args.scenario}")
 
 

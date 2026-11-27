@@ -294,8 +294,8 @@
       "legacy_flags": ["--cojo-joint"],
       "script": "test_summary.py",
       "scenario": "cojo_joint",
-      "invocation": "run_scenario invokes --cojo-joint at 1 and 4 threads",
-      "outputs": ["single/joint.jma.cojo", "multi/joint.jma.cojo"],
+      "invocation": "run_scenario invokes one-SNP and correlated rs1/rs2 --cojo-joint analyses at 1 and 4 threads, with independent multi-SNP JMA/LDR oracles",
+      "outputs": ["single/joint.jma.cojo", "single/joint.ldr.cojo", "single/joint_pair.jma.cojo", "single/joint_pair.ldr.cojo", "multi/joint.jma.cojo", "multi/joint.ldr.cojo", "multi/joint_pair.jma.cojo", "multi/joint_pair.ldr.cojo"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
