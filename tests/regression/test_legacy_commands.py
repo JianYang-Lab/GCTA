@@ -1271,7 +1271,10 @@ def scenario_cojo_select(gcta, work):
             assert not path_with(output, suffix).exists()
 
 
-def expected_conditional(markers, statistics, given_indices, positions=None, window_size=None, summary_sample_size=None):
+def expected_conditional(
+    markers, statistics, given_indices, positions=None, window_size=None, summary_sample_size=None,
+    phenotypic_variance=None,
+):
     given_indices = sorted(given_indices)
     if positions is None:
         positions = [1000 + index for index in range(len(markers))]
@@ -1289,7 +1292,8 @@ def expected_conditional(markers, statistics, given_indices, positions=None, win
             h * summary_sample_size * stat["se"] ** 2
             + h * stat["beta"] ** 2 * summary_sample_size / (summary_sample_size - 1.0)
         )
-    phenotypic_variance = median(variances)
+    if phenotypic_variance is None:
+        phenotypic_variance = median(variances)
     msx = [2.0 * stat["freq"] * (1.0 - stat["freq"]) for stat in statistics]
     nd = [
         (phenotypic_variance - msx[index] * stat["beta"] ** 2) / (msx[index] * stat["se"] ** 2) + 1.0
@@ -1364,13 +1368,15 @@ def expected_conditional(markers, statistics, given_indices, positions=None, win
     return expected
 
 
-def assert_conditional_output(output, statistics, expected, threshold=None, positions=None):
+def assert_conditional_output(output, statistics, expected, threshold=None, positions=None, gc=None):
     expected_indices = [
         index for index, values in expected.items() if threshold is None or values[3] < threshold
     ]
     rows = read_table(path_with(output, ".cma.cojo"))
+    gc_suffix = "_GC" if gc is not None else ""
     assert rows[0] == [
-        "Chr", "SNP", "bp", "refA", "freq", "b", "se", "p", "n", "freq_geno", "bC", "bC_se", "pC"
+        "Chr", "SNP", "bp", "refA", "freq", "b", "se", f"p{gc_suffix}", "n", "freq_geno",
+        "bC", "bC_se", f"pC{gc_suffix}",
     ]
     assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in expected_indices]
     for row, index in zip(rows[1:], expected_indices):
@@ -1378,24 +1384,36 @@ def assert_conditional_output(output, statistics, expected, threshold=None, posi
         bp = 1000 + index if positions is None else positions[index]
         assert row[:4] == ["1", f"rs{index}", str(bp), "A"]
         for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
-            assert_close(float(row[column]), stat[key], f"conditional marginal {index}")
+            reference = stat[key]
+            if key == "p" and gc is not None:
+                reference = normal_pvalue(stat["beta"] / stat["se"] / math.sqrt(gc))
+            assert_close(float(row[column]), reference, f"conditional marginal {index}")
         assert_close(float(row[8]), expected[index][0], f"conditional effective N {index}")
         assert_close(float(row[9]), stat["freq"], f"conditional genotype frequency {index}")
         for column, reference in zip((10, 11, 12), expected[index][1:]):
+            if column == 12 and gc is not None:
+                reference = normal_pvalue(expected[index][1] / expected[index][2] / math.sqrt(gc))
             assert_close(float(row[column]), reference, f"conditional statistic {index}")
 
 
 def scenario_cojo_cond(gcta, work):
     prefix, markers, meta, statistics = make_summary_fixture(work)
 
-    def check_conditional(given, given_indices, expected, name, extra=(), threshold=None, positions=None):
+    def check_conditional(
+        given, given_indices, expected, name, extra=(), threshold=None, positions=None,
+        metafile=None, output_statistics=None, gc=None,
+    ):
+        if metafile is None:
+            metafile = meta
+        if output_statistics is None:
+            output_statistics = statistics
         outputs = []
         for threads in (1, 4):
             output = run_legacy(
                 gcta,
                 Path(work) / name / f"threads_{threads}",
                 "conditional",
-                ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", given, *extra],
+                ["--bfile", prefix, "--cojo-file", metafile, "--cojo-cond", given, *extra],
                 threads,
                 "Performing single-SNP association analysis conditional",
             )
@@ -1406,10 +1424,16 @@ def scenario_cojo_cond(gcta, work):
                 bp = 1000 + index if positions is None else positions[index]
                 assert row[2] == str(bp)
                 for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
-                    assert_close(float(row[column]), statistics[index][key], "given COJO statistic")
-            assert_conditional_output(output, statistics, expected, threshold, positions)
+                    reference = output_statistics[index][key]
+                    if key == "p" and gc is not None:
+                        reference = normal_pvalue(
+                            output_statistics[index]["beta"] / output_statistics[index]["se"] / math.sqrt(gc)
+                        )
+                    assert_close(float(row[column]), reference, "given COJO statistic")
+            assert_conditional_output(output, output_statistics, expected, threshold, positions, gc)
             outputs.append(output)
         compare_suffixes(outputs[0], outputs[1], (".given.cojo", ".cma.cojo"))
+        return outputs
 
     given = Path(work) / "given.txt"
     given.write_text("rs1\n", encoding="utf-8")
@@ -1479,6 +1503,110 @@ def scenario_cojo_cond(gcta, work):
     assert "No SNPs have been selected." in no_signal.with_suffix(".log").read_text(encoding="utf-8")
     assert not any(path_with(no_signal, suffix).exists() for suffix in (".jma.cojo", ".ldr.cojo", ".cma.cojo"))
 
+    mixed_statistics = [dict(stat) for stat in statistics]
+    bad_frequency = 0.01 if mixed_statistics[2]["freq"] > 0.5 else 0.99
+    original_bad_frequency = mixed_statistics[2]["freq"]
+    mixed_statistics[2]["freq"] = bad_frequency
+    unmatched_stat = {
+        "freq": 0.42,
+        "beta": 0.37,
+        "se": 0.11,
+        "p": normal_pvalue(0.37 / 0.11),
+        "N": 120,
+    }
+    mixed_meta = Path(work) / "mixed_qc.ma"
+    mixed_lines = ["SNP A1 A2 freq b se p N\n"]
+    for index, stat in enumerate(mixed_statistics):
+        a1 = "C" if index == 0 else "A"
+        mixed_lines.append(
+            f"rs{index} {a1} G {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} "
+            f"{stat['p']:.17g} {len(markers[0])}\n"
+        )
+    mixed_lines.extend([
+        "skipBetaNA A G 0.4 NA 0.1 0.5 48\n",
+        "skipBetaDot A G 0.4 . 0.1 0.5 48\n",
+        "skipSeNA A G 0.4 0.1 NA 0.5 48\n",
+        "skipSeDot A G 0.4 0.1 . 0.5 48\n",
+        "skipSeZero A G 0.4 0.1 0 0.5 48\n",
+        "skipPNA A G 0.4 0.1 0.1 NA 48\n",
+        "skipPDot A G 0.4 0.1 0.1 . 48\n",
+        "skipNNA A G 0.4 0.1 0.1 0.5 NA\n",
+        "skipNDot A G 0.4 0.1 0.1 0.5 .\n",
+    ])
+    mixed_lines.append(
+        f"summaryOnly T C {unmatched_stat['freq']} {unmatched_stat['beta']} {unmatched_stat['se']} "
+        f"{unmatched_stat['p']:.17g} {unmatched_stat['N']}\n"
+    )
+    mixed_meta.write_text("".join(mixed_lines), encoding="utf-8")
+
+    def summary_vp(stat):
+        sample_size = stat.get("N", len(markers[0]))
+        h = 2.0 * stat["freq"] * (1.0 - stat["freq"])
+        return (
+            h * sample_size * stat["se"] ** 2
+            + h * stat["beta"] ** 2 * sample_size / (sample_size - 1.0)
+        )
+
+    mixed_valid_statistics = [*mixed_statistics, unmatched_stat]
+    mixed_vp = median([summary_vp(stat) for stat in mixed_valid_statistics])
+    mixed_gc = median([stat["beta"] ** 2 / stat["se"] ** 2 for stat in mixed_valid_statistics]) / 0.455
+    mixed_expected = expected_conditional(
+        markers, mixed_statistics, [1], phenotypic_variance=mixed_vp
+    )
+    del mixed_expected[0]
+    del mixed_expected[2]
+    qc_given = Path(work) / "qc_given.txt"
+    qc_given.write_text("rs1\n", encoding="utf-8")
+    mixed_outputs = check_conditional(
+        qc_given, [1], mixed_expected, "mixed_qc", ["--cojo-gc"],
+        metafile=mixed_meta, output_statistics=mixed_statistics, gc=mixed_gc,
+    )
+    for output in mixed_outputs:
+        assert path_with(output, ".badsnps").read_text(encoding="utf-8") == (
+            "SNP\tA1\tA2\tRefA\nrs0\tA\tG\tC\n"
+        )
+        assert path_with(output, ".freq.badsnps").read_text(encoding="utf-8") == (
+            "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq\n"
+            f"rs2\tA\tG\t{bad_frequency:.6g}\tA\tG\t{original_bad_frequency:.6g}\n"
+        )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "GWAS summary statistics of 13 SNPs read from [" in log
+        assert "10 SNPs are matched to the genotype data." in log
+        assert "Saving the conditional analysis results of 9 remaining SNPs" in log
+        assert (
+            "Phenotypic variance estimated from summary statistics of all 13 SNPs: "
+            f"{mixed_vp:.6g} (variance of logit for case-control studies)."
+        ) in log
+        assert f"Genomic inflation factor calculated from 13 SNPs: {mixed_gc:.6g}" in log
+        assert "p-values will be adjusted by the genomic control approach." in log
+    for suffix in (".badsnps", ".freq.badsnps"):
+        assert path_with(mixed_outputs[0], suffix).read_bytes() == path_with(mixed_outputs[1], suffix).read_bytes()
+
+    eof_text = meta.read_text(encoding="utf-8")
+    assert eof_text.endswith("\n")
+    eof_cases = (("with_final_newline", eof_text, 12), ("without_final_newline", eof_text[:-1], 11))
+    for name, text, read_count in eof_cases:
+        eof_meta = Path(work) / f"{name}.ma"
+        eof_meta.write_text(text, encoding="utf-8")
+        eof_vp = median([summary_vp(stat) for stat in statistics[:read_count]])
+        eof_expected = expected_conditional(
+            markers, statistics, [1], phenotypic_variance=eof_vp
+        )
+        if read_count == 11:
+            del eof_expected[11]
+        eof_outputs = check_conditional(
+            qc_given, [1], eof_expected, f"eof/{name}", metafile=eof_meta
+        )
+        for output in eof_outputs:
+            log = output.with_suffix(".log").read_text(encoding="utf-8")
+            assert f"GWAS summary statistics of {read_count} SNPs read from [" in log
+            assert f"{read_count} SNPs are matched to the genotype data." in log
+            assert f"Saving the conditional analysis results of {read_count - 1} remaining SNPs" in log
+            assert (
+                f"Phenotypic variance estimated from summary statistics of all {read_count} SNPs: "
+                f"{eof_vp:.6g} (variance of logit for case-control studies)."
+            ) in log
+
     unmatched = Path(work) / "unmatched.txt"
     unmatched.write_text("notPresent\n", encoding="utf-8")
     error_work = Path(work) / "errors"
@@ -1493,6 +1621,35 @@ def scenario_cojo_cond(gcta, work):
     )
     console = (error_work / "unmatched_conditional.console").read_text(encoding="utf-8")
     assert "none of the given SNPs can be matched to the genotype and summary data." in console
+
+    bad_header = Path(work) / "bad_header.ma"
+    bad_header.write_text("SNP A1 A2 freq b se\n", encoding="utf-8")
+    expect_error(
+        gcta,
+        error_work,
+        "short_header",
+        [
+            "--bfile", prefix.resolve(), "--cojo-file", bad_header.resolve(), "--cojo-cond", qc_given.resolve(),
+            "--out", (error_work / "short_header").resolve(),
+        ],
+    )
+    console = (error_work / "short_header.console").read_text(encoding="utf-8")
+    assert f"Error: format error in the input file [{bad_header.resolve()}]." in console
+
+    invalid_n = Path(work) / "invalid_n.ma"
+    invalid_n_line = "rs0 A G 0.5 0.1 0.2 0.5 9"
+    invalid_n.write_text(f"SNP A1 A2 freq b se p N\n{invalid_n_line}\n", encoding="utf-8")
+    expect_error(
+        gcta,
+        error_work,
+        "invalid_sample_size",
+        [
+            "--bfile", prefix.resolve(), "--cojo-file", invalid_n.resolve(), "--cojo-cond", qc_given.resolve(),
+            "--out", (error_work / "invalid_sample_size").resolve(),
+        ],
+    )
+    console = (error_work / "invalid_sample_size.console").read_text(encoding="utf-8")
+    assert f'Error: invalid sample size in line:\n"{invalid_n_line}"' in console
 
 
 def expected_sblup(markers, statistics, lambda_value):
