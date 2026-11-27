@@ -14,6 +14,7 @@
 
 #include "analysis/LDMultiScore.h"
 #include "analysis/LDPruning.h"
+#include "analysis/LDRegion.h"
 #include "analysis/LDScore.h"
 #include "analysis/LDSearch.h"
 #include "analysis/LinearRegression.h"
@@ -219,7 +220,7 @@ void gcta::calcu_ld_blk_multiSet(vector<int> &brk_pnt, vector<int> &brk_pnt3, ve
 
 void gcta::ld_seg(string i_ld_file, int seg_size, int wind_size, double rsq_cutoff, bool dominance_flag)
 {
-    int i = 0, j = 0, k = 0, m = 0;
+    int i = 0, j = 0, m = 0;
     vector<float> mrsq, snp_num, max_rsq, ldscore;
     vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
 
@@ -288,99 +289,14 @@ void gcta::ld_seg(string i_ld_file, int seg_size, int wind_size, double rsq_cuto
         }
     }
 
-    LOGGER << "Calculating regional mean LD score (region width =  " << seg_size / 1000 << "Kb with an overlap of " << seg_size / 2000 << "Kb between regions) ... " << endl;
-
-    get_lds_brkpnt(brk_pnt1, brk_pnt2, seg_size);
-    int size = 0, mean_size = 0, count = 0;
-    for (i = 0; i + 1 < brk_pnt1.size(); i++) {
-        size = brk_pnt1[i + 1] - brk_pnt1[i] + 1;
-        if (size > 2){
-            mean_size += size; 
-            count++;
-        }
-    }
-    if (count == 0) {
-        LOGGER.e(0, "no region contains at least 3 SNPs; cannot calculate regional LD score.");
-    }
-    mean_size /= count;
-    get_lds_brkpnt(brk_pnt1, brk_pnt2, 0, mean_size);
-
-    vector<double> lds(m);
-    for (i = 0; i + 1 < brk_pnt1.size(); i++){
-        size = brk_pnt1[i + 1] - brk_pnt1[i] + 1;
-        if(size < 3) continue;
-        double ld_score = 0.0;
-        for(j = brk_pnt1[i]; j <= brk_pnt1[i + 1]; j++) ld_score += ldscore[j]; //mrsq[j] * snp_num[j] + 1.0; 
-        ld_score /= (double)size;
-        for(j = brk_pnt1[i]; j <= brk_pnt1[i + 1]; j++) lds[j] = ld_score; 
-    }
-    for (i = 0; i + 1 < brk_pnt2.size(); i++){
-        size = brk_pnt2[i + 1] - brk_pnt2[i] + 1;
-        if(size < 3) continue;
-        double ld_score = 0.0;
-        for(j = brk_pnt2[i]; j <= brk_pnt2[i + 1]; j++) ld_score += ldscore[j]; // mrsq[j] * snp_num[j] + 1.0; 
-        ld_score /= (double)size;
-        for(j = brk_pnt2[i]; j <= brk_pnt2[i + 1]; j++) lds[j] = 0.5*(ld_score + lds[j]); 
-    }
-
-    string lds_file;
-    if(dominance_flag) lds_file = _out + ".d.score.ld";
-    else lds_file = _out + ".score.ld";
-    LOGGER << "Writing the regional LD score to file ["+ lds_file +"] ..." << endl;
-    ofstream o_lds(lds_file.data());
-    o_lds << "SNP chr bp freq mean_rsq snp_num max_rsq ldscore_SNP ldscore_region"<<endl;
-    for (i = 0; i < m; i++){
-        o_lds << _snp_name[_include[i]] << " " << _chr[_include[i]] << " " << _bp[_include[i]] << " " << 0.5 * _mu[_include[i]] ;
-        o_lds << " " << mrsq[i] << " " << snp_num[i] << " " << max_rsq[i] << " " << ldscore[i] << " " << lds[i] << "\n";
-    }
-}
-
-void gcta::get_lds_brkpnt(vector<int> &brk_pnt1, vector<int> &brk_pnt2, int ldwt_seg, int wind_snp_num)
-{
-    unsigned long i = 0, j = 0, k = 0, m = _include.size();
-
-    brk_pnt1.clear();
-    brk_pnt1.push_back(0);
-    bool chr_start = true;
-    int prev_length = 0;
-    for (i = 1, j = 0; i < m; i++) {
-        if (i == (m - 1)){
-            if(!chr_start && prev_length < 0.5 * wind_snp_num) brk_pnt1[j - 1] = brk_pnt1[j] = m - 1;
-            else brk_pnt1.push_back(m - 1);
-        }
-        else if (_chr[_include[i]] != _chr[_include[brk_pnt1[j]]]) {
-            if(!chr_start && prev_length < 0.5 * wind_snp_num){                
-                brk_pnt1[j - 1] = i - 1;
-                brk_pnt1[j] = i;
-            }
-            else{
-                brk_pnt1.push_back(i - 1);
-                j++;
-                brk_pnt1.push_back(i);
-                j++;
-            }
-            chr_start = true;
-        }
-        else if ((_bp[_include[i]] - _bp[_include[brk_pnt1[j]]] > ldwt_seg) && (i - brk_pnt1[j] > wind_snp_num)) {
-            prev_length  = i - brk_pnt1[j];
-            chr_start = false;
-            brk_pnt1.push_back(i - 1);
-            j++;
-            brk_pnt1.push_back(i);
-            j++;
-        }
-    }
-    stable_sort(brk_pnt1.begin(), brk_pnt1.end());
-    brk_pnt1.erase(unique(brk_pnt1.begin(), brk_pnt1.end()), brk_pnt1.end());
-
-    brk_pnt2.clear();
-    for (i = 1; i < brk_pnt1.size() && brk_pnt1.size() > 2; i++) {
-        if ((_chr[_include[brk_pnt1[i - 1]]] == _chr[_include[brk_pnt1[i]]]) && (brk_pnt1[i] - brk_pnt1[i - 1] > 1)) {
-            int i_buf = (brk_pnt1[i - 1] + brk_pnt1[i]) / 2;
-            brk_pnt2.push_back(i_buf);
-            brk_pnt2.push_back(i_buf + 1);
-        }
-    }
+    LDScore::MatrixReader reader = [this](vector<int> &indices, bool dominance) {
+        MatrixXf genotypes;
+        if(dominance) make_XMat_d_subset(genotypes, indices, true);
+        else make_XMat_subset(genotypes, indices, true);
+        return genotypes;
+    };
+    LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
+    LDRegion::write(input, seg_size, dominance_flag, _snp_name, _mu, mrsq, snp_num, max_rsq, ldscore, _out);
 }
 
 // calculate maximum LD rsq between SNPs
