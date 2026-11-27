@@ -92,7 +92,6 @@ namespace StatFunc
     double qchisq(double q, double df);
     
     // sum of chisq distribution
-    double pchisqsum(double x, VectorXd lambda);
     double psadd(double x, VectorXd lambda);
     double psatt(double x, VectorXd lambda);
     double K(double zeta, VectorXd &lambda);

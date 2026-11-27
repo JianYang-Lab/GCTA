@@ -20,8 +20,15 @@ namespace SBAT {
         int end;
     };
 
+    struct FastBATResult {
+        double chisq;
+        double pvalue;
+    };
+
     std::vector<int> removeCorrelated(const Eigen::MatrixXf &correlation, double cutoff);
     Result calculateLambda(const Eigen::MatrixXf &genotypes, double cutoff);
+    FastBATResult evaluateFastBAT(const std::vector<double> &chisq, double initialChisq, double cutoff,
+                                  const Result &lambda);
     std::vector<Segment> makeSegments(const std::vector<int> &include, const std::vector<int> &chromosomes,
                                       const std::vector<int> &positions, int segmentSize);
 }

@@ -307,19 +307,13 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
             P_mbat_svd_prop[j] = association.pvalue;
             ///////////////////////////////////////////////////////////////////////////////
             //Step 3.2 recalculate chisq value from low correlation snp subset
-            if (sbat_ld_cutoff < 1) {
-                chisq_o[j] = 0;
-                for (int k = 0; k < sub_indx.size(); k++){
-                    chisq_o[j] += snp_chisq[snp_include_gene[ sub_indx[k]] ];
-                }
-
-            } 
+            vector<double> chisq_set;
+            for (int k = 0; k < snp_include_gene.size(); k++) chisq_set.push_back(snp_chisq[snp_include_gene[k]]);
+            const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(
+                chisq_set, chisq_o[j], sbat_ld_cutoff, SBAT::Result{MatrixXf(), sub_indx, snp_count, eigenval});
+            chisq_o[j] = fastbat.chisq;
             snp_num_in_gene[j] = snp_count;
-            if (snp_count==1 && chisq_o[j] ==0){
-                fastbat_gene_pvalue[j] = 1;
-            }else {
-                fastbat_gene_pvalue[j] = StatFunc::pchisqsum(chisq_o[j], eigenval);
-            }
+            fastbat_gene_pvalue[j] = fastbat.pvalue;
         }
         // Step 3.3 Combine fastbat and mbat p value to obtain mbat-combo p
         mbat_ACATO(P_mbat_svd_prop[j],fastbat_gene_pvalue[j],P_mBATcombo[j]);
@@ -527,19 +521,13 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
             P_mbat_svd_prop[i] = association.pvalue;
             ///////////////////////////////////////////////////////////////////////////////
             //Step 3.2 recalculate chisq value from low correlation snp subset
-            if (sbat_ld_cutoff < 1) {
-                chisq_o[i] = 0;
-                for (int k = 0; k < sub_indx.size(); k++){
-                    chisq_o[i] += snp_chisq[snp_indx[sub_indx[k]] ];
-                }
-
-            } 
+            vector<double> chisq_set;
+            for (int k = 0; k < snp_indx.size(); k++) chisq_set.push_back(snp_chisq[snp_indx[k]]);
+            const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(
+                chisq_set, chisq_o[i], sbat_ld_cutoff, SBAT::Result{MatrixXf(), sub_indx, snp_count, eigenval});
+            chisq_o[i] = fastbat.chisq;
             snp_num_in_set[i] = snp_count;
-            if (snp_count==1 && chisq_o[i] ==0){
-                fastbat_set_pvalue[i] = 1;
-            }else {
-                fastbat_set_pvalue[i] = StatFunc::pchisqsum(chisq_o[i], eigenval);
-            }
+            fastbat_set_pvalue[i] = fastbat.pvalue;
         
             if (mbat_write_snpset) {
                 rogoodsnp << set_name[i] << endl;

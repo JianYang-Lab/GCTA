@@ -60,16 +60,23 @@ int main() {
               "SBAT unpruned eigenvalues differ") ||
        !check(close(unpruned.correlation(0, 1), 1.0) && close(unpruned.correlation(0, 2), 0.0) &&
               close(unpruned.correlation(1, 2), 0.0), "SBAT correlation matrix differs")) return 1;
+    const std::vector<double> chisq{1.0, 2.0, 3.0};
+    const SBAT::FastBATResult unprunedFastBAT = SBAT::evaluateFastBAT(chisq, 6.0, 1.0, unpruned);
+    if(!check(close(unprunedFastBAT.chisq, 6.0) && close(unprunedFastBAT.pvalue, 0.1332937630924),
+              "SBAT unpruned fastBAT result differs")) return 1;
 
     genotypes.col(1) = -genotypes.col(0);
     genotypes.col(2) = genotypes.col(0);
     const std::vector<int> removed = SBAT::removeCorrelated(genotypes.transpose() * genotypes, 0.9);
     if(!check(removed == std::vector<int>({1, 2}), "SBAT absolute-correlation removal differs")) return 1;
     const SBAT::Result pruned = SBAT::calculateLambda(genotypes, 0.9);
+    const SBAT::FastBATResult prunedFastBAT = SBAT::evaluateFastBAT(chisq, 6.0, 0.9, pruned);
     return (check(pruned.count == 1 && pruned.subset == std::vector<int>({0}), "SBAT pruned subset differs") &&
         check(pruned.eigenvalues.size() == 1 && close(pruned.eigenvalues[0], 1.0),
               "SBAT pruned eigenvalue differs") &&
         check(pruned.correlation.rows() == 3 && pruned.correlation.cols() == 3 &&
               close(pruned.correlation(0, 1), -1.0) && close(pruned.correlation(0, 2), 1.0),
-              "SBAT original correlation matrix differs")) ? 0 : 1;
+              "SBAT original correlation matrix differs") &&
+        check(close(prunedFastBAT.chisq, 1.0) && close(prunedFastBAT.pvalue, std::erfc(std::sqrt(0.5))),
+              "SBAT pruned fastBAT result differs")) ? 0 : 1;
 }

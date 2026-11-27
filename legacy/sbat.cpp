@@ -226,15 +226,13 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
             VectorXd eigenval;
             vector<int> sub_indx;
             sbat_calcu_lambda(snp_indx, eigenval, snp_count, sbat_ld_cutoff, sub_indx);
-            //recalculate chisq value from low correlation snp subset
-            // eigenval_fastbat[i] = eigenval;
-            if (sbat_ld_cutoff < 1) {
-                chisq_o[i] = 0;
-                for (j = 0; j < sub_indx.size(); j++) chisq_o[i] += snp_chisq[snp_indx[sub_indx[j]]];
-            } 
+            vector<double> chisq_set;
+            for (j = 0; j < snp_indx.size(); j++) chisq_set.push_back(snp_chisq[snp_indx[j]]);
+            const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(
+                chisq_set, chisq_o[i], sbat_ld_cutoff, SBAT::Result{MatrixXf(), sub_indx, snp_count, eigenval});
+            chisq_o[i] = fastbat.chisq;
             snp_num_in_gene[i] = snp_count;
-            if (snp_count==1 && chisq_o[i] ==0) gene_pval[i] = 1;
-            else gene_pval[i] = StatFunc::pchisqsum(chisq_o[i], eigenval);
+            gene_pval[i] = fastbat.pvalue;
 
             if (sbat_write_snpset) {
                 rogoodsnp << gene_name[i] << endl;
@@ -388,14 +386,13 @@ void gcta::sbat(string sAssoc_file, string snpset_file, double sbat_ld_cutoff, b
             vector<int> sub_indx;
             sbat_calcu_lambda(snp_indx, eigenval, snp_count, sbat_ld_cutoff, sub_indx);
 
-            //recalculate chisq value from low correlation snp subset
-            if (sbat_ld_cutoff < 1) {
-                chisq_o[i] = 0;
-                for (j = 0; j < sub_indx.size(); j++) chisq_o[i] += snp_chisq[snp_indx[sub_indx[j]]];
-            }
+            vector<double> chisq_set;
+            for (j = 0; j < snp_indx.size(); j++) chisq_set.push_back(snp_chisq[snp_indx[j]]);
+            const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(
+                chisq_set, chisq_o[i], sbat_ld_cutoff, SBAT::Result{MatrixXf(), sub_indx, snp_count, eigenval});
+            chisq_o[i] = fastbat.chisq;
             snp_num_in_set[i] = snp_count;
-            if (snp_count==1 && chisq_o[i] ==0) set_pval[i] = 1;
-            else set_pval[i] = StatFunc::pchisqsum(chisq_o[i], eigenval);
+            set_pval[i] = fastbat.pvalue;
 
             if (sbat_write_snpset) {
                 rogoodsnp << set_name[i] << endl;
@@ -498,14 +495,13 @@ void gcta::sbat_seg(string sAssoc_file, int seg_size, double sbat_ld_cutoff, boo
             VectorXd eigenval;
             vector<int> sub_indx;
             sbat_calcu_lambda(snp_indx, eigenval, snp_count, sbat_ld_cutoff, sub_indx);
-            //recalculate chisq value from low correlation snp subset
-            if (sbat_ld_cutoff < 1) {
-                chisq_o[i] = 0;
-                for (j = 0; j < sub_indx.size(); j++) chisq_o[i] += snp_chisq[snp_indx[sub_indx[j]]]; 
-            }
+            vector<double> chisq_set;
+            for (j = 0; j < snp_indx.size(); j++) chisq_set.push_back(snp_chisq[snp_indx[j]]);
+            const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(
+                chisq_set, chisq_o[i], sbat_ld_cutoff, SBAT::Result{MatrixXf(), sub_indx, snp_count, eigenval});
+            chisq_o[i] = fastbat.chisq;
             snp_num_in_set[i] = snp_count;
-            if (snp_count==1 && chisq_o[i] ==0) set_pval[i] = 1;
-            else set_pval[i] = StatFunc::pchisqsum(chisq_o[i], eigenval);
+            set_pval[i] = fastbat.pvalue;
 
            if (sbat_write_snpset) {
                 rogoodsnp << "SEG" << i << ":" << set_start_bp[i] << "-" << set_end_bp[i] << endl;

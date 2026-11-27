@@ -458,11 +458,7 @@ double StatFunc::qchisq(double q, double df) {
 }
 
 //#################
-// functions to calculate pchisqsum 
-
-double StatFunc::pchisqsum(double x, VectorXd lambda) {
-    return Distributions::weightedChiSquareUpper(x, lambda);
-}
+// functions to calculate weighted chi-square tails
 
 double StatFunc::psadd(double x, VectorXd lambda) {
     double d = lambda.maxCoeff();

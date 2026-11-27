@@ -1,3 +1,4 @@
+#include "analysis/Distributions.h"
 #include "analysis/StatLib.h"
 
 #include "infra/CommFunc.h"
@@ -378,15 +379,15 @@ int test_weighted_chisq_and_vectors() {
     Eigen::VectorXd zero_weights = Eigen::VectorXd::Zero(2);
     if(!check(StatFunc::psadd(1.0, zero_weights) == 2.0, "psadd zero-weight sentinel failed") ||
        !check(StatFunc::psatt(1.0, zero_weights) == 2.0, "psatt zero-weight sentinel failed") ||
-       !check(StatFunc::pchisqsum(1.0, zero_weights) == 2.0,
+       !check(Distributions::weightedChiSquareUpper(1.0, zero_weights) == 2.0,
               "pchisqsum zero-weight sentinel failed")) return 1;
 
     Eigen::VectorXd unit_weights = Eigen::VectorXd::Ones(2);
-    if(!expect_close(StatFunc::pchisqsum(2.0, unit_weights), std::exp(-1.0), 2e-10,
+    if(!expect_close(Distributions::weightedChiSquareUpper(2.0, unit_weights), std::exp(-1.0), 2e-10,
                      "weighted chi-square mean fallback should equal the chi-square two tail") ||
        !expect_close(StatFunc::psadd(4.0, unit_weights), std::exp(-2.0), 2e-3,
                      "saddlepoint tail is not close to the exact chi-square two tail") ||
-       !expect_close(StatFunc::pchisqsum(4.0, unit_weights), std::exp(-2.0), 2e-3,
+       !expect_close(Distributions::weightedChiSquareUpper(4.0, unit_weights), std::exp(-2.0), 2e-3,
                      "weighted chi-sum tail is not close to the exact chi-square two tail")) return 1;
 
     if(!check(StatFunc::sort_re_index({0.2, 3.0, -1.0, 2.5}) == std::vector<std::size_t>({1, 3, 0, 2}),

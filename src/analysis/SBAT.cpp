@@ -2,6 +2,8 @@
 
 #include "analysis/SBAT.h"
 
+#include "analysis/Distributions.h"
+
 #include <Eigen/Eigenvalues>
 
 #include <algorithm>
@@ -87,6 +89,19 @@ SBAT::Result SBAT::calculateLambda(const Eigen::MatrixXf &genotypes, double cuto
 
     const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXf> solver(correlation);
     result.eigenvalues = solver.eigenvalues().cast<double>();
+    return result;
+}
+
+SBAT::FastBATResult SBAT::evaluateFastBAT(const std::vector<double> &chisq, double initialChisq,
+                                           double cutoff, const Result &lambda) {
+    FastBATResult result;
+    result.chisq = initialChisq;
+    if(cutoff < 1.0) {
+        result.chisq = 0.0;
+        for(int index : lambda.subset) result.chisq += chisq[index];
+    }
+    if(lambda.count == 1 && result.chisq == 0.0) result.pvalue = 1.0;
+    else result.pvalue = Distributions::weightedChiSquareUpper(result.chisq, lambda.eigenvalues);
     return result;
 }
 
