@@ -276,8 +276,8 @@
       "legacy_flags": ["--cojo-backward", "--cojo-forward", "--cojo-slct", "--cojo-stepwise", "--cojo-top-SNPs"],
       "script": "test_legacy_commands.py",
       "scenario": "cojo-select",
-      "invocation": "scenario_cojo_select checks stepwise, forward, backward, slct and top-SNP selection with independent adjacent and full-matrix LD oracles, plus insert-heavy selection, a collinearity-failure/retry case, Z-present erase and zero-selection behavior, at 1 and 4 threads",
-      "outputs": ["**/threads_*/*.jma.cojo", "**/threads_*/*.ldr.cojo"],
+      "invocation": "scenario_cojo_select checks stepwise, forward, backward, slct and top-SNP selection with independent JMA, adjacent and full-matrix LD, and conditional-output oracles, including slct inner-backward elimination versus forward without final backward selection at p=0.001, insert-heavy selection, collinearity-failure/retry with default NA conditional output, Z-present erase and zero-selection behavior, at 1 and 4 threads",
+      "outputs": ["**/threads_*/*.jma.cojo", "**/threads_*/*.ldr.cojo", "**/threads_*/*.cma.cojo"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {

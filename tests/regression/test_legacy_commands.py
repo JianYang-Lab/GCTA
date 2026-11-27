@@ -1079,8 +1079,10 @@ def scenario_cojo_select(gcta, work):
             )
             assert_jma(output, statistics, expected_ids, markers)
             outputs.append(output)
-        # The legacy conditional output has uninitialized padding fields after selection.
         compare_suffixes(outputs[0], outputs[1], (".jma.cojo", ".ldr.cojo"))
+        # Backward-only selection does not perform conditional analysis.
+        if name != "backward":
+            compare_suffixes(outputs[0], outputs[1], (".cma.cojo",))
 
     strong = Path(work) / "strong.ma"
     strong_statistics = write_strong_summary(strong, markers)
@@ -1097,7 +1099,7 @@ def scenario_cojo_select(gcta, work):
         )
         assert_jma(output, strong_statistics, ["rs0", "rs1", "rs5", "rs9"], markers)
         insert_outputs.append(output)
-    compare_suffixes(insert_outputs[0], insert_outputs[1], (".jma.cojo", ".ldr.cojo"))
+    compare_suffixes(insert_outputs[0], insert_outputs[1], (".jma.cojo", ".ldr.cojo", ".cma.cojo"))
 
     # rs1 is an exact duplicate of rs0, but the conditional collinearity guard
     # marks it with pC = 2.0, so it is skipped before insert_B_and_Z is reached.
@@ -1130,7 +1132,37 @@ def scenario_cojo_select(gcta, work):
         log = output.with_suffix(".log").read_text(encoding="utf-8")
         assert "1 SNPs filtered by collinearity test" in log
         collinear_outputs.append(output)
-    compare_suffixes(collinear_outputs[0], collinear_outputs[1], (".jma.cojo", ".ldr.cojo"))
+    compare_suffixes(collinear_outputs[0], collinear_outputs[1], (".jma.cojo", ".ldr.cojo", ".cma.cojo"))
+
+    default_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "collinear_default_output" / f"threads_{threads}",
+            "cojo",
+            ["--bfile", collinear_prefix, "--cojo-file", collinear_summary, "--cojo-top-SNPs", 3,
+             "--cojo-collinear", 0.9, "--cojo-wind", 100, "--cojo-gc", 1],
+            threads,
+            "Performing stepwise model selection",
+        )
+        assert_jma(output, collinear_statistics, ["rs0", "rs2", "rs4"], collinear_markers)
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "Restricting output threshold" not in log
+        rows = read_table(path_with(output, ".cma.cojo"))
+        assert rows[0] == [
+            "Chr", "SNP", "bp", "refA", "freq", "b", "se", "p_GC", "n", "freq_geno", "bC", "bC_se", "pC_GC"
+        ]
+        assert len(rows) == 2
+        row = rows[1]
+        assert row[:4] == ["1", "rs1", "1001", "A"]
+        for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
+            assert_close(float(row[column]), collinear_statistics[1][key], f"default conditional marginal {column}")
+        expected = expected_conditional(collinear_markers, collinear_statistics, [0, 2, 4])
+        assert_close(float(row[8]), expected[1][0], "default conditional effective N")
+        assert_close(float(row[9]), collinear_statistics[1]["freq"], "default conditional genotype frequency")
+        assert row[10:] == ["NA", "NA", "NA"]
+        default_outputs.append(output)
+    compare_suffixes(default_outputs[0], default_outputs[1], (".jma.cojo", ".ldr.cojo", ".cma.cojo"))
 
     # rs0 is selected first and rs1 is inserted, leaving non-empty Z/Z_N.
     # The final backward pass then erases rs0 and retains only rs1.
@@ -1167,7 +1199,43 @@ def scenario_cojo_select(gcta, work):
             "are not included in the output)" in log
         )
         erase_outputs.append(output)
-    compare_suffixes(erase_outputs[0], erase_outputs[1], (".jma.cojo", ".ldr.cojo"))
+    compare_suffixes(erase_outputs[0], erase_outputs[1], (".jma.cojo", ".ldr.cojo", ".cma.cojo"))
+
+    strict_variants = (
+        ("slct_inner_backward", "--cojo-slct", ["rs1"], [1], "Performing stepwise model selection", 1),
+        ("forward_no_backward", "--cojo-forward", ["rs0", "rs1"], [0, 1], "Performing forward model selection", 0),
+    )
+    for name, selection_option, expected_ids, selected_indices, terminal_log, eliminated in strict_variants:
+        outputs = []
+        expected = expected_conditional(
+            erase_markers, erase_statistics, selected_indices, summary_sample_size=100
+        )
+        if eliminated:
+            # Backward-eliminated rs0 is omitted from the conditional output.
+            expected.pop(0)
+        for threads in (1, 4):
+            output = run_legacy(
+                gcta,
+                Path(work) / name / f"threads_{threads}",
+                "cojo",
+                ["--bfile", erase_prefix, "--cojo-file", erase_summary, selection_option, "--cojo-p", 0.001,
+                 "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1],
+                threads,
+                terminal_log,
+            )
+            assert_jma(output, erase_statistics, expected_ids, erase_markers)
+            assert_conditional_output(output, erase_statistics, expected, threshold=1)
+            log = output.with_suffix(".log").read_text(encoding="utf-8")
+            assert "p cutoff = 0.001" in log
+            assert "Switched to perform a forward model selection" not in log
+            assert (
+                f"({eliminated} SNPs eliminated by backward selection and 0 SNPs filtered by collinearity test "
+                "are not included in the output)" in log
+            )
+            if selection_option == "--cojo-forward":
+                assert "Performing backward elimination..." not in log
+            outputs.append(output)
+        compare_suffixes(outputs[0], outputs[1], (".jma.cojo", ".ldr.cojo", ".cma.cojo"))
 
     # rs0 is selected first and rs3 is inserted. The final backward pass erases
     # rs0 and then rs3, exercising Z-present deletion and the final 0x0 Z rebuild.
@@ -1203,10 +1271,12 @@ def scenario_cojo_select(gcta, work):
             assert not path_with(output, suffix).exists()
 
 
-def expected_conditional(markers, statistics, given_indices, positions=None, window_size=None):
+def expected_conditional(markers, statistics, given_indices, positions=None, window_size=None, summary_sample_size=None):
     given_indices = sorted(given_indices)
     if positions is None:
         positions = [1000 + index for index in range(len(markers))]
+    if summary_sample_size is None:
+        summary_sample_size = len(markers[0])
 
     def in_window(first, second):
         return window_size is None or abs(positions[first] - positions[second]) < 1000 * window_size
@@ -1216,8 +1286,8 @@ def expected_conditional(markers, statistics, given_indices, positions=None, win
     for stat in statistics:
         h = 2.0 * stat["freq"] * (1.0 - stat["freq"])
         variances.append(
-            h * sample_count * stat["se"] ** 2
-            + h * stat["beta"] ** 2 * sample_count / (sample_count - 1.0)
+            h * summary_sample_size * stat["se"] ** 2
+            + h * stat["beta"] ** 2 * summary_sample_size / (summary_sample_size - 1.0)
         )
     phenotypic_variance = median(variances)
     msx = [2.0 * stat["freq"] * (1.0 - stat["freq"]) for stat in statistics]
