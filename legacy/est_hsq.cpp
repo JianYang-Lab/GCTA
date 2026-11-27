@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/SNPBLUP.h"
+
 #include "infra/mem.hpp"
 
 void gcta::set_reml_diag_mul(double value){
@@ -1733,32 +1735,8 @@ void gcta::blup_snp_geno() {
 
     if (_mu.empty()) calcu_mu();
 
-    int i = 0, j = 0, k = 0, col_num = _varcmp_Py.cols();
-    double x = 0.0, fcount = 0.0;
-
-    // Calcuate A matrix
-    LOGGER << "Calculating the BLUP solutions to SNP effects ..." << endl;
-    vector<double> var_SNP(_include.size());
-    eigenMatrix b_SNP = eigenMatrix::Zero(_include.size(), col_num); // variance of each SNP, 2pq
-    for (j = 0; j < _include.size(); j++) {
-        var_SNP[j] = _mu[_include[j]]*(1.0 - 0.5 * _mu[_include[j]]);
-        if (fabs(var_SNP[j]) < 1.0e-50) var_SNP[j] = 0.0;
-        else var_SNP[j] = 1.0 / var_SNP[j];
-    }
-
-    for (k = 0; k < _include.size(); k++) {
-        fcount = 0.0;
-        for (i = 0; i < _keep.size(); i++) {
-            if (!_snp_1[_include[k]][_keep[i]] || _snp_2[_include[k]][_keep[i]]) {
-                if (_allele1[_include[k]] == _ref_A[_include[k]]) x = _snp_1[_include[k]][_keep[i]] + _snp_2[_include[k]][_keep[i]];
-                else x = 2.0 - (_snp_1[_include[k]][_keep[i]] + _snp_2[_include[k]][_keep[i]]);
-                x = (x - _mu[_include[k]]);
-                for (j = 0; j < col_num; j++) b_SNP(k, j) += x * _varcmp_Py(i, j);
-                fcount += 1.0;
-            }
-        }
-        for (j = 0; j < col_num; j++) b_SNP(k, j) = (b_SNP(k, j) * var_SNP[k] / fcount)*((double) _keep.size() / (double) _include.size());
-    }
+    SNPBLUP::Input input{_include, _keep, _mu};
+    eigenMatrix b_SNP = SNPBLUP::hardCalls(input, _snp_1, _snp_2, _allele1, _ref_A, _varcmp_Py);
     output_blup_snp(b_SNP);
 }
 
@@ -1767,45 +1745,13 @@ void gcta::blup_snp_dosage() {
 
     if (_mu.empty()) calcu_mu();
 
-    int i = 0, j = 0, k = 0, col_num = _varcmp_Py.cols();
-
-    // Subtract each element by 2p
-    for (i = 0; i < _keep.size(); i++) {
-        for (j = 0; j < _include.size(); j++) _geno_dose[_keep[i]][_include[j]] -= _mu[_include[j]];
-    }
-
-    // Calculate A matrix
-    LOGGER << "Calculating the BLUP solutions to SNP effects using imputed dosage scores ... " << endl;
-    vector<double> var_SNP(_include.size()); // variance of each SNP, 2pq
-    eigenMatrix b_SNP = eigenMatrix::Zero(_include.size(), col_num); // variance of each SNP, 2pq
-    for (j = 0; j < _include.size(); j++) {
-        for (i = 0; i < _keep.size(); i++) var_SNP[j] += _geno_dose[_keep[i]][_include[j]] * _geno_dose[_keep[i]][_include[j]];
-        var_SNP[j] /= (double) (_keep.size() - 1);
-        if (fabs(var_SNP[j]) < 1.0e-50) var_SNP[j] = 0.0;
-        else var_SNP[j] = 1.0 / var_SNP[j];
-    }
-    for (k = 0; k < _include.size(); k++) {
-        for (i = 0; i < _keep.size(); i++) {
-            for (j = 0; j < col_num; j++) b_SNP(k, j) += _geno_dose[_keep[i]][_include[k]] * _varcmp_Py(i, j);
-        }
-        for (j = 0; j < col_num; j++) b_SNP(k, j) = b_SNP(k, j) * var_SNP[k] / (double) _include.size();
-    }
+    SNPBLUP::Input input{_include, _keep, _mu};
+    eigenMatrix b_SNP = SNPBLUP::dosage(input, _geno_dose, _varcmp_Py);
     output_blup_snp(b_SNP);
 }
 
 void gcta::output_blup_snp(eigenMatrix &b_SNP) {
-    string o_b_snp_file = _out + ".snp.blp";
-    ofstream o_b_snp(o_b_snp_file.c_str());
-    if (!o_b_snp) LOGGER.e(0, "cannot open the file " + o_b_snp_file + " to write.");
-    int i = 0, j = 0, col_num = b_SNP.cols();
-    LOGGER << "Writing BLUP solutions of SNP effects for " << _include.size() << " SNPs to [" + o_b_snp_file + "]." << endl;
-    for (i = 0; i < _include.size(); i++) {
-        o_b_snp << _snp_name[_include[i]] << "\t" << _ref_A[_include[i]] << "\t";
-        for (j = 0; j < col_num; j++) o_b_snp << b_SNP(i, j) << "\t";
-        o_b_snp << endl;
-    }
-    o_b_snp.close();
-    LOGGER << "BLUP solutions of SNP effects for " << _include.size() << " SNPs have been saved in the file [" + o_b_snp_file + "]." << endl;
+    SNPBLUP::write(b_SNP, _include, _snp_name, _ref_A, _out);
 }
 
 void gcta::HE_reg(string grm_file, bool m_grm_flag, string phen_file, string keep_indi_file, string remove_indi_file, int mphen) {
