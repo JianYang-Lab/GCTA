@@ -236,7 +236,6 @@ private:
     void check_sex();
 
     // grm
-    void calcu_grm_var(double &diag_m, double &diag_v, double &off_m, double &off_v);
     int read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only);
     void read_grm(string grm_file, vector<string> &grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
     void read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log = true);

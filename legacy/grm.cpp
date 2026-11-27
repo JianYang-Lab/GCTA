@@ -13,6 +13,7 @@
 #include "gcta.h"
 
 #include "analysis/GRMAlignment.h"
+#include "analysis/GRMBuilder.h"
 #include "analysis/GRMPruning.h"
 #include "analysis/PCA.h"
 #include "analysis/PCALoading.h"
@@ -47,14 +48,12 @@ void gcta::check_sex() {
 
 void gcta::make_grm(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd, bool mlmassoc, bool diag_f3_flag, string subpopu_file)
 {
-    bool have_mis = false;
-
     if (!grm_d_flag && grm_xchr_flag) check_chrX();
     else check_autosome();
 
-    unsigned long i = 0, j = 0, k = 0, n = _keep.size(), m = _include.size();
+    bool have_mis = false;
     if(grm_d_flag) have_mis = make_XMat_d(_geno);
-    else  have_mis = make_XMat(_geno);
+    else have_mis = make_XMat(_geno);
 
     eigenVector sd_SNP;
     if (grm_mtd == 0) {
@@ -63,135 +62,19 @@ void gcta::make_grm(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool outpu
             if(subpopu_file.empty()) std_XMat(_geno, sd_SNP, grm_xchr_flag, false, true);
             else std_XMat_subpopu(subpopu_file, _geno, sd_SNP, grm_xchr_flag, false, true);
         }
-    } 
+    }
     else {
         if (grm_d_flag) std_XMat_d(_geno, sd_SNP, false, false);
         else std_XMat(_geno, sd_SNP, grm_xchr_flag, false, false);
     }
 
-    if (!mlmassoc) LOGGER << "\nCalculating the" << ((grm_d_flag) ? " dominance" : "") << " genetic relationship matrix (GRM)" << (grm_xchr_flag ? " for the X chromosome" : "") << (_dosage_flag ? " using imputed dosage data" : "") << " ... (Note: default speed-optimized mode, may use huge RAM)" << endl;
-    else LOGGER << "\nCalculating the genetic relationship matrix (GRM) ... " << endl;
-
-    // count the number of missing genotypes
-    vector< vector<int> > miss_pos;
-    vector< vector<bool> > X_bool;
-    if(have_mis){
-        miss_pos.resize(n);
-        X_bool.resize(n);
-        #pragma omp parallel for private(j)
-        for (i = 0; i < n; i++) {
-            X_bool[i].resize(m);
-            for (j = 0; j < m; j++) {
-                if (_geno(i,j) < 1e5) X_bool[i][j] = true;
-                else {
-                    _geno(i,j) = 0.0;
-                    miss_pos[i].push_back(j);
-                    X_bool[i][j] = false;
-                }
-            }
-        }
-    }
-
-    // Calculate A_N matrix
-    if(have_mis){
-        _grm_N.resize(n, n);
-        #pragma omp parallel for private(j, k)
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) {
-                int miss_j = 0;
-                for (k = 0; k < miss_pos[j].size(); k++) miss_j += (int) X_bool[i][miss_pos[j][k]];
-                _grm_N(i,j) = m - miss_pos[i].size() - miss_j;
-                _grm_N(j,i) = _grm_N(i,j);
-            }
-        }
-    }
-    else _grm_N = MatrixXf::Constant(n,n,m);
-
-    // Calcuate WW'
-    #ifdef SINGLE_PRECISION
-    _grm = _geno * _geno.transpose();
-    #else
-    _grm = (_geno * _geno.transpose()).cast<double>();
-    #endif
-
-    // Calculate A matrix
-    if (grm_mtd == 1) _grm_N = _grm_N.array() * sd_SNP.mean();
-
-    #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j <= i; j++) {
-            if(_grm_N(i,j) > 0) _grm(i,j) /= _grm_N(i,j);
-            else _grm(i,j) = 0.0;
-            _grm(j,i) = _grm(i,j);
-        }
-    }
-
-    // GRM summary
-    double diag_m = 0.0, diag_v = 0.0, off_m = 0.0, off_v = 0.0;
-    calcu_grm_var(diag_m, diag_v, off_m, off_v);
-    LOGGER<<"\nSummary of the GRM:" << endl;
-    LOGGER<<"Mean of diagonals = "<<diag_m<<endl;
-    LOGGER<<"Variance of diagonals = "<<diag_v<<endl;
-    LOGGER<<"Mean of off-diagonals = " << off_m <<endl;
-    LOGGER<<"Variance of off-diagonals = " << off_v <<endl;
-
-    // re-calcuate the diagonals (Fhat3+1)
-    if (diag_f3_flag) {
-        #pragma omp parallel for private(j)
-        for (i = 0; i < n; i++) {
-            _grm(i,i) = 0.0;
-            double non_missing = 0.0;
-            for (j = 0; j < m; j++) {
-                if (_geno(i,j) < 1e5){
-                    _grm(i,i) += _geno(i,j)*(_geno(i,j)+(_mu[_include[j]] - 1.0) * sd_SNP[j]);
-                    non_missing += 1.0;
-                } 
-            }
-            _grm(i,i) /= non_missing; 
-        }
-    }
-
-    if (inbred) {
-        #pragma omp parallel for private(j)
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) _grm(i,j) *= 0.5;
-        }
-    }
-
-    if (mlmassoc && grm_mtd == 0) {
-        for (j = 0; j < m; j++) {
-            if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-            else sd_SNP[j] = 1.0 / sd_SNP[j];
-        }
-        #pragma omp parallel for private(j)
-        for (i = 0; i < n; i++) {
-            for (j = 0; j < m; j++) {
-                if (_geno(i,j) < 1e5) _geno(i,j) *= sd_SNP[j];
-                else _geno(i,j) = 0.0;
-            }
-        }
-    } 
-    else {
-        // Output A_N and A
-        string out_buf = _out;
-        if (grm_d_flag) _out += ".d";
-        output_grm(output_bin);
-        _out = out_buf;
-    }
-}
-
-void gcta::calcu_grm_var(double &diag_m, double &diag_v, double &off_m, double &off_v)
-{
-    int i = 0, n = _keep.size();
-    diag_m = _grm.diagonal().mean();
-    diag_v = (_grm.diagonal() - eigenVector::Constant(n, diag_m)).squaredNorm() / ((double)n - 1.0);
-    double off_num = 0.5*n*(n - 1.0);
-    off_m = 0.0;
-    for (i = 1; i < n; i++) off_m += _grm.row(i).segment(0, i).sum();
-    off_m /= off_num;
-    off_v = 0.0;
-    for (i = 1; i < n; i++) off_v += (_grm.row(i).segment(0, i) -  eigenVector::Constant(i, off_m).transpose()).squaredNorm();
-    off_v /= (off_num - 1.0);    
+    string out_buf = _out;
+    if (!mlmassoc && grm_d_flag) _out += ".d";
+    GRMBuilder::Input input{_geno, _grm, _grm_N, _include, _keep, _mu, sd_SNP,
+        grm_d_flag, grm_xchr_flag, inbred, output_bin, grm_mtd, mlmassoc, diag_f3_flag,
+        have_mis, _dosage_flag, _fid, _pid, _out};
+    GRMBuilder::build(input);
+    _out = out_buf;
 }
 
 void gcta::output_grm(bool output_grm_bin)
