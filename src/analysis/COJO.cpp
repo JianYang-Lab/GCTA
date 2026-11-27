@@ -391,6 +391,23 @@ void COJO::conditional(const Input<Scalar> &input, const std::vector<int> &selec
     }
 }
 
+template<typename Scalar>
+void COJO::selectBackward(const BackwardState<Scalar> &state, double pCutoff) {
+    std::vector<double> pvalueBuffer;
+    while(!state.selected.empty()) {
+        state.jointCallback(state.selected, state.effects, state.standardErrors, state.pvalues);
+        pvalueBuffer.resize(state.pvalues.size());
+        for(int i = 0; i < static_cast<int>(state.pvalues.size()); i++) pvalueBuffer[i] = state.pvalues[i];
+        const int worst = static_cast<int>(
+            std::max_element(pvalueBuffer.begin(), pvalueBuffer.end()) - pvalueBuffer.begin());
+        if(state.pvalues[worst] > pCutoff) {
+            state.removals++;
+            state.eraseCallback(state.selected, state.selected[worst]);
+            state.selected.erase(state.selected.begin() + worst);
+        } else break;
+    }
+}
+
 template bool COJO::initializeB<float>(const SparseInput<float> &, const std::vector<int> &,
     Sparse<float> &, Sparse<float> &, Sparse<float> &, Sparse<float> &, Vector<float> &);
 template bool COJO::initializeB<double>(const SparseInput<double> &, const std::vector<int> &,
@@ -423,3 +440,5 @@ template void COJO::conditional<float>(const Input<float> &, const std::vector<i
     const std::vector<int> &, Vector<float> &, Vector<float> &, Vector<float> &);
 template void COJO::conditional<double>(const Input<double> &, const std::vector<int> &,
     const std::vector<int> &, Vector<double> &, Vector<double> &, Vector<double> &);
+template void COJO::selectBackward<float>(const BackwardState<float> &, double);
+template void COJO::selectBackward<double>(const BackwardState<double> &, double);

@@ -113,6 +113,27 @@ namespace COJO {
                      const std::vector<int> &remaining, Vector<Scalar> &effects,
                      Vector<Scalar> &standardErrors, Vector<Scalar> &pvalues);
 
+    template<typename Scalar>
+    using BackwardJoint = std::function<void(const std::vector<int> &, Vector<Scalar> &,
+        Vector<Scalar> &, Vector<Scalar> &)>;
+
+    template<typename Scalar>
+    using BackwardErase = std::function<void(const std::vector<int> &, int)>;
+
+    template<typename Scalar>
+    struct BackwardState {
+        std::vector<int> &selected;
+        Vector<Scalar> &effects;
+        Vector<Scalar> &standardErrors;
+        Vector<Scalar> &pvalues;
+        int &removals;
+        const BackwardJoint<Scalar> &jointCallback;
+        const BackwardErase<Scalar> &eraseCallback;
+    };
+
+    template<typename Scalar>
+    void selectBackward(const BackwardState<Scalar> &state, double pCutoff);
+
     extern template bool initializeB<float>(const SparseInput<float> &, const std::vector<int> &,
         Sparse<float> &, Sparse<float> &, Sparse<float> &, Sparse<float> &, Vector<float> &);
     extern template bool initializeB<double>(const SparseInput<double> &, const std::vector<int> &,
@@ -145,6 +166,8 @@ namespace COJO {
         const std::vector<int> &, Vector<float> &, Vector<float> &, Vector<float> &);
     extern template void conditional<double>(const Input<double> &, const std::vector<int> &,
         const std::vector<int> &, Vector<double> &, Vector<double> &, Vector<double> &);
+    extern template void selectBackward<float>(const BackwardState<float> &, double);
+    extern template void selectBackward<double>(const BackwardState<double> &, double);
 }
 
 #endif

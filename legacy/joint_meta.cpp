@@ -496,17 +496,18 @@ void gcta::slct_stay(vector<int> &slct, eigenVector &bJ, eigenVector &bJ_se, eig
         if (!init_B(slct)) LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
     }
 
-    vector<double> pJ_buf;
-    while (!slct.empty()) {
-        massoc_joint(slct, bJ, bJ_se, pJ);
-        eigenVector2Vector(pJ, pJ_buf);
-        int m = max_element(pJ_buf.begin(), pJ_buf.end()) - pJ_buf.begin();
-        if (pJ[m] > _jma_p_cutoff) {
-            _jma_snpnum_backward++;
-            erase_B_and_Z(slct, slct[m]);
-            slct.erase(slct.begin() + m);
-        } else break;
-    }
+    const COJO::BackwardJoint<eigenVector::Scalar> jointCallback =
+        [this](const vector<int> &indx, eigenVector &b, eigenVector &b_se, eigenVector &p) {
+            massoc_joint(indx, b, b_se, p);
+        };
+    const COJO::BackwardErase<eigenVector::Scalar> eraseCallback =
+        [this](const vector<int> &indx, int erase_indx) {
+            erase_B_and_Z(indx, erase_indx);
+        };
+    COJO::BackwardState<eigenVector::Scalar> state{
+        slct, bJ, bJ_se, pJ, _jma_snpnum_backward, jointCallback, eraseCallback,
+    };
+    COJO::selectBackward(state, _jma_p_cutoff);
 }
 
 void gcta::eigenVector2Vector(eigenVector &x, vector<double> &y) {

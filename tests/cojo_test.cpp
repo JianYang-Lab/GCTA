@@ -618,10 +618,176 @@ bool testPrecision() {
         check(pvalues[0] >= 0.0 && pvalues[0] <= 1.0, "COJO joint p-value is invalid");
 }
 
+template<typename Scalar>
+bool testSelectBackward() {
+    const double cutoff = 0.05;
+    {
+        std::vector<int> selected{3, 7, 11, 15};
+        COJO::Vector<Scalar> effects, standardErrors, pvalues;
+        int removals = 0;
+        std::vector<int> events, erased;
+        std::vector<std::vector<int>> jointSelected, eraseSelected;
+        const std::vector<std::vector<double>> sequence{
+            {0.2, 0.001, 0.4, 0.01},
+            {0.5, 0.01, 0.2},
+            {0.3, 0.2},
+            {0.4},
+        };
+        const COJO::BackwardJoint<Scalar> jointCallback =
+            [&](const std::vector<int> &indices, COJO::Vector<Scalar> &e,
+                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+                const int call = static_cast<int>(jointSelected.size());
+                jointSelected.push_back(indices);
+                events.push_back(1000 + call);
+                e.resize(indices.size());
+                se.resize(indices.size());
+                p.resize(indices.size());
+                for(int i = 0; i < static_cast<int>(indices.size()); i++) {
+                    e[i] = Scalar(call * 10 + i);
+                    se[i] = Scalar(call * 100 + i);
+                    p[i] = Scalar(sequence[call][i]);
+                }
+            };
+        const COJO::BackwardErase<Scalar> eraseCallback =
+            [&](const std::vector<int> &indices, int eraseIndex) {
+                eraseSelected.push_back(indices);
+                erased.push_back(eraseIndex);
+                events.push_back(eraseIndex);
+            };
+        COJO::BackwardState<Scalar> state{
+            selected, effects, standardErrors, pvalues, removals, jointCallback, eraseCallback,
+        };
+        COJO::selectBackward(state, cutoff);
+        if(!check(events == std::vector<int>{1000, 11, 1001, 3, 1002, 7, 1003, 15},
+                  "COJO backward callback order differs")) return false;
+        if(!check(erased == std::vector<int>{11, 3, 7, 15}, "COJO backward erased IDs differ")) return false;
+        if(!check(eraseSelected == std::vector<std::vector<int>>{
+                      {3, 7, 11, 15}, {3, 7, 15}, {7, 15}, {15}},
+                  "COJO backward erase saw wrong selected indices")) return false;
+        if(!check(jointSelected == std::vector<std::vector<int>>{
+                      {3, 7, 11, 15}, {3, 7, 15}, {7, 15}, {15}},
+                  "COJO backward joint saw wrong selected indices")) return false;
+        if(!check(removals == 4, "COJO backward removal counter differs")) return false;
+        if(!check(selected.empty(), "COJO backward final selection is not empty")) return false;
+        if(!check(effects.size() == 1 && effects[0] == Scalar(30.0),
+                  "COJO backward final effect differs") ||
+           !check(standardErrors.size() == 1 && standardErrors[0] == Scalar(300.0),
+                  "COJO backward final SE differs") ||
+           !check(pvalues.size() == 1 && pvalues[0] == Scalar(0.4),
+                  "COJO backward final p-value differs")) return false;
+    }
+
+    {
+        std::vector<int> selected{5, 9, 13};
+        COJO::Vector<Scalar> effects, standardErrors, pvalues;
+        int removals = 0;
+        std::vector<int> erased;
+        std::vector<std::vector<int>> eraseSelected;
+        const std::vector<std::vector<double>> sequence{{0.9, 0.9, 0.1}, {0.02, 0.03}};
+        int jointCalls = 0;
+        const COJO::BackwardJoint<Scalar> jointCallback =
+            [&](const std::vector<int> &indices, COJO::Vector<Scalar> &e,
+                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+                const int call = jointCalls++;
+                e.resize(indices.size());
+                se.resize(indices.size());
+                p.resize(indices.size());
+                for(int i = 0; i < static_cast<int>(indices.size()); i++) {
+                    e[i] = Scalar(call * 10 + i);
+                    se[i] = Scalar(call * 100 + i);
+                    p[i] = Scalar(sequence[call][i]);
+                }
+            };
+        const COJO::BackwardErase<Scalar> eraseCallback =
+            [&](const std::vector<int> &indices, int eraseIndex) {
+                eraseSelected.push_back(indices);
+                erased.push_back(eraseIndex);
+            };
+        COJO::BackwardState<Scalar> state{
+            selected, effects, standardErrors, pvalues, removals, jointCallback, eraseCallback,
+        };
+        COJO::selectBackward(state, cutoff);
+        if(!check(erased == std::vector<int>{5}, "COJO backward tie erased the wrong ID") ||
+           !check(eraseSelected == std::vector<std::vector<int>>{{5, 9, 13}},
+                  "COJO backward tie erase saw wrong selected indices")) return false;
+        if(!check(removals == 1, "COJO backward tie removal counter differs")) return false;
+        if(!check(selected == std::vector<int>{9, 13}, "COJO backward tie final selection differs")) return false;
+        if(!check(effects.size() == 2 && effects[0] == Scalar(10.0) && effects[1] == Scalar(11.0),
+                  "COJO backward tie final effect differs") ||
+           !check(standardErrors.size() == 2 && standardErrors[0] == Scalar(100.0) &&
+                  standardErrors[1] == Scalar(101.0), "COJO backward tie final SE differs") ||
+           !check(pvalues.size() == 2 && pvalues[0] == Scalar(0.02) && pvalues[1] == Scalar(0.03),
+                  "COJO backward tie final p-value differs")) return false;
+    }
+
+    {
+        std::vector<int> selected{2, 4};
+        COJO::Vector<Scalar> effects, standardErrors, pvalues;
+        int removals = 0;
+        int jointCalls = 0, eraseCalls = 0;
+        const double exactCutoff = 0.25;
+        const COJO::BackwardJoint<Scalar> jointCallback =
+            [&](const std::vector<int> &indices, COJO::Vector<Scalar> &e,
+                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+                jointCalls++;
+                e.resize(indices.size());
+                se.resize(indices.size());
+                p.resize(indices.size());
+                for(int i = 0; i < static_cast<int>(indices.size()); i++) {
+                    e[i] = Scalar(i + 1);
+                    se[i] = Scalar(i + 2);
+                    p[i] = Scalar(exactCutoff);
+                }
+            };
+        const COJO::BackwardErase<Scalar> eraseCallback =
+            [&](const std::vector<int> &, int) { eraseCalls++; };
+        COJO::BackwardState<Scalar> state{
+            selected, effects, standardErrors, pvalues, removals, jointCallback, eraseCallback,
+        };
+        COJO::selectBackward(state, exactCutoff);
+        if(!check(jointCalls == 1 && eraseCalls == 0, "COJO backward cutoff equality made calls") ||
+           !check(removals == 0, "COJO backward cutoff equality removed SNPs") ||
+           !check(selected == std::vector<int>{2, 4}, "COJO backward cutoff equality changed selection")) return false;
+        if(!check(effects.size() == 2 && effects[0] == Scalar(1.0) && effects[1] == Scalar(2.0),
+                  "COJO backward cutoff equality effect differs") ||
+           !check(standardErrors.size() == 2 && standardErrors[0] == Scalar(2.0) &&
+                  standardErrors[1] == Scalar(3.0), "COJO backward cutoff equality SE differs") ||
+           !check(pvalues.size() == 2 && pvalues[0] == Scalar(exactCutoff) && pvalues[1] == Scalar(exactCutoff),
+                  "COJO backward cutoff equality p-value differs")) return false;
+    }
+
+    {
+        std::vector<int> selected;
+        COJO::Vector<Scalar> effects = COJO::Vector<Scalar>::Constant(2, Scalar(42.0));
+        COJO::Vector<Scalar> standardErrors = COJO::Vector<Scalar>::Constant(2, Scalar(43.0));
+        COJO::Vector<Scalar> pvalues = COJO::Vector<Scalar>::Constant(2, Scalar(44.0));
+        int removals = 7;
+        int jointCalls = 0, eraseCalls = 0;
+        const COJO::BackwardJoint<Scalar> jointCallback =
+            [&](const std::vector<int> &, COJO::Vector<Scalar> &, COJO::Vector<Scalar> &,
+                COJO::Vector<Scalar> &) { jointCalls++; };
+        const COJO::BackwardErase<Scalar> eraseCallback =
+            [&](const std::vector<int> &, int) { eraseCalls++; };
+        COJO::BackwardState<Scalar> state{
+            selected, effects, standardErrors, pvalues, removals, jointCallback, eraseCallback,
+        };
+        COJO::selectBackward(state, cutoff);
+        return check(jointCalls == 0 && eraseCalls == 0, "COJO backward empty selection made calls") &&
+            check(removals == 7, "COJO backward empty selection changed the counter") &&
+            check(effects.size() == 2 && effects[0] == Scalar(42.0) && effects[1] == Scalar(42.0),
+                  "COJO backward empty selection changed effects") &&
+            check(standardErrors.size() == 2 && standardErrors[0] == Scalar(43.0) &&
+                  standardErrors[1] == Scalar(43.0), "COJO backward empty selection changed SE") &&
+            check(pvalues.size() == 2 && pvalues[0] == Scalar(44.0) && pvalues[1] == Scalar(44.0),
+                  "COJO backward empty selection changed p-values");
+    }
+}
+
 }
 
 int main() {
     return testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
+        testSelectBackward<float>() && testSelectBackward<double>() &&
         testInitializeB<float>() && testInitializeB<double>() &&
         testInitializeZ<float>() && testInitializeZ<double>() &&
         testInsertBAndZ<float>() && testInsertBAndZ<double>() &&
