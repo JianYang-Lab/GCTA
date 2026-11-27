@@ -10,6 +10,7 @@
 
 #include "StatFunc.h"
 
+#include "analysis/Distributions.h"
 #include "analysis/StatLib.h"
 
 #include "infra/Logger.h"
@@ -96,7 +97,7 @@ double StatFunc::betacf(double a, double b, double x) {
 }
 
 double StatFunc::chi_prob(double df, double chi_sqr_val) {
-    return 1 - StatFunc::gammp(df * 0.5, chi_sqr_val * 0.5);
+    return Distributions::chiSquareUpper(df, chi_sqr_val);
 }
 
 double StatFunc::gammp(const double a, const double x) {
@@ -450,23 +451,7 @@ pmin(1, cummin(n/i * p[o]))[ro]
 */
 
 vector<double> StatFunc::ControlFDR_BH(const vector<double> p_value) {
-    int i = 0, n = p_value.size();
-
-    double c = 0.0, min_val = 1.0;
-    vector<double> fdr(n);
-    vector<pair<double, int>> pval_buf(n);
-    vector<pair<int, int>> indx_buf(n);
-
-    for( i = 0; i < n; i++ ) pval_buf[i] = make_pair(p_value[i], i);
-    stable_sort(pval_buf.begin(), pval_buf.end(), [](const pair<double,int> a, const pair<double,int> b) {return a.first > b.first; });
-
-    for( i = 0; i < n; i++ ) {
-        c = (double) n / (double) (n-i) * pval_buf[i].first;
-        if(c < min_val) min_val = c;
-        fdr[pval_buf[i].second] = CommFunc::Min(1.0, min_val);
-    }
-
-    return (fdr);
+    return Distributions::benjaminiHochberg(p_value);
 }
 
 // Default: upper-tail
@@ -499,33 +484,18 @@ double StatFunc::qnorm(double p, bool upper) {
 }
 
 double StatFunc::pchisq(double x, double df) {
-    if(x < 0 || !std::isfinite(df) || df <= 0) return -9;
-    if(std::isinf(x)) return 0.0;
-    return StatLib::pchisq(x, df);
+    return Distributions::chiSquareUpperSentinel(x, df);
 }
 
 double StatFunc::qchisq(double q, double df) {
-    if(std::isnan(q) || q <= 0) return -9;
-    if(q >= 1) return 0;
-    if(df == 1) return StatLib::qchisqd1(q);
-
-    double x;
-    double p = 1 - q;
-    int st = 0;
-    int w = 2;
-    double bnd = 1;
-    cdfchi(&w, &p, &q, &x, &df, &st, &bnd);
-    if(st != 0) return -9;
-    return x;
+    return Distributions::chiSquareQuantile(q, df);
 }
 
 //#################
 // functions to calculate pchisqsum 
 
 double StatFunc::pchisqsum(double x, VectorXd lambda) {
-    double pval = psadd(x, lambda);
-    if (pval > 1.0) pval = psatt(x, lambda);
-    return pval;
+    return Distributions::weightedChiSquareUpper(x, lambda);
 }
 
 double StatFunc::psadd(double x, VectorXd lambda) {

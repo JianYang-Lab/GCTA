@@ -1,10 +1,10 @@
 #include "analysis/mr/MTCOJO.h"
 
+#include "analysis/Distributions.h"
+
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 #include "infra/io/zfstream.h"
-
-#include "legacy/StatFunc.h"
 
 #include <algorithm>
 #include <cmath>
@@ -413,7 +413,7 @@ vector<string> MRAnalysis::clumping_meta(eigenVector snp_chival, vector<bool> sn
     std::reverse(snp_pvalbuf.begin(), snp_pvalbuf.end());
 
     int nsnp_clumped=snp_pvalbuf.size();
-    pval_thresh = StatFunc::qchisq(pval_thresh, 1);
+    pval_thresh = Distributions::chiSquareQuantile(pval_thresh, 1);
     // Start to clump
     map<string, bool> clumped_snp;
     for(i=0; i<nsnp_clumped; i++) {
@@ -547,7 +547,7 @@ void adjust_ld_r_fdr(eigenMatrix &ld_r_mat, vector<int> kept_ID, vector<pair<dou
 
     for(i=0; i<nproc; i++) pval_buf[i] = ld_pval[i].first;
 
-    pval_buf = StatFunc::ControlFDR_BH(pval_buf);
+    pval_buf = Distributions::benjaminiHochberg(pval_buf);
 
     for(i=0; i<nproc; i++) {
         if(pval_buf[i] < thresh) break;
@@ -653,7 +653,7 @@ vector<double> est_bxy_gsmr(eigenVector bxy_sort, eigenVector bxy, vector<string
     double bxy_gsmr_se  = 1/mat_buf;
     mat_buf = vec_1t_v.dot(bxy_kept);
     double bxy_gsmr = bxy_gsmr_se*mat_buf;
-    double bxy_gsmr_pval = StatFunc::pchisq( bxy_gsmr*bxy_gsmr/bxy_gsmr_se, 1);
+    double bxy_gsmr_pval = Distributions::chiSquareUpperSentinel( bxy_gsmr*bxy_gsmr/bxy_gsmr_se, 1);
     bxy_gsmr_se = sqrt(bxy_gsmr_se);
     // save the result
     vector<double> rst(4);
@@ -740,7 +740,7 @@ double heidi_outlier_topsnp(eigenVector &indi_het_pval, eigenVector bxy, eigenMa
     // 3. d^2/var(d)
     indi_het_pval.resize(n_indices_snp);
     for(int i = 0; i < n_indices_snp; i++) {
-        indi_het_pval[i] = StatFunc::pchisq(d(i)*d(i)/var_d(i,i), 1);
+        indi_het_pval[i] = Distributions::chiSquareUpperSentinel(d(i)*d(i)/var_d(i,i), 1);
     }
     if(!multi_snp_heidi_flag) {
         // single-SNP HEIDI-outlier
@@ -759,7 +759,7 @@ double heidi_outlier_topsnp(eigenVector &indi_het_pval, eigenVector bxy, eigenMa
                 corr_d(i,j) = corr_d(j,i) = var_d(i,j) / sqrt(var_d(i,i)*var_d(j,j));
         double chival = (d.array()*d.array()/var_d.diagonal().array()).sum();            
         SelfAdjointEigenSolver<eigenMatrix> saes(corr_d);
-        double global_heidi_pval = StatFunc::pchisqsum(chival, saes.eigenvalues().cast<double>());
+        double global_heidi_pval = Distributions::weightedChiSquareUpper(chival, saes.eigenvalues().cast<double>());
         return(global_heidi_pval);
     }
 }
@@ -933,7 +933,7 @@ vector<double> MRAnalysis::gsmr_meta(vector<string> &snp_instru, eigenVector bzx
 
     for(i=0, k=0; i<(n_indices_snp-1); i++) {
         for(j=(i+1); j<n_indices_snp; j++) {
-            ld_pval[k++] = make_pair(StatFunc::chi_prob(1, ld_r_mat(kept_ID[i],kept_ID[j])*ld_r_mat(kept_ID[i],kept_ID[j])*(double)nindi), i*n_indices_snp+j); 
+            ld_pval[k++] = make_pair(Distributions::chiSquareUpper(1, ld_r_mat(kept_ID[i],kept_ID[j])*ld_r_mat(kept_ID[i],kept_ID[j])*(double)nindi), i*n_indices_snp+j);
         }
     }
 
@@ -1035,7 +1035,7 @@ vector<double> MRAnalysis::gsmr_meta(vector<string> &snp_instru, eigenVector bzx
     eigenVector vec_1t_v;
     vector<double> gsmr_rst = est_bxy_gsmr(bxy_kept, bxy, indices_snp, kept_ID, bzx, bzx_se, bzy, bzy_se, ld_r_mat, _meta_snp_name_map, vec_1t_v);
     rst[0] = gsmr_rst[0]; rst[1] = gsmr_rst[1]; 
-    rst[2] = StatFunc::pchisq(rst[0]*rst[0]/(rst[1]*rst[1]), 1); rst[3] = n_indices_snp;
+    rst[2] = Distributions::chiSquareUpperSentinel(rst[0]*rst[0]/(rst[1]*rst[1]), 1); rst[3] = n_indices_snp;
 
     // save pleiotropic SNPs
     int npleio = remain_index.size() - n_indices_snp;
@@ -1597,7 +1597,7 @@ eigenMatrix mtcojo_cond_single_covar(eigenVector bzy, eigenVector bzy_se,  eigen
         var_bzx_buf = bxy*bxy*bzx_se(i,0)*bzx_se(i,0);
         cov_bzx_bzy = bxy*ldsc_intercept(0,1)*bzx_se(i,0)*bzy_se(i);
         mtcojo_est(i,1) = sqrt(bzy_se(i)*bzy_se(i) + var_bzx_buf - 2*cov_bzx_bzy);
-        mtcojo_est(i,2) = StatFunc::pchisq(mtcojo_est(i,0)*mtcojo_est(i,0)/mtcojo_est(i,1)/mtcojo_est(i,1), 1);
+        mtcojo_est(i,2) = Distributions::chiSquareUpperSentinel(mtcojo_est(i,0)*mtcojo_est(i,0)/mtcojo_est(i,1)/mtcojo_est(i,1), 1);
      }
     
     return mtcojo_est;
@@ -1640,7 +1640,7 @@ eigenMatrix mtcojo_cond_multiple_covars(eigenVector bzy, eigenVector bzy_se,  ei
         var_bzx_buf = (bjxy.transpose()*bzx_se_buf*bzx_intercept*bzx_se_buf*bjxy)(0,0);
         mtcojo_est(i,0) = bzy(i) - d_buf;
         mtcojo_est(i,1) = sqrt(bzy_se(i)*bzy_se(i) + var_bzx_buf - 2*cov_bzx_bzy);
-        mtcojo_est(i,2) = StatFunc::pchisq(mtcojo_est(i,0)*mtcojo_est(i,0)/mtcojo_est(i,1)/mtcojo_est(i,1), 1);
+        mtcojo_est(i,2) = Distributions::chiSquareUpperSentinel(mtcojo_est(i,0)*mtcojo_est(i,0)/mtcojo_est(i,1)/mtcojo_est(i,1), 1);
     }
     
     return mtcojo_est;
