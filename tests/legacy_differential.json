@@ -303,7 +303,7 @@
       "legacy_flags": ["--cojo-sblup"],
       "script": "test_legacy_commands.py",
       "scenario": "cojo-sblup",
-      "invocation": "scenario_cojo_sblup invokes joint-effect estimation at 1 and 4 threads",
+      "invocation": "scenario_cojo_sblup checks independently solved joint effects at 1 and 4 threads",
       "outputs": ["threads_*/sblup.sblup.cojo"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },

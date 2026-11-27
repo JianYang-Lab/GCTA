@@ -1154,8 +1154,52 @@ def scenario_cojo_cond(gcta, work):
     assert "none of the given SNPs can be matched to the genotype and summary data." in console
 
 
+def expected_sblup(markers, statistics, lambda_value):
+    sample_count = len(markers[0])
+    variances = []
+    for stat in statistics:
+        h = 2.0 * stat["freq"] * (1.0 - stat["freq"])
+        variances.append(
+            h * sample_count * stat["se"] ** 2
+            + h * stat["beta"] ** 2 * sample_count / (sample_count - 1.0)
+        )
+    phenotypic_variance = median(variances)
+    msx = [2.0 * stat["freq"] * (1.0 - stat["freq"]) for stat in statistics]
+    nd = [
+        (phenotypic_variance - msx[index] * stat["beta"] ** 2) / (msx[index] * stat["se"] ** 2) + 1.0
+        for index, stat in enumerate(statistics)
+    ]
+    centered = []
+    msx_b = []
+    for marker in markers:
+        mu = sum(marker) / sample_count
+        values = [value - mu for value in marker]
+        centered.append(values)
+        msx_b.append(sum(value * value for value in values) / sample_count)
+
+    size = len(markers)
+    matrix = [[0.0] * size for _ in range(size)]
+    for index in range(size):
+        matrix[index][index] = sample_count + lambda_value
+    for first in range(size):
+        for second in range(first + 1, size):
+            correlation = sum(a * b for a, b in zip(centered[first], centered[second])) / sample_count
+            correlation /= math.sqrt(msx_b[first] * msx_b[second])
+            value = (
+                correlation
+                * min(nd[first], nd[second])
+                * math.sqrt(msx[first] * msx[second] / (msx_b[first] * msx_b[second]))
+            )
+            matrix[first][second] = matrix[second][first] = value
+    xty = [math.sqrt(msx[index]) * sample_count * statistics[index]["beta"] for index in range(size)]
+    inverse = invert_matrix(matrix)
+    joint = [sum(a * b for a, b in zip(row, xty)) for row in inverse]
+    return [joint[index] / math.sqrt(msx[index]) for index in range(size)]
+
+
 def scenario_cojo_sblup(gcta, work):
-    prefix, _, meta, statistics = make_summary_fixture(work)
+    prefix, markers, meta, statistics = make_summary_fixture(work)
+    expected = expected_sblup(markers, statistics, 100)
     outputs = []
     for threads in (1, 4):
         output = run_legacy(
@@ -1168,13 +1212,10 @@ def scenario_cojo_sblup(gcta, work):
         )
         rows = read_table(path_with(output, ".sblup.cojo"))
         assert len(rows) == len(statistics)
-        ratios = []
         for index, row in enumerate(rows):
             assert row[:2] == [f"rs{index}", "A"]
             assert_close(float(row[2]), statistics[index]["beta"], "SBLUP marginal beta")
-            assert math.isfinite(float(row[3]))
-            ratios.append(float(row[3]))
-        assert all(math.isfinite(value) for value in ratios)
+            assert_close(float(row[3]), expected[index], f"SBLUP joint effect {index}")
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".sblup.cojo",))
 
