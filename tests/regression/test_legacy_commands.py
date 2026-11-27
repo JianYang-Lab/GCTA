@@ -1379,6 +1379,109 @@ def scenario_fastbat_seg(gcta, work):
     compare_suffixes(outputs[0], outputs[1], (".seg.fastbat", ".seg.snpset"))
 
 
+def symmetric_eigen(matrix):
+    size = len(matrix)
+    values = [row[:] for row in matrix]
+    vectors = [[float(row == column) for column in range(size)] for row in range(size)]
+    for _ in range(100):
+        first, second = max(
+            ((row, column) for row in range(size) for column in range(row + 1, size)),
+            key=lambda pair: abs(values[pair[0]][pair[1]]),
+        )
+        if abs(values[first][second]) < 1e-12:
+            break
+        theta = (values[second][second] - values[first][first]) / (2.0 * values[first][second])
+        tangent = (1.0 if theta >= 0.0 else -1.0) / (abs(theta) + math.sqrt(theta * theta + 1.0))
+        cosine = 1.0 / math.sqrt(tangent * tangent + 1.0)
+        sine = tangent * cosine
+        diagonal_first = values[first][first]
+        diagonal_second = values[second][second]
+        off_diagonal = values[first][second]
+        values[first][first] = diagonal_first - tangent * off_diagonal
+        values[second][second] = diagonal_second + tangent * off_diagonal
+        values[first][second] = values[second][first] = 0.0
+        for index in range(size):
+            if index in (first, second):
+                continue
+            old_first = values[index][first]
+            old_second = values[index][second]
+            values[index][first] = values[first][index] = cosine * old_first - sine * old_second
+            values[index][second] = values[second][index] = sine * old_first + cosine * old_second
+        for index in range(size):
+            old_first = vectors[index][first]
+            old_second = vectors[index][second]
+            vectors[index][first] = cosine * old_first - sine * old_second
+            vectors[index][second] = sine * old_first + cosine * old_second
+    order = sorted(range(size), key=lambda index: values[index][index])
+    return [values[index][index] for index in order], [
+        [vectors[row][index] for index in order] for row in range(size)
+    ]
+
+
+def chi_square_upper(value, degrees):
+    assert degrees in (1, 2, 3)
+    if degrees == 1:
+        return math.erfc(math.sqrt(value / 2.0))
+    if degrees == 2:
+        return math.exp(-value / 2.0)
+    return math.erfc(math.sqrt(value / 2.0)) + math.sqrt(2.0 * value / math.pi) * math.exp(-value / 2.0)
+
+
+def combine_mbat_pvalues(first, second):
+    values = [first, second]
+    small = [False, False]
+    for index in range(2):
+        if values[index] == 1.0:
+            values[index] = 1.0 - 1e-16
+        small[index] = values[index] < 1e-16
+    if sum(small) == 0:
+        statistic = sum(math.tan((0.5 - value) * math.pi) for value in values)
+    elif sum(small) == 1:
+        index = int(small[1])
+        statistic = 1.0 / values[index] / math.pi + math.tan((0.5 - values[1 - index]) * math.pi)
+    else:
+        statistic = sum(1.0 / value / math.pi for value in values)
+    statistic /= 2.0
+    if statistic > 1e15:
+        return 1.0 / statistic / math.pi
+    return 0.5 - math.atan(statistic) / math.pi
+
+
+def expected_mbat(markers, statistics, indices, gamma):
+    matrix = [[correlation(markers[first], markers[second]) for second in indices] for first in indices]
+    eigenvalues, eigenvectors = symmetric_eigen(matrix)
+    size = len(indices)
+    cumulative = [0.0] * size
+    reverse = size - 1
+    cumulative[reverse] = eigenvalues[reverse]
+    total = eigenvalues[reverse]
+    reverse -= 1
+    while eigenvalues[reverse] > 1e-10:
+        total += eigenvalues[reverse]
+        cumulative[reverse] = eigenvalues[reverse] + cumulative[reverse + 1]
+        reverse -= 1
+        if reverse < 0:
+            break
+    cumulative = [value / total for value in cumulative]
+    found = False
+    for reverse in range(reverse + 1, size):
+        if gamma >= cumulative[reverse]:
+            reverse -= 1
+            found = True
+            break
+    if not found:
+        reverse = size - 1
+    selected = list(range(reverse, size))
+    zscores = [statistics[index]["beta"] / statistics[index]["se"] for index in indices]
+    chisq = 0.0
+    for column in selected:
+        projection = sum(eigenvectors[row][column] * zscores[row] for row in range(size))
+        chisq += projection * projection / eigenvalues[column]
+    count = len(selected)
+    p_mbat = chi_square_upper(chisq, count)
+    return count, chisq, p_mbat
+
+
 def assert_mbat_singleton(row, stat):
     chisq = stat["chisq"] / 0.9999997
     p_mbat = normal_pvalue(math.sqrt(chisq))
@@ -1432,7 +1535,12 @@ def scenario_mbat_set(gcta, work):
             if len(indices) == 1:
                 assert_mbat_singleton(row, statistics[indices[0]])
             else:
-                assert 0.0 < float(row[7]) < 1.0 and 0.0 < float(row[9]) < 1.0
+                count, chisq, p_mbat = expected_mbat(markers, statistics, indices, 0.9)
+                assert int(row[4]) == count
+                assert_close(float(row[5]), chisq, f"{name} mBAT chisq")
+                assert_close(float(row[6]), combine_mbat_pvalues(p_mbat, float(row[9])), f"{name} mBAT combined p")
+                assert_close(float(row[7]), p_mbat, f"{name} mBAT p")
+                assert 0.0 < float(row[9]) < 1.0
         assert path_with(output, ".set.snpset.mbat").read_text(encoding="utf-8") == (
             "SET1\nrs1\nrs2\nrs3\nEND\n\nSET2\nrs4\nrs5\nEND\n\n"
         )
@@ -1478,10 +1586,13 @@ def scenario_mbat_set(gcta, work):
         assert rows[1][1] == "2"
         assert rows[1][2] == "rs10"
         assert_close(float(rows[1][3]), statistics[10]["p"], "pruned mBAT top p")
-        assert 1 <= int(rows[1][4]) <= 2
+        count, chisq, p_mbat = expected_mbat(markers, statistics, (9, 10), 0.9)
+        assert int(rows[1][4]) == count
+        assert_close(float(rows[1][5]), chisq, "pruned mBAT chisq")
         assert_close(float(rows[1][8]), statistics[9]["chisq"], "pruned mBAT fastBAT chisq")
         assert 0.0 < float(rows[1][9]) < 1.0
-        assert 0.0 < float(rows[1][6]) < 1.0 and 0.0 < float(rows[1][7]) < 1.0
+        assert_close(float(rows[1][6]), combine_mbat_pvalues(p_mbat, float(rows[1][9])), "pruned mBAT combined p")
+        assert_close(float(rows[1][7]), p_mbat, "pruned mBAT p")
         assert path_with(output, ".set.snpset.mbat").read_text(encoding="utf-8") == (
             "PRUNED\nrs9\nrs10\nEND\n\n"
         )
