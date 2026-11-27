@@ -13,6 +13,7 @@
 #include "gcta.h"
 
 #include "analysis/GeneticDistance.h"
+#include "analysis/GWASSimulation.h"
 
 int gcta::read_QTL_file(string qtl_file, vector<string> &qtl_name, vector<int> &qtl_pos, vector<double> &qtl_eff, vector<int> &have_eff)
 {
@@ -60,28 +61,12 @@ int gcta::read_QTL_file(string qtl_file, vector<string> &qtl_name, vector<int> &
 
 void gcta::output_simu_par(vector<string> &qtl_name, vector<int> &qtl_pos, vector<double> &qtl_eff, double Vp)
 {
-    int i = 0;
-    string out_parfile = _out + ".par";
-    ofstream out_par(out_parfile.c_str());
-    if (!out_par) LOGGER.e(0, "cannot open par file [" + out_parfile + "] to write!");
-    out_par << "QTL\tRefAllele\tFrequency\tEffect" << endl;
-    for (i = 0; i < qtl_eff.size(); i++) out_par << qtl_name[i] << "\t" << _ref_A[qtl_pos[i]] << "\t" << 0.5 * _mu[qtl_pos[i]] << "\t" << qtl_eff[i] << endl;
-    out_par.close();
-    LOGGER << "Simulated QTL effect(s) have been saved in [" + out_parfile + "]." << endl;
+    GWASSimulation::writeParameters(qtl_name, qtl_pos, qtl_eff, _ref_A, _mu, _out);
 }
 
 void gcta::save_phenfile(vector< vector<double> > &y)
 {
-    string phenfile = _out + ".phen";
-    ofstream phen(phenfile.c_str());
-    if (!phen) LOGGER.e(0, "cannot open the file [" + phenfile + "] to write.");
-    int i = 0, j = 0;
-    for (i = 0; i < _keep.size(); i++) {
-        phen << _fid[_keep[i]] << " " << _pid[_keep[i]] << " ";
-        for (j = 0; j < y.size(); j++) phen << y[j][i] << " ";
-        phen << endl;
-    }
-    phen.close();
+    GWASSimulation::writePhenotypes(y, _keep, _fid, _pid, _out);
 }
 
 void gcta::GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, int control_num, double hsq, double K, int seed, bool output_causal, bool simu_emb_flag, int eff_mod)
@@ -146,77 +131,14 @@ void gcta::GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, 
         std_XMat(X, sd_SNP, false, true, false);
     }
 
-    // Calculate Ve and threhold
-    double var_g = 0.0, var_e = 1.0;
-    vector<double> g(_keep.size());
-    if (hsq > 0.0) {
-        for (i = 0; i < _keep.size(); i++) {
-            for (j = 0; j < qtl_num; j++) g[i] += X(i,j) * qtl_eff[j];
-        }
-        var_g = CommFunc::var(g);
-        var_e = var_g * (1.0 / hsq - 1.0);
-    }
-    double sd_e = sqrt(var_e);
-
-    // Output par file
-    output_simu_par(qtl_name, qtl_pos, qtl_eff, var_e + var_g);
-
-    // Output phenotype file
-    LOGGER << "Simulating GWAS based on the real genotyped data with " << simu_num << " replicate(s) ..." << endl;
-    vector< vector<double> > y(simu_num);
-    int case_num_buf = 0, control_num_buf = 0;
-    for (i = 0; i < simu_num; i++) {
-        y[i].resize(_keep.size());
-        for (j = 0; j < _keep.size(); j++) {
-            if (hsq < 1.0) y[i][j] = g[j] + sd_e * StatFunc::gasdev(seed);
-            else y[i][j] = g[j];
-        }
-        if (cc_flag) {
-            case_num_buf = 0;
-            control_num_buf = 0;
-            vector<double> y_buf(y[i]);
-            stable_sort(y_buf.begin(), y_buf.end());
-            int n = (int) (_indi_num * (1.0 - K));
-            double Th = 0.5 * (y_buf[n] + y_buf[n - 1]);
-            for (j = 0; j < _keep.size(); j++) {
-                if (y[i][j] > Th) {
-                    if (case_num_buf < case_num) {
-                        y[i][j] = 2;
-                        case_num_buf++;
-                    } else y[i][j] = -9;
-                } else {
-                    if (control_num_buf < control_num) {
-                        y[i][j] = 1;
-                        control_num_buf++;
-                    } else y[i][j] = -9;
-                }
-            }
-        }
-    }
-
-    if (!simu_emb_flag) {
-        save_phenfile(y);
-        if (cc_flag) LOGGER << "Simulated " << case_num_buf << " cases and " << control_num << " controls have been saved in [" + _out + ".phen" + "]." << endl;
-        else LOGGER << "Simulated phenotypes of " << _keep.size() << " individuals have been saved in [" + _out + ".phen" + "]." << endl;
-    } else {
-        // emBayesB format
-        if (!output_causal) update_id_map_rm(qtl_name, _snp_name_map, _include);
-        string out_rstfile = _out + ".emb";
-        ofstream out_emBayesB(out_rstfile.c_str());
-        if (!out_emBayesB) LOGGER.e(0, "cannot open the file [" + out_rstfile + "] to write.");
-        LOGGER << "Saving the simulated data to the file [" + out_rstfile + "] (in emBayesB format)." << endl;
-        for (i = 0; i < _keep.size(); i++) {
-            if (y[0][i] == -9) continue;
-            out_emBayesB << _pid[_keep[i]] << " " << g[i] << " " << y[0][i] << endl;
-            for (j = 0; j < _include.size(); j++) {
-                if (_snp_1[_include[j]][_keep[i]] && !_snp_2[_include[j]][_keep[i]]) out_emBayesB << _mu[_include[j]] << " ";
-                else out_emBayesB << (double) (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]) << " ";
-            }
-            out_emBayesB << endl;
-        }
-        out_emBayesB.close();
-        LOGGER << "Simulated data (" << _keep.size() << " individuals and " << _include.size() << " SNPs) has been saved in [" + out_rstfile + "]." << endl;
-    }
+    if (simu_emb_flag && !output_causal) update_id_map_rm(qtl_name, _snp_name_map, _include);
+    GWASSimulation::NormalGenerator generator = [&seed] { return StatFunc::gasdev(seed); };
+    GWASSimulation::Input input{
+        simu_num, case_num, control_num, _indi_num, hsq, K, simu_emb_flag,
+        qtl_name, qtl_pos, qtl_eff, X, _keep, _include, _ref_A, _fid, _pid, _mu,
+        _snp_1, _snp_2, generator, _out,
+    };
+    GWASSimulation::run(input);
 }
 
 void gcta::genet_dst(string bfile, string hapmap_genet_map)
