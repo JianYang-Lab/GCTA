@@ -1,0 +1,139 @@
+#include "infra/cpu.h"
+
+#include "analysis/MLMA.h"
+
+#include "analysis/Distributions.h"
+
+#include "infra/Logger.h"
+
+#include <Eigen/Dense>
+
+#include <cmath>
+#include <vector>
+
+template<typename Scalar>
+MLMA::Result<Scalar> MLMA::run(const Input<Scalar> &input) {
+    const int maxBlockSize = 10000;
+    const unsigned long n = input.sampleCount;
+    const unsigned long m = input.markerCount;
+    double xtViX = 0.0;
+    double chisq = 0.0;
+    float *x = new float[n];
+    float *viX = new float[n];
+    float *vi = new float[n * n];
+    #pragma omp parallel for
+    for(unsigned long i = 0; i < n; i++) {
+        for(unsigned long j = 0; j < n; j++) vi[i * n + j] = input.inverseVariance(i, j);
+    }
+    input.inverseVariance.resize(0, 0);
+
+    Result<Scalar> result;
+    result.beta.resize(m);
+    result.se = Vector<Scalar>::Zero(m);
+    result.pval = Vector<Scalar>::Constant(m, 2.0);
+    LOGGER << "\nRunning association tests for " << m << " SNPs ..." << std::endl;
+    int newStart = 0;
+    int blockSize = 0;
+    int blockColumn = 0;
+    Eigen::MatrixXf block;
+    std::vector<int> indices;
+    for(unsigned long i = 0; i < m; i++, blockColumn++) {
+        if(i == static_cast<unsigned long>(newStart)) {
+            blockColumn = 0;
+            newStart = i + maxBlockSize;
+            blockSize = maxBlockSize;
+            if(newStart > static_cast<int>(m)) blockSize = m - i;
+            indices.resize(blockSize);
+            for(int k = i, l = 0; l < blockSize; k++, l++) indices[l] = k;
+            block = input.readBlock(i, blockSize);
+        }
+
+        for(unsigned long j = 0; j < n; j++) x[j] = block(j, blockColumn);
+        cblas_sgemv(CblasRowMajor, CblasNoTrans, n, n, 1.0, vi, n, x, 1, 0.0, viX, 1);
+        xtViX = cblas_sdot(n, x, 1, viX, 1);
+        result.se[i] = 1.0 / xtViX;
+        result.beta[i] = result.se[i] * cblas_sdot(n, input.phenotype, 1, viX, 1);
+        if(result.se[i] > 1.0e-30) {
+            result.se[i] = std::sqrt(result.se[i]);
+            chisq = result.beta[i] / result.se[i];
+            result.pval[i] = Distributions::chiSquareUpperSentinel(chisq * chisq, 1);
+        }
+    }
+    delete[] x;
+    delete[] viX;
+    delete[] vi;
+    return result;
+}
+
+template<typename Scalar>
+MLMA::Result<Scalar> MLMA::runWithCovariates(const CovariateInput<Scalar> &input) {
+    const int maxBlockSize = 10000;
+    const unsigned long n = input.sampleCount;
+    const unsigned long m = input.markerCount;
+    const unsigned long columnCount = input.covariateCount + 1;
+    double chisq = 0.0;
+    double logdet = 0.0;
+    float *vi = new float[n * n];
+    float *x = new float[n * columnCount];
+    float *viX = new float[n * columnCount];
+    float *xtViX = new float[columnCount * columnCount];
+    float *xtViY = new float[columnCount];
+    float *coefficients = new float[columnCount];
+    #pragma omp parallel for
+    for(unsigned long i = 0; i < n; i++) {
+        for(unsigned long j = 0; j < n; j++) vi[i * n + j] = input.inverseVariance(i, j);
+    }
+    input.inverseVariance.resize(0, 0);
+    for(unsigned long i = 0; i < n; i++) {
+        for(int j = 0; j < input.covariateCount; j++) x[i * columnCount + j] = input.fixedEffects(i, j);
+        x[i * columnCount + input.covariateCount] = 0.0;
+    }
+
+    Result<Scalar> result;
+    result.beta.resize(m);
+    result.se = Vector<Scalar>::Zero(m);
+    result.pval = Vector<Scalar>::Constant(m, 2.0);
+    LOGGER << "\nRunning association tests for " << m << " SNPs ..." << std::endl;
+    int newStart = 0;
+    int blockSize = 0;
+    int blockColumn = 0;
+    Eigen::MatrixXf block;
+    std::vector<int> indices;
+    for(unsigned long i = 0; i < m; i++, blockColumn++) {
+        if(i == static_cast<unsigned long>(newStart)) {
+            blockColumn = 0;
+            newStart = i + maxBlockSize;
+            blockSize = maxBlockSize;
+            if(newStart > static_cast<int>(m)) blockSize = m - i;
+            indices.resize(blockSize);
+            for(int k = i, l = 0; l < blockSize; k++, l++) indices[l] = k;
+            block = input.readBlock(i, blockSize);
+        }
+
+        for(unsigned long j = 0; j < n; j++) x[j * columnCount + input.covariateCount] = block(j, blockColumn);
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, columnCount, n, 1.0, vi, n, x, columnCount, 0.0, viX, columnCount);
+        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, columnCount, columnCount, n, 1.0, x, columnCount, viX, columnCount, 0.0, xtViX, columnCount);
+        if(!input.invert(columnCount, xtViX)) LOGGER.e(0, "Xt_Vi_X is not invertible.");
+        cblas_sgemv(CblasRowMajor, CblasTrans, n, columnCount, 1.0, viX, columnCount, input.phenotype, 1, 0.0, xtViY, 1);
+        cblas_sgemv(CblasRowMajor, CblasNoTrans, columnCount, columnCount, 1.0, xtViX, columnCount, xtViY, 1, 0.0, coefficients, 1);
+        result.se[i] = xtViX[input.covariateCount * columnCount + input.covariateCount];
+        result.beta[i] = coefficients[input.covariateCount];
+        if(result.se[i] > 1.0e-30) {
+            result.se[i] = std::sqrt(result.se[i]);
+            chisq = result.beta[i] / result.se[i];
+            result.pval[i] = Distributions::chiSquareUpperSentinel(chisq * chisq, 1);
+        }
+    }
+    delete[] vi;
+    delete[] x;
+    delete[] viX;
+    delete[] xtViX;
+    delete[] xtViY;
+    delete[] coefficients;
+    return result;
+}
+
+template MLMA::Result<float> MLMA::run<float>(const Input<float> &);
+template MLMA::Result<double> MLMA::run<double>(const Input<double> &);
+template MLMA::Result<float> MLMA::runWithCovariates<float>(const CovariateInput<float> &);
+template MLMA::Result<double> MLMA::runWithCovariates<double>(const CovariateInput<double> &);

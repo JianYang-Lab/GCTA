@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/MLMA.h"
+
 void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, string phen_file, string qcovar_file, string covar_file, int mphen, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, bool no_constrain, bool within_family, bool inbred, bool no_adj_covar)
 {
     _within_family=within_family;
@@ -242,113 +244,40 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
 
 void gcta::mlma_calcu_stat(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval)
 {
-    int max_block_size = 10000;
-    unsigned long i=0, j=0;
-    double Xt_Vi_X=0.0, chisq=0.0;
-    float *X=new float[n];
-    float *Vi_X=new float[n];
-    float *Vi=new float[n*n];
-    #pragma omp parallel for private(j)
-    for(i=0; i<n; i++){
-        for(j=0; j<n; j++) Vi[i*n+j]=_Vi(i,j);
-    }
-    _Vi.resize(0,0);
-    
-    beta.resize(m);
-    se=eigenVector::Zero(m);
-    pval=eigenVector::Constant(m,2);
-    LOGGER<<"\nRunning association tests for "<<m<<" SNPs ..."<<endl;
-    int new_start = 0, block_size = 0, block_col = 0, k = 0, l = 0;
-    MatrixXf X_block;
-    vector<int> indx;
-    for(i = 0; i < m; i++, block_col++){
-        // get a block of SNPs
-        if(i == new_start){
-            block_col = 0;
-            new_start = i + max_block_size;
-            block_size = max_block_size;
-            if(new_start > m) block_size = m - i;
-            indx.resize(block_size);
-            for(k = i, l = 0; l < block_size; k++, l++) indx[l] = k;
-            make_XMat_subset(X_block, indx, false);
-        }
-
-        for(j = 0; j < n; j++) X[j] = X_block(j, block_col);
-        cblas_sgemv(CblasRowMajor, CblasNoTrans, n, n, 1.0, Vi, n, X, 1, 0.0, Vi_X, 1);
-        Xt_Vi_X=cblas_sdot(n, X, 1, Vi_X, 1);
-        se[i]=1.0/Xt_Vi_X;
-        beta[i]=se[i]*cblas_sdot(n, y, 1, Vi_X, 1);
-        if(se[i]>1.0e-30){
-            se[i]=sqrt(se[i]);
-            chisq=beta[i]/se[i];
-            pval[i]=StatFunc::pchisq(chisq*chisq, 1);
-        }
-    }
-    delete[] X;
-    delete[] Vi_X;
-    delete[] Vi;
+    MLMA::BlockReader reader = [this](int start, int count) {
+        vector<int> indices(count);
+        for(int k = start, l = 0; l < count; k++, l++) indices[l] = k;
+        MatrixXf block;
+        make_XMat_subset(block, indices, false);
+        return block;
+    };
+    MLMA::Input<eigenVector::Scalar> input{y, _Vi, static_cast<int>(n), static_cast<int>(m), reader};
+    MLMA::Result<eigenVector::Scalar> result = MLMA::run(input);
+    beta = std::move(result.beta);
+    se = std::move(result.se);
+    pval = std::move(result.pval);
 }
 
 void gcta::mlma_calcu_stat_covar(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval)
 {
-    int max_block_size = 10000;
-    unsigned long i=0, j=0, col_num=_X_c+1;
-    double chisq=0.0, d_buf=0.0;
-    float *Vi=new float[n*n];
-    float *X=new float[n*col_num];
-    float *Vi_X=new float[n*col_num];
-    float *Xt_Vi_X=new float[col_num*col_num];
-    float *Xt_Vi_y=new float[col_num];
-    float *b_vec=new float[col_num];
-    #pragma omp parallel for private(j)
-    for(i=0; i<n; i++){
-        for(j=0; j<n; j++) Vi[i*n+j]=_Vi(i,j);
-    }
-    _Vi.resize(0,0);
-    for(i=0; i<n; i++){
-        for(j=0; j<_X_c; j++) X[i*col_num+j]=_X(i,j);
-        X[i*col_num+_X_c]=0.0;
-    }
-
-    beta.resize(m);
-    se=eigenVector::Zero(m);
-    pval=eigenVector::Constant(m,2);
-    LOGGER<<"\nRunning association tests for "<<m<<" SNPs ..."<<endl;
-    int new_start = 0, block_size = 0, block_col = 0, k = 0, l = 0;
-    MatrixXf X_block;
-    vector<int> indx;
-    for(i = 0; i < m; i++, block_col++){
-        // get a block of SNPs
-        if(i == new_start){
-            block_col = 0;
-            new_start = i + max_block_size;
-            block_size = max_block_size;
-            if(new_start > m) block_size = m - i;
-            indx.resize(block_size);
-            for(k = i, l = 0; l < block_size; k++, l++) indx[l] = k;
-            make_XMat_subset(X_block, indx, false);
-        }
-
-        for(j = 0; j < n; j++) X[j*col_num+_X_c] = X_block(j, block_col);
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, col_num, n, 1.0, Vi, n, X, col_num, 0.0, Vi_X, col_num);
-        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, col_num, col_num, n, 1.0, X, col_num, Vi_X, col_num, 0.0, Xt_Vi_X, col_num);
-        if(!comput_inverse_logdet_LU_mkl_array(col_num, Xt_Vi_X, d_buf)) LOGGER.e(0, "Xt_Vi_X is not invertible.");
-        cblas_sgemv(CblasRowMajor, CblasTrans, n, col_num, 1.0, Vi_X, col_num, y, 1, 0.0, Xt_Vi_y, 1);
-        cblas_sgemv(CblasRowMajor, CblasNoTrans, col_num, col_num, 1.0, Xt_Vi_X, col_num, Xt_Vi_y, 1, 0.0, b_vec, 1);
-        se[i]=Xt_Vi_X[_X_c*col_num+_X_c];
-        beta[i]=b_vec[_X_c];
-        if(se[i]>1.0e-30){
-            se[i]=sqrt(se[i]);
-            chisq=beta[i]/se[i];
-            pval[i]=StatFunc::pchisq(chisq*chisq, 1);
-        }
-    }
-    delete[] Vi;
-    delete[] X;
-    delete[] Vi_X;
-    delete[] Xt_Vi_X;
-    delete[] Xt_Vi_y;
-    delete[] b_vec;
+    MLMA::BlockReader reader = [this](int start, int count) {
+        vector<int> indices(count);
+        for(int k = start, l = 0; l < count; k++, l++) indices[l] = k;
+        MatrixXf block;
+        make_XMat_subset(block, indices, false);
+        return block;
+    };
+    MLMA::Inverse inverse = [this](int size, float *matrix) {
+        double logdet = 0.0;
+        return comput_inverse_logdet_LU_mkl_array(size, matrix, logdet);
+    };
+    MLMA::CovariateInput<eigenVector::Scalar> input{
+        y, _Vi, _X, static_cast<int>(_X_c), static_cast<int>(n), static_cast<int>(m), reader, inverse,
+    };
+    MLMA::Result<eigenVector::Scalar> result = MLMA::runWithCovariates(input);
+    beta = std::move(result.beta);
+    se = std::move(result.se);
+    pval = std::move(result.pval);
 }
 
 void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, int mphen, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, bool no_constrain, bool inbred, bool no_adj_covar)
