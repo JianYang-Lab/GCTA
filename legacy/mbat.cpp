@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/MBAT.h"
+
 #include <Eigen/Core>
 #include <Eigen/Eigenvalues> 
 #include <Eigen/SVD>
@@ -81,26 +83,7 @@ void gcta::mbat_calcu_lambda(vector<int> &snp_indx, MatrixXf &rval, VectorXd &ei
 
 
 void gcta::mbat_ACATO(double &mbat_svd_pvalue,double &fastbat_pvalue, double &P_mBATcombo){
-    double cctStat =0;
-    Vector2d combinedPvalue(mbat_svd_pvalue ,fastbat_pvalue);
-    Vector2i isSmall(0,0);
-    for (int k =0;k <2; k++)
-    {
-        if(combinedPvalue[k] ==1 ) combinedPvalue[k] = 1 - 1e-16;
-        if(combinedPvalue[k] < 1e-16 ) isSmall[k] = 1 ;
-    }
-
-    if(isSmall.sum() == 0){for(int k =0;k <2; k++) cctStat +=   tan((0.5-combinedPvalue[k])* M_PI );}
-    else if(isSmall.sum() == 1){
-        for(int k =0;k <2; k++) {
-            if (isSmall[k] ==0) cctStat =   (1 / combinedPvalue[1-k])/ M_PI +  tan((0.5 - combinedPvalue[k] ) * M_PI);
-            else cctStat =   (1 / combinedPvalue[k])/ M_PI +  tan((0.5 - combinedPvalue[1-k] ) * M_PI);
-        }
-    }else {for(int k =0;k <2; k++) cctStat +=   (1 / combinedPvalue[k])/ M_PI;}
-    cctStat = cctStat / 2;
-
-    if(cctStat > 1e+15) P_mBATcombo = (1/cctStat) /M_PI;
-    else P_mBATcombo = 1- (((1.0L / M_PI) * atan((cctStat - 0L)/1.0L) + 0.5L));
+    P_mBATcombo = MBAT::combinedPvalue(mbat_svd_pvalue, fastbat_pvalue);
 }
 
 void gcta::svdDecomposition( MatrixXf &X,double &prop, int &eigenvalueNum, VectorXd &eigenvalueUsed,MatrixXd &U_prop){
