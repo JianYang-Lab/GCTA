@@ -363,7 +363,10 @@ def frequency_rows(markers, sexes=None):
     return rows
 
 
-def recode_rows(markers, mode, sexes=None):
+def recode_rows(markers, mode, sexes=None, male_weight=1.0):
+    assert mode in ("std", "nomiss", "raw")
+    if mode == "raw":
+        assert sexes is not None
     rows = []
     for marker_index, marker in enumerate(markers):
         observed = [value for value in marker if value is not None]
@@ -373,14 +376,22 @@ def recode_rows(markers, mode, sexes=None):
             valid_alleles = 2 * valid_n
         else:
             frequency, valid_alleles, _ = x_statistics(marker, sexes)
-        mean = sum(observed) / valid_n
-        sample_variance = sum((value - mean) ** 2 for value in observed) / (valid_n - 1)
+        if mode == "raw":
+            values = [
+                None if value is None else value * (male_weight if sex == 1 else 1.0)
+                for value, sex in zip(marker, sexes)
+            ]
+            adjusted = [value for value in values if value is not None]
+            mean = sum(adjusted) / valid_n
+            sample_variance = sum((value - mean) ** 2 for value in adjusted) / (valid_n - 1)
+        else:
+            mean = sum(observed) / valid_n
+            sample_variance = sum((value - mean) ** 2 for value in observed) / (valid_n - 1)
         if sample_variance < 1e-50:
             continue
         if mode == "std":
             values = [0.0 if value is None else (value - mean) / math.sqrt(sample_variance) for value in marker]
-        else:
-            assert mode == "nomiss"
+        elif mode == "nomiss":
             values = [mean if value is None else float(value) for value in marker]
         rows.append((marker_index, frequency, valid_alleles, 1.0, values))
     return rows
@@ -416,7 +427,10 @@ def assert_xmat(path, rows, sample_count, chromosome=1):
         assert_close(fields[7], info, f"{path}:{marker_index}:INFO")
         assert len(fields[8:]) == len(expected)
         for sample, (actual, reference) in enumerate(zip(fields[8:], expected)):
-            assert_close(actual, reference, f"{path}:{marker_index}:I{sample}")
+            if reference is None:
+                assert actual == "NA", f"{path}:{marker_index}:I{sample}: {actual} != NA"
+            else:
+                assert_close(actual, reference, f"{path}:{marker_index}:I{sample}")
 
 
 def assert_additive_grm(output, expected, counts, sample_count, dominance=False):
@@ -575,22 +589,41 @@ def run_chrx(gcta, work, threads):
     assert_xmat(
         recode.with_suffix(".xmat"), recode_rows(X_MARKERS, "std", X_SEXES), len(X_SEXES), chromosome=23
     )
+    raw = run_gcta(gcta, work, "recode_raw", [*common, "--recodet", "raw"], threads=threads)
+    assert_xmat(
+        raw.with_suffix(".xmat"), recode_rows(X_MARKERS, "raw", X_SEXES), len(X_SEXES), chromosome=23
+    )
+    dc0 = run_gcta(
+        gcta, work, "recode_raw_dc0", [*common, "--recodet", "raw", "--dc", "0"], threads=threads
+    )
+    assert_xmat(
+        dc0.with_suffix(".xmat"),
+        recode_rows(X_MARKERS, "raw", X_SEXES, male_weight=0.5),
+        len(X_SEXES),
+        chromosome=23,
+    )
     grm = run_gcta(gcta, work, "grm", [*common, "--make-grm-xchr"], threads=threads)
     expected, counts = expected_additive_grm(X_MARKERS, x_sexes=X_SEXES)
     assert_additive_grm(grm, expected, counts, len(X_SEXES))
-    return frequency_x.with_suffix(".frq"), recode.with_suffix(".xmat"), grm
+    return (
+        frequency_x.with_suffix(".frq"),
+        recode.with_suffix(".xmat"),
+        raw.with_suffix(".xmat"),
+        dc0.with_suffix(".xmat"),
+        grm,
+    )
 
 
 def check_chrx(gcta, work):
     single = run_chrx(gcta, work / "single", 1)
     multi = run_chrx(gcta, work / "multi", 4)
-    assert single[0].read_bytes() == multi[0].read_bytes()
-    assert single[1].read_bytes() == multi[1].read_bytes()
+    for first, second in zip(single[:4], multi[:4]):
+        assert first.read_bytes() == second.read_bytes(), f"{first} differs between thread counts"
     assert_floats_close(
-        read_floats(Path(f"{single[2]}.grm.bin")), read_floats(Path(f"{multi[2]}.grm.bin")), multi[2]
+        read_floats(Path(f"{single[4]}.grm.bin")), read_floats(Path(f"{multi[4]}.grm.bin")), multi[4]
     )
-    assert Path(f"{single[2]}.grm.N.bin").read_bytes() == Path(f"{multi[2]}.grm.N.bin").read_bytes()
-    assert Path(f"{single[2]}.grm.id").read_bytes() == Path(f"{multi[2]}.grm.id").read_bytes()
+    assert Path(f"{single[4]}.grm.N.bin").read_bytes() == Path(f"{multi[4]}.grm.N.bin").read_bytes()
+    assert Path(f"{single[4]}.grm.id").read_bytes() == Path(f"{multi[4]}.grm.id").read_bytes()
 
 
 def main():
