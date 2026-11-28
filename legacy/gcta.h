@@ -263,7 +263,6 @@ private:
     bool calcu_Vi(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter);
     bool inverse_H(eigenMatrix &H);
     bool comput_inverse_logdet_LDLT(eigenMatrix &Vi, double &logdet);
-    void bend_V(eigenMatrix &Vi);
     void bend_A();
     bool comput_inverse_logdet_PLU(eigenMatrix &Vi, double &logdet);
     bool comput_inverse_logdet_LU(eigenMatrix &Vi, double &logdet);

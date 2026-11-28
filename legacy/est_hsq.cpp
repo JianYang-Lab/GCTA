@@ -15,6 +15,7 @@
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
 #include "analysis/REMLBending.h"
+#include "analysis/REMLInversion.h"
 #include "analysis/SNPBLUP.h"
 
 #include "infra/mem.hpp"
@@ -1285,145 +1286,8 @@ void gcta::calcu_sum_hsq(double Vp, double VarVp, double &sum_hsq, double &var_s
 
 bool gcta::calcu_Vi(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter)
 {
-    int i = 0, j = 0, k = 0;
-    string errmsg = "\n  the V (variance-covariance) matrix is not invertible.";
-
-    Vi = eigenMatrix::Zero(_n, _n);
-    if (_r_indx.size() == 1) {
-        Vi.diagonal() = eigenVector::Constant(_n, 1.0 / prev_varcmp[0]);
-        logdet = _n * log(prev_varcmp[0]);
-    } 
-    else {
-        bool use_lu = false;
-        for (i = 0; i < _r_indx.size(); i++){
-            Vi += (_A[_r_indx[i]]) * prev_varcmp[i];
-            /*
-            if(prev_varcmp[i] < 0){
-                use_lu = true;
-            }
-            */
-        }
-
-        INVmethod method_try;
-        if(_reml_inv_mtd == 0){
-            method_try = use_lu? INV_LU : INV_LLT;
-        }else{
-            method_try = static_cast<INVmethod>(_reml_inv_mtd);
-        }
-            
-        /*
-        for(int i = 0; i < _r_indx.size(); i++){ 
-            double cur_varcmp = prev_varcmp[i];
-            #pragma omp parallel for
-            for(int k = 0; k < _A[_r_indx[i]].; ++k){
-                for(eigenSparseMat::InnerIterator it(_A[_r_indx[i]], k); it; ++it){
-                    Vi(it.row(),it.col()) += it.value() * cur_varcmp;
-                }
-            }
-        }   
-        */
-        int rank = 0;
-        bool ret = true;
-        if(!SquareMatrixInverse(Vi, logdet, rank, method_try)){
-            LOGGER<<"Warning: the variance-covaraince matrix V is invertible." << endl;
-            if(_reml_diagV_adj == 1){
-                LOGGER<<"A small positive value is added to the diagonals. The results might not be reliable!"<<endl;
-                double d_buf = Vi.diagonal().mean() * _reml_diag_mul;
-                for(j = 0; j < _n ; j++) Vi(j,j) += d_buf;
-                if(!SquareMatrixInverse(Vi, logdet, rank, method_try)){
-                    LOGGER << "Still can't be inverted. Try --reml-alg-inv 2 " << endl;
-                    ret = false;  
-                }
-            }else if(_reml_diagV_adj == 2){
-                LOGGER << "Switching to the \"bending\" approach to invert V. This method hasn't been tested extensively. The results might not be reliable!" << endl;
-                bend_V(Vi);
-            }else{
-                LOGGER.e(0, "the variance-covariance matrix V is not invertible.\nWe may try --reml-alg-inv 1 to add a small constant value to the diagonals or --reml-alg-inv 2 to bend the matrix V.");
-                ret = false;
-            }
-                
-        }
-            //if(method != method_try){
-        return ret;
-
-
-/*
-        if (!comput_inverse_logdet_LDLT_mkl(Vi, logdet)) {
-            LOGGER<<"Warning: the variance-covaraince matrix V is non-positive definite." << endl;
-            if(_reml_diagV_adj == 1){
-                LOGGER<<"Warning: the variance-covaraince matrix is invertible. A small positive value is added to the diagonals. The results might not be reliable!"<<endl;
-                double d_buf = Vi.diagonal().mean() * _reml_diag_mul;
-                for(j = 0; j < _n ; j++) Vi(j,j) += d_buf;
-                if(!comput_inverse_logdet_LDLT_mkl(Vi, logdet)){
-                    LOGGER << "Still can't be inverted. Try --reml-alg-inv 2 " << endl;
-                    return false;  
-                }
-            }else if(_reml_diagV_adj == 2){
-                LOGGER<<"Warning: the variance-covaraince matrix V is non-positive definite." << endl;
-                LOGGER << "Switching to the \"bending\" approach to invert V. This method hasn't been tested extensively. The results might not be reliable!" << endl;
-                bend_V(Vi);
-            }else{
-                LOGGER<<"Warning: the variance-covaraince matrix V is non-positive definite." << endl;
-                LOGGER << "Try --reml-alg-inv 1 for diagonal addition value or --reml-alg-inv 2 for bending Vi" << endl;
-                return false;
-            }
-                
-        }
-        */
-
-/*
-        if (_V_inv_mtd == 0) {
-            if (!comput_inverse_logdet_LDLT_mkl(Vi, logdet)) {
-                if(_reml_force_inv) {
-                    LOGGER<<"Warning: the variance-covaraince matrix V is non-positive definite." << endl;
-                    _V_inv_mtd = 1;
-                    LOGGER << "\nSwitching to the \"bending\" approach to invert V. This method hasn't been tested extensively. The results might not be reliable!" << endl;
-                }else {
-                    if(_reml_no_converge){
-                        LOGGER<<"Warning: the variance-covaraince matrix is invertible. A small positive value is added to the diagonals. The results might not be reliable!"<<endl;
-                        double d_buf = Vi.diagonal().mean() * 0.01;
-                        for(j = 0; j < _n ; j++) Vi(j,j) += d_buf;
-                        if(!comput_inverse_logdet_LDLT_mkl(Vi, logdet)) return false;  
-                    } 
-                    else LOGGER.e(0, "the variance-covariance matrix V is not positive definite.");
-                }
-            }
-        }
-        if (_V_inv_mtd == 1) bend_V(Vi);
-        */
-       /*if (_V_inv_mtd == 2) {
-            if(!_reml_force_converge){
-                LOGGER << "Switching from Cholesky to LU decomposition approach. The results might not be reliable!" << endl;
-                if (!comput_inverse_logdet_LU_mkl(Vi, logdet)){
-                    if(_reml_no_converge){
-                        LOGGER<<"Warning: the variance-covaraince matrix is invertible. A small positive value is added to the diagonals. The results might not be reliable!"<<endl;
-                        double d_buf = Vi.diagonal().mean() * 0.01;
-                        for(j = 0; j < _n ; j++) Vi(j,j) += d_buf;
-                        if(!comput_inverse_logdet_LDLT_mkl(Vi, logdet)) return false;  
-                    } 
-                    else LOGGER.e(0, "the variance-covariance matrix V is not invertible using LU decomposition.");
-                }
-            }
-            else{
-                LOGGER<<"Warning: the variance-covaraince matrix is invertible. A small positive value is added to the diagonals. The results might not be reliable!"<<endl;
-                double d_buf = Vi.diagonal().mean() * 0.01;
-                for(j = 0; j < _n ; j++) Vi(j,j) += d_buf;
-                comput_inverse_logdet_LU_mkl(Vi, logdet);
-            }
-        }*/
-    }
-
-    return true;
-}
-
-
-void gcta::bend_V(eigenMatrix &Vi)
-{
-    SelfAdjointEigenSolver<eigenMatrix> eigensolver(Vi);
-    eigenVector eval = eigensolver.eigenvalues();
-    REMLBending::bendEigenvalues(eval, _reml_diag_mul);
-    eval.array() = 1.0 / eval.array();
-    Vi = eigensolver.eigenvectors() * eigenDiagMat(eval) * eigensolver.eigenvectors().transpose();
+    const REMLInversion::Policy policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
+    return REMLInversion::invertV(_A, _r_indx, _n, prev_varcmp, policy, Vi, logdet);
 }
 
 
@@ -1511,14 +1375,8 @@ bool gcta::inverse_H(eigenMatrix &H)
 
 double gcta::calcu_P(eigenMatrix &Vi, eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &P)
 {
-    Vi_X = Vi*_X;
-    Xt_Vi_X_i = _X.transpose() * Vi_X;
-    double logdet_Xt_Vi_X = 0.0;
-    int rank = 0; 
-    INVmethod method = (_reml_inv_mtd == 0) ? INV_LLT : static_cast<INVmethod>(_reml_inv_mtd);
-    if(!SquareMatrixInverse(Xt_Vi_X_i, logdet_Xt_Vi_X, rank, method)) LOGGER.e(0, "\n  the X^t * V^-1 * X matrix is not invertible. Please check the covariate(s) and/or the environmental factor(s).");
-    P = Vi - Vi_X * Xt_Vi_X_i * Vi_X.transpose();
-    return logdet_Xt_Vi_X;
+    const REMLInversion::Policy policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
+    return REMLInversion::invertP(Vi, _X, policy, Vi_X, Xt_Vi_X_i, P);
 }
 
 // input P, calculate PA and Hi
