@@ -40,6 +40,12 @@ struct AlleleMismatch {
     std::string RefA;
 };
 
+struct AlleleFilterResult {
+    std::vector<Row> rows;
+    std::vector<std::string> acceptedNames;
+    std::vector<AlleleMismatch> mismatches;
+};
+
 struct FrequencyMismatch {
     std::string SNP;
     std::string summary_A1;
@@ -68,6 +74,11 @@ struct Statistics {
 
 ParseResult parse(std::istream &input, const std::map<std::string, int> &genotypeNameMap,
                   bool GC);
+
+AlleleFilterResult filterAlleles(
+    const std::vector<Row> &input, const std::map<std::string, int> &genotypeNameMap,
+    const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
+    const std::vector<std::string> &allele2);
 
 FrequencyMatchResult matchFrequencies(
     const std::vector<Row> &rows, const std::vector<int> &include,

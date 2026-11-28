@@ -58,6 +58,23 @@ AssociationSummary::ParseResult AssociationSummary::parse(
     return result;
 }
 
+AssociationSummary::AlleleFilterResult AssociationSummary::filterAlleles(
+    const std::vector<Row> &input, const std::map<std::string, int> &genotypeNameMap,
+    const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
+    const std::vector<std::string> &allele2) {
+    AlleleFilterResult result;
+    for (const Row &row : input) {
+        const int i = genotypeNameMap.find(row.SNP)->second;
+        if (row.A1 != allele1[i] && row.A1 != allele2[i]) {
+            result.mismatches.push_back(AlleleMismatch{snpNames[i], allele1[i], allele2[i], row.A1});
+            continue;
+        }
+        result.acceptedNames.push_back(row.SNP);
+        result.rows.push_back(row);
+    }
+    return result;
+}
+
 AssociationSummary::FrequencyMatchResult AssociationSummary::matchFrequencies(
     const std::vector<Row> &rows, const std::vector<int> &include,
     const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,

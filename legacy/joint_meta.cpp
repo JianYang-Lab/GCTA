@@ -28,13 +28,11 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
     ifstream Meta(metafile.c_str());
     if (!Meta) LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
 
-    int i = 0;
     string str_buf;
 
     vector<string> snplist, vs_buf;
     vector<AssociationSummary::Row> rows;
     vector<AssociationSummary::AlleleMismatch> allele_mismatches;
-    map<string, int>::iterator iter;
     getline(Meta, str_buf); // the header line
     if (StrFunc::split_string(str_buf, vs_buf) < 7) LOGGER.e(0, "format error in the input file [" + metafile + "].");
     _jma_Vp = 0.0;
@@ -44,17 +42,11 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
     const int count = parsed.count;
     const vector<double> &Vp_v_buf = parsed.Vp;
     const vector<double> &GC_v_buf = parsed.GC;
-    for (const AssociationSummary::Row &row : parsed.rows) {
-        iter = _snp_name_map.find(row.SNP);
-        i = iter->second;
-        if (row.A1 != _allele1[i] && row.A1 != _allele2[i]) {
-            allele_mismatches.push_back(AssociationSummary::AlleleMismatch{
-                _snp_name[i], _allele1[i], _allele2[i], row.A1});
-            continue;
-        }
-        snplist.push_back(row.SNP);
-        rows.push_back(row);
-    }
+    AssociationSummary::AlleleFilterResult allele_filter =
+        AssociationSummary::filterAlleles(parsed.rows, _snp_name_map, _snp_name, _allele1, _allele2);
+    rows = std::move(allele_filter.rows);
+    snplist = std::move(allele_filter.acceptedNames);
+    allele_mismatches = std::move(allele_filter.mismatches);
     LOGGER << "GWAS summary statistics of " << count << " SNPs read from [" + metafile + "]." << endl;
     _jma_Vp = CommFunc::median(Vp_v_buf);
     LOGGER << "Phenotypic variance estimated from summary statistics of all " << count << " SNPs: " << _jma_Vp << " (variance of logit for case-control studies)." << endl;

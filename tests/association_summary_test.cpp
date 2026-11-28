@@ -318,6 +318,71 @@ bool testFrequencyMatchingRejectsThresholdEquality() {
               "threshold rejection fields or mutations differ");
 }
 
+bool testAlleleFiltering() {
+    const std::vector<AssociationSummary::Row> rows{
+        {"rsB", "C", "A", 0.20, 0.21, 0.07, 0.03, 2000.0},
+        {"rsC", "A", "C", 0.40, 0.31, 0.08, 0.04, 3000.0},
+        {"rsA", "A", "C", 0.10, 0.41, 0.09, 0.05, 4000.0},
+        {"rsC", "T", "G", 0.35, 0.51, 0.10, 0.06, 5000.0},
+        {"rsB", "G", "A", 0.25, 0.61, 0.11, 0.07, 6000.0},
+        {"rsA", "C", "A", 0.15, 0.71, 0.12, 0.08, 7000.0},
+        {"rsC", "G", "T", 0.45, 0.81, 0.13, 0.09, 8000.0},
+        {"rsB", "A", "G", 0.30, 0.91, 0.14, 0.10, 9000.0},
+        {"rsA", "G", "T", 0.50, 1.01, 0.15, 0.11, 10000.0},
+    };
+    const std::map<std::string, int> genotypeNameMap{{"rsA", 2}, {"rsB", 9}, {"rsC", 5}};
+    std::vector<std::string> snpNames(10);
+    std::vector<std::string> allele1(10);
+    std::vector<std::string> allele2(10);
+    snpNames[2] = "rsA";
+    allele1[2] = "A";
+    allele2[2] = "C";
+    snpNames[5] = "rsC";
+    allele1[5] = "G";
+    allele2[5] = "T";
+    snpNames[9] = "rsB";
+    allele1[9] = "A";
+    allele2[9] = "G";
+
+    const AssociationSummary::AlleleFilterResult result = AssociationSummary::filterAlleles(
+        rows, genotypeNameMap, snpNames, allele1, allele2);
+
+    const std::vector<std::string> expectedNames{"rsA", "rsC", "rsB", "rsA", "rsC", "rsB"};
+    if (!check(result.acceptedNames == expectedNames,
+               "accepted names did not follow input order or lost duplicates") ||
+        !check(result.rows.size() == expectedNames.size(),
+               "accepted row count differs from accepted name count")) return false;
+
+    for (std::size_t i = 0; i < expectedNames.size(); ++i) {
+        const AssociationSummary::Row &source = rows[i + 2];
+        const AssociationSummary::Row &accepted = result.rows[i];
+        if (!check(accepted.SNP == source.SNP && accepted.A1 == source.A1 &&
+                       accepted.A2 == source.A2 && accepted.freq == source.freq &&
+                       accepted.beta == source.beta && accepted.se == source.se &&
+                       accepted.p == source.p && accepted.N == source.N,
+                   "accepted row did not preserve the full source row")) return false;
+    }
+
+    if (!check(result.mismatches.size() == 3, "allele mismatch count differs")) return false;
+    const AssociationSummary::AlleleMismatch &first = result.mismatches[0];
+    const AssociationSummary::AlleleMismatch &second = result.mismatches[1];
+    const AssociationSummary::AlleleMismatch &third = result.mismatches[2];
+    return check(first.SNP == "rsB" && first.A1 == "A" && first.A2 == "G" && first.RefA == "C",
+                 "first mismatch record or input order differs") &&
+        check(second.SNP == "rsC" && second.A1 == "G" && second.A2 == "T" && second.RefA == "A",
+              "second mismatch record or input order differs") &&
+        check(third.SNP == "rsA" && third.A1 == "A" && third.A2 == "C" && third.RefA == "G",
+              "third mismatch record or input order differs");
+}
+
+bool testAlleleFilteringEmptyInput() {
+    const AssociationSummary::AlleleFilterResult result =
+        AssociationSummary::filterAlleles({}, {}, {}, {}, {});
+    return check(result.rows.empty() && result.acceptedNames.empty() &&
+                     result.mismatches.empty(),
+                 "empty allele filtering input produced records");
+}
+
 bool testAlleleMismatchWriter() {
     std::ostringstream emptyOutput;
     AssociationSummary::writeAlleleMismatches(emptyOutput, {});
@@ -370,6 +435,8 @@ int main() {
         testFrequencyMatching() &&
         testFrequencyMatchingUsesFirstDuplicateRow() &&
         testFrequencyMatchingRejectsThresholdEquality() &&
+        testAlleleFiltering() &&
+        testAlleleFilteringEmptyInput() &&
         testAlleleMismatchWriter() &&
         testFrequencyMismatchWriter();
     if (!passed) return 1;
