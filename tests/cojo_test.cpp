@@ -1381,6 +1381,40 @@ bool testSelectStepwise() {
     }
 
     {
+        // The fourth entry grows the selection from four to five SNPs, reaching the
+        // periodic progress branch (5 % 5 == 0 with prev_num == 4).
+        COJO::Vector<Scalar> chisq(6), pvalues(6);
+        chisq << 9.0, 8.0, 7.0, 6.0, 5.0, 4.0;
+        pvalues = COJO::Vector<Scalar>::Constant(6, Scalar(0.0001));
+        StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 6, 0.001, 1, 100);
+        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
+            if(selected.size() >= 5) return false;
+            selected.push_back(remaining.front());
+            remaining.erase(remaining.begin());
+            return true;
+        };
+        const COJO::StepwiseState<Scalar> state = fixture.state();
+        COJO::selectStepwise(state);
+        if(!check(fixture.events == std::vector<int>{1, 1, 1, 1, 1},
+                  "COJO stepwise five-SNP progress callback order differs") ||
+           !check(fixture.entrySelected == std::vector<std::vector<int>>{
+                      {0}, {0, 1}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}} &&
+                  fixture.entryRemaining == std::vector<std::vector<int>>{
+                      {1, 2, 3, 4, 5}, {2, 3, 4, 5}, {3, 4, 5}, {4, 5}, {5}},
+                  "COJO stepwise five-SNP progress entry inputs differ") ||
+           !check(fixture.backwardSelected.empty(),
+                  "COJO stepwise five-SNP progress made a backward call") ||
+           !check(fixture.selected == std::vector<int>{0, 1, 2, 3, 4} &&
+                  fixture.remaining == std::vector<int>{5},
+                  "COJO stepwise five-SNP progress selection differs") ||
+           !check(state.algorithm == 1 && fixture.aliases,
+                  "COJO stepwise five-SNP progress changed algorithm or aliases")) return false;
+        if(!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(14.0) &&
+                  fixture.standardErrors[0] == Scalar(24.0) && fixture.pvalues[0] == Scalar(34.0),
+                  "COJO stepwise five-SNP progress outputs differ")) return false;
+    }
+
+    {
         COJO::Vector<Scalar> chisq(5), pvalues(5);
         chisq << 9.0, 8.0, 7.0, 6.0, 5.0;
         pvalues = COJO::Vector<Scalar>::Constant(5, Scalar(0.0001));
