@@ -1,29 +1,10 @@
 #include "analysis/GRMAlignment.h"
 
 #include "infra/Logger.h"
+#include "infra/utils.hpp"
 
-#include <map>
 #include <string>
-#include <utility>
 #include <vector>
-
-namespace {
-
-std::vector<int> matchIds(const std::vector<std::string> &common,
-                          const std::vector<std::string> &source) {
-    std::map<std::string, int> positions;
-    for(int i = 0; i < static_cast<int>(source.size()); i++) positions.insert({source[i], i});
-
-    std::vector<int> matches;
-    matches.reserve(common.size());
-    for(const auto &id : common) {
-        const auto found = positions.find(id);
-        matches.push_back(found == positions.end() ? -9 : found->second);
-    }
-    return matches;
-}
-
-}
 
 std::vector<DenseGRM::MatrixData> GRMAlignment::write(
     const std::vector<Source> &sources,
@@ -44,7 +25,8 @@ std::vector<DenseGRM::MatrixData> GRMAlignment::write(
     std::vector<DenseGRM::MatrixData> aligned;
     aligned.reserve(sources.size());
     for(const auto &source : sources) {
-        const std::vector<int> indices = matchIds(commonIds, source.ids);
+        std::vector<int> indices;
+        match_legacy_ids(commonIds, source.ids, indices);
         const int count = commonIds.size();
         DenseGRM::MatrixData current;
         current.matrix = Eigen::MatrixXd::Zero(count, count);

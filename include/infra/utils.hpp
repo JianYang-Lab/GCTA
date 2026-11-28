@@ -78,6 +78,21 @@ inline int split_legacy_string(const std::string &str, std::vector<std::string> 
     return fields.size();
 }
 
+// Inline so libraries that do not link utils can still map legacy id lists.
+inline void match_legacy_ids(const std::vector<std::string> &first,
+                             const std::vector<std::string> &second,
+                             std::vector<int> &matches) {
+    matches.clear();
+
+    std::map<std::string, int> positions;
+    for(int i = 0; i < second.size(); i++) positions.insert(std::pair<std::string, int>(second[i], i));
+
+    for(int i = 0; i < first.size(); i++) {
+        const auto found = positions.find(first[i]);
+        matches.push_back(found == positions.end() ? -9 : found->second);
+    }
+}
+
 template <typename T>
 bool hasVectorDuplicate(const std::vector<T> &v){
     std::vector<T> t = v;

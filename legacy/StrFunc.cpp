@@ -136,16 +136,7 @@ void StrFunc::rewind_if(std::istream &in_file)
 
 void StrFunc::match(const vector<string> &VecA, const vector<string> &VecB, vector<int> &VecC)
 {
-    int i=0;
-    map<string, int> id_map;
-    map<string, int>::iterator iter;
-    VecC.clear();
-    for(i=0; i<VecB.size(); i++) id_map.insert(pair<string,int>(VecB[i], i));
-    for(i=0; i<VecA.size(); i++){
-        iter=id_map.find(VecA[i]);
-        if(iter==id_map.end()) VecC.push_back(-9);
-        else VecC.push_back(iter->second);
-    }
+    match_legacy_ids(VecA, VecB, VecC);
 }
 
 // This function compare two string ignore the case

@@ -82,6 +82,20 @@ int main(){
         return fail("legacy string splitting cleared fields for empty input");
     }
 
+    std::vector<int> matches{7, 8};
+    match_legacy_ids({"b", "a", "missing", "c"}, {"a", "b", "c"}, matches);
+    if(matches != std::vector<int>({1, 0, -9, 2})) return fail("legacy id matching failed");
+    match_legacy_ids({"b", "a"}, {"a", "b", "a"}, matches);
+    if(matches != std::vector<int>({1, 0})) return fail("legacy id matching did not keep the first duplicate");
+    match_legacy_ids({"a", "a", "b"}, {"a", "b"}, matches);
+    if(matches != std::vector<int>({0, 0, 1})) return fail("legacy id matching did not repeat duplicate mappings");
+    matches = {7, 8};
+    match_legacy_ids({}, {"a"}, matches);
+    if(!matches.empty()) return fail("legacy id matching did not clear the output");
+    matches = {7, 8};
+    match_legacy_ids({"a", "b"}, {}, matches);
+    if(matches != std::vector<int>({-9, -9})) return fail("legacy id matching accepted an empty second list");
+
     std::map<std::string, int> id_map{{"a", 30}, {"b", 40}, {"c", 10}, {"d", 20}};
     std::vector<int> keep{9};
     keep_id_map({"a", "c"}, id_map, keep);
