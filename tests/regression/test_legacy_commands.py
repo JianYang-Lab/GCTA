@@ -2875,6 +2875,58 @@ def expected_mlma(markers, phenotypes, covariates, indices):
     return expected
 
 
+def expected_subtracted_mlma(markers, phenotypes, indices, full_grm, subset_grm):
+    sample_count = len(phenotypes)
+    full_values = read_floats(path_with(full_grm, ".grm.bin"))
+    full_counts = read_floats(path_with(full_grm, ".grm.N.bin"))
+    subset_values = read_floats(path_with(subset_grm, ".grm.bin"))
+    subset_counts = read_floats(path_with(subset_grm, ".grm.N.bin"))
+    triangle_size = sample_count * (sample_count + 1) // 2
+    assert len(full_values) == len(full_counts) == triangle_size
+    assert len(subset_values) == len(subset_counts) == triangle_size
+
+    variance = [[0.0] * sample_count for _ in range(sample_count)]
+    for row in range(sample_count):
+        for column in range(row + 1):
+            index = row * (row + 1) // 2 + column
+            count_difference = subset_counts[index] - full_counts[index]
+            assert count_difference < 0.0
+            relationship = (
+                subset_values[index] * subset_counts[index] - full_values[index] * full_counts[index]
+            ) / count_difference
+            value = 0.25 * relationship + (0.75 if row == column else 0.0)
+            variance[row][column] = variance[column][row] = value
+
+    inverse_variance = invert_matrix(variance)
+    inverse_variance_intercept = [sum(row) for row in inverse_variance]
+    intercept = (
+        sum(value * phenotype for value, phenotype in zip(inverse_variance_intercept, phenotypes))
+        / sum(inverse_variance_intercept)
+    )
+    adjusted_phenotypes = [phenotype - intercept for phenotype in phenotypes]
+
+    expected = {}
+    for index in indices:
+        marker = markers[index]
+        observed = [value for value in marker if value is not None]
+        mu = sum(observed) / len(observed)
+        genotypes = [0.0 if value is None else value - mu for value in marker]
+        inverse_variance_genotypes = [
+            sum(value * genotype for value, genotype in zip(row, genotypes))
+            for row in inverse_variance
+        ]
+        precision = sum(
+            genotype * value for genotype, value in zip(genotypes, inverse_variance_genotypes)
+        )
+        beta = sum(
+            phenotype * value for phenotype, value in zip(adjusted_phenotypes, inverse_variance_genotypes)
+        ) / precision
+        se = math.sqrt(1.0 / precision)
+        frequency = sum(observed) / (2.0 * len(observed))
+        expected[index] = (frequency, beta, se, normal_pvalue(beta / se))
+    return expected
+
+
 def assert_mlma_output(output, chromosomes, indices, expected):
     rows = read_table(output.with_suffix(".mlma"))
     assert rows[0] == ["Chr", "SNP", "bp", "A1", "A2", "Freq", "b", "se", "p"]
@@ -2900,6 +2952,15 @@ def check_mlma_variants(gcta, work, grm, pheno):
     ]
     expected = expected_mlma(markers, phenotypes, [], indices)
     expected_covariate = expected_mlma(markers, phenotypes, covariates, indices)
+    extract = Path(work) / "even.snplist"
+    extract.write_text("".join(f"rs{index}\n" for index in range(0, len(markers), 2)), encoding="utf-8")
+    subset_grm = run_gcta(
+        gcta,
+        Path(work) / "subset",
+        "grm",
+        ["--bfile", prefix, "--extract", extract, "--make-grm-v1"],
+    )
+    expected_subtracted = expected_subtracted_mlma(markers, phenotypes, indices, grm, subset_grm)
     grm_list = Path(work) / "grms.txt"
     grm_list.write_text(f"{grm.resolve()}\n{grm.resolve()}\n", encoding="utf-8")
     variants = (
@@ -2913,6 +2974,11 @@ def check_mlma_variants(gcta, work, grm, pheno):
             expected_covariate,
         ),
         ("multi-grm", ["--mgrm-bin", grm_list, "--reml-fixed-var", 0, 0, 1], expected),
+        (
+            "subtract",
+            ["--grm", grm, "--mlma-subtract-grm", subset_grm, "--reml-fixed-var", 0.25, 0.75],
+            expected_subtracted,
+        ),
     )
     outputs = {}
     for name, options, reference in variants:
@@ -2928,6 +2994,16 @@ def check_mlma_variants(gcta, work, grm, pheno):
             assert_mlma_output(output, chromosomes, indices, reference)
             outputs[(name, threads)] = output
         compare_suffixes(outputs[(name, 1)], outputs[(name, 4)], (".mlma",))
+    assert path_with(outputs[("subtract", 1)], ".mlma").read_bytes() == path_with(
+        outputs[("subtract", 4)], ".mlma"
+    ).read_bytes()
+    fixed_rows = read_table(path_with(outputs[("fixed", 1)], ".mlma"))
+    subtract_rows = read_table(path_with(outputs[("subtract", 1)], ".mlma"))
+    assert any(
+        not math.isclose(float(subtract_row[column]), float(fixed_row[column]), rel_tol=3e-5, abs_tol=2e-6)
+        for fixed_row, subtract_row in zip(fixed_rows[1:], subtract_rows[1:])
+        for column in (6, 7, 8)
+    )
     compare_suffixes(outputs[("fixed", 1)], outputs[("multi-grm", 1)], (".mlma",))
 
     error_work = Path(work) / "errors"
