@@ -10,6 +10,25 @@
 #include <string>
 #include <vector>
 
+int PCAdjust::windowEnd(int start, const std::vector<int> &remain,
+                        const std::vector<int> &chromosomes, const std::vector<int> &positions,
+                        int windowSize) {
+    int m = remain.size();
+    if(start < 0 || start >= m) return m - 1;
+    int snp_index = start, snp_test_start = remain[start], snp_test_end = 0;
+
+    while(1) {
+        snp_index++;
+        if(snp_index>=m) break;
+        snp_test_end = remain[snp_index];
+        if(chromosomes[snp_test_end] == chromosomes[snp_test_start] && abs(positions[snp_test_end] - positions[snp_test_start]) < windowSize) {
+            continue;
+        }
+        else break;
+    }
+    return --snp_index;
+}
+
 void PCAdjust::restrictEffects(const std::map<std::string, int> &metaSnpNameMap,
                                const std::vector<std::string> &snpNames,
                                const std::vector<int> &remain, Eigen::MatrixXd &freq,

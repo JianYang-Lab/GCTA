@@ -163,8 +163,38 @@ bool testEstimatePcEffect() {
               "PC-adjust effect estimation modified an input other than bzx");
 }
 
+bool testWindowEnd() {
+    const std::vector<int> remain{0, 1, 2};
+    const std::vector<int> chromosomes{1, 1, 1};
+    const std::vector<int> positions{100, 200, 300};
+    if(!check(PCAdjust::windowEnd(-1, remain, chromosomes, positions, 1000) == 2,
+              "PC-adjust negative window start did not return the final SNP") ||
+       !check(PCAdjust::windowEnd(3, remain, chromosomes, positions, 1000) == 2,
+              "PC-adjust too-large window start did not return the final SNP")) return false;
+
+    const std::vector<int> singleton{0};
+    if(!check(PCAdjust::windowEnd(0, singleton, chromosomes, positions, 1000) == 0,
+              "PC-adjust singleton window end differs")) return false;
+
+    const std::vector<int> contiguousPositions{100, 200, 300, 400};
+    const std::vector<int> contiguousRemain{0, 1, 2, 3};
+    const std::vector<int> contiguousChromosomes{1, 1, 1, 1};
+    if(!check(PCAdjust::windowEnd(0, contiguousRemain, contiguousChromosomes, contiguousPositions, 150) == 1,
+              "PC-adjust contiguous same-chromosome window end differs") ||
+       !check(PCAdjust::windowEnd(0, remain, chromosomes, positions, 100) == 0,
+              "PC-adjust window included a SNP at exactly the window size")) return false;
+
+    const std::vector<int> chromosomeBreak{1, 2};
+    const std::vector<int> chromosomeBreakRemain{0, 1};
+    if(!check(PCAdjust::windowEnd(0, chromosomeBreakRemain, chromosomeBreak, positions, 1000) == 0,
+              "PC-adjust window crossed a chromosome boundary")) return false;
+
+    return check(PCAdjust::windowEnd(0, remain, chromosomes, positions, 1000) == 2,
+                 "PC-adjust window did not stop at the end of data");
+}
+
 }
 
 int main() {
-    return testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() ? 0 : 1;
+    return testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() ? 0 : 1;
 }

@@ -188,26 +188,6 @@ vector<string> update_snp_freq(vector<string> meta_snp_name, vector<int> meta_sn
     return(afsnps);
 }
 
-void init_ld_snp_index(int snp_start, int &snp_end, vector<int> snp_remain, vector<int> snp_chr, vector<int> snp_bp, int wind_size) {
-    int m = snp_remain.size();
-    if(snp_start < 0 || snp_start >= m) {
-        snp_end = m - 1;
-        return;
-    }
-    int snp_index = snp_start, snp_test_start = snp_remain[snp_start], snp_test_end = 0;
-
-    while(1) {
-        snp_index++;
-        if(snp_index>=m) break;
-        snp_test_end = snp_remain[snp_index];
-        if(snp_chr[snp_test_end] == snp_chr[snp_test_start] && abs(snp_bp[snp_test_end] - snp_bp[snp_test_start]) < wind_size) {
-            continue;
-        }
-        else break;
-    }
-    snp_end = --snp_index;
-}
-
 double calcu_ztz_product_b(map<string,int> meta_snp_name_map, vector<string> snp_name, vector<int> snp_remain, 
                            eigenVector snp_delta, eigenVector ztz_vec, double ztz_target, 
                            int snp_target, int snp_wind_start, int snp_wind_end, vector<int> snp_chr, vector<int> snp_bp, 
@@ -248,9 +228,9 @@ void gcta::adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, 
     // Open the window
     int snp_start = -1, snp_end = -1, snp_buf1_start = -1, snp_buf1_end = -1, snp_buf2_start = -1, snp_buf2_end = -1; 
     snp_start = 0;
-    init_ld_snp_index(snp_start, snp_end, _include, _chr, _bp, wind_size);
+    snp_end = PCAdjust::windowEnd(snp_start, _include, _chr, _bp, wind_size);
     snp_buf2_start = snp_end + 1;
-    init_ld_snp_index(snp_buf2_start, snp_buf2_end, _include, _chr, _bp, wind_size);
+    snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, _include, _chr, _bp, wind_size);
     // adjust SNP effects
     eigenVector bxy_adj(ncovar);
     for(int i=0; i<ncovar; i++) bxy_adj(i) = bxy_hat(i)/_eigen_value[i];
@@ -348,9 +328,9 @@ bzx_hat.segment(snp_start, m_in) = bzx_delta;
         if(end_chr_flag1) {
             snp_buf1_start = snp_buf1_end = -1;
             snp_start = snp_end + 1;
-            init_ld_snp_index(snp_start, snp_end, _include, _chr, _bp, wind_size);
+            snp_end = PCAdjust::windowEnd(snp_start, _include, _chr, _bp, wind_size);
             snp_buf2_start = snp_end + 1;
-            init_ld_snp_index(snp_buf2_start, snp_buf2_end, _include, _chr, _bp, wind_size);
+            snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, _include, _chr, _bp, wind_size);
         } else if(end_chr_flag2) {
             snp_buf1_start = snp_start; snp_buf1_end = snp_end;
             snp_start = snp_buf2_start; snp_end = snp_buf2_end;
@@ -359,7 +339,7 @@ bzx_hat.segment(snp_start, m_in) = bzx_delta;
             snp_buf1_start = snp_start; snp_buf1_end = snp_end;
             snp_start = snp_buf2_start; snp_end = snp_buf2_end;
             snp_buf2_start = snp_end + 1;
-            init_ld_snp_index(snp_buf2_start, snp_buf2_end, _include, _chr, _bp, wind_size);
+            snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, _include, _chr, _bp, wind_size);
         }
     }
 }

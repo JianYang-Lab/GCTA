@@ -8,6 +8,8 @@
 #include <vector>
 
 namespace PCAdjust {
+    int windowEnd(int start, const std::vector<int> &remain, const std::vector<int> &chromosomes,
+                  const std::vector<int> &positions, int windowSize);
     void restrictEffects(const std::map<std::string, int> &metaSnpNameMap,
                          const std::vector<std::string> &snpNames, const std::vector<int> &remain,
                          Eigen::MatrixXd &freq, Eigen::MatrixXd &beta, Eigen::MatrixXd &se,
