@@ -3679,14 +3679,28 @@ def check_mlma_variants(gcta, work, grm, pheno):
     exclude = Path(work) / "monomorphic.txt"
     exclude.parent.mkdir(parents=True, exist_ok=True)
     exclude.write_text("rs0\nrs200\n", encoding="utf-8")
-    phenotypes = [float(line.split()[2]) for line in pheno.read_text(encoding="utf-8").splitlines()]
+    pheno_rows = [line.split() for line in pheno.read_text(encoding="utf-8").splitlines()]
+    phenotypes = [float(fields[2]) for fields in pheno_rows]
     qcovar = pheno.with_suffix(".qcovar")
     covariates = [
         tuple(float(value) for value in line.split()[2:4])
         for line in qcovar.read_text(encoding="utf-8").splitlines()
     ]
+    covar = pheno.with_suffix(".covar")
+    covar_levels = ["A" if sample % 3 else "B" for sample in range(len(pheno_rows))]
+    covar.write_text(
+        "".join(
+            f"{fields[0]}\t{fields[1]}\t{level}\n"
+            for fields, level in zip(pheno_rows, covar_levels)
+        ),
+        encoding="utf-8",
+    )
+    # coeff_mat stable-sorts level labels, so A is the dropped reference level
+    # and B contributes the single dummy column.
+    discrete = [(float(level == "B"),) for level in covar_levels]
     expected = expected_mlma(markers, phenotypes, [], indices)
     expected_covariate = expected_mlma(markers, phenotypes, covariates, indices)
+    expected_discrete = expected_mlma(markers, phenotypes, discrete, indices)
     extract = Path(work) / "even.snplist"
     extract.write_text("".join(f"rs{index}\n" for index in range(0, len(markers), 2)), encoding="utf-8")
     subset_grm = run_gcta(
@@ -3707,6 +3721,14 @@ def check_mlma_variants(gcta, work, grm, pheno):
                 "--reml-fixed-var", 0, 1,
             ],
             expected_covariate,
+        ),
+        (
+            "discrete_covar",
+            [
+                "--grm", grm, "--covar", covar, "--mlma-no-preadj-covar",
+                "--reml-fixed-var", 0, 1,
+            ],
+            expected_discrete,
         ),
         ("multi-grm", ["--mgrm-bin", grm_list, "--reml-fixed-var", 0, 0, 1], expected),
         (
@@ -3729,9 +3751,10 @@ def check_mlma_variants(gcta, work, grm, pheno):
             assert_mlma_output(output, chromosomes, indices, reference)
             outputs[(name, threads)] = output
         compare_suffixes(outputs[(name, 1)], outputs[(name, 4)], (".mlma",))
-    assert path_with(outputs[("subtract", 1)], ".mlma").read_bytes() == path_with(
-        outputs[("subtract", 4)], ".mlma"
-    ).read_bytes()
+    for name in ("subtract", "discrete_covar"):
+        assert path_with(outputs[(name, 1)], ".mlma").read_bytes() == path_with(
+            outputs[(name, 4)], ".mlma"
+        ).read_bytes()
     fixed_rows = read_table(path_with(outputs[("fixed", 1)], ".mlma"))
     subtract_rows = read_table(path_with(outputs[("subtract", 1)], ".mlma"))
     assert any(
