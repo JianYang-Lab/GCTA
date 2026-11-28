@@ -141,11 +141,7 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
         }
         else{
             StrFunc::match(uni_id, grm_id, kp);
-            (_A[0]).resize(_n, _n);
-            #pragma omp parallel for private(j)
-            for(i=0; i<_n; i++){
-                for(j=0; j<=i; j++) (_A[0])(j,i)=(_A[0])(i,j)=_grm_mkl[kp[i]*_n+kp[j]];
-            }
+            _A[0] = MLMA::copyFlatGrm<eigenMatrix::Scalar>(_grm_mkl, _n, kp);
             delete[] _grm_mkl;
         }
     }
