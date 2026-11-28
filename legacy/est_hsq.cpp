@@ -1009,6 +1009,26 @@ double gcta::lgL_reduce_mdl(bool no_constrain) {
 
 double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &Hi, eigenVector &Py, eigenVector &varcmp, bool prior_var_flag, bool no_constrain, bool reml_bivar_fix_rg)
 {
+    if (!_bivar_reml && !_within_family && !reml_bivar_fix_rg) {
+        using Scalar = eigenMatrix::Scalar;
+        const REMLOptimizer::UnivariateInput<Scalar> input{
+            _A, _r_indx, _X, _y, _var_name, _y_Ssq, prior_var_flag, no_constrain};
+        REMLOptimizer::UnivariateOptions options;
+        options.method = _reml_mtd;
+        options.maxIterations = _reml_max_iter;
+        options.fixedVariance = _reml_fixed_var;
+        options.forceConverge = _reml_force_converge;
+        options.noConverge = _reml_no_converge;
+        options.allowConstrainedRun = _reml_allow_constrain_run;
+        options.informationNotInvertible = _reml_AI_not_invertible;
+        options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
+        const REMLOptimizer::UnivariateResult result = REMLOptimizer::runUnivariate(
+            input, options, _Vi, _P, Vi_X, Xt_Vi_X_i, Hi, Py, varcmp);
+        _reml_mtd = result.method;
+        _reml_AI_not_invertible = result.informationNotInvertible;
+        return result.logLikelihood;
+    }
+
     /*if(reml_bivar_fix_rg){
         if(no_constrain){
             no_constrain=false;
