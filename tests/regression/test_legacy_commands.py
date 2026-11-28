@@ -3775,6 +3775,33 @@ def check_mlma_variants(gcta, work, grm, pheno):
     expect_error(
         gcta,
         error_work,
+        "loco_missing_phenotype",
+        ["--bfile", prefix.resolve(), "--mlma-loco", "--out", (error_work / "loco_missing_phenotype").resolve()],
+    )
+    loco_console = (error_work / "loco_missing_phenotype.console").read_text(encoding="utf-8")
+    assert "Error: no file name in --pheno." in loco_console
+    assert not path_with(error_work / "loco_missing_phenotype", ".loco.mlma").exists()
+
+    disjoint_pheno = error_work / "disjoint.phen"
+    disjoint_pheno.write_text(
+        "".join(f"F9\t{fields[1]}\t{fields[2]}\t{fields[3]}\n" for fields in pheno_rows),
+        encoding="utf-8",
+    )
+    expect_error(
+        gcta,
+        error_work,
+        "disjoint_phenotype",
+        [
+            "--bfile", prefix.resolve(), "--pheno", disjoint_pheno.resolve(), "--mlma",
+            "--out", (error_work / "disjoint_phenotype").resolve(),
+        ],
+    )
+    disjoint_console = (error_work / "disjoint_phenotype.console").read_text(encoding="utf-8")
+    assert "Error: no individual is in common among the input files." in disjoint_console
+    assert not path_with(error_work / "disjoint_phenotype", ".mlma").exists()
+    expect_error(
+        gcta,
+        error_work,
         "subtract_mgrm",
         [
             "--bfile", prefix.resolve(), "--mgrm-bin", grm_list.resolve(), "--mlma-subtract-grm", grm.resolve(),

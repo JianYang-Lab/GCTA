@@ -429,7 +429,7 @@
       "legacy_flags": ["--reml-no-constrain", "--reml-wfam", "--mlma"],
       "script": "test_legacy_commands.py",
       "scenario": "reml-variants",
-      "invocation": "scenario_reml_variants invokes both REML variants and check_mlma_variants invokes --mlma at 1 and 4 threads, including --mlma-subtract-grm with an even-SNP GRM, fixed variances 0.25 and 0.75, and an independent fixed-variance oracle",
+      "invocation": "scenario_reml_variants invokes both REML variants and check_mlma_variants invokes --mlma at 1 and 4 threads, including --mlma-subtract-grm with an even-SNP GRM, fixed variances 0.25 and 0.75, and an independent fixed-variance oracle, and asserts the missing-phenotype, --mlma-loco missing-phenotype and disjoint-ID diagnostics with no primary artifacts",
       "outputs": ["reml-no-constrain/threads_*/*.hsq", "reml-wfam/threads_*/*.hsq", "mlma/*/threads_*/*.mlma"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
