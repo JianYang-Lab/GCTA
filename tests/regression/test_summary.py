@@ -165,6 +165,50 @@ def make_fixture(work_dir):
     return prefix, meta, genes, statistics, markers
 
 
+def run_fastbat_mapping(gcta, work_dir, source_prefix, meta, threads):
+    prefix = Path(work_dir) / "input" / "family_mapping"
+    for suffix in ("bed", "bim", "fam"):
+        source = source_prefix.with_suffix(f".{suffix}")
+        prefix.with_suffix(f".{suffix}").write_bytes(source.read_bytes())
+    bim = prefix.with_suffix(".bim")
+    original = bim.read_text(encoding="utf-8")
+    assert original.count("1 rs2 0 1002 A G\n") == 1
+    bim.write_text(original.replace("1 rs2 0 1002 A G\n", "1 rs2 0 2002 A G\n"), encoding="utf-8")
+
+    genes = Path(work_dir) / "mapping_genes.txt"
+    genes.write_text(
+        "1 1001 2002 EXACT_END\n"
+        "1 1001 1500 BETWEEN_SNPS\n"
+        "1 1001 3000 CHR_END\n"
+        "4 1001 2002 NO_CHROMOSOME\n"
+        "1 2003 3000 AFTER_LAST\n"
+        "1 1001 1001 ONE_SNP\n"
+        "1 2002 1001 REVERSED\n",
+        encoding="utf-8",
+    )
+    output = run_gcta(
+        gcta,
+        work_dir,
+        "fastbat_mapping",
+        ["--bfile", prefix, "--fastBAT", meta, "--fastBAT-gene-list", genes, "--fastBAT-wind", "0"],
+        threads=threads,
+    )
+    result = Path(f"{output}.gene.fastbat")
+    rows = read_table(result)
+    assert rows[0] == [
+        "Gene", "Chr", "Start", "End", "No.SNPs", "SNP_start", "SNP_end",
+        "Chisq(Obs)", "Pvalue", "TopSNP.Pvalue", "TopSNP",
+    ]
+    assert [row[0] for row in rows[1:]] == ["EXACT_END", "CHR_END"]
+    assert [row[:7] for row in rows[1:]] == [
+        ["EXACT_END", "1", "1001", "2002", "2", "rs1", "rs2"],
+        ["CHR_END", "1", "1001", "3000", "2", "rs1", "rs2"],
+    ]
+    log_lines = Path(f"{output}.log").read_text(encoding="utf-8").splitlines()
+    assert log_lines.count("5 genes have been mapped to SNP data.") == 1
+    return result
+
+
 def run_scenario(gcta, work_dir, scenario, threads):
     prefix, meta, genes, statistics, markers = make_fixture(work_dir)
     if scenario == "cojo_joint":
@@ -237,6 +281,8 @@ def run_scenario(gcta, work_dir, scenario, threads):
         assert rows[1][9] == "2"
         assert float(rows[1][10]) > 0.0
         assert 0.0 < float(rows[1][11]) < 1.0
+    if scenario == "fastbat":
+        return [result, run_fastbat_mapping(gcta, work_dir, prefix, meta, threads)]
     return result
 
 
@@ -249,11 +295,11 @@ def main():
     args = parser.parse_args()
     single = run_scenario(args.gcta, Path(args.work) / "single", args.scenario, 1)
     multi = run_scenario(args.gcta, Path(args.work) / "multi", args.scenario, 4)
-    if args.scenario == "cojo_joint":
+    if args.scenario in ("cojo_joint", "fastbat"):
         assert len(single) == len(multi)
         for single_artifact, multi_artifact in zip(single, multi):
             assert single_artifact.read_bytes() == multi_artifact.read_bytes(), (
-                f"Thread-dependent joint artifact: {single_artifact} != {multi_artifact}"
+                f"Thread-dependent {args.scenario} artifact: {single_artifact} != {multi_artifact}"
             )
     else:
         assert_tables_close(single, multi)
