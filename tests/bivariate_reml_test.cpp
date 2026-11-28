@@ -6,6 +6,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <iostream>
+#include <string>
 #include <vector>
 
 namespace {
@@ -357,12 +358,523 @@ bool testSparseOrderingAndSymmetry(double tolerance) {
                    "ordered sparse logdet differs");
 }
 
+struct Symmetric2Eigen {
+    double small;
+    double large;
+    Dense smallVector;
+    Dense largeVector;
+};
+
+// Explicit 2x2 self-adjoint eigendecomposition, without Eigen's solver.
+Symmetric2Eigen decompose2(double a, double b, double c) {
+    const double midpoint = 0.5 * (a + b);
+    const double radius = std::sqrt(0.25 * (a - b) * (a - b) + c * c);
+    Symmetric2Eigen result;
+    result.small = midpoint - radius;
+    result.large = midpoint + radius;
+
+    Dense smallVector(2, 1);
+    if(c != 0.0) {
+        smallVector(0, 0) = c;
+        smallVector(1, 0) = result.small - a;
+    } else if(a <= b) {
+        smallVector(0, 0) = 1.0;
+        smallVector(1, 0) = 0.0;
+    } else {
+        smallVector(0, 0) = 0.0;
+        smallVector(1, 0) = 1.0;
+    }
+    smallVector /= std::sqrt(smallVector(0, 0) * smallVector(0, 0) +
+                             smallVector(1, 0) * smallVector(1, 0));
+    result.smallVector = smallVector;
+
+    Dense largeVector(2, 1);
+    largeVector(0, 0) = -smallVector(1, 0);
+    largeVector(1, 0) = smallVector(0, 0);
+    result.largeVector = largeVector;
+    return result;
+}
+
+Dense reconstruct2(double small, double large, const Symmetric2Eigen &eigen) {
+    return small * eigen.smallVector * eigen.smallVector.transpose() +
+        large * eigen.largeVector * eigen.largeVector.transpose();
+}
+
+// Literal legacy bending formula for the two ordered eigenvalues.
+void bend2(double &small, double &large, double diagonalScale) {
+    const double originalMean = 0.5 * (small + large);
+    double sum = 0.0;
+    double lastNegative = 0.0;
+    const double values[2] = {small, large};
+    for(double value : values) {
+        if(value < 0.0) {
+            sum += value;
+            lastNegative = -value;
+        }
+    }
+    const double weight = sum * sum / diagonalScale + 1.0;
+    if(small < 0.0) small = lastNegative * (sum - small) * (sum - small) / weight;
+    if(large < 0.0) large = lastNegative * (sum - large) * (sum - large) / weight;
+    const double newMean = 0.5 * (small + large);
+    small *= originalMean / newMean;
+    large *= originalMean / newMean;
+}
+
+Dense constrainedExpected(const Dense &matrix, double diagonalScale) {
+    const Symmetric2Eigen eigen = decompose2(matrix(0, 0), matrix(1, 1), matrix(0, 1));
+    if(std::min(eigen.small, eigen.large) > 0.0) return matrix;
+    double small = eigen.small;
+    double large = eigen.large;
+    bend2(small, large, diagonalScale);
+    return reconstruct2(small, large, eigen);
+}
+
+std::vector<double> constrainOracle(std::vector<double> values,
+                                    const BivariateREML::CorrelationLayout &layout,
+                                    bool ignoreResidualCovariance,
+                                    double diagonalScale, bool backward) {
+    const int covarianceCount = static_cast<int>(layout.covariance.size());
+    int d = static_cast<int>(layout.trait1.size()) - covarianceCount;
+    if(ignoreResidualCovariance) d--;
+    for(int step = 0; step < covarianceCount; step++) {
+        const int cPos = backward ? covarianceCount - 1 - step : step;
+        const int vPos = cPos + d;
+        Dense matrix(2, 2);
+        matrix(0, 0) = values[layout.trait1[vPos]];
+        matrix(1, 1) = values[layout.trait2[vPos]];
+        matrix(0, 1) = matrix(1, 0) = values[layout.covariance[cPos]];
+        const Dense expected = constrainedExpected(matrix, diagonalScale);
+        values[layout.trait1[vPos]] = expected(0, 0);
+        values[layout.trait2[vPos]] = expected(1, 1);
+        values[layout.covariance[cPos]] = expected(0, 1);
+    }
+    return values;
+}
+
+// Explicit J^T H J for r = C / sqrt(V1 V2), with
+// J_V1 = -r / (2 V1), J_V2 = -r / (2 V2), J_C = 1 / sqrt(V1 V2).
+double correlationVarianceOracle(const Dense &varcmp, const Dense &information,
+                                 const BivariateREML::CorrelationLayout &layout,
+                                 int component) {
+    const int i1 = layout.trait1[component];
+    const int i2 = layout.trait2[component];
+    const int ic = layout.covariance[component];
+    const double V1 = varcmp(i1, 0);
+    const double V2 = varcmp(i2, 0);
+    const double C = varcmp(ic, 0);
+    const double r = C / std::sqrt(V1 * V2);
+    const double jV1 = -r / (2 * V1);
+    const double jV2 = -r / (2 * V2);
+    const double jC = 1.0 / std::sqrt(V1 * V2);
+    return jV1 * jV1 * information(i1, i1) +
+        jV2 * jV2 * information(i2, i2) +
+        jC * jC * information(ic, ic) +
+        2.0 * (jV1 * jV2 * information(i1, i2) +
+               jV1 * jC * information(i1, ic) +
+               jV2 * jC * information(i2, ic));
+}
+
+Dense correlationInformation(int size) {
+    Dense block(3, 3);
+    block << 0.010225, 0.001345, -0.000712,
+             0.001345, 0.013520, 0.001153,
+             -0.000712, 0.001153, 0.015840;
+    Dense information = Dense::Zero(size, size);
+    for(int b = 0; b < size / 3; b++) {
+        for(int i = 0; i < 3; i++) {
+            for(int j = 0; j < 3; j++) {
+                information(3 * b + i, 3 * b + j) =
+                    (b == 0 ? 1.0 : 1.6) * block(i, j);
+            }
+        }
+    }
+    return information;
+}
+
+template<typename Scalar>
+bool testConstrainSingle(double tolerance) {
+    const BivariateREML::CorrelationLayout layout{{0, 3}, {1, 4}, {2, 5}};
+    const double diagonalScale = 0.01;
+    const std::vector<double> input{1.1, 0.7, 1.05, 0.5, 0.6, 0.1};
+    const std::vector<double> expected =
+        constrainOracle(input, layout, false, diagonalScale, true);
+    Vector<Scalar> varcmp(static_cast<int>(input.size()));
+    for(int i = 0; i < static_cast<int>(input.size()); i++) {
+        varcmp[i] = static_cast<Scalar>(input[i]);
+    }
+
+    BivariateREML::constrainCorrelation(varcmp, layout, false, diagonalScale);
+
+    if(!check(std::abs(expected[0] - input[0]) > 1e-6,
+              "single non-PD constrain fixture did not bend")) return false;
+    if(!checkClose(static_cast<double>(varcmp[3]), input[3], tolerance,
+                   "positive-definite residual trait 1 variance was modified")) {
+        return false;
+    }
+    if(!checkClose(static_cast<double>(varcmp[4]), input[4], tolerance,
+                   "positive-definite residual trait 2 variance was modified")) {
+        return false;
+    }
+    for(int i = 0; i < static_cast<int>(input.size()); i++) {
+        if(!checkClose(static_cast<double>(varcmp[i]), expected[i], tolerance,
+                       "single constrained component differs")) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testConstrainPositiveDefinite(double tolerance) {
+    const BivariateREML::CorrelationLayout layout{{0, 3}, {1, 4}, {2, 5}};
+    Vector<Scalar> varcmp(6);
+    varcmp << static_cast<Scalar>(0.9), static_cast<Scalar>(1.4),
+        static_cast<Scalar>(0.35), static_cast<Scalar>(0.7),
+        static_cast<Scalar>(0.8), static_cast<Scalar>(0.2);
+
+    BivariateREML::constrainCorrelation(varcmp, layout, false, 0.01);
+
+    return check(varcmp[0] == static_cast<Scalar>(0.9),
+                 "positive-definite trait 1 variance was modified") &&
+        check(varcmp[1] == static_cast<Scalar>(1.4),
+              "positive-definite trait 2 variance was modified") &&
+        check(varcmp[2] == static_cast<Scalar>(0.35),
+              "positive-definite covariance was modified") &&
+        checkClose(static_cast<double>(varcmp[0]), 0.9, tolerance,
+                   "positive-definite trait 1 variance changed") &&
+        checkClose(static_cast<double>(varcmp[1]), 1.4, tolerance,
+                   "positive-definite trait 2 variance changed") &&
+        checkClose(static_cast<double>(varcmp[2]), 0.35, tolerance,
+                   "positive-definite covariance changed") &&
+        checkClose(static_cast<double>(varcmp[3]), 0.7, tolerance,
+                   "positive-definite residual trait 1 variance changed") &&
+        checkClose(static_cast<double>(varcmp[4]), 0.8, tolerance,
+                   "positive-definite residual trait 2 variance changed") &&
+        checkClose(static_cast<double>(varcmp[5]), 0.2, tolerance,
+                   "positive-definite residual covariance changed");
+}
+
+// Ignoring the residual covariance removes the final covariance position, so
+// the last genetic block pairs with trait positions 3 and 4.
+template<typename Scalar>
+bool testConstrainIgnoreResidual(double tolerance) {
+    const BivariateREML::CorrelationLayout layout{
+        {0, 3, 6}, {1, 4, 7}, {2, 5}};
+    const double diagonalScale = 0.01;
+    const std::vector<double> input{
+        0.9, 0.8, 0.95, 1.3, 0.6, 0.75, 0.5, 0.4};
+    const std::vector<double> expected =
+        constrainOracle(input, layout, true, diagonalScale, true);
+    Vector<Scalar> varcmp(static_cast<int>(input.size()));
+    for(int i = 0; i < static_cast<int>(input.size()); i++) {
+        varcmp[i] = static_cast<Scalar>(input[i]);
+    }
+
+    BivariateREML::constrainCorrelation(varcmp, layout, true, diagonalScale);
+
+    if(!check(std::abs(expected[0] - input[0]) > 1e-6,
+              "ignored-residual fixture did not bend the first component")) {
+        return false;
+    }
+    if(!checkClose(static_cast<double>(varcmp[3]), input[3], tolerance,
+                   "ignored-residual fixture changed the second trait 1 variance")) {
+        return false;
+    }
+    if(!checkClose(static_cast<double>(varcmp[4]), input[4], tolerance,
+                   "ignored-residual fixture changed the second trait 2 variance")) {
+        return false;
+    }
+    if(!checkClose(static_cast<double>(varcmp[5]), input[5], tolerance,
+                   "ignored-residual fixture changed the second covariance")) {
+        return false;
+    }
+    for(int i = 0; i < static_cast<int>(input.size()); i++) {
+        if(!checkClose(static_cast<double>(varcmp[i]), expected[i], tolerance,
+                       "ignored-residual constrained component differs")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Repeated positions make the iteration order visible: the backward oracle
+// writes position 0 before the earlier covariance block reads it.
+template<typename Scalar>
+bool testConstrainBackwardOrder(double tolerance) {
+    const BivariateREML::CorrelationLayout layout{{0, 3}, {1, 4}, {2, 0}};
+    const double diagonalScale = 0.01;
+    const std::vector<double> input{0.6, 0.8, 1.0, 0.3, 0.5};
+    const std::vector<double> expected =
+        constrainOracle(input, layout, false, diagonalScale, true);
+    const std::vector<double> forward =
+        constrainOracle(input, layout, false, diagonalScale, false);
+    bool orderMatters = false;
+    for(int i = 0; i < static_cast<int>(input.size()); i++) {
+        if(std::abs(expected[i] - forward[i]) > 1e-9) orderMatters = true;
+    }
+    if(!check(orderMatters, "backward-order fixture does not distinguish order")) {
+        return false;
+    }
+
+    Vector<Scalar> varcmp(static_cast<int>(input.size()));
+    for(int i = 0; i < static_cast<int>(input.size()); i++) {
+        varcmp[i] = static_cast<Scalar>(input[i]);
+    }
+    BivariateREML::constrainCorrelation(varcmp, layout, false, diagonalScale);
+
+    for(int i = 0; i < static_cast<int>(input.size()); i++) {
+        if(!checkClose(static_cast<double>(varcmp[i]), expected[i], tolerance,
+                       "backward-order constrained component differs")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
+Dense scalarToDense(const Vector<Scalar> &source) {
+    Dense result(source.size(), 1);
+    for(int i = 0; i < source.size(); i++) {
+        result(i, 0) = static_cast<double>(source[i]);
+    }
+    return result;
+}
+
+template<typename Scalar>
+Dense scalarToDense(const Matrix<Scalar> &source) {
+    Dense result(source.rows(), source.cols());
+    for(int i = 0; i < source.rows(); i++) {
+        for(int j = 0; j < source.cols(); j++) {
+            result(i, j) = static_cast<double>(source(i, j));
+        }
+    }
+    return result;
+}
+
+template<typename Scalar>
+Matrix<Scalar> denseToScalar(const Dense &source) {
+    Matrix<Scalar> result(source.rows(), source.cols());
+    for(int i = 0; i < source.rows(); i++) {
+        for(int j = 0; j < source.cols(); j++) {
+            result(i, j) = static_cast<Scalar>(source(i, j));
+        }
+    }
+    return result;
+}
+
+template<typename Scalar>
+bool testCalculateSingle(double tolerance) {
+    const BivariateREML::CorrelationLayout layout{{0, 3}, {1, 4}, {2, 5}};
+    Vector<Scalar> varcmp(6);
+    varcmp << static_cast<Scalar>(0.8), static_cast<Scalar>(1.1),
+        static_cast<Scalar>(0.55), static_cast<Scalar>(0.6),
+        static_cast<Scalar>(0.7), static_cast<Scalar>(0.1);
+    const Dense informationDense = correlationInformation(6);
+
+    Vector<Scalar> rg;
+    Vector<Scalar> rgVariance;
+    std::vector<std::string> names;
+    BivariateREML::calculateCorrelation(varcmp, denseToScalar<Scalar>(informationDense),
+                                        layout, rg, rgVariance, names);
+
+    const Dense varcmpDense = scalarToDense(varcmp);
+    const double expectedRg = varcmpDense(2, 0) /
+        std::sqrt(varcmpDense(0, 0) * varcmpDense(1, 0));
+    const double expectedVariance =
+        correlationVarianceOracle(varcmpDense, informationDense, layout, 0);
+
+    return check(rg.size() == 1, "single correlation vector has the wrong size") &&
+        check(rgVariance.size() == 1,
+              "single correlation variance vector has the wrong size") &&
+        check(names.size() == 1 && names[0] == "rG",
+              "single correlation name differs") &&
+        checkClose(static_cast<double>(rg[0]), expectedRg, tolerance,
+                   "single genetic correlation differs") &&
+        checkClose(static_cast<double>(rgVariance[0]), expectedVariance, tolerance,
+                   "single genetic correlation variance differs");
+}
+
+template<typename Scalar>
+bool testCalculateMultiple(double tolerance) {
+    const BivariateREML::CorrelationLayout layout{
+        {0, 3, 6}, {1, 4, 7}, {2, 5, 8}};
+    Vector<Scalar> varcmp(9);
+    varcmp << static_cast<Scalar>(0.8), static_cast<Scalar>(1.1),
+        static_cast<Scalar>(0.55), static_cast<Scalar>(1.35),
+        static_cast<Scalar>(0.85), static_cast<Scalar>(-0.42),
+        static_cast<Scalar>(0.5), static_cast<Scalar>(0.6),
+        static_cast<Scalar>(0.1);
+    const Dense informationDense = correlationInformation(9);
+
+    Vector<Scalar> rg;
+    Vector<Scalar> rgVariance;
+    std::vector<std::string> names{"existing"};
+    BivariateREML::calculateCorrelation(varcmp, denseToScalar<Scalar>(informationDense),
+                                        layout, rg, rgVariance, names);
+
+    const Dense varcmpDense = scalarToDense(varcmp);
+    if(!check(rg.size() == 2 && rgVariance.size() == 2,
+              "multiple correlation vectors have the wrong size")) return false;
+    if(!check(names.size() == 3 && names[0] == "existing" &&
+              names[1] == "rG1" && names[2] == "rG2",
+              "multiple correlation names were not appended")) return false;
+    for(int i = 0; i < 2; i++) {
+        const double expectedRg =
+            varcmpDense(layout.covariance[i], 0) /
+            std::sqrt(varcmpDense(layout.trait1[i], 0) *
+                      varcmpDense(layout.trait2[i], 0));
+        const double expectedVariance =
+            correlationVarianceOracle(varcmpDense, informationDense, layout, i);
+        if(!checkClose(static_cast<double>(rg[i]), expectedRg, tolerance,
+                       "multiple genetic correlation differs")) return false;
+        if(!checkClose(static_cast<double>(rgVariance[i]), expectedVariance,
+                       tolerance,
+                       "multiple genetic correlation variance differs")) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testCalculateNonPositiveProduct(double tolerance) {
+    const BivariateREML::CorrelationLayout layout{{0, 3}, {1, 4}, {2, 5}};
+    const Dense informationDense = correlationInformation(6);
+    const double values[2][3] = {{0.0, 1.2, 0.4}, {-0.8, 1.2, 0.4}};
+
+    for(int c = 0; c < 2; c++) {
+        Vector<Scalar> varcmp(6);
+        varcmp << static_cast<Scalar>(values[c][0]),
+            static_cast<Scalar>(values[c][1]), static_cast<Scalar>(values[c][2]),
+            static_cast<Scalar>(0.5), static_cast<Scalar>(0.6),
+            static_cast<Scalar>(0.1);
+        Vector<Scalar> rg;
+        Vector<Scalar> rgVariance;
+        std::vector<std::string> names;
+        BivariateREML::calculateCorrelation(
+            varcmp, denseToScalar<Scalar>(informationDense), layout, rg,
+            rgVariance, names);
+        if(!check(rg.size() == 1 && rgVariance.size() == 1,
+                  "non-positive product vectors have the wrong size")) return false;
+        if(!check(static_cast<double>(rg[0]) == 0.0,
+                  "non-positive product did not leave rg at zero")) return false;
+        if(!check(static_cast<double>(rgVariance[0]) == 0.0,
+                  "non-positive product did not leave the variance at zero")) {
+            return false;
+        }
+        if(!checkClose(static_cast<double>(rgVariance[0]), 0.0, tolerance,
+                       "non-positive product variance differs from zero")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testCalculateZeroCovariance(double tolerance) {
+    const BivariateREML::CorrelationLayout layout{{0, 3}, {1, 4}, {2, 5}};
+    Vector<Scalar> varcmp(6);
+    varcmp << static_cast<Scalar>(0.9), static_cast<Scalar>(1.1),
+        static_cast<Scalar>(0.0), static_cast<Scalar>(0.5),
+        static_cast<Scalar>(0.6), static_cast<Scalar>(0.1);
+    const Dense informationDense = correlationInformation(6);
+
+    Vector<Scalar> rg;
+    Vector<Scalar> rgVariance;
+    std::vector<std::string> names;
+    BivariateREML::calculateCorrelation(varcmp, denseToScalar<Scalar>(informationDense),
+                                        layout, rg, rgVariance, names);
+
+    return check(rg.size() == 1 && rgVariance.size() == 1,
+                 "zero covariance vectors have the wrong size") &&
+        check(static_cast<double>(rg[0]) == 0.0,
+              "zero covariance did not leave rg at zero") &&
+        check(std::isnan(static_cast<double>(rgVariance[0])),
+              "zero covariance did not propagate a NaN variance") &&
+        checkClose(static_cast<double>(rg[0]), 0.0, tolerance,
+                   "zero covariance correlation differs from zero");
+}
+
+// Inputs chosen so that rounding sqrt(V1 V2) and C / sqrt(V1 V2) to float
+// changes both the correlation and its variance beyond 1e-8 relative.
+bool testFloatScalarRounding() {
+    const BivariateREML::CorrelationLayout layout{{0, 3}, {1, 4}, {2, 5}};
+    const float V1 = 0.05f;
+    const float V2 = 0.25f;
+    const float C = -0.1f;
+
+    Vector<float> varcmp(6);
+    varcmp << V1, V2, C, 0.5f, 0.6f, 0.1f;
+    Dense informationDense = Dense::Zero(6, 6);
+    informationDense(0, 0) = 20.0;
+    informationDense(0, 1) = informationDense(1, 0) = 3.0;
+    informationDense(0, 2) = informationDense(2, 0) = -2.0;
+    informationDense(1, 1) = 24.0;
+    informationDense(1, 2) = informationDense(2, 1) = 4.0;
+    informationDense(2, 2) = 18.0;
+    informationDense(3, 3) = 0.7;
+    informationDense(4, 4) = 0.8;
+    informationDense(5, 5) = 0.2;
+    Matrix<float> information = denseToScalar<float>(informationDense);
+
+    Vector<float> rg;
+    Vector<float> rgVariance;
+    std::vector<std::string> names;
+    BivariateREML::calculateCorrelation(varcmp, information, layout, rg, rgVariance,
+                                        names);
+
+    const Dense varcmpDense = scalarToDense(varcmp);
+    const Dense informationFromScalar = scalarToDense(information);
+    const double root = std::sqrt(varcmpDense(0, 0) * varcmpDense(1, 0));
+    const float expectedRg =
+        static_cast<float>(static_cast<double>(C) /
+                           static_cast<double>(static_cast<float>(root)));
+    const double bracket =
+        correlationVarianceOracle(varcmpDense, informationFromScalar, layout, 0) /
+        ((varcmpDense(2, 0) / root) * (varcmpDense(2, 0) / root));
+    const float expectedVariance = static_cast<float>(
+        static_cast<double>(expectedRg * expectedRg) * bracket);
+    const float promotedRg = static_cast<float>(varcmpDense(2, 0) / root);
+    const float promotedVariance = static_cast<float>(
+        (varcmpDense(2, 0) / root) * (varcmpDense(2, 0) / root) * bracket);
+
+    if(!check(std::abs(static_cast<double>(promotedRg - expectedRg)) >
+              1e-8 * std::max(1.0, std::abs(static_cast<double>(expectedRg))),
+              "rounding fixture does not distinguish the correlation rounding")) {
+        return false;
+    }
+    if(!check(std::abs(static_cast<double>(promotedVariance - expectedVariance)) >
+              1e-8 * std::max(1.0, std::abs(static_cast<double>(expectedVariance))),
+              "rounding fixture does not distinguish the variance rounding")) {
+        return false;
+    }
+    return checkClose(static_cast<double>(rg[0]), static_cast<double>(expectedRg),
+                      1e-8, "float correlation lost the Scalar rounding") &&
+        checkClose(static_cast<double>(rgVariance[0]),
+                   static_cast<double>(expectedVariance), 1e-8,
+                   "float correlation variance lost the Scalar rounding");
+}
+
+template<typename Scalar>
+bool runConstrainTests(double tolerance) {
+    return testConstrainSingle<Scalar>(tolerance) &&
+        testConstrainPositiveDefinite<Scalar>(tolerance) &&
+        testConstrainIgnoreResidual<Scalar>(tolerance) &&
+        testConstrainBackwardOrder<Scalar>(tolerance);
+}
+
+template<typename Scalar>
+bool runCalculateTests(double tolerance) {
+    return testCalculateSingle<Scalar>(tolerance) &&
+        testCalculateMultiple<Scalar>(tolerance) &&
+        testCalculateNonPositiveProduct<Scalar>(tolerance) &&
+        testCalculateZeroCovariance<Scalar>(tolerance);
+}
+
 template<typename Scalar>
 bool runAll(double tolerance) {
     return testSpdNonContiguous<Scalar>(tolerance) &&
         testCholeskyFallback<Scalar>(tolerance) &&
         testLuEntryPoint<Scalar>(tolerance) &&
-        testSparseOrderingAndSymmetry<Scalar>(tolerance);
+        testSparseOrderingAndSymmetry<Scalar>(tolerance) &&
+        runConstrainTests<Scalar>(tolerance) &&
+        runCalculateTests<Scalar>(tolerance);
 }
 
 }
@@ -375,6 +887,10 @@ int main() {
     }
     if(!runAll<double>(1e-10)) {
         std::cerr << "double bivariate REML inversion checks failed" << std::endl;
+        passed = false;
+    }
+    if(!testFloatScalarRounding()) {
+        std::cerr << "float bivariate REML correlation rounding checks failed" << std::endl;
         passed = false;
     }
     return passed ? 0 : 1;

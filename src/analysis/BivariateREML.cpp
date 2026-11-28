@@ -1,6 +1,7 @@
 #include "infra/cpu.h"
 
 #include "analysis/BivariateREML.h"
+#include "analysis/REMLBending.h"
 
 #include "infra/Logger.h"
 
@@ -8,6 +9,8 @@
 
 #include <cmath>
 #include <cstdint>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace {
@@ -134,6 +137,76 @@ bool computInverseLogdetLU(BivariateREML::Matrix<Scalar> &matrix, double &logdet
 }
 
 template<typename Scalar>
+void BivariateREML::constrainCorrelation(Vector<Scalar> &varcmp,
+                                         const CorrelationLayout &layout,
+                                         bool ignoreResidualCovariance,
+                                         double diagonalScale) {
+    static int count = 0;
+    const int covarianceCount = static_cast<int>(layout.covariance.size());
+    int d = static_cast<int>(layout.trait1.size()) - covarianceCount;
+    if(ignoreResidualCovariance) d--;
+
+    for(int cPos = covarianceCount - 1; cPos >= 0; cPos--) {
+        const int vPos = cPos + d;
+        Matrix<Scalar> G(2, 2);
+        G(0, 0) = varcmp[layout.trait1[vPos]];
+        G(1, 1) = varcmp[layout.trait2[vPos]];
+        G(0, 1) = G(1, 0) = varcmp[layout.covariance[cPos]];
+
+        Eigen::SelfAdjointEigenSolver<Matrix<Scalar>> eigensolver(G);
+        Vector<Scalar> eval = eigensolver.eigenvalues();
+        if(eval.minCoeff() <= static_cast<Scalar>(0.0)) {
+            if(count == 0) {
+                LOGGER << "Note: to constrain the correlation being from -1 to 1, a genetic (or residual) variance-covariance matrix is bended to be positive definite. In this case, the SE is unreliable." << endl;
+                count++;
+            }
+            REMLBending::bendEigenvalues(eval, diagonalScale);
+            G = eigensolver.eigenvectors() * eval.asDiagonal() *
+                eigensolver.eigenvectors().transpose();
+            varcmp[layout.trait1[vPos]] = G(0, 0);
+            varcmp[layout.trait2[vPos]] = G(1, 1);
+            varcmp[layout.covariance[cPos]] = G(0, 1);
+        }
+    }
+}
+
+template<typename Scalar>
+void BivariateREML::calculateCorrelation(const Vector<Scalar> &varcmp,
+                                         const Matrix<Scalar> &information,
+                                         const CorrelationLayout &layout,
+                                         Vector<Scalar> &rg,
+                                         Vector<Scalar> &rgVariance,
+                                         std::vector<std::string> &rgNames) {
+    const int componentCount = static_cast<int>(layout.trait1.size()) - 1;
+    rg = Vector<Scalar>::Zero(componentCount);
+    rgVariance = rg;
+
+    for(int i = 0; i < componentCount; i++) {
+        const double V1 = varcmp[layout.trait1[i]];
+        const double V2 = varcmp[layout.trait2[i]];
+        const double C = varcmp[layout.covariance[i]];
+        const double VarV1 = information(layout.trait1[i], layout.trait1[i]);
+        const double VarV2 = information(layout.trait2[i], layout.trait2[i]);
+        const double VarC = information(layout.covariance[i], layout.covariance[i]);
+        const double CovV1V2 = information(layout.trait1[i], layout.trait2[i]);
+        const double CovV1C = information(layout.trait1[i], layout.covariance[i]);
+        const double CovV2C = information(layout.trait2[i], layout.covariance[i]);
+        if(V1 * V2 > 0) {
+            rg[i] = std::sqrt(V1 * V2);
+            if(rg[i] > 0) rg[i] = C / rg[i];
+            rgVariance[i] = rg[i] * rg[i] * (VarV1 / (4 * V1 * V1) + VarV2 / (4 * V2 * V2) + VarC / (C * C) + CovV1V2 / (2 * V1 * V2) - CovV1C / (V1 * C) - CovV2C / (V2 * C));
+        }
+
+        if(layout.trait1.size() == 2) rgNames.push_back("rG");
+        else {
+            std::stringstream strstrm;
+            strstrm << "rG" << i + 1;
+            rgNames.push_back(strstrm.str());
+        }
+    }
+}
+
+template<typename Scalar>
 bool BivariateREML::invertV(const std::vector<Sparse<Scalar>> &sparseComponents,
                             const std::vector<int> &componentIndices, int sampleCount,
                             const Vector<Scalar> &previousVariance,
@@ -166,3 +239,15 @@ template bool BivariateREML::invertV<float>(const std::vector<Sparse<float>> &,
     const std::vector<int> &, int, const Vector<float> &, Matrix<float> &, double &, int &);
 template bool BivariateREML::invertV<double>(const std::vector<Sparse<double>> &,
     const std::vector<int> &, int, const Vector<double> &, Matrix<double> &, double &, int &);
+
+template void BivariateREML::constrainCorrelation<float>(Vector<float> &,
+    const CorrelationLayout &, bool, double);
+template void BivariateREML::constrainCorrelation<double>(Vector<double> &,
+    const CorrelationLayout &, bool, double);
+
+template void BivariateREML::calculateCorrelation<float>(const Vector<float> &,
+    const Matrix<float> &, const CorrelationLayout &, Vector<float> &,
+    Vector<float> &, std::vector<std::string> &);
+template void BivariateREML::calculateCorrelation<double>(const Vector<double> &,
+    const Matrix<double> &, const CorrelationLayout &, Vector<double> &,
+    Vector<double> &, std::vector<std::string> &);

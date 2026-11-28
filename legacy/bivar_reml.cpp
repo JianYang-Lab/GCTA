@@ -13,7 +13,6 @@
 #include "gcta.h"
 
 #include "analysis/BivariateREML.h"
-#include "analysis/REMLBending.h"
 
 void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, int mphen2, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, double prevalence2, bool no_constrain, bool ignore_Ce, vector<double> &fixed_rg_val, bool bivar_no_constrain) {
     _bivar_reml = true;
@@ -337,62 +336,19 @@ bool gcta::calcu_Vi_bivar(eigenMatrix &Vi, eigenVector &prev_varcmp, double &log
 }
 
 void gcta::constrain_rg(eigenVector &varcmp) {
-    static int count = 0;
-    int v_pos = 0, c_pos = 0, d = _bivar_pos[0].size() - _bivar_pos[2].size();
-    if (_ignore_Ce) d--;
-    eigenMatrix G(2, 2);
-
-    for (c_pos = _bivar_pos[2].size() - 1; c_pos >= 0; c_pos--) {
-        v_pos = c_pos + d;
-        G(0, 0) = varcmp[_bivar_pos[0][v_pos]];
-        G(1, 1) = varcmp[_bivar_pos[1][v_pos]];
-        G(0, 1) = G(1, 0) = varcmp[_bivar_pos[2][c_pos]];
-
-        SelfAdjointEigenSolver<eigenMatrix> eigensolver(G);
-        eigenVector eval = eigensolver.eigenvalues();
-        if (eval.minCoeff() <= 0.0) {
-            if (count == 0) {
-                LOGGER << "Note: to constrain the correlation being from -1 to 1, a genetic (or residual) variance-covariance matrix is bended to be positive definite. In this case, the SE is unreliable." << endl;
-                count++;
-            }
-            REMLBending::bendEigenvalues(eval, _reml_diag_mul);
-            G = eigensolver.eigenvectors() * eigenDiagMat(eval) * eigensolver.eigenvectors().transpose();
-            varcmp[_bivar_pos[0][v_pos]] = G(0, 0);
-            varcmp[_bivar_pos[1][v_pos]] = G(1, 1);
-            varcmp[_bivar_pos[2][c_pos]] = G(0, 1);
-        }
-    }
+    BivariateREML::CorrelationLayout layout;
+    layout.trait1 = _bivar_pos[0];
+    layout.trait2 = _bivar_pos[1];
+    layout.covariance = _bivar_pos[2];
+    BivariateREML::constrainCorrelation(varcmp, layout, _ignore_Ce, _reml_diag_mul);
 }
 
 void gcta::calcu_rg(eigenVector &varcmp, eigenMatrix &Hi, eigenVector &rg, eigenVector &rg_var, vector<string> &rg_name) {
-    int i = 0, j = 0;
-    double V1 = 0, V2 = 0, C = 0, VarV1 = 0, VarV2 = 0, VarC = 0.0, CovV1V2 = 0.0, CovV1C = 0.0, CovV2C = 0.0;
-
-    rg = eigenVector::Zero(_bivar_pos[0].size() - 1);
-    rg_var = rg;
-    for (i = 0; i < _bivar_pos[0].size() - 1; i++) {
-        V1 = varcmp[_bivar_pos[0][i]];
-        V2 = varcmp[_bivar_pos[1][i]];
-        C = varcmp[_bivar_pos[2][i]];
-        VarV1 = Hi(_bivar_pos[0][i], _bivar_pos[0][i]);
-        VarV2 = Hi(_bivar_pos[1][i], _bivar_pos[1][i]);
-        VarC = Hi(_bivar_pos[2][i], _bivar_pos[2][i]);
-        CovV1V2 = Hi(_bivar_pos[0][i], _bivar_pos[1][i]);
-        CovV1C = Hi(_bivar_pos[0][i], _bivar_pos[2][i]);
-        CovV2C = Hi(_bivar_pos[1][i], _bivar_pos[2][i]);
-        if (V1 * V2 > 0) {
-            rg[i] = sqrt(V1 * V2);
-            if (rg[i] > 0) rg[i] = C / rg[i];
-            rg_var[i] = rg[i] * rg[i]*(VarV1 / (4 * V1 * V1) + VarV2 / (4 * V2 * V2) + VarC / (C * C) + CovV1V2 / (2 * V1 * V2) - CovV1C / (V1 * C) - CovV2C / (V2 * C));
-        }
-
-        if (_bivar_pos[0].size() == 2) rg_name.push_back("rG");
-        else {
-            stringstream strstrm;
-            strstrm << "rG" << i + 1;
-            rg_name.push_back(strstrm.str());
-        }
-    }
+    BivariateREML::CorrelationLayout layout;
+    layout.trait1 = _bivar_pos[0];
+    layout.trait2 = _bivar_pos[1];
+    layout.covariance = _bivar_pos[2];
+    BivariateREML::calculateCorrelation(varcmp, Hi, layout, rg, rg_var, rg_name);
 }
 
 double gcta::lgL_fix_rg(eigenVector &prev_varcmp, bool no_constrain) {
