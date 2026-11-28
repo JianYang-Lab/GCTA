@@ -158,6 +158,186 @@ bool checkClose(double actual, double expected, double tolerance, const char *me
     return false;
 }
 
+// Fixture for the fixed-correlation component update: 18 symmetric sparse
+// components with off-diagonal entries. The original layout rebuilds
+// components 0,4,7 and 1,5,8 from covariances 2,6,9; the reduced layout reads
+// trait variances at 10..15; 3,16,17 are decoys. No index is shared between the
+// two layouts, so using one for the other lands on a different component.
+template<typename Scalar>
+std::vector<Sparse<Scalar>> fixedCorrelationComponents() {
+    std::vector<Sparse<Scalar>> components;
+    for(int k = 0; k < 18; k++) {
+        const double diagonal = 1.0 + 0.25 * k;
+        const double side = 0.125 * (k + 1);
+        components.push_back(makeSparse<Scalar>({{diagonal, side, 0.0},
+                                                 {side, diagonal + 0.5, 0.25},
+                                                 {0.0, 0.25, diagonal + 1.0}}));
+    }
+    return components;
+}
+
+template<typename Scalar>
+Vector<Scalar> fixedCorrelationVariance(double offset, double step) {
+    Vector<Scalar> variance(18);
+    for(int i = 0; i < 18; i++) {
+        variance[i] = static_cast<Scalar>(offset + step * i);
+    }
+    return variance;
+}
+
+// Independent dense oracle. A rebuilt component is its original component plus
+// the original covariance times half the fixed correlation and the variance
+// ratio; every other slot keeps the value already present.
+template<typename Scalar>
+std::vector<Dense> fixedCorrelationOracle(
+        const Vector<Scalar> &previousVariance,
+        const BivariateREML::CorrelationLayout &reducedLayout,
+        const BivariateREML::CorrelationLayout &originalLayout,
+        const std::vector<double> &fixedCorrelationValues,
+        const std::vector<Sparse<Scalar>> &originalComponents) {
+    std::vector<Dense> expected;
+    for(const Sparse<Scalar> &component : originalComponents) {
+        expected.push_back(denseComponent(component));
+    }
+    for(int i = 0; i < static_cast<int>(fixedCorrelationValues.size()); i++) {
+        const int trait1 = originalLayout.trait1[i];
+        const int trait2 = originalLayout.trait2[i];
+        const int covariance = originalLayout.covariance[i];
+        const double g1 =
+            static_cast<double>(previousVariance[reducedLayout.trait1[i]]);
+        const double g2 =
+            static_cast<double>(previousVariance[reducedLayout.trait2[i]]);
+        const double trait1Factor =
+            0.5 * fixedCorrelationValues[i] * std::sqrt(g2 / g1);
+        const double trait2Factor =
+            0.5 * fixedCorrelationValues[i] * std::sqrt(g1 / g2);
+        expected[trait1] = denseComponent(originalComponents[trait1]) +
+            denseComponent(originalComponents[covariance]) * trait1Factor;
+        expected[trait2] = denseComponent(originalComponents[trait2]) +
+            denseComponent(originalComponents[covariance]) * trait2Factor;
+    }
+    return expected;
+}
+
+template<typename Scalar>
+bool checkFixedCorrelationComponents(const std::vector<Sparse<Scalar>> &actual,
+                                     const std::vector<Dense> &expected,
+                                     const std::vector<int> &written,
+                                     double tolerance, const std::string &label) {
+    if(!check(actual.size() == expected.size(), "component counts differ")) {
+        return false;
+    }
+    for(int k = 0; k < static_cast<int>(actual.size()); k++) {
+        const Dense dense = denseComponent(actual[k]);
+        if(dense.rows() != expected[k].rows() ||
+           dense.cols() != expected[k].cols()) {
+            std::cerr << label << " component " << k << " has the wrong size"
+                      << std::endl;
+            return false;
+        }
+        if(std::find(written.begin(), written.end(), k) != written.end()) {
+            if(!checkDense(dense, expected[k], tolerance, label.c_str())) {
+                return false;
+            }
+            continue;
+        }
+        for(int i = 0; i < dense.rows(); i++) {
+            for(int j = 0; j < dense.cols(); j++) {
+                if(dense(i, j) != expected[k](i, j)) {
+                    std::cerr << label << " changed untouched component " << k
+                              << " at " << i << "," << j << ": " << dense(i, j)
+                              << " != " << expected[k](i, j) << std::endl;
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testUpdateFixedCorrelation(double tolerance) {
+    const std::vector<Sparse<Scalar>> components = fixedCorrelationComponents<Scalar>();
+    const Vector<Scalar> variance = fixedCorrelationVariance<Scalar>(0.5, 0.25);
+    const BivariateREML::CorrelationLayout originalLayout{
+        {0, 4, 7}, {1, 5, 8}, {2, 6, 9}};
+    const BivariateREML::CorrelationLayout reducedLayout{
+        {10, 11, 12}, {13, 14, 15}, {}};
+    const std::vector<double> fixedValues{0.75, -0.5, 0.25};
+
+    std::vector<Sparse<Scalar>> updated = components;
+    updated[16] = makeSparse<Scalar>({{9.5, -1.25, 0.0},
+                                      {-1.25, 8.5, 0.75},
+                                      {0.0, 0.75, 7.5}});
+
+    std::vector<Dense> expected = fixedCorrelationOracle(
+        variance, reducedLayout, originalLayout, fixedValues, components);
+    expected[16] = denseComponent(updated[16]);
+
+    BivariateREML::updateFixedCorrelationComponents(
+        variance, reducedLayout, originalLayout, fixedValues, components, updated);
+
+    const std::vector<int> written{0, 1, 4, 5, 7, 8};
+    return checkFixedCorrelationComponents(
+        updated, expected, written, tolerance,
+        "fixed-correlation component update differs");
+}
+
+// The second call starts from the components already rebuilt by the first call
+// with a different variance vector. Rebuilding from the original components
+// must reproduce the oracle; accumulating on the earlier result must not.
+template<typename Scalar>
+bool testUpdateFixedCorrelationRebuild(double tolerance) {
+    const std::vector<Sparse<Scalar>> components = fixedCorrelationComponents<Scalar>();
+    const BivariateREML::CorrelationLayout originalLayout{
+        {0, 4, 7}, {1, 5, 8}, {2, 6, 9}};
+    const BivariateREML::CorrelationLayout reducedLayout{
+        {10, 11, 12}, {13, 14, 15}, {}};
+    const std::vector<double> fixedValues{0.75, -0.5, 0.25};
+    const Vector<Scalar> firstVariance = fixedCorrelationVariance<Scalar>(0.5, 0.25);
+    const Vector<Scalar> secondVariance = fixedCorrelationVariance<Scalar>(5.0, -0.2);
+
+    const std::vector<Dense> firstExpected = fixedCorrelationOracle(
+        firstVariance, reducedLayout, originalLayout, fixedValues, components);
+    const std::vector<Dense> secondExpected = fixedCorrelationOracle(
+        secondVariance, reducedLayout, originalLayout, fixedValues, components);
+
+    // The two variance vectors must move the rebuilt components differently,
+    // otherwise this fixture cannot see an accumulation.
+    bool distinguishes = false;
+    for(int k = 0; k < static_cast<int>(components.size()) && !distinguishes; k++) {
+        for(int i = 0; i < firstExpected[k].rows() && !distinguishes; i++) {
+            for(int j = 0; j < firstExpected[k].cols(); j++) {
+                if(firstExpected[k](i, j) != secondExpected[k](i, j)) {
+                    distinguishes = true;
+                    break;
+                }
+            }
+        }
+    }
+    if(!check(distinguishes,
+              "rebuild fixture does not distinguish the variance vectors")) {
+        return false;
+    }
+
+    std::vector<Sparse<Scalar>> updated = components;
+    const std::vector<int> written{0, 1, 4, 5, 7, 8};
+    BivariateREML::updateFixedCorrelationComponents(
+        firstVariance, reducedLayout, originalLayout, fixedValues, components,
+        updated);
+    if(!checkFixedCorrelationComponents(updated, firstExpected, written, tolerance,
+                                        "first fixed-correlation update differs")) {
+        return false;
+    }
+
+    BivariateREML::updateFixedCorrelationComponents(
+        secondVariance, reducedLayout, originalLayout, fixedValues, components,
+        updated);
+    return checkFixedCorrelationComponents(
+        updated, secondExpected, written, tolerance,
+        "second fixed-correlation update accumulated the first");
+}
+
 // SPD, non-contiguous component indices with unselected decoy components.
 template<typename Scalar>
 bool testSpdNonContiguous(double tolerance) {
@@ -874,7 +1054,9 @@ bool runAll(double tolerance) {
         testLuEntryPoint<Scalar>(tolerance) &&
         testSparseOrderingAndSymmetry<Scalar>(tolerance) &&
         runConstrainTests<Scalar>(tolerance) &&
-        runCalculateTests<Scalar>(tolerance);
+        runCalculateTests<Scalar>(tolerance) &&
+        testUpdateFixedCorrelation<Scalar>(tolerance) &&
+        testUpdateFixedCorrelationRebuild<Scalar>(tolerance);
 }
 
 }

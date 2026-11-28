@@ -389,15 +389,17 @@ double gcta::lgL_fix_rg(eigenVector &prev_varcmp, bool no_constrain) {
 }
 
 void gcta::update_A(eigenVector &prev_varcmp) {
-    int i = 0;
-    double g1 = 0.0, g2 = 0.0;
-    for (i = 0; i < _fixed_rg_val.size(); i++) {
-        g1 = prev_varcmp[_bivar_pos[0][i]];
-        g2 = prev_varcmp[_bivar_pos[1][i]];
-        _Asp[_bivar_pos_prev[0][i]] = _Asp_prev[_bivar_pos_prev[0][i]] + _Asp_prev[_bivar_pos_prev[2][i]]*(0.5 * _fixed_rg_val[i] * sqrt(g2 / g1));
-        _Asp[_bivar_pos_prev[1][i]] = _Asp_prev[_bivar_pos_prev[1][i]] + _Asp_prev[_bivar_pos_prev[2][i]]*(0.5 * _fixed_rg_val[i] * sqrt(g1 / g2));
-    }
-
+    BivariateREML::CorrelationLayout reduced_layout;
+    reduced_layout.trait1 = _bivar_pos[0];
+    reduced_layout.trait2 = _bivar_pos[1];
+    reduced_layout.covariance = _bivar_pos[2];
+    BivariateREML::CorrelationLayout original_layout;
+    original_layout.trait1 = _bivar_pos_prev[0];
+    original_layout.trait2 = _bivar_pos_prev[1];
+    original_layout.covariance = _bivar_pos_prev[2];
+    BivariateREML::updateFixedCorrelationComponents(prev_varcmp, reduced_layout,
+                                                   original_layout, _fixed_rg_val,
+                                                   _Asp_prev, _Asp);
 }
 
 /*

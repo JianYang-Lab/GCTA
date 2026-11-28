@@ -43,6 +43,20 @@ namespace BivariateREML {
                               Vector<Scalar> &rgVariance,
                               std::vector<std::string> &rgNames);
 
+    // Rebuilds the two variance components of each fixed genetic correlation
+    // from the original components: each variance becomes its original value
+    // plus half the original covariance scaled by the fixed correlation and
+    // the trait variance ratio. reducedLayout selects those variances in the
+    // covariance-reduced model, originalLayout the components to rebuild.
+    template<typename Scalar>
+    void updateFixedCorrelationComponents(
+        const Vector<Scalar> &previousVariance,
+        const CorrelationLayout &reducedLayout,
+        const CorrelationLayout &originalLayout,
+        const std::vector<double> &fixedCorrelationValues,
+        const std::vector<Sparse<Scalar>> &originalComponents,
+        std::vector<Sparse<Scalar>> &updatedComponents);
+
     template<typename Scalar>
     bool invertV(const std::vector<Sparse<Scalar>> &sparseComponents,
                  const std::vector<int> &componentIndices, int sampleCount,
@@ -55,6 +69,15 @@ namespace BivariateREML {
     extern template bool invertV<double>(const std::vector<Sparse<double>> &,
         const std::vector<int> &, int, const Vector<double> &,
         Matrix<double> &, double &, int &);
+
+    extern template void updateFixedCorrelationComponents<float>(
+        const Vector<float> &, const CorrelationLayout &,
+        const CorrelationLayout &, const std::vector<double> &,
+        const std::vector<Sparse<float>> &, std::vector<Sparse<float>> &);
+    extern template void updateFixedCorrelationComponents<double>(
+        const Vector<double> &, const CorrelationLayout &,
+        const CorrelationLayout &, const std::vector<double> &,
+        const std::vector<Sparse<double>> &, std::vector<Sparse<double>> &);
 
     extern template void constrainCorrelation<float>(Vector<float> &,
         const CorrelationLayout &, bool, double);

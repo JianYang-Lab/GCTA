@@ -207,6 +207,29 @@ void BivariateREML::calculateCorrelation(const Vector<Scalar> &varcmp,
 }
 
 template<typename Scalar>
+void BivariateREML::updateFixedCorrelationComponents(
+        const Vector<Scalar> &previousVariance,
+        const CorrelationLayout &reducedLayout,
+        const CorrelationLayout &originalLayout,
+        const std::vector<double> &fixedCorrelationValues,
+        const std::vector<Sparse<Scalar>> &originalComponents,
+        std::vector<Sparse<Scalar>> &updatedComponents) {
+    for(int i = 0; i < static_cast<int>(fixedCorrelationValues.size()); i++) {
+        const double g1 = previousVariance[reducedLayout.trait1[i]];
+        const double g2 = previousVariance[reducedLayout.trait2[i]];
+        const int trait1 = originalLayout.trait1[i];
+        const int trait2 = originalLayout.trait2[i];
+        const int covariance = originalLayout.covariance[i];
+        updatedComponents[trait1] = originalComponents[trait1] +
+            originalComponents[covariance] *
+                (0.5 * fixedCorrelationValues[i] * std::sqrt(g2 / g1));
+        updatedComponents[trait2] = originalComponents[trait2] +
+            originalComponents[covariance] *
+                (0.5 * fixedCorrelationValues[i] * std::sqrt(g1 / g2));
+    }
+}
+
+template<typename Scalar>
 bool BivariateREML::invertV(const std::vector<Sparse<Scalar>> &sparseComponents,
                             const std::vector<int> &componentIndices, int sampleCount,
                             const Vector<Scalar> &previousVariance,
@@ -239,6 +262,15 @@ template bool BivariateREML::invertV<float>(const std::vector<Sparse<float>> &,
     const std::vector<int> &, int, const Vector<float> &, Matrix<float> &, double &, int &);
 template bool BivariateREML::invertV<double>(const std::vector<Sparse<double>> &,
     const std::vector<int> &, int, const Vector<double> &, Matrix<double> &, double &, int &);
+
+template void BivariateREML::updateFixedCorrelationComponents<float>(
+    const Vector<float> &, const CorrelationLayout &, const CorrelationLayout &,
+    const std::vector<double> &, const std::vector<Sparse<float>> &,
+    std::vector<Sparse<float>> &);
+template void BivariateREML::updateFixedCorrelationComponents<double>(
+    const Vector<double> &, const CorrelationLayout &, const CorrelationLayout &,
+    const std::vector<double> &, const std::vector<Sparse<double>> &,
+    std::vector<Sparse<double>> &);
 
 template void BivariateREML::constrainCorrelation<float>(Vector<float> &,
     const CorrelationLayout &, bool, double);
