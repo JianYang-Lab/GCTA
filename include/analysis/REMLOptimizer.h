@@ -1,9 +1,11 @@
 #ifndef REML_OPTIMIZER_H
 #define REML_OPTIMIZER_H
 
+#include "analysis/BivariateREML.h"
 #include "analysis/REMLInversion.h"
 
 #include <Eigen/Dense>
+#include <Eigen/Sparse>
 
 #include <string>
 #include <vector>
@@ -56,6 +58,31 @@ namespace REMLOptimizer {
         REMLInversion::Policy inversion;
     };
 
+    // Inputs of the bivariate driver. The components are live: the
+    // fixed-correlation update rewrites them before every V build. layout is
+    // the current (possibly covariance-reduced) layout, while originalLayout
+    // and originalComponents describe the model before the covariance was
+    // removed. vInverseMethod is the live _V_inv_mtd state.
+    template<typename Scalar>
+    struct BivariateInput {
+        std::vector<BivariateREML::Sparse<Scalar>> &components;
+        const std::vector<int> &componentIndices;
+        const BivariateREML::CorrelationLayout &layout;
+        const Matrix<Scalar> &covariates;
+        const Vector<Scalar> &phenotype;
+        const std::vector<std::string> &variableNames;
+        double phenotypicVariance;
+        bool priorVariance;
+        bool noConstraint;
+        bool ignoreResidualCovariance;
+        bool noCorrelationConstraint;
+        bool fixedCorrelation;
+        const BivariateREML::CorrelationLayout &originalLayout;
+        const std::vector<double> &fixedCorrelationValues;
+        const std::vector<BivariateREML::Sparse<Scalar>> &originalComponents;
+        int &vInverseMethod;
+    };
+
     struct UnivariateResult {
         double logLikelihood = -1e20;
         int method = 0;
@@ -77,6 +104,21 @@ namespace REMLOptimizer {
                                    Vector<Scalar> &Py,
                                    Vector<Scalar> &variance);
 
+    // Runs the same legacy iteration loop on the sparse bivariate components.
+    // The fixed-correlation update, V inversion, variance and correlation
+    // constraints differ from the univariate driver; every other state
+    // transition is shared.
+    template<typename Scalar>
+    UnivariateResult runBivariate(const BivariateInput<Scalar> &input,
+                                  const UnivariateOptions &options,
+                                  Matrix<Scalar> &inverseV,
+                                  Matrix<Scalar> &projection,
+                                  Matrix<Scalar> &inverseVX,
+                                  Matrix<Scalar> &inverseXtVX,
+                                  Matrix<Scalar> &information,
+                                  Vector<Scalar> &Py,
+                                  Vector<Scalar> &variance);
+
     extern template bool hasConverged<float>(const Vector<float> &, const Vector<float> &,
         double);
     extern template bool hasConverged<double>(const Vector<double> &, const Vector<double> &,
@@ -86,6 +128,13 @@ namespace REMLOptimizer {
         const UnivariateOptions &, Matrix<float> &, Matrix<float> &, Matrix<float> &,
         Matrix<float> &, Matrix<float> &, Vector<float> &, Vector<float> &);
     extern template UnivariateResult runUnivariate<double>(const UnivariateInput<double> &,
+        const UnivariateOptions &, Matrix<double> &, Matrix<double> &, Matrix<double> &,
+        Matrix<double> &, Matrix<double> &, Vector<double> &, Vector<double> &);
+
+    extern template UnivariateResult runBivariate<float>(const BivariateInput<float> &,
+        const UnivariateOptions &, Matrix<float> &, Matrix<float> &, Matrix<float> &,
+        Matrix<float> &, Matrix<float> &, Vector<float> &, Vector<float> &);
+    extern template UnivariateResult runBivariate<double>(const BivariateInput<double> &,
         const UnivariateOptions &, Matrix<double> &, Matrix<double> &, Matrix<double> &,
         Matrix<double> &, Matrix<double> &, Vector<double> &, Vector<double> &);
 }

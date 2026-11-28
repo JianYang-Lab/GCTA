@@ -1,6 +1,9 @@
 #include "analysis/REMLOptimizer.h"
 
+#include "analysis/BivariateREML.h"
+
 #include <Eigen/Dense>
+#include <Eigen/Sparse>
 
 #include <algorithm>
 #include <cmath>
@@ -612,6 +615,601 @@ bool testConvergedEmDriver() {
 }
 
 template<typename Scalar>
+using Sparse = BivariateREML::Sparse<Scalar>;
+
+// A two-trait fixture with two individuals per trait. Component 6 is an unused
+// decoy; the bivariate model selects components 0..5 through componentIndices.
+struct BivariateFixture {
+    std::vector<Eigen::MatrixXd> components;
+    std::vector<int> indices;
+    std::vector<int> reducedIndices;
+    std::vector<std::string> names;
+    Eigen::MatrixXd covariates;
+    Eigen::VectorXd phenotype;
+    BivariateREML::CorrelationLayout layout;
+    BivariateREML::CorrelationLayout reducedLayout;
+};
+
+BivariateFixture bivariateFixture() {
+    const int perTrait = 6;
+    const int sampleCount = 2 * perTrait;
+    BivariateFixture fixture;
+    fixture.components.assign(7, Eigen::MatrixXd::Zero(sampleCount, sampleCount));
+    for(int i = 0; i < perTrait; i++) {
+        for(int j = 0; j < perTrait; j++) {
+            fixture.components[0](i, j) =
+                std::pow(0.35, std::abs(i - j)) + (i == j ? 0.05 : 0.0);
+            fixture.components[1](perTrait + i, perTrait + j) =
+                std::pow(0.25, std::abs(i - j)) + (i == j ? 0.05 : 0.0);
+            const double cross =
+                0.2 * ((i + 1) * (j + 2) % 5) / 5.0 + (i == j ? 0.3 : 0.0);
+            fixture.components[2](i, perTrait + j) = cross;
+            fixture.components[2](perTrait + j, i) = cross;
+        }
+    }
+    fixture.components[3].topLeftCorner(perTrait, perTrait) =
+        Eigen::MatrixXd::Identity(perTrait, perTrait);
+    fixture.components[4].bottomRightCorner(perTrait, perTrait) =
+        Eigen::MatrixXd::Identity(perTrait, perTrait);
+    fixture.components[5].topRightCorner(perTrait, perTrait) =
+        Eigen::MatrixXd::Identity(perTrait, perTrait);
+    fixture.components[5].bottomLeftCorner(perTrait, perTrait) =
+        Eigen::MatrixXd::Identity(perTrait, perTrait);
+    for(int i = 0; i < sampleCount; i++) {
+        fixture.components[6](i, i) = 2.0 + i;
+    }
+    fixture.indices = {0, 1, 2, 3, 4, 5};
+    fixture.reducedIndices = {0, 1, 3, 4, 5};
+    fixture.names = {"V(G)_tr1", "V(G)_tr2", "C(G)_tr12",
+                     "V(e)_tr1", "V(e)_tr2", "C(e)_tr12"};
+    fixture.covariates = Eigen::MatrixXd::Zero(sampleCount, 2);
+    fixture.covariates.topLeftCorner(perTrait, 1).setOnes();
+    fixture.covariates.bottomRightCorner(perTrait, 1).setOnes();
+    fixture.phenotype = (Eigen::VectorXd(12) <<
+        0.5, -0.2, 1.1, 0.3, 0.9, -0.7,
+        0.4, 0.8, -0.3, 1.2, 0.1, -0.6).finished();
+    fixture.layout = BivariateREML::CorrelationLayout{{0, 3}, {1, 4}, {2, 5}};
+    fixture.reducedLayout = BivariateREML::CorrelationLayout{{0, 2}, {1, 3}, {4}};
+    return fixture;
+}
+
+template<typename Scalar>
+Sparse<Scalar> makeSparseComponent(const Eigen::MatrixXd &dense) {
+    Sparse<Scalar> sparse(dense.rows(), dense.cols());
+    for(int i = 0; i < dense.rows(); i++) {
+        for(int j = 0; j < dense.cols(); j++) {
+            if(dense(i, j) != 0.0) {
+                sparse.coeffRef(i, j) = static_cast<Scalar>(dense(i, j));
+            }
+        }
+    }
+    sparse.makeCompressed();
+    return sparse;
+}
+
+template<typename Scalar>
+std::vector<Sparse<Scalar>> makeSparseComponents(
+    const std::vector<Eigen::MatrixXd> &components) {
+    std::vector<Sparse<Scalar>> result(components.size());
+    for(size_t i = 0; i < components.size(); i++) {
+        result[i] = makeSparseComponent<Scalar>(components[i]);
+    }
+    return result;
+}
+
+template<typename Scalar>
+Eigen::MatrixXd denseSparseComponent(const Sparse<Scalar> &sparse) {
+    Eigen::MatrixXd dense = Eigen::MatrixXd::Zero(sparse.rows(), sparse.cols());
+    for(int k = 0; k < sparse.outerSize(); k++) {
+        for(typename Sparse<Scalar>::InnerIterator it(sparse, k); it; ++it) {
+            dense(it.row(), it.col()) = static_cast<double>(it.value());
+        }
+    }
+    return dense;
+}
+
+template<typename Scalar>
+bool expectSparseClose(const std::vector<Sparse<Scalar>> &actual,
+                       const std::vector<Eigen::MatrixXd> &expected,
+                       double tolerance, const char *label) {
+    if(actual.size() != expected.size()) {
+        std::cerr << label << ": component counts differ" << std::endl;
+        return false;
+    }
+    for(size_t k = 0; k < actual.size(); k++) {
+        if(!expectClose(denseSparseComponent(actual[k]), expected[k], tolerance,
+                        label)) {
+            std::cerr << "  component " << k << std::endl;
+            return false;
+        }
+    }
+    return true;
+}
+
+// Independent dense restatement of the bivariate driver state at one variance
+// vector: V, Vi, P, Py, the log determinants and the AI matrices.
+struct BivariateOracle {
+    Eigen::MatrixXd inverseV;
+    Eigen::MatrixXd inverseVX;
+    Eigen::MatrixXd inverseXtVX;
+    Eigen::MatrixXd projection;
+    Eigen::VectorXd Py;
+    Eigen::MatrixXd aiInformation;
+    Eigen::VectorXd traces;
+    Eigen::VectorXd scores;
+    double logLikelihood = 0.0;
+};
+
+BivariateOracle buildBivariateOracle(const std::vector<Eigen::MatrixXd> &components,
+                                     const std::vector<int> &componentIndices,
+                                     const Eigen::MatrixXd &covariates,
+                                     const Eigen::VectorXd &phenotype,
+                                     const Eigen::VectorXd &variance) {
+    const int sampleCount = static_cast<int>(phenotype.size());
+    const int componentCount = static_cast<int>(componentIndices.size());
+    BivariateOracle oracle;
+
+    Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    for(int i = 0; i < componentCount; i++) {
+        V += variance[i] * components[componentIndices[i]];
+    }
+    oracle.inverseV = V.inverse();
+    oracle.inverseVX = oracle.inverseV * covariates;
+    const Eigen::MatrixXd XtViX = covariates.transpose() * oracle.inverseVX;
+    oracle.inverseXtVX = XtViX.inverse();
+    oracle.projection = oracle.inverseV
+        - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
+    oracle.Py = oracle.projection * phenotype;
+    oracle.logLikelihood = -0.5 * (std::log(std::fabs(XtViX.determinant()))
+        + std::log(std::fabs(V.determinant()))
+        + (phenotype.transpose() * oracle.Py)(0, 0));
+
+    Eigen::MatrixXd APy(sampleCount, componentCount);
+    oracle.traces.resize(componentCount);
+    oracle.scores.resize(componentCount);
+    oracle.aiInformation.resize(componentCount, componentCount);
+    for(int i = 0; i < componentCount; i++) {
+        const Eigen::MatrixXd &component = components[componentIndices[i]];
+        APy.col(i) = component * oracle.Py;
+        oracle.traces(i) = (oracle.projection * component).trace();
+        oracle.scores(i) = (oracle.Py.transpose() * component * oracle.Py)(0, 0);
+    }
+    for(int i = 0; i < componentCount; i++) {
+        for(int j = 0; j < componentCount; j++) {
+            oracle.aiInformation(i, j) = 0.5
+                * (APy.col(i).transpose() * oracle.projection * APy.col(j))(0, 0);
+        }
+    }
+    return oracle;
+}
+
+// Independent restatement of the fixed-correlation component rebuild from the
+// original components and the current reduced-layout variances.
+std::vector<Eigen::MatrixXd> fixedCorrelationComponents(
+        const std::vector<Eigen::MatrixXd> &originalComponents,
+        const BivariateREML::CorrelationLayout &reducedLayout,
+        const BivariateREML::CorrelationLayout &originalLayout,
+        const std::vector<double> &fixedValues,
+        const Eigen::VectorXd &variance) {
+    std::vector<Eigen::MatrixXd> updated = originalComponents;
+    for(int i = 0; i < static_cast<int>(fixedValues.size()); i++) {
+        const double g1 = variance[reducedLayout.trait1[i]];
+        const double g2 = variance[reducedLayout.trait2[i]];
+        const int trait1 = originalLayout.trait1[i];
+        const int trait2 = originalLayout.trait2[i];
+        const int covariance = originalLayout.covariance[i];
+        updated[trait1] = originalComponents[trait1]
+            + originalComponents[covariance]
+                * (0.5 * fixedValues[i] * std::sqrt(g2 / g1));
+        updated[trait2] = originalComponents[trait2]
+            + originalComponents[covariance]
+                * (0.5 * fixedValues[i] * std::sqrt(g1 / g2));
+    }
+    return updated;
+}
+
+// Literal legacy bending of one 2x2 variance-covariance matrix, overlapping the
+// module only in Eigen's eigensolver.
+template<typename Scalar>
+Eigen::Matrix<Scalar, 2, 2> constrainedBlock(
+    const Eigen::Matrix<Scalar, 2, 2> &block, double diagonalScale) {
+    Eigen::SelfAdjointEigenSolver<Eigen::Matrix<Scalar, 2, 2>> eigensolver(block);
+    Eigen::Matrix<Scalar, 2, 1> values = eigensolver.eigenvalues();
+    if(values.minCoeff() > static_cast<Scalar>(0.0)) return block;
+
+    const double originalMean = values.mean();
+    double sum = 0.0;
+    double lastNegative = 0.0;
+    for(int i = 0; i < values.size(); i++) {
+        if(values[i] >= 0) continue;
+        sum += static_cast<double>(values[i]);
+        lastNegative = -static_cast<double>(values[i]);
+    }
+    const double weight = sum * sum / diagonalScale + 1.0;
+    for(int i = 0; i < values.size(); i++) {
+        if(values[i] >= 0) continue;
+        values[i] = static_cast<Scalar>(lastNegative * (sum - values[i])
+            * (sum - values[i]) / weight);
+    }
+    values *= static_cast<Scalar>(originalMean / values.mean());
+    return eigensolver.eigenvectors() * values.asDiagonal()
+        * eigensolver.eigenvectors().transpose();
+}
+
+template<typename Scalar>
+Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainCorrelationOracle(
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1> values,
+    const BivariateREML::CorrelationLayout &layout,
+    bool ignoreResidualCovariance, double diagonalScale) {
+    const int covarianceCount = static_cast<int>(layout.covariance.size());
+    int offset = static_cast<int>(layout.trait1.size()) - covarianceCount;
+    if(ignoreResidualCovariance) offset--;
+    for(int position = covarianceCount - 1; position >= 0; position--) {
+        const int variancePosition = position + offset;
+        Eigen::Matrix<Scalar, 2, 2> block;
+        block(0, 0) = values[layout.trait1[variancePosition]];
+        block(1, 1) = values[layout.trait2[variancePosition]];
+        block(0, 1) = block(1, 0) = values[layout.covariance[position]];
+        const Eigen::Matrix<Scalar, 2, 2> constrained =
+            constrainedBlock(block, diagonalScale);
+        values[layout.trait1[variancePosition]] = constrained(0, 0);
+        values[layout.trait2[variancePosition]] = constrained(1, 1);
+        values[layout.covariance[position]] = constrained(0, 1);
+    }
+    return values;
+}
+
+// Literal legacy constrain_varcmp for the bivariate branch. Delta is shared by
+// both traits and the marker uses the local loop index.
+template<typename Scalar>
+Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainVarianceOracle(
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1> values,
+    const std::vector<int> &trait1, const std::vector<int> &trait2,
+    double phenotypicVariance) {
+    const double floorValue = phenotypicVariance * 1e-6;
+    double delta = 0.0;
+    int count = 0;
+    std::vector<int> constrained(values.size(), 0);
+    for(int i = 0; i < static_cast<int>(trait1.size()); i++) {
+        const int position = trait1[i];
+        if(values[position] < static_cast<Scalar>(0.0)) {
+            delta += floorValue - static_cast<double>(values[position]);
+            values[position] = static_cast<Scalar>(floorValue);
+            constrained[i] = 1;
+            count++;
+        }
+    }
+    delta /= (trait1.size() - count);
+    for(int i = 0; i < static_cast<int>(trait1.size()); i++) {
+        const int position = trait1[i];
+        if(constrained[position] < 1
+           && static_cast<double>(values[position]) > delta) {
+            values[position] -= static_cast<Scalar>(delta);
+        }
+    }
+
+    count = 0;
+    for(int i = 0; i < static_cast<int>(trait2.size()); i++) {
+        const int position = trait2[i];
+        if(values[position] < static_cast<Scalar>(0.0)) {
+            delta += floorValue - static_cast<double>(values[position]);
+            values[position] = static_cast<Scalar>(floorValue);
+            constrained[i] = 1;
+            count++;
+        }
+    }
+    delta /= (trait2.size() - count);
+    for(int i = 0; i < static_cast<int>(trait2.size()); i++) {
+        const int position = trait2[i];
+        if(constrained[position] < 1
+           && static_cast<double>(values[position]) > delta) {
+            values[position] -= static_cast<Scalar>(delta);
+        }
+    }
+    return values;
+}
+
+template<typename Scalar>
+bool testBivariateFixedVarianceDriver() {
+    const BivariateFixture fixture = bivariateFixture();
+    const Eigen::VectorXd initial =
+        (Eigen::VectorXd(6) << 0.6, 0.4, 0.1, 0.25, 0.3, 0.08).finished();
+    const BivariateOracle oracle = buildBivariateOracle(
+        fixture.components, fixture.indices, fixture.covariates,
+        fixture.phenotype, initial);
+    const double tolerance = driverTolerance<Scalar>();
+
+    std::vector<Sparse<Scalar>> components =
+        makeSparseComponents<Scalar>(fixture.components);
+    const REMLOptimizer::Matrix<Scalar> covariates =
+        fixture.covariates.template cast<Scalar>();
+    const REMLOptimizer::Vector<Scalar> phenotype =
+        fixture.phenotype.template cast<Scalar>();
+    REMLOptimizer::Vector<Scalar> variance = castVector<Scalar>(initial);
+    const REMLOptimizer::Vector<Scalar> initialVariance = variance;
+    const std::vector<double> fixedValues;
+    std::vector<Sparse<Scalar>> originalComponents;
+    BivariateREML::CorrelationLayout layout = fixture.layout;
+    int vInverseMethod = 0;
+    const REMLOptimizer::BivariateInput<Scalar> input{
+        components, fixture.indices, layout, covariates, phenotype,
+        fixture.names, 0.5, true, true, false, true, false, layout, fixedValues,
+        originalComponents, vInverseMethod};
+
+    REMLOptimizer::UnivariateOptions options;
+    options.method = 0;
+    options.maxIterations = 1;
+    options.fixedVariance = true;
+    options.allowConstrainedRun = true;
+    options.inversion = REMLInversion::Policy{0, 0, 0.01};
+
+    REMLOptimizer::Matrix<Scalar> inverseV;
+    REMLOptimizer::Matrix<Scalar> projection;
+    REMLOptimizer::Matrix<Scalar> inverseVX;
+    REMLOptimizer::Matrix<Scalar> inverseXtVX;
+    REMLOptimizer::Matrix<Scalar> information;
+    REMLOptimizer::Vector<Scalar> Py;
+    const REMLOptimizer::UnivariateResult result = REMLOptimizer::runBivariate(
+        input, options, inverseV, projection, inverseVX, inverseXtVX, information,
+        Py, variance);
+
+    if(!expectExact(variance, initialVariance,
+                    "fixed bivariate variance was not restored exactly")) return false;
+    if(!check(result.method == 0, "fixed bivariate run changed the method")) return false;
+    if(!check(!result.informationNotInvertible,
+              "fixed bivariate run flagged information failure")) return false;
+    if(!check(vInverseMethod == 0,
+              "fixed bivariate run did not keep the Cholesky method")) return false;
+    if(!expectSparseClose(components, fixture.components, tolerance,
+                          "fixed bivariate run changed the sparse components")) {
+        return false;
+    }
+    if(!expectClose(inverseV, oracle.inverseV, tolerance, "fixed bivariate inverse V")) {
+        return false;
+    }
+    if(!expectClose(inverseVX, oracle.inverseVX, tolerance, "fixed bivariate Vi_X")) {
+        return false;
+    }
+    if(!expectClose(inverseXtVX, oracle.inverseXtVX, tolerance,
+                    "fixed bivariate Xt_Vi_X_i")) return false;
+    if(!expectClose(projection, oracle.projection, tolerance, "fixed bivariate P")) {
+        return false;
+    }
+    if(!expectClose(Py, oracle.Py, tolerance, "fixed bivariate Py")) return false;
+    if(!expectClose(information, oracle.aiInformation.inverse(), tolerance,
+                    "fixed bivariate AI information")) return false;
+    return expectDouble(result.logLikelihood, oracle.logLikelihood, tolerance,
+                        "fixed bivariate log likelihood");
+}
+
+template<typename Scalar>
+bool testBivariateFixedCorrelationDriver() {
+    const BivariateFixture fixture = bivariateFixture();
+    const std::vector<double> fixedValues{0.5};
+    const Eigen::VectorXd firstInitial =
+        (Eigen::VectorXd(5) << 0.6, 0.4, 0.3, 0.35, 0.1).finished();
+    const Eigen::VectorXd secondInitial =
+        (Eigen::VectorXd(5) << 0.5, 0.55, 0.28, 0.4, 0.12).finished();
+    const double tolerance = driverTolerance<Scalar>();
+
+    const std::vector<Eigen::MatrixXd> firstUpdated = fixedCorrelationComponents(
+        fixture.components, fixture.reducedLayout, fixture.layout, fixedValues,
+        firstInitial);
+    const std::vector<Eigen::MatrixXd> secondUpdated = fixedCorrelationComponents(
+        fixture.components, fixture.reducedLayout, fixture.layout, fixedValues,
+        secondInitial);
+    const BivariateOracle firstOracle = buildBivariateOracle(
+        firstUpdated, fixture.reducedIndices, fixture.covariates,
+        fixture.phenotype, firstInitial);
+    const BivariateOracle secondOracle = buildBivariateOracle(
+        secondUpdated, fixture.reducedIndices, fixture.covariates,
+        fixture.phenotype, secondInitial);
+
+    std::vector<Sparse<Scalar>> components =
+        makeSparseComponents<Scalar>(fixture.components);
+    const std::vector<Sparse<Scalar>> originalComponents = components;
+    const REMLOptimizer::Matrix<Scalar> covariates =
+        fixture.covariates.template cast<Scalar>();
+    const REMLOptimizer::Vector<Scalar> phenotype =
+        fixture.phenotype.template cast<Scalar>();
+    BivariateREML::CorrelationLayout reducedLayout = fixture.reducedLayout;
+    BivariateREML::CorrelationLayout originalLayout = fixture.layout;
+    int vInverseMethod = 0;
+    const REMLOptimizer::BivariateInput<Scalar> input{
+        components, fixture.reducedIndices, reducedLayout, covariates, phenotype,
+        fixture.names, 0.5, true, true, false, true, true, originalLayout,
+        fixedValues, originalComponents, vInverseMethod};
+
+    REMLOptimizer::UnivariateOptions options;
+    options.method = 0;
+    options.maxIterations = 1;
+    options.allowConstrainedRun = true;
+    options.inversion = REMLInversion::Policy{0, 0, 0.01};
+
+    REMLOptimizer::Matrix<Scalar> inverseV;
+    REMLOptimizer::Matrix<Scalar> projection;
+    REMLOptimizer::Matrix<Scalar> inverseVX;
+    REMLOptimizer::Matrix<Scalar> inverseXtVX;
+    REMLOptimizer::Matrix<Scalar> information;
+    REMLOptimizer::Vector<Scalar> Py;
+    REMLOptimizer::Vector<Scalar> variance = castVector<Scalar>(firstInitial);
+    const REMLOptimizer::UnivariateResult firstResult = REMLOptimizer::runBivariate(
+        input, options, inverseV, projection, inverseVX, inverseXtVX, information,
+        Py, variance);
+
+    if(!check(firstResult.method == 0,
+              "fixed-rG run changed the method")) return false;
+    if(!expectSparseClose(components, firstUpdated, tolerance,
+                          "fixed-rG components were not updated before V")) {
+        return false;
+    }
+    if(!expectClose(inverseV, firstOracle.inverseV, tolerance,
+                    "fixed-rG inverse V")) return false;
+    if(!expectClose(inverseVX, firstOracle.inverseVX, tolerance,
+                    "fixed-rG Vi_X")) return false;
+    if(!expectClose(inverseXtVX, firstOracle.inverseXtVX, tolerance,
+                    "fixed-rG Xt_Vi_X_i")) return false;
+    if(!expectClose(projection, firstOracle.projection, tolerance,
+                    "fixed-rG P")) return false;
+    if(!expectClose(Py, firstOracle.Py, tolerance, "fixed-rG Py")) return false;
+    if(!expectClose(information, firstOracle.aiInformation.inverse(), tolerance,
+                    "fixed-rG AI information")) return false;
+    if(!expectDouble(firstResult.logLikelihood, firstOracle.logLikelihood,
+                     tolerance, "fixed-rG log likelihood")) return false;
+
+    // The second call starts from the components rebuilt by the first call.
+    // Rebuilding from the original components must reproduce the second
+    // oracle; accumulating the second increment on the first result must not.
+    variance = castVector<Scalar>(secondInitial);
+    const REMLOptimizer::UnivariateResult secondResult = REMLOptimizer::runBivariate(
+        input, options, inverseV, projection, inverseVX, inverseXtVX, information,
+        Py, variance);
+    if(!check(secondResult.method == 0,
+              "second fixed-rG run changed the method")) return false;
+    if(!expectSparseClose(components, secondUpdated, tolerance,
+                          "second fixed-rG update accumulated the first")) {
+        return false;
+    }
+    if(!expectClose(inverseV, secondOracle.inverseV, tolerance,
+                    "second fixed-rG inverse V")) return false;
+    if(!expectDouble(secondResult.logLikelihood, secondOracle.logLikelihood,
+                     tolerance, "second fixed-rG log likelihood")) return false;
+
+    std::vector<Eigen::MatrixXd> accumulated = firstUpdated;
+    accumulated[fixture.layout.trait1[0]] = firstUpdated[fixture.layout.trait1[0]]
+        + fixture.components[fixture.layout.covariance[0]]
+            * (0.5 * fixedValues[0]
+               * std::sqrt(secondInitial[fixture.reducedLayout.trait2[0]]
+                           / secondInitial[fixture.reducedLayout.trait1[0]]));
+    const double accumulationDifference =
+        (accumulated[fixture.layout.trait1[0]] - secondUpdated[fixture.layout.trait1[0]])
+            .norm();
+    if(!check(accumulationDifference > tolerance,
+              "fixed-rG fixture does not distinguish accumulation")) return false;
+
+    // The orchestration must leave the original components and layout alone.
+    if(!expectSparseClose(originalComponents, fixture.components, tolerance,
+                          "fixed-rG original components were mutated")) return false;
+    return check(originalLayout.trait1 == fixture.layout.trait1
+                 && originalLayout.trait2 == fixture.layout.trait2
+                 && originalLayout.covariance == fixture.layout.covariance,
+                 "fixed-rG original layout was mutated");
+}
+
+template<typename Scalar>
+bool testBivariateNoConstraintKeepsCorrelation() {
+    const BivariateFixture fixture = bivariateFixture();
+    const Eigen::VectorXd initial =
+        (Eigen::VectorXd(6) << 1.40003024, 0.268828396, 1.11819132,
+         0.109914976, 0.58271447, 0.889680179).finished();
+    const double tolerance = driverTolerance<Scalar>();
+    const BivariateOracle oracle = buildBivariateOracle(
+        fixture.components, fixture.indices, fixture.covariates,
+        fixture.phenotype, initial);
+
+    Eigen::VectorXd unconstrained = initial;
+    for(int i = 0; i < initial.size(); i++) {
+        unconstrained[i] = initial[i] - initial[i] * initial[i]
+            * (oracle.traces[i] - oracle.scores[i]) / fixture.phenotype.size();
+    }
+    bool hasNegativeVariance = false;
+    for(int i = 0; i < static_cast<int>(fixture.layout.trait1.size()); i++) {
+        if(unconstrained[fixture.layout.trait1[i]] < 0.0
+           || unconstrained[fixture.layout.trait2[i]] < 0.0) {
+            hasNegativeVariance = true;
+        }
+    }
+    if(!check(hasNegativeVariance,
+              "no-constraint fixture has no negative variance component")) {
+        return false;
+    }
+
+    const REMLOptimizer::Vector<Scalar> unconstrainedScalar =
+        castVector<Scalar>(unconstrained);
+    const REMLOptimizer::Vector<Scalar> expected = constrainCorrelationOracle(
+        unconstrainedScalar, fixture.layout, false, 0.01);
+    const REMLOptimizer::Vector<Scalar> varianceConstrained =
+        constrainCorrelationOracle(
+            constrainVarianceOracle(
+                unconstrainedScalar, fixture.layout.trait1,
+                fixture.layout.trait2, 0.5),
+            fixture.layout, false, 0.01);
+
+    if(!check(static_cast<double>((expected - unconstrainedScalar).norm()) > 1e-6,
+              "no-constraint fixture did not exercise the correlation constraint")) {
+        return false;
+    }
+    if(!check(static_cast<double>((expected - varianceConstrained).norm()) > 1e-6,
+              "no-constraint fixture cannot distinguish the variance constraint")) {
+        return false;
+    }
+
+    std::vector<Sparse<Scalar>> components =
+        makeSparseComponents<Scalar>(fixture.components);
+    const REMLOptimizer::Matrix<Scalar> covariates =
+        fixture.covariates.template cast<Scalar>();
+    const REMLOptimizer::Vector<Scalar> phenotype =
+        fixture.phenotype.template cast<Scalar>();
+    REMLOptimizer::Vector<Scalar> variance = castVector<Scalar>(initial);
+    BivariateREML::CorrelationLayout layout = fixture.layout;
+    const std::vector<double> fixedValues;
+    std::vector<Sparse<Scalar>> originalComponents;
+    int vInverseMethod = 0;
+    const REMLOptimizer::BivariateInput<Scalar> input{
+        components, fixture.indices, layout, covariates, phenotype,
+        fixture.names, 0.5, true, true, false, false, false, layout, fixedValues,
+        originalComponents, vInverseMethod};
+
+    REMLOptimizer::UnivariateOptions options;
+    options.method = 2;
+    options.maxIterations = 1;
+    options.allowConstrainedRun = true;
+    options.inversion = REMLInversion::Policy{0, 0, 0.01};
+
+    REMLOptimizer::Matrix<Scalar> inverseV;
+    REMLOptimizer::Matrix<Scalar> projection;
+    REMLOptimizer::Matrix<Scalar> inverseVX;
+    REMLOptimizer::Matrix<Scalar> inverseXtVX;
+    REMLOptimizer::Matrix<Scalar> information =
+        REMLOptimizer::Matrix<Scalar>::Constant(6, 6, static_cast<Scalar>(123.0));
+    const REMLOptimizer::Matrix<Scalar> untouchedInformation = information;
+    REMLOptimizer::Vector<Scalar> Py;
+    const REMLOptimizer::UnivariateResult result = REMLOptimizer::runBivariate(
+        input, options, inverseV, projection, inverseVX, inverseXtVX, information,
+        Py, variance);
+
+    if(!check(vInverseMethod == 1,
+              "non-PD bivariate run did not switch to the LU method")) return false;
+    if(!expectClose(variance, expected, tolerance,
+                    "no-constraint run lost the correlation constraint")) return false;
+    if(!check(static_cast<double>((variance - varianceConstrained).norm()) > 0.1,
+              "no-constraint run applied the variance constraint")) {
+        return false;
+    }
+    if(!expectClose(Py, oracle.Py, tolerance, "no-constraint EM Py")) return false;
+    if(!expectExact(information, untouchedInformation,
+                    "no-constraint EM touched the information matrix")) return false;
+    if(!expectDouble(result.logLikelihood, oracle.logLikelihood, tolerance,
+                     "no-constraint EM log likelihood")) return false;
+
+    // Disabling both constraints must reproduce the unconstrained EM update.
+    BivariateREML::CorrelationLayout freeLayout = fixture.layout;
+    const REMLOptimizer::BivariateInput<Scalar> freeInput{
+        components, fixture.indices, freeLayout, covariates, phenotype,
+        fixture.names, 0.5, true, true, false, true, false, freeLayout,
+        fixedValues, originalComponents, vInverseMethod};
+    variance = castVector<Scalar>(initial);
+    information = untouchedInformation;
+    const REMLOptimizer::UnivariateResult freeResult = REMLOptimizer::runBivariate(
+        freeInput, options, inverseV, projection, inverseVX, inverseXtVX,
+        information, Py, variance);
+    if(!expectClose(variance, unconstrainedScalar, tolerance,
+                    "no-constraint run applied a constraint")) return false;
+    return expectDouble(freeResult.logLikelihood, oracle.logLikelihood, tolerance,
+                        "unconstrained EM log likelihood");
+}
+
+template<typename Scalar>
 bool runAll() {
     return testConvergenceRelativeThreshold<Scalar>() &&
         testConvergenceLikelihoodThresholds<Scalar>() &&
@@ -619,7 +1217,10 @@ bool runAll() {
         testFixedVarianceDriver<Scalar>() &&
         testEmWarmUpDriver<Scalar>() &&
         testPriorOneStepAiDriver<Scalar>() &&
-        testConvergedEmDriver<Scalar>();
+        testConvergedEmDriver<Scalar>() &&
+        testBivariateFixedVarianceDriver<Scalar>() &&
+        testBivariateFixedCorrelationDriver<Scalar>() &&
+        testBivariateNoConstraintKeepsCorrelation<Scalar>();
 }
 
 }

@@ -12,6 +12,7 @@
 
 #include "gcta.h"
 
+#include "analysis/BivariateREML.h"
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
 #include "analysis/REMLBending.h"
@@ -1009,6 +1010,38 @@ double gcta::lgL_reduce_mdl(bool no_constrain) {
 
 double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &Hi, eigenVector &Py, eigenVector &varcmp, bool prior_var_flag, bool no_constrain, bool reml_bivar_fix_rg)
 {
+    if (_bivar_reml && !_within_family) {
+        using Scalar = eigenMatrix::Scalar;
+        BivariateREML::CorrelationLayout layout;
+        layout.trait1 = _bivar_pos[0];
+        layout.trait2 = _bivar_pos[1];
+        layout.covariance = _bivar_pos[2];
+        BivariateREML::CorrelationLayout original_layout;
+        if (!_bivar_pos_prev.empty()) {
+            original_layout.trait1 = _bivar_pos_prev[0];
+            original_layout.trait2 = _bivar_pos_prev[1];
+            original_layout.covariance = _bivar_pos_prev[2];
+        }
+        const REMLOptimizer::BivariateInput<Scalar> input{
+            _Asp, _r_indx, layout, _X, _y, _var_name, _y_Ssq, prior_var_flag,
+            no_constrain, _ignore_Ce, _bivar_no_constrain, reml_bivar_fix_rg,
+            original_layout, _fixed_rg_val, _Asp_prev, _V_inv_mtd};
+        REMLOptimizer::UnivariateOptions options;
+        options.method = _reml_mtd;
+        options.maxIterations = _reml_max_iter;
+        options.fixedVariance = _reml_fixed_var;
+        options.forceConverge = _reml_force_converge;
+        options.noConverge = _reml_no_converge;
+        options.allowConstrainedRun = _reml_allow_constrain_run;
+        options.informationNotInvertible = _reml_AI_not_invertible;
+        options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
+        const REMLOptimizer::UnivariateResult result = REMLOptimizer::runBivariate(
+            input, options, _Vi, _P, Vi_X, Xt_Vi_X_i, Hi, Py, varcmp);
+        _reml_mtd = result.method;
+        _reml_AI_not_invertible = result.informationNotInvertible;
+        return result.logLikelihood;
+    }
+
     if (!_bivar_reml && !_within_family && !reml_bivar_fix_rg) {
         using Scalar = eigenMatrix::Scalar;
         const REMLOptimizer::UnivariateInput<Scalar> input{
