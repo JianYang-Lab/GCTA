@@ -39,6 +39,133 @@ int PCAdjust::windowEnd(int start, const std::vector<int> &remain,
     return --snp_index;
 }
 
+void PCAdjust::adjust(const Input &input,
+                      const std::function<void(int, Eigen::VectorXd &)> &readGenotype,
+                      const Eigen::VectorXd &bzy, const Eigen::VectorXd &bxyHat,
+                      Eigen::VectorXd &bzyAdj, Eigen::VectorXd &bzxHat) {
+    int m = input.include.size(), n = input.sampleCount, ncovar = input.metaBeta.cols();
+
+    // Estimate var(z)
+    Eigen::VectorXd msx(m);
+    for(int i=0; i<m; i++) {
+        Eigen::VectorXd z_buf(n);
+        readGenotype(input.include[i], z_buf);
+        msx(i) = z_buf.squaredNorm()/(double)(n-1);
+    }
+
+    // Open the window
+    int snp_start = -1, snp_end = -1, snp_buf1_start = -1, snp_buf1_end = -1, snp_buf2_start = -1, snp_buf2_end = -1;
+    snp_start = 0;
+    snp_end = PCAdjust::windowEnd(snp_start, input.include, input.chromosomes, input.positions, input.windowSize);
+    snp_buf2_start = snp_end + 1;
+    snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, input.include, input.chromosomes, input.positions, input.windowSize);
+    // adjust SNP effects
+    Eigen::VectorXd bxy_adj(ncovar);
+    for(int i=0; i<ncovar; i++) bxy_adj(i) = bxyHat(i)/input.eigenvalues[i];
+    Eigen::VectorXd snp_delta = (input.metaBeta.array()*input.metaN.array()).matrix()*bxy_adj;
+
+    Eigen::VectorXd bxy_adj2(ncovar);
+    for(int i=0; i<ncovar; i++) bxy_adj2(i) = 1/input.eigenvalues[i];
+    Eigen::VectorXd snp_delta2 = (input.metaBeta.array()*input.metaN.array()).matrix()*bxy_adj2;
+
+    // determine start and end of each chromosome
+    std::vector<int> chr_start_index, chr_end_index;
+    chr_start_index.push_back(input.chromosomes[0]);
+    for(int i=1, j=0; i<m; i++) {
+        if(input.chromosomes[i]==chr_start_index[j]) continue;
+        chr_start_index.push_back(i);
+        chr_end_index.push_back(i-1);
+    }
+    chr_end_index.push_back(m-1);
+    int nchr = chr_start_index.size();
+
+    Eigen::MatrixXd x_sub, x_sub_buf2;
+    Eigen::MatrixXd ztz_buf1, ztz_in, ztz_buf2;
+    while(1) {
+        int m_buf1 = snp_buf1_end - snp_buf1_start + 1, m_in = snp_end - snp_start + 1, m_buf2 = snp_buf2_end - snp_buf2_start + 1;
+
+        Eigen::VectorXd z_buf(n);
+
+        if(m_buf1==1) {
+            // the first iteration
+            // re-code for SNPs in the window
+            x_sub.resize(n, m_in);
+            for(int i=snp_start; i<=snp_end; i++) {
+                readGenotype(input.include[i], z_buf);
+                z_buf = z_buf/sqrt(msx(i));
+                x_sub.col(i-snp_start) = z_buf;
+            }
+        } else {
+            x_sub = x_sub_buf2;
+        }
+        // buf 1
+        if(m_buf1>1) {
+            ztz_buf1 = ztz_buf2.transpose();
+        }
+        // within window
+        ztz_in = x_sub.transpose()*x_sub/(double)(n-1);
+        // buf 2
+        if(m_buf2>1) {
+            // re-code for SNPs in the left buf window
+            x_sub_buf2.resize(n, m_buf2);
+            for(int i = snp_buf2_start; i <= snp_buf2_end; i++) {
+                readGenotype(input.include[i], z_buf);
+                z_buf = z_buf/sqrt(msx(i));
+                x_sub_buf2.col(i-snp_buf2_start) = z_buf;
+            }
+            ztz_buf2 = x_sub.transpose()*x_sub_buf2/(double)(n-1);
+        }
+        // adjust SNP effect
+        Eigen::VectorXd dbuf1(m_in), dbuf2(m_in), dbuf3(m_in);
+        dbuf1.setZero(m_in); dbuf2.setZero(m_in); dbuf3.setZero(m_in);
+        if(m_buf1>1) dbuf1 = (ztz_buf1*snp_delta.segment(snp_buf1_start, m_buf1)).array()/msx.segment(snp_start, m_in).array().sqrt();
+        dbuf2 = (ztz_in*snp_delta.segment(snp_start, m_in)).array()/msx.segment(snp_start, m_in).array().sqrt();
+        if(m_buf2>1) dbuf3 = (ztz_buf2*snp_delta.segment(snp_buf2_start, m_buf2)).array()/msx.segment(snp_start, m_in).array().sqrt();
+        Eigen::VectorXd bzy_delta(m_in);
+        int nsnp_region = m_in;
+        if(m_buf1>1) nsnp_region += m_buf1;
+        if(m_buf2>1) nsnp_region += m_buf2;
+        bzy_delta = bzy.segment(snp_start, m_in) - (dbuf1 + dbuf2 + dbuf3)/(double)nsnp_region;
+        bzyAdj.segment(snp_start, m_in) = bzy_delta;
+
+        // Test bzx
+        Eigen::VectorXd t1(m_in), t2(m_in), t3(m_in);
+        t1.setZero(m_in); t2.setZero(m_in); t3.setZero(m_in);
+        if(m_buf1>1) t1 = (ztz_buf1*snp_delta2.segment(snp_buf1_start, m_buf1)).array()/msx.segment(snp_start, m_in).array().sqrt();
+        t2 = (ztz_in*snp_delta2.segment(snp_start, m_in)).array()/msx.segment(snp_start, m_in).array().sqrt();
+        if(m_buf2>1) t3 = (ztz_buf2*snp_delta2.segment(snp_buf2_start, m_buf2)).array()/msx.segment(snp_start, m_in).array().sqrt();
+        Eigen::VectorXd bzx_delta(m_in);
+        bzx_delta = (t1 + t2 + t3)/(double)nsnp_region;
+        bzxHat.segment(snp_start, m_in) = bzx_delta;
+
+        // move the window
+        if(snp_end == m-1) break;
+        bool end_chr_flag1 = false, end_chr_flag2 = false;
+        for(int i=0; i<nchr; i++) {
+            if(snp_end == chr_end_index[i])
+                end_chr_flag1=true;
+            if(snp_buf2_end == chr_end_index[i])
+                end_chr_flag2=true;
+        }
+        if(end_chr_flag1) {
+            snp_buf1_start = snp_buf1_end = -1;
+            snp_start = snp_end + 1;
+            snp_end = PCAdjust::windowEnd(snp_start, input.include, input.chromosomes, input.positions, input.windowSize);
+            snp_buf2_start = snp_end + 1;
+            snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, input.include, input.chromosomes, input.positions, input.windowSize);
+        } else if(end_chr_flag2) {
+            snp_buf1_start = snp_start; snp_buf1_end = snp_end;
+            snp_start = snp_buf2_start; snp_end = snp_buf2_end;
+            snp_buf2_start = snp_buf2_end = -1;
+        } else {
+            snp_buf1_start = snp_start; snp_buf1_end = snp_end;
+            snp_start = snp_buf2_start; snp_end = snp_buf2_end;
+            snp_buf2_start = snp_end + 1;
+            snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, input.include, input.chromosomes, input.positions, input.windowSize);
+        }
+    }
+}
+
 std::vector<std::string> PCAdjust::updateSnpFreq(const std::vector<std::string> &metaNames,
                                                  const std::vector<int> &remain,
                                                  const std::map<std::string, int> &snpNameMap,

@@ -4,6 +4,7 @@
 
 #include "infra/Logger.h"
 
+#include <functional>
 #include <iterator>
 
 void gcta::read_pc_adjust_file(string pcadjust_list_file, string pc_file) {
@@ -177,134 +178,13 @@ double calcu_ztz_product_b(map<string,int> meta_snp_name_map, vector<string> snp
 }
 
 void gcta::adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size) {
-    int snp_index = 0, m = _include.size(), n = _keep.size(), ncovar = _meta_snp_b.cols();
-//cout<<"ncovar "<<ncovar<<endl;
-
-    // Estimate var(z)
-    eigenVector msx(m);
-    for(int i=0; i<m; i++) {
-        eigenVector z_buf(n);
-        makex_eigenVector(_include[i], z_buf, false, true);
-        msx(i) = z_buf.squaredNorm()/(double)(n-1);
-    }
-
-    // Open the window
-    int snp_start = -1, snp_end = -1, snp_buf1_start = -1, snp_buf1_end = -1, snp_buf2_start = -1, snp_buf2_end = -1; 
-    snp_start = 0;
-    snp_end = PCAdjust::windowEnd(snp_start, _include, _chr, _bp, wind_size);
-    snp_buf2_start = snp_end + 1;
-    snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, _include, _chr, _bp, wind_size);
-    // adjust SNP effects
-    eigenVector bxy_adj(ncovar);
-    for(int i=0; i<ncovar; i++) bxy_adj(i) = bxy_hat(i)/_eigen_value[i];
-    eigenVector snp_delta = (_meta_snp_b.array()*_meta_snp_n_o.array()).matrix()*bxy_adj;
-
-eigenVector bxy_adj2(ncovar);
-for(int i=0; i<ncovar; i++) bxy_adj2(i) = 1/_eigen_value[i];
-eigenVector snp_delta2 = (_meta_snp_b.array()*_meta_snp_n_o.array()).matrix()*bxy_adj2;
-
-    // determine start and end of each chromosome
-    vector<int> chr_start_index, chr_end_index;
-    chr_start_index.push_back(_chr[0]);
-    for(int i=1, j=0; i<m; i++) {
-        if(_chr[i]==chr_start_index[j]) continue;
-        chr_start_index.push_back(i);
-        chr_end_index.push_back(i-1);
-    }
-    chr_end_index.push_back(m-1);
-    int nchr = chr_start_index.size();
-
-//for(int i=0; i<nchr; i++) {
-//    cout<<"i "<< i+1 << " " << chr_start_index[i] << " "<< chr_end_index[i] << endl;
-//}    
-    eigenMatrix x_sub, x_sub_buf1, x_sub_buf2;
-    eigenMatrix ztz_buf1, ztz_in, ztz_buf2; 
-    while(1) {
-        int m_buf1 = snp_buf1_end - snp_buf1_start + 1, m_in = snp_end - snp_start + 1, m_buf2 = snp_buf2_end - snp_buf2_start + 1;
-
-        eigenVector z_buf(n);
-        
-        if(m_buf1==1) {
-            // the first iteration
-            // re-code for SNPs in the window
-            x_sub.resize(n, m_in);
-            for(int i=snp_start; i<=snp_end; i++) {
-                makex_eigenVector(_include[i], z_buf, false, true);
-                z_buf = z_buf/sqrt(msx(i));
-                x_sub.col(i-snp_start) = z_buf;
-            }
-        } else {
-            x_sub = x_sub_buf2;
-        }      
-        // buf 1
-        if(m_buf1>1) {
-            ztz_buf1 = ztz_buf2.transpose();
-        }
-        // within window
-        ztz_in = x_sub.transpose()*x_sub/(double)(n-1);
-        // buf 2
-        if(m_buf2>1) {          
-            // re-code for SNPs in the left buf window
-            x_sub_buf2.resize(n, m_buf2);
-            for(int i = snp_buf2_start; i <= snp_buf2_end; i++) {
-                makex_eigenVector(_include[i], z_buf, false, true);
-                z_buf = z_buf/sqrt(msx(i));
-                x_sub_buf2.col(i-snp_buf2_start) = z_buf;
-            }         
-            ztz_buf2 = x_sub.transpose()*x_sub_buf2/(double)(n-1);                 
-        }
-//LOGGER<<"snp "<<snp_buf1_start << " "<<m_buf1 << " "<< snp_start<<" "<< m_in << " "<< snp_buf2_start<<" "<<m_buf2<<endl;
-        // adjust SNP effect
-        eigenVector dbuf1(m_in), dbuf2(m_in), dbuf3(m_in);
-        dbuf1.setZero(m_in); dbuf2.setZero(m_in); dbuf3.setZero(m_in);
-        if(m_buf1>1) dbuf1 = (ztz_buf1*snp_delta.segment(snp_buf1_start, m_buf1)).array()/msx.segment(snp_start, m_in).array().sqrt();             
-        dbuf2 = (ztz_in*snp_delta.segment(snp_start, m_in)).array()/msx.segment(snp_start, m_in).array().sqrt();
-        if(m_buf2>1) dbuf3 = (ztz_buf2*snp_delta.segment(snp_buf2_start, m_buf2)).array()/msx.segment(snp_start, m_in).array().sqrt();
-        eigenVector bzy_delta(m_in);
-        int nsnp_region = m_in;
-        if(m_buf1>1) nsnp_region += m_buf1;
-        if(m_buf2>1) nsnp_region += m_buf2;      
-        bzy_delta = bzy.segment(snp_start, m_in) - (dbuf1 + dbuf2 + dbuf3)/(double)nsnp_region;               
-        bzy_adj.segment(snp_start, m_in) = bzy_delta;
-            
-// Test bzx
-//cout<<"nsnp_region "<<nsnp_region<<endl;
-//LOGGER<<"one window complete"<<endl;        
-eigenVector t1(m_in), t2(m_in), t3(m_in);
-t1.setZero(m_in); t2.setZero(m_in); t3.setZero(m_in);
-if(m_buf1>1) t1 = (ztz_buf1*snp_delta2.segment(snp_buf1_start, m_buf1)).array()/msx.segment(snp_start, m_in).array().sqrt();             
-t2 = (ztz_in*snp_delta2.segment(snp_start, m_in)).array()/msx.segment(snp_start, m_in).array().sqrt();
-if(m_buf2>1) t3 = (ztz_buf2*snp_delta2.segment(snp_buf2_start, m_buf2)).array()/msx.segment(snp_start, m_in).array().sqrt();
-eigenVector bzx_delta(m_in);    
-bzx_delta = (t1 + t2 + t3)/(double)nsnp_region;             
-bzx_hat.segment(snp_start, m_in) = bzx_delta;
-
-        // move the window
-        if(snp_end == m-1) break;
-        bool end_chr_flag1 = false, end_chr_flag2 = false;
-        for(int i=0; i<nchr; i++) {
-            if(snp_end == chr_end_index[i]) 
-                end_chr_flag1=true;
-            if(snp_buf2_end == chr_end_index[i])
-                end_chr_flag2=true;
-        }
-        if(end_chr_flag1) {
-            snp_buf1_start = snp_buf1_end = -1;
-            snp_start = snp_end + 1;
-            snp_end = PCAdjust::windowEnd(snp_start, _include, _chr, _bp, wind_size);
-            snp_buf2_start = snp_end + 1;
-            snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, _include, _chr, _bp, wind_size);
-        } else if(end_chr_flag2) {
-            snp_buf1_start = snp_start; snp_buf1_end = snp_end;
-            snp_start = snp_buf2_start; snp_end = snp_buf2_end;
-            snp_buf2_start = snp_buf2_end = -1;           
-        } else {
-            snp_buf1_start = snp_start; snp_buf1_end = snp_end;
-            snp_start = snp_buf2_start; snp_end = snp_buf2_end;
-            snp_buf2_start = snp_end + 1;
-            snp_buf2_end = PCAdjust::windowEnd(snp_buf2_start, _include, _chr, _bp, wind_size);
-        }
-    }
+    PCAdjust::Input input{_include, _chr, _bp, _meta_snp_b, _meta_snp_n_o, _eigen_value,
+                          static_cast<int>(_keep.size()), wind_size};
+    const std::function<void(int, Eigen::VectorXd &)> readGenotype =
+        [this](int marker, Eigen::VectorXd &values) {
+            makex_eigenVector(marker, values, false, true);
+        };
+    PCAdjust::adjust(input, readGenotype, bzy, bxy_hat, bzy_adj, bzx_hat);
 }
 
 void output_snp_effect_for_pc(string output_file, vector<string> meta_snp_name, vector<int> meta_snp_remain, 

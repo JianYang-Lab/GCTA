@@ -267,8 +267,154 @@ bool testWindowEnd() {
                  "PC-adjust window did not stop at the end of data");
 }
 
+bool testAdjustSingleWindow() {
+    const int sampleCount = 6;
+    Eigen::MatrixXd genotypes(3, 6);
+    genotypes << 2, 2, 2, 0, 0, 0,
+                 0, 1, 2, 1, 0, 2,
+                 2, 1, 0, 2, 0, 1;
+    const std::vector<int> include{0, 1, 2};
+    const std::vector<int> chromosomes{1, 1, 1};
+    const std::vector<int> positions{100, 200, 300};
+    Eigen::MatrixXd metaBeta(3, 2), metaN(3, 2);
+    metaBeta << 0.10, 0.20,
+                -0.15, 0.05,
+                0.25, -0.10;
+    metaN << 1000, 900,
+             1100, 950,
+             1200, 1000;
+    const std::vector<double> eigenvalues{2.0, 3.0};
+    Eigen::VectorXd bzy(3), bxyHat(2);
+    bzy << 0.5, -0.3, 0.8;
+    bxyHat << 0.004, -0.0025;
+
+    Eigen::VectorXd bzyAdj = Eigen::VectorXd::Constant(3, 12345.0);
+    Eigen::VectorXd bzxHat = Eigen::VectorXd::Constant(3, -12345.0);
+    std::vector<int> calls, callbackSizes;
+    const auto reader = [&](int marker, Eigen::VectorXd &values) {
+        calls.push_back(marker);
+        callbackSizes.push_back(values.size());
+        values = genotypes.row(marker).transpose();
+        values.array() -= values.mean();
+    };
+
+    const PCAdjust::Input input{include, chromosomes, positions, metaBeta, metaN, eigenvalues,
+                                sampleCount, 1000};
+    PCAdjust::adjust(input, reader, bzy, bxyHat, bzyAdj, bzxHat);
+
+    Eigen::VectorXd expectedAdj(3), expectedBzx(3);
+    expectedAdj << 0.48478548451374537, -0.0985985995265814, 0.5109028085340115;
+    expectedBzx << 33.47193406976015, -35.714974640621655, 49.690399499995344;
+    if(!check(bzyAdj.size() == 3 && bzxHat.size() == 3,
+              "PC-adjust single-window output dimensions differ") ||
+       !check(calls == std::vector<int>({0, 1, 2, 0, 1, 2}),
+              "PC-adjust single-window callback marker order or count differs") ||
+       !check(callbackSizes == std::vector<int>(6, sampleCount),
+              "PC-adjust single-window callback vector size differs")) return false;
+    for(int i = 0; i < 3; i++) {
+        if(!check(close(bzyAdj(i), expectedAdj(i)),
+                  "PC-adjust single-window adjusted beta differs") ||
+           !check(close(bzxHat(i), expectedBzx(i)),
+                  "PC-adjust single-window covariate effect differs")) return false;
+    }
+    return true;
+}
+
+bool testAdjustMultipleWindows() {
+    const int sampleCount = 6;
+    Eigen::MatrixXd genotypes(12, 6);
+    genotypes << 2, 2, 2, 0, 0, 0,
+                 0, 1, 2, 1, 0, 2,
+                 2, 1, 0, 2, 0, 1,
+                 2, 2, 0, 1, 1, 0,
+                 2, 2, 1, 1, 0, 0,
+                 2, 2, 0, 0, 1, 1,
+                 1, 2, 1, 1, 0, 1,
+                 1, 1, 1, 2, 1, 0,
+                 2, 1, 0, 1, 2, 0,
+                 0, 2, 1, 1, 0, 2,
+                 1, 0, 2, 1, 2, 0,
+                 2, 0, 1, 0, 1, 2;
+    const std::vector<int> include{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+    const std::vector<int> chromosomes{1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2};
+    const std::vector<int> positions{100, 200, 1000, 1100, 2000, 2100,
+                                     100, 200, 1000, 1100, 2000, 2100};
+    Eigen::MatrixXd metaBeta(12, 2), metaN(12, 2);
+    metaBeta << 0.10, 0.20,
+                -0.15, 0.05,
+                0.25, -0.10,
+                0.30, 0.15,
+                -0.20, 0.08,
+                0.12, -0.18,
+                0.22, 0.11,
+                -0.08, 0.24,
+                0.18, -0.12,
+                -0.05, 0.16,
+                0.28, 0.06,
+                0.14, -0.22;
+    metaN << 1000, 900,
+             1100, 950,
+             1200, 1000,
+             1050, 1150,
+             980, 1020,
+             1120, 940,
+             1010, 1080,
+             990, 1060,
+             1030, 970,
+             1090, 1010,
+             960, 1130,
+             1140, 930;
+    const std::vector<double> eigenvalues{2.0, 3.0};
+    Eigen::VectorXd bzy(12), bxyHat(2);
+    bzy << 0.5, -0.3, 0.8, 0.1, -0.6, 0.4, 0.2, -0.9, 0.7, -0.4, 0.3, -0.2;
+    bxyHat << 0.004, -0.0025;
+
+    Eigen::VectorXd bzyAdj = Eigen::VectorXd::Constant(12, 12345.0);
+    Eigen::VectorXd bzxHat = Eigen::VectorXd::Constant(12, -12345.0);
+    std::vector<int> calls, callbackSizes;
+    const auto reader = [&](int marker, Eigen::VectorXd &values) {
+        calls.push_back(marker);
+        callbackSizes.push_back(values.size());
+        values = genotypes.row(marker).transpose();
+        values.array() -= values.mean();
+    };
+
+    const PCAdjust::Input input{include, chromosomes, positions, metaBeta, metaN, eigenvalues,
+                                sampleCount, 150};
+    PCAdjust::adjust(input, reader, bzy, bxyHat, bzyAdj, bzxHat);
+
+    Eigen::VectorXd expectedAdj(12), expectedBzx(12);
+    expectedAdj << 0.4432854444661727, -0.04701569457687921,
+                   0.633915274558711, -0.10271196883256845,
+                   -0.7261293739745858, 0.20006174886810862,
+                   0.19695260332906145, -0.8530170337336948,
+                   0.48454786265546546, -0.09875505868124701,
+                   0.031056924006212683, -0.47375062214541186;
+    expectedBzx << 45.135392850755736, -71.8569761519464,
+                   38.78335680974636, 60.232337995560165,
+                   43.09555179135534, 46.34716730863628,
+                   59.47623592435933, 21.67983052908379,
+                   20.45652813790824, -37.58224668433242,
+                   87.76566811686676, 6.4845971347493965;
+    if(!check(bzyAdj.size() == 12 && bzxHat.size() == 12,
+              "PC-adjust multi-window output dimensions differ") ||
+       !check(calls == std::vector<int>({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+                                         0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+                                         8, 9, 10, 11, 10, 11}),
+              "PC-adjust multi-window callback marker order or count differs") ||
+       !check(callbackSizes == std::vector<int>(28, sampleCount),
+              "PC-adjust multi-window callback vector size differs")) return false;
+    for(int i = 0; i < 12; i++) {
+        if(!check(close(bzyAdj(i), expectedAdj(i)),
+                  "PC-adjust multi-window adjusted beta differs") ||
+           !check(close(bzxHat(i), expectedBzx(i)),
+                  "PC-adjust multi-window covariate effect differs")) return false;
+    }
+    return true;
+}
+
 }
 
 int main() {
-    return testWriteAdjusted() && testUpdateSnpFreq() && testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() ? 0 : 1;
+    return testWriteAdjusted() && testUpdateSnpFreq() && testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() && testAdjustSingleWindow() && testAdjustMultipleWindows() ? 0 : 1;
 }
