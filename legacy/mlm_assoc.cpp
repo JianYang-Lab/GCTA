@@ -226,12 +226,11 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
     LOGGER<<"\nSaving the results of the mixed linear model association analyses of "<<m<<" SNPs to ["+filename+"] ..."<<endl;
     ofstream ofile(filename.c_str());
     if(!ofile) LOGGER.e(0, "cannot open the file ["+filename+"] to write.");
-    ofile<<"Chr\tSNP\tbp\tA1\tA2\tFreq\tb\tse\tp"<<endl;
+    MLMA::writeAssociationHeader(ofile);
 	for(i=0; i<m; i++){
         j=_include[i];
-        ofile<<_chr[j]<<"\t"<<_snp_name[j]<<"\t"<<_bp[j]<<"\t"<<_ref_A[j]<<"\t"<<_other_A[j]<<"\t";
-        if(pval[i]>1.5) ofile<<"NA\tNA\tNA\tNA"<<endl;
-        else ofile<<0.5*_mu[j]<<"\t"<<beta[i]<<"\t"<<se[i]<<"\t"<<pval[i]<<endl;
+        MLMA::AssociationRecord record{_chr[j], _snp_name[j], _bp[j], _ref_A[j], _other_A[j], 0.5*_mu[j], beta[i], se[i], pval[i]};
+        MLMA::writeAssociationRow(ofile, record);
     }
     ofile.close();
 }
@@ -411,13 +410,12 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     LOGGER<<"\nSaving the results of the mixed linear model association analyses of "<<_include.size()<<" SNPs to ["+filename+"] ..."<<endl;
     ofstream ofile(filename.c_str());
     if(!ofile) LOGGER.e(0, "cannot open the file ["+filename+"] to write.");
-    ofile<<"Chr\tSNP\tbp\tA1\tA2\tFreq\tb\tse\tp"<<endl;
+    MLMA::writeAssociationHeader(ofile);
     for(c1=0; c1<chrs.size(); c1++){
         for(i=0; i<icld_chrs[c1].size(); i++){
             j=icld_chrs[c1][i];
-            ofile<<_chr[j]<<"\t"<<_snp_name[j]<<"\t"<<_bp[j]<<"\t"<<_ref_A[j]<<"\t"<<_other_A[j]<<"\t";
-            if(pval[c1][i]>1.5) ofile<<"NA\tNA\tNA\tNA"<<endl;
-            else ofile<<0.5*_mu[j]<<"\t"<<beta[c1][i]<<"\t"<<se[c1][i]<<"\t"<<pval[c1][i]<<endl;
+            MLMA::AssociationRecord record{_chr[j], _snp_name[j], _bp[j], _ref_A[j], _other_A[j], 0.5*_mu[j], beta[c1][i], se[c1][i], pval[c1][i]};
+            MLMA::writeAssociationRow(ofile, record);
         }
     }
     ofile.close();

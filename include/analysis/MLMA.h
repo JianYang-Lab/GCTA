@@ -4,9 +4,26 @@
 #include <Eigen/Dense>
 
 #include <functional>
+#include <iosfwd>
+#include <string>
 #include <vector>
 
 namespace MLMA {
+    struct AssociationRecord {
+        int chr;
+        std::string SNP;
+        int bp;
+        std::string A1;
+        std::string A2;
+        double freq;
+        double b;
+        double se;
+        double p;
+    };
+
+    void writeAssociationHeader(std::ostream &out);
+    void writeAssociationRow(std::ostream &out, const AssociationRecord &record);
+
     template<typename Scalar>
     using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
     template<typename Scalar>

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <sstream>
 #include <utility>
 #include <vector>
 
@@ -30,6 +31,34 @@ bool invert(int size, float *matrix) {
         for(int j = 0; j < size; j++) matrix[i * size + j] = dense(i, j);
     }
     return true;
+}
+
+bool testAssociationWriter() {
+    std::ostringstream output;
+    MLMA::writeAssociationHeader(output);
+    if(!check(output.str() == "Chr\tSNP\tbp\tA1\tA2\tFreq\tb\tse\tp\n", "MLMA association header differs")) return false;
+
+    const MLMA::AssociationRecord numeric{7, "rs7", 12345, "A", "G", 0.25, 1.5, 0.125, 0.05};
+    output.str("");
+    MLMA::writeAssociationRow(output, numeric);
+    if(!check(output.str() == "7\trs7\t12345\tA\tG\t0.25\t1.5\t0.125\t0.05\n", "MLMA numeric association row differs")) return false;
+
+    MLMA::AssociationRecord sentinel = numeric;
+    sentinel.p = 2.0;
+    output.str("");
+    MLMA::writeAssociationRow(output, sentinel);
+    if(!check(output.str() == "7\trs7\t12345\tA\tG\tNA\tNA\tNA\tNA\n", "MLMA association sentinel row differs")) return false;
+
+    MLMA::AssociationRecord boundary = numeric;
+    boundary.p = 1.5;
+    output.str("");
+    MLMA::writeAssociationRow(output, boundary);
+    if(!check(output.str() == "7\trs7\t12345\tA\tG\t0.25\t1.5\t0.125\t1.5\n", "MLMA association p-value boundary differs")) return false;
+
+    const MLMA::AssociationRecord fieldOrder{22, "rsOrder", 987654, "C", "T", 0.75, -3.5, 2.25, 0.0001};
+    output.str("");
+    MLMA::writeAssociationRow(output, fieldOrder);
+    return check(output.str() == "22\trsOrder\t987654\tC\tT\t0.75\t-3.5\t2.25\t0.0001\n", "MLMA association field order differs");
 }
 
 template<typename Scalar>
@@ -188,7 +217,7 @@ bool testLargeBlocks(double tolerance) {
 }
 
 int main() {
-    return testLocoGrm<float>() && testLocoGrm<double>() &&
+    return testAssociationWriter() && testLocoGrm<float>() && testLocoGrm<double>() &&
         testSubtractGrm<float>(2e-5) && testSubtractGrm<double>(2e-5) &&
         testSmall<float>(2e-5) && testSmall<double>(2e-5) &&
         testLargeBlocks<float>(2e-5) && testLargeBlocks<double>(2e-5) ? 0 : 1;

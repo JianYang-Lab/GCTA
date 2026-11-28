@@ -9,7 +9,18 @@
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <ostream>
 #include <vector>
+
+void MLMA::writeAssociationHeader(std::ostream &out) {
+    out << "Chr\tSNP\tbp\tA1\tA2\tFreq\tb\tse\tp" << std::endl;
+}
+
+void MLMA::writeAssociationRow(std::ostream &out, const AssociationRecord &record) {
+    out << record.chr << "\t" << record.SNP << "\t" << record.bp << "\t" << record.A1 << "\t" << record.A2 << "\t";
+    if(record.p > 1.5) out << "NA\tNA\tNA\tNA" << std::endl;
+    else out << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << std::endl;
+}
 
 template<typename Scalar>
 MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std::vector<int> &chrs,
