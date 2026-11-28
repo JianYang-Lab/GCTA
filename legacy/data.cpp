@@ -17,6 +17,7 @@
 #include "data/io/PlinkWriter.h"
 
 #include "infra/Logger.h"
+#include "infra/utils.hpp"
 
 #include "gcta.h"
 #include "StrFunc.h"
@@ -1134,26 +1135,12 @@ void gcta::dose2bed() {
 }
 
 void gcta::update_id_map_kp(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep) {
-    int i = 0;
-    map<string, int> id_map_buf(id_map);
-    for (i = 0; i < id_list.size(); i++) id_map_buf.erase(id_list[i]);
-    map<string, int>::iterator iter;
-    for (iter = id_map_buf.begin(); iter != id_map_buf.end(); iter++) id_map.erase(iter->first);
-
-    keep.clear();
-    for (iter = id_map.begin(); iter != id_map.end(); iter++) keep.push_back(iter->second);
-    stable_sort(keep.begin(), keep.end());
+    keep_id_map(id_list, id_map, keep);
 }
 
 void gcta::update_id_map_rm(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep)
 {
-    int i = 0;
-    for (i = 0; i < id_list.size(); i++) id_map.erase(id_list[i]);
-
-    keep.clear();
-    map<string, int>::iterator iter;
-    for (iter = id_map.begin(); iter != id_map.end(); iter++) keep.push_back(iter->second);
-    stable_sort(keep.begin(), keep.end());
+    remove_id_map(id_list, id_map, keep);
 }
 
 void gcta::read_snplist(string snplistfile, vector<string> &snplist, string msg)

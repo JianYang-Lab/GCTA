@@ -131,4 +131,20 @@ uint64_t getFileByteSize(FILE * file) {
     return f_size;
 }
 
+void keep_id_map(const std::vector<std::string> &idList, std::map<std::string, int> &idMap, std::vector<int> &keep) {
+    std::map<std::string, int> remaining(idMap);
+    for (const std::string &id : idList) remaining.erase(id);
+    for (const auto &item : remaining) idMap.erase(item.first);
+    keep.clear();
+    for (const auto &item : idMap) keep.push_back(item.second);
+    std::stable_sort(keep.begin(), keep.end());
+}
+
+void remove_id_map(const std::vector<std::string> &idList, std::map<std::string, int> &idMap, std::vector<int> &keep) {
+    for (const std::string &id : idList) idMap.erase(id);
+    keep.clear();
+    for (const auto &item : idMap) keep.push_back(item.second);
+    std::stable_sort(keep.begin(), keep.end());
+}
+
 

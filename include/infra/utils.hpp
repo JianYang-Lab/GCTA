@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <numeric>
 #include <sstream>
 #include <vector>
@@ -43,6 +44,8 @@ std::string joinPath(const std::string & dir, const std::string & path);
 std::string getSSEvar();
 std::string getOSName();
 uint64_t getFileByteSize(FILE * file);
+void keep_id_map(const std::vector<std::string> &idList, std::map<std::string, int> &idMap, std::vector<int> &keep);
+void remove_id_map(const std::vector<std::string> &idList, std::map<std::string, int> &idMap, std::vector<int> &keep);
 
 template <typename T>
 bool hasVectorDuplicate(const std::vector<T> &v){

@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,41 @@ int main(){
     bool found = false;
     if(findElementVector(primary, std::string("c"), found) != 2 || !found) return fail("existing element search failed");
     if(findElementVector(primary, std::string("missing"), found) != -1 || found) return fail("missing element search failed");
+
+    std::map<std::string, int> id_map{{"a", 30}, {"b", 40}, {"c", 10}, {"d", 20}};
+    std::vector<int> keep{9};
+    keep_id_map({"a", "c"}, id_map, keep);
+    if(id_map != std::map<std::string, int>({{"a", 30}, {"c", 10}})) return fail("id-map keep failed");
+    if(keep != std::vector<int>({10, 30})) return fail("id-map keep ordering failed");
+
+    id_map = {{"a", 5}, {"b", 2}, {"c", 3}};
+    keep_id_map({"a", "a"}, id_map, keep);
+    if(id_map != std::map<std::string, int>({{"a", 5}})) return fail("duplicate id-map keep failed");
+    if(keep != std::vector<int>({5})) return fail("duplicate id-map keep ordering failed");
+
+    id_map = {{"a", 1}, {"b", 2}};
+    keep_id_map({"missing", "missing"}, id_map, keep);
+    if(!id_map.empty() || !keep.empty()) return fail("unknown id-map keep did not empty the map");
+
+    id_map = {{"a", 30}, {"b", 10}, {"c", 20}};
+    remove_id_map({"b"}, id_map, keep);
+    if(id_map != std::map<std::string, int>({{"a", 30}, {"c", 20}})) return fail("id-map removal failed");
+    if(keep != std::vector<int>({20, 30})) return fail("id-map removal ordering failed");
+
+    keep = {7};
+    remove_id_map({}, id_map, keep);
+    if(id_map != std::map<std::string, int>({{"a", 30}, {"c", 20}})) return fail("empty id-map removal changed the map");
+    if(keep != std::vector<int>({20, 30})) return fail("empty id-map removal did not rebuild keep");
+
+    keep_id_map({}, id_map, keep);
+    if(!id_map.empty() || !keep.empty()) return fail("empty id-map keep did not empty the map");
+
+    id_map = {{"a", 5}, {"b", 1}, {"c", 5}, {"d", 1}};
+    remove_id_map({"b", "b", "missing"}, id_map, keep);
+    if(id_map != std::map<std::string, int>({{"a", 5}, {"c", 5}, {"d", 1}})){
+        return fail("duplicate id-map removal failed");
+    }
+    if(keep != std::vector<int>({1, 5, 5})) return fail("duplicate id-map values were not kept");
 
     if(getOSName().empty() || getSSEvar().empty() || getLocalTime().empty()) return fail("system helpers failed");
     if(getFileName("plain") != "plain" || getFileName("/tmp/prefix") != "prefix") return fail("basename failed");
