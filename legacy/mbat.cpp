@@ -342,7 +342,6 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
     // Step 1. read snp set file and ma file.
     /////////////////////////////////////////
     int i = 0, j = 0;
-    int snp_count;
 
     // read SNP set file
     vector<string> set_name;
@@ -472,73 +471,34 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
             continue;
         }
      
-        // Step 3.1 run mBAT analysis
-        // calculate LD matrix 
-        // Step 3.2 run fastBAT
-        // actually both mBAT and fatBAT use LD matrix, it may be possible to use one LD matrix to speed up later.
-        chisq_o[i] = 0;
-        min_snp_pval[i]=2;
-        min_snp_name[i]="na";
-        for (j = 0; j < snp_indx.size(); j++) {
-            if (min_snp_pval[i] > snp_pval[snp_indx[j]]) {
-                min_snp_pval[i] = snp_pval[snp_indx[j]];
-                min_snp_name[i] = snp_name[snp_indx[j]];
+        const MBAT::SetResult result = MBAT::evaluateSet(
+            snp_indx, snp_name, snp_pval, beta, beta_se, snp_chisq, mbat_svd_gamma, sbat_ld_cutoff,
+            [this, sbat_ld_cutoff](const vector<int> &indices) {
+                vector<int> lambda_indices(indices);
+                VectorXd eigenval;
+                int count = 0;
+                vector<int> subset;
+                MatrixXf rval(indices.size(), indices.size());
+                mbat_calcu_lambda(lambda_indices, rval, eigenval, count, sbat_ld_cutoff, subset);
+                return SBAT::Result{rval, subset, count, eigenval};
+            });
+        chisq_o[i] = result.fastbatChisq;
+        snp_num_in_set[i] = result.count;
+        fastbat_set_pvalue[i] = result.fastbatPvalue;
+        min_snp_pval[i] = result.topPvalue;
+        min_snp_name[i] = result.topName;
+        eigenvalueNum_mBAT[i] = result.eigenvalueCount;
+        Chisq_mBAT[i] = result.mbatChisq;
+        P_mbat_svd_prop[i] = result.mbatPvalue;
+        P_mBATcombo[i] = result.combinedPvalue;
+
+        if (mbat_write_snpset && result.multiSNP) {
+            rogoodsnp << set_name[i] << endl;
+            for (int k = 0; k < snp_indx.size(); k++) {
+                rogoodsnp << snp_name[snp_indx[k]] << endl;
             }
-            chisq_o[i] += snp_chisq[snp_indx[j]];
+            rogoodsnp << "END" << endl << endl;
         }
-
-        if(snp_num_in_set[i] == 1) {
-            // consider fastbat
-            fastbat_set_pvalue[i] = StatFunc::pchisq(chisq_o[i], 1.0);
-            // mbat
-            const int k = 0;
-            const MBAT::AssociationResult association = MBAT::singletonAssociation(
-                beta[snp_indx[k]]/beta_se[snp_indx[k]]);
-            eigenvalueNum_mBAT[i] = association.eigenvalueCount;
-            Chisq_mBAT[i] = association.chisq;
-            P_mbat_svd_prop[i] = association.pvalue;
-        } else {
-            snp_count=snp_num_in_set[i];
-            VectorXd eigenval;
-            vector<int> sub_indx;
-            MatrixXf rval(snp_indx.size(), snp_indx.size());;
-            // extract eigenval for fastbat
-            mbat_calcu_lambda(snp_indx, rval, eigenval, snp_count, sbat_ld_cutoff, sub_indx);
-            ///////////////////////////////////////////////////////////////////////////////
-            // Step 3.1 run mBAT analysis
-            VectorXd zscore_in_set;
-            zscore_in_set.resize(snp_indx.size());
-            // min_snp_pval[j]=2;
-            // min_snp_name[j]="na";
-
-            for(int k = 0; k < snp_indx.size(); k++){
-                zscore_in_set[k] = beta[snp_indx[k]]/beta_se[snp_indx[k]];
-            }
-
-            const MBAT::AssociationResult association = MBAT::association(rval, mbat_svd_gamma, zscore_in_set);
-            eigenvalueNum_mBAT[i] = association.eigenvalueCount;
-            Chisq_mBAT[i] = association.chisq;
-            P_mbat_svd_prop[i] = association.pvalue;
-            ///////////////////////////////////////////////////////////////////////////////
-            //Step 3.2 recalculate chisq value from low correlation snp subset
-            vector<double> chisq_set;
-            for (int k = 0; k < snp_indx.size(); k++) chisq_set.push_back(snp_chisq[snp_indx[k]]);
-            const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(
-                chisq_set, chisq_o[i], sbat_ld_cutoff, SBAT::Result{MatrixXf(), sub_indx, snp_count, eigenval});
-            chisq_o[i] = fastbat.chisq;
-            snp_num_in_set[i] = snp_count;
-            fastbat_set_pvalue[i] = fastbat.pvalue;
-        
-            if (mbat_write_snpset) {
-                rogoodsnp << set_name[i] << endl;
-                for (int k = 0; k < snp_indx.size(); k++) {
-                    rogoodsnp << snp_name[snp_indx[k]] << endl;
-                }
-                rogoodsnp << "END" << endl << endl;
-            }
-        }
-        // Step 3.3 Combine fastbat and mbat p value to obtain mbat-combo p
-        mbat_ACATO(P_mbat_svd_prop[i],fastbat_set_pvalue[i],P_mBATcombo[i]);
         
         /////////////////////////////////////////
         // Step 4. output

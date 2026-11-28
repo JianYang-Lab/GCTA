@@ -102,3 +102,52 @@ MBAT::AssociationResult MBAT::singletonAssociation(double zscore) {
     result.pvalue = Distributions::chiSquareUpperSentinel(result.chisq, result.eigenvalueCount);
     return result;
 }
+
+MBAT::SetResult MBAT::evaluateSet(const std::vector<int> &indices, const std::vector<std::string> &snpNames,
+                                  const std::vector<double> &snpPvalues, const std::vector<double> &beta,
+                                  const std::vector<double> &betaSe, const std::vector<double> &snpChisq,
+                                  double gamma, double cutoff,
+                                  const std::function<SBAT::Result(const std::vector<int> &)> &lambdaCalculator) {
+    SetResult result;
+    result.count = indices.size();
+    result.fastbatChisq = 0.0;
+    result.topPvalue = 2.0;
+    result.topName = "na";
+    result.multiSNP = false;
+    for(int index : indices) {
+        if(result.topPvalue > snpPvalues[index]) {
+            result.topPvalue = snpPvalues[index];
+            result.topName = snpNames[index];
+        }
+        result.fastbatChisq += snpChisq[index];
+    }
+
+    if(result.count == 1) {
+        result.fastbatPvalue = Distributions::chiSquareUpperSentinel(result.fastbatChisq, 1.0);
+        const AssociationResult association = singletonAssociation(beta[indices[0]] / betaSe[indices[0]]);
+        result.eigenvalueCount = association.eigenvalueCount;
+        result.mbatChisq = association.chisq;
+        result.mbatPvalue = association.pvalue;
+    } else {
+        result.multiSNP = true;
+        SBAT::Result lambda = lambdaCalculator(indices);
+        Eigen::VectorXd zscores(indices.size());
+        for(int k = 0; k < static_cast<int>(indices.size()); k++) {
+            zscores[k] = beta[indices[k]] / betaSe[indices[k]];
+        }
+        const AssociationResult associationResult = association(lambda.correlation, gamma, zscores);
+        result.eigenvalueCount = associationResult.eigenvalueCount;
+        result.mbatChisq = associationResult.chisq;
+        result.mbatPvalue = associationResult.pvalue;
+
+        std::vector<double> chisq;
+        for(int index : indices) chisq.push_back(snpChisq[index]);
+        const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(chisq, result.fastbatChisq, cutoff, lambda);
+        result.fastbatChisq = fastbat.chisq;
+        result.count = lambda.count;
+        result.fastbatPvalue = fastbat.pvalue;
+        result.subset = lambda.subset;
+    }
+    result.combinedPvalue = combinedPvalue(result.mbatPvalue, result.fastbatPvalue);
+    return result;
+}

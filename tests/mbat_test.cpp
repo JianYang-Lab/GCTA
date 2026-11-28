@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -16,6 +18,12 @@ bool check(bool condition, const char *message) {
 
 bool close(double actual, double expected, double tolerance = 2e-5) {
     return std::abs(actual - expected) < tolerance * std::max(1.0, std::abs(expected));
+}
+
+double expectedCombinedPvalue(double mbatPvalue, double fastbatPvalue) {
+    const double statistic = 0.5 * (std::tan((0.5 - mbatPvalue) * M_PI) +
+                                    std::tan((0.5 - fastbatPvalue) * M_PI));
+    return statistic > 1e15 ? 1.0 / statistic / M_PI : 0.5 - std::atan(statistic) / M_PI;
 }
 
 }
@@ -61,8 +69,76 @@ bool testAssociation() {
                  "mBAT singleton association differs");
 }
 
+bool testSetSingleton() {
+    bool calculatorCalled = false;
+    const MBAT::SetResult result = MBAT::evaluateSet(
+        {1}, {"snp0", "snp1"}, {0.1, 0.2}, {0.0, 2.5}, {1.0, 2.0}, {9.0, 4.0}, 0.9, 0.9,
+        [&calculatorCalled](const std::vector<int> &) {
+            calculatorCalled = true;
+            return SBAT::Result{Eigen::MatrixXf(), {}, 0, Eigen::VectorXd()};
+        });
+    const float projected = 1.25f;
+    const float expectedMbatChisq = projected * (1.0f / 0.9999997f) * projected;
+    const double expectedMbatPvalue = std::erfc(std::sqrt(expectedMbatChisq / 2.0f));
+    const double expectedFastbatPvalue = std::erfc(std::sqrt(2.0));
+    return check(!calculatorCalled, "mBAT singleton set called the lambda calculator") &&
+        check(result.count == 1 && !result.multiSNP && result.subset.empty() &&
+                  close(result.topPvalue, 0.2) && result.topName == "snp1",
+              "mBAT singleton set count, flag, subset, or top SNP differs") &&
+        check(close(result.fastbatChisq, 4.0) && close(result.fastbatPvalue, expectedFastbatPvalue),
+              "mBAT singleton set fastBAT statistics differ") &&
+        check(result.eigenvalueCount == 1 && close(result.mbatChisq, expectedMbatChisq) &&
+                  close(result.mbatPvalue, expectedMbatPvalue),
+              "mBAT singleton set mBAT statistics differ") &&
+        check(close(result.combinedPvalue, expectedCombinedPvalue(expectedMbatPvalue, expectedFastbatPvalue)),
+              "mBAT singleton set combined pvalue differs");
+}
+
+bool testSetPruning() {
+    int calculatorCalls = 0;
+    std::vector<int> calculatorIndices;
+    Eigen::MatrixXf correlation = Eigen::MatrixXf::Zero(3, 3);
+    correlation.diagonal() << 1.0f, 2.0f, 4.0f;
+    const MBAT::SetResult result = MBAT::evaluateSet(
+        {2, 0, 1}, {"snp0", "snp1", "snp2"}, {0.2, 0.3, 0.05}, {2.0, 3.0, 4.0}, {1.0, 1.0, 1.0},
+        {4.0, 9.0, 1.0}, 0.9, 0.9,
+        [&calculatorCalls, &calculatorIndices, correlation](const std::vector<int> &indices) {
+            calculatorCalls++;
+            calculatorIndices = indices;
+            return SBAT::Result{correlation, {0, 2}, 2, Eigen::VectorXd::Ones(2)};
+        });
+    const double expectedMbatPvalue = std::erfc(std::sqrt(20.25 / 2.0)) +
+        std::sqrt(2.0 * 20.25 / M_PI) * std::exp(-20.25 / 2.0);
+    const double expectedFastbatPvalue = 0.00689306;
+    return check(calculatorCalls == 1 && calculatorIndices == std::vector<int>({2, 0, 1}),
+                 "mBAT pruned set lambda invocation or index order differs") &&
+        check(result.multiSNP && result.count == 2 && result.subset == std::vector<int>({0, 2}) &&
+                  close(result.topPvalue, 0.05) && result.topName == "snp2",
+              "mBAT pruned set flag, count, subset, or top SNP differs") &&
+        check(close(result.fastbatChisq, 10.0) && close(result.fastbatPvalue, expectedFastbatPvalue),
+              "mBAT pruned set fastBAT statistics differ") &&
+        check(result.eigenvalueCount == 3 && close(result.mbatChisq, 20.25) &&
+                  close(result.mbatPvalue, expectedMbatPvalue),
+              "mBAT pruned set z-score order or mBAT statistics differ") &&
+        check(close(result.combinedPvalue, expectedCombinedPvalue(result.mbatPvalue, result.fastbatPvalue)),
+              "mBAT pruned set combined pvalue differs");
+}
+
+bool testSetTopSNPTie() {
+    Eigen::MatrixXf correlation = Eigen::MatrixXf::Identity(2, 2);
+    const MBAT::SetResult result = MBAT::evaluateSet(
+        {1, 0}, {"snp0", "snp1"}, {0.05, 0.05}, {1.0, 1.0}, {1.0, 1.0}, {4.0, 2.0}, 0.9, 1.0,
+        [correlation](const std::vector<int> &indices) {
+            return SBAT::Result{correlation, {0, 1}, static_cast<int>(indices.size()), Eigen::VectorXd::Ones(2)};
+        });
+    return check(result.multiSNP && result.count == 2 && close(result.fastbatChisq, 6.0),
+                 "mBAT tied set output-relevant fields differ") &&
+        check(close(result.topPvalue, 0.05) && result.topName == "snp1",
+              "mBAT set did not retain the first top-SNP tie");
+}
+
 int main() {
-    if(!testSvd() || !testAssociation()) return 1;
+    if(!testSvd() || !testAssociation() || !testSetSingleton() || !testSetPruning() || !testSetTopSNPTie()) return 1;
     const double first = 0.2;
     const double second = 0.1;
     const double statistic = 0.5 * (std::tan((0.5 - first) * M_PI) + std::tan((0.5 - second) * M_PI));
