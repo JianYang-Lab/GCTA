@@ -257,11 +257,14 @@ def run_scenario(gcta, work_dir, scenario, threads):
         return artifacts
 
     option = "--fastBAT" if scenario == "fastbat" else "--mBAT-combo"
+    arguments = ["--bfile", prefix, option, meta, "--fastBAT-gene-list" if scenario == "fastbat" else "--mBAT-gene-list", genes]
+    if scenario == "fastbat":
+        arguments.append("--fastBAT-write-snpset")
     output = run_gcta(
         gcta,
         work_dir,
         scenario,
-        ["--bfile", prefix, option, meta, "--fastBAT-gene-list" if scenario == "fastbat" else "--mBAT-gene-list", genes],
+        arguments,
         threads=threads,
     )
     suffix = ".gene.fastbat" if scenario == "fastbat" else ".gene.assoc.mbat"
@@ -282,7 +285,9 @@ def run_scenario(gcta, work_dir, scenario, threads):
         assert float(rows[1][10]) > 0.0
         assert 0.0 < float(rows[1][11]) < 1.0
     if scenario == "fastbat":
-        return [result, run_fastbat_mapping(gcta, work_dir, prefix, meta, threads)]
+        retained = Path(f"{output}.gene.snpset")
+        assert retained.read_text(encoding="utf-8") == "GENE1\nrs1\nrs2\nEND\n\n"
+        return [result, retained, run_fastbat_mapping(gcta, work_dir, prefix, meta, threads)]
     return result
 
 

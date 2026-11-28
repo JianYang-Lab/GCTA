@@ -303,8 +303,8 @@
       "legacy_flags": ["--fastBAT"],
       "script": "test_summary.py",
       "scenario": "fastbat",
-      "invocation": "run_scenario invokes gene-based fastBAT and deterministic gene-boundary mapping at 1 and 4 threads",
-      "outputs": ["single/fastbat.gene.fastbat", "single/fastbat_mapping.gene.fastbat", "multi/fastbat.gene.fastbat", "multi/fastbat_mapping.gene.fastbat"],
+      "invocation": "run_scenario invokes gene-based fastBAT with retained-SNPs output and deterministic gene-boundary mapping at 1 and 4 threads",
+      "outputs": ["single/fastbat.gene.fastbat", "single/fastbat.gene.snpset", "single/fastbat_mapping.gene.fastbat", "multi/fastbat.gene.fastbat", "multi/fastbat.gene.snpset", "multi/fastbat_mapping.gene.fastbat"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
