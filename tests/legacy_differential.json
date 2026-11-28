@@ -492,8 +492,8 @@
       "legacy_flags": ["--simu-qt"],
       "script": "test_simu.py",
       "scenario": "qt",
-      "invocation": "check_qtl invokes --simu-qt --simu-rep 2 --simu-hsq 0.5 --simu-causal-loci qtl.txt --simu-seed 12345 at 1 and 4 threads with deterministic random_device interposition",
-      "outputs": ["single/simulated.phen", "single/simulated.par", "multi/simulated.phen", "multi/simulated.par"],
+      "invocation": "check_qtl invokes --simu-qt --simu-rep 2 --simu-hsq 0.5 --simu-causal-loci qtl.txt --simu-seed 12345 at 1 and 4 threads with deterministic random_device interposition, then check_qtl_generated_effects repeats the run with effect-free QTL rows rs1 and rs2 and check_qtl_zero_heritability repeats it with explicit effects at --simu-hsq 0",
+      "outputs": ["single/simulated.phen", "single/simulated.par", "multi/simulated.phen", "multi/simulated.par", "single/simulated_generated.phen", "single/simulated_generated.par", "multi/simulated_generated.phen", "multi/simulated_generated.par", "single/simulated_zero_hsq.phen", "single/simulated_zero_hsq.par", "multi/simulated_zero_hsq.phen", "multi/simulated_zero_hsq.par"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"],
       "requires_preload": {
         "symbol": "_ZNSt13random_device9_M_getvalEv",

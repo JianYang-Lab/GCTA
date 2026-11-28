@@ -20,6 +20,14 @@ def make_fixture(work_dir):
     return prefix, qtl
 
 
+def check_quantitative_phenotypes(path):
+    rows = read_table(path)
+    assert len(rows) == 128
+    assert all(len(row) == 4 for row in rows)
+    assert all(math.isfinite(float(value)) for row in rows for value in row[2:])
+    return rows
+
+
 def check_qtl(gcta, work_dir, case_control, threads):
     prefix, qtl = make_fixture(work_dir)
     arguments = [
@@ -44,9 +52,49 @@ def check_qtl(gcta, work_dir, case_control, threads):
         assert values.count("1") == 20
         assert values.count("-9") == 88
     else:
-        assert all(len(row) == 4 for row in pheno_rows)
-        assert all(math.isfinite(float(value)) for row in pheno_rows for value in row[2:])
+        check_quantitative_phenotypes(output.with_suffix(".phen"))
     return output.with_suffix(".phen"), output.with_suffix(".par")
+
+
+def check_qtl_generated_effects(gcta, work_dir, threads):
+    prefix, _ = make_fixture(work_dir)
+    qtl = Path(work_dir) / "qtl_no_effect.txt"
+    qtl.write_text("rs1\nrs2\n", encoding="utf-8")
+    arguments = [
+        "--bfile", prefix,
+        "--simu-qt",
+        "--simu-rep", 2,
+        "--simu-hsq", 0.5,
+        "--simu-causal-loci", qtl,
+        "--simu-seed", 12345,
+    ]
+    output = run_gcta(gcta, work_dir, "simulated_generated", arguments, threads=threads)
+    par_rows = read_table(output.with_suffix(".par"))
+    assert par_rows[0] == ["QTL", "RefAllele", "Frequency", "Effect"]
+    assert [row[0] for row in par_rows[1:]] == ["rs1", "rs2"]
+    # Without the differential harness preload the production RNG differs per process,
+    # so assert validity here rather than 1/4-thread equality.
+    effects = [float(row[3]) for row in par_rows[1:]]
+    assert all(math.isfinite(effect) and effect != 0.0 for effect in effects)
+    check_quantitative_phenotypes(output.with_suffix(".phen"))
+
+
+def check_qtl_zero_heritability(gcta, work_dir, threads):
+    prefix, qtl = make_fixture(work_dir)
+    arguments = [
+        "--bfile", prefix,
+        "--simu-qt",
+        "--simu-rep", 2,
+        "--simu-hsq", 0,
+        "--simu-causal-loci", qtl,
+        "--simu-seed", 12345,
+    ]
+    output = run_gcta(gcta, work_dir, "simulated_zero_hsq", arguments, threads=threads)
+    par_rows = read_table(output.with_suffix(".par"))
+    assert par_rows[0] == ["QTL", "RefAllele", "Frequency", "Effect"]
+    assert [row[0] for row in par_rows[1:]] == ["rs1", "rs2"]
+    assert [float(row[3]) for row in par_rows[1:]] == [0.0, 0.0]
+    check_quantitative_phenotypes(output.with_suffix(".phen"))
 
 
 def check_emb(gcta, work_dir, output_causal, threads):
@@ -98,6 +146,10 @@ def main():
         single = check_qtl(args.gcta, Path(args.work) / "single", args.scenario == "cc", 1)
         multi = check_qtl(args.gcta, Path(args.work) / "multi", args.scenario == "cc", 4)
         assert_tables_close(single[1], multi[1])
+        if args.scenario == "qt":
+            for work_dir, threads in ((Path(args.work) / "single", 1), (Path(args.work) / "multi", 4)):
+                check_qtl_generated_effects(args.gcta, work_dir, threads)
+                check_qtl_zero_heritability(args.gcta, work_dir, threads)
     print(f"Passed simulation scenario: {args.scenario}")
 
 
