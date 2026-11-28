@@ -357,8 +357,8 @@
       "legacy_flags": ["--gwas-adj-pc"],
       "script": "test_legacy_commands.py",
       "scenario": "gwas-adj-pc",
-      "invocation": "scenario_gwas_adj_pc invokes PC-adjusted GWAS with plain and gzip summaries at 1 and 4 threads, a two-SNP windowed run at 1 and 4 threads, and a missing-frequency SNP that triggers the legacy 5% error at 1 and 4 threads for both formats",
-      "outputs": ["text/threads_*/*.pcadj.cma", "gzip/threads_*/*.pcadj.cma", "windowed/threads_*/*.pcadj.cma", "missing-freq/*/threads_*/*.miss_freq.badsnps"],
+      "invocation": "scenario_gwas_adj_pc invokes PC-adjusted GWAS with plain and gzip summaries at 1 and 4 threads, a two-SNP windowed run at 1 and 4 threads, and missing-frequency and frequency-discrepancy SNPs that each trigger the legacy 5% error at 1 and 4 threads for both formats",
+      "outputs": ["text/threads_*/*.pcadj.cma", "gzip/threads_*/*.pcadj.cma", "windowed/threads_*/*.pcadj.cma", "missing-freq/*/threads_*/*.miss_freq.badsnps", "freq-discrepancy/*/threads_*/*.freq.badsnps"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {

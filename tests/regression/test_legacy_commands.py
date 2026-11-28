@@ -2279,6 +2279,11 @@ PC_ADJUST_MISSING_FREQUENCY_ERROR = (
     "there are too many SNPs without allele frequencies. Please check the GWAS summary data."
 )
 
+PC_ADJUST_FREQUENCY_ERROR = (
+    "there are too many SNPs that have large difference in allele frequency. "
+    "Please check the GWAS summary data."
+)
+
 
 def run_pc_adjust_error(gcta, work, name, prefix, pcs, target, covariate, threads=1, wind=10000):
     case = Path(work) / name
@@ -2462,6 +2467,15 @@ def write_missing_frequency_summary(source, destination):
     )
 
 
+def write_frequency_discrepancy_summary(source, destination, snp_index, frequency):
+    lines = source.read_text(encoding="utf-8").splitlines()
+    fields = lines[snp_index + 1].split()
+    fields[3] = f"{frequency:.17g}"
+    lines[snp_index + 1] = " ".join(fields)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def scenario_gwas_adj_pc(gcta, work):
     prefix, markers, meta, statistics = make_summary_fixture(work)
     pcs = write_eigen_files(work, 48)
@@ -2609,6 +2623,50 @@ def scenario_gwas_adj_pc(gcta, work):
             assert f"Error: {PC_ADJUST_MISSING_FREQUENCY_ERROR}" in console
             missing_badsnps[(input_format, threads)] = badsnps
     assert len({path.read_bytes() for path in missing_badsnps.values()}) == 1
+
+    # One frequency-discrepant SNP exceeds the legacy 5% limit with the 12-SNP fixture.
+    discrepancy_target = Path(work) / "freq-discrepancy" / "target.ma"
+    discrepancy_covariate = Path(work) / "freq-discrepancy" / "covariate.ma"
+    reference_frequency = statistics[0]["freq"]
+    # rs0 is A/G in the fixture, so no allele flip changes the supplied A frequency.
+    discrepant_frequency = (
+        reference_frequency - 0.25 if reference_frequency > 0.5 else reference_frequency + 0.25
+    )
+    assert abs(discrepant_frequency - reference_frequency) > 0.2
+    write_frequency_discrepancy_summary(meta, discrepancy_target, 0, discrepant_frequency)
+    write_frequency_discrepancy_summary(covariate, discrepancy_covariate, 0, discrepant_frequency)
+    discrepancy_inputs = {"text": (discrepancy_target, discrepancy_covariate)}
+    compressed = []
+    for source in (discrepancy_target, discrepancy_covariate):
+        destination = Path(f"{source}.gz")
+        with gzip.open(destination, "wb") as stream:
+            stream.write(source.read_bytes())
+        compressed.append(destination)
+    discrepancy_inputs["gzip"] = tuple(compressed)
+    frequency_badsnps = {}
+    for input_format, (target, covariate_summary) in discrepancy_inputs.items():
+        for threads in (1, 4):
+            output, console = run_pc_adjust_error(
+                gcta,
+                work,
+                f"freq-discrepancy/{input_format}/threads_{threads}",
+                prefix,
+                pcs,
+                target,
+                covariate_summary,
+                threads,
+            )
+            badsnps = path_with(output, ".freq.badsnps")
+            assert badsnps.read_text(encoding="utf-8") == "rs0\n"
+            assert not path_with(output, ".pcadj.cma").exists()
+            assert (
+                "1 SNP(s) have large difference of allele frequency between the GWAS "
+                "summary data and the reference sample." in console
+            )
+            assert f"Error: {PC_ADJUST_FREQUENCY_ERROR}" in console.splitlines()
+            frequency_badsnps[(input_format, threads)] = badsnps
+    assert len(frequency_badsnps) == 4
+    assert len({path.read_bytes() for path in frequency_badsnps.values()}) == 1
 
 
 def scenario_pc_loading(gcta, work):
