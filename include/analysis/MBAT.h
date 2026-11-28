@@ -6,6 +6,7 @@
 #include <Eigen/Dense>
 
 #include <functional>
+#include <iosfwd>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,41 @@ namespace MBAT {
         bool multiSNP;
     };
 
+    struct SetOutputRecord {
+        std::string name;
+        int count;
+        std::string topName;
+        double topPvalue;
+        int eigenvalueCount;
+        double mbatChisq;
+        double combinedPvalue;
+        double mbatPvalue;
+        double fastbatChisq;
+        double fastbatPvalue;
+    };
+
+    struct GeneOutputRecord {
+        std::string name;
+        int chromosome;
+        int start;
+        int end;
+        int count;
+        std::string snpStart;
+        std::string snpEnd;
+        std::string topName;
+        double topPvalue;
+        int eigenvalueCount;
+        double mbatChisq;
+        double combinedPvalue;
+        double mbatPvalue;
+        double fastbatChisq;
+        double fastbatPvalue;
+    };
+
+    void writeSetHeader(std::ostream &out, bool printAll);
+    void writeSetRow(std::ostream &out, const SetOutputRecord &record, bool printAll);
+    void writeGeneHeader(std::ostream &out, bool printAll);
+    void writeGeneRow(std::ostream &out, const GeneOutputRecord &record, bool printAll);
     double combinedPvalue(double mbatPvalue, double fastbatPvalue);
     void svdDecomposition(Eigen::MatrixXf &matrix, double proportion, int &eigenvalueCount,
                           Eigen::VectorXd &eigenvaluesUsed, Eigen::MatrixXd &vectorsUsed);

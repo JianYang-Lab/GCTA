@@ -143,12 +143,7 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
     LOGGER << "Saving the results of the mBAT analysis to [" + filename + "] ..." << endl;
     ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "Gene\tChr\tStart\tEnd\tNo.SNPs\tSNP_start\tSNP_end\tTopSNP\tTopSNP_Pvalue\tNo.Eigenvalues\tChisq_mBAT\tP_mBATcombo";
-    if(mbat_print_all_p){
-        ofile << "\tP_mBAT\tChisq_fastBAT\tP_fastBAT" << endl;
-    } else {
-        ofile << endl;
-    }
+    MBAT::writeGeneHeader(ofile, mbat_print_all_p);
 
     // Dectecting gene with snp > 10,000
     for (j = 0; j < mapped; j++) {
@@ -218,12 +213,9 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
         }
      
         if (mbat_write_snpset) {
-            rogoodsnp << gene_name[gene_ori_idx] << endl;
-            for (int k = 0; k < snp_indx.size(); k++) {
-                // rogoodsnp << gene_name[gene_ori_idx] << "\t"<< _snp_name[snp_indx[k]] << endl;
-                rogoodsnp << _snp_name[snp_indx[k]] << endl;
-            }
-            rogoodsnp << "END" << endl << endl;
+            vector<string> retainedSnps;
+            for (int k = 0; k < snp_indx.size(); k++) retainedSnps.push_back(_snp_name[snp_indx[k]]);
+            SBAT::writeRetainedSubset(rogoodsnp, {gene_name[gene_ori_idx], retainedSnps});
         }
         // Step 3.1 run mBAT analysis
         // calculate LD matrix 
@@ -262,12 +254,13 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
         /////////////////////////////////////////
         if (P_mBATcombo[j] > 1.5) continue;
         gene_analyzed++;
-        ofile << gene_name[gene_ori_idx] << "\t" << gene_chr[gene_ori_idx] << "\t" << gene_bp1[gene_ori_idx] << "\t" << gene_bp2[gene_ori_idx] << "\t";
-        ofile << snp_num_in_gene_mBAT[j] << "\t" << gene2snp_1[gene_ori_idx] << "\t" << gene2snp_2[gene_ori_idx]  << "\t";
-        ofile << min_snp_name[j] << "\t" << min_snp_pval[j] << "\t" << eigenvalueNum_mBAT[j] << "\t" <<  Chisq_mBAT[j] << "\t" << P_mBATcombo[j];
-        
-        if(mbat_print_all_p){ofile << "\t" << P_mbat_svd_prop[j] << "\t" << chisq_o[j]  << "\t" << fastbat_gene_pvalue[j];}
-        ofile << endl;
+        const MBAT::GeneOutputRecord record = {
+            gene_name[gene_ori_idx], gene_chr[gene_ori_idx], gene_bp1[gene_ori_idx], gene_bp2[gene_ori_idx],
+            snp_num_in_gene_mBAT[j], gene2snp_1[gene_ori_idx], gene2snp_2[gene_ori_idx], min_snp_name[j],
+            min_snp_pval[j], eigenvalueNum_mBAT[j], Chisq_mBAT[j], P_mBATcombo[j], P_mbat_svd_prop[j], chisq_o[j],
+            fastbat_gene_pvalue[j]
+        };
+        MBAT::writeGeneRow(ofile, record, mbat_print_all_p);
        // LOGGER << "mBAT-combo analysis for " << gene_ori_idx+1 << "/"<< gene_num << "-th gene [" << gene_name[gene_ori_idx] << "] has been completed." << endl;
     }
     ofile.close();
@@ -360,12 +353,7 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
     LOGGER << "Saving the results of the mBAT analysis to [" + filename + "] ..." << endl;
     ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "Set\tNo.SNPs\tTopSNP\tTopSNP_Pvalue\tNo.Eigenvalues\tChisq_mBAT\tP_mBATcombo";
-    if(mbat_print_all_p){
-        ofile << "\tP_mBAT\tChisq_fastBAT\tP_fastBAT" << endl;
-    } else {
-        ofile << endl;
-    }
+    MBAT::writeSetHeader(ofile, mbat_print_all_p);
 
 
     // Dectecting gene with snp > 10,000
@@ -432,11 +420,9 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
         P_mBATcombo[i] = result.combinedPvalue;
 
         if (mbat_write_snpset && result.multiSNP) {
-            rogoodsnp << set_name[i] << endl;
-            for (int k = 0; k < snp_indx.size(); k++) {
-                rogoodsnp << snp_name[snp_indx[k]] << endl;
-            }
-            rogoodsnp << "END" << endl << endl;
+            vector<string> retainedSnps;
+            for (int k = 0; k < snp_indx.size(); k++) retainedSnps.push_back(snp_name[snp_indx[k]]);
+            SBAT::writeRetainedSubset(rogoodsnp, {set_name[i], retainedSnps});
         }
         
         /////////////////////////////////////////
@@ -444,11 +430,11 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
         /////////////////////////////////////////
         if (P_mBATcombo[i] > 1.5) continue;
         gene_analyzed++;
-        ofile << set_name[i] << "\t"  << snp_num_in_set_mBAT[i] << "\t";
-        ofile << min_snp_name[i] << "\t" << min_snp_pval[i] << "\t" << eigenvalueNum_mBAT[i] << "\t" <<  Chisq_mBAT[i] << "\t" << P_mBATcombo[i];
-        
-        if(mbat_print_all_p){ofile << "\t" << P_mbat_svd_prop[i] << "\t" << chisq_o[i]  << "\t" << fastbat_set_pvalue[i];}
-        ofile << endl;
+        const MBAT::SetOutputRecord record = {
+            set_name[i], snp_num_in_set_mBAT[i], min_snp_name[i], min_snp_pval[i], eigenvalueNum_mBAT[i],
+            Chisq_mBAT[i], P_mBATcombo[i], P_mbat_svd_prop[i], chisq_o[i], fastbat_set_pvalue[i]
+        };
+        MBAT::writeSetRow(ofile, record, mbat_print_all_p);
        // LOGGER << "mBAT-combo analysis for " << gene_ori_idx+1 << "/"<< gene_num << "-th gene [" << gene_name[gene_ori_idx] << "] has been completed." << endl;
     }
     ofile.close();

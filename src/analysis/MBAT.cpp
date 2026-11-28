@@ -13,6 +13,34 @@
 #include <corecrt_math_defines.h>
 #endif
 
+void MBAT::writeSetHeader(std::ostream &out, bool printAll) {
+    out << "Set\tNo.SNPs\tTopSNP\tTopSNP_Pvalue\tNo.Eigenvalues\tChisq_mBAT\tP_mBATcombo";
+    if(printAll) out << "\tP_mBAT\tChisq_fastBAT\tP_fastBAT";
+    out << std::endl;
+}
+
+void MBAT::writeSetRow(std::ostream &out, const SetOutputRecord &record, bool printAll) {
+    out << record.name << "\t" << record.count << "\t" << record.topName << "\t" << record.topPvalue << "\t"
+        << record.eigenvalueCount << "\t" << record.mbatChisq << "\t" << record.combinedPvalue;
+    if(printAll) out << "\t" << record.mbatPvalue << "\t" << record.fastbatChisq << "\t" << record.fastbatPvalue;
+    out << std::endl;
+}
+
+void MBAT::writeGeneHeader(std::ostream &out, bool printAll) {
+    out << "Gene\tChr\tStart\tEnd\tNo.SNPs\tSNP_start\tSNP_end\tTopSNP\tTopSNP_Pvalue\tNo.Eigenvalues\tChisq_mBAT\tP_mBATcombo";
+    if(printAll) out << "\tP_mBAT\tChisq_fastBAT\tP_fastBAT";
+    out << std::endl;
+}
+
+void MBAT::writeGeneRow(std::ostream &out, const GeneOutputRecord &record, bool printAll) {
+    out << record.name << "\t" << record.chromosome << "\t" << record.start << "\t" << record.end << "\t"
+        << record.count << "\t" << record.snpStart << "\t" << record.snpEnd << "\t" << record.topName << "\t"
+        << record.topPvalue << "\t" << record.eigenvalueCount << "\t" << record.mbatChisq << "\t"
+        << record.combinedPvalue;
+    if(printAll) out << "\t" << record.mbatPvalue << "\t" << record.fastbatChisq << "\t" << record.fastbatPvalue;
+    out << std::endl;
+}
+
 double MBAT::combinedPvalue(double mbatPvalue, double fastbatPvalue) {
     double values[2] = {mbatPvalue, fastbatPvalue};
     int small[2] = {0, 0};

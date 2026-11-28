@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -137,8 +138,60 @@ bool testSetTopSNPTie() {
               "mBAT set did not retain the first top-SNP tie");
 }
 
+bool testSetOutputFormatting() {
+    const std::string compactHeader = "Set\tNo.SNPs\tTopSNP\tTopSNP_Pvalue\tNo.Eigenvalues\tChisq_mBAT\tP_mBATcombo\n";
+    const std::string optionalColumns = "\tP_mBAT\tChisq_fastBAT\tP_fastBAT";
+    std::ostringstream compactHeaderOut;
+    MBAT::writeSetHeader(compactHeaderOut, false);
+    std::ostringstream fullHeaderOut;
+    MBAT::writeSetHeader(fullHeaderOut, true);
+
+    const MBAT::SetOutputRecord record = {"set1", 7, "rs7", 1e-7, 3, 12.5, 2e-8, 3e-6, 9.25, 0.0001};
+    const std::string compactRow = "set1\t7\trs7\t1e-07\t3\t12.5\t2e-08\n";
+    const std::string optionalValues = "\t3e-06\t9.25\t0.0001";
+    std::ostringstream compactRowOut;
+    MBAT::writeSetRow(compactRowOut, record, false);
+    std::ostringstream fullRowOut;
+    MBAT::writeSetRow(fullRowOut, record, true);
+
+    return check(compactHeaderOut.str() == compactHeader, "mBAT compact set header differs") &&
+        check(fullHeaderOut.str() == compactHeader.substr(0, compactHeader.size() - 1) + optionalColumns + "\n",
+              "mBAT full set header differs") &&
+        check(compactRowOut.str() == compactRow, "mBAT compact set row differs") &&
+        check(fullRowOut.str() == compactRow.substr(0, compactRow.size() - 1) + optionalValues + "\n",
+              "mBAT full set row differs");
+}
+
+bool testGeneOutputFormatting() {
+    const std::string compactHeader =
+        "Gene\tChr\tStart\tEnd\tNo.SNPs\tSNP_start\tSNP_end\tTopSNP\tTopSNP_Pvalue\tNo.Eigenvalues\tChisq_mBAT\tP_mBATcombo\n";
+    const std::string optionalColumns = "\tP_mBAT\tChisq_fastBAT\tP_fastBAT";
+    std::ostringstream compactHeaderOut;
+    MBAT::writeGeneHeader(compactHeaderOut, false);
+    std::ostringstream fullHeaderOut;
+    MBAT::writeGeneHeader(fullHeaderOut, true);
+
+    const MBAT::GeneOutputRecord record = {
+        "gene1", 2, 100, 200, 4, "rs1", "rs4", "rs3", 0.00001, 2, 8.5, 1e-6, 0.0002, 6.25, 0.01
+    };
+    const std::string compactRow = "gene1\t2\t100\t200\t4\trs1\trs4\trs3\t1e-05\t2\t8.5\t1e-06\n";
+    const std::string optionalValues = "\t0.0002\t6.25\t0.01";
+    std::ostringstream compactRowOut;
+    MBAT::writeGeneRow(compactRowOut, record, false);
+    std::ostringstream fullRowOut;
+    MBAT::writeGeneRow(fullRowOut, record, true);
+
+    return check(compactHeaderOut.str() == compactHeader, "mBAT compact gene header differs") &&
+        check(fullHeaderOut.str() == compactHeader.substr(0, compactHeader.size() - 1) + optionalColumns + "\n",
+              "mBAT full gene header differs") &&
+        check(compactRowOut.str() == compactRow, "mBAT compact gene row differs") &&
+        check(fullRowOut.str() == compactRow.substr(0, compactRow.size() - 1) + optionalValues + "\n",
+              "mBAT full gene row differs");
+}
+
 int main() {
-    if(!testSvd() || !testAssociation() || !testSetSingleton() || !testSetPruning() || !testSetTopSNPTie()) return 1;
+    if(!testSvd() || !testAssociation() || !testSetSingleton() || !testSetPruning() || !testSetTopSNPTie() ||
+       !testSetOutputFormatting() || !testGeneOutputFormatting()) return 1;
     const double first = 0.2;
     const double second = 0.1;
     const double statistic = 0.5 * (std::tan((0.5 - first) * M_PI) + std::tan((0.5 - second) * M_PI));
