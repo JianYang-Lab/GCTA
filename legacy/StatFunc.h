@@ -78,9 +78,6 @@ namespace StatFunc
     // normal distribution
     double erf(double x);
     double pnorm(double x);
-    double dnorm(double x);
-    double qnorm_sub(double x, double y);
-    double qnorm(double p, bool upper = true);
 
     // chisq distribution
     double pchisq(double x, double df);

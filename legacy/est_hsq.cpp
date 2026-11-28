@@ -15,6 +15,7 @@
 #include "analysis/BivariateREML.h"
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
+#include "analysis/LiabilityScale.h"
 #include "analysis/REMLBending.h"
 #include "analysis/REMLInitialization.h"
 #include "analysis/REMLInversion.h"
@@ -663,10 +664,7 @@ bool gcta::check_case_control(double &ncase, eigenVector &y) {
 }
 
 double gcta::transform_hsq_L(double P, double K, double hsq) {
-    double t = StatFunc::qnorm(1.0 - K);
-    double z = StatFunc::dnorm(t);
-    double C = (K * (1 - K) / (z * z))*(K * (1 - K) / (P * (1 - P)));
-    return (hsq * C);
+    return LiabilityScale::transformHeritability(P, K, hsq);
 }
 
 void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vector<double> &reml_priors, vector<double> &reml_priors_var, double prevalence, double prevalence2, bool no_constrain, bool no_lrt, bool mlmassoc)

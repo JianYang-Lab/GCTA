@@ -1,4 +1,5 @@
 #include "analysis/Distributions.h"
+#include "analysis/LiabilityScale.h"
 #include "analysis/StatLib.h"
 
 #include "infra/CommFunc.h"
@@ -300,16 +301,16 @@ int test_normal_and_chisq_distributions() {
     for(double x : {-2.0, -1.0, 0.0, 0.75, 3.0}) {
         const double exact_upper = 0.5 * std::erfc(x / std::sqrt(2.0));
         const double exact_density = std::exp(-0.5 * x * x) / std::sqrt(2.0 * std::acos(-1.0));
-        if(!expect_close(StatFunc::pnorm(x), exact_upper, 2e-7, "pnorm differs from std::erfc") ||
-           !expect_close(StatFunc::dnorm(x), exact_density, 1e-8, "dnorm differs from the normal density")) return 1;
+        if(!expect_close(LiabilityScale::normalUpper(x), exact_upper, 2e-7, "normalUpper differs from std::erfc") ||
+           !expect_close(LiabilityScale::normalDensity(x), exact_density, 1e-8, "normalDensity differs from the normal density")) return 1;
     }
-    if(!expect_close(StatFunc::qnorm(0.5), 0.0, 2e-8, "qnorm median failed") ||
-       !expect_close(StatFunc::qnorm(0.975, false), boost::math::quantile(complement(normal, 0.975)),
-                     2e-6, "upper-tail qnorm differs from Boost.Math") ||
-       !expect_close(StatFunc::qnorm(0.975, true), boost::math::quantile(normal, 0.975),
-                     2e-6, "default lower-tail qnorm differs from Boost.Math") ||
-       !expect_close(StatFunc::qnorm(0.025, true), boost::math::quantile(normal, 0.025),
-                     2e-6, "default lower-tail qnorm negative quantile differs from Boost.Math")) return 1;
+    if(!expect_close(LiabilityScale::normalQuantile(0.5), 0.0, 2e-8, "normalQuantile median failed") ||
+       !expect_close(LiabilityScale::normalQuantile(0.975, false), boost::math::quantile(complement(normal, 0.975)),
+                     2e-6, "upper-tail normalQuantile differs from Boost.Math") ||
+       !expect_close(LiabilityScale::normalQuantile(0.975, true), boost::math::quantile(normal, 0.975),
+                     2e-6, "default lower-tail normalQuantile differs from Boost.Math") ||
+       !expect_close(LiabilityScale::normalQuantile(0.025, true), boost::math::quantile(normal, 0.025),
+                     2e-6, "default lower-tail normalQuantile negative quantile differs from Boost.Math")) return 1;
 
     const boost::math::chi_squared chi_squared(4.0);
     if(!check(StatFunc::pchisq(-1.0, 4.0) == -9.0, "pchisq negative-input sentinel failed") ||

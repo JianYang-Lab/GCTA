@@ -11,6 +11,7 @@
 #include "StatFunc.h"
 
 #include "analysis/Distributions.h"
+#include "analysis/LiabilityScale.h"
 #include "analysis/StatLib.h"
 
 #include "infra/Logger.h"
@@ -381,31 +382,7 @@ vector<double> StatFunc::ControlFDR_BH(const vector<double> p_value) {
 
 // Default: upper-tail
 double StatFunc::pnorm(double x) {
-    double z = 0.0;
-    if(x>0) z = -1.0 * x;
-    else z = x;
-    double sqrt2pi = 2.50662827463;
-    double t0, z1, p0;
-    t0 = 1 / (1 + 0.2316419 * fabs(z));
-    z1 = exp(-0.5 * z * z) / sqrt2pi;
-    p0 = z1 * t0 * (0.31938153 + t0 * (-0.356563782 + t0 * (1.781477937 + t0 * (-1.821255978 + 1.330274429 * t0))));
-    return x >= 0 ? p0 : 1.0 - p0;
-}
-
-double StatFunc::dnorm(double x) {
-    return (0.39894228 * exp(-0.5 * pow(x, 2)));
-}
-
-double StatFunc::qnorm_sub(double x, double y) {
-    return (y + 0.5 * x * pow(y, 2)+(2 * pow(x, 2) + 1) * pow(y, 3) / 6 + (6 * pow(x, 3) + 7 * x) * pow(y, 4) / 12);
-}
-
-// Default: lower-tail
-double StatFunc::qnorm(double p, bool upper) {
-    double x = 0;
-    if (upper) p = 1 - p;
-    for (int i = 0; i < 4; i++) x = x + qnorm_sub(x, (pnorm(x) - p) / dnorm(x));
-    return (x);
+    return LiabilityScale::normalUpper(x);
 }
 
 double StatFunc::pchisq(double x, double df) {
