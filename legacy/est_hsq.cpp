@@ -15,6 +15,7 @@
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
 #include "analysis/REMLBending.h"
+#include "analysis/REMLInformation.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLSummary.h"
 #include "analysis/SNPBLUP.h"
@@ -1303,25 +1304,8 @@ bool gcta::comput_inverse_logdet_LU(eigenMatrix &Vi, double &logdet)
 }
 
 bool gcta::inverse_H(eigenMatrix &H)
-{    
-    double d_buf = 0.0;
-    INVmethod method = (_reml_inv_mtd == 0) ? INV_LLT : static_cast<INVmethod>(_reml_inv_mtd);
-    int rank = 0;
-    if (!SquareMatrixInverse(H, d_buf, rank, method)) return false;
-    /*{
-        if(_reml_force_inv) {
-            LOGGER<<"Warning: the information matrix is non-positive definite. Switching from Cholesky to LU decomposition approach. The results might not be reliable!"<<endl;
-            if (!comput_inverse_logdet_LU_mkl(H, d_buf)){
-                LOGGER<<"Warning: the information matrix is invertible. A small positive value is added to the diagonals. The results might not be reliable!"<<endl;
-                int i = 0;
-                d_buf = H.diagonal().mean() * 0.001;
-                for(i = 0; i < H.rows(); i++) H(i,i) += d_buf;
-                if (!comput_inverse_logdet_LU_mkl(H, d_buf)) return false;
-            }
-        }
-        else return false;
-    }*/
-    else return true;
+{
+    return REMLInformation::invert(H, _reml_inv_mtd);
 }
 
 double gcta::calcu_P(eigenMatrix &Vi, eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &P)
@@ -1333,35 +1317,8 @@ double gcta::calcu_P(eigenMatrix &Vi, eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i,
 // input P, calculate PA and Hi
 void gcta::calcu_Hi(eigenMatrix &P, eigenMatrix &Hi)
 {
-    double d_buf = 0.0;
-    //LOGGER << "Before calcu_Hi: " << getVMemKB() << " " << getMemKB() << ", "; 
-
-    // Calculate PA
-    vector<eigenMatrix> PA(_r_indx.size());
-    for (int i = 0; i < _r_indx.size(); i++) {
-        (PA[i]).resize(_n, _n);
-        if (_bivar_reml || _within_family) (PA[i]) = P * (_Asp[_r_indx[i]]);
-        else (PA[i]) = P * (_A[_r_indx[i]]);
-    }
-
-
-    // Calculate Hi
-    //double d_bufs[_n];
-    double *d_bufs = new double[_n];
-    for (int i = 0; i < _r_indx.size(); i++) {
-        for (int j = 0; j <= i; j++) {
-            memset(d_bufs, 0, _n * sizeof(double));
-            d_buf = 0.0;
-            #pragma omp parallel for 
-            for (int k = 0; k < _n; k++) {
-                for (int l = 0; l < _n; l++) d_bufs[k] += (PA[i])(k, l)*(PA[j])(l, k);
-            }
-            for(int k = 0; k < _n; k++){
-                d_buf += d_bufs[k];
-            }
-            Hi(i, j) = Hi(j, i) = d_buf;
-        }
-    }
+    if (_bivar_reml || _within_family) REMLInformation::fisherInformation(P, _Asp, _r_indx, Hi);
+    else REMLInformation::fisherInformation(P, _A, _r_indx, Hi);
 
     if (!inverse_H(Hi)){
         if(_reml_force_converge){
@@ -1370,7 +1327,6 @@ void gcta::calcu_Hi(eigenMatrix &P, eigenMatrix &Hi)
         }
         else LOGGER.e(0, "the information matrix is not invertible.");
     }
-    delete[] d_bufs;
 }
 
 // use Fisher-scoring to estimate variance component
@@ -1476,48 +1432,8 @@ void gcta::em_reml(eigenMatrix &P, eigenVector &Py, eigenVector &prev_varcmp, ei
 
 // input P, calculate tr(PA)
 void gcta::calcu_tr_PA(eigenMatrix &P, eigenVector &tr_PA) {
-    //LOGGER << "Before calcu_tr_PA: " << getVMemKB() << " " << getMemKB() << ", "; 
-
-    // Calculate trace(PA)
-    tr_PA.resize(_r_indx.size());
-    //double d_bufs[_n];
-    double *d_bufs = new double[_n];
-    for (int i = 0; i < _r_indx.size(); i++) {
-        //LOGGER << "calcu_tr_PA " << i << endl;
-        if (_bivar_reml || _within_family){
-            //eigenMatrix temp = P * (_Asp[_r_indx[i]]);
-            //LOGGER << "   matrix product finished" << endl;
-            //tr_PA(i) = (P * (_Asp[_r_indx[i]])).diagonal().sum();   ///extremely slow
-            int cur_r_indx_size = _Asp[_r_indx[i]].outerSize();
-            VectorXd v(cur_r_indx_size);
-            v.setZero(cur_r_indx_size);
-            #pragma omp parallel for
-            for(int k = 0; k < cur_r_indx_size; ++k){
-                for(eigenSparseMat::InnerIterator it(_Asp[_r_indx[i]], k); it; ++it){
-                    v(k) += P(it.col(),it.row()) * it.value();
-                }
-            }
-            tr_PA(i) = v.sum();
-            v.resize(0);
-            //tr_PA(i) = temp.diagonal().sum();   ///extremely slow
-            //LOGGER << "diag sum finished" << endl;
-            //temp.resize(0,0);
-        }
-        else {
-            double d_buf = 0.0;
-            memset(d_bufs, 0, _n * sizeof(double));
-            #pragma omp parallel for
-            for (int l = 0; l < _n; l++) {
-                for (int k = 0; k < _n; k++) d_bufs[l] += P(k, l)*(_A[_r_indx[i]])(k, l);
-            }
-            for(int k = 0; k < _n; k++){
-                d_buf += d_bufs[k];
-            }
-            tr_PA(i) = d_buf;
-        }
-    }
-    delete[] d_bufs;
-
+    if (_bivar_reml || _within_family) REMLInformation::traceProducts(P, _Asp, _r_indx, tr_PA);
+    else REMLInformation::traceProducts(P, _A, _r_indx, tr_PA);
 }
 
 // blue estimate of SNP effect
