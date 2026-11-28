@@ -2504,6 +2504,19 @@ def write_frequency_discrepancy_summary(source, destination, snp_index, frequenc
     destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def write_seven_token_summary(source, destination, compressed=False):
+    lines = source.read_text(encoding="utf-8").splitlines()
+    lines[1] = " ".join(lines[1].split()[:-1])
+    data = "\n".join(lines) + "\n"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if compressed:
+        with gzip.open(destination, "wb") as stream:
+            stream.write(data.encode("utf-8"))
+    else:
+        destination.write_text(data, encoding="utf-8")
+    return lines[1]
+
+
 def scenario_gwas_adj_pc(gcta, work):
     prefix, markers, meta, statistics = make_summary_fixture(work)
     pcs = write_eigen_files(work, 48)
@@ -2760,6 +2773,52 @@ def scenario_gwas_adj_pc(gcta, work):
         in two_covariate_console.splitlines()
     )
     assert_no_pc_adjust_outputs(two_covariate_output)
+
+    # Missing and malformed summary inputs fail before any PC-adjust output.
+    covariate_gzip = Path(f"{covariate}.gz")
+    missing_text_covariate = Path(work) / "missing-text-covariate" / "covariate.ma"
+    missing_text_output, missing_text_console = run_pc_adjust_error(
+        gcta, work, "missing-text-covariate", prefix, pcs, meta, missing_text_covariate
+    )
+    assert (
+        f"Error: cannot open the file [{missing_text_covariate.resolve()}] to read."
+        in missing_text_console.splitlines()
+    )
+    assert_no_pc_adjust_outputs(missing_text_output)
+
+    missing_gzip_target = Path(work) / "missing-gzip-target" / "target.ma.gz"
+    missing_gzip_output, missing_gzip_console = run_pc_adjust_error(
+        gcta, work, "missing-gzip-target", prefix, pcs, missing_gzip_target, covariate_gzip
+    )
+    assert (
+        f"Error: cannot open the file [{missing_gzip_target.resolve()}] to read."
+        in missing_gzip_console.splitlines()
+    )
+    assert_no_pc_adjust_outputs(missing_gzip_output)
+
+    malformed_covariate = Path(work) / "malformed-covariate" / "covariate.ma"
+    write_seven_token_summary(covariate, malformed_covariate)
+    malformed_covariate_output, malformed_covariate_console = run_pc_adjust_error(
+        gcta, work, "malformed-covariate", prefix, pcs, meta, malformed_covariate
+    )
+    assert (
+        "Error: the GWAS summary data file "
+        f"[{malformed_covariate.resolve()}] should be in GCTA-COJO format, line 2."
+        in malformed_covariate_console.splitlines()
+    )
+    assert_no_pc_adjust_outputs(malformed_covariate_output)
+
+    malformed_gzip_target = Path(work) / "malformed-gzip-target" / "target.ma.gz"
+    malformed_gzip_line = write_seven_token_summary(meta, malformed_gzip_target, compressed=True)
+    malformed_gzip_output, malformed_gzip_console = run_pc_adjust_error(
+        gcta, work, "malformed-gzip-target", prefix, pcs, malformed_gzip_target, covariate_gzip
+    )
+    assert (
+        f"Error: Failed to read [{malformed_gzip_target.resolve()}]. "
+        f"An error occurs in line 2,{malformed_gzip_line}"
+        in malformed_gzip_console.splitlines()
+    )
+    assert_no_pc_adjust_outputs(malformed_gzip_output)
 
 
 def scenario_pc_loading(gcta, work):
