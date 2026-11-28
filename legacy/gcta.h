@@ -327,8 +327,6 @@ private:
     // mkl 
     void make_XMat_mkl(float* X, bool grm_d_flag);
     void std_XMat_mkl(float* X, vector<double> &sd_SNP, bool grm_xchr_flag, bool miss_with_mu = false, bool divid_by_std = true);
-    void std_XMat_d_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu = false, bool divid_by_std = true);
-    void output_grm_mkl(float* A, bool output_grm_bin);
     bool comput_inverse_logdet_LDLT_mkl(eigenMatrix &Vi, double &logdet);
     bool comput_inverse_logdet_LU_mkl(eigenMatrix &Vi, double &logdet);
     bool comput_inverse_logdet_LU_mkl_array(int n, float *Vi, double &logdet);

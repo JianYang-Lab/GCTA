@@ -130,47 +130,6 @@ void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool grm_xchr_flag, bo
     }
 }
 
-void gcta::std_XMat_d_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu, bool divid_by_std) {
-    if (_mu.empty()) calcu_mu();
-
-    unsigned long i = 0, j = 0, k = 0, n = _keep.size(), m = _include.size();
-    sd_SNP.clear();
-    sd_SNP.resize(m);
-    if (_dosage_flag) {
-        #pragma omp parallel for private(i)
-        for (j = 0; j < m; j++) {
-            for (i = 0; i < n; i++) {
-                double d_buf = (X[i * m + j] - _mu[_include[j]]);
-                sd_SNP[j] += d_buf*d_buf;
-            }
-            sd_SNP[j] /= (n - 1.0);
-        }
-    } else {
-        for (j = 0; j < m; j++) sd_SNP[j] = _mu[_include[j]]*(1.0 - 0.5 * _mu[_include[j]]);
-    }
-    if (divid_by_std) {
-        for (j = 0; j < m; j++) {
-            if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-            else sd_SNP[j] = 1.0 / sd_SNP[j];
-        }
-    } else {
-        for (j = 0; j < m; j++) sd_SNP[j] = sd_SNP[j] * sd_SNP[j];
-    }
-    vector<double> psq(m);
-    for (j = 0; j < m; j++) psq[j] = 0.5 * _mu[_include[j]] * _mu[_include[j]];
-
-    #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            k = i * m + j;
-            if (X[k] < 1e5) {
-                X[k] -= psq[j];
-                if (divid_by_std) X[k] *= sd_SNP[j];
-            } else if (miss_with_mu) X[k] = 0.0;
-        }
-    }
-}
-
 ////////////
 // GRM
 void gcta::make_grm_mkl(bool inbred)
@@ -245,56 +204,6 @@ void gcta::make_grm_mkl(bool inbred)
         }
     }
     delete[] X_bool;
-}
-
-void gcta::output_grm_mkl(float* A, bool output_grm_bin)
-{
-    unsigned long i = 0, j = 0, n = _keep.size();
-    string grm_file;
-
-    if (output_grm_bin) {
-        // Save matrix A in binary file
-        grm_file = _out + ".grm.bin";
-        fstream A_Bin(grm_file.c_str(), ios::out | ios::binary);
-        if (!A_Bin) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
-        int size = sizeof (float);
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) A_Bin.write((char*) &(A[i * n + j]), size);
-        }
-        A_Bin.close();
-        LOGGER << "GRM of " << n << " individuals has been saved in the file [" + grm_file + "] (in binary format)." << endl;
-
-        string grm_N_file = _out + ".grm.N.bin";
-        fstream N_Bin(grm_N_file.c_str(), ios::out | ios::binary);
-        if (!N_Bin) LOGGER.e(0, "cannot open the file [" + grm_N_file + "] to write.");
-        size = sizeof (float);
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) N_Bin.write((char*) &(_grm_N(i,j)), size);
-        }
-        N_Bin.close();
-        LOGGER << "Number of SNPs to calculate the genetic relationship between each pair of individuals has been saved in the file [" + grm_N_file + "] (in binary format)." << endl;
-    } else {
-        // Save A matrix in txt format
-        grm_file = _out + ".grm.gz";
-        gzofstream zoutf;
-        zoutf.open(grm_file.c_str());
-        if (!zoutf.is_open()) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
-        LOGGER << "Saving the genetic relationship matrix to the file [" + grm_file + "] (in compressed text format)." << endl;
-        zoutf.setf(ios::scientific);
-        zoutf.precision(6);
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) zoutf << i + 1 << '\t' << j + 1 << '\t' << _grm_N(i,j) << '\t' << A[i * n + j] << endl;
-        }
-        zoutf.close();
-        LOGGER << "The genetic relationship matrix has been saved in the file [" + grm_file + "] (in compressed text format)." << endl;
-    }
-
-    string famfile = _out + ".grm.id";
-    ofstream Fam(famfile.c_str());
-    if (!Fam) LOGGER.e(0, "cannot open the file [" + famfile + "] to write.");
-    for (i = 0; i < n; i++) Fam << _fid[_keep[i]] + "\t" + _pid[_keep[i]] << endl;
-    Fam.close();
-    LOGGER << "IDs for the GRM file [" + grm_file + "] have been saved in the file [" + famfile + "]." << endl;
 }
 
 ///////////
