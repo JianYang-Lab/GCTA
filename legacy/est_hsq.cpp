@@ -16,6 +16,7 @@
 #include "analysis/HERegression.h"
 #include "analysis/REMLBending.h"
 #include "analysis/REMLInversion.h"
+#include "analysis/REMLSummary.h"
 #include "analysis/SNPBLUP.h"
 
 #include "infra/mem.hpp"
@@ -769,8 +770,24 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
     // calculate Hsq and SE
     double Vp = 0.0, Vp2 = 0.0, VarVp = 0.0, VarVp2 = 0.0, Vp_f = 0.0, VarVp_f = 0.0;
     vector<double> Hsq(_r_indx.size() - 1), VarHsq(_r_indx.size() - 1);
-    calcu_Vp(Vp, Vp2, VarVp, VarVp2, varcmp, Hi);
-    for (i = 0; i < Hsq.size(); i++) calcu_hsq(i, Vp, Vp2, VarVp, VarVp2, Hsq[i], VarHsq[i], varcmp, Hi);
+    REMLSummary::VarianceLayout variance_layout;
+    if (_bivar_reml) {
+        variance_layout.trait1 = _bivar_pos[0];
+        variance_layout.trait2 = _bivar_pos[1];
+    } else {
+        variance_layout.trait1.resize(_r_indx.size());
+        for (i = 0; i < _r_indx.size(); i++) variance_layout.trait1[i] = i;
+    }
+    const REMLSummary::VpEstimates vp = REMLSummary::calculateVp(varcmp, Hi, variance_layout);
+    Vp = vp.trait1.estimate;
+    VarVp = vp.trait1.samplingVariance;
+    Vp2 = vp.trait2.estimate;
+    VarVp2 = vp.trait2.samplingVariance;
+    for (i = 0; i < Hsq.size(); i++) {
+        const REMLSummary::Estimate estimate = REMLSummary::calculateHsq(varcmp, Hi, variance_layout, vp, i);
+        Hsq[i] = estimate.estimate;
+        VarHsq[i] = estimate.samplingVariance;
+    }
 
     // calculate the logL for a reduce model
     double lgL_rdu_mdl = 0.0, LRT = 0.0;
@@ -795,7 +812,11 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
 
     // output results
     double sum_hsq = 0.0, var_sum_hsq = 0.0;
-    if (!_bivar_reml && _r_indx.size() > 2) calcu_sum_hsq(Vp, VarVp, sum_hsq, var_sum_hsq, varcmp, Hi);
+    if (!_bivar_reml && _r_indx.size() > 2) {
+        const REMLSummary::Estimate estimate = REMLSummary::calculateSumHsq(varcmp, Hi, variance_layout, vp);
+        sum_hsq = estimate.estimate;
+        var_sum_hsq = estimate.samplingVariance;
+    }
     LOGGER << "\nSummary result of REML analysis:" << endl;
     LOGGER << "Source\tVariance\tSE" << std::fixed << LOGGER.setprecision(6) << endl;
     for (i = 0; i < _r_indx.size(); i++) LOGGER << _var_name[i] << "\t" << varcmp[i] << "\t" << sqrt(Hi(i, i)) << endl;
@@ -1212,76 +1233,6 @@ double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatr
         }
     }
     return lgL;
-}
-
-void gcta::calcu_Vp(double &Vp, double &Vp2, double &VarVp, double &VarVp2, eigenVector &varcmp, eigenMatrix &Hi) {
-    int i = 0, j = 0;
-    Vp = 0.0;
-    VarVp = 0.0;
-    Vp2 = 0.0;
-    VarVp2 = 0.0;
-    if (_bivar_reml) {
-        for (i = 0; i < _bivar_pos[0].size(); i++) {
-            Vp += varcmp[_bivar_pos[0][i]];
-            for (j = 0; j < _bivar_pos[0].size(); j++) VarVp += Hi(_bivar_pos[0][i], _bivar_pos[0][j]);
-        }
-        for (i = 0; i < _bivar_pos[1].size(); i++) {
-            Vp2 += varcmp[_bivar_pos[1][i]];
-            for (j = 0; j < _bivar_pos[1].size(); j++) VarVp2 += Hi(_bivar_pos[1][i], _bivar_pos[1][j]);
-        }
-        return;
-    }
-    for (i = 0; i < _r_indx.size(); i++) {
-        Vp += varcmp[i];
-        for (j = 0; j < _r_indx.size(); j++) VarVp += Hi(i, j);
-    }
-}
-
-void gcta::calcu_hsq(int i, double Vp, double Vp2, double VarVp, double VarVp2, double &hsq, double &var_hsq, eigenVector &varcmp, eigenMatrix &Hi) {
-    int j = 0;
-    double V1 = varcmp[i], VarV1 = Hi(i, i), Cov12 = 0.0;
-
-    if (_bivar_reml) {
-        vector<int>::iterator iter;
-        iter = find(_bivar_pos[0].begin(), _bivar_pos[0].end(), i);
-        if (iter != _bivar_pos[0].end()) {
-            for (j = 0; j < _bivar_pos[0].size(); j++) {
-                Cov12 += Hi(*iter, _bivar_pos[0][j]);
-            }
-            hsq = V1 / Vp;
-            var_hsq = (V1 / Vp)*(V1 / Vp)*(VarV1 / (V1 * V1) + VarVp / (Vp * Vp)-(2 * Cov12) / (V1 * Vp));
-            return;
-        }
-        iter = find(_bivar_pos[1].begin(), _bivar_pos[1].end(), i);
-        if (iter != _bivar_pos[1].end()) {
-            for (j = 0; j < _bivar_pos[1].size(); j++) {
-                Cov12 += Hi(*iter, _bivar_pos[1][j]);
-            }
-            hsq = V1 / Vp2;
-            var_hsq = (V1 / Vp2)*(V1 / Vp2)*(VarV1 / (V1 * V1) + VarVp2 / (Vp2 * Vp2)-(2 * Cov12) / (V1 * Vp2));
-            return;
-        }
-        hsq = var_hsq = -2;
-        return;
-    }
-
-    for (j = 0; j < _r_indx.size(); j++) {
-        Cov12 += Hi(i, j);
-    }
-    hsq = V1 / Vp;
-    var_hsq = (V1 / Vp)*(V1 / Vp)*(VarV1 / (V1 * V1) + VarVp / (Vp * Vp)-(2 * Cov12) / (V1 * Vp));
-}
-
-void gcta::calcu_sum_hsq(double Vp, double VarVp, double &sum_hsq, double &var_sum_hsq, eigenVector &varcmp, eigenMatrix &Hi) {
-    int i = 0, j = 0;
-    double V1 = 0.0, VarV1 = 0.0, Cov12 = 0.0;
-    for(i = 0; i < _r_indx.size()-1; i++) {
-        V1 += varcmp[i];
-        for(j = 0; j < _r_indx.size()-1; j++) VarV1 += Hi(i, j);
-        for(j = 0; j < _r_indx.size(); j++) Cov12 += Hi(i, j);
-    }
-    sum_hsq = V1/Vp;
-    var_sum_hsq = (V1/Vp)*(V1/Vp)*(VarV1/(V1*V1)+VarVp/(Vp*Vp)-(2*Cov12)/(V1*Vp));
 }
 
 bool gcta::calcu_Vi(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter)
