@@ -527,7 +527,19 @@ def run_nonsignificant_vg_fallback(gcta, work, threads):
     paths = [Path(f"{item}.fastGWA") for item in (direct, loaded, linear)]
     for path in paths[1:]:
         assert_tables_close(paths[0], path)
-    return paths
+    relative = run_gcta(
+        gcta,
+        work,
+        "relative",
+        [*mixed, "--rel-only"],
+        threads=threads,
+    )
+    assert_v2(relative, "Using related pairs only.")
+    assert_v2(relative, "the estimate of Vg is not statistically significant")
+    assert_v2(relative, "Performing fastGWA linear regression analysis")
+    relative_path = Path(f"{relative}.fastGWA")
+    assert_tables_close(relative_path, paths[2])
+    return [*paths, relative_path]
 
 
 def check_nonsignificant_vg_fallback(gcta, work):
@@ -535,7 +547,7 @@ def check_nonsignificant_vg_fallback(gcta, work):
         run_nonsignificant_vg_fallback(gcta, Path(work) / f"threads_{threads}", threads)
         for threads in (1, 4)
     ]
-    for index in range(3):
+    for index in range(4):
         assert_tables_close(outputs[0][index], outputs[1][index])
 
 
