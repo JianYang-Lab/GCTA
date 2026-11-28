@@ -82,6 +82,37 @@ int main(){
         return fail("legacy string splitting cleared fields for empty input");
     }
 
+    std::string case_text = "MiXeD-Text 42!?";
+    uppercase_legacy(case_text);
+    if(case_text != "MIXED-TEXT 42!?") return fail("legacy uppercase conversion failed");
+    lowercase_legacy(case_text);
+    if(case_text != "mixed-text 42!?") return fail("legacy lowercase conversion failed");
+
+    case_text = "ALREADY-UPPER 42";
+    uppercase_legacy(case_text);
+    if(case_text != "ALREADY-UPPER 42") return fail("legacy uppercase changed uppercase text");
+    case_text = "already-lower 42";
+    lowercase_legacy(case_text);
+    if(case_text != "already-lower 42") return fail("legacy lowercase changed lowercase text");
+
+    case_text = "0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+    const std::string punctuation = case_text;
+    uppercase_legacy(case_text);
+    lowercase_legacy(case_text);
+    if(case_text != punctuation) return fail("legacy case conversion changed digits or punctuation");
+
+    std::string empty_text;
+    uppercase_legacy(empty_text);
+    lowercase_legacy(empty_text);
+    if(!empty_text.empty()) return fail("legacy case conversion changed empty text");
+
+    const std::string high_bytes{"\x80\xC3\x84\xE9\xFF", 5};
+    std::string high_text = high_bytes;
+    uppercase_legacy(high_text);
+    if(high_text != high_bytes) return fail("legacy uppercase changed non-ASCII bytes");
+    lowercase_legacy(high_text);
+    if(high_text != high_bytes) return fail("legacy lowercase changed non-ASCII bytes");
+
     std::vector<int> matches{7, 8};
     match_legacy_ids({"b", "a", "missing", "c"}, {"a", "b", "c"}, matches);
     if(matches != std::vector<int>({1, 0, -9, 2})) return fail("legacy id matching failed");

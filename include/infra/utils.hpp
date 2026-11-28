@@ -93,6 +93,19 @@ inline void match_legacy_ids(const std::vector<std::string> &first,
     }
 }
 
+// Inline so libraries that do not link utils can still fold legacy ASCII case.
+inline void uppercase_legacy(std::string &str) {
+    for(int i = 0; i < str.size(); i++) {
+        if(str[i] >= 'a' && str[i] <= 'z') str[i] += 'A' - 'a';
+    }
+}
+
+inline void lowercase_legacy(std::string &str) {
+    for(int i = 0; i < str.size(); i++) {
+        if(str[i] >= 'A' && str[i] <= 'Z') str[i] -= 'A' - 'a';
+    }
+}
+
 template <typename T>
 bool hasVectorDuplicate(const std::vector<T> &v){
     std::vector<T> t = v;

@@ -36,18 +36,12 @@ string StrFunc::last_string(const string &str, const char separator)
 
 void StrFunc::to_upper(string &str)
 {
-	int i=0;
-	for(i=0; i<str.size(); i++){
-		if(str[i]>='a' && str[i]<='z') str[i]+='A'-'a';
-	}
+	uppercase_legacy(str);
 }
 
 void StrFunc::to_lower(string &str)
 {
-	int i=0;
-	for(i=0; i<str.size(); i++){
-		if(str[i]>='A' && str[i]<='Z') str[i]-='A'-'a';
-	}
+	lowercase_legacy(str);
 }
 
 string StrFunc::get_sub_str(const string & rst, int pos)
