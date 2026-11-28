@@ -2,6 +2,7 @@
 
 #include "infra/Logger.h"
 
+#include <istream>
 #include <map>
 #include <string>
 #include <vector>
@@ -22,6 +23,40 @@ std::vector<int> matchIds(const std::vector<std::string> &common,
     return matches;
 }
 
+}
+
+std::vector<std::string> GRMMerge::readFileNames(std::istream &input) {
+    std::vector<std::string> names;
+    std::string line;
+    while(std::getline(input, line)) {
+        if(line.empty()) continue;
+
+        std::vector<std::string> fields;
+        bool look = false;
+        std::string strBuf;
+        // Mirrors legacy StrFunc::split_string with its default separators.
+        std::string symbolPool = "`1234567890-=~!@#$%^&*()_+qwertyuiop[]\\asdfghjkl;'zxcvbnm,./QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>? \t\n";
+        const std::string separator = " ,\t;\n";
+        for(char separatorChar : separator) {
+            const std::string::size_type pos = symbolPool.find(separatorChar);
+            if(pos != std::string::npos) symbolPool.erase(symbolPool.begin() + pos);
+        }
+
+        for(char c : line) {
+            if(symbolPool.find(c) != std::string::npos) {
+                if(!look) look = true;
+                strBuf += c;
+            } else if(look) {
+                look = false;
+                fields.push_back(strBuf);
+                strBuf.clear();
+            }
+        }
+        if(look) fields.push_back(strBuf);
+
+        if(fields.size() == 1) names.push_back(fields[0]);
+    }
+    return names;
 }
 
 DenseGRM::MatrixData GRMMerge::merge(const std::vector<Source> &sources,

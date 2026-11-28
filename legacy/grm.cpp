@@ -243,14 +243,7 @@ void gcta::align_grm(string m_grm_file) {
 void gcta::read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log) {
     ifstream merge_grm(merge_grm_file.c_str());
     if (!merge_grm) LOGGER.e(0, "cannot open the file [" + merge_grm_file + "] to read.");
-    string str_buf;
-    grm_files.clear();
-    vector<string> vs_buf;
-    while (getline(merge_grm, str_buf)) {
-        if (!str_buf.empty()) {
-            if (StrFunc::split_string(str_buf, vs_buf) == 1) grm_files.push_back(vs_buf[0]);
-        }
-    }
+    grm_files = GRMMerge::readFileNames(merge_grm);
     if (out_log) LOGGER << "There are " << grm_files.size() << " GRM file names specified in [" + merge_grm_file + "]." << endl;
     if (grm_files.size() > 1000) LOGGER.e(0, "too many GRM file names specified in [" + merge_grm_file + "]. The maximum number is 1000.");
     if (grm_files.size() < 1) LOGGER.e(0, "no GRM file name is found in [" + merge_grm_file + "].");

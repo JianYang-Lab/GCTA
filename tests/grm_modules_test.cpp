@@ -1,3 +1,4 @@
+#include "analysis/GRMMerge.h"
 #include "analysis/GRMPruning.h"
 #include "analysis/ProjectLoading.h"
 
@@ -19,6 +20,53 @@ bool check(bool condition, const char *message) {
     if(condition) return true;
     std::cerr << message << std::endl;
     return false;
+}
+
+bool testFileNames() {
+    std::istringstream ordered("third.grm\nfirst.grm\nsecond.grm\n");
+    if(!check(GRMMerge::readFileNames(ordered) ==
+              std::vector<std::string>({"third.grm", "first.grm", "second.grm"}),
+              "GRM file name order differs")) return false;
+
+    std::istringstream separated(" \talpha.grm \t\n\t beta.grm  \n");
+    if(!check(GRMMerge::readFileNames(separated) ==
+              std::vector<std::string>({"alpha.grm", "beta.grm"}),
+              "GRM file name tabs and spaces differ")) return false;
+
+    std::istringstream emptyLines("\n\nalpha.grm\n\n");
+    if(!check(GRMMerge::readFileNames(emptyLines) == std::vector<std::string>({"alpha.grm"}),
+              "GRM file name raw empty lines differ")) return false;
+
+    std::istringstream whitespaceOnly(" \t \n\t\n");
+    if(!check(GRMMerge::readFileNames(whitespaceOnly).empty(),
+              "GRM file name whitespace-only lines differ")) return false;
+
+    std::istringstream multiple("alpha.grm\nbeta.grm gamma.grm\ndelta.grm,epsilon.grm\n"
+                                "zeta.grm;eta.grm\n theta.grm\tiota.grm\nkappa.grm\n");
+    if(!check(GRMMerge::readFileNames(multiple) ==
+              std::vector<std::string>({"alpha.grm", "kappa.grm"}),
+              "GRM file name multi-token lines differ")) return false;
+
+    std::istringstream separators(",alpha.grm;\n;beta.grm,\n");
+    if(!check(GRMMerge::readFileNames(separators) ==
+              std::vector<std::string>({"alpha.grm", "beta.grm"}),
+              "GRM file name leading and trailing separators differ")) return false;
+
+    std::istringstream carriageReturns("\r\nalpha.grm\r\nbeta.grm\r\n");
+    if(!check(GRMMerge::readFileNames(carriageReturns) ==
+              std::vector<std::string>({"alpha.grm", "beta.grm"}),
+              "GRM file name CRLF handling differs")) return false;
+
+    std::istringstream embeddedCarriageReturn("alpha.grm\rbeta.grm\n");
+    if(!check(GRMMerge::readFileNames(embeddedCarriageReturn).empty(),
+              "GRM file name embedded carriage return handling differs")) return false;
+
+    std::istringstream outsidePool("alpha.grm\vbeta.grm\n\valpha.grm\v\n");
+    if(!check(GRMMerge::readFileNames(outsidePool) == std::vector<std::string>({"alpha.grm"}),
+              "GRM file name non-pool character handling differs")) return false;
+
+    std::istringstream empty("");
+    return check(GRMMerge::readFileNames(empty).empty(), "GRM file name empty input differs");
 }
 
 bool testPruning() {
@@ -112,6 +160,7 @@ bool testProjection(const std::filesystem::path &directory, const std::string &n
 }
 
 int main() {
+    if(!testFileNames()) return 1;
     if(!testPruning()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /
         ("gcta_grm_modules_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
