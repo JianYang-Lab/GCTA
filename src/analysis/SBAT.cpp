@@ -9,7 +9,44 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <ostream>
 #include <vector>
+
+void SBAT::writeFastBAT(std::ostream &out, const std::vector<SetRecord> &records) {
+    out << "Set\tNo.SNPs\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP" << std::endl;
+    for(const SetRecord &record : records) {
+        if(record.pvalue > 1.5) continue;
+        out << record.name << "\t" << record.count << "\t" << record.chisq << "\t" << record.pvalue << "\t"
+            << record.topPvalue << "\t" << record.topName << std::endl;
+    }
+}
+
+void SBAT::writeGeneFastBAT(std::ostream &out, const std::vector<GeneRecord> &records) {
+    out << "Gene\tChr\tStart\tEnd\tNo.SNPs\tSNP_start\tSNP_end\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP"
+        << std::endl;
+    for(const GeneRecord &record : records) {
+        if(record.pvalue > 1.5) continue;
+        out << record.name << "\t" << record.chromosome << "\t" << record.start << "\t" << record.end << "\t"
+            << record.count << "\t" << record.snpStart << "\t" << record.snpEnd << "\t" << record.chisq << "\t"
+            << record.pvalue << "\t" << record.topPvalue << "\t" << record.topName << std::endl;
+    }
+}
+
+void SBAT::writeSegmentFastBAT(std::ostream &out, const std::vector<SegmentRecord> &records) {
+    out << "Chr\tStart\tEnd\tNo.SNPs\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP" << std::endl;
+    for(const SegmentRecord &record : records) {
+        if(record.pvalue > 1.5) continue;
+        out << record.chromosome << "\t" << record.start << "\t" << record.end << "\t" << record.count << "\t"
+            << record.chisq << "\t" << record.pvalue << "\t" << record.topPvalue << "\t" << record.topName
+            << std::endl;
+    }
+}
+
+void SBAT::writeRetainedSubset(std::ostream &out, const RetainedSubset &subset) {
+    out << subset.label << std::endl;
+    for(const std::string &name : subset.snpNames) out << name << std::endl;
+    out << "END" << std::endl << std::endl;
+}
 
 std::vector<int> SBAT::removeCorrelated(const Eigen::MatrixXf &correlation, double cutoff) {
     const int m = correlation.rows();

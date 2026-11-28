@@ -4,6 +4,7 @@
 #include <Eigen/Dense>
 
 #include <functional>
+#include <iosfwd>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,50 @@ namespace SBAT {
         std::vector<int> subset;
         bool multiSNP;
     };
+
+    struct SetRecord {
+        std::string name;
+        int count;
+        double chisq;
+        double pvalue;
+        double topPvalue;
+        std::string topName;
+    };
+
+    struct GeneRecord {
+        std::string name;
+        int chromosome;
+        int start;
+        int end;
+        int count;
+        std::string snpStart;
+        std::string snpEnd;
+        double chisq;
+        double pvalue;
+        double topPvalue;
+        std::string topName;
+    };
+
+    struct SegmentRecord {
+        int chromosome;
+        int start;
+        int end;
+        int count;
+        double chisq;
+        double pvalue;
+        double topPvalue;
+        std::string topName;
+    };
+
+    struct RetainedSubset {
+        std::string label;
+        std::vector<std::string> snpNames;
+    };
+
+    void writeFastBAT(std::ostream &out, const std::vector<SetRecord> &records);
+    void writeGeneFastBAT(std::ostream &out, const std::vector<GeneRecord> &records);
+    void writeSegmentFastBAT(std::ostream &out, const std::vector<SegmentRecord> &records);
+    void writeRetainedSubset(std::ostream &out, const RetainedSubset &subset);
 
     std::vector<int> removeCorrelated(const Eigen::MatrixXf &correlation, double cutoff);
     Result calculateLambda(const Eigen::MatrixXf &genotypes, double cutoff);

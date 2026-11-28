@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace {
@@ -19,6 +21,78 @@ bool close(double actual, double expected) {
     return std::abs(actual - expected) < 2e-5 * std::max(1.0, std::abs(expected));
 }
 
+std::string fastBATOutput(const std::vector<SBAT::SetRecord> &records) {
+    std::ostringstream out;
+    SBAT::writeFastBAT(out, records);
+    return out.str();
+}
+
+std::string geneFastBATOutput(const std::vector<SBAT::GeneRecord> &records) {
+    std::ostringstream out;
+    SBAT::writeGeneFastBAT(out, records);
+    return out.str();
+}
+
+std::string segmentFastBATOutput(const std::vector<SBAT::SegmentRecord> &records) {
+    std::ostringstream out;
+    SBAT::writeSegmentFastBAT(out, records);
+    return out.str();
+}
+
+std::string retainedSubsetOutput(const SBAT::RetainedSubset &subset) {
+    std::ostringstream out;
+    SBAT::writeRetainedSubset(out, subset);
+    return out.str();
+}
+
+}
+
+bool testWriteFastBAT() {
+    const std::string header = "Set\tNo.SNPs\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP\n";
+    const SBAT::SetRecord first{"setB", 2, 7.25, 0.025, 0.01, "rsB"};
+    const SBAT::SetRecord omitted{"omitted", 0, 0.0, 2.0, 2.0, "na"};
+    const SBAT::SetRecord boundary{"setA", 1, 4.0, 1.5, 0.5, "rsA"};
+    const std::string rows =
+        "setB\t2\t7.25\t0.025\t0.01\trsB\n"
+        "setA\t1\t4\t1.5\t0.5\trsA\n";
+    return check(fastBATOutput({first, omitted, boundary}) == header + rows,
+                 "SBAT set output bytes, ordering, or pvalue filtering differ") &&
+        check(fastBATOutput({}) == header, "SBAT empty set output differs");
+}
+
+bool testWriteGeneFastBAT() {
+    const std::string header =
+        "Gene\tChr\tStart\tEnd\tNo.SNPs\tSNP_start\tSNP_end\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP\n";
+    const SBAT::GeneRecord first{"geneB", 2, 200, 300, 2, "rs2", "rs3", 8.5, 0.04, 0.02, "rs2"};
+    const SBAT::GeneRecord omitted{"omitted", 0, 0, 0, 0, "NA", "NA", 0.0, 2.0, 2.0, "na"};
+    const SBAT::GeneRecord boundary{"geneA", 1, 100, 150, 1, "rs0", "rs0", 4.0, 1.5, 0.5, "rs0"};
+    const std::string rows =
+        "geneB\t2\t200\t300\t2\trs2\trs3\t8.5\t0.04\t0.02\trs2\n"
+        "geneA\t1\t100\t150\t1\trs0\trs0\t4\t1.5\t0.5\trs0\n";
+    return check(geneFastBATOutput({first, omitted, boundary}) == header + rows,
+                 "SBAT gene output bytes, ordering, or pvalue filtering differ") &&
+        check(geneFastBATOutput({}) == header, "SBAT empty gene output differs");
+}
+
+bool testWriteSegmentFastBAT() {
+    const std::string header = "Chr\tStart\tEnd\tNo.SNPs\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP\n";
+    const SBAT::SegmentRecord first{2, 200, 300, 2, 8.5, 0.04, 0.02, "rs2"};
+    const SBAT::SegmentRecord omitted{0, 0, 0, 0, 0.0, 2.0, 2.0, "na"};
+    const SBAT::SegmentRecord boundary{1, 100, 150, 1, 4.0, 1.5, 0.5, "rs0"};
+    const std::string rows =
+        "2\t200\t300\t2\t8.5\t0.04\t0.02\trs2\n"
+        "1\t100\t150\t1\t4\t1.5\t0.5\trs0\n";
+    return check(segmentFastBATOutput({first, omitted, boundary}) == header + rows,
+                 "SBAT segment output bytes, ordering, or pvalue filtering differ") &&
+        check(segmentFastBATOutput({}) == header, "SBAT empty segment output differs");
+}
+
+bool testWriteRetainedSubset() {
+    return check(retainedSubsetOutput({"SEG2:100-200", {"rs3", "rs1"}}) ==
+                     "SEG2:100-200\nrs3\nrs1\nEND\n\n",
+                 "SBAT retained subset bytes or SNP ordering differ") &&
+        check(retainedSubsetOutput({"empty", {}}) == "empty\nEND\n\n",
+              "SBAT empty retained subset differs");
 }
 
 bool testSegments() {
@@ -93,7 +167,9 @@ bool testSetPruning() {
 }
 
 int main() {
-    if(!testSegments() || !testSetTopSNP() || !testSetSingleton() || !testSetPruning()) return 1;
+    if(!testWriteFastBAT() || !testWriteGeneFastBAT() || !testWriteSegmentFastBAT() ||
+       !testWriteRetainedSubset() || !testSegments() || !testSetTopSNP() || !testSetSingleton() ||
+       !testSetPruning()) return 1;
     Eigen::MatrixXf genotypes(4, 3);
     genotypes.col(0) << 1.0f, -1.0f, 1.0f, -1.0f;
     genotypes.col(1) = genotypes.col(0);

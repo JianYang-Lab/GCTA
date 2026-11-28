@@ -226,9 +226,11 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
         min_snp_name[i] = result.topName;
 
         if (sbat_write_snpset && result.multiSNP) {
-            rogoodsnp << gene_name[i] << endl;
-            for (int k = 0; k < result.subset.size(); k++) rogoodsnp << snp_name[snp_indx[result.subset[k]]] << endl;
-            rogoodsnp << "END" << endl << endl;
+            SBAT::RetainedSubset subset{gene_name[i], {}};
+            for (int k = 0; k < result.subset.size(); k++) {
+                subset.snpNames.push_back(snp_name[snp_indx[result.subset[k]]]);
+            }
+            SBAT::writeRetainedSubset(rogoodsnp, subset);
         }
 
         if((i + 1) % 100 == 0 || (i + 1) == gene_num) LOGGER << i + 1 << " of " << gene_num << " genes.\r";
@@ -238,14 +240,13 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
     LOGGER << "\nSaving the results of the fastBAT analysis to [" + filename + "] ..." << endl;
     ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "Gene\tChr\tStart\tEnd\tNo.SNPs\tSNP_start\tSNP_end\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP" << endl;
+    vector<SBAT::GeneRecord> records;
     for (i = 0; i < gene_num; i++) {
-        if(gene_pval[i]>1.5) continue;
-        ofile << gene_name[i] << "\t" << gene_chr[i] << "\t" << gene_bp1[i] << "\t" << gene_bp2[i] << "\t";
-        ofile << snp_num_in_gene[i] << "\t" << gene2snp_1[i] << "\t" << gene2snp_2[i] << "\t" << chisq_o[i]; // << "\t" << eigenval_fastbat[i];
-        ofile << "\t" << gene_pval[i] << "\t" << min_snp_pval[i] << "\t" << min_snp_name[i] << endl;
-        //else ofile << "0\tNA\tNA\tNA\tNA" << endl;
+        records.push_back({gene_name[i], gene_chr[i], gene_bp1[i], gene_bp2[i], snp_num_in_gene[i],
+                           gene2snp_1[i], gene2snp_2[i], chisq_o[i], gene_pval[i], min_snp_pval[i],
+                           min_snp_name[i]});
     }
+    SBAT::writeGeneFastBAT(ofile, records);
     ofile.close();
     if (sbat_write_snpset) {
         LOGGER << "The SNP sets have been saved in file [" << rgoodsnpfile << "]." << endl;
@@ -350,9 +351,11 @@ void gcta::sbat(string sAssoc_file, string snpset_file, double sbat_ld_cutoff, b
         min_snp_name[i] = result.topName;
 
         if (sbat_write_snpset && result.multiSNP) {
-            rogoodsnp << set_name[i] << endl;
-            for (int k = 0; k < result.subset.size(); k++) rogoodsnp << snp_name[snp_indx[result.subset[k]]] << endl;
-            rogoodsnp << "END" << endl << endl;
+            SBAT::RetainedSubset subset{set_name[i], {}};
+            for (int k = 0; k < result.subset.size(); k++) {
+                subset.snpNames.push_back(snp_name[snp_indx[result.subset[k]]]);
+            }
+            SBAT::writeRetainedSubset(rogoodsnp, subset);
         }
 
         if((i + 1) % 100 == 0 || (i + 1) == set_num) LOGGER << i + 1 << " of " << set_num << " sets.\r";
@@ -362,12 +365,12 @@ void gcta::sbat(string sAssoc_file, string snpset_file, double sbat_ld_cutoff, b
     LOGGER << "\nSaving the results of the fastBAT analysis to [" + filename + "] ..." << endl;
     ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "Set\tNo.SNPs\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP" << endl;
+    vector<SBAT::SetRecord> records;
     for (i = 0; i < set_num; i++) {
-        if(set_pval[i]>1.5) continue;
-        ofile << set_name[i] << "\t" << snp_num_in_set[i] << "\t" << chisq_o[i] << "\t";
-        ofile << set_pval[i] << "\t" << min_snp_pval[i] << "\t" << min_snp_name[i] << endl;
+        records.push_back({set_name[i], snp_num_in_set[i], chisq_o[i], set_pval[i], min_snp_pval[i],
+                           min_snp_name[i]});
     }
+    SBAT::writeFastBAT(ofile, records);
     ofile.close();
     if (sbat_write_snpset) {
         LOGGER << "The SNP sets have been saved in file [" << rgoodsnpfile << "]." << endl;
@@ -448,9 +451,12 @@ void gcta::sbat_seg(string sAssoc_file, int seg_size, double sbat_ld_cutoff, boo
         min_snp_name[i] = result.topName;
 
         if (sbat_write_snpset && result.multiSNP) {
-            rogoodsnp << "SEG" << i << ":" << set_start_bp[i] << "-" << set_end_bp[i] << endl;
-            for (int k = 0; k < result.subset.size(); k++) rogoodsnp << snp_name[snp_indx[result.subset[k]]] << endl;
-            rogoodsnp << "END" << endl << endl;
+            SBAT::RetainedSubset subset{"SEG" + std::to_string(i) + ":" + std::to_string(set_start_bp[i]) + "-" +
+                                            std::to_string(set_end_bp[i]), {}};
+            for (int k = 0; k < result.subset.size(); k++) {
+                subset.snpNames.push_back(snp_name[snp_indx[result.subset[k]]]);
+            }
+            SBAT::writeRetainedSubset(rogoodsnp, subset);
         }
 
         if((i + 1) % 100 == 0 || (i + 1) == set_num) LOGGER << i + 1 << " of " << set_num << " sets.\r";
@@ -460,14 +466,12 @@ void gcta::sbat_seg(string sAssoc_file, int seg_size, double sbat_ld_cutoff, boo
     LOGGER << "\nSaving the results of the segment-based fastBAT analysis to [" + filename + "] ..." << endl;
     ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    ofile << "Chr\tStart\tEnd\tNo.SNPs\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP" << endl;
+    vector<SBAT::SegmentRecord> records;
     for (i = 0; i < set_num; i++) {
-        if(set_pval[i]>1.5) continue;
-        ofile << set_chr[i] << "\t" << set_start_bp[i] << "\t"<< set_end_bp[i] << "\t";
-        ofile << snp_num_in_set[i] << "\t" << chisq_o[i] << "\t" << set_pval[i] << "\t";
-        ofile << min_snp_pval[i] << "\t" << min_snp_name[i] << endl;
- 
+        records.push_back({set_chr[i], set_start_bp[i], set_end_bp[i], snp_num_in_set[i], chisq_o[i],
+                           set_pval[i], min_snp_pval[i], min_snp_name[i]});
     }
+    SBAT::writeSegmentFastBAT(ofile, records);
     ofile.close();
     if (sbat_write_snpset) {
         LOGGER << "The SNP sets have been saved in file [" << rgoodsnpfile << "]." << endl;
