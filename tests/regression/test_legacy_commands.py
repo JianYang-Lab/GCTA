@@ -2260,11 +2260,16 @@ def write_eigen_files(work, sample_count):
     return prefix
 
 
-def run_pc_adjust(gcta, work, name, prefix, pcs, target, covariate, threads=1, wind=10000):
+def run_pc_adjust(
+    gcta, work, name, prefix, pcs, target, covariate, threads=1, wind=10000, target_extra=None
+):
     case = Path(work) / name
     case.mkdir(parents=True, exist_ok=True)
     file_list = case / "pcadjust.txt"
-    file_list.write_text(f"{target.resolve()}\n{covariate.resolve()}\n", encoding="utf-8")
+    target_line = str(target.resolve())
+    if target_extra is not None:
+        target_line += f" {target_extra}"
+    file_list.write_text(f"{target_line}\n{covariate.resolve()}\n", encoding="utf-8")
     return run_legacy(
         gcta,
         case,
@@ -2285,11 +2290,28 @@ PC_ADJUST_FREQUENCY_ERROR = (
 )
 
 
-def run_pc_adjust_error(gcta, work, name, prefix, pcs, target, covariate, threads=1, wind=10000):
+def run_pc_adjust_error(
+    gcta,
+    work,
+    name,
+    prefix,
+    pcs,
+    target,
+    covariate=None,
+    threads=1,
+    wind=10000,
+    additional_covariates=(),
+):
     case = Path(work) / name
     case.mkdir(parents=True, exist_ok=True)
     file_list = case / "pcadjust.txt"
-    file_list.write_text(f"{target.resolve()}\n{covariate.resolve()}\n", encoding="utf-8")
+    summaries = [target]
+    if covariate is not None:
+        summaries.append(covariate)
+    summaries.extend(additional_covariates)
+    file_list.write_text(
+        "".join(f"{summary.resolve()}\n" for summary in summaries), encoding="utf-8"
+    )
     output = (case / "pcadj").resolve()
     expect_error(
         gcta,
@@ -2302,6 +2324,12 @@ def run_pc_adjust_error(gcta, work, name, prefix, pcs, target, covariate, thread
         threads=threads,
     )
     return output, (case / "pcadj.console").read_text(encoding="utf-8")
+
+
+def assert_no_pc_adjust_outputs(output):
+    assert not path_with(output, ".pcadj.cma").exists()
+    for suffix in (".badsnps", ".miss_freq.badsnps", ".freq.badsnps"):
+        assert not path_with(output, suffix).exists(), f"Unexpected PC-adjust artifact {suffix}"
 
 
 # Six two-SNP windows for the sliding-window run: SNP indices, chromosome, bp.
@@ -2667,6 +2695,71 @@ def scenario_gwas_adj_pc(gcta, work):
             frequency_badsnps[(input_format, threads)] = badsnps
     assert len(frequency_badsnps) == 4
     assert len({path.read_bytes() for path in frequency_badsnps.values()}) == 1
+
+    # The legacy parser consumes only the first token of each eigenvalue and
+    # list line. Extra tokens must warn without being opened as summary files.
+    warning_case = Path(work) / "warning-sentinel"
+    warning_case.mkdir(parents=True, exist_ok=True)
+    warning_pcs = warning_case / "local-pcs"
+    warning_pcs.with_suffix(".eigenval").write_text("2 0.5\n1 0.25\n", encoding="utf-8")
+    warning_output = run_pc_adjust(
+        gcta,
+        work,
+        "warning-sentinel",
+        prefix,
+        warning_pcs,
+        meta,
+        covariate,
+        target_extra="sentinel-not-a-file.ma",
+    )
+    warning_log = warning_output.with_suffix(".log").read_text(encoding="utf-8")
+    expected_warnings = [
+        "Warning: Only the first element would be accepted. "
+        f"File [{warning_pcs.resolve()}.eigenval], line 1.",
+        "Warning: Only the first element would be accepted. "
+        f"File [{warning_pcs.resolve()}.eigenval], line 2.",
+        "Warning: Only the first element would be accepted. "
+        f"File [{(warning_case / 'pcadjust.txt').resolve()}], line 1.",
+    ]
+    assert [
+        line for line in warning_log.splitlines() if line.startswith("Warning: Only the first element")
+    ] == expected_warnings
+    assert not (warning_case / "sentinel-not-a-file.ma").exists()
+    warning_output_file = path_with(warning_output, ".pcadj.cma")
+    assert warning_output_file.read_bytes() == path_with(outputs[("text", 1)], ".pcadj.cma").read_bytes()
+    assert_pc_adjust_output(warning_output, statistics, expected=expected)
+    for suffix in (".badsnps", ".miss_freq.badsnps", ".freq.badsnps"):
+        assert not path_with(warning_output, suffix).exists()
+
+    # A list with only the target has no covariates to adjust for.
+    target_only_output, target_only_console = run_pc_adjust_error(
+        gcta, work, "target-only", prefix, pcs, meta, covariate=None
+    )
+    assert "Error: At least 1 PC loading vector is required." in target_only_console.splitlines()
+    assert_no_pc_adjust_outputs(target_only_output)
+
+    # The eigenvalue-count grammar check precedes all summary parsing.
+    two_covariate_case = Path(work) / "two-covariates"
+    two_covariate_case.mkdir(parents=True, exist_ok=True)
+    second_covariate = two_covariate_case / "covariate-2.ma"
+    shutil.copyfile(covariate, second_covariate)
+    one_eigenvalue_pcs = two_covariate_case / "one-eigenvalue"
+    one_eigenvalue_pcs.with_suffix(".eigenval").write_text("2\n", encoding="utf-8")
+    two_covariate_output, two_covariate_console = run_pc_adjust_error(
+        gcta,
+        work,
+        "two-covariates",
+        prefix,
+        one_eigenvalue_pcs,
+        meta,
+        covariate,
+        additional_covariates=(second_covariate,),
+    )
+    assert (
+        "Error: there are summary data for 2 covariates, but 1 eigenvalues are provided."
+        in two_covariate_console.splitlines()
+    )
+    assert_no_pc_adjust_outputs(two_covariate_output)
 
 
 def scenario_pc_loading(gcta, work):
