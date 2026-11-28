@@ -76,7 +76,7 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
         }
         else{
             grm_files.push_back("NA");
-            make_grm_mkl(false, false, inbred, true, 0, true);
+            make_grm_mkl(inbred);
             for(i=0; i<_keep.size(); i++) grm_id.push_back(_fid[_keep[i]]+":"+_pid[_keep[i]]);
         }
     }
@@ -278,7 +278,7 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     for(c1=0; c1<chrs.size(); c1++){
         LOGGER<<"Chr "<<chrs[c1]<<":"<<endl;
         extract_chr(chrs[c1], chrs[c1]);
-        make_grm_mkl(false, false, inbred, true, 0, true);
+        make_grm_mkl(inbred);
         
         m_chrs_f[c1]=(float)_include.size();
         icld_chrs[c1]=_include;

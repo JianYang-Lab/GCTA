@@ -173,27 +173,18 @@ void gcta::std_XMat_d_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu, b
 
 ////////////
 // GRM
-void gcta::make_grm_mkl(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd, bool mlmassoc, bool diag_f3_flag)
+void gcta::make_grm_mkl(bool inbred)
 {
-    if (!grm_d_flag && grm_xchr_flag) check_chrX();
-    else check_autosome();
+    check_autosome();
 
-    unsigned long i = 0, j = 0, k = 0, l = 0, n = _keep.size(), m = _include.size();
+    unsigned long i = 0, j = 0, k = 0, n = _keep.size(), m = _include.size();
     _geno_mkl = new float[n * m]; // alloc memory to X matrix
 
-    make_XMat_mkl(_geno_mkl, grm_d_flag);
-    vector<double> sd_SNP, sd_SNP_buf;
-    if (grm_mtd == 0) {
-        if (grm_d_flag) std_XMat_d_mkl(_geno_mkl, sd_SNP, false, true);
-        else std_XMat_mkl(_geno_mkl, sd_SNP, grm_xchr_flag, false, true);
-    } 
-    else {
-        if (grm_d_flag) std_XMat_d_mkl(_geno_mkl, sd_SNP, false, false);
-        else std_XMat_mkl(_geno_mkl, sd_SNP, grm_xchr_flag, false, false);
-    }
+    make_XMat_mkl(_geno_mkl, false);
+    vector<double> sd_SNP;
+    std_XMat_mkl(_geno_mkl, sd_SNP, false, false, true);
 
-    if (!mlmassoc) LOGGER << "\nCalculating the" << ((grm_d_flag) ? " dominance" : "") << " genetic relationship matrix (GRM)" << (grm_xchr_flag ? " for the X chromosome" : "") << (_dosage_flag ? " using imputed dosage data" : "") << " ... (Note: default speed-optimized mode, may use huge RAM)" << endl;
-    else LOGGER << "\nCalculating the genetic relationship matrix (GRM) ... " << endl;
+    LOGGER << "\nCalculating the genetic relationship matrix (GRM) ... " << endl;
 
     // count the number of missing genotypes
     vector< vector<int> > miss_pos(n);
@@ -221,33 +212,9 @@ void gcta::make_grm_mkl(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool o
         }
     }
 
-    // Calculate sum of LD weights
-    if (grm_mtd == 1) {
-        double denominator = 0.0;
-        for (j = 0; j < m; j++) denominator += sd_SNP[j];
-        denominator = denominator / (double)m; 
-        #pragma omp parallel for private(j, k)
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) _grm_N(i,j) = _grm_N(i,j) * denominator;
-        }    
-    }
-    
     // Calcuate WW'
     _grm_mkl = new float[n * n]; // alloc memory to A
     cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n, n, m, 1.0, _geno_mkl, m, _geno_mkl, m, 0.0, _grm_mkl, n);
-
-    // re-calcuate the diagonals (Fhat3+1)
-    if (diag_f3_flag) {
-        #pragma omp parallel for private(j,k,l)
-        for (i = 0; i < n; i++) {
-            l = i * n + i;
-            _grm_mkl[l] = 0.0;
-            for (j = 0; j < m; j++) {
-                k = i * m + j;
-                _grm_mkl[l] += _geno_mkl[k]*(_geno_mkl[k]+(_mu[_include[j]] - 1.0) * sd_SNP[j]);
-            }
-        }
-    }
 
     // Calculate A matrix
     #pragma omp parallel for private(j)
@@ -265,32 +232,19 @@ void gcta::make_grm_mkl(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool o
         }
     }
 
-    if (mlmassoc && grm_mtd == 0) {
-        for (j = 0; j < m; j++) {
-            if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-            else sd_SNP[j] = 1.0 / sd_SNP[j];
-        }
-        #pragma omp parallel for private(j, k)
-        for (i = 0; i < n; i++) {
-            for (j = 0; j < m; j++) {
-                k = i * m + j;
-                if (_geno_mkl[k] < 1e5) _geno_mkl[k] *= sd_SNP[j];
-                else _geno_mkl[k] = 0.0;
-            }
-        }
-        delete[] X_bool;
-    } else {
-        // Output A_N and A
-        string out_buf = _out;
-        if (grm_d_flag) _out += ".d";
-        output_grm_mkl(_grm_mkl, output_bin);
-        _out = out_buf;
-
-        // free memory
-        delete[] _geno_mkl;
-        delete[] X_bool;
-        delete[] _grm_mkl;
+    for (j = 0; j < m; j++) {
+        if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
+        else sd_SNP[j] = 1.0 / sd_SNP[j];
     }
+    #pragma omp parallel for private(j, k)
+    for (i = 0; i < n; i++) {
+        for (j = 0; j < m; j++) {
+            k = i * m + j;
+            if (_geno_mkl[k] < 1e5) _geno_mkl[k] *= sd_SNP[j];
+            else _geno_mkl[k] = 0.0;
+        }
+    }
+    delete[] X_bool;
 }
 
 void gcta::output_grm_mkl(float* A, bool output_grm_bin)
