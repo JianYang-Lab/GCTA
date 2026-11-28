@@ -45,7 +45,7 @@ void gcta::make_XMat_mkl(float *X)
     }
 }
 
-void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
+void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu) {
     if (_mu.empty()) calcu_mu();
 
     unsigned long i = 0, j = 0, k = 0, n = _keep.size(), m = _include.size();
@@ -63,11 +63,9 @@ void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool grm_xchr_flag, bo
     } else {
         for (j = 0; j < m; j++) sd_SNP[j] = _mu[_include[j]]*(1.0 - 0.5 * _mu[_include[j]]);
     }
-    if (divid_by_std) {
-        for (j = 0; j < m; j++) {
-            if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-            else sd_SNP[j] = sqrt(1.0 / sd_SNP[j]);
-        }
+    for (j = 0; j < m; j++) {
+        if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
+        else sd_SNP[j] = sqrt(1.0 / sd_SNP[j]);
     }
 
     #pragma omp parallel for private(j, k)
@@ -76,24 +74,8 @@ void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool grm_xchr_flag, bo
             k = i * m + j;
             if (X[k] < 1e5) {
                 X[k] -= _mu[_include[j]];
-                if (divid_by_std) X[k] *= sd_SNP[j];
+                X[k] *= sd_SNP[j];
             } else if (miss_with_mu) X[k] = 0.0;
-        }
-    }
-
-    if (!grm_xchr_flag) return;
-    // for the X-chromosome
-    check_sex();
-    double f_buf = sqrt(0.5);
-
-    #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
-        if (_sex[_keep[i]] == 1) {
-            for (j = 0; j < m; j++) {
-                k = i * m + j;
-                if (X[k] < 1e5) X[k] *= f_buf;
-                else if (miss_with_mu) X[k] = 0.0;
-            }
         }
     }
 }
@@ -109,7 +91,7 @@ void gcta::make_grm_mkl(bool inbred)
 
     make_XMat_mkl(_geno_mkl);
     vector<double> sd_SNP;
-    std_XMat_mkl(_geno_mkl, sd_SNP, false, false, true);
+    std_XMat_mkl(_geno_mkl, sd_SNP, false);
 
     LOGGER << "\nCalculating the genetic relationship matrix (GRM) ... " << endl;
 
@@ -382,7 +364,7 @@ void gcta::LD_pruning_mkl(double rsq_cutoff, int wind_size) {
     _geno_mkl = new float[n * m]; // alloc memory to X matrix
     make_XMat_mkl(_geno_mkl);
     vector<double> sd_SNP;
-    std_XMat_mkl(_geno_mkl, sd_SNP, false, true, true);
+    std_XMat_mkl(_geno_mkl, sd_SNP, true);
 
     LOGGER << "\nPruning SNPs for LD ..." << endl;
     vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
