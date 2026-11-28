@@ -396,18 +396,4 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     ofile.close();
 }
 
-void gcta::grm_minus_grm(float *grm, float *sub_grm)
-{
-    int i=0, j=0, k=0, n=_n;
-    
-    #pragma omp parallel for private(j,k)
-    for(i=0; i<n; i++){
-		for(j=0; j<=i; j++){
-            k=i*n+j;
-            sub_grm[k]=grm[k]-sub_grm[k];
-		}
-	}
-
-}
-
 

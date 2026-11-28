@@ -348,7 +348,6 @@ private:
     // mlma
     void mlma_calcu_stat(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval);
     void mlma_calcu_stat_covar(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval);
-    void grm_minus_grm(float *grm, float *sub_grm);
 
     // population
     void read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name);
