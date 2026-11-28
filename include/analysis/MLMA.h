@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <iosfwd>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,14 @@ namespace MLMA {
     };
 
     LocoChromosomes locoChromosomes(const std::vector<int> &markerChromosomes, int autosomeNum);
+
+    struct SampleMap {
+        std::vector<std::string> ids;
+        std::map<std::string, int> indices;
+    };
+
+    SampleMap sampleMap(const std::vector<std::string> &familyIds,
+        const std::vector<std::string> &individualIds, const std::vector<int> &keep);
 
     template<typename Scalar>
     using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;

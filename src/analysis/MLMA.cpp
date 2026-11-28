@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <ostream>
+#include <string>
 #include <vector>
 
 void MLMA::writeAssociationHeader(std::ostream &out) {
@@ -30,6 +32,18 @@ MLMA::LocoChromosomes MLMA::locoChromosomes(const std::vector<int> &markerChromo
     result.unique.erase(std::unique(result.unique.begin(), result.unique.end()), result.unique.end());
     for(std::size_t i = 0; i < result.unique.size(); i++) {
         if(result.unique[i] <= autosomeNum) result.autosomes.push_back(result.unique[i]);
+    }
+    return result;
+}
+
+MLMA::SampleMap MLMA::sampleMap(const std::vector<std::string> &familyIds,
+    const std::vector<std::string> &individualIds, const std::vector<int> &keep)
+{
+    SampleMap result;
+    for(std::size_t i = 0; i < keep.size(); i++) {
+        const std::string id = familyIds[keep[i]] + ":" + individualIds[keep[i]];
+        result.ids.push_back(id);
+        result.indices.insert({id, static_cast<int>(i)});
     }
     return result;
 }

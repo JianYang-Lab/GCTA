@@ -78,6 +78,23 @@ bool testLocoChromosomes() {
         check(empty.autosomes.empty(), "MLMA LOCO empty autosome set differs");
 }
 
+bool testSampleMap() {
+    const std::vector<std::string> familyIds{"f1", "f2", "f3", "f1", "f2"};
+    const std::vector<std::string> individualIds{"i1", "i2", "i3", "i1", "i2"};
+    const std::vector<int> keep{4, 2, 0, 3, 0};
+
+    const MLMA::SampleMap sampleMap = MLMA::sampleMap(familyIds, individualIds, keep);
+
+    const std::vector<std::string> expectedIds{"f2:i2", "f3:i3", "f1:i1", "f1:i1", "f1:i1"};
+    if(!check(sampleMap.ids == expectedIds, "MLMA sample IDs differ")) return false;
+    if(!check(sampleMap.indices.size() == 3, "MLMA sample index count differs")) return false;
+    if(!check(sampleMap.indices.at("f2:i2") == 0 &&
+              sampleMap.indices.at("f3:i3") == 1 &&
+              sampleMap.indices.at("f1:i1") == 2,
+              "MLMA sample index mapping differs")) return false;
+    return check(sampleMap.indices.at("f1:i1") == 2, "MLMA duplicate sample did not keep the first index");
+}
+
 template<typename Scalar>
 bool testLocoGrm() {
     const std::vector<int> chrs{1, 2, 1, 3};
@@ -347,7 +364,7 @@ bool testLargeBlocks(double tolerance) {
 }
 
 int main() {
-    return testAssociationWriter() && testLocoChromosomes() && testLocoGrm<float>() && testLocoGrm<double>() &&
+    return testAssociationWriter() && testLocoChromosomes() && testSampleMap() && testLocoGrm<float>() && testLocoGrm<double>() &&
         testCopyGrm<float>() && testCopyGrm<double>() &&
         testCopyFlatGrm<float>() && testCopyFlatGrm<double>() &&
         testAlignGrmValues<float>() && testAlignGrmValues<double>() &&
