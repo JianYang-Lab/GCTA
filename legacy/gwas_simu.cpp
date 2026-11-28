@@ -59,16 +59,6 @@ int gcta::read_QTL_file(string qtl_file, vector<string> &qtl_name, vector<int> &
     return (qtl_pos.size());
 }
 
-void gcta::output_simu_par(vector<string> &qtl_name, vector<int> &qtl_pos, vector<double> &qtl_eff, double Vp)
-{
-    GWASSimulation::writeParameters(qtl_name, qtl_pos, qtl_eff, _ref_A, _mu, _out);
-}
-
-void gcta::save_phenfile(vector< vector<double> > &y)
-{
-    GWASSimulation::writePhenotypes(y, _keep, _fid, _pid, _out);
-}
-
 void gcta::GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, int control_num, double hsq, double K, int seed, bool output_causal, bool simu_emb_flag, int eff_mod)
 {
     int i = 0, j = 0;
