@@ -1158,6 +1158,22 @@ def write_strong_summary(path, markers):
     return statistics
 
 
+def make_collinear_fixture(work):
+    # rs1 is an exact duplicate of rs0.
+    markers = [
+        [int(value) for value in "120010200202100220221002021211020202011020220202"],
+        [int(value) for value in "120010200202100220221002021211020202011020220202"],
+        [int(value) for value in "102212022011222102001220101011202020212202002120"],
+        [int(value) for value in "112211022020012002211220221011102020200202002021"],
+        [int(value) for value in "212020120222121012100211121220201112210120220222"],
+    ]
+    prefix = Path(work) / "input" / "collinear"
+    write_plink(prefix, markers)
+    summary = Path(work) / "collinear.ma"
+    statistics = write_strong_summary(summary, markers)
+    return prefix, summary, markers, statistics
+
+
 def write_cojo_erase_summary(path, markers, betas, standard_errors):
     sample_size = 100
     statistics = []
@@ -1229,17 +1245,7 @@ def scenario_cojo_select(gcta, work):
     # Inserting rs3 into the selected rs0/rs2 pair pushes rs0 over the
     # collinearity cutoff, so insert_B_and_Z rejects it and slct_entry retries
     # the next candidate, rs4.
-    collinear_markers = [
-        [int(value) for value in "120010200202100220221002021211020202011020220202"],
-        [int(value) for value in "120010200202100220221002021211020202011020220202"],
-        [int(value) for value in "102212022011222102001220101011202020212202002120"],
-        [int(value) for value in "112211022020012002211220221011102020200202002021"],
-        [int(value) for value in "212020120222121012100211121220201112210120220222"],
-    ]
-    collinear_prefix = Path(work) / "input" / "collinear"
-    write_plink(collinear_prefix, collinear_markers)
-    collinear_summary = Path(work) / "collinear.ma"
-    collinear_statistics = write_strong_summary(collinear_summary, collinear_markers)
+    collinear_prefix, collinear_summary, collinear_markers, collinear_statistics = make_collinear_fixture(work)
     collinear_outputs = []
     for threads in (1, 4):
         output = run_legacy(
@@ -1256,6 +1262,27 @@ def scenario_cojo_select(gcta, work):
         assert "1 SNPs filtered by collinearity test" in log
         collinear_outputs.append(output)
     compare_suffixes(collinear_outputs[0], collinear_outputs[1], (".jma.cojo", ".ldr.cojo", ".cma.cojo"))
+
+    # --cojo-joint goes straight to the joint fit, so the exact rs0/rs1
+    # duplicate is rejected during initialization without a joint artifact.
+    joint_error_work = Path(work) / "errors"
+    expect_error(
+        gcta,
+        joint_error_work,
+        "collinear_joint",
+        [
+            "--bfile", collinear_prefix.resolve(), "--cojo-file", collinear_summary.resolve(),
+            "--cojo-joint", "--cojo-collinear", 0.9, "--cojo-wind", 100,
+            "--out", (joint_error_work / "collinear_joint").resolve(),
+        ],
+    )
+    console = (joint_error_work / "collinear_joint.console").read_text(encoding="utf-8")
+    assert (
+        "Error: there is a collinearity problem of the given list of SNPs.\n"
+        "You can try the option --cojo-slct to remove one of each pair of highly correlated SNPs."
+    ) in console
+    for suffix in (".jma.cojo", ".ldr.cojo"):
+        assert not path_with(joint_error_work / "collinear_joint", suffix).exists()
 
     default_outputs = []
     for threads in (1, 4):
@@ -1782,6 +1809,28 @@ def scenario_cojo_cond(gcta, work):
     )
     console = (error_work / "invalid_sample_size.console").read_text(encoding="utf-8")
     assert f'Error: invalid sample size in line:\n"{invalid_n_line}"' in console
+
+    # An exact-duplicate rs0/rs1 given list is rejected during initialization,
+    # after the given-SNP summary is written but before any conditional output.
+    collinear_prefix, collinear_summary, _, _ = make_collinear_fixture(work)
+    collinear_given = Path(work) / "collinear_given.txt"
+    collinear_given.write_text("rs0\nrs1\n", encoding="utf-8")
+    expect_error(
+        gcta,
+        error_work,
+        "collinear_conditional",
+        [
+            "--bfile", collinear_prefix.resolve(), "--cojo-file", collinear_summary.resolve(),
+            "--cojo-cond", collinear_given.resolve(), "--cojo-collinear", 0.9, "--cojo-wind", 100,
+            "--out", (error_work / "collinear_conditional").resolve(),
+        ],
+    )
+    console = (error_work / "collinear_conditional.console").read_text(encoding="utf-8")
+    assert (
+        "Error: there is a collinearity problem of the given list of SNPs.\n"
+        "You can try the option --cojo-slct to remove one of each pair of highly correlated SNPs."
+    ) in console
+    assert not path_with(error_work / "collinear_conditional", ".cma.cojo").exists()
 
 
 def expected_sblup(markers, statistics, lambda_value):
