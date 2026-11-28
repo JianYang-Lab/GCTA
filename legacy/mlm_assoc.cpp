@@ -162,10 +162,7 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
 	reml(false, true, true, reml_priors, reml_priors_var, -2.0, -2.0, no_constrain, true, true);
     _P.resize(0,0);
     _A.clear();
-    float *y=new float[n];
-    eigenVector y_buf=_y;
-    if(!no_adj_covar) y_buf=_y.array()-(_X*_b).array(); // adjust phenotype for covariates
-    for(i=0; i<n; i++) y[i]=y_buf[i];
+    std::vector<float> y = MLMA::associationPhenotype<eigenVector::Scalar>(_y, _X, _b, no_adj_covar);
     
 /*    if(grm_flag || m_grm_flag){
         LOGGER<<endl;
@@ -183,9 +180,8 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
     
     if (_mu.empty()) calcu_mu();
     eigenVector beta, se, pval;
-    if(no_adj_covar) mlma_calcu_stat_covar(y, _geno_mkl, n, m, beta, se, pval);
-    else mlma_calcu_stat(y, _geno_mkl, n, m, beta, se, pval);
-    delete[] y;
+    if(no_adj_covar) mlma_calcu_stat_covar(y.data(), _geno_mkl, n, m, beta, se, pval);
+    else mlma_calcu_stat(y.data(), _geno_mkl, n, m, beta, se, pval);
     delete[] _geno_mkl;
     
     string filename=_out+".mlma";
@@ -328,8 +324,6 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     _A.resize(_r_indx.size());
     _A[1]=eigenMatrix::Identity(_n, _n);
     
-    eigenVector y_buf=_y;
-    float *y=new float[_n];
     vector<eigenVector> beta(chrs.size()), se(chrs.size()), pval(chrs.size());
     for(c1=0; c1<chrs.size(); c1++){
         LOGGER<<"\n-----------------------------------\n#Chr "<<chrs[c1]<<":"<<endl;
@@ -339,22 +333,20 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
         
         // run REML algorithm
         reml(false, true, true, reml_priors, reml_priors_var, -2.0, -2.0, no_constrain, true, true);
-        if(!no_adj_covar) y_buf=_y.array()-(_X*_b).array(); // adjust phenotype for covariates
-        for(i=0; i<_n; i++) y[i]=y_buf[i];
+        std::vector<float> y = MLMA::associationPhenotype<eigenVector::Scalar>(_y, _X, _b, no_adj_covar);
         reml_priors.clear();
         reml_priors_var=_varcmp;
         _P.resize(0,0);
         _A[0].resize(0,0);
 
-        if(no_adj_covar)  mlma_calcu_stat_covar(y, (geno_chrs[c1]), n, _include.size(), beta[c1], se[c1], pval[c1]);
-        else mlma_calcu_stat(y, (geno_chrs[c1]), n, _include.size(), beta[c1], se[c1], pval[c1]);
+        if(no_adj_covar)  mlma_calcu_stat_covar(y.data(), (geno_chrs[c1]), n, _include.size(), beta[c1], se[c1], pval[c1]);
+        else mlma_calcu_stat(y.data(), (geno_chrs[c1]), n, _include.size(), beta[c1], se[c1], pval[c1]);
         
         _include=include_o;
         _snp_name_map=snp_name_map_o;
         LOGGER<<"-----------------------------------"<<endl;
     }
     
-    delete[] y;
     for(c1=0; c1<chrs.size(); c1++){
         delete[] (grm_chrs[c1]);
         delete[] (geno_chrs[c1]);

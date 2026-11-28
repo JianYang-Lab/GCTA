@@ -51,6 +51,10 @@ namespace MLMA {
         const std::map<std::string, int> &sampleIndices, int sampleCount);
 
     template<typename Scalar>
+    std::vector<float> associationPhenotype(const Vector<Scalar> &y, const Matrix<Scalar> &X,
+        const Vector<Scalar> &coefficients, bool noAdjCovar);
+
+    template<typename Scalar>
     struct AlignedGrm {
         Matrix<Scalar> values;
         Eigen::MatrixXf counts;
@@ -117,6 +121,10 @@ namespace MLMA {
         const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
     extern template Vector<double> phenotype<double>(const std::vector<std::string> &,
         const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
+    extern template std::vector<float> associationPhenotype<float>(const Vector<float> &,
+        const Matrix<float> &, const Vector<float> &, bool);
+    extern template std::vector<float> associationPhenotype<double>(const Vector<double> &,
+        const Matrix<double> &, const Vector<double> &, bool);
     extern template Matrix<float> makeLocoGrm<float>(unsigned long, const std::vector<int> &,
         const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
     extern template Matrix<double> makeLocoGrm<double>(unsigned long, const std::vector<int> &,

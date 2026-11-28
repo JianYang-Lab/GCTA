@@ -64,6 +64,17 @@ MLMA::Vector<Scalar> MLMA::phenotype(const std::vector<std::string> &phenotypeId
 }
 
 template<typename Scalar>
+std::vector<float> MLMA::associationPhenotype(const Vector<Scalar> &y, const Matrix<Scalar> &X,
+    const Vector<Scalar> &coefficients, bool noAdjCovar)
+{
+    Vector<Scalar> adjusted = y;
+    if(!noAdjCovar) adjusted = y.array() - (X * coefficients).array(); // adjust phenotype for covariates
+    std::vector<float> result(adjusted.size());
+    for(std::size_t i = 0; i < result.size(); i++) result[i] = adjusted[i];
+    return result;
+}
+
+template<typename Scalar>
 MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std::vector<int> &chrs,
     const std::vector<float *> &grmChrs, const std::vector<float> &markerCount,
     const std::vector<int> &kp, unsigned long n)
@@ -303,6 +314,10 @@ template MLMA::Vector<float> MLMA::phenotype<float>(const std::vector<std::strin
     const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
 template MLMA::Vector<double> MLMA::phenotype<double>(const std::vector<std::string> &,
     const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
+template std::vector<float> MLMA::associationPhenotype<float>(const Vector<float> &,
+    const Matrix<float> &, const Vector<float> &, bool);
+template std::vector<float> MLMA::associationPhenotype<double>(const Vector<double> &,
+    const Matrix<double> &, const Vector<double> &, bool);
 template MLMA::Matrix<float> MLMA::makeLocoGrm<float>(unsigned long, const std::vector<int> &,
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
 template MLMA::Matrix<double> MLMA::makeLocoGrm<double>(unsigned long, const std::vector<int> &,
