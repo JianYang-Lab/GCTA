@@ -2693,6 +2693,7 @@ def scenario_gwas_adj_pc(gcta, work):
         ("missing-n", 7, "NA", True),
         ("tiny-se", 5, "1e-7", False),
     )
+    gzip_meta, gzip_covariate = summary_inputs["gzip"]
     for name, column, value, edit_covariate in dirty_cases:
         source = covariate if edit_covariate else meta
         dirty = Path(work) / f"{name}.ma"
@@ -2712,6 +2713,39 @@ def scenario_gwas_adj_pc(gcta, work):
         )
         assert path_with(output, ".badsnps").read_text(encoding="utf-8") == f"{bad_snp}\n"
         assert_pc_adjust_output(output, statistics, range(bad_index))
+
+        dirty_gzip = Path(f"{dirty}.gz")
+        with gzip.open(dirty_gzip, "wb") as stream:
+            stream.write(dirty.read_bytes())
+        gzip_outputs = {}
+        for threads in (1, 4):
+            gzip_output = run_pc_adjust(
+                gcta,
+                work,
+                f"dirty-gzip/{name}/threads_{threads}",
+                prefix,
+                pcs,
+                gzip_meta if edit_covariate else dirty_gzip,
+                dirty_gzip if edit_covariate else gzip_covariate,
+                threads,
+            )
+            qc_message = (
+                "1 SNPs have missing value or mismatched alleles. "
+                f"These SNPs have been saved in [{path_with(gzip_output, '.badsnps')}]."
+            )
+            console = gzip_output.with_suffix(".console").read_text(encoding="utf-8")
+            assert qc_message in console.splitlines()
+            assert path_with(gzip_output, ".badsnps").read_text(encoding="utf-8") == f"{bad_snp}\n"
+            assert_pc_adjust_output(gzip_output, statistics, range(bad_index))
+            for suffix in (".miss_freq.badsnps", ".freq.badsnps"):
+                assert not path_with(gzip_output, suffix).exists()
+            for suffix in (".pcadj.cma", ".badsnps"):
+                assert path_with(gzip_output, suffix).read_bytes() == path_with(output, suffix).read_bytes()
+            gzip_outputs[threads] = gzip_output
+        for suffix in (".pcadj.cma", ".badsnps"):
+            assert path_with(gzip_outputs[1], suffix).read_bytes() == path_with(
+                gzip_outputs[4], suffix
+            ).read_bytes()
 
     reversed_target = Path(work) / "reversed-target.ma"
     reversed_covariate = Path(work) / "reversed-covariate.ma"
