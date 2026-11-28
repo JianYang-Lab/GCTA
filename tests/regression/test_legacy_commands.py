@@ -5,6 +5,7 @@ import gzip
 import math
 from pathlib import Path
 import random
+import shutil
 import struct
 from statistics import median
 
@@ -2259,7 +2260,7 @@ def write_eigen_files(work, sample_count):
     return prefix
 
 
-def run_pc_adjust(gcta, work, name, prefix, pcs, target, covariate, threads=1):
+def run_pc_adjust(gcta, work, name, prefix, pcs, target, covariate, threads=1, wind=10000):
     case = Path(work) / name
     case.mkdir(parents=True, exist_ok=True)
     file_list = case / "pcadjust.txt"
@@ -2268,13 +2269,132 @@ def run_pc_adjust(gcta, work, name, prefix, pcs, target, covariate, threads=1):
         gcta,
         case,
         "pcadj",
-        ["--bfile", prefix, "--gwas-adj-pc", file_list, "--gwas-adj-pc-wind", 10000, "--pc-loading", pcs],
+        ["--bfile", prefix, "--gwas-adj-pc", file_list, "--gwas-adj-pc-wind", wind, "--pc-loading", pcs],
         threads,
         "PC1, bxy =",
     )
 
 
-def assert_pc_adjust_output(output, statistics, retained_indices=None):
+# Six two-SNP windows for the sliding-window run: SNP indices, chromosome, bp.
+PC_ADJUST_WINDOWS = (
+    ((0, 1), 1, 1000),
+    ((2, 3), 1, 2000),
+    ((4, 5), 1, 3000),
+    ((6, 7), 2, 1000),
+    ((8, 9), 2, 2000),
+    ((10, 11), 2, 3000),
+)
+
+# Regions of those windows: each is the window plus at most its neighbouring
+# windows on the same chromosome. The legacy scan treats every boundary as a
+# chromosome end after the first chromosome, so the chr2 windows have no
+# previous window.
+PC_ADJUST_WINDOW_REGIONS = (
+    (0, 1, 2, 3),
+    (0, 1, 2, 3, 4, 5),
+    (2, 3, 4, 5),
+    (6, 7, 8, 9),
+    (8, 9, 10, 11),
+    (10, 11),
+)
+
+
+def write_windowed_pc_prefix(source, destination):
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    for suffix in (".bed", ".fam"):
+        shutil.copyfile(path_with(source, suffix), path_with(destination, suffix))
+    layout = {}
+    for window, chromosome, position in PC_ADJUST_WINDOWS:
+        for index in window:
+            layout[index] = (chromosome, position)
+    bim_lines = []
+    map_lines = []
+    for index, line in enumerate(path_with(source, ".bim").read_text(encoding="utf-8").splitlines()):
+        fields = line.split()
+        chromosome, position = layout[index]
+        fields[0] = str(chromosome)
+        fields[3] = str(position)
+        bim_lines.append(" ".join(fields))
+        map_lines.append(f"{chromosome} {fields[1]} 0 {position}")
+    path_with(destination, ".bim").write_text("\n".join(bim_lines) + "\n", encoding="utf-8")
+    path_with(destination, ".map").write_text("\n".join(map_lines) + "\n", encoding="utf-8")
+
+
+def expected_pc_adjust(markers, statistics, covariate_stats, regions=None, eigenvalue=2.0):
+    sample_count = len(markers[0])
+    count = len(statistics)
+    frequencies = [stat["freq"] for stat in statistics]
+    target_beta = [stat["beta"] for stat in statistics]
+    target_se = [stat["se"] for stat in statistics]
+    covariate_beta = [stat[0] for stat in covariate_stats]
+    covariate_se = [stat[1] for stat in covariate_stats]
+    heritability = [2.0 * frequency * (1.0 - frequency) for frequency in frequencies]
+
+    def trait_variance(beta, se):
+        return median(
+            heritability[index] * beta[index] * beta[index]
+            + heritability[index] * sample_count * se[index] * se[index]
+            for index in range(count)
+        )
+
+    def reestimated_n(variance, beta, se):
+        return [
+            (variance - heritability[index] * beta[index] * beta[index])
+            / (heritability[index] * se[index] * se[index])
+            + 1.0
+            for index in range(count)
+        ]
+
+    target_n = reestimated_n(trait_variance(target_beta, target_se), target_beta, target_se)
+    covariate_n = reestimated_n(trait_variance(covariate_beta, covariate_se), covariate_beta, covariate_se)
+    n_o = median(covariate_n)
+    # The PC-effect estimator replaces each covariate beta with sqrt(2f(1-f))*beta.
+    covariate_effect = [math.sqrt(heritability[index]) * covariate_beta[index] for index in range(count)]
+    bxy = 0.0
+    for index in range(count):
+        b1 = math.sqrt(heritability[index]) * covariate_beta[index]
+        b2 = math.sqrt(heritability[index]) * target_beta[index]
+        bxy += b1 * b2 * covariate_n[index]
+    bxy *= n_o / (count * eigenvalue)
+    delta = [covariate_effect[index] * covariate_n[index] * (bxy / eigenvalue) for index in range(count)]
+    delta2 = [covariate_effect[index] * covariate_n[index] / eigenvalue for index in range(count)]
+
+    means = [sum(marker) / sample_count for marker in markers]
+    msx = [
+        sum((value - means[index]) ** 2 for value in marker) / (sample_count - 1)
+        for index, marker in enumerate(markers)
+    ]
+    standardized = [
+        [(value - means[index]) / math.sqrt(msx[index]) for value in marker]
+        for index, marker in enumerate(markers)
+    ]
+    covariance = [
+        [
+            sum(standardized[row][sample] * standardized[column][sample] for sample in range(sample_count))
+            / (sample_count - 1)
+            for column in range(count)
+        ]
+        for row in range(count)
+    ]
+
+    if regions is None:
+        regions = [tuple(range(count))] * count
+    expected = {}
+    for index in range(count):
+        region = regions[index]
+        scale = math.sqrt(msx[index])
+        b_c = target_beta[index] - sum(
+            covariance[index][other] * delta[other] for other in region
+        ) / scale / len(region)
+        b_zx = sum(
+            covariance[index][other] * delta2[other] for other in region
+        ) / scale / len(region)
+        expected[index] = (target_n[index], b_c, b_zx)
+    return expected
+
+
+def assert_pc_adjust_output(output, statistics, retained_indices=None, expected=None):
     if retained_indices is None:
         retained_indices = range(len(statistics))
     rows = read_table(path_with(output, ".pcadj.cma"))
@@ -2287,10 +2407,17 @@ def assert_pc_adjust_output(output, statistics, retained_indices=None):
         assert_close(float(row[4]), statistics[index]["beta"], "PC-adjust original beta")
         assert_close(float(row[5]), statistics[index]["se"], "PC-adjust original SE")
         assert_close(float(row[6]), statistics[index]["p"], "PC-adjust original p")
-        assert all(math.isfinite(float(row[column])) for column in (7, 8, 9))
-        assert float(row[7]) > 0.0
-        changed |= not math.isclose(float(row[8]), statistics[index]["beta"], rel_tol=1e-4, abs_tol=1e-6)
-    assert changed
+        if expected is None:
+            assert all(math.isfinite(float(row[column])) for column in (7, 8, 9))
+            assert float(row[7]) > 0.0
+            changed |= not math.isclose(float(row[8]), statistics[index]["beta"], rel_tol=1e-4, abs_tol=1e-6)
+        else:
+            expected_n, expected_bc, expected_bzx = expected[index]
+            assert_close(float(row[7]), expected_n, f"PC-adjust N {index}")
+            assert_close(float(row[8]), expected_bc, f"PC-adjust bC {index}")
+            assert_close(float(row[9]), expected_bzx, f"PC-adjust bzx {index}")
+    if expected is None:
+        assert changed
 
 
 def write_reversed_summary(source, destination, snp_index):
@@ -2304,7 +2431,7 @@ def write_reversed_summary(source, destination, snp_index):
 
 
 def scenario_gwas_adj_pc(gcta, work):
-    prefix, _, meta, statistics = make_summary_fixture(work)
+    prefix, markers, meta, statistics = make_summary_fixture(work)
     pcs = write_eigen_files(work, 48)
     covariate = Path(work) / "covariate.ma"
     covariate_stats = []
@@ -2329,13 +2456,14 @@ def scenario_gwas_adj_pc(gcta, work):
         compressed.append(destination)
     summary_inputs["gzip"] = tuple(compressed)
 
+    expected = expected_pc_adjust(markers, statistics, covariate_stats)
     outputs = {}
     for input_format, (target, covariate_summary) in summary_inputs.items():
         for threads in (1, 4):
             output = run_pc_adjust(
                 gcta, work, f"{input_format}/threads_{threads}", prefix, pcs, target, covariate_summary, threads
             )
-            assert_pc_adjust_output(output, statistics)
+            assert_pc_adjust_output(output, statistics, expected=expected)
             outputs[(input_format, threads)] = output
     for threads in (1, 4):
         text_output = path_with(outputs[("text", threads)], ".pcadj.cma").read_bytes()
@@ -2343,6 +2471,34 @@ def scenario_gwas_adj_pc(gcta, work):
         assert text_output == gzip_output
     compare_suffixes(outputs[("text", 1)], outputs[("text", 4)], (".pcadj.cma",))
     compare_suffixes(outputs[("gzip", 1)], outputs[("gzip", 4)], (".pcadj.cma",))
+
+    windowed_prefix = Path(work) / "input" / "windowed"
+    write_windowed_pc_prefix(prefix, windowed_prefix)
+    windowed_regions = [None] * len(statistics)
+    for (window, _, _), region in zip(PC_ADJUST_WINDOWS, PC_ADJUST_WINDOW_REGIONS):
+        for index in window:
+            windowed_regions[index] = region
+    windowed_expected = expected_pc_adjust(markers, statistics, covariate_stats, windowed_regions)
+    windowed_outputs = {}
+    for threads in (1, 4):
+        output = run_pc_adjust(
+            gcta,
+            work,
+            f"windowed/threads_{threads}",
+            windowed_prefix,
+            pcs,
+            meta,
+            covariate,
+            threads,
+            wind=1,
+        )
+        assert_pc_adjust_output(output, statistics, expected=windowed_expected)
+        windowed_outputs[threads] = output
+    compare_suffixes(windowed_outputs[1], windowed_outputs[4], (".pcadj.cma",))
+    windowed_rows = read_table(path_with(windowed_outputs[1], ".pcadj.cma"))
+    baseline_rows = read_table(path_with(outputs[("text", 1)], ".pcadj.cma"))
+    assert [row[:3] for row in windowed_rows] == [row[:3] for row in baseline_rows]
+    assert any(row[8] != baseline[8] for row, baseline in zip(windowed_rows[1:], baseline_rows[1:]))
 
     # Terminal-SNP filtering is independent of the legacy non-compacted output-indexing defect.
     bad_index = len(statistics) - 1

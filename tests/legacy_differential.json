@@ -357,8 +357,8 @@
       "legacy_flags": ["--gwas-adj-pc"],
       "script": "test_legacy_commands.py",
       "scenario": "gwas-adj-pc",
-      "invocation": "scenario_gwas_adj_pc invokes PC-adjusted GWAS with plain and gzip summaries at 1 and 4 threads",
-      "outputs": ["text/threads_*/*.pcadj.cma", "gzip/threads_*/*.pcadj.cma"],
+      "invocation": "scenario_gwas_adj_pc invokes PC-adjusted GWAS with plain and gzip summaries at 1 and 4 threads plus a two-SNP windowed run at 1 and 4 threads",
+      "outputs": ["text/threads_*/*.pcadj.cma", "gzip/threads_*/*.pcadj.cma", "windowed/threads_*/*.pcadj.cma"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
