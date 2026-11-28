@@ -325,7 +325,7 @@ private:
     // read raw genotype data (Illumina)
 
     // mkl 
-    void make_XMat_mkl(float* X, bool grm_d_flag);
+    void make_XMat_mkl(float* X);
     void std_XMat_mkl(float* X, vector<double> &sd_SNP, bool grm_xchr_flag, bool miss_with_mu = false, bool divid_by_std = true);
     bool comput_inverse_logdet_LDLT_mkl(eigenMatrix &Vi, double &logdet);
     bool comput_inverse_logdet_LU_mkl(eigenMatrix &Vi, double &logdet);
