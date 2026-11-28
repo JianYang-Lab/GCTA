@@ -351,37 +351,6 @@ uint32_t Marker::getNextSize(const vector<uint32_t> &rawRef, uint32_t curExtract
 
 
 
-vector<uint32_t> Marker::getNextSizeIndex(uint32_t cur_marker_index, uint32_t num, bool& chr_ends, bool& isX, bool retRaw){
-    vector<uint32_t> indices;
-    indices.reserve(num);
-    if(cur_marker_index >= index_extract.size()){
-        chr_ends = true;
-        return indices;
-    }
-    uint32_t cur_index = index_extract[cur_marker_index];
-    uint8_t cur_chr = chr[cur_index];
-
-    chr_ends = false;
-    bool success;
-    isX = (cur_chr == mapCHR("X", success));
-
-    for(uint32_t marker_index = cur_marker_index; marker_index < cur_marker_index + num; marker_index++){
-        if(marker_index >= index_extract.size()){
-            chr_ends = true;
-            break;
-        }
-        uint32_t temp_index = index_extract[marker_index];
-        if(chr[temp_index] != cur_chr){
-            chr_ends = true;
-            break;
-        }
-        indices.push_back(retRaw ? temp_index : marker_index);
-    }
-    return indices;
-}
-
-
-
 uint32_t Marker::getNextWindowSize(uint32_t cur_marker_index, uint32_t window){
     if(cur_marker_index >= index_extract.size()){
         return 0;
@@ -1214,14 +1183,6 @@ string Marker::getMarkerStrExtract(int extractindex, bool bflip){ // extract ind
     return get_marker(getRawIndex(extractindex), bflip);
 }
  
-
-bool Marker::isInExtract(uint32_t index) {
-    if(index_extract.size() > index_exclude.size()){
-        return !std::binary_search(index_exclude.begin(), index_exclude.end(), index);
-    }else{
-        return std::binary_search(index_extract.begin(), index_extract.end(), index);
-    }
-}
 
 uint32_t Marker::getRawIndex(uint32_t extractedIndex){
     return index_extract[extractedIndex];

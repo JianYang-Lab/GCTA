@@ -50,7 +50,6 @@ public:
     Marker();
     uint32_t count_raw(int part = -1);
     uint32_t count_extract();
-    bool isInExtract(uint32_t index);
     uint32_t getRawIndex(uint32_t extractedIndex);
     vector<uint32_t>& get_extract_index(); // return the raw index for autosome;
     vector<uint32_t> get_extract_index_autosome(); // return the extract index for autosome; //not raw index
@@ -73,7 +72,6 @@ public:
     void matchSNPListFile(string filename, int num_min_fields, const vector<int>& field_return, vector<string> &fields, vector<bool>& a_rev, bool update_a_rev = false);
     void save_marker(string filename);
     vector<uint32_t> getNextWindowIndex(uint32_t cur_marker_index, uint32_t window, bool& chr_ends, bool& isX, bool retRaw = true);
-    vector<uint32_t> getNextSizeIndex(uint32_t cur_marker_index, uint32_t num, bool& chr_ends, bool& isX, bool retRaw = false);
     uint32_t getNextSize(const vector<uint32_t> &rawRef, uint32_t curExtractIndex, uint32_t num, int &fileIndex, bool &chr_ends, uint8_t &isSexXY);
     uint32_t getNextWindowSize(uint32_t cur_marker_index, uint32_t window);
 
