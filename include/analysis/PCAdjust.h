@@ -35,6 +35,8 @@ namespace PCAdjust {
     };
 
     void writeAdjusted(std::ostream &out, const std::vector<AdjustedRecord> &records);
+    void readFirstColumn(std::istream &input, const std::function<void(int)> &warn,
+                         const std::function<void(const std::string &)> &consume);
     void adjust(const Input &input,
                 const std::function<void(int, Eigen::VectorXd &)> &readGenotype,
                 const Eigen::VectorXd &bzy, const Eigen::VectorXd &bxyHat,

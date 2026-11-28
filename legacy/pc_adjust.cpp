@@ -5,50 +5,40 @@
 #include "infra/Logger.h"
 
 #include <functional>
-#include <iterator>
 
 void gcta::read_pc_adjust_file(string pcadjust_list_file, string pc_file) {
 
     int ncovar=0, i=0, j=0;
     vector<string> pheno_file, snplist;
-    string strbuf = "", eigenvalue_file = pc_file + ".eigenval";
+    string eigenvalue_file = pc_file + ".eigenval";
     std::map<string,int>::iterator iter;
 
     // Read the summary data
     LOGGER.i(0, "\nReading eigenvalues from [" + eigenvalue_file + "]...");
     // Read eigenvalue
-    int line_number = 0;
-    std::istringstream linebuf;
     ifstream in_lambda(eigenvalue_file.c_str());
     if (!in_lambda) LOGGER.e(0, "cannot open the file [" + eigenvalue_file + "] to read.");
-    while(std::getline(in_lambda, strbuf)) {
-        line_number++;
-        linebuf.clear();
-        linebuf.str(strbuf);
-        std::istream_iterator<string> begin(linebuf), end;
-        vector<string> line_elements(begin, end);
-        if(line_elements.size() > 1) {
+    PCAdjust::readFirstColumn(
+        in_lambda,
+        [&eigenvalue_file](int line_number) {
             LOGGER.w(0, "Only the first element would be accepted. File [" + eigenvalue_file + "], line " + to_string(line_number) + ".");
-        }
-        _eigen_value.push_back(atof(line_elements[0].c_str()));
-    }
+        },
+        [this](const string &token) {
+            _eigen_value.push_back(atof(token.c_str()));
+        });
     in_lambda.close();
     
     // Read the file list for PC adjust analysis
-    line_number = 0;
     ifstream meta_list(pcadjust_list_file.c_str());
     if (!meta_list) LOGGER.e(0, "cannot open the file [" + pcadjust_list_file + "] to read.");
-    while(std::getline(meta_list, strbuf)) {
-        line_number++;
-        linebuf.clear();
-        linebuf.str(strbuf);
-        std::istream_iterator<string> begin(linebuf), end;
-        vector<string> line_elements(begin, end);
-        if(line_elements.size() > 1) {
+    PCAdjust::readFirstColumn(
+        meta_list,
+        [&pcadjust_list_file](int line_number) {
             LOGGER.w(0, "Only the first element would be accepted. File [" + pcadjust_list_file + "], line " + to_string(line_number) + ".");
-        }
-        pheno_file.push_back(line_elements[0]);
-    }
+        },
+        [&pheno_file](const string &token) {
+            pheno_file.push_back(token);
+        });
     meta_list.close();
 
     // Read the SNPs to know the total number of markers

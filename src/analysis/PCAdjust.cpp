@@ -6,8 +6,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <istream>
+#include <iterator>
 #include <map>
 #include <ostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -17,6 +20,20 @@ void PCAdjust::writeAdjusted(std::ostream &out, const std::vector<AdjustedRecord
         out << record.SNP << "\t" << record.A1 << "\t" << record.A2 << "\t" << record.freq
             << "\t" << record.b << "\t" << record.se << "\t" << record.p << "\t" << record.N
             << "\t" << record.bC << "\t" << record.bzx << std::endl;
+    }
+}
+
+void PCAdjust::readFirstColumn(std::istream &input, const std::function<void(int)> &warn,
+                               const std::function<void(const std::string &)> &consume) {
+    int lineNumber = 0;
+    std::string line;
+    while(std::getline(input, line)) {
+        lineNumber++;
+        std::istringstream linebuf(line);
+        std::istream_iterator<std::string> begin(linebuf), end;
+        std::vector<std::string> lineElements(begin, end);
+        if(lineElements.size() > 1) warn(lineNumber);
+        consume(lineElements[0]);
     }
 }
 

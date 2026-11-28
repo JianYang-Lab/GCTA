@@ -42,6 +42,31 @@ bool testWriteAdjusted() {
                  "PC-adjust empty adjusted effect table header differs");
 }
 
+bool testReadFirstColumn() {
+    std::istringstream input("rsA\t0.1\t0.2\nrsB 0.3\nrsC\n  rsD \t extra\nrsE\t\n");
+    std::vector<int> warnings;
+    std::vector<std::string> tokens;
+    PCAdjust::readFirstColumn(
+        input,
+        [&warnings](int lineNumber) { warnings.push_back(lineNumber); },
+        [&tokens](const std::string &token) { tokens.push_back(token); });
+    if(!check(tokens == std::vector<std::string>({"rsA", "rsB", "rsC", "rsD", "rsE"}),
+              "PC-adjust first-column token order differs")) return false;
+    if(!check(warnings == std::vector<int>({1, 2, 4}),
+              "PC-adjust first-column warning line numbers differ")) return false;
+
+    std::istringstream singleColumn("rsF\nrsG \n\trsH\t\n");
+    warnings.clear();
+    tokens.clear();
+    PCAdjust::readFirstColumn(
+        singleColumn,
+        [&warnings](int lineNumber) { warnings.push_back(lineNumber); },
+        [&tokens](const std::string &token) { tokens.push_back(token); });
+    if(!check(tokens == std::vector<std::string>({"rsF", "rsG", "rsH"}),
+              "PC-adjust single-column token order differs")) return false;
+    return check(warnings.empty(), "PC-adjust single-column input warned");
+}
+
 bool testUpdateSnpFreq() {
     const std::vector<std::string> metaNames{"rsA", "rsB", "rsC", "rsD", "rsE"};
     const std::vector<int> remain{2, 0, 4, 3, 1};
@@ -416,5 +441,5 @@ bool testAdjustMultipleWindows() {
 }
 
 int main() {
-    return testWriteAdjusted() && testUpdateSnpFreq() && testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() && testAdjustSingleWindow() && testAdjustMultipleWindows() ? 0 : 1;
+    return testWriteAdjusted() && testReadFirstColumn() && testUpdateSnpFreq() && testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() && testAdjustSingleWindow() && testAdjustMultipleWindows() ? 0 : 1;
 }
