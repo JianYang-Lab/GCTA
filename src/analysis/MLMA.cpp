@@ -52,6 +52,21 @@ MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std
 }
 
 template<typename Scalar>
+MLMA::Matrix<Scalar> MLMA::copyGrm(const Matrix<Scalar> &source, const std::vector<int> &kp)
+{
+    const unsigned long n = kp.size();
+    unsigned long i = 0, j = 0;
+    Matrix<Scalar> result(n, n);
+    #pragma omp parallel for private(j)
+    for(i = 0; i < n; i++) {
+        for(j = 0; j <= i; j++) {
+            result(j, i) = result(i, j) = source(kp[i], kp[j]);
+        }
+    }
+    return result;
+}
+
+template<typename Scalar>
 MLMA::AlignedGrm<Scalar> MLMA::alignGrm(const Matrix<Scalar> &source, const Eigen::MatrixXf &sourceN,
     const std::vector<int> &kp)
 {
@@ -217,6 +232,8 @@ template MLMA::Matrix<float> MLMA::makeLocoGrm<float>(unsigned long, const std::
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
 template MLMA::Matrix<double> MLMA::makeLocoGrm<double>(unsigned long, const std::vector<int> &,
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
+template MLMA::Matrix<float> MLMA::copyGrm<float>(const Matrix<float> &, const std::vector<int> &);
+template MLMA::Matrix<double> MLMA::copyGrm<double>(const Matrix<double> &, const std::vector<int> &);
 template MLMA::AlignedGrm<float> MLMA::alignGrm<float>(const Matrix<float> &, const Eigen::MatrixXf &,
     const std::vector<int> &);
 template MLMA::AlignedGrm<double> MLMA::alignGrm<double>(const Matrix<double> &, const Eigen::MatrixXf &,

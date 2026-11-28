@@ -94,6 +94,31 @@ bool testLocoGrm() {
 }
 
 template<typename Scalar>
+bool testCopyGrm() {
+    MLMA::Matrix<Scalar> source(4, 4);
+    source << 1.0, 2.0, 3.0, 4.0,
+              5.0, 6.0, 7.0, 8.0,
+              9.0, 10.0, 11.0, 12.0,
+              13.0, 14.0, 15.0, 16.0;
+    const std::vector<int> kp{2, 0, 3, 1};
+
+    const MLMA::Matrix<Scalar> actual = MLMA::copyGrm(source, kp);
+
+    MLMA::Matrix<Scalar> expected(4, 4);
+    expected << 11.0, 3.0, 15.0, 7.0,
+                3.0, 1.0, 13.0, 5.0,
+                15.0, 13.0, 16.0, 8.0,
+                7.0, 5.0, 8.0, 6.0;
+    for(int i = 0; i < 4; i++) {
+        for(int j = 0; j < 4; j++) {
+            if(!check(actual(i, j) == expected(i, j), "MLMA copied GRM differs") ||
+               !check(actual(i, j) == actual(j, i), "MLMA copied GRM is not symmetric")) return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
 bool testAlignGrm() {
     MLMA::Matrix<Scalar> source(4, 4);
     source << 1.0, 2.0, 3.0, 4.0,
@@ -255,6 +280,7 @@ bool testLargeBlocks(double tolerance) {
 
 int main() {
     return testAssociationWriter() && testLocoGrm<float>() && testLocoGrm<double>() &&
+        testCopyGrm<float>() && testCopyGrm<double>() &&
         testAlignGrm<float>() && testAlignGrm<double>() &&
         testSubtractGrm<float>(2e-5) && testSubtractGrm<double>(2e-5) &&
         testSmall<float>(2e-5) && testSmall<double>(2e-5) &&
