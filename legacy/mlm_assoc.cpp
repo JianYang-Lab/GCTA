@@ -136,14 +136,7 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
                 LOGGER << "Reading the GRM from the " << i + 1 << "th file ..." << endl;
                 read_grm(grm_files[i], grm_id, true, false, true);
                 StrFunc::match(uni_id, grm_id, kp);
-                (_A[i]).resize(_n, _n);
-                #pragma omp parallel for private(k)
-                for (j = 0; j < _n; j++) {
-                    for (k = 0; k <= j; k++) {
-                        if (kp[j] >= kp[k]) (_A[i])(k, j) = (_A[i])(j, k) = _grm(kp[j], kp[k]);
-                        else (_A[i])(k, j) = (_A[i])(j, k) = _grm(kp[k], kp[j]);
-                    }
-                }
+                _A[i] = MLMA::alignGrm<eigenMatrix::Scalar>(_grm, kp);
             }
         }
         else{
