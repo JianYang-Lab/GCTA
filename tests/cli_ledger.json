@@ -665,7 +665,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.partitions"
+        "cli.v2_flags.partitions",
+        "grm.xchr"
       ],
       "evidence": "independent_oracle",
       "details": "Partitioned GRM/sex/dosage-compensation behavior asserted against full GRM and independent X oracle.",
@@ -737,7 +738,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.bgen_dosage"
+        "cli.v2_flags.bgen_dosage",
+        "format.bgen_make_bed_dosage"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -851,7 +853,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.ecojo"
+        "cli.v2_flags.ecojo",
+        "workflow.ecojo_backward"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -2962,7 +2965,8 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.mlma_controls"
+        "cli.legacy_modifiers.mlma_controls",
+        "cli.legacy_commands.reml-variants"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -2976,7 +2980,8 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.mlma_controls"
+        "cli.legacy_modifiers.mlma_controls",
+        "cli.legacy_commands.reml-variants"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -3751,7 +3756,8 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.reml_controls"
+        "cli.legacy_modifiers.reml_controls",
+        "cli.legacy_commands.reml-variants"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -4558,7 +4564,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.acat_wind"
+        "cli.v2_flags.acat_wind",
+        "analysis.acat"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
