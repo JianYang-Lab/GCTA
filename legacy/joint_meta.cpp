@@ -17,6 +17,8 @@
 
 #include "data/summary/AssociationSummary.h"
 
+#include <utility>
+
 void gcta::set_diff_freq(double freq_diff){
     _diff_freq = freq_diff;
 }
@@ -27,7 +29,6 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
     if (!Meta) LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
 
     int i = 0;
-    double chi_buf = 0.0;
     string str_buf;
 
     vector<string> snplist, vs_buf;
@@ -99,24 +100,16 @@ void gcta::read_metafile(string metafile, bool GC, double GC_val) {
 
     if (_mu.empty()) calcu_mu();
 
-    _freq.resize(_include.size());
-    _beta.resize(_include.size());
-    _beta_se.resize(_include.size());
-    _pval.resize(_include.size());
-    _chisq.resize(_include.size());
-    _N_o.resize(_include.size());
-    for (i = 0; i < _include.size(); i++) {
-        const AssociationSummary::Row &row = rows[indx[i]];
-        _freq[i] = row.freq;
-        _beta[i] = row.beta;
-        _beta_se[i] = row.se;
-        chi_buf = _beta[i] / _beta_se[i];
-        _chisq[i] = chi_buf * chi_buf;
-        if (GC) {
-            _pval[i] = StatFunc::pchisq(_chisq[i] / _GC_val, 1);
-        } else _pval[i] = StatFunc::pchisq(_chisq[i], 1);
-        _N_o[i] = row.N;
-    }
+    AssociationSummary::Statistics<eigenVector::Scalar> summary_statistics =
+        AssociationSummary::statistics<eigenVector::Scalar>(
+            rows, indx, GC, _GC_val,
+            [](double value) { return StatFunc::pchisq(value, 1); });
+    _freq = std::move(summary_statistics.freq);
+    _beta = std::move(summary_statistics.beta);
+    _beta_se = std::move(summary_statistics.se);
+    _pval = std::move(summary_statistics.pval);
+    _chisq = std::move(summary_statistics.chisq);
+    _N_o = std::move(summary_statistics.N);
     _jma_Ve = _jma_Vp;
 }
 

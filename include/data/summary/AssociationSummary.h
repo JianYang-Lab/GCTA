@@ -1,6 +1,9 @@
 #ifndef GCTA2_ASSOCIATION_SUMMARY_H
 #define GCTA2_ASSOCIATION_SUMMARY_H
 
+#include <Eigen/Dense>
+
+#include <functional>
 #include <istream>
 #include <map>
 #include <ostream>
@@ -8,6 +11,9 @@
 #include <vector>
 
 namespace AssociationSummary {
+
+template<typename Scalar>
+using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
 
 struct Row {
     std::string SNP;
@@ -50,6 +56,16 @@ struct FrequencyMatchResult {
     std::vector<FrequencyMismatch> mismatches;
 };
 
+template<typename Scalar>
+struct Statistics {
+    Vector<Scalar> freq;
+    Vector<Scalar> beta;
+    Vector<Scalar> se;
+    Vector<Scalar> pval;
+    Vector<Scalar> chisq;
+    Vector<Scalar> N;
+};
+
 ParseResult parse(std::istream &input, const std::map<std::string, int> &genotypeNameMap,
                   bool GC);
 
@@ -58,6 +74,19 @@ FrequencyMatchResult matchFrequencies(
     const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
     const std::vector<std::string> &allele2, std::vector<std::string> &refA,
     std::vector<std::string> &otherA, std::vector<double> &mu, double frequencyThreshold);
+
+template<typename Scalar>
+Statistics<Scalar> statistics(const std::vector<Row> &rows,
+                              const std::vector<int> &acceptedRows, bool GC,
+                              double GCVal,
+                              const std::function<double(double)> &pvalue);
+
+extern template Statistics<float> statistics<float>(
+    const std::vector<Row> &, const std::vector<int> &, bool, double,
+    const std::function<double(double)> &);
+extern template Statistics<double> statistics<double>(
+    const std::vector<Row> &, const std::vector<int> &, bool, double,
+    const std::function<double(double)> &);
 
 void writeAlleleMismatches(std::ostream &output, const std::vector<AlleleMismatch> &records);
 void writeFrequencyMismatches(std::ostream &output, const std::vector<FrequencyMismatch> &records);

@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -123,6 +125,103 @@ bool testGcDisabled() {
         AssociationSummary::parse(input, genotypeNameMap, false);
     return check(result.count == 1 && result.Vp.size() == 1 && result.GC.empty(),
                  "disabled GC changed read count, Vp, or GC membership");
+}
+
+template<typename Scalar>
+bool testStatisticsCase(const std::vector<AssociationSummary::Row> &rows,
+                        const std::vector<int> &acceptedRows, bool GC, double GCVal) {
+    std::vector<double> callbackInputs;
+    const std::function<double(double)> pvalue = [&callbackInputs](double value) {
+        callbackInputs.push_back(value);
+        return 0.1 + 0.2 + 1e-6 * value;
+    };
+    const AssociationSummary::Statistics<Scalar> result =
+        AssociationSummary::statistics<Scalar>(rows, acceptedRows, GC, GCVal, pvalue);
+
+    const std::size_t expectedSize = acceptedRows.size();
+    if (!check(static_cast<std::size_t>(result.freq.size()) == expectedSize &&
+                   static_cast<std::size_t>(result.beta.size()) == expectedSize &&
+                   static_cast<std::size_t>(result.se.size()) == expectedSize &&
+                   static_cast<std::size_t>(result.pval.size()) == expectedSize &&
+                   static_cast<std::size_t>(result.chisq.size()) == expectedSize &&
+                   static_cast<std::size_t>(result.N.size()) == expectedSize,
+               "statistics output size differs from the accepted row count") ||
+        !check(callbackInputs.size() == expectedSize,
+               "p-value callback call count differs from the accepted row count")) return false;
+
+    for (std::size_t i = 0; i < expectedSize; ++i) {
+        const AssociationSummary::Row &row = rows[acceptedRows[i]];
+        const Scalar beta = static_cast<Scalar>(row.beta);
+        const Scalar se = static_cast<Scalar>(row.se);
+        const Scalar chi = beta / se;
+        const Scalar chisq =
+            static_cast<Scalar>(static_cast<double>(chi) * static_cast<double>(chi));
+        const double callbackInput =
+            GC ? static_cast<double>(chisq) / GCVal : static_cast<double>(chisq);
+        const Scalar pval = static_cast<Scalar>(0.1 + 0.2 + 1e-6 * callbackInput);
+
+        if (!check(result.freq[i] == static_cast<Scalar>(row.freq),
+                   "statistics frequency differs") ||
+            !check(result.beta[i] == beta, "statistics beta differs") ||
+            !check(result.se[i] == se, "statistics standard error differs") ||
+            !check(result.N[i] == static_cast<Scalar>(row.N),
+                   "statistics sample size differs") ||
+            !check(result.chisq[i] == chisq,
+                   "statistics chi-square differs from the scalar-stage oracle") ||
+            !check(callbackInputs[i] == callbackInput,
+                   "p-value callback input differs") ||
+            !check(result.pval[i] == pval,
+                   "statistics p-value differs from the callback output")) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testStatistics() {
+    const std::vector<AssociationSummary::Row> rows{
+        {"row0", "A", "C", 0.15, 0.30, 0.06, 0.40, 1000.0},
+        {"row1", "C", "A", 0.35, 0.21, 0.07, 0.20, 2500.0},
+        {"row2", "G", "T", 0.05, -1.20, 0.25, 0.90, 500.0},
+        {"row3", "T", "G", 0.45, 0.12, 0.05, 0.01, 7500.0},
+        {"row4", "A", "G", 0.25, -0.18, 0.06, 0.05, 3000.0},
+    };
+    const std::vector<int> acceptedRows{4, 1, 3};
+
+    if (std::is_same<Scalar, float>::value) {
+        bool distinguished = false;
+        for (int index : acceptedRows) {
+            const AssociationSummary::Row &row = rows[index];
+            const Scalar beta = static_cast<Scalar>(row.beta);
+            const Scalar se = static_cast<Scalar>(row.se);
+            const Scalar chi = beta / se;
+            const Scalar scalarStage =
+                static_cast<Scalar>(static_cast<double>(chi) * static_cast<double>(chi));
+            const Scalar doubleStage = static_cast<Scalar>(
+                (static_cast<double>(beta) / static_cast<double>(se)) *
+                (static_cast<double>(beta) / static_cast<double>(se)));
+            if (scalarStage != doubleStage) distinguished = true;
+        }
+        if (!check(distinguished,
+                   "float test rows do not distinguish scalar-stage from double-stage evaluation"))
+            return false;
+    }
+
+    if (!testStatisticsCase<Scalar>(rows, acceptedRows, false, -1.0) ||
+        !testStatisticsCase<Scalar>(rows, acceptedRows, true, 1.1)) return false;
+
+    bool callbackCalled = false;
+    const AssociationSummary::Statistics<Scalar> empty =
+        AssociationSummary::statistics<Scalar>(
+            rows, {}, false, 1.0,
+            [&callbackCalled](double) {
+                callbackCalled = true;
+                return 0.0;
+            });
+    return check(empty.freq.size() == 0 && empty.beta.size() == 0 &&
+                     empty.se.size() == 0 && empty.pval.size() == 0 &&
+                     empty.chisq.size() == 0 && empty.N.size() == 0,
+                 "empty selection produced non-empty statistics") &&
+        check(!callbackCalled, "empty selection invoked the p-value callback");
 }
 
 bool testFrequencyMatching() {
@@ -266,6 +365,8 @@ int main() {
         testFrequencyUsesAtofWithoutSentinelSkip() &&
         testFinalNewlineControlsLastRow() &&
         testGcDisabled() &&
+        testStatistics<float>() &&
+        testStatistics<double>() &&
         testFrequencyMatching() &&
         testFrequencyMatchingUsesFirstDuplicateRow() &&
         testFrequencyMatchingRejectsThresholdEquality() &&

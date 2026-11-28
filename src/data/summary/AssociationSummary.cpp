@@ -91,6 +91,32 @@ AssociationSummary::FrequencyMatchResult AssociationSummary::matchFrequencies(
     return result;
 }
 
+template<typename Scalar>
+AssociationSummary::Statistics<Scalar> AssociationSummary::statistics(
+    const std::vector<Row> &rows, const std::vector<int> &acceptedRows, bool GC,
+    double GCVal, const std::function<double(double)> &pvalue) {
+    Statistics<Scalar> result;
+    result.freq.resize(acceptedRows.size());
+    result.beta.resize(acceptedRows.size());
+    result.se.resize(acceptedRows.size());
+    result.pval.resize(acceptedRows.size());
+    result.chisq.resize(acceptedRows.size());
+    result.N.resize(acceptedRows.size());
+    for (int i = 0; i < static_cast<int>(acceptedRows.size()); i++) {
+        const Row &row = rows[acceptedRows[i]];
+        result.freq[i] = row.freq;
+        result.beta[i] = row.beta;
+        result.se[i] = row.se;
+        double chi = result.beta[i] / result.se[i];
+        result.chisq[i] = chi * chi;
+        if (GC) {
+            result.pval[i] = pvalue(result.chisq[i] / GCVal);
+        } else result.pval[i] = pvalue(result.chisq[i]);
+        result.N[i] = row.N;
+    }
+    return result;
+}
+
 void AssociationSummary::writeAlleleMismatches(
     std::ostream &output, const std::vector<AlleleMismatch> &records) {
     output << "SNP\tA1\tA2\tRefA" << std::endl;
@@ -113,3 +139,10 @@ void AssociationSummary::writeFrequencyMismatches(
                << std::endl;
     }
 }
+
+template AssociationSummary::Statistics<float> AssociationSummary::statistics<float>(
+    const std::vector<AssociationSummary::Row> &, const std::vector<int> &, bool, double,
+    const std::function<double(double)> &);
+template AssociationSummary::Statistics<double> AssociationSummary::statistics<double>(
+    const std::vector<AssociationSummary::Row> &, const std::vector<int> &, bool, double,
+    const std::function<double(double)> &);
