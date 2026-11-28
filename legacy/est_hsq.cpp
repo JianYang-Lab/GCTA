@@ -15,6 +15,7 @@
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
 #include "analysis/REMLBending.h"
+#include "analysis/REMLConstraints.h"
 #include "analysis/REMLInformation.h"
 #include "analysis/REMLInitialization.h"
 #include "analysis/REMLInversion.h"
@@ -669,63 +670,12 @@ double gcta::transform_hsq_L(double P, double K, double hsq) {
 }
 
 int gcta::constrain_varcmp(eigenVector &varcmp) {
-    int pos = 0;
-    double delta = 0.0, constr_scale = 1e-6;
-    int i = 0, num = 0;
-    vector<int> constrain(_r_indx.size());
-
     if (_bivar_reml) {
-        for (i = 0, num = 0; i < _bivar_pos[0].size(); i++) {
-            pos = _bivar_pos[0][i];
-            if (varcmp[pos] < 0) {
-                delta += _y_Ssq * constr_scale - varcmp[pos];
-                varcmp[pos] = _y_Ssq * constr_scale;
-                constrain[i] = 1;
-                num++;
-            }
-        }
-        delta /= (_bivar_pos[0].size() - num);
-        for (i = 0; i < _bivar_pos[0].size(); i++) {
-            pos = _bivar_pos[0][i];
-            if (constrain[pos] < 1 && varcmp[pos] > delta) varcmp[pos] -= delta;
-        }
-
-        for (i = 0, num = 0; i < _bivar_pos[1].size(); i++) {
-            pos = _bivar_pos[1][i];
-            if (varcmp[pos] < 0) {
-                delta += _y_Ssq * constr_scale - varcmp[pos];
-                varcmp[pos] = _y_Ssq * constr_scale;
-                constrain[i] = 1;
-                num++;
-            }
-        }
-        delta /= (_bivar_pos[1].size() - num);
-        for (i = 0; i < _bivar_pos[1].size(); i++) {
-            pos = _bivar_pos[1][i];
-            if (constrain[pos] < 1 && varcmp[pos] > delta) varcmp[pos] -= delta;
-        }
-
-        for (i = 0, num = 0; i < constrain.size(); i++) {
-            if (constrain[i] == 1) num++;
-
-        }
-        return num;
+        return REMLConstraints::constrainBivariate(varcmp, _bivar_pos[0], _bivar_pos[1],
+                                                   _y_Ssq);
     }
 
-    for (i = 0; i < _r_indx.size(); i++) {
-        if (varcmp[i] < 0) {
-            delta += _y_Ssq * constr_scale - varcmp[i];
-            varcmp[i] = _y_Ssq * constr_scale;
-            constrain[i] = 1;
-            num++;
-        }
-    }
-    delta /= (_r_indx.size() - num);
-    for (i = 0; i < _r_indx.size(); i++) {
-        if (constrain[i] < 1 && varcmp[i] > delta) varcmp[i] -= delta;
-    }
-
-    return num;
+    return REMLConstraints::constrainUnivariate(varcmp, _y_Ssq);
 }
 
 void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vector<double> &reml_priors, vector<double> &reml_priors_var, double prevalence, double prevalence2, bool no_constrain, bool no_lrt, bool mlmassoc)
