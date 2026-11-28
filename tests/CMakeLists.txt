@@ -120,6 +120,7 @@ gcta_add_regression_test(analysis.fastgwa_bgen_info test_fastgwa_bgen.py bgen_in
 gcta_add_regression_test(analysis.fastgwa_reml_detail test_fastgwa_bgen.py reml_detail integration)
 gcta_add_regression_test(analysis.fastgwa_empty_grm test_fastgwa_bgen.py empty_grm integration)
 gcta_add_regression_test(workflow.fastgwa_2df test_fastgwa_2df.py linear_sandwich integration)
+gcta_add_regression_test(workflow.fastgwa_2df_linear_nosandwich test_fastgwa_2df.py linear_nosandwich integration)
 gcta_add_regression_test(workflow.fastgwa_2df_mixed test_fastgwa_2df.py mixed_sandwich integration)
 gcta_add_regression_test(workflow.mlma_loco test_workflows.py mlma_loco integration)
 gcta_add_regression_test(workflow.bivar_reml test_bivar.py reml integration)
