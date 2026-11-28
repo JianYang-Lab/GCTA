@@ -24,6 +24,13 @@ namespace MLMA {
     void writeAssociationHeader(std::ostream &out);
     void writeAssociationRow(std::ostream &out, const AssociationRecord &record);
 
+    struct LocoChromosomes {
+        std::vector<int> unique;
+        std::vector<int> autosomes;
+    };
+
+    LocoChromosomes locoChromosomes(const std::vector<int> &markerChromosomes, int autosomeNum);
+
     template<typename Scalar>
     using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
     template<typename Scalar>

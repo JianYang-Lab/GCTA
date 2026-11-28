@@ -61,6 +61,23 @@ bool testAssociationWriter() {
     return check(output.str() == "22\trsOrder\t987654\tC\tT\t0.75\t-3.5\t2.25\t0.0001\n", "MLMA association field order differs");
 }
 
+bool testLocoChromosomes() {
+    const std::vector<int> markerChromosomes{3, 1, 2, 1, 5, 2, 4, 3};
+    const MLMA::LocoChromosomes mixed = MLMA::locoChromosomes(markerChromosomes, 3);
+    if(!check(mixed.unique == std::vector<int>{1, 2, 3, 4, 5}, "MLMA LOCO chromosomes are not sorted unique") ||
+       !check(mixed.autosomes == std::vector<int>{1, 2, 3}, "MLMA LOCO autosomes differ")) return false;
+
+    const std::vector<int> twoUniqueMarkers{4, 9, 4};
+    const MLMA::LocoChromosomes twoUnique = MLMA::locoChromosomes(twoUniqueMarkers, 4);
+    if(!check(twoUnique.unique == std::vector<int>{4, 9}, "MLMA LOCO two-chromosome unique set differs") ||
+       !check(twoUnique.autosomes == std::vector<int>{4}, "MLMA LOCO two-chromosome autosome set differs") ||
+       !check(!(twoUnique.unique.size() < 2), "MLMA LOCO two-chromosome prefilter is satisfied")) return false;
+
+    const MLMA::LocoChromosomes empty = MLMA::locoChromosomes(std::vector<int>(), 22);
+    return check(empty.unique.empty(), "MLMA LOCO empty unique set differs") &&
+        check(empty.autosomes.empty(), "MLMA LOCO empty autosome set differs");
+}
+
 template<typename Scalar>
 bool testLocoGrm() {
     const std::vector<int> chrs{1, 2, 1, 3};
@@ -330,7 +347,7 @@ bool testLargeBlocks(double tolerance) {
 }
 
 int main() {
-    return testAssociationWriter() && testLocoGrm<float>() && testLocoGrm<double>() &&
+    return testAssociationWriter() && testLocoChromosomes() && testLocoGrm<float>() && testLocoGrm<double>() &&
         testCopyGrm<float>() && testCopyGrm<double>() &&
         testCopyFlatGrm<float>() && testCopyFlatGrm<double>() &&
         testAlignGrmValues<float>() && testAlignGrmValues<double>() &&

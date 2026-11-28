@@ -280,13 +280,10 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     if(_n<1) LOGGER.e(0, "no individual is in common among the input files.");
     LOGGER<<_n<<" individuals are in common in these files."<<endl;
     
-    vector<int> chrs, vi_buf(_chr);
-    stable_sort(vi_buf.begin(), vi_buf.end());
-	vi_buf.erase(unique(vi_buf.begin(), vi_buf.end()), vi_buf.end());
-    if(vi_buf.size()<2) LOGGER.e(0, "There is only one chromosome. The MLM leave-on-chromosome-out (LOCO) analysis requires at least two chromosomes.");
-    for(i=0; i<vi_buf.size(); i++){
-        if(vi_buf[i]<=_autosome_num) chrs.push_back(vi_buf[i]);
-    }
+    vector<int> chrs;
+    MLMA::LocoChromosomes loco_chromosomes = MLMA::locoChromosomes(_chr, _autosome_num);
+    if(loco_chromosomes.unique.size()<2) LOGGER.e(0, "There is only one chromosome. The MLM leave-on-chromosome-out (LOCO) analysis requires at least two chromosomes.");
+    chrs = loco_chromosomes.autosomes;
     vector<int> include_o(_include);
     map<string, int> snp_name_map_o(_snp_name_map);
     vector<float> m_chrs_f(chrs.size());

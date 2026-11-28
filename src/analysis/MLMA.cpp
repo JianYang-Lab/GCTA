@@ -8,6 +8,7 @@
 
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <cmath>
 #include <ostream>
 #include <vector>
@@ -20,6 +21,17 @@ void MLMA::writeAssociationRow(std::ostream &out, const AssociationRecord &recor
     out << record.chr << "\t" << record.SNP << "\t" << record.bp << "\t" << record.A1 << "\t" << record.A2 << "\t";
     if(record.p > 1.5) out << "NA\tNA\tNA\tNA" << std::endl;
     else out << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << std::endl;
+}
+
+MLMA::LocoChromosomes MLMA::locoChromosomes(const std::vector<int> &markerChromosomes, int autosomeNum) {
+    LocoChromosomes result;
+    result.unique = markerChromosomes;
+    std::stable_sort(result.unique.begin(), result.unique.end());
+    result.unique.erase(std::unique(result.unique.begin(), result.unique.end()), result.unique.end());
+    for(std::size_t i = 0; i < result.unique.size(); i++) {
+        if(result.unique[i] <= autosomeNum) result.autosomes.push_back(result.unique[i]);
+    }
+    return result;
 }
 
 template<typename Scalar>
