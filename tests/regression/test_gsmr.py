@@ -122,26 +122,21 @@ def run_output(gcta, work_dir, threads, compressed_flip=False):
         compress_summary(outcome, outcome_gz, flip_index=3)
         exposures.write_text(f"EXP {exposure_gz}\n", encoding="utf-8")
         outcomes.write_text(f"OUT {outcome_gz}\n", encoding="utf-8")
-    output = run_gcta(
-        gcta,
-        work_dir,
-        "gsmr",
-        [
-            "--bfile",
-            prefix,
-            "--gsmr-file",
-            exposures,
-            outcomes,
-            "--gsmr-direction",
-            2,
-            "--gsmr-snp-min",
-            5,
-            "--heidi-thresh",
-            0,
-            "--effect-plot",
-        ],
-        threads=threads,
-    )
+    arguments = [
+        "--bfile",
+        prefix,
+        "--gsmr-file",
+        exposures,
+        outcomes,
+        "--gsmr-direction",
+        2,
+        "--gsmr-snp-min",
+        5,
+        "--heidi-thresh",
+        0,
+        "--effect-plot",
+    ]
+    output = run_gcta(gcta, work_dir, "gsmr", arguments, threads=threads)
     result = output.with_suffix(".gsmr")
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     rows = read_table(result)
@@ -174,6 +169,19 @@ def run_output(gcta, work_dir, threads, compressed_flip=False):
             outcome_stats[index]["se"],
         ]
         assert all(math.isclose(value, reference, abs_tol=1e-12) for value, reference in zip(observed, expected))
+
+    if not compressed_flip:
+        snp_min_index = arguments.index("--gsmr-snp-min")
+        alias_arguments = list(arguments)
+        alias_arguments[snp_min_index] = "--gsmr-snp"
+        alias_output = run_gcta(gcta, work_dir, "gsmr_alias", alias_arguments, threads=threads)
+        alias_console = Path(f"{alias_output}.console").read_text(encoding="utf-8")
+        assert "Accepted options:" not in alias_console
+        alias_log = Path(f"{alias_output}.log").read_text(encoding="utf-8")
+        assert "Options:" in alias_log
+        assert f"\n--gsmr-snp {arguments[snp_min_index + 1]}" in alias_log
+        assert "GSMR analyses completed." in alias_log
+        assert alias_output.with_suffix(".gsmr").read_bytes() == result.read_bytes()
     return result
 
 
