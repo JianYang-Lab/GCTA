@@ -308,6 +308,15 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "workflow.mbat",
+      "legacy_flags": ["--mBAT-combo"],
+      "script": "test_summary.py",
+      "scenario": "mbat",
+      "invocation": "run_scenario invokes gene-based mBAT-combo at 1 and 4 threads",
+      "outputs": ["single/mbat.gene.assoc.mbat", "multi/mbat.gene.assoc.mbat"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "cli.legacy_commands.cojo-sblup",
       "legacy_flags": ["--cojo-sblup"],
       "script": "test_legacy_commands.py",
