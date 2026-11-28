@@ -262,10 +262,7 @@ private:
     void init_varcomp(vector<double> &reml_priors_var, vector<double> &reml_priors, eigenVector &varcmp);
     bool calcu_Vi(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter);
     bool inverse_H(eigenMatrix &H);
-    bool comput_inverse_logdet_LDLT(eigenMatrix &Vi, double &logdet);
     void bend_A();
-    bool comput_inverse_logdet_PLU(eigenMatrix &Vi, double &logdet);
-    bool comput_inverse_logdet_LU(eigenMatrix &Vi, double &logdet);
     double calcu_P(eigenMatrix &Vi, eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &P);
     void calcu_Hi(eigenMatrix &P, eigenMatrix &Hi);
     void reml_equation(eigenMatrix &P, eigenMatrix &Hi, eigenVector &Py, eigenVector &varcmp);

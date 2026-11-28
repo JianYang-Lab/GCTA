@@ -1198,47 +1198,6 @@ void gcta::bend_A() {
     }
 }
 
-bool gcta::comput_inverse_logdet_LDLT(eigenMatrix &Vi, double &logdet) {
-    int i = 0, n = Vi.cols();
-    LDLT<eigenMatrix> ldlt(Vi);
-    eigenVector d = ldlt.vectorD();
-
-    if (d.minCoeff() < 0) return false;
-    else {
-        logdet = 0.0;
-        for (i = 0; i < n; i++) logdet += log(d[i]);
-        Vi.setIdentity();
-        ldlt.solveInPlace(Vi);
-    }
-    return true;
-}
-
-bool gcta::comput_inverse_logdet_PLU(eigenMatrix &Vi, double &logdet)
-{
-    int n = Vi.cols();
-
-    PartialPivLU<eigenMatrix> lu(Vi);
-    if (lu.determinant()<1e-6) return false;
-    eigenVector u = lu.matrixLU().diagonal();
-    logdet = 0.0;
-    for (int i = 0; i < n; i++) logdet += log(fabs(u[i]));
-    Vi = lu.inverse();
-    return true;
-}
-
-bool gcta::comput_inverse_logdet_LU(eigenMatrix &Vi, double &logdet)
-{
-    int n = Vi.cols();
-
-    FullPivLU<eigenMatrix> lu(Vi);
-    if (!lu.isInvertible()) return false;
-    eigenVector u = lu.matrixLU().diagonal();
-    logdet = 0.0;
-    for (int i = 0; i < n; i++) logdet += log(fabs(u[i]));
-    Vi = lu.inverse();
-    return true;
-}
-
 bool gcta::inverse_H(eigenMatrix &H)
 {
     return REMLInformation::invert(H, _reml_inv_mtd);
