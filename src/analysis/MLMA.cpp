@@ -12,6 +12,35 @@
 #include <vector>
 
 template<typename Scalar>
+MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std::vector<int> &chrs,
+    const std::vector<float *> &grmChrs, const std::vector<float> &markerCount,
+    const std::vector<int> &kp, unsigned long n)
+{
+    unsigned long i = 0, j = 0, c2 = 0;
+    Matrix<Scalar> result = Matrix<Scalar>::Zero(n, n);
+    double dBuf = 0;
+    for(c2 = 0; c2 < chrs.size(); c2++) {
+        if(chrs[targetChromosome] == chrs[c2]) continue;
+        #pragma omp parallel for private(j)
+        for(i = 0; i < n; i++) {
+            for(j = 0; j <= i; j++) {
+                result(i, j) += (grmChrs[c2])[kp[i] * n + kp[j]] * markerCount[c2];
+            }
+        }
+        dBuf += markerCount[c2];
+    }
+
+    #pragma omp parallel for private(j)
+    for(i = 0; i < n; i++) {
+        for(j = 0; j <= i; j++) {
+            result(i, j) /= dBuf;
+            result(j, i) = result(i, j);
+        }
+    }
+    return result;
+}
+
+template<typename Scalar>
 MLMA::Result<Scalar> MLMA::run(const Input<Scalar> &input) {
     const int maxBlockSize = 10000;
     const unsigned long n = input.sampleCount;
@@ -133,6 +162,10 @@ MLMA::Result<Scalar> MLMA::runWithCovariates(const CovariateInput<Scalar> &input
     return result;
 }
 
+template MLMA::Matrix<float> MLMA::makeLocoGrm<float>(unsigned long, const std::vector<int> &,
+    const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
+template MLMA::Matrix<double> MLMA::makeLocoGrm<double>(unsigned long, const std::vector<int> &,
+    const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
 template MLMA::Result<float> MLMA::run<float>(const Input<float> &);
 template MLMA::Result<double> MLMA::run<double>(const Input<double> &);
 template MLMA::Result<float> MLMA::runWithCovariates<float>(const CovariateInput<float> &);

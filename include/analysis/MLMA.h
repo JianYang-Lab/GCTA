@@ -4,6 +4,7 @@
 #include <Eigen/Dense>
 
 #include <functional>
+#include <vector>
 
 namespace MLMA {
     template<typename Scalar>
@@ -12,6 +13,11 @@ namespace MLMA {
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
     using BlockReader = std::function<Eigen::MatrixXf(int, int)>;
     using Inverse = std::function<bool(int, float *)>;
+
+    template<typename Scalar>
+    Matrix<Scalar> makeLocoGrm(unsigned long targetChromosome, const std::vector<int> &chrs,
+        const std::vector<float *> &grmChrs, const std::vector<float> &markerCount,
+        const std::vector<int> &kp, unsigned long n);
 
     template<typename Scalar>
     struct Input {
@@ -46,6 +52,10 @@ namespace MLMA {
     template<typename Scalar>
     Result<Scalar> runWithCovariates(const CovariateInput<Scalar> &input);
 
+    extern template Matrix<float> makeLocoGrm<float>(unsigned long, const std::vector<int> &,
+        const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
+    extern template Matrix<double> makeLocoGrm<double>(unsigned long, const std::vector<int> &,
+        const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
     extern template Result<float> run<float>(const Input<float> &);
     extern template Result<double> run<double>(const Input<double> &);
     extern template Result<float> runWithCovariates<float>(const CovariateInput<float> &);

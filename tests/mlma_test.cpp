@@ -33,6 +33,38 @@ bool invert(int size, float *matrix) {
 }
 
 template<typename Scalar>
+bool testLocoGrm() {
+    const std::vector<int> chrs{1, 2, 1, 3};
+    std::vector<float> skipped(9, 20.0f);
+    std::vector<float> chr2{
+        1.0f, 1.0f, 2.0f,
+        1.0f, 2.0f, 3.0f,
+        2.0f, 3.0f, 4.0f,
+    };
+    std::vector<float> duplicate(9, 40.0f);
+    std::vector<float> chr3{
+        3.0f, 5.0f, 7.0f,
+        5.0f, 5.0f, 11.0f,
+        7.0f, 11.0f, 9.0f,
+    };
+    const std::vector<float *> grmChrs{skipped.data(), chr2.data(), duplicate.data(), chr3.data()};
+    const std::vector<float> markerCount{2.0f, 4.0f, 8.0f, 12.0f};
+    const std::vector<int> kp{2, 0, 1};
+
+    const MLMA::Matrix<Scalar> actual = MLMA::makeLocoGrm<Scalar>(0, chrs, grmChrs, markerCount, kp, 3);
+    MLMA::Matrix<Scalar> expected(3, 3);
+    expected << 7.75f, 5.75f, 9.0f,
+                5.75f, 2.5f, 4.0f,
+                9.0f, 4.0f, 4.25f;
+    for(int i = 0; i < 3; i++) {
+        for(int j = 0; j < 3; j++) {
+            if(!check(actual(i, j) == expected(i, j), "MLMA LOCO GRM differs")) return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
 bool testSmall(double tolerance) {
     float phenotype[] = {1.0f, 2.0f, 3.0f};
     MLMA::Matrix<Scalar> inverseVariance = 2.0 * MLMA::Matrix<Scalar>::Identity(3, 3);
@@ -116,6 +148,7 @@ bool testLargeBlocks(double tolerance) {
 }
 
 int main() {
-    return testSmall<float>(2e-5) && testSmall<double>(2e-5) &&
+    return testLocoGrm<float>() && testLocoGrm<double>() &&
+        testSmall<float>(2e-5) && testSmall<double>(2e-5) &&
         testLargeBlocks<float>(2e-5) && testLargeBlocks<double>(2e-5) ? 0 : 1;
 }

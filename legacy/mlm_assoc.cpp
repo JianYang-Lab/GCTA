@@ -282,7 +282,7 @@ void gcta::mlma_calcu_stat_covar(float *y, float *geno_mkl, unsigned long n, uns
 
 void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, int mphen, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, bool no_constrain, bool inbred, bool no_adj_covar)
 {
-    unsigned long i=0, j=0, k=0, c1=0, c2=0, n=0;
+    unsigned long i=0, j=0, k=0, c1=0, n=0;
     _reml_max_iter=MaxIter;
     bool qcovar_flag=(!qcovar_file.empty());
     bool covar_flag=(!covar_file.empty());
@@ -388,26 +388,7 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
         LOGGER<<"\n-----------------------------------\n#Chr "<<chrs[c1]<<":"<<endl;
         extract_chr(chrs[c1], chrs[c1]);
         
-        _A[0]=eigenMatrix::Zero(_n, _n);
-        double d_buf=0;
-        for(c2=0; c2<chrs.size(); c2++){
-            if(chrs[c1]==chrs[c2]) continue;
-            #pragma omp parallel for private(j)
-            for(i=0; i<_n; i++){
-                for(j=0; j<=i; j++){
-                    (_A[0])(i,j)+=(grm_chrs[c2])[kp[i]*_n+kp[j]]*m_chrs_f[c2];
-                }
-            }
-            d_buf+=m_chrs_f[c2];
-        }
-        
-        #pragma omp parallel for private(j)
-        for(i=0; i<_n; i++){
-            for(j=0; j<=i; j++){
-                (_A[0])(i,j)/=d_buf;
-                (_A[0])(j,i)=(_A[0])(i,j);
-            }
-        }
+        _A[0]=MLMA::makeLocoGrm<eigenMatrix::Scalar>(c1, chrs, grm_chrs, m_chrs_f, kp, _n);
         
         // run REML algorithm
         reml(false, true, true, reml_priors, reml_priors_var, -2.0, -2.0, no_constrain, true, true);
