@@ -726,6 +726,7 @@ void Geno::getGenoDouble_pgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
     double maleDosage = 0.0;
     uint32_t maleValidN = 0;
     uint32_t maleHetN = 0;
+    uint32_t maleHomAltN = 0;
     uint32_t homAltN = 0;
     for(uint32_t i = 0; i < keepSampleCT; i++){
         if(rawGeno[i] == -9.0) continue;
@@ -738,6 +739,7 @@ void Geno::getGenoDouble_pgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
             maleValidN++;
             maleDosage += value;
             if(value == 1.0) maleHetN++;
+            if(value == 2.0) maleHomAltN++;
         }
     }
     gbuf->valid = false;
@@ -748,8 +750,10 @@ void Geno::getGenoDouble_pgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
     uint32_t validAllele;
     if(isSexXY == 1){
         double dosageHalf = dosage - maleDosage - 0.5 * maleHetN;
+        // Male hom-alt contributes one A1 allele, unlike the two counted by dosage.
+        double alleleDosage = dosage - maleHomAltN - 0.5 * maleHetN;
         validAllele = 2 * validN - maleValidN;
-        af = dosageHalf / validAllele;
+        af = alleleDosage / validAllele;
         mean = (iDC == 1) ? dosage / validN : dosageHalf / validN;
     }else{
         validAllele = 2 * validN;
@@ -768,6 +772,9 @@ void Geno::getGenoDouble_pgen(uintptr_t *buf, int idx, GenoBufItem* gbuf){
     }
     if(bHasPreAF){
         af = AFA1[gbuf->extractedMarkerIndex];
+        mean = 2.0 * af;
+    }
+    if(isSexXY == 1 && bGRM){
         mean = 2.0 * af;
     }
 

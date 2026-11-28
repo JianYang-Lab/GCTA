@@ -237,6 +237,7 @@ gcta_add_regression_test(format.make_bed_dense test_make_bed.py dense integratio
 gcta_add_regression_test(format.make_bed_bgen test_make_bed.py bgen integration)
 gcta_add_regression_test(format.pgen_hardcall test_pgen.py hardcall integration)
 gcta_add_regression_test(format.pgen_dosage test_pgen.py dosage integration)
+gcta_add_regression_test(format.pgen_xchr test_pgen.py xchr integration)
 gcta_add_regression_test(format.mach_dosage test_dosage.py mach integration)
 gcta_add_regression_test(format.beagle_dosage test_dosage.py beagle integration)
 gcta_add_regression_test(format.mach_make_bed test_dosage_extra.py make_bed integration)

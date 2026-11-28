@@ -4,11 +4,14 @@ import struct
 from plink import write_plink
 
 
-def write_pgen(prefix, genotypes, chromosomes=None, dosage=False):
+def write_pgen(prefix, genotypes, chromosomes=None, dosage=False, sexes=None):
     prefix = Path(prefix)
     sample_ids = write_plink(prefix, genotypes, chromosomes)
     if chromosomes is None:
         chromosomes = [1] * len(genotypes)
+    if sexes is None:
+        sexes = [0] * len(sample_ids)
+    assert len(sexes) == len(sample_ids)
     code_by_genotype = {0: 0, 1: 1, 2: 2, None: 3}
     records = bytearray()
     for marker in genotypes:
@@ -38,7 +41,10 @@ def write_pgen(prefix, genotypes, chromosomes=None, dosage=False):
     )
     prefix.with_suffix(".psam").write_text(
         "#FID\tIID\tPAT\tMAT\tSEX\n"
-        + "".join(f"{fid}\t{iid}\t0\t0\t0\n" for fid, iid in sample_ids),
+        + "".join(
+            f"{fid}\t{iid}\t0\t0\t{sex}\n"
+            for (fid, iid), sex in zip(sample_ids, sexes)
+        ),
         encoding="utf-8",
     )
     return sample_ids
