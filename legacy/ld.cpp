@@ -14,11 +14,9 @@
 
 #include "analysis/LDMax.h"
 #include "analysis/LDMultiScore.h"
-#include "analysis/LDPruning.h"
 #include "analysis/LDRegion.h"
 #include "analysis/LDScore.h"
 #include "analysis/LDSearch.h"
-#include "analysis/LinearRegression.h"
 
 #include <utility>
 
@@ -66,33 +64,6 @@ void gcta::LD_Blocks(int stp, double wind_size, double alpha, bool IncldQ, bool 
     LDSearch::writeBlocks(input, _mu, _out);
 }
 
-void gcta::EstLD(vector<int> &smpl, double wind_size, vector< vector<string> > &snp, vector< vector<double> > &r, vector<double> &r2, vector<double> &md_r2, vector<double> &max_r2, vector<string> &max_r2_snp, vector<double> &dL, vector<double> &dR, vector<int> &K, vector<string> &L_SNP, vector<string> &R_SNP, double alpha, bool IncldQ)
-{
-    LDSearch::GenotypeReader reader = [this](int index, vector<double> &x) { makex(index, x); };
-    LDSearch::Input input{smpl, wind_size, alpha, IncldQ, _include, _chr, _bp, _snp_name, reader};
-    LDSearch::Result result = LDSearch::estimate(input);
-    snp = std::move(result.snp);
-    r = std::move(result.r);
-    r2 = std::move(result.r2);
-    md_r2 = std::move(result.mdR2);
-    max_r2 = std::move(result.maxR2);
-    max_r2_snp = std::move(result.maxR2Snp);
-    dL = std::move(result.dL);
-    dR = std::move(result.dR);
-    K = std::move(result.K);
-    L_SNP = std::move(result.leftSnp);
-    R_SNP = std::move(result.rightSnp);
-}
-
-eigenMatrix gcta::reg(vector<double> &y, vector<double> &x, vector<double> &rst, bool table) {
-    return LinearRegression::fit(y, x, rst, table);
-}
-
-void gcta::rm_cor_snp(int m, int start, float *rsq, double rsq_cutoff, vector<int> &rm_snp_ID1)
-{
-    rm_snp_ID1 = LDPruning::correlatedMarkers(m, start, rsq, rsq_cutoff);
-}
-
 void gcta::calcu_mean_rsq(int wind_size, double rsq_cutoff, bool dominance_flag)
 {
     check_autosome();
@@ -106,17 +77,6 @@ void gcta::calcu_mean_rsq(int wind_size, double rsq_cutoff, bool dominance_flag)
     };
     LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
     LDScore::write<eigenVector::Scalar>(input, wind_size, rsq_cutoff, dominance_flag, _snp_name, _mu, _out);
-}
-
-void gcta::calcu_ssx_sqrt_i(eigenVector &ssx_sqrt_i)
-{
-    int i = 0, m = _include.size();
-    ssx_sqrt_i.resize(m);
-    for (i = 0; i < m; i++){
-        ssx_sqrt_i[i] = _geno.col(i).squaredNorm();
-        if (ssx_sqrt_i[i] < 1.0e-30) ssx_sqrt_i[i] = 0.0;
-        else ssx_sqrt_i[i] = 1.0 / sqrt(ssx_sqrt_i[i]);
-    }
 }
 
 void gcta::get_ld_blk_pnt(vector<int> &brk_pnt1, vector<int> &brk_pnt2, vector<int> &brk_pnt3, int wind_bp, int wind_snp)
