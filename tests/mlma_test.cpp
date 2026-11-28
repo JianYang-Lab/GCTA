@@ -94,6 +94,43 @@ bool testLocoGrm() {
 }
 
 template<typename Scalar>
+bool testAlignGrm() {
+    MLMA::Matrix<Scalar> source(4, 4);
+    source << 1.0, 2.0, 3.0, 4.0,
+              5.0, 6.0, 7.0, 8.0,
+              9.0, 10.0, 11.0, 12.0,
+              13.0, 14.0, 15.0, 16.0;
+    Eigen::MatrixXf sourceN(4, 4);
+    sourceN << 21.0f, 22.0f, 23.0f, 24.0f,
+               25.0f, 26.0f, 27.0f, 28.0f,
+               29.0f, 30.0f, 31.0f, 32.0f,
+               33.0f, 34.0f, 35.0f, 36.0f;
+    const std::vector<int> kp{2, 0, 3, 1};
+
+    const MLMA::AlignedGrm<Scalar> actual = MLMA::alignGrm(source, sourceN, kp);
+
+    MLMA::Matrix<Scalar> expectedValues(4, 4);
+    expectedValues << 11.0, 9.0, 15.0, 10.0,
+                      9.0, 1.0, 13.0, 5.0,
+                      15.0, 13.0, 16.0, 14.0,
+                      10.0, 5.0, 14.0, 6.0;
+    Eigen::MatrixXf expectedCounts(4, 4);
+    expectedCounts << 31.0f, 29.0f, 35.0f, 30.0f,
+                      29.0f, 21.0f, 33.0f, 25.0f,
+                      35.0f, 33.0f, 36.0f, 34.0f,
+                      30.0f, 25.0f, 34.0f, 26.0f;
+    for(int j = 0; j < 4; j++) {
+        for(int k = 0; k < 4; k++) {
+            if(!check(actual.values(j, k) == expectedValues(j, k), "MLMA aligned GRM values differ") ||
+               !check(actual.counts(j, k) == expectedCounts(j, k), "MLMA aligned GRM counts differ") ||
+               !check(actual.values(j, k) == actual.values(k, j), "MLMA aligned GRM values are not symmetric") ||
+               !check(actual.counts(j, k) == actual.counts(k, j), "MLMA aligned GRM counts are not symmetric")) return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
 bool testSubtractGrm(double tolerance) {
     MLMA::Matrix<Scalar> base(4, 4);
     base << 1.0, 2.0, 3.0, 4.0,
@@ -218,6 +255,7 @@ bool testLargeBlocks(double tolerance) {
 
 int main() {
     return testAssociationWriter() && testLocoGrm<float>() && testLocoGrm<double>() &&
+        testAlignGrm<float>() && testAlignGrm<double>() &&
         testSubtractGrm<float>(2e-5) && testSubtractGrm<double>(2e-5) &&
         testSmall<float>(2e-5) && testSmall<double>(2e-5) &&
         testLargeBlocks<float>(2e-5) && testLargeBlocks<double>(2e-5) ? 0 : 1;

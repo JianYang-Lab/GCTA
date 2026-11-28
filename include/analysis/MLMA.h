@@ -28,6 +28,11 @@ namespace MLMA {
     using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
     template<typename Scalar>
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
+    template<typename Scalar>
+    struct AlignedGrm {
+        Matrix<Scalar> values;
+        Eigen::MatrixXf counts;
+    };
     using BlockReader = std::function<Eigen::MatrixXf(int, int)>;
     using Inverse = std::function<bool(int, float *)>;
 
@@ -35,6 +40,10 @@ namespace MLMA {
     Matrix<Scalar> makeLocoGrm(unsigned long targetChromosome, const std::vector<int> &chrs,
         const std::vector<float *> &grmChrs, const std::vector<float> &markerCount,
         const std::vector<int> &kp, unsigned long n);
+
+    template<typename Scalar>
+    AlignedGrm<Scalar> alignGrm(const Matrix<Scalar> &source, const Eigen::MatrixXf &sourceN,
+        const std::vector<int> &kp);
 
     template<typename Scalar>
     void subtractGrm(Matrix<Scalar> &base, const Eigen::MatrixXf &baseN,
@@ -77,6 +86,10 @@ namespace MLMA {
         const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
     extern template Matrix<double> makeLocoGrm<double>(unsigned long, const std::vector<int> &,
         const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
+    extern template AlignedGrm<float> alignGrm<float>(const Matrix<float> &, const Eigen::MatrixXf &,
+        const std::vector<int> &);
+    extern template AlignedGrm<double> alignGrm<double>(const Matrix<double> &, const Eigen::MatrixXf &,
+        const std::vector<int> &);
     extern template void subtractGrm<float>(Matrix<float> &, const Eigen::MatrixXf &,
         const Matrix<float> &, const Eigen::MatrixXf &, const std::vector<int> &);
     extern template void subtractGrm<double>(Matrix<double> &, const Eigen::MatrixXf &,

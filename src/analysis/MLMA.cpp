@@ -52,6 +52,31 @@ MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std
 }
 
 template<typename Scalar>
+MLMA::AlignedGrm<Scalar> MLMA::alignGrm(const Matrix<Scalar> &source, const Eigen::MatrixXf &sourceN,
+    const std::vector<int> &kp)
+{
+    const unsigned long n = kp.size();
+    unsigned long j = 0, k = 0;
+    AlignedGrm<Scalar> result;
+    result.values.resize(n, n);
+    result.counts.resize(n, n);
+    #pragma omp parallel for private(k)
+    for(j = 0; j < n; j++) {
+        for(k = 0; k <= j; k++) {
+            if(kp[j] >= kp[k]) {
+                result.values(k, j) = result.values(j, k) = source(kp[j], kp[k]);
+                result.counts(k, j) = result.counts(j, k) = sourceN(kp[j], kp[k]);
+            }
+            else {
+                result.values(k, j) = result.values(j, k) = source(kp[k], kp[j]);
+                result.counts(k, j) = result.counts(j, k) = sourceN(kp[k], kp[j]);
+            }
+        }
+    }
+    return result;
+}
+
+template<typename Scalar>
 void MLMA::subtractGrm(Matrix<Scalar> &base, const Eigen::MatrixXf &baseN,
     const Matrix<Scalar> &subtract, const Eigen::MatrixXf &subtractN, const std::vector<int> &kp)
 {
@@ -192,6 +217,10 @@ template MLMA::Matrix<float> MLMA::makeLocoGrm<float>(unsigned long, const std::
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
 template MLMA::Matrix<double> MLMA::makeLocoGrm<double>(unsigned long, const std::vector<int> &,
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
+template MLMA::AlignedGrm<float> MLMA::alignGrm<float>(const Matrix<float> &, const Eigen::MatrixXf &,
+    const std::vector<int> &);
+template MLMA::AlignedGrm<double> MLMA::alignGrm<double>(const Matrix<double> &, const Eigen::MatrixXf &,
+    const std::vector<int> &);
 template void MLMA::subtractGrm<float>(Matrix<float> &, const Eigen::MatrixXf &,
     const Matrix<float> &, const Eigen::MatrixXf &, const std::vector<int> &);
 template void MLMA::subtractGrm<double>(Matrix<double> &, const Eigen::MatrixXf &,

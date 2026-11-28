@@ -14,6 +14,8 @@
 
 #include "analysis/MLMA.h"
 
+#include <utility>
+
 void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, string phen_file, string qcovar_file, string covar_file, int mphen, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, bool no_constrain, bool within_family, bool inbred, bool no_adj_covar)
 {
     _within_family=within_family;
@@ -108,21 +110,9 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
         read_grm(grm_files[1], grm_id, true, false, false);
 
         StrFunc::match(uni_id, grm_id, kp);
-        (_A[0]).resize(_n, _n);
-        MatrixXf A_N_buf(_n, _n);
-        #pragma omp parallel for private(k)
-        for (j = 0; j < _n; j++) {
-            for (k = 0; k <= j; k++) {
-                if (kp[j] >= kp[k]){
-                    (_A[0])(k, j) = (_A[0])(j, k) = _grm(kp[j], kp[k]);
-                    A_N_buf(k, j) = A_N_buf(j, k) = _grm_N(kp[j], kp[k]);
-                }
-                else{
-                    (_A[0])(k, j) = (_A[0])(j, k) = _grm(kp[k], kp[j]);
-                    A_N_buf(k, j) = A_N_buf(j, k) = _grm_N(kp[k], kp[j]);
-                }
-            }
-        }
+        auto aligned = MLMA::alignGrm(_grm, _grm_N, kp);
+        _A[0] = std::move(aligned.values);
+        MatrixXf A_N_buf = std::move(aligned.counts);
 
         LOGGER << "\nReading the secondary GRM from [" << grm_files[0] << "] ..." << endl;
         read_grm(grm_files[0], grm_id, true, false, false);
