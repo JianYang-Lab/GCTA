@@ -19,6 +19,7 @@
 #include "analysis/REMLInformation.h"
 #include "analysis/REMLInitialization.h"
 #include "analysis/REMLInversion.h"
+#include "analysis/REMLOptimizer.h"
 #include "analysis/REMLSummary.h"
 #include "analysis/REMLUpdates.h"
 #include "analysis/SNPBLUP.h"
@@ -746,16 +747,14 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
     double lgL_rdu_mdl = 0.0, LRT = 0.0;
     if (!no_lrt) {
         lgL_rdu_mdl = lgL_reduce_mdl(no_constrain);
-        LRT = 2.0 * (lgL - lgL_rdu_mdl);
-        if (LRT < 0.0) LRT = 0.0;
+        LRT = REMLOptimizer::nonnegativeLikelihoodRatio(lgL, lgL_rdu_mdl);
     }
 
     // calcuate the logL given a rG in a bivariate analysis
     double lgL_fixed_rg = 0.0;
     if (_bivar_reml && !_fixed_rg_val.empty()) {
         lgL_fixed_rg = lgL_fix_rg(varcmp, no_constrain);
-        LRT = 2.0 * (lgL - lgL_fixed_rg);
-        if (LRT < 0.0) LRT = 0.0;
+        LRT = REMLOptimizer::nonnegativeLikelihoodRatio(lgL, lgL_fixed_rg);
     }
 
     if (mlmassoc) {
@@ -1070,7 +1069,8 @@ double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatr
         else if (_reml_mtd == 1) reml_equation(_P, Hi, Py, varcmp);
         else if (_reml_mtd == 2) em_reml(_P, Py, prev_varcmp, varcmp);  //slow ++
         time_reml = LOGGER.tp("DBGtime");
-        lgL = -0.5 * (logdet_Xt_Vi_X + logdet + (_y.transpose() * Py)(0, 0));
+        lgL = REMLOptimizer::restrictedLogLikelihood(logdet_Xt_Vi_X, logdet,
+            (_y.transpose() * Py)(0, 0));
 
         if(_reml_force_converge && _reml_AI_not_invertible) break;
             /*{
@@ -1124,7 +1124,7 @@ double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatr
 
         // convergence
         dlogL = lgL - prev_lgL;
-        if ((varcmp - prev_varcmp).squaredNorm() / varcmp.squaredNorm() < 1e-8 && (fabs(dlogL) < 1e-4 || (fabs(dlogL) < 1e-2 && dlogL < 0))) {
+        if (REMLOptimizer::hasConverged(varcmp, prev_varcmp, dlogL)) {
             converged_flag = true;
             if (_reml_mtd == 2) {
                 calcu_Hi(_P, Hi);
