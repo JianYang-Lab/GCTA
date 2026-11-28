@@ -3,6 +3,16 @@
 #include <algorithm>
 #include <set>
 
+std::vector<std::string> SnpSet::readNameList(std::istream &input) {
+    std::string str_buf;
+    std::vector<std::string> names;
+    while (input >> str_buf) {
+        names.push_back(str_buf);
+        std::getline(input, str_buf);
+    }
+    return names;
+}
+
 SnpSet::ParseResult SnpSet::parse(
     std::istream &input, const std::map<std::string, int> &genotypeNameMap) {
     std::string str_buf;

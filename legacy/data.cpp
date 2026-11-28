@@ -12,6 +12,7 @@
 
 #include <sstream>
 
+#include "data/SnpSet.h"
 #include "data/io/GenotypeTextWriter.h"
 #include "data/io/PlinkWriter.h"
 
@@ -1158,15 +1159,10 @@ void gcta::update_id_map_rm(const vector<string> &id_list, map<string, int> &id_
 void gcta::read_snplist(string snplistfile, vector<string> &snplist, string msg)
 {
     // Read snplist file
-    snplist.clear();
-    string StrBuf;
     ifstream i_snplist(snplistfile.c_str());
     if (!i_snplist) LOGGER.e(0, "cannot open the file [" + snplistfile + "] to read.");
     LOGGER << "Reading a list of " << msg << " from [" + snplistfile + "]." << endl;
-    while (i_snplist >> StrBuf) {
-        snplist.push_back(StrBuf);
-        getline(i_snplist, StrBuf);
-    }
+    snplist = SnpSet::readNameList(i_snplist);
     i_snplist.close();
 }
 

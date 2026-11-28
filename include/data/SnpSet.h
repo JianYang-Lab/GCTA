@@ -14,6 +14,8 @@ struct ParseResult {
     std::vector<std::string> snpNames;
 };
 
+std::vector<std::string> readNameList(std::istream &input);
+
 ParseResult parse(std::istream &input, const std::map<std::string, int> &genotypeNameMap);
 
 }

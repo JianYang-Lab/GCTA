@@ -20,6 +20,11 @@ SnpSet::ParseResult parseText(
     return SnpSet::parse(input, genotypeNameMap);
 }
 
+std::vector<std::string> readNameListText(const std::string &text) {
+    std::istringstream input(text);
+    return SnpSet::readNameList(input);
+}
+
 bool testTerminatorsAndOrdering() {
     const std::map<std::string, int> genotypeNameMap{{"rs1", 0}, {"rs2", 1}, {"rs3", 2}};
     const SnpSet::ParseResult result = parseText(
@@ -87,6 +92,38 @@ bool testEmptySetsAndDuplicateNames() {
               "empty or unmatched-only sets contributed global SNPs");
 }
 
+bool testReadNameListOrdering() {
+    const std::vector<std::string> names = readNameListText("rs3\nrs1\nrs2\n");
+    return check(names == std::vector<std::string>{"rs3", "rs1", "rs2"},
+                 "readNameList name order differs");
+}
+
+bool testReadNameListFirstTokenOnly() {
+    const std::vector<std::string> names =
+        readNameListText("rs1 extra fields here\nrs2\tother\nrs3 rs4 rs5\n");
+    return check(names == std::vector<std::string>{"rs1", "rs2", "rs3"},
+                 "readNameList did not keep exactly the first token per line");
+}
+
+bool testReadNameListLeadingWhitespaceAndBlankLines() {
+    const std::vector<std::string> names =
+        readNameListText("   rs1 trailing\n\t\n \t \n\trs2\n  rs3\n");
+    return check(names == std::vector<std::string>{"rs1", "rs2", "rs3"},
+                 "leading whitespace or blank lines changed readNameList names");
+}
+
+bool testReadNameListFinalLineWithoutNewline() {
+    const std::vector<std::string> names = readNameListText("rs1\nrs2 discarded fields");
+    return check(names == std::vector<std::string>{"rs1", "rs2"},
+                 "final line without newline was not read as one name");
+}
+
+bool testReadNameListEmptyInput() {
+    return check(readNameListText("").empty(), "empty input produced names") &&
+        check(readNameListText(" \n\t \n").empty(),
+              "whitespace-only input produced names");
+}
+
 bool testGlobalAdjacentUniqueOnly() {
     const std::map<std::string, int> genotypeNameMap{{"rs1", 0}, {"rs2", 1}};
     const SnpSet::ParseResult result = parseText(
@@ -106,7 +143,12 @@ int main() {
         testEmptyInputAndRepeatedTerminators() &&
         testPerSetDedupeAndUnmatchedSnps() &&
         testEmptySetsAndDuplicateNames() &&
-        testGlobalAdjacentUniqueOnly();
+        testGlobalAdjacentUniqueOnly() &&
+        testReadNameListOrdering() &&
+        testReadNameListFirstTokenOnly() &&
+        testReadNameListLeadingWhitespaceAndBlankLines() &&
+        testReadNameListFinalLineWithoutNewline() &&
+        testReadNameListEmptyInput();
     if (!passed) return 1;
     std::cout << "SnpSet tests passed" << std::endl;
     return 0;
