@@ -18,6 +18,7 @@
 #include "analysis/REMLInformation.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLSummary.h"
+#include "analysis/REMLUpdates.h"
 #include "analysis/SNPBLUP.h"
 
 #include "infra/mem.hpp"
@@ -1338,16 +1339,10 @@ void gcta::reml_equation(eigenMatrix &P, eigenMatrix &Hi, eigenVector &Py, eigen
     calcu_Hi(P, Hi);
     if(_reml_AI_not_invertible) return;
 
-    // Calculate R
-    Py = P*_y;
-    eigenVector R(_r_indx.size());
-    for (int i = 0; i < _r_indx.size(); i++) {
-        if (_bivar_reml || _within_family) R(i) = (Py.transpose()*(_Asp[_r_indx[i]]) * Py)(0, 0);
-        else R(i) = (Py.transpose()*(_A[_r_indx[i]]) * Py)(0, 0);
-    }
+    // Calculate R and the variance component
+    if (_bivar_reml || _within_family) REMLUpdates::fisherScoring(P, _y, _Asp, _r_indx, Hi, Py, varcmp);
+    else REMLUpdates::fisherScoring(P, _y, _A, _r_indx, Hi, Py, varcmp);
 
-    // Calculate variance component
-    varcmp = Hi*R;
     Hi = 2 * Hi; // for calculation of SE
 }
 
@@ -1356,84 +1351,25 @@ void gcta::reml_equation(eigenMatrix &P, eigenMatrix &Hi, eigenVector &Py, eigen
 
 void gcta::ai_reml(eigenMatrix &P, eigenMatrix &Hi, eigenVector &Py, eigenVector &prev_varcmp, eigenVector &varcmp, double dlogL)
 {
-    Py = P*_y;
-    //eigenVector cvec(_n);
-    eigenMatrix APy(_n, _r_indx.size());
-    //LOGGER << "AI reml 1 start" << endl;
-    #pragma omp parallel for
-    for (int i = 0; i < _r_indx.size(); i++) {
-        if (_bivar_reml || _within_family) (APy.col(i)) = (_Asp[_r_indx[i]]) * Py;
-        else (APy.col(i)) = (_A[_r_indx[i]]) * Py;
+    const bool inverted = (_bivar_reml || _within_family)
+        ? REMLUpdates::averageInformation(P, _y, _Asp, _r_indx, prev_varcmp, dlogL, _reml_inv_mtd, Hi, Py, varcmp)
+        : REMLUpdates::averageInformation(P, _y, _A, _r_indx, prev_varcmp, dlogL, _reml_inv_mtd, Hi, Py, varcmp);
+    if (inverted) return;
+
+    if(_reml_force_converge){
+        LOGGER << "Warning: the information matrix is not invertible." << endl;
+        _reml_AI_not_invertible = true;
+        return;
     }
-
-    //LOGGER << "AI reml 2 start" << endl;
-    // Calculate Hi
-    eigenVector R(_r_indx.size());
-    #pragma omp parallel for
-    for (int i = 0; i < _r_indx.size(); i++) {
-        R(i) = (Py.transpose()*(APy.col(i)))(0, 0);
-        eigenVector cvec = P * (APy.col(i));
-        Hi(i, i) = ((APy.col(i)).transpose() * cvec)(0, 0);
-        for (int j = 0; j < i; j++) Hi(j, i) = Hi(i, j) = ((APy.col(j)).transpose() * cvec)(0, 0);
-    }
-    //LOGGER << "AI reml 2 end" << endl;
-    Hi = 0.5 * Hi;
-
-    // Calcualte tr(PA) and dL
-    eigenVector tr_PA;
-    calcu_tr_PA(P, tr_PA);
-    R = -0.5 * (tr_PA - R);
-
-    // Calculate variance component
-    if (!inverse_H(Hi)){
-        if(_reml_force_converge){
-            LOGGER << "Warning: the information matrix is not invertible." << endl;
-            _reml_AI_not_invertible = true;
-            return;
-        }
-        else LOGGER.e(0, "the information matrix is not invertible.");
-    }
-
-    eigenVector delta(_r_indx.size());
-    delta = Hi*R;
-    if (dlogL > 1.0) varcmp = prev_varcmp + 0.316 * delta;
-    else varcmp = prev_varcmp + delta;
+    else LOGGER.e(0, "the information matrix is not invertible.");
 }
 
 // input P, calculate varcmp
 
 void gcta::em_reml(eigenMatrix &P, eigenVector &Py, eigenVector &prev_varcmp, eigenVector &varcmp)
 {
-    // Calculate trace(PA)
-    //LOGGER << "Before em_reml: " << getVMemKB() << " " << getMemKB() << ", "; 
-    eigenVector tr_PA;
-    calcu_tr_PA(P, tr_PA);  // extremely slow
-    //LOGGER << "calcu_tr_PA returned" << endl;
-    // Calculate R
-    Py = P*_y;
-    eigenVector R(_r_indx.size());
-
-    #pragma omp parallel for
-    for (int i = 0; i < _r_indx.size(); i++) {
-        //LOGGER << "EM reml " << i << endl;
-        if (_bivar_reml || _within_family) R(i) = (Py.transpose()*(_Asp[_r_indx[i]]) * Py)(0, 0);
-        else R(i) = (Py.transpose()*(_A[_r_indx[i]]) * Py)(0, 0);
-        // Calculate Variance component;
-        varcmp(i) = prev_varcmp(i) - prev_varcmp(i) * prev_varcmp(i) * (tr_PA(i) -  R(i)) / _n;
-    }
-
-
-    // Calculate variance component
-    //for (i = 0; i < _r_indx.size(); i++) varcmp(i) = (prev_varcmp(i) * _n - prev_varcmp(i) * prev_varcmp(i) * tr_PA(i) + prev_varcmp(i) * prev_varcmp(i) * R(i)) / _n;
-
-    // added by Jian Yang Dec 2014
-    //varcmp = (varcmp.array() - prev_varcmp.array())*2 + prev_varcmp.array();        
-}
-
-// input P, calculate tr(PA)
-void gcta::calcu_tr_PA(eigenMatrix &P, eigenVector &tr_PA) {
-    if (_bivar_reml || _within_family) REMLInformation::traceProducts(P, _Asp, _r_indx, tr_PA);
-    else REMLInformation::traceProducts(P, _A, _r_indx, tr_PA);
+    if (_bivar_reml || _within_family) REMLUpdates::expectationMaximization(P, _y, _Asp, _r_indx, prev_varcmp, _n, Py, varcmp);
+    else REMLUpdates::expectationMaximization(P, _y, _A, _r_indx, prev_varcmp, _n, Py, varcmp);
 }
 
 // blue estimate of SNP effect

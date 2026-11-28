@@ -272,7 +272,6 @@ private:
     double lgL_reduce_mdl(bool no_constrain);
     void em_reml(eigenMatrix &P, eigenVector &Py, eigenVector &prev_varcmp, eigenVector &varcmp);
     void ai_reml(eigenMatrix &P, eigenMatrix &Hi, eigenVector &Py, eigenVector &prev_varcmp, eigenVector &varcmp, double dlogL);
-    void calcu_tr_PA(eigenMatrix &P, eigenVector &tr_PA);
     void output_blup_snp(eigenMatrix &b_SNP);
 
     // within-family reml analysis
