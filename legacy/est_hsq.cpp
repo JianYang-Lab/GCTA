@@ -21,6 +21,7 @@
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLOptimizer.h"
 #include "analysis/REMLPrediction.h"
+#include "analysis/REMLReducedModel.h"
 #include "analysis/REMLSummary.h"
 #include "analysis/SNPBLUP.h"
 
@@ -942,23 +943,23 @@ void gcta::init_varcomp(vector<double> &reml_priors_var, vector<double> &reml_pr
 }
 
 double gcta::lgL_reduce_mdl(bool no_constrain) {
-    if (_r_indx.size() - 1 == 0) return 0;
-    bool multi_comp = (_r_indx.size() - _r_indx_drop.size() > 1);
-    LOGGER << "\nCalculating the logLikelihood for the reduced model ...\n(variance component" << (multi_comp ? "s " : " ");
-    for (int i = 0; i < _r_indx.size() - 1; i++) {
-        if (find(_r_indx_drop.begin(), _r_indx_drop.end(), _r_indx[i]) == _r_indx_drop.end()) LOGGER << _r_indx[i] + 1 << " ";
-    }
-    LOGGER << (multi_comp ? "are" : "is") << " dropped from the model)" << endl;
-    vector<int> vi_buf(_r_indx);
-    _r_indx = _r_indx_drop;
-    eigenMatrix Vi_X(_n, _X_c), Xt_Vi_X_i(_X_c, _X_c), Hi(_r_indx.size(), _r_indx.size());
-    eigenVector Py(_n);
-    eigenVector varcmp;
-    vector<double> reml_priors_var, reml_priors;
-    init_varcomp(reml_priors_var, reml_priors, varcmp);
-    double lgL = reml_iteration(Vi_X, Xt_Vi_X_i, Hi, Py, varcmp, false, no_constrain);
-    _r_indx = vi_buf;
-    return lgL;
+    REMLOptimizer::UnivariateOptions options;
+    options.method = _reml_mtd;
+    options.maxIterations = _reml_max_iter;
+    options.fixedVariance = _reml_fixed_var;
+    options.forceConverge = _reml_force_converge;
+    options.noConverge = _reml_no_converge;
+    options.allowConstrainedRun = _reml_allow_constrain_run;
+    options.informationNotInvertible = _reml_AI_not_invertible;
+    options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
+
+    const REMLReducedModel::Input<eigenMatrix::Scalar> input{
+        _A, _r_indx, _r_indx_drop, _X, _y, _var_name, _y_Ssq, no_constrain};
+    const REMLReducedModel::Result result =
+        REMLReducedModel::evaluate(input, options, _Vi, _P);
+    _reml_mtd = result.method;
+    _reml_AI_not_invertible = result.informationNotInvertible;
+    return result.logLikelihood;
 }
 
 double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &Hi, eigenVector &Py, eigenVector &varcmp, bool prior_var_flag, bool no_constrain, bool reml_bivar_fix_rg)
