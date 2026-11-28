@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace {
@@ -17,6 +19,76 @@ bool check(bool condition, const char *message) {
 
 bool close(double actual, double expected, double tolerance = 1e-12) {
     return std::abs(actual - expected) <= tolerance * std::max(1.0, std::abs(expected));
+}
+
+bool testRestrictEffects() {
+    const std::vector<std::string> snpNames{"rsA", "rsB", "rsC", "rsD"};
+    const std::vector<int> remain{2, 0, 3};
+    const std::map<std::string, int> metaSnpNameMap{
+        {"rsA", 4}, {"rsB", 1}, {"rsC", 0}, {"rsD", 2}
+    };
+    Eigen::MatrixXd freq(5, 3), beta(5, 3), se(5, 3), N(5, 3);
+    freq << 100, 101, 102,
+            110, 111, 112,
+            120, 121, 122,
+            130, 131, 132,
+            140, 141, 142;
+    beta << 1, 11, 21,
+            2, 12, 22,
+            3, 13, 23,
+            4, 14, 24,
+            5, 15, 25;
+    se << 0.1, 1.1, 2.1,
+          0.2, 1.2, 2.2,
+          0.3, 1.3, 2.3,
+          0.4, 1.4, 2.4,
+          0.5, 1.5, 2.5;
+    N << 1001, 1002, 1003,
+         2001, 2002, 2003,
+         3001, 3002, 3003,
+         4001, 4002, 4003,
+         5001, 5002, 5003;
+    Eigen::VectorXd bzy = Eigen::VectorXd::Constant(7, 99.0);
+    Eigen::VectorXd bzySe = Eigen::VectorXd::Constant(6, 99.0);
+    Eigen::VectorXd bzyN = Eigen::VectorXd::Constant(5, 99.0);
+
+    PCAdjust::restrictEffects(metaSnpNameMap, snpNames, remain, freq, beta, se, N,
+                              bzy, bzySe, bzyN, 2);
+
+    Eigen::MatrixXd expectedFreq(3, 1), expectedBeta(3, 2), expectedSe(3, 2), expectedN(3, 2);
+    expectedFreq << 101, 141, 121;
+    expectedBeta << 11, 21,
+                    15, 25,
+                    13, 23;
+    expectedSe << 1.1, 2.1,
+                  1.5, 2.5,
+                  1.3, 2.3;
+    expectedN << 1002, 1003,
+                 5002, 5003,
+                 3002, 3003;
+    Eigen::VectorXd expectedBzy(3), expectedBzySe(3), expectedBzyN(3);
+    expectedBzy << 1, 5, 3;
+    expectedBzySe << 0.1, 0.5, 0.3;
+    expectedBzyN << 1001, 5001, 3001;
+
+    if(!check(freq.rows() == 3 && freq.cols() == 1, "PC-adjust restricted frequency dimensions differ") ||
+       !check(beta.rows() == 3 && beta.cols() == 2, "PC-adjust restricted beta dimensions differ") ||
+       !check(se.rows() == 3 && se.cols() == 2, "PC-adjust restricted SE dimensions differ") ||
+       !check(N.rows() == 3 && N.cols() == 2, "PC-adjust restricted sample-size dimensions differ") ||
+       !check(bzy.size() == 3 && bzySe.size() == 3 && bzyN.size() == 3,
+              "PC-adjust restricted target vector dimensions differ")) return false;
+    for(int i = 0; i < 3; i++) {
+        if(!check(close(freq(i, 0), expectedFreq(i, 0)), "PC-adjust restricted frequency value differs") ||
+           !check(close(bzy(i), expectedBzy(i)), "PC-adjust restricted target beta value differs") ||
+           !check(close(bzySe(i), expectedBzySe(i)), "PC-adjust restricted target SE value differs") ||
+           !check(close(bzyN(i), expectedBzyN(i)), "PC-adjust restricted target sample size differs")) return false;
+        for(int j = 0; j < 2; j++) {
+            if(!check(close(beta(i, j), expectedBeta(i, j)), "PC-adjust restricted covariate beta value differs") ||
+               !check(close(se(i, j), expectedSe(i, j)), "PC-adjust restricted covariate SE value differs") ||
+               !check(close(N(i, j), expectedN(i, j)), "PC-adjust restricted covariate sample size differs")) return false;
+        }
+    }
+    return true;
 }
 
 bool testEstimateSampleSize() {
@@ -94,5 +166,5 @@ bool testEstimatePcEffect() {
 }
 
 int main() {
-    return testEstimateSampleSize() && testEstimatePcEffect() ? 0 : 1;
+    return testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() ? 0 : 1;
 }

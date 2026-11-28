@@ -6,7 +6,36 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <string>
 #include <vector>
+
+void PCAdjust::restrictEffects(const std::map<std::string, int> &metaSnpNameMap,
+                               const std::vector<std::string> &snpNames,
+                               const std::vector<int> &remain, Eigen::MatrixXd &freq,
+                               Eigen::MatrixXd &beta, Eigen::MatrixXd &se, Eigen::MatrixXd &N,
+                               Eigen::VectorXd &bzy, Eigen::VectorXd &bzySe,
+                               Eigen::VectorXd &bzyN, int ncovar) {
+    int m = remain.size();
+    Eigen::MatrixXd freqTmp(m, 1), betaTmp(m, ncovar), seTmp(m, ncovar), nTmp(m, ncovar);
+
+    bzy.resize(m); bzySe.resize(m); bzyN.resize(m);
+    #pragma omp parallel for
+    for(int i = 0; i < m; i++) {
+        std::map<std::string, int>::const_iterator iter = metaSnpNameMap.find(snpNames[remain[i]]);
+        freqTmp(i, 0) = freq(iter->second, 1);
+        bzy(i) = beta(iter->second, 0); bzySe(i) = se(iter->second, 0);
+        bzyN(i) = N(iter->second, 0);
+        for(int j = 0; j < ncovar; j++) {
+            betaTmp(i, j) = beta(iter->second, j+1);
+            seTmp(i, j) = se(iter->second, j+1);
+            nTmp(i, j) = N(iter->second, j+1);
+        }
+    }
+
+    freq.resize(m, 1); beta.resize(m, ncovar); se.resize(m, ncovar); N.resize(m,ncovar);
+    freq = freqTmp; beta = betaTmp; se = seTmp; N = nTmp;
+}
 
 double PCAdjust::estimateSampleSize(const std::vector<int> &remain, const Eigen::VectorXd &freq,
                                     const Eigen::VectorXd &beta, const Eigen::VectorXd &se,

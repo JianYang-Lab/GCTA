@@ -188,30 +188,6 @@ vector<string> update_snp_freq(vector<string> meta_snp_name, vector<int> meta_sn
     return(afsnps);
 }
 
-void restrict_snp_effect(map<string,int> meta_snp_name_map, vector<string> snp_name, vector<int> snp_remain, 
-                         eigenMatrix &snp_freq, eigenMatrix &snp_b, eigenMatrix &snp_se, eigenMatrix &snp_n_o, 
-                         eigenVector &bzy, eigenVector &bzy_se, eigenVector &bzy_n, int ncovar) {
-    int m = snp_remain.size();
-    eigenMatrix snp_freq_tmp(m, 1), snp_b_tmp(m, ncovar), snp_se_tmp(m, ncovar), snp_n_tmp(m, ncovar);
-
-    bzy.resize(m); bzy_se.resize(m); bzy_n.resize(m);
-    #pragma omp parallel for
-    for(int i = 0; i < m; i++) {
-        map<string, int>::iterator iter = meta_snp_name_map.find(snp_name[snp_remain[i]]);
-        snp_freq_tmp(i, 0) = snp_freq(iter->second, 1);
-        bzy(i) = snp_b(iter->second, 0); bzy_se(i) = snp_se(iter->second, 0);
-        bzy_n(i) = snp_n_o(iter->second, 0);
-        for(int j = 0; j < ncovar; j++) {
-            snp_b_tmp(i, j) = snp_b(iter->second, j+1);
-            snp_se_tmp(i, j) = snp_se(iter->second, j+1);
-            snp_n_tmp(i, j) = snp_n_o(iter->second, j+1);
-        }
-    }
-
-    snp_freq.resize(m, 1); snp_b.resize(m, ncovar); snp_se.resize(m, ncovar); snp_n_o.resize(m,ncovar);
-    snp_freq = snp_freq_tmp; snp_b = snp_b_tmp; snp_se = snp_se_tmp; snp_n_o = snp_n_tmp;
-}
-
 void init_ld_snp_index(int snp_start, int &snp_end, vector<int> snp_remain, vector<int> snp_chr, vector<int> snp_bp, int wind_size) {
     int m = snp_remain.size();
     if(snp_start < 0 || snp_start >= m) {
@@ -458,8 +434,8 @@ void gcta::pc_adjust(string pcadjust_list_file, string pc_file, double freq_thre
 
     // Restrict effects to SNPs in the reference sample
     eigenVector bzy, bzy_se, bzy_pval, bzy_n;
-    restrict_snp_effect(_meta_snp_name_map, _snp_name, _include, _meta_snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_n_o, 
-                        bzy, bzy_se, bzy_n, npheno-1);
+    PCAdjust::restrictEffects(_meta_snp_name_map, _snp_name, _include, _meta_snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_n_o,
+                              bzy, bzy_se, bzy_n, npheno-1);
 
     // Estimate delta
     int m = _include.size();
