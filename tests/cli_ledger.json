@@ -1649,10 +1649,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
+        "workflow.gsmr",
         "cli.v2_flags.gsmr"
       ],
       "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "details": "At --gsmr-snp 5 with all other arguments identical, the v2 GSMR module reruns the canonical --gsmr-snp-min 5 analysis at 1 and 4 threads; exact .gsmr bytes match, inheriting the independently computed b/se/p and 12-SNP instrument count. v2 dispatch is checked via the option listing and GSMR completion marker, not legacy fallback.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -2602,7 +2603,7 @@
         "cli.v2_flags.partitions"
       ],
       "evidence": "independent_oracle",
-      "details": "Partitioned GRM/sex/dosage-compensation behavior asserted against full GRM and independent X oracle.",
+      "details": "Each subject-range dominance partition's GRM and pair-specific N are independently computed from raw markers; joined/whole agreement and 1/4-thread output are also checked.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -2787,7 +2788,7 @@
         "cli.v2_flags.partitions"
       ],
       "evidence": "independent_oracle",
-      "details": "Partitioned GRM/sex/dosage-compensation behavior asserted against full GRM and independent X oracle.",
+      "details": "Each subject-range X partition's GRM and pair-specific N are independently computed from raw markers, sex and --dc 0 male weighting; joined/whole agreement and 1/4-thread output are also checked.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [

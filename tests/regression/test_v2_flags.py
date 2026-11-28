@@ -341,6 +341,101 @@ def make_x_fixture(work):
     return prefix, sex
 
 
+def expected_pairwise_grm(markers, transformed):
+    """Average per-marker products over markers observed in both samples."""
+    sample_count = len(markers[0])
+    values = []
+    counts = []
+    for row in range(sample_count):
+        for column in range(row + 1):
+            total = 0.0
+            count = 0
+            for index, marker in enumerate(markers):
+                if transformed[index] is None:
+                    continue
+                if marker[row] is None or marker[column] is None:
+                    continue
+                total += transformed[index][row] * transformed[index][column]
+                count += 1
+            values.append(total / count if count else 0.0)
+            counts.append(float(count))
+    return values, counts
+
+
+def expected_dominance_grm(markers):
+    """Independent autosomal dominance GRM from the raw marker matrix.
+
+    For allele frequency p, mean = 2p and sd = mean * (1 - p); genotypes are
+    coded (0, mean, 2 * mean - 2), centered on mean^2 / 2 and divided by sd.
+    """
+    transformed = []
+    for marker in markers:
+        observed = [value for value in marker if value is not None]
+        if not observed:
+            transformed.append(None)
+            continue
+        frequency = sum(observed) / (2.0 * len(observed))
+        mean = 2.0 * frequency
+        variance = mean * (1.0 - frequency)
+        if variance < 1e-50:
+            transformed.append(None)
+            continue
+        center = 0.5 * mean * mean
+        coding = {0: 0.0, 1: mean, 2: 2.0 * mean - 2.0}
+        transformed.append([
+            0.0 if value is None else (coding[value] - center) / variance
+            for value in marker
+        ])
+    return expected_pairwise_grm(markers, transformed)
+
+
+def expected_xchr_grm(markers, sexes, male_weight):
+    """Independent non-PAR chrX GRM from raw markers, sex and --dc weighting.
+
+    Males contribute one allele to the frequency denominator, and
+    dosage_half subtracts their hom-alt allele and half their heterozygote
+    count.  --dc 0 scales male transformed genotypes by 0.5.
+    """
+    transformed = []
+    for marker in markers:
+        observed = [(index, value) for index, value in enumerate(marker) if value is not None]
+        if not observed:
+            transformed.append(None)
+            continue
+        males = sum(1 for index, _ in observed if sexes[index] == 1)
+        allele_dosage = (
+            sum(value for _, value in observed)
+            - sum(1 for index, value in observed if sexes[index] == 1 and value == 2)
+            - 0.5 * sum(1 for index, value in observed if sexes[index] == 1 and value == 1)
+        )
+        frequency = allele_dosage / (2 * len(observed) - males)
+        mean = 2.0 * frequency
+        variance = mean * (1.0 - frequency)
+        if variance < 1e-50:
+            transformed.append(None)
+            continue
+        scale = math.sqrt(1.0 / variance)
+        transformed.append([
+            0.0 if value is None else
+            (value - mean) * scale * (male_weight if sexes[index] == 1 else 1.0)
+            for index, value in enumerate(marker)
+        ])
+    return expected_pairwise_grm(markers, transformed)
+
+
+def expected_part_values(expected, ids):
+    """Select the oracle lower-triangle rows for one subject-range partition."""
+    values, counts = expected
+    part_values = []
+    part_counts = []
+    for sample in ids:
+        for column in range(sample + 1):
+            index = sample * (sample + 1) // 2 + column
+            part_values.append(values[index])
+            part_counts.append(counts[index])
+    return part_values, part_counts
+
+
 def run_x_parts(gcta, work, threads):
     prefix, sex = make_x_fixture(work)
     common = ["--bfile", prefix, "--update-sex", sex, "--dc", 0]
@@ -349,6 +444,9 @@ def run_x_parts(gcta, work, threads):
     )
     assert_v2(whole, "Note: this function takes X chromosome as non-PAR region.")
     assert f"{len(X_SEXES)} individuals with valid sex information to be included" in log_text(whole)
+    # Partitions split subject rows, so check each part directly against the
+    # independent oracle; joining parts only proves the two runs agree.
+    expected = expected_xchr_grm(X_MARKERS, X_SEXES, 0.5)
     parts = []
     for part in (1, 2):
         output = run_gcta(
@@ -360,7 +458,11 @@ def run_x_parts(gcta, work, threads):
         )
         assert "Subset" in Path(f"{output}.part_2_{part}.log").read_text(encoding="utf-8")
         assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
-        parts.append(Path(f"{output}.part_2_{part}"))
+        part_prefix = Path(f"{output}.part_2_{part}")
+        values, counts = expected_part_values(expected, read_ids(Path(f"{part_prefix}.grm.id")))
+        assert_floats_close(read_floats(Path(f"{part_prefix}.grm.bin")), values, part_prefix)
+        assert read_floats(Path(f"{part_prefix}.grm.N.bin")) == counts
+        parts.append(part_prefix)
     joined = Path(work) / "joined"
     for suffix in ("grm.bin", "grm.N.bin", "grm.id"):
         Path(f"{joined}.{suffix}").write_bytes(
@@ -376,6 +478,7 @@ def run_dominance_parts(gcta, work, threads):
     prefix = work / "input" / "dominance"
     write_plink(prefix, markers)
     whole = run_gcta(gcta, work, "whole", ["--bfile", prefix, "--make-grm-d"], threads=threads)
+    expected = expected_dominance_grm(markers)
     parts = []
     for part in (1, 2):
         output = run_gcta(
@@ -387,7 +490,11 @@ def run_dominance_parts(gcta, work, threads):
         )
         assert "Subset" in Path(f"{output}.part_2_{part}.log").read_text(encoding="utf-8")
         assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
-        parts.append(Path(f"{output}.part_2_{part}"))
+        part_prefix = Path(f"{output}.part_2_{part}")
+        values, counts = expected_part_values(expected, read_ids(Path(f"{part_prefix}.d.grm.id")))
+        assert_floats_close(read_floats(Path(f"{part_prefix}.d.grm.bin")), values, part_prefix)
+        assert read_floats(Path(f"{part_prefix}.d.grm.N.bin")) == counts
+        parts.append(part_prefix)
     joined = Path(work) / "joined"
     for suffix in ("d.grm.bin", "d.grm.N.bin", "d.grm.id"):
         Path(f"{joined}.{suffix}").write_bytes(
