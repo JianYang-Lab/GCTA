@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <map>
 #include <ostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,18 @@ MLMA::SampleMap MLMA::sampleMap(const std::vector<std::string> &familyIds,
         result.ids.push_back(id);
         result.indices.insert({id, static_cast<int>(i)});
     }
+    return result;
+}
+
+MLMA::VarianceNames MLMA::varianceNames(int grmCount) {
+    VarianceNames result;
+    for(int i = 0; i < grmCount; i++) {
+        std::ostringstream suffix;
+        if(grmCount != 1) suffix << i + 1;
+        result.variance.push_back("V(G" + suffix.str() + ")");
+        result.heritability.push_back("V(G" + suffix.str() + ")/Vp");
+    }
+    result.variance.push_back("V(e)");
     return result;
 }
 

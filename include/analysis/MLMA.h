@@ -40,6 +40,13 @@ namespace MLMA {
     SampleMap sampleMap(const std::vector<std::string> &familyIds,
         const std::vector<std::string> &individualIds, const std::vector<int> &keep);
 
+    struct VarianceNames {
+        std::vector<std::string> variance;
+        std::vector<std::string> heritability;
+    };
+
+    VarianceNames varianceNames(int grmCount);
+
     template<typename Scalar>
     using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
     template<typename Scalar>
