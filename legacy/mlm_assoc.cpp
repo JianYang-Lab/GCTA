@@ -128,13 +128,7 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
         read_grm(grm_files[0], grm_id, true, false, false);
         LOGGER<<"\nSubtracting [" << grm_files[1] << "] from [" << grm_files[0] << "] ..." << endl;
         StrFunc::match(uni_id, grm_id, kp);
-        #pragma omp parallel for private(k)
-        for (j = 0; j < _n; j++) {
-            for (k = 0; k <= j; k++) {
-                if (kp[j] >= kp[k]) (_A[0])(k, j) = (_A[0])(j, k) = ((_A[0])(j, k) * A_N_buf(j, k)  - _grm(kp[j], kp[k]) * _grm_N(kp[j], kp[k])) / (A_N_buf(j, k) - _grm_N(kp[j], kp[k]));
-                else (_A[0])(k, j) = (_A[0])(j, k) = ((_A[0])(j, k) * A_N_buf(j, k) - _grm(kp[k], kp[j]) * _grm_N(kp[k], kp[j])) / (A_N_buf(j, k) - _grm_N(kp[k], kp[j]));
-            }
-        }
+        MLMA::subtractGrm((_A[0]), A_N_buf, _grm, _grm_N, kp);
         _grm.resize(0,0);
         _grm_N.resize(0,0);
     }

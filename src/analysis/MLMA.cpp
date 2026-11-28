@@ -41,6 +41,21 @@ MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std
 }
 
 template<typename Scalar>
+void MLMA::subtractGrm(Matrix<Scalar> &base, const Eigen::MatrixXf &baseN,
+    const Matrix<Scalar> &subtract, const Eigen::MatrixXf &subtractN, const std::vector<int> &kp)
+{
+    const unsigned long n = base.rows();
+    unsigned long j = 0, k = 0;
+    #pragma omp parallel for private(k)
+    for(j = 0; j < n; j++) {
+        for(k = 0; k <= j; k++) {
+            if(kp[j] >= kp[k]) base(k, j) = base(j, k) = (base(j, k) * baseN(j, k) - subtract(kp[j], kp[k]) * subtractN(kp[j], kp[k])) / (baseN(j, k) - subtractN(kp[j], kp[k]));
+            else base(k, j) = base(j, k) = (base(j, k) * baseN(j, k) - subtract(kp[k], kp[j]) * subtractN(kp[k], kp[j])) / (baseN(j, k) - subtractN(kp[k], kp[j]));
+        }
+    }
+}
+
+template<typename Scalar>
 MLMA::Result<Scalar> MLMA::run(const Input<Scalar> &input) {
     const int maxBlockSize = 10000;
     const unsigned long n = input.sampleCount;
@@ -166,6 +181,10 @@ template MLMA::Matrix<float> MLMA::makeLocoGrm<float>(unsigned long, const std::
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
 template MLMA::Matrix<double> MLMA::makeLocoGrm<double>(unsigned long, const std::vector<int> &,
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
+template void MLMA::subtractGrm<float>(Matrix<float> &, const Eigen::MatrixXf &,
+    const Matrix<float> &, const Eigen::MatrixXf &, const std::vector<int> &);
+template void MLMA::subtractGrm<double>(Matrix<double> &, const Eigen::MatrixXf &,
+    const Matrix<double> &, const Eigen::MatrixXf &, const std::vector<int> &);
 template MLMA::Result<float> MLMA::run<float>(const Input<float> &);
 template MLMA::Result<double> MLMA::run<double>(const Input<double> &);
 template MLMA::Result<float> MLMA::runWithCovariates<float>(const CovariateInput<float> &);

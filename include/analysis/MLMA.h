@@ -20,6 +20,10 @@ namespace MLMA {
         const std::vector<int> &kp, unsigned long n);
 
     template<typename Scalar>
+    void subtractGrm(Matrix<Scalar> &base, const Eigen::MatrixXf &baseN,
+        const Matrix<Scalar> &subtract, const Eigen::MatrixXf &subtractN, const std::vector<int> &kp);
+
+    template<typename Scalar>
     struct Input {
         const float *phenotype;
         Matrix<Scalar> &inverseVariance;
@@ -56,6 +60,10 @@ namespace MLMA {
         const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
     extern template Matrix<double> makeLocoGrm<double>(unsigned long, const std::vector<int> &,
         const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
+    extern template void subtractGrm<float>(Matrix<float> &, const Eigen::MatrixXf &,
+        const Matrix<float> &, const Eigen::MatrixXf &, const std::vector<int> &);
+    extern template void subtractGrm<double>(Matrix<double> &, const Eigen::MatrixXf &,
+        const Matrix<double> &, const Eigen::MatrixXf &, const std::vector<int> &);
     extern template Result<float> run<float>(const Input<float> &);
     extern template Result<double> run<double>(const Input<double> &);
     extern template Result<float> runWithCovariates<float>(const CovariateInput<float> &);

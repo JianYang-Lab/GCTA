@@ -65,6 +65,46 @@ bool testLocoGrm() {
 }
 
 template<typename Scalar>
+bool testSubtractGrm(double tolerance) {
+    MLMA::Matrix<Scalar> base(4, 4);
+    base << 1.0, 2.0, 3.0, 4.0,
+            2.0, 5.0, 6.0, 7.0,
+            3.0, 6.0, 8.0, 9.0,
+            4.0, 7.0, 9.0, 10.0;
+    Eigen::MatrixXf baseN(4, 4);
+    baseN << 10.0f, 11.0f, 12.0f, 13.0f,
+             11.0f, 14.0f, 15.0f, 16.0f,
+             12.0f, 15.0f, 17.0f, 18.0f,
+             13.0f, 16.0f, 18.0f, 19.0f;
+    MLMA::Matrix<Scalar> subtract(4, 4);
+    subtract << 0.5, 1.0, 1.5, 2.0,
+                1.0, 2.5, 3.0, 3.5,
+                1.5, 3.0, 4.0, 4.5,
+                2.0, 3.5, 4.5, 5.0;
+    Eigen::MatrixXf subtractN(4, 4);
+    subtractN << 1.0f, 2.0f, 3.0f, 4.0f,
+                 2.0f, 3.0f, 4.0f, 5.0f,
+                 3.0f, 4.0f, 5.0f, 6.0f,
+                 4.0f, 5.0f, 6.0f, 7.0f;
+    const std::vector<int> kp{2, 0, 3, 1};
+
+    MLMA::subtractGrm(base, baseN, subtract, subtractN, kp);
+
+    MLMA::Matrix<Scalar> expected(4, 4);
+    expected << -2.0, 2.1875, 1.5, 4.444444444444444,
+                2.1875, 5.346153846153846, 7.454545454545454, 7.857142857142857,
+                1.5, 7.454545454545454, 10.1, 11.115384615384615,
+                4.444444444444444, 7.857142857142857, 11.115384615384615, 11.40625;
+    for(int j = 0; j < 4; j++) {
+        for(int k = 0; k < 4; k++) {
+            if(!check(close(base(j, k), expected(j, k), tolerance), "MLMA weighted GRM subtraction differs") ||
+               !check(base(j, k) == base(k, j), "MLMA weighted GRM subtraction is not symmetric")) return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
 bool testSmall(double tolerance) {
     float phenotype[] = {1.0f, 2.0f, 3.0f};
     MLMA::Matrix<Scalar> inverseVariance = 2.0 * MLMA::Matrix<Scalar>::Identity(3, 3);
@@ -149,6 +189,7 @@ bool testLargeBlocks(double tolerance) {
 
 int main() {
     return testLocoGrm<float>() && testLocoGrm<double>() &&
+        testSubtractGrm<float>(2e-5) && testSubtractGrm<double>(2e-5) &&
         testSmall<float>(2e-5) && testSmall<double>(2e-5) &&
         testLargeBlocks<float>(2e-5) && testLargeBlocks<double>(2e-5) ? 0 : 1;
 }
