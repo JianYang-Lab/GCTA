@@ -2275,6 +2275,30 @@ def run_pc_adjust(gcta, work, name, prefix, pcs, target, covariate, threads=1, w
     )
 
 
+PC_ADJUST_MISSING_FREQUENCY_ERROR = (
+    "there are too many SNPs without allele frequencies. Please check the GWAS summary data."
+)
+
+
+def run_pc_adjust_error(gcta, work, name, prefix, pcs, target, covariate, threads=1, wind=10000):
+    case = Path(work) / name
+    case.mkdir(parents=True, exist_ok=True)
+    file_list = case / "pcadjust.txt"
+    file_list.write_text(f"{target.resolve()}\n{covariate.resolve()}\n", encoding="utf-8")
+    output = (case / "pcadj").resolve()
+    expect_error(
+        gcta,
+        case,
+        "pcadj",
+        [
+            "--bfile", prefix.resolve(), "--gwas-adj-pc", file_list.resolve(),
+            "--gwas-adj-pc-wind", wind, "--pc-loading", pcs.resolve(), "--out", output,
+        ],
+        threads=threads,
+    )
+    return output, (case / "pcadj.console").read_text(encoding="utf-8")
+
+
 # Six two-SNP windows for the sliding-window run: SNP indices, chromosome, bp.
 PC_ADJUST_WINDOWS = (
     ((0, 1), 1, 1000),
@@ -2430,6 +2454,14 @@ def write_reversed_summary(source, destination, snp_index):
     destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def write_missing_frequency_summary(source, destination):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    extra = f"rsMissingFreq A G . 0.05 0.1 {normal_pvalue(0.5):.17g} 48"
+    destination.write_text(
+        source.read_text(encoding="utf-8").rstrip("\n") + f"\n{extra}\n", encoding="utf-8"
+    )
+
+
 def scenario_gwas_adj_pc(gcta, work):
     prefix, markers, meta, statistics = make_summary_fixture(work)
     pcs = write_eigen_files(work, 48)
@@ -2541,6 +2573,42 @@ def scenario_gwas_adj_pc(gcta, work):
     assert path_with(reversed_output, ".pcadj.cma").read_bytes() == path_with(
         outputs[("text", 1)], ".pcadj.cma"
     ).read_bytes()
+
+    # One missing-frequency SNP exceeds the legacy 5% limit with the 12-SNP fixture.
+    missing_target = Path(work) / "missing-freq" / "target.ma"
+    missing_covariate = Path(work) / "missing-freq" / "covariate.ma"
+    write_missing_frequency_summary(meta, missing_target)
+    write_missing_frequency_summary(covariate, missing_covariate)
+    assert "rsMissingFreq" not in path_with(prefix, ".bim").read_text(encoding="utf-8")
+    missing_inputs = {"text": (missing_target, missing_covariate)}
+    compressed = []
+    for source in (missing_target, missing_covariate):
+        destination = Path(f"{source}.gz")
+        with gzip.open(destination, "wb") as stream:
+            stream.write(source.read_bytes())
+        compressed.append(destination)
+    missing_inputs["gzip"] = tuple(compressed)
+    missing_badsnps = {}
+    for input_format, (target, covariate_summary) in missing_inputs.items():
+        for threads in (1, 4):
+            output, console = run_pc_adjust_error(
+                gcta,
+                work,
+                f"missing-freq/{input_format}/threads_{threads}",
+                prefix,
+                pcs,
+                target,
+                covariate_summary,
+                threads,
+            )
+            badsnps = path_with(output, ".miss_freq.badsnps")
+            assert badsnps.read_text(encoding="utf-8") == "rsMissingFreq\n"
+            assert not path_with(output, ".pcadj.cma").exists()
+            assert "Update allele frequencies for the GWAS summary data ..." in console
+            assert "1 SNP(s) do not have allele frequency information." in console
+            assert f"Error: {PC_ADJUST_MISSING_FREQUENCY_ERROR}" in console
+            missing_badsnps[(input_format, threads)] = badsnps
+    assert len({path.read_bytes() for path in missing_badsnps.values()}) == 1
 
 
 def scenario_pc_loading(gcta, work):

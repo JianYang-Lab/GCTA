@@ -19,12 +19,12 @@ SCENARIOS = (
 )
 
 
-def expect_error(gcta, work_dir, name, arguments):
+def expect_error(gcta, work_dir, name, arguments, threads=1):
     work_dir.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()
-    environment["OMP_NUM_THREADS"] = "1"
-    environment["MKL_NUM_THREADS"] = "1"
-    command = [str(Path(gcta).resolve()), *map(str, arguments), "--thread-num", "1"]
+    environment["OMP_NUM_THREADS"] = str(threads)
+    environment["MKL_NUM_THREADS"] = str(threads)
+    command = [str(Path(gcta).resolve()), *map(str, arguments), "--thread-num", str(threads)]
     try:
         result = subprocess.run(
             command,
