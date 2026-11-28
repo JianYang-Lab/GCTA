@@ -265,7 +265,6 @@ private:
     bool comput_inverse_logdet_LDLT(eigenMatrix &Vi, double &logdet);
     void bend_V(eigenMatrix &Vi);
     void bend_A();
-    bool bending_eigenval(eigenVector &eval);
     bool comput_inverse_logdet_PLU(eigenMatrix &Vi, double &logdet);
     bool comput_inverse_logdet_LU(eigenMatrix &Vi, double &logdet);
     double calcu_P(eigenMatrix &Vi, eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &P);

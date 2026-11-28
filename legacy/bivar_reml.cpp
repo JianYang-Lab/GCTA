@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/REMLBending.h"
+
 void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, int mphen2, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, double prevalence2, bool no_constrain, bool ignore_Ce, vector<double> &fixed_rg_val, bool bivar_no_constrain) {
     _bivar_reml = true;
     _bivar_no_constrain = bivar_no_constrain;
@@ -395,7 +397,7 @@ void gcta::constrain_rg(eigenVector &varcmp) {
                 LOGGER << "Note: to constrain the correlation being from -1 to 1, a genetic (or residual) variance-covariance matrix is bended to be positive definite. In this case, the SE is unreliable." << endl;
                 count++;
             }
-            bending_eigenval(eval);
+            REMLBending::bendEigenvalues(eval, _reml_diag_mul);
             G = eigensolver.eigenvectors() * eigenDiagMat(eval) * eigensolver.eigenvectors().transpose();
             varcmp[_bivar_pos[0][v_pos]] = G(0, 0);
             varcmp[_bivar_pos[1][v_pos]] = G(1, 1);

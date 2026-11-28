@@ -14,6 +14,7 @@
 
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
+#include "analysis/REMLBending.h"
 #include "analysis/SNPBLUP.h"
 
 #include "infra/mem.hpp"
@@ -1420,7 +1421,7 @@ void gcta::bend_V(eigenMatrix &Vi)
 {
     SelfAdjointEigenSolver<eigenMatrix> eigensolver(Vi);
     eigenVector eval = eigensolver.eigenvalues();
-    bending_eigenval(eval);
+    REMLBending::bendEigenvalues(eval, _reml_diag_mul);
     eval.array() = 1.0 / eval.array();
     Vi = eigensolver.eigenvectors() * eigenDiagMat(eval) * eigensolver.eigenvectors().transpose();
 }
@@ -1438,31 +1439,11 @@ void gcta::bend_A() {
         SelfAdjointEigenSolver<eigenMatrix> eigensolver((_A[_r_indx[i]]).cast<double>());
         #endif
         eigenVector eval = eigensolver.eigenvalues();
-        if (bending_eigenval(eval)) {
+        if (REMLBending::bendEigenvalues(eval, _reml_diag_mul)) {
             (_A[_r_indx[i]]) = eigensolver.eigenvectors() * eigenDiagMat(eval) * eigensolver.eigenvectors().transpose();
             LOGGER << "Bending the " << i + 1 << "th GRM completed." << endl;
         }
     }
-}
-
-bool gcta::bending_eigenval(eigenVector &eval) {
-    int j = 0;
-    double eval_m = eval.mean();
-    if (eval.minCoeff() > 1e-6) return false;
-    double S = 0.0, P = 0.0;
-    for (j = 0; j < eval.size(); j++) {
-        if (eval[j] >= 0) continue;
-        S += eval[j];
-        P = -eval[j];
-    }
-    //double W = S * S * 100.0 + 1;
-    double W = S * S / _reml_diag_mul + 1;
-    for (j = 0; j < eval.size(); j++) {
-        if (eval[j] >= 0) continue;
-        eval[j] = P * (S - eval[j])*(S - eval[j]) / W;
-    }
-    eval *= eval_m / eval.mean();
-    return true;
 }
 
 bool gcta::comput_inverse_logdet_LDLT(eigenMatrix &Vi, double &logdet) {
