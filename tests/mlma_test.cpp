@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -93,6 +94,30 @@ bool testSampleMap() {
               sampleMap.indices.at("f1:i1") == 2,
               "MLMA sample index mapping differs")) return false;
     return check(sampleMap.indices.at("f1:i1") == 2, "MLMA duplicate sample did not keep the first index");
+}
+
+template<typename Scalar>
+bool testPhenotype() {
+    const std::vector<std::string> phenotypeIds{"f3:i3", "absent", "f1:i1", "f2:i2", "f1:i1"};
+    const std::vector<std::vector<std::string>> values{
+        {"1.5", "3.5e2"},
+        {"9.5", "99.5"},
+        {"3.5", "4.5"},
+        {"5.5", "-2.25"},
+        {"7.5", "8.5"},
+    };
+    const std::map<std::string, int> sampleIndices{{"f2:i2", 0}, {"f3:i3", 1}, {"f1:i1", 2}};
+
+    const MLMA::Vector<Scalar> second = MLMA::phenotype<Scalar>(phenotypeIds, values, 2, sampleIndices, 5);
+    if(!check(second.size() == 5, "MLMA phenotype sample count differs") ||
+       !check(second[1] == 350.0 && second[0] == -2.25 && second[2] == 8.5,
+              "MLMA phenotype selected column or conversion differs") ||
+       !check(second[3] == 0.0 && second[4] == 0.0, "MLMA phenotype untouched samples are not zero")) return false;
+
+    const MLMA::Vector<Scalar> first = MLMA::phenotype<Scalar>(phenotypeIds, values, 1, sampleIndices, 5);
+    return check(first[1] == 1.5 && first[0] == 5.5 && first[2] == 7.5,
+                 "MLMA phenotype first column differs") &&
+        check(first[3] == 0.0 && first[4] == 0.0, "MLMA phenotype first column untouched samples are not zero");
 }
 
 template<typename Scalar>
@@ -364,7 +389,7 @@ bool testLargeBlocks(double tolerance) {
 }
 
 int main() {
-    return testAssociationWriter() && testLocoChromosomes() && testSampleMap() && testLocoGrm<float>() && testLocoGrm<double>() &&
+    return testAssociationWriter() && testLocoChromosomes() && testSampleMap() && testPhenotype<float>() && testPhenotype<double>() && testLocoGrm<float>() && testLocoGrm<double>() &&
         testCopyGrm<float>() && testCopyGrm<double>() &&
         testCopyFlatGrm<float>() && testCopyFlatGrm<double>() &&
         testAlignGrmValues<float>() && testAlignGrmValues<double>() &&

@@ -84,18 +84,12 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
     MLMA::SampleMap sample_map = MLMA::sampleMap(_fid, _pid, _keep);
     vector<string> uni_id = std::move(sample_map.ids);
     map<string, int> uni_id_map = std::move(sample_map.indices);
-    map<string, int>::iterator iter;
     _n=_keep.size();
     if(_n<1) LOGGER.e(0, "no individual is in common in the input files.");
     LOGGER<<_n<<" individuals are in common in these files."<<endl;
     
     // construct model terms
-    _y.setZero(_n);
-    for(i=0; i<phen_ID.size(); i++){
-        iter=uni_id_map.find(phen_ID[i]);
-        if(iter==uni_id_map.end()) continue;
-        _y[iter->second]=atof(phen_buf[i][mphen-1].c_str());
-    }
+    _y = MLMA::phenotype<eigenVector::Scalar>(phen_ID, phen_buf, mphen, uni_id_map, _n);
 
     _r_indx.clear();
     vector<int> kp;
@@ -310,15 +304,9 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     MLMA::SampleMap sample_map = MLMA::sampleMap(_fid, _pid, _keep);
     vector<string> uni_id = std::move(sample_map.ids);
     map<string, int> uni_id_map = std::move(sample_map.indices);
-    map<string, int>::iterator iter;
     
     // construct model terms
-    _y.setZero(_n);
-    for(i=0; i<phen_ID.size(); i++){
-        iter=uni_id_map.find(phen_ID[i]);
-        if(iter==uni_id_map.end()) continue;
-        _y[iter->second]=atof(phen_buf[i][mphen-1].c_str());
-    }
+    _y = MLMA::phenotype<eigenVector::Scalar>(phen_ID, phen_buf, mphen, uni_id_map, _n);
     
     // construct X matrix
     vector<eigenMatrix> E_float;

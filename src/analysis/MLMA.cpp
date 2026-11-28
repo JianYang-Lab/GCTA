@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 #include <ostream>
 #include <string>
@@ -44,6 +45,20 @@ MLMA::SampleMap MLMA::sampleMap(const std::vector<std::string> &familyIds,
         const std::string id = familyIds[keep[i]] + ":" + individualIds[keep[i]];
         result.ids.push_back(id);
         result.indices.insert({id, static_cast<int>(i)});
+    }
+    return result;
+}
+
+template<typename Scalar>
+MLMA::Vector<Scalar> MLMA::phenotype(const std::vector<std::string> &phenotypeIds,
+    const std::vector<std::vector<std::string>> &values, int mphen,
+    const std::map<std::string, int> &sampleIndices, int sampleCount)
+{
+    Vector<Scalar> result = Vector<Scalar>::Zero(sampleCount);
+    for(std::size_t i = 0; i < phenotypeIds.size(); i++) {
+        const std::map<std::string, int>::const_iterator iter = sampleIndices.find(phenotypeIds[i]);
+        if(iter == sampleIndices.end()) continue;
+        result[iter->second] = std::atof(values[i][mphen - 1].c_str());
     }
     return result;
 }
@@ -284,6 +299,10 @@ MLMA::Result<Scalar> MLMA::runWithCovariates(const CovariateInput<Scalar> &input
     return result;
 }
 
+template MLMA::Vector<float> MLMA::phenotype<float>(const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
+template MLMA::Vector<double> MLMA::phenotype<double>(const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
 template MLMA::Matrix<float> MLMA::makeLocoGrm<float>(unsigned long, const std::vector<int> &,
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
 template MLMA::Matrix<double> MLMA::makeLocoGrm<double>(unsigned long, const std::vector<int> &,
