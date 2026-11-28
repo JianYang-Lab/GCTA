@@ -357,8 +357,8 @@
       "legacy_flags": ["--gwas-adj-pc"],
       "script": "test_legacy_commands.py",
       "scenario": "gwas-adj-pc",
-      "invocation": "scenario_gwas_adj_pc invokes PC-adjusted GWAS with plain and gzip summaries at 1 and 4 threads, a two-SNP windowed run at 1 and 4 threads, missing-frequency and frequency-discrepancy SNPs that each trigger the legacy 5% error at 1 and 4 threads for both formats, missing or malformed summary inputs that must fail without any PC-adjust output, and a success run with extra tokens in the eigenvalue and list files that must warn and reproduce the canonical 1-thread output",
-      "outputs": ["text/threads_*/*.pcadj.cma", "gzip/threads_*/*.pcadj.cma", "windowed/threads_*/*.pcadj.cma", "missing-freq/*/threads_*/*.miss_freq.badsnps", "freq-discrepancy/*/threads_*/*.freq.badsnps", "warning-sentinel/pcadj.pcadj.cma"],
+      "invocation": "scenario_gwas_adj_pc invokes PC-adjusted GWAS with plain and gzip summaries at 1 and 4 threads, target plus two distinct covariates at 1 and 4 threads, a two-SNP windowed run at 1 and 4 threads, missing-frequency and frequency-discrepancy SNPs that each trigger the legacy 5% error at 1 and 4 threads for both formats, missing or malformed summary inputs that must fail without any PC-adjust output, and a success run with extra tokens in the eigenvalue and list files that must warn and reproduce the canonical 1-thread output",
+      "outputs": ["text/threads_*/*.pcadj.cma", "gzip/threads_*/*.pcadj.cma", "two-covariate/threads_*/*.pcadj.cma", "windowed/threads_*/*.pcadj.cma", "missing-freq/*/threads_*/*.miss_freq.badsnps", "freq-discrepancy/*/threads_*/*.freq.badsnps", "warning-sentinel/pcadj.pcadj.cma"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {

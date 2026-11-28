@@ -2261,7 +2261,17 @@ def write_eigen_files(work, sample_count):
 
 
 def run_pc_adjust(
-    gcta, work, name, prefix, pcs, target, covariate, threads=1, wind=10000, target_extra=None
+    gcta,
+    work,
+    name,
+    prefix,
+    pcs,
+    target,
+    covariate,
+    threads=1,
+    wind=10000,
+    target_extra=None,
+    additional_covariates=(),
 ):
     case = Path(work) / name
     case.mkdir(parents=True, exist_ok=True)
@@ -2269,7 +2279,9 @@ def run_pc_adjust(
     target_line = str(target.resolve())
     if target_extra is not None:
         target_line += f" {target_extra}"
-    file_list.write_text(f"{target_line}\n{covariate.resolve()}\n", encoding="utf-8")
+    lines = [target_line, str(covariate.resolve())]
+    lines.extend(str(summary.resolve()) for summary in additional_covariates)
+    file_list.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return run_legacy(
         gcta,
         case,
@@ -2378,15 +2390,22 @@ def write_windowed_pc_prefix(source, destination):
     path_with(destination, ".map").write_text("\n".join(map_lines) + "\n", encoding="utf-8")
 
 
-def expected_pc_adjust(markers, statistics, covariate_stats, regions=None, eigenvalue=2.0):
+def expected_pc_adjust(
+    markers, statistics, covariate_stats_list, regions=None, eigenvalues=(2.0,)
+):
     sample_count = len(markers[0])
     count = len(statistics)
     frequencies = [stat["freq"] for stat in statistics]
     target_beta = [stat["beta"] for stat in statistics]
     target_se = [stat["se"] for stat in statistics]
-    covariate_beta = [stat[0] for stat in covariate_stats]
-    covariate_se = [stat[1] for stat in covariate_stats]
     heritability = [2.0 * frequency * (1.0 - frequency) for frequency in frequencies]
+    covariate_beta = [
+        [stat[0] for stat in covariate_stats] for covariate_stats in covariate_stats_list
+    ]
+    covariate_se = [
+        [stat[1] for stat in covariate_stats] for covariate_stats in covariate_stats_list
+    ]
+    assert len(covariate_stats_list) == len(eigenvalues)
 
     def trait_variance(beta, se):
         return median(
@@ -2404,18 +2423,42 @@ def expected_pc_adjust(markers, statistics, covariate_stats, regions=None, eigen
         ]
 
     target_n = reestimated_n(trait_variance(target_beta, target_se), target_beta, target_se)
-    covariate_n = reestimated_n(trait_variance(covariate_beta, covariate_se), covariate_beta, covariate_se)
-    n_o = median(covariate_n)
-    # The PC-effect estimator replaces each covariate beta with sqrt(2f(1-f))*beta.
-    covariate_effect = [math.sqrt(heritability[index]) * covariate_beta[index] for index in range(count)]
-    bxy = 0.0
-    for index in range(count):
-        b1 = math.sqrt(heritability[index]) * covariate_beta[index]
-        b2 = math.sqrt(heritability[index]) * target_beta[index]
-        bxy += b1 * b2 * covariate_n[index]
-    bxy *= n_o / (count * eigenvalue)
-    delta = [covariate_effect[index] * covariate_n[index] * (bxy / eigenvalue) for index in range(count)]
-    delta2 = [covariate_effect[index] * covariate_n[index] / eigenvalue for index in range(count)]
+    # The fixture uses the same frequencies in every summary and the reference
+    # sample and N=48 everywhere, so all per-summary Vp and per-SNP N estimates
+    # share the target h_i and sample size. Distinct per-summary frequencies
+    # and sample sizes are not covered.
+    covariate_n = [
+        reestimated_n(trait_variance(beta, se), beta, se)
+        for beta, se in zip(covariate_beta, covariate_se)
+    ]
+    n_o = [median(n) for n in covariate_n]
+    # The marker count is the covariate intersection size; the fixture shares
+    # all 12 SNP IDs across the target and every covariate.
+    marker_count = count
+    bxy = [
+        sum(
+            heritability[index] * covariate_beta[k][index] * target_beta[index]
+            * covariate_n[k][index]
+            for index in range(count)
+        ) * n_o[k] / (marker_count * eigenvalues[k])
+        for k in range(len(covariate_stats_list))
+    ]
+    delta = [
+        sum(
+            math.sqrt(heritability[index]) * covariate_beta[k][index]
+            * covariate_n[k][index] * bxy[k] / eigenvalues[k]
+            for k in range(len(covariate_stats_list))
+        )
+        for index in range(count)
+    ]
+    delta2 = [
+        sum(
+            math.sqrt(heritability[index]) * covariate_beta[k][index]
+            * covariate_n[k][index] / eigenvalues[k]
+            for k in range(len(covariate_stats_list))
+        )
+        for index in range(count)
+    ]
 
     means = [sum(marker) / sample_count for marker in markers]
     msx = [
@@ -2543,7 +2586,7 @@ def scenario_gwas_adj_pc(gcta, work):
         compressed.append(destination)
     summary_inputs["gzip"] = tuple(compressed)
 
-    expected = expected_pc_adjust(markers, statistics, covariate_stats)
+    expected = expected_pc_adjust(markers, statistics, [covariate_stats])
     outputs = {}
     for input_format, (target, covariate_summary) in summary_inputs.items():
         for threads in (1, 4):
@@ -2559,13 +2602,66 @@ def scenario_gwas_adj_pc(gcta, work):
     compare_suffixes(outputs[("text", 1)], outputs[("text", 4)], (".pcadj.cma",))
     compare_suffixes(outputs[("gzip", 1)], outputs[("gzip", 4)], (".pcadj.cma",))
 
+    second_covariate = Path(work) / "covariate-2.ma"
+    second_covariate_stats = []
+    for index, stat in enumerate(statistics):
+        beta = -0.20 * stat["beta"] + 0.015 * (index % 3 - 1)
+        se = 1.10 * stat["se"]
+        second_covariate_stats.append((beta, se, normal_pvalue(beta / se)))
+    second_covariate.write_text(
+        "SNP A1 A2 freq b se p N\n"
+        + "".join(
+            f"rs{index} A G {statistics[index]['freq']:.17g} {beta:.17g} {se:.17g} {p:.17g} 48\n"
+            for index, (beta, se, p) in enumerate(second_covariate_stats)
+        ),
+        encoding="utf-8",
+    )
+    two_covariate_expected = expected_pc_adjust(
+        markers,
+        statistics,
+        [covariate_stats, second_covariate_stats],
+        eigenvalues=(2.0, 1.0),
+    )
+    two_covariate_outputs = {}
+    for threads in (1, 4):
+        output = run_pc_adjust(
+            gcta,
+            work,
+            f"two-covariate/threads_{threads}",
+            prefix,
+            pcs,
+            meta,
+            covariate,
+            threads,
+            additional_covariates=(second_covariate,),
+        )
+        assert_pc_adjust_output(output, statistics, expected=two_covariate_expected)
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "PC1, bxy =" in log
+        assert "PC2, bxy =" in log
+        for suffix in (".badsnps", ".miss_freq.badsnps", ".freq.badsnps"):
+            assert not path_with(output, suffix).exists()
+        two_covariate_outputs[threads] = output
+    assert path_with(two_covariate_outputs[1], ".pcadj.cma").read_bytes() == path_with(
+        two_covariate_outputs[4], ".pcadj.cma"
+    ).read_bytes()
+    two_covariate_rows = read_table(path_with(two_covariate_outputs[1], ".pcadj.cma"))[1:]
+    one_covariate_rows = read_table(path_with(outputs[("text", 1)], ".pcadj.cma"))[1:]
+    assert len(two_covariate_rows) == len(one_covariate_rows) == len(statistics)
+    for row, baseline in zip(two_covariate_rows, one_covariate_rows):
+        assert_close(float(row[7]), float(baseline[7]), "PC-adjust two-covariate target N")
+    assert any(row[8] != baseline[8] for row, baseline in zip(two_covariate_rows, one_covariate_rows))
+    assert any(row[9] != baseline[9] for row, baseline in zip(two_covariate_rows, one_covariate_rows))
+
     windowed_prefix = Path(work) / "input" / "windowed"
     write_windowed_pc_prefix(prefix, windowed_prefix)
     windowed_regions = [None] * len(statistics)
     for (window, _, _), region in zip(PC_ADJUST_WINDOWS, PC_ADJUST_WINDOW_REGIONS):
         for index in window:
             windowed_regions[index] = region
-    windowed_expected = expected_pc_adjust(markers, statistics, covariate_stats, windowed_regions)
+    windowed_expected = expected_pc_adjust(
+        markers, statistics, [covariate_stats], windowed_regions
+    )
     windowed_outputs = {}
     for threads in (1, 4):
         output = run_pc_adjust(
