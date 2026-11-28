@@ -41,8 +41,6 @@ namespace StatFunc
 
     double gammln(double xx);
 
-    double betacf(double a, double b, double x);
-
     double chi_prob(double df, double chi_sqr_val);
 
     double gammp(const double a, const double x);
@@ -53,9 +51,6 @@ namespace StatFunc
     ////////// P-value Calculatiion Functions End ////////////////
 
     ///////// Random Number Generation Functions Start ////////
-    // (0, 1) uniform distribution generator
-    double ran1(int &idum);
-
     // normal distribution generator
     double gasdev(int &idum);
 

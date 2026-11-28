@@ -47,43 +47,6 @@ double StatFunc::gammln(double xx) {
     return -tmp + log(2.5066282746310005 * ser / x);
 }
 
-double StatFunc::betacf(double a, double b, double x) {
-    const int MAXIT = 300;
-    const double Eps = 1.0e-08;
-    const double FPMIN = (std::numeric_limits<double>::min)() / numeric_limits<double>::epsilon();
-    int m, m2;
-    double aa, c, d, del, h, qab, qam, qap;
-
-    qab = a + b;
-    qap = a + 1.0;
-    qam = a - 1.0;
-    c = 1.0;
-    d = 1.0 - qab * x / qap;
-    if (CommFunc::Abs(d) < FPMIN) d = FPMIN;
-    d = 1.0 / d;
-    h = d;
-    for (m = 1; m <= MAXIT; m++) {
-        m2 = 2 * m;
-        aa = m * (b - m) * x / ((qam + m2)*(a + m2));
-        d = 1.0 + aa*d;
-        if (CommFunc::Abs(d) < FPMIN) d = FPMIN;
-        c = 1.0 + aa / c;
-        if (CommFunc::Abs(c) < FPMIN) c = FPMIN;
-        d = 1.0 / d;
-        h *= d*c;
-        aa = -(a + m)*(qab + m) * x / ((a + m2)*(qap + m2));
-        d = 1.0 + aa*d;
-        if (CommFunc::Abs(d) < FPMIN) d = FPMIN;
-        c = 1.0 + aa / c;
-        if (CommFunc::Abs(c) < FPMIN) c = FPMIN;
-        d = 1.0 / d;
-        del = d*c;
-        h *= del;
-        if (CommFunc::Abs(del - 1.0) <= Eps) break;
-    }
-    return h;
-}
-
 double StatFunc::chi_prob(double df, double chi_sqr_val) {
     return Distributions::chiSquareUpper(df, chi_sqr_val);
 }
@@ -195,10 +158,6 @@ void StatFunc::gasdev_seq(int &idum, vector<double> &vec, int size, double var) 
 
 double StatFunc::gasdev(int &idum) {
     return RandomNormal::gasdev(idum);
-}
-
-double StatFunc::ran1(int &idum) {
-    return RandomNormal::ran1(idum);
 }
 /*
     const int IA = 16807, IM = 2147483647, IQ = 127773, IR = 2836, NTAB = 32;
