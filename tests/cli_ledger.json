@@ -277,10 +277,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "analysis.burden"
+        "analysis.burden",
+        "analysis.marker_gene_sets"
       ],
       "evidence": "independent_oracle",
-      "details": "Binary burden scenarios verify the exact output schema, causal/null genes, variant compaction, empty-gene omission, joint/non-joint models, and 1/4-thread agreement. The known linear burden initialization defect is not characterized as valid behavior.",
+      "details": "Binary burden scenarios verify the exact output schema, causal/null genes, variant compaction, empty-gene omission, joint/non-joint models, and 1/4-thread agreement. The known linear burden initialization defect is not characterized as valid behavior. analysis.marker_gene_sets additionally oracles exact gene intervals, VAR_N, and MAF_MEAN; BETA, SE, T, and P are not oracle-validated.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -891,8 +892,8 @@
         "workflow.gsmr_overlap_correlation",
         "error.gsmr_overlap_invalid"
       ],
-      "evidence": "error_path",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
+      "evidence": "independent_oracle",
+      "details": "Exact effect-plot schema (trait and effect begin/end blocks, 12 SNP rows) and per-SNP exposure/outcome b and se match the fixture statistics at 1 and 4 threads.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -925,10 +926,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.fastgwa_ge"
+        "cli.v2_flags.fastgwa_ge",
+        "analysis.fastgwa_he_envir"
       ],
       "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "details": "analysis.fastgwa_he_envir independently recomputes HE Vg/P at rho=0, 0.5, and 1 using the environment scores and asserts the optimal-rho output; association 2df results and GRM construction are not claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -939,10 +941,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.fastgwa_ge"
+        "cli.v2_flags.fastgwa_ge",
+        "analysis.fastgwa_he_envir"
       ],
       "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "details": "analysis.fastgwa_he_envir with --est-vg HE independently recomputes Vg/P over rho=0, 0.5, and 1 and asserts the optimal-rho output; association 2df results and GRM construction are not claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1422,10 +1425,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.fastgwa_ge"
+        "cli.v2_flags.fastgwa_ge",
+        "analysis.fastgwa_he_envir"
       ],
       "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "details": "analysis.fastgwa_he_envir with --grid-size 3 asserts exactly three HE grid points with independently recomputed Vg/P at rho=0, 0.5, and 1 plus the optimal-rho output; association 2df results and GRM construction are not claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1581,8 +1585,8 @@
       "tests": [
         "cli.v2_flags.gsmr_errors"
       ],
-      "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "evidence": "error_path",
+      "details": "Obsolete option is rejected with the exact diagnostic '--gsmr-alg has been superseded by --gsmr-direction.'; no success-path mapping is claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1602,8 +1606,8 @@
         "workflow.gsmr_overlap_correlation",
         "error.gsmr_overlap_invalid"
       ],
-      "evidence": "error_path",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
+      "evidence": "independent_oracle",
+      "details": "Direction 2 only: exact EXP/OUT and OUT/EXP b, se, and p match the fixture ratio at 1 and 4 threads, including the compressed flipped-allele fixture.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1668,8 +1672,8 @@
         "workflow.gsmr_overlap_correlation",
         "error.gsmr_overlap_invalid"
       ],
-      "evidence": "error_path",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
+      "evidence": "independent_oracle",
+      "details": "At tested --gsmr-snp-min values 2, 5, and 10, exact instrument/HEIDI-retained counts (2, 12, and 11 SNPs) are asserted at 1 and 4 threads; arbitrary thresholds are not claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1689,8 +1693,8 @@
         "workflow.gsmr_overlap_correlation",
         "error.gsmr_overlap_invalid"
       ],
-      "evidence": "error_path",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
+      "evidence": "independent_oracle",
+      "details": "Overlap paths only: --gsmr-so 0 asserts exact overlap b/se/p and LD score regression completion, --gsmr-so 1 asserts exact overlap b/se/p and the independent null-SNP correlation, and --gsmr-so 2 asserts its exact invalid-value diagnostic. Ordinary single-trait GSMR paths are not claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1701,10 +1705,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.gsmr"
+        "cli.v2_flags.gsmr",
+        "workflow.mtcojo_beta_heidi"
       ],
       "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "details": "On the MTCOJO path only, --gsmr2-beta with --heidi-thresh 0 0.3 asserts the exact 8/10 bxy-restricted and 9-retained sets, the rs4 pleiotropic SNP, and independent bxy/se; the GSMR2 extra output column is not asserted.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1867,10 +1872,11 @@
         "workflow.mtcojo",
         "workflow.mtcojo_compressed_flip",
         "workflow.mtcojo_internal_bxy",
+        "workflow.mtcojo_beta_heidi",
         "error.mtcojo_missing_ld"
       ],
-      "evidence": "error_path",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
+      "evidence": "independent_oracle",
+      "details": "On the MTCOJO path only, --gsmr2-beta with --heidi-thresh 0 0.3 asserts the exact 8/10 bxy-restricted and 9-retained sets, the rs4 pleiotropic SNP, and independent bxy/se; the GSMR2 extra output column is not asserted.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -3171,10 +3177,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.fastgwa_ge"
+        "cli.v2_flags.fastgwa_ge",
+        "analysis.fastgwa_he_envir"
       ],
       "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "details": "analysis.fastgwa_he_envir asserts the optimal-rho file selects the minimum independently recomputed HE P over rho=0, 0.5, and 1; association 2df results, GRM construction, and other rho values are not claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -3493,8 +3500,8 @@
         "workflow.mtcojo_internal_bxy",
         "error.mtcojo_missing_ld"
       ],
-      "evidence": "error_path",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
+      "evidence": "independent_oracle",
+      "details": "In the overlap --gsmr-so paths only, the reference LD scores drive exact overlap b/se/p and the LDSC/correlation statistics at 1 and 4 threads; ordinary single-trait reference-LD paths are not claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -4099,10 +4106,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "analysis.burden"
+        "analysis.burden",
+        "analysis.marker_gene_sets"
       ],
       "evidence": "independent_oracle",
-      "details": "Binary burden scenarios use a deterministic gene list to verify causal, null, compacted, and empty regions with exact output and 1/4-thread agreement.",
+      "details": "Binary burden scenarios use a deterministic gene list to verify causal, null, compacted, and empty regions with exact output and 1/4-thread agreement. analysis.marker_gene_sets additionally oracles exact gene intervals, VAR_N, and MAF_MEAN; BETA, SE, T, and P are not oracle-validated.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -4365,10 +4373,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.fastgwa_binary"
+        "cli.v2_flags.fastgwa_binary",
+        "analysis.fastgwa_binary_diagnostics"
       ],
       "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "details": "analysis.fastgwa_binary_diagnostics independently recomputes the initial binary working-response variance and the 0.01-scaled initial tao; association BETA, SE, and SPA results are not oracle-validated.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -4554,8 +4563,8 @@
         "workflow.mtcojo_internal_bxy",
         "error.mtcojo_missing_ld"
       ],
-      "evidence": "error_path",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
+      "evidence": "independent_oracle",
+      "details": "In the overlap --gsmr-so paths only, the weight LD scores drive exact overlap b/se/p and the LDSC/correlation statistics at 1 and 4 threads; ordinary single-trait weight-LD paths are not claimed.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
