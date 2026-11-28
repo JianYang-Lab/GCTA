@@ -447,8 +447,8 @@
       "legacy_flags": ["--mlma-loco"],
       "script": "test_workflows.py",
       "scenario": "mlma_loco",
-      "invocation": "run_family_workflow invokes --mlma-loco at 1 and 4 threads",
-      "outputs": ["single/loco.loco.mlma", "multi/loco.loco.mlma"],
+      "invocation": "run_family_workflow invokes --mlma-loco at 1 and 4 threads with the existing quantitative covariates and equivalent two-level A/B --covar and 0/1 --qcovar designs",
+      "outputs": ["single/loco.loco.mlma", "multi/loco.loco.mlma", "single/loco_covar.loco.mlma", "multi/loco_covar.loco.mlma", "single/loco_qcovar.loco.mlma", "multi/loco_qcovar.loco.mlma"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {

@@ -42,6 +42,48 @@ def make_grm(gcta, prefix, keep, work_dir, threads):
     )
 
 
+def write_binary_covariates(prefix, pheno):
+    rows = [line.split() for line in pheno.read_text(encoding="utf-8").splitlines()]
+    covar = prefix.with_suffix(".binary.covar")
+    qcovar = prefix.with_suffix(".binary.qcovar")
+    covar.write_text(
+        "".join(
+            f"{fid}\t{iid}\t{'A' if binary == '0' else 'B'}\n"
+            for fid, iid, _, binary in rows
+        ),
+        encoding="utf-8",
+    )
+    qcovar.write_text(
+        "".join(f"{fid}\t{iid}\t{binary}\n" for fid, iid, _, binary in rows),
+        encoding="utf-8",
+    )
+    return covar, qcovar
+
+
+def run_mlma_loco(gcta, work_dir, name, prefix, pheno, covariate_flag, covariate, marker_count, threads):
+    output = run_gcta(
+        gcta,
+        work_dir,
+        name,
+        [
+            "--bfile", prefix,
+            "--mlma-loco",
+            "--pheno", pheno,
+            covariate_flag, covariate,
+            "--reml-priors", 0.5,
+            "--reml-maxit", 100,
+        ],
+        threads=threads,
+    )
+    log = output.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Genotype data for 128 individuals and 2049 SNPs to be included" in log
+    assert log.count("Log-likelihood ratio converged.") == 3
+    rows = read_table(output.with_suffix(".loco.mlma"))
+    assert len(rows) == marker_count + 1
+    assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in range(marker_count)]
+    return output
+
+
 def run_family_workflow(gcta, work_dir, scenario, threads):
     markers, chromosomes = family_markers()
     prefix = Path(work_dir) / "input" / "family"
@@ -66,26 +108,32 @@ def run_family_workflow(gcta, work_dir, scenario, threads):
         assert "Performing fastGWA linear regression analysis..." in log
         return {f"{scenario}.fastGWA": output.with_suffix(".fastGWA")}
     if scenario == "mlma_loco":
-        output = run_gcta(
+        covar, binary_qcovar = write_binary_covariates(prefix, pheno)
+        output = run_mlma_loco(
+            gcta, work_dir, "loco", prefix, pheno, "--qcovar", qcovar, len(markers), threads
+        )
+        covar_output = run_mlma_loco(
+            gcta, work_dir, "loco_covar", prefix, pheno, "--covar", covar, len(markers), threads
+        )
+        covar_log = covar_output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "1 discrete variable(s) included as covariate(s)." in covar_log
+        binary_qcovar_output = run_mlma_loco(
             gcta,
             work_dir,
-            "loco",
-            [
-                "--bfile", prefix,
-                "--mlma-loco",
-                "--pheno", pheno,
-                "--qcovar", qcovar,
-                "--reml-priors", 0.5,
-                "--reml-maxit", 100,
-            ],
-            threads=threads,
+            "loco_qcovar",
+            prefix,
+            pheno,
+            "--qcovar",
+            binary_qcovar,
+            len(markers),
+            threads,
         )
-        log = output.with_suffix(".log").read_text(encoding="utf-8")
-        assert "Genotype data for 128 individuals and 2049 SNPs to be included" in log
-        assert log.count("Log-likelihood ratio converged.") == 3
-        rows = read_table(output.with_suffix(".loco.mlma"))
-        assert len(rows) == len(markers) + 1
-        assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in range(len(markers))]
+        binary_qcovar_log = binary_qcovar_output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "1 quantitative variable(s) included as covariate(s)." in binary_qcovar_log
+        assert (
+            covar_output.with_suffix(".loco.mlma").read_bytes()
+            == binary_qcovar_output.with_suffix(".loco.mlma").read_bytes()
+        )
         return {"mlma_loco.loco.mlma": output.with_suffix(".loco.mlma")}
 
     sparse = run_gcta(
@@ -270,6 +318,14 @@ def compare_outputs(actual, baseline, scenario):
             assert_tables_close(actual_path, baseline_path)
 
 
+def assert_mlma_loco_covar_parity(work_dir):
+    single = Path(work_dir) / "single" / "loco_covar.loco.mlma"
+    multi = Path(work_dir) / "multi" / "loco_covar.loco.mlma"
+    assert single.read_bytes() == multi.read_bytes(), (
+        f"MLMA LOCO discrete-covariate output differs between 1 and 4 threads: {single}, {multi}"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA official workflow regression tests")
     parser.add_argument("--gcta", required=True)
@@ -287,6 +343,8 @@ def main():
         for name, path in single.items():
             (baseline / name).write_bytes(path.read_bytes())
     multi = run_workflow(args.gcta, args.data, Path(args.work) / "multi", args.scenario, 4)
+    if args.scenario == "mlma_loco":
+        assert_mlma_loco_covar_parity(args.work)
     compare_outputs(single, baseline, args.scenario)
     compare_outputs(multi, baseline, args.scenario)
     print(f"Passed workflow regression scenario: {args.scenario}")
