@@ -405,7 +405,7 @@ bool Covar::setCovarMapping(bool is_rcovar, vector<vector<string>> *map_order){
     }else{
         err_string = "can't specify inconsistent or single covariate labels.";
     }
-    if(sample_id.size() == 0 || covar.size() == 0){
+    if(sample_id.size() == 0 || (is_rcovar ? rcovar.size() : covar.size()) == 0){
         return false;
     }
     if(map_order){
