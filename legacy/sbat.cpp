@@ -16,58 +16,6 @@
 
 #include "data/SnpSet.h"
 
-void gcta::sbat_read_snpAssoc(string snpAssoc_file, vector<string> &snp_name, vector<int> &snp_chr, vector<int> &snp_bp, vector<double> &snp_pval)
-{
-    ifstream in_snpAssoc(snpAssoc_file.c_str());
-    if (!in_snpAssoc) LOGGER.e(0, "cannot open the file [" + snpAssoc_file + "] to read.");
-    LOGGER << "\nReading SNP association results from [" + snpAssoc_file + "]." << endl;
-    string str_buf;
-    vector<string> vs_buf;
-    map<string, int>::iterator iter;
-    map<string, int> assoc_snp_map;
-    int line = 0;
-    while (getline(in_snpAssoc, str_buf)) {
-        if (StrFunc::split_string(str_buf, vs_buf, " \t") != 2) LOGGER.e(0, "in line \"" + str_buf + "\".");
-        iter = _snp_name_map.find(vs_buf[0]);
-        if (iter == _snp_name_map.end()) continue;
-        if(assoc_snp_map.find(vs_buf[0]) != assoc_snp_map.end()) continue;
-        else assoc_snp_map.insert(pair<string, int>(vs_buf[0], line));
-        snp_name.push_back(vs_buf[0]);
-        snp_pval.push_back(atof(vs_buf[1].c_str()));
-        line++;
-    }
-    in_snpAssoc.close();
-    snp_name.erase(unique(snp_name.begin(), snp_name.end()), snp_name.end());
-    LOGGER << "Association p-values of " << snp_name.size() << " SNPs have been included." << endl;
-
-    update_id_map_kp(snp_name, _snp_name_map, _include);
-    vector<string> snp_name_buf(snp_name);
-    vector<double> snp_pval_buf(snp_pval);
-    snp_name.clear();
-    snp_pval.clear();
-    snp_name.resize(_include.size());
-    snp_pval.resize(_include.size());
-    int i = 0;
-    map<string, int> snp_name_buf_map;
-    for (i = 0; i < snp_name_buf.size(); i++) snp_name_buf_map.insert(pair<string,int>(snp_name_buf[i], i));
-    #pragma omp parallel for
-    for (i = 0; i < _include.size(); i++) {
-        map<string, int>::iterator iter = snp_name_buf_map.find(_snp_name[_include[i]]);
-        snp_name[i] = snp_name_buf[iter->second];
-        snp_pval[i] = snp_pval_buf[iter->second];
-    }
-    snp_chr.resize(_include.size());
-    snp_bp.resize(_include.size());
-    #pragma omp parallel for
-    for (i = 0; i < _include.size(); i++) {
-        snp_chr[i] = _chr[_include[i]];
-        snp_bp[i] = _bp[_include[i]];
-    }
-    if (_include.size() < 1) LOGGER.e(0, "no SNP is included in the analysis.");
-    else if (_chr[_include[0]] < 1) LOGGER.e(0, "chromosome information is missing.");
-    else if (_bp[_include[0]] < 1) LOGGER.e(0, "bp information is missing.");
-}
-
 void gcta::sbat_read_geneAnno(string gAnno_file, vector<string> &gene_name, vector<int> &gene_chr, vector<int> &gene_bp1, vector<int> &gene_bp2) {
     ifstream in_gAnno(gAnno_file.c_str());
     if (!in_gAnno) LOGGER.e(0, "cannot open the file [" + gAnno_file + "] to read.");
@@ -93,7 +41,6 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
     // vector<string> snp_name;
     // vector<int> snp_chr, snp_bp;
     // vector<double> snp_pval;
-    // sbat_read_snpAssoc(sAssoc_file, snp_name, snp_chr, snp_bp, snp_pval);
     // vector<double> snp_chisq(snp_pval.size());
     // for (i = 0; i < snp_pval.size(); i++) snp_chisq[i] = StatFunc::qchisq(snp_pval[i], 1);
 
