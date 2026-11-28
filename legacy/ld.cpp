@@ -167,18 +167,6 @@ void gcta::calcu_mean_rsq_multiSet(string snpset_filenames_file, int wind_size, 
     LDMultiScore::write<eigenVector::Scalar>(input, wind_size, rsq_cutoff, dominance_flag, set_flag, _snp_name, _mu, _out);
 }
 
-void gcta::calcu_ld_blk_multiSet(vector<int> &brk_pnt, vector<int> &brk_pnt3, vector< vector<bool> > &set_flag, vector<eigenVector> &mean_rsq, vector<eigenVector> &snp_num, vector<eigenVector> &max_rsq, bool second, double rsq_cutoff, bool dominance_flag)
-{
-    LDScore::MatrixReader reader = [this](vector<int> &indices, bool dominance) {
-        MatrixXf genotypes;
-        if(dominance) make_XMat_d_subset(genotypes, indices, true);
-        else make_XMat_subset(genotypes, indices, true);
-        return genotypes;
-    };
-    LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
-    LDMultiScore::accumulate(input, brk_pnt, brk_pnt3, set_flag, mean_rsq, snp_num, max_rsq, second, rsq_cutoff, dominance_flag);
-}
-
 void gcta::ld_seg(string i_ld_file, int seg_size, int wind_size, double rsq_cutoff, bool dominance_flag)
 {
     int i = 0, j = 0, m = 0;
@@ -271,52 +259,5 @@ void gcta::calcu_max_ld_rsq(int wind_size, double rsq_cutoff, bool dominance_fla
     };
     LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
     LDMax::write<eigenVector::Scalar>(input, wind_size, rsq_cutoff, dominance_flag, _snp_name, _mu, _out);
-}
-
-void gcta::get_ld_blk_pnt_max_limit(vector<int> &brk_pnt1, vector<int> &brk_pnt2, vector<int> &brk_pnt3, int wind_bp, int wind_snp)
-{
-    LDScore::MatrixReader reader = [this](vector<int> &indices, bool dominance) {
-        MatrixXf genotypes;
-        if(dominance) make_XMat_d_subset(genotypes, indices, true);
-        else make_XMat_subset(genotypes, indices, true);
-        return genotypes;
-    };
-    LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
-    LDMax::Partitions partitions = LDMax::partition(input, wind_bp, wind_snp);
-    brk_pnt1 = std::move(partitions.primary);
-    brk_pnt2 = std::move(partitions.secondary);
-    brk_pnt3 = std::move(partitions.limits);
-}
-
-void gcta::calcu_max_ld_rsq_blk(eigenVector &multi_rsq, eigenVector &multi_rsq_adj, eigenVector &max_rsq, vector<int> &max_pos, vector<int> &brk_pnt, double rsq_cutoff, bool dominance_flag)
-{
-    LDScore::MatrixReader reader = [this](vector<int> &indices, bool dominance) {
-        MatrixXf genotypes;
-        if(dominance) make_XMat_d_subset(genotypes, indices, true);
-        else make_XMat_subset(genotypes, indices, true);
-        return genotypes;
-    };
-    LDScore::Input input{_include, _chr, _bp, static_cast<int>(_keep.size()), _ldscore_adj, reader};
-    LDMax::accumulate(input, brk_pnt, multi_rsq, multi_rsq_adj, max_rsq, max_pos, rsq_cutoff, dominance_flag);
-}
-
-bool gcta::bending_eigenval_Xf(VectorXf &eval)
-{
-    int j = 0;
-    double eval_m = eval.mean();
-    if (eval.minCoeff() > 0.0) return false;
-    double S = 0.0, P = 0.0;
-    for (j = 0; j < eval.size(); j++) {
-        if (eval[j] >= 0) continue;
-        S += eval[j];
-        P = -eval[j];
-    }
-    double W = S * S * 100.0 + 1;
-    for (j = 0; j < eval.size(); j++) {
-        if (eval[j] >= 0) continue;
-        eval[j] = P * (S - eval[j])*(S - eval[j]) / W;
-    }
-    eval *= eval_m / eval.mean();
-    return true;
 }
 
