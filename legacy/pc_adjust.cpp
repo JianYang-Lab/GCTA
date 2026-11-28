@@ -1,5 +1,7 @@
 #include "gcta.h"
 
+#include "analysis/PCAdjust.h"
+
 #include "infra/Logger.h"
 
 #include <iterator>
@@ -184,44 +186,6 @@ vector<string> update_snp_freq(vector<string> meta_snp_name, vector<int> meta_sn
             LOGGER.e(0, "there are too many SNPs without allele frequencies. Please check the GWAS summary data.");
     }
     return(afsnps);
-}
-
-double init_pc_meta(vector<int> snp_remain, eigenVector snp_freq, eigenVector snp_b, eigenVector snp_se, eigenVector &snp_n_o, double vp_trait) {
-    
-    int i = 0, m1 = snp_remain.size(), m2 = snp_n_o.size();
-
-    snp_n_o.resize(m2); snp_n_o.setZero(m2);
-    // Update sample size per SNP
-    for( i = 0; i < m1; i ++) {
-        double vf = 2*snp_freq(snp_remain[i])*(1-snp_freq(snp_remain[i]));
-        snp_n_o(snp_remain[i]) = (vp_trait - vf*snp_b(snp_remain[i])*snp_b(snp_remain[i]))/(vf*snp_se(snp_remain[i])*snp_se(snp_remain[i])) + 1.0;
-    }
-
-    // Estimate total sample size
-    eigenVector snp_n_sort(snp_n_o);
-    std::stable_sort(snp_n_sort.data(), snp_n_sort.data()+m2);
-    double n_o = CommFunc::quantile(snp_n_sort, 0.50);
-
-    return n_o;
-}
-
-double est_bxy_pc(vector<int> snp_remain, eigenVector bzy, eigenVector bzy_freq, eigenVector &bzx, eigenVector bzx_freq, eigenVector bzx_n, double n_o, int ttl_mk_num, double eigen_value)
-{
-    int i = 0, m = snp_remain.size();
-    double bxy = 0.0;
-    eigenVector bzy_v;
-
-    for(i=0; i<m; i++) {
-        // Standardise SNP effects
-        double vf1 = 2*bzx_freq(snp_remain[i])*(1-bzx_freq(snp_remain[i]));
-        double vf2 = 2*bzy_freq(snp_remain[i])*(1-bzy_freq(snp_remain[i]));
-        double b1 = sqrt(vf1)*bzx(snp_remain[i]), b2 = sqrt(vf2)*bzy(snp_remain[i]);
-        bxy += b1*b2*bzx_n(snp_remain[i]);
-        bzx(snp_remain[i]) = b1;
-    }
-    bxy *= n_o/((double)ttl_mk_num*eigen_value);
-
-    return bxy;
 }
 
 void restrict_snp_effect(map<string,int> meta_snp_name_map, vector<string> snp_name, vector<int> snp_remain, 
@@ -479,7 +443,7 @@ void gcta::pc_adjust(string pcadjust_list_file, string pc_file, double freq_thre
     eigenVector n_o(npheno);
     for(i=0; i<npheno; i++) {
        eigenVector snp_n = _meta_snp_n_o.col(i);
-       n_o(i) = init_pc_meta(_meta_remain_snp, _meta_snp_freq.col(i), _meta_snp_b.col(i), _meta_snp_se.col(i), snp_n, _meta_vp_trait(i));
+       n_o(i) = PCAdjust::estimateSampleSize(_meta_remain_snp, _meta_snp_freq.col(i), _meta_snp_b.col(i), _meta_snp_se.col(i), snp_n, _meta_vp_trait(i));
        _meta_snp_n_o.col(i) = snp_n;
     }
     
@@ -487,7 +451,7 @@ void gcta::pc_adjust(string pcadjust_list_file, string pc_file, double freq_thre
     eigenVector bxy_hat(npheno-1);
     for(i=1; i<npheno; i++) {
         eigenVector bzx_tmp = _meta_snp_b.col(i);
-        bxy_hat(i-1) = est_bxy_pc(_meta_remain_snp, _meta_snp_b.col(0), _meta_snp_freq.col(0), bzx_tmp, _meta_snp_freq.col(i), _meta_snp_n_o.col(i), n_o(i), _ttl_mk_num, _eigen_value[i-1]);
+        bxy_hat(i-1) = PCAdjust::estimatePcEffect(_meta_remain_snp, _meta_snp_b.col(0), _meta_snp_freq.col(0), bzx_tmp, _meta_snp_freq.col(i), _meta_snp_n_o.col(i), n_o(i), _ttl_mk_num, _eigen_value[i-1]);
         _meta_snp_b.col(i) = bzx_tmp;
         LOGGER << "PC" << i << ", bxy = " << bxy_hat(i-1) << endl;
     }
