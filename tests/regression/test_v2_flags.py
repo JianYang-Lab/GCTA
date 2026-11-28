@@ -112,6 +112,23 @@ def write_manual_grm(prefix, ids, matrix, counts=None):
     Path(f"{prefix}.grm.N.bin").write_bytes(struct.pack(f"<{len(values)}f", *count_values))
 
 
+def keyed_lower_triangle(ids, matrix):
+    """Map unordered sample-ID pairs to the lower-triangle values of a GRM."""
+    return {
+        tuple(sorted((ids[row], ids[column]))): matrix[row][column]
+        for row in range(len(ids))
+        for column in range(row + 1)
+    }
+
+
+def ordered_lower_triangle(values, ids):
+    return [
+        values[tuple(sorted((ids[row], ids[column])))]
+        for row in range(len(ids))
+        for column in range(row + 1)
+    ]
+
+
 def read_ids(path):
     return [int(line.split()[1][1:]) for line in Path(path).read_text(encoding="utf-8").splitlines()]
 
@@ -496,6 +513,58 @@ def run_grm_merge(gcta, work, threads):
     assert_floats_close(read_floats(Path(f"{outputs[0]}.grm.bin")), expected_first, outputs[0])
     assert_floats_close(read_floats(Path(f"{outputs[1]}.grm.bin")), expected_second, outputs[1])
 
+    permuted_ids = [3, 1, 2]
+    permuted_values = {
+        (1, 1): 1.0,
+        (1, 2): 0.21,
+        (1, 3): 0.22,
+        (2, 2): 1.0,
+        (2, 3): 0.23,
+        (3, 3): 1.0,
+    }
+    permuted_matrix = [
+        [permuted_values[tuple(sorted((permuted_ids[row], permuted_ids[column])))]
+         for column in range(len(permuted_ids))]
+        for row in range(len(permuted_ids))
+    ]
+    permuted_prefix = work / "input" / "permuted"
+    write_manual_grm(permuted_prefix, permuted_ids, permuted_matrix)
+    permuted_list = work / "permuted.txt"
+    permuted_list.write_text(
+        f"{first_prefix}\n{second_prefix}\n{permuted_prefix}\n", encoding="utf-8"
+    )
+    merged = run_gcta(
+        gcta, work, "unified_permuted", ["--mgrm", permuted_list, "--unify-grm"], threads=threads
+    )
+    assert_v2(merged, "Writing unified GRM in binary format")
+    merged_outputs = [
+        Path(f"{work}first_unified_permuted"),
+        Path(f"{work}second_unified_permuted"),
+        Path(f"{work}permuted_unified_permuted"),
+    ]
+    permuted_indices = [permuted_ids.index(index) for index in common]
+    # unify_grm reads the transposed element when a lower-triangle column maps
+    # to a later input row than the current output row.
+    assert any(
+        permuted_indices[column] > permuted_indices[row]
+        for row in range(len(common))
+        for column in range(row)
+    ), "Fixture does not exercise the cross-triangle GRM read"
+    for output, values in zip(
+        merged_outputs,
+        (
+            keyed_lower_triangle(first_ids, first),
+            keyed_lower_triangle(second_ids, second),
+            permuted_values,
+        ),
+    ):
+        assert read_ids(Path(f"{output}.grm.id")) == common
+        assert_floats_close(
+            read_floats(Path(f"{output}.grm.bin")),
+            ordered_lower_triangle(values, common),
+            output,
+        )
+
     for mode, flag, selected, expected_ids in (
         ("keep", "--keep", [1, 2, 4], [1, 2]),
         ("remove", "--remove", [2, 9], [1, 3]),
@@ -543,7 +612,7 @@ def run_grm_merge(gcta, work, threads):
             expected_values.append((base_matrix[row][column] * 20.0 - subtract_matrix[row][column] * 10.0) / 10.0)
     assert_floats_close(read_floats(Path(f"{result}.grm.bin")), expected_values, result)
     assert read_floats(Path(f"{result}.grm.N.bin")) == [10.0] * 6
-    return outputs[0], result
+    return outputs[0], result, *merged_outputs
 
 
 def run_ld(gcta, work, threads):
@@ -1071,6 +1140,9 @@ def compare_thread_outputs(scenario, single, multi):
     elif scenario == "grm_merge":
         assert Path(f"{single[0]}.grm.bin").read_bytes() == Path(f"{multi[0]}.grm.bin").read_bytes()
         assert_grm_equal(single[1], multi[1])
+        for first, second in zip(single[2:], multi[2:]):
+            assert Path(f"{first}.grm.bin").read_bytes() == Path(f"{second}.grm.bin").read_bytes()
+            assert Path(f"{first}.grm.id").read_bytes() == Path(f"{second}.grm.id").read_bytes()
     elif scenario in ("filters", "ld", "partitions"):
         if isinstance(single, (tuple, list)):
             for first, second in zip(single, multi):
