@@ -82,6 +82,35 @@ int main(){
         return fail("legacy string splitting cleared fields for empty input");
     }
 
+    if(first_legacy_string("alpha/beta", '/') != "alpha" ||
+       first_legacy_string("alpha/beta/gamma", '/') != "alpha" ||
+       first_legacy_string("/beta", '/') != "" ||
+       first_legacy_string("alpha//beta", '/') != "alpha" ||
+       first_legacy_string("alpha/", '/') != "alpha" ||
+       first_legacy_string("alpha", '/') != "" ||
+       !first_legacy_string("", '/').empty()){
+        return fail("legacy first-string extraction failed");
+    }
+    if(last_legacy_string("alpha/beta", '/') != "beta" ||
+       last_legacy_string("alpha/beta/gamma", '/') != "gamma" ||
+       last_legacy_string("/beta", '/') != "beta" ||
+       last_legacy_string("alpha//beta", '/') != "beta" ||
+       !last_legacy_string("alpha/", '/').empty() ||
+       last_legacy_string("alpha", '/') != "" ||
+       !last_legacy_string("", '/').empty()){
+        return fail("legacy last-string extraction failed");
+    }
+    if(legacy_sub_string(" alpha,beta;;gamma\t delta \n", 0) != "alpha" ||
+       legacy_sub_string(" alpha,beta;;gamma\t delta \n", 1) != "beta" ||
+       legacy_sub_string(" alpha,beta;;gamma\t delta \n", 2) != "gamma" ||
+       legacy_sub_string(" alpha,beta;;gamma\t delta \n", 3) != "delta"){
+        return fail("legacy substring positions failed");
+    }
+    if(legacy_sub_string("alpha.beta:gamma delta", 0) != "alpha.beta:gamma" ||
+       legacy_sub_string("alpha.beta:gamma delta", 1) != "delta"){
+        return fail("legacy substring default tokenization failed");
+    }
+
     std::string case_text = "MiXeD-Text 42!?";
     uppercase_legacy(case_text);
     if(case_text != "MIXED-TEXT 42!?") return fail("legacy uppercase conversion failed");

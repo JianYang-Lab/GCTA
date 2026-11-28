@@ -78,6 +78,25 @@ inline int split_legacy_string(const std::string &str, std::vector<std::string> 
     return fields.size();
 }
 
+// Inline so libraries that do not link utils can still slice legacy fields.
+inline std::string first_legacy_string(const std::string &str, const char separator) {
+    int pos = str.find(separator);
+    if(pos != -1) return std::string(str.begin(), str.begin() + pos);
+    return std::string("");
+}
+
+inline std::string last_legacy_string(const std::string &str, const char separator) {
+    int pos = str.find_last_of(separator);
+    if(pos != -1) return std::string(str.begin() + pos + 1, str.end());
+    return std::string("");
+}
+
+inline std::string legacy_sub_string(const std::string &rst, int pos) {
+    std::vector<std::string> vs_buf;
+    split_legacy_string(rst, vs_buf);
+    return vs_buf[pos];
+}
+
 // Inline so libraries that do not link utils can still map legacy id lists.
 inline void match_legacy_ids(const std::vector<std::string> &first,
                              const std::vector<std::string> &second,

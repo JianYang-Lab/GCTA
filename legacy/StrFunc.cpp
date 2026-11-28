@@ -22,16 +22,12 @@ int StrFunc::split_string(const string &str, vector<string> &vec_str, string sep
 
 string StrFunc::first_string(const string &str, const char separator)
 {
-	int pos=str.find(separator);
-	if(pos!=-1) return string(str.begin(), str.begin()+pos);
-	return string("");
+	return first_legacy_string(str, separator);
 }
 
 string StrFunc::last_string(const string &str, const char separator)
 {
-	int pos=str.find_last_of(separator);
-	if(pos!=-1) return string(str.begin()+pos+1, str.end());
-	return string("");
+	return last_legacy_string(str, separator);
 }
 
 void StrFunc::to_upper(string &str)
@@ -46,9 +42,7 @@ void StrFunc::to_lower(string &str)
 
 string StrFunc::get_sub_str(const string & rst, int pos)
 {
-	vector<string> vs_buf;
-	StrFunc::split_string(rst, vs_buf);
-	return vs_buf[pos];
+	return legacy_sub_string(rst, pos);
 }
 
 bool StrFunc::StrEqual(const string &StrA, const string &StrB, bool NoCaseSens)
