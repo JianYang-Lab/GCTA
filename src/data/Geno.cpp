@@ -898,7 +898,7 @@ void Geno::getGenoDouble_bed(uintptr_t *buf, int idx, GenoBufItem* gbuf){
                     if(isEffRev){
                         double temp = aa0;
                         aa0 = aa2;
-                        aa2 = aa0;
+                        aa2 = temp;
                     }
 
                     a0 = (aa0 - center_value) * rdev;

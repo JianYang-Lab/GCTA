@@ -183,6 +183,24 @@ def run_components(gcta, work, threads):
         assert row[3:5] == ["G", "A"]
         assert math.isclose(float(row[5]), expected_frequency, rel_tol=2e-5, abs_tol=1e-6)
 
+    flipped_grm = run_gcta(
+        gcta,
+        work,
+        "grm_updated",
+        [
+            "--bfile", prefix,
+            "--update-ref-allele", references,
+            "--make-grm",
+        ],
+        threads=threads,
+    )
+    assert_v2(flipped_grm, "The GRM computation is completed.")
+    assert_option_listed(flipped_grm, "--update-ref-allele")
+    assert f"{len(markers)} reference alleles are updated." in log_text(flipped_grm)
+    assert_floats_close(read_floats(Path(f"{flipped_grm}.grm.bin")), expected, flipped_grm)
+    assert read_floats(Path(f"{flipped_grm}.grm.N.bin")) == counts
+    assert_grm_equal(grm, flipped_grm)
+
     frequencies = work / "frequencies.txt"
     supplied = [0.2 + 0.01 * (index % 7) for index in range(len(markers))]
     frequencies.write_text(
@@ -210,7 +228,7 @@ def run_components(gcta, work, threads):
     )
     assert_v2(test_covar, "Computing allele frequencies")
     assert "no covariate data is available for --test-covar" in console_text(test_covar)
-    return grm, updated.with_suffix(".frq"), supplied_output.with_suffix(".frq")
+    return grm, flipped_grm, updated.with_suffix(".frq"), supplied_output.with_suffix(".frq")
 
 
 def run_filters(gcta, work, threads):
