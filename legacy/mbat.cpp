@@ -76,15 +76,6 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
         betaSe[i] = _beta_se[i];
     }
 
-    map<int, string> chr_begin_snp, chr_end_snp;
-    chr_begin_snp.insert(pair<int, string>(_chr[_include[0]], _snp_name[_include[0]]  ));
-    for (i = 1; i < snp_num; i++) {
-        if (_chr[_include[i]] != _chr[ _include[i - 1]]) {
-            chr_begin_snp.insert(pair<int, string>(_chr[_include[i]], _snp_name[_include[i]] ));
-            chr_end_snp.insert(pair<int, string>(_chr[_include[i-1]], _snp_name[_include[i -1]] ));
-        }
-    }
-    chr_end_snp.insert(pair<int, string>(_chr[_include[snp_num -1]], _snp_name[_include[snp_num - 1]]));
     //Step 1.2  Read gene file
     sbat_read_geneAnno(mbat_gAnno_file, gene_name, gene_chr, gene_bp1, gene_bp2);
 
@@ -96,46 +87,16 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
     vector<int> gene_mapped_idx;
     int gene_num = gene_name.size();
     vector<string> gene2snp_1(gene_num), gene2snp_2(gene_num);
-    vector<locus_bp>::iterator iter;
-    map<int, string>::iterator chr_iter;
-    vector<locus_bp> snp_vec;
-    for (i = 0; i < snp_num; i++){
-        snp_vec.push_back(locus_bp(_snp_name[_include[i]], _chr[_include[i]], _bp[_include[i]]));
-    }
-    #pragma omp parallel for private(iter, chr_iter)
-    for (i = 0; i < gene_num; i++) {
-        // find lowest snp_name in the gene
-        iter = find_if(snp_vec.begin(), snp_vec.end(), locus_bp(gene_name[i], gene_chr[i], gene_bp1[i] - mbat_wind));
-        if (iter != snp_vec.end()) gene2snp_1[i] = iter->locus_name;
-        else gene2snp_1[i] = "NA";
-    }
-    #pragma omp parallel for private(iter, chr_iter)
-    for (i = 0; i < gene_num; i++) {
-        if (gene2snp_1[i] == "NA") {
-            gene2snp_2[i] = "NA";
-            continue;
-        }
-        iter = find_if(snp_vec.begin(), snp_vec.end(), locus_bp(gene_name[i], gene_chr[i], gene_bp2[i] + mbat_wind));
-        if (iter != snp_vec.end()){
-            if (iter->bp ==  gene_bp2[i] + mbat_wind){
-                gene2snp_2[i] = iter->locus_name;
-            }else {
-                if(iter!=snp_vec.begin()){
-                    iter--;
-                    gene2snp_2[i] = iter->locus_name;
-                }
-                else gene2snp_2[i] = "NA";
-            }
-        }
-        else {
-            chr_iter = chr_end_snp.find(gene_chr[i]);
-            if (chr_iter == chr_end_snp.end()) gene2snp_2[i] = "NA";
-            else gene2snp_2[i] = chr_iter->second;
-        }
-    }
+    vector<SBAT::Locus> snps(snp_num);
+    for (i = 0; i < snp_num; i++) snps[i] = {_snp_name[_include[i]], _chr[_include[i]], _bp[_include[i]]};
+    vector<SBAT::GeneRegion> genes(gene_num);
+    for (i = 0; i < gene_num; i++) genes[i] = {gene_chr[i], gene_bp1[i], gene_bp2[i]};
+    const vector<SBAT::GeneMapping> mappings = SBAT::mapGenes(snps, genes, mbat_wind);
     int mapped = 0;
     for (i = 0; i < gene_num; i++) {
-        if (gene2snp_1[i] != "NA" && gene2snp_2[i] != "NA") 
+        gene2snp_1[i] = mappings[i].start;
+        gene2snp_2[i] = mappings[i].end;
+        if (mappings[i].start != "NA" && mappings[i].end != "NA")
         {
             mapped++;
             gene_mapped_idx.push_back(i);
