@@ -47,6 +47,37 @@ uint64_t getFileByteSize(FILE * file);
 void keep_id_map(const std::vector<std::string> &idList, std::map<std::string, int> &idMap, std::vector<int> &keep);
 void remove_id_map(const std::vector<std::string> &idList, std::map<std::string, int> &idMap, std::vector<int> &keep);
 
+// Inline so libraries that do not link utils can still parse legacy token lists.
+inline int split_legacy_string(const std::string &str, std::vector<std::string> &fields,
+                               std::string separator = " ,\t;\n") {
+    if(str.empty()) return 0;
+    fields.clear();
+
+    bool look = false;
+    std::string strBuf;
+    std::string symbolPool = "`1234567890-=~!@#$%^&*()_+qwertyuiop[]\\asdfghjkl;'zxcvbnm,./QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>? \t\n";
+    std::string::size_type pos;
+
+    for(int i = 0; i < separator.size(); i++) {
+        pos = symbolPool.find(separator[i]);
+        if(pos != std::string::npos) symbolPool.erase(symbolPool.begin() + pos);
+    }
+
+    for(int i = 0; i < str.size(); i++) {
+        if(symbolPool.find(str[i]) != std::string::npos) {
+            if(!look) look = true;
+            strBuf += str[i];
+        } else if(look) {
+            look = false;
+            fields.push_back(strBuf);
+            strBuf.clear();
+        }
+    }
+    if(look) fields.push_back(strBuf);
+
+    return fields.size();
+}
+
 template <typename T>
 bool hasVectorDuplicate(const std::vector<T> &v){
     std::vector<T> t = v;

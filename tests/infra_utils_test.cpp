@@ -56,6 +56,32 @@ int main(){
     if(findElementVector(primary, std::string("c"), found) != 2 || !found) return fail("existing element search failed");
     if(findElementVector(primary, std::string("missing"), found) != -1 || found) return fail("missing element search failed");
 
+    std::vector<std::string> fields{"stale"};
+    if(split_legacy_string("  alpha,beta;;gamma\t delta \n", fields) != 4 ||
+       fields != std::vector<std::string>({"alpha", "beta", "gamma", "delta"})){
+        return fail("legacy string splitting failed");
+    }
+    if(split_legacy_string("one::two|three", fields, ":|") != 3 ||
+       fields != std::vector<std::string>({"one", "two", "three"})){
+        return fail("legacy string splitting with custom separators failed");
+    }
+    if(split_legacy_string("alpha beta:gamma delta", fields, ":") != 2 ||
+       fields != std::vector<std::string>({"alpha beta", "gamma delta"})){
+        return fail("legacy string splitting replaced the default separators");
+    }
+    if(split_legacy_string("alpha\vbeta\rgamma", fields) != 3 ||
+       fields != std::vector<std::string>({"alpha", "beta", "gamma"})){
+        return fail("legacy string splitting mishandled non-pool bytes");
+    }
+    fields.clear();
+    if(split_legacy_string(" ,;\t", fields) != 0 || !fields.empty()){
+        return fail("legacy string splitting accepted separator-only input");
+    }
+    fields = {"stale"};
+    if(split_legacy_string("", fields) != 0 || fields != std::vector<std::string>({"stale"})){
+        return fail("legacy string splitting cleared fields for empty input");
+    }
+
     std::map<std::string, int> id_map{{"a", 30}, {"b", 40}, {"c", 10}, {"d", 20}};
     std::vector<int> keep{9};
     keep_id_map({"a", "c"}, id_map, keep);

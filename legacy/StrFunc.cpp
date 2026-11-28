@@ -11,41 +11,13 @@
 #include "StrFunc.h"
 
 #include "infra/Logger.h"
+#include "infra/utils.hpp"
 
 #include <cctype>
 
 int StrFunc::split_string(const string &str, vector<string> &vec_str, string separator)
 {
-	if(str.empty()) return 0;
-	vec_str.clear();
-
-	int i=0;
-	bool look=false;
-	string str_buf;
-	string symbol_pool="`1234567890-=~!@#$%^&*()_+qwertyuiop[]\\asdfghjkl;'zxcvbnm,./QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>? \t\n";
-	string::size_type pos;
-
-	for(i=0; i<separator.size(); i++){
-		pos=symbol_pool.find(separator[i]);
-		if( pos!=string::npos ) symbol_pool.erase(symbol_pool.begin()+pos);
-	}
-
-	for(i=0; i<str.size(); i++){
-		if( symbol_pool.find(str[i])!=string::npos ){
-			if(!look) look=true;
-			str_buf += str[i];
-		}
-		else{
-			if(look){
-				look=false;
-				vec_str.push_back(str_buf);
-				str_buf.erase(str_buf.begin(), str_buf.end());
-			}
-		}
-	}
-	if(look) vec_str.push_back(str_buf);
-
-	return vec_str.size();
+	return split_legacy_string(str, vec_str, separator);
 }
 
 string StrFunc::first_string(const string &str, const char separator)
