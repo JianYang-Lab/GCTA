@@ -19,6 +19,7 @@
 #include "analysis/REMLInitialization.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLOptimizer.h"
+#include "analysis/REMLPrediction.h"
 #include "analysis/REMLSummary.h"
 #include "analysis/SNPBLUP.h"
 
@@ -702,13 +703,10 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
     double lgL = reml_iteration(Vi_X, Xt_Vi_X_i, Hi, Py, varcmp, reml_priors_var_flag | reml_priors_flag, no_constrain);
     eigenMatrix u;
     if (pred_rand_eff) {
-        u.resize(_n, _r_indx.size());
-        for (i = 0; i < _r_indx.size(); i++) {
-            if (_bivar_reml || _within_family)(u.col(i)) = (((_Asp[_r_indx[i]]) * Py) * varcmp[i]);
-            else (u.col(i)) = (((_A[_r_indx[i]]) * Py) * varcmp[i]);
-        }
+        if (_bivar_reml || _within_family) u = REMLPrediction::randomEffects(_Asp, _r_indx, Py, varcmp);
+        else u = REMLPrediction::randomEffects(_A, _r_indx, Py, varcmp);
     }
-    if (est_fix_eff) _b = Xt_Vi_X_i * (Vi_X.transpose() * _y);
+    if (est_fix_eff) _b = REMLPrediction::fixedEffects(Xt_Vi_X_i, Vi_X, _y);
     
     // calculate Hsq and SE
     double Vp = 0.0, Vp2 = 0.0, VarVp = 0.0, VarVp2 = 0.0, Vp_f = 0.0, VarVp_f = 0.0;
@@ -908,43 +906,12 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
         calcu_Vi(_Vi, varcmp, logdet, iter);
         calcu_P(_Vi, Vi_X, Xt_Vi_X_i, _P);
 
-        eigenMatrix xt_vi_x_i_xtvi = Xt_Vi_X_i * Vi_X.transpose();
-        // same above
-        //eigenMatrix xt_vi_x_i_xtvi = Xt_Vi_X_i * (_X.transpose() * _Vi);
-        _b = xt_vi_x_i_xtvi * _y; 
-        eigenMatrix Xproj = _X * xt_vi_x_i_xtvi;
-        eigenVector diag_Xproj = Xproj.diagonal();
-        eigenVector y_fix_eff = Xproj * _y;
-
-        // For test BLUP
-        //eigenVector yFeResid = _y - y_fix_eff;
-        //eigenMatrix H = varcmp[0] * _A[_r_indx[0]] * _Vi;
-        //eigenVector gBlup = H * yFeResid;
-
-        eigenVector y_fix_eff_loo = (y_fix_eff - diag_Xproj.cwiseProduct(_y)).array() / (1.0 - diag_Xproj.array()).array();
-        eigenVector y_tilde = _y - y_fix_eff_loo;
-        eigenVector y_tilde_centered = y_tilde.array() - y_tilde.mean();
-        eigenVector bBlup_base = (_Vi * y_tilde_centered);
-
+        const REMLPrediction::CrossValidatedBlup<eigenMatrix::Scalar> prediction =
+            REMLPrediction::crossValidatedBLUP(_A, _r_indx, _Vi, Vi_X, Xt_Vi_X_i, _X, _y, varcmp);
+        _b = prediction.fixedEffects;
+        const eigenMatrix &bBlups = prediction.bBlups;
+        const eigenMatrix &cvBlups = prediction.cvBlups;
         int col_num = _r_indx.size();
-        eigenMatrix bBlups(bBlup_base.size(),  col_num);
-        eigenMatrix cvBlups(bBlup_base.size(), col_num);
-
-        // use the raw formula to calculate cvBLUP
-        //eigenVector gBlupFeLoo = H * y_tilde_centered;
-        //eigenVector cvBlups1 = (gBlupFeLoo.array() - H.diagonal().array() * y_tilde_centered.array()) / (1.0 - H.diagonal().array());
-        
-
-        for(int i = 0; i < col_num; i++){
-            bBlups.col(i) = bBlup_base * varcmp[i];
-            eigenVector gBlup_fix_eff_loo = _A[_r_indx[i]] * bBlups.col(i);
-            int _y_size = _y.size();
-            eigenVector diag_H(_y_size);
-            for(int j = 0; j < _y_size; j++){
-                diag_H[j] = (_A[_r_indx[i]].col(j).array() * _Vi.col(j).array()).sum() * varcmp[i];
-            }
-            cvBlups.col(i) = (gBlup_fix_eff_loo.array() - diag_H.array() * y_tilde_centered.array()).array() / (1.0 - diag_H.array()).array();
-        }
 
         // output the effects
         for(int i = 0; i < _keep.size(); i++){
