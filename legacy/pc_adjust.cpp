@@ -152,31 +152,6 @@ vector<string> update_snp_freq(vector<string> meta_snp_name, vector<int> meta_sn
     return(afsnps);
 }
 
-double calcu_ztz_product_b(map<string,int> meta_snp_name_map, vector<string> snp_name, vector<int> snp_remain, 
-                           eigenVector snp_delta, eigenVector ztz_vec, double ztz_target, 
-                           int snp_target, int snp_wind_start, int snp_wind_end, vector<int> snp_chr, vector<int> snp_bp, 
-                           vector<double> lambda, int wind_size, double nsnps, int ncovar) {
-    int i = 0, j = 0, snp_test_start = -1, snp_test_end = -1;
-
-    // Start SNP
-    for(i=snp_wind_start; i<=snp_wind_end; i++) {
-        if(abs(snp_bp[snp_remain[snp_target]] - snp_bp[snp_remain[i]]) >= wind_size) continue;
-        snp_test_start = i; break;
-    }
-    // End SNP
-    for(i=snp_wind_end; i>=snp_wind_start; i--) {
-        if(abs(snp_bp[snp_remain[snp_target]] - snp_bp[snp_remain[i]]) >= wind_size) continue;
-        snp_test_end = i; break;
-    }
-    
-    int nsnp_test = snp_test_end - snp_test_start + 1;
-    eigenVector ztz_tmp = ztz_vec.segment(snp_test_start, nsnp_test), delta = snp_delta.segment(snp_test_start, nsnp_test);
-    double d_buf = ztz_tmp.dot(delta);
-    d_buf /= (ztz_target*(double)nsnps);
-
-    return d_buf;
-}
-
 void gcta::adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size) {
     PCAdjust::Input input{_include, _chr, _bp, _meta_snp_b, _meta_snp_n_o, _eigen_value,
                           static_cast<int>(_keep.size()), wind_size};
