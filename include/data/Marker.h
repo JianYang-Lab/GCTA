@@ -106,7 +106,6 @@ private:
 
     void read_bim(string bim_file);
     void read_mbim(string bim_file);
-    void read_bgen(string bgen_file);
     void read_mbgen(string mbgen_file);
 
     void read_pvar(string pvar_file);
