@@ -810,6 +810,54 @@ bool testPrecision() {
 }
 
 template<typename Scalar>
+bool testJointZeroBNiDiagonal() {
+    COJO::Vector<Scalar> beta(1), betaSe(1), D_N(1), Nd(1), MSX(1), MSX_B(1);
+    beta << Scalar(1.0);
+    betaSe << Scalar(1.0);
+    D_N << Scalar(1.0);
+    Nd << Scalar(100.0);
+    MSX << Scalar(1.0);
+    MSX_B << Scalar(1.0);
+    COJO::Sparse<Scalar> B_N(1, 1);
+    B_N.insert(0, 0) = Scalar(1.0);
+    B_N.finalize();
+    // A zero B_N_i diagonal drives the joint standard error below the guard
+    // threshold, so the effect and SE are reset to zero and the p-value stays
+    // at the exact one from its initialization instead of becoming NaN.
+    const COJO::Sparse<Scalar> B_N_i(1, 1);
+    const COJO::Sparse<Scalar> B_i = identity<Scalar>(1);
+    const COJO::Sparse<Scalar> Z = zMatrix<Scalar>(false);
+    const COJO::Sparse<Scalar> Z_N = zMatrix<Scalar>(true);
+    int initializeBCount = 0;
+    int initializeZCount = 0;
+    const COJO::Initialize initializeB = [&](const std::vector<int> &) {
+        initializeBCount++;
+        return true;
+    };
+    const COJO::Initialize initializeZ = [&](const std::vector<int> &) {
+        initializeZCount++;
+        return true;
+    };
+    double variance = 1.0;
+    const COJO::Input<Scalar> input{
+        beta, betaSe, D_N, Nd, MSX, MSX_B, B_N, B_N_i, B_i, Z_N, Z,
+        variance, 100.0, 0.9, 0.0, false, initializeB, initializeZ,
+    };
+
+    COJO::Vector<Scalar> effects, standardErrors, pvalues;
+    COJO::joint(input, {0}, effects, standardErrors, pvalues);
+    return check(initializeBCount == 0 && initializeZCount == 0,
+                 "COJO zero B_N inverse diagonal initialized B or Z") &&
+        check(variance == 1.0, "COJO zero B_N inverse diagonal changed residual variance") &&
+        check(effects.size() == 1 && effects[0] == Scalar(0.0),
+              "COJO zero B_N inverse diagonal effect differs") &&
+        check(standardErrors.size() == 1 && standardErrors[0] == Scalar(0.0),
+              "COJO zero B_N inverse diagonal SE differs") &&
+        check(pvalues.size() == 1 && pvalues[0] == Scalar(1.0),
+              "COJO zero B_N inverse diagonal p-value differs");
+}
+
+template<typename Scalar>
 bool testSelectEntry() {
     const double cutoff = 0.05;
     {
@@ -1449,6 +1497,7 @@ int main() {
         testSummaryMoments<float>() && testSummaryMoments<double>() &&
         testWriteLd<float>() && testWriteLd<double>() &&
         testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
+        testJointZeroBNiDiagonal<float>() && testJointZeroBNiDiagonal<double>() &&
         testSelectEntry<float>() && testSelectEntry<double>() &&
         testSelectBackward<float>() && testSelectBackward<double>() &&
         testSelectStepwise<float>() && testSelectStepwise<double>() &&
