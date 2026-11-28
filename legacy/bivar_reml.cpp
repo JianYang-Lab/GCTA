@@ -12,6 +12,7 @@
 
 #include "gcta.h"
 
+#include "analysis/BivariateREML.h"
 #include "analysis/REMLBending.h"
 
 void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, int mphen2, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, double prevalence2, bool no_constrain, bool ignore_Ce, vector<double> &fixed_rg_val, bool bivar_no_constrain) {
@@ -332,50 +333,7 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
 }
 
 bool gcta::calcu_Vi_bivar(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter) {
-    int k=0;
-    double d_buf = 0.0;
-    logdet = 0.0;
-    string errmsg = "\nthe V (variance-covariance) matrix is not invertible.";
-
-    Vi = eigenMatrix::Zero(_n, _n);
-   // LOGGER << "calcu_Vi_bivar" << endl;
-    //for (int i = 0; i < _r_indx.size(); i++) Vi += (_Asp[_r_indx[i]]) * prev_varcmp[i];
-    
-    for(int i = 0; i < _r_indx.size(); i++){ 
-        double cur_varcmp = prev_varcmp[i];
-        #pragma omp parallel for
-        for(int k = 0; k < _Asp[_r_indx[i]].outerSize(); ++k){
-            for(eigenSparseMat::InnerIterator it(_Asp[_r_indx[i]], k); it; ++it){
-                Vi(it.row(),it.col()) += it.value() * cur_varcmp;
-            }
-        }
-    }
-
-    //LOGGER << " calcu_Vi_bivar finished" << endl;
-
-    if (_V_inv_mtd == 0) {
-        if (!comput_inverse_logdet_LDLT_mkl(Vi, logdet)) {
-            //LOGGER<<"Note: the variance-covaraince matrix V is non-positive definite. Switching to Cholesky to LU decomposition approach."<<endl;
-            _V_inv_mtd = 1;
-        }
-    }
-    if (_V_inv_mtd == 1) {
-        if (!comput_inverse_logdet_LU_mkl(Vi, logdet)) LOGGER.e(0, "the variance-covariance matrix V is not invertible.");
-    }
-    //LOGGER << "Chop decomposition finished" << endl;
-    return true;
-
-    /*    if(!comput_inverse_logdet_LDLT_mkl(Vi, logdet)){
-            if(_reml_have_bend_A) LOGGER.e(0, errmsg);
-            LOGGER<<"Warning: the variance-covaraince matrix V is negative-definite."<<endl;
-            bend_A();
-            _reml_have_bend_A=true;
-            iter=-1;
-            LOGGER<<"Restarting iterations ..."<<endl;
-            return false;
-        }
-     */
-
+    return BivariateREML::invertV(_Asp, _r_indx, _n, prev_varcmp, Vi, logdet, _V_inv_mtd);
 }
 
 void gcta::constrain_rg(eigenVector &varcmp) {
