@@ -177,6 +177,51 @@ SBAT::SetResult SBAT::evaluateSet(const std::vector<int> &indices, const std::ve
     return result;
 }
 
+std::vector<SBAT::GeneMapping> SBAT::mapGenes(const std::vector<Locus> &snps,
+                                              const std::vector<GeneRegion> &genes, int window) {
+    std::map<int, std::string> chrEnd;
+    for(int i = 1; i < static_cast<int>(snps.size()); i++) {
+        if(snps[i].chromosome != snps[i - 1].chromosome) {
+            chrEnd.insert({snps[i - 1].chromosome, snps[i - 1].name});
+        }
+    }
+    chrEnd.insert({snps.back().chromosome, snps.back().name});
+
+    std::vector<GeneMapping> mappings(genes.size());
+    std::vector<Locus>::const_iterator iter;
+    std::map<int, std::string>::const_iterator chrIter;
+    #pragma omp parallel for private(iter, chrIter)
+    for(int i = 0; i < static_cast<int>(genes.size()); i++) {
+        iter = std::find_if(snps.begin(), snps.end(), [&genes, i, window](const Locus &snp) {
+            return snp.chromosome == genes[i].chromosome && snp.position >= genes[i].start - window;
+        });
+        if(iter != snps.end()) mappings[i].start = iter->name;
+        else mappings[i].start = "NA";
+    }
+    #pragma omp parallel for private(iter, chrIter)
+    for(int i = 0; i < static_cast<int>(genes.size()); i++) {
+        if(mappings[i].start == "NA") {
+            mappings[i].end = "NA";
+            continue;
+        }
+        iter = std::find_if(snps.begin(), snps.end(), [&genes, i, window](const Locus &snp) {
+            return snp.chromosome == genes[i].chromosome && snp.position >= genes[i].end + window;
+        });
+        if(iter != snps.end()) {
+            if(iter->position == genes[i].end + window) mappings[i].end = iter->name;
+            else if(iter != snps.begin()) {
+                iter--;
+                mappings[i].end = iter->name;
+            } else mappings[i].end = "NA";
+        } else {
+            chrIter = chrEnd.find(genes[i].chromosome);
+            if(chrIter == chrEnd.end()) mappings[i].end = "NA";
+            else mappings[i].end = chrIter->second;
+        }
+    }
+    return mappings;
+}
+
 std::vector<SBAT::Segment> SBAT::makeSegments(const std::vector<int> &include,
                                               const std::vector<int> &chromosomes,
                                               const std::vector<int> &positions, int segmentSize) {

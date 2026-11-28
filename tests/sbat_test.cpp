@@ -95,6 +95,60 @@ bool testWriteRetainedSubset() {
               "SBAT empty retained subset differs");
 }
 
+bool testGeneMappingBoundaries() {
+    const std::vector<SBAT::Locus> snps{
+        {"rs100", 1, 100}, {"rs200", 1, 200}, {"rs300", 1, 300}, {"rs400", 1, 400},
+    };
+    const std::vector<SBAT::GeneMapping> mappings = SBAT::mapGenes(snps, {
+        {1, 100, 200},
+        {1, 100, 250},
+        {1, 50, 50},
+        {1, 100, 500},
+        {2, 100, 200},
+        {1, 500, 100},
+    }, 0);
+    const std::vector<SBAT::GeneMapping> windowed = SBAT::mapGenes(snps, {{1, 90, 190}}, 10);
+    return check(mappings.size() == 6, "SBAT gene mapping output size differs") &&
+        check(mappings[0].start == "rs100" && mappings[0].end == "rs200",
+              "SBAT exact gene boundary matches differ") &&
+        check(mappings[1].start == "rs100" && mappings[1].end == "rs200",
+              "SBAT nonexact end did not select the previous SNP") &&
+        check(mappings[2].start == "rs100" && mappings[2].end == "NA",
+              "SBAT begin-iterator end mapping differs") &&
+        check(mappings[3].start == "rs100" && mappings[3].end == "rs400",
+              "SBAT chromosome-end fallback differs") &&
+        check(mappings[4].start == "NA" && mappings[4].end == "NA",
+              "SBAT missing-chromosome mapping differs") &&
+        check(mappings[5].start == "NA" && mappings[5].end == "NA",
+              "SBAT start-NA short circuit differs") &&
+        check(windowed.size() == 1 && windowed[0].start == "rs100" && windowed[0].end == "rs200",
+              "SBAT gene window arithmetic differs");
+}
+
+bool testGeneMappingChromosomeEnds() {
+    const std::vector<SBAT::Locus> snps{
+        {"chr1-first", 1, 100},
+        {"chr1-transition", 1, 200},
+        {"chr2-first", 2, 100},
+        {"chr1-later", 1, 300},
+        {"chr2-later", 2, 200},
+        {"chr3-last", 3, 100},
+    };
+    const std::vector<SBAT::GeneMapping> mappings = SBAT::mapGenes(snps, {
+        {2, 100, 500},
+        {1, 100, 500},
+        {3, 100, 500},
+        {2, 100, 150},
+    }, 0);
+    return check(mappings.size() == 4, "SBAT repeated-chromosome mapping output size differs") &&
+        check(mappings[0].start == "chr2-first" && mappings[0].end == "chr2-first" &&
+              mappings[1].start == "chr1-first" && mappings[1].end == "chr1-transition" &&
+              mappings[2].start == "chr3-last" && mappings[2].end == "chr3-last",
+              "SBAT output ordering or noncontiguous chromosome-end insertion differs") &&
+        check(mappings[3].start == "chr2-first" && mappings[3].end == "chr1-later",
+              "SBAT previous-SNP decrement gained a chromosome guard");
+}
+
 bool testSegments() {
     std::vector<int> include(12);
     std::vector<int> chromosomes(25, 0);
@@ -168,8 +222,8 @@ bool testSetPruning() {
 
 int main() {
     if(!testWriteFastBAT() || !testWriteGeneFastBAT() || !testWriteSegmentFastBAT() ||
-       !testWriteRetainedSubset() || !testSegments() || !testSetTopSNP() || !testSetSingleton() ||
-       !testSetPruning()) return 1;
+       !testWriteRetainedSubset() || !testGeneMappingBoundaries() || !testGeneMappingChromosomeEnds() ||
+       !testSegments() || !testSetTopSNP() || !testSetSingleton() || !testSetPruning()) return 1;
     Eigen::MatrixXf genotypes(4, 3);
     genotypes.col(0) << 1.0f, -1.0f, 1.0f, -1.0f;
     genotypes.col(1) = genotypes.col(0);

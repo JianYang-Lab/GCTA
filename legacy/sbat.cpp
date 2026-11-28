@@ -117,18 +117,6 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
         snp_chisq[i] = StatFunc::qchisq(_pval[i], 1);
     }
     
-    // get start and end of chr
-    // int snp_num = snp_name.size();
-    map<int, string> chr_begin_snp, chr_end_snp;
-    chr_begin_snp.insert(pair<int, string>(snp_chr[0], snp_name[0]));
-    for (i = 1; i < snp_num; i++) {
-        if (snp_chr[i] != snp_chr[i - 1]) {
-            chr_begin_snp.insert(pair<int, string>(snp_chr[i], snp_name[i]));
-            chr_end_snp.insert(pair<int, string>(snp_chr[i - 1], snp_name[i - 1]));
-        }
-    }
-    chr_end_snp.insert(pair<int, string>(snp_chr[snp_num - 1], snp_name[snp_num - 1]));
-    
     // read gene list
     vector<string> gene_name;
     vector<int> gene_chr, gene_bp1, gene_bp2;
@@ -137,43 +125,14 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
     // map genes to SNPs
     LOGGER << "Mapping the physical positions of genes to SNP data (gene boundaries: " << wind / 1000 << "Kb away from UTRs) ..." << endl;
     int gene_num = gene_name.size();
-    vector<string> gene2snp_1(gene_num), gene2snp_2(gene_num);
-    vector<locus_bp>::iterator iter;
-    map<int, string>::iterator chr_iter;
-    vector<locus_bp> snp_vec;
-    for (i = 0; i < snp_num; i++) snp_vec.push_back(locus_bp(snp_name[i], snp_chr[i], snp_bp[i]));
-    #pragma omp parallel for private(iter, chr_iter)
-    for (i = 0; i < gene_num; i++) {
-        iter = find_if(snp_vec.begin(), snp_vec.end(), locus_bp(gene_name[i], gene_chr[i], gene_bp1[i] - wind));
-        if (iter != snp_vec.end()) gene2snp_1[i] = iter->locus_name;
-        else gene2snp_1[i] = "NA";
-    }
-    #pragma omp parallel for private(iter, chr_iter)
-    for (i = 0; i < gene_num; i++) {
-        if (gene2snp_1[i] == "NA") {
-            gene2snp_2[i] = "NA";
-            continue;
-        }
-        iter = find_if(snp_vec.begin(), snp_vec.end(), locus_bp(gene_name[i], gene_chr[i], gene_bp2[i] + wind));
-        if (iter != snp_vec.end()){
-            if (iter->bp ==  gene_bp2[i] + wind) gene2snp_2[i] = iter->locus_name;
-            else {
-                if(iter!=snp_vec.begin()){
-                    iter--;
-                    gene2snp_2[i] = iter->locus_name;
-                }
-                else gene2snp_2[i] = "NA";
-            }
-        }
-        else {
-            chr_iter = chr_end_snp.find(gene_chr[i]);
-            if (chr_iter == chr_end_snp.end()) gene2snp_2[i] = "NA";
-            else gene2snp_2[i] = chr_iter->second;
-        }
-    }
+    vector<SBAT::Locus> snps(snp_num);
+    for (i = 0; i < snp_num; i++) snps[i] = {snp_name[i], snp_chr[i], snp_bp[i]};
+    vector<SBAT::GeneRegion> genes(gene_num);
+    for (i = 0; i < gene_num; i++) genes[i] = {gene_chr[i], gene_bp1[i], gene_bp2[i]};
+    const vector<SBAT::GeneMapping> mappings = SBAT::mapGenes(snps, genes, wind);
     int mapped = 0;
     for (i = 0; i < gene_num; i++) {
-        if (gene2snp_1[i] != "NA" && gene2snp_2[i] != "NA") mapped++;
+        if (mappings[i].start != "NA" && mappings[i].end != "NA") mapped++;
     }
     if (mapped < 1) LOGGER.e(0, "no gene can be mapped to the SNP data. Please check the input data regarding chromosome and bp.");
     else LOGGER << mapped << " genes have been mapped to SNP data." << endl;
@@ -193,8 +152,8 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
     if (sbat_write_snpset) rogoodsnp.open(rgoodsnpfile.c_str());
     for (i = 0; i < snp_name.size(); i++) snp_name_map.insert(pair<string,int>(snp_name[i], i));
     for (i = 0; i < gene_num; i++) {
-        iter1 = snp_name_map.find(gene2snp_1[i]);
-        iter2 = snp_name_map.find(gene2snp_2[i]);
+        iter1 = snp_name_map.find(mappings[i].start);
+        iter2 = snp_name_map.find(mappings[i].end);
         bool skip = false;
         if (iter1 == snp_name_map.end() || iter2 == snp_name_map.end() || iter1->second >= iter2->second) skip = true;
         snp_num_in_gene[i] = iter2->second - iter1->second + 1;
@@ -243,7 +202,7 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
     vector<SBAT::GeneRecord> records;
     for (i = 0; i < gene_num; i++) {
         records.push_back({gene_name[i], gene_chr[i], gene_bp1[i], gene_bp2[i], snp_num_in_gene[i],
-                           gene2snp_1[i], gene2snp_2[i], chisq_o[i], gene_pval[i], min_snp_pval[i],
+                           mappings[i].start, mappings[i].end, chisq_o[i], gene_pval[i], min_snp_pval[i],
                            min_snp_name[i]});
     }
     SBAT::writeGeneFastBAT(ofile, records);

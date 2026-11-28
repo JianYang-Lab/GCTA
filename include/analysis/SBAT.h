@@ -23,6 +23,23 @@ namespace SBAT {
         int end;
     };
 
+    struct Locus {
+        std::string name;
+        int chromosome;
+        int position;
+    };
+
+    struct GeneRegion {
+        int chromosome;
+        int start;
+        int end;
+    };
+
+    struct GeneMapping {
+        std::string start;
+        std::string end;
+    };
+
     struct FastBATResult {
         double chisq;
         double pvalue;
@@ -89,6 +106,8 @@ namespace SBAT {
     SetResult evaluateSet(const std::vector<int> &indices, const std::vector<std::string> &snpNames,
                           const std::vector<double> &snpPvalues, const std::vector<double> &snpChisq,
                           double cutoff, const std::function<Result(const std::vector<int> &)> &lambdaCalculator);
+    std::vector<GeneMapping> mapGenes(const std::vector<Locus> &snps, const std::vector<GeneRegion> &genes,
+                                      int window);
     std::vector<Segment> makeSegments(const std::vector<int> &include, const std::vector<int> &chromosomes,
                                       const std::vector<int> &positions, int segmentSize);
 }
