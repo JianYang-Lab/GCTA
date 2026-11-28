@@ -37,6 +37,10 @@ SOFT_MARKERS = [
     [(0, 128), (0, 127), (191, 0), (192, 0), (0, 229), (230, 0)],
     [(229, 0), (229, 26), (26, 229), (128, 127), (255, 0), None],
 ]
+# Puts the 8-bit cutoff (ceil(255 * 0.88) = 225) strictly between the fixture's
+# 220 and 229 probabilities, so four hard calls change and no probability sits
+# exactly on the cutoff.
+ALT_HARD_CALL_THRESHOLD = 0.88
 
 P3_MARKERS = [
     [0, 1, 2, 0, 1, 2, 1, 0],
@@ -147,9 +151,13 @@ def bgen_arguments(prefix):
     return ["--bgen", prefix.with_suffix(".bgen"), "--sample", prefix.with_suffix(".sample")]
 
 
-def expected_hardcalls(dosage_call):
+def hard_call_cutoff(hard_call_thresh):
+    return math.ceil(255 * hard_call_thresh)
+
+
+def expected_hardcalls(dosage_call, hard_call_thresh=0.9):
     expected = []
-    cutoff = math.ceil(255 * 0.9)
+    cutoff = hard_call_cutoff(hard_call_thresh)
     for marker in SOFT_MARKERS:
         calls = []
         for pair in marker:
@@ -173,6 +181,18 @@ def expected_hardcalls(dosage_call):
     return expected
 
 
+def assert_cutoff_unambiguous(hard_call_thresh):
+    cutoff = hard_call_cutoff(hard_call_thresh)
+    for marker in SOFT_MARKERS:
+        for pair in marker:
+            if pair is None:
+                continue
+            first, second = pair
+            probabilities = (first, second, 255 - first - second)
+            assert cutoff not in probabilities, (hard_call_thresh, pair)
+            assert sum(value >= cutoff for value in probabilities) <= 1, (hard_call_thresh, pair)
+
+
 def expected_bed(markers):
     sample_count = len(markers[0])
     codes = {2: 0, None: 1, 1: 2, 0: 3}
@@ -186,15 +206,20 @@ def expected_bed(markers):
     return bytes(result)
 
 
-def run_make_bed(gcta, work, dosage_call, threads):
+def run_make_bed(gcta, work, dosage_call, threads, hard_call_thresh=None):
     prefix = work / "input" / "soft"
     write_probability_bgen(prefix, SOFT_MARKERS)
     name = "dosage_call" if dosage_call else "hardcall"
     arguments = bgen_arguments(prefix) + ["--make-bed"]
+    if hard_call_thresh is not None:
+        assert not dosage_call, "--dosage-call takes precedence over --hard-call-thresh"
+        name = f"{name}_cutoff_{hard_call_cutoff(hard_call_thresh)}"
+        arguments.extend(["--hard-call-thresh", hard_call_thresh])
     if dosage_call:
         arguments.append("--dosage-call")
     output = run_gcta(gcta, work, name, arguments, threads=threads)
-    markers = expected_hardcalls(dosage_call)
+    threshold = 0.9 if hard_call_thresh is None else hard_call_thresh
+    markers = expected_hardcalls(dosage_call, threshold)
     assert output.with_suffix(".bed").read_bytes() == expected_bed(markers)
     assert output.with_suffix(".bim").read_text(encoding="utf-8") == "".join(
         f"1\trs{index}\t0\t{1000 + index}\tA\tG\n" for index in range(len(markers))
@@ -212,11 +237,39 @@ def check_make_bed(gcta, work):
             outputs[threads, dosage_call] = run_make_bed(
                 gcta, work / f"threads_{threads}", dosage_call, threads
             )
+        outputs[threads, "threshold"] = run_make_bed(
+            gcta, work / f"threads_{threads}", False, threads,
+            hard_call_thresh=ALT_HARD_CALL_THRESHOLD,
+        )
     for dosage_call in (False, True):
         for suffix in ("bed", "bim", "fam"):
             assert outputs[1, dosage_call].with_suffix(f".{suffix}").read_bytes() == outputs[
                 4, dosage_call
             ].with_suffix(f".{suffix}").read_bytes()
+    for suffix in ("bed", "bim", "fam"):
+        assert outputs[1, "threshold"].with_suffix(f".{suffix}").read_bytes() == outputs[
+            4, "threshold"
+        ].with_suffix(f".{suffix}").read_bytes()
+    assert_cutoff_unambiguous(ALT_HARD_CALL_THRESHOLD)
+    default_calls = expected_hardcalls(False)
+    threshold_calls = expected_hardcalls(False, ALT_HARD_CALL_THRESHOLD)
+    changed = [
+        (marker_index, sample, before, after)
+        for marker_index, (default_marker, threshold_marker) in enumerate(
+            zip(default_calls, threshold_calls)
+        )
+        for sample, (before, after) in enumerate(zip(default_marker, threshold_marker))
+        if before != after
+    ]
+    assert changed == [
+        (1, 4, None, 1),
+        (2, 0, None, 2),
+        (2, 1, None, 2),
+        (2, 2, None, 1),
+    ], f"unexpected hard-call changes at {ALT_HARD_CALL_THRESHOLD}: {changed}"
+    assert outputs[1, "threshold"].with_suffix(".bed").read_bytes() != outputs[1, False].with_suffix(
+        ".bed"
+    ).read_bytes()
     assert any(
         hardcall is None and dosage is not None
         for hardcall_marker, dosage_marker in zip(expected_hardcalls(False), expected_hardcalls(True))

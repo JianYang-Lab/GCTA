@@ -1827,10 +1827,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.bgen_dosage"
+        "cli.v2_flags.bgen_dosage",
+        "format.bgen_make_bed_dosage"
       ],
       "evidence": "independent_oracle",
-      "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
+      "details": "Explicit 0.88 threshold produces four independently predicted hard-call changes and exact BED/BIM/FAM bytes at 1 and 4 threads.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
