@@ -2,6 +2,7 @@
 
 #include "infra/Logger.h"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <map>
@@ -204,6 +205,31 @@ void Population::writeIbc(bool allEstimators, const IbcInput &input,
     }
     output.close();
     LOGGER << "Inbreeding coefficients have been saved in the file [" + outputFile + "]." << std::endl;
+}
+
+Population::SubpopulationMapping Population::mapSubpopulations(
+    const std::vector<std::string> &familyIds,
+    const std::vector<std::string> &individualIds,
+    const std::vector<int> &keep,
+    const std::vector<std::string> &ids,
+    const std::vector<std::vector<std::string>> &labelRows) {
+    std::map<std::string, int> samplePositions;
+    for(int i = 0; i < static_cast<int>(keep.size()); i++) {
+        samplePositions.insert(std::make_pair(
+            familyIds[keep[i]] + ":" + individualIds[keep[i]], i));
+    }
+
+    SubpopulationMapping mapping;
+    mapping.labels.resize(keep.size());
+    for(int i = 0; i < static_cast<int>(ids.size()); i++) {
+        const auto found = samplePositions.find(ids[i]);
+        if(found != samplePositions.end()) mapping.labels[found->second] = labelRows[i][0];
+    }
+
+    mapping.names = mapping.labels;
+    std::stable_sort(mapping.names.begin(), mapping.names.end());
+    mapping.names.erase(std::unique(mapping.names.begin(), mapping.names.end()), mapping.names.end());
+    return mapping;
 }
 
 void Population::writeFst(const FstInput &input, const std::string &outputPrefix) {

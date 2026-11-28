@@ -32,6 +32,11 @@ namespace Population {
         const std::vector<std::string> &individualIds;
     };
 
+    struct SubpopulationMapping {
+        std::vector<std::string> labels;
+        std::vector<std::string> names;
+    };
+
     struct FstInput {
         const std::vector<int> &include;
         const std::vector<int> &keep;
@@ -50,6 +55,11 @@ namespace Population {
     void writePaa(const std::string &ancestralAlleleFile, const PaaInput &input,
                   const std::string &outputPrefix);
     void writeIbc(bool allEstimators, const IbcInput &input, const std::string &outputPrefix);
+    SubpopulationMapping mapSubpopulations(const std::vector<std::string> &familyIds,
+                                           const std::vector<std::string> &individualIds,
+                                           const std::vector<int> &keep,
+                                           const std::vector<std::string> &ids,
+                                           const std::vector<std::vector<std::string>> &labelRows);
     void writeFst(const FstInput &input, const std::string &outputPrefix);
 }
 

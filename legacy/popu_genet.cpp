@@ -58,21 +58,10 @@ void gcta::read_subpopu(string filename, vector<string> &subpopu, vector<string>
     update_id_map_kp(ID, _id_map, _keep);
     LOGGER<<"Sub-population information for "<<_keep.size()<<" individuals matched to the genotype data."<<endl;
     
-    int i=0, j=0;
-    map<string, int> uni_id_map;
-    map<string, int>::iterator iter;
-    for(i=0; i<_keep.size(); i++) uni_id_map.insert(pair<string,int>(_fid[_keep[i]]+":"+_pid[_keep[i]], i));
-    subpopu.clear();
-    subpopu.resize(_keep.size());
-    for(i=0; i<ID.size(); i++){
-        iter=uni_id_map.find(ID[i]);
-        if(iter!=uni_id_map.end()) subpopu[iter->second]=subpopu_buf[i][0];
-    }
-    
-    subpopu_name.clear();
-    subpopu_name=subpopu;
-    stable_sort(subpopu_name.begin(), subpopu_name.end());
-    subpopu_name.erase(unique(subpopu_name.begin(), subpopu_name.end()), subpopu_name.end());
+    Population::SubpopulationMapping mapping =
+        Population::mapSubpopulations(_fid, _pid, _keep, ID, subpopu_buf);
+    subpopu = mapping.labels;
+    subpopu_name = mapping.names;
  }
 
  void gcta::std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std)
