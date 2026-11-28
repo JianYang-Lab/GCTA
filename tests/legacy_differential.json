@@ -434,6 +434,15 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "workflow.mlma",
+      "legacy_flags": ["--mlma"],
+      "script": "test_workflows.py",
+      "scenario": "mlma",
+      "invocation": "run_workflow invokes --mlma with in-memory GRM construction at 1 and 4 threads",
+      "outputs": ["single/mlma.mlma", "multi/mlma.mlma"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "workflow.mlma_loco",
       "legacy_flags": ["--mlma-loco"],
       "script": "test_workflows.py",
