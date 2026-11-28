@@ -16,6 +16,7 @@
 #include "analysis/HERegression.h"
 #include "analysis/REMLBending.h"
 #include "analysis/REMLInformation.h"
+#include "analysis/REMLInitialization.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLSummary.h"
 #include "analysis/REMLUpdates.h"
@@ -1023,54 +1024,18 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
 }
 
 void gcta::init_varcomp(vector<double> &reml_priors_var, vector<double> &reml_priors, eigenVector &varcmp) {
-    int i = 0, pos = 0;
-    double d_buf = 0.0;
-
-    varcmp = eigenVector::Zero(_r_indx.size());
+    REMLInitialization::Layout layout;
+    layout.componentCount = static_cast<int>(_r_indx.size());
     if (_bivar_reml) {
-        if (!reml_priors_var.empty()) {
-            for (i = 0; i < _r_indx.size(); i++) varcmp[i] = reml_priors_var[i];
-        } 
-        else if (!reml_priors.empty()) {
-            for (i = 0, d_buf = 0; i < _bivar_pos[0].size() - 1; i++) {
-                pos = _bivar_pos[0][i];
-                varcmp[pos] = reml_priors[pos] * _y_Ssq;
-                d_buf += reml_priors[pos];
-            }
-            if (d_buf > 1.0) LOGGER.e(0, "\n  --reml-priors. The sum of all prior values for trait 1 should not exceed 1.0.");
-            varcmp[_bivar_pos[0][_bivar_pos[0].size() - 1]] = (1.0 - d_buf) * _y_Ssq;
-            for (i = 0, d_buf = 0; i < _bivar_pos[1].size() - 1; i++) {
-                pos = _bivar_pos[1][i];
-                varcmp[pos] = reml_priors[pos] * _y_Ssq;
-                d_buf += reml_priors[pos];
-            }
-            if (d_buf > 1.0) LOGGER.e(0, "\n  --reml-priors. The sum of all prior values for trait 2 should not exceed 1.0.");
-            varcmp[_bivar_pos[1][_bivar_pos[1].size() - 1]] = (1.0 - d_buf) * _y2_Ssq;
-            for (i = 0; i < _bivar_pos[2].size(); i++) varcmp[_bivar_pos[2][i]] = reml_priors[_bivar_pos[2][i]] * sqrt(_y_Ssq * _y2_Ssq);
-        }
-        else {
-            for (i = 0; i < _bivar_pos[0].size(); i++) varcmp[_bivar_pos[0][i]] = _y_Ssq / _bivar_pos[0].size();
-            for (i = 0; i < _bivar_pos[1].size(); i++) varcmp[_bivar_pos[1][i]] = _y2_Ssq / _bivar_pos[1].size();
-            for (i = 0; i < _bivar_pos[2].size(); i++) varcmp[_bivar_pos[2][i]] = 0.5 * sqrt(varcmp[_bivar_pos[0][i]] * varcmp[_bivar_pos[1][i]]);
-        }
-
-        return;
+        layout.trait1 = _bivar_pos[0];
+        layout.trait2 = _bivar_pos[1];
+        layout.covariance = _bivar_pos[2];
+    } else {
+        layout.trait1.resize(_r_indx.size());
+        for (int i = 0; i < layout.componentCount; i++) layout.trait1[i] = i;
     }
-
-    if (!reml_priors_var.empty()) {
-        for (i = 0; i < _r_indx.size() - 1; i++) varcmp[i] = reml_priors_var[i];
-        if (reml_priors_var.size() < _r_indx.size()) varcmp[_r_indx.size() - 1] = _y_Ssq - varcmp.sum();
-        else varcmp[_r_indx.size() - 1] = reml_priors_var[_r_indx.size() - 1];
-    }
-    else if (!reml_priors.empty()) {
-        for (i = 0, d_buf = 0; i < _r_indx.size() - 1; i++) {
-            varcmp[i] = reml_priors[i] * _y_Ssq;
-            d_buf += reml_priors[i];
-        }
-        if (d_buf > 1.0) LOGGER.e(0, "\n  --reml-priors. The sum of all prior values should not exceed 1.0.");
-        varcmp[_r_indx.size() - 1] = (1.0 - d_buf) * _y_Ssq;
-    }
-    else varcmp.setConstant(_y_Ssq / (_r_indx.size()));
+    REMLInitialization::initialize(reml_priors_var, reml_priors, _y_Ssq, _y2_Ssq,
+                                   layout, varcmp);
 }
 
 double gcta::lgL_reduce_mdl(bool no_constrain) {
