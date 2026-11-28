@@ -389,8 +389,7 @@ void gcta::sbat(string sAssoc_file, string snpset_file, double sbat_ld_cutoff, b
 
 void gcta::sbat_seg(string sAssoc_file, int seg_size, double sbat_ld_cutoff, bool sbat_write_snpset,bool GC, double GC_val)
 {
-    int i = 0, j = 0;
-    int snp_count;
+    int i = 0;
 
     // read SNP association results
 
@@ -443,36 +442,26 @@ void gcta::sbat_seg(string sAssoc_file, int seg_size, double sbat_ld_cutoff, boo
             snp_num_in_set[i] = 0;
             continue;
         }
-        chisq_o[i] = 0; 
-        min_snp_pval[i]=2;
-        min_snp_name[i]="na";
-        for (j = 0; j < snp_indx.size(); j++) {
-            if (min_snp_pval[i] > snp_pval[snp_indx[j]]) {
-                min_snp_pval[i] = snp_pval[snp_indx[j]];
-                min_snp_name[i] = snp_name[snp_indx[j]];
-            }
-            chisq_o[i] += snp_chisq[snp_indx[j]];
-        }
-        if(snp_num_in_set[i] == 1) set_pval[i] = StatFunc::pchisq(chisq_o[i], 1.0);
-        else {
-            snp_count=snp_num_in_set[i];
-            VectorXd eigenval;
-            vector<int> sub_indx;
-            sbat_calcu_lambda(snp_indx, eigenval, snp_count, sbat_ld_cutoff, sub_indx);
-            vector<double> chisq_set;
-            for (j = 0; j < snp_indx.size(); j++) chisq_set.push_back(snp_chisq[snp_indx[j]]);
-            const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(
-                chisq_set, chisq_o[i], sbat_ld_cutoff, SBAT::Result{MatrixXf(), sub_indx, snp_count, eigenval});
-            chisq_o[i] = fastbat.chisq;
-            snp_num_in_set[i] = snp_count;
-            set_pval[i] = fastbat.pvalue;
+        const SBAT::SetResult result = SBAT::evaluateSet(
+            snp_indx, snp_name, snp_pval, snp_chisq, sbat_ld_cutoff,
+            [this, sbat_ld_cutoff](const vector<int> &indices) {
+                vector<int> lambda_indices(indices);
+                VectorXd eigenval;
+                int count = 0;
+                vector<int> subset;
+                sbat_calcu_lambda(lambda_indices, eigenval, count, sbat_ld_cutoff, subset);
+                return SBAT::Result{MatrixXf(), subset, count, eigenval};
+            });
+        chisq_o[i] = result.chisq;
+        snp_num_in_set[i] = result.count;
+        set_pval[i] = result.pvalue;
+        min_snp_pval[i] = result.topPvalue;
+        min_snp_name[i] = result.topName;
 
-           if (sbat_write_snpset) {
-                rogoodsnp << "SEG" << i << ":" << set_start_bp[i] << "-" << set_end_bp[i] << endl;
-                for (int k = 0; k < sub_indx.size(); k++) rogoodsnp << snp_name[snp_indx[sub_indx[k]]] << endl;
-                rogoodsnp << "END" << endl << endl;
-            }
-
+        if (sbat_write_snpset && result.multiSNP) {
+            rogoodsnp << "SEG" << i << ":" << set_start_bp[i] << "-" << set_end_bp[i] << endl;
+            for (int k = 0; k < result.subset.size(); k++) rogoodsnp << snp_name[snp_indx[result.subset[k]]] << endl;
+            rogoodsnp << "END" << endl << endl;
         }
 
         if((i + 1) % 100 == 0 || (i + 1) == set_num) LOGGER << i + 1 << " of " << set_num << " sets.\r";
