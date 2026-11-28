@@ -20,8 +20,3 @@ void gcta::detect_family()
     WithinFamilyREML::sparsify(_A, _Asp, _r_indx, _n);
     _A.clear();
 }
-
-bool gcta::calcu_Vi_within_family(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter)
-{
-    return WithinFamilyREML::invert(_r_indx, _Asp, _n, prev_varcmp, Vi, logdet);
-}

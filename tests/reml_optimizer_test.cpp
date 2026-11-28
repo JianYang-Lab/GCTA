@@ -673,6 +673,43 @@ BivariateFixture bivariateFixture() {
     return fixture;
 }
 
+// A within-family fixture with two relatedness components that carry
+// off-diagonal entries and an identity residual. Component indices are
+// non-contiguous so the sparse order is exercised independently of the
+// storage order.
+struct WithinFamilyFixture {
+    std::vector<Eigen::MatrixXd> components;
+    std::vector<int> indices;
+    std::vector<std::string> names;
+    Eigen::MatrixXd covariates;
+    Eigen::VectorXd phenotype;
+};
+
+WithinFamilyFixture withinFamilyFixture() {
+    WithinFamilyFixture fixture;
+    fixture.components.resize(5);
+    // Unused decoy at position 0.
+    fixture.components[0] = 0.5 * Eigen::MatrixXd::Identity(4, 4);
+    fixture.components[1] = (Eigen::MatrixXd(4, 4) <<
+        1.0, 0.2, 0.1, 0.0,
+        0.2, 1.1, 0.3, 0.1,
+        0.1, 0.3, 0.9, 0.2,
+        0.0, 0.1, 0.2, 1.2).finished();
+    // Unused decoy at position 2.
+    fixture.components[2] = 0.25 * Eigen::MatrixXd::Identity(4, 4);
+    fixture.components[3] = (Eigen::MatrixXd(4, 4) <<
+        1.3, 0.1, 0.0, 0.2,
+        0.1, 0.8, 0.2, 0.0,
+        0.0, 0.2, 1.4, 0.1,
+        0.2, 0.0, 0.1, 0.7).finished();
+    fixture.components[4] = Eigen::MatrixXd::Identity(4, 4);
+    fixture.indices = {1, 3, 4};
+    fixture.names = {"unused0", "V(G1)", "unused2", "V(G2)", "V(e)"};
+    fixture.covariates = Eigen::MatrixXd::Ones(4, 1);
+    fixture.phenotype = (Eigen::VectorXd(4) << 1.2, -0.4, 0.7, 2.1).finished();
+    return fixture;
+}
+
 template<typename Scalar>
 Sparse<Scalar> makeSparseComponent(const Eigen::MatrixXd &dense) {
     Sparse<Scalar> sparse(dense.rows(), dense.cols());
@@ -762,6 +799,67 @@ BivariateOracle buildBivariateOracle(const std::vector<Eigen::MatrixXd> &compone
     oracle.Py = oracle.projection * phenotype;
     oracle.logLikelihood = -0.5 * (std::log(std::fabs(XtViX.determinant()))
         + std::log(std::fabs(V.determinant()))
+        + (phenotype.transpose() * oracle.Py)(0, 0));
+
+    Eigen::MatrixXd APy(sampleCount, componentCount);
+    oracle.traces.resize(componentCount);
+    oracle.scores.resize(componentCount);
+    oracle.aiInformation.resize(componentCount, componentCount);
+    for(int i = 0; i < componentCount; i++) {
+        const Eigen::MatrixXd &component = components[componentIndices[i]];
+        APy.col(i) = component * oracle.Py;
+        oracle.traces(i) = (oracle.projection * component).trace();
+        oracle.scores(i) = (oracle.Py.transpose() * component * oracle.Py)(0, 0);
+    }
+    for(int i = 0; i < componentCount; i++) {
+        for(int j = 0; j < componentCount; j++) {
+            oracle.aiInformation(i, j) = 0.5
+                * (APy.col(i).transpose() * oracle.projection * APy.col(j))(0, 0);
+        }
+    }
+    return oracle;
+}
+
+// Independent dense restatement of the within-family driver state at one
+// variance vector. The within-family inverse is V^-1 times the last selected
+// component, which is the identity residual in the fixture.
+struct WithinFamilyOracle {
+    Eigen::MatrixXd inverseV;
+    Eigen::MatrixXd inverseVX;
+    Eigen::MatrixXd inverseXtVX;
+    Eigen::MatrixXd projection;
+    Eigen::VectorXd Py;
+    Eigen::MatrixXd aiInformation;
+    Eigen::VectorXd traces;
+    Eigen::VectorXd scores;
+    double logLikelihood = 0.0;
+};
+
+WithinFamilyOracle buildWithinFamilyOracle(
+        const std::vector<Eigen::MatrixXd> &components,
+        const std::vector<int> &componentIndices,
+        const Eigen::MatrixXd &covariates,
+        const Eigen::VectorXd &phenotype,
+        const Eigen::VectorXd &variance) {
+    const int sampleCount = static_cast<int>(phenotype.size());
+    const int componentCount = static_cast<int>(componentIndices.size());
+    WithinFamilyOracle oracle;
+
+    Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    for(int i = 0; i < componentCount; i++) {
+        V += variance[i] * components[componentIndices[i]];
+    }
+    const Eigen::MatrixXd inverse = V.inverse();
+    oracle.inverseV = inverse * components[componentIndices.back()];
+    const double logdetV = V.ldlt().vectorD().array().log().sum();
+    oracle.inverseVX = oracle.inverseV * covariates;
+    const Eigen::MatrixXd XtViX = covariates.transpose() * oracle.inverseVX;
+    const double logdetX = std::log(XtViX(0, 0));
+    oracle.inverseXtVX = XtViX.inverse();
+    oracle.projection = oracle.inverseV
+        - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
+    oracle.Py = oracle.projection * phenotype;
+    oracle.logLikelihood = -0.5 * (logdetX + logdetV
         + (phenotype.transpose() * oracle.Py)(0, 0));
 
     Eigen::MatrixXd APy(sampleCount, componentCount);
@@ -1209,6 +1307,147 @@ bool testBivariateNoConstraintKeepsCorrelation() {
                         "unconstrained EM log likelihood");
 }
 
+// Literal legacy constrain_varcmp for the univariate branch, which is also the
+// within-family path.
+template<typename Scalar>
+Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainUnivariateOracle(
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1> values, double phenotypicVariance) {
+    const double floorValue = phenotypicVariance * 1e-6;
+    double delta = 0.0;
+    int count = 0;
+    std::vector<int> constrained(values.size(), 0);
+    for(int i = 0; i < values.size(); i++) {
+        if(values[i] < static_cast<Scalar>(0.0)) {
+            delta += floorValue - static_cast<double>(values[i]);
+            values[i] = static_cast<Scalar>(floorValue);
+            constrained[i] = 1;
+            count++;
+        }
+    }
+    delta /= (values.size() - count);
+    for(int i = 0; i < values.size(); i++) {
+        if(constrained[i] < 1 && static_cast<double>(values[i]) > delta) {
+            values[i] -= static_cast<Scalar>(delta);
+        }
+    }
+    return values;
+}
+
+template<typename Scalar>
+bool testWithinFamilyFixedVarianceDriver() {
+    const WithinFamilyFixture fixture = withinFamilyFixture();
+    const Eigen::VectorXd initial = (Eigen::VectorXd(3) << 0.55, 0.35, 0.8).finished();
+    const WithinFamilyOracle oracle = buildWithinFamilyOracle(
+        fixture.components, fixture.indices, fixture.covariates,
+        fixture.phenotype, initial);
+    const double tolerance = driverTolerance<Scalar>();
+
+    std::vector<Sparse<Scalar>> components =
+        makeSparseComponents<Scalar>(fixture.components);
+    const REMLOptimizer::Matrix<Scalar> covariates =
+        fixture.covariates.template cast<Scalar>();
+    const REMLOptimizer::Vector<Scalar> phenotype =
+        fixture.phenotype.template cast<Scalar>();
+    REMLOptimizer::Vector<Scalar> variance = castVector<Scalar>(initial);
+    const REMLOptimizer::Vector<Scalar> initialVariance = variance;
+    // Within-family uses the univariate constraint and has no correlation
+    // constraint; noConstraint keeps this fixture free of both.
+    const REMLOptimizer::WithinFamilyInput<Scalar> input{
+        components, fixture.indices, covariates, phenotype, fixture.names, 0.5, true, true};
+
+    REMLOptimizer::UnivariateOptions options;
+    options.method = 0;
+    options.maxIterations = 1;
+    options.fixedVariance = true;
+    options.allowConstrainedRun = true;
+    options.inversion = REMLInversion::Policy{0, 0, 0.01};
+
+    REMLOptimizer::Matrix<Scalar> inverseV;
+    REMLOptimizer::Matrix<Scalar> projection;
+    REMLOptimizer::Matrix<Scalar> inverseVX;
+    REMLOptimizer::Matrix<Scalar> inverseXtVX;
+    REMLOptimizer::Matrix<Scalar> information;
+    REMLOptimizer::Vector<Scalar> Py;
+    const REMLOptimizer::UnivariateResult result = REMLOptimizer::runWithinFamily(
+        input, options, inverseV, projection, inverseVX, inverseXtVX, information,
+        Py, variance);
+
+    if(!expectExact(variance, initialVariance,
+                    "fixed within-family variance was not restored exactly")) {
+        return false;
+    }
+    if(!check(result.method == 0, "fixed within-family run changed the method")) {
+        return false;
+    }
+    if(!check(!result.informationNotInvertible,
+              "fixed within-family run flagged information failure")) return false;
+    if(!expectSparseClose(components, fixture.components, tolerance,
+                          "fixed within-family run changed the sparse components")) {
+        return false;
+    }
+    if(!expectClose(inverseV, oracle.inverseV, tolerance,
+                    "fixed within-family inverse V")) return false;
+    if(!expectClose(inverseVX, oracle.inverseVX, tolerance,
+                    "fixed within-family Vi_X")) return false;
+    if(!expectClose(inverseXtVX, oracle.inverseXtVX, tolerance,
+                    "fixed within-family Xt_Vi_X_i")) return false;
+    if(!expectClose(projection, oracle.projection, tolerance,
+                    "fixed within-family P")) return false;
+    if(!expectClose(Py, oracle.Py, tolerance, "fixed within-family Py")) return false;
+    if(!expectClose(information, oracle.aiInformation.inverse(), tolerance,
+                    "fixed within-family AI information")) return false;
+    if(!expectDouble(result.logLikelihood, oracle.logLikelihood, tolerance,
+                     "fixed within-family log likelihood")) return false;
+
+    // The within-family driver must use the univariate variance constraint and
+    // never a bivariate correlation constraint. A one-iteration AI run whose
+    // update drives the second component negative exercises that path; the
+    // fixture has no correlation layout at all.
+    const Eigen::VectorXd constraintInitial =
+        (Eigen::VectorXd(3) << 0.001, 0.001, 0.1).finished();
+    const WithinFamilyOracle constraintOracle = buildWithinFamilyOracle(
+        fixture.components, fixture.indices, fixture.covariates,
+        fixture.phenotype, constraintInitial);
+    const Eigen::VectorXd constraintScores =
+        -0.5 * (constraintOracle.traces - constraintOracle.scores);
+    const Eigen::VectorXd unconstrained = constraintInitial
+        + 0.316 * (constraintOracle.aiInformation.inverse() * constraintScores);
+    if(!check(unconstrained.minCoeff() < 0.0,
+              "within-family constraint fixture has no negative update")) {
+        return false;
+    }
+    const REMLOptimizer::Vector<Scalar> unconstrainedScalar =
+        castVector<Scalar>(unconstrained);
+    const REMLOptimizer::Vector<Scalar> constrained =
+        constrainUnivariateOracle(unconstrainedScalar, 0.5);
+    if(!check(static_cast<double>((unconstrainedScalar - constrained).norm()) > 1e-6,
+              "within-family constraint fixture cannot distinguish the constraint")) {
+        return false;
+    }
+
+    REMLOptimizer::Vector<Scalar> constrainedVariance =
+        castVector<Scalar>(constraintInitial);
+    const REMLOptimizer::WithinFamilyInput<Scalar> constrainedInput{
+        components, fixture.indices, covariates, phenotype, fixture.names, 0.5, true, false};
+    REMLOptimizer::UnivariateOptions constraintOptions;
+    constraintOptions.method = 0;
+    constraintOptions.maxIterations = 1;
+    constraintOptions.allowConstrainedRun = true;
+    constraintOptions.inversion = REMLInversion::Policy{0, 0, 0.01};
+    const REMLOptimizer::UnivariateResult constraintResult =
+        REMLOptimizer::runWithinFamily(
+            constrainedInput, constraintOptions, inverseV, projection, inverseVX,
+            inverseXtVX, information, Py, constrainedVariance);
+    if(!check(constraintResult.method == 0,
+              "within-family constrained run changed the method")) return false;
+    if(!expectClose(constrainedVariance, constrained, tolerance,
+                    "within-family univariate constraint")) return false;
+    if(!expectClose(Py, constraintOracle.Py, tolerance,
+                    "within-family constrained Py")) return false;
+    return expectDouble(constraintResult.logLikelihood, constraintOracle.logLikelihood,
+                        tolerance, "within-family constrained log likelihood");
+}
+
 template<typename Scalar>
 bool runAll() {
     return testConvergenceRelativeThreshold<Scalar>() &&
@@ -1220,7 +1459,8 @@ bool runAll() {
         testConvergedEmDriver<Scalar>() &&
         testBivariateFixedVarianceDriver<Scalar>() &&
         testBivariateFixedCorrelationDriver<Scalar>() &&
-        testBivariateNoConstraintKeepsCorrelation<Scalar>();
+        testBivariateNoConstraintKeepsCorrelation<Scalar>() &&
+        testWithinFamilyFixedVarianceDriver<Scalar>();
 }
 
 }

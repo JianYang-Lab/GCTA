@@ -3,6 +3,7 @@
 
 #include "analysis/BivariateREML.h"
 #include "analysis/REMLInversion.h"
+#include "analysis/WithinFamilyREML.h"
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
@@ -83,6 +84,20 @@ namespace REMLOptimizer {
         int &vInverseMethod;
     };
 
+    // Inputs of the within-family driver. components holds the sparse GRMs in
+    // the legacy _r_indx order; phenotypicVariance is _y_Ssq.
+    template<typename Scalar>
+    struct WithinFamilyInput {
+        const std::vector<WithinFamilyREML::Sparse<Scalar>> &components;
+        const std::vector<int> &componentIndices;
+        const Matrix<Scalar> &covariates;
+        const Vector<Scalar> &phenotype;
+        const std::vector<std::string> &variableNames;
+        double phenotypicVariance;
+        bool priorVariance;
+        bool noConstraint;
+    };
+
     struct UnivariateResult {
         double logLikelihood = -1e20;
         int method = 0;
@@ -119,6 +134,20 @@ namespace REMLOptimizer {
                                   Vector<Scalar> &Py,
                                   Vector<Scalar> &variance);
 
+    // Runs the same legacy iteration loop on the sparse within-family
+    // components. V is inverted by WithinFamilyREML and the univariate variance
+    // constraint is used; there is no correlation constraint.
+    template<typename Scalar>
+    UnivariateResult runWithinFamily(const WithinFamilyInput<Scalar> &input,
+                                     const UnivariateOptions &options,
+                                     Matrix<Scalar> &inverseV,
+                                     Matrix<Scalar> &projection,
+                                     Matrix<Scalar> &inverseVX,
+                                     Matrix<Scalar> &inverseXtVX,
+                                     Matrix<Scalar> &information,
+                                     Vector<Scalar> &Py,
+                                     Vector<Scalar> &variance);
+
     extern template bool hasConverged<float>(const Vector<float> &, const Vector<float> &,
         double);
     extern template bool hasConverged<double>(const Vector<double> &, const Vector<double> &,
@@ -137,6 +166,15 @@ namespace REMLOptimizer {
     extern template UnivariateResult runBivariate<double>(const BivariateInput<double> &,
         const UnivariateOptions &, Matrix<double> &, Matrix<double> &, Matrix<double> &,
         Matrix<double> &, Matrix<double> &, Vector<double> &, Vector<double> &);
+
+    extern template UnivariateResult runWithinFamily<float>(
+        const WithinFamilyInput<float> &, const UnivariateOptions &, Matrix<float> &,
+        Matrix<float> &, Matrix<float> &, Matrix<float> &, Matrix<float> &,
+        Vector<float> &, Vector<float> &);
+    extern template UnivariateResult runWithinFamily<double>(
+        const WithinFamilyInput<double> &, const UnivariateOptions &, Matrix<double> &,
+        Matrix<double> &, Matrix<double> &, Matrix<double> &, Matrix<double> &,
+        Vector<double> &, Vector<double> &);
 }
 
 #endif

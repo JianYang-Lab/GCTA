@@ -16,13 +16,10 @@
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
 #include "analysis/REMLBending.h"
-#include "analysis/REMLConstraints.h"
-#include "analysis/REMLInformation.h"
 #include "analysis/REMLInitialization.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLOptimizer.h"
 #include "analysis/REMLSummary.h"
-#include "analysis/REMLUpdates.h"
 #include "analysis/SNPBLUP.h"
 
 #include "infra/mem.hpp"
@@ -671,15 +668,6 @@ double gcta::transform_hsq_L(double P, double K, double hsq) {
     return (hsq * C);
 }
 
-int gcta::constrain_varcmp(eigenVector &varcmp) {
-    if (_bivar_reml) {
-        return REMLConstraints::constrainBivariate(varcmp, _bivar_pos[0], _bivar_pos[1],
-                                                   _y_Ssq);
-    }
-
-    return REMLConstraints::constrainUnivariate(varcmp, _y_Ssq);
-}
-
 void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vector<double> &reml_priors, vector<double> &reml_priors_var, double prevalence, double prevalence2, bool no_constrain, bool no_lrt, bool mlmassoc)
 {
     int i = 0, j = 0, k = 0;
@@ -1010,8 +998,19 @@ double gcta::lgL_reduce_mdl(bool no_constrain) {
 
 double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &Hi, eigenVector &Py, eigenVector &varcmp, bool prior_var_flag, bool no_constrain, bool reml_bivar_fix_rg)
 {
-    if (_bivar_reml && !_within_family) {
-        using Scalar = eigenMatrix::Scalar;
+    using Scalar = eigenMatrix::Scalar;
+    REMLOptimizer::UnivariateOptions options;
+    options.method = _reml_mtd;
+    options.maxIterations = _reml_max_iter;
+    options.fixedVariance = _reml_fixed_var;
+    options.forceConverge = _reml_force_converge;
+    options.noConverge = _reml_no_converge;
+    options.allowConstrainedRun = _reml_allow_constrain_run;
+    options.informationNotInvertible = _reml_AI_not_invertible;
+    options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
+
+    REMLOptimizer::UnivariateResult result;
+    if (_bivar_reml) {
         BivariateREML::CorrelationLayout layout;
         layout.trait1 = _bivar_pos[0];
         layout.trait2 = _bivar_pos[1];
@@ -1026,183 +1025,22 @@ double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatr
             _Asp, _r_indx, layout, _X, _y, _var_name, _y_Ssq, prior_var_flag,
             no_constrain, _ignore_Ce, _bivar_no_constrain, reml_bivar_fix_rg,
             original_layout, _fixed_rg_val, _Asp_prev, _V_inv_mtd};
-        REMLOptimizer::UnivariateOptions options;
-        options.method = _reml_mtd;
-        options.maxIterations = _reml_max_iter;
-        options.fixedVariance = _reml_fixed_var;
-        options.forceConverge = _reml_force_converge;
-        options.noConverge = _reml_no_converge;
-        options.allowConstrainedRun = _reml_allow_constrain_run;
-        options.informationNotInvertible = _reml_AI_not_invertible;
-        options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
-        const REMLOptimizer::UnivariateResult result = REMLOptimizer::runBivariate(
+        result = REMLOptimizer::runBivariate(
             input, options, _Vi, _P, Vi_X, Xt_Vi_X_i, Hi, Py, varcmp);
-        _reml_mtd = result.method;
-        _reml_AI_not_invertible = result.informationNotInvertible;
-        return result.logLikelihood;
-    }
-
-    if (!_bivar_reml && !_within_family && !reml_bivar_fix_rg) {
-        using Scalar = eigenMatrix::Scalar;
+    } else if (_within_family) {
+        const REMLOptimizer::WithinFamilyInput<Scalar> input{
+            _Asp, _r_indx, _X, _y, _var_name, _y_Ssq, prior_var_flag, no_constrain};
+        result = REMLOptimizer::runWithinFamily(
+            input, options, _Vi, _P, Vi_X, Xt_Vi_X_i, Hi, Py, varcmp);
+    } else {
         const REMLOptimizer::UnivariateInput<Scalar> input{
             _A, _r_indx, _X, _y, _var_name, _y_Ssq, prior_var_flag, no_constrain};
-        REMLOptimizer::UnivariateOptions options;
-        options.method = _reml_mtd;
-        options.maxIterations = _reml_max_iter;
-        options.fixedVariance = _reml_fixed_var;
-        options.forceConverge = _reml_force_converge;
-        options.noConverge = _reml_no_converge;
-        options.allowConstrainedRun = _reml_allow_constrain_run;
-        options.informationNotInvertible = _reml_AI_not_invertible;
-        options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
-        const REMLOptimizer::UnivariateResult result = REMLOptimizer::runUnivariate(
+        result = REMLOptimizer::runUnivariate(
             input, options, _Vi, _P, Vi_X, Xt_Vi_X_i, Hi, Py, varcmp);
-        _reml_mtd = result.method;
-        _reml_AI_not_invertible = result.informationNotInvertible;
-        return result.logLikelihood;
     }
-
-    /*if(reml_bivar_fix_rg){
-        if(no_constrain){
-            no_constrain=false;
-            LOGGER<<"Warning: --reml-no-constrain disabled. The genetic correlation is fixed so that all the variance components are constrained to be positive."<<endl;
-        }
-    }*/
-
-    //char *mtd_str[3] = {"AI-REML", "Fisher-scoring REML", "EM-REML"};
-    vector<string> mtd_str = {"AI-REML", "Fisher-scoring REML", "EM-REML"};
-    int i = 0, constrain_num = 0, iter = 0, reml_mtd_tmp = _reml_mtd;
-    double logdet = 0.0, logdet_Xt_Vi_X = 0.0, prev_lgL = -1e20, lgL = -1e20, dlogL = 1000.0;
-    eigenVector prev_prev_varcmp(varcmp), prev_varcmp(varcmp), varcomp_init(varcmp);
-    bool converged_flag = false;
-    for (iter = 0; iter < _reml_max_iter; iter++) {
-        if (reml_bivar_fix_rg) update_A(prev_varcmp);
-        if (iter == 0) {
-            prev_varcmp = varcomp_init;
-            if (prior_var_flag){
-                if(_reml_fixed_var) LOGGER << "Variance components are fixed at: " << varcmp.transpose() << endl;
-                else LOGGER << "Prior values of variance components: " << varcmp.transpose() << endl;
-            }
-            else {
-                _reml_mtd = 2;
-                LOGGER << "Calculating prior values of variance components by EM-REML ..." << endl;
-            }
-        }
-        if (iter == 1) {
-            _reml_mtd = reml_mtd_tmp;
-            LOGGER << "Running " << mtd_str[_reml_mtd] << " algorithm ..." << "\nIter.\tlogL\t";
-            for (i = 0; i < _r_indx.size(); i++) LOGGER << _var_name[_r_indx[i]] << "\t";
-            LOGGER << endl;
-        }
-        //LOGGER << "Iter " << iter << endl;
-        float time_vi = 0;
-        LOGGER.ts("DBGtime");
-        if (_bivar_reml) calcu_Vi_bivar(_Vi, prev_varcmp, logdet, iter); // Calculate Vi, bivariate analysis //very slow
-        else if (_within_family) calcu_Vi_within_family(_Vi, prev_varcmp, logdet, iter); // within-family REML
-        else {
-            if (!calcu_Vi(_Vi, prev_varcmp, logdet, iter)){ // Calculate Vi
-                LOGGER<<"Warning: V matrix is not positive-definite.\n";
-                varcmp = prev_prev_varcmp;
-                if(!calcu_Vi(_Vi, varcmp, logdet, iter)) LOGGER.e(0, "V matrix is not positive-definite.");
-                calcu_Hi(_P, Hi);
-                Hi = 2 * Hi;
-                break;
-            }
-        }
-        time_vi = LOGGER.tp("DBGtime");
-        //LOGGER << "calcu_vi_bivar returned" << endl;
-        float time_p = 0;
-        LOGGER.ts("DBGtime");
-        logdet_Xt_Vi_X = calcu_P(_Vi, Vi_X, Xt_Vi_X_i, _P); // Calculate P  //quick
-        time_p = LOGGER.tp("DBGtime");
-        
-        float time_reml = 0;
-        LOGGER.ts("DBGtime");
-        if (_reml_mtd == 0) ai_reml(_P, Hi, Py, prev_varcmp, varcmp, dlogL);
-        else if (_reml_mtd == 1) reml_equation(_P, Hi, Py, varcmp);
-        else if (_reml_mtd == 2) em_reml(_P, Py, prev_varcmp, varcmp);  //slow ++
-        time_reml = LOGGER.tp("DBGtime");
-        lgL = REMLOptimizer::restrictedLogLikelihood(logdet_Xt_Vi_X, logdet,
-            (_y.transpose() * Py)(0, 0));
-
-        if(_reml_force_converge && _reml_AI_not_invertible) break;
-            /*{
-            if(_reml_mtd != 1){
-                LOGGER<<"Warning: the information matrix is not invertible. Trying to fix the problem using the Fisher-scoring approach."<<endl;
-                _reml_mtd = 1;
-                _reml_AI_not_invertible = false;
-                iter--;
-                continue;
-            }
-            else {
-                LOGGER<<"Warning: the information matrix is not invertible using the Fisher-scoring approach."<<endl;
-                break;
-            }
-        }*/
-
-        // output log
-        if (!no_constrain) constrain_num = constrain_varcmp(varcmp);
-        if (_bivar_reml && !_bivar_no_constrain) constrain_rg(varcmp);
-        if (iter > 0) {
-            LOGGER << iter << "\t" << std::fixed << LOGGER.setprecision(2) << lgL << "\t";
-            for (i = 0; i < _r_indx.size(); i++) LOGGER << LOGGER.setprecision(5) << varcmp[i] << "\t";
-            //LOGGER << time_vi << "\t" << time_p << "\t" << time_reml << "\t";
-            if (constrain_num > 0) LOGGER << "(" << constrain_num << " component(s) constrained)" << endl;
-            else LOGGER << endl;
-        } else {
-            if (!prior_var_flag) LOGGER << "Updated prior values: " << varcmp.transpose() << endl;
-            LOGGER << "logL: " << lgL << endl;
-            //if(_reml_max_iter==1) LOGGER<<"logL: "<<lgL<<endl;
-        }
-        if(_reml_fixed_var){
-            varcmp = prev_varcmp; 
-            break;
-        }
-        if (constrain_num * 2 > _r_indx.size()){
-            if(_reml_allow_constrain_run){
-                LOGGER.w(0, "more than half of the variance components are constrained.");
-            }else{
-                LOGGER.e(0, "analysis stopped because more than half of the variance components are constrained. The result would be unreliable.\n You may have a try of the option --reml-no-constrain.");
-            }
-        }
-        // added by Jian Yang on 22 Oct 2014
-        //if (constrain_num == _r_indx.size()) LOGGER.e(0, "analysis stopped because all variance components are constrained. You may have a try of the option --reml-no-constrain.");
-
-        if((_reml_force_converge || _reml_no_converge) && prev_lgL > lgL){
-            varcmp = prev_varcmp;
-            calcu_Hi(_P, Hi);
-            Hi = 2 * Hi;
-            break;
-        }
-
-        // convergence
-        dlogL = lgL - prev_lgL;
-        if (REMLOptimizer::hasConverged(varcmp, prev_varcmp, dlogL)) {
-            converged_flag = true;
-            if (_reml_mtd == 2) {
-                calcu_Hi(_P, Hi);
-                Hi = 2 * Hi;
-            } // for calculation of SE
-            break;
-        }
-        prev_prev_varcmp = prev_varcmp;
-        prev_varcmp = varcmp;
-        prev_lgL = lgL;
-    }
-    
-    if(_reml_fixed_var) LOGGER << "Warning: the model is evaluated at fixed variance components. The (log-)likelihood might not be maximised." <<endl;
-    else {
-        if(converged_flag) LOGGER << "Log-likelihood ratio converged." << endl;
-        else {
-            if(_reml_force_converge || _reml_no_converge) LOGGER << "Warning: Log-likelihood not converged. Results are not reliable." <<endl;
-            else if(iter == _reml_max_iter){
-                stringstream errmsg;
-                errmsg << "Log-likelihood not converged (stop after " << _reml_max_iter << " iteractions). \nYou can specify the option --reml-maxit to allow for more iterations." << endl;
-                if (_reml_max_iter > 1) LOGGER.e(0, errmsg.str());
-            }
-        }
-    }
-    return lgL;
+    _reml_mtd = result.method;
+    _reml_AI_not_invertible = result.informationNotInvertible;
+    return result.logLikelihood;
 }
 
 bool gcta::calcu_Vi(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter)
@@ -1231,72 +1069,10 @@ void gcta::bend_A() {
     }
 }
 
-bool gcta::inverse_H(eigenMatrix &H)
-{
-    return REMLInformation::invert(H, _reml_inv_mtd);
-}
-
 double gcta::calcu_P(eigenMatrix &Vi, eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &P)
 {
     const REMLInversion::Policy policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
     return REMLInversion::invertP(Vi, _X, policy, Vi_X, Xt_Vi_X_i, P);
-}
-
-// input P, calculate PA and Hi
-void gcta::calcu_Hi(eigenMatrix &P, eigenMatrix &Hi)
-{
-    if (_bivar_reml || _within_family) REMLInformation::fisherInformation(P, _Asp, _r_indx, Hi);
-    else REMLInformation::fisherInformation(P, _A, _r_indx, Hi);
-
-    if (!inverse_H(Hi)){
-        if(_reml_force_converge){
-            LOGGER << "Warning: the information matrix is not invertible." << endl;
-            _reml_AI_not_invertible = true;
-        }
-        else LOGGER.e(0, "the information matrix is not invertible.");
-    }
-}
-
-// use Fisher-scoring to estimate variance component
-// input P, calculate PA, H, R and varcmp
-
-void gcta::reml_equation(eigenMatrix &P, eigenMatrix &Hi, eigenVector &Py, eigenVector &varcmp)
-{
-    // Calculate Hi
-    calcu_Hi(P, Hi);
-    if(_reml_AI_not_invertible) return;
-
-    // Calculate R and the variance component
-    if (_bivar_reml || _within_family) REMLUpdates::fisherScoring(P, _y, _Asp, _r_indx, Hi, Py, varcmp);
-    else REMLUpdates::fisherScoring(P, _y, _A, _r_indx, Hi, Py, varcmp);
-
-    Hi = 2 * Hi; // for calculation of SE
-}
-
-// use Fisher-scoring to estimate variance component
-// input P, calculate PA, H, R and varcmp
-
-void gcta::ai_reml(eigenMatrix &P, eigenMatrix &Hi, eigenVector &Py, eigenVector &prev_varcmp, eigenVector &varcmp, double dlogL)
-{
-    const bool inverted = (_bivar_reml || _within_family)
-        ? REMLUpdates::averageInformation(P, _y, _Asp, _r_indx, prev_varcmp, dlogL, _reml_inv_mtd, Hi, Py, varcmp)
-        : REMLUpdates::averageInformation(P, _y, _A, _r_indx, prev_varcmp, dlogL, _reml_inv_mtd, Hi, Py, varcmp);
-    if (inverted) return;
-
-    if(_reml_force_converge){
-        LOGGER << "Warning: the information matrix is not invertible." << endl;
-        _reml_AI_not_invertible = true;
-        return;
-    }
-    else LOGGER.e(0, "the information matrix is not invertible.");
-}
-
-// input P, calculate varcmp
-
-void gcta::em_reml(eigenMatrix &P, eigenVector &Py, eigenVector &prev_varcmp, eigenVector &varcmp)
-{
-    if (_bivar_reml || _within_family) REMLUpdates::expectationMaximization(P, _y, _Asp, _r_indx, prev_varcmp, _n, Py, varcmp);
-    else REMLUpdates::expectationMaximization(P, _y, _A, _r_indx, prev_varcmp, _n, Py, varcmp);
 }
 
 // blue estimate of SNP effect

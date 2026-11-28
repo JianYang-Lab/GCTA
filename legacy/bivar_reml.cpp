@@ -331,18 +331,6 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
     reml(pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_priors, reml_priors_var, prevalence, prevalence2, no_constrain, no_lrt, false);
 }
 
-bool gcta::calcu_Vi_bivar(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter) {
-    return BivariateREML::invertV(_Asp, _r_indx, _n, prev_varcmp, Vi, logdet, _V_inv_mtd);
-}
-
-void gcta::constrain_rg(eigenVector &varcmp) {
-    BivariateREML::CorrelationLayout layout;
-    layout.trait1 = _bivar_pos[0];
-    layout.trait2 = _bivar_pos[1];
-    layout.covariance = _bivar_pos[2];
-    BivariateREML::constrainCorrelation(varcmp, layout, _ignore_Ce, _reml_diag_mul);
-}
-
 void gcta::calcu_rg(eigenVector &varcmp, eigenMatrix &Hi, eigenVector &rg, eigenVector &rg_var, vector<string> &rg_name) {
     BivariateREML::CorrelationLayout layout;
     layout.trait1 = _bivar_pos[0];
@@ -386,20 +374,6 @@ double gcta::lgL_fix_rg(eigenVector &prev_varcmp, bool no_constrain) {
     _bivar_pos = _bivar_pos_prev;
 
     return lgL;
-}
-
-void gcta::update_A(eigenVector &prev_varcmp) {
-    BivariateREML::CorrelationLayout reduced_layout;
-    reduced_layout.trait1 = _bivar_pos[0];
-    reduced_layout.trait2 = _bivar_pos[1];
-    reduced_layout.covariance = _bivar_pos[2];
-    BivariateREML::CorrelationLayout original_layout;
-    original_layout.trait1 = _bivar_pos_prev[0];
-    original_layout.trait2 = _bivar_pos_prev[1];
-    original_layout.covariance = _bivar_pos_prev[2];
-    BivariateREML::updateFixedCorrelationComponents(prev_varcmp, reduced_layout,
-                                                   original_layout, _fixed_rg_val,
-                                                   _Asp_prev, _Asp);
 }
 
 /*
