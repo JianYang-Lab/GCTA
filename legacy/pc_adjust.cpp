@@ -134,45 +134,8 @@ void gcta::read_pc_adjust_file(string pcadjust_list_file, string pc_file) {
 }
 
 vector<string> update_snp_freq(vector<string> meta_snp_name, vector<int> meta_snp_remain, map<string,int> snp_name_map, vector<double> ref_freq, eigenMatrix meta_freq, vector<vector<bool>> snp_flag, int npheno, string outfile_name) {
-    int i = 0, j = 0, nsnp = meta_snp_remain.size();
-    string snpbuf="";
-    vector<string> afsnps;
-    
-    for( i=0; i<nsnp; i++ ) {
-        snpbuf = meta_snp_name[meta_snp_remain[i]];
-        // AF from the reference sample
-        int refsnp_index = 0;
-        double a1_freq = 0.0;
-        bool freq_flag = false;
-        map<string,int>::iterator iter_ref;
-        iter_ref = snp_name_map.find(snpbuf);
-        if( iter_ref != snp_name_map.end()) {
-            refsnp_index = iter_ref -> second;
-            a1_freq = ref_freq[refsnp_index]/2;
-            freq_flag = true;
-        }
-            
-        // AF from the GWAS summary
-        for( j=0; j<npheno; j++) {
-            if(!snp_flag[j][meta_snp_remain[i]]) continue;
-            if(!std::isnan(meta_freq(meta_snp_remain[i],j))) {
-                if(!freq_flag) a1_freq = meta_freq(meta_snp_remain[i],j);
-                freq_flag = true;
-            }
-            meta_freq(meta_snp_remain[i],j) = a1_freq;
-        }
-
-        // Update AF
-        for( j=0; (j<npheno) & freq_flag; j++) {
-            if(!snp_flag[j][meta_snp_remain[i]]) continue;
-            if(std::isnan(meta_freq(meta_snp_remain[i],j))) 
-                meta_freq(meta_snp_remain[i],j) = a1_freq;
-        }
-
-        if(!freq_flag) {
-            afsnps.push_back(snpbuf);
-        }
-    }  
+    int i = 0, nsnp = meta_snp_remain.size();
+    vector<string> afsnps = PCAdjust::updateSnpFreq(meta_snp_name, meta_snp_remain, snp_name_map, ref_freq, meta_freq, snp_flag, npheno);
 
     if (!afsnps.empty()) {
         string afsnpfile = outfile_name + ".miss_freq.badsnps", strbuf="";

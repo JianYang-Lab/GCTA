@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -19,6 +20,59 @@ bool check(bool condition, const char *message) {
 
 bool close(double actual, double expected, double tolerance = 1e-12) {
     return std::abs(actual - expected) <= tolerance * std::max(1.0, std::abs(expected));
+}
+
+bool testUpdateSnpFreq() {
+    const std::vector<std::string> metaNames{"rsA", "rsB", "rsC", "rsD", "rsE"};
+    const std::vector<int> remain{2, 0, 4, 3, 1};
+    const std::map<std::string, int> snpNameMap{{"rsC", 1}};
+    const std::vector<double> referenceFreq{0.8, 0.3};
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    Eigen::MatrixXd metaFreq = Eigen::MatrixXd::Constant(5, 3, nan);
+    std::vector<std::vector<bool>> snpFlags(3, std::vector<bool>(5, false));
+
+    metaFreq(2, 0) = 0.8;
+    metaFreq(2, 2) = 0.7;
+    snpFlags[0][2] = snpFlags[1][2] = snpFlags[2][2] = true;
+
+    metaFreq(0, 0) = 0.2;
+    metaFreq(0, 2) = 0.9;
+    snpFlags[0][0] = snpFlags[1][0] = true;
+
+    metaFreq(4, 2) = 0.9;
+    snpFlags[0][4] = snpFlags[1][4] = true;
+
+    metaFreq(3, 1) = 0.35;
+    snpFlags[0][3] = snpFlags[1][3] = snpFlags[2][3] = true;
+
+    metaFreq(1, 2) = 0.6;
+    snpFlags[0][1] = snpFlags[1][1] = true;
+
+    const auto metaNamesCopy = metaNames;
+    const auto remainCopy = remain;
+    const auto snpNameMapCopy = snpNameMap;
+    const auto referenceFreqCopy = referenceFreq;
+    const auto snpFlagsCopy = snpFlags;
+
+    const std::vector<std::string> missing = PCAdjust::updateSnpFreq(
+        metaNames, remain, snpNameMap, referenceFreq, metaFreq, snpFlags, 3);
+
+    if(!check(missing == std::vector<std::string>({"rsE", "rsB"}),
+              "PC-adjust missing-frequency SNP order differs")) return false;
+    for(int j = 0; j < 3; j++) {
+        if(!check(close(metaFreq(2, j), 0.15), "PC-adjust reference frequency did not take priority")) return false;
+    }
+    if(!check(close(metaFreq(0, 0), 0.2) && close(metaFreq(0, 1), 0.2) && close(metaFreq(0, 2), 0.9),
+              "PC-adjust summary fallback, NaN filling, or invalid-flag preservation differs") ||
+       !check(close(metaFreq(3, 0), 0.0) && close(metaFreq(3, 1), 0.35) && close(metaFreq(3, 2), 0.35),
+              "PC-adjust first available summary frequency or NaN filling differs") ||
+       !check(close(metaFreq(4, 0), 0.0) && close(metaFreq(4, 1), 0.0) && close(metaFreq(4, 2), 0.9),
+              "PC-adjust no-information frequency update or invalid-flag preservation differs") ||
+       !check(close(metaFreq(1, 0), 0.0) && close(metaFreq(1, 1), 0.0) && close(metaFreq(1, 2), 0.6),
+              "PC-adjust no-information SNP mutation differs")) return false;
+    return check(metaNames == metaNamesCopy && remain == remainCopy && snpNameMap == snpNameMapCopy &&
+                 referenceFreq == referenceFreqCopy && snpFlags == snpFlagsCopy,
+                 "PC-adjust frequency update modified an input other than metaFreq");
 }
 
 bool testRestrictEffects() {
@@ -196,5 +250,5 @@ bool testWindowEnd() {
 }
 
 int main() {
-    return testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() ? 0 : 1;
+    return testUpdateSnpFreq() && testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() ? 0 : 1;
 }

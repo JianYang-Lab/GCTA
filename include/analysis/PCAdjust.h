@@ -10,6 +10,12 @@
 namespace PCAdjust {
     int windowEnd(int start, const std::vector<int> &remain, const std::vector<int> &chromosomes,
                   const std::vector<int> &positions, int windowSize);
+    std::vector<std::string> updateSnpFreq(const std::vector<std::string> &metaNames,
+                                           const std::vector<int> &remain,
+                                           const std::map<std::string, int> &snpNameMap,
+                                           const std::vector<double> &referenceFreq,
+                                           Eigen::MatrixXd &metaFreq,
+                                           const std::vector<std::vector<bool>> &snpFlags, int npheno);
     void restrictEffects(const std::map<std::string, int> &metaSnpNameMap,
                          const std::vector<std::string> &snpNames, const std::vector<int> &remain,
                          Eigen::MatrixXd &freq, Eigen::MatrixXd &beta, Eigen::MatrixXd &se,

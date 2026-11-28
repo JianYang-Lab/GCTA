@@ -29,6 +29,52 @@ int PCAdjust::windowEnd(int start, const std::vector<int> &remain,
     return --snp_index;
 }
 
+std::vector<std::string> PCAdjust::updateSnpFreq(const std::vector<std::string> &metaNames,
+                                                 const std::vector<int> &remain,
+                                                 const std::map<std::string, int> &snpNameMap,
+                                                 const std::vector<double> &referenceFreq,
+                                                 Eigen::MatrixXd &metaFreq,
+                                                 const std::vector<std::vector<bool>> &snpFlags,
+                                                 int npheno) {
+    int nsnp = remain.size();
+    std::vector<std::string> afsnps;
+
+    for(int i = 0; i < nsnp; i++) {
+        std::string snpbuf = metaNames[remain[i]];
+        int refsnp_index = 0;
+        double a1_freq = 0.0;
+        bool freq_flag = false;
+        std::map<std::string, int>::const_iterator iter_ref;
+        iter_ref = snpNameMap.find(snpbuf);
+        if(iter_ref != snpNameMap.end()) {
+            refsnp_index = iter_ref->second;
+            a1_freq = referenceFreq[refsnp_index]/2;
+            freq_flag = true;
+        }
+
+        for(int j = 0; j < npheno; j++) {
+            if(!snpFlags[j][remain[i]]) continue;
+            if(!std::isnan(metaFreq(remain[i], j))) {
+                if(!freq_flag) a1_freq = metaFreq(remain[i], j);
+                freq_flag = true;
+            }
+            metaFreq(remain[i], j) = a1_freq;
+        }
+
+        for(int j = 0; (j < npheno) & freq_flag; j++) {
+            if(!snpFlags[j][remain[i]]) continue;
+            if(std::isnan(metaFreq(remain[i], j)))
+                metaFreq(remain[i], j) = a1_freq;
+        }
+
+        if(!freq_flag) {
+            afsnps.push_back(snpbuf);
+        }
+    }
+
+    return afsnps;
+}
+
 void PCAdjust::restrictEffects(const std::map<std::string, int> &metaSnpNameMap,
                                const std::vector<std::string> &snpNames,
                                const std::vector<int> &remain, Eigen::MatrixXd &freq,
