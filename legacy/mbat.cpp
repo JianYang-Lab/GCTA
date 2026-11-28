@@ -67,6 +67,14 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
     // re-calculate chi-square 
     vector<double> snp_chisq(snp_num);
     for (i = 0; i < snp_num; i++) snp_chisq[i] = StatFunc::qchisq(_pval[i], 1);
+    vector<string> snpNames(snp_num);
+    vector<double> pvalues(snp_num), beta(snp_num), betaSe(snp_num);
+    for (i = 0; i < snp_num; i++) {
+        snpNames[i] = _snp_name[_include[i]];
+        pvalues[i] = _pval[i];
+        beta[i] = _beta[i];
+        betaSe[i] = _beta_se[i];
+    }
 
     map<int, string> chr_begin_snp, chr_end_snp;
     chr_begin_snp.insert(pair<int, string>(_chr[_include[0]], _snp_name[_include[0]]  ));
@@ -260,7 +268,6 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
         // calculate LD matrix 
         // Step 3.2 run fastBAT
         // actually both mBAT and fatBAT use LD matrix, it may be possible to use one LD matrix to speed up later.
-        int snp_count;
         vector<int> snp_include_gene;
         if (_mu.empty()) calcu_mu();
         chisq_o[j] = 0;
@@ -268,55 +275,26 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
               chisq_o[j] += snp_chisq[include_in_gene[snp_indx[k]]];
              snp_include_gene.push_back(include_in_gene[snp_indx[k]]);
         }
-        if(snp_num_in_gene[j] == 1) {
-            // consider fastbat
-            fastbat_gene_pvalue[j] = StatFunc::pchisq(chisq_o[j], 1.0);
-            
-            // mbat
-            const int k = 0;
-            const MBAT::AssociationResult association = MBAT::singletonAssociation(
-                _beta[include_in_gene[snp_indx[k]]]/_beta_se[include_in_gene[snp_indx[k]]]);
-            eigenvalueNum_mBAT[i] = association.eigenvalueCount;
-            Chisq_mBAT[i] = association.chisq;
-            P_mbat_svd_prop[i] = association.pvalue;
-
-        } else {
-            snp_count=snp_num_in_gene[j];
-            VectorXd eigenval;
-            vector<int> sub_indx;
-            MatrixXf rval(snp_indx.size(), snp_indx.size());;
-            mbat_calcu_lambda(snp_include_gene, rval, eigenval, snp_count, sbat_ld_cutoff, sub_indx);
-            ///////////////////////////////////////////////////////////////////////////////
-            // Step 3.1 run mBAT analysis
-            VectorXd zscore_in_gene;
-            zscore_in_gene.resize(snp_indx.size());
-            min_snp_pval[j]=2;
-            min_snp_name[j]="na";
-
-            for(int k = 0; k < snp_indx.size(); k++){
-                if (min_snp_pval[j] > _pval[include_in_gene[snp_indx[k]]]) { 
-                    min_snp_pval[j] = _pval[include_in_gene[snp_indx[k]]];
-                    min_snp_name[j] = _snp_name[snp_indx[k]]; //keep minimum value - regardless of whether SNP removed by LD pruning
-                }
-                zscore_in_gene[k] = _beta[include_in_gene[snp_indx[k]]]/_beta_se[include_in_gene[snp_indx[k]]];
-            }
-
-            const MBAT::AssociationResult association = MBAT::association(rval, mbat_svd_gamma, zscore_in_gene);
-            eigenvalueNum_mBAT[j] = association.eigenvalueCount;
-            Chisq_mBAT[j] = association.chisq;
-            P_mbat_svd_prop[j] = association.pvalue;
-            ///////////////////////////////////////////////////////////////////////////////
-            //Step 3.2 recalculate chisq value from low correlation snp subset
-            vector<double> chisq_set;
-            for (int k = 0; k < snp_include_gene.size(); k++) chisq_set.push_back(snp_chisq[snp_include_gene[k]]);
-            const SBAT::FastBATResult fastbat = SBAT::evaluateFastBAT(
-                chisq_set, chisq_o[j], sbat_ld_cutoff, SBAT::Result{MatrixXf(), sub_indx, snp_count, eigenval});
-            chisq_o[j] = fastbat.chisq;
-            snp_num_in_gene[j] = snp_count;
-            fastbat_gene_pvalue[j] = fastbat.pvalue;
-        }
-        // Step 3.3 Combine fastbat and mbat p value to obtain mbat-combo p
-        mbat_ACATO(P_mbat_svd_prop[j],fastbat_gene_pvalue[j],P_mBATcombo[j]);
+        const MBAT::SetResult result = MBAT::evaluateSet(
+            snp_include_gene, snpNames, pvalues, beta, betaSe, snp_chisq, mbat_svd_gamma, sbat_ld_cutoff,
+            [this, sbat_ld_cutoff](const vector<int> &indices) {
+                vector<int> lambda_indices(indices);
+                VectorXd eigenval;
+                int count = 0;
+                vector<int> subset;
+                MatrixXf rval(indices.size(), indices.size());
+                mbat_calcu_lambda(lambda_indices, rval, eigenval, count, sbat_ld_cutoff, subset);
+                return SBAT::Result{rval, subset, count, eigenval};
+            });
+        chisq_o[j] = result.fastbatChisq;
+        snp_num_in_gene[j] = result.count;
+        fastbat_gene_pvalue[j] = result.fastbatPvalue;
+        min_snp_pval[j] = result.topPvalue;
+        min_snp_name[j] = result.topName;
+        eigenvalueNum_mBAT[j] = result.eigenvalueCount;
+        Chisq_mBAT[j] = result.mbatChisq;
+        P_mbat_svd_prop[j] = result.mbatPvalue;
+        P_mBATcombo[j] = result.combinedPvalue;
         
         /////////////////////////////////////////
         // Step 4. output
