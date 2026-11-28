@@ -700,6 +700,128 @@ def scenario_ld(gcta, work):
         pruning_outputs.append(output)
     assert pruning_outputs[0].with_suffix(".prune.in").read_bytes() == pruning_outputs[1].with_suffix(".prune.in").read_bytes()
 
+    update_ref = Path(work) / "input" / "pruning_ref.txt"
+    update_ref.write_text("rs0 G\nrs1 G\nrs2 G\n", encoding="utf-8")
+    ref_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "pruning_ref" / f"threads_{threads}",
+            "prune",
+            [
+                "--bfile", pruning_prefix, "--update-ref-allele", update_ref,
+                "--ld-pruning", 0.5, "--ld-wind", 1000,
+            ],
+            threads,
+            "Pruning SNPs for LD",
+        )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "Reference alleles of 3 SNPs are updated" in log
+        assert "After LD-pruning, 2 SNPs remain." in log
+        assert output.with_suffix(".prune.in").read_text(encoding="utf-8") == "rs1\nrs2\n\n"
+        ref_outputs.append(output)
+    assert ref_outputs[0].with_suffix(".prune.in").read_bytes() == ref_outputs[1].with_suffix(".prune.in").read_bytes()
+
+    dosage_markers = [list(marker) for marker in pruning_markers]
+    dosage_markers[1][7] = None
+    dosage_dir = Path(work) / "pruning_dosage_input"
+    dosage_dir.mkdir(parents=True, exist_ok=True)
+    dose = dosage_dir / "mach.dose"
+    info = dosage_dir / "mach.info"
+    dose.write_text(
+        "".join(
+            f"F1:I{sample} DOSE " + " ".join(
+                "NA" if marker[sample] is None else str(marker[sample])
+                for marker in dosage_markers
+            ) + "\n"
+            for sample in range(len(dosage_markers[0]))
+        ),
+        encoding="utf-8",
+    )
+    info.write_text(
+        "SNP A1 A2 0 0 0 Rsq\n"
+        + "".join(f"rs{index} A G 0 0 0 0.9\n" for index in range(len(dosage_markers))),
+        encoding="utf-8",
+    )
+    dosage_ref = dosage_dir / "update_ref.txt"
+    dosage_ref.write_text("rs0 G\nrs1 A\nrs2 G\n", encoding="utf-8")
+
+    # GCTA recodes dosages as allele1 or 2-allele1, centers on the allele1 mean,
+    # and scales by the variance of the recoded values including missing 1e6.
+    references = ["G", "A", "G"]
+    sample_count = len(dosage_markers[0])
+
+    def dosage_column(marker, reference):
+        observed = [value for value in marker if value is not None]
+        mean = sum(observed) / len(observed)
+        recoded = [
+            1e6 if value is None else (value if reference == "A" else 2.0 - value)
+            for value in marker
+        ]
+        variance = sum((value - mean) ** 2 for value in recoded) / (sample_count - 1)
+        scale = math.sqrt(1.0 / variance) if variance > 1e-50 else 0.0
+        return [0.0 if value >= 1e5 else (value - mean) * scale for value in recoded]
+
+    columns = [dosage_column(marker, reference) for marker, reference in zip(dosage_markers, references)]
+    dosage_rsq = [
+        [
+            (sum(first[sample] * second[sample] for sample in range(sample_count)) / sample_count) ** 2
+            for second in columns
+        ]
+        for first in columns
+    ]
+    assert dosage_rsq[0][2] > 0.5 and dosage_rsq[0][2] < 0.6
+    assert dosage_rsq[0][1] < 0.5 and dosage_rsq[1][2] < 0.5
+    unflipped_rs0 = dosage_column(dosage_markers[0], "A")
+    unflipped_rs2 = dosage_column(dosage_markers[2], "A")
+    unflipped_rsq = (
+        sum(unflipped_rs0[sample] * unflipped_rs2[sample] for sample in range(sample_count))
+        / sample_count
+    ) ** 2
+    assert unflipped_rsq > 0.6
+
+    dosage_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "pruning_dosage" / f"threads_{threads}",
+            "prune",
+            [
+                "--dosage-mach", dose, info, "--update-ref-allele", dosage_ref,
+                "--ld-pruning", 0.5, "--ld-wind", 1000,
+            ],
+            threads,
+            "Pruning SNPs for LD",
+        )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "Reading dosage data from" in log
+        assert "Warning: missing values detected in the dosage data." in log
+        assert "Reference alleles of 3 SNPs are updated" in log
+        assert "After LD-pruning, 2 SNPs remain." in log
+        assert output.with_suffix(".prune.in").read_text(encoding="utf-8") == "rs0\nrs1\n\n"
+        dosage_outputs.append(output)
+    assert dosage_outputs[0].with_suffix(".prune.in").read_bytes() == dosage_outputs[1].with_suffix(".prune.in").read_bytes()
+
+    control_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "pruning_dosage" / "cutoff_0.6" / f"threads_{threads}",
+            "prune",
+            [
+                "--dosage-mach", dose, info, "--update-ref-allele", dosage_ref,
+                "--ld-pruning", 0.6, "--ld-wind", 1000,
+            ],
+            threads,
+            "Pruning SNPs for LD",
+        )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "Reference alleles of 3 SNPs are updated" in log
+        assert "After LD-pruning, 3 SNPs remain." in log
+        assert output.with_suffix(".prune.in").read_text(encoding="utf-8") == "rs0\nrs1\nrs2\n\n"
+        control_outputs.append(output)
+    assert control_outputs[0].with_suffix(".prune.in").read_bytes() == control_outputs[1].with_suffix(".prune.in").read_bytes()
+
 
 def scenario_ld_file(gcta, work):
     for marker_count in (4, 40):

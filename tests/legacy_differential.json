@@ -204,7 +204,7 @@
       "legacy_flags": ["--ld", "--ld-pruning"],
       "script": "test_legacy_commands.py",
       "scenario": "ld",
-      "invocation": "scenario_ld invokes target LD calculations and LD pruning at 1 and 4 threads",
+      "invocation": "scenario_ld invokes target LD calculations and BED/dosage LD pruning with reference-allele updates at 1 and 4 threads",
       "outputs": ["**/threads_*/*.rsq.ld", "**/threads_*/*.r.ld", "**/threads_*/*.snp.ld", "**/threads_*/*.prune.in"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
