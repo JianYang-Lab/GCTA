@@ -356,7 +356,7 @@ double gcta::lgL_fix_rg(eigenVector &prev_varcmp, bool no_constrain) {
     for (i = _fixed_rg_val.size() - 1; i >= 0; i--) {
         for (j = i + 1; j < _bivar_pos_prev[0].size(); j++) _bivar_pos[0][j]--;
         for (j = i + 1; j < _bivar_pos_prev[1].size(); j++) _bivar_pos[1][j]--;
-        for (j = i + 1; j < _bivar_pos_prev[2].size(); j++) _bivar_pos[2][j]--;
+        for (j = i + 1; j < _bivar_pos[2].size(); j++) _bivar_pos[2][j]--;
         _r_indx.erase(_r_indx.begin() + _bivar_pos[2][i]);
         _bivar_pos[2].erase(_bivar_pos[2].begin() + i);
     }

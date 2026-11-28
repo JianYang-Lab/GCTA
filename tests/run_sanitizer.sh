@@ -9,6 +9,10 @@ CMAKE_ARGS=()
 if [[ -n "${MKL_DIR:-}" ]]; then
     CMAKE_ARGS+=("-DMKL_DIR=${MKL_DIR}")
 fi
+# ASan cannot see already-erased vector slots that remain inside capacity.
+# Enable libstdc++ container assertions so the fixed-correlation reduction is
+# checked at its real bounds.
+CMAKE_ARGS+=("-DCMAKE_CXX_FLAGS=-D_GLIBCXX_ASSERTIONS")
 
 cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \

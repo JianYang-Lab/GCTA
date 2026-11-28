@@ -723,6 +723,49 @@ def scenario_bivar_controls(gcta, work, threads):
     assert math.isfinite(values["logL"])
     outputs.append(multigrm_hsq)
 
+    multigrm_lrt_rg = run_legacy(
+        gcta,
+        Path(work) / "multigrm_lrt_rg",
+        "bivar",
+        [
+            "--mgrm", grm_list, "--pheno", pheno, "--reml-bivar", 1, 2,
+            "--reml-maxit", 100, "--reml-force-converge",
+            "--reml-bivar-lrt-rg", 0.4, 0.3,
+        ],
+        threads,
+        "genetic correlations being fixed at",
+    )
+    multigrm_lrt_rg_hsq = Path(f"{multigrm_lrt_rg}.hsq")
+    values = read_hsq_values(multigrm_lrt_rg_hsq)
+    assert values["n"] == 256
+    assert math.isfinite(values["logL0"])
+    assert math.isfinite(values["LRT"])
+    assert values["LRT"] >= 0.0
+    assert values["df"] == 2.0
+    assert_close(
+        values["LRT"],
+        2.0 * (values["logL"] - values["logL0"]),
+        "multi-GRM fixed-rG LRT",
+        rel_tol=1e-3,
+        abs_tol=1e-3,
+    )
+    for index in (1, 2):
+        assert -1.0 - 1e-3 <= values[f"rG{index}"] <= 1.0 + 1e-3
+        variance1 = values[f"V(G{index})_tr1"]
+        variance2 = values[f"V(G{index})_tr2"]
+        covariance = values[f"C(G{index})_tr12"]
+        if variance1 > 1e-9 and variance2 > 1e-9:
+            assert_close(
+                values[f"rG{index}"],
+                covariance / math.sqrt(variance1 * variance2),
+                f"multi-GRM rG{index} from variance components",
+                rel_tol=1e-3,
+                abs_tol=1e-3,
+            )
+    log = Path(f"{multigrm_lrt_rg}.log").read_text(encoding="utf-8")
+    assert "genetic correlations being fixed at 0.40000\t0.30000" in log
+    outputs.append(multigrm_lrt_rg_hsq)
+
     expect_error(
         gcta,
         work,
