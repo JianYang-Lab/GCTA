@@ -4,27 +4,8 @@
 #include "infra/utils.hpp"
 
 #include <istream>
-#include <map>
 #include <string>
 #include <vector>
-
-namespace {
-
-std::vector<int> matchIds(const std::vector<std::string> &common,
-                          const std::vector<std::string> &source) {
-    std::map<std::string, int> positions;
-    for(int i = 0; i < static_cast<int>(source.size()); i++) positions.insert({source[i], i});
-
-    std::vector<int> matches;
-    matches.reserve(common.size());
-    for(const auto &id : common) {
-        const auto found = positions.find(id);
-        matches.push_back(found == positions.end() ? -9 : found->second);
-    }
-    return matches;
-}
-
-}
 
 std::vector<std::string> GRMMerge::readFileNames(std::istream &input) {
     std::vector<std::string> names;
@@ -45,7 +26,8 @@ DenseGRM::MatrixData GRMMerge::merge(const std::vector<Source> &sources,
     Eigen::MatrixXd weighted = Eigen::MatrixXd::Zero(count, count);
     Eigen::MatrixXd counts = Eigen::MatrixXd::Zero(count, count);
     for(const auto &source : sources) {
-        const std::vector<int> indices = matchIds(commonIds, source.ids);
+        std::vector<int> indices;
+        match_legacy_ids(commonIds, source.ids, indices);
         for(int i = 0; i < count; i++) {
             for(int j = 0; j <= i; j++) {
                 if(indices[i] >= indices[j]) {
