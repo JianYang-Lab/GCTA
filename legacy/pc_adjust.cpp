@@ -316,17 +316,18 @@ void output_snp_effect_for_pc(string output_file, vector<string> meta_snp_name, 
     output_file = output_file + ".pcadj.cma";
     ofstream ofile(output_file.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + output_file + "] to write.");
-    
-    ofile << "SNP\tA1\tA2\tfreq\tb\tse\tp\tN\tbC\tbzx" <<endl;
+
+    vector<PCAdjust::AdjustedRecord> records;
     for (i = 0; i < meta_nsnp; i++) {
         string snpbuf = meta_snp_name[meta_snp_remain[i]];
         map<string,int>::iterator iter = snp_name_map.find(snpbuf);
         if(iter==snp_name_map.end()) continue;
         int i_buf = iter->second;
-        ofile << snp_name[i_buf] << "\t" <<snp_a1[meta_snp_remain[i]] << "\t" << snp_a2[meta_snp_remain[i]] << "\t" << snp_freq(i_buf)
-              << "\t" << snp_b(i_buf) << "\t" << snp_se(i_buf) << "\t"  << snp_pval(meta_snp_remain[i]) << "\t" << snp_n(i_buf)
-              << "\t" << snp_b_adj(i_buf) << "\t" << bzx_hat(i_buf)<<endl;
+        records.push_back({snp_name[i_buf], snp_a1[meta_snp_remain[i]], snp_a2[meta_snp_remain[i]],
+                           snp_freq(i_buf), snp_b(i_buf), snp_se(i_buf), snp_pval(meta_snp_remain[i]),
+                           snp_n(i_buf), snp_b_adj(i_buf), bzx_hat(i_buf)});
     }
+    PCAdjust::writeAdjusted(ofile, records);
     ofile.close();
 }
 

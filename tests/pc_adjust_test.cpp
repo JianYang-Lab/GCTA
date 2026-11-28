@@ -7,6 +7,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,25 @@ bool check(bool condition, const char *message) {
 
 bool close(double actual, double expected, double tolerance = 1e-12) {
     return std::abs(actual - expected) <= tolerance * std::max(1.0, std::abs(expected));
+}
+
+bool testWriteAdjusted() {
+    const std::vector<PCAdjust::AdjustedRecord> records{
+        {"rsC", "A", "G", 0.25, -0.125, 0.05, 0.001, 1234, 0.5, -0.75},
+        {"rsA", "C", "T", 0.4, 0.2, 0.1, 0.05, 2000, -0.3, 0.6}
+    };
+    std::ostringstream out;
+    PCAdjust::writeAdjusted(out, records);
+    const std::string expected =
+        "SNP\tA1\tA2\tfreq\tb\tse\tp\tN\tbC\tbzx\n"
+        "rsC\tA\tG\t0.25\t-0.125\t0.05\t0.001\t1234\t0.5\t-0.75\n"
+        "rsA\tC\tT\t0.4\t0.2\t0.1\t0.05\t2000\t-0.3\t0.6\n";
+    if(!check(out.str() == expected, "PC-adjust adjusted effect table differs")) return false;
+
+    std::ostringstream empty;
+    PCAdjust::writeAdjusted(empty, {});
+    return check(empty.str() == "SNP\tA1\tA2\tfreq\tb\tse\tp\tN\tbC\tbzx\n",
+                 "PC-adjust empty adjusted effect table header differs");
 }
 
 bool testUpdateSnpFreq() {
@@ -250,5 +270,5 @@ bool testWindowEnd() {
 }
 
 int main() {
-    return testUpdateSnpFreq() && testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() ? 0 : 1;
+    return testWriteAdjusted() && testUpdateSnpFreq() && testRestrictEffects() && testEstimateSampleSize() && testEstimatePcEffect() && testWindowEnd() ? 0 : 1;
 }

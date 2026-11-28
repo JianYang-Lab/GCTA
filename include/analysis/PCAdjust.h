@@ -3,11 +3,26 @@
 
 #include <Eigen/Dense>
 
+#include <iosfwd>
 #include <map>
 #include <string>
 #include <vector>
 
 namespace PCAdjust {
+    struct AdjustedRecord {
+        std::string SNP;
+        std::string A1;
+        std::string A2;
+        double freq;
+        double b;
+        double se;
+        double p;
+        double N;
+        double bC;
+        double bzx;
+    };
+
+    void writeAdjusted(std::ostream &out, const std::vector<AdjustedRecord> &records);
     int windowEnd(int start, const std::vector<int> &remain, const std::vector<int> &chromosomes,
                   const std::vector<int> &positions, int windowSize);
     std::vector<std::string> updateSnpFreq(const std::vector<std::string> &metaNames,

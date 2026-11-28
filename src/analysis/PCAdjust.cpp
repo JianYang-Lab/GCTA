@@ -7,8 +7,18 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <ostream>
 #include <string>
 #include <vector>
+
+void PCAdjust::writeAdjusted(std::ostream &out, const std::vector<AdjustedRecord> &records) {
+    out << "SNP\tA1\tA2\tfreq\tb\tse\tp\tN\tbC\tbzx" << std::endl;
+    for(const AdjustedRecord &record : records) {
+        out << record.SNP << "\t" << record.A1 << "\t" << record.A2 << "\t" << record.freq
+            << "\t" << record.b << "\t" << record.se << "\t" << record.p << "\t" << record.N
+            << "\t" << record.bC << "\t" << record.bzx << std::endl;
+    }
+}
 
 int PCAdjust::windowEnd(int start, const std::vector<int> &remain,
                         const std::vector<int> &chromosomes, const std::vector<int> &positions,
