@@ -465,7 +465,7 @@ void gcta::HE_reg(string grm_file, bool m_grm_flag, string phen_file, string kee
 void gcta::HE_reg_bivar(string grm_file, bool m_grm_flag, string phen_file, string keep_indi_file, string remove_indi_file, int mphen, int mphen2) {
     // bivariate HE regression for two traits
     
-    int i=0, j=0, k=0, l=0, r=0, c=0, ii=0, jj=0, t=0;
+    int i=0, j=0, k=0, l=0, r=0, c=0, jj=0, t=0;
     stringstream errmsg;
     vector<string> phen_ID, grm_id, grm_files;
     vector< vector<string> > phen_buf; // save individuals by column
@@ -527,47 +527,9 @@ void gcta::HE_reg_bivar(string grm_file, bool m_grm_flag, string phen_file, stri
     LOGGER << _n << " individuals are in common in these files." << endl;
     
     
-    // find out matched unique ID for each trait
-    // ans store phenotypes separately for each trait based on their own unique id order
-    unsigned long n1 = 0, n2 = 0;
-    eigenVector y1 = eigenVector::Zero(_n);
-    eigenVector y2 = eigenVector::Zero(_n);
-    
-    vector<string> uni_id_tr1;
-    vector<string> uni_id_tr2;
-    
-    vector<int> phen_kp;  // index of phenotyped individuals
-    
-    mphen--;
-    mphen2--;
-
-    StrFunc::match(uni_id, phen_ID, phen_kp);
-    for (i=0; i < phen_kp.size(); i++) {
-        int idx = phen_kp[i];
-        if (phen_buf[idx][mphen] != "NA" && phen_buf[idx][mphen] != "-9") {
-            uni_id_tr1.push_back(uni_id[i]);
-            y1[n1++] = atof(phen_buf[idx][mphen].c_str());
-            //LOGGER << i << " " << idx << " " << phen_buf[idx][mphen] << " " << atof(phen_buf[idx][mphen].c_str()) << endl;
-        }
-        if (phen_buf[idx][mphen2] != "NA" && phen_buf[idx][mphen2] != "-9") {
-            uni_id_tr2.push_back(uni_id[i]);
-            y2[n2++] = atof(phen_buf[idx][mphen2].c_str());
-        }
-        ++ii;
-    }
-    y1.conservativeResize(n1);
-    y2.conservativeResize(n2);
-    
-    LOGGER << y1.size() << " non-missing phenotypes for trait #1 and " << y2.size() << " for trait #2" << endl;
-    if (y1.size()==0) LOGGER.e(0, "no non-missing phenotypes for trait 1.");
-    if (y2.size()==0) LOGGER.e(0, "no non-missing phenotypes for trait 2.");
-
-    // grm_kp contains the rows of grm_id to keep in order of uni_id, which is a subset of and in the same order of grm_id
-    vector<int> grm_kp_tr1;
-    vector<int> grm_kp_tr2;
-    
-    StrFunc::match(uni_id_tr1, grm_id, grm_kp_tr1);
-    StrFunc::match(uni_id_tr2, grm_id, grm_kp_tr2);
+    HEBivariate::Layout<eigenVector::Scalar> layout =
+        HEBivariate::alignPhenotypes<eigenVector::Scalar>(
+            uni_id, phen_ID, phen_buf, mphen, mphen2, grm_id);
     
     
     std::vector<HERegression::Reader> readers;
@@ -581,7 +543,8 @@ void gcta::HE_reg_bivar(string grm_file, bool m_grm_flag, string phen_file, stri
         for (auto *stream : A_bin) stream->close();
     };
     HEBivariate::Input<eigenVector::Scalar> input{
-        y1, y2, grm_kp_tr1, grm_kp_tr2, size_grm, readers, closeInputs, _out,
+        layout.firstPhenotype, layout.secondPhenotype, layout.firstGrmKeep,
+        layout.secondGrmKeep, size_grm, readers, closeInputs, _out,
     };
     HEBivariate::run(input);
 }

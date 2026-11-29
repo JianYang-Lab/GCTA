@@ -5,16 +5,61 @@
 #include "analysis/Distributions.h"
 
 #include "infra/Logger.h"
+#include "infra/utils.hpp"
 
 #include <Eigen/Dense>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <string>
 #include <vector>
+
+template<typename Scalar>
+HEBivariate::Layout<Scalar> HEBivariate::alignPhenotypes(
+    const std::vector<std::string> &commonIds,
+    const std::vector<std::string> &phenotypeIds,
+    const std::vector<std::vector<std::string>> &phenotypeValues,
+    int selectedTrait, int secondTrait,
+    const std::vector<std::string> &grmIds) {
+    Layout<Scalar> layout;
+    layout.firstPhenotype = HERegression::Vector<Scalar>::Zero(commonIds.size());
+    layout.secondPhenotype = HERegression::Vector<Scalar>::Zero(commonIds.size());
+
+    std::vector<int> phenotypeKeep;
+    match_legacy_ids(commonIds, phenotypeIds, phenotypeKeep);
+
+    std::vector<std::string> firstIds;
+    std::vector<std::string> secondIds;
+    unsigned long n1 = 0, n2 = 0;
+    for(std::size_t i = 0; i < phenotypeKeep.size(); i++) {
+        const int index = phenotypeKeep[i];
+        const std::string &first = phenotypeValues[index][selectedTrait - 1];
+        if(first != "NA" && first != "-9") {
+            firstIds.push_back(commonIds[i]);
+            layout.firstPhenotype[n1++] = atof(first.c_str());
+        }
+        const std::string &second = phenotypeValues[index][secondTrait - 1];
+        if(second != "NA" && second != "-9") {
+            secondIds.push_back(commonIds[i]);
+            layout.secondPhenotype[n2++] = atof(second.c_str());
+        }
+    }
+    layout.firstPhenotype.conservativeResize(n1);
+    layout.secondPhenotype.conservativeResize(n2);
+
+    LOGGER << layout.firstPhenotype.size() << " non-missing phenotypes for trait #1 and "
+           << layout.secondPhenotype.size() << " for trait #2" << std::endl;
+    if(layout.firstPhenotype.size() == 0) LOGGER.e(0, "no non-missing phenotypes for trait 1.");
+    if(layout.secondPhenotype.size() == 0) LOGGER.e(0, "no non-missing phenotypes for trait 2.");
+
+    match_legacy_ids(firstIds, grmIds, layout.firstGrmKeep);
+    match_legacy_ids(secondIds, grmIds, layout.secondGrmKeep);
+    return layout;
+}
 
 template<typename Scalar>
 void HEBivariate::run(const Input<Scalar> &input) {
@@ -419,5 +464,13 @@ void HEBivariate::run(const Input<Scalar> &input) {
     LOGGER << "Results from Haseman-Elston regression have been saved in [" + filename + "]." << std::endl;
 }
 
+template HEBivariate::Layout<float> HEBivariate::alignPhenotypes<float>(
+    const std::vector<std::string> &, const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &, int, int,
+    const std::vector<std::string> &);
+template HEBivariate::Layout<double> HEBivariate::alignPhenotypes<double>(
+    const std::vector<std::string> &, const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &, int, int,
+    const std::vector<std::string> &);
 template void HEBivariate::run<float>(const Input<float> &);
 template void HEBivariate::run<double>(const Input<double> &);
