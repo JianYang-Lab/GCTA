@@ -46,3 +46,20 @@ void REMLComponentNames::appendUnivariate(
     }
     varianceNames.push_back("V(e)");
 }
+
+void REMLComponentNames::appendBivariate(
+    std::vector<std::string> &varianceNames,
+    std::vector<std::string> &heritabilityNames, int grmCount,
+    bool residualCovariance) {
+    for(int i = 0; i < grmCount; i++) {
+        const std::string genetic = "G" + componentSuffix(i, grmCount);
+        varianceNames.push_back("V(" + genetic + ")_tr1");
+        varianceNames.push_back("V(" + genetic + ")_tr2");
+        varianceNames.push_back("C(" + genetic + ")_tr12");
+        heritabilityNames.push_back("V(" + genetic + ")/Vp_tr1");
+        heritabilityNames.push_back("V(" + genetic + ")/Vp_tr2");
+    }
+    varianceNames.push_back("V(e)_tr1");
+    varianceNames.push_back("V(e)_tr2");
+    if(residualCovariance) varianceNames.push_back("C(e)_tr12");
+}

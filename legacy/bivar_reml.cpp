@@ -12,6 +12,8 @@
 
 #include "gcta.h"
 
+#include "analysis/REMLComponentNames.h"
+
 void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, int mphen2, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, double prevalence2, bool no_constrain, bool ignore_Ce, vector<double> &fixed_rg_val, bool bivar_no_constrain) {
     _bivar_reml = true;
     _bivar_no_constrain = bivar_no_constrain;
@@ -310,19 +312,8 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
     _X_c *= 2;
 
     // names of variance component
-    for (i = 0; i < grm_files.size(); i++) {
-        stringstream strstrm;
-        if (grm_files.size() == 1) strstrm << "";
-        else strstrm << i + 1;
-        _var_name.push_back("V(G" + strstrm.str() + ")_tr1");
-        _var_name.push_back("V(G" + strstrm.str() + ")_tr2");
-        _var_name.push_back("C(G" + strstrm.str() + ")_tr12");
-        _hsq_name.push_back("V(G" + strstrm.str() + ")/Vp_tr1");
-        _hsq_name.push_back("V(G" + strstrm.str() + ")/Vp_tr2");
-    }
-    _var_name.push_back("V(e)_tr1");
-    _var_name.push_back("V(e)_tr2");
-    if (!ignore_Ce) _var_name.push_back("C(e)_tr12");
+    REMLComponentNames::appendBivariate(
+        _var_name, _hsq_name, static_cast<int>(grm_files.size()), !ignore_Ce);
     _ignore_Ce = ignore_Ce;
 
     // run REML algorithm

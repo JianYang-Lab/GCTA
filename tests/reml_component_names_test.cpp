@@ -99,6 +99,116 @@ bool testAppendPreservesExistingEntries() {
     return ok;
 }
 
+struct BivariateCase {
+    const char *label;
+    int grmCount;
+    bool residualCovariance;
+    std::vector<std::string> varianceNames;
+    std::vector<std::string> heritabilityNames;
+};
+
+bool runBivariateCase(const BivariateCase &testCase) {
+    std::vector<std::string> varianceNames;
+    std::vector<std::string> heritabilityNames;
+    REMLComponentNames::appendBivariate(
+        varianceNames, heritabilityNames, testCase.grmCount,
+        testCase.residualCovariance);
+
+    bool ok = expectNames(varianceNames, testCase.varianceNames,
+                          std::string(testCase.label)
+                              + " bivariate variance names");
+    ok = expectNames(heritabilityNames, testCase.heritabilityNames,
+                     std::string(testCase.label)
+                         + " bivariate heritability names") && ok;
+
+    const std::size_t expectedVarianceCount = static_cast<std::size_t>(
+        3 * testCase.grmCount + (testCase.residualCovariance ? 3 : 2));
+    const std::size_t expectedHeritabilityCount =
+        static_cast<std::size_t>(2 * testCase.grmCount);
+    ok = check(varianceNames.size() == expectedVarianceCount,
+               std::string(testCase.label) + " bivariate variance count is "
+                   + std::to_string(varianceNames.size()) + ", expected "
+                   + std::to_string(expectedVarianceCount))
+        && ok;
+    ok = check(heritabilityNames.size() == expectedHeritabilityCount,
+               std::string(testCase.label)
+                   + " bivariate heritability count is "
+                   + std::to_string(heritabilityNames.size()) + ", expected "
+                   + std::to_string(expectedHeritabilityCount))
+        && ok;
+    for(const std::string &name : heritabilityNames) {
+        ok = check(name.find("C(") == std::string::npos
+                       && name.find("V(e)") == std::string::npos,
+                   std::string(testCase.label)
+                       + " bivariate heritability name \"" + name
+                       + "\" is a covariance or residual name")
+            && ok;
+    }
+    return ok;
+}
+
+bool testBivariateAppendPreservesExistingEntries() {
+    std::vector<std::string> varianceNames = {"existing variance"};
+    std::vector<std::string> heritabilityNames = {"existing heritability"};
+    REMLComponentNames::appendBivariate(varianceNames, heritabilityNames, 2,
+                                        true);
+
+    const std::vector<std::string> expectedVarianceNames = {
+        "existing variance",
+        "V(G1)_tr1",
+        "V(G1)_tr2",
+        "C(G1)_tr12",
+        "V(G2)_tr1",
+        "V(G2)_tr2",
+        "C(G2)_tr12",
+        "V(e)_tr1",
+        "V(e)_tr2",
+        "C(e)_tr12",
+    };
+    const std::vector<std::string> expectedHeritabilityNames = {
+        "existing heritability",
+        "V(G1)/Vp_tr1",
+        "V(G1)/Vp_tr2",
+        "V(G2)/Vp_tr1",
+        "V(G2)/Vp_tr2",
+    };
+    bool ok = expectNames(varianceNames, expectedVarianceNames,
+                          "bivariate append variance names");
+    ok = expectNames(heritabilityNames, expectedHeritabilityNames,
+                     "bivariate append heritability names") && ok;
+    return ok;
+}
+
+bool testBivariateAppendWithoutResidualCovariance() {
+    std::vector<std::string> varianceNames = {"existing variance"};
+    std::vector<std::string> heritabilityNames = {"existing heritability"};
+    REMLComponentNames::appendBivariate(varianceNames, heritabilityNames, 1,
+                                        false);
+
+    const std::vector<std::string> expectedVarianceNames = {
+        "existing variance",
+        "V(G)_tr1",
+        "V(G)_tr2",
+        "C(G)_tr12",
+        "V(e)_tr1",
+        "V(e)_tr2",
+    };
+    const std::vector<std::string> expectedHeritabilityNames = {
+        "existing heritability",
+        "V(G)/Vp_tr1",
+        "V(G)/Vp_tr2",
+    };
+    bool ok = expectNames(varianceNames, expectedVarianceNames,
+                          "bivariate append variance names without C(e)");
+    ok = expectNames(heritabilityNames, expectedHeritabilityNames,
+                     "bivariate append heritability names without C(e)")
+        && ok;
+    ok = check(std::find(varianceNames.begin(), varianceNames.end(),
+                         "C(e)_tr12") == varianceNames.end(),
+               "bivariate append variance names contain C(e)_tr12") && ok;
+    return ok;
+}
+
 }
 
 int main() {
@@ -143,6 +253,42 @@ int main() {
     }
     if(!testAppendPreservesExistingEntries()) {
         std::cerr << "REML component names append case failed" << std::endl;
+        passed = false;
+    }
+
+    const std::vector<BivariateCase> bivariateCases = {
+        {"one GRM", 1, true,
+         {"V(G)_tr1", "V(G)_tr2", "C(G)_tr12", "V(e)_tr1", "V(e)_tr2",
+          "C(e)_tr12"},
+         {"V(G)/Vp_tr1", "V(G)/Vp_tr2"}},
+        {"one GRM without C(e)", 1, false,
+         {"V(G)_tr1", "V(G)_tr2", "C(G)_tr12", "V(e)_tr1", "V(e)_tr2"},
+         {"V(G)/Vp_tr1", "V(G)/Vp_tr2"}},
+        {"two GRMs", 2, true,
+         {"V(G1)_tr1", "V(G1)_tr2", "C(G1)_tr12", "V(G2)_tr1", "V(G2)_tr2",
+          "C(G2)_tr12", "V(e)_tr1", "V(e)_tr2", "C(e)_tr12"},
+         {"V(G1)/Vp_tr1", "V(G1)/Vp_tr2", "V(G2)/Vp_tr1", "V(G2)/Vp_tr2"}},
+        {"two GRMs without C(e)", 2, false,
+         {"V(G1)_tr1", "V(G1)_tr2", "C(G1)_tr12", "V(G2)_tr1", "V(G2)_tr2",
+          "C(G2)_tr12", "V(e)_tr1", "V(e)_tr2"},
+         {"V(G1)/Vp_tr1", "V(G1)/Vp_tr2", "V(G2)/Vp_tr1", "V(G2)/Vp_tr2"}},
+    };
+    for(const BivariateCase &testCase : bivariateCases) {
+        if(!runBivariateCase(testCase)) {
+            std::cerr << "REML bivariate component names case failed: "
+                      << testCase.label << std::endl;
+            passed = false;
+        }
+    }
+    if(!testBivariateAppendPreservesExistingEntries()) {
+        std::cerr << "REML bivariate component names append case failed"
+                  << std::endl;
+        passed = false;
+    }
+    if(!testBivariateAppendWithoutResidualCovariance()) {
+        std::cerr << "REML bivariate component names append case without "
+                     "C(e) failed"
+                  << std::endl;
         passed = false;
     }
     return passed ? 0 : 1;
