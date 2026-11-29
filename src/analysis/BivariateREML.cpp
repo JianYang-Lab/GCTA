@@ -7,6 +7,7 @@
 
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <sstream>
@@ -134,6 +135,58 @@ bool computInverseLogdetLU(BivariateREML::Matrix<Scalar> &matrix, double &logdet
     return true;
 }
 
+}
+
+BivariateREML::ComponentPlan BivariateREML::makeComponentPlan(
+    int geneticComponentCount, int n1, int n2, bool ignoreCe) {
+    ComponentPlan plan;
+    plan.n1 = n1;
+    plan.n2 = n2;
+
+    const int geneticCount = 3 * geneticComponentCount;
+    for(int k = 0; k < geneticComponentCount; k++) {
+        const int pos = 3 * k;
+        plan.correlation.trait1.push_back(pos);
+        plan.correlation.trait2.push_back(pos + 1);
+        plan.correlation.covariance.push_back(pos + 2);
+    }
+    plan.correlation.trait1.push_back(geneticCount);
+    plan.correlation.trait2.push_back(geneticCount + 1);
+    if(!ignoreCe) plan.correlation.covariance.push_back(geneticCount + 2);
+
+    const int componentCount = geneticCount + (ignoreCe ? 2 : 3);
+    plan.componentIndices.resize(componentCount);
+    for(int i = 0; i < componentCount; i++) {
+        plan.componentIndices[i] = i;
+    }
+
+    for(int k = 0; k < geneticComponentCount; k++) {
+        plan.reserve.push_back(ReserveCapacity(n1, 0));
+        plan.reserve.push_back(ReserveCapacity(0, n2));
+        plan.reserve.push_back(ReserveCapacity(n2, n1));
+    }
+    plan.reserve.push_back(ReserveCapacity(1, 0));
+    plan.reserve.push_back(ReserveCapacity(0, 1));
+    if(!ignoreCe) plan.reserve.push_back(ReserveCapacity(n2, n1));
+
+    return plan;
+}
+
+template<typename Scalar>
+void BivariateREML::reserveComponents(Components<Scalar> &components,
+                                      const ComponentPlan &plan) {
+    const int size = plan.n1 + plan.n2;
+    const int componentCount = static_cast<int>(plan.componentIndices.size());
+    components.resize(componentCount, Sparse<Scalar>(size, size));
+
+    std::vector<int> capacity(size);
+    for(int i = 0; i < componentCount; i++) {
+        std::fill(capacity.begin(), capacity.begin() + plan.n1,
+                  plan.reserve[i].first);
+        std::fill(capacity.begin() + plan.n1, capacity.end(),
+                  plan.reserve[i].second);
+        components[i].reserve(capacity);
+    }
 }
 
 template<typename Scalar>
@@ -372,6 +425,11 @@ template void BivariateREML::fillResidualComponents<float>(
 template void BivariateREML::fillResidualComponents<double>(
     const std::vector<int> &, const std::vector<int> &, int, int, bool,
     Components<double> &, int);
+
+template void BivariateREML::reserveComponents<float>(Components<float> &,
+                                                      const ComponentPlan &);
+template void BivariateREML::reserveComponents<double>(Components<double> &,
+                                                       const ComponentPlan &);
 
 template BivariateREML::Matrix<float> BivariateREML::stackDesign<float>(
     const Matrix<float> &, const std::vector<int> &, const std::vector<int> &,

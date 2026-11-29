@@ -7,6 +7,7 @@
 #include <Eigen/Sparse>
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace BivariateREML {
@@ -28,6 +29,32 @@ namespace BivariateREML {
         std::vector<int> trait2;
         std::vector<int> covariance;
     };
+
+    // One sparse component's reserve capacity, split at n1: the first n1
+    // columns reserve the first count and the last n2 columns the second.
+    using ReserveCapacity = std::pair<int, int>;
+
+    // Sparse layout for G >= 1 genetic components: correlation positions,
+    // the selected component indices, and the reserve capacity of each
+    // component. There are 3G + 3 components, one fewer when the residual
+    // covariance is ignored.
+    struct ComponentPlan {
+        int n1 = 0;
+        int n2 = 0;
+        CorrelationLayout correlation;
+        std::vector<int> componentIndices;
+        std::vector<ReserveCapacity> reserve;
+    };
+
+    // Builds the component plan for G >= 1 genetic components.
+    ComponentPlan makeComponentPlan(int geneticComponentCount, int n1, int n2,
+                                    bool ignoreCe);
+
+    // Resizes components to one n1+n2 square matrix per planned component,
+    // then reserves each component's per-column capacity in place.
+    template<typename Scalar>
+    void reserveComponents(Components<Scalar> &components,
+                           const ComponentPlan &plan);
 
     // Fills the three sparse genetic blocks at pos, pos+1 and pos+2:
     // G1(i,j) = grm(rowMap[nms1[i]], columnMap[nms1[j]]),
@@ -119,6 +146,11 @@ namespace BivariateREML {
     extern template void fillResidualComponents<double>(
         const std::vector<int> &, const std::vector<int> &, int, int, bool,
         Components<double> &, int);
+
+    extern template void reserveComponents<float>(Components<float> &,
+                                                  const ComponentPlan &);
+    extern template void reserveComponents<double>(Components<double> &,
+                                                   const ComponentPlan &);
 
     extern template Matrix<float> stackDesign<float>(
         const Matrix<float> &, const std::vector<int> &,

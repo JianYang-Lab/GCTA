@@ -580,6 +580,223 @@ int storedEntryCount(const Sparse<Scalar> &component) {
     return count;
 }
 
+struct GeneticBlocks {
+    Dense trait1;
+    Dense trait2;
+    Dense covariance;
+};
+
+GeneticBlocks keepMapGeneticBlocks() {
+    GeneticBlocks blocks;
+    blocks.trait1 = (Dense(5, 5) <<
+        101.25, 102.25, 105.25, 0.0, 0.0,
+        201.25, 202.25, 205.25, 0.0, 0.0,
+        501.25, 502.25, 505.25, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0).finished();
+    blocks.trait2 = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 404.25, 405.25,
+        0.0, 0.0, 0.0, 504.25, 505.25).finished();
+    blocks.covariance = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 104.25, 105.25,
+        0.0, 0.0, 0.0, 204.25, 205.25,
+        0.0, 0.0, 0.0, 504.25, 505.25,
+        0.0, 402.25, 405.25, 0.0, 0.0,
+        501.25, 502.25, 505.25, 0.0, 0.0).finished();
+    return blocks;
+}
+
+struct ResidualBlocks {
+    Dense trait1;
+    Dense trait2;
+    Dense covariance;
+};
+
+ResidualBlocks residualBlocks() {
+    ResidualBlocks blocks;
+    blocks.trait1 = (Dense(5, 5) <<
+        1.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0).finished();
+    blocks.trait2 = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 1.0).finished();
+    blocks.covariance = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 1.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0, 0.0).finished();
+    return blocks;
+}
+
+// Literal component plans for G = 1, 2 with and without the residual
+// covariance, all at the asymmetric sizes n1 = 3 and n2 = 2.
+struct PlanOracle {
+    int geneticComponentCount;
+    bool ignoreCe;
+    int componentCount;
+    std::vector<int> componentIndices;
+    BivariateREML::CorrelationLayout correlation;
+    std::vector<BivariateREML::ReserveCapacity> reserve;
+};
+
+std::vector<PlanOracle> componentPlanOracles() {
+    return {
+        {1, false, 6,
+         {0, 1, 2, 3, 4, 5},
+         {{0, 3}, {1, 4}, {2, 5}},
+         {{3, 0}, {0, 2}, {2, 3}, {1, 0}, {0, 1}, {2, 3}}},
+        {1, true, 5,
+         {0, 1, 2, 3, 4},
+         {{0, 3}, {1, 4}, {2}},
+         {{3, 0}, {0, 2}, {2, 3}, {1, 0}, {0, 1}}},
+        {2, false, 9,
+         {0, 1, 2, 3, 4, 5, 6, 7, 8},
+         {{0, 3, 6}, {1, 4, 7}, {2, 5, 8}},
+         {{3, 0}, {0, 2}, {2, 3}, {3, 0}, {0, 2}, {2, 3},
+          {1, 0}, {0, 1}, {2, 3}}},
+        {2, true, 8,
+         {0, 1, 2, 3, 4, 5, 6, 7},
+         {{0, 3, 6}, {1, 4, 7}, {2, 5}},
+         {{3, 0}, {0, 2}, {2, 3}, {3, 0}, {0, 2}, {2, 3},
+          {1, 0}, {0, 1}}},
+    };
+}
+
+bool checkComponentPlan(const BivariateREML::ComponentPlan &plan,
+                        const PlanOracle &oracle) {
+    const std::string label =
+        "plan G=" + std::to_string(oracle.geneticComponentCount) +
+        (oracle.ignoreCe ? " ignoreCe" : " keepCe");
+    if(!check(plan.n1 == 3 && plan.n2 == 2,
+              (label + " sample sizes differ").c_str())) return false;
+    if(!check(static_cast<int>(plan.componentIndices.size()) ==
+                  oracle.componentCount,
+              (label + " component count differs").c_str())) return false;
+    for(int i = 0; i < oracle.componentCount; i++) {
+        if(!check(plan.componentIndices[i] == i,
+                  (label + " component index " + std::to_string(i) +
+                   " differs").c_str())) return false;
+    }
+    if(!check(plan.componentIndices == oracle.componentIndices,
+              (label + " component indices differ").c_str())) return false;
+    if(!check(plan.correlation.trait1 == oracle.correlation.trait1,
+              (label + " trait 1 positions differ").c_str())) return false;
+    if(!check(plan.correlation.trait2 == oracle.correlation.trait2,
+              (label + " trait 2 positions differ").c_str())) return false;
+    if(!check(plan.correlation.covariance == oracle.correlation.covariance,
+              (label + " covariance positions differ").c_str())) return false;
+    if(!check(static_cast<int>(plan.reserve.size()) == oracle.componentCount,
+              (label + " reserve pair count differs").c_str())) return false;
+    for(int i = 0; i < oracle.componentCount; i++) {
+        if(!check(plan.reserve[i] == oracle.reserve[i],
+                  (label + " reserve pair " + std::to_string(i) +
+                   " differs").c_str())) return false;
+    }
+    return true;
+}
+
+bool testComponentPlans() {
+    for(const PlanOracle &oracle : componentPlanOracles()) {
+        const BivariateREML::ComponentPlan plan =
+            BivariateREML::makeComponentPlan(
+                oracle.geneticComponentCount, 3, 2, oracle.ignoreCe);
+        if(!checkComponentPlan(plan, oracle)) return false;
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testComponentPlanApplication(double tolerance) {
+    const Matrix<Scalar> grm = bivariateGrmFixture<Scalar>();
+    const std::vector<int> keep{1, 4, 2, 5};
+    const std::vector<int> nms1{0, 2, 3};
+    const std::vector<int> nms2{1, 3};
+    const int n1 = 3;
+    const int n2 = 2;
+    const GeneticBlocks genetic = keepMapGeneticBlocks();
+    const ResidualBlocks residual = residualBlocks();
+
+    for(const PlanOracle &oracle : componentPlanOracles()) {
+        const BivariateREML::ComponentPlan plan =
+            BivariateREML::makeComponentPlan(
+                oracle.geneticComponentCount, n1, n2, oracle.ignoreCe);
+        const std::string label =
+            "plan application G=" + std::to_string(oracle.geneticComponentCount) +
+            (oracle.ignoreCe ? " ignoreCe" : " keepCe");
+
+        Components<Scalar> components;
+        BivariateREML::reserveComponents(components, plan);
+        if(!check(static_cast<int>(components.size()) == oracle.componentCount,
+                  (label + " component count differs").c_str())) return false;
+        for(int i = 0; i < oracle.componentCount; i++) {
+            if(!check(components[i].rows() == n1 + n2 &&
+                          components[i].cols() == n1 + n2,
+                      (label + " component size differs").c_str())) return false;
+        }
+
+        for(int k = 0; k < oracle.geneticComponentCount; k++) {
+            const int pos = plan.correlation.trait1[k];
+            BivariateREML::fillGeneticComponents(
+                grm, keep, keep, nms1, nms2, n1, n2, components, pos);
+            if(!checkDense(denseComponent(components[pos]), genetic.trait1,
+                           tolerance, (label + " genetic trait 1 differs").c_str()) ||
+               !checkDense(denseComponent(components[pos + 1]), genetic.trait2,
+                           tolerance, (label + " genetic trait 2 differs").c_str()) ||
+               !checkDense(denseComponent(components[pos + 2]),
+                           genetic.covariance, tolerance,
+                           (label + " genetic covariance differs").c_str())) {
+                return false;
+            }
+            if(!check(storedEntryCount(components[pos]) == 9,
+                      (label + " genetic trait 1 entry count differs").c_str()) ||
+               !check(storedEntryCount(components[pos + 1]) == 4,
+                      (label + " genetic trait 2 entry count differs").c_str()) ||
+               !check(storedEntryCount(components[pos + 2]) == 12,
+                      (label + " genetic covariance entry count differs").c_str())) {
+                return false;
+            }
+        }
+
+        const int residualPos = plan.correlation.trait1.back();
+        BivariateREML::fillResidualComponents(
+            nms1, nms2, n1, n2, oracle.ignoreCe, components, residualPos);
+        if(!checkDense(denseComponent(components[residualPos]), residual.trait1,
+                       tolerance, (label + " residual trait 1 differs").c_str()) ||
+           !checkDense(denseComponent(components[residualPos + 1]), residual.trait2,
+                       tolerance, (label + " residual trait 2 differs").c_str())) {
+            return false;
+        }
+        if(!check(storedEntryCount(components[residualPos]) == 3,
+                  (label + " residual trait 1 entry count differs").c_str()) ||
+           !check(storedEntryCount(components[residualPos + 1]) == 2,
+                  (label + " residual trait 2 entry count differs").c_str())) {
+            return false;
+        }
+        if(!oracle.ignoreCe) {
+            if(!checkDense(denseComponent(components[residualPos + 2]),
+                           residual.covariance, tolerance,
+                           (label + " residual covariance differs").c_str())) {
+                return false;
+            }
+            if(!check(storedEntryCount(components[residualPos + 2]) == 2,
+                      (label + " residual covariance entry count differs").c_str())) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 template<typename Scalar>
 bool testGeneticComponentsKeepMap(double tolerance) {
     const Matrix<Scalar> grm = bivariateGrmFixture<Scalar>();
@@ -593,30 +810,13 @@ bool testGeneticComponentsKeepMap(double tolerance) {
     BivariateREML::fillGeneticComponents(
         grm, keep, keep, nms1, nms2, n1, n2, components, 0);
 
-    const Dense expectedG1 = (Dense(5, 5) <<
-        101.25, 102.25, 105.25, 0.0, 0.0,
-        201.25, 202.25, 205.25, 0.0, 0.0,
-        501.25, 502.25, 505.25, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0).finished();
-    const Dense expectedG2 = (Dense(5, 5) <<
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 404.25, 405.25,
-        0.0, 0.0, 0.0, 504.25, 505.25).finished();
-    const Dense expectedGc = (Dense(5, 5) <<
-        0.0, 0.0, 0.0, 104.25, 105.25,
-        0.0, 0.0, 0.0, 204.25, 205.25,
-        0.0, 0.0, 0.0, 504.25, 505.25,
-        0.0, 402.25, 405.25, 0.0, 0.0,
-        501.25, 502.25, 505.25, 0.0, 0.0).finished();
+    const GeneticBlocks expected = keepMapGeneticBlocks();
 
-    if(!checkDense(denseComponent(components[0]), expectedG1, tolerance,
+    if(!checkDense(denseComponent(components[0]), expected.trait1, tolerance,
                    "keep-map G1 differs")) return false;
-    if(!checkDense(denseComponent(components[1]), expectedG2, tolerance,
+    if(!checkDense(denseComponent(components[1]), expected.trait2, tolerance,
                    "keep-map G2 differs")) return false;
-    if(!checkDense(denseComponent(components[2]), expectedGc, tolerance,
+    if(!checkDense(denseComponent(components[2]), expected.covariance, tolerance,
                    "keep-map GC differs")) return false;
 
     return check(storedEntryCount(components[0]) == 9,
@@ -730,30 +930,13 @@ bool testResidualComponents(double tolerance) {
     BivariateREML::fillResidualComponents(
         nms1, nms2, n1, n2, false, components, 6);
 
-    const Dense expectedE1 = (Dense(5, 5) <<
-        1.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 1.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 1.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0).finished();
-    const Dense expectedE2 = (Dense(5, 5) <<
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 1.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 1.0).finished();
-    const Dense expectedEc = (Dense(5, 5) <<
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0, 1.0,
-        0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 1.0, 0.0, 0.0).finished();
+    const ResidualBlocks expected = residualBlocks();
 
-    if(!checkDense(denseComponent(components[6]), expectedE1, tolerance,
+    if(!checkDense(denseComponent(components[6]), expected.trait1, tolerance,
                    "residual E1 differs") ||
-       !checkDense(denseComponent(components[7]), expectedE2, tolerance,
+       !checkDense(denseComponent(components[7]), expected.trait2, tolerance,
                    "residual E2 differs") ||
-       !checkDense(denseComponent(components[8]), expectedEc, tolerance,
+       !checkDense(denseComponent(components[8]), expected.covariance, tolerance,
                    "residual EC differs")) {
         return false;
     }
@@ -779,9 +962,9 @@ bool testResidualComponents(double tolerance) {
     ignored[8].finalize();
     BivariateREML::fillResidualComponents(
         nms1, nms2, n1, n2, true, ignored, 6);
-    if(!checkDense(denseComponent(ignored[6]), expectedE1, tolerance,
+    if(!checkDense(denseComponent(ignored[6]), expected.trait1, tolerance,
                    "ignored-residual E1 differs") ||
-       !checkDense(denseComponent(ignored[7]), expectedE2, tolerance,
+       !checkDense(denseComponent(ignored[7]), expected.trait2, tolerance,
                    "ignored-residual E2 differs")) {
         return false;
     }
@@ -1352,6 +1535,7 @@ bool runAll(double tolerance) {
         testSparseOrderingAndSymmetry<Scalar>(tolerance) &&
         testGeneticComponentLayouts<Scalar>(tolerance) &&
         testResidualComponents<Scalar>(tolerance) &&
+        testComponentPlanApplication<Scalar>(tolerance) &&
         testStackDesign<Scalar>() &&
         runConstrainTests<Scalar>(tolerance) &&
         runCalculateTests<Scalar>(tolerance) &&
@@ -1363,6 +1547,10 @@ bool runAll(double tolerance) {
 
 int main() {
     bool passed = true;
+    if(!testComponentPlans()) {
+        std::cerr << "bivariate component plan checks failed" << std::endl;
+        passed = false;
+    }
     if(!runAll<float>(2e-4)) {
         std::cerr << "float bivariate REML inversion checks failed" << std::endl;
         passed = false;

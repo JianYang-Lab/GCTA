@@ -111,29 +111,19 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
     if ((_flag_CC && prevalence<-1) || (_flag_CC2 && prevalence2<-1)) LOGGER << "Note: we can specify the disease prevalence by the option --reml-bivar-prevalence so that GCTA can transform the variance explained to the underlying liability scale." << endl;
 
     int pos = 0;
-    _r_indx.clear();
     _bivar_pos.resize(3);
-
-    static const int n1_elements[] = {n1, 0, n2, 1, 0, n2};
-    static const int n2_elements[] = {0, n2, n1, 0, 1, n1};
-    vector<int> n_element(_n);
+    BivariateREML::ComponentPlan plan;
 
     if (grm_flag) {
-        for (i = 0; i < 3 + 3 - ignore_Ce; i++) _r_indx.push_back(i);
-        _Asp.resize(_r_indx.size(), eigenSparseMat(_n, _n)); 
+        plan = BivariateREML::makeComponentPlan(1, n1, n2, ignore_Ce);
+        _r_indx = plan.componentIndices;
+        BivariateREML::reserveComponents(_Asp, plan);
 
-        //reserve the memory
-        for (int i = 0; i < _r_indx.size(); i++){
-            std::fill(n_element.begin(), n_element.begin() + n1, n1_elements[i]);
-            std::fill(n_element.begin() + n1, n_element.end(), n2_elements[i]);
-            _Asp[i].reserve(n_element);
-        }
-        
         if (!no_lrt) drop_comp(drop);
 
-        _bivar_pos[0].push_back(pos);
-        _bivar_pos[1].push_back(pos + 1);
-        _bivar_pos[2].push_back(pos + 2);
+        _bivar_pos[0].push_back(plan.correlation.trait1[0]);
+        _bivar_pos[1].push_back(plan.correlation.trait2[0]);
+        _bivar_pos[2].push_back(plan.correlation.covariance[0]);
         BivariateREML::fillGeneticComponents(
             _grm, _keep, _keep, nms1, nms2, n1, n2, _Asp, pos);
         pos += 3;
@@ -143,24 +133,11 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
     } 
     else if (m_grm_flag) {
         if (!sex_file.empty()) update_sex(sex_file);
-        for (i = 0; i < 3 * grm_files.size() + 3 - ignore_Ce; i++) _r_indx.push_back(i);
-        _Asp.resize(_r_indx.size(), eigenSparseMat(_n, _n));
+        plan = BivariateREML::makeComponentPlan(
+            static_cast<int>(grm_files.size()), n1, n2, ignore_Ce);
+        _r_indx = plan.componentIndices;
+        BivariateREML::reserveComponents(_Asp, plan);
 
-        for (int i = 0; i < 3 * grm_files.size(); i++){
-            std::fill(n_element.begin(), n_element.begin() + n1, n1_elements[i % 3]);
-            std::fill(n_element.begin() + n1, n_element.end(), n2_elements[i % 3]);
-            _Asp[i].reserve(n_element);
-        }
-
-        for(int i = 3 * grm_files.size(); i < _r_indx.size(); i++){
-            int index_element = i - 3 * grm_files.size() + 3;
-            std::fill(n_element.begin(), n_element.begin() + n1, n1_elements[index_element]);
-            std::fill(n_element.begin() + n1, n_element.end(), n2_elements[index_element]);
-            _Asp[i].reserve(n_element);
-        }
-       
-            
-        //for (i = 0; i < _r_indx.size(); i++) (_Asp[i]).resize(_n, _n);
         if (!no_lrt) drop_comp(drop);
         string prev_file = grm_files[0];
         vector<string> prev_grm_id(grm_id);
@@ -174,9 +151,9 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
             StrFunc::match(uni_id, grm_id, kp);
             int pos0 = pos;
 
-            _bivar_pos[0].push_back(pos);
-            _bivar_pos[1].push_back(pos + 1);
-            _bivar_pos[2].push_back(pos + 2);
+            _bivar_pos[0].push_back(plan.correlation.trait1[k]);
+            _bivar_pos[1].push_back(plan.correlation.trait2[k]);
+            _bivar_pos[2].push_back(plan.correlation.covariance[k]);
             BivariateREML::fillGeneticComponents(
                 _grm, kp, _keep, nms1, nms2, n1, n2, _Asp, pos);
             pos += 3;
@@ -188,9 +165,9 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
         _grm.resize(0, 0);
     }
 
-    _bivar_pos[0].push_back(pos);
-    _bivar_pos[1].push_back(pos + 1);
-    if (!ignore_Ce) _bivar_pos[2].push_back(pos + 2);
+    _bivar_pos[0].push_back(plan.correlation.trait1.back());
+    _bivar_pos[1].push_back(plan.correlation.trait2.back());
+    if (!ignore_Ce) _bivar_pos[2].push_back(plan.correlation.covariance.back());
     BivariateREML::fillResidualComponents(
         nms1, nms2, n1, n2, ignore_Ce, _Asp, pos);
     pos += 3 - ignore_Ce;
