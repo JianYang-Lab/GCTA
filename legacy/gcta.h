@@ -219,7 +219,6 @@ private:
 
 
     void calcu_mu(bool ssq_flag = false);
-    void calcu_maf();
     void mu_func(int j, vector<double> &fac);
     void check_autosome();
     void check_chrX();
@@ -366,7 +365,6 @@ private:
     int _snp_num;
     vector<double> _rc_rate;
     vector<int> _include; // initialized in the read_bimfile()
-    eigenVector _maf;
 
     // fam file
     vector<string> _fid;

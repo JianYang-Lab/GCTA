@@ -1483,19 +1483,6 @@ void gcta::calcu_mu(bool ssq_flag) {
     }
 }
 
-void gcta::calcu_maf()
-{
-    if (_mu.empty()) calcu_mu();
-
-    int i = 0, m = _include.size();
-    _maf.resize(m);
-    #pragma omp parallel for
-    for(int i = 0; i < m; i++){
-        _maf[i] = 0.5*_mu[_include[i]];
-        if(_maf[i] > 0.5) _maf[i] = 1.0 - _maf[i];
-    }
-}
-
 void gcta::mu_func(int j, vector<double> &fac) {
     int i = 0;
     double fcount = 0.0, f_buf = 0.0;
