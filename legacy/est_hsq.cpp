@@ -20,6 +20,7 @@
 #include "analysis/REMLComponentNames.h"
 #include "analysis/REMLDesign.h"
 #include "analysis/REMLDiagonal.h"
+#include "analysis/REMLEnvironment.h"
 #include "analysis/REMLInput.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLReducedModel.h"
@@ -196,7 +197,6 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
 
     vector<string> uni_id;
     map<string, int> uni_id_map;
-    map<string, int>::iterator iter;
     REMLSampleLayout::Layout<eigenVector::Scalar> layout =
         REMLSampleLayout::alignPhenotype<eigenVector::Scalar>(
             _fid, _pid, _keep, phen_ID, phen_buf, mphen);
@@ -288,44 +288,15 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
     }
 
     // GE interaction
-    vector<eigenMatrix> E_float(E_fac_num);
-    eigenMatrix qE_float, mbuf;
-    if (qGE_flag) {
-        qE_float.resize(_n, qE_fac_num);
-        for (int i = 0; i < qGE_ID.size(); i++) {
-            iter = uni_id_map.find(qGE_ID[i]);
-            if (iter == uni_id_map.end()) continue;
-            for (int j = 0; j < qE_fac_num; j++) qE_float(iter->second, j) = atof(qGE[i][j].c_str());
-        }
-        for (int j = 0; j < qE_fac_num; j++) {
-            mbuf = ((qE_float.block(0, j, _n, 1))*(qE_float.block(0, j, _n, 1)).transpose());
-            for (int i = 0; i < grm_files.size(); i++, pos++) (_A[pos]) = (_A[i]).array() * mbuf.array();
-        }
-    }
-    if (GE_flag) {
-        vector< vector<string> > E_str(E_fac_num);
-        for (int i = 0; i < E_fac_num; i++) E_str[i].resize(_n);
-        for (int i = 0; i < GE_ID.size(); i++) {
-            iter = uni_id_map.find(GE_ID[i]);
-            if (iter != uni_id_map.end()) {
-                for (int j = 0; j < E_fac_num; j++) E_str[j][iter->second] = GE[i][j];
-            }
-        }
-        for (int j = 0; j < E_fac_num; j++) {
-            stringstream errmsg;
-            errmsg << "too many classes for the " << j + 1 << "th environmental factor. \nPlease make sure you input a discrete variable as the environmental factor.";
-            string errmsg1 = errmsg.str();
-            errmsg.str("");
-            errmsg << "the " << j + 1 << "th environmental factor has only one class.";
-            string errmsg2 = errmsg.str();
-            coeff_mat(E_str[j], E_float[j], errmsg1, errmsg2);
-            mbuf = ((E_float[j])*(E_float[j]).transpose());
-            for (int i = 0; i < grm_files.size(); i++, pos++) (_A[pos]) = (_A[i]).array() * mbuf.array();
-        }
-    }
+    REMLEnvironment::Factors<eigenMatrix::Scalar> environment =
+        REMLEnvironment::alignFactors<eigenMatrix::Scalar>(
+            _n, uni_id_map, qGE_flag, qE_fac_num, qGE_ID, qGE,
+            GE_flag, E_fac_num, GE_ID, GE);
+    REMLEnvironment::appendInteractions<eigenMatrix::Scalar>(
+        _A, static_cast<int>(grm_files.size()), environment);
 
     // construct X matrix
-    construct_X(_n, uni_id_map, qcovar_flag, qcovar_num, qcovar_ID, qcovar, covar_flag, covar_num, covar_ID, covar, E_float, qE_float);
+    construct_X(_n, uni_id_map, qcovar_flag, qcovar_num, qcovar_ID, qcovar, covar_flag, covar_num, covar_ID, covar, environment.categorical, environment.quantitative);
 
     // names of variance component
     REMLComponentNames::appendUnivariate(
