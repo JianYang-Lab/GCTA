@@ -227,7 +227,7 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
     _r_indx.clear();
     vector<int> kp;
     if (grm_flag) {
-        for (int i = 0; i < 1 + qE_fac_num + E_fac_num + 1; i++) _r_indx.push_back(i);
+        _r_indx = REMLEnvironment::componentIndices(1, qE_fac_num, E_fac_num);
         if (!no_lrt) drop_comp(drop);
         _A.resize(_r_indx.size());
         if (mlmassoc) StrFunc::match(uni_id, grm_id, kp);
@@ -241,7 +241,8 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
         _grm.resize(0, 0);
     } else if (m_grm_flag) {
         if (!sex_file.empty()) update_sex(sex_file);
-        for (int i = 0; i < (1 + qE_fac_num + E_fac_num) * grm_files.size() + 1; i++) _r_indx.push_back(i);
+        _r_indx = REMLEnvironment::componentIndices(
+            static_cast<int>(grm_files.size()), qE_fac_num, E_fac_num);
         if (!no_lrt) drop_comp(drop);
         _A.resize(_r_indx.size());
         string prev_file = grm_files[0];

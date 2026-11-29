@@ -56,6 +56,14 @@ namespace REMLEnvironment {
     void appendInteractions(std::vector<Matrix<Scalar>> &components, int grmCount,
                             const Factors<Scalar> &factors);
 
+    // Returns the variance-component slots in legacy order: one slot per GRM,
+    // then each quantitative environment factor with the GRM index varying
+    // fastest, then each categorical environment factor in the same order,
+    // and finally the residual slot. The indices are consecutive.
+    std::vector<int> componentIndices(int grmCount,
+                                      int quantitativeEnvironmentCount,
+                                      int categoricalEnvironmentCount);
+
     extern template Factors<float> alignFactors<float>(
         int, const std::map<std::string, int> &, bool, int,
         const std::vector<std::string> &,

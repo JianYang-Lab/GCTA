@@ -61,6 +61,17 @@ REMLEnvironment::Factors<Scalar> REMLEnvironment::alignFactors(
     return factors;
 }
 
+std::vector<int> REMLEnvironment::componentIndices(
+    int grmCount, int quantitativeEnvironmentCount,
+    int categoricalEnvironmentCount) {
+    const int componentCount = grmCount * (1 + quantitativeEnvironmentCount
+                                           + categoricalEnvironmentCount);
+    std::vector<int> indices;
+    indices.reserve(componentCount + 1);
+    for(int i = 0; i <= componentCount; i++) indices.push_back(i);
+    return indices;
+}
+
 template<typename Scalar>
 void REMLEnvironment::appendInteractions(
     std::vector<REMLEnvironment::Matrix<Scalar>> &components, int grmCount,

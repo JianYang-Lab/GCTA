@@ -16,6 +16,7 @@
 #include "analysis/MLMA.h"
 #include "analysis/MLMALOCO.h"
 #include "analysis/REMLComponentNames.h"
+#include "analysis/REMLEnvironment.h"
 #include "analysis/REMLSampleLayout.h"
 
 #include <utility>
@@ -99,7 +100,7 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
     _r_indx.clear();
     vector<int> kp;
     if (subtract_grm_flag) {
-        for(i=0; i < 2; i++) _r_indx.push_back(i);
+        _r_indx = REMLEnvironment::componentIndices(1, 0, 0);
         _A.resize(_r_indx.size());
 
         LOGGER << "\nReading the primary GRM from [" << grm_files[1] << "] ..." << endl;
@@ -119,7 +120,8 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
         _grm_N.resize(0,0);
     }
     else {
-        for(i=0; i < grm_files.size() + 1; i++) _r_indx.push_back(i);
+        _r_indx = REMLEnvironment::componentIndices(
+            static_cast<int>(grm_files.size()), 0, 0);
         _A.resize(_r_indx.size());
         if(grm_flag){
             StrFunc::match(uni_id, grm_id, kp);

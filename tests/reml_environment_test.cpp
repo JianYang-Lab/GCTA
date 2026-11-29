@@ -373,6 +373,41 @@ bool testZeroGrm() {
                  "zero-GRM categorical factors differ") && ok;
 }
 
+bool expectIndices(const std::vector<int> &actual,
+                   const std::vector<int> &expected,
+                   const std::string &label) {
+    if(actual == expected) return true;
+    std::cerr << label << " differs: expected [";
+    for(std::size_t i = 0; i < expected.size(); i++) {
+        if(i > 0) std::cerr << ", ";
+        std::cerr << expected[i];
+    }
+    std::cerr << "], actual [";
+    for(std::size_t i = 0; i < actual.size(); i++) {
+        if(i > 0) std::cerr << ", ";
+        std::cerr << actual[i];
+    }
+    std::cerr << "]" << std::endl;
+    return false;
+}
+
+// The expected vectors are literal: slot order is base GRMs, then each
+// quantitative factor with the GRM index fastest, then each categorical
+// factor, then the residual.
+bool testComponentIndices() {
+    bool ok = true;
+    ok = expectIndices(REMLEnvironment::componentIndices(0, 0, 0), {0},
+                       "component indices (0, 0, 0)") && ok;
+    ok = expectIndices(REMLEnvironment::componentIndices(1, 0, 0), {0, 1},
+                       "component indices (1, 0, 0)") && ok;
+    ok = expectIndices(REMLEnvironment::componentIndices(2, 0, 0), {0, 1, 2},
+                       "component indices (2, 0, 0)") && ok;
+    ok = expectIndices(REMLEnvironment::componentIndices(2, 1, 1),
+                       {0, 1, 2, 3, 4, 5, 6},
+                       "component indices (2, 1, 1)") && ok;
+    return ok;
+}
+
 #ifndef _WIN32
 bool expectFatal(const std::filesystem::path &directory,
                  const std::function<void()> &action,
@@ -469,6 +504,7 @@ bool testFatalCases(const std::filesystem::path &directory) {
 
 int main() {
     bool success = true;
+    success = testComponentIndices() && success;
     success = testFactors<float>() && success;
     success = testFactors<double>() && success;
     success = testInteractions<float>() && success;
