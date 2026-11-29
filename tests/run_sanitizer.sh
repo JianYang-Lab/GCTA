@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD="${1:-${ROOT}/build/Sanitizer}"
+BUILD="$(realpath "${1:-${ROOT}/build/Sanitizer}")"
 JOBS="${JOBS:-4}"
 
 # ASan aborts when its runtime is not first in the preload list. Configure with
