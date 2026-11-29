@@ -9,6 +9,48 @@
 #include <string>
 #include <vector>
 
+LDRegion::Score LDRegion::readScore(std::ifstream &input, const std::string &filename) {
+    std::string buffer;
+    int count = 0;
+    std::getline(input, buffer);
+    while(std::getline(input, buffer)) {
+        if(buffer.size() > 0) count++;
+    }
+    input.close();
+    input.open(filename.c_str());
+
+    Score score;
+    score.count = count;
+    score.snpNames.resize(count);
+    score.chromosomes.resize(count);
+    score.positions.resize(count);
+    score.mu.resize(count);
+    score.meanRsq.resize(count);
+    score.snpNum.resize(count);
+    score.maxRsq.resize(count);
+    score.ldscore.resize(count);
+
+    int i = 0;
+    std::getline(input, buffer);
+    while(input) {
+        input >> buffer;
+        if(input.eof() || buffer.size() < 1) break;
+        score.snpNames[i] = buffer;
+        if(!(input >> score.chromosomes[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if(!(input >> score.positions[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if(!(input >> score.mu[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        score.mu[i] *= 2.0;
+        if(!(input >> score.meanRsq[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if(!(input >> score.snpNum[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if(!(input >> score.maxRsq[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if(!(input >> score.ldscore[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        std::getline(input, buffer);
+        i++;
+    }
+    input.close();
+    return score;
+}
+
 LDRegion::Partitions LDRegion::partition(const LDScore::Input &input, int segmentBp, int windowSnp) {
     const unsigned long m = input.include.size();
     Partitions result;

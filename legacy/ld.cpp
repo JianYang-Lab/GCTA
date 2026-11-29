@@ -158,41 +158,18 @@ void gcta::ld_seg(string i_ld_file, int seg_size, int wind_size, double rsq_cuto
         ifstream ild(i_ld_file.c_str());
         if (!ild) LOGGER.e(0, "cannot open the file [" + i_ld_file + "] to read.");
 
-        string str_buf;
         LOGGER << "Reading per-SNP LD score from [" + i_ld_file + "] ..." << endl;
-        getline(ild, str_buf); // get the header
-        while(getline(ild, str_buf)){
-            if(str_buf.size() > 0) m++;
-        }
-        ild.close();
-        ild.open(i_ld_file.c_str());
-        _snp_num = m;
-        _snp_name.resize(m);
-        _chr.resize(m);
-        _bp.resize(m);
-        _mu.resize(m);
-        mrsq.resize(m);
-        snp_num.resize(m);
-        max_rsq.resize(m);
-        ldscore.resize(m);
-        i = 0;
-        getline(ild, str_buf); // get the header
-        while (ild) {
-            ild >> str_buf;
-            if (ild.eof() || str_buf.size() < 1) break;
-            _snp_name[i] = str_buf;
-            if(!(ild >> _chr[i])) LOGGER.e(0, "in the file [" + i_ld_file + "].");
-            if(!(ild >> _bp[i])) LOGGER.e(0, "in the file [" + i_ld_file + "].");
-            if(!(ild >> _mu[i])) LOGGER.e(0, "in the file [" + i_ld_file + "].");
-            _mu[i] *= 2.0;
-            if(!(ild >> mrsq[i])) LOGGER.e(0, "in the file [" + i_ld_file + "].");
-            if(!(ild >> snp_num[i])) LOGGER.e(0, "in the file [" + i_ld_file + "].");
-            if(!(ild >> max_rsq[i])) LOGGER.e(0, "in the file [" + i_ld_file + "].");
-            if(!(ild >> ldscore[i])) LOGGER.e(0, "in the file [" + i_ld_file + "].");
-            getline(ild, str_buf);
-            i++;
-        }
-        ild.close();
+        LDRegion::Score score = LDRegion::readScore(ild, i_ld_file);
+        _snp_num = score.count;
+        _snp_name = std::move(score.snpNames);
+        _chr = std::move(score.chromosomes);
+        _bp = std::move(score.positions);
+        _mu = std::move(score.mu);
+        mrsq = std::move(score.meanRsq);
+        snp_num = std::move(score.snpNum);
+        max_rsq = std::move(score.maxRsq);
+        ldscore = std::move(score.ldscore);
+        m = score.count;
         LOGGER << "Per-SNP LD score for " << m << " SNPs read from [" + i_ld_file + "]." << endl;
 
         _include.resize(m);
