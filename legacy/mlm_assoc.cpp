@@ -13,6 +13,7 @@
 #include "gcta.h"
 
 #include "analysis/MLMA.h"
+#include "analysis/MLMALOCO.h"
 
 #include <utility>
 
@@ -268,28 +269,24 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     chrs = loco_chromosomes.autosomes;
     vector<int> include_o(_include);
     map<string, int> snp_name_map_o(_snp_name_map);
-    vector<float> m_chrs_f(chrs.size());
-    vector<float *> grm_chrs(chrs.size());
-    vector<float *> geno_chrs(chrs.size());
-    vector< vector<int> > icld_chrs(chrs.size());
     LOGGER<<endl;
     if(_mu.empty()) calcu_mu();
     LOGGER<<"\nCalculating the genetic relationship matrix for each of the "<<chrs.size()<<" chromosomes ... "<<endl;
-    for(c1=0; c1<chrs.size(); c1++){
-        LOGGER<<"Chr "<<chrs[c1]<<":"<<endl;
-        extract_chr(chrs[c1], chrs[c1]);
+    MLMALOCO::State state = MLMALOCO::build(chrs, [&](int chr) {
+        LOGGER<<"Chr "<<chr<<":"<<endl;
+        extract_chr(chr, chr);
         make_grm_mkl(inbred);
-        
-        m_chrs_f[c1]=(float)_include.size();
-        icld_chrs[c1]=_include;
+
+        vector<int> markers(_include);
+        const unsigned long marker_count = static_cast<unsigned long>(_include.size());
         _include=include_o;
         _snp_name_map=snp_name_map_o;
-        
-        geno_chrs[c1]=_geno_mkl;
-        _geno_mkl=NULL;
-        grm_chrs[c1]=_grm_mkl;
+        MLMALOCO::Built built{std::move(markers), marker_count,
+            std::unique_ptr<float[]>(_grm_mkl), std::unique_ptr<float[]>(_geno_mkl)};
         _grm_mkl=NULL;
-    }
+        _geno_mkl=NULL;
+        return built;
+    });
     for(i=0; i<_keep.size(); i++) grm_id.push_back(_fid[_keep[i]]+":"+_pid[_keep[i]]);
     
     MLMA::SampleMap sample_map = MLMA::sampleMap(_fid, _pid, _keep);
@@ -319,43 +316,44 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     _A.resize(_r_indx.size());
     _A[1]=eigenMatrix::Identity(_n, _n);
     
-    vector<eigenVector> beta(chrs.size()), se(chrs.size()), pval(chrs.size());
-    for(c1=0; c1<chrs.size(); c1++){
-        LOGGER<<"\n-----------------------------------\n#Chr "<<chrs[c1]<<":"<<endl;
-        extract_chr(chrs[c1], chrs[c1]);
-        
-        _A[0]=MLMA::makeLocoGrm<eigenMatrix::Scalar>(c1, chrs, grm_chrs, m_chrs_f, kp, _n);
-        
-        // run REML algorithm
-        reml(false, true, true, reml_priors, reml_priors_var, -2.0, -2.0, no_constrain, true, true);
-        std::vector<float> y = MLMA::associationPhenotype<eigenVector::Scalar>(_y, _X, _b, no_adj_covar);
-        reml_priors.clear();
-        reml_priors_var=_varcmp;
-        _P.resize(0,0);
-        _A[0].resize(0,0);
+    vector<MLMALOCO::Evaluation<eigenMatrix::Scalar>> evaluations =
+        MLMALOCO::evaluate<eigenMatrix::Scalar>(std::move(state), kp, _n,
+            reml_priors, reml_priors_var,
+            [&](int chr, MLMA::Matrix<eigenMatrix::Scalar> loco_grm, float *genotypes,
+                unsigned long n, vector<double> &priors, vector<double> &priors_var) {
+                LOGGER<<"\n-----------------------------------\n#Chr "<<chr<<":"<<endl;
+                extract_chr(chr, chr);
 
-        if(no_adj_covar)  mlma_calcu_stat_covar(y.data(), (geno_chrs[c1]), n, _include.size(), beta[c1], se[c1], pval[c1]);
-        else mlma_calcu_stat(y.data(), (geno_chrs[c1]), n, _include.size(), beta[c1], se[c1], pval[c1]);
-        
-        _include=include_o;
-        _snp_name_map=snp_name_map_o;
-        LOGGER<<"-----------------------------------"<<endl;
-    }
-    
-    for(c1=0; c1<chrs.size(); c1++){
-        delete[] (grm_chrs[c1]);
-        delete[] (geno_chrs[c1]);
-    }
-    
+                _A[0]=std::move(loco_grm);
+
+                // run REML algorithm
+                reml(false, true, true, priors, priors_var, -2.0, -2.0, no_constrain, true, true);
+                std::vector<float> y = MLMA::associationPhenotype<eigenVector::Scalar>(_y, _X, _b, no_adj_covar);
+                priors.clear();
+                priors_var=_varcmp;
+                _P.resize(0,0);
+                _A[0].resize(0,0);
+
+                eigenVector beta, se, pval;
+                if(no_adj_covar)  mlma_calcu_stat_covar(y.data(), genotypes, n, _include.size(), beta, se, pval);
+                else mlma_calcu_stat(y.data(), genotypes, n, _include.size(), beta, se, pval);
+
+                _include=include_o;
+                _snp_name_map=snp_name_map_o;
+                LOGGER<<"-----------------------------------"<<endl;
+                return MLMA::Result<eigenMatrix::Scalar>{
+                    std::move(beta), std::move(se), std::move(pval)};
+            });
+
     string filename=_out+".loco.mlma";
     LOGGER<<"\nSaving the results of the mixed linear model association analyses of "<<_include.size()<<" SNPs to ["+filename+"] ..."<<endl;
     ofstream ofile(filename.c_str());
     if(!ofile) LOGGER.e(0, "cannot open the file ["+filename+"] to write.");
     MLMA::writeAssociationHeader(ofile);
-    for(c1=0; c1<chrs.size(); c1++){
-        for(i=0; i<icld_chrs[c1].size(); i++){
-            j=icld_chrs[c1][i];
-            MLMA::AssociationRecord record{_chr[j], _snp_name[j], _bp[j], _ref_A[j], _other_A[j], 0.5*_mu[j], beta[c1][i], se[c1][i], pval[c1][i]};
+    for(c1=0; c1<evaluations.size(); c1++){
+        for(i=0; i<evaluations[c1].markers.size(); i++){
+            j=evaluations[c1].markers[i];
+            MLMA::AssociationRecord record{_chr[j], _snp_name[j], _bp[j], _ref_A[j], _other_A[j], 0.5*_mu[j], evaluations[c1].association.beta[i], evaluations[c1].association.se[i], evaluations[c1].association.pval[i]};
             MLMA::writeAssociationRow(ofile, record);
         }
     }
