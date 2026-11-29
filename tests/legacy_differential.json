@@ -492,8 +492,8 @@
       "legacy_flags": ["--make-bK"],
       "script": "test_legacy_commands.py",
       "scenario": "make-bk",
-      "invocation": "scenario_make_bk invokes --make-bK 0.05 --save-ram at 1 and 4 threads",
-      "outputs": ["threads_*/bk.grm.bin", "threads_*/bk.grm.N.bin", "threads_*/bk.grm.id"],
+      "invocation": "scenario_make_bk invokes --make-bK 0.05 --save-ram and independently constructed binary GRMs at 1 and 4 threads, checking below/equal/above-threshold off-diagonals, a below-threshold diagonal, preserved counts and IDs, keep/remove and make-grm/grm-align fallbacks, plus missing-count, gzip pre-registration and legacy two-value diagnostics before pruning artifacts",
+      "outputs": ["threads_*/bk.grm.*", "threshold/threads_*/pruned.grm.*", "fallback/keep/threads_*/pruned.grm.*", "fallback/remove/threads_*/pruned.grm.*", "precedence/make/threads_*/made.grm.*", "precedence/align/threads_*/source_*.aligned.grm.*"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {

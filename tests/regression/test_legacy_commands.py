@@ -4888,6 +4888,7 @@ def scenario_grm_align(gcta, work):
 
 
 def scenario_make_bk(gcta, work):
+    work = Path(work)
     prefix, _ = make_basic_fixture(work)
     grm = run_gcta(gcta, work, "source", ["--bfile", prefix, "--make-grm-v1"])
     original = read_floats(path_with(grm, ".grm.bin"))
@@ -4903,7 +4904,7 @@ def scenario_make_bk(gcta, work):
     for threads in (1, 4):
         output = run_legacy(
             gcta,
-            Path(work) / f"threads_{threads}",
+            work / f"threads_{threads}",
             "bk",
             ["--grm", grm, "--make-bK", 0.05, "--save-ram"],
             threads,
@@ -4914,6 +4915,241 @@ def scenario_make_bk(gcta, work):
         assert path_with(output, ".grm.id").read_bytes() == path_with(grm, ".grm.id").read_bytes()
         outputs.append(output)
     assert_grm_equal(outputs[0], outputs[1])
+
+    threshold = 0.25
+    threshold_ids = [("F2", "I3"), ("F1", "I10"), ("F1", "I2"), ("F2", "I1")]
+    threshold_matrix = [
+        [0.1, 0.2, 0.25, 0.15],
+        [0.2, 0.9, 0.3, 0.25],
+        [0.25, 0.3, 0.8, 0.4],
+        [0.15, 0.25, 0.4, 0.7],
+    ]
+    threshold_counts = [
+        [100, 101, 102, 103],
+        [101, 104, 105, 106],
+        [102, 105, 107, 108],
+        [103, 106, 108, 109],
+    ]
+
+    def write_binary(prefix, sample_ids, values, sample_counts):
+        prefix = Path(prefix)
+        prefix.parent.mkdir(parents=True, exist_ok=True)
+        path_with(prefix, ".grm.id").write_text(
+            "".join(f"{family}\t{individual}\n" for family, individual in sample_ids),
+            encoding="utf-8",
+        )
+        lower = [values[row][column] for row in range(len(values)) for column in range(row + 1)]
+        path_with(prefix, ".grm.bin").write_bytes(struct.pack(f"<{len(lower)}f", *lower))
+        lower_counts = [
+            sample_counts[row][column]
+            for row in range(len(sample_counts))
+            for column in range(row + 1)
+        ]
+        path_with(prefix, ".grm.N.bin").write_bytes(
+            struct.pack(f"<{len(lower_counts)}f", *lower_counts)
+        )
+
+    threshold_source = work / "threshold" / "input" / "source"
+    write_binary(threshold_source, threshold_ids, threshold_matrix, threshold_counts)
+    source_values = read_floats(path_with(threshold_source, ".grm.bin"))
+    expected_values = []
+    index = 0
+    for row in range(len(threshold_ids)):
+        for column in range(row + 1):
+            value = source_values[index]
+            expected_values.append(0.0 if column < row and value < threshold else value)
+            index += 1
+    assert expected_values[0] == source_values[0]
+    assert expected_values[1] == 0.0
+    assert expected_values[3] == source_values[3]
+    expected_bin = struct.pack(f"<{len(expected_values)}f", *expected_values)
+    threshold_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            work / "threshold" / f"threads_{threads}",
+            "pruned",
+            ["--grm", threshold_source, "--make-bK", threshold, "--save-ram"],
+            threads,
+            f"The off-diagonals that are < {threshold} are set to zero.",
+        )
+        assert path_with(output, ".grm.bin").read_bytes() == expected_bin
+        assert path_with(output, ".grm.N.bin").read_bytes() == path_with(
+            threshold_source, ".grm.N.bin"
+        ).read_bytes()
+        assert path_with(output, ".grm.id").read_bytes() == path_with(
+            threshold_source, ".grm.id"
+        ).read_bytes()
+        threshold_outputs.append(output)
+    assert path_with(threshold_outputs[0], ".grm.bin").read_bytes() == path_with(
+        threshold_outputs[1], ".grm.bin"
+    ).read_bytes()
+
+    def expected_subset(indices):
+        source_bin = read_floats(path_with(threshold_source, ".grm.bin"))
+        source_counts = read_floats(path_with(threshold_source, ".grm.N.bin"))
+        subset_bin = []
+        subset_counts = []
+        for subset_row, source_row in enumerate(indices):
+            for subset_column, source_column in enumerate(indices[: subset_row + 1]):
+                index = source_row * (source_row + 1) // 2 + source_column
+                value = source_bin[index]
+                subset_bin.append(
+                    0.0 if subset_column < subset_row and value < threshold else value
+                )
+                subset_counts.append(source_counts[index])
+        return (
+            struct.pack(f"<{len(subset_bin)}f", *subset_bin),
+            struct.pack(f"<{len(subset_counts)}f", *subset_counts),
+        )
+
+    (work / "fallback").mkdir(parents=True, exist_ok=True)
+    keep_file = work / "fallback" / "keep.txt"
+    keep_file.write_text("F1\tI10\nF2\tI1\n", encoding="utf-8")
+    remove_file = work / "fallback" / "remove.txt"
+    remove_file.write_text("F2\tI3\n", encoding="utf-8")
+    fallback_cases = (
+        ("keep", ["--keep", keep_file], [1, 3], "2 individuals are kept from"),
+        ("remove", ["--remove", remove_file], [1, 2, 3], "1 individuals are removed from"),
+    )
+    for name, modifier, indices, terminal in fallback_cases:
+        expected_bin, expected_counts = expected_subset(indices)
+        fallback_outputs = []
+        for threads in (1, 4):
+            output = run_legacy(
+                gcta,
+                work / "fallback" / name / f"threads_{threads}",
+                "pruned",
+                ["--grm", threshold_source, "--make-bK", threshold, "--save-ram", *modifier],
+                threads,
+                f"The off-diagonals that are < {threshold} are set to zero.",
+            )
+            assert path_with(output, ".grm.bin").read_bytes() == expected_bin
+            assert path_with(output, ".grm.N.bin").read_bytes() == expected_counts
+            log = path_with(output, ".log").read_text(encoding="utf-8")
+            assert terminal in log
+            fallback_outputs.append(output)
+        assert path_with(fallback_outputs[0], ".grm.bin").read_bytes() == path_with(
+            fallback_outputs[1], ".grm.bin"
+        ).read_bytes()
+
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            work / "precedence" / "make" / f"threads_{threads}",
+            "made",
+            ["--grm", threshold_source, "--make-grm", "--make-bK", threshold, "--save-ram"],
+            threads,
+            "GRM of 4 individuals has been saved",
+        )
+        for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
+            assert path_with(output, suffix).read_bytes() == path_with(
+                threshold_source, suffix
+            ).read_bytes()
+        log = path_with(output, ".log").read_text(encoding="utf-8")
+        assert "The off-diagonals that are <" not in log
+
+    for threads in (1, 4):
+        case = work / "precedence" / "align" / f"threads_{threads}"
+        alignment_sources = [case / "source_a", case / "source_b"]
+        for source in alignment_sources:
+            write_binary(source, threshold_ids, threshold_matrix, threshold_counts)
+        grm_list = case / "grms.txt"
+        grm_list.write_text("".join(f"{source}\n" for source in alignment_sources), encoding="utf-8")
+        output = run_legacy(
+            gcta,
+            case,
+            "aligned",
+            ["--grm", grm_list, "--grm-align", "--make-bK", threshold, "--save-ram"],
+            threads,
+            "2 GRMs have been aligned",
+        )
+        for source in alignment_sources:
+            for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
+                assert path_with(source, suffix).is_file()
+            assert path_with(source, ".aligned.grm.N.bin").read_bytes() == path_with(
+                threshold_source, ".grm.N.bin"
+            ).read_bytes()
+            assert path_with(source, ".aligned.grm.id").read_bytes() == path_with(
+                threshold_source, ".grm.id"
+            ).read_bytes()
+        assert not path_with(output, ".grm.bin").exists()
+        log = path_with(output, ".log").read_text(encoding="utf-8")
+        assert "The off-diagonals that are <" not in log
+
+    errors = work / "errors"
+    if errors.exists():
+        shutil.rmtree(errors)
+
+    missing_counts = errors / "missing-counts" / "source"
+    write_binary(missing_counts, threshold_ids, threshold_matrix, threshold_counts)
+    path_with(missing_counts, ".grm.N.bin").unlink()
+    expect_error(
+        gcta,
+        errors / "missing-counts",
+        "prune",
+        ["--grm", missing_counts, "--make-bK", threshold, "--save-ram", "--out", "out"],
+    )
+    console = (errors / "missing-counts" / "prune.console").read_text(encoding="utf-8")
+    diagnostics = [
+        f"Reading IDs of the GRM from [{missing_counts}.grm.id].",
+        f"4 IDs are read from [{missing_counts}.grm.id].",
+        f"Reading the GRM from [{missing_counts}.grm.bin].",
+        f"cannot open the file [{missing_counts}.grm.N.bin] to read.",
+    ]
+    position = -1
+    for diagnostic in diagnostics:
+        assert diagnostic in console, f"Missing diagnostic {diagnostic!r}:\n{console}"
+        index = console.index(diagnostic)
+        assert index > position, f"Diagnostic out of order {diagnostic!r}:\n{console}"
+        position = index
+    assert "The off-diagonals that are <" not in console
+    assert not list((errors / "missing-counts").glob("out.grm.*"))
+
+    gzip_source = errors / "gzip" / "source"
+    path_with(gzip_source, ".grm.id").parent.mkdir(parents=True, exist_ok=True)
+    path_with(gzip_source, ".grm.id").write_text(
+        "".join(f"{family}\t{individual}\n" for family, individual in threshold_ids),
+        encoding="utf-8",
+    )
+    with gzip.open(path_with(gzip_source, ".grm.gz"), "wt", encoding="utf-8") as stream:
+        for row in range(len(threshold_ids)):
+            for column in range(row + 1):
+                stream.write(
+                    f"{row + 1}\t{column + 1}\t{threshold_counts[row][column]}\t"
+                    f"{threshold_matrix[row][column]}\n"
+                )
+    expect_error(
+        gcta,
+        errors / "gzip",
+        "prune",
+        ["--grm-gz", gzip_source, "--make-bK", threshold, "--out", "out"],
+    )
+    console = (errors / "gzip" / "prune.console").read_text(encoding="utf-8")
+    assert "can't find the --grm flag that is essential to --make-bK" in console
+    assert "Accepted options:" not in console
+    assert "The off-diagonals that are <" not in console
+    assert not list((errors / "gzip").glob("out.grm.*"))
+
+    expect_error(
+        gcta,
+        errors / "two-values",
+        "prune",
+        [
+            "--grm",
+            threshold_source,
+            "--make-bK",
+            threshold,
+            0.5,
+            "--save-ram",
+            "--out",
+            "out",
+        ],
+    )
+    console = (errors / "two-values" / "prune.console").read_text(encoding="utf-8")
+    assert 'invalid option "0.5".' in console
+    assert "The off-diagonals that are <" not in console
+    assert not list((errors / "two-values").glob("out.grm.*"))
 
 
 def scenario_grm_pca(gcta, work):

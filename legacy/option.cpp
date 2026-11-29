@@ -21,6 +21,7 @@
 #include "analysis/GRMAlignment.h"
 #include "analysis/GRMConversion.h"
 #include "analysis/GRMMerge.h"
+#include "analysis/GRMPruning.h"
 #include "analysis/GeneticDistance.h"
 #include "analysis/PCA.h"
 
@@ -1107,6 +1108,21 @@ void option(int option_num, char* option_str[])
         !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);
     if (pure_single_grm) {
         GRMConversion::convert(grm_file, grm_bin_flag || m_grm_bin_flag, out, grm_out_bin_flag);
+        return;
+    }
+    const bool pure_grm_bk = grm_terminal && grm_flag && !m_grm_flag && !pca_flag &&
+        !make_grm_flag && !align_grm_flag && bK_threshold > -1 &&
+        kp_indi_file.empty() && rm_indi_file.empty();
+    if (pure_grm_bk) {
+        GRMMerge::Samples samples;
+        const GRMMerge::IdFile ids = GRMMerge::readIds(grm_file, true, samples);
+        DenseGRM::MatrixData data = DenseGRM::read(
+            grm_file, static_cast<int>(ids.ids.size()),
+            grm_bin_flag || m_grm_bin_flag, false, false);
+        GRMPruning::apply(data.matrix, data.counts, samples.keep, bK_threshold, false);
+        const DenseGRM::Output output{data.matrix, data.counts,
+            samples.familyIds, samples.individualIds, samples.keep};
+        DenseGRM::write(output, out, grm_out_bin_flag);
         return;
     }
     if (grm_terminal && !pca_flag && !make_grm_flag && align_grm_flag) {
