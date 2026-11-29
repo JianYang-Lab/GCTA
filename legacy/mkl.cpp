@@ -13,6 +13,7 @@
 #include "gcta.h"
 
 #include "analysis/LDPruning.h"
+#include "analysis/MLMAGenotype.h"
 
 /////////////////
 // data functions
@@ -21,63 +22,13 @@ void gcta::make_XMat_mkl(float *X)
 {
     if (_mu.empty()) calcu_mu();
 
-    LOGGER << "Recoding genotypes (individual major mode) ..." << endl;
-    unsigned long i = 0, j = 0, n = _keep.size(), m = _include.size();
-
-    #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
-        if (_dosage_flag) {
-            for (j = 0; j < m; j++) {
-                if (_geno_dose[_keep[i]][_include[j]] < 1e5) {
-                    if (_allele1[_include[j]] == _ref_A[_include[j]]) X[i * m + j] = _geno_dose[_keep[i]][_include[j]];
-                    else X[i * m + j] = 2.0 - _geno_dose[_keep[i]][_include[j]];
-                } else X[i * m + j] = 1e6;
-            }
-            _geno_dose[i].clear();
-        } else {
-            for (j = 0; j < _include.size(); j++) {
-                if (!_snp_1[_include[j]][_keep[i]] || _snp_2[_include[j]][_keep[i]]) {
-                    if (_allele1[_include[j]] == _ref_A[_include[j]]) X[i * m + j] = _snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]];
-                    else X[i * m + j] = 2.0 - (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-                } else X[i * m + j] = 1e6;
-            }
-        }
-    }
+    MLMAGenotype::recode(X, _keep, _include, _dosage_flag, _geno_dose, _snp_1, _snp_2, _allele1, _ref_A);
 }
 
 void gcta::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu) {
     if (_mu.empty()) calcu_mu();
 
-    unsigned long i = 0, j = 0, k = 0, n = _keep.size(), m = _include.size();
-    sd_SNP.clear();
-    sd_SNP.resize(m);
-    if (_dosage_flag) {
-        #pragma omp parallel for private(i)
-        for (j = 0; j < m; j++) {
-            for (i = 0; i < n; i++) {
-                double d_buf = X[i * m + j] - _mu[_include[j]];
-                sd_SNP[j] += d_buf*d_buf;
-            }
-            sd_SNP[j] /= (n - 1.0);
-        }
-    } else {
-        for (j = 0; j < m; j++) sd_SNP[j] = _mu[_include[j]]*(1.0 - 0.5 * _mu[_include[j]]);
-    }
-    for (j = 0; j < m; j++) {
-        if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-        else sd_SNP[j] = sqrt(1.0 / sd_SNP[j]);
-    }
-
-    #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            k = i * m + j;
-            if (X[k] < 1e5) {
-                X[k] -= _mu[_include[j]];
-                X[k] *= sd_SNP[j];
-            } else if (miss_with_mu) X[k] = 0.0;
-        }
-    }
+    MLMAGenotype::standardize(X, sd_SNP, miss_with_mu, _keep, _include, _mu, _dosage_flag);
 }
 
 ////////////
