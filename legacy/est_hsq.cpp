@@ -424,26 +424,15 @@ void gcta::HE_reg(string grm_file, bool m_grm_flag, string phen_file, string kee
     if (!keep_indi_file.empty()) keep_indi(keep_indi_file);
     if (!remove_indi_file.empty()) remove_indi(remove_indi_file);
     
-    // find out matched unique ID
-    // model equations (yij and Aij) will be build based on the order of this unique ID vector uni_id, which is in the same order of grm_id
-    vector<string> uni_id;
-    map<string, int> uni_id_map;
-    map<string, int>::iterator iter;
-    for (i = 0; i < _keep.size(); i++) {
-        uni_id.push_back(_fid[_keep[i]] + ":" + _pid[_keep[i]]);    // in order of grm_id
-        uni_id_map.insert(pair<string, int>(_fid[_keep[i]] + ":" + _pid[_keep[i]], i));
-    }
     _n = _keep.size();
     if (_n < 1) LOGGER.e(0, "no individual is in common among the input files.");
     LOGGER << _n << " individuals are in common in these files." << endl;
-    
-    // fill phenotypes to _y vector based on the order of uni_id
-    _y.setZero(_n);
-    for (i = 0; i < phen_ID.size(); i++) {
-        iter = uni_id_map.find(phen_ID[i]);
-        if (iter == uni_id_map.end()) continue;
-        _y[iter->second] = atof(phen_buf[i][mphen - 1].c_str());
-    }
+
+    REMLSampleLayout::Layout<eigenVector::Scalar> layout =
+        REMLSampleLayout::alignPhenotype<eigenVector::Scalar>(
+            _fid, _pid, _keep, phen_ID, phen_buf, mphen);
+    vector<string> uni_id = std::move(layout.ids);
+    _y = std::move(layout.phenotype);
     
     vector<int> grm_kp;
     StrFunc::match(uni_id, grm_id, grm_kp);
