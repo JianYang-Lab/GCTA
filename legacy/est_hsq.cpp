@@ -23,6 +23,7 @@
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLReducedModel.h"
 #include "analysis/REMLReport.h"
+#include "analysis/REMLResidual.h"
 #include "analysis/REMLSampleLayout.h"
 #include "analysis/SNPBLUP.h"
 
@@ -299,24 +300,8 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
     }
     _A[_r_indx.size() - 1] = eigenMatrix::Identity(_n, _n);
     if(!weight_file.empty()){
-        // contruct weight
-        VectorXd v_weight(_n);
-        for (int i = 0; i < weight_ID.size(); i++) {
-            iter = uni_id_map.find(weight_ID[i]);
-            if (iter == uni_id_map.end()) continue;
-            v_weight(iter->second) = weights[i];
-        }
-        //v_weight = 1.0 / v_weight.array();
-        //v_weight = 1.0 / v_weight.array() - (1.0 / v_weight.array()).mean() + 1;
-        /*
-        ofstream o_test("weight_out.txt");
-        for(int i = 0; i < v_weight.size(); i++){
-            o_test << v_weight[i] << "\t" << _y[i] << endl;
-        }
-        o_test.close();
-        */
-
-        _A[_r_indx.size() - 1].diagonal() = v_weight;
+        REMLResidual::applyWeights<eigenVector::Scalar>(
+            _A[_r_indx.size() - 1], uni_id_map, weight_ID, weights);
     }
 
     // GE interaction
