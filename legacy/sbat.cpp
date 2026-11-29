@@ -103,7 +103,7 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
         iter2 = snp_name_map.find(mappings[i].end);
         bool skip = false;
         if (iter1 == snp_name_map.end() || iter2 == snp_name_map.end() || iter1->second >= iter2->second) skip = true;
-        snp_num_in_gene[i] = iter2->second - iter1->second + 1;
+        snp_num_in_gene[i] = skip ? 0 : iter2->second - iter1->second + 1;
         if(!skip && snp_num_in_gene[i] > 10000){
             LOGGER<<"Warning: Too many SNPs in the gene region ["<<gene_name[i]<<"]. Maximum limit is 10000. This gene is ignored in the analysis."<<endl;
             skip = true;  
