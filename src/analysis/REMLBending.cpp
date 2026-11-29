@@ -1,6 +1,11 @@
 #include "analysis/REMLBending.h"
 
+#include "infra/Logger.h"
+
 #include <Eigen/Dense>
+
+#include <cstddef>
+#include <vector>
 
 template<typename Scalar>
 bool REMLBending::bendEigenvalues(Vector<Scalar> &eval, double diagonalScale) {
@@ -22,5 +27,32 @@ bool REMLBending::bendEigenvalues(Vector<Scalar> &eval, double diagonalScale) {
     return true;
 }
 
+template<typename Scalar>
+void REMLBending::bendComponents(std::vector<Matrix<Scalar>> &components,
+                                 const std::vector<int> &componentIndices,
+                                 double diagonalScale, Matrix<Scalar> &inverseV,
+                                 Matrix<Scalar> &projection) {
+    inverseV.resize(0, 0);
+    projection.resize(0, 0);
+    LOGGER << "Bending the GRM(s) to be positive-definite (may take a while if there are multiple GRMs)..." << endl;
+    for (std::size_t i = 0; i + 1 < componentIndices.size(); i++) {
+        Eigen::SelfAdjointEigenSolver<Matrix<Scalar>> eigensolver(
+            components[componentIndices[i]]);
+        Vector<Scalar> eval = eigensolver.eigenvalues();
+        if (bendEigenvalues(eval, diagonalScale)) {
+            components[componentIndices[i]] = eigensolver.eigenvectors()
+                * Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval)
+                * eigensolver.eigenvectors().transpose();
+            LOGGER << "Bending the " << i + 1 << "th GRM completed." << endl;
+        }
+    }
+}
+
 template bool REMLBending::bendEigenvalues<float>(Vector<float> &, double);
 template bool REMLBending::bendEigenvalues<double>(Vector<double> &, double);
+template void REMLBending::bendComponents<float>(
+    std::vector<Matrix<float>> &, const std::vector<int> &, double,
+    Matrix<float> &, Matrix<float> &);
+template void REMLBending::bendComponents<double>(
+    std::vector<Matrix<double>> &, const std::vector<int> &, double,
+    Matrix<double> &, Matrix<double> &);

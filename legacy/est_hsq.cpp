@@ -651,22 +651,7 @@ bool gcta::calcu_Vi(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, i
 
 
 void gcta::bend_A() {
-    _Vi.resize(0, 0);
-    _P.resize(0, 0);
-    LOGGER << "Bending the GRM(s) to be positive-definite (may take a while if there are multiple GRMs)..." << endl;
-    int i = 0;
-    for (i = 0; i < _r_indx.size() - 1; i++) {
-        #ifdef SINGLE_PRECISION
-        SelfAdjointEigenSolver<eigenMatrix> eigensolver(_A[_r_indx[i]]);
-        #else
-        SelfAdjointEigenSolver<eigenMatrix> eigensolver((_A[_r_indx[i]]).cast<double>());
-        #endif
-        eigenVector eval = eigensolver.eigenvalues();
-        if (REMLBending::bendEigenvalues(eval, _reml_diag_mul)) {
-            (_A[_r_indx[i]]) = eigensolver.eigenvectors() * eigenDiagMat(eval) * eigensolver.eigenvectors().transpose();
-            LOGGER << "Bending the " << i + 1 << "th GRM completed." << endl;
-        }
-    }
+    REMLBending::bendComponents(_A, _r_indx, _reml_diag_mul, _Vi, _P);
 }
 
 double gcta::calcu_P(eigenMatrix &Vi, eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &P)
