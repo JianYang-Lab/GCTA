@@ -6,8 +6,31 @@
 #include "infra/Logger.h"
 
 #include <algorithm>
+#include <sstream>
 #include <string>
 #include <vector>
+
+std::vector<int> REMLReducedModel::selectComponents(
+    const std::vector<int> &fullIndices, std::vector<int> &drop) {
+    std::vector<int> reduced = fullIndices;
+    std::stable_sort(drop.begin(), drop.end());
+    drop.erase(std::unique(drop.begin(), drop.end()), drop.end());
+    for(int i = static_cast<int>(drop.size()) - 1; i >= 0; i--) {
+        if(drop[i] < 1 || drop[i] > static_cast<int>(fullIndices.size()) - 1) {
+            std::stringstream errmsg;
+            errmsg << "there " << (fullIndices.size() > 2 ? "are" : "is")
+                   << " only " << fullIndices.size() - 1
+                   << " genetic variance component in the model. You can't drop the "
+                   << drop[i] << "-th component.";
+            LOGGER.e(0, errmsg.str());
+        }
+        reduced.erase(reduced.begin() + drop[i] - 1);
+    }
+    if(fullIndices.size() == reduced.size()) {
+        LOGGER.e(0, "no component has been dropped from the model. Please check the --reml-lrt option.");
+    }
+    return reduced;
+}
 
 template<typename Scalar>
 REMLReducedModel::Result REMLReducedModel::evaluate(

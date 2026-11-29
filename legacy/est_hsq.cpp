@@ -412,19 +412,7 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
 }
 
 void gcta::drop_comp(vector<int> &drop) {
-    int i = 0;
-    stringstream errmsg;
-    _r_indx_drop = _r_indx;
-    stable_sort(drop.begin(), drop.end());
-    drop.erase(unique(drop.begin(), drop.end()), drop.end());
-    for (i = drop.size() - 1; i >= 0; i--) {
-        if (drop[i] < 1 || drop[i] > _r_indx.size() - 1) {
-            errmsg << "there " << (_r_indx.size() > 2 ? "are" : "is") << " only " << _r_indx.size() - 1 << " genetic variance component in the model. You can't drop the " << drop[i] << "-th component.";
-            LOGGER.e(0, errmsg.str());
-        }
-        _r_indx_drop.erase(_r_indx_drop.begin() + drop[i] - 1);
-    }
-    if (_r_indx.size() == _r_indx_drop.size()) LOGGER.e(0, "no component has been dropped from the model. Please check the --reml-lrt option.");
+    _r_indx_drop = REMLReducedModel::selectComponents(_r_indx, drop);
 }
 
 void gcta::construct_X(int n, map<string, int> &uni_id_map, bool qcovar_flag, int qcovar_num, vector<string> &qcovar_ID, vector< vector<string> > &qcovar, bool covar_flag, int covar_num, vector<string> &covar_ID, vector< vector<string> > &covar, vector<eigenMatrix> &E_float, eigenMatrix &qE_float) {

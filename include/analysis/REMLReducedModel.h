@@ -36,6 +36,14 @@ namespace REMLReducedModel {
         bool informationNotInvertible = false;
     };
 
+    // Resolves the --reml-lrt drop list against the full model. Each entry is a
+    // one-based position among the fitted genetic components, so it addresses
+    // the full index list rather than the component values. drop is sorted and
+    // deduplicated in place, and the returned list removes those positions in
+    // descending order; fullIndices is not modified.
+    std::vector<int> selectComponents(const std::vector<int> &fullIndices,
+                                      std::vector<int> &drop);
+
     // Starts from the equal-variance default of the reduced model and returns
     // its restricted log likelihood and the driver's live state. inverseV and
     // projection are the legacy _Vi and _P slots; the driver rewrites them. A
