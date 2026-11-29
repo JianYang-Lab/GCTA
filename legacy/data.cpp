@@ -12,6 +12,9 @@
 
 #include <sstream>
 
+#include "analysis/REMLSampleLayout.h"
+#include "analysis/SNPBLUP.h"
+
 #include "data/SnpSet.h"
 #include "data/io/GenotypeTextWriter.h"
 #include "data/io/PlinkWriter.h"
@@ -1581,36 +1584,18 @@ void gcta::save_freq(bool ssq_flag) {
 }
 
 void gcta::read_indi_blup(string blup_indi_file) {
-    vector< vector<string> > g_buf;
     ifstream i_indi_blup(blup_indi_file.c_str());
     if (!i_indi_blup) LOGGER.e(0, "cannot open the file [" + blup_indi_file + "] to read.");
-    string str_buf, id_buf;
-    vector<string> id, vs_buf;
-    int i = 0, j = 0, k = 0, col_num = 0;
-    while (i_indi_blup) {
-        i_indi_blup >> str_buf;
-        if (i_indi_blup.eof()) break;
-        id_buf = str_buf + ":";
-        i_indi_blup >> str_buf;
-        id_buf += str_buf;
-        getline(i_indi_blup, str_buf);
-        col_num = StrFunc::split_string(str_buf, vs_buf, " \t\n");
-        if (col_num < 1) continue;
-        id.push_back(id_buf);
-        g_buf.push_back(vs_buf);
-    }
+    const SNPBLUP::GeneticValues genetic_values =
+        SNPBLUP::readGeneticValues(i_indi_blup);
     i_indi_blup.close();
 
-    update_id_map_kp(id, _id_map, _keep);
-    map<string, int> uni_id_map;
-    map<string, int>::iterator iter;
-    for (i = 0; i < _keep.size(); i++) uni_id_map.insert(pair<string, int>(_fid[_keep[i]] + ":" + _pid[_keep[i]], i));
-    _varcmp_Py.setZero(_keep.size(), col_num / 2);
-    for (i = 0; i < id.size(); i++) {
-        iter = uni_id_map.find(id[i]);
-        if (iter == uni_id_map.end()) continue;
-        for (j = 0, k = 0; j < col_num; j += 2, k++) _varcmp_Py(iter->second, k) = atof(g_buf[i][j].c_str());
-    }
+    update_id_map_kp(genetic_values.ids, _id_map, _keep);
+    const REMLSampleLayout::SampleMap sample_map =
+        REMLSampleLayout::makeSampleMap(_fid, _pid, _keep);
+    _varcmp_Py.setZero(_keep.size(), genetic_values.columnCount / 2);
+    SNPBLUP::alignGeneticValues(_varcmp_Py, genetic_values.ids,
+        genetic_values.rows, sample_map.idRows, genetic_values.columnCount);
     LOGGER << "BLUP solution to the total genetic effects for " << _keep.size() << " individuals have been read from [" + blup_indi_file + "]." << endl;
 }
 

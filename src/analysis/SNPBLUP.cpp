@@ -1,10 +1,12 @@
 #include "analysis/SNPBLUP.h"
 
 #include "infra/Logger.h"
+#include "infra/utils.hpp"
 
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -84,6 +86,41 @@ SNPBLUP::Matrix<Scalar> SNPBLUP::dosage(const Input &input,
     return effects;
 }
 
+SNPBLUP::GeneticValues SNPBLUP::readGeneticValues(std::ifstream &input) {
+    GeneticValues values;
+    std::string str_buf, id_buf;
+    std::vector<std::string> fields;
+    while(input) {
+        input >> str_buf;
+        if(input.eof()) break;
+        id_buf = str_buf + ":";
+        input >> str_buf;
+        id_buf += str_buf;
+        std::getline(input, str_buf);
+        values.columnCount = split_legacy_string(str_buf, fields, " \t\n");
+        if(values.columnCount < 1) continue;
+        values.ids.push_back(id_buf);
+        values.rows.push_back(fields);
+    }
+    return values;
+}
+
+template<typename Scalar>
+void SNPBLUP::alignGeneticValues(
+    Matrix<Scalar> &destination, const std::vector<std::string> &ids,
+    const std::vector<std::vector<std::string>> &rows,
+    const std::map<std::string, int> &sampleRows, int columnCount) {
+    for(int i = 0; i < static_cast<int>(ids.size()); i++) {
+        const std::map<std::string, int>::const_iterator iter =
+            sampleRows.find(ids[i]);
+        if(iter == sampleRows.end()) continue;
+        for(int j = 0, k = 0; j < columnCount; j += 2, k++) {
+            destination(iter->second, k) =
+                static_cast<Scalar>(std::atof(rows[i][j].c_str()));
+        }
+    }
+}
+
 template<typename Scalar>
 void SNPBLUP::write(const Matrix<Scalar> &effects, const std::vector<int> &include,
                     const std::vector<std::string> &snpNames,
@@ -113,6 +150,14 @@ template SNPBLUP::Matrix<float> SNPBLUP::dosage<float>(const Input &, std::vecto
                                                        const Matrix<float> &);
 template SNPBLUP::Matrix<double> SNPBLUP::dosage<double>(const Input &, std::vector<std::vector<float>> &,
                                                          const Matrix<double> &);
+template void SNPBLUP::alignGeneticValues<float>(
+    Matrix<float> &, const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &,
+    const std::map<std::string, int> &, int);
+template void SNPBLUP::alignGeneticValues<double>(
+    Matrix<double> &, const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &,
+    const std::map<std::string, int> &, int);
 template void SNPBLUP::write<float>(const Matrix<float> &, const std::vector<int> &,
     const std::vector<std::string> &, const std::vector<std::string> &, const std::string &);
 template void SNPBLUP::write<double>(const Matrix<double> &, const std::vector<int> &,
