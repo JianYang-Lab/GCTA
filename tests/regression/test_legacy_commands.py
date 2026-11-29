@@ -142,6 +142,7 @@ def compare_suffixes(single, multi, suffixes):
 
 
 def scenario_raw_files(gcta, work):
+    expected_by_version = {}
     for version in ("modern", "old"):
         outputs = []
         for threads in (1, 4):
@@ -162,13 +163,36 @@ def scenario_raw_files(gcta, work):
                 for a1, a2, gencall in markers:
                     alleles.extend(("0", "0") if gencall < 0.8 else (a1, a2))
                 expected.append(f"{fid} I{sample} -9 -9 -9 -9 " + " ".join(alleles) + " \n")
-            assert output.with_suffix(".ped").read_text(encoding="utf-8") == "".join(expected)
+            expected_by_version[version] = "".join(expected)
+            assert output.with_suffix(".ped").read_text(encoding="utf-8") == expected_by_version[version]
             assert output.with_suffix(".map").read_text(encoding="utf-8") == (
                 "1\trs0\t0\t1000\n1\trs1\t0\t2000\n1\trs2\t0\t3000\n"
             )
             outputs.append(output)
         for suffix in (".ped", ".map"):
             assert path_with(outputs[0], suffix).read_bytes() == path_with(outputs[1], suffix).read_bytes()
+
+    bfile = Path(work) / "input" / "precedence"
+    write_plink(bfile, synthetic_markers(2, 4))
+    for threads in (1, 4):
+        case = Path(work) / "precedence" / f"threads_{threads}"
+        file_list, summary = make_raw_fixture(case, "modern")
+        output = run_legacy(
+            gcta,
+            case,
+            "raw",
+            ["--raw-files", file_list, "--raw-summary", summary, "--gencall", 0.8, "--bfile", bfile, "--make-bed"],
+            threads,
+            "Reading the raw genotype files and saving the genotype data in PLINK PED format",
+        )
+        assert output.with_suffix(".ped").read_text(encoding="utf-8") == expected_by_version["modern"]
+        assert output.with_suffix(".map").read_text(encoding="utf-8") == (
+            "1\trs0\t0\t1000\n1\trs1\t0\t2000\n1\trs2\t0\t3000\n"
+        )
+        log = path_with(output, ".log").read_text(encoding="utf-8")
+        assert "Reading PLINK FAM file" not in log
+        for suffix in (".bed", ".bim", ".fam"):
+            assert not path_with(output, suffix).exists(), f"Raw conversion did not take precedence for {suffix}"
 
 
 def scenario_hapmap(gcta, work):

@@ -1061,6 +1061,11 @@ void option(int option_num, char* option_str[])
 
     // Implement
     LOGGER << endl;
+    if (!RG_fname_file.empty()) {
+        if (RG_summary_file.empty()) LOGGER.e(0, "please input the summary information for the raw data files by the option --raw-summary.");
+        RawIllumina::convert(RG_summary_file, RG_fname_file, GC_cutoff, out);
+        return;
+    }
     gcta *pter_gcta = new gcta(autosome_num, rm_high_ld_cutoff, out); //, *pter_gcta2=new gcta(autosome_num, rm_high_ld_cutoff, out);
     if(ldscore_adj_flag) pter_gcta->set_ldscore_adj_flag(ldscore_adj_flag);
     if(reml_force_inv_fac_flag) pter_gcta->set_reml_force_inv();
@@ -1074,11 +1079,7 @@ void option(int option_num, char* option_str[])
     pter_gcta->set_reml_diag_mul(reml_diag_mul);
     pter_gcta->set_diff_freq(freq_thresh); 
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
-    if (!RG_fname_file.empty()) {
-        if (RG_summary_file.empty()) LOGGER.e(0, "please input the summary information for the raw data files by the option --raw-summary.");
-        RawIllumina::convert(RG_summary_file, RG_fname_file, GC_cutoff, out);
-    } 
-    else if (bfile_flag) {
+    if (bfile_flag) {
         if (hapmap_genet_dst) pter_gcta->genet_dst(bfile, hapmap_genet_dst_file);
         else {
             if (bfile2_flag) {

@@ -78,6 +78,23 @@ def run_conversion(gcta, work_dir, version, threads):
     return output
 
 
+def conversion_products(directory):
+    return sorted(
+        path.name
+        for path in Path(directory).iterdir()
+        if path.is_file() and path.suffix not in (".log", ".console")
+    )
+
+
+def expect_routing_error(gcta, work, name, arguments, diagnostic):
+    case = Path(work) / "routing" / name
+    expect_error(gcta, case, name, [*arguments, "--out", case / "result"])
+    console = (case / f"{name}.console").read_text(encoding="utf-8")
+    assert diagnostic in console, f"Missing diagnostic {diagnostic!r}:\n{console}"
+    assert not conversion_products(case), f"Unexpected conversion artifacts: {conversion_products(case)}"
+    assert "Reading summary information of the SNPs" not in console
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA raw genotype conversion regression tests")
     parser.add_argument("--gcta", required=True)
@@ -97,6 +114,34 @@ def main():
         )
         console = (work / "mismatch.console").read_text(encoding="utf-8")
         assert "Has the order of the SNPs been changed?" in console
+        expect_routing_error(
+            args.gcta,
+            work,
+            "missing_summary",
+            ["--raw-files", file_list],
+            "please input the summary information for the raw data files by the option --raw-summary.",
+        )
+        expect_routing_error(
+            args.gcta,
+            work,
+            "invalid_after_raw",
+            ["--raw-files", file_list, "--raw-summary", summary, "--bogus-option"],
+            'invalid option "--bogus-option".',
+        )
+        expect_routing_error(
+            args.gcta,
+            work,
+            "bfile2_conflict",
+            ["--raw-files", file_list, "--raw-summary", summary, "--bfile2", work / "unused"],
+            "the option --bfile2 should always go with the option --bfile.",
+        )
+        expect_routing_error(
+            args.gcta,
+            work,
+            "summary_alone",
+            ["--raw-summary", summary],
+            "no analysis has been launched by the option(s).",
+        )
     else:
         single = run_conversion(args.gcta, Path(args.work) / "single", args.scenario, 1)
         multi = run_conversion(args.gcta, Path(args.work) / "multi", args.scenario, 4)
