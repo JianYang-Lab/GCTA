@@ -497,6 +497,16 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "cli.legacy_commands.grm-pca",
+      "legacy_flags": ["--pca", "--make-grm", "--make-bK", "--grm-align"],
+      "script": "test_legacy_commands.py",
+      "scenario": "grm-pca",
+      "invocation": "scenario_grm_pca compares independent analytic 3x3 PCA at 1 and 4 threads for binary without .grm.N.bin and gzip with a count column, output caps, make-grm/align/bK precedence, the keep/merge/cutoff fallbacks, consistent permutation, and error ordering",
+      "outputs": ["**/threads_*/*.eigenval", "**/threads_*/*.eigenvec"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"],
+      "normalization": "eigenvector-sign"
+    },
+    {
       "name": "workflow.simu_qt",
       "legacy_flags": ["--simu-qt"],
       "script": "test_simu.py",

@@ -22,6 +22,7 @@
 #include "analysis/GRMConversion.h"
 #include "analysis/GRMMerge.h"
 #include "analysis/GeneticDistance.h"
+#include "analysis/PCA.h"
 
 #include "data/io/RawIllumina.h"
 
@@ -1080,6 +1081,19 @@ void option(int option_num, char* option_str[])
         !(dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) &&
         !HE_reg_flag && !HE_reg_bivar_flag && !reml_flag && !bivar_reml_flag &&
         (grm_flag || m_grm_flag);
+    const bool pure_grm_pca = grm_terminal && pca_flag && grm_flag && !m_grm_flag &&
+        kp_indi_file.empty() && rm_indi_file.empty() && !(grm_cutoff > -1.0);
+    if (pure_grm_pca) {
+        GRMMerge::Samples samples;
+        GRMMerge::readIds(grm_file, true, samples);
+        DenseGRM::MatrixData data = DenseGRM::read(
+            grm_file, static_cast<int>(samples.keep.size()),
+            grm_bin_flag || m_grm_bin_flag, true, false);
+        data.counts.resize(0, 0);
+        PCA::write(data.matrix, samples.familyIds, samples.individualIds,
+            samples.keep, out, out_pc_num);
+        return;
+    }
     const bool pure_grm_merge = grm_terminal && !pca_flag && make_grm_flag && m_grm_flag &&
         kp_indi_file.empty() && rm_indi_file.empty() && update_sex_file.empty() &&
         !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);

@@ -65,6 +65,7 @@ SCENARIOS = (
     "grm-conversion",
     "grm-align",
     "make-bk",
+    "grm-pca",
 )
 
 
@@ -4915,6 +4916,385 @@ def scenario_make_bk(gcta, work):
     assert_grm_equal(outputs[0], outputs[1])
 
 
+def scenario_grm_pca(gcta, work):
+    work = Path(work)
+    ids = [("F2", "I1"), ("F1", "I2"), ("F1", "I1")]
+    matrix = [
+        [2.0, 1.0, 0.0],
+        [1.0, 2.0, 0.0],
+        [0.0, 0.0, 0.5],
+    ]
+    counts = [
+        [10, 11, 12],
+        [11, 20, 14],
+        [12, 14, 30],
+    ]
+    expected_eigenvalues = b"3\n1\n0.5\n"
+    expected_values = (3.0, 1.0, 0.5)
+    off_diagonal = 1.0 / math.sqrt(2.0)
+    expected_components = {
+        ids[0]: (off_diagonal, off_diagonal, 0.0),
+        ids[1]: (off_diagonal, off_diagonal, 0.0),
+        ids[2]: (0.0, 0.0, 1.0),
+    }
+
+    def write_binary(prefix, sample_ids, values, sample_counts=None):
+        prefix = Path(prefix)
+        prefix.parent.mkdir(parents=True, exist_ok=True)
+        Path(f"{prefix}.grm.id").write_text(
+            "".join(f"{family}\t{individual}\n" for family, individual in sample_ids),
+            encoding="utf-8",
+        )
+        lower = [values[row][column] for row in range(len(values)) for column in range(row + 1)]
+        Path(f"{prefix}.grm.bin").write_bytes(struct.pack(f"<{len(lower)}f", *lower))
+        if sample_counts is not None:
+            lower_counts = [
+                sample_counts[row][column]
+                for row in range(len(sample_counts))
+                for column in range(row + 1)
+            ]
+            Path(f"{prefix}.grm.N.bin").write_bytes(
+                struct.pack(f"<{len(lower_counts)}f", *lower_counts)
+            )
+
+    def write_gzip(prefix, sample_ids, values, sample_counts):
+        prefix = Path(prefix)
+        prefix.parent.mkdir(parents=True, exist_ok=True)
+        Path(f"{prefix}.grm.id").write_text(
+            "".join(f"{family}\t{individual}\n" for family, individual in sample_ids),
+            encoding="utf-8",
+        )
+        with gzip.open(f"{prefix}.grm.gz", "wt", encoding="utf-8") as stream:
+            for row in range(len(values)):
+                for column in range(row + 1):
+                    stream.write(
+                        f"{row + 1}\t{column + 1}\t{sample_counts[row][column]}\t"
+                        f"{values[row][column]}\n"
+                    )
+
+    def assert_analytic(output, requested, sample_ids=ids, values=matrix,
+                        components=None):
+        output = Path(output)
+        assert output.with_suffix(".eigenval").read_bytes() == expected_eigenvalues
+        rows = read_table(output.with_suffix(".eigenvec"))
+        sample_count = len(sample_ids)
+        selected = min(requested, sample_count)
+        assert [tuple(row[:2]) for row in rows] == sample_ids
+        assert all(len(row) == 2 + selected for row in rows)
+        if components is None:
+            components = expected_components
+        vectors = [
+            [float(row[2 + column]) for row in rows] for column in range(selected)
+        ]
+        for column, vector in enumerate(vectors):
+            assert_close(
+                sum(value * value for value in vector),
+                1.0,
+                f"{output} eigenvector {column} norm",
+                abs_tol=1e-6,
+            )
+            for previous in range(column):
+                assert_close(
+                    sum(left * right for left, right in zip(vector, vectors[previous])),
+                    0.0,
+                    f"{output} eigenvector {column} orthogonality",
+                    abs_tol=1e-6,
+                )
+            for index, row in enumerate(values):
+                residual = (
+                    sum(row[k] * vector[k] for k in range(sample_count))
+                    - expected_values[column] * vector[index]
+                )
+                assert abs(residual) <= 5e-6, (
+                    f"{output} eigenpair {column} residual {residual}"
+                )
+            for row in rows:
+                identity = tuple(row[:2])
+                assert_close(
+                    abs(float(row[2 + column])),
+                    components[identity][column],
+                    f"{output} eigenvector {column} component for {identity}",
+                    abs_tol=1e-6,
+                )
+
+    def run_fresh(case, name, arguments, threads, terminal):
+        directory = work / case / f"threads_{threads}"
+        if directory.exists():
+            shutil.rmtree(directory)
+        return run_legacy(gcta, directory, name, arguments, threads, terminal)
+
+    def run_pca(case, arguments, threads, requested=3, sample_ids=ids,
+                values=matrix, components=None):
+        output = run_fresh(
+            case,
+            "pca",
+            arguments,
+            threads,
+            f"Eigenvalues of {len(sample_ids)} individuals",
+        )
+        assert_analytic(output, requested, sample_ids, values, components)
+        return output
+
+    binary_source = work / "input" / "binary"
+    write_binary(binary_source, ids, matrix, counts)
+    gzip_source = work / "input" / "gzip"
+    write_gzip(gzip_source, ids, matrix, counts)
+    no_counts_source = work / "input" / "binary-no-counts"
+    write_binary(no_counts_source, ids, matrix)
+
+    for threads in (1, 4):
+        output = run_pca("analytic/binary", ["--grm", binary_source, "--pca", 3], threads)
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "Reading the number of SNPs for the GRM" not in log
+
+        output = run_pca("analytic/gzip", ["--grm-gz", gzip_source, "--pca", 3], threads)
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert f"Reading the GRM from [{gzip_source}.grm.gz]." in log
+
+        output = run_pca(
+            "analytic/binary-no-counts", ["--grm", no_counts_source, "--pca", 3], threads
+        )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "Reading the number of SNPs for the GRM" not in log
+
+        run_pca("cap/requested_5", ["--grm", binary_source, "--pca", 5], threads, requested=5)
+        run_pca("cap/requested_1", ["--grm", binary_source, "--pca", 1], threads, requested=1)
+        run_pca("cap/default", ["--grm", binary_source, "--pca"], threads, requested=20)
+
+        make_output = run_pca(
+            "precedence/make",
+            ["--grm", binary_source, "--pca", 3, "--make-grm"],
+            threads,
+        )
+        for suffix in (".grm.bin", ".grm.N.bin", ".grm.gz", ".grm.id"):
+            assert not path_with(make_output, suffix).exists(), (
+                f"--make-grm did not yield to --pca: {make_output}{suffix}"
+            )
+        align_output = run_pca(
+            "precedence/align",
+            ["--grm", binary_source, "--pca", 3, "--grm-align"],
+            threads,
+        )
+        assert not path_with(align_output, ".aligned.grm.bin").exists()
+        assert not list((work / "precedence" / "align" / f"threads_{threads}").rglob(
+            "*.aligned.grm.*"
+        ))
+        bk_output = run_pca(
+            "precedence/make-bk",
+            ["--grm", binary_source, "--pca", 3, "--make-bK", 0.05],
+            threads,
+        )
+        assert not path_with(bk_output, ".grm.bin").exists()
+        assert not path_with(bk_output, ".grm.N.bin").exists()
+
+        cutoff_output = run_fresh(
+            "fallback/cutoff",
+            "pca",
+            ["--grm", binary_source, "--pca", 3, "--grm-cutoff", 1.0],
+            threads,
+            "Eigenvalues of 3 individuals",
+        )
+        assert_analytic(cutoff_output, 3)
+        cutoff_log = cutoff_output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "Pruning the GRM with a cutoff of 1 ..." in cutoff_log
+
+    keep = work / "input" / "keep.txt"
+    keep.write_text("F1\tI2\nF1\tI1\n", encoding="utf-8")
+    kept_ids = [ids[1], ids[2]]
+    for threads in (1, 4):
+        output = run_fresh(
+            "fallback/keep",
+            "pca",
+            ["--grm", binary_source, "--pca", 3, "--keep", keep],
+            threads,
+            "Eigenvalues of 2 individuals",
+        )
+        assert output.with_suffix(".eigenval").read_bytes() == b"2\n0.5\n"
+        rows = read_table(output.with_suffix(".eigenvec"))
+        assert [tuple(row[:2]) for row in rows] == kept_ids
+        assert [abs(float(value)) for value in rows[0][2:]] == [1.0, 0.0]
+        assert [abs(float(value)) for value in rows[1][2:]] == [0.0, 1.0]
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert f"2 individuals are kept from [{keep}]." in log
+
+    merge_list = work / "input" / "grms.txt"
+    merge_list.write_text(f"{binary_source}\n{binary_source}\n", encoding="utf-8")
+    for threads in (1, 4):
+        output = run_fresh(
+            "fallback/merge",
+            "pca",
+            ["--mgrm-bin", merge_list, "--pca", 3],
+            threads,
+            "Eigenvalues of 3 individuals",
+        )
+        assert_analytic(output, 3)
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert "2 GRMs have been merged together." in log
+
+    permuted_ids = [ids[2], ids[0], ids[1]]
+    permutation = [2, 0, 1]
+    permuted_matrix = [
+        [matrix[row][column] for column in permutation] for row in permutation
+    ]
+    permuted_source = work / "input" / "permuted"
+    write_binary(permuted_source, permuted_ids, permuted_matrix, counts)
+
+    def projection(output):
+        rows = read_table(output.with_suffix(".eigenvec"))
+        vectors = [[float(row[2 + column]) for row in rows] for column in range(2)]
+        return {
+            tuple(row[:2]): [
+                sum(vectors[column][index] * vectors[column][other] for column in range(2))
+                for other in range(len(rows))
+            ]
+            for index, row in enumerate(rows)
+        }
+
+    for threads in (1, 4):
+        base = run_pca(
+            "permuted/base",
+            ["--grm", binary_source, "--pca", 2],
+            threads,
+            requested=2,
+        )
+        permuted = run_pca(
+            "permuted/permuted",
+            ["--grm", permuted_source, "--pca", 2],
+            threads,
+            requested=2,
+            sample_ids=permuted_ids,
+            values=permuted_matrix,
+        )
+        permuted_rows = read_table(permuted.with_suffix(".eigenvec"))
+        assert [tuple(row[:2]) for row in permuted_rows] == permuted_ids
+        base_projection = projection(base)
+        permuted_projection = projection(permuted)
+        for identity in ids:
+            for other in ids:
+                base_index = ids.index(other)
+                permuted_index = permuted_ids.index(other)
+                assert_close(
+                    permuted_projection[identity][permuted_index],
+                    base_projection[identity][base_index],
+                    f"{permuted} subspace entry {identity} {other}",
+                    abs_tol=5e-6,
+                )
+
+    errors = work / "errors"
+    if errors.exists():
+        shutil.rmtree(errors)
+
+    def assert_no_eigen_artifacts(case):
+        assert not (case / "out.eigenval").is_file()
+        assert not (case / "out.eigenvec").is_file()
+
+    def expect_pca_error(name, arguments, diagnostics, forbidden=()):
+        case = errors / name
+        expect_error(gcta, case, "pca", [*arguments, "--out", "out"])
+        console = (case / "pca.console").read_text(encoding="utf-8")
+        position = -1
+        for diagnostic in diagnostics:
+            assert diagnostic in console, f"Missing diagnostic {diagnostic!r}:\n{console}"
+            index = console.index(diagnostic)
+            assert index > position, f"Diagnostic out of order {diagnostic!r}:\n{console}"
+            position = index
+        for diagnostic in forbidden:
+            assert diagnostic not in console, f"Unexpected diagnostic {diagnostic!r}:\n{console}"
+        assert_no_eigen_artifacts(case)
+        return console
+
+    duplicate = errors / "duplicate" / "source"
+    write_binary(duplicate, [ids[0], ids[0], ids[2]], matrix, counts)
+    expect_pca_error(
+        "duplicate",
+        ["--grm", duplicate, "--pca", 3],
+        [
+            f"Reading IDs of the GRM from [{duplicate}.grm.id].",
+            f"3 IDs are read from [{duplicate}.grm.id].",
+            'Duplicate individual ID found: "F2\tI1".',
+        ],
+        forbidden=["Reading the GRM from ["],
+    )
+
+    missing_matrix = errors / "missing-matrix" / "source"
+    write_binary(missing_matrix, ids, matrix, counts)
+    Path(f"{missing_matrix}.grm.bin").unlink()
+    expect_pca_error(
+        "missing-matrix",
+        ["--grm", missing_matrix, "--pca", 3],
+        [
+            f"Reading IDs of the GRM from [{missing_matrix}.grm.id].",
+            f"3 IDs are read from [{missing_matrix}.grm.id].",
+            f"cannot open the file [{missing_matrix}.grm.bin] to read.",
+        ],
+        forbidden=["Reading the GRM from ["],
+    )
+
+    short_gzip = errors / "short-gzip" / "source"
+    Path(f"{short_gzip}.grm.id").parent.mkdir(parents=True, exist_ok=True)
+    Path(f"{short_gzip}.grm.id").write_text(
+        "".join(f"{family}\t{individual}\n" for family, individual in ids),
+        encoding="utf-8",
+    )
+    with gzip.open(f"{short_gzip}.grm.gz", "wt", encoding="utf-8") as stream:
+        stream.write("1\t1\t10\t2.0\n2\t1\t11\t1.0\n2\t2\t20\t2.0\n")
+    expect_pca_error(
+        "short-gzip",
+        ["--grm-gz", short_gzip, "--pca", 3],
+        [
+            f"Reading IDs of the GRM from [{short_gzip}.grm.id].",
+            f"3 IDs are read from [{short_gzip}.grm.id].",
+            f"Reading the GRM from [{short_gzip}.grm.gz].",
+            f"there are 3 lines in the [{short_gzip}.grm.gz] file. "
+            "The expected number of lines is 6.",
+        ],
+        forbidden=["Performing principal component analysis"],
+    )
+
+    missing_count = errors / "missing-count-column" / "source"
+    Path(f"{missing_count}.grm.id").parent.mkdir(parents=True, exist_ok=True)
+    Path(f"{missing_count}.grm.id").write_text(
+        "".join(f"{family}\t{individual}\n" for family, individual in ids),
+        encoding="utf-8",
+    )
+    with gzip.open(f"{missing_count}.grm.gz", "wt", encoding="utf-8") as stream:
+        stream.write(
+            "1\t1\t10\t2.0\n2\t1\t2.0\n2\t2\t20\t2.0\n"
+            "3\t1\t30\t0.0\n3\t2\t31\t0.0\n3\t3\t32\t1.0\n"
+        )
+    expect_pca_error(
+        "missing-count-column",
+        ["--grm-gz", missing_count, "--pca", 3],
+        [
+            f"Reading the GRM from [{missing_count}.grm.gz].",
+            f"failed to read [{missing_count}.grm.gz]. The format of the GRM file "
+            "has been changed?",
+            "Error occurs in line:",
+            "2\t1\t2.0",
+        ],
+        forbidden=["Performing principal component analysis"],
+    )
+
+    open_vector = errors / "output-open-eigenvec"
+    open_vector.mkdir(parents=True)
+    (open_vector / "out.eigenvec").mkdir()
+    expect_error(gcta, open_vector, "pca", ["--grm", binary_source, "--pca", 3, "--out", "out"])
+    console = (open_vector / "pca.console").read_text(encoding="utf-8")
+    assert "Eigenvalues of 3 individuals have been saved" in console
+    assert "cannot open the file [out.eigenvec] to read." in console
+    assert (open_vector / "out.eigenval").read_bytes() == expected_eigenvalues
+    assert not (open_vector / "out.eigenvec").is_file()
+
+    open_values = errors / "output-open-eigenval"
+    open_values.mkdir(parents=True)
+    (open_values / "out.eigenval").mkdir()
+    expect_error(gcta, open_values, "pca", ["--grm", binary_source, "--pca", 3, "--out", "out"])
+    console = (open_values / "pca.console").read_text(encoding="utf-8")
+    assert "cannot open the file [out.eigenval] to read." in console
+    assert not (open_values / "out.eigenvec").exists()
+
+
+
 def main():
     parser = argparse.ArgumentParser(description="Behavioral tests for legacy terminal commands")
     parser.add_argument("--gcta", required=True)
@@ -4986,6 +5366,8 @@ def main():
         scenario_grm_conversion(args.gcta, work)
     elif scenario == "grm-align":
         scenario_grm_align(args.gcta, work)
+    elif scenario == "grm-pca":
+        scenario_grm_pca(args.gcta, work)
     else:
         scenario_make_bk(args.gcta, work)
     print(f"Passed legacy terminal regression scenario: {scenario}")
