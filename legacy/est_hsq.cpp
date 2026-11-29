@@ -17,6 +17,7 @@
 #include "analysis/HERegression.h"
 #include "analysis/LiabilityScale.h"
 #include "analysis/REMLBending.h"
+#include "analysis/REMLCaseControl.h"
 #include "analysis/REMLDesign.h"
 #include "analysis/REMLInitialization.h"
 #include "analysis/REMLInput.h"
@@ -441,28 +442,7 @@ void gcta::coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string e
 }
 
 bool gcta::check_case_control(double &ncase, eigenVector &y) {
-    int n = y.size();
-    double case_num = 0.0;
-    vector<double> value(n);
-    for (int i = 0; i < n; i++) value[i] = y(i);
-    stable_sort(value.begin(), value.end());
-    value.erase(unique(value.begin(), value.end()), value.end());
-    if (value.size() == 2) {
-        if (CommFunc::FloatEqual(value[0], 0.0) && CommFunc::FloatEqual(value[1], 1.0)) case_num = y.sum();
-        else if (CommFunc::FloatEqual(value[0], 1.0) && CommFunc::FloatEqual(value[1], 2.0)) case_num = (y.sum() - n);
-        if (!_bivar_reml) LOGGER  << "Assuming a disease phenotype for a case-control study: ";
-        LOGGER << (int) case_num << " cases and " << (int) (n - case_num) << " controls ";
-        ncase = case_num / (double) n;
-        return true;
-    } else if (value.size() < 2) {
-        LOGGER << "Only " << value.size() << " type(s) of phenotype values observed: ";
-        for(int i = 0; i < value.size(); i++){
-            LOGGER << value[i] << "\t";
-        }
-        LOGGER << std::endl;
-        LOGGER.e(0, "invalid phenotype. Please check the phenotype file.");
-    }
-    return false;
+    return REMLCaseControl::classify(y, _bivar_reml, ncase);
 }
 
 double gcta::transform_hsq_L(double P, double K, double hsq) {
