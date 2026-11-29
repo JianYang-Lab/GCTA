@@ -12,6 +12,7 @@
 
 #include "gcta.h"
 
+#include "analysis/GRMAlignment.h"
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
 #include "analysis/REMLAnalysis.h"
@@ -231,12 +232,7 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
         _A.resize(_r_indx.size());
         if (mlmassoc) StrFunc::match(uni_id, grm_id, kp);
         else kp = _keep;
-        (_A[0]) = eigenMatrix::Zero(_n, _n);
-
-        #pragma omp parallel for
-        for (int i = 0; i < _n; i++) {
-            for (int j = 0; j <= i; j++) (_A[0])(j, i) = (_A[0])(i, j) = _grm(kp[i], kp[j]);
-        }
+        (_A[0]) = GRMAlignment::copyMatrix<eigenMatrix::Scalar>(_grm, kp);
         if (_reml_diag_one) {
             REMLDiagonal::normalizeToUnitDiagonal(_A[0]);
         }
@@ -257,15 +253,7 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
             if (adj_grm_fac>-1.0) adj_grm(adj_grm_fac);
             if (dosage_compen>-1) dc(dosage_compen);
             StrFunc::match(uni_id, grm_id, kp);
-            (_A[pos]) = eigenMatrix::Zero(_n, _n);
-
-            #pragma omp parallel for
-            for (int j = 0; j < _n; j++) {
-                for (int k = 0; k <= j; k++) {
-                    if (kp[j] >= kp[k]) (_A[pos])(k, j) = (_A[pos])(j, k) = _grm(kp[j], kp[k]);
-                    else (_A[pos])(k, j) = (_A[pos])(j, k) = _grm(kp[k], kp[j]);
-                }
-            }
+            (_A[pos]) = GRMAlignment::alignMatrix<eigenMatrix::Scalar>(_grm, kp);
 
             if (_reml_diag_one) {
                 REMLDiagonal::normalizeToUnitDiagonal(_A[pos]);

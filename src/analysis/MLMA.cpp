@@ -3,6 +3,7 @@
 #include "analysis/MLMA.h"
 
 #include "analysis/Distributions.h"
+#include "analysis/GRMAlignment.h"
 
 #include "infra/Logger.h"
 
@@ -119,16 +120,7 @@ MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std
 template<typename Scalar>
 MLMA::Matrix<Scalar> MLMA::copyGrm(const Matrix<Scalar> &source, const std::vector<int> &kp)
 {
-    const unsigned long n = kp.size();
-    unsigned long i = 0, j = 0;
-    Matrix<Scalar> result(n, n);
-    #pragma omp parallel for private(j)
-    for(i = 0; i < n; i++) {
-        for(j = 0; j <= i; j++) {
-            result(j, i) = result(i, j) = source(kp[i], kp[j]);
-        }
-    }
-    return result;
+    return GRMAlignment::copyMatrix<Scalar>(source, kp);
 }
 
 template<typename Scalar>
@@ -148,17 +140,7 @@ MLMA::Matrix<Scalar> MLMA::copyFlatGrm(const float *source, unsigned long n, con
 template<typename Scalar>
 MLMA::Matrix<Scalar> MLMA::alignGrm(const Matrix<Scalar> &source, const std::vector<int> &kp)
 {
-    const unsigned long n = kp.size();
-    unsigned long j = 0, k = 0;
-    Matrix<Scalar> result(n, n);
-    #pragma omp parallel for private(k)
-    for(j = 0; j < n; j++) {
-        for(k = 0; k <= j; k++) {
-            if(kp[j] >= kp[k]) result(k, j) = result(j, k) = source(kp[j], kp[k]);
-            else result(k, j) = result(j, k) = source(kp[k], kp[j]);
-        }
-    }
-    return result;
+    return GRMAlignment::alignMatrix<Scalar>(source, kp);
 }
 
 template<typename Scalar>

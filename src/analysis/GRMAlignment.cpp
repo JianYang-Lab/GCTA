@@ -6,6 +6,37 @@
 #include <string>
 #include <vector>
 
+template<typename Scalar>
+GRMAlignment::Matrix<Scalar> GRMAlignment::copyMatrix(const Matrix<Scalar> &source, const std::vector<int> &kp)
+{
+    const unsigned long n = kp.size();
+    unsigned long i = 0, j = 0;
+    Matrix<Scalar> result(n, n);
+    #pragma omp parallel for private(j)
+    for(i = 0; i < n; i++) {
+        for(j = 0; j <= i; j++) {
+            result(j, i) = result(i, j) = source(kp[i], kp[j]);
+        }
+    }
+    return result;
+}
+
+template<typename Scalar>
+GRMAlignment::Matrix<Scalar> GRMAlignment::alignMatrix(const Matrix<Scalar> &source, const std::vector<int> &kp)
+{
+    const unsigned long n = kp.size();
+    unsigned long j = 0, k = 0;
+    Matrix<Scalar> result(n, n);
+    #pragma omp parallel for private(k)
+    for(j = 0; j < n; j++) {
+        for(k = 0; k <= j; k++) {
+            if(kp[j] >= kp[k]) result(k, j) = result(j, k) = source(kp[j], kp[k]);
+            else result(k, j) = result(j, k) = source(kp[k], kp[j]);
+        }
+    }
+    return result;
+}
+
 std::vector<DenseGRM::MatrixData> GRMAlignment::write(
     const std::vector<Source> &sources,
     const std::vector<std::string> &familyIds,
@@ -60,3 +91,8 @@ std::vector<DenseGRM::MatrixData> GRMAlignment::write(
     LOGGER << "\n" << sources.size() << " GRMs have been aligned." << std::endl;
     return aligned;
 }
+
+template GRMAlignment::Matrix<float> GRMAlignment::copyMatrix<float>(const Matrix<float> &, const std::vector<int> &);
+template GRMAlignment::Matrix<double> GRMAlignment::copyMatrix<double>(const Matrix<double> &, const std::vector<int> &);
+template GRMAlignment::Matrix<float> GRMAlignment::alignMatrix<float>(const Matrix<float> &, const std::vector<int> &);
+template GRMAlignment::Matrix<double> GRMAlignment::alignMatrix<double>(const Matrix<double> &, const std::vector<int> &);
