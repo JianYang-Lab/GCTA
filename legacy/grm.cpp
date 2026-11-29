@@ -19,6 +19,7 @@
 #include "analysis/PCA.h"
 #include "analysis/PCALoading.h"
 #include "analysis/ProjectLoading.h"
+#include "analysis/REMLSampleLayout.h"
 
 #include "data/io/DenseGRM.h"
 
@@ -242,37 +243,17 @@ void gcta::snp_pc_loading(string pc_file)
     LOGGER << eigenvec_num << " eigenvectors of " << eigenvec_ID.size() << " individuals are included from [" + eigenvec_file + "]." << endl;
     update_id_map_kp(eigenvec_ID, _id_map, _keep);
 
-    LOGGER << "\nReading eigenvalues from [" + eigenval_file + "]." << endl;
-    vector<double> eigenval_buf;
-    double d_buf = 0.0;
-    int eigenval_num = 0;
-    while(in_eigenval && eigenval_num < eigenvec_num){
-        in_eigenval >> d_buf;
-        if(d_buf > 1e10 || d_buf < 1e-10) LOGGER.e(0, "invalid eigenvalue in the file [" + eigenval_file + "].");
-        eigenval_buf.push_back(d_buf);
-        eigenval_num++;
-    }
-    if(eigenvec_num != eigenval_num) LOGGER.e(0, "inconsistent numbers of eigenvalues and eigenvectors in the files [" + eigenval_file + "] and [" + eigenvec_file + "]");
-    LOGGER << eigenval_num << " eigenvalues are read from [" + eigenval_file + "]" << endl;  
+    const vector<double> eigenval_buf =
+        PCALoading::readEigenvalues(in_eigenval, eigenvec_num, eigenval_file, eigenvec_file);
 
-    int i = 0, j = 0;
-    vector<string> uni_id;
-    map<string, int> uni_id_map;
-    map<string, int>::iterator iter;
-    for(i=0; i<_keep.size(); i++){
-        uni_id.push_back(_fid[_keep[i]]+":"+_pid[_keep[i]]);
-        uni_id_map.insert(pair<string,int>(_fid[_keep[i]]+":"+_pid[_keep[i]], i));
-    }
+    const REMLSampleLayout::SampleMap sample_map =
+        REMLSampleLayout::makeSampleMap(_fid, _pid, _keep);
     _n = _keep.size();
     if(_n < 1) LOGGER.e(0, "no individual is in common among the input files.");
     LOGGER << _n << " individuals in common between the input files are included in the analysis."<<endl;
-    
+
     eigenMatrix eigenvec(eigenvec_num, _n);
-    for(i = 0; i < eigenvec_ID.size(); i++){
-        iter = uni_id_map.find(eigenvec_ID[i]);
-        if(iter == uni_id_map.end()) continue;
-        for(j = 0; j < eigenvec_num; j++) eigenvec(j, iter->second) = atof(eigenvec_str[i][j].c_str());
-    }
+    PCALoading::alignEigenvectors(eigenvec, eigenvec_ID, eigenvec_str, sample_map.idRows);
 
     if (_mu.empty()) calcu_mu();
     PCALoading::Input input{_include, _keep, _snp_1, _snp_2, _allele1, _ref_A, _other_A,

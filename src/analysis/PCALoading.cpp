@@ -5,6 +5,7 @@
 #include "infra/Logger.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -51,3 +52,47 @@ void PCALoading::write(const Input &input, const std::string &outputPrefix) {
     }
     output.close();
 }
+
+std::vector<double> PCALoading::readEigenvalues(
+    std::ifstream &input, int expectedCount, const std::string &eigenvalFile,
+    const std::string &eigenvecFile) {
+    LOGGER << "\nReading eigenvalues from [" + eigenvalFile + "]." << std::endl;
+    std::vector<double> values;
+    double d_buf = 0.0;
+    int eigenval_num = 0;
+    while(input && eigenval_num < expectedCount) {
+        input >> d_buf;
+        if(d_buf > 1e10 || d_buf < 1e-10) LOGGER.e(0, "invalid eigenvalue in the file [" + eigenvalFile + "].");
+        values.push_back(d_buf);
+        eigenval_num++;
+    }
+    if(expectedCount != eigenval_num) LOGGER.e(0, "inconsistent numbers of eigenvalues and eigenvectors in the files [" + eigenvalFile + "] and [" + eigenvecFile + "]");
+    LOGGER << eigenval_num << " eigenvalues are read from [" + eigenvalFile + "]" << std::endl;
+    return values;
+}
+
+template<typename Scalar>
+void PCALoading::alignEigenvectors(
+    Matrix<Scalar> &destination, const std::vector<std::string> &ids,
+    const std::vector<std::vector<std::string>> &rows,
+    const std::map<std::string, int> &sampleRows) {
+    const int eigenvectorCount = destination.rows();
+    for(int i = 0; i < static_cast<int>(ids.size()); i++) {
+        const std::map<std::string, int>::const_iterator iter =
+            sampleRows.find(ids[i]);
+        if(iter == sampleRows.end()) continue;
+        for(int j = 0; j < eigenvectorCount; j++) {
+            destination(j, iter->second) =
+                static_cast<Scalar>(std::atof(rows[i][j].c_str()));
+        }
+    }
+}
+
+template void PCALoading::alignEigenvectors<float>(
+    Matrix<float> &, const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &,
+    const std::map<std::string, int> &);
+template void PCALoading::alignEigenvectors<double>(
+    Matrix<double> &, const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &,
+    const std::map<std::string, int> &);
