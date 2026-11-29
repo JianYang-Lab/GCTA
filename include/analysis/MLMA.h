@@ -69,6 +69,8 @@ namespace MLMA {
     using BlockReader = std::function<Eigen::MatrixXf(int, int)>;
     using Inverse = std::function<bool(int, float *)>;
 
+    bool invertFlatLU(int n, float *matrix, double &logdet);
+
     template<typename Scalar>
     Matrix<Scalar> makeLocoGrm(unsigned long targetChromosome, const std::vector<int> &chrs,
         const std::vector<float *> &grmChrs, const std::vector<float> &markerCount,

@@ -219,7 +219,7 @@ void gcta::mlma_calcu_stat_covar(float *y, float *geno_mkl, unsigned long n, uns
     };
     MLMA::Inverse inverse = [this](int size, float *matrix) {
         double logdet = 0.0;
-        return comput_inverse_logdet_LU_mkl_array(size, matrix, logdet);
+        return MLMA::invertFlatLU(size, matrix, logdet);
     };
     MLMA::CovariateInput<eigenVector::Scalar> input{
         y, _Vi, _X, static_cast<int>(_X_c), static_cast<int>(n), static_cast<int>(m), reader, inverse,
