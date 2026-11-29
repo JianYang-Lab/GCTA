@@ -343,16 +343,6 @@ void gcta::eigenVector2Vector(eigenVector &x, vector<double> &y) {
     for (int i = 0; i < x.size(); i++) y[i] = x[i];
 }
 
-double gcta::massoc_calcu_Ve(const vector<int> &slct, eigenVector &bJ, eigenVector &b) {
-    COJO::Initialize initializeB = [this](const vector<int> &indices) { return init_B(indices); };
-    COJO::Initialize initializeZ = [this](const vector<int> &indices) { init_Z(indices); return true; };
-    COJO::Input<eigenVector::Scalar> input{
-        _beta, _beta_se, _D_N, _Nd, _MSX, _MSX_B, _B_N, _B_N_i, _B_i, _Z_N, _Z,
-        _jma_Ve, _jma_Vp, _jma_collinear, _GC_val, _jma_actual_geno, initializeB, initializeZ,
-    };
-    return COJO::residualVariance(input, slct, bJ, b);
-}
-
 void gcta::massoc_joint(const vector<int> &indx, eigenVector &bJ, eigenVector &bJ_se, eigenVector &pJ) {
     COJO::Initialize initializeB = [this](const vector<int> &indices) { return init_B(indices); };
     COJO::Initialize initializeZ = [this](const vector<int> &indices) { init_Z(indices); return true; };
