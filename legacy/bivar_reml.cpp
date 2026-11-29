@@ -13,6 +13,9 @@
 #include "gcta.h"
 
 #include "analysis/BivariateREML.h"
+#include "analysis/REMLFixedCorrelation.h"
+#include "analysis/REMLInversion.h"
+#include "analysis/REMLOptimizer.h"
 
 void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, int mphen2, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, double prevalence2, bool no_constrain, bool ignore_Ce, vector<double> &fixed_rg_val, bool bivar_no_constrain) {
     _bivar_reml = true;
@@ -340,40 +343,32 @@ void gcta::calcu_rg(eigenVector &varcmp, eigenMatrix &Hi, eigenVector &rg, eigen
 }
 
 double gcta::lgL_fix_rg(eigenVector &prev_varcmp, bool no_constrain) {
-    int i = 0, j = 0;
-    if (_fixed_rg_val.size() > _bivar_pos[0].size() - 1) {
-        vector<double> rg_val_buf(_fixed_rg_val);
-        _fixed_rg_val.clear();
-        for (i = 0; i < _bivar_pos[0].size() - 1; i++) _fixed_rg_val.push_back(rg_val_buf[i]);
-    }
+    REMLOptimizer::UnivariateOptions options;
+    options.method = _reml_mtd;
+    options.maxIterations = _reml_max_iter;
+    options.fixedVariance = _reml_fixed_var;
+    options.forceConverge = _reml_force_converge;
+    options.noConverge = _reml_no_converge;
+    options.allowConstrainedRun = _reml_allow_constrain_run;
+    options.informationNotInvertible = _reml_AI_not_invertible;
+    options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
 
-    LOGGER << "\nCalculating the logLikelihood for the model with the genetic correlation" << (_fixed_rg_val.size() > 1 ? "s" : "") << " being fixed at ";
-    for (int i = 0; i < _fixed_rg_val.size() - 1; i++) LOGGER << _fixed_rg_val[i] << "\t";
-    LOGGER << _fixed_rg_val[_fixed_rg_val.size() - 1] << endl;
-
-    vector<int> r_indx_buf(_r_indx);
+    BivariateREML::CorrelationLayout layout;
+    layout.trait1 = _bivar_pos[0];
+    layout.trait2 = _bivar_pos[1];
+    layout.covariance = _bivar_pos[2];
     _bivar_pos_prev = _bivar_pos;
-    for (i = _fixed_rg_val.size() - 1; i >= 0; i--) {
-        for (j = i + 1; j < _bivar_pos_prev[0].size(); j++) _bivar_pos[0][j]--;
-        for (j = i + 1; j < _bivar_pos_prev[1].size(); j++) _bivar_pos[1][j]--;
-        for (j = i + 1; j < _bivar_pos[2].size(); j++) _bivar_pos[2][j]--;
-        _r_indx.erase(_r_indx.begin() + _bivar_pos[2][i]);
-        _bivar_pos[2].erase(_bivar_pos[2].begin() + i);
-    }
-
     _Asp_prev = _Asp;
-    eigenMatrix Vi_X(_n, _X_c), Xt_Vi_X_i(_X_c, _X_c), Hi(_r_indx.size(), _r_indx.size());
-    eigenVector Py(_n);
-    eigenVector varcmp(_r_indx.size());
-    for (i = 0; i < _r_indx.size(); i++) {
-        varcmp[i] = fabs(prev_varcmp[_r_indx[i]]);
-        if (varcmp[i] < 1.0e-30) varcmp[i] = 0.1;
-    }
-    double lgL = reml_iteration(Vi_X, Xt_Vi_X_i, Hi, Py, varcmp, false, no_constrain, true);
-    _r_indx = r_indx_buf;
-    _bivar_pos = _bivar_pos_prev;
 
-    return lgL;
+    const REMLFixedCorrelation::Input<eigenMatrix::Scalar> input{
+        _fixed_rg_val, layout, _r_indx, prev_varcmp, _Asp, _Asp_prev, _X, _y,
+        _var_name, _y_Ssq, no_constrain, _ignore_Ce, _bivar_no_constrain,
+        _V_inv_mtd};
+    const REMLFixedCorrelation::Result result =
+        REMLFixedCorrelation::evaluate(input, options, _Vi, _P);
+    _reml_mtd = result.method;
+    _reml_AI_not_invertible = result.informationNotInvertible;
+    return result.logLikelihood;
 }
 
 /*
