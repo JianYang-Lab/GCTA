@@ -13,6 +13,9 @@
 #include "gcta.h"
 
 #include "analysis/REMLComponentNames.h"
+#include "analysis/REMLSampleLayout.h"
+
+#include <utility>
 
 void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, int mphen2, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, double prevalence2, bool no_constrain, bool ignore_Ce, vector<double> &fixed_rg_val, bool bivar_no_constrain) {
     _bivar_reml = true;
@@ -73,7 +76,6 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
 
     vector<string> uni_id;
     map<string, int> uni_id_map;
-    map<string, int>::iterator iter;
     for (i = 0; i < _keep.size(); i++) {
         uni_id.push_back(_fid[_keep[i]] + ":" + _pid[_keep[i]]);
         uni_id_map.insert(pair<string, int>(_fid[_keep[i]] + ":" + _pid[_keep[i]], i));
@@ -83,56 +85,19 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
     LOGGER.i(0, to_string(_n) + " individuals are in common in these files.");
 
     // construct model terms
-    int n1 = 0, n2 = 0;
-    vector<string> ystr1(_n), ystr2(_n);
-    mphen--;
-    mphen2--;
-    for (i = 0; i < phen_ID.size(); i++) {
-        iter = uni_id_map.find(phen_ID[i]);
-        if (iter == uni_id_map.end()) continue;
-        if (phen_buf[i][mphen] != "NA" && phen_buf[i][mphen] != "-9") n1++;
-        if (phen_buf[i][mphen2] != "NA" && phen_buf[i][mphen2] != "-9") n2++;
-        ystr1[iter->second] = phen_buf[i][mphen];
-        ystr2[iter->second] = phen_buf[i][mphen2];
-    }
-
+    REMLSampleLayout::BivariateLayout<eigenVector::Scalar> bivariate =
+        REMLSampleLayout::alignBivariate<eigenVector::Scalar>(
+            uni_id_map, static_cast<int>(_keep.size()), phen_ID, phen_buf,
+            mphen, mphen2, ignore_Ce);
+    const int n1 = bivariate.n1;
+    const int n2 = bivariate.n2;
+    vector<int> nms1 = std::move(bivariate.nms1);
+    vector<int> nms2 = std::move(bivariate.nms2);
     _n = n1 + n2;
-    _y = eigenVector::Zero(_n);
-    vector<int> nms1, nms2;
-    int two_tr_comm = 0;
-    for (i = 0, j = 0, k = 0; i < _keep.size(); i++) {
-        bool tr1_miss = true;
-        if (ystr1[i] != "NA" && ystr1[i] != "-9") {
-            (_y.segment(0, n1))(j) = atof(ystr1[i].c_str());
-            nms1.push_back(i);
-            j++;
-            tr1_miss = false;
-        }
-        bool tr2_miss = true;
-        if (ystr2[i] != "NA" && ystr2[i] != "-9") {
-            (_y.segment(n1, n2))(k) = atof(ystr2[i].c_str());
-            nms2.push_back(i);
-            k++;
-            tr2_miss = false;
-        }
-        if (!tr1_miss && !tr2_miss) two_tr_comm++;
-    }
-    eigenVector y1_tmp = (_y.segment(0, n1)).array() - (_y.segment(0, n1)).mean();
-    _y_Ssq = y1_tmp.squaredNorm() / (n1 - 1.0);
-    if (!(fabs(_y_Ssq) < 1e30)) LOGGER.e(0, "the phenotypic variance for trait 1 is infinite. Please check the missing data in your phenotype file. Missing values should be represented by \"NA\" or \"-9\".");
-    eigenVector y2_tmp = (_y.segment(n1, n2)).array() - (_y.segment(n1, n2)).mean();
-    _y2_Ssq = y2_tmp.squaredNorm() / (n2 - 1.0);
-    if (!(fabs(_y2_Ssq) < 1e30)) LOGGER.e(0, "the phenotypic variance for trait 2 is infinite. Please check the missing data in your phenotype file. Missing values should be represented by \"NA\" or \"-9\".");
-    LOGGER << nms1.size() << " non-missing phenotypes for trait #1 and " << nms2.size() << " for trait #2" << endl;
-    if (!ignore_Ce) {
-        if (two_tr_comm == 0) {
-            ignore_Ce = true;
-            LOGGER << "Note: the residual covariance component is ignored because no individuals were measured for both traits." << endl;
-        } else if ((double) two_tr_comm / (double) _keep.size() < 0.1) {
-            ignore_Ce = true;
-            LOGGER << "Note: the residual covariance component is ignored because < 10% of individuals were measured for both traits." << endl;
-        }
-    }
+    _y = std::move(bivariate.y);
+    _y_Ssq = bivariate.ySsq;
+    _y2_Ssq = bivariate.y2Ssq;
+    ignore_Ce = bivariate.ignoreCe;
 
     _ncase = 0.0;
     _ncase2 = 0.0;

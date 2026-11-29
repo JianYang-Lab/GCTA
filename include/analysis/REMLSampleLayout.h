@@ -44,6 +44,58 @@ namespace REMLSampleLayout {
         const std::vector<std::string> &, const std::vector<std::string> &,
         const std::vector<int> &, const std::vector<std::string> &,
         const std::vector<std::vector<std::string>> &, int);
+
+    // The stacked bivariate phenotype is trait 1 for the samples measured for
+    // trait 1, followed by trait 2 for the samples measured for trait 2. n1
+    // and n2 are the stacked segment lengths; nms1 and nms2 hold the keep
+    // positions that contributed a value and can be shorter than the segment
+    // when a repeated phenotype record overwrites an earlier one. ySsq and
+    // y2Ssq use n-1 in the denominator, and ignoreCe is the residual
+    // covariance decision after the legacy overlap rule.
+    template<typename Scalar>
+    struct BivariateLayout {
+        Vector<Scalar> y;
+        int n1 = 0;
+        int n2 = 0;
+        std::vector<int> nms1;
+        std::vector<int> nms2;
+        int two_tr_comm = 0;
+        double ySsq = 0.0;
+        double y2Ssq = 0.0;
+        bool ignoreCe = false;
+    };
+
+    // idRows is the caller-owned map from FID:IID to a row in keep order and
+    // keepCount is the number of rows. Records are read in phenotype-file
+    // order: IDs absent from idRows are skipped, only the exact strings "NA"
+    // and "-9" are missing, and every raw selected string is assigned even
+    // when missing so a later record wins. n1 and n2 count each matching
+    // nonmissing record before that assignment, so repeats can make a count
+    // exceed its nms size and leave zero tail entries. nms1 and nms2 are keep
+    // positions; two_tr_comm counts positions whose final strings are
+    // measured for both traits. Selected traits are 1-based and converted
+    // with atof. The segment variances log the legacy infinite-variance error.
+    // An incoming ignoreCe is kept as-is; otherwise zero overlap or overlap
+    // below 10% of keepCount suppresses the residual covariance and logs the
+    // legacy note, while exactly 10% retains it.
+    template<typename Scalar>
+    BivariateLayout<Scalar> alignBivariate(
+        const std::map<std::string, int> &idRows,
+        int keepCount,
+        const std::vector<std::string> &phenotypeIDs,
+        const std::vector<std::vector<std::string>> &phenotypeValues,
+        int selectedTrait,
+        int secondTrait,
+        bool ignoreResidualCovariance);
+
+    extern template BivariateLayout<float> alignBivariate<float>(
+        const std::map<std::string, int> &, int,
+        const std::vector<std::string> &,
+        const std::vector<std::vector<std::string>> &, int, int, bool);
+    extern template BivariateLayout<double> alignBivariate<double>(
+        const std::map<std::string, int> &, int,
+        const std::vector<std::string> &,
+        const std::vector<std::vector<std::string>> &, int, int, bool);
 }
 
 #endif
