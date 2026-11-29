@@ -19,6 +19,7 @@
 #include <cstdio>
 
 #include "analysis/GRMAlignment.h"
+#include "analysis/GRMMerge.h"
 #include "analysis/GeneticDistance.h"
 
 #include "data/io/RawIllumina.h"
@@ -1078,6 +1079,13 @@ void option(int option_num, char* option_str[])
         !(dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) &&
         !HE_reg_flag && !HE_reg_bivar_flag && !reml_flag && !bivar_reml_flag &&
         (grm_flag || m_grm_flag);
+    const bool pure_grm_merge = grm_terminal && !pca_flag && make_grm_flag && m_grm_flag &&
+        kp_indi_file.empty() && rm_indi_file.empty() && update_sex_file.empty() &&
+        !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);
+    if (pure_grm_merge) {
+        GRMMerge::merge(grm_file, grm_bin_flag || m_grm_bin_flag, out, grm_out_bin_flag);
+        return;
+    }
     if (grm_terminal && !pca_flag && !make_grm_flag && align_grm_flag) {
         GRMAlignment::align(grm_file, grm_bin_flag || m_grm_bin_flag);
         return;

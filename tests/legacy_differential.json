@@ -465,8 +465,8 @@
       "legacy_flags": ["--make-grm"],
       "script": "test_legacy_commands.py",
       "scenario": "grm-merge",
-      "invocation": "scenario_grm_merge invokes --mgrm-bin with disjoint sample IDs and --make-grm at 1 and 4 threads, asserting common-ID weighted sums",
-      "outputs": ["threads_*/merged.grm.bin", "threads_*/merged.grm.N.bin", "threads_*/merged.grm.id"],
+      "invocation": "scenario_grm_merge invokes --mgrm-bin and --mgrm-gz with a permuted second source and --make-grm, --make-grm-gz or --grm-align at 1 and 4 threads, asserting common-ID weighted sums for binary and gzip input/output combinations plus the manipulated --keep fallback",
+      "outputs": ["threads_*/merged.grm.bin", "threads_*/merged.grm.N.bin", "threads_*/merged.grm.id", "formats/threads_*/*/merged.grm.bin", "formats/threads_*/*/merged.grm.N.bin", "formats/threads_*/*/merged.grm.id", "formats/threads_*/*/merged.grm.gz", "align-flag/threads_*/merged.grm.bin", "align-flag/threads_*/merged.grm.N.bin", "align-flag/threads_*/merged.grm.id", "fallback/threads_*/kept.grm.bin", "fallback/threads_*/kept.grm.N.bin", "fallback/threads_*/kept.grm.id"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {

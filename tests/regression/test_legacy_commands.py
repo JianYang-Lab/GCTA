@@ -4146,41 +4146,54 @@ def scenario_grm_manipulate(gcta, work):
 def scenario_grm_merge(gcta, work):
     first_prefix = Path(work) / "input" / "first"
     second_prefix = Path(work) / "input" / "second"
-    write_manual_grm(
-        first_prefix,
-        [0, 1, 2, 3],
-        [
-            [1.0, 0.1, 0.2, 0.3],
-            [0.1, 1.1, 0.4, 0.5],
-            [0.2, 0.4, 1.2, 0.6],
-            [0.3, 0.5, 0.6, 1.3],
-        ],
-        [
-            [10, 11, 12, 13],
-            [11, 20, 14, 15],
-            [12, 14, 30, 16],
-            [13, 15, 16, 40],
-        ],
-    )
-    write_manual_grm(
-        second_prefix,
-        [2, 3, 4, 5],
-        [
-            [2.0, 0.7, 0.8, 0.9],
-            [0.7, 2.1, 1.0, 1.1],
-            [0.8, 1.0, 2.2, 1.2],
-            [0.9, 1.1, 1.2, 2.3],
-        ],
-        [
-            [21, 22, 23, 24],
-            [22, 25, 26, 27],
-            [23, 26, 28, 29],
-            [24, 27, 29, 31],
-        ],
-    )
+    first_matrix = [
+        [1.0, 0.1, 0.2, 0.3],
+        [0.1, 1.1, 0.4, 0.5],
+        [0.2, 0.4, 1.2, 0.6],
+        [0.3, 0.5, 0.6, 1.3],
+    ]
+    first_counts = [
+        [10, 11, 12, 13],
+        [11, 20, 14, 15],
+        [12, 14, 30, 16],
+        [13, 15, 16, 40],
+    ]
+    # The first source stores samples 2 and 3 in ascending order while the
+    # second source stores 3 before 2, exercising the reversed-index branch.
+    second_ids = [3, 2, 4, 5]
+    second_order = [1, 0, 2, 3]
+    source_matrix = [
+        [2.0, 0.7, 0.8, 0.9],
+        [0.7, 2.1, 1.0, 1.1],
+        [0.8, 1.0, 2.2, 1.2],
+        [0.9, 1.1, 1.2, 2.3],
+    ]
+    source_counts = [
+        [21, 22, 23, 24],
+        [22, 25, 26, 27],
+        [23, 26, 28, 29],
+        [24, 27, 29, 31],
+    ]
+    second_matrix = [
+        [source_matrix[row][column] for column in second_order] for row in second_order
+    ]
+    second_counts = [
+        [source_counts[row][column] for column in second_order] for row in second_order
+    ]
+    write_manual_grm(first_prefix, [0, 1, 2, 3], first_matrix, first_counts)
+    write_manual_grm(second_prefix, second_ids, second_matrix, second_counts)
+    first_gzip = Path(work) / "input" / "first_gzip"
+    second_gzip = Path(work) / "input" / "second_gzip"
+    write_manual_gzip_grm(first_gzip, [0, 1, 2, 3], first_matrix, first_counts)
+    write_manual_gzip_grm(second_gzip, second_ids, second_matrix, second_counts)
     grm_list = Path(work) / "input" / "grms.txt"
     grm_list.write_text(f"{first_prefix}\n{second_prefix}\n", encoding="utf-8")
+    gzip_list = Path(work) / "input" / "grms_gzip.txt"
+    gzip_list.write_text(f"{first_gzip}\n{second_gzip}\n", encoding="utf-8")
     expected = [78.0 / 51.0, 25.0 / 38.0, 104.5 / 65.0]
+    expected_counts = [51.0, 38.0, 65.0]
+    expected_ids = "F1\tI2\nF1\tI3\n"
+
     outputs = []
     for threads in (1, 4):
         output = run_legacy(
@@ -4192,10 +4205,213 @@ def scenario_grm_merge(gcta, work):
             "2 GRMs have been merged together.",
         )
         assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected, output)
-        assert read_floats(output.with_suffix(".grm.N.bin")) == [51.0, 38.0, 65.0]
-        assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == "F1\tI2\nF1\tI3\n"
+        assert read_floats(output.with_suffix(".grm.N.bin")) == expected_counts
+        assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == expected_ids
         outputs.append(output)
     assert_grm_equal(outputs[0], outputs[1])
+
+    combinations = (
+        ("binary-binary", "--mgrm-bin", grm_list, "--make-grm", True),
+        ("gzip-binary", "--mgrm-gz", gzip_list, "--make-grm", True),
+        ("binary-gzip", "--mgrm-bin", grm_list, "--make-grm-gz", False),
+        ("gzip-gzip", "--mgrm-gz", gzip_list, "--make-grm-gz", False),
+    )
+    format_outputs = {}
+    for threads in (1, 4):
+        case = Path(work) / "formats" / f"threads_{threads}"
+        for name, list_option, list_path, make_option, binary_output in combinations:
+            output = run_legacy(
+                gcta,
+                case / name,
+                "merged",
+                [list_option, list_path, make_option],
+                threads,
+                "2 GRMs have been merged together.",
+            )
+            assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == expected_ids
+            if binary_output:
+                assert_floats_close(
+                    read_floats(output.with_suffix(".grm.bin")), expected, output
+                )
+                assert read_floats(output.with_suffix(".grm.N.bin")) == expected_counts
+            else:
+                rows = gzip_table(output.with_suffix(".grm.gz"))
+                assert [row[:2] for row in rows] == [["1", "1"], ["2", "1"], ["2", "2"]]
+                assert [float(row[2]) for row in rows] == expected_counts
+                for row, value in zip(rows, expected):
+                    assert_close(float(row[3]), value, output)
+            format_outputs[(threads, name)] = output
+    for threads in (1, 4):
+        assert_floats_close(
+            read_floats(format_outputs[(threads, "binary-binary")].with_suffix(".grm.bin")),
+            read_floats(format_outputs[(threads, "gzip-binary")].with_suffix(".grm.bin")),
+            format_outputs[(threads, "gzip-binary")],
+        )
+        assert_gzip_tables_close(
+            format_outputs[(threads, "binary-gzip")].with_suffix(".grm.gz"),
+            format_outputs[(threads, "gzip-gzip")].with_suffix(".grm.gz"),
+        )
+
+    for threads in (1, 4):
+        case = Path(work) / "align-flag" / f"threads_{threads}"
+        output = run_legacy(
+            gcta,
+            case,
+            "merged",
+            ["--mgrm-bin", grm_list, "--make-grm", "--grm-align"],
+            threads,
+            "2 GRMs have been merged together.",
+        )
+        assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected, output)
+        assert read_floats(output.with_suffix(".grm.N.bin")) == expected_counts
+        assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == expected_ids
+        assert not list(case.rglob("*.aligned.grm.*"))
+
+    keep = Path(work) / "input" / "keep.txt"
+    keep.write_text("F1\tI3\n", encoding="utf-8")
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "fallback" / f"threads_{threads}",
+            "kept",
+            ["--mgrm-bin", grm_list, "--make-grm", "--keep", keep],
+            threads,
+            "1 individuals are kept from",
+        )
+        # Legacy --keep indexes the merged matrix with first-source positions,
+        # so this fallback retains the last source's row for the kept sample.
+        assert_floats_close(read_floats(output.with_suffix(".grm.bin")), [2.3], output)
+        assert read_floats(output.with_suffix(".grm.N.bin")) == [31.0]
+        assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == "F1\tI3\n"
+
+    errors = Path(work) / "errors"
+
+    def expect_merge_error(name, arguments, diagnostics, full_pass):
+        case = errors / name
+        expect_error(gcta, case, "merge", [*arguments, "--out", "out"])
+        console = (case / "merge.console").read_text(encoding="utf-8")
+        for diagnostic in diagnostics:
+            assert diagnostic in console, f"Missing diagnostic {diagnostic!r}:\n{console}"
+        assert full_pass == ("Reading the GRM from the" in console)
+        assert not list(case.glob("out.grm.*"))
+        return console
+
+    missing_list = errors / "missing.txt"
+    expect_merge_error(
+        "missing",
+        ["--mgrm-bin", missing_list, "--make-grm"],
+        [f"cannot open the file [{missing_list}] to read."],
+        False,
+    )
+
+    empty_list = errors / "empty.txt"
+    empty_list.write_text("", encoding="utf-8")
+    expect_merge_error(
+        "empty",
+        ["--mgrm-bin", empty_list, "--make-grm"],
+        [
+            f"There are 0 GRM file names specified in [{empty_list}].",
+            f"no GRM file name is found in [{empty_list}].",
+        ],
+        False,
+    )
+
+    many_list = errors / "many.txt"
+    many_list.write_text(f"{first_prefix}\n" * 1001, encoding="utf-8")
+    expect_merge_error(
+        "many",
+        ["--mgrm-bin", many_list, "--make-grm"],
+        [
+            f"There are 1001 GRM file names specified in [{many_list}].",
+            f"too many GRM file names specified in [{many_list}]. The maximum number is 1000.",
+        ],
+        False,
+    )
+
+    disjoint = errors / "disjoint"
+    write_manual_grm(
+        disjoint / "input" / "a", [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
+    )
+    write_manual_grm(
+        disjoint / "input" / "b", [2, 3], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
+    )
+    disjoint_list = disjoint / "grms.txt"
+    disjoint_list.write_text(
+        f"{disjoint / 'input' / 'a'}\n{disjoint / 'input' / 'b'}\n", encoding="utf-8"
+    )
+    expect_merge_error(
+        "disjoint",
+        ["--mgrm-bin", disjoint_list, "--make-grm"],
+        ["no individual is in common among the GRM files."],
+        False,
+    )
+
+    duplicate = errors / "duplicate"
+    duplicate_source = duplicate / "input" / "a"
+    write_manual_grm(
+        duplicate_source, [0, 0], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
+    )
+    duplicate_list = duplicate / "grms.txt"
+    duplicate_list.write_text(f"{duplicate_source}\n", encoding="utf-8")
+    expect_merge_error(
+        "duplicate",
+        ["--mgrm-bin", duplicate_list, "--make-grm"],
+        ['Duplicate individual ID found: "F1\tI0".'],
+        False,
+    )
+
+    missing_id = errors / "missing-id"
+    missing_id_source = missing_id / "input" / "a"
+    write_manual_grm(
+        missing_id_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
+    )
+    missing_id_source.with_suffix(".grm.id").unlink()
+    missing_id_list = missing_id / "grms.txt"
+    missing_id_list.write_text(f"{missing_id_source}\n", encoding="utf-8")
+    expect_merge_error(
+        "missing-id",
+        ["--mgrm-bin", missing_id_list, "--make-grm"],
+        [f"cannot open the file [{missing_id_source}.grm.id] to read."],
+        False,
+    )
+
+    missing_matrix = errors / "missing-matrix"
+    missing_matrix_source = missing_matrix / "input" / "a"
+    write_manual_grm(
+        missing_matrix_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
+    )
+    missing_matrix_source.with_suffix(".grm.bin").unlink()
+    missing_matrix_list = missing_matrix / "grms.txt"
+    missing_matrix_list.write_text(f"{missing_matrix_source}\n", encoding="utf-8")
+    console = expect_merge_error(
+        "missing-matrix",
+        ["--mgrm-bin", missing_matrix_list, "--make-grm"],
+        [
+            "Reading the GRM from the 1th file ...",
+            f"cannot open the file [{missing_matrix_source}.grm.bin] to read.",
+        ],
+        True,
+    )
+    assert "GRMs have been merged together." not in console
+
+    missing_counts = errors / "missing-counts"
+    missing_counts_source = missing_counts / "input" / "a"
+    write_manual_grm(
+        missing_counts_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
+    )
+    missing_counts_source.with_suffix(".grm.N.bin").unlink()
+    missing_counts_list = missing_counts / "grms.txt"
+    missing_counts_list.write_text(f"{missing_counts_source}\n", encoding="utf-8")
+    console = expect_merge_error(
+        "missing-counts",
+        ["--mgrm-bin", missing_counts_list, "--make-grm"],
+        [
+            "Reading the GRM from the 1th file ...",
+            f"cannot open the file [{missing_counts_source}.grm.N.bin] to read.",
+        ],
+        True,
+    )
+    assert "GRMs have been merged together." not in console
 
 
 def write_manual_gzip_grm(prefix, ids, matrix, counts):
