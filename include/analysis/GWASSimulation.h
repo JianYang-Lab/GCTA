@@ -4,11 +4,19 @@
 #include <Eigen/Dense>
 
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace GWASSimulation {
     using NormalGenerator = std::function<double()>;
+
+    struct QtlFile {
+        std::vector<std::string> names;
+        std::vector<int> positions;
+        std::vector<double> effects;
+        std::vector<int> haveEffects;
+    };
 
     struct Input {
         int replicates;
@@ -34,6 +42,8 @@ namespace GWASSimulation {
         const std::string &outputPrefix;
     };
 
+    QtlFile readQtlFile(const std::string &filename,
+                        const std::map<std::string, int> &snpNameMap);
     void writeParameters(const std::vector<std::string> &qtlNames,
                          const std::vector<int> &qtlPositions,
                          const std::vector<double> &qtlEffects,

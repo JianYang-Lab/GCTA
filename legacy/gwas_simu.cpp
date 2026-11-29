@@ -14,49 +14,7 @@
 
 #include "analysis/GWASSimulation.h"
 
-int gcta::read_QTL_file(string qtl_file, vector<string> &qtl_name, vector<int> &qtl_pos, vector<double> &qtl_eff, vector<int> &have_eff)
-{
-    qtl_name.clear();
-    qtl_pos.clear();
-    qtl_eff.clear();
-    have_eff.clear();
-
-    ifstream i_qtl(qtl_file.c_str());
-    if (!i_qtl) LOGGER.e(0, "cannot open the file [" + qtl_file + "] to read.");
-    string qtl_buf, str_buf;
-    double qtl_eff_buf = 0.0;
-    LOGGER << "Reading a list of SNPs (as causal variants) from [" + qtl_file + "]." << endl;
-    map<string, int>::iterator iter, End = _snp_name_map.end();
-    vector<string> vs_buf;
-    vector<int> confirm(_snp_num);
-    int icount = 0;
-    while (i_qtl) {
-        i_qtl >> qtl_buf;
-        if (i_qtl.eof()) break;
-        iter = _snp_name_map.find(qtl_buf);
-        if (getline(i_qtl, str_buf) && StrFunc::split_string(str_buf, vs_buf, " \t\n") > 0) {
-            have_eff.push_back(1);
-            qtl_eff_buf = atof(vs_buf[0].c_str());
-            if (fabs(qtl_eff_buf) > 1e5) LOGGER.e(0, "invalid effect size specified for the causal variant [" + str_buf + "].");
-        } else {
-            have_eff.push_back(0);
-            qtl_eff_buf = 0.0;
-        }
-        if (iter != End) {
-            qtl_name.push_back(qtl_buf);
-            qtl_pos.push_back(iter->second);
-            qtl_eff.push_back(qtl_eff_buf);
-        }
-    }
-    vector<string> qtl_name_buf=qtl_name;
-    stable_sort(qtl_name_buf.begin(), qtl_name_buf.end());
-    qtl_name_buf.erase(unique(qtl_name_buf.begin(), qtl_name_buf.end()), qtl_name_buf.end());
-    i_qtl.close();
-    
-    if(qtl_name_buf.size() < qtl_name.size()) LOGGER.e(0, "there are duplicated SNP IDs.");
-    LOGGER << qtl_pos.size() << " SNPs (as causal variants) to be included from [" + qtl_file + "]." << endl;
-    return (qtl_pos.size());
-}
+#include <utility>
 
 void gcta::GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, int control_num, double hsq, double K, int seed, bool output_causal, bool simu_emb_flag, int eff_mod)
 {
@@ -75,10 +33,11 @@ void gcta::GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, 
     LOGGER << endl;
 
     // Read QTL file
-    vector<string> qtl_name;
-    vector<int> qtl_pos, have_eff;
-    vector<double> qtl_eff;
-    int qtl_num = read_QTL_file(qtl_file, qtl_name, qtl_pos, qtl_eff, have_eff);
+    GWASSimulation::QtlFile qtl = GWASSimulation::readQtlFile(qtl_file, _snp_name_map);
+    vector<string> qtl_name = std::move(qtl.names);
+    vector<int> qtl_pos = std::move(qtl.positions), have_eff = std::move(qtl.haveEffects);
+    vector<double> qtl_eff = std::move(qtl.effects);
+    int qtl_num = qtl_pos.size();
     update_id_map_kp(qtl_name, _snp_name_map, _include);
     
     // Generate QTL effects

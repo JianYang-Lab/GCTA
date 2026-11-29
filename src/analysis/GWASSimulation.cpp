@@ -2,14 +2,57 @@
 
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
+#include "infra/utils.hpp"
 
 #include <Eigen/Dense>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <vector>
+
+GWASSimulation::QtlFile GWASSimulation::readQtlFile(
+    const std::string &filename, const std::map<std::string, int> &snpNameMap) {
+    QtlFile qtl;
+
+    std::ifstream input(filename.c_str());
+    if(!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+    std::string name, remainder;
+    double effect = 0.0;
+    LOGGER << "Reading a list of SNPs (as causal variants) from [" + filename + "]." << std::endl;
+    std::map<std::string, int>::const_iterator iter, end = snpNameMap.end();
+    std::vector<std::string> fields;
+    while(input) {
+        input >> name;
+        if(input.eof()) break;
+        iter = snpNameMap.find(name);
+        if(std::getline(input, remainder) && split_legacy_string(remainder, fields, " \t\n") > 0) {
+            qtl.haveEffects.push_back(1);
+            effect = atof(fields[0].c_str());
+            if(std::fabs(effect) > 1e5) {
+                LOGGER.e(0, "invalid effect size specified for the causal variant [" + remainder + "].");
+            }
+        } else {
+            qtl.haveEffects.push_back(0);
+            effect = 0.0;
+        }
+        if(iter != end) {
+            qtl.names.push_back(name);
+            qtl.positions.push_back(iter->second);
+            qtl.effects.push_back(effect);
+        }
+    }
+    std::vector<std::string> names = qtl.names;
+    std::stable_sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    input.close();
+
+    if(names.size() < qtl.names.size()) LOGGER.e(0, "there are duplicated SNP IDs.");
+    LOGGER << qtl.positions.size() << " SNPs (as causal variants) to be included from [" + filename + "]." << std::endl;
+    return qtl;
+}
 
 void GWASSimulation::writeParameters(const std::vector<std::string> &qtlNames,
                                      const std::vector<int> &qtlPositions,
