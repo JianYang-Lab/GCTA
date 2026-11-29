@@ -17,6 +17,7 @@
 #include "analysis/HERegression.h"
 #include "analysis/LiabilityScale.h"
 #include "analysis/REMLBending.h"
+#include "analysis/REMLDesign.h"
 #include "analysis/REMLInitialization.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLOptimizer.h"
@@ -26,6 +27,8 @@
 #include "analysis/SNPBLUP.h"
 
 #include "infra/mem.hpp"
+
+#include <utility>
 
 void gcta::set_reml_diag_mul(double value){
     _reml_diag_mul = value;
@@ -550,93 +553,17 @@ void gcta::drop_comp(vector<int> &drop) {
 }
 
 void gcta::construct_X(int n, map<string, int> &uni_id_map, bool qcovar_flag, int qcovar_num, vector<string> &qcovar_ID, vector< vector<string> > &qcovar, bool covar_flag, int covar_num, vector<string> &covar_ID, vector< vector<string> > &covar, vector<eigenMatrix> &E_float, eigenMatrix &qE_float) {
-    int i = 0, j = 0;
-    map<string, int>::iterator iter;
-    stringstream errmsg;
-
-    _X_c = 1;
-    // quantitative covariates
-    eigenMatrix X_q;
-    if (qcovar_flag) {
-        X_q.resize(n, qcovar_num);
-        for (i = 0; i < qcovar_ID.size(); i++) {
-            iter = uni_id_map.find(qcovar_ID[i]);
-            if (iter == uni_id_map.end()) continue;
-            for (j = 0; j < qcovar_num; j++) X_q(iter->second, j) = atof(qcovar[i][j].c_str());
-        }
-        if (qcovar_num == 0) LOGGER.e(0, "no quantitative covariate is found.");
-        LOGGER << qcovar_num << " quantitative variable(s) included as covariate(s)." << endl;
-        _X_c += qcovar_num;
-    }
-    // discrete covariates
-    vector<eigenMatrix> X_d;
-    if (covar_flag) {
-        vector< vector<string> > covar_tmp(covar_num);
-        for (i = 0; i < covar_num; i++) covar_tmp[i].resize(n);
-        for (i = 0; i < covar_ID.size(); i++) {
-            iter = uni_id_map.find(covar_ID[i]);
-            if (iter == uni_id_map.end()) continue;
-            for (j = 0; j < covar_num; j++) covar_tmp[j][iter->second] = covar[i][j];
-        }
-        LOGGER << covar_num << " discrete variable(s) included as covariate(s)." << endl;
-        X_d.resize(covar_num);
-        for (i = 0; i < covar_num; i++) {
-            stringstream errmsg;
-            errmsg << "too many classes for the " << i + 1 << "th discrete variable. \nPlease use the --qcovar if it is a quantitative covariate.";
-            string errmsg1 = errmsg.str();
-            errmsg.str("");
-            errmsg << "the " << i + 1 << "th discrete variable has only one class.";
-            string errmsg2 = errmsg.str();
-            coeff_mat(covar_tmp[i], X_d[i], errmsg1, errmsg2);
-            _X_c += (X_d[i]).cols() - 1;
-        }
-    }
-
-    // E factor
-    _X_c += qE_float.cols();
-    for (i = 0; i < E_float.size(); i++) _X_c += (E_float[i]).cols() - 1;
-
-    // Construct _X
-    int col = 0;
-    _X.resize(n, _X_c);
-    _X.block(0, col, n, 1) = eigenMatrix::Ones(n, 1);
-    col++;
-    if (qcovar_flag) {
-        _X.block(0, col, n, X_q.cols()) = X_q;
-        col += X_q.cols();
-    }
-    for (i = 0; i < X_d.size(); i++) {
-        _X.block(0, col, n, (X_d[i]).cols() - 1) = (X_d[i]).block(0, 1, n, (X_d[i]).cols() - 1);
-        col += (X_d[i]).cols() - 1;
-    }
-    if (qE_float.cols() > 0) {
-        _X.block(0, col, n, qE_float.cols()) = qE_float;
-        col += qE_float.cols();
-    }
-    for (i = 0; i < E_float.size(); i++) {
-        _X.block(0, col, n, (E_float[i]).cols() - 1) = (E_float[i]).block(0, 1, n, (E_float[i]).cols() - 1);
-        col += (E_float[i]).cols() - 1;
-    }
+    REMLDesign::Design<eigenMatrix::Scalar> design =
+        REMLDesign::constructDesign<eigenMatrix::Scalar>(
+            n, uni_id_map, qcovar_flag, qcovar_num, qcovar_ID, qcovar,
+            covar_flag, covar_num, covar_ID, covar, E_float, qE_float);
+    _X_c = design.columnCount;
+    _X = std::move(design.matrix);
 }
 
 void gcta::coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string errmsg1, string errmsg2) {
-    vector<string> value(vec);
-    stable_sort(value.begin(), value.end());
-    value.erase(unique(value.begin(), value.end()), value.end());
-    if (value.size() > 0.5 * vec.size()) LOGGER.e(0, errmsg1); // LOGGER.e(0, "too many classes for the environmental factor. \nPlease make sure you input a discrete variable as the environmental factor.");
-    if (value.size() == 1) LOGGER.e(0, errmsg2); //LOGGER.e(0, "the environmental factor should have at least two classes.");
-
-    int i = 0, j = 0, row_num = vec.size(), column_num = value.size();
-    map<string, int> val_map;
-    for (i = 0; i < value.size(); i++) val_map.insert(pair<string, int>(value[i], i));
-
-    coeff_mat.resize(row_num, column_num);
-    coeff_mat.setZero(row_num, column_num);
-    map<string, int>::iterator iter;
-    for (i = 0; i < row_num; i++) {
-        iter = val_map.find(vec[i]);
-        coeff_mat(i, iter->second) = 1.0;
-    }
+    coeff_mat = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
+        vec, errmsg1, errmsg2);
 }
 
 bool gcta::check_case_control(double &ncase, eigenVector &y) {
