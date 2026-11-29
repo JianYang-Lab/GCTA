@@ -12,6 +12,7 @@
 
 #include "gcta.h"
 
+#include "analysis/BivariateREML.h"
 #include "analysis/REMLComponentNames.h"
 #include "analysis/REMLSampleLayout.h"
 
@@ -24,7 +25,7 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
     _fixed_rg_val = fixed_rg_val;
     _reml_mtd = reml_mtd;
     _reml_max_iter = MaxIter;
-    int i = 0, j = 0, k = 0;
+    int i = 0, k = 0;
     bool grm_flag = (!grm_file.empty());
     bool qcovar_flag = (!qcovar_file.empty());
     bool covar_flag = (!covar_file.empty());
@@ -133,41 +134,11 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
         if (!no_lrt) drop_comp(drop);
 
         _bivar_pos[0].push_back(pos);
-// don't try to parallel this, because no improve
-        for (j = 0; j < n1; j++) {
-            for (i = 0; i < n1; i++){
-                (_Asp[pos]).insertBackUncompressed(i, j) = _grm(_keep[nms1[i]], _keep[nms1[j]]);
-            }
-        }
-        (_Asp[pos]).finalize();
-        //LOGGER << "Fill Matrix " << pos << " finished" << endl; 
-        pos++;
-
-        _bivar_pos[1].push_back(pos);
-        for (j = 0; j < n2; j++) {
-            for (i = 0; i < n2; i++){
-                (_Asp[pos]).insertBackUncompressed(i + n1, j + n1) = _grm(_keep[nms2[i]], _keep[nms2[j]]);
-            }
-        }
-        (_Asp[pos]).finalize();
-        //LOGGER << "Fill Matrix " << pos << " finished" << endl; 
-        pos++;
-
-        _bivar_pos[2].push_back(pos);
-        for (j = 0; j < n1; j++) {
-            for (i = 0; i < n2; i++){
-                (_Asp[pos]).insertBackUncompressed(i + n1, j) = _grm(_keep[nms2[i]], _keep[nms1[j]]);
-            }
-        }
-        //LOGGER << "Fill Matrix " << pos << " part 1 finished" << endl; 
-        for (j = 0; j < n2; j++) {
-            for (i = 0; i < n1; i++){
-                (_Asp[pos]).insertBackUncompressed(i, j + n1) = _grm(_keep[nms1[i]], _keep[nms2[j]]);
-            }
-        }
-        (_Asp[pos]).finalize();
-        //LOGGER << "Fill Matrix " << pos << " part2 finished" << endl; 
-        pos++;
+        _bivar_pos[1].push_back(pos + 1);
+        _bivar_pos[2].push_back(pos + 2);
+        BivariateREML::fillGeneticComponents(
+            _grm, _keep, _keep, nms1, nms2, n1, n2, _Asp, pos);
+        pos += 3;
 
         _grm.resize(0, 0);
         //LOGGER << "Transform the data finished" << endl;
@@ -206,28 +177,11 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
             int pos0 = pos;
 
             _bivar_pos[0].push_back(pos);
-            for (j = 0; j < n1; j++) {
-                for (i = 0; i < n1; i++) (_Asp[pos]).insertBackUncompressed(i, j) = _grm(kp[nms1[i]], _keep[nms1[j]]);
-            }
-            (_Asp[pos]).finalize();
-            pos++;
-
-            _bivar_pos[1].push_back(pos);
-            for (j = 0; j < n2; j++) {
-                for (i = 0; i < n2; i++) (_Asp[pos]).insertBackUncompressed(i + n1, j + n1) = _grm(kp[nms2[i]], _keep[nms2[j]]);
-            }
-            (_Asp[pos]).finalize();
-            pos++;
-
-            _bivar_pos[2].push_back(pos);
-            for (j = 0; j < n1; j++) {
-                for (i = 0; i < n2; i++) (_Asp[pos]).insertBackUncompressed(i + n1, j) = _grm(kp[nms2[i]], _keep[nms1[j]]);
-            }
-            for (j = 0; j < n2; j++) {
-                for (i = 0; i < n1; i++) (_Asp[pos]).insertBackUncompressed(i, j + n1) = _grm(kp[nms1[i]], _keep[nms2[j]]);
-            }
-            (_Asp[pos]).finalize();
-            pos++;
+            _bivar_pos[1].push_back(pos + 1);
+            _bivar_pos[2].push_back(pos + 2);
+            BivariateREML::fillGeneticComponents(
+                _grm, kp, _keep, nms1, nms2, n1, n2, _Asp, pos);
+            pos += 3;
 
             prev_file = grm_files[k];
             prev_grm_id = grm_id;
@@ -237,33 +191,11 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
     }
 
     _bivar_pos[0].push_back(pos);
-    for (i = 0; i < n1; i++) {
-        (_Asp[pos]).insertBackUncompressed(i, i) = 1.0;
-    }
-    (_Asp[pos]).finalize();
-    pos++;
-
-    _bivar_pos[1].push_back(pos);
-    for (i = 0; i < n2; i++) {
-        (_Asp[pos]).insertBackUncompressed(i + n1, i + n1) = 1.0;
-    }
-    (_Asp[pos]).finalize();
-    pos++;
-
-    if (!ignore_Ce) {
-        _bivar_pos[2].push_back(pos);
-        for (j = 0; j < n1; j++) {
-            for (i = 0; i < n2; i++) {
-                if (nms2[i] == nms1[j]) (_Asp[pos]).insertBackUncompressed(i + n1, j) = 1;
-            }
-        }
-        for (j = 0; j < n2; j++) {
-            for (i = 0; i < n1; i++) {
-                if (nms1[i] == nms2[j]) (_Asp[pos]).insertBackUncompressed(i, j + n1) = 1;
-            }
-        }
-        pos++;
-    }
+    _bivar_pos[1].push_back(pos + 1);
+    if (!ignore_Ce) _bivar_pos[2].push_back(pos + 2);
+    BivariateREML::fillResidualComponents(
+        nms1, nms2, n1, n2, ignore_Ce, _Asp, pos);
+    pos += 3 - ignore_Ce;
 
     // construct X matrix
     vector<eigenMatrix> E_float;

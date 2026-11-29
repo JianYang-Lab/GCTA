@@ -541,6 +541,265 @@ bool testSparseOrderingAndSymmetry(double tolerance) {
                    "ordered sparse logdet differs");
 }
 
+// A deliberately asymmetric 6x6 matrix with one zero entry.
+template<typename Scalar>
+Matrix<Scalar> bivariateGrmFixture() {
+    Matrix<Scalar> grm(6, 6);
+    for(int r = 0; r < 6; r++) {
+        for(int c = 0; c < 6; c++) {
+            grm(r, c) = static_cast<Scalar>(100.0 * r + c + 0.25);
+        }
+    }
+    grm(4, 1) = static_cast<Scalar>(0.0);
+    return grm;
+}
+
+template<typename Scalar>
+Components<Scalar> emptyComponents(int count, int size) {
+    Components<Scalar> components;
+    const std::vector<int> capacity(size, size);
+    for(int i = 0; i < count; i++) {
+        components.push_back(Sparse<Scalar>(size, size));
+    }
+    // Moves during vector growth drop the uncompressed reservation, so reserve
+    // only after every component exists.
+    for(int i = 0; i < count; i++) {
+        components[i].reserve(capacity);
+    }
+    return components;
+}
+
+template<typename Scalar>
+int storedEntryCount(const Sparse<Scalar> &component) {
+    int count = 0;
+    for(int k = 0; k < component.outerSize(); k++) {
+        for(typename Sparse<Scalar>::InnerIterator it(component, k); it; ++it) {
+            count++;
+        }
+    }
+    return count;
+}
+
+template<typename Scalar>
+bool testGeneticComponentsKeepMap(double tolerance) {
+    const Matrix<Scalar> grm = bivariateGrmFixture<Scalar>();
+    const std::vector<int> keep{1, 4, 2, 5};
+    const std::vector<int> nms1{0, 2, 3};
+    const std::vector<int> nms2{1, 3};
+    const int n1 = 3;
+    const int n2 = 2;
+    Components<Scalar> components = emptyComponents<Scalar>(9, n1 + n2);
+
+    BivariateREML::fillGeneticComponents(
+        grm, keep, keep, nms1, nms2, n1, n2, components, 0);
+
+    const Dense expectedG1 = (Dense(5, 5) <<
+        101.25, 102.25, 105.25, 0.0, 0.0,
+        201.25, 202.25, 205.25, 0.0, 0.0,
+        501.25, 502.25, 505.25, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0).finished();
+    const Dense expectedG2 = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 404.25, 405.25,
+        0.0, 0.0, 0.0, 504.25, 505.25).finished();
+    const Dense expectedGc = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 104.25, 105.25,
+        0.0, 0.0, 0.0, 204.25, 205.25,
+        0.0, 0.0, 0.0, 504.25, 505.25,
+        0.0, 402.25, 405.25, 0.0, 0.0,
+        501.25, 502.25, 505.25, 0.0, 0.0).finished();
+
+    if(!checkDense(denseComponent(components[0]), expectedG1, tolerance,
+                   "keep-map G1 differs")) return false;
+    if(!checkDense(denseComponent(components[1]), expectedG2, tolerance,
+                   "keep-map G2 differs")) return false;
+    if(!checkDense(denseComponent(components[2]), expectedGc, tolerance,
+                   "keep-map GC differs")) return false;
+
+    return check(storedEntryCount(components[0]) == 9,
+                 "keep-map G1 stored entry count differs") &&
+        check(storedEntryCount(components[1]) == 4,
+              "keep-map G2 stored entry count differs") &&
+        check(storedEntryCount(components[2]) == 12,
+              "keep-map GC stored entry count differs");
+}
+
+template<typename Scalar>
+bool testGeneticComponentsMixedMaps(double tolerance) {
+    const Matrix<Scalar> grm = bivariateGrmFixture<Scalar>();
+    const std::vector<int> keep{1, 4, 2, 5};
+    const std::vector<int> kp{4, 0, 3, 1};
+    const std::vector<int> nms1{0, 2, 3};
+    const std::vector<int> nms2{1, 3};
+    const int n1 = 3;
+    const int n2 = 2;
+    Components<Scalar> components = emptyComponents<Scalar>(9, n1 + n2);
+
+    BivariateREML::fillGeneticComponents(
+        grm, kp, keep, nms1, nms2, n1, n2, components, 0);
+
+    const Dense expectedG1 = (Dense(5, 5) <<
+        0.0, 402.25, 405.25, 0.0, 0.0,
+        301.25, 302.25, 305.25, 0.0, 0.0,
+        101.25, 102.25, 105.25, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0).finished();
+    const Dense expectedG2 = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 4.25, 5.25,
+        0.0, 0.0, 0.0, 104.25, 105.25).finished();
+    const Dense expectedGc = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 404.25, 405.25,
+        0.0, 0.0, 0.0, 304.25, 305.25,
+        0.0, 0.0, 0.0, 104.25, 105.25,
+        1.25, 2.25, 5.25, 0.0, 0.0,
+        101.25, 102.25, 105.25, 0.0, 0.0).finished();
+
+    // The same fixture selected with kp x kp or keep x keep gives different
+    // G1 values, so the mixed map must be used.
+    const Dense keepG1 = (Dense(3, 3) <<
+        101.25, 102.25, 105.25,
+        201.25, 202.25, 205.25,
+        501.25, 502.25, 505.25).finished();
+    const Dense kpG1 = (Dense(3, 3) <<
+        404.25, 403.25, 0.0,
+        304.25, 303.25, 301.25,
+        104.25, 103.25, 101.25).finished();
+    if(!check(expectedG1(0, 0) != keepG1(0, 0) &&
+              expectedG1(0, 0) != kpG1(0, 0),
+              "mixed-map fixture does not distinguish the map layouts")) {
+        return false;
+    }
+
+    if(!checkDense(denseComponent(components[0]), expectedG1, tolerance,
+                   "mixed-map G1 differs")) return false;
+    if(!checkDense(denseComponent(components[1]), expectedG2, tolerance,
+                   "mixed-map G2 differs")) return false;
+    if(!checkDense(denseComponent(components[2]), expectedGc, tolerance,
+                   "mixed-map GC differs")) return false;
+
+    const Dense actualGc = denseComponent(components[2]);
+    if(!checkClose(actualGc(0, 4), 405.25, tolerance,
+                   "mixed-map GC upper sentinel differs") ||
+       !checkClose(actualGc(4, 0), 101.25, tolerance,
+                   "mixed-map GC lower sentinel differs")) {
+        return false;
+    }
+    if(!check(storedEntryCount(components[0]) == 9,
+              "mixed-map G1 stored entry count differs") ||
+       !check(storedEntryCount(components[1]) == 4,
+             "mixed-map G2 stored entry count differs") ||
+       !check(storedEntryCount(components[2]) == 12,
+             "mixed-map GC stored entry count differs")) {
+        return false;
+    }
+
+    // A second GRM at pos 3 must land in blocks 3, 4 and 5 and nowhere else.
+    BivariateREML::fillGeneticComponents(
+        grm, kp, keep, nms1, nms2, n1, n2, components, 3);
+    if(!checkDense(denseComponent(components[3]), expectedG1, tolerance,
+                   "second-GRM G1 placement differs") ||
+       !checkDense(denseComponent(components[4]), expectedG2, tolerance,
+                   "second-GRM G2 placement differs") ||
+       !checkDense(denseComponent(components[5]), expectedGc, tolerance,
+                   "second-GRM GC placement differs")) {
+        return false;
+    }
+    for(int pos = 6; pos < 9; pos++) {
+        if(!checkDense(denseComponent(components[pos]), Dense::Zero(n1 + n2, n1 + n2),
+                       tolerance, "genetic fill wrote a residual component")) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool testResidualComponents(double tolerance) {
+    const std::vector<int> nms1{0, 2, 3};
+    const std::vector<int> nms2{1, 3};
+    const int n1 = 3;
+    const int n2 = 2;
+    Components<Scalar> components = emptyComponents<Scalar>(9, n1 + n2);
+
+    BivariateREML::fillResidualComponents(
+        nms1, nms2, n1, n2, false, components, 6);
+
+    const Dense expectedE1 = (Dense(5, 5) <<
+        1.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0).finished();
+    const Dense expectedE2 = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 1.0).finished();
+    const Dense expectedEc = (Dense(5, 5) <<
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 1.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0, 0.0).finished();
+
+    if(!checkDense(denseComponent(components[6]), expectedE1, tolerance,
+                   "residual E1 differs") ||
+       !checkDense(denseComponent(components[7]), expectedE2, tolerance,
+                   "residual E2 differs") ||
+       !checkDense(denseComponent(components[8]), expectedEc, tolerance,
+                   "residual EC differs")) {
+        return false;
+    }
+    const Dense actualEc = denseComponent(components[8]);
+    if(!checkClose(actualEc(4, 2), 1.0, tolerance,
+                   "residual EC lower overlap differs") ||
+       !checkClose(actualEc(2, 4), 1.0, tolerance,
+                   "residual EC upper overlap differs")) {
+        return false;
+    }
+    if(!check(storedEntryCount(components[6]) == 3,
+              "residual E1 stored entry count differs") ||
+       !check(storedEntryCount(components[7]) == 2,
+             "residual E2 stored entry count differs") ||
+       !check(storedEntryCount(components[8]) == 2,
+             "residual EC stored entry count differs")) {
+        return false;
+    }
+
+    // ignoreCe must leave a pre-existing component at pos+2 untouched.
+    Components<Scalar> ignored = emptyComponents<Scalar>(9, n1 + n2);
+    ignored[8].insertBackUncompressed(0, 1) = static_cast<Scalar>(7.5);
+    ignored[8].finalize();
+    BivariateREML::fillResidualComponents(
+        nms1, nms2, n1, n2, true, ignored, 6);
+    if(!checkDense(denseComponent(ignored[6]), expectedE1, tolerance,
+                   "ignored-residual E1 differs") ||
+       !checkDense(denseComponent(ignored[7]), expectedE2, tolerance,
+                   "ignored-residual E2 differs")) {
+        return false;
+    }
+    const Dense sentinel = denseComponent(ignored[8]);
+    Dense expectedSentinel = Dense::Zero(n1 + n2, n1 + n2);
+    expectedSentinel(0, 1) = 7.5;
+    return checkDense(sentinel, expectedSentinel, tolerance,
+                      "ignoreCe touched the residual covariance component") &&
+        check(storedEntryCount(ignored[8]) == 1,
+              "ignoreCe created entries in the residual covariance component");
+}
+
+template<typename Scalar>
+bool testGeneticComponentLayouts(double tolerance) {
+    return testGeneticComponentsKeepMap<Scalar>(tolerance) &&
+        testGeneticComponentsMixedMaps<Scalar>(tolerance);
+}
+
 struct Symmetric2Eigen {
     double small;
     double large;
@@ -1056,6 +1315,8 @@ bool runAll(double tolerance) {
         testCholeskyFallback<Scalar>(tolerance) &&
         testLuEntryPoint<Scalar>(tolerance) &&
         testSparseOrderingAndSymmetry<Scalar>(tolerance) &&
+        testGeneticComponentLayouts<Scalar>(tolerance) &&
+        testResidualComponents<Scalar>(tolerance) &&
         runConstrainTests<Scalar>(tolerance) &&
         runCalculateTests<Scalar>(tolerance) &&
         testUpdateFixedCorrelation<Scalar>(tolerance) &&

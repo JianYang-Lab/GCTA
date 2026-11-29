@@ -29,6 +29,32 @@ namespace BivariateREML {
         std::vector<int> covariance;
     };
 
+    // Fills the three sparse genetic blocks at pos, pos+1 and pos+2:
+    // G1(i,j) = grm(rowMap[nms1[i]], columnMap[nms1[j]]),
+    // G2(i+n1,j+n1) = grm(rowMap[nms2[i]], columnMap[nms2[j]]), and
+    // GC(i+n1,j) = grm(rowMap[nms2[i]], columnMap[nms1[j]]),
+    // GC(i,j+n1) = grm(rowMap[nms1[i]], columnMap[nms2[j]]).
+    // Every stored entry is inserted, including an explicit zero, and each
+    // block is finalized. The components must already be sized n1+n2 square.
+    template<typename Scalar>
+    void fillGeneticComponents(const Matrix<Scalar> &grm,
+                               const std::vector<int> &rowMap,
+                               const std::vector<int> &columnMap,
+                               const std::vector<int> &nms1,
+                               const std::vector<int> &nms2,
+                               int n1, int n2,
+                               Components<Scalar> &components, int pos);
+
+    // Fills the two identity residual blocks at pos and pos+1, and unless
+    // ignoreCe the residual covariance at pos+2. The covariance has ones where
+    // nms2[i] == nms1[j] at (n1+i,j) and (i,n1+j), and is deliberately not
+    // finalized.
+    template<typename Scalar>
+    void fillResidualComponents(const std::vector<int> &nms1,
+                                const std::vector<int> &nms2,
+                                int n1, int n2, bool ignoreCe,
+                                Components<Scalar> &components, int pos);
+
     // Bends each 2x2 variance-covariance matrix whose smallest eigenvalue is
     // non-positive. The legacy note is emitted once per instantiation.
     template<typename Scalar>
@@ -66,6 +92,22 @@ namespace BivariateREML {
                  const std::vector<int> &componentIndices, int sampleCount,
                  const Vector<Scalar> &previousVariance,
                  Matrix<Scalar> &inverse, double &logdet, int &method);
+
+    extern template void fillGeneticComponents<float>(
+        const Matrix<float> &, const std::vector<int> &, const std::vector<int> &,
+        const std::vector<int> &, const std::vector<int> &, int, int,
+        Components<float> &, int);
+    extern template void fillGeneticComponents<double>(
+        const Matrix<double> &, const std::vector<int> &, const std::vector<int> &,
+        const std::vector<int> &, const std::vector<int> &, int, int,
+        Components<double> &, int);
+
+    extern template void fillResidualComponents<float>(
+        const std::vector<int> &, const std::vector<int> &, int, int, bool,
+        Components<float> &, int);
+    extern template void fillResidualComponents<double>(
+        const std::vector<int> &, const std::vector<int> &, int, int, bool,
+        Components<double> &, int);
 
     extern template bool invertV<float>(const Components<float> &,
         const std::vector<int> &, int, const Vector<float> &,

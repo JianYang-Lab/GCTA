@@ -207,6 +207,85 @@ void BivariateREML::calculateCorrelation(const Vector<Scalar> &varcmp,
 }
 
 template<typename Scalar>
+void BivariateREML::fillGeneticComponents(const Matrix<Scalar> &grm,
+                                          const std::vector<int> &rowMap,
+                                          const std::vector<int> &columnMap,
+                                          const std::vector<int> &nms1,
+                                          const std::vector<int> &nms2,
+                                          int n1, int n2,
+                                          Components<Scalar> &components, int pos) {
+    for(int j = 0; j < n1; j++) {
+        for(int i = 0; i < n1; i++) {
+            components[pos].insertBackUncompressed(i, j) =
+                grm(rowMap[nms1[i]], columnMap[nms1[j]]);
+        }
+    }
+    components[pos].finalize();
+    pos++;
+
+    for(int j = 0; j < n2; j++) {
+        for(int i = 0; i < n2; i++) {
+            components[pos].insertBackUncompressed(i + n1, j + n1) =
+                grm(rowMap[nms2[i]], columnMap[nms2[j]]);
+        }
+    }
+    components[pos].finalize();
+    pos++;
+
+    for(int j = 0; j < n1; j++) {
+        for(int i = 0; i < n2; i++) {
+            components[pos].insertBackUncompressed(i + n1, j) =
+                grm(rowMap[nms2[i]], columnMap[nms1[j]]);
+        }
+    }
+    for(int j = 0; j < n2; j++) {
+        for(int i = 0; i < n1; i++) {
+            components[pos].insertBackUncompressed(i, j + n1) =
+                grm(rowMap[nms1[i]], columnMap[nms2[j]]);
+        }
+    }
+    components[pos].finalize();
+}
+
+template<typename Scalar>
+void BivariateREML::fillResidualComponents(const std::vector<int> &nms1,
+                                           const std::vector<int> &nms2,
+                                           int n1, int n2, bool ignoreCe,
+                                           Components<Scalar> &components, int pos) {
+    for(int i = 0; i < n1; i++) {
+        components[pos].insertBackUncompressed(i, i) = static_cast<Scalar>(1.0);
+    }
+    components[pos].finalize();
+    pos++;
+
+    for(int i = 0; i < n2; i++) {
+        components[pos].insertBackUncompressed(i + n1, i + n1) =
+            static_cast<Scalar>(1.0);
+    }
+    components[pos].finalize();
+    pos++;
+
+    if(ignoreCe) return;
+
+    for(int j = 0; j < n1; j++) {
+        for(int i = 0; i < n2; i++) {
+            if(nms2[i] == nms1[j]) {
+                components[pos].insertBackUncompressed(i + n1, j) =
+                    static_cast<Scalar>(1.0);
+            }
+        }
+    }
+    for(int j = 0; j < n2; j++) {
+        for(int i = 0; i < n1; i++) {
+            if(nms1[i] == nms2[j]) {
+                components[pos].insertBackUncompressed(i, j + n1) =
+                    static_cast<Scalar>(1.0);
+            }
+        }
+    }
+}
+
+template<typename Scalar>
 void BivariateREML::updateFixedCorrelationComponents(
         const Vector<Scalar> &previousVariance,
         const CorrelationLayout &reducedLayout,
@@ -262,6 +341,22 @@ template bool BivariateREML::invertV<float>(const Components<float> &,
     const std::vector<int> &, int, const Vector<float> &, Matrix<float> &, double &, int &);
 template bool BivariateREML::invertV<double>(const Components<double> &,
     const std::vector<int> &, int, const Vector<double> &, Matrix<double> &, double &, int &);
+
+template void BivariateREML::fillGeneticComponents<float>(
+    const Matrix<float> &, const std::vector<int> &, const std::vector<int> &,
+    const std::vector<int> &, const std::vector<int> &, int, int,
+    Components<float> &, int);
+template void BivariateREML::fillGeneticComponents<double>(
+    const Matrix<double> &, const std::vector<int> &, const std::vector<int> &,
+    const std::vector<int> &, const std::vector<int> &, int, int,
+    Components<double> &, int);
+
+template void BivariateREML::fillResidualComponents<float>(
+    const std::vector<int> &, const std::vector<int> &, int, int, bool,
+    Components<float> &, int);
+template void BivariateREML::fillResidualComponents<double>(
+    const std::vector<int> &, const std::vector<int> &, int, int, bool,
+    Components<double> &, int);
 
 template void BivariateREML::updateFixedCorrelationComponents<float>(
     const Vector<float> &, const CorrelationLayout &, const CorrelationLayout &,
