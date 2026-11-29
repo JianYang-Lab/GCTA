@@ -200,12 +200,7 @@ void gcta::merge_grm(string merge_grm_file) {
 }
 
 void gcta::read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log) {
-    ifstream merge_grm(merge_grm_file.c_str());
-    if (!merge_grm) LOGGER.e(0, "cannot open the file [" + merge_grm_file + "] to read.");
-    grm_files = GRMMerge::readFileNames(merge_grm);
-    if (out_log) LOGGER << "There are " << grm_files.size() << " GRM file names specified in [" + merge_grm_file + "]." << endl;
-    if (grm_files.size() > 1000) LOGGER.e(0, "too many GRM file names specified in [" + merge_grm_file + "]. The maximum number is 1000.");
-    if (grm_files.size() < 1) LOGGER.e(0, "no GRM file name is found in [" + merge_grm_file + "].");
+    grm_files = GRMMerge::readFileList(merge_grm_file, out_log);
 }
 
 void gcta::grm_bK(string grm_file, string keep_indi_file, string remove_indi_file, double threshold, bool grm_out_bin_flag)
