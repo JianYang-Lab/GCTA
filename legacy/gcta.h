@@ -292,8 +292,6 @@ private:
     // mkl 
     void make_XMat_mkl(float* X);
     void std_XMat_mkl(float* X, vector<double> &sd_SNP, bool miss_with_mu = false);
-    void LD_pruning_blk_mkl(float *X, vector<int> &brk_pnt, double rsq_cutoff, vector<int> &rm_snp_ID1);
-    
 
     // mlma
     void mlma_calcu_stat(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval);

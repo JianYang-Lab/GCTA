@@ -1,8 +1,10 @@
+#include "infra/Logger.h"
 #include "infra/cpu.h"
 
 #include "analysis/LDPruning.h"
 
 #include <algorithm>
+#include <fstream>
 #include <map>
 #include <vector>
 
@@ -78,4 +80,47 @@ void LDPruning::pruneBlocks(const float *genotypes, int sampleCount, int markerC
         delete[] block;
         delete[] rsq;
     }
+}
+
+void LDPruning::runLegacy(const float *genotypes, int sampleCount, int markerCount,
+                          const std::vector<int> &primaryPoints,
+                          const std::vector<int> &secondaryPoints,
+                          const std::vector<int> &include,
+                          const std::vector<int> &chromosomes, double cutoff,
+                          const std::vector<std::string> &markerNames,
+                          std::vector<int> &retained,
+                          const std::string &outputPrefix,
+                          const std::function<void(const std::vector<std::string> &)> &removeCallback) {
+    const std::vector<int> originalInclude(include);
+
+    LOGGER << "\nPruning SNPs for LD ..." << std::endl;
+    std::vector<int> removed;
+    pruneBlocks(genotypes, sampleCount, markerCount, primaryPoints, originalInclude,
+                chromosomes, cutoff, removed);
+    if(secondaryPoints.size() > 1) {
+        pruneBlocks(genotypes, sampleCount, markerCount, secondaryPoints, originalInclude,
+                    chromosomes, cutoff, removed);
+    }
+
+    std::stable_sort(removed.begin(), removed.end());
+    removed.erase(std::unique(removed.begin(), removed.end()), removed.end());
+
+    std::vector<std::string> removedNames(removed.size());
+    const unsigned long removedCount = removed.size();
+    #pragma omp parallel for
+    for(unsigned long i = 0; i < removedCount; i++) {
+        removedNames[i] = markerNames[originalInclude[removed[i]]];
+    }
+    removeCallback(removedNames);
+
+    const unsigned long remaining = retained.size();
+    LOGGER << "After LD-pruning, " << remaining << " SNPs remain." << std::endl;
+
+    const std::string prunedFile = outputPrefix + ".prune.in";
+    std::ofstream output(prunedFile.c_str());
+    for(unsigned long i = 0; i < remaining; i++) output << markerNames[retained[i]] << std::endl;
+    output << std::endl;
+
+    LOGGER << "The list of " << remaining << " LD-pruned SNPs (pruned in) has been saved in the file [" +
+        prunedFile + "]." << std::endl;
 }
