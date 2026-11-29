@@ -3,7 +3,7 @@ SET(CMAKE_INCLUDE_CURRENT_DIR ON)
 file(GLOB SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_library(mainV1 ${SOURCES})
-target_link_libraries(mainV1 bivariatereml remlbending remlcasecontrol remldesign remlinversion remlsummary remlinformation remlupdates remlinitialization remlinput remlconstraints remloptimizer remlprediction liabilityscale remlreport)
+target_link_libraries(mainV1 bivariatereml remlbending remlcasecontrol remldesign remlinversion remlsummary remlinformation remlupdates remlinitialization remlinput remlconstraints remloptimizer remlprediction liabilityscale remlreport remlanalysis)
 target_link_libraries(bivariatereml remlbending logger)
 target_link_libraries(remlcasecontrol commfunc logger)
 target_link_libraries(remlbending logger)
@@ -18,3 +18,4 @@ target_link_libraries(remlreport remlsummary bivariatereml liabilityscale distri
 target_link_libraries(remlprediction logger)
 target_link_libraries(remlupdates remlinformation)
 target_link_libraries(remloptimizer remlconstraints remlinformation remlinversion remlupdates bivariatereml withinfamilyreml logger)
+target_link_libraries(remlanalysis remlinitialization remloptimizer remlreducedmodel remlfixedcorrelation remlprediction remlsummary remlreport remlinversion bivariatereml logger)

@@ -12,25 +12,20 @@
 
 #include "gcta.h"
 
-#include "analysis/BivariateREML.h"
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
+#include "analysis/REMLAnalysis.h"
 #include "analysis/REMLBending.h"
 #include "analysis/REMLCaseControl.h"
 #include "analysis/REMLDesign.h"
-#include "analysis/REMLInitialization.h"
 #include "analysis/REMLInput.h"
 #include "analysis/REMLInversion.h"
-#include "analysis/REMLOptimizer.h"
-#include "analysis/REMLPrediction.h"
 #include "analysis/REMLReducedModel.h"
 #include "analysis/REMLReport.h"
-#include "analysis/REMLSummary.h"
 #include "analysis/SNPBLUP.h"
 
 #include "infra/mem.hpp"
 
-#include <optional>
 #include <utility>
 
 void gcta::set_reml_diag_mul(double value){
@@ -435,229 +430,27 @@ bool gcta::check_case_control(double &ncase, eigenVector &y) {
 
 void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vector<double> &reml_priors, vector<double> &reml_priors_var, double prevalence, double prevalence2, bool no_constrain, bool no_lrt, bool mlmassoc)
 {
-    int i = 0, j = 0, k = 0;
-
-    // Initialize variance component
-    // 0: AI; 1: Fisher-scoring; 2: EM
-    stringstream errmsg;
-    double d_buf = 0.0;
-    eigenVector y_tmp = _y.array() - _y.mean();
-    if (!_bivar_reml) {
-        _y_Ssq = y_tmp.squaredNorm() / (_n - 1.0);
-        if (!(fabs(_y_Ssq) < 1e30)) LOGGER.e(0, "the phenotypic variance is infinite. Please check the missing data in your phenotype file. Missing values should be represented by \"NA\" or \"-9\".");
-    }
-    bool reml_priors_flag = !reml_priors.empty(), reml_priors_var_flag = !reml_priors_var.empty();
-    const size_t required_priors = _r_indx.size() - (_bivar_reml ? 0 : 1);
-    if (reml_priors_flag && reml_priors.size() < required_priors) {
-        errmsg << "in option --reml-priors. There are " << _r_indx.size() << " variance components. At least " << required_priors << " prior values should be specified.";
-        LOGGER.e(0, errmsg.str());
-    }
-    if (reml_priors_var_flag && reml_priors_var.size() < required_priors) {
-        errmsg << "in option --reml-priors-var. There are " << _r_indx.size() << " variance components. At least " << required_priors << " prior values should be specified.";
-        LOGGER.e(0, errmsg.str());
-    }
-
-    LOGGER << "\nPerforming " << (_bivar_reml ? "bivariate" : "") << " REML analysis ... (Note: may take hours depending on sample size)." << endl;
-    if (_n < 10) LOGGER.e(0, "sample size is too small.");
-    LOGGER << _n << " observations, " << _X_c << " fixed effect(s), and " << _r_indx.size() << " variance component(s)(including residual variance)." << endl;
-    eigenMatrix Vi_X(_n, _X_c), Xt_Vi_X_i(_X_c, _X_c), Hi(_r_indx.size(), _r_indx.size());
-    eigenVector Py(_n), varcmp;
-    init_varcomp(reml_priors_var, reml_priors, varcmp);
-    //LOGGER << "REML begin reml iteration" << endl;
-    double lgL = reml_iteration(Vi_X, Xt_Vi_X_i, Hi, Py, varcmp, reml_priors_var_flag | reml_priors_flag, no_constrain);
-    eigenMatrix u;
-    if (pred_rand_eff) {
-        if (_bivar_reml || _within_family) u = REMLPrediction::randomEffects(_Asp, _r_indx, Py, varcmp);
-        else u = REMLPrediction::randomEffects(_A, _r_indx, Py, varcmp);
-    }
-    if (est_fix_eff) _b = REMLPrediction::fixedEffects(Xt_Vi_X_i, Vi_X, _y);
-    
-    // calculate Hsq and SE
-    REMLSummary::VarianceLayout variance_layout;
-    if (_bivar_reml) {
-        variance_layout.trait1 = _bivar_pos[0];
-        variance_layout.trait2 = _bivar_pos[1];
-    } else {
-        variance_layout.trait1.resize(_r_indx.size());
-        for (i = 0; i < _r_indx.size(); i++) variance_layout.trait1[i] = i;
-    }
-    const REMLSummary::VpEstimates vp = REMLSummary::calculateVp(varcmp, Hi, variance_layout);
-    vector<REMLSummary::Estimate> heritability(_r_indx.size() - 1);
-    for (i = 0; i < heritability.size(); i++) {
-        heritability[i] = REMLSummary::calculateHsq(varcmp, Hi, variance_layout, vp, i);
-    }
-
-    // calculate the logL for a reduce model
-    double lgL_rdu_mdl = 0.0, LRT = 0.0;
-    if (!no_lrt) {
-        lgL_rdu_mdl = lgL_reduce_mdl(no_constrain);
-        LRT = REMLOptimizer::nonnegativeLikelihoodRatio(lgL, lgL_rdu_mdl);
-    }
-
-    // calcuate the logL given a rG in a bivariate analysis
-    double lgL_fixed_rg = 0.0;
-    if (_bivar_reml && !_fixed_rg_val.empty()) {
-        lgL_fixed_rg = lgL_fix_rg(varcmp, no_constrain);
-        LRT = REMLOptimizer::nonnegativeLikelihoodRatio(lgL, lgL_fixed_rg);
-    }
-
-    if (mlmassoc) {
-        eigenVector2Vector(varcmp, _varcmp);
-        return;
-    }
-
-    // output results
-    std::optional<BivariateREML::CorrelationLayout> bivariate_layout;
-    if (_bivar_reml) {
-        BivariateREML::CorrelationLayout layout;
-        layout.trait1 = _bivar_pos[0];
-        layout.trait2 = _bivar_pos[1];
-        layout.covariance = _bivar_pos[2];
-        bivariate_layout = layout;
-    }
-    std::optional<REMLReport::ReducedModel> reduced_model;
-    if (!no_lrt && _r_indx.size() > 1) {
-        reduced_model = REMLReport::ReducedModel{
-            lgL_rdu_mdl, _r_indx.size() - _r_indx_drop.size()};
-    }
-    std::optional<REMLReport::FixedCorrelationModel> fixed_correlation_model;
-    if (_bivar_reml && !_fixed_rg_val.empty()) {
-        fixed_correlation_model = REMLReport::FixedCorrelationModel{
-            lgL_fixed_rg, _fixed_rg_val};
-    }
-
-    const REMLReport::Input<eigenMatrix::Scalar> report{
-        varcmp, Hi, _b, Xt_Vi_X_i, variance_layout, vp, heritability,
-        bivariate_layout, _var_name, _hsq_name,
+    // MLMA returns before CV and may never initialize _cv_blup.
+    const REMLAnalysis::Input<eigenMatrix::Scalar> input{
+        _A, _r_indx, _r_indx_drop, _X, _y, _var_name, _hsq_name, _n,
+        _y_Ssq, _y2_Ssq, reml_priors, reml_priors_var,
+        _bivar_reml, _within_family, _ignore_Ce, _bivar_no_constrain,
+        _reml_max_iter, _reml_fixed_var, _reml_force_converge, _reml_no_converge,
+        _reml_allow_constrain_run,
+        REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul},
+        _Vi, _P, _reml_mtd, _reml_AI_not_invertible, _V_inv_mtd,
+        _Asp, _Asp_prev, _bivar_pos, _bivar_pos_prev, _fixed_rg_val,
+        pred_rand_eff, est_fix_eff, est_fix_eff_var, no_constrain, no_lrt,
+        mlmassoc, mlmassoc ? false : _cv_blup, _b,
         REMLReport::CaseControl{_flag_CC, _ncase, prevalence},
         REMLReport::CaseControl{_flag_CC2, _ncase2, prevalence2},
-        !_reml_force_converge || !_reml_AI_not_invertible,
-        lgL, LRT, reduced_model, fixed_correlation_model, _n,
-        est_fix_eff, est_fix_eff_var, _out};
-    REMLReport::write(report);
-
-    // save random effect to a file
-    if (pred_rand_eff) {
-        const string rand_eff_file = _out + ".indi.blp";
-        REMLPrediction::writeIndividualEffects(rand_eff_file, _fid, _pid, _keep, Py, varcmp, u);
-    }
-
-    if(_cv_blup){
-        const string rand_eff_file = _out + ".indi.cvblp";
-        ofstream rand_eff_output(rand_eff_file.c_str());
-        double logdet; 
-        int iter;
-        // Other function changed the _Vi and some variables, thus need recalculate
-        calcu_Vi(_Vi, varcmp, logdet, iter);
-        calcu_P(_Vi, Vi_X, Xt_Vi_X_i, _P);
-
-        const REMLPrediction::CrossValidatedBlup<eigenMatrix::Scalar> prediction =
-            REMLPrediction::crossValidatedBLUP(_A, _r_indx, _Vi, Vi_X, Xt_Vi_X_i, _X, _y, varcmp);
-        _b = prediction.fixedEffects;
-        REMLPrediction::writeCrossValidatedEffects(
-            rand_eff_output, rand_eff_file, _fid, _pid, _keep,
-            prediction.bBlups, prediction.cvBlups);
-    }
-
+        _fid, _pid, _keep, _out};
+    REMLAnalysis::Result<eigenMatrix::Scalar> result = REMLAnalysis::run(input);
+    if (mlmassoc) eigenVector2Vector(result.variance, _varcmp);
 }
-
-void gcta::init_varcomp(vector<double> &reml_priors_var, vector<double> &reml_priors, eigenVector &varcmp) {
-    REMLInitialization::Layout layout;
-    layout.componentCount = static_cast<int>(_r_indx.size());
-    if (_bivar_reml) {
-        layout.trait1 = _bivar_pos[0];
-        layout.trait2 = _bivar_pos[1];
-        layout.covariance = _bivar_pos[2];
-    } else {
-        layout.trait1.resize(_r_indx.size());
-        for (int i = 0; i < layout.componentCount; i++) layout.trait1[i] = i;
-    }
-    REMLInitialization::initialize(reml_priors_var, reml_priors, _y_Ssq, _y2_Ssq,
-                                   layout, varcmp);
-}
-
-double gcta::lgL_reduce_mdl(bool no_constrain) {
-    REMLOptimizer::UnivariateOptions options;
-    options.method = _reml_mtd;
-    options.maxIterations = _reml_max_iter;
-    options.fixedVariance = _reml_fixed_var;
-    options.forceConverge = _reml_force_converge;
-    options.noConverge = _reml_no_converge;
-    options.allowConstrainedRun = _reml_allow_constrain_run;
-    options.informationNotInvertible = _reml_AI_not_invertible;
-    options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
-
-    const REMLReducedModel::Input<eigenMatrix::Scalar> input{
-        _A, _r_indx, _r_indx_drop, _X, _y, _var_name, _y_Ssq, no_constrain};
-    const REMLReducedModel::Result result =
-        REMLReducedModel::evaluate(input, options, _Vi, _P);
-    _reml_mtd = result.method;
-    _reml_AI_not_invertible = result.informationNotInvertible;
-    return result.logLikelihood;
-}
-
-double gcta::reml_iteration(eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &Hi, eigenVector &Py, eigenVector &varcmp, bool prior_var_flag, bool no_constrain, bool reml_bivar_fix_rg)
-{
-    using Scalar = eigenMatrix::Scalar;
-    REMLOptimizer::UnivariateOptions options;
-    options.method = _reml_mtd;
-    options.maxIterations = _reml_max_iter;
-    options.fixedVariance = _reml_fixed_var;
-    options.forceConverge = _reml_force_converge;
-    options.noConverge = _reml_no_converge;
-    options.allowConstrainedRun = _reml_allow_constrain_run;
-    options.informationNotInvertible = _reml_AI_not_invertible;
-    options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
-
-    REMLOptimizer::UnivariateResult result;
-    if (_bivar_reml) {
-        BivariateREML::CorrelationLayout layout;
-        layout.trait1 = _bivar_pos[0];
-        layout.trait2 = _bivar_pos[1];
-        layout.covariance = _bivar_pos[2];
-        BivariateREML::CorrelationLayout original_layout;
-        if (!_bivar_pos_prev.empty()) {
-            original_layout.trait1 = _bivar_pos_prev[0];
-            original_layout.trait2 = _bivar_pos_prev[1];
-            original_layout.covariance = _bivar_pos_prev[2];
-        }
-        const REMLOptimizer::BivariateInput<Scalar> input{
-            _Asp, _r_indx, layout, _X, _y, _var_name, _y_Ssq, prior_var_flag,
-            no_constrain, _ignore_Ce, _bivar_no_constrain, reml_bivar_fix_rg,
-            original_layout, _fixed_rg_val, _Asp_prev, _V_inv_mtd};
-        result = REMLOptimizer::runBivariate(
-            input, options, _Vi, _P, Vi_X, Xt_Vi_X_i, Hi, Py, varcmp);
-    } else if (_within_family) {
-        const REMLOptimizer::WithinFamilyInput<Scalar> input{
-            _Asp, _r_indx, _X, _y, _var_name, _y_Ssq, prior_var_flag, no_constrain};
-        result = REMLOptimizer::runWithinFamily(
-            input, options, _Vi, _P, Vi_X, Xt_Vi_X_i, Hi, Py, varcmp);
-    } else {
-        const REMLOptimizer::UnivariateInput<Scalar> input{
-            _A, _r_indx, _X, _y, _var_name, _y_Ssq, prior_var_flag, no_constrain};
-        result = REMLOptimizer::runUnivariate(
-            input, options, _Vi, _P, Vi_X, Xt_Vi_X_i, Hi, Py, varcmp);
-    }
-    _reml_mtd = result.method;
-    _reml_AI_not_invertible = result.informationNotInvertible;
-    return result.logLikelihood;
-}
-
-bool gcta::calcu_Vi(eigenMatrix &Vi, eigenVector &prev_varcmp, double &logdet, int &iter)
-{
-    const REMLInversion::Policy policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
-    return REMLInversion::invertV(_A, _r_indx, _n, prev_varcmp, policy, Vi, logdet);
-}
-
 
 void gcta::bend_A() {
     REMLBending::bendComponents(_A, _r_indx, _reml_diag_mul, _Vi, _P);
-}
-
-double gcta::calcu_P(eigenMatrix &Vi, eigenMatrix &Vi_X, eigenMatrix &Xt_Vi_X_i, eigenMatrix &P)
-{
-    const REMLInversion::Policy policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
-    return REMLInversion::invertP(Vi, _X, policy, Vi_X, Xt_Vi_X_i, P);
 }
 
 // blue estimate of SNP effect

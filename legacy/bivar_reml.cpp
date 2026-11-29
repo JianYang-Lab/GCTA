@@ -12,10 +12,6 @@
 
 #include "gcta.h"
 
-#include "analysis/REMLFixedCorrelation.h"
-#include "analysis/REMLInversion.h"
-#include "analysis/REMLOptimizer.h"
-
 void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, int mphen2, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, double prevalence2, bool no_constrain, bool ignore_Ce, vector<double> &fixed_rg_val, bool bivar_no_constrain) {
     _bivar_reml = true;
     _bivar_no_constrain = bivar_no_constrain;
@@ -331,35 +327,6 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
 
     // run REML algorithm
     reml(pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_priors, reml_priors_var, prevalence, prevalence2, no_constrain, no_lrt, false);
-}
-
-double gcta::lgL_fix_rg(eigenVector &prev_varcmp, bool no_constrain) {
-    REMLOptimizer::UnivariateOptions options;
-    options.method = _reml_mtd;
-    options.maxIterations = _reml_max_iter;
-    options.fixedVariance = _reml_fixed_var;
-    options.forceConverge = _reml_force_converge;
-    options.noConverge = _reml_no_converge;
-    options.allowConstrainedRun = _reml_allow_constrain_run;
-    options.informationNotInvertible = _reml_AI_not_invertible;
-    options.inversion = REMLInversion::Policy{_reml_inv_mtd, _reml_diagV_adj, _reml_diag_mul};
-
-    BivariateREML::CorrelationLayout layout;
-    layout.trait1 = _bivar_pos[0];
-    layout.trait2 = _bivar_pos[1];
-    layout.covariance = _bivar_pos[2];
-    _bivar_pos_prev = _bivar_pos;
-    _Asp_prev = _Asp;
-
-    const REMLFixedCorrelation::Input<eigenMatrix::Scalar> input{
-        _fixed_rg_val, layout, _r_indx, prev_varcmp, _Asp, _Asp_prev, _X, _y,
-        _var_name, _y_Ssq, no_constrain, _ignore_Ce, _bivar_no_constrain,
-        _V_inv_mtd};
-    const REMLFixedCorrelation::Result result =
-        REMLFixedCorrelation::evaluate(input, options, _Vi, _P);
-    _reml_mtd = result.method;
-    _reml_AI_not_invertible = result.informationNotInvertible;
-    return result.logLikelihood;
 }
 
 /*
