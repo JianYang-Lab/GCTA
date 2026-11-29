@@ -19,6 +19,7 @@
 #include "analysis/REMLCaseControl.h"
 #include "analysis/REMLComponentNames.h"
 #include "analysis/REMLDesign.h"
+#include "analysis/REMLDiagonal.h"
 #include "analysis/REMLInput.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLReducedModel.h"
@@ -237,16 +238,7 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
             for (int j = 0; j <= i; j++) (_A[0])(j, i) = (_A[0])(i, j) = _grm(kp[i], kp[j]);
         }
         if (_reml_diag_one) {
-            double diag_mean = (_A[0]).diagonal().mean();
-            LOGGER << "Mean of diagonal elements of the GRM = " << diag_mean << endl;
-            //pragma omp parallel for private(j)
-            #pragma omp parallel for
-            for (int i = 0; i < _n; i++) {
-                for (int j = 0; j <= i; j++) {
-                    (_A[0])(i, j) /= (_A[0])(i, i);
-                    (_A[0])(j, i) = (_A[0])(i, j);
-                }
-            }
+            REMLDiagonal::normalizeToUnitDiagonal(_A[0]);
         }
 
         pos++;
@@ -276,16 +268,7 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
             }
 
             if (_reml_diag_one) {
-                double diag_mean = (_A[pos]).diagonal().mean();
-                LOGGER << "Mean of diagonal elements of the GRM = " << diag_mean << endl;
-                #pragma omp parallel for
-                for (int j = 0; j < _n; j++) {
-                    //(_A[pos])(j,j)=diag_mean;
-                    for (int k = 0; k <= j; k++) {
-                        (_A[pos])(j, k) /= (_A[pos])(j, j);
-                        (_A[pos])(k, j) = (_A[pos])(j, k);
-                    }
-                }
+                REMLDiagonal::normalizeToUnitDiagonal(_A[pos]);
             }
 
             prev_file = grm_files[i];
