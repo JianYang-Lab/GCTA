@@ -538,19 +538,13 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
 
     // save random effect to a file
     if (pred_rand_eff) {
-        string rand_eff_file = _out + ".indi.blp";
-        ofstream o_rand_eff(rand_eff_file.c_str());
-        for (i = 0; i < _keep.size(); i++) {
-            o_rand_eff << _fid[_keep[i]] << "\t" << _pid[_keep[i]] << "\t";
-            for (j = 0; j < _r_indx.size(); j++) o_rand_eff << setprecision(6) << Py[i] * varcmp[j] << "\t" << u(i, j) << "\t";
-            o_rand_eff << endl;
-        }
-        LOGGER << "\nBLUP solutions of the genetic effects for " << _keep.size() << " individuals have been saved in the file [" + rand_eff_file + "]." << endl;
+        const string rand_eff_file = _out + ".indi.blp";
+        REMLPrediction::writeIndividualEffects(rand_eff_file, _fid, _pid, _keep, Py, varcmp, u);
     }
 
     if(_cv_blup){
-        string rand_eff_file = _out + ".indi.cvblp";
-        ofstream o_rand_eff(rand_eff_file.c_str());
+        const string rand_eff_file = _out + ".indi.cvblp";
+        ofstream rand_eff_output(rand_eff_file.c_str());
         double logdet; 
         int iter;
         // Other function changed the _Vi and some variables, thus need recalculate
@@ -560,21 +554,9 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
         const REMLPrediction::CrossValidatedBlup<eigenMatrix::Scalar> prediction =
             REMLPrediction::crossValidatedBLUP(_A, _r_indx, _Vi, Vi_X, Xt_Vi_X_i, _X, _y, varcmp);
         _b = prediction.fixedEffects;
-        const eigenMatrix &bBlups = prediction.bBlups;
-        const eigenMatrix &cvBlups = prediction.cvBlups;
-        int col_num = _r_indx.size();
-
-        // output the effects
-        for(int i = 0; i < _keep.size(); i++){
-            o_rand_eff << _fid[_keep[i]] << "\t" << _pid[_keep[i]] << "\t";
-            for(int j = 0; j < col_num; j++){
-                o_rand_eff << setprecision(6) << bBlups(i, j) << "\t" << cvBlups(i, j) << "\t";
-            }
-            //o_rand_eff << gBlup(i) << "\t" << cvBlups1(i);
-
-            o_rand_eff << endl;
-        }
-        LOGGER << "\ncvBLUP solutions of the genetic effects for " << _keep.size() << " individuals have been saved in the file [" + rand_eff_file + "]." << endl;
+        REMLPrediction::writeCrossValidatedEffects(
+            rand_eff_output, rand_eff_file, _fid, _pid, _keep,
+            prediction.bBlups, prediction.cvBlups);
     }
 
 }
