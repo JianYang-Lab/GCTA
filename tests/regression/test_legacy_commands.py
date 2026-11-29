@@ -3,10 +3,12 @@
 import argparse
 import gzip
 import math
+import os
 from pathlib import Path
 import random
 import shutil
 import struct
+import subprocess
 from statistics import median
 
 from gcta_runner import (
@@ -60,6 +62,7 @@ SCENARIOS = (
     "reml-variants",
     "grm-manipulate",
     "grm-merge",
+    "grm-conversion",
     "grm-align",
     "make-bk",
 )
@@ -4414,6 +4417,275 @@ def scenario_grm_merge(gcta, work):
     assert "GRMs have been merged together." not in console
 
 
+def scenario_grm_conversion(gcta, work):
+    work = Path(work)
+    sample_ids = [("F:1", "I:0"), ("F:1", "I:1"), ("F:2", "I:0"), ("F:2", "I:2")]
+    matrix = [
+        [1.0, 0.125, -0.25, 0.5],
+        [0.125, 1.25, 0.375, -0.5],
+        [-0.25, 0.375, 0.75, 0.625],
+        [0.5, -0.5, 0.625, 1.5],
+    ]
+    counts = [
+        [10, 11, 12, 13],
+        [11, 20, 14, 15],
+        [12, 14, 30, 16],
+        [13, 15, 16, 40],
+    ]
+    sample_count = len(sample_ids)
+    canonical_ids = "".join(f"{family}\t{individual}\n" for family, individual in sample_ids)
+    source_ids = "".join(
+        f"{family}\t{individual}" + ("\textra\n" if index % 2 == 0 else "\n")
+        for index, (family, individual) in enumerate(sample_ids)
+    )
+    matrix_values = [matrix[row][column] for row in range(sample_count) for column in range(row + 1)]
+    count_values = [float(counts[row][column]) for row in range(sample_count) for column in range(row + 1)]
+    binary_matrix = struct.pack(f"<{len(matrix_values)}f", *matrix_values)
+    binary_counts = struct.pack(f"<{len(count_values)}f", *count_values)
+    expected_gzip_rows = [
+        f"{row + 1}\t{column + 1}\t{counts[row][column]:.6e}\t{matrix[row][column]:.6e}"
+        for row in range(sample_count)
+        for column in range(row + 1)
+    ]
+
+    def write_binary(prefix, ids_text=source_ids):
+        prefix = Path(prefix)
+        prefix.parent.mkdir(parents=True, exist_ok=True)
+        Path(f"{prefix}.grm.id").write_text(ids_text, encoding="utf-8")
+        Path(f"{prefix}.grm.bin").write_bytes(binary_matrix)
+        Path(f"{prefix}.grm.N.bin").write_bytes(binary_counts)
+
+    binary_source = work / "input" / "binary"
+    gzip_source = work / "input" / "gzip"
+    write_binary(binary_source)
+    gzip_source.parent.mkdir(parents=True, exist_ok=True)
+    Path(f"{gzip_source}.grm.id").write_text(source_ids, encoding="utf-8")
+    with gzip.open(f"{gzip_source}.grm.gz", "wt", encoding="utf-8") as stream:
+        for row in range(sample_count):
+            for column in range(row + 1):
+                stream.write(
+                    f"{row + 1}\t{column + 1}\t{counts[row][column]}\t{matrix[row][column]}\n"
+                )
+
+    def assert_conversion_output(output, binary_output):
+        output = Path(output)
+        if binary_output:
+            assert Path(f"{output}.grm.bin").read_bytes() == binary_matrix
+            assert Path(f"{output}.grm.N.bin").read_bytes() == binary_counts
+            assert not Path(f"{output}.grm.gz").exists()
+        else:
+            with gzip.open(f"{output}.grm.gz", "rt", encoding="utf-8") as stream:
+                rows = stream.read().splitlines()
+            assert rows == expected_gzip_rows
+            assert len(rows) == sample_count * (sample_count + 1) // 2
+            assert not Path(f"{output}.grm.bin").exists()
+            assert not Path(f"{output}.grm.N.bin").exists()
+        assert Path(f"{output}.grm.id").read_text(encoding="utf-8") == canonical_ids
+
+    directions = (
+        ("binary-binary", "--grm", binary_source, "--make-grm", True),
+        ("binary-gzip", "--grm", binary_source, "--make-grm-gz", False),
+        ("gzip-binary", "--grm-gz", gzip_source, "--make-grm", True),
+        ("gzip-gzip", "--grm-gz", gzip_source, "--make-grm-gz", False),
+    )
+    converted = {}
+    for threads in (1, 4):
+        case = work / f"threads_{threads}"
+        for name, input_option, source, make_option, binary_output in directions:
+            terminal = (
+                "GRM of 4 individuals has been saved"
+                if binary_output
+                else "The genetic relationship matrix has been saved"
+            )
+            output = run_legacy(
+                gcta,
+                case,
+                name,
+                [input_option, source, make_option],
+                threads,
+                terminal,
+            )
+            assert_conversion_output(output, binary_output)
+            converted[(threads, name)] = output
+    for name, _, _, _, _ in directions:
+        for suffix in (".grm.bin", ".grm.N.bin", ".grm.gz", ".grm.id"):
+            first = Path(f"{converted[(1, name)]}{suffix}")
+            second = Path(f"{converted[(4, name)]}{suffix}")
+            assert first.exists() == second.exists()
+            if first.exists():
+                assert first.read_bytes() == second.read_bytes()
+
+    def run_default_output(threads):
+        case = work / "default" / f"threads_{threads}"
+        case.mkdir(parents=True, exist_ok=True)
+        environment = os.environ.copy()
+        environment.update({
+            "OMP_NUM_THREADS": str(threads),
+            "OMP_DYNAMIC": "FALSE",
+            "MKL_NUM_THREADS": str(threads),
+            "MKL_DYNAMIC": "FALSE",
+        })
+        command = [
+            str(Path(gcta).resolve()),
+            "--grm", str(Path(binary_source).resolve()),
+            "--make-grm",
+            "--thread-num", str(threads),
+        ]
+        result = subprocess.run(
+            command,
+            cwd=case,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        (case / "default.console").write_text(result.stdout, encoding="utf-8")
+        assert result.returncode == 0, result.stdout
+        assert "Using default output file 'output'" in result.stdout
+        return case / "gcta"
+
+    default_outputs = []
+    for threads in (1, 4):
+        output = run_default_output(threads)
+        assert_conversion_output(output, True)
+        case = output.parent
+        assert (case / "output.log").is_file()
+        assert not (case / "gcta.log").exists()
+        assert not (case / "output.grm.bin").exists()
+        default_outputs.append(output)
+    for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
+        assert Path(f"{default_outputs[0]}{suffix}").read_bytes() == Path(
+            f"{default_outputs[1]}{suffix}"
+        ).read_bytes()
+
+    for threads in (1, 4):
+        case = work / "in_place" / f"threads_{threads}"
+        source = case / "source"
+        write_binary(source, canonical_ids)
+        before = {
+            suffix: Path(f"{source}{suffix}").read_bytes()
+            for suffix in (".grm.bin", ".grm.N.bin", ".grm.id")
+        }
+        output = run_legacy(
+            gcta,
+            case,
+            "source",
+            ["--grm", source, "--make-grm"],
+            threads,
+            "GRM of 4 individuals has been saved",
+        )
+        assert output == source
+        for suffix, data in before.items():
+            assert Path(f"{source}{suffix}").read_bytes() == data
+
+    alias_cases = (
+        ("alias-d", ["--grm", binary_source, "--make-grm-d-v1"], True, ".d.grm"),
+        ("alias-inbred", ["--grm", binary_source, "--make-grm-inbred-bin"], True, None),
+        ("alias-alg", ["--grm", binary_source, "--make-grm-alg", "1"], True, None),
+        ("order-gz-make", ["--grm", binary_source, "--make-grm-gz", "--make-grm"], False, None),
+        ("order-f3-gz", ["--grm", binary_source, "--make-grm-f3", "--make-grm-gz"], False, None),
+        ("order-gz-f3", ["--grm-gz", gzip_source, "--make-grm-gz", "--make-grm-f3"], True, None),
+        ("order-gz-bin", ["--grm", binary_source, "--make-grm-gz", "--make-grm-bin"], False, None),
+        ("order-gz-d", ["--grm", binary_source, "--make-grm-gz", "--make-grm-d-v1"], False, ".d.grm"),
+    )
+    for threads in (1, 4):
+        case = work / "aliases" / f"threads_{threads}"
+        for name, arguments, binary_output, d_suffix in alias_cases:
+            terminal = (
+                "GRM of 4 individuals has been saved"
+                if binary_output
+                else "The genetic relationship matrix has been saved"
+            )
+            output = run_legacy(gcta, case, name, arguments, threads, terminal)
+            assert_conversion_output(output, binary_output)
+            if d_suffix:
+                assert not list(case.glob(f"{name}{d_suffix}.*"))
+
+    keep = work / "input" / "keep.txt"
+    keep.write_text("F:1\tI:1\n", encoding="utf-8")
+    fallback_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            work / "fallback" / f"threads_{threads}",
+            "kept",
+            ["--grm", binary_source, "--make-grm", "--keep", keep],
+            threads,
+            "1 individuals are kept from",
+        )
+        assert read_floats(output.with_suffix(".grm.bin")) == [matrix[1][1]]
+        assert read_floats(output.with_suffix(".grm.N.bin")) == [float(counts[1][1])]
+        assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == "F:1\tI:1\n"
+        fallback_outputs.append(output)
+    for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
+        assert Path(f"{fallback_outputs[0]}{suffix}").read_bytes() == Path(
+            f"{fallback_outputs[1]}{suffix}"
+        ).read_bytes()
+
+    errors = work / "errors"
+
+    def expect_conversion_error(name, arguments, diagnostics, forbidden, threads):
+        case = errors / name / f"threads_{threads}"
+        expect_error(gcta, case, "convert", [*arguments, "--out", "out"], threads=threads)
+        console = (case / "convert.console").read_text(encoding="utf-8")
+        position = -1
+        for diagnostic in diagnostics:
+            assert diagnostic in console, f"Missing diagnostic {diagnostic!r}:\n{console}"
+            index = console.index(diagnostic)
+            assert index > position, f"Diagnostic out of order {diagnostic!r}:\n{console}"
+            position = index
+        for diagnostic in forbidden:
+            assert diagnostic not in console, f"Unexpected diagnostic {diagnostic!r}:\n{console}"
+        assert not list(case.glob("out.grm.*"))
+
+    duplicate = work / "input" / "duplicate"
+    duplicate.parent.mkdir(parents=True, exist_ok=True)
+    Path(f"{duplicate}.grm.id").write_text("F:1\tI:0\nF:1\tI:0\n", encoding="utf-8")
+    missing_counts = work / "input" / "missing_counts"
+    write_binary(missing_counts)
+    Path(f"{missing_counts}.grm.N.bin").unlink()
+    short_gzip = work / "input" / "short_gzip"
+    Path(f"{short_gzip}.grm.id").write_text("F1\tI0\nF1\tI1\nF1\tI2\n", encoding="utf-8")
+    with gzip.open(f"{short_gzip}.grm.gz", "wt", encoding="utf-8") as stream:
+        stream.write("1\t1\t10\t1.0\n2\t1\t11\t0.1\n2\t2\t20\t1.1\n")
+
+    for threads in (1, 4):
+        expect_conversion_error(
+            "duplicate",
+            ["--grm", duplicate, "--make-grm"],
+            [
+                f"Reading IDs of the GRM from [{duplicate}.grm.id].",
+                f"2 IDs are read from [{duplicate}.grm.id].",
+                'Duplicate individual ID found: "F:1\tI:0".',
+            ],
+            ["Reading the GRM from [", "cannot open the file"],
+            threads,
+        )
+        expect_conversion_error(
+            "missing-counts",
+            ["--grm", missing_counts, "--make-grm"],
+            [
+                f"Reading the GRM from [{missing_counts}.grm.bin].",
+                f"cannot open the file [{missing_counts}.grm.N.bin] to read.",
+            ],
+            ["GRM for 4 individuals"],
+            threads,
+        )
+        expect_conversion_error(
+            "short-gzip",
+            ["--grm-gz", short_gzip, "--make-grm"],
+            [
+                f"Reading the GRM from [{short_gzip}.grm.gz].",
+                f"there are 3 lines in the [{short_gzip}.grm.gz] file. "
+                "The expected number of lines is 6.",
+            ],
+            ["GRM for 3 individuals"],
+            threads,
+        )
+
+
 def write_manual_gzip_grm(prefix, ids, matrix, counts):
     prefix = Path(prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
@@ -4710,6 +4982,8 @@ def main():
         scenario_grm_manipulate(args.gcta, work)
     elif scenario == "grm-merge":
         scenario_grm_merge(args.gcta, work)
+    elif scenario == "grm-conversion":
+        scenario_grm_conversion(args.gcta, work)
     elif scenario == "grm-align":
         scenario_grm_align(args.gcta, work)
     else:

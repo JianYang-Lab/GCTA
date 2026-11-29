@@ -19,6 +19,7 @@
 #include <cstdio>
 
 #include "analysis/GRMAlignment.h"
+#include "analysis/GRMConversion.h"
 #include "analysis/GRMMerge.h"
 #include "analysis/GeneticDistance.h"
 
@@ -1084,6 +1085,14 @@ void option(int option_num, char* option_str[])
         !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);
     if (pure_grm_merge) {
         GRMMerge::merge(grm_file, grm_bin_flag || m_grm_bin_flag, out, grm_out_bin_flag);
+        return;
+    }
+    const bool pure_single_grm = grm_terminal && grm_flag && !m_grm_flag && !pca_flag &&
+        make_grm_flag && !align_grm_flag && !(bK_threshold > -1) &&
+        kp_indi_file.empty() && rm_indi_file.empty() && update_sex_file.empty() &&
+        !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);
+    if (pure_single_grm) {
+        GRMConversion::convert(grm_file, grm_bin_flag || m_grm_bin_flag, out, grm_out_bin_flag);
         return;
     }
     if (grm_terminal && !pca_flag && !make_grm_flag && align_grm_flag) {

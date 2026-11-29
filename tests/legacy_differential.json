@@ -470,6 +470,15 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "cli.legacy_commands.grm-conversion",
+      "legacy_flags": ["--make-grm", "--make-grm-gz", "--make-grm-f3", "--make-grm-d-v1"],
+      "script": "test_legacy_commands.py",
+      "scenario": "grm-conversion",
+      "invocation": "scenario_grm_conversion converts independent binary and gzip fixtures in all four directions at 1 and 4 threads, checks binary matrix/count bytes, independently packed gzip-to-binary floats, canonical .6e gzip rows, normalized colon/different-FID IDs, default-output and in-place prefixes, make-alias/order effects, and the --keep fallback, and asserts duplicate-ID, missing-count and short-gzip errors before primary artifacts",
+      "outputs": ["threads_*/*.grm.bin", "threads_*/*.grm.N.bin", "threads_*/*.grm.gz", "threads_*/*.grm.id", "**/threads_*/*.grm.bin", "**/threads_*/*.grm.N.bin", "**/threads_*/*.grm.gz", "**/threads_*/*.grm.id"],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "cli.legacy_commands.grm-align",
       "legacy_flags": ["--grm-align"],
       "script": "test_legacy_commands.py",
