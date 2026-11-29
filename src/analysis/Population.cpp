@@ -207,6 +207,97 @@ void Population::writeIbc(bool allEstimators, const IbcInput &input,
     LOGGER << "Inbreeding coefficients have been saved in the file [" + outputFile + "]." << std::endl;
 }
 
+template<typename Scalar>
+void Population::standardizeSubpopulations(Eigen::MatrixXf &X, Vector<Scalar> &sdSNP,
+                                           const Matrix<Scalar> &design,
+                                           const std::vector<int> &include,
+                                           const std::vector<double> &mu, bool dosage,
+                                           bool divideByStd, bool missWithMu) {
+    unsigned long i = 0, j = 0, n = X.rows(), m = include.size();
+    sdSNP.resize(m);
+    if(dosage) {
+        for(j = 0; j < m; j++) {
+            sdSNP[j] = (X.col(j) - Eigen::VectorXf::Constant(n, mu[include[j]])).squaredNorm() /
+                (n - 1.0);
+        }
+    } else {
+        for(j = 0; j < m; j++) sdSNP[j] = mu[include[j]] * (1.0 - 0.5 * mu[include[j]]);
+    }
+    if(divideByStd) {
+        for(j = 0; j < m; j++) {
+            if(std::fabs(sdSNP[j]) < 1.0e-50) sdSNP[j] = 0.0;
+            else sdSNP[j] = std::sqrt(1.0 / sdSNP[j]);
+        }
+    }
+
+    const int populationCount = design.cols();
+    int popu = 0;
+    std::vector<Vector<Scalar>> sdSNPSub(populationCount), muSNPSub(populationCount);
+    for(popu = 0; popu < populationCount; popu++) {
+        (muSNPSub[popu]).resize(m);
+        (sdSNPSub[popu]).resize(m);
+        #pragma omp parallel for private(i)
+        for(j = 0; j < m; j++) {
+            double mSub = 0.0;
+            (muSNPSub[popu])(j) = 0.0;
+            for(i = 0; i < n; i++) {
+                if(X(i,j) < 1e5 && design(i,popu) > 0.0) {
+                    mSub += 1.0;
+                    (muSNPSub[popu])(j) += X(i,j);
+                }
+            }
+            (muSNPSub[popu])(j) /= mSub;
+            if(divideByStd) {
+                if(dosage) {
+                    (sdSNPSub[popu])(j) = 0.0;
+                    for(i = 0; i < n; i++) {
+                        if(X(i,j) < 1e5 && design(i,popu) > 0.0) {
+                            (sdSNPSub[popu])(j) += (X(i,j) - (muSNPSub[popu])(j)) *
+                                (X(i,j) - (muSNPSub[popu])(j));
+                        }
+                    }
+                    (sdSNPSub[popu])(j) /= (mSub - 1.0);
+                } else {
+                    (sdSNPSub[popu])(j) = (muSNPSub[popu])(j) *
+                        (1.0 - 0.5 * (muSNPSub[popu])(j));
+                }
+                if((sdSNPSub[popu])(j) < 1.0e-50) (sdSNPSub[popu])(j) = 0.0;
+                else (sdSNPSub[popu])(j) = 1.0 / std::sqrt((sdSNPSub[popu])(j));
+            }
+        }
+    }
+
+    for(popu = 0; popu < populationCount; popu++) {
+        #pragma omp parallel for private(j)
+        for(i = 0; i < n; i++) {
+            if(design(i,popu) > 0.0) {
+                for(j = 0; j < m; j++) {
+                    if(X(i,j) < 1e5) {
+                        X(i,j) -= (muSNPSub[popu])(j);
+                        if(divideByStd) X(i,j) *= (sdSNPSub[popu])(j);
+                    } else if(missWithMu) X(i,j) = 0.0;
+                }
+            }
+        }
+    }
+}
+
+void Population::scaleChromosomeX(Eigen::MatrixXf &X, const std::vector<int> &sex,
+                                  const std::vector<int> &keep, bool missWithMu) {
+    unsigned long i = 0, j = 0, n = keep.size(), m = X.cols();
+    double fBuf = std::sqrt(0.5);
+
+    #pragma omp parallel for private(j)
+    for(i = 0; i < n; i++) {
+        if(sex[keep[i]] == 1) {
+            for(j = 0; j < m; j++) {
+                if(X(i,j) < 1e5) X(i,j) *= fBuf;
+                else if(missWithMu) X(i,j) = 0.0;
+            }
+        }
+    }
+}
+
 Population::SubpopulationMapping Population::mapSubpopulations(
     const std::vector<std::string> &familyIds,
     const std::vector<std::string> &individualIds,
@@ -286,3 +377,10 @@ void Population::writeFst(const FstInput &input, const std::string &outputPrefix
     }
     output.close();
 }
+
+template void Population::standardizeSubpopulations<float>(
+    Eigen::MatrixXf &, Vector<float> &, const Matrix<float> &,
+    const std::vector<int> &, const std::vector<double> &, bool, bool, bool);
+template void Population::standardizeSubpopulations<double>(
+    Eigen::MatrixXf &, Vector<double> &, const Matrix<double> &,
+    const std::vector<int> &, const std::vector<double> &, bool, bool, bool);
