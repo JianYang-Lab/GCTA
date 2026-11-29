@@ -9,6 +9,46 @@
 #include <utility>
 #include <vector>
 
+REMLSampleLayout::SampleMap REMLSampleLayout::makeSampleMap(
+    const std::vector<std::string> &familyIds,
+    const std::vector<std::string> &individualIds,
+    const std::vector<int> &keep) {
+    SampleMap samples;
+    const int sampleCount = static_cast<int>(keep.size());
+    samples.ids.reserve(keep.size());
+    for(int i = 0; i < sampleCount; i++) {
+        const std::string id =
+            familyIds[keep[i]] + ":" + individualIds[keep[i]];
+        samples.ids.push_back(id);
+        samples.idRows.insert(std::pair<std::string, int>(id, i));
+    }
+    return samples;
+}
+
+template<typename Scalar>
+REMLSampleLayout::Vector<Scalar> REMLSampleLayout::fillPhenotype(
+    const std::map<std::string, int> &idRows, int sampleCount,
+    const std::vector<std::string> &phenotypeIDs,
+    const std::vector<std::vector<std::string>> &phenotypeValues,
+    int selectedTrait) {
+    Vector<Scalar> phenotype = Vector<Scalar>::Zero(sampleCount);
+    for(int i = 0; i < static_cast<int>(phenotypeIDs.size()); i++) {
+        const std::map<std::string, int>::const_iterator iter =
+            idRows.find(phenotypeIDs[i]);
+        if(iter == idRows.end()) continue;
+        phenotype(iter->second) = static_cast<Scalar>(
+            atof(phenotypeValues[i][selectedTrait - 1].c_str()));
+    }
+    return phenotype;
+}
+
+template REMLSampleLayout::Vector<float> REMLSampleLayout::fillPhenotype<float>(
+    const std::map<std::string, int> &, int, const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &, int);
+template REMLSampleLayout::Vector<double> REMLSampleLayout::fillPhenotype<double>(
+    const std::map<std::string, int> &, int, const std::vector<std::string> &,
+    const std::vector<std::vector<std::string>> &, int);
+
 template<typename Scalar>
 REMLSampleLayout::Layout<Scalar> REMLSampleLayout::alignPhenotype(
     const std::vector<std::string> &familyIds,
@@ -17,24 +57,13 @@ REMLSampleLayout::Layout<Scalar> REMLSampleLayout::alignPhenotype(
     const std::vector<std::string> &phenotypeIDs,
     const std::vector<std::vector<std::string>> &phenotypeValues,
     int selectedTrait) {
+    SampleMap samples = makeSampleMap(familyIds, individualIds, keep);
     Layout<Scalar> layout;
-    const int sampleCount = static_cast<int>(keep.size());
-    layout.ids.reserve(keep.size());
-    for(int i = 0; i < sampleCount; i++) {
-        const std::string id =
-            familyIds[keep[i]] + ":" + individualIds[keep[i]];
-        layout.ids.push_back(id);
-        layout.idRows.insert(std::pair<std::string, int>(id, i));
-    }
-
-    layout.phenotype = Vector<Scalar>::Zero(sampleCount);
-    for(int i = 0; i < static_cast<int>(phenotypeIDs.size()); i++) {
-        const std::map<std::string, int>::const_iterator iter =
-            layout.idRows.find(phenotypeIDs[i]);
-        if(iter == layout.idRows.end()) continue;
-        layout.phenotype(iter->second) = static_cast<Scalar>(
-            atof(phenotypeValues[i][selectedTrait - 1].c_str()));
-    }
+    layout.ids = std::move(samples.ids);
+    layout.idRows = std::move(samples.idRows);
+    layout.phenotype = fillPhenotype<Scalar>(
+        layout.idRows, static_cast<int>(keep.size()), phenotypeIDs,
+        phenotypeValues, selectedTrait);
     return layout;
 }
 

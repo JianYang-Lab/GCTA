@@ -6,7 +6,6 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
-#include <map>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -80,23 +79,6 @@ bool testLocoChromosomes() {
         check(empty.autosomes.empty(), "MLMA LOCO empty autosome set differs");
 }
 
-bool testSampleMap() {
-    const std::vector<std::string> familyIds{"f1", "f2", "f3", "f1", "f2"};
-    const std::vector<std::string> individualIds{"i1", "i2", "i3", "i1", "i2"};
-    const std::vector<int> keep{4, 2, 0, 3, 0};
-
-    const MLMA::SampleMap sampleMap = MLMA::sampleMap(familyIds, individualIds, keep);
-
-    const std::vector<std::string> expectedIds{"f2:i2", "f3:i3", "f1:i1", "f1:i1", "f1:i1"};
-    if(!check(sampleMap.ids == expectedIds, "MLMA sample IDs differ")) return false;
-    if(!check(sampleMap.indices.size() == 3, "MLMA sample index count differs")) return false;
-    if(!check(sampleMap.indices.at("f2:i2") == 0 &&
-              sampleMap.indices.at("f3:i3") == 1 &&
-              sampleMap.indices.at("f1:i1") == 2,
-              "MLMA sample index mapping differs")) return false;
-    return check(sampleMap.indices.at("f1:i1") == 2, "MLMA duplicate sample did not keep the first index");
-}
-
 bool testVarianceNames() {
     const MLMA::VarianceNames none = MLMA::varianceNames(0);
     if(!check(none.variance == std::vector<std::string>{"V(e)"}, "MLMA zero-GRM variance names differ")) return false;
@@ -126,30 +108,6 @@ bool testVarianceNames() {
                  "MLMA appended variance names differ") &&
         check(hsqName == std::vector<std::string>{"existing", "V(G1)/Vp", "V(G2)/Vp"},
               "MLMA appended heritability names differ");
-}
-
-template<typename Scalar>
-bool testPhenotype() {
-    const std::vector<std::string> phenotypeIds{"f3:i3", "absent", "f1:i1", "f2:i2", "f1:i1"};
-    const std::vector<std::vector<std::string>> values{
-        {"1.5", "3.5e2"},
-        {"9.5", "99.5"},
-        {"3.5", "4.5"},
-        {"5.5", "-2.25"},
-        {"7.5", "8.5"},
-    };
-    const std::map<std::string, int> sampleIndices{{"f2:i2", 0}, {"f3:i3", 1}, {"f1:i1", 2}};
-
-    const MLMA::Vector<Scalar> second = MLMA::phenotype<Scalar>(phenotypeIds, values, 2, sampleIndices, 5);
-    if(!check(second.size() == 5, "MLMA phenotype sample count differs") ||
-       !check(second[1] == 350.0 && second[0] == -2.25 && second[2] == 8.5,
-              "MLMA phenotype selected column or conversion differs") ||
-       !check(second[3] == 0.0 && second[4] == 0.0, "MLMA phenotype untouched samples are not zero")) return false;
-
-    const MLMA::Vector<Scalar> first = MLMA::phenotype<Scalar>(phenotypeIds, values, 1, sampleIndices, 5);
-    return check(first[1] == 1.5 && first[0] == 5.5 && first[2] == 7.5,
-                 "MLMA phenotype first column differs") &&
-        check(first[3] == 0.0 && first[4] == 0.0, "MLMA phenotype first column untouched samples are not zero");
 }
 
 template<typename Scalar>
@@ -458,7 +416,7 @@ bool testLargeBlocks(double tolerance) {
 }
 
 int main() {
-    return testAssociationWriter() && testLocoChromosomes() && testSampleMap() && testVarianceNames() && testPhenotype<float>() && testPhenotype<double>() && testAssociationPhenotype<float>() && testAssociationPhenotype<double>() && testLocoGrm<float>() && testLocoGrm<double>() &&
+    return testAssociationWriter() && testLocoChromosomes() && testVarianceNames() && testAssociationPhenotype<float>() && testAssociationPhenotype<double>() && testLocoGrm<float>() && testLocoGrm<double>() &&
         testCopyGrm<float>() && testCopyGrm<double>() &&
         testCopyFlatGrm<float>() && testCopyFlatGrm<double>() &&
         testAlignGrmValues<float>() && testAlignGrmValues<double>() &&

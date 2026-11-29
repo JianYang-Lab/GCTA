@@ -75,12 +75,10 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
         _grm_N.resize(0, 0);
     }
 
-    vector<string> uni_id;
-    map<string, int> uni_id_map;
-    for (i = 0; i < _keep.size(); i++) {
-        uni_id.push_back(_fid[_keep[i]] + ":" + _pid[_keep[i]]);
-        uni_id_map.insert(pair<string, int>(_fid[_keep[i]] + ":" + _pid[_keep[i]], i));
-    }
+    REMLSampleLayout::SampleMap sample_map =
+        REMLSampleLayout::makeSampleMap(_fid, _pid, _keep);
+    vector<string> uni_id = std::move(sample_map.ids);
+    map<string, int> uni_id_map = std::move(sample_map.idRows);
     _n = _keep.size();
     if (_n < 1) LOGGER.e(0, "no individuals are in common among the input files.");
     LOGGER.i(0, to_string(_n) + " individuals are in common in these files.");

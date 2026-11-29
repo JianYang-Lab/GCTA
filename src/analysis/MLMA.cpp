@@ -12,8 +12,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
-#include <map>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -36,18 +34,6 @@ MLMA::LocoChromosomes MLMA::locoChromosomes(const std::vector<int> &markerChromo
     result.unique.erase(std::unique(result.unique.begin(), result.unique.end()), result.unique.end());
     for(std::size_t i = 0; i < result.unique.size(); i++) {
         if(result.unique[i] <= autosomeNum) result.autosomes.push_back(result.unique[i]);
-    }
-    return result;
-}
-
-MLMA::SampleMap MLMA::sampleMap(const std::vector<std::string> &familyIds,
-    const std::vector<std::string> &individualIds, const std::vector<int> &keep)
-{
-    SampleMap result;
-    for(std::size_t i = 0; i < keep.size(); i++) {
-        const std::string id = familyIds[keep[i]] + ":" + individualIds[keep[i]];
-        result.ids.push_back(id);
-        result.indices.insert({id, static_cast<int>(i)});
     }
     return result;
 }
@@ -126,20 +112,6 @@ bool MLMA::invertFlatLU(int n, float *matrix, double &logdet) {
     delete[] WORK;
 
     return true;
-}
-
-template<typename Scalar>
-MLMA::Vector<Scalar> MLMA::phenotype(const std::vector<std::string> &phenotypeIds,
-    const std::vector<std::vector<std::string>> &values, int mphen,
-    const std::map<std::string, int> &sampleIndices, int sampleCount)
-{
-    Vector<Scalar> result = Vector<Scalar>::Zero(sampleCount);
-    for(std::size_t i = 0; i < phenotypeIds.size(); i++) {
-        const std::map<std::string, int>::const_iterator iter = sampleIndices.find(phenotypeIds[i]);
-        if(iter == sampleIndices.end()) continue;
-        result[iter->second] = std::atof(values[i][mphen - 1].c_str());
-    }
-    return result;
 }
 
 template<typename Scalar>
@@ -370,10 +342,6 @@ MLMA::Result<Scalar> MLMA::runWithCovariates(const CovariateInput<Scalar> &input
     return result;
 }
 
-template MLMA::Vector<float> MLMA::phenotype<float>(const std::vector<std::string> &,
-    const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
-template MLMA::Vector<double> MLMA::phenotype<double>(const std::vector<std::string> &,
-    const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
 template std::vector<float> MLMA::associationPhenotype<float>(const Vector<float> &,
     const Matrix<float> &, const Vector<float> &, bool);
 template std::vector<float> MLMA::associationPhenotype<double>(const Vector<double> &,

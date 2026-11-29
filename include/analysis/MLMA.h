@@ -5,7 +5,6 @@
 
 #include <functional>
 #include <iosfwd>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -32,14 +31,6 @@ namespace MLMA {
 
     LocoChromosomes locoChromosomes(const std::vector<int> &markerChromosomes, int autosomeNum);
 
-    struct SampleMap {
-        std::vector<std::string> ids;
-        std::map<std::string, int> indices;
-    };
-
-    SampleMap sampleMap(const std::vector<std::string> &familyIds,
-        const std::vector<std::string> &individualIds, const std::vector<int> &keep);
-
     struct VarianceNames {
         std::vector<std::string> variance;
         std::vector<std::string> heritability;
@@ -51,11 +42,6 @@ namespace MLMA {
     using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
     template<typename Scalar>
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
-
-    template<typename Scalar>
-    Vector<Scalar> phenotype(const std::vector<std::string> &phenotypeIds,
-        const std::vector<std::vector<std::string>> &values, int mphen,
-        const std::map<std::string, int> &sampleIndices, int sampleCount);
 
     template<typename Scalar>
     std::vector<float> associationPhenotype(const Vector<Scalar> &y, const Matrix<Scalar> &X,
@@ -126,10 +112,6 @@ namespace MLMA {
     template<typename Scalar>
     Result<Scalar> runWithCovariates(const CovariateInput<Scalar> &input);
 
-    extern template Vector<float> phenotype<float>(const std::vector<std::string> &,
-        const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
-    extern template Vector<double> phenotype<double>(const std::vector<std::string> &,
-        const std::vector<std::vector<std::string>> &, int, const std::map<std::string, int> &, int);
     extern template std::vector<float> associationPhenotype<float>(const Vector<float> &,
         const Matrix<float> &, const Vector<float> &, bool);
     extern template std::vector<float> associationPhenotype<double>(const Vector<double> &,

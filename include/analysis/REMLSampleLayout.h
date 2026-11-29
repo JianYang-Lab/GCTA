@@ -11,6 +11,17 @@ namespace REMLSampleLayout {
     template<typename Scalar>
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
 
+    // ids holds FID:IID for every keep entry in keep order. idRows maps each
+    // distinct ID to its first keep row because the legacy map was filled with
+    // insert, so repeated keep entries add ids but not map entries.
+    struct SampleMap {
+        std::vector<std::string> ids;
+        std::map<std::string, int> idRows;
+    };
+
+    SampleMap makeSampleMap(const std::vector<std::string> &familyIds,
+        const std::vector<std::string> &individualIds, const std::vector<int> &keep);
+
     // Row i of every member is the sample at keep[i], so ids and the phenotype
     // follow the caller's keep order rather than any input file order. idRows
     // keeps the first row of a repeated FID:IID because the legacy map was
@@ -22,11 +33,30 @@ namespace REMLSampleLayout {
         Vector<Scalar> phenotype;
     };
 
-    // The phenotype vector is zero for every kept sample and is filled in
-    // phenotype-file order: records whose ID is absent from idRows are
-    // skipped, a later record for the same ID overwrites an earlier one, and
-    // the selected trait is 1-based. Selected values are converted with atof,
-    // so a numeric prefix is accepted and an unparsable value becomes zero.
+    // The phenotype vector has sampleCount zero rows, which need not match the
+    // map size when keep repeats an ID. Records are processed in phenotype-file
+    // order: IDs absent from idRows are skipped, a later record for the same ID
+    // overwrites an earlier one, and the selected trait is 1-based. Selected
+    // values are converted with atof, so a numeric prefix is accepted and an
+    // unparsable value becomes zero.
+    template<typename Scalar>
+    Vector<Scalar> fillPhenotype(
+        const std::map<std::string, int> &idRows, int sampleCount,
+        const std::vector<std::string> &phenotypeIds,
+        const std::vector<std::vector<std::string>> &phenotypeValues,
+        int selectedTrait);
+
+    extern template Vector<float> fillPhenotype<float>(
+        const std::map<std::string, int> &, int,
+        const std::vector<std::string> &,
+        const std::vector<std::vector<std::string>> &, int);
+    extern template Vector<double> fillPhenotype<double>(
+        const std::map<std::string, int> &, int,
+        const std::vector<std::string> &,
+        const std::vector<std::vector<std::string>> &, int);
+
+    // makeSampleMap followed by fillPhenotype; the signature is kept for the
+    // existing univariate HE callers.
     template<typename Scalar>
     Layout<Scalar> alignPhenotype(
         const std::vector<std::string> &familyIds,

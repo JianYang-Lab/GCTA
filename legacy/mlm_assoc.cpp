@@ -14,6 +14,7 @@
 
 #include "analysis/MLMA.h"
 #include "analysis/MLMALOCO.h"
+#include "analysis/REMLSampleLayout.h"
 
 #include <utility>
 
@@ -82,15 +83,16 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
         }
     }
     
-    MLMA::SampleMap sample_map = MLMA::sampleMap(_fid, _pid, _keep);
+    REMLSampleLayout::SampleMap sample_map =
+        REMLSampleLayout::makeSampleMap(_fid, _pid, _keep);
     vector<string> uni_id = std::move(sample_map.ids);
-    map<string, int> uni_id_map = std::move(sample_map.indices);
+    map<string, int> uni_id_map = std::move(sample_map.idRows);
     _n=_keep.size();
     if(_n<1) LOGGER.e(0, "no individual is in common in the input files.");
     LOGGER<<_n<<" individuals are in common in these files."<<endl;
     
     // construct model terms
-    _y = MLMA::phenotype<eigenVector::Scalar>(phen_ID, phen_buf, mphen, uni_id_map, _n);
+    _y = REMLSampleLayout::fillPhenotype<eigenVector::Scalar>(uni_id_map, _n, phen_ID, phen_buf, mphen);
 
     _r_indx.clear();
     vector<int> kp;
@@ -289,12 +291,13 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     });
     for(i=0; i<_keep.size(); i++) grm_id.push_back(_fid[_keep[i]]+":"+_pid[_keep[i]]);
     
-    MLMA::SampleMap sample_map = MLMA::sampleMap(_fid, _pid, _keep);
+    REMLSampleLayout::SampleMap sample_map =
+        REMLSampleLayout::makeSampleMap(_fid, _pid, _keep);
     vector<string> uni_id = std::move(sample_map.ids);
-    map<string, int> uni_id_map = std::move(sample_map.indices);
+    map<string, int> uni_id_map = std::move(sample_map.idRows);
     
     // construct model terms
-    _y = MLMA::phenotype<eigenVector::Scalar>(phen_ID, phen_buf, mphen, uni_id_map, _n);
+    _y = REMLSampleLayout::fillPhenotype<eigenVector::Scalar>(uni_id_map, _n, phen_ID, phen_buf, mphen);
     
     // construct X matrix
     vector<eigenMatrix> E_float;
