@@ -19,6 +19,7 @@
 #include "analysis/REMLBending.h"
 #include "analysis/REMLDesign.h"
 #include "analysis/REMLInitialization.h"
+#include "analysis/REMLInput.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLOptimizer.h"
 #include "analysis/REMLPrediction.h"
@@ -28,6 +29,7 @@
 
 #include "infra/mem.hpp"
 
+#include <optional>
 #include <utility>
 
 void gcta::set_reml_diag_mul(double value){
@@ -77,178 +79,50 @@ void gcta::set_reml_inv_method(int method){
     
 
 void gcta::read_phen(string phen_file, vector<string> &phen_ID, vector< vector<string> > &phen_buf, int mphen, int mphen2) {
-    // Read phenotype data
-    ifstream in_phen(phen_file.c_str());
-    if (!in_phen) LOGGER.e(0, "cannot open the file [" + phen_file + "] to read.");
-
-    int i = 0;
-    vector<string> fid, pid, vs_buf;
-    string str_buf, fid_buf, pid_buf;
-    phen_ID.clear();
-    phen_buf.clear();
-    LOGGER << "Reading phenotypes from [" + phen_file + "]." << endl;
-    getline(in_phen, str_buf);
-    int phen_num = StrFunc::split_string(str_buf, vs_buf) - 2;
-    if (phen_num <= 0) LOGGER.e(0, "no phenotype data is found.");
-    if (phen_num > 1) LOGGER << "There are " << phen_num << " traits specified in the file [" + phen_file + "]." << endl;
-    if (mphen > phen_num) {
-        stringstream errmsg;
-        errmsg << "can not find the " << mphen << "th trait in the file [" + phen_file + "].";
-        LOGGER.e(0, errmsg.str());
-    }
-    if (_bivar_reml && mphen2 > phen_num) {
-        stringstream errmsg;
-        errmsg << "can not find the " << mphen2 << "th trait in the file [" + phen_file + "].";
-        LOGGER.e(0, errmsg.str());
-    }
-    if (_bivar_reml) LOGGER << "Traits " << mphen << " and " << mphen2 << " are included in the bivariate analysis." << endl;
-    else {
-        if (phen_num > 1) LOGGER << "Trait #" << mphen << " is included for analysis." << endl;
-    }
-    in_phen.seekg(ios::beg);
-    mphen--;
-    mphen2--;
-    int line = 1;
-    while (in_phen) {
-        line++;
-        in_phen >> fid_buf;
-        if (in_phen.eof()) break;
-        in_phen >> pid_buf;
-        getline(in_phen, str_buf);
-        if (StrFunc::split_string(str_buf, vs_buf) != phen_num) {
-            stringstream errmsg;
-            errmsg << vs_buf.size() - phen_num << " phenotype values are missing in line #" << line << " in the file [" + phen_file + "]";
-            LOGGER.e(0, errmsg.str());
-        }
-        if (_bivar_reml) {
-            if ((vs_buf[mphen] == "-9" || vs_buf[mphen] == "NA") && (vs_buf[mphen2] == "-9" || vs_buf[mphen2] == "NA")) continue;
-        } else {
-            if (vs_buf[mphen] == "-9" || vs_buf[mphen] == "NA") continue;
-        }
-        phen_ID.push_back(fid_buf + ":" + pid_buf);
-        fid.push_back(fid_buf);
-        pid.push_back(pid_buf);
-        phen_buf.push_back(vs_buf);
-    }
-    in_phen.close();
-    LOGGER << "Non-missing phenotypes of " << phen_buf.size() << " individuals are included from [" + phen_file + "]." << endl;
+    REMLInput::Phenotypes phenotypes = REMLInput::readPhenotypes(
+        phen_file, mphen,
+        _bivar_reml ? std::optional<int>(mphen2) : std::nullopt);
+    phen_ID = std::move(phenotypes.rows.ids);
+    phen_buf = std::move(phenotypes.rows.values);
 
     if (_id_map.empty()) {
-        _fid = fid;
-        _pid = pid;
+        _fid = std::move(phenotypes.familyIds);
+        _pid = std::move(phenotypes.individualIds);
         _indi_num = _fid.size();
         init_keep();
     }
 }
 
 int gcta::read_covar(string covar_file, vector<string> &covar_ID, vector< vector<string> > &covar, bool qcovar_flag) {
-    // Read covariate data
-    ifstream in_covar(covar_file.c_str());
-    if (!in_covar) LOGGER.e(0, "cannot open the file [" + covar_file + "] to read.");
-
-    int i = 0, covar_num = 0;
-    string str_buf, id_buf;
-    vector<string> covar_buf, vs_buf;
-    covar_ID.clear();
-    covar.clear();
-    if (qcovar_flag) LOGGER << "Reading quantitative covariate(s) from [" + covar_file + "]." << endl;
-    else LOGGER << "Reading discrete covariate(s) from [" + covar_file + "]." << endl;
-    covar_num = read_fac(in_covar, covar_ID, covar);
-    if (qcovar_flag) LOGGER << covar_num << " quantitative covariate(s) of " << covar_ID.size() << " individuals are included from [" + covar_file + "]." << endl;
-    else LOGGER << covar_num << " discrete covariate(s) of " << covar_ID.size() << " individuals are included from [" + covar_file + "]." << endl;
-
+    REMLInput::Rows rows;
+    const int covar_num = REMLInput::readCovariates(covar_file, rows, qcovar_flag);
+    covar_ID = std::move(rows.ids);
+    covar = std::move(rows.values);
     return covar_num;
 }
 
 int gcta::read_fac(ifstream &ifstrm, vector<string> &ID, vector< vector<string> > &fac) {
-    int i = 0, line = 0, fac_num = 0, prev_fac_num = 0;
-    string str_buf, id_buf;
-    vector<string> vs_buf;
-    while (ifstrm) {
-        ifstrm >> str_buf;
-        if (ifstrm.eof()) break;
-        id_buf = str_buf;
-        ifstrm >> str_buf;
-        id_buf += ":" + str_buf;
-        getline(ifstrm, str_buf);
-        fac_num = StrFunc::split_string(str_buf, vs_buf);
-        if (line > 0 && fac_num != prev_fac_num) LOGGER.e(0, "each row should have the same number of columns.\n" + id_buf + "\t" + str_buf);
-        line++;
-        prev_fac_num = fac_num;
-        bool continue_flag = false;
-        for (i = 0; i < fac_num; i++) {
-            if (vs_buf[i] == "-9" || vs_buf[i] == "NA") continue_flag = true;
-        }
-        if (continue_flag) continue;
-        ID.push_back(id_buf);
-        fac.push_back(vs_buf);
-    }
-    ifstrm.close();
+    REMLInput::Rows rows;
+    rows.ids = std::move(ID);
+    rows.values = std::move(fac);
+    const int fac_num = REMLInput::readFactor(ifstrm, rows);
+    ID = std::move(rows.ids);
+    fac = std::move(rows.values);
     return fac_num;
 }
 
 int gcta::read_GE(string GE_file, vector<string> &GE_ID, vector< vector<string> > &GE, bool qGE_flag) {
-    // Read phenotype data
-    ifstream in_GE(GE_file.c_str());
-    if (!in_GE) LOGGER.e(0, "cannot open the file [" + GE_file + "] to read.");
-
-    string str_buf, id_buf;
-    vector<string> vs_buf;
-    GE_ID.clear();
-    GE.clear();
-    string env = "environmental";
-    if (qGE_flag == true) env = "continuous " + env;
-    else env = "categorical " + env;
-    LOGGER << "Reading " << env << " factor(s) for the analysis of GE interaction from [" + GE_file + "]." << endl;
-    int GE_num = read_fac(in_GE, GE_ID, GE);
-    if (GE_num == 0) LOGGER.e(0, "no " + env + " factor is specified. Please check the format of the file: " + GE_file + ".");
-    LOGGER << GE_num << " " << env << " factor(s) for " << GE_ID.size() << " individuals are included from [" + GE_file + "]." << endl;
-
+    REMLInput::Rows rows;
+    const int GE_num = REMLInput::readEnvironmentalFactors(GE_file, rows, qGE_flag);
+    GE_ID = std::move(rows.ids);
+    GE = std::move(rows.values);
     return GE_num;
 }
 
 void read_weight(string phen_file, vector<string> &phen_ID, vector<double> &weights) {
-    // Read phenotype data
-    ifstream in_phen(phen_file.c_str());
-    if (!in_phen) LOGGER.e(0, "cannot open the weight [" + phen_file + "] to read.");
-
-    int i = 0;
-    string str_buf, fid_buf, pid_buf;
-    vector<string> vs_buf;
-    phen_ID.clear();
-    weights.clear();
-    LOGGER << "Reading weights from [" + phen_file + "]." << endl;
-    getline(in_phen, str_buf);
-    int phen_num = StrFunc::split_string(str_buf, vs_buf) - 2;
-    if (phen_num <= 0) LOGGER.e(0, "no weight data is found.");
-    if (phen_num > 1) LOGGER << "There are " << phen_num << " weights specified in the file [" + phen_file + "], however, only the first one is used." << endl;
-    in_phen.seekg(ios::beg);
-    int line = 1;
-    while (in_phen) {
-        line++;
-        in_phen >> fid_buf;
-        if (in_phen.eof()) break;
-        in_phen >> pid_buf;
-        getline(in_phen, str_buf);
-        if (StrFunc::split_string(str_buf, vs_buf) != phen_num) {
-            stringstream errmsg;
-            errmsg << vs_buf.size() - phen_num << " weight values are missing in line #" << line << " in the file [" + phen_file + "]";
-            LOGGER.e(0, errmsg.str());
-        }
-
-        const char *temp_str = vs_buf[0].c_str();
-        char* pEnd;
-        double temp_double = strtod(temp_str, &pEnd);
-        if(std::isfinite(temp_double) && strlen(temp_str) == pEnd - temp_str){ 
-            phen_ID.push_back(fid_buf + ":" + pid_buf);
-            weights.push_back(temp_double);
-        }else{
-            LOGGER.w(0, "ignored line #" + to_string(line) + ".");
-        }
-
-    }
-    in_phen.close();
-    LOGGER << "Non-missing weights of " << phen_ID.size() << " individuals are included from [" + phen_file + "]." << endl;
+    REMLInput::Weights parsed = REMLInput::readWeights(phen_file);
+    phen_ID = std::move(parsed.ids);
+    weights = std::move(parsed.values);
 }
 
 
