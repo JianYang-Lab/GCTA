@@ -15,7 +15,6 @@
 #include "analysis/BivariateREML.h"
 #include "analysis/HEBivariate.h"
 #include "analysis/HERegression.h"
-#include "analysis/LiabilityScale.h"
 #include "analysis/REMLBending.h"
 #include "analysis/REMLCaseControl.h"
 #include "analysis/REMLDesign.h"
@@ -25,6 +24,7 @@
 #include "analysis/REMLOptimizer.h"
 #include "analysis/REMLPrediction.h"
 #include "analysis/REMLReducedModel.h"
+#include "analysis/REMLReport.h"
 #include "analysis/REMLSummary.h"
 #include "analysis/SNPBLUP.h"
 
@@ -433,10 +433,6 @@ bool gcta::check_case_control(double &ncase, eigenVector &y) {
     return REMLCaseControl::classify(y, _bivar_reml, ncase);
 }
 
-double gcta::transform_hsq_L(double P, double K, double hsq) {
-    return LiabilityScale::transformHeritability(P, K, hsq);
-}
-
 void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vector<double> &reml_priors, vector<double> &reml_priors_var, double prevalence, double prevalence2, bool no_constrain, bool no_lrt, bool mlmassoc)
 {
     int i = 0, j = 0, k = 0;
@@ -477,8 +473,6 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
     if (est_fix_eff) _b = REMLPrediction::fixedEffects(Xt_Vi_X_i, Vi_X, _y);
     
     // calculate Hsq and SE
-    double Vp = 0.0, Vp2 = 0.0, VarVp = 0.0, VarVp2 = 0.0, Vp_f = 0.0, VarVp_f = 0.0;
-    vector<double> Hsq(_r_indx.size() - 1), VarHsq(_r_indx.size() - 1);
     REMLSummary::VarianceLayout variance_layout;
     if (_bivar_reml) {
         variance_layout.trait1 = _bivar_pos[0];
@@ -488,14 +482,9 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
         for (i = 0; i < _r_indx.size(); i++) variance_layout.trait1[i] = i;
     }
     const REMLSummary::VpEstimates vp = REMLSummary::calculateVp(varcmp, Hi, variance_layout);
-    Vp = vp.trait1.estimate;
-    VarVp = vp.trait1.samplingVariance;
-    Vp2 = vp.trait2.estimate;
-    VarVp2 = vp.trait2.samplingVariance;
-    for (i = 0; i < Hsq.size(); i++) {
-        const REMLSummary::Estimate estimate = REMLSummary::calculateHsq(varcmp, Hi, variance_layout, vp, i);
-        Hsq[i] = estimate.estimate;
-        VarHsq[i] = estimate.samplingVariance;
+    vector<REMLSummary::Estimate> heritability(_r_indx.size() - 1);
+    for (i = 0; i < heritability.size(); i++) {
+        heritability[i] = REMLSummary::calculateHsq(varcmp, Hi, variance_layout, vp, i);
     }
 
     // calculate the logL for a reduce model
@@ -518,140 +507,34 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
     }
 
     // output results
-    double sum_hsq = 0.0, var_sum_hsq = 0.0;
-    if (!_bivar_reml && _r_indx.size() > 2) {
-        const REMLSummary::Estimate estimate = REMLSummary::calculateSumHsq(varcmp, Hi, variance_layout, vp);
-        sum_hsq = estimate.estimate;
-        var_sum_hsq = estimate.samplingVariance;
-    }
-    LOGGER << "\nSummary result of REML analysis:" << endl;
-    LOGGER << "Source\tVariance\tSE" << std::fixed << LOGGER.setprecision(6) << endl;
-    for (i = 0; i < _r_indx.size(); i++) LOGGER << _var_name[i] << "\t" << varcmp[i] << "\t" << sqrt(Hi(i, i)) << endl;
+    std::optional<BivariateREML::CorrelationLayout> bivariate_layout;
     if (_bivar_reml) {
-        LOGGER << "Vp_tr1\t" << Vp << "\t" << sqrt(VarVp) << endl;
-        LOGGER << "Vp_tr2\t" << Vp2 << "\t" << sqrt(VarVp2) << endl;
-        for (i = 0, j = 0; i < _bivar_pos[0].size() - 1; i++, j += 2) {
-            LOGGER << _hsq_name[j] << "\t" << Hsq[_bivar_pos[0][i]] << "\t" << sqrt(VarHsq[_bivar_pos[0][i]]) << endl;
-            LOGGER << _hsq_name[j + 1] << "\t" << Hsq[_bivar_pos[1][i]] << "\t" << sqrt(VarHsq[_bivar_pos[1][i]]) << endl;
-        }
-    } else {
-        LOGGER << "Vp\t" << Vp << "\t" << sqrt(VarVp) << endl;
-        for (i = 0; i < Hsq.size(); i++) LOGGER << _hsq_name[i] << "\t" << Hsq[i] << "\t" << sqrt(VarHsq[i]) << endl;
-        if (_r_indx.size() > 2) LOGGER << "\nSum of V(G)/Vp\t" << sum_hsq << "\t" << sqrt(var_sum_hsq) << endl;
+        BivariateREML::CorrelationLayout layout;
+        layout.trait1 = _bivar_pos[0];
+        layout.trait2 = _bivar_pos[1];
+        layout.covariance = _bivar_pos[2];
+        bivariate_layout = layout;
     }
-    if ((_flag_CC && prevalence>-1) || (_flag_CC2 && prevalence2>-1)) {
-        LOGGER << "The estimate of variance explained on the observed scale is transformed to that on the underlying liability scale:" << endl;
-        if (_bivar_reml) {
-            if (_flag_CC) LOGGER << "Proportion of cases in the sample = " << _ncase << " for trait #1; User-specified disease prevalence = " << prevalence << " for trait #1" << endl;
-            if (_flag_CC2) LOGGER << "Proportion of cases in the sample = " << _ncase2 << " for trait #2; User-specified disease prevalence = " << prevalence2 << " for trait #2" << endl;
-            for (i = 0, j = 0; i < _bivar_pos[0].size() - 1; i++, j += 2) {
-                if (_flag_CC) LOGGER << _hsq_name[j] << "_L\t" << transform_hsq_L(_ncase, prevalence, Hsq[_bivar_pos[0][i]]) << "\t" << transform_hsq_L(_ncase, prevalence, sqrt(VarHsq[_bivar_pos[0][i]])) << endl;
-                if (_flag_CC2) LOGGER << _hsq_name[j + 1] << "_L\t" << transform_hsq_L(_ncase2, prevalence2, Hsq[_bivar_pos[1][i]]) << "\t" << transform_hsq_L(_ncase2, prevalence2, sqrt(VarHsq[_bivar_pos[1][i]])) << endl;
-            }
-        } else {
-            LOGGER << "(Proportion of cases in the sample = " << _ncase << "; User-specified disease prevalence = " << prevalence << ")" << endl;
-            for (i = 0; i < Hsq.size(); i++) LOGGER << _hsq_name[i] << "_L\t" << transform_hsq_L(_ncase, prevalence, Hsq[i]) << "\t" << transform_hsq_L(_ncase, prevalence, sqrt(VarHsq[i])) << endl;
-            if (_r_indx.size() > 2)  LOGGER << "\nSum of V(G)_L/Vp\t" << transform_hsq_L(_ncase, prevalence, sum_hsq) << "\t" << transform_hsq_L(_ncase, prevalence, sqrt(var_sum_hsq)) << endl;
-        }
+    std::optional<REMLReport::ReducedModel> reduced_model;
+    if (!no_lrt && _r_indx.size() > 1) {
+        reduced_model = REMLReport::ReducedModel{
+            lgL_rdu_mdl, _r_indx.size() - _r_indx_drop.size()};
     }
-    // output genetic correlation
-    eigenVector rg, rg_var;
-    vector<string> rg_name;
-    if (_bivar_reml) {
-        calcu_rg(varcmp, Hi, rg, rg_var, rg_name);
-        for (i = 0; i < rg_name.size(); i++) {
-            LOGGER << rg_name[i] << "\t" << rg[i] << "\t" << sqrt(rg_var[i]) << endl;
-        }
-    }
-    if(!_reml_force_converge || !_reml_AI_not_invertible){
-        LOGGER << "\nSampling variance/covariance of the estimates of variance components:" << endl;
-        for (i = 0; i < _r_indx.size(); i++) {
-            //for (j = 0; j < _r_indx.size(); j++) LOGGER << setiosflags(ios::scientific) << Hi(i, j) << "\t";
-            for (j = 0; j < _r_indx.size(); j++) LOGGER << std::scientific << Hi(i, j) << "\t";
-            LOGGER << endl;
-        }
-    }
-    if (est_fix_eff) {
-        LOGGER << endl;
-        LOGGER << "Estimate" << (_X_c > 1 ? "s" : "") << " of fixed effect" << (_X_c > 1 ? "s" : "") << ":" << endl;
-        LOGGER << "\nSource\tEstimate\tSE" << endl;
-        for (i = 0; i < _X_c; i++) {
-            if (i == 0) LOGGER << "mean\t";
-            else LOGGER << "X_" << i + 1 << "\t";
-            LOGGER << std::fixed << _b[i] << "\t" << sqrt(Xt_Vi_X_i(i, i)) << endl;
-        }
-    }
-
-    if (est_fix_eff_var) {
-       LOGGER << endl;
-       LOGGER << "Variance-covariance matrix of the estimated fixed effect"<< (_X_c > 1 ? "s" : "") << ":" << endl;
-        for (i = 0; i < _X_c; i++) {
-            for (j = 0; j < _X_c; j++) {
-               LOGGER << std::fixed << Xt_Vi_X_i(i, j) << "\t";
-            }
-            LOGGER << endl;
-        }
-    }
-
-    // save summary result into a file
-    string reml_rst_file = _out + ".hsq";
-    ofstream o_reml(reml_rst_file.c_str());
-    if (!o_reml) LOGGER.e(0, "cannot open the file [" + reml_rst_file + "] to write.");
-    o_reml << "Source\tVariance\tSE" << setiosflags(ios::fixed) << setprecision(6) << endl;
-    for (i = 0; i < _r_indx.size(); i++) o_reml << _var_name[i] << "\t" << varcmp[i] << "\t" << sqrt(Hi(i, i)) << endl;
-    if (_bivar_reml) {
-        o_reml << "Vp_tr1\t" << Vp << "\t" << sqrt(VarVp) << endl;
-        o_reml << "Vp_tr2\t" << Vp2 << "\t" << sqrt(VarVp2) << endl;
-        for (i = 0, j = 0; i < _bivar_pos[0].size() - 1; i++, j += 2) {
-            o_reml << _hsq_name[j] << "\t" << Hsq[_bivar_pos[0][i]] << "\t" << sqrt(VarHsq[_bivar_pos[0][i]]) << endl;
-            o_reml << _hsq_name[j + 1] << "\t" << Hsq[_bivar_pos[1][i]] << "\t" << sqrt(VarHsq[_bivar_pos[1][i]]) << endl;
-        }
-    } else {
-        o_reml << "Vp\t" << Vp << "\t" << sqrt(VarVp) << endl;
-        for (i = 0; i < Hsq.size(); i++) o_reml << _hsq_name[i] << "\t" << Hsq[i] << "\t" << sqrt(VarHsq[i]) << endl;
-        if (_r_indx.size() > 2) o_reml << "\nSum of V(G)/Vp\t" << sum_hsq << "\t" << sqrt(var_sum_hsq) << endl;
-    }
-    if (_flag_CC && prevalence>-1) {
-        o_reml << "The estimate of variance explained on the observed scale is transformed to that on the underlying scale:" << endl;
-        if (_bivar_reml) {
-            o_reml << "(Proportion of cases in the sample = " << _ncase << "; User-specified disease prevalence = " << prevalence << " for disease 1 and = " << prevalence2 << " for disease 2)" << endl;
-            for (i = 0, j = 0; i < _bivar_pos[0].size() - 1; i++, j += 2) {
-                o_reml << _hsq_name[j] << "_L\t" << transform_hsq_L(_ncase, prevalence, Hsq[_bivar_pos[0][i]]) << "\t" << transform_hsq_L(_ncase, prevalence, sqrt(VarHsq[_bivar_pos[0][i]])) << endl;
-                o_reml << _hsq_name[j + 1] << "_L\t" << transform_hsq_L(_ncase2, prevalence2, Hsq[_bivar_pos[1][i]]) << "\t" << transform_hsq_L(_ncase2, prevalence2, sqrt(VarHsq[_bivar_pos[1][i]])) << endl;
-            }
-        } else {
-            o_reml << "(Proportion of cases in the sample = " << _ncase << "; User-specified disease prevalence = " << prevalence << ")" << endl;
-            for (i = 0; i < Hsq.size(); i++) o_reml << _hsq_name[i] << "_L\t" << transform_hsq_L(_ncase, prevalence, Hsq[i]) << "\t" << transform_hsq_L(_ncase, prevalence, sqrt(VarHsq[i])) << endl;
-            if (_r_indx.size() > 2)  o_reml << "\nSum of V(G)_L/Vp\t" << transform_hsq_L(_ncase, prevalence, sum_hsq) << "\t" << transform_hsq_L(_ncase, prevalence, sqrt(var_sum_hsq)) << endl;
-        }
-    }
-    if (_bivar_reml) {
-        for (i = 0; i < rg_name.size(); i++) o_reml << rg_name[i] << "\t" << rg[i] << "\t" << sqrt(rg_var[i]) << endl;
-    }
-    o_reml << "logL\t" << setprecision(3) << lgL << endl;
-    if (!no_lrt && _r_indx.size() - 1 > 0) {
-        o_reml << "logL0\t" << setprecision(3) << lgL_rdu_mdl << endl;
-        o_reml << "LRT\t" << setprecision(3) << LRT << endl;
-        o_reml << "df\t" << setprecision(1) << _r_indx.size() - _r_indx_drop.size() << endl;
-        //o_reml << "Pval\t" << setprecision(4) << setiosflags(ios::scientific) << 0.5 * StatFunc::chi_prob(_r_indx.size() - _r_indx_drop.size(), LRT) << setiosflags(ios::fixed) << endl;
-        o_reml << "Pval\t" << std::scientific << setprecision(4) << 0.5 * StatFunc::chi_prob(_r_indx.size() - _r_indx_drop.size(), LRT) << std::fixed << endl;
-    }
+    std::optional<REMLReport::FixedCorrelationModel> fixed_correlation_model;
     if (_bivar_reml && !_fixed_rg_val.empty()) {
-        o_reml << "logL0\t" << setprecision(3) << lgL_fixed_rg << " (when rG fixed at ";
-        for (i = 0; i < _fixed_rg_val.size() - 1; i++) o_reml << _fixed_rg_val[i] << "\t";
-        o_reml << _fixed_rg_val[_fixed_rg_val.size() - 1] << ")" << endl;
-        o_reml << "LRT\t" << setprecision(3) << LRT << endl;
-        o_reml << "df\t" << setprecision(1) << _fixed_rg_val.size() << endl;
-        //o_reml << "Pval\t" << setprecision(4) << setiosflags(ios::scientific) << 0.5 * StatFunc::chi_prob(_fixed_rg_val.size(), LRT) << setiosflags(ios::fixed) << " (one-tailed test)" << endl;
-        o_reml << "Pval\t" << std::scientific << setprecision(4) << 0.5 * StatFunc::chi_prob(_fixed_rg_val.size(), LRT) << std::fixed << " (one-tailed test)" << endl;
+        fixed_correlation_model = REMLReport::FixedCorrelationModel{
+            lgL_fixed_rg, _fixed_rg_val};
     }
-    o_reml << "n\t" << _n << endl;
-    if (est_fix_eff) {
-        o_reml << "\nFix_eff\tSE" << endl;
-        for (i = 0; i < _X_c; i++) o_reml << setprecision(6) << _b[i] << "\t" << sqrt(Xt_Vi_X_i(i, i)) << endl;
-        o_reml.close();
-    }
-    LOGGER << "\nSummary result of REML analysis has been saved in the file [" + reml_rst_file + "]." << endl;
+
+    const REMLReport::Input<eigenMatrix::Scalar> report{
+        varcmp, Hi, _b, Xt_Vi_X_i, variance_layout, vp, heritability,
+        bivariate_layout, _var_name, _hsq_name,
+        REMLReport::CaseControl{_flag_CC, _ncase, prevalence},
+        REMLReport::CaseControl{_flag_CC2, _ncase2, prevalence2},
+        !_reml_force_converge || !_reml_AI_not_invertible,
+        lgL, LRT, reduced_model, fixed_correlation_model, _n,
+        est_fix_eff, est_fix_eff_var, _out};
+    REMLReport::write(report);
 
     // save random effect to a file
     if (pred_rand_eff) {

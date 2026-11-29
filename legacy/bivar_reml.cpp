@@ -12,7 +12,6 @@
 
 #include "gcta.h"
 
-#include "analysis/BivariateREML.h"
 #include "analysis/REMLFixedCorrelation.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLOptimizer.h"
@@ -332,14 +331,6 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
 
     // run REML algorithm
     reml(pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_priors, reml_priors_var, prevalence, prevalence2, no_constrain, no_lrt, false);
-}
-
-void gcta::calcu_rg(eigenVector &varcmp, eigenMatrix &Hi, eigenVector &rg, eigenVector &rg_var, vector<string> &rg_name) {
-    BivariateREML::CorrelationLayout layout;
-    layout.trait1 = _bivar_pos[0];
-    layout.trait2 = _bivar_pos[1];
-    layout.covariance = _bivar_pos[2];
-    BivariateREML::calculateCorrelation(varcmp, Hi, layout, rg, rg_var, rg_name);
 }
 
 double gcta::lgL_fix_rg(eigenVector &prev_varcmp, bool no_constrain) {

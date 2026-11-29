@@ -246,7 +246,6 @@ private:
     int read_covar(string covar_file, vector<string> &covar_ID, vector< vector<string> > &covar, bool qcovar_flag);
     int read_GE(string GE_file, vector<string> &GE_ID, vector< vector<string> > &GE, bool qGE_flag = false);
     bool check_case_control(double &ncase, eigenVector &y);
-    double transform_hsq_L(double P, double K, double hsq);
     void drop_comp(vector<int> &drop);
     void construct_X(int n, map<string, int> &uni_id_map, bool qcovar_flag, int qcovar_num, vector<string> &qcovar_ID, vector< vector<string> > &qcovar, bool covar_flag, int covar_num, vector<string> &covar_ID, vector< vector<string> > &covar, vector<eigenMatrix> &E_float, eigenMatrix &qE_float);
     void coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string errmsg1, string errmsg2);
@@ -263,7 +262,6 @@ private:
     void detect_family();
 
     // bivariate REML analysis
-    void calcu_rg(eigenVector &varcmp, eigenMatrix &Hi, eigenVector &rg, eigenVector &rg_var, vector<string> &rg_name);
     double lgL_fix_rg(eigenVector &prev_varcmp, bool no_constrain);
 
     // GWAS simulation
