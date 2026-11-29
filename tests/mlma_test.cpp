@@ -1,3 +1,4 @@
+#include "analysis/GRMAlignment.h"
 #include "analysis/MLMA.h"
 
 #include <Eigen/Dense>
@@ -157,7 +158,7 @@ bool testCopyGrm() {
               13.0, 14.0, 15.0, 16.0;
     const std::vector<int> kp{2, 0, 3, 1};
 
-    const MLMA::Matrix<Scalar> actual = MLMA::copyGrm(source, kp);
+    const MLMA::Matrix<Scalar> actual = GRMAlignment::copyMatrix(source, kp);
 
     MLMA::Matrix<Scalar> expected(4, 4);
     expected << 11.0, 3.0, 15.0, 7.0,
@@ -208,7 +209,7 @@ bool testAlignGrmValues() {
               13.0, 14.0, 15.0, 16.0;
     const std::vector<int> kp{2, 0, 3, 1};
 
-    const MLMA::Matrix<Scalar> actual = MLMA::alignGrm(source, kp);
+    const MLMA::Matrix<Scalar> actual = GRMAlignment::alignMatrix(source, kp);
 
     MLMA::Matrix<Scalar> expected(4, 4);
     expected << 11.0, 9.0, 15.0, 10.0,

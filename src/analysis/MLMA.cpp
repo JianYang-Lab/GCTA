@@ -3,7 +3,6 @@
 #include "analysis/MLMA.h"
 
 #include "analysis/Distributions.h"
-#include "analysis/GRMAlignment.h"
 
 #include "infra/Logger.h"
 
@@ -142,12 +141,6 @@ MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std
 }
 
 template<typename Scalar>
-MLMA::Matrix<Scalar> MLMA::copyGrm(const Matrix<Scalar> &source, const std::vector<int> &kp)
-{
-    return GRMAlignment::copyMatrix<Scalar>(source, kp);
-}
-
-template<typename Scalar>
 MLMA::Matrix<Scalar> MLMA::copyFlatGrm(const float *source, unsigned long n, const std::vector<int> &kp)
 {
     unsigned long i = 0, j = 0;
@@ -159,12 +152,6 @@ MLMA::Matrix<Scalar> MLMA::copyFlatGrm(const float *source, unsigned long n, con
         }
     }
     return result;
-}
-
-template<typename Scalar>
-MLMA::Matrix<Scalar> MLMA::alignGrm(const Matrix<Scalar> &source, const std::vector<int> &kp)
-{
-    return GRMAlignment::alignMatrix<Scalar>(source, kp);
 }
 
 template<typename Scalar>
@@ -337,12 +324,8 @@ template MLMA::Matrix<float> MLMA::makeLocoGrm<float>(unsigned long, const std::
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
 template MLMA::Matrix<double> MLMA::makeLocoGrm<double>(unsigned long, const std::vector<int> &,
     const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
-template MLMA::Matrix<float> MLMA::copyGrm<float>(const Matrix<float> &, const std::vector<int> &);
-template MLMA::Matrix<double> MLMA::copyGrm<double>(const Matrix<double> &, const std::vector<int> &);
 template MLMA::Matrix<float> MLMA::copyFlatGrm<float>(const float *, unsigned long, const std::vector<int> &);
 template MLMA::Matrix<double> MLMA::copyFlatGrm<double>(const float *, unsigned long, const std::vector<int> &);
-template MLMA::Matrix<float> MLMA::alignGrm<float>(const Matrix<float> &, const std::vector<int> &);
-template MLMA::Matrix<double> MLMA::alignGrm<double>(const Matrix<double> &, const std::vector<int> &);
 template MLMA::AlignedGrm<float> MLMA::alignGrm<float>(const Matrix<float> &, const Eigen::MatrixXf &,
     const std::vector<int> &);
 template MLMA::AlignedGrm<double> MLMA::alignGrm<double>(const Matrix<double> &, const Eigen::MatrixXf &,

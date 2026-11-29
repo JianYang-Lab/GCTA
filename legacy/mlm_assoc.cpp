@@ -12,6 +12,7 @@
 
 #include "gcta.h"
 
+#include "analysis/GRMAlignment.h"
 #include "analysis/MLMA.h"
 #include "analysis/MLMALOCO.h"
 #include "analysis/REMLComponentNames.h"
@@ -122,7 +123,7 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
         _A.resize(_r_indx.size());
         if(grm_flag){
             StrFunc::match(uni_id, grm_id, kp);
-            _A[0] = MLMA::copyGrm<eigenMatrix::Scalar>(_grm, kp);
+            _A[0] = GRMAlignment::copyMatrix<eigenMatrix::Scalar>(_grm, kp);
             _grm.resize(0,0);
         }
         else if(m_grm_flag){
@@ -131,7 +132,7 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
                 LOGGER << "Reading the GRM from the " << i + 1 << "th file ..." << endl;
                 read_grm(grm_files[i], grm_id, true, false, true);
                 StrFunc::match(uni_id, grm_id, kp);
-                _A[i] = MLMA::alignGrm<eigenMatrix::Scalar>(_grm, kp);
+                _A[i] = GRMAlignment::alignMatrix<eigenMatrix::Scalar>(_grm, kp);
             }
         }
         else{

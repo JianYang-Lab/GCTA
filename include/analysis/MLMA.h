@@ -56,13 +56,7 @@ namespace MLMA {
         const std::vector<int> &kp, unsigned long n);
 
     template<typename Scalar>
-    Matrix<Scalar> copyGrm(const Matrix<Scalar> &source, const std::vector<int> &kp);
-
-    template<typename Scalar>
     Matrix<Scalar> copyFlatGrm(const float *source, unsigned long n, const std::vector<int> &kp);
-
-    template<typename Scalar>
-    Matrix<Scalar> alignGrm(const Matrix<Scalar> &source, const std::vector<int> &kp);
 
     template<typename Scalar>
     AlignedGrm<Scalar> alignGrm(const Matrix<Scalar> &source, const Eigen::MatrixXf &sourceN,
@@ -113,12 +107,8 @@ namespace MLMA {
         const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
     extern template Matrix<double> makeLocoGrm<double>(unsigned long, const std::vector<int> &,
         const std::vector<float *> &, const std::vector<float> &, const std::vector<int> &, unsigned long);
-    extern template Matrix<float> copyGrm<float>(const Matrix<float> &, const std::vector<int> &);
-    extern template Matrix<double> copyGrm<double>(const Matrix<double> &, const std::vector<int> &);
     extern template Matrix<float> copyFlatGrm<float>(const float *, unsigned long, const std::vector<int> &);
     extern template Matrix<double> copyFlatGrm<double>(const float *, unsigned long, const std::vector<int> &);
-    extern template Matrix<float> alignGrm<float>(const Matrix<float> &, const std::vector<int> &);
-    extern template Matrix<double> alignGrm<double>(const Matrix<double> &, const std::vector<int> &);
     extern template AlignedGrm<float> alignGrm<float>(const Matrix<float> &, const Eigen::MatrixXf &,
         const std::vector<int> &);
     extern template AlignedGrm<double> alignGrm<double>(const Matrix<double> &, const Eigen::MatrixXf &,
