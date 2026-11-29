@@ -5,6 +5,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="${1:-${ROOT}/build/Sanitizer}"
 JOBS="${JOBS:-4}"
+
+# ASan aborts when its runtime is not first in the preload list. Configure with
+# it exported so tests that capture LD_PRELOAD append their own libraries after
+# it; keep it out of the build tools, whose leak reports would fail the build.
+ASAN_LIBRARY="$(gcc -print-file-name=libasan.so.8)"
+if [[ ! -e "${ASAN_LIBRARY}" ]]; then
+    ASAN_LIBRARY="$(gcc -print-file-name=libasan.so)"
+fi
+export ASAN_OPTIONS="detect_leaks=0:abort_on_error=1"
+export LD_PRELOAD="${ASAN_LIBRARY}"
+
 CMAKE_ARGS=()
 if [[ -n "${MKL_DIR:-}" ]]; then
     CMAKE_ARGS+=("-DMKL_DIR=${MKL_DIR}")
@@ -18,14 +29,10 @@ cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DGCTA_SANITIZE=address,undefined \
     "${CMAKE_ARGS[@]}"
+unset LD_PRELOAD
 cmake --build "${BUILD}" -j "${JOBS}"
 
-ASAN_LIBRARY="$(gcc -print-file-name=libasan.so.8)"
-if [[ ! -e "${ASAN_LIBRARY}" ]]; then
-    ASAN_LIBRARY="$(gcc -print-file-name=libasan.so)"
-fi
 export LD_PRELOAD="${ASAN_LIBRARY}"
-export ASAN_OPTIONS="detect_leaks=0:abort_on_error=1"
 export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
 ctest --test-dir "${BUILD}" --output-on-failure -j "${JOBS}" -L integration
 
