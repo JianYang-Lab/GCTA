@@ -221,6 +221,226 @@ def scenario_hapmap(gcta, work):
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".genetdst",))
 
+    rich_prefix = Path(work) / "input" / "rich"
+    Path(f"{rich_prefix}.bim").write_text(
+        "1 rsStart 9.5 50 a g\n"
+        "1 rsMid 0 150 c t\n"
+        "1 rsMid 0 400 a c\n"
+        "1 rsTail 0 1200 g a\n"
+        "2 rsChrom2 0 25 t g\n"
+        "2 rsNext2 0 75 a t\n",
+        encoding="utf-8",
+    )
+    # The option registry requires these files; the HapMap route must not read them.
+    Path(f"{rich_prefix}.fam").write_text("placeholder\n", encoding="utf-8")
+    Path(f"{rich_prefix}.bed").write_bytes(b"placeholder\n")
+    rich_map = Path(work) / "input" / "rich_map_"
+    Path(f"{rich_map}1_CEU_b36.txt").write_text(
+        "Position Rate(cM/Mb) Map(cM)\n0 2 0\n100 3 0.1\n300 5 0.2\n1000 7 0.3\n",
+        encoding="utf-8",
+    )
+    Path(f"{rich_map}2_CEU_b36.txt").write_text(
+        "Position Rate(cM/Mb) Map(cM)\n0 10 0\n1000 20 1\n", encoding="utf-8"
+    )
+    expected_genetdst = (
+        "1\trsStart\t0\t50\tA\tG\n"
+        "1\trsMid\t0.00025\t150\tC\tT\n"
+        "1\trsMid_3\t0.00095\t400\tA\tC\n"
+        "1\trsTail\t0.0008\t1200\tG\tA\n"
+        "2\trsChrom2\t0\t25\tT\tG\n"
+        "2\trsNext2\t0.0005\t75\tA\tT\n"
+    ).encode("utf-8")
+    rich_outputs = []
+    for threads in (1, 4):
+        output = run_legacy(
+            gcta,
+            Path(work) / "rich" / f"threads_{threads}",
+            "distance",
+            [
+                "--bfile",
+                rich_prefix,
+                "--hapmap-genet-dst",
+                rich_map,
+                "--autosome-num",
+                "2",
+            ],
+            threads,
+            "Genetic distances have been created",
+        )
+        assert path_with(output, ".genetdst").read_bytes() == expected_genetdst
+        log = path_with(output, ".log").read_text(encoding="utf-8")
+        order = [
+            log.index("Reading PLINK BIM file"),
+            log.index("6 SNPs to be included"),
+            log.index('Warning: Duplicated SNP ID "rsMid"'),
+            log.index("Genetic distances have been created"),
+        ]
+        assert order == sorted(order)
+        assert 'has been changed to "rsMid_3"' in log
+        assert "Reading PLINK FAM file" not in log
+        assert "Reading PLINK BED file" not in log
+        rich_outputs.append(output)
+    assert (
+        path_with(rich_outputs[0], ".genetdst").read_bytes()
+        == path_with(rich_outputs[1], ".genetdst").read_bytes()
+    )
+
+    terminal = run_legacy(
+        gcta,
+        Path(work) / "rich" / "terminal",
+        "distance",
+        [
+            "--bfile",
+            rich_prefix,
+            "--hapmap-genet-dst",
+            rich_map,
+            "--autosome-num",
+            "2",
+            "--make-bed",
+            # --freq and --make-bed are both v2 mains and are rejected before legacy
+            # dispatch, so use the legacy frequency flag for the reachable path.
+            "--freq-v1",
+            "--extract-snp",
+            "rsStart",
+        ],
+        1,
+        "Genetic distances have been created",
+    )
+    assert path_with(terminal, ".genetdst").read_bytes() == expected_genetdst
+    for suffix in (".bed", ".bim", ".fam", ".frq", ".nosex"):
+        assert not path_with(terminal, suffix).exists(), f"terminal interaction produced {suffix}"
+
+    error_dir = Path(work) / "errors" / "terminal_make_bed_freq"
+    expect_error(
+        gcta,
+        error_dir,
+        "missing",
+        [
+            "--bfile",
+            rich_prefix,
+            "--hapmap-genet-dst",
+            rich_map,
+            "--autosome-num",
+            "2",
+            "--make-bed",
+            "--freq",
+            "--extract-snp",
+            "rsStart",
+            "--out",
+            error_dir / "out",
+        ],
+    )
+    console = (error_dir / "missing.console").read_text(encoding="utf-8")
+    assert "multiple main functions are not supported currently." in console
+    for suffix in (".genetdst", ".bed", ".bim", ".fam", ".frq"):
+        assert not path_with(error_dir / "out", suffix).exists()
+
+    missing_bim = Path(work) / "input" / "missing_bim"
+    Path(f"{missing_bim}.fam").write_text("placeholder\n", encoding="utf-8")
+    Path(f"{missing_bim}.bed").write_bytes(b"placeholder\n")
+    error_dir = Path(work) / "errors" / "missing_bim"
+    expect_error(
+        gcta,
+        error_dir,
+        "missing",
+        ["--bfile", missing_bim, "--hapmap-genet-dst", rich_map, "--autosome-num", "2", "--out", error_dir / "out"],
+    )
+    console = (error_dir / "missing.console").read_text(encoding="utf-8")
+    assert f"--bfile {missing_bim}.bim not found" in console
+    assert not path_with(error_dir / "out", ".genetdst").exists()
+
+    partial_map = Path(work) / "input" / "partial_map_"
+    Path(f"{partial_map}1_CEU_b36.txt").write_text(
+        "Position Rate(cM/Mb) Map(cM)\n0 2 0\n100 3 0.1\n", encoding="utf-8"
+    )
+    error_dir = Path(work) / "errors" / "missing_chr2_map"
+    expect_error(
+        gcta,
+        error_dir,
+        "missing",
+        ["--bfile", rich_prefix, "--hapmap-genet-dst", partial_map, "--autosome-num", "2", "--out", error_dir / "out"],
+    )
+    console = (error_dir / "missing.console").read_text(encoding="utf-8")
+    assert "Reading PLINK BIM file" in console
+    assert f"cannot open the HAPMAP genetic map file {partial_map}2_CEU_b36.txt." in console
+    assert console.index("Reading PLINK BIM file") < console.index("cannot open the HAPMAP")
+    assert not path_with(error_dir / "out", ".genetdst").exists()
+
+    error_dir = Path(work) / "errors" / "no_bfile"
+    expect_error(
+        gcta,
+        error_dir,
+        "missing",
+        ["--hapmap-genet-dst", rich_map, "--autosome-num", "2", "--out", error_dir / "out"],
+    )
+    console = (error_dir / "missing.console").read_text(encoding="utf-8")
+    assert "no analysis has been launched by the option(s)." in console
+    assert not path_with(error_dir / "out", ".genetdst").exists()
+
+    second_prefix = Path(work) / "input" / "second"
+    error_dir = Path(work) / "errors" / "bfile2_without_update_freq"
+    expect_error(
+        gcta,
+        error_dir,
+        "missing",
+        [
+            "--bfile",
+            rich_prefix,
+            "--bfile2",
+            second_prefix,
+            "--hapmap-genet-dst",
+            rich_map,
+            "--autosome-num",
+            "2",
+            "--out",
+            error_dir / "out",
+        ],
+    )
+    console = (error_dir / "missing.console").read_text(encoding="utf-8")
+    assert (
+        "you need to update the allele frequency by the option --update-freq because there are two datasets."
+        in console
+    )
+    assert not path_with(error_dir / "out", ".genetdst").exists()
+
+    mbfile_list = Path(work) / "input" / "mbfile.txt"
+    mbfile_list.write_text("unused\n", encoding="utf-8")
+    error_dir = Path(work) / "errors" / "mbfile_alone"
+    expect_error(
+        gcta,
+        error_dir,
+        "missing",
+        ["--mbfile", mbfile_list, "--hapmap-genet-dst", rich_map, "--autosome-num", "2", "--out", error_dir / "out"],
+    )
+    console = (error_dir / "missing.console").read_text(encoding="utf-8")
+    assert "cannot open the file [.bim] to read." in console
+    assert "Reading PLINK BIM file" not in console
+    assert not path_with(error_dir / "out", ".genetdst").exists()
+
+    bogus_list = Path(work) / "input" / "bogus_mbfile.txt"
+    bogus_list.write_text(f"{Path(work) / 'input' / 'does_not_exist'}\n", encoding="utf-8")
+    output = run_legacy(
+        gcta,
+        Path(work) / "rich" / "bfile_mbfile",
+        "distance",
+        [
+            "--bfile",
+            rich_prefix,
+            "--mbfile",
+            bogus_list,
+            "--hapmap-genet-dst",
+            rich_map,
+            "--autosome-num",
+            "2",
+        ],
+        1,
+        "Genetic distances have been created",
+    )
+    assert path_with(output, ".genetdst").read_bytes() == expected_genetdst
+    log = path_with(output, ".log").read_text(encoding="utf-8")
+    assert f"Reading PLINK BIM file from [{rich_prefix}.bim]." in log
+    assert "does_not_exist" not in log
+
 
 def expected_paa(markers, ancestral):
     sample_count = len(markers[0])

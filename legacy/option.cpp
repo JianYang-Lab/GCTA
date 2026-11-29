@@ -18,6 +18,8 @@
 
 #include <cstdio>
 
+#include "analysis/GeneticDistance.h"
+
 #include "data/io/RawIllumina.h"
 
 #include "infra/Logger.h"
@@ -1066,6 +1068,11 @@ void option(int option_num, char* option_str[])
         RawIllumina::convert(RG_summary_file, RG_fname_file, GC_cutoff, out);
         return;
     }
+    if (bfile_flag && hapmap_genet_dst) {
+        vector<GeneticDistance::Marker> markers = GeneticDistance::readPlinkBim(bfile + ".bim");
+        GeneticDistance::writeHapMap(hapmap_genet_dst_file, autosome_num, markers, out);
+        return;
+    }
     gcta *pter_gcta = new gcta(autosome_num, rm_high_ld_cutoff, out); //, *pter_gcta2=new gcta(autosome_num, rm_high_ld_cutoff, out);
     if(ldscore_adj_flag) pter_gcta->set_ldscore_adj_flag(ldscore_adj_flag);
     if(reml_force_inv_fac_flag) pter_gcta->set_reml_force_inv();
@@ -1080,83 +1087,80 @@ void option(int option_num, char* option_str[])
     pter_gcta->set_diff_freq(freq_thresh); 
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
     if (bfile_flag) {
-        if (hapmap_genet_dst) pter_gcta->genet_dst(bfile, hapmap_genet_dst_file);
-        else {
-            if (bfile2_flag) {
-                LOGGER << "There are two datasets specified (in PLINK binary PED format).\nReading dataset 1 ..." << endl;
-                if (update_freq_file.empty()) LOGGER.e(0, "since there are two datasets, you should update the allele frequencies calculated from the combined dataset.");
-            }
-            // Read the list, if there are multiple bfiles
-            if(bfile_flag==2) multi_bfiles = pter_gcta->read_bfile_list(bfile_list);
-            // Start to read the genotypes
-            if(bfile_flag==1) pter_gcta->read_famfile(bfile + ".fam");
-            else pter_gcta->read_multi_famfiles(multi_bfiles);
-            if (!kp_indi_file.empty()) pter_gcta->keep_indi(kp_indi_file);
-            if (!rm_indi_file.empty()) pter_gcta->remove_indi(rm_indi_file);
-            if (!update_sex_file.empty()) pter_gcta->update_sex(update_sex_file);
-            if (!blup_indi_file.empty()) pter_gcta->read_indi_blup(blup_indi_file);
-            if(bfile_flag==1) pter_gcta->read_bimfile(bfile + ".bim");
-            else pter_gcta->read_multi_bimfiles(multi_bfiles);
-            if (!extract_snp_file.empty()) pter_gcta->extract_snp(extract_snp_file);
-            if (extract_chr_start > 0) pter_gcta->extract_chr(extract_chr_start, extract_chr_end);
-            if(extract_region_chr>0) pter_gcta->extract_region_bp(extract_region_chr, extract_region_bp, extract_region_wind);
-            if (!extract_snp_name.empty()){
-                if(extract_region_wind>0) pter_gcta->extract_region_snp(extract_snp_name, extract_region_wind);
-                else pter_gcta->extract_single_snp(extract_snp_name);
-            }
-            if (!exclude_snp_file.empty()) pter_gcta->exclude_snp(exclude_snp_file);
-            if(exclude_region_chr>0) pter_gcta->exclude_region_bp(exclude_region_chr, exclude_region_bp, exclude_region_wind);
-            if (!exclude_snp_name.empty()) {
-                if(exclude_region_wind>0) pter_gcta->exclude_region_snp(exclude_snp_name, exclude_region_wind);
-                else pter_gcta->exclude_single_snp(exclude_snp_name);
-            }
-            if (!update_refA_file.empty()) pter_gcta->update_ref_A(update_refA_file);
-            if (LD) pter_gcta->read_LD_target_SNPs(LD_file);
-            if(bfile_flag==1) pter_gcta->read_bedfile(bfile + ".bed");
-            else pter_gcta->read_multi_bedfiles(multi_bfiles);
-
-            if (!update_impRsq_file.empty()) pter_gcta->update_impRsq(update_impRsq_file);
-            if (!update_freq_file.empty()) pter_gcta->update_freq(update_freq_file);
-            if (dose_Rsq_cutoff > 0.0) pter_gcta->filter_impRsq(dose_Rsq_cutoff);
-            if (maf > 0) pter_gcta->filter_snp_maf(maf);
-            if (max_maf > 0.0) pter_gcta->filter_snp_max_maf(max_maf);
-            if (out_freq_flag) pter_gcta->save_freq(out_ssq_flag);
-            else if (!paa_file.empty()) pter_gcta->paa(paa_file);
-            else if (ibc) pter_gcta->ibc(ibc_all);
-            else if (make_grm_flag) pter_gcta->make_grm(dominance_flag, make_grm_xchar_flag, make_grm_inbred_flag, grm_out_bin_flag, make_grm_mtd, false, make_grm_f3_flag, subpopu_file);
-            else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
-            else if (LD) pter_gcta->LD_Blocks(LD_step, LD_wind, LD_sig, LD_i, save_ram);
-            else if (LD_prune_rsq>-1.0) pter_gcta->LD_pruning_mkl(LD_prune_rsq, LD_wind);
-            else if (ld_score_flag){
-                if(ld_score_multi_file.empty()) pter_gcta->calcu_mean_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
-                else pter_gcta->calcu_mean_rsq_multiSet(ld_score_multi_file, LD_wind, LD_rsq_cutoff, dominance_flag);
-            }
-            else if (ld_mean_rsq_seg_flag) pter_gcta->ld_seg(LD_file, LD_seg, LD_wind, LD_rsq_cutoff, dominance_flag);
-            else if (ld_max_rsq_flag) pter_gcta ->calcu_max_ld_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
-            else if (blup_snp_flag) pter_gcta->blup_snp_geno();
-            else if (mlma_flag) pter_gcta->mlma(grm_file, m_grm_flag, subtract_grm_file, phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, within_family, make_grm_inbred_flag, mlma_no_adj_covar);
-            else if (mlma_loco_flag) pter_gcta->mlma_loco(phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, make_grm_inbred_flag, mlma_no_adj_covar);
-            else if (massoc_slct_flag | massoc_joint_flag) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_slct(massoc_file, massoc_wind, massoc_p, massoc_collinear, massoc_top_SNPs, massoc_joint_flag, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag, massoc_mld_slct_alg);}
-            else if (!massoc_cond_snplist.empty()) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_cond(massoc_file, massoc_cond_snplist, massoc_wind, massoc_collinear, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag);}
-            else if (massoc_sblup_flag) pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);
-
-            else if (simu_qt_flag || simu_cc) pter_gcta->GWAS_simu(bfile, simu_rep, simu_causal, simu_case_num, simu_control_num, simu_h2, simu_K, simu_seed, simu_output_causal, simu_emb_flag, simu_eff_mod);
-            else if (make_bed_flag) pter_gcta->save_plink();
-            else if (fst_flag) pter_gcta->Fst(subpopu_file);
-            else if (!sbat_sAssoc_file.empty()){
-                //if(!sbat_gAnno_file.empty()) pter_gcta->sbat_gene_old(sbat_sAssoc_file, sbat_gAnno_file, sbat_wind, sbat_ld_cutoff, sbat_write_snpset);
-                if(!sbat_gAnno_file.empty()) pter_gcta->sbat_gene( sbat_sAssoc_file,sbat_gAnno_file, sbat_wind, sbat_ld_cutoff, sbat_write_snpset, massoc_gc_flag, massoc_gc_val);
-                else if(!sbat_snpset_file.empty()) pter_gcta->sbat(sbat_sAssoc_file, sbat_snpset_file, sbat_ld_cutoff, sbat_write_snpset,massoc_gc_flag, massoc_gc_val);
-                else if(sbat_seg_flag) pter_gcta->sbat_seg(sbat_sAssoc_file, sbat_seg_size, sbat_ld_cutoff, sbat_write_snpset,massoc_gc_flag, massoc_gc_val);
-            }
-            else if(!mbat_sAssoc_file.empty()){
-               if(!mbat_gAnno_file.empty()) pter_gcta->mbat_gene(mbat_sAssoc_file, mbat_gAnno_file, mbat_wind,mbat_svd_gamma, sbat_ld_cutoff, mbat_write_snpset,massoc_gc_flag, massoc_gc_val,mbat_print_all_p);
-               else if(!mbat_snpset_file.empty()) pter_gcta->mbat(mbat_sAssoc_file, mbat_snpset_file, mbat_svd_gamma, sbat_ld_cutoff, mbat_write_snpset,massoc_gc_flag, massoc_gc_val,mbat_print_all_p);
-            }
-            else if(gwas_adj_pc_flag) { pcl_flag=false; pter_gcta->pc_adjust(pcadjust_list_file, pc_file, freq_thresh, pc_adj_wind_size); }
-            else if(pcl_flag) pter_gcta->snp_pc_loading(pc_file);
-            else if(project_flag) pter_gcta->project_loading(project_file, project_N);
+        if (bfile2_flag) {
+            LOGGER << "There are two datasets specified (in PLINK binary PED format).\nReading dataset 1 ..." << endl;
+            if (update_freq_file.empty()) LOGGER.e(0, "since there are two datasets, you should update the allele frequencies calculated from the combined dataset.");
         }
+        // Read the list, if there are multiple bfiles
+        if(bfile_flag==2) multi_bfiles = pter_gcta->read_bfile_list(bfile_list);
+        // Start to read the genotypes
+        if(bfile_flag==1) pter_gcta->read_famfile(bfile + ".fam");
+        else pter_gcta->read_multi_famfiles(multi_bfiles);
+        if (!kp_indi_file.empty()) pter_gcta->keep_indi(kp_indi_file);
+        if (!rm_indi_file.empty()) pter_gcta->remove_indi(rm_indi_file);
+        if (!update_sex_file.empty()) pter_gcta->update_sex(update_sex_file);
+        if (!blup_indi_file.empty()) pter_gcta->read_indi_blup(blup_indi_file);
+        if(bfile_flag==1) pter_gcta->read_bimfile(bfile + ".bim");
+        else pter_gcta->read_multi_bimfiles(multi_bfiles);
+        if (!extract_snp_file.empty()) pter_gcta->extract_snp(extract_snp_file);
+        if (extract_chr_start > 0) pter_gcta->extract_chr(extract_chr_start, extract_chr_end);
+        if(extract_region_chr>0) pter_gcta->extract_region_bp(extract_region_chr, extract_region_bp, extract_region_wind);
+        if (!extract_snp_name.empty()){
+            if(extract_region_wind>0) pter_gcta->extract_region_snp(extract_snp_name, extract_region_wind);
+            else pter_gcta->extract_single_snp(extract_snp_name);
+        }
+        if (!exclude_snp_file.empty()) pter_gcta->exclude_snp(exclude_snp_file);
+        if(exclude_region_chr>0) pter_gcta->exclude_region_bp(exclude_region_chr, exclude_region_bp, exclude_region_wind);
+        if (!exclude_snp_name.empty()) {
+            if(exclude_region_wind>0) pter_gcta->exclude_region_snp(exclude_snp_name, exclude_region_wind);
+            else pter_gcta->exclude_single_snp(exclude_snp_name);
+        }
+        if (!update_refA_file.empty()) pter_gcta->update_ref_A(update_refA_file);
+        if (LD) pter_gcta->read_LD_target_SNPs(LD_file);
+        if(bfile_flag==1) pter_gcta->read_bedfile(bfile + ".bed");
+        else pter_gcta->read_multi_bedfiles(multi_bfiles);
+
+        if (!update_impRsq_file.empty()) pter_gcta->update_impRsq(update_impRsq_file);
+        if (!update_freq_file.empty()) pter_gcta->update_freq(update_freq_file);
+        if (dose_Rsq_cutoff > 0.0) pter_gcta->filter_impRsq(dose_Rsq_cutoff);
+        if (maf > 0) pter_gcta->filter_snp_maf(maf);
+        if (max_maf > 0.0) pter_gcta->filter_snp_max_maf(max_maf);
+        if (out_freq_flag) pter_gcta->save_freq(out_ssq_flag);
+        else if (!paa_file.empty()) pter_gcta->paa(paa_file);
+        else if (ibc) pter_gcta->ibc(ibc_all);
+        else if (make_grm_flag) pter_gcta->make_grm(dominance_flag, make_grm_xchar_flag, make_grm_inbred_flag, grm_out_bin_flag, make_grm_mtd, false, make_grm_f3_flag, subpopu_file);
+        else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
+        else if (LD) pter_gcta->LD_Blocks(LD_step, LD_wind, LD_sig, LD_i, save_ram);
+        else if (LD_prune_rsq>-1.0) pter_gcta->LD_pruning_mkl(LD_prune_rsq, LD_wind);
+        else if (ld_score_flag){
+            if(ld_score_multi_file.empty()) pter_gcta->calcu_mean_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
+            else pter_gcta->calcu_mean_rsq_multiSet(ld_score_multi_file, LD_wind, LD_rsq_cutoff, dominance_flag);
+        }
+        else if (ld_mean_rsq_seg_flag) pter_gcta->ld_seg(LD_file, LD_seg, LD_wind, LD_rsq_cutoff, dominance_flag);
+        else if (ld_max_rsq_flag) pter_gcta ->calcu_max_ld_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
+        else if (blup_snp_flag) pter_gcta->blup_snp_geno();
+        else if (mlma_flag) pter_gcta->mlma(grm_file, m_grm_flag, subtract_grm_file, phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, within_family, make_grm_inbred_flag, mlma_no_adj_covar);
+        else if (mlma_loco_flag) pter_gcta->mlma_loco(phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, make_grm_inbred_flag, mlma_no_adj_covar);
+        else if (massoc_slct_flag | massoc_joint_flag) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_slct(massoc_file, massoc_wind, massoc_p, massoc_collinear, massoc_top_SNPs, massoc_joint_flag, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag, massoc_mld_slct_alg);}
+        else if (!massoc_cond_snplist.empty()) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_cond(massoc_file, massoc_cond_snplist, massoc_wind, massoc_collinear, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag);}
+        else if (massoc_sblup_flag) pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);
+
+        else if (simu_qt_flag || simu_cc) pter_gcta->GWAS_simu(bfile, simu_rep, simu_causal, simu_case_num, simu_control_num, simu_h2, simu_K, simu_seed, simu_output_causal, simu_emb_flag, simu_eff_mod);
+        else if (make_bed_flag) pter_gcta->save_plink();
+        else if (fst_flag) pter_gcta->Fst(subpopu_file);
+        else if (!sbat_sAssoc_file.empty()){
+            //if(!sbat_gAnno_file.empty()) pter_gcta->sbat_gene_old(sbat_sAssoc_file, sbat_gAnno_file, sbat_wind, sbat_ld_cutoff, sbat_write_snpset);
+            if(!sbat_gAnno_file.empty()) pter_gcta->sbat_gene( sbat_sAssoc_file,sbat_gAnno_file, sbat_wind, sbat_ld_cutoff, sbat_write_snpset, massoc_gc_flag, massoc_gc_val);
+            else if(!sbat_snpset_file.empty()) pter_gcta->sbat(sbat_sAssoc_file, sbat_snpset_file, sbat_ld_cutoff, sbat_write_snpset,massoc_gc_flag, massoc_gc_val);
+            else if(sbat_seg_flag) pter_gcta->sbat_seg(sbat_sAssoc_file, sbat_seg_size, sbat_ld_cutoff, sbat_write_snpset,massoc_gc_flag, massoc_gc_val);
+        }
+        else if(!mbat_sAssoc_file.empty()){
+           if(!mbat_gAnno_file.empty()) pter_gcta->mbat_gene(mbat_sAssoc_file, mbat_gAnno_file, mbat_wind,mbat_svd_gamma, sbat_ld_cutoff, mbat_write_snpset,massoc_gc_flag, massoc_gc_val,mbat_print_all_p);
+           else if(!mbat_snpset_file.empty()) pter_gcta->mbat(mbat_sAssoc_file, mbat_snpset_file, mbat_svd_gamma, sbat_ld_cutoff, mbat_write_snpset,massoc_gc_flag, massoc_gc_val,mbat_print_all_p);
+        }
+        else if(gwas_adj_pc_flag) { pcl_flag=false; pter_gcta->pc_adjust(pcadjust_list_file, pc_file, freq_thresh, pc_adj_wind_size); }
+        else if(pcl_flag) pter_gcta->snp_pc_loading(pc_file);
+        else if(project_flag) pter_gcta->project_loading(project_file, project_N);
     } else if (dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) {
         if (massoc_slct_flag | massoc_joint_flag | !massoc_cond_snplist.empty()) LOGGER.e(0, "the --dosage option can't be used in combination with the --cojo options.");
         if (dose_mach_flag) pter_gcta->read_imp_info_mach(dose_info_file);

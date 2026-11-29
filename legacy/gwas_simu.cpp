@@ -12,7 +12,6 @@
 
 #include "gcta.h"
 
-#include "analysis/GeneticDistance.h"
 #include "analysis/GWASSimulation.h"
 
 int gcta::read_QTL_file(string qtl_file, vector<string> &qtl_name, vector<int> &qtl_pos, vector<double> &qtl_eff, vector<int> &have_eff)
@@ -129,14 +128,4 @@ void gcta::GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, 
         _snp_1, _snp_2, generator, _out,
     };
     GWASSimulation::run(input);
-}
-
-void gcta::genet_dst(string bfile, string hapmap_genet_map)
-{
-    read_bimfile(bfile + ".bim");
-    vector<GeneticDistance::Marker> markers(_snp_name.size());
-    for (int i = 0; i < _snp_num; i++) {
-        markers[i] = {_chr[i], _snp_name[i], _bp[i], _allele1[i], _allele2[i]};
-    }
-    GeneticDistance::writeHapMap(hapmap_genet_map, _autosome_num, markers, _out);
 }

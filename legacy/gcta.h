@@ -137,8 +137,6 @@ public:
     void ld_seg(string i_ld_file, int seg_size, int wind_size, double rsq_cutoff, bool dominance_flag);
     void set_ldscore_adj_flag(bool ldscore_adj);
 
-    void genet_dst(string bfile, string hapmap_genet_map);
-
     void GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, int control_num, double hsq, double K, int seed, bool output_causal, bool simu_emb_flag, int eff_mod=0);
 
     void set_diff_freq(double freq_diff);

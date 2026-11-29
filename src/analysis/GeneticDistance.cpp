@@ -1,10 +1,12 @@
 #include "analysis/GeneticDistance.h"
 
 #include "infra/Logger.h"
+#include "infra/utils.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -37,6 +39,48 @@ int splitFields(const std::string &text, std::vector<std::string> &fields) {
     return fields.size();
 }
 
+}
+
+std::vector<GeneticDistance::Marker> GeneticDistance::readPlinkBim(const std::string &bimFile) {
+    int chromosome = 0;
+    std::string name;
+    double geneticDistance = 0.0;
+    int position = 0;
+    std::string allele1;
+    std::string allele2;
+
+    std::ifstream input(bimFile.c_str());
+    if(!input) LOGGER.e(0, "cannot open the file [" + bimFile + "] to read.");
+    LOGGER << "Reading PLINK BIM file from [" + bimFile + "]." << std::endl;
+
+    std::vector<Marker> markers;
+    while(input) {
+        input >> chromosome;
+        if(input.eof()) break;
+        input >> name;
+        input >> geneticDistance;
+        input >> position;
+        input >> allele1;
+        uppercase_legacy(allele1);
+        input >> allele2;
+        uppercase_legacy(allele2);
+        markers.push_back({chromosome, name, position, allele1, allele2});
+    }
+    input.close();
+    LOGGER << markers.size() << " SNPs to be included from [" + bimFile + "]." << std::endl;
+
+    std::map<std::string, int> nameMap;
+    for(int i = 0; i < static_cast<int>(markers.size()); i++) {
+        if(nameMap.find(markers[i].name) != nameMap.end()) {
+            LOGGER << "Warning: Duplicated SNP ID \"" + markers[i].name + "\" ";
+            std::stringstream renamed;
+            renamed << markers[i].name << "_" << i + 1;
+            markers[i].name = renamed.str();
+            LOGGER << "has been changed to \"" + markers[i].name + "\"\n.";
+        }
+        nameMap.insert(std::pair<std::string, int>(markers[i].name, i));
+    }
+    return markers;
 }
 
 void GeneticDistance::writeHapMap(const std::string &mapPrefix, int autosomeCount,

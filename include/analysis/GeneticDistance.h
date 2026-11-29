@@ -13,6 +13,8 @@ namespace GeneticDistance {
         std::string allele2;
     };
 
+    std::vector<Marker> readPlinkBim(const std::string &bimFile);
+
     void writeHapMap(const std::string &mapPrefix, int autosomeCount,
                      const std::vector<Marker> &markers, const std::string &outputPrefix);
 }
