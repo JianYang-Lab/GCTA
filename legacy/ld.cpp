@@ -12,11 +12,14 @@
 
 #include "gcta.h"
 
+#include "analysis/GRMMerge.h"
 #include "analysis/LDMax.h"
 #include "analysis/LDMultiScore.h"
 #include "analysis/LDRegion.h"
 #include "analysis/LDScore.h"
 #include "analysis/LDSearch.h"
+
+#include "data/SnpSet.h"
 
 #include <utility>
 
@@ -109,17 +112,11 @@ void gcta::calcu_ld_blk(vector<int> &brk_pnt, vector<int> &brk_pnt3, eigenVector
 void gcta::calcu_mean_rsq_multiSet(string snpset_filenames_file, int wind_size, double rsq_cutoff, bool dominance_flag)
 {
     check_autosome();
-    int i = 0,  j = 0, m = _include.size();
+    int i = 0;
 
     ifstream in_snpset_filenames(snpset_filenames_file.c_str());
     if (!in_snpset_filenames) LOGGER.e(0, "cannot open the file [" + snpset_filenames_file + "] to read.");
-    string str_buf;
-    vector<string> snpset_filenaems, vs_buf;
-    while (getline(in_snpset_filenames, str_buf)) {
-        if (!str_buf.empty()) {
-            if (StrFunc::split_string(str_buf, vs_buf) == 1) snpset_filenaems.push_back(vs_buf[0]);
-        }
-    }
+    vector<string> snpset_filenaems = GRMMerge::readFileNames(in_snpset_filenames);
     in_snpset_filenames.close();
 
     int set_num = snpset_filenaems.size();
@@ -131,31 +128,15 @@ void gcta::calcu_mean_rsq_multiSet(string snpset_filenames_file, int wind_size, 
         ifstream i_snplist(snpset_filenaems[i].c_str());
         if (!i_snplist) LOGGER.e(0, "cannot open the file [" + snpset_filenaems[i] + "] to read.");
         LOGGER << "Reading the list of SNPs from [" + snpset_filenaems[i] + "]." << endl;
-        while (i_snplist >> str_buf) {
-            snplist[i].push_back(str_buf);
-            getline(i_snplist, str_buf);
-        }
+        snplist[i] = SnpSet::readNameList(i_snplist);
         i_snplist.close();
     }
-    vector< vector<bool> > set_flag(set_num);
-    for(i = 0; i < set_num; i++){
-        set_flag[i].resize(m);
-        for(j = 0; j < m; j++) set_flag[i][j] = false;
-    }
 
-    map<string, int> snp_map;
-    for (i = 0; i < m; i++) snp_map.insert(pair<string, int>(_snp_name[_include[i]], i));
-    map<string, int>::iterator iter, end = snp_map.end();
+    const LDMultiScore::Membership membership = LDMultiScore::membership(_snp_name, _include, snplist);
     for(i = 0; i < set_num; i++){
-        int snp_count = 0;
-        for(j = 0; j < snplist[i].size(); j++){
-            iter = snp_map.find(snplist[i][j]);
-            if(iter == end) continue;
-            set_flag[i][iter->second] = true;
-            snp_count++;
-        }
-        LOGGER << snp_count << " SNPs included from [" << snpset_filenaems[i] << "]. " <<endl;
+        LOGGER << membership.matchCounts[i] << " SNPs included from [" << snpset_filenaems[i] << "]. " <<endl;
     }
+    const vector< vector<bool> > &set_flag = membership.setFlags;
 
     LDScore::MatrixReader reader = [this](vector<int> &indices, bool dominance) {
         MatrixXf genotypes;

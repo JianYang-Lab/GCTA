@@ -7,6 +7,14 @@
 #include <vector>
 
 namespace LDMultiScore {
+    struct Membership {
+        std::vector<std::vector<bool>> setFlags;
+        std::vector<int> matchCounts;
+    };
+
+    Membership membership(const std::vector<std::string> &snpNames, const std::vector<int> &include,
+                          const std::vector<std::vector<std::string>> &setNames);
+
     template<typename Scalar>
     void accumulate(const LDScore::Input &input, const std::vector<int> &points,
                     const std::vector<int> &limits,

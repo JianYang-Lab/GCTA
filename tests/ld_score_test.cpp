@@ -236,6 +236,40 @@ bool testSmallMulti(const std::filesystem::path &directory, const std::string &n
         checkVector(maximum[2], {0.0, 0.0, 0.0, 0.0}, tolerance, "multi empty-set maximum");
 }
 
+bool testMembership() {
+    const std::vector<std::string> snpNames{"rs1", "rs2", "rs1", "rs3", "rs9"};
+    const std::vector<int> include{2, 0, 1, 3};
+    const std::vector<std::vector<std::string>> setNames{
+        {"rs1", "rs2", "rs1", "missing"},
+        {"rs9"},
+        {},
+        {"rs3", "rs3", "rs3"},
+        {"rs2", "rs3", "rs1"},
+    };
+    const LDMultiScore::Membership membership = LDMultiScore::membership(snpNames, include, setNames);
+    const std::vector<std::vector<bool>> expectedFlags{
+        {true, false, true, false},
+        {false, false, false, false},
+        {false, false, false, false},
+        {false, false, false, true},
+        {true, false, true, true},
+    };
+    const std::vector<int> expectedCounts{3, 0, 0, 3, 3};
+    if(!check(membership.setFlags.size() == setNames.size() &&
+              membership.matchCounts.size() == setNames.size(),
+              "membership set count differs")) return false;
+    for(int i = 0; i < static_cast<int>(setNames.size()); i++) {
+        if(!check(membership.setFlags[i] == expectedFlags[i],
+                  "membership flags differ for duplicate names or set order")) return false;
+        if(!check(membership.matchCounts[i] == expectedCounts[i],
+                  "membership counts differ for duplicate or unknown tokens")) return false;
+    }
+
+    const LDMultiScore::Membership empty = LDMultiScore::membership(snpNames, include, {});
+    return check(empty.setFlags.empty() && empty.matchCounts.empty(),
+                 "empty set list produced membership");
+}
+
 template<typename Scalar>
 bool testLargeMulti(double tolerance) {
     const int markerCount = 10001;
@@ -306,7 +340,7 @@ int main() {
         testLarge<float>(2e-5) && testLarge<double>(1e-10) &&
         testSmallMulti<float>(directory, "float", 2e-5) &&
         testSmallMulti<double>(directory, "double", 1e-10) &&
-        testLargeMulti<float>(2e-5) && testLargeMulti<double>(1e-10);
+        testLargeMulti<float>(2e-5) && testLargeMulti<double>(1e-10) && testMembership();
     std::filesystem::remove_all(directory);
     return passed ? 0 : 1;
 }

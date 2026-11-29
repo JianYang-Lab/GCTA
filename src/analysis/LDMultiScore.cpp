@@ -8,7 +8,9 @@
 
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -75,6 +77,30 @@ void accumulateSplit(const LDScore::Input &input, int size, int sizeLimit,
     }
 }
 
+}
+
+LDMultiScore::Membership LDMultiScore::membership(
+    const std::vector<std::string> &snpNames, const std::vector<int> &include,
+    const std::vector<std::vector<std::string>> &setNames) {
+    Membership result;
+    result.setFlags.assign(setNames.size(), std::vector<bool>(include.size(), false));
+    result.matchCounts.assign(setNames.size(), 0);
+
+    // Insertion keeps the first include column when SNP names are duplicated.
+    std::map<std::string, int> snpMap;
+    for(int i = 0; i < static_cast<int>(include.size()); i++) {
+        snpMap.insert(std::make_pair(snpNames[include[i]], i));
+    }
+    const std::map<std::string, int>::iterator end = snpMap.end();
+    for(int i = 0; i < static_cast<int>(setNames.size()); i++) {
+        for(int j = 0; j < static_cast<int>(setNames[i].size()); j++) {
+            const std::map<std::string, int>::iterator found = snpMap.find(setNames[i][j]);
+            if(found == end) continue;
+            result.setFlags[i][found->second] = true;
+            result.matchCounts[i]++;
+        }
+    }
+    return result;
 }
 
 template<typename Scalar>

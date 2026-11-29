@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -1121,6 +1122,9 @@ def scenario_ld_multi(gcta, work):
         filename = Path(work) / "input" / f"set{set_index}.txt"
         filename.write_text("".join(f"rs{index}\n" for index in group), encoding="utf-8")
         filenames.append(filename)
+    duplicate_file = Path(work) / "input" / "set_duplicates.txt"
+    duplicate_file.write_text("rs1\nrs1\nrs9\n", encoding="utf-8")
+    filenames.append(duplicate_file)
     file_list = Path(work) / "input" / "sets.txt"
     file_list.write_text("".join(f"{filename}\n" for filename in filenames), encoding="utf-8")
     rsq = [[correlation(first, second) ** 2 for second in LD_MARKERS] for first in LD_MARKERS]
@@ -1134,6 +1138,24 @@ def scenario_ld_multi(gcta, work):
             threads,
             "Calculating multi-component LD score",
         )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        events = []
+        for line in log.splitlines():
+            read_match = re.fullmatch(r"Reading the list of SNPs from \[(.+)\]\.", line)
+            if read_match:
+                events.append(("read", Path(read_match.group(1)).name))
+                continue
+            count_match = re.fullmatch(r"(\d+) SNPs included from \[(.+)\]\. ", line)
+            if count_match:
+                events.append(("included", int(count_match.group(1)), Path(count_match.group(2)).name))
+        assert events == [
+            ("read", "set0.txt"),
+            ("read", "set1.txt"),
+            ("read", "set_duplicates.txt"),
+            ("included", 2, "set0.txt"),
+            ("included", 2, "set1.txt"),
+            ("included", 2, "set_duplicates.txt"),
+        ], f"multi LD membership log order or counts differ: {events}"
         rows = [row for row in read_table(path_with(output, ".multi_score.ld")) if row]
         assert len(rows) == len(LD_MARKERS) + 1
         for marker_index, row in enumerate(rows[1:]):
@@ -1147,6 +1169,17 @@ def scenario_ld_multi(gcta, work):
                 assert_close(float(row[base]), sum(values) / len(values), "multi LD mean")
                 assert_close(float(row[base + 1]), float(len(values)), "multi LD count")
                 assert_close(float(row[base + 2]), max(values), "multi LD maximum")
+            duplicate_base = 4 + 3 * len(set_groups)
+            if marker_index == 1:
+                assert_close(float(row[duplicate_base]), 0.0, "multi LD duplicate-set mean")
+                assert_close(float(row[duplicate_base + 1]), 0.0, "multi LD duplicate-set count")
+                assert_close(float(row[duplicate_base + 2]), -1.0, "multi LD duplicate-set maximum")
+            else:
+                assert_close(float(row[duplicate_base]), rsq[marker_index][1],
+                             "multi LD duplicate-set mean")
+                assert_close(float(row[duplicate_base + 1]), 1.0, "multi LD duplicate-set count")
+                assert_close(float(row[duplicate_base + 2]), rsq[marker_index][1],
+                             "multi LD duplicate-set maximum")
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".multi_score.ld",))
 
