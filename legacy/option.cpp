@@ -18,6 +18,7 @@
 
 #include <cstdio>
 
+#include "analysis/GRMAlignment.h"
 #include "analysis/GeneticDistance.h"
 
 #include "data/io/RawIllumina.h"
@@ -1073,6 +1074,14 @@ void option(int option_num, char* option_str[])
         GeneticDistance::writeHapMap(hapmap_genet_dst_file, autosome_num, markers, out);
         return;
     }
+    const bool grm_terminal = !bfile_flag &&
+        !(dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) &&
+        !HE_reg_flag && !HE_reg_bivar_flag && !reml_flag && !bivar_reml_flag &&
+        (grm_flag || m_grm_flag);
+    if (grm_terminal && !pca_flag && !make_grm_flag && align_grm_flag) {
+        GRMAlignment::align(grm_file, grm_bin_flag || m_grm_bin_flag);
+        return;
+    }
     gcta *pter_gcta = new gcta(autosome_num, rm_high_ld_cutoff, out); //, *pter_gcta2=new gcta(autosome_num, rm_high_ld_cutoff, out);
     if(ldscore_adj_flag) pter_gcta->set_ldscore_adj_flag(ldscore_adj_flag);
     if(reml_force_inv_fac_flag) pter_gcta->set_reml_force_inv();
@@ -1209,7 +1218,6 @@ void option(int option_num, char* option_str[])
     } else if (grm_flag || m_grm_flag) {
         if (pca_flag) pter_gcta->pca(grm_file, kp_indi_file, rm_indi_file, grm_cutoff, m_grm_flag, out_pc_num);
         else if (make_grm_flag) pter_gcta->save_grm(grm_file, kp_indi_file, rm_indi_file, update_sex_file, grm_cutoff, grm_adj_fac, dosage_compen, m_grm_flag, grm_out_bin_flag);
-        else if (align_grm_flag) pter_gcta->align_grm(grm_file);
         else if (bK_threshold > -1) pter_gcta->grm_bK(grm_file, kp_indi_file, rm_indi_file, bK_threshold, grm_out_bin_flag);
     }
     else if (ld_mean_rsq_seg_flag) pter_gcta->ld_seg(LD_file, LD_seg, LD_wind, LD_rsq_cutoff, dominance_flag);

@@ -1,10 +1,77 @@
 #include "analysis/GRMAlignment.h"
 
+#include "analysis/GRMMerge.h"
+
+#include "data/io/DenseGRM.h"
+
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
+#include <fstream>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
+
+namespace {
+
+struct IdFile {
+    std::vector<std::string> familyIds;
+    std::vector<std::string> individualIds;
+    std::vector<std::string> ids;
+};
+
+struct Samples {
+    std::vector<std::string> familyIds;
+    std::vector<std::string> individualIds;
+    std::vector<int> keep;
+    std::map<std::string, int> idMap;
+};
+
+IdFile readIds(const std::string &grmFile, bool outIdLog, Samples &samples) {
+    const std::string grmIdFile = grmFile + ".grm.id";
+    if(outIdLog) LOGGER << "Reading IDs of the GRM from [" + grmIdFile + "]." << std::endl;
+    std::ifstream input(grmIdFile.c_str());
+    if(!input) LOGGER.e(0, "cannot open the file [" + grmIdFile + "] to read.");
+    std::string token, id;
+    IdFile ids;
+    while(input) {
+        input >> token;
+        if(input.eof()) break;
+        ids.familyIds.push_back(token);
+        id = token + ":";
+        input >> token;
+        ids.individualIds.push_back(token);
+        id += token;
+        ids.ids.push_back(id);
+        getline(input, token);
+    }
+    input.close();
+    const int count = ids.ids.size();
+    if(outIdLog) LOGGER << count << " IDs are read from [" + grmIdFile + "]." << std::endl;
+
+    if(samples.idMap.empty()) {
+        samples.familyIds = ids.familyIds;
+        samples.individualIds = ids.individualIds;
+        samples.keep.resize(samples.familyIds.size());
+        samples.idMap.clear();
+        int size = 0;
+        for(int i = 0; i < static_cast<int>(samples.familyIds.size()); i++) {
+            samples.keep[i] = i;
+            samples.idMap.insert(std::pair<std::string, int>(
+                samples.familyIds[i] + ":" + samples.individualIds[i], i));
+            if(size == static_cast<int>(samples.idMap.size())) {
+                LOGGER.e(0, "Duplicate individual ID found: \"" + samples.familyIds[i] + "\t" +
+                    samples.individualIds[i] + "\".");
+            }
+            size = samples.idMap.size();
+        }
+    }
+
+    return ids;
+}
+
+}
 
 template<typename Scalar>
 GRMAlignment::Matrix<Scalar> GRMAlignment::copyMatrix(const Matrix<Scalar> &source, const std::vector<int> &kp)
@@ -35,6 +102,36 @@ GRMAlignment::Matrix<Scalar> GRMAlignment::alignMatrix(const Matrix<Scalar> &sou
         }
     }
     return result;
+}
+
+void GRMAlignment::align(const std::string &grmListFile, bool binary) {
+    std::ifstream listFile(grmListFile.c_str());
+    if(!listFile) LOGGER.e(0, "cannot open the file [" + grmListFile + "] to read.");
+    std::vector<std::string> grmFiles = GRMMerge::readFileNames(listFile);
+    LOGGER << "There are " << grmFiles.size() << " GRM file names specified in [" + grmListFile + "]." << std::endl;
+    if(grmFiles.size() > 1000) {
+        LOGGER.e(0, "too many GRM file names specified in [" + grmListFile + "]. The maximum number is 1000.");
+    }
+    if(grmFiles.size() < 1) LOGGER.e(0, "no GRM file name is found in [" + grmListFile + "].");
+
+    Samples samples;
+    for(int f = 0; f < static_cast<int>(grmFiles.size()); f++) {
+        const IdFile ids = readIds(grmFiles[f], false, samples);
+        keep_id_map(ids.ids, samples.idMap, samples.keep);
+    }
+    if(samples.keep.empty()) LOGGER.e(0, "no individual is in common among the GRM files.");
+    LOGGER << samples.keep.size() << " individuals are in common among the GRM files." << std::endl;
+
+    std::vector<Source> sources;
+    sources.reserve(grmFiles.size());
+    for(int f = 0; f < static_cast<int>(grmFiles.size()); f++) {
+        LOGGER << "Reading the GRM from the " << f + 1 << "th file ..." << std::endl;
+        const IdFile ids = readIds(grmFiles[f], true, samples);
+        DenseGRM::MatrixData data = DenseGRM::read(
+            grmFiles[f], static_cast<int>(ids.ids.size()), binary, false, false);
+        sources.push_back({grmFiles[f], ids.ids, std::move(data)});
+    }
+    GRMAlignment::write(sources, samples.familyIds, samples.individualIds, samples.keep);
 }
 
 std::vector<DenseGRM::MatrixData> GRMAlignment::write(

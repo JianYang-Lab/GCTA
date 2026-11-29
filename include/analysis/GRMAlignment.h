@@ -18,6 +18,8 @@ namespace GRMAlignment {
         DenseGRM::MatrixData data;
     };
 
+    void align(const std::string &grmListFile, bool binary);
+
     std::vector<DenseGRM::MatrixData> write(
         const std::vector<Source> &sources,
         const std::vector<std::string> &familyIds,

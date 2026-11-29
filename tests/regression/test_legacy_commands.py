@@ -4198,6 +4198,20 @@ def scenario_grm_merge(gcta, work):
     assert_grm_equal(outputs[0], outputs[1])
 
 
+def write_manual_gzip_grm(prefix, ids, matrix, counts):
+    prefix = Path(prefix)
+    prefix.parent.mkdir(parents=True, exist_ok=True)
+    Path(f"{prefix}.grm.id").write_text(
+        "".join(f"F1\tI{index}\n" for index in ids), encoding="utf-8"
+    )
+    with gzip.open(f"{prefix}.grm.gz", "wt", encoding="utf-8") as stream:
+        for row in range(len(ids)):
+            for column in range(row + 1):
+                stream.write(
+                    f"{row + 1}\t{column + 1}\t{counts[row][column]}\t{matrix[row][column]}\n"
+                )
+
+
 def scenario_grm_align(gcta, work):
     prefix, _ = make_basic_fixture(work)
     keep = Path(work) / "keep.txt"
@@ -4224,6 +4238,164 @@ def scenario_grm_align(gcta, work):
     for first, second in zip(outputs[0], outputs[1]):
         for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
             assert path_with(first, suffix).read_bytes() == path_with(second, suffix).read_bytes()
+
+    matrix_a = [[1.0, 0.1, 0.2], [0.1, 1.1, 0.4], [0.2, 0.4, 1.2]]
+    counts_a = [[10, 11, 12], [11, 20, 14], [12, 14, 30]]
+    matrix_b = [[2.2, 0.7, 0.9], [0.7, 2.0, 0.8], [0.9, 0.8, 2.3]]
+    counts_b = [[28, 26, 24], [26, 21, 23], [24, 23, 31]]
+    expected = {
+        "a": ([1.0, 0.2, 1.2], [10.0, 12.0, 30.0]),
+        "b": ([2.0, 0.7, 2.2], [21.0, 26.0, 28.0]),
+    }
+    permuted_bytes = {}
+    for threads in (1, 4):
+        case = Path(work) / "permuted" / f"threads_{threads}"
+        binary_a = case / "binary" / "a"
+        binary_b = case / "binary" / "b"
+        gzip_a = case / "gzip" / "a"
+        gzip_b = case / "gzip" / "b"
+        write_manual_grm(binary_a, [0, 1, 2], matrix_a, counts_a)
+        write_manual_grm(binary_b, [2, 0, 3], matrix_b, counts_b)
+        write_manual_gzip_grm(gzip_a, [0, 1, 2], matrix_a, counts_a)
+        write_manual_gzip_grm(gzip_b, [2, 0, 3], matrix_b, counts_b)
+        binary_list = case / "binary" / "grms.txt"
+        binary_list.write_text(f"{binary_a}\n{binary_b}\n", encoding="utf-8")
+        gzip_list = case / "gzip" / "grms.txt"
+        gzip_list.write_text(f"{gzip_a}\n{gzip_b}\n", encoding="utf-8")
+        for option, grm_list, sources in (
+            ("--mgrm-bin", binary_list, (binary_a, binary_b)),
+            ("--mgrm-gz", gzip_list, (gzip_a, gzip_b)),
+        ):
+            run_legacy(
+                gcta,
+                case / option.removeprefix("--"),
+                "aligned",
+                [option, grm_list, "--grm-align"],
+                threads,
+                "2 GRMs have been aligned",
+            )
+            for source, name in zip(sources, ("a", "b")):
+                values, counts = expected[name]
+                assert_floats_close(
+                    read_floats(path_with(source, ".aligned.grm.bin")), values, source
+                )
+                assert read_floats(path_with(source, ".aligned.grm.N.bin")) == counts
+                assert path_with(source, ".aligned.grm.id").read_text(
+                    encoding="utf-8"
+                ) == "F1\tI0\nF1\tI2\n"
+        for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
+            for name, binary_source, gzip_source in (
+                ("a", binary_a, gzip_a),
+                ("b", binary_b, gzip_b),
+            ):
+                binary_data = path_with(binary_source, suffix).read_bytes()
+                assert binary_data == path_with(gzip_source, suffix).read_bytes()
+                permuted_bytes.setdefault((name, suffix), {})[threads] = binary_data
+    for name, suffix in permuted_bytes:
+        assert permuted_bytes[(name, suffix)][1] == permuted_bytes[(name, suffix)][4]
+
+    errors = Path(work) / "errors"
+    missing_list = errors / "missing.txt"
+    expect_error(
+        gcta,
+        errors / "missing",
+        "align",
+        ["--mgrm-bin", missing_list, "--grm-align"],
+    )
+    console = (errors / "missing" / "align.console").read_text(encoding="utf-8")
+    assert f"cannot open the file [{missing_list}] to read." in console
+    assert "Reading the GRM from the" not in console
+    assert not list((errors / "missing").glob("*.aligned.grm.*"))
+
+    empty_list = errors / "empty.txt"
+    empty_list.write_text("", encoding="utf-8")
+    expect_error(
+        gcta,
+        errors / "empty",
+        "align",
+        ["--mgrm-bin", empty_list, "--grm-align"],
+    )
+    console = (errors / "empty" / "align.console").read_text(encoding="utf-8")
+    assert f"There are 0 GRM file names specified in [{empty_list}]." in console
+    assert f"no GRM file name is found in [{empty_list}]." in console
+    assert "Reading the GRM from the" not in console
+    assert not list((errors / "empty").glob("*.aligned.grm.*"))
+
+    disjoint = errors / "disjoint"
+    disjoint_a = disjoint / "a"
+    disjoint_b = disjoint / "b"
+    write_manual_grm(disjoint_a, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
+    write_manual_grm(disjoint_b, [2, 3], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
+    disjoint_list = disjoint / "grms.txt"
+    disjoint_list.write_text(f"{disjoint_a}\n{disjoint_b}\n", encoding="utf-8")
+    expect_error(
+        gcta,
+        disjoint,
+        "align",
+        ["--mgrm-bin", disjoint_list, "--grm-align"],
+    )
+    console = (disjoint / "align.console").read_text(encoding="utf-8")
+    assert "no individual is in common among the GRM files." in console
+    assert "Reading the GRM from the" not in console
+    assert not list(disjoint.glob("*.aligned.grm.*"))
+
+    duplicate = errors / "duplicate"
+    duplicate_source = duplicate / "a"
+    write_manual_grm(duplicate_source, [0, 0], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
+    duplicate_list = duplicate / "grms.txt"
+    duplicate_list.write_text(f"{duplicate_source}\n", encoding="utf-8")
+    expect_error(
+        gcta,
+        duplicate,
+        "align",
+        ["--mgrm-bin", duplicate_list, "--grm-align"],
+    )
+    console = (duplicate / "align.console").read_text(encoding="utf-8")
+    assert 'Duplicate individual ID found: "F1\tI0".' in console
+    assert "Reading the GRM from the" not in console
+    assert not list(duplicate.glob("*.aligned.grm.*"))
+
+    missing_grm = errors / "no-grm"
+    expect_error(gcta, missing_grm, "align", ["--grm-align"])
+    console = (missing_grm / "align.console").read_text(encoding="utf-8")
+    assert "no analysis has been launched by the option(s)." in console
+    assert "Reading the GRM from the" not in console
+    assert not list(missing_grm.glob("*.aligned.grm.*"))
+
+    precedence = Path(work) / "precedence"
+    source = precedence / "source"
+    write_manual_grm(source, [0, 1, 2], matrix_a, counts_a)
+    for threads in (1, 4):
+        pca = run_legacy(
+            gcta,
+            precedence / f"pca_{threads}",
+            "pca",
+            ["--grm", source, "--pca", 2, "--grm-align"],
+            threads,
+            "Eigenvalues of",
+        )
+        eigenvalues = [float(row[0]) for row in read_table(path_with(pca, ".eigenval"))]
+        assert len(eigenvalues) == 3
+        assert_close(sum(eigenvalues), 3.3, "PCA eigenvalue trace")
+        eigenvectors = read_table(path_with(pca, ".eigenvec"))
+        assert [row[:2] for row in eigenvectors] == [["F1", "I0"], ["F1", "I1"], ["F1", "I2"]]
+        for column in range(2, 4):
+            assert_close(
+                sum(float(row[column]) ** 2 for row in eigenvectors),
+                1.0,
+                "PCA eigenvector norm",
+            )
+        make = run_legacy(
+            gcta,
+            precedence / f"make_{threads}",
+            "make",
+            ["--grm", source, "--make-grm", "--grm-align"],
+            threads,
+            "GRM of 3 individuals has been saved",
+        )
+        for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
+            assert path_with(make, suffix).read_bytes() == path_with(source, suffix).read_bytes()
+    assert not list(precedence.glob("**/*.aligned.grm.*"))
 
 
 def scenario_make_bk(gcta, work):

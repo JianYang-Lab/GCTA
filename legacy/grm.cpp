@@ -12,7 +12,6 @@
 
 #include "gcta.h"
 
-#include "analysis/GRMAlignment.h"
 #include "analysis/GRMBuilder.h"
 #include "analysis/GRMManipulation.h"
 #include "analysis/GRMMerge.h"
@@ -211,34 +210,6 @@ void gcta::merge_grm(string merge_grm_file) {
     _grm = merged.matrix;
     _grm_N = merged.counts;
 }
-
-void gcta::align_grm(string m_grm_file) {
-    vector<string> grm_files, grm_id;
-    read_grm_filenames(m_grm_file, grm_files);
-
-    for (int f = 0; f < grm_files.size(); f++) {
-        read_grm(grm_files[f], grm_id, false, true);
-        update_id_map_kp(grm_id, _id_map, _keep);
-    }
-    _n = _keep.size();
-    if (_n == 0) LOGGER.e(0, "no individual is in common among the GRM files.");
-    else LOGGER << _n << " individuals are in common among the GRM files." << endl;
-
-    string _out_save = _out;
-    vector<GRMAlignment::Source> sources;
-    for (int f = 0; f < grm_files.size(); f++) {
-        LOGGER << "Reading the GRM from the " << f + 1 << "th file ..." << endl;
-        read_grm(grm_files[f], grm_id);
-        sources.push_back({grm_files[f], grm_id, DenseGRM::MatrixData{_grm, _grm_N}});
-    }
-    vector<DenseGRM::MatrixData> aligned = GRMAlignment::write(sources, _fid, _pid, _keep);
-    if (!aligned.empty()) {
-        _grm = aligned.back().matrix;
-        _grm_N = aligned.back().counts;
-    }
-    _out = _out_save;
-}
-
 
 void gcta::read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log) {
     ifstream merge_grm(merge_grm_file.c_str());
