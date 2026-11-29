@@ -14,6 +14,7 @@
 
 #include "analysis/LDPruning.h"
 #include "analysis/MLMAGenotype.h"
+#include "analysis/MLMAGrm.h"
 
 /////////////////
 // data functions
@@ -37,74 +38,16 @@ void gcta::make_grm_mkl(bool inbred)
 {
     check_autosome();
 
-    unsigned long i = 0, j = 0, k = 0, n = _keep.size(), m = _include.size();
+    unsigned long n = _keep.size(), m = _include.size();
     _geno_mkl = new float[n * m]; // alloc memory to X matrix
+    _grm_mkl = new float[n * n]; // alloc memory to A
+    _grm_N.resize(n, n);
 
     make_XMat_mkl(_geno_mkl);
     vector<double> sd_SNP;
     std_XMat_mkl(_geno_mkl, sd_SNP, false);
 
-    LOGGER << "\nCalculating the genetic relationship matrix (GRM) ... " << endl;
-
-    // count the number of missing genotypes
-    vector< vector<int> > miss_pos(n);
-    bool * X_bool = new bool[n * m];
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            k = i * m + j;
-            if (_geno_mkl[k] < 1e5) X_bool[k] = true;
-            else {
-                _geno_mkl[k] = 0.0;
-                miss_pos[i].push_back(j);
-                X_bool[k] = false;
-            }
-        }
-    }
-
-    // Calculate A_N matrix
-    _grm_N.resize(n, n);
-    #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j <= i; j++) {
-            int miss_j = 0;
-            for (k = 0; k < miss_pos[j].size(); k++) miss_j += (int) X_bool[i * m + miss_pos[j][k]];
-            _grm_N(i,j) = m - miss_pos[i].size() - miss_j;
-        }
-    }
-
-    // Calcuate WW'
-    _grm_mkl = new float[n * n]; // alloc memory to A
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n, n, m, 1.0, _geno_mkl, m, _geno_mkl, m, 0.0, _grm_mkl, n);
-
-    // Calculate A matrix
-    #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j <= i; j++) {
-            if (_grm_N(i,j) > 0.0) _grm_mkl[i * n + j] /= _grm_N(i,j);
-            else _grm_mkl[i * n + j] = 0.0;
-        }
-    }
-
-    if (inbred) {
-        #pragma omp parallel for private(j)
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) _grm_mkl[i * n + j] *= 0.5;
-        }
-    }
-
-    for (j = 0; j < m; j++) {
-        if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-        else sd_SNP[j] = 1.0 / sd_SNP[j];
-    }
-    #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            k = i * m + j;
-            if (_geno_mkl[k] < 1e5) _geno_mkl[k] *= sd_SNP[j];
-            else _geno_mkl[k] = 0.0;
-        }
-    }
-    delete[] X_bool;
+    MLMAGrm::assemble(_geno_mkl, _grm_mkl, _grm_N, sd_SNP, inbred, n, m);
 }
 
 //////////////
