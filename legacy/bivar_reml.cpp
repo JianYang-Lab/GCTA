@@ -200,10 +200,7 @@ void gcta::fit_bivar_reml(string grm_file, string phen_file, string qcovar_file,
     eigenMatrix qE_float;
     LOGGER << "Constructing the covariances" << endl;
     construct_X(_keep.size(), uni_id_map, qcovar_flag, qcovar_num, qcovar_ID, qcovar, covar_flag, covar_num, covar_ID, covar, E_float, qE_float);
-    eigenMatrix X(_X);
-    _X = eigenMatrix::Zero(_n, _X_c * 2);
-    for (i = 0; i < n1; i++) (_X.block(0, 0, n1, _X_c)).row(i) = X.row(nms1[i]);
-    for (i = 0; i < n2; i++) (_X.block(n1, _X_c, n2, _X_c)).row(i) = X.row(nms2[i]);
+    _X = BivariateREML::stackDesign(_X, nms1, nms2, n1, n2);
     _X_c *= 2;
 
     // names of variance component

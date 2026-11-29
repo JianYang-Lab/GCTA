@@ -286,6 +286,21 @@ void BivariateREML::fillResidualComponents(const std::vector<int> &nms1,
 }
 
 template<typename Scalar>
+BivariateREML::Matrix<Scalar> BivariateREML::stackDesign(
+    const Matrix<Scalar> &design, const std::vector<int> &nms1,
+    const std::vector<int> &nms2, int n1, int n2) {
+    const int columns = static_cast<int>(design.cols());
+    Matrix<Scalar> stacked = Matrix<Scalar>::Zero(n1 + n2, 2 * columns);
+    for(int i = 0; i < n1; i++) {
+        stacked.row(i).head(columns) = design.row(nms1[i]);
+    }
+    for(int i = 0; i < n2; i++) {
+        stacked.row(n1 + i).tail(columns) = design.row(nms2[i]);
+    }
+    return stacked;
+}
+
+template<typename Scalar>
 void BivariateREML::updateFixedCorrelationComponents(
         const Vector<Scalar> &previousVariance,
         const CorrelationLayout &reducedLayout,
@@ -357,6 +372,13 @@ template void BivariateREML::fillResidualComponents<float>(
 template void BivariateREML::fillResidualComponents<double>(
     const std::vector<int> &, const std::vector<int> &, int, int, bool,
     Components<double> &, int);
+
+template BivariateREML::Matrix<float> BivariateREML::stackDesign<float>(
+    const Matrix<float> &, const std::vector<int> &, const std::vector<int> &,
+    int, int);
+template BivariateREML::Matrix<double> BivariateREML::stackDesign<double>(
+    const Matrix<double> &, const std::vector<int> &, const std::vector<int> &,
+    int, int);
 
 template void BivariateREML::updateFixedCorrelationComponents<float>(
     const Vector<float> &, const CorrelationLayout &, const CorrelationLayout &,

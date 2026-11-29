@@ -794,6 +794,41 @@ bool testResidualComponents(double tolerance) {
               "ignoreCe created entries in the residual covariance component");
 }
 
+// The 4x3 design is asymmetric and every stacked row copies one design row
+// into one half of the output, so a transposed, interleaved or zero-filled
+// layout lands on a different value.
+template<typename Scalar>
+bool testStackDesign() {
+    Matrix<Scalar> design(4, 3);
+    design << 1, 2, 3,
+              4, 5, 6,
+              7, 8, 9,
+              10, 11, 12;
+    const std::vector<int> nms1{0, 2, 3};
+    const std::vector<int> nms2{1, 3};
+    const int n1 = 3;
+    const int n2 = 2;
+
+    const Dense expected = (Dense(5, 6) <<
+        1.0, 2.0, 3.0, 0.0, 0.0, 0.0,
+        7.0, 8.0, 9.0, 0.0, 0.0, 0.0,
+        10.0, 11.0, 12.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 4.0, 5.0, 6.0,
+        0.0, 0.0, 0.0, 10.0, 11.0, 12.0).finished();
+    const Dense expectedDesign = (Dense(4, 3) <<
+        1.0, 2.0, 3.0,
+        4.0, 5.0, 6.0,
+        7.0, 8.0, 9.0,
+        10.0, 11.0, 12.0).finished();
+
+    const Matrix<Scalar> stacked =
+        BivariateREML::stackDesign(design, nms1, nms2, n1, n2);
+
+    return checkMatrix(stacked, expected, 0.0, "stacked design differs") &&
+        checkMatrix(design, expectedDesign, 0.0,
+                    "stacked design mutated its input");
+}
+
 template<typename Scalar>
 bool testGeneticComponentLayouts(double tolerance) {
     return testGeneticComponentsKeepMap<Scalar>(tolerance) &&
@@ -1317,6 +1352,7 @@ bool runAll(double tolerance) {
         testSparseOrderingAndSymmetry<Scalar>(tolerance) &&
         testGeneticComponentLayouts<Scalar>(tolerance) &&
         testResidualComponents<Scalar>(tolerance) &&
+        testStackDesign<Scalar>() &&
         runConstrainTests<Scalar>(tolerance) &&
         runCalculateTests<Scalar>(tolerance) &&
         testUpdateFixedCorrelation<Scalar>(tolerance) &&

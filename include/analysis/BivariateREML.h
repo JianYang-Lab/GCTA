@@ -55,6 +55,17 @@ namespace BivariateREML {
                                 int n1, int n2, bool ignoreCe,
                                 Components<Scalar> &components, int pos);
 
+    // Stacks the fixed-effect design of the two traits: the first n1 rows hold
+    // design rows nms1 in the left half, the next n2 rows hold design rows nms2
+    // in the right half, and every other entry is zero. The output is
+    // Zero(n1 + n2, 2 * design.cols()); n1 and n2 are used as given rather than
+    // derived from the selection sizes, preserving the legacy record layout.
+    template<typename Scalar>
+    Matrix<Scalar> stackDesign(const Matrix<Scalar> &design,
+                               const std::vector<int> &nms1,
+                               const std::vector<int> &nms2,
+                               int n1, int n2);
+
     // Bends each 2x2 variance-covariance matrix whose smallest eigenvalue is
     // non-positive. The legacy note is emitted once per instantiation.
     template<typename Scalar>
@@ -108,6 +119,13 @@ namespace BivariateREML {
     extern template void fillResidualComponents<double>(
         const std::vector<int> &, const std::vector<int> &, int, int, bool,
         Components<double> &, int);
+
+    extern template Matrix<float> stackDesign<float>(
+        const Matrix<float> &, const std::vector<int> &,
+        const std::vector<int> &, int, int);
+    extern template Matrix<double> stackDesign<double>(
+        const Matrix<double> &, const std::vector<int> &,
+        const std::vector<int> &, int, int);
 
     extern template bool invertV<float>(const Components<float> &,
         const std::vector<int> &, int, const Vector<float> &,
