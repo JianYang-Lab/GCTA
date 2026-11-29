@@ -27,6 +27,9 @@ template<typename Scalar>
 using Sparse = REMLInformation::Sparse<Scalar>;
 
 template<typename Scalar>
+using Components = REMLInformation::Components<Scalar>;
+
+template<typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
     const int rowCount = static_cast<int>(rows.size());
     const int columnCount = rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
@@ -121,9 +124,9 @@ Matrix<Scalar> makeProjection() {
 }
 
 template<typename Scalar>
-std::vector<Sparse<Scalar>> makeSparseComponents(
+Components<Scalar> makeSparseComponents(
         const std::vector<Matrix<Scalar>> &components) {
-    std::vector<Sparse<Scalar>> sparse;
+    Components<Scalar> sparse;
     sparse.reserve(components.size());
     for(const Matrix<Scalar> &component : components) {
         Sparse<Scalar> matrix(component.sparseView());
@@ -187,7 +190,7 @@ bool testDenseTrace(double tolerance) {
 template<typename Scalar>
 bool testSparseTrace(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
-    const std::vector<Sparse<Scalar>> sparseComponents =
+    const Components<Scalar> sparseComponents =
         makeSparseComponents(components);
     const Matrix<Scalar> projection = makeProjection<Scalar>();
 
@@ -290,7 +293,7 @@ bool testDenseFisher(double tolerance) {
 template<typename Scalar>
 bool testSparseFisher(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
-    const std::vector<Sparse<Scalar>> sparseComponents =
+    const Components<Scalar> sparseComponents =
         makeSparseComponents(components);
     const Matrix<Scalar> projection = makeProjection<Scalar>();
     const std::vector<int> ordered{2, 0, 3};
@@ -325,7 +328,7 @@ bool testSparseFisher(double tolerance) {
 template<typename Scalar>
 bool testIntegratedInversion(double tolerance, bool sparse) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
-    const std::vector<Sparse<Scalar>> sparseComponents =
+    const Components<Scalar> sparseComponents =
         makeSparseComponents(components);
     const Matrix<Scalar> projection = makeProjection<Scalar>();
     const std::vector<int> ordered{2, 0, 3};

@@ -1,6 +1,8 @@
 #ifndef REML_INFORMATION_H
 #define REML_INFORMATION_H
 
+#include "infra/SparseComponents.h"
+
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>
 
@@ -13,6 +15,8 @@ namespace REMLInformation {
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
     template<typename Scalar>
     using Sparse = Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>;
+    template<typename Scalar>
+    using Components = SparseComponentVector<Scalar>;
 
     template<typename Scalar>
     bool invert(Matrix<Scalar> &matrix, int method);
@@ -25,7 +29,7 @@ namespace REMLInformation {
 
     template<typename Scalar>
     void traceProducts(const Matrix<Scalar> &projection,
-                       const std::vector<Sparse<Scalar>> &components,
+                       const Components<Scalar> &components,
                        const std::vector<int> &componentIndices,
                        Vector<Scalar> &traces);
 
@@ -37,7 +41,7 @@ namespace REMLInformation {
 
     template<typename Scalar>
     void fisherInformation(const Matrix<Scalar> &projection,
-                           const std::vector<Sparse<Scalar>> &components,
+                           const Components<Scalar> &components,
                            const std::vector<int> &componentIndices,
                            Matrix<Scalar> &information);
 
@@ -50,9 +54,9 @@ namespace REMLInformation {
         const std::vector<Matrix<double>> &, const std::vector<int> &, Vector<double> &);
 
     extern template void traceProducts<float>(const Matrix<float> &,
-        const std::vector<Sparse<float>> &, const std::vector<int> &, Vector<float> &);
+        const Components<float> &, const std::vector<int> &, Vector<float> &);
     extern template void traceProducts<double>(const Matrix<double> &,
-        const std::vector<Sparse<double>> &, const std::vector<int> &, Vector<double> &);
+        const Components<double> &, const std::vector<int> &, Vector<double> &);
 
     extern template void fisherInformation<float>(const Matrix<float> &,
         const std::vector<Matrix<float>> &, const std::vector<int> &, Matrix<float> &);
@@ -60,9 +64,9 @@ namespace REMLInformation {
         const std::vector<Matrix<double>> &, const std::vector<int> &, Matrix<double> &);
 
     extern template void fisherInformation<float>(const Matrix<float> &,
-        const std::vector<Sparse<float>> &, const std::vector<int> &, Matrix<float> &);
+        const Components<float> &, const std::vector<int> &, Matrix<float> &);
     extern template void fisherInformation<double>(const Matrix<double> &,
-        const std::vector<Sparse<double>> &, const std::vector<int> &, Matrix<double> &);
+        const Components<double> &, const std::vector<int> &, Matrix<double> &);
 }
 
 #endif

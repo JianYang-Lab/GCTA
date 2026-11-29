@@ -120,7 +120,7 @@ void REMLUpdates::expectationMaximization(const Matrix<Scalar> &projection,
 template<typename Scalar>
 void REMLUpdates::expectationMaximization(const Matrix<Scalar> &projection,
                                           const Vector<Scalar> &phenotype,
-                                          const std::vector<Sparse<Scalar>> &components,
+                                          const Components<Scalar> &components,
                                           const std::vector<int> &componentIndices,
                                           const Vector<Scalar> &previousVariance,
                                           int sampleCount,
@@ -148,7 +148,7 @@ bool REMLUpdates::averageInformation(const Matrix<Scalar> &projection,
 template<typename Scalar>
 bool REMLUpdates::averageInformation(const Matrix<Scalar> &projection,
                                      const Vector<Scalar> &phenotype,
-                                     const std::vector<Sparse<Scalar>> &components,
+                                     const Components<Scalar> &components,
                                      const std::vector<int> &componentIndices,
                                      const Vector<Scalar> &previousVariance,
                                      double dlogL,
@@ -175,7 +175,7 @@ void REMLUpdates::fisherScoring(const Matrix<Scalar> &projection,
 template<typename Scalar>
 void REMLUpdates::fisherScoring(const Matrix<Scalar> &projection,
                                 const Vector<Scalar> &phenotype,
-                                const std::vector<Sparse<Scalar>> &components,
+                                const Components<Scalar> &components,
                                 const std::vector<int> &componentIndices,
                                 const Matrix<Scalar> &inverseInformation,
                                 Vector<Scalar> &Py,
@@ -192,10 +192,10 @@ template void REMLUpdates::expectationMaximization<double>(const Matrix<double> 
     const Vector<double> &, int, Vector<double> &, Vector<double> &);
 
 template void REMLUpdates::expectationMaximization<float>(const Matrix<float> &,
-    const Vector<float> &, const std::vector<Sparse<float>> &, const std::vector<int> &,
+    const Vector<float> &, const Components<float> &, const std::vector<int> &,
     const Vector<float> &, int, Vector<float> &, Vector<float> &);
 template void REMLUpdates::expectationMaximization<double>(const Matrix<double> &,
-    const Vector<double> &, const std::vector<Sparse<double>> &, const std::vector<int> &,
+    const Vector<double> &, const Components<double> &, const std::vector<int> &,
     const Vector<double> &, int, Vector<double> &, Vector<double> &);
 
 template bool REMLUpdates::averageInformation<float>(const Matrix<float> &,
@@ -206,10 +206,10 @@ template bool REMLUpdates::averageInformation<double>(const Matrix<double> &,
     const Vector<double> &, double, int, Matrix<double> &, Vector<double> &, Vector<double> &);
 
 template bool REMLUpdates::averageInformation<float>(const Matrix<float> &,
-    const Vector<float> &, const std::vector<Sparse<float>> &, const std::vector<int> &,
+    const Vector<float> &, const Components<float> &, const std::vector<int> &,
     const Vector<float> &, double, int, Matrix<float> &, Vector<float> &, Vector<float> &);
 template bool REMLUpdates::averageInformation<double>(const Matrix<double> &,
-    const Vector<double> &, const std::vector<Sparse<double>> &, const std::vector<int> &,
+    const Vector<double> &, const Components<double> &, const std::vector<int> &,
     const Vector<double> &, double, int, Matrix<double> &, Vector<double> &, Vector<double> &);
 
 template void REMLUpdates::fisherScoring<float>(const Matrix<float> &,
@@ -220,8 +220,8 @@ template void REMLUpdates::fisherScoring<double>(const Matrix<double> &,
     const Matrix<double> &, Vector<double> &, Vector<double> &);
 
 template void REMLUpdates::fisherScoring<float>(const Matrix<float> &,
-    const Vector<float> &, const std::vector<Sparse<float>> &, const std::vector<int> &,
+    const Vector<float> &, const Components<float> &, const std::vector<int> &,
     const Matrix<float> &, Vector<float> &, Vector<float> &);
 template void REMLUpdates::fisherScoring<double>(const Matrix<double> &,
-    const Vector<double> &, const std::vector<Sparse<double>> &, const std::vector<int> &,
+    const Vector<double> &, const Components<double> &, const std::vector<int> &,
     const Matrix<double> &, Vector<double> &, Vector<double> &);

@@ -26,6 +26,9 @@ using Vector = BivariateREML::Vector<Scalar>;
 template<typename Scalar>
 using Sparse = BivariateREML::Sparse<Scalar>;
 
+template<typename Scalar>
+using Components = BivariateREML::Components<Scalar>;
+
 using Dense = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic>;
 
 template<typename Scalar>
@@ -59,7 +62,7 @@ Dense denseComponent(const Sparse<Scalar> &component) {
 // Independent dense V from the selected sparse components, without Eigen's
 // sparse matrix product and without the module under test.
 template<typename Scalar>
-Dense formV(const std::vector<Sparse<Scalar>> &components,
+Dense formV(const Components<Scalar> &components,
             const std::vector<int> &componentIndices,
             const Vector<Scalar> &variance) {
     const int sampleCount = components.empty() ? 0 : components[0].rows();
@@ -164,8 +167,8 @@ bool checkClose(double actual, double expected, double tolerance, const char *me
 // trait variances at 10..15; 3,16,17 are decoys. No index is shared between the
 // two layouts, so using one for the other lands on a different component.
 template<typename Scalar>
-std::vector<Sparse<Scalar>> fixedCorrelationComponents() {
-    std::vector<Sparse<Scalar>> components;
+Components<Scalar> fixedCorrelationComponents() {
+    Components<Scalar> components;
     for(int k = 0; k < 18; k++) {
         const double diagonal = 1.0 + 0.25 * k;
         const double side = 0.125 * (k + 1);
@@ -194,7 +197,7 @@ std::vector<Dense> fixedCorrelationOracle(
         const BivariateREML::CorrelationLayout &reducedLayout,
         const BivariateREML::CorrelationLayout &originalLayout,
         const std::vector<double> &fixedCorrelationValues,
-        const std::vector<Sparse<Scalar>> &originalComponents) {
+        const Components<Scalar> &originalComponents) {
     std::vector<Dense> expected;
     for(const Sparse<Scalar> &component : originalComponents) {
         expected.push_back(denseComponent(component));
@@ -220,7 +223,7 @@ std::vector<Dense> fixedCorrelationOracle(
 }
 
 template<typename Scalar>
-bool checkFixedCorrelationComponents(const std::vector<Sparse<Scalar>> &actual,
+bool checkFixedCorrelationComponents(const Components<Scalar> &actual,
                                      const std::vector<Dense> &expected,
                                      const std::vector<int> &written,
                                      double tolerance, const std::string &label) {
@@ -257,7 +260,7 @@ bool checkFixedCorrelationComponents(const std::vector<Sparse<Scalar>> &actual,
 
 template<typename Scalar>
 bool testUpdateFixedCorrelation(double tolerance) {
-    const std::vector<Sparse<Scalar>> components = fixedCorrelationComponents<Scalar>();
+    const Components<Scalar> components = fixedCorrelationComponents<Scalar>();
     const Vector<Scalar> variance = fixedCorrelationVariance<Scalar>(0.5, 0.25);
     const BivariateREML::CorrelationLayout originalLayout{
         {0, 4, 7}, {1, 5, 8}, {2, 6, 9}};
@@ -265,7 +268,7 @@ bool testUpdateFixedCorrelation(double tolerance) {
         {10, 11, 12}, {13, 14, 15}, {}};
     const std::vector<double> fixedValues{0.75, -0.5, 0.25};
 
-    std::vector<Sparse<Scalar>> updated = components;
+    Components<Scalar> updated = components;
     updated[16] = makeSparse<Scalar>({{9.5, -1.25, 0.0},
                                       {-1.25, 8.5, 0.75},
                                       {0.0, 0.75, 7.5}});
@@ -288,7 +291,7 @@ bool testUpdateFixedCorrelation(double tolerance) {
 // must reproduce the oracle; accumulating on the earlier result must not.
 template<typename Scalar>
 bool testUpdateFixedCorrelationRebuild(double tolerance) {
-    const std::vector<Sparse<Scalar>> components = fixedCorrelationComponents<Scalar>();
+    const Components<Scalar> components = fixedCorrelationComponents<Scalar>();
     const BivariateREML::CorrelationLayout originalLayout{
         {0, 4, 7}, {1, 5, 8}, {2, 6, 9}};
     const BivariateREML::CorrelationLayout reducedLayout{
@@ -320,7 +323,7 @@ bool testUpdateFixedCorrelationRebuild(double tolerance) {
         return false;
     }
 
-    std::vector<Sparse<Scalar>> updated = components;
+    Components<Scalar> updated = components;
     const std::vector<int> written{0, 1, 4, 5, 7, 8};
     BivariateREML::updateFixedCorrelationComponents(
         firstVariance, reducedLayout, originalLayout, fixedValues, components,
@@ -342,7 +345,7 @@ bool testUpdateFixedCorrelationRebuild(double tolerance) {
 template<typename Scalar>
 bool testSpdNonContiguous(double tolerance) {
     const int sampleCount = 4;
-    const std::vector<Sparse<Scalar>> components{
+    const Components<Scalar> components{
         makeSparse<Scalar>({{4.0, 1.0, 0.0, 0.0},
                             {1.0, 2.0, 0.0, 0.0},
                             {0.0, 0.0, 3.0, 0.5},
@@ -402,7 +405,7 @@ bool testSpdNonContiguous(double tolerance) {
 template<typename Scalar>
 bool testCholeskyFallback(double tolerance) {
     const int sampleCount = 3;
-    const std::vector<Sparse<Scalar>> components{
+    const Components<Scalar> components{
         makeSparse<Scalar>({{1.0, 2.0, 0.0},
                             {2.0, 1.0, 0.0},
                             {0.0, 0.0, 3.0}})};
@@ -436,7 +439,7 @@ bool testCholeskyFallback(double tolerance) {
 template<typename Scalar>
 bool testLuEntryPoint(double tolerance) {
     const int sampleCount = 4;
-    const std::vector<Sparse<Scalar>> choleskyComponents{
+    const Components<Scalar> choleskyComponents{
         makeSparse<Scalar>({{3.0, 0.5, 0.0, 0.0},
                             {0.5, 2.0, 0.0, 0.0},
                             {0.0, 0.0, 4.0, 1.0},
@@ -453,7 +456,7 @@ bool testLuEntryPoint(double tolerance) {
               "preliminary Cholesky inversion failed")) return false;
     if(!check(choleskyMethod == 0, "preliminary inversion did not stay on Cholesky")) return false;
 
-    const std::vector<Sparse<Scalar>> components{
+    const Components<Scalar> components{
         makeSparse<Scalar>({{4.0, 1.0, 0.0, 0.0},
                             {1.0, 4.0, 0.0, 0.0},
                             {0.0, 0.0, 2.0, 1.0},
@@ -488,7 +491,7 @@ bool testLuEntryPoint(double tolerance) {
 template<typename Scalar>
 bool testSparseOrderingAndSymmetry(double tolerance) {
     const int sampleCount = 4;
-    const std::vector<Sparse<Scalar>> components{
+    const Components<Scalar> components{
         makeSparse<Scalar>({{2.0, 0.25, 0.0, 0.75},
                             {0.25, 1.5, 0.0, 0.0},
                             {0.0, 0.0, 2.0, 0.25},
@@ -516,7 +519,7 @@ bool testSparseOrderingAndSymmetry(double tolerance) {
     // formV walks componentIndices in order; recompute with the component
     // vector order reversed into {component1, component0} and confirm the same
     // dense V, so the selected order and variances are paired correctly.
-    const std::vector<Sparse<Scalar>> reversedComponents{components[1], components[0]};
+    const Components<Scalar> reversedComponents{components[1], components[0]};
     Vector<Scalar> reversedVariance(2);
     reversedVariance << static_cast<Scalar>(0.75), static_cast<Scalar>(0.5);
     const Dense reversed = formV(reversedComponents, {0, 1}, reversedVariance);

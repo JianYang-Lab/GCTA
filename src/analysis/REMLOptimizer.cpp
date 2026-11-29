@@ -29,9 +29,9 @@ enum class ModelKind { Univariate, Bivariate, WithinFamily };
 // Legacy calcu_Hi: compute the Fisher information and invert it in place. The
 // live flag is never cleared, and a failed inversion only warns when the
 // caller asked to force convergence.
-template<typename Scalar, typename Components>
+template<typename Scalar, typename ComponentVector>
 void updateInformation(const REMLOptimizer::Matrix<Scalar> &projection,
-                       const std::vector<Components> &components,
+                       const ComponentVector &components,
                        const std::vector<int> &componentIndices,
                        const REMLOptimizer::UnivariateOptions &options,
                        REMLOptimizer::Matrix<Scalar> &information,

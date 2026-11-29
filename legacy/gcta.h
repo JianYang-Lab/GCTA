@@ -22,6 +22,7 @@
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 #include "infra/Matrix.hpp"
+#include "infra/SparseComponents.h"
 #include "infra/io/zfstream.h"
 
 #include "StatFunc.h"
@@ -40,13 +41,6 @@
 #include <iomanip>
 #include <map>
 
-#ifdef SINGLE_PRECISION
-typedef Eigen::SparseMatrix<float, Eigen::ColMajor, long long> eigenSparseMat;
-#else
-typedef Eigen::SparseMatrix<double, Eigen::ColMajor, long long> eigenSparseMat;
-#endif
-//To avoid potential alignment problem. 
-EIGEN_DEFINE_STL_VECTOR_SPECIALIZATION(eigenSparseMat);
 using namespace Eigen;
 using namespace std;
 
@@ -470,8 +464,8 @@ private:
     double _ncase2;
     vector< vector<int> > _bivar_pos;
     vector< vector<int> > _bivar_pos_prev;
-    vector< eigenSparseMat > _Asp;
-    vector< eigenSparseMat > _Asp_prev;
+    eigenSparseMatVector _Asp;
+    eigenSparseMatVector _Asp_prev;
     vector<eigenMatrix> _A_prev;
     vector<double> _fixed_rg_val;
 

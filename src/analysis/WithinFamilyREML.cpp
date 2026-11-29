@@ -13,7 +13,7 @@
 
 template<typename Scalar>
 void WithinFamilyREML::sparsify(const std::vector<Matrix<Scalar>> &dense,
-                                std::vector<Sparse<Scalar>> &sparse,
+                                Components<Scalar> &sparse,
                                 const std::vector<int> &componentIndices, int sampleCount) {
     LOGGER << "Accelarating for family based GRM ..." << std::endl;
     sparse.resize(componentIndices.size());
@@ -27,7 +27,7 @@ void WithinFamilyREML::sparsify(const std::vector<Matrix<Scalar>> &dense,
 
 template<typename Scalar>
 bool WithinFamilyREML::invert(const std::vector<int> &componentIndices,
-                              const std::vector<Sparse<Scalar>> &components, int sampleCount,
+                              const Components<Scalar> &components, int sampleCount,
                               const Vector<Scalar> &variance, Matrix<Scalar> &inverse, double &logdet) {
     if(componentIndices.size() == 1) {
         inverse = Matrix<Scalar>::Zero(sampleCount, sampleCount);
@@ -51,10 +51,10 @@ bool WithinFamilyREML::invert(const std::vector<int> &componentIndices,
 }
 
 template void WithinFamilyREML::sparsify<float>(const std::vector<Matrix<float>> &,
-    std::vector<Sparse<float>> &, const std::vector<int> &, int);
+    Components<float> &, const std::vector<int> &, int);
 template void WithinFamilyREML::sparsify<double>(const std::vector<Matrix<double>> &,
-    std::vector<Sparse<double>> &, const std::vector<int> &, int);
+    Components<double> &, const std::vector<int> &, int);
 template bool WithinFamilyREML::invert<float>(const std::vector<int> &,
-    const std::vector<Sparse<float>> &, int, const Vector<float> &, Matrix<float> &, double &);
+    const Components<float> &, int, const Vector<float> &, Matrix<float> &, double &);
 template bool WithinFamilyREML::invert<double>(const std::vector<int> &,
-    const std::vector<Sparse<double>> &, int, const Vector<double> &, Matrix<double> &, double &);
+    const Components<double> &, int, const Vector<double> &, Matrix<double> &, double &);

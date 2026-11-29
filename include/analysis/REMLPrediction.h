@@ -1,6 +1,8 @@
 #ifndef REML_PREDICTION_H
 #define REML_PREDICTION_H
 
+#include "infra/SparseComponents.h"
+
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 
@@ -13,6 +15,8 @@ namespace REMLPrediction {
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
     template<typename Scalar>
     using Sparse = Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>;
+    template<typename Scalar>
+    using Components = SparseComponentVector<Scalar>;
 
     // BLUP of each selected random effect: column i is
     // (component[componentIndices[i]] * py) * variance[i].
@@ -23,7 +27,7 @@ namespace REMLPrediction {
                                  const Vector<Scalar> &variance);
 
     template<typename Scalar>
-    Matrix<Scalar> randomEffects(const std::vector<Sparse<Scalar>> &components,
+    Matrix<Scalar> randomEffects(const Components<Scalar> &components,
                                  const std::vector<int> &componentIndices,
                                  const Vector<Scalar> &py,
                                  const Vector<Scalar> &variance);
@@ -63,10 +67,10 @@ namespace REMLPrediction {
         const Vector<double> &, const Vector<double> &);
 
     extern template Matrix<float> randomEffects<float>(
-        const std::vector<Sparse<float>> &, const std::vector<int> &,
+        const Components<float> &, const std::vector<int> &,
         const Vector<float> &, const Vector<float> &);
     extern template Matrix<double> randomEffects<double>(
-        const std::vector<Sparse<double>> &, const std::vector<int> &,
+        const Components<double> &, const std::vector<int> &,
         const Vector<double> &, const Vector<double> &);
 
     extern template Vector<float> fixedEffects<float>(

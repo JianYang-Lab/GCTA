@@ -617,6 +617,9 @@ bool testConvergedEmDriver() {
 template<typename Scalar>
 using Sparse = BivariateREML::Sparse<Scalar>;
 
+template<typename Scalar>
+using Components = BivariateREML::Components<Scalar>;
+
 // A two-trait fixture with two individuals per trait. Component 6 is an unused
 // decoy; the bivariate model selects components 0..5 through componentIndices.
 struct BivariateFixture {
@@ -725,9 +728,9 @@ Sparse<Scalar> makeSparseComponent(const Eigen::MatrixXd &dense) {
 }
 
 template<typename Scalar>
-std::vector<Sparse<Scalar>> makeSparseComponents(
+Components<Scalar> makeSparseComponents(
     const std::vector<Eigen::MatrixXd> &components) {
-    std::vector<Sparse<Scalar>> result(components.size());
+    Components<Scalar> result(components.size());
     for(size_t i = 0; i < components.size(); i++) {
         result[i] = makeSparseComponent<Scalar>(components[i]);
     }
@@ -746,7 +749,7 @@ Eigen::MatrixXd denseSparseComponent(const Sparse<Scalar> &sparse) {
 }
 
 template<typename Scalar>
-bool expectSparseClose(const std::vector<Sparse<Scalar>> &actual,
+bool expectSparseClose(const Components<Scalar> &actual,
                        const std::vector<Eigen::MatrixXd> &expected,
                        double tolerance, const char *label) {
     if(actual.size() != expected.size()) {
@@ -1017,7 +1020,7 @@ bool testBivariateFixedVarianceDriver() {
         fixture.phenotype, initial);
     const double tolerance = driverTolerance<Scalar>();
 
-    std::vector<Sparse<Scalar>> components =
+    Components<Scalar> components =
         makeSparseComponents<Scalar>(fixture.components);
     const REMLOptimizer::Matrix<Scalar> covariates =
         fixture.covariates.template cast<Scalar>();
@@ -1026,7 +1029,7 @@ bool testBivariateFixedVarianceDriver() {
     REMLOptimizer::Vector<Scalar> variance = castVector<Scalar>(initial);
     const REMLOptimizer::Vector<Scalar> initialVariance = variance;
     const std::vector<double> fixedValues;
-    std::vector<Sparse<Scalar>> originalComponents;
+    Components<Scalar> originalComponents;
     BivariateREML::CorrelationLayout layout = fixture.layout;
     int vInverseMethod = 0;
     const REMLOptimizer::BivariateInput<Scalar> input{
@@ -1103,9 +1106,9 @@ bool testBivariateFixedCorrelationDriver() {
         secondUpdated, fixture.reducedIndices, fixture.covariates,
         fixture.phenotype, secondInitial);
 
-    std::vector<Sparse<Scalar>> components =
+    Components<Scalar> components =
         makeSparseComponents<Scalar>(fixture.components);
-    const std::vector<Sparse<Scalar>> originalComponents = components;
+    const Components<Scalar> originalComponents = components;
     const REMLOptimizer::Matrix<Scalar> covariates =
         fixture.covariates.template cast<Scalar>();
     const REMLOptimizer::Vector<Scalar> phenotype =
@@ -1242,7 +1245,7 @@ bool testBivariateNoConstraintKeepsCorrelation() {
         return false;
     }
 
-    std::vector<Sparse<Scalar>> components =
+    Components<Scalar> components =
         makeSparseComponents<Scalar>(fixture.components);
     const REMLOptimizer::Matrix<Scalar> covariates =
         fixture.covariates.template cast<Scalar>();
@@ -1251,7 +1254,7 @@ bool testBivariateNoConstraintKeepsCorrelation() {
     REMLOptimizer::Vector<Scalar> variance = castVector<Scalar>(initial);
     BivariateREML::CorrelationLayout layout = fixture.layout;
     const std::vector<double> fixedValues;
-    std::vector<Sparse<Scalar>> originalComponents;
+    Components<Scalar> originalComponents;
     int vInverseMethod = 0;
     const REMLOptimizer::BivariateInput<Scalar> input{
         components, fixture.indices, layout, covariates, phenotype,
@@ -1342,7 +1345,7 @@ bool testWithinFamilyFixedVarianceDriver() {
         fixture.phenotype, initial);
     const double tolerance = driverTolerance<Scalar>();
 
-    std::vector<Sparse<Scalar>> components =
+    Components<Scalar> components =
         makeSparseComponents<Scalar>(fixture.components);
     const REMLOptimizer::Matrix<Scalar> covariates =
         fixture.covariates.template cast<Scalar>();

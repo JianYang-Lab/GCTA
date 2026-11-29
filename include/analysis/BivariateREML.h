@@ -1,6 +1,8 @@
 #ifndef BIVARIATE_REML_H
 #define BIVARIATE_REML_H
 
+#include "infra/SparseComponents.h"
+
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 
@@ -14,6 +16,8 @@ namespace BivariateREML {
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
     template<typename Scalar>
     using Sparse = Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>;
+    template<typename Scalar>
+    using Components = SparseComponentVector<Scalar>;
 
     // Variance-component positions for one genetic or residual covariance:
     // trait1[k] and trait2[k] are the two variances, covariance[k] their
@@ -54,30 +58,30 @@ namespace BivariateREML {
         const CorrelationLayout &reducedLayout,
         const CorrelationLayout &originalLayout,
         const std::vector<double> &fixedCorrelationValues,
-        const std::vector<Sparse<Scalar>> &originalComponents,
-        std::vector<Sparse<Scalar>> &updatedComponents);
+        const Components<Scalar> &originalComponents,
+        Components<Scalar> &updatedComponents);
 
     template<typename Scalar>
-    bool invertV(const std::vector<Sparse<Scalar>> &sparseComponents,
+    bool invertV(const Components<Scalar> &sparseComponents,
                  const std::vector<int> &componentIndices, int sampleCount,
                  const Vector<Scalar> &previousVariance,
                  Matrix<Scalar> &inverse, double &logdet, int &method);
 
-    extern template bool invertV<float>(const std::vector<Sparse<float>> &,
+    extern template bool invertV<float>(const Components<float> &,
         const std::vector<int> &, int, const Vector<float> &,
         Matrix<float> &, double &, int &);
-    extern template bool invertV<double>(const std::vector<Sparse<double>> &,
+    extern template bool invertV<double>(const Components<double> &,
         const std::vector<int> &, int, const Vector<double> &,
         Matrix<double> &, double &, int &);
 
     extern template void updateFixedCorrelationComponents<float>(
         const Vector<float> &, const CorrelationLayout &,
         const CorrelationLayout &, const std::vector<double> &,
-        const std::vector<Sparse<float>> &, std::vector<Sparse<float>> &);
+        const Components<float> &, Components<float> &);
     extern template void updateFixedCorrelationComponents<double>(
         const Vector<double> &, const CorrelationLayout &,
         const CorrelationLayout &, const std::vector<double> &,
-        const std::vector<Sparse<double>> &, std::vector<Sparse<double>> &);
+        const Components<double> &, Components<double> &);
 
     extern template void constrainCorrelation<float>(Vector<float> &,
         const CorrelationLayout &, bool, double);

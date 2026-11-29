@@ -66,7 +66,7 @@ namespace REMLOptimizer {
     // removed. vInverseMethod is the live _V_inv_mtd state.
     template<typename Scalar>
     struct BivariateInput {
-        std::vector<BivariateREML::Sparse<Scalar>> &components;
+        BivariateREML::Components<Scalar> &components;
         const std::vector<int> &componentIndices;
         const BivariateREML::CorrelationLayout &layout;
         const Matrix<Scalar> &covariates;
@@ -80,7 +80,7 @@ namespace REMLOptimizer {
         bool fixedCorrelation;
         const BivariateREML::CorrelationLayout &originalLayout;
         const std::vector<double> &fixedCorrelationValues;
-        const std::vector<BivariateREML::Sparse<Scalar>> &originalComponents;
+        const BivariateREML::Components<Scalar> &originalComponents;
         int &vInverseMethod;
     };
 
@@ -88,7 +88,7 @@ namespace REMLOptimizer {
     // the legacy _r_indx order; phenotypicVariance is _y_Ssq.
     template<typename Scalar>
     struct WithinFamilyInput {
-        const std::vector<WithinFamilyREML::Sparse<Scalar>> &components;
+        const WithinFamilyREML::Components<Scalar> &components;
         const std::vector<int> &componentIndices;
         const Matrix<Scalar> &covariates;
         const Vector<Scalar> &phenotype;

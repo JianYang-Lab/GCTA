@@ -22,7 +22,7 @@ REMLPrediction::Matrix<Scalar> REMLPrediction::randomEffects(
 
 template<typename Scalar>
 REMLPrediction::Matrix<Scalar> REMLPrediction::randomEffects(
-    const std::vector<Sparse<Scalar>> &components,
+    const Components<Scalar> &components,
     const std::vector<int> &componentIndices, const Vector<Scalar> &py,
     const Vector<Scalar> &variance) {
     Matrix<Scalar> result(py.size(), static_cast<int>(componentIndices.size()));
@@ -90,10 +90,10 @@ template REMLPrediction::Matrix<double> REMLPrediction::randomEffects<double>(
     const Vector<double> &, const Vector<double> &);
 
 template REMLPrediction::Matrix<float> REMLPrediction::randomEffects<float>(
-    const std::vector<Sparse<float>> &, const std::vector<int> &,
+    const Components<float> &, const std::vector<int> &,
     const Vector<float> &, const Vector<float> &);
 template REMLPrediction::Matrix<double> REMLPrediction::randomEffects<double>(
-    const std::vector<Sparse<double>> &, const std::vector<int> &,
+    const Components<double> &, const std::vector<int> &,
     const Vector<double> &, const Vector<double> &);
 
 template REMLPrediction::Vector<float> REMLPrediction::fixedEffects<float>(

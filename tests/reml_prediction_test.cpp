@@ -34,6 +34,9 @@ using Vector = REMLPrediction::Vector<Scalar>;
 template<typename Scalar>
 using Sparse = REMLPrediction::Sparse<Scalar>;
 
+template<typename Scalar>
+using Components = REMLPrediction::Components<Scalar>;
+
 using Grid = std::vector<std::vector<double>>;
 
 template<typename Scalar>
@@ -112,7 +115,7 @@ std::vector<Grid> toGrid(const std::vector<Matrix<Scalar>> &components) {
 }
 
 template<typename Scalar>
-std::vector<Grid> toGrid(const std::vector<Sparse<Scalar>> &components) {
+std::vector<Grid> toGrid(const Components<Scalar> &components) {
     std::vector<Grid> grids;
     for(const Sparse<Scalar> &component : components) {
         Grid grid(static_cast<size_t>(component.rows()),
@@ -342,7 +345,7 @@ template<typename Scalar>
 bool testSparseRandomEffects(double tolerance) {
     const int sampleCount = 6;
     const std::vector<Matrix<Scalar>> dense = denseComponents<Scalar>(sampleCount);
-    std::vector<Sparse<Scalar>> components;
+    Components<Scalar> components;
     for(const Matrix<Scalar> &component : dense) components.push_back(makeSparse(component));
     const std::vector<int> indices = selectedIndices();
 

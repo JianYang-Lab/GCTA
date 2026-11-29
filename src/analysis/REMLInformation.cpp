@@ -94,7 +94,7 @@ void REMLInformation::traceProducts(const Matrix<Scalar> &projection,
 
 template<typename Scalar>
 void REMLInformation::traceProducts(const Matrix<Scalar> &projection,
-                                    const std::vector<Sparse<Scalar>> &components,
+                                    const Components<Scalar> &components,
                                     const std::vector<int> &componentIndices,
                                     Vector<Scalar> &traces) {
     traces.resize(static_cast<int>(componentIndices.size()));
@@ -124,7 +124,7 @@ void REMLInformation::fisherInformation(const Matrix<Scalar> &projection,
 
 template<typename Scalar>
 void REMLInformation::fisherInformation(const Matrix<Scalar> &projection,
-                                        const std::vector<Sparse<Scalar>> &components,
+                                        const Components<Scalar> &components,
                                         const std::vector<int> &componentIndices,
                                         Matrix<Scalar> &information) {
     fisherInformationImpl(projection, components, componentIndices, information);
@@ -139,9 +139,9 @@ template void REMLInformation::traceProducts<double>(const Matrix<double> &,
     const std::vector<Matrix<double>> &, const std::vector<int> &, Vector<double> &);
 
 template void REMLInformation::traceProducts<float>(const Matrix<float> &,
-    const std::vector<Sparse<float>> &, const std::vector<int> &, Vector<float> &);
+    const Components<float> &, const std::vector<int> &, Vector<float> &);
 template void REMLInformation::traceProducts<double>(const Matrix<double> &,
-    const std::vector<Sparse<double>> &, const std::vector<int> &, Vector<double> &);
+    const Components<double> &, const std::vector<int> &, Vector<double> &);
 
 template void REMLInformation::fisherInformation<float>(const Matrix<float> &,
     const std::vector<Matrix<float>> &, const std::vector<int> &, Matrix<float> &);
@@ -149,6 +149,6 @@ template void REMLInformation::fisherInformation<double>(const Matrix<double> &,
     const std::vector<Matrix<double>> &, const std::vector<int> &, Matrix<double> &);
 
 template void REMLInformation::fisherInformation<float>(const Matrix<float> &,
-    const std::vector<Sparse<float>> &, const std::vector<int> &, Matrix<float> &);
+    const Components<float> &, const std::vector<int> &, Matrix<float> &);
 template void REMLInformation::fisherInformation<double>(const Matrix<double> &,
-    const std::vector<Sparse<double>> &, const std::vector<int> &, Matrix<double> &);
+    const Components<double> &, const std::vector<int> &, Matrix<double> &);

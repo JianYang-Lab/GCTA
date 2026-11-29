@@ -37,7 +37,7 @@ bool testPrecision(double tolerance) {
     WithinFamilyREML::Matrix<Scalar> first(3, 3);
     first << 2.0, 0.5, 0.0, 0.5, 3.0, 0.25, 0.0, 0.25, 4.0;
     const std::vector<WithinFamilyREML::Matrix<Scalar>> dense{first};
-    std::vector<WithinFamilyREML::Sparse<Scalar>> components;
+    WithinFamilyREML::Components<Scalar> components;
     WithinFamilyREML::sparsify(dense, components, {0, 1}, 3);
     if(!check(components.size() == 2, "within-family sparse component count differs")) return false;
     if(!checkMatrix(WithinFamilyREML::Matrix<Scalar>(components[0]), first, tolerance,

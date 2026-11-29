@@ -27,6 +27,9 @@ template<typename Scalar>
 using Sparse = REMLUpdates::Sparse<Scalar>;
 
 template<typename Scalar>
+using Components = REMLUpdates::Components<Scalar>;
+
+template<typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
     const int rowCount = static_cast<int>(rows.size());
     const int columnCount = rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
@@ -156,9 +159,9 @@ Vector<Scalar> makePhenotype() {
 }
 
 template<typename Scalar>
-std::vector<Sparse<Scalar>> makeSparseComponents(
+Components<Scalar> makeSparseComponents(
         const std::vector<Matrix<Scalar>> &components) {
-    std::vector<Sparse<Scalar>> sparse;
+    Components<Scalar> sparse;
     sparse.reserve(components.size());
     for(const Matrix<Scalar> &component : components) {
         Sparse<Scalar> matrix(component.sparseView());
@@ -355,7 +358,7 @@ bool testDenseExpectationMaximization(double tolerance) {
 template<typename Scalar>
 bool testSparseExpectationMaximization(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
-    const std::vector<Sparse<Scalar>> sparseComponents =
+    const Components<Scalar> sparseComponents =
         makeSparseComponents(components);
     const Matrix<Scalar> projection = makeProjection<Scalar>();
     const Vector<Scalar> phenotype = makePhenotype<Scalar>();
@@ -500,7 +503,7 @@ bool testDenseAverageInformation(double tolerance) {
 template<typename Scalar>
 bool testSparseAverageInformation(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
-    const std::vector<Sparse<Scalar>> sparseComponents =
+    const Components<Scalar> sparseComponents =
         makeSparseComponents(components);
     const Matrix<Scalar> projection = makeProjection<Scalar>();
     const Vector<Scalar> phenotype = makePhenotype<Scalar>();
@@ -661,7 +664,7 @@ bool testDenseFisherScoring(double tolerance) {
 template<typename Scalar>
 bool testSparseFisherScoring(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
-    const std::vector<Sparse<Scalar>> sparseComponents =
+    const Components<Scalar> sparseComponents =
         makeSparseComponents(components);
     const Matrix<Scalar> projection = makeProjection<Scalar>();
     const Vector<Scalar> phenotype = makePhenotype<Scalar>();
@@ -732,7 +735,7 @@ bool testSingularAverageInformation(double tolerance) {
     if(!checkSingularAverageInformation(projection, phenotype, denseComponents,
                                         previousVariance, tolerance)) return false;
 
-    const std::vector<Sparse<Scalar>> sparseComponents =
+    const Components<Scalar> sparseComponents =
         makeSparseComponents(denseComponents);
     return checkSingularAverageInformation(projection, phenotype, sparseComponents,
                                            previousVariance, tolerance);
