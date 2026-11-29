@@ -15,6 +15,24 @@
 #include <string>
 #include <vector>
 
+HERegression::GrmInputs HERegression::openGrmInputs(
+        const std::vector<std::string> &prefixes, std::vector<std::string> &ids,
+        const std::function<int(const std::string &, std::vector<std::string> &)> &readIds) {
+    GrmInputs inputs{0, std::vector<std::ifstream *>(prefixes.size())};
+    for(std::size_t i = 0; i < prefixes.size(); i++) {
+        const int individuals = readIds(prefixes[i], ids);
+        if(i == 0) {
+            inputs.individuals = individuals;
+        } else if(individuals != inputs.individuals) {
+            LOGGER.e(0, "file [" + prefixes[i] + "] contains a different number of individuals from other GRM files.");
+        }
+        const std::string filename = prefixes[i] + ".grm.bin";
+        inputs.streams[i] = new std::ifstream(filename.c_str(), std::ios::in | std::ios::binary);
+        if((*inputs.streams[i]).bad()) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+    }
+    return inputs;
+}
+
 template<typename Scalar>
 void HERegression::run(const Input<Scalar> &input) {
     const int componentCount = input.readers.size();

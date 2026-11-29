@@ -399,22 +399,13 @@ void gcta::HE_reg(string grm_file, bool m_grm_flag, string phen_file, string kee
     
     // Find common individuals in GRM and phenotype files
     // first read in grm.id, which determins the order of model equations
-    vector<ifstream*> A_bin;
-    A_bin.resize(n_grm);
-    int size_grm = 0;
-    for (i = 0; i < n_grm; i++) {
-        if (i==0) {
-            size_grm = read_grm_id(grm_files[i], grm_id, true, true);
-        } else {
-            int n = read_grm_id(grm_files[i], grm_id, true, true);
-            if (n != size_grm) {
-                LOGGER.e(0, "file [" + grm_files[i] + "] contains a different number of individuals from other GRM files.");
-            }
-        }
-        string grm_binfile = grm_files[i] + ".grm.bin";
-        A_bin[i] = new ifstream(grm_binfile.c_str(), ios::in | ios::binary);
-        if ((*A_bin[i]).bad()) LOGGER.e(0, "cannot open the file [" + grm_binfile + "] to read.");
-    }
+    HERegression::GrmInputs grmInputs = HERegression::openGrmInputs(
+        grm_files, grm_id,
+        [this](const std::string &prefix, std::vector<std::string> &ids) {
+            return read_grm_id(prefix, ids, true, true);
+        });
+    vector<ifstream*> A_bin = std::move(grmInputs.streams);
+    int size_grm = grmInputs.individuals;
     update_id_map_kp(grm_id, _id_map, _keep);
 
     // read phenotypes
@@ -473,22 +464,13 @@ void gcta::HE_reg_bivar(string grm_file, bool m_grm_flag, string phen_file, stri
     
     // Find common individuals in GRM and phenotype files
     // first read in grm.id, which determins the order of model equations
-    vector<ifstream*> A_bin;
-    A_bin.resize(n_grm);
-    int size_grm = 0;
-    for (i = 0; i < n_grm; i++) {
-        if (i==0) {
-            size_grm = read_grm_id(grm_files[i], grm_id, true, true);
-        } else {
-            int n = read_grm_id(grm_files[i], grm_id, true, true);
-            if (n != size_grm) {
-                LOGGER.e(0, "file [" + grm_files[i] + "] contains a different number of individuals from other GRM files.");
-            }
-        }
-        string grm_binfile = grm_files[i] + ".grm.bin";
-        A_bin[i] = new ifstream(grm_binfile.c_str(), ios::in | ios::binary);
-        if ((*A_bin[i]).bad()) LOGGER.e(0, "cannot open the file [" + grm_binfile + "] to read.");
-    }
+    HERegression::GrmInputs grmInputs = HERegression::openGrmInputs(
+        grm_files, grm_id,
+        [this](const std::string &prefix, std::vector<std::string> &ids) {
+            return read_grm_id(prefix, ids, true, true);
+        });
+    vector<ifstream*> A_bin = std::move(grmInputs.streams);
+    int size_grm = grmInputs.individuals;
     update_id_map_kp(grm_id, _id_map, _keep);
     
     // read phenotypes

@@ -3,6 +3,7 @@
 
 #include <Eigen/Dense>
 
+#include <fstream>
 #include <functional>
 #include <string>
 #include <vector>
@@ -14,6 +15,15 @@ namespace HERegression {
     using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
     using Reader = std::function<float()>;
     using Finalize = std::function<void()>;
+
+    struct GrmInputs {
+        int individuals;
+        std::vector<std::ifstream *> streams;
+    };
+
+    GrmInputs openGrmInputs(const std::vector<std::string> &prefixes,
+                            std::vector<std::string> &ids,
+                            const std::function<int(const std::string &, std::vector<std::string> &)> &readIds);
 
     template<typename Scalar>
     struct Input {
