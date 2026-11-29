@@ -25,37 +25,6 @@
 #include "gcta.h"
 #include <stdlib.h>
 
-void option(int option_num, char* option_str[]);
-
-int main_v1(int argc, char* argv[])
-{
-    LOGGER << "*******************************************************************" << endl;
-    LOGGER << "* Genome-wide Complex Trait Analysis (GCTA)" << endl;
-    LOGGER << "* version 1.93.3 beta3" << endl;
-    LOGGER << "* (C) 2010-2021, Westlake University" << endl;
-    LOGGER << "* MIT License" << endl;
-    LOGGER << "* Please report bugs to: Jian Yang <jian.yang@westlake.edu.cn>" << endl;
-    LOGGER << "*******************************************************************" << endl;
-
-    long int time_used = 0, start = time(NULL);
-    time_t curr = time(0);
-    LOGGER << "Analysis started: " << ctime(&curr) << endl;
-    LOGGER << "Options:" << endl;
-    try {
-        option(argc, argv);
-    } catch (const string &err_msg) {
-        cerr << "\n" << err_msg << endl;
-    } catch (const char *err_msg) {
-        cerr << "\n" << err_msg << endl;
-    }
-    curr = time(0);
-    LOGGER << "\nAnalysis finished: " << ctime(&curr);
-    time_used = time(NULL) - start;
-    LOGGER << "Computational time: " << time_used / 3600 << ":" << (time_used % 3600) / 60 << ":" << time_used % 60 << endl;
-
-    return 0;
-}
-
 void option(int option_num, char* option_str[])
 {
     int i = 0, j = 0;
