@@ -13,7 +13,6 @@
 #include <cmath>
 #include <cstdint>
 #include <ostream>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -35,18 +34,6 @@ MLMA::LocoChromosomes MLMA::locoChromosomes(const std::vector<int> &markerChromo
     for(std::size_t i = 0; i < result.unique.size(); i++) {
         if(result.unique[i] <= autosomeNum) result.autosomes.push_back(result.unique[i]);
     }
-    return result;
-}
-
-MLMA::VarianceNames MLMA::varianceNames(int grmCount) {
-    VarianceNames result;
-    for(int i = 0; i < grmCount; i++) {
-        std::ostringstream suffix;
-        if(grmCount != 1) suffix << i + 1;
-        result.variance.push_back("V(G" + suffix.str() + ")");
-        result.heritability.push_back("V(G" + suffix.str() + ")/Vp");
-    }
-    result.variance.push_back("V(e)");
     return result;
 }
 

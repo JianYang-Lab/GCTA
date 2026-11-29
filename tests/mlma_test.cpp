@@ -79,37 +79,6 @@ bool testLocoChromosomes() {
         check(empty.autosomes.empty(), "MLMA LOCO empty autosome set differs");
 }
 
-bool testVarianceNames() {
-    const MLMA::VarianceNames none = MLMA::varianceNames(0);
-    if(!check(none.variance == std::vector<std::string>{"V(e)"}, "MLMA zero-GRM variance names differ")) return false;
-    if(!check(none.heritability.empty(), "MLMA zero-GRM heritability names differ")) return false;
-
-    const MLMA::VarianceNames single = MLMA::varianceNames(1);
-    if(!check(single.variance == std::vector<std::string>{"V(G)", "V(e)"},
-              "MLMA single-GRM variance names differ")) return false;
-    if(!check(single.heritability == std::vector<std::string>{"V(G)/Vp"},
-              "MLMA single-GRM heritability names differ")) return false;
-
-    const MLMA::VarianceNames multiple = MLMA::varianceNames(3);
-    if(!check(multiple.variance == std::vector<std::string>{"V(G1)", "V(G2)", "V(G3)", "V(e)"},
-              "MLMA multiple-GRM variance names differ")) return false;
-    if(!check(multiple.heritability == std::vector<std::string>{"V(G1)/Vp", "V(G2)/Vp", "V(G3)/Vp"},
-              "MLMA multiple-GRM heritability names differ")) return false;
-    if(!check(multiple.variance.back() == "V(e)" && multiple.heritability.back() == "V(G3)/Vp",
-              "MLMA variance-only terminal error name differs")) return false;
-
-    // Legacy adapter: append to vectors that already hold names.
-    std::vector<std::string> varName{"existing"};
-    std::vector<std::string> hsqName{"existing"};
-    const MLMA::VarianceNames appended = MLMA::varianceNames(2);
-    varName.insert(varName.end(), appended.variance.begin(), appended.variance.end());
-    hsqName.insert(hsqName.end(), appended.heritability.begin(), appended.heritability.end());
-    return check(varName == std::vector<std::string>{"existing", "V(G1)", "V(G2)", "V(e)"},
-                 "MLMA appended variance names differ") &&
-        check(hsqName == std::vector<std::string>{"existing", "V(G1)/Vp", "V(G2)/Vp"},
-              "MLMA appended heritability names differ");
-}
-
 template<typename Scalar>
 bool testAssociationPhenotype() {
     MLMA::Vector<Scalar> y(3);
@@ -416,7 +385,7 @@ bool testLargeBlocks(double tolerance) {
 }
 
 int main() {
-    return testAssociationWriter() && testLocoChromosomes() && testVarianceNames() && testAssociationPhenotype<float>() && testAssociationPhenotype<double>() && testLocoGrm<float>() && testLocoGrm<double>() &&
+    return testAssociationWriter() && testLocoChromosomes() && testAssociationPhenotype<float>() && testAssociationPhenotype<double>() && testLocoGrm<float>() && testLocoGrm<double>() &&
         testCopyGrm<float>() && testCopyGrm<double>() &&
         testCopyFlatGrm<float>() && testCopyFlatGrm<double>() &&
         testAlignGrmValues<float>() && testAlignGrmValues<double>() &&

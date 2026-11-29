@@ -31,13 +31,6 @@ namespace MLMA {
 
     LocoChromosomes locoChromosomes(const std::vector<int> &markerChromosomes, int autosomeNum);
 
-    struct VarianceNames {
-        std::vector<std::string> variance;
-        std::vector<std::string> heritability;
-    };
-
-    VarianceNames varianceNames(int grmCount);
-
     template<typename Scalar>
     using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
     template<typename Scalar>

@@ -14,6 +14,7 @@
 
 #include "analysis/MLMA.h"
 #include "analysis/MLMALOCO.h"
+#include "analysis/REMLComponentNames.h"
 #include "analysis/REMLSampleLayout.h"
 
 #include <utility>
@@ -147,9 +148,8 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
     construct_X(_n, uni_id_map, qcovar_flag, qcovar_num, qcovar_ID, qcovar, covar_flag, covar_num, covar_ID, covar, E_float, qE_float);
     
     // names of variance component
-    const MLMA::VarianceNames variance_names = MLMA::varianceNames(static_cast<int>(grm_files.size()));
-    _var_name.insert(_var_name.end(), variance_names.variance.begin(), variance_names.variance.end());
-    _hsq_name.insert(_hsq_name.end(), variance_names.heritability.begin(), variance_names.heritability.end());
+    REMLComponentNames::appendUnivariate(
+        _var_name, _hsq_name, static_cast<int>(grm_files.size()), 0, 0);
     
     // within family
     if(_within_family) detect_family();
@@ -305,9 +305,7 @@ void gcta::mlma_loco(string phen_file, string qcovar_file, string covar_file, in
     construct_X(_n, uni_id_map, qcovar_flag, qcovar_num, qcovar_ID, qcovar, covar_flag, covar_num, covar_ID, covar, E_float, qE_float);
     
     // names of variance component
-    const MLMA::VarianceNames variance_names = MLMA::varianceNames(1);
-    _var_name.insert(_var_name.end(), variance_names.variance.begin(), variance_names.variance.end());
-    _hsq_name.insert(_hsq_name.end(), variance_names.heritability.begin(), variance_names.heritability.end());
+    REMLComponentNames::appendUnivariate(_var_name, _hsq_name, 1, 0, 0);
     
     // MLM association
     LOGGER<<"\nPerforming MLM association analyses (leave-one-chromosome-out) ..."<<endl;
