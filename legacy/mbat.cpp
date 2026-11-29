@@ -44,10 +44,6 @@ void gcta::mbat_calcu_lambda(vector<int> &snp_indx, MatrixXf &rval, VectorXd &ei
     eigenval = std::move(result.eigenvalues);
 }
 
-void gcta::mbat_ACATO(double &mbat_svd_pvalue,double &fastbat_pvalue, double &P_mBATcombo){
-    P_mBATcombo = MBAT::combinedPvalue(mbat_svd_pvalue, fastbat_pvalue);
-}
-
 void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_wind, double mbat_svd_gamma, double sbat_ld_cutoff, bool mbat_write_snpset, bool GC, double GC_val,bool mbat_print_all_p)
 {
     int i = 0, j = 0;
