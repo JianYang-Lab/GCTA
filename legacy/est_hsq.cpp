@@ -17,6 +17,7 @@
 #include "analysis/REMLAnalysis.h"
 #include "analysis/REMLBending.h"
 #include "analysis/REMLCaseControl.h"
+#include "analysis/REMLComponentNames.h"
 #include "analysis/REMLDesign.h"
 #include "analysis/REMLInput.h"
 #include "analysis/REMLInversion.h"
@@ -362,36 +363,9 @@ void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, strin
     construct_X(_n, uni_id_map, qcovar_flag, qcovar_num, qcovar_ID, qcovar, covar_flag, covar_num, covar_ID, covar, E_float, qE_float);
 
     // names of variance component
-    for (int i = 0; i < grm_files.size(); i++) {
-        stringstream strstrm;
-        if (grm_files.size() == 1) strstrm << "";
-        else strstrm << i + 1;
-        _var_name.push_back("V(G" + strstrm.str() + ")");
-        _hsq_name.push_back("V(G" + strstrm.str() + ")/Vp");
-    }
-    for (int j = 0; j < qE_fac_num; j++) {
-        for (int i = 0; i < grm_files.size(); i++) {
-            stringstream strstrm1, strstrm2;
-            if (grm_files.size() == 1) strstrm1 << "";
-            else strstrm1 << i + 1;
-            if (qE_fac_num == 1) strstrm2 << "";
-            else strstrm2 << j + 1;
-            _var_name.push_back("V(G" + strstrm1.str() + "xqE" + strstrm2.str() + ")");
-            _hsq_name.push_back("V(G" + strstrm1.str() + "xqE" + strstrm2.str() + ")" + "/Vp");
-        }
-    }
-    for (int j = 0; j < E_fac_num; j++) {
-        for (int i = 0; i < grm_files.size(); i++) {
-            stringstream strstrm1, strstrm2;
-            if (grm_files.size() == 1) strstrm1 << "";
-            else strstrm1 << i + 1;
-            if (E_fac_num == 1) strstrm2 << "";
-            else strstrm2 << j + 1;
-            _var_name.push_back("V(G" + strstrm1.str() + "xE" + strstrm2.str() + ")");
-            _hsq_name.push_back("V(G" + strstrm1.str() + "xE" + strstrm2.str() + ")" + "/Vp");
-        }
-    }
-    _var_name.push_back("V(e)");
+    REMLComponentNames::appendUnivariate(
+        _var_name, _hsq_name, static_cast<int>(grm_files.size()), qE_fac_num,
+        E_fac_num);
 
     LOGGER << _n << " individuals are in common in these files." << endl;
 
