@@ -1,3 +1,4 @@
+#include "analysis/GRMManipulation.h"
 #include "analysis/GRMMerge.h"
 #include "analysis/GRMPruning.h"
 #include "analysis/ProjectLoading.h"
@@ -92,6 +93,37 @@ bool testPruning() {
     return check(matrix(1, 0) == 0.0, "threshold-only pruning differs");
 }
 
+bool testSubset() {
+    Eigen::MatrixXd matrix(4, 4);
+    matrix << 1.5, 101.0, 102.0, 103.0,
+              2.25, 2.5, 112.0, 113.0,
+              3.25, 3.5, 3.75, 123.0,
+              4.25, 4.5, 4.75, 5.0;
+    const std::vector<int> keep{1, 3};
+    const std::vector<int> expectedKeep(keep);
+    GRMManipulation::subset(matrix, keep);
+    if(!check(matrix.rows() == 2 && matrix.cols() == 2,
+              "subset double matrix dimensions differ") ||
+       !check(matrix(0, 0) == 2.5 && matrix(1, 0) == 4.5 && matrix(1, 1) == 5.0,
+              "subset double matrix values differ") ||
+       !check(keep == expectedKeep, "subset double keep order differs")) return false;
+
+    Eigen::MatrixXf floatMatrix(4, 4);
+    floatMatrix << 1.5f, 101.0f, 102.0f, 103.0f,
+                   2.25f, 2.5f, 112.0f, 113.0f,
+                   3.25f, 3.5f, 3.75f, 123.0f,
+                   4.25f, 4.5f, 4.75f, 5.0f;
+    const std::vector<int> floatKeep{1, 3};
+    const std::vector<int> expectedFloatKeep(floatKeep);
+    GRMManipulation::subset(floatMatrix, floatKeep);
+    return check(floatMatrix.rows() == 2 && floatMatrix.cols() == 2,
+                 "subset float matrix dimensions differ") &&
+        check(floatMatrix(0, 0) == 2.5f && floatMatrix(1, 0) == 4.5f &&
+                  floatMatrix(1, 1) == 5.0f,
+              "subset float matrix values differ") &&
+        check(floatKeep == expectedFloatKeep, "subset float keep order differs");
+}
+
 template<typename T>
 bool testProjection(const std::filesystem::path &directory, const std::string &name,
                     double tolerance) {
@@ -162,6 +194,7 @@ bool testProjection(const std::filesystem::path &directory, const std::string &n
 int main() {
     if(!testFileNames()) return 1;
     if(!testPruning()) return 1;
+    if(!testSubset()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /
         ("gcta_grm_modules_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);

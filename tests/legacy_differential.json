@@ -457,7 +457,7 @@
       "script": "test_legacy_commands.py",
       "scenario": "grm-manipulate",
       "invocation": "scenario_grm_manipulate invokes --grm-adj and combines --grm-cutoff-v1 with --update-sex and both --dc modes at 1 and 4 threads",
-      "outputs": ["adjust/threads_*/adjusted.grm.*", "dc0/threads_*/pruned.grm.*", "dc1/threads_*/pruned.grm.*"],
+      "outputs": ["adjust/threads_*/adjusted.grm.*", "dc0/threads_*/pruned.grm.*", "dc1/threads_*/pruned.grm.*", "keep-remove/threads_*/kept.grm.*", "keep-remove/threads_*/kept_gzip.grm.*"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {

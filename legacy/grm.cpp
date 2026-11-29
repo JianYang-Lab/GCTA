@@ -150,8 +150,6 @@ void gcta::dc(int dosage_compen) {
 
 void gcta::manipulate_grm(string grm_file, string keep_indi_file, string remove_indi_file, string sex_file, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool merge_grm_flag, bool dont_read_N)
 {
-    int i = 0, j = 0;
-
     vector<string> grm_id;
     if (merge_grm_flag) merge_grm(grm_file);
     else read_grm(grm_file, grm_id, true, false, dont_read_N);
@@ -163,19 +161,8 @@ void gcta::manipulate_grm(string grm_file, string keep_indi_file, string remove_
     if (adj_grm_fac>-1.0) adj_grm(adj_grm_fac);
     if (dosage_compen>-1) dc(dosage_compen);
     if (grm_cutoff>-1.0 || !keep_indi_file.empty() || !remove_indi_file.empty()) {
-        eigenMatrix grm_buf(_grm);
-        _grm.resize(_keep.size(), _keep.size());
-        for (i = 0; i < _keep.size(); i++) {
-            for (j = 0; j <= i; j++) _grm(i, j) = grm_buf(_keep[i], _keep[j]);
-        }
-        grm_buf.resize(0,0);
-        if(!dont_read_N){
-            MatrixXf grm_N_buf = _grm_N;
-            _grm_N.resize(_keep.size(), _keep.size());
-            for (i = 0; i < _keep.size(); i++) {
-                for (j = 0; j <= i; j++) _grm_N(i, j) = grm_N_buf(_keep[i], _keep[j]);
-            }
-        }
+        GRMManipulation::subset(_grm, _keep);
+        if(!dont_read_N) GRMManipulation::subset(_grm_N, _keep);
     }
 }
 

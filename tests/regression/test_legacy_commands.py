@@ -4130,6 +4130,46 @@ def scenario_grm_manipulate(gcta, work):
         assert_floats_close(read_floats(output.with_suffix(".grm.bin")), adjusted, output)
         assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == "F1\tI0\nF1\tI1\nF1\tI2\nF1\tI3\n"
 
+    keep = Path(work) / "input" / "keep.txt"
+    keep.write_text("F1 I3\nF1 I0\nF1 I1\n", encoding="utf-8")
+    remove = Path(work) / "input" / "remove.txt"
+    remove.write_text("F1 I0\n", encoding="utf-8")
+    kept_matrix = struct.pack("<3f", matrix[1][1], matrix[3][1], matrix[3][3])
+    kept_counts = struct.pack("<3f", float(counts[1][1]), float(counts[3][1]), float(counts[3][3]))
+    kept_ids = "F1\tI1\nF1\tI3\n"
+    kept_gzip_rows = [
+        f"1\t1\t{counts[1][1]:.6e}\t{matrix[1][1]:.6e}",
+        f"2\t1\t{counts[3][1]:.6e}\t{matrix[3][1]:.6e}",
+        f"2\t2\t{counts[3][3]:.6e}\t{matrix[3][3]:.6e}",
+    ]
+    for threads in (1, 4):
+        case = Path(work) / "keep-remove" / f"threads_{threads}"
+        output = run_legacy(
+            gcta,
+            case,
+            "kept",
+            ["--grm", prefix, "--keep", keep, "--remove", remove, "--make-grm"],
+            threads,
+            "individuals are kept from",
+        )
+        log = output.with_suffix(".log").read_text(encoding="utf-8")
+        assert log.index("3 individuals are kept from") < log.index("1 individuals are removed from")
+        assert output.with_suffix(".grm.bin").read_bytes() == kept_matrix
+        assert output.with_suffix(".grm.N.bin").read_bytes() == kept_counts
+        assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == kept_ids
+
+        gzip_output = run_legacy(
+            gcta,
+            case,
+            "kept_gzip",
+            ["--grm", prefix, "--keep", keep, "--remove", remove, "--make-grm-gz"],
+            threads,
+            "The genetic relationship matrix has been saved",
+        )
+        with gzip.open(gzip_output.with_suffix(".grm.gz"), "rt", encoding="utf-8") as stream:
+            assert stream.read().splitlines() == kept_gzip_rows
+        assert gzip_output.with_suffix(".grm.id").read_text(encoding="utf-8") == kept_ids
+
     for mode in (0, 1):
         # Legacy dc scales loop indices before subsetting with keep, leaving these values unchanged.
         expected = [1.1, 0.3, 1.4]

@@ -49,6 +49,22 @@ std::vector<std::string> GRMManipulation::correlatedSamples(
     return removed;
 }
 
+void GRMManipulation::subset(Eigen::MatrixXd &matrix, const std::vector<int> &keep) {
+    const Eigen::MatrixXd buffer(matrix);
+    matrix.resize(keep.size(), keep.size());
+    for(int i = 0; i < static_cast<int>(keep.size()); i++) {
+        for(int j = 0; j <= i; j++) matrix(i, j) = buffer(keep[i], keep[j]);
+    }
+}
+
+void GRMManipulation::subset(Eigen::MatrixXf &matrix, const std::vector<int> &keep) {
+    const Eigen::MatrixXf buffer(matrix);
+    matrix.resize(keep.size(), keep.size());
+    for(int i = 0; i < static_cast<int>(keep.size()); i++) {
+        for(int j = 0; j <= i; j++) matrix(i, j) = buffer(keep[i], keep[j]);
+    }
+}
+
 void GRMManipulation::adjust(Eigen::MatrixXd &matrix, const Eigen::MatrixXf &counts,
                              const std::vector<int> &keep, double factor) {
     const int n = keep.size();
