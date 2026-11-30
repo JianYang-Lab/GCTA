@@ -76,6 +76,92 @@ DosageMap::RsqUpdate readRsqUpdate(const std::string &contents,
 
 const std::map<std::string, int> kRsqMap = {{"rs1", 2}, {"rs2", 0}, {"rs3", 1}};
 
+std::filesystem::path writeTempIds(const std::string &contents) {
+    static int caseIndex = 0;
+    const auto path = std::filesystem::temp_directory_path() /
+        ("gcta_dosage_ids_" + std::to_string(getpid()) + "_" +
+         std::to_string(caseIndex++) + ".txt");
+    std::ofstream output(path);
+    output << contents;
+    output.close();
+    return path;
+}
+
+DosageMap::MachIndividuals readIndividuals(const std::string &contents,
+                                           const DosageMap::MachFilter &filter = {}) {
+    std::istringstream input(contents);
+    return DosageMap::readMachIndividuals(input, filter);
+}
+
+bool testMachFilterReadsIdLists() {
+    const auto keep = writeTempIds("F1 I1\nF2 I2\n");
+    const auto remove = writeTempIds("F3 I3\n");
+    const DosageMap::MachFilter filter =
+        DosageMap::readMachFilter(keep.string(), remove.string(), "");
+    std::filesystem::remove(keep);
+    std::filesystem::remove(remove);
+    return check(filter.keepEnabled && filter.removeEnabled && !filter.blupEnabled,
+                 "filter enable flags differ") &&
+        checkMap(filter.keep, {{"F1:I1", 0}, {"F2:I2", 1}}, "keep IDs") &&
+        checkMap(filter.remove, {{"F3:I3", 0}}, "remove IDs") &&
+        check(filter.blup.empty(), "blup map is not empty");
+}
+
+bool testMachFilterKeepsFirstDuplicateIndex() {
+    const auto keep = writeTempIds("F1 I1\nF1 I1\n");
+    const DosageMap::MachFilter filter = DosageMap::readMachFilter(keep.string(), "", "");
+    std::filesystem::remove(keep);
+    return checkMap(filter.keep, {{"F1:I1", 0}}, "duplicate keep IDs");
+}
+
+bool testMachIndividualsIds() {
+    const DosageMap::MachIndividuals individuals =
+        readIndividuals("F1:I0 DOSE 0 1 2\nF1:I1 DOSE 3 4 5\nF2>I2 DOSE 6 7 8\n");
+    return checkStrings(individuals.familyIds, {"F1:I0", "F1:I1", "F"}, "family IDs") &&
+        checkStrings(individuals.individualIds, {"F1:I0", "F1:I1", "I2"}, "individual IDs") &&
+        checkStrings(individuals.ids, {"F1:I0:F1:I0", "F1:I1:F1:I1", "F:I2"}, "joined IDs") &&
+        checkInts(individuals.selected, {1, 1, 1}, "selection flags");
+}
+
+bool testMachIndividualsFiltering() {
+    DosageMap::MachFilter filter;
+    filter.keepEnabled = true;
+    filter.keep = {{"F1:I1:F1:I1", 0}};
+    DosageMap::MachIndividuals individuals =
+        readIndividuals("F1:I0 DOSE\nF1:I1 DOSE\nF1:I2 DOSE\n", filter);
+    bool ok = checkStrings(individuals.ids, {"F1:I1:F1:I1"}, "keep-filtered IDs") &&
+        checkInts(individuals.selected, {0, 1, 0}, "keep-filtered selection");
+
+    filter = {};
+    filter.removeEnabled = true;
+    filter.remove = {{"F1:I1:F1:I1", 0}};
+    individuals = readIndividuals("F1:I0 DOSE\nF1:I1 DOSE\nF1:I2 DOSE\n", filter);
+    ok = checkStrings(individuals.ids, {"F1:I0:F1:I0", "F1:I2:F1:I2"}, "remove-filtered IDs") &&
+        checkInts(individuals.selected, {1, 0, 1}, "remove-filtered selection") && ok;
+
+    filter = {};
+    filter.blupEnabled = true;
+    filter.blup = {{"F1:I2:F1:I2", 0}};
+    individuals = readIndividuals("F1:I0 DOSE\nF1:I1 DOSE\nF1:I2 DOSE\n", filter);
+    return checkStrings(individuals.ids, {"F1:I2:F1:I2"}, "blup-filtered IDs") &&
+        checkInts(individuals.selected, {0, 0, 1}, "blup-filtered selection") && ok;
+}
+
+bool testMachIndividualsStopsAtBlankLine() {
+    const DosageMap::MachIndividuals individuals =
+        readIndividuals("F1:I0 DOSE\n\nF1:I1 DOSE\n");
+    return checkStrings(individuals.ids, {"F1:I0:F1:I0"}, "blank-line termination") &&
+        checkInts(individuals.selected, {1}, "blank-line selection");
+}
+
+bool testMachIndividualsEmptyAndUnterminated() {
+    const DosageMap::MachIndividuals empty = readIndividuals("");
+    const DosageMap::MachIndividuals unterminated = readIndividuals("F1:I0 DOSE 0");
+    return check(empty.selected.empty(), "empty input was not empty") &&
+        checkStrings(unterminated.ids, {"F1:I0:F1:I0"}, "unterminated row") &&
+        checkInts(unterminated.selected, {1}, "unterminated selection");
+}
+
 bool testPlainValid() {
     const std::string contents =
         "SNP AL1 AL2 Freq1 MAF Quality Rsq\n"
@@ -420,11 +506,21 @@ int main() {
     ok = testReadRsqEmptyInput() && ok;
     ok = testFilterRsq() && ok;
     ok = testFilterRsqKeepsCutoffValue() && ok;
+    ok = testMachFilterReadsIdLists() && ok;
+    ok = testMachFilterKeepsFirstDuplicateIndex() && ok;
+    ok = testMachIndividualsIds() && ok;
+    ok = testMachIndividualsFiltering() && ok;
+    ok = testMachIndividualsStopsAtBlankLine() && ok;
+    ok = testMachIndividualsEmptyAndUnterminated() && ok;
 #ifndef _WIN32
     ok = testFatalHeaders() && ok;
     ok = testFatalRows() && ok;
     ok = testFatalBeagleRows() && ok;
     ok = testFatalRsq() && ok;
+    ok = expectFatal([] {
+        DosageMap::readMachFilter("no_such_dir/ids.txt", "", "");
+    }, "Error: cannot open the file [no_such_dir/ids.txt] to read.\n"
+       "An error occurs, please check the options or data\n", "missing filter file") && ok;
 #endif
     return ok ? 0 : 1;
 }

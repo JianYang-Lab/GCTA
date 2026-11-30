@@ -14,6 +14,22 @@ namespace DosageMap {
         std::vector<double> rsq;
     };
 
+    struct MachFilter {
+        std::map<std::string, int> keep;
+        std::map<std::string, int> blup;
+        std::map<std::string, int> remove;
+        bool keepEnabled = false;
+        bool blupEnabled = false;
+        bool removeEnabled = false;
+    };
+
+    struct MachIndividuals {
+        std::vector<std::string> familyIds;
+        std::vector<std::string> individualIds;
+        std::vector<std::string> ids;
+        std::vector<int> selected;
+    };
+
     struct Beagle {
         std::vector<int> chromosomes;
         std::vector<std::string> snpNames;
@@ -35,6 +51,10 @@ namespace DosageMap {
 
     Mach readMach(std::istream &input, const std::string &filename);
     Mach readMachGz(std::istream &input, const std::string &filename);
+    MachFilter readMachFilter(const std::string &keepFile,
+                              const std::string &removeFile,
+                              const std::string &blupFile);
+    MachIndividuals readMachIndividuals(std::istream &input, const MachFilter &filter);
     Beagle readBeagle(std::istream &input, const std::string &filename);
     RsqUpdate readRsq(std::istream &input,
                       const std::map<std::string, int> &snpNameMap,

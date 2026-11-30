@@ -654,49 +654,19 @@ void gcta::read_imp_dose_mach_gz(string zdosefile, string kp_indi_file, string r
     zinf.open(zdosefile.c_str());
     if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + zdosefile + "] to read.");
 
-    vector<string> indi_ls;
-    map<string, int> kp_id_map, blup_id_map, rm_id_map;
-    bool kp_indi_flag = !kp_indi_file.empty(), blup_indi_flag = !blup_indi_file.empty(), rm_indi_flag = !rm_indi_file.empty();
-    if (kp_indi_flag) read_indi_list(kp_indi_file, indi_ls);
-    for (i = 0; i < indi_ls.size(); i++) kp_id_map.insert(pair<string, int>(indi_ls[i], i));
-    if (blup_indi_flag) read_indi_list(blup_indi_file, indi_ls);
-    for (i = 0; i < indi_ls.size(); i++) blup_id_map.insert(pair<string, int>(indi_ls[i], i));
-    if (rm_indi_flag) read_indi_list(rm_indi_file, indi_ls);
-    for (i = 0; i < indi_ls.size(); i++) rm_id_map.insert(pair<string, int>(indi_ls[i], i));
+    const DosageMap::MachFilter filter = DosageMap::readMachFilter(kp_indi_file, rm_indi_file, blup_indi_file);
+    const bool blup_indi_flag = filter.blupEnabled;
 
     bool missing = false;
-    string buf, str_buf, id_buf, err_msg = "reading dosage data failed. Are the map file and the dosage file matched?";
+    string buf, str_buf;
     double f_buf = 0.0;
-    vector<string> kept_id, vs_buf;
     LOGGER << "Reading dosage data from [" + zdosefile + "] in individual-major format (Note: may use huge RAM)." << endl;
-    _fid.clear();
-    _pid.clear();
+    DosageMap::MachIndividuals individuals = DosageMap::readMachIndividuals(zinf, filter);
+    _fid = std::move(individuals.familyIds);
+    _pid = std::move(individuals.individualIds);
+    vector<string> kept_id = std::move(individuals.ids);
+    vector<int> kp_it = std::move(individuals.selected);
     _geno_dose.clear();
-
-    vector<int> kp_it;
-    while (1) {
-        bool kp_flag = true;
-        getline(zinf, buf);
-        stringstream ss(buf);
-        if (!(ss >> str_buf)) break;
-        int ibuf = StrFunc::split_string(str_buf, vs_buf, ">");
-        if (ibuf > 1) {
-            if (vs_buf[0].empty()) LOGGER.e(0, "the family ID of the individual [" + str_buf + "] is missing.");
-            else vs_buf[0].erase(vs_buf[0].end() - 1);
-        } else if (ibuf == 1) vs_buf.push_back(vs_buf[0]);
-        else break;
-        id_buf = vs_buf[0] + ":" + vs_buf[1];
-        if (kp_indi_flag && kp_id_map.find(id_buf) == kp_id_map.end()) kp_flag = false;
-        if (kp_flag && blup_indi_flag && blup_id_map.find(id_buf) == blup_id_map.end()) kp_flag = false;
-        if (kp_flag && rm_indi_flag && rm_id_map.find(id_buf) != rm_id_map.end()) kp_flag = false;
-        if (kp_flag) {
-            kp_it.push_back(1);
-            _fid.push_back(vs_buf[0]);
-            _pid.push_back(vs_buf[1]);
-            kept_id.push_back(id_buf);
-        } else kp_it.push_back(0);
-        if (zinf.fail() || !zinf.good()) break;
-    }
     zinf.clear();
     zinf.close();
     LOGGER << "(Imputed dosage data for " << kp_it.size() << " individuals detected)." << endl;
@@ -764,47 +734,19 @@ void gcta::read_imp_dose_mach(string dosefile, string kp_indi_file, string rm_in
     ifstream idose(dosefile.c_str());
     if (!idose) LOGGER.e(0, "cannot open the file [" + dosefile + "] to read.");
 
-    vector<string> indi_ls;
-    map<string, int> kp_id_map, blup_id_map, rm_id_map;
-    bool kp_indi_flag = !kp_indi_file.empty(), blup_indi_flag = !blup_indi_file.empty(), rm_indi_flag = !rm_indi_file.empty();
-    if (kp_indi_flag) read_indi_list(kp_indi_file, indi_ls);
-    for (i = 0; i < indi_ls.size(); i++) kp_id_map.insert(pair<string, int>(indi_ls[i], i));
-    if (blup_indi_flag) read_indi_list(blup_indi_file, indi_ls);
-    for (i = 0; i < indi_ls.size(); i++) blup_id_map.insert(pair<string, int>(indi_ls[i], i));
-    if (rm_indi_flag) read_indi_list(rm_indi_file, indi_ls);
-    for (i = 0; i < indi_ls.size(); i++) rm_id_map.insert(pair<string, int>(indi_ls[i], i));
+    const DosageMap::MachFilter filter = DosageMap::readMachFilter(kp_indi_file, rm_indi_file, blup_indi_file);
+    const bool blup_indi_flag = filter.blupEnabled;
 
     bool missing = false;
-    string buf, str_buf, id_buf, err_msg = "reading dosage data failed. Are the map file and the dosage file matched?";
+    string buf, str_buf;
     double f_buf = 0.0;
-    vector<string> kept_id, vs_buf;
     LOGGER << "Reading dosage data from [" + dosefile + "] in individual-major format (Note: may use huge RAM)." << endl;
-    _fid.clear();
-    _pid.clear();
+    DosageMap::MachIndividuals individuals = DosageMap::readMachIndividuals(idose, filter);
+    _fid = std::move(individuals.familyIds);
+    _pid = std::move(individuals.individualIds);
+    vector<string> kept_id = std::move(individuals.ids);
+    vector<int> kp_it = std::move(individuals.selected);
     _geno_dose.clear();
-
-    vector<int> kp_it;
-    while (getline(idose, buf)) {
-        bool kp_flag = true;
-        stringstream ss(buf);
-        if (!(ss >> str_buf)) break;
-        int ibuf = StrFunc::split_string(str_buf, vs_buf, ">");
-        if (ibuf > 1) {
-            if (vs_buf[0].empty()) LOGGER.e(0, "the family ID of the individual [" + str_buf + "] is missing.");
-            else vs_buf[0].erase(vs_buf[0].end() - 1);
-        } else if (ibuf == 1) vs_buf.push_back(vs_buf[0]);
-        else break;
-        id_buf = vs_buf[0] + ":" + vs_buf[1];
-        if (kp_indi_flag && kp_id_map.find(id_buf) == kp_id_map.end()) kp_flag = false;
-        if (kp_flag && blup_indi_flag && blup_id_map.find(id_buf) == blup_id_map.end()) kp_flag = false;
-        if (kp_flag && rm_indi_flag && rm_id_map.find(id_buf) != rm_id_map.end()) kp_flag = false;
-        if (kp_flag) {
-            kp_it.push_back(1);
-            _fid.push_back(vs_buf[0]);
-            _pid.push_back(vs_buf[1]);
-            kept_id.push_back(id_buf);
-        } else kp_it.push_back(0);
-    }
     idose.close();
     LOGGER << "(Imputed dosage data for " << kp_it.size() << " individuals detected)." << endl;
     _indi_num = _fid.size();

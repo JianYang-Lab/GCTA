@@ -1,10 +1,13 @@
 #include "data/io/DosageMap.h"
 
+#include "data/io/IdList.h"
+
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
 #include <algorithm>
 #include <cstdlib>
+#include <fstream>
 #include <sstream>
 
 namespace {
@@ -70,6 +73,64 @@ DosageMap::Mach DosageMap::readMachGz(std::istream &input, const std::string &fi
         if(input.fail() || !input.good()) break;
     }
     return map;
+}
+
+namespace {
+    std::map<std::string, int> readIdMap(const std::string &filename, bool &enabled) {
+        std::map<std::string, int> ids;
+        if(filename.empty()) return ids;
+        enabled = true;
+        std::ifstream input(filename.c_str());
+        if(!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+        const std::vector<std::string> pairs = IdList::readIndividualList(input);
+        for(size_t index = 0; index < pairs.size(); index++) {
+            ids.insert(std::make_pair(pairs[index], static_cast<int>(index)));
+        }
+        return ids;
+    }
+}
+
+DosageMap::MachFilter DosageMap::readMachFilter(const std::string &keepFile,
+                                                const std::string &removeFile,
+                                                const std::string &blupFile) {
+    MachFilter filter;
+    filter.keep = readIdMap(keepFile, filter.keepEnabled);
+    filter.blup = readIdMap(blupFile, filter.blupEnabled);
+    filter.remove = readIdMap(removeFile, filter.removeEnabled);
+    return filter;
+}
+
+DosageMap::MachIndividuals DosageMap::readMachIndividuals(std::istream &input, const MachFilter &filter) {
+    MachIndividuals individuals;
+    std::string buf, str_buf, id_buf;
+    std::vector<std::string> vs_buf;
+    while(std::getline(input, buf)) {
+        bool kp_flag = true;
+        std::stringstream ss(buf);
+        if(!(ss >> str_buf)) break;
+        const int ibuf = split_legacy_string(str_buf, vs_buf, ">");
+        if(ibuf > 1) {
+            if(vs_buf[0].empty()) LOGGER.e(0, "the family ID of the individual [" + str_buf + "] is missing.");
+            else vs_buf[0].erase(vs_buf[0].end() - 1);
+        } else if(ibuf == 1) {
+            vs_buf.push_back(vs_buf[0]);
+        } else {
+            break;
+        }
+        id_buf = vs_buf[0] + ":" + vs_buf[1];
+        if(filter.keepEnabled && filter.keep.find(id_buf) == filter.keep.end()) kp_flag = false;
+        if(kp_flag && filter.blupEnabled && filter.blup.find(id_buf) == filter.blup.end()) kp_flag = false;
+        if(kp_flag && filter.removeEnabled && filter.remove.find(id_buf) != filter.remove.end()) kp_flag = false;
+        if(kp_flag) {
+            individuals.selected.push_back(1);
+            individuals.familyIds.push_back(vs_buf[0]);
+            individuals.individualIds.push_back(vs_buf[1]);
+            individuals.ids.push_back(id_buf);
+        } else {
+            individuals.selected.push_back(0);
+        }
+    }
+    return individuals;
 }
 
 DosageMap::Beagle DosageMap::readBeagle(std::istream &input, const std::string &filename) {
