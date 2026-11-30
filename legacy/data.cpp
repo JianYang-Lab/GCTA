@@ -12,6 +12,7 @@
 
 #include <sstream>
 
+#include "analysis/Population.h"
 #include "analysis/REMLSampleLayout.h"
 #include "analysis/SNPBLUP.h"
 
@@ -1369,69 +1370,16 @@ void gcta::update_ref_A(string ref_A_file) {
 }
 
 void gcta::calcu_mu(bool ssq_flag) {
-    int i = 0, j = 0;
-
-    vector<double> auto_fac(_keep.size()), xfac(_keep.size()), fac(_keep.size());
-    bool no_sex_info = false;
-    bool flag_x_problem = false;
-    for (i = 0; i < _keep.size(); i++) {
-        auto_fac[i] = 1.0;
-        if (_sex[_keep[i]] == 1){
-            xfac[i] = 0.5;
-        }else if (_sex[_keep[i]] == 2){
-            xfac[i] = 1.0;
-        }else{
-            xfac[i] = 1.0;
-            no_sex_info = true;
-        }
-        fac[i] = 0.5;
-    }
-
     LOGGER << "Calculating allele frequencies ..." << endl;
-    _mu.clear();
-    _mu.resize(_snp_num);
+    Population::MuInput input{
+        _keep, _include, _sex, _chr, _autosome_num, _dosage_flag,
+        _snp_1, _snp_2, _geno_dose, _allele2, _ref_A, _snp_num};
+    Population::MuResult result = Population::calculateMu(input);
+    _mu = std::move(result.mu);
 
-    #pragma omp parallel for
-    for (int j = 0; j < _include.size(); j++) {
-        if (_chr[_include[j]]<(_autosome_num + 1)) {
-            mu_func(j, auto_fac);
-        }else if (_chr[_include[j]] == (_autosome_num + 1)) {
-            if(no_sex_info){
-                flag_x_problem = true;
-            }
-            mu_func(j, xfac);
-        }else{
-            mu_func(j, fac);
-        }
-    }
-
-    if(flag_x_problem){
+    if(result.missingSexOnX){
         LOGGER.w(0, "gender information (the 5th column of the .fam file) is required for analysis on chromosome X. GCTA assumes that those missing samples are females.");
     }
-}
-
-void gcta::mu_func(int j, vector<double> &fac) {
-    int i = 0;
-    double fcount = 0.0, f_buf = 0.0;
-    if (_dosage_flag) {
-        for (i = 0; i < _keep.size(); i++) {
-            if (_geno_dose[_keep[i]][_include[j]] < 1e5) {
-                _mu[_include[j]] += fac[i] * _geno_dose[_keep[i]][_include[j]];
-                fcount += fac[i];
-            }
-        }
-    } else {
-        for (i = 0; i < _keep.size(); i++) {
-            if (!_snp_1[_include[j]][_keep[i]] || _snp_2[_include[j]][_keep[i]]) {
-                f_buf = (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-                if (_allele2[_include[j]] == _ref_A[_include[j]]) f_buf = 2.0 - f_buf;
-                _mu[_include[j]] += fac[i] * f_buf;
-                fcount += fac[i];
-            }
-        }
-    }
-
-    if (fcount > 0.0)_mu[_include[j]] /= fcount;
 }
 
 void gcta::update_impRsq(string zinfofile) {

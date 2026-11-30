@@ -9,6 +9,70 @@
 #include <string>
 #include <vector>
 
+Population::MuResult Population::calculateMu(const MuInput &input) {
+    std::vector<double> autoFac(input.keep.size(), 1.0);
+    std::vector<double> xFac(input.keep.size(), 1.0);
+    std::vector<double> fac(input.keep.size(), 0.5);
+    bool noSexInfo = false;
+    for(int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+        if(input.sex[input.keep[i]] == 1) {
+            xFac[i] = 0.5;
+        } else if(input.sex[input.keep[i]] == 2) {
+            xFac[i] = 1.0;
+        } else {
+            xFac[i] = 1.0;
+            noSexInfo = true;
+        }
+    }
+
+    MuResult result;
+    result.mu.resize(input.snpCount);
+    #pragma omp parallel for
+    for(int j = 0; j < static_cast<int>(input.include.size()); j++) {
+        const int marker = input.include[j];
+        const std::vector<double> *weights = &autoFac;
+        if(input.chromosomes[marker] == input.autosomeCount + 1) {
+            weights = &xFac;
+        } else if(input.chromosomes[marker] > input.autosomeCount + 1) {
+            weights = &fac;
+        }
+
+        double fcount = 0.0;
+        if(input.dosage) {
+            for(int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+                const float value = input.genoDose[input.keep[i]][marker];
+                if(value < 1e5) {
+                    result.mu[marker] += (*weights)[i] * value;
+                    fcount += (*weights)[i];
+                }
+            }
+        } else {
+            for(int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+                const int sample = input.keep[i];
+                if(!input.snp1[marker][sample] || input.snp2[marker][sample]) {
+                    double value = input.snp1[marker][sample] + input.snp2[marker][sample];
+                    if(input.secondAlleles[marker] == input.referenceAlleles[marker]) {
+                        value = 2.0 - value;
+                    }
+                    result.mu[marker] += (*weights)[i] * value;
+                    fcount += (*weights)[i];
+                }
+            }
+        }
+        if(fcount > 0.0) result.mu[marker] /= fcount;
+    }
+
+    if(noSexInfo) {
+        for(int j = 0; j < static_cast<int>(input.include.size()); j++) {
+            if(input.chromosomes[input.include[j]] == input.autosomeCount + 1) {
+                result.missingSexOnX = true;
+                break;
+            }
+        }
+    }
+    return result;
+}
+
 void Population::writePaa(const std::string &ancestralAlleleFile, const PaaInput &input,
                           const std::string &outputPrefix) {
     std::ifstream ancestralFile(ancestralAlleleFile);

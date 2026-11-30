@@ -214,7 +214,6 @@ private:
 
 
     void calcu_mu(bool ssq_flag = false);
-    void mu_func(int j, vector<double> &fac);
     void check_autosome();
     void check_chrX();
     void check_sex();

@@ -14,6 +14,28 @@ namespace Population {
     template<typename Scalar>
     using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 
+    struct MuInput {
+        const std::vector<int> &keep;
+        const std::vector<int> &include;
+        const std::vector<int> &sex;
+        const std::vector<int> &chromosomes;
+        int autosomeCount;
+        bool dosage;
+        const std::vector<std::vector<bool>> &snp1;
+        const std::vector<std::vector<bool>> &snp2;
+        const std::vector<std::vector<float>> &genoDose;
+        const std::vector<std::string> &secondAlleles;
+        const std::vector<std::string> &referenceAlleles;
+        int snpCount;
+    };
+
+    struct MuResult {
+        std::vector<double> mu;
+        bool missingSexOnX = false;
+    };
+
+    MuResult calculateMu(const MuInput &input);
+
     struct PaaInput {
         const std::vector<int> &include;
         const std::vector<int> &keep;

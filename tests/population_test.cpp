@@ -234,6 +234,136 @@ bool testDoubleDosageMissingToZero() {
                        "double dosage missing sdSNP");
 }
 
+bool checkMu(const Population::MuResult &actual, const std::vector<double> &expected,
+             bool expectedMissingSexOnX, const char *message) {
+    if(!check(actual.missingSexOnX == expectedMissingSexOnX, message)) return false;
+    if(!check(actual.mu.size() == expected.size(), "mu dimensions differ")) return false;
+    for(size_t i = 0; i < expected.size(); i++) {
+        if(!checkClose(actual.mu[i], expected[i], 1e-12, message)) {
+            std::cerr << " at position " << i << std::endl;
+            return false;
+        }
+    }
+    return true;
+}
+
+bool testMuNoncontiguousIncludeAndKeep() {
+    const std::vector<int> keep{1, 3};
+    const std::vector<int> include{2, 0};
+    const std::vector<int> sex{0, 0, 0, 0};
+    const std::vector<int> chromosomes{1, 1, 1, 1};
+    const std::vector<std::vector<bool>> snp1{
+        {false, false, false, false},
+        {false, false, false, false},
+        {false, true, false, false},
+        {false, false, false, true}};
+    const std::vector<std::vector<bool>> snp2{
+        {false, true, false, true},
+        {false, false, false, true},
+        {false, true, false, true},
+        {false, false, false, false}};
+    const std::vector<std::vector<float>> genoDose;
+    const std::vector<std::string> secondAlleles{"A", "A", "A", "A"};
+    const std::vector<std::string> referenceAlleles{"G", "G", "G", "G"};
+    Population::MuInput input{keep, include, sex, chromosomes, 22, false, snp1, snp2,
+                              genoDose, secondAlleles, referenceAlleles, 4};
+    return checkMu(Population::calculateMu(input), {1.0, 0.0, 1.5, 0.0}, false,
+                   "mu noncontiguous include and keep");
+}
+
+bool testMuHardcallMissingFlipAndEmptyWeight() {
+    const std::vector<int> keep{0, 1, 2};
+    const std::vector<int> include{0, 1};
+    const std::vector<int> sex{2, 2, 2};
+    const std::vector<int> chromosomes{1, 1};
+    const std::vector<std::vector<bool>> snp1{
+        {true, false, true},
+        {true, true, true}};
+    const std::vector<std::vector<bool>> snp2{
+        {false, true, true},
+        {false, false, false}};
+    const std::vector<std::vector<float>> genoDose;
+    const std::vector<std::string> secondAlleles{"A", "A"};
+    const std::vector<std::string> referenceAlleles{"A", "G"};
+    Population::MuInput input{keep, include, sex, chromosomes, 22, false, snp1, snp2,
+                              genoDose, secondAlleles, referenceAlleles, 2};
+    return checkMu(Population::calculateMu(input), {0.5, 0.0}, false,
+                   "mu hardcall missing, flip and empty weight");
+}
+
+bool testMuChromosomeXSexWeights() {
+    const std::vector<int> keep{0, 1, 2};
+    const std::vector<int> include{0};
+    const std::vector<int> sex{1, 2, 0};
+    const std::vector<int> chromosomes{23};
+    const std::vector<std::vector<bool>> snp1{
+        {true, false, true}};
+    const std::vector<std::vector<bool>> snp2{
+        {true, true, true}};
+    const std::vector<std::vector<float>> genoDose;
+    const std::vector<std::string> secondAlleles{"A"};
+    const std::vector<std::string> referenceAlleles{"G"};
+    Population::MuInput input{keep, include, sex, chromosomes, 22, false, snp1, snp2,
+                              genoDose, secondAlleles, referenceAlleles, 1};
+    return checkMu(Population::calculateMu(input), {1.6}, true,
+                   "mu chromosome X sex weights");
+}
+
+bool testMuChromosomeXWithoutMissingSex() {
+    const std::vector<int> keep{0, 1, 2};
+    const std::vector<int> include{0};
+    const std::vector<int> sex{2, 2, 2};
+    const std::vector<int> chromosomes{23};
+    const std::vector<std::vector<bool>> snp1{
+        {true, false, true}};
+    const std::vector<std::vector<bool>> snp2{
+        {true, true, true}};
+    const std::vector<std::vector<float>> genoDose;
+    const std::vector<std::string> secondAlleles{"A"};
+    const std::vector<std::string> referenceAlleles{"G"};
+    Population::MuInput input{keep, include, sex, chromosomes, 22, false, snp1, snp2,
+                              genoDose, secondAlleles, referenceAlleles, 1};
+    return checkMu(Population::calculateMu(input), {1.6666666666666667}, false,
+                   "mu chromosome X without missing sex");
+}
+
+bool testMuOtherChromosomeWeight() {
+    const std::vector<int> keep{0, 1};
+    const std::vector<int> include{0};
+    const std::vector<int> sex{1, 2};
+    const std::vector<int> chromosomes{24};
+    const std::vector<std::vector<bool>> snp1{
+        {true, false}};
+    const std::vector<std::vector<bool>> snp2{
+        {true, true}};
+    const std::vector<std::vector<float>> genoDose;
+    const std::vector<std::string> secondAlleles{"A"};
+    const std::vector<std::string> referenceAlleles{"G"};
+    Population::MuInput input{keep, include, sex, chromosomes, 22, false, snp1, snp2,
+                              genoDose, secondAlleles, referenceAlleles, 1};
+    return checkMu(Population::calculateMu(input), {1.5}, false,
+                   "mu other chromosome weight");
+}
+
+bool testMuDosageMissingValues() {
+    const std::vector<int> keep{0, 1, 2};
+    const std::vector<int> include{0, 1, 2};
+    const std::vector<int> sex{2, 2, 2};
+    const std::vector<int> chromosomes{1, 1, 1};
+    const std::vector<std::vector<bool>> snp1;
+    const std::vector<std::vector<bool>> snp2;
+    const std::vector<std::vector<float>> genoDose{
+        {0.0f, 100000.0f, 0.25f},
+        {1.0f, 100001.0f, 100001.0f},
+        {100000.0f, 100000.0f, 1.75f}};
+    const std::vector<std::string> secondAlleles;
+    const std::vector<std::string> referenceAlleles;
+    Population::MuInput input{keep, include, sex, chromosomes, 22, true, snp1, snp2,
+                              genoDose, secondAlleles, referenceAlleles, 3};
+    return checkMu(Population::calculateMu(input), {0.5, 0.0, 1.0}, false,
+                   "mu dosage missing values");
+}
+
 bool testChromosomeXScaling() {
     Population::Matrix<float> X = makeMatrix<float>({
         {2.0, 100000.0},
@@ -350,6 +480,12 @@ int main() {
     if(!testDoubleDosageZeroVariance()) return 1;
     if(!testDoubleDosageStandardization()) return 1;
     if(!testDoubleDosageMissingToZero()) return 1;
+    if(!testMuNoncontiguousIncludeAndKeep()) return 1;
+    if(!testMuHardcallMissingFlipAndEmptyWeight()) return 1;
+    if(!testMuChromosomeXSexWeights()) return 1;
+    if(!testMuChromosomeXWithoutMissingSex()) return 1;
+    if(!testMuOtherChromosomeWeight()) return 1;
+    if(!testMuDosageMissingValues()) return 1;
     if(!testChromosomeXScaling()) return 1;
     if(!testChromosomeXKeepMapping()) return 1;
     if(!testNoncontiguousKeepWithUnknownIds()) return 1;
