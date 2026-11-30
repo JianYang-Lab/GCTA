@@ -959,44 +959,17 @@ void gcta::read_imp_dose_mach(string dosefile, string kp_indi_file, string rm_in
 void gcta::read_imp_info_beagle(string zinfofile) {
     _dosage_flag = true;
 
-    const int MAX_LINE_LENGTH = 1000;
-    char buf[MAX_LINE_LENGTH];
-    string str_buf, errmsg = "Reading SNP summary information filed? Please check the format of [" + zinfofile + "].";
-
-    string c_buf;
-    int i_buf;
-    double f_buf = 0.0;
     gzifstream zinf;
     zinf.open(zinfofile.c_str());
     if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + zinfofile + "] to read.");
     LOGGER << "Reading summary information of the imputed SNPs (BEAGLE output) ..." << endl;
-    zinf.getline(buf, MAX_LINE_LENGTH, '\n'); // skip the header
-    while (1) {
-        zinf.getline(buf, MAX_LINE_LENGTH, '\n');
-        if (zinf.fail() || !zinf.good()) break;
-        stringstream ss(buf);
-        string nerr = errmsg + "\nError line: " + ss.str();
-        if (!(ss >> i_buf)) LOGGER.e(0, nerr);
-        _chr.push_back(i_buf);
-        if (!(ss >> str_buf)) LOGGER.e(0, nerr);
-        _snp_name.push_back(str_buf);
-        if (!(ss >> i_buf)) LOGGER.e(0, nerr);
-        _bp.push_back(i_buf);
-        if (!(ss >> c_buf)) LOGGER.e(0, nerr);
-        _allele1.push_back(c_buf);
-        if (!(ss >> c_buf)) LOGGER.e(0, nerr);
-        _allele2.push_back(c_buf);
-        if (!(ss >> str_buf)) LOGGER.e(0, nerr);
-        if (!(ss >> str_buf)) LOGGER.e(0, nerr);
-        if (!(ss >> str_buf)) LOGGER.e(0, nerr);
-        if (!(ss >> f_buf)) LOGGER.e(0, nerr);
-        if (!(ss >> f_buf)) LOGGER.e(0, nerr);
-        if (!(ss >> f_buf)) LOGGER.e(0, nerr);
-        _impRsq.push_back(f_buf);
-        if (!(ss >> f_buf)) LOGGER.e(0, nerr);
-        if (!(ss >> f_buf)) LOGGER.e(0, nerr);
-        if (ss >> f_buf) LOGGER.e(0, nerr);
-    }
+    DosageMap::Beagle map = DosageMap::readBeagle(zinf, zinfofile);
+    _chr = std::move(map.chromosomes);
+    _snp_name = std::move(map.snpNames);
+    _bp = std::move(map.positions);
+    _allele1 = std::move(map.firstAlleles);
+    _allele2 = std::move(map.secondAlleles);
+    _impRsq = std::move(map.rsq);
     zinf.clear();
     zinf.close();
     _snp_num = _snp_name.size();

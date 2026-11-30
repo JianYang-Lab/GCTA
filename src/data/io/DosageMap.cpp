@@ -69,3 +69,46 @@ DosageMap::Mach DosageMap::readMachGz(std::istream &input, const std::string &fi
     }
     return map;
 }
+
+DosageMap::Beagle DosageMap::readBeagle(std::istream &input, const std::string &filename) {
+    Beagle map;
+    const std::string errorPrefix =
+        "Reading SNP summary information filed? Please check the format of [" + filename + "].";
+    char buffer[1000];
+
+    input.getline(buffer, sizeof(buffer), '\n'); // skip the header
+    while(true) {
+        input.getline(buffer, sizeof(buffer), '\n');
+        if(input.fail() || !input.good()) break;
+
+        std::istringstream stream(buffer);
+        const std::string errorString = errorPrefix + "\nError line: " + stream.str();
+
+        int value = 0;
+        if(!(stream >> value)) LOGGER.e(0, errorString);
+        map.chromosomes.push_back(value);
+        std::string token;
+        if(!(stream >> token)) LOGGER.e(0, errorString);
+        map.snpNames.push_back(token);
+        if(!(stream >> value)) LOGGER.e(0, errorString);
+        map.positions.push_back(value);
+        if(!(stream >> token)) LOGGER.e(0, errorString);
+        map.firstAlleles.push_back(token);
+        if(!(stream >> token)) LOGGER.e(0, errorString);
+        map.secondAlleles.push_back(token);
+        for(int i = 0; i < 3; i++) {
+            if(!(stream >> token)) LOGGER.e(0, errorString);
+        }
+
+        double rsq = 0.0;
+        for(int i = 0; i < 3; i++) {
+            if(!(stream >> rsq)) LOGGER.e(0, errorString);
+        }
+        map.rsq.push_back(rsq);
+        for(int i = 0; i < 2; i++) {
+            if(!(stream >> rsq)) LOGGER.e(0, errorString);
+        }
+        if(stream >> rsq) LOGGER.e(0, errorString);
+    }
+    return map;
+}

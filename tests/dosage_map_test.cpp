@@ -38,6 +38,12 @@ bool checkDoubles(const std::vector<double> &actual,
     return check(actual == expected, label + " differ");
 }
 
+bool checkInts(const std::vector<int> &actual,
+               const std::vector<int> &expected,
+               const std::string &label) {
+    return check(actual == expected, label + " differ");
+}
+
 DosageMap::Mach readPlain(const std::string &contents, const std::string &filename = "plain.info") {
     std::istringstream input(contents);
     return DosageMap::readMach(input, filename);
@@ -46,6 +52,12 @@ DosageMap::Mach readPlain(const std::string &contents, const std::string &filena
 DosageMap::Mach readGz(const std::string &contents, const std::string &filename = "plain.info.gz") {
     std::istringstream input(contents);
     return DosageMap::readMachGz(input, filename);
+}
+
+DosageMap::Beagle readBeagleMap(const std::string &contents,
+                                const std::string &filename = "beagle.info") {
+    std::istringstream input(contents);
+    return DosageMap::readBeagle(input, filename);
 }
 
 bool testPlainValid() {
@@ -125,6 +137,63 @@ bool testGzModeSkipsUnterminatedFinalRow() {
         checkDoubles(map.rsq, {0.4}, "gz-mode unterminated final Rsq values");
 }
 
+bool testBeagleValid() {
+    const std::string contents =
+        "#CHROM SNP BP A1 A2 X X X 0 0 0 0 0\n"
+        "1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4 0.5\n"
+        "2 rs1 2000 C T y y y 0.5 0.6 0.7 0.8 0.9\n";
+    const DosageMap::Beagle map = readBeagleMap(contents);
+
+    return checkInts(map.chromosomes, {1, 2}, "BEAGLE chromosomes") &&
+        checkStrings(map.snpNames, {"rs0", "rs1"}, "BEAGLE SNP names") &&
+        checkInts(map.positions, {1000, 2000}, "BEAGLE positions") &&
+        checkStrings(map.firstAlleles, {"A", "C"}, "BEAGLE first alleles") &&
+        checkStrings(map.secondAlleles, {"G", "T"}, "BEAGLE second alleles") &&
+        checkDoubles(map.rsq, {0.3, 0.7}, "BEAGLE Rsq values");
+}
+
+bool testBeagleFinalRowWithoutNewline() {
+    const std::string skipped =
+        "#CHROM SNP BP A1 A2 X X X 0 0 0 0 0\n"
+        "1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4 0.5\n"
+        "2 rs1 2000 C T y y y 0.5 0.6 0.7 0.8 0.9";
+    const DosageMap::Beagle skippedMap = readBeagleMap(skipped);
+    const std::string terminated = skipped + "\n";
+    const DosageMap::Beagle terminatedMap = readBeagleMap(terminated);
+
+    return checkInts(skippedMap.chromosomes, {1}, "BEAGLE unterminated final chromosomes") &&
+        checkStrings(skippedMap.snpNames, {"rs0"}, "BEAGLE unterminated final SNP names") &&
+        checkDoubles(skippedMap.rsq, {0.3}, "BEAGLE unterminated final Rsq values") &&
+        checkInts(terminatedMap.chromosomes, {1, 2}, "BEAGLE terminated chromosomes") &&
+        checkStrings(terminatedMap.snpNames, {"rs0", "rs1"}, "BEAGLE terminated SNP names") &&
+        checkDoubles(terminatedMap.rsq, {0.3, 0.7}, "BEAGLE terminated Rsq values");
+}
+
+bool testBeagleHeaderOnly() {
+    const DosageMap::Beagle map =
+        readBeagleMap("#CHROM SNP BP A1 A2 X X X 0 0 0 0 0\n");
+
+    return checkInts(map.chromosomes, {}, "BEAGLE header-only chromosomes") &&
+        checkStrings(map.snpNames, {}, "BEAGLE header-only SNP names") &&
+        checkInts(map.positions, {}, "BEAGLE header-only positions") &&
+        checkStrings(map.firstAlleles, {}, "BEAGLE header-only first alleles") &&
+        checkStrings(map.secondAlleles, {}, "BEAGLE header-only second alleles") &&
+        checkDoubles(map.rsq, {}, "BEAGLE header-only Rsq values");
+}
+
+bool testBeagleOverlongRowStopsSilently() {
+    const std::string contents =
+        "#CHROM SNP BP A1 A2 X X X 0 0 0 0 0\n"
+        "1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4 0.5\n"
+        "2 " + std::string(1200, 'x') + "\n"
+        "3 rs2 3000 A G x x x 0.1 0.2 0.3 0.4 0.5\n";
+    const DosageMap::Beagle map = readBeagleMap(contents);
+
+    return checkInts(map.chromosomes, {1}, "BEAGLE overlong row chromosomes") &&
+        checkStrings(map.snpNames, {"rs0"}, "BEAGLE overlong row SNP names") &&
+        checkDoubles(map.rsq, {0.3}, "BEAGLE overlong row Rsq values");
+}
+
 #ifndef _WIN32
 std::string stripAnsi(std::string text) {
     std::string clean;
@@ -138,6 +207,12 @@ std::string stripAnsi(std::string text) {
         clean += text[i++];
     }
     return clean;
+}
+
+std::string beagleFatal(const std::string &row) {
+    return "Error: Reading SNP summary information filed? Please check the format of [beagle.info].\n"
+        "Error line: " + row + "\n"
+        "An error occurs, please check the options or data\n";
 }
 
 bool expectFatal(const std::function<void()> &action,
@@ -201,6 +276,32 @@ bool testFatalRows() {
     }, missingQuality, "row missing quality") && ok;
     return ok;
 }
+
+bool testFatalBeagleRows() {
+    const std::string header = "#CHROM SNP BP A1 A2 X X X 0 0 0 0 0\n";
+    bool ok = true;
+    ok = expectFatal([header] {
+        readBeagleMap(header + "1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4\n");
+    }, beagleFatal("1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4"), "BEAGLE 12-token row") && ok;
+    ok = expectFatal([header] {
+        readBeagleMap(header + "1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4 0.5 0.6\n");
+    }, beagleFatal("1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4 0.5 0.6"), "BEAGLE 14-token row") && ok;
+    ok = expectFatal([header] {
+        readBeagleMap(header + "\n");
+    }, beagleFatal(""), "BEAGLE blank row") && ok;
+    ok = expectFatal([header] {
+        readBeagleMap(header + "1 rs0 1000 A\n");
+    }, beagleFatal("1 rs0 1000 A"), "BEAGLE row missing an allele") && ok;
+    ok = expectFatal([header] {
+        readBeagleMap(header + "chr1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4 0.5\n");
+    }, beagleFatal("chr1 rs0 1000 A G x x x 0.1 0.2 0.3 0.4 0.5"),
+        "BEAGLE non-integer chromosome") && ok;
+    ok = expectFatal([header] {
+        readBeagleMap(header + "1 rs0 pos A G x x x 0.1 0.2 0.3 0.4 0.5\n");
+    }, beagleFatal("1 rs0 pos A G x x x 0.1 0.2 0.3 0.4 0.5"),
+        "BEAGLE non-integer position") && ok;
+    return ok;
+}
 #endif
 
 }
@@ -213,9 +314,14 @@ int main() {
     ok = testPlainBlankLineTerminates() && ok;
     ok = testGzModeTerminatedText() && ok;
     ok = testGzModeSkipsUnterminatedFinalRow() && ok;
+    ok = testBeagleValid() && ok;
+    ok = testBeagleFinalRowWithoutNewline() && ok;
+    ok = testBeagleHeaderOnly() && ok;
+    ok = testBeagleOverlongRowStopsSilently() && ok;
 #ifndef _WIN32
     ok = testFatalHeaders() && ok;
     ok = testFatalRows() && ok;
+    ok = testFatalBeagleRows() && ok;
 #endif
     return ok ? 0 : 1;
 }
