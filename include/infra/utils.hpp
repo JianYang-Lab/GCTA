@@ -46,6 +46,8 @@ std::string getOSName();
 uint64_t getFileByteSize(FILE * file);
 void keep_id_map(const std::vector<std::string> &idList, std::map<std::string, int> &idMap, std::vector<int> &keep);
 void remove_id_map(const std::vector<std::string> &idList, std::map<std::string, int> &idMap, std::vector<int> &keep);
+std::vector<int> membership_mask(const std::vector<std::string> &ids,
+                                 const std::map<std::string, int> &index);
 
 // Inline so libraries that do not link utils can still parse legacy token lists.
 inline int split_legacy_string(const std::string &str, std::vector<std::string> &fields,

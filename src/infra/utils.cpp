@@ -147,4 +147,13 @@ void remove_id_map(const std::vector<std::string> &idList, std::map<std::string,
     std::stable_sort(keep.begin(), keep.end());
 }
 
+std::vector<int> membership_mask(const std::vector<std::string> &ids,
+                                 const std::map<std::string, int> &index) {
+    std::vector<int> mask(ids.size());
+    for (size_t i = 0; i < ids.size(); i++) {
+        mask[i] = index.find(ids[i]) == index.end() ? 0 : 1;
+    }
+    return mask;
+}
+
 

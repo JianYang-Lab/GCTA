@@ -191,6 +191,15 @@ int main(){
     }
     if(keep != std::vector<int>({1, 5, 5})) return fail("duplicate id-map values were not kept");
 
+    std::map<std::string, int> membership{{"b", 7}, {"d", 2}};
+    if(membership_mask({"a", "b", "c", "d"}, membership) != std::vector<int>({0, 1, 0, 1})){
+        return fail("membership mask failed");
+    }
+    if(!membership_mask({}, membership).empty()) return fail("empty membership mask failed");
+    if(membership_mask({"a", "b"}, {}) != std::vector<int>({0, 0})){
+        return fail("membership mask accepted an empty index");
+    }
+
     if(getOSName().empty() || getSSEvar().empty() || getLocalTime().empty()) return fail("system helpers failed");
     if(getFileName("plain") != "plain" || getFileName("/tmp/prefix") != "prefix") return fail("basename failed");
     if(getPathName("plain") != "" || getPathName("/tmp/prefix") != "/tmp") return fail("dirname failed");

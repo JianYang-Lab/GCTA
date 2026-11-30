@@ -244,12 +244,7 @@ void gcta::read_bedfile(string bedfile)
 }
 
 void gcta::get_rsnp(vector<int> &rsnp) {
-    rsnp.clear();
-    rsnp.resize(_snp_num);
-    for (int i = 0; i < _snp_num; i++) {
-        if (_snp_name_map.find(_snp_name[i]) != _snp_name_map.end()) rsnp[i] = 1;
-        else rsnp[i] = 0;
-    }
+    rsnp = membership_mask(_snp_name, _snp_name_map);
 }
 
 void gcta::get_rindi(vector<int> &rindi) {
