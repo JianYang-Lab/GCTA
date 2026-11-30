@@ -17,6 +17,7 @@
 #include "analysis/SNPBLUP.h"
 
 #include "data/SnpSet.h"
+#include "data/io/BimFile.h"
 #include "data/io/DosageMap.h"
 #include "data/io/FamFile.h"
 #include "data/io/GenotypeTextWriter.h"
@@ -111,36 +112,16 @@ void gcta::init_keep() {
 
 void gcta::read_bimfile(string bimfile) {
     // Read bim file: recombination rate is defined between SNP i and SNP i-1
-    int ibuf = 0;
-    string cbuf = "0";
-    double dbuf = 0.0;
-    string str_buf;
     ifstream Bim(bimfile.c_str());
     if (!Bim) LOGGER.e(0, "cannot open the file [" + bimfile + "] to read.");
     LOGGER << "Reading PLINK BIM file from [" + bimfile + "]." << endl;
-    _chr.clear();
-    _snp_name.clear();
-    _genet_dst.clear();
-    _bp.clear();
-    _allele1.clear();
-    _allele2.clear();
-    while (Bim) {
-        Bim >> ibuf;
-        if (Bim.eof()) break;
-        _chr.push_back(ibuf);
-        Bim >> str_buf;
-        _snp_name.push_back(str_buf);
-        Bim >> dbuf;
-        _genet_dst.push_back(dbuf);
-        Bim >> ibuf;
-        _bp.push_back(ibuf);
-        Bim >> cbuf;
-        StrFunc::to_upper(cbuf);
-        _allele1.push_back(cbuf);
-        Bim >> cbuf;
-        StrFunc::to_upper(cbuf);
-        _allele2.push_back(cbuf);
-    }
+    BimFile::Records records = BimFile::readTokenBim(Bim);
+    _chr = std::move(records.chromosomes);
+    _snp_name = std::move(records.snpNames);
+    _genet_dst = std::move(records.geneticDistances);
+    _bp = std::move(records.positions);
+    _allele1 = std::move(records.allele1);
+    _allele2 = std::move(records.allele2);
     Bim.close();
     _snp_num = _chr.size();
     _ref_A = _allele1;
