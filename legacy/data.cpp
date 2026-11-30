@@ -19,6 +19,7 @@
 #include "data/SnpSet.h"
 #include "data/io/DosageMap.h"
 #include "data/io/GenotypeTextWriter.h"
+#include "data/io/IdList.h"
 #include "data/io/PlinkWriter.h"
 
 #include "infra/Logger.h"
@@ -1277,17 +1278,7 @@ void gcta::read_indi_list(string indi_list_file, vector<string> &indi_list)
 {
     ifstream i_indi_list(indi_list_file.c_str());
     if (!i_indi_list) LOGGER.e(0, "cannot open the file [" + indi_list_file + "] to read.");
-    string str_buf, id_buf;
-    indi_list.clear();
-    while (i_indi_list) {
-        i_indi_list >> str_buf;
-        if (i_indi_list.eof()) break;
-        id_buf = str_buf + ":";
-        i_indi_list >> str_buf;
-        id_buf += str_buf;
-        indi_list.push_back(id_buf);
-        getline(i_indi_list, str_buf);
-    }
+    indi_list = IdList::readIndividualList(i_indi_list);
     i_indi_list.close();
 }
 
