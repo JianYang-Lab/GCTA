@@ -198,6 +198,96 @@ std::vector<std::string> SummaryFile::removeFreqDiffSnps(
 }
 
 template<typename Scalar>
+std::vector<std::string> SummaryFile::removeBadSnps(
+    const std::vector<std::string> &snpName,
+    const std::vector<int> &snpRemain,
+    const std::vector<std::vector<bool>> &snpFlag,
+    std::vector<std::vector<std::string>> &snpA1,
+    std::vector<std::vector<std::string>> &snpA2,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpFreq,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpB,
+    const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpSe,
+    const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpPval,
+    const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpN,
+    const std::map<std::string, int> &plinkSnpNameMap,
+    const std::vector<std::string> &snpRefA1,
+    const std::vector<std::string> &snpRefA2,
+    int ntarget, int ncovar, const std::string &outfileName) {
+    const double minSe = 1e-6;
+    const int nsnp = snpRemain.size();
+    const int npheno = ntarget + ncovar;
+    double snpFreqBak = 0.0;
+    std::string snpA1Bak = "", snpA2Bak = "";
+    std::vector<std::string> badSnps;
+
+    for(int i = 0; i < nsnp; i++) {
+        bool iterFlag = true;
+        int snpIndx = -9;
+        std::vector<std::string> alleleBuf;
+        const auto iter = plinkSnpNameMap.find(snpName[snpRemain[i]]);
+        if(iter != plinkSnpNameMap.end()) snpIndx = iter->second;
+        if(snpIndx > 0) {
+            alleleBuf.push_back(snpRefA1[snpIndx]);
+            alleleBuf.push_back(snpRefA2[snpIndx]);
+        } else {
+            for(int j = 0; j < npheno; j++) {
+                if(snpFlag[j][snpRemain[i]]) {
+                    alleleBuf.push_back(snpA1[j][snpRemain[i]]);
+                    alleleBuf.push_back(snpA2[j][snpRemain[i]]);
+                    break;
+                }
+            }
+        }
+
+        snpA1Bak = alleleBuf[0]; snpA2Bak = alleleBuf[1];
+        for(int j = 0; j < npheno; j++) {
+            if(!snpFlag[j][snpRemain[i]]) continue;
+            alleleBuf.push_back(snpA1[j][snpRemain[i]]);
+            alleleBuf.push_back(snpA2[j][snpRemain[i]]);
+            if(std::isnan(snpB(snpRemain[i], j)) || std::isnan(snpSe(snpRemain[i], j)) ||
+               std::isnan(snpPval(snpRemain[i], j)) || std::isnan(snpN(snpRemain[i], j))) {
+                iterFlag = false; break;
+            }
+            if(snpSe(snpRemain[i], j) < minSe) {
+                iterFlag = false; break;
+            }
+            if(iterFlag && (alleleBuf[0] != snpA1[j][snpRemain[i]])) {
+                snpB(snpRemain[i], j) = -1 * snpB(snpRemain[i], j);
+                if(!std::isnan(snpFreq(snpRemain[i], j)))
+                    snpFreq(snpRemain[i], j) = 1 - snpFreq(snpRemain[i], j);
+                std::swap(snpA1[j][snpRemain[i]], snpA2[j][snpRemain[i]]);
+            }
+            snpFreqBak = snpFreq(snpRemain[i], j);
+        }
+
+        std::stable_sort(alleleBuf.begin(), alleleBuf.end());
+        alleleBuf.erase(std::unique(alleleBuf.begin(), alleleBuf.end()), alleleBuf.end());
+        if(alleleBuf.size() != 2) iterFlag = false;
+        if(!iterFlag) badSnps.push_back(snpName[snpRemain[i]]);
+
+        if(!snpFlag[0][snpRemain[i]]) {
+            snpA1[0][snpRemain[i]] = snpA1Bak;
+            snpA2[0][snpRemain[i]] = snpA2Bak;
+            snpFreq(snpRemain[i], 0) = snpFreqBak;
+        }
+    }
+
+    if(!badSnps.empty()) {
+        const std::string badSnpFile = outfileName + ".badsnps";
+        std::ofstream output(badSnpFile.c_str());
+        if(!output) LOGGER.e(0, "cannot open file [" + badSnpFile + "] to write bad SNPs.");
+        for(const std::string &snp : badSnps) output << snp << std::endl;
+        output.close();
+        LOGGER.i(0, std::to_string(badSnps.size()) +
+                    " SNPs have missing value or mismatched alleles. These SNPs have been saved in [" +
+                    badSnpFile + "].");
+    }
+
+    std::stable_sort(badSnps.begin(), badSnps.end());
+    return badSnps;
+}
+
+template<typename Scalar>
 double SummaryFile::readSingleTraitTxt(std::istream &input, const std::string &filename,
                                        const std::map<std::string, int> &idMap,
                                        std::vector<std::string> &snpA1, std::vector<std::string> &snpA2,
@@ -324,6 +414,28 @@ template std::vector<std::string> SummaryFile::removeFreqDiffSnps<float>(
     const std::map<std::string, int> &, const std::vector<double> &,
     const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
     const std::vector<std::vector<bool>> &, int, double, const std::string &);
+template std::vector<std::string> SummaryFile::removeBadSnps<double>(
+    const std::vector<std::string> &, const std::vector<int> &,
+    const std::vector<std::vector<bool>> &, std::vector<std::vector<std::string>> &,
+    std::vector<std::vector<std::string>> &,
+    Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+    Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+    const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+    const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+    const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+    const std::map<std::string, int> &, const std::vector<std::string> &,
+    const std::vector<std::string> &, int, int, const std::string &);
+template std::vector<std::string> SummaryFile::removeBadSnps<float>(
+    const std::vector<std::string> &, const std::vector<int> &,
+    const std::vector<std::vector<bool>> &, std::vector<std::vector<std::string>> &,
+    std::vector<std::vector<std::string>> &,
+    Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+    Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+    const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+    const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+    const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+    const std::map<std::string, int> &, const std::vector<std::string> &,
+    const std::vector<std::string> &, int, int, const std::string &);
 
 template double SummaryFile::readSingleTraitTxt<double>(
     std::istream &, const std::string &, const std::map<std::string, int> &,

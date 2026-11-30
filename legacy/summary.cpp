@@ -7,8 +7,6 @@
 #include <algorithm>
 #include <iterator>
 
-const double eps = 1e-6;
-
 void gcta::init_meta_snp_map(vector<string> snplist, map<string, int> &snp_name_map, vector<string> &snp_name, vector<int> &remain_snp) {
     SummaryFile::initMetaSnpMap(snplist, snp_name_map, snp_name, remain_snp);
 }
@@ -91,93 +89,12 @@ double gcta::read_single_metafile_gz(string metafile, map<string, int> id_map,
 vector<string> gcta::remove_bad_snps(vector<string> snp_name, vector<int> snp_remain, vector<vector<bool>> snp_flag, vector<vector<string>> &snp_a1, vector<vector<string>> &snp_a2, eigenMatrix &snp_freq,  
                                     eigenMatrix &snp_b, eigenMatrix snp_se, eigenMatrix snp_pval, eigenMatrix snp_n, map<string,int> plink_snp_name_map, vector<string> snp_ref_a1, vector<string> snp_ref_a2, 
                                     int ntarget, int ncovar, string outfile_name) {
-    int i=0, j=0, nsnp = snp_remain.size(), npheno = ntarget+ncovar;
-    double snp_freq_bak = 0.0;
-    string snp_a1_bak = "", snp_a2_bak = ""; 
-    vector<string> badsnps;
-    vector<int> bad_indx;
-    map<string,int>::iterator iter;
-    vector<vector<bool>> flip_flag(npheno);
-
-    for(i=0; i<npheno; i++) {
-        flip_flag[i].resize(nsnp);
-        for(j=0; j<nsnp; j++) flip_flag[i][j] = false;
-    }
-
-    for( i=0; i<nsnp; i++) {
-        bool iterFlag=true;
-        int snpindx = -9;
-        vector<string> allelebuf;
-        // Choose a SNP
-        iter = plink_snp_name_map.find(snp_name[snp_remain[i]]);
-        if(iter!=plink_snp_name_map.end()) snpindx = iter->second;
-        // Alleles
-        if(snpindx > 0) {
-            allelebuf.push_back(snp_ref_a1[snpindx]); allelebuf.push_back(snp_ref_a2[snpindx]);
-        } else {
-            for(j=0; j<npheno; j++) {
-                if(snp_flag[j][snp_remain[i]]) {
-                    allelebuf.push_back(snp_a1[j][snp_remain[i]]); 
-                    allelebuf.push_back(snp_a2[j][snp_remain[i]]);
-                    break;
-                }
-            }
-        }
-
-        snp_a1_bak = allelebuf[0]; snp_a2_bak = allelebuf[1];
-        for(j=0; j<npheno; j++) {
-            if(!snp_flag[j][snp_remain[i]]) continue;
-            // Alleles
-            allelebuf.push_back(snp_a1[j][snp_remain[i]]);
-            allelebuf.push_back(snp_a2[j][snp_remain[i]]);
-            // Removing SNPs with missing value
-            if( std::isnan(snp_b(snp_remain[i],j)) || std::isnan(snp_se(snp_remain[i],j)) || std::isnan(snp_pval(snp_remain[i],j)) || std::isnan(snp_n(snp_remain[i],j)) ) {
-                iterFlag=false; break;
-            }
-            // Removing SNPs with extremely small SE
-            if(snp_se(snp_remain[i],j) < eps) {
-                iterFlag=false; break;
-            }
-            // Alignment of b
-            if(iterFlag && (allelebuf[0] != snp_a1[j][snp_remain[i]])) {
-                snp_b(snp_remain[i],j) = -1*snp_b(snp_remain[i],j);
-                if(!std::isnan(snp_freq(snp_remain[i],j))) 
-                    snp_freq(snp_remain[i],j)  =  1 - snp_freq(snp_remain[i],j);
-                std::swap(snp_a1[j][snp_remain[i]], snp_a2[j][snp_remain[i]]);
-            }
-            snp_freq_bak = snp_freq(snp_remain[i],j);
-        }
-
-        // Remove SNPs with multiple alleles
-        stable_sort(allelebuf.begin(), allelebuf.end());      
-        allelebuf.erase(unique(allelebuf.begin(), allelebuf.end()), allelebuf.end());
-        if(allelebuf.size()!=2) iterFlag=false;
-        // Collect bad SNPs
-        if(iterFlag==false) {
-            badsnps.push_back(snp_name[snp_remain[i]]);
-        }
-        
-        // update the estimates for the first phenotype
-        if(!snp_flag[0][snp_remain[i]]) {
-            snp_a1[0][snp_remain[i]] = snp_a1_bak;
-            snp_a2[0][snp_remain[i]] = snp_a2_bak;
-            snp_freq(snp_remain[i],0) = snp_freq_bak;
-        }
-    }
-
-    if (!badsnps.empty()) {
-        string badsnpfile = outfile_name + ".badsnps", strbuf="";
-        ofstream obadsnp(badsnpfile.c_str());
-        if(!obadsnp) LOGGER.e(0, "cannot open file [" + badsnpfile + "] to write bad SNPs.");
-        int nbadsnps = badsnps.size();
-        for (i = 0; i < nbadsnps; i++) 
-            obadsnp << badsnps[i] << endl;
-        obadsnp.close();
-        LOGGER.i(0,  to_string(nbadsnps) + " SNPs have missing value or mismatched alleles. These SNPs have been saved in [" + badsnpfile + "].");
-    }
-   
-    stable_sort(badsnps.begin(), badsnps.end());
-    return badsnps;
+    return SummaryFile::removeBadSnps<eigenMatrix::Scalar>(snp_name, snp_remain, snp_flag,
+                                                           snp_a1, snp_a2, snp_freq, snp_b,
+                                                           snp_se, snp_pval, snp_n,
+                                                           plink_snp_name_map, snp_ref_a1,
+                                                           snp_ref_a2, ntarget, ncovar,
+                                                           outfile_name);
 }
 
 vector<string> gcta::remove_freq_diff_snps(vector<string> meta_snp_name, vector<int> meta_snp_remain, map<string,int> snp_name_map, vector<double> ref_freq, eigenMatrix meta_freq, vector<vector<bool>> snp_flag, int ntrait, double freq_thresh, string outfile_name) {

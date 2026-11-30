@@ -37,6 +37,22 @@ namespace SummaryFile {
         const std::vector<std::vector<bool>> &snpFlag,
         int ntrait, double freqThresh, const std::string &outfileName);
     template<typename Scalar>
+    std::vector<std::string> removeBadSnps(
+        const std::vector<std::string> &snpName,
+        const std::vector<int> &snpRemain,
+        const std::vector<std::vector<bool>> &snpFlag,
+        std::vector<std::vector<std::string>> &snpA1,
+        std::vector<std::vector<std::string>> &snpA2,
+        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpFreq,
+        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpB,
+        const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpSe,
+        const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpPval,
+        const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &snpN,
+        const std::map<std::string, int> &plinkSnpNameMap,
+        const std::vector<std::string> &snpRefA1,
+        const std::vector<std::string> &snpRefA2,
+        int ntarget, int ncovar, const std::string &outfileName);
+    template<typename Scalar>
     double readSingleTraitTxt(std::istream &input, const std::string &filename,
                               const std::map<std::string, int> &idMap,
                               std::vector<std::string> &snpA1, std::vector<std::string> &snpA2,
@@ -67,6 +83,28 @@ namespace SummaryFile {
         const std::map<std::string, int> &, const std::vector<double> &,
         const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
         const std::vector<std::vector<bool>> &, int, double, const std::string &);
+    extern template std::vector<std::string> removeBadSnps<double>(
+        const std::vector<std::string> &, const std::vector<int> &,
+        const std::vector<std::vector<bool>> &, std::vector<std::vector<std::string>> &,
+        std::vector<std::vector<std::string>> &,
+        Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+        Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+        const std::map<std::string, int> &, const std::vector<std::string> &,
+        const std::vector<std::string> &, int, int, const std::string &);
+    extern template std::vector<std::string> removeBadSnps<float>(
+        const std::vector<std::string> &, const std::vector<int> &,
+        const std::vector<std::vector<bool>> &, std::vector<std::vector<std::string>> &,
+        std::vector<std::vector<std::string>> &,
+        Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+        Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+        const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+        const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+        const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+        const std::map<std::string, int> &, const std::vector<std::string> &,
+        const std::vector<std::string> &, int, int, const std::string &);
     extern template double readSingleTraitTxt<double>(
         std::istream &, const std::string &, const std::map<std::string, int> &,
         std::vector<std::string> &, std::vector<std::string> &,

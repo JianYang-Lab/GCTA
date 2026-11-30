@@ -642,6 +642,169 @@ bool testFreqDiffThresholdOrder(const std::string &precision) {
     return ok;
 }
 
+template<typename Scalar>
+struct BadSnpFixture {
+    std::vector<std::string> snpName;
+    std::vector<int> snpRemain;
+    std::vector<std::vector<bool>> snpFlag;
+    std::vector<std::vector<std::string>> snpA1;
+    std::vector<std::vector<std::string>> snpA2;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> snpFreq;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> snpB;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> snpSe;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> snpPval;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> snpN;
+    std::map<std::string, int> plinkSnpNameMap;
+    std::vector<std::string> snpRefA1;
+    std::vector<std::string> snpRefA2;
+
+    BadSnpFixture(const std::vector<std::string> &names, int npheno)
+        : snpName(names), snpRemain(names.size()),
+          snpFlag(npheno, std::vector<bool>(names.size(), false)),
+          snpA1(npheno, std::vector<std::string>(names.size())),
+          snpA2(npheno, std::vector<std::string>(names.size())),
+          snpFreq(names.size(), npheno),
+          snpB(names.size(), npheno),
+          snpSe(names.size(), npheno),
+          snpPval(names.size(), npheno),
+          snpN(names.size(), npheno) {
+        for(std::size_t i = 0; i < names.size(); i++)
+            snpRemain[i] = static_cast<int>(i);
+    }
+
+    void set(int snp, int trait, const std::string &a1, const std::string &a2,
+             double freq, double b, double se, double p, double n,
+             bool flagged = true) {
+        snpFlag[trait][snp] = flagged;
+        snpA1[trait][snp] = a1;
+        snpA2[trait][snp] = a2;
+        snpFreq(snp, trait) = static_cast<Scalar>(freq);
+        snpB(snp, trait) = static_cast<Scalar>(b);
+        snpSe(snp, trait) = static_cast<Scalar>(se);
+        snpPval(snp, trait) = static_cast<Scalar>(p);
+        snpN(snp, trait) = static_cast<Scalar>(n);
+    }
+
+    std::vector<std::string> run(int ntarget, int ncovar,
+                                 const std::string &outfileName) {
+        return SummaryFile::removeBadSnps<Scalar>(
+            snpName, snpRemain, snpFlag, snpA1, snpA2, snpFreq, snpB,
+            snpSe, snpPval, snpN, plinkSnpNameMap, snpRefA1, snpRefA2,
+            ntarget, ncovar, outfileName);
+    }
+};
+
+template<typename Scalar>
+bool testBadSnpReferenceAlignment(const std::string &precision) {
+    const std::string label = "bad-snp reference alignment " + precision;
+    BadSnpFixture<Scalar> fixture({"rsFlip"}, 1);
+    fixture.set(0, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.plinkSnpNameMap = {{"rsFlip", 1}};
+    fixture.snpRefA1 = {"C", "G"};
+    fixture.snpRefA2 = {"T", "A"};
+    const std::filesystem::path outfile = casePath("bad-snp-ref-align");
+    const auto result = fixture.run(1, 0, outfile.string());
+
+    bool ok = checkStrings(result, {}, label + " result");
+    ok = check(fixture.snpB(0, 0) == static_cast<Scalar>(-0.5),
+               label + " beta") && ok;
+    ok = check(fixture.snpFreq(0, 0) == static_cast<Scalar>(0.75),
+               label + " frequency") && ok;
+    ok = check(fixture.snpA1[0][0] == "G" && fixture.snpA2[0][0] == "A",
+               label + " alleles") && ok;
+    ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
+               label + " wrote a file") && ok;
+    return ok;
+}
+
+template<typename Scalar>
+bool testBadSnpReferenceIndexZero(const std::string &precision) {
+    const std::string label = "bad-snp reference index zero " + precision;
+    BadSnpFixture<Scalar> fixture({"rsZero"}, 2);
+    fixture.set(0, 0, "C", "T", 0.9, 0.3, 0.25, 0.04, 500, false);
+    fixture.set(0, 1, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.plinkSnpNameMap = {{"rsZero", 0}};
+    fixture.snpRefA1 = {"G"};
+    fixture.snpRefA2 = {"A"};
+    const std::filesystem::path outfile = casePath("bad-snp-ref-zero");
+    const auto result = fixture.run(1, 1, outfile.string());
+
+    bool ok = checkStrings(result, {}, label + " result");
+    ok = check(fixture.snpB(0, 1) == static_cast<Scalar>(0.5),
+               label + " beta") && ok;
+    ok = check(fixture.snpFreq(0, 1) == static_cast<Scalar>(0.25),
+               label + " frequency") && ok;
+    ok = check(fixture.snpA1[1][0] == "A" && fixture.snpA2[1][0] == "G",
+               label + " alleles") && ok;
+    ok = check(fixture.snpA1[0][0] == "A" && fixture.snpA2[0][0] == "G",
+               label + " restored alleles") && ok;
+    ok = check(fixture.snpFreq(0, 0) == static_cast<Scalar>(0.25),
+               label + " restored frequency") && ok;
+    ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
+               label + " wrote a file") && ok;
+    return ok;
+}
+
+template<typename Scalar>
+bool testBadSnpMissingAndMultiallelic(const std::string &precision) {
+    const std::string label = "bad-snp missing and multiallelic " + precision;
+    const Scalar nanValue = std::numeric_limits<Scalar>::quiet_NaN();
+    BadSnpFixture<Scalar> fixture(
+        {"rsNanB", "rsNanSe", "rsNanPval", "rsNanN", "rsTinySe", "rsMulti"}, 1);
+    fixture.set(0, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.snpB(0, 0) = nanValue;
+    fixture.set(1, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.snpSe(1, 0) = nanValue;
+    fixture.set(2, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.snpPval(2, 0) = nanValue;
+    fixture.set(3, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.snpN(3, 0) = nanValue;
+    fixture.set(4, 0, "A", "G", 0.25, 0.5, 5e-7, 0.01, 1000);
+    fixture.set(5, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.plinkSnpNameMap = {{"rsMulti", 1}};
+    fixture.snpRefA1 = {"C", "A"};
+    fixture.snpRefA2 = {"T", "C"};
+    const std::filesystem::path outfile = casePath("bad-snp-missing");
+    const std::string badSnpFile = outfile.string() + ".badsnps";
+    const auto result = fixture.run(1, 0, outfile.string());
+
+    bool ok = checkStrings(result,
+                           {"rsMulti", "rsNanB", "rsNanN", "rsNanPval",
+                            "rsNanSe", "rsTinySe"},
+                           label + " result");
+    ok = check(readFileBytes(badSnpFile) ==
+               "rsNanB\nrsNanSe\nrsNanPval\nrsNanN\nrsTinySe\nrsMulti\n",
+               label + " file bytes") && ok;
+    std::filesystem::remove(badSnpFile);
+    return ok;
+}
+
+template<typename Scalar>
+bool testBadSnpFirstTraitRestoration(const std::string &precision) {
+    const std::string label = "bad-snp first trait restoration " + precision;
+    BadSnpFixture<Scalar> fixture({"rsRestore"}, 3);
+    fixture.set(0, 0, "C", "T", 0.9, 0.3, 0.25, 0.04, 500, false);
+    fixture.set(0, 1, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.set(0, 2, "A", "G", 0.5, -0.25, 0.2, 0.02, 1000);
+    const std::filesystem::path outfile = casePath("bad-snp-restore");
+    const auto result = fixture.run(1, 2, outfile.string());
+
+    bool ok = checkStrings(result, {}, label + " result");
+    ok = check(fixture.snpA1[0][0] == "A" && fixture.snpA2[0][0] == "G",
+               label + " alleles") && ok;
+    ok = check(fixture.snpFreq(0, 0) == static_cast<Scalar>(0.5),
+               label + " frequency") && ok;
+    ok = check(fixture.snpB(0, 0) == static_cast<Scalar>(0.3),
+               label + " beta untouched") && ok;
+    ok = check(fixture.snpA1[1][0] == "A" && fixture.snpA2[1][0] == "G",
+               label + " first trait alleles") && ok;
+    ok = check(fixture.snpA1[2][0] == "A" && fixture.snpA2[2][0] == "G",
+               label + " last trait alleles") && ok;
+    ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
+               label + " wrote a file") && ok;
+    return ok;
+}
+
 #ifndef _WIN32
 std::string stripAnsi(std::string text) {
     std::string clean;
@@ -885,6 +1048,65 @@ bool testFatalFreqDiffUnwritable(const std::string &precision) {
             0.05, outfile.string());
     }, expected, "freq-diff unwritable " + precision);
 }
+
+template<typename Scalar>
+bool testBadSnpDiscoveryOrder(const std::string &precision) {
+    const std::string label = "bad-snp discovery order " + precision;
+    const Scalar nanValue = std::numeric_limits<Scalar>::quiet_NaN();
+    BadSnpFixture<Scalar> fixture({"rsZeta", "rsAlpha"}, 1);
+    fixture.set(0, 0, "A", "G", 0.25, nanValue, 0.125, 0.01, 1000);
+    fixture.set(1, 0, "A", "G", 0.25, 0.5, nanValue, 0.01, 1000);
+    const std::filesystem::path outfile = casePath("bad-snp-order");
+    const std::string badSnpFile = outfile.string() + ".badsnps";
+    const std::string expected =
+        "2 SNPs have missing value or mismatched alleles. These SNPs have been "
+        "saved in [" + badSnpFile + "].\n";
+
+    bool ok = expectSuccessOutput([&] {
+        fixture.run(1, 0, outfile.string());
+    }, expected, "bad-snp order log " + precision);
+    ok = check(readFileBytes(badSnpFile) == "rsZeta\nrsAlpha\n",
+               label + " file bytes") && ok;
+    std::filesystem::remove(badSnpFile);
+
+    const auto result = fixture.run(1, 0, outfile.string());
+    ok = checkStrings(result, {"rsAlpha", "rsZeta"}, label + " result") && ok;
+    std::filesystem::remove(badSnpFile);
+    return ok;
+}
+
+template<typename Scalar>
+bool testBadSnpQuiet(const std::string &precision) {
+    const std::string label = "bad-snp empty output " + precision;
+    BadSnpFixture<Scalar> fixture({"rsQuiet"}, 1);
+    fixture.set(0, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    const std::filesystem::path outfile = casePath("bad-snp-quiet");
+
+    bool ok = expectSuccessOutput([&] {
+        fixture.run(1, 0, outfile.string());
+    }, "", label);
+    ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
+               label + " wrote a file") && ok;
+    return ok;
+}
+
+template<typename Scalar>
+bool testFatalBadSnpUnwritable(const std::string &precision) {
+    const std::filesystem::path outfile =
+        casePath("bad-snp-unwritable") / "missing" / "nested" / "result";
+    const std::string badSnpFile = outfile.string() + ".badsnps";
+    const Scalar nanValue = std::numeric_limits<Scalar>::quiet_NaN();
+    BadSnpFixture<Scalar> fixture({"rsUnwritable"}, 1);
+    fixture.set(0, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
+    fixture.snpB(0, 0) = nanValue;
+    const std::string expected =
+        "Error: cannot open file [" + badSnpFile + "] to write bad SNPs.\n"
+        "An error occurs, please check the options or data\n";
+
+    return expectFatal([&] {
+        fixture.run(1, 0, outfile.string());
+    }, expected, "bad-snp unwritable " + precision);
+}
 #endif
 
 }
@@ -910,6 +1132,14 @@ int main() {
     ok = testFreqDiffExclusions<float>("float") && ok;
     ok = testFreqDiffThresholdOrder<double>("double") && ok;
     ok = testFreqDiffThresholdOrder<float>("float") && ok;
+    ok = testBadSnpReferenceAlignment<double>("double") && ok;
+    ok = testBadSnpReferenceAlignment<float>("float") && ok;
+    ok = testBadSnpReferenceIndexZero<double>("double") && ok;
+    ok = testBadSnpReferenceIndexZero<float>("float") && ok;
+    ok = testBadSnpMissingAndMultiallelic<double>("double") && ok;
+    ok = testBadSnpMissingAndMultiallelic<float>("float") && ok;
+    ok = testBadSnpFirstTraitRestoration<double>("double") && ok;
+    ok = testBadSnpFirstTraitRestoration<float>("float") && ok;
 #ifndef _WIN32
     ok = testFatalDuplicateMetaSnp() && ok;
     ok = testFatalTxtRows() && ok;
@@ -926,6 +1156,12 @@ int main() {
     ok = testFatalFreqDiffTooMany<float>("float") && ok;
     ok = testFatalFreqDiffUnwritable<double>("double") && ok;
     ok = testFatalFreqDiffUnwritable<float>("float") && ok;
+    ok = testBadSnpDiscoveryOrder<double>("double") && ok;
+    ok = testBadSnpDiscoveryOrder<float>("float") && ok;
+    ok = testBadSnpQuiet<double>("double") && ok;
+    ok = testBadSnpQuiet<float>("float") && ok;
+    ok = testFatalBadSnpUnwritable<double>("double") && ok;
+    ok = testFatalBadSnpUnwritable<float>("float") && ok;
 #endif
     return ok ? 0 : 1;
 }
