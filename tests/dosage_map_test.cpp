@@ -162,6 +162,59 @@ bool testMachIndividualsEmptyAndUnterminated() {
         checkInts(unterminated.selected, {1}, "unterminated selection");
 }
 
+DosageMap::MachDosage readDosage(const std::string &contents, int snpCount,
+                                 const std::vector<int> &mask, int retained,
+                                 const std::vector<int> &selected) {
+    std::istringstream input(contents);
+    return DosageMap::readMachDosage(input, snpCount, mask, retained, selected);
+}
+
+bool checkMatrix(const std::vector<std::vector<float>> &actual,
+                 const std::vector<std::vector<float>> &expected,
+                 const std::string &label) {
+    return check(actual == expected, label + " differ");
+}
+
+bool testMachDosageValues() {
+    const DosageMap::MachDosage dosage = readDosage(
+        "F1:I0 DOSE 0 1 2\nF1:I1 DOSE 3 4 5\nF1:I2 DOSE 6 7 8\n",
+        3, {1, 1, 1}, 3, {1, 0, 1});
+    return checkMatrix(dosage.values, {{0, 1, 2}, {6, 7, 8}}, "dosage values") &&
+        check(!dosage.missing, "no missing values expected");
+}
+
+bool testMachDosageMask() {
+    const DosageMap::MachDosage dosage = readDosage(
+        "F1:I0 DOSE 0 1 2\nF1:I1 DOSE 3 4 5\nF1:I2 DOSE 6 7 8\n",
+        3, {1, 0, 1}, 2, {1, 0, 1});
+    return checkMatrix(dosage.values, {{0, 2}, {6, 8}}, "masked dosage values");
+}
+
+bool testMachDosageMissingSentinels() {
+    const DosageMap::MachDosage dosage = readDosage(
+        "F1:I0 DOSE 0 X 2\nF1:I1 DOSE 3 4 NA\n", 3, {1, 1, 1}, 3, {1, 1});
+    return checkMatrix(dosage.values, {{0, 1e6, 2}, {3, 4, 1e6}}, "missing sentinels") &&
+        check(dosage.missing, "missing flag was not set");
+}
+
+bool testMachDosageShortRowReusesToken() {
+    const DosageMap::MachDosage dosage = readDosage(
+        "F1:I0 DOSE 0 1\n", 3, {1, 1, 1}, 3, {1});
+    return checkMatrix(dosage.values, {{0, 1, 1}}, "short row token reuse");
+}
+
+bool testMachDosageStopsAtMalformedRow() {
+    const DosageMap::MachDosage dosage = readDosage(
+        "F1:I0 DOSE 0 1 2\nF1:I1\nF1:I2 DOSE 6 7 8\n", 3, {1, 1, 1}, 3, {1, 1, 1});
+    return checkMatrix(dosage.values, {{0, 1, 2}, {0, 0, 0}, {0, 0, 0}},
+                       "malformed row termination");
+}
+
+bool testMachDosageEmptySelection() {
+    const DosageMap::MachDosage dosage = readDosage("", 3, {1, 1, 1}, 3, {});
+    return check(dosage.values.empty(), "empty selection produced rows");
+}
+
 bool testPlainValid() {
     const std::string contents =
         "SNP AL1 AL2 Freq1 MAF Quality Rsq\n"
@@ -512,6 +565,12 @@ int main() {
     ok = testMachIndividualsFiltering() && ok;
     ok = testMachIndividualsStopsAtBlankLine() && ok;
     ok = testMachIndividualsEmptyAndUnterminated() && ok;
+    ok = testMachDosageValues() && ok;
+    ok = testMachDosageMask() && ok;
+    ok = testMachDosageMissingSentinels() && ok;
+    ok = testMachDosageShortRowReusesToken() && ok;
+    ok = testMachDosageStopsAtMalformedRow() && ok;
+    ok = testMachDosageEmptySelection() && ok;
 #ifndef _WIN32
     ok = testFatalHeaders() && ok;
     ok = testFatalRows() && ok;

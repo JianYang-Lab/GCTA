@@ -646,7 +646,7 @@ void gcta::read_imp_info_mach(string infofile)
 void gcta::read_imp_dose_mach_gz(string zdosefile, string kp_indi_file, string rm_indi_file, string blup_indi_file) {
     if (_include.size() == 0) LOGGER.e(0, "no SNP is retained for analysis.");
 
-    int i = 0, j = 0, k = 0, line = 0;
+    int i = 0;
     vector<int> rsnp;
     get_rsnp(rsnp);
 
@@ -657,9 +657,6 @@ void gcta::read_imp_dose_mach_gz(string zdosefile, string kp_indi_file, string r
     const DosageMap::MachFilter filter = DosageMap::readMachFilter(kp_indi_file, rm_indi_file, blup_indi_file);
     const bool blup_indi_flag = filter.blupEnabled;
 
-    bool missing = false;
-    string buf, str_buf;
-    double f_buf = 0.0;
     LOGGER << "Reading dosage data from [" + zdosefile + "] in individual-major format (Note: may use huge RAM)." << endl;
     DosageMap::MachIndividuals individuals = DosageMap::readMachIndividuals(zinf, filter);
     _fid = std::move(individuals.familyIds);
@@ -673,31 +670,7 @@ void gcta::read_imp_dose_mach_gz(string zdosefile, string kp_indi_file, string r
     _indi_num = _fid.size();
 
     zinf.open(zdosefile.c_str());
-    _geno_dose.resize(_indi_num);
-    for (line = 0; line < _indi_num; line++) _geno_dose[line].resize(_include.size());
-    for (line = 0, k = 0; line < kp_it.size(); line++) {
-        getline(zinf, buf);
-        if (kp_it[line] == 0) continue;
-        stringstream ss(buf);
-        if (!(ss >> str_buf)) break;
-        if (!(ss >> str_buf)) break;
-        for (i = 0, j = 0; i < _snp_num; i++) {
-            ss >> str_buf;
-            f_buf = atof(str_buf.c_str());
-            if (str_buf == "X" || str_buf == "NA") {
-                if (!missing) {
-                    LOGGER << "Warning: missing values detected in the dosage data." << endl;
-                    missing = true;
-                }
-                f_buf = 1e6;
-            }
-            if (rsnp[i]) {
-                _geno_dose[k][j] = (f_buf);
-                j++;
-            }
-        }
-        k++;
-    }
+    _geno_dose = DosageMap::readMachDosage(zinf, _snp_num, rsnp, _include.size(), kp_it).values;
     zinf.clear();
     zinf.close();
 
@@ -727,7 +700,7 @@ void gcta::read_imp_dose_mach(string dosefile, string kp_indi_file, string rm_in
     if (_include.size() == 0) LOGGER.e(0, "no SNP is retained for analysis.");
     if(dosefile.substr(dosefile.length()-3,3)==".gz") LOGGER.e(0, "the --dosage-mach option doesn't support .gz file any more. Please check the --dosage-mach-gz option.");
 
-    int i = 0, j = 0, k = 0, line = 0;
+    int i = 0;
     vector<int> rsnp;
     get_rsnp(rsnp);
 
@@ -737,9 +710,6 @@ void gcta::read_imp_dose_mach(string dosefile, string kp_indi_file, string rm_in
     const DosageMap::MachFilter filter = DosageMap::readMachFilter(kp_indi_file, rm_indi_file, blup_indi_file);
     const bool blup_indi_flag = filter.blupEnabled;
 
-    bool missing = false;
-    string buf, str_buf;
-    double f_buf = 0.0;
     LOGGER << "Reading dosage data from [" + dosefile + "] in individual-major format (Note: may use huge RAM)." << endl;
     DosageMap::MachIndividuals individuals = DosageMap::readMachIndividuals(idose, filter);
     _fid = std::move(individuals.familyIds);
@@ -752,31 +722,7 @@ void gcta::read_imp_dose_mach(string dosefile, string kp_indi_file, string rm_in
     _indi_num = _fid.size();
 
     idose.open(dosefile.c_str());
-    _geno_dose.resize(_indi_num);
-    for (line = 0; line < _indi_num; line++) _geno_dose[line].resize(_include.size());
-    for (line = 0, k = 0; line < kp_it.size(); line++) {
-        getline(idose, buf);
-        if (kp_it[line] == 0) continue;
-        stringstream ss(buf);
-        if (!(ss >> str_buf)) break;
-        if (!(ss >> str_buf)) break;
-        for (i = 0, j = 0; i < _snp_num; i++) {
-            ss >> str_buf;
-            f_buf = atof(str_buf.c_str());
-            if (str_buf == "X" || str_buf == "NA") {
-                if (!missing) {
-                    LOGGER << "Warning: missing values detected in the dosage data." << endl;
-                    missing = true;
-                }
-                f_buf = 1e6;
-            }
-            if (rsnp[i]) {
-                _geno_dose[k][j] = (f_buf);
-                j++;
-            }
-        }
-        k++;
-    }
+    _geno_dose = DosageMap::readMachDosage(idose, _snp_num, rsnp, _include.size(), kp_it).values;
     idose.close();
 
     LOGGER << "Imputed dosage data for " << kept_id.size() << " individuals are included from [" << dosefile << "]." << endl;

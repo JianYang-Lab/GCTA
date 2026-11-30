@@ -133,6 +133,38 @@ DosageMap::MachIndividuals DosageMap::readMachIndividuals(std::istream &input, c
     return individuals;
 }
 
+DosageMap::MachDosage DosageMap::readMachDosage(std::istream &input, int snpCount,
+                                                const std::vector<int> &snpMask, int retainedSnpCount,
+                                                const std::vector<int> &selected) {
+    MachDosage dosage;
+    dosage.values.assign(std::count(selected.begin(), selected.end(), 1),
+                         std::vector<float>(retainedSnpCount));
+    std::string buf, str_buf;
+    int k = 0;
+    for(size_t line = 0; line < selected.size(); line++) {
+        std::getline(input, buf);
+        if(selected[line] == 0) continue;
+        std::stringstream ss(buf);
+        if(!(ss >> str_buf)) break;
+        if(!(ss >> str_buf)) break;
+        int j = 0;
+        for(int i = 0; i < snpCount; i++) {
+            ss >> str_buf;
+            double f_buf = std::atof(str_buf.c_str());
+            if(str_buf == "X" || str_buf == "NA") {
+                if(!dosage.missing) {
+                    LOGGER << "Warning: missing values detected in the dosage data." << std::endl;
+                    dosage.missing = true;
+                }
+                f_buf = 1e6;
+            }
+            if(snpMask[i]) dosage.values[k][j++] = f_buf;
+        }
+        k++;
+    }
+    return dosage;
+}
+
 DosageMap::Beagle DosageMap::readBeagle(std::istream &input, const std::string &filename) {
     Beagle map;
     const std::string errorPrefix =

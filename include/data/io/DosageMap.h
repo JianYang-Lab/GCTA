@@ -30,6 +30,11 @@ namespace DosageMap {
         std::vector<int> selected;
     };
 
+    struct MachDosage {
+        std::vector<std::vector<float>> values;
+        bool missing = false;
+    };
+
     struct Beagle {
         std::vector<int> chromosomes;
         std::vector<std::string> snpNames;
@@ -55,6 +60,9 @@ namespace DosageMap {
                               const std::string &removeFile,
                               const std::string &blupFile);
     MachIndividuals readMachIndividuals(std::istream &input, const MachFilter &filter);
+    MachDosage readMachDosage(std::istream &input, int snpCount,
+                              const std::vector<int> &snpMask, int retainedSnpCount,
+                              const std::vector<int> &selected);
     Beagle readBeagle(std::istream &input, const std::string &filename);
     RsqUpdate readRsq(std::istream &input,
                       const std::map<std::string, int> &snpNameMap,
