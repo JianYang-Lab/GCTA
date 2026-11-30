@@ -73,7 +73,11 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
     }
 
     //Step 1.2  Read gene file
-    sbat_read_geneAnno(mbat_gAnno_file, gene_name, gene_chr, gene_bp1, gene_bp2);
+    SBAT::GeneAnnotation annotation = SBAT::readGeneAnnotation(mbat_gAnno_file);
+    gene_name = std::move(annotation.names);
+    gene_chr = std::move(annotation.chromosomes);
+    gene_bp1 = std::move(annotation.starts);
+    gene_bp2 = std::move(annotation.ends);
 
     /////////////////////////////////////////
     // Step 2. Map snps to genes

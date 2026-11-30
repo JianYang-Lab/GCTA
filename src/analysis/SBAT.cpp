@@ -4,13 +4,39 @@
 
 #include "analysis/Distributions.h"
 
+#include "infra/Logger.h"
+#include "infra/utils.hpp"
+
 #include <Eigen/Eigenvalues>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
 #include <map>
 #include <ostream>
+#include <string>
 #include <vector>
+
+SBAT::GeneAnnotation SBAT::readGeneAnnotation(const std::string &filename) {
+    std::ifstream input(filename.c_str());
+    if(!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+    LOGGER << "Reading physical positions of the genes from [" + filename + "]." << std::endl;
+    GeneAnnotation annotation;
+    std::string line;
+    std::vector<std::string> fields;
+    while(std::getline(input, line)) {
+        if(split_legacy_string(line, fields) != 4) LOGGER.e(0, "in line \"" + line + "\".");
+        annotation.chromosomes.push_back(atoi(fields[0].c_str()));
+        annotation.starts.push_back(atoi(fields[1].c_str()));
+        annotation.ends.push_back(atoi(fields[2].c_str()));
+        annotation.names.push_back(fields[3]);
+    }
+    input.close();
+    LOGGER << "Physical positions of " << annotation.names.size() << " genes have been include."
+           << std::endl;
+    return annotation;
+}
 
 void SBAT::writeFastBAT(std::ostream &out, const std::vector<SetRecord> &records) {
     out << "Set\tNo.SNPs\tChisq(Obs)\tPvalue\tTopSNP.Pvalue\tTopSNP" << std::endl;

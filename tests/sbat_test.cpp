@@ -3,11 +3,22 @@
 #include <Eigen/Dense>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <functional>
 #include <iostream>
+#include <iterator>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#ifndef _WIN32
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -15,6 +26,10 @@ bool check(bool condition, const char *message) {
     if(condition) return true;
     std::cerr << message << std::endl;
     return false;
+}
+
+bool check(bool condition, const std::string &message) {
+    return check(condition, message.c_str());
 }
 
 bool close(double actual, double expected) {
@@ -44,6 +59,135 @@ std::string retainedSubsetOutput(const SBAT::RetainedSubset &subset) {
     SBAT::writeRetainedSubset(out, subset);
     return out.str();
 }
+
+bool expectEqual(const std::string &actual, const std::string &expected,
+                 const std::string &label) {
+    if(actual == expected) return true;
+    std::cerr << label << " differs\nexpected:\n[" << expected << "]\nactual:\n["
+              << actual << "]" << std::endl;
+    return false;
+}
+
+std::string stripAnsi(std::string text) {
+    std::string clean;
+    for(std::size_t i = 0; i < text.size();) {
+        if(text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
+            i += 2;
+            while(i < text.size() && text[i] != 'm') i++;
+            if(i < text.size()) i++;
+            continue;
+        }
+        clean += text[i++];
+    }
+    return clean;
+}
+
+long processId() {
+#ifdef _WIN32
+    return 0;
+#else
+    return static_cast<long>(getpid());
+#endif
+}
+
+class TempDirectory {
+public:
+    TempDirectory() {
+        const auto base = std::filesystem::temp_directory_path();
+        const auto stamp = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+        for(int attempt = 0; attempt < 100; attempt++) {
+            path = base / ("gcta_sbat_" + std::to_string(stamp) + "_" +
+                std::to_string(attempt));
+            if(std::filesystem::create_directory(path)) return;
+        }
+        path.clear();
+    }
+    ~TempDirectory() {
+        std::error_code error;
+        std::filesystem::remove_all(path, error);
+    }
+    bool valid() const { return !path.empty(); }
+
+    std::filesystem::path path;
+};
+
+bool writeFile(const std::filesystem::path &path, const std::string &contents) {
+    std::ofstream output(path, std::ios::binary);
+    output << contents;
+    output.close();
+    return check(static_cast<bool>(output), "could not write " + path.string());
+}
+
+class Capture {
+public:
+    Capture() : previous(std::cout.rdbuf(output.rdbuf())) {}
+    ~Capture() {
+        std::cout.flush();
+        std::cout.rdbuf(previous);
+    }
+    std::string str() const { return output.str(); }
+
+private:
+    std::ostringstream output;
+    std::streambuf *previous;
+};
+
+template<typename Callback>
+std::string captureStdout(Callback callback) {
+    Capture capture;
+    callback();
+    return capture.str();
+}
+
+std::string readingLog(const std::filesystem::path &path) {
+    return "Reading physical positions of the genes from [" + path.string() + "].\n";
+}
+
+std::string successLogs(const std::filesystem::path &path, std::size_t count) {
+    return readingLog(path) + "Physical positions of " + std::to_string(count) +
+        " genes have been include.\n";
+}
+
+bool expectAnnotation(const SBAT::GeneAnnotation &annotation,
+                      const std::vector<std::string> &names,
+                      const std::vector<int> &chromosomes,
+                      const std::vector<int> &starts, const std::vector<int> &ends,
+                      const std::string &label) {
+    bool ok = true;
+    ok = check(annotation.names == names, label + " names differ") && ok;
+    ok = check(annotation.chromosomes == chromosomes, label + " chromosomes differ") && ok;
+    ok = check(annotation.starts == starts, label + " starts differ") && ok;
+    ok = check(annotation.ends == ends, label + " ends differ") && ok;
+    return ok;
+}
+
+#ifndef _WIN32
+bool expectFatal(const std::filesystem::path &directory,
+                 const std::function<void()> &action,
+                 const std::string &expected, const std::string &label) {
+    static int caseIndex = 0;
+    const auto path = directory
+        / ("fatal_" + std::to_string(processId()) + "_" + std::to_string(caseIndex++) + ".out");
+    std::cout.flush();
+    const pid_t child = fork();
+    if(child < 0) return check(false, "could not fork " + label);
+    if(child == 0) {
+        if(!freopen(path.c_str(), "w", stdout)) _exit(2);
+        action();
+        _exit(0);
+    }
+
+    int status = 0;
+    if(waitpid(child, &status, 0) != child) return check(false, "could not wait for " + label);
+    std::ifstream input(path, std::ios::binary);
+    const std::string contents((std::istreambuf_iterator<char>(input)),
+                               std::istreambuf_iterator<char>());
+    input.close();
+    std::filesystem::remove(path);
+    if(!check(WIFEXITED(status) && WEXITSTATUS(status) != 0, label + " was accepted")) return false;
+    return expectEqual(stripAnsi(contents), expected, label + " diagnostic");
+}
+#endif
 
 }
 
@@ -220,7 +364,119 @@ bool testSetPruning() {
         check(close(result.pvalue, 0.00689306), "SBAT pruned set pvalue differs");
 }
 
+bool testGeneAnnotationMixedSeparators(const std::filesystem::path &directory) {
+    const auto path = directory / "mixed.genes";
+    if(!writeFile(path, "1 1001 1002 GENE1\n2,2001,2002;GENE2\n3\t3001\t3002\tGENE3\n")) return false;
+
+    SBAT::GeneAnnotation annotation;
+    const std::string logs = captureStdout([&]() {
+        annotation = SBAT::readGeneAnnotation(path.string());
+    });
+    bool ok = expectAnnotation(annotation, {"GENE1", "GENE2", "GENE3"}, {1, 2, 3},
+                               {1001, 2001, 3001}, {1002, 2002, 3002}, "mixed separators");
+    ok = expectEqual(logs, successLogs(path, 3), "mixed separator logs") && ok;
+    return ok;
+}
+
+bool testGeneAnnotationAtoiPrefixes(const std::filesystem::path &directory) {
+    const auto path = directory / "atoi.genes";
+    if(!writeFile(path, "chr1x 12x 34x GENE4\n")) return false;
+
+    SBAT::GeneAnnotation annotation;
+    const std::string logs = captureStdout([&]() {
+        annotation = SBAT::readGeneAnnotation(path.string());
+    });
+    bool ok = expectAnnotation(annotation, {"GENE4"}, {0}, {12}, {34}, "atoi prefixes");
+    ok = expectEqual(logs, successLogs(path, 1), "atoi prefix logs") && ok;
+    return ok;
+}
+
+bool testGeneAnnotationNegativeLargeNoNewline(const std::filesystem::path &directory) {
+    const auto path = directory / "ranges.genes";
+    if(!writeFile(path, "-1 -2147483648 -200 GENE5\n-2 2147483647 2147483647 GENE6")) return false;
+
+    SBAT::GeneAnnotation annotation;
+    const std::string logs = captureStdout([&]() {
+        annotation = SBAT::readGeneAnnotation(path.string());
+    });
+    const int minimum = std::numeric_limits<int>::min();
+    const int maximum = std::numeric_limits<int>::max();
+    bool ok = expectAnnotation(annotation, {"GENE5", "GENE6"}, {-1, -2},
+                               {minimum, maximum}, {-200, maximum}, "negative and large values");
+    ok = expectEqual(logs, successLogs(path, 2), "negative and large value logs") && ok;
+    return ok;
+}
+
+bool testGeneAnnotationBlankLine(const std::filesystem::path &directory) {
+#ifdef _WIN32
+    (void)directory;
+    return true;
+#else
+    const auto path = directory / "blank.genes";
+    if(!writeFile(path, "1 1001 1002 GENE1\n\n2 2001 2002 GENE2\n")) return false;
+    const std::string expected = readingLog(path) +
+        "Error: in line \"\".\n"
+        "An error occurs, please check the options or data\n";
+    return expectFatal(directory, [&]() {
+        SBAT::readGeneAnnotation(path.string());
+    }, expected, "blank line");
+#endif
+}
+
+bool testGeneAnnotationFieldCounts(const std::filesystem::path &directory) {
+#ifdef _WIN32
+    (void)directory;
+    return true;
+#else
+    const auto shortPath = directory / "short.genes";
+    const auto longPath = directory / "long.genes";
+    if(!writeFile(shortPath, "1 1001 GENE\n")) return false;
+    if(!writeFile(longPath, "1 1001 1002 GENE extra\n")) return false;
+    const std::string shortExpected = readingLog(shortPath) +
+        "Error: in line \"1 1001 GENE\".\n"
+        "An error occurs, please check the options or data\n";
+    const std::string longExpected = readingLog(longPath) +
+        "Error: in line \"1 1001 1002 GENE extra\".\n"
+        "An error occurs, please check the options or data\n";
+    bool ok = expectFatal(directory, [&]() {
+        SBAT::readGeneAnnotation(shortPath.string());
+    }, shortExpected, "three fields");
+    ok = expectFatal(directory, [&]() {
+        SBAT::readGeneAnnotation(longPath.string());
+    }, longExpected, "five fields") && ok;
+    return ok;
+#endif
+}
+
+bool testGeneAnnotationMissingFile(const std::filesystem::path &directory) {
+#ifdef _WIN32
+    (void)directory;
+    return true;
+#else
+    const auto path = directory / "absent.genes";
+    const std::string expected = "Error: cannot open the file [" + path.string() + "] to read.\n"
+        "An error occurs, please check the options or data\n";
+    return expectFatal(directory, [&]() {
+        SBAT::readGeneAnnotation(path.string());
+    }, expected, "missing file");
+#endif
+}
+
 int main() {
+    TempDirectory temporary;
+    if(!temporary.valid()) {
+        check(false, "temporary directory creation failed");
+        return 1;
+    }
+
+    bool ok = true;
+    ok = testGeneAnnotationMixedSeparators(temporary.path) && ok;
+    ok = testGeneAnnotationAtoiPrefixes(temporary.path) && ok;
+    ok = testGeneAnnotationNegativeLargeNoNewline(temporary.path) && ok;
+    ok = testGeneAnnotationBlankLine(temporary.path) && ok;
+    ok = testGeneAnnotationFieldCounts(temporary.path) && ok;
+    ok = testGeneAnnotationMissingFile(temporary.path) && ok;
+    if(!ok) return 1;
     if(!testWriteFastBAT() || !testWriteGeneFastBAT() || !testWriteSegmentFastBAT() ||
        !testWriteRetainedSubset() || !testGeneMappingBoundaries() || !testGeneMappingChromosomeEnds() ||
        !testSegments() || !testSetTopSNP() || !testSetSingleton() || !testSetPruning()) return 1;

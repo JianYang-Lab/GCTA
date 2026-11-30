@@ -16,23 +16,6 @@
 
 #include "data/SnpSet.h"
 
-void gcta::sbat_read_geneAnno(string gAnno_file, vector<string> &gene_name, vector<int> &gene_chr, vector<int> &gene_bp1, vector<int> &gene_bp2) {
-    ifstream in_gAnno(gAnno_file.c_str());
-    if (!in_gAnno) LOGGER.e(0, "cannot open the file [" + gAnno_file + "] to read.");
-    LOGGER << "Reading physical positions of the genes from [" + gAnno_file + "]." << endl;
-    string str_buf;
-    vector<string> vs_buf;
-    while (getline(in_gAnno, str_buf)) {
-        if (StrFunc::split_string(str_buf, vs_buf) != 4) LOGGER.e(0, "in line \"" + str_buf + "\".");
-        gene_chr.push_back(atoi(vs_buf[0].c_str()));
-        gene_bp1.push_back(atoi(vs_buf[1].c_str()));
-        gene_bp2.push_back(atoi(vs_buf[2].c_str()));
-        gene_name.push_back(vs_buf[3]);
-    }
-    in_gAnno.close();
-    LOGGER << "Physical positions of " << gene_name.size() << " genes have been include." << endl;
-}
-
 void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sbat_ld_cutoff, bool sbat_write_snpset, bool GC, double GC_val)
 {
     int i = 0;
@@ -67,7 +50,11 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
     // read gene list
     vector<string> gene_name;
     vector<int> gene_chr, gene_bp1, gene_bp2;
-    sbat_read_geneAnno(gAnno_file, gene_name, gene_chr, gene_bp1, gene_bp2);
+    SBAT::GeneAnnotation annotation = SBAT::readGeneAnnotation(gAnno_file);
+    gene_name = std::move(annotation.names);
+    gene_chr = std::move(annotation.chromosomes);
+    gene_bp1 = std::move(annotation.starts);
+    gene_bp2 = std::move(annotation.ends);
 
     // map genes to SNPs
     LOGGER << "Mapping the physical positions of genes to SNP data (gene boundaries: " << wind / 1000 << "Kb away from UTRs) ..." << endl;

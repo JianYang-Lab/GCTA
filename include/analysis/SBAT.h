@@ -35,6 +35,13 @@ namespace SBAT {
         int end;
     };
 
+    struct GeneAnnotation {
+        std::vector<std::string> names;
+        std::vector<int> chromosomes;
+        std::vector<int> starts;
+        std::vector<int> ends;
+    };
+
     struct GeneMapping {
         std::string start;
         std::string end;
@@ -94,6 +101,7 @@ namespace SBAT {
         std::vector<std::string> snpNames;
     };
 
+    GeneAnnotation readGeneAnnotation(const std::string &filename);
     void writeFastBAT(std::ostream &out, const std::vector<SetRecord> &records);
     void writeGeneFastBAT(std::ostream &out, const std::vector<GeneRecord> &records);
     void writeSegmentFastBAT(std::ostream &out, const std::vector<SegmentRecord> &records);
