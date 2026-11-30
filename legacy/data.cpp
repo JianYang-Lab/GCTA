@@ -18,6 +18,7 @@
 
 #include "data/SnpSet.h"
 #include "data/io/DosageMap.h"
+#include "data/io/FamFile.h"
 #include "data/io/GenotypeTextWriter.h"
 #include "data/io/IdList.h"
 #include "data/io/PlinkWriter.h"
@@ -79,29 +80,13 @@ void gcta::read_famfile(string famfile) {
     if (!Fam) LOGGER.e(0, "cannot open the file [" + famfile + "] to read.");
     LOGGER << "Reading PLINK FAM file from [" + famfile + "]." << endl;
 
-    int i = 0;
-    string str_buf;
-    _fid.clear();
-    _pid.clear();
-    _fa_id.clear();
-    _mo_id.clear();
-    _sex.clear();
-    _pheno.clear();
-    while (Fam) {
-        Fam >> str_buf;
-        if (Fam.eof()) break;
-        _fid.push_back(str_buf);
-        Fam >> str_buf;
-        _pid.push_back(str_buf);
-        Fam >> str_buf;
-        _fa_id.push_back(str_buf);
-        Fam >> str_buf;
-        _mo_id.push_back(str_buf);
-        Fam >> str_buf;
-        _sex.push_back(atoi(str_buf.c_str()));
-        Fam >> str_buf;
-        _pheno.push_back(atoi(str_buf.c_str()));
-    }
+    FamFile::Records records = FamFile::readTokenFam(Fam);
+    _fid = std::move(records.familyIds);
+    _pid = std::move(records.individualIds);
+    _fa_id = std::move(records.fatherIds);
+    _mo_id = std::move(records.motherIds);
+    _sex = std::move(records.sexes);
+    _pheno = std::move(records.phenotypes);
     Fam.clear();
     Fam.close();
     _indi_num = _fid.size();
@@ -369,24 +354,13 @@ void read_single_famfile(string famfile, vector<string> &fid, vector<string> &pi
     if(!Fam) LOGGER.e(0, "cannot open the file [" + famfile + "] to read.");
     if(msg_flag) LOGGER.i(0, "Reading PLINK FAM file from [" + famfile + "].");
 
-    int i = 0;
-    string str_buf;
-    fid.clear(); pid.clear(); fa_id.clear(); mo_id.clear(); sex.clear(); pheno.clear();
-    while (Fam) {
-        Fam >> str_buf;
-        if (Fam.eof()) break;
-        fid.push_back(str_buf);
-        Fam >> str_buf;
-        pid.push_back(str_buf);
-        Fam >> str_buf;
-        fa_id.push_back(str_buf);
-        Fam >> str_buf;
-        mo_id.push_back(str_buf);
-        Fam >> str_buf;
-        sex.push_back(atoi(str_buf.c_str()));
-        Fam >> str_buf;
-        pheno.push_back(atoi(str_buf.c_str()));
-    }
+    FamFile::Records records = FamFile::readTokenFam(Fam);
+    fid = std::move(records.familyIds);
+    pid = std::move(records.individualIds);
+    fa_id = std::move(records.fatherIds);
+    mo_id = std::move(records.motherIds);
+    sex = std::move(records.sexes);
+    pheno = std::move(records.phenotypes);
     Fam.clear();
     Fam.close();
     
