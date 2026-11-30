@@ -88,6 +88,44 @@
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
+      "name": "format.mach_gz_make_bed",
+      "legacy_flags": ["--make-bed"],
+      "script": "test_dosage_extra.py",
+      "scenario": "make_bed_gz",
+      "invocation": "check_make_bed converts gzip-compressed MACH dosage to hard calls at 1 and 4 threads",
+      "outputs": [
+        "single/bed.bed", "single/bed.bim", "single/bed.fam",
+        "multi/bed.bed", "multi/bed.bim", "multi/bed.fam"
+      ],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "format.mach_dosage",
+      "legacy_flags": ["--make-grm"],
+      "script": "test_dosage.py",
+      "scenario": "mach",
+      "invocation": "MACH dosage GRM construction and imputation-Rsq filtering run at 1 and 4 threads",
+      "outputs": [
+        "threads_1/grm.grm.bin", "threads_1/grm.grm.N.bin", "threads_1/grm.grm.id",
+        "threads_1/filtered.grm.bin", "threads_1/filtered.grm.N.bin", "threads_1/filtered.grm.id",
+        "threads_4/grm.grm.bin", "threads_4/grm.grm.N.bin", "threads_4/grm.grm.id",
+        "threads_4/filtered.grm.bin", "threads_4/filtered.grm.N.bin", "threads_4/filtered.grm.id"
+      ],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "format.beagle_dosage",
+      "legacy_flags": ["--make-grm"],
+      "script": "test_dosage.py",
+      "scenario": "beagle",
+      "invocation": "BEAGLE dosage GRM construction runs at 1 and 4 threads",
+      "outputs": [
+        "threads_1/grm.grm.bin", "threads_1/grm.grm.N.bin", "threads_1/grm.grm.id",
+        "threads_4/grm.grm.bin", "threads_4/grm.grm.N.bin", "threads_4/grm.grm.id"
+      ],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
       "name": "workflow.make_grm",
       "legacy_flags": ["--make-grm"],
       "script": "test_workflows.py",
@@ -96,6 +134,20 @@
       "outputs": [
         "single/grm.grm.bin", "single/grm.grm.N.bin", "single/grm.grm.id",
         "multi/grm.grm.bin", "multi/grm.grm.N.bin", "multi/grm.grm.id"
+      ],
+      "exclusions": ["logs", "consoles", "fixtures", "normalized"]
+    },
+    {
+      "name": "format.mbfile",
+      "legacy_flags": ["--make-bed", "--make-grm"],
+      "script": "test_multifile.py",
+      "scenario": "mbfile",
+      "invocation": "two PLINK partitions are merged into a GRM and converted back to PLINK at 1 and 4 threads",
+      "outputs": [
+        "threads_1/grm.grm.bin", "threads_1/grm.grm.N.bin", "threads_1/grm.grm.id",
+        "threads_1/converted.bed", "threads_1/converted.bim", "threads_1/converted.fam",
+        "threads_4/grm.grm.bin", "threads_4/grm.grm.N.bin", "threads_4/grm.grm.id",
+        "threads_4/converted.bed", "threads_4/converted.bim", "threads_4/converted.fam"
       ],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },

@@ -8,16 +8,23 @@ from gcta_runner import read_table, run_gcta
 from plink import write_plink
 from test_dosage import MARKERS, write_fixture
 
-SCENARIOS = ("make_bed", "recode")
+SCENARIOS = ("make_bed", "make_bed_gz", "recode")
 
 
-def check_make_bed(gcta, work, threads):
+def check_make_bed(gcta, work, threads, compress=False):
     dose, info = write_fixture(work, "mach")
+    option = "--dosage-mach"
+    if compress:
+        compressed = Path(f"{dose}.gz")
+        with gzip.open(compressed, "wt", encoding="utf-8") as stream:
+            stream.write(Path(dose).read_text(encoding="utf-8"))
+        dose = compressed
+        option = "--dosage-mach-gz"
     output = run_gcta(
         gcta,
         work,
         "bed",
-        ["--dosage-mach", dose, info, "--make-bed"],
+        [option, dose, info, "--make-bed"],
         threads=threads,
     )
     expected = Path(work) / "expected" / "reference"
@@ -57,10 +64,15 @@ def main():
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
     args = parser.parse_args()
-    check = check_make_bed if args.scenario == "make_bed" else check_recode
-    single = check(args.gcta, Path(args.work) / "single", 1)
-    multi = check(args.gcta, Path(args.work) / "multi", 4)
-    suffix = ".bed" if args.scenario == "make_bed" else ".xmat.gz"
+    if args.scenario == "recode":
+        single = check_recode(args.gcta, Path(args.work) / "single", 1)
+        multi = check_recode(args.gcta, Path(args.work) / "multi", 4)
+        suffix = ".xmat.gz"
+    else:
+        compress = args.scenario == "make_bed_gz"
+        single = check_make_bed(args.gcta, Path(args.work) / "single", 1, compress)
+        multi = check_make_bed(args.gcta, Path(args.work) / "multi", 4, compress)
+        suffix = ".bed"
     assert single.with_suffix(suffix).read_bytes() == multi.with_suffix(suffix).read_bytes()
     print(f"Passed legacy dosage conversion scenario: {args.scenario}")
 
