@@ -3,6 +3,8 @@
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <sstream>
 
 namespace {
@@ -111,4 +113,45 @@ DosageMap::Beagle DosageMap::readBeagle(std::istream &input, const std::string &
         if(stream >> rsq) LOGGER.e(0, errorString);
     }
     return map;
+}
+
+DosageMap::RsqUpdate DosageMap::readRsq(
+    std::istream &input,
+    const std::map<std::string, int> &snpNameMap,
+    int snpCount) {
+    RsqUpdate update;
+    update.values.resize(snpCount, 0.0);
+    std::string name;
+    while(input) {
+        input >> name;
+        if(input.eof()) break;
+        const auto found = snpNameMap.find(name);
+        std::string value;
+        input >> value;
+        const double rsq = std::atof(value.c_str());
+        if(found != snpNameMap.end()) {
+            if(rsq > 2.0 || rsq < 0.0)
+                LOGGER.e(0, "invalid value of imputation Rsq for the SNP " + name + ".");
+            update.values[found->second] = rsq;
+            update.updated++;
+        }
+        std::getline(input, value);
+    }
+    return update;
+}
+
+DosageMap::RsqFilter DosageMap::filterRsq(
+    const std::map<std::string, int> &snpNameMap,
+    const std::vector<double> &impRsq,
+    double cutoff) {
+    RsqFilter filter;
+    std::map<std::string, int>::const_iterator iter, end = snpNameMap.end();
+    for(iter = snpNameMap.begin(); iter != end; iter++) {
+        if(impRsq[iter->second] < cutoff) continue;
+        filter.snpNameMap.insert(*iter);
+        filter.include.push_back(iter->second);
+    }
+    if(filter.include.empty()) LOGGER.e(0, "no SNP is retained for analysis.");
+    std::stable_sort(filter.include.begin(), filter.include.end());
+    return filter;
 }

@@ -5,6 +5,7 @@
 #include <functional>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -44,6 +45,12 @@ bool checkInts(const std::vector<int> &actual,
     return check(actual == expected, label + " differ");
 }
 
+bool checkMap(const std::map<std::string, int> &actual,
+              const std::map<std::string, int> &expected,
+              const std::string &label) {
+    return check(actual == expected, label + " differ");
+}
+
 DosageMap::Mach readPlain(const std::string &contents, const std::string &filename = "plain.info") {
     std::istringstream input(contents);
     return DosageMap::readMach(input, filename);
@@ -59,6 +66,15 @@ DosageMap::Beagle readBeagleMap(const std::string &contents,
     std::istringstream input(contents);
     return DosageMap::readBeagle(input, filename);
 }
+
+DosageMap::RsqUpdate readRsqUpdate(const std::string &contents,
+                                   const std::map<std::string, int> &snpNameMap,
+                                   int snpCount) {
+    std::istringstream input(contents);
+    return DosageMap::readRsq(input, snpNameMap, snpCount);
+}
+
+const std::map<std::string, int> kRsqMap = {{"rs1", 2}, {"rs2", 0}, {"rs3", 1}};
 
 bool testPlainValid() {
     const std::string contents =
@@ -194,6 +210,61 @@ bool testBeagleOverlongRowStopsSilently() {
         checkDoubles(map.rsq, {0.3}, "BEAGLE overlong row Rsq values");
 }
 
+bool testReadRsqUpdatesKnownSnps() {
+    const DosageMap::RsqUpdate update =
+        readRsqUpdate("rs1 0.9\nrs9 3.0\nrs2 0.5\n", kRsqMap, 3);
+
+    return checkDoubles(update.values, {0.5, 0.0, 0.9}, "Rsq values") &&
+        check(update.updated == 2, "Rsq updated count differs");
+}
+
+bool testReadRsqDiscardsExtraTokens() {
+    const DosageMap::RsqUpdate update =
+        readRsqUpdate("rs1 0.9 ignored tokens\nrs2 0.5\n", kRsqMap, 3);
+
+    return checkDoubles(update.values, {0.5, 0.0, 0.9}, "extra-token Rsq values") &&
+        check(update.updated == 2, "extra-token Rsq updated count differs");
+}
+
+bool testReadRsqSkipsBareFinalName() {
+    const DosageMap::RsqUpdate update = readRsqUpdate("rs1 0.9\nrs2", kRsqMap, 3);
+
+    return checkDoubles(update.values, {0.0, 0.0, 0.9}, "bare final name Rsq values") &&
+        check(update.updated == 1, "bare final name Rsq updated count differs");
+}
+
+bool testReadRsqFinalValueWithoutNewline() {
+    const DosageMap::RsqUpdate update = readRsqUpdate("rs1 0.9\nrs2 0.5", kRsqMap, 3);
+
+    return checkDoubles(update.values, {0.5, 0.0, 0.9}, "unterminated Rsq values") &&
+        check(update.updated == 2, "unterminated Rsq updated count differs");
+}
+
+bool testReadRsqEmptyInput() {
+    const DosageMap::RsqUpdate update = readRsqUpdate("", kRsqMap, 3);
+
+    return checkDoubles(update.values, {0.0, 0.0, 0.0}, "empty Rsq values") &&
+        check(update.updated == 0, "empty Rsq updated count differs");
+}
+
+bool testFilterRsq() {
+    const std::map<std::string, int> snpNameMap = {{"rsA", 2}, {"rsB", 0}, {"rsC", 1}};
+    const DosageMap::RsqFilter filter =
+        DosageMap::filterRsq(snpNameMap, {0.7, 0.3, 0.9}, 0.5);
+
+    return checkMap(filter.snpNameMap, {{"rsA", 2}, {"rsB", 0}}, "filtered SNP names") &&
+        checkInts(filter.include, {0, 2}, "filtered include indices");
+}
+
+bool testFilterRsqKeepsCutoffValue() {
+    const std::map<std::string, int> snpNameMap = {{"rsA", 2}, {"rsB", 0}, {"rsC", 1}};
+    const DosageMap::RsqFilter filter =
+        DosageMap::filterRsq(snpNameMap, {0.5, 0.499, 0.9}, 0.5);
+
+    return checkMap(filter.snpNameMap, {{"rsA", 2}, {"rsB", 0}}, "cutoff SNP names") &&
+        checkInts(filter.include, {0, 2}, "cutoff include indices");
+}
+
 #ifndef _WIN32
 std::string stripAnsi(std::string text) {
     std::string clean;
@@ -214,6 +285,15 @@ std::string beagleFatal(const std::string &row) {
         "Error line: " + row + "\n"
         "An error occurs, please check the options or data\n";
 }
+
+std::string invalidRsqFatal(const std::string &name) {
+    return "Error: invalid value of imputation Rsq for the SNP " + name + ".\n"
+        "An error occurs, please check the options or data\n";
+}
+
+const char *const kNoRsqRetained =
+    "Error: no SNP is retained for analysis.\n"
+    "An error occurs, please check the options or data\n";
 
 bool expectFatal(const std::function<void()> &action,
                  const std::string &expected,
@@ -302,6 +382,21 @@ bool testFatalBeagleRows() {
         "BEAGLE non-integer position") && ok;
     return ok;
 }
+
+bool testFatalRsq() {
+    bool ok = true;
+    ok = expectFatal([] {
+        readRsqUpdate("rs1 2.1\n", kRsqMap, 3);
+    }, invalidRsqFatal("rs1"), "Rsq above 2.0") && ok;
+    ok = expectFatal([] {
+        readRsqUpdate("rs2 -0.1\n", kRsqMap, 3);
+    }, invalidRsqFatal("rs2"), "negative Rsq") && ok;
+    ok = expectFatal([] {
+        const std::map<std::string, int> snpNameMap = {{"rsA", 2}, {"rsB", 0}, {"rsC", 1}};
+        DosageMap::filterRsq(snpNameMap, {0.7, 0.3, 0.9}, 1.0);
+    }, kNoRsqRetained, "filter removes every SNP") && ok;
+    return ok;
+}
 #endif
 
 }
@@ -318,10 +413,18 @@ int main() {
     ok = testBeagleFinalRowWithoutNewline() && ok;
     ok = testBeagleHeaderOnly() && ok;
     ok = testBeagleOverlongRowStopsSilently() && ok;
+    ok = testReadRsqUpdatesKnownSnps() && ok;
+    ok = testReadRsqDiscardsExtraTokens() && ok;
+    ok = testReadRsqSkipsBareFinalName() && ok;
+    ok = testReadRsqFinalValueWithoutNewline() && ok;
+    ok = testReadRsqEmptyInput() && ok;
+    ok = testFilterRsq() && ok;
+    ok = testFilterRsqKeepsCutoffValue() && ok;
 #ifndef _WIN32
     ok = testFatalHeaders() && ok;
     ok = testFatalRows() && ok;
     ok = testFatalBeagleRows() && ok;
+    ok = testFatalRsq() && ok;
 #endif
     return ok ? 0 : 1;
 }

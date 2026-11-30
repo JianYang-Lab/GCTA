@@ -1265,20 +1265,11 @@ void gcta::filter_impRsq(double rsq_cutoff)
     if (_impRsq.empty()) LOGGER << "Warning: the option --imput-rsq is inactive because GCTA can't find the imputation quality scores for the SNPs. Use the option --update-imput-rsq to input the imputation quality scores." << endl;
     LOGGER << "Filtering SNPs with imputation Rsq > " << rsq_cutoff << " ..." << endl;
     map<string, int> id_map_buf(_snp_name_map);
-    map<string, int>::iterator iter, end = id_map_buf.end();
     int prev_size = _include.size();
-    _include.clear();
-    _snp_name_map.clear();
-    for (iter = id_map_buf.begin(); iter != end; iter++) {
-        if (_impRsq[iter->second] < rsq_cutoff) continue;
-        _snp_name_map.insert(*iter);
-        _include.push_back(iter->second);
-    }
-    if (_include.size() == 0) LOGGER.e(0, "no SNP is retained for analysis.");
-    else {
-        stable_sort(_include.begin(), _include.end());
-        LOGGER << "After filtering for imputation Rsq > " << rsq_cutoff << ", there are " << _include.size() << " SNPs (" << prev_size - _include.size() << " SNPs with imputation Rsq < " << rsq_cutoff << ")." << endl;
-    }
+    DosageMap::RsqFilter filter = DosageMap::filterRsq(id_map_buf, _impRsq, rsq_cutoff);
+    _snp_name_map = std::move(filter.snpNameMap);
+    _include = std::move(filter.include);
+    LOGGER << "After filtering for imputation Rsq > " << rsq_cutoff << ", there are " << _include.size() << " SNPs (" << prev_size - _include.size() << " SNPs with imputation Rsq < " << rsq_cutoff << ")." << endl;
 }
 
 void gcta::read_indi_list(string indi_list_file, vector<string> &indi_list)
@@ -1447,30 +1438,13 @@ void gcta::update_impRsq(string zinfofile) {
     ifstream iRsq(zinfofile.c_str());
     if (!iRsq) LOGGER.e(0, "cannot open the file [" + zinfofile + "] to read.");
 
-    string snp_name_buf, str_buf;
-    double fbuf = 0.0;
     LOGGER << "Reading imputation Rsq of the SNPs from [" + zinfofile + "]." << endl;
-    _impRsq.clear();
-    _impRsq.resize(_snp_num, 0.0);
-    map<string, int>::iterator iter, End = _snp_name_map.end();
-    int icount = 0;
-    while (iRsq) {
-        iRsq >> snp_name_buf;
-        if (iRsq.eof()) break;
-        iter = _snp_name_map.find(snp_name_buf);
-        iRsq >> str_buf;
-        fbuf = atof(str_buf.c_str());
-        if (iter != End) {
-            if (fbuf > 2.0 || fbuf < 0.0) LOGGER.e(0, "invalid value of imputation Rsq for the SNP " + snp_name_buf + ".");
-            _impRsq[iter->second] = fbuf;
-            icount++;
-        }
-        getline(iRsq, str_buf);
-    }
+    DosageMap::RsqUpdate update = DosageMap::readRsq(iRsq, _snp_name_map, _snp_num);
+    _impRsq = std::move(update.values);
     iRsq.close();
 
-    LOGGER << "Imputation Rsq of " << icount << " SNPs are updated from [" + zinfofile + "]." << endl;
-    if (icount != _snp_num) LOGGER << "Warning: imputation Rsq of " << _snp_num - icount << " SNPs have not been updated." << endl;
+    LOGGER << "Imputation Rsq of " << update.updated << " SNPs are updated from [" + zinfofile + "]." << endl;
+    if (update.updated != _snp_num) LOGGER << "Warning: imputation Rsq of " << _snp_num - update.updated << " SNPs have not been updated." << endl;
 }
 
 void gcta::update_freq(string freq) {
