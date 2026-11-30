@@ -1,6 +1,7 @@
 #include "gcta.h"
 
 #include "data/io/SummaryFile.h"
+#include "data/summary/SummaryData.h"
 
 #include "infra/Logger.h"
 
@@ -12,18 +13,7 @@ void gcta::init_meta_snp_map(vector<string> snplist, map<string, int> &snp_name_
 }
 
 void gcta::init_gwas_variable(vector<vector<string>> &snp_a1, vector<vector<string>> &snp_a2, eigenMatrix &snp_freq, eigenMatrix &snp_b, eigenMatrix &snp_se, eigenMatrix &snp_pval, eigenMatrix &n, int npheno, int nsnp) {
-    int i = 0;
-    // two alleles
-    snp_a1.clear(); snp_a2.clear();
-    snp_a1.resize(npheno); snp_a2.resize(npheno);
-    for( i=0; i<npheno; i++) {
-        snp_a1[i].resize(nsnp); snp_a2[i].resize(nsnp);
-    }
-    // allele frequency
-    snp_freq.resize(nsnp, npheno);
-    // effect size, se, p-value and sample size
-    snp_b.resize(nsnp, npheno); snp_se.resize(nsnp, npheno);
-    snp_pval.resize(nsnp, npheno); n.resize(nsnp, npheno);
+    SummaryData::init_gwas_variable(snp_a1, snp_a2, snp_freq, snp_b, snp_se, snp_pval, n, npheno, nsnp);
 }
 
 void gcta::update_meta_snp(map<string,int> &snp_name_map, vector<string> &snp_name, vector<int> &snp_remain) {

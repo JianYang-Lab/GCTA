@@ -34,7 +34,7 @@ public:
     std::vector<double> _meta_smpl_prev;
 
     void init_meta_snp_map(std::vector<std::string> snplist, std::map<std::string, int> &snp_name_map, std::vector<std::string> &snp_name, std::vector<int> &remain_snp);
-    void init_gwas_variable(std::vector<std::vector<std::string>> &snp_a1, std::vector<std::vector<std::string>> &snp_a2, Eigen::MatrixXd &snp_freq, Eigen::MatrixXd &snp_b, Eigen::MatrixXd &snp_se, Eigen::MatrixXd &snp_pval, Eigen::MatrixXd &n, int trait_count, int snp_count);
+    static void init_gwas_variable(std::vector<std::vector<std::string>> &snp_a1, std::vector<std::vector<std::string>> &snp_a2, Eigen::MatrixXd &snp_freq, Eigen::MatrixXd &snp_b, Eigen::MatrixXd &snp_se, Eigen::MatrixXd &snp_pval, Eigen::MatrixXd &n, int trait_count, int snp_count);
     void update_meta_snp_list(std::vector<std::string> &snplist, std::map<std::string, int> snp_id_map);
     void update_meta_snp_map(std::vector<std::string> snplist, std::map<std::string, int> &snp_id_map, std::vector<std::string> &snp_id, std::vector<int> &snp_indx, bool indx_flag);
     void update_meta_snp(std::map<std::string, int> &snp_name_map, std::vector<std::string> &snp_name, std::vector<int> &snp_remain);
