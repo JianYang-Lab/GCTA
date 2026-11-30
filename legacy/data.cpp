@@ -528,42 +528,18 @@ void retrieve_snp(map<string,string> snp_chr_map, map<string,int> snp_id_map, ve
 
 void read_single_bedfile(string bedfile, vector<pair<int,int>> rsnp, vector<int> rindi, vector<vector<bool>> &snp1, vector<vector<bool>> &snp2, bool msg_flag)
 {
-    int i = 0, j = 0, k = 0, t1 = 0, t2= 0, nsnp_chr = rsnp.size(), nindi_chr = rindi.size();
+    int nsnp_chr = rsnp.size(), nindi_chr = rindi.size();
 
     // Read bed file
-    char ch[1];
-    bitset<8> b;
     fstream BIT(bedfile.c_str(), ios::in | ios::binary);
     if(!BIT) LOGGER.e(0, "cannot open the file [" + bedfile + "] to read.");
     if(msg_flag) LOGGER.i(0, "Reading PLINK BED file from [" + bedfile + "] in SNP-major format ...");
 
     // skip the first three bytes
-    for (i = 0; i < 3; i++) BIT.read(ch, 1); 
-    int snp_indx = 0, indi_indx = 0;
-    // Read genotype in SNP-major mode, 00: homozygote AA; 11: homozygote BB; 01: hetezygote; 10: missing
-    for(j = 0, t1 = 0, snp_indx = 0; t1 < nsnp_chr; j++) { 
-        if(j!=rsnp[t1].first) {
-            for (i = 0; i < nindi_chr; i += 4) BIT.read(ch, 1);
-            continue;
-        }
-        snp_indx = rsnp[t1].second;
-        for (i = 0, indi_indx = 0; i < nindi_chr;) {
-            BIT.read(ch, 1);
-            if (!BIT) LOGGER.e(0, "problem with the BED file ... has the FAM/BIM file been changed?");
-            b = ch[0];
-            k = 0;
-            while (k < 7 && i < nindi_chr) { // change code: 11 for AA; 00 for BB;
-                if (!rindi[i]) k += 2;
-                else {
-                    snp2[snp_indx][indi_indx] = (!b[k++]);
-                    snp1[snp_indx][indi_indx] = (!b[k++]);
-                    indi_indx++;
-                }
-                i++;
-            }
-        }
-        t1++;
-    }
+    char ch;
+    for (int i = 0; i < 3; i++) BIT.read(&ch, 1);
+    if (!BedFile::readSnpMajorIndexed(BIT, rsnp, rindi, snp1, snp2))
+        LOGGER.e(0, "problem with the BED file ... has the FAM/BIM file been changed?");
     BIT.clear();
     BIT.close();
 

@@ -2,6 +2,7 @@
 #define BED_FILE_H
 
 #include <istream>
+#include <utility>
 #include <vector>
 
 namespace BedFile {
@@ -19,6 +20,15 @@ namespace BedFile {
                       const std::vector<int> &individualMask,
                       int retainedSnpCount, int retainedIndividualCount,
                       Planes &planes);
+
+    // Multi-file variant: snpPairs maps each file-local SNP index to its index
+    // in the caller's pre-sized output planes. Reading stops after the last
+    // pair, and skipped file-local SNPs still consume their packed bytes.
+    bool readSnpMajorIndexed(std::istream &input,
+                             const std::vector<std::pair<int, int>> &snpPairs,
+                             const std::vector<int> &individualMask,
+                             std::vector<std::vector<bool>> &first,
+                             std::vector<std::vector<bool>> &second);
 }
 
 #endif

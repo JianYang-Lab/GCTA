@@ -87,6 +87,44 @@ bool testSkippedSnpDoesNotFailOnTruncation() {
         checkPlanes(planes, {}, {}, "skipped SNP truncation");
 }
 
+bool testIndexedPairs() {
+    const std::string bytes("\x1b\xaa\xe4", 3);
+    std::istringstream input(bytes);
+    Plane first(2, Bits(4)), second(2, Bits(4));
+    bool ok = BedFile::readSnpMajorIndexed(input, {{0, 0}, {2, 1}}, {1, 1, 1, 1}, first, second);
+    return check(ok, "indexed read failed") &&
+        check(first[0] == Bits({false, false, true, true}) &&
+              second[0] == Bits({false, true, false, true}), "indexed first SNP differs") &&
+        check(first[1] == Bits({true, true, false, false}) &&
+              second[1] == Bits({true, false, true, false}), "indexed second SNP differs");
+}
+
+bool testIndexedIndividualSubset() {
+    const std::string bytes("\x1b\xe4", 2);
+    std::istringstream input(bytes);
+    Plane first(2, Bits(2)), second(2, Bits(2));
+    bool ok = BedFile::readSnpMajorIndexed(input, {{0, 0}, {1, 1}}, {1, 0, 1, 0}, first, second);
+    return check(ok, "indexed subset read failed") &&
+        check(first[0] == Bits({false, true}) && second[0] == Bits({false, false}),
+              "indexed subset first SNP differs") &&
+        check(first[1] == Bits({true, false}) && second[1] == Bits({true, true}),
+              "indexed subset second SNP differs");
+}
+
+bool testIndexedEmptyPairs() {
+    std::istringstream input;
+    Plane first, second;
+    bool ok = BedFile::readSnpMajorIndexed(input, {}, {1, 1, 1, 1}, first, second);
+    return check(ok && first.empty() && second.empty(), "empty pair list was not a no-op");
+}
+
+bool testIndexedTruncated() {
+    std::istringstream input;
+    Plane first(1, Bits(4)), second(1, Bits(4));
+    bool ok = BedFile::readSnpMajorIndexed(input, {{0, 0}}, {1, 1, 1, 1}, first, second);
+    return check(!ok, "truncated indexed BED was accepted");
+}
+
 }
 
 int main() {
@@ -98,6 +136,10 @@ int main() {
     ok = testSkippedTrailingSnp() && ok;
     ok = testTruncatedInput() && ok;
     ok = testSkippedSnpDoesNotFailOnTruncation() && ok;
+    ok = testIndexedPairs() && ok;
+    ok = testIndexedIndividualSubset() && ok;
+    ok = testIndexedEmptyPairs() && ok;
+    ok = testIndexedTruncated() && ok;
     if(!ok) return 1;
     std::cout << "bed_file tests passed" << std::endl;
     return 0;
