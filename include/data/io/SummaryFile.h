@@ -28,6 +28,15 @@ namespace SummaryFile {
                                            std::map<std::string, int> &snpNameMap,
                                            double threshold);
     template<typename Scalar>
+    std::vector<std::string> removeFreqDiffSnps(
+        const std::vector<std::string> &metaSnpName,
+        const std::vector<int> &metaSnpRemain,
+        const std::map<std::string, int> &snpNameMap,
+        const std::vector<double> &refFreq,
+        const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &metaFreq,
+        const std::vector<std::vector<bool>> &snpFlag,
+        int ntrait, double freqThresh, const std::string &outfileName);
+    template<typename Scalar>
     double readSingleTraitTxt(std::istream &input, const std::string &filename,
                               const std::map<std::string, int> &idMap,
                               std::vector<std::string> &snpA1, std::vector<std::string> &snpA2,
@@ -48,6 +57,16 @@ namespace SummaryFile {
                              Eigen::Matrix<Scalar, Eigen::Dynamic, 1> &snpN,
                              std::vector<bool> &snpFlag);
 
+    extern template std::vector<std::string> removeFreqDiffSnps<double>(
+        const std::vector<std::string> &, const std::vector<int> &,
+        const std::map<std::string, int> &, const std::vector<double> &,
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+        const std::vector<std::vector<bool>> &, int, double, const std::string &);
+    extern template std::vector<std::string> removeFreqDiffSnps<float>(
+        const std::vector<std::string> &, const std::vector<int> &,
+        const std::map<std::string, int> &, const std::vector<double> &,
+        const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+        const std::vector<std::vector<bool>> &, int, double, const std::string &);
     extern template double readSingleTraitTxt<double>(
         std::istream &, const std::string &, const std::map<std::string, int> &,
         std::vector<std::string> &, std::vector<std::string> &,

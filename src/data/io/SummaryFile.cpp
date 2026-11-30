@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <iterator>
 #include <sstream>
 #include <utility>
@@ -142,6 +143,61 @@ std::vector<std::string> SummaryFile::readSnpListGz(std::istream &input,
 }
 
 template<typename Scalar>
+std::vector<std::string> SummaryFile::removeFreqDiffSnps(
+    const std::vector<std::string> &metaSnpName,
+    const std::vector<int> &metaSnpRemain,
+    const std::map<std::string, int> &snpNameMap,
+    const std::vector<double> &refFreq,
+    const Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> &metaFreq,
+    const std::vector<std::vector<bool>> &snpFlag,
+    int ntrait, double freqThresh, const std::string &outfileName) {
+    std::vector<std::string> afSnps;
+
+    for(std::size_t i = 0; i < metaSnpRemain.size(); i++) {
+        const int snpIndex = metaSnpRemain[i];
+        const std::string &snpName = metaSnpName[snpIndex];
+        std::vector<double> snpFreq;
+
+        const auto refIter = snpNameMap.find(snpName);
+        if(refIter != snpNameMap.end()) {
+            snpFreq.push_back(refFreq[refIter->second] / 2.0);
+        }
+
+        for(int j = 0; j < ntrait; j++) {
+            if(!snpFlag[j][snpIndex]) continue;
+            const Scalar value = metaFreq(snpIndex, j);
+            if(std::isnan(value)) continue;
+            snpFreq.push_back(value);
+        }
+
+        double maxFreqDev = 0.0;
+        for(std::size_t t1 = 0; t1 + 1 < snpFreq.size(); t1++) {
+            for(std::size_t t2 = t1 + 1; t2 < snpFreq.size(); t2++) {
+                const double freqDev = std::fabs(snpFreq[t1] - snpFreq[t2]);
+                if(maxFreqDev < freqDev) maxFreqDev = freqDev;
+            }
+        }
+        if(maxFreqDev > freqThresh) afSnps.push_back(snpName);
+    }
+
+    if(!afSnps.empty()) {
+        const std::string afSnpFile = outfileName + ".freq.badsnps";
+        std::ofstream output(afSnpFile.c_str());
+        if(!output) LOGGER.e(0, "cannot open file [" + afSnpFile + "] to write bad SNPs.");
+        for(const std::string &snp : afSnps) output << snp << std::endl;
+        output.close();
+        LOGGER.i(0, std::to_string(afSnps.size()) +
+                    " SNP(s) have large difference of allele frequency between the GWAS summary data and the reference sample. These SNPs have been saved in [" +
+                    afSnpFile + "].");
+        if(afSnps.size() > metaSnpRemain.size() * 0.05) {
+            LOGGER.e(0, "there are too many SNPs that have large difference in allele frequency. Please check the GWAS summary data.");
+        }
+    }
+
+    return afSnps;
+}
+
+template<typename Scalar>
 double SummaryFile::readSingleTraitTxt(std::istream &input, const std::string &filename,
                                        const std::map<std::string, int> &idMap,
                                        std::vector<std::string> &snpA1, std::vector<std::string> &snpA2,
@@ -257,6 +313,17 @@ double SummaryFile::readSingleTraitGz(std::istream &input, const std::string &fi
 
     return variances.empty() ? 0.0 : CommFunc::median(variances);
 }
+
+template std::vector<std::string> SummaryFile::removeFreqDiffSnps<double>(
+    const std::vector<std::string> &, const std::vector<int> &,
+    const std::map<std::string, int> &, const std::vector<double> &,
+    const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> &,
+    const std::vector<std::vector<bool>> &, int, double, const std::string &);
+template std::vector<std::string> SummaryFile::removeFreqDiffSnps<float>(
+    const std::vector<std::string> &, const std::vector<int> &,
+    const std::map<std::string, int> &, const std::vector<double> &,
+    const Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic> &,
+    const std::vector<std::vector<bool>> &, int, double, const std::string &);
 
 template double SummaryFile::readSingleTraitTxt<double>(
     std::istream &, const std::string &, const std::map<std::string, int> &,

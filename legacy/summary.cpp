@@ -181,53 +181,5 @@ vector<string> gcta::remove_bad_snps(vector<string> snp_name, vector<int> snp_re
 }
 
 vector<string> gcta::remove_freq_diff_snps(vector<string> meta_snp_name, vector<int> meta_snp_remain, map<string,int> snp_name_map, vector<double> ref_freq, eigenMatrix meta_freq, vector<vector<bool>> snp_flag, int ntrait, double freq_thresh, string outfile_name) {
-    int i = 0, nsnp = meta_snp_remain.size(), nsnp_ttl = meta_snp_remain.size();
-    string snpbuf="";
-    vector<string> afsnps;
-    map<string,int>::iterator iter_ref;
-
-    for( i=0; i<nsnp; i++ ) {
-        int refsnp_index = 0;
-        vector<double> snpfreq;
-
-        // AF from the reference sample
-        snpbuf = meta_snp_name[meta_snp_remain[i]];
-        iter_ref = snp_name_map.find(snpbuf);
-        if( iter_ref != snp_name_map.end()) {
-            refsnp_index = iter_ref -> second;
-            snpfreq.push_back(ref_freq[refsnp_index]/2);
-        }
-
-        // AF from the GWAS summary
-        int j = 0;
-        for( j=0; j<ntrait; j++ ) {
-            if(!snp_flag[j][meta_snp_remain[i]]) continue;
-            if(std::isnan(meta_freq(meta_snp_remain[i],j))) continue;
-            snpfreq.push_back(meta_freq(meta_snp_remain[i],j));
-        }
-
-        // Test the difference
-        int t1 = 0, t2 = 0, nsnp_test = snpfreq.size();
-        double max_freq_dev = 0.0, freq_dev = 0.0;
-        for( t1=0; t1<nsnp_test-1; t1++) {
-            for(t2=t1+1; t2<nsnp_test; t2++) {
-                freq_dev = fabs(snpfreq[t1]-snpfreq[t2]);
-                if(max_freq_dev < freq_dev) max_freq_dev = freq_dev;
-            }
-        }
-        if(max_freq_dev > freq_thresh) afsnps.push_back(snpbuf);     
-    }  
-
-    if (!afsnps.empty()) {
-        string afsnpfile = outfile_name + ".freq.badsnps", strbuf="";
-        ofstream oafsnp(afsnpfile.c_str());
-        if(!oafsnp) LOGGER.e(0, "cannot open file [" + afsnpfile + "] to write bad SNPs.");
-        int nafsnps = afsnps.size();
-        for (i = 0; i < nafsnps; i++) oafsnp << afsnps[i] << endl;
-        oafsnp.close();
-        LOGGER.i(0,  to_string(nafsnps) + " SNP(s) have large difference of allele frequency between the GWAS summary data and the reference sample. These SNPs have been saved in [" + afsnpfile + "].");
-        if(nafsnps > nsnp_ttl*0.05) 
-            LOGGER.e(0, "there are too many SNPs that have large difference in allele frequency. Please check the GWAS summary data.");
-    }
-    return(afsnps);
+    return SummaryFile::removeFreqDiffSnps<eigenMatrix::Scalar>(meta_snp_name, meta_snp_remain, snp_name_map, ref_freq, meta_freq, snp_flag, ntrait, freq_thresh, outfile_name);
 }

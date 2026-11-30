@@ -5,6 +5,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <sstream>
@@ -40,6 +41,18 @@ bool checkInts(const std::vector<int> &actual,
                const std::vector<int> &expected,
                const std::string &label) {
     return check(actual == expected, label + " differ");
+}
+
+std::filesystem::path casePath(const std::string &name) {
+    static int caseIndex = 0;
+    return std::filesystem::temp_directory_path() /
+        ("gcta_summary_freq_" + std::to_string(caseIndex++) + "_" + name);
+}
+
+std::string readFileBytes(const std::filesystem::path &path) {
+    std::ifstream input(path, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(input)),
+                       std::istreambuf_iterator<char>());
 }
 
 std::vector<std::string> readTxt(const std::string &contents,
@@ -537,6 +550,98 @@ bool testSingleTraitReaders(const std::string &precision) {
     return ok;
 }
 
+template<typename Scalar>
+struct FreqOrderFixture {
+    std::vector<std::string> names;
+    std::map<std::string, int> snpNameMap;
+    std::vector<double> refFreq;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> metaFreq;
+    std::vector<int> remain;
+    std::vector<std::vector<bool>> snpFlag;
+
+    FreqOrderFixture()
+        : refFreq(40, 0.5), metaFreq(40, 1),
+          snpFlag(1, std::vector<bool>(40, true)) {
+        for(int i = 0; i < 40; i++) {
+            names.push_back("rs" + std::to_string(i));
+            snpNameMap[names.back()] = i;
+            metaFreq(i, 0) = static_cast<Scalar>(0.25);
+        }
+        // Binary-exact values keep the threshold comparison identical for
+        // float and double: rs3 sits exactly on the threshold, rs13 exceeds
+        // it through the summary value and rs21 only through the halved
+        // reference value.
+        metaFreq(3, 0) = static_cast<Scalar>(0.75);
+        metaFreq(13, 0) = static_cast<Scalar>(0.875);
+        metaFreq(21, 0) = static_cast<Scalar>(0.9375);
+        refFreq[21] = 0.625;
+        remain = {21, 3, 13};
+        for(int i = 0; i < 40; i++) {
+            if(i != 3 && i != 13 && i != 21) remain.push_back(i);
+        }
+    }
+
+    std::vector<std::string> run(const std::string &outfileName) const {
+        return SummaryFile::removeFreqDiffSnps<Scalar>(
+            names, remain, snpNameMap, refFreq, metaFreq, snpFlag, 1, 0.5,
+            outfileName);
+    }
+};
+
+template<typename Scalar>
+bool testFreqDiffExclusions(const std::string &precision) {
+    const std::string label = "freq-diff exclusions " + precision;
+    const Scalar nanValue = std::numeric_limits<Scalar>::quiet_NaN();
+    bool ok = true;
+
+    {
+        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> metaFreq(1, 1);
+        metaFreq(0, 0) = static_cast<Scalar>(0.9);
+        const std::filesystem::path outfile = casePath("freq-absent-reference");
+        const auto result = SummaryFile::removeFreqDiffSnps<Scalar>(
+            {"rsMiss"}, {0}, {}, {0.8}, metaFreq, {{true}}, 1, 0.45,
+            outfile.string());
+        ok = checkStrings(result, {}, label + " absent reference") && ok;
+        ok = check(!std::filesystem::exists(outfile.string() + ".freq.badsnps"),
+                   label + " absent reference wrote a file") && ok;
+    }
+
+    {
+        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> metaFreq(2, 3);
+        metaFreq(0, 0) = static_cast<Scalar>(0.2);
+        metaFreq(0, 1) = static_cast<Scalar>(0.9);
+        metaFreq(0, 2) = nanValue;
+        metaFreq(1, 0) = static_cast<Scalar>(0.6);
+        metaFreq(1, 1) = static_cast<Scalar>(0.9);
+        metaFreq(1, 2) = nanValue;
+        const std::filesystem::path outfile = casePath("freq-flags-nan");
+        const auto result = SummaryFile::removeFreqDiffSnps<Scalar>(
+            {"rsFlag", "rsSingle"}, {0, 1}, {{"rsFlag", 0}}, {0.2},
+            metaFreq, {{true, true}, {false, false}, {true, true}}, 3, 0.11,
+            outfile.string());
+        ok = checkStrings(result, {}, label + " flags and NaN") && ok;
+        ok = check(!std::filesystem::exists(outfile.string() + ".freq.badsnps"),
+                   label + " flags and NaN wrote a file") && ok;
+    }
+
+    return ok;
+}
+
+template<typename Scalar>
+bool testFreqDiffThresholdOrder(const std::string &precision) {
+    const std::string label = "freq-diff threshold order " + precision;
+    const FreqOrderFixture<Scalar> fixture;
+    const std::filesystem::path outfile = casePath("freq-threshold-order");
+    const std::string badSnpFile = outfile.string() + ".freq.badsnps";
+    const auto result = fixture.run(outfile.string());
+
+    bool ok = checkStrings(result, {"rs21", "rs13"}, label + " result");
+    ok = check(readFileBytes(badSnpFile) == "rs21\nrs13\n",
+               label + " file bytes") && ok;
+    std::filesystem::remove(badSnpFile);
+    return ok;
+}
+
 #ifndef _WIN32
 std::string stripAnsi(std::string text) {
     std::string clean;
@@ -564,9 +669,10 @@ std::string gzFatal(const std::string &filename, int lineNumber, const std::stri
         "An error occurs, please check the options or data\n";
 }
 
-bool expectFatal(const std::function<void()> &action,
-                 const std::string &expected,
-                 const std::string &label) {
+bool expectExit(const std::function<void()> &action,
+                const std::string &expected,
+                const std::string &label,
+                bool expectFailure) {
     static int caseIndex = 0;
     const auto path = std::filesystem::temp_directory_path() /
         ("gcta_summary_file_" + std::to_string(getpid()) + "_" +
@@ -587,11 +693,27 @@ bool expectFatal(const std::function<void()> &action,
                                std::istreambuf_iterator<char>());
     input.close();
     std::filesystem::remove(path);
-    if(!check(WIFEXITED(status) && WEXITSTATUS(status) != 0, label + " was accepted")) return false;
+    if(!check(WIFEXITED(status), label + " did not exit normally")) return false;
+    const bool failed = WEXITSTATUS(status) != 0;
+    if(failed != expectFailure) {
+        return check(false, expectFailure ? label + " was accepted" : label + " failed");
+    }
     if(stripAnsi(contents) == expected) return true;
     std::cerr << label << " diagnostic differs\nexpected:\n[" << expected
               << "]\nactual:\n[" << stripAnsi(contents) << "]" << std::endl;
     return false;
+}
+
+bool expectFatal(const std::function<void()> &action,
+                 const std::string &expected,
+                 const std::string &label) {
+    return expectExit(action, expected, label, true);
+}
+
+bool expectSuccessOutput(const std::function<void()> &action,
+                         const std::string &expected,
+                         const std::string &label) {
+    return expectExit(action, expected, label, false);
 }
 
 bool testFatalDuplicateMetaSnp() {
@@ -671,6 +793,98 @@ bool testFatalSingleTraitGz(const std::string &precision) {
        "single-trait gz missing numeric token " + precision) && ok;
     return ok;
 }
+
+template<typename Scalar>
+bool testFreqDiffQuiet(const std::string &precision) {
+    const std::filesystem::path outfile = casePath("freq-empty");
+    const std::string badSnpFile = outfile.string() + ".freq.badsnps";
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> metaFreq(1, 1);
+    metaFreq(0, 0) = static_cast<Scalar>(0.3);
+    const std::map<std::string, int> snpNameMap = {{"rsQuiet", 0}};
+    const std::vector<double> refFreq = {0.5};
+    const std::vector<std::vector<bool>> snpFlag = {{true}};
+
+    bool ok = expectSuccessOutput([&] {
+        SummaryFile::removeFreqDiffSnps<Scalar>(
+            {"rsQuiet"}, {0}, snpNameMap, refFreq, metaFreq, snpFlag, 1, 0.5,
+            outfile.string());
+    }, "", "freq-diff empty output " + precision);
+    ok = check(!std::filesystem::exists(badSnpFile),
+               "freq-diff empty output wrote a file " + precision) && ok;
+    return ok;
+}
+
+template<typename Scalar>
+bool testFreqDiffOrderLog(const std::string &precision) {
+    const FreqOrderFixture<Scalar> fixture;
+    const std::filesystem::path outfile = casePath("freq-order-log");
+    const std::string badSnpFile = outfile.string() + ".freq.badsnps";
+    const std::string expected =
+        "2 SNP(s) have large difference of allele frequency between the GWAS "
+        "summary data and the reference sample. These SNPs have been saved in [" +
+        badSnpFile + "].\n";
+
+    bool ok = expectSuccessOutput([&] {
+        fixture.run(outfile.string());
+    }, expected, "freq-diff order log " + precision);
+    ok = check(readFileBytes(badSnpFile) == "rs21\nrs13\n",
+               "freq-diff order log file " + precision) && ok;
+    std::filesystem::remove(badSnpFile);
+    return ok;
+}
+
+template<typename Scalar>
+bool testFatalFreqDiffTooMany(const std::string &precision) {
+    const std::filesystem::path outfile = casePath("freq-too-many");
+    const std::string badSnpFile = outfile.string() + ".freq.badsnps";
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> metaFreq(2, 2);
+    metaFreq(0, 0) = static_cast<Scalar>(0.1);
+    metaFreq(0, 1) = static_cast<Scalar>(0.9);
+    metaFreq(1, 0) = static_cast<Scalar>(0.1);
+    metaFreq(1, 1) = static_cast<Scalar>(0.9);
+    const std::map<std::string, int> emptyMap;
+    const std::vector<double> emptyRef;
+    const std::vector<std::vector<bool>> snpFlag = {{true, true}, {true, true}};
+    const std::string expected =
+        "2 SNP(s) have large difference of allele frequency between the GWAS "
+        "summary data and the reference sample. These SNPs have been saved in [" +
+        badSnpFile + "].\n"
+        "Error: there are too many SNPs that have large difference in allele "
+        "frequency. Please check the GWAS summary data.\n"
+        "An error occurs, please check the options or data\n";
+
+    bool ok = expectFatal([&] {
+        SummaryFile::removeFreqDiffSnps<Scalar>(
+            {"rsFatalB", "rsFatalA"}, {0, 1}, emptyMap, emptyRef, metaFreq,
+            snpFlag, 2, 0.05, outfile.string());
+    }, expected, "freq-diff too many " + precision);
+    ok = check(readFileBytes(badSnpFile) == "rsFatalB\nrsFatalA\n",
+               "freq-diff too many file " + precision) && ok;
+    std::filesystem::remove(badSnpFile);
+    return ok;
+}
+
+template<typename Scalar>
+bool testFatalFreqDiffUnwritable(const std::string &precision) {
+    const std::filesystem::path outfile =
+        casePath("freq-unwritable") / "missing" / "nested" / "result";
+    const std::string badSnpFile = outfile.string() + ".freq.badsnps";
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> metaFreq(1, 2);
+    metaFreq(0, 0) = static_cast<Scalar>(0.1);
+    metaFreq(0, 1) = static_cast<Scalar>(0.9);
+    const std::map<std::string, int> emptyMap;
+    const std::vector<double> emptyRef;
+    const std::vector<std::vector<bool>> snpFlag = {{true}, {true}};
+    const std::string expected =
+        "Error: cannot open file [" + badSnpFile + "] to write bad SNPs.\n"
+        "An error occurs, please check the options or data\n";
+
+    return expectFatal([&] {
+        SummaryFile::removeFreqDiffSnps<Scalar>(
+            {"rsUnwritable"}, {0}, emptyMap, emptyRef, metaFreq, snpFlag, 2,
+            0.05, outfile.string());
+    }, expected, "freq-diff unwritable " + precision);
+}
 #endif
 
 }
@@ -692,6 +906,10 @@ int main() {
     ok = testGzHeaderOnly() && ok;
     ok = testSingleTraitReaders<double>("double") && ok;
     ok = testSingleTraitReaders<float>("float") && ok;
+    ok = testFreqDiffExclusions<double>("double") && ok;
+    ok = testFreqDiffExclusions<float>("float") && ok;
+    ok = testFreqDiffThresholdOrder<double>("double") && ok;
+    ok = testFreqDiffThresholdOrder<float>("float") && ok;
 #ifndef _WIN32
     ok = testFatalDuplicateMetaSnp() && ok;
     ok = testFatalTxtRows() && ok;
@@ -700,6 +918,14 @@ int main() {
     ok = testFatalSingleTraitTxt<float>("float") && ok;
     ok = testFatalSingleTraitGz<double>("double") && ok;
     ok = testFatalSingleTraitGz<float>("float") && ok;
+    ok = testFreqDiffQuiet<double>("double") && ok;
+    ok = testFreqDiffQuiet<float>("float") && ok;
+    ok = testFreqDiffOrderLog<double>("double") && ok;
+    ok = testFreqDiffOrderLog<float>("float") && ok;
+    ok = testFatalFreqDiffTooMany<double>("double") && ok;
+    ok = testFatalFreqDiffTooMany<float>("float") && ok;
+    ok = testFatalFreqDiffUnwritable<double>("double") && ok;
+    ok = testFatalFreqDiffUnwritable<float>("float") && ok;
 #endif
     return ok ? 0 : 1;
 }
