@@ -17,6 +17,7 @@
 #include "analysis/SNPBLUP.h"
 
 #include "data/SnpSet.h"
+#include "data/io/BedFile.h"
 #include "data/io/BimFile.h"
 #include "data/io/DosageMap.h"
 #include "data/io/FamFile.h"
@@ -154,7 +155,7 @@ void gcta::init_include()
 // some code are adopted from PLINK with modifications
 void gcta::read_bedfile(string bedfile)
 {
-    int i = 0, j = 0, k = 0;
+    int i = 0;
 
     // Flag for reading individuals and SNPs
     vector<int> rindi, rsnp;
@@ -165,42 +166,16 @@ void gcta::read_bedfile(string bedfile)
     if (_keep.size() == 0) LOGGER.e(0, "no individual is retained for analysis.");
 
     // Read bed file
-    char ch[1];
-    bitset<8> b;
-    _snp_1.resize(_include.size());
-    _snp_2.resize(_include.size());
-    for (i = 0; i < _include.size(); i++) {
-        _snp_1[i].resize(_keep.size());
-        _snp_2[i].resize(_keep.size());
-    }
     fstream BIT(bedfile.c_str(), ios::in | ios::binary);
     if (!BIT) LOGGER.e(0, "cannot open the file [" + bedfile + "] to read.");
     LOGGER << "Reading PLINK BED file from [" + bedfile + "] in SNP-major format ..." << endl;
-    for (i = 0; i < 3; i++) BIT.read(ch, 1); // skip the first three bytes
-    int snp_indx = 0, indi_indx = 0;
-    for (j = 0, snp_indx = 0; j < _snp_num; j++) { // Read genotype in SNP-major mode, 00: homozygote AA; 11: homozygote BB; 01: hetezygote; 10: missing
-        if (!rsnp[j]) {
-            for (i = 0; i < _indi_num; i += 4) BIT.read(ch, 1);
-            continue;
-        }
-        for (i = 0, indi_indx = 0; i < _indi_num;) {
-            BIT.read(ch, 1);
-            if (!BIT) LOGGER.e(0, "problem with the BED file ... has the FAM/BIM file been changed?");
-            b = ch[0];
-            k = 0;
-            while (k < 7 && i < _indi_num) { // change code: 11 for AA; 00 for BB;
-                if (!rindi[i]) k += 2;
-                else {
-                    _snp_2[snp_indx][indi_indx] = (!b[k++]);
-                    _snp_1[snp_indx][indi_indx] = (!b[k++]);
-                    indi_indx++;
-                }
-                i++;
-            }
-        }
-        if (snp_indx == _include.size()) break;
-        snp_indx++;
-    }
+    char ch;
+    for (i = 0; i < 3; i++) BIT.read(&ch, 1); // skip the first three bytes
+    BedFile::Planes planes;
+    if (!BedFile::readSnpMajor(BIT, _snp_num, _indi_num, rsnp, rindi, _include.size(), _keep.size(), planes))
+        LOGGER.e(0, "problem with the BED file ... has the FAM/BIM file been changed?");
+    _snp_1 = std::move(planes.first);
+    _snp_2 = std::move(planes.second);
     BIT.clear();
     BIT.close();
     LOGGER << "Genotype data for " << _keep.size() << " individuals and " << _include.size() << " SNPs to be included from [" + bedfile + "]." << endl;
