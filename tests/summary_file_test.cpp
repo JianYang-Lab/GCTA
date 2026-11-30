@@ -36,6 +36,12 @@ bool checkMap(const std::map<std::string, int> &actual,
     return check(actual == expected, label + " differ");
 }
 
+bool checkInts(const std::vector<int> &actual,
+               const std::vector<int> &expected,
+               const std::string &label) {
+    return check(actual == expected, label + " differ");
+}
+
 std::vector<std::string> readTxt(const std::string &contents,
                                  std::map<std::string, int> &snpNameMap,
                                  double threshold,
@@ -158,6 +164,75 @@ bool checkSingleTraitResult(const SingleTraitColumns<Scalar> &columns,
     ok = checkScalarColumn(columns.snpPval, expectedPval, label + " p-value") && ok;
     ok = checkScalarColumn(columns.snpN, expectedN, label + " N") && ok;
     ok = check(columns.snpFlag == expectedFlag, label + " flag differs") && ok;
+    return ok;
+}
+
+bool testInitMetaSnpMapOrder() {
+    std::map<std::string, int> snpNameMap = {{"stale", 9}};
+    std::vector<std::string> snpName = {"stale"};
+    std::vector<int> remainSnp = {9};
+    SummaryFile::initMetaSnpMap({"rs3", "rs1", "rs2"}, snpNameMap, snpName, remainSnp);
+
+    return checkMap(snpNameMap, {{"rs3", 0}, {"rs1", 1}, {"rs2", 2}},
+                    "init meta SNP map") &&
+        checkInts(remainSnp, {0, 1, 2}, "init meta remaining SNPs") &&
+        checkStrings(snpName, {"rs3", "rs1", "rs2"}, "init meta SNP names");
+}
+
+bool testInitMetaSnpMapEmpty() {
+    std::map<std::string, int> snpNameMap = {{"stale", 9}};
+    std::vector<std::string> snpName = {"stale"};
+    std::vector<int> remainSnp = {9};
+    SummaryFile::initMetaSnpMap({}, snpNameMap, snpName, remainSnp);
+
+    return checkMap(snpNameMap, {}, "empty init meta SNP map") &&
+        checkInts(remainSnp, {}, "empty init meta remaining SNPs") &&
+        checkStrings(snpName, {}, "empty init meta SNP names");
+}
+
+bool testUpdateMetaSnpReorder() {
+    std::map<std::string, int> snpNameMap = {{"stale", 9}};
+    std::vector<std::string> snpName = {"rsA", "rsB", "rsC"};
+    std::vector<int> snpRemain = {2, 0};
+    SummaryFile::updateMetaSnp(snpNameMap, snpName, snpRemain);
+
+    return checkStrings(snpName, {"rsC", "rsA"}, "update meta SNP names") &&
+        checkInts(snpRemain, {0, 1}, "update meta remaining SNPs") &&
+        checkMap(snpNameMap, {{"rsC", 0}, {"rsA", 1}}, "update meta SNP map");
+}
+
+bool testUpdateMetaSnpEmpty() {
+    std::map<std::string, int> snpNameMap = {{"stale", 9}};
+    std::vector<std::string> snpName;
+    std::vector<int> snpRemain;
+    SummaryFile::updateMetaSnp(snpNameMap, snpName, snpRemain);
+
+    return checkStrings(snpName, {}, "empty update meta SNP names") &&
+        checkInts(snpRemain, {}, "empty update meta remaining SNPs") &&
+        checkMap(snpNameMap, {}, "empty update meta SNP map");
+}
+
+bool testUpdateMtcojoSnpRmStable() {
+    std::map<std::string, int> snpIdMap = {{"rsA", 2}, {"rsB", 0}, {"rsC", 1}};
+    std::vector<int> remainSnpIndx = {7, 8, 9};
+    SummaryFile::updateMtcojoSnpRm({"rsB", "unknown"}, snpIdMap, remainSnpIndx);
+
+    return checkMap(snpIdMap, {{"rsA", 2}, {"rsC", 1}}, "update MTCOJO SNP map") &&
+        checkInts(remainSnpIndx, {1, 2}, "update MTCOJO remaining indices");
+}
+
+bool testUpdateMtcojoSnpRmEmpty() {
+    std::map<std::string, int> emptyMap;
+    std::vector<int> remainSnpIndx = {7};
+    SummaryFile::updateMtcojoSnpRm({}, emptyMap, remainSnpIndx);
+    bool ok = checkMap(emptyMap, {}, "empty update MTCOJO SNP map") &&
+        checkInts(remainSnpIndx, {}, "empty update MTCOJO remaining indices");
+
+    std::map<std::string, int> keptMap = {{"rsA", 0}, {"rsB", 1}};
+    std::vector<int> keptIndices;
+    SummaryFile::updateMtcojoSnpRm({}, keptMap, keptIndices);
+    ok = checkMap(keptMap, {{"rsA", 0}, {"rsB", 1}}, "kept update MTCOJO SNP map") && ok;
+    ok = checkInts(keptIndices, {0, 1}, "kept update MTCOJO remaining indices") && ok;
     return ok;
 }
 
@@ -519,6 +594,17 @@ bool expectFatal(const std::function<void()> &action,
     return false;
 }
 
+bool testFatalDuplicateMetaSnp() {
+    return expectFatal([] {
+        std::map<std::string, int> snpNameMap;
+        std::vector<std::string> snpName;
+        std::vector<int> remainSnp;
+        SummaryFile::initMetaSnpMap({"rs1", "rs1"}, snpNameMap, snpName, remainSnp);
+    }, "Error: Duplicated SNP ID found: rs1.\n"
+       "An error occurs, please check the options or data\n",
+       "duplicate meta SNP ID");
+}
+
 bool testFatalTxtRows() {
     bool ok = true;
     ok = expectFatal([] {
@@ -591,6 +677,12 @@ bool testFatalSingleTraitGz(const std::string &precision) {
 
 int main() {
     bool ok = true;
+    ok = testInitMetaSnpMapOrder() && ok;
+    ok = testInitMetaSnpMapEmpty() && ok;
+    ok = testUpdateMetaSnpReorder() && ok;
+    ok = testUpdateMetaSnpEmpty() && ok;
+    ok = testUpdateMtcojoSnpRmStable() && ok;
+    ok = testUpdateMtcojoSnpRmEmpty() && ok;
     ok = testTxtRows() && ok;
     ok = testTxtMissingValues() && ok;
     ok = testTxtHeaderOnly() && ok;
@@ -601,6 +693,7 @@ int main() {
     ok = testSingleTraitReaders<double>("double") && ok;
     ok = testSingleTraitReaders<float>("float") && ok;
 #ifndef _WIN32
+    ok = testFatalDuplicateMetaSnp() && ok;
     ok = testFatalTxtRows() && ok;
     ok = testFatalGzRows() && ok;
     ok = testFatalSingleTraitTxt<double>("double") && ok;

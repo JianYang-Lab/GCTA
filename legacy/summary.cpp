@@ -10,18 +10,7 @@
 const double eps = 1e-6;
 
 void gcta::init_meta_snp_map(vector<string> snplist, map<string, int> &snp_name_map, vector<string> &snp_name, vector<int> &remain_snp) {
-    int i=0, size=0, nsnp = snplist.size();
-
-    snp_name_map.clear(); remain_snp.clear();
-    remain_snp.resize(nsnp); 
-    for(i=0; i<nsnp; i++) {
-        snp_name_map.insert( pair<string,int>(snplist[i], i) );
-        if(size==snp_name_map.size()) LOGGER.e(0, "Duplicated SNP ID found: " + snplist[i] + ".");
-        size = snp_name_map.size();
-        remain_snp[i] = i;
-    }
-
-    snp_name.clear(); snp_name = snplist;
+    SummaryFile::initMetaSnpMap(snplist, snp_name_map, snp_name, remain_snp);
 }
 
 void gcta::init_gwas_variable(vector<vector<string>> &snp_a1, vector<vector<string>> &snp_a2, eigenMatrix &snp_freq, eigenMatrix &snp_b, eigenMatrix &snp_se, eigenMatrix &snp_pval, eigenMatrix &n, int npheno, int nsnp) {
@@ -40,37 +29,11 @@ void gcta::init_gwas_variable(vector<vector<string>> &snp_a1, vector<vector<stri
 }
 
 void gcta::update_meta_snp(map<string,int> &snp_name_map, vector<string> &snp_name, vector<int> &snp_remain) {
-    int i = 0, nsnp = snp_remain.size();
-    vector<int> snp_remain_buf;
-    vector<string> snp_name_buf;
-
-    snp_name_buf = snp_name;
-    snp_remain_buf = snp_remain;
-    // reset snp_name and snp_remain
-    snp_name.clear(); snp_name.resize(nsnp);
-    snp_remain.clear(); snp_remain.resize(nsnp);
-    for(i = 0; i<nsnp; i++) {
-        snp_name[i] = snp_name_buf[snp_remain_buf[i]];
-        snp_remain[i] = i;
-    }
-    // reset snp_name_map
-    snp_name_map.clear();
-    for(i=0; i<nsnp; i++) 
-        snp_name_map.insert(pair<string, int>(snp_name[i], i));
+    SummaryFile::updateMetaSnp(snp_name_map, snp_name, snp_remain);
 }
 
 void gcta::update_mtcojo_snp_rm(vector<string> adjsnps, map<string,int> &snp_id_map, vector<int> &remain_snp_indx) {
-    
-    int i=0, nsnpbuf=adjsnps.size();
-    std::map<string,int>::iterator iter;
-    
-    for(i=0; i<nsnpbuf; i++) snp_id_map.erase(adjsnps[i]);
-    
-    nsnpbuf = snp_id_map.size();
-    remain_snp_indx.clear(); remain_snp_indx.resize(nsnpbuf);
-    for(iter=snp_id_map.begin(), i=0; iter!=snp_id_map.end(); iter++, i++) remain_snp_indx[i] = iter->second;
-
-    stable_sort(remain_snp_indx.begin(), remain_snp_indx.end());
+    SummaryFile::updateMtcojoSnpRm(adjsnps, snp_id_map, remain_snp_indx);
 }
 
 vector<string> gcta::read_snp_metafile_txt(string metafile, map<string,int> &gws_snp_name_map, double thresh) {

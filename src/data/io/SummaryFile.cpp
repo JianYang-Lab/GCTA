@@ -4,6 +4,7 @@
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <iterator>
@@ -22,6 +23,61 @@ void assignSummaryValue(const std::string &token, Scalar &destination, bool &mis
     }
 }
 
+}
+
+void SummaryFile::initMetaSnpMap(const std::vector<std::string> &snpList,
+                                 std::map<std::string, int> &snpNameMap,
+                                 std::vector<std::string> &snpName,
+                                 std::vector<int> &remainSnp) {
+    snpNameMap.clear();
+    remainSnp.resize(snpList.size());
+    for(std::size_t i = 0; i < snpList.size(); i++) {
+        const std::size_t previousSize = snpNameMap.size();
+        snpNameMap.insert(std::pair<std::string, int>(snpList[i], static_cast<int>(i)));
+        if(snpNameMap.size() == previousSize) {
+            LOGGER.e(0, "Duplicated SNP ID found: " + snpList[i] + ".");
+        }
+        remainSnp[i] = static_cast<int>(i);
+    }
+    snpName = snpList;
+}
+
+void SummaryFile::updateMetaSnp(std::map<std::string, int> &snpNameMap,
+                                std::vector<std::string> &snpName,
+                                std::vector<int> &snpRemain) {
+    const std::vector<std::string> oldNames = snpName;
+    const std::vector<int> oldRemain = snpRemain;
+    const std::size_t snpCount = oldRemain.size();
+
+    snpName.clear();
+    snpName.resize(snpCount);
+    snpRemain.clear();
+    snpRemain.resize(snpCount);
+    for(std::size_t i = 0; i < snpCount; i++) {
+        snpName[i] = oldNames[oldRemain[i]];
+        snpRemain[i] = static_cast<int>(i);
+    }
+
+    snpNameMap.clear();
+    for(std::size_t i = 0; i < snpCount; i++) {
+        snpNameMap.insert(std::pair<std::string, int>(snpName[i], static_cast<int>(i)));
+    }
+}
+
+void SummaryFile::updateMtcojoSnpRm(const std::vector<std::string> &adjustedSnps,
+                                    std::map<std::string, int> &snpIdMap,
+                                    std::vector<int> &remainSnpIndx) {
+    for(const std::string &snp : adjustedSnps) {
+        snpIdMap.erase(snp);
+    }
+
+    remainSnpIndx.clear();
+    remainSnpIndx.resize(snpIdMap.size());
+    std::size_t i = 0;
+    for(const auto &entry : snpIdMap) {
+        remainSnpIndx[i++] = entry.second;
+    }
+    std::stable_sort(remainSnpIndx.begin(), remainSnpIndx.end());
 }
 
 std::vector<std::string> SummaryFile::readSnpListTxt(std::istream &input,

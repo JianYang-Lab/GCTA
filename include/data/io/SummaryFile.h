@@ -9,6 +9,16 @@
 #include <vector>
 
 namespace SummaryFile {
+    void initMetaSnpMap(const std::vector<std::string> &snpList,
+                        std::map<std::string, int> &snpNameMap,
+                        std::vector<std::string> &snpName,
+                        std::vector<int> &remainSnp);
+    void updateMetaSnp(std::map<std::string, int> &snpNameMap,
+                       std::vector<std::string> &snpName,
+                       std::vector<int> &snpRemain);
+    void updateMtcojoSnpRm(const std::vector<std::string> &adjustedSnps,
+                           std::map<std::string, int> &snpIdMap,
+                           std::vector<int> &remainSnpIndx);
     std::vector<std::string> readSnpListTxt(std::istream &input,
                                             const std::string &filename,
                                             std::map<std::string, int> &snpNameMap,
