@@ -16,6 +16,7 @@
 #include "analysis/SNPBLUP.h"
 
 #include "data/SnpSet.h"
+#include "data/io/DosageMap.h"
 #include "data/io/GenotypeTextWriter.h"
 #include "data/io/PlinkWriter.h"
 
@@ -27,6 +28,7 @@
 
 #include <iterator>
 #include <set>
+#include <utility>
 
 gcta::gcta(int autosome_num, double rm_ld_cutoff, string out)
 {
@@ -687,38 +689,16 @@ void gcta::read_imp_info_mach_gz(string zinfofile)
 {
     _dosage_flag = true;
 
-    int i = 0;
     gzifstream zinf;
     zinf.open(zinfofile.c_str());
     if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + zinfofile + "] to read.");
 
-    string buf, str_buf, errmsg = "Reading dosage data failed. Please check the format of the map file.";
-    string c_buf;
-    double f_buf = 0.0;
     LOGGER << "Reading map file of the imputed dosage data from [" + zinfofile + "]." << endl;
-    getline(zinf, buf); // skip the header
-    vector<string> vs_buf;
-    int col_num = StrFunc::split_string(buf, vs_buf, " \t\n");
-    if (col_num < 7) LOGGER.e(0, errmsg);
-    if (vs_buf[6] != "Rsq") LOGGER.e(0, errmsg);
-    _snp_name.clear();
-    _allele1.clear();
-    _allele2.clear();
-    _impRsq.clear();
-    while (1) {
-        getline(zinf, buf);
-        stringstream ss(buf);
-        string nerr = errmsg + "\nError occurs in line: " + ss.str();
-        if (!(ss >> str_buf)) break;
-        _snp_name.push_back(str_buf);
-        if (!(ss >> c_buf)) LOGGER.e(0, nerr);
-        _allele1.push_back(c_buf);
-        if (!(ss >> c_buf)) LOGGER.e(0, nerr);
-        _allele2.push_back(c_buf);
-        for (i = 0; i < 4; i++) if (!(ss >> f_buf)) LOGGER.e(0, nerr);
-        _impRsq.push_back(f_buf);
-        if (zinf.fail() || !zinf.good()) break;
-    }
+    DosageMap::Mach map = DosageMap::readMachGz(zinf, zinfofile);
+    _snp_name = std::move(map.snpNames);
+    _allele1 = std::move(map.firstAlleles);
+    _allele2 = std::move(map.secondAlleles);
+    _impRsq = std::move(map.rsq);
     zinf.clear();
     zinf.close();
     _snp_num = _snp_name.size();
@@ -738,35 +718,15 @@ void gcta::read_imp_info_mach(string infofile)
     _dosage_flag = true;    
     if(infofile.substr(infofile.length()-3,3)==".gz") LOGGER.e(0, "the --dosage-mach option doesn't support .gz file any more. Please check the --dosage-mach-gz option.");
 
-    int i = 0;
     ifstream inf(infofile.c_str());
     if (!inf.is_open()) LOGGER.e(0, "cannot open the file [" + infofile + "] to read.");
 
-    string buf, str_buf, errmsg = "Reading dosage data failed. Please check the format of the map file.";
-    string c_buf;
-    double f_buf = 0.0;
     LOGGER << "Reading map file of the imputed dosage data from [" + infofile + "]." << endl;
-    getline(inf, buf); // skip the header
-    vector<string> vs_buf;
-    int col_num = StrFunc::split_string(buf, vs_buf, " \t\n");
-    if (col_num < 7) LOGGER.e(0, errmsg);
-    if (vs_buf[6] != "Rsq" && vs_buf[6] != "Rsq_hat") LOGGER.e(0, errmsg);
-    _snp_name.clear();
-    _allele1.clear();
-    _allele2.clear();
-    _impRsq.clear();
-    while (getline(inf, buf)) {
-        stringstream ss(buf);
-        string nerr = errmsg + "\nError occurs in line: " + ss.str();
-        if (!(ss >> str_buf)) break;
-        _snp_name.push_back(str_buf);
-        if (!(ss >> c_buf)) LOGGER.e(0, nerr);
-        _allele1.push_back(c_buf);
-        if (!(ss >> c_buf)) LOGGER.e(0, nerr);
-        _allele2.push_back(c_buf);
-        for (i = 0; i < 4; i++) if (!(ss >> f_buf)) LOGGER.e(0, nerr);
-        _impRsq.push_back(f_buf);
-    }
+    DosageMap::Mach map = DosageMap::readMach(inf, infofile);
+    _snp_name = std::move(map.snpNames);
+    _allele1 = std::move(map.firstAlleles);
+    _allele2 = std::move(map.secondAlleles);
+    _impRsq = std::move(map.rsq);
     inf.close();
     _snp_num = _snp_name.size();
     _chr.resize(_snp_num);
