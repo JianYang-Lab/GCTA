@@ -45,15 +45,11 @@ using namespace Eigen;
 using namespace std;
 
 #ifdef SINGLE_PRECISION
-typedef DiagonalMatrix<float, Dynamic, Dynamic> eigenDiagMat;
 typedef MatrixXf eigenMatrix;
 typedef VectorXf eigenVector;
-typedef DynamicSparseMatrix<float> eigenDynSparseMat;
 #else
-typedef DiagonalMatrix<double, Dynamic, Dynamic> eigenDiagMat;
 typedef MatrixXd eigenMatrix;
 typedef VectorXd eigenVector;
-typedef DynamicSparseMatrix<double> eigenDynSparseMat;
 #endif
 
 class gcta {
@@ -232,7 +228,6 @@ private:
     void adj_grm(double adj_grm_fac);
     void dc(int dosage_compen);
     void manipulate_grm(string grm_file, string keep_indi_file, string remove_indi_file, string sex_file, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool merge_grm_flag, bool dont_read_N = false);
-    void output_grm_vec(vector< vector<float> > &A, vector< vector<int> > &A_N, bool output_grm_bin);
     void output_grm(bool output_grm_bin);
 
     // reml
@@ -261,9 +256,6 @@ private:
     void read_fixed_snp(string snplistfile, string msg, vector<int> &pgiven, vector<int> &remain);
     void eigenVector2Vector(eigenVector &x, vector<double> &y);
     //double crossprod(int indx1, int indx2);
-    void get_x_vec(float *x, int indx);
-    void get_x_mat(float *x, vector<int> &indx);
-    void vec_t_mat(float *vec, int nrow, float *mat, int ncol, eigenVector &out); // 1 x n vector multiplied by m x n matrix
     void stepwise_slct(vector<int> &slct, vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC, int mld_slct_alg, uint64_t top_SNPs);
     bool slct_entry(vector<int> &slct, vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC);
     void slct_stay(vector<int> &slct, eigenVector &bJ, eigenVector &bJ_se, eigenVector &pJ);
@@ -357,7 +349,6 @@ private:
     vector<string> _ref_A; // reference allele
     vector<string> _other_A; // the other allele
     int _snp_num;
-    vector<double> _rc_rate;
     vector<int> _include; // initialized in the read_bimfile()
 
     // fam file
@@ -442,12 +433,10 @@ private:
     vector< vector<int> > _bivar_pos_prev;
     eigenSparseMatVector _Asp;
     eigenSparseMatVector _Asp_prev;
-    vector<eigenMatrix> _A_prev;
     vector<double> _fixed_rg_val;
 
     vector<double> _mu;
     string _out;
-    bool _save_ram;
 
     // LD
     vector<string> _ld_target_snp;
@@ -484,11 +473,9 @@ private:
     
 
     vector<vector<bool>> _snp_val_flag;
-    string _target_pheno_name="";
     vector<string> _meta_snp_name;
     vector<int> _meta_remain_snp;
     map<string,int> _meta_snp_name_map;
-    vector<string> _covar_pheno_name;
     vector<string> _meta_snp_a1;
     vector<string> _meta_snp_a2;
     eigenMatrix _meta_snp_freq;
@@ -497,8 +484,6 @@ private:
     eigenMatrix _meta_snp_pval;
     eigenMatrix _meta_snp_n_o;
     eigenVector _meta_vp_trait;
-    vector<double> _meta_popu_prev;
-    vector<double> _meta_smpl_prev;
 
     // PC adjustment
     double _ttl_mk_num;
