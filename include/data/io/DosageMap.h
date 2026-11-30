@@ -64,6 +64,14 @@ namespace DosageMap {
                               const std::vector<int> &snpMask, int retainedSnpCount,
                               const std::vector<int> &selected);
     Beagle readBeagle(std::istream &input, const std::string &filename);
+    // Reads the BEAGLE header's sample IDs after the first three columns, then
+    // the per-SNP dosage rows. Both use the legacy 10 MB line buffer, and a
+    // final unterminated dosage row is dropped.
+    std::vector<std::string> readBeagleSamples(std::istream &input);
+    std::vector<std::vector<float>> readBeagleDosage(
+        std::istream &input, const std::vector<std::string> &snpNames,
+        const std::vector<int> &snpMask, const std::vector<int> &individualMask,
+        int retainedSnpCount, int retainedIndividualCount);
     RsqUpdate readRsq(std::istream &input,
                       const std::map<std::string, int> &snpNameMap,
                       int snpCount);

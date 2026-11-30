@@ -208,6 +208,54 @@ DosageMap::Beagle DosageMap::readBeagle(std::istream &input, const std::string &
     return map;
 }
 
+namespace {
+    constexpr int kDosageLineLength = 10000000;
+}
+
+std::vector<std::string> DosageMap::readBeagleSamples(std::istream &input) {
+    std::vector<char> buf(kDosageLineLength);
+    input.getline(buf.data(), kDosageLineLength, '\n');
+    std::stringstream ss(buf.data());
+    std::string str_buf;
+    for(int i = 0; i < 3; i++) ss >> str_buf;
+    std::vector<std::string> ids;
+    while(ss >> str_buf) ids.push_back(str_buf);
+    return ids;
+}
+
+std::vector<std::vector<float>> DosageMap::readBeagleDosage(
+    std::istream &input, const std::vector<std::string> &snpNames,
+    const std::vector<int> &snpMask, const std::vector<int> &individualMask,
+    int retainedSnpCount, int retainedIndividualCount) {
+    std::vector<char> buf(kDosageLineLength);
+    std::vector<std::vector<float>> values(retainedIndividualCount,
+                                           std::vector<float>(retainedSnpCount));
+    std::string str_buf;
+    const int individualCount = individualMask.size();
+    int line = 0, k = 0;
+    double d_buf = 0.0;
+    while(true) {
+        input.getline(buf.data(), kDosageLineLength, '\n');
+        if(input.fail() || !input.good()) break;
+        if(!snpMask[line++]) continue;
+        std::stringstream ss(buf.data());
+        ss >> str_buf;
+        if(str_buf != snpNames[line - 1]) {
+            std::stringstream errmsg;
+            errmsg << "the " << line << " th SNP [" + snpNames[line - 1] + "] in the summary file doesn't match to that in the dosage file." << std::endl;
+            LOGGER.e(0, errmsg.str());
+        }
+        ss >> str_buf >> str_buf;
+        int j = 0;
+        for(int i = 0; i < individualCount; i++) {
+            ss >> d_buf;
+            if(individualMask[i]) values[j++][k] = d_buf;
+        }
+        k++;
+    }
+    return values;
+}
+
 DosageMap::RsqUpdate DosageMap::readRsq(
     std::istream &input,
     const std::map<std::string, int> &snpNameMap,

@@ -775,24 +775,14 @@ void gcta::read_imp_info_beagle(string zinfofile) {
 
 void gcta::read_imp_dose_beagle(string zdosefile, string kp_indi_file, string rm_indi_file, string blup_indi_file) {
     if (_include.size() == 0) LOGGER.e(0, "no SNP is retained for analysis.");
-    int i = 0, j = 0;
     vector<int> rsnp;
     get_rsnp(rsnp);
-
-    const int MAX_LINE_LENGTH = 10000000;
-    vector<char> buf(MAX_LINE_LENGTH);
-    string str_buf;
 
     gzifstream zinf;
     zinf.open(zdosefile.c_str());
     if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + zdosefile + "] to read.");
     LOGGER << "Reading imputed dosage scores (BEAGLE output) ..." << endl;
-    zinf.getline(buf.data(), MAX_LINE_LENGTH, '\n');
-    stringstream ss(buf.data());
-    for (i = 0; i < 3; i++) ss >> str_buf;
-    while (ss >> str_buf) {
-        _fid.push_back(str_buf);
-    }
+    _fid = DosageMap::readBeagleSamples(zinf);
     _pid = _fid;
     _indi_num = _fid.size();
     _fa_id.resize(_indi_num);
@@ -805,36 +795,9 @@ void gcta::read_imp_dose_beagle(string zdosefile, string kp_indi_file, string rm
     if (!blup_indi_file.empty()) read_indi_blup(blup_indi_file);
     if (!rm_indi_file.empty()) remove_indi(rm_indi_file);
 
-    _geno_dose.resize(_keep.size());
-    for (i = 0; i < _keep.size(); i++) _geno_dose[i].resize(_include.size());
-
     vector<int> rindi;
     get_rindi(rindi);
-
-    int line = 0;
-    int k = 0;
-    double d_buf = 0.0;
-    while (1) {
-        zinf.getline(buf.data(), MAX_LINE_LENGTH, '\n');
-        if (zinf.fail() || !zinf.good()) break;
-        if (!rsnp[line++]) continue;
-        stringstream ss(buf.data());
-        ss >> str_buf;
-        if (str_buf != _snp_name[line - 1]) {
-            stringstream errmsg;
-            errmsg << "the " << line << " th SNP [" + _snp_name[line - 1] + "] in the summary file doesn't match to that in the dosage file." << endl;
-            LOGGER.e(0, errmsg.str());
-        }
-        ss >> str_buf >> str_buf;
-        for (i = 0, j = 0; i < _indi_num; i++) {
-            ss >> d_buf;
-            if (rindi[i]) {
-                _geno_dose[j][k] = d_buf;
-                j++;
-            }
-        }
-        k++;
-    }
+    _geno_dose = DosageMap::readBeagleDosage(zinf, _snp_name, rsnp, rindi, _include.size(), _keep.size());
     zinf.clear();
     zinf.close();
 }

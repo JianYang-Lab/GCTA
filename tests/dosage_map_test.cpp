@@ -215,6 +215,52 @@ bool testMachDosageEmptySelection() {
     return check(dosage.values.empty(), "empty selection produced rows");
 }
 
+bool testBeagleSamples() {
+    std::istringstream input("0 0 0 I0 I1 I2\nrs0 A G 0 1 2\n");
+    return checkStrings(DosageMap::readBeagleSamples(input), {"I0", "I1", "I2"},
+                        "BEAGLE sample IDs");
+}
+
+bool testBeagleSamplesShortHeader() {
+    std::istringstream input("0 0\n");
+    return check(DosageMap::readBeagleSamples(input).empty(), "short header produced IDs");
+}
+
+std::vector<std::vector<float>> readBeagleValues(const std::string &contents,
+                                                 const std::vector<std::string> &names,
+                                                 const std::vector<int> &snpMask,
+                                                 const std::vector<int> &individualMask,
+                                                 int retainedSnp, int retainedIndividual) {
+    std::istringstream input(contents);
+    return DosageMap::readBeagleDosage(input, names, snpMask, individualMask,
+                                       retainedSnp, retainedIndividual);
+}
+
+bool testBeagleDosageValues() {
+    const auto values = readBeagleValues("rs0 A G 0 1 2\nrs1 A G 3 4 5\n",
+                                         {"rs0", "rs1"}, {1, 1}, {1, 1, 1}, 2, 3);
+    return checkMatrix(values, {{0, 3}, {1, 4}, {2, 5}}, "BEAGLE dosage values");
+}
+
+bool testBeagleDosageMasks() {
+    const auto snpMasked = readBeagleValues("rs0 A G 0 1 2\nrs1 A G 3 4 5\n",
+                                            {"rs0", "rs1"}, {1, 0}, {1, 1, 1}, 1, 3);
+    const auto individualMasked = readBeagleValues("rs0 A G 0 1 2\nrs1 A G 3 4 5\n",
+                                                   {"rs0", "rs1"}, {1, 1}, {1, 0, 1}, 2, 2);
+    return checkMatrix(snpMasked, {{0}, {1}, {2}}, "BEAGLE SNP mask") &&
+        checkMatrix(individualMasked, {{0, 3}, {2, 5}}, "BEAGLE individual mask");
+}
+
+bool testBeagleDosageDropsUnterminatedRow() {
+    const auto values = readBeagleValues("rs0 A G 0 1 2", {"rs0"}, {1}, {1, 1, 1}, 1, 3);
+    return checkMatrix(values, {{0}, {0}, {0}}, "unterminated BEAGLE row");
+}
+
+bool testBeagleDosageShortRowReusesValue() {
+    const auto values = readBeagleValues("rs0 A G 0 1\n", {"rs0"}, {1}, {1, 1, 1}, 1, 3);
+    return checkMatrix(values, {{0}, {1}, {1}}, "short BEAGLE row");
+}
+
 bool testPlainValid() {
     const std::string contents =
         "SNP AL1 AL2 Freq1 MAF Quality Rsq\n"
@@ -571,6 +617,12 @@ int main() {
     ok = testMachDosageShortRowReusesToken() && ok;
     ok = testMachDosageStopsAtMalformedRow() && ok;
     ok = testMachDosageEmptySelection() && ok;
+    ok = testBeagleSamples() && ok;
+    ok = testBeagleSamplesShortHeader() && ok;
+    ok = testBeagleDosageValues() && ok;
+    ok = testBeagleDosageMasks() && ok;
+    ok = testBeagleDosageDropsUnterminatedRow() && ok;
+    ok = testBeagleDosageShortRowReusesValue() && ok;
 #ifndef _WIN32
     ok = testFatalHeaders() && ok;
     ok = testFatalRows() && ok;
@@ -580,6 +632,10 @@ int main() {
         DosageMap::readMachFilter("no_such_dir/ids.txt", "", "");
     }, "Error: cannot open the file [no_such_dir/ids.txt] to read.\n"
        "An error occurs, please check the options or data\n", "missing filter file") && ok;
+    ok = expectFatal([] {
+        readBeagleValues("rsX A G 0 1 2\n", {"rs0"}, {1}, {1, 1, 1}, 1, 3);
+    }, "Error: the 1 th SNP [rs0] in the summary file doesn't match to that in the dosage file.\n\n"
+       "An error occurs, please check the options or data\n", "BEAGLE SNP name mismatch") && ok;
 #endif
     return ok ? 0 : 1;
 }
