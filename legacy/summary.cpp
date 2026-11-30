@@ -1,5 +1,7 @@
 #include "gcta.h"
 
+#include "data/io/SummaryFile.h"
+
 #include "infra/Logger.h"
 
 #include <algorithm>
@@ -75,70 +77,18 @@ vector<string> gcta::read_snp_metafile_txt(string metafile, map<string,int> &gws
     ifstream meta_snp(metafile.c_str());
     if (!meta_snp)
          LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
-    
-    string strbuf="", valbuf = "";
-    vector<string> snplist;
-    int line_number=0;
 
-    // Read the summary data
-    while(std::getline(meta_snp, strbuf)) {
-        line_number++;
-        std::istringstream linebuf(strbuf);
-        std::istream_iterator<string> begin(linebuf), end;
-        vector<string> line_elements(begin, end);
-        if(line_elements.size() != 8) {
-            LOGGER.e(0, "the GWAS summary data file [" + metafile + "] should be in GCTA-COJO format, line " + to_string(line_number) + ".");
-        }
-        if(line_number==1) continue;
-        // keep significant SNPs
-        snplist.push_back(line_elements[0]);
-        valbuf = line_elements[6];
-        double pval_buf = 1.0;
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") pval_buf = atof(valbuf.c_str());
-        if( pval_buf < thresh && (gws_snp_name_map.find(line_elements[0]) == gws_snp_name_map.end()) ) {
-            int size = gws_snp_name_map.size();
-            gws_snp_name_map.insert(pair<string,int>(line_elements[0], size));
-        }
-    }
+    vector<string> snplist = SummaryFile::readSnpListTxt(meta_snp, metafile, gws_snp_name_map, thresh);
     meta_snp.close();
     return snplist;
 }
 
 vector<string> gcta::read_snp_metafile_gz(string metafile, map<string,int> &gws_snp_name_map, double thresh) {
-    string strbuf="", snpbuf="";
-    vector<string> snplist;
-    int line_number=0;
-    const int MAX_LINE_LENGTH = 1024;
-    char buf[MAX_LINE_LENGTH];
-    
     gzifstream meta_snp(metafile.c_str());
     if (!meta_snp)
          LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
-    
-    string err_msg = "Failed to read [" + metafile + "]. An error occurs in line ";
 
-    // Read the summary data
-    while(1) {
-        meta_snp.getline(buf, MAX_LINE_LENGTH, '\n');
-        if(meta_snp.fail() || !meta_snp.good()) break;
-        line_number ++;
-        if(line_number==1) continue;
-        stringstream ss(buf);
-        if (!(ss >> snpbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        // Save the SNPs
-        snplist.push_back(snpbuf);
-        int i = 0;
-        for( i=0; i<6; i++)
-            if (!(ss >> strbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        // Save the p-value
-        double pval_buf = 1.0;
-        if(strbuf!="." && strbuf!="NA" && strbuf!="NAN") pval_buf = atof(strbuf.c_str());
-        if( pval_buf < thresh && (gws_snp_name_map.find(snpbuf) == gws_snp_name_map.end()) ) {
-            int size = gws_snp_name_map.size();
-            gws_snp_name_map.insert(pair<string,int>(snpbuf, size));
-        }
-    }
-
+    vector<string> snplist = SummaryFile::readSnpListGz(meta_snp, metafile, gws_snp_name_map, thresh);
     meta_snp.close();
     return snplist;
 }
