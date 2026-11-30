@@ -98,61 +98,14 @@ double gcta::read_single_metafile_txt(string metafile, map<string, int> id_map,
                          eigenVector &snp_freq, eigenVector &snp_b,
                          eigenVector &snp_se, eigenVector &snp_pval,
                          eigenVector &snp_n, vector<bool> &snp_flag) {
-   
     ifstream meta_raw(metafile.c_str());
     if (!meta_raw)
         LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
-    string strbuf="", valbuf="";
-    int line_number=0, snp_indx=0;
-    map<string, int>::iterator iter;
-    // Read the summary data
-    double pval_thresh = 0.5, h_buf = 0.0, vp_buf = 0.0, median_vp = 0.0;
-    bool missing_flag = false;
-    vector<double> vec_vp_buf;
-     
-    while(std::getline(meta_raw, strbuf)) {
-        missing_flag = false;
-        line_number++;
-        std::istringstream linebuf(strbuf);
-        std::istream_iterator<string> begin(linebuf), end;
-        vector<string> line_elements(begin, end);
-        if(line_elements.size() != 8) {
-            LOGGER.e(0, "the GWAS summary data file [" + metafile + "] should be in GCTA-COJO format, line " + to_string(line_number) + ".");
-        }        
-        // Read the summary data
-        if(line_number==1) continue;
-        iter = id_map.find(line_elements[0]);      
-        if(iter == id_map.end()) continue;     
 
-        snp_indx = iter->second;         
-        snp_a1[snp_indx] = line_elements[1]; snp_a2[snp_indx] = line_elements[2];
-        StrFunc::to_upper(snp_a1[snp_indx]); StrFunc::to_upper(snp_a2[snp_indx]);
-        valbuf =line_elements[3];
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_freq(snp_indx) = atof(valbuf.c_str());
-        else { snp_freq(snp_indx) = nan(""); missing_flag=true; }
-        valbuf = line_elements[4];
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_b(snp_indx) = atof(valbuf.c_str());
-        else { snp_b(snp_indx) = nan(""); missing_flag=true; }
-        valbuf = line_elements[5];
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_se(snp_indx) = atof(valbuf.c_str());
-        else { snp_se(snp_indx) = nan(""); missing_flag=true; }
-        valbuf = line_elements[6];
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_pval(snp_indx) = atof(valbuf.c_str());
-        else { snp_pval(snp_indx) = nan(""); missing_flag=true; }
-        valbuf = line_elements[7];
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_n(snp_indx) = atof(valbuf.c_str());
-        else { snp_n(snp_indx) = nan(""); missing_flag=true; }
-        snp_flag[snp_indx] = true;
-
-        if(!missing_flag) {
-            h_buf = 2 * snp_freq(snp_indx) * ( 1- snp_freq(snp_indx) );
-            vp_buf = h_buf * snp_b(snp_indx) * snp_b(snp_indx) + h_buf * snp_n(snp_indx) * snp_se(snp_indx) * snp_se(snp_indx);
-            vec_vp_buf.push_back(vp_buf);
-        }        
-    }
+    const double median_vp = SummaryFile::readSingleTraitTxt(meta_raw, metafile, id_map,
+                                                             snp_a1, snp_a2, snp_freq, snp_b,
+                                                             snp_se, snp_pval, snp_n, snp_flag);
     meta_raw.close();
-    if(vec_vp_buf.size()>0) median_vp = CommFunc::median(vec_vp_buf);
-
     return median_vp;
 }
 
@@ -161,75 +114,14 @@ double gcta::read_single_metafile_gz(string metafile, map<string, int> id_map,
                          eigenVector &snp_freq, eigenVector &snp_b,
                          eigenVector &snp_se, eigenVector &snp_pval,
                          eigenVector &snp_n, vector<bool> &snp_flag) {
-   
-    const int MAX_LINE_LENGTH = 1024;
-    char buf[MAX_LINE_LENGTH];
-
     gzifstream meta_raw(metafile.c_str());
     if (!meta_raw)
         LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
-    string err_msg = "Failed to read [" + metafile + "]. An error occurs in line ";
 
-    int line_number=0, snp_indx=0;
-    map<string, int>::iterator iter;
-    // Read the summary data
-    double pval_thresh = 0.5, h_buf = 0.0, vp_buf = 0.0, median_vp = 0.0;
-    bool missing_flag = false;
-    string strbuf = "";
-    vector<double> vec_vp_buf;
-    while(1) {
-        meta_raw.getline(buf, MAX_LINE_LENGTH, '\n');
-        if(meta_raw.fail() || !meta_raw.good()) break;
-        missing_flag = false;
-        line_number++;
-        if(line_number==1) continue;
-         
-        string snpbuf = "", strbuf = "", valbuf = "";
-        stringstream ss(buf);
-        // SNP
-        if (!(ss >> snpbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        iter = id_map.find(snpbuf);
-        if(iter == id_map.end()) continue;     
-        snp_indx = iter->second;
-        // a1 
-        if (!(ss >> strbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        StrFunc::to_upper(strbuf);
-        snp_a1[snp_indx] = strbuf;
-        // a2
-        if (!(ss >> strbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        StrFunc::to_upper(strbuf);
-        snp_a2[snp_indx] = strbuf;
-        // freq
-        if (!(ss >> valbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_freq(snp_indx) = atof(valbuf.c_str());
-        else { snp_freq(snp_indx) = nan(""); missing_flag=true; }
-        // b
-        if (!(ss >> valbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_b(snp_indx) = atof(valbuf.c_str());
-        else { snp_b(snp_indx) = nan(""); missing_flag=true; }
-        // se
-        if (!(ss >> valbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_se(snp_indx) = atof(valbuf.c_str());
-        else { snp_se(snp_indx) = nan(""); missing_flag=true; }
-        // p-value
-        if (!(ss >> valbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_pval(snp_indx) = atof(valbuf.c_str());
-        else { snp_pval(snp_indx) = nan(""); missing_flag=true; }
-        // n
-        if (!(ss >> valbuf)) LOGGER.e(0, err_msg + to_string(line_number) + "," + buf);
-        if(valbuf!="." && valbuf!="NA" && valbuf!="NAN") snp_n(snp_indx) = atof(valbuf.c_str());
-        else { snp_n(snp_indx) = nan(""); missing_flag=true; }
-        snp_flag[snp_indx] = true;
-
-        if(!missing_flag) {
-            h_buf = 2 * snp_freq(snp_indx) * ( 1- snp_freq(snp_indx) );
-            vp_buf = h_buf * snp_b(snp_indx) * snp_b(snp_indx) + h_buf * snp_n(snp_indx) * snp_se(snp_indx) * snp_se(snp_indx);
-            vec_vp_buf.push_back(vp_buf);
-        }        
-    }
+    const double median_vp = SummaryFile::readSingleTraitGz(meta_raw, metafile, id_map,
+                                                            snp_a1, snp_a2, snp_freq, snp_b,
+                                                            snp_se, snp_pval, snp_n, snp_flag);
     meta_raw.close();
-    if(vec_vp_buf.size()>0) median_vp = CommFunc::median(vec_vp_buf);
-
     return median_vp;
 }
 

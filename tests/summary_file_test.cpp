@@ -1,9 +1,11 @@
 #include "data/io/SummaryFile.h"
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <sstream>
 #include <string>
@@ -48,6 +50,115 @@ std::vector<std::string> readGz(const std::string &contents,
                                 const std::string &filename = "summary.ma.gz") {
     std::istringstream input(contents);
     return SummaryFile::readSnpListGz(input, filename, snpNameMap, threshold);
+}
+
+template<typename Scalar>
+struct SingleTraitColumns {
+    std::vector<std::string> snpA1;
+    std::vector<std::string> snpA2;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1> snpFreq;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1> snpB;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1> snpSe;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1> snpPval;
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1> snpN;
+    std::vector<bool> snpFlag;
+};
+
+template<typename Scalar>
+SingleTraitColumns<Scalar> makeSingleTraitColumns(int size) {
+    SingleTraitColumns<Scalar> columns;
+    for(int i = 0; i < size; i++) {
+        columns.snpA1.push_back("a1-" + std::to_string(i));
+        columns.snpA2.push_back("a2-" + std::to_string(i));
+    }
+    columns.snpFreq.resize(size);
+    columns.snpB.resize(size);
+    columns.snpSe.resize(size);
+    columns.snpPval.resize(size);
+    columns.snpN.resize(size);
+    columns.snpFreq.setConstant(static_cast<Scalar>(-7));
+    columns.snpB.setConstant(static_cast<Scalar>(-7));
+    columns.snpSe.setConstant(static_cast<Scalar>(-7));
+    columns.snpPval.setConstant(static_cast<Scalar>(-7));
+    columns.snpN.setConstant(static_cast<Scalar>(-7));
+    columns.snpFlag.assign(size, false);
+    return columns;
+}
+
+template<typename Scalar>
+double readSingleTxt(const std::string &contents,
+                     const std::map<std::string, int> &idMap,
+                     SingleTraitColumns<Scalar> &columns,
+                     const std::string &filename = "summary.ma") {
+    std::istringstream input(contents);
+    return SummaryFile::readSingleTraitTxt<Scalar>(
+        input, filename, idMap, columns.snpA1, columns.snpA2,
+        columns.snpFreq, columns.snpB, columns.snpSe, columns.snpPval,
+        columns.snpN, columns.snpFlag);
+}
+
+template<typename Scalar>
+double readSingleGz(const std::string &contents,
+                    const std::map<std::string, int> &idMap,
+                    SingleTraitColumns<Scalar> &columns,
+                    const std::string &filename = "summary.ma.gz") {
+    std::istringstream input(contents);
+    return SummaryFile::readSingleTraitGz<Scalar>(
+        input, filename, idMap, columns.snpA1, columns.snpA2,
+        columns.snpFreq, columns.snpB, columns.snpSe, columns.snpPval,
+        columns.snpN, columns.snpFlag);
+}
+
+template<typename Scalar>
+bool checkScalarColumn(const Eigen::Matrix<Scalar, Eigen::Dynamic, 1> &actual,
+                       const std::vector<double> &expected,
+                       const std::string &label) {
+    if(actual.size() != static_cast<Eigen::Index>(expected.size())) {
+        return check(false, label + " size differs");
+    }
+    for(Eigen::Index i = 0; i < actual.size(); i++) {
+        const std::size_t index = static_cast<std::size_t>(i);
+        if(std::isnan(expected[index])) {
+            if(!std::isnan(static_cast<double>(actual(i)))) {
+                std::cerr << label << " at " << i << " should be NaN" << std::endl;
+                return false;
+            }
+        } else if(actual(i) != static_cast<Scalar>(expected[index])) {
+            std::cerr << label << " at " << i << ": " << actual(i)
+                      << " != " << expected[index] << std::endl;
+            return false;
+        }
+    }
+    return true;
+}
+
+template<typename Scalar>
+bool checkSingleTraitResult(const SingleTraitColumns<Scalar> &columns,
+                            double actualMedian, double expectedMedian,
+                            const std::vector<std::string> &expectedA1,
+                            const std::vector<std::string> &expectedA2,
+                            const std::vector<double> &expectedFreq,
+                            const std::vector<double> &expectedB,
+                            const std::vector<double> &expectedSe,
+                            const std::vector<double> &expectedPval,
+                            const std::vector<double> &expectedN,
+                            const std::vector<bool> &expectedFlag,
+                            const std::string &label) {
+    bool ok = true;
+    if(actualMedian != expectedMedian) {
+        std::cerr << label << " median " << actualMedian
+                  << " != " << expectedMedian << std::endl;
+        ok = false;
+    }
+    ok = checkStrings(columns.snpA1, expectedA1, label + " A1") && ok;
+    ok = checkStrings(columns.snpA2, expectedA2, label + " A2") && ok;
+    ok = checkScalarColumn(columns.snpFreq, expectedFreq, label + " frequency") && ok;
+    ok = checkScalarColumn(columns.snpB, expectedB, label + " b") && ok;
+    ok = checkScalarColumn(columns.snpSe, expectedSe, label + " se") && ok;
+    ok = checkScalarColumn(columns.snpPval, expectedPval, label + " p-value") && ok;
+    ok = checkScalarColumn(columns.snpN, expectedN, label + " N") && ok;
+    ok = check(columns.snpFlag == expectedFlag, label + " flag differs") && ok;
+    return ok;
 }
 
 bool testTxtRows() {
@@ -142,6 +253,215 @@ bool testGzHeaderOnly() {
         checkMap(snpNameMap, {{"rs0", 4}}, "gz header-only SNP map");
 }
 
+template<typename Scalar>
+bool testSingleTraitTxtKnownAndUnknown(const std::string &precision) {
+    const std::string label = "single-trait txt known/unknown " + precision;
+    const std::string contents =
+        "SNP A1 A2 freq b se p N\n"
+        "rs1 a g 0.25 0.5 0.125 0.01 64\n"
+        "rs9 t c 0.75 0.2 0.1 0.02 10\n"
+        "rs2 c t 0.5 0.25 0.25 0.03 32\n";
+    const std::map<std::string, int> idMap = {{"rs1", 1}, {"rs2", 0}};
+    auto columns = makeSingleTraitColumns<Scalar>(3);
+    const double median = readSingleTxt(contents, idMap, columns);
+
+    return checkSingleTraitResult(columns, median, 0.75,
+                                  {"C", "A", "a1-2"}, {"T", "G", "a2-2"},
+                                  {0.5, 0.25, -7}, {0.25, 0.5, -7},
+                                  {0.25, 0.125, -7}, {0.03, 0.01, -7},
+                                  {32, 64, -7}, {true, true, false}, label);
+}
+
+template<typename Scalar>
+bool testSingleTraitGzKnownAndUnknown(const std::string &precision) {
+    const std::string label = "single-trait gz known/unknown " + precision;
+    const std::string contents =
+        "SNP A1 A2 freq b se p N\n"
+        "rs1 a g 0.25 0.5 0.125 0.01 64\n"
+        "rs9\n"
+        "rs2 c t 0.5 0.25 0.25 0.03 32\n";
+    const std::map<std::string, int> idMap = {{"rs1", 1}, {"rs2", 0}};
+    auto columns = makeSingleTraitColumns<Scalar>(3);
+    const double median = readSingleGz(contents, idMap, columns);
+
+    return checkSingleTraitResult(columns, median, 0.75,
+                                  {"C", "A", "a1-2"}, {"T", "G", "a2-2"},
+                                  {0.5, 0.25, -7}, {0.25, 0.5, -7},
+                                  {0.25, 0.125, -7}, {0.03, 0.01, -7},
+                                  {32, 64, -7}, {true, true, false}, label);
+}
+
+template<typename Scalar>
+bool testSingleTraitMedians(const std::string &precision) {
+    const std::string header = "SNP A1 A2 freq b se p N\n";
+    const std::string row1 = "rs1 A G 0.25 0.5 0.125 0.01 64\n";
+    const std::string row2 = "rs2 A G 0.5 0.25 0.25 0.03 32\n";
+    const std::string row3 = "rs3 A G 0.125 0.5 0.0625 0.02 128\n";
+    const std::map<std::string, int> idMap = {{"rs1", 0}, {"rs2", 1}, {"rs3", 2}};
+    struct MedianCase {
+        const char *name;
+        std::string rows;
+        double expected;
+    };
+    const MedianCase cases[] = {
+        {"rs1", row1, 0.46875},
+        {"rs2", row2, 1.03125},
+        {"rs3", row3, 0.1640625},
+        {"two", row1 + row2, 0.75},
+        {"three", row1 + row2 + row3, 0.46875},
+    };
+
+    bool ok = true;
+    for(const auto &medianCase : cases) {
+        auto txtColumns = makeSingleTraitColumns<Scalar>(3);
+        const double txtMedian = readSingleTxt(header + medianCase.rows, idMap, txtColumns);
+        ok = check(txtMedian == medianCase.expected,
+                   "single-trait txt " + std::string(medianCase.name) + " median " + precision + " differs") && ok;
+
+        auto gzColumns = makeSingleTraitColumns<Scalar>(3);
+        const double gzMedian = readSingleGz(header + medianCase.rows, idMap, gzColumns);
+        ok = check(gzMedian == medianCase.expected,
+                   "single-trait gz " + std::string(medianCase.name) + " median " + precision + " differs") && ok;
+    }
+    return ok;
+}
+
+template<typename Scalar>
+bool testSingleTraitSentinels(const std::string &precision) {
+    const std::string contents =
+        "SNP A1 A2 freq b se p N\n"
+        "rs1 A G 0.25 0.5 0.125 0.01 64\n"
+        "rs2 A G NA 0.5 0.125 0.01 64\n"
+        "rs3 A G 0.5 . 0.25 0.03 32\n"
+        "rs4 A G 0.125 0.5 NAN 0.01 128\n"
+        "rs5 A G 0.25 0.5 0.125 . 64\n"
+        "rs6 A G . NA NAN . NA\n";
+    const std::map<std::string, int> idMap = {
+        {"rs1", 0}, {"rs2", 1}, {"rs3", 2}, {"rs4", 3}, {"rs5", 4}, {"rs6", 5}};
+    const double nanValue = std::numeric_limits<double>::quiet_NaN();
+    const std::vector<double> expectedFreq = {0.25, nanValue, 0.5, 0.125, 0.25, nanValue};
+    const std::vector<double> expectedB = {0.5, 0.5, nanValue, 0.5, 0.5, nanValue};
+    const std::vector<double> expectedSe = {0.125, 0.125, 0.25, nanValue, 0.125, nanValue};
+    const std::vector<double> expectedPval = {0.01, 0.01, 0.03, 0.01, nanValue, nanValue};
+    const std::vector<double> expectedN = {64, 64, 32, 128, 64, nanValue};
+    const std::vector<std::string> expectedA1(6, "A");
+    const std::vector<std::string> expectedA2(6, "G");
+    const std::vector<bool> expectedFlag(6, true);
+
+    bool ok = true;
+    auto txtColumns = makeSingleTraitColumns<Scalar>(6);
+    const double txtMedian = readSingleTxt(contents, idMap, txtColumns);
+    ok = checkSingleTraitResult(txtColumns, txtMedian, 0.46875,
+                                expectedA1, expectedA2, expectedFreq, expectedB,
+                                expectedSe, expectedPval, expectedN, expectedFlag,
+                                "single-trait txt sentinels " + precision) && ok;
+
+    auto gzColumns = makeSingleTraitColumns<Scalar>(6);
+    const double gzMedian = readSingleGz(contents, idMap, gzColumns);
+    ok = checkSingleTraitResult(gzColumns, gzMedian, 0.46875,
+                                expectedA1, expectedA2, expectedFreq, expectedB,
+                                expectedSe, expectedPval, expectedN, expectedFlag,
+                                "single-trait gz sentinels " + precision) && ok;
+    return ok;
+}
+
+template<typename Scalar>
+bool testSingleTraitGzTrailingColumns(const std::string &precision) {
+    const std::string contents =
+        "SNP A1 A2 freq b se p N extra\n"
+        "rs1 A G 0.25 0.5 0.125 0.01 64 trailing\n"
+        "rs2 A G 0.5 0.25 0.25 0.03 32\n";
+    const std::map<std::string, int> idMap = {{"rs1", 0}, {"rs2", 1}};
+    auto columns = makeSingleTraitColumns<Scalar>(2);
+    const double median = readSingleGz(contents, idMap, columns);
+
+    return checkSingleTraitResult(columns, median, 0.75,
+                                  {"A", "A"}, {"G", "G"},
+                                  {0.25, 0.5}, {0.5, 0.25},
+                                  {0.125, 0.25}, {0.01, 0.03},
+                                  {64, 32}, {true, true},
+                                  "single-trait gz trailing columns " + precision);
+}
+
+template<typename Scalar>
+bool testSingleTraitGzSkipsUnterminatedFinalRow(const std::string &precision) {
+    const std::string contents =
+        "SNP A1 A2 freq b se p N\n"
+        "rs1 A G 0.25 0.5 0.125 0.01 64\n"
+        "rs2 A G 0.5 0.25 0.25 0.03 32";
+    const std::map<std::string, int> idMap = {{"rs1", 0}, {"rs2", 1}};
+    auto columns = makeSingleTraitColumns<Scalar>(2);
+    const double median = readSingleGz(contents, idMap, columns);
+
+    return checkSingleTraitResult(columns, median, 0.46875,
+                                  {"A", "a1-1"}, {"G", "a2-1"},
+                                  {0.25, -7}, {0.5, -7},
+                                  {0.125, -7}, {0.01, -7},
+                                  {64, -7}, {true, false},
+                                  "single-trait gz unterminated final row " + precision);
+}
+
+template<typename Scalar>
+bool testSingleTraitGzOverlongRowStopsSilently(const std::string &precision) {
+    const std::string contents =
+        "SNP A1 A2 freq b se p N\n"
+        "rs1 A G 0.25 0.5 0.125 0.01 64\n"
+        "rs2 " + std::string(1200, 'x') + "\n"
+        "rs3 A G 0.125 0.5 0.0625 0.02 128\n";
+    const std::map<std::string, int> idMap = {{"rs1", 0}, {"rs2", 1}, {"rs3", 2}};
+    auto columns = makeSingleTraitColumns<Scalar>(3);
+    const double median = readSingleGz(contents, idMap, columns);
+
+    return checkSingleTraitResult(columns, median, 0.46875,
+                                  {"A", "a1-1", "a1-2"}, {"G", "a2-1", "a2-2"},
+                                  {0.25, -7, -7}, {0.5, -7, -7},
+                                  {0.125, -7, -7}, {0.01, -7, -7},
+                                  {64, -7, -7}, {true, false, false},
+                                  "single-trait gz overlong row " + precision);
+}
+
+template<typename Scalar>
+bool testSingleTraitNoKnownSnps(const std::string &precision) {
+    const std::string contents =
+        "SNP A1 A2 freq b se p N\n"
+        "rs9 T C 0.75 0.2 0.1 0.02 10\n";
+    const std::map<std::string, int> idMap = {{"rs1", 0}, {"rs2", 1}};
+    const std::vector<std::string> expectedA1 = {"a1-0", "a1-1"};
+    const std::vector<std::string> expectedA2 = {"a2-0", "a2-1"};
+    const std::vector<double> expectedValues = {-7, -7};
+    const std::vector<bool> expectedFlag = {false, false};
+
+    bool ok = true;
+    auto txtColumns = makeSingleTraitColumns<Scalar>(2);
+    const double txtMedian = readSingleTxt(contents, idMap, txtColumns);
+    ok = checkSingleTraitResult(txtColumns, txtMedian, 0.0,
+                                expectedA1, expectedA2, expectedValues, expectedValues,
+                                expectedValues, expectedValues, expectedValues, expectedFlag,
+                                "single-trait txt no known SNPs " + precision) && ok;
+
+    auto gzColumns = makeSingleTraitColumns<Scalar>(2);
+    const double gzMedian = readSingleGz(contents, idMap, gzColumns);
+    ok = checkSingleTraitResult(gzColumns, gzMedian, 0.0,
+                                expectedA1, expectedA2, expectedValues, expectedValues,
+                                expectedValues, expectedValues, expectedValues, expectedFlag,
+                                "single-trait gz no known SNPs " + precision) && ok;
+    return ok;
+}
+
+template<typename Scalar>
+bool testSingleTraitReaders(const std::string &precision) {
+    bool ok = true;
+    ok = testSingleTraitTxtKnownAndUnknown<Scalar>(precision) && ok;
+    ok = testSingleTraitGzKnownAndUnknown<Scalar>(precision) && ok;
+    ok = testSingleTraitMedians<Scalar>(precision) && ok;
+    ok = testSingleTraitSentinels<Scalar>(precision) && ok;
+    ok = testSingleTraitGzTrailingColumns<Scalar>(precision) && ok;
+    ok = testSingleTraitGzSkipsUnterminatedFinalRow<Scalar>(precision) && ok;
+    ok = testSingleTraitGzOverlongRowStopsSilently<Scalar>(precision) && ok;
+    ok = testSingleTraitNoKnownSnps<Scalar>(precision) && ok;
+    return ok;
+}
+
 #ifndef _WIN32
 std::string stripAnsi(std::string text) {
     std::string clean;
@@ -231,6 +551,40 @@ bool testFatalGzRows() {
     }, gzFatal("summary.ma.gz", 2, "rs1"), "gz row missing five tokens") && ok;
     return ok;
 }
+
+template<typename Scalar>
+bool testFatalSingleTraitTxt(const std::string &precision) {
+    bool ok = true;
+    ok = expectFatal([] {
+        const std::map<std::string, int> idMap = {{"rs1", 0}};
+        auto columns = makeSingleTraitColumns<Scalar>(1);
+        readSingleTxt<Scalar>(
+            "SNP A1 A2 freq b se p N\nrs1 A G 0.25 0.5 0.125 0.01\n",
+            idMap, columns);
+    }, txtFatal("summary.ma", 2),
+       "single-trait txt seven-field row " + precision) && ok;
+    ok = expectFatal([] {
+        const std::map<std::string, int> idMap = {{"rs1", 0}};
+        auto columns = makeSingleTraitColumns<Scalar>(1);
+        readSingleTxt<Scalar>("SNP A1 A2 freq b se p N extra\n", idMap, columns);
+    }, txtFatal("summary.ma", 1),
+       "single-trait txt malformed header " + precision) && ok;
+    return ok;
+}
+
+template<typename Scalar>
+bool testFatalSingleTraitGz(const std::string &precision) {
+    bool ok = true;
+    ok = expectFatal([] {
+        const std::map<std::string, int> idMap = {{"rs1", 0}};
+        auto columns = makeSingleTraitColumns<Scalar>(1);
+        readSingleGz<Scalar>(
+            "SNP A1 A2 freq b se p N\nrs1 A G 0.25 0.5 0.125 0.01\n",
+            idMap, columns);
+    }, gzFatal("summary.ma.gz", 2, "rs1 A G 0.25 0.5 0.125 0.01"),
+       "single-trait gz missing numeric token " + precision) && ok;
+    return ok;
+}
 #endif
 
 }
@@ -244,9 +598,15 @@ int main() {
     ok = testGzSkipsUnterminatedFinalRow() && ok;
     ok = testGzOverlongRowStopsSilently() && ok;
     ok = testGzHeaderOnly() && ok;
+    ok = testSingleTraitReaders<double>("double") && ok;
+    ok = testSingleTraitReaders<float>("float") && ok;
 #ifndef _WIN32
     ok = testFatalTxtRows() && ok;
     ok = testFatalGzRows() && ok;
+    ok = testFatalSingleTraitTxt<double>("double") && ok;
+    ok = testFatalSingleTraitTxt<float>("float") && ok;
+    ok = testFatalSingleTraitGz<double>("double") && ok;
+    ok = testFatalSingleTraitGz<float>("float") && ok;
 #endif
     return ok ? 0 : 1;
 }
