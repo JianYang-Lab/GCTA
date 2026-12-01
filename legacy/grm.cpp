@@ -28,24 +28,6 @@ void gcta::enable_grm_bin_flag() {
     _grm_bin_flag = true;
 }
 
-void gcta::check_autosome() {
-    for (int i = 0; i < _include.size(); i++) {
-        if (_chr[_include[i]] > _autosome_num) LOGGER.e(0, "this option is for the autosomal SNPs only. Please check the option --autosome.");
-    }
-}
-
-void gcta::check_chrX() {
-    for (int i = 0; i < _include.size(); i++) {
-        if (_chr[_include[i]] != (_autosome_num + 1)) LOGGER.e(0, "this option is for SNPs on the X chromosome only.");
-    }
-}
-
-void gcta::check_sex() {
-    for (int i = 0; i < _keep.size(); i++) {
-        if (_sex[_keep[i]] != 1 && _sex[_keep[i]] != 2) LOGGER.e(0, "sex information of the individual \"" + _fid[_keep[i]] + " " + _pid[_keep[i]] + "\" is missing.\nUse --update-sex option to update the sex information of the individuals.");
-    }
-}
-
 void gcta::make_grm(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd, bool mlmassoc, bool diag_f3_flag, string subpopu_file)
 {
     if (!grm_d_flag && grm_xchr_flag) check_chrX();

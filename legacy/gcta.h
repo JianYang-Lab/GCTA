@@ -17,6 +17,8 @@
 #define EIGEN_YES_I_KNOW_SPARSE_MODULE_IS_NOT_STABLE_YET
 #endif
 
+#include "data/GenotypeData.h"
+
 #include "infra/cpu.h"
 
 #include "infra/CommFunc.h"
@@ -44,53 +46,10 @@
 using namespace Eigen;
 using namespace std;
 
-#ifdef SINGLE_PRECISION
-typedef MatrixXf eigenMatrix;
-typedef VectorXf eigenVector;
-#else
-typedef MatrixXd eigenMatrix;
-typedef VectorXd eigenVector;
-#endif
-
-class gcta {
+class gcta : public GenotypeData {
 public:
     gcta(int autosome_num, double rm_ld_cutoff, string out);
     virtual ~gcta();
-
-    void read_famfile(string famfile);
-    void read_bimfile(string bimfile);
-    void read_bedfile(string bedfile);
-    vector<string> read_bfile_list(string bfile_list);
-    void read_multi_famfiles(vector<string> multi_bfiles);
-    void read_multi_bimfiles(vector<string> multi_bfiles);
-    void read_multi_bedfiles(vector<string> multi_bfiles);
-    void read_imp_info_mach_gz(string zinfofile);
-    void read_imp_info_mach(string infofile);
-    void read_imp_dose_mach_gz(string zdosefile, string kp_indi_file, string rm_indi_file, string blup_indi_file);
-    void read_imp_dose_mach(string dosefile, string kp_indi_file, string rm_indi_file, string blup_indi_file);
-    void read_imp_info_beagle(string zinfofile);
-    void read_imp_dose_beagle(string zdosefile, string kp_indi_file, string rm_indi_file, string blup_indi_file);
-    void update_ref_A(string ref_A_file);
-    void update_impRsq(string zinfofile);
-    void update_freq(string freq);
-    void save_freq(bool ssq_flag);
-    void extract_snp(string snplistfile);
-    void extract_single_snp(string snpname);
-    void extract_region_snp(string snpname, int wind_size);
-    void extract_region_bp(int chr, int bp, int wind_size);
-    void exclude_snp(string snplistfile);
-    void exclude_single_snp(string snpname);
-    void exclude_region_snp(string snpname, int wind_size);
-    void exclude_region_bp(int chr, int bp, int wind_size);
-    void extract_chr(int chr_start, int chr_end);
-    void filter_snp_maf(double maf);
-    void filter_snp_max_maf(double max_maf);
-    void filter_impRsq(double rsq_cutoff);
-    void keep_indi(string indi_list_file);
-    void remove_indi(string indi_list_file);
-    void update_sex(string sex_file);
-    void read_indi_blup(string blup_indi_file);
-    void save_XMat(bool miss_with_mu, bool std);
 
     void make_grm(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd, bool mlmassoc, bool diag_f3_flag = false, string subpopu_file = "");
     //void make_grm_pca(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd, double wind_size, bool mlmassoc);
@@ -127,9 +86,6 @@ public:
     void run_massoc_sblup(string metafile, int wind_size, double lambda);
     void set_massoc_pC_thresh(double thresh);
 
-    void save_plink();
-    void dose2bed();
-
     // population genetics
     void Fst(string filename);
     void paa(string aa_file);
@@ -162,41 +118,7 @@ public:
 
 
 private:
-    void init_keep();
-    void init_include();
-    void get_rsnp(vector<int> &rsnp);
-    void get_rindi(vector<int> &rindi);
-
-
-    void update_bim(vector<int> &rsnp);
-    void update_fam(vector<int> &rindi);
-
-    void update_include(vector<int> chr_buf, vector<string> snpid_buf, vector<double> gd_buf, vector<int> bp_buf, vector<string> a1_buf, vector<string> a2_buf, int file_indx);
-    void update_keep(vector<string> fid_buf, vector<string> pid_buf, vector<string> fa_id_buf, vector<string> mo_id_buf, vector<int> sex_buf, vector<double> pheno_buf, string famfile);
-    
-    void update_id_map_kp(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep);
-    void update_id_map_rm(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep);
-    void read_snplist(string snplistfile, vector<string> &snplist, string msg = "SNPs");
-    void read_indi_list(string indi_list_file, vector<string> &indi_list);
-
-    bool make_XMat(MatrixXf &X);
-    bool make_XMat_d(MatrixXf &X);
-    //void make_XMat_SNPs(vector< vector<float> > &X, bool miss_with_mu);
-    void std_XMat(MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
     void std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void std_XMat_d(MatrixXf &X, eigenVector &sd_SNP, bool miss_with_mu, bool divid_by_std);
-    //void std_XMat(vector< vector<float> > &X, vector<double> &sd_SNP, bool grm_xchr_flag, bool divid_by_std = true);
-    void makex_eigenVector(int j, eigenVector &x, bool resize = true, bool minus_2p = false);
-    void makex_eigenVector_std(int j, eigenVector &x, bool resize = true, double snp_std = 1.0);
-    //void make_XMat_eigenMatrix(MatrixXf &X);
-    bool make_XMat_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std);
-    bool make_XMat_d_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std);
-
-
-    void calcu_mu(bool ssq_flag = false);
-    void check_autosome();
-    void check_chrX();
-    void check_sex();
 
     // grm
     int read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only);
@@ -282,64 +204,7 @@ private:
     // Ajust summarydata for PC
     void adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
 
-    // inline functions
-    template<typename ElemType>
-    void makex(int j, vector<ElemType> &x, bool minus_2p = false) {
-        int i = 0;
-        x.resize(_keep.size());
-        for (i = 0; i < _keep.size(); i++) {
-            if (!_snp_1[_include[j]][_keep[i]] || _snp_2[_include[j]][_keep[i]]) {
-                if (_allele1[_include[j]] == _ref_A[_include[j]]) x[i] = (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-                else x[i] = 2.0 - (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-            } else x[i] = _mu[_include[j]];
-            if (minus_2p) x[i] -= _mu[_include[j]];
-        }
-    }
-
 private:
-    // read in plink files
-    // bim file
-    int _autosome_num;
-    vector<int> _chr;
-    vector<string> _snp_name;
-    map<string, int> _snp_name_map;
-    map<string, string> _snp_name_per_chr;
-    vector<double> _genet_dst;
-    vector<int> _bp;
-    vector<string> _allele1;
-    vector<string> _allele2;
-    vector<string> _ref_A; // reference allele
-    vector<string> _other_A; // the other allele
-    int _snp_num;
-    vector<int> _include; // initialized in the read_bimfile()
-
-    // fam file
-    vector<string> _fid;
-    vector<string> _pid;
-    map<string, int> _id_map;
-    vector<string> _fa_id;
-    vector<string> _mo_id;
-    vector<int> _sex;
-    vector<double> _pheno;
-    int _indi_num;
-    vector<int> _keep; // initialized in the read_famfile()
-    eigenMatrix _varcmp_Py; // BLUP solution to the total genetic effects of individuals
-
-    // bed file
-    vector< vector<bool> > _snp_1;
-    vector< vector<bool> > _snp_2;
-
-    // imputed data
-    bool _dosage_flag;
-    vector< vector<float> > _geno_dose;
-    vector<double> _impRsq;
-
-    // genotypes
-    MatrixXf _geno;
-
-    // QC
-    double _rm_ld_cutoff;
-
     // grm 
     MatrixXf _grm_N;
     eigenMatrix _grm;
@@ -396,9 +261,6 @@ private:
     eigenSparseMatVector _Asp;
     eigenSparseMatVector _Asp_prev;
     vector<double> _fixed_rg_val;
-
-    vector<double> _mu;
-    string _out;
 
     // LD
     vector<string> _ld_target_snp;
