@@ -15,8 +15,6 @@
 gcta::gcta(int autosome_num, double rm_ld_cutoff, string out)
     : GenotypeData(autosome_num, rm_ld_cutoff, out)
 {
-    _grm_mkl = NULL;
-    _geno_mkl = NULL;
     _reml_mtd = 0;
     _reml_inv_mtd = 0;
     _reml_max_iter = 30;

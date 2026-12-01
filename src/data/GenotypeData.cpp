@@ -47,6 +47,8 @@ GenotypeData::GenotypeData(int autosomeNum, double rmLdCutoff, string outputPref
     _dosage_flag = false;
     _grm_bin_flag = false;
     _within_family = false;
+    _grm_mkl = NULL;
+    _geno_mkl = NULL;
 }
 
 void GenotypeData::check_autosome() {

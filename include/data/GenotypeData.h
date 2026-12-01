@@ -63,6 +63,7 @@ public:
     void save_plink();
     void dose2bed();
     void enable_grm_bin_flag();
+    void make_grm_mkl(bool inbred);
 
 protected:
     void init_keep();
@@ -90,6 +91,9 @@ protected:
     void check_autosome();
     void check_chrX();
     void check_sex();
+
+    void make_XMat_mkl(float *X);
+    void std_XMat_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu = false);
 
     int read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only);
     void read_grm(string grm_file, vector<string> &grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
@@ -151,6 +155,9 @@ protected:
     eigenMatrix _grm;
     bool _grm_bin_flag;
     bool _within_family;
+
+    float *_grm_mkl;
+    float *_geno_mkl;
 };
 
 #endif

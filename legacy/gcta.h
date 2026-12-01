@@ -91,7 +91,6 @@ public:
     void ibc(bool ibc_all);
 
     // mkl
-    void make_grm_mkl(bool inbred);
     void LD_pruning_mkl(double rsq_cutoff, int wind_size);
     //void make_grm_wt_mkl(string i_ld_file, int wind_m, double wt_ld_cut, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd=0, int wt_mtd=0, bool mlmassoc=false, bool impData_flag=false, int ttl_snp_num=-1);
 
@@ -154,10 +153,6 @@ private:
 
     // read raw genotype data (Illumina)
 
-    // mkl 
-    void make_XMat_mkl(float* X);
-    void std_XMat_mkl(float* X, vector<double> &sd_SNP, bool miss_with_mu = false);
-
     // mlma
     void mlma_calcu_stat(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval);
     void mlma_calcu_stat_covar(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval);
@@ -196,9 +191,6 @@ private:
     void adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
 
 private:
-    float * _grm_mkl;
-    float * _geno_mkl;
-
     // reml
     int _n;
     int _X_c;
