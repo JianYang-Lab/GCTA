@@ -50,16 +50,8 @@ public:
     gcta(int autosome_num, double rm_ld_cutoff, string out);
     virtual ~gcta();
 
-    void set_diff_freq(double freq_diff);
-
     // mkl
     //void make_grm_wt_mkl(string i_ld_file, int wind_m, double wt_ld_cut, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd=0, int wt_mtd=0, bool mlmassoc=false, bool impData_flag=false, int ttl_snp_num=-1);
-
-    // gene based association
-    //////////////////////////////
-    void mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_wind, double mbat_svd_gamma, double sbat_ld_cutoff, bool mbat_write_snpset, bool GC, double GC_val,bool mbat_print_all_p);
-    void mbat_calcu_lambda(vector<int> &snp_indx, MatrixXf &rval, VectorXd &eigenval, int &snp_count, double sbat_ld_cutoff, vector<int> &sub_indx);
-    void mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gamma, double sbat_ld_cutoff, bool mbat_write_snpset, bool GC, double GC_val,bool mbat_print_all_p); 
 
     // Adjusted for PC
     void pc_adjust(string pcadjust_list_file, string eigenvalue_file, double freq_thresh, int wind_size);
@@ -94,8 +86,6 @@ private:
     void adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
 
 private:
-    double _diff_freq = 0.2;
-
     vector<vector<bool>> _snp_val_flag;
     vector<string> _meta_snp_name;
     vector<int> _meta_remain_snp;

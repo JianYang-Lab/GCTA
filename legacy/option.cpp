@@ -31,6 +31,7 @@
 #include "analysis/GeneticDistance.h"
 #include "analysis/HEAnalysis.h"
 #include "analysis/LDWorkflow.h"
+#include "analysis/MBATWorkflow.h"
 #include "analysis/MLMAWorkflow.h"
 #include "analysis/PCA.h"
 #include "analysis/PCProjectWorkflow.h"
@@ -1143,7 +1144,6 @@ void option(int option_num, char* option_str[])
         return;
     }
     gcta *pter_gcta = new gcta(autosome_num, rm_high_ld_cutoff, out); //, *pter_gcta2=new gcta(autosome_num, rm_high_ld_cutoff, out);
-    pter_gcta->set_diff_freq(freq_thresh); 
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
     auto ldOptions = [&]() {
         LDWorkflow::Options options;
@@ -1242,6 +1242,23 @@ void option(int option_num, char* option_str[])
         options.genomicControlValue = massoc_gc_val;
         options.frequencyThreshold = freq_thresh;
         SBATWorkflow workflow(std::move(*pter_gcta), options);
+        workflow.run();
+    };
+    auto runMbat = [&](MBATWorkflow::Operation operation) {
+        MBATWorkflow::Options options;
+        options.operation = operation;
+        options.summaryFile = mbat_sAssoc_file;
+        options.geneAnnotationFile = mbat_gAnno_file;
+        options.snpsetFile = mbat_snpset_file;
+        options.windowSize = mbat_wind;
+        options.svdGamma = mbat_svd_gamma;
+        options.ldCutoff = sbat_ld_cutoff;
+        options.writeSnpset = mbat_write_snpset;
+        options.printAllP = mbat_print_all_p;
+        options.genomicControl = massoc_gc_flag;
+        options.genomicControlValue = massoc_gc_val;
+        options.frequencyThreshold = freq_thresh;
+        MBATWorkflow workflow(std::move(*pter_gcta), options);
         workflow.run();
     };
     auto simulationOptions = [&]() {
@@ -1385,8 +1402,8 @@ void option(int option_num, char* option_str[])
             else if(sbat_seg_flag) runSbat(SBATWorkflow::Operation::Segment);
         }
         else if(!mbat_sAssoc_file.empty()){
-           if(!mbat_gAnno_file.empty()) pter_gcta->mbat_gene(mbat_sAssoc_file, mbat_gAnno_file, mbat_wind,mbat_svd_gamma, sbat_ld_cutoff, mbat_write_snpset,massoc_gc_flag, massoc_gc_val,mbat_print_all_p);
-           else if(!mbat_snpset_file.empty()) pter_gcta->mbat(mbat_sAssoc_file, mbat_snpset_file, mbat_svd_gamma, sbat_ld_cutoff, mbat_write_snpset,massoc_gc_flag, massoc_gc_val,mbat_print_all_p);
+           if(!mbat_gAnno_file.empty()) runMbat(MBATWorkflow::Operation::Gene);
+           else if(!mbat_snpset_file.empty()) runMbat(MBATWorkflow::Operation::Set);
         }
         else if(gwas_adj_pc_flag) { pcl_flag=false; pter_gcta->pc_adjust(pcadjust_list_file, pc_file, freq_thresh, pc_adj_wind_size); }
         else if(pcl_flag) runPcProject(PCProjectWorkflow::Operation::PcLoading);

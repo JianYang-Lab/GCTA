@@ -20,7 +20,3 @@ gcta::gcta(int autosome_num, double rm_ld_cutoff, string out)
 gcta::~gcta() {
 
 }
-
-void gcta::set_diff_freq(double freq_diff){
-    _diff_freq = freq_diff;
-}
