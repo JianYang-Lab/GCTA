@@ -23,6 +23,7 @@
 #include "analysis/GRMMerge.h"
 #include "analysis/GRMPruning.h"
 #include "analysis/GeneticDistance.h"
+#include "analysis/HEAnalysis.h"
 #include "analysis/PCA.h"
 
 #include "data/io/RawIllumina.h"
@@ -1253,9 +1254,28 @@ void option(int option_num, char* option_str[])
         else if (fst_flag) pter_gcta->Fst(subpopu_file);
         else if (mlma_flag) pter_gcta->mlma(grm_file, m_grm_flag, subtract_grm_file, phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, within_family, make_grm_inbred_flag, mlma_no_adj_covar);
         else if (mlma_loco_flag) pter_gcta->mlma_loco(phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, make_grm_inbred_flag, mlma_no_adj_covar);
-    } else if (HE_reg_flag) pter_gcta->HE_reg(grm_file, m_grm_flag, phen_file, kp_indi_file, rm_indi_file, mphen);
-    else if (HE_reg_bivar_flag) pter_gcta->HE_reg_bivar(grm_file, m_grm_flag, phen_file, kp_indi_file, rm_indi_file, mphen, mphen2);
-    else if ((reml_flag || bivar_reml_flag) && phen_file.empty()) LOGGER.e(0, "\n a phenotype file is required for reml analysis.\n");
+    } else if (HE_reg_flag) {
+        HEAnalysis::Options options;
+        options.grmFile = grm_file;
+        options.multiGrm = m_grm_flag;
+        options.phenotypeFile = phen_file;
+        options.keepFile = kp_indi_file;
+        options.removeFile = rm_indi_file;
+        options.selectedTrait = mphen;
+        options.outputPrefix = out;
+        HEAnalysis::runUnivariate(options);
+    } else if (HE_reg_bivar_flag) {
+        HEAnalysis::Options options;
+        options.grmFile = grm_file;
+        options.multiGrm = m_grm_flag;
+        options.phenotypeFile = phen_file;
+        options.keepFile = kp_indi_file;
+        options.removeFile = rm_indi_file;
+        options.selectedTrait = mphen;
+        options.secondTrait = mphen2;
+        options.outputPrefix = out;
+        HEAnalysis::runBivariate(options);
+    } else if ((reml_flag || bivar_reml_flag) && phen_file.empty()) LOGGER.e(0, "\n a phenotype file is required for reml analysis.\n");
     else if (bivar_reml_flag) {
         pter_gcta->set_cv_blup(cv_blup);
         pter_gcta->fit_bivar_reml(grm_file, phen_file, qcovar_file, covar_file, kp_indi_file, rm_indi_file, update_sex_file, mphen, mphen2, grm_cutoff, grm_adj_fac, dosage_compen, m_grm_flag, pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_mtd, MaxIter, reml_priors, reml_priors_var, reml_drop, no_lrt, prevalence, prevalence2, no_constrain, ignore_Ce, fixed_rg_val, bivar_no_constrain);
