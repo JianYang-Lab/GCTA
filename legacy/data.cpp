@@ -18,6 +18,7 @@
 
 #include "data/GenotypeMatrix.h"
 #include "data/GenotypeVector.h"
+#include "data/SnpFilter.h"
 #include "data/SnpSet.h"
 #include "data/io/BedFile.h"
 #include "data/io/BimFile.h"
@@ -973,21 +974,12 @@ void gcta::filter_snp_maf(double maf)
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Filtering SNPs with MAF > " << maf << " ..." << endl;
-    map<string, int> id_map_buf(_snp_name_map);
-    map<string, int>::iterator iter, end = id_map_buf.end();
     int prev_size = _include.size();
-    double fbuf = 0.0;
-    _include.clear();
-    _snp_name_map.clear();
-    for (iter = id_map_buf.begin(); iter != end; iter++) {
-        fbuf = _mu[iter->second]*0.5;
-        if (fbuf <= maf || (1.0 - fbuf) <= maf) continue;
-        _snp_name_map.insert(*iter);
-        _include.push_back(iter->second);
-    }
+    SnpFilter::Result result = SnpFilter::filterMafMin(_snp_name_map, _mu, maf);
+    _snp_name_map = std::move(result.snpNameMap);
+    _include = std::move(result.include);
     if (_include.size() == 0) LOGGER.e(0, "no SNP is retained for analysis.");
     else {
-        stable_sort(_include.begin(), _include.end());
         LOGGER << "After filtering SNPs with MAF > " << maf << ", there are " << _include.size() << " SNPs (" << prev_size - _include.size() << " SNPs with MAF < " << maf << ")." << endl;
     }
 }
@@ -997,21 +989,12 @@ void gcta::filter_snp_max_maf(double max_maf)
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Filtering SNPs with MAF < " << max_maf << " ..." << endl;
-    map<string, int> id_map_buf(_snp_name_map);
-    map<string, int>::iterator iter, end = id_map_buf.end();
     int prev_size = _include.size();
-    double fbuf = 0.0;
-    _include.clear();
-    _snp_name_map.clear();
-    for (iter = id_map_buf.begin(); iter != end; iter++) {
-        fbuf = _mu[iter->second]*0.5;
-        if (fbuf > max_maf && 1.0 - fbuf > max_maf) continue;
-        _snp_name_map.insert(*iter);
-        _include.push_back(iter->second);
-    }
+    SnpFilter::Result result = SnpFilter::filterMafMax(_snp_name_map, _mu, max_maf);
+    _snp_name_map = std::move(result.snpNameMap);
+    _include = std::move(result.include);
     if (_include.size() == 0) LOGGER.e(0, "no SNP is retained for analysis.");
     else {
-        stable_sort(_include.begin(), _include.end());
         LOGGER << "After filtering SNPs with MAF < " << max_maf << ", there are " << _include.size() << " SNPs (" << prev_size - _include.size() << " SNPs with MAF > " << max_maf << ")." << endl;
     }
 }
