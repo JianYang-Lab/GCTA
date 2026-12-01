@@ -2,9 +2,68 @@
 
 #include "analysis/PCAdjust.h"
 
+#include "data/io/SummaryFile.h"
+#include "data/summary/SummaryData.h"
+
 #include "infra/Logger.h"
 
 #include <functional>
+
+namespace {
+
+vector<string> read_snp_metafile_txt(string metafile, map<string,int> &gws_snp_name_map, double thresh) {
+    ifstream meta_snp(metafile.c_str());
+    if (!meta_snp)
+         LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
+
+    vector<string> snplist = SummaryFile::readSnpListTxt(meta_snp, metafile, gws_snp_name_map, thresh);
+    meta_snp.close();
+    return snplist;
+}
+
+vector<string> read_snp_metafile_gz(string metafile, map<string,int> &gws_snp_name_map, double thresh) {
+    gzifstream meta_snp(metafile.c_str());
+    if (!meta_snp)
+         LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
+
+    vector<string> snplist = SummaryFile::readSnpListGz(meta_snp, metafile, gws_snp_name_map, thresh);
+    meta_snp.close();
+    return snplist;
+}
+
+double read_single_metafile_txt(string metafile, map<string, int> id_map,
+                                vector<string> &snp_a1, vector<string> &snp_a2,
+                                eigenVector &snp_freq, eigenVector &snp_b,
+                                eigenVector &snp_se, eigenVector &snp_pval,
+                                eigenVector &snp_n, vector<bool> &snp_flag) {
+    ifstream meta_raw(metafile.c_str());
+    if (!meta_raw)
+        LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
+
+    const double median_vp = SummaryFile::readSingleTraitTxt(meta_raw, metafile, id_map,
+                                                             snp_a1, snp_a2, snp_freq, snp_b,
+                                                             snp_se, snp_pval, snp_n, snp_flag);
+    meta_raw.close();
+    return median_vp;
+}
+
+double read_single_metafile_gz(string metafile, map<string, int> id_map,
+                               vector<string> &snp_a1, vector<string> &snp_a2,
+                               eigenVector &snp_freq, eigenVector &snp_b,
+                               eigenVector &snp_se, eigenVector &snp_pval,
+                               eigenVector &snp_n, vector<bool> &snp_flag) {
+    gzifstream meta_raw(metafile.c_str());
+    if (!meta_raw)
+        LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
+
+    const double median_vp = SummaryFile::readSingleTraitGz(meta_raw, metafile, id_map,
+                                                            snp_a1, snp_a2, snp_freq, snp_b,
+                                                            snp_se, snp_pval, snp_n, snp_flag);
+    meta_raw.close();
+    return median_vp;
+}
+
+}
 
 void gcta::read_pc_adjust_file(string pcadjust_list_file, string pc_file) {
 
@@ -55,7 +114,7 @@ void gcta::read_pc_adjust_file(string pcadjust_list_file, string pc_file) {
             snplist=read_snp_metafile_txt(pheno_file[i], gws_snp_name_map, -9);
         else 
             snplist=read_snp_metafile_gz(pheno_file[i], gws_snp_name_map, -9);
-        if( i == 1 ) init_meta_snp_map(snplist, _meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
+        if( i == 1 ) SummaryFile::initMetaSnpMap(snplist, _meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
         else update_id_map_kp(snplist, _meta_snp_name_map, _meta_remain_snp);
         update_id_map_kp(snplist, _snp_name_map, _include);
     }
@@ -73,10 +132,10 @@ void gcta::read_pc_adjust_file(string pcadjust_list_file, string pc_file) {
     int nsnp = _meta_snp_name_map.size();
     eigenMatrix snp_freq;
     vector<vector<string>> snp_a1, snp_a2;
-    init_gwas_variable(snp_a1, snp_a2, snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o, ncovar+1, nsnp); 
+    SummaryData::init_gwas_variable(snp_a1, snp_a2, snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o, ncovar+1, nsnp);
 
     // reset SNP variables
-    update_meta_snp(_meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
+    SummaryFile::updateMetaSnp(_meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
     LOGGER.i(0, to_string(nsnp) + " SNPs in common between the summary data and the PC loading(s).");
 
     _snp_val_flag.clear(); _snp_val_flag.resize(ncovar+1);
@@ -108,11 +167,11 @@ void gcta::read_pc_adjust_file(string pcadjust_list_file, string pc_file) {
     LOGGER.i(0, "Filtering out SNPs with multiple alleles or missing value ...");
     
     vector<string> badsnps;
-    badsnps = remove_bad_snps(_meta_snp_name, _meta_remain_snp, _snp_val_flag, snp_a1, snp_a2, snp_freq,  _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o, 
-                             _snp_name_map, _allele1, _allele2, 1, ncovar, _out);                             
+    badsnps = SummaryFile::removeBadSnps<eigenMatrix::Scalar>(_meta_snp_name, _meta_remain_snp, _snp_val_flag, snp_a1, snp_a2, snp_freq,  _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o,
+                                                              _snp_name_map, _allele1, _allele2, 1, ncovar, _out);
     if(badsnps.size()>0) {
         update_id_map_rm(badsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(badsnps, _meta_snp_name_map, _meta_remain_snp);
+        SummaryFile::updateMtcojoSnpRm(badsnps, _meta_snp_name_map, _meta_remain_snp);
     }
 
     // For output
@@ -189,11 +248,11 @@ void gcta::pc_adjust(string pcadjust_list_file, string pc_file, double freq_thre
     // Check allele frequency
     vector<string> afsnps;
     LOGGER.i(0, "Checking differences in allele frequencies between the GWAS summary data and the reference sample...");
-    afsnps = remove_freq_diff_snps(_meta_snp_name, _meta_remain_snp, _snp_name_map, _mu, _meta_snp_freq, _snp_val_flag, npheno, freq_thresh, _out);
+    afsnps = SummaryFile::removeFreqDiffSnps<eigenMatrix::Scalar>(_meta_snp_name, _meta_remain_snp, _snp_name_map, _mu, _meta_snp_freq, _snp_val_flag, npheno, freq_thresh, _out);
     // Update SNPs set
     if( afsnps.size()>0 ) {
         update_id_map_rm(afsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(afsnps, _meta_snp_name_map, _meta_remain_snp);
+        SummaryFile::updateMtcojoSnpRm(afsnps, _meta_snp_name_map, _meta_remain_snp);
     }
     // Check missing allele frequency
     LOGGER.i(0, "Update allele frequencies for the GWAS summary data ...");
@@ -201,7 +260,7 @@ void gcta::pc_adjust(string pcadjust_list_file, string pc_file, double freq_thre
     // Update SNPs set
     if( afsnps.size()>0 ) {
         update_id_map_rm(afsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(afsnps, _meta_snp_name_map, _meta_remain_snp);
+        SummaryFile::updateMtcojoSnpRm(afsnps, _meta_snp_name_map, _meta_remain_snp);
     }
 
     // Re-estimate sample sizes
