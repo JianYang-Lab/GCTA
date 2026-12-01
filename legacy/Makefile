@@ -57,14 +57,12 @@ endif
 HDR += CommFunc.h \
 	   $(DCDFLIB_DIR)/cdflib.h \
 	   $(DCDFLIB_DIR)/dcdflib.h \
-           gcta.h \
 	   $(DCDFLIB_DIR)/ipmpar.h \
            StatFunc.h \
            StrFunc.h \
            zfstream.h
 SRC = bivar_reml.cpp \
            CommFunc.cpp \
-           data.cpp \
            edata.cpp \
            ejma.cpp \
            ld.cpp \

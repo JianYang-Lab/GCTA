@@ -34,17 +34,20 @@
 #include "analysis/MBATWorkflow.h"
 #include "analysis/MLMAWorkflow.h"
 #include "analysis/PCA.h"
+#include "analysis/PCAdjustWorkflow.h"
 #include "analysis/PCProjectWorkflow.h"
 #include "analysis/PopulationWorkflow.h"
 #include "analysis/SBATWorkflow.h"
 #include "analysis/SNPBLUPWorkflow.h"
 #include "analysis/UnivariateREMLWorkflow.h"
 
+#include "data/GenotypeData.h"
 #include "data/io/RawIllumina.h"
 
+#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
-#include "gcta.h"
+#include <omp.h>
 #include <stdlib.h>
 
 void option(int option_num, char* option_str[])
@@ -1143,7 +1146,7 @@ void option(int option_num, char* option_str[])
         GRMAlignment::align(grm_file, grm_bin_flag || m_grm_bin_flag);
         return;
     }
-    gcta *pter_gcta = new gcta(autosome_num, rm_high_ld_cutoff, out); //, *pter_gcta2=new gcta(autosome_num, rm_high_ld_cutoff, out);
+    GenotypeData *pter_gcta = new GenotypeData(autosome_num, rm_high_ld_cutoff, out);
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
     auto ldOptions = [&]() {
         LDWorkflow::Options options;
@@ -1405,7 +1408,16 @@ void option(int option_num, char* option_str[])
            if(!mbat_gAnno_file.empty()) runMbat(MBATWorkflow::Operation::Gene);
            else if(!mbat_snpset_file.empty()) runMbat(MBATWorkflow::Operation::Set);
         }
-        else if(gwas_adj_pc_flag) { pcl_flag=false; pter_gcta->pc_adjust(pcadjust_list_file, pc_file, freq_thresh, pc_adj_wind_size); }
+        else if(gwas_adj_pc_flag) {
+            pcl_flag=false;
+            PCAdjustWorkflow::Options options;
+            options.listFile = pcadjust_list_file;
+            options.pcFile = pc_file;
+            options.frequencyThreshold = freq_thresh;
+            options.windowSize = pc_adj_wind_size;
+            PCAdjustWorkflow workflow(std::move(*pter_gcta), options);
+            workflow.run();
+        }
         else if(pcl_flag) runPcProject(PCProjectWorkflow::Operation::PcLoading);
         else if(project_flag) runPcProject(PCProjectWorkflow::Operation::Project);
     } else if (dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) {
