@@ -60,6 +60,32 @@ bool testMafOrder() {
 
 }
 
+bool testNamesInRegion() {
+    const std::vector<int> include{0, 1, 2};
+    const std::vector<int> chr{1, 1, 2};
+    const std::vector<int> bp{100, 150, 200};
+    const std::vector<std::string> names{"a", "b", "c"};
+    bool ok = check(SnpFilter::namesInRegion(include, chr, bp, names, 1, 140, 20) ==
+                    std::vector<std::string>{"b"}, "region window differs");
+    ok = check(SnpFilter::namesInRegion(include, chr, bp, names, 1, 140, 100) ==
+               std::vector<std::string>({"a", "b"}), "wide region window differs") && ok;
+    ok = check(SnpFilter::namesInRegion(include, chr, bp, names, 3, 100, 1000).empty(),
+               "region on another chromosome is not empty") && ok;
+    return ok;
+}
+
+bool testFilterChrRange() {
+    const std::map<std::string, int> names{{"a", 0}, {"b", 1}, {"c", 2}};
+    const std::vector<int> chr{1, 2, 3};
+    bool ok = checkResult(SnpFilter::filterChrRange(names, chr, 2, 3), {{"b", 1}, {"c", 2}}, {1, 2},
+                          "chromosome range");
+    ok = checkResult(SnpFilter::filterChrRange(names, chr, 2, 2), {{"b", 1}}, {1},
+                     "single chromosome") && ok;
+    ok = checkResult(SnpFilter::filterChrRange(names, chr, 4, 5), {}, {},
+                     "out-of-range chromosomes") && ok;
+    return ok;
+}
+
 int main() {
     bool ok = true;
     ok = testMafMin() && ok;
@@ -67,6 +93,8 @@ int main() {
     ok = testMafBoundary() && ok;
     ok = testMafEmptyInput() && ok;
     ok = testMafOrder() && ok;
+    ok = testNamesInRegion() && ok;
+    ok = testFilterChrRange() && ok;
     if(!ok) return 1;
     std::cout << "snp_filter tests passed" << std::endl;
     return 0;

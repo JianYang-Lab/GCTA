@@ -19,6 +19,15 @@ namespace SnpFilter {
     // maxMaf are kept.
     Result filterMafMax(const std::map<std::string, int> &snpNameMap,
                         const std::vector<double> &mu, double maxMaf);
+
+    // Names of SNPs on chrTarget within windSize of bpTarget, in include order.
+    std::vector<std::string> namesInRegion(
+        const std::vector<int> &include, const std::vector<int> &chr,
+        const std::vector<int> &bp, const std::vector<std::string> &snpName,
+        int chrTarget, int bpTarget, int windSize);
+    // Keeps SNPs whose chromosome is within [chrStart, chrEnd].
+    Result filterChrRange(const std::map<std::string, int> &snpNameMap,
+                          const std::vector<int> &chr, int chrStart, int chrEnd);
 }
 
 #endif

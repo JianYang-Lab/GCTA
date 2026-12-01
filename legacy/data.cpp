@@ -866,19 +866,9 @@ void gcta::extract_single_snp(string snpname)
 void gcta::extract_region_snp(string snpname, int wind_size)
 {
     LOGGER << "Extracting SNPs " << wind_size/1000 << "kb away from the SNP [" << snpname << "] in either direction ..." << endl;
-    map<string, int>::iterator iter;
-    iter = _snp_name_map.find(snpname);
-    int i = 0, j = 0;
-    vector<string> snplist;
+    map<string, int>::iterator iter = _snp_name_map.find(snpname);
     if(iter==_snp_name_map.end()) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
-    else{
-        int bp = _bp[iter->second];
-        int chr = _chr[iter->second];
-        for(i = 0; i < _include.size(); i++){
-            j = _include[i];
-            if(_chr[j] == chr && abs(_bp[j]-bp) <= wind_size) snplist.push_back(_snp_name[j]);
-        }
-    }
+    vector<string> snplist = SnpFilter::namesInRegion(_include, _chr, _bp, _snp_name, _chr[iter->second], _bp[iter->second], wind_size);
     if(snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
     update_id_map_kp(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs are extracted." << endl;
@@ -887,12 +877,7 @@ void gcta::extract_region_snp(string snpname, int wind_size)
 void gcta::extract_region_bp(int chr, int bp, int wind_size)
 {
     LOGGER << "Extracting SNPs " << wind_size/1000 << "kb away from the position [chr=" << chr <<"; bp="<< bp << "] in either direction ..." << endl;
-    int i = 0, j = 0;
-    vector<string> snplist;
-    for(i = 0; i < _include.size(); i++){
-        j = _include[i];
-        if(_chr[j] == chr && abs(_bp[j]-bp) <= wind_size) snplist.push_back(_snp_name[j]);
-    }
+    vector<string> snplist = SnpFilter::namesInRegion(_include, _chr, _bp, _snp_name, chr, bp, wind_size);
     if(snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
     update_id_map_kp(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs are extracted." << endl;
@@ -910,19 +895,9 @@ void gcta::exclude_snp(string snplistfile)
 void gcta::exclude_region_snp(string snpname, int wind_size)
 {
     LOGGER << "Excluding SNPs " << wind_size/1000 << "kb away from the SNP [" << snpname << "] in either direction ..." << endl;
-    map<string, int>::iterator iter;
-    iter = _snp_name_map.find(snpname);
-    int i = 0, j = 0;
-    vector<string> snplist;
+    map<string, int>::iterator iter = _snp_name_map.find(snpname);
     if(iter==_snp_name_map.end()) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
-    else{
-        int bp = _bp[iter->second];
-        int chr = _chr[iter->second];
-        for(i = 0; i < _include.size(); i++){
-            j = _include[i];
-            if(_chr[j] == chr && abs(_bp[j]-bp) <= wind_size) snplist.push_back(_snp_name[j]);
-        }
-    }
+    vector<string> snplist = SnpFilter::namesInRegion(_include, _chr, _bp, _snp_name, _chr[iter->second], _bp[iter->second], wind_size);
     if(snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
     update_id_map_rm(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs have been excluded." << endl;
@@ -931,12 +906,7 @@ void gcta::exclude_region_snp(string snpname, int wind_size)
 void gcta::exclude_region_bp(int chr, int bp, int wind_size)
 {
     LOGGER << "Excluding SNPs " << wind_size/1000 << "kb away from the position [chr=" << chr <<"; bp="<< bp << "] in either direction ..." << endl;
-    int i = 0, j = 0;
-    vector<string> snplist;
-    for(i = 0; i < _include.size(); i++){
-        j = _include[i];
-        if(_chr[j] == chr && abs(_bp[j]-bp) <= wind_size) snplist.push_back(_snp_name[j]);
-    }
+    vector<string> snplist = SnpFilter::namesInRegion(_include, _chr, _bp, _snp_name, chr, bp, wind_size);
     if(snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
     update_id_map_rm(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs are excluded." << endl;
@@ -954,17 +924,9 @@ void gcta::exclude_single_snp(string snpname)
 
 void gcta::extract_chr(int chr_start, int chr_end)
 {
-    map<string, int> id_map_buf(_snp_name_map);
-    map<string, int>::iterator iter, end = id_map_buf.end();
-    _snp_name_map.clear();
-    _include.clear();
-    for (iter = id_map_buf.begin(); iter != end; iter++) {
-        if (_chr[iter->second] >= chr_start && _chr[iter->second] <= chr_end) {
-            _snp_name_map.insert(*iter);
-            _include.push_back(iter->second);
-        }
-    }
-    stable_sort(_include.begin(), _include.end());
+    SnpFilter::Result result = SnpFilter::filterChrRange(_snp_name_map, _chr, chr_start, chr_end);
+    _snp_name_map = std::move(result.snpNameMap);
+    _include = std::move(result.include);
     if (chr_start != chr_end) LOGGER << _include.size() << " SNPs from chromosome " << chr_start << " to chromosome " << chr_end << " are included in the analysis." << endl;
     else LOGGER << _include.size() << " SNPs on chromosome " << chr_start << " are included in the analysis." << endl;
 }
