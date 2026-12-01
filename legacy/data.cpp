@@ -18,6 +18,7 @@
 
 #include "data/GenotypeMatrix.h"
 #include "data/GenotypeVector.h"
+#include "data/MultiFileMerge.h"
 #include "data/SnpFilter.h"
 #include "data/SnpSet.h"
 #include "data/io/AnnotationFile.h"
@@ -294,15 +295,7 @@ vector<string>  gcta::read_bfile_list(string bfile_list)
     ifstream bin_list(bfile_list.c_str());
     if (!bin_list)
         LOGGER.e(0, "cannot open the file [" + bfile_list + "] to read.");
-    
-    string strbuf = "";
-    vector<string> multi_bfiles;
-    
-    while(std::getline(bin_list, strbuf))
-    {
-        if(strbuf != "")
-            multi_bfiles.push_back(strbuf);
-    }
+    vector<string> multi_bfiles = IdList::readFilePrefixes(bin_list);
     bin_list.close();
 
     LOGGER.i(0, "There are " + to_string(multi_bfiles.size()) + " PLINK genotype files specified in [" + bfile_list + "].");
@@ -356,82 +349,28 @@ void gcta::read_multi_famfiles(vector<string> multi_bfiles)
 }
 
 void gcta::update_keep(vector<string> fid_buf, vector<string> pid_buf, vector<string> fa_id_buf, vector<string> mo_id_buf, vector<int> sex_buf, vector<double> pheno_buf, string famfile) {
-    int i = 0, indx = 0, nindi_buf = fid_buf.size();
-    string indi_str = "", strbuf = "";
-    std::set<int> dup_ids;
-
-    // Initial sample size
-    if(_fid.size() == 0) {
-        // Empty vector
-        // Initialize variables
-        _fid = fid_buf;
-        _pid = pid_buf;
-        _fa_id = fa_id_buf;
-        _mo_id = mo_id_buf;
-        _sex = sex_buf;
-        _pheno = pheno_buf;
-        // Initialize the id map per chr
-        int size=0;
-        _keep.clear(); _id_map.clear();
-        for(i = 0; i < nindi_buf; i++) {
-            _keep.push_back(i);
-            // id map
-            _id_map.insert(pair<string,int>(_fid[i] + ":" + _pid[i], i));
-            if (size == _id_map.size()) LOGGER.e(0, "duplicated individual IDs found: " + _fid[i] + " " + _pid[i] + ".");
-            size = _id_map.size();
-        }
-    } else {
-        // Add new individuals
-        for(i=0; i<nindi_buf; i++) {
-            // Search conflicted information of individuals 
-            indi_str = fid_buf[i] + ":" + pid_buf[i];
-            map<string,int>::iterator iter = _id_map.find(indi_str);
-
-            if(iter!=_id_map.end()) {
-                // already existed
-                indx = iter->second;
-                if(fa_id_buf[i] != _fa_id[indx]) LOGGER.e(0, "inconsistent paternal IDs found, " + fid_buf[i] + " " + pid_buf[i] + ", from [" + famfile + "].");
-                if(mo_id_buf[i] != _mo_id[indx]) LOGGER.e(0, "inconsistent maternal IDs found, " + fid_buf[i] + " " + pid_buf[i] + ", from [" + famfile + "].");
-                if(sex_buf[i] != _sex[indx]) LOGGER.e(0, "inconsistent gender found, " + fid_buf[i] + " " + pid_buf[i] + ", from [" + famfile + "].");
-                if(pheno_buf[i] != _pheno[indx]) LOGGER.e(0, "inconsistent phenotype found, " + fid_buf[i] + " " + pid_buf[i] + ", from [" + famfile + "].");
-                if(i!=indx) LOGGER.e(0, "inconsistent order of individuals found from [" + famfile + "]. Please make sure that the order of individuals is the same across the fam files.");
-            } else {
-                // not existed
-                LOGGER.e(0, "unexpected individual ID found, " + fid_buf[i] + " " + pid_buf[i] + ", from [" + famfile + "].");
-            }   
-        }
-    }
-}
-
-// Read .bim files
-string duplicated_snp_name(string tsnp_name, int tchr, int tbp, string ta1, string ta2) {
-    string strbuf = tsnp_name;
-    stringstream ss;
-    ss << "chr" << tchr+1 << ":" << tbp << ":" << ta1 << ta2;
-    tsnp_name = ss.str();
-    LOGGER.w(0, "Duplicated SNP ID " + strbuf + " has been changed to " + tsnp_name + ".");
-    return(tsnp_name);
+    MultiFileMerge::FamRecords records{fid_buf, pid_buf, fa_id_buf, mo_id_buf, sex_buf, pheno_buf};
+    MultiFileMerge::FamRecords merged{_fid, _pid, _fa_id, _mo_id, _sex, _pheno};
+    MultiFileMerge::updateKeep(records, famfile, merged, _id_map, _keep);
+    _fid = std::move(merged.fid);
+    _pid = std::move(merged.pid);
+    _fa_id = std::move(merged.faId);
+    _mo_id = std::move(merged.moId);
+    _sex = std::move(merged.sex);
+    _pheno = std::move(merged.pheno);
 }
 
 void gcta::update_include(vector<int> chr_buf, vector<string> snpid_buf, vector<double> gd_buf, vector<int> bp_buf, vector<string> a1_buf, vector<string> a2_buf, int file_indx) {
-    int i = 0, nsnp_buf = chr_buf.size();
-
-    for(i=0; i<nsnp_buf; i++) {
-        // Duplicated SNPs
-        if(_snp_name_per_chr.find(snpid_buf[i]) != _snp_name_per_chr.end()) {
-            snpid_buf[i] = duplicated_snp_name(snpid_buf[i], chr_buf[i], bp_buf[i], a1_buf[i], a2_buf[i]);
-        }
-        // SNP name map per chr
-        _snp_name_per_chr.insert(pair<string,string>(snpid_buf[i], to_string(file_indx)+":"+to_string(i)));
-    }
-
-    // Add the new SNP
-    _chr.insert(_chr.end(), chr_buf.begin(), chr_buf.end());
-    _snp_name.insert(_snp_name.end(), snpid_buf.begin(), snpid_buf.end());
-    _genet_dst.insert(_genet_dst.end(), gd_buf.begin(), gd_buf.end());
-    _bp.insert(_bp.end(), bp_buf.begin(), bp_buf.end());
-    _allele1.insert(_allele1.end(), a1_buf.begin(), a1_buf.end());
-    _allele2.insert(_allele2.end(), a2_buf.begin(), a2_buf.end());
+    MultiFileMerge::BimRecords records{chr_buf, snpid_buf, gd_buf, bp_buf, a1_buf, a2_buf};
+    MultiFileMerge::BimRecords merged{_chr, _snp_name, _genet_dst, _bp, _allele1, _allele2};
+    MultiFileMerge::updateInclude(records, file_indx, _snp_name_per_chr, merged);
+    _chr = std::move(merged.chr);
+    _snp_name = std::move(merged.snpId);
+    _genet_dst = std::move(merged.genetDst);
+    _bp = std::move(merged.bp);
+    _allele1 = std::move(merged.allele1);
+    _allele2 = std::move(merged.allele2);
+    snpid_buf = std::move(records.snpId);
 }
 
 void read_single_bimfile(string bimfile, vector<int> &chr, vector<string> &snp_name, vector<double> &genet_dst, vector<int> &bp, vector<string> &allele1, vector<string> &allele2, bool msg_flag) {

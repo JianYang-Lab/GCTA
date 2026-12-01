@@ -15,4 +15,13 @@ namespace IdList {
         }
         return ids;
     }
+
+    std::vector<std::string> readFilePrefixes(std::istream &input) {
+        std::vector<std::string> prefixes;
+        std::string line;
+        while (std::getline(input, line)) {
+            if (!line.empty()) prefixes.push_back(line);
+        }
+        return prefixes;
+    }
 }

@@ -51,6 +51,21 @@ bool testDuplicates() {
     return checkIds("F1 I1\nF1 I1\n", {"F1:I1", "F1:I1"}, "duplicate pairs");
 }
 
+bool checkPrefixes(const std::string &contents,
+                   const std::vector<std::string> &expected,
+                   const std::string &label) {
+    std::istringstream input(contents);
+    return check(IdList::readFilePrefixes(input) == expected, label + " differ");
+}
+
+bool testPrefixes() {
+    return checkPrefixes("part0\npart1\n", {"part0", "part1"}, "file prefixes") &&
+        checkPrefixes("part0\n\npart1\n", {"part0", "part1"}, "blank lines skipped") &&
+        checkPrefixes("", {}, "empty input") &&
+        checkPrefixes("part0", {"part0"}, "unterminated line") &&
+        checkPrefixes("  \n", {"  "}, "whitespace-only line kept");
+}
+
 }
 
 int main() {
@@ -60,6 +75,7 @@ int main() {
     ok = testLoneToken() && ok;
     ok = testEmpty() && ok;
     ok = testDuplicates() && ok;
+    ok = testPrefixes() && ok;
     if(!ok) return 1;
     std::cout << "id_list tests passed" << std::endl;
     return 0;
