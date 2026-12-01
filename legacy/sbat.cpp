@@ -31,7 +31,8 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
     vector<string> snp_name;
     vector<int> snp_chr, snp_bp;
     vector<double> snp_pval;
-    init_massoc(sAssoc_file, GC, GC_val);
+    GenotypeData::SummaryStatistics summary;
+    init_summary_statistics(sAssoc_file, GC, GC_val, _diff_freq, false, summary);
     int snp_num = _include.size();
     // re-calculate chi-square 
     vector<double> snp_chisq(snp_num);
@@ -43,8 +44,8 @@ void gcta::sbat_gene(string sAssoc_file, string gAnno_file, int wind, double sba
         snp_name[i] = _snp_name[_include[i]];
         snp_chr[i]  = _chr[_include[i]];
         snp_bp[i] =  _bp[_include[i]];
-        snp_pval[i] = _pval[i];
-        snp_chisq[i] = StatFunc::qchisq(_pval[i], 1);
+        snp_pval[i] = summary.pvalue[i];
+        snp_chisq[i] = StatFunc::qchisq(summary.pvalue[i], 1);
     }
     
     // read gene list
@@ -179,7 +180,8 @@ void gcta::sbat(string sAssoc_file, string snpset_file, double sbat_ld_cutoff, b
     vector<string> snp_name;
     vector<int> snp_chr, snp_bp;
     vector<double> snp_pval;
-    init_massoc(sAssoc_file, GC, GC_val);
+    GenotypeData::SummaryStatistics summary;
+    init_summary_statistics(sAssoc_file, GC, GC_val, _diff_freq, false, summary);
     int snp_num = _include.size();
     // re-calculate chi-square 
     vector<double> snp_chisq(snp_num);
@@ -191,8 +193,8 @@ void gcta::sbat(string sAssoc_file, string snpset_file, double sbat_ld_cutoff, b
         snp_name[i] = _snp_name[_include[i]];
         snp_chr[i]  = _chr[_include[i]];
         snp_bp[i] =  _bp[_include[i]];
-        snp_pval[i] = _pval[i];
-        snp_chisq[i] = StatFunc::qchisq(_pval[i], 1);
+        snp_pval[i] = summary.pvalue[i];
+        snp_chisq[i] = StatFunc::qchisq(summary.pvalue[i], 1);
     }
     // run gene-based test
     if (_mu.empty()) calcu_mu();
@@ -281,7 +283,8 @@ void gcta::sbat_seg(string sAssoc_file, int seg_size, double sbat_ld_cutoff, boo
     vector<string> snp_name;
     vector<int> snp_chr, snp_bp;
     vector<double> snp_pval;
-    init_massoc(sAssoc_file, GC, GC_val);
+    GenotypeData::SummaryStatistics summary;
+    init_summary_statistics(sAssoc_file, GC, GC_val, _diff_freq, false, summary);
     int snp_num = _include.size();
     // re-calculate chi-square 
     vector<double> snp_chisq(snp_num);
@@ -293,8 +296,8 @@ void gcta::sbat_seg(string sAssoc_file, int seg_size, double sbat_ld_cutoff, boo
         snp_name[i] = _snp_name[_include[i]];
         snp_chr[i]  = _chr[_include[i]];
         snp_bp[i] =  _bp[_include[i]];
-        snp_pval[i] = _pval[i];
-        snp_chisq[i] = StatFunc::qchisq(_pval[i], 1);
+        snp_pval[i] = summary.pvalue[i];
+        snp_chisq[i] = StatFunc::qchisq(summary.pvalue[i], 1);
     }
 
     // run gene-based test

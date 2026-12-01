@@ -58,18 +58,19 @@ void gcta::mbat_gene(string mbat_sAssoc_file, string mbat_gAnno_file, int mbat_w
     // By default, the genomic inflation factor will be calculated from the summary-level statistics 
     // of all the SNPs unless you specify a value, e.g. --cojo-gc 1.05.
     cout << " StatFunc::pchisq(1e100, 1):" << to_string( StatFunc::pchisq(1e100, 1)) << " "<< StatFunc::pchisq(1e100, 1) << endl;
-    init_massoc(mbat_sAssoc_file, GC, GC_val);
+    GenotypeData::SummaryStatistics summary;
+    init_summary_statistics(mbat_sAssoc_file, GC, GC_val, _diff_freq, false, summary);
     int snp_num = _include.size();
     // re-calculate chi-square 
     vector<double> snp_chisq(snp_num);
-    for (i = 0; i < snp_num; i++) snp_chisq[i] = StatFunc::qchisq(_pval[i], 1);
+    for (i = 0; i < snp_num; i++) snp_chisq[i] = StatFunc::qchisq(summary.pvalue[i], 1);
     vector<string> snpNames(snp_num);
     vector<double> pvalues(snp_num), beta(snp_num), betaSe(snp_num);
     for (i = 0; i < snp_num; i++) {
         snpNames[i] = _snp_name[_include[i]];
-        pvalues[i] = _pval[i];
-        beta[i] = _beta[i];
-        betaSe[i] = _beta_se[i];
+        pvalues[i] = summary.pvalue[i];
+        beta[i] = summary.beta[i];
+        betaSe[i] = summary.betaSe[i];
     }
 
     //Step 1.2  Read gene file
@@ -288,7 +289,8 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
     vector<double> snp_pval;
     vector<double> beta;
     vector<double> beta_se;
-    init_massoc(mbat_sAssoc_file, GC, GC_val);
+    GenotypeData::SummaryStatistics summary;
+    init_summary_statistics(mbat_sAssoc_file, GC, GC_val, _diff_freq, false, summary);
     int snp_num = _include.size();
     // re-calculate chi-square 
     vector<double> snp_chisq(snp_num);
@@ -302,10 +304,10 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
         snp_name[i] = _snp_name[_include[i]];
         snp_chr[i]  = _chr[_include[i]];
         snp_bp[i] =  _bp[_include[i]];
-        snp_pval[i] = _pval[i];
-        beta[i]  = _beta[i];
-        beta_se[i] = _beta_se[i];
-        snp_chisq[i] = StatFunc::qchisq(_pval[i], 1);
+        snp_pval[i] = summary.pvalue[i];
+        beta[i]  = summary.beta[i];
+        beta_se[i] = summary.betaSe[i];
+        snp_chisq[i] = StatFunc::qchisq(summary.pvalue[i], 1);
     }
     /////////////////////////////////////////
     // Step 2. Map snp to gene cis-region.

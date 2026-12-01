@@ -15,14 +15,12 @@
 gcta::gcta(int autosome_num, double rm_ld_cutoff, string out)
     : GenotypeData(autosome_num, rm_ld_cutoff, out)
 {
-    _jma_actual_geno = false;
-    _jma_wind_size = 1e7;
-    _jma_p_cutoff = 5e-8;
-    _jma_collinear = 0.9;
-    _jma_Vp = 1;
-    _GC_val = 1;
 }
 
 gcta::~gcta() {
 
+}
+
+void gcta::set_diff_freq(double freq_diff){
+    _diff_freq = freq_diff;
 }

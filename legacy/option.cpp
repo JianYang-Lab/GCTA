@@ -20,6 +20,7 @@
 #include <utility>
 
 #include "analysis/BivariateREMLWorkflow.h"
+#include "analysis/COJOWorkflow.h"
 #include "analysis/GRMAlignment.h"
 #include "analysis/GRMConstructionWorkflow.h"
 #include "analysis/GRMConversion.h"
@@ -1211,6 +1212,21 @@ void option(int option_num, char* option_str[])
         SNPBLUPWorkflow workflow(std::move(*pter_gcta), options);
         workflow.run();
     };
+    auto cojoOptions = [&]() {
+        COJOWorkflow::Options options;
+        options.summaryFile = massoc_file;
+        options.windowSize = massoc_wind;
+        options.collinearity = massoc_collinear;
+        options.genomicControl = massoc_gc_flag;
+        options.genomicControlValue = massoc_gc_val;
+        options.actualGenotypes = massoc_actual_geno_flag;
+        options.frequencyThreshold = freq_thresh;
+        return options;
+    };
+    auto runCojo = [&](COJOWorkflow::Options options) {
+        COJOWorkflow workflow(std::move(*pter_gcta), std::move(options));
+        workflow.run();
+    };
     auto simulationOptions = [&]() {
         GWASSimulationWorkflow::Options options;
         options.replicates = simu_rep;
@@ -1319,9 +1335,29 @@ void option(int option_num, char* option_str[])
         else if (blup_snp_flag) runSnpBlup(SNPBLUPWorkflow::Operation::HardCalls);
         else if (mlma_flag) runMlma();
         else if (mlma_loco_flag) runMlmaLoco();
-        else if (massoc_slct_flag | massoc_joint_flag) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_slct(massoc_file, massoc_wind, massoc_p, massoc_collinear, massoc_top_SNPs, massoc_joint_flag, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag, massoc_mld_slct_alg);}
-        else if (!massoc_cond_snplist.empty()) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_cond(massoc_file, massoc_cond_snplist, massoc_wind, massoc_collinear, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag);}
-        else if (massoc_sblup_flag) pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);
+        else if (massoc_slct_flag | massoc_joint_flag) {
+            COJOWorkflow::Options options = cojoOptions();
+            options.operation = COJOWorkflow::Operation::Select;
+            options.pCutoff = massoc_p;
+            options.topSnps = massoc_top_SNPs;
+            options.jointOnly = massoc_joint_flag;
+            options.selectionAlgorithm = massoc_mld_slct_alg;
+            options.conditionalOutputThreshold = massoc_out_pC_thresh;
+            runCojo(options);
+        }
+        else if (!massoc_cond_snplist.empty()) {
+            COJOWorkflow::Options options = cojoOptions();
+            options.operation = COJOWorkflow::Operation::Conditional;
+            options.givenSnplistFile = massoc_cond_snplist;
+            options.conditionalOutputThreshold = massoc_out_pC_thresh;
+            runCojo(options);
+        }
+        else if (massoc_sblup_flag) {
+            COJOWorkflow::Options options = cojoOptions();
+            options.operation = COJOWorkflow::Operation::Sblup;
+            options.sblupLambda = massoc_sblup_fac;
+            runCojo(options);
+        }
 
         else if (simu_qt_flag || simu_cc) runSimulation();
         else if (make_bed_flag) pter_gcta->save_plink();
@@ -1369,7 +1405,12 @@ void option(int option_num, char* option_str[])
         }
         else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
         else if (blup_snp_flag) runSnpBlup(SNPBLUPWorkflow::Operation::Dosage);
-        else if (massoc_sblup_flag) {pter_gcta->set_diff_freq(freq_thresh);pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);}
+        else if (massoc_sblup_flag) {
+            COJOWorkflow::Options options = cojoOptions();
+            options.operation = COJOWorkflow::Operation::Sblup;
+            options.sblupLambda = massoc_sblup_fac;
+            runCojo(options);
+        }
         else if (simu_qt_flag || simu_cc) runSimulation();
         else if (make_bed_flag) pter_gcta->save_plink();
         else if (fst_flag) runPopulation(PopulationWorkflow::Operation::Fst);

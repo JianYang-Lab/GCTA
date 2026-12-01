@@ -24,7 +24,6 @@
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 #include "infra/Matrix.hpp"
-#include "infra/SparseComponents.h"
 #include "infra/io/zfstream.h"
 
 #include "StatFunc.h"
@@ -52,10 +51,6 @@ public:
     virtual ~gcta();
 
     void set_diff_freq(double freq_diff);
-    void run_massoc_slct(string metafile, int wind_size, double p_cutoff, double collinear, int64_t top_SNPs, bool joint_only, bool GC, double GC_val, bool actual_geno, int mld_slct_alg);
-    void run_massoc_cond(string metafile, string snplistfile, int wind_size, double collinear, bool GC, double GC_val, bool actual_geno);
-    void run_massoc_sblup(string metafile, int wind_size, double lambda);
-    void set_massoc_pC_thresh(double thresh);
 
     // mkl
     //void make_grm_wt_mkl(string i_ld_file, int wind_m, double wt_ld_cut, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd=0, int wt_mtd=0, bool mlmassoc=false, bool impData_flag=false, int ttl_snp_num=-1);
@@ -79,25 +74,6 @@ public:
 
 private:
     // reml
-    // Joint analysis of GWAS MA results
-    void read_metafile(string metafile, bool GC, double GC_val);
-    void init_massoc(string metafile, bool GC, double GC_val);
-    void read_fixed_snp(string snplistfile, string msg, vector<int> &pgiven, vector<int> &remain);
-    void eigenVector2Vector(eigenVector &x, vector<double> &y);
-    //double crossprod(int indx1, int indx2);
-    void stepwise_slct(vector<int> &slct, vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC, int mld_slct_alg, uint64_t top_SNPs);
-    bool slct_entry(vector<int> &slct, vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC);
-    void slct_stay(vector<int> &slct, eigenVector &bJ, eigenVector &bJ_se, eigenVector &pJ);
-    void massoc_cond(const vector<int> &slct, const vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC);
-    void massoc_joint(const vector<int> &indx, eigenVector &bJ, eigenVector &bJ_se, eigenVector &pJ);
-    bool init_B(const vector<int> &indx);
-    void init_Z(const vector<int> &indx);
-    bool insert_B_and_Z(const vector<int> &indx, int insert_indx);
-    void erase_B_and_Z(const vector<int> &indx, int erase_indx);
-    void LD_rval(const vector<int> &indx, eigenMatrix &rval);
-    bool massoc_sblup(double lambda, eigenVector &bJ);
-    void massoc_slct_output(bool joint_only, vector<int> &slct, eigenVector &bJ, eigenVector &bJ_se, eigenVector &pJ, eigenMatrix &rval);
-    void massoc_cond_output(vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC);
 
     // read raw genotype data (Illumina)
 
@@ -132,35 +108,7 @@ private:
     void adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
 
 private:
-    // joint analysis of META
-    bool _jma_actual_geno;
-    int _jma_wind_size;
-    double _jma_p_cutoff;
-    double _jma_collinear;
-    double _jma_Vp;
-    double _jma_Ve;
-    double _GC_val;
-    int _jma_snpnum_backward;
-    int _jma_snpnum_collienar;
-    eigenVector _freq;
-    eigenVector _beta;
-    eigenVector _beta_se;
-    eigenVector _chisq;
-    eigenVector _pval;
-    eigenVector _N_o;
-    eigenVector _Nd;
-    eigenVector _MSX;
-    eigenVector _MSX_B;
-    eigenSparseMat _B_N;
-    eigenSparseMat _B;
-    eigenSparseMat _B_N_i;
-    eigenSparseMat _B_i;
-    eigenVector _D_N;
-    eigenSparseMat _Z_N;
-    eigenSparseMat _Z;
-    double g_massoc_out_thresh = -1.0;
     double _diff_freq = 0.2;
-    
 
     vector<vector<bool>> _snp_val_flag;
     vector<string> _meta_snp_name;

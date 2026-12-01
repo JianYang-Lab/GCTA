@@ -69,6 +69,24 @@ public:
     void make_grm_mkl(bool inbred);
 
 protected:
+    // GWAS summary statistics matched to the retained markers, in include order.
+    struct SummaryStatistics {
+        eigenVector frequency;   // summary allele frequency (legacy _freq)
+        eigenVector beta;        // marginal effect (_beta)
+        eigenVector betaSe;      // (_beta_se)
+        eigenVector chisq;       // (_chisq)
+        eigenVector pvalue;      // (_pval)
+        eigenVector originalN;   // reported sample size (_N_o)
+        eigenVector Nd;          // derived per-SNP sample size (_Nd)
+        eigenVector MSX;         // SNP genotype variance (_MSX)
+        eigenVector MSXB;        // genotype variance from the reference sample (_MSX_B)
+        double Vp = 0.0;         // phenotypic variance (_jma_Vp)
+        double Ve = 0.0;         // residual variance (_jma_Ve)
+        double GC = -1.0;        // genomic inflation factor (_GC_val)
+    };
+    void read_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, SummaryStatistics &statistics);
+    void init_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics &statistics);
+
     void init_keep();
     void init_include();
     void get_rsnp(vector<int> &rsnp);
