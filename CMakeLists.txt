@@ -201,7 +201,7 @@ target_link_libraries(grmworkflow annotationfile densegrm grmmanipulation grmmer
 target_link_libraries(linearregression distributions logger Eigen3::Eigen)
 target_link_libraries(mlma distributions logger Eigen3::Eigen)
 target_link_libraries(mlmaloco mlma)
-target_link_libraries(mlmaworkflow genotypedata genotypegrm genotypemkl mlma remlanalysis remlcomponentnames remldesign remlinput remlsamplelayout withinfamilyreml logger)
+target_link_libraries(mlmaworkflow genotypedata genotypegrm genotypemkl mlma mlmaloco remlanalysis remlcomponentnames remldesign remlinput remlsamplelayout withinfamilyreml logger)
 target_link_libraries(mlmagenotype logger)
 target_link_libraries(mlmagrm logger)
 target_link_libraries(mbat sbat distributions logger Eigen3::Eigen)

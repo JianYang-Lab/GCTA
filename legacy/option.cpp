@@ -90,7 +90,7 @@ void option(int option_num, char* option_str[])
     string hapmap_genet_dst_file = "";
 
     // REML analysis
-    bool prevalence_flag = false, reml_force_inv_fac_flag = false, reml_force_converge_flag = false, reml_no_converge_flag = false, reml_fixed_var_flag = false;
+    bool prevalence_flag = false, reml_force_converge_flag = false, reml_no_converge_flag = false, reml_fixed_var_flag = false;
     int mphen = 1, mphen2 = 2, reml_mtd = 0, MaxIter = 100;
     bool reml_allow_constrain_run = false;
     double prevalence = -2.0, prevalence2 = -2.0;
@@ -692,7 +692,6 @@ void option(int option_num, char* option_str[])
             LOGGER << "--reml-maxit " << MaxIter << endl;
             if (MaxIter < 1 || MaxIter > 10000) LOGGER.e(0, "\n --reml-maxit should be within the range from 1 to 10000.\n");
         } else if (strcmp(argv[i], "--reml-bendV") == 0) {
-            reml_force_inv_fac_flag = true;
             LOGGER << "--reml-bendV " << endl;
         } else if (strcmp(argv[i], "--reml-force-converge") == 0) {
             reml_force_converge_flag = true;
@@ -1137,18 +1136,9 @@ void option(int option_num, char* option_str[])
     }
     gcta *pter_gcta = new gcta(autosome_num, rm_high_ld_cutoff, out); //, *pter_gcta2=new gcta(autosome_num, rm_high_ld_cutoff, out);
     if(ldscore_adj_flag) pter_gcta->set_ldscore_adj_flag(ldscore_adj_flag);
-    if(reml_force_inv_fac_flag) pter_gcta->set_reml_force_inv();
-    if(reml_force_converge_flag) pter_gcta->set_reml_force_converge();
-    if(reml_no_converge_flag) pter_gcta->set_reml_no_converge();
-    if(reml_fixed_var_flag) pter_gcta->set_reml_fixed_var();
-    if(reml_allow_constrain_run) pter_gcta->set_reml_allow_constrain_run();
-    if(reml_mtd != 0) pter_gcta->set_reml_mtd(reml_mtd);
-    if(reml_inv_method != 0) pter_gcta->set_reml_inv_method(reml_inv_method);
-    pter_gcta->set_reml_diagV_adj(reml_diagV_adj);
-    pter_gcta->set_reml_diag_mul(reml_diag_mul);
     pter_gcta->set_diff_freq(freq_thresh); 
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
-    auto runMlma = [&]() {
+    auto mlmaOptions = [&]() {
         MLMAWorkflow::Options options;
         options.grmFile = grm_file;
         options.multiGrm = m_grm_flag;
@@ -1173,8 +1163,15 @@ void option(int option_num, char* option_str[])
         options.forceConverge = reml_force_converge_flag;
         options.noConverge = reml_no_converge_flag;
         options.allowConstrainedRun = reml_allow_constrain_run;
-        MLMAWorkflow workflow(std::move(*pter_gcta), std::move(options));
+        return options;
+    };
+    auto runMlma = [&]() {
+        MLMAWorkflow workflow(std::move(*pter_gcta), mlmaOptions());
         workflow.run();
+    };
+    auto runMlmaLoco = [&]() {
+        MLMAWorkflow workflow(std::move(*pter_gcta), mlmaOptions());
+        workflow.runLoco();
     };
     if (bfile_flag) {
         if (bfile2_flag) {
@@ -1230,7 +1227,7 @@ void option(int option_num, char* option_str[])
         else if (ld_max_rsq_flag) pter_gcta ->calcu_max_ld_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
         else if (blup_snp_flag) pter_gcta->blup_snp_geno();
         else if (mlma_flag) runMlma();
-        else if (mlma_loco_flag) pter_gcta->mlma_loco(phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, make_grm_inbred_flag, mlma_no_adj_covar);
+        else if (mlma_loco_flag) runMlmaLoco();
         else if (massoc_slct_flag | massoc_joint_flag) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_slct(massoc_file, massoc_wind, massoc_p, massoc_collinear, massoc_top_SNPs, massoc_joint_flag, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag, massoc_mld_slct_alg);}
         else if (!massoc_cond_snplist.empty()) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_cond(massoc_file, massoc_cond_snplist, massoc_wind, massoc_collinear, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag);}
         else if (massoc_sblup_flag) pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);
@@ -1286,7 +1283,7 @@ void option(int option_num, char* option_str[])
         else if (make_bed_flag) pter_gcta->save_plink();
         else if (fst_flag) pter_gcta->Fst(subpopu_file);
         else if (mlma_flag) runMlma();
-        else if (mlma_loco_flag) pter_gcta->mlma_loco(phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, make_grm_inbred_flag, mlma_no_adj_covar);
+        else if (mlma_loco_flag) runMlmaLoco();
     } else if (HE_reg_flag) {
         HEAnalysis::Options options;
         options.grmFile = grm_file;

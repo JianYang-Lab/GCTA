@@ -58,15 +58,6 @@ public:
 
     void blup_snp_geno();
     void blup_snp_dosage();
-    void set_reml_force_inv();
-    void set_reml_force_converge();
-    void set_reml_no_converge();
-    void set_reml_fixed_var();
-    void set_reml_mtd(int reml_mtd);
-    void set_reml_allow_constrain_run();
-    void set_reml_diag_mul(double value);
-    void set_reml_diagV_adj(int method);
-    void set_reml_inv_method(int method);
 
     // LD
     void read_LD_target_SNPs(string snplistfile);
@@ -94,9 +85,6 @@ public:
     void LD_pruning_mkl(double rsq_cutoff, int wind_size);
     //void make_grm_wt_mkl(string i_ld_file, int wind_m, double wt_ld_cut, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd=0, int wt_mtd=0, bool mlmassoc=false, bool impData_flag=false, int ttl_snp_num=-1);
 
-    // mlma
-    void mlma_loco(string phen_file, string qcovar_file, string covar_file, int mphen, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, bool no_constrain, bool inbred, bool no_adj_covar);
-
     // gene based association test
     void sbat_gene(string sAssoc_file, string gAnno_file, int sbat_wind, double sbat_ld_cutoff, bool sbat_write_snpset, bool GC, double GC_val);
     void sbat(string sAssoc_file, string snpset_file, double sbat_ld_cutoff, bool sbat_write_snpset,bool GC, double GC_val);
@@ -118,12 +106,8 @@ private:
     void std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
 
     // reml
-    void read_phen(string phen_file, vector<string> &phen_ID, vector< vector<string> > &phen_buf, int mphen, int mphen2 = 0);
     int read_fac(ifstream &ifstrm, vector<string> &ID, vector< vector<string> > &fac);
-    int read_covar(string covar_file, vector<string> &covar_ID, vector< vector<string> > &covar, bool qcovar_flag);
-    void construct_X(int n, map<string, int> &uni_id_map, bool qcovar_flag, int qcovar_num, vector<string> &qcovar_ID, vector< vector<string> > &qcovar, bool covar_flag, int covar_num, vector<string> &covar_ID, vector< vector<string> > &covar, vector<eigenMatrix> &E_float, eigenMatrix &qE_float);
     void coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string errmsg1, string errmsg2);
-    void reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vector<double> &reml_priors, vector<double> &reml_priors_var, double prevalence, double prevalence2, bool no_constrain, bool no_lrt, bool mlmassoc = false);
     void output_blup_snp(eigenMatrix &b_SNP);
 
     // LD
@@ -151,10 +135,6 @@ private:
     void massoc_cond_output(vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC);
 
     // read raw genotype data (Illumina)
-
-    // mlma
-    void mlma_calcu_stat(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval);
-    void mlma_calcu_stat_covar(float *y, float *geno_mkl, unsigned long n, unsigned long m, eigenVector &beta, eigenVector &se, eigenVector &pval);
 
     // population
     void read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name);
@@ -190,51 +170,8 @@ private:
     void adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
 
 private:
-    // reml
+    // shared sample count used by PC loading
     int _n;
-    int _X_c;
-    vector<int> _r_indx;
-    vector<int> _r_indx_drop;
-    int _reml_max_iter;
-    int _reml_mtd;
-    int _reml_inv_mtd;
-    double _reml_diag_mul;
-    int _reml_diagV_adj;
-    bool _cv_blup;
-    eigenMatrix _X;
-    vector<eigenMatrix> _A;
-    eigenVector _y;
-    eigenMatrix _Vi;
-    eigenMatrix _P;
-    eigenVector _b;
-    vector<string> _var_name;
-    vector<double> _varcmp;
-    vector<string> _hsq_name;
-    double _y_Ssq;
-    double _ncase;
-    bool _flag_CC;
-    bool _flag_CC2;
-    bool _reml_diag_one;
-    bool _reml_have_bend_A;
-    int _V_inv_mtd;
-    bool _reml_force_inv;
-    bool _reml_AI_not_invertible;
-    bool _reml_force_converge;
-    bool _reml_no_converge;
-    bool _reml_fixed_var;
-    bool _reml_allow_constrain_run = false;
-
-    // bivariate reml
-    bool _bivar_reml;
-    bool _ignore_Ce;
-    bool _bivar_no_constrain;
-    double _y2_Ssq;
-    double _ncase2;
-    vector< vector<int> > _bivar_pos;
-    vector< vector<int> > _bivar_pos_prev;
-    eigenSparseMatVector _Asp;
-    eigenSparseMatVector _Asp_prev;
-    vector<double> _fixed_rg_val;
 
     // LD
     vector<string> _ld_target_snp;

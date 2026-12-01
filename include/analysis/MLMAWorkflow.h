@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-// Terminal driver for the ordinary (non-LOCO) MLM association analysis. It
-// takes over the genotype data base slice so the genotype, marker and GRM
-// readers operate on the same state the legacy gcta::mlma used.
+// Terminal driver for the ordinary and leave-one-chromosome-out MLM
+// association analyses. It takes over the genotype data base slice so the
+// genotype, marker and GRM readers operate on the same legacy state.
 class MLMAWorkflow : public GenotypeData {
 public:
     struct Options {
@@ -40,6 +40,7 @@ public:
     MLMAWorkflow(GenotypeData &&data, Options options);
 
     void run();
+    void runLoco();
 
 private:
     Options _options;
