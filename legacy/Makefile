@@ -69,7 +69,6 @@ SRC = bivar_reml.cpp \
            ejma.cpp \
            est_hsq.cpp \
            grm.cpp \
-           gwas_simu.cpp \
            ld.cpp \
            joint_meta.cpp \
            mlm_assoc.cpp \

@@ -25,6 +25,7 @@
 #include "analysis/GRMMerge.h"
 #include "analysis/GRMPruning.h"
 #include "analysis/GRMWorkflow.h"
+#include "analysis/GWASSimulationWorkflow.h"
 #include "analysis/GeneticDistance.h"
 #include "analysis/HEAnalysis.h"
 #include "analysis/LDWorkflow.h"
@@ -1173,6 +1174,24 @@ void option(int option_num, char* option_str[])
         PopulationWorkflow workflow(std::move(*pter_gcta), populationOptions(operation));
         workflow.run();
     };
+    auto simulationOptions = [&]() {
+        GWASSimulationWorkflow::Options options;
+        options.replicates = simu_rep;
+        options.qtlFile = simu_causal;
+        options.caseCount = simu_case_num;
+        options.controlCount = simu_control_num;
+        options.heritability = simu_h2;
+        options.prevalence = simu_K;
+        options.seed = simu_seed;
+        options.outputCausal = simu_output_causal;
+        options.emBayesB = simu_emb_flag;
+        options.effectModel = simu_eff_mod;
+        return options;
+    };
+    auto runSimulation = [&]() {
+        GWASSimulationWorkflow workflow(std::move(*pter_gcta), simulationOptions());
+        workflow.run();
+    };
     auto mlmaOptions = [&]() {
         MLMAWorkflow::Options options;
         options.grmFile = grm_file;
@@ -1267,7 +1286,7 @@ void option(int option_num, char* option_str[])
         else if (!massoc_cond_snplist.empty()) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_cond(massoc_file, massoc_cond_snplist, massoc_wind, massoc_collinear, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag);}
         else if (massoc_sblup_flag) pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);
 
-        else if (simu_qt_flag || simu_cc) pter_gcta->GWAS_simu(bfile, simu_rep, simu_causal, simu_case_num, simu_control_num, simu_h2, simu_K, simu_seed, simu_output_causal, simu_emb_flag, simu_eff_mod);
+        else if (simu_qt_flag || simu_cc) runSimulation();
         else if (make_bed_flag) pter_gcta->save_plink();
         else if (fst_flag) runPopulation(PopulationWorkflow::Operation::Fst);
         else if (!sbat_sAssoc_file.empty()){
@@ -1314,7 +1333,7 @@ void option(int option_num, char* option_str[])
         else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
         else if (blup_snp_flag) pter_gcta->blup_snp_dosage();
         else if (massoc_sblup_flag) {pter_gcta->set_diff_freq(freq_thresh);pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);}
-        else if (simu_qt_flag || simu_cc) pter_gcta->GWAS_simu(bfile, simu_rep, simu_causal, simu_case_num, simu_control_num, simu_h2, simu_K, simu_seed, simu_output_causal, simu_emb_flag, simu_eff_mod);
+        else if (simu_qt_flag || simu_cc) runSimulation();
         else if (make_bed_flag) pter_gcta->save_plink();
         else if (fst_flag) runPopulation(PopulationWorkflow::Operation::Fst);
         else if (mlma_flag) runMlma();
