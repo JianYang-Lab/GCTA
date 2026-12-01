@@ -20,6 +20,7 @@
 #include "data/GenotypeVector.h"
 #include "data/SnpFilter.h"
 #include "data/SnpSet.h"
+#include "data/io/AnnotationFile.h"
 #include "data/io/BedFile.h"
 #include "data/io/BimFile.h"
 #include "data/io/DosageMap.h"
@@ -999,61 +1000,17 @@ void gcta::remove_indi(string indi_list_file) {
 void gcta::update_sex(string sex_file) {
     ifstream isex(sex_file.c_str());
     if (!isex) LOGGER.e(0, "cannot open the file [" + sex_file + "] to read.");
-    int sex_buf = 0, icount = 0;
-    string str_buf, fid, pid;
     LOGGER << "Reading sex information from [" + sex_file + "]." << endl;
-    map<string, int>::iterator iter, End = _id_map.end();
-    _sex.clear();
-    _sex.resize(_indi_num);
-    vector<int> confirm(_indi_num);
-    while (isex) {
-        isex >> fid;
-        if (isex.eof()) break;
-        isex >> pid;
-        isex >> str_buf;
-        if (str_buf != "1" && str_buf != "2" && str_buf != "M" && str_buf != "F") LOGGER.e(0, "unrecognized sex code: \"" + fid + " " + pid + " " + str_buf + "\" in [" + sex_file + "].");
-        iter = _id_map.find(fid + ":" + pid);
-        if (iter != End) {
-            if (str_buf == "M" || str_buf == "1") _sex[iter->second] = 1;
-            else if (str_buf == "F" || str_buf == "2") _sex[iter->second] = 2;
-            confirm[iter->second] = 1;
-            icount++;
-        }
-        getline(isex, str_buf);
-    }
+    int icount = AnnotationFile::readSexCodes(isex, _id_map, _keep, _indi_num, _sex, sex_file);
     isex.close();
-
-    for (int i = 0; i < _keep.size(); i++) {
-        if (confirm[_keep[i]] != 1) LOGGER.e(0, "the sex information for all of the included individuals should be updated.");
-    }
     LOGGER << "Sex information for " << icount << " individuals are update from [" + sex_file + "]." << endl;
 }
 
 void gcta::update_ref_A(string ref_A_file) {
     ifstream i_ref_A(ref_A_file.c_str());
     if (!i_ref_A) LOGGER.e(0, "cannot open the file [" + ref_A_file + "] to read.");
-    int i = 0;
-    string str_buf, ref_A_buf;
     LOGGER << "Reading reference alleles of SNPs from [" + ref_A_file + "]." << endl;
-    map<string, int>::iterator iter, End = _snp_name_map.end();
-    int icount = 0;
-    while (i_ref_A) {
-        i_ref_A >> str_buf;
-        if (i_ref_A.eof()) break;
-        iter = _snp_name_map.find(str_buf);
-        i_ref_A >> ref_A_buf;
-        if (iter != End) {
-            if (ref_A_buf == _allele1[iter->second]) {
-                _ref_A[iter->second] = _allele1[iter->second];
-                _other_A[iter->second] = _allele2[iter->second];
-            } else if (ref_A_buf == _allele2[iter->second]) {
-                _ref_A[iter->second] = _allele2[iter->second];
-                _other_A[iter->second] = _allele1[iter->second];
-            } else LOGGER.e(0, "invalid reference allele for SNP \"" + _snp_name[iter->second] + "\".");
-            icount++;
-        }
-        getline(i_ref_A, str_buf);
-    }
+    int icount = AnnotationFile::readRefAlleles(i_ref_A, _snp_name_map, _allele1, _allele2, _ref_A, _other_A);
     i_ref_A.close();
     LOGGER << "Reference alleles of " << icount << " SNPs are updated from [" + ref_A_file + "]." << endl;
     if (icount != _snp_num) LOGGER << "Warning: reference alleles of " << _snp_num - icount << " SNPs have not been updated." << endl;
@@ -1088,33 +1045,8 @@ void gcta::update_impRsq(string zinfofile) {
 void gcta::update_freq(string freq) {
     ifstream ifreq(freq.c_str());
     if (!ifreq) LOGGER.e(0, "cannot open the file [" + freq + "] to read.");
-    int i = 0;
-    string ref_A_buf;
-    double fbuf = 0.0;
-    string snp_name_buf, str_buf;
     LOGGER << "Reading allele frequencies of the SNPs from [" + freq + "]." << endl;
-    map<string, int>::iterator iter, End = _snp_name_map.end();
-    _mu.clear();
-    _mu.resize(_snp_num, 0.0);
-    int icount = 0;
-    while (ifreq) {
-        ifreq >> snp_name_buf;
-        if (ifreq.eof()) break;
-        iter = _snp_name_map.find(snp_name_buf);
-        ifreq >> ref_A_buf;
-        ifreq >> str_buf;
-        fbuf = atof(str_buf.c_str());
-        if (iter != End) {
-            if (fbuf > 1.0 || fbuf < 0.0) LOGGER.e(0, "invalid value of allele frequency for the SNP " + snp_name_buf + ".");
-            if (ref_A_buf != _allele1[iter->second] && ref_A_buf != _allele2[iter->second]) {
-                LOGGER.e(0, "Invalid allele type \"" + ref_A_buf + "\" for the SNP " + _snp_name[iter->second] + ".");
-            }
-            if (ref_A_buf == _ref_A[iter->second]) _mu[iter->second] = fbuf * 2.0;
-            else _mu[iter->second] = (1.0 - fbuf)*2.0;
-            icount++;
-        }
-        getline(ifreq, str_buf);
-    }
+    int icount = AnnotationFile::readFrequencies(ifreq, _snp_name_map, _allele1, _allele2, _ref_A, _mu, _snp_num);
     ifreq.close();
 
     LOGGER << "Allele frequencies of " << icount << " SNPs are updated from [" + freq + "]." << endl;
