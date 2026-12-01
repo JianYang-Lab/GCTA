@@ -34,6 +34,7 @@
 #include "infra/io/zfstream.h"
 #include "infra/utils.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <set>
 #include <sstream>
@@ -749,6 +750,23 @@ void GenotypeData::read_snplist(string snplistfile, vector<string> &snplist, str
     LOGGER << "Reading a list of " << msg << " from [" + snplistfile + "]." << endl;
     snplist = SnpSet::readNameList(i_snplist);
     i_snplist.close();
+}
+
+void GenotypeData::read_LD_target_SNPs(string snplistfile)
+{
+    // Read snplist file
+    _ld_target_snp.clear();
+    read_snplist(snplistfile, _ld_target_snp);
+
+    int i = 0, prev_target_snp_num = _ld_target_snp.size();
+    map<string, int> snp_map_buf;
+    for (i = 0; i < _snp_num; i++) snp_map_buf.insert(pair<string, int>(_snp_name[i], i));
+    _ld_target_snp = SnpFilter::filterTargetList(snp_map_buf, _snp_name_map, _ld_target_snp);
+    _include.clear();
+    for (map<string, int>::iterator iter = _snp_name_map.begin(); iter != _snp_name_map.end(); iter++) _include.push_back(iter->second);
+    stable_sort(_include.begin(), _include.end());
+    if (_ld_target_snp.size() == 0) LOGGER.e(0, "no target SNP is retained to estimate the LD structure.");
+    else LOGGER << prev_target_snp_num << " target SNPs are read from [" + snplistfile + "], " << _ld_target_snp.size() << " of which exist in the data." << endl;
 }
 
 void GenotypeData::extract_snp(string snplistfile)

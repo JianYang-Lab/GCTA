@@ -21,7 +21,6 @@ gcta::gcta(int autosome_num, double rm_ld_cutoff, string out)
     _jma_collinear = 0.9;
     _jma_Vp = 1;
     _GC_val = 1;
-    _ldscore_adj = false;
 }
 
 gcta::~gcta() {

@@ -60,14 +60,6 @@ public:
     void blup_snp_dosage();
 
     // LD
-    void read_LD_target_SNPs(string snplistfile);
-    void LD_Blocks(int stp, double wind_size, double alpha, bool IncldQ = true, bool save_ram = false);
-    void calcu_mean_rsq(int wind_size, double rsq_cutoff, bool dominance_flag);
-    void calcu_mean_rsq_multiSet(string snpset_filenames_file, int wind_size, double rsq_cutoff, bool dominance_flag);
-    void calcu_max_ld_rsq(int wind_size, double rsq_cutoff, bool dominance_flag);
-    void ld_seg(string i_ld_file, int seg_size, int wind_size, double rsq_cutoff, bool dominance_flag);
-    void set_ldscore_adj_flag(bool ldscore_adj);
-
     void GWAS_simu(string bfile, int simu_num, string qtl_file, int case_num, int control_num, double hsq, double K, int seed, bool output_causal, bool simu_emb_flag, int eff_mod=0);
 
     void set_diff_freq(double freq_diff);
@@ -82,7 +74,6 @@ public:
     void ibc(bool ibc_all);
 
     // mkl
-    void LD_pruning_mkl(double rsq_cutoff, int wind_size);
     //void make_grm_wt_mkl(string i_ld_file, int wind_m, double wt_ld_cut, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd=0, int wt_mtd=0, bool mlmassoc=false, bool impData_flag=false, int ttl_snp_num=-1);
 
     // gene based association test
@@ -109,10 +100,6 @@ private:
     int read_fac(ifstream &ifstrm, vector<string> &ID, vector< vector<string> > &fac);
     void coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string errmsg1, string errmsg2);
     void output_blup_snp(eigenMatrix &b_SNP);
-
-    // LD
-    void get_ld_blk_pnt(vector<int> &brk_pnt1, vector<int> &brk_pnt2, vector<int> &brk_pnt3, int wind_bp, int wind_snp = 0);
-    void calcu_ld_blk(vector<int> &brk_pnt, vector<int> &brk_pnt3, eigenVector &mean_rsq, eigenVector &snp_num, eigenVector &max_rsq, bool second, double rsq_cutoff, bool dominance_flag = false);
 
     // Joint analysis of GWAS MA results
     void read_metafile(string metafile, bool GC, double GC_val);
@@ -172,10 +159,6 @@ private:
 private:
     // shared sample count used by PC loading
     int _n;
-
-    // LD
-    vector<string> _ld_target_snp;
-    bool _ldscore_adj;
 
     // joint analysis of META
     bool _jma_actual_geno;

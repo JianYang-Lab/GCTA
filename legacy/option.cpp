@@ -27,6 +27,7 @@
 #include "analysis/GRMWorkflow.h"
 #include "analysis/GeneticDistance.h"
 #include "analysis/HEAnalysis.h"
+#include "analysis/LDWorkflow.h"
 #include "analysis/MLMAWorkflow.h"
 #include "analysis/PCA.h"
 #include "analysis/UnivariateREMLWorkflow.h"
@@ -1135,9 +1136,30 @@ void option(int option_num, char* option_str[])
         return;
     }
     gcta *pter_gcta = new gcta(autosome_num, rm_high_ld_cutoff, out); //, *pter_gcta2=new gcta(autosome_num, rm_high_ld_cutoff, out);
-    if(ldscore_adj_flag) pter_gcta->set_ldscore_adj_flag(ldscore_adj_flag);
     pter_gcta->set_diff_freq(freq_thresh); 
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
+    auto ldOptions = [&]() {
+        LDWorkflow::Options options;
+        options.step = LD_step;
+        options.windowSize = LD_wind;
+        options.alpha = LD_sig;
+        options.includeQ = LD_i;
+        options.saveRam = save_ram;
+        options.rsqCutoff = LD_rsq_cutoff;
+        options.dominance = dominance_flag;
+        options.multiSetFile = ld_score_multi_file;
+        options.regionFile = LD_file;
+        options.segmentSize = LD_seg;
+        options.pruningCutoff = LD_prune_rsq;
+        options.adjustLdScore = ldscore_adj_flag;
+        return options;
+    };
+    auto runLd = [&](LDWorkflow::Operation operation) {
+        LDWorkflow::Options options = ldOptions();
+        options.operation = operation;
+        LDWorkflow workflow(std::move(*pter_gcta), options);
+        workflow.run();
+    };
     auto mlmaOptions = [&]() {
         MLMAWorkflow::Options options;
         options.grmFile = grm_file;
@@ -1217,14 +1239,14 @@ void option(int option_num, char* option_str[])
         else if (ibc) pter_gcta->ibc(ibc_all);
         else if (make_grm_flag) pter_gcta->make_grm(dominance_flag, make_grm_xchar_flag, make_grm_inbred_flag, grm_out_bin_flag, make_grm_mtd, false, make_grm_f3_flag, subpopu_file);
         else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
-        else if (LD) pter_gcta->LD_Blocks(LD_step, LD_wind, LD_sig, LD_i, save_ram);
-        else if (LD_prune_rsq>-1.0) pter_gcta->LD_pruning_mkl(LD_prune_rsq, LD_wind);
+        else if (LD) runLd(LDWorkflow::Operation::Blocks);
+        else if (LD_prune_rsq>-1.0) runLd(LDWorkflow::Operation::Prune);
         else if (ld_score_flag){
-            if(ld_score_multi_file.empty()) pter_gcta->calcu_mean_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
-            else pter_gcta->calcu_mean_rsq_multiSet(ld_score_multi_file, LD_wind, LD_rsq_cutoff, dominance_flag);
+            if(ld_score_multi_file.empty()) runLd(LDWorkflow::Operation::MeanRsq);
+            else runLd(LDWorkflow::Operation::MultiSet);
         }
-        else if (ld_mean_rsq_seg_flag) pter_gcta->ld_seg(LD_file, LD_seg, LD_wind, LD_rsq_cutoff, dominance_flag);
-        else if (ld_max_rsq_flag) pter_gcta ->calcu_max_ld_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
+        else if (ld_mean_rsq_seg_flag) runLd(LDWorkflow::Operation::Region);
+        else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
         else if (blup_snp_flag) pter_gcta->blup_snp_geno();
         else if (mlma_flag) runMlma();
         else if (mlma_loco_flag) runMlmaLoco();
@@ -1271,12 +1293,12 @@ void option(int option_num, char* option_str[])
         if (out_freq_flag) pter_gcta->save_freq(out_ssq_flag);
         else if (make_grm_flag) pter_gcta->make_grm(dominance_flag, make_grm_xchar_flag, make_grm_inbred_flag, grm_out_bin_flag, make_grm_mtd, false, make_grm_f3_flag, subpopu_file);
         else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
-        else if (LD_prune_rsq>-1.0) pter_gcta->LD_pruning_mkl(LD_prune_rsq, LD_wind);
+        else if (LD_prune_rsq>-1.0) runLd(LDWorkflow::Operation::Prune);
         else if (ld_score_flag){
-                if(ld_score_multi_file.empty()) pter_gcta->calcu_mean_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
-                else pter_gcta->calcu_mean_rsq_multiSet(ld_score_multi_file, LD_wind, LD_rsq_cutoff, dominance_flag);
+                if(ld_score_multi_file.empty()) runLd(LDWorkflow::Operation::MeanRsq);
+                else runLd(LDWorkflow::Operation::MultiSet);
         }
-        else if (ld_max_rsq_flag) pter_gcta ->calcu_max_ld_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
+        else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
         else if (blup_snp_flag) pter_gcta->blup_snp_dosage();
         else if (massoc_sblup_flag) {pter_gcta->set_diff_freq(freq_thresh);pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);}
         else if (simu_qt_flag || simu_cc) pter_gcta->GWAS_simu(bfile, simu_rep, simu_causal, simu_case_num, simu_control_num, simu_h2, simu_K, simu_seed, simu_output_causal, simu_emb_flag, simu_eff_mod);
@@ -1414,7 +1436,7 @@ void option(int option_num, char* option_str[])
             GRMWorkflow::run(grm_options);
         }
     }
-    else if (ld_mean_rsq_seg_flag) pter_gcta->ld_seg(LD_file, LD_seg, LD_wind, LD_rsq_cutoff, dominance_flag);
+    else if (ld_mean_rsq_seg_flag) runLd(LDWorkflow::Operation::Region);
     else LOGGER.e(0, "no analysis has been launched by the option(s).\n");
 
     delete pter_gcta;

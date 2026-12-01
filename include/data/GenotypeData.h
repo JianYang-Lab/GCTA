@@ -29,6 +29,7 @@ public:
 
     void read_famfile(string famfile);
     void read_bimfile(string bimfile);
+    void read_LD_target_SNPs(string snplistfile);
     void read_bedfile(string bedfile);
     vector<string> read_bfile_list(string bfile_list);
     void read_multi_famfiles(vector<string> multi_bfiles);
@@ -128,6 +129,7 @@ protected:
     vector<string> _other_A;
     int _snp_num;
     vector<int> _include;
+    vector<string> _ld_target_snp;
 
     vector<string> _fid;
     vector<string> _pid;
