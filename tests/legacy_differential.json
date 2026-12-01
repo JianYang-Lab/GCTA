@@ -436,8 +436,8 @@
       "legacy_flags": ["--HEreg"],
       "script": "test_he.py",
       "scenario": "output",
-      "invocation": "the HE scenario invokes --HEreg at 1 and 4 threads",
-      "outputs": ["threads_*/he.HEreg"],
+      "invocation": "the HE scenario invokes --HEreg at 1 and 4 threads, including reversed keep-list order followed by removal with independent OLS oracles for the retained GRM sample order",
+      "outputs": ["threads_*/he.HEreg", "subset/threads_*/he.HEreg"],
       "exclusions": ["logs", "consoles", "fixtures", "normalized"]
     },
     {
