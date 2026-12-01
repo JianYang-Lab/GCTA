@@ -16,6 +16,7 @@
 #include "analysis/REMLSampleLayout.h"
 #include "analysis/SNPBLUP.h"
 
+#include "data/GenotypeMatrix.h"
 #include "data/GenotypeVector.h"
 #include "data/SnpSet.h"
 #include "data/io/BedFile.h"
@@ -1203,40 +1204,8 @@ bool gcta::make_XMat(MatrixXf &X)
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes (individual major mode) ..." << endl;
-    bool have_mis = false;
-    unsigned long i = 0, j = 0, n = _keep.size(), m = _include.size();
-
-    X.resize(0,0);
-    X.resize(n, m);
-    #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
-        if (_dosage_flag) {
-            for (j = 0; j < m; j++) {
-                if (_geno_dose[_keep[i]][_include[j]] < 1e5) {
-                    if (_allele1[_include[j]] == _ref_A[_include[j]]) X(i,j) = _geno_dose[_keep[i]][_include[j]];
-                    else X(i,j) = 2.0 - _geno_dose[_keep[i]][_include[j]];
-                } 
-                else {
-                    X(i,j) = 1e6;
-                    have_mis = true;
-                }
-            }
-            _geno_dose[i].clear();
-        } 
-        else {
-            for (j = 0; j < _include.size(); j++) {
-                if (!_snp_1[_include[j]][_keep[i]] || _snp_2[_include[j]][_keep[i]]) {
-                    if (_allele1[_include[j]] == _ref_A[_include[j]]) X(i,j) = _snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]];
-                    else X(i,j) = 2.0 - (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-                } 
-                else {
-                    X(i,j) = 1e6;
-                    have_mis = true;
-                }
-            }
-        }
-    }
-    return have_mis;
+    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _dosage_flag};
+    return GenotypeMatrix::make(input, X);
 }
 
 bool gcta::make_XMat_d(MatrixXf &X)
@@ -1244,46 +1213,8 @@ bool gcta::make_XMat_d(MatrixXf &X)
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes for dominance effects (individual major mode) ..." << endl;
-    unsigned long i = 0, j = 0, n = _keep.size(), m = _include.size();
-    bool have_mis = false;
-
-    X.resize(0,0);
-    X.resize(n, m);
-    #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
-        if (_dosage_flag) {
-            for (j = 0; j < m; j++) {
-                if (_geno_dose[_keep[i]][_include[j]] < 1e5) {
-                    if (_allele1[_include[j]] == _ref_A[_include[j]]) X(i,j) = _geno_dose[_keep[i]][_include[j]];
-                    else X(i,j) = 2.0 - _geno_dose[_keep[i]][_include[j]];
-                    if (X(i,j) < 0.5) X(i,j) = 0.0;
-                    else if (X(i,j) < 1.5) X(i,j) = _mu[_include[j]];
-                    else X(i,j) = (2.0 * _mu[_include[j]] - 2.0);
-                } 
-                else {
-                    X(i,j) = 1e6;
-                    have_mis = true;
-                }
-            }
-            _geno_dose[i].clear();
-        } 
-        else {
-            for (j = 0; j < _include.size(); j++) {
-                if (!_snp_1[_include[j]][_keep[i]] || _snp_2[_include[j]][_keep[i]]) {
-                    if (_allele1[_include[j]] == _ref_A[_include[j]]) X(i,j) = _snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]];
-                    else X(i,j) = 2.0 - (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-                    if (X(i,j) < 0.5) X(i,j) = 0.0;
-                    else if (X(i,j) < 1.5) X(i,j) = _mu[_include[j]];
-                    else X(i,j) = (2.0 * _mu[_include[j]] - 2.0);
-                } 
-                else{
-                    X(i,j) = 1e6;
-                    have_mis = true;
-                }
-            }
-        }
-    }
-    return have_mis;
+    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _dosage_flag};
+    return GenotypeMatrix::makeDominance(input, X);
 }
 
 void gcta::std_XMat(MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std)
