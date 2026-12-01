@@ -68,7 +68,6 @@ SRC = bivar_reml.cpp \
            ld.cpp \
            mlm_assoc.cpp \
 	   mkl.cpp \
-           option.cpp \
            raw_geno.cpp \
            StatFunc.cpp \
            StrFunc.cpp \

@@ -16,8 +16,7 @@
  * 
  */
 
-#include <cstdio>
-#include <utility>
+#include "cli/LegacyOptions.h"
 
 #include "analysis/BivariateREMLWorkflow.h"
 #include "analysis/COJOWorkflow.h"
@@ -48,7 +47,10 @@
 #include "infra/Logger.h"
 
 #include <omp.h>
+
+#include <cstdio>
 #include <stdlib.h>
+#include <utility>
 
 void option(int option_num, char* option_str[])
 {

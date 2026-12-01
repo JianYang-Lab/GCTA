@@ -27,6 +27,8 @@
 #include "analysis/mr/GSMR.h"
 #include "analysis/mr/MTCOJO.h"
 
+#include "cli/LegacyOptions.h"
+
 #include "data/Covar.h"
 #include "data/Geno.h"
 #include "data/Marker.h"
@@ -37,8 +39,6 @@
 #include "infra/mem.hpp"
 #include "infra/NumericBackend.h"
 #include "infra/utils.hpp"
-
-#include "legacy/option.h"
 
 #include <omp.h>
 

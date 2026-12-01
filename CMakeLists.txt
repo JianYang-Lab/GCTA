@@ -191,6 +191,7 @@ target_link_libraries(genotypetextwriter logger zfstream)
 target_link_libraries(genotypedata population remldesign remlinput remlsamplelayout snpblup cojo associationsummary commfunc distributions genotypematrix genotypevector multifilemerge snpfilter snpset annotationfile bedfile bimfile dosagemap famfile genotypetextwriter idlist plinkwriter logger utils zfstream)
 target_link_libraries(genotypegrm genotypedata densegrm grmmanipulation grmmerge logger utils)
 target_link_libraries(genotypemkl genotypedata mlmagenotype mlmagrm logger)
+target_link_libraries(genotypesummary genotypedata cojo associationsummary commfunc distributions logger)
 target_link_libraries(densegrm logger zfstream)
 target_link_libraries(geno pheno marker logger threadpool optionio utils tables mem bgenvariant)
 target_link_libraries(covar pheno logger optionio utils statlib)
@@ -228,9 +229,9 @@ target_link_libraries(ldsearch linearregression logger commfunc)
 target_link_libraries(ldworkflow genotypedata genotypemkl grmmerge ldmax ldmultiscore ldpruning ldregion ldscore ldsearch snpset logger)
 target_link_libraries(snpblup logger Eigen3::Eigen)
 target_link_libraries(snpblupworkflow genotypedata snpblup logger)
-target_link_libraries(cojoworkflow genotypedata cojo sblup logger)
-target_link_libraries(sbatworkflow genotypedata sbat logger)
-target_link_libraries(mbatworkflow genotypedata mbat logger)
+target_link_libraries(cojoworkflow genotypedata genotypesummary cojo sblup logger)
+target_link_libraries(sbatworkflow genotypedata genotypesummary sbat logger)
+target_link_libraries(mbatworkflow genotypedata genotypesummary mbat logger)
 target_link_libraries(pcadjustworkflow genotypedata pcadjust summaryfile summarydata logger)
 target_link_libraries(sblup logger Eigen3::Eigen)
 target_link_libraries(sbat distributions logger Eigen3::Eigen)
@@ -259,18 +260,34 @@ target_link_libraries(summaryfile commfunc logger)
 target_link_libraries(annotationfile logger)
 target_link_libraries(multifilemerge logger)
 target_link_libraries(associationsummary logger)
+target_link_libraries(bivariatereml remlsamplelayout remlbending logger)
+target_link_libraries(remlcasecontrol commfunc logger)
+target_link_libraries(remlsamplelayout logger)
+target_link_libraries(remlbending logger)
+target_link_libraries(remldesign logger)
+target_link_libraries(remldiagonal logger)
+target_link_libraries(remlenvironment remldesign logger)
+target_link_libraries(remlinversion remlbending logger)
+target_link_libraries(remlinformation logger)
+target_link_libraries(remlinitialization logger)
+target_link_libraries(remlinput logger)
+target_link_libraries(remlfixedcorrelation remloptimizer bivariatereml logger)
+target_link_libraries(remlreducedmodel remloptimizer remlinitialization logger)
+target_link_libraries(remlreport remlsummary bivariatereml liabilityscale distributions logger)
+target_link_libraries(remlprediction logger)
+target_link_libraries(remlupdates remlinformation)
+target_link_libraries(remloptimizer remlconstraints remlinformation remlinversion remlupdates bivariatereml withinfamilyreml logger)
+target_link_libraries(remlanalysis remlinitialization remloptimizer remlreducedmodel remlfixedcorrelation remlprediction remlsummary remlreport remlinversion bivariatereml logger)
 
 add_executable(gcta64 ${MAIN_SOURCE})
 
 add_subdirectory(third_party)
-add_subdirectory(legacy)
-target_include_directories(mainV1 PUBLIC ${COMMON_INCLUDES} ${MKL_INCLUDE})
-target_link_libraries(mainV1 Eigen3::Eigen dcdflib statlib distributions rawillumina dosagemap geneticdistance population populationworkflow plinkwriter genotypetextwriter genotypedata genotypegrm genotypemkl densegrm grmpruning grmalignment grmconversion grmworkflow grmconstructionworkflow pca pcaloading projectloading pcprojectworkflow grmbuilder grmmerge grmmanipulation bivariateremlworkflow univariateremlworkflow mlmaworkflow linearregression ldworkflow ldmax ldmultiscore ldpruning ldregion ldscore ldsearch cojoworkflow snpblupworkflow snpblup withinfamilyreml gwassimulation gwassimulationworkflow randomnormal hebivariate heregression heanalysis mlma cojo pcadjust pcadjustworkflow associationsummary summaryfile sblup mbatworkflow mbat sbatworkflow sbat snpset idlist famfile bimfile bedfile genotypevector genotypematrix snpfilter annotationfile multifilemerge)
+target_link_libraries(legacyoptions Eigen3::Eigen dcdflib statlib distributions rawillumina dosagemap geneticdistance population populationworkflow plinkwriter genotypetextwriter genotypedata genotypegrm genotypemkl densegrm grmpruning grmalignment grmconversion grmworkflow grmconstructionworkflow pca pcaloading projectloading pcprojectworkflow grmbuilder grmmerge grmmanipulation bivariateremlworkflow univariateremlworkflow mlmaworkflow linearregression ldworkflow ldmax ldmultiscore ldpruning ldregion ldscore ldsearch cojoworkflow snpblupworkflow snpblup withinfamilyreml gwassimulation gwassimulationworkflow randomnormal hebivariate heregression heanalysis mlma cojo pcadjust pcadjustworkflow associationsummary summaryfile sblup mbatworkflow mbat sbatworkflow sbat snpset idlist famfile bimfile bedfile genotypevector genotypematrix snpfilter annotationfile multifilemerge)
 target_link_libraries(mroptions logger)
 target_link_libraries(mtcojo mroptions summarydata referencedata distributions)
 target_link_libraries(gsmr mroptions mtcojo)
 
-set(GCTA_TARGETS gcta64 mainV1 ${GCTA_LIBS})
+set(GCTA_TARGETS gcta64 ${GCTA_LIBS})
 function(targets_includes targets include_dir)
     foreach(target IN LISTS ${targets})
         target_include_directories(${target} PRIVATE ${include_dir})
@@ -299,14 +316,12 @@ if(APPLE)
     targets_includes(GCTA_TARGETS ${OPENBLAS_INCLUDE_DIR})
 
     target_link_libraries(gcta64 OpenMP::OpenMP_CXX)
-    target_link_libraries(mainV1 OpenMP::OpenMP_CXX)
     foreach(gcta_lib ${GCTA_LIBS})
         target_link_libraries(${gcta_lib} OpenMP::OpenMP_CXX)
     endforeach()
 
     find_library(ACCELERATE_LIBRARY Accelerate)
     target_link_libraries(gcta64 ${ACCELERATE_LIBRARY})
-    target_link_libraries(mainV1 ${ACCELERATE_LIBRARY})
     foreach(gcta_lib ${GCTA_LIBS})
         target_link_libraries(${gcta_lib} ${ACCELERATE_LIBRARY})
     endforeach()
@@ -318,7 +333,7 @@ target_include_directories(gcta64 PRIVATE
 
 target_include_directories(Pgenlib PRIVATE ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
 
-target_link_libraries(gcta64 mainV1 ${GCTA_LIBS} Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS})
+target_link_libraries(gcta64 ${GCTA_LIBS} Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS})
 
 if (NOT APPLE)
     target_link_libraries(gcta64 MKL::MKL)
@@ -359,7 +374,7 @@ if(LINUX)
         INSTALL_RPATH_USE_LINK_PATH TRUE)
 
     # Targets
-    install(TARGETS gcta64 mainV1 dcdflib ${GCTA_LIBS}
+    install(TARGETS gcta64 dcdflib ${GCTA_LIBS}
         RUNTIME DESTINATION bin
         LIBRARY DESTINATION lib
         ARCHIVE DESTINATION lib)
@@ -372,7 +387,7 @@ if(LINUX)
     install(FILES ${CMAKE_SOURCE_DIR}/resources/gcta64.svg
         DESTINATION share/icons/hicolor/scalable/apps)
 elseif(WIN32)
-    install(TARGETS gcta64 mainV1 dcdflib ${GCTA_LIBS} DESTINATION bin)
+    install(TARGETS gcta64 dcdflib ${GCTA_LIBS} DESTINATION bin)
 
     file(GLOB RUNTIME_DLLS "${CMAKE_BINARY_DIR}/*.dll")
     install(FILES
@@ -390,7 +405,7 @@ elseif(APPLE)
     set(CMAKE_INSTALL_RPATH_USE_LINK_PATH OFF)
 
     # 安装目标可执行文件和库
-    install(TARGETS gcta64 mainV1 dcdflib ${GCTA_LIBS}
+    install(TARGETS gcta64 dcdflib ${GCTA_LIBS}
         RUNTIME DESTINATION bin
         LIBRARY DESTINATION lib
         ARCHIVE DESTINATION lib)

@@ -21,7 +21,7 @@ def parsed_flags(source):
     if not match:
         raise AssertionError("Cannot locate supported_flagsV2 in src/main.cpp")
     v2 = set(re.findall(r'"(--[^"]+)"', match.group(1)))
-    legacy_source = (source / "legacy/option.cpp").read_text(encoding="utf-8")
+    legacy_source = (source / "src/cli/LegacyOptions.cpp").read_text(encoding="utf-8")
     legacy = set(LEGACY_PATTERN.findall(legacy_source))
     return v2, legacy
 
