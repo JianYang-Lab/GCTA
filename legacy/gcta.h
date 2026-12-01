@@ -112,9 +112,6 @@ public:
     void set_reml_diagV_adj(int method);
     void set_reml_inv_method(int method);
 
-    // bivariate REML analysis
-    void fit_bivar_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, int mphen2, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, double prevalence2, bool no_constrain, bool ignore_Ce, vector<double> &fixed_rg_val, bool bivar_no_constrain);
-
     // LD
     void read_LD_target_SNPs(string snplistfile);
     void LD_Blocks(int stp, double wind_size, double alpha, bool IncldQ = true, bool save_ram = false);

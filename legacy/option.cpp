@@ -18,6 +18,7 @@
 
 #include <cstdio>
 
+#include "analysis/BivariateREMLWorkflow.h"
 #include "analysis/GRMAlignment.h"
 #include "analysis/GRMConversion.h"
 #include "analysis/GRMMerge.h"
@@ -1278,8 +1279,44 @@ void option(int option_num, char* option_str[])
         HEAnalysis::runBivariate(options);
     } else if ((reml_flag || bivar_reml_flag) && phen_file.empty()) LOGGER.e(0, "\n a phenotype file is required for reml analysis.\n");
     else if (bivar_reml_flag) {
-        pter_gcta->set_cv_blup(cv_blup);
-        pter_gcta->fit_bivar_reml(grm_file, phen_file, qcovar_file, covar_file, kp_indi_file, rm_indi_file, update_sex_file, mphen, mphen2, grm_cutoff, grm_adj_fac, dosage_compen, m_grm_flag, pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_mtd, MaxIter, reml_priors, reml_priors_var, reml_drop, no_lrt, prevalence, prevalence2, no_constrain, ignore_Ce, fixed_rg_val, bivar_no_constrain);
+        BivariateREMLWorkflow::Options options;
+        options.grmFile = grm_file;
+        options.multiGrm = m_grm_flag;
+        options.inputBinary = grm_bin_flag || m_grm_bin_flag;
+        options.phenotypeFile = phen_file;
+        options.selectedTrait = mphen;
+        options.secondTrait = mphen2;
+        options.quantitativeCovariateFile = qcovar_file;
+        options.covariateFile = covar_file;
+        options.keepFile = kp_indi_file;
+        options.removeFile = rm_indi_file;
+        options.sexFile = update_sex_file;
+        options.cutoff = grm_cutoff;
+        options.adjustmentFactor = grm_adj_fac;
+        options.dosageCompensation = dosage_compen;
+        options.predictRandomEffects = pred_rand_eff;
+        options.estimateFixedEffects = est_fix_eff;
+        options.estimateFixedEffectVariance = est_fix_eff_var;
+        options.remlMethod = reml_mtd;
+        options.maxIterations = MaxIter;
+        options.inversion.method = reml_inv_method;
+        options.inversion.diagonalAdjustment = reml_diagV_adj;
+        options.inversion.diagonalMultiplier = reml_diag_mul;
+        options.priorProportions = reml_priors;
+        options.priorVariances = reml_priors_var;
+        options.prevalence = prevalence;
+        options.secondPrevalence = prevalence2;
+        options.noConstraint = no_constrain;
+        options.ignoreResidualCovariance = ignore_Ce;
+        options.fixedCorrelationValues = fixed_rg_val;
+        options.noCorrelationConstraint = bivar_no_constrain;
+        options.fixedVariance = reml_fixed_var_flag;
+        options.forceConverge = reml_force_converge_flag;
+        options.noConverge = reml_no_converge_flag;
+        options.allowConstrainedRun = reml_allow_constrain_run;
+        options.crossValidation = cv_blup;
+        options.outputPrefix = out;
+        BivariateREMLWorkflow::run(options);
     } else if (reml_flag) {
         pter_gcta->set_cv_blup(cv_blup);
         pter_gcta->fit_reml(grm_file, phen_file, qcovar_file, covar_file, qgxe_file, gxe_file, kp_indi_file, rm_indi_file, update_sex_file, mphen, grm_cutoff, grm_adj_fac, dosage_compen, m_grm_flag, pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_mtd, MaxIter, reml_priors, reml_priors_var, reml_drop, no_lrt, prevalence, no_constrain, mlma_flag, within_family, reml_bending, reml_diag_one, weight_file);
