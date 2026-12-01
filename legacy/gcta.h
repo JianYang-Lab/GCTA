@@ -68,11 +68,6 @@ public:
     void run_massoc_sblup(string metafile, int wind_size, double lambda);
     void set_massoc_pC_thresh(double thresh);
 
-    // population genetics
-    void Fst(string filename);
-    void paa(string aa_file);
-    void ibc(bool ibc_all);
-
     // mkl
     //void make_grm_wt_mkl(string i_ld_file, int wind_m, double wt_ld_cut, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd=0, int wt_mtd=0, bool mlmassoc=false, bool impData_flag=false, int ttl_snp_num=-1);
 
@@ -94,11 +89,7 @@ public:
 
 
 private:
-    void std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-
     // reml
-    int read_fac(ifstream &ifstrm, vector<string> &ID, vector< vector<string> > &fac);
-    void coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string errmsg1, string errmsg2);
     void output_blup_snp(eigenMatrix &b_SNP);
 
     // Joint analysis of GWAS MA results
@@ -122,9 +113,6 @@ private:
     void massoc_cond_output(vector<int> &remain, eigenVector &bC, eigenVector &bC_se, eigenVector &pC);
 
     // read raw genotype data (Illumina)
-
-    // population
-    void read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name);
 
     /*
     // weighting GRM: ldwt_wind = window size for mean LD calculation; ld_seg = block size;

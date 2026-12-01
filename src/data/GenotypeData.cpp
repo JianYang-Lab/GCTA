@@ -13,6 +13,8 @@
 #include "data/GenotypeData.h"
 
 #include "analysis/Population.h"
+#include "analysis/REMLDesign.h"
+#include "analysis/REMLInput.h"
 #include "analysis/REMLSampleLayout.h"
 #include "analysis/SNPBLUP.h"
 
@@ -904,6 +906,34 @@ void GenotypeData::read_indi_list(string indi_list_file, vector<string> &indi_li
     i_indi_list.close();
 }
 
+int GenotypeData::read_fac(ifstream &ifstrm, vector<string> &ID, vector<vector<string>> &fac) {
+    REMLInput::Rows rows;
+    rows.ids = std::move(ID);
+    rows.values = std::move(fac);
+    const int fac_num = REMLInput::readFactor(ifstrm, rows);
+    ID = std::move(rows.ids);
+    fac = std::move(rows.values);
+    return fac_num;
+}
+
+void GenotypeData::read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name)
+{
+    LOGGER << "Reading sub-population information from [" + filename + "]." << endl;
+    ifstream ifstream_subpopu(filename.c_str());
+    if (!ifstream_subpopu) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+
+    vector<string> ID;
+    vector<vector<string>> subpopu_buf;
+    read_fac(ifstream_subpopu, ID, subpopu_buf);
+    update_id_map_kp(ID, _id_map, _keep);
+    LOGGER << "Sub-population information for " << _keep.size() << " individuals matched to the genotype data." << endl;
+
+    Population::SubpopulationMapping mapping =
+        Population::mapSubpopulations(_fid, _pid, _keep, ID, subpopu_buf);
+    subpopu = mapping.labels;
+    subpopu_name = mapping.names;
+}
+
 void GenotypeData::keep_indi(string indi_list_file) {
     vector<string> indi_list;
     read_indi_list(indi_list_file, indi_list);
@@ -1033,6 +1063,27 @@ void GenotypeData::std_XMat_d(MatrixXf &X, eigenVector &sd_SNP, bool miss_with_m
     if (_mu.empty()) calcu_mu();
     GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
     GenotypeMatrix::standardizeDominance(input, X, sd_SNP, miss_with_mu, divid_by_std);
+}
+
+void GenotypeData::std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std)
+{
+    vector<string> subpopu, subpopu_name;
+    read_subpopu(subpopu_file, subpopu, subpopu_name);
+
+    eigenMatrix S = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
+        subpopu, "too many subpopulations specified in the file [" + subpopu_file + "].",
+        "at least two sub-populations are required.");
+
+    if (_mu.empty()) calcu_mu();
+
+    Population::standardizeSubpopulations<eigenVector::Scalar>(
+        X, sd_SNP, S, _include, _mu, _dosage_flag, divid_by_std, miss_with_mu);
+
+    if (!grm_xchr_flag) return;
+
+    // for the X-chromosome
+    check_sex();
+    Population::scaleChromosomeX(X, _sex, _keep, miss_with_mu);
 }
 
 void GenotypeData::makex_eigenVector(int j, eigenVector &x, bool resize, bool minus_2p)

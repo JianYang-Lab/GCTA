@@ -12,26 +12,7 @@
 
 #include "gcta.h"
 
-#include "analysis/REMLDesign.h"
-#include "analysis/REMLInput.h"
 #include "analysis/SNPBLUP.h"
-
-#include <utility>
-
-int gcta::read_fac(ifstream &ifstrm, vector<string> &ID, vector< vector<string> > &fac) {
-    REMLInput::Rows rows;
-    rows.ids = std::move(ID);
-    rows.values = std::move(fac);
-    const int fac_num = REMLInput::readFactor(ifstrm, rows);
-    ID = std::move(rows.ids);
-    fac = std::move(rows.values);
-    return fac_num;
-}
-
-void gcta::coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string errmsg1, string errmsg2) {
-    coeff_mat = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
-        vec, errmsg1, errmsg2);
-}
 
 // blue estimate of SNP effect
 

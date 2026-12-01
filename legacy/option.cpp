@@ -30,6 +30,7 @@
 #include "analysis/LDWorkflow.h"
 #include "analysis/MLMAWorkflow.h"
 #include "analysis/PCA.h"
+#include "analysis/PopulationWorkflow.h"
 #include "analysis/UnivariateREMLWorkflow.h"
 
 #include "data/io/RawIllumina.h"
@@ -1160,6 +1161,18 @@ void option(int option_num, char* option_str[])
         LDWorkflow workflow(std::move(*pter_gcta), options);
         workflow.run();
     };
+    auto populationOptions = [&](PopulationWorkflow::Operation operation) {
+        PopulationWorkflow::Options options;
+        options.operation = operation;
+        options.ancestralAlleleFile = paa_file;
+        options.includeAll = ibc_all;
+        options.subpopulationFile = subpopu_file;
+        return options;
+    };
+    auto runPopulation = [&](PopulationWorkflow::Operation operation) {
+        PopulationWorkflow workflow(std::move(*pter_gcta), populationOptions(operation));
+        workflow.run();
+    };
     auto mlmaOptions = [&]() {
         MLMAWorkflow::Options options;
         options.grmFile = grm_file;
@@ -1235,8 +1248,8 @@ void option(int option_num, char* option_str[])
         if (maf > 0) pter_gcta->filter_snp_maf(maf);
         if (max_maf > 0.0) pter_gcta->filter_snp_max_maf(max_maf);
         if (out_freq_flag) pter_gcta->save_freq(out_ssq_flag);
-        else if (!paa_file.empty()) pter_gcta->paa(paa_file);
-        else if (ibc) pter_gcta->ibc(ibc_all);
+        else if (!paa_file.empty()) runPopulation(PopulationWorkflow::Operation::Paa);
+        else if (ibc) runPopulation(PopulationWorkflow::Operation::Ibc);
         else if (make_grm_flag) pter_gcta->make_grm(dominance_flag, make_grm_xchar_flag, make_grm_inbred_flag, grm_out_bin_flag, make_grm_mtd, false, make_grm_f3_flag, subpopu_file);
         else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
         else if (LD) runLd(LDWorkflow::Operation::Blocks);
@@ -1256,7 +1269,7 @@ void option(int option_num, char* option_str[])
 
         else if (simu_qt_flag || simu_cc) pter_gcta->GWAS_simu(bfile, simu_rep, simu_causal, simu_case_num, simu_control_num, simu_h2, simu_K, simu_seed, simu_output_causal, simu_emb_flag, simu_eff_mod);
         else if (make_bed_flag) pter_gcta->save_plink();
-        else if (fst_flag) pter_gcta->Fst(subpopu_file);
+        else if (fst_flag) runPopulation(PopulationWorkflow::Operation::Fst);
         else if (!sbat_sAssoc_file.empty()){
             //if(!sbat_gAnno_file.empty()) pter_gcta->sbat_gene_old(sbat_sAssoc_file, sbat_gAnno_file, sbat_wind, sbat_ld_cutoff, sbat_write_snpset);
             if(!sbat_gAnno_file.empty()) pter_gcta->sbat_gene( sbat_sAssoc_file,sbat_gAnno_file, sbat_wind, sbat_ld_cutoff, sbat_write_snpset, massoc_gc_flag, massoc_gc_val);
@@ -1303,7 +1316,7 @@ void option(int option_num, char* option_str[])
         else if (massoc_sblup_flag) {pter_gcta->set_diff_freq(freq_thresh);pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);}
         else if (simu_qt_flag || simu_cc) pter_gcta->GWAS_simu(bfile, simu_rep, simu_causal, simu_case_num, simu_control_num, simu_h2, simu_K, simu_seed, simu_output_causal, simu_emb_flag, simu_eff_mod);
         else if (make_bed_flag) pter_gcta->save_plink();
-        else if (fst_flag) pter_gcta->Fst(subpopu_file);
+        else if (fst_flag) runPopulation(PopulationWorkflow::Operation::Fst);
         else if (mlma_flag) runMlma();
         else if (mlma_loco_flag) runMlmaLoco();
     } else if (HE_reg_flag) {

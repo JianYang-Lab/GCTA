@@ -3,6 +3,7 @@
 
 #include <Eigen/Dense>
 
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -80,11 +81,14 @@ protected:
     void update_id_map_rm(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep);
     void read_snplist(string snplistfile, vector<string> &snplist, string msg = "SNPs");
     void read_indi_list(string indi_list_file, vector<string> &indi_list);
+    int read_fac(ifstream &ifstrm, vector<string> &ID, vector<vector<string>> &fac);
+    void read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name);
 
     bool make_XMat(MatrixXf &X);
     bool make_XMat_d(MatrixXf &X);
     void std_XMat(MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
     void std_XMat_d(MatrixXf &X, eigenVector &sd_SNP, bool miss_with_mu, bool divid_by_std);
+    void std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
     void makex_eigenVector(int j, eigenVector &x, bool resize = true, bool minus_2p = false);
     void makex_eigenVector_std(int j, eigenVector &x, bool resize = true, double snp_std = 1.0);
     bool make_XMat_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std);
