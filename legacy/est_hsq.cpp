@@ -444,6 +444,7 @@ void gcta::HE_reg(string grm_file, bool m_grm_flag, string phen_file, string kee
 }
 
 void gcta::HE_reg_bivar(string grm_file, bool m_grm_flag, string phen_file, string keep_indi_file, string remove_indi_file, int mphen, int mphen2) {
+
     // bivariate HE regression for two traits
     
     int i=0, j=0, k=0, l=0, r=0, c=0, jj=0, t=0;
@@ -521,83 +522,3 @@ void gcta::HE_reg_bivar(string grm_file, bool m_grm_flag, string phen_file, stri
     HEBivariate::run(input);
 }
 
-/*   // old implementation of single component HE regression
-void gcta::HE_reg(string grm_file, string phen_file, string keep_indi_file, string remove_indi_file, int mphen) {
-    int i = 0, j = 0, k = 0, l = 0;
-    stringstream errmsg;
-    vector<string> phen_ID, grm_id;
-    vector< vector<string> > phen_buf; // save individuals by column
-
-    read_grm(grm_file, grm_id, true, false, true);
-    update_id_map_kp(grm_id, _id_map, _keep);
-    read_phen(phen_file, phen_ID, phen_buf, mphen);
-    update_id_map_kp(phen_ID, _id_map, _keep);
-    if (!keep_indi_file.empty()) keep_indi(keep_indi_file);
-    if (!remove_indi_file.empty()) remove_indi(remove_indi_file);
-
-    vector<string> uni_id;
-    map<string, int> uni_id_map;
-    map<string, int>::iterator iter;
-    for (i = 0; i < _keep.size(); i++) {
-        uni_id.push_back(_fid[_keep[i]] + ":" + _pid[_keep[i]]);
-        uni_id_map.insert(pair<string, int>(_fid[_keep[i]] + ":" + _pid[_keep[i]], i));
-    }
-    _n = _keep.size();
-    if (_n < 1) LOGGER.e(0, "no individual is in common among the input files.");
-
-    _y.setZero(_n);
-    for (i = 0; i < phen_ID.size(); i++) {
-        iter = uni_id_map.find(phen_ID[i]);
-        if (iter == uni_id_map.end()) continue;
-        _y[iter->second] = atof(phen_buf[i][mphen - 1].c_str());
-    }
-
-    LOGGER << "\nPerforming Haseman-Elston regression ...\n" << endl;
-    int n = _n * (_n - 1) / 2;
-//       vector<bool> nomiss(_n*(_n-1));
-//       for(i=0, k=0; i<_n; i++){
-//           for(j=0; j<i; j++, k++){
-//               if(CommFunc::FloatNotEqual(_grm(i,j),0)){
-//                   nomiss[k]=true;
-//                   n++;
-//               }
-//               else nomiss[k]=false;
-//           }
-//       }
-
-    // normalise phenotype
-    LOGGER << "Standardising the phenotype ..." << endl; 
-    eigenVector y = _y.array() - _y.mean();
-    y = y.array() / sqrt(y.squaredNorm() / (_n - 1.0));
-
-    vector<double> y_cp(n), y_sd(n), x(n), rst;
-    for (i = 0, k = 0; i < _n; i++) {
-        for (j = 0; j < i; j++, k++) {
-            y_sd[k] = (y[i] - y[j])*(y[i] - y[j]);
-            y_cp[k] = y[i]*y[j];
-            x[k] = _grm(i, j);   // Is this a bug? should i,j refer to ind in the keep list??
-        }
-    }
-    eigenMatrix reg_sum_sd = reg(y_sd, x, rst, true);
-    eigenMatrix reg_sum_cp = reg(y_cp, x, rst, true);
-
-    stringstream ss;
-    ss << "HE-SD" << endl;
-    ss << "Coefficient\tEstimate\tSE\tP\n";
-    ss << "Intercept\t" << reg_sum_sd.row(0) << endl;
-    ss << "Slope\t" << reg_sum_sd.row(1) << endl;
-    ss << "V(G)/Vp\t" << -1 * reg_sum_sd(1, 0) / reg_sum_sd(0.0) << "\t" << reg_sum_sd(1, 1) / fabs(reg_sum_sd(0.0)) << endl;
-    ss << "\nHE-CP" << endl;
-    ss << "Coefficient\tEstimate\tSE\tP\n";
-    ss << "Intercept\t" << reg_sum_cp.row(0) << endl;
-    ss << "Slope\t" << reg_sum_cp.row(1) << endl;
-    ss << "V(G)/Vp\t" << reg_sum_cp(1, 0) << "\t" << reg_sum_cp(1, 1) << endl;
-
-    LOGGER << ss.str() << endl;
-    string ofile = _out + ".HEreg";
-    ofstream os(ofile.c_str());
-    if (!os) LOGGER.e(0, "cannot open the file [" + ofile + "] to write.");
-    os << ss.str() << endl;
-    LOGGER << "Results from Haseman-Elston regression have been saved in [" + ofile + "]." << endl;
-
-} */
