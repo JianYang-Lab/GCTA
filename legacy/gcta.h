@@ -51,9 +51,6 @@ public:
     gcta(int autosome_num, double rm_ld_cutoff, string out);
     virtual ~gcta();
 
-    void blup_snp_geno();
-    void blup_snp_dosage();
-
     void set_diff_freq(double freq_diff);
     void run_massoc_slct(string metafile, int wind_size, double p_cutoff, double collinear, int64_t top_SNPs, bool joint_only, bool GC, double GC_val, bool actual_geno, int mld_slct_alg);
     void run_massoc_cond(string metafile, string snplistfile, int wind_size, double collinear, bool GC, double GC_val, bool actual_geno);
@@ -82,8 +79,6 @@ public:
 
 private:
     // reml
-    void output_blup_snp(eigenMatrix &b_SNP);
-
     // Joint analysis of GWAS MA results
     void read_metafile(string metafile, bool GC, double GC_val);
     void init_massoc(string metafile, bool GC, double GC_val);

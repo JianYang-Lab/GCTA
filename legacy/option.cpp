@@ -34,6 +34,7 @@
 #include "analysis/PCA.h"
 #include "analysis/PCProjectWorkflow.h"
 #include "analysis/PopulationWorkflow.h"
+#include "analysis/SNPBLUPWorkflow.h"
 #include "analysis/UnivariateREMLWorkflow.h"
 
 #include "data/io/RawIllumina.h"
@@ -1204,6 +1205,12 @@ void option(int option_num, char* option_str[])
         PCProjectWorkflow workflow(std::move(*pter_gcta), pcProjectOptions(operation));
         workflow.run();
     };
+    auto runSnpBlup = [&](SNPBLUPWorkflow::Operation operation) {
+        SNPBLUPWorkflow::Options options;
+        options.operation = operation;
+        SNPBLUPWorkflow workflow(std::move(*pter_gcta), options);
+        workflow.run();
+    };
     auto simulationOptions = [&]() {
         GWASSimulationWorkflow::Options options;
         options.replicates = simu_rep;
@@ -1309,7 +1316,7 @@ void option(int option_num, char* option_str[])
         }
         else if (ld_mean_rsq_seg_flag) runLd(LDWorkflow::Operation::Region);
         else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
-        else if (blup_snp_flag) pter_gcta->blup_snp_geno();
+        else if (blup_snp_flag) runSnpBlup(SNPBLUPWorkflow::Operation::HardCalls);
         else if (mlma_flag) runMlma();
         else if (mlma_loco_flag) runMlmaLoco();
         else if (massoc_slct_flag | massoc_joint_flag) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_slct(massoc_file, massoc_wind, massoc_p, massoc_collinear, massoc_top_SNPs, massoc_joint_flag, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag, massoc_mld_slct_alg);}
@@ -1361,7 +1368,7 @@ void option(int option_num, char* option_str[])
                 else runLd(LDWorkflow::Operation::MultiSet);
         }
         else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
-        else if (blup_snp_flag) pter_gcta->blup_snp_dosage();
+        else if (blup_snp_flag) runSnpBlup(SNPBLUPWorkflow::Operation::Dosage);
         else if (massoc_sblup_flag) {pter_gcta->set_diff_freq(freq_thresh);pter_gcta->run_massoc_sblup(massoc_file, massoc_wind, massoc_sblup_fac);}
         else if (simu_qt_flag || simu_cc) runSimulation();
         else if (make_bed_flag) pter_gcta->save_plink();
