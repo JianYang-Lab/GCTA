@@ -173,4 +173,75 @@ namespace GenotypeMatrix {
             }
         }
     }
+
+    bool makeSubset(const Input &input, const std::vector<int> &snpIndices,
+                    bool dividByStd, Eigen::MatrixXf &X) {
+        if (snpIndices.empty()) return false;
+        const int n = input.keep.size(), m = snpIndices.size();
+
+        X.resize(n, m);
+        #pragma omp parallel for
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < m; j++) {
+                const int k = input.include[snpIndices[j]];
+                const int sample = input.keep[i];
+                if (!input.snp1[k][sample] || input.snp2[k][sample]) {
+                    if (input.allele1[k] == input.refA[k]) X(i, j) = input.snp1[k][sample] + input.snp2[k][sample];
+                    else X(i, j) = 2.0 - (input.snp1[k][sample] + input.snp2[k][sample]);
+                    X(i, j) -= input.mu[k];
+                } else {
+                    X(i, j) = 0.0;
+                }
+            }
+        }
+
+        if (dividByStd) {
+            std::vector<double> sd_SNP(m);
+            for (int j = 0; j < m; j++) {
+                const int k = input.include[snpIndices[j]];
+                sd_SNP[j] = input.mu[k] * (1.0 - 0.5 * input.mu[k]);
+                if (std::fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
+                else sd_SNP[j] = std::sqrt(1.0 / sd_SNP[j]);
+            }
+            for (int j = 0; j < m; j++) X.col(j) = X.col(j).array() * sd_SNP[j];
+        }
+        return true;
+    }
+
+    bool makeDominanceSubset(const Input &input, const std::vector<int> &snpIndices,
+                             bool dividByStd, Eigen::MatrixXf &X) {
+        if (snpIndices.empty()) return false;
+        const int n = input.keep.size(), m = snpIndices.size();
+
+        X.resize(n, m);
+        #pragma omp parallel for
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < m; j++) {
+                const int k = input.include[snpIndices[j]];
+                const int sample = input.keep[i];
+                if (!input.snp1[k][sample] || input.snp2[k][sample]) {
+                    if (input.allele1[k] == input.refA[k]) X(i, j) = input.snp1[k][sample] + input.snp2[k][sample];
+                    else X(i, j) = 2.0 - (input.snp1[k][sample] + input.snp2[k][sample]);
+                    if (X(i, j) < 0.5) X(i, j) = 0.0;
+                    else if (X(i, j) < 1.5) X(i, j) = input.mu[k];
+                    else X(i, j) = 2.0 * input.mu[k] - 2.0;
+                    X(i, j) -= 0.5 * input.mu[k] * input.mu[k];
+                } else {
+                    X(i, j) = 0.0;
+                }
+            }
+        }
+
+        if (dividByStd) {
+            std::vector<double> sd_SNP(m);
+            for (int j = 0; j < m; j++) {
+                const int k = input.include[snpIndices[j]];
+                sd_SNP[j] = input.mu[k] * (1.0 - 0.5 * input.mu[k]);
+                if (std::fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
+                else sd_SNP[j] = 1.0 / sd_SNP[j];
+            }
+            for (int j = 0; j < m; j++) X.col(j) = X.col(j).array() * sd_SNP[j];
+        }
+        return true;
+    }
 }

@@ -1263,71 +1263,14 @@ bool gcta::make_XMat_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_st
 {
     if(snp_indx.empty()) return false;
     if (_mu.empty()) calcu_mu();
-
-    int i = 0, j = 0, k = 0, n = _keep.size(), m = snp_indx.size();
-
-    X.resize(n, m);
-    #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            k = _include[snp_indx[j]];
-            if (!_snp_1[k][_keep[i]] || _snp_2[k][_keep[i]]) {
-                if (_allele1[k] == _ref_A[k]) X(i,j) = _snp_1[k][_keep[i]] + _snp_2[k][_keep[i]];
-                else X(i,j) = 2.0 - (_snp_1[k][_keep[i]] + _snp_2[k][_keep[i]]);
-                X(i,j) -= _mu[k];
-            } 
-            else X(i,j) = 0.0;
-        }
-    }
-
-    if(divid_by_std){
-        vector<double> sd_SNP(m);
-        for (j = 0; j < m; j++){
-            k = _include[snp_indx[j]];
-            sd_SNP[j] = _mu[k]*(1.0 - 0.5 * _mu[k]);
-            if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-            else sd_SNP[j] = sqrt(1.0 / sd_SNP[j]);
-        } 
-        for (j = 0; j < m; j++) X.col(j) = X.col(j).array() * sd_SNP[j];
-    }
-
-    return true;
+    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
+    return GenotypeMatrix::makeSubset(input, snp_indx, divid_by_std, X);
 }
 
 bool gcta::make_XMat_d_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std)
 {
     if(snp_indx.empty()) return false;
     if (_mu.empty()) calcu_mu();
-
-    int i = 0, j = 0, k = 0, n = _keep.size(), m = snp_indx.size();
-
-    X.resize(n, m);
-    #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            k = _include[snp_indx[j]];
-            if (!_snp_1[k][_keep[i]] || _snp_2[k][_keep[i]]) {
-                if (_allele1[k] == _ref_A[k]) X(i,j) = _snp_1[k][_keep[i]] + _snp_2[k][_keep[i]];
-                else X(i,j) = 2.0 - (_snp_1[k][_keep[i]] + _snp_2[k][_keep[i]]);
-                if (X(i,j) < 0.5) X(i,j) = 0.0;
-                else if (X(i,j) < 1.5) X(i,j) = _mu[k];
-                else X(i,j) = (2.0 * _mu[k] - 2.0);
-                X(i,j) -= 0.5 * _mu[k] * _mu[k];
-            } 
-            else X(i,j) = 0.0;
-        }
-    }
-
-    if(divid_by_std){
-        vector<double> sd_SNP(m);
-        for (j = 0; j < m; j++){
-            k = _include[snp_indx[j]];
-            sd_SNP[j] = _mu[k]*(1.0 - 0.5 * _mu[k]);
-            if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-            else sd_SNP[j] = 1.0 / sd_SNP[j];
-        } 
-        for (j = 0; j < m; j++) X.col(j) = X.col(j).array() * sd_SNP[j];
-    }
-
-    return true;
+    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
+    return GenotypeMatrix::makeDominanceSubset(input, snp_indx, divid_by_std, X);
 }

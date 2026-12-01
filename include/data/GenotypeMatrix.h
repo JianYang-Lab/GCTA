@@ -38,6 +38,14 @@ namespace GenotypeMatrix {
     // (or squared) sd. sd_SNP is resized, not zeroed, before accumulation.
     void standardizeDominance(const Input &input, Eigen::MatrixXf &X,
                               Eigen::VectorXd &sd_SNP, bool miss_with_mu, bool divid_by_std);
+
+    // Subset variants over include[snpIndices[j]]. Missing calls are zero.
+    // Returns false when snpIndices is empty, before touching X.
+    bool makeSubset(const Input &input, const std::vector<int> &snpIndices,
+                    bool dividByStd, Eigen::MatrixXf &X);
+    // Dominance subset: subtracts mu^2/2 after dominance coding.
+    bool makeDominanceSubset(const Input &input, const std::vector<int> &snpIndices,
+                             bool dividByStd, Eigen::MatrixXf &X);
 }
 
 #endif

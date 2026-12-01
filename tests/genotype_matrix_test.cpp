@@ -216,6 +216,52 @@ bool testStandardizeDominanceAccumulatesSd() {
         checkMatrixNear(X, {{0.0}, {2.0 / 3.0}}, 1e-6, "dominance accumulated values");
 }
 
+bool testSubset() {
+    Fixture fixture;
+    Eigen::MatrixXf X;
+    const std::vector<int> indices{0, 1};
+    const bool made = GenotypeMatrix::makeSubset(fixture.input(), indices, false, X);
+    return check(made, "subset was not built") &&
+        checkMatrixNear(X, {{0.0, 0.75}, {0.75, 1.75}}, 1e-6, "subset values");
+}
+
+bool testSubsetScaled() {
+    Fixture fixture;
+    Eigen::MatrixXf X;
+    const std::vector<int> indices{0, 1};
+    GenotypeMatrix::makeSubset(fixture.input(), indices, true, X);
+    const double scale = std::sqrt(1.0 / (0.25 * (1.0 - 0.5 * 0.25)));
+    return checkMatrixNear(X, {{0.0, 0.75 * scale}, {0.75 * scale, 1.75 * scale}},
+                           1e-5, "scaled subset values");
+}
+
+bool testSubsetEmpty() {
+    Fixture fixture;
+    Eigen::MatrixXf X;
+    const bool made = GenotypeMatrix::makeSubset(fixture.input(), {}, false, X);
+    return check(!made, "empty subset was accepted");
+}
+
+bool testDominanceSubset() {
+    Fixture fixture;
+    Eigen::MatrixXf X;
+    const std::vector<int> indices{0, 1};
+    const bool made = GenotypeMatrix::makeDominanceSubset(fixture.input(), indices, false, X);
+    return check(made, "dominance subset was not built") &&
+        checkMatrixNear(X, {{0.0, 0.21875}, {0.21875, -1.53125}}, 1e-6,
+                        "dominance subset values");
+}
+
+bool testDominanceSubsetScaled() {
+    Fixture fixture;
+    Eigen::MatrixXf X;
+    const std::vector<int> indices{0, 1};
+    GenotypeMatrix::makeDominanceSubset(fixture.input(), indices, true, X);
+    const double scale = 1.0 / (0.25 * (1.0 - 0.5 * 0.25));
+    return checkMatrixNear(X, {{0.0, 0.21875 * scale}, {0.21875 * scale, -1.53125 * scale}},
+                           1e-5, "scaled dominance subset values");
+}
+
 int main() {
     bool ok = true;
     ok = testMake() && ok;
@@ -230,6 +276,11 @@ int main() {
     ok = testScaleXchr() && ok;
     ok = testStandardizeDominance() && ok;
     ok = testStandardizeDominanceAccumulatesSd() && ok;
+    ok = testSubset() && ok;
+    ok = testSubsetScaled() && ok;
+    ok = testSubsetEmpty() && ok;
+    ok = testDominanceSubset() && ok;
+    ok = testDominanceSubsetScaled() && ok;
     if(!ok) return 1;
     std::cout << "genotype_matrix tests passed" << std::endl;
     return 0;
