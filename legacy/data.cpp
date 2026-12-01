@@ -440,33 +440,11 @@ void gcta::read_multi_bimfiles(vector<string> multi_bfiles)
 
 // Read multiple .bed files
 void update_id_chr_map(map<string, string> &chr_map, map<string, int> id_map) {
-    int i = 0;
-    map<string, string> chr_map_buf(chr_map);
-    map<string, int>::iterator iter1;
-    map<string, string>::iterator iter2;
-
-    for(iter1=id_map.begin(); iter1!=id_map.end(); iter1++) chr_map_buf.erase(iter1->first);
-    for(iter2=chr_map_buf.begin(); iter2!=chr_map_buf.end(); iter2++) chr_map.erase(iter2->first);
+    MultiFileMerge::pruneChrMap(chr_map, id_map);
 }
 
 void retrieve_snp(map<string,string> snp_chr_map, map<string,int> snp_id_map, vector<vector<pair<int,int>>> &rsnp, int nbfiles) {
-    int i = 0, j=0, snp_indx = 0;
-    string snp_indx_str = "";
-    vector<string> vs_buf;
-    map<string,string>::iterator iter1;
-    map<string,int>::iterator iter2;
-
-    rsnp.clear(); rsnp.resize(nbfiles);
-
-    for(iter1=snp_chr_map.begin(), iter2=snp_id_map.begin(); iter1 != snp_chr_map.end(); iter1++, iter2++) {
-        vs_buf.clear();
-        snp_indx_str = iter1->second;
-        StrFunc::split_string(snp_indx_str, vs_buf, ":");
-        snp_indx = iter2->second;
-        rsnp[atoi(vs_buf[0].c_str())].push_back(make_pair(atoi(vs_buf[1].c_str()), snp_indx));
-    }
-
-    for(i=0; i<nbfiles; i++) stable_sort(rsnp[i].begin(), rsnp[i].end());
+    MultiFileMerge::retrieveSnp(snp_chr_map, snp_id_map, rsnp, nbfiles);
 }
 
 void read_single_bedfile(string bedfile, vector<pair<int,int>> rsnp, vector<int> rindi, vector<vector<bool>> &snp1, vector<vector<bool>> &snp2, bool msg_flag)

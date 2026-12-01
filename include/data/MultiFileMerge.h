@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace MultiFileMerge {
@@ -39,6 +40,16 @@ namespace MultiFileMerge {
     void updateInclude(BimRecords &records, int fileIndex,
                        std::map<std::string, std::string> &snpNamePerChr,
                        BimRecords &merged);
+
+    // Removes entries of chrMap whose SNP is absent from idMap.
+    void pruneChrMap(std::map<std::string, std::string> &chrMap,
+                     const std::map<std::string, int> &idMap);
+    // Splits each "file:row" position from snpNamePerChr, groups the pairs by
+    // file and maps them to raw SNP indices; each file's list is stable-sorted.
+    void retrieveSnp(const std::map<std::string, std::string> &snpNamePerChr,
+                     const std::map<std::string, int> &snpIdMap,
+                     std::vector<std::vector<std::pair<int, int>>> &rsnp,
+                     int fileCount);
 }
 
 #endif

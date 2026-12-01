@@ -87,6 +87,29 @@ bool testUpdateIncludeRenamesDuplicate() {
               "merged names after rename differ");
 }
 
+bool testPruneChrMap() {
+    std::map<std::string, std::string> chrMap{{"a", "0:0"}, {"b", "0:1"}, {"c", "1:0"}};
+    MultiFileMerge::pruneChrMap(chrMap, {{"a", 0}});
+    return check(chrMap == std::map<std::string, std::string>{{"a", "0:0"}},
+                 "pruned chr map differs");
+}
+
+bool testRetrieveSnp() {
+    std::vector<std::vector<std::pair<int, int>>> rsnp;
+    MultiFileMerge::retrieveSnp({{"a", "1:2"}, {"b", "0:1"}, {"c", "1:0"}},
+                                {{"a", 5}, {"b", 3}, {"c", 7}}, rsnp, 2);
+    return check(rsnp.size() == 2, "file count differs") &&
+        check(rsnp[0] == std::vector<std::pair<int, int>>{{1, 3}}, "first file pairs differ") &&
+        check(rsnp[1] == std::vector<std::pair<int, int>>{{0, 7}, {2, 5}},
+              "second file pairs differ");
+}
+
+bool testRetrieveSnpEmpty() {
+    std::vector<std::vector<std::pair<int, int>>> rsnp{{}};
+    MultiFileMerge::retrieveSnp({}, {}, rsnp, 1);
+    return check(rsnp.size() == 1 && rsnp[0].empty(), "empty retrieval is not a no-op");
+}
+
 }
 
 int main() {
@@ -95,6 +118,9 @@ int main() {
     ok = testUpdateKeepConsistentSecondPass() && ok;
     ok = testUpdateIncludeAppends() && ok;
     ok = testUpdateIncludeRenamesDuplicate() && ok;
+    ok = testPruneChrMap() && ok;
+    ok = testRetrieveSnp() && ok;
+    ok = testRetrieveSnpEmpty() && ok;
     if(!ok) return 1;
     std::cout << "multi_file_merge tests passed" << std::endl;
     return 0;

@@ -1,7 +1,10 @@
 #include "data/MultiFileMerge.h"
 
 #include "infra/Logger.h"
+#include "infra/utils.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <sstream>
 
 namespace MultiFileMerge {
@@ -81,5 +84,38 @@ namespace MultiFileMerge {
         merged.bp.insert(merged.bp.end(), records.bp.begin(), records.bp.end());
         merged.allele1.insert(merged.allele1.end(), records.allele1.begin(), records.allele1.end());
         merged.allele2.insert(merged.allele2.end(), records.allele2.begin(), records.allele2.end());
+    }
+
+    // Removes entries of chrMap whose SNP is absent from idMap.
+    void pruneChrMap(std::map<std::string, std::string> &chrMap,
+                     const std::map<std::string, int> &idMap) {
+        std::map<std::string, std::string> buffer(chrMap);
+        for (const auto &item : idMap) buffer.erase(item.first);
+        for (const auto &item : buffer) chrMap.erase(item.first);
+    }
+
+    // Splits each "file:row" position from snpNamePerChr, groups the pairs by
+    // file and maps them to raw SNP indices; each file's list is stable-sorted.
+    void retrieveSnp(const std::map<std::string, std::string> &snpNamePerChr,
+                     const std::map<std::string, int> &snpIdMap,
+                     std::vector<std::vector<std::pair<int, int>>> &rsnp,
+                     int fileCount) {
+        rsnp.clear();
+        rsnp.resize(fileCount);
+        // Legacy parallel iteration: both maps are keyed by the same SNP names
+        // with identical ordering, so index-walking preserves the pairing.
+        auto iter2 = snpIdMap.begin();
+        for (auto iter1 = snpNamePerChr.begin(); iter1 != snpNamePerChr.end(); iter1++, iter2++) {
+            std::vector<std::string> fields;
+            const std::string position = iter1->second;
+            const char separator[] = ":";
+            const int count = split_legacy_string(position, fields, separator);
+            (void)count;
+            const int fileIndex = std::atoi(fields[0].c_str());
+            rsnp[fileIndex].push_back(std::make_pair(std::atoi(fields[1].c_str()), iter2->second));
+        }
+        for (int i = 0; i < fileCount; i++) {
+            std::stable_sort(rsnp[i].begin(), rsnp[i].end());
+        }
     }
 }
