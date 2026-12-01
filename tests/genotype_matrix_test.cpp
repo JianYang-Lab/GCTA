@@ -2,6 +2,7 @@
 
 #include <Eigen/Dense>
 
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -27,6 +28,30 @@ bool checkMatrix(const Eigen::MatrixXf &actual,
     return true;
 }
 
+bool checkMatrixNear(const Eigen::MatrixXf &actual,
+                     const std::vector<std::vector<double>> &expected,
+                     double tolerance, const std::string &label) {
+    if(!check(actual.rows() == static_cast<int>(expected.size()), label + " row count differs")) return false;
+    for (size_t row = 0; row < expected.size(); row++) {
+        if(!check(actual.cols() == static_cast<int>(expected[row].size()), label + " column count differs")) return false;
+        for (size_t col = 0; col < expected[row].size(); col++) {
+            if(!check(std::abs(actual(row, col) - expected[row][col]) <= tolerance,
+                      label + " value differs")) return false;
+        }
+    }
+    return true;
+}
+
+bool checkSd(const Eigen::VectorXd &actual,
+             const std::vector<double> &expected,
+             const std::string &label) {
+    if(!check(actual.size() == static_cast<int>(expected.size()), label + " size differs")) return false;
+    for (size_t index = 0; index < expected.size(); index++) {
+        if(!check(actual[index] == expected[index], label + " value differs")) return false;
+    }
+    return true;
+}
+
 struct Fixture {
     std::vector<int> include{0, 1};
     std::vector<int> keep{0, 1};
@@ -36,10 +61,11 @@ struct Fixture {
     std::vector<std::string> allele1{"A", "A"};
     std::vector<std::string> refA{"A", "A"};
     std::vector<double> mu{0.25, 0.25};
+    std::vector<int> sex{1, 2};
     bool dosage = false;
 
     GenotypeMatrix::Input input() {
-        return {include, keep, snp1, snp2, genoDose, allele1, refA, mu, dosage};
+        return {include, keep, snp1, snp2, genoDose, allele1, refA, mu, sex, dosage};
     }
 };
 
@@ -112,6 +138,84 @@ bool testDominanceDosage() {
 
 }
 
+bool testStandardize() {
+    Fixture fixture;
+    Eigen::MatrixXf X(2, 2);
+    X << 1.0f, 2.0f, 0.0f, 1.0f;
+    Eigen::VectorXd sd;
+    GenotypeMatrix::standardize(fixture.input(), X, sd, false, true);
+    const double scale = std::sqrt(1.0 / (0.25 * (1.0 - 0.5 * 0.25)));
+    bool ok = checkSd(sd, {scale, scale}, "standardize sd") &&
+        checkMatrixNear(X, {{(1.0 - 0.25) * scale, (2.0 - 0.25) * scale},
+                            {(0.0 - 0.25) * scale, (1.0 - 0.25) * scale}}, 1e-5,
+                        "standardize values");
+    X << 1.0f, 2.0f, 0.0f, 1.0f;
+    GenotypeMatrix::standardize(fixture.input(), X, sd, false, false);
+    return ok && checkMatrixNear(X, {{0.75, 1.75}, {-0.25, 0.75}}, 1e-6,
+                                 "standardize unscaled");
+}
+
+bool testStandardizeDosage() {
+    Fixture fixture;
+    fixture.include = {0};
+    fixture.dosage = true;
+    fixture.mu = {1.0, 1.0};
+    Eigen::MatrixXf X(2, 1);
+    X << 0.5f, 1.5f;
+    Eigen::VectorXd sd;
+    GenotypeMatrix::standardize(fixture.input(), X, sd, false, true);
+    const double scale = std::sqrt(1.0 / 0.5);
+    return checkSd(sd, {scale}, "standardize dosage sd") &&
+        checkMatrixNear(X, {{-0.5 * scale}, {0.5 * scale}}, 1e-6,
+                        "standardize dosage values");
+}
+
+bool testScaleXchr() {
+    Fixture fixture;
+    Eigen::MatrixXf X(2, 2);
+    X << 1.0f, 1e6f, 0.0f, 1.0f;
+    Eigen::VectorXd sd;
+    GenotypeMatrix::standardize(fixture.input(), X, sd, true, false);
+    GenotypeMatrix::scaleXchr(fixture.input(), X, true);
+    const double scale = std::sqrt(0.5);
+    return checkMatrixNear(X, {{(1.0 - 0.25) * scale, 0.0}, {-0.25, 0.75}}, 1e-6,
+                           "xchr scaling");
+}
+
+bool testStandardizeDominance() {
+    Fixture fixture;
+    Eigen::MatrixXf X(2, 2);
+    X << 1.0f, 2.0f, 0.0f, 1e6f;
+    Eigen::VectorXd sd;
+    GenotypeMatrix::standardizeDominance(fixture.input(), X, sd, true, true);
+    const double scale = 1.0 / (0.25 * (1.0 - 0.5 * 0.25));
+    const double psq = 0.5 * 0.25 * 0.25;
+    bool ok = checkSd(sd, {scale, scale}, "dominance sd") &&
+        checkMatrixNear(X, {{(1.0 - psq) * scale, (2.0 - psq) * scale},
+                            {(0.0 - psq) * scale, 0.0}}, 1e-5,
+                        "dominance standardized");
+    X << 1.0f, 2.0f, 0.0f, 1e6f;
+    GenotypeMatrix::standardizeDominance(fixture.input(), X, sd, true, false);
+    return ok && checkSd(sd, {0.21875 * 0.21875, 0.21875 * 0.21875},
+                         "dominance unscaled sd") &&
+        checkMatrixNear(X, {{1.0 - psq, 2.0 - psq}, {0.0 - psq, 0.0}}, 1e-6,
+                        "dominance unscaled values");
+}
+
+bool testStandardizeDominanceAccumulatesSd() {
+    Fixture fixture;
+    fixture.include = {0};
+    fixture.dosage = true;
+    fixture.mu = {1.0, 1.0};
+    Eigen::MatrixXf X(2, 1);
+    X << 0.5f, 1.5f;
+    Eigen::VectorXd sd(1);
+    sd << 1.0;
+    GenotypeMatrix::standardizeDominance(fixture.input(), X, sd, false, true);
+    return checkSd(sd, {2.0 / 3.0}, "dominance accumulated sd") &&
+        checkMatrixNear(X, {{0.0}, {2.0 / 3.0}}, 1e-6, "dominance accumulated values");
+}
+
 int main() {
     bool ok = true;
     ok = testMake() && ok;
@@ -121,6 +225,11 @@ int main() {
     ok = testDominance() && ok;
     ok = testDominanceObservedZero() && ok;
     ok = testDominanceDosage() && ok;
+    ok = testStandardize() && ok;
+    ok = testStandardizeDosage() && ok;
+    ok = testScaleXchr() && ok;
+    ok = testStandardizeDominance() && ok;
+    ok = testStandardizeDominanceAccumulatesSd() && ok;
     if(!ok) return 1;
     std::cout << "genotype_matrix tests passed" << std::endl;
     return 0;

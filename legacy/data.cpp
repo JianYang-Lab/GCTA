@@ -1204,7 +1204,7 @@ bool gcta::make_XMat(MatrixXf &X)
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes (individual major mode) ..." << endl;
-    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _dosage_flag};
+    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
     return GenotypeMatrix::make(input, X);
 }
 
@@ -1213,98 +1213,27 @@ bool gcta::make_XMat_d(MatrixXf &X)
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes for dominance effects (individual major mode) ..." << endl;
-    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _dosage_flag};
+    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
     return GenotypeMatrix::makeDominance(input, X);
 }
 
 void gcta::std_XMat(MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std)
 {
     if (_mu.empty()) calcu_mu();
-
-    unsigned long i = 0, j = 0, n = _keep.size(), m = _include.size();
-    sd_SNP.resize(m);
-    if (_dosage_flag) {
-        for (j = 0; j < m; j++)  sd_SNP[j] = (X.col(j) - VectorXf::Constant(n, _mu[_include[j]])).squaredNorm() / (n - 1.0);
-    } 
-    else {
-        for (j = 0; j < m; j++) sd_SNP[j] = _mu[_include[j]]*(1.0 - 0.5 * _mu[_include[j]]);
-    }
-    if (divid_by_std) {
-        for (j = 0; j < m; j++) {
-            if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-            else sd_SNP[j] = sqrt(1.0 / sd_SNP[j]);
-        }
-    }
-
-    #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            if (X(i,j) < 1e5) {
-                X(i,j) -= _mu[_include[j]];
-                if (divid_by_std) X(i,j) *= sd_SNP[j];
-            } 
-            else if (miss_with_mu) X(i,j) = 0.0;
-        }
-    }
-
+    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
+    GenotypeMatrix::standardize(input, X, sd_SNP, miss_with_mu, divid_by_std);
     if (!grm_xchr_flag) return;
 
     // for the X-chromosome
     check_sex();
-    double f_buf = sqrt(0.5);
-
-    #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
-        if (_sex[_keep[i]] == 1) {
-            for (j = 0; j < m; j++) {
-                if (X(i,j) < 1e5) X(i,j) *= f_buf;
-                else if (miss_with_mu) X(i,j) = 0.0;
-            }
-        }
-    }
+    GenotypeMatrix::scaleXchr(input, X, miss_with_mu);
 }
 
 void gcta::std_XMat_d(MatrixXf &X, eigenVector &sd_SNP, bool miss_with_mu, bool divid_by_std)
 {
     if (_mu.empty()) calcu_mu();
-
-    unsigned long i = 0, j = 0, n = _keep.size(), m = _include.size();
-    sd_SNP.resize(m);
-    if (_dosage_flag) {
-        #pragma omp parallel for private(i)
-        for (j = 0; j < m; j++) {
-            for (i = 0; i < n; i++) {
-                double d_buf = (X(i,j) - _mu[_include[j]]);
-                sd_SNP[j] += d_buf*d_buf;
-            }
-            sd_SNP[j] /= (n - 1.0);
-        }
-    } 
-    else {
-        for (j = 0; j < m; j++) sd_SNP[j] = _mu[_include[j]]*(1.0 - 0.5 * _mu[_include[j]]);
-    }
-    if (divid_by_std) {
-        for (j = 0; j < m; j++) {
-            if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-            else sd_SNP[j] = 1.0 / sd_SNP[j];
-        }
-    } 
-    else {
-        for (j = 0; j < m; j++) sd_SNP[j] = sd_SNP[j] * sd_SNP[j];
-    }
-    vector<double> psq(m);
-    for (j = 0; j < m; j++) psq[j] = 0.5 * _mu[_include[j]] * _mu[_include[j]];
-
-    #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            if (X(i,j) < 1e5) {
-                X(i,j) -= psq[j];
-                if (divid_by_std) X(i,j) *= sd_SNP[j];
-            } 
-            else if (miss_with_mu) X(i,j) = 0.0;
-        }
-    }
+    GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
+    GenotypeMatrix::standardizeDominance(input, X, sd_SNP, miss_with_mu, divid_by_std);
 }
 
 void gcta::makex_eigenVector(int j, eigenVector &x, bool resize, bool minus_2p)

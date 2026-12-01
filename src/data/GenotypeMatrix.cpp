@@ -1,5 +1,7 @@
 #include "data/GenotypeMatrix.h"
 
+#include <cmath>
+
 namespace GenotypeMatrix {
     bool make(const Input &input, Eigen::MatrixXf &X) {
         bool have_mis = false;
@@ -79,5 +81,96 @@ namespace GenotypeMatrix {
             }
         }
         return have_mis;
+    }
+
+    void standardize(const Input &input, Eigen::MatrixXf &X,
+                     Eigen::VectorXd &sd_SNP, bool miss_with_mu, bool divid_by_std) {
+        const unsigned long n = input.keep.size(), m = input.include.size();
+        sd_SNP.resize(m);
+        if (input.dosage) {
+            for (unsigned long j = 0; j < m; j++) {
+                sd_SNP[j] = (X.col(j) - Eigen::VectorXf::Constant(n, input.mu[input.include[j]])).squaredNorm() / (n - 1.0);
+            }
+        } else {
+            for (unsigned long j = 0; j < m; j++) {
+                sd_SNP[j] = input.mu[input.include[j]] * (1.0 - 0.5 * input.mu[input.include[j]]);
+            }
+        }
+        if (divid_by_std) {
+            for (unsigned long j = 0; j < m; j++) {
+                if (std::fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
+                else sd_SNP[j] = std::sqrt(1.0 / sd_SNP[j]);
+            }
+        }
+
+        #pragma omp parallel for
+        for (unsigned long i = 0; i < n; i++) {
+            for (unsigned long j = 0; j < m; j++) {
+                if (X(i, j) < 1e5) {
+                    X(i, j) -= input.mu[input.include[j]];
+                    if (divid_by_std) X(i, j) *= sd_SNP[j];
+                } else if (miss_with_mu) {
+                    X(i, j) = 0.0;
+                }
+            }
+        }
+    }
+
+    void scaleXchr(const Input &input, Eigen::MatrixXf &X, bool miss_with_mu) {
+        const double f_buf = std::sqrt(0.5);
+        const unsigned long n = input.keep.size(), m = input.include.size();
+        #pragma omp parallel for
+        for (unsigned long i = 0; i < n; i++) {
+            if (input.sex[input.keep[i]] == 1) {
+                for (unsigned long j = 0; j < m; j++) {
+                    if (X(i, j) < 1e5) X(i, j) *= f_buf;
+                    else if (miss_with_mu) X(i, j) = 0.0;
+                }
+            }
+        }
+    }
+
+    void standardizeDominance(const Input &input, Eigen::MatrixXf &X,
+                              Eigen::VectorXd &sd_SNP, bool miss_with_mu, bool divid_by_std) {
+        const unsigned long n = input.keep.size(), m = input.include.size();
+        sd_SNP.resize(m);
+        if (input.dosage) {
+            #pragma omp parallel for
+            for (unsigned long j = 0; j < m; j++) {
+                for (unsigned long i = 0; i < n; i++) {
+                    const double d_buf = X(i, j) - input.mu[input.include[j]];
+                    sd_SNP[j] += d_buf * d_buf;
+                }
+                sd_SNP[j] /= (n - 1.0);
+            }
+        } else {
+            for (unsigned long j = 0; j < m; j++) {
+                sd_SNP[j] = input.mu[input.include[j]] * (1.0 - 0.5 * input.mu[input.include[j]]);
+            }
+        }
+        if (divid_by_std) {
+            for (unsigned long j = 0; j < m; j++) {
+                if (std::fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
+                else sd_SNP[j] = 1.0 / sd_SNP[j];
+            }
+        } else {
+            for (unsigned long j = 0; j < m; j++) sd_SNP[j] = sd_SNP[j] * sd_SNP[j];
+        }
+        std::vector<double> psq(m);
+        for (unsigned long j = 0; j < m; j++) {
+            psq[j] = 0.5 * input.mu[input.include[j]] * input.mu[input.include[j]];
+        }
+
+        #pragma omp parallel for
+        for (unsigned long i = 0; i < n; i++) {
+            for (unsigned long j = 0; j < m; j++) {
+                if (X(i, j) < 1e5) {
+                    X(i, j) -= psq[j];
+                    if (divid_by_std) X(i, j) *= sd_SNP[j];
+                } else if (miss_with_mu) {
+                    X(i, j) = 0.0;
+                }
+            }
+        }
     }
 }
