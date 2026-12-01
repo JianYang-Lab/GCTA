@@ -22,6 +22,7 @@
 #include "analysis/GRMConversion.h"
 #include "analysis/GRMMerge.h"
 #include "analysis/GRMPruning.h"
+#include "analysis/GRMWorkflow.h"
 #include "analysis/GeneticDistance.h"
 #include "analysis/HEAnalysis.h"
 #include "analysis/PCA.h"
@@ -1283,9 +1284,30 @@ void option(int option_num, char* option_str[])
         pter_gcta->set_cv_blup(cv_blup);
         pter_gcta->fit_reml(grm_file, phen_file, qcovar_file, covar_file, qgxe_file, gxe_file, kp_indi_file, rm_indi_file, update_sex_file, mphen, grm_cutoff, grm_adj_fac, dosage_compen, m_grm_flag, pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_mtd, MaxIter, reml_priors, reml_priors_var, reml_drop, no_lrt, prevalence, no_constrain, mlma_flag, within_family, reml_bending, reml_diag_one, weight_file);
     } else if (grm_flag || m_grm_flag) {
-        if (pca_flag) pter_gcta->pca(grm_file, kp_indi_file, rm_indi_file, grm_cutoff, m_grm_flag, out_pc_num);
-        else if (make_grm_flag) pter_gcta->save_grm(grm_file, kp_indi_file, rm_indi_file, update_sex_file, grm_cutoff, grm_adj_fac, dosage_compen, m_grm_flag, grm_out_bin_flag);
-        else if (bK_threshold > -1) pter_gcta->grm_bK(grm_file, kp_indi_file, rm_indi_file, bK_threshold, grm_out_bin_flag);
+        if (pca_flag || make_grm_flag || bK_threshold > -1) {
+            GRMWorkflow::Options grm_options;
+            grm_options.grmFile = grm_file;
+            grm_options.multiGrm = m_grm_flag;
+            grm_options.keepFile = kp_indi_file;
+            grm_options.removeFile = rm_indi_file;
+            grm_options.inputBinary = grm_bin_flag || m_grm_bin_flag;
+            grm_options.outputBinary = grm_out_bin_flag;
+            grm_options.outputPrefix = out;
+            if (pca_flag) {
+                grm_options.operation = GRMWorkflow::Operation::PCA;
+                grm_options.cutoff = grm_cutoff;
+                grm_options.pcCount = out_pc_num;
+            } else if (make_grm_flag) {
+                grm_options.sexFile = update_sex_file;
+                grm_options.cutoff = grm_cutoff;
+                grm_options.adjustmentFactor = grm_adj_fac;
+                grm_options.dosageCompensation = dosage_compen;
+            } else {
+                grm_options.operation = GRMWorkflow::Operation::PruneBigK;
+                grm_options.bigKThreshold = bK_threshold;
+            }
+            GRMWorkflow::run(grm_options);
+        }
     }
     else if (ld_mean_rsq_seg_flag) pter_gcta->ld_seg(LD_file, LD_seg, LD_wind, LD_rsq_cutoff, dominance_flag);
     else LOGGER.e(0, "no analysis has been launched by the option(s).\n");

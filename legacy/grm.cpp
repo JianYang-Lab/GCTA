@@ -15,8 +15,6 @@
 #include "analysis/GRMBuilder.h"
 #include "analysis/GRMManipulation.h"
 #include "analysis/GRMMerge.h"
-#include "analysis/GRMPruning.h"
-#include "analysis/PCA.h"
 #include "analysis/PCALoading.h"
 #include "analysis/ProjectLoading.h"
 #include "analysis/REMLSampleLayout.h"
@@ -77,12 +75,6 @@ void gcta::make_grm(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool outpu
         have_mis, _dosage_flag, _fid, _pid, _out};
     GRMBuilder::build(input);
     _out = out_buf;
-}
-
-void gcta::output_grm(bool output_grm_bin)
-{
-    DenseGRM::Output output{_grm, _grm_N, _fid, _pid, _keep};
-    DenseGRM::write(output, _out, output_grm_bin);
 }
 
 int gcta::read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only)
@@ -149,76 +141,8 @@ void gcta::dc(int dosage_compen) {
     GRMManipulation::dosageCompensate(_grm, _keep, _sex, dosage_compen);
 }
 
-void gcta::manipulate_grm(string grm_file, string keep_indi_file, string remove_indi_file, string sex_file, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool merge_grm_flag, bool dont_read_N)
-{
-    vector<string> grm_id;
-    if (merge_grm_flag) merge_grm(grm_file);
-    else read_grm(grm_file, grm_id, true, false, dont_read_N);
-
-    if (!keep_indi_file.empty()) keep_indi(keep_indi_file);
-    if (!remove_indi_file.empty()) remove_indi(remove_indi_file);
-    if (grm_cutoff>-1.0) rm_cor_indi(grm_cutoff);
-    if (!sex_file.empty()) update_sex(sex_file);
-    if (adj_grm_fac>-1.0) adj_grm(adj_grm_fac);
-    if (dosage_compen>-1) dc(dosage_compen);
-    if (grm_cutoff>-1.0 || !keep_indi_file.empty() || !remove_indi_file.empty()) {
-        GRMManipulation::subset(_grm, _keep);
-        if(!dont_read_N) GRMManipulation::subset(_grm_N, _keep);
-    }
-}
-
-void gcta::save_grm(string grm_file, string keep_indi_file, string remove_indi_file, string sex_file, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool merge_grm_flag, bool output_grm_bin) {
-    if (dosage_compen>-1) check_sex();
-    manipulate_grm(grm_file, keep_indi_file, remove_indi_file, sex_file, grm_cutoff, adj_grm_fac, dosage_compen, merge_grm_flag);
-    output_grm(output_grm_bin);
-}
-
-void gcta::merge_grm(string merge_grm_file) {
-    vector<string> grm_files, grm_id;
-    read_grm_filenames(merge_grm_file, grm_files);
-
-    for (int f = 0; f < grm_files.size(); f++) {
-        read_grm(grm_files[f], grm_id, false, true);
-        update_id_map_kp(grm_id, _id_map, _keep);
-    }
-    vector<string> uni_id;
-    for (int i = 0; i < _keep.size(); i++) uni_id.push_back(_fid[_keep[i]] + ":" + _pid[_keep[i]]);
-    _n = uni_id.size();
-    if (_n == 0) LOGGER.e(0, "no individual is in common among the GRM files.");
-    else LOGGER << _n << " individuals in common in the GRM files." << endl;
-
-    vector<GRMMerge::Source> sources;
-    sources.reserve(grm_files.size());
-    for (int f = 0; f < grm_files.size(); f++) {
-        LOGGER << "Reading the GRM from the " << f + 1 << "th file ..." << endl;
-        read_grm(grm_files[f], grm_id);
-        sources.push_back({grm_id, DenseGRM::MatrixData{_grm, _grm_N}});
-    }
-    DenseGRM::MatrixData merged = GRMMerge::merge(sources, uni_id);
-    _grm = merged.matrix;
-    _grm_N = merged.counts;
-}
-
 void gcta::read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log) {
     grm_files = GRMMerge::readFileList(merge_grm_file, out_log);
-}
-
-void gcta::grm_bK(string grm_file, string keep_indi_file, string remove_indi_file, double threshold, bool grm_out_bin_flag)
-{
-    vector<string> grm_id;
-    read_grm(grm_file, grm_id);
-    if (!keep_indi_file.empty()) keep_indi(keep_indi_file);
-    if (!remove_indi_file.empty()) remove_indi(remove_indi_file);
-    GRMPruning::apply(_grm, _grm_N, _keep, threshold,
-        !keep_indi_file.empty() || !remove_indi_file.empty());
-    output_grm(grm_out_bin_flag);
-}
-
-void gcta::pca(string grm_file, string keep_indi_file, string remove_indi_file, double grm_cutoff, bool merge_grm_flag, int out_pc_num)
-{
-    manipulate_grm(grm_file, keep_indi_file, remove_indi_file, "", grm_cutoff, -2.0, -2, merge_grm_flag, true);
-    _grm_N.resize(0, 0);
-    PCA::write(_grm, _fid, _pid, _keep, _out, out_pc_num);
 }
 
 void gcta::snp_pc_loading(string pc_file)
