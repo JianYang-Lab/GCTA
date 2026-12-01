@@ -17,6 +17,7 @@
  */
 
 #include <cstdio>
+#include <utility>
 
 #include "analysis/BivariateREMLWorkflow.h"
 #include "analysis/GRMAlignment.h"
@@ -26,6 +27,7 @@
 #include "analysis/GRMWorkflow.h"
 #include "analysis/GeneticDistance.h"
 #include "analysis/HEAnalysis.h"
+#include "analysis/MLMAWorkflow.h"
 #include "analysis/PCA.h"
 #include "analysis/UnivariateREMLWorkflow.h"
 
@@ -1146,6 +1148,34 @@ void option(int option_num, char* option_str[])
     pter_gcta->set_reml_diag_mul(reml_diag_mul);
     pter_gcta->set_diff_freq(freq_thresh); 
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
+    auto runMlma = [&]() {
+        MLMAWorkflow::Options options;
+        options.grmFile = grm_file;
+        options.multiGrm = m_grm_flag;
+        options.subtractGrmFile = subtract_grm_file;
+        options.inputBinary = grm_bin_flag || m_grm_bin_flag;
+        options.phenotypeFile = phen_file;
+        options.quantitativeCovariateFile = qcovar_file;
+        options.covariateFile = covar_file;
+        options.selectedTrait = mphen;
+        options.maxIterations = MaxIter;
+        options.priorProportions = reml_priors;
+        options.priorVariances = reml_priors_var;
+        options.noConstraint = no_constrain;
+        options.withinFamily = within_family;
+        options.inbred = make_grm_inbred_flag;
+        options.noAdjustCovariates = mlma_no_adj_covar;
+        options.remlMethod = reml_mtd;
+        options.inversion.method = reml_inv_method;
+        options.inversion.diagonalAdjustment = reml_diagV_adj;
+        options.inversion.diagonalMultiplier = reml_diag_mul;
+        options.fixedVariance = reml_fixed_var_flag;
+        options.forceConverge = reml_force_converge_flag;
+        options.noConverge = reml_no_converge_flag;
+        options.allowConstrainedRun = reml_allow_constrain_run;
+        MLMAWorkflow workflow(std::move(*pter_gcta), std::move(options));
+        workflow.run();
+    };
     if (bfile_flag) {
         if (bfile2_flag) {
             LOGGER << "There are two datasets specified (in PLINK binary PED format).\nReading dataset 1 ..." << endl;
@@ -1199,7 +1229,7 @@ void option(int option_num, char* option_str[])
         else if (ld_mean_rsq_seg_flag) pter_gcta->ld_seg(LD_file, LD_seg, LD_wind, LD_rsq_cutoff, dominance_flag);
         else if (ld_max_rsq_flag) pter_gcta ->calcu_max_ld_rsq(LD_wind, LD_rsq_cutoff, dominance_flag);
         else if (blup_snp_flag) pter_gcta->blup_snp_geno();
-        else if (mlma_flag) pter_gcta->mlma(grm_file, m_grm_flag, subtract_grm_file, phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, within_family, make_grm_inbred_flag, mlma_no_adj_covar);
+        else if (mlma_flag) runMlma();
         else if (mlma_loco_flag) pter_gcta->mlma_loco(phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, make_grm_inbred_flag, mlma_no_adj_covar);
         else if (massoc_slct_flag | massoc_joint_flag) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_slct(massoc_file, massoc_wind, massoc_p, massoc_collinear, massoc_top_SNPs, massoc_joint_flag, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag, massoc_mld_slct_alg);}
         else if (!massoc_cond_snplist.empty()) {pter_gcta->set_massoc_pC_thresh(massoc_out_pC_thresh); pter_gcta->run_massoc_cond(massoc_file, massoc_cond_snplist, massoc_wind, massoc_collinear, massoc_gc_flag, massoc_gc_val, massoc_actual_geno_flag);}
@@ -1255,7 +1285,7 @@ void option(int option_num, char* option_str[])
         else if (simu_qt_flag || simu_cc) pter_gcta->GWAS_simu(bfile, simu_rep, simu_causal, simu_case_num, simu_control_num, simu_h2, simu_K, simu_seed, simu_output_causal, simu_emb_flag, simu_eff_mod);
         else if (make_bed_flag) pter_gcta->save_plink();
         else if (fst_flag) pter_gcta->Fst(subpopu_file);
-        else if (mlma_flag) pter_gcta->mlma(grm_file, m_grm_flag, subtract_grm_file, phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, within_family, make_grm_inbred_flag, mlma_no_adj_covar);
+        else if (mlma_flag) runMlma();
         else if (mlma_loco_flag) pter_gcta->mlma_loco(phen_file, qcovar_file, covar_file, mphen, MaxIter, reml_priors, reml_priors_var, no_constrain, make_grm_inbred_flag, mlma_no_adj_covar);
     } else if (HE_reg_flag) {
         HEAnalysis::Options options;

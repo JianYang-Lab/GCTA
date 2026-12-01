@@ -24,6 +24,7 @@ typedef VectorXd eigenVector;
 class GenotypeData {
 public:
     GenotypeData(int autosomeNum, double rmLdCutoff, string outputPrefix);
+    GenotypeData(GenotypeData &&) = default;
     virtual ~GenotypeData() = default;
 
     void read_famfile(string famfile);
