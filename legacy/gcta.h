@@ -51,11 +51,6 @@ public:
     gcta(int autosome_num, double rm_ld_cutoff, string out);
     virtual ~gcta();
 
-    void make_grm(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd, bool mlmassoc, bool diag_f3_flag = false, string subpopu_file = "");
-    //void make_grm_pca(bool grm_d_flag, bool grm_xchr_flag, bool inbred, bool output_bin, int grm_mtd, double wind_size, bool mlmassoc);
-    void snp_pc_loading(string pc_file);
-    void project_loading(string pc_load, int N); 
-
     void blup_snp_geno();
     void blup_snp_dosage();
 
@@ -142,9 +137,6 @@ private:
     void adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
 
 private:
-    // shared sample count used by PC loading
-    int _n;
-
     // joint analysis of META
     bool _jma_actual_geno;
     int _jma_wind_size;

@@ -21,6 +21,7 @@
 
 #include "analysis/BivariateREMLWorkflow.h"
 #include "analysis/GRMAlignment.h"
+#include "analysis/GRMConstructionWorkflow.h"
 #include "analysis/GRMConversion.h"
 #include "analysis/GRMMerge.h"
 #include "analysis/GRMPruning.h"
@@ -31,6 +32,7 @@
 #include "analysis/LDWorkflow.h"
 #include "analysis/MLMAWorkflow.h"
 #include "analysis/PCA.h"
+#include "analysis/PCProjectWorkflow.h"
 #include "analysis/PopulationWorkflow.h"
 #include "analysis/UnivariateREMLWorkflow.h"
 
@@ -1174,6 +1176,34 @@ void option(int option_num, char* option_str[])
         PopulationWorkflow workflow(std::move(*pter_gcta), populationOptions(operation));
         workflow.run();
     };
+    auto grmConstructionOptions = [&]() {
+        GRMConstructionWorkflow::Options options;
+        options.dominance = dominance_flag;
+        options.xchr = make_grm_xchar_flag;
+        options.inbred = make_grm_inbred_flag;
+        options.outputBinary = grm_out_bin_flag;
+        options.method = make_grm_mtd;
+        options.associationOnly = false;
+        options.diagonalF3 = make_grm_f3_flag;
+        options.subpopulationFile = subpopu_file;
+        return options;
+    };
+    auto runGrmConstruction = [&]() {
+        GRMConstructionWorkflow workflow(std::move(*pter_gcta), grmConstructionOptions());
+        workflow.run();
+    };
+    auto pcProjectOptions = [&](PCProjectWorkflow::Operation operation) {
+        PCProjectWorkflow::Options options;
+        options.operation = operation;
+        options.pcFile = pc_file;
+        options.projectFile = project_file;
+        options.projectN = project_N;
+        return options;
+    };
+    auto runPcProject = [&](PCProjectWorkflow::Operation operation) {
+        PCProjectWorkflow workflow(std::move(*pter_gcta), pcProjectOptions(operation));
+        workflow.run();
+    };
     auto simulationOptions = [&]() {
         GWASSimulationWorkflow::Options options;
         options.replicates = simu_rep;
@@ -1269,7 +1299,7 @@ void option(int option_num, char* option_str[])
         if (out_freq_flag) pter_gcta->save_freq(out_ssq_flag);
         else if (!paa_file.empty()) runPopulation(PopulationWorkflow::Operation::Paa);
         else if (ibc) runPopulation(PopulationWorkflow::Operation::Ibc);
-        else if (make_grm_flag) pter_gcta->make_grm(dominance_flag, make_grm_xchar_flag, make_grm_inbred_flag, grm_out_bin_flag, make_grm_mtd, false, make_grm_f3_flag, subpopu_file);
+        else if (make_grm_flag) runGrmConstruction();
         else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
         else if (LD) runLd(LDWorkflow::Operation::Blocks);
         else if (LD_prune_rsq>-1.0) runLd(LDWorkflow::Operation::Prune);
@@ -1300,8 +1330,8 @@ void option(int option_num, char* option_str[])
            else if(!mbat_snpset_file.empty()) pter_gcta->mbat(mbat_sAssoc_file, mbat_snpset_file, mbat_svd_gamma, sbat_ld_cutoff, mbat_write_snpset,massoc_gc_flag, massoc_gc_val,mbat_print_all_p);
         }
         else if(gwas_adj_pc_flag) { pcl_flag=false; pter_gcta->pc_adjust(pcadjust_list_file, pc_file, freq_thresh, pc_adj_wind_size); }
-        else if(pcl_flag) pter_gcta->snp_pc_loading(pc_file);
-        else if(project_flag) pter_gcta->project_loading(project_file, project_N);
+        else if(pcl_flag) runPcProject(PCProjectWorkflow::Operation::PcLoading);
+        else if(project_flag) runPcProject(PCProjectWorkflow::Operation::Project);
     } else if (dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) {
         if (massoc_slct_flag | massoc_joint_flag | !massoc_cond_snplist.empty()) LOGGER.e(0, "the --dosage option can't be used in combination with the --cojo options.");
         if (dose_mach_flag) pter_gcta->read_imp_info_mach(dose_info_file);
@@ -1323,7 +1353,7 @@ void option(int option_num, char* option_str[])
         if (maf > 0.0) pter_gcta->filter_snp_maf(maf);
         if (max_maf > 0.0) pter_gcta->filter_snp_max_maf(max_maf);
         if (out_freq_flag) pter_gcta->save_freq(out_ssq_flag);
-        else if (make_grm_flag) pter_gcta->make_grm(dominance_flag, make_grm_xchar_flag, make_grm_inbred_flag, grm_out_bin_flag, make_grm_mtd, false, make_grm_f3_flag, subpopu_file);
+        else if (make_grm_flag) runGrmConstruction();
         else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
         else if (LD_prune_rsq>-1.0) runLd(LDWorkflow::Operation::Prune);
         else if (ld_score_flag){
