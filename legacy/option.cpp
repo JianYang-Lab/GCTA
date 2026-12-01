@@ -27,6 +27,7 @@
 #include "analysis/GeneticDistance.h"
 #include "analysis/HEAnalysis.h"
 #include "analysis/PCA.h"
+#include "analysis/UnivariateREMLWorkflow.h"
 
 #include "data/io/RawIllumina.h"
 
@@ -1318,8 +1319,48 @@ void option(int option_num, char* option_str[])
         options.outputPrefix = out;
         BivariateREMLWorkflow::run(options);
     } else if (reml_flag) {
-        pter_gcta->set_cv_blup(cv_blup);
-        pter_gcta->fit_reml(grm_file, phen_file, qcovar_file, covar_file, qgxe_file, gxe_file, kp_indi_file, rm_indi_file, update_sex_file, mphen, grm_cutoff, grm_adj_fac, dosage_compen, m_grm_flag, pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_mtd, MaxIter, reml_priors, reml_priors_var, reml_drop, no_lrt, prevalence, no_constrain, mlma_flag, within_family, reml_bending, reml_diag_one, weight_file);
+        UnivariateREMLWorkflow::Options options;
+        options.grmFile = grm_file;
+        options.multiGrm = m_grm_flag;
+        options.inputBinary = grm_bin_flag || m_grm_bin_flag;
+        options.phenotypeFile = phen_file;
+        options.selectedTrait = mphen;
+        options.quantitativeCovariateFile = qcovar_file;
+        options.covariateFile = covar_file;
+        options.quantitativeEnvironmentFile = qgxe_file;
+        options.environmentFile = gxe_file;
+        options.keepFile = kp_indi_file;
+        options.removeFile = rm_indi_file;
+        options.sexFile = update_sex_file;
+        options.weightFile = weight_file;
+        options.cutoff = grm_cutoff;
+        options.adjustmentFactor = grm_adj_fac;
+        options.dosageCompensation = dosage_compen;
+        options.predictRandomEffects = pred_rand_eff;
+        options.estimateFixedEffects = est_fix_eff;
+        options.estimateFixedEffectVariance = est_fix_eff_var;
+        options.remlMethod = reml_mtd;
+        options.maxIterations = MaxIter;
+        options.inversion.method = reml_inv_method;
+        options.inversion.diagonalAdjustment = reml_diagV_adj;
+        options.inversion.diagonalMultiplier = reml_diag_mul;
+        options.priorProportions = reml_priors;
+        options.priorVariances = reml_priors_var;
+        options.reducedComponentDrop = reml_drop;
+        options.noLikelihoodRatioTest = no_lrt;
+        options.prevalence = prevalence;
+        options.noConstraint = no_constrain;
+        options.associationOnly = mlma_flag;
+        options.withinFamily = within_family;
+        options.bending = reml_bending;
+        options.unitDiagonal = reml_diag_one;
+        options.fixedVariance = reml_fixed_var_flag;
+        options.forceConverge = reml_force_converge_flag;
+        options.noConverge = reml_no_converge_flag;
+        options.allowConstrainedRun = reml_allow_constrain_run;
+        options.crossValidation = cv_blup;
+        options.outputPrefix = out;
+        UnivariateREMLWorkflow::run(options);
     } else if (grm_flag || m_grm_flag) {
         if (pca_flag || make_grm_flag || bK_threshold > -1) {
             GRMWorkflow::Options grm_options;

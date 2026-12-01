@@ -98,12 +98,10 @@ public:
     void project_loading(string pc_load, int N); 
 
     void enable_grm_bin_flag();
-    void fit_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string qGE_file, string GE_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, bool no_constrain, bool mlmassoc = false, bool within_family = false, bool reml_bending = false, bool reml_diag_one = false, string weight_file = "");
     void blup_snp_geno();
     void blup_snp_dosage();
     void set_reml_force_inv();
     void set_reml_force_converge();
-    void set_cv_blup(bool cv_blup);
     void set_reml_no_converge();
     void set_reml_fixed_var();
     void set_reml_mtd(int reml_mtd);
@@ -212,13 +210,9 @@ private:
     void read_phen(string phen_file, vector<string> &phen_ID, vector< vector<string> > &phen_buf, int mphen, int mphen2 = 0);
     int read_fac(ifstream &ifstrm, vector<string> &ID, vector< vector<string> > &fac);
     int read_covar(string covar_file, vector<string> &covar_ID, vector< vector<string> > &covar, bool qcovar_flag);
-    int read_GE(string GE_file, vector<string> &GE_ID, vector< vector<string> > &GE, bool qGE_flag = false);
-    bool check_case_control(double &ncase, eigenVector &y);
-    void drop_comp(vector<int> &drop);
     void construct_X(int n, map<string, int> &uni_id_map, bool qcovar_flag, int qcovar_num, vector<string> &qcovar_ID, vector< vector<string> > &qcovar, bool covar_flag, int covar_num, vector<string> &covar_ID, vector< vector<string> > &covar, vector<eigenMatrix> &E_float, eigenMatrix &qE_float);
     void coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string errmsg1, string errmsg2);
     void reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vector<double> &reml_priors, vector<double> &reml_priors_var, double prevalence, double prevalence2, bool no_constrain, bool no_lrt, bool mlmassoc = false);
-    void bend_A();
     void output_blup_snp(eigenMatrix &b_SNP);
 
     // within-family reml analysis

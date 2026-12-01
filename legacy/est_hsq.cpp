@@ -12,23 +12,12 @@
 
 #include "gcta.h"
 
-#include "analysis/GRMAlignment.h"
 #include "analysis/REMLAnalysis.h"
-#include "analysis/REMLBending.h"
-#include "analysis/REMLCaseControl.h"
-#include "analysis/REMLComponentNames.h"
 #include "analysis/REMLDesign.h"
-#include "analysis/REMLDiagonal.h"
-#include "analysis/REMLEnvironment.h"
 #include "analysis/REMLInput.h"
 #include "analysis/REMLInversion.h"
-#include "analysis/REMLReducedModel.h"
 #include "analysis/REMLReport.h"
-#include "analysis/REMLResidual.h"
-#include "analysis/REMLSampleLayout.h"
 #include "analysis/SNPBLUP.h"
-
-#include "infra/mem.hpp"
 
 #include <utility>
 
@@ -52,10 +41,6 @@ void gcta::set_reml_allow_constrain_run(){
 void gcta::set_reml_force_converge()
 {
     _reml_force_converge = true;
-}
-
-void gcta::set_cv_blup(bool cv_blup){
-    _cv_blup = cv_blup;
 }
 
 void gcta::set_reml_no_converge()
@@ -111,202 +96,6 @@ int gcta::read_fac(ifstream &ifstrm, vector<string> &ID, vector< vector<string> 
     return fac_num;
 }
 
-int gcta::read_GE(string GE_file, vector<string> &GE_ID, vector< vector<string> > &GE, bool qGE_flag) {
-    REMLInput::Rows rows;
-    const int GE_num = REMLInput::readEnvironmentalFactors(GE_file, rows, qGE_flag);
-    GE_ID = std::move(rows.ids);
-    GE = std::move(rows.values);
-    return GE_num;
-}
-
-void read_weight(string phen_file, vector<string> &phen_ID, vector<double> &weights) {
-    REMLInput::Weights parsed = REMLInput::readWeights(phen_file);
-    phen_ID = std::move(parsed.ids);
-    weights = std::move(parsed.values);
-}
-
-
-void gcta::fit_reml(string grm_file, string phen_file, string qcovar_file, string covar_file, string qGE_file, string GE_file, string keep_indi_file, string remove_indi_file, string sex_file, int mphen, double grm_cutoff, double adj_grm_fac, int dosage_compen, bool m_grm_flag, bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, int reml_mtd, int MaxIter, vector<double> reml_priors, vector<double> reml_priors_var, vector<int> drop, bool no_lrt, double prevalence, bool no_constrain, bool mlmassoc, bool within_family, bool reml_bending, bool reml_diag_one, string weight_file) {
-    _within_family = within_family;
-    _reml_mtd = reml_mtd;
-    _reml_max_iter = MaxIter;
-    _reml_diag_one = reml_diag_one;
-    bool grm_flag = (!grm_file.empty());
-    bool qcovar_flag = (!qcovar_file.empty());
-    bool covar_flag = (!covar_file.empty());
-    bool GE_flag = (!GE_file.empty());
-    bool qGE_flag = (!qGE_file.empty());
-    if (m_grm_flag) grm_flag = false;
-
-    // Read data
-    stringstream errmsg;
-    int qcovar_num = 0, covar_num = 0, qE_fac_num = 0, E_fac_num = 0;
-    vector<string> phen_ID, qcovar_ID, covar_ID, qGE_ID, GE_ID, grm_id, grm_files;
-    vector< vector<string> > phen_buf, qcovar, covar, GE, qGE; // save individuals by column
-
-    if (grm_flag) {
-        read_grm(grm_file, grm_id, true, false, !(adj_grm_fac > -1.0));
-        update_id_map_kp(grm_id, _id_map, _keep);
-        grm_files.push_back(grm_file);
-    } 
-    else if (m_grm_flag) {
-        read_grm_filenames(grm_file, grm_files, false);
-        for (int i = 0; i < grm_files.size(); i++) {
-            read_grm(grm_files[i], grm_id, false, true, !(adj_grm_fac > -1.0));
-            update_id_map_kp(grm_id, _id_map, _keep);
-        }
-    }
-    read_phen(phen_file, phen_ID, phen_buf, mphen);
-    update_id_map_kp(phen_ID, _id_map, _keep);
-    if (qcovar_flag) {
-        qcovar_num = read_covar(qcovar_file, qcovar_ID, qcovar, true);
-        update_id_map_kp(qcovar_ID, _id_map, _keep);
-    }
-    if (covar_flag) {
-        covar_num = read_covar(covar_file, covar_ID, covar, false);
-        update_id_map_kp(covar_ID, _id_map, _keep);
-    }
-    if (qGE_flag) {
-        qE_fac_num = read_GE(qGE_file, qGE_ID, qGE, true);
-        update_id_map_kp(qGE_ID, _id_map, _keep);
-    }
-    if (GE_flag) {
-        E_fac_num = read_GE(GE_file, GE_ID, GE, false);
-        update_id_map_kp(GE_ID, _id_map, _keep);
-    }
-
-    vector<string> weight_ID;
-    vector<double> weights;
-    if(!weight_file.empty()){
-        read_weight(weight_file, weight_ID, weights);
-        update_id_map_kp(weight_ID, _id_map, _keep);
-    }
-
-    if (!mlmassoc) {
-        if (!keep_indi_file.empty()) keep_indi(keep_indi_file);
-        if (!remove_indi_file.empty()) remove_indi(remove_indi_file);
-    }
-    if (grm_flag) {
-        if (grm_cutoff>-1.0) rm_cor_indi(grm_cutoff);
-        if (!sex_file.empty()) update_sex(sex_file);
-        if (adj_grm_fac>-1.0) adj_grm(adj_grm_fac);
-        if (dosage_compen>-1) dc(dosage_compen);
-        _grm_N.resize(0, 0);
-    }
-
-    vector<string> uni_id;
-    map<string, int> uni_id_map;
-    REMLSampleLayout::Layout<eigenVector::Scalar> layout =
-        REMLSampleLayout::alignPhenotype<eigenVector::Scalar>(
-            _fid, _pid, _keep, phen_ID, phen_buf, mphen);
-    _n = _keep.size();
-    if (_n < 1) LOGGER.e(0, "no individual is in common among the input files.");
-
-    // construct model terms
-    uni_id = std::move(layout.ids);
-    uni_id_map = std::move(layout.idRows);
-    _y = std::move(layout.phenotype);
-
-    // case-control
-    _ncase = 0.0;
-    _flag_CC = check_case_control(_ncase, _y);
-    LOGGER << endl;
-    if (_flag_CC) {
-        //if(mlmassoc) LOGGER.e(0, "the option --mlm-assoc is valid for quantitative traits only.");
-        if (!_bivar_reml) {
-            if (!mlmassoc && prevalence<-1) LOGGER << "Note: you can specify the disease prevalence by the option --prevalence so that GCTA can transform the variance explained to the underlying liability scale." << endl;
-        } else {
-            LOGGER << "Note: you can specify the prevalences of the two diseases by the option --reml-bivar-prevalence so that GCTA can transform the estimates of variance explained to the underlying liability scale." << endl;
-        }
-    }
-
-
-    int pos = 0;
-    _r_indx.clear();
-    vector<int> kp;
-    if (grm_flag) {
-        _r_indx = REMLEnvironment::componentIndices(1, qE_fac_num, E_fac_num);
-        if (!no_lrt) drop_comp(drop);
-        _A.resize(_r_indx.size());
-        if (mlmassoc) StrFunc::match(uni_id, grm_id, kp);
-        else kp = _keep;
-        (_A[0]) = GRMAlignment::copyMatrix<eigenMatrix::Scalar>(_grm, kp);
-        if (_reml_diag_one) {
-            REMLDiagonal::normalizeToUnitDiagonal(_A[0]);
-        }
-
-        pos++;
-        _grm.resize(0, 0);
-    } else if (m_grm_flag) {
-        if (!sex_file.empty()) update_sex(sex_file);
-        _r_indx = REMLEnvironment::componentIndices(
-            static_cast<int>(grm_files.size()), qE_fac_num, E_fac_num);
-        if (!no_lrt) drop_comp(drop);
-        _A.resize(_r_indx.size());
-        string prev_file = grm_files[0];
-        vector<string> prev_grm_id(grm_id);
-        LOGGER << "There are " << grm_files.size() << " GRM file names specified in the file [" + grm_file + "]." << endl;
-        for (int i = 0; i < grm_files.size(); i++, pos++) {
-            LOGGER << "Reading the GRM from the " << i + 1 << "th file ..." << endl;
-            read_grm(grm_files[i], grm_id, true, false, !(adj_grm_fac > -1.0));
-            if (adj_grm_fac>-1.0) adj_grm(adj_grm_fac);
-            if (dosage_compen>-1) dc(dosage_compen);
-            StrFunc::match(uni_id, grm_id, kp);
-            (_A[pos]) = GRMAlignment::alignMatrix<eigenMatrix::Scalar>(_grm, kp);
-
-            if (_reml_diag_one) {
-                REMLDiagonal::normalizeToUnitDiagonal(_A[pos]);
-            }
-
-            prev_file = grm_files[i];
-            prev_grm_id = grm_id;
-        }
-        _grm_N.resize(0, 0);
-        _grm.resize(0, 0);
-    }
-    else {
-        _r_indx.push_back(0);
-        _A.resize(_r_indx.size());
-    }
-    _A[_r_indx.size() - 1] = eigenMatrix::Identity(_n, _n);
-    if(!weight_file.empty()){
-        REMLResidual::applyWeights<eigenVector::Scalar>(
-            _A[_r_indx.size() - 1], uni_id_map, weight_ID, weights);
-    }
-
-    // GE interaction
-    REMLEnvironment::Factors<eigenMatrix::Scalar> environment =
-        REMLEnvironment::alignFactors<eigenMatrix::Scalar>(
-            _n, uni_id_map, qGE_flag, qE_fac_num, qGE_ID, qGE,
-            GE_flag, E_fac_num, GE_ID, GE);
-    REMLEnvironment::appendInteractions<eigenMatrix::Scalar>(
-        _A, static_cast<int>(grm_files.size()), environment);
-
-    // construct X matrix
-    construct_X(_n, uni_id_map, qcovar_flag, qcovar_num, qcovar_ID, qcovar, covar_flag, covar_num, covar_ID, covar, environment.categorical, environment.quantitative);
-
-    // names of variance component
-    REMLComponentNames::appendUnivariate(
-        _var_name, _hsq_name, static_cast<int>(grm_files.size()), qE_fac_num,
-        E_fac_num);
-
-    LOGGER << _n << " individuals are in common in these files." << endl;
-
-    // within family
-    if (_within_family) detect_family();
-
-    // bending
-    if (reml_bending) bend_A();
-    //LOGGER << "Prepare time: " << LOGGER.tp("main") << std::endl;
-
-    // run REML algorithm
-    reml(pred_rand_eff, est_fix_eff, est_fix_eff_var, reml_priors, reml_priors_var, prevalence, -2.0, no_constrain, no_lrt, mlmassoc);
-}
-
-void gcta::drop_comp(vector<int> &drop) {
-    _r_indx_drop = REMLReducedModel::selectComponents(_r_indx, drop);
-}
-
 void gcta::construct_X(int n, map<string, int> &uni_id_map, bool qcovar_flag, int qcovar_num, vector<string> &qcovar_ID, vector< vector<string> > &qcovar, bool covar_flag, int covar_num, vector<string> &covar_ID, vector< vector<string> > &covar, vector<eigenMatrix> &E_float, eigenMatrix &qE_float) {
     REMLDesign::Design<eigenMatrix::Scalar> design =
         REMLDesign::constructDesign<eigenMatrix::Scalar>(
@@ -319,10 +108,6 @@ void gcta::construct_X(int n, map<string, int> &uni_id_map, bool qcovar_flag, in
 void gcta::coeff_mat(const vector<string> &vec, eigenMatrix &coeff_mat, string errmsg1, string errmsg2) {
     coeff_mat = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
         vec, errmsg1, errmsg2);
-}
-
-bool gcta::check_case_control(double &ncase, eigenVector &y) {
-    return REMLCaseControl::classify(y, _bivar_reml, ncase);
 }
 
 void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vector<double> &reml_priors, vector<double> &reml_priors_var, double prevalence, double prevalence2, bool no_constrain, bool no_lrt, bool mlmassoc)
@@ -344,10 +129,6 @@ void gcta::reml(bool pred_rand_eff, bool est_fix_eff, bool est_fix_eff_var, vect
         _fid, _pid, _keep, _out};
     REMLAnalysis::Result<eigenMatrix::Scalar> result = REMLAnalysis::run(input);
     if (mlmassoc) eigenVector2Vector(result.variance, _varcmp);
-}
-
-void gcta::bend_A() {
-    REMLBending::bendComponents(_A, _r_indx, _reml_diag_mul, _Vi, _P);
 }
 
 // blue estimate of SNP effect
