@@ -74,6 +74,25 @@ bool testNamesInRegion() {
     return ok;
 }
 
+bool testFilterTargetList() {
+    const std::map<std::string, int> all{{"a", 0}, {"b", 1}, {"c", 2}};
+    std::map<std::string, int> selected{{"b", 1}};
+    const std::vector<std::string> retained =
+        SnpFilter::filterTargetList(all, selected, {"c", "x", "a", "b"});
+    return check(retained == std::vector<std::string>{"c", "a", "b"},
+                 "retained target names differ") &&
+        check(selected == std::map<std::string, int>{{"a", 0}, {"b", 1}, {"c", 2}},
+              "selected target map differs");
+}
+
+bool testFilterTargetListEmptyRequest() {
+    const std::map<std::string, int> all{{"a", 0}};
+    std::map<std::string, int> selected{{"a", 0}};
+    const std::vector<std::string> retained = SnpFilter::filterTargetList(all, selected, {});
+    return check(retained.empty(), "empty request retained names") &&
+        check(selected == std::map<std::string, int>{{"a", 0}}, "empty request changed selection");
+}
+
 bool testFilterChrRange() {
     const std::map<std::string, int> names{{"a", 0}, {"b", 1}, {"c", 2}};
     const std::vector<int> chr{1, 2, 3};
@@ -94,6 +113,8 @@ int main() {
     ok = testMafEmptyInput() && ok;
     ok = testMafOrder() && ok;
     ok = testNamesInRegion() && ok;
+    ok = testFilterTargetList() && ok;
+    ok = testFilterTargetListEmptyRequest() && ok;
     ok = testFilterChrRange() && ok;
     if(!ok) return 1;
     std::cout << "snp_filter tests passed" << std::endl;

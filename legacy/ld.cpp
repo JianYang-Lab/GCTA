@@ -19,6 +19,7 @@
 #include "analysis/LDScore.h"
 #include "analysis/LDSearch.h"
 
+#include "data/SnpFilter.h"
 #include "data/SnpSet.h"
 
 #include <utility>
@@ -35,15 +36,10 @@ void gcta::read_LD_target_SNPs(string snplistfile)
 
     int i = 0, prev_target_snp_num = _ld_target_snp.size(), prev_include_size = _include.size();
     map<string, int> snp_map_buf;
-    map<string, int>::iterator iter;
     for (i = 0; i < _snp_num; i++) snp_map_buf.insert(pair<string, int>(_snp_name[i], i));
-    for (i = _ld_target_snp.size() - 1; i >= 0; i--) {
-        iter = snp_map_buf.find(_ld_target_snp[i]);
-        if (iter != snp_map_buf.end()) _snp_name_map.insert(*iter);
-        else _ld_target_snp.erase(_ld_target_snp.begin() + i);
-    }
+    _ld_target_snp = SnpFilter::filterTargetList(snp_map_buf, _snp_name_map, _ld_target_snp);
     _include.clear();
-    for (iter = _snp_name_map.begin(); iter != _snp_name_map.end(); iter++) _include.push_back(iter->second);
+    for (map<string, int>::iterator iter = _snp_name_map.begin(); iter != _snp_name_map.end(); iter++) _include.push_back(iter->second);
     stable_sort(_include.begin(), _include.end());
     if (_ld_target_snp.size() == 0) LOGGER.e(0, "no target SNP is retained to estimate the LD structure.");
     else LOGGER << prev_target_snp_num << " target SNPs are read from [" + snplistfile + "], " << _ld_target_snp.size() << " of which exist in the data." << endl;

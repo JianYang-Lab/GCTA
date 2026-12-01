@@ -55,4 +55,17 @@ namespace SnpFilter {
         std::stable_sort(result.include.begin(), result.include.end());
         return result;
     }
+
+    std::vector<std::string> filterTargetList(
+        const std::map<std::string, int> &allSnpNameMap,
+        std::map<std::string, int> &snpNameMap,
+        const std::vector<std::string> &requested) {
+        std::vector<std::string> retained = requested;
+        for (int i = static_cast<int>(retained.size()) - 1; i >= 0; i--) {
+            const auto iter = allSnpNameMap.find(retained[i]);
+            if (iter != allSnpNameMap.end()) snpNameMap.insert(*iter);
+            else retained.erase(retained.begin() + i);
+        }
+        return retained;
+    }
 }
