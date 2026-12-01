@@ -72,7 +72,6 @@ SRC = bivar_reml.cpp \
 	   mkl.cpp \
            option.cpp \
            raw_geno.cpp \
-           sbat.cpp \
            StatFunc.cpp \
            StrFunc.cpp \
            reml_within_family.cpp \

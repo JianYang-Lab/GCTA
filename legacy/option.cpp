@@ -35,6 +35,7 @@
 #include "analysis/PCA.h"
 #include "analysis/PCProjectWorkflow.h"
 #include "analysis/PopulationWorkflow.h"
+#include "analysis/SBATWorkflow.h"
 #include "analysis/SNPBLUPWorkflow.h"
 #include "analysis/UnivariateREMLWorkflow.h"
 
@@ -1227,6 +1228,22 @@ void option(int option_num, char* option_str[])
         COJOWorkflow workflow(std::move(*pter_gcta), std::move(options));
         workflow.run();
     };
+    auto runSbat = [&](SBATWorkflow::Operation operation) {
+        SBATWorkflow::Options options;
+        options.operation = operation;
+        options.summaryFile = sbat_sAssoc_file;
+        options.geneAnnotationFile = sbat_gAnno_file;
+        options.snpsetFile = sbat_snpset_file;
+        options.windowSize = sbat_wind;
+        options.segmentSize = sbat_seg_size;
+        options.ldCutoff = sbat_ld_cutoff;
+        options.writeSnpset = sbat_write_snpset;
+        options.genomicControl = massoc_gc_flag;
+        options.genomicControlValue = massoc_gc_val;
+        options.frequencyThreshold = freq_thresh;
+        SBATWorkflow workflow(std::move(*pter_gcta), options);
+        workflow.run();
+    };
     auto simulationOptions = [&]() {
         GWASSimulationWorkflow::Options options;
         options.replicates = simu_rep;
@@ -1363,10 +1380,9 @@ void option(int option_num, char* option_str[])
         else if (make_bed_flag) pter_gcta->save_plink();
         else if (fst_flag) runPopulation(PopulationWorkflow::Operation::Fst);
         else if (!sbat_sAssoc_file.empty()){
-            //if(!sbat_gAnno_file.empty()) pter_gcta->sbat_gene_old(sbat_sAssoc_file, sbat_gAnno_file, sbat_wind, sbat_ld_cutoff, sbat_write_snpset);
-            if(!sbat_gAnno_file.empty()) pter_gcta->sbat_gene( sbat_sAssoc_file,sbat_gAnno_file, sbat_wind, sbat_ld_cutoff, sbat_write_snpset, massoc_gc_flag, massoc_gc_val);
-            else if(!sbat_snpset_file.empty()) pter_gcta->sbat(sbat_sAssoc_file, sbat_snpset_file, sbat_ld_cutoff, sbat_write_snpset,massoc_gc_flag, massoc_gc_val);
-            else if(sbat_seg_flag) pter_gcta->sbat_seg(sbat_sAssoc_file, sbat_seg_size, sbat_ld_cutoff, sbat_write_snpset,massoc_gc_flag, massoc_gc_val);
+            if(!sbat_gAnno_file.empty()) runSbat(SBATWorkflow::Operation::Gene);
+            else if(!sbat_snpset_file.empty()) runSbat(SBATWorkflow::Operation::Set);
+            else if(sbat_seg_flag) runSbat(SBATWorkflow::Operation::Segment);
         }
         else if(!mbat_sAssoc_file.empty()){
            if(!mbat_gAnno_file.empty()) pter_gcta->mbat_gene(mbat_sAssoc_file, mbat_gAnno_file, mbat_wind,mbat_svd_gamma, sbat_ld_cutoff, mbat_write_snpset,massoc_gc_flag, massoc_gc_val,mbat_print_all_p);

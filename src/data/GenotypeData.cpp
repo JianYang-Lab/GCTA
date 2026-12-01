@@ -754,6 +754,21 @@ void GenotypeData::read_snplist(string snplistfile, vector<string> &snplist, str
     i_snplist.close();
 }
 
+void GenotypeData::read_snp_sets(string snpset_file, vector<string> &set_name, vector<vector<string>> &snpset)
+{
+    ifstream in_snpset(snpset_file.c_str());
+    if (!in_snpset) LOGGER.e(0, "cannot open the file [" + snpset_file + "] to read.");
+    LOGGER << "\nReading SNP sets from [" + snpset_file + "]." << endl;
+    const SnpSet::ParseResult result = SnpSet::parse(in_snpset, _snp_name_map);
+    set_name = result.setNames;
+    snpset = result.snpSets;
+    vector<string> snp_name = result.snpNames;
+    in_snpset.close();
+    update_id_map_kp(snp_name, _snp_name_map, _include);
+    // cout  << "snpset[0] size: " << snpset[0].size() << endl;
+    LOGGER << snp_name.size() << " SNPs in " << snpset.size() << " sets have been included." << endl;
+}
+
 void GenotypeData::read_LD_target_SNPs(string snplistfile)
 {
     // Read snplist file

@@ -279,7 +279,7 @@ void gcta::mbat(string mbat_sAssoc_file, string snpset_file, double mbat_svd_gam
     // read SNP set file
     vector<string> set_name;
     vector< vector<string> > snpset;
-    sbat_read_snpset(snpset_file, set_name, snpset);
+    read_snp_sets(snpset_file, set_name, snpset);
     int set_num = set_name.size();
     //cout << "snpset size: " << snpset[0].size();
 

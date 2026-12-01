@@ -98,6 +98,7 @@ protected:
     void update_id_map_kp(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep);
     void update_id_map_rm(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep);
     void read_snplist(string snplistfile, vector<string> &snplist, string msg = "SNPs");
+    void read_snp_sets(string snpset_file, vector<string> &set_name, vector<vector<string>> &snpset);
     void read_indi_list(string indi_list_file, vector<string> &indi_list);
     int read_fac(ifstream &ifstrm, vector<string> &ID, vector<vector<string>> &fac);
     void read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name);
