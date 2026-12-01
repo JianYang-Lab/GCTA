@@ -18,6 +18,7 @@
 #include "analysis/REMLComponentNames.h"
 #include "analysis/REMLEnvironment.h"
 #include "analysis/REMLSampleLayout.h"
+#include "analysis/WithinFamilyREML.h"
 
 #include <utility>
 
@@ -155,7 +156,10 @@ void gcta::mlma(string grm_file, bool m_grm_flag, string subtract_grm_file, stri
         _var_name, _hsq_name, static_cast<int>(grm_files.size()), 0, 0);
     
     // within family
-    if(_within_family) detect_family();
+    if(_within_family) {
+        WithinFamilyREML::sparsify(_A, _Asp, _r_indx, _n);
+        _A.clear();
+    }
     
     // run REML algorithm
     LOGGER << "\nPerforming MLM association analyses" << (subtract_grm_flag?"":" (including the candidate SNP)") << " ..."<<endl;
