@@ -119,6 +119,14 @@ if(LINUX)
     find_package(MKL REQUIRED)
 endif()
 
+if(LINUX)
+    # Select the MKL backend for Eigen in every translation unit. Weak template
+    # instantiations are shared across objects at link time, so a translation
+    # unit compiled without the backend can supply a non-MKL copy of an Eigen
+    # kernel to the whole binary and make the numerics depend on link order.
+    add_compile_definitions(EIGEN_USE_MKL_ALL)
+endif()
+
 if(WIN32)
     set(OpenMP_omp_LIBRARY "${LLVM_ROOT}/lib/libomp.lib")
     set(OpenMP_C_FLAGS "-fopenmp") 
@@ -161,6 +169,10 @@ foreach(lib_src ${SRCS})
         Eigen3::Eigen
         Spectra
         sqlite3)
+
+    if(LINUX)
+        target_link_libraries(${lib_name} MKL::MKL)
+    endif()
 
     list(APPEND GCTA_LIBS ${lib_name})
 endforeach(lib_src)

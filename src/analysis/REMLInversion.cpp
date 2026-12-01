@@ -1,8 +1,3 @@
-// The MKL backend must be selected before any Eigen header: the explicitly
-// instantiated float templates below otherwise provide a non-MKL copy of shared
-// Eigen symbols to the whole binary.
-#include "infra/cpu.h"
-
 #include "analysis/REMLInversion.h"
 
 #include "analysis/REMLBending.h"
