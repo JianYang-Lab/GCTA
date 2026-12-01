@@ -62,6 +62,7 @@ public:
     void save_XMat(bool miss_with_mu, bool std);
     void save_plink();
     void dose2bed();
+    void enable_grm_bin_flag();
 
 protected:
     void init_keep();
@@ -89,6 +90,13 @@ protected:
     void check_autosome();
     void check_chrX();
     void check_sex();
+
+    int read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only);
+    void read_grm(string grm_file, vector<string> &grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
+    void read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log = true);
+    void rm_cor_indi(double grm_cutoff);
+    void adj_grm(double adj_grm_fac);
+    void dc(int dosage_compen);
 
     template<typename ElemType>
     void makex(int j, vector<ElemType> &x, bool minus_2p = false) {
@@ -138,6 +146,11 @@ protected:
     double _rm_ld_cutoff;
     vector<double> _mu;
     string _out;
+
+    MatrixXf _grm_N;
+    eigenMatrix _grm;
+    bool _grm_bin_flag;
+    bool _within_family;
 };
 
 #endif

@@ -56,7 +56,6 @@ public:
     void snp_pc_loading(string pc_file);
     void project_loading(string pc_load, int N); 
 
-    void enable_grm_bin_flag();
     void blup_snp_geno();
     void blup_snp_dosage();
     void set_reml_force_inv();
@@ -119,14 +118,6 @@ public:
 
 private:
     void std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-
-    // grm
-    int read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only);
-    void read_grm(string grm_file, vector<string> &grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
-    void read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log = true);
-    void rm_cor_indi(double grm_cutoff);
-    void adj_grm(double adj_grm_fac);
-    void dc(int dosage_compen);
 
     // reml
     void read_phen(string phen_file, vector<string> &phen_ID, vector< vector<string> > &phen_buf, int mphen, int mphen2 = 0);
@@ -205,12 +196,8 @@ private:
     void adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
 
 private:
-    // grm 
-    MatrixXf _grm_N;
-    eigenMatrix _grm;
     float * _grm_mkl;
     float * _geno_mkl;
-    bool _grm_bin_flag;
 
     // reml
     int _n;
@@ -245,10 +232,6 @@ private:
     bool _reml_no_converge;
     bool _reml_fixed_var;
     bool _reml_allow_constrain_run = false;
-
-    // within-family reml analysis
-    bool _within_family;
-    vector<int> _fam_brk_pnt;
 
     // bivariate reml
     bool _bivar_reml;

@@ -17,7 +17,6 @@ gcta::gcta(int autosome_num, double rm_ld_cutoff, string out)
 {
     _grm_mkl = NULL;
     _geno_mkl = NULL;
-    _grm_bin_flag = false;
     _reml_mtd = 0;
     _reml_inv_mtd = 0;
     _reml_max_iter = 30;
@@ -36,7 +35,6 @@ gcta::gcta(int autosome_num, double rm_ld_cutoff, string out)
     _ncase2 = 0;
     _flag_CC = false;
     _flag_CC2 = false;
-    _within_family = false;
     _reml_have_bend_A = false;
     _V_inv_mtd = 0;
     _reml_force_inv = false;

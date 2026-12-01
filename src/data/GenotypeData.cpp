@@ -45,6 +45,8 @@ GenotypeData::GenotypeData(int autosomeNum, double rmLdCutoff, string outputPref
     _rm_ld_cutoff = rmLdCutoff;
     _out = std::move(outputPrefix);
     _dosage_flag = false;
+    _grm_bin_flag = false;
+    _within_family = false;
 }
 
 void GenotypeData::check_autosome() {
