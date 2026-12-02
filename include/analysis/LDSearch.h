@@ -1,5 +1,4 @@
-#ifndef LD_SEARCH_H
-#define LD_SEARCH_H
+#pragma once
 
 #include <functional>
 #include <string>
@@ -38,5 +37,3 @@ Result estimate(const Input& input);
 void writeBlocks(const Input& input, const std::vector<double>& mu,
                  const std::string& outputPrefix);
 } // namespace LDSearch
-
-#endif

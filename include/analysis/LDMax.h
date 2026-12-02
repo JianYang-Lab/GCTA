@@ -1,5 +1,4 @@
-#ifndef LD_MAX_H
-#define LD_MAX_H
+#pragma once
 
 #include "analysis/LDScore.h"
 
@@ -37,5 +36,3 @@ extern template void write<float>(const LDScore::Input&, int, double, bool,
 extern template void write<double>(const LDScore::Input&, int, double, bool,
                                    const std::vector<std::string>&, const std::vector<double>&, const std::string&);
 } // namespace LDMax
-
-#endif

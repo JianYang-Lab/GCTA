@@ -1,5 +1,4 @@
-#ifndef COJO_H
-#define COJO_H
+#pragma once
 
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>
@@ -300,5 +299,3 @@ extern template void writeLd<float>(std::ostream&, const std::vector<std::string
 extern template void writeLd<double>(std::ostream&, const std::vector<std::string>&,
                                      const Matrix<double>&);
 } // namespace COJO
-
-#endif

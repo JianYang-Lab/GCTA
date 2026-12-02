@@ -1,5 +1,4 @@
-#ifndef ID_LIST_H
-#define ID_LIST_H
+#pragma once
 
 #include <istream>
 #include <string>
@@ -13,5 +12,3 @@ std::vector<std::string> readIndividualList(std::istream& input);
 // Reads non-empty lines as file prefixes. Returns the kept lines in file order.
 std::vector<std::string> readFilePrefixes(std::istream& input);
 } // namespace IdList
-
-#endif

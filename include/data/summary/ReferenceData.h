@@ -1,5 +1,4 @@
-#ifndef GCTA2_REFERENCE_DATA_H
-#define GCTA2_REFERENCE_DATA_H
+#pragma once
 
 #include "data/Geno.h"
 
@@ -45,5 +44,3 @@ class V2ReferenceData : public ReferenceData {
     std::unique_ptr<Geno> geno;
     void load() override;
 };
-
-#endif

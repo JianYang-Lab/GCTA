@@ -16,8 +16,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef GCTA2_FASTFAM_H
-#define GCTA2_FASTFAM_H
+#pragma once
 
 #include "analysis/SPA.h"
 
@@ -220,5 +219,3 @@ class FastFAM {
     VectorXd gN;
     int num_gene_index;
 };
-
-#endif

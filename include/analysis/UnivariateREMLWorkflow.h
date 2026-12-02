@@ -1,5 +1,4 @@
-#ifndef UNIVARIATE_REML_WORKFLOW_H
-#define UNIVARIATE_REML_WORKFLOW_H
+#pragma once
 
 #include "analysis/REMLInversion.h"
 
@@ -53,5 +52,3 @@ struct Options {
 
 void run(const Options& options);
 } // namespace UnivariateREMLWorkflow
-
-#endif

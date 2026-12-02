@@ -1,5 +1,4 @@
-#ifndef REML_UPDATES_H
-#define REML_UPDATES_H
+#pragma once
 
 #include "infra/SparseComponents.h"
 
@@ -122,5 +121,3 @@ extern template void fisherScoring<double>(const Matrix<double>&,
                                            const Vector<double>&, const Components<double>&, const std::vector<int>&,
                                            const Matrix<double>&, Vector<double>&, Vector<double>&);
 } // namespace REMLUpdates
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef GCTA2_DATA_IO_BGEN_VARIANT_H
-#define GCTA2_DATA_IO_BGEN_VARIANT_H
+#pragma once
 
 #include "data/io/BgenPayload.h"
 
@@ -62,5 +61,3 @@ inline BgenDosage BgenVariant::dosage_at(uint32_t sample_index) const {
     }
     return {2 * prob1 + prob2, 2 * prob1};
 }
-
-#endif

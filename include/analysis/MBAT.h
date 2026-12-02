@@ -1,5 +1,4 @@
-#ifndef MBAT_H
-#define MBAT_H
+#pragma once
 
 #include "analysis/SBAT.h"
 
@@ -78,5 +77,3 @@ SetResult evaluateSet(const std::vector<int>& indices, const std::vector<std::st
                       double gamma, double cutoff,
                       const std::function<SBAT::Result(const std::vector<int>&)>& lambdaCalculator);
 } // namespace MBAT
-
-#endif

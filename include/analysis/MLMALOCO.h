@@ -1,5 +1,4 @@
-#ifndef MLMALOCO_H
-#define MLMALOCO_H
+#pragma once
 
 #include "analysis/MLMA.h"
 
@@ -60,5 +59,3 @@ std::vector<Evaluation<Scalar>> evaluate(State state, const std::vector<int>& kp
     return evaluations;
 }
 } // namespace MLMALOCO
-
-#endif

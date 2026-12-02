@@ -1,5 +1,4 @@
-#ifndef GCTA2_MR_ANALYSIS_H
-#define GCTA2_MR_ANALYSIS_H
+#pragma once
 
 #include "data/summary/ReferenceData.h"
 
@@ -73,5 +72,3 @@ class MRAnalysis : public SummaryData, public V2ReferenceData {
     eigenMatrix ldsc_snp_rg(eigenMatrix ldsc_var_h2, eigenMatrix bhat_z, eigenMatrix bhat_n, eigenVector ref_ld, eigenVector w_ld, std::vector<std::vector<bool>> snp_flag, std::vector<int> trait_indx1, std::vector<int> trait_indx2, int n_cm_ld_snps, int ttl_mk_num, std::vector<std::string> trait_name);
     bool mtcojo_ldsc(std::vector<std::vector<bool>> snp_val_flag, eigenMatrix snp_b, eigenMatrix snp_se, eigenMatrix snp_n, int ntrait, std::vector<std::string> snp_name, std::vector<int> snp_remain, std::string ref_ld_dirt, std::string w_ld_dirt, std::vector<std::string> trait_name, eigenMatrix& ldsc_intercept, eigenMatrix& ldsc_slope);
 };
-
-#endif

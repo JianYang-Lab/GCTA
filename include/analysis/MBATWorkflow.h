@@ -1,5 +1,4 @@
-#ifndef MBAT_WORKFLOW_H
-#define MBAT_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -46,5 +45,3 @@ class MBATWorkflow : public GenotypeData {
 
     Options _options;
 };
-
-#endif

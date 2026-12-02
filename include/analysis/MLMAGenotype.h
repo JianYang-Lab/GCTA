@@ -1,5 +1,4 @@
-#ifndef MLMAGENOTYPE_H
-#define MLMAGENOTYPE_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -14,5 +13,3 @@ void standardize(float* X, std::vector<double>& sd_SNP, bool missWithMu,
                  const std::vector<int>& keep, const std::vector<int>& include,
                  const std::vector<double>& mu, bool dosageFlag);
 } // namespace MLMAGenotype
-
-#endif

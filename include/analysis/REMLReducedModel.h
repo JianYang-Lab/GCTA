@@ -1,5 +1,4 @@
-#ifndef REML_REDUCED_MODEL_H
-#define REML_REDUCED_MODEL_H
+#pragma once
 
 #include "analysis/REMLOptimizer.h"
 
@@ -58,5 +57,3 @@ extern template Result evaluate<float>(const Input<float>&,
 extern template Result evaluate<double>(const Input<double>&,
                                         const REMLOptimizer::UnivariateOptions&, Matrix<double>&, Matrix<double>&);
 } // namespace REMLReducedModel
-
-#endif

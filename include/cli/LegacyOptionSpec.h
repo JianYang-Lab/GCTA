@@ -1,5 +1,4 @@
-#ifndef CLI_LEGACY_OPTION_SPEC_H
-#define CLI_LEGACY_OPTION_SPEC_H
+#pragma once
 
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
@@ -489,5 +488,3 @@ void applyLegacyBatOption(LegacyBatOptions& options,
                           const ParsedOption& option);
 
 } // namespace cli
-
-#endif

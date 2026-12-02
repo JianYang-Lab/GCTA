@@ -1,5 +1,4 @@
-#ifndef GCTA2_ERM_H
-#define GCTA2_ERM_H
+#pragma once
 
 #include "data/expression/ExpressionData.h"
 
@@ -27,5 +26,3 @@ class ERM {
     void transform();
     void calculate();
 };
-
-#endif

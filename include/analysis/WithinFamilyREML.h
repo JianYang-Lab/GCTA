@@ -1,5 +1,4 @@
-#ifndef WITHIN_FAMILY_REML_H
-#define WITHIN_FAMILY_REML_H
+#pragma once
 
 #include "infra/SparseComponents.h"
 
@@ -36,5 +35,3 @@ extern template bool invert<float>(const std::vector<int>&,
 extern template bool invert<double>(const std::vector<int>&,
                                     const Components<double>&, int, const Vector<double>&, Matrix<double>&, double&);
 } // namespace WithinFamilyREML
-
-#endif

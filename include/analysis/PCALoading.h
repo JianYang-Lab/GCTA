@@ -1,5 +1,4 @@
-#ifndef PCA_LOADING_H
-#define PCA_LOADING_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -56,5 +55,3 @@ extern template void alignEigenvectors<double>(
     const std::vector<std::vector<std::string>>&,
     const std::map<std::string, int>&);
 } // namespace PCALoading
-
-#endif

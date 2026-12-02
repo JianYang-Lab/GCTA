@@ -1,5 +1,4 @@
-#ifndef REML_ENVIRONMENT_H
-#define REML_ENVIRONMENT_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -82,5 +81,3 @@ extern template void appendInteractions<float>(
 extern template void appendInteractions<double>(
     std::vector<Matrix<double>>&, int, const Factors<double>&);
 } // namespace REMLEnvironment
-
-#endif

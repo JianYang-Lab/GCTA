@@ -1,5 +1,4 @@
-#ifndef GCTA2_EXPRESSIONDATA_H
-#define GCTA2_EXPRESSIONDATA_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -39,5 +38,3 @@ class ExpressionData {
     Eigen::MatrixXd probe_data;
     std::vector<std::vector<bool>> valid_data;
 };
-
-#endif

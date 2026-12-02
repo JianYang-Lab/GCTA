@@ -1,5 +1,4 @@
-#ifndef BIVARIATE_REML_WORKFLOW_H
-#define BIVARIATE_REML_WORKFLOW_H
+#pragma once
 
 #include "analysis/REMLInversion.h"
 
@@ -51,5 +50,3 @@ struct Options {
 // it before staging the components.
 void run(const Options& options);
 } // namespace BivariateREMLWorkflow
-
-#endif

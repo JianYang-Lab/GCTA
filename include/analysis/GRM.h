@@ -16,8 +16,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef GCTA2_GRM_H
-#define GCTA2_GRM_H
+#pragma once
 #include "data/Geno.h"
 
 #include "infra/constants.hpp"
@@ -146,5 +145,3 @@ class GRM {
     FILE* o_mask0;
 #endif
 };
-
-#endif // GCTA2_GRM_H

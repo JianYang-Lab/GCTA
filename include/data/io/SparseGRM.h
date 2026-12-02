@@ -1,5 +1,4 @@
-#ifndef GCTA2_DATA_IO_SPARSE_GRM_H
-#define GCTA2_DATA_IO_SPARSE_GRM_H
+#pragma once
 
 #include <Eigen/Sparse>
 
@@ -14,5 +13,3 @@ void readSparseGRM(
     SpMat& fam,
     const std::vector<std::string>& ids,
     std::vector<uint32_t>& remain_index);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef REML_SAMPLE_LAYOUT_H
-#define REML_SAMPLE_LAYOUT_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -127,5 +126,3 @@ extern template BivariateLayout<double> alignBivariate<double>(
     const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&, int, int, bool);
 } // namespace REMLSampleLayout
-
-#endif

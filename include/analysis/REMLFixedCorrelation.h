@@ -1,5 +1,4 @@
-#ifndef REML_FIXED_CORRELATION_H
-#define REML_FIXED_CORRELATION_H
+#pragma once
 
 #include "analysis/BivariateREML.h"
 #include "analysis/REMLOptimizer.h"
@@ -66,5 +65,3 @@ extern template Result evaluate<float>(const Input<float>&,
 extern template Result evaluate<double>(const Input<double>&,
                                         const REMLOptimizer::UnivariateOptions&, Matrix<double>&, Matrix<double>&);
 } // namespace REMLFixedCorrelation
-
-#endif

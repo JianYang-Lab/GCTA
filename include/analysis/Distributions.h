@@ -1,5 +1,4 @@
-#ifndef DISTRIBUTIONS_H
-#define DISTRIBUTIONS_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -14,5 +13,3 @@ double weightedChiSquareUpper(double x, const Eigen::VectorXd& lambda);
 double incompleteBeta(double a, double b, double x);
 double studentT(double df, double tValue, bool twoTail = true);
 } // namespace Distributions
-
-#endif

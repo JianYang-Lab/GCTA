@@ -1,5 +1,4 @@
-#ifndef MLMA_WORKFLOW_H
-#define MLMA_WORKFLOW_H
+#pragma once
 
 #include "analysis/REMLInversion.h"
 
@@ -45,5 +44,3 @@ class MLMAWorkflow : public GenotypeData {
   private:
     Options _options;
 };
-
-#endif

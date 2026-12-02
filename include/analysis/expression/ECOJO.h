@@ -1,5 +1,4 @@
-#ifndef GCTA2_ECOJO_H
-#define GCTA2_ECOJO_H
+#pragma once
 
 #include "data/expression/ExpressionData.h"
 
@@ -53,5 +52,3 @@ class ECOJO {
     void invert_correlation();
     void write_selection(const std::vector<int>& selected, const Eigen::VectorXd& b_joint, const Eigen::VectorXd& se_joint, const Eigen::VectorXd& p_joint);
 };
-
-#endif

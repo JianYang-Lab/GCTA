@@ -1,5 +1,4 @@
-#ifndef GCTA_CPU_H
-#define GCTA_CPU_H
+#pragma once
 
 #if defined(__x86_64__) || (defined(_M_X64) && !defined(_M_ARM64EC)) || defined(__amd64)
   #define GCTA_ARCH_x86_64 1
@@ -49,5 +48,3 @@
   #include <cblas.h>
   #include <clapack.h>
 #endif
-
-#endif // END GCTA_CPU_H

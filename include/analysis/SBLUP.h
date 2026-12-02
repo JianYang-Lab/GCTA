@@ -1,5 +1,4 @@
-#ifndef SBLUP_H
-#define SBLUP_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -34,5 +33,3 @@ Vector<Scalar> estimate(const Input<Scalar>& input);
 extern template Vector<float> estimate<float>(const Input<float>&);
 extern template Vector<double> estimate<double>(const Input<double>&);
 } // namespace SBLUP
-
-#endif

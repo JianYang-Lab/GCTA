@@ -1,5 +1,4 @@
-#ifndef GCTA2_MULTI_FILE_MERGE_H
-#define GCTA2_MULTI_FILE_MERGE_H
+#pragma once
 
 #include <map>
 #include <set>
@@ -51,5 +50,3 @@ void retrieveSnp(const std::map<std::string, std::string>& snpNamePerChr,
                  std::vector<std::vector<std::pair<int, int>>>& rsnp,
                  int fileCount);
 } // namespace MultiFileMerge
-
-#endif

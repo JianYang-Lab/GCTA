@@ -16,8 +16,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef GCTA2_THREADPOOL_H
-#define GCTA2_THREADPOOL_H
+#pragma once
 
 #include <thread>
 
@@ -63,5 +62,3 @@ class ThreadPool {
     std::condition_variable cond_jobAvail;
     std::condition_variable cond_wait;
 };
-
-#endif // GCTA2_THREADPOOL_H

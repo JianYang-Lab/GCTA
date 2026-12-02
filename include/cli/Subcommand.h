@@ -1,5 +1,4 @@
-#ifndef CLI_SUBCOMMAND_H
-#define CLI_SUBCOMMAND_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -13,5 +12,3 @@ bool translateSubcommand(int argc, char* const argv[],
                          std::string& error);
 
 } // namespace cli
-
-#endif

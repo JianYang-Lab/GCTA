@@ -1,5 +1,4 @@
-#ifndef BIVARIATE_REML_H
-#define BIVARIATE_REML_H
+#pragma once
 
 #include "infra/SparseComponents.h"
 
@@ -187,5 +186,3 @@ extern template void calculateCorrelation<double>(const Vector<double>&,
                                                   const Matrix<double>&, const CorrelationLayout&, Vector<double>&,
                                                   Vector<double>&, std::vector<std::string>&);
 } // namespace BivariateREML
-
-#endif

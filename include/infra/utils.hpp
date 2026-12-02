@@ -15,8 +15,7 @@
    A copy of the GNU General Public License is attached along with this program.
    If not, see <http://www.gnu.org/licenses/>.
 */
-#ifndef UTILS_H
-#define UTILS_H
+#pragma once
 #if defined(_MSC_VER)
 #include <intrin.h>
 
@@ -274,5 +273,3 @@ int findElementVector(const std::vector<T>& vec, T element, bool& found) {
         return -1;
     }
 }
-
-#endif

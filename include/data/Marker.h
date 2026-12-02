@@ -14,8 +14,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef GCTA2_MARKER_H
-#define GCTA2_MARKER_H
+#pragma once
 #include <string>
 
 #include <cstdint>
@@ -117,5 +116,3 @@ class Marker {
     map<string, uint8_t> chr_maps;
     vector<MarkerParam> markerParams;
 };
-
-#endif // GCTA2_MARKER_H

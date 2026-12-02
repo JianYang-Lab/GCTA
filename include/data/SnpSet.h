@@ -1,5 +1,4 @@
-#ifndef GCTA2_SNP_SET_H
-#define GCTA2_SNP_SET_H
+#pragma once
 
 #include <istream>
 #include <map>
@@ -19,5 +18,3 @@ std::vector<std::string> readNameList(std::istream& input);
 ParseResult parse(std::istream& input, const std::map<std::string, int>& genotypeNameMap);
 
 } // namespace SnpSet
-
-#endif

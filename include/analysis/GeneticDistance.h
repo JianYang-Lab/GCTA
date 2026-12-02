@@ -1,5 +1,4 @@
-#ifndef GENETIC_DISTANCE_H
-#define GENETIC_DISTANCE_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -18,5 +17,3 @@ std::vector<Marker> readPlinkBim(const std::string& bimFile);
 void writeHapMap(const std::string& mapPrefix, int autosomeCount,
                  const std::vector<Marker>& markers, const std::string& outputPrefix);
 } // namespace GeneticDistance
-
-#endif

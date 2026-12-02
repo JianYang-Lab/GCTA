@@ -1,5 +1,4 @@
-#ifndef BED_FILE_H
-#define BED_FILE_H
+#pragma once
 
 #include <istream>
 #include <utility>
@@ -30,5 +29,3 @@ bool readSnpMajorIndexed(std::istream& input,
                          std::vector<std::vector<bool>>& first,
                          std::vector<std::vector<bool>>& second);
 } // namespace BedFile
-
-#endif

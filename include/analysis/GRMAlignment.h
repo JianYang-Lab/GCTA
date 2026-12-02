@@ -1,5 +1,4 @@
-#ifndef GRM_ALIGNMENT_H
-#define GRM_ALIGNMENT_H
+#pragma once
 
 #include "data/io/DenseGRM.h"
 
@@ -37,5 +36,3 @@ extern template Matrix<double> copyMatrix<double>(const Matrix<double>&, const s
 extern template Matrix<float> alignMatrix<float>(const Matrix<float>&, const std::vector<int>&);
 extern template Matrix<double> alignMatrix<double>(const Matrix<double>&, const std::vector<int>&);
 } // namespace GRMAlignment
-
-#endif

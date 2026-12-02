@@ -1,5 +1,4 @@
-#ifndef GCTA2_GSMR_H
-#define GCTA2_GSMR_H
+#pragma once
 
 #include "analysis/mr/MRAnalysis.h"
 
@@ -10,5 +9,3 @@ class GSMR : public MRAnalysis {
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();
 };
-
-#endif

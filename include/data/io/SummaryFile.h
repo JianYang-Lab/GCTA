@@ -1,5 +1,4 @@
-#ifndef SUMMARY_FILE_H
-#define SUMMARY_FILE_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -130,5 +129,3 @@ extern template double readSingleTraitGz<float>(
     Eigen::Matrix<float, Eigen::Dynamic, 1>&, Eigen::Matrix<float, Eigen::Dynamic, 1>&,
     Eigen::Matrix<float, Eigen::Dynamic, 1>&, std::vector<bool>&);
 } // namespace SummaryFile
-
-#endif

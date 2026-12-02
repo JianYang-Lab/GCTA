@@ -8,8 +8,7 @@
  * details
  */
 
-#ifndef _COMMFUNC_H
-#define _COMMFUNC_H
+#pragma once
 
 #include <cstdio>
 
@@ -44,5 +43,3 @@ const double Sign(const double& a, const double& b);
 int rand_seed(); // positive value, return random seed using the system time
 void FileExist(string filename);
 } // namespace CommFunc
-
-#endif

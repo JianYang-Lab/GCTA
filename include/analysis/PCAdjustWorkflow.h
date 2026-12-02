@@ -1,5 +1,4 @@
-#ifndef PC_ADJUST_WORKFLOW_H
-#define PC_ADJUST_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -44,5 +43,3 @@ class PCAdjustWorkflow : public GenotypeData {
     double _ttl_mk_num = 0.0;
     std::vector<double> _eigen_value;
 };
-
-#endif

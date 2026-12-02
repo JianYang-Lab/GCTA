@@ -1,5 +1,4 @@
-#ifndef GRM_PRUNING_H
-#define GRM_PRUNING_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -9,5 +8,3 @@ namespace GRMPruning {
 void apply(Eigen::MatrixXd& matrix, Eigen::MatrixXf& counts,
            const std::vector<int>& keep, double threshold, bool subset);
 }
-
-#endif

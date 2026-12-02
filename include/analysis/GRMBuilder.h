@@ -1,5 +1,4 @@
-#ifndef GRM_BUILDER_H
-#define GRM_BUILDER_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -31,5 +30,3 @@ struct Input {
 
 void build(Input& input);
 } // namespace GRMBuilder
-
-#endif

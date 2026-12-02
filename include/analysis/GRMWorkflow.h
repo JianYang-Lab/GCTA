@@ -1,5 +1,4 @@
-#ifndef GRM_WORKFLOW_H
-#define GRM_WORKFLOW_H
+#pragma once
 
 #include <string>
 
@@ -29,5 +28,3 @@ struct Options {
 
 void run(const Options& options);
 } // namespace GRMWorkflow
-
-#endif

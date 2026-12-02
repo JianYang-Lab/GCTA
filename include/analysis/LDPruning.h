@@ -1,5 +1,4 @@
-#ifndef LD_PRUNING_H
-#define LD_PRUNING_H
+#pragma once
 
 #include <functional>
 #include <string>
@@ -21,5 +20,3 @@ void runLegacy(const float* genotypes, int sampleCount, int markerCount,
                const std::string& outputPrefix,
                const std::function<void(const std::vector<std::string>&)>& removeCallback);
 } // namespace LDPruning
-
-#endif

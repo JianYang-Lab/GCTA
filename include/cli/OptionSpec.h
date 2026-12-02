@@ -1,5 +1,4 @@
-#ifndef CLI_OPTION_SPEC_H
-#define CLI_OPTION_SPEC_H
+#pragma once
 
 #include <initializer_list>
 #include <map>
@@ -62,5 +61,3 @@ class OptionRegistry {
 };
 
 } // namespace cli
-
-#endif

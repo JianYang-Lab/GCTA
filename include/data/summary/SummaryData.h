@@ -1,5 +1,4 @@
-#ifndef GCTA2_SUMMARY_DATA_H
-#define GCTA2_SUMMARY_DATA_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -48,5 +47,3 @@ class SummaryData {
 
 void read_gsmr_file_list(std::string gsmr_file_list, std::vector<std::string>& pheno_name, std::vector<std::string>& pheno_file, std::vector<double>& popu_prev, std::vector<double>& smpl_prev);
 void read_metafile_list(std::string mtcojolist_file, std::string& target_pheno, std::string& target_pheno_file, std::vector<std::string>& covar_pheno, std::vector<std::string>& covar_pheno_file, std::vector<double>& popu_prev, std::vector<double>& smpl_prev);
-
-#endif

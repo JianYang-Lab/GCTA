@@ -1,5 +1,4 @@
-#ifndef GCTA2_GENOTYPE_MATRIX_H
-#define GCTA2_GENOTYPE_MATRIX_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -47,5 +46,3 @@ bool makeSubset(const Input& input, const std::vector<int>& snpIndices,
 bool makeDominanceSubset(const Input& input, const std::vector<int>& snpIndices,
                          bool dividByStd, Eigen::MatrixXf& X);
 } // namespace GenotypeMatrix
-
-#endif

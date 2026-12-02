@@ -1,5 +1,4 @@
-#ifndef CLI_OPTION_PARSER_H
-#define CLI_OPTION_PARSER_H
+#pragma once
 
 #include "cli/OptionSpec.h"
 
@@ -46,5 +45,3 @@ ParseResult parseCommandLine(
     bool stopAtSentinel = true);
 
 } // namespace cli
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef GCTA2_INFRA_SPARSE_COMPONENTS_H
-#define GCTA2_INFRA_SPARSE_COMPONENTS_H
+#pragma once
 
 #include <Eigen/Sparse>
 
@@ -20,6 +19,4 @@ using eigenSparseMatVector = SparseComponentVector<float>;
 #else
 typedef Eigen::SparseMatrix<double, Eigen::ColMajor, long long> eigenSparseMat;
 using eigenSparseMatVector = SparseComponentVector<double>;
-#endif
-
 #endif

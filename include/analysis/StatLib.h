@@ -14,8 +14,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef STAT_LIB_H
-#define STAT_LIB_H
+#pragma once
 #include <Eigen/Eigen>
 
 using Eigen::VectorXd;
@@ -33,4 +32,3 @@ bool rankContrast(int n, double* Z);
 
 VectorXd weightBetaMAF(const VectorXd& MAF, double weight_alpha, double weight_beta);
 } // namespace StatLib
-#endif // STAT_LIB_H

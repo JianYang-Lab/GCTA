@@ -1,5 +1,4 @@
-#ifndef PCA_H
-#define PCA_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -13,5 +12,3 @@ void write(const Eigen::MatrixXd& matrix,
            const std::vector<int>& keep, const std::string& outputPrefix,
            int outputCount);
 }
-
-#endif

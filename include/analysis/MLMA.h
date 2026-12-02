@@ -1,5 +1,4 @@
-#ifndef MLMA_H
-#define MLMA_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -122,5 +121,3 @@ extern template Result<double> run<double>(const Input<double>&);
 extern template Result<float> runWithCovariates<float>(const CovariateInput<float>&);
 extern template Result<double> runWithCovariates<double>(const CovariateInput<double>&);
 } // namespace MLMA
-
-#endif

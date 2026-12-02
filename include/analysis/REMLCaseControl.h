@@ -1,5 +1,4 @@
-#ifndef REML_CASE_CONTROL_H
-#define REML_CASE_CONTROL_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -23,5 +22,3 @@ extern template bool classify<float>(
 extern template bool classify<double>(
     const Eigen::Matrix<double, Eigen::Dynamic, 1>&, bool, double&);
 } // namespace REMLCaseControl
-
-#endif

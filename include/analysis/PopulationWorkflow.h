@@ -1,5 +1,4 @@
-#ifndef POPULATION_WORKFLOW_H
-#define POPULATION_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -35,5 +34,3 @@ class PopulationWorkflow : public GenotypeData {
 
     Options _options;
 };
-
-#endif

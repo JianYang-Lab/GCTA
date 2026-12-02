@@ -1,5 +1,4 @@
-#ifndef SBAT_H
-#define SBAT_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -119,5 +118,3 @@ std::vector<GeneMapping> mapGenes(const std::vector<Locus>& snps, const std::vec
 std::vector<Segment> makeSegments(const std::vector<int>& include, const std::vector<int>& chromosomes,
                                   const std::vector<int>& positions, int segmentSize);
 } // namespace SBAT
-
-#endif

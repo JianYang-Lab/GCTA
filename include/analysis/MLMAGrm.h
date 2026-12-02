@@ -1,5 +1,4 @@
-#ifndef MLMAGRM_H
-#define MLMAGRM_H
+#pragma once
 
 #include <Eigen/Core>
 
@@ -9,5 +8,3 @@ namespace MLMAGrm {
 void assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vector<double>& sd,
               bool inbred, unsigned long n, unsigned long m);
 }
-
-#endif

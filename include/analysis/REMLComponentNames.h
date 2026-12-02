@@ -1,5 +1,4 @@
-#ifndef REML_COMPONENT_NAMES_H
-#define REML_COMPONENT_NAMES_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -26,5 +25,3 @@ void appendBivariate(std::vector<std::string>& varianceNames,
                      int grmCount,
                      bool residualCovariance);
 } // namespace REMLComponentNames
-
-#endif

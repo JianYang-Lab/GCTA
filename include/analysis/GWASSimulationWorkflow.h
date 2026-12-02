@@ -1,5 +1,4 @@
-#ifndef GWAS_SIMULATION_WORKFLOW_H
-#define GWAS_SIMULATION_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -30,5 +29,3 @@ class GWASSimulationWorkflow : public GenotypeData {
   private:
     Options _options;
 };
-
-#endif

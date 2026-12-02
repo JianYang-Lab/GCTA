@@ -1,5 +1,4 @@
-#ifndef LD_WORKFLOW_H
-#define LD_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -60,5 +59,3 @@ class LDWorkflow : public GenotypeData {
 
     Options _options;
 };
-
-#endif

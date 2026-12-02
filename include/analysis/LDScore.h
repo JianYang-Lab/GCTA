@@ -1,5 +1,4 @@
-#ifndef LD_SCORE_H
-#define LD_SCORE_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -50,5 +49,3 @@ extern template void write<float>(const Input&, int, double, bool,
 extern template void write<double>(const Input&, int, double, bool,
                                    const std::vector<std::string>&, const std::vector<double>&, const std::string&);
 } // namespace LDScore
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef GRM_MERGE_H
-#define GRM_MERGE_H
+#pragma once
 
 #include "data/io/DenseGRM.h"
 
@@ -36,5 +35,3 @@ DenseGRM::MatrixData merge(const std::vector<Source>& sources,
 void merge(const std::string& grmListFile, bool binary,
            const std::string& outputPrefix, bool outputBinary);
 } // namespace GRMMerge
-
-#endif

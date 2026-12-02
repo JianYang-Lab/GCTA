@@ -1,5 +1,4 @@
-#ifndef LIABILITY_SCALE_H
-#define LIABILITY_SCALE_H
+#pragma once
 
 namespace LiabilityScale {
 // Upper-tail standard normal probability from the legacy approximation.
@@ -17,5 +16,3 @@ double normalQuantile(double p, bool upper = true);
 // case proportion P and the population prevalence K.
 double transformHeritability(double P, double K, double hsq);
 } // namespace LiabilityScale
-
-#endif

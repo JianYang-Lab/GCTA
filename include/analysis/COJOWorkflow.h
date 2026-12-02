@@ -1,5 +1,4 @@
-#ifndef COJO_WORKFLOW_H
-#define COJO_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -86,5 +85,3 @@ class COJOWorkflow : public GenotypeData {
     eigenSparseMat _Z_N;
     eigenSparseMat _Z;
 };
-
-#endif

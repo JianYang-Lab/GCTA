@@ -1,5 +1,4 @@
-#ifndef REML_INFORMATION_H
-#define REML_INFORMATION_H
+#pragma once
 
 #include "infra/SparseComponents.h"
 
@@ -68,5 +67,3 @@ extern template void fisherInformation<float>(const Matrix<float>&,
 extern template void fisherInformation<double>(const Matrix<double>&,
                                                const Components<double>&, const std::vector<int>&, Matrix<double>&);
 } // namespace REMLInformation
-
-#endif

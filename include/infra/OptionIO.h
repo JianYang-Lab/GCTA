@@ -14,8 +14,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef gcta2_optionio_h
-#define gcta2_optionio_h
+#pragma once
 #include <vector>
 
 #include "infra/Logger.h"
@@ -77,5 +76,3 @@ void addOneValOption(string key_store, string key_name, map<string, vector<strin
     }
     options[key_store] = val;
 }
-
-#endif // gcta2_optionio_h

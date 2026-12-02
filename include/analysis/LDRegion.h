@@ -1,5 +1,4 @@
-#ifndef LD_REGION_H
-#define LD_REGION_H
+#pragma once
 
 #include "analysis/LDScore.h"
 
@@ -38,5 +37,3 @@ void write(const LDScore::Input& input, int segmentBp, bool dominance,
            const std::vector<float>& maxRsq, const std::vector<float>& ldscore,
            const std::string& outputPrefix);
 } // namespace LDRegion
-
-#endif

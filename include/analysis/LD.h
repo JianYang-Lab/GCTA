@@ -1,6 +1,5 @@
 
-#ifndef GCTA_LD_H
-#define GCTA_LD_H
+#pragma once
 #include "data/Geno.h"
 
 #include <map>
@@ -74,5 +73,3 @@ class LD {
 
     FILE* h_ld;
 };
-
-#endif // GCTA_LD_H:w

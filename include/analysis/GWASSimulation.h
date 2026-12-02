@@ -1,5 +1,4 @@
-#ifndef GWAS_SIMULATION_H
-#define GWAS_SIMULATION_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -56,5 +55,3 @@ void writePhenotypes(const std::vector<std::vector<double>>& values,
                      const std::string& outputPrefix);
 void run(const Input& input);
 } // namespace GWASSimulation
-
-#endif

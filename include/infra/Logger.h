@@ -24,8 +24,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef GCTA2_LOGGER_H
-#define GCTA2_LOGGER_H
+#pragma once
 #if !defined(_DEBUG) && defined(_WIN32)
 #define NDEBUG
 #endif
@@ -103,5 +102,3 @@ class Logger {
     static Logger* m_pThis;
     static std::ofstream m_logFile;
 };
-
-#endif // GCTA2_LOGGER_H

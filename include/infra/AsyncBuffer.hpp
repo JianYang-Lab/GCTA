@@ -11,8 +11,7 @@
    A copy of the GNU General Public License is attached along with this program.
    If not, see <http://www.gnu.org/licenses/>.
 */
-#ifndef GCTA2_ASYNCBUFFER_H
-#define GCTA2_ASYNCBUFFER_H
+#pragma once
 #include <mutex>
 
 #include "infra/mem.hpp"
@@ -130,4 +129,3 @@ class AsyncBuffer {
     T* buffer[3];
     bool initStatus;
 };
-#endif // GCTA2_ASYNCBUFFER_H

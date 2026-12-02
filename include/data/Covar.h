@@ -14,8 +14,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef gcta2_covar_h
-#define gcta2_covar_h
+#pragma once
 #include <vector>
 
 #include "data/Pheno.h"
@@ -54,5 +53,3 @@ class Covar {
     vector<vector<double>> rcovar;
     vector<vector<double>> envir;
 };
-
-#endif // gcta2_covar_h

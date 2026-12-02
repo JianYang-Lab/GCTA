@@ -1,5 +1,4 @@
-#ifndef ANNOTATION_FILE_H
-#define ANNOTATION_FILE_H
+#pragma once
 
 #include <istream>
 #include <map>
@@ -27,5 +26,3 @@ int readFrequencies(std::istream& input, const std::map<std::string, int>& snpNa
                     const std::vector<std::string>& refA,
                     std::vector<double>& mu, int snpCount);
 } // namespace AnnotationFile
-
-#endif

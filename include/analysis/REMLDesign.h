@@ -1,5 +1,4 @@
-#ifndef REML_DESIGN_H
-#define REML_DESIGN_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -68,5 +67,3 @@ extern template Design<double> constructDesign<double>(
     const std::vector<std::vector<std::string>>&,
     const std::vector<Matrix<double>>&, const Matrix<double>&);
 } // namespace REMLDesign
-
-#endif

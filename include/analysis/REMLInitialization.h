@@ -1,5 +1,4 @@
-#ifndef REML_INITIALIZATION_H
-#define REML_INITIALIZATION_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -36,5 +35,3 @@ extern template void initialize<float>(const std::vector<double>&,
 extern template void initialize<double>(const std::vector<double>&,
                                         const std::vector<double>&, double, double, const Layout&, Vector<double>&);
 } // namespace REMLInitialization
-
-#endif

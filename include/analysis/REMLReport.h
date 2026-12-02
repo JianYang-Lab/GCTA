@@ -1,5 +1,4 @@
-#ifndef REML_REPORT_H
-#define REML_REPORT_H
+#pragma once
 
 #include "analysis/BivariateREML.h"
 #include "analysis/REMLSummary.h"
@@ -76,5 +75,3 @@ void write(const Input<Scalar>& input);
 extern template void write<float>(const Input<float>&);
 extern template void write<double>(const Input<double>&);
 } // namespace REMLReport
-
-#endif

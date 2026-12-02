@@ -1,5 +1,4 @@
-#ifndef LD_MULTI_SCORE_H
-#define LD_MULTI_SCORE_H
+#pragma once
 
 #include "analysis/LDScore.h"
 
@@ -45,5 +44,3 @@ extern template void write<double>(const LDScore::Input&, int, double, bool,
                                    const std::vector<std::vector<bool>>&, const std::vector<std::string>&,
                                    const std::vector<double>&, const std::string&);
 } // namespace LDMultiScore
-
-#endif

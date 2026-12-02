@@ -1,5 +1,4 @@
-#ifndef PLINK_WRITER_H
-#define PLINK_WRITER_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -45,5 +44,3 @@ struct DosageInput {
 void write(const Input& input, const std::string& outputPrefix);
 void toHardCall(const DosageInput& input);
 } // namespace PlinkWriter
-
-#endif

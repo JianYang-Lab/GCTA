@@ -1,5 +1,4 @@
-#ifndef SBAT_WORKFLOW_H
-#define SBAT_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -51,5 +50,3 @@ class SBATWorkflow : public GenotypeData {
 
     Options _options;
 };
-
-#endif

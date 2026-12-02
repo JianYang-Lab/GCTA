@@ -1,5 +1,4 @@
-#ifndef REML_SUMMARY_H
-#define REML_SUMMARY_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -60,5 +59,3 @@ extern template Estimate calculateSumHsq<float>(const Vector<float>&,
 extern template Estimate calculateSumHsq<double>(const Vector<double>&,
                                                  const Matrix<double>&, const VarianceLayout&, const VpEstimates&);
 } // namespace REMLSummary
-
-#endif

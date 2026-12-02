@@ -1,5 +1,4 @@
-#ifndef GRM_MANIPULATION_H
-#define GRM_MANIPULATION_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -18,5 +17,3 @@ void adjust(Eigen::MatrixXd& matrix, const Eigen::MatrixXf& counts,
 void dosageCompensate(Eigen::MatrixXd& matrix, const std::vector<int>& keep,
                       const std::vector<int>& sex, int mode);
 } // namespace GRMManipulation
-
-#endif

@@ -16,8 +16,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef GCTA2_GENO_H
-#define GCTA2_GENO_H
+#pragma once
 #include <string>
 
 #include "data/Marker.h"
@@ -256,5 +255,3 @@ class Geno {
     void processFreq();
     void freq_func(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
 };
-
-#endif // GCTA2_GENO_H

@@ -1,5 +1,4 @@
-#ifndef HE_ANALYSIS_H
-#define HE_ANALYSIS_H
+#pragma once
 
 #include <string>
 
@@ -19,5 +18,3 @@ struct Options {
 void runUnivariate(const Options& options);
 void runBivariate(const Options& options);
 } // namespace HEAnalysis
-
-#endif

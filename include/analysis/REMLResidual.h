@@ -1,5 +1,4 @@
-#ifndef REML_RESIDUAL_H
-#define REML_RESIDUAL_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -32,5 +31,3 @@ extern template void applyWeights<double>(
     Matrix<double>&, const std::map<std::string, int>&,
     const std::vector<std::string>&, const std::vector<double>&);
 } // namespace REMLResidual
-
-#endif

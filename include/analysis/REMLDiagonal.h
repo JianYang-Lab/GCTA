@@ -1,5 +1,4 @@
-#ifndef REML_DIAGONAL_H
-#define REML_DIAGONAL_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -24,5 +23,3 @@ void normalizeToUnitDiagonal(Matrix<Scalar>& matrix);
 extern template void normalizeToUnitDiagonal<float>(Matrix<float>&);
 extern template void normalizeToUnitDiagonal<double>(Matrix<double>&);
 } // namespace REMLDiagonal
-
-#endif

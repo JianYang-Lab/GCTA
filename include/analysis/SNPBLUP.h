@@ -1,5 +1,4 @@
-#ifndef SNP_BLUP_H
-#define SNP_BLUP_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -83,5 +82,3 @@ extern template void write<float>(const Matrix<float>&, const std::vector<int>&,
 extern template void write<double>(const Matrix<double>&, const std::vector<int>&,
                                    const std::vector<std::string>&, const std::vector<std::string>&, const std::string&);
 } // namespace SNPBLUP
-
-#endif

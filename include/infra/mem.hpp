@@ -14,8 +14,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef GCTA2_MEM_HPP
-#define GCTA2_MEM_HPP
+#pragma once
 
 #ifdef _WIN32
 #include <malloc.h>
@@ -36,5 +35,3 @@ int getMemKB();
 
 int getVMPeakKB();
 int getMemPeakKB();
-
-#endif // GCTA2_MEM_HPP

@@ -1,5 +1,4 @@
-#ifndef BIM_FILE_H
-#define BIM_FILE_H
+#pragma once
 
 #include <istream>
 #include <string>
@@ -20,5 +19,3 @@ struct Records {
 // extractions keep the previous token semantics of the legacy reader.
 Records readTokenBim(std::istream& input);
 } // namespace BimFile
-
-#endif

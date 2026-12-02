@@ -1,5 +1,4 @@
-#ifndef REML_CONSTRAINTS_H
-#define REML_CONSTRAINTS_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -36,5 +35,3 @@ extern template int constrainBivariate<float>(Vector<float>&,
 extern template int constrainBivariate<double>(Vector<double>&,
                                                const std::vector<int>&, const std::vector<int>&, double);
 } // namespace REMLConstraints
-
-#endif

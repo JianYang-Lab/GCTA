@@ -1,5 +1,4 @@
-#ifndef HE_BIVARIATE_H
-#define HE_BIVARIATE_H
+#pragma once
 
 #include "analysis/HERegression.h"
 
@@ -49,5 +48,3 @@ extern template Layout<double> alignPhenotypes<double>(
 extern template void run<float>(const Input<float>&);
 extern template void run<double>(const Input<double>&);
 } // namespace HEBivariate
-
-#endif

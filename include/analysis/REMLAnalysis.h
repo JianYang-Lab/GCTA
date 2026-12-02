@@ -1,5 +1,4 @@
-#ifndef REML_ANALYSIS_H
-#define REML_ANALYSIS_H
+#pragma once
 
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLReport.h"
@@ -100,5 +99,3 @@ Result<Scalar> run(const Input<Scalar>& input);
 extern template Result<float> run<float>(const Input<float>&);
 extern template Result<double> run<double>(const Input<double>&);
 } // namespace REMLAnalysis
-
-#endif

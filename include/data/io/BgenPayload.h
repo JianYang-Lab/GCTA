@@ -1,5 +1,4 @@
-#ifndef GCTA2_DATA_IO_BGEN_PAYLOAD_H
-#define GCTA2_DATA_IO_BGEN_PAYLOAD_H
+#pragma once
 
 #include <cstdint>
 #include <string>
@@ -17,5 +16,3 @@ class BgenPayload {
     const uint8_t* uncompressed = nullptr;
     uint32_t payload_size = 0;
 };
-
-#endif

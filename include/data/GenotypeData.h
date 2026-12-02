@@ -1,5 +1,4 @@
-#ifndef GCTA2_GENOTYPE_DATA_H
-#define GCTA2_GENOTYPE_DATA_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -182,5 +181,3 @@ class GenotypeData {
     float* _grm_mkl;
     float* _geno_mkl;
 };
-
-#endif

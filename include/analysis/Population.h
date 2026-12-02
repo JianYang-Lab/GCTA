@@ -1,5 +1,4 @@
-#ifndef POPULATION_H
-#define POPULATION_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -105,5 +104,3 @@ extern template void standardizeSubpopulations<double>(
     Eigen::MatrixXf&, Vector<double>&, const Matrix<double>&,
     const std::vector<int>&, const std::vector<double>&, bool, bool, bool);
 } // namespace Population
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef PC_PROJECT_WORKFLOW_H
-#define PC_PROJECT_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -32,5 +31,3 @@ class PCProjectWorkflow : public GenotypeData {
 
     Options _options;
 };
-
-#endif

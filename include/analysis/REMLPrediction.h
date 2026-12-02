@@ -1,5 +1,4 @@
-#ifndef REML_PREDICTION_H
-#define REML_PREDICTION_H
+#pragma once
 
 #include "infra/SparseComponents.h"
 
@@ -130,5 +129,3 @@ extern template void writeCrossValidatedEffects<double>(
     const std::vector<std::string>&, const std::vector<int>&,
     const Matrix<double>&, const Matrix<double>&);
 } // namespace REMLPrediction
-
-#endif

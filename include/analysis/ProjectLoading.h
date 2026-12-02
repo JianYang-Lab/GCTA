@@ -1,5 +1,4 @@
-#ifndef PROJECT_LOADING_H
-#define PROJECT_LOADING_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -25,5 +24,3 @@ void project(const std::string& loadingPrefix, const std::string& outputPrefix,
 extern template void project<float>(const std::string&, const std::string&, int, const Input&);
 extern template void project<double>(const std::string&, const std::string&, int, const Input&);
 } // namespace ProjectLoading
-
-#endif

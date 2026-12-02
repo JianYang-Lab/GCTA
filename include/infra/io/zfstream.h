@@ -7,8 +7,7 @@
  * This version is standard-compliant and compatible with gcc 3.x.
  */
 
-#ifndef ZFSTREAM_H
-#define ZFSTREAM_H
+#pragma once
 
 #include <istream> // not iostream, since we don't need cin/cout
 
@@ -463,5 +462,3 @@ inline gzomanip2<int, int>
 setcompression(int l, int s = Z_DEFAULT_STRATEGY) {
     return gzomanip2<int, int>(&setcompression, l, s);
 }
-
-#endif // ZFSTREAM_H

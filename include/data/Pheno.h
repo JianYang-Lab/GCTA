@@ -14,8 +14,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef gcta2_pheno_h
-#define gcta2_pheno_h
+#pragma once
 #include <vector>
 
 #include <cstdint>
@@ -84,5 +83,3 @@ class Pheno {
     static map<string, string> options;
     friend class Geno;
 };
-
-#endif // GCTA2_PHENO_H

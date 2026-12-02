@@ -1,5 +1,4 @@
-#ifndef REML_OPTIMIZER_H
-#define REML_OPTIMIZER_H
+#pragma once
 
 #include "analysis/BivariateREML.h"
 #include "analysis/REMLInversion.h"
@@ -176,5 +175,3 @@ extern template UnivariateResult runWithinFamily<double>(
     Matrix<double>&, Matrix<double>&, Matrix<double>&, Matrix<double>&,
     Vector<double>&, Vector<double>&);
 } // namespace REMLOptimizer
-
-#endif

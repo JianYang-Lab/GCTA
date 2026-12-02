@@ -1,5 +1,4 @@
-#ifndef GENOTYPE_TEXT_WRITER_H
-#define GENOTYPE_TEXT_WRITER_H
+#pragma once
 
 #include <string>
 #include <vector>
@@ -24,5 +23,3 @@ void writeXMat(bool missWithMu, bool standardize, const Input& input,
                const std::string& outputPrefix);
 void writeFrequencies(const Input& input, const std::string& outputPrefix);
 } // namespace GenotypeTextWriter
-
-#endif

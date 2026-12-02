@@ -14,8 +14,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#ifndef TABLES_H
-#define TABLES_H
+#pragma once
 #define GENO_TABLE_COUNT 65536
 #include <stdint.h>
 
@@ -36,5 +35,3 @@ class GBitCountTable {
     void count_geno_init(uint16_t geno8[][4], size_t length);
     void count_geno(uint16_t geno_array[][4], size_t length, uint16_t geno8[][4]);
 };
-
-#endif

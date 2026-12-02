@@ -1,5 +1,4 @@
-#ifndef GRM_CONSTRUCTION_WORKFLOW_H
-#define GRM_CONSTRUCTION_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -28,5 +27,3 @@ class GRMConstructionWorkflow : public GenotypeData {
   private:
     Options _options;
 };
-
-#endif

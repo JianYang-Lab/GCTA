@@ -1,5 +1,4 @@
-#ifndef REML_BENDING_H
-#define REML_BENDING_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -29,5 +28,3 @@ extern template void bendComponents<double>(
     std::vector<Matrix<double>>&, const std::vector<int>&, double,
     Matrix<double>&, Matrix<double>&);
 } // namespace REMLBending
-
-#endif

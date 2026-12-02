@@ -1,5 +1,4 @@
-#ifndef GCTA2_SNP_FILTER_H
-#define GCTA2_SNP_FILTER_H
+#pragma once
 
 #include <map>
 #include <string>
@@ -38,5 +37,3 @@ std::vector<std::string> filterTargetList(
     std::map<std::string, int>& snpNameMap,
     const std::vector<std::string>& requested);
 } // namespace SnpFilter
-
-#endif

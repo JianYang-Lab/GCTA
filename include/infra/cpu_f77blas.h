@@ -1,5 +1,4 @@
-#ifndef GCTA_CPU_F77BLAS_H
-#define GCTA_CPU_F77BLAS_H
+#pragma once
 
 #if defined(__x86_64__) || (defined(_M_X64) && !defined(_M_ARM64EC)) || defined(__amd64)
   #define GCTA_ARCH_x86_64 1
@@ -45,5 +44,3 @@
 #else
   #include <f77blas.h>
 #endif
-
-#endif // END GCTA_F77BLAS_CPU_H

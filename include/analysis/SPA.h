@@ -1,5 +1,4 @@
-#ifndef GCTA2_ANALYSIS_SPA_H
-#define GCTA2_ANALYSIS_SPA_H
+#pragma once
 
 #include <Eigen/Core>
 
@@ -56,5 +55,3 @@ class SPA {
     };
     K1Res getRootK1(double init, double q, double thresh = 0.0001220703, int maxIter = 1000);
 };
-
-#endif

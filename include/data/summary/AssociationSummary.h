@@ -1,5 +1,4 @@
-#ifndef GCTA2_ASSOCIATION_SUMMARY_H
-#define GCTA2_ASSOCIATION_SUMMARY_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -103,5 +102,3 @@ void writeAlleleMismatches(std::ostream& output, const std::vector<AlleleMismatc
 void writeFrequencyMismatches(std::ostream& output, const std::vector<FrequencyMismatch>& records);
 
 } // namespace AssociationSummary
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef DOSAGE_MAP_H
-#define DOSAGE_MAP_H
+#pragma once
 
 #include <istream>
 #include <map>
@@ -79,5 +78,3 @@ RsqFilter filterRsq(const std::map<std::string, int>& snpNameMap,
                     const std::vector<double>& impRsq,
                     double cutoff);
 } // namespace DosageMap
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef SNP_BLUP_WORKFLOW_H
-#define SNP_BLUP_WORKFLOW_H
+#pragma once
 
 #include "data/GenotypeData.h"
 
@@ -24,5 +23,3 @@ class SNPBLUPWorkflow : public GenotypeData {
   private:
     Options _options;
 };
-
-#endif

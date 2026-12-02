@@ -1,5 +1,4 @@
-#ifndef REML_INVERSION_H
-#define REML_INVERSION_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -40,5 +39,3 @@ extern template double invertP<float>(const Matrix<float>&, const Matrix<float>&
 extern template double invertP<double>(const Matrix<double>&, const Matrix<double>&,
                                        const Policy&, Matrix<double>&, Matrix<double>&, Matrix<double>&);
 } // namespace REMLInversion
-
-#endif

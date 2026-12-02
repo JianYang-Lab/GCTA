@@ -1,5 +1,4 @@
-#ifndef GCTA2_NUMERICBACKEND_H
-#define GCTA2_NUMERICBACKEND_H
+#pragma once
 
 namespace NumericBackend {
 
@@ -15,5 +14,3 @@ extern DgemmFunc dgemm;
 void initialize();
 
 } // namespace NumericBackend
-
-#endif

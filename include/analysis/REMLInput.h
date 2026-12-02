@@ -1,5 +1,4 @@
-#ifndef REML_INPUT_H
-#define REML_INPUT_H
+#pragma once
 
 #include <fstream>
 #include <optional>
@@ -45,5 +44,3 @@ int readEnvironmentalFactors(const std::string& filename, Rows& rows,
 // Other columns are required but their contents are never inspected.
 Weights readWeights(const std::string& filename);
 } // namespace REMLInput
-
-#endif

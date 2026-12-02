@@ -1,5 +1,4 @@
-#ifndef GCTA2_RELATIONSHIPIO_H
-#define GCTA2_RELATIONSHIPIO_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -17,5 +16,3 @@ void write(
     bool binary);
 
 }
-
-#endif

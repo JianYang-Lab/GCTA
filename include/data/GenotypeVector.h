@@ -1,5 +1,4 @@
-#ifndef GCTA2_GENOTYPE_VECTOR_H
-#define GCTA2_GENOTYPE_VECTOR_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -25,5 +24,3 @@ void make(const Input& input, int includeIndex, bool resize, bool minus2p,
 void makeStandardized(const Input& input, int includeIndex, bool resize,
                       double snpStd, Eigen::VectorXd& x);
 } // namespace GenotypeVector
-
-#endif

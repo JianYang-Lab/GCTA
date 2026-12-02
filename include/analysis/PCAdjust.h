@@ -1,5 +1,4 @@
-#ifndef PCADJUST_H
-#define PCADJUST_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -62,5 +61,3 @@ double estimatePcEffect(const std::vector<int>& remain, const Eigen::VectorXd& b
                         const Eigen::VectorXd& bzxFreq, const Eigen::VectorXd& bzxN,
                         double nO, int totalMarkerCount, double eigenvalue);
 } // namespace PCAdjust
-
-#endif

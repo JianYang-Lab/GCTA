@@ -1,5 +1,4 @@
-#ifndef HE_REGRESSION_H
-#define HE_REGRESSION_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -41,5 +40,3 @@ void run(const Input<Scalar>& input);
 extern template void run<float>(const Input<float>&);
 extern template void run<double>(const Input<double>&);
 } // namespace HERegression
-
-#endif

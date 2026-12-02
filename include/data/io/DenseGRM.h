@@ -1,5 +1,4 @@
-#ifndef DENSE_GRM_H
-#define DENSE_GRM_H
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -24,5 +23,3 @@ MatrixData read(const std::string& inputPrefix, int sampleCount, bool binary,
                 bool skipCounts, bool withinFamily);
 void write(const Output& output, const std::string& outputPrefix, bool binary);
 } // namespace DenseGRM
-
-#endif

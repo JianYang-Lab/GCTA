@@ -1,5 +1,4 @@
-#ifndef FAM_FILE_H
-#define FAM_FILE_H
+#pragma once
 
 #include <istream>
 #include <string>
@@ -20,5 +19,3 @@ struct Records {
 // reuses the last token, and trailing tokens start another row.
 Records readTokenFam(std::istream& input);
 } // namespace FamFile
-
-#endif

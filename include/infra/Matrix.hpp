@@ -1,5 +1,4 @@
-#ifndef GCTA2_MATRIX_H
-#define GCTA2_MATRIX_H
+#pragma once
 
 #include "infra/cpu.h"
 
@@ -119,5 +118,3 @@ template <typename T>
 int sgn(T val) {
     return (T(0) < val) - (val < T(0));
 }
-
-#endif // header
