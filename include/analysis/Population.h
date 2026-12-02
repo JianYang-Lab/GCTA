@@ -83,12 +83,12 @@ void writePaa(const std::string& ancestralAlleleFile, const PaaInput& input,
               const std::string& outputPrefix);
 void writeIbc(bool allEstimators, const IbcInput& input, const std::string& outputPrefix);
 template <typename Scalar>
-void standardizeSubpopulations(Eigen::MatrixXf& X, Vector<Scalar>& sdSNP,
+void standardizeSubpopulations(Eigen::MatrixXf& genotypes, Vector<Scalar>& sdSNP,
                                const Matrix<Scalar>& design,
                                const std::vector<int>& include,
                                const std::vector<double>& mu, bool dosage,
                                bool divideByStd, bool missWithMu);
-void scaleChromosomeX(Eigen::MatrixXf& X, const std::vector<int>& sex,
+void scaleChromosomeX(Eigen::MatrixXf& genotypes, const std::vector<int>& sex,
                       const std::vector<int>& keep, bool missWithMu);
 SubpopulationMapping mapSubpopulations(const std::vector<std::string>& familyIds,
                                        const std::vector<std::string>& individualIds,

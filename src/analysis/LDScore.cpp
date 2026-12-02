@@ -43,15 +43,15 @@ void accumulateSplit(const LDScore::Input& input, int size, int sizeLimit,
 
         #pragma omp parallel for
         for (int row = 0; row < subSize; row++) {
-            const unsigned long s = row + points[i];
+            const unsigned long rowIndex = row + points[i];
             rsqSizeSub[row] = 0.0;
             meanSub[row] = 0.0;
             for (int k = 0; k < size; k++) {
                 if (second) {
-                    if (s <= s1 && k <= s1) continue;
-                    if (s >= s2 && k >= s2) continue;
+                    if (rowIndex <= s1 && k <= s1) continue;
+                    if (rowIndex >= s2 && k >= s2) continue;
                 }
-                if (k == static_cast<int>(s)) continue;
+                if (k == static_cast<int>(rowIndex)) continue;
                 rsqSub(row, k) *= ssxSub[row] * ssxSqrtInv[k];
                 rsqSub(row, k) = rsqSub(row, k) * rsqSub(row, k);
                 if (rsqSub(row, k) >= rsqCutoff) {
@@ -75,18 +75,18 @@ void accumulateSplit(const LDScore::Input& input, int size, int sizeLimit,
 } // namespace
 
 LDScore::Partitions LDScore::partition(const Input& input, int windowBp, int windowSnp) {
-    const unsigned long m = input.include.size();
+    const unsigned long numMarker = input.include.size();
     Partitions result;
     result.primary.push_back(0);
     bool chromosomeStart = true;
-    for (unsigned long i = 1, j = 0; i < m; i++) {
-        if (i == m - 1) {
+    for (unsigned long i = 1, j = 0; i < numMarker; i++) {
+        if (i == numMarker - 1) {
             if (chromosomeStart ||
                 ((input.positions[input.include[i]] - input.positions[input.include[result.primary[j]]] > 0.5 * windowBp) &&
                  (i - result.primary[j] > 0.5 * windowSnp))) {
-                result.primary.push_back(m - 1);
+                result.primary.push_back(numMarker - 1);
             } else {
-                result.primary[j - 1] = result.primary[j] = m - 1;
+                result.primary[j - 1] = result.primary[j] = numMarker - 1;
             }
         } else if (input.chromosomes[input.include[i]] != input.chromosomes[input.include[result.primary[j]]] ||
                    input.positions[input.include[i]] - input.positions[input.include[i - 1]] > 1e6) {
@@ -207,7 +207,7 @@ template <typename Scalar>
 void LDScore::write(const Input& input, int windowSize, double rsqCutoff, bool dominance,
                     const std::vector<std::string>& snpNames, const std::vector<double>& mu,
                     const std::string& outputPrefix) {
-    const int m = input.include.size();
+    const int numMarker = input.include.size();
     LOGGER << "\nCalculating LD score for SNPs (block size of " << windowSize / 1000
            << "Kb with an overlap of " << windowSize / 2000 << "Kb between blocks); LD rsq threshold = "
            << rsqCutoff << ") ... " << std::endl;
@@ -215,9 +215,9 @@ void LDScore::write(const Input& input, int windowSize, double rsqCutoff, bool d
     if (input.adjust) LOGGER << "LD rsq will be adjusted for chance correlation, i.e. rsq_adj = rsq - (1 - rsq) / (n -2)." << std::endl;
     const Partitions partitions = partition(input, windowSize);
 
-    Vector<Scalar> meanRsq = Vector<Scalar>::Zero(m);
-    Vector<Scalar> snpNum = Vector<Scalar>::Zero(m);
-    Vector<Scalar> maxRsq = Vector<Scalar>::Zero(m);
+    Vector<Scalar> meanRsq = Vector<Scalar>::Zero(numMarker);
+    Vector<Scalar> snpNum = Vector<Scalar>::Zero(numMarker);
+    Vector<Scalar> maxRsq = Vector<Scalar>::Zero(numMarker);
     accumulate(input, partitions.primary, partitions.limits, meanRsq, snpNum, maxRsq, false, rsqCutoff, dominance);
     if (partitions.secondary.size() > 1) {
         accumulate(input, partitions.secondary, partitions.limits, meanRsq, snpNum, maxRsq, true, rsqCutoff, dominance);
@@ -226,7 +226,7 @@ void LDScore::write(const Input& input, int windowSize, double rsqCutoff, bool d
     const std::string filename = outputPrefix + (dominance ? ".d.score.ld" : ".score.ld");
     std::ofstream output(filename.data());
     output << "SNP chr bp MAF mean_rsq snp_num max_rsq ldscore" << std::endl;
-    for (int i = 0; i < m; i++) {
+    for (int i = 0; i < numMarker; i++) {
         output << snpNames[input.include[i]] << " " << input.chromosomes[input.include[i]] << " "
                << input.positions[input.include[i]] << " ";
         double maf = 0.5 * mu[input.include[i]];
@@ -235,7 +235,7 @@ void LDScore::write(const Input& input, int windowSize, double rsqCutoff, bool d
         output << maf << " " << meanRsq[i] << " " << snpNum[i] << " " << maxRsq[i] << " " << ldscore << "\n";
     }
     output << std::endl;
-    LOGGER << "LD score for " << m << " SNPs have been saved in the file [" + filename + "]." << std::endl;
+    LOGGER << "LD score for " << numMarker << " SNPs have been saved in the file [" + filename + "]." << std::endl;
 }
 
 template void LDScore::accumulate<float>(const Input&, const std::vector<int>&,

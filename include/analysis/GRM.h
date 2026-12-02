@@ -62,7 +62,7 @@ class GRM {
     void processMakeGRM();
     void processMakeGRMX();
 
-    void loop_block(std::vector<std::function<void(double* buf, int num_block)>> callbacks = std::vector<std::function<void(double* buf, int num_block)>>());
+    void loop_block(std::vector<std::function<void(double* grm_values, int num_block)>> callbacks = std::vector<std::function<void(double* grm_values, int num_block)>>());
     void cut_rel(float thresh, bool no_grm = false);
     void prune_fam(float thresh, bool isSparse = true, float* val = NULL);
     void unify_grm(std::string mgrm_file, std::string out_file);

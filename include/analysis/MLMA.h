@@ -36,7 +36,7 @@ template <typename Scalar>
 using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
 
 template <typename Scalar>
-std::vector<float> associationPhenotype(const Vector<Scalar>& y, const Matrix<Scalar>& X,
+std::vector<float> associationPhenotype(const Vector<Scalar>& phenotypes, const Matrix<Scalar>& covariates,
                                         const Vector<Scalar>& coefficients, bool noAdjCovar);
 
 template <typename Scalar>
@@ -47,15 +47,15 @@ struct AlignedGrm {
 using BlockReader = std::function<Eigen::MatrixXf(int, int)>;
 using Inverse = std::function<bool(int, float*)>;
 
-bool invertFlatLU(int n, float* matrix, double& logdet);
+bool invertFlatLU(int dimension, float* matrix, double& logdet);
 
 template <typename Scalar>
 Matrix<Scalar> makeLocoGrm(unsigned long targetChromosome, const std::vector<int>& chrs,
                            const std::vector<float*>& grmChrs, const std::vector<float>& markerCount,
-                           const std::vector<int>& kp, unsigned long n);
+                           const std::vector<int>& kp, unsigned long numIndi);
 
 template <typename Scalar>
-Matrix<Scalar> copyFlatGrm(const float* source, unsigned long n, const std::vector<int>& kp);
+Matrix<Scalar> copyFlatGrm(const float* source, unsigned long numIndi, const std::vector<int>& kp);
 
 template <typename Scalar>
 AlignedGrm<Scalar> alignGrm(const Matrix<Scalar>& source, const Eigen::MatrixXf& sourceN,

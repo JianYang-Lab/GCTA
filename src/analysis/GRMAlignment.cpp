@@ -16,11 +16,11 @@
 
 template <typename Scalar>
 GRMAlignment::Matrix<Scalar> GRMAlignment::copyMatrix(const Matrix<Scalar>& source, const std::vector<int>& kp) {
-    const unsigned long n = kp.size();
+    const unsigned long numIndi = kp.size();
     unsigned long i = 0, j = 0;
-    Matrix<Scalar> result(n, n);
+    Matrix<Scalar> result(numIndi, numIndi);
     #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < numIndi; i++) {
         for (j = 0; j <= i; j++) {
             result(j, i) = result(i, j) = source(kp[i], kp[j]);
         }
@@ -30,11 +30,11 @@ GRMAlignment::Matrix<Scalar> GRMAlignment::copyMatrix(const Matrix<Scalar>& sour
 
 template <typename Scalar>
 GRMAlignment::Matrix<Scalar> GRMAlignment::alignMatrix(const Matrix<Scalar>& source, const std::vector<int>& kp) {
-    const unsigned long n = kp.size();
+    const unsigned long numIndi = kp.size();
     unsigned long j = 0, k = 0;
-    Matrix<Scalar> result(n, n);
+    Matrix<Scalar> result(numIndi, numIndi);
     #pragma omp parallel for private(k)
-    for (j = 0; j < n; j++) {
+    for (j = 0; j < numIndi; j++) {
         for (k = 0; k <= j; k++) {
             if (kp[j] >= kp[k]) result(k, j) = result(j, k) = source(kp[j], kp[k]);
             else result(k, j) = result(j, k) = source(kp[k], kp[j]);

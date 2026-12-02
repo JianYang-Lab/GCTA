@@ -15,7 +15,7 @@ bool readSnpMajor(std::istream& input, int snpCount, int individualCount,
     planes.second.assign(retainedSnpCount, std::vector<bool>(retainedIndividualCount));
 
     char ch;
-    std::bitset<8> b;
+    std::bitset<8> bits;
     int snp_indx = 0;
     for (int j = 0; j < snpCount; j++) {
         if (!snpMask[j]) {
@@ -26,13 +26,13 @@ bool readSnpMajor(std::istream& input, int snpCount, int individualCount,
         for (int i = 0; i < individualCount;) {
             input.read(&ch, 1);
             if (!input) return false;
-            b = ch;
+            bits = ch;
             int k = 0;
             while (k < 7 && i < individualCount) {
                 if (!individualMask[i]) k += 2;
                 else {
-                    planes.second[snp_indx][indi_indx] = !b[k++];
-                    planes.first[snp_indx][indi_indx] = !b[k++];
+                    planes.second[snp_indx][indi_indx] = !bits[k++];
+                    planes.first[snp_indx][indi_indx] = !bits[k++];
                     indi_indx++;
                 }
                 i++;
@@ -50,7 +50,7 @@ bool readSnpMajorIndexed(std::istream& input,
                          std::vector<std::vector<bool>>& first,
                          std::vector<std::vector<bool>>& second) {
     char ch;
-    std::bitset<8> b;
+    std::bitset<8> bits;
     const int pairCount = snpPairs.size();
     const int individualCount = individualMask.size();
     int t1 = 0;
@@ -64,13 +64,13 @@ bool readSnpMajorIndexed(std::istream& input,
         for (int i = 0; i < individualCount;) {
             input.read(&ch, 1);
             if (!input) return false;
-            b = ch;
+            bits = ch;
             int k = 0;
             while (k < 7 && i < individualCount) {
                 if (!individualMask[i]) k += 2;
                 else {
-                    second[snpIndex][indi_indx] = !b[k++];
-                    first[snpIndex][indi_indx] = !b[k++];
+                    second[snpIndex][indi_indx] = !bits[k++];
+                    first[snpIndex][indi_indx] = !bits[k++];
                     indi_indx++;
                 }
                 i++;

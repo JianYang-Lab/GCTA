@@ -108,17 +108,17 @@ DosageMap::MachFilter DosageMap::readMachFilter(const std::string& keepFile,
 
 DosageMap::MachIndividuals DosageMap::readMachIndividuals(std::istream& input, const MachFilter& filter) {
     MachIndividuals individuals;
-    std::string buf, str_buf, id_buf;
+    std::string line_text, str_buf, id_buf;
     std::vector<std::string> vs_buf;
-    while (std::getline(input, buf)) {
+    while (std::getline(input, line_text)) {
         bool kp_flag = true;
-        std::stringstream ss(buf);
+        std::stringstream ss(line_text);
         if (!(ss >> str_buf)) break;
-        const int ibuf = split_legacy_string(str_buf, vs_buf, ">");
-        if (ibuf > 1) {
+        const int separator_pos = split_legacy_string(str_buf, vs_buf, ">");
+        if (separator_pos > 1) {
             if (vs_buf[0].empty()) LOGGER.e(0, "the family ID of the individual [" + str_buf + "] is missing.");
             else vs_buf[0].erase(vs_buf[0].end() - 1);
-        } else if (ibuf == 1) {
+        } else if (separator_pos == 1) {
             vs_buf.push_back(vs_buf[0]);
         } else {
             break;
@@ -145,26 +145,26 @@ DosageMap::MachDosage DosageMap::readMachDosage(std::istream& input, int snpCoun
     MachDosage dosage;
     dosage.values.assign(std::count(selected.begin(), selected.end(), 1),
                          std::vector<float>(retainedSnpCount));
-    std::string buf, str_buf;
+    std::string line_text, str_buf;
     int k = 0;
     for (size_t line = 0; line < selected.size(); line++) {
-        std::getline(input, buf);
+        std::getline(input, line_text);
         if (selected[line] == 0) continue;
-        std::stringstream ss(buf);
+        std::stringstream ss(line_text);
         if (!(ss >> str_buf)) break;
         if (!(ss >> str_buf)) break;
         int j = 0;
         for (int i = 0; i < snpCount; i++) {
             ss >> str_buf;
-            double f_buf = std::atof(str_buf.c_str());
+            double dosage_value = std::atof(str_buf.c_str());
             if (str_buf == "X" || str_buf == "NA") {
                 if (!dosage.missing) {
                     LOGGER << "Warning: missing values detected in the dosage data." << std::endl;
                     dosage.missing = true;
                 }
-                f_buf = 1e6;
+                dosage_value = 1e6;
             }
-            if (snpMask[i]) dosage.values[k][j++] = f_buf;
+            if (snpMask[i]) dosage.values[k][j++] = dosage_value;
         }
         k++;
     }
@@ -175,14 +175,14 @@ DosageMap::Beagle DosageMap::readBeagle(std::istream& input, const std::string& 
     Beagle map;
     const std::string errorPrefix =
         "Reading SNP summary information filed? Please check the format of [" + filename + "].";
-    char buffer[1000];
+    char line_buffer[1000];
 
-    input.getline(buffer, sizeof(buffer), '\n'); // skip the header
+    input.getline(line_buffer, sizeof(line_buffer), '\n'); // skip the header
     while (true) {
-        input.getline(buffer, sizeof(buffer), '\n');
+        input.getline(line_buffer, sizeof(line_buffer), '\n');
         if (input.fail() || !input.good()) break;
 
-        std::istringstream stream(buffer);
+        std::istringstream stream(line_buffer);
         const std::string errorString = errorPrefix + "\nError line: " + stream.str();
 
         int value = 0;
@@ -219,9 +219,9 @@ constexpr int kDosageLineLength = 10000000;
 }
 
 std::vector<std::string> DosageMap::readBeagleSamples(std::istream& input) {
-    std::vector<char> buf(kDosageLineLength);
-    input.getline(buf.data(), kDosageLineLength, '\n');
-    std::stringstream ss(buf.data());
+    std::vector<char> line_buffer(kDosageLineLength);
+    input.getline(line_buffer.data(), kDosageLineLength, '\n');
+    std::stringstream ss(line_buffer.data());
     std::string str_buf;
     for (int i = 0; i < 3; i++) ss >> str_buf;
     std::vector<std::string> ids;
@@ -233,18 +233,18 @@ std::vector<std::vector<float>> DosageMap::readBeagleDosage(
     std::istream& input, const std::vector<std::string>& snpNames,
     const std::vector<int>& snpMask, const std::vector<int>& individualMask,
     int retainedSnpCount, int retainedIndividualCount) {
-    std::vector<char> buf(kDosageLineLength);
+    std::vector<char> line_buffer(kDosageLineLength);
     std::vector<std::vector<float>> values(retainedIndividualCount,
                                            std::vector<float>(retainedSnpCount));
     std::string str_buf;
     const int individualCount = individualMask.size();
-    int line = 0, k = 0;
-    double d_buf = 0.0;
+    int line = 0, individualIndex = 0;
+    double dosage_value = 0.0;
     while (true) {
-        input.getline(buf.data(), kDosageLineLength, '\n');
+        input.getline(line_buffer.data(), kDosageLineLength, '\n');
         if (input.fail() || !input.good()) break;
         if (!snpMask[line++]) continue;
-        std::stringstream ss(buf.data());
+        std::stringstream ss(line_buffer.data());
         ss >> str_buf;
         if (str_buf != snpNames[line - 1]) {
             std::stringstream errmsg;
@@ -254,10 +254,10 @@ std::vector<std::vector<float>> DosageMap::readBeagleDosage(
         ss >> str_buf >> str_buf;
         int j = 0;
         for (int i = 0; i < individualCount; i++) {
-            ss >> d_buf;
-            if (individualMask[i]) values[j++][k] = d_buf;
+            ss >> dosage_value;
+            if (individualMask[i]) values[j++][individualIndex] = dosage_value;
         }
-        k++;
+        individualIndex++;
     }
     return values;
 }

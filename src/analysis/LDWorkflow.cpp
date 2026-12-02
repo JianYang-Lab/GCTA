@@ -63,7 +63,7 @@ void LDWorkflow::runBlocks() {
     }
 
     LOGGER << "Estimating LD structure..." << std::endl;
-    LDSearch::GenotypeReader reader = [this](int index, std::vector<double>& x) { makex(index, x); };
+    LDSearch::GenotypeReader reader = [this](int index, std::vector<double>& genotypes) { makex(index, genotypes); };
     LDSearch::Input input{targets, options_.windowSize, options_.alpha, options_.includeQ,
                           include_, chr_, bp_, snp_name_, reader};
     LDSearch::writeBlocks(input, mu_, out_);
@@ -122,7 +122,7 @@ void LDWorkflow::runMultiSet() {
 }
 
 void LDWorkflow::runRegion() {
-    int i = 0, m = 0;
+    int i = 0, num_snp = 0;
     std::vector<float> mrsq, snp_num, max_rsq, ldscore;
     std::vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
 
@@ -141,26 +141,26 @@ void LDWorkflow::runRegion() {
         snp_num = std::move(score.snpNum);
         max_rsq = std::move(score.maxRsq);
         ldscore = std::move(score.ldscore);
-        m = score.count;
-        LOGGER << "Per-SNP LD score for " << m << " SNPs read from [" + options_.regionFile + "]." << std::endl;
+        num_snp = score.count;
+        LOGGER << "Per-SNP LD score for " << num_snp << " SNPs read from [" + options_.regionFile + "]." << std::endl;
 
-        include_.resize(m);
-        for (i = 0; i < m; i++) include_[i] = i;
+        include_.resize(num_snp);
+        for (i = 0; i < num_snp; i++) include_[i] = i;
     } else {
-        m = static_cast<int>(include_.size());
+        num_snp = static_cast<int>(include_.size());
         check_autosome();
         const int window_size = static_cast<int>(options_.windowSize);
         LOGGER << "\nCalculating LD score between SNPs (block size of " << window_size / 1000 << "Kb with an overlap of " << window_size / 2000 << "Kb between blocks); LD rsq threshold = " << options_.rsqCutoff << ") ... " << std::endl;
         if (options_.dominance) LOGGER << "(SNP genotypes are coded for dominance effects)" << std::endl;
         getLdBlockPoints(brk_pnt1, brk_pnt2, brk_pnt3, window_size);
-        eigenVector mrsq_buf = eigenVector::Zero(m), snp_num_buf = eigenVector::Zero(m), max_rsq_buf = eigenVector::Zero(m);
+        eigenVector mrsq_buf = eigenVector::Zero(num_snp), snp_num_buf = eigenVector::Zero(num_snp), max_rsq_buf = eigenVector::Zero(num_snp);
         accumulateLdBlocks(brk_pnt1, brk_pnt3, mrsq_buf, snp_num_buf, max_rsq_buf, false, options_.rsqCutoff, options_.dominance);
         if (brk_pnt2.size() > 1) accumulateLdBlocks(brk_pnt2, brk_pnt3, mrsq_buf, snp_num_buf, max_rsq_buf, true, options_.rsqCutoff, options_.dominance);
-        mrsq.resize(m);
-        snp_num.resize(m);
-        max_rsq.resize(m);
-        ldscore.resize(m);
-        for (i = 0; i < m; i++) {
+        mrsq.resize(num_snp);
+        snp_num.resize(num_snp);
+        max_rsq.resize(num_snp);
+        ldscore.resize(num_snp);
+        for (i = 0; i < num_snp; i++) {
             mrsq[i] = mrsq_buf(i);
             snp_num[i] = snp_num_buf(i);
             max_rsq[i] = max_rsq_buf(i);
@@ -191,8 +191,8 @@ void LDWorkflow::runMaxRsq() {
 void LDWorkflow::runPrune() {
     check_autosome();
 
-    unsigned long n = keep_.size(), m = include_.size();
-    geno_mkl_ = new float[n * m]; // alloc memory to X matrix
+    unsigned long num_indi = keep_.size(), num_snp = include_.size();
+    geno_mkl_ = new float[num_indi * num_snp]; // alloc memory to X matrix
     make_XMat_mkl(geno_mkl_);
     std::vector<double> sd_SNP;
     std_XMat_mkl(geno_mkl_, sd_SNP, true);
@@ -200,7 +200,7 @@ void LDWorkflow::runPrune() {
     std::vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
     getLdBlockPoints(brk_pnt1, brk_pnt2, brk_pnt3, static_cast<int>(options_.windowSize) * 2);
 
-    LDPruning::runLegacy(geno_mkl_, static_cast<int>(n), static_cast<int>(m),
+    LDPruning::runLegacy(geno_mkl_, static_cast<int>(num_indi), static_cast<int>(num_snp),
                          brk_pnt1, brk_pnt2, include_, chr_, options_.pruningCutoff, snp_name_, include_, out_,
                          [this](const std::vector<std::string>& rm_snp_name) {
                              update_id_map_rm(rm_snp_name, snp_name_map_, include_);

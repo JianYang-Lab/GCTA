@@ -11,8 +11,8 @@ Result filterMafMin(const std::map<std::string, int>& snpNameMap,
                     const std::vector<double>& mu, double maf) {
     Result result;
     for (const auto& item : snpNameMap) {
-        const double fbuf = mu[item.second] * 0.5;
-        if (fbuf <= maf || (1.0 - fbuf) <= maf) continue;
+        const double allele_freq = mu[item.second] * 0.5;
+        if (allele_freq <= maf || (1.0 - allele_freq) <= maf) continue;
         result.snpNameMap.insert(item);
         result.include.push_back(item.second);
     }
@@ -24,8 +24,8 @@ Result filterMafMax(const std::map<std::string, int>& snpNameMap,
                     const std::vector<double>& mu, double maxMaf) {
     Result result;
     for (const auto& item : snpNameMap) {
-        const double fbuf = mu[item.second] * 0.5;
-        if (fbuf > maxMaf && 1.0 - fbuf > maxMaf) continue;
+        const double allele_freq = mu[item.second] * 0.5;
+        if (allele_freq > maxMaf && 1.0 - allele_freq > maxMaf) continue;
         result.snpNameMap.insert(item);
         result.include.push_back(item.second);
     }

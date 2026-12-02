@@ -18,22 +18,22 @@ template <typename Scalar>
 SBLUP::Vector<Scalar> SBLUP::estimate(const Input<Scalar>& input) {
     using Sparse = Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>;
 
-    const int n = input.sampleCount;
-    const int m = input.include.size();
-    Vector<Scalar> Xty(m);
+    const int numIndi = input.sampleCount;
+    const int numMarker = input.include.size();
+    Vector<Scalar> Xty(numMarker);
     uint64_t errorCount = 0;
-    for (int i = 0; i < m; i++) {
+    for (int i = 0; i < numMarker; i++) {
         Xty[i] = std::sqrt(input.MSX[i]) * input.N_o[i] * input.beta[i];
         if (input.MSX_B[i] < 1e-10) errorCount++;
     }
     if (errorCount > 0) LOGGER.e(0, "there are " + std::to_string(errorCount) + " SNPs with MAF=0.");
 
-    LOGGER << "Calculating the LD correlation matrix of all the " << m << " SNPs..." << std::endl;
-    Sparse B(m, m);
-    std::vector<int> elementCounts(m);
-    for (int i = 0; i < m; i++) {
+    LOGGER << "Calculating the LD correlation matrix of all the " << numMarker << " SNPs..." << std::endl;
+    Sparse ldMatrix(numMarker, numMarker);
+    std::vector<int> elementCounts(numMarker);
+    for (int i = 0; i < numMarker; i++) {
         int count = 1;
-        for (int j = i + 1; j < m; j++) {
+        for (int j = i + 1; j < numMarker; j++) {
             if (input.chromosomes[input.include[i]] == input.chromosomes[input.include[j]] &&
                 std::abs(input.positions[input.include[i]] - input.positions[input.include[j]]) < input.windowSize) {
                 count++;
@@ -41,31 +41,31 @@ SBLUP::Vector<Scalar> SBLUP::estimate(const Input<Scalar>& input) {
         }
         elementCounts[i] = count;
     }
-    B.reserve(elementCounts);
+    ldMatrix.reserve(elementCounts);
 
-    for (int i = 0; i < m; i++) {
+    for (int i = 0; i < numMarker; i++) {
         const Vector<Scalar> x_i = input.readStandardized(i);
-        B.insertBackUncompressed(i, i) = input.N_o[i] + input.lambda;
+        ldMatrix.insertBackUncompressed(i, i) = input.N_o[i] + input.lambda;
         #pragma omp parallel for ordered schedule(static)
-        for (int j = i + 1; j < m; j++) {
+        for (int j = i + 1; j < numMarker; j++) {
             if (input.chromosomes[input.include[i]] == input.chromosomes[input.include[j]] &&
                 std::abs(input.positions[input.include[i]] - input.positions[input.include[j]]) < input.windowSize) {
                 const Vector<Scalar> x_j = input.readStandardized(j);
-                const double product = x_i.dot(x_j) / static_cast<double>(n);
+                const double product = x_i.dot(x_j) / static_cast<double>(numIndi);
                 const double value = product * std::min(input.Nd[i], input.Nd[j]) *
                                      std::sqrt(input.MSX[i] * input.MSX[j] / (input.MSX_B[i] * input.MSX_B[j]));
                 #pragma omp ordered
                 {
-                    B.insertBackUncompressed(j, i) = value;
+                    ldMatrix.insertBackUncompressed(j, i) = value;
                 }
             }
         }
-        if ((i + 1) % 1000 == 0 || (i + 1) == m) LOGGER << i + 1 << " of " << m << " SNPs.\r";
+        if ((i + 1) % 1000 == 0 || (i + 1) == numMarker) LOGGER << i + 1 << " of " << numMarker << " SNPs.\r";
     }
 
     LOGGER << "Estimating the joint effects of all SNPs ..." << std::endl;
     Eigen::SimplicialLDLT<Sparse> solver;
-    solver.compute(B);
+    solver.compute(ldMatrix);
     if (solver.info() != Eigen::Success) {
         LOGGER.e(0, "decomposition failed. The SNP correlation matrix is not positive definite.");
     }

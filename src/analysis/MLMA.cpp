@@ -37,23 +37,23 @@ MLMA::LocoChromosomes MLMA::locoChromosomes(const std::vector<int>& markerChromo
     return result;
 }
 
-bool MLMA::invertFlatLU(int n, float* matrix, double& logdet) {
-    double* Vi_mkl = new double[n * n];
+bool MLMA::invertFlatLU(int dimension, float* matrix, double& logdet) {
+    double* Vi_mkl = new double[dimension * dimension];
 
     #pragma omp parallel for
-    for (uint64_t i = 0; i < n; i++) {
-        for (uint64_t j = 0; j < n; j++) {
-            Vi_mkl[i * n + j] = matrix[i * n + j];
+    for (uint64_t i = 0; i < dimension; i++) {
+        for (uint64_t j = 0; j < dimension; j++) {
+            Vi_mkl[i * dimension + j] = matrix[i * dimension + j];
         }
     }
 
-    int N = (int)n;
-    int* IPIV = new int[n + 1];
-    int LWORK = N * N;
-    double* WORK = new double[n * n];
+    int lapackDimension = (int)dimension;
+    int* IPIV = new int[dimension + 1];
+    int LWORK = lapackDimension * lapackDimension;
+    double* WORK = new double[dimension * dimension];
     int INFO;
 #if GCTA_CPU_x86
-    dgetrf(&N, &N, Vi_mkl, &N, IPIV, &INFO);
+    dgetrf(&lapackDimension, &lapackDimension, Vi_mkl, &lapackDimension, IPIV, &INFO);
 #else
     dgetrf_(&N, &N, Vi_mkl, &N, IPIV, &INFO);
 #endif
@@ -67,14 +67,14 @@ bool MLMA::invertFlatLU(int n, float* matrix, double& logdet) {
         return (false);
     } else {
         logdet = 0.0;
-        for (uint64_t i = 0; i < n; i++) {
-            double d_buf = Vi_mkl[i * n + i];
-            logdet += log(fabs(d_buf));
+        for (uint64_t i = 0; i < dimension; i++) {
+            double diagonal_value = Vi_mkl[i * dimension + i];
+            logdet += log(fabs(diagonal_value));
         }
 
         // Calcualte V inverse
 #if GCTA_CPU_x86
-        dgetri(&N, Vi_mkl, &N, IPIV, WORK, &LWORK, &INFO);
+        dgetri(&lapackDimension, Vi_mkl, &lapackDimension, IPIV, WORK, &LWORK, &INFO);
 #else
         dgetri_(&N, Vi_mkl, &N, IPIV, WORK, &LWORK, &INFO);
 #endif
@@ -87,8 +87,8 @@ bool MLMA::invertFlatLU(int n, float* matrix, double& logdet) {
             return (false);
         } else {
             #pragma omp parallel for
-            for (uint64_t j = 0; j < n; j++) {
-                for (uint64_t i = 0; i < n; i++) matrix[i * n + j] = Vi_mkl[i * n + j];
+            for (uint64_t j = 0; j < dimension; j++) {
+                for (uint64_t i = 0; i < dimension; i++) matrix[i * dimension + j] = Vi_mkl[i * dimension + j];
             }
         }
     }
@@ -102,10 +102,10 @@ bool MLMA::invertFlatLU(int n, float* matrix, double& logdet) {
 }
 
 template <typename Scalar>
-std::vector<float> MLMA::associationPhenotype(const Vector<Scalar>& y, const Matrix<Scalar>& X,
+std::vector<float> MLMA::associationPhenotype(const Vector<Scalar>& phenotypes, const Matrix<Scalar>& covariates,
                                               const Vector<Scalar>& coefficients, bool noAdjCovar) {
-    Vector<Scalar> adjusted = y;
-    if (!noAdjCovar) adjusted = y.array() - (X * coefficients).array(); // adjust phenotype for covariates
+    Vector<Scalar> adjusted = phenotypes;
+    if (!noAdjCovar) adjusted = phenotypes.array() - (covariates * coefficients).array(); // adjust phenotype for covariates
     std::vector<float> result(adjusted.size());
     for (std::size_t i = 0; i < result.size(); i++) result[i] = adjusted[i];
     return result;
@@ -114,23 +114,23 @@ std::vector<float> MLMA::associationPhenotype(const Vector<Scalar>& y, const Mat
 template <typename Scalar>
 MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std::vector<int>& chrs,
                                        const std::vector<float*>& grmChrs, const std::vector<float>& markerCount,
-                                       const std::vector<int>& kp, unsigned long n) {
+                                       const std::vector<int>& kp, unsigned long numIndi) {
     unsigned long i = 0, j = 0, c2 = 0;
-    Matrix<Scalar> result = Matrix<Scalar>::Zero(n, n);
+    Matrix<Scalar> result = Matrix<Scalar>::Zero(numIndi, numIndi);
     double dBuf = 0;
     for (c2 = 0; c2 < chrs.size(); c2++) {
         if (chrs[targetChromosome] == chrs[c2]) continue;
         #pragma omp parallel for private(j)
-        for (i = 0; i < n; i++) {
+        for (i = 0; i < numIndi; i++) {
             for (j = 0; j <= i; j++) {
-                result(i, j) += (grmChrs[c2])[kp[i] * n + kp[j]] * markerCount[c2];
+                result(i, j) += (grmChrs[c2])[kp[i] * numIndi + kp[j]] * markerCount[c2];
             }
         }
         dBuf += markerCount[c2];
     }
 
     #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < numIndi; i++) {
         for (j = 0; j <= i; j++) {
             result(i, j) /= dBuf;
             result(j, i) = result(i, j);
@@ -140,13 +140,13 @@ MLMA::Matrix<Scalar> MLMA::makeLocoGrm(unsigned long targetChromosome, const std
 }
 
 template <typename Scalar>
-MLMA::Matrix<Scalar> MLMA::copyFlatGrm(const float* source, unsigned long n, const std::vector<int>& kp) {
+MLMA::Matrix<Scalar> MLMA::copyFlatGrm(const float* source, unsigned long numIndi, const std::vector<int>& kp) {
     unsigned long i = 0, j = 0;
-    Matrix<Scalar> result(n, n);
+    Matrix<Scalar> result(numIndi, numIndi);
     #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < numIndi; i++) {
         for (j = 0; j <= i; j++) {
-            result(j, i) = result(i, j) = source[kp[i] * n + kp[j]];
+            result(j, i) = result(i, j) = source[kp[i] * numIndi + kp[j]];
         }
     }
     return result;
@@ -155,13 +155,13 @@ MLMA::Matrix<Scalar> MLMA::copyFlatGrm(const float* source, unsigned long n, con
 template <typename Scalar>
 MLMA::AlignedGrm<Scalar> MLMA::alignGrm(const Matrix<Scalar>& source, const Eigen::MatrixXf& sourceN,
                                         const std::vector<int>& kp) {
-    const unsigned long n = kp.size();
+    const unsigned long numIndi = kp.size();
     unsigned long j = 0, k = 0;
     AlignedGrm<Scalar> result;
-    result.values.resize(n, n);
-    result.counts.resize(n, n);
+    result.values.resize(numIndi, numIndi);
+    result.counts.resize(numIndi, numIndi);
     #pragma omp parallel for private(k)
-    for (j = 0; j < n; j++) {
+    for (j = 0; j < numIndi; j++) {
         for (k = 0; k <= j; k++) {
             if (kp[j] >= kp[k]) {
                 result.values(k, j) = result.values(j, k) = source(kp[j], kp[k]);
@@ -178,10 +178,10 @@ MLMA::AlignedGrm<Scalar> MLMA::alignGrm(const Matrix<Scalar>& source, const Eige
 template <typename Scalar>
 void MLMA::subtractGrm(Matrix<Scalar>& base, const Eigen::MatrixXf& baseN,
                        const Matrix<Scalar>& subtract, const Eigen::MatrixXf& subtractN, const std::vector<int>& kp) {
-    const unsigned long n = base.rows();
+    const unsigned long numIndi = base.rows();
     unsigned long j = 0, k = 0;
     #pragma omp parallel for private(k)
-    for (j = 0; j < n; j++) {
+    for (j = 0; j < numIndi; j++) {
         for (k = 0; k <= j; k++) {
             if (kp[j] >= kp[k]) base(k, j) = base(j, k) = (base(j, k) * baseN(j, k) - subtract(kp[j], kp[k]) * subtractN(kp[j], kp[k])) / (baseN(j, k) - subtractN(kp[j], kp[k]));
             else base(k, j) = base(j, k) = (base(j, k) * baseN(j, k) - subtract(kp[k], kp[j]) * subtractN(kp[k], kp[j])) / (baseN(j, k) - subtractN(kp[k], kp[j]));
@@ -192,52 +192,52 @@ void MLMA::subtractGrm(Matrix<Scalar>& base, const Eigen::MatrixXf& baseN,
 template <typename Scalar>
 MLMA::Result<Scalar> MLMA::run(const Input<Scalar>& input) {
     const int maxBlockSize = 10000;
-    const unsigned long n = input.sampleCount;
-    const unsigned long m = input.markerCount;
+    const unsigned long numIndi = input.sampleCount;
+    const unsigned long numMarker = input.markerCount;
     double xtViX = 0.0;
     double chisq = 0.0;
-    float* x = new float[n];
-    float* viX = new float[n];
-    float* vi = new float[n * n];
+    float* genotypes = new float[numIndi];
+    float* viX = new float[numIndi];
+    float* vi = new float[numIndi * numIndi];
     #pragma omp parallel for
-    for (unsigned long i = 0; i < n; i++) {
-        for (unsigned long j = 0; j < n; j++) vi[i * n + j] = input.inverseVariance(i, j);
+    for (unsigned long i = 0; i < numIndi; i++) {
+        for (unsigned long j = 0; j < numIndi; j++) vi[i * numIndi + j] = input.inverseVariance(i, j);
     }
     input.inverseVariance.resize(0, 0);
 
     Result<Scalar> result;
-    result.beta.resize(m);
-    result.se = Vector<Scalar>::Zero(m);
-    result.pval = Vector<Scalar>::Constant(m, 2.0);
-    LOGGER << "\nRunning association tests for " << m << " SNPs ..." << std::endl;
+    result.beta.resize(numMarker);
+    result.se = Vector<Scalar>::Zero(numMarker);
+    result.pval = Vector<Scalar>::Constant(numMarker, 2.0);
+    LOGGER << "\nRunning association tests for " << numMarker << " SNPs ..." << std::endl;
     int newStart = 0;
     int blockSize = 0;
     int blockColumn = 0;
     Eigen::MatrixXf block;
     std::vector<int> indices;
-    for (unsigned long i = 0; i < m; i++, blockColumn++) {
+    for (unsigned long i = 0; i < numMarker; i++, blockColumn++) {
         if (i == static_cast<unsigned long>(newStart)) {
             blockColumn = 0;
             newStart = i + maxBlockSize;
             blockSize = maxBlockSize;
-            if (newStart > static_cast<int>(m)) blockSize = m - i;
+            if (newStart > static_cast<int>(numMarker)) blockSize = numMarker - i;
             indices.resize(blockSize);
             for (int k = i, l = 0; l < blockSize; k++, l++) indices[l] = k;
             block = input.readBlock(i, blockSize);
         }
 
-        for (unsigned long j = 0; j < n; j++) x[j] = block(j, blockColumn);
-        cblas_sgemv(CblasRowMajor, CblasNoTrans, n, n, 1.0, vi, n, x, 1, 0.0, viX, 1);
-        xtViX = cblas_sdot(n, x, 1, viX, 1);
+        for (unsigned long j = 0; j < numIndi; j++) genotypes[j] = block(j, blockColumn);
+        cblas_sgemv(CblasRowMajor, CblasNoTrans, numIndi, numIndi, 1.0, vi, numIndi, genotypes, 1, 0.0, viX, 1);
+        xtViX = cblas_sdot(numIndi, genotypes, 1, viX, 1);
         result.se[i] = 1.0 / xtViX;
-        result.beta[i] = result.se[i] * cblas_sdot(n, input.phenotype, 1, viX, 1);
+        result.beta[i] = result.se[i] * cblas_sdot(numIndi, input.phenotype, 1, viX, 1);
         if (result.se[i] > 1.0e-30) {
             result.se[i] = std::sqrt(result.se[i]);
             chisq = result.beta[i] / result.se[i];
             result.pval[i] = Distributions::chiSquareUpperSentinel(chisq * chisq, 1);
         }
     }
-    delete[] x;
+    delete[] genotypes;
     delete[] viX;
     delete[] vi;
     return result;
@@ -246,53 +246,53 @@ MLMA::Result<Scalar> MLMA::run(const Input<Scalar>& input) {
 template <typename Scalar>
 MLMA::Result<Scalar> MLMA::runWithCovariates(const CovariateInput<Scalar>& input) {
     const int maxBlockSize = 10000;
-    const unsigned long n = input.sampleCount;
-    const unsigned long m = input.markerCount;
+    const unsigned long numIndi = input.sampleCount;
+    const unsigned long numMarker = input.markerCount;
     const unsigned long columnCount = input.covariateCount + 1;
     double chisq = 0.0;
     double logdet = 0.0;
-    float* vi = new float[n * n];
-    float* x = new float[n * columnCount];
-    float* viX = new float[n * columnCount];
+    float* vi = new float[numIndi * numIndi];
+    float* genotypes = new float[numIndi * columnCount];
+    float* viX = new float[numIndi * columnCount];
     float* xtViX = new float[columnCount * columnCount];
     float* xtViY = new float[columnCount];
     float* coefficients = new float[columnCount];
     #pragma omp parallel for
-    for (unsigned long i = 0; i < n; i++) {
-        for (unsigned long j = 0; j < n; j++) vi[i * n + j] = input.inverseVariance(i, j);
+    for (unsigned long i = 0; i < numIndi; i++) {
+        for (unsigned long j = 0; j < numIndi; j++) vi[i * numIndi + j] = input.inverseVariance(i, j);
     }
     input.inverseVariance.resize(0, 0);
-    for (unsigned long i = 0; i < n; i++) {
-        for (int j = 0; j < input.covariateCount; j++) x[i * columnCount + j] = input.fixedEffects(i, j);
-        x[i * columnCount + input.covariateCount] = 0.0;
+    for (unsigned long i = 0; i < numIndi; i++) {
+        for (int j = 0; j < input.covariateCount; j++) genotypes[i * columnCount + j] = input.fixedEffects(i, j);
+        genotypes[i * columnCount + input.covariateCount] = 0.0;
     }
 
     Result<Scalar> result;
-    result.beta.resize(m);
-    result.se = Vector<Scalar>::Zero(m);
-    result.pval = Vector<Scalar>::Constant(m, 2.0);
-    LOGGER << "\nRunning association tests for " << m << " SNPs ..." << std::endl;
+    result.beta.resize(numMarker);
+    result.se = Vector<Scalar>::Zero(numMarker);
+    result.pval = Vector<Scalar>::Constant(numMarker, 2.0);
+    LOGGER << "\nRunning association tests for " << numMarker << " SNPs ..." << std::endl;
     int newStart = 0;
     int blockSize = 0;
     int blockColumn = 0;
     Eigen::MatrixXf block;
     std::vector<int> indices;
-    for (unsigned long i = 0; i < m; i++, blockColumn++) {
+    for (unsigned long i = 0; i < numMarker; i++, blockColumn++) {
         if (i == static_cast<unsigned long>(newStart)) {
             blockColumn = 0;
             newStart = i + maxBlockSize;
             blockSize = maxBlockSize;
-            if (newStart > static_cast<int>(m)) blockSize = m - i;
+            if (newStart > static_cast<int>(numMarker)) blockSize = numMarker - i;
             indices.resize(blockSize);
             for (int k = i, l = 0; l < blockSize; k++, l++) indices[l] = k;
             block = input.readBlock(i, blockSize);
         }
 
-        for (unsigned long j = 0; j < n; j++) x[j * columnCount + input.covariateCount] = block(j, blockColumn);
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, columnCount, n, 1.0, vi, n, x, columnCount, 0.0, viX, columnCount);
-        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, columnCount, columnCount, n, 1.0, x, columnCount, viX, columnCount, 0.0, xtViX, columnCount);
+        for (unsigned long j = 0; j < numIndi; j++) genotypes[j * columnCount + input.covariateCount] = block(j, blockColumn);
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, numIndi, columnCount, numIndi, 1.0, vi, numIndi, genotypes, columnCount, 0.0, viX, columnCount);
+        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, columnCount, columnCount, numIndi, 1.0, genotypes, columnCount, viX, columnCount, 0.0, xtViX, columnCount);
         if (!input.invert(columnCount, xtViX)) LOGGER.e(0, "Xt_Vi_X is not invertible.");
-        cblas_sgemv(CblasRowMajor, CblasTrans, n, columnCount, 1.0, viX, columnCount, input.phenotype, 1, 0.0, xtViY, 1);
+        cblas_sgemv(CblasRowMajor, CblasTrans, numIndi, columnCount, 1.0, viX, columnCount, input.phenotype, 1, 0.0, xtViY, 1);
         cblas_sgemv(CblasRowMajor, CblasNoTrans, columnCount, columnCount, 1.0, xtViX, columnCount, xtViY, 1, 0.0, coefficients, 1);
         result.se[i] = xtViX[input.covariateCount * columnCount + input.covariateCount];
         result.beta[i] = coefficients[input.covariateCount];
@@ -303,7 +303,7 @@ MLMA::Result<Scalar> MLMA::runWithCovariates(const CovariateInput<Scalar>& input
         }
     }
     delete[] vi;
-    delete[] x;
+    delete[] genotypes;
     delete[] viX;
     delete[] xtViX;
     delete[] xtViY;

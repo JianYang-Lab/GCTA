@@ -125,20 +125,20 @@ std::vector<std::string> SummaryFile::readSnpListGz(std::istream& input,
     std::vector<std::string> snpList;
     int lineNumber = 0;
     const int MAX_LINE_LENGTH = 1024;
-    char buffer[MAX_LINE_LENGTH];
+    char line_buffer[MAX_LINE_LENGTH];
 
     const std::string errorMessage = "Failed to read [" + filename + "]. An error occurs in line ";
 
     while (1) {
-        input.getline(buffer, MAX_LINE_LENGTH, '\n');
+        input.getline(line_buffer, MAX_LINE_LENGTH, '\n');
         if (input.fail() || !input.good()) break;
         lineNumber++;
         if (lineNumber == 1) continue;
-        std::stringstream row(buffer);
-        if (!(row >> token)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        std::stringstream row(line_buffer);
+        if (!(row >> token)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         snpList.push_back(token);
         for (int i = 0; i < 6; i++)
-            if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+            if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         double pValue = 1.0;
         if (value != "." && value != "NA" && value != "NAN") pValue = atof(value.c_str());
         if (pValue < threshold && snpNameMap.find(token) == snpNameMap.end()) {
@@ -339,11 +339,11 @@ double SummaryFile::readSingleTraitTxt(std::istream& input, const std::string& f
 
         if (!missing) {
             const Scalar hValue = 2 * snpFreq(index) * (1 - snpFreq(index));
-            const double h = static_cast<double>(hValue);
-            const double b = static_cast<double>(snpB(index));
+            const double heterozygosity = static_cast<double>(hValue);
+            const double beta = static_cast<double>(snpB(index));
             const double se = static_cast<double>(snpSe(index));
-            const double n = static_cast<double>(snpN(index));
-            variances.push_back(h * b * b + h * n * se * se);
+            const double sample_size = static_cast<double>(snpN(index));
+            variances.push_back(heterozygosity * beta * beta + heterozygosity * sample_size * se * se);
         }
     }
 
@@ -361,53 +361,53 @@ double SummaryFile::readSingleTraitGz(std::istream& input, const std::string& fi
                                       Eigen::Matrix<Scalar, Eigen::Dynamic, 1>& snpN,
                                       std::vector<bool>& snpFlag) {
     const int MAX_LINE_LENGTH = 1024;
-    char buffer[MAX_LINE_LENGTH];
+    char line_buffer[MAX_LINE_LENGTH];
     std::vector<double> variances;
     int lineNumber = 0;
 
     const std::string errorMessage = "Failed to read [" + filename + "]. An error occurs in line ";
 
     while (1) {
-        input.getline(buffer, MAX_LINE_LENGTH, '\n');
+        input.getline(line_buffer, MAX_LINE_LENGTH, '\n');
         if (input.fail() || !input.good()) break;
         lineNumber++;
         if (lineNumber == 1) continue;
 
-        std::istringstream row(buffer);
+        std::istringstream row(line_buffer);
         std::string snpName, a1, a2;
-        if (!(row >> snpName)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        if (!(row >> snpName)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         const auto iter = idMap.find(snpName);
         if (iter == idMap.end()) continue;
 
         const int index = iter->second;
-        if (!(row >> a1)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        if (!(row >> a1)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         uppercase_legacy(a1);
         snpA1[index] = a1;
-        if (!(row >> a2)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        if (!(row >> a2)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         uppercase_legacy(a2);
         snpA2[index] = a2;
 
         bool missing = false;
         std::string value;
-        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         assignSummaryValue(value, snpFreq(index), missing);
-        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         assignSummaryValue(value, snpB(index), missing);
-        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         assignSummaryValue(value, snpSe(index), missing);
-        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         assignSummaryValue(value, snpPval(index), missing);
-        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + buffer);
+        if (!(row >> value)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
         assignSummaryValue(value, snpN(index), missing);
         snpFlag[index] = true;
 
         if (!missing) {
             const Scalar hValue = 2 * snpFreq(index) * (1 - snpFreq(index));
-            const double h = static_cast<double>(hValue);
-            const double b = static_cast<double>(snpB(index));
+            const double heterozygosity = static_cast<double>(hValue);
+            const double beta = static_cast<double>(snpB(index));
             const double se = static_cast<double>(snpSe(index));
-            const double n = static_cast<double>(snpN(index));
-            variances.push_back(h * b * b + h * n * se * se);
+            const double sample_size = static_cast<double>(snpN(index));
+            variances.push_back(heterozygosity * beta * beta + heterozygosity * sample_size * se * se);
         }
     }
 

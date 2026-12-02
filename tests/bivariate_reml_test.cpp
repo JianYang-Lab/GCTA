@@ -1014,18 +1014,18 @@ struct Symmetric2Eigen {
 };
 
 // Explicit 2x2 self-adjoint eigendecomposition, without Eigen's solver.
-Symmetric2Eigen decompose2(double a, double b, double c) {
-    const double midpoint = 0.5 * (a + b);
-    const double radius = std::sqrt(0.25 * (a - b) * (a - b) + c * c);
+Symmetric2Eigen decompose2(double variance1, double variance2, double covariance) {
+    const double midpoint = 0.5 * (variance1 + variance2);
+    const double radius = std::sqrt(0.25 * (variance1 - variance2) * (variance1 - variance2) + covariance * covariance);
     Symmetric2Eigen result;
     result.small = midpoint - radius;
     result.large = midpoint + radius;
 
     Dense smallVector(2, 1);
-    if (c != 0.0) {
-        smallVector(0, 0) = c;
-        smallVector(1, 0) = result.small - a;
-    } else if (a <= b) {
+    if (covariance != 0.0) {
+        smallVector(0, 0) = covariance;
+        smallVector(1, 0) = result.small - variance1;
+    } else if (variance1 <= variance2) {
         smallVector(0, 0) = 1.0;
         smallVector(1, 0) = 0.0;
     } else {
@@ -1082,11 +1082,11 @@ std::vector<double> constrainOracle(std::vector<double> values,
                                     bool ignoreResidualCovariance,
                                     double diagonalScale, bool backward) {
     const int covarianceCount = static_cast<int>(layout.covariance.size());
-    int d = static_cast<int>(layout.trait1.size()) - covarianceCount;
-    if (ignoreResidualCovariance) d--;
+    int varianceOffset = static_cast<int>(layout.trait1.size()) - covarianceCount;
+    if (ignoreResidualCovariance) varianceOffset--;
     for (int step = 0; step < covarianceCount; step++) {
         const int cPos = backward ? covarianceCount - 1 - step : step;
-        const int vPos = cPos + d;
+        const int vPos = cPos + varianceOffset;
         Dense matrix(2, 2);
         matrix(0, 0) = values[layout.trait1[vPos]];
         matrix(1, 1) = values[layout.trait2[vPos]];
@@ -1099,8 +1099,8 @@ std::vector<double> constrainOracle(std::vector<double> values,
     return values;
 }
 
-// Explicit J^T H J for r = C / sqrt(V1 V2), with
-// J_V1 = -r / (2 V1), J_V2 = -r / (2 V2), J_C = 1 / sqrt(V1 V2).
+// Explicit J^T H J for correlation = covarianceValue / sqrt(V1 V2), with
+// J_V1 = -correlation / (2 V1), J_V2 = -correlation / (2 V2), J_covarianceValue = 1 / sqrt(V1 V2).
 double correlationVarianceOracle(const Dense& varcmp, const Dense& information,
                                  const BivariateREML::CorrelationLayout& layout,
                                  int component) {
@@ -1109,10 +1109,10 @@ double correlationVarianceOracle(const Dense& varcmp, const Dense& information,
     const int ic = layout.covariance[component];
     const double V1 = varcmp(i1, 0);
     const double V2 = varcmp(i2, 0);
-    const double C = varcmp(ic, 0);
-    const double r = C / std::sqrt(V1 * V2);
-    const double jV1 = -r / (2 * V1);
-    const double jV2 = -r / (2 * V2);
+    const double covarianceValue = varcmp(ic, 0);
+    const double correlation = covarianceValue / std::sqrt(V1 * V2);
+    const double jV1 = -correlation / (2 * V1);
+    const double jV2 = -correlation / (2 * V2);
     const double jC = 1.0 / std::sqrt(V1 * V2);
     return jV1 * jV1 * information(i1, i1) +
            jV2 * jV2 * information(i2, i2) +
@@ -1439,16 +1439,16 @@ bool testCalculateZeroCovariance(double tolerance) {
                       "zero covariance correlation differs from zero");
 }
 
-// Inputs chosen so that rounding sqrt(V1 V2) and C / sqrt(V1 V2) to float
+// Inputs chosen so that rounding sqrt(V1 V2) and covarianceValue / sqrt(V1 V2) to float
 // changes both the correlation and its variance beyond 1e-8 relative.
 bool testFloatScalarRounding() {
     const BivariateREML::CorrelationLayout layout{{0, 3}, {1, 4}, {2, 5}};
     const float V1 = 0.05f;
     const float V2 = 0.25f;
-    const float C = -0.1f;
+    const float covarianceValue = -0.1f;
 
     Vector<float> varcmp(6);
-    varcmp << V1, V2, C, 0.5f, 0.6f, 0.1f;
+    varcmp << V1, V2, covarianceValue, 0.5f, 0.6f, 0.1f;
     Dense informationDense = Dense::Zero(6, 6);
     informationDense(0, 0) = 20.0;
     informationDense(0, 1) = informationDense(1, 0) = 3.0;
@@ -1471,7 +1471,7 @@ bool testFloatScalarRounding() {
     const Dense informationFromScalar = scalarToDense(information);
     const double root = std::sqrt(varcmpDense(0, 0) * varcmpDense(1, 0));
     const float expectedRg =
-        static_cast<float>(static_cast<double>(C) /
+        static_cast<float>(static_cast<double>(covarianceValue) /
                            static_cast<double>(static_cast<float>(root)));
     const double bracket =
         correlationVarianceOracle(varcmpDense, informationFromScalar, layout, 0) /

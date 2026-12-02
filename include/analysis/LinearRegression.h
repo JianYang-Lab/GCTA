@@ -5,6 +5,6 @@
 #include <vector>
 
 namespace LinearRegression {
-Eigen::MatrixXd fit(const std::vector<double>& y, const std::vector<double>& x,
+Eigen::MatrixXd fit(const std::vector<double>& phenotypes, const std::vector<double>& predictor,
                     std::vector<double>& result, bool table);
 }

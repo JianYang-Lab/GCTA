@@ -241,10 +241,10 @@ std::vector<std::string> MRAnalysis::remove_mono_snps(std::map<std::string, int>
 
 std::vector<std::string> MRAnalysis::filter_meta_snp_pval(std::vector<std::string> snp_name, std::vector<int> remain_snp_indx, eigenMatrix snp_pval, int start_indx, int end_indx, std::vector<std::vector<bool>> snp_flag, double pval_thresh) {
 
-    int i = 0, j = 0, nsnpbuf = remain_snp_indx.size();
+    int i = 0, j = 0, num_remain_snp = remain_snp_indx.size();
     std::vector<std::string> kpsnps;
 
-    for (i = 0; i < nsnpbuf; i++) {
+    for (i = 0; i < num_remain_snp; i++) {
         for (j = start_indx; j < end_indx; j++) {
             if ((snp_pval(remain_snp_indx[i], j) < pval_thresh) && (snp_flag[j][remain_snp_indx[i]])) {
                 kpsnps.push_back(snp_name[remain_snp_indx[i]]);
@@ -389,8 +389,8 @@ eigenVector read_external_bxy(std::string filestr, std::vector<std::string> cova
         std::istream_iterator<std::string> begin(linebuf), end;
         std::vector<std::string> line_elements(begin, end);
         if (line_elements.size() != 2) LOGGER.e(0, "the format of file [" + filestr + "] is not correct.");
-        std::string phenobuf = line_elements[0].c_str();
-        std::map<std::string, int>::iterator iter = covar_pheno_map.find(phenobuf);
+        std::string phenotype_name = line_elements[0].c_str();
+        std::map<std::string, int>::iterator iter = covar_pheno_map.find(phenotype_name);
         if (iter == covar_pheno_map.end()) continue;
         bxy_est(iter->second) = atof(line_elements[1].c_str());
     }
@@ -403,7 +403,7 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
     // Only select SNPs that are matched with plink binary file
     std::vector<std::pair<double, int>> snp_pvalbuf;
     int i = 0, indx = 0, nsnp_plink = include_.size(), nsnp_meta = meta_remain_snp_.size();
-    double pvalbuf = 0.0;
+    double pval_value = 0.0;
     std::string snpbuf = "", snpbuf_left = "", snpbuf_right = "";
     std::map<std::string, int>::iterator iter;
 
@@ -423,8 +423,8 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
     // Start to clump
     std::map<std::string, bool> clumped_snp;
     for (i = 0; i < nsnp_clumped; i++) {
-        pvalbuf = snp_pvalbuf[i].first;
-        if (pvalbuf <= pval_thresh) continue;
+        pval_value = snp_pvalbuf[i].first;
+        if (pval_value <= pval_thresh) continue;
         indx = snp_pvalbuf[i].second;
         clumped_snp.insert(std::pair<std::string, bool>(meta_snp_name_[indx], false));
     }
@@ -434,7 +434,7 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
     int left_indx = 0, right_indx = 0;
     double r2_left = 0.0, r2_right = 0.0;
     std::vector<std::string> indices_snp;
-    eigenVector x(nindi), x_j(nindi);
+    eigenVector snp_genotypes(nindi), x_j(nindi);
     nsnp_clumped = clumped_snp.size();
     for (i = 0; i < nsnp_clumped; i++) {
         indx = snp_pvalbuf[i].second;
@@ -443,7 +443,7 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
         iter = snp_name_map_.find(snpbuf);
         geno_indx = iter->second;
         geno_indx_center = std::find(include_.begin(), include_.end(), geno_indx) - include_.begin();
-        makex_eigenVector(geno_indx_center, x, false, true);
+        makex_eigenVector(geno_indx_center, snp_genotypes, false, true);
         geno_indx_j = geno_indx_center;
         // Left side
         while (1) {
@@ -456,7 +456,7 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
                 if (iter_clump == clumped_snp.end()) continue;
                 // r2
                 makex_eigenVector(geno_indx_j, x_j, false, true);
-                r2_left = x.dot(x_j) / sqrt(x.dot(x) * x_j.dot(x_j));
+                r2_left = snp_genotypes.dot(x_j) / sqrt(snp_genotypes.dot(snp_genotypes) * x_j.dot(x_j));
                 r2_left = r2_left * r2_left;
                 // save the SNP
                 if (r2_left >= r2_thresh) iter_clump->second = true;
@@ -476,7 +476,7 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
                 if (iter_clump == clumped_snp.end()) continue;
                 // r2
                 makex_eigenVector(geno_indx_j, x_j, false, true);
-                r2_right = x.dot(x_j) / sqrt(x.dot(x) * x_j.dot(x_j));
+                r2_right = snp_genotypes.dot(x_j) / sqrt(snp_genotypes.dot(snp_genotypes) * x_j.dot(x_j));
                 r2_right = r2_right * r2_right;
                 // Save the SNP
                 if (r2_right >= r2_thresh) iter_clump->second = true;
@@ -491,13 +491,13 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
 }
 
 std::vector<int> rm_cor_elements(eigenMatrix r_mat, double r2_thresh, bool r2_flag) {
-    int i = 0, j = 0, n = r_mat.cols();
+    int i = 0, j = 0, num_ld_snp = r_mat.cols();
     std::vector<int> kept_ID;
 
     if (r2_flag) r2_thresh = sqrt(r2_thresh);
     // identify the positions where you see a value > than the threshold
     std::vector<int> rm_mat_ID1, rm_mat_ID2;
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < num_ld_snp; i++) {
         for (j = 0; j < i; j++) {
             if (std::abs(r_mat(i, j)) > r2_thresh) {
                 rm_mat_ID1.push_back(i);
@@ -507,7 +507,7 @@ std::vector<int> rm_cor_elements(eigenMatrix r_mat, double r2_thresh, bool r2_fl
     }
 
     if (rm_mat_ID1.size() > 0) {
-        int i_buf = 0;
+        int scratch_value = 0;
         // count the number of appearance of each "position" in the vector, which involves a few steps
         std::vector<int> rm_uni_ID(rm_mat_ID1);
         rm_uni_ID.insert(rm_uni_ID.end(), rm_mat_ID2.begin(), rm_mat_ID2.end());
@@ -515,8 +515,8 @@ std::vector<int> rm_cor_elements(eigenMatrix r_mat, double r2_thresh, bool r2_fl
         rm_uni_ID.erase(std::unique(rm_uni_ID.begin(), rm_uni_ID.end()), rm_uni_ID.end());
         std::map<int, int> rm_uni_ID_count;
         for (i = 0; i < rm_uni_ID.size(); i++) {
-            i_buf = std::count(rm_mat_ID1.begin(), rm_mat_ID1.end(), rm_uni_ID[i]) + std::count(rm_mat_ID2.begin(), rm_mat_ID2.end(), rm_uni_ID[i]);
-            rm_uni_ID_count.insert(std::pair<int, int>(rm_uni_ID[i], i_buf));
+            scratch_value = std::count(rm_mat_ID1.begin(), rm_mat_ID1.end(), rm_uni_ID[i]) + std::count(rm_mat_ID2.begin(), rm_mat_ID2.end(), rm_uni_ID[i]);
+            rm_uni_ID_count.insert(std::pair<int, int>(rm_uni_ID[i], scratch_value));
         }
 
         // swapping
@@ -526,9 +526,9 @@ std::vector<int> rm_cor_elements(eigenMatrix r_mat, double r2_thresh, bool r2_fl
             iter1 = rm_uni_ID_count.find(rm_mat_ID1[i]);
             iter2 = rm_uni_ID_count.find(rm_mat_ID2[i]);
             if (iter1->second < iter2->second) {
-                i_buf = rm_mat_ID1[i];
+                scratch_value = rm_mat_ID1[i];
                 rm_mat_ID1[i] = rm_mat_ID2[i];
-                rm_mat_ID2[i] = i_buf;
+                rm_mat_ID2[i] = scratch_value;
             }
         }
 
@@ -536,8 +536,8 @@ std::vector<int> rm_cor_elements(eigenMatrix r_mat, double r2_thresh, bool r2_fl
         rm_mat_ID1.erase(std::unique(rm_mat_ID1.begin(), rm_mat_ID1.end()), rm_mat_ID1.end());
 
         int k = 0;
-        kept_ID.resize(n - rm_mat_ID1.size());
-        for (i = 0, j = 0, k = 0; i < n; i++) {
+        kept_ID.resize(num_ld_snp - rm_mat_ID1.size());
+        for (i = 0, j = 0, k = 0; i < num_ld_snp; i++) {
             if (i == rm_mat_ID1[j]) {
                 j++;
                 continue;
@@ -546,14 +546,14 @@ std::vector<int> rm_cor_elements(eigenMatrix r_mat, double r2_thresh, bool r2_fl
             k++;
         }
     } else {
-        kept_ID.resize(n);
-        for (i = 0; i < n; i++) kept_ID[i] = i;
+        kept_ID.resize(num_ld_snp);
+        for (i = 0; i < num_ld_snp; i++) kept_ID[i] = i;
     }
 
     return kept_ID;
 }
 
-void adjust_ld_r_fdr(eigenMatrix& ld_r_mat, std::vector<int> kept_ID, std::vector<std::pair<double, int>> ld_pval, int m, double thresh) {
+void adjust_ld_r_fdr(eigenMatrix& ld_r_mat, std::vector<int> kept_ID, std::vector<std::pair<double, int>> ld_pval, int num_ld_snp, double thresh) {
     int i = 0, nproc = ld_pval.size(), row_indx = 0, col_indx = 0;
     std::vector<double> pval_buf(nproc);
 
@@ -563,8 +563,8 @@ void adjust_ld_r_fdr(eigenMatrix& ld_r_mat, std::vector<int> kept_ID, std::vecto
 
     for (i = 0; i < nproc; i++) {
         if (pval_buf[i] < thresh) break;
-        row_indx = ld_pval[i].second / m;
-        col_indx = ld_pval[i].second % m;
+        row_indx = ld_pval[i].second / num_ld_snp;
+        col_indx = ld_pval[i].second % num_ld_snp;
         ld_r_mat(kept_ID[row_indx], kept_ID[col_indx]) = ld_r_mat(kept_ID[col_indx], kept_ID[row_indx]) = 0;
     }
 }
@@ -596,10 +596,10 @@ int topsnp_bxy(eigenVector bxy, eigenVector bzx, eigenVector bzx_se, std::map<st
     for (i = 0; i < n_indices_snp; i++) {
         if (bxy(kept_ID[i]) >= lower_bounder && bxy(kept_ID[i]) <= upper_bounder) {
             iter = meta_snp_name_map.find(indices_snp[kept_ID[i]]);
-            int i_buf = iter->second;
-            double chivalbuf = bzx(i_buf) * bzx(i_buf) / (bzx_se(i_buf) * bzx_se(i_buf));
-            if (chivalbuf > max_bzx_chival) {
-                max_bzx_chival = chivalbuf;
+            int snp_index = iter->second;
+            double chisq_value = bzx(snp_index) * bzx(snp_index) / (bzx_se(snp_index) * bzx_se(snp_index));
+            if (chisq_value > max_bzx_chival) {
+                max_bzx_chival = chisq_value;
                 topindex = kept_ID[i];
             }
         }
@@ -683,8 +683,8 @@ void est_diff_bxy(eigenVector& bxy_diff, double bxy_est, std::vector<std::string
     #pragma omp parallel for
     for (int i = 0; i < n_indices_snp; i++) {
         std::map<std::string, int>::iterator iter = meta_snp_name_map.find(indices_snp[kept_ID[i]]);
-        double d_buf = bzy(iter->second) / bzx(iter->second) - bxy_est;
-        bxy_diff(i) = d_buf;
+        double difference_value = bzy(iter->second) / bzx(iter->second) - bxy_est;
+        bxy_diff(i) = difference_value;
     }
 }
 
@@ -714,11 +714,11 @@ int topsnp_heidi_outlier(eigenVector bxy, std::vector<int> kept_ID, std::vector<
         for (int j = 0; j < nbins; j++) {
             if (bxy(kept_ID[ci_index[i]]) < lower_bounder[j] || bxy(kept_ID[ci_index[i]]) >= upper_bounder[j]) continue;
             std::map<std::string, int>::iterator iter = meta_snp_name_map.find(indices_snp[kept_ID[ci_index[i]]]);
-            double chisqbuf = (bzx(iter->second) * bzx(iter->second)) / (bzx_se(iter->second) * bzx_se(iter->second));
-            chisq_bin[j] += chisqbuf;
+            double chisq_value = (bzx(iter->second) * bzx(iter->second)) / (bzx_se(iter->second) * bzx_se(iter->second));
+            chisq_bin[j] += chisq_value;
             nsnps_bin[j]++;
-            if (maximum_chisq[j] < chisqbuf) {
-                maximum_chisq[j] = chisqbuf;
+            if (maximum_chisq[j] < chisq_value) {
+                maximum_chisq[j] = chisq_value;
                 topsnp_bin[j] = ci_index[i];
             }
             break;
@@ -743,20 +743,20 @@ int topsnp_heidi_outlier(eigenVector bxy, std::vector<int> kept_ID, std::vector<
 double heidi_outlier_topsnp(eigenVector& indi_het_pval, eigenVector bxy, eigenMatrix cov_bxy, std::vector<int> kept_ID, eigenVector bzx, eigenVector bzy, int topsnp_index, std::vector<std::string> indices_snp, std::map<std::string, int> meta_snp_name_map, bool multi_snp_heidi_flag) {
     int n_indices_snp = kept_ID.size();
 
-    // 1. d = bxy_i - bxy_top
-    eigenVector d(n_indices_snp);
-    est_diff_bxy(d, bxy(kept_ID[topsnp_index]), indices_snp, kept_ID, bzx, bzy, meta_snp_name_map);
+    // 1. bxy_difference = bxy_i - bxy_top
+    eigenVector bxy_difference(n_indices_snp);
+    est_diff_bxy(bxy_difference, bxy(kept_ID[topsnp_index]), indices_snp, kept_ID, bzx, bzy, meta_snp_name_map);
 
-    // 2. var(d)
+    // 2. var(bxy_difference)
     eigenMatrix var_d = cov_bxy + cov_bxy(topsnp_index, topsnp_index) * eigenMatrix::Ones(n_indices_snp, n_indices_snp);
     for (int i = 0; i < n_indices_snp; i++) var_d.col(i) -= cov_bxy.col(topsnp_index);
     for (int i = 0; i < n_indices_snp; i++) var_d.row(i) -= cov_bxy.col(topsnp_index);
     var_d(topsnp_index, topsnp_index) = 1;
 
-    // 3. d^2/var(d)
+    // 3. bxy_difference^2/var(bxy_difference)
     indi_het_pval.resize(n_indices_snp);
     for (int i = 0; i < n_indices_snp; i++) {
-        indi_het_pval[i] = Distributions::chiSquareUpperSentinel(d(i) * d(i) / var_d(i, i), 1);
+        indi_het_pval[i] = Distributions::chiSquareUpperSentinel(bxy_difference(i) * bxy_difference(i) / var_d(i, i), 1);
     }
     if (!multi_snp_heidi_flag) {
         // single-SNP HEIDI-outlier
@@ -764,7 +764,7 @@ double heidi_outlier_topsnp(eigenVector& indi_het_pval, eigenVector bxy, eigenMa
     } else {
         // multi-SNP HEIDI-outlier
         // exclude the top SNP
-        removeElement(d, topsnp_index);
+        removeElement(bxy_difference, topsnp_index);
         removeRow(var_d, topsnp_index);
         removeColumn(var_d, topsnp_index);
         // Saddle point method
@@ -774,7 +774,7 @@ double heidi_outlier_topsnp(eigenVector& indi_het_pval, eigenVector bxy, eigenMa
         for (int i = 0; i < (n_indices_snp - 2); i++)
             for (int j = i + 1; j < (n_indices_snp - 1); j++)
                 corr_d(i, j) = corr_d(j, i) = var_d(i, j) / sqrt(var_d(i, i) * var_d(j, j));
-        double chival = (d.array() * d.array() / var_d.diagonal().array()).sum();
+        double chival = (bxy_difference.array() * bxy_difference.array() / var_d.diagonal().array()).sum();
         Eigen::SelfAdjointEigenSolver<eigenMatrix> saes(corr_d);
         double global_heidi_pval = Distributions::weightedChiSquareUpper(chival, saes.eigenvalues().cast<double>());
         return (global_heidi_pval);
@@ -912,14 +912,14 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
     Eigen::MatrixXf x_sub(nindi, n_indices_snp);
     std::vector<int> snp_sn(n_indices_snp);
     std::map<std::string, int>::iterator iter;
-    int i_buf = 0;
+    int snp_index = 0;
     for (i = 0; i < n_indices_snp; i++) {
         iter = snp_name_map_.find(indices_snp[i]);
-        i_buf = iter->second;
-        snp_sn[i] = std::find(include_.begin(), include_.end(), i_buf) - include_.begin();
+        snp_index = iter->second;
+        snp_sn[i] = std::find(include_.begin(), include_.end(), snp_index) - include_.begin();
     }
 
-    // construct x coefficient
+    // construct design_matrix coefficient
     eigenMatrix ld_r_mat(n_indices_snp, n_indices_snp);
     make_XMat_subset(x_sub, snp_sn, true);
 
@@ -957,7 +957,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
         }
     }
 
-    std::stable_sort(ld_pval.begin(), ld_pval.end(), [](const std::pair<double, int> a, const std::pair<double, int> b) { return a.first > b.first; });
+    std::stable_sort(ld_pval.begin(), ld_pval.end(), [](const std::pair<double, int> left, const std::pair<double, int> right) { return left.first > right.first; });
     adjust_ld_r_fdr(ld_r_mat, kept_ID, ld_pval, n_indices_snp, ld_fdr_thresh);
 
     // estimate bxy
@@ -1033,7 +1033,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
         }
 
         // Step 2, estimate HEIDI-outlier p-value
-        // d = bxy_i - bxy_gsmr
+        // bxy_difference = bxy_i - bxy_gsmr
         eigenVector indi_het_pval(n_indices_snp);
         heidi_outlier_topsnp(indi_het_pval, bxy, cov_bxy, kept_ID, bzx, bzy, topsnp_index, indices_snp, meta_snp_name_map_, false);
         std::vector<int> kept_ID_tmp;
@@ -1087,7 +1087,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
 
 int read_ld_marker(std::string ref_ld_dirt) {
     // Read the number of markers
-    int i = 0, i_buf = 0, ttl_mk_num = 0, chr_num = 22;
+    int i = 0, chr_value = 0, ttl_mk_num = 0, chr_num = 22;
     std::string filestr = "", strbuf = "";
     for (i = 0; i < chr_num; i++) {
         filestr = ref_ld_dirt + std::to_string(i + 1) + ".l2.M_5_50";
@@ -1098,8 +1098,8 @@ int read_ld_marker(std::string ref_ld_dirt) {
         std::istream_iterator<std::string> begin(linebuf), end;
         std::vector<std::string> line_elements(begin, end);
         if (line_elements.size() != 1) LOGGER.e(0, "the format of file [" + filestr + "] is incorrect.");
-        i_buf = atoi(line_elements[0].c_str());
-        ttl_mk_num += i_buf;
+        chr_value = atoi(line_elements[0].c_str());
+        ttl_mk_num += chr_value;
         ref_marker.close();
     }
     return ttl_mk_num;
@@ -1107,8 +1107,8 @@ int read_ld_marker(std::string ref_ld_dirt) {
 
 std::vector<std::string> read_ld_score_txt(std::string filestr, std::map<std::string, int> snplist_map, std::vector<double>& ld_score) {
 
-    int line_number = 0, indxbuf = 0, ldsc_index = 0;
-    double ldscbuf = 0.0;
+    int line_number = 0, snp_index = 0, ldsc_index = 0;
+    double ld_score_value = 0.0;
     std::string strbuf = "", snpbuf = "";
     std::vector<std::string> ld_score_snps;
     std::map<std::string, int>::iterator snp_iter;
@@ -1128,12 +1128,12 @@ std::vector<std::string> read_ld_score_txt(std::string filestr, std::map<std::st
         }
         if (line_number == 1) continue;
         snpbuf = line_elements[1];
-        ldscbuf = atof(line_elements[ldsc_index].c_str());
+        ld_score_value = atof(line_elements[ldsc_index].c_str());
         // save the data
         snp_iter = snplist_map.find(snpbuf);
         if (snp_iter != snplist_map.end()) {
-            indxbuf = snp_iter->second;
-            ld_score[indxbuf] = ldscbuf;
+            snp_index = snp_iter->second;
+            ld_score[snp_index] = ld_score_value;
             ld_score_snps.push_back(snpbuf);
         }
     }
@@ -1142,8 +1142,8 @@ std::vector<std::string> read_ld_score_txt(std::string filestr, std::map<std::st
 }
 
 std::vector<std::string> read_ld_score_gz(std::string filestr, std::map<std::string, int> snplist_map, std::vector<double>& ld_score) {
-    int indxbuf = 0, line_number = 0, ldsc_index = 0;
-    double ldscbuf = 0.0;
+    int snp_index = 0, line_number = 0, ldsc_index = 0;
+    double ld_score_value = 0.0;
     std::string snpbuf = "";
     std::vector<std::string> ld_score_snps;
     std::map<std::string, int>::iterator snp_iter;
@@ -1169,13 +1169,13 @@ std::vector<std::string> read_ld_score_gz(std::string filestr, std::map<std::str
         }
         if (line_number == 1) continue;
         snpbuf = line_elements[1];
-        ldscbuf = atof(line_elements[ldsc_index].c_str());
+        ld_score_value = atof(line_elements[ldsc_index].c_str());
 
         // save the data
         snp_iter = snplist_map.find(snpbuf);
         if (snp_iter != snplist_map.end()) {
-            indxbuf = snp_iter->second;
-            ld_score[indxbuf] = ldscbuf;
+            snp_index = snp_iter->second;
+            ld_score[snp_index] = ld_score_value;
             ld_score_snps.push_back(snpbuf);
         }
     }
@@ -1208,75 +1208,75 @@ std::vector<std::string> read_ld_score(std::string ld_dirt, std::map<std::string
     return ld_score_snps;
 }
 
-eigenVector update_weights_hsq(double intercept, double h, int ttl_mk_num, int n_ld_snp, eigenVector ref_ld, eigenVector w_ld, eigenVector n) {
+eigenVector update_weights_hsq(double intercept, double hsq, int ttl_mk_num, int n_ld_snp, eigenVector ref_ld, eigenVector w_ld, eigenVector sample_size) {
     int i = 0;
-    if (h < 0.0) h = 0.0;
-    if (h > 1.0) h = 1.0;
+    if (hsq < 0.0) hsq = 0.0;
+    if (hsq > 1.0) hsq = 1.0;
     for (i = 0; i < n_ld_snp; i++) {
         if (ref_ld(i) < 1.0) ref_ld(i) = 1.0;
         if (w_ld(i) < 1.0) w_ld(i) = 1.0;
     }
     eigenVector intercept_vec = intercept * eigenVector::Ones(n_ld_snp);
-    eigenVector denominator = (intercept_vec + h / (double)ttl_mk_num * n.cwiseProduct(ref_ld));
+    eigenVector denominator = (intercept_vec + hsq / (double)ttl_mk_num * sample_size.cwiseProduct(ref_ld));
     denominator = 2 * w_ld.cwiseProduct(denominator.cwiseProduct(denominator));
     eigenVector numerator = eigenVector::Ones(n_ld_snp);
     numerator = numerator.cwiseQuotient(denominator);
     return numerator;
 }
 
-eigenVector compute_irls(double& intercept, double& hsq, eigenMatrix x, eigenVector y, eigenVector wt, eigenVector ref_ld, eigenVector w_ld, eigenVector n, int ttl_mk_num, int n_ld_snp, bool intercept_flag, bool x_flag) {
-    eigenVector w;
-    eigenVector wx(x.col(0));
-    // x = x*sqrt(w); y = y*sqrt(w);
+eigenVector compute_irls(double& intercept, double& hsq, eigenMatrix design_matrix, eigenVector response, eigenVector wt, eigenVector ref_ld, eigenVector w_ld, eigenVector sample_size, int ttl_mk_num, int n_ld_snp, bool intercept_flag, bool x_flag) {
+    eigenVector weights;
+    eigenVector wx(design_matrix.col(0));
+    // design_matrix = design_matrix*sqrt(weights); response = response*sqrt(weights);
     wt = wt.cwiseSqrt();
     wt = wt / wt.sum();
-    x.col(0) = x.col(0).cwiseProduct(wt);
-    x.col(1) = x.col(1).cwiseProduct(wt);
-    y = y.cwiseProduct(wt);
-    // b = (x'x)^-1x'y
+    design_matrix.col(0) = design_matrix.col(0).cwiseProduct(wt);
+    design_matrix.col(1) = design_matrix.col(1).cwiseProduct(wt);
+    response = response.cwiseProduct(wt);
+    // coefficients = (design_matrix' design_matrix)^-1 design_matrix' response
     if (intercept_flag) {
         eigenMatrix xt_x;
         eigenVector xt_y, b_coeff;
-        xt_x = x.transpose() * x;
-        xt_y = x.transpose() * y;
+        xt_x = design_matrix.transpose() * design_matrix;
+        xt_y = design_matrix.transpose() * response;
         b_coeff = xt_x.ldlt().solve(xt_y);
         // update h2
-        hsq = b_coeff(0) * (double)ttl_mk_num / n.mean();
+        hsq = b_coeff(0) * (double)ttl_mk_num / sample_size.mean();
         intercept = b_coeff(1);
     } else {
         double xt_x = 0.0, xt_y = 0.0, b_coeff = 0.0;
-        xt_x = x.col(0).dot(x.col(0));
-        xt_y = x.col(0).dot(y);
+        xt_x = design_matrix.col(0).dot(design_matrix.col(0));
+        xt_y = design_matrix.col(0).dot(response);
         b_coeff = xt_y / xt_x;
         // update h2
-        hsq = b_coeff * (double)ttl_mk_num / n.mean();
+        hsq = b_coeff * (double)ttl_mk_num / sample_size.mean();
     }
 
     // weights
     if (x_flag) {
-        w = update_weights_hsq(intercept, hsq, ttl_mk_num, n_ld_snp, wx, w_ld, n);
+        weights = update_weights_hsq(intercept, hsq, ttl_mk_num, n_ld_snp, wx, w_ld, sample_size);
     } else {
-        w = update_weights_hsq(intercept, hsq, ttl_mk_num, n_ld_snp, ref_ld, w_ld, n);
+        weights = update_weights_hsq(intercept, hsq, ttl_mk_num, n_ld_snp, ref_ld, w_ld, sample_size);
     }
 
-    return w;
+    return weights;
 }
 
-std::vector<double> est_hsq_trait_2_steps(eigenVector chival, eigenVector n, eigenVector ref_ld, eigenVector w_ld, int n_ld_snp, int ttl_mk_num) {
+std::vector<double> est_hsq_trait_2_steps(eigenVector chival, eigenVector sample_size, eigenVector ref_ld, eigenVector w_ld, int n_ld_snp, int ttl_mk_num) {
     int i = 0, n_subset_snp = 0;
     double thresh = 30;
     std::vector<int> subset_indx;
     eigenVector subset_chi, subset_n, subset_ref_ld, subset_w_ld;
 
     // Estimate prior of the weights
-    eigenVector denominator = ref_ld.cwiseProduct(n);
+    eigenVector denominator = ref_ld.cwiseProduct(sample_size);
     double h_prior = (chival.mean() - 1) * (double)ttl_mk_num / denominator.mean();
     double intercept_prior = 1.0;
-    eigenVector wt_ttl = update_weights_hsq(intercept_prior, h_prior, ttl_mk_num, n_ld_snp, ref_ld, w_ld, n);
+    eigenVector wt_ttl = update_weights_hsq(intercept_prior, h_prior, ttl_mk_num, n_ld_snp, ref_ld, w_ld, sample_size);
     eigenVector subset_wt;
-    eigenMatrix x(n_ld_snp, 2), subset_x;
-    x.col(1).setOnes();
-    x.col(0) = ref_ld.cwiseProduct(n) / n.mean();
+    eigenMatrix design_matrix(n_ld_snp, 2), subset_x;
+    design_matrix.col(1).setOnes();
+    design_matrix.col(0) = ref_ld.cwiseProduct(sample_size) / sample_size.mean();
 
     // SNPs with chi^2 < 30
     for (i = 0; i < n_ld_snp; i++) {
@@ -1292,11 +1292,11 @@ std::vector<double> est_hsq_trait_2_steps(eigenVector chival, eigenVector n, eig
     subset_x.resize(n_subset_snp, 2);
     for (i = 0; i < n_subset_snp; i++) {
         subset_chi(i) = chival(subset_indx[i]);
-        subset_n(i) = n(subset_indx[i]);
+        subset_n(i) = sample_size(subset_indx[i]);
         subset_ref_ld(i) = ref_ld(subset_indx[i]);
         subset_w_ld(i) = w_ld(subset_indx[i]);
         subset_wt(i) = wt_ttl(subset_indx[i]);
-        subset_x.row(i) = x.row(subset_indx[i]);
+        subset_x.row(i) = design_matrix.row(subset_indx[i]);
     }
 
     // Iteratively reweighted least squares
@@ -1309,12 +1309,12 @@ std::vector<double> est_hsq_trait_2_steps(eigenVector chival, eigenVector n, eig
 
     // Iteratively reweighted least squares
     chival = chival - eigenVector::Ones(n_ld_snp) * intercept_posterior;
-    wt_ttl = compute_irls(intercept_posterior, h_prior, x, chival, wt_ttl, ref_ld, w_ld, n, ttl_mk_num, n_ld_snp, false, false);
-    wt_ttl = compute_irls(intercept_posterior, h_prior, x, chival, wt_ttl, ref_ld, w_ld, n, ttl_mk_num, n_ld_snp, false, false);
+    wt_ttl = compute_irls(intercept_posterior, h_prior, design_matrix, chival, wt_ttl, ref_ld, w_ld, sample_size, ttl_mk_num, n_ld_snp, false, false);
+    wt_ttl = compute_irls(intercept_posterior, h_prior, design_matrix, chival, wt_ttl, ref_ld, w_ld, sample_size, ttl_mk_num, n_ld_snp, false, false);
 
     // Estimate slope
     double h_posterior = 0.0;
-    wt_ttl = compute_irls(intercept_posterior, h_posterior, x, chival, wt_ttl, ref_ld, w_ld, n, ttl_mk_num, n_ld_snp, false, false);
+    wt_ttl = compute_irls(intercept_posterior, h_posterior, design_matrix, chival, wt_ttl, ref_ld, w_ld, sample_size, ttl_mk_num, n_ld_snp, false, false);
 
     std::vector<double> ldsc_est(2);
     ldsc_est[0] = intercept_posterior;
@@ -1337,40 +1337,40 @@ eigenVector update_weights_gcov(double intercept1, double h1, double intercept2,
     }
 
     double d1 = 0.0, d2 = 0.0, d3 = 0.0;
-    eigenVector w(n_ld_snp);
+    eigenVector weights(n_ld_snp);
 
     for (i = 0; i < n_ld_snp; i++) {
         d1 = n1(i) * h1 * ref_ld(i) / (double)ttl_mk_num + intercept1;
         d2 = n2(i) * h2 * ref_ld(i) / (double)ttl_mk_num + intercept2;
         d3 = n_gcov(i) * gcov * ref_ld(i) / (double)ttl_mk_num + intercept_gcov;
-        w(i) = 1 / (w_ld(i) * (d1 * d2 + d3 * d3));
+        weights(i) = 1 / (w_ld(i) * (d1 * d2 + d3 * d3));
     }
-    return w;
+    return weights;
 }
 
-eigenVector compute_irls_gcov(double& intercept_gcov, double& gcov, eigenMatrix x, eigenVector y, eigenVector wt, eigenVector ref_ld, eigenVector w_ld, eigenVector n_gcov, double intercept1, double hsq1, eigenVector n1, double intercept2, double hsq2, eigenVector n2, int ttl_mk_num, int n_ld_snp, bool intercept_flag, bool x_flag) {
+eigenVector compute_irls_gcov(double& intercept_gcov, double& gcov, eigenMatrix design_matrix, eigenVector response, eigenVector wt, eigenVector ref_ld, eigenVector w_ld, eigenVector n_gcov, double intercept1, double hsq1, eigenVector n1, double intercept2, double hsq2, eigenVector n2, int ttl_mk_num, int n_ld_snp, bool intercept_flag, bool x_flag) {
 
-    eigenVector w;
-    // x = x*sqrt(w); y = y*sqrt(w);
+    eigenVector weights;
+    // design_matrix = design_matrix*sqrt(weights); response = response*sqrt(weights);
     wt = wt.cwiseSqrt();
     wt = wt / wt.sum();
-    x.col(0) = x.col(0).cwiseProduct(wt);
-    x.col(1) = x.col(1).cwiseProduct(wt);
-    y = y.cwiseProduct(wt);
-    // b = (x'x)^-1x'y
+    design_matrix.col(0) = design_matrix.col(0).cwiseProduct(wt);
+    design_matrix.col(1) = design_matrix.col(1).cwiseProduct(wt);
+    response = response.cwiseProduct(wt);
+    // coefficients = (design_matrix' design_matrix)^-1 design_matrix' response
     if (intercept_flag) {
         eigenMatrix xt_x;
         eigenVector xt_y, b_coeff;
-        xt_x = x.transpose() * x;
-        xt_y = x.transpose() * y;
+        xt_x = design_matrix.transpose() * design_matrix;
+        xt_y = design_matrix.transpose() * response;
         b_coeff = xt_x.ldlt().solve(xt_y);
         // update h2
         gcov = b_coeff(0) * (double)ttl_mk_num / n_gcov.mean();
         intercept_gcov = b_coeff(1);
     } else {
         double xt_x = 0.0, xt_y = 0.0, b_coeff = 0.0;
-        xt_x = x.col(0).transpose() * x.col(0);
-        xt_y = x.col(0).transpose() * y;
+        xt_x = design_matrix.col(0).transpose() * design_matrix.col(0);
+        xt_y = design_matrix.col(0).transpose() * response;
         b_coeff = xt_y / xt_x;
         // update h2
         gcov = b_coeff * (double)ttl_mk_num / n_gcov.mean();
@@ -1378,11 +1378,11 @@ eigenVector compute_irls_gcov(double& intercept_gcov, double& gcov, eigenMatrix 
 
     // weights
     if (x_flag) {
-        w = update_weights_gcov(intercept1, hsq1, intercept2, hsq2, intercept_gcov, gcov, ttl_mk_num, n_ld_snp, x.col(0), w_ld, n1, n2, n_gcov);
+        weights = update_weights_gcov(intercept1, hsq1, intercept2, hsq2, intercept_gcov, gcov, ttl_mk_num, n_ld_snp, design_matrix.col(0), w_ld, n1, n2, n_gcov);
     } else {
-        w = update_weights_gcov(intercept1, hsq1, intercept2, hsq2, intercept_gcov, gcov, ttl_mk_num, n_ld_snp, ref_ld, w_ld, n1, n2, n_gcov);
+        weights = update_weights_gcov(intercept1, hsq1, intercept2, hsq2, intercept_gcov, gcov, ttl_mk_num, n_ld_snp, ref_ld, w_ld, n1, n2, n_gcov);
     }
-    return w;
+    return weights;
 }
 
 std::vector<double> est_gcov_trait_1_step(eigenVector zscore, eigenVector n_gcov, eigenVector ref_ld, eigenVector w_ld, double intercept1, double hsq1, eigenVector n1, double intercept2, double hsq2, eigenVector n2, int n_ld_snp, int ttl_mk_num) {
@@ -1393,16 +1393,16 @@ std::vector<double> est_gcov_trait_1_step(eigenVector zscore, eigenVector n_gcov
     double intercept_gcov_prior = 0.0;
 
     eigenVector wt_ttl = update_weights_gcov(intercept1, hsq1, intercept2, hsq2, intercept_gcov_prior, gcov_prior, ttl_mk_num, n_ld_snp, ref_ld, w_ld, n1, n2, n_gcov);
-    eigenMatrix x(n_ld_snp, 2);
-    x.col(1).setOnes();
-    x.col(0) = ref_ld.cwiseProduct(n_gcov) / n_gcov.mean();
+    eigenMatrix design_matrix(n_ld_snp, 2);
+    design_matrix.col(1).setOnes();
+    design_matrix.col(0) = ref_ld.cwiseProduct(n_gcov) / n_gcov.mean();
 
     // Estimate intercept and slope by Iteratively reweighted least squares
     double intercept_gcov_posterior = 0.0, gcov_posterior = 0.0;
 
-    wt_ttl = compute_irls_gcov(intercept_gcov_posterior, gcov_posterior, x, zscore, wt_ttl, ref_ld, w_ld, n_gcov, intercept1, hsq1, n1, intercept2, hsq2, n2, ttl_mk_num, n_ld_snp, true, false);
-    wt_ttl = compute_irls_gcov(intercept_gcov_posterior, gcov_posterior, x, zscore, wt_ttl, ref_ld, w_ld, n_gcov, intercept1, hsq1, n1, intercept2, hsq2, n2, ttl_mk_num, n_ld_snp, true, false);
-    wt_ttl = compute_irls_gcov(intercept_gcov_posterior, gcov_posterior, x, zscore, wt_ttl, ref_ld, w_ld, n_gcov, intercept1, hsq1, n1, intercept2, hsq2, n2, ttl_mk_num, n_ld_snp, true, false);
+    wt_ttl = compute_irls_gcov(intercept_gcov_posterior, gcov_posterior, design_matrix, zscore, wt_ttl, ref_ld, w_ld, n_gcov, intercept1, hsq1, n1, intercept2, hsq2, n2, ttl_mk_num, n_ld_snp, true, false);
+    wt_ttl = compute_irls_gcov(intercept_gcov_posterior, gcov_posterior, design_matrix, zscore, wt_ttl, ref_ld, w_ld, n_gcov, intercept1, hsq1, n1, intercept2, hsq2, n2, ttl_mk_num, n_ld_snp, true, false);
+    wt_ttl = compute_irls_gcov(intercept_gcov_posterior, gcov_posterior, design_matrix, zscore, wt_ttl, ref_ld, w_ld, n_gcov, intercept1, hsq1, n1, intercept2, hsq2, n2, ttl_mk_num, n_ld_snp, true, false);
 
     std::vector<double> ldsc_est(2);
     ldsc_est[0] = intercept_gcov_posterior;
@@ -1443,7 +1443,7 @@ void MRAnalysis::reorder_snp_effect(std::vector<int> snp_remain, eigenMatrix& bh
                                     std::vector<std::string> cm_ld_snps, std::map<std::string, int> ldsc_snp_name_map,
                                     eigenVector& ref_ld, eigenVector& w_ld, std::vector<double> ref_ld_vec, std::vector<double> w_ld_vec, int ntrait) {
     // Re-order the variables
-    int i = 0, j = 0, n_cm_ld_snps = cm_ld_snps.size(), indxbuf = 0;
+    int i = 0, j = 0, n_cm_ld_snps = cm_ld_snps.size(), snp_index = 0;
     std::map<std::string, int>::iterator iter;
 
     ref_ld.resize(n_cm_ld_snps);
@@ -1459,15 +1459,15 @@ void MRAnalysis::reorder_snp_effect(std::vector<int> snp_remain, eigenMatrix& bh
     for (i = 0; i < ntrait; i++) snp_flag[i].resize(n_cm_ld_snps);
     for (i = 0; i < n_cm_ld_snps; i++) {
         iter = ldsc_snp_name_map.find(cm_ld_snps[i]);
-        indxbuf = iter->second;
-        ref_ld(i) = ref_ld_vec[indxbuf];
-        w_ld(i) = w_ld_vec[indxbuf];
+        snp_index = iter->second;
+        ref_ld(i) = ref_ld_vec[snp_index];
+        w_ld(i) = w_ld_vec[snp_index];
         for (j = 0; j < ntrait; j++) {
-            snp_flag[j][i] = snp_val_flag[j][snp_remain[indxbuf]];
+            snp_flag[j][i] = snp_val_flag[j][snp_remain[snp_index]];
             if (!snp_flag[j][i]) continue;
             nsnp_cm_trait[j]++;
-            bhat_z(i, j) = snp_b(snp_remain[indxbuf], j) / snp_se(snp_remain[indxbuf], j);
-            bhat_n(i, j) = snp_n(snp_remain[indxbuf], j);
+            bhat_z(i, j) = snp_b(snp_remain[snp_index], j) / snp_se(snp_remain[snp_index], j);
+            bhat_n(i, j) = snp_n(snp_remain[snp_index], j);
         }
     }
 }
@@ -1524,16 +1524,16 @@ eigenMatrix MRAnalysis::ldsc_snp_rg(eigenMatrix ldsc_var_h2, eigenMatrix bhat_z,
         if (n_cm_snps_buf < nsnp_ldsc_thresh)
             LOGGER.w(0, "Only " + std::to_string(n_cm_snps_buf) + " are retained in the bivariate LD score regression analysis for " + trait_name[trait_indx1[i]] + " and " + trait_name[trait_indx2[i]] + ". The estimate may not be accurate.");
         eigenVector gcov_z1z2(n_cm_snps_buf), gcov_n1n2(n_cm_snps_buf), ref_ld_buf(n_cm_snps_buf), w_ld_buf(n_cm_snps_buf), n_buf_i(n_cm_snps_buf), n_buf_j(n_cm_snps_buf);
-        int t = 0;
-        for (k = 0, t = 0; k < n_cm_ld_snps; k++) {
+        int compact_index = 0;
+        for (k = 0, compact_index = 0; k < n_cm_ld_snps; k++) {
             if (!snp_pair_flag[k]) continue;
-            gcov_z1z2(t) = bhat_z(k, trait_indx1[i]) * bhat_z(k, trait_indx2[i]);
-            gcov_n1n2(t) = sqrt(bhat_n(k, trait_indx1[i]) * bhat_n(k, trait_indx2[i]));
-            ref_ld_buf(t) = ref_ld(k);
-            w_ld_buf(t) = w_ld(k);
-            n_buf_i(t) = bhat_n(k, trait_indx1[i]);
-            n_buf_j(t) = bhat_n(k, trait_indx2[i]);
-            t++;
+            gcov_z1z2(compact_index) = bhat_z(k, trait_indx1[i]) * bhat_z(k, trait_indx2[i]);
+            gcov_n1n2(compact_index) = sqrt(bhat_n(k, trait_indx1[i]) * bhat_n(k, trait_indx2[i]));
+            ref_ld_buf(compact_index) = ref_ld(k);
+            w_ld_buf(compact_index) = w_ld(k);
+            n_buf_i(compact_index) = bhat_n(k, trait_indx1[i]);
+            n_buf_j(compact_index) = bhat_n(k, trait_indx2[i]);
+            compact_index++;
         }
         rst_ldsc = est_gcov_trait_1_step(gcov_z1z2, gcov_n1n2, ref_ld_buf, w_ld_buf,
                                          ldsc_var_h2(trait_indx1[i], 0), ldsc_var_h2(trait_indx1[i], 1), n_buf_i,
@@ -1663,7 +1663,7 @@ eigenMatrix mtcojo_cond_multiple_covars(eigenVector bzy, eigenVector bzy_se, eig
 
     bjxy = d_mat.ldlt().solve(r_mat.ldlt().solve(d_mat * bxy));
 
-    double d_buf = 0.0;
+    double weighted_sum = 0.0;
     eigenVector bjxy_buf(ncovar), se_bzx_bzy(ncovar);
     eigenMatrix bzx_se_buf = Eigen::MatrixXd::Zero(ncovar, ncovar), bzx_intercept = Eigen::MatrixXd::Identity(ncovar, ncovar);
     for (i = 0; i < (ncovar - 1); i++) {
@@ -1674,15 +1674,15 @@ eigenMatrix mtcojo_cond_multiple_covars(eigenVector bzy, eigenVector bzy_se, eig
 
     eigenMatrix mtcojo_est(nsnp, 3);
     for (i = 0; i < nsnp; i++) {
-        d_buf = 0.0;
+        weighted_sum = 0.0;
         cov_bzx_bzy = 0.0;
         for (j = 0; j < ncovar; j++) {
-            d_buf += bzx(i, j) * bjxy(j);
+            weighted_sum += bzx(i, j) * bjxy(j);
             bzx_se_buf(j, j) = bzx_se(i, j);
             cov_bzx_bzy += bzx_se(i, j) * bzy_se(i) * bjxy(j) * ldsc_intercept(0, j + 1);
         }
         var_bzx_buf = (bjxy.transpose() * bzx_se_buf * bzx_intercept * bzx_se_buf * bjxy)(0, 0);
-        mtcojo_est(i, 0) = bzy(i) - d_buf;
+        mtcojo_est(i, 0) = bzy(i) - weighted_sum;
         mtcojo_est(i, 1) = sqrt(bzy_se(i) * bzy_se(i) + var_bzx_buf - 2 * cov_bzx_bzy);
         mtcojo_est(i, 2) = Distributions::chiSquareUpperSentinel(mtcojo_est(i, 0) * mtcojo_est(i, 0) / mtcojo_est(i, 1) / mtcojo_est(i, 1), 1);
     }

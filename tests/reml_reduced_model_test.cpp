@@ -148,7 +148,7 @@ struct Oracle {
     double logLikelihood = 0.0;
 };
 
-// Independent restatement of the equal-variance start, V, its inverse and log
+// Independent restatement of the equal-variance start, covarianceMatrix, its inverse and log
 // determinant, P and its determinant, Py, and the restricted log likelihood.
 Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
                    double phenotypicVarianceValue) {
@@ -159,12 +159,12 @@ Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
         Eigen::VectorXd::Constant(componentCount,
                                   phenotypicVarianceValue / componentCount);
 
-    Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < componentCount; i++) {
-        V += oracle.variance[i] * fixture.components[indices[i]];
+        covarianceMatrix += oracle.variance[i] * fixture.components[indices[i]];
     }
-    oracle.inverseV = V.inverse();
-    const double logdetV = V.ldlt().vectorD().array().log().sum();
+    oracle.inverseV = covarianceMatrix.inverse();
+    const double logdetV = covarianceMatrix.ldlt().vectorD().array().log().sum();
     oracle.inverseVX = oracle.inverseV * fixture.covariates;
     const Eigen::MatrixXd XtViX =
         fixture.covariates.transpose() * oracle.inverseVX;
@@ -200,12 +200,12 @@ Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
     Oracle oracle;
     oracle.variance = variance;
 
-    Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < componentCount; i++) {
-        V += oracle.variance[i] * fixture.components[indices[i]];
+        covarianceMatrix += oracle.variance[i] * fixture.components[indices[i]];
     }
-    oracle.inverseV = V.inverse();
-    const double logdetV = V.ldlt().vectorD().array().log().sum();
+    oracle.inverseV = covarianceMatrix.inverse();
+    const double logdetV = covarianceMatrix.ldlt().vectorD().array().log().sum();
     oracle.inverseVX = oracle.inverseV * fixture.covariates;
     const Eigen::MatrixXd XtViX =
         fixture.covariates.transpose() * oracle.inverseVX;

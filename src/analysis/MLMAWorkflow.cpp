@@ -240,7 +240,7 @@ void MLMAWorkflow::run() {
     projection.resize(0, 0);
     components.clear();
 
-    std::vector<float> y = MLMA::associationPhenotype<Scalar>(
+    std::vector<float> associationPhenotypes = MLMA::associationPhenotype<Scalar>(
         phenotype, covariates, fixedEffects, noAdjustCovariates);
 
     if (mu_.empty()) calcu_mu();
@@ -262,7 +262,7 @@ void MLMAWorkflow::run() {
             return MLMA::invertFlatLU(size, matrix, logdet);
         };
         MLMA::CovariateInput<Scalar> associationInput{
-            y.data(), inverseV, covariates, covariateCount, sampleCount, markerCount,
+            associationPhenotypes.data(), inverseV, covariates, covariateCount, sampleCount, markerCount,
             readBlock, inverse};
         MLMA::Result<Scalar> association = MLMA::runWithCovariates<Scalar>(associationInput);
         beta = std::move(association.beta);
@@ -270,7 +270,7 @@ void MLMAWorkflow::run() {
         pval = std::move(association.pval);
     } else {
         MLMA::Input<Scalar> associationInput{
-            y.data(), inverseV, sampleCount, markerCount, readBlock};
+            associationPhenotypes.data(), inverseV, sampleCount, markerCount, readBlock};
         MLMA::Result<Scalar> association = MLMA::run<Scalar>(associationInput);
         beta = std::move(association.beta);
         se = std::move(association.se);
@@ -454,7 +454,7 @@ void MLMAWorkflow::runLoco() {
                                            REMLReport::CaseControl{false, 0.0, -2.0},
                                            REMLReport::CaseControl{false, 0.0, -2.0}, fid_, pid_, keep_, out_};
                                        REMLAnalysis::Result<Scalar> result = REMLAnalysis::run(input);
-                                       std::vector<float> y = MLMA::associationPhenotype<Scalar>(
+                                       std::vector<float> associationPhenotypes = MLMA::associationPhenotype<Scalar>(
                                            phenotype, covariates, fixedEffects, noAdjustCovariates);
                                        priors.clear();
                                        priorVars.resize(result.variance.size());
@@ -481,7 +481,7 @@ void MLMAWorkflow::runLoco() {
                                                return MLMA::invertFlatLU(size, matrix, logdet);
                                            };
                                            MLMA::CovariateInput<Scalar> associationInput{
-                                               y.data(), inverseV, covariates, covariateCount,
+                                               associationPhenotypes.data(), inverseV, covariates, covariateCount,
                                                currentSampleCount, markerCount, readBlock, inverse};
                                            MLMA::Result<Scalar> association =
                                                MLMA::runWithCovariates<Scalar>(associationInput);
@@ -490,7 +490,7 @@ void MLMAWorkflow::runLoco() {
                                            pval = std::move(association.pval);
                                        } else {
                                            MLMA::Input<Scalar> associationInput{
-                                               y.data(), inverseV, currentSampleCount, markerCount, readBlock};
+                                               associationPhenotypes.data(), inverseV, currentSampleCount, markerCount, readBlock};
                                            MLMA::Result<Scalar> association = MLMA::run<Scalar>(associationInput);
                                            beta = std::move(association.beta);
                                            se = std::move(association.se);

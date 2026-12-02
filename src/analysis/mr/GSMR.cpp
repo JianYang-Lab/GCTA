@@ -349,7 +349,7 @@ void collect_gsmr_trait(std::stringstream& ss, std::vector<std::string> pheno_st
 
 void collect_gsmr_result(std::stringstream& ss, std::vector<std::vector<double>> bxy_est, int gsmr_alg_flag, std::vector<std::string> pheno_name, int expo_num_buf, int outcome_num_buf, int gsmr_beta_version, int n_gsmr_rst_item) {
     bool output_forward = false, output_reverse = false;
-    int i = 0, j = 0, k = 0, t = 0;
+    int i = 0, j = 0, k = 0, pairIndex = 0;
 
     switch (gsmr_alg_flag) {
     case 0:
@@ -375,8 +375,8 @@ void collect_gsmr_result(std::stringstream& ss, std::vector<std::vector<double>>
         for (i = 0; i < expo_num_buf; i++) {
             for (j = 0; j < outcome_num_buf; j++, k++) {
                 ss << pheno_name[i] << "\t" << pheno_name[expo_num_buf + j];
-                for (t = 0; t < n_gsmr_rst_item; t++)
-                    ss << '\t' << bxy_est[t][k];
+                for (pairIndex = 0; pairIndex < n_gsmr_rst_item; pairIndex++)
+                    ss << '\t' << bxy_est[pairIndex][k];
                 ss << std::endl;
             }
         }
@@ -385,8 +385,8 @@ void collect_gsmr_result(std::stringstream& ss, std::vector<std::vector<double>>
         for (i = 0; i < outcome_num_buf; i++) {
             for (j = 0; j < expo_num_buf; j++, k++) {
                 ss << pheno_name[expo_num_buf + i] << "\t" << pheno_name[j];
-                for (t = 0; t < n_gsmr_rst_item; t++)
-                    ss << "\t" << bxy_est[t][k];
+                for (pairIndex = 0; pairIndex < n_gsmr_rst_item; pairIndex++)
+                    ss << "\t" << bxy_est[pairIndex][k];
                 ss << std::endl;
             }
         }
@@ -523,17 +523,17 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
 }
 
 std::vector<std::vector<double>> MRAnalysis::forward_gsmr(std::stringstream& ss, std::map<std::string, int>& snp_instru_map, double gwas_thresh, double clump_wind_size, double clump_r2_thresh, double std_heidi_thresh, double global_heidi_thresh, double ld_fdr_thresh, int nsnp_gsmr, std::stringstream& ss_pleio) {
-    int i = 0, j = 0, k = 0, t = 0, m = expo_num_ * outcome_num_, nsnp = meta_remain_snp_.size();
+    int i = 0, j = 0, k = 0, pairIndex = 0, traitPairCount = expo_num_ * outcome_num_, nsnp = meta_remain_snp_.size();
     std::vector<bool> snp_pair_flag(nsnp);
     std::vector<std::vector<double>> bxy_est;
 
     bxy_est.resize(n_gsmr_rst_item_);
-    for (i = 0; i < n_gsmr_rst_item_; i++) bxy_est[i].resize(m);
+    for (i = 0; i < n_gsmr_rst_item_; i++) bxy_est[i].resize(traitPairCount);
 
     // GSMR analysis
     std::vector<double> gsmr_rst(n_gsmr_rst_item_);
-    for (i = 0, t = 0; i < expo_num_; i++) {
-        for (j = 0; j < outcome_num_; j++, t++) {
+    for (i = 0, pairIndex = 0; i < expo_num_; i++) {
+        for (j = 0; j < outcome_num_; j++, pairIndex++) {
             std::string err_msg = "";
             std::string pleio_snps = "";
             std::vector<std::string> snp_instru;
@@ -545,7 +545,7 @@ std::vector<std::vector<double>> MRAnalysis::forward_gsmr(std::stringstream& ss,
                 LOGGER.w(0, err_msg);
             else
                 LOGGER.i(0, "Forward GSMR analysis for exposure #" + std::to_string(i + 1) + " and outcome #" + std::to_string(j + 1) + " completed.");
-            for (k = 0; k < n_gsmr_rst_item_; k++) bxy_est[k][t] = gsmr_rst[k];
+            for (k = 0; k < n_gsmr_rst_item_; k++) bxy_est[k][pairIndex] = gsmr_rst[k];
             // Saving pleiotropic SNPs
             if (pleio_snps.size() > 0) {
                 ss_pleio << gwas_trait_name_[i] << " " << gwas_trait_name_[j + expo_num_] << " " << pleio_snps << std::endl;
@@ -559,17 +559,17 @@ std::vector<std::vector<double>> MRAnalysis::forward_gsmr(std::stringstream& ss,
 }
 
 std::vector<std::vector<double>> MRAnalysis::reverse_gsmr(std::stringstream& ss, std::map<std::string, int>& snp_instru_map, double gwas_thresh, double clump_wind_size, double clump_r2_thresh, double std_heidi_thresh, double global_heidi_thresh, double ld_fdr_thresh, int nsnp_gsmr, std::stringstream& ss_pleio) {
-    int i = 0, j = 0, k = 0, t = 0, m = expo_num_ * outcome_num_, nsnp = meta_remain_snp_.size();
+    int i = 0, j = 0, k = 0, pairIndex = 0, traitPairCount = expo_num_ * outcome_num_, nsnp = meta_remain_snp_.size();
     std::vector<bool> snp_pair_flag(nsnp);
     std::vector<std::vector<double>> bxy_est;
 
     bxy_est.resize(n_gsmr_rst_item_);
-    for (i = 0; i < n_gsmr_rst_item_; i++) bxy_est[i].resize(m);
+    for (i = 0; i < n_gsmr_rst_item_; i++) bxy_est[i].resize(traitPairCount);
 
     // GSMR analysis
     std::vector<double> gsmr_rst(n_gsmr_rst_item_);
-    for (i = 0, t = 0; i < outcome_num_; i++) {
-        for (j = 0; j < expo_num_; j++, t++) {
+    for (i = 0, pairIndex = 0; i < outcome_num_; i++) {
+        for (j = 0; j < expo_num_; j++, pairIndex++) {
             std::string err_msg = "";
             std::string pleio_snps = "";
             std::vector<std::string> snp_instru;
@@ -581,7 +581,7 @@ std::vector<std::vector<double>> MRAnalysis::reverse_gsmr(std::stringstream& ss,
                 LOGGER.w(0, err_msg);
             else
                 LOGGER.i(0, "Reverse GSMR analysis for exposure #" + std::to_string(j + 1) + " and outcome #" + std::to_string(i + 1) + " completed.");
-            for (k = 0; k < n_gsmr_rst_item_; k++) bxy_est[k][t] = gsmr_rst[k];
+            for (k = 0; k < n_gsmr_rst_item_; k++) bxy_est[k][pairIndex] = gsmr_rst[k];
             // Saving pleiotropic SNPs
             if (pleio_snps.size() > 0) {
                 ss_pleio << gwas_trait_name_[i + expo_num_] << " " << gwas_trait_name_[j] << " " << pleio_snps << std::endl;

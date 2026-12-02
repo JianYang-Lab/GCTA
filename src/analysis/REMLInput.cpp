@@ -203,12 +203,12 @@ REMLInput::Weights REMLInput::readWeights(const std::string& filename) {
             LOGGER.e(0, errmsg.str());
         }
 
-        const char* temp_str = fields[0].c_str();
+        const char* text_token = fields[0].c_str();
         char* pEnd;
-        double temp_double = strtod(temp_str, &pEnd);
-        if (std::isfinite(temp_double) && strlen(temp_str) == pEnd - temp_str) {
+        double value_token = strtod(text_token, &pEnd);
+        if (std::isfinite(value_token) && strlen(text_token) == pEnd - text_token) {
             weights.ids.push_back(fid_buf + ":" + pid_buf);
-            weights.values.push_back(temp_double);
+            weights.values.push_back(value_token);
         } else {
             LOGGER.w(0, "ignored line #" + std::to_string(line) + ".");
         }

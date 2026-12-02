@@ -93,9 +93,9 @@ void updateInclude(BimRecords& records, int fileIndex,
 // Removes entries of chrMap whose SNP is absent from idMap.
 void pruneChrMap(std::map<std::string, std::string>& chrMap,
                  const std::map<std::string, int>& idMap) {
-    std::map<std::string, std::string> buffer(chrMap);
-    for (const auto& item : idMap) buffer.erase(item.first);
-    for (const auto& item : buffer) chrMap.erase(item.first);
+    std::map<std::string, std::string> chr_map_copy(chrMap);
+    for (const auto& item : idMap) chr_map_copy.erase(item.first);
+    for (const auto& item : chr_map_copy) chrMap.erase(item.first);
 }
 
 // Splits each "file:row" position from snpNamePerChr, groups the pairs by

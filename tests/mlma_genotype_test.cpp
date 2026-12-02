@@ -76,10 +76,10 @@ bool testHardRecode() {
     snp1[1] = {false, false, true, true};
     snp2[1] = {false, true, false, true};
 
-    std::vector<float> X(9, -123.0f);
+    std::vector<float> genotypes(9, -123.0f);
     std::vector<std::vector<float>> genoDose;
     const std::string log = captureStdout([&]() {
-        MLMAGenotype::recode(X.data(), keep, include, false, genoDose, snp1, snp2, allele1, refA);
+        MLMAGenotype::recode(genotypes.data(), keep, include, false, genoDose, snp1, snp2, allele1, refA);
     });
 
     if (!check(log == "Recoding genotypes (individual major mode) ...\n",
@@ -97,7 +97,7 @@ bool testHardRecode() {
         1.0f,
         1e6f,
     };
-    return equals(X, expected, "MLMA genotype hard recode buffer differs");
+    return equals(genotypes, expected, "MLMA genotype hard recode buffer differs");
 }
 
 bool testHardStandardize() {
@@ -122,9 +122,9 @@ bool testHardStandardize() {
     const double scaleMarker1 = std::sqrt(1.0 / (0.4 * (1.0 - 0.5 * 0.4)));
     const double zeroScale = 0.0;
 
-    std::vector<float> X = recoded;
+    std::vector<float> genotypes = recoded;
     std::vector<double> sd;
-    MLMAGenotype::standardize(X.data(), sd, false, keep, include, mu, false);
+    MLMAGenotype::standardize(genotypes.data(), sd, false, keep, include, mu, false);
     if (!check(sd.size() == 3, "MLMA genotype hard scale count differs")) return false;
     if (!check(sd[0] == zeroScale, "MLMA genotype hard zero scale differs")) return false;
     if (!check(sd[1] == scaleMarker0, "MLMA genotype hard scale 0 differs")) return false;
@@ -141,10 +141,10 @@ bool testHardStandardize() {
         standardValue(1.0f, 0.2, scaleMarker0),
         1e6f,
     };
-    if (!equals(X, expectedMissingKept, "MLMA genotype hard standardized buffer differs")) return false;
+    if (!equals(genotypes, expectedMissingKept, "MLMA genotype hard standardized buffer differs")) return false;
 
-    X = recoded;
-    MLMAGenotype::standardize(X.data(), sd, true, keep, include, mu, false);
+    genotypes = recoded;
+    MLMAGenotype::standardize(genotypes.data(), sd, true, keep, include, mu, false);
     const std::vector<float> expectedMissingZero{
         standardValue(0.0f, 0.0, zeroScale),
         standardValue(0.0f, 0.2, scaleMarker0),
@@ -156,7 +156,7 @@ bool testHardStandardize() {
         standardValue(1.0f, 0.2, scaleMarker0),
         0.0f,
     };
-    return equals(X, expectedMissingZero, "MLMA genotype hard missing-with-mu buffer differs");
+    return equals(genotypes, expectedMissingZero, "MLMA genotype hard missing-with-mu buffer differs");
 }
 
 bool testDosageRecode() {
@@ -173,9 +173,9 @@ bool testDosageRecode() {
     const std::vector<std::vector<bool>> snp1;
     const std::vector<std::vector<bool>> snp2;
 
-    std::vector<float> X(4, -123.0f);
+    std::vector<float> genotypes(4, -123.0f);
     const std::string log = captureStdout([&]() {
-        MLMAGenotype::recode(X.data(), keep, include, true, genoDose, snp1, snp2, allele1, refA);
+        MLMAGenotype::recode(genotypes.data(), keep, include, true, genoDose, snp1, snp2, allele1, refA);
     });
 
     if (!check(log == "Recoding genotypes (individual major mode) ...\n",
@@ -183,7 +183,7 @@ bool testDosageRecode() {
 
     // Marker 1 is flipped, marker 0 keeps the reference; the missing dosage stays a 1e6 sentinel.
     const std::vector<float> expected{1e6f, 0.25f, -0.75f, 1.5f};
-    if (!equals(X, expected, "MLMA genotype dosage recode buffer differs")) return false;
+    if (!equals(genotypes, expected, "MLMA genotype dosage recode buffer differs")) return false;
 
     if (!check(genoDose[0].empty() && genoDose[1].empty(),
                "MLMA genotype dosage clear did not target output rows 0 and 1")) return false;
@@ -203,9 +203,9 @@ bool testDosageStandardize() {
     const double variance0 = (1e6 - 0.5) * (1e6 - 0.5) + (-0.75 - 0.5) * (-0.75 - 0.5);
     const double variance1 = (0.25 - 0.25) * (0.25 - 0.25) + (1.5 - 0.25) * (1.5 - 0.25);
 
-    std::vector<float> X = recoded;
+    std::vector<float> genotypes = recoded;
     std::vector<double> sd;
-    MLMAGenotype::standardize(X.data(), sd, false, keep, include, mu, true);
+    MLMAGenotype::standardize(genotypes.data(), sd, false, keep, include, mu, true);
     if (!check(sd.size() == 2, "MLMA genotype dosage scale count differs")) return false;
     if (!check(sd[0] == std::sqrt(1.0 / variance0), "MLMA genotype dosage scale 0 differs")) return false;
     if (!check(sd[0] == std::sqrt(1.0 / 999999000001.8125),
@@ -219,17 +219,17 @@ bool testDosageStandardize() {
         standardValue(-0.75f, 0.5, sd[0]),
         standardValue(1.5f, 0.25, sd[1]),
     };
-    if (!equals(X, expectedMissingKept, "MLMA genotype dosage standardized buffer differs")) return false;
+    if (!equals(genotypes, expectedMissingKept, "MLMA genotype dosage standardized buffer differs")) return false;
 
-    X = recoded;
-    MLMAGenotype::standardize(X.data(), sd, true, keep, include, mu, true);
+    genotypes = recoded;
+    MLMAGenotype::standardize(genotypes.data(), sd, true, keep, include, mu, true);
     const std::vector<float> expectedMissingZero{
         0.0f,
         standardValue(0.25f, 0.25, sd[1]),
         standardValue(-0.75f, 0.5, sd[0]),
         standardValue(1.5f, 0.25, sd[1]),
     };
-    return equals(X, expectedMissingZero, "MLMA genotype dosage missing-with-mu buffer differs");
+    return equals(genotypes, expectedMissingZero, "MLMA genotype dosage missing-with-mu buffer differs");
 }
 
 } // namespace

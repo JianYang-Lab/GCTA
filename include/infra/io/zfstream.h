@@ -117,7 +117,7 @@ class gzfilebuf : public std::streambuf {
 
     /**
      *  @brief  Write put area to gzipped file.
-     *  @param  c  Extra character to add to buffer contents.
+     *  @param  extra_char  Extra character to add to buffer contents.
      *  @return  Non-EOF on success, EOF on error.
      *
      *  This actually writes characters in stream buffer to
@@ -125,19 +125,19 @@ class gzfilebuf : public std::streambuf {
      *  character at a time.
      */
     virtual int_type
-    overflow(int_type c = traits_type::eof());
+    overflow(int_type extra_char = traits_type::eof());
 
     /**
      *  @brief  Installs external stream buffer.
-     *  @param  p  Pointer to char buffer.
-     *  @param  n  Size of external buffer.
+     *  @param  external_buffer  Pointer to char buffer.
+     *  @param  external_buffer_size  Size of external buffer.
      *  @return  @c this on success, NULL on failure.
      *
      *  Call setbuf(0,0) to enable unbuffered output.
      */
     virtual std::streambuf*
-    setbuf(char_type* p,
-           std::streamsize n);
+    setbuf(char_type* external_buffer,
+           std::streamsize external_buffer_size);
 
     /**
      *  @brief  Flush stream buffer to file.
@@ -422,7 +422,7 @@ class gzomanip2 {
                const gzomanip2<Ta, Tb>&);
 
     // Constructor
-    gzomanip2(gzofstream& (*f)(gzofstream&, T1, T2),
+    gzomanip2(gzofstream& (*manipulator)(gzofstream&, T1, T2),
               T1 v1,
               T2 v2);
 
@@ -439,28 +439,28 @@ class gzomanip2 {
 
 // Manipulator function thunks through to stream buffer
 inline gzofstream&
-setcompression(gzofstream& gzs, int l, int s = Z_DEFAULT_STRATEGY) {
-    (gzs.rdbuf())->setcompression(l, s);
+setcompression(gzofstream& gzs, int level, int strategy = Z_DEFAULT_STRATEGY) {
+    (gzs.rdbuf())->setcompression(level, strategy);
     return gzs;
 }
 
 // Manipulator constructor stores arguments
 template <typename T1, typename T2>
-inline gzomanip2<T1, T2>::gzomanip2(gzofstream& (*f)(gzofstream&, T1, T2),
+inline gzomanip2<T1, T2>::gzomanip2(gzofstream& (*manipulator)(gzofstream&, T1, T2),
                                     T1 v1,
                                     T2 v2)
-    : func(f), val1(v1), val2(v2) {
+    : func(manipulator), val1(v1), val2(v2) {
 }
 
 // Insertor applies underlying manipulator function to stream
 template <typename T1, typename T2>
 inline gzofstream&
-operator<<(gzofstream& s, const gzomanip2<T1, T2>& m) {
-    return (*m.func)(s, m.val1, m.val2);
+operator<<(gzofstream& stream, const gzomanip2<T1, T2>& manipulator) {
+    return (*manipulator.func)(stream, manipulator.val1, manipulator.val2);
 }
 
 // Insert this onto stream to simplify setting of compression level
 inline gzomanip2<int, int>
-setcompression(int l, int s = Z_DEFAULT_STRATEGY) {
-    return gzomanip2<int, int>(&setcompression, l, s);
+setcompression(int level, int strategy = Z_DEFAULT_STRATEGY) {
+    return gzomanip2<int, int>(&setcompression, level, strategy);
 }

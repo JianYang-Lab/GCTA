@@ -26,21 +26,21 @@ int main() {
     const Eigen::VectorXd geno = (Eigen::VectorXd(4) << 0.0, 1.0, 0.0, -1.0).finished();
     const std::vector<uint32_t> sparse{0, 1};
     const std::vector<uint32_t> dense{0, 1, 2, 3};
-    constexpr double q = 0.5;
+    constexpr double observedStatistic = 0.5;
     constexpr double qinv = -0.5;
 
     SPARes fast_result{0.0, 1.0, 0.0, false};
-    SPA fast(mu, q, qinv, geno, sparse);
+    SPA fast(mu, observedStatistic, qinv, geno, sparse);
     fast.saddleProb(&fast_result);
     SPARes dense_result{0.0, 1.0, 0.0, false};
-    SPA full(mu, q, qinv, geno, dense);
+    SPA full(mu, observedStatistic, qinv, geno, dense);
     full.saddleProb(&dense_result);
     if (!check(fast_result.bConverge && dense_result.bConverge, "SPA did not converge") ||
         !check(close(fast_result.p_adj, dense_result.p_adj), "fast and dense SPA results differ")) return 1;
 
     const Eigen::VectorXd other_mu = Eigen::VectorXd::Constant(4, 0.25);
     SPARes other_result{0.0, 1.0, 0.0, false};
-    SPA other(other_mu, q, qinv, geno, dense);
+    SPA other(other_mu, observedStatistic, qinv, geno, dense);
     other.saddleProb(&other_result);
     SPARes repeated{0.0, 1.0, 0.0, false};
     full.saddleProb(&repeated);

@@ -93,11 +93,11 @@ void fisherScoringImpl(const REMLUpdates::Matrix<Scalar>& projection,
     const int componentCount = static_cast<int>(componentIndices.size());
     Py = projection * phenotype;
 
-    REMLUpdates::Vector<Scalar> R(componentCount);
+    REMLUpdates::Vector<Scalar> scoreVector(componentCount);
     for (int i = 0; i < componentCount; i++) {
-        R(i) = (Py.transpose() * components[componentIndices[i]] * Py)(0, 0);
+        scoreVector(i) = (Py.transpose() * components[componentIndices[i]] * Py)(0, 0);
     }
-    updated = inverseInformation * R;
+    updated = inverseInformation * scoreVector;
 }
 
 } // namespace

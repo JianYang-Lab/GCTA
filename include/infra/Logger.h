@@ -65,17 +65,17 @@ class Logger {
     Logger& operator<<(std::ios_base& (*pf)(std::ios_base&));
 
     template <typename T>
-    Logger& operator<<(const T& t) {
-        std::cout << t;
+    Logger& operator<<(const T& value) {
+        std::cout << value;
         if (m_stat != PROGRESS) {
-            m_logFile << t;
+            m_logFile << value;
         }
         return *m_pThis;
     };
 
-    int precision(int p);
+    int precision(int digits);
     int precision();
-    std::string setprecision(int p);
+    std::string setprecision(int digits);
 
     void open(std::string ofile);
     void close();

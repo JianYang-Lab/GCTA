@@ -93,9 +93,9 @@ inline std::string last_legacy_string(const std::string& str, const char separat
 }
 
 inline std::string legacy_sub_string(const std::string& rst, int pos) {
-    std::vector<std::string> vs_buf;
-    split_legacy_string(rst, vs_buf);
-    return vs_buf[pos];
+    std::vector<std::string> split_parts;
+    split_legacy_string(rst, split_parts);
+    return split_parts[pos];
 }
 
 // Inline so libraries that do not link utils can still map legacy id lists.
@@ -127,27 +127,27 @@ inline void lowercase_legacy(std::string& str) {
 }
 
 template <typename T>
-bool hasVectorDuplicate(const std::vector<T>& v) {
-    std::vector<T> t = v;
-    std::sort(t.begin(), t.end());
-    auto last = std::unique(t.begin(), t.end());
-    return last != t.end();
+bool hasVectorDuplicate(const std::vector<T>& values) {
+    std::vector<T> sorted_values = values;
+    std::sort(sorted_values.begin(), sorted_values.end());
+    auto last = std::unique(sorted_values.begin(), sorted_values.end());
+    return last != sorted_values.end();
 }
 
 template <typename T>
-void removeDuplicateSort(std::vector<T>& t) {
-    std::sort(t.begin(), t.end());
-    t.erase(std::unique(t.begin(), t.end()), t.end());
+void removeDuplicateSort(std::vector<T>& values) {
+    std::sort(values.begin(), values.end());
+    values.erase(std::unique(values.begin(), values.end()), values.end());
 }
 
 template <typename T>
-std::vector<size_t> sort_indexes(const std::vector<T>& v) {
-    std::vector<size_t> index(v.size());
+std::vector<size_t> sort_indexes(const std::vector<T>& values) {
+    std::vector<size_t> index(values.size());
     std::iota(index.begin(), index.end(), 0);
 
     std::sort(index.begin(), index.end(),
-              [&v](size_t item1, size_t item2) {
-                  return v[item1] < v[item2];
+              [&values](size_t item1, size_t item2) {
+                  return values[item1] < values[item2];
               });
 
     return index;
@@ -225,7 +225,7 @@ void vector_commonIndex_sorted1(const std::vector<T>& v1, const std::vector<T>& 
 /* Permute vector elements to all the combinations
  * @param elements: vector of each possible values
  * @param combines: out: combinations of these vectors;
- * @param temp and col:  only for internal use, don't change these values;
+ * @param partial_combination and col:  only for internal use, don't change these values;
  * @example
  *   #include <vector>
      vector<vector<int>> elements = {
@@ -239,24 +239,24 @@ void vector_commonIndex_sorted1(const std::vector<T>& v1, const std::vector<T>& 
  * @Bug report: zhili<zhilizheng@outlook.com>
  */
 template <typename T>
-void permute_vector(const std::vector<std::vector<T>>& elements, std::vector<std::vector<T>>& combines, std::vector<T> temp = {}, size_t col = 0) {
+void permute_vector(const std::vector<std::vector<T>>& elements, std::vector<std::vector<T>>& combines, std::vector<T> partial_combination = {}, size_t col = 0) {
     size_t e_size = elements.size();
-    temp.resize(e_size);
+    partial_combination.resize(e_size);
     if (col < e_size) {
         for (size_t i = 0; i < elements[col].size(); i++) {
-            temp[col] = elements[col][i];
-            permute_vector(elements, combines, temp, col + 1);
+            partial_combination[col] = elements[col][i];
+            permute_vector(elements, combines, partial_combination, col + 1);
         }
     } else {
-        combines.emplace_back(temp);
+        combines.emplace_back(partial_combination);
     }
 }
 
 template <typename T>
-std::string to_string_precision(const T value, const int n = 0) {
+std::string to_string_precision(const T value, const int digits = 0) {
     std::ostringstream out;
-    if (n > 0) {
-        out.precision(n);
+    if (digits > 0) {
+        out.precision(digits);
     }
     out << std::fixed << value;
     return out.str();

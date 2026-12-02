@@ -45,11 +45,11 @@ void PopulationWorkflow::runFst() {
     std::vector<std::string> subpopu, subpopu_name;
     read_subpopu(options_.subpopulationFile, subpopu, subpopu_name);
 
-    eigenMatrix S = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
+    eigenMatrix subpopu_matrix = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
         subpopu, "too many subpopulations specified in the file [" + options_.subpopulationFile + "].",
         "at least two sub-populations are required.");
     if (mu_.empty()) calcu_mu();
     Population::FstInput input{include_, keep_, snp_1_, snp_2_, allele1_, ref_A_, mu_,
-                               chr_, snp_name_, bp_, S, subpopu_name};
+                               chr_, snp_name_, bp_, subpopu_matrix, subpopu_name};
     Population::writeFst(input, out_);
 }

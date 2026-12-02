@@ -168,19 +168,19 @@ void Population::writeIbc(bool allEstimators, const IbcInput& input,
     LOGGER << "Calculating the inbreeding coefficients ..." << std::endl;
     const int markerCount = input.include.size();
     const int sampleCount = input.keep.size();
-    std::vector<double> h(markerCount), hInverse(markerCount), weight(markerCount);
-    std::vector<double> p(markerCount), pOverQ(markerCount), qOverP(markerCount);
+    std::vector<double> heterozygosity(markerCount), hInverse(markerCount), weight(markerCount);
+    std::vector<double> alleleFreq(markerCount), pOverQ(markerCount), qOverP(markerCount);
     #pragma omp parallel for
     for (int j = 0; j < markerCount; j++) {
         const int marker = input.include[j];
-        p[j] = 0.5 * input.mu[marker];
-        h[j] = 2.0 * p[j] * (1.0 - p[j]);
-        pOverQ[j] = p[j] / (1.0 - p[j]);
+        alleleFreq[j] = 0.5 * input.mu[marker];
+        heterozygosity[j] = 2.0 * alleleFreq[j] * (1.0 - alleleFreq[j]);
+        pOverQ[j] = alleleFreq[j] / (1.0 - alleleFreq[j]);
         if (std::fabs(pOverQ[j]) < 1.0e-50) qOverP[j] = 0.0;
         else qOverP[j] = 1.0 / pOverQ[j];
-        weight[j] = h[j] / (1.0 - h[j]);
-        if (std::fabs(h[j]) < 1.0e-50) hInverse[j] = 0.0;
-        else hInverse[j] = 1.0 / h[j];
+        weight[j] = heterozygosity[j] / (1.0 - heterozygosity[j]);
+        if (std::fabs(heterozygosity[j]) < 1.0e-50) hInverse[j] = 0.0;
+        else hInverse[j] = 1.0 / heterozygosity[j];
     }
 
     std::vector<double> f1(sampleCount), f2(sampleCount), f3(sampleCount), noMiss(sampleCount);
@@ -206,29 +206,29 @@ void Population::writeIbc(bool allEstimators, const IbcInput& input,
             if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
                 double value = input.snp1[marker][sample] + input.snp2[marker][sample];
                 if (input.secondAlleles[marker] == input.referenceAlleles[marker]) value = 2.0 - value;
-                double buffer = (value - input.mu[marker]) * (value - input.mu[marker]);
-                if (allEstimators) f4[i] += buffer;
-                buffer *= hInverse[k];
-                f1[i] += buffer;
-                if (allEstimators) f1Weighted[i] += buffer * weight[k];
-                buffer = h[k] - value * (2.0 - value);
-                if (allEstimators) f6[i] += buffer;
-                buffer *= hInverse[k];
-                f2[i] += buffer;
-                if (allEstimators) f2Weighted[i] += buffer * weight[k];
-                buffer = value * (value - 1.0 - input.mu[marker]) + input.mu[marker] * p[k];
-                f3[i] += buffer * hInverse[k];
+                double term = (value - input.mu[marker]) * (value - input.mu[marker]);
+                if (allEstimators) f4[i] += term;
+                term *= hInverse[k];
+                f1[i] += term;
+                if (allEstimators) f1Weighted[i] += term * weight[k];
+                term = heterozygosity[k] - value * (2.0 - value);
+                if (allEstimators) f6[i] += term;
+                term *= hInverse[k];
+                f2[i] += term;
+                if (allEstimators) f2Weighted[i] += term * weight[k];
+                term = value * (value - 1.0 - input.mu[marker]) + input.mu[marker] * alleleFreq[k];
+                f3[i] += term * hInverse[k];
                 if (allEstimators) {
-                    f5[i] += buffer;
+                    f5[i] += term;
                     sumWeight += weight[k];
-                    sumH += h[k];
+                    sumH += heterozygosity[k];
                     if (value < 0.1) f7[i] += pOverQ[k];
                     else if (value > 1.9) f7[i] += qOverP[k];
                     if (value < 0.1) {
-                        if (p[k] > 0.5) rareHom[i] += 1.0;
+                        if (alleleFreq[k] > 0.5) rareHom[i] += 1.0;
                         else commonHom[i] += 1.0;
                     } else if (value > 1.9) {
-                        if (p[k] < 0.5) rareHom[i] += 1.0;
+                        if (alleleFreq[k] < 0.5) rareHom[i] += 1.0;
                         else commonHom[i] += 1.0;
                     }
                 }
@@ -276,23 +276,23 @@ void Population::writeIbc(bool allEstimators, const IbcInput& input,
 }
 
 template <typename Scalar>
-void Population::standardizeSubpopulations(Eigen::MatrixXf& X, Vector<Scalar>& sdSNP,
+void Population::standardizeSubpopulations(Eigen::MatrixXf& genotypes, Vector<Scalar>& sdSNP,
                                            const Matrix<Scalar>& design,
                                            const std::vector<int>& include,
                                            const std::vector<double>& mu, bool dosage,
                                            bool divideByStd, bool missWithMu) {
-    unsigned long i = 0, j = 0, n = X.rows(), m = include.size();
-    sdSNP.resize(m);
+    unsigned long i = 0, j = 0, numSamples = genotypes.rows(), numMarkers = include.size();
+    sdSNP.resize(numMarkers);
     if (dosage) {
-        for (j = 0; j < m; j++) {
-            sdSNP[j] = (X.col(j) - Eigen::VectorXf::Constant(n, mu[include[j]])).squaredNorm() /
-                       (n - 1.0);
+        for (j = 0; j < numMarkers; j++) {
+            sdSNP[j] = (genotypes.col(j) - Eigen::VectorXf::Constant(numSamples, mu[include[j]])).squaredNorm() /
+                       (numSamples - 1.0);
         }
     } else {
-        for (j = 0; j < m; j++) sdSNP[j] = mu[include[j]] * (1.0 - 0.5 * mu[include[j]]);
+        for (j = 0; j < numMarkers; j++) sdSNP[j] = mu[include[j]] * (1.0 - 0.5 * mu[include[j]]);
     }
     if (divideByStd) {
-        for (j = 0; j < m; j++) {
+        for (j = 0; j < numMarkers; j++) {
             if (std::fabs(sdSNP[j]) < 1.0e-50) sdSNP[j] = 0.0;
             else sdSNP[j] = std::sqrt(1.0 / sdSNP[j]);
         }
@@ -302,26 +302,26 @@ void Population::standardizeSubpopulations(Eigen::MatrixXf& X, Vector<Scalar>& s
     int popu = 0;
     std::vector<Vector<Scalar>> sdSNPSub(populationCount), muSNPSub(populationCount);
     for (popu = 0; popu < populationCount; popu++) {
-        (muSNPSub[popu]).resize(m);
-        (sdSNPSub[popu]).resize(m);
+        (muSNPSub[popu]).resize(numMarkers);
+        (sdSNPSub[popu]).resize(numMarkers);
         #pragma omp parallel for private(i)
-        for (j = 0; j < m; j++) {
+        for (j = 0; j < numMarkers; j++) {
             double mSub = 0.0;
             (muSNPSub[popu])(j) = 0.0;
-            for (i = 0; i < n; i++) {
-                if (X(i, j) < 1e5 && design(i, popu) > 0.0) {
+            for (i = 0; i < numSamples; i++) {
+                if (genotypes(i, j) < 1e5 && design(i, popu) > 0.0) {
                     mSub += 1.0;
-                    (muSNPSub[popu])(j) += X(i, j);
+                    (muSNPSub[popu])(j) += genotypes(i, j);
                 }
             }
             (muSNPSub[popu])(j) /= mSub;
             if (divideByStd) {
                 if (dosage) {
                     (sdSNPSub[popu])(j) = 0.0;
-                    for (i = 0; i < n; i++) {
-                        if (X(i, j) < 1e5 && design(i, popu) > 0.0) {
-                            (sdSNPSub[popu])(j) += (X(i, j) - (muSNPSub[popu])(j)) *
-                                                   (X(i, j) - (muSNPSub[popu])(j));
+                    for (i = 0; i < numSamples; i++) {
+                        if (genotypes(i, j) < 1e5 && design(i, popu) > 0.0) {
+                            (sdSNPSub[popu])(j) += (genotypes(i, j) - (muSNPSub[popu])(j)) *
+                                                   (genotypes(i, j) - (muSNPSub[popu])(j));
                         }
                     }
                     (sdSNPSub[popu])(j) /= (mSub - 1.0);
@@ -337,30 +337,30 @@ void Population::standardizeSubpopulations(Eigen::MatrixXf& X, Vector<Scalar>& s
 
     for (popu = 0; popu < populationCount; popu++) {
         #pragma omp parallel for private(j)
-        for (i = 0; i < n; i++) {
+        for (i = 0; i < numSamples; i++) {
             if (design(i, popu) > 0.0) {
-                for (j = 0; j < m; j++) {
-                    if (X(i, j) < 1e5) {
-                        X(i, j) -= (muSNPSub[popu])(j);
-                        if (divideByStd) X(i, j) *= (sdSNPSub[popu])(j);
-                    } else if (missWithMu) X(i, j) = 0.0;
+                for (j = 0; j < numMarkers; j++) {
+                    if (genotypes(i, j) < 1e5) {
+                        genotypes(i, j) -= (muSNPSub[popu])(j);
+                        if (divideByStd) genotypes(i, j) *= (sdSNPSub[popu])(j);
+                    } else if (missWithMu) genotypes(i, j) = 0.0;
                 }
             }
         }
     }
 }
 
-void Population::scaleChromosomeX(Eigen::MatrixXf& X, const std::vector<int>& sex,
+void Population::scaleChromosomeX(Eigen::MatrixXf& genotypes, const std::vector<int>& sex,
                                   const std::vector<int>& keep, bool missWithMu) {
-    unsigned long i = 0, j = 0, n = keep.size(), m = X.cols();
+    unsigned long i = 0, j = 0, numSamples = keep.size(), numMarkers = genotypes.cols();
     double fBuf = std::sqrt(0.5);
 
     #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < numSamples; i++) {
         if (sex[keep[i]] == 1) {
-            for (j = 0; j < m; j++) {
-                if (X(i, j) < 1e5) X(i, j) *= fBuf;
-                else if (missWithMu) X(i, j) = 0.0;
+            for (j = 0; j < numMarkers; j++) {
+                if (genotypes(i, j) < 1e5) genotypes(i, j) *= fBuf;
+                else if (missWithMu) genotypes(i, j) = 0.0;
             }
         }
     }
@@ -432,17 +432,17 @@ void Population::writeFst(const FstInput& input, const std::string& outputPrefix
             output << pSub[j] << "\t";
         }
         const double pBar = pSub.dot(nSub) / nBarTotal;
-        const Eigen::VectorXd tmp = pSub.array() - pBar;
-        const double sSq = (tmp.array() * tmp.array() * nSub.array()).sum() /
+        const Eigen::VectorXd centered_freq = pSub.array() - pBar;
+        const double sSq = (centered_freq.array() * centered_freq.array() * nSub.array()).sum() /
                            ((populationCount - 1.0) * nBar);
         const Eigen::VectorXd hSub = 2 * pSub.array() * (1.0 - pSub.array());
         const double hBar = hSub.dot(nSub) / nBarTotal;
         const double dBuf = pBar * (1.0 - pBar) - (populationCount - 1.0) * sSq / populationCount;
-        const double a = (nBar / nC) * (sSq - (1.0 / (nBar - 1.0)) * (dBuf - 0.25 * hBar));
-        const double b = (nBar / (nBar - 1.0)) *
-                         (dBuf - (2 * nBar - 1.0) * hBar / (4 * nBar));
-        const double c = 0.5 * hBar;
-        output << a / (a + b + c) << std::endl;
+        const double componentA = (nBar / nC) * (sSq - (1.0 / (nBar - 1.0)) * (dBuf - 0.25 * hBar));
+        const double componentB = (nBar / (nBar - 1.0)) *
+                                  (dBuf - (2 * nBar - 1.0) * hBar / (4 * nBar));
+        const double componentC = 0.5 * hBar;
+        output << componentA / (componentA + componentB + componentC) << std::endl;
     }
     output.close();
 }

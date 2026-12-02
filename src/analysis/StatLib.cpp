@@ -31,44 +31,44 @@ boost::math::chi_squared dist1(1);
 boost::math::chi_squared dist2(2);
 boost::math::normal_distribution<> norm_dist(0.0, 1.0);
 
-double pchisqd1(double x) {
-    if (x > 0 && std::isfinite(x)) {
-        return boost::math::cdf(boost::math::complement(dist1, x));
+double pchisqd1(double value) {
+    if (value > 0 && std::isfinite(value)) {
+        return boost::math::cdf(boost::math::complement(dist1, value));
     } else {
         return std::numeric_limits<double>::quiet_NaN();
     }
 }
 
-double pchisqd2(double x) {
-    if (x > 0 && std::isfinite(x)) {
-        return boost::math::cdf(boost::math::complement(dist2, x));
+double pchisqd2(double value) {
+    if (value > 0 && std::isfinite(value)) {
+        return boost::math::cdf(boost::math::complement(dist2, value));
     } else {
         return std::numeric_limits<double>::quiet_NaN();
     }
 }
 
 namespace {
-double pchisq_upper(double x, double df) {
-    if (x >= 0 && std::isfinite(x)) {
+double pchisq_upper(double value, double df) {
+    if (value >= 0 && std::isfinite(value)) {
         boost::math::chi_squared distribution(df);
-        return boost::math::cdf(boost::math::complement(distribution, x));
+        return boost::math::cdf(boost::math::complement(distribution, value));
     }
     return std::numeric_limits<double>::quiet_NaN();
 }
 } // namespace
 
-double pchisq(double x, int df) {
-    return pchisq_upper(x, df);
+double pchisq(double value, int df) {
+    return pchisq_upper(value, df);
 }
 
-double pchisq(double x, double df) {
-    return pchisq_upper(x, df);
+double pchisq(double value, double df) {
+    return pchisq_upper(value, df);
 }
 
-double qchisqd1(double x) {
-    if (x > 0 && x <= 1) {
-        return boost::math::quantile(boost::math::complement(dist1, x));
-    } else if (x == 0) {
+double qchisqd1(double value) {
+    if (value > 0 && value <= 1) {
+        return boost::math::quantile(boost::math::complement(dist1, value));
+    } else if (value == 0) {
         return std::numeric_limits<double>::infinity();
     } else {
         return std::numeric_limits<double>::quiet_NaN();
@@ -86,38 +86,38 @@ Eigen::VectorXd weightBetaMAF(const Eigen::VectorXd& MAF, double weight_alpha, d
     return weights;
 }
 
-double pnorm(double x, bool bLowerTail) {
-    if (!std::isfinite(x)) {
+double pnorm(double value, bool bLowerTail) {
+    if (!std::isfinite(value)) {
         return std::numeric_limits<double>::quiet_NaN();
     }
     if (bLowerTail) {
-        return boost::math::cdf(norm_dist, x);
+        return boost::math::cdf(norm_dist, value);
     } else {
-        return boost::math::cdf(boost::math::complement(norm_dist, x));
+        return boost::math::cdf(boost::math::complement(norm_dist, value));
     }
 }
 
-// n rank size,  Z shall be n * n double memory.
+// dimension rank size,  contrast_matrix shall be dimension * dimension double memory.
 //  return true, success; false, unsuccess
-bool rankContrast(int n, double* Z) {
-    double mean = 1.0 - (1.0 + n) / 2.0;
+bool rankContrast(int dimension, double* contrast_matrix) {
+    double mean = 1.0 - (1.0 + dimension) / 2.0;
 
     // outer op
-    double* X = new double[n * n];
-    for (int i = 0; i < n; i++) {
-        int base_index = i * n;
-        for (int j = 0; j < n; j++) {
-            X[base_index + j] = pow(j + mean, i);
+    double* qr_matrix = new double[dimension * dimension];
+    for (int i = 0; i < dimension; i++) {
+        int base_index = i * dimension;
+        for (int j = 0; j < dimension; j++) {
+            qr_matrix[base_index + j] = pow(j + mean, i);
         }
     }
 
-    double* tau = new double[n];
-    double* work = new double[n];
+    double* tau = new double[dimension];
+    double* work = new double[dimension];
     int info = 0;
-    int lda = n;
-    int lwork = n;
+    int lda = dimension;
+    int lwork = dimension;
 #if GCTA_CPU_x86
-    dgeqrf(&n, &n, X, &lda, tau, work, &lwork, &info);
+    dgeqrf(&dimension, &dimension, qr_matrix, &lda, tau, work, &lwork, &info);
 #else
     dgeqrf_(&n, &n, X, &lda, tau, work, &lwork, &info);
 #endif
@@ -125,23 +125,23 @@ bool rankContrast(int n, double* Z) {
         return false;
     }
 
-    double* c = Z;
-    for (int i = 0; i < n; i++) {
-        int base_index = i * n;
-        for (int j = 0; j < n; j++) {
+    double* contrast_out = contrast_matrix;
+    for (int i = 0; i < dimension; i++) {
+        int base_index = i * dimension;
+        for (int j = 0; j < dimension; j++) {
             int index = base_index + j;
             if (i != j) {
-                c[index] = 0.0;
+                contrast_out[index] = 0.0;
             } else {
-                c[index] = X[index];
+                contrast_out[index] = qr_matrix[index];
             }
         }
     }
 
     char side = 'L';
-    char t = 'N';
+    char transpose_flag = 'N';
 #if GCTA_CPU_x86
-    dormqr(&side, &t, &n, &n, &n, X, &lda, tau, c,
+    dormqr(&side, &transpose_flag, &dimension, &dimension, &dimension, qr_matrix, &lda, tau, contrast_out,
            &lda, work, &lwork, &info);
 #else
     dormqr_(&side, &t, &n, &n, &n, X, &lda, tau, c,
@@ -151,15 +151,15 @@ bool rankContrast(int n, double* Z) {
         return false;
     }
 
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < dimension; i++) {
         double rdiv = 0;
-        int base_index = i * n;
-        for (int j = 0; j < n; j++) {
-            rdiv += c[base_index + j] * c[base_index + j];
+        int base_index = i * dimension;
+        for (int j = 0; j < dimension; j++) {
+            rdiv += contrast_out[base_index + j] * contrast_out[base_index + j];
         }
         rdiv = 1.0 / sqrt(rdiv);
-        for (int j = 0; j < n; j++) {
-            c[base_index + j] = c[base_index + j] * rdiv;
+        for (int j = 0; j < dimension; j++) {
+            contrast_out[base_index + j] = contrast_out[base_index + j] * rdiv;
         }
     }
 

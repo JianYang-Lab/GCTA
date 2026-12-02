@@ -63,12 +63,12 @@ std::vector<double> PCALoading::readEigenvalues(
     const std::string& eigenvecFile) {
     LOGGER << "\nReading eigenvalues from [" + eigenvalFile + "]." << std::endl;
     std::vector<double> values;
-    double d_buf = 0.0;
+    double eigenvalue = 0.0;
     int eigenval_num = 0;
     while (input && eigenval_num < expectedCount) {
-        input >> d_buf;
-        if (d_buf > 1e10 || d_buf < 1e-10) LOGGER.e(0, "invalid eigenvalue in the file [" + eigenvalFile + "].");
-        values.push_back(d_buf);
+        input >> eigenvalue;
+        if (eigenvalue > 1e10 || eigenvalue < 1e-10) LOGGER.e(0, "invalid eigenvalue in the file [" + eigenvalFile + "].");
+        values.push_back(eigenvalue);
         eigenval_num++;
     }
     if (expectedCount != eigenval_num) LOGGER.e(0, "inconsistent numbers of eigenvalues and eigenvectors in the files [" + eigenvalFile + "] and [" + eigenvecFile + "]");

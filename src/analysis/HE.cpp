@@ -41,15 +41,15 @@ double HE::regress(std::vector<double>& Zij, std::vector<double>& Aij, bool& isS
     double delta = RZVec.array().square().sum() / (RZVec.size() - 2);
     double se = std::sqrt(delta / A2v);
 
-    double z = hsq / se;
+    double z_score = hsq / se;
 
-    double p = StatLib::pchisqd1(z * z);
+    double p_value = StatLib::pchisqd1(z_score * z_score);
 
-    pvalue = p + 0.0;
+    pvalue = p_value + 0.0;
 
-    LOGGER.i(2, "Vg = " + std::to_string(hsq) + ", se = " + std::to_string(se) + ", P = " + std::to_string(p));
+    LOGGER.i(2, "Vg = " + std::to_string(hsq) + ", se = " + std::to_string(se) + ", P = " + std::to_string(p_value));
 
-    if (p > 0.05) {
+    if (p_value > 0.05) {
         isSig = false;
     } else {
         isSig = true;
@@ -80,17 +80,17 @@ double HE::regress(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eig
     uint64_t size = fam.cols() * fam.rows();
     XtX(0, 0) = size;
 
-    int n = fam.cols();
-    Eigen::VectorXd SSys = Eigen::VectorXd::Zero(n);
-    Eigen::VectorXd XtY0s = Eigen::VectorXd::Zero(n);
-    Eigen::VectorXd XtY1s = Eigen::VectorXd::Zero(n);
-    Eigen::VectorXd XtX01s = Eigen::VectorXd::Zero(n);
-    Eigen::VectorXd XtX11s = Eigen::VectorXd::Zero(n);
+    int num_indi = fam.cols();
+    Eigen::VectorXd SSys = Eigen::VectorXd::Zero(num_indi);
+    Eigen::VectorXd XtY0s = Eigen::VectorXd::Zero(num_indi);
+    Eigen::VectorXd XtY1s = Eigen::VectorXd::Zero(num_indi);
+    Eigen::VectorXd XtX01s = Eigen::VectorXd::Zero(num_indi);
+    Eigen::VectorXd XtX11s = Eigen::VectorXd::Zero(num_indi);
     #pragma omp parallel for
-    for (int i = 1; i < n; i++) {
-        double temp_pheno = pheno[i];
+    for (int i = 1; i < num_indi; i++) {
+        double phenotype_value = pheno[i];
         auto fam_block = fam.block(0, i, i, 1);
-        auto pheno_block = pheno.head(i) * temp_pheno;
+        auto pheno_block = pheno.head(i) * phenotype_value;
         SSys[i] = pheno_block.dot(pheno_block);
         XtY0s[i] = pheno_block.sum();
         XtY1s[i] = (pheno_block.transpose() * fam_block)[0];
@@ -129,9 +129,9 @@ double HE::regress(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eig
     double hsq = betas[betas.size() - 1];
     double SD = SDs[SDs.size() - 1];
     double Zsq = hsq * hsq / SD;
-    double p = StatLib::pchisqd1(Zsq);
+    double p_value = StatLib::pchisqd1(Zsq);
 
-    pvalue = p + 0.0;
+    pvalue = p_value + 0.0;
 
     double Vpheno = pheno.array().square().sum() / (pheno.size() - 1);
     LOGGER << "\nSource\tVariance\tSE" << std::endl;
@@ -139,9 +139,9 @@ double HE::regress(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eig
     LOGGER << "Ve\t" << Vpheno - hsq << std::endl;
     LOGGER << "Vp\t" << Vpheno << std::endl;
 
-    LOGGER << "\nHeritability = " << hsq / Vpheno << " (Pval = " << p << ")" << std::endl;
+    LOGGER << "\nHeritability = " << hsq / Vpheno << " (Pval = " << p_value << ")" << std::endl;
 
-    if (p > 0.05) {
+    if (p_value > 0.05) {
         isSig = false;
     } else {
         isSig = true;

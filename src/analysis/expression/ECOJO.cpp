@@ -158,16 +158,16 @@ void ECOJO::calculate_correlation(const ExpressionData& data) {
 
 void ECOJO::joint(const std::vector<int>& selected, Eigen::VectorXd& b_joint, Eigen::VectorXd& se_joint, Eigen::VectorXd& p_joint) {
     int count = selected.size();
-    Eigen::VectorXd b(count), n(count);
+    Eigen::VectorXd effects(count), sampleSizes(count);
     for (int index = 0; index < count; index++) {
-        b(index) = b_values(selected[index]);
-        n(index) = n_values(selected[index]);
+        effects(index) = b_values(selected[index]);
+        sampleSizes(index) = n_values(selected[index]);
     }
-    b_joint = correlation * b;
+    b_joint = correlation * effects;
     se_joint = Eigen::VectorXd::Constant(count, -1.0);
     p_joint = Eigen::VectorXd::Constant(count, 2.0);
     for (int index = 0; index < count; index++) {
-        se_joint(index) = correlation(index, index) / n(index);
+        se_joint(index) = correlation(index, index) / sampleSizes(index);
         if (se_joint(index) > 1e-30) {
             se_joint(index) = sqrt(se_joint(index));
             double z_value = b_joint(index) / se_joint(index);

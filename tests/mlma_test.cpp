@@ -82,35 +82,35 @@ bool testLocoChromosomes() {
 
 template <typename Scalar>
 bool testAssociationPhenotype() {
-    MLMA::Vector<Scalar> y(3);
-    y << 1.5, -2.0, 0.25;
-    MLMA::Matrix<Scalar> X(3, 2);
-    X << 2.0, -1.0,
+    MLMA::Vector<Scalar> phenotypes(3);
+    phenotypes << 1.5, -2.0, 0.25;
+    MLMA::Matrix<Scalar> covariates(3, 2);
+    covariates << 2.0, -1.0,
         0.5, 1.0,
         -1.5, 2.0;
     MLMA::Vector<Scalar> coefficients(2);
     coefficients << 0.25, -0.5;
-    const MLMA::Vector<Scalar> yCopy = y;
-    const MLMA::Matrix<Scalar> XCopy = X;
+    const MLMA::Vector<Scalar> yCopy = phenotypes;
+    const MLMA::Matrix<Scalar> XCopy = covariates;
     const MLMA::Vector<Scalar> coefficientCopy = coefficients;
 
-    const std::vector<float> adjusted = MLMA::associationPhenotype<Scalar>(y, X, coefficients, false);
+    const std::vector<float> adjusted = MLMA::associationPhenotype<Scalar>(phenotypes, covariates, coefficients, false);
     if (!check(adjusted.size() == 3, "MLMA association phenotype sample count differs") ||
         !check(adjusted[0] == 0.5f && adjusted[1] == -1.625f && adjusted[2] == 1.625f,
                "MLMA association phenotype covariate adjustment differs")) return false;
 
-    // The mismatched coefficients make X * coefficients invalid, so this branch must not evaluate it.
+    // The mismatched coefficients make covariates * coefficients invalid, so this branch must not evaluate it.
     MLMA::Vector<Scalar> unreachable(4);
     unreachable << std::numeric_limits<Scalar>::infinity(), std::numeric_limits<Scalar>::infinity(),
         std::numeric_limits<Scalar>::infinity(), std::numeric_limits<Scalar>::infinity();
     const MLMA::Vector<Scalar> unreachableCopy = unreachable;
-    const std::vector<float> unadjusted = MLMA::associationPhenotype<Scalar>(y, X, unreachable, true);
+    const std::vector<float> unadjusted = MLMA::associationPhenotype<Scalar>(phenotypes, covariates, unreachable, true);
     if (!check(unadjusted.size() == 3, "MLMA unadjusted association phenotype sample count differs") ||
         !check(unadjusted[0] == 1.5f && unadjusted[1] == -2.0f && unadjusted[2] == 0.25f,
                "MLMA unadjusted association phenotype differs")) return false;
 
-    return check((y.array() == yCopy.array()).all(), "MLMA association phenotype modified y") &&
-           check((X.array() == XCopy.array()).all(), "MLMA association phenotype modified X") &&
+    return check((phenotypes.array() == yCopy.array()).all(), "MLMA association phenotype modified y") &&
+           check((covariates.array() == XCopy.array()).all(), "MLMA association phenotype modified X") &&
            check((coefficients.array() == coefficientCopy.array()).all(),
                  "MLMA association phenotype modified coefficients") &&
            check((unreachable.array() == unreachableCopy.array()).all(),

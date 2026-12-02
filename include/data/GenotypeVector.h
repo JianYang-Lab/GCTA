@@ -19,8 +19,8 @@ struct Input {
 // Builds one marker's genotypes in keep order: observed calls use the
 // allele1/refA orientation, missing calls use mu. minus2p subtracts mu.
 void make(const Input& input, int includeIndex, bool resize, bool minus2p,
-          Eigen::VectorXd& x);
+          Eigen::VectorXd& genotypes);
 // Centers observed calls on mu and scales by snpStd; missing calls become 0.
 void makeStandardized(const Input& input, int includeIndex, bool resize,
-                      double snpStd, Eigen::VectorXd& x);
+                      double snpStd, Eigen::VectorXd& genotypes);
 } // namespace GenotypeVector

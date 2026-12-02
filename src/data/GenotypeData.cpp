@@ -372,9 +372,9 @@ void GenotypeData::update_include(std::vector<int> chr_buf, std::vector<std::str
 
 void read_single_bimfile(std::string bimfile, std::vector<int>& chr, std::vector<std::string>& snp_name, std::vector<double>& genet_dst, std::vector<int>& bp, std::vector<std::string>& allele1, std::vector<std::string>& allele2, bool msg_flag) {
     // Read bim file: recombination rate is defined between SNP i and SNP i-1
-    int ibuf = 0;
-    std::string cbuf = "0";
-    double dbuf = 0.0;
+    int int_token = 0;
+    std::string text_token = "0";
+    double double_token = 0.0;
     std::string str_buf;
     std::ifstream Bim(bimfile.c_str());
     if (!Bim) LOGGER.e(0, "cannot open the file [" + bimfile + "] to read.");
@@ -387,21 +387,21 @@ void read_single_bimfile(std::string bimfile, std::vector<int>& chr, std::vector
     allele1.clear();
     allele2.clear();
     while (Bim) {
-        Bim >> ibuf;
+        Bim >> int_token;
         if (Bim.eof()) break;
-        chr.push_back(ibuf);
+        chr.push_back(int_token);
         Bim >> str_buf;
         snp_name.push_back(str_buf);
-        Bim >> dbuf;
-        genet_dst.push_back(dbuf);
-        Bim >> ibuf;
-        bp.push_back(ibuf);
-        Bim >> cbuf;
-        uppercase_legacy(cbuf);
-        allele1.push_back(cbuf);
-        Bim >> cbuf;
-        uppercase_legacy(cbuf);
-        allele2.push_back(cbuf);
+        Bim >> double_token;
+        genet_dst.push_back(double_token);
+        Bim >> int_token;
+        bp.push_back(int_token);
+        Bim >> text_token;
+        uppercase_legacy(text_token);
+        allele1.push_back(text_token);
+        Bim >> text_token;
+        uppercase_legacy(text_token);
+        allele2.push_back(text_token);
     }
     Bim.close();
 
@@ -1036,68 +1036,68 @@ void GenotypeData::read_indi_blup(std::string blup_indi_file) {
     LOGGER << "BLUP solution to the total genetic effects for " << keep_.size() << " individuals have been read from [" + blup_indi_file + "]." << std::endl;
 }
 
-bool GenotypeData::make_XMat(Eigen::MatrixXf& X) {
+bool GenotypeData::make_XMat(Eigen::MatrixXf& genotypes) {
     if (mu_.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes (individual major mode) ..." << std::endl;
     GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
-    return GenotypeMatrix::make(input, X);
+    return GenotypeMatrix::make(input, genotypes);
 }
 
-bool GenotypeData::make_XMat_d(Eigen::MatrixXf& X) {
+bool GenotypeData::make_XMat_d(Eigen::MatrixXf& genotypes) {
     if (mu_.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes for dominance effects (individual major mode) ..." << std::endl;
     GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
-    return GenotypeMatrix::makeDominance(input, X);
+    return GenotypeMatrix::makeDominance(input, genotypes);
 }
 
-void GenotypeData::std_XMat(Eigen::MatrixXf& X, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
+void GenotypeData::std_XMat(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
     if (mu_.empty()) calcu_mu();
     GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
-    GenotypeMatrix::standardize(input, X, sd_SNP, miss_with_mu, divid_by_std);
+    GenotypeMatrix::standardize(input, genotypes, sd_SNP, miss_with_mu, divid_by_std);
     if (!grm_xchr_flag) return;
 
     // for the X-chromosome
     check_sex();
-    GenotypeMatrix::scaleXchr(input, X, miss_with_mu);
+    GenotypeMatrix::scaleXchr(input, genotypes, miss_with_mu);
 }
 
-void GenotypeData::std_XMat_d(Eigen::MatrixXf& X, eigenVector& sd_SNP, bool miss_with_mu, bool divid_by_std) {
+void GenotypeData::std_XMat_d(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool miss_with_mu, bool divid_by_std) {
     if (mu_.empty()) calcu_mu();
     GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
-    GenotypeMatrix::standardizeDominance(input, X, sd_SNP, miss_with_mu, divid_by_std);
+    GenotypeMatrix::standardizeDominance(input, genotypes, sd_SNP, miss_with_mu, divid_by_std);
 }
 
-void GenotypeData::std_XMat_subpopu(std::string subpopu_file, Eigen::MatrixXf& X, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
+void GenotypeData::std_XMat_subpopu(std::string subpopu_file, Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
     std::vector<std::string> subpopu, subpopu_name;
     read_subpopu(subpopu_file, subpopu, subpopu_name);
 
-    eigenMatrix S = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
+    eigenMatrix subpopu_matrix = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
         subpopu, "too many subpopulations specified in the file [" + subpopu_file + "].",
         "at least two sub-populations are required.");
 
     if (mu_.empty()) calcu_mu();
 
     Population::standardizeSubpopulations<eigenVector::Scalar>(
-        X, sd_SNP, S, include_, mu_, dosage_flag_, divid_by_std, miss_with_mu);
+        genotypes, sd_SNP, subpopu_matrix, include_, mu_, dosage_flag_, divid_by_std, miss_with_mu);
 
     if (!grm_xchr_flag) return;
 
     // for the X-chromosome
     check_sex();
-    Population::scaleChromosomeX(X, sex_, keep_, miss_with_mu);
+    Population::scaleChromosomeX(genotypes, sex_, keep_, miss_with_mu);
 }
 
-void GenotypeData::makex_eigenVector(int j, eigenVector& x, bool resize, bool minus_2p) {
+void GenotypeData::makex_eigenVector(int j, eigenVector& snp_genotypes, bool resize, bool minus_2p) {
     GenotypeVector::Input input{include_, keep_, snp_1_, snp_2_, allele1_, ref_A_, mu_};
-    GenotypeVector::make(input, j, resize, minus_2p, x);
+    GenotypeVector::make(input, j, resize, minus_2p, snp_genotypes);
 }
 
 // change here: returns standardized genotypes
-void GenotypeData::makex_eigenVector_std(int j, eigenVector& x, bool resize, double snp_std) {
+void GenotypeData::makex_eigenVector_std(int j, eigenVector& snp_genotypes, bool resize, double snp_std) {
     GenotypeVector::Input input{include_, keep_, snp_1_, snp_2_, allele1_, ref_A_, mu_};
-    GenotypeVector::makeStandardized(input, j, resize, snp_std, x);
+    GenotypeVector::makeStandardized(input, j, resize, snp_std, snp_genotypes);
 }
 
 void GenotypeData::save_XMat(bool miss_with_mu, bool std) {
@@ -1108,16 +1108,16 @@ void GenotypeData::save_XMat(bool miss_with_mu, bool std) {
     GenotypeTextWriter::writeXMat(miss_with_mu, std, input, out_);
 }
 
-bool GenotypeData::make_XMat_subset(Eigen::MatrixXf& X, std::vector<int>& snp_indx, bool divid_by_std) {
+bool GenotypeData::make_XMat_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std) {
     if (snp_indx.empty()) return false;
     if (mu_.empty()) calcu_mu();
     GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
-    return GenotypeMatrix::makeSubset(input, snp_indx, divid_by_std, X);
+    return GenotypeMatrix::makeSubset(input, snp_indx, divid_by_std, genotypes);
 }
 
-bool GenotypeData::make_XMat_d_subset(Eigen::MatrixXf& X, std::vector<int>& snp_indx, bool divid_by_std) {
+bool GenotypeData::make_XMat_d_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std) {
     if (snp_indx.empty()) return false;
     if (mu_.empty()) calcu_mu();
     GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
-    return GenotypeMatrix::makeDominanceSubset(input, snp_indx, divid_by_std, X);
+    return GenotypeMatrix::makeDominanceSubset(input, snp_indx, divid_by_std, genotypes);
 }

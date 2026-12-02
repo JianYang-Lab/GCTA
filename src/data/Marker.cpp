@@ -129,8 +129,8 @@ Marker::Marker() {
 }
 
 void Marker::matchSNPListFile(std::string filename, int num_min_fields, const std::vector<int>& field_return, std::vector<std::string>& fields, std::vector<bool>& a_rev, bool update_a_rev) {
-    std::vector<std::string> temp_fields;
-    std::vector<bool> temp_a_rev;
+    std::vector<std::string> list_fields;
+    std::vector<bool> reversed_alleles;
     std::ifstream allele_file(filename.c_str());
     if (allele_file.fail()) {
         LOGGER.e(0, "can't open [" + filename + "] to read]");
@@ -162,7 +162,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
             ref_allele.push_back(line_elements[1]);
         }
         for (auto index : field_return) {
-            temp_fields.push_back(line_elements[index]);
+            list_fields.push_back(line_elements[index]);
         }
     }
     allele_file.close();
@@ -177,18 +177,18 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
     std::vector<uint32_t> ref_index_remained;
     ref_index_remained.reserve(marker_index.size());
     if (ref_allele.size()) {
-        temp_a_rev.reserve(marker_index.size());
+        reversed_alleles.reserve(marker_index.size());
         for (int i = 0; i < marker_index.size(); i++) {
             uint32_t cur_marker_index = marker_index[i];
             uint32_t cur_ref_index = ref_index[i];
             std::string cur_ref = ref_allele[cur_ref_index];
             std::transform(cur_ref.begin(), cur_ref.end(), cur_ref.begin(), toupper);
             if (a1[cur_marker_index] == cur_ref) {
-                temp_a_rev.push_back(A_rev[cur_marker_index]);
+                reversed_alleles.push_back(A_rev[cur_marker_index]);
                 index_remained.push_back(cur_marker_index);
                 ref_index_remained.push_back(cur_ref_index);
             } else if (a2[cur_marker_index] == cur_ref) {
-                temp_a_rev.push_back(!A_rev[cur_marker_index]);
+                reversed_alleles.push_back(!A_rev[cur_marker_index]);
                 index_remained.push_back(cur_marker_index);
                 ref_index_remained.push_back(cur_ref_index);
             }
@@ -199,7 +199,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
 
     if (update_a_rev) {
         for (int i = 0; i < index_remained.size(); i++) {
-            A_rev[index_remained[i]] = temp_a_rev[i];
+            A_rev[index_remained[i]] = reversed_alleles[i];
         }
     }
 
@@ -220,7 +220,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
 
     if (ref_allele.size()) {
         a_rev.resize(export_index.size());
-        std::transform(export_index.begin(), export_index.end(), a_rev.begin(), [&temp_a_rev](size_t pos) { return temp_a_rev[pos]; });
+        std::transform(export_index.begin(), export_index.end(), a_rev.begin(), [&reversed_alleles](size_t pos) { return reversed_alleles[pos]; });
     }
 
     int field_num = field_return.size();
@@ -230,7 +230,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
             uint32_t t_index = ref_index_remained[i];
             uint32_t t_index_from = t_index * field_num;
             for (int j = t_index_from; j < t_index_from + field_num; j++) {
-                fields.push_back(temp_fields[j]);
+                fields.push_back(list_fields[j]);
             }
         }
     }
@@ -287,13 +287,13 @@ std::vector<uint32_t> Marker::getNextWindowIndex(uint32_t cur_marker_index, uint
     isX = (cur_chr == mapCHR("X", success));
 
     for (uint32_t marker_index = cur_marker_index; marker_index < index_extract.size(); marker_index++) {
-        uint32_t temp_index = index_extract[marker_index];
-        if (chr[temp_index] != cur_chr) {
+        uint32_t snp_index = index_extract[marker_index];
+        if (chr[snp_index] != cur_chr) {
             chr_ends = true;
             break;
         }
-        if (pd[temp_index] <= final_pd) {
-            indices.push_back(retRaw ? temp_index : marker_index);
+        if (pd[snp_index] <= final_pd) {
+            indices.push_back(retRaw ? snp_index : marker_index);
         } else {
             break;
         }
@@ -331,12 +331,12 @@ uint32_t Marker::getNextSize(const std::vector<uint32_t>& rawRef, uint32_t curEx
             chr_ends = true;
             break;
         }
-        uint32_t temp_index = rawRef[marker_index];
-        if (chr[temp_index] != cur_chr) {
+        uint32_t snp_index = rawRef[marker_index];
+        if (chr[snp_index] != cur_chr) {
             chr_ends = true;
             break;
         }
-        if (temp_index >= rawIndexLimits) {
+        if (snp_index >= rawIndexLimits) {
             break;
         }
         retSize++;
@@ -357,11 +357,11 @@ uint32_t Marker::getNextWindowSize(uint32_t cur_marker_index, uint32_t window) {
     uint32_t count = 0;
 
     for (uint32_t marker_index = cur_marker_index; marker_index < index_extract.size(); marker_index++) {
-        uint32_t temp_index = index_extract[marker_index];
-        if (chr[temp_index] != cur_chr) {
+        uint32_t snp_index = index_extract[marker_index];
+        if (chr[snp_index] != cur_chr) {
             break;
         }
-        if (pd[temp_index] <= final_pd) {
+        if (pd[snp_index] <= final_pd) {
             count++;
         } else {
             break;
@@ -633,8 +633,8 @@ std::vector<std::pair<std::string, std::vector<uint32_t>>> Marker::read_gene(std
             bool isSetStart = false;
             bool isSetEnd = false;
             for (uint32_t marker_index = 0; marker_index < index_extract.size(); marker_index++) {
-                uint32_t temp_index = index_extract[marker_index];
-                if (chr[temp_index] == chr_item) {
+                uint32_t snp_index = index_extract[marker_index];
+                if (chr[snp_index] == chr_item) {
                     if ((!isSetStart)) {
                         chrStartIndex = marker_index;
                         isSetStart = true;
@@ -657,8 +657,8 @@ std::vector<std::pair<std::string, std::vector<uint32_t>>> Marker::read_gene(std
 
         std::vector<uint32_t> indicies;
         for (uint32_t i = chrStartIndex; i <= chrEndIndex; i++) {
-            uint32_t temp_index = index_extract[i];
-            uint32_t cur_pd = pd[temp_index];
+            uint32_t snp_index = index_extract[i];
+            uint32_t cur_pd = pd[snp_index];
             if (cur_pd >= curStart && cur_pd <= curEnd) {
                 indicies.push_back(i);
             }
@@ -1212,11 +1212,11 @@ void Marker::addOneFileOption(std::string key_store, std::string append_string, 
         } else {
             LOGGER.e(0, "no " + key_name + " parameter found");
         }
-        std::ifstream f(options[key_store].c_str());
-        if (!f.good()) {
+        std::ifstream file(options[key_store].c_str());
+        if (!file.good()) {
             LOGGER.e(0, key_name + " " + options[key_store] + " not found");
         }
-        f.close();
+        file.close();
     }
 }
 

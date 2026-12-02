@@ -256,12 +256,12 @@ void constrainCorrelationOracle(const BivariateREML::CorrelationLayout& layout,
     const int offset = static_cast<int>(layout.trait1.size()) - covarianceCount;
     for (int cPos = covarianceCount - 1; cPos >= 0; cPos--) {
         const int vPos = cPos + offset;
-        const double a = variance[layout.trait1[vPos]];
-        const double c = variance[layout.trait2[vPos]];
-        const double b = variance[layout.covariance[cPos]];
-        const double mean = 0.5 * (a + c);
+        const double variance1 = variance[layout.trait1[vPos]];
+        const double variance2 = variance[layout.trait2[vPos]];
+        const double covariance = variance[layout.covariance[cPos]];
+        const double mean = 0.5 * (variance1 + variance2);
         const double radius =
-            std::sqrt(0.25 * (a - c) * (a - c) + b * b);
+            std::sqrt(0.25 * (variance1 - variance2) * (variance1 - variance2) + covariance * covariance);
         double small = mean - radius;
         double large = mean + radius;
         if (small > 0.0) continue;
@@ -283,7 +283,7 @@ void constrainCorrelationOracle(const BivariateREML::CorrelationLayout& layout,
         small *= mean / updatedMean;
         large *= mean / updatedMean;
 
-        const double angle = 0.5 * std::atan2(2.0 * b, a - c);
+        const double angle = 0.5 * std::atan2(2.0 * covariance, variance1 - variance2);
         const double cosine = std::cos(angle);
         const double sine = std::sin(angle);
         variance[layout.trait1[vPos]] =
@@ -306,17 +306,17 @@ Eigen::MatrixXd buildV(const std::vector<Eigen::MatrixXd>& components,
                        const std::vector<int>& indices,
                        const Eigen::VectorXd& variance) {
     const int sampleCount = static_cast<int>(components[0].rows());
-    Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < static_cast<int>(indices.size()); i++) {
-        V += variance[i] * components[indices[i]];
+        covarianceMatrix += variance[i] * components[indices[i]];
     }
-    return V;
+    return covarianceMatrix;
 }
 
-void evaluateState(const Eigen::MatrixXd& V, const Eigen::MatrixXd& covariates,
+void evaluateState(const Eigen::MatrixXd& covarianceMatrix, const Eigen::MatrixXd& covariates,
                    const Eigen::VectorXd& phenotype, OracleResult& result) {
-    result.inverseV = V.inverse();
-    const double logdetV = V.ldlt().vectorD().array().log().sum();
+    result.inverseV = covarianceMatrix.inverse();
+    const double logdetV = covarianceMatrix.ldlt().vectorD().array().log().sum();
     const Eigen::MatrixXd inverseVX = result.inverseV * covariates;
     const Eigen::MatrixXd XtViX = covariates.transpose() * inverseVX;
     const Eigen::MatrixXd inverseXtVX = XtViX.inverse();
@@ -327,7 +327,7 @@ void evaluateState(const Eigen::MatrixXd& V, const Eigen::MatrixXd& covariates,
 }
 
 // One or more EM iterations from the reduced initial variance. Components are
-// rebuilt from the original sparse components before every V build.
+// rebuilt from the original sparse components before every covarianceMatrix build.
 OracleResult simulate(const Fixture& fixture,
                       const BivariateREML::CorrelationLayout& originalLayout,
                       const BivariateREML::CorrelationLayout& reducedLayout,
@@ -343,8 +343,8 @@ OracleResult simulate(const Fixture& fixture,
     for (int iteration = 0; iteration < iterations; iteration++) {
         working = updateComponents(fixture.components, originalLayout,
                                    reducedLayout, variance, fixedValues);
-        const Eigen::MatrixXd V = buildV(working, reducedIndices, variance);
-        evaluateState(V, fixture.covariates, fixture.phenotype, result);
+        const Eigen::MatrixXd covarianceMatrix = buildV(working, reducedIndices, variance);
+        evaluateState(covarianceMatrix, fixture.covariates, fixture.phenotype, result);
 
         Eigen::VectorXd updated(variance.size());
         for (int i = 0; i < static_cast<int>(reducedIndices.size()); i++) {
@@ -391,7 +391,7 @@ bool testSingleGeneticComponent() {
         fixture, originalLayout, reducedLayout, reducedIndices, fixedValues,
         initialVariance, 1, false, 0.01);
 
-    // V must be built after the fixed-correlation components are rewritten;
+    // covarianceMatrix must be built after the fixed-correlation components are rewritten;
     // using the original components changes the likelihood.
     OracleResult staleComponentsOracle;
     evaluateState(buildV(fixture.components, reducedIndices, initialVariance),
@@ -401,7 +401,7 @@ bool testSingleGeneticComponent() {
         return false;
     }
 
-    // A raw signed value and a raw below-threshold value both change V; the
+    // A raw signed value and a raw below-threshold value both change covarianceMatrix; the
     // fixed-correlation start must use the absolute value and 0.1 instead.
     Eigen::VectorXd rawSign = initialVariance;
     rawSign[2] = previousVariance[3];

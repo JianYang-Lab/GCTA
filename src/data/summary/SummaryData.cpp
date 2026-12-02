@@ -26,9 +26,9 @@ void for_each_line(const std::string& filename, const std::function<void(int, co
     if (filename.size() >= 3 && filename.substr(filename.size() - 3) == ".gz") {
         gzFile input = gzopen(filename.c_str(), "rb");
         if (!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
-        char buffer[1024];
-        while (gzgets(input, buffer, sizeof(buffer))) {
-            std::string line(buffer);
+        char line_buffer[1024];
+        while (gzgets(input, line_buffer, sizeof(line_buffer))) {
+            std::string line(line_buffer);
             while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
             callback(++line_number, line);
         }
@@ -50,7 +50,7 @@ std::vector<std::string> fields(const std::string& line) {
 }
 
 std::string uppercase(std::string value) {
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return std::toupper(c); });
+    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) { return std::toupper(ch); });
     return value;
 }
 
@@ -116,8 +116,8 @@ double read_single_metafile(
         parse(7, snp_n);
         snp_flag[index] = true;
         if (!missing) {
-            double h = 2.0 * snp_freq(index) * (1.0 - snp_freq(index));
-            variances.push_back(h * snp_b(index) * snp_b(index) + h * snp_n(index) * snp_se(index) * snp_se(index));
+            double heterozygosity = 2.0 * snp_freq(index) * (1.0 - snp_freq(index));
+            variances.push_back(heterozygosity * snp_b(index) * snp_b(index) + heterozygosity * snp_n(index) * snp_se(index) * snp_se(index));
         }
     });
     return median(variances);
@@ -158,7 +158,7 @@ void SummaryData::init_meta_snp_map(std::vector<std::string> snplist, std::map<s
     snp_name = snplist;
 }
 
-void SummaryData::init_gwas_variable(std::vector<std::vector<std::string>>& snp_a1, std::vector<std::vector<std::string>>& snp_a2, Eigen::MatrixXd& snp_freq, Eigen::MatrixXd& snp_b, Eigen::MatrixXd& snp_se, Eigen::MatrixXd& snp_pval, Eigen::MatrixXd& n, int trait_count, int snp_count) {
+void SummaryData::init_gwas_variable(std::vector<std::vector<std::string>>& snp_a1, std::vector<std::vector<std::string>>& snp_a2, Eigen::MatrixXd& snp_freq, Eigen::MatrixXd& snp_b, Eigen::MatrixXd& snp_se, Eigen::MatrixXd& snp_pval, Eigen::MatrixXd& snp_n, int trait_count, int snp_count) {
     snp_a1.clear();
     snp_a2.clear();
     snp_a1.resize(trait_count);
@@ -171,7 +171,7 @@ void SummaryData::init_gwas_variable(std::vector<std::vector<std::string>>& snp_
     snp_b.resize(snp_count, trait_count);
     snp_se.resize(snp_count, trait_count);
     snp_pval.resize(snp_count, trait_count);
-    n.resize(snp_count, trait_count);
+    snp_n.resize(snp_count, trait_count);
 }
 
 void SummaryData::update_meta_snp_list(std::vector<std::string>& snplist, std::map<std::string, int> snp_id_map) {

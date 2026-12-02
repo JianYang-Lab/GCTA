@@ -78,7 +78,7 @@ int readFrequencies(std::istream& input, const std::map<std::string, int>& snpNa
                     const std::vector<std::string>& refA,
                     std::vector<double>& mu, int snpCount) {
     std::string ref_A_buf;
-    double fbuf = 0.0;
+    double allele_freq = 0.0;
     std::string snp_name_buf, str_buf;
     int icount = 0;
     mu.clear();
@@ -89,16 +89,16 @@ int readFrequencies(std::istream& input, const std::map<std::string, int>& snpNa
         const auto iter = snpNameMap.find(snp_name_buf);
         input >> ref_A_buf;
         input >> str_buf;
-        fbuf = std::atof(str_buf.c_str());
+        allele_freq = std::atof(str_buf.c_str());
         if (iter != snpNameMap.end()) {
-            if (fbuf > 1.0 || fbuf < 0.0) {
+            if (allele_freq > 1.0 || allele_freq < 0.0) {
                 LOGGER.e(0, "invalid value of allele frequency for the SNP " + snp_name_buf + ".");
             }
             if (ref_A_buf != allele1[iter->second] && ref_A_buf != allele2[iter->second]) {
                 LOGGER.e(0, "Invalid allele type \"" + ref_A_buf + "\" for the SNP " + snp_name_buf + ".");
             }
-            if (ref_A_buf == refA[iter->second]) mu[iter->second] = fbuf * 2.0;
-            else mu[iter->second] = (1.0 - fbuf) * 2.0;
+            if (ref_A_buf == refA[iter->second]) mu[iter->second] = allele_freq * 2.0;
+            else mu[iter->second] = (1.0 - allele_freq) * 2.0;
             icount++;
         }
         std::getline(input, str_buf);

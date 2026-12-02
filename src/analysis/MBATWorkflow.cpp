@@ -408,9 +408,9 @@ void MBATWorkflow::runSet() {
 }
 
 void MBATWorkflow::calculateLambda(std::vector<int>& snp_indx, Eigen::MatrixXf& rval, Eigen::VectorXd& eigenval, int& snp_count, double ld_cutoff, std::vector<int>& sub_indx) {
-    Eigen::MatrixXf X;
-    make_XMat_subset(X, snp_indx, false);
-    SBAT::Result result = SBAT::calculateLambda(X, ld_cutoff);
+    Eigen::MatrixXf genotypes;
+    make_XMat_subset(genotypes, snp_indx, false);
+    SBAT::Result result = SBAT::calculateLambda(genotypes, ld_cutoff);
     rval = std::move(result.correlation);
     sub_indx = std::move(result.subset);
     snp_count = result.count;

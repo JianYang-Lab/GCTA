@@ -13,24 +13,24 @@ template <typename Scalar>
 bool REMLCaseControl::classify(
     const Eigen::Matrix<Scalar, Eigen::Dynamic, 1>& phenotype, bool bivariate,
     double& caseProportion) {
-    const int n = static_cast<int>(phenotype.size());
+    const int numIndi = static_cast<int>(phenotype.size());
     double case_num = 0.0;
-    std::vector<double> value(n);
-    for (int i = 0; i < n; i++) value[i] = phenotype(i);
+    std::vector<double> value(numIndi);
+    for (int i = 0; i < numIndi; i++) value[i] = phenotype(i);
     std::stable_sort(value.begin(), value.end());
     value.erase(std::unique(value.begin(), value.end()), value.end());
     if (value.size() == 2) {
         if (CommFunc::FloatEqual(value[0], 0.0) && CommFunc::FloatEqual(value[1], 1.0)) {
             case_num = phenotype.sum();
         } else if (CommFunc::FloatEqual(value[0], 1.0) && CommFunc::FloatEqual(value[1], 2.0)) {
-            case_num = phenotype.sum() - n;
+            case_num = phenotype.sum() - numIndi;
         }
         if (!bivariate) {
             LOGGER << "Assuming a disease phenotype for a case-control study: ";
         }
-        LOGGER << (int)case_num << " cases and " << (int)(n - case_num)
+        LOGGER << (int)case_num << " cases and " << (int)(numIndi - case_num)
                << " controls ";
-        caseProportion = case_num / (double)n;
+        caseProportion = case_num / (double)numIndi;
         return true;
     } else if (value.size() < 2) {
         LOGGER << "Only " << value.size()

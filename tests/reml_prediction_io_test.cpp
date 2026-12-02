@@ -122,12 +122,12 @@ bool testIndividual(const TempDirectory& directory, const std::string& name,
                     const std::vector<std::string>& fid,
                     const std::vector<std::string>& pid,
                     const std::vector<int>& keep, const Vector<Scalar>& py,
-                    const Vector<Scalar>& variance, const Matrix<Scalar>& u,
+                    const Vector<Scalar>& variance, const Matrix<Scalar>& blupValues,
                     const std::string& expectedFile, const std::string& label) {
     const std::filesystem::path file = directory.path / (name + ".indi.blp");
     CoutCapture capture;
     REMLPrediction::writeIndividualEffects<Scalar>(
-        file.string(), fid, pid, keep, py, variance, u);
+        file.string(), fid, pid, keep, py, variance, blupValues);
     const std::string expectedConsole =
         "\nBLUP solutions of the genetic effects for 2 individuals have been "
         "saved in the file [" +
@@ -169,7 +169,7 @@ int main() {
     }
 
     // The kept IDs are 2 then 0 while the values come from rows 0 then 1 of
-    // py, u and the blup matrices, so an ID/value index mix-up changes the
+    // py, blupValues and the blup matrices, so an ID/value index mix-up changes the
     // file. Three components include the residual variance.
     const std::vector<std::string> fid = {"F0", "F1", "F2", "F3"};
     const std::vector<std::string> pid = {"I0", "I1", "I2", "I3"};

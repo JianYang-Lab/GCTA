@@ -274,20 +274,20 @@ std::vector<std::string> Pheno::read_sublist(std::string sublist_file, std::vect
                                 " has not enough elements");
             }
             for (int index = 0; index != keep_row.size(); index++) {
-                const char* temp_str = line_elements[index + 2].c_str();
-                double temp_double;
+                const char* field_text = line_elements[index + 2].c_str();
+                double field_value;
                 // special case -9
-                if (strcmp(temp_str, "-9") == 0) {
-                    temp_double = dNAN;
+                if (strcmp(field_text, "-9") == 0) {
+                    field_value = dNAN;
                 } else {
                     char* pEnd;
                     // this hold for all other strings, include "."
-                    temp_double = strtod(temp_str, &pEnd);
-                    if (strlen(temp_str) != pEnd - temp_str) {
-                        temp_double = dNAN;
+                    field_value = strtod(field_text, &pEnd);
+                    if (strlen(field_text) != pEnd - field_text) {
+                        field_value = dNAN;
                     }
                 }
-                (*phenos)[index].push_back(temp_double);
+                (*phenos)[index].push_back(field_value);
             }
         }
 
@@ -525,9 +525,9 @@ void Pheno::read_fam(std::string fam_file) {
 uint32_t Pheno::getSeed() {
     boost::crc_32_type result;
     for (int i = 0; i < pid.size(); i++) {
-        std::string tmp = pid[i];
-        const char* buf = tmp.data();
-        result.process_bytes(buf, tmp.size());
+        std::string pid_text = pid[i];
+        const char* pid_chars = pid_text.data();
+        result.process_bytes(pid_chars, pid_text.size());
     }
     return result.checksum();
 }
@@ -631,12 +631,12 @@ void Pheno::update_sex(std::vector<std::string>& indi_marks, std::vector<double>
     indicies.reserve(common_index.size());
     for (int i = 0; i < common_index.size(); i++) {
         uint32_t raw_index = index_keep[common_index[i]];
-        int temp_update_pheno = std::round(phenos[update_index[pheno_index2[i]]]);
-        if (temp_update_pheno != 1 && temp_update_pheno != 2) {
-            temp_update_pheno = 0;
+        int updated_pheno = std::round(phenos[update_index[pheno_index2[i]]]);
+        if (updated_pheno != 1 && updated_pheno != 2) {
+            updated_pheno = 0;
         }
         indicies.push_back(raw_index);
-        sex[raw_index] = temp_update_pheno;
+        sex[raw_index] = updated_pheno;
     }
     index_keep = indicies;
 }
@@ -652,10 +652,10 @@ void Pheno::update_pheno(std::vector<std::string>& indi_marks, std::vector<doubl
     indicies.reserve(common_index.size());
     for (int i = 0; i < common_index.size(); i++) {
         uint32_t raw_index = index_keep[common_index[i]];
-        double temp_update_pheno = phenos[update_index[pheno_index2[i]]];
-        if (!std::isnan(temp_update_pheno)) {
+        double updated_pheno = phenos[update_index[pheno_index2[i]]];
+        if (!std::isnan(updated_pheno)) {
             indicies.push_back(raw_index);
-            pheno[raw_index] = temp_update_pheno;
+            pheno[raw_index] = updated_pheno;
         }
     }
     index_keep = indicies;
@@ -683,7 +683,7 @@ void Pheno::getMaskBit(uint64_t* maskp) {
 }
 
 bool containFastGWA(const std::map<std::string, std::vector<std::string>>& options_in) {
-    for (const auto& [name, _args] : options_in) {
+    for (const auto& [name, args] : options_in) {
         if (name.rfind("--fastGWA", 0) == 0) return true;
     }
     return false;

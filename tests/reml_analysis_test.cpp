@@ -134,13 +134,13 @@ Eigen::MatrixXd ar1(int sampleCount, double rho) {
 // decoys that the non-contiguous component list never reads.
 std::vector<Eigen::MatrixXd> univariateComponents(int sampleCount) {
     std::vector<Eigen::MatrixXd> components(5);
-    const int n = sampleCount;
-    components[0] = ar1(n, 0.35);
-    components[1] = 0.10 * Eigen::MatrixXd::Identity(n, n);
-    Eigen::MatrixXd second = ar1(n, -0.20);
+    const int numIndi = sampleCount;
+    components[0] = ar1(numIndi, 0.35);
+    components[1] = 0.10 * Eigen::MatrixXd::Identity(numIndi, numIndi);
+    Eigen::MatrixXd second = ar1(numIndi, -0.20);
     components[2] = second;
-    components[3] = 0.05 * Eigen::MatrixXd::Identity(n, n);
-    components[4] = Eigen::MatrixXd::Identity(n, n);
+    components[3] = 0.05 * Eigen::MatrixXd::Identity(numIndi, numIndi);
+    components[4] = Eigen::MatrixXd::Identity(numIndi, numIndi);
     return components;
 }
 
@@ -396,7 +396,7 @@ CorrelationOracle buildCorrelationOracle(const Eigen::VectorXd& variance,
     for (int i = 0; i < componentCount; i++) {
         const double v1 = variance[layout.trait1[i]];
         const double v2 = variance[layout.trait2[i]];
-        const double c = variance[layout.covariance[i]];
+        const double covarianceValue = variance[layout.covariance[i]];
         const double varV1 = information(layout.trait1[i], layout.trait1[i]);
         const double varV2 = information(layout.trait2[i], layout.trait2[i]);
         const double varC = information(layout.covariance[i], layout.covariance[i]);
@@ -410,8 +410,8 @@ CorrelationOracle buildCorrelationOracle(const Eigen::VectorXd& variance,
         double estimateVariance = 0.0;
         if (v1 * v2 > 0) {
             estimate = std::sqrt(v1 * v2);
-            if (estimate > 0) estimate = c / estimate;
-            estimateVariance = estimate * estimate * (varV1 / (4.0 * v1 * v1) + varV2 / (4.0 * v2 * v2) + varC / (c * c) + covV1V2 / (2.0 * v1 * v2) - covV1C / (v1 * c) - covV2C / (v2 * c));
+            if (estimate > 0) estimate = covarianceValue / estimate;
+            estimateVariance = estimate * estimate * (varV1 / (4.0 * v1 * v1) + varV2 / (4.0 * v2 * v2) + varC / (covarianceValue * covarianceValue) + covV1V2 / (2.0 * v1 * v2) - covV1C / (v1 * covarianceValue) - covV2C / (v2 * covarianceValue));
         }
         correlation.names.push_back(componentCount == 1
                                         ? "rG"
@@ -1267,14 +1267,14 @@ BivariateFixture makeBivariateFixture() {
     BivariateFixture fixture;
     const int n1 = fixture.trait1Count;
     const int n2 = fixture.trait2Count;
-    const int n = fixture.sampleCount;
-    const Eigen::MatrixXd relationship = ar1(n, 0.30);
+    const int numIndi = fixture.sampleCount;
+    const Eigen::MatrixXd relationship = ar1(numIndi, 0.30);
     std::vector<int> trait1Rows;
     std::vector<int> trait2Rows;
     for (int i = 0; i < n1; i++) trait1Rows.push_back(i);
     for (int i = 0; i < n2; i++) trait2Rows.push_back(5 + i);
 
-    fixture.components.assign(6, Eigen::MatrixXd::Zero(n, n));
+    fixture.components.assign(6, Eigen::MatrixXd::Zero(numIndi, numIndi));
     for (int i = 0; i < n1; i++) {
         for (int j = 0; j < n2; j++) {
             fixture.components[0](i, j) = relationship(trait1Rows[i], trait1Rows[j]);
@@ -1295,8 +1295,8 @@ BivariateFixture makeBivariateFixture() {
         fixture.components[4](n1 + i, n1 + i) = 1.0;
     }
 
-    fixture.covariates = Eigen::MatrixXd::Zero(n, 4);
-    fixture.phenotype = Eigen::VectorXd::Zero(n);
+    fixture.covariates = Eigen::MatrixXd::Zero(numIndi, 4);
+    fixture.phenotype = Eigen::VectorXd::Zero(numIndi);
     for (int i = 0; i < n1; i++) {
         fixture.covariates(i, 0) = 1.0;
         fixture.covariates(i, 1) = std::cos(0.31 * i);
@@ -1323,7 +1323,7 @@ BivariateFixture makeBivariateFixture() {
 template <typename Scalar>
 bool testBivariateFixedCorrelation(const std::string& work) {
     const BivariateFixture fixture = makeBivariateFixture();
-    const int n = fixture.sampleCount;
+    const int numIndi = fixture.sampleCount;
     const double tolerance = toleranceFor<Scalar>();
     const DenseModel fullModel = buildDenseModel(
         fixture.components, fixture.fullIndices, fixture.covariates,
@@ -1393,10 +1393,10 @@ bool testBivariateFixedCorrelation(const std::string& work) {
         summary.vp2Estimate, std::sqrt(summary.vp2Variance),
         fixture.heritabilityNames, heritabilityEstimate,
         heritabilityStandardError, correlation, fullModel.logLikelihood, true,
-        fixedModel.logLikelihood, fixedValues, likelihoodRatio, pValue, n, true,
+        fixedModel.logLikelihood, fixedValues, likelihoodRatio, pValue, numIndi, true,
         fixedEffects, fixedStandardErrors);
 
-    Eigen::MatrixXd uFull(n, 6);
+    Eigen::MatrixXd uFull(numIndi, 6);
     for (int j = 0; j < 6; j++) {
         uFull.col(j) = fixture.components[j] * fullModel.Py * fixture.priors[j];
     }
@@ -1413,7 +1413,7 @@ bool testBivariateFixedCorrelation(const std::string& work) {
     harness.phenotype = fixture.phenotype.cast<Scalar>();
     harness.variableNames = fixture.variableNames;
     harness.heritabilityNames = fixture.heritabilityNames;
-    harness.sampleCount = n;
+    harness.sampleCount = numIndi;
     harness.priorVariances.assign(fixture.priors.data(),
                                   fixture.priors.data() + fixture.priors.size());
     harness.bivariate = true;

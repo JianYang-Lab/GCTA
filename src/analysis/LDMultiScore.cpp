@@ -48,17 +48,17 @@ void accumulateSplit(const LDScore::Input& input, int size, int sizeLimit,
 
         #pragma omp parallel for
         for (int row = 0; row < subSize; row++) {
-            const unsigned long s = row + points[i];
+            const unsigned long rowIndex = row + points[i];
             rsqSizeSub[row] = 0.0;
             meanSub[row] = 0.0;
             for (int k = 0; k < static_cast<int>(used.size()); k++) {
-                const int l = used[k];
+                const int colIndex = used[k];
                 if (second) {
-                    if (s <= s1 && l <= s1) continue;
-                    if (s >= s2 && l >= s2) continue;
+                    if (rowIndex <= s1 && colIndex <= s1) continue;
+                    if (rowIndex >= s2 && colIndex >= s2) continue;
                 }
-                if (l == static_cast<int>(s)) continue;
-                rsqSub(row, k) *= ssxSub[row] * ssxSqrtInv[l];
+                if (colIndex == static_cast<int>(rowIndex)) continue;
+                rsqSub(row, k) *= ssxSub[row] * ssxSqrtInv[colIndex];
                 rsqSub(row, k) = rsqSub(row, k) * rsqSub(row, k);
                 if (rsqSub(row, k) >= rsqCutoff) {
                     if (input.adjust) meanSub[row] += rsqSub(row, k) - (1.0 - rsqSub(row, k)) / (input.sampleCount - 2.0);
@@ -168,13 +168,13 @@ void LDMultiScore::accumulate(const LDScore::Input& input, const std::vector<int
                     rsqSize[j] = 0.0;
                     meanSub[j] = 0.0;
                     for (int k = 0; k < setSize; k++) {
-                        const int l = used[k];
+                        const int colIndex = used[k];
                         if (second) {
-                            if (j <= s1 && l <= s1) continue;
-                            if (j >= s2 && l >= s2) continue;
+                            if (j <= s1 && colIndex <= s1) continue;
+                            if (j >= s2 && colIndex >= s2) continue;
                         }
-                        if (l == j) continue;
-                        rsqSub(j, k) *= ssxSqrtInv[j] * ssxSqrtInv[l];
+                        if (colIndex == j) continue;
+                        rsqSub(j, k) *= ssxSqrtInv[j] * ssxSqrtInv[colIndex];
                         rsqSub(j, k) = rsqSub(j, k) * rsqSub(j, k);
                         if (rsqSub(j, k) >= rsqCutoff) {
                             if (input.adjust) meanSub[j] += rsqSub(j, k) - (1.0 - rsqSub(j, k)) / (input.sampleCount - 2.0);
@@ -210,7 +210,7 @@ void LDMultiScore::write(const LDScore::Input& input, int windowSize, double rsq
                          const std::vector<std::vector<bool>>& setFlags,
                          const std::vector<std::string>& snpNames, const std::vector<double>& mu,
                          const std::string& outputPrefix) {
-    const int m = input.include.size();
+    const int numMarker = input.include.size();
     const int setCount = setFlags.size();
     LOGGER << "\nCalculating multi-component LD score for SNPs (block size of " << windowSize / 1000
            << "Kb with an overlap of " << windowSize / 2000 << "Kb between blocks); LD rsq threshold = "
@@ -221,9 +221,9 @@ void LDMultiScore::write(const LDScore::Input& input, int windowSize, double rsq
 
     std::vector<LDScore::Vector<Scalar>> meanRsq(setCount), snpNum(setCount), maxRsq(setCount);
     for (int i = 0; i < setCount; i++) {
-        meanRsq[i] = LDScore::Vector<Scalar>::Zero(m);
-        snpNum[i] = LDScore::Vector<Scalar>::Zero(m);
-        maxRsq[i] = LDScore::Vector<Scalar>::Zero(m);
+        meanRsq[i] = LDScore::Vector<Scalar>::Zero(numMarker);
+        snpNum[i] = LDScore::Vector<Scalar>::Zero(numMarker);
+        maxRsq[i] = LDScore::Vector<Scalar>::Zero(numMarker);
     }
     accumulate(input, partitions.primary, partitions.limits, setFlags, meanRsq, snpNum, maxRsq, false, rsqCutoff, dominance);
     if (partitions.secondary.size() > 1) {
@@ -238,7 +238,7 @@ void LDMultiScore::write(const LDScore::Input& input, int windowSize, double rsq
     }
     output << std::endl;
     double ldscore = 0.0;
-    for (int i = 0; i < m; i++) {
+    for (int i = 0; i < numMarker; i++) {
         output << snpNames[input.include[i]] << " " << input.chromosomes[input.include[i]] << " "
                << input.positions[input.include[i]] << " ";
         double maf = 0.5 * mu[input.include[i]];
@@ -251,7 +251,7 @@ void LDMultiScore::write(const LDScore::Input& input, int windowSize, double rsq
         output << std::endl;
     }
     output << std::endl;
-    LOGGER << "LD score for " << m << " SNPs have been saved in the file [" + filename + "]." << std::endl;
+    LOGGER << "LD score for " << numMarker << " SNPs have been saved in the file [" + filename + "]." << std::endl;
 }
 
 template void LDMultiScore::accumulate<float>(const LDScore::Input&, const std::vector<int>&,

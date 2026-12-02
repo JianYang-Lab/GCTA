@@ -50,12 +50,12 @@ void addMFileListsOption(std::string key_store, std::string append_string, std::
         std::string line;
         while (std::getline(m_file, line)) {
             std::istringstream iss(line);
-            std::string temp_fname;
-            if (!(iss >> temp_fname)) {
+            std::string file_name;
+            if (!(iss >> file_name)) {
                 continue;
             }
-            boost::replace_all(temp_fname, "\r", "");
-            m_files.push_back(temp_fname);
+            boost::replace_all(file_name, "\r", "");
+            m_files.push_back(file_name);
         }
         m_file.close();
 
@@ -72,16 +72,16 @@ void addMFileListsOption(std::string key_store, std::string append_string, std::
             m_files.erase(ends, m_files.end());
 
             std::vector<std::string> mc_files;
-            for (auto& temp_fname : m_files) {
+            for (auto& file_name : m_files) {
                 std::string t2_fname;
-                if (temp_fname.size() < append_string.size()) {
-                    t2_fname = temp_fname + append_string;
+                if (file_name.size() < append_string.size()) {
+                    t2_fname = file_name + append_string;
                 } else {
-                    std::string ext = temp_fname.substr(temp_fname.size() - append_string.size());
+                    std::string ext = file_name.substr(file_name.size() - append_string.size());
                     if (ext == append_string) {
-                        t2_fname = temp_fname;
+                        t2_fname = file_name;
                     } else {
-                        t2_fname = temp_fname + append_string;
+                        t2_fname = file_name + append_string;
                     }
                 }
                 mc_files.push_back(t2_fname);
@@ -198,8 +198,8 @@ bool readTxtList(std::string fileName, int minFields, std::vector<std::string>& 
 }
 
 bool checkFileReadable(std::string filename) {
-    std::ifstream f(filename.c_str());
-    return f.good();
+    std::ifstream file_stream(filename.c_str());
+    return file_stream.good();
 }
 
 uint64_t getFileSize(FILE* file) {

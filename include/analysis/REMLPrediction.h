@@ -62,7 +62,7 @@ CrossValidatedBlup<Scalar> crossValidatedBLUP(
 
 // Writes the legacy .indi.blp layout: a headerless row per kept individual
 // with both the BLUP, scaled by the individual's own py value, and the
-// corresponding u entry for every variance component.
+// corresponding blupValues entry for every variance component.
 template <typename Scalar>
 void writeIndividualEffects(const std::string& filename,
                             const std::vector<std::string>& fid,
@@ -70,7 +70,7 @@ void writeIndividualEffects(const std::string& filename,
                             const std::vector<int>& keep,
                             const Vector<Scalar>& py,
                             const Vector<Scalar>& variance,
-                            const Matrix<Scalar>& u);
+                            const Matrix<Scalar>& blupValues);
 
 // Writes the legacy .indi.cvblp layout: a headerless row per kept
 // individual with both cross-validated BLUPs for every component.

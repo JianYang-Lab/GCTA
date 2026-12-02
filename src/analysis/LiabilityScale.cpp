@@ -4,38 +4,38 @@
 
 namespace {
 
-double quantileStep(double x, double y) {
-    return (y + 0.5 * x * std::pow(y, 2) + (2 * std::pow(x, 2) + 1) * std::pow(y, 3) / 6 + (6 * std::pow(x, 3) + 7 * x) * std::pow(y, 4) / 12);
+double quantileStep(double estimate, double step) {
+    return (step + 0.5 * estimate * std::pow(step, 2) + (2 * std::pow(estimate, 2) + 1) * std::pow(step, 3) / 6 + (6 * std::pow(estimate, 3) + 7 * estimate) * std::pow(step, 4) / 12);
 }
 
 } // namespace
 
-double LiabilityScale::normalUpper(double x) {
-    double z = 0.0;
-    if (x > 0) z = -1.0 * x;
-    else z = x;
+double LiabilityScale::normalUpper(double value) {
+    double z_score = 0.0;
+    if (value > 0) z_score = -1.0 * value;
+    else z_score = value;
     double sqrt2pi = 2.50662827463;
     double t0, z1, p0;
-    t0 = 1 / (1 + 0.2316419 * std::fabs(z));
-    z1 = std::exp(-0.5 * z * z) / sqrt2pi;
+    t0 = 1 / (1 + 0.2316419 * std::fabs(z_score));
+    z1 = std::exp(-0.5 * z_score * z_score) / sqrt2pi;
     p0 = z1 * t0 * (0.31938153 + t0 * (-0.356563782 + t0 * (1.781477937 + t0 * (-1.821255978 + 1.330274429 * t0))));
-    return x >= 0 ? p0 : 1.0 - p0;
+    return value >= 0 ? p0 : 1.0 - p0;
 }
 
-double LiabilityScale::normalDensity(double x) {
-    return (0.39894228 * std::exp(-0.5 * std::pow(x, 2)));
+double LiabilityScale::normalDensity(double value) {
+    return (0.39894228 * std::exp(-0.5 * std::pow(value, 2)));
 }
 
-double LiabilityScale::normalQuantile(double p, bool upper) {
-    double x = 0;
-    if (upper) p = 1 - p;
-    for (int i = 0; i < 4; i++) x = x + quantileStep(x, (normalUpper(x) - p) / normalDensity(x));
-    return (x);
+double LiabilityScale::normalQuantile(double probability, bool upper) {
+    double quantile = 0;
+    if (upper) probability = 1 - probability;
+    for (int i = 0; i < 4; i++) quantile = quantile + quantileStep(quantile, (normalUpper(quantile) - probability) / normalDensity(quantile));
+    return (quantile);
 }
 
-double LiabilityScale::transformHeritability(double P, double K, double hsq) {
-    double t = normalQuantile(1.0 - K);
-    double z = normalDensity(t);
-    double C = (K * (1 - K) / (z * z)) * (K * (1 - K) / (P * (1 - P)));
-    return (hsq * C);
+double LiabilityScale::transformHeritability(double case_proportion, double population_prevalence, double hsq) {
+    double threshold = normalQuantile(1.0 - population_prevalence);
+    double density = normalDensity(threshold);
+    double scale_factor = (population_prevalence * (1 - population_prevalence) / (density * density)) * (population_prevalence * (1 - population_prevalence) / (case_proportion * (1 - case_proportion)));
+    return (hsq * scale_factor);
 }

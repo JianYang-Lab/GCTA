@@ -44,8 +44,8 @@ class FastFAM {
     FastFAM();
     ~FastFAM();
 
-    void calculate_fam(uintptr_t* buf, const std::vector<uint32_t>& markerIndex);
-    void calculate_grammar(uintptr_t* buf, const std::vector<uint32_t>& markerIndex);
+    void calculate_fam(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
+    void calculate_grammar(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void calculate_gwa(uintptr_t* geno, const std::vector<uint32_t>& markerIndex);
     void calculate_gwa_marker(uintptr_t* geno, const std::vector<uint32_t>& markerIndex);
     void calculate_gwa_2df(uintptr_t* geno, const std::vector<uint32_t>& markerIndex);
@@ -57,15 +57,15 @@ class FastFAM {
     void output_res(const std::vector<uint8_t>& isValids, const std::vector<uint32_t> markerIndex);
     void output_res_2df(const std::vector<uint8_t>& isValids, const std::vector<uint32_t> markerIndex);
 
-    void genRandY(uint64_t* buf, int num_marker);
-    void estBeta(uint64_t* buf, int num_marker);
+    void genRandY(uint64_t* genobuf, int num_marker);
+    void estBeta(uint64_t* genobuf, int num_marker);
 
     double MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno, bool& isSig);
     double spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno, bool& isSig);
     double spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno, bool& isSig, const double rho, double& logLikelihood);
 
     void conditionCovarReg(Eigen::Ref<Eigen::VectorXd> pheno);
-    void conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> y);
+    void conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno);
 
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();
@@ -113,7 +113,7 @@ class FastFAM {
     Eigen::ConjugateGradient<SpMat, Eigen::Lower | Eigen::Upper> solver;
     void grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void decodeGenoBlock(uintptr_t* geno, const std::vector<uint32_t>& markerIndex, int start, int count,
-                         Eigen::MatrixXd& X, std::vector<uint8_t>& isValids);
+                         Eigen::MatrixXd& genotype_matrix, std::vector<uint8_t>& isValids);
     std::vector<double> v_chisq;
     std::vector<double> v_c_infs;
     std::vector<uint8_t> bValids;
@@ -133,7 +133,7 @@ class FastFAM {
     double VR_copy;
 
     void inverseFAM(SpMat& fam, double VG, double VR);
-    void makeIH(Eigen::MatrixXd& X);
+    void makeIH(Eigen::MatrixXd& covariate_matrix);
     void grammar(SpMat& fam, double VG, double VR);
 
     static std::map<std::string, std::string> options;
@@ -190,7 +190,7 @@ class FastFAM {
     void calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void getX(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     bool binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, int maxIter, double threshold);
-    double binLogL(double cur_tao, const SpMat& fam, const SpMat& W, const Eigen::Ref<Eigen::VectorXd> Y, const Eigen::Ref<Eigen::MatrixXd> X);
+    double binLogL(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix);
 
     void output_res_spa(const std::vector<uint8_t>& isValids, const std::vector<uint32_t> markerIndex);
     float* Tscore = NULL;

@@ -48,7 +48,7 @@ class LD {
   public:
     LD(Geno* geno);
     ~LD();
-    void readGeno(uint64_t* buf, int num_marker);
+    void readGeno(uint64_t* genobuf, int num_marker);
     void readLD();
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();

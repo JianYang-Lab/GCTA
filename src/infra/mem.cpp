@@ -23,10 +23,10 @@
 int parseLine(char* line) {
     // This assumes that a digit will be found and the line ends in " Kb".
     int i = strlen(line);
-    const char* p = line;
-    while (*p < '0' || *p > '9') p++;
+    const char* cursor = line;
+    while (*cursor < '0' || *cursor > '9') cursor++;
     line[i - 3] = '\0';
-    i = atoi(p);
+    i = atoi(cursor);
     return i;
 }
 

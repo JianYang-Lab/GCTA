@@ -11,12 +11,12 @@
 #include <limits>
 #include <vector>
 
-double SPA::K1adj(double t1, double q) {
+double SPA::K1adj(double t1, double observedStatistic) {
     if (bFast) {
-        double temp2dtemp1 = ((muNZ * gNZ) / ((1.0 - muNZ) * (-gNZ * t1).exp() + muNZ)).sum();
-        return temp2dtemp1 + NAmu + NAsigma * t1 - q;
+        double sumTerm = ((muNZ * gNZ) / ((1.0 - muNZ) * (-gNZ * t1).exp() + muNZ)).sum();
+        return sumTerm + NAmu + NAsigma * t1 - observedStatistic;
     } else {
-        return ((mu * geno) / ((1.0 - mu) * (-geno * t1).exp() + mu)).sum() - q;
+        return ((mu * geno) / ((1.0 - mu) * (-geno * t1).exp() + mu)).sum() - observedStatistic;
     }
 }
 
@@ -67,18 +67,18 @@ inline void SPA::KorgK2(double t1, KS* ks) {
     }
 }
 
-double SPA::getSaddleProb(double zeta, double q) {
+double SPA::getSaddleProb(double zeta, double observedStatistic) {
     KS ks;
     KorgK2(zeta, &ks);
     double k1 = ks.k1;
     double k2 = ks.k2;
     double pval = 0;
     if (std::isfinite(k1) && std::isfinite(k2)) {
-        double temp1 = zeta * q - k1;
-        double w = sgn(zeta) * std::sqrt(2.0) * std::sqrt(temp1);
-        double wi = 1.0 / w;
-        double v = zeta * std::sqrt(k2);
-        double z_test = w + wi * std::log(v * wi);
+        double scaledDiff = zeta * observedStatistic - k1;
+        double rootTerm = sgn(zeta) * std::sqrt(2.0) * std::sqrt(scaledDiff);
+        double wi = 1.0 / rootTerm;
+        double secondTerm = zeta * std::sqrt(k2);
+        double z_test = rootTerm + wi * std::log(secondTerm * wi);
         if (z_test > 0) {
             pval = StatLib::pnorm(z_test, false);
         } else {
@@ -88,16 +88,16 @@ double SPA::getSaddleProb(double zeta, double q) {
     return (pval);
 }
 
-SPA::K1Res SPA::getRootK1(double init, double q, double thresh, int maxIter) {
+SPA::K1Res SPA::getRootK1(double init, double observedStatistic, double thresh, int maxIter) {
     K1Res res;
-    if (q >= gPos || q <= gNeg) {
+    if (observedStatistic >= gPos || observedStatistic <= gNeg) {
         res.root = std::numeric_limits<double>::infinity();
         res.nIter = 0;
         res.bConverge = true;
         return (res);
     } else {
         double t1 = init;
-        double K1eval = K1adj(t1, q);
+        double K1eval = K1adj(t1, observedStatistic);
         double prevJump = std::numeric_limits<double>::infinity();
         int nIter = 1;
         while (true) {
@@ -115,12 +115,12 @@ SPA::K1Res SPA::getRootK1(double init, double q, double thresh, int maxIter) {
                 res.bConverge = false;
                 break;
             }
-            double newK1 = K1adj(tnew, q);
+            double newK1 = K1adj(tnew, observedStatistic);
             if (sgn(K1eval) != sgn(newK1)) {
                 double absTnewT1 = std::abs(tnew - t1);
                 if (absTnewT1 > prevJump - thresh) {
                     tnew = t1 + sgn(newK1 - K1eval) * prevJump * 0.5;
-                    newK1 = K1adj(tnew, q);
+                    newK1 = K1adj(tnew, observedStatistic);
                     prevJump = prevJump * 0.5;
                 } else {
                     prevJump = absTnewT1;
@@ -136,10 +136,10 @@ SPA::K1Res SPA::getRootK1(double init, double q, double thresh, int maxIter) {
     }
 }
 
-SPA::SPA(const Eigen::VectorXd& mu, double q, double qinv, const Eigen::Ref<const Eigen::VectorXd>& rgen, const std::vector<uint32_t>& index) {
+SPA::SPA(const Eigen::VectorXd& mu, double observedStatistic, double qinv, const Eigen::Ref<const Eigen::VectorXd>& rgen, const std::vector<uint32_t>& index) {
     this->mu = mu.array();
     nSample = mu.size();
-    this->q = q;
+    this->q = observedStatistic;
     this->qinv = qinv;
     this->geno = rgen.array();
     gPos = 0;
@@ -171,7 +171,7 @@ SPA::SPA(const Eigen::VectorXd& mu, double q, double qinv, const Eigen::Ref<cons
             curIndex++;
         }
 
-        NAmu = (qinv + q) * 0.5 - (gNZ * muNZ).sum();
+        NAmu = (qinv + observedStatistic) * 0.5 - (gNZ * muNZ).sum();
         NAsigma = mu1muG.sum() - mu1muNZG.sum();
     }
 }

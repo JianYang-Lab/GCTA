@@ -206,15 +206,15 @@ gzfilebuf::underflow() {
 
 // Write put area to gzipped file
 gzfilebuf::int_type
-gzfilebuf::overflow(int_type c) {
+gzfilebuf::overflow(int_type extra_char) {
     // Determine whether put area is in use
     if (this->pbase()) {
         // Double-check pointer range
         if (this->pptr() > this->epptr() || this->pptr() < this->pbase())
             return traits_type::eof();
         // Add extra character to buffer if not EOF
-        if (!traits_type::eq_int_type(c, traits_type::eof())) {
-            *(this->pptr()) = traits_type::to_char_type(c);
+        if (!traits_type::eq_int_type(extra_char, traits_type::eof())) {
+            *(this->pptr()) = traits_type::to_char_type(extra_char);
             this->pbump(1);
         }
         // Number of characters to write to file
@@ -232,29 +232,29 @@ gzfilebuf::overflow(int_type c) {
         }
     }
     // Write extra character to file if not EOF
-    else if (!traits_type::eq_int_type(c, traits_type::eof())) {
+    else if (!traits_type::eq_int_type(extra_char, traits_type::eof())) {
         // If the file hasn't been opened for writing, produce error
         if (!this->is_open() || !(io_mode & std::ios_base::out))
             return traits_type::eof();
         // Impromptu char buffer (allows "unbuffered" output)
-        char_type last_char = traits_type::to_char_type(c);
+        char_type last_char = traits_type::to_char_type(extra_char);
         // If gzipped file won't accept this character, fail
         if (gzwrite(file, &last_char, 1) != 1)
             return traits_type::eof();
     }
 
-    // If you got here, you have succeeded (even if c was EOF)
+    // If you got here, you have succeeded (even if extra_char was EOF)
     // The return value should therefore be non-EOF
-    if (traits_type::eq_int_type(c, traits_type::eof()))
-        return traits_type::not_eof(c);
+    if (traits_type::eq_int_type(extra_char, traits_type::eof()))
+        return traits_type::not_eof(extra_char);
     else
-        return c;
+        return extra_char;
 }
 
 // Assign new buffer
 std::streambuf*
-gzfilebuf::setbuf(char_type* p,
-                  std::streamsize n) {
+gzfilebuf::setbuf(char_type* external_buffer,
+                  std::streamsize external_buffer_size) {
     // First make sure stuff is sync'ed, for safety
     if (this->sync() == -1)
         return NULL;
@@ -262,7 +262,7 @@ gzfilebuf::setbuf(char_type* p,
     // "Unbuffered" only really refers to put [27.8.1.4.10], while get needs at
     // least a buffer of size 1 (very inefficient though, therefore make it bigger?)
     // This follows from [27.5.2.4.3]/12 (gptr needs to point at something, it seems)
-    if (!p || !n) {
+    if (!external_buffer || !external_buffer_size) {
         // Replace existing buffer (if any) with small internal buffer
         this->disable_buffer();
         buffer = NULL;
@@ -272,8 +272,8 @@ gzfilebuf::setbuf(char_type* p,
     } else {
         // Replace existing buffer (if any) with external buffer
         this->disable_buffer();
-        buffer = p;
-        buffer_size = n;
+        buffer = external_buffer;
+        buffer_size = external_buffer_size;
         own_buffer = false;
         this->enable_buffer();
     }
@@ -299,7 +299,7 @@ void gzfilebuf::enable_buffer() {
             this->setg(buffer, buffer, buffer);
             // Setup entire internal buffer as put area.
             // The one-past-end pointer actually points to the last element of the buffer,
-            // so that overflow(c) can safely add the extra character c to the sequence.
+            // so that overflow(extra_char) can safely add the extra character extra_char to the sequence.
             // These pointers remain in place for the duration of the buffer
             this->setp(buffer, buffer + buffer_size - 1);
         } else {

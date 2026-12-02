@@ -27,9 +27,9 @@ class Covar {
     bool getCommonSampleIndex(const std::vector<std::string>& sampleIDs, std::vector<uint32_t>& keep_index, std::vector<uint32_t>& covar_index);
     bool hasCovar();
     bool hasEnvir();
-    bool getCovarXRaw(const std::vector<std::string>& sampleIDs, std::vector<double>& X, std::vector<uint32_t>& keep_index);
-    bool getCovarX(const std::vector<std::string>& sampleIDs, std::vector<double>& X, std::vector<uint32_t>& keep_index);
-    bool getEnvirX(const std::vector<std::string>& sampleIDs, std::vector<double>& X, std::vector<uint32_t>& keep_index);
+    bool getCovarXRaw(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index);
+    bool getCovarX(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index);
+    bool getEnvirX(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index);
     bool setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>>* map_order = NULL);
 
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);

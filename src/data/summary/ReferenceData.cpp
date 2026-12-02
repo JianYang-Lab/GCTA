@@ -85,11 +85,11 @@ void V2ReferenceData::load() {
     geno_items.clear();
     std::vector<GenoBufItem> items;
     items.reserve(include_.size());
-    auto callback = [this, &raw_include](uintptr_t* buffer, const std::vector<uint32_t>& indices) {
+    auto callback = [this, &raw_include](uintptr_t* genobuf, const std::vector<uint32_t>& indices) {
         for (size_t index = 0; index < indices.size(); index++) {
             GenoBufItem item;
             item.extractedMarkerIndex = indices[index];
-            geno->getGenoDouble(buffer, index, &item);
+            geno->getGenoDouble(genobuf, index, &item);
             int raw_index = raw_include[indices[index]];
             mu_[raw_index] = 2.0 * item.af;
             geno_items[raw_index] = std::move(item);

@@ -51,7 +51,7 @@ std::vector<std::string> updateSnpFreq(const std::vector<std::string>& metaNames
 void restrictEffects(const std::map<std::string, int>& metaSnpNameMap,
                      const std::vector<std::string>& snpNames, const std::vector<int>& remain,
                      Eigen::MatrixXd& freq, Eigen::MatrixXd& beta, Eigen::MatrixXd& se,
-                     Eigen::MatrixXd& N, Eigen::VectorXd& bzy, Eigen::VectorXd& bzySe,
+                     Eigen::MatrixXd& sampleSizes, Eigen::VectorXd& bzy, Eigen::VectorXd& bzySe,
                      Eigen::VectorXd& bzyN, int ncovar);
 double estimateSampleSize(const std::vector<int>& remain, const Eigen::VectorXd& freq,
                           const Eigen::VectorXd& beta, const Eigen::VectorXd& se,

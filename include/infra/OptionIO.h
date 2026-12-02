@@ -37,19 +37,19 @@ bool checkFileReadable(std::string filename);
 uint64_t getFileSize(FILE* file);
 
 template <typename T>
-void readBytes(FILE* file, int num_item, T* buffer) {
-    if (num_item != fread(buffer, sizeof(T), num_item, file)) {
+void readBytes(FILE* file, int num_item, T* destination) {
+    if (num_item != fread(destination, sizeof(T), num_item, file)) {
         LOGGER.e(0, "on reading bgen file on position " + std::to_string(ftell(file)));
     }
 }
 
 template <typename T>
 T read1Byte(FILE* file) {
-    T buffer;
-    if (1 != fread(&buffer, sizeof(T), 1, file)) {
+    T destination;
+    if (1 != fread(&destination, sizeof(T), 1, file)) {
         LOGGER.e(0, "on reading bgen file on position " + std::to_string(ftell(file)));
     }
-    return buffer;
+    return destination;
 }
 
 template <typename T>

@@ -53,8 +53,8 @@ bool REMLInversion::invertV(const std::vector<Matrix<Scalar>>& components,
         LOGGER << "Warning: the variance-covaraince matrix V is invertible." << std::endl;
         if (policy.diagonalAdjustment == 1) {
             LOGGER << "A small positive value is added to the diagonals. The results might not be reliable!" << std::endl;
-            double d_buf = inverse.diagonal().mean() * policy.diagonalMultiplier;
-            for (int j = 0; j < sampleCount; j++) inverse(j, j) += d_buf;
+            double diagonal_adjustment = inverse.diagonal().mean() * policy.diagonalMultiplier;
+            for (int j = 0; j < sampleCount; j++) inverse(j, j) += diagonal_adjustment;
             // Reuse the method left by the failed attempt, as the legacy retry does.
             if (!invertSquare(inverse, logdet, rank, method)) {
                 LOGGER << "Still can't be inverted. Try --reml-alg-inv 2 " << std::endl;

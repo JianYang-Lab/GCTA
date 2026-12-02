@@ -72,18 +72,18 @@ struct Fixture {
 
 bool testMake() {
     Fixture fixture;
-    Eigen::MatrixXf X;
-    const bool have_mis = GenotypeMatrix::make(fixture.input(), X);
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = GenotypeMatrix::make(fixture.input(), genotypes);
     return check(have_mis, "missing value was not reported") &&
-           checkMatrix(X, {{1e6f, 1.0f}, {1.0f, 2.0f}}, "make genotypes");
+           checkMatrix(genotypes, {{1e6f, 1.0f}, {1.0f, 2.0f}}, "make genotypes");
 }
 
 bool testMakeAlleleFlip() {
     Fixture fixture;
     fixture.refA[1] = "G";
-    Eigen::MatrixXf X;
-    GenotypeMatrix::make(fixture.input(), X);
-    return checkMatrix(X, {{1e6f, 1.0f}, {1.0f, 0.0f}}, "make flipped genotypes");
+    Eigen::MatrixXf genotypes;
+    GenotypeMatrix::make(fixture.input(), genotypes);
+    return checkMatrix(genotypes, {{1e6f, 1.0f}, {1.0f, 0.0f}}, "make flipped genotypes");
 }
 
 bool testMakeDosageClearsRows() {
@@ -91,10 +91,10 @@ bool testMakeDosageClearsRows() {
     fixture.keep = {0};
     fixture.dosage = true;
     fixture.genoDose = {{0.5f, 1.5f}};
-    Eigen::MatrixXf X;
-    const bool have_mis = GenotypeMatrix::make(fixture.input(), X);
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = GenotypeMatrix::make(fixture.input(), genotypes);
     return check(!have_mis, "dosage missing value reported") &&
-           checkMatrix(X, {{0.5f, 1.5f}}, "make dosage values") &&
+           checkMatrix(genotypes, {{0.5f, 1.5f}}, "make dosage values") &&
            check(fixture.genoDose[0].empty(), "dosage row was not cleared");
 }
 
@@ -103,26 +103,26 @@ bool testMakeDosageMissing() {
     fixture.keep = {0};
     fixture.dosage = true;
     fixture.genoDose = {{1e6f, 0.5f}};
-    Eigen::MatrixXf X;
-    const bool have_mis = GenotypeMatrix::make(fixture.input(), X);
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = GenotypeMatrix::make(fixture.input(), genotypes);
     return check(have_mis, "dosage missing value was not reported") &&
-           checkMatrix(X, {{1e6f, 0.5f}}, "make dosage missing");
+           checkMatrix(genotypes, {{1e6f, 0.5f}}, "make dosage missing");
 }
 
 bool testDominance() {
     Fixture fixture;
-    Eigen::MatrixXf X;
-    const bool have_mis = GenotypeMatrix::makeDominance(fixture.input(), X);
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = GenotypeMatrix::makeDominance(fixture.input(), genotypes);
     return check(have_mis, "dominance missing value was not reported") &&
-           checkMatrix(X, {{1e6f, 0.25f}, {0.25f, -1.5f}}, "dominance coding");
+           checkMatrix(genotypes, {{1e6f, 0.25f}, {0.25f, -1.5f}}, "dominance coding");
 }
 
 bool testDominanceObservedZero() {
     Fixture fixture;
     fixture.snp2[0][1] = false;
-    Eigen::MatrixXf X;
-    GenotypeMatrix::makeDominance(fixture.input(), X);
-    return checkMatrix(X, {{1e6f, 0.25f}, {0.0f, -1.5f}}, "dominance observed zero");
+    Eigen::MatrixXf genotypes;
+    GenotypeMatrix::makeDominance(fixture.input(), genotypes);
+    return checkMatrix(genotypes, {{1e6f, 0.25f}, {0.0f, -1.5f}}, "dominance observed zero");
 }
 
 bool testDominanceDosage() {
@@ -130,10 +130,10 @@ bool testDominanceDosage() {
     fixture.keep = {0};
     fixture.dosage = true;
     fixture.genoDose = {{0.25f, 1.5f}};
-    Eigen::MatrixXf X;
-    const bool have_mis = GenotypeMatrix::makeDominance(fixture.input(), X);
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = GenotypeMatrix::makeDominance(fixture.input(), genotypes);
     return check(!have_mis, "dominance dosage missing value reported") &&
-           checkMatrix(X, {{0.0f, -1.5f}}, "dominance dosage coding") &&
+           checkMatrix(genotypes, {{0.0f, -1.5f}}, "dominance dosage coding") &&
            check(fixture.genoDose[0].empty(), "dominance dosage row was not cleared");
 }
 
@@ -141,17 +141,17 @@ bool testDominanceDosage() {
 
 bool testStandardize() {
     Fixture fixture;
-    Eigen::MatrixXf X(2, 2);
-    X << 1.0f, 2.0f, 0.0f, 1.0f;
+    Eigen::MatrixXf genotypes(2, 2);
+    genotypes << 1.0f, 2.0f, 0.0f, 1.0f;
     Eigen::VectorXd sd;
-    GenotypeMatrix::standardize(fixture.input(), X, sd, false, true);
+    GenotypeMatrix::standardize(fixture.input(), genotypes, sd, false, true);
     const double scale = std::sqrt(1.0 / (0.25 * (1.0 - 0.5 * 0.25)));
     bool ok = checkSd(sd, {scale, scale}, "standardize sd") &&
-              checkMatrixNear(X, {{(1.0 - 0.25) * scale, (2.0 - 0.25) * scale}, {(0.0 - 0.25) * scale, (1.0 - 0.25) * scale}}, 1e-5,
+              checkMatrixNear(genotypes, {{(1.0 - 0.25) * scale, (2.0 - 0.25) * scale}, {(0.0 - 0.25) * scale, (1.0 - 0.25) * scale}}, 1e-5,
                               "standardize values");
-    X << 1.0f, 2.0f, 0.0f, 1.0f;
-    GenotypeMatrix::standardize(fixture.input(), X, sd, false, false);
-    return ok && checkMatrixNear(X, {{0.75, 1.75}, {-0.25, 0.75}}, 1e-6,
+    genotypes << 1.0f, 2.0f, 0.0f, 1.0f;
+    GenotypeMatrix::standardize(fixture.input(), genotypes, sd, false, false);
+    return ok && checkMatrixNear(genotypes, {{0.75, 1.75}, {-0.25, 0.75}}, 1e-6,
                                  "standardize unscaled");
 }
 
@@ -160,43 +160,43 @@ bool testStandardizeDosage() {
     fixture.include = {0};
     fixture.dosage = true;
     fixture.mu = {1.0, 1.0};
-    Eigen::MatrixXf X(2, 1);
-    X << 0.5f, 1.5f;
+    Eigen::MatrixXf genotypes(2, 1);
+    genotypes << 0.5f, 1.5f;
     Eigen::VectorXd sd;
-    GenotypeMatrix::standardize(fixture.input(), X, sd, false, true);
+    GenotypeMatrix::standardize(fixture.input(), genotypes, sd, false, true);
     const double scale = std::sqrt(1.0 / 0.5);
     return checkSd(sd, {scale}, "standardize dosage sd") &&
-           checkMatrixNear(X, {{-0.5 * scale}, {0.5 * scale}}, 1e-6,
+           checkMatrixNear(genotypes, {{-0.5 * scale}, {0.5 * scale}}, 1e-6,
                            "standardize dosage values");
 }
 
 bool testScaleXchr() {
     Fixture fixture;
-    Eigen::MatrixXf X(2, 2);
-    X << 1.0f, 1e6f, 0.0f, 1.0f;
+    Eigen::MatrixXf genotypes(2, 2);
+    genotypes << 1.0f, 1e6f, 0.0f, 1.0f;
     Eigen::VectorXd sd;
-    GenotypeMatrix::standardize(fixture.input(), X, sd, true, false);
-    GenotypeMatrix::scaleXchr(fixture.input(), X, true);
+    GenotypeMatrix::standardize(fixture.input(), genotypes, sd, true, false);
+    GenotypeMatrix::scaleXchr(fixture.input(), genotypes, true);
     const double scale = std::sqrt(0.5);
-    return checkMatrixNear(X, {{(1.0 - 0.25) * scale, 0.0}, {-0.25, 0.75}}, 1e-6,
+    return checkMatrixNear(genotypes, {{(1.0 - 0.25) * scale, 0.0}, {-0.25, 0.75}}, 1e-6,
                            "xchr scaling");
 }
 
 bool testStandardizeDominance() {
     Fixture fixture;
-    Eigen::MatrixXf X(2, 2);
-    X << 1.0f, 2.0f, 0.0f, 1e6f;
+    Eigen::MatrixXf genotypes(2, 2);
+    genotypes << 1.0f, 2.0f, 0.0f, 1e6f;
     Eigen::VectorXd sd;
-    GenotypeMatrix::standardizeDominance(fixture.input(), X, sd, true, true);
+    GenotypeMatrix::standardizeDominance(fixture.input(), genotypes, sd, true, true);
     const double scale = 1.0 / (0.25 * (1.0 - 0.5 * 0.25));
     const double psq = 0.5 * 0.25 * 0.25;
     bool ok = checkSd(sd, {scale, scale}, "dominance sd") &&
-              checkMatrixNear(X, {{(1.0 - psq) * scale, (2.0 - psq) * scale}, {(0.0 - psq) * scale, 0.0}}, 1e-5,
+              checkMatrixNear(genotypes, {{(1.0 - psq) * scale, (2.0 - psq) * scale}, {(0.0 - psq) * scale, 0.0}}, 1e-5,
                               "dominance standardized");
-    X << 1.0f, 2.0f, 0.0f, 1e6f;
-    GenotypeMatrix::standardizeDominance(fixture.input(), X, sd, true, false);
+    genotypes << 1.0f, 2.0f, 0.0f, 1e6f;
+    GenotypeMatrix::standardizeDominance(fixture.input(), genotypes, sd, true, false);
     return ok && checkSd(sd, {0.21875 * 0.21875, 0.21875 * 0.21875}, "dominance unscaled sd") &&
-           checkMatrixNear(X, {{1.0 - psq, 2.0 - psq}, {0.0 - psq, 0.0}}, 1e-6,
+           checkMatrixNear(genotypes, {{1.0 - psq, 2.0 - psq}, {0.0 - psq, 0.0}}, 1e-6,
                            "dominance unscaled values");
 }
 
@@ -205,58 +205,58 @@ bool testStandardizeDominanceAccumulatesSd() {
     fixture.include = {0};
     fixture.dosage = true;
     fixture.mu = {1.0, 1.0};
-    Eigen::MatrixXf X(2, 1);
-    X << 0.5f, 1.5f;
+    Eigen::MatrixXf genotypes(2, 1);
+    genotypes << 0.5f, 1.5f;
     Eigen::VectorXd sd(1);
     sd << 1.0;
-    GenotypeMatrix::standardizeDominance(fixture.input(), X, sd, false, true);
+    GenotypeMatrix::standardizeDominance(fixture.input(), genotypes, sd, false, true);
     return checkSd(sd, {2.0 / 3.0}, "dominance accumulated sd") &&
-           checkMatrixNear(X, {{0.0}, {2.0 / 3.0}}, 1e-6, "dominance accumulated values");
+           checkMatrixNear(genotypes, {{0.0}, {2.0 / 3.0}}, 1e-6, "dominance accumulated values");
 }
 
 bool testSubset() {
     Fixture fixture;
-    Eigen::MatrixXf X;
+    Eigen::MatrixXf genotypes;
     const std::vector<int> indices{0, 1};
-    const bool made = GenotypeMatrix::makeSubset(fixture.input(), indices, false, X);
+    const bool made = GenotypeMatrix::makeSubset(fixture.input(), indices, false, genotypes);
     return check(made, "subset was not built") &&
-           checkMatrixNear(X, {{0.0, 0.75}, {0.75, 1.75}}, 1e-6, "subset values");
+           checkMatrixNear(genotypes, {{0.0, 0.75}, {0.75, 1.75}}, 1e-6, "subset values");
 }
 
 bool testSubsetScaled() {
     Fixture fixture;
-    Eigen::MatrixXf X;
+    Eigen::MatrixXf genotypes;
     const std::vector<int> indices{0, 1};
-    GenotypeMatrix::makeSubset(fixture.input(), indices, true, X);
+    GenotypeMatrix::makeSubset(fixture.input(), indices, true, genotypes);
     const double scale = std::sqrt(1.0 / (0.25 * (1.0 - 0.5 * 0.25)));
-    return checkMatrixNear(X, {{0.0, 0.75 * scale}, {0.75 * scale, 1.75 * scale}},
+    return checkMatrixNear(genotypes, {{0.0, 0.75 * scale}, {0.75 * scale, 1.75 * scale}},
                            1e-5, "scaled subset values");
 }
 
 bool testSubsetEmpty() {
     Fixture fixture;
-    Eigen::MatrixXf X;
-    const bool made = GenotypeMatrix::makeSubset(fixture.input(), {}, false, X);
+    Eigen::MatrixXf genotypes;
+    const bool made = GenotypeMatrix::makeSubset(fixture.input(), {}, false, genotypes);
     return check(!made, "empty subset was accepted");
 }
 
 bool testDominanceSubset() {
     Fixture fixture;
-    Eigen::MatrixXf X;
+    Eigen::MatrixXf genotypes;
     const std::vector<int> indices{0, 1};
-    const bool made = GenotypeMatrix::makeDominanceSubset(fixture.input(), indices, false, X);
+    const bool made = GenotypeMatrix::makeDominanceSubset(fixture.input(), indices, false, genotypes);
     return check(made, "dominance subset was not built") &&
-           checkMatrixNear(X, {{0.0, 0.21875}, {0.21875, -1.53125}}, 1e-6,
+           checkMatrixNear(genotypes, {{0.0, 0.21875}, {0.21875, -1.53125}}, 1e-6,
                            "dominance subset values");
 }
 
 bool testDominanceSubsetScaled() {
     Fixture fixture;
-    Eigen::MatrixXf X;
+    Eigen::MatrixXf genotypes;
     const std::vector<int> indices{0, 1};
-    GenotypeMatrix::makeDominanceSubset(fixture.input(), indices, true, X);
+    GenotypeMatrix::makeDominanceSubset(fixture.input(), indices, true, genotypes);
     const double scale = 1.0 / (0.25 * (1.0 - 0.5 * 0.25));
-    return checkMatrixNear(X, {{0.0, 0.21875 * scale}, {0.21875 * scale, -1.53125 * scale}},
+    return checkMatrixNear(genotypes, {{0.0, 0.21875 * scale}, {0.21875 * scale, -1.53125 * scale}},
                            1e-5, "scaled dominance subset values");
 }
 

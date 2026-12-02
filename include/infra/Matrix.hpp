@@ -22,11 +22,11 @@ enum INVmethod {
 };
 
 template <typename MatrixType>
-bool _LLT(MatrixType& A, double& logdet) {
-    auto* vi = A.data();
-    Eigen::Matrix<typename MatrixType::Scalar, Eigen::Dynamic, 1> diag = A.diagonal();
+bool _LLT(MatrixType& matrix, double& logdet) {
+    auto* vi = matrix.data();
+    Eigen::Matrix<typename MatrixType::Scalar, Eigen::Dynamic, 1> diag = matrix.diagonal();
 
-    int info, cols = (int)A.cols();
+    int info, cols = (int)matrix.cols();
     char uplo = 'L';
     LOGGER.ts("LLT");
 #if GCTA_CPU_x86
@@ -35,52 +35,52 @@ bool _LLT(MatrixType& A, double& logdet) {
     dpotrf_(&uplo, &cols, vi, &cols, &info);
 #endif
     if (info == 0) {
-        logdet = A.diagonal().array().square().log().sum();
+        logdet = matrix.diagonal().array().square().log().sum();
 #if GCTA_CPU_x86
         dpotri(&uplo, &cols, vi, &cols, &info);
 #else
         dpotri_(&uplo, &cols, vi, &cols, &info);
 #endif
         if (info == 0) {
-            A.template triangularView<Eigen::Upper>() = A.transpose();
+            matrix.template triangularView<Eigen::Upper>() = matrix.transpose();
             return true;
         }
     }
 
-    A.template triangularView<Eigen::Lower>() = A.transpose();
-    A.diagonal() = diag;
+    matrix.template triangularView<Eigen::Lower>() = matrix.transpose();
+    matrix.diagonal() = diag;
     return false;
 }
 
 template <typename MatrixType>
-bool SquareMatrixInverse(MatrixType& A, double& logdet, int& rank, INVmethod& method) {
-    int n = A.rows();
+bool SquareMatrixInverse(MatrixType& matrix, double& logdet, int& rank, INVmethod& method) {
+    int dimension = matrix.rows();
     bool ret = false;
     switch (method) {
     case INV_LLT: {
-        if (_LLT(A, logdet)) {
+        if (_LLT(matrix, logdet)) {
             method = INV_LLT;
             ret = true;
             break;
         }
     }
     case INV_LU: {
-        Eigen::PartialPivLU<MatrixType> lu(A);
+        Eigen::PartialPivLU<MatrixType> lu(matrix);
         double det = lu.determinant();
         if (det >= 1e-10 || det <= -1e-10) {
             logdet = lu.matrixLU().diagonal().array().abs().log().sum();
-            A = lu.inverse();
+            matrix = lu.inverse();
             method = INV_LU;
             ret = true;
             break;
         }
     }
     case INV_QR: {
-        Eigen::HouseholderQR<MatrixType> qr(A);
+        Eigen::HouseholderQR<MatrixType> qr(matrix);
         double det = qr.absDeterminant();
         if (det > 1e-16) {
             logdet = qr.logAbsDeterminant();
-            A = qr.solve(MatrixType::Identity(n, n));
+            matrix = qr.solve(MatrixType::Identity(dimension, dimension));
             method = INV_QR;
             ret = true;
             break;
@@ -89,17 +89,17 @@ bool SquareMatrixInverse(MatrixType& A, double& logdet, int& rank, INVmethod& me
     case INV_FQR:
         // not necessary
         {
-            Eigen::ColPivHouseholderQR<MatrixType> qr(A);
+            Eigen::ColPivHouseholderQR<MatrixType> qr(matrix);
             if (qr.isInvertible()) {
                 logdet = qr.logAbsDeterminant();
-                A = qr.inverse();
+                matrix = qr.inverse();
                 method = INV_QR;
                 ret = true;
                 break;
             } else {
                 rank = qr.rank();
                 // it will be extreme slow or not accurate
-                if (n > 50000 || 1.0 * rank / n < 0.99) {
+                if (dimension > 50000 || 1.0 * rank / dimension < 0.99) {
                     ret = false;
                     break;
                 }

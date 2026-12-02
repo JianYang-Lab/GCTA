@@ -107,10 +107,10 @@ void output_snp_effect_for_pc(std::string output_file, std::vector<std::string> 
         std::string snpbuf = meta_snp_name[meta_snp_remain[i]];
         std::map<std::string, int>::iterator iter = snp_name_map.find(snpbuf);
         if (iter == snp_name_map.end()) continue;
-        int i_buf = iter->second;
-        records.push_back({snp_name[i_buf], snp_a1[meta_snp_remain[i]], snp_a2[meta_snp_remain[i]],
-                           snp_freq(i_buf), snp_b(i_buf), snp_se(i_buf), snp_pval(meta_snp_remain[i]),
-                           snp_n(i_buf), snp_b_adj(i_buf), bzx_hat(i_buf)});
+        int snp_index = iter->second;
+        records.push_back({snp_name[snp_index], snp_a1[meta_snp_remain[i]], snp_a2[meta_snp_remain[i]],
+                           snp_freq(snp_index), snp_b(snp_index), snp_se(snp_index), snp_pval(meta_snp_remain[i]),
+                           snp_n(snp_index), snp_b_adj(snp_index), bzx_hat(snp_index)});
     }
     PCAdjust::writeAdjusted(ofile, records);
     ofile.close();
@@ -303,10 +303,10 @@ void PCAdjustWorkflow::run() {
                               bzy, bzy_se, bzy_n, npheno - 1);
 
     // Estimate delta
-    int m = include_.size();
-    eigenVector bzy_adj(m);
-    eigenVector bzx_hat(m);
-    bzy_adj.setZero(m);
+    int numSnp = include_.size();
+    eigenVector bzy_adj(numSnp);
+    eigenVector bzx_hat(numSnp);
+    bzy_adj.setZero(numSnp);
     int wind_size = options_.windowSize;
     wind_size = wind_size * 1000;
 

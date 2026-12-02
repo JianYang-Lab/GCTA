@@ -70,26 +70,26 @@ bool equals(const std::vector<std::string>& actual, const std::vector<std::strin
 // Weighted leave-one-chromosome-out matrix written out without makeLocoGrm.
 MLMA::Matrix<double> expectedLoco(const std::vector<MLMA::Matrix<double>>& grms,
                                   const std::vector<float>& markerCounts, std::size_t target, const std::vector<int>& kp,
-                                  unsigned long n) {
-    MLMA::Matrix<double> result = MLMA::Matrix<double>::Zero(n, n);
+                                  unsigned long numIndi) {
+    MLMA::Matrix<double> result = MLMA::Matrix<double>::Zero(numIndi, numIndi);
     double count = 0.0;
     for (std::size_t c = 0; c < grms.size(); c++) {
         if (c == target) continue;
         count += markerCounts[c];
-        for (unsigned long i = 0; i < n; i++) {
-            for (unsigned long j = 0; j < n; j++) {
+        for (unsigned long i = 0; i < numIndi; i++) {
+            for (unsigned long j = 0; j < numIndi; j++) {
                 result(i, j) += grms[c](kp[i], kp[j]) * markerCounts[c];
             }
         }
     }
-    for (unsigned long i = 0; i < n; i++) {
-        for (unsigned long j = 0; j < n; j++) result(i, j) /= count;
+    for (unsigned long i = 0; i < numIndi; i++) {
+        for (unsigned long j = 0; j < numIndi; j++) result(i, j) /= count;
     }
     return result;
 }
 
 bool testTwoPhaseDriver() {
-    const unsigned long n = 5;
+    const unsigned long numIndi = 5;
     const std::vector<int> chromosomes{3, 1, 2};
     const std::vector<int> kp{2, 0, 4, 1, 3};
     const std::vector<std::vector<int>> markers{{0, 1}, {2, 3, 4, 5, 6}, {7, 8, 9}};
@@ -97,22 +97,22 @@ bool testTwoPhaseDriver() {
     std::vector<std::string> calls;
     MLMALOCO::State state = MLMALOCO::build(chromosomes, [&](int chr) -> MLMALOCO::Built {
         calls.push_back("build:" + std::to_string(chr));
-        const std::size_t c = static_cast<std::size_t>(
+        const std::size_t chromosomeIndex = static_cast<std::size_t>(
             std::find(chromosomes.begin(), chromosomes.end(), chr) - chromosomes.begin());
-        std::unique_ptr<float[]> grm(new float[n * n]);
-        for (unsigned long i = 0; i < n; i++) {
-            for (unsigned long j = 0; j < n; j++) {
+        std::unique_ptr<float[]> grm(new float[numIndi * numIndi]);
+        for (unsigned long i = 0; i < numIndi; i++) {
+            for (unsigned long j = 0; j < numIndi; j++) {
                 const unsigned long lower = i < j ? i : j;
                 const unsigned long upper = i < j ? j : i;
-                grm[i * n + j] = static_cast<float>(100 * (c + 1) + lower * n + upper);
+                grm[i * numIndi + j] = static_cast<float>(100 * (chromosomeIndex + 1) + lower * numIndi + upper);
             }
         }
-        std::unique_ptr<float[]> genotypes(new float[n * markers[c].size()]);
-        for (unsigned long i = 0; i < n * markers[c].size(); i++) {
-            genotypes[i] = static_cast<float>(1000 * (c + 1) + i);
+        std::unique_ptr<float[]> genotypes(new float[numIndi * markers[chromosomeIndex].size()]);
+        for (unsigned long i = 0; i < numIndi * markers[chromosomeIndex].size(); i++) {
+            genotypes[i] = static_cast<float>(1000 * (chromosomeIndex + 1) + i);
         }
-        return MLMALOCO::Built{markers[c],
-                               static_cast<unsigned long>(markers[c].size()), std::move(grm), std::move(genotypes)};
+        return MLMALOCO::Built{markers[chromosomeIndex],
+                               static_cast<unsigned long>(markers[chromosomeIndex].size()), std::move(grm), std::move(genotypes)};
     });
     calls.push_back("prepare");
 
@@ -139,10 +139,10 @@ bool testTwoPhaseDriver() {
                    "build reused a genotype buffer")) return false;
         savedGenotypes[c] = state[c].built.genotypes.get();
         markerCounts[c] = state[c].built.markerCount;
-        grms[c].resize(n, n);
-        for (unsigned long i = 0; i < n; i++) {
-            for (unsigned long j = 0; j < n; j++) {
-                grms[c](i, j) = state[c].built.grm[i * n + j];
+        grms[c].resize(numIndi, numIndi);
+        for (unsigned long i = 0; i < numIndi; i++) {
+            for (unsigned long j = 0; j < numIndi; j++) {
+                grms[c](i, j) = state[c].built.grm[i * numIndi + j];
             }
         }
     }
@@ -156,7 +156,7 @@ bool testTwoPhaseDriver() {
     std::vector<double> priorVariances{1.5, 0.9};
 
     std::vector<MLMALOCO::Evaluation<double>> evaluations =
-        MLMALOCO::evaluate<double>(std::move(state), kp, n, priorProportions, priorVariances,
+        MLMALOCO::evaluate<double>(std::move(state), kp, numIndi, priorProportions, priorVariances,
                                    [&](int chr, MLMA::Matrix<double> locoGrm, float* genotypes, unsigned long sampleCount,
                                        std::vector<double>& proportions, std::vector<double>& variances) {
                                        evaluateCalls.push_back("evaluate:" + std::to_string(chr));
@@ -164,7 +164,7 @@ bool testTwoPhaseDriver() {
                                        seenVariances.push_back(variances);
                                        locoMatrices.push_back(locoGrm);
                                        seenGenotypes.push_back(genotypes);
-                                       if (!check(sampleCount == n, "evaluate passed the wrong sample count")) {
+                                       if (!check(sampleCount == numIndi, "evaluate passed the wrong sample count")) {
                                            return MLMA::Result<double>{};
                                        }
 
@@ -210,11 +210,11 @@ bool testTwoPhaseDriver() {
             return false;
 
         const MLMA::Matrix<double> expected =
-            expectedLoco(grms, floatMarkerCounts(markerCounts), c, kp, n);
-        if (!check(locoMatrices[c].rows() == static_cast<int>(n) && locoMatrices[c].cols() == static_cast<int>(n),
+            expectedLoco(grms, floatMarkerCounts(markerCounts), c, kp, numIndi);
+        if (!check(locoMatrices[c].rows() == static_cast<int>(numIndi) && locoMatrices[c].cols() == static_cast<int>(numIndi),
                    "evaluate assembled the wrong GRM size")) return false;
-        for (unsigned long i = 0; i < n; i++) {
-            for (unsigned long j = 0; j < n; j++) {
+        for (unsigned long i = 0; i < numIndi; i++) {
+            for (unsigned long j = 0; j < numIndi; j++) {
                 if (std::fabs(locoMatrices[c](i, j) - expected(i, j)) <= 1e-12) continue;
                 std::cerr << "LOCO GRM differs at chromosome " << c << " (" << i << ", " << j
                           << "): " << locoMatrices[c](i, j) << " != " << expected(i, j) << std::endl;

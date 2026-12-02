@@ -20,18 +20,18 @@ namespace {
 
 template <typename Scalar>
 bool computInverseLogdetLDLT(BivariateREML::Matrix<Scalar>& matrix, double& logdet) {
-    uint64_t n = matrix.cols();
-    double* matrix_mkl = new double[n * n];
+    uint64_t dimension = matrix.cols();
+    double* matrix_mkl = new double[dimension * dimension];
 
     #pragma omp parallel for
-    for (uint64_t j = 0; j < n; j++) {
-        for (uint64_t i = 0; i < n; i++) {
-            matrix_mkl[i * n + j] = matrix(i, j);
+    for (uint64_t j = 0; j < dimension; j++) {
+        for (uint64_t i = 0; i < dimension; i++) {
+            matrix_mkl[i * dimension + j] = matrix(i, j);
         }
     }
 
     // MKL's Cholesky decomposition
-    int info = 0, int_n = (int)n;
+    int info = 0, int_n = (int)dimension;
     char uplo = 'L';
 #if GCTA_CPU_x86
     dpotrf(&uplo, &int_n, matrix_mkl, &int_n, &info);
@@ -45,9 +45,9 @@ bool computInverseLogdetLDLT(BivariateREML::Matrix<Scalar>& matrix, double& logd
         return false;
     } else {
         logdet = 0.0;
-        for (uint64_t i = 0; i < n; i++) {
-            double d_buf = matrix_mkl[i * n + i];
-            logdet += log(d_buf * d_buf);
+        for (uint64_t i = 0; i < dimension; i++) {
+            double diagonal_value = matrix_mkl[i * dimension + i];
+            logdet += log(diagonal_value * diagonal_value);
         }
 
         // Calculate V inverse
@@ -63,8 +63,8 @@ bool computInverseLogdetLDLT(BivariateREML::Matrix<Scalar>& matrix, double& logd
             return false;
         } else {
             #pragma omp parallel for
-            for (uint64_t j = 0; j < n; j++) {
-                for (uint64_t i = 0; i <= j; i++) matrix(i, j) = matrix(j, i) = matrix_mkl[i * n + j];
+            for (uint64_t j = 0; j < dimension; j++) {
+                for (uint64_t i = 0; i <= j; i++) matrix(i, j) = matrix(j, i) = matrix_mkl[i * dimension + j];
             }
         }
     }
@@ -76,23 +76,23 @@ bool computInverseLogdetLDLT(BivariateREML::Matrix<Scalar>& matrix, double& logd
 
 template <typename Scalar>
 bool computInverseLogdetLU(BivariateREML::Matrix<Scalar>& matrix, double& logdet) {
-    unsigned long n = matrix.cols();
-    double* matrix_mkl = new double[n * n];
+    unsigned long dimension = matrix.cols();
+    double* matrix_mkl = new double[dimension * dimension];
 
     #pragma omp parallel for
-    for (uint64_t i = 0; i < n; i++) {
-        for (uint64_t j = 0; j < n; j++) {
-            matrix_mkl[i * n + j] = matrix(i, j);
+    for (uint64_t i = 0; i < dimension; i++) {
+        for (uint64_t j = 0; j < dimension; j++) {
+            matrix_mkl[i * dimension + j] = matrix(i, j);
         }
     }
 
-    int N = (int)n;
-    int* IPIV = new int[n + 1];
-    int LWORK = N * N;
-    double* WORK = new double[n * n];
+    int lapackDimension = (int)dimension;
+    int* IPIV = new int[dimension + 1];
+    int LWORK = lapackDimension * lapackDimension;
+    double* WORK = new double[dimension * dimension];
     int INFO;
 #if GCTA_CPU_x86
-    dgetrf(&N, &N, matrix_mkl, &N, IPIV, &INFO);
+    dgetrf(&lapackDimension, &lapackDimension, matrix_mkl, &lapackDimension, IPIV, &INFO);
 #else
     dgetrf_(&N, &N, matrix_mkl, &N, IPIV, &INFO);
 #endif
@@ -104,14 +104,14 @@ bool computInverseLogdetLU(BivariateREML::Matrix<Scalar>& matrix, double& logdet
         return false;
     } else {
         logdet = 0.0;
-        for (uint64_t i = 0; i < n; i++) {
-            double d_buf = matrix_mkl[i * n + i];
-            logdet += log(fabs(d_buf));
+        for (uint64_t i = 0; i < dimension; i++) {
+            double diagonal_value = matrix_mkl[i * dimension + i];
+            logdet += log(fabs(diagonal_value));
         }
 
         // Calculate V inverse
 #if GCTA_CPU_x86
-        dgetri(&N, matrix_mkl, &N, IPIV, WORK, &LWORK, &INFO);
+        dgetri(&lapackDimension, matrix_mkl, &lapackDimension, IPIV, WORK, &LWORK, &INFO);
 #else
         dgetri_(&N, matrix_mkl, &N, IPIV, WORK, &LWORK, &INFO);
 #endif
@@ -124,8 +124,8 @@ bool computInverseLogdetLU(BivariateREML::Matrix<Scalar>& matrix, double& logdet
             return false;
         } else {
             #pragma omp parallel for
-            for (uint64_t j = 0; j < n; j++) {
-                for (uint64_t i = 0; i <= j; i++) matrix(i, j) = matrix(j, i) = matrix_mkl[i * n + j];
+            for (uint64_t j = 0; j < dimension; j++) {
+                for (uint64_t i = 0; i <= j; i++) matrix(i, j) = matrix(j, i) = matrix_mkl[i * dimension + j];
             }
         }
     }
@@ -198,17 +198,17 @@ void BivariateREML::constrainCorrelation(Vector<Scalar>& varcmp,
                                          double diagonalScale) {
     static int count = 0;
     const int covarianceCount = static_cast<int>(layout.covariance.size());
-    int d = static_cast<int>(layout.trait1.size()) - covarianceCount;
-    if (ignoreResidualCovariance) d--;
+    int varianceOffset = static_cast<int>(layout.trait1.size()) - covarianceCount;
+    if (ignoreResidualCovariance) varianceOffset--;
 
     for (int cPos = covarianceCount - 1; cPos >= 0; cPos--) {
-        const int vPos = cPos + d;
-        Matrix<Scalar> G(2, 2);
-        G(0, 0) = varcmp[layout.trait1[vPos]];
-        G(1, 1) = varcmp[layout.trait2[vPos]];
-        G(0, 1) = G(1, 0) = varcmp[layout.covariance[cPos]];
+        const int vPos = cPos + varianceOffset;
+        Matrix<Scalar> covarianceMatrix(2, 2);
+        covarianceMatrix(0, 0) = varcmp[layout.trait1[vPos]];
+        covarianceMatrix(1, 1) = varcmp[layout.trait2[vPos]];
+        covarianceMatrix(0, 1) = covarianceMatrix(1, 0) = varcmp[layout.covariance[cPos]];
 
-        Eigen::SelfAdjointEigenSolver<Matrix<Scalar>> eigensolver(G);
+        Eigen::SelfAdjointEigenSolver<Matrix<Scalar>> eigensolver(covarianceMatrix);
         Vector<Scalar> eval = eigensolver.eigenvalues();
         if (eval.minCoeff() <= static_cast<Scalar>(0.0)) {
             if (count == 0) {
@@ -216,11 +216,11 @@ void BivariateREML::constrainCorrelation(Vector<Scalar>& varcmp,
                 count++;
             }
             REMLBending::bendEigenvalues(eval, diagonalScale);
-            G = eigensolver.eigenvectors() * eval.asDiagonal() *
-                eigensolver.eigenvectors().transpose();
-            varcmp[layout.trait1[vPos]] = G(0, 0);
-            varcmp[layout.trait2[vPos]] = G(1, 1);
-            varcmp[layout.covariance[cPos]] = G(0, 1);
+            covarianceMatrix = eigensolver.eigenvectors() * eval.asDiagonal() *
+                               eigensolver.eigenvectors().transpose();
+            varcmp[layout.trait1[vPos]] = covarianceMatrix(0, 0);
+            varcmp[layout.trait2[vPos]] = covarianceMatrix(1, 1);
+            varcmp[layout.covariance[cPos]] = covarianceMatrix(0, 1);
         }
     }
 }
@@ -239,7 +239,7 @@ void BivariateREML::calculateCorrelation(const Vector<Scalar>& varcmp,
     for (int i = 0; i < componentCount; i++) {
         const double V1 = varcmp[layout.trait1[i]];
         const double V2 = varcmp[layout.trait2[i]];
-        const double C = varcmp[layout.covariance[i]];
+        const double covarianceValue = varcmp[layout.covariance[i]];
         const double VarV1 = information(layout.trait1[i], layout.trait1[i]);
         const double VarV2 = information(layout.trait2[i], layout.trait2[i]);
         const double VarC = information(layout.covariance[i], layout.covariance[i]);
@@ -248,8 +248,8 @@ void BivariateREML::calculateCorrelation(const Vector<Scalar>& varcmp,
         const double CovV2C = information(layout.trait2[i], layout.covariance[i]);
         if (V1 * V2 > 0) {
             rg[i] = std::sqrt(V1 * V2);
-            if (rg[i] > 0) rg[i] = C / rg[i];
-            rgVariance[i] = rg[i] * rg[i] * (VarV1 / (4 * V1 * V1) + VarV2 / (4 * V2 * V2) + VarC / (C * C) + CovV1V2 / (2 * V1 * V2) - CovV1C / (V1 * C) - CovV2C / (V2 * C));
+            if (rg[i] > 0) rg[i] = covarianceValue / rg[i];
+            rgVariance[i] = rg[i] * rg[i] * (VarV1 / (4 * V1 * V1) + VarV2 / (4 * V2 * V2) + VarC / (covarianceValue * covarianceValue) + CovV1V2 / (2 * V1 * V2) - CovV1C / (V1 * covarianceValue) - CovV2C / (V2 * covarianceValue));
         }
 
         if (layout.trait1.size() == 2) rgNames.push_back("rG");

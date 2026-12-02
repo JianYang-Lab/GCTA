@@ -52,13 +52,13 @@ class Geno {
   public:
     Geno(Pheno* pheno, Marker* marker);
     ~Geno();
-    void loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* buf, int num_marker)>> callbacks = std::vector<std::function<void(uint64_t* buf, int num_marker)>>(), bool showLog = true);
-    void freq64(uint64_t* buf, int num_marker);
-    void save_bed(uint64_t* buf, int num_marker);
-    void sum_geno_x(uint64_t* buf, int num_marker);
+    void loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* genobuf, int num_marker)>> callbacks = std::vector<std::function<void(uint64_t* genobuf, int num_marker)>>(), bool showLog = true);
+    void freq64(uint64_t* genobuf, int num_marker);
+    void save_bed(uint64_t* genobuf, int num_marker);
+    void sum_geno_x(uint64_t* genobuf, int num_marker);
     void closeOut();
     void init_keep();
-    void freq64_x(uint64_t* buf, int num_marker);
+    void freq64_x(uint64_t* genobuf, int num_marker);
     void resetFreq();
     void resetLoop();
     void setMAF(double val);
@@ -69,8 +69,8 @@ class Geno {
     double getMAF();
     double getFilterMiss();
 
-    void makeMarkerX(uint64_t* buf, int cur_marker, double* w_buf, bool center, bool std, uint32_t num_sample = 0);
-    static void move_geno(uint8_t* buf, uint64_t* keep_list, uint32_t num_raw_sample,
+    void makeMarkerX(uint64_t* genobuf, int cur_marker, double* genotype_values, bool center, bool std, uint32_t num_sample = 0);
+    static void move_geno(uint8_t* raw_genobuf, uint64_t* keep_list, uint32_t num_raw_sample,
                           uint32_t num_keep_sample, uint32_t num_marker, uint64_t* geno_buf);
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();
@@ -79,10 +79,10 @@ class Geno {
 
     // new loop subset manner
     void preGenoDouble(int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss);
-    void getGenoDouble(uintptr_t* buf, int bufIndex, GenoBufItem* gbuf);
+    void getGenoDouble(uintptr_t* genobuf, int bufIndex, GenoBufItem* gbuf);
     void endGenoDouble();
 
-    void loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, std::vector<std::function<void(uintptr_t* buf, const std::vector<uint32_t>& exIndex)>> callbacks = std::vector<std::function<void(uintptr_t* buf, const std::vector<uint32_t>& exIndex)>>(), bool showLog = true);
+    void loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>> callbacks = std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>>(), bool showLog = true);
 
     bool getGenoHasInfo();
 
@@ -155,7 +155,7 @@ class Geno {
     typedef void (Geno::*PreGenoDoubleFunc)();
     typedef std::unordered_map<std::string, PreGenoDoubleFunc> PreGenoDoubleFuncs;
 
-    typedef void (Geno::*GetGenoDoubleFunc)(uintptr_t* buf, int idx, GenoBufItem* gbuf);
+    typedef void (Geno::*GetGenoDoubleFunc)(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
     typedef std::unordered_map<std::string, GetGenoDoubleFunc> GetGenoDoubleFuncs;
 
     typedef void (Geno::*EndGenoDoubleFunc)(void);
@@ -193,17 +193,17 @@ class Geno {
 
     // BED format;
     void preGenoDouble_bed();
-    void getGenoDouble_bed(uintptr_t* buf, int idx, GenoBufItem* gbuf);
+    void getGenoDouble_bed(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
     void endGenoDouble_bed();
     void readGeno_bed(const std::vector<uint32_t>& extractIndex);
     // BGEN format;
     void preGenoDouble_bgen();
-    void getGenoDouble_bgen(uintptr_t* buf, int idx, GenoBufItem* gbuf);
+    void getGenoDouble_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
     void endGenoDouble_bgen();
     void readGeno_bgen(const std::vector<uint32_t>& extractIndex);
     // PGEN format;
     void preGenoDouble_pgen();
-    void getGenoDouble_pgen(uintptr_t* buf, int idx, GenoBufItem* gbuf);
+    void getGenoDouble_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
     void endGenoDouble_pgen();
     void readGeno_pgen(const std::vector<uint32_t>& extractIndex);
 

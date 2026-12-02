@@ -309,7 +309,7 @@ struct SparseFixture {
 template <typename Scalar>
 bool testInitializeB() {
     SparseFixture<Scalar> fixture;
-    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i;
+    COJO::Sparse<Scalar> ldMatrix, B_N, B_i, B_N_i;
     COJO::Vector<Scalar> D_N;
     const COJO::SparseInput<Scalar> input{
         fixture.Nd,
@@ -324,7 +324,7 @@ bool testInitializeB() {
         0.9,
         fixture.reader,
     };
-    if (!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO B initialization failed")) return false;
     if (!check(fixture.reads == std::vector<int>{0, 1, 1, 2, 2, 4, 3, 4},
                "COJO B reader calls differ")) return false;
@@ -351,7 +351,7 @@ bool testInitializeB() {
 
     const COJO::Matrix<Scalar> expectedB_i = expectedB.inverse();
     const COJO::Matrix<Scalar> expectedB_N_i = expectedB_N.inverse();
-    if (!check(matches(B, expectedB, true), "COJO B matrix differs") ||
+    if (!check(matches(ldMatrix, expectedB, true), "COJO B matrix differs") ||
         !check(matches(B_N, expectedB_N, true), "COJO B_N matrix differs") ||
         !check(matches(B_i, expectedB_i, false), "COJO B inverse differs") ||
         !check(matches(B_N_i, expectedB_N_i, false), "COJO B_N inverse differs")) return false;
@@ -373,7 +373,7 @@ bool testInitializeB() {
         0.9,
         fixture.reader,
     };
-    if (!check(COJO::initializeB(actualInput, {0, 1, 2, 3}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(actualInput, {0, 1, 2, 3}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO actual B initialization failed")) return false;
     if (!check(fixture.reads == std::vector<int>{0, 1, 2, 3, 1, 2, 3, 2, 3, 3},
                "COJO actual B reader calls differ")) return false;
@@ -398,7 +398,7 @@ bool testInitializeB() {
 
     const COJO::Matrix<Scalar> actualB_i = actualB.inverse();
     const COJO::Matrix<Scalar> actualB_N_i = actualB_N.inverse();
-    if (!check(matches(B, actualB, true), "COJO actual B matrix differs") ||
+    if (!check(matches(ldMatrix, actualB, true), "COJO actual B matrix differs") ||
         !check(matches(B_N, actualB_N, true), "COJO actual B_N matrix differs") ||
         !check(matches(B_i, actualB_i, false), "COJO actual B inverse differs") ||
         !check(matches(B_N_i, actualB_N_i, false), "COJO actual B_N inverse differs")) return false;
@@ -427,18 +427,18 @@ bool testInitializeB() {
         0.9,
         degenerateReader,
     };
-    if (!check(!COJO::initializeB(degenerateInput, {0, 1}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(!COJO::initializeB(degenerateInput, {0, 1}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO duplicate B was accepted")) return false;
     degenerateGenotypes[1] << 1.0, -1.0, 1.0, -0.9;
-    if (!check(!COJO::initializeB(degenerateInput, {0, 1}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(!COJO::initializeB(degenerateInput, {0, 1}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO collinear B was accepted")) return false;
 
     fixture.reads.clear();
-    if (!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO B reinitialization failed")) return false;
     return check(fixture.reads == std::vector<int>{0, 1, 1, 2, 2, 4, 3, 4},
                  "COJO B repeated reader calls differ") &&
-           check(matches(B, expectedB, true), "COJO repeated B matrix differs") &&
+           check(matches(ldMatrix, expectedB, true), "COJO repeated B matrix differs") &&
            check(matches(B_N, expectedB_N, true), "COJO repeated B_N matrix differs") &&
            check(matches(B_i, expectedB_i, false), "COJO repeated B inverse differs") &&
            check(matches(B_N_i, expectedB_N_i, false), "COJO repeated B_N inverse differs");
@@ -447,7 +447,7 @@ bool testInitializeB() {
 template <typename Scalar>
 bool testInitializeZ() {
     SparseFixture<Scalar> fixture;
-    COJO::Sparse<Scalar> Z, Z_N;
+    COJO::Sparse<Scalar> referenceLd, Z_N;
     const COJO::SparseInput<Scalar> input{
         fixture.Nd,
         fixture.MSX,
@@ -461,7 +461,7 @@ bool testInitializeZ() {
         0.9,
         fixture.reader,
     };
-    COJO::initializeZ(input, {0, 1, 2, 3}, Z, Z_N);
+    COJO::initializeZ(input, {0, 1, 2, 3}, referenceLd, Z_N);
     if (!check(fixture.reads == std::vector<int>{0, 1, 1, 0, 2, 2, 1, 3, 4, 2, 5, 6, 7},
                "COJO Z reader calls differ")) return false;
 
@@ -479,7 +479,7 @@ bool testInitializeZ() {
     expectedZ_N(1, 2) = -75.0 * std::sqrt(0.5);
     expectedZ_N(2, 4) = -25.0;
 
-    if (!check(matches(Z, expectedZ, false), "COJO Z matrix differs") ||
+    if (!check(matches(referenceLd, expectedZ, false), "COJO Z matrix differs") ||
         !check(matches(Z_N, expectedZ_N, false), "COJO Z_N matrix differs")) return false;
 
     fixture.reads.clear();
@@ -496,7 +496,7 @@ bool testInitializeZ() {
         0.9,
         fixture.reader,
     };
-    COJO::initializeZ(actualInput, {0, 1, 2, 3}, Z, Z_N);
+    COJO::initializeZ(actualInput, {0, 1, 2, 3}, referenceLd, Z_N);
     std::vector<int> expectedReads;
     for (int j = 0; j < 8; j++) {
         expectedReads.push_back(j);
@@ -536,7 +536,7 @@ bool testInitializeZ() {
                               std::sqrt(fixture.MSX[i] * fixture.MSX[j] / (fixture.MSX_B[i] * fixture.MSX_B[j]));
         }
     }
-    return check(matches(Z, actualZ, false), "COJO actual Z matrix differs") &&
+    return check(matches(referenceLd, actualZ, false), "COJO actual Z matrix differs") &&
            check(matches(Z_N, actualZ_N, false), "COJO actual Z_N matrix differs");
 }
 
@@ -556,19 +556,19 @@ bool testInsertBAndZ() {
         0.9,
         fixture.reader,
     };
-    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Sparse<Scalar> ldMatrix, B_N, B_i, B_N_i, referenceLd, Z_N;
     COJO::Vector<Scalar> D_N;
-    if (!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(input, {0, 2}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO insertion base B initialization failed")) return false;
-    COJO::initializeZ(input, {0, 2}, Z, Z_N);
+    COJO::initializeZ(input, {0, 2}, referenceLd, Z_N);
     int collinearRemovals = 0;
     COJO::SparseInsertionState<Scalar> state{
-        B,
+        ldMatrix,
         B_N,
         B_i,
         B_N_i,
         D_N,
-        Z,
+        referenceLd,
         Z_N,
         collinearRemovals,
     };
@@ -588,7 +588,7 @@ bool testInsertBAndZ() {
     const COJO::Matrix<Scalar> expectedZ_dense(expectedZ);
     const COJO::Matrix<Scalar> expectedZ_N_dense(expectedZ_N);
     if (!check(collinearRemovals == 0, "COJO insertion counted a collinearity removal") ||
-        !check(matches(B, expectedB_dense, true), "COJO inserted B matrix differs") ||
+        !check(matches(ldMatrix, expectedB_dense, true), "COJO inserted B matrix differs") ||
         !check(matches(B_N, expectedB_N_dense, true), "COJO inserted B_N matrix differs") ||
         !check(matches(B_i, expectedB_i_dense, false), "COJO inserted B inverse differs") ||
         !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO inserted B_N inverse differs")) return false;
@@ -596,7 +596,7 @@ bool testInsertBAndZ() {
     for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
         if (!check(close(D_N[i], expectedD_N[i]), "COJO inserted D_N differs")) return false;
     }
-    return check(matches(Z, expectedZ_dense, false), "COJO inserted Z matrix differs") &&
+    return check(matches(referenceLd, expectedZ_dense, false), "COJO inserted Z matrix differs") &&
            check(matches(Z_N, expectedZ_N_dense, false), "COJO inserted Z_N matrix differs");
 }
 
@@ -616,21 +616,21 @@ bool testInsertBAndZCollinearFailure() {
         0.9,
         fixture.reader,
     };
-    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Sparse<Scalar> ldMatrix, B_N, B_i, B_N_i, referenceLd, Z_N;
     COJO::Vector<Scalar> D_N;
-    if (!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(input, {0, 2}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO failed insertion base B initialization failed")) return false;
-    COJO::initializeZ(input, {0, 2}, Z, Z_N);
-    const COJO::Sparse<Scalar> oldB(B), oldB_N(B_N), oldB_N_i(B_N_i), oldZ(Z), oldZ_N(Z_N);
+    COJO::initializeZ(input, {0, 2}, referenceLd, Z_N);
+    const COJO::Sparse<Scalar> oldB(ldMatrix), oldB_N(B_N), oldB_N_i(B_N_i), oldZ(referenceLd), oldZ_N(Z_N);
     const COJO::Vector<Scalar> oldD_N(D_N);
     int collinearRemovals = 0;
     COJO::SparseInsertionState<Scalar> state{
-        B,
+        ldMatrix,
         B_N,
         B_i,
         B_N_i,
         D_N,
-        Z,
+        referenceLd,
         Z_N,
         collinearRemovals,
     };
@@ -657,12 +657,12 @@ bool testInsertBAndZCollinearFailure() {
                "COJO full collinear initialization was accepted")) return false;
     const COJO::Matrix<Scalar> attemptB_i_dense(attemptB_i);
     if (!check(collinearRemovals == 1, "COJO failed insertion did not increment the counter") ||
-        !check(sameSparse(B, oldB), "COJO failed insertion did not restore B") ||
+        !check(sameSparse(ldMatrix, oldB), "COJO failed insertion did not restore B") ||
         !check(sameSparse(B_N, oldB_N), "COJO failed insertion did not restore B_N") ||
         !check(B_i.rows() == 3 && B_i.cols() == 3, "COJO failed insertion did not resize B inverse") ||
         !check(matches(B_i, attemptB_i_dense, false), "COJO failed insertion B inverse differs") ||
         !check(sameSparse(B_N_i, oldB_N_i), "COJO failed insertion changed B_N inverse") ||
-        !check(sameSparse(Z, oldZ), "COJO failed insertion changed Z") ||
+        !check(sameSparse(referenceLd, oldZ), "COJO failed insertion changed Z") ||
         !check(sameSparse(Z_N, oldZ_N), "COJO failed insertion changed Z_N")) return false;
     if (!check(D_N.size() == oldD_N.size(), "COJO failed insertion changed D_N size")) return false;
     for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
@@ -687,25 +687,25 @@ bool testInsertBAndZEmptyZ() {
         0.9,
         fixture.reader,
     };
-    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Sparse<Scalar> ldMatrix, B_N, B_i, B_N_i, referenceLd, Z_N;
     COJO::Vector<Scalar> D_N;
-    if (!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(input, {0, 2}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO insertion without Z base B initialization failed")) return false;
     int collinearRemovals = 0;
     COJO::SparseInsertionState<Scalar> state{
-        B,
+        ldMatrix,
         B_N,
         B_i,
         B_N_i,
         D_N,
-        Z,
+        referenceLd,
         Z_N,
         collinearRemovals,
     };
     if (!check(COJO::insertBAndZ(input, {0, 2}, 1, state),
                "COJO insertion without Z failed")) return false;
     if (!check(collinearRemovals == 0, "COJO insertion without Z counted a collinearity removal") ||
-        !check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
+        !check(referenceLd.rows() == 0 && referenceLd.cols() == 0 && referenceLd.nonZeros() == 0,
                "COJO insertion without Z changed Z") ||
         !check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
                "COJO insertion without Z changed Z_N")) return false;
@@ -719,7 +719,7 @@ bool testInsertBAndZEmptyZ() {
     const COJO::Matrix<Scalar> expectedB_N_dense(expectedB_N);
     const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i);
     const COJO::Matrix<Scalar> expectedB_N_i_dense(expectedB_N_i);
-    if (!check(matches(B, expectedB_dense, true), "COJO inserted B matrix without Z differs") ||
+    if (!check(matches(ldMatrix, expectedB_dense, true), "COJO inserted B matrix without Z differs") ||
         !check(matches(B_N, expectedB_N_dense, true), "COJO inserted B_N matrix without Z differs") ||
         !check(matches(B_i, expectedB_i_dense, false), "COJO inserted B inverse without Z differs") ||
         !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO inserted B_N inverse without Z differs")) return false;
@@ -746,14 +746,14 @@ bool testEraseBAndZ() {
         0.9,
         fixture.reader,
     };
-    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Sparse<Scalar> ldMatrix, B_N, B_i, B_N_i, referenceLd, Z_N;
     COJO::Vector<Scalar> D_N;
     const std::vector<int> selected{0, 1, 2, 3};
-    if (!check(COJO::initializeB(input, selected, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(input, selected, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO erasure base B initialization failed")) return false;
-    COJO::initializeZ(input, selected, Z, Z_N);
+    COJO::initializeZ(input, selected, referenceLd, Z_N);
     fixture.reads.clear();
-    COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
+    COJO::SparseErasureState<Scalar> state{ldMatrix, B_N, B_i, B_N_i, D_N, referenceLd, Z_N};
     COJO::eraseBAndZ(input, selected, 1, state);
     if (!check(fixture.reads.empty(), "COJO erasure read genotypes")) return false;
 
@@ -767,11 +767,11 @@ bool testEraseBAndZ() {
     const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
     const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i), expectedB_N_i_dense(expectedB_N_i);
     const COJO::Matrix<Scalar> expectedZ_dense(expectedZ), expectedZ_N_dense(expectedZ_N);
-    if (!check(matches(B, expectedB_dense, true), "COJO erased B matrix differs") ||
+    if (!check(matches(ldMatrix, expectedB_dense, true), "COJO erased B matrix differs") ||
         !check(matches(B_N, expectedB_N_dense, true), "COJO erased B_N matrix differs") ||
         !check(matches(B_i, expectedB_i_dense, false), "COJO erased B inverse differs") ||
         !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO erased B_N inverse differs") ||
-        !check(matches(Z, expectedZ_dense, false), "COJO erased Z matrix differs") ||
+        !check(matches(referenceLd, expectedZ_dense, false), "COJO erased Z matrix differs") ||
         !check(matches(Z_N, expectedZ_N_dense, false), "COJO erased Z_N matrix differs") ||
         !check(D_N.size() == expectedD_N.size(), "COJO erased D_N size differs")) return false;
     for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
@@ -796,14 +796,14 @@ bool testEraseBAndZEmptyZ() {
         0.9,
         fixture.reader,
     };
-    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Sparse<Scalar> ldMatrix, B_N, B_i, B_N_i, referenceLd, Z_N;
     COJO::Vector<Scalar> D_N;
     const std::vector<int> selected{0, 1, 2};
-    if (!check(COJO::initializeB(input, selected, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(input, selected, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO erasure without Z base B initialization failed")) return false;
     const COJO::Sparse<Scalar> oldB_i(B_i), oldB_N_i(B_N_i);
     fixture.reads.clear();
-    COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
+    COJO::SparseErasureState<Scalar> state{ldMatrix, B_N, B_i, B_N_i, D_N, referenceLd, Z_N};
     COJO::eraseBAndZ(input, selected, 1, state);
     if (!check(fixture.reads.empty(), "COJO erasure without Z read genotypes") ||
         !check(sameSparse(B_i, oldB_i), "COJO erasure without Z changed B inverse") ||
@@ -811,7 +811,7 @@ bool testEraseBAndZEmptyZ() {
         !check(B_i.isCompressed() == oldB_i.isCompressed() &&
                    B_N_i.isCompressed() == oldB_N_i.isCompressed(),
                "COJO erasure without Z changed inverse compression") ||
-        !check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
+        !check(referenceLd.rows() == 0 && referenceLd.cols() == 0 && referenceLd.nonZeros() == 0,
                "COJO erasure without Z changed Z") ||
         !check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
                "COJO erasure without Z changed Z_N")) return false;
@@ -822,7 +822,7 @@ bool testEraseBAndZEmptyZ() {
                                  expectedB_N_i, expectedD_N),
                "COJO erasure without Z full B initialization failed")) return false;
     const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
-    if (!check(matches(B, expectedB_dense, true), "COJO erased B matrix without Z differs") ||
+    if (!check(matches(ldMatrix, expectedB_dense, true), "COJO erased B matrix without Z differs") ||
         !check(matches(B_N, expectedB_N_dense, true), "COJO erased B_N matrix without Z differs") ||
         !check(D_N.size() == expectedD_N.size(), "COJO erased D_N size without Z differs")) return false;
     for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
@@ -847,13 +847,13 @@ bool testEraseBAndZToEmpty() {
         0.9,
         fixture.reader,
     };
-    COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
+    COJO::Sparse<Scalar> ldMatrix, B_N, B_i, B_N_i, referenceLd, Z_N;
     COJO::Vector<Scalar> D_N;
-    if (!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+    if (!check(COJO::initializeB(input, {0, 2}, ldMatrix, B_N, B_i, B_N_i, D_N),
                "COJO repeated erasure base B initialization failed")) return false;
-    COJO::initializeZ(input, {0, 2}, Z, Z_N);
+    COJO::initializeZ(input, {0, 2}, referenceLd, Z_N);
     fixture.reads.clear();
-    COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
+    COJO::SparseErasureState<Scalar> state{ldMatrix, B_N, B_i, B_N_i, D_N, referenceLd, Z_N};
     COJO::eraseBAndZ(input, {0, 2}, 0, state);
     if (!check(fixture.reads.empty(), "COJO first repeated erasure read genotypes")) return false;
 
@@ -866,11 +866,11 @@ bool testEraseBAndZToEmpty() {
     const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
     const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i), expectedB_N_i_dense(expectedB_N_i);
     const COJO::Matrix<Scalar> expectedZ_dense(expectedZ), expectedZ_N_dense(expectedZ_N);
-    if (!check(matches(B, expectedB_dense, true), "COJO first repeated erasure B differs") ||
+    if (!check(matches(ldMatrix, expectedB_dense, true), "COJO first repeated erasure B differs") ||
         !check(matches(B_N, expectedB_N_dense, true), "COJO first repeated erasure B_N differs") ||
         !check(matches(B_i, expectedB_i_dense, false), "COJO first repeated erasure B inverse differs") ||
         !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO first repeated erasure B_N inverse differs") ||
-        !check(matches(Z, expectedZ_dense, false), "COJO first repeated erasure Z differs") ||
+        !check(matches(referenceLd, expectedZ_dense, false), "COJO first repeated erasure Z differs") ||
         !check(matches(Z_N, expectedZ_N_dense, false), "COJO first repeated erasure Z_N differs") ||
         !check(D_N.size() == 1 && D_N[0] == expectedD_N[0],
                "COJO first repeated erasure D_N differs")) return false;
@@ -878,7 +878,7 @@ bool testEraseBAndZToEmpty() {
     fixture.reads.clear();
     COJO::eraseBAndZ(input, {2}, 2, state);
     return check(fixture.reads.empty(), "COJO final erasure read genotypes") &&
-           check(B.rows() == 0 && B.cols() == 0 && B.nonZeros() == 0,
+           check(ldMatrix.rows() == 0 && ldMatrix.cols() == 0 && ldMatrix.nonZeros() == 0,
                  "COJO final erasure B is not empty") &&
            check(B_N.rows() == 0 && B_N.cols() == 0 && B_N.nonZeros() == 0,
                  "COJO final erasure B_N is not empty") &&
@@ -887,7 +887,7 @@ bool testEraseBAndZToEmpty() {
            check(B_N_i.rows() == 0 && B_N_i.cols() == 0 && B_N_i.nonZeros() == 0,
                  "COJO final erasure B_N inverse is not empty") &&
            check(D_N.size() == 0, "COJO final erasure D_N is not empty") &&
-           check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
+           check(referenceLd.rows() == 0 && referenceLd.cols() == 0 && referenceLd.nonZeros() == 0,
                  "COJO final erasure Z dimensions differ") &&
            check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
                  "COJO final erasure Z_N dimensions differ");
@@ -910,12 +910,12 @@ COJO::Sparse<Scalar> zMatrix(bool normalized) {
 
 template <typename Scalar>
 bool testLD() {
-    COJO::Sparse<Scalar> B(2, 2);
-    B.insert(1, 0) = 1.5;
-    B.finalize();
+    COJO::Sparse<Scalar> ldMatrix(2, 2);
+    ldMatrix.insert(1, 0) = 1.5;
+    ldMatrix.finalize();
     COJO::Vector<Scalar> variances(2);
     variances << 4.0, 9.0;
-    const COJO::Matrix<Scalar> correlation = COJO::ldCorrelation(B, variances, {0, 1});
+    const COJO::Matrix<Scalar> correlation = COJO::ldCorrelation(ldMatrix, variances, {0, 1});
     return check(close(correlation(0, 0), 1.0) && close(correlation(1, 1), 1.0) &&
                      close(correlation(0, 1), 0.25) && close(correlation(1, 0), 0.25),
                  "COJO LD correlation differs");
@@ -930,7 +930,7 @@ bool testPrecision() {
     Nd << 100.0, 120.0;
     MSX << 2.0, 3.0;
     MSX_B << 1.0, 1.2;
-    COJO::Sparse<Scalar> B_N, B_N_i, B_i, Z_N, Z;
+    COJO::Sparse<Scalar> B_N, B_N_i, B_i, Z_N, referenceLd;
     int initializeBCount = 0;
     int initializeZCount = 0;
     const COJO::Initialize initializeB = [&](const std::vector<int>&) {
@@ -943,7 +943,7 @@ bool testPrecision() {
     const COJO::Initialize initializeZ = [&](const std::vector<int>&) {
         initializeZCount++;
         Z_N = zMatrix<Scalar>(true);
-        Z = zMatrix<Scalar>(false);
+        referenceLd = zMatrix<Scalar>(false);
         return true;
     };
     double variance = 0.0;
@@ -958,7 +958,7 @@ bool testPrecision() {
         B_N_i,
         B_i,
         Z_N,
-        Z,
+        referenceLd,
         variance,
         100.0,
         0.9,
@@ -1008,7 +1008,7 @@ bool testJointZeroBNiDiagonal() {
     // at the exact one from its initialization instead of becoming NaN.
     const COJO::Sparse<Scalar> B_N_i(1, 1);
     const COJO::Sparse<Scalar> B_i = identity<Scalar>(1);
-    const COJO::Sparse<Scalar> Z = zMatrix<Scalar>(false);
+    const COJO::Sparse<Scalar> referenceLd = zMatrix<Scalar>(false);
     const COJO::Sparse<Scalar> Z_N = zMatrix<Scalar>(true);
     int initializeBCount = 0;
     int initializeZCount = 0;
@@ -1032,7 +1032,7 @@ bool testJointZeroBNiDiagonal() {
         B_N_i,
         B_i,
         Z_N,
-        Z,
+        referenceLd,
         variance,
         100.0,
         0.9,
@@ -1066,16 +1066,16 @@ bool testSelectEntry() {
         std::vector<std::vector<int>> conditionalSelected, conditionalRemaining, insertSelected;
         const COJO::EntryConditional<Scalar> conditionalCallback =
             [&](const std::vector<int>& indices, const std::vector<int>& candidates,
-                COJO::Vector<Scalar>& e, COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
+                COJO::Vector<Scalar>& callbackEffects, COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
                 events.push_back(1000);
                 conditionalSelected.push_back(indices);
                 conditionalRemaining.push_back(candidates);
-                e.resize(3);
+                callbackEffects.resize(3);
                 se.resize(3);
-                p.resize(3);
-                e << Scalar(1.0), Scalar(2.0), Scalar(3.0);
+                callbackPvalues.resize(3);
+                callbackEffects << Scalar(1.0), Scalar(2.0), Scalar(3.0);
                 se << Scalar(4.0), Scalar(5.0), Scalar(6.0);
-                p << Scalar(0.2), Scalar(0.001), Scalar(0.01);
+                callbackPvalues << Scalar(0.2), Scalar(0.001), Scalar(0.01);
             };
         const COJO::EntryInsert<Scalar> insertCallback =
             [&](const std::vector<int>& indices, int insertIndex) {
@@ -1120,13 +1120,13 @@ bool testSelectEntry() {
         std::vector<int> inserted;
         int conditionalCalls = 0;
         const COJO::EntryConditional<Scalar> conditionalCallback =
-            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& e,
-                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
+            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& callbackEffects,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
                 conditionalCalls++;
-                e = COJO::Vector<Scalar>::Constant(3, Scalar(7.0));
+                callbackEffects = COJO::Vector<Scalar>::Constant(3, Scalar(7.0));
                 se = COJO::Vector<Scalar>::Constant(3, Scalar(8.0));
-                p.resize(3);
-                p << Scalar(0.01), Scalar(0.001), Scalar(0.001);
+                callbackPvalues.resize(3);
+                callbackPvalues << Scalar(0.01), Scalar(0.001), Scalar(0.001);
             };
         const COJO::EntryInsert<Scalar> insertCallback =
             [&](const std::vector<int>& indices, int insertIndex) {
@@ -1166,15 +1166,15 @@ bool testSelectEntry() {
         COJO::Vector<Scalar> pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(42.0));
         int conditionalCalls = 0, insertCalls = 0;
         const COJO::EntryConditional<Scalar> conditionalCallback =
-            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& e,
-                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
+            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& callbackEffects,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
                 conditionalCalls++;
-                e.resize(3);
+                callbackEffects.resize(3);
                 se.resize(3);
-                p.resize(3);
-                e << Scalar(10.0), Scalar(11.0), Scalar(12.0);
+                callbackPvalues.resize(3);
+                callbackEffects << Scalar(10.0), Scalar(11.0), Scalar(12.0);
                 se << Scalar(13.0), Scalar(14.0), Scalar(15.0);
-                p << Scalar(0.4), Scalar(0.25), Scalar(0.8);
+                callbackPvalues << Scalar(0.4), Scalar(0.25), Scalar(0.8);
             };
         const COJO::EntryInsert<Scalar> insertCallback =
             [&](const std::vector<int>&, int) {
@@ -1212,15 +1212,15 @@ bool testSelectEntry() {
         std::vector<int> events;
         std::vector<std::vector<int>> insertSelected, insertRemaining;
         const COJO::EntryConditional<Scalar> conditionalCallback =
-            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& e,
-                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
+            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& callbackEffects,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
                 events.push_back(1000);
-                e.resize(4);
+                callbackEffects.resize(4);
                 se.resize(4);
-                p.resize(4);
-                e << Scalar(20.0), Scalar(21.0), Scalar(22.0), Scalar(23.0);
+                callbackPvalues.resize(4);
+                callbackEffects << Scalar(20.0), Scalar(21.0), Scalar(22.0), Scalar(23.0);
                 se << Scalar(24.0), Scalar(25.0), Scalar(26.0), Scalar(27.0);
-                p << Scalar(0.4), Scalar(0.02), Scalar(0.001), Scalar(0.003);
+                callbackPvalues << Scalar(0.4), Scalar(0.02), Scalar(0.001), Scalar(0.003);
             };
         const COJO::EntryInsert<Scalar> insertCallback =
             [&](const std::vector<int>& indices, int insertIndex) {
@@ -1276,18 +1276,18 @@ bool testSelectBackward() {
             {0.4},
         };
         const COJO::BackwardJoint<Scalar> jointCallback =
-            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& e,
-                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
+            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& callbackEffects,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
                 const int call = static_cast<int>(jointSelected.size());
                 jointSelected.push_back(indices);
                 events.push_back(1000 + call);
-                e.resize(indices.size());
+                callbackEffects.resize(indices.size());
                 se.resize(indices.size());
-                p.resize(indices.size());
+                callbackPvalues.resize(indices.size());
                 for (int i = 0; i < static_cast<int>(indices.size()); i++) {
-                    e[i] = Scalar(call * 10 + i);
+                    callbackEffects[i] = Scalar(call * 10 + i);
                     se[i] = Scalar(call * 100 + i);
-                    p[i] = Scalar(sequence[call][i]);
+                    callbackPvalues[i] = Scalar(sequence[call][i]);
                 }
             };
         const COJO::BackwardErase<Scalar> eraseCallback =
@@ -1334,16 +1334,16 @@ bool testSelectBackward() {
         const std::vector<std::vector<double>> sequence{{0.9, 0.9, 0.1}, {0.02, 0.03}};
         int jointCalls = 0;
         const COJO::BackwardJoint<Scalar> jointCallback =
-            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& e,
-                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
+            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& callbackEffects,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
                 const int call = jointCalls++;
-                e.resize(indices.size());
+                callbackEffects.resize(indices.size());
                 se.resize(indices.size());
-                p.resize(indices.size());
+                callbackPvalues.resize(indices.size());
                 for (int i = 0; i < static_cast<int>(indices.size()); i++) {
-                    e[i] = Scalar(call * 10 + i);
+                    callbackEffects[i] = Scalar(call * 10 + i);
                     se[i] = Scalar(call * 100 + i);
-                    p[i] = Scalar(sequence[call][i]);
+                    callbackPvalues[i] = Scalar(sequence[call][i]);
                 }
             };
         const COJO::BackwardErase<Scalar> eraseCallback =
@@ -1382,16 +1382,16 @@ bool testSelectBackward() {
         int jointCalls = 0, eraseCalls = 0;
         const double exactCutoff = 0.25;
         const COJO::BackwardJoint<Scalar> jointCallback =
-            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& e,
-                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
+            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& callbackEffects,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
                 jointCalls++;
-                e.resize(indices.size());
+                callbackEffects.resize(indices.size());
                 se.resize(indices.size());
-                p.resize(indices.size());
+                callbackPvalues.resize(indices.size());
                 for (int i = 0; i < static_cast<int>(indices.size()); i++) {
-                    e[i] = Scalar(i + 1);
+                    callbackEffects[i] = Scalar(i + 1);
                     se[i] = Scalar(i + 2);
-                    p[i] = Scalar(exactCutoff);
+                    callbackPvalues[i] = Scalar(exactCutoff);
                 }
             };
         const COJO::BackwardErase<Scalar> eraseCallback =
@@ -1477,30 +1477,30 @@ struct StepwiseFixture {
                                                             marginalChisq(chisq), marginalPvalues(pvalue), includeCount(count), cutoff(pCutoff),
                                                             algorithm(selectionAlgorithm), topSNPs(top), aliases(true) {
         entryCallback = [this](std::vector<int>& indices, std::vector<int>& candidates,
-                               COJO::Vector<Scalar>& e, COJO::Vector<Scalar>& se,
-                               COJO::Vector<Scalar>& p) {
+                               COJO::Vector<Scalar>& callbackEffects, COJO::Vector<Scalar>& se,
+                               COJO::Vector<Scalar>& callbackPvalues) {
             const int call = static_cast<int>(entrySelected.size());
             events.push_back(1);
             entrySelected.push_back(indices);
             entryRemaining.push_back(candidates);
             aliases = aliases && &indices == &selected && &candidates == &remaining &&
-                      &e == &effects && &se == &standardErrors && &p == &pvalues;
-            effects = COJO::Vector<Scalar>::Constant(1, Scalar(10 + call));
+                      &callbackEffects == &effects && &se == &standardErrors && &callbackPvalues == &pvalues;
+            callbackEffects = COJO::Vector<Scalar>::Constant(1, Scalar(10 + call));
             standardErrors = COJO::Vector<Scalar>::Constant(1, Scalar(20 + call));
-            pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(30 + call));
+            callbackPvalues = COJO::Vector<Scalar>::Constant(1, Scalar(30 + call));
             if (entryAction) return entryAction(indices, candidates);
             return false;
         };
-        backwardCallback = [this](std::vector<int>& indices, COJO::Vector<Scalar>& e,
-                                  COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
+        backwardCallback = [this](std::vector<int>& indices, COJO::Vector<Scalar>& callbackEffects,
+                                  COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
             const int call = static_cast<int>(backwardSelected.size());
             events.push_back(2);
             backwardSelected.push_back(indices);
-            aliases = aliases && &indices == &selected && &e == &effects &&
-                      &se == &standardErrors && &p == &pvalues;
-            effects = COJO::Vector<Scalar>::Constant(1, Scalar(100 + call));
+            aliases = aliases && &indices == &selected && &callbackEffects == &effects &&
+                      &se == &standardErrors && &callbackPvalues == &pvalues;
+            callbackEffects = COJO::Vector<Scalar>::Constant(1, Scalar(100 + call));
             standardErrors = COJO::Vector<Scalar>::Constant(1, Scalar(200 + call));
-            pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(300 + call));
+            callbackPvalues = COJO::Vector<Scalar>::Constant(1, Scalar(300 + call));
             if (backwardAction) backwardAction(indices);
         };
     }

@@ -8,26 +8,26 @@
 namespace BimFile {
 Records readTokenBim(std::istream& input) {
     Records records;
-    int ibuf = 0;
-    std::string cbuf = "0";
-    double dbuf = 0.0;
+    int int_token = 0;
+    std::string text_token = "0";
+    double double_token = 0.0;
     std::string str_buf;
     while (input) {
-        input >> ibuf;
+        input >> int_token;
         if (input.eof()) break;
-        records.chromosomes.push_back(ibuf);
+        records.chromosomes.push_back(int_token);
         input >> str_buf;
         records.snpNames.push_back(str_buf);
-        input >> dbuf;
-        records.geneticDistances.push_back(dbuf);
-        input >> ibuf;
-        records.positions.push_back(ibuf);
-        input >> cbuf;
-        uppercase_legacy(cbuf);
-        records.allele1.push_back(cbuf);
-        input >> cbuf;
-        uppercase_legacy(cbuf);
-        records.allele2.push_back(cbuf);
+        input >> double_token;
+        records.geneticDistances.push_back(double_token);
+        input >> int_token;
+        records.positions.push_back(int_token);
+        input >> text_token;
+        uppercase_legacy(text_token);
+        records.allele1.push_back(text_token);
+        input >> text_token;
+        uppercase_legacy(text_token);
+        records.allele2.push_back(text_token);
     }
     return records;
 }

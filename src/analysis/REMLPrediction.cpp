@@ -94,13 +94,13 @@ void REMLPrediction::writeIndividualEffects(
     const std::string& filename, const std::vector<std::string>& fid,
     const std::vector<std::string>& pid, const std::vector<int>& keep,
     const Vector<Scalar>& py, const Vector<Scalar>& variance,
-    const Matrix<Scalar>& u) {
+    const Matrix<Scalar>& blupValues) {
     std::ofstream output(filename.c_str());
     for (int i = 0; i < static_cast<int>(keep.size()); i++) {
         output << fid[keep[i]] << "\t" << pid[keep[i]] << "\t";
         for (int j = 0; j < static_cast<int>(variance.size()); j++) {
             output << std::setprecision(6) << py[i] * variance[j] << "\t"
-                   << u(i, j) << "\t";
+                   << blupValues(i, j) << "\t";
         }
         output << std::endl;
     }

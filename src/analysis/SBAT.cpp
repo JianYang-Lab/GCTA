@@ -77,10 +77,10 @@ void SBAT::writeRetainedSubset(std::ostream& out, const RetainedSubset& subset) 
 }
 
 std::vector<int> SBAT::removeCorrelated(const Eigen::MatrixXf& correlation, double cutoff) {
-    const int m = correlation.rows();
+    const int numMarker = correlation.rows();
     std::vector<int> first;
     std::vector<int> second;
-    for (int i = 0; i < m; i++) {
+    for (int i = 0; i < numMarker; i++) {
         for (int j = 0; j < i; j++) {
             if (std::fabs(correlation(i, j)) > cutoff) {
                 first.push_back(i);
@@ -104,9 +104,9 @@ std::vector<int> SBAT::removeCorrelated(const Eigen::MatrixXf& correlation, doub
         const auto firstCount = counts.find(first[i]);
         const auto secondCount = counts.find(second[i]);
         if (firstCount->second < secondCount->second) {
-            const int buffer = first[i];
+            const int swap_value = first[i];
             first[i] = second[i];
-            second[i] = buffer;
+            second[i] = swap_value;
         }
     }
     std::stable_sort(first.begin(), first.end());
@@ -115,14 +115,14 @@ std::vector<int> SBAT::removeCorrelated(const Eigen::MatrixXf& correlation, doub
 }
 
 SBAT::Result SBAT::calculateLambda(const Eigen::MatrixXf& genotypes, double cutoff) {
-    const int m = genotypes.cols();
-    Eigen::VectorXd sumSquares(m);
-    for (int j = 0; j < m; j++) sumSquares[j] = genotypes.col(j).dot(genotypes.col(j));
+    const int numMarker = genotypes.cols();
+    Eigen::VectorXd sumSquares(numMarker);
+    for (int j = 0; j < numMarker; j++) sumSquares[j] = genotypes.col(j).dot(genotypes.col(j));
 
     Eigen::MatrixXf correlation = genotypes.transpose() * genotypes;
     #pragma omp parallel for
-    for (int i = 0; i < m; i++) {
-        for (int j = 0; j < m; j++) {
+    for (int i = 0; i < numMarker; i++) {
+        for (int j = 0; j < numMarker; j++) {
             const double scale = std::sqrt(sumSquares[i] * sumSquares[j]);
             if (scale > 0.0) correlation(i, j) /= scale;
             else correlation(i, j) = 0.0;
@@ -134,7 +134,7 @@ SBAT::Result SBAT::calculateLambda(const Eigen::MatrixXf& genotypes, double cuto
     std::vector<int> removed;
     if (cutoff < 1.0) removed = removeCorrelated(correlation, cutoff);
     int alternate = 0;
-    for (int i = 0; i < m; i++) {
+    for (int i = 0; i < numMarker; i++) {
         if (removed.empty()) result.subset.push_back(i);
         else {
             if (removed[alternate] == i) alternate++;
@@ -253,10 +253,10 @@ std::vector<SBAT::GeneMapping> SBAT::mapGenes(const std::vector<Locus>& snps,
 std::vector<SBAT::Segment> SBAT::makeSegments(const std::vector<int>& include,
                                               const std::vector<int>& chromosomes,
                                               const std::vector<int>& positions, int segmentSize) {
-    const int m = include.size();
+    const int numMarker = include.size();
     std::vector<int> breakpoints{0};
-    for (int i = 1, j = 0; i < m; i++) {
-        if (i == m - 1) breakpoints.push_back(m - 1);
+    for (int i = 1, j = 0; i < numMarker; i++) {
+        if (i == numMarker - 1) breakpoints.push_back(numMarker - 1);
         else if (chromosomes[include[i]] != chromosomes[include[breakpoints[j]]]) {
             breakpoints.push_back(i - 1);
             j++;

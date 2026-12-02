@@ -37,7 +37,7 @@ struct Evaluation {
 // mutable prior vectors for every chromosome.
 template <typename Scalar, typename Evaluate>
 std::vector<Evaluation<Scalar>> evaluate(State state, const std::vector<int>& kp,
-                                         unsigned long n, std::vector<double>& priorProportions,
+                                         unsigned long numIndi, std::vector<double>& priorProportions,
                                          std::vector<double>& priorVariances, Evaluate evaluateOne) {
     std::vector<int> chromosomes(state.size());
     std::vector<float*> grms(state.size());
@@ -52,8 +52,8 @@ std::vector<Evaluation<Scalar>> evaluate(State state, const std::vector<int>& kp
     for (std::size_t c = 0; c < state.size(); c++) {
         evaluations[c].markers = state[c].built.markers;
         evaluations[c].association = evaluateOne(state[c].id,
-                                                 MLMA::makeLocoGrm<Scalar>(c, chromosomes, grms, markerCounts, kp, n),
-                                                 state[c].built.genotypes.get(), n, priorProportions, priorVariances);
+                                                 MLMA::makeLocoGrm<Scalar>(c, chromosomes, grms, markerCounts, kp, numIndi),
+                                                 state[c].built.genotypes.get(), numIndi, priorProportions, priorVariances);
     }
     return evaluations;
 }

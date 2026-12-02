@@ -52,8 +52,8 @@ LD::~LD() {
 template <typename T>
 struct static_cast_func {
     template <typename T1>
-    T operator()(const T1& x) const {
-        return static_cast<T>(x);
+    T operator()(const T1& value) const {
+        return static_cast<T>(value);
     }
 };
 
@@ -143,14 +143,14 @@ void LD::calcLD() {
     fflush(h_ld);
 }
 
-void LD::readGeno(uint64_t* buf, int num_marker) {
+void LD::readGeno(uint64_t* genobuf, int num_marker) {
     double* ptr = geno_buffer[cur_buffer].get();
     uint64_t cur_offset = cur_buffer_offset[cur_buffer];
     ptr += cur_offset;
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < num_marker; i++) {
-        geno->makeMarkerX(buf, i, ptr + i * num_indi, true, true);
+        geno->makeMarkerX(genobuf, i, ptr + i * num_indi, true, true);
     }
     cur_buffer_offset[cur_buffer] += (uint64_t)num_marker * num_indi;
 }

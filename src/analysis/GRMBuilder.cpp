@@ -14,16 +14,16 @@
 
 namespace {
 
-void summarize(const Eigen::MatrixXd& matrix, int n, double& diagMean, double& diagVariance,
+void summarize(const Eigen::MatrixXd& matrix, int numIndi, double& diagMean, double& diagVariance,
                double& offMean, double& offVariance) {
     diagMean = matrix.diagonal().mean();
-    diagVariance = (matrix.diagonal() - Eigen::VectorXd::Constant(n, diagMean)).squaredNorm() / (n - 1.0);
-    const double offCount = 0.5 * n * (n - 1.0);
+    diagVariance = (matrix.diagonal() - Eigen::VectorXd::Constant(numIndi, diagMean)).squaredNorm() / (numIndi - 1.0);
+    const double offCount = 0.5 * numIndi * (numIndi - 1.0);
     offMean = 0.0;
-    for (int i = 1; i < n; i++) offMean += matrix.row(i).segment(0, i).sum();
+    for (int i = 1; i < numIndi; i++) offMean += matrix.row(i).segment(0, i).sum();
     offMean /= offCount;
     offVariance = 0.0;
-    for (int i = 1; i < n; i++) {
+    for (int i = 1; i < numIndi; i++) {
         offVariance += (matrix.row(i).segment(0, i) - Eigen::VectorXd::Constant(i, offMean).transpose()).squaredNorm();
     }
     offVariance /= offCount - 1.0;
@@ -32,8 +32,8 @@ void summarize(const Eigen::MatrixXd& matrix, int n, double& diagMean, double& d
 } // namespace
 
 void GRMBuilder::build(Input& input) {
-    const int n = input.keep.size();
-    const int m = input.include.size();
+    const int numIndi = input.keep.size();
+    const int numMarker = input.include.size();
     if (!input.mlma) {
         LOGGER << "\nCalculating the" << (input.dominance ? " dominance" : "")
                << " genetic relationship matrix (GRM)" << (input.xChromosome ? " for the X chromosome" : "")
@@ -46,12 +46,12 @@ void GRMBuilder::build(Input& input) {
     std::vector<std::vector<int>> missingPositions;
     std::vector<std::vector<bool>> valid;
     if (input.haveMissing) {
-        missingPositions.resize(n);
-        valid.resize(n);
+        missingPositions.resize(numIndi);
+        valid.resize(numIndi);
         #pragma omp parallel for
-        for (int i = 0; i < n; i++) {
-            valid[i].resize(m);
-            for (int j = 0; j < m; j++) {
+        for (int i = 0; i < numIndi; i++) {
+            valid[i].resize(numMarker);
+            for (int j = 0; j < numMarker; j++) {
                 if (input.genotypes(i, j) < 1e5) {
                     valid[i][j] = true;
                 } else {
@@ -61,20 +61,20 @@ void GRMBuilder::build(Input& input) {
                 }
             }
         }
-        input.counts.resize(n, n);
+        input.counts.resize(numIndi, numIndi);
         #pragma omp parallel for
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < numIndi; i++) {
             for (int j = 0; j <= i; j++) {
                 int missing = 0;
                 for (int k = 0; k < static_cast<int>(missingPositions[j].size()); k++) {
                     missing += static_cast<int>(valid[i][missingPositions[j][k]]);
                 }
-                input.counts(i, j) = m - missingPositions[i].size() - missing;
+                input.counts(i, j) = numMarker - missingPositions[i].size() - missing;
                 input.counts(j, i) = input.counts(i, j);
             }
         }
     } else {
-        input.counts = Eigen::MatrixXf::Constant(n, n, m);
+        input.counts = Eigen::MatrixXf::Constant(numIndi, numIndi, numMarker);
     }
 
     #ifdef SINGLE_PRECISION
@@ -85,7 +85,7 @@ void GRMBuilder::build(Input& input) {
     if (input.method == 1) input.counts = input.counts.array() * input.markerSd.mean();
 
     #pragma omp parallel for
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < numIndi; i++) {
         for (int j = 0; j <= i; j++) {
             if (input.counts(i, j) > 0) input.matrix(i, j) /= input.counts(i, j);
             else input.matrix(i, j) = 0.0;
@@ -97,7 +97,7 @@ void GRMBuilder::build(Input& input) {
     double diagVariance = 0.0;
     double offMean = 0.0;
     double offVariance = 0.0;
-    summarize(input.matrix, n, diagMean, diagVariance, offMean, offVariance);
+    summarize(input.matrix, numIndi, diagMean, diagVariance, offMean, offVariance);
     LOGGER << "\nSummary of the GRM:" << std::endl;
     LOGGER << "Mean of diagonals = " << diagMean << std::endl;
     LOGGER << "Variance of diagonals = " << diagVariance << std::endl;
@@ -106,10 +106,10 @@ void GRMBuilder::build(Input& input) {
 
     if (input.f3) {
         #pragma omp parallel for
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < numIndi; i++) {
             input.matrix(i, i) = 0.0;
             double nonMissing = 0.0;
-            for (int j = 0; j < m; j++) {
+            for (int j = 0; j < numMarker; j++) {
                 if (input.genotypes(i, j) < 1e5) {
                     input.matrix(i, i) += input.genotypes(i, j) *
                                           (input.genotypes(i, j) + (input.mu[input.include[j]] - 1.0) * input.markerSd[j]);
@@ -122,19 +122,19 @@ void GRMBuilder::build(Input& input) {
 
     if (input.inbred) {
         #pragma omp parallel for
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < numIndi; i++) {
             for (int j = 0; j <= i; j++) input.matrix(i, j) *= 0.5;
         }
     }
 
     if (input.mlma && input.method == 0) {
-        for (int j = 0; j < m; j++) {
+        for (int j = 0; j < numMarker; j++) {
             if (std::fabs(input.markerSd[j]) < 1.0e-50) input.markerSd[j] = 0.0;
             else input.markerSd[j] = 1.0 / input.markerSd[j];
         }
         #pragma omp parallel for
-        for (int i = 0; i < n; i++) {
-            for (int j = 0; j < m; j++) {
+        for (int i = 0; i < numIndi; i++) {
+            for (int j = 0; j < numMarker; j++) {
                 if (input.genotypes(i, j) < 1e5) input.genotypes(i, j) *= input.markerSd[j];
                 else input.genotypes(i, j) = 0.0;
             }

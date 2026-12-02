@@ -23,9 +23,9 @@ bool close(double actual, double expected) {
     return std::abs(actual - expected) <= 1e-12 * std::max(1.0, std::abs(expected));
 }
 
-double expectedVp(double freq, double beta, double se, double N) {
-    const double h = 2.0 * freq * (1.0 - freq);
-    return h * N * se * se + h * beta * beta * N / (N - 1.0);
+double expectedVp(double freq, double beta, double se, double sampleSize) {
+    const double heterozygosity = 2.0 * freq * (1.0 - freq);
+    return heterozygosity * sampleSize * se * se + heterozygosity * beta * beta * sampleSize / (sampleSize - 1.0);
 }
 
 bool testMatchedRowsAndStatistics() {

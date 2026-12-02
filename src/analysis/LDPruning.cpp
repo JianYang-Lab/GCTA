@@ -13,7 +13,7 @@
 #include <vector>
 
 std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* rsq, double cutoff) {
-    int buffer = 0;
+    int scratch_value = 0;
     std::vector<int> first;
     std::vector<int> second;
     for (int i = 0; i < size; i++) {
@@ -31,9 +31,9 @@ std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* 
     uniqueIds.erase(std::unique(uniqueIds.begin(), uniqueIds.end()), uniqueIds.end());
     std::map<int, int> counts;
     for (int i = 0; i < static_cast<int>(uniqueIds.size()); i++) {
-        buffer = std::count(first.begin(), first.end(), uniqueIds[i]) +
-                 std::count(second.begin(), second.end(), uniqueIds[i]);
-        counts.insert({uniqueIds[i], buffer});
+        scratch_value = std::count(first.begin(), first.end(), uniqueIds[i]) +
+                        std::count(second.begin(), second.end(), uniqueIds[i]);
+        counts.insert({uniqueIds[i], scratch_value});
     }
 
     #pragma omp parallel for
@@ -41,9 +41,9 @@ std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* 
         const auto firstCount = counts.find(first[i]);
         const auto secondCount = counts.find(second[i]);
         if (firstCount->second < secondCount->second) {
-            buffer = first[i];
+            scratch_value = first[i];
             first[i] = second[i];
-            second[i] = buffer;
+            second[i] = scratch_value;
         }
     }
     std::stable_sort(first.begin(), first.end());
@@ -55,26 +55,26 @@ void LDPruning::pruneBlocks(const float* genotypes, int sampleCount, int markerC
                             const std::vector<int>& points, const std::vector<int>& include,
                             const std::vector<int>& chromosomes, double cutoff,
                             std::vector<int>& removed) {
-    const unsigned long n = sampleCount;
-    const unsigned long m = markerCount;
+    const unsigned long numIndi = sampleCount;
+    const unsigned long numMarker = markerCount;
     for (unsigned long i = 0; i < points.size() - 1; i++) {
         if (chromosomes[include[points[i]]] != chromosomes[include[points[i + 1]]]) continue;
         const unsigned long size = points[i + 1] - points[i] + 1;
         if (size < 3) continue;
 
-        float* block = new float[n * size];
+        float* block = new float[numIndi * size];
         #pragma omp parallel for
-        for (unsigned long j = 0; j < n; j++) {
-            for (unsigned long k = 0, l = points[i]; k < size; k++, l++) block[j * size + k] = genotypes[j * m + l];
+        for (unsigned long j = 0; j < numIndi; j++) {
+            for (unsigned long k = 0, l = points[i]; k < size; k++, l++) block[j * size + k] = genotypes[j * numMarker + l];
         }
 
         float* rsq = new float[size * size];
-        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, size, size, n, 1.0, block, size, block, size, 0.0, rsq, size);
+        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, size, size, numIndi, 1.0, block, size, block, size, 0.0, rsq, size);
         #pragma omp parallel for
         for (unsigned long j = 0; j < size; j++) {
             for (unsigned long k = 0; k < size; k++) {
                 const unsigned long index = j * size + k;
-                rsq[index] /= static_cast<float>(n);
+                rsq[index] /= static_cast<float>(numIndi);
                 rsq[index] = rsq[index] * rsq[index];
             }
         }

@@ -305,19 +305,19 @@ struct DriverOracle {
     double logLikelihood = 0.0;
 };
 
-// Independent restatement of V, its inverse and log determinant, P and its
+// Independent restatement of covarianceMatrix, its inverse and log determinant, P and its
 // determinants, Py, and the AI/Fisher matrices from their definitions.
 DriverOracle buildOracle(const DriverFixture& fixture, const Eigen::VectorXd& variance) {
     const int sampleCount = static_cast<int>(fixture.covariates.rows());
     const int componentCount = static_cast<int>(fixture.indices.size());
     DriverOracle oracle;
 
-    Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < componentCount; i++) {
-        V += variance[i] * fixture.components[fixture.indices[i]];
+        covarianceMatrix += variance[i] * fixture.components[fixture.indices[i]];
     }
-    oracle.inverseV = V.inverse();
-    const double logdetV = V.ldlt().vectorD().array().log().sum();
+    oracle.inverseV = covarianceMatrix.inverse();
+    const double logdetV = covarianceMatrix.ldlt().vectorD().array().log().sum();
     oracle.inverseVX = oracle.inverseV * fixture.covariates;
     const Eigen::MatrixXd XtViX = fixture.covariates.transpose() * oracle.inverseVX;
     const double logdetX = std::log(XtViX(0, 0));
@@ -761,7 +761,7 @@ bool expectSparseClose(const Components<Scalar>& actual,
 }
 
 // Independent dense restatement of the bivariate driver state at one variance
-// vector: V, Vi, P, Py, the log determinants and the AI matrices.
+// vector: covarianceMatrix, Vi, P, Py, the log determinants and the AI matrices.
 struct BivariateOracle {
     Eigen::MatrixXd inverseV;
     Eigen::MatrixXd inverseVX;
@@ -783,17 +783,17 @@ BivariateOracle buildBivariateOracle(const std::vector<Eigen::MatrixXd>& compone
     const int componentCount = static_cast<int>(componentIndices.size());
     BivariateOracle oracle;
 
-    Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < componentCount; i++) {
-        V += variance[i] * components[componentIndices[i]];
+        covarianceMatrix += variance[i] * components[componentIndices[i]];
     }
-    oracle.inverseV = V.inverse();
+    oracle.inverseV = covarianceMatrix.inverse();
     oracle.inverseVX = oracle.inverseV * covariates;
     const Eigen::MatrixXd XtViX = covariates.transpose() * oracle.inverseVX;
     oracle.inverseXtVX = XtViX.inverse();
     oracle.projection = oracle.inverseV - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
     oracle.Py = oracle.projection * phenotype;
-    oracle.logLikelihood = -0.5 * (std::log(std::fabs(XtViX.determinant())) + std::log(std::fabs(V.determinant())) + (phenotype.transpose() * oracle.Py)(0, 0));
+    oracle.logLikelihood = -0.5 * (std::log(std::fabs(XtViX.determinant())) + std::log(std::fabs(covarianceMatrix.determinant())) + (phenotype.transpose() * oracle.Py)(0, 0));
 
     Eigen::MatrixXd APy(sampleCount, componentCount);
     oracle.traces.resize(componentCount);
@@ -814,7 +814,7 @@ BivariateOracle buildBivariateOracle(const std::vector<Eigen::MatrixXd>& compone
 }
 
 // Independent dense restatement of the within-family driver state at one
-// variance vector. The within-family inverse is V^-1 times the last selected
+// variance vector. The within-family inverse is covarianceMatrix^-1 times the last selected
 // component, which is the identity residual in the fixture.
 struct WithinFamilyOracle {
     Eigen::MatrixXd inverseV;
@@ -838,13 +838,13 @@ WithinFamilyOracle buildWithinFamilyOracle(
     const int componentCount = static_cast<int>(componentIndices.size());
     WithinFamilyOracle oracle;
 
-    Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < componentCount; i++) {
-        V += variance[i] * components[componentIndices[i]];
+        covarianceMatrix += variance[i] * components[componentIndices[i]];
     }
-    const Eigen::MatrixXd inverse = V.inverse();
+    const Eigen::MatrixXd inverse = covarianceMatrix.inverse();
     oracle.inverseV = inverse * components[componentIndices.back()];
-    const double logdetV = V.ldlt().vectorD().array().log().sum();
+    const double logdetV = covarianceMatrix.ldlt().vectorD().array().log().sum();
     oracle.inverseVX = oracle.inverseV * covariates;
     const Eigen::MatrixXd XtViX = covariates.transpose() * oracle.inverseVX;
     const double logdetX = std::log(XtViX(0, 0));

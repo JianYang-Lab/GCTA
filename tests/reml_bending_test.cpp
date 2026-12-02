@@ -57,26 +57,26 @@ double maxDifference(const Vector<Scalar>& left, const Vector<Scalar>& right) {
 }
 
 // Closed-form oracle written independently of the implementation. With
-// accumulate set, P accumulates the magnitudes (the wrong behaviour); the
-// implementation overwrites P with the last negative magnitude.
+// accumulate set, lastNegative accumulates the magnitudes (the wrong behaviour); the
+// implementation overwrites lastNegative with the last negative magnitude.
 std::vector<double> expectedBend(const std::vector<double>& seed, double diagonalScale,
                                  bool accumulate) {
     double evalMean = 0.0;
     for (double value : seed) evalMean += value;
     evalMean /= static_cast<double>(seed.size());
 
-    double S = 0.0, P = 0.0;
+    double negativeSum = 0.0, lastNegative = 0.0;
     for (double value : seed) {
         if (value >= 0.0) continue;
-        S += value;
-        P = accumulate ? P - value : -value;
+        negativeSum += value;
+        lastNegative = accumulate ? lastNegative - value : -value;
     }
-    const double W = S * S / diagonalScale + 1.0;
+    const double bendWeight = negativeSum * negativeSum / diagonalScale + 1.0;
 
     std::vector<double> result = seed;
     for (double& value : result) {
         if (value >= 0.0) continue;
-        value = P * (S - value) * (S - value) / W;
+        value = lastNegative * (negativeSum - value) * (negativeSum - value) / bendWeight;
     }
 
     double bentMean = 0.0;

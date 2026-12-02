@@ -125,12 +125,12 @@ struct SparseInput {
 
 template <typename Scalar>
 bool initializeB(const SparseInput<Scalar>& input, const std::vector<int>& indices,
-                 Sparse<Scalar>& B, Sparse<Scalar>& B_N, Sparse<Scalar>& B_i,
+                 Sparse<Scalar>& ldMatrix, Sparse<Scalar>& B_N, Sparse<Scalar>& B_i,
                  Sparse<Scalar>& B_N_i, Vector<Scalar>& D_N);
 
 template <typename Scalar>
 void initializeZ(const SparseInput<Scalar>& input, const std::vector<int>& indices,
-                 Sparse<Scalar>& Z, Sparse<Scalar>& Z_N);
+                 Sparse<Scalar>& referenceLd, Sparse<Scalar>& Z_N);
 
 template <typename Scalar>
 struct SparseInsertionState {
@@ -164,7 +164,7 @@ void eraseBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& select
                 int eraseIndex, SparseErasureState<Scalar>& state);
 
 template <typename Scalar>
-Matrix<Scalar> ldCorrelation(const Sparse<Scalar>& B, const Vector<Scalar>& MSX_B,
+Matrix<Scalar> ldCorrelation(const Sparse<Scalar>& ldMatrix, const Vector<Scalar>& MSX_B,
                              const std::vector<int>& indices);
 
 template <typename Scalar>

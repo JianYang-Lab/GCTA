@@ -15,51 +15,51 @@
 
 AssociationSummary::ParseResult AssociationSummary::parse(
     std::istream& input, const std::map<std::string, int>& genotypeNameMap, bool GC) {
-    double f_buf = 0.0, b_buf = 0.0, se_buf = 0.0, p_buf = 0.0, N_buf = 0.0, Vp_buf = 0.0, GC_buf = 0.0, h_buf = 0.0;
-    std::string A1_buf, A2_buf;
-    std::string snp_buf, str_buf0, str_buf;
+    double freq = 0.0, beta = 0.0, se = 0.0, pval = 0.0, sampleSize = 0.0, phenotypicVariance = 0.0, genomicControl = 0.0, heterozygosity = 0.0;
+    std::string allele1, allele2;
+    std::string snpName, line, str_buf;
     std::map<std::string, int>::const_iterator iter;
     ParseResult result;
 
     while (input) {
-        std::getline(input, str_buf0);
-        std::stringstream iss(str_buf0);
-        iss >> snp_buf >> A1_buf >> A2_buf;
-        for (char& allele : A1_buf) {
+        std::getline(input, line);
+        std::stringstream iss(line);
+        iss >> snpName >> allele1 >> allele2;
+        for (char& allele : allele1) {
             if (allele >= 'a' && allele <= 'z') allele += 'A' - 'a';
         }
-        for (char& allele : A2_buf) {
+        for (char& allele : allele2) {
             if (allele >= 'a' && allele <= 'z') allele += 'A' - 'a';
         }
         iss >> str_buf;
-        f_buf = atof(str_buf.c_str());
+        freq = atof(str_buf.c_str());
         iss >> str_buf;
         if (str_buf == "NA" || str_buf == ".") continue;
-        b_buf = atof(str_buf.c_str());
+        beta = atof(str_buf.c_str());
         iss >> str_buf;
         if (str_buf == "NA" || str_buf == "." || str_buf == "0") continue;
-        se_buf = atof(str_buf.c_str());
+        se = atof(str_buf.c_str());
         iss >> str_buf;
         if (str_buf == "NA" || str_buf == ".") continue;
-        p_buf = atof(str_buf.c_str());
+        pval = atof(str_buf.c_str());
         iss >> str_buf;
         if (str_buf == "NA" || str_buf == ".") continue;
-        N_buf = atof(str_buf.c_str());
-        if (N_buf < 10) LOGGER.e(0, "invalid sample size in line:\n\"" + str_buf0 + "\"");
+        sampleSize = atof(str_buf.c_str());
+        if (sampleSize < 10) LOGGER.e(0, "invalid sample size in line:\n\"" + line + "\"");
         if (input.eof()) break;
-        iter = genotypeNameMap.find(snp_buf);
-        h_buf = 2.0 * f_buf * (1.0 - f_buf);
-        Vp_buf = h_buf * N_buf * se_buf * se_buf + h_buf * b_buf * b_buf * N_buf / (N_buf - 1.0);
-        if (Vp_buf < 0.0) LOGGER.e(0, "in line:\n\"" + str_buf0 + "\"");
-        result.Vp.push_back(Vp_buf);
+        iter = genotypeNameMap.find(snpName);
+        heterozygosity = 2.0 * freq * (1.0 - freq);
+        phenotypicVariance = heterozygosity * sampleSize * se * se + heterozygosity * beta * beta * sampleSize / (sampleSize - 1.0);
+        if (phenotypicVariance < 0.0) LOGGER.e(0, "in line:\n\"" + line + "\"");
+        result.Vp.push_back(phenotypicVariance);
         if (GC) {
-            GC_buf = b_buf * b_buf / se_buf / se_buf;
-            if (GC_buf < 0) LOGGER.e(0, "in line:\n\"" + str_buf0 + "\"");
-            result.GC.push_back(GC_buf);
+            genomicControl = beta * beta / se / se;
+            if (genomicControl < 0) LOGGER.e(0, "in line:\n\"" + line + "\"");
+            result.GC.push_back(genomicControl);
         }
         result.count++;
         if (iter == genotypeNameMap.end()) continue;
-        result.rows.push_back(Row{snp_buf, A1_buf, A2_buf, f_buf, b_buf, se_buf, p_buf, N_buf});
+        result.rows.push_back(Row{snpName, allele1, allele2, freq, beta, se, pval, sampleSize});
     }
     return result;
 }

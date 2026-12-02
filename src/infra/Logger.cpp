@@ -117,15 +117,15 @@ void Logger::e(int level, const std::string& message, const std::string& title) 
     exit(EXIT_FAILURE);
 }
 
-int Logger::precision(int p) {
-    std::cout.precision(p);
-    m_logFile.precision(p);
+int Logger::precision(int digits) {
+    std::cout.precision(digits);
+    m_logFile.precision(digits);
     return std::cout.precision();
 }
 
-std::string Logger::setprecision(int p) {
-    std::cout.precision(p);
-    m_logFile.precision(p);
+std::string Logger::setprecision(int digits) {
+    std::cout.precision(digits);
+    m_logFile.precision(digits);
     return ("");
 }
 

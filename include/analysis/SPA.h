@@ -16,7 +16,7 @@ class SPA {
   public:
     SPA(
         const Eigen::VectorXd& mu,
-        double q,
+        double observedStatistic,
         double qinv,
         const Eigen::Ref<const Eigen::VectorXd>& rgen,
         const std::vector<uint32_t>& index);
@@ -37,7 +37,7 @@ class SPA {
     double NAmu;
     double NAsigma;
 
-    double K1adj(double t1, double q);
+    double K1adj(double t1, double observedStatistic);
     double K2(double t1);
     double Korg(double t1);
 
@@ -46,12 +46,12 @@ class SPA {
         double k2;
     };
     inline void KorgK2(double t1, KS* ks);
-    double getSaddleProb(double zeta, double q);
+    double getSaddleProb(double zeta, double observedStatistic);
 
     struct K1Res {
         double root;
         int nIter;
         bool bConverge;
     };
-    K1Res getRootK1(double init, double q, double thresh = 0.0001220703, int maxIter = 1000);
+    K1Res getRootK1(double init, double observedStatistic, double thresh = 0.0001220703, int maxIter = 1000);
 };

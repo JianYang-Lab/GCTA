@@ -13,16 +13,16 @@ bool REMLBending::bendEigenvalues(Vector<Scalar>& eval, double diagonalScale) {
     int j = 0;
     double eval_m = eval.mean();
     if (eval.minCoeff() > 1e-6) return false;
-    double S = 0.0, P = 0.0;
+    double negativeSum = 0.0, lastNegative = 0.0;
     for (j = 0; j < eval.size(); j++) {
         if (eval[j] >= 0) continue;
-        S += eval[j];
-        P = -eval[j];
+        negativeSum += eval[j];
+        lastNegative = -eval[j];
     }
-    double W = S * S / diagonalScale + 1;
+    double bendWeight = negativeSum * negativeSum / diagonalScale + 1;
     for (j = 0; j < eval.size(); j++) {
         if (eval[j] >= 0) continue;
-        eval[j] = P * (S - eval[j]) * (S - eval[j]) / W;
+        eval[j] = lastNegative * (negativeSum - eval[j]) * (negativeSum - eval[j]) / bendWeight;
     }
     eval *= eval_m / eval.mean();
     return true;

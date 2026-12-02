@@ -35,24 +35,24 @@
 #endif
 
 std::string getHostName() {
-    char* temp = NULL;
+    char* env_value = NULL;
     std::string computerName;
 
 #if defined(WIN32) || defined(_WIN32) || defined(_WIN64)
-    temp = getenv("COMPUTERNAME");
-    if (temp != NULL) {
-        computerName = temp;
+    env_value = getenv("COMPUTERNAME");
+    if (env_value != NULL) {
+        computerName = env_value;
     }
 #else
-    temp = getenv("HOSTNAME");
-    if (temp != NULL) {
-        computerName = temp;
+    env_value = getenv("HOSTNAME");
+    if (env_value != NULL) {
+        computerName = env_value;
     } else {
-        temp = new char[512];
-        if (gethostname(temp, 512) == 0) {
-            computerName = temp;
+        env_value = new char[512];
+        if (gethostname(env_value, 512) == 0) {
+            computerName = env_value;
         }
-        delete[] temp;
+        delete[] env_value;
     }
 #endif
     return computerName;

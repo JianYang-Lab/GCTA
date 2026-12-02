@@ -48,8 +48,8 @@ std::vector<int> matchNames(const std::vector<std::string>& requested,
 
 bool equalIgnoreCase(const std::string& first, const std::string& second) {
     if (first.length() != second.length()) return false;
-    return std::equal(second.begin(), second.end(), first.begin(), [](unsigned char a, unsigned char b) {
-        return std::tolower(a) == std::tolower(b);
+    return std::equal(second.begin(), second.end(), first.begin(), [](unsigned char left, unsigned char right) {
+        return std::tolower(left) == std::tolower(right);
     });
 }
 

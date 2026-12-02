@@ -72,10 +72,10 @@ void GWASSimulationWorkflow::run() {
     }
 
     // Calculate allele frequency
-    Eigen::MatrixXf X;
-    make_XMat(X);
+    Eigen::MatrixXf genotypes;
+    make_XMat(genotypes);
     eigenVector sd_SNP;
-    std_XMat(X, sd_SNP, false, true, options_.effectModel == 0);
+    std_XMat(genotypes, sd_SNP, false, true, options_.effectModel == 0);
 
     if (options_.emBayesB && !options_.outputCausal) update_id_map_rm(qtl_name, snp_name_map_, include_);
     int seed = options_.seed;
@@ -91,7 +91,7 @@ void GWASSimulationWorkflow::run() {
         qtl_name,
         qtl_pos,
         qtl_eff,
-        X,
+        genotypes,
         keep_,
         include_,
         ref_A_,

@@ -48,9 +48,9 @@ std::string captureStdout(Callback callback) {
 bool readFile(const std::filesystem::path& path, std::string& contents) {
     std::ifstream input(path, std::ios::binary);
     if (!input) return false;
-    std::ostringstream buffer;
-    buffer << input.rdbuf();
-    contents = buffer.str();
+    std::ostringstream output_stream;
+    output_stream << input.rdbuf();
+    contents = output_stream.str();
     return input.good() || input.eof();
 }
 
@@ -82,18 +82,18 @@ class TempDirectory {
 // positions 1 and 4. Secondary pruning repeats that block and adds 6..8, which
 // removes position 7. The expected union is therefore 1, 4 and 7.
 bool testLegacyDriver() {
-    TempDirectory temp;
-    if (!check(temp.valid(), "could not create a temporary directory")) return false;
+    TempDirectory temporary_directory;
+    if (!check(temporary_directory.valid(), "could not create a temporary directory")) return false;
 
-    const std::vector<float> a{1, 1, 1, 1, -1, -1, -1, -1};
-    const std::vector<float> b{1, 1, -1, -1, 1, 1, -1, -1};
-    const std::vector<float> c{1, -1, 1, -1, 1, -1, 1, -1};
-    const std::vector<float> d{1, 1, -1, -1, -1, -1, 1, 1};
-    const std::vector<float> f{1, -1, -1, 1, 1, -1, -1, 1};
-    const std::vector<std::vector<float>> columns{a, a, c, b, b, d, f, f, a};
+    const std::vector<float> patternA{1, 1, 1, 1, -1, -1, -1, -1};
+    const std::vector<float> patternB{1, 1, -1, -1, 1, 1, -1, -1};
+    const std::vector<float> patternC{1, -1, 1, -1, 1, -1, 1, -1};
+    const std::vector<float> patternD{1, 1, -1, -1, -1, -1, 1, 1};
+    const std::vector<float> patternF{1, -1, -1, 1, 1, -1, -1, 1};
+    const std::vector<std::vector<float>> columns{patternA, patternA, patternC, patternB, patternB, patternD, patternF, patternF, patternA};
 
     std::vector<float> genotypes;
-    for (std::size_t row = 0; row < a.size(); row++) {
+    for (std::size_t row = 0; row < patternA.size(); row++) {
         for (const std::vector<float>& column : columns) genotypes.push_back(column[row]);
     }
 
@@ -106,7 +106,7 @@ bool testLegacyDriver() {
         "snp6", "snp7", "snp8", "snp9", "snp10", "snp11"};
     const std::vector<std::string> expectedRemoved{"snp1", "snp0", "snp9"};
     const std::vector<int> expectedRetained{5, 8, 3, 7, 2, 4};
-    const std::filesystem::path prefix = temp.path / "prune";
+    const std::filesystem::path prefix = temporary_directory.path / "prune";
 
     std::vector<int> retained = include;
     std::vector<std::string> callbackNames;

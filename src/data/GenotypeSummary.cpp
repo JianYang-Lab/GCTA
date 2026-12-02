@@ -100,17 +100,17 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
 void GenotypeData::init_summary_statistics(std::string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics) {
     read_summary_statistics(metafile, GC, GC_val, frequency_threshold, statistics);
 
-    int i = 0, j = 0, n = keep_.size(), m = include_.size();
+    int i = 0, j = 0, num_indi = keep_.size(), num_snp = include_.size();
     LOGGER << "Calculating the variance of SNP genotypes ..." << std::endl;
-    statistics.MSXB.resize(m);
-    statistics.Nd.resize(m);
+    statistics.MSXB.resize(num_snp);
+    statistics.Nd.resize(num_snp);
 
     if (mu_.empty()) calcu_mu();
     #pragma omp parallel for
-    for (i = 0; i < m; i++) {
-        eigenVector x;
-        makex_eigenVector(i, x, true, true);
-        statistics.MSXB[i] = x.squaredNorm() / (double)n;
+    for (i = 0; i < num_snp; i++) {
+        eigenVector snp_genotypes;
+        makex_eigenVector(i, snp_genotypes, true, true);
+        statistics.MSXB[i] = snp_genotypes.squaredNorm() / (double)num_indi;
     }
     COJO::summaryMoments(statistics.frequency, statistics.beta, statistics.betaSe, statistics.originalN, statistics.MSXB, statistics.Vp, actual_genotypes, statistics.MSX, statistics.Nd);
 }

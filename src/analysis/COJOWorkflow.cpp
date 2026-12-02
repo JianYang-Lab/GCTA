@@ -241,9 +241,9 @@ bool COJOWorkflow::slctEntry(std::vector<int>& slct, std::vector<int>& remain, e
         LOGGER.e(0, "Warning, this should not happend");
     }
     const COJO::EntryConditional<eigenVector::Scalar> conditionalCallback =
-        [this](const std::vector<int>& indx, const std::vector<int>& remain_indx, eigenVector& b,
-               eigenVector& b_se, eigenVector& p) {
-            massocCond(indx, remain_indx, b, b_se, p);
+        [this](const std::vector<int>& indx, const std::vector<int>& remain_indx, eigenVector& effects,
+               eigenVector& b_se, eigenVector& pvalues) {
+            massocCond(indx, remain_indx, effects, b_se, pvalues);
         };
     const COJO::EntryInsert<eigenVector::Scalar> insertCallback =
         [this](const std::vector<int>& indx, int insert_indx) {
@@ -267,8 +267,8 @@ void COJOWorkflow::slctStay(std::vector<int>& slct, eigenVector& bJ, eigenVector
     }
 
     const COJO::BackwardJoint<eigenVector::Scalar> jointCallback =
-        [this](const std::vector<int>& indx, eigenVector& b, eigenVector& b_se, eigenVector& p) {
-            massocJoint(indx, b, b_se, p);
+        [this](const std::vector<int>& indx, eigenVector& effects, eigenVector& b_se, eigenVector& pvalues) {
+            massocJoint(indx, effects, b_se, pvalues);
         };
     const COJO::BackwardErase<eigenVector::Scalar> eraseCallback =
         [this](const std::vector<int>& indx, int erase_indx) {
@@ -343,10 +343,10 @@ bool COJOWorkflow::initB(const std::vector<int>& indx) {
         LOGGER.e(0, "slct size is zero will cause Eigen Matrix of"
                     "Vector operation error.");
     }
-    eigenVector x(keep_.size());
-    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &x](int index) {
-        makex_eigenVector(index, x, false, true);
-        return x;
+    eigenVector genotypes(keep_.size());
+    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &genotypes](int index) {
+        makex_eigenVector(index, genotypes, false, true);
+        return genotypes;
     };
     COJO::SparseInput<eigenVector::Scalar> input{
         statistics_.Nd,
@@ -370,10 +370,10 @@ void COJOWorkflow::initZ(const std::vector<int>& indx) {
                  "slct size is zero will cause Eigen Matrix of Vector "
                  "operation error.");
     }
-    eigenVector x(keep_.size());
-    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &x](int index) {
-        makex_eigenVector(index, x, false, true);
-        return x;
+    eigenVector genotypes(keep_.size());
+    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &genotypes](int index) {
+        makex_eigenVector(index, genotypes, false, true);
+        return genotypes;
     };
     COJO::SparseInput<eigenVector::Scalar> input{
         statistics_.Nd,
@@ -397,10 +397,10 @@ bool COJOWorkflow::insertBAndZ(const std::vector<int>& indx, int insert_indx) {
                  "slct size is zero will cause Eigen Matrix of Vector "
                  "operation error.");
     }
-    eigenVector x(keep_.size());
-    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &x](int index) {
-        makex_eigenVector(index, x, false, true);
-        return x;
+    eigenVector genotypes(keep_.size());
+    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &genotypes](int index) {
+        makex_eigenVector(index, genotypes, false, true);
+        return genotypes;
     };
     COJO::SparseInput<eigenVector::Scalar> input{
         statistics_.Nd,
@@ -429,10 +429,10 @@ bool COJOWorkflow::insertBAndZ(const std::vector<int>& indx, int insert_indx) {
 }
 
 void COJOWorkflow::eraseBAndZ(const std::vector<int>& indx, int erase_indx) {
-    eigenVector x(keep_.size());
-    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &x](int index) {
-        makex_eigenVector(index, x, false, true);
-        return x;
+    eigenVector genotypes(keep_.size());
+    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &genotypes](int index) {
+        makex_eigenVector(index, genotypes, false, true);
+        return genotypes;
     };
     COJO::SparseInput<eigenVector::Scalar> input{
         statistics_.Nd,
@@ -477,7 +477,7 @@ void COJOWorkflow::runMassocSblup() {
         std::ofstream ofile(filename.c_str());
         if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
         for (j = 0; j < include_.size(); j++) {
-            // change here: convert from u to b before writing to file
+            // change here: convert from u to effects before writing to file
             ofile << snp_name_[include_[j]] << "\t" << ref_A_[include_[j]] << "\t" << statistics_.beta[j] << "\t" << bJ[j] / sqrt(statistics_.MSX[j]) << std::endl;
         }
         ofile.close();
@@ -486,9 +486,9 @@ void COJOWorkflow::runMassocSblup() {
 
 bool COJOWorkflow::massocSblup(double lambda, eigenVector& bJ) {
     SBLUP::StandardizedReader<eigenVector::Scalar> reader = [this](int index) {
-        eigenVector x(keep_.size());
-        makex_eigenVector_std(index, x, false, sqrt(statistics_.MSXB[index]));
-        return x;
+        eigenVector genotypes(keep_.size());
+        makex_eigenVector_std(index, genotypes, false, sqrt(statistics_.MSXB[index]));
+        return genotypes;
     };
     SBLUP::Input<eigenVector::Scalar> input{
         statistics_.MSX,

@@ -11,11 +11,11 @@
 #include <vector>
 
 LDRegion::Score LDRegion::readScore(std::ifstream& input, const std::string& filename) {
-    std::string buffer;
+    std::string line;
     int count = 0;
-    std::getline(input, buffer);
-    while (std::getline(input, buffer)) {
-        if (buffer.size() > 0) count++;
+    std::getline(input, line);
+    while (std::getline(input, line)) {
+        if (line.size() > 0) count++;
     }
     input.close();
     input.open(filename.c_str());
@@ -32,11 +32,11 @@ LDRegion::Score LDRegion::readScore(std::ifstream& input, const std::string& fil
     score.ldscore.resize(count);
 
     int i = 0;
-    std::getline(input, buffer);
+    std::getline(input, line);
     while (input) {
-        input >> buffer;
-        if (input.eof() || buffer.size() < 1) break;
-        score.snpNames[i] = buffer;
+        input >> line;
+        if (input.eof() || line.size() < 1) break;
+        score.snpNames[i] = line;
         if (!(input >> score.chromosomes[i])) LOGGER.e(0, "in the file [" + filename + "].");
         if (!(input >> score.positions[i])) LOGGER.e(0, "in the file [" + filename + "].");
         if (!(input >> score.mu[i])) LOGGER.e(0, "in the file [" + filename + "].");
@@ -45,7 +45,7 @@ LDRegion::Score LDRegion::readScore(std::ifstream& input, const std::string& fil
         if (!(input >> score.snpNum[i])) LOGGER.e(0, "in the file [" + filename + "].");
         if (!(input >> score.maxRsq[i])) LOGGER.e(0, "in the file [" + filename + "].");
         if (!(input >> score.ldscore[i])) LOGGER.e(0, "in the file [" + filename + "].");
-        std::getline(input, buffer);
+        std::getline(input, line);
         i++;
     }
     input.close();
@@ -53,15 +53,15 @@ LDRegion::Score LDRegion::readScore(std::ifstream& input, const std::string& fil
 }
 
 LDRegion::Partitions LDRegion::partition(const LDScore::Input& input, int segmentBp, int windowSnp) {
-    const unsigned long m = input.include.size();
+    const unsigned long numMarker = input.include.size();
     Partitions result;
     result.primary.push_back(0);
     bool chromosomeStart = true;
     int previousLength = 0;
-    for (unsigned long i = 1, j = 0; i < m; i++) {
-        if (i == m - 1) {
-            if (!chromosomeStart && previousLength < 0.5 * windowSnp) result.primary[j - 1] = result.primary[j] = m - 1;
-            else result.primary.push_back(m - 1);
+    for (unsigned long i = 1, j = 0; i < numMarker; i++) {
+        if (i == numMarker - 1) {
+            if (!chromosomeStart && previousLength < 0.5 * windowSnp) result.primary[j - 1] = result.primary[j] = numMarker - 1;
+            else result.primary.push_back(numMarker - 1);
         } else if (input.chromosomes[input.include[i]] != input.chromosomes[input.include[result.primary[j]]]) {
             if (!chromosomeStart && previousLength < 0.5 * windowSnp) {
                 result.primary[j - 1] = i - 1;
@@ -102,7 +102,7 @@ void LDRegion::write(const LDScore::Input& input, int segmentBp, bool dominance,
                      const std::vector<float>& meanRsq, const std::vector<float>& snpNum,
                      const std::vector<float>& maxRsq, const std::vector<float>& ldscore,
                      const std::string& outputPrefix) {
-    const int m = input.include.size();
+    const int numMarker = input.include.size();
     LOGGER << "Calculating regional mean LD score (region width =  " << segmentBp / 1000
            << "Kb with an overlap of " << segmentBp / 2000 << "Kb between regions) ... " << std::endl;
 
@@ -121,7 +121,7 @@ void LDRegion::write(const LDScore::Input& input, int segmentBp, bool dominance,
     meanSize /= count;
     partitions = LDRegion::partition(input, 0, meanSize);
 
-    std::vector<double> regional(m);
+    std::vector<double> regional(numMarker);
     for (int i = 0; i + 1 < static_cast<int>(partitions.primary.size()); i++) {
         size = partitions.primary[i + 1] - partitions.primary[i] + 1;
         if (size < 3) continue;
@@ -143,7 +143,7 @@ void LDRegion::write(const LDScore::Input& input, int segmentBp, bool dominance,
     LOGGER << "Writing the regional LD score to file [" + filename + "] ..." << std::endl;
     std::ofstream output(filename.data());
     output << "SNP chr bp freq mean_rsq snp_num max_rsq ldscore_SNP ldscore_region" << std::endl;
-    for (int i = 0; i < m; i++) {
+    for (int i = 0; i < numMarker; i++) {
         output << snpNames[input.include[i]] << " " << input.chromosomes[input.include[i]] << " "
                << input.positions[input.include[i]] << " " << 0.5 * mu[input.include[i]];
         output << " " << meanRsq[i] << " " << snpNum[i] << " " << maxRsq[i] << " " << ldscore[i] << " " << regional[i] << "\n";

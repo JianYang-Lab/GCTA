@@ -40,8 +40,8 @@ LDSearch::Result LDSearch::estimate(const Input& input) {
         int maxRight = input.targets[i];
         int left = input.targets[i];
         int right = input.targets[i];
-        std::vector<double> y;
-        input.readGenotype(left, y);
+        std::vector<double> targetGenotypes;
+        input.readGenotype(left, targetGenotypes);
         if (input.includeSelf) {
             indices.push_back(left);
             rSquaredValues.push_back(1.0);
@@ -54,10 +54,10 @@ LDSearch::Result LDSearch::estimate(const Input& input) {
             if (input.positions[input.include[right + 1]] - input.positions[input.include[input.targets[i]]] > input.windowSize) break;
             right++;
             if (targetMap.find(input.include[right]) != targetMap.end()) continue;
-            std::vector<double> x;
-            input.readGenotype(right, x);
+            std::vector<double> neighborGenotypes;
+            input.readGenotype(right, neighborGenotypes);
             std::vector<double> fit;
-            LinearRegression::fit(y, x, fit, false);
+            LinearRegression::fit(targetGenotypes, neighborGenotypes, fit, false);
             if (fit[2] < input.alpha) {
                 maxRight = right;
                 indices.push_back(right);
@@ -72,10 +72,10 @@ LDSearch::Result LDSearch::estimate(const Input& input) {
             if (input.positions[input.include[input.targets[i]]] - input.positions[input.include[left - 1]] > input.windowSize) break;
             left--;
             if (targetMap.find(input.include[left]) != targetMap.end()) continue;
-            std::vector<double> x;
-            input.readGenotype(left, x);
+            std::vector<double> neighborGenotypes;
+            input.readGenotype(left, neighborGenotypes);
             std::vector<double> fit;
-            LinearRegression::fit(y, x, fit, false);
+            LinearRegression::fit(targetGenotypes, neighborGenotypes, fit, false);
             if (fit[2] < input.alpha) {
                 maxLeft = left;
                 indices.insert(indices.begin(), left);

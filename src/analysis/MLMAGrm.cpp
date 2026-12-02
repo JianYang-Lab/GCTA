@@ -11,16 +11,16 @@
 #include <vector>
 
 void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vector<double>& sd,
-                       bool inbred, unsigned long n, unsigned long m) {
+                       bool inbred, unsigned long num_indi, unsigned long num_snp) {
     unsigned long i = 0, j = 0, k = 0;
     LOGGER << "\nCalculating the genetic relationship matrix (GRM) ... " << std::endl;
 
     // count the number of missing genotypes
-    std::vector<std::vector<int>> missPos(n);
-    bool* X_bool = new bool[n * m];
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            k = i * m + j;
+    std::vector<std::vector<int>> missPos(num_indi);
+    bool* X_bool = new bool[num_indi * num_snp];
+    for (i = 0; i < num_indi; i++) {
+        for (j = 0; j < num_snp; j++) {
+            k = i * num_snp + j;
             if (geno[k] < 1e5) X_bool[k] = true;
             else {
                 geno[k] = 0.0;
@@ -32,41 +32,41 @@ void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vect
 
     // Calculate A_N matrix
     #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < num_indi; i++) {
         for (j = 0; j <= i; j++) {
             int missJ = 0;
-            for (k = 0; k < missPos[j].size(); k++) missJ += (int)X_bool[i * m + missPos[j][k]];
-            grmN(i, j) = m - missPos[i].size() - missJ;
+            for (k = 0; k < missPos[j].size(); k++) missJ += (int)X_bool[i * num_snp + missPos[j][k]];
+            grmN(i, j) = num_snp - missPos[i].size() - missJ;
         }
     }
 
     // Calculate WW'
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n, n, m, 1.0, geno, m, geno, m, 0.0, grm, n);
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, num_indi, num_indi, num_snp, 1.0, geno, num_snp, geno, num_snp, 0.0, grm, num_indi);
 
     // Calculate A matrix
     #pragma omp parallel for private(j)
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < num_indi; i++) {
         for (j = 0; j <= i; j++) {
-            if (grmN(i, j) > 0.0) grm[i * n + j] /= grmN(i, j);
-            else grm[i * n + j] = 0.0;
+            if (grmN(i, j) > 0.0) grm[i * num_indi + j] /= grmN(i, j);
+            else grm[i * num_indi + j] = 0.0;
         }
     }
 
     if (inbred) {
         #pragma omp parallel for private(j)
-        for (i = 0; i < n; i++) {
-            for (j = 0; j <= i; j++) grm[i * n + j] *= 0.5;
+        for (i = 0; i < num_indi; i++) {
+            for (j = 0; j <= i; j++) grm[i * num_indi + j] *= 0.5;
         }
     }
 
-    for (j = 0; j < m; j++) {
+    for (j = 0; j < num_snp; j++) {
         if (fabs(sd[j]) < 1.0e-50) sd[j] = 0.0;
         else sd[j] = 1.0 / sd[j];
     }
     #pragma omp parallel for private(j, k)
-    for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
-            k = i * m + j;
+    for (i = 0; i < num_indi; i++) {
+        for (j = 0; j < num_snp; j++) {
+            k = i * num_snp + j;
             if (geno[k] < 1e5) geno[k] *= sd[j];
             else geno[k] = 0.0;
         }

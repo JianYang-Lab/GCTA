@@ -44,9 +44,9 @@ std::string capture_stdout(Callback callback) {
 bool read_file(const std::filesystem::path& path, std::string& contents) {
     std::ifstream input(path, std::ios::binary);
     if (!input) return false;
-    std::ostringstream buffer;
-    buffer << input.rdbuf();
-    contents = buffer.str();
+    std::ostringstream output_stream;
+    output_stream << input.rdbuf();
+    contents = output_stream.str();
     return input.good() || input.eof();
 }
 

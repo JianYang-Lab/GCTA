@@ -44,19 +44,19 @@ void fisherInformationImpl(const REMLInformation::Matrix<Scalar>& projection,
         products[i] = projection * components[componentIndices[i]];
     }
 
-    std::vector<double> buffers(static_cast<size_t>(sampleCount));
+    std::vector<double> row_sums(static_cast<size_t>(sampleCount));
     for (int i = 0; i < componentCount; i++) {
         for (int j = 0; j <= i; j++) {
-            std::fill(buffers.begin(), buffers.end(), 0.0);
-            double* d_bufs = buffers.data();
+            std::fill(row_sums.begin(), row_sums.end(), 0.0);
+            double* row_sums_data = row_sums.data();
             #pragma omp parallel for
             for (int k = 0; k < sampleCount; k++) {
                 for (int l = 0; l < sampleCount; l++) {
-                    d_bufs[k] += static_cast<double>(products[i](k, l) * products[j](l, k));
+                    row_sums_data[k] += static_cast<double>(products[i](k, l) * products[j](l, k));
                 }
             }
             double value = 0.0;
-            for (int k = 0; k < sampleCount; k++) value += d_bufs[k];
+            for (int k = 0; k < sampleCount; k++) value += row_sums_data[k];
             information(i, j) = information(j, i) = static_cast<Scalar>(value);
         }
     }
@@ -76,19 +76,19 @@ void REMLInformation::traceProducts(const Matrix<Scalar>& projection,
                                     Vector<Scalar>& traces) {
     const int sampleCount = static_cast<int>(projection.cols());
     traces.resize(static_cast<int>(componentIndices.size()));
-    std::vector<double> buffers(static_cast<size_t>(sampleCount));
+    std::vector<double> row_sums(static_cast<size_t>(sampleCount));
     for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
         const Matrix<Scalar>& component = components[componentIndices[i]];
-        std::fill(buffers.begin(), buffers.end(), 0.0);
-        double* d_bufs = buffers.data();
+        std::fill(row_sums.begin(), row_sums.end(), 0.0);
+        double* row_sums_data = row_sums.data();
         #pragma omp parallel for
         for (int l = 0; l < sampleCount; l++) {
             for (int k = 0; k < sampleCount; k++) {
-                d_bufs[l] += static_cast<double>(projection(k, l) * component(k, l));
+                row_sums_data[l] += static_cast<double>(projection(k, l) * component(k, l));
             }
         }
         double trace = 0.0;
-        for (int k = 0; k < sampleCount; k++) trace += d_bufs[k];
+        for (int k = 0; k < sampleCount; k++) trace += row_sums_data[k];
         traces[i] = static_cast<Scalar>(trace);
     }
 }

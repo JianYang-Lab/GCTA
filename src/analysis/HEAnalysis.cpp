@@ -107,9 +107,9 @@ std::vector<HERegression::Reader> makeReaders(
     const std::vector<std::ifstream*>& streams) {
     std::vector<HERegression::Reader> readers;
     for (std::ifstream* stream : streams) {
-        readers.emplace_back([stream, buffer = 0.0f]() mutable {
-            stream->read(reinterpret_cast<char*>(&buffer), sizeof(float));
-            return buffer;
+        readers.emplace_back([stream, read_value = 0.0f]() mutable {
+            stream->read(reinterpret_cast<char*>(&read_value), sizeof(float));
+            return read_value;
         });
     }
     return readers;

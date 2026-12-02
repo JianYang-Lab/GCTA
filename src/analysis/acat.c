@@ -529,7 +529,7 @@ print_res_file(struct HASH_NODE* hash_dt, const char* f_out_name) {
     double weight_ave = 0.0;
     double c_value_sum = 0.0;
     double p_value;
-    double tmp;
+    double angle;
     double cauchy = 0.0;
     unsigned long snp_amount;
 
@@ -562,8 +562,8 @@ print_res_file(struct HASH_NODE* hash_dt, const char* f_out_name) {
                         p_value = (snp_pt_node->snp_pt)->p_value;
                         weight_ave = ((snp_pt_node->snp_pt)->weight) / weight_sum;
                         if (p_value >= 1e-15) {
-                            tmp = (0.5 - p_value) * M_PI;
-                            c_value_sum += weight_ave * (sin(tmp) / cos(tmp));
+                            angle = (0.5 - p_value) * M_PI;
+                            c_value_sum += weight_ave * (sin(angle) / cos(angle));
                         } else {
                             c_value_sum += (weight_ave / p_value) * M_PI;
                         }

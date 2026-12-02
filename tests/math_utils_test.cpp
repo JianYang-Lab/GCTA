@@ -108,10 +108,10 @@ int test_common_utils() {
     if (!check(std::isnan(CommFunc::quantile(empty, 0.5)), "empty vector quantile should be NaN") ||
         !check(std::isnan(CommFunc::quantile(empty_eigen, 0.5)), "empty Eigen quantile should be NaN")) return 1;
 
-    const std::vector<double> x{1.0, 2.0, 4.0};
-    const std::vector<double> y{2.0, 1.0, 5.0};
-    if (!expect_close(CommFunc::var(x), 7.0 / 3.0, 2e-15, "sample variance failed") ||
-        !expect_close(CommFunc::cov(x, y), 8.0 / 3.0, 2e-15, "sample covariance failed") ||
+    const std::vector<double> valuesX{1.0, 2.0, 4.0};
+    const std::vector<double> valuesY{2.0, 1.0, 5.0};
+    if (!expect_close(CommFunc::var(valuesX), 7.0 / 3.0, 2e-15, "sample variance failed") ||
+        !expect_close(CommFunc::cov(valuesX, valuesY), 8.0 / 3.0, 2e-15, "sample covariance failed") ||
         !check(CommFunc::var({}) == 0.0 && CommFunc::var({4.0}) == 0.0,
                "degenerate sample variance should be zero")) return 1;
 
@@ -132,10 +132,10 @@ int test_common_utils() {
 
 int test_beta_gamma_distributions() {
     using boost::math::complement;
-    const double a = 2.5;
-    const double b = 3.5;
-    for (double x : {0.0, 0.2, 0.8, 1.0}) {
-        if (!expect_close(Distributions::incompleteBeta(a, b, x), boost::math::ibeta(a, b, x), 3e-8,
+    const double alpha = 2.5;
+    const double beta = 3.5;
+    for (double value : {0.0, 0.2, 0.8, 1.0}) {
+        if (!expect_close(Distributions::incompleteBeta(alpha, beta, value), boost::math::ibeta(alpha, beta, value), 3e-8,
                           "incompleteBeta differs from Boost.Math", 3e-8)) return 1;
     }
 
@@ -150,8 +150,8 @@ int test_beta_gamma_distributions() {
                       "one-sided t probability differs from Boost.Math", 3e-8)) return 1;
 
     const boost::math::chi_squared chi_squared(4.0);
-    for (double x : {0.0, 3.7, 12.0}) {
-        if (!expect_close(Distributions::chiSquareUpper(4.0, x), boost::math::cdf(complement(chi_squared, x)),
+    for (double value : {0.0, 3.7, 12.0}) {
+        if (!expect_close(Distributions::chiSquareUpper(4.0, value), boost::math::cdf(complement(chi_squared, value)),
                           3e-8, "chi-square upper tail differs from Boost.Math", 3e-8)) return 1;
     }
     return 0;
@@ -180,11 +180,11 @@ int test_fdr_and_interpolation() {
 int test_normal_and_chisq_distributions() {
     using boost::math::complement;
     const boost::math::normal normal(0.0, 1.0);
-    for (double x : {-2.0, -1.0, 0.0, 0.75, 3.0}) {
-        const double exact_upper = 0.5 * std::erfc(x / std::sqrt(2.0));
-        const double exact_density = std::exp(-0.5 * x * x) / std::sqrt(2.0 * std::acos(-1.0));
-        if (!expect_close(LiabilityScale::normalUpper(x), exact_upper, 2e-7, "normalUpper differs from std::erfc") ||
-            !expect_close(LiabilityScale::normalDensity(x), exact_density, 1e-8, "normalDensity differs from the normal density")) return 1;
+    for (double value : {-2.0, -1.0, 0.0, 0.75, 3.0}) {
+        const double exact_upper = 0.5 * std::erfc(value / std::sqrt(2.0));
+        const double exact_density = std::exp(-0.5 * value * value) / std::sqrt(2.0 * std::acos(-1.0));
+        if (!expect_close(LiabilityScale::normalUpper(value), exact_upper, 2e-7, "normalUpper differs from std::erfc") ||
+            !expect_close(LiabilityScale::normalDensity(value), exact_density, 1e-8, "normalDensity differs from the normal density")) return 1;
     }
     if (!expect_close(LiabilityScale::normalQuantile(0.5), 0.0, 2e-8, "normalQuantile median failed") ||
         !expect_close(LiabilityScale::normalQuantile(0.975, false), boost::math::quantile(complement(normal, 0.975)),

@@ -59,7 +59,7 @@ DenseGRM::MatrixData readGzip(const std::string& inputPrefix, int sampleCount, b
     if (!matrixFile.is_open()) LOGGER.e(0, "cannot open the file [" + matrixFilename + "] to read.");
 
     const int maxLineLength = 1000;
-    char buffer[maxLineLength];
+    char line_buffer[maxLineLength];
     long first = 0;
     long second = 0;
     long lineCount = 0;
@@ -71,20 +71,20 @@ DenseGRM::MatrixData readGzip(const std::string& inputPrefix, int sampleCount, b
     data.matrix.resize(sampleCount, sampleCount);
     data.counts.resize(sampleCount, sampleCount);
     while (true) {
-        matrixFile.getline(buffer, maxLineLength, '\n');
+        matrixFile.getline(line_buffer, maxLineLength, '\n');
         if (matrixFile.fail() || !matrixFile.good()) break;
-        std::stringstream line(buffer);
-        if (!(line >> first)) LOGGER.e(0, error + buffer);
-        if (!(line >> second)) LOGGER.e(0, error + buffer);
-        if (!(line >> count)) LOGGER.e(0, error + buffer);
-        if (!(line >> value)) LOGGER.e(0, error + buffer);
-        if (first < second || first > sampleCount || second > sampleCount) LOGGER.e(0, error + buffer);
-        if (count == 0) LOGGER << "Warning: " << buffer << std::endl;
+        std::stringstream line(line_buffer);
+        if (!(line >> first)) LOGGER.e(0, error + line_buffer);
+        if (!(line >> second)) LOGGER.e(0, error + line_buffer);
+        if (!(line >> count)) LOGGER.e(0, error + line_buffer);
+        if (!(line >> value)) LOGGER.e(0, error + line_buffer);
+        if (first < second || first > sampleCount || second > sampleCount) LOGGER.e(0, error + line_buffer);
+        if (count == 0) LOGGER << "Warning: " << line_buffer << std::endl;
         data.counts(first - 1, second - 1) = data.counts(second - 1, first - 1) = count;
         data.matrix(first - 1, second - 1) = data.matrix(second - 1, first - 1) = value;
         lineCount++;
         std::string extra;
-        if (line >> extra) LOGGER.e(0, error + buffer);
+        if (line >> extra) LOGGER.e(0, error + line_buffer);
     }
     matrixFile.close();
     if (!withinFamily && lineCount != static_cast<long>(sampleCount) * (sampleCount + 1) * 0.5) {

@@ -17,12 +17,12 @@
 #include <vector>
 
 LDMax::Partitions LDMax::partition(const LDScore::Input& input, int windowBp, int windowSnp) {
-    const unsigned long m = input.include.size();
+    const unsigned long numMarker = input.include.size();
     Partitions result;
     result.primary.push_back(0);
-    for (unsigned long i = 1, j = 0; i < m; i++) {
-        if (i == m - 1) {
-            result.primary.push_back(m - 1);
+    for (unsigned long i = 1, j = 0; i < numMarker; i++) {
+        if (i == numMarker - 1) {
+            result.primary.push_back(numMarker - 1);
         } else if (input.chromosomes[input.include[i]] != input.chromosomes[input.include[result.primary[j]]] ||
                    input.positions[input.include[i]] - input.positions[input.include[i - 1]] > 1e6) {
             result.primary.push_back(i - 1);
@@ -137,7 +137,7 @@ template <typename Scalar>
 void LDMax::write(const LDScore::Input& input, int windowSize, double rsqCutoff, bool dominance,
                   const std::vector<std::string>& snpNames, const std::vector<double>& mu,
                   const std::string& outputPrefix) {
-    const int m = input.include.size();
+    const int numMarker = input.include.size();
     const int maxSize = 0.3 * input.sampleCount;
     LOGGER << "Calculating maximum LD rsq between SNPs (block size of " << windowSize / 1000
            << "Kb with an overlap of " << windowSize / 2000 << "Kb between blocks; LD rsq threshold = "
@@ -146,10 +146,10 @@ void LDMax::write(const LDScore::Input& input, int windowSize, double rsqCutoff,
     if (dominance) LOGGER << "(SNP genotypes are coded for dominance effects)" << std::endl;
 
     const Partitions partitions = LDMax::partition(input, windowSize, maxSize);
-    LDScore::Vector<Scalar> multiRsq = LDScore::Vector<Scalar>::Constant(m, -1.0);
-    LDScore::Vector<Scalar> maxRsq = LDScore::Vector<Scalar>::Constant(m, -999.0);
-    LDScore::Vector<Scalar> multiRsqAdj = LDScore::Vector<Scalar>::Constant(m, -999.0);
-    std::vector<int> maxPos(m);
+    LDScore::Vector<Scalar> multiRsq = LDScore::Vector<Scalar>::Constant(numMarker, -1.0);
+    LDScore::Vector<Scalar> maxRsq = LDScore::Vector<Scalar>::Constant(numMarker, -999.0);
+    LDScore::Vector<Scalar> multiRsqAdj = LDScore::Vector<Scalar>::Constant(numMarker, -999.0);
+    std::vector<int> maxPos(numMarker);
     accumulate(input, partitions.primary, multiRsq, multiRsqAdj, maxRsq, maxPos, rsqCutoff, dominance);
     if (partitions.secondary.size() > 1) {
         accumulate(input, partitions.secondary, multiRsq, multiRsqAdj, maxRsq, maxPos, rsqCutoff, dominance);
@@ -158,7 +158,7 @@ void LDMax::write(const LDScore::Input& input, int windowSize, double rsqCutoff,
     const std::string filename = outputPrefix + (dominance ? ".d.max_rsq.ld" : ".max_rsq.ld");
     std::ofstream output(filename.data());
     output << "SNP freq max_rsq max_snp multi_rsq multi_rsq_adj" << std::endl;
-    for (int i = 0; i < m; i++) {
+    for (int i = 0; i < numMarker; i++) {
         if (maxRsq[i] > 0.0 || multiRsq[i] > -998.0) {
             output << snpNames[input.include[i]] << " " << 0.5 * mu[input.include[i]] << " "
                    << maxRsq[i] << " " << snpNames[input.include[maxPos[i]]] << " "
@@ -168,7 +168,7 @@ void LDMax::write(const LDScore::Input& input, int windowSize, double rsqCutoff,
         }
     }
     output << std::endl;
-    LOGGER << "Maximum LD rsq for " << m << " SNPs have been saved in the file [" + filename + "]." << std::endl;
+    LOGGER << "Maximum LD rsq for " << numMarker << " SNPs have been saved in the file [" + filename + "]." << std::endl;
 }
 
 template void LDMax::accumulate<float>(const LDScore::Input&, const std::vector<int>&,

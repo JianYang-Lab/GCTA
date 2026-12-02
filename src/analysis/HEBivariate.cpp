@@ -92,7 +92,7 @@ void HEBivariate::run(const Input<Scalar>& input) {
     const unsigned long maxn = std::max(n1, n2);
     const std::vector<unsigned long> nObs = {n1 * (n1 - 1) / 2, n2 * (n2 - 1) / 2, n1 * n2};
     const std::vector<unsigned long> nJk = {n1, n2, minn};
-    double z = 0.0;
+    double zScore = 0.0;
     std::vector<double> totalSS = {0.0, 0.0, 0.0};
     for (int t = 0; t < 3; t++) {
         lhs[t].setZero(termCount, termCount);
@@ -107,11 +107,11 @@ void HEBivariate::run(const Input<Scalar>& input) {
         lhsJk[0][i](0, 0) = n1 - 1;
         rhsJk[0][i].setZero(termCount);
         for (unsigned long j = 0; j < i; j++) {
-            z = y1[i] * y1[j];
-            rhs[0][0] += z;
-            rhsJk[0][i][0] += z;
-            rhsJk[0][j][0] += z;
-            totalSS[0] += z * z;
+            zScore = y1[i] * y1[j];
+            rhs[0][0] += zScore;
+            rhsJk[0][i][0] += zScore;
+            rhsJk[0][j][0] += zScore;
+            totalSS[0] += zScore * zScore;
         }
     }
     for (unsigned long i = 0; i < n2; i++) {
@@ -119,11 +119,11 @@ void HEBivariate::run(const Input<Scalar>& input) {
         lhsJk[1][i](0, 0) = n2 - 1;
         rhsJk[1][i].setZero(termCount);
         for (unsigned long j = 0; j < i; j++) {
-            z = y2[i] * y2[j];
-            rhs[1][0] += z;
-            rhsJk[1][i][0] += z;
-            rhsJk[1][j][0] += z;
-            totalSS[1] += z * z;
+            zScore = y2[i] * y2[j];
+            rhs[1][0] += zScore;
+            rhsJk[1][i][0] += zScore;
+            rhsJk[1][j][0] += zScore;
+            totalSS[1] += zScore * zScore;
         }
     }
 
@@ -136,20 +136,20 @@ void HEBivariate::run(const Input<Scalar>& input) {
     }
     for (unsigned long i = 0; i < minn; i++) {
         for (unsigned long j = 0; j < maxn; j++) {
-            z = (*ymin)[i] * (*ymax)[j];
-            rhs[2][0] += z;
+            zScore = (*ymin)[i] * (*ymax)[j];
+            rhs[2][0] += zScore;
             if (j < minn) {
-                rhsJk[2][i][0] += z;
-                rhsJk[2][j][0] += z;
+                rhsJk[2][i][0] += zScore;
+                rhsJk[2][j][0] += zScore;
             }
-            if (i == j) rhsJk[2][i][0] -= z;
-            totalSS[2] += z * z;
+            if (i == j) rhsJk[2][i][0] -= zScore;
+            totalSS[2] += zScore * zScore;
         }
     }
 
     LOGGER << "Constructing ordinary least squares equations ..." << std::endl;
     Vector<Scalar> aij(componentCount);
-    float f_buf = 0.0;
+    float genotype_value = 0.0;
     float lhsValue = 0.0f;
     float rhsValue = 0.0f;
     long t1i = 0, t2i = 0, t12i = 0, t21i = 0;
@@ -159,26 +159,26 @@ void HEBivariate::run(const Input<Scalar>& input) {
         t1j = t2j = t12j = t21j = 0;
         for (int j = 0; j <= i; j++) {
             for (int k = 0; k < componentCount; k++) {
-                f_buf = input.readers[k]();
+                genotype_value = input.readers[k]();
                 if (i == j) continue;
 
                 if (i == input.firstGrmKeep[t1i] && j == input.firstGrmKeep[t1j]) {
-                    aij[k] = f_buf;
-                    const int r = k + 1;
-                    lhs[0](0, r) = lhs[0](r, 0) += aij[k];
-                    lhsJk[0][t1i](0, r) = lhsJk[0][t1i](r, 0) += aij[k];
-                    lhsJk[0][t1j](0, r) = lhsJk[0][t1j](r, 0) += aij[k];
+                    aij[k] = genotype_value;
+                    const int rowIndex = k + 1;
+                    lhs[0](0, rowIndex) = lhs[0](rowIndex, 0) += aij[k];
+                    lhsJk[0][t1i](0, rowIndex) = lhsJk[0][t1i](rowIndex, 0) += aij[k];
+                    lhsJk[0][t1j](0, rowIndex) = lhsJk[0][t1j](rowIndex, 0) += aij[k];
                     for (int l = 0; l <= k; l++) {
-                        const int c = l + 1;
+                        const int colIndex = l + 1;
                         lhsValue = aij[k] * aij[l];
-                        lhs[0](c, r) = lhs[0](r, c) += lhsValue;
-                        lhsJk[0][t1i](c, r) = lhsJk[0][t1i](r, c) += lhsValue;
-                        lhsJk[0][t1j](c, r) = lhsJk[0][t1j](r, c) += lhsValue;
+                        lhs[0](colIndex, rowIndex) = lhs[0](rowIndex, colIndex) += lhsValue;
+                        lhsJk[0][t1i](colIndex, rowIndex) = lhsJk[0][t1i](rowIndex, colIndex) += lhsValue;
+                        lhsJk[0][t1j](colIndex, rowIndex) = lhsJk[0][t1j](rowIndex, colIndex) += lhsValue;
                     }
                     rhsValue = aij[k] * y1[t1i] * y1[t1j];
-                    rhs[0][r] += rhsValue;
-                    rhsJk[0][t1i][r] += rhsValue;
-                    rhsJk[0][t1j][r] += rhsValue;
+                    rhs[0][rowIndex] += rhsValue;
+                    rhsJk[0][t1i][rowIndex] += rhsValue;
+                    rhsJk[0][t1j][rowIndex] += rhsValue;
                     if (k == componentCount - 1) {
                         ++t1j;
                         ++count[0];
@@ -186,22 +186,22 @@ void HEBivariate::run(const Input<Scalar>& input) {
                 }
 
                 if (i == input.secondGrmKeep[t2i] && j == input.secondGrmKeep[t2j]) {
-                    aij[k] = f_buf;
-                    const int r = k + 1;
-                    lhs[1](0, r) = lhs[1](r, 0) += aij[k];
-                    lhsJk[1][t2i](0, r) = lhsJk[1][t2i](r, 0) += aij[k];
-                    lhsJk[1][t2j](0, r) = lhsJk[1][t2j](r, 0) += aij[k];
+                    aij[k] = genotype_value;
+                    const int rowIndex = k + 1;
+                    lhs[1](0, rowIndex) = lhs[1](rowIndex, 0) += aij[k];
+                    lhsJk[1][t2i](0, rowIndex) = lhsJk[1][t2i](rowIndex, 0) += aij[k];
+                    lhsJk[1][t2j](0, rowIndex) = lhsJk[1][t2j](rowIndex, 0) += aij[k];
                     for (int l = 0; l <= k; l++) {
-                        const int c = l + 1;
+                        const int colIndex = l + 1;
                         lhsValue = aij[k] * aij[l];
-                        lhs[1](c, r) = lhs[1](r, c) += lhsValue;
-                        lhsJk[1][t2i](c, r) = lhsJk[1][t2i](r, c) += lhsValue;
-                        lhsJk[1][t2j](c, r) = lhsJk[1][t2j](r, c) += lhsValue;
+                        lhs[1](colIndex, rowIndex) = lhs[1](rowIndex, colIndex) += lhsValue;
+                        lhsJk[1][t2i](colIndex, rowIndex) = lhsJk[1][t2i](rowIndex, colIndex) += lhsValue;
+                        lhsJk[1][t2j](colIndex, rowIndex) = lhsJk[1][t2j](rowIndex, colIndex) += lhsValue;
                     }
                     rhsValue = aij[k] * y2[t2i] * y2[t2j];
-                    rhs[1][r] += rhsValue;
-                    rhsJk[1][t2i][r] += rhsValue;
-                    rhsJk[1][t2j][r] += rhsValue;
+                    rhs[1][rowIndex] += rhsValue;
+                    rhsJk[1][t2i][rowIndex] += rhsValue;
+                    rhsJk[1][t2j][rowIndex] += rhsValue;
                     if (k == componentCount - 1) {
                         ++t2j;
                         ++count[1];
@@ -209,72 +209,72 @@ void HEBivariate::run(const Input<Scalar>& input) {
                 }
 
                 if (i == input.firstGrmKeep[t12i] && j == input.secondGrmKeep[t21j]) {
-                    aij[k] = f_buf;
-                    const int r = k + 1;
-                    lhs[2](0, r) = lhs[2](r, 0) += aij[k];
+                    aij[k] = genotype_value;
+                    const int rowIndex = k + 1;
+                    lhs[2](0, rowIndex) = lhs[2](rowIndex, 0) += aij[k];
                     if (t12i < static_cast<long>(minn) && t21j < static_cast<long>(minn)) {
-                        lhsJk[2][t12i](0, r) = lhsJk[2][t12i](r, 0) += aij[k];
-                        lhsJk[2][t21j](0, r) = lhsJk[2][t21j](r, 0) += aij[k];
+                        lhsJk[2][t12i](0, rowIndex) = lhsJk[2][t12i](rowIndex, 0) += aij[k];
+                        lhsJk[2][t21j](0, rowIndex) = lhsJk[2][t21j](rowIndex, 0) += aij[k];
                     }
                     if (t12i == t21j) {
-                        lhsJk[2][t12i](0, r) = lhsJk[2][t12i](r, 0) -= aij[k];
+                        lhsJk[2][t12i](0, rowIndex) = lhsJk[2][t12i](rowIndex, 0) -= aij[k];
                     }
                     for (int l = 0; l <= k; l++) {
-                        const int c = l + 1;
+                        const int colIndex = l + 1;
                         lhsValue = aij[k] * aij[l];
-                        lhs[2](c, r) = lhs[2](r, c) += lhsValue;
+                        lhs[2](colIndex, rowIndex) = lhs[2](rowIndex, colIndex) += lhsValue;
                         if (t12i < static_cast<long>(minn) && t21j < static_cast<long>(minn)) {
-                            lhsJk[2][t12i](c, r) = lhsJk[2][t12i](r, c) += lhsValue;
-                            lhsJk[2][t21j](c, r) = lhsJk[2][t21j](r, c) += lhsValue;
+                            lhsJk[2][t12i](colIndex, rowIndex) = lhsJk[2][t12i](rowIndex, colIndex) += lhsValue;
+                            lhsJk[2][t21j](colIndex, rowIndex) = lhsJk[2][t21j](rowIndex, colIndex) += lhsValue;
                         }
                         if (t12i == t21j) {
-                            lhsJk[2][t12i](c, r) = lhsJk[2][t12i](r, c) -= lhsValue;
+                            lhsJk[2][t12i](colIndex, rowIndex) = lhsJk[2][t12i](rowIndex, colIndex) -= lhsValue;
                         }
                     }
                     rhsValue = aij[k] * y1[t12i] * y2[t21j];
-                    rhs[2][r] += rhsValue;
+                    rhs[2][rowIndex] += rhsValue;
                     if (t12i < static_cast<long>(minn) && t21j < static_cast<long>(minn)) {
-                        rhsJk[2][t12i][r] += rhsValue;
-                        rhsJk[2][t21j][r] += rhsValue;
+                        rhsJk[2][t12i][rowIndex] += rhsValue;
+                        rhsJk[2][t21j][rowIndex] += rhsValue;
                     }
                     if (t12i == t21j) {
-                        rhsJk[2][t12i][r] -= rhsValue;
+                        rhsJk[2][t12i][rowIndex] -= rhsValue;
                     }
                     if (k == componentCount - 1) {
                         ++t21j;
                         ++count[2];
                     }
                 } else if (i == input.secondGrmKeep[t21i] && j == input.firstGrmKeep[t12j]) {
-                    aij[k] = f_buf;
-                    const int r = k + 1;
-                    lhs[2](0, r) = lhs[2](r, 0) += aij[k];
+                    aij[k] = genotype_value;
+                    const int rowIndex = k + 1;
+                    lhs[2](0, rowIndex) = lhs[2](rowIndex, 0) += aij[k];
                     if (t21i < static_cast<long>(minn) && t12j < static_cast<long>(minn)) {
-                        lhsJk[2][t12j](0, r) = lhsJk[2][t12j](r, 0) += aij[k];
-                        lhsJk[2][t21i](0, r) = lhsJk[2][t21i](r, 0) += aij[k];
+                        lhsJk[2][t12j](0, rowIndex) = lhsJk[2][t12j](rowIndex, 0) += aij[k];
+                        lhsJk[2][t21i](0, rowIndex) = lhsJk[2][t21i](rowIndex, 0) += aij[k];
                     }
                     if (t21i == t12j) {
-                        lhsJk[2][t12j](0, r) = lhsJk[2][t12j](r, 0) -= aij[k];
+                        lhsJk[2][t12j](0, rowIndex) = lhsJk[2][t12j](rowIndex, 0) -= aij[k];
                     }
                     for (int l = 0; l <= k; l++) {
-                        const int c = l + 1;
+                        const int colIndex = l + 1;
                         lhsValue = aij[k] * aij[l];
-                        lhs[2](c, r) = lhs[2](r, c) += lhsValue;
+                        lhs[2](colIndex, rowIndex) = lhs[2](rowIndex, colIndex) += lhsValue;
                         if (t21i < static_cast<long>(minn) && t12j < static_cast<long>(minn)) {
-                            lhsJk[2][t12j](c, r) = lhsJk[2][t12j](r, c) += lhsValue;
-                            lhsJk[2][t21i](c, r) = lhsJk[2][t21i](r, c) += lhsValue;
+                            lhsJk[2][t12j](colIndex, rowIndex) = lhsJk[2][t12j](rowIndex, colIndex) += lhsValue;
+                            lhsJk[2][t21i](colIndex, rowIndex) = lhsJk[2][t21i](rowIndex, colIndex) += lhsValue;
                         }
                         if (t21i == t12j) {
-                            lhsJk[2][t12j](c, r) = lhsJk[2][t12j](r, c) -= lhsValue;
+                            lhsJk[2][t12j](colIndex, rowIndex) = lhsJk[2][t12j](rowIndex, colIndex) -= lhsValue;
                         }
                     }
                     rhsValue = aij[k] * y1[t12j] * y2[t21i];
-                    rhs[2][r] += rhsValue;
+                    rhs[2][rowIndex] += rhsValue;
                     if (t21i < static_cast<long>(minn) && t12j < static_cast<long>(minn)) {
-                        rhsJk[2][t12j][r] += rhsValue;
-                        rhsJk[2][t21i][r] += rhsValue;
+                        rhsJk[2][t12j][rowIndex] += rhsValue;
+                        rhsJk[2][t21i][rowIndex] += rhsValue;
                     }
                     if (t21i == t12j) {
-                        rhsJk[2][t12j][r] -= rhsValue;
+                        rhsJk[2][t12j][rowIndex] -= rhsValue;
                     }
                     if (k == componentCount - 1) {
                         ++t12j;

@@ -124,7 +124,7 @@ bool testRestrictEffects() {
     const std::vector<int> remain{2, 0, 3};
     const std::map<std::string, int> metaSnpNameMap{
         {"rsA", 4}, {"rsB", 1}, {"rsC", 0}, {"rsD", 2}};
-    Eigen::MatrixXd freq(5, 3), beta(5, 3), se(5, 3), N(5, 3);
+    Eigen::MatrixXd freq(5, 3), beta(5, 3), se(5, 3), sampleSizes(5, 3);
     freq << 100, 101, 102,
         110, 111, 112,
         120, 121, 122,
@@ -140,7 +140,7 @@ bool testRestrictEffects() {
         0.3, 1.3, 2.3,
         0.4, 1.4, 2.4,
         0.5, 1.5, 2.5;
-    N << 1001, 1002, 1003,
+    sampleSizes << 1001, 1002, 1003,
         2001, 2002, 2003,
         3001, 3002, 3003,
         4001, 4002, 4003,
@@ -149,7 +149,7 @@ bool testRestrictEffects() {
     Eigen::VectorXd bzySe = Eigen::VectorXd::Constant(6, 99.0);
     Eigen::VectorXd bzyN = Eigen::VectorXd::Constant(5, 99.0);
 
-    PCAdjust::restrictEffects(metaSnpNameMap, snpNames, remain, freq, beta, se, N,
+    PCAdjust::restrictEffects(metaSnpNameMap, snpNames, remain, freq, beta, se, sampleSizes,
                               bzy, bzySe, bzyN, 2);
 
     Eigen::MatrixXd expectedFreq(3, 1), expectedBeta(3, 2), expectedSe(3, 2), expectedN(3, 2);
@@ -171,7 +171,7 @@ bool testRestrictEffects() {
     if (!check(freq.rows() == 3 && freq.cols() == 1, "PC-adjust restricted frequency dimensions differ") ||
         !check(beta.rows() == 3 && beta.cols() == 2, "PC-adjust restricted beta dimensions differ") ||
         !check(se.rows() == 3 && se.cols() == 2, "PC-adjust restricted SE dimensions differ") ||
-        !check(N.rows() == 3 && N.cols() == 2, "PC-adjust restricted sample-size dimensions differ") ||
+        !check(sampleSizes.rows() == 3 && sampleSizes.cols() == 2, "PC-adjust restricted sample-size dimensions differ") ||
         !check(bzy.size() == 3 && bzySe.size() == 3 && bzyN.size() == 3,
                "PC-adjust restricted target vector dimensions differ")) return false;
     for (int i = 0; i < 3; i++) {
@@ -182,7 +182,7 @@ bool testRestrictEffects() {
         for (int j = 0; j < 2; j++) {
             if (!check(close(beta(i, j), expectedBeta(i, j)), "PC-adjust restricted covariate beta value differs") ||
                 !check(close(se(i, j), expectedSe(i, j)), "PC-adjust restricted covariate SE value differs") ||
-                !check(close(N(i, j), expectedN(i, j)), "PC-adjust restricted covariate sample size differs")) return false;
+                !check(close(sampleSizes(i, j), expectedN(i, j)), "PC-adjust restricted covariate sample size differs")) return false;
         }
     }
     return true;

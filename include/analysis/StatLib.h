@@ -18,15 +18,15 @@
 #include <Eigen/Eigen>
 
 namespace StatLib {
-double pchisqd1(double x);
-double pchisqd2(double x);
-double pchisq(double x, int df);
-double pchisq(double x, double df);
-double qchisqd1(double x);
+double pchisqd1(double value);
+double pchisqd2(double value);
+double pchisq(double value, int df);
+double pchisq(double value, double df);
+double qchisqd1(double value);
 
-double pnorm(double x, bool bLowerTail = false);
+double pnorm(double value, bool bLowerTail = false);
 
-bool rankContrast(int n, double* Z);
+bool rankContrast(int dimension, double* contrast_matrix);
 
 Eigen::VectorXd weightBetaMAF(const Eigen::VectorXd& MAF, double weight_alpha, double weight_beta);
 } // namespace StatLib

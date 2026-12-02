@@ -86,26 +86,26 @@ uint32_t CTZ64U(uint64_t value) {
 #if defined(__linux__) && GCTA_CPU_x86
 __attribute__((target("default")))
 #endif
-uint64_t fill_inter_zero(uint64_t x) {
-    uint64_t t;
-    t = (x ^ (x >> 16)) & 0x00000000FFFF0000;
-    x = x ^ t ^ (t << 16);
-    t = (x ^ (x >> 8)) & 0x0000FF000000FF00;
-    x = x ^ t ^ (t << 8);
-    t = (x ^ (x >> 4)) & 0x00F000F000F000F0;
-    x = x ^ t ^ (t << 4);
-    t = (x ^ (x >> 2)) & 0x0C0C0C0C0C0C0C0C;
-    x = x ^ t ^ (t << 2);
-    t = (x ^ (x >> 1)) & 0x2222222222222222;
-    x = x ^ t ^ (t << 1);
-    return x;
+uint64_t fill_inter_zero(uint64_t value) {
+    uint64_t mask;
+    mask = (value ^ (value >> 16)) & 0x00000000FFFF0000;
+    value = value ^ mask ^ (mask << 16);
+    mask = (value ^ (value >> 8)) & 0x0000FF000000FF00;
+    value = value ^ mask ^ (mask << 8);
+    mask = (value ^ (value >> 4)) & 0x00F000F000F000F0;
+    value = value ^ mask ^ (mask << 4);
+    mask = (value ^ (value >> 2)) & 0x0C0C0C0C0C0C0C0C;
+    value = value ^ mask ^ (mask << 2);
+    mask = (value ^ (value >> 1)) & 0x2222222222222222;
+    value = value ^ mask ^ (mask << 1);
+    return value;
 }
 #if defined(__linux__) && GCTA_CPU_x86
 #include <x86intrin.h>
 
 __attribute__((target("bmi2")))
-uint64_t fill_inter_zero(uint64_t x) {
-    return _pdep_u64(x, 0x5555555555555555U);
+uint64_t fill_inter_zero(uint64_t value) {
+    return _pdep_u64(value, 0x5555555555555555U);
 }
 #endif
 
@@ -413,12 +413,12 @@ void Geno::read_bed(const std::vector<uint32_t>& raw_marker_index) {
         pFiles.push_back(pFile);
     }
 
-    uint8_t* w_buf = NULL;
+    uint8_t* write_buffer = NULL;
     int num_marker_read = 0;
     bool bNewWrite = true;
     for (auto& cur_marker_index : raw_marker_index) {
         if (bNewWrite) {
-            w_buf = asyncBuffer->start_write();
+            write_buffer = asyncBuffer->start_write();
             bNewWrite = false;
         }
         int cur_file_index = marker->getMIndex(cur_marker_index);
@@ -429,17 +429,17 @@ void Geno::read_bed(const std::vector<uint32_t>& raw_marker_index) {
             fseek(pFile, ((uint64_t)lag_index - 1) * num_byte_per_marker, SEEK_CUR);
         } else {
             for (int32_t ab_index = 1; ab_index < lag_index; ab_index++) {
-                if (fread(w_buf, 1, num_byte_per_marker, pFile) != num_byte_per_marker) {
+                if (fread(write_buffer, 1, num_byte_per_marker, pFile) != num_byte_per_marker) {
                     LOGGER.e(0, "error in reading data from [" + geno_files[cur_file_index] + "].\nThere might be some problems with your storage, or have you changed the files?");
                 }
             }
         }
 
-        size_t read_count = fread(w_buf, 1, num_byte_per_marker, pFile);
+        size_t read_count = fread(write_buffer, 1, num_byte_per_marker, pFile);
         if (read_count != num_byte_per_marker) {
             LOGGER.e(0, "error in reading data from [" + geno_files[cur_file_index] + "].\nThere might be some problems with your storage, or the files have been changed?");
         }
-        w_buf += num_byte_per_marker;
+        write_buffer += num_byte_per_marker;
         pos[cur_file_index] = cur_marker_index;
 
         num_marker_read += 1;
@@ -676,12 +676,12 @@ void Geno::readGeno_pgen(const std::vector<uint32_t>& extractIndex) {
     }
 }
 
-void Geno::getGenoDouble(uintptr_t* buf, int bufIndex, GenoBufItem* gbuf) {
-    (this->*getGenoDoubleFuncs[genoFormat])(buf, bufIndex, gbuf);
+void Geno::getGenoDouble(uintptr_t* genobuf, int bufIndex, GenoBufItem* gbuf) {
+    (this->*getGenoDoubleFuncs[genoFormat])(genobuf, bufIndex, gbuf);
 }
 
-void Geno::getGenoDouble_pgen(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
-    uintptr_t* cur_buf = buf + idx * pgenGenoBuf1PtrSize;
+void Geno::getGenoDouble_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
+    uintptr_t* cur_buf = genobuf + idx * pgenGenoBuf1PtrSize;
     uintptr_t* dosage_present = cur_buf + pgenGenoPtrSize;
     uint16_t* dosage_main = reinterpret_cast<uint16_t*>(cur_buf + pgenGenoPtrSize + pgenDosagePresentPtrSize);
     uint32_t dosage_ct = cur_buf[pgenGenoBuf1PtrSize - 1];
@@ -814,9 +814,9 @@ void Geno::getGenoDouble_pgen(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
     }
 }
 
-void Geno::getGenoDouble_bed(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
+void Geno::getGenoDouble_bed(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
     SNPInfo snpinfo;
-    uintptr_t* cur_buf = buf + idx * bedRawGenoBuf1PtrSize;
+    uintptr_t* cur_buf = genobuf + idx * bedRawGenoBuf1PtrSize;
     uint8_t isSexXY = isMarkersSexXYs[curBufferIndex];
     if (isSexXY != 1) {
         PgenReader::CountHardFreqMissExt(cur_buf, keepMaskInterPtr, rawSampleCT, keepSampleCT, &snpinfo, f_std);
@@ -871,9 +871,9 @@ void Geno::getGenoDouble_bed(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
                     }
                     double aa0 = 0.0, aa2 = 2.0;
                     if (isEffRev) {
-                        double temp = aa0;
+                        double swap_value = aa0;
                         aa0 = aa2;
-                        aa2 = temp;
+                        aa2 = swap_value;
                     }
 
                     a0 = (aa0 - center_value) * rdev;
@@ -888,9 +888,9 @@ void Geno::getGenoDouble_bed(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
                     }
                     double aa0 = 0.0, aa2 = 2.0 * mu - 2.0;
                     if (isEffRev) {
-                        double temp = aa0;
+                        double swap_value = aa0;
                         aa0 = aa2;
-                        aa2 = temp;
+                        aa2 = swap_value;
                     }
                     a0 = (aa0 - center_value) * rdev;
                     a1 = (mu - center_value) * rdev;
@@ -996,8 +996,8 @@ void Geno::setMaleWeight(double& weight, bool& needWeight) {
     }
 }
 
-void Geno::getGenoDouble_bgen(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
-    uintptr_t* cur_buf = buf + idx * bgenRawGenoBuf1PtrSize;
+void Geno::getGenoDouble_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
+    uintptr_t* cur_buf = genobuf + idx * bgenRawGenoBuf1PtrSize;
     int fileIndex = fileIndexBuf[curBufferIndex];
     std::string error_promp = std::to_string(gbuf->extractedMarkerIndex) + "th SNP of [" + geno_files[fileIndex] + "].";
     BgenVariant variant(
@@ -1233,7 +1233,7 @@ bool Geno::getGenoHasInfo() {
     return hasInfo;
 }
 
-void Geno::loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, std::vector<std::function<void(uintptr_t* buf, const std::vector<uint32_t>& exIndex)>> callbacks, bool showLog) {
+void Geno::loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>> callbacks, bool showLog) {
 
     preGenoDouble(numMarkerBuf, bMakeGeno, bGenoCenter, bGenoStd, bMakeMiss);
     std::thread read_thread([this, &extractIndex]() { this->readGeno(extractIndex); });
@@ -1319,7 +1319,7 @@ void Geno::closeGFiles() {
     gFiles.resize(0);
 }
 
-void Geno::sum_geno_x(uint64_t* buf, int num_marker) {
+void Geno::sum_geno_x(uint64_t* genobuf, int num_marker) {
     if (!osOut.is_open()) {
         osOut.open((options["out"] + ".sum").c_str());
         if (!osOut) {
@@ -1340,7 +1340,7 @@ void Geno::sum_geno_x(uint64_t* buf, int num_marker) {
     #pragma omp parallel for schedule(dynamic)
     for (int cur_marker_index = 0; cur_marker_index < cur_num_marker_read; ++cur_marker_index) {
         uint32_t even_ct = 0, odd_ct = 0, both_ct = 0, even_ct_m = 0, odd_ct_m = 0, both_ct_m = 0;
-        uint64_t* p_buf = buf + cur_marker_index * num_item_1geno;
+        uint64_t* p_buf = genobuf + cur_marker_index * num_item_1geno;
 
         for (int index = 0; index < num_item_1geno; index++) {
             uint64_t mask_gender = *(gender_mask + index);
@@ -1384,7 +1384,7 @@ void Geno::sum_geno_x(uint64_t* buf, int num_marker) {
     num_marker_freq += num_marker;
 }
 
-void Geno::freq64_x(uint64_t* buf, int num_marker) {
+void Geno::freq64_x(uint64_t* genobuf, int num_marker) {
     const static uint64_t MASK = 6148914691236517205UL;
     if (num_marker_freq >= marker->count_extract()) return;
 
@@ -1394,7 +1394,7 @@ void Geno::freq64_x(uint64_t* buf, int num_marker) {
     #pragma omp parallel for schedule(dynamic)
     for (int cur_marker_index = 0; cur_marker_index < cur_num_marker_read; ++cur_marker_index) {
         uint32_t even_ct = 0, odd_ct = 0, both_ct = 0, odd_ct_m = 0, both_ct_m = 0;
-        uint64_t* p_buf = buf + cur_marker_index * num_item_1geno;
+        uint64_t* p_buf = genobuf + cur_marker_index * num_item_1geno;
         for (int index = 0; index < num_item_1geno; index++) {
             uint64_t mask_gender = *(gender_mask + index);
             mask_gender = ~fill_inter_zero(mask_gender);
@@ -1448,7 +1448,7 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
     #pragma omp parallel for schedule(static) ordered
     for (uint32_t index = 0; index < num_markers; index++) {
         auto raw_index = raw_marker_index[index];
-        uint64_t* buf = new uint64_t[buf_size]();
+        uint64_t* packed_genotypes = new uint64_t[buf_size]();
         uint64_t byte_pos, byte_size;
         this->marker->getStartPosSize(raw_index, byte_pos, byte_size);
         uint32_t len_comp, len_decomp;
@@ -1507,7 +1507,7 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
 
         uint32_t base_value = (1 << bits_prob) - 1;
 
-        uint8_t* buf_ptr = (uint8_t*)buf;
+        uint8_t* buf_ptr = (uint8_t*)packed_genotypes;
         if (options.find("dosage_call") == options.end()) {
             uint32_t cut_value = ceil(base_value * options_d["hard_call_thresh"]);
             for (uint32_t i = 0; i < num_keep_sample; i++) {
@@ -1590,8 +1590,8 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
         }
 
         #pragma omp ordered
-        save_bed(buf, num_marker);
-        delete[] buf;
+        save_bed(packed_genotypes, num_marker);
+        delete[] packed_genotypes;
         delete[] dec_data;
         if (index % 10000 == 0) {
             float time_p = LOGGER.tp("LOOP_BGEN_BED");
@@ -1612,27 +1612,27 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
     fclose(h_bgen);
 }
 
-void Geno::save_bed(uint64_t* buf, int num_marker) {
+void Geno::save_bed(uint64_t* genobuf, int num_marker) {
     const std::string err_string = "can't write to [" + options["out"] + ".bed].";
     if (hOut == NULL) {
         hOut = fopen((options["out"] + ".bed").c_str(), "wb");
         if (hOut == NULL) {
             LOGGER.e(0, err_string);
         }
-        uint8_t* buffer = new uint8_t[3];
-        buffer[0] = 0x6c;
-        buffer[1] = 0x1b;
-        buffer[2] = 0x01;
-        if (3 != fwrite(buffer, sizeof(uint8_t), 3, hOut)) {
+        uint8_t* bed_header = new uint8_t[3];
+        bed_header[0] = 0x6c;
+        bed_header[1] = 0x1b;
+        bed_header[2] = 0x01;
+        if (3 != fwrite(bed_header, sizeof(uint8_t), 3, hOut)) {
             LOGGER.e(0, err_string);
         }
-        delete[] buffer;
+        delete[] bed_header;
     }
 
     uint64_t base_buffer = 0;
     for (int i = 0; i < num_marker; i++) {
-        uint8_t* buffer = (uint8_t*)(buf + base_buffer);
-        if (fwrite(buffer, sizeof(uint8_t), num_byte_keep_geno1, hOut) != num_byte_keep_geno1) {
+        uint8_t* genotype_bytes = (uint8_t*)(genobuf + base_buffer);
+        if (fwrite(genotype_bytes, sizeof(uint8_t), num_byte_keep_geno1, hOut) != num_byte_keep_geno1) {
             LOGGER.e(0, err_string);
         }
         base_buffer += num_item_1geno;
@@ -1656,11 +1656,11 @@ void Geno::resetLoop() {
     num_finished_markers = 0;
 }
 
-void Geno::freq64(uint64_t* buf, int num_marker) {
+void Geno::freq64(uint64_t* genobuf, int num_marker) {
     const static uint64_t MASK = 6148914691236517205UL;
     if (bFreqFiltered) return;
     if (isX) {
-        freq64_x(buf, num_marker);
+        freq64_x(genobuf, num_marker);
         return;
     }
 
@@ -1669,7 +1669,7 @@ void Geno::freq64(uint64_t* buf, int num_marker) {
     #pragma omp parallel for schedule(dynamic)
     for (int cur_marker_index = 0; cur_marker_index < cur_num_marker_read; ++cur_marker_index) {
         uint32_t even_ct = 0, odd_ct = 0, both_ct = 0;
-        uint64_t* p_buf = buf + cur_marker_index * num_item_1geno;
+        uint64_t* p_buf = genobuf + cur_marker_index * num_item_1geno;
         for (int index = 0; index < num_item_1geno; index++) {
             uint64_t g_buf = p_buf[index];
             uint64_t g_buf_h = MASK & (g_buf >> 1);
@@ -1723,9 +1723,9 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                 while (1) {
                     if (cur_include_halfword) {
                         uint64_t raw_quaterarr_word[num_marker];
-                        uint32_t temp_index = subset_mask_widx * 2 + wordhalf_idx;
+                        uint32_t word_index = subset_mask_widx * 2 + wordhalf_idx;
                         for (int i = 0; i != num_marker; i++) {
-                            const uint8_t* raw_data = reinterpret_cast<const uint8_t*>(raw_quaterarr[i]) + temp_index * sizeof(uint64_t);
+                            const uint8_t* raw_data = reinterpret_cast<const uint8_t*>(raw_quaterarr[i]) + word_index * sizeof(uint64_t);
                             memcpy(&raw_quaterarr_word[i], raw_data, sizeof(uint64_t));
                         }
                         do {
@@ -1798,9 +1798,9 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                     if (rqa_block_len < block_len_limit) {     // 2  16
                         word_write_halfshift += rqa_block_len; // 0 2
                         m_bit = 2 * word_write_halfshift;
-                        uint64_t temp_mask = (k1LU << m_bit) - k1LU;
+                        uint64_t bit_mask = (k1LU << m_bit) - k1LU;
                         for (int i = 0; i != num_marker; i++) {
-                            cur_output_word[i] &= temp_mask; // mask high end, and keep low needed bits
+                            cur_output_word[i] &= bit_mask; // mask high end, and keep low needed bits
                         }
                     } else {
                         // no need to mask, extra bits vanish off the high end
@@ -1840,7 +1840,7 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
     }
 }
 
-void Geno::move_geno(uint8_t* buf, uint64_t* keep_list, uint32_t num_raw_sample, uint32_t num_keep_sample, uint32_t num_marker, uint64_t* geno_buf) {
+void Geno::move_geno(uint8_t* genobuf, uint64_t* keep_list, uint32_t num_raw_sample, uint32_t num_keep_sample, uint32_t num_marker, uint64_t* geno_buf) {
 
     const uint32_t num_byte_keep_geno = (num_keep_sample + 3) / 4;
     const uint32_t num_byte_per_marker = (num_raw_sample + 3) / 4;
@@ -1864,10 +1864,10 @@ void Geno::move_geno(uint8_t* buf, uint64_t* keep_list, uint32_t num_raw_sample,
                 if (needs_padding) {
                     uint64_t* slot = padded.data() + i * padded_words;
                     memset(slot, 0, padded_bytes);
-                    memcpy(slot, buf + startIndex * num_byte_per_marker, num_byte_per_marker);
+                    memcpy(slot, genobuf + startIndex * num_byte_per_marker, num_byte_per_marker);
                     pbuf[i] = slot;
                 } else {
-                    pbuf[i] = (uint64_t*)(buf + startIndex * num_byte_per_marker);
+                    pbuf[i] = (uint64_t*)(genobuf + startIndex * num_byte_per_marker);
                 }
                 gbuf[i] = geno_buf + startIndex * num_qword_per_marker;
                 num_marker_move++;
@@ -1877,7 +1877,7 @@ void Geno::move_geno(uint8_t* buf, uint64_t* keep_list, uint32_t num_raw_sample,
     }
 }
 
-void Geno::loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* buf, int num_marker)>> callbacks, bool showLog) {
+void Geno::loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* genobuf, int num_marker)>> callbacks, bool showLog) {
     init_keep();
     init_AsyncBuffer();
     // show log also act as function that
@@ -1946,7 +1946,7 @@ void Geno::loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vect
     }
 }
 
-void Geno::makeMarkerX(uint64_t* buf, int cur_marker, double* w_buf, bool center, bool std, uint32_t num_sample) {
+void Geno::makeMarkerX(uint64_t* genobuf, int cur_marker, double* genotype_values, bool center, bool std, uint32_t num_sample) {
     const uint32_t n_actual_sample = (num_sample == 0) ? num_keep_sample : num_sample;
     const uint32_t num_item_n_sample = (n_actual_sample + 31) / 32;
     const uint32_t last_sample = (n_actual_sample % 32 == 0) ? 32 : (n_actual_sample % 32);
@@ -1954,7 +1954,7 @@ void Geno::makeMarkerX(uint64_t* buf, int cur_marker, double* w_buf, bool center
     const uint32_t last_2block = last_sample % 4;
 
     uint32_t cur_raw_marker = num_finished_markers + cur_marker;
-    uint64_t* cur_buf = buf + cur_marker * num_item_1geno;
+    uint64_t* cur_buf = genobuf + cur_marker * num_item_1geno;
     double af = AFA1[cur_raw_marker];
     double mu = 2.0 * af;
     double center_value = 0.0;
@@ -1987,10 +1987,10 @@ void Geno::makeMarkerX(uint64_t* buf, int cur_marker, double* w_buf, bool center
         int move_bit = 0;
         for (int ri = 0; ri < 8; ri++) {
             uint8_t geno_temp = (uint8_t)(geno >> move_bit);
-            w_buf[sub_index] = g_lookup[geno_temp][0];
-            w_buf[sub_index + 1] = g_lookup[geno_temp][1];
-            w_buf[sub_index + 2] = g_lookup[geno_temp][2];
-            w_buf[sub_index + 3] = g_lookup[geno_temp][3];
+            genotype_values[sub_index] = g_lookup[geno_temp][0];
+            genotype_values[sub_index + 1] = g_lookup[geno_temp][1];
+            genotype_values[sub_index + 2] = g_lookup[geno_temp][2];
+            genotype_values[sub_index + 3] = g_lookup[geno_temp][3];
             move_bit += 8;
             sub_index += 4;
         }
@@ -2000,17 +2000,17 @@ void Geno::makeMarkerX(uint64_t* buf, int cur_marker, double* w_buf, bool center
     int move_bit = 0;
     for (int ri = 0; ri < last_8block; ri++) {
         uint8_t geno_temp = (uint8_t)(geno >> move_bit);
-        w_buf[sub_index] = g_lookup[geno_temp][0];
-        w_buf[sub_index + 1] = g_lookup[geno_temp][1];
-        w_buf[sub_index + 2] = g_lookup[geno_temp][2];
-        w_buf[sub_index + 3] = g_lookup[geno_temp][3];
+        genotype_values[sub_index] = g_lookup[geno_temp][0];
+        genotype_values[sub_index + 1] = g_lookup[geno_temp][1];
+        genotype_values[sub_index + 2] = g_lookup[geno_temp][2];
+        genotype_values[sub_index + 3] = g_lookup[geno_temp][3];
         move_bit += 8;
         sub_index += 4;
     }
     // last 4
     uint8_t geno_temp = (uint8_t)(geno >> move_bit);
     for (int ri = 0; ri < last_2block; ri++) {
-        w_buf[sub_index + ri] = g_lookup[geno_temp][ri];
+        genotype_values[sub_index + ri] = g_lookup[geno_temp][ri];
     }
 }
 
@@ -2067,11 +2067,11 @@ void Geno::addOneFileOption(std::string key_store, std::string append_string, st
         } else {
             LOGGER.e(0, "no " + key_name + " parameter found");
         }
-        std::ifstream f(options[key_store].c_str());
-        if (!f.good()) {
+        std::ifstream file(options[key_store].c_str());
+        if (!file.good()) {
             LOGGER.e(0, key_name + " " + options[key_store] + " not found");
         }
-        f.close();
+        file.close();
     }
 }
 

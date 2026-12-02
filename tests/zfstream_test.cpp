@@ -183,8 +183,8 @@ class InspectableFileBuf : public gzfilebuf {
         return showmanyc();
     }
 
-    std::streambuf* install_buffer(char* buffer, std::streamsize size) {
-        return setbuf(buffer, size);
+    std::streambuf* install_buffer(char* external_buffer, std::streamsize size) {
+        return setbuf(external_buffer, size);
     }
 };
 

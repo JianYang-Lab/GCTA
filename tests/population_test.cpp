@@ -73,9 +73,9 @@ bool checkValues(const Population::Vector<Scalar>& actual,
 }
 
 bool testFloatNondosageStandardization() {
-    Population::Matrix<float> X = makeMatrix<float>({{0.0, 1.0},
-                                                     {1.0, 2.0},
-                                                     {100000.0, 3.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{0.0, 1.0},
+                                                             {1.0, 2.0},
+                                                             {100000.0, 3.0}});
     const Population::Matrix<float> design = makeMatrix<float>({{1.0}, {1.0}, {1.0}});
     const Population::Matrix<float> originalDesign = design;
     const std::vector<int> include{1, 0};
@@ -83,19 +83,19 @@ bool testFloatNondosageStandardization() {
     const std::vector<double> mu{2.0, 1.0};
     Population::Vector<float> sdSNP;
     Population::standardizeSubpopulations<float>(
-        X, sdSNP, design, include, mu, false, true, false);
+        genotypes, sdSNP, design, include, mu, false, true, false);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{-0.81649658, 0.0},
                                                                    {0.81649658, 0.0},
                                                                    {100000.0, 0.0}});
-    if (!checkMatrix(X, expectedX, 1e-6, "float non-dosage X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 1e-6, "float non-dosage X")) return false;
     if (!checkValues(sdSNP, {1.41421356, 0.0}, 1e-6, "float non-dosage sdSNP")) return false;
     return check(include == originalInclude, "float non-dosage include changed") &&
            checkMatrix(design, originalDesign, 0.0, "float non-dosage design changed");
 }
 
 bool testFloatNondosageDesignEntries() {
-    Population::Matrix<float> X = makeMatrix<float>({{1.0}, {2.0}, {4.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{1.0}, {2.0}, {4.0}});
     const Population::Matrix<float> design = makeMatrix<float>({{1.0, 1.0},
                                                                 {0.0, 1.0},
                                                                 {-1.0, 1.0}});
@@ -103,110 +103,110 @@ bool testFloatNondosageDesignEntries() {
     const std::vector<double> mu{1.0};
     Population::Vector<float> sdSNP;
     Population::standardizeSubpopulations<float>(
-        X, sdSNP, design, include, mu, false, false, true);
+        genotypes, sdSNP, design, include, mu, false, false, true);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{-2.33333333},
                                                                    {-0.33333333},
                                                                    {1.66666667}});
-    if (!checkMatrix(X, expectedX, 1e-6, "float design-entry X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 1e-6, "float design-entry X")) return false;
     return checkValues(sdSNP, {0.5}, 0.0, "float design-entry sdSNP");
 }
 
 bool testFloatDosageMissingToZero() {
-    Population::Matrix<float> X = makeMatrix<float>({{0.0}, {1.0}, {100000.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{0.0}, {1.0}, {100000.0}});
     const Population::Matrix<float> design = makeMatrix<float>({{1.0}, {1.0}, {1.0}});
     const std::vector<int> include{0};
     const std::vector<double> mu{0.5};
     Population::Vector<float> sdSNP;
     Population::standardizeSubpopulations<float>(
-        X, sdSNP, design, include, mu, true, true, true);
+        genotypes, sdSNP, design, include, mu, true, true, true);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{-0.70710678},
                                                                    {0.70710678},
                                                                    {0.0}});
-    if (!checkMatrix(X, expectedX, 1e-6, "float dosage missing X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 1e-6, "float dosage missing X")) return false;
     return checkValues(sdSNP, {1.4142206334409066e-05}, 1e-9,
                        "float dosage missing sdSNP");
 }
 
 bool testFloatDosageKeepMissing() {
-    Population::Matrix<float> X = makeMatrix<float>({{0.0}, {2.0}, {100000.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{0.0}, {2.0}, {100000.0}});
     const Population::Matrix<float> design = makeMatrix<float>({{1.0}, {1.0}, {1.0}});
     const std::vector<int> include{0};
     const std::vector<double> mu{1.0};
     Population::Vector<float> sdSNP;
     Population::standardizeSubpopulations<float>(
-        X, sdSNP, design, include, mu, true, false, false);
+        genotypes, sdSNP, design, include, mu, true, false, false);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{-1.0},
                                                                    {1.0},
                                                                    {100000.0}});
-    if (!checkMatrix(X, expectedX, 1e-6, "float dosage sentinel X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 1e-6, "float dosage sentinel X")) return false;
     return checkValues(sdSNP, {4999900001.5}, 1e-5, "float dosage sentinel sdSNP");
 }
 
 bool testDoubleNondosageKeepMissing() {
-    Population::Matrix<float> X = makeMatrix<float>({{10.0, 100000.0},
-                                                     {20.0, 30.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{10.0, 100000.0},
+                                                             {20.0, 30.0}});
     const Population::Matrix<double> design = makeMatrix<double>({{1.0}, {1.0}});
     const std::vector<int> include{1, 0};
     const std::vector<double> mu{1.5, 0.5};
     Population::Vector<double> sdSNP;
     Population::standardizeSubpopulations<double>(
-        X, sdSNP, design, include, mu, false, false, false);
+        genotypes, sdSNP, design, include, mu, false, false, false);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{-5.0, 100000.0},
                                                                    {5.0, 0.0}});
-    if (!checkMatrix(X, expectedX, 0.0, "double non-dosage sentinel X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 0.0, "double non-dosage sentinel X")) return false;
     return checkValues(sdSNP, {0.375, 0.375}, 0.0, "double non-dosage sentinel sdSNP");
 }
 
 bool testDoubleNondosageZeroVariance() {
-    Population::Matrix<float> X = makeMatrix<float>({{2.0}, {2.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{2.0}, {2.0}});
     const Population::Matrix<double> design = makeMatrix<double>({{1.0}, {1.0}});
     const std::vector<int> include{0};
     const std::vector<double> mu{2.0};
     Population::Vector<double> sdSNP;
     Population::standardizeSubpopulations<double>(
-        X, sdSNP, design, include, mu, false, true, true);
+        genotypes, sdSNP, design, include, mu, false, true, true);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{0.0}, {0.0}});
-    if (!checkMatrix(X, expectedX, 0.0, "double zero-variance X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 0.0, "double zero-variance X")) return false;
     return checkValues(sdSNP, {0.0}, 0.0, "double zero-variance sdSNP");
 }
 
 bool testDoubleDosageZeroVariance() {
-    Population::Matrix<float> X = makeMatrix<float>({{1.0}, {1.0}, {1.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{1.0}, {1.0}, {1.0}});
     const Population::Matrix<double> design = makeMatrix<double>({{1.0}, {1.0}, {1.0}});
     const std::vector<int> include{0};
     const std::vector<double> mu{1.0};
     Population::Vector<double> sdSNP;
     Population::standardizeSubpopulations<double>(
-        X, sdSNP, design, include, mu, true, true, true);
+        genotypes, sdSNP, design, include, mu, true, true, true);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{0.0}, {0.0}, {0.0}});
-    if (!checkMatrix(X, expectedX, 0.0, "double dosage zero-variance X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 0.0, "double dosage zero-variance X")) return false;
     return checkValues(sdSNP, {0.0}, 0.0, "double dosage zero-variance sdSNP");
 }
 
 bool testDoubleDosageStandardization() {
-    Population::Matrix<float> X = makeMatrix<float>({{0.0}, {1.0}, {2.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{0.0}, {1.0}, {2.0}});
     const Population::Matrix<double> design = makeMatrix<double>({{1.0}, {1.0}, {1.0}});
     const std::vector<int> include{0};
     const std::vector<double> mu{1.0};
     Population::Vector<double> sdSNP;
     Population::standardizeSubpopulations<double>(
-        X, sdSNP, design, include, mu, true, true, false);
+        genotypes, sdSNP, design, include, mu, true, true, false);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{-1.0}, {0.0}, {1.0}});
-    if (!checkMatrix(X, expectedX, 0.0, "double dosage X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 0.0, "double dosage X")) return false;
     return checkValues(sdSNP, {1.0}, 0.0, "double dosage sdSNP");
 }
 
 bool testDoubleDosageMissingToZero() {
-    Population::Matrix<float> X = makeMatrix<float>({{0.0, 1.0},
-                                                     {1.0, 2.0},
-                                                     {100000.0, 3.0}});
+    Population::Matrix<float> genotypes = makeMatrix<float>({{0.0, 1.0},
+                                                             {1.0, 2.0},
+                                                             {100000.0, 3.0}});
     const Population::Matrix<double> design = makeMatrix<double>({{1.0},
                                                                   {1.0},
                                                                   {1.0}});
@@ -214,12 +214,12 @@ bool testDoubleDosageMissingToZero() {
     const std::vector<double> mu{0.5, 2.0};
     Population::Vector<double> sdSNP;
     Population::standardizeSubpopulations<double>(
-        X, sdSNP, design, include, mu, true, false, true);
+        genotypes, sdSNP, design, include, mu, true, false, true);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{-0.5, -1.0},
                                                                    {0.5, 0.0},
                                                                    {0.0, 1.0}});
-    if (!checkMatrix(X, expectedX, 0.0, "double dosage missing X")) return false;
+    if (!checkMatrix(genotypes, expectedX, 0.0, "double dosage missing X")) return false;
     return checkValues(sdSNP, {4999950000.375, 1.0}, 1e-6,
                        "double dosage missing sdSNP");
 }
@@ -355,27 +355,27 @@ bool testMuDosageMissingValues() {
 }
 
 bool testChromosomeXScaling() {
-    Population::Matrix<float> X = makeMatrix<float>({{2.0, 100000.0},
-                                                     {6.0, 8.0},
-                                                     {10.0, 12.0}});
-    Population::scaleChromosomeX(X, {1, 2, 0}, {0, 1, 2}, true);
+    Population::Matrix<float> genotypes = makeMatrix<float>({{2.0, 100000.0},
+                                                             {6.0, 8.0},
+                                                             {10.0, 12.0}});
+    Population::scaleChromosomeX(genotypes, {1, 2, 0}, {0, 1, 2}, true);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{1.41421356, 0.0},
                                                                    {6.0, 8.0},
                                                                    {10.0, 12.0}});
-    return checkMatrix(X, expectedX, 1e-6, "chromosome X scaling with missing");
+    return checkMatrix(genotypes, expectedX, 1e-6, "chromosome X scaling with missing");
 }
 
 bool testChromosomeXKeepMapping() {
-    Population::Matrix<float> X = makeMatrix<float>({{1.0, 100000.0},
-                                                     {2.0, 3.0},
-                                                     {4.0, 5.0}});
-    Population::scaleChromosomeX(X, {1, 2, 1}, {2, 0, 1}, false);
+    Population::Matrix<float> genotypes = makeMatrix<float>({{1.0, 100000.0},
+                                                             {2.0, 3.0},
+                                                             {4.0, 5.0}});
+    Population::scaleChromosomeX(genotypes, {1, 2, 1}, {2, 0, 1}, false);
 
     const Population::Matrix<float> expectedX = makeMatrix<float>({{0.70710678, 100000.0},
                                                                    {1.41421356, 2.12132034},
                                                                    {4.0, 5.0}});
-    return checkMatrix(X, expectedX, 1e-6, "chromosome X keep mapping");
+    return checkMatrix(genotypes, expectedX, 1e-6, "chromosome X keep mapping");
 }
 
 bool checkMapping(const Population::SubpopulationMapping& mapping,

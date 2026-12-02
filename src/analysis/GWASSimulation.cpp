@@ -123,8 +123,8 @@ void GWASSimulation::run(const Input& input) {
             controlBuffer = 0;
             std::vector<double> sorted(values[i]);
             std::stable_sort(sorted.begin(), sorted.end());
-            const int n = static_cast<int>(input.totalIndividuals * (1.0 - input.prevalence));
-            const double threshold = 0.5 * (sorted[n] + sorted[n - 1]);
+            const int numControls = static_cast<int>(input.totalIndividuals * (1.0 - input.prevalence));
+            const double threshold = 0.5 * (sorted[numControls] + sorted[numControls - 1]);
             for (int j = 0; j < static_cast<int>(input.keep.size()); j++) {
                 if (values[i][j] > threshold) {
                     if (caseBuffer < input.caseCount) {

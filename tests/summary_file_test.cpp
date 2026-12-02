@@ -690,16 +690,16 @@ struct BadSnpFixture {
     }
 
     void set(int snp, int trait, const std::string& a1, const std::string& a2,
-             double freq, double b, double se, double p, double n,
+             double freq, double beta, double se, double pvalue, double sampleSize,
              bool flagged = true) {
         snpFlag[trait][snp] = flagged;
         snpA1[trait][snp] = a1;
         snpA2[trait][snp] = a2;
         snpFreq(snp, trait) = static_cast<Scalar>(freq);
-        snpB(snp, trait) = static_cast<Scalar>(b);
+        snpB(snp, trait) = static_cast<Scalar>(beta);
         snpSe(snp, trait) = static_cast<Scalar>(se);
-        snpPval(snp, trait) = static_cast<Scalar>(p);
-        snpN(snp, trait) = static_cast<Scalar>(n);
+        snpPval(snp, trait) = static_cast<Scalar>(pvalue);
+        snpN(snp, trait) = static_cast<Scalar>(sampleSize);
     }
 
     std::vector<std::string> run(int ntarget, int ncovar,

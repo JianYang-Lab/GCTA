@@ -99,36 +99,36 @@ class GenotypeData {
     int read_fac(std::ifstream& ifstrm, std::vector<std::string>& ID, std::vector<std::vector<std::string>>& fac);
     void read_subpopu(std::string filename, std::vector<std::string>& subpopu, std::vector<std::string>& subpopu_name);
 
-    bool make_XMat(Eigen::MatrixXf& X);
-    bool make_XMat_d(Eigen::MatrixXf& X);
-    void std_XMat(Eigen::MatrixXf& X, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void std_XMat_d(Eigen::MatrixXf& X, eigenVector& sd_SNP, bool miss_with_mu, bool divid_by_std);
-    void std_XMat_subpopu(std::string subpopu_file, Eigen::MatrixXf& X, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void makex_eigenVector(int j, eigenVector& x, bool resize = true, bool minus_2p = false);
-    void makex_eigenVector_std(int j, eigenVector& x, bool resize = true, double snp_std = 1.0);
-    bool make_XMat_subset(Eigen::MatrixXf& X, std::vector<int>& snp_indx, bool divid_by_std);
-    bool make_XMat_d_subset(Eigen::MatrixXf& X, std::vector<int>& snp_indx, bool divid_by_std);
+    bool make_XMat(Eigen::MatrixXf& genotypes);
+    bool make_XMat_d(Eigen::MatrixXf& genotypes);
+    void std_XMat(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
+    void std_XMat_d(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool miss_with_mu, bool divid_by_std);
+    void std_XMat_subpopu(std::string subpopu_file, Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
+    void makex_eigenVector(int j, eigenVector& snp_genotypes, bool resize = true, bool minus_2p = false);
+    void makex_eigenVector_std(int j, eigenVector& snp_genotypes, bool resize = true, double snp_std = 1.0);
+    bool make_XMat_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std);
+    bool make_XMat_d_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std);
     void calcu_mu(bool ssq_flag = false);
     void check_autosome();
     void check_chrX();
     void check_sex();
 
-    void make_XMat_mkl(float* X);
-    void std_XMat_mkl(float* X, std::vector<double>& sd_SNP, bool miss_with_mu = false);
+    void make_XMat_mkl(float* genotypes);
+    void std_XMat_mkl(float* genotypes, std::vector<double>& sd_SNP, bool miss_with_mu = false);
 
     int read_grm_id(std::string grm_file, std::vector<std::string>& grm_id, bool out_id_log, bool read_id_only);
     void read_grm(std::string grm_file, std::vector<std::string>& grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
     void read_grm_filenames(std::string merge_grm_file, std::vector<std::string>& grm_files, bool out_log = true);
 
     template <typename ElemType>
-    void makex(int j, std::vector<ElemType>& x, bool minus_2p = false) {
-        x.resize(keep_.size());
+    void makex(int j, std::vector<ElemType>& snp_genotypes, bool minus_2p = false) {
+        snp_genotypes.resize(keep_.size());
         for (int i = 0; i < static_cast<int>(keep_.size()); i++) {
             if (!snp_1_[include_[j]][keep_[i]] || snp_2_[include_[j]][keep_[i]]) {
-                if (allele1_[include_[j]] == ref_A_[include_[j]]) x[i] = (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
-                else x[i] = 2.0 - (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
-            } else x[i] = mu_[include_[j]];
-            if (minus_2p) x[i] -= mu_[include_[j]];
+                if (allele1_[include_[j]] == ref_A_[include_[j]]) snp_genotypes[i] = (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
+                else snp_genotypes[i] = 2.0 - (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
+            } else snp_genotypes[i] = mu_[include_[j]];
+            if (minus_2p) snp_genotypes[i] -= mu_[include_[j]];
         }
     }
 
