@@ -4,7 +4,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="${1:-${ROOT}/build/Coverage}"
-JOBS="${JOBS:-4}"
+BUILD_JOBS="${BUILD_JOBS:-8}"
+TEST_JOBS="${TEST_JOBS:-${JOBS:-1}}"
 GCOVR="${GCOVR:-gcovr}"
 GCOV="${GCOV:-gcov}"
 MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-90}"
@@ -26,10 +27,10 @@ cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DGCTA_COVERAGE=ON \
     "${CMAKE_ARGS[@]}"
-cmake --build "${BUILD}" -j "${JOBS}"
+cmake --build "${BUILD}" -j "${BUILD_JOBS}"
 
 find "${BUILD}" -name '*.gcda' -delete
-ctest --test-dir "${BUILD}" --output-on-failure -j "${JOBS}"
+ctest --test-dir "${BUILD}" --output-on-failure -j "${TEST_JOBS}"
 
 REPORT_DIR="${BUILD}/coverage"
 mkdir -p "${REPORT_DIR}"

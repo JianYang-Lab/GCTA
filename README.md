@@ -80,7 +80,7 @@ For GCC line and branch coverage, install `gcovr` and run:
 tests/run_coverage.sh
 ```
 
-The script uses `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. It requires at least 90% line coverage by default; set `MIN_LINE_COVERAGE` to override the threshold. `GCOVR`, `GCOV`, `JOBS`, and `MKL_DIR` can be set when the defaults are not appropriate.
+The script uses `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. It requires at least 90% line coverage by default; set `MIN_LINE_COVERAGE` to override the threshold. Compilation uses 8 parallel jobs by default while tests run serially; set `BUILD_JOBS` or `TEST_JOBS` to override (`JOBS` remains a backward-compatible override for test parallelism). `GCOVR`, `GCOV`, and `MKL_DIR` can also be set when the defaults are not appropriate.
 
 #### Install
 
