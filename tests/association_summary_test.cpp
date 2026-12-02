@@ -12,7 +12,7 @@
 
 namespace {
 
-bool check(bool condition, const char *message) {
+bool check(bool condition, const char* message) {
     if (condition) return true;
     std::cerr << message << std::endl;
     return false;
@@ -43,7 +43,7 @@ bool testMatchedRowsAndStatistics() {
                    result.rows[1].A1 == "G" && result.rows[1].A2 == "A",
                "alleles were not uppercased")) return false;
 
-    const AssociationSummary::Row &row = result.rows[0];
+    const AssociationSummary::Row& row = result.rows[0];
     if (!check(row.freq == 0.2 && row.beta == 1.0 && row.se == 0.5 &&
                    row.p == 0.01 && row.N == 100.0,
                "matched row numeric fields differ")) return false;
@@ -79,8 +79,8 @@ bool testSkipSentinels() {
     const AssociationSummary::ParseResult result =
         AssociationSummary::parse(input, genotypeNameMap, true);
     return check(result.rows.empty(), "a sentinel row was returned") &&
-        check(result.count == 0, "a sentinel row contributed to the read count") &&
-        check(result.Vp.empty() && result.GC.empty(), "a sentinel row contributed to Vp or GC");
+           check(result.count == 0, "a sentinel row contributed to the read count") &&
+           check(result.Vp.empty() && result.GC.empty(), "a sentinel row contributed to Vp or GC");
 }
 
 bool testFrequencyUsesAtofWithoutSentinelSkip() {
@@ -92,12 +92,12 @@ bool testFrequencyUsesAtofWithoutSentinelSkip() {
         AssociationSummary::parse(input, genotypeNameMap, true);
     return check(result.count == 2 && result.rows.size() == 2,
                  "frequency NA or dot incorrectly skipped a row") &&
-        check(result.rows[0].freq == 0.0 && result.rows[1].freq == 0.0,
-              "frequency did not use atof for NA and dot") &&
-        check(result.Vp == std::vector<double>{0.0, 0.0},
-              "zero frequency did not produce zero Vp") &&
-        check(result.GC == std::vector<double>{4.0, 4.0},
-              "frequency sentinel changed GC membership or arithmetic");
+           check(result.rows[0].freq == 0.0 && result.rows[1].freq == 0.0,
+                 "frequency did not use atof for NA and dot") &&
+           check(result.Vp == std::vector<double>{0.0, 0.0},
+                 "zero frequency did not produce zero Vp") &&
+           check(result.GC == std::vector<double>{4.0, 4.0},
+                 "frequency sentinel changed GC membership or arithmetic");
 }
 
 bool testFinalNewlineControlsLastRow() {
@@ -113,9 +113,9 @@ bool testFinalNewlineControlsLastRow() {
     return check(withNewline.count == 1 && withNewline.rows.size() == 1 &&
                      withNewline.Vp.size() == 1 && withNewline.GC.size() == 1,
                  "terminated final row was not parsed") &&
-        check(withoutNewline.count == 0 && withoutNewline.rows.empty() &&
-                  withoutNewline.Vp.empty() && withoutNewline.GC.empty(),
-              "unterminated final row was not discarded");
+           check(withoutNewline.count == 0 && withoutNewline.rows.empty() &&
+                     withoutNewline.Vp.empty() && withoutNewline.GC.empty(),
+                 "unterminated final row was not discarded");
 }
 
 bool testGcDisabled() {
@@ -127,9 +127,9 @@ bool testGcDisabled() {
                  "disabled GC changed read count, Vp, or GC membership");
 }
 
-template<typename Scalar>
-bool testStatisticsCase(const std::vector<AssociationSummary::Row> &rows,
-                        const std::vector<int> &acceptedRows, bool GC, double GCVal) {
+template <typename Scalar>
+bool testStatisticsCase(const std::vector<AssociationSummary::Row>& rows,
+                        const std::vector<int>& acceptedRows, bool GC, double GCVal) {
     std::vector<double> callbackInputs;
     const std::function<double(double)> pvalue = [&callbackInputs](double value) {
         callbackInputs.push_back(value);
@@ -150,7 +150,7 @@ bool testStatisticsCase(const std::vector<AssociationSummary::Row> &rows,
                "p-value callback call count differs from the accepted row count")) return false;
 
     for (std::size_t i = 0; i < expectedSize; ++i) {
-        const AssociationSummary::Row &row = rows[acceptedRows[i]];
+        const AssociationSummary::Row& row = rows[acceptedRows[i]];
         const Scalar beta = static_cast<Scalar>(row.beta);
         const Scalar se = static_cast<Scalar>(row.se);
         const Scalar chi = beta / se;
@@ -176,7 +176,7 @@ bool testStatisticsCase(const std::vector<AssociationSummary::Row> &rows,
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testStatistics() {
     const std::vector<AssociationSummary::Row> rows{
         {"row0", "A", "C", 0.15, 0.30, 0.06, 0.40, 1000.0},
@@ -190,7 +190,7 @@ bool testStatistics() {
     if (std::is_same<Scalar, float>::value) {
         bool distinguished = false;
         for (int index : acceptedRows) {
-            const AssociationSummary::Row &row = rows[index];
+            const AssociationSummary::Row& row = rows[index];
             const Scalar beta = static_cast<Scalar>(row.beta);
             const Scalar se = static_cast<Scalar>(row.se);
             const Scalar chi = beta / se;
@@ -221,7 +221,7 @@ bool testStatistics() {
                      empty.se.size() == 0 && empty.pval.size() == 0 &&
                      empty.chisq.size() == 0 && empty.N.size() == 0,
                  "empty selection produced non-empty statistics") &&
-        check(!callbackCalled, "empty selection invoked the p-value callback");
+           check(!callbackCalled, "empty selection invoked the p-value callback");
 }
 
 bool testFrequencyMatching() {
@@ -249,8 +249,8 @@ bool testFrequencyMatching() {
                "accepted source-row indices differ") ||
         !check(result.mismatches.size() == 2, "frequency mismatch count differs")) return false;
 
-    const AssociationSummary::FrequencyMismatch &rejectedFlip = result.mismatches[0];
-    const AssociationSummary::FrequencyMismatch &rejectedDirect = result.mismatches[1];
+    const AssociationSummary::FrequencyMismatch& rejectedFlip = result.mismatches[0];
+    const AssociationSummary::FrequencyMismatch& rejectedDirect = result.mismatches[1];
     if (!check(rejectedFlip.SNP == "rejected-flip" &&
                    rejectedFlip.summary_A1 == "T" && rejectedFlip.summary_A2 == "G" &&
                    rejectedFlip.summary_A1_freq == 0.25 &&
@@ -266,10 +266,10 @@ bool testFrequencyMatching() {
 
     return check(refA == std::vector<std::string>{"A", "G", "C", "T"},
                  "refA mutations differ") &&
-        check(otherA == std::vector<std::string>{"C", "T", "A", "G"},
-              "otherA mutations differ") &&
-        check(mu == std::vector<double>{0.5, 1.0, 1.5, 1.5},
-              "mu flip mutations differ");
+           check(otherA == std::vector<std::string>{"C", "T", "A", "G"},
+                 "otherA mutations differ") &&
+           check(mu == std::vector<double>{0.5, 1.0, 1.5, 1.5},
+                 "mu flip mutations differ");
 }
 
 bool testFrequencyMatchingUsesFirstDuplicateRow() {
@@ -290,9 +290,9 @@ bool testFrequencyMatchingUsesFirstDuplicateRow() {
     return check(result.acceptedNames == std::vector<std::string>{"duplicate"} &&
                      result.acceptedRows == std::vector<int>{0} && result.mismatches.empty(),
                  "duplicate summary ID did not select the first row") &&
-        check(refA == std::vector<std::string>{"A"} &&
-                  otherA == std::vector<std::string>{"C"} && mu == std::vector<double>{0.5},
-              "duplicate summary ID changed allele or mu mutations");
+           check(refA == std::vector<std::string>{"A"} &&
+                     otherA == std::vector<std::string>{"C"} && mu == std::vector<double>{0.5},
+                 "duplicate summary ID changed allele or mu mutations");
 }
 
 bool testFrequencyMatchingRejectsThresholdEquality() {
@@ -310,12 +310,12 @@ bool testFrequencyMatchingRejectsThresholdEquality() {
     return check(result.acceptedNames.empty() && result.acceptedRows.empty() &&
                      result.mismatches.size() == 1,
                  "frequency difference equal to the threshold was accepted") &&
-        check(result.mismatches[0].SNP == "threshold" &&
-                  result.mismatches[0].summary_A1_freq == 0.25 &&
-                  result.mismatches[0].geno_A1_freq == 0.5 &&
-                  refA == std::vector<std::string>{"A"} &&
-                  otherA == std::vector<std::string>{"C"} && mu == std::vector<double>{1.0},
-              "threshold rejection fields or mutations differ");
+           check(result.mismatches[0].SNP == "threshold" &&
+                     result.mismatches[0].summary_A1_freq == 0.25 &&
+                     result.mismatches[0].geno_A1_freq == 0.5 &&
+                     refA == std::vector<std::string>{"A"} &&
+                     otherA == std::vector<std::string>{"C"} && mu == std::vector<double>{1.0},
+                 "threshold rejection fields or mutations differ");
 }
 
 bool testAlleleFiltering() {
@@ -354,8 +354,8 @@ bool testAlleleFiltering() {
                "accepted row count differs from accepted name count")) return false;
 
     for (std::size_t i = 0; i < expectedNames.size(); ++i) {
-        const AssociationSummary::Row &source = rows[i + 2];
-        const AssociationSummary::Row &accepted = result.rows[i];
+        const AssociationSummary::Row& source = rows[i + 2];
+        const AssociationSummary::Row& accepted = result.rows[i];
         if (!check(accepted.SNP == source.SNP && accepted.A1 == source.A1 &&
                        accepted.A2 == source.A2 && accepted.freq == source.freq &&
                        accepted.beta == source.beta && accepted.se == source.se &&
@@ -364,15 +364,15 @@ bool testAlleleFiltering() {
     }
 
     if (!check(result.mismatches.size() == 3, "allele mismatch count differs")) return false;
-    const AssociationSummary::AlleleMismatch &first = result.mismatches[0];
-    const AssociationSummary::AlleleMismatch &second = result.mismatches[1];
-    const AssociationSummary::AlleleMismatch &third = result.mismatches[2];
+    const AssociationSummary::AlleleMismatch& first = result.mismatches[0];
+    const AssociationSummary::AlleleMismatch& second = result.mismatches[1];
+    const AssociationSummary::AlleleMismatch& third = result.mismatches[2];
     return check(first.SNP == "rsB" && first.A1 == "A" && first.A2 == "G" && first.RefA == "C",
                  "first mismatch record or input order differs") &&
-        check(second.SNP == "rsC" && second.A1 == "G" && second.A2 == "T" && second.RefA == "A",
-              "second mismatch record or input order differs") &&
-        check(third.SNP == "rsA" && third.A1 == "A" && third.A2 == "C" && third.RefA == "G",
-              "third mismatch record or input order differs");
+           check(second.SNP == "rsC" && second.A1 == "G" && second.A2 == "T" && second.RefA == "A",
+                 "second mismatch record or input order differs") &&
+           check(third.SNP == "rsA" && third.A1 == "A" && third.A2 == "C" && third.RefA == "G",
+                 "third mismatch record or input order differs");
 }
 
 bool testAlleleFilteringEmptyInput() {
@@ -422,23 +422,23 @@ bool testFrequencyMismatchWriter() {
                  "frequency mismatch bytes, numeric formatting, or record order differ");
 }
 
-}
+} // namespace
 
 int main() {
     const bool passed = testMatchedRowsAndStatistics() &&
-        testSkipSentinels() &&
-        testFrequencyUsesAtofWithoutSentinelSkip() &&
-        testFinalNewlineControlsLastRow() &&
-        testGcDisabled() &&
-        testStatistics<float>() &&
-        testStatistics<double>() &&
-        testFrequencyMatching() &&
-        testFrequencyMatchingUsesFirstDuplicateRow() &&
-        testFrequencyMatchingRejectsThresholdEquality() &&
-        testAlleleFiltering() &&
-        testAlleleFilteringEmptyInput() &&
-        testAlleleMismatchWriter() &&
-        testFrequencyMismatchWriter();
+                        testSkipSentinels() &&
+                        testFrequencyUsesAtofWithoutSentinelSkip() &&
+                        testFinalNewlineControlsLastRow() &&
+                        testGcDisabled() &&
+                        testStatistics<float>() &&
+                        testStatistics<double>() &&
+                        testFrequencyMatching() &&
+                        testFrequencyMatchingUsesFirstDuplicateRow() &&
+                        testFrequencyMatchingRejectsThresholdEquality() &&
+                        testAlleleFiltering() &&
+                        testAlleleFilteringEmptyInput() &&
+                        testAlleleMismatchWriter() &&
+                        testFrequencyMismatchWriter();
     if (!passed) return 1;
     std::cout << "AssociationSummary tests passed" << std::endl;
     return 0;

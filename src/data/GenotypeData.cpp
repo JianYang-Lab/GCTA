@@ -42,8 +42,7 @@
 #include <sstream>
 #include <utility>
 
-GenotypeData::GenotypeData(int autosomeNum, double rmLdCutoff, string outputPrefix)
-{
+GenotypeData::GenotypeData(int autosomeNum, double rmLdCutoff, string outputPrefix) {
     _autosome_num = autosomeNum;
     _rm_ld_cutoff = rmLdCutoff;
     _out = std::move(outputPrefix);
@@ -128,28 +127,26 @@ void GenotypeData::read_bimfile(string bimfile) {
     init_include();
 }
 
-void GenotypeData::init_include()
-{
+void GenotypeData::init_include() {
     _include.clear();
     _include.resize(_snp_num);
     _snp_name_map.clear();
     int i = 0, size = 0;
     for (i = 0; i < _snp_num; i++) {
         _include[i] = i;
-        if(_snp_name_map.find(_snp_name[i]) != _snp_name_map.end()){
+        if (_snp_name_map.find(_snp_name[i]) != _snp_name_map.end()) {
             LOGGER << "Warning: Duplicated SNP ID \"" + _snp_name[i] + "\" ";
             stringstream ss;
             ss << _snp_name[i] << "_" << i + 1;
             _snp_name[i] = ss.str();
-            LOGGER<<"has been changed to \"" + _snp_name[i] + "\"\n.";
+            LOGGER << "has been changed to \"" + _snp_name[i] + "\"\n.";
         }
         _snp_name_map.insert(pair<string, int>(_snp_name[i], i));
     }
 }
 
 // some code are adopted from PLINK with modifications
-void GenotypeData::read_bedfile(string bedfile)
-{
+void GenotypeData::read_bedfile(string bedfile) {
     int i = 0;
 
     // Flag for reading individuals and SNPs
@@ -179,11 +176,11 @@ void GenotypeData::read_bedfile(string bedfile)
     update_bim(rsnp);
 }
 
-void GenotypeData::get_rsnp(vector<int> &rsnp) {
+void GenotypeData::get_rsnp(vector<int>& rsnp) {
     rsnp = membership_mask(_snp_name, _snp_name_map);
 }
 
-void GenotypeData::get_rindi(vector<int> &rindi) {
+void GenotypeData::get_rindi(vector<int>& rindi) {
     rindi.clear();
     rindi.resize(_indi_num);
     for (int i = 0; i < _indi_num; i++) {
@@ -192,10 +189,10 @@ void GenotypeData::get_rindi(vector<int> &rindi) {
     }
 }
 
-void GenotypeData::update_bim(vector<int> &rsnp) {
+void GenotypeData::update_bim(vector<int>& rsnp) {
     int i = 0;
 
-    //update bim information
+    // update bim information
     vector<int> chr_buf, bp_buf;
     vector<string> a1_buf, a2_buf, ref_A_buf, other_A_buf;
     vector<string> snp_name_buf;
@@ -210,7 +207,7 @@ void GenotypeData::update_bim(vector<int> &rsnp) {
         a2_buf.push_back(_allele2[i]);
         ref_A_buf.push_back(_ref_A[i]);
         other_A_buf.push_back(_other_A[i]);
-        if(_impRsq.size()>0) impRsq_buf.push_back(_impRsq[i]);
+        if (_impRsq.size() > 0) impRsq_buf.push_back(_impRsq[i]);
     }
     _chr.clear();
     _snp_name.clear();
@@ -229,7 +226,7 @@ void GenotypeData::update_bim(vector<int> &rsnp) {
     _allele2 = a2_buf;
     _ref_A = ref_A_buf;
     _other_A = other_A_buf;
-    _impRsq=impRsq_buf;
+    _impRsq = impRsq_buf;
     _snp_num = _chr.size();
     _include.clear();
     _include.resize(_snp_num);
@@ -241,8 +238,8 @@ void GenotypeData::update_bim(vector<int> &rsnp) {
     }
 }
 
-void GenotypeData::update_fam(vector<int> &rindi) {
-    //update fam information
+void GenotypeData::update_fam(vector<int>& rindi) {
+    // update fam information
     int i = 0;
     vector<string> fid_buf, pid_buf, fa_id_buf, mo_id_buf;
     vector<int> sex_buf;
@@ -280,8 +277,7 @@ void GenotypeData::update_fam(vector<int> &rindi) {
 }
 
 // Read the multiple bfiles
-vector<string>  GenotypeData::read_bfile_list(string bfile_list)
-{
+vector<string> GenotypeData::read_bfile_list(string bfile_list) {
     ifstream bin_list(bfile_list.c_str());
     if (!bin_list)
         LOGGER.e(0, "cannot open the file [" + bfile_list + "] to read.");
@@ -289,13 +285,13 @@ vector<string>  GenotypeData::read_bfile_list(string bfile_list)
     bin_list.close();
 
     LOGGER.i(0, "There are " + to_string(multi_bfiles.size()) + " PLINK genotype files specified in [" + bfile_list + "].");
-    return(multi_bfiles);
+    return (multi_bfiles);
 }
 
-void read_single_famfile(string famfile, vector<string> &fid, vector<string> &pid, vector<string> &fa_id, vector<string> &mo_id, vector<int> &sex, vector<double> &pheno, bool msg_flag) {
+void read_single_famfile(string famfile, vector<string>& fid, vector<string>& pid, vector<string>& fa_id, vector<string>& mo_id, vector<int>& sex, vector<double>& pheno, bool msg_flag) {
     ifstream Fam(famfile.c_str());
-    if(!Fam) LOGGER.e(0, "cannot open the file [" + famfile + "] to read.");
-    if(msg_flag) LOGGER.i(0, "Reading PLINK FAM file from [" + famfile + "].");
+    if (!Fam) LOGGER.e(0, "cannot open the file [" + famfile + "] to read.");
+    if (msg_flag) LOGGER.i(0, "Reading PLINK FAM file from [" + famfile + "].");
 
     FamFile::Records records = FamFile::readTokenFam(Fam);
     fid = std::move(records.familyIds);
@@ -306,28 +302,32 @@ void read_single_famfile(string famfile, vector<string> &fid, vector<string> &pi
     pheno = std::move(records.phenotypes);
     Fam.clear();
     Fam.close();
-    
-    if(msg_flag) {
+
+    if (msg_flag) {
         int indi_num = fid.size();
         LOGGER.i(0, to_string(indi_num) + " individuals to be included from [" + famfile + "].");
     }
 }
 
-void GenotypeData::read_multi_famfiles(vector<string> multi_bfiles)
-{
+void GenotypeData::read_multi_famfiles(vector<string> multi_bfiles) {
     LOGGER.i(0, "\nReading the PLINK FAM files ....");
 
-    int i=0, nindi_buf = 0, nbfiles = multi_bfiles.size();
+    int i = 0, nindi_buf = 0, nbfiles = multi_bfiles.size();
     string famfile = "";
     vector<string> tfid, tpid, tfa_id, tmo_id;
     vector<int> tsex;
     vector<double> tpheno;
 
-    _fid.clear(); _pid.clear(); _fa_id.clear(); _mo_id.clear(); _sex.clear(); _pheno.clear();
-    for( i=0; i<nbfiles; i++ ) {
-        famfile = multi_bfiles[i]+".fam";
+    _fid.clear();
+    _pid.clear();
+    _fa_id.clear();
+    _mo_id.clear();
+    _sex.clear();
+    _pheno.clear();
+    for (i = 0; i < nbfiles; i++) {
+        famfile = multi_bfiles[i] + ".fam";
         // Read the fam file
-        read_single_famfile(famfile, tfid, tpid, tfa_id, tmo_id, tsex, tpheno, false); 
+        read_single_famfile(famfile, tfid, tpid, tfa_id, tmo_id, tsex, tpheno, false);
         // Individual ID
         update_keep(tfid, tpid, tfa_id, tmo_id, tsex, tpheno, famfile);
     }
@@ -363,17 +363,22 @@ void GenotypeData::update_include(vector<int> chr_buf, vector<string> snpid_buf,
     snpid_buf = std::move(records.snpId);
 }
 
-void read_single_bimfile(string bimfile, vector<int> &chr, vector<string> &snp_name, vector<double> &genet_dst, vector<int> &bp, vector<string> &allele1, vector<string> &allele2, bool msg_flag) {
+void read_single_bimfile(string bimfile, vector<int>& chr, vector<string>& snp_name, vector<double>& genet_dst, vector<int>& bp, vector<string>& allele1, vector<string>& allele2, bool msg_flag) {
     // Read bim file: recombination rate is defined between SNP i and SNP i-1
     int ibuf = 0;
     string cbuf = "0";
     double dbuf = 0.0;
     string str_buf;
     ifstream Bim(bimfile.c_str());
-    if(!Bim) LOGGER.e(0, "cannot open the file [" + bimfile + "] to read.");
-    if(msg_flag) LOGGER.i(0, "Reading PLINK BIM file from [" + bimfile + "].");
+    if (!Bim) LOGGER.e(0, "cannot open the file [" + bimfile + "] to read.");
+    if (msg_flag) LOGGER.i(0, "Reading PLINK BIM file from [" + bimfile + "].");
 
-    chr.clear(); snp_name.clear(); genet_dst.clear(); bp.clear(); allele1.clear(); allele2.clear();
+    chr.clear();
+    snp_name.clear();
+    genet_dst.clear();
+    bp.clear();
+    allele1.clear();
+    allele2.clear();
     while (Bim) {
         Bim >> ibuf;
         if (Bim.eof()) break;
@@ -393,58 +398,58 @@ void read_single_bimfile(string bimfile, vector<int> &chr, vector<string> &snp_n
     }
     Bim.close();
 
-    if(msg_flag) {
+    if (msg_flag) {
         int snp_num = chr.size();
         LOGGER.i(0, to_string(snp_num) + " SNPs to be included from [" + bimfile + "].");
     }
 }
 
-void GenotypeData::read_multi_bimfiles(vector<string> multi_bfiles)
-{
+void GenotypeData::read_multi_bimfiles(vector<string> multi_bfiles) {
     LOGGER.i(0, "Reading the PLINK BIM files ...");
 
-    int i=0, nbfiles = multi_bfiles.size();
+    int i = 0, nbfiles = multi_bfiles.size();
     string bimfile = "";
     vector<string> tsnp_name, tallele1, tallele2;
     vector<int> tchr, tbp;
     vector<double> tgenet_dst;
 
     _snp_name_per_chr.clear();
-    for( i=0; i<nbfiles; i++ ) {
-        bimfile = multi_bfiles[i]+".bim";
+    for (i = 0; i < nbfiles; i++) {
+        bimfile = multi_bfiles[i] + ".bim";
         read_single_bimfile(bimfile, tchr, tsnp_name, tgenet_dst, tbp, tallele1, tallele2, false);
         update_include(tchr, tsnp_name, tgenet_dst, tbp, tallele1, tallele2, i);
     }
 
     // Initialize the variables
     _snp_num = _snp_name.size();
-    _include.clear(); _include.resize(_snp_num);
-    for(i=0; i<_snp_num; i++) {
-        _snp_name_map.insert(pair<string,int>(_snp_name[i], i));
+    _include.clear();
+    _include.resize(_snp_num);
+    for (i = 0; i < _snp_num; i++) {
+        _snp_name_map.insert(pair<string, int>(_snp_name[i], i));
         _include[i] = i;
     }
-    _ref_A = _allele1; _other_A = _allele2;
+    _ref_A = _allele1;
+    _other_A = _allele2;
 
     LOGGER.i(0, to_string(_snp_num) + " SNPs to be included from PLINK BIM files.");
 }
 
 // Read multiple .bed files
-void update_id_chr_map(map<string, string> &chr_map, map<string, int> id_map) {
+void update_id_chr_map(map<string, string>& chr_map, map<string, int> id_map) {
     MultiFileMerge::pruneChrMap(chr_map, id_map);
 }
 
-void retrieve_snp(map<string,string> snp_chr_map, map<string,int> snp_id_map, vector<vector<pair<int,int>>> &rsnp, int nbfiles) {
+void retrieve_snp(map<string, string> snp_chr_map, map<string, int> snp_id_map, vector<vector<pair<int, int>>>& rsnp, int nbfiles) {
     MultiFileMerge::retrieveSnp(snp_chr_map, snp_id_map, rsnp, nbfiles);
 }
 
-void read_single_bedfile(string bedfile, vector<pair<int,int>> rsnp, vector<int> rindi, vector<vector<bool>> &snp1, vector<vector<bool>> &snp2, bool msg_flag)
-{
+void read_single_bedfile(string bedfile, vector<pair<int, int>> rsnp, vector<int> rindi, vector<vector<bool>>& snp1, vector<vector<bool>>& snp2, bool msg_flag) {
     int nsnp_chr = rsnp.size(), nindi_chr = rindi.size();
 
     // Read bed file
     fstream BIT(bedfile.c_str(), ios::in | ios::binary);
-    if(!BIT) LOGGER.e(0, "cannot open the file [" + bedfile + "] to read.");
-    if(msg_flag) LOGGER.i(0, "Reading PLINK BED file from [" + bedfile + "] in SNP-major format ...");
+    if (!BIT) LOGGER.e(0, "cannot open the file [" + bedfile + "] to read.");
+    if (msg_flag) LOGGER.i(0, "Reading PLINK BED file from [" + bedfile + "] in SNP-major format ...");
 
     // skip the first three bytes
     char ch;
@@ -454,11 +459,11 @@ void read_single_bedfile(string bedfile, vector<pair<int,int>> rsnp, vector<int>
     BIT.clear();
     BIT.close();
 
-    if(msg_flag) LOGGER.i(0, "Genotype data for " + to_string(nindi_chr) + " individuals and " + to_string(nsnp_chr) + " SNPs to be included from [" + bedfile + "].");
+    if (msg_flag) LOGGER.i(0, "Genotype data for " + to_string(nindi_chr) + " individuals and " + to_string(nsnp_chr) + " SNPs to be included from [" + bedfile + "].");
 }
 
 void GenotypeData::read_multi_bedfiles(vector<string> multi_bfiles) {
-    int i=0, nbfiles = multi_bfiles.size();
+    int i = 0, nbfiles = multi_bfiles.size();
     string bedfile = "";
     vector<vector<pair<int, int>>> rsnp;
     vector<int> rindi_flag, rsnp_flag;
@@ -468,8 +473,10 @@ void GenotypeData::read_multi_bedfiles(vector<string> multi_bfiles) {
 
     LOGGER.i(0, "Reading PLINK BED files ...");
     // Initialize the matrix
-    _snp_1.clear(); _snp_2.clear();
-    _snp_1.resize(_include.size()); _snp_2.resize(_include.size());
+    _snp_1.clear();
+    _snp_2.clear();
+    _snp_1.resize(_include.size());
+    _snp_2.resize(_include.size());
     for (i = 0; i < _include.size(); i++) {
         _snp_1[i].resize(_keep.size());
         _snp_2[i].resize(_keep.size());
@@ -481,14 +488,14 @@ void GenotypeData::read_multi_bedfiles(vector<string> multi_bfiles) {
     // Reset variables
     get_rindi(rindi_flag);
     get_rsnp(rsnp_flag);
-    update_fam(rindi_flag); 
+    update_fam(rindi_flag);
     update_bim(rsnp_flag);
-    
+
     retrieve_snp(_snp_name_per_chr, _snp_name_map, rsnp, nbfiles);
 
     // Read the coded genotypes
-    for( i=0; i<nbfiles; i++) {        
-        if(rsnp[i].size()==0) { 
+    for (i = 0; i < nbfiles; i++) {
+        if (rsnp[i].size() == 0) {
             LOGGER.i(0, "Skip reading " + multi_bfiles[i] + ".bed, no SNPs retained on this chromosome.");
             continue;
         }
@@ -499,8 +506,7 @@ void GenotypeData::read_multi_bedfiles(vector<string> multi_bfiles) {
     LOGGER.i(0, "Genotype data for " + to_string(_keep.size()) + " individuals and " + to_string(_include.size()) + " SNPs have been included.");
 }
 
-void GenotypeData::read_imp_info_mach_gz(string zinfofile)
-{
+void GenotypeData::read_imp_info_mach_gz(string zinfofile) {
     _dosage_flag = true;
 
     gzifstream zinf;
@@ -527,10 +533,9 @@ void GenotypeData::read_imp_info_mach_gz(string zinfofile)
     LOGGER << _snp_num << " SNPs to be included from [" + zinfofile + "]." << endl;
 }
 
-void GenotypeData::read_imp_info_mach(string infofile)
-{
-    _dosage_flag = true;    
-    if(infofile.substr(infofile.length()-3,3)==".gz") LOGGER.e(0, "the --dosage-mach option doesn't support .gz file any more. Please check the --dosage-mach-gz option.");
+void GenotypeData::read_imp_info_mach(string infofile) {
+    _dosage_flag = true;
+    if (infofile.substr(infofile.length() - 3, 3) == ".gz") LOGGER.e(0, "the --dosage-mach option doesn't support .gz file any more. Please check the --dosage-mach-gz option.");
 
     ifstream inf(infofile.c_str());
     if (!inf.is_open()) LOGGER.e(0, "cannot open the file [" + infofile + "] to read.");
@@ -609,7 +614,7 @@ void GenotypeData::read_imp_dose_mach_gz(string zdosefile, string kp_indi_file, 
 
 void GenotypeData::read_imp_dose_mach(string dosefile, string kp_indi_file, string rm_indi_file, string blup_indi_file) {
     if (_include.size() == 0) LOGGER.e(0, "no SNP is retained for analysis.");
-    if(dosefile.substr(dosefile.length()-3,3)==".gz") LOGGER.e(0, "the --dosage-mach option doesn't support .gz file any more. Please check the --dosage-mach-gz option.");
+    if (dosefile.substr(dosefile.length() - 3, 3) == ".gz") LOGGER.e(0, "the --dosage-mach option doesn't support .gz file any more. Please check the --dosage-mach-gz option.");
 
     int i = 0;
     vector<int> rsnp;
@@ -735,17 +740,15 @@ void GenotypeData::dose2bed() {
     PlinkWriter::toHardCall(input);
 }
 
-void GenotypeData::update_id_map_kp(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep) {
+void GenotypeData::update_id_map_kp(const vector<string>& id_list, map<string, int>& id_map, vector<int>& keep) {
     keep_id_map(id_list, id_map, keep);
 }
 
-void GenotypeData::update_id_map_rm(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep)
-{
+void GenotypeData::update_id_map_rm(const vector<string>& id_list, map<string, int>& id_map, vector<int>& keep) {
     remove_id_map(id_list, id_map, keep);
 }
 
-void GenotypeData::read_snplist(string snplistfile, vector<string> &snplist, string msg)
-{
+void GenotypeData::read_snplist(string snplistfile, vector<string>& snplist, string msg) {
     // Read snplist file
     ifstream i_snplist(snplistfile.c_str());
     if (!i_snplist) LOGGER.e(0, "cannot open the file [" + snplistfile + "] to read.");
@@ -754,8 +757,7 @@ void GenotypeData::read_snplist(string snplistfile, vector<string> &snplist, str
     i_snplist.close();
 }
 
-void GenotypeData::read_snp_sets(string snpset_file, vector<string> &set_name, vector<vector<string>> &snpset)
-{
+void GenotypeData::read_snp_sets(string snpset_file, vector<string>& set_name, vector<vector<string>>& snpset) {
     ifstream in_snpset(snpset_file.c_str());
     if (!in_snpset) LOGGER.e(0, "cannot open the file [" + snpset_file + "] to read.");
     LOGGER << "\nReading SNP sets from [" + snpset_file + "]." << endl;
@@ -768,8 +770,7 @@ void GenotypeData::read_snp_sets(string snpset_file, vector<string> &set_name, v
     LOGGER << snp_name.size() << " SNPs in " << snpset.size() << " sets have been included." << endl;
 }
 
-void GenotypeData::read_LD_target_SNPs(string snplistfile)
-{
+void GenotypeData::read_LD_target_SNPs(string snplistfile) {
     // Read snplist file
     _ld_target_snp.clear();
     read_snplist(snplistfile, _ld_target_snp);
@@ -785,16 +786,14 @@ void GenotypeData::read_LD_target_SNPs(string snplistfile)
     else LOGGER << prev_target_snp_num << " target SNPs are read from [" + snplistfile + "], " << _ld_target_snp.size() << " of which exist in the data." << endl;
 }
 
-void GenotypeData::extract_snp(string snplistfile)
-{
+void GenotypeData::extract_snp(string snplistfile) {
     vector<string> snplist;
     read_snplist(snplistfile, snplist);
     update_id_map_kp(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs are extracted from [" + snplistfile + "]." << endl;
 }
 
-void GenotypeData::extract_single_snp(string snpname)
-{
+void GenotypeData::extract_single_snp(string snpname) {
     vector<string> snplist;
     snplist.push_back(snpname);
     update_id_map_kp(snplist, _snp_name_map, _include);
@@ -802,28 +801,25 @@ void GenotypeData::extract_single_snp(string snpname)
     else LOGGER << "Only the SNP [" + snpname + "] is included in the analysis." << endl;
 }
 
-void GenotypeData::extract_region_snp(string snpname, int wind_size)
-{
-    LOGGER << "Extracting SNPs " << wind_size/1000 << "kb away from the SNP [" << snpname << "] in either direction ..." << endl;
+void GenotypeData::extract_region_snp(string snpname, int wind_size) {
+    LOGGER << "Extracting SNPs " << wind_size / 1000 << "kb away from the SNP [" << snpname << "] in either direction ..." << endl;
     map<string, int>::iterator iter = _snp_name_map.find(snpname);
-    if(iter==_snp_name_map.end()) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
+    if (iter == _snp_name_map.end()) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
     vector<string> snplist = SnpFilter::namesInRegion(_include, _chr, _bp, _snp_name, _chr[iter->second], _bp[iter->second], wind_size);
-    if(snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
+    if (snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
     update_id_map_kp(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs are extracted." << endl;
 }
 
-void GenotypeData::extract_region_bp(int chr, int bp, int wind_size)
-{
-    LOGGER << "Extracting SNPs " << wind_size/1000 << "kb away from the position [chr=" << chr <<"; bp="<< bp << "] in either direction ..." << endl;
+void GenotypeData::extract_region_bp(int chr, int bp, int wind_size) {
+    LOGGER << "Extracting SNPs " << wind_size / 1000 << "kb away from the position [chr=" << chr << "; bp=" << bp << "] in either direction ..." << endl;
     vector<string> snplist = SnpFilter::namesInRegion(_include, _chr, _bp, _snp_name, chr, bp, wind_size);
-    if(snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
+    if (snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
     update_id_map_kp(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs are extracted." << endl;
 }
 
-void GenotypeData::exclude_snp(string snplistfile)
-{
+void GenotypeData::exclude_snp(string snplistfile) {
     vector<string> snplist;
     read_snplist(snplistfile, snplist);
     int prev_size = _include.size();
@@ -831,28 +827,25 @@ void GenotypeData::exclude_snp(string snplistfile)
     LOGGER << prev_size - _include.size() << " SNPs are excluded from [" + snplistfile + "] and there are " << _include.size() << " SNPs remaining." << endl;
 }
 
-void GenotypeData::exclude_region_snp(string snpname, int wind_size)
-{
-    LOGGER << "Excluding SNPs " << wind_size/1000 << "kb away from the SNP [" << snpname << "] in either direction ..." << endl;
+void GenotypeData::exclude_region_snp(string snpname, int wind_size) {
+    LOGGER << "Excluding SNPs " << wind_size / 1000 << "kb away from the SNP [" << snpname << "] in either direction ..." << endl;
     map<string, int>::iterator iter = _snp_name_map.find(snpname);
-    if(iter==_snp_name_map.end()) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
+    if (iter == _snp_name_map.end()) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
     vector<string> snplist = SnpFilter::namesInRegion(_include, _chr, _bp, _snp_name, _chr[iter->second], _bp[iter->second], wind_size);
-    if(snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
+    if (snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
     update_id_map_rm(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs have been excluded." << endl;
 }
 
-void GenotypeData::exclude_region_bp(int chr, int bp, int wind_size)
-{
-    LOGGER << "Excluding SNPs " << wind_size/1000 << "kb away from the position [chr=" << chr <<"; bp="<< bp << "] in either direction ..." << endl;
+void GenotypeData::exclude_region_bp(int chr, int bp, int wind_size) {
+    LOGGER << "Excluding SNPs " << wind_size / 1000 << "kb away from the position [chr=" << chr << "; bp=" << bp << "] in either direction ..." << endl;
     vector<string> snplist = SnpFilter::namesInRegion(_include, _chr, _bp, _snp_name, chr, bp, wind_size);
-    if(snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
+    if (snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
     update_id_map_rm(snplist, _snp_name_map, _include);
     LOGGER << _include.size() << " SNPs are excluded." << endl;
 }
 
-void GenotypeData::exclude_single_snp(string snpname)
-{
+void GenotypeData::exclude_single_snp(string snpname) {
     vector<string> snplist;
     snplist.push_back(snpname);
     int include_size = _include.size();
@@ -861,8 +854,7 @@ void GenotypeData::exclude_single_snp(string snpname)
     else LOGGER << "The SNP [" + snpname + "] has been excluded from the analysis." << endl;
 }
 
-void GenotypeData::extract_chr(int chr_start, int chr_end)
-{
+void GenotypeData::extract_chr(int chr_start, int chr_end) {
     SnpFilter::Result result = SnpFilter::filterChrRange(_snp_name_map, _chr, chr_start, chr_end);
     _snp_name_map = std::move(result.snpNameMap);
     _include = std::move(result.include);
@@ -870,8 +862,7 @@ void GenotypeData::extract_chr(int chr_start, int chr_end)
     else LOGGER << _include.size() << " SNPs on chromosome " << chr_start << " are included in the analysis." << endl;
 }
 
-void GenotypeData::filter_snp_maf(double maf)
-{
+void GenotypeData::filter_snp_maf(double maf) {
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Filtering SNPs with MAF > " << maf << " ..." << endl;
@@ -885,8 +876,7 @@ void GenotypeData::filter_snp_maf(double maf)
     }
 }
 
-void GenotypeData::filter_snp_max_maf(double max_maf)
-{
+void GenotypeData::filter_snp_max_maf(double max_maf) {
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Filtering SNPs with MAF < " << max_maf << " ..." << endl;
@@ -900,8 +890,7 @@ void GenotypeData::filter_snp_max_maf(double max_maf)
     }
 }
 
-void GenotypeData::filter_impRsq(double rsq_cutoff)
-{
+void GenotypeData::filter_impRsq(double rsq_cutoff) {
     if (_impRsq.empty()) LOGGER << "Warning: the option --imput-rsq is inactive because GCTA can't find the imputation quality scores for the SNPs. Use the option --update-imput-rsq to input the imputation quality scores." << endl;
     LOGGER << "Filtering SNPs with imputation Rsq > " << rsq_cutoff << " ..." << endl;
     map<string, int> id_map_buf(_snp_name_map);
@@ -912,15 +901,14 @@ void GenotypeData::filter_impRsq(double rsq_cutoff)
     LOGGER << "After filtering for imputation Rsq > " << rsq_cutoff << ", there are " << _include.size() << " SNPs (" << prev_size - _include.size() << " SNPs with imputation Rsq < " << rsq_cutoff << ")." << endl;
 }
 
-void GenotypeData::read_indi_list(string indi_list_file, vector<string> &indi_list)
-{
+void GenotypeData::read_indi_list(string indi_list_file, vector<string>& indi_list) {
     ifstream i_indi_list(indi_list_file.c_str());
     if (!i_indi_list) LOGGER.e(0, "cannot open the file [" + indi_list_file + "] to read.");
     indi_list = IdList::readIndividualList(i_indi_list);
     i_indi_list.close();
 }
 
-int GenotypeData::read_fac(ifstream &ifstrm, vector<string> &ID, vector<vector<string>> &fac) {
+int GenotypeData::read_fac(ifstream& ifstrm, vector<string>& ID, vector<vector<string>>& fac) {
     REMLInput::Rows rows;
     rows.ids = std::move(ID);
     rows.values = std::move(fac);
@@ -930,8 +918,7 @@ int GenotypeData::read_fac(ifstream &ifstrm, vector<string> &ID, vector<vector<s
     return fac_num;
 }
 
-void GenotypeData::read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name)
-{
+void GenotypeData::read_subpopu(string filename, vector<string>& subpopu, vector<string>& subpopu_name) {
     LOGGER << "Reading sub-population information from [" + filename + "]." << endl;
     ifstream ifstream_subpopu(filename.c_str());
     if (!ifstream_subpopu) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
@@ -990,7 +977,7 @@ void GenotypeData::calcu_mu(bool ssq_flag) {
     Population::MuResult result = Population::calculateMu(input);
     _mu = std::move(result.mu);
 
-    if(result.missingSexOnX){
+    if (result.missingSexOnX) {
         LOGGER.w(0, "gender information (the 5th column of the .fam file) is required for analysis on chromosome X. GCTA assumes that those missing samples are females.");
     }
 }
@@ -1022,7 +1009,7 @@ void GenotypeData::update_freq(string freq) {
 void GenotypeData::save_freq(bool ssq_flag) {
     if (_mu.empty()) calcu_mu(ssq_flag);
     GenotypeTextWriter::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _fid, _pid,
-        _snp_name, _allele1, _ref_A, _mu, _dosage_flag};
+                                    _snp_name, _allele1, _ref_A, _mu, _dosage_flag};
     GenotypeTextWriter::writeFrequencies(input, _out);
 }
 
@@ -1038,12 +1025,11 @@ void GenotypeData::read_indi_blup(string blup_indi_file) {
         REMLSampleLayout::makeSampleMap(_fid, _pid, _keep);
     _varcmp_Py.setZero(_keep.size(), genetic_values.columnCount / 2);
     SNPBLUP::alignGeneticValues(_varcmp_Py, genetic_values.ids,
-        genetic_values.rows, sample_map.idRows, genetic_values.columnCount);
+                                genetic_values.rows, sample_map.idRows, genetic_values.columnCount);
     LOGGER << "BLUP solution to the total genetic effects for " << _keep.size() << " individuals have been read from [" + blup_indi_file + "]." << endl;
 }
 
-bool GenotypeData::make_XMat(MatrixXf &X)
-{
+bool GenotypeData::make_XMat(MatrixXf& X) {
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes (individual major mode) ..." << endl;
@@ -1051,8 +1037,7 @@ bool GenotypeData::make_XMat(MatrixXf &X)
     return GenotypeMatrix::make(input, X);
 }
 
-bool GenotypeData::make_XMat_d(MatrixXf &X)
-{
+bool GenotypeData::make_XMat_d(MatrixXf& X) {
     if (_mu.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes for dominance effects (individual major mode) ..." << endl;
@@ -1060,8 +1045,7 @@ bool GenotypeData::make_XMat_d(MatrixXf &X)
     return GenotypeMatrix::makeDominance(input, X);
 }
 
-void GenotypeData::std_XMat(MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std)
-{
+void GenotypeData::std_XMat(MatrixXf& X, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
     if (_mu.empty()) calcu_mu();
     GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
     GenotypeMatrix::standardize(input, X, sd_SNP, miss_with_mu, divid_by_std);
@@ -1072,15 +1056,13 @@ void GenotypeData::std_XMat(MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag
     GenotypeMatrix::scaleXchr(input, X, miss_with_mu);
 }
 
-void GenotypeData::std_XMat_d(MatrixXf &X, eigenVector &sd_SNP, bool miss_with_mu, bool divid_by_std)
-{
+void GenotypeData::std_XMat_d(MatrixXf& X, eigenVector& sd_SNP, bool miss_with_mu, bool divid_by_std) {
     if (_mu.empty()) calcu_mu();
     GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
     GenotypeMatrix::standardizeDominance(input, X, sd_SNP, miss_with_mu, divid_by_std);
 }
 
-void GenotypeData::std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std)
-{
+void GenotypeData::std_XMat_subpopu(string subpopu_file, MatrixXf& X, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
     vector<string> subpopu, subpopu_name;
     read_subpopu(subpopu_file, subpopu, subpopu_name);
 
@@ -1100,40 +1082,34 @@ void GenotypeData::std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVecto
     Population::scaleChromosomeX(X, _sex, _keep, miss_with_mu);
 }
 
-void GenotypeData::makex_eigenVector(int j, eigenVector &x, bool resize, bool minus_2p)
-{
+void GenotypeData::makex_eigenVector(int j, eigenVector& x, bool resize, bool minus_2p) {
     GenotypeVector::Input input{_include, _keep, _snp_1, _snp_2, _allele1, _ref_A, _mu};
     GenotypeVector::make(input, j, resize, minus_2p, x);
 }
 
-//change here: returns standardized genotypes
-void GenotypeData::makex_eigenVector_std(int j, eigenVector &x, bool resize, double snp_std)
-{
+// change here: returns standardized genotypes
+void GenotypeData::makex_eigenVector_std(int j, eigenVector& x, bool resize, double snp_std) {
     GenotypeVector::Input input{_include, _keep, _snp_1, _snp_2, _allele1, _ref_A, _mu};
     GenotypeVector::makeStandardized(input, j, resize, snp_std, x);
 }
 
-
-void GenotypeData::save_XMat(bool miss_with_mu, bool std)
-{
-    if(std && _dosage_flag) LOGGER.e(0, "the --recode-std is invalid for dosage data.");
-    if ( (miss_with_mu || std) && _mu.empty()) calcu_mu();
+void GenotypeData::save_XMat(bool miss_with_mu, bool std) {
+    if (std && _dosage_flag) LOGGER.e(0, "the --recode-std is invalid for dosage data.");
+    if ((miss_with_mu || std) && _mu.empty()) calcu_mu();
     GenotypeTextWriter::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _fid, _pid,
-        _snp_name, _allele1, _ref_A, _mu, _dosage_flag};
+                                    _snp_name, _allele1, _ref_A, _mu, _dosage_flag};
     GenotypeTextWriter::writeXMat(miss_with_mu, std, input, _out);
 }
 
-bool GenotypeData::make_XMat_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std)
-{
-    if(snp_indx.empty()) return false;
+bool GenotypeData::make_XMat_subset(MatrixXf& X, vector<int>& snp_indx, bool divid_by_std) {
+    if (snp_indx.empty()) return false;
     if (_mu.empty()) calcu_mu();
     GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
     return GenotypeMatrix::makeSubset(input, snp_indx, divid_by_std, X);
 }
 
-bool GenotypeData::make_XMat_d_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std)
-{
-    if(snp_indx.empty()) return false;
+bool GenotypeData::make_XMat_d_subset(MatrixXf& X, vector<int>& snp_indx, bool divid_by_std) {
+    if (snp_indx.empty()) return false;
     if (_mu.empty()) calcu_mu();
     GenotypeMatrix::Input input{_include, _keep, _snp_1, _snp_2, _geno_dose, _allele1, _ref_A, _mu, _sex, _dosage_flag};
     return GenotypeMatrix::makeDominanceSubset(input, snp_indx, divid_by_std, X);

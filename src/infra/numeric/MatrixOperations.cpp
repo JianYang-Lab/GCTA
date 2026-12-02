@@ -7,7 +7,7 @@
 
 namespace MatrixOperations {
 
-bool inverse_llt(Eigen::MatrixXd &matrix, double &logdet) {
+bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet) {
     int size = matrix.cols();
     std::vector<double> values(size * size);
     for (int row = 0; row < size; row++) {
@@ -45,4 +45,4 @@ bool inverse_llt(Eigen::MatrixXd &matrix, double &logdet) {
     return true;
 }
 
-}
+} // namespace MatrixOperations

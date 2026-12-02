@@ -12,21 +12,21 @@
 // over the genotype data base slice so the reference allele frequencies and the
 // genotypes used by the adjustment match the summary statistics it reads.
 class PCAdjustWorkflow : public GenotypeData {
-public:
+  public:
     struct Options {
-        std::string listFile;              // --gwas-adj-pc: target trait first, then PC-loading traits
-        std::string pcFile;                // --pc-loading prefix (.eigenval)
-        double frequencyThreshold = 0.2;   // legacy freq_thresh
-        int windowSize = 10000;            // --gwas-adj-pc-wind in Kb
+        std::string listFile;            // --gwas-adj-pc: target trait first, then PC-loading traits
+        std::string pcFile;              // --pc-loading prefix (.eigenval)
+        double frequencyThreshold = 0.2; // legacy freq_thresh
+        int windowSize = 10000;          // --gwas-adj-pc-wind in Kb
     };
 
-    PCAdjustWorkflow(GenotypeData &&data, Options options);
+    PCAdjustWorkflow(GenotypeData&& data, Options options);
 
     void run();
 
-private:
+  private:
     void read_pc_adjust_file();
-    void adjust_snp_effect_for_pc(eigenVector &bzy_adj, eigenVector &bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
+    void adjust_snp_effect_for_pc(eigenVector& bzy_adj, eigenVector& bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
 
     Options _options;
     std::vector<std::vector<bool>> _snp_val_flag;

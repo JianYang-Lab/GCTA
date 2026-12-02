@@ -9,7 +9,7 @@
 // over the genotype data base slice so the recoding, standardization and the
 // builder operate on the same legacy marker and sample state.
 class GRMConstructionWorkflow : public GenotypeData {
-public:
+  public:
     struct Options {
         bool dominance = false;
         bool xchr = false;
@@ -21,11 +21,11 @@ public:
         std::string subpopulationFile;
     };
 
-    GRMConstructionWorkflow(GenotypeData &&data, Options options);
+    GRMConstructionWorkflow(GenotypeData&& data, Options options);
 
     void run();
 
-private:
+  private:
     Options _options;
 };
 

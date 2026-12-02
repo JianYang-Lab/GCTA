@@ -16,14 +16,14 @@
 #ifndef CONSTANTS_H
 #define CONSTANTS_H
 
-namespace Constants{
-    const int NUM_FAM_COL = 6;
-    const int NUM_BIM_COL = 6;
+namespace Constants {
+const int NUM_FAM_COL = 6;
+const int NUM_BIM_COL = 6;
 
-    const int NUM_MARKER_READ = 120;
+const int NUM_MARKER_READ = 120;
 
-    const double SMALL_EPSILON = 0.00000000000005684341886080801486968994140625; //2^(-44)
-    
-}
+const double SMALL_EPSILON = 0.00000000000005684341886080801486968994140625; // 2^(-44)
+
+} // namespace Constants
 
 #endif

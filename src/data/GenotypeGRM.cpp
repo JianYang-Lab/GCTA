@@ -15,8 +15,7 @@ void GenotypeData::enable_grm_bin_flag() {
     _grm_bin_flag = true;
 }
 
-int GenotypeData::read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only)
-{
+int GenotypeData::read_grm_id(string grm_file, vector<string>& grm_id, bool out_id_log, bool read_id_only) {
     // read GRM IDs
     string grm_id_file = grm_file + ".grm.id";
     if (out_id_log) LOGGER << "Reading IDs of the GRM from [" + grm_id_file + "]." << endl;
@@ -51,8 +50,7 @@ int GenotypeData::read_grm_id(string grm_file, vector<string> &grm_id, bool out_
     return (n);
 }
 
-void GenotypeData::read_grm(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only, bool dont_read_N)
-{
+void GenotypeData::read_grm(string grm_file, vector<string>& grm_id, bool out_id_log, bool read_id_only, bool dont_read_N) {
     const int n = read_grm_id(grm_file, grm_id, out_id_log, read_id_only);
     if (read_id_only) return;
     DenseGRM::MatrixData data = DenseGRM::read(grm_file, n, _grm_bin_flag, dont_read_N, _within_family);
@@ -60,6 +58,6 @@ void GenotypeData::read_grm(string grm_file, vector<string> &grm_id, bool out_id
     if (!dont_read_N) _grm_N = data.counts;
 }
 
-void GenotypeData::read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log) {
+void GenotypeData::read_grm_filenames(string merge_grm_file, vector<string>& grm_files, bool out_log) {
     grm_files = GRMMerge::readFileList(merge_grm_file, out_log);
 }

@@ -13,7 +13,7 @@ static_assert(std::numeric_limits<double>::is_iec559, "Not a supported compiler"
 
 // two step to inverse the matrix
 
-enum INVmethod{
+enum INVmethod {
     INV_LLT = 1,
     INV_LU = 2,
     INV_QR = 3,
@@ -22,9 +22,9 @@ enum INVmethod{
     INV_ERR = 100
 };
 
-template<typename MatrixType>
-bool _LLT(MatrixType &A, double &logdet){
-    auto * vi = A.data();
+template <typename MatrixType>
+bool _LLT(MatrixType& A, double& logdet) {
+    auto* vi = A.data();
     Eigen::Matrix<typename MatrixType::Scalar, Eigen::Dynamic, 1> diag = A.diagonal();
 
     int info, cols = (int)A.cols();
@@ -34,15 +34,15 @@ bool _LLT(MatrixType &A, double &logdet){
     dpotrf(&uplo, &cols, vi, &cols, &info);
 #else
     dpotrf_(&uplo, &cols, vi, &cols, &info);
-#endif    
-    if(info == 0){
+#endif
+    if (info == 0) {
         logdet = A.diagonal().array().square().log().sum();
-#if GCTA_CPU_x86        
+#if GCTA_CPU_x86
         dpotri(&uplo, &cols, vi, &cols, &info);
 #else
         dpotri_(&uplo, &cols, vi, &cols, &info);
 #endif
-        if(info == 0){
+        if (info == 0) {
             A.template triangularView<Eigen::Upper>() = A.transpose();
             return true;
         }
@@ -53,77 +53,71 @@ bool _LLT(MatrixType &A, double &logdet){
     return false;
 }
 
-
-template<typename MatrixType>
-bool SquareMatrixInverse(MatrixType &A, double &logdet, int &rank, INVmethod &method){
+template <typename MatrixType>
+bool SquareMatrixInverse(MatrixType& A, double& logdet, int& rank, INVmethod& method) {
     int n = A.rows();
     bool ret = false;
-    switch(method){
-        case INV_LLT:
-            {
-                if(_LLT(A, logdet)){
-                    method = INV_LLT;
-                    ret = true;
+    switch (method) {
+    case INV_LLT: {
+        if (_LLT(A, logdet)) {
+            method = INV_LLT;
+            ret = true;
+            break;
+        }
+    }
+    case INV_LU: {
+        Eigen::PartialPivLU<MatrixType> lu(A);
+        double det = lu.determinant();
+        if (det >= 1e-10 || det <= -1e-10) {
+            logdet = lu.matrixLU().diagonal().array().abs().log().sum();
+            A = lu.inverse();
+            method = INV_LU;
+            ret = true;
+            break;
+        }
+    }
+    case INV_QR: {
+        Eigen::HouseholderQR<MatrixType> qr(A);
+        double det = qr.absDeterminant();
+        if (det > 1e-16) {
+            logdet = qr.logAbsDeterminant();
+            A = qr.solve(MatrixType::Identity(n, n));
+            method = INV_QR;
+            ret = true;
+            break;
+        }
+    }
+    case INV_FQR:
+        // not necessary
+        {
+            Eigen::ColPivHouseholderQR<MatrixType> qr(A);
+            if (qr.isInvertible()) {
+                logdet = qr.logAbsDeterminant();
+                A = qr.inverse();
+                method = INV_QR;
+                ret = true;
+                break;
+            } else {
+                rank = qr.rank();
+                // it will be extreme slow or not accurate
+                if (n > 50000 || 1.0 * rank / n < 0.99) {
+                    ret = false;
                     break;
                 }
             }
-        case INV_LU:
-            {
-                Eigen::PartialPivLU<MatrixType> lu(A);
-                double det = lu.determinant();
-                if(det >= 1e-10 || det <= -1e-10){
-                    logdet = lu.matrixLU().diagonal().array().abs().log().sum();
-                    A = lu.inverse();
-                    method = INV_LU;
-                    ret = true;
-                    break;
-                }
-            }
-        case INV_QR:
-            {
-                Eigen::HouseholderQR<MatrixType> qr(A);
-                double det = qr.absDeterminant();
-                if(det > 1e-16){
-                    logdet = qr.logAbsDeterminant();
-                    A = qr.solve(MatrixType::Identity(n, n));
-                    method = INV_QR;
-                    ret = true;
-                    break;
-                }
-            }
-        case INV_FQR:
-            // not necessary 
-            {
-                Eigen::ColPivHouseholderQR<MatrixType> qr(A);
-                if(qr.isInvertible()){
-                    logdet = qr.logAbsDeterminant();
-                    A = qr.inverse();
-                    method = INV_QR;
-                    ret = true;
-                    break;
-                }else{
-                    rank = qr.rank();
-                    // it will be extreme slow or not accurate
-                    if(n > 50000 || 1.0 * rank / n < 0.99){
-                        ret = false;
-                        break;
-                    }
-                }
-            }
-        case INV_SVD:
-            ;
-        default:
-            rank = 0;
-            ret = false;
-            method = INV_ERR;
+        }
+    case INV_SVD:;
+    default:
+        rank = 0;
+        ret = false;
+        method = INV_ERR;
     }
     return ret;
 }
 
-template <typename T> 
+template <typename T>
 int sgn(T val) {
     return (T(0) < val) - (val < T(0));
 }
 
-#endif //header
-
+#endif // header

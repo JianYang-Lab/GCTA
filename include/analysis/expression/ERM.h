@@ -10,15 +10,15 @@
 #include <vector>
 
 class ERM {
-public:
-    ERM(const ExpressionData &data, int algorithm);
+  public:
+    ERM(const ExpressionData& data, int algorithm);
 
-    static int registerOption(std::map<std::string, std::vector<std::string>> &options_in);
+    static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();
-    void write(const std::string &prefix, bool binary) const;
+    void write(const std::string& prefix, bool binary) const;
 
-private:
-    const ExpressionData &data;
+  private:
+    const ExpressionData& data;
     int algorithm;
     Eigen::MatrixXd transformed;
     Eigen::MatrixXd matrix;

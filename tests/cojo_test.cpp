@@ -14,8 +14,8 @@
 
 namespace {
 
-bool check(bool condition, const char *message) {
-    if(condition) return true;
+bool check(bool condition, const char* message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
@@ -24,27 +24,27 @@ bool close(double actual, double expected, double tolerance = 2e-5) {
     return std::abs(actual - expected) < tolerance * std::max(1.0, std::abs(expected));
 }
 
-std::string givenOutput(const std::vector<COJO::GivenRecord> &records) {
+std::string givenOutput(const std::vector<COJO::GivenRecord>& records) {
     std::ostringstream out;
     COJO::writeGiven(out, records);
     return out.str();
 }
 
-std::string conditionalOutput(const std::vector<COJO::ConditionalRecord> &records,
+std::string conditionalOutput(const std::vector<COJO::ConditionalRecord>& records,
                               bool gcAdjusted, double pThreshold) {
     std::ostringstream out;
     COJO::writeConditional(out, records, gcAdjusted, pThreshold);
     return out.str();
 }
 
-std::string jointOutput(const std::vector<COJO::JointRecord> &records, bool gcAdjusted) {
+std::string jointOutput(const std::vector<COJO::JointRecord>& records, bool gcAdjusted) {
     std::ostringstream out;
     COJO::writeJoint(out, records, gcAdjusted);
     return out.str();
 }
 
-template<typename Scalar>
-std::string ldOutput(const std::vector<std::string> &names, const COJO::Matrix<Scalar> &correlation) {
+template <typename Scalar>
+std::string ldOutput(const std::vector<std::string>& names, const COJO::Matrix<Scalar>& correlation) {
     std::ostringstream out;
     COJO::writeLd(out, names, correlation);
     return out.str();
@@ -58,7 +58,7 @@ bool testPartitionGiven() {
     COJO::partitionGiven(requested, names, include, given, remaining);
     return check(given == std::vector<int>{0, 2, 3},
                  "COJO given partition did not follow include order or handle duplicate/unmatched IDs") &&
-        check(remaining == std::vector<int>{1, 4, 5}, "COJO remaining partition order differs");
+           check(remaining == std::vector<int>{1, 4, 5}, "COJO remaining partition order differs");
 }
 
 bool testWriteGiven() {
@@ -70,7 +70,7 @@ bool testWriteGiven() {
         "1\trsA\t101\tA\t0.25\t1.5\t0.5\t0.01\n";
     return check(givenOutput({first, second}) == header + rows,
                  "COJO given output bytes or row order differ") &&
-        check(givenOutput({}) == header, "COJO given empty output differs");
+           check(givenOutput({}) == header, "COJO given empty output differs");
 }
 
 bool testWriteConditional() {
@@ -79,14 +79,26 @@ bool testWriteConditional() {
     const std::string gcHeader =
         "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp_GC\tn\tfreq_geno\tbC\tbC_se\tpC_GC\n";
     const COJO::ConditionalRecord record{
-        1, "rs1", 101, "A", 0.25, 1.5, 0.5, 0.01, 1000, 0.2, 1.25, 0.125, 0.005,
+        1,
+        "rs1",
+        101,
+        "A",
+        0.25,
+        1.5,
+        0.5,
+        0.01,
+        1000,
+        0.2,
+        1.25,
+        0.125,
+        0.005,
     };
     const std::string row =
         "1\trs1\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t1.25\t0.125\t0.005\n";
-    if(!check(conditionalOutput({record}, false, -1.0) == header + row,
-              "COJO conditional non-GC output differs") ||
-       !check(conditionalOutput({record}, true, -1.0) == gcHeader + row,
-              "COJO conditional GC output differs")) return false;
+    if (!check(conditionalOutput({record}, false, -1.0) == header + row,
+               "COJO conditional non-GC output differs") ||
+        !check(conditionalOutput({record}, true, -1.0) == gcHeader + row,
+               "COJO conditional GC output differs")) return false;
 
     COJO::ConditionalRecord boundary = record;
     boundary.snp = "boundary";
@@ -100,9 +112,9 @@ bool testWriteConditional() {
         "1\tboundary\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t2.5\t0.25\t1.5\n";
     const std::string sentinelPrefix =
         "1\tsentinel\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t";
-    if(!check(conditionalOutput({boundary, sentinel}, false, -1.0) ==
-                  header + boundaryRow + sentinelPrefix + "NA\tNA\tNA\n",
-              "COJO conditional default sentinel or 1.5 boundary differs")) return false;
+    if (!check(conditionalOutput({boundary, sentinel}, false, -1.0) ==
+                   header + boundaryRow + sentinelPrefix + "NA\tNA\tNA\n",
+               "COJO conditional default sentinel or 1.5 boundary differs")) return false;
 
     COJO::ConditionalRecord zero = record;
     zero.snp = "zero";
@@ -114,15 +126,15 @@ bool testWriteConditional() {
     equal.pC = 0.05;
     const std::string zeroRow =
         "1\tzero\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t3.5\t0.35\t0\n";
-    if(!check(conditionalOutput({zero, equal}, false, 0.05) == header + zeroRow,
-              "COJO conditional restricted zero or equality behavior differs") ||
-       !check(conditionalOutput({zero, equal}, false, 0.0) == header,
-              "COJO conditional zero threshold did not write only the header") ||
-       !check(conditionalOutput({sentinel}, false, 2.5) ==
-                  header + sentinelPrefix + "1.25\t0.125\t2\n",
-              "COJO conditional restricted sentinel was not numeric") ||
-       !check(conditionalOutput({}, true, -1.0) == gcHeader,
-              "COJO conditional empty input differs")) return false;
+    if (!check(conditionalOutput({zero, equal}, false, 0.05) == header + zeroRow,
+               "COJO conditional restricted zero or equality behavior differs") ||
+        !check(conditionalOutput({zero, equal}, false, 0.0) == header,
+               "COJO conditional zero threshold did not write only the header") ||
+        !check(conditionalOutput({sentinel}, false, 2.5) ==
+                   header + sentinelPrefix + "1.25\t0.125\t2\n",
+               "COJO conditional restricted sentinel was not numeric") ||
+        !check(conditionalOutput({}, true, -1.0) == gcHeader,
+               "COJO conditional empty input differs")) return false;
     return true;
 }
 
@@ -132,22 +144,48 @@ bool testWriteJoint() {
     const std::string gcHeader =
         "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp_GC\tn\tfreq_geno\tbJ\tbJ_se\tpJ_GC\tLD_r\n";
     const COJO::JointRecord first{
-        2, "rsB", 202, "G", 0.4, 2.5, 0.25, 0.02, 2000, 0.3, 1.75, 0.125, 0.005, 0.75,
+        2,
+        "rsB",
+        202,
+        "G",
+        0.4,
+        2.5,
+        0.25,
+        0.02,
+        2000,
+        0.3,
+        1.75,
+        0.125,
+        0.005,
+        0.75,
     };
     const COJO::JointRecord second{
-        1, "rsA", 101, "A", 0.25, 1.5, 0.5, 0.01, 1000, 0.2, 1.25, 0.0625, 0.0025, 0.875,
+        1,
+        "rsA",
+        101,
+        "A",
+        0.25,
+        1.5,
+        0.5,
+        0.01,
+        1000,
+        0.2,
+        1.25,
+        0.0625,
+        0.0025,
+        0.875,
     };
     const std::string rows =
         "2\trsB\t202\tG\t0.4\t2.5\t0.25\t0.02\t2000\t0.3\t1.75\t0.125\t0.005\t0.75\n"
         "1\trsA\t101\tA\t0.25\t1.5\t0.5\t0.01\t1000\t0.2\t1.25\t0.0625\t0.0025\t0\n";
     return check(jointOutput({first, second}, false) == header + rows,
                  "COJO joint non-GC output differs") &&
-        check(jointOutput({first, second}, true) == gcHeader + rows,
-              "COJO joint GC output differs") &&
-        check(jointOutput({}, false) == header, "COJO joint empty output differs");
+           check(jointOutput({first, second}, true) == gcHeader + rows,
+                 "COJO joint GC output differs") &&
+           check(jointOutput({}, false) == header, "COJO joint empty output differs");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testSummaryMoments() {
     COJO::Vector<Scalar> frequency(4), beta(4), betaSe(4), originalN(4), genotypeVariance(4);
     frequency << 0.2, 0.35, 0.5, 0.75;
@@ -163,37 +201,38 @@ bool testSummaryMoments() {
 
     COJO::summaryMoments(frequency, beta, betaSe, originalN, genotypeVariance,
                          phenotypicVariance, true, MSX, Nd);
-    if(!check(MSX.size() == 4 && Nd.size() == 4, "COJO actual summary moment sizes differ")) {
+    if (!check(MSX.size() == 4 && Nd.size() == 4, "COJO actual summary moment sizes differ")) {
         return false;
     }
-    for(int i = 0; i < 4; i++) {
-        if(!check(MSX[i] == genotypeVariance[i], "COJO actual MSX is not an exact copy") ||
-           !check(Nd[i] == originalN[i], "COJO actual Nd is not an exact copy")) return false;
+    for (int i = 0; i < 4; i++) {
+        if (!check(MSX[i] == genotypeVariance[i], "COJO actual MSX is not an exact copy") ||
+            !check(Nd[i] == originalN[i], "COJO actual Nd is not an exact copy")) return false;
     }
 
     MSX = COJO::Vector<Scalar>::Constant(7, Scalar(-3.0));
     Nd = COJO::Vector<Scalar>::Constant(7, Scalar(-4.0));
     COJO::summaryMoments(frequency, beta, betaSe, originalN, genotypeVariance,
                          phenotypicVariance, false, MSX, Nd);
-    if(!check(MSX.size() == 4 && Nd.size() == 4, "COJO nonactual summary moment sizes differ")) {
+    if (!check(MSX.size() == 4 && Nd.size() == 4, "COJO nonactual summary moment sizes differ")) {
         return false;
     }
-    for(int i = 0; i < 4; i++) {
+    for (int i = 0; i < 4; i++) {
         const Scalar expectedMSX = Scalar(2.0) * frequency[i] * (Scalar(1.0) - frequency[i]);
         const Scalar expectedNd = (phenotypicVariance - expectedMSX * beta[i] * beta[i]) /
-            (expectedMSX * betaSe[i] * betaSe[i]) + 1;
-        if(!check(MSX[i] == expectedMSX, "COJO nonactual MSX differs from its direct oracle") ||
-           !check(Nd[i] == expectedNd, "COJO nonactual Nd differs from its direct oracle")) return false;
+                                      (expectedMSX * betaSe[i] * betaSe[i]) +
+                                  1;
+        if (!check(MSX[i] == expectedMSX, "COJO nonactual MSX differs from its direct oracle") ||
+            !check(Nd[i] == expectedNd, "COJO nonactual Nd differs from its direct oracle")) return false;
     }
     return check((frequency.array() == frequencyCopy.array()).all() &&
-                 (beta.array() == betaCopy.array()).all() &&
-                 (betaSe.array() == betaSeCopy.array()).all() &&
-                 (originalN.array() == originalNCopy.array()).all() &&
-                 (genotypeVariance.array() == genotypeVarianceCopy.array()).all(),
+                     (beta.array() == betaCopy.array()).all() &&
+                     (betaSe.array() == betaSeCopy.array()).all() &&
+                     (originalN.array() == originalNCopy.array()).all() &&
+                     (genotypeVariance.array() == genotypeVarianceCopy.array()).all(),
                  "COJO summary moments modified an input");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testWriteLd() {
     COJO::Matrix<Scalar> correlation(2, 2);
     correlation << Scalar(1.0), Scalar(0.25), Scalar(0.5), Scalar(1.0);
@@ -206,38 +245,38 @@ bool testWriteLd() {
     const COJO::Matrix<Scalar> empty(0, 0);
     return check(ldOutput({"rsB", "rsA"}, correlation) == expected,
                  "COJO LD matrix output differs") &&
-        check(ldOutput({"only"}, single) == "SNP\tonly\t\nonly\t0.125\t\n",
-              "COJO one-SNP LD output differs") &&
-        check(ldOutput({}, empty) == "SNP\t\n", "COJO empty LD output differs");
+           check(ldOutput({"only"}, single) == "SNP\tonly\t\nonly\t0.125\t\n",
+                 "COJO one-SNP LD output differs") &&
+           check(ldOutput({}, empty) == "SNP\t\n", "COJO empty LD output differs");
 }
 
-template<typename Scalar>
-bool matches(const COJO::Sparse<Scalar> &matrix, const COJO::Matrix<Scalar> &expected, bool lower) {
-    if(matrix.rows() != expected.rows() || matrix.cols() != expected.cols()) return false;
-    for(int j = 0; j < static_cast<int>(expected.cols()); j++) {
-        for(int i = 0; i < static_cast<int>(expected.rows()); i++) {
-            if(lower && i < j) continue;
-            if(!close(matrix.coeff(i, j), expected(i, j))) return false;
+template <typename Scalar>
+bool matches(const COJO::Sparse<Scalar>& matrix, const COJO::Matrix<Scalar>& expected, bool lower) {
+    if (matrix.rows() != expected.rows() || matrix.cols() != expected.cols()) return false;
+    for (int j = 0; j < static_cast<int>(expected.cols()); j++) {
+        for (int i = 0; i < static_cast<int>(expected.rows()); i++) {
+            if (lower && i < j) continue;
+            if (!close(matrix.coeff(i, j), expected(i, j))) return false;
         }
     }
     return true;
 }
 
-template<typename Scalar>
-bool sameSparse(const COJO::Sparse<Scalar> &actual, const COJO::Sparse<Scalar> &expected) {
-    if(actual.rows() != expected.rows() || actual.cols() != expected.cols() ||
-       actual.nonZeros() != expected.nonZeros()) return false;
-    for(int j = 0; j <= static_cast<int>(expected.cols()); j++) {
-        if(actual.outerIndexPtr()[j] != expected.outerIndexPtr()[j]) return false;
+template <typename Scalar>
+bool sameSparse(const COJO::Sparse<Scalar>& actual, const COJO::Sparse<Scalar>& expected) {
+    if (actual.rows() != expected.rows() || actual.cols() != expected.cols() ||
+        actual.nonZeros() != expected.nonZeros()) return false;
+    for (int j = 0; j <= static_cast<int>(expected.cols()); j++) {
+        if (actual.outerIndexPtr()[j] != expected.outerIndexPtr()[j]) return false;
     }
-    for(int k = 0; k < static_cast<int>(expected.nonZeros()); k++) {
-        if(actual.innerIndexPtr()[k] != expected.innerIndexPtr()[k] ||
-           actual.valuePtr()[k] != expected.valuePtr()[k]) return false;
+    for (int k = 0; k < static_cast<int>(expected.nonZeros()); k++) {
+        if (actual.innerIndexPtr()[k] != expected.innerIndexPtr()[k] ||
+            actual.valuePtr()[k] != expected.valuePtr()[k]) return false;
     }
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 struct SparseFixture {
     COJO::Vector<Scalar> Nd, MSX, MSX_B;
     std::vector<int> include, chromosomes, positions;
@@ -245,16 +284,15 @@ struct SparseFixture {
     std::vector<int> reads;
     COJO::GenotypeReader<Scalar> reader;
 
-    SparseFixture() :
-        Nd(8), MSX(8), MSX_B(8),
-        include{2, 4, 6, 1, 3, 5, 0, 7},
-        chromosomes{3, 2, 1, 1, 1, 1, 1, 1},
-        positions{500, 1200, 1000, 2500, 1500, 3000, 2000, 5000},
-        genotypes(8, COJO::Vector<Scalar>(4)),
-        reader([this](int index) {
-            reads.push_back(index);
-            return genotypes[index];
-        }) {
+    SparseFixture() : Nd(8), MSX(8), MSX_B(8),
+                      include{2, 4, 6, 1, 3, 5, 0, 7},
+                      chromosomes{3, 2, 1, 1, 1, 1, 1, 1},
+                      positions{500, 1200, 1000, 2500, 1500, 3000, 2000, 5000},
+                      genotypes(8, COJO::Vector<Scalar>(4)),
+                      reader([this](int index) {
+                          reads.push_back(index);
+                          return genotypes[index];
+                      }) {
         Nd << 100.0, 200.0, 150.0, 300.0, 50.0, 250.0, 400.0, 120.0;
         MSX << 2.0, 0.5, 3.0, 1.5, 1.0, 2.5, 0.75, 4.0;
         MSX_B << 1.0, 2.0, 1.5, 1.0, 2.0, 1.0, 3.0, 2.5;
@@ -269,19 +307,28 @@ struct SparseFixture {
     }
 };
 
-template<typename Scalar>
+template <typename Scalar>
 bool testInitializeB() {
     SparseFixture<Scalar> fixture;
     COJO::Sparse<Scalar> B, B_N, B_i, B_N_i;
     COJO::Vector<Scalar> D_N;
     const COJO::SparseInput<Scalar> input{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, false, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        false,
+        0.9,
+        fixture.reader,
     };
-    if(!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, B, B_N, B_i, B_N_i, D_N),
-              "COJO B initialization failed")) return false;
-    if(!check(fixture.reads == std::vector<int>{0, 1, 1, 2, 2, 4, 3, 4},
-              "COJO B reader calls differ")) return false;
+    if (!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, B, B_N, B_i, B_N_i, D_N),
+               "COJO B initialization failed")) return false;
+    if (!check(fixture.reads == std::vector<int>{0, 1, 1, 2, 2, 4, 3, 4},
+               "COJO B reader calls differ")) return false;
 
     COJO::Matrix<Scalar> expectedB = COJO::Matrix<Scalar>::Zero(5, 5);
     expectedB(0, 0) = 1.0;
@@ -305,23 +352,32 @@ bool testInitializeB() {
 
     const COJO::Matrix<Scalar> expectedB_i = expectedB.inverse();
     const COJO::Matrix<Scalar> expectedB_N_i = expectedB_N.inverse();
-    if(!check(matches(B, expectedB, true), "COJO B matrix differs") ||
-       !check(matches(B_N, expectedB_N, true), "COJO B_N matrix differs") ||
-       !check(matches(B_i, expectedB_i, false), "COJO B inverse differs") ||
-       !check(matches(B_N_i, expectedB_N_i, false), "COJO B_N inverse differs")) return false;
-    for(int i = 0; i < 5; i++) {
-        if(!check(close(D_N[i], expectedB_N(i, i)), "COJO D_N differs")) return false;
+    if (!check(matches(B, expectedB, true), "COJO B matrix differs") ||
+        !check(matches(B_N, expectedB_N, true), "COJO B_N matrix differs") ||
+        !check(matches(B_i, expectedB_i, false), "COJO B inverse differs") ||
+        !check(matches(B_N_i, expectedB_N_i, false), "COJO B_N inverse differs")) return false;
+    for (int i = 0; i < 5; i++) {
+        if (!check(close(D_N[i], expectedB_N(i, i)), "COJO D_N differs")) return false;
     }
 
     fixture.reads.clear();
     const COJO::SparseInput<Scalar> actualInput{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        0.9,
+        fixture.reader,
     };
-    if(!check(COJO::initializeB(actualInput, {0, 1, 2, 3}, B, B_N, B_i, B_N_i, D_N),
-              "COJO actual B initialization failed")) return false;
-    if(!check(fixture.reads == std::vector<int>{0, 1, 2, 3, 1, 2, 3, 2, 3, 3},
-              "COJO actual B reader calls differ")) return false;
+    if (!check(COJO::initializeB(actualInput, {0, 1, 2, 3}, B, B_N, B_i, B_N_i, D_N),
+               "COJO actual B initialization failed")) return false;
+    if (!check(fixture.reads == std::vector<int>{0, 1, 2, 3, 1, 2, 3, 2, 3, 3},
+               "COJO actual B reader calls differ")) return false;
 
     COJO::Matrix<Scalar> actualB = COJO::Matrix<Scalar>::Zero(4, 4);
     actualB(0, 0) = 1.0;
@@ -343,12 +399,12 @@ bool testInitializeB() {
 
     const COJO::Matrix<Scalar> actualB_i = actualB.inverse();
     const COJO::Matrix<Scalar> actualB_N_i = actualB_N.inverse();
-    if(!check(matches(B, actualB, true), "COJO actual B matrix differs") ||
-       !check(matches(B_N, actualB_N, true), "COJO actual B_N matrix differs") ||
-       !check(matches(B_i, actualB_i, false), "COJO actual B inverse differs") ||
-       !check(matches(B_N_i, actualB_N_i, false), "COJO actual B_N inverse differs")) return false;
-    for(int i = 0; i < 4; i++) {
-        if(!check(close(D_N[i], actualB_N(i, i)), "COJO actual D_N differs")) return false;
+    if (!check(matches(B, actualB, true), "COJO actual B matrix differs") ||
+        !check(matches(B_N, actualB_N, true), "COJO actual B_N matrix differs") ||
+        !check(matches(B_i, actualB_i, false), "COJO actual B inverse differs") ||
+        !check(matches(B_N_i, actualB_N_i, false), "COJO actual B_N inverse differs")) return false;
+    for (int i = 0; i < 4; i++) {
+        if (!check(close(D_N[i], actualB_N(i, i)), "COJO actual D_N differs")) return false;
     }
 
     COJO::Vector<Scalar> degenerateMSX_B = fixture.MSX_B;
@@ -360,37 +416,55 @@ bool testInitializeB() {
         return degenerateGenotypes[index];
     };
     const COJO::SparseInput<Scalar> degenerateInput{
-        fixture.Nd, fixture.MSX, degenerateMSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, false, 0.9, degenerateReader,
+        fixture.Nd,
+        fixture.MSX,
+        degenerateMSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        false,
+        0.9,
+        degenerateReader,
     };
-    if(!check(!COJO::initializeB(degenerateInput, {0, 1}, B, B_N, B_i, B_N_i, D_N),
-              "COJO duplicate B was accepted")) return false;
+    if (!check(!COJO::initializeB(degenerateInput, {0, 1}, B, B_N, B_i, B_N_i, D_N),
+               "COJO duplicate B was accepted")) return false;
     degenerateGenotypes[1] << 1.0, -1.0, 1.0, -0.9;
-    if(!check(!COJO::initializeB(degenerateInput, {0, 1}, B, B_N, B_i, B_N_i, D_N),
-              "COJO collinear B was accepted")) return false;
+    if (!check(!COJO::initializeB(degenerateInput, {0, 1}, B, B_N, B_i, B_N_i, D_N),
+               "COJO collinear B was accepted")) return false;
 
     fixture.reads.clear();
-    if(!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, B, B_N, B_i, B_N_i, D_N),
-              "COJO B reinitialization failed")) return false;
+    if (!check(COJO::initializeB(input, {0, 1, 2, 3, 4}, B, B_N, B_i, B_N_i, D_N),
+               "COJO B reinitialization failed")) return false;
     return check(fixture.reads == std::vector<int>{0, 1, 1, 2, 2, 4, 3, 4},
                  "COJO B repeated reader calls differ") &&
-        check(matches(B, expectedB, true), "COJO repeated B matrix differs") &&
-        check(matches(B_N, expectedB_N, true), "COJO repeated B_N matrix differs") &&
-        check(matches(B_i, expectedB_i, false), "COJO repeated B inverse differs") &&
-        check(matches(B_N_i, expectedB_N_i, false), "COJO repeated B_N inverse differs");
+           check(matches(B, expectedB, true), "COJO repeated B matrix differs") &&
+           check(matches(B_N, expectedB_N, true), "COJO repeated B_N matrix differs") &&
+           check(matches(B_i, expectedB_i, false), "COJO repeated B inverse differs") &&
+           check(matches(B_N_i, expectedB_N_i, false), "COJO repeated B_N inverse differs");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testInitializeZ() {
     SparseFixture<Scalar> fixture;
     COJO::Sparse<Scalar> Z, Z_N;
     const COJO::SparseInput<Scalar> input{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, false, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        false,
+        0.9,
+        fixture.reader,
     };
     COJO::initializeZ(input, {0, 1, 2, 3}, Z, Z_N);
-    if(!check(fixture.reads == std::vector<int>{0, 1, 1, 0, 2, 2, 1, 3, 4, 2, 5, 6, 7},
-              "COJO Z reader calls differ")) return false;
+    if (!check(fixture.reads == std::vector<int>{0, 1, 1, 0, 2, 2, 1, 3, 4, 2, 5, 6, 7},
+               "COJO Z reader calls differ")) return false;
 
     COJO::Matrix<Scalar> expectedZ = COJO::Matrix<Scalar>::Zero(4, 8);
     expectedZ(1, 0) = 0.5;
@@ -406,24 +480,33 @@ bool testInitializeZ() {
     expectedZ_N(1, 2) = -75.0 * std::sqrt(0.5);
     expectedZ_N(2, 4) = -25.0;
 
-    if(!check(matches(Z, expectedZ, false), "COJO Z matrix differs") ||
-       !check(matches(Z_N, expectedZ_N, false), "COJO Z_N matrix differs")) return false;
+    if (!check(matches(Z, expectedZ, false), "COJO Z matrix differs") ||
+        !check(matches(Z_N, expectedZ_N, false), "COJO Z_N matrix differs")) return false;
 
     fixture.reads.clear();
     const COJO::SparseInput<Scalar> actualInput{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        0.9,
+        fixture.reader,
     };
     COJO::initializeZ(actualInput, {0, 1, 2, 3}, Z, Z_N);
     std::vector<int> expectedReads;
-    for(int j = 0; j < 8; j++) {
+    for (int j = 0; j < 8; j++) {
         expectedReads.push_back(j);
         expectedReads.push_back(0);
         expectedReads.push_back(1);
         expectedReads.push_back(2);
         expectedReads.push_back(3);
     }
-    if(!check(fixture.reads == expectedReads, "COJO actual Z reader calls differ")) return false;
+    if (!check(fixture.reads == expectedReads, "COJO actual Z reader calls differ")) return false;
 
     COJO::Matrix<Scalar> actualZ = COJO::Matrix<Scalar>::Zero(4, 8);
     actualZ(0, 0) = 1.0;
@@ -448,40 +531,56 @@ bool testInitializeZ() {
     actualZ(3, 7) = 0.5;
 
     COJO::Matrix<Scalar> actualZ_N = actualZ;
-    for(int i = 0; i < 4; i++) {
-        for(int j = 0; j < 8; j++) {
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 8; j++) {
             actualZ_N(i, j) = actualZ(i, j) * std::min(fixture.Nd[i], fixture.Nd[j]) *
-                std::sqrt(fixture.MSX[i] * fixture.MSX[j] / (fixture.MSX_B[i] * fixture.MSX_B[j]));
+                              std::sqrt(fixture.MSX[i] * fixture.MSX[j] / (fixture.MSX_B[i] * fixture.MSX_B[j]));
         }
     }
     return check(matches(Z, actualZ, false), "COJO actual Z matrix differs") &&
-        check(matches(Z_N, actualZ_N, false), "COJO actual Z_N matrix differs");
+           check(matches(Z_N, actualZ_N, false), "COJO actual Z_N matrix differs");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testInsertBAndZ() {
     SparseFixture<Scalar> fixture;
     const COJO::SparseInput<Scalar> input{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        0.9,
+        fixture.reader,
     };
     COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
     COJO::Vector<Scalar> D_N;
-    if(!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
-              "COJO insertion base B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+               "COJO insertion base B initialization failed")) return false;
     COJO::initializeZ(input, {0, 2}, Z, Z_N);
     int collinearRemovals = 0;
     COJO::SparseInsertionState<Scalar> state{
-        B, B_N, B_i, B_N_i, D_N, Z, Z_N, collinearRemovals,
+        B,
+        B_N,
+        B_i,
+        B_N_i,
+        D_N,
+        Z,
+        Z_N,
+        collinearRemovals,
     };
-    if(!check(COJO::insertBAndZ(input, {0, 2}, 1, state),
-              "COJO B and Z insertion failed")) return false;
+    if (!check(COJO::insertBAndZ(input, {0, 2}, 1, state),
+               "COJO B and Z insertion failed")) return false;
 
     COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i, expectedZ, expectedZ_N;
     COJO::Vector<Scalar> expectedD_N;
-    if(!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedB_N, expectedB_i,
-                                expectedB_N_i, expectedD_N),
-              "COJO full B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedB_N, expectedB_i,
+                                 expectedB_N_i, expectedD_N),
+               "COJO full B initialization failed")) return false;
     COJO::initializeZ(input, {0, 1, 2}, expectedZ, expectedZ_N);
     const COJO::Matrix<Scalar> expectedB_dense(expectedB);
     const COJO::Matrix<Scalar> expectedB_N_dense(expectedB_N);
@@ -489,252 +588,320 @@ bool testInsertBAndZ() {
     const COJO::Matrix<Scalar> expectedB_N_i_dense(expectedB_N_i);
     const COJO::Matrix<Scalar> expectedZ_dense(expectedZ);
     const COJO::Matrix<Scalar> expectedZ_N_dense(expectedZ_N);
-    if(!check(collinearRemovals == 0, "COJO insertion counted a collinearity removal") ||
-       !check(matches(B, expectedB_dense, true), "COJO inserted B matrix differs") ||
-       !check(matches(B_N, expectedB_N_dense, true), "COJO inserted B_N matrix differs") ||
-       !check(matches(B_i, expectedB_i_dense, false), "COJO inserted B inverse differs") ||
-       !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO inserted B_N inverse differs")) return false;
-    if(!check(D_N.size() == expectedD_N.size(), "COJO inserted D_N size differs")) return false;
-    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
-        if(!check(close(D_N[i], expectedD_N[i]), "COJO inserted D_N differs")) return false;
+    if (!check(collinearRemovals == 0, "COJO insertion counted a collinearity removal") ||
+        !check(matches(B, expectedB_dense, true), "COJO inserted B matrix differs") ||
+        !check(matches(B_N, expectedB_N_dense, true), "COJO inserted B_N matrix differs") ||
+        !check(matches(B_i, expectedB_i_dense, false), "COJO inserted B inverse differs") ||
+        !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO inserted B_N inverse differs")) return false;
+    if (!check(D_N.size() == expectedD_N.size(), "COJO inserted D_N size differs")) return false;
+    for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if (!check(close(D_N[i], expectedD_N[i]), "COJO inserted D_N differs")) return false;
     }
     return check(matches(Z, expectedZ_dense, false), "COJO inserted Z matrix differs") &&
-        check(matches(Z_N, expectedZ_N_dense, false), "COJO inserted Z_N matrix differs");
+           check(matches(Z_N, expectedZ_N_dense, false), "COJO inserted Z_N matrix differs");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testInsertBAndZCollinearFailure() {
     SparseFixture<Scalar> fixture;
     const COJO::SparseInput<Scalar> input{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        0.9,
+        fixture.reader,
     };
     COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
     COJO::Vector<Scalar> D_N;
-    if(!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
-              "COJO failed insertion base B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+               "COJO failed insertion base B initialization failed")) return false;
     COJO::initializeZ(input, {0, 2}, Z, Z_N);
     const COJO::Sparse<Scalar> oldB(B), oldB_N(B_N), oldB_N_i(B_N_i), oldZ(Z), oldZ_N(Z_N);
     const COJO::Vector<Scalar> oldD_N(D_N);
     int collinearRemovals = 0;
     COJO::SparseInsertionState<Scalar> state{
-        B, B_N, B_i, B_N_i, D_N, Z, Z_N, collinearRemovals,
+        B,
+        B_N,
+        B_i,
+        B_N_i,
+        D_N,
+        Z,
+        Z_N,
+        collinearRemovals,
     };
     const COJO::SparseInput<Scalar> failingInput{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, -1.0, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        -1.0,
+        fixture.reader,
     };
-    if(!check(!COJO::insertBAndZ(failingInput, {0, 2}, 1, state),
-              "COJO collinear insertion was accepted")) return false;
+    if (!check(!COJO::insertBAndZ(failingInput, {0, 2}, 1, state),
+               "COJO collinear insertion was accepted")) return false;
 
     COJO::Sparse<Scalar> attemptB, attemptB_N, attemptB_i, attemptB_N_i;
     COJO::Vector<Scalar> attemptD_N;
-    if(!check(!COJO::initializeB(failingInput, {0, 1, 2}, attemptB, attemptB_N, attemptB_i,
-                                 attemptB_N_i, attemptD_N),
-              "COJO full collinear initialization was accepted")) return false;
+    if (!check(!COJO::initializeB(failingInput, {0, 1, 2}, attemptB, attemptB_N, attemptB_i,
+                                  attemptB_N_i, attemptD_N),
+               "COJO full collinear initialization was accepted")) return false;
     const COJO::Matrix<Scalar> attemptB_i_dense(attemptB_i);
-    if(!check(collinearRemovals == 1, "COJO failed insertion did not increment the counter") ||
-       !check(sameSparse(B, oldB), "COJO failed insertion did not restore B") ||
-       !check(sameSparse(B_N, oldB_N), "COJO failed insertion did not restore B_N") ||
-       !check(B_i.rows() == 3 && B_i.cols() == 3, "COJO failed insertion did not resize B inverse") ||
-       !check(matches(B_i, attemptB_i_dense, false), "COJO failed insertion B inverse differs") ||
-       !check(sameSparse(B_N_i, oldB_N_i), "COJO failed insertion changed B_N inverse") ||
-       !check(sameSparse(Z, oldZ), "COJO failed insertion changed Z") ||
-       !check(sameSparse(Z_N, oldZ_N), "COJO failed insertion changed Z_N")) return false;
-    if(!check(D_N.size() == oldD_N.size(), "COJO failed insertion changed D_N size")) return false;
-    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
-        if(!check(D_N[i] == oldD_N[i], "COJO failed insertion changed D_N")) return false;
+    if (!check(collinearRemovals == 1, "COJO failed insertion did not increment the counter") ||
+        !check(sameSparse(B, oldB), "COJO failed insertion did not restore B") ||
+        !check(sameSparse(B_N, oldB_N), "COJO failed insertion did not restore B_N") ||
+        !check(B_i.rows() == 3 && B_i.cols() == 3, "COJO failed insertion did not resize B inverse") ||
+        !check(matches(B_i, attemptB_i_dense, false), "COJO failed insertion B inverse differs") ||
+        !check(sameSparse(B_N_i, oldB_N_i), "COJO failed insertion changed B_N inverse") ||
+        !check(sameSparse(Z, oldZ), "COJO failed insertion changed Z") ||
+        !check(sameSparse(Z_N, oldZ_N), "COJO failed insertion changed Z_N")) return false;
+    if (!check(D_N.size() == oldD_N.size(), "COJO failed insertion changed D_N size")) return false;
+    for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if (!check(D_N[i] == oldD_N[i], "COJO failed insertion changed D_N")) return false;
     }
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testInsertBAndZEmptyZ() {
     SparseFixture<Scalar> fixture;
     const COJO::SparseInput<Scalar> input{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        0.9,
+        fixture.reader,
     };
     COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
     COJO::Vector<Scalar> D_N;
-    if(!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
-              "COJO insertion without Z base B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+               "COJO insertion without Z base B initialization failed")) return false;
     int collinearRemovals = 0;
     COJO::SparseInsertionState<Scalar> state{
-        B, B_N, B_i, B_N_i, D_N, Z, Z_N, collinearRemovals,
+        B,
+        B_N,
+        B_i,
+        B_N_i,
+        D_N,
+        Z,
+        Z_N,
+        collinearRemovals,
     };
-    if(!check(COJO::insertBAndZ(input, {0, 2}, 1, state),
-              "COJO insertion without Z failed")) return false;
-    if(!check(collinearRemovals == 0, "COJO insertion without Z counted a collinearity removal") ||
-       !check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
-              "COJO insertion without Z changed Z") ||
-       !check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
-              "COJO insertion without Z changed Z_N")) return false;
+    if (!check(COJO::insertBAndZ(input, {0, 2}, 1, state),
+               "COJO insertion without Z failed")) return false;
+    if (!check(collinearRemovals == 0, "COJO insertion without Z counted a collinearity removal") ||
+        !check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
+               "COJO insertion without Z changed Z") ||
+        !check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
+               "COJO insertion without Z changed Z_N")) return false;
 
     COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i;
     COJO::Vector<Scalar> expectedD_N;
-    if(!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedB_N, expectedB_i,
-                                expectedB_N_i, expectedD_N),
-              "COJO full B initialization without Z failed")) return false;
+    if (!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedB_N, expectedB_i,
+                                 expectedB_N_i, expectedD_N),
+               "COJO full B initialization without Z failed")) return false;
     const COJO::Matrix<Scalar> expectedB_dense(expectedB);
     const COJO::Matrix<Scalar> expectedB_N_dense(expectedB_N);
     const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i);
     const COJO::Matrix<Scalar> expectedB_N_i_dense(expectedB_N_i);
-    if(!check(matches(B, expectedB_dense, true), "COJO inserted B matrix without Z differs") ||
-       !check(matches(B_N, expectedB_N_dense, true), "COJO inserted B_N matrix without Z differs") ||
-       !check(matches(B_i, expectedB_i_dense, false), "COJO inserted B inverse without Z differs") ||
-       !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO inserted B_N inverse without Z differs")) return false;
-    if(!check(D_N.size() == expectedD_N.size(), "COJO inserted D_N size without Z differs")) return false;
-    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
-        if(!check(close(D_N[i], expectedD_N[i]), "COJO inserted D_N without Z differs")) return false;
+    if (!check(matches(B, expectedB_dense, true), "COJO inserted B matrix without Z differs") ||
+        !check(matches(B_N, expectedB_N_dense, true), "COJO inserted B_N matrix without Z differs") ||
+        !check(matches(B_i, expectedB_i_dense, false), "COJO inserted B inverse without Z differs") ||
+        !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO inserted B_N inverse without Z differs")) return false;
+    if (!check(D_N.size() == expectedD_N.size(), "COJO inserted D_N size without Z differs")) return false;
+    for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if (!check(close(D_N[i], expectedD_N[i]), "COJO inserted D_N without Z differs")) return false;
     }
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testEraseBAndZ() {
     SparseFixture<Scalar> fixture;
     const COJO::SparseInput<Scalar> input{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        0.9,
+        fixture.reader,
     };
     COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
     COJO::Vector<Scalar> D_N;
     const std::vector<int> selected{0, 1, 2, 3};
-    if(!check(COJO::initializeB(input, selected, B, B_N, B_i, B_N_i, D_N),
-              "COJO erasure base B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, selected, B, B_N, B_i, B_N_i, D_N),
+               "COJO erasure base B initialization failed")) return false;
     COJO::initializeZ(input, selected, Z, Z_N);
     fixture.reads.clear();
     COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
     COJO::eraseBAndZ(input, selected, 1, state);
-    if(!check(fixture.reads.empty(), "COJO erasure read genotypes")) return false;
+    if (!check(fixture.reads.empty(), "COJO erasure read genotypes")) return false;
 
     COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i, expectedZ, expectedZ_N;
     COJO::Vector<Scalar> expectedD_N;
     const std::vector<int> retained{0, 2, 3};
-    if(!check(COJO::initializeB(input, retained, expectedB, expectedB_N, expectedB_i,
-                                expectedB_N_i, expectedD_N),
-              "COJO erasure full B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, retained, expectedB, expectedB_N, expectedB_i,
+                                 expectedB_N_i, expectedD_N),
+               "COJO erasure full B initialization failed")) return false;
     COJO::initializeZ(input, retained, expectedZ, expectedZ_N);
     const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
     const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i), expectedB_N_i_dense(expectedB_N_i);
     const COJO::Matrix<Scalar> expectedZ_dense(expectedZ), expectedZ_N_dense(expectedZ_N);
-    if(!check(matches(B, expectedB_dense, true), "COJO erased B matrix differs") ||
-       !check(matches(B_N, expectedB_N_dense, true), "COJO erased B_N matrix differs") ||
-       !check(matches(B_i, expectedB_i_dense, false), "COJO erased B inverse differs") ||
-       !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO erased B_N inverse differs") ||
-       !check(matches(Z, expectedZ_dense, false), "COJO erased Z matrix differs") ||
-       !check(matches(Z_N, expectedZ_N_dense, false), "COJO erased Z_N matrix differs") ||
-       !check(D_N.size() == expectedD_N.size(), "COJO erased D_N size differs")) return false;
-    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
-        if(!check(D_N[i] == expectedD_N[i], "COJO erased D_N differs")) return false;
+    if (!check(matches(B, expectedB_dense, true), "COJO erased B matrix differs") ||
+        !check(matches(B_N, expectedB_N_dense, true), "COJO erased B_N matrix differs") ||
+        !check(matches(B_i, expectedB_i_dense, false), "COJO erased B inverse differs") ||
+        !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO erased B_N inverse differs") ||
+        !check(matches(Z, expectedZ_dense, false), "COJO erased Z matrix differs") ||
+        !check(matches(Z_N, expectedZ_N_dense, false), "COJO erased Z_N matrix differs") ||
+        !check(D_N.size() == expectedD_N.size(), "COJO erased D_N size differs")) return false;
+    for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if (!check(D_N[i] == expectedD_N[i], "COJO erased D_N differs")) return false;
     }
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testEraseBAndZEmptyZ() {
     SparseFixture<Scalar> fixture;
     const COJO::SparseInput<Scalar> input{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        0.9,
+        fixture.reader,
     };
     COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
     COJO::Vector<Scalar> D_N;
     const std::vector<int> selected{0, 1, 2};
-    if(!check(COJO::initializeB(input, selected, B, B_N, B_i, B_N_i, D_N),
-              "COJO erasure without Z base B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, selected, B, B_N, B_i, B_N_i, D_N),
+               "COJO erasure without Z base B initialization failed")) return false;
     const COJO::Sparse<Scalar> oldB_i(B_i), oldB_N_i(B_N_i);
     fixture.reads.clear();
     COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
     COJO::eraseBAndZ(input, selected, 1, state);
-    if(!check(fixture.reads.empty(), "COJO erasure without Z read genotypes") ||
-       !check(sameSparse(B_i, oldB_i), "COJO erasure without Z changed B inverse") ||
-       !check(sameSparse(B_N_i, oldB_N_i), "COJO erasure without Z changed B_N inverse") ||
-       !check(B_i.isCompressed() == oldB_i.isCompressed() &&
-              B_N_i.isCompressed() == oldB_N_i.isCompressed(),
-              "COJO erasure without Z changed inverse compression") ||
-       !check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
-              "COJO erasure without Z changed Z") ||
-       !check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
-              "COJO erasure without Z changed Z_N")) return false;
+    if (!check(fixture.reads.empty(), "COJO erasure without Z read genotypes") ||
+        !check(sameSparse(B_i, oldB_i), "COJO erasure without Z changed B inverse") ||
+        !check(sameSparse(B_N_i, oldB_N_i), "COJO erasure without Z changed B_N inverse") ||
+        !check(B_i.isCompressed() == oldB_i.isCompressed() &&
+                   B_N_i.isCompressed() == oldB_N_i.isCompressed(),
+               "COJO erasure without Z changed inverse compression") ||
+        !check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
+               "COJO erasure without Z changed Z") ||
+        !check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
+               "COJO erasure without Z changed Z_N")) return false;
 
     COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i;
     COJO::Vector<Scalar> expectedD_N;
-    if(!check(COJO::initializeB(input, {0, 2}, expectedB, expectedB_N, expectedB_i,
-                                expectedB_N_i, expectedD_N),
-              "COJO erasure without Z full B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, {0, 2}, expectedB, expectedB_N, expectedB_i,
+                                 expectedB_N_i, expectedD_N),
+               "COJO erasure without Z full B initialization failed")) return false;
     const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
-    if(!check(matches(B, expectedB_dense, true), "COJO erased B matrix without Z differs") ||
-       !check(matches(B_N, expectedB_N_dense, true), "COJO erased B_N matrix without Z differs") ||
-       !check(D_N.size() == expectedD_N.size(), "COJO erased D_N size without Z differs")) return false;
-    for(int i = 0; i < static_cast<int>(D_N.size()); i++) {
-        if(!check(D_N[i] == expectedD_N[i], "COJO erased D_N without Z differs")) return false;
+    if (!check(matches(B, expectedB_dense, true), "COJO erased B matrix without Z differs") ||
+        !check(matches(B_N, expectedB_N_dense, true), "COJO erased B_N matrix without Z differs") ||
+        !check(D_N.size() == expectedD_N.size(), "COJO erased D_N size without Z differs")) return false;
+    for (int i = 0; i < static_cast<int>(D_N.size()); i++) {
+        if (!check(D_N[i] == expectedD_N[i], "COJO erased D_N without Z differs")) return false;
     }
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testEraseBAndZToEmpty() {
     SparseFixture<Scalar> fixture;
     const COJO::SparseInput<Scalar> input{
-        fixture.Nd, fixture.MSX, fixture.MSX_B, fixture.include, fixture.chromosomes,
-        fixture.positions, 4, 1000, true, 0.9, fixture.reader,
+        fixture.Nd,
+        fixture.MSX,
+        fixture.MSX_B,
+        fixture.include,
+        fixture.chromosomes,
+        fixture.positions,
+        4,
+        1000,
+        true,
+        0.9,
+        fixture.reader,
     };
     COJO::Sparse<Scalar> B, B_N, B_i, B_N_i, Z, Z_N;
     COJO::Vector<Scalar> D_N;
-    if(!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
-              "COJO repeated erasure base B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, {0, 2}, B, B_N, B_i, B_N_i, D_N),
+               "COJO repeated erasure base B initialization failed")) return false;
     COJO::initializeZ(input, {0, 2}, Z, Z_N);
     fixture.reads.clear();
     COJO::SparseErasureState<Scalar> state{B, B_N, B_i, B_N_i, D_N, Z, Z_N};
     COJO::eraseBAndZ(input, {0, 2}, 0, state);
-    if(!check(fixture.reads.empty(), "COJO first repeated erasure read genotypes")) return false;
+    if (!check(fixture.reads.empty(), "COJO first repeated erasure read genotypes")) return false;
 
     COJO::Sparse<Scalar> expectedB, expectedB_N, expectedB_i, expectedB_N_i, expectedZ, expectedZ_N;
     COJO::Vector<Scalar> expectedD_N;
-    if(!check(COJO::initializeB(input, {2}, expectedB, expectedB_N, expectedB_i,
-                                expectedB_N_i, expectedD_N),
-              "COJO repeated erasure full B initialization failed")) return false;
+    if (!check(COJO::initializeB(input, {2}, expectedB, expectedB_N, expectedB_i,
+                                 expectedB_N_i, expectedD_N),
+               "COJO repeated erasure full B initialization failed")) return false;
     COJO::initializeZ(input, {2}, expectedZ, expectedZ_N);
     const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedB_N_dense(expectedB_N);
     const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i), expectedB_N_i_dense(expectedB_N_i);
     const COJO::Matrix<Scalar> expectedZ_dense(expectedZ), expectedZ_N_dense(expectedZ_N);
-    if(!check(matches(B, expectedB_dense, true), "COJO first repeated erasure B differs") ||
-       !check(matches(B_N, expectedB_N_dense, true), "COJO first repeated erasure B_N differs") ||
-       !check(matches(B_i, expectedB_i_dense, false), "COJO first repeated erasure B inverse differs") ||
-       !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO first repeated erasure B_N inverse differs") ||
-       !check(matches(Z, expectedZ_dense, false), "COJO first repeated erasure Z differs") ||
-       !check(matches(Z_N, expectedZ_N_dense, false), "COJO first repeated erasure Z_N differs") ||
-       !check(D_N.size() == 1 && D_N[0] == expectedD_N[0],
-              "COJO first repeated erasure D_N differs")) return false;
+    if (!check(matches(B, expectedB_dense, true), "COJO first repeated erasure B differs") ||
+        !check(matches(B_N, expectedB_N_dense, true), "COJO first repeated erasure B_N differs") ||
+        !check(matches(B_i, expectedB_i_dense, false), "COJO first repeated erasure B inverse differs") ||
+        !check(matches(B_N_i, expectedB_N_i_dense, false), "COJO first repeated erasure B_N inverse differs") ||
+        !check(matches(Z, expectedZ_dense, false), "COJO first repeated erasure Z differs") ||
+        !check(matches(Z_N, expectedZ_N_dense, false), "COJO first repeated erasure Z_N differs") ||
+        !check(D_N.size() == 1 && D_N[0] == expectedD_N[0],
+               "COJO first repeated erasure D_N differs")) return false;
 
     fixture.reads.clear();
     COJO::eraseBAndZ(input, {2}, 2, state);
     return check(fixture.reads.empty(), "COJO final erasure read genotypes") &&
-        check(B.rows() == 0 && B.cols() == 0 && B.nonZeros() == 0,
-              "COJO final erasure B is not empty") &&
-        check(B_N.rows() == 0 && B_N.cols() == 0 && B_N.nonZeros() == 0,
-              "COJO final erasure B_N is not empty") &&
-        check(B_i.rows() == 0 && B_i.cols() == 0 && B_i.nonZeros() == 0,
-              "COJO final erasure B inverse is not empty") &&
-        check(B_N_i.rows() == 0 && B_N_i.cols() == 0 && B_N_i.nonZeros() == 0,
-              "COJO final erasure B_N inverse is not empty") &&
-        check(D_N.size() == 0, "COJO final erasure D_N is not empty") &&
-        check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
-              "COJO final erasure Z dimensions differ") &&
-        check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
-              "COJO final erasure Z_N dimensions differ");
+           check(B.rows() == 0 && B.cols() == 0 && B.nonZeros() == 0,
+                 "COJO final erasure B is not empty") &&
+           check(B_N.rows() == 0 && B_N.cols() == 0 && B_N.nonZeros() == 0,
+                 "COJO final erasure B_N is not empty") &&
+           check(B_i.rows() == 0 && B_i.cols() == 0 && B_i.nonZeros() == 0,
+                 "COJO final erasure B inverse is not empty") &&
+           check(B_N_i.rows() == 0 && B_N_i.cols() == 0 && B_N_i.nonZeros() == 0,
+                 "COJO final erasure B_N inverse is not empty") &&
+           check(D_N.size() == 0, "COJO final erasure D_N is not empty") &&
+           check(Z.rows() == 0 && Z.cols() == 0 && Z.nonZeros() == 0,
+                 "COJO final erasure Z dimensions differ") &&
+           check(Z_N.rows() == 0 && Z_N.cols() == 0 && Z_N.nonZeros() == 0,
+                 "COJO final erasure Z_N dimensions differ");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 COJO::Sparse<Scalar> identity(int size) {
     COJO::Sparse<Scalar> matrix(size, size);
     matrix.setIdentity();
     return matrix;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 COJO::Sparse<Scalar> zMatrix(bool normalized) {
     COJO::Sparse<Scalar> matrix(1, 2);
     matrix.insert(0, 1) = normalized ? 0.5 : 0.25;
@@ -742,7 +909,7 @@ COJO::Sparse<Scalar> zMatrix(bool normalized) {
     return matrix;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testLD() {
     COJO::Sparse<Scalar> B(2, 2);
     B.insert(1, 0) = 1.5;
@@ -751,11 +918,11 @@ bool testLD() {
     variances << 4.0, 9.0;
     const COJO::Matrix<Scalar> correlation = COJO::ldCorrelation(B, variances, {0, 1});
     return check(close(correlation(0, 0), 1.0) && close(correlation(1, 1), 1.0) &&
-                 close(correlation(0, 1), 0.25) && close(correlation(1, 0), 0.25),
+                     close(correlation(0, 1), 0.25) && close(correlation(1, 0), 0.25),
                  "COJO LD correlation differs");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testPrecision() {
     COJO::Vector<Scalar> beta(2), betaSe(2), D_N(2), Nd(2), MSX(2), MSX_B(2);
     beta << 2.0, 4.0;
@@ -767,14 +934,14 @@ bool testPrecision() {
     COJO::Sparse<Scalar> B_N, B_N_i, B_i, Z_N, Z;
     int initializeBCount = 0;
     int initializeZCount = 0;
-    const COJO::Initialize initializeB = [&](const std::vector<int> &) {
+    const COJO::Initialize initializeB = [&](const std::vector<int>&) {
         initializeBCount++;
         B_N = identity<Scalar>(1);
         B_N_i = identity<Scalar>(1);
         B_i = identity<Scalar>(1);
         return true;
     };
-    const COJO::Initialize initializeZ = [&](const std::vector<int> &) {
+    const COJO::Initialize initializeZ = [&](const std::vector<int>&) {
         initializeZCount++;
         Z_N = zMatrix<Scalar>(true);
         Z = zMatrix<Scalar>(false);
@@ -782,34 +949,50 @@ bool testPrecision() {
     };
     double variance = 0.0;
     const COJO::Input<Scalar> input{
-        beta, betaSe, D_N, Nd, MSX, MSX_B, B_N, B_N_i, B_i, Z_N, Z,
-        variance, 100.0, 0.9, 0.0, true, initializeB, initializeZ,
+        beta,
+        betaSe,
+        D_N,
+        Nd,
+        MSX,
+        MSX_B,
+        B_N,
+        B_N_i,
+        B_i,
+        Z_N,
+        Z,
+        variance,
+        100.0,
+        0.9,
+        0.0,
+        true,
+        initializeB,
+        initializeZ,
     };
 
     COJO::Vector<Scalar> effects, standardErrors, pvalues;
     COJO::conditional(input, {0}, {1}, effects, standardErrors, pvalues);
     const double expectedVariance = (99.0 * 100.0 - 324.0) / 99.0;
     const double expectedConditionalSe = std::sqrt((1.0 / 360.0) *
-        (expectedVariance - (360.0 * 3.975 * 4.0) / 118.0));
-    if(!check(initializeBCount == 1 && initializeZCount == 1, "COJO initialization callbacks differ") ||
-       !check(close(variance, expectedVariance), "COJO residual variance differs") ||
-       !check(effects.size() == 1 && close(effects[0], 3.975), "COJO conditional effect differs") ||
-       !check(close(standardErrors[0], expectedConditionalSe), "COJO conditional SE differs") ||
-       !check(pvalues[0] >= 0.0 && pvalues[0] <= 1.0, "COJO conditional p-value is invalid")) return false;
+                                                   (expectedVariance - (360.0 * 3.975 * 4.0) / 118.0));
+    if (!check(initializeBCount == 1 && initializeZCount == 1, "COJO initialization callbacks differ") ||
+        !check(close(variance, expectedVariance), "COJO residual variance differs") ||
+        !check(effects.size() == 1 && close(effects[0], 3.975), "COJO conditional effect differs") ||
+        !check(close(standardErrors[0], expectedConditionalSe), "COJO conditional SE differs") ||
+        !check(pvalues[0] >= 0.0 && pvalues[0] <= 1.0, "COJO conditional p-value is invalid")) return false;
 
     const COJO::Vector<Scalar> jointEffects = COJO::Vector<Scalar>::Constant(1, 18.0);
     const COJO::Vector<Scalar> marginalEffects = COJO::Vector<Scalar>::Constant(1, 2.0);
     const double directVariance = COJO::residualVariance(input, {0}, jointEffects, marginalEffects);
-    if(!check(close(directVariance, expectedVariance), "COJO direct residual variance differs")) return false;
+    if (!check(close(directVariance, expectedVariance), "COJO direct residual variance differs")) return false;
 
     COJO::joint(input, {0}, effects, standardErrors, pvalues);
     return check(initializeBCount == 1 && initializeZCount == 1, "COJO repeated initialization differs") &&
-        check(effects.size() == 1 && close(effects[0], 18.0), "COJO joint effect differs") &&
-        check(close(standardErrors[0], std::sqrt(expectedVariance)), "COJO joint SE differs") &&
-        check(pvalues[0] >= 0.0 && pvalues[0] <= 1.0, "COJO joint p-value is invalid");
+           check(effects.size() == 1 && close(effects[0], 18.0), "COJO joint effect differs") &&
+           check(close(standardErrors[0], std::sqrt(expectedVariance)), "COJO joint SE differs") &&
+           check(pvalues[0] >= 0.0 && pvalues[0] <= 1.0, "COJO joint p-value is invalid");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testJointZeroBNiDiagonal() {
     COJO::Vector<Scalar> beta(1), betaSe(1), D_N(1), Nd(1), MSX(1), MSX_B(1);
     beta << Scalar(1.0);
@@ -830,34 +1013,50 @@ bool testJointZeroBNiDiagonal() {
     const COJO::Sparse<Scalar> Z_N = zMatrix<Scalar>(true);
     int initializeBCount = 0;
     int initializeZCount = 0;
-    const COJO::Initialize initializeB = [&](const std::vector<int> &) {
+    const COJO::Initialize initializeB = [&](const std::vector<int>&) {
         initializeBCount++;
         return true;
     };
-    const COJO::Initialize initializeZ = [&](const std::vector<int> &) {
+    const COJO::Initialize initializeZ = [&](const std::vector<int>&) {
         initializeZCount++;
         return true;
     };
     double variance = 1.0;
     const COJO::Input<Scalar> input{
-        beta, betaSe, D_N, Nd, MSX, MSX_B, B_N, B_N_i, B_i, Z_N, Z,
-        variance, 100.0, 0.9, 0.0, false, initializeB, initializeZ,
+        beta,
+        betaSe,
+        D_N,
+        Nd,
+        MSX,
+        MSX_B,
+        B_N,
+        B_N_i,
+        B_i,
+        Z_N,
+        Z,
+        variance,
+        100.0,
+        0.9,
+        0.0,
+        false,
+        initializeB,
+        initializeZ,
     };
 
     COJO::Vector<Scalar> effects, standardErrors, pvalues;
     COJO::joint(input, {0}, effects, standardErrors, pvalues);
     return check(initializeBCount == 0 && initializeZCount == 0,
                  "COJO zero B_N inverse diagonal initialized B or Z") &&
-        check(variance == 1.0, "COJO zero B_N inverse diagonal changed residual variance") &&
-        check(effects.size() == 1 && effects[0] == Scalar(0.0),
-              "COJO zero B_N inverse diagonal effect differs") &&
-        check(standardErrors.size() == 1 && standardErrors[0] == Scalar(0.0),
-              "COJO zero B_N inverse diagonal SE differs") &&
-        check(pvalues.size() == 1 && pvalues[0] == Scalar(1.0),
-              "COJO zero B_N inverse diagonal p-value differs");
+           check(variance == 1.0, "COJO zero B_N inverse diagonal changed residual variance") &&
+           check(effects.size() == 1 && effects[0] == Scalar(0.0),
+                 "COJO zero B_N inverse diagonal effect differs") &&
+           check(standardErrors.size() == 1 && standardErrors[0] == Scalar(0.0),
+                 "COJO zero B_N inverse diagonal SE differs") &&
+           check(pvalues.size() == 1 && pvalues[0] == Scalar(1.0),
+                 "COJO zero B_N inverse diagonal p-value differs");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testSelectEntry() {
     const double cutoff = 0.05;
     {
@@ -867,8 +1066,8 @@ bool testSelectEntry() {
         std::vector<int> events;
         std::vector<std::vector<int>> conditionalSelected, conditionalRemaining, insertSelected;
         const COJO::EntryConditional<Scalar> conditionalCallback =
-            [&](const std::vector<int> &indices, const std::vector<int> &candidates,
-                COJO::Vector<Scalar> &e, COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+            [&](const std::vector<int>& indices, const std::vector<int>& candidates,
+                COJO::Vector<Scalar>& e, COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
                 events.push_back(1000);
                 conditionalSelected.push_back(indices);
                 conditionalRemaining.push_back(candidates);
@@ -880,31 +1079,39 @@ bool testSelectEntry() {
                 p << Scalar(0.2), Scalar(0.001), Scalar(0.01);
             };
         const COJO::EntryInsert<Scalar> insertCallback =
-            [&](const std::vector<int> &indices, int insertIndex) {
+            [&](const std::vector<int>& indices, int insertIndex) {
                 events.push_back(insertIndex);
                 insertSelected.push_back(indices);
                 return true;
             };
         COJO::EntryState<Scalar> state{
-            selected, remaining, effects, standardErrors, pvalues, conditionalCallback, insertCallback,
+            selected,
+            remaining,
+            effects,
+            standardErrors,
+            pvalues,
+            conditionalCallback,
+            insertCallback,
         };
-        if(!check(COJO::selectEntry(state, cutoff), "COJO entry immediate insertion failed")) return false;
-        if(!check(events == std::vector<int>{1000, 4}, "COJO entry immediate callback order differs") ||
-           !check(conditionalSelected == std::vector<std::vector<int>>{{9, 2, 7}},
-                  "COJO entry conditional saw wrong selected indices") ||
-           !check(conditionalRemaining == std::vector<std::vector<int>>{{12, 4, 8}},
-                  "COJO entry conditional saw wrong remaining indices") ||
-           !check(insertSelected == std::vector<std::vector<int>>{{9, 2, 7}},
-                  "COJO entry insert saw mutated selected indices")) return false;
-        if(!check(selected == std::vector<int>{2, 4, 7, 9}, "COJO entry selection is not sorted") ||
-           !check(remaining == std::vector<int>{12, 8}, "COJO entry remaining erasure differs")) return false;
-        if(!check(effects.size() == 3 && effects[0] == Scalar(1.0) && effects[1] == Scalar(2.0) &&
-                  effects[2] == Scalar(3.0), "COJO entry immediate effects differ") ||
-           !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(4.0) &&
-                  standardErrors[1] == Scalar(5.0) && standardErrors[2] == Scalar(6.0),
-                  "COJO entry immediate SE differ") ||
-           !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.2) && pvalues[1] == Scalar(0.001) &&
-                  pvalues[2] == Scalar(0.01), "COJO entry immediate p-values differ")) return false;
+        if (!check(COJO::selectEntry(state, cutoff), "COJO entry immediate insertion failed")) return false;
+        if (!check(events == std::vector<int>{1000, 4}, "COJO entry immediate callback order differs") ||
+            !check(conditionalSelected == std::vector<std::vector<int>>{{9, 2, 7}},
+                   "COJO entry conditional saw wrong selected indices") ||
+            !check(conditionalRemaining == std::vector<std::vector<int>>{{12, 4, 8}},
+                   "COJO entry conditional saw wrong remaining indices") ||
+            !check(insertSelected == std::vector<std::vector<int>>{{9, 2, 7}},
+                   "COJO entry insert saw mutated selected indices")) return false;
+        if (!check(selected == std::vector<int>{2, 4, 7, 9}, "COJO entry selection is not sorted") ||
+            !check(remaining == std::vector<int>{12, 8}, "COJO entry remaining erasure differs")) return false;
+        if (!check(effects.size() == 3 && effects[0] == Scalar(1.0) && effects[1] == Scalar(2.0) &&
+                       effects[2] == Scalar(3.0),
+                   "COJO entry immediate effects differ") ||
+            !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(4.0) &&
+                       standardErrors[1] == Scalar(5.0) && standardErrors[2] == Scalar(6.0),
+                   "COJO entry immediate SE differ") ||
+            !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.2) && pvalues[1] == Scalar(0.001) &&
+                       pvalues[2] == Scalar(0.01),
+                   "COJO entry immediate p-values differ")) return false;
     }
 
     {
@@ -914,8 +1121,8 @@ bool testSelectEntry() {
         std::vector<int> inserted;
         int conditionalCalls = 0;
         const COJO::EntryConditional<Scalar> conditionalCallback =
-            [&](const std::vector<int> &, const std::vector<int> &, COJO::Vector<Scalar> &e,
-                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& e,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
                 conditionalCalls++;
                 e = COJO::Vector<Scalar>::Constant(3, Scalar(7.0));
                 se = COJO::Vector<Scalar>::Constant(3, Scalar(8.0));
@@ -923,25 +1130,33 @@ bool testSelectEntry() {
                 p << Scalar(0.01), Scalar(0.001), Scalar(0.001);
             };
         const COJO::EntryInsert<Scalar> insertCallback =
-            [&](const std::vector<int> &indices, int insertIndex) {
-                if(!check(indices == std::vector<int>{5}, "COJO entry tie insert saw wrong selection")) return false;
+            [&](const std::vector<int>& indices, int insertIndex) {
+                if (!check(indices == std::vector<int>{5}, "COJO entry tie insert saw wrong selection")) return false;
                 inserted.push_back(insertIndex);
                 return true;
             };
         COJO::EntryState<Scalar> state{
-            selected, remaining, effects, standardErrors, pvalues, conditionalCallback, insertCallback,
+            selected,
+            remaining,
+            effects,
+            standardErrors,
+            pvalues,
+            conditionalCallback,
+            insertCallback,
         };
-        if(!check(COJO::selectEntry(state, cutoff), "COJO entry tie insertion failed")) return false;
-        if(!check(conditionalCalls == 1 && inserted == std::vector<int>{3},
-                  "COJO entry tie did not choose the first minimum") ||
-           !check(selected == std::vector<int>{3, 5}, "COJO entry tie selection differs") ||
-           !check(remaining == std::vector<int>{11, 7}, "COJO entry tie remaining differs")) return false;
-        if(!check(effects.size() == 3 && effects[0] == Scalar(7.0) && effects[2] == Scalar(7.0),
-                  "COJO entry tie effects differ") ||
-           !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(8.0) &&
-                  standardErrors[2] == Scalar(8.0), "COJO entry tie SE differ") ||
-           !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.01) && pvalues[1] == Scalar(0.001) &&
-                  pvalues[2] == Scalar(0.001), "COJO entry tie p-values differ")) return false;
+        if (!check(COJO::selectEntry(state, cutoff), "COJO entry tie insertion failed")) return false;
+        if (!check(conditionalCalls == 1 && inserted == std::vector<int>{3},
+                   "COJO entry tie did not choose the first minimum") ||
+            !check(selected == std::vector<int>{3, 5}, "COJO entry tie selection differs") ||
+            !check(remaining == std::vector<int>{11, 7}, "COJO entry tie remaining differs")) return false;
+        if (!check(effects.size() == 3 && effects[0] == Scalar(7.0) && effects[2] == Scalar(7.0),
+                   "COJO entry tie effects differ") ||
+            !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(8.0) &&
+                       standardErrors[2] == Scalar(8.0),
+                   "COJO entry tie SE differ") ||
+            !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.01) && pvalues[1] == Scalar(0.001) &&
+                       pvalues[2] == Scalar(0.001),
+                   "COJO entry tie p-values differ")) return false;
     }
 
     {
@@ -952,8 +1167,8 @@ bool testSelectEntry() {
         COJO::Vector<Scalar> pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(42.0));
         int conditionalCalls = 0, insertCalls = 0;
         const COJO::EntryConditional<Scalar> conditionalCallback =
-            [&](const std::vector<int> &, const std::vector<int> &, COJO::Vector<Scalar> &e,
-                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& e,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
                 conditionalCalls++;
                 e.resize(3);
                 se.resize(3);
@@ -963,24 +1178,32 @@ bool testSelectEntry() {
                 p << Scalar(0.4), Scalar(0.25), Scalar(0.8);
             };
         const COJO::EntryInsert<Scalar> insertCallback =
-            [&](const std::vector<int> &, int) {
+            [&](const std::vector<int>&, int) {
                 insertCalls++;
                 return true;
             };
         COJO::EntryState<Scalar> state{
-            selected, remaining, effects, standardErrors, pvalues, conditionalCallback, insertCallback,
+            selected,
+            remaining,
+            effects,
+            standardErrors,
+            pvalues,
+            conditionalCallback,
+            insertCallback,
         };
-        if(!check(!COJO::selectEntry(state, 0.25), "COJO entry accepted p-value equal to cutoff")) return false;
-        if(!check(conditionalCalls == 1 && insertCalls == 0, "COJO entry cutoff rejection made wrong calls") ||
-           !check(selected == std::vector<int>{2, 6}, "COJO entry cutoff rejection changed selection") ||
-           !check(remaining == std::vector<int>{1, 3, 5}, "COJO entry cutoff rejection changed remaining")) return false;
-        if(!check(effects.size() == 3 && effects[0] == Scalar(10.0) && effects[1] == Scalar(11.0) &&
-                  effects[2] == Scalar(12.0), "COJO entry cutoff rejection effects differ") ||
-           !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(13.0) &&
-                  standardErrors[1] == Scalar(14.0) && standardErrors[2] == Scalar(15.0),
-                  "COJO entry cutoff rejection SE differ") ||
-           !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.4) && pvalues[1] == Scalar(0.25) &&
-                  pvalues[2] == Scalar(0.8), "COJO entry cutoff rejection p-values differ")) return false;
+        if (!check(!COJO::selectEntry(state, 0.25), "COJO entry accepted p-value equal to cutoff")) return false;
+        if (!check(conditionalCalls == 1 && insertCalls == 0, "COJO entry cutoff rejection made wrong calls") ||
+            !check(selected == std::vector<int>{2, 6}, "COJO entry cutoff rejection changed selection") ||
+            !check(remaining == std::vector<int>{1, 3, 5}, "COJO entry cutoff rejection changed remaining")) return false;
+        if (!check(effects.size() == 3 && effects[0] == Scalar(10.0) && effects[1] == Scalar(11.0) &&
+                       effects[2] == Scalar(12.0),
+                   "COJO entry cutoff rejection effects differ") ||
+            !check(standardErrors.size() == 3 && standardErrors[0] == Scalar(13.0) &&
+                       standardErrors[1] == Scalar(14.0) && standardErrors[2] == Scalar(15.0),
+                   "COJO entry cutoff rejection SE differ") ||
+            !check(pvalues.size() == 3 && pvalues[0] == Scalar(0.4) && pvalues[1] == Scalar(0.25) &&
+                       pvalues[2] == Scalar(0.8),
+                   "COJO entry cutoff rejection p-values differ")) return false;
     }
 
     {
@@ -990,8 +1213,8 @@ bool testSelectEntry() {
         std::vector<int> events;
         std::vector<std::vector<int>> insertSelected, insertRemaining;
         const COJO::EntryConditional<Scalar> conditionalCallback =
-            [&](const std::vector<int> &, const std::vector<int> &, COJO::Vector<Scalar> &e,
-                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+            [&](const std::vector<int>&, const std::vector<int>&, COJO::Vector<Scalar>& e,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
                 events.push_back(1000);
                 e.resize(4);
                 se.resize(4);
@@ -1001,37 +1224,44 @@ bool testSelectEntry() {
                 p << Scalar(0.4), Scalar(0.02), Scalar(0.001), Scalar(0.003);
             };
         const COJO::EntryInsert<Scalar> insertCallback =
-            [&](const std::vector<int> &indices, int insertIndex) {
+            [&](const std::vector<int>& indices, int insertIndex) {
                 events.push_back(insertIndex);
                 insertSelected.push_back(indices);
                 insertRemaining.push_back(remaining);
                 return insertIndex == 2;
             };
         COJO::EntryState<Scalar> state{
-            selected, remaining, effects, standardErrors, pvalues, conditionalCallback, insertCallback,
+            selected,
+            remaining,
+            effects,
+            standardErrors,
+            pvalues,
+            conditionalCallback,
+            insertCallback,
         };
-        if(!check(COJO::selectEntry(state, cutoff), "COJO entry insertion retry failed")) return false;
-        if(!check(events == std::vector<int>{1000, 8, 4, 2}, "COJO entry retry callback order differs") ||
-           !check(insertSelected == std::vector<std::vector<int>>{{6, 1}, {6, 1}, {6, 1}},
-                  "COJO entry retry insert saw mutated selected indices") ||
-           !check(insertRemaining == std::vector<std::vector<int>>{
-                      {10, 2, 8, 4}, {10, 2, 4}, {10, 2}},
-                  "COJO entry retry insert saw wrong remaining indices")) return false;
-        if(!check(selected == std::vector<int>{1, 2, 6}, "COJO entry retry selection differs") ||
-           !check(remaining == std::vector<int>{10}, "COJO entry retry remaining erasure differs")) return false;
+        if (!check(COJO::selectEntry(state, cutoff), "COJO entry insertion retry failed")) return false;
+        if (!check(events == std::vector<int>{1000, 8, 4, 2}, "COJO entry retry callback order differs") ||
+            !check(insertSelected == std::vector<std::vector<int>>{{6, 1}, {6, 1}, {6, 1}},
+                   "COJO entry retry insert saw mutated selected indices") ||
+            !check(insertRemaining == std::vector<std::vector<int>>{
+                                          {10, 2, 8, 4}, {10, 2, 4}, {10, 2}},
+                   "COJO entry retry insert saw wrong remaining indices")) return false;
+        if (!check(selected == std::vector<int>{1, 2, 6}, "COJO entry retry selection differs") ||
+            !check(remaining == std::vector<int>{10}, "COJO entry retry remaining erasure differs")) return false;
         return check(effects.size() == 4 && effects[0] == Scalar(20.0) && effects[1] == Scalar(21.0) &&
-                     effects[2] == Scalar(22.0) && effects[3] == Scalar(23.0),
+                         effects[2] == Scalar(22.0) && effects[3] == Scalar(23.0),
                      "COJO entry retry effects differ") &&
-            check(standardErrors.size() == 4 && standardErrors[0] == Scalar(24.0) &&
-                  standardErrors[1] == Scalar(25.0) && standardErrors[2] == Scalar(26.0) &&
-                  standardErrors[3] == Scalar(27.0), "COJO entry retry SE differ") &&
-            check(pvalues.size() == 4 && pvalues[0] == Scalar(0.4) && pvalues[1] == Scalar(0.02) &&
-                  pvalues[2] == Scalar(0.001) && pvalues[3] == Scalar(0.003),
-                  "COJO entry retry p-values differ");
+               check(standardErrors.size() == 4 && standardErrors[0] == Scalar(24.0) &&
+                         standardErrors[1] == Scalar(25.0) && standardErrors[2] == Scalar(26.0) &&
+                         standardErrors[3] == Scalar(27.0),
+                     "COJO entry retry SE differ") &&
+               check(pvalues.size() == 4 && pvalues[0] == Scalar(0.4) && pvalues[1] == Scalar(0.02) &&
+                         pvalues[2] == Scalar(0.001) && pvalues[3] == Scalar(0.003),
+                     "COJO entry retry p-values differ");
     }
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testSelectBackward() {
     const double cutoff = 0.05;
     {
@@ -1047,47 +1277,53 @@ bool testSelectBackward() {
             {0.4},
         };
         const COJO::BackwardJoint<Scalar> jointCallback =
-            [&](const std::vector<int> &indices, COJO::Vector<Scalar> &e,
-                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& e,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
                 const int call = static_cast<int>(jointSelected.size());
                 jointSelected.push_back(indices);
                 events.push_back(1000 + call);
                 e.resize(indices.size());
                 se.resize(indices.size());
                 p.resize(indices.size());
-                for(int i = 0; i < static_cast<int>(indices.size()); i++) {
+                for (int i = 0; i < static_cast<int>(indices.size()); i++) {
                     e[i] = Scalar(call * 10 + i);
                     se[i] = Scalar(call * 100 + i);
                     p[i] = Scalar(sequence[call][i]);
                 }
             };
         const COJO::BackwardErase<Scalar> eraseCallback =
-            [&](const std::vector<int> &indices, int eraseIndex) {
+            [&](const std::vector<int>& indices, int eraseIndex) {
                 eraseSelected.push_back(indices);
                 erased.push_back(eraseIndex);
                 events.push_back(eraseIndex);
             };
         COJO::BackwardState<Scalar> state{
-            selected, effects, standardErrors, pvalues, removals, jointCallback, eraseCallback,
+            selected,
+            effects,
+            standardErrors,
+            pvalues,
+            removals,
+            jointCallback,
+            eraseCallback,
         };
         COJO::selectBackward(state, cutoff);
-        if(!check(events == std::vector<int>{1000, 11, 1001, 3, 1002, 7, 1003, 15},
-                  "COJO backward callback order differs")) return false;
-        if(!check(erased == std::vector<int>{11, 3, 7, 15}, "COJO backward erased IDs differ")) return false;
-        if(!check(eraseSelected == std::vector<std::vector<int>>{
-                      {3, 7, 11, 15}, {3, 7, 15}, {7, 15}, {15}},
-                  "COJO backward erase saw wrong selected indices")) return false;
-        if(!check(jointSelected == std::vector<std::vector<int>>{
-                      {3, 7, 11, 15}, {3, 7, 15}, {7, 15}, {15}},
-                  "COJO backward joint saw wrong selected indices")) return false;
-        if(!check(removals == 4, "COJO backward removal counter differs")) return false;
-        if(!check(selected.empty(), "COJO backward final selection is not empty")) return false;
-        if(!check(effects.size() == 1 && effects[0] == Scalar(30.0),
-                  "COJO backward final effect differs") ||
-           !check(standardErrors.size() == 1 && standardErrors[0] == Scalar(300.0),
-                  "COJO backward final SE differs") ||
-           !check(pvalues.size() == 1 && pvalues[0] == Scalar(0.4),
-                  "COJO backward final p-value differs")) return false;
+        if (!check(events == std::vector<int>{1000, 11, 1001, 3, 1002, 7, 1003, 15},
+                   "COJO backward callback order differs")) return false;
+        if (!check(erased == std::vector<int>{11, 3, 7, 15}, "COJO backward erased IDs differ")) return false;
+        if (!check(eraseSelected == std::vector<std::vector<int>>{
+                                        {3, 7, 11, 15}, {3, 7, 15}, {7, 15}, {15}},
+                   "COJO backward erase saw wrong selected indices")) return false;
+        if (!check(jointSelected == std::vector<std::vector<int>>{
+                                        {3, 7, 11, 15}, {3, 7, 15}, {7, 15}, {15}},
+                   "COJO backward joint saw wrong selected indices")) return false;
+        if (!check(removals == 4, "COJO backward removal counter differs")) return false;
+        if (!check(selected.empty(), "COJO backward final selection is not empty")) return false;
+        if (!check(effects.size() == 1 && effects[0] == Scalar(30.0),
+                   "COJO backward final effect differs") ||
+            !check(standardErrors.size() == 1 && standardErrors[0] == Scalar(300.0),
+                   "COJO backward final SE differs") ||
+            !check(pvalues.size() == 1 && pvalues[0] == Scalar(0.4),
+                   "COJO backward final p-value differs")) return false;
     }
 
     {
@@ -1099,38 +1335,45 @@ bool testSelectBackward() {
         const std::vector<std::vector<double>> sequence{{0.9, 0.9, 0.1}, {0.02, 0.03}};
         int jointCalls = 0;
         const COJO::BackwardJoint<Scalar> jointCallback =
-            [&](const std::vector<int> &indices, COJO::Vector<Scalar> &e,
-                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& e,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
                 const int call = jointCalls++;
                 e.resize(indices.size());
                 se.resize(indices.size());
                 p.resize(indices.size());
-                for(int i = 0; i < static_cast<int>(indices.size()); i++) {
+                for (int i = 0; i < static_cast<int>(indices.size()); i++) {
                     e[i] = Scalar(call * 10 + i);
                     se[i] = Scalar(call * 100 + i);
                     p[i] = Scalar(sequence[call][i]);
                 }
             };
         const COJO::BackwardErase<Scalar> eraseCallback =
-            [&](const std::vector<int> &indices, int eraseIndex) {
+            [&](const std::vector<int>& indices, int eraseIndex) {
                 eraseSelected.push_back(indices);
                 erased.push_back(eraseIndex);
             };
         COJO::BackwardState<Scalar> state{
-            selected, effects, standardErrors, pvalues, removals, jointCallback, eraseCallback,
+            selected,
+            effects,
+            standardErrors,
+            pvalues,
+            removals,
+            jointCallback,
+            eraseCallback,
         };
         COJO::selectBackward(state, cutoff);
-        if(!check(erased == std::vector<int>{5}, "COJO backward tie erased the wrong ID") ||
-           !check(eraseSelected == std::vector<std::vector<int>>{{5, 9, 13}},
-                  "COJO backward tie erase saw wrong selected indices")) return false;
-        if(!check(removals == 1, "COJO backward tie removal counter differs")) return false;
-        if(!check(selected == std::vector<int>{9, 13}, "COJO backward tie final selection differs")) return false;
-        if(!check(effects.size() == 2 && effects[0] == Scalar(10.0) && effects[1] == Scalar(11.0),
-                  "COJO backward tie final effect differs") ||
-           !check(standardErrors.size() == 2 && standardErrors[0] == Scalar(100.0) &&
-                  standardErrors[1] == Scalar(101.0), "COJO backward tie final SE differs") ||
-           !check(pvalues.size() == 2 && pvalues[0] == Scalar(0.02) && pvalues[1] == Scalar(0.03),
-                  "COJO backward tie final p-value differs")) return false;
+        if (!check(erased == std::vector<int>{5}, "COJO backward tie erased the wrong ID") ||
+            !check(eraseSelected == std::vector<std::vector<int>>{{5, 9, 13}},
+                   "COJO backward tie erase saw wrong selected indices")) return false;
+        if (!check(removals == 1, "COJO backward tie removal counter differs")) return false;
+        if (!check(selected == std::vector<int>{9, 13}, "COJO backward tie final selection differs")) return false;
+        if (!check(effects.size() == 2 && effects[0] == Scalar(10.0) && effects[1] == Scalar(11.0),
+                   "COJO backward tie final effect differs") ||
+            !check(standardErrors.size() == 2 && standardErrors[0] == Scalar(100.0) &&
+                       standardErrors[1] == Scalar(101.0),
+                   "COJO backward tie final SE differs") ||
+            !check(pvalues.size() == 2 && pvalues[0] == Scalar(0.02) && pvalues[1] == Scalar(0.03),
+                   "COJO backward tie final p-value differs")) return false;
     }
 
     {
@@ -1140,33 +1383,40 @@ bool testSelectBackward() {
         int jointCalls = 0, eraseCalls = 0;
         const double exactCutoff = 0.25;
         const COJO::BackwardJoint<Scalar> jointCallback =
-            [&](const std::vector<int> &indices, COJO::Vector<Scalar> &e,
-                COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+            [&](const std::vector<int>& indices, COJO::Vector<Scalar>& e,
+                COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
                 jointCalls++;
                 e.resize(indices.size());
                 se.resize(indices.size());
                 p.resize(indices.size());
-                for(int i = 0; i < static_cast<int>(indices.size()); i++) {
+                for (int i = 0; i < static_cast<int>(indices.size()); i++) {
                     e[i] = Scalar(i + 1);
                     se[i] = Scalar(i + 2);
                     p[i] = Scalar(exactCutoff);
                 }
             };
         const COJO::BackwardErase<Scalar> eraseCallback =
-            [&](const std::vector<int> &, int) { eraseCalls++; };
+            [&](const std::vector<int>&, int) { eraseCalls++; };
         COJO::BackwardState<Scalar> state{
-            selected, effects, standardErrors, pvalues, removals, jointCallback, eraseCallback,
+            selected,
+            effects,
+            standardErrors,
+            pvalues,
+            removals,
+            jointCallback,
+            eraseCallback,
         };
         COJO::selectBackward(state, exactCutoff);
-        if(!check(jointCalls == 1 && eraseCalls == 0, "COJO backward cutoff equality made calls") ||
-           !check(removals == 0, "COJO backward cutoff equality removed SNPs") ||
-           !check(selected == std::vector<int>{2, 4}, "COJO backward cutoff equality changed selection")) return false;
-        if(!check(effects.size() == 2 && effects[0] == Scalar(1.0) && effects[1] == Scalar(2.0),
-                  "COJO backward cutoff equality effect differs") ||
-           !check(standardErrors.size() == 2 && standardErrors[0] == Scalar(2.0) &&
-                  standardErrors[1] == Scalar(3.0), "COJO backward cutoff equality SE differs") ||
-           !check(pvalues.size() == 2 && pvalues[0] == Scalar(exactCutoff) && pvalues[1] == Scalar(exactCutoff),
-                  "COJO backward cutoff equality p-value differs")) return false;
+        if (!check(jointCalls == 1 && eraseCalls == 0, "COJO backward cutoff equality made calls") ||
+            !check(removals == 0, "COJO backward cutoff equality removed SNPs") ||
+            !check(selected == std::vector<int>{2, 4}, "COJO backward cutoff equality changed selection")) return false;
+        if (!check(effects.size() == 2 && effects[0] == Scalar(1.0) && effects[1] == Scalar(2.0),
+                   "COJO backward cutoff equality effect differs") ||
+            !check(standardErrors.size() == 2 && standardErrors[0] == Scalar(2.0) &&
+                       standardErrors[1] == Scalar(3.0),
+                   "COJO backward cutoff equality SE differs") ||
+            !check(pvalues.size() == 2 && pvalues[0] == Scalar(exactCutoff) && pvalues[1] == Scalar(exactCutoff),
+                   "COJO backward cutoff equality p-value differs")) return false;
     }
 
     {
@@ -1177,26 +1427,33 @@ bool testSelectBackward() {
         int removals = 7;
         int jointCalls = 0, eraseCalls = 0;
         const COJO::BackwardJoint<Scalar> jointCallback =
-            [&](const std::vector<int> &, COJO::Vector<Scalar> &, COJO::Vector<Scalar> &,
-                COJO::Vector<Scalar> &) { jointCalls++; };
+            [&](const std::vector<int>&, COJO::Vector<Scalar>&, COJO::Vector<Scalar>&,
+                COJO::Vector<Scalar>&) { jointCalls++; };
         const COJO::BackwardErase<Scalar> eraseCallback =
-            [&](const std::vector<int> &, int) { eraseCalls++; };
+            [&](const std::vector<int>&, int) { eraseCalls++; };
         COJO::BackwardState<Scalar> state{
-            selected, effects, standardErrors, pvalues, removals, jointCallback, eraseCallback,
+            selected,
+            effects,
+            standardErrors,
+            pvalues,
+            removals,
+            jointCallback,
+            eraseCallback,
         };
         COJO::selectBackward(state, cutoff);
         return check(jointCalls == 0 && eraseCalls == 0, "COJO backward empty selection made calls") &&
-            check(removals == 7, "COJO backward empty selection changed the counter") &&
-            check(effects.size() == 2 && effects[0] == Scalar(42.0) && effects[1] == Scalar(42.0),
-                  "COJO backward empty selection changed effects") &&
-            check(standardErrors.size() == 2 && standardErrors[0] == Scalar(43.0) &&
-                  standardErrors[1] == Scalar(43.0), "COJO backward empty selection changed SE") &&
-            check(pvalues.size() == 2 && pvalues[0] == Scalar(44.0) && pvalues[1] == Scalar(44.0),
-                  "COJO backward empty selection changed p-values");
+               check(removals == 7, "COJO backward empty selection changed the counter") &&
+               check(effects.size() == 2 && effects[0] == Scalar(42.0) && effects[1] == Scalar(42.0),
+                     "COJO backward empty selection changed effects") &&
+               check(standardErrors.size() == 2 && standardErrors[0] == Scalar(43.0) &&
+                         standardErrors[1] == Scalar(43.0),
+                     "COJO backward empty selection changed SE") &&
+               check(pvalues.size() == 2 && pvalues[0] == Scalar(44.0) && pvalues[1] == Scalar(44.0),
+                     "COJO backward empty selection changed p-values");
     }
 }
 
-template<typename Scalar>
+template <typename Scalar>
 struct StepwiseFixture {
     std::vector<int> selected, remaining;
     COJO::Vector<Scalar> effects, standardErrors, pvalues;
@@ -1208,56 +1465,55 @@ struct StepwiseFixture {
     std::vector<int> events;
     std::vector<std::vector<int>> entrySelected, entryRemaining, backwardSelected;
     bool aliases;
-    std::function<bool(std::vector<int> &, std::vector<int> &)> entryAction;
-    std::function<void(std::vector<int> &)> backwardAction;
+    std::function<bool(std::vector<int>&, std::vector<int>&)> entryAction;
+    std::function<void(std::vector<int>&)> backwardAction;
     COJO::StepwiseEntry<Scalar> entryCallback;
     COJO::StepwiseBackward<Scalar> backwardCallback;
 
-    StepwiseFixture(const std::vector<int> &initialSelected, const COJO::Vector<Scalar> &chisq,
-                    const COJO::Vector<Scalar> &pvalue, int count, double pCutoff,
-                    int selectionAlgorithm, uint64_t top) :
-        selected(initialSelected), effects(COJO::Vector<Scalar>::Constant(2, Scalar(-1.0))),
-        standardErrors(COJO::Vector<Scalar>::Constant(2, Scalar(-2.0))),
-        pvalues(COJO::Vector<Scalar>::Constant(2, Scalar(-3.0))),
-        marginalChisq(chisq), marginalPvalues(pvalue), includeCount(count), cutoff(pCutoff),
-        algorithm(selectionAlgorithm), topSNPs(top), aliases(true) {
-        entryCallback = [this](std::vector<int> &indices, std::vector<int> &candidates,
-                               COJO::Vector<Scalar> &e, COJO::Vector<Scalar> &se,
-                               COJO::Vector<Scalar> &p) {
+    StepwiseFixture(const std::vector<int>& initialSelected, const COJO::Vector<Scalar>& chisq,
+                    const COJO::Vector<Scalar>& pvalue, int count, double pCutoff,
+                    int selectionAlgorithm, uint64_t top) : selected(initialSelected), effects(COJO::Vector<Scalar>::Constant(2, Scalar(-1.0))),
+                                                            standardErrors(COJO::Vector<Scalar>::Constant(2, Scalar(-2.0))),
+                                                            pvalues(COJO::Vector<Scalar>::Constant(2, Scalar(-3.0))),
+                                                            marginalChisq(chisq), marginalPvalues(pvalue), includeCount(count), cutoff(pCutoff),
+                                                            algorithm(selectionAlgorithm), topSNPs(top), aliases(true) {
+        entryCallback = [this](std::vector<int>& indices, std::vector<int>& candidates,
+                               COJO::Vector<Scalar>& e, COJO::Vector<Scalar>& se,
+                               COJO::Vector<Scalar>& p) {
             const int call = static_cast<int>(entrySelected.size());
             events.push_back(1);
             entrySelected.push_back(indices);
             entryRemaining.push_back(candidates);
             aliases = aliases && &indices == &selected && &candidates == &remaining &&
-                &e == &effects && &se == &standardErrors && &p == &pvalues;
+                      &e == &effects && &se == &standardErrors && &p == &pvalues;
             effects = COJO::Vector<Scalar>::Constant(1, Scalar(10 + call));
             standardErrors = COJO::Vector<Scalar>::Constant(1, Scalar(20 + call));
             pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(30 + call));
-            if(entryAction) return entryAction(indices, candidates);
+            if (entryAction) return entryAction(indices, candidates);
             return false;
         };
-        backwardCallback = [this](std::vector<int> &indices, COJO::Vector<Scalar> &e,
-                                  COJO::Vector<Scalar> &se, COJO::Vector<Scalar> &p) {
+        backwardCallback = [this](std::vector<int>& indices, COJO::Vector<Scalar>& e,
+                                  COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& p) {
             const int call = static_cast<int>(backwardSelected.size());
             events.push_back(2);
             backwardSelected.push_back(indices);
             aliases = aliases && &indices == &selected && &e == &effects &&
-                &se == &standardErrors && &p == &pvalues;
+                      &se == &standardErrors && &p == &pvalues;
             effects = COJO::Vector<Scalar>::Constant(1, Scalar(100 + call));
             standardErrors = COJO::Vector<Scalar>::Constant(1, Scalar(200 + call));
             pvalues = COJO::Vector<Scalar>::Constant(1, Scalar(300 + call));
-            if(backwardAction) backwardAction(indices);
+            if (backwardAction) backwardAction(indices);
         };
     }
 
     COJO::StepwiseState<Scalar> state() {
         return {selected, remaining, effects, standardErrors, pvalues, marginalChisq,
-            marginalPvalues, includeCount, cutoff, algorithm, topSNPs, entryCallback,
-            backwardCallback};
+                marginalPvalues, includeCount, cutoff, algorithm, topSNPs, entryCallback,
+                backwardCallback};
     }
 };
 
-template<typename Scalar>
+template <typename Scalar>
 bool testSelectStepwise() {
     {
         COJO::Vector<Scalar> chisq(8), pvalues(8);
@@ -1267,22 +1523,22 @@ bool testSelectStepwise() {
         fixture.remaining.push_back(7);
         const COJO::StepwiseState<Scalar> state = fixture.state();
         COJO::selectStepwise(state);
-        if(!check(fixture.events.empty(), "COJO stepwise initial rejection made callbacks") ||
-           !check(fixture.selected == std::vector<int>{8},
-                  "COJO stepwise initial rejection changed selection") ||
-           !check(fixture.remaining == std::vector<int>{7, 0, 1, 2},
-                  "COJO stepwise initial rejection did not append remaining indices") ||
-           !check(fixture.aliases && state.algorithm == 1,
-                  "COJO stepwise initial rejection changed aliases or algorithm")) return false;
-        if(!check(fixture.effects.size() == 2 && fixture.effects[0] == Scalar(-1.0) &&
-                  fixture.effects[1] == Scalar(-1.0),
-                  "COJO stepwise initial rejection changed effects") ||
-           !check(fixture.standardErrors.size() == 2 && fixture.standardErrors[0] == Scalar(-2.0) &&
-                  fixture.standardErrors[1] == Scalar(-2.0),
-                  "COJO stepwise initial rejection changed SE") ||
-           !check(fixture.pvalues.size() == 2 && fixture.pvalues[0] == Scalar(-3.0) &&
-                  fixture.pvalues[1] == Scalar(-3.0),
-                  "COJO stepwise initial rejection changed p-values")) return false;
+        if (!check(fixture.events.empty(), "COJO stepwise initial rejection made callbacks") ||
+            !check(fixture.selected == std::vector<int>{8},
+                   "COJO stepwise initial rejection changed selection") ||
+            !check(fixture.remaining == std::vector<int>{7, 0, 1, 2},
+                   "COJO stepwise initial rejection did not append remaining indices") ||
+            !check(fixture.aliases && state.algorithm == 1,
+                   "COJO stepwise initial rejection changed aliases or algorithm")) return false;
+        if (!check(fixture.effects.size() == 2 && fixture.effects[0] == Scalar(-1.0) &&
+                       fixture.effects[1] == Scalar(-1.0),
+                   "COJO stepwise initial rejection changed effects") ||
+            !check(fixture.standardErrors.size() == 2 && fixture.standardErrors[0] == Scalar(-2.0) &&
+                       fixture.standardErrors[1] == Scalar(-2.0),
+                   "COJO stepwise initial rejection changed SE") ||
+            !check(fixture.pvalues.size() == 2 && fixture.pvalues[0] == Scalar(-3.0) &&
+                       fixture.pvalues[1] == Scalar(-3.0),
+                   "COJO stepwise initial rejection changed p-values")) return false;
     }
 
     {
@@ -1290,30 +1546,30 @@ bool testSelectStepwise() {
         chisq << 9.0, 8.0, 7.0;
         pvalues << 0.001, 0.001, 0.001;
         StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 3, 0.05, 0, 100);
-        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
-            if(selected != std::vector<int>{0}) return false;
+        fixture.entryAction = [](std::vector<int>& selected, std::vector<int>& remaining) {
+            if (selected != std::vector<int>{0}) return false;
             selected.push_back(remaining.front());
             remaining.erase(remaining.begin());
             return true;
         };
         const COJO::StepwiseState<Scalar> state = fixture.state();
         COJO::selectStepwise(state);
-        if(!check(fixture.events == std::vector<int>{1, 1, 2},
-                  "COJO stepwise forward switch callback order differs") ||
-           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {0, 1}} &&
-                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}, {2}},
-                  "COJO stepwise forward switch entry inputs differ") ||
-           !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}},
-                  "COJO stepwise forward switch did not make one final backward call") ||
-           !check(state.algorithm == 0 && fixture.algorithm == 0,
-                  "COJO stepwise forward switch wrote back the algorithm") ||
-           !check(fixture.aliases, "COJO stepwise forward switch changed output aliases")) return false;
-        if(!check(fixture.selected == std::vector<int>{0, 1} &&
-                  fixture.remaining == std::vector<int>{2},
-                  "COJO stepwise forward switch selection differs") ||
-           !check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(100.0) &&
-                  fixture.standardErrors[0] == Scalar(200.0) && fixture.pvalues[0] == Scalar(300.0),
-                  "COJO stepwise forward switch outputs differ")) return false;
+        if (!check(fixture.events == std::vector<int>{1, 1, 2},
+                   "COJO stepwise forward switch callback order differs") ||
+            !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {0, 1}} &&
+                       fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}, {2}},
+                   "COJO stepwise forward switch entry inputs differ") ||
+            !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}},
+                   "COJO stepwise forward switch did not make one final backward call") ||
+            !check(state.algorithm == 0 && fixture.algorithm == 0,
+                   "COJO stepwise forward switch wrote back the algorithm") ||
+            !check(fixture.aliases, "COJO stepwise forward switch changed output aliases")) return false;
+        if (!check(fixture.selected == std::vector<int>{0, 1} &&
+                       fixture.remaining == std::vector<int>{2},
+                   "COJO stepwise forward switch selection differs") ||
+            !check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(100.0) &&
+                       fixture.standardErrors[0] == Scalar(200.0) && fixture.pvalues[0] == Scalar(300.0),
+                   "COJO stepwise forward switch outputs differ")) return false;
     }
 
     {
@@ -1321,29 +1577,29 @@ bool testSelectStepwise() {
         chisq << 9.0, 8.0, 7.0, 6.0;
         pvalues = COJO::Vector<Scalar>::Constant(4, Scalar(0.0001));
         StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 4, 0.001, 0, 100);
-        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
-            if(selected.size() >= 3) return false;
+        fixture.entryAction = [](std::vector<int>& selected, std::vector<int>& remaining) {
+            if (selected.size() >= 3) return false;
             selected.push_back(remaining.front());
             remaining.erase(remaining.begin());
             return true;
         };
         const COJO::StepwiseState<Scalar> state = fixture.state();
         COJO::selectStepwise(state);
-        if(!check(fixture.events == std::vector<int>{1, 2, 1, 2, 1},
-                  "COJO true stepwise callback order differs") ||
-           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {0, 1}, {0, 1, 2}} &&
-                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3}, {2, 3}, {3}},
-                  "COJO true stepwise entry inputs differ") ||
-           !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}, {0, 1, 2}},
-                  "COJO true stepwise inner backward calls differ") ||
-           !check(state.algorithm == 0 && fixture.aliases,
-                  "COJO true stepwise changed algorithm or aliases")) return false;
-        if(!check(fixture.selected == std::vector<int>{0, 1, 2} &&
-                  fixture.remaining == std::vector<int>{3},
-                  "COJO true stepwise selection differs") ||
-           !check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(12.0) &&
-                  fixture.standardErrors[0] == Scalar(22.0) && fixture.pvalues[0] == Scalar(32.0),
-                  "COJO true stepwise outputs differ")) return false;
+        if (!check(fixture.events == std::vector<int>{1, 2, 1, 2, 1},
+                   "COJO true stepwise callback order differs") ||
+            !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {0, 1}, {0, 1, 2}} &&
+                       fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3}, {2, 3}, {3}},
+                   "COJO true stepwise entry inputs differ") ||
+            !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}, {0, 1, 2}},
+                   "COJO true stepwise inner backward calls differ") ||
+            !check(state.algorithm == 0 && fixture.aliases,
+                   "COJO true stepwise changed algorithm or aliases")) return false;
+        if (!check(fixture.selected == std::vector<int>{0, 1, 2} &&
+                       fixture.remaining == std::vector<int>{3},
+                   "COJO true stepwise selection differs") ||
+            !check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(12.0) &&
+                       fixture.standardErrors[0] == Scalar(22.0) && fixture.pvalues[0] == Scalar(32.0),
+                   "COJO true stepwise outputs differ")) return false;
     }
 
     {
@@ -1353,19 +1609,19 @@ bool testSelectStepwise() {
         StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 3, 0.001, 1, 100);
         const COJO::StepwiseState<Scalar> state = fixture.state();
         COJO::selectStepwise(state);
-        if(!check(fixture.events == std::vector<int>{1},
-                  "COJO stepwise entry rejection did not break immediately") ||
-           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
-                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}} &&
-                  fixture.backwardSelected.empty(),
-                  "COJO stepwise entry rejection callback inputs differ") ||
-           !check(fixture.selected == std::vector<int>{0} &&
-                  fixture.remaining == std::vector<int>{1, 2},
-                  "COJO stepwise entry rejection changed selection") ||
-           !check(fixture.aliases, "COJO stepwise entry rejection changed aliases")) return false;
-        if(!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(10.0) &&
-                  fixture.standardErrors[0] == Scalar(20.0) && fixture.pvalues[0] == Scalar(30.0),
-                  "COJO stepwise entry rejection outputs differ")) return false;
+        if (!check(fixture.events == std::vector<int>{1},
+                   "COJO stepwise entry rejection did not break immediately") ||
+            !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
+                       fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}} &&
+                       fixture.backwardSelected.empty(),
+                   "COJO stepwise entry rejection callback inputs differ") ||
+            !check(fixture.selected == std::vector<int>{0} &&
+                       fixture.remaining == std::vector<int>{1, 2},
+                   "COJO stepwise entry rejection changed selection") ||
+            !check(fixture.aliases, "COJO stepwise entry rejection changed aliases")) return false;
+        if (!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(10.0) &&
+                       fixture.standardErrors[0] == Scalar(20.0) && fixture.pvalues[0] == Scalar(30.0),
+                   "COJO stepwise entry rejection outputs differ")) return false;
     }
 
     {
@@ -1373,29 +1629,29 @@ bool testSelectStepwise() {
         chisq << 9.0, 8.0, 6.0, 7.0;
         pvalues = COJO::Vector<Scalar>::Constant(4, Scalar(0.0001));
         StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 4, 0.001, 0, 100);
-        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
-            if(selected != std::vector<int>{0}) return false;
+        fixture.entryAction = [](std::vector<int>& selected, std::vector<int>& remaining) {
+            if (selected != std::vector<int>{0}) return false;
             selected.push_back(remaining.front());
             remaining.erase(remaining.begin());
             return true;
         };
-        fixture.backwardAction = [](std::vector<int> &selected) { selected.clear(); };
+        fixture.backwardAction = [](std::vector<int>& selected) { selected.clear(); };
         const COJO::StepwiseState<Scalar> state = fixture.state();
         COJO::selectStepwise(state);
-        if(!check(fixture.events == std::vector<int>{1, 2, 1},
-                  "COJO stepwise reselection callback order differs") ||
-           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {3}} &&
-                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3}, {2}},
-                  "COJO stepwise reselection did not choose the largest remaining chisq") ||
-           !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}},
-                  "COJO stepwise reselection made an unexpected backward call") ||
-           !check(fixture.selected == std::vector<int>{3} &&
-                  fixture.remaining == std::vector<int>{2},
-                  "COJO stepwise reselection final indices differ") ||
-           !check(fixture.aliases, "COJO stepwise reselection changed aliases")) return false;
-        if(!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(11.0) &&
-                  fixture.standardErrors[0] == Scalar(21.0) && fixture.pvalues[0] == Scalar(31.0),
-                  "COJO stepwise reselection outputs differ")) return false;
+        if (!check(fixture.events == std::vector<int>{1, 2, 1},
+                   "COJO stepwise reselection callback order differs") ||
+            !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}, {3}} &&
+                       fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3}, {2}},
+                   "COJO stepwise reselection did not choose the largest remaining chisq") ||
+            !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}},
+                   "COJO stepwise reselection made an unexpected backward call") ||
+            !check(fixture.selected == std::vector<int>{3} &&
+                       fixture.remaining == std::vector<int>{2},
+                   "COJO stepwise reselection final indices differ") ||
+            !check(fixture.aliases, "COJO stepwise reselection changed aliases")) return false;
+        if (!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(11.0) &&
+                       fixture.standardErrors[0] == Scalar(21.0) && fixture.pvalues[0] == Scalar(31.0),
+                   "COJO stepwise reselection outputs differ")) return false;
     }
 
     {
@@ -1403,29 +1659,29 @@ bool testSelectStepwise() {
         chisq << 9.0, 8.0, 7.0;
         pvalues = COJO::Vector<Scalar>::Constant(3, Scalar(0.0001));
         StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 3, 0.001, 0, 100);
-        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
+        fixture.entryAction = [](std::vector<int>& selected, std::vector<int>& remaining) {
             selected.push_back(remaining.front());
             remaining.erase(remaining.begin());
             return true;
         };
-        fixture.backwardAction = [](std::vector<int> &selected) {
-            if(selected == std::vector<int>{0, 1}) selected.clear();
+        fixture.backwardAction = [](std::vector<int>& selected) {
+            if (selected == std::vector<int>{0, 1}) selected.clear();
         };
         const COJO::StepwiseState<Scalar> state = fixture.state();
         COJO::selectStepwise(state);
-        if(!check(fixture.events == std::vector<int>{1, 2, 2},
-                  "COJO stepwise remain-only post-loop callback order differs") ||
-           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
-                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}},
-                  "COJO stepwise remain-only reselection called entry") ||
-           !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}, {2}},
-                  "COJO stepwise remain-only post-loop backward inputs differ") ||
-           !check(fixture.selected == std::vector<int>{2} && fixture.remaining.empty(),
-                  "COJO stepwise remain-only final indices differ") ||
-           !check(fixture.aliases, "COJO stepwise remain-only path changed aliases")) return false;
-        if(!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(101.0) &&
-                  fixture.standardErrors[0] == Scalar(201.0) && fixture.pvalues[0] == Scalar(301.0),
-                  "COJO stepwise remain-only outputs differ")) return false;
+        if (!check(fixture.events == std::vector<int>{1, 2, 2},
+                   "COJO stepwise remain-only post-loop callback order differs") ||
+            !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
+                       fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2}},
+                   "COJO stepwise remain-only reselection called entry") ||
+            !check(fixture.backwardSelected == std::vector<std::vector<int>>{{0, 1}, {2}},
+                   "COJO stepwise remain-only post-loop backward inputs differ") ||
+            !check(fixture.selected == std::vector<int>{2} && fixture.remaining.empty(),
+                   "COJO stepwise remain-only final indices differ") ||
+            !check(fixture.aliases, "COJO stepwise remain-only path changed aliases")) return false;
+        if (!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(101.0) &&
+                       fixture.standardErrors[0] == Scalar(201.0) && fixture.pvalues[0] == Scalar(301.0),
+                   "COJO stepwise remain-only outputs differ")) return false;
     }
 
     {
@@ -1435,31 +1691,24 @@ bool testSelectStepwise() {
         chisq << 9.0, 8.0, 7.0, 6.0, 5.0, 4.0;
         pvalues = COJO::Vector<Scalar>::Constant(6, Scalar(0.0001));
         StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 6, 0.001, 1, 100);
-        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
-            if(selected.size() >= 5) return false;
+        fixture.entryAction = [](std::vector<int>& selected, std::vector<int>& remaining) {
+            if (selected.size() >= 5) return false;
             selected.push_back(remaining.front());
             remaining.erase(remaining.begin());
             return true;
         };
         const COJO::StepwiseState<Scalar> state = fixture.state();
         COJO::selectStepwise(state);
-        if(!check(fixture.events == std::vector<int>{1, 1, 1, 1, 1},
-                  "COJO stepwise five-SNP progress callback order differs") ||
-           !check(fixture.entrySelected == std::vector<std::vector<int>>{
-                      {0}, {0, 1}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}} &&
-                  fixture.entryRemaining == std::vector<std::vector<int>>{
-                      {1, 2, 3, 4, 5}, {2, 3, 4, 5}, {3, 4, 5}, {4, 5}, {5}},
-                  "COJO stepwise five-SNP progress entry inputs differ") ||
-           !check(fixture.backwardSelected.empty(),
-                  "COJO stepwise five-SNP progress made a backward call") ||
-           !check(fixture.selected == std::vector<int>{0, 1, 2, 3, 4} &&
-                  fixture.remaining == std::vector<int>{5},
-                  "COJO stepwise five-SNP progress selection differs") ||
-           !check(state.algorithm == 1 && fixture.aliases,
-                  "COJO stepwise five-SNP progress changed algorithm or aliases")) return false;
-        if(!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(14.0) &&
-                  fixture.standardErrors[0] == Scalar(24.0) && fixture.pvalues[0] == Scalar(34.0),
-                  "COJO stepwise five-SNP progress outputs differ")) return false;
+        if (!check(fixture.events == std::vector<int>{1, 1, 1, 1, 1},
+                   "COJO stepwise five-SNP progress callback order differs") ||
+            !check(fixture.entrySelected == std::vector<std::vector<int>>{
+                                                {0}, {0, 1}, {0, 1, 2}, {0, 1, 2, 3}, {0, 1, 2, 3, 4}} &&
+                       fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3, 4, 5}, {2, 3, 4, 5}, {3, 4, 5}, {4, 5}, {5}},
+                   "COJO stepwise five-SNP progress entry inputs differ") ||
+            !check(fixture.backwardSelected.empty(), "COJO stepwise five-SNP progress made a backward call") || !check(fixture.selected == std::vector<int>{0, 1, 2, 3, 4} && fixture.remaining == std::vector<int>{5}, "COJO stepwise five-SNP progress selection differs") || !check(state.algorithm == 1 && fixture.aliases, "COJO stepwise five-SNP progress changed algorithm or aliases")) return false;
+        if (!check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(14.0) &&
+                       fixture.standardErrors[0] == Scalar(24.0) && fixture.pvalues[0] == Scalar(34.0),
+                   "COJO stepwise five-SNP progress outputs differ")) return false;
     }
 
     {
@@ -1467,46 +1716,48 @@ bool testSelectStepwise() {
         chisq << 9.0, 8.0, 7.0, 6.0, 5.0;
         pvalues = COJO::Vector<Scalar>::Constant(5, Scalar(0.0001));
         StepwiseFixture<Scalar> fixture({}, chisq, pvalues, 5, 0.001, 1, 2);
-        fixture.entryAction = [](std::vector<int> &selected, std::vector<int> &remaining) {
+        fixture.entryAction = [](std::vector<int>& selected, std::vector<int>& remaining) {
             selected.push_back(remaining.front());
             remaining.erase(remaining.begin());
             return true;
         };
         const COJO::StepwiseState<Scalar> state = fixture.state();
         COJO::selectStepwise(state);
-        if(!check(fixture.events == std::vector<int>{1},
-                  "COJO stepwise topSNPs termination callback order differs") ||
-           !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
-                  fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3, 4}} &&
-                  fixture.backwardSelected.empty(),
-                  "COJO stepwise topSNPs termination inputs differ") ||
-           !check(fixture.selected == std::vector<int>{0, 1} &&
-                  fixture.remaining == std::vector<int>{2, 3, 4},
-                  "COJO stepwise topSNPs termination indices differ") ||
-           !check(fixture.aliases, "COJO stepwise topSNPs termination changed aliases")) return false;
+        if (!check(fixture.events == std::vector<int>{1},
+                   "COJO stepwise topSNPs termination callback order differs") ||
+            !check(fixture.entrySelected == std::vector<std::vector<int>>{{0}} &&
+                       fixture.entryRemaining == std::vector<std::vector<int>>{{1, 2, 3, 4}} &&
+                       fixture.backwardSelected.empty(),
+                   "COJO stepwise topSNPs termination inputs differ") ||
+            !check(fixture.selected == std::vector<int>{0, 1} &&
+                       fixture.remaining == std::vector<int>{2, 3, 4},
+                   "COJO stepwise topSNPs termination indices differ") ||
+            !check(fixture.aliases, "COJO stepwise topSNPs termination changed aliases")) return false;
         return check(fixture.effects.size() == 1 && fixture.effects[0] == Scalar(10.0) &&
-                     fixture.standardErrors[0] == Scalar(20.0) && fixture.pvalues[0] == Scalar(30.0),
+                         fixture.standardErrors[0] == Scalar(20.0) && fixture.pvalues[0] == Scalar(30.0),
                      "COJO stepwise topSNPs termination outputs differ");
     }
 }
 
-}
+} // namespace
 
 int main() {
     return testPartitionGiven() && testWriteGiven() && testWriteConditional() && testWriteJoint() &&
-        testSummaryMoments<float>() && testSummaryMoments<double>() &&
-        testWriteLd<float>() && testWriteLd<double>() &&
-        testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
-        testJointZeroBNiDiagonal<float>() && testJointZeroBNiDiagonal<double>() &&
-        testSelectEntry<float>() && testSelectEntry<double>() &&
-        testSelectBackward<float>() && testSelectBackward<double>() &&
-        testSelectStepwise<float>() && testSelectStepwise<double>() &&
-        testInitializeB<float>() && testInitializeB<double>() &&
-        testInitializeZ<float>() && testInitializeZ<double>() &&
-        testInsertBAndZ<float>() && testInsertBAndZ<double>() &&
-        testInsertBAndZCollinearFailure<float>() && testInsertBAndZCollinearFailure<double>() &&
-        testInsertBAndZEmptyZ<float>() && testInsertBAndZEmptyZ<double>() &&
-        testEraseBAndZ<float>() && testEraseBAndZ<double>() &&
-        testEraseBAndZEmptyZ<float>() && testEraseBAndZEmptyZ<double>() &&
-        testEraseBAndZToEmpty<float>() && testEraseBAndZToEmpty<double>() ? 0 : 1;
+                   testSummaryMoments<float>() && testSummaryMoments<double>() &&
+                   testWriteLd<float>() && testWriteLd<double>() &&
+                   testLD<float>() && testLD<double>() && testPrecision<float>() && testPrecision<double>() &&
+                   testJointZeroBNiDiagonal<float>() && testJointZeroBNiDiagonal<double>() &&
+                   testSelectEntry<float>() && testSelectEntry<double>() &&
+                   testSelectBackward<float>() && testSelectBackward<double>() &&
+                   testSelectStepwise<float>() && testSelectStepwise<double>() &&
+                   testInitializeB<float>() && testInitializeB<double>() &&
+                   testInitializeZ<float>() && testInitializeZ<double>() &&
+                   testInsertBAndZ<float>() && testInsertBAndZ<double>() &&
+                   testInsertBAndZCollinearFailure<float>() && testInsertBAndZCollinearFailure<double>() &&
+                   testInsertBAndZEmptyZ<float>() && testInsertBAndZEmptyZ<double>() &&
+                   testEraseBAndZ<float>() && testEraseBAndZ<double>() &&
+                   testEraseBAndZEmptyZ<float>() && testEraseBAndZEmptyZ<double>() &&
+                   testEraseBAndZToEmpty<float>() && testEraseBAndZToEmpty<double>()
+               ? 0
+               : 1;
 }

@@ -15,18 +15,18 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-template<typename Scalar>
-bool checkEffects(const SNPBLUP::Matrix<Scalar> &actual, const double expected[2][2],
-                  double tolerance, const char *label) {
-    for(int i = 0; i < 2; i++) {
-        for(int j = 0; j < 2; j++) {
-            if(std::abs(actual(i, j) - expected[i][j]) >= tolerance) {
+template <typename Scalar>
+bool checkEffects(const SNPBLUP::Matrix<Scalar>& actual, const double expected[2][2],
+                  double tolerance, const char* label) {
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < 2; j++) {
+            if (std::abs(actual(i, j) - expected[i][j]) >= tolerance) {
                 std::cerr << label << " differs at " << i << "," << j << ": "
                           << actual(i, j) << " != " << expected[i][j] << std::endl;
                 return false;
@@ -36,7 +36,7 @@ bool checkEffects(const SNPBLUP::Matrix<Scalar> &actual, const double expected[2
     return true;
 }
 
-bool checkOutput(const std::string &prefix, const double expected[2][2], double tolerance) {
+bool checkOutput(const std::string& prefix, const double expected[2][2], double tolerance) {
     std::ifstream stream(prefix + ".snp.blp");
     std::ostringstream contents;
     contents << stream.rdbuf();
@@ -44,34 +44,34 @@ bool checkOutput(const std::string &prefix, const double expected[2][2], double 
     std::istringstream lines(contents.str());
     std::string line;
     int row = 0;
-    while(std::getline(lines, line)) {
-        if(!check(!line.empty() && line.back() == '\t', "BLUP output lost its trailing tab") ||
-           !check(row < 2, "BLUP output has too many rows")) return false;
+    while (std::getline(lines, line)) {
+        if (!check(!line.empty() && line.back() == '\t', "BLUP output lost its trailing tab") ||
+            !check(row < 2, "BLUP output has too many rows")) return false;
         std::istringstream fields(line);
         std::string snp;
         std::string allele;
         double first = 0.0;
         double second = 0.0;
-        if(!check(static_cast<bool>(fields >> snp >> allele >> first >> second),
-                  "BLUP output row is incomplete") ||
-           !check(snp == "rs" + std::to_string(row) && allele == (row == 0 ? "A" : "G"),
-                  "BLUP output SNP or allele differs") ||
-           !check(std::abs(first - expected[row][0]) < tolerance &&
-                  std::abs(second - expected[row][1]) < tolerance,
-                  "BLUP output values differ")) return false;
+        if (!check(static_cast<bool>(fields >> snp >> allele >> first >> second),
+                   "BLUP output row is incomplete") ||
+            !check(snp == "rs" + std::to_string(row) && allele == (row == 0 ? "A" : "G"),
+                   "BLUP output SNP or allele differs") ||
+            !check(std::abs(first - expected[row][0]) < tolerance &&
+                       std::abs(second - expected[row][1]) < tolerance,
+                   "BLUP output values differ")) return false;
         row++;
     }
     return check(row == 2, "BLUP output row count differs");
 }
 
-bool writeFile(const std::filesystem::path &path, const std::string &contents) {
+bool writeFile(const std::filesystem::path& path, const std::string& contents) {
     std::ofstream output(path, std::ios::binary);
     output << contents;
     output.close();
     return check(static_cast<bool>(output), "could not write " + path.string());
 }
 
-bool testReadGeneticValues(const std::filesystem::path &directory) {
+bool testReadGeneticValues(const std::filesystem::path& directory) {
     const auto path = directory / "individual.blup";
     // The only-ID row is skipped, the first record has fields beyond the final
     // width, the last record has no trailing newline, and its six fields are
@@ -83,9 +83,9 @@ bool testReadGeneticValues(const std::filesystem::path &directory) {
         "F1 A 1.25 2.25 3.25 4.25 5.25 6.25 7.25\n"
         "F2 B 11 21 31 41 51 61\n"
         "F1 A 7 8 9 10 11 12";
-    if(!writeFile(path, contents)) return false;
+    if (!writeFile(path, contents)) return false;
     std::ifstream input(path);
-    if(!check(static_cast<bool>(input), "could not open " + path.string())) return false;
+    if (!check(static_cast<bool>(input), "could not open " + path.string())) return false;
     const SNPBLUP::GeneticValues values = SNPBLUP::readGeneticValues(input);
     input.close();
 
@@ -101,29 +101,33 @@ bool testReadGeneticValues(const std::filesystem::path &directory) {
     bool ok = check(values.ids == expectedIds, "genetic-value IDs differ");
     ok = check(values.rows == expectedRows, "genetic-value rows differ") && ok;
     ok = check(values.columnCount == 6,
-               "genetic-value column count does not follow the final split") && ok;
+               "genetic-value column count does not follow the final split") &&
+         ok;
 
     // A skipped row still leaves its split count as the final column count.
     const auto skippedPath = directory / "skipped.blup";
-    if(!writeFile(skippedPath, "F1 A 1 2 3 4\nF2 B\n")) return false;
+    if (!writeFile(skippedPath, "F1 A 1 2 3 4\nF2 B\n")) return false;
     std::ifstream skippedInput(skippedPath);
-    if(!check(static_cast<bool>(skippedInput),
-              "could not open " + skippedPath.string())) return false;
+    if (!check(static_cast<bool>(skippedInput),
+               "could not open " + skippedPath.string())) return false;
     const SNPBLUP::GeneticValues skipped =
         SNPBLUP::readGeneticValues(skippedInput);
     skippedInput.close();
     ok = check(skipped.ids == std::vector<std::string>{"F1:A"},
-               "skipped row was appended") && ok;
+               "skipped row was appended") &&
+         ok;
     ok = check(skipped.rows == std::vector<std::vector<std::string>>{
-                   {"1", "2", "3", "4"}},
-               "skipped row changed the kept rows") && ok;
+                                   {"1", "2", "3", "4"}},
+               "skipped row changed the kept rows") &&
+         ok;
     ok = check(skipped.columnCount == 0,
-               "skipped row did not update the final column count") && ok;
+               "skipped row did not update the final column count") &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testAlignGeneticValues(const std::string &name) {
+template <typename Scalar>
+bool testAlignGeneticValues(const std::string& name) {
     const std::string label = "align genetic values<" + name + ">";
     // Keep rows are F2:B, F1:C, F1:A, F1:A. F1:A maps to its first keep row 2,
     // so the repeated keep row 3 stays untouched. File order is shuffled,
@@ -146,25 +150,25 @@ bool testAlignGeneticValues(const std::string &name) {
     const Scalar sentinel = static_cast<Scalar>(-9876.5);
     SNPBLUP::Matrix<Scalar> destination(4, 3);
     destination.setConstant(sentinel);
-    Scalar *const data = destination.data();
+    Scalar* const data = destination.data();
 
     SNPBLUP::alignGeneticValues(destination, ids, rows, sampleMap.idRows, 4);
 
     bool ok = check(destination.rows() == 4 && destination.cols() == 3,
                     label + " resized the destination");
     ok = check(destination.data() == data,
-               label + " reallocated the destination") && ok;
+               label + " reallocated the destination") &&
+         ok;
     const Scalar expected[4][3] = {
         {static_cast<Scalar>(4.25), static_cast<Scalar>(0.0), sentinel},
         {sentinel, sentinel, sentinel},
         {static_cast<Scalar>(7.75), static_cast<Scalar>(9.75), sentinel},
         {sentinel, sentinel, sentinel},
     };
-    for(int row = 0; row < 4; row++) {
-        for(int column = 0; column < 3; column++) {
-            if(destination(row, column) == expected[row][column]) continue;
-            ok = check(false, label + " differs at " + std::to_string(row) + ","
-                                   + std::to_string(column));
+    for (int row = 0; row < 4; row++) {
+        for (int column = 0; column < 3; column++) {
+            if (destination(row, column) == expected[row][column]) continue;
+            ok = check(false, label + " differs at " + std::to_string(row) + "," + std::to_string(column));
         }
     }
 
@@ -175,27 +179,30 @@ bool testAlignGeneticValues(const std::string &name) {
     const std::map<std::string, int> extraSampleRows{{"F1:A", 0}};
     SNPBLUP::Matrix<Scalar> extra(1, 4);
     extra.setConstant(sentinel);
-    Scalar *const extraData = extra.data();
+    Scalar* const extraData = extra.data();
     SNPBLUP::alignGeneticValues(extra, extraIds, extraRows, extraSampleRows, 6);
     ok = check(extra.rows() == 1 && extra.cols() == 4,
-               label + " resized the extra destination") && ok;
+               label + " resized the extra destination") &&
+         ok;
     ok = check(extra.data() == extraData,
-               label + " reallocated the extra destination") && ok;
+               label + " reallocated the extra destination") &&
+         ok;
     const Scalar extraExpected[3] = {
         static_cast<Scalar>(1.5), static_cast<Scalar>(3.5),
         static_cast<Scalar>(5.5)};
-    for(int column = 0; column < 3; column++) {
+    for (int column = 0; column < 3; column++) {
         ok = check(extra(0, column) == extraExpected[column],
-                   label + " extra pair differs at column "
-                       + std::to_string(column)) && ok;
+                   label + " extra pair differs at column " + std::to_string(column)) &&
+             ok;
     }
     ok = check(extra(0, 3) == sentinel,
-               label + " wrote a pair beyond columnCount") && ok;
+               label + " wrote a pair beyond columnCount") &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testPrecision(const std::filesystem::path &directory, const std::string &name,
+template <typename Scalar>
+bool testPrecision(const std::filesystem::path& directory, const std::string& name,
                    double tolerance) {
     const std::vector<int> include{0, 1};
     const std::vector<int> keep{0, 1, 2, 3};
@@ -214,37 +221,37 @@ bool testPrecision(const std::filesystem::path &directory, const std::string &na
     const SNPBLUP::Matrix<Scalar> hard = SNPBLUP::hardCalls(
         hardInput, snp1, snp2, {"A", "A"}, {"A", "G"}, genetic);
     const double hardExpected[2][2] = {{8.0 / 3.0, -4.0}, {0.0, 0.0}};
-    if(!checkEffects(hard, hardExpected, tolerance, "hard-call BLUP")) return false;
+    if (!checkEffects(hard, hardExpected, tolerance, "hard-call BLUP")) return false;
 
     std::vector<std::vector<float>> genoDose{{0.0f, 1.0f}, {1.0f, 1.0f}, {2.0f, 1.0f}, {1.0f, 1.0f}};
     const std::vector<double> dosageMu{1.0, 1.0};
     const SNPBLUP::Input dosageInput{include, keep, dosageMu};
     const SNPBLUP::Matrix<Scalar> dosage = SNPBLUP::dosage(dosageInput, genoDose, genetic);
     const double dosageExpected[2][2] = {{1.5, -2.25}, {0.0, 0.0}};
-    if(!checkEffects(dosage, dosageExpected, tolerance, "dosage BLUP")) return false;
+    if (!checkEffects(dosage, dosageExpected, tolerance, "dosage BLUP")) return false;
     const double centeredExpected[4] = {-1.0, 0.0, 1.0, 0.0};
-    for(int i = 0; i < 4; i++) {
-        if(!check(genoDose[i][0] == centeredExpected[i] && genoDose[i][1] == 0.0f,
-                  "dosage was not centered in place")) return false;
+    for (int i = 0; i < 4; i++) {
+        if (!check(genoDose[i][0] == centeredExpected[i] && genoDose[i][1] == 0.0f,
+                   "dosage was not centered in place")) return false;
     }
 
     SNPBLUP::write(hard, include, {"rs0", "rs1"}, {"A", "G"}, (directory / (name + "_hard")).string());
-    if(!checkOutput((directory / (name + "_hard")).string(), hardExpected, 2e-5)) return false;
+    if (!checkOutput((directory / (name + "_hard")).string(), hardExpected, 2e-5)) return false;
     SNPBLUP::write(dosage, include, {"rs0", "rs1"}, {"A", "G"}, (directory / (name + "_dosage")).string());
     return checkOutput((directory / (name + "_dosage")).string(), dosageExpected, 2e-5);
 }
 
-}
+} // namespace
 
 int main() {
     const auto directory = std::filesystem::temp_directory_path() /
-        ("gcta_snp_blup_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
+                           ("gcta_snp_blup_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);
     const bool passed = testReadGeneticValues(directory) &&
-        testAlignGeneticValues<float>("float") &&
-        testAlignGeneticValues<double>("double") &&
-        testPrecision<float>(directory, "float", 2e-5) &&
-        testPrecision<double>(directory, "double", 1e-10);
+                        testAlignGeneticValues<float>("float") &&
+                        testAlignGeneticValues<double>("double") &&
+                        testPrecision<float>(directory, "float", 2e-5) &&
+                        testPrecision<double>(directory, "double", 1e-10);
     std::filesystem::remove_all(directory);
     return passed ? 0 : 1;
 }

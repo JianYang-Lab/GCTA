@@ -12,7 +12,7 @@
 // association analyses. It takes over the genotype data base slice so the
 // genotype, marker and GRM readers operate on the same legacy state.
 class MLMAWorkflow : public GenotypeData {
-public:
+  public:
     struct Options {
         std::string grmFile;
         bool multiGrm = false;
@@ -37,12 +37,12 @@ public:
         bool allowConstrainedRun = false;
     };
 
-    MLMAWorkflow(GenotypeData &&data, Options options);
+    MLMAWorkflow(GenotypeData&& data, Options options);
 
     void run();
     void runLoco();
 
-private:
+  private:
     Options _options;
 };
 

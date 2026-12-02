@@ -11,63 +11,55 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-bool expectIds(const std::vector<std::string> &actual,
-               const std::vector<std::string> &expected,
-               const std::string &label) {
+bool expectIds(const std::vector<std::string>& actual,
+               const std::vector<std::string>& expected,
+               const std::string& label) {
     bool ok = check(actual.size() == expected.size(),
-                    label + " size is " + std::to_string(actual.size())
-                        + ", expected " + std::to_string(expected.size()));
+                    label + " size is " + std::to_string(actual.size()) + ", expected " + std::to_string(expected.size()));
     const std::size_t common = std::min(actual.size(), expected.size());
-    for(std::size_t i = 0; i < common; i++) {
-        if(actual[i] == expected[i]) continue;
-        ok = check(false, label + " row " + std::to_string(i) + " is \""
-                          + actual[i] + "\", expected \"" + expected[i]
-                          + "\"");
+    for (std::size_t i = 0; i < common; i++) {
+        if (actual[i] == expected[i]) continue;
+        ok = check(false, label + " row " + std::to_string(i) + " is \"" + actual[i] + "\", expected \"" + expected[i] + "\"");
     }
     return ok;
 }
 
-bool expectRow(const std::map<std::string, int> &idRows,
-               const std::string &id, int expectedRow,
-               const std::string &label) {
+bool expectRow(const std::map<std::string, int>& idRows,
+               const std::string& id, int expectedRow,
+               const std::string& label) {
     const std::map<std::string, int>::const_iterator iter = idRows.find(id);
-    if(iter == idRows.end()) {
+    if (iter == idRows.end()) {
         return check(false, label + " has no row for \"" + id + "\"");
     }
     return check(iter->second == expectedRow,
-                 label + " row for \"" + id + "\" is "
-                     + std::to_string(iter->second) + ", expected "
-                     + std::to_string(expectedRow));
+                 label + " row for \"" + id + "\" is " + std::to_string(iter->second) + ", expected " + std::to_string(expectedRow));
 }
 
-bool expectAbsent(const std::map<std::string, int> &idRows,
-                  const std::string &id, const std::string &label) {
+bool expectAbsent(const std::map<std::string, int>& idRows,
+                  const std::string& id, const std::string& label) {
     return check(idRows.find(id) == idRows.end(),
                  label + " unexpectedly has a row for \"" + id + "\"");
 }
 
-template<typename Scalar>
-bool expectPhenotype(const REMLSampleLayout::Vector<Scalar> &actual,
-                     const std::vector<double> &expected,
-                     const std::string &label) {
+template <typename Scalar>
+bool expectPhenotype(const REMLSampleLayout::Vector<Scalar>& actual,
+                     const std::vector<double>& expected,
+                     const std::string& label) {
     bool ok = check(actual.size() == static_cast<int>(expected.size()),
-                    label + " size is " + std::to_string(actual.size())
-                        + ", expected " + std::to_string(expected.size()));
+                    label + " size is " + std::to_string(actual.size()) + ", expected " + std::to_string(expected.size()));
     const std::size_t common =
         std::min(static_cast<std::size_t>(actual.size()), expected.size());
-    for(std::size_t i = 0; i < common; i++) {
-        if(static_cast<double>(actual(static_cast<int>(i))) == expected[i]) {
+    for (std::size_t i = 0; i < common; i++) {
+        if (static_cast<double>(actual(static_cast<int>(i))) == expected[i]) {
             continue;
         }
-        ok = check(false, label + " row " + std::to_string(i) + " is "
-                          + std::to_string(actual(static_cast<int>(i)))
-                          + ", expected " + std::to_string(expected[i]));
+        ok = check(false, label + " row " + std::to_string(i) + " is " + std::to_string(actual(static_cast<int>(i))) + ", expected " + std::to_string(expected[i]));
     }
     return ok;
 }
@@ -78,7 +70,7 @@ bool expectPhenotype(const REMLSampleLayout::Vector<Scalar> &actual,
 // F1:A is a known sample that was filtered out of keep; both are skipped.
 // F2:C appears twice and the later record must win. F3:E carries a numeric
 // prefix so atof is exercised rather than a whole-string conversion.
-template<typename Scalar>
+template <typename Scalar>
 bool testKeepOrderAndAlignment() {
     const std::vector<std::string> familyIds = {
         "F1", "F1", "F2", "F2", "F3"};
@@ -105,9 +97,8 @@ bool testKeepOrderAndAlignment() {
                 1);
         ok = expectIds(layout.ids, expectedIds, "first-trait ids") && ok;
         ok = check(layout.idRows.size() == 4,
-                   "first-trait id map has "
-                       + std::to_string(layout.idRows.size())
-                       + " rows, expected 4") && ok;
+                   "first-trait id map has " + std::to_string(layout.idRows.size()) + " rows, expected 4") &&
+             ok;
         ok = expectRow(layout.idRows, "F2:D", 0, "first-trait id map") && ok;
         ok = expectRow(layout.idRows, "F1:B", 1, "first-trait id map") && ok;
         ok = expectRow(layout.idRows, "F3:E", 2, "first-trait id map") && ok;
@@ -115,7 +106,8 @@ bool testKeepOrderAndAlignment() {
         ok = expectAbsent(layout.idRows, "GHOST:Z", "first-trait id map") && ok;
         ok = expectAbsent(layout.idRows, "F1:A", "first-trait id map") && ok;
         ok = expectPhenotype(layout.phenotype, {1.5, 0.0, 9.5, 3.75},
-                             "first-trait phenotype") && ok;
+                             "first-trait phenotype") &&
+             ok;
     }
     {
         const REMLSampleLayout::Layout<Scalar> layout =
@@ -124,7 +116,8 @@ bool testKeepOrderAndAlignment() {
                 2);
         ok = expectIds(layout.ids, expectedIds, "second-trait ids") && ok;
         ok = expectPhenotype(layout.phenotype, {10.5, 0.0, 90.5, 30.75},
-                             "second-trait phenotype") && ok;
+                             "second-trait phenotype") &&
+             ok;
     }
     return ok;
 }
@@ -132,7 +125,7 @@ bool testKeepOrderAndAlignment() {
 // A repeated FID:IID in keep cannot add a second map row: insert keeps row 0,
 // so the phenotype record fills row 0 and the repeated id string at row 1
 // stays zero.
-template<typename Scalar>
+template <typename Scalar>
 bool testDuplicateKeepKeepsFirstRow() {
     const std::vector<std::string> familyIds = {"D", "D"};
     const std::vector<std::string> individualIds = {"x", "x"};
@@ -146,11 +139,12 @@ bool testDuplicateKeepKeepsFirstRow() {
             familyIds, individualIds, keep, phenotypeIDs, phenotypeValues, 1);
     bool ok = expectIds(layout.ids, {"D:x", "D:x"}, "duplicate ids");
     ok = check(layout.idRows.size() == 1,
-               "duplicate id map has " + std::to_string(layout.idRows.size())
-                   + " rows, expected 1") && ok;
+               "duplicate id map has " + std::to_string(layout.idRows.size()) + " rows, expected 1") &&
+         ok;
     ok = expectRow(layout.idRows, "D:x", 0, "duplicate id map") && ok;
     return expectPhenotype(layout.phenotype, {12.5, 0.0},
-                           "duplicate phenotype") && ok;
+                           "duplicate phenotype") &&
+           ok;
 }
 
 // Noncontiguous keep order, a shuffled phenotype file with an unknown ID, and
@@ -172,9 +166,8 @@ bool testPrimitiveSampleMap() {
                         {"F5:E", "F3:C", "F1:A", "F4:D", "F1:A"},
                         "primitive sample ids");
     ok = check(samples.idRows.size() == 4,
-               "primitive sample map has "
-                   + std::to_string(samples.idRows.size())
-                   + " rows, expected 4") && ok;
+               "primitive sample map has " + std::to_string(samples.idRows.size()) + " rows, expected 4") &&
+         ok;
     ok = expectRow(samples.idRows, "F5:E", 0, "primitive sample map") && ok;
     ok = expectRow(samples.idRows, "F3:C", 1, "primitive sample map") && ok;
     ok = expectRow(samples.idRows, "F1:A", 2, "primitive sample map") && ok;
@@ -184,7 +177,7 @@ bool testPrimitiveSampleMap() {
     return ok;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testPrimitiveFillPhenotype() {
     const std::vector<std::string> familyIds = {
         "F1", "F2", "F3", "F4", "F5", "F1"};
@@ -212,7 +205,8 @@ bool testPrimitiveFillPhenotype() {
                 samples.idRows, static_cast<int>(keep.size()), phenotypeIDs,
                 phenotypeValues, 1);
         ok = expectPhenotype(phenotype, {4.5, 3.75, 5.25, 1.25, 0.0},
-                             "primitive first-trait phenotype") && ok;
+                             "primitive first-trait phenotype") &&
+             ok;
     }
     {
         const REMLSampleLayout::Vector<Scalar> phenotype =
@@ -220,14 +214,15 @@ bool testPrimitiveFillPhenotype() {
                 samples.idRows, static_cast<int>(keep.size()), phenotypeIDs,
                 phenotypeValues, 2);
         ok = expectPhenotype(phenotype, {40.0, 30.0, 50.0, 10.0, 0.0},
-                             "primitive second-trait phenotype") && ok;
+                             "primitive second-trait phenotype") &&
+             ok;
     }
     return ok;
 }
 
 // alignPhenotype is makeSampleMap followed by fillPhenotype, so every field
 // must match the primitives on the same inputs.
-template<typename Scalar>
+template <typename Scalar>
 bool testCompositionEquality() {
     const std::vector<std::string> familyIds = {
         "F1", "F2", "F3", "F4", "F5", "F1"};
@@ -249,7 +244,7 @@ bool testCompositionEquality() {
         REMLSampleLayout::makeSampleMap(familyIds, individualIds, keep);
 
     bool ok = true;
-    for(int trait = 1; trait <= 2; trait++) {
+    for (int trait = 1; trait <= 2; trait++) {
         const std::string label = "composition trait " + std::to_string(trait);
         const REMLSampleLayout::Layout<Scalar> layout =
             REMLSampleLayout::alignPhenotype<Scalar>(
@@ -261,11 +256,14 @@ bool testCompositionEquality() {
                 phenotypeValues, trait);
         ok = check(layout.ids == samples.ids, label + " ids differ") && ok;
         ok = check(layout.idRows == samples.idRows,
-                   label + " id map differs") && ok;
+                   label + " id map differs") &&
+             ok;
         ok = check(layout.phenotype.size() == phenotype.size(),
-                   label + " phenotype size differs") && ok;
+                   label + " phenotype size differs") &&
+             ok;
         ok = check((layout.phenotype.array() == phenotype.array()).all(),
-                   label + " phenotype differs") && ok;
+                   label + " phenotype differs") &&
+             ok;
     }
     return ok;
 }
@@ -286,21 +284,17 @@ bool testMigratedMlmaSampleMap() {
                         {"f2:i2", "f3:i3", "f1:i1", "f1:i1", "f1:i1"},
                         "migrated MLMA ids");
     ok = check(samples.idRows.size() == 3,
-               "migrated MLMA sample map has "
-                   + std::to_string(samples.idRows.size())
-                   + " rows, expected 3") && ok;
-    ok = expectRow(samples.idRows, "f2:i2", 0, "migrated MLMA sample map")
-        && ok;
-    ok = expectRow(samples.idRows, "f3:i3", 1, "migrated MLMA sample map")
-        && ok;
-    return expectRow(samples.idRows, "f1:i1", 2, "migrated MLMA sample map")
-        && ok;
+               "migrated MLMA sample map has " + std::to_string(samples.idRows.size()) + " rows, expected 3") &&
+         ok;
+    ok = expectRow(samples.idRows, "f2:i2", 0, "migrated MLMA sample map") && ok;
+    ok = expectRow(samples.idRows, "f3:i3", 1, "migrated MLMA sample map") && ok;
+    return expectRow(samples.idRows, "f1:i1", 2, "migrated MLMA sample map") && ok;
 }
 
 // The former MLMA::phenotype expectations, now expressed on the shared
 // primitive: the explicit sample count exceeds the map size for duplicate
 // keep rows, and the last record for a known id wins.
-template<typename Scalar>
+template <typename Scalar>
 bool testMigratedMlmaPhenotype() {
     const std::vector<std::string> phenotypeIDs = {
         "f3:i3", "absent", "f1:i1", "f2:i2", "f1:i1"};
@@ -320,27 +314,30 @@ bool testMigratedMlmaPhenotype() {
             REMLSampleLayout::fillPhenotype<Scalar>(
                 sampleIndices, 5, phenotypeIDs, values, 2);
         ok = check(second.size() == 5,
-                   "migrated MLMA phenotype sample count differs") && ok;
-        ok = check(second[1] == 350.0 && second[0] == -2.25
-                       && second[2] == 8.5,
-                   "migrated MLMA selected column or conversion differs") && ok;
+                   "migrated MLMA phenotype sample count differs") &&
+             ok;
+        ok = check(second[1] == 350.0 && second[0] == -2.25 && second[2] == 8.5,
+                   "migrated MLMA selected column or conversion differs") &&
+             ok;
         ok = check(second[3] == 0.0 && second[4] == 0.0,
-                   "migrated MLMA untouched samples are not zero") && ok;
+                   "migrated MLMA untouched samples are not zero") &&
+             ok;
     }
     {
         const REMLSampleLayout::Vector<Scalar> first =
             REMLSampleLayout::fillPhenotype<Scalar>(
                 sampleIndices, 5, phenotypeIDs, values, 1);
         ok = check(first[1] == 1.5 && first[0] == 5.5 && first[2] == 7.5,
-                   "migrated MLMA first column differs") && ok;
+                   "migrated MLMA first column differs") &&
+             ok;
         ok = check(first[3] == 0.0 && first[4] == 0.0,
-                   "migrated MLMA first column untouched samples are not zero")
-            && ok;
+                   "migrated MLMA first column untouched samples are not zero") &&
+             ok;
     }
     return ok;
 }
 
-}
+} // namespace
 
 int main() {
     bool success = true;
@@ -356,7 +353,7 @@ int main() {
     success = testMigratedMlmaSampleMap() && success;
     success = testMigratedMlmaPhenotype<float>() && success;
     success = testMigratedMlmaPhenotype<double>() && success;
-    if(!success) {
+    if (!success) {
         std::cerr << "analysis.reml_sample_layout failed" << std::endl;
         return 1;
     }

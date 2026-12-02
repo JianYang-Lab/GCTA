@@ -11,55 +11,55 @@
 
 namespace {
 
-bool check(bool condition, const char *message) {
-    if(condition) return true;
+bool check(bool condition, const char* message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 using Matrix = REMLInformation::Matrix<Scalar>;
 
-template<typename Scalar>
+template <typename Scalar>
 using Vector = REMLInformation::Vector<Scalar>;
 
-template<typename Scalar>
+template <typename Scalar>
 using Sparse = REMLInformation::Sparse<Scalar>;
 
-template<typename Scalar>
+template <typename Scalar>
 using Components = REMLInformation::Components<Scalar>;
 
-template<typename Scalar>
+template <typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
     const int rowCount = static_cast<int>(rows.size());
     const int columnCount = rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
     Matrix<Scalar> result(rowCount, columnCount);
     int row = 0;
-    for(const auto &values : rows) {
+    for (const auto& values : rows) {
         int column = 0;
-        for(double value : values) result(row, column++) = static_cast<Scalar>(value);
+        for (double value : values) result(row, column++) = static_cast<Scalar>(value);
         row++;
     }
     return result;
 }
 
-bool checkClose(double actual, double expected, double tolerance, const char *message) {
-    if(std::abs(actual - expected) <= tolerance * std::max(1.0, std::abs(expected))) {
+bool checkClose(double actual, double expected, double tolerance, const char* message) {
+    if (std::abs(actual - expected) <= tolerance * std::max(1.0, std::abs(expected))) {
         return true;
     }
     std::cerr << message << ": " << actual << " != " << expected << std::endl;
     return false;
 }
 
-template<typename Scalar>
-bool checkMatrix(const Matrix<Scalar> &actual, const Matrix<Scalar> &expected,
-                 double tolerance, const char *label) {
-    if(!check(actual.rows() == expected.rows() && actual.cols() == expected.cols(),
-              "matrix dimensions differ")) return false;
-    for(int i = 0; i < actual.rows(); i++) {
-        for(int j = 0; j < actual.cols(); j++) {
-            if(!checkClose(static_cast<double>(actual(i, j)),
-                           static_cast<double>(expected(i, j)), tolerance, label)) {
+template <typename Scalar>
+bool checkMatrix(const Matrix<Scalar>& actual, const Matrix<Scalar>& expected,
+                 double tolerance, const char* label) {
+    if (!check(actual.rows() == expected.rows() && actual.cols() == expected.cols(),
+               "matrix dimensions differ")) return false;
+    for (int i = 0; i < actual.rows(); i++) {
+        for (int j = 0; j < actual.cols(); j++) {
+            if (!checkClose(static_cast<double>(actual(i, j)),
+                            static_cast<double>(expected(i, j)), tolerance, label)) {
                 std::cerr << " at " << i << "," << j << std::endl;
                 return false;
             }
@@ -68,14 +68,14 @@ bool checkMatrix(const Matrix<Scalar> &actual, const Matrix<Scalar> &expected,
     return true;
 }
 
-template<typename Scalar>
-bool checkValues(const Vector<Scalar> &actual, const std::vector<double> &expected,
-                 double tolerance, const char *label) {
-    if(!check(actual.size() == static_cast<int>(expected.size()),
-              "vector dimensions differ")) return false;
-    for(int i = 0; i < actual.size(); i++) {
-        if(!checkClose(static_cast<double>(actual[i]), expected[static_cast<size_t>(i)],
-                       tolerance, label)) {
+template <typename Scalar>
+bool checkValues(const Vector<Scalar>& actual, const std::vector<double>& expected,
+                 double tolerance, const char* label) {
+    if (!check(actual.size() == static_cast<int>(expected.size()),
+               "vector dimensions differ")) return false;
+    for (int i = 0; i < actual.size(); i++) {
+        if (!checkClose(static_cast<double>(actual[i]), expected[static_cast<size_t>(i)],
+                        tolerance, label)) {
             std::cerr << " at position " << i << std::endl;
             return false;
         }
@@ -83,15 +83,15 @@ bool checkValues(const Vector<Scalar> &actual, const std::vector<double> &expect
     return true;
 }
 
-bool checkDifferent(double left, double right, double margin, const char *message) {
-    if(std::abs(left - right) > margin) return true;
+bool checkDifferent(double left, double right, double margin, const char* message) {
+    if (std::abs(left - right) > margin) return true;
     std::cerr << message << ": " << left << " is too close to " << right << std::endl;
     return false;
 }
 
 // Four symmetric, non-diagonal relatedness matrices. Index 1 is a decoy that is
 // excluded from the reduced models below.
-template<typename Scalar>
+template <typename Scalar>
 std::vector<Matrix<Scalar>> makeComponents() {
     return {
         makeMatrix<Scalar>({{1.0, 0.2, 0.1, 0.0},
@@ -115,7 +115,7 @@ std::vector<Matrix<Scalar>> makeComponents() {
 // Non-symmetric projection so that trace(PA) cannot be reproduced by an
 // accidentally transposed product or by a plain elementwise contraction of the
 // Fisher products.
-template<typename Scalar>
+template <typename Scalar>
 Matrix<Scalar> makeProjection() {
     return makeMatrix<Scalar>({{0.9, 0.3, -0.2, 0.1},
                                {0.0, 0.7, 0.4, -0.1},
@@ -123,12 +123,12 @@ Matrix<Scalar> makeProjection() {
                                {-0.4, 0.1, 0.0, 0.6}});
 }
 
-template<typename Scalar>
+template <typename Scalar>
 Components<Scalar> makeSparseComponents(
-        const std::vector<Matrix<Scalar>> &components) {
+    const std::vector<Matrix<Scalar>>& components) {
     Components<Scalar> sparse;
     sparse.reserve(components.size());
-    for(const Matrix<Scalar> &component : components) {
+    for (const Matrix<Scalar>& component : components) {
         Sparse<Scalar> matrix(component.sparseView());
         sparse.push_back(matrix);
     }
@@ -136,24 +136,24 @@ Components<Scalar> makeSparseComponents(
 }
 
 // Independent oracle: form P * A explicitly and take its trace.
-template<typename Scalar>
-double traceProduct(const Matrix<Scalar> &projection, const Matrix<Scalar> &component) {
+template <typename Scalar>
+double traceProduct(const Matrix<Scalar>& projection, const Matrix<Scalar>& component) {
     return static_cast<double>((projection * component).trace());
 }
 
-template<typename Scalar>
-double traceProduct(const Matrix<Scalar> &projection, const Sparse<Scalar> &component) {
+template <typename Scalar>
+double traceProduct(const Matrix<Scalar>& projection, const Sparse<Scalar>& component) {
     const Matrix<Scalar> product = projection * component;
     return static_cast<double>(product.trace());
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testDenseTrace(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
     const Matrix<Scalar> projection = makeProjection<Scalar>();
     const Matrix<Scalar> nonSymmetric = projection - projection.transpose();
-    if(!check(nonSymmetric.norm() > static_cast<Scalar>(0.5),
-              "trace fixture projection is not non-symmetric")) return false;
+    if (!check(nonSymmetric.norm() > static_cast<Scalar>(0.5),
+               "trace fixture projection is not non-symmetric")) return false;
 
     const std::vector<int> reduced{0, 2};
     Vector<Scalar> traces;
@@ -161,16 +161,16 @@ bool testDenseTrace(double tolerance) {
     const std::vector<double> expected{
         traceProduct(projection, components[0]),
         traceProduct(projection, components[2])};
-    if(!checkValues(traces, expected, tolerance, "dense two-component trace differs")) {
+    if (!checkValues(traces, expected, tolerance, "dense two-component trace differs")) {
         return false;
     }
 
     // A decoy at component 1 would change both traces substantially.
     const double decoy = traceProduct(projection, components[1]);
-    if(!checkDifferent(expected[0], decoy, 1.0,
-                       "dense trace fixture cannot distinguish decoy 1") ||
-       !checkDifferent(expected[1], decoy, 1.0,
-                       "dense trace fixture cannot distinguish decoy 1")) return false;
+    if (!checkDifferent(expected[0], decoy, 1.0,
+                        "dense trace fixture cannot distinguish decoy 1") ||
+        !checkDifferent(expected[1], decoy, 1.0,
+                        "dense trace fixture cannot distinguish decoy 1")) return false;
 
     const std::vector<int> ordered{2, 0, 3};
     REMLInformation::traceProducts(projection, components, ordered, traces);
@@ -178,16 +178,16 @@ bool testDenseTrace(double tolerance) {
         traceProduct(projection, components[2]),
         traceProduct(projection, components[0]),
         traceProduct(projection, components[3])};
-    if(!checkValues(traces, orderedExpected, tolerance,
-                    "dense ordered trace differs")) return false;
-    if(!checkDifferent(orderedExpected[0], orderedExpected[1], 0.5,
-                       "dense trace fixture cannot distinguish component order")) {
+    if (!checkValues(traces, orderedExpected, tolerance,
+                     "dense ordered trace differs")) return false;
+    if (!checkDifferent(orderedExpected[0], orderedExpected[1], 0.5,
+                        "dense trace fixture cannot distinguish component order")) {
         return false;
     }
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testSparseTrace(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
     const Components<Scalar> sparseComponents =
@@ -200,15 +200,15 @@ bool testSparseTrace(double tolerance) {
     const std::vector<double> expected{
         traceProduct(projection, sparseComponents[0]),
         traceProduct(projection, sparseComponents[2])};
-    if(!checkValues(traces, expected, tolerance, "sparse two-component trace differs")) {
+    if (!checkValues(traces, expected, tolerance, "sparse two-component trace differs")) {
         return false;
     }
     // A decoy at component 1 would change both traces substantially.
     const double decoy = traceProduct(projection, sparseComponents[1]);
-    if(!checkDifferent(expected[0], decoy, 1.0,
-                       "sparse trace fixture cannot distinguish decoy 1") ||
-       !checkDifferent(expected[1], decoy, 1.0,
-                       "sparse trace fixture cannot distinguish decoy 1")) return false;
+    if (!checkDifferent(expected[0], decoy, 1.0,
+                        "sparse trace fixture cannot distinguish decoy 1") ||
+        !checkDifferent(expected[1], decoy, 1.0,
+                        "sparse trace fixture cannot distinguish decoy 1")) return false;
 
     const std::vector<int> ordered{2, 0, 3};
     REMLInformation::traceProducts(projection, sparseComponents, ordered, traces);
@@ -216,30 +216,30 @@ bool testSparseTrace(double tolerance) {
         traceProduct(projection, sparseComponents[2]),
         traceProduct(projection, sparseComponents[0]),
         traceProduct(projection, sparseComponents[3])};
-    if(!checkValues(traces, orderedExpected, tolerance,
-                    "sparse ordered trace differs")) return false;
+    if (!checkValues(traces, orderedExpected, tolerance,
+                     "sparse ordered trace differs")) return false;
 
     Vector<Scalar> denseTraces;
     REMLInformation::traceProducts(projection, components, ordered, denseTraces);
-    for(int i = 0; i < denseTraces.size(); i++) {
-        if(!checkClose(static_cast<double>(denseTraces[i]),
-                       static_cast<double>(traces[i]), tolerance,
-                       "sparse and dense traces differ")) return false;
+    for (int i = 0; i < denseTraces.size(); i++) {
+        if (!checkClose(static_cast<double>(denseTraces[i]),
+                        static_cast<double>(traces[i]), tolerance,
+                        "sparse and dense traces differ")) return false;
     }
     return true;
 }
 
-template<typename Scalar>
-std::vector<Matrix<Scalar>> formProducts(const Matrix<Scalar> &projection,
-                                         const std::vector<int> &componentIndices,
-                                         const std::vector<Matrix<Scalar>> &components) {
+template <typename Scalar>
+std::vector<Matrix<Scalar>> formProducts(const Matrix<Scalar>& projection,
+                                         const std::vector<int>& componentIndices,
+                                         const std::vector<Matrix<Scalar>>& components) {
     std::vector<Matrix<Scalar>> products;
     products.reserve(componentIndices.size());
-    for(int index : componentIndices) products.push_back(projection * components[index]);
+    for (int index : componentIndices) products.push_back(projection * components[index]);
     return products;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testDenseFisher(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
     const Matrix<Scalar> projection = makeProjection<Scalar>();
@@ -249,34 +249,34 @@ bool testDenseFisher(double tolerance) {
 
     Matrix<Scalar> information;
     REMLInformation::fisherInformation(projection, components, ordered, information);
-    if(!check(information.rows() == 3 && information.cols() == 3,
-              "dense Fisher dimensions differ")) return false;
+    if (!check(information.rows() == 3 && information.cols() == 3,
+               "dense Fisher dimensions differ")) return false;
 
-    for(int i = 0; i < 3; i++) {
-        for(int j = 0; j <= i; j++) {
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j <= i; j++) {
             const double expected =
                 static_cast<double>((products[i] * products[j]).trace());
-            if(!checkClose(static_cast<double>(information(i, j)), expected, tolerance,
-                           "dense Fisher entry differs")) {
+            if (!checkClose(static_cast<double>(information(i, j)), expected, tolerance,
+                            "dense Fisher entry differs")) {
                 std::cerr << " at " << i << "," << j << std::endl;
                 return false;
             }
-            if(!check(information(i, j) == information(j, i),
-                      "dense Fisher matrix is not exactly symmetric")) return false;
+            if (!check(information(i, j) == information(j, i),
+                       "dense Fisher matrix is not exactly symmetric")) return false;
         }
     }
 
     // Orientation guard: the legacy contraction uses PA_i(k,l) * PA_j(l,k).
     double sameOrientation = 0.0;
-    for(int k = 0; k < products[0].rows(); k++) {
-        for(int l = 0; l < products[0].cols(); l++) {
+    for (int k = 0; k < products[0].rows(); k++) {
+        for (int l = 0; l < products[0].cols(); l++) {
             sameOrientation += static_cast<double>(products[0](k, l) * products[1](k, l));
         }
     }
     const double transposedOrientation =
         static_cast<double>((products[0] * products[1]).trace());
-    if(!checkDifferent(transposedOrientation, sameOrientation, 0.1,
-                       "Fisher fixture cannot distinguish product orientation")) {
+    if (!checkDifferent(transposedOrientation, sameOrientation, 0.1,
+                        "Fisher fixture cannot distinguish product orientation")) {
         return false;
     }
 
@@ -285,12 +285,12 @@ bool testDenseFisher(double tolerance) {
     const Matrix<Scalar> decoyProduct = projection * components[1];
     const double decoyEntry =
         static_cast<double>((decoyProduct * products[1]).trace());
-    if(!checkDifferent(static_cast<double>(information(0, 1)), decoyEntry, 0.1,
-                       "Fisher fixture cannot distinguish decoy 1")) return false;
+    if (!checkDifferent(static_cast<double>(information(0, 1)), decoyEntry, 0.1,
+                        "Fisher fixture cannot distinguish decoy 1")) return false;
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testSparseFisher(double tolerance) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
     const Components<Scalar> sparseComponents =
@@ -302,20 +302,20 @@ bool testSparseFisher(double tolerance) {
 
     Matrix<Scalar> information;
     REMLInformation::fisherInformation(projection, sparseComponents, ordered, information);
-    if(!check(information.rows() == 3 && information.cols() == 3,
-              "sparse Fisher dimensions differ")) return false;
+    if (!check(information.rows() == 3 && information.cols() == 3,
+               "sparse Fisher dimensions differ")) return false;
 
-    for(int i = 0; i < 3; i++) {
-        for(int j = 0; j <= i; j++) {
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j <= i; j++) {
             const double expected =
                 static_cast<double>((products[i] * products[j]).trace());
-            if(!checkClose(static_cast<double>(information(i, j)), expected, tolerance,
-                           "sparse Fisher entry differs")) {
+            if (!checkClose(static_cast<double>(information(i, j)), expected, tolerance,
+                            "sparse Fisher entry differs")) {
                 std::cerr << " at " << i << "," << j << std::endl;
                 return false;
             }
-            if(!check(information(i, j) == information(j, i),
-                      "sparse Fisher matrix is not exactly symmetric")) return false;
+            if (!check(information(i, j) == information(j, i),
+                       "sparse Fisher matrix is not exactly symmetric")) return false;
         }
     }
 
@@ -325,7 +325,7 @@ bool testSparseFisher(double tolerance) {
                        "sparse and dense Fisher differ");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testIntegratedInversion(double tolerance, bool sparse) {
     const std::vector<Matrix<Scalar>> components = makeComponents<Scalar>();
     const Components<Scalar> sparseComponents =
@@ -336,7 +336,7 @@ bool testIntegratedInversion(double tolerance, bool sparse) {
         formProducts(projection, ordered, components);
 
     Matrix<Scalar> information;
-    if(sparse) {
+    if (sparse) {
         REMLInformation::fisherInformation(projection, sparseComponents, ordered,
                                            information);
     } else {
@@ -345,68 +345,68 @@ bool testIntegratedInversion(double tolerance, bool sparse) {
     }
 
     Matrix<Scalar> oracleInformation(3, 3);
-    for(int i = 0; i < 3; i++) {
-        for(int j = 0; j < 3; j++) {
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
             oracleInformation(i, j) = static_cast<Scalar>(
                 static_cast<double>((products[i] * products[j]).trace()));
         }
     }
     const Matrix<Scalar> expectedInverse = oracleInformation.inverse();
-    if(!check(REMLInformation::invert(information, 0),
-              "adapter-style Fisher inversion failed")) return false;
+    if (!check(REMLInformation::invert(information, 0),
+               "adapter-style Fisher inversion failed")) return false;
     return checkMatrix(information, expectedInverse, tolerance,
                        "adapter-style inverse differs");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testInvertMethods(double tolerance) {
     const Matrix<Scalar> spd =
         makeMatrix<Scalar>({{4.0, 1.0, 0.5}, {1.0, 3.0, 0.25}, {0.5, 0.25, 2.0}});
     const Matrix<Scalar> expected = spd.inverse();
-    for(int method : {0, 2}) {
+    for (int method : {0, 2}) {
         Matrix<Scalar> matrix = spd;
-        if(!check(REMLInformation::invert(matrix, method),
-                  "SPD inversion failed")) return false;
-        if(!checkMatrix(matrix, expected, tolerance,
-                        "SPD inverse differs")) return false;
+        if (!check(REMLInformation::invert(matrix, method),
+                   "SPD inversion failed")) return false;
+        if (!checkMatrix(matrix, expected, tolerance,
+                         "SPD inverse differs")) return false;
     }
     return true;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testSingularInversion() {
     const Matrix<Scalar> singular = Matrix<Scalar>::Ones(3, 3);
-    for(int method : {0, 2}) {
+    for (int method : {0, 2}) {
         Matrix<Scalar> matrix = singular;
-        if(!check(!REMLInformation::invert(matrix, method),
-                  "singular matrix was reported invertible")) return false;
+        if (!check(!REMLInformation::invert(matrix, method),
+                   "singular matrix was reported invertible")) return false;
     }
     Matrix<Scalar> zero = Matrix<Scalar>::Zero(3, 3);
     return check(!REMLInformation::invert(zero, 0),
                  "zero matrix was reported invertible");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool runAll(double tolerance) {
     return testDenseTrace<Scalar>(tolerance) &&
-        testSparseTrace<Scalar>(tolerance) &&
-        testDenseFisher<Scalar>(tolerance) &&
-        testSparseFisher<Scalar>(tolerance) &&
-        testIntegratedInversion<Scalar>(tolerance, false) &&
-        testIntegratedInversion<Scalar>(tolerance, true) &&
-        testInvertMethods<Scalar>(tolerance) &&
-        testSingularInversion<Scalar>();
+           testSparseTrace<Scalar>(tolerance) &&
+           testDenseFisher<Scalar>(tolerance) &&
+           testSparseFisher<Scalar>(tolerance) &&
+           testIntegratedInversion<Scalar>(tolerance, false) &&
+           testIntegratedInversion<Scalar>(tolerance, true) &&
+           testInvertMethods<Scalar>(tolerance) &&
+           testSingularInversion<Scalar>();
 }
 
-}
+} // namespace
 
 int main() {
     bool passed = true;
-    if(!runAll<float>(2e-4)) {
+    if (!runAll<float>(2e-4)) {
         std::cerr << "float REML information checks failed" << std::endl;
         passed = false;
     }
-    if(!runAll<double>(1e-11)) {
+    if (!runAll<double>(1e-11)) {
         std::cerr << "double REML information checks failed" << std::endl;
         passed = false;
     }

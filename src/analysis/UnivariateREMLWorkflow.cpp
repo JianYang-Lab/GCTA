@@ -34,14 +34,14 @@
 
 namespace {
 
-template<typename Scalar>
+template <typename Scalar>
 using Matrix = REMLAnalysis::Matrix<Scalar>;
-template<typename Scalar>
+template <typename Scalar>
 using Vector = REMLAnalysis::Vector<Scalar>;
 
 // The legacy fit held the GRM, its counts and the sample bookkeeping in gcta
 // members; the driver keeps the same live state locally.
-template<typename Scalar>
+template <typename Scalar>
 struct State {
     GRMMerge::Samples samples;
     std::vector<int> sex;
@@ -52,18 +52,18 @@ struct State {
 
 // The legacy reader initialized sex only when it also initialized the IDs, and
 // the univariate fit cleared the counts once the single-GRM steps were done.
-template<typename Scalar>
-void readGrmIds(const std::string &grmFile, bool outIdLog, State<Scalar> &state) {
+template <typename Scalar>
+void readGrmIds(const std::string& grmFile, bool outIdLog, State<Scalar>& state) {
     const bool initialize = state.samples.idMap.empty();
     GRMMerge::IdFile ids = GRMMerge::readIds(grmFile, outIdLog, state.samples);
-    if(initialize) state.sex.resize(state.samples.familyIds.size());
+    if (initialize) state.sex.resize(state.samples.familyIds.size());
     state.grmIds = std::move(ids.ids);
 }
 
-template<typename Scalar>
-void readGrm(const UnivariateREMLWorkflow::Options &options,
-             const std::string &grmFile, bool outIdLog, bool dontReadCounts,
-             State<Scalar> &state) {
+template <typename Scalar>
+void readGrm(const UnivariateREMLWorkflow::Options& options,
+             const std::string& grmFile, bool outIdLog, bool dontReadCounts,
+             State<Scalar>& state) {
     readGrmIds(grmFile, outIdLog, state);
     DenseGRM::MatrixData data = DenseGRM::read(
         grmFile, static_cast<int>(state.grmIds.size()), options.inputBinary,
@@ -71,20 +71,20 @@ void readGrm(const UnivariateREMLWorkflow::Options &options,
     // The reader returns a double matrix; the legacy assignment stored it in the
     // eigen matrix, which is float in single-precision builds.
     state.grm = data.matrix.cast<Scalar>();
-    if(!dontReadCounts) state.counts = std::move(data.counts);
+    if (!dontReadCounts) state.counts = std::move(data.counts);
 }
 
-std::vector<std::string> readIndividualIds(const std::string &filename) {
+std::vector<std::string> readIndividualIds(const std::string& filename) {
     std::ifstream input(filename.c_str());
-    if(!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+    if (!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
     std::vector<std::string> ids = IdList::readIndividualList(input);
     input.close();
     return ids;
 }
 
-void keepIndividuals(const UnivariateREMLWorkflow::Options &options,
-                     GRMMerge::Samples &samples) {
-    if(options.keepFile.empty()) return;
+void keepIndividuals(const UnivariateREMLWorkflow::Options& options,
+                     GRMMerge::Samples& samples) {
+    if (options.keepFile.empty()) return;
 
     const std::vector<std::string> ids = readIndividualIds(options.keepFile);
     keep_id_map(ids, samples.idMap, samples.keep);
@@ -92,9 +92,9 @@ void keepIndividuals(const UnivariateREMLWorkflow::Options &options,
            << options.keepFile << "]." << std::endl;
 }
 
-void removeIndividuals(const UnivariateREMLWorkflow::Options &options,
-                       GRMMerge::Samples &samples) {
-    if(options.removeFile.empty()) return;
+void removeIndividuals(const UnivariateREMLWorkflow::Options& options,
+                       GRMMerge::Samples& samples) {
+    if (options.removeFile.empty()) return;
 
     const std::vector<std::string> ids = readIndividualIds(options.removeFile);
     const std::size_t previous = samples.keep.size();
@@ -106,29 +106,29 @@ void removeIndividuals(const UnivariateREMLWorkflow::Options &options,
 
 // The legacy phenotype reader replaced an empty sample map with the phenotype
 // rows, so an empty GRM intersection must fall back to the same order.
-void adoptPhenotypes(GRMMerge::Samples &samples,
-                     const REMLInput::Phenotypes &phenotypes) {
-    if(!samples.idMap.empty()) return;
+void adoptPhenotypes(GRMMerge::Samples& samples,
+                     const REMLInput::Phenotypes& phenotypes) {
+    if (!samples.idMap.empty()) return;
 
     samples.familyIds = phenotypes.familyIds;
     samples.individualIds = phenotypes.individualIds;
     samples.keep.resize(samples.familyIds.size());
     samples.idMap.clear();
     int previous = 0;
-    for(int i = 0; i < static_cast<int>(samples.familyIds.size()); i++) {
+    for (int i = 0; i < static_cast<int>(samples.familyIds.size()); i++) {
         samples.keep[i] = i;
         samples.idMap.insert(std::pair<std::string, int>(
             samples.familyIds[i] + ":" + samples.individualIds[i], i));
-        if(previous == static_cast<int>(samples.idMap.size())) {
+        if (previous == static_cast<int>(samples.idMap.size())) {
             LOGGER.e(0, "Duplicate individual ID found: \"" + samples.familyIds[i] +
-                "\t" + samples.individualIds[i] + "\".");
+                            "\t" + samples.individualIds[i] + "\".");
         }
         previous = samples.idMap.size();
     }
 }
 
-template<typename Scalar>
-void pruneCorrelatedSamples(double cutoff, State<Scalar> &state) {
+template <typename Scalar>
+void pruneCorrelatedSamples(double cutoff, State<Scalar>& state) {
     LOGGER << "Pruning the GRM with a cutoff of " << cutoff << " ..." << std::endl;
     const std::vector<std::string> removed = GRMManipulation::correlatedSamples(
         state.grm, state.samples.keep, state.samples.familyIds,
@@ -139,10 +139,10 @@ void pruneCorrelatedSamples(double cutoff, State<Scalar> &state) {
            << std::endl;
 }
 
-template<typename Scalar>
-void updateSex(const std::string &filename, State<Scalar> &state) {
+template <typename Scalar>
+void updateSex(const std::string& filename, State<Scalar>& state) {
     std::ifstream input(filename.c_str());
-    if(!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+    if (!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
     LOGGER << "Reading sex information from [" << filename << "]." << std::endl;
     const int updated = AnnotationFile::readSexCodes(
         input, state.samples.idMap, state.samples.keep,
@@ -152,23 +152,23 @@ void updateSex(const std::string &filename, State<Scalar> &state) {
            << " individuals are update from [" << filename << "]." << std::endl;
 }
 
-template<typename Scalar>
-void adjustGrm(double factor, State<Scalar> &state) {
+template <typename Scalar>
+void adjustGrm(double factor, State<Scalar>& state) {
     LOGGER << "Adjusting the GRM for sampling errors ..." << std::endl;
     GRMManipulation::adjust(state.grm, state.counts, state.samples.keep, factor);
 }
 
-template<typename Scalar>
-void dosageCompensate(int mode, State<Scalar> &state) {
+template <typename Scalar>
+void dosageCompensate(int mode, State<Scalar>& state) {
     LOGGER << "Parameterizing the GRM under the assumption of ";
-    if(mode == 1) LOGGER << "full dosage compensation ..." << std::endl;
-    else if(mode == 0) LOGGER << "no dosage compensation ..." << std::endl;
+    if (mode == 1) LOGGER << "full dosage compensation ..." << std::endl;
+    else if (mode == 0) LOGGER << "no dosage compensation ..." << std::endl;
     GRMManipulation::dosageCompensate(state.grm, state.samples.keep, state.sex,
                                       mode);
 }
 
-template<typename Scalar>
-void runImpl(const UnivariateREMLWorkflow::Options &options) {
+template <typename Scalar>
+void runImpl(const UnivariateREMLWorkflow::Options& options) {
     const bool singleGrm = !options.multiGrm && !options.grmFile.empty();
     const bool quantitativeCovariate = !options.quantitativeCovariateFile.empty();
     const bool discreteCovariate = !options.covariateFile.empty();
@@ -180,13 +180,13 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
     State<Scalar> state;
     std::vector<std::string> grmFiles;
 
-    if(singleGrm) {
+    if (singleGrm) {
         readGrm(options, options.grmFile, true, !adjustGrmCounts, state);
         keep_id_map(state.grmIds, state.samples.idMap, state.samples.keep);
         grmFiles.push_back(options.grmFile);
-    } else if(options.multiGrm) {
+    } else if (options.multiGrm) {
         grmFiles = GRMMerge::readFileList(options.grmFile, false);
-        for(int i = 0; i < static_cast<int>(grmFiles.size()); i++) {
+        for (int i = 0; i < static_cast<int>(grmFiles.size()); i++) {
             readGrmIds(grmFiles[i], false, state);
             keep_id_map(state.grmIds, state.samples.idMap, state.samples.keep);
         }
@@ -199,7 +199,7 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
 
     REMLInput::Rows quantitativeCovariates;
     int quantitativeCovariateCount = 0;
-    if(quantitativeCovariate) {
+    if (quantitativeCovariate) {
         quantitativeCovariateCount = REMLInput::readCovariates(
             options.quantitativeCovariateFile, quantitativeCovariates, true);
         keep_id_map(quantitativeCovariates.ids, state.samples.idMap,
@@ -208,7 +208,7 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
 
     REMLInput::Rows discreteCovariates;
     int discreteCovariateCount = 0;
-    if(discreteCovariate) {
+    if (discreteCovariate) {
         discreteCovariateCount = REMLInput::readCovariates(
             options.covariateFile, discreteCovariates, false);
         keep_id_map(discreteCovariates.ids, state.samples.idMap,
@@ -217,7 +217,7 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
 
     REMLInput::Rows quantitativeEnvironments;
     int quantitativeEnvironmentCount = 0;
-    if(quantitativeEnvironment) {
+    if (quantitativeEnvironment) {
         quantitativeEnvironmentCount = REMLInput::readEnvironmentalFactors(
             options.quantitativeEnvironmentFile, quantitativeEnvironments, true);
         keep_id_map(quantitativeEnvironments.ids, state.samples.idMap,
@@ -226,7 +226,7 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
 
     REMLInput::Rows categoricalEnvironments;
     int categoricalEnvironmentCount = 0;
-    if(categoricalEnvironment) {
+    if (categoricalEnvironment) {
         categoricalEnvironmentCount = REMLInput::readEnvironmentalFactors(
             options.environmentFile, categoricalEnvironments, false);
         keep_id_map(categoricalEnvironments.ids, state.samples.idMap,
@@ -234,21 +234,21 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
     }
 
     REMLInput::Weights weightData;
-    if(!options.weightFile.empty()) {
+    if (!options.weightFile.empty()) {
         weightData = REMLInput::readWeights(options.weightFile);
         keep_id_map(weightData.ids, state.samples.idMap, state.samples.keep);
     }
 
-    if(!options.associationOnly) {
+    if (!options.associationOnly) {
         keepIndividuals(options, state.samples);
         removeIndividuals(options, state.samples);
     }
 
-    if(singleGrm) {
-        if(options.cutoff > -1.0) pruneCorrelatedSamples(options.cutoff, state);
-        if(!options.sexFile.empty()) updateSex(options.sexFile, state);
-        if(adjustGrmCounts) adjustGrm(options.adjustmentFactor, state);
-        if(options.dosageCompensation > -1) {
+    if (singleGrm) {
+        if (options.cutoff > -1.0) pruneCorrelatedSamples(options.cutoff, state);
+        if (!options.sexFile.empty()) updateSex(options.sexFile, state);
+        if (adjustGrmCounts) adjustGrm(options.adjustmentFactor, state);
+        if (options.dosageCompensation > -1) {
             dosageCompensate(options.dosageCompensation, state);
         }
         state.counts.resize(0, 0);
@@ -260,7 +260,7 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
             state.samples.keep, phenotypes.rows.ids, phenotypes.rows.values,
             options.selectedTrait);
     const int sampleCount = static_cast<int>(state.samples.keep.size());
-    if(sampleCount < 1) LOGGER.e(0, "no individual is in common among the input files.");
+    if (sampleCount < 1) LOGGER.e(0, "no individual is in common among the input files.");
     std::vector<std::string> commonIds = std::move(layout.ids);
     std::map<std::string, int> commonIdRows = std::move(layout.idRows);
     Vector<Scalar> phenotype = std::move(layout.phenotype);
@@ -269,8 +269,8 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
     const bool caseControl =
         REMLCaseControl::classify(phenotype, false, caseProportion);
     LOGGER << std::endl;
-    if(caseControl) {
-        if(!options.associationOnly && options.prevalence < -1.0) {
+    if (caseControl) {
+        if (!options.associationOnly && options.prevalence < -1.0) {
             LOGGER << "Note: you can specify the disease prevalence by the option --prevalence so that GCTA can transform the variance explained to the underlying liability scale." << std::endl;
         }
     }
@@ -281,29 +281,29 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
     std::vector<int> reducedComponentIndices;
     std::vector<Matrix<Scalar>> components;
 
-    if(singleGrm) {
+    if (singleGrm) {
         componentIndices = REMLEnvironment::componentIndices(
             1, quantitativeEnvironmentCount, categoricalEnvironmentCount);
-        if(!options.noLikelihoodRatioTest) {
+        if (!options.noLikelihoodRatioTest) {
             reducedComponentIndices =
                 REMLReducedModel::selectComponents(componentIndices, drop);
         }
         components.resize(componentIndices.size());
         std::vector<int> kp;
-        if(options.associationOnly) match_legacy_ids(commonIds, state.grmIds, kp);
+        if (options.associationOnly) match_legacy_ids(commonIds, state.grmIds, kp);
         else kp = state.samples.keep;
         components[0] = GRMAlignment::copyMatrix<Scalar>(state.grm, kp);
-        if(options.unitDiagonal) {
+        if (options.unitDiagonal) {
             REMLDiagonal::normalizeToUnitDiagonal(components[0]);
         }
         pos++;
         state.grm.resize(0, 0);
-    } else if(options.multiGrm) {
-        if(!options.sexFile.empty()) updateSex(options.sexFile, state);
+    } else if (options.multiGrm) {
+        if (!options.sexFile.empty()) updateSex(options.sexFile, state);
         componentIndices = REMLEnvironment::componentIndices(
             static_cast<int>(grmFiles.size()), quantitativeEnvironmentCount,
             categoricalEnvironmentCount);
-        if(!options.noLikelihoodRatioTest) {
+        if (!options.noLikelihoodRatioTest) {
             reducedComponentIndices =
                 REMLReducedModel::selectComponents(componentIndices, drop);
         }
@@ -312,17 +312,17 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
                << " GRM file names specified in the file [" << options.grmFile
                << "]." << std::endl;
         std::vector<int> kp;
-        for(int i = 0; i < static_cast<int>(grmFiles.size()); i++, pos++) {
+        for (int i = 0; i < static_cast<int>(grmFiles.size()); i++, pos++) {
             LOGGER << "Reading the GRM from the " << i + 1 << "th file ..."
                    << std::endl;
             readGrm(options, grmFiles[i], true, !adjustGrmCounts, state);
-            if(adjustGrmCounts) adjustGrm(options.adjustmentFactor, state);
-            if(options.dosageCompensation > -1) {
+            if (adjustGrmCounts) adjustGrm(options.adjustmentFactor, state);
+            if (options.dosageCompensation > -1) {
                 dosageCompensate(options.dosageCompensation, state);
             }
             match_legacy_ids(commonIds, state.grmIds, kp);
             components[pos] = GRMAlignment::alignMatrix<Scalar>(state.grm, kp);
-            if(options.unitDiagonal) {
+            if (options.unitDiagonal) {
                 REMLDiagonal::normalizeToUnitDiagonal(components[pos]);
             }
         }
@@ -335,7 +335,7 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
 
     const int residualIndex = static_cast<int>(componentIndices.size()) - 1;
     components[residualIndex] = Matrix<Scalar>::Identity(sampleCount, sampleCount);
-    if(!options.weightFile.empty()) {
+    if (!options.weightFile.empty()) {
         REMLResidual::applyWeights(components[residualIndex], commonIdRows,
                                    weightData.ids, weightData.values);
     }
@@ -368,7 +368,7 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
            << std::endl;
 
     REMLAnalysis::Components<Scalar> sparseComponents;
-    if(options.withinFamily) {
+    if (options.withinFamily) {
         WithinFamilyREML::sparsify(
             components, sparseComponents, componentIndices, sampleCount);
         components.clear();
@@ -376,7 +376,7 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
 
     Matrix<Scalar> inverseV;
     Matrix<Scalar> projection;
-    if(options.bending) {
+    if (options.bending) {
         REMLBending::bendComponents(
             components, componentIndices, options.inversion.diagonalMultiplier,
             inverseV, projection);
@@ -412,9 +412,9 @@ void runImpl(const UnivariateREMLWorkflow::Options &options) {
     REMLAnalysis::run(input);
 }
 
-}
+} // namespace
 
-void UnivariateREMLWorkflow::run(const Options &options) {
+void UnivariateREMLWorkflow::run(const Options& options) {
 #ifdef SINGLE_PRECISION
     runImpl<float>(options);
 #else

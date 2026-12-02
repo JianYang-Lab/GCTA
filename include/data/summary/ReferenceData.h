@@ -11,7 +11,7 @@
 #include <vector>
 
 class ReferenceData {
-public:
+  public:
     virtual ~ReferenceData() = default;
 
     std::map<std::string, int> _snp_name_map;
@@ -26,20 +26,20 @@ public:
     std::vector<double> _mu;
 
     void calcu_mu();
-    bool make_XMat_subset(Eigen::MatrixXf &matrix, std::vector<int> &snp_indices, bool divide_by_std);
-    void makex_eigenVector(int index, Eigen::VectorXd &values, bool resize = true, bool minus_2p = false);
+    bool make_XMat_subset(Eigen::MatrixXf& matrix, std::vector<int>& snp_indices, bool divide_by_std);
+    void makex_eigenVector(int index, Eigen::VectorXd& values, bool resize = true, bool minus_2p = false);
 
-protected:
+  protected:
     virtual void load() = 0;
     std::map<int, GenoBufItem> geno_items;
     bool loaded = false;
 };
 
 class V2ReferenceData : public ReferenceData {
-public:
+  public:
     V2ReferenceData();
 
-private:
+  private:
     std::unique_ptr<Pheno> pheno;
     std::unique_ptr<Marker> marker;
     std::unique_ptr<Geno> geno;

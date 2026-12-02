@@ -4,17 +4,17 @@
 
 #include <utility>
 
-SNPBLUPWorkflow::SNPBLUPWorkflow(GenotypeData &&data, Options options)
+SNPBLUPWorkflow::SNPBLUPWorkflow(GenotypeData&& data, Options options)
     : GenotypeData(std::move(data)), _options(std::move(options)) {
 }
 
 void SNPBLUPWorkflow::run() {
     check_autosome();
-    if(_mu.empty()) calcu_mu();
+    if (_mu.empty()) calcu_mu();
 
     SNPBLUP::Input input{_include, _keep, _mu};
     eigenMatrix b_SNP;
-    if(_options.operation == Operation::HardCalls) {
+    if (_options.operation == Operation::HardCalls) {
         b_SNP = SNPBLUP::hardCalls(input, _snp_1, _snp_2, _allele1, _ref_A, _varcmp_Py);
     } else {
         b_SNP = SNPBLUP::dosage(input, _geno_dose, _varcmp_Py);

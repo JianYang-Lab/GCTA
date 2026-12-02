@@ -5,14 +5,14 @@
 namespace {
 
 double quantileStep(double x, double y) {
-    return (y + 0.5 * x * std::pow(y, 2)+(2 * std::pow(x, 2) + 1) * std::pow(y, 3) / 6 + (6 * std::pow(x, 3) + 7 * x) * std::pow(y, 4) / 12);
+    return (y + 0.5 * x * std::pow(y, 2) + (2 * std::pow(x, 2) + 1) * std::pow(y, 3) / 6 + (6 * std::pow(x, 3) + 7 * x) * std::pow(y, 4) / 12);
 }
 
-}
+} // namespace
 
 double LiabilityScale::normalUpper(double x) {
     double z = 0.0;
-    if(x>0) z = -1.0 * x;
+    if (x > 0) z = -1.0 * x;
     else z = x;
     double sqrt2pi = 2.50662827463;
     double t0, z1, p0;
@@ -36,6 +36,6 @@ double LiabilityScale::normalQuantile(double p, bool upper) {
 double LiabilityScale::transformHeritability(double P, double K, double hsq) {
     double t = normalQuantile(1.0 - K);
     double z = normalDensity(t);
-    double C = (K * (1 - K) / (z * z))*(K * (1 - K) / (P * (1 - P)));
+    double C = (K * (1 - K) / (z * z)) * (K * (1 - K) / (P * (1 - P)));
     return (hsq * C);
 }

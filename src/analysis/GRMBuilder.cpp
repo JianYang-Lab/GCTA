@@ -12,27 +12,27 @@
 
 namespace {
 
-void summarize(const Eigen::MatrixXd &matrix, int n, double &diagMean, double &diagVariance,
-               double &offMean, double &offVariance) {
+void summarize(const Eigen::MatrixXd& matrix, int n, double& diagMean, double& diagVariance,
+               double& offMean, double& offVariance) {
     diagMean = matrix.diagonal().mean();
     diagVariance = (matrix.diagonal() - Eigen::VectorXd::Constant(n, diagMean)).squaredNorm() / (n - 1.0);
     const double offCount = 0.5 * n * (n - 1.0);
     offMean = 0.0;
-    for(int i = 1; i < n; i++) offMean += matrix.row(i).segment(0, i).sum();
+    for (int i = 1; i < n; i++) offMean += matrix.row(i).segment(0, i).sum();
     offMean /= offCount;
     offVariance = 0.0;
-    for(int i = 1; i < n; i++) {
+    for (int i = 1; i < n; i++) {
         offVariance += (matrix.row(i).segment(0, i) - Eigen::VectorXd::Constant(i, offMean).transpose()).squaredNorm();
     }
     offVariance /= offCount - 1.0;
 }
 
-}
+} // namespace
 
-void GRMBuilder::build(Input &input) {
+void GRMBuilder::build(Input& input) {
     const int n = input.keep.size();
     const int m = input.include.size();
-    if(!input.mlma) {
+    if (!input.mlma) {
         LOGGER << "\nCalculating the" << (input.dominance ? " dominance" : "")
                << " genetic relationship matrix (GRM)" << (input.xChromosome ? " for the X chromosome" : "")
                << (input.dosage ? " using imputed dosage data" : "")
@@ -43,14 +43,14 @@ void GRMBuilder::build(Input &input) {
 
     std::vector<std::vector<int>> missingPositions;
     std::vector<std::vector<bool>> valid;
-    if(input.haveMissing) {
+    if (input.haveMissing) {
         missingPositions.resize(n);
         valid.resize(n);
         #pragma omp parallel for
-        for(int i = 0; i < n; i++) {
+        for (int i = 0; i < n; i++) {
             valid[i].resize(m);
-            for(int j = 0; j < m; j++) {
-                if(input.genotypes(i, j) < 1e5) {
+            for (int j = 0; j < m; j++) {
+                if (input.genotypes(i, j) < 1e5) {
                     valid[i][j] = true;
                 } else {
                     input.genotypes(i, j) = 0.0;
@@ -61,10 +61,10 @@ void GRMBuilder::build(Input &input) {
         }
         input.counts.resize(n, n);
         #pragma omp parallel for
-        for(int i = 0; i < n; i++) {
-            for(int j = 0; j <= i; j++) {
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j <= i; j++) {
                 int missing = 0;
-                for(int k = 0; k < static_cast<int>(missingPositions[j].size()); k++) {
+                for (int k = 0; k < static_cast<int>(missingPositions[j].size()); k++) {
                     missing += static_cast<int>(valid[i][missingPositions[j][k]]);
                 }
                 input.counts(i, j) = m - missingPositions[i].size() - missing;
@@ -80,12 +80,12 @@ void GRMBuilder::build(Input &input) {
     #else
     input.matrix = (input.genotypes * input.genotypes.transpose()).cast<double>();
     #endif
-    if(input.method == 1) input.counts = input.counts.array() * input.markerSd.mean();
+    if (input.method == 1) input.counts = input.counts.array() * input.markerSd.mean();
 
     #pragma omp parallel for
-    for(int i = 0; i < n; i++) {
-        for(int j = 0; j <= i; j++) {
-            if(input.counts(i, j) > 0) input.matrix(i, j) /= input.counts(i, j);
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j <= i; j++) {
+            if (input.counts(i, j) > 0) input.matrix(i, j) /= input.counts(i, j);
             else input.matrix(i, j) = 0.0;
             input.matrix(j, i) = input.matrix(i, j);
         }
@@ -102,15 +102,15 @@ void GRMBuilder::build(Input &input) {
     LOGGER << "Mean of off-diagonals = " << offMean << std::endl;
     LOGGER << "Variance of off-diagonals = " << offVariance << std::endl;
 
-    if(input.f3) {
+    if (input.f3) {
         #pragma omp parallel for
-        for(int i = 0; i < n; i++) {
+        for (int i = 0; i < n; i++) {
             input.matrix(i, i) = 0.0;
             double nonMissing = 0.0;
-            for(int j = 0; j < m; j++) {
-                if(input.genotypes(i, j) < 1e5) {
+            for (int j = 0; j < m; j++) {
+                if (input.genotypes(i, j) < 1e5) {
                     input.matrix(i, i) += input.genotypes(i, j) *
-                        (input.genotypes(i, j) + (input.mu[input.include[j]] - 1.0) * input.markerSd[j]);
+                                          (input.genotypes(i, j) + (input.mu[input.include[j]] - 1.0) * input.markerSd[j]);
                     nonMissing += 1.0;
                 }
             }
@@ -118,28 +118,28 @@ void GRMBuilder::build(Input &input) {
         }
     }
 
-    if(input.inbred) {
+    if (input.inbred) {
         #pragma omp parallel for
-        for(int i = 0; i < n; i++) {
-            for(int j = 0; j <= i; j++) input.matrix(i, j) *= 0.5;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j <= i; j++) input.matrix(i, j) *= 0.5;
         }
     }
 
-    if(input.mlma && input.method == 0) {
-        for(int j = 0; j < m; j++) {
-            if(std::fabs(input.markerSd[j]) < 1.0e-50) input.markerSd[j] = 0.0;
+    if (input.mlma && input.method == 0) {
+        for (int j = 0; j < m; j++) {
+            if (std::fabs(input.markerSd[j]) < 1.0e-50) input.markerSd[j] = 0.0;
             else input.markerSd[j] = 1.0 / input.markerSd[j];
         }
         #pragma omp parallel for
-        for(int i = 0; i < n; i++) {
-            for(int j = 0; j < m; j++) {
-                if(input.genotypes(i, j) < 1e5) input.genotypes(i, j) *= input.markerSd[j];
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < m; j++) {
+                if (input.genotypes(i, j) < 1e5) input.genotypes(i, j) *= input.markerSd[j];
                 else input.genotypes(i, j) = 0.0;
             }
         }
-    } else if(!input.mlma) {
+    } else if (!input.mlma) {
         DenseGRM::Output output{input.matrix, input.counts,
-            input.familyIds, input.individualIds, input.keep};
+                                input.familyIds, input.individualIds, input.keep};
         DenseGRM::write(output, input.outputPrefix, input.outputBinary);
     }
 }

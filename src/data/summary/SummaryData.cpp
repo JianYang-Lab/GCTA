@@ -17,7 +17,7 @@ using std::vector;
 
 namespace {
 
-void for_each_line(const string &filename, const std::function<void(int, const string &)> &callback) {
+void for_each_line(const string& filename, const std::function<void(int, const string&)>& callback) {
     int line_number = 0;
     if (filename.size() >= 3 && filename.substr(filename.size() - 3) == ".gz") {
         gzFile input = gzopen(filename.c_str(), "rb");
@@ -37,7 +37,7 @@ void for_each_line(const string &filename, const std::function<void(int, const s
     while (std::getline(input, line)) callback(++line_number, line);
 }
 
-vector<string> fields(const string &line) {
+vector<string> fields(const string& line) {
     std::stringstream stream(line);
     vector<string> values;
     string value;
@@ -50,13 +50,13 @@ string uppercase(string value) {
     return value;
 }
 
-double median(const vector<double> &values) {
+double median(const vector<double>& values) {
     return values.empty() ? 0.0 : CommFunc::median(values);
 }
 
-vector<string> read_snp_metafile(const string &filename, map<string, int> &gws_snp_name_map, double thresh) {
+vector<string> read_snp_metafile(const string& filename, map<string, int>& gws_snp_name_map, double thresh) {
     vector<string> snplist;
-    for_each_line(filename, [&](int line_number, const string &line) {
+    for_each_line(filename, [&](int line_number, const string& line) {
         vector<string> values = fields(line);
         if (values.size() != 8) {
             LOGGER.e(0, "the GWAS summary data file [" + filename + "] should be in GCTA-COJO format, line " + std::to_string(line_number) + ".");
@@ -74,19 +74,18 @@ vector<string> read_snp_metafile(const string &filename, map<string, int> &gws_s
 }
 
 double read_single_metafile(
-    const string &filename,
-    const map<string, int> &id_map,
-    vector<string> &snp_a1,
-    vector<string> &snp_a2,
-    Eigen::VectorXd &snp_freq,
-    Eigen::VectorXd &snp_b,
-    Eigen::VectorXd &snp_se,
-    Eigen::VectorXd &snp_pval,
-    Eigen::VectorXd &snp_n,
-    vector<bool> &snp_flag
-) {
+    const string& filename,
+    const map<string, int>& id_map,
+    vector<string>& snp_a1,
+    vector<string>& snp_a2,
+    Eigen::VectorXd& snp_freq,
+    Eigen::VectorXd& snp_b,
+    Eigen::VectorXd& snp_se,
+    Eigen::VectorXd& snp_pval,
+    Eigen::VectorXd& snp_n,
+    vector<bool>& snp_flag) {
     vector<double> variances;
-    for_each_line(filename, [&](int line_number, const string &line) {
+    for_each_line(filename, [&](int line_number, const string& line) {
         vector<string> values = fields(line);
         if (values.size() != 8) {
             LOGGER.e(0, "the GWAS summary data file [" + filename + "] should be in GCTA-COJO format, line " + std::to_string(line_number) + ".");
@@ -98,8 +97,8 @@ double read_single_metafile(
         bool missing = false;
         snp_a1[index] = uppercase(values[1]);
         snp_a2[index] = uppercase(values[2]);
-        auto parse = [&](int column, Eigen::VectorXd &target) {
-            const string &value = values[column];
+        auto parse = [&](int column, Eigen::VectorXd& target) {
+            const string& value = values[column];
             if (value != "." && value != "NA" && value != "NAN") target(index) = atof(value.c_str());
             else {
                 target(index) = std::numeric_limits<double>::quiet_NaN();
@@ -120,7 +119,7 @@ double read_single_metafile(
     return median(variances);
 }
 
-std::pair<double, double> prevalence(const vector<string> &values, const string &trait, const string &filename, int line_number) {
+std::pair<double, double> prevalence(const vector<string>& values, const string& trait, const string& filename, int line_number) {
     double sample = std::numeric_limits<double>::quiet_NaN();
     double population = std::numeric_limits<double>::quiet_NaN();
     if (values.size() == 4) {
@@ -140,9 +139,9 @@ std::pair<double, double> prevalence(const vector<string> &values, const string 
     return std::make_pair(sample, population);
 }
 
-}
+} // namespace
 
-void SummaryData::init_meta_snp_map(vector<string> snplist, map<string, int> &snp_name_map, vector<string> &snp_name, vector<int> &remain_snp) {
+void SummaryData::init_meta_snp_map(vector<string> snplist, map<string, int>& snp_name_map, vector<string>& snp_name, vector<int>& remain_snp) {
     int size = 0;
     snp_name_map.clear();
     remain_snp.resize(snplist.size());
@@ -155,7 +154,7 @@ void SummaryData::init_meta_snp_map(vector<string> snplist, map<string, int> &sn
     snp_name = snplist;
 }
 
-void SummaryData::init_gwas_variable(vector<vector<string>> &snp_a1, vector<vector<string>> &snp_a2, Eigen::MatrixXd &snp_freq, Eigen::MatrixXd &snp_b, Eigen::MatrixXd &snp_se, Eigen::MatrixXd &snp_pval, Eigen::MatrixXd &n, int trait_count, int snp_count) {
+void SummaryData::init_gwas_variable(vector<vector<string>>& snp_a1, vector<vector<string>>& snp_a2, Eigen::MatrixXd& snp_freq, Eigen::MatrixXd& snp_b, Eigen::MatrixXd& snp_se, Eigen::MatrixXd& snp_pval, Eigen::MatrixXd& n, int trait_count, int snp_count) {
     snp_a1.clear();
     snp_a2.clear();
     snp_a1.resize(trait_count);
@@ -171,15 +170,15 @@ void SummaryData::init_gwas_variable(vector<vector<string>> &snp_a1, vector<vect
     n.resize(snp_count, trait_count);
 }
 
-void SummaryData::update_meta_snp_list(vector<string> &snplist, map<string, int> snp_id_map) {
+void SummaryData::update_meta_snp_list(vector<string>& snplist, map<string, int> snp_id_map) {
     vector<string> original = snplist;
     snplist.clear();
-    for (const string &name : original) {
+    for (const string& name : original) {
         if (snp_id_map.find(name) != snp_id_map.end()) snplist.push_back(name);
     }
 }
 
-void SummaryData::update_meta_snp_map(vector<string> snplist, map<string, int> &snp_id_map, vector<string> &snp_id, vector<int> &snp_indx, bool indx_flag) {
+void SummaryData::update_meta_snp_map(vector<string> snplist, map<string, int>& snp_id_map, vector<string>& snp_id, vector<int>& snp_indx, bool indx_flag) {
     int size = 0;
     map<string, int> added;
     for (size_t index = 0, next = snp_id_map.size(); index < snplist.size(); index++) {
@@ -194,7 +193,7 @@ void SummaryData::update_meta_snp_map(vector<string> snplist, map<string, int> &
     }
 }
 
-void SummaryData::update_meta_snp(map<string, int> &snp_name_map, vector<string> &snp_name, vector<int> &snp_remain) {
+void SummaryData::update_meta_snp(map<string, int>& snp_name_map, vector<string>& snp_name, vector<int>& snp_remain) {
     vector<string> old_names = snp_name;
     vector<int> old_remain = snp_remain;
     snp_name.resize(old_remain.size());
@@ -207,30 +206,30 @@ void SummaryData::update_meta_snp(map<string, int> &snp_name_map, vector<string>
     for (size_t index = 0; index < snp_name.size(); index++) snp_name_map.insert(std::make_pair(snp_name[index], index));
 }
 
-void SummaryData::update_mtcojo_snp_rm(vector<string> adjusted_snps, map<string, int> &snp_id_map, vector<int> &remain_snp_indx) {
-    for (const string &name : adjusted_snps) snp_id_map.erase(name);
+void SummaryData::update_mtcojo_snp_rm(vector<string> adjusted_snps, map<string, int>& snp_id_map, vector<int>& remain_snp_indx) {
+    for (const string& name : adjusted_snps) snp_id_map.erase(name);
     remain_snp_indx.clear();
-    for (const auto &item : snp_id_map) remain_snp_indx.push_back(item.second);
+    for (const auto& item : snp_id_map) remain_snp_indx.push_back(item.second);
     std::stable_sort(remain_snp_indx.begin(), remain_snp_indx.end());
 }
 
-vector<string> SummaryData::read_snp_metafile_txt(string metafile, map<string, int> &gws_snp_name_map, double thresh) {
+vector<string> SummaryData::read_snp_metafile_txt(string metafile, map<string, int>& gws_snp_name_map, double thresh) {
     return read_snp_metafile(metafile, gws_snp_name_map, thresh);
 }
 
-vector<string> SummaryData::read_snp_metafile_gz(string metafile, map<string, int> &gws_snp_name_map, double thresh) {
+vector<string> SummaryData::read_snp_metafile_gz(string metafile, map<string, int>& gws_snp_name_map, double thresh) {
     return read_snp_metafile(metafile, gws_snp_name_map, thresh);
 }
 
-double SummaryData::read_single_metafile_txt(string metafile, map<string, int> id_map, vector<string> &snp_a1, vector<string> &snp_a2, Eigen::VectorXd &snp_freq, Eigen::VectorXd &snp_b, Eigen::VectorXd &snp_se, Eigen::VectorXd &snp_pval, Eigen::VectorXd &snp_n, vector<bool> &snp_flag) {
+double SummaryData::read_single_metafile_txt(string metafile, map<string, int> id_map, vector<string>& snp_a1, vector<string>& snp_a2, Eigen::VectorXd& snp_freq, Eigen::VectorXd& snp_b, Eigen::VectorXd& snp_se, Eigen::VectorXd& snp_pval, Eigen::VectorXd& snp_n, vector<bool>& snp_flag) {
     return read_single_metafile(metafile, id_map, snp_a1, snp_a2, snp_freq, snp_b, snp_se, snp_pval, snp_n, snp_flag);
 }
 
-double SummaryData::read_single_metafile_gz(string metafile, map<string, int> id_map, vector<string> &snp_a1, vector<string> &snp_a2, Eigen::VectorXd &snp_freq, Eigen::VectorXd &snp_b, Eigen::VectorXd &snp_se, Eigen::VectorXd &snp_pval, Eigen::VectorXd &snp_n, vector<bool> &snp_flag) {
+double SummaryData::read_single_metafile_gz(string metafile, map<string, int> id_map, vector<string>& snp_a1, vector<string>& snp_a2, Eigen::VectorXd& snp_freq, Eigen::VectorXd& snp_b, Eigen::VectorXd& snp_se, Eigen::VectorXd& snp_pval, Eigen::VectorXd& snp_n, vector<bool>& snp_flag) {
     return read_single_metafile(metafile, id_map, snp_a1, snp_a2, snp_freq, snp_b, snp_se, snp_pval, snp_n, snp_flag);
 }
 
-void read_gsmr_file_list(string gsmr_file_list, vector<string> &pheno_name, vector<string> &pheno_file, vector<double> &popu_prev, vector<double> &smpl_prev) {
+void read_gsmr_file_list(string gsmr_file_list, vector<string>& pheno_name, vector<string>& pheno_file, vector<double>& popu_prev, vector<double>& smpl_prev) {
     std::ifstream input(gsmr_file_list);
     if (!input) LOGGER.e(0, "cannot open the file [" + gsmr_file_list + "] to read.");
     string line;
@@ -249,7 +248,7 @@ void read_gsmr_file_list(string gsmr_file_list, vector<string> &pheno_name, vect
     }
 }
 
-void read_metafile_list(string mtcojolist_file, string &target_pheno, string &target_pheno_file, vector<string> &covar_pheno, vector<string> &covar_pheno_file, vector<double> &popu_prev, vector<double> &smpl_prev) {
+void read_metafile_list(string mtcojolist_file, string& target_pheno, string& target_pheno_file, vector<string>& covar_pheno, vector<string>& covar_pheno_file, vector<double>& popu_prev, vector<double>& smpl_prev) {
     std::ifstream input(mtcojolist_file);
     if (!input) LOGGER.e(0, "cannot open the file [" + mtcojolist_file + "] to read.");
     string line;

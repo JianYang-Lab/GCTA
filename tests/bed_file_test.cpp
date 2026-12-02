@@ -10,17 +10,17 @@ namespace {
 using Bits = std::vector<bool>;
 using Plane = std::vector<Bits>;
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-bool checkPlanes(const BedFile::Planes &planes,
-                 const Plane &first, const Plane &second,
-                 const std::string &label) {
+bool checkPlanes(const BedFile::Planes& planes,
+                 const Plane& first, const Plane& second,
+                 const std::string& label) {
     return check(planes.first == first, label + ": first plane differs") &&
-        check(planes.second == second, label + ": second plane differs");
+           check(planes.second == second, label + ": second plane differs");
 }
 
 bool testDecode() {
@@ -29,8 +29,8 @@ bool testDecode() {
     BedFile::Planes planes;
     bool ok = BedFile::readSnpMajor(input, 1, 4, {1}, {1, 1, 1, 1}, 1, 4, planes);
     return check(ok, "single SNP read failed") &&
-        checkPlanes(planes, {{false, false, true, true}}, {{false, true, false, true}},
-                    "single SNP");
+           checkPlanes(planes, {{false, false, true, true}}, {{false, true, false, true}},
+                       "single SNP");
 }
 
 bool testSkippedSnp() {
@@ -39,8 +39,8 @@ bool testSkippedSnp() {
     BedFile::Planes planes;
     bool ok = BedFile::readSnpMajor(input, 2, 4, {0, 1}, {1, 1, 1, 1}, 1, 4, planes);
     return check(ok, "skipped SNP read failed") &&
-        checkPlanes(planes, {{false, false, true, true}}, {{false, true, false, true}},
-                    "skipped SNP");
+           checkPlanes(planes, {{false, false, true, true}}, {{false, true, false, true}},
+                       "skipped SNP");
 }
 
 bool testSkippedIndividuals() {
@@ -49,7 +49,7 @@ bool testSkippedIndividuals() {
     BedFile::Planes planes;
     bool ok = BedFile::readSnpMajor(input, 1, 4, {1}, {1, 0, 1, 0}, 1, 2, planes);
     return check(ok, "individual subset read failed") &&
-        checkPlanes(planes, {{true, false}}, {{true, true}}, "individual subset");
+           checkPlanes(planes, {{true, false}}, {{true, true}}, "individual subset");
 }
 
 bool testSecondByte() {
@@ -58,8 +58,8 @@ bool testSecondByte() {
     BedFile::Planes planes;
     bool ok = BedFile::readSnpMajor(input, 1, 5, {1}, {1, 1, 1, 1, 1}, 1, 5, planes);
     return check(ok, "five individuals read failed") &&
-        checkPlanes(planes, {{false, false, true, true, false}},
-                    {{false, true, false, true, false}}, "five individuals");
+           checkPlanes(planes, {{false, false, true, true, false}},
+                       {{false, true, false, true, false}}, "five individuals");
 }
 
 bool testSkippedTrailingSnp() {
@@ -68,8 +68,8 @@ bool testSkippedTrailingSnp() {
     BedFile::Planes planes;
     bool ok = BedFile::readSnpMajor(input, 2, 4, {1, 0}, {1, 1, 1, 1}, 1, 4, planes);
     return check(ok, "trailing skipped SNP read failed") &&
-        checkPlanes(planes, {{false, false, true, true}}, {{false, true, false, true}},
-                    "trailing skipped SNP");
+           checkPlanes(planes, {{false, false, true, true}}, {{false, true, false, true}},
+                       "trailing skipped SNP");
 }
 
 bool testTruncatedInput() {
@@ -84,7 +84,7 @@ bool testSkippedSnpDoesNotFailOnTruncation() {
     BedFile::Planes planes;
     bool ok = BedFile::readSnpMajor(input, 1, 4, {0}, {1, 1, 1, 1}, 0, 4, planes);
     return check(ok, "skipped SNP truncation reported an error") &&
-        checkPlanes(planes, {}, {}, "skipped SNP truncation");
+           checkPlanes(planes, {}, {}, "skipped SNP truncation");
 }
 
 bool testIndexedPairs() {
@@ -93,10 +93,12 @@ bool testIndexedPairs() {
     Plane first(2, Bits(4)), second(2, Bits(4));
     bool ok = BedFile::readSnpMajorIndexed(input, {{0, 0}, {2, 1}}, {1, 1, 1, 1}, first, second);
     return check(ok, "indexed read failed") &&
-        check(first[0] == Bits({false, false, true, true}) &&
-              second[0] == Bits({false, true, false, true}), "indexed first SNP differs") &&
-        check(first[1] == Bits({true, true, false, false}) &&
-              second[1] == Bits({true, false, true, false}), "indexed second SNP differs");
+           check(first[0] == Bits({false, false, true, true}) &&
+                     second[0] == Bits({false, true, false, true}),
+                 "indexed first SNP differs") &&
+           check(first[1] == Bits({true, true, false, false}) &&
+                     second[1] == Bits({true, false, true, false}),
+                 "indexed second SNP differs");
 }
 
 bool testIndexedIndividualSubset() {
@@ -105,10 +107,10 @@ bool testIndexedIndividualSubset() {
     Plane first(2, Bits(2)), second(2, Bits(2));
     bool ok = BedFile::readSnpMajorIndexed(input, {{0, 0}, {1, 1}}, {1, 0, 1, 0}, first, second);
     return check(ok, "indexed subset read failed") &&
-        check(first[0] == Bits({false, true}) && second[0] == Bits({false, false}),
-              "indexed subset first SNP differs") &&
-        check(first[1] == Bits({true, false}) && second[1] == Bits({true, true}),
-              "indexed subset second SNP differs");
+           check(first[0] == Bits({false, true}) && second[0] == Bits({false, false}),
+                 "indexed subset first SNP differs") &&
+           check(first[1] == Bits({true, false}) && second[1] == Bits({true, true}),
+                 "indexed subset second SNP differs");
 }
 
 bool testIndexedEmptyPairs() {
@@ -125,7 +127,7 @@ bool testIndexedTruncated() {
     return check(!ok, "truncated indexed BED was accepted");
 }
 
-}
+} // namespace
 
 int main() {
     bool ok = true;
@@ -140,7 +142,7 @@ int main() {
     ok = testIndexedIndividualSubset() && ok;
     ok = testIndexedEmptyPairs() && ok;
     ok = testIndexedTruncated() && ok;
-    if(!ok) return 1;
+    if (!ok) return 1;
     std::cout << "bed_file tests passed" << std::endl;
     return 0;
 }

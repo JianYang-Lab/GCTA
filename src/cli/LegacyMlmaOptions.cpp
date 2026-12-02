@@ -7,11 +7,11 @@
 
 namespace cli {
 
-void applyLegacyMlmaOption(LegacyMlmaOptions &options,
-                           LegacyRemlOptions &reml,
-                           LegacyGeneralOptions &general,
-                           const ParsedOption &option) {
-    switch(static_cast<LegacyOptionId>(option.id)) {
+void applyLegacyMlmaOption(LegacyMlmaOptions& options,
+                           LegacyRemlOptions& reml,
+                           LegacyGeneralOptions& general,
+                           const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id)) {
     case LegacyOptionId::Mlma:
         reml.remlFlag = false;
         options.mlmaFlag = true;
@@ -38,9 +38,8 @@ void applyLegacyMlmaOption(LegacyMlmaOptions &options,
         LOGGER << "--mlma-no-preadj-covar" << endl;
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id "
-                                    + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
     }
 }
 
-}
+} // namespace cli

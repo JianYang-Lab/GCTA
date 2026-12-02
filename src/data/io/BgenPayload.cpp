@@ -7,12 +7,12 @@
 
 #include <cstring>
 
-BgenPayload::BgenPayload(int compression, const uint8_t *length_prefixed_data, const std::string &context) {
+BgenPayload::BgenPayload(int compression, const uint8_t* length_prefixed_data, const std::string& context) {
     uint32_t len_comp;
     std::memcpy(&len_comp, length_prefixed_data, sizeof(len_comp));
     length_prefixed_data += sizeof(len_comp);
 
-    if(compression == 0){
+    if (compression == 0) {
         payload_size = len_comp;
         uncompressed = length_prefixed_data;
         return;
@@ -23,40 +23,40 @@ BgenPayload::BgenPayload(int compression, const uint8_t *length_prefixed_data, c
     length_prefixed_data += sizeof(payload_size);
 
     decoded.resize(static_cast<size_t>(payload_size) + 8);
-    if(compression == 1){
+    if (compression == 1) {
         uLongf decompressed_size = payload_size;
         int result = uncompress(
-            reinterpret_cast<Bytef *>(decoded.data()),
+            reinterpret_cast<Bytef*>(decoded.data()),
             &decompressed_size,
-            reinterpret_cast<const Bytef *>(length_prefixed_data),
+            reinterpret_cast<const Bytef*>(length_prefixed_data),
             len_comp);
-        if(result != Z_OK || decompressed_size != payload_size){
+        if (result != Z_OK || decompressed_size != payload_size) {
             LOGGER.e(0, "decompressing genotype data error in " + context);
         }
-    }else if(compression == 2){
+    } else if (compression == 2) {
         uint64_t const frame_size = ZSTD_getFrameContentSize(length_prefixed_data, len_comp);
-        switch(frame_size){
-            case ZSTD_CONTENTSIZE_ERROR:
-                LOGGER.e(0, "not compressed by zstd in " + context);
-                break;
-            case ZSTD_CONTENTSIZE_UNKNOWN:
-                LOGGER.e(0, "original size unknown in " + context);
-                break;
+        switch (frame_size) {
+        case ZSTD_CONTENTSIZE_ERROR:
+            LOGGER.e(0, "not compressed by zstd in " + context);
+            break;
+        case ZSTD_CONTENTSIZE_UNKNOWN:
+            LOGGER.e(0, "original size unknown in " + context);
+            break;
         }
-        if(frame_size != payload_size){
+        if (frame_size != payload_size) {
             LOGGER.e(0, "size stated in the compressed file is different from " + context);
         }
         size_t const result = ZSTD_decompress(
             decoded.data(), payload_size, length_prefixed_data, len_comp);
-        if(ZSTD_isError(result)){
+        if (ZSTD_isError(result)) {
             LOGGER.e(0, "decompressing genotype error: " + std::string(ZSTD_getErrorName(result)) + " in " + context);
         }
-    }else{
+    } else {
         LOGGER.e(0, "unknown compress format in " + context);
     }
 }
 
-const uint8_t *BgenPayload::data() const {
+const uint8_t* BgenPayload::data() const {
     return uncompressed == nullptr ? decoded.data() : uncompressed;
 }
 

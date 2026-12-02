@@ -43,24 +43,24 @@ struct OptionSpec {
 };
 
 class OptionRegistry {
-public:
+  public:
     OptionRegistry(std::initializer_list<OptionSpec> specs);
     explicit OptionRegistry(std::vector<OptionSpec> specs);
-    OptionRegistry(const OptionRegistry &other);
-    OptionRegistry &operator=(const OptionRegistry &other);
-    OptionRegistry(OptionRegistry &&other);
-    OptionRegistry &operator=(OptionRegistry &&other);
+    OptionRegistry(const OptionRegistry& other);
+    OptionRegistry& operator=(const OptionRegistry& other);
+    OptionRegistry(OptionRegistry&& other);
+    OptionRegistry& operator=(OptionRegistry&& other);
 
-    const OptionSpec *find(std::string_view flag) const;
-    const std::vector<OptionSpec> &specs() const;
+    const OptionSpec* find(std::string_view flag) const;
+    const std::vector<OptionSpec>& specs() const;
 
-private:
+  private:
     void rebuildIndex();
 
     std::vector<OptionSpec> _specs;
-    std::map<std::string_view, const OptionSpec *, std::less<>> _byFlag;
+    std::map<std::string_view, const OptionSpec*, std::less<>> _byFlag;
 };
 
-}
+} // namespace cli
 
 #endif

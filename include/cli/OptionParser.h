@@ -21,10 +21,12 @@ struct ParsedOption {
 
     std::int64_t integer(std::size_t index = 0) const;
     double real(std::size_t index = 0) const;
-    const std::string &text(std::size_t index = 0) const;
+    const std::string& text(std::size_t index = 0) const;
 };
 
-enum class UnknownOptionPolicy { Error, Stop, Collect };
+enum class UnknownOptionPolicy { Error,
+                                 Stop,
+                                 Collect };
 
 struct ParseResult {
     std::vector<ParsedOption> options;
@@ -32,17 +34,17 @@ struct ParseResult {
 };
 
 class OptionError : public std::runtime_error {
-public:
+  public:
     using std::runtime_error::runtime_error;
 };
 
 // Parses argv[1, argc) through the registry. By default the literal token
 // "gcta" ends parsing successfully, matching the legacy command-line sentinel.
 ParseResult parseCommandLine(
-    const OptionRegistry &registry, int argc, char *const argv[],
+    const OptionRegistry& registry, int argc, char* const argv[],
     UnknownOptionPolicy unknownPolicy = UnknownOptionPolicy::Error,
     bool stopAtSentinel = true);
 
-}
+} // namespace cli
 
 #endif

@@ -24,21 +24,23 @@ namespace {
 
 // The three legacy REML models differ only in the component storage, the V
 // inversion, and the constraints.
-enum class ModelKind { Univariate, Bivariate, WithinFamily };
+enum class ModelKind { Univariate,
+                       Bivariate,
+                       WithinFamily };
 
 // Legacy calcu_Hi: compute the Fisher information and invert it in place. The
 // live flag is never cleared, and a failed inversion only warns when the
 // caller asked to force convergence.
-template<typename Scalar, typename ComponentVector>
-void updateInformation(const REMLOptimizer::Matrix<Scalar> &projection,
-                       const ComponentVector &components,
-                       const std::vector<int> &componentIndices,
-                       const REMLOptimizer::UnivariateOptions &options,
-                       REMLOptimizer::Matrix<Scalar> &information,
-                       bool &informationNotInvertible) {
+template <typename Scalar, typename ComponentVector>
+void updateInformation(const REMLOptimizer::Matrix<Scalar>& projection,
+                       const ComponentVector& components,
+                       const std::vector<int>& componentIndices,
+                       const REMLOptimizer::UnivariateOptions& options,
+                       REMLOptimizer::Matrix<Scalar>& information,
+                       bool& informationNotInvertible) {
     REMLInformation::fisherInformation(projection, components, componentIndices, information);
-    if(!REMLInformation::invert(information, options.inversion.method)) {
-        if(options.forceConverge) {
+    if (!REMLInformation::invert(information, options.inversion.method)) {
+        if (options.forceConverge) {
             LOGGER << "Warning: the information matrix is not invertible." << endl;
             informationNotInvertible = true;
         } else {
@@ -50,19 +52,19 @@ void updateInformation(const REMLOptimizer::Matrix<Scalar> &projection,
 // The legacy univariate, bivariate and within-family loops differ only in the
 // component storage, the V inversion, and the constraints. All drivers share
 // this iteration so that their state transitions cannot drift apart.
-template<typename Scalar, ModelKind model, typename Input>
+template <typename Scalar, ModelKind model, typename Input>
 REMLOptimizer::UnivariateResult runIteration(
-    const Input &input, const REMLOptimizer::UnivariateOptions &options,
-    REMLOptimizer::Matrix<Scalar> &inverseV, REMLOptimizer::Matrix<Scalar> &projection,
-    REMLOptimizer::Matrix<Scalar> &inverseVX,
-    REMLOptimizer::Matrix<Scalar> &inverseXtVX,
-    REMLOptimizer::Matrix<Scalar> &information, REMLOptimizer::Vector<Scalar> &Py,
-    REMLOptimizer::Vector<Scalar> &variance) {
+    const Input& input, const REMLOptimizer::UnivariateOptions& options,
+    REMLOptimizer::Matrix<Scalar>& inverseV, REMLOptimizer::Matrix<Scalar>& projection,
+    REMLOptimizer::Matrix<Scalar>& inverseVX,
+    REMLOptimizer::Matrix<Scalar>& inverseXtVX,
+    REMLOptimizer::Matrix<Scalar>& information, REMLOptimizer::Vector<Scalar>& Py,
+    REMLOptimizer::Vector<Scalar>& variance) {
     const std::vector<std::string> methodNames = {"AI-REML", "Fisher-scoring REML", "EM-REML"};
-    const std::vector<int> &componentIndices = input.componentIndices;
-    const REMLOptimizer::Matrix<Scalar> &covariates = input.covariates;
-    const REMLOptimizer::Vector<Scalar> &phenotype = input.phenotype;
-    const std::vector<std::string> &variableNames = input.variableNames;
+    const std::vector<int>& componentIndices = input.componentIndices;
+    const REMLOptimizer::Matrix<Scalar>& covariates = input.covariates;
+    const REMLOptimizer::Vector<Scalar>& phenotype = input.phenotype;
+    const std::vector<std::string>& variableNames = input.variableNames;
     const int sampleCount = static_cast<int>(phenotype.size());
     const int componentCount = static_cast<int>(componentIndices.size());
 
@@ -81,19 +83,19 @@ REMLOptimizer::UnivariateResult runIteration(
     bool converged = false;
     bool informationNotInvertible = options.informationNotInvertible;
 
-    for(iteration = 0; iteration < options.maxIterations; iteration++) {
-        if constexpr(model == ModelKind::Bivariate) {
-            if(input.fixedCorrelation) {
+    for (iteration = 0; iteration < options.maxIterations; iteration++) {
+        if constexpr (model == ModelKind::Bivariate) {
+            if (input.fixedCorrelation) {
                 BivariateREML::updateFixedCorrelationComponents(
                     previousVariance, input.layout, input.originalLayout,
                     input.fixedCorrelationValues, input.originalComponents,
                     input.components);
             }
         }
-        if(iteration == 0) {
+        if (iteration == 0) {
             previousVariance = initialVariance;
-            if(input.priorVariance) {
-                if(options.fixedVariance) {
+            if (input.priorVariance) {
+                if (options.fixedVariance) {
                     LOGGER << "Variance components are fixed at: " << variance.transpose() << endl;
                 } else {
                     LOGGER << "Prior values of variance components: " << variance.transpose() << endl;
@@ -103,10 +105,10 @@ REMLOptimizer::UnivariateResult runIteration(
                 LOGGER << "Calculating prior values of variance components by EM-REML ..." << endl;
             }
         }
-        if(iteration == 1) {
+        if (iteration == 1) {
             method = originalMethod;
             LOGGER << "Running " << methodNames[method] << " algorithm ..." << "\nIter.\tlogL\t";
-            for(int i = 0; i < componentCount; i++) {
+            for (int i = 0; i < componentCount; i++) {
                 LOGGER << variableNames[componentIndices[i]] << "\t";
             }
             LOGGER << endl;
@@ -115,24 +117,24 @@ REMLOptimizer::UnivariateResult runIteration(
         // The legacy ts/tp pairs only fill the unused local timing variables, so
         // they produce output only if a matching ts is missing; keep the pairs.
         LOGGER.ts("DBGtime");
-        if constexpr(model == ModelKind::Bivariate) {
+        if constexpr (model == ModelKind::Bivariate) {
             // The bivariate inversion carries its own live method state and
             // always continues, as calcu_Vi_bivar did.
             BivariateREML::invertV(input.components, componentIndices, sampleCount,
                                    previousVariance, inverseV, logdet,
                                    input.vInverseMethod);
-        } else if constexpr(model == ModelKind::WithinFamily) {
+        } else if constexpr (model == ModelKind::WithinFamily) {
             // The legacy loop ignored the within-family inversion return value.
             WithinFamilyREML::invert(componentIndices, input.components, sampleCount,
                                      previousVariance, inverseV, logdet);
         } else {
-            if(!REMLInversion::invertV(input.components, componentIndices, sampleCount,
-                                       previousVariance, options.inversion, inverseV,
-                                       logdet)) {
+            if (!REMLInversion::invertV(input.components, componentIndices, sampleCount,
+                                        previousVariance, options.inversion, inverseV,
+                                        logdet)) {
                 LOGGER << "Warning: V matrix is not positive-definite.\n";
                 variance = previousPreviousVariance;
-                if(!REMLInversion::invertV(input.components, componentIndices, sampleCount,
-                                           variance, options.inversion, inverseV, logdet)) {
+                if (!REMLInversion::invertV(input.components, componentIndices, sampleCount,
+                                            variance, options.inversion, inverseV, logdet)) {
                     LOGGER.e(0, "V matrix is not positive-definite.");
                 }
                 // The legacy rollback reuses the projection from before this
@@ -151,30 +153,30 @@ REMLOptimizer::UnivariateResult runIteration(
         LOGGER.tp("DBGtime");
 
         LOGGER.ts("DBGtime");
-        if(method == 0) {
+        if (method == 0) {
             const bool inverted = REMLUpdates::averageInformation(
                 projection, phenotype, input.components, componentIndices,
                 previousVariance, dlogL, options.inversion.method, information, Py,
                 variance);
-            if(!inverted) {
-                if(options.forceConverge) {
+            if (!inverted) {
+                if (options.forceConverge) {
                     LOGGER << "Warning: the information matrix is not invertible." << endl;
                     informationNotInvertible = true;
                 } else {
                     LOGGER.e(0, "the information matrix is not invertible.");
                 }
             }
-        } else if(method == 1) {
+        } else if (method == 1) {
             // Legacy reml_equation recomputes and inverts Hi, then returns
             // without a Fisher update or Hi doubling when the flag is set.
             updateInformation(projection, input.components, componentIndices, options,
                               information, informationNotInvertible);
-            if(!informationNotInvertible) {
+            if (!informationNotInvertible) {
                 REMLUpdates::fisherScoring(projection, phenotype, input.components,
                                            componentIndices, information, Py, variance);
                 information = static_cast<Scalar>(2) * information;
             }
-        } else if(method == 2) {
+        } else if (method == 2) {
             REMLUpdates::expectationMaximization(
                 projection, phenotype, input.components, componentIndices,
                 previousVariance, sampleCount, Py, variance);
@@ -182,12 +184,12 @@ REMLOptimizer::UnivariateResult runIteration(
         LOGGER.tp("DBGtime");
 
         logLikelihood = REMLOptimizer::restrictedLogLikelihood(logdetCovariates, logdet,
-            static_cast<double>((phenotype.transpose() * Py)(0, 0)));
+                                                               static_cast<double>((phenotype.transpose() * Py)(0, 0)));
 
-        if(options.forceConverge && informationNotInvertible) break;
+        if (options.forceConverge && informationNotInvertible) break;
 
-        if(!input.noConstraint) {
-            if constexpr(model == ModelKind::Bivariate) {
+        if (!input.noConstraint) {
+            if constexpr (model == ModelKind::Bivariate) {
                 constraintCount = REMLConstraints::constrainBivariate(
                     variance, input.layout.trait1, input.layout.trait2,
                     input.phenotypicVariance);
@@ -198,46 +200,45 @@ REMLOptimizer::UnivariateResult runIteration(
                     variance, input.phenotypicVariance);
             }
         }
-        if constexpr(model == ModelKind::Bivariate) {
+        if constexpr (model == ModelKind::Bivariate) {
             // The correlation constraint is independent of --reml-no-constrain;
             // --reml-bivar-no-constrain alone disables it.
-            if(!input.noCorrelationConstraint) {
+            if (!input.noCorrelationConstraint) {
                 BivariateREML::constrainCorrelation(
                     variance, input.layout, input.ignoreResidualCovariance,
                     options.inversion.diagonalMultiplier);
             }
         }
-        if(iteration > 0) {
+        if (iteration > 0) {
             LOGGER << iteration << "\t" << std::fixed << LOGGER.setprecision(2)
                    << logLikelihood << "\t";
-            for(int i = 0; i < componentCount; i++) {
+            for (int i = 0; i < componentCount; i++) {
                 LOGGER << LOGGER.setprecision(5) << variance[i] << "\t";
             }
-            if(constraintCount > 0) {
+            if (constraintCount > 0) {
                 LOGGER << "(" << constraintCount << " component(s) constrained)" << endl;
             } else {
                 LOGGER << endl;
             }
         } else {
-            if(!input.priorVariance) {
+            if (!input.priorVariance) {
                 LOGGER << "Updated prior values: " << variance.transpose() << endl;
             }
             LOGGER << "logL: " << logLikelihood << endl;
         }
 
-        if(options.fixedVariance) {
+        if (options.fixedVariance) {
             variance = previousVariance;
             break;
         }
-        if(constraintCount * 2 > componentCount) {
-            if(options.allowConstrainedRun) {
+        if (constraintCount * 2 > componentCount) {
+            if (options.allowConstrainedRun) {
                 LOGGER.w(0, "more than half of the variance components are constrained.");
             } else {
                 LOGGER.e(0, "analysis stopped because more than half of the variance components are constrained. The result would be unreliable.\n You may have a try of the option --reml-no-constrain.");
             }
         }
-        if((options.forceConverge || options.noConverge)
-           && previousLogLikelihood > logLikelihood) {
+        if ((options.forceConverge || options.noConverge) && previousLogLikelihood > logLikelihood) {
             variance = previousVariance;
             updateInformation(projection, input.components, componentIndices, options,
                               information, informationNotInvertible);
@@ -246,9 +247,9 @@ REMLOptimizer::UnivariateResult runIteration(
         }
 
         dlogL = logLikelihood - previousLogLikelihood;
-        if(REMLOptimizer::hasConverged(variance, previousVariance, dlogL)) {
+        if (REMLOptimizer::hasConverged(variance, previousVariance, dlogL)) {
             converged = true;
-            if(method == 2) {
+            if (method == 2) {
                 updateInformation(projection, input.components, componentIndices, options,
                                   information, informationNotInvertible);
                 information = static_cast<Scalar>(2) * information;
@@ -260,19 +261,19 @@ REMLOptimizer::UnivariateResult runIteration(
         previousLogLikelihood = logLikelihood;
     }
 
-    if(options.fixedVariance) {
-        LOGGER << "Warning: the model is evaluated at fixed variance components. The (log-)likelihood might not be maximised." <<endl;
+    if (options.fixedVariance) {
+        LOGGER << "Warning: the model is evaluated at fixed variance components. The (log-)likelihood might not be maximised." << endl;
     } else {
-        if(converged) {
+        if (converged) {
             LOGGER << "Log-likelihood ratio converged." << endl;
         } else {
-            if(options.forceConverge || options.noConverge) {
-                LOGGER << "Warning: Log-likelihood not converged. Results are not reliable." <<endl;
-            } else if(iteration == options.maxIterations) {
+            if (options.forceConverge || options.noConverge) {
+                LOGGER << "Warning: Log-likelihood not converged. Results are not reliable." << endl;
+            } else if (iteration == options.maxIterations) {
                 std::stringstream errmsg;
                 errmsg << "Log-likelihood not converged (stop after " << options.maxIterations
                        << " iteractions). \nYou can specify the option --reml-maxit to allow for more iterations." << endl;
-                if(options.maxIterations > 1) LOGGER.e(0, errmsg.str());
+                if (options.maxIterations > 1) LOGGER.e(0, errmsg.str());
             }
         }
     }
@@ -284,7 +285,7 @@ REMLOptimizer::UnivariateResult runIteration(
     return result;
 }
 
-}
+} // namespace
 
 double REMLOptimizer::restrictedLogLikelihood(double logdetCovariates,
                                               double logdetVariance,
@@ -295,79 +296,78 @@ double REMLOptimizer::restrictedLogLikelihood(double logdetCovariates,
 double REMLOptimizer::nonnegativeLikelihoodRatio(double fullLogLikelihood,
                                                  double reducedLogLikelihood) {
     double likelihoodRatio = 2.0 * (fullLogLikelihood - reducedLogLikelihood);
-    if(likelihoodRatio < 0.0) likelihoodRatio = 0.0;
+    if (likelihoodRatio < 0.0) likelihoodRatio = 0.0;
     return likelihoodRatio;
 }
 
-template<typename Scalar>
-bool REMLOptimizer::hasConverged(const Vector<Scalar> &current,
-                                 const Vector<Scalar> &previous,
+template <typename Scalar>
+bool REMLOptimizer::hasConverged(const Vector<Scalar>& current,
+                                 const Vector<Scalar>& previous,
                                  double dlogL) {
-    return (current - previous).squaredNorm() / current.squaredNorm() < 1e-8
-        && (std::fabs(dlogL) < 1e-4 || (std::fabs(dlogL) < 1e-2 && dlogL < 0));
+    return (current - previous).squaredNorm() / current.squaredNorm() < 1e-8 && (std::fabs(dlogL) < 1e-4 || (std::fabs(dlogL) < 1e-2 && dlogL < 0));
 }
 
-template<typename Scalar>
+template <typename Scalar>
 REMLOptimizer::UnivariateResult REMLOptimizer::runUnivariate(
-    const UnivariateInput<Scalar> &input, const UnivariateOptions &options,
-    Matrix<Scalar> &inverseV, Matrix<Scalar> &projection,
-    Matrix<Scalar> &inverseVX, Matrix<Scalar> &inverseXtVX,
-    Matrix<Scalar> &information, Vector<Scalar> &Py, Vector<Scalar> &variance) {
+    const UnivariateInput<Scalar>& input, const UnivariateOptions& options,
+    Matrix<Scalar>& inverseV, Matrix<Scalar>& projection,
+    Matrix<Scalar>& inverseVX, Matrix<Scalar>& inverseXtVX,
+    Matrix<Scalar>& information, Vector<Scalar>& Py, Vector<Scalar>& variance) {
     return runIteration<Scalar, ModelKind::Univariate>(
         input, options, inverseV, projection, inverseVX, inverseXtVX, information, Py,
         variance);
 }
 
-template<typename Scalar>
+template <typename Scalar>
 REMLOptimizer::UnivariateResult REMLOptimizer::runBivariate(
-    const BivariateInput<Scalar> &input, const UnivariateOptions &options,
-    Matrix<Scalar> &inverseV, Matrix<Scalar> &projection,
-    Matrix<Scalar> &inverseVX, Matrix<Scalar> &inverseXtVX,
-    Matrix<Scalar> &information, Vector<Scalar> &Py, Vector<Scalar> &variance) {
+    const BivariateInput<Scalar>& input, const UnivariateOptions& options,
+    Matrix<Scalar>& inverseV, Matrix<Scalar>& projection,
+    Matrix<Scalar>& inverseVX, Matrix<Scalar>& inverseXtVX,
+    Matrix<Scalar>& information, Vector<Scalar>& Py, Vector<Scalar>& variance) {
     return runIteration<Scalar, ModelKind::Bivariate>(
         input, options, inverseV, projection, inverseVX, inverseXtVX, information, Py,
         variance);
 }
 
-template<typename Scalar>
+template <typename Scalar>
 REMLOptimizer::UnivariateResult REMLOptimizer::runWithinFamily(
-    const WithinFamilyInput<Scalar> &input, const UnivariateOptions &options,
-    Matrix<Scalar> &inverseV, Matrix<Scalar> &projection,
-    Matrix<Scalar> &inverseVX, Matrix<Scalar> &inverseXtVX,
-    Matrix<Scalar> &information, Vector<Scalar> &Py, Vector<Scalar> &variance) {
+    const WithinFamilyInput<Scalar>& input, const UnivariateOptions& options,
+    Matrix<Scalar>& inverseV, Matrix<Scalar>& projection,
+    Matrix<Scalar>& inverseVX, Matrix<Scalar>& inverseXtVX,
+    Matrix<Scalar>& information, Vector<Scalar>& Py, Vector<Scalar>& variance) {
     return runIteration<Scalar, ModelKind::WithinFamily>(
         input, options, inverseV, projection, inverseVX, inverseXtVX, information, Py,
         variance);
 }
 
-template bool REMLOptimizer::hasConverged<float>(const Vector<float> &,
-    const Vector<float> &, double);
-template bool REMLOptimizer::hasConverged<double>(const Vector<double> &,
-    const Vector<double> &, double);
+template bool REMLOptimizer::hasConverged<float>(const Vector<float>&,
+                                                 const Vector<float>&, double);
+template bool REMLOptimizer::hasConverged<double>(const Vector<double>&,
+                                                  const Vector<double>&, double);
 
 template REMLOptimizer::UnivariateResult REMLOptimizer::runUnivariate<float>(
-    const UnivariateInput<float> &, const UnivariateOptions &, Matrix<float> &,
-    Matrix<float> &, Matrix<float> &, Matrix<float> &, Matrix<float> &,
-    Vector<float> &, Vector<float> &);
+    const UnivariateInput<float>&, const UnivariateOptions&, Matrix<float>&,
+    Matrix<float>&, Matrix<float>&, Matrix<float>&, Matrix<float>&,
+    Vector<float>&, Vector<float>&);
 template REMLOptimizer::UnivariateResult REMLOptimizer::runUnivariate<double>(
-    const UnivariateInput<double> &, const UnivariateOptions &, Matrix<double> &,
-    Matrix<double> &, Matrix<double> &, Matrix<double> &, Matrix<double> &,
-    Vector<double> &, Vector<double> &);
+    const UnivariateInput<double>&, const UnivariateOptions&, Matrix<double>&,
+    Matrix<double>&, Matrix<double>&, Matrix<double>&, Matrix<double>&,
+    Vector<double>&, Vector<double>&);
 
 template REMLOptimizer::UnivariateResult REMLOptimizer::runBivariate<float>(
-    const BivariateInput<float> &, const UnivariateOptions &, Matrix<float> &,
-    Matrix<float> &, Matrix<float> &, Matrix<float> &, Matrix<float> &,
-    Vector<float> &, Vector<float> &);
+    const BivariateInput<float>&, const UnivariateOptions&, Matrix<float>&,
+    Matrix<float>&, Matrix<float>&, Matrix<float>&, Matrix<float>&,
+    Vector<float>&, Vector<float>&);
 template REMLOptimizer::UnivariateResult REMLOptimizer::runBivariate<double>(
-    const BivariateInput<double> &, const UnivariateOptions &, Matrix<double> &,
-    Matrix<double> &, Matrix<double> &, Matrix<double> &, Matrix<double> &,
-    Vector<double> &, Vector<double> &);
+    const BivariateInput<double>&, const UnivariateOptions&, Matrix<double>&,
+    Matrix<double>&, Matrix<double>&, Matrix<double>&, Matrix<double>&,
+    Vector<double>&, Vector<double>&);
 
 template REMLOptimizer::UnivariateResult REMLOptimizer::runWithinFamily<float>(
-    const WithinFamilyInput<float> &, const UnivariateOptions &, Matrix<float> &,
-    Matrix<float> &, Matrix<float> &, Matrix<float> &, Matrix<float> &,
-    Vector<float> &, Vector<float> &);
+    const WithinFamilyInput<float>&, const UnivariateOptions&, Matrix<float>&,
+    Matrix<float>&, Matrix<float>&, Matrix<float>&, Matrix<float>&,
+    Vector<float>&, Vector<float>&);
 template REMLOptimizer::UnivariateResult REMLOptimizer::runWithinFamily<double>(
-    const WithinFamilyInput<double> &, const UnivariateOptions &, Matrix<double> &,
-    Matrix<double> &, Matrix<double> &, Matrix<double> &, Matrix<double> &,
-    Vector<double> &, Vector<double> &);
+    const WithinFamilyInput<double>&, const UnivariateOptions&, Matrix<double>&,
+    Matrix<double>&, Matrix<double>&, Matrix<double>&, Matrix<double>&,
+    Vector<double>&, Vector<double>&);

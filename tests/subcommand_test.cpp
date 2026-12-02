@@ -8,51 +8,51 @@ namespace {
 
 int failures = 0;
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << "FAIL: " << message << std::endl;
     ++failures;
     return false;
 }
 
-std::vector<char *> makeArgv(std::vector<std::string> &tokens) {
-    std::vector<char *> argv;
+std::vector<char*> makeArgv(std::vector<std::string>& tokens) {
+    std::vector<char*> argv;
     argv.reserve(tokens.size());
-    for(std::string &token : tokens) {
+    for (std::string& token : tokens) {
         argv.push_back(token.data());
     }
     return argv;
 }
 
-void expectSuccess(const std::string &label,
-                   const std::vector<std::string> &input,
-                   const std::vector<std::string> &expected) {
+void expectSuccess(const std::string& label,
+                   const std::vector<std::string>& input,
+                   const std::vector<std::string>& expected) {
     std::vector<std::string> tokens = input;
-    std::vector<char *> argv = makeArgv(tokens);
+    std::vector<char*> argv = makeArgv(tokens);
     std::vector<std::string> arguments;
     std::string error;
     const bool translated = cli::translateSubcommand(
         static_cast<int>(argv.size()), argv.data(), arguments, error);
-    if(!check(translated, label + " unexpectedly failed: " + error)) return;
+    if (!check(translated, label + " unexpectedly failed: " + error)) return;
     check(error.empty(), label + " returned an error: " + error);
     check(arguments == expected, label + " produced the wrong arguments");
 }
 
-void expectError(const std::string &label,
-                 const std::vector<std::string> &input,
-                 const std::string &expected) {
+void expectError(const std::string& label,
+                 const std::vector<std::string>& input,
+                 const std::string& expected) {
     std::vector<std::string> tokens = input;
-    std::vector<char *> argv = makeArgv(tokens);
+    std::vector<char*> argv = makeArgv(tokens);
     std::vector<std::string> arguments;
     std::string error;
     const bool translated = cli::translateSubcommand(
         static_cast<int>(argv.size()), argv.data(), arguments, error);
-    if(!check(!translated, label + " unexpectedly succeeded")) return;
+    if (!check(!translated, label + " unexpectedly succeeded")) return;
     check(error == expected,
           label + " produced \"" + error + "\", expected \"" + expected + "\"");
 }
 
-}
+} // namespace
 
 int main() {
     expectSuccess("no command", {"gcta64"}, {});
@@ -205,7 +205,7 @@ int main() {
 
     {
         std::vector<std::string> tokens = {"gcta64"};
-        std::vector<char *> argv = makeArgv(tokens);
+        std::vector<char*> argv = makeArgv(tokens);
         std::vector<std::string> arguments = {"stale"};
         std::string error = "stale";
         check(cli::translateSubcommand(static_cast<int>(argv.size()), argv.data(),
@@ -215,7 +215,7 @@ int main() {
         check(error.empty(), "no command should clear the error");
     }
 
-    if(failures != 0) {
+    if (failures != 0) {
         std::cerr << failures << " failure(s)" << std::endl;
         return 1;
     }

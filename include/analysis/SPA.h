@@ -13,19 +13,18 @@ struct SPARes {
     bool bConverge;
 };
 
-
 class SPA {
-public:
+  public:
     SPA(
-        const Eigen::VectorXd &mu,
+        const Eigen::VectorXd& mu,
         double q,
         double qinv,
-        const Eigen::Ref<const Eigen::VectorXd> &rgen,
-        const std::vector<uint32_t> &index);
+        const Eigen::Ref<const Eigen::VectorXd>& rgen,
+        const std::vector<uint32_t>& index);
 
-    void saddleProb(SPARes *res);
+    void saddleProb(SPARes* res);
 
-private:
+  private:
     double q, qinv;
     double gPos, gNeg;
     Eigen::ArrayXd mu;
@@ -43,8 +42,11 @@ private:
     double K2(double t1);
     double Korg(double t1);
 
-    struct KS { double k1; double k2; };
-    inline void KorgK2(double t1, KS *ks);
+    struct KS {
+        double k1;
+        double k2;
+    };
+    inline void KorgK2(double t1, KS* ks);
     double getSaddleProb(double zeta, double q);
 
     struct K1Res {
@@ -52,7 +54,7 @@ private:
         int nIter;
         bool bConverge;
     };
-    K1Res getRootK1(double init, double q, double thresh=0.0001220703, int maxIter=1000);
+    K1Res getRootK1(double init, double q, double thresh = 0.0001220703, int maxIter = 1000);
 };
 
 #endif

@@ -11,7 +11,7 @@
 
 #include <utility>
 
-void GenotypeData::read_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, SummaryStatistics &statistics) {
+void GenotypeData::read_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, SummaryStatistics& statistics) {
     double freq_diff_thresh = frequency_threshold;
     LOGGER << "\nReading GWAS summary-level statistics from [" + metafile + "] ..." << endl;
     ifstream Meta(metafile.c_str());
@@ -29,8 +29,8 @@ void GenotypeData::read_summary_statistics(string metafile, bool GC, double GC_v
     const AssociationSummary::ParseResult parsed = AssociationSummary::parse(Meta, _snp_name_map, GC);
     Meta.close();
     const int count = parsed.count;
-    const vector<double> &Vp_v_buf = parsed.Vp;
-    const vector<double> &GC_v_buf = parsed.GC;
+    const vector<double>& Vp_v_buf = parsed.Vp;
+    const vector<double>& GC_v_buf = parsed.GC;
     AssociationSummary::AlleleFilterResult allele_filter =
         AssociationSummary::filterAlleles(parsed.rows, _snp_name_map, _snp_name, _allele1, _allele2);
     rows = std::move(allele_filter.rows);
@@ -57,8 +57,8 @@ void GenotypeData::read_summary_statistics(string metafile, bool GC, double GC_v
     const AssociationSummary::FrequencyMatchResult frequency_match =
         AssociationSummary::matchFrequencies(rows, _include, _snp_name, _allele1, _allele2,
                                              _ref_A, _other_A, _mu, freq_diff_thresh);
-    const vector<int> &indx = frequency_match.acceptedRows;
-    const vector<AssociationSummary::FrequencyMismatch> &frequency_mismatches = frequency_match.mismatches;
+    const vector<int>& indx = frequency_match.acceptedRows;
+    const vector<AssociationSummary::FrequencyMismatch>& frequency_mismatches = frequency_match.mismatches;
     update_id_map_kp(frequency_match.acceptedNames, _snp_name_map, _include);
 
     if (!allele_mismatches.empty()) {
@@ -68,7 +68,7 @@ void GenotypeData::read_summary_statistics(string metafile, bool GC, double GC_v
         obadsnp.close();
         LOGGER << "Warning: can't match the reference alleles of " << allele_mismatches.size() << " SNPs to those in the genotype data. These SNPs have been saved in [" + badsnpfile + "]." << endl;
     }
-    if(!frequency_mismatches.empty()){
+    if (!frequency_mismatches.empty()) {
         string badsnpfile = _out + ".freq.badsnps";
         ofstream obadsnp(badsnpfile.c_str());
         AssociationSummary::writeFrequencyMismatches(obadsnp, frequency_mismatches);
@@ -94,8 +94,7 @@ void GenotypeData::read_summary_statistics(string metafile, bool GC, double GC_v
     statistics.Ve = statistics.Vp;
 }
 
-void GenotypeData::init_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics &statistics)
-{
+void GenotypeData::init_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics) {
     read_summary_statistics(metafile, GC, GC_val, frequency_threshold, statistics);
 
     int i = 0, j = 0, n = _keep.size(), m = _include.size();
@@ -105,7 +104,7 @@ void GenotypeData::init_summary_statistics(string metafile, bool GC, double GC_v
 
     if (_mu.empty()) calcu_mu();
     #pragma omp parallel for
-    for (i = 0; i < m; i++){
+    for (i = 0; i < m; i++) {
         eigenVector x;
         makex_eigenVector(i, x, true, true);
         statistics.MSXB[i] = x.squaredNorm() / (double)n;

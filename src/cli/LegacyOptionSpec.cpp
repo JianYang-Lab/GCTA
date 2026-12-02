@@ -637,26 +637,26 @@ std::vector<OptionSpec> makeAllOptionSpecs() {
         {"--clump-r2", -1, OptionValueKind::Opaque, OptionArity::Any, true},
     };
     std::set<std::string_view> flags;
-    for(const OptionSpec &spec : specs) {
-        if(!flags.insert(spec.flag).second) {
+    for (const OptionSpec& spec : specs) {
+        if (!flags.insert(spec.flag).second) {
             throw std::logic_error("duplicate option flag \"" + std::string(spec.flag) + "\"");
         }
     }
     return specs;
 }
 
-}
+} // namespace
 
-const std::vector<OptionSpec> &allOptionSpecs() {
+const std::vector<OptionSpec>& allOptionSpecs() {
     static const std::vector<OptionSpec> specs = makeAllOptionSpecs();
     return specs;
 }
 
-const OptionRegistry &legacyOptionRegistry() {
+const OptionRegistry& legacyOptionRegistry() {
     static const OptionRegistry registry = [] {
         std::vector<OptionSpec> specs;
-        for(const OptionSpec &spec : allOptionSpecs()) {
-            if(spec.id >= 0) specs.push_back(spec);
+        for (const OptionSpec& spec : allOptionSpecs()) {
+            if (spec.id >= 0) specs.push_back(spec);
         }
         return OptionRegistry(std::move(specs));
     }();
@@ -665,17 +665,17 @@ const OptionRegistry &legacyOptionRegistry() {
 
 std::vector<std::string> v2SupportedFlags() {
     std::vector<std::string> flags;
-    for(const OptionSpec &spec : allOptionSpecs()) {
-        if(spec.v2) flags.emplace_back(spec.flag);
+    for (const OptionSpec& spec : allOptionSpecs()) {
+        if (spec.v2) flags.emplace_back(spec.flag);
     }
     return flags;
 }
 
-const OptionRegistry &v2OptionRegistry() {
+const OptionRegistry& v2OptionRegistry() {
     static const OptionRegistry registry = [] {
         std::vector<OptionSpec> specs;
-        for(const OptionSpec &spec : allOptionSpecs()) {
-            if(!spec.v2) continue;
+        for (const OptionSpec& spec : allOptionSpecs()) {
+            if (!spec.v2) continue;
             OptionSpec v2Spec = spec;
             v2Spec.kind = OptionValueKind::Opaque;
             v2Spec.arity = OptionArity::Any;
@@ -686,4 +686,4 @@ const OptionRegistry &v2OptionRegistry() {
     return registry;
 }
 
-}
+} // namespace cli

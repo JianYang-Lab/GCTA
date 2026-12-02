@@ -16,30 +16,31 @@
 #include <vector>
 
 HERegression::GrmInputs HERegression::openGrmInputs(
-        const std::vector<std::string> &prefixes, std::vector<std::string> &ids,
-        const std::function<int(const std::string &, std::vector<std::string> &)> &readIds) {
-    GrmInputs inputs{0, std::vector<std::ifstream *>(prefixes.size())};
-    for(std::size_t i = 0; i < prefixes.size(); i++) {
+    const std::vector<std::string>& prefixes, std::vector<std::string>& ids,
+    const std::function<int(const std::string&, std::vector<std::string>&)>& readIds) {
+    GrmInputs inputs{0, std::vector<std::ifstream*>(prefixes.size())};
+    for (std::size_t i = 0; i < prefixes.size(); i++) {
         const int individuals = readIds(prefixes[i], ids);
-        if(i == 0) {
+        if (i == 0) {
             inputs.individuals = individuals;
-        } else if(individuals != inputs.individuals) {
+        } else if (individuals != inputs.individuals) {
             LOGGER.e(0, "file [" + prefixes[i] + "] contains a different number of individuals from other GRM files.");
         }
         const std::string filename = prefixes[i] + ".grm.bin";
         inputs.streams[i] = new std::ifstream(filename.c_str(), std::ios::in | std::ios::binary);
-        if((*inputs.streams[i]).bad()) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+        if ((*inputs.streams[i]).bad()) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
     }
     return inputs;
 }
 
-template<typename Scalar>
-void HERegression::run(const Input<Scalar> &input) {
+template <typename Scalar>
+void HERegression::run(const Input<Scalar>& input) {
     const int componentCount = input.readers.size();
     const int termCount = componentCount + 1;
     const int n = input.phenotype.size();
     Vector<Scalar> y = input.phenotype;
-    LOGGER << "\nPerforming Haseman-Elston regression ...\n" << std::endl;
+    LOGGER << "\nPerforming Haseman-Elston regression ...\n"
+           << std::endl;
     LOGGER << "Standardising the phenotype ..." << std::endl;
     y.array() -= y.mean();
     y.array() /= std::sqrt(y.squaredNorm() / (n - 1.0));
@@ -54,12 +55,12 @@ void HERegression::run(const Input<Scalar> &input) {
     std::vector<Vector<Scalar>> rhsCpIndividuals(n);
     std::vector<Vector<Scalar>> rhsSdIndividuals(n);
     lhs(0, 0) = observations;
-    for(int i = 0; i < n; i++) {
+    for (int i = 0; i < n; i++) {
         lhsIndividuals[i].setZero(termCount, termCount);
         lhsIndividuals[i](0, 0) = n - 1;
         rhsCpIndividuals[i].setZero(termCount);
         rhsSdIndividuals[i].setZero(termCount);
-        for(int j = 0; j < i; j++) {
+        for (int j = 0; j < i; j++) {
             const double cross = y[i] * y[j];
             const double difference = (y[i] - y[j]) * (y[i] - y[j]);
             rhsCp[0] += cross;
@@ -75,23 +76,23 @@ void HERegression::run(const Input<Scalar> &input) {
 
     LOGGER << "Constructing ordinary least squares equations ..." << std::endl;
     Vector<Scalar> relationships(componentCount);
-    for(int i = 0, ii = 0; i < input.grmIndividuals; i++) {
-        if(i != input.grmKeep[ii]) {
-            for(int j = 0; j <= i; j++) {
-                for(int k = 0; k < componentCount; k++) input.readers[k]();
+    for (int i = 0, ii = 0; i < input.grmIndividuals; i++) {
+        if (i != input.grmKeep[ii]) {
+            for (int j = 0; j <= i; j++) {
+                for (int k = 0; k < componentCount; k++) input.readers[k]();
             }
         } else {
-            for(int j = 0, jj = 0; j <= i; j++) {
-                if(j != input.grmKeep[jj] || j == i) {
-                    for(int k = 0; k < componentCount; k++) input.readers[k]();
+            for (int j = 0, jj = 0; j <= i; j++) {
+                if (j != input.grmKeep[jj] || j == i) {
+                    for (int k = 0; k < componentCount; k++) input.readers[k]();
                 } else {
-                    for(int k = 0; k < componentCount; k++) {
+                    for (int k = 0; k < componentCount; k++) {
                         relationships[k] = input.readers[k]();
                         const int row = k + 1;
                         lhs(0, row) = lhs(row, 0) += relationships[k];
                         lhsIndividuals[ii](0, row) = lhsIndividuals[ii](row, 0) += relationships[k];
                         lhsIndividuals[jj](0, row) = lhsIndividuals[jj](row, 0) += relationships[k];
-                        for(int l = 0; l <= k; l++) {
+                        for (int l = 0; l <= k; l++) {
                             const int column = l + 1;
                             const float product = relationships[k] * relationships[l];
                             lhs(column, row) = lhs(row, column) += product;
@@ -125,14 +126,16 @@ void HERegression::run(const Input<Scalar> &input) {
     const double varianceSd = sseSd / df;
     const Vector<Scalar> seCp = (inverse.diagonal() * varianceCp).array().sqrt();
     const Vector<Scalar> seSd = (inverse.diagonal() * varianceSd).array().sqrt();
-    LOGGER << "\nLeft-hand side of OLS equations (X'X)\n" << lhs << std::endl << std::endl;
+    LOGGER << "\nLeft-hand side of OLS equations (X'X)\n"
+           << lhs << std::endl
+           << std::endl;
 
     Vector<Scalar> pCp(termCount), pSd(termCount);
-    for(int i = 0; i < termCount; i++) {
+    for (int i = 0; i < termCount; i++) {
         float tCp = 0.0f;
         float tSd = 0.0f;
-        if(seCp[i] > 0.0) tCp = std::fabs(betaCp[i] / seCp[i]);
-        if(seSd[i] > 0.0) tSd = std::fabs(betaSd[i] / seSd[i]);
+        if (seCp[i] > 0.0) tCp = std::fabs(betaCp[i] / seCp[i]);
+        if (seSd[i] > 0.0) tSd = std::fabs(betaSd[i] / seSd[i]);
         pCp[i] = Distributions::studentT(df, tCp, true);
         pSd[i] = Distributions::studentT(df, tSd, true);
     }
@@ -148,7 +151,7 @@ void HERegression::run(const Input<Scalar> &input) {
 
     Matrix<Scalar> betaCpIndividuals(n, termCount);
     Matrix<Scalar> betaSdIndividuals(n, termCount);
-    for(int i = 0; i < n; i++) {
+    for (int i = 0; i < n; i++) {
         const Matrix<Scalar> individualInverse = (lhs - lhsIndividuals[i]).inverse();
         betaCpIndividuals.row(i) = individualInverse * (rhsCp - rhsCpIndividuals[i]);
         betaSdIndividuals.row(i) = individualInverse * (rhsSd - rhsSdIndividuals[i]);
@@ -175,11 +178,11 @@ void HERegression::run(const Input<Scalar> &input) {
     jackknifeSumSd = std::sqrt((n - 1.0) / static_cast<double>(n) * jackknifeSumSd);
 
     Vector<Scalar> jackknifePCp(termCount), jackknifePSd(termCount);
-    for(int i = 0; i < termCount; i++) {
+    for (int i = 0; i < termCount; i++) {
         float tCp = 0.0f;
         float tSd = 0.0f;
-        if(jackknifeCp[i] > 0.0) tCp = std::fabs(meanCp[i] / jackknifeCp[i]);
-        if(jackknifeSd[i] > 0.0) tSd = std::fabs(meanSd[i] / jackknifeSd[i]);
+        if (jackknifeCp[i] > 0.0) tCp = std::fabs(meanCp[i] / jackknifeCp[i]);
+        if (jackknifeSd[i] > 0.0) tSd = std::fabs(meanSd[i] / jackknifeSd[i]);
         jackknifePCp[i] = Distributions::studentT(df, tCp, true);
         jackknifePSd[i] = Distributions::studentT(df, tSd, true);
     }
@@ -191,9 +194,9 @@ void HERegression::run(const Input<Scalar> &input) {
     output << std::left << std::setw(16) << "Coefficient" << std::setw(16) << "Estimate"
            << std::setw(16) << "SE_OLS" << std::setw(16) << "SE_Jackknife"
            << std::setw(16) << "P_OLS" << std::setw(16) << "P_Jackknife" << std::endl;
-    for(int i = 0; i < termCount; i++) {
-        if(i == 0) output << std::setw(16) << "Intercept";
-        else if(componentCount == 1) output << std::setw(16) << "V(G)/Vp";
+    for (int i = 0; i < termCount; i++) {
+        if (i == 0) output << std::setw(16) << "Intercept";
+        else if (componentCount == 1) output << std::setw(16) << "V(G)/Vp";
         else {
             std::stringstream name;
             name << "V(G" << i << ")/Vp";
@@ -203,7 +206,7 @@ void HERegression::run(const Input<Scalar> &input) {
                << std::setw(16) << jackknifeCp[i] << std::setw(16) << pCp[i]
                << std::setw(16) << jackknifePCp[i] << std::endl;
     }
-    if(componentCount > 1) {
+    if (componentCount > 1) {
         output << std::setw(16) << "Sum of V(G)/Vp" << std::setw(16) << betaSumCp
                << std::setw(16) << seSumCp << std::setw(16) << jackknifeSumCp
                << std::setw(16) << pSumCp << std::setw(16) << jackknifePSumCp << std::endl;
@@ -213,9 +216,9 @@ void HERegression::run(const Input<Scalar> &input) {
     output << std::setw(16) << "Coefficient" << std::setw(16) << "Estimate"
            << std::setw(16) << "SE_OLS" << std::setw(16) << "SE_Jackknife"
            << std::setw(16) << "P_OLS" << std::setw(16) << "P_Jackknife" << std::endl;
-    for(int i = 0; i < termCount; i++) {
-        if(i == 0) output << std::setw(16) << "Intercept";
-        else if(componentCount == 1) output << std::setw(16) << "V(G)/Vp";
+    for (int i = 0; i < termCount; i++) {
+        if (i == 0) output << std::setw(16) << "Intercept";
+        else if (componentCount == 1) output << std::setw(16) << "V(G)/Vp";
         else {
             std::stringstream name;
             name << "V(G" << i << ")/Vp";
@@ -225,7 +228,7 @@ void HERegression::run(const Input<Scalar> &input) {
                << std::setw(16) << 0.5 * jackknifeSd[i] << std::setw(16) << pSd[i]
                << std::setw(16) << jackknifePSd[i] << std::endl;
     }
-    if(componentCount > 1) {
+    if (componentCount > 1) {
         output << std::setw(16) << "Sum of V(G)/Vp" << std::setw(16) << -0.5 * betaSumSd
                << std::setw(16) << 0.5 * seSumSd << std::setw(16) << 0.5 * jackknifeSumSd
                << std::setw(16) << pSumSd << std::setw(16) << jackknifePSumSd << std::endl;
@@ -233,10 +236,10 @@ void HERegression::run(const Input<Scalar> &input) {
     LOGGER << output.str() << std::endl;
     const std::string filename = input.outputPrefix + ".HEreg";
     std::ofstream file(filename.c_str());
-    if(!file) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
+    if (!file) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     file << output.str() << std::endl;
     LOGGER << "Results from Haseman-Elston regression have been saved in [" + filename + "]." << std::endl;
 }
 
-template void HERegression::run<float>(const Input<float> &);
-template void HERegression::run<double>(const Input<double> &);
+template void HERegression::run<float>(const Input<float>&);
+template void HERegression::run<double>(const Input<double>&);

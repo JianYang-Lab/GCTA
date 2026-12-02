@@ -30,21 +30,25 @@
 #define THREADS_P ThreadPool::GetPool()
 
 class ThreadPool {
-public:
-    static ThreadPool *GetPool(int threadCount = 5);
+  public:
+    static ThreadPool* GetPool(int threadCount = 5);
     void AddJob(std::function<void(void)> job);
     void JoinAll();
     void WaitAll();
     int GetRemainCount();
     int getThreadCount();
-    ~ThreadPool(){JoinAll();};
+    ~ThreadPool() {
+        JoinAll();
+    };
 
-private:
+  private:
     explicit ThreadPool(int threadCount);
-    ThreadPool(const ThreadPool&){};
-    ThreadPool& operator=(const ThreadPool&){return *this;};
+    ThreadPool(const ThreadPool&) {};
+    ThreadPool& operator=(const ThreadPool&) {
+        return *this;
+    };
 
-    static ThreadPool *m_pThis;
+    static ThreadPool* m_pThis;
 
     void MainLoop();
 
@@ -58,8 +62,6 @@ private:
     bool is_exit_mainloop = false;
     std::condition_variable cond_jobAvail;
     std::condition_variable cond_wait;
-
 };
 
-
-#endif //GCTA2_THREADPOOL_H
+#endif // GCTA2_THREADPOOL_H

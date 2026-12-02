@@ -13,7 +13,7 @@
 // legacy LD pruning. It takes over the genotype data base slice so the
 // genotype readers operate on the same legacy marker and sample state.
 class LDWorkflow : public GenotypeData {
-public:
+  public:
     enum class Operation {
         Blocks,
         MeanRsq,
@@ -39,11 +39,11 @@ public:
         bool adjustLdScore = false;
     };
 
-    LDWorkflow(GenotypeData &&data, Options options);
+    LDWorkflow(GenotypeData&& data, Options options);
 
     void run();
 
-private:
+  private:
     void runBlocks();
     void runMeanRsq();
     void runMultiSet();
@@ -51,11 +51,11 @@ private:
     void runMaxRsq();
     void runPrune();
 
-    MatrixXf readGenotypeMatrix(std::vector<int> &indices, bool dominance);
-    void getLdBlockPoints(std::vector<int> &primary, std::vector<int> &secondary,
-                          std::vector<int> &limits, int windowBp, int windowSnp = 0);
-    void accumulateLdBlocks(const std::vector<int> &points, const std::vector<int> &limits,
-                            eigenVector &meanRsq, eigenVector &snpNum, eigenVector &maxRsq,
+    MatrixXf readGenotypeMatrix(std::vector<int>& indices, bool dominance);
+    void getLdBlockPoints(std::vector<int>& primary, std::vector<int>& secondary,
+                          std::vector<int>& limits, int windowBp, int windowSnp = 0);
+    void accumulateLdBlocks(const std::vector<int>& points, const std::vector<int>& limits,
+                            eigenVector& meanRsq, eigenVector& snpNum, eigenVector& maxRsq,
                             bool second, double rsqCutoff, bool dominance);
 
     Options _options;

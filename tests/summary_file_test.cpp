@@ -19,59 +19,59 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-bool checkStrings(const std::vector<std::string> &actual,
-                  const std::vector<std::string> &expected,
-                  const std::string &label) {
+bool checkStrings(const std::vector<std::string>& actual,
+                  const std::vector<std::string>& expected,
+                  const std::string& label) {
     return check(actual == expected, label + " differ");
 }
 
-bool checkMap(const std::map<std::string, int> &actual,
-              const std::map<std::string, int> &expected,
-              const std::string &label) {
+bool checkMap(const std::map<std::string, int>& actual,
+              const std::map<std::string, int>& expected,
+              const std::string& label) {
     return check(actual == expected, label + " differ");
 }
 
-bool checkInts(const std::vector<int> &actual,
-               const std::vector<int> &expected,
-               const std::string &label) {
+bool checkInts(const std::vector<int>& actual,
+               const std::vector<int>& expected,
+               const std::string& label) {
     return check(actual == expected, label + " differ");
 }
 
-std::filesystem::path casePath(const std::string &name) {
+std::filesystem::path casePath(const std::string& name) {
     static int caseIndex = 0;
     return std::filesystem::temp_directory_path() /
-        ("gcta_summary_freq_" + std::to_string(caseIndex++) + "_" + name);
+           ("gcta_summary_freq_" + std::to_string(caseIndex++) + "_" + name);
 }
 
-std::string readFileBytes(const std::filesystem::path &path) {
+std::string readFileBytes(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     return std::string((std::istreambuf_iterator<char>(input)),
                        std::istreambuf_iterator<char>());
 }
 
-std::vector<std::string> readTxt(const std::string &contents,
-                                 std::map<std::string, int> &snpNameMap,
+std::vector<std::string> readTxt(const std::string& contents,
+                                 std::map<std::string, int>& snpNameMap,
                                  double threshold,
-                                 const std::string &filename = "summary.ma") {
+                                 const std::string& filename = "summary.ma") {
     std::istringstream input(contents);
     return SummaryFile::readSnpListTxt(input, filename, snpNameMap, threshold);
 }
 
-std::vector<std::string> readGz(const std::string &contents,
-                                std::map<std::string, int> &snpNameMap,
+std::vector<std::string> readGz(const std::string& contents,
+                                std::map<std::string, int>& snpNameMap,
                                 double threshold,
-                                const std::string &filename = "summary.ma.gz") {
+                                const std::string& filename = "summary.ma.gz") {
     std::istringstream input(contents);
     return SummaryFile::readSnpListGz(input, filename, snpNameMap, threshold);
 }
 
-template<typename Scalar>
+template <typename Scalar>
 struct SingleTraitColumns {
     std::vector<std::string> snpA1;
     std::vector<std::string> snpA2;
@@ -83,10 +83,10 @@ struct SingleTraitColumns {
     std::vector<bool> snpFlag;
 };
 
-template<typename Scalar>
+template <typename Scalar>
 SingleTraitColumns<Scalar> makeSingleTraitColumns(int size) {
     SingleTraitColumns<Scalar> columns;
-    for(int i = 0; i < size; i++) {
+    for (int i = 0; i < size; i++) {
         columns.snpA1.push_back("a1-" + std::to_string(i));
         columns.snpA2.push_back("a2-" + std::to_string(i));
     }
@@ -104,11 +104,11 @@ SingleTraitColumns<Scalar> makeSingleTraitColumns(int size) {
     return columns;
 }
 
-template<typename Scalar>
-double readSingleTxt(const std::string &contents,
-                     const std::map<std::string, int> &idMap,
-                     SingleTraitColumns<Scalar> &columns,
-                     const std::string &filename = "summary.ma") {
+template <typename Scalar>
+double readSingleTxt(const std::string& contents,
+                     const std::map<std::string, int>& idMap,
+                     SingleTraitColumns<Scalar>& columns,
+                     const std::string& filename = "summary.ma") {
     std::istringstream input(contents);
     return SummaryFile::readSingleTraitTxt<Scalar>(
         input, filename, idMap, columns.snpA1, columns.snpA2,
@@ -116,11 +116,11 @@ double readSingleTxt(const std::string &contents,
         columns.snpN, columns.snpFlag);
 }
 
-template<typename Scalar>
-double readSingleGz(const std::string &contents,
-                    const std::map<std::string, int> &idMap,
-                    SingleTraitColumns<Scalar> &columns,
-                    const std::string &filename = "summary.ma.gz") {
+template <typename Scalar>
+double readSingleGz(const std::string& contents,
+                    const std::map<std::string, int>& idMap,
+                    SingleTraitColumns<Scalar>& columns,
+                    const std::string& filename = "summary.ma.gz") {
     std::istringstream input(contents);
     return SummaryFile::readSingleTraitGz<Scalar>(
         input, filename, idMap, columns.snpA1, columns.snpA2,
@@ -128,21 +128,21 @@ double readSingleGz(const std::string &contents,
         columns.snpN, columns.snpFlag);
 }
 
-template<typename Scalar>
-bool checkScalarColumn(const Eigen::Matrix<Scalar, Eigen::Dynamic, 1> &actual,
-                       const std::vector<double> &expected,
-                       const std::string &label) {
-    if(actual.size() != static_cast<Eigen::Index>(expected.size())) {
+template <typename Scalar>
+bool checkScalarColumn(const Eigen::Matrix<Scalar, Eigen::Dynamic, 1>& actual,
+                       const std::vector<double>& expected,
+                       const std::string& label) {
+    if (actual.size() != static_cast<Eigen::Index>(expected.size())) {
         return check(false, label + " size differs");
     }
-    for(Eigen::Index i = 0; i < actual.size(); i++) {
+    for (Eigen::Index i = 0; i < actual.size(); i++) {
         const std::size_t index = static_cast<std::size_t>(i);
-        if(std::isnan(expected[index])) {
-            if(!std::isnan(static_cast<double>(actual(i)))) {
+        if (std::isnan(expected[index])) {
+            if (!std::isnan(static_cast<double>(actual(i)))) {
                 std::cerr << label << " at " << i << " should be NaN" << std::endl;
                 return false;
             }
-        } else if(actual(i) != static_cast<Scalar>(expected[index])) {
+        } else if (actual(i) != static_cast<Scalar>(expected[index])) {
             std::cerr << label << " at " << i << ": " << actual(i)
                       << " != " << expected[index] << std::endl;
             return false;
@@ -151,20 +151,20 @@ bool checkScalarColumn(const Eigen::Matrix<Scalar, Eigen::Dynamic, 1> &actual,
     return true;
 }
 
-template<typename Scalar>
-bool checkSingleTraitResult(const SingleTraitColumns<Scalar> &columns,
+template <typename Scalar>
+bool checkSingleTraitResult(const SingleTraitColumns<Scalar>& columns,
                             double actualMedian, double expectedMedian,
-                            const std::vector<std::string> &expectedA1,
-                            const std::vector<std::string> &expectedA2,
-                            const std::vector<double> &expectedFreq,
-                            const std::vector<double> &expectedB,
-                            const std::vector<double> &expectedSe,
-                            const std::vector<double> &expectedPval,
-                            const std::vector<double> &expectedN,
-                            const std::vector<bool> &expectedFlag,
-                            const std::string &label) {
+                            const std::vector<std::string>& expectedA1,
+                            const std::vector<std::string>& expectedA2,
+                            const std::vector<double>& expectedFreq,
+                            const std::vector<double>& expectedB,
+                            const std::vector<double>& expectedSe,
+                            const std::vector<double>& expectedPval,
+                            const std::vector<double>& expectedN,
+                            const std::vector<bool>& expectedFlag,
+                            const std::string& label) {
     bool ok = true;
-    if(actualMedian != expectedMedian) {
+    if (actualMedian != expectedMedian) {
         std::cerr << label << " median " << actualMedian
                   << " != " << expectedMedian << std::endl;
         ok = false;
@@ -188,8 +188,8 @@ bool testInitMetaSnpMapOrder() {
 
     return checkMap(snpNameMap, {{"rs3", 0}, {"rs1", 1}, {"rs2", 2}},
                     "init meta SNP map") &&
-        checkInts(remainSnp, {0, 1, 2}, "init meta remaining SNPs") &&
-        checkStrings(snpName, {"rs3", "rs1", "rs2"}, "init meta SNP names");
+           checkInts(remainSnp, {0, 1, 2}, "init meta remaining SNPs") &&
+           checkStrings(snpName, {"rs3", "rs1", "rs2"}, "init meta SNP names");
 }
 
 bool testInitMetaSnpMapEmpty() {
@@ -199,8 +199,8 @@ bool testInitMetaSnpMapEmpty() {
     SummaryFile::initMetaSnpMap({}, snpNameMap, snpName, remainSnp);
 
     return checkMap(snpNameMap, {}, "empty init meta SNP map") &&
-        checkInts(remainSnp, {}, "empty init meta remaining SNPs") &&
-        checkStrings(snpName, {}, "empty init meta SNP names");
+           checkInts(remainSnp, {}, "empty init meta remaining SNPs") &&
+           checkStrings(snpName, {}, "empty init meta SNP names");
 }
 
 bool testUpdateMetaSnpReorder() {
@@ -210,8 +210,8 @@ bool testUpdateMetaSnpReorder() {
     SummaryFile::updateMetaSnp(snpNameMap, snpName, snpRemain);
 
     return checkStrings(snpName, {"rsC", "rsA"}, "update meta SNP names") &&
-        checkInts(snpRemain, {0, 1}, "update meta remaining SNPs") &&
-        checkMap(snpNameMap, {{"rsC", 0}, {"rsA", 1}}, "update meta SNP map");
+           checkInts(snpRemain, {0, 1}, "update meta remaining SNPs") &&
+           checkMap(snpNameMap, {{"rsC", 0}, {"rsA", 1}}, "update meta SNP map");
 }
 
 bool testUpdateMetaSnpEmpty() {
@@ -221,8 +221,8 @@ bool testUpdateMetaSnpEmpty() {
     SummaryFile::updateMetaSnp(snpNameMap, snpName, snpRemain);
 
     return checkStrings(snpName, {}, "empty update meta SNP names") &&
-        checkInts(snpRemain, {}, "empty update meta remaining SNPs") &&
-        checkMap(snpNameMap, {}, "empty update meta SNP map");
+           checkInts(snpRemain, {}, "empty update meta remaining SNPs") &&
+           checkMap(snpNameMap, {}, "empty update meta SNP map");
 }
 
 bool testUpdateMtcojoSnpRmStable() {
@@ -231,7 +231,7 @@ bool testUpdateMtcojoSnpRmStable() {
     SummaryFile::updateMtcojoSnpRm({"rsB", "unknown"}, snpIdMap, remainSnpIndx);
 
     return checkMap(snpIdMap, {{"rsA", 2}, {"rsC", 1}}, "update MTCOJO SNP map") &&
-        checkInts(remainSnpIndx, {1, 2}, "update MTCOJO remaining indices");
+           checkInts(remainSnpIndx, {1, 2}, "update MTCOJO remaining indices");
 }
 
 bool testUpdateMtcojoSnpRmEmpty() {
@@ -239,7 +239,7 @@ bool testUpdateMtcojoSnpRmEmpty() {
     std::vector<int> remainSnpIndx = {7};
     SummaryFile::updateMtcojoSnpRm({}, emptyMap, remainSnpIndx);
     bool ok = checkMap(emptyMap, {}, "empty update MTCOJO SNP map") &&
-        checkInts(remainSnpIndx, {}, "empty update MTCOJO remaining indices");
+              checkInts(remainSnpIndx, {}, "empty update MTCOJO remaining indices");
 
     std::map<std::string, int> keptMap = {{"rsA", 0}, {"rsB", 1}};
     std::vector<int> keptIndices;
@@ -260,7 +260,7 @@ bool testTxtRows() {
     const std::vector<std::string> snpList = readTxt(contents, snpNameMap, 0.05);
 
     return checkStrings(snpList, {"rs1", "rs2", "rs1", "rs3"}, "txt SNP list") &&
-        checkMap(snpNameMap, {{"rs0", 7}, {"rs1", 2}, {"rs2", 3}}, "txt SNP map");
+           checkMap(snpNameMap, {{"rs0", 7}, {"rs1", 2}, {"rs2", 3}}, "txt SNP map");
 }
 
 bool testTxtMissingValues() {
@@ -277,8 +277,8 @@ bool testTxtMissingValues() {
     return checkStrings(snpList,
                         {"rsDot", "rsNA", "rsNAN", "rsPrefix", "rsExponent"},
                         "txt missing-value SNP list") &&
-        checkMap(snpNameMap, {{"rsPrefix", 0}, {"rsExponent", 1}},
-                 "txt missing-value SNP map");
+           checkMap(snpNameMap, {{"rsPrefix", 0}, {"rsExponent", 1}},
+                    "txt missing-value SNP map");
 }
 
 bool testTxtHeaderOnly() {
@@ -287,7 +287,7 @@ bool testTxtHeaderOnly() {
         readTxt("SNP A1 A2 freq b se p N\n", snpNameMap, 0.05);
 
     return checkStrings(snpList, {}, "txt header-only SNP list") &&
-        checkMap(snpNameMap, {{"rs0", 4}}, "txt header-only SNP map");
+           checkMap(snpNameMap, {{"rs0", 4}}, "txt header-only SNP map");
 }
 
 bool testGzRows() {
@@ -303,8 +303,8 @@ bool testGzRows() {
 
     return checkStrings(snpList, {"rs1", "rs2", "rs3", "rs1", "rsDot"},
                         "gz SNP list") &&
-        checkMap(snpNameMap, {{"rs0", 7}, {"rs1", 1}, {"rs3", 2}},
-                 "gz SNP map");
+           checkMap(snpNameMap, {{"rs0", 7}, {"rs1", 1}, {"rs3", 2}},
+                    "gz SNP map");
 }
 
 bool testGzSkipsUnterminatedFinalRow() {
@@ -316,20 +316,21 @@ bool testGzSkipsUnterminatedFinalRow() {
     const std::vector<std::string> snpList = readGz(contents, snpNameMap, 0.05);
 
     return checkStrings(snpList, {"rs1"}, "gz unterminated SNP list") &&
-        checkMap(snpNameMap, {{"rs1", 0}}, "gz unterminated SNP map");
+           checkMap(snpNameMap, {{"rs1", 0}}, "gz unterminated SNP map");
 }
 
 bool testGzOverlongRowStopsSilently() {
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
         "rs1 A G 0.1 0.2 0.3 0.01 100\n"
-        "rs2 " + std::string(1200, 'x') + "\n"
-        "rs3 A G 0.3 0.2 0.3 0.02 100\n";
+        "rs2 " +
+        std::string(1200, 'x') + "\n"
+                                 "rs3 A G 0.3 0.2 0.3 0.02 100\n";
     std::map<std::string, int> snpNameMap;
     const std::vector<std::string> snpList = readGz(contents, snpNameMap, 0.05);
 
     return checkStrings(snpList, {"rs1"}, "gz overlong SNP list") &&
-        checkMap(snpNameMap, {{"rs1", 0}}, "gz overlong SNP map");
+           checkMap(snpNameMap, {{"rs1", 0}}, "gz overlong SNP map");
 }
 
 bool testGzHeaderOnly() {
@@ -338,11 +339,11 @@ bool testGzHeaderOnly() {
         readGz("SNP A1 A2 freq b se p N\n", snpNameMap, 0.05);
 
     return checkStrings(snpList, {}, "gz header-only SNP list") &&
-        checkMap(snpNameMap, {{"rs0", 4}}, "gz header-only SNP map");
+           checkMap(snpNameMap, {{"rs0", 4}}, "gz header-only SNP map");
 }
 
-template<typename Scalar>
-bool testSingleTraitTxtKnownAndUnknown(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitTxtKnownAndUnknown(const std::string& precision) {
     const std::string label = "single-trait txt known/unknown " + precision;
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
@@ -360,8 +361,8 @@ bool testSingleTraitTxtKnownAndUnknown(const std::string &precision) {
                                   {32, 64, -7}, {true, true, false}, label);
 }
 
-template<typename Scalar>
-bool testSingleTraitGzKnownAndUnknown(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitGzKnownAndUnknown(const std::string& precision) {
     const std::string label = "single-trait gz known/unknown " + precision;
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
@@ -379,15 +380,15 @@ bool testSingleTraitGzKnownAndUnknown(const std::string &precision) {
                                   {32, 64, -7}, {true, true, false}, label);
 }
 
-template<typename Scalar>
-bool testSingleTraitMedians(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitMedians(const std::string& precision) {
     const std::string header = "SNP A1 A2 freq b se p N\n";
     const std::string row1 = "rs1 A G 0.25 0.5 0.125 0.01 64\n";
     const std::string row2 = "rs2 A G 0.5 0.25 0.25 0.03 32\n";
     const std::string row3 = "rs3 A G 0.125 0.5 0.0625 0.02 128\n";
     const std::map<std::string, int> idMap = {{"rs1", 0}, {"rs2", 1}, {"rs3", 2}};
     struct MedianCase {
-        const char *name;
+        const char* name;
         std::string rows;
         double expected;
     };
@@ -400,22 +401,24 @@ bool testSingleTraitMedians(const std::string &precision) {
     };
 
     bool ok = true;
-    for(const auto &medianCase : cases) {
+    for (const auto& medianCase : cases) {
         auto txtColumns = makeSingleTraitColumns<Scalar>(3);
         const double txtMedian = readSingleTxt(header + medianCase.rows, idMap, txtColumns);
         ok = check(txtMedian == medianCase.expected,
-                   "single-trait txt " + std::string(medianCase.name) + " median " + precision + " differs") && ok;
+                   "single-trait txt " + std::string(medianCase.name) + " median " + precision + " differs") &&
+             ok;
 
         auto gzColumns = makeSingleTraitColumns<Scalar>(3);
         const double gzMedian = readSingleGz(header + medianCase.rows, idMap, gzColumns);
         ok = check(gzMedian == medianCase.expected,
-                   "single-trait gz " + std::string(medianCase.name) + " median " + precision + " differs") && ok;
+                   "single-trait gz " + std::string(medianCase.name) + " median " + precision + " differs") &&
+             ok;
     }
     return ok;
 }
 
-template<typename Scalar>
-bool testSingleTraitSentinels(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitSentinels(const std::string& precision) {
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
         "rs1 A G 0.25 0.5 0.125 0.01 64\n"
@@ -442,19 +445,21 @@ bool testSingleTraitSentinels(const std::string &precision) {
     ok = checkSingleTraitResult(txtColumns, txtMedian, 0.46875,
                                 expectedA1, expectedA2, expectedFreq, expectedB,
                                 expectedSe, expectedPval, expectedN, expectedFlag,
-                                "single-trait txt sentinels " + precision) && ok;
+                                "single-trait txt sentinels " + precision) &&
+         ok;
 
     auto gzColumns = makeSingleTraitColumns<Scalar>(6);
     const double gzMedian = readSingleGz(contents, idMap, gzColumns);
     ok = checkSingleTraitResult(gzColumns, gzMedian, 0.46875,
                                 expectedA1, expectedA2, expectedFreq, expectedB,
                                 expectedSe, expectedPval, expectedN, expectedFlag,
-                                "single-trait gz sentinels " + precision) && ok;
+                                "single-trait gz sentinels " + precision) &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testSingleTraitGzTrailingColumns(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitGzTrailingColumns(const std::string& precision) {
     const std::string contents =
         "SNP A1 A2 freq b se p N extra\n"
         "rs1 A G 0.25 0.5 0.125 0.01 64 trailing\n"
@@ -471,8 +476,8 @@ bool testSingleTraitGzTrailingColumns(const std::string &precision) {
                                   "single-trait gz trailing columns " + precision);
 }
 
-template<typename Scalar>
-bool testSingleTraitGzSkipsUnterminatedFinalRow(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitGzSkipsUnterminatedFinalRow(const std::string& precision) {
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
         "rs1 A G 0.25 0.5 0.125 0.01 64\n"
@@ -489,13 +494,14 @@ bool testSingleTraitGzSkipsUnterminatedFinalRow(const std::string &precision) {
                                   "single-trait gz unterminated final row " + precision);
 }
 
-template<typename Scalar>
-bool testSingleTraitGzOverlongRowStopsSilently(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitGzOverlongRowStopsSilently(const std::string& precision) {
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
         "rs1 A G 0.25 0.5 0.125 0.01 64\n"
-        "rs2 " + std::string(1200, 'x') + "\n"
-        "rs3 A G 0.125 0.5 0.0625 0.02 128\n";
+        "rs2 " +
+        std::string(1200, 'x') + "\n"
+                                 "rs3 A G 0.125 0.5 0.0625 0.02 128\n";
     const std::map<std::string, int> idMap = {{"rs1", 0}, {"rs2", 1}, {"rs3", 2}};
     auto columns = makeSingleTraitColumns<Scalar>(3);
     const double median = readSingleGz(contents, idMap, columns);
@@ -508,8 +514,8 @@ bool testSingleTraitGzOverlongRowStopsSilently(const std::string &precision) {
                                   "single-trait gz overlong row " + precision);
 }
 
-template<typename Scalar>
-bool testSingleTraitNoKnownSnps(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitNoKnownSnps(const std::string& precision) {
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
         "rs9 T C 0.75 0.2 0.1 0.02 10\n";
@@ -525,19 +531,21 @@ bool testSingleTraitNoKnownSnps(const std::string &precision) {
     ok = checkSingleTraitResult(txtColumns, txtMedian, 0.0,
                                 expectedA1, expectedA2, expectedValues, expectedValues,
                                 expectedValues, expectedValues, expectedValues, expectedFlag,
-                                "single-trait txt no known SNPs " + precision) && ok;
+                                "single-trait txt no known SNPs " + precision) &&
+         ok;
 
     auto gzColumns = makeSingleTraitColumns<Scalar>(2);
     const double gzMedian = readSingleGz(contents, idMap, gzColumns);
     ok = checkSingleTraitResult(gzColumns, gzMedian, 0.0,
                                 expectedA1, expectedA2, expectedValues, expectedValues,
                                 expectedValues, expectedValues, expectedValues, expectedFlag,
-                                "single-trait gz no known SNPs " + precision) && ok;
+                                "single-trait gz no known SNPs " + precision) &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testSingleTraitReaders(const std::string &precision) {
+template <typename Scalar>
+bool testSingleTraitReaders(const std::string& precision) {
     bool ok = true;
     ok = testSingleTraitTxtKnownAndUnknown<Scalar>(precision) && ok;
     ok = testSingleTraitGzKnownAndUnknown<Scalar>(precision) && ok;
@@ -550,7 +558,7 @@ bool testSingleTraitReaders(const std::string &precision) {
     return ok;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 struct FreqOrderFixture {
     std::vector<std::string> names;
     std::map<std::string, int> snpNameMap;
@@ -562,7 +570,7 @@ struct FreqOrderFixture {
     FreqOrderFixture()
         : refFreq(40, 0.5), metaFreq(40, 1),
           snpFlag(1, std::vector<bool>(40, true)) {
-        for(int i = 0; i < 40; i++) {
+        for (int i = 0; i < 40; i++) {
             names.push_back("rs" + std::to_string(i));
             snpNameMap[names.back()] = i;
             metaFreq(i, 0) = static_cast<Scalar>(0.25);
@@ -576,20 +584,20 @@ struct FreqOrderFixture {
         metaFreq(21, 0) = static_cast<Scalar>(0.9375);
         refFreq[21] = 0.625;
         remain = {21, 3, 13};
-        for(int i = 0; i < 40; i++) {
-            if(i != 3 && i != 13 && i != 21) remain.push_back(i);
+        for (int i = 0; i < 40; i++) {
+            if (i != 3 && i != 13 && i != 21) remain.push_back(i);
         }
     }
 
-    std::vector<std::string> run(const std::string &outfileName) const {
+    std::vector<std::string> run(const std::string& outfileName) const {
         return SummaryFile::removeFreqDiffSnps<Scalar>(
             names, remain, snpNameMap, refFreq, metaFreq, snpFlag, 1, 0.5,
             outfileName);
     }
 };
 
-template<typename Scalar>
-bool testFreqDiffExclusions(const std::string &precision) {
+template <typename Scalar>
+bool testFreqDiffExclusions(const std::string& precision) {
     const std::string label = "freq-diff exclusions " + precision;
     const Scalar nanValue = std::numeric_limits<Scalar>::quiet_NaN();
     bool ok = true;
@@ -603,7 +611,8 @@ bool testFreqDiffExclusions(const std::string &precision) {
             outfile.string());
         ok = checkStrings(result, {}, label + " absent reference") && ok;
         ok = check(!std::filesystem::exists(outfile.string() + ".freq.badsnps"),
-                   label + " absent reference wrote a file") && ok;
+                   label + " absent reference wrote a file") &&
+             ok;
     }
 
     {
@@ -621,14 +630,15 @@ bool testFreqDiffExclusions(const std::string &precision) {
             outfile.string());
         ok = checkStrings(result, {}, label + " flags and NaN") && ok;
         ok = check(!std::filesystem::exists(outfile.string() + ".freq.badsnps"),
-                   label + " flags and NaN wrote a file") && ok;
+                   label + " flags and NaN wrote a file") &&
+             ok;
     }
 
     return ok;
 }
 
-template<typename Scalar>
-bool testFreqDiffThresholdOrder(const std::string &precision) {
+template <typename Scalar>
+bool testFreqDiffThresholdOrder(const std::string& precision) {
     const std::string label = "freq-diff threshold order " + precision;
     const FreqOrderFixture<Scalar> fixture;
     const std::filesystem::path outfile = casePath("freq-threshold-order");
@@ -637,12 +647,13 @@ bool testFreqDiffThresholdOrder(const std::string &precision) {
 
     bool ok = checkStrings(result, {"rs21", "rs13"}, label + " result");
     ok = check(readFileBytes(badSnpFile) == "rs21\nrs13\n",
-               label + " file bytes") && ok;
+               label + " file bytes") &&
+         ok;
     std::filesystem::remove(badSnpFile);
     return ok;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 struct BadSnpFixture {
     std::vector<std::string> snpName;
     std::vector<int> snpRemain;
@@ -658,7 +669,7 @@ struct BadSnpFixture {
     std::vector<std::string> snpRefA1;
     std::vector<std::string> snpRefA2;
 
-    BadSnpFixture(const std::vector<std::string> &names, int npheno)
+    BadSnpFixture(const std::vector<std::string>& names, int npheno)
         : snpName(names), snpRemain(names.size()),
           snpFlag(npheno, std::vector<bool>(names.size(), false)),
           snpA1(npheno, std::vector<std::string>(names.size())),
@@ -668,11 +679,11 @@ struct BadSnpFixture {
           snpSe(names.size(), npheno),
           snpPval(names.size(), npheno),
           snpN(names.size(), npheno) {
-        for(std::size_t i = 0; i < names.size(); i++)
+        for (std::size_t i = 0; i < names.size(); i++)
             snpRemain[i] = static_cast<int>(i);
     }
 
-    void set(int snp, int trait, const std::string &a1, const std::string &a2,
+    void set(int snp, int trait, const std::string& a1, const std::string& a2,
              double freq, double b, double se, double p, double n,
              bool flagged = true) {
         snpFlag[trait][snp] = flagged;
@@ -686,7 +697,7 @@ struct BadSnpFixture {
     }
 
     std::vector<std::string> run(int ntarget, int ncovar,
-                                 const std::string &outfileName) {
+                                 const std::string& outfileName) {
         return SummaryFile::removeBadSnps<Scalar>(
             snpName, snpRemain, snpFlag, snpA1, snpA2, snpFreq, snpB,
             snpSe, snpPval, snpN, plinkSnpNameMap, snpRefA1, snpRefA2,
@@ -694,8 +705,8 @@ struct BadSnpFixture {
     }
 };
 
-template<typename Scalar>
-bool testBadSnpReferenceAlignment(const std::string &precision) {
+template <typename Scalar>
+bool testBadSnpReferenceAlignment(const std::string& precision) {
     const std::string label = "bad-snp reference alignment " + precision;
     BadSnpFixture<Scalar> fixture({"rsFlip"}, 1);
     fixture.set(0, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
@@ -707,18 +718,22 @@ bool testBadSnpReferenceAlignment(const std::string &precision) {
 
     bool ok = checkStrings(result, {}, label + " result");
     ok = check(fixture.snpB(0, 0) == static_cast<Scalar>(-0.5),
-               label + " beta") && ok;
+               label + " beta") &&
+         ok;
     ok = check(fixture.snpFreq(0, 0) == static_cast<Scalar>(0.75),
-               label + " frequency") && ok;
+               label + " frequency") &&
+         ok;
     ok = check(fixture.snpA1[0][0] == "G" && fixture.snpA2[0][0] == "A",
-               label + " alleles") && ok;
+               label + " alleles") &&
+         ok;
     ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
-               label + " wrote a file") && ok;
+               label + " wrote a file") &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testBadSnpReferenceIndexZero(const std::string &precision) {
+template <typename Scalar>
+bool testBadSnpReferenceIndexZero(const std::string& precision) {
     const std::string label = "bad-snp reference index zero " + precision;
     BadSnpFixture<Scalar> fixture({"rsZero"}, 2);
     fixture.set(0, 0, "C", "T", 0.9, 0.3, 0.25, 0.04, 500, false);
@@ -731,22 +746,28 @@ bool testBadSnpReferenceIndexZero(const std::string &precision) {
 
     bool ok = checkStrings(result, {}, label + " result");
     ok = check(fixture.snpB(0, 1) == static_cast<Scalar>(0.5),
-               label + " beta") && ok;
+               label + " beta") &&
+         ok;
     ok = check(fixture.snpFreq(0, 1) == static_cast<Scalar>(0.25),
-               label + " frequency") && ok;
+               label + " frequency") &&
+         ok;
     ok = check(fixture.snpA1[1][0] == "A" && fixture.snpA2[1][0] == "G",
-               label + " alleles") && ok;
+               label + " alleles") &&
+         ok;
     ok = check(fixture.snpA1[0][0] == "A" && fixture.snpA2[0][0] == "G",
-               label + " restored alleles") && ok;
+               label + " restored alleles") &&
+         ok;
     ok = check(fixture.snpFreq(0, 0) == static_cast<Scalar>(0.25),
-               label + " restored frequency") && ok;
+               label + " restored frequency") &&
+         ok;
     ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
-               label + " wrote a file") && ok;
+               label + " wrote a file") &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testBadSnpMissingAndMultiallelic(const std::string &precision) {
+template <typename Scalar>
+bool testBadSnpMissingAndMultiallelic(const std::string& precision) {
     const std::string label = "bad-snp missing and multiallelic " + precision;
     const Scalar nanValue = std::numeric_limits<Scalar>::quiet_NaN();
     BadSnpFixture<Scalar> fixture(
@@ -773,14 +794,15 @@ bool testBadSnpMissingAndMultiallelic(const std::string &precision) {
                             "rsNanSe", "rsTinySe"},
                            label + " result");
     ok = check(readFileBytes(badSnpFile) ==
-               "rsNanB\nrsNanSe\nrsNanPval\nrsNanN\nrsTinySe\nrsMulti\n",
-               label + " file bytes") && ok;
+                   "rsNanB\nrsNanSe\nrsNanPval\nrsNanN\nrsTinySe\nrsMulti\n",
+               label + " file bytes") &&
+         ok;
     std::filesystem::remove(badSnpFile);
     return ok;
 }
 
-template<typename Scalar>
-bool testBadSnpFirstTraitRestoration(const std::string &precision) {
+template <typename Scalar>
+bool testBadSnpFirstTraitRestoration(const std::string& precision) {
     const std::string label = "bad-snp first trait restoration " + precision;
     BadSnpFixture<Scalar> fixture({"rsRestore"}, 3);
     fixture.set(0, 0, "C", "T", 0.9, 0.3, 0.25, 0.04, 500, false);
@@ -791,28 +813,34 @@ bool testBadSnpFirstTraitRestoration(const std::string &precision) {
 
     bool ok = checkStrings(result, {}, label + " result");
     ok = check(fixture.snpA1[0][0] == "A" && fixture.snpA2[0][0] == "G",
-               label + " alleles") && ok;
+               label + " alleles") &&
+         ok;
     ok = check(fixture.snpFreq(0, 0) == static_cast<Scalar>(0.5),
-               label + " frequency") && ok;
+               label + " frequency") &&
+         ok;
     ok = check(fixture.snpB(0, 0) == static_cast<Scalar>(0.3),
-               label + " beta untouched") && ok;
+               label + " beta untouched") &&
+         ok;
     ok = check(fixture.snpA1[1][0] == "A" && fixture.snpA2[1][0] == "G",
-               label + " first trait alleles") && ok;
+               label + " first trait alleles") &&
+         ok;
     ok = check(fixture.snpA1[2][0] == "A" && fixture.snpA2[2][0] == "G",
-               label + " last trait alleles") && ok;
+               label + " last trait alleles") &&
+         ok;
     ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
-               label + " wrote a file") && ok;
+               label + " wrote a file") &&
+         ok;
     return ok;
 }
 
 #ifndef _WIN32
 std::string stripAnsi(std::string text) {
     std::string clean;
-    for(std::size_t i = 0; i < text.size();) {
-        if(text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
             i += 2;
-            while(i < text.size() && text[i] != 'm') i++;
-            if(i < text.size()) i++;
+            while (i < text.size() && text[i] != 'm') i++;
+            if (i < text.size()) i++;
             continue;
         }
         clean += text[i++];
@@ -820,62 +848,62 @@ std::string stripAnsi(std::string text) {
     return clean;
 }
 
-std::string txtFatal(const std::string &filename, int lineNumber) {
+std::string txtFatal(const std::string& filename, int lineNumber) {
     return "Error: the GWAS summary data file [" + filename +
-        "] should be in GCTA-COJO format, line " + std::to_string(lineNumber) + ".\n"
-        "An error occurs, please check the options or data\n";
+           "] should be in GCTA-COJO format, line " + std::to_string(lineNumber) + ".\n"
+                                                                                   "An error occurs, please check the options or data\n";
 }
 
-std::string gzFatal(const std::string &filename, int lineNumber, const std::string &row) {
+std::string gzFatal(const std::string& filename, int lineNumber, const std::string& row) {
     return "Error: Failed to read [" + filename + "]. An error occurs in line " +
-        std::to_string(lineNumber) + "," + row + "\n"
-        "An error occurs, please check the options or data\n";
+           std::to_string(lineNumber) + "," + row + "\n"
+                                                    "An error occurs, please check the options or data\n";
 }
 
-bool expectExit(const std::function<void()> &action,
-                const std::string &expected,
-                const std::string &label,
+bool expectExit(const std::function<void()>& action,
+                const std::string& expected,
+                const std::string& label,
                 bool expectFailure) {
     static int caseIndex = 0;
     const auto path = std::filesystem::temp_directory_path() /
-        ("gcta_summary_file_" + std::to_string(getpid()) + "_" +
-         std::to_string(caseIndex++) + ".out");
+                      ("gcta_summary_file_" + std::to_string(getpid()) + "_" +
+                       std::to_string(caseIndex++) + ".out");
     std::cout.flush();
     const pid_t child = fork();
-    if(child < 0) return check(false, "could not fork " + label);
-    if(child == 0) {
-        if(!freopen(path.c_str(), "w", stdout)) _exit(2);
+    if (child < 0) return check(false, "could not fork " + label);
+    if (child == 0) {
+        if (!freopen(path.c_str(), "w", stdout)) _exit(2);
         action();
         _exit(0);
     }
 
     int status = 0;
-    if(waitpid(child, &status, 0) != child) return check(false, "could not wait for " + label);
+    if (waitpid(child, &status, 0) != child) return check(false, "could not wait for " + label);
     std::ifstream input(path, std::ios::binary);
     const std::string contents((std::istreambuf_iterator<char>(input)),
                                std::istreambuf_iterator<char>());
     input.close();
     std::filesystem::remove(path);
-    if(!check(WIFEXITED(status), label + " did not exit normally")) return false;
+    if (!check(WIFEXITED(status), label + " did not exit normally")) return false;
     const bool failed = WEXITSTATUS(status) != 0;
-    if(failed != expectFailure) {
+    if (failed != expectFailure) {
         return check(false, expectFailure ? label + " was accepted" : label + " failed");
     }
-    if(stripAnsi(contents) == expected) return true;
+    if (stripAnsi(contents) == expected) return true;
     std::cerr << label << " diagnostic differs\nexpected:\n[" << expected
               << "]\nactual:\n[" << stripAnsi(contents) << "]" << std::endl;
     return false;
 }
 
-bool expectFatal(const std::function<void()> &action,
-                 const std::string &expected,
-                 const std::string &label) {
+bool expectFatal(const std::function<void()>& action,
+                 const std::string& expected,
+                 const std::string& label) {
     return expectExit(action, expected, label, true);
 }
 
-bool expectSuccessOutput(const std::function<void()> &action,
-                         const std::string &expected,
-                         const std::string &label) {
+bool expectSuccessOutput(const std::function<void()>& action,
+                         const std::string& expected,
+                         const std::string& label) {
     return expectExit(action, expected, label, false);
 }
 
@@ -885,80 +913,94 @@ bool testFatalDuplicateMetaSnp() {
         std::vector<std::string> snpName;
         std::vector<int> remainSnp;
         SummaryFile::initMetaSnpMap({"rs1", "rs1"}, snpNameMap, snpName, remainSnp);
-    }, "Error: Duplicated SNP ID found: rs1.\n"
-       "An error occurs, please check the options or data\n",
-       "duplicate meta SNP ID");
+    },
+                       "Error: Duplicated SNP ID found: rs1.\n"
+                       "An error occurs, please check the options or data\n",
+                       "duplicate meta SNP ID");
 }
 
 bool testFatalTxtRows() {
     bool ok = true;
     ok = expectFatal([] {
-        std::map<std::string, int> snpNameMap;
-        readTxt("SNP A1 A2 freq b se p N\nrs1 A G 0.1 0.2 0.3 100\n",
-                snpNameMap, 0.05);
-    }, txtFatal("summary.ma", 2), "txt seven-field row") && ok;
+             std::map<std::string, int> snpNameMap;
+             readTxt("SNP A1 A2 freq b se p N\nrs1 A G 0.1 0.2 0.3 100\n",
+                     snpNameMap, 0.05);
+         },
+                     txtFatal("summary.ma", 2), "txt seven-field row") &&
+         ok;
     ok = expectFatal([] {
-        std::map<std::string, int> snpNameMap;
-        readTxt("SNP A1 A2 freq b se p N\nrs1 A G 0.1 0.2 0.3 0.01 100 extra\n",
-                snpNameMap, 0.05);
-    }, txtFatal("summary.ma", 2), "txt nine-field row") && ok;
+             std::map<std::string, int> snpNameMap;
+             readTxt("SNP A1 A2 freq b se p N\nrs1 A G 0.1 0.2 0.3 0.01 100 extra\n",
+                     snpNameMap, 0.05);
+         },
+                     txtFatal("summary.ma", 2), "txt nine-field row") &&
+         ok;
     ok = expectFatal([] {
-        std::map<std::string, int> snpNameMap;
-        readTxt("SNP A1 A2 freq b se p N extra\n", snpNameMap, 0.05);
-    }, txtFatal("summary.ma", 1), "txt nine-field header") && ok;
+             std::map<std::string, int> snpNameMap;
+             readTxt("SNP A1 A2 freq b se p N extra\n", snpNameMap, 0.05);
+         },
+                     txtFatal("summary.ma", 1), "txt nine-field header") &&
+         ok;
     return ok;
 }
 
 bool testFatalGzRows() {
     bool ok = true;
     ok = expectFatal([] {
-        std::map<std::string, int> snpNameMap;
-        readGz("SNP A1 A2 freq b se p N\nrs1 A G 0.1 0.2 0.3\n",
-               snpNameMap, 0.05);
-    }, gzFatal("summary.ma.gz", 2, "rs1 A G 0.1 0.2 0.3"), "gz row missing p-value") && ok;
+             std::map<std::string, int> snpNameMap;
+             readGz("SNP A1 A2 freq b se p N\nrs1 A G 0.1 0.2 0.3\n",
+                    snpNameMap, 0.05);
+         },
+                     gzFatal("summary.ma.gz", 2, "rs1 A G 0.1 0.2 0.3"), "gz row missing p-value") &&
+         ok;
     ok = expectFatal([] {
-        std::map<std::string, int> snpNameMap;
-        readGz("SNP A1 A2 freq b se p N\nrs1\n", snpNameMap, 0.05);
-    }, gzFatal("summary.ma.gz", 2, "rs1"), "gz row missing five tokens") && ok;
+             std::map<std::string, int> snpNameMap;
+             readGz("SNP A1 A2 freq b se p N\nrs1\n", snpNameMap, 0.05);
+         },
+                     gzFatal("summary.ma.gz", 2, "rs1"), "gz row missing five tokens") &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testFatalSingleTraitTxt(const std::string &precision) {
+template <typename Scalar>
+bool testFatalSingleTraitTxt(const std::string& precision) {
     bool ok = true;
     ok = expectFatal([] {
-        const std::map<std::string, int> idMap = {{"rs1", 0}};
-        auto columns = makeSingleTraitColumns<Scalar>(1);
-        readSingleTxt<Scalar>(
-            "SNP A1 A2 freq b se p N\nrs1 A G 0.25 0.5 0.125 0.01\n",
-            idMap, columns);
-    }, txtFatal("summary.ma", 2),
-       "single-trait txt seven-field row " + precision) && ok;
+             const std::map<std::string, int> idMap = {{"rs1", 0}};
+             auto columns = makeSingleTraitColumns<Scalar>(1);
+             readSingleTxt<Scalar>(
+                 "SNP A1 A2 freq b se p N\nrs1 A G 0.25 0.5 0.125 0.01\n",
+                 idMap, columns);
+         },
+                     txtFatal("summary.ma", 2), "single-trait txt seven-field row " + precision) &&
+         ok;
     ok = expectFatal([] {
-        const std::map<std::string, int> idMap = {{"rs1", 0}};
-        auto columns = makeSingleTraitColumns<Scalar>(1);
-        readSingleTxt<Scalar>("SNP A1 A2 freq b se p N extra\n", idMap, columns);
-    }, txtFatal("summary.ma", 1),
-       "single-trait txt malformed header " + precision) && ok;
+             const std::map<std::string, int> idMap = {{"rs1", 0}};
+             auto columns = makeSingleTraitColumns<Scalar>(1);
+             readSingleTxt<Scalar>("SNP A1 A2 freq b se p N extra\n", idMap, columns);
+         },
+                     txtFatal("summary.ma", 1), "single-trait txt malformed header " + precision) &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testFatalSingleTraitGz(const std::string &precision) {
+template <typename Scalar>
+bool testFatalSingleTraitGz(const std::string& precision) {
     bool ok = true;
     ok = expectFatal([] {
-        const std::map<std::string, int> idMap = {{"rs1", 0}};
-        auto columns = makeSingleTraitColumns<Scalar>(1);
-        readSingleGz<Scalar>(
-            "SNP A1 A2 freq b se p N\nrs1 A G 0.25 0.5 0.125 0.01\n",
-            idMap, columns);
-    }, gzFatal("summary.ma.gz", 2, "rs1 A G 0.25 0.5 0.125 0.01"),
-       "single-trait gz missing numeric token " + precision) && ok;
+             const std::map<std::string, int> idMap = {{"rs1", 0}};
+             auto columns = makeSingleTraitColumns<Scalar>(1);
+             readSingleGz<Scalar>(
+                 "SNP A1 A2 freq b se p N\nrs1 A G 0.25 0.5 0.125 0.01\n",
+                 idMap, columns);
+         },
+                     gzFatal("summary.ma.gz", 2, "rs1 A G 0.25 0.5 0.125 0.01"), "single-trait gz missing numeric token " + precision) &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testFreqDiffQuiet(const std::string &precision) {
+template <typename Scalar>
+bool testFreqDiffQuiet(const std::string& precision) {
     const std::filesystem::path outfile = casePath("freq-empty");
     const std::string badSnpFile = outfile.string() + ".freq.badsnps";
     Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> metaFreq(1, 1);
@@ -971,14 +1013,16 @@ bool testFreqDiffQuiet(const std::string &precision) {
         SummaryFile::removeFreqDiffSnps<Scalar>(
             {"rsQuiet"}, {0}, snpNameMap, refFreq, metaFreq, snpFlag, 1, 0.5,
             outfile.string());
-    }, "", "freq-diff empty output " + precision);
+    },
+                                  "", "freq-diff empty output " + precision);
     ok = check(!std::filesystem::exists(badSnpFile),
-               "freq-diff empty output wrote a file " + precision) && ok;
+               "freq-diff empty output wrote a file " + precision) &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testFreqDiffOrderLog(const std::string &precision) {
+template <typename Scalar>
+bool testFreqDiffOrderLog(const std::string& precision) {
     const FreqOrderFixture<Scalar> fixture;
     const std::filesystem::path outfile = casePath("freq-order-log");
     const std::string badSnpFile = outfile.string() + ".freq.badsnps";
@@ -989,15 +1033,17 @@ bool testFreqDiffOrderLog(const std::string &precision) {
 
     bool ok = expectSuccessOutput([&] {
         fixture.run(outfile.string());
-    }, expected, "freq-diff order log " + precision);
+    },
+                                  expected, "freq-diff order log " + precision);
     ok = check(readFileBytes(badSnpFile) == "rs21\nrs13\n",
-               "freq-diff order log file " + precision) && ok;
+               "freq-diff order log file " + precision) &&
+         ok;
     std::filesystem::remove(badSnpFile);
     return ok;
 }
 
-template<typename Scalar>
-bool testFatalFreqDiffTooMany(const std::string &precision) {
+template <typename Scalar>
+bool testFatalFreqDiffTooMany(const std::string& precision) {
     const std::filesystem::path outfile = casePath("freq-too-many");
     const std::string badSnpFile = outfile.string() + ".freq.badsnps";
     Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> metaFreq(2, 2);
@@ -1012,23 +1058,25 @@ bool testFatalFreqDiffTooMany(const std::string &precision) {
         "2 SNP(s) have large difference of allele frequency between the GWAS "
         "summary data and the reference sample. These SNPs have been saved in [" +
         badSnpFile + "].\n"
-        "Error: there are too many SNPs that have large difference in allele "
-        "frequency. Please check the GWAS summary data.\n"
-        "An error occurs, please check the options or data\n";
+                     "Error: there are too many SNPs that have large difference in allele "
+                     "frequency. Please check the GWAS summary data.\n"
+                     "An error occurs, please check the options or data\n";
 
     bool ok = expectFatal([&] {
         SummaryFile::removeFreqDiffSnps<Scalar>(
             {"rsFatalB", "rsFatalA"}, {0, 1}, emptyMap, emptyRef, metaFreq,
             snpFlag, 2, 0.05, outfile.string());
-    }, expected, "freq-diff too many " + precision);
+    },
+                          expected, "freq-diff too many " + precision);
     ok = check(readFileBytes(badSnpFile) == "rsFatalB\nrsFatalA\n",
-               "freq-diff too many file " + precision) && ok;
+               "freq-diff too many file " + precision) &&
+         ok;
     std::filesystem::remove(badSnpFile);
     return ok;
 }
 
-template<typename Scalar>
-bool testFatalFreqDiffUnwritable(const std::string &precision) {
+template <typename Scalar>
+bool testFatalFreqDiffUnwritable(const std::string& precision) {
     const std::filesystem::path outfile =
         casePath("freq-unwritable") / "missing" / "nested" / "result";
     const std::string badSnpFile = outfile.string() + ".freq.badsnps";
@@ -1040,17 +1088,18 @@ bool testFatalFreqDiffUnwritable(const std::string &precision) {
     const std::vector<std::vector<bool>> snpFlag = {{true}, {true}};
     const std::string expected =
         "Error: cannot open file [" + badSnpFile + "] to write bad SNPs.\n"
-        "An error occurs, please check the options or data\n";
+                                                   "An error occurs, please check the options or data\n";
 
     return expectFatal([&] {
         SummaryFile::removeFreqDiffSnps<Scalar>(
             {"rsUnwritable"}, {0}, emptyMap, emptyRef, metaFreq, snpFlag, 2,
             0.05, outfile.string());
-    }, expected, "freq-diff unwritable " + precision);
+    },
+                       expected, "freq-diff unwritable " + precision);
 }
 
-template<typename Scalar>
-bool testBadSnpDiscoveryOrder(const std::string &precision) {
+template <typename Scalar>
+bool testBadSnpDiscoveryOrder(const std::string& precision) {
     const std::string label = "bad-snp discovery order " + precision;
     const Scalar nanValue = std::numeric_limits<Scalar>::quiet_NaN();
     BadSnpFixture<Scalar> fixture({"rsZeta", "rsAlpha"}, 1);
@@ -1060,13 +1109,16 @@ bool testBadSnpDiscoveryOrder(const std::string &precision) {
     const std::string badSnpFile = outfile.string() + ".badsnps";
     const std::string expected =
         "2 SNPs have missing value or mismatched alleles. These SNPs have been "
-        "saved in [" + badSnpFile + "].\n";
+        "saved in [" +
+        badSnpFile + "].\n";
 
     bool ok = expectSuccessOutput([&] {
         fixture.run(1, 0, outfile.string());
-    }, expected, "bad-snp order log " + precision);
+    },
+                                  expected, "bad-snp order log " + precision);
     ok = check(readFileBytes(badSnpFile) == "rsZeta\nrsAlpha\n",
-               label + " file bytes") && ok;
+               label + " file bytes") &&
+         ok;
     std::filesystem::remove(badSnpFile);
 
     const auto result = fixture.run(1, 0, outfile.string());
@@ -1075,8 +1127,8 @@ bool testBadSnpDiscoveryOrder(const std::string &precision) {
     return ok;
 }
 
-template<typename Scalar>
-bool testBadSnpQuiet(const std::string &precision) {
+template <typename Scalar>
+bool testBadSnpQuiet(const std::string& precision) {
     const std::string label = "bad-snp empty output " + precision;
     BadSnpFixture<Scalar> fixture({"rsQuiet"}, 1);
     fixture.set(0, 0, "A", "G", 0.25, 0.5, 0.125, 0.01, 1000);
@@ -1084,14 +1136,16 @@ bool testBadSnpQuiet(const std::string &precision) {
 
     bool ok = expectSuccessOutput([&] {
         fixture.run(1, 0, outfile.string());
-    }, "", label);
+    },
+                                  "", label);
     ok = check(!std::filesystem::exists(outfile.string() + ".badsnps"),
-               label + " wrote a file") && ok;
+               label + " wrote a file") &&
+         ok;
     return ok;
 }
 
-template<typename Scalar>
-bool testFatalBadSnpUnwritable(const std::string &precision) {
+template <typename Scalar>
+bool testFatalBadSnpUnwritable(const std::string& precision) {
     const std::filesystem::path outfile =
         casePath("bad-snp-unwritable") / "missing" / "nested" / "result";
     const std::string badSnpFile = outfile.string() + ".badsnps";
@@ -1101,15 +1155,16 @@ bool testFatalBadSnpUnwritable(const std::string &precision) {
     fixture.snpB(0, 0) = nanValue;
     const std::string expected =
         "Error: cannot open file [" + badSnpFile + "] to write bad SNPs.\n"
-        "An error occurs, please check the options or data\n";
+                                                   "An error occurs, please check the options or data\n";
 
     return expectFatal([&] {
         fixture.run(1, 0, outfile.string());
-    }, expected, "bad-snp unwritable " + precision);
+    },
+                       expected, "bad-snp unwritable " + precision);
 }
 #endif
 
-}
+} // namespace
 
 int main() {
     bool ok = true;

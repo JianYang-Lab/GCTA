@@ -5,18 +5,18 @@
 #include <vector>
 
 namespace GeneticDistance {
-    struct Marker {
-        int chromosome;
-        std::string name;
-        int position;
-        std::string allele1;
-        std::string allele2;
-    };
+struct Marker {
+    int chromosome;
+    std::string name;
+    int position;
+    std::string allele1;
+    std::string allele2;
+};
 
-    std::vector<Marker> readPlinkBim(const std::string &bimFile);
+std::vector<Marker> readPlinkBim(const std::string& bimFile);
 
-    void writeHapMap(const std::string &mapPrefix, int autosomeCount,
-                     const std::vector<Marker> &markers, const std::string &outputPrefix);
-}
+void writeHapMap(const std::string& mapPrefix, int autosomeCount,
+                 const std::vector<Marker>& markers, const std::string& outputPrefix);
+} // namespace GeneticDistance
 
 #endif

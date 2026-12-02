@@ -17,18 +17,18 @@
 #include <utility>
 #include <vector>
 
-MBATWorkflow::MBATWorkflow(GenotypeData &&data, Options options)
+MBATWorkflow::MBATWorkflow(GenotypeData&& data, Options options)
     : GenotypeData(std::move(data)), _options(std::move(options)) {
 }
 
 void MBATWorkflow::run() {
-    switch(_options.operation) {
-        case Operation::Gene:
-            runGene();
-            break;
-        case Operation::Set:
-            runSet();
-            break;
+    switch (_options.operation) {
+    case Operation::Gene:
+        runGene();
+        break;
+    case Operation::Set:
+        runSet();
+        break;
     }
 }
 
@@ -40,10 +40,10 @@ void MBATWorkflow::runGene() {
     /////////////////////////////////////////
     // Step 1. Read snp and gene files
     /////////////////////////////////////////
-    //Step 1.1  Read SNP association results based cojo ma format
-    // GC:  If this option is specified, p-values will be adjusted by the genomic control method.
-    // By default, the genomic inflation factor will be calculated from the summary-level statistics
-    // of all the SNPs unless you specify a value, e.g. --cojo-gc 1.05.
+    // Step 1.1  Read SNP association results based cojo ma format
+    //  GC:  If this option is specified, p-values will be adjusted by the genomic control method.
+    //  By default, the genomic inflation factor will be calculated from the summary-level statistics
+    //  of all the SNPs unless you specify a value, e.g. --cojo-gc 1.05.
     GenotypeData::SummaryStatistics summary;
     init_summary_statistics(_options.summaryFile, _options.genomicControl, _options.genomicControlValue, _options.frequencyThreshold, false, summary);
     int snp_num = _include.size();
@@ -59,7 +59,7 @@ void MBATWorkflow::runGene() {
         betaSe[i] = summary.betaSe[i];
     }
 
-    //Step 1.2  Read gene file
+    // Step 1.2  Read gene file
     SBAT::GeneAnnotation annotation = SBAT::readGeneAnnotation(_options.geneAnnotationFile);
     gene_name = std::move(annotation.names);
     gene_chr = std::move(annotation.chromosomes);
@@ -83,8 +83,7 @@ void MBATWorkflow::runGene() {
     for (i = 0; i < gene_num; i++) {
         gene2snp_1[i] = mappings[i].start;
         gene2snp_2[i] = mappings[i].end;
-        if (mappings[i].start != "NA" && mappings[i].end != "NA")
-        {
+        if (mappings[i].start != "NA" && mappings[i].end != "NA") {
             mapped++;
             gene_mapped_idx.push_back(i);
         }
@@ -99,9 +98,9 @@ void MBATWorkflow::runGene() {
     LOGGER << "\nRunning mBAT-combo analysis for " << mapped << " gene(s) ..." << std::endl;
 
     LOGGER << "For computing fastBAT test statistics, SNPs are pruned with LD rsq cutoff of = " << _options.ldCutoff * _options.ldCutoff
-        << " (set by --fastBAT-ld-cutoff 0.9 as default)." << std::endl;
-    LOGGER << "For computing mBAT test statistics, top principal components are selected to explain at least "<< _options.svdGamma * 100
-        << "% of variance in LD (set by --mBAT-svd-gamma 0.9 as default)." << std::endl;
+           << " (set by --fastBAT-ld-cutoff 0.9 as default)." << std::endl;
+    LOGGER << "For computing mBAT test statistics, top principal components are selected to explain at least " << _options.svdGamma * 100
+           << "% of variance in LD (set by --mBAT-svd-gamma 0.9 as default)." << std::endl;
     std::vector<std::string> min_snp_name(mapped);
     std::vector<double> min_snp_pval(mapped);
     std::vector<int> snp_num_in_gene(mapped);
@@ -113,15 +112,15 @@ void MBATWorkflow::runGene() {
         rogoodsnp.open(rgoodsnpfile.c_str());
     }
     ////////////////////////////////////////////////////
-    Eigen::VectorXd P_mBATcombo, P_mbat_svd_prop, fastbat_gene_pvalue, Chisq_mBAT,chisq_o;
+    Eigen::VectorXd P_mBATcombo, P_mbat_svd_prop, fastbat_gene_pvalue, Chisq_mBAT, chisq_o;
     P_mBATcombo.resize(mapped);
     P_mbat_svd_prop.resize(mapped);
     fastbat_gene_pvalue.resize(mapped);
     Chisq_mBAT.resize(mapped);
     chisq_o.resize(mapped);
-    std::map<int,int> include_in_gene;
+    std::map<int, int> include_in_gene;
     std::vector<int> eigenvalueNum_mBAT(mapped);
-    int gene_analyzed=0;
+    int gene_analyzed = 0;
 
     /// save output results
     std::string filename = _out + ".gene.assoc.mbat";
@@ -143,23 +142,24 @@ void MBATWorkflow::runGene() {
         std::vector<int>::iterator iter_include;
         int idx_include_in_gene;
         iter_include = std::find(_include.begin(), _include.end(), iter1->second);
-        if(iter_include != _include.cend()){
-           idx_include_in_gene = std::distance(_include.begin(),iter_include);
+        if (iter_include != _include.cend()) {
+            idx_include_in_gene = std::distance(_include.begin(), iter_include);
         }
-        for(int k = idx_include_in_gene; k < snp_num; k ++){
-                if(_include[k] > iter2->second){break;}
-                snp_indx.push_back(_include[k]);
-                include_in_gene.insert(std::pair<int,int>(_include[k],k));
+        for (int k = idx_include_in_gene; k < snp_num; k++) {
+            if (_include[k] > iter2->second) {
+                break;
+            }
+            snp_indx.push_back(_include[k]);
+            include_in_gene.insert(std::pair<int, int>(_include[k], k));
         }
 
-        snp_num_in_gene[j] = snp_indx.size();  // assume snp_name_index is ordered and continuous
+        snp_num_in_gene[j] = snp_indx.size(); // assume snp_name_index is ordered and continuous
         snp_num_in_gene_mBAT[j] = snp_num_in_gene[j];
-        if(!skip && snp_num_in_gene[j] > 10000){
+        if (!skip && snp_num_in_gene[j] > 10000) {
             LOGGER << "The following genes have > 10000 SNPs which may take at least a few minutes for each test. You may consider removing these genes from the input list if it takes too much time." << std::endl;
             LOGGER << gene_name[gene_ori_idx] << std::endl; // "\t"<< _snp_name[snp_indx[k]]<< std::endl;
         }
     }
-
 
     // Do mBAT analysis for each gene
     for (j = 0; j < mapped; j++) {
@@ -174,18 +174,20 @@ void MBATWorkflow::runGene() {
         std::vector<int>::iterator iter_include;
         int idx_include_in_gene;
         iter_include = std::find(_include.begin(), _include.end(), iter1->second);
-        if(iter_include != _include.cend()){
-           idx_include_in_gene = std::distance(_include.begin(),iter_include);
+        if (iter_include != _include.cend()) {
+            idx_include_in_gene = std::distance(_include.begin(), iter_include);
         }
-        for(int k = idx_include_in_gene; k < snp_num; k ++){
-                if(_include[k] > iter2->second){break;}
-                snp_indx.push_back(_include[k]);
-                include_in_gene.insert(std::pair<int,int>(_include[k],k));
+        for (int k = idx_include_in_gene; k < snp_num; k++) {
+            if (_include[k] > iter2->second) {
+                break;
+            }
+            snp_indx.push_back(_include[k]);
+            include_in_gene.insert(std::pair<int, int>(_include[k], k));
         }
 
-        snp_num_in_gene[j] = snp_indx.size();  // assume snp_name_index is ordered and continuous
+        snp_num_in_gene[j] = snp_indx.size(); // assume snp_name_index is ordered and continuous
         snp_num_in_gene_mBAT[j] = snp_num_in_gene[j];
-        if(skip){
+        if (skip) {
             P_mBATcombo[j] = 2.0;
             snp_num_in_gene[j] = 0;
             continue;
@@ -203,13 +205,13 @@ void MBATWorkflow::runGene() {
         std::vector<int> snp_include_gene;
         if (_mu.empty()) calcu_mu();
         chisq_o[j] = 0;
-        for(int k = 0; k < snp_indx.size(); k++) {
-              chisq_o[j] += snp_chisq[include_in_gene[snp_indx[k]]];
-             snp_include_gene.push_back(include_in_gene[snp_indx[k]]);
+        for (int k = 0; k < snp_indx.size(); k++) {
+            chisq_o[j] += snp_chisq[include_in_gene[snp_indx[k]]];
+            snp_include_gene.push_back(include_in_gene[snp_indx[k]]);
         }
         const MBAT::SetResult result = MBAT::evaluateSet(
             snp_include_gene, snpNames, pvalues, beta, betaSe, snp_chisq, _options.svdGamma, _options.ldCutoff,
-            [this, cutoff = _options.ldCutoff](const std::vector<int> &indices) {
+            [this, cutoff = _options.ldCutoff](const std::vector<int>& indices) {
                 std::vector<int> lambda_indices(indices);
                 Eigen::VectorXd eigenval;
                 int count = 0;
@@ -237,14 +239,12 @@ void MBATWorkflow::runGene() {
             gene_name[gene_ori_idx], gene_chr[gene_ori_idx], gene_bp1[gene_ori_idx], gene_bp2[gene_ori_idx],
             snp_num_in_gene_mBAT[j], gene2snp_1[gene_ori_idx], gene2snp_2[gene_ori_idx], min_snp_name[j],
             min_snp_pval[j], eigenvalueNum_mBAT[j], Chisq_mBAT[j], P_mBATcombo[j], P_mbat_svd_prop[j], chisq_o[j],
-            fastbat_gene_pvalue[j]
-        };
+            fastbat_gene_pvalue[j]};
         MBAT::writeGeneRow(ofile, record, _options.printAllP);
     }
     ofile.close();
     rogoodsnp.close();
 }
-
 
 void MBATWorkflow::runSet() {
     /////////////////////////////////////////
@@ -254,7 +254,7 @@ void MBATWorkflow::runSet() {
 
     // read SNP set file
     std::vector<std::string> set_name;
-    std::vector< std::vector<std::string> > snpset;
+    std::vector<std::vector<std::string>> snpset;
     read_snp_sets(_options.snpsetFile, set_name, snpset);
     int set_num = set_name.size();
 
@@ -277,10 +277,10 @@ void MBATWorkflow::runSet() {
     beta_se.resize(snp_num);
     for (i = 0; i < snp_num; i++) {
         snp_name[i] = _snp_name[_include[i]];
-        snp_chr[i]  = _chr[_include[i]];
-        snp_bp[i] =  _bp[_include[i]];
+        snp_chr[i] = _chr[_include[i]];
+        snp_bp[i] = _bp[_include[i]];
         snp_pval[i] = summary.pvalue[i];
-        beta[i]  = summary.beta[i];
+        beta[i] = summary.beta[i];
         beta_se[i] = summary.betaSe[i];
         snp_chisq[i] = Distributions::chiSquareQuantile(summary.pvalue[i], 1.0);
     }
@@ -296,13 +296,13 @@ void MBATWorkflow::runSet() {
     LOGGER << "\nRunning mBAT-combo analysis for " << set_num << " gene(s) ..." << std::endl;
 
     LOGGER << "For computing fastBAT test statistics, SNPs are pruned with LD rsq cutoff of = " << _options.ldCutoff * _options.ldCutoff
-        << " (set by --fastBAT-ld-cutoff 0.9 as default)." << std::endl;
-    LOGGER << "For computing mBAT test statistics, top principal components are selected to explain at least "<< _options.svdGamma * 100
-        << "% of variance in LD (set by --mBAT-svd-gamma 0.9 as default)." << std::endl;
+           << " (set by --fastBAT-ld-cutoff 0.9 as default)." << std::endl;
+    LOGGER << "For computing mBAT test statistics, top principal components are selected to explain at least " << _options.svdGamma * 100
+           << "% of variance in LD (set by --mBAT-svd-gamma 0.9 as default)." << std::endl;
 
     std::vector<std::string> min_snp_name(set_num);
     std::vector<double> min_snp_pval(set_num);
-    std::vector<int> snp_num_in_set(set_num); // = snp_num_in_set
+    std::vector<int> snp_num_in_set(set_num);      // = snp_num_in_set
     std::vector<int> snp_num_in_set_mBAT(set_num); // = snp_num_in_set_mBAT;
     std::map<std::string, int>::iterator iter;
     std::map<std::string, int> snp_name_map;
@@ -311,17 +311,17 @@ void MBATWorkflow::runSet() {
     if (_options.writeSnpset) {
         rogoodsnp.open(rgoodsnpfile.c_str());
     }
-    for (i = 0; i < snp_name.size(); i++) snp_name_map.insert(std::pair<std::string,int>(snp_name[i], i));
+    for (i = 0; i < snp_name.size(); i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
     ////////////////////////////////////////////////////
-    Eigen::VectorXd P_mBATcombo, P_mbat_svd_prop, fastbat_set_pvalue, Chisq_mBAT,chisq_o;
+    Eigen::VectorXd P_mBATcombo, P_mbat_svd_prop, fastbat_set_pvalue, Chisq_mBAT, chisq_o;
     P_mBATcombo.resize(set_num);
     P_mbat_svd_prop.resize(set_num);
     fastbat_set_pvalue.resize(set_num);
     Chisq_mBAT.resize(set_num);
     chisq_o.resize(set_num);
-    std::map<int,int> include_in_gene;
+    std::map<int, int> include_in_gene;
     std::vector<int> eigenvalueNum_mBAT(set_num);
-    int gene_analyzed=0;
+    int gene_analyzed = 0;
 
     /// save output results
     std::string filename = _out + ".set.assoc.mbat";
@@ -330,37 +330,35 @@ void MBATWorkflow::runSet() {
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     MBAT::writeSetHeader(ofile, _options.printAllP);
 
-
     // Dectecting gene with snp > 10,000
     for (i = 0; i < set_num; i++) {
         bool skip = false;
-        if(snpset[i].size() < 1) skip = true;
+        if (snpset[i].size() < 1) skip = true;
         std::vector<int> snp_indx;
-        for(j = 0; j < snpset[i].size(); j++){
+        for (j = 0; j < snpset[i].size(); j++) {
             iter = snp_name_map.find(snpset[i][j]);
-            if(iter!=snp_name_map.end()) snp_indx.push_back(iter->second);
+            if (iter != snp_name_map.end()) snp_indx.push_back(iter->second);
         }
         snp_num_in_set[i] = snp_indx.size();
         snp_num_in_set_mBAT[i] = snp_indx.size();
-        if(!skip && snp_num_in_set[i] > 10000){
+        if (!skip && snp_num_in_set[i] > 10000) {
             LOGGER << "The following sets have > 10000 SNPs which may take at least a few minutes for each test. You may consider removing these genes from the input list if it takes too much time." << std::endl;
-            LOGGER << set_name[i]  << std::endl; // "\t" << snp_name[snp_indx[k]] << std::endl;
+            LOGGER << set_name[i] << std::endl; // "\t" << snp_name[snp_indx[k]] << std::endl;
         }
     }
-
 
     // Do mBAT analysis for each set
     for (i = 0; i < set_num; i++) {
         bool skip = false;
-        if(snpset[i].size() < 1) skip = true;
+        if (snpset[i].size() < 1) skip = true;
         std::vector<int> snp_indx;
-        for(j = 0; j < snpset[i].size(); j++){
+        for (j = 0; j < snpset[i].size(); j++) {
             iter = snp_name_map.find(snpset[i][j]);
-            if(iter!=snp_name_map.end()) snp_indx.push_back(iter->second);
+            if (iter != snp_name_map.end()) snp_indx.push_back(iter->second);
         }
         snp_num_in_set[i] = snp_indx.size();
         snp_num_in_set_mBAT[i] = snp_indx.size();
-        if(skip){
+        if (skip) {
             P_mBATcombo[i] = 2.0;
             snp_num_in_set[i] = 0;
             continue;
@@ -368,7 +366,7 @@ void MBATWorkflow::runSet() {
 
         const MBAT::SetResult result = MBAT::evaluateSet(
             snp_indx, snp_name, snp_pval, beta, beta_se, snp_chisq, _options.svdGamma, _options.ldCutoff,
-            [this, cutoff = _options.ldCutoff](const std::vector<int> &indices) {
+            [this, cutoff = _options.ldCutoff](const std::vector<int>& indices) {
                 std::vector<int> lambda_indices(indices);
                 Eigen::VectorXd eigenval;
                 int count = 0;
@@ -400,16 +398,14 @@ void MBATWorkflow::runSet() {
         gene_analyzed++;
         const MBAT::SetOutputRecord record = {
             set_name[i], snp_num_in_set_mBAT[i], min_snp_name[i], min_snp_pval[i], eigenvalueNum_mBAT[i],
-            Chisq_mBAT[i], P_mBATcombo[i], P_mbat_svd_prop[i], chisq_o[i], fastbat_set_pvalue[i]
-        };
+            Chisq_mBAT[i], P_mBATcombo[i], P_mbat_svd_prop[i], chisq_o[i], fastbat_set_pvalue[i]};
         MBAT::writeSetRow(ofile, record, _options.printAllP);
     }
     ofile.close();
     rogoodsnp.close();
 }
 
-void MBATWorkflow::calculateLambda(std::vector<int> &snp_indx, Eigen::MatrixXf &rval, Eigen::VectorXd &eigenval, int &snp_count, double ld_cutoff, std::vector<int> &sub_indx)
-{
+void MBATWorkflow::calculateLambda(std::vector<int>& snp_indx, Eigen::MatrixXf& rval, Eigen::VectorXd& eigenval, int& snp_count, double ld_cutoff, std::vector<int>& sub_indx) {
     Eigen::MatrixXf X;
     make_XMat_subset(X, snp_indx, false);
     SBAT::Result result = SBAT::calculateLambda(X, ld_cutoff);

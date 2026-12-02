@@ -40,12 +40,17 @@
 
 #define LOGGER (*Logger::GetLogger())
 #define LOGGER_P Logger::GetLogger()
-using std::string;
 using std::endl;
+using std::string;
 
 class Logger {
-public:
-    enum Type{INFO, PROMPT, PROGRESS, WARN, ERROR, DEBUG};
+  public:
+    enum Type { INFO,
+                PROMPT,
+                PROGRESS,
+                WARN,
+                ERROR,
+                DEBUG };
 
     void Log(int level, Type type, const string& prompt, const string& message);
     void e(int level, const string& message, const string& title = empty);
@@ -62,10 +67,10 @@ public:
     Logger& operator<<(std::ios& (*pf)(std::ios&));
     Logger& operator<<(std::ios_base& (*pf)(std::ios_base&));
 
-    template<typename T>
-    Logger& operator<<(const T& t){
+    template <typename T>
+    Logger& operator<<(const T& t) {
         std::cout << t;
-        if(m_stat != PROGRESS){
+        if (m_stat != PROGRESS) {
             m_logFile << t;
         }
         return *m_pThis;
@@ -80,7 +85,7 @@ public:
     void flush();
     static Logger* GetLogger();
 
-private:
+  private:
     static std::map<Logger::Type, string> style_map;
     static std::map<string, std::chrono::time_point<std::chrono::steady_clock>> time_map;
     static string empty;
@@ -88,8 +93,10 @@ private:
     static std::mutex log_mutex;
 
     Logger();
-    Logger(const Logger&){};
-    Logger& operator=(const Logger&){return *this;};
+    Logger(const Logger&) {};
+    Logger& operator=(const Logger&) {
+        return *this;
+    };
     bool check();
     static Type m_stat;
     static string m_FileName;
@@ -97,4 +104,4 @@ private:
     static std::ofstream m_logFile;
 };
 
-#endif //GCTA2_LOGGER_H
+#endif // GCTA2_LOGGER_H

@@ -8,18 +8,18 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-bool checkVector(const Eigen::VectorXd &actual,
-                 const std::vector<double> &expected,
-                 const std::string &label) {
-    if(!check(actual.size() == static_cast<int>(expected.size()), label + " size differs")) return false;
+bool checkVector(const Eigen::VectorXd& actual,
+                 const std::vector<double>& expected,
+                 const std::string& label) {
+    if (!check(actual.size() == static_cast<int>(expected.size()), label + " size differs")) return false;
     for (size_t index = 0; index < expected.size(); index++) {
-        if(!check(actual[index] == expected[index], label + " value differs")) return false;
+        if (!check(actual[index] == expected[index], label + " value differs")) return false;
     }
     return true;
 }
@@ -87,7 +87,7 @@ bool testNoResizeKeepsTail() {
     return checkVector(x, {0.5, 1.0, 9.0}, "no-resize tail preserved");
 }
 
-}
+} // namespace
 
 int main() {
     bool ok = true;
@@ -97,7 +97,7 @@ int main() {
     ok = testStandardized() && ok;
     ok = testStandardizedMissingIsZero() && ok;
     ok = testNoResizeKeepsTail() && ok;
-    if(!ok) return 1;
+    if (!ok) return 1;
     std::cout << "genotype_vector tests passed" << std::endl;
     return 0;
 }

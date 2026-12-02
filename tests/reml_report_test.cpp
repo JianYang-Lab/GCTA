@@ -25,19 +25,19 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
 std::string stripAnsi(std::string text) {
     std::string clean;
-    for(std::size_t i = 0; i < text.size();) {
-        if(text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
             i += 2;
-            while(i < text.size() && text[i] != 'm') i++;
-            if(i < text.size()) i++;
+            while (i < text.size() && text[i] != 'm') i++;
+            if (i < text.size()) i++;
             continue;
         }
         clean += text[i++];
@@ -49,21 +49,27 @@ std::string stripAnsi(std::string text) {
 // Each fixture starts from the default float formatting; the report itself must
 // leave its final format on the stream, which the assertions below observe.
 class CoutCapture {
-public:
+  public:
     CoutCapture() : saved_(std::cout.rdbuf(stream_.rdbuf())) {
         std::cout.setf(std::ios::fmtflags(0), std::ios::floatfield);
         std::cout.precision(6);
     }
-    ~CoutCapture() { std::cout.rdbuf(saved_); }
-    std::string str() const { return stream_.str(); }
+    ~CoutCapture() {
+        std::cout.rdbuf(saved_);
+    }
+    std::string str() const {
+        return stream_.str();
+    }
     std::ios::fmtflags floatfield() const {
         return std::cout.flags() & std::ios::floatfield;
     }
-    std::streamsize precision() const { return std::cout.precision(); }
+    std::streamsize precision() const {
+        return std::cout.precision();
+    }
 
-private:
+  private:
     std::ostringstream stream_;
-    std::streambuf *saved_;
+    std::streambuf* saved_;
 };
 
 long processId() {
@@ -75,67 +81,68 @@ long processId() {
 }
 
 class TempDirectory {
-public:
+  public:
     TempDirectory() {
         const auto stamp = std::chrono::high_resolution_clock::now()
-                               .time_since_epoch().count();
-        path = std::filesystem::temp_directory_path()
-            / ("gcta_reml_report_test_" + std::to_string(stamp) + "_"
-               + std::to_string(processId()));
+                               .time_since_epoch()
+                               .count();
+        path = std::filesystem::temp_directory_path() / ("gcta_reml_report_test_" + std::to_string(stamp) + "_" + std::to_string(processId()));
         std::filesystem::create_directories(path);
     }
     ~TempDirectory() {
         std::error_code error;
         std::filesystem::remove_all(path, error);
     }
-    bool valid() const { return std::filesystem::is_directory(path); }
+    bool valid() const {
+        return std::filesystem::is_directory(path);
+    }
 
     std::filesystem::path path;
 };
 
-std::string readFile(const std::filesystem::path &path) {
+std::string readFile(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     return std::string((std::istreambuf_iterator<char>(input)),
                        std::istreambuf_iterator<char>());
 }
 
-bool expectEqual(const std::string &actual, const std::string &expected,
-                 const std::string &label) {
-    if(actual == expected) return true;
+bool expectEqual(const std::string& actual, const std::string& expected,
+                 const std::string& label) {
+    if (actual == expected) return true;
     std::cerr << label << " differs\nexpected:\n[" << expected << "]\nactual:\n["
               << actual << "]" << std::endl;
     return false;
 }
 
 bool expectFloatField(std::ios::fmtflags actual, std::ios::fmtflags expected,
-                      const std::string &label) {
+                      const std::string& label) {
     return check(actual == expected, label + " left the wrong float format");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 using Matrix = REMLReport::Matrix<Scalar>;
 
-template<typename Scalar>
+template <typename Scalar>
 using Vector = REMLReport::Vector<Scalar>;
 
-template<typename Scalar>
+template <typename Scalar>
 Vector<Scalar> makeVector(std::initializer_list<double> values) {
     Vector<Scalar> result(static_cast<int>(values.size()));
     int index = 0;
-    for(double value : values) result[index++] = static_cast<Scalar>(value);
+    for (double value : values) result[index++] = static_cast<Scalar>(value);
     return result;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
     const int rowCount = static_cast<int>(rows.size());
     const int columnCount =
         rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
     Matrix<Scalar> result(rowCount, columnCount);
     int row = 0;
-    for(const auto &values : rows) {
+    for (const auto& values : rows) {
         int column = 0;
-        for(double value : values) {
+        for (double value : values) {
             result(row, column++) = static_cast<Scalar>(value);
         }
         row++;
@@ -143,7 +150,7 @@ Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> r
     return result;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 struct FixtureData {
     Vector<Scalar> varianceComponents;
     Matrix<Scalar> information;
@@ -167,9 +174,9 @@ struct FixtureData {
     bool estimateFixedEffectVariance = false;
 };
 
-template<typename Scalar>
-REMLReport::Input<Scalar> inputOf(const FixtureData<Scalar> &data,
-                                  const std::string &prefix) {
+template <typename Scalar>
+REMLReport::Input<Scalar> inputOf(const FixtureData<Scalar>& data,
+                                  const std::string& prefix) {
     return REMLReport::Input<Scalar>{
         data.varianceComponents, data.information, data.fixedEffects,
         data.fixedEffectCovariance, data.varianceLayout, data.vp,
@@ -191,7 +198,7 @@ struct ReportRun {
 // fixed effect and its covariance matrix. In double the supplied Hi gives
 // SE(V(G))=sqrt(.04)=.2, SE(V(e))=.3, SE(Vp)=sqrt(.13),
 // SE(h2)=sqrt(.028125) and p=0.5*chi1upper(4)=0.0227501319.
-template<typename Scalar>
+template <typename Scalar>
 FixtureData<Scalar> fixtureOrdinary(double logLikelihood, double reducedLogL,
                                     double likelihoodRatio, bool fixedOutput,
                                     bool information) {
@@ -208,7 +215,7 @@ FixtureData<Scalar> fixtureOrdinary(double logLikelihood, double reducedLogL,
     data.likelihoodRatio = likelihoodRatio;
     data.reducedModel = REMLReport::ReducedModel{reducedLogL, 1};
     data.sampleCount = 10;
-    if(fixedOutput) {
+    if (fixedOutput) {
         data.fixedEffects = makeVector<Scalar>({0.5});
         data.fixedEffectCovariance = makeMatrix<Scalar>({{0.04}});
         data.estimateFixedEffects = true;
@@ -220,7 +227,7 @@ FixtureData<Scalar> fixtureOrdinary(double logLikelihood, double reducedLogL,
 // Three-component univariate fixture with a case-control trait. C is the
 // liability-scale factor for P=K=0.5; every transformed value below is
 // hsq*C or sqrt(samplingVariance)*C with C=1.5707963299561007.
-template<typename Scalar>
+template <typename Scalar>
 FixtureData<Scalar> fixtureMultiComponent() {
     FixtureData<Scalar> data;
     data.varianceComponents = makeVector<Scalar>({0.4, 0.1, 0.5});
@@ -242,7 +249,7 @@ FixtureData<Scalar> fixtureMultiComponent() {
 // The information matrix is diagonal, so Var(Vp_tr1)=.04+.16=.20 and
 // Var(Vp_tr2)=.09+.25=.34; the h2 sampling variances are .034 and .0676 and
 // rG=0.05/sqrt(.3*.2) has variance .0697337962962963.
-template<typename Scalar>
+template <typename Scalar>
 FixtureData<Scalar> fixtureBivariate() {
     FixtureData<Scalar> data;
     data.varianceComponents = makeVector<Scalar>({0.3, 0.2, 0.05, 0.7, 0.8});
@@ -270,12 +277,11 @@ FixtureData<Scalar> fixtureBivariate() {
     return data;
 }
 
-std::string saved(const std::string &prefix) {
-    return "\nSummary result of REML analysis has been saved in the file ["
-        + prefix + ".hsq].\n";
+std::string saved(const std::string& prefix) {
+    return "\nSummary result of REML analysis has been saved in the file [" + prefix + ".hsq].\n";
 }
 
-std::string ordinaryConsole(const std::string &prefix, bool fixedOutput,
+std::string ordinaryConsole(const std::string& prefix, bool fixedOutput,
                             bool information) {
     std::string text =
         "\n"
@@ -285,14 +291,14 @@ std::string ordinaryConsole(const std::string &prefix, bool fixedOutput,
         "V(e)\t0.750000\t0.300000\n"
         "Vp\t1.000000\t0.360555\n"
         "V(G)/Vp\t0.250000\t0.167705\n";
-    if(information) {
+    if (information) {
         text +=
             "\n"
             "Sampling variance/covariance of the estimates of variance components:\n"
             "4.000000e-02\t1.000000e-02\t\n"
             "1.000000e-02\t9.000000e-02\t\n";
     }
-    if(fixedOutput) {
+    if (fixedOutput) {
         text +=
             "\n"
             "Estimate of fixed effect:\n"
@@ -306,50 +312,48 @@ std::string ordinaryConsole(const std::string &prefix, bool fixedOutput,
     return text + saved(prefix);
 }
 
-std::string multiConsole(const std::string &prefix) {
-    return
-        "\n"
-        "Summary result of REML analysis:\n"
-        "Source\tVariance\tSE\n"
-        "V(G1)\t0.400000\t0.118322\n"
-        "V(G2)\t0.100000\t0.061237\n"
-        "V(e)\t0.500000\t0.127475\n"
-        "Vp\t1.000000\t0.194936\n"
-        "V(G1)/Vp\t0.400000\t0.085323\n"
-        "V(G2)/Vp\t0.100000\t0.054589\n"
-        "\n"
-        "Sum of V(G)/Vp\t0.500000\t0.097468\n"
-        "The estimate of variance explained on the observed scale is transformed to that on the underlying liability scale:\n"
-        "(Proportion of cases in the sample = 0.500000; User-specified disease prevalence = 0.500000)\n"
-        "V(G1)/Vp_L\t0.628319\t0.134025\n"
-        "V(G2)/Vp_L\t0.157080\t0.085749\n"
-        "\n"
-        "Sum of V(G)_L/Vp\t0.785398\t0.153102\n"
-        + saved(prefix);
+std::string multiConsole(const std::string& prefix) {
+    return "\n"
+           "Summary result of REML analysis:\n"
+           "Source\tVariance\tSE\n"
+           "V(G1)\t0.400000\t0.118322\n"
+           "V(G2)\t0.100000\t0.061237\n"
+           "V(e)\t0.500000\t0.127475\n"
+           "Vp\t1.000000\t0.194936\n"
+           "V(G1)/Vp\t0.400000\t0.085323\n"
+           "V(G2)/Vp\t0.100000\t0.054589\n"
+           "\n"
+           "Sum of V(G)/Vp\t0.500000\t0.097468\n"
+           "The estimate of variance explained on the observed scale is transformed to that on the underlying liability scale:\n"
+           "(Proportion of cases in the sample = 0.500000; User-specified disease prevalence = 0.500000)\n"
+           "V(G1)/Vp_L\t0.628319\t0.134025\n"
+           "V(G2)/Vp_L\t0.157080\t0.085749\n"
+           "\n"
+           "Sum of V(G)_L/Vp\t0.785398\t0.153102\n" +
+           saved(prefix);
 }
 
 std::string multiFile() {
-    return
-        "Source\tVariance\tSE\n"
-        "V(G1)\t0.400000\t0.118322\n"
-        "V(G2)\t0.100000\t0.061237\n"
-        "V(e)\t0.500000\t0.127475\n"
-        "Vp\t1.000000\t0.194936\n"
-        "V(G1)/Vp\t0.400000\t0.085323\n"
-        "V(G2)/Vp\t0.100000\t0.054589\n"
-        "\n"
-        "Sum of V(G)/Vp\t0.500000\t0.097468\n"
-        "The estimate of variance explained on the observed scale is transformed to that on the underlying scale:\n"
-        "(Proportion of cases in the sample = 0.500000; User-specified disease prevalence = 0.500000)\n"
-        "V(G1)/Vp_L\t0.628319\t0.134025\n"
-        "V(G2)/Vp_L\t0.157080\t0.085749\n"
-        "\n"
-        "Sum of V(G)_L/Vp\t0.785398\t0.153102\n"
-        "logL\t-3.250\n"
-        "n\t30\n";
+    return "Source\tVariance\tSE\n"
+           "V(G1)\t0.400000\t0.118322\n"
+           "V(G2)\t0.100000\t0.061237\n"
+           "V(e)\t0.500000\t0.127475\n"
+           "Vp\t1.000000\t0.194936\n"
+           "V(G1)/Vp\t0.400000\t0.085323\n"
+           "V(G2)/Vp\t0.100000\t0.054589\n"
+           "\n"
+           "Sum of V(G)/Vp\t0.500000\t0.097468\n"
+           "The estimate of variance explained on the observed scale is transformed to that on the underlying scale:\n"
+           "(Proportion of cases in the sample = 0.500000; User-specified disease prevalence = 0.500000)\n"
+           "V(G1)/Vp_L\t0.628319\t0.134025\n"
+           "V(G2)/Vp_L\t0.157080\t0.085749\n"
+           "\n"
+           "Sum of V(G)_L/Vp\t0.785398\t0.153102\n"
+           "logL\t-3.250\n"
+           "n\t30\n";
 }
 
-std::string bivariateConsole(const std::string &prefix) {
+std::string bivariateConsole(const std::string& prefix) {
     std::string text =
         "\n"
         "Summary result of REML analysis:\n"
@@ -384,7 +388,7 @@ std::string bivariateFile(double logL, bool fixedModel) {
            << "V(G)/Vp_tr2\t0.200000\t0.260000\n"
            << "rG\t0.204124\t0.264072\n"
            << "logL\t" << std::fixed << std::setprecision(3) << logL << "\n";
-    if(fixedModel) {
+    if (fixedModel) {
         stream << "logL0\t-5.000 (when rG fixed at 0.500)\n"
                << "LRT\t1.000\n"
                << "df\t1\n"
@@ -394,9 +398,9 @@ std::string bivariateFile(double logL, bool fixedModel) {
     return stream.str();
 }
 
-template<typename Scalar>
-bool runFixture(const FixtureData<Scalar> &data, const std::string &prefix,
-                ReportRun &run, const std::string &label) {
+template <typename Scalar>
+bool runFixture(const FixtureData<Scalar>& data, const std::string& prefix,
+                ReportRun& run, const std::string& label) {
     CoutCapture capture;
     REMLReport::write(inputOf(data, prefix));
     run.console = stripAnsi(capture.str());
@@ -407,15 +411,15 @@ bool runFixture(const FixtureData<Scalar> &data, const std::string &prefix,
                  label + " did not write its .hsq file");
 }
 
-template<typename Scalar>
-bool testOrdinary(const TempDirectory &directory, bool fixedOutput, bool information,
+template <typename Scalar>
+bool testOrdinary(const TempDirectory& directory, bool fixedOutput, bool information,
                   double logL, double logL0, double likelihoodRatio,
-                  std::ios::fmtflags finalFormat, const std::string &label) {
+                  std::ios::fmtflags finalFormat, const std::string& label) {
     const std::string prefix = (directory.path / "ordinary").string();
     const FixtureData<Scalar> data = fixtureOrdinary<Scalar>(
         logL, logL0, likelihoodRatio, fixedOutput, information);
     ReportRun run;
-    if(!runFixture(data, prefix, run, label)) return false;
+    if (!runFixture(data, prefix, run, label)) return false;
     bool ok = expectEqual(run.console,
                           ordinaryConsole(prefix, fixedOutput, information),
                           label + " console");
@@ -446,98 +450,99 @@ bool testOrdinary(const TempDirectory &directory, bool fixedOutput, bool informa
                                        "df\t1\n"
                                        "Pval\t5.0000e-01\n"
                                        "n\t10\n"),
-                     label + " file") && ok;
+                     label + " file") &&
+         ok;
     ok = expectFloatField(run.floatfield, finalFormat, label) && ok;
     ok = check(run.precision == 6, label + " left the wrong precision") && ok;
     return ok;
 }
 
-bool testMulti(const TempDirectory &directory) {
+bool testMulti(const TempDirectory& directory) {
     const std::string prefix = (directory.path / "multi").string();
     const FixtureData<double> data = fixtureMultiComponent<double>();
     ReportRun run;
-    if(!runFixture(data, prefix, run, "multi")) return false;
+    if (!runFixture(data, prefix, run, "multi")) return false;
     bool ok = expectEqual(run.console, multiConsole(prefix), "multi console");
     ok = expectEqual(run.file, multiFile(), "multi file") && ok;
     ok = expectFloatField(run.floatfield, std::ios::fixed, "multi") && ok;
     return check(run.precision == 6, "multi left the wrong precision") && ok;
 }
 
-template<typename Scalar>
-bool testBivariate(const TempDirectory &directory, bool fixedModel,
-                   const std::string &label) {
+template <typename Scalar>
+bool testBivariate(const TempDirectory& directory, bool fixedModel,
+                   const std::string& label) {
     const std::string prefix = (directory.path / "bivariate").string();
     FixtureData<Scalar> data = fixtureBivariate<Scalar>();
-    if(fixedModel) {
+    if (fixedModel) {
         data.logLikelihood = -4.5;
         data.likelihoodRatio = 1.0;
         data.fixedCorrelationModel =
             REMLReport::FixedCorrelationModel{-5.0, {0.5}};
     }
     ReportRun run;
-    if(!runFixture(data, prefix, run, label)) return false;
+    if (!runFixture(data, prefix, run, label)) return false;
     bool ok = expectEqual(run.console, bivariateConsole(prefix),
                           label + " console");
     ok = expectEqual(run.file, bivariateFile(data.logLikelihood, fixedModel),
-                     label + " file") && ok;
+                     label + " file") &&
+         ok;
     ok = expectFloatField(run.floatfield, std::ios::fixed, label) && ok;
     return check(run.precision == 6, label + " left the wrong precision") && ok;
 }
 
-std::string fatalConsole(const std::string &prefix) {
-    return
-        "\n"
-        "Summary result of REML analysis:\n"
-        "Source\tVariance\tSE\n"
-        "V(G)\t0.250000\t0.200000\n"
-        "V(e)\t0.750000\t0.300000\n"
-        "Vp\t1.000000\t0.360555\n"
-        "V(G)/Vp\t0.250000\t0.167705\n"
-        "Error: cannot open the file [" + prefix + ".hsq] to write.\n"
-        "An error occurs, please check the options or data\n";
+std::string fatalConsole(const std::string& prefix) {
+    return "\n"
+           "Summary result of REML analysis:\n"
+           "Source\tVariance\tSE\n"
+           "V(G)\t0.250000\t0.200000\n"
+           "V(e)\t0.750000\t0.300000\n"
+           "Vp\t1.000000\t0.360555\n"
+           "V(G)/Vp\t0.250000\t0.167705\n"
+           "Error: cannot open the file [" +
+           prefix + ".hsq] to write.\n"
+                    "An error occurs, please check the options or data\n";
 }
 
 #ifndef _WIN32
-bool testFatalOpen(const TempDirectory &directory) {
+bool testFatalOpen(const TempDirectory& directory) {
     const std::filesystem::path missing = directory.path / "missing" / "report";
     const std::string prefix = missing.string();
-    const auto outputPath = directory.path
-        / ("fatal_" + std::to_string(processId()) + ".out");
+    const auto outputPath = directory.path / ("fatal_" + std::to_string(processId()) + ".out");
     const FixtureData<double> data =
         fixtureOrdinary<double>(-8.5, -10.5, 4.0, false, false);
 
     std::cout.flush();
     const pid_t child = fork();
-    if(child < 0) return check(false, "could not fork fatal open test");
-    if(child == 0) {
-        if(!freopen(outputPath.c_str(), "w", stdout)) _exit(2);
+    if (child < 0) return check(false, "could not fork fatal open test");
+    if (child == 0) {
+        if (!freopen(outputPath.c_str(), "w", stdout)) _exit(2);
         const REMLReport::Input<double> input = inputOf(data, prefix);
         REMLReport::write(input);
         _exit(0);
     }
 
     int status = 0;
-    if(waitpid(child, &status, 0) != child) {
+    if (waitpid(child, &status, 0) != child) {
         return check(false, "could not wait for fatal open test");
     }
     const std::string contents = readFile(outputPath);
     std::filesystem::remove(outputPath);
-    if(!check(WIFEXITED(status) && WEXITSTATUS(status) != 0,
-              "fatal open test was accepted")) {
+    if (!check(WIFEXITED(status) && WEXITSTATUS(status) != 0,
+               "fatal open test was accepted")) {
         return false;
     }
     return expectEqual(stripAnsi(contents), fatalConsole(prefix),
                        "fatal open console") &&
-        check(contents.find("has been saved") == std::string::npos,
-              "fatal open test printed the saved message");
+           check(contents.find("has been saved") == std::string::npos,
+                 "fatal open test printed the saved message");
 }
 #endif
 
-}
+} // namespace
 
 int main() {
     TempDirectory directory;
-    if(!check(directory.valid(), "could not create the temporary directory")) {
+    if (!check(directory.valid(), "could not create the temporary directory")) {
         return 1;
     }
 
@@ -545,30 +550,30 @@ int main() {
     // Double fixtures: ordinary fixed output, ordinary negative raw LRT,
     // three-component liability, bivariate quantitative/case-control and
     // bivariate fixed correlation.
-    if(!testOrdinary<double>(directory, true, true, -8.5, -10.5, 4.0,
-                             std::ios::fixed, "ordinary double")) {
+    if (!testOrdinary<double>(directory, true, true, -8.5, -10.5, 4.0,
+                              std::ios::fixed, "ordinary double")) {
         passed = false;
     }
-    if(!testOrdinary<double>(directory, false, true, -10.5, -8.5, 0.0,
-                             std::ios::scientific, "negative raw LRT double")) {
+    if (!testOrdinary<double>(directory, false, true, -10.5, -8.5, 0.0,
+                              std::ios::scientific, "negative raw LRT double")) {
         passed = false;
     }
-    if(!testMulti(directory)) passed = false;
-    if(!testBivariate<double>(directory, false, "bivariate double")) passed = false;
-    if(!testBivariate<double>(directory, true, "fixed rG double")) passed = false;
+    if (!testMulti(directory)) passed = false;
+    if (!testBivariate<double>(directory, false, "bivariate double")) passed = false;
+    if (!testBivariate<double>(directory, true, "fixed rG double")) passed = false;
 
     // Float paths. The hand-written expectations were also evaluated with
     // native float arithmetic: sqrtf(0.04f)=0.1999999955, sqrtf(0.09f)=
     // 0.3000000119, and the bivariate float rG/variance round as float, all
     // still formatting to the same six decimals as the double fixtures.
-    if(!testOrdinary<float>(directory, true, true, -8.5, -10.5, 4.0,
-                            std::ios::fixed, "ordinary float")) {
+    if (!testOrdinary<float>(directory, true, true, -8.5, -10.5, 4.0,
+                             std::ios::fixed, "ordinary float")) {
         passed = false;
     }
-    if(!testBivariate<float>(directory, false, "bivariate float")) passed = false;
+    if (!testBivariate<float>(directory, false, "bivariate float")) passed = false;
 
 #ifndef _WIN32
-    if(!testFatalOpen(directory)) passed = false;
+    if (!testFatalOpen(directory)) passed = false;
 #endif
     return passed ? 0 : 1;
 }

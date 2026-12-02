@@ -6,8 +6,8 @@
 #include <vector>
 
 namespace GRMPruning {
-    void apply(Eigen::MatrixXd &matrix, Eigen::MatrixXf &counts,
-               const std::vector<int> &keep, double threshold, bool subset);
+void apply(Eigen::MatrixXd& matrix, Eigen::MatrixXf& counts,
+           const std::vector<int>& keep, double threshold, bool subset);
 }
 
 #endif

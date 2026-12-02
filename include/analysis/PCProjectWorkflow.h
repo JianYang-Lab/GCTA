@@ -9,7 +9,7 @@
 // genotype data base slice so the marker inclusion and reference allele
 // mutations stay on the same legacy marker and sample state.
 class PCProjectWorkflow : public GenotypeData {
-public:
+  public:
     enum class Operation {
         PcLoading,
         Project,
@@ -22,11 +22,11 @@ public:
         int projectN = 0;
     };
 
-    PCProjectWorkflow(GenotypeData &&data, Options options);
+    PCProjectWorkflow(GenotypeData&& data, Options options);
 
     void run();
 
-private:
+  private:
     void runPcLoading();
     void runProject();
 

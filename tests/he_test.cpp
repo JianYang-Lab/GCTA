@@ -16,23 +16,23 @@ struct Expected {
     bool significant;
 };
 
-bool check(bool condition, const char *message){
-    if(condition) return true;
+bool check(bool condition, const char* message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-bool close(double first, double second, double tolerance = 1e-12){
+bool close(double first, double second, double tolerance = 1e-12) {
     return std::isfinite(first) && std::isfinite(second) && std::abs(first - second) <= tolerance;
 }
 
-Expected independent_regression(const std::vector<double> &z, const std::vector<double> &a){
+Expected independent_regression(const std::vector<double>& z, const std::vector<double>& a) {
     const double count = static_cast<double>(z.size());
     const double z_mean = std::accumulate(z.begin(), z.end(), 0.0) / count;
     const double a_mean = std::accumulate(a.begin(), a.end(), 0.0) / count;
     double a_square_sum = 0.0;
     double az_sum = 0.0;
-    for(size_t index = 0; index < z.size(); index++){
+    for (size_t index = 0; index < z.size(); index++) {
         const double centered_a = a[index] - a_mean;
         a_square_sum += centered_a * centered_a;
         az_sum += centered_a * (z[index] - z_mean);
@@ -40,7 +40,7 @@ Expected independent_regression(const std::vector<double> &z, const std::vector<
 
     const double slope = az_sum / a_square_sum;
     double residual_square_sum = 0.0;
-    for(size_t index = 0; index < z.size(); index++){
+    for (size_t index = 0; index < z.size(); index++) {
         const double residual = (z[index] - z_mean) - slope * (a[index] - a_mean);
         residual_square_sum += residual * residual;
     }
@@ -52,20 +52,20 @@ Expected independent_regression(const std::vector<double> &z, const std::vector<
     return {slope, pvalue, pvalue <= 0.05};
 }
 
-bool centered(const std::vector<double> &values){
+bool centered(const std::vector<double>& values) {
     return std::abs(std::accumulate(values.begin(), values.end(), 0.0)) < 1e-12;
 }
 
-bool run_case(const std::vector<double> &z, const std::vector<double> &a, double expected_slope){
+bool run_case(const std::vector<double>& z, const std::vector<double>& a, double expected_slope) {
     const Expected expected = independent_regression(z, a);
-    if(!check(close(expected.slope, expected_slope), "test fixture slope differs")) return false;
+    if (!check(close(expected.slope, expected_slope), "test fixture slope differs")) return false;
 
     std::vector<double> z_with_p = z;
     std::vector<double> a_with_p = a;
     bool significant = !expected.significant;
     double pvalue = -1.0;
     const double slope = HE::regress(z_with_p, a_with_p, significant, pvalue);
-    if(!check(close(slope, expected.slope), "HE slope differs from independent least squares") ||
+    if (!check(close(slope, expected.slope), "HE slope differs from independent least squares") ||
         !check(close(pvalue, expected.pvalue), "HE p-value differs from independent chi-square calculation") ||
         !check(significant == expected.significant, "HE significance threshold differs") ||
         !check(centered(z_with_p) && centered(a_with_p), "HE did not center its inputs in place")) return false;
@@ -75,25 +75,29 @@ bool run_case(const std::vector<double> &z, const std::vector<double> &a, double
     bool significant_without_p = !expected.significant;
     const double slope_without_p = HE::regress(z_without_p, a_without_p, significant_without_p);
     return check(close(slope_without_p, slope), "HE overloads return different slopes") &&
-        check(significant_without_p == significant, "HE overloads return different significance");
+           check(significant_without_p == significant, "HE overloads return different significance");
 }
 
 using Relationships = std::map<std::pair<int, int>, double>;
 
-Relationships relationships(){
+Relationships relationships() {
     return {
-        {{0, 1}, 0.5}, {{0, 2}, 0.1}, {{0, 3}, 0.2},
-        {{1, 2}, 0.3}, {{1, 3}, 0.4}, {{2, 3}, 0.6},
+        {{0, 1}, 0.5},
+        {{0, 2}, 0.1},
+        {{0, 3}, 0.2},
+        {{1, 2}, 0.3},
+        {{1, 3}, 0.4},
+        {{2, 3}, 0.6},
     };
 }
 
-Expected independent_sparse_regression(const Eigen::VectorXd &pheno, const Relationships &relationships){
+Expected independent_sparse_regression(const Eigen::VectorXd& pheno, const Relationships& relationships) {
     const int n = static_cast<int>(pheno.size());
     double ssy = 0.0;
     double xty0 = 0.0;
     double xty1 = 0.0;
-    for(int row = 1; row < n; row++){
-        for(int column = 0; column < row; column++){
+    for (int row = 1; row < n; row++) {
+        for (int column = 0; column < row; column++) {
             const double product = pheno[row] * pheno[column];
             ssy += product * product;
             xty0 += product;
@@ -104,7 +108,7 @@ Expected independent_sparse_regression(const Eigen::VectorXd &pheno, const Relat
     const double xx00 = static_cast<double>(n * n);
     double xx01 = 0.0;
     double xx11 = 0.0;
-    for(const auto &entry : relationships){
+    for (const auto& entry : relationships) {
         xx01 += entry.second;
         xx11 += entry.second * entry.second;
     }
@@ -122,79 +126,79 @@ Expected independent_sparse_regression(const Eigen::VectorXd &pheno, const Relat
     return {slope, pvalue, pvalue <= 0.05};
 }
 
-SpMat sparse_relationships(bool symmetric){
+SpMat sparse_relationships(bool symmetric) {
     const Relationships entries = relationships();
     SpMat fam(4, 4);
-    for(int index = 0; index < 4; index++) fam.insert(index, index) = 1.0;
-    for(const auto &entry : entries){
+    for (int index = 0; index < 4; index++) fam.insert(index, index) = 1.0;
+    for (const auto& entry : entries) {
         const int row = entry.first.first;
         const int column = entry.first.second;
         fam.insert(row, column) = entry.second;
-        if(symmetric) fam.insert(column, row) = entry.second;
+        if (symmetric) fam.insert(column, row) = entry.second;
     }
     fam.makeCompressed();
     return fam;
 }
 
-bool run_sparse_case(const Eigen::VectorXd &pheno, double expected_slope){
+bool run_sparse_case(const Eigen::VectorXd& pheno, double expected_slope) {
     const Expected expected = independent_sparse_regression(pheno, relationships());
-    if(!check(close(expected.slope, expected_slope, 1e-10), "sparse test fixture slope differs")) return false;
+    if (!check(close(expected.slope, expected_slope, 1e-10), "sparse test fixture slope differs")) return false;
 
-    for(bool symmetric : {false, true}){
+    for (bool symmetric : {false, true}) {
         SpMat fam = sparse_relationships(symmetric);
         bool significant = !expected.significant;
         double pvalue = -1.0;
         const double slope = HE::regress(fam, pheno, significant, pvalue);
-        if(!check(close(slope, expected.slope, 1e-10), "sparse HE slope differs from independent normal equations") ||
+        if (!check(close(slope, expected.slope, 1e-10), "sparse HE slope differs from independent normal equations") ||
             !check(close(pvalue, expected.pvalue, 1e-10), "sparse HE p-value differs from independent chi-square calculation") ||
             !check(significant == expected.significant, "sparse HE significance threshold differs")) return false;
 
         bool significant_without_p = !expected.significant;
         const double slope_without_p = HE::regress(fam, pheno, significant_without_p);
-        if(!check(close(slope_without_p, slope, 1e-10), "sparse HE overloads return different slopes") ||
+        if (!check(close(slope_without_p, slope, 1e-10), "sparse HE overloads return different slopes") ||
             !check(significant_without_p == significant, "sparse HE overloads return different significance")) return false;
     }
     return true;
 }
 
-bool check_invalid_sparse(const SpMat &fam){
+bool check_invalid_sparse(const SpMat& fam) {
     const Eigen::VectorXd pheno = (Eigen::VectorXd(4) << 1.0, 2.0, 3.0, 4.0).finished();
     bool significant = true;
     double pvalue = 0.375;
     const double slope = HE::regress(fam, pheno, significant, pvalue);
     return check(std::isnan(slope), "invalid sparse HE did not return NaN") &&
-        check(!significant, "invalid sparse HE was marked significant") &&
-        check(pvalue == 0.375, "invalid sparse HE modified the p-value");
+           check(!significant, "invalid sparse HE was marked significant") &&
+           check(pvalue == 0.375, "invalid sparse HE modified the p-value");
 }
 
-}
+} // namespace
 
-int main(){
-    if(!run_case({0.0, 1.0, 3.0}, {0.0, 1.0, 2.0}, 1.5)){
+int main() {
+    if (!run_case({0.0, 1.0, 3.0}, {0.0, 1.0, 2.0}, 1.5)) {
         std::cerr << "significant HE regression failed" << std::endl;
         return 1;
     }
-    if(!run_case({0.0, 0.0, 1.0}, {0.0, 1.0, 2.0}, 0.5)){
+    if (!run_case({0.0, 0.0, 1.0}, {0.0, 1.0, 2.0}, 0.5)) {
         std::cerr << "nonsignificant HE regression failed" << std::endl;
         return 1;
     }
 
     const Eigen::VectorXd significant_pheno = (Eigen::VectorXd(4) << 1.0, 2.0, 3.0, 4.0).finished();
-    if(!run_sparse_case(significant_pheno, 15.300492610837436)){
+    if (!run_sparse_case(significant_pheno, 15.300492610837436)) {
         std::cerr << "significant sparse HE regression failed" << std::endl;
         return 1;
     }
     const Eigen::VectorXd nonsignificant_pheno = (Eigen::VectorXd(4) << 0.2, 1.0, -0.5, 1.5).finished();
-    if(!run_sparse_case(nonsignificant_pheno, 0.10197044334975394)){
+    if (!run_sparse_case(nonsignificant_pheno, 0.10197044334975394)) {
         std::cerr << "nonsignificant sparse HE regression failed" << std::endl;
         return 1;
     }
 
     const SpMat empty(4, 4);
-    if(!check_invalid_sparse(empty)) return 1;
+    if (!check_invalid_sparse(empty)) return 1;
     SpMat diagonal(4, 4);
-    for(int index = 0; index < 4; index++) diagonal.insert(index, index) = 1.0;
+    for (int index = 0; index < 4; index++) diagonal.insert(index, index) = 1.0;
     diagonal.makeCompressed();
-    if(!check_invalid_sparse(diagonal)) return 1;
+    if (!check_invalid_sparse(diagonal)) return 1;
     return 0;
 }

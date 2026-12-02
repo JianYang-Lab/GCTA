@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <set>
 
-std::vector<std::string> SnpSet::readNameList(std::istream &input) {
+std::vector<std::string> SnpSet::readNameList(std::istream& input) {
     std::string str_buf;
     std::vector<std::string> names;
     while (input >> str_buf) {
@@ -14,7 +14,7 @@ std::vector<std::string> SnpSet::readNameList(std::istream &input) {
 }
 
 SnpSet::ParseResult SnpSet::parse(
-    std::istream &input, const std::map<std::string, int> &genotypeNameMap) {
+    std::istream& input, const std::map<std::string, int>& genotypeNameMap) {
     std::string str_buf;
     std::vector<std::string> vs_buf, snpset_buf;
     std::set<std::string> snpUniqSet_buf;

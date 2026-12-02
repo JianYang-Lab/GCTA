@@ -14,31 +14,30 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 #include "infra/mem.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
-int parseLine(char* line){
+int parseLine(char* line) {
     // This assumes that a digit will be found and the line ends in " Kb".
     int i = strlen(line);
     const char* p = line;
-    while (*p <'0' || *p > '9') p++;
-    line[i-3] = '\0';
+    while (*p < '0' || *p > '9') p++;
+    line[i - 3] = '\0';
     i = atoi(p);
     return i;
 }
 
 // limit to 2TB
-int getVMemKB(){ //Note: this value is in KB!
+int getVMemKB() { // Note: this value is in KB!
     FILE* file = fopen("/proc/self/status", "r");
     int result = -1;
     char line[128];
 
-    while (fgets(line, 128, file) != NULL){
-        if (strncmp(line, "VmSize:", 7) == 0){
+    while (fgets(line, 128, file) != NULL) {
+        if (strncmp(line, "VmSize:", 7) == 0) {
             result = parseLine(line);
             break;
         }
@@ -47,13 +46,13 @@ int getVMemKB(){ //Note: this value is in KB!
     return result;
 }
 
-int getMemKB(){
+int getMemKB() {
     FILE* file = fopen("/proc/self/status", "r");
     int result = -1;
     char line[128];
 
-    while (fgets(line, 128, file) != NULL){
-        if (strncmp(line, "VmRSS:", 6) == 0){
+    while (fgets(line, 128, file) != NULL) {
+        if (strncmp(line, "VmRSS:", 6) == 0) {
             result = parseLine(line);
             break;
         }
@@ -62,13 +61,13 @@ int getMemKB(){
     return result;
 }
 
-int getMemPeakKB(){
+int getMemPeakKB() {
     FILE* file = fopen("/proc/self/status", "r");
     int result = -1;
     char line[128];
 
-    while (fgets(line, 128, file) != NULL){
-        if (strncmp(line, "VmHWM:", 6) == 0){
+    while (fgets(line, 128, file) != NULL) {
+        if (strncmp(line, "VmHWM:", 6) == 0) {
             result = parseLine(line);
             break;
         }
@@ -77,13 +76,13 @@ int getMemPeakKB(){
     return result;
 }
 
-int getVMPeakKB(){
+int getVMPeakKB() {
     FILE* file = fopen("/proc/self/status", "r");
     int result = -1;
     char line[128];
 
-    while (fgets(line, 128, file) != NULL){
-        if (strncmp(line, "VmPeak:", 6) == 0){
+    while (fgets(line, 128, file) != NULL) {
+        if (strncmp(line, "VmPeak:", 6) == 0) {
             result = parseLine(line);
             break;
         }
@@ -91,9 +90,3 @@ int getVMPeakKB(){
     fclose(file);
     return result;
 }
-
-
-
-
-
-

@@ -7,7 +7,7 @@
 // genetic values. It shares the genotype data base slice so hard calls and
 // dosages use the same marker and sample state as the legacy path.
 class SNPBLUPWorkflow : public GenotypeData {
-public:
+  public:
     enum class Operation {
         HardCalls,
         Dosage,
@@ -17,11 +17,11 @@ public:
         Operation operation = Operation::HardCalls;
     };
 
-    SNPBLUPWorkflow(GenotypeData &&data, Options options);
+    SNPBLUPWorkflow(GenotypeData&& data, Options options);
 
     void run();
 
-private:
+  private:
     Options _options;
 };
 

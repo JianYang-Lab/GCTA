@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-LDSearch::Result LDSearch::estimate(const Input &input) {
+LDSearch::Result LDSearch::estimate(const Input& input) {
     const int targetCount = input.targets.size();
     Result result;
     result.snp.resize(targetCount);
@@ -27,11 +27,11 @@ LDSearch::Result LDSearch::estimate(const Input &input) {
     result.rightSnp.resize(targetCount);
 
     std::map<int, int> targetMap;
-    for(int i = 0; i < targetCount; i++) targetMap.insert({input.include[input.targets[i]], i});
+    for (int i = 0; i < targetCount; i++) targetMap.insert({input.include[input.targets[i]], i});
     LOGGER << "Parameters used to search for SNPs in LD with the given SNPs: window size="
            << static_cast<int>(input.windowSize * 0.001) << "Kb, significant level=" << input.alpha << std::endl;
 
-    for(int i = 0; i < targetCount; i++) {
+    for (int i = 0; i < targetCount; i++) {
         std::vector<int> indices;
         std::vector<double> rSquaredValues;
         std::vector<double> rValues;
@@ -41,23 +41,23 @@ LDSearch::Result LDSearch::estimate(const Input &input) {
         int right = input.targets[i];
         std::vector<double> y;
         input.readGenotype(left, y);
-        if(input.includeSelf) {
+        if (input.includeSelf) {
             indices.push_back(left);
             rSquaredValues.push_back(1.0);
             rValues.push_back(1.0);
         }
 
-        while(true) {
-            if(right == static_cast<int>(input.include.size()) - 1) break;
-            if(input.chromosomes[input.include[right]] != input.chromosomes[input.include[right + 1]]) break;
-            if(input.positions[input.include[right + 1]] - input.positions[input.include[input.targets[i]]] > input.windowSize) break;
+        while (true) {
+            if (right == static_cast<int>(input.include.size()) - 1) break;
+            if (input.chromosomes[input.include[right]] != input.chromosomes[input.include[right + 1]]) break;
+            if (input.positions[input.include[right + 1]] - input.positions[input.include[input.targets[i]]] > input.windowSize) break;
             right++;
-            if(targetMap.find(input.include[right]) != targetMap.end()) continue;
+            if (targetMap.find(input.include[right]) != targetMap.end()) continue;
             std::vector<double> x;
             input.readGenotype(right, x);
             std::vector<double> fit;
             LinearRegression::fit(y, x, fit, false);
-            if(fit[2] < input.alpha) {
+            if (fit[2] < input.alpha) {
                 maxRight = right;
                 indices.push_back(right);
                 rSquaredValues.push_back(fit[3]);
@@ -65,17 +65,17 @@ LDSearch::Result LDSearch::estimate(const Input &input) {
             }
         }
 
-        while(true) {
-            if(left == 0) break;
-            if(input.chromosomes[input.include[left]] != input.chromosomes[input.include[left - 1]]) break;
-            if(input.positions[input.include[input.targets[i]]] - input.positions[input.include[left - 1]] > input.windowSize) break;
+        while (true) {
+            if (left == 0) break;
+            if (input.chromosomes[input.include[left]] != input.chromosomes[input.include[left - 1]]) break;
+            if (input.positions[input.include[input.targets[i]]] - input.positions[input.include[left - 1]] > input.windowSize) break;
             left--;
-            if(targetMap.find(input.include[left]) != targetMap.end()) continue;
+            if (targetMap.find(input.include[left]) != targetMap.end()) continue;
             std::vector<double> x;
             input.readGenotype(left, x);
             std::vector<double> fit;
             LinearRegression::fit(y, x, fit, false);
-            if(fit[2] < input.alpha) {
+            if (fit[2] < input.alpha) {
                 maxLeft = left;
                 indices.insert(indices.begin(), left);
                 rSquaredValues.insert(rSquaredValues.begin(), fit[3]);
@@ -83,7 +83,7 @@ LDSearch::Result LDSearch::estimate(const Input &input) {
             }
         }
 
-        if(indices.empty()) {
+        if (indices.empty()) {
             result.K[i] = 0;
             result.dL[i] = 0;
             result.dR[i] = 0;
@@ -101,7 +101,7 @@ LDSearch::Result LDSearch::estimate(const Input &input) {
             result.dR[i] = input.positions[input.include[maxRight]] - input.positions[input.include[input.targets[i]]];
             result.leftSnp[i] = input.snpNames[input.include[maxLeft]];
             result.rightSnp[i] = input.snpNames[input.include[maxRight]];
-            for(int j = 0; j < result.K[i]; j++) {
+            for (int j = 0; j < result.K[i]; j++) {
                 result.r[i].push_back(rValues[j]);
                 result.snp[i].push_back(input.snpNames[input.include[indices[j]]]);
             }
@@ -116,16 +116,16 @@ LDSearch::Result LDSearch::estimate(const Input &input) {
     return result;
 }
 
-void LDSearch::writeBlocks(const Input &input, const std::vector<double> &mu,
-                           const std::string &outputPrefix) {
+void LDSearch::writeBlocks(const Input& input, const std::vector<double>& mu,
+                           const std::string& outputPrefix) {
     const Result result = estimate(input);
     const int targetCount = input.targets.size();
 
     std::string filename = outputPrefix + ".rsq.ld";
     std::ofstream summary(filename);
-    if(!summary) LOGGER.e(0, "cannot open the file [" + filename + "] to save result!");
+    if (!summary) LOGGER.e(0, "cannot open the file [" + filename + "] to save result!");
     summary << "target_SNP\tfreq\tL_region\tR_region\tL_snp\tR_snp\tnSNPs\tmean_rsq\tmedian_rsq\tmax_rsq\tmax_rsq_snp" << std::endl;
-    for(int i = 0; i < targetCount; i++) {
+    for (int i = 0; i < targetCount; i++) {
         summary << input.snpNames[input.include[input.targets[i]]] << "\t"
                 << 0.5 * mu[input.include[input.targets[i]]] << "\t"
                 << result.dL[i] << "\t" << result.dR[i] << "\t"
@@ -137,20 +137,21 @@ void LDSearch::writeBlocks(const Input &input, const std::vector<double> &mu,
 
     filename = outputPrefix + ".r.ld";
     std::ofstream correlations(filename);
-    if(!correlations) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
-    for(int i = 0; i < targetCount; i++) {
-        for(double value : result.r[i]) correlations << value << " ";
+    if (!correlations) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
+    for (int i = 0; i < targetCount; i++) {
+        for (double value : result.r[i]) correlations << value << " ";
         correlations << std::endl;
     }
     correlations.close();
 
     filename = outputPrefix + ".snp.ld";
     std::ofstream snps(filename);
-    if(!snps) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
-    for(int i = 0; i < targetCount; i++) {
-        for(const auto &name : result.snp[i]) snps << name << " ";
+    if (!snps) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
+    for (int i = 0; i < targetCount; i++) {
+        for (const auto& name : result.snp[i]) snps << name << " ";
         snps << std::endl;
     }
     snps.close();
-    LOGGER << "Results have been saved in [" + outputPrefix + ".rsq.ld]" + ", [" + outputPrefix + ".r.ld]" + " and [" + outputPrefix + ".snp.ld].\n" << std::endl;
+    LOGGER << "Results have been saved in [" + outputPrefix + ".rsq.ld]" + ", [" + outputPrefix + ".r.ld]" + " and [" + outputPrefix + ".snp.ld].\n"
+           << std::endl;
 }

@@ -20,17 +20,17 @@
 
 using Eigen::VectorXd;
 
-namespace StatLib{
-    double pchisqd1(double x);
-    double pchisqd2(double x);
-    double pchisq(double x, int df);
-    double pchisq(double x, double df);
-    double qchisqd1(double x);
+namespace StatLib {
+double pchisqd1(double x);
+double pchisqd2(double x);
+double pchisq(double x, int df);
+double pchisq(double x, double df);
+double qchisqd1(double x);
 
-    double pnorm(double x, bool bLowerTail=false);
+double pnorm(double x, bool bLowerTail = false);
 
-    bool rankContrast(int n, double *Z);
+bool rankContrast(int n, double* Z);
 
-    VectorXd weightBetaMAF(const VectorXd& MAF, double weight_alpha, double weight_beta);
-}
-#endif //STAT_LIB_H
+VectorXd weightBetaMAF(const VectorXd& MAF, double weight_alpha, double weight_beta);
+} // namespace StatLib
+#endif // STAT_LIB_H

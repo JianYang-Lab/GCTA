@@ -14,57 +14,54 @@
 
 namespace {
 
-bool check(bool condition, const char *message) {
-    if(condition) return true;
+bool check(bool condition, const char* message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-bool equals(const std::vector<int> &actual, const std::vector<int> &expected,
-    const char *message)
-{
-    if(actual.size() != expected.size()) {
+bool equals(const std::vector<int>& actual, const std::vector<int>& expected,
+            const char* message) {
+    if (actual.size() != expected.size()) {
         std::cerr << message << ": size " << actual.size() << " != " << expected.size() << std::endl;
         return false;
     }
-    for(std::size_t i = 0; i < actual.size(); i++) {
-        if(actual[i] == expected[i]) continue;
+    for (std::size_t i = 0; i < actual.size(); i++) {
+        if (actual[i] == expected[i]) continue;
         std::cerr << message << ": element " << i << " " << actual[i] << " != " << expected[i] << std::endl;
         return false;
     }
     return true;
 }
 
-bool equals(const std::vector<double> &actual, const std::vector<double> &expected,
-    const char *message)
-{
-    if(actual.size() != expected.size()) {
+bool equals(const std::vector<double>& actual, const std::vector<double>& expected,
+            const char* message) {
+    if (actual.size() != expected.size()) {
         std::cerr << message << ": size " << actual.size() << " != " << expected.size() << std::endl;
         return false;
     }
-    for(std::size_t i = 0; i < actual.size(); i++) {
-        if(actual[i] == expected[i]) continue;
+    for (std::size_t i = 0; i < actual.size(); i++) {
+        if (actual[i] == expected[i]) continue;
         std::cerr << message << ": element " << i << " " << actual[i] << " != " << expected[i] << std::endl;
         return false;
     }
     return true;
 }
 
-std::vector<float> floatMarkerCounts(const std::vector<unsigned long> &counts) {
+std::vector<float> floatMarkerCounts(const std::vector<unsigned long>& counts) {
     std::vector<float> result(counts.size());
-    for(std::size_t i = 0; i < counts.size(); i++) result[i] = static_cast<float>(counts[i]);
+    for (std::size_t i = 0; i < counts.size(); i++) result[i] = static_cast<float>(counts[i]);
     return result;
 }
 
-bool equals(const std::vector<std::string> &actual, const std::vector<std::string> &expected,
-    const char *message)
-{
-    if(actual.size() != expected.size()) {
+bool equals(const std::vector<std::string>& actual, const std::vector<std::string>& expected,
+            const char* message) {
+    if (actual.size() != expected.size()) {
         std::cerr << message << ": size " << actual.size() << " != " << expected.size() << std::endl;
         return false;
     }
-    for(std::size_t i = 0; i < actual.size(); i++) {
-        if(actual[i] == expected[i]) continue;
+    for (std::size_t i = 0; i < actual.size(); i++) {
+        if (actual[i] == expected[i]) continue;
         std::cerr << message << ": element " << i << " " << actual[i] << " != " << expected[i] << std::endl;
         return false;
     }
@@ -72,23 +69,22 @@ bool equals(const std::vector<std::string> &actual, const std::vector<std::strin
 }
 
 // Weighted leave-one-chromosome-out matrix written out without makeLocoGrm.
-MLMA::Matrix<double> expectedLoco(const std::vector<MLMA::Matrix<double>> &grms,
-    const std::vector<float> &markerCounts, std::size_t target, const std::vector<int> &kp,
-    unsigned long n)
-{
+MLMA::Matrix<double> expectedLoco(const std::vector<MLMA::Matrix<double>>& grms,
+                                  const std::vector<float>& markerCounts, std::size_t target, const std::vector<int>& kp,
+                                  unsigned long n) {
     MLMA::Matrix<double> result = MLMA::Matrix<double>::Zero(n, n);
     double count = 0.0;
-    for(std::size_t c = 0; c < grms.size(); c++) {
-        if(c == target) continue;
+    for (std::size_t c = 0; c < grms.size(); c++) {
+        if (c == target) continue;
         count += markerCounts[c];
-        for(unsigned long i = 0; i < n; i++) {
-            for(unsigned long j = 0; j < n; j++) {
+        for (unsigned long i = 0; i < n; i++) {
+            for (unsigned long j = 0; j < n; j++) {
                 result(i, j) += grms[c](kp[i], kp[j]) * markerCounts[c];
             }
         }
     }
-    for(unsigned long i = 0; i < n; i++) {
-        for(unsigned long j = 0; j < n; j++) result(i, j) /= count;
+    for (unsigned long i = 0; i < n; i++) {
+        for (unsigned long j = 0; j < n; j++) result(i, j) /= count;
     }
     return result;
 }
@@ -105,48 +101,48 @@ bool testTwoPhaseDriver() {
         const std::size_t c = static_cast<std::size_t>(
             std::find(chromosomes.begin(), chromosomes.end(), chr) - chromosomes.begin());
         std::unique_ptr<float[]> grm(new float[n * n]);
-        for(unsigned long i = 0; i < n; i++) {
-            for(unsigned long j = 0; j < n; j++) {
+        for (unsigned long i = 0; i < n; i++) {
+            for (unsigned long j = 0; j < n; j++) {
                 const unsigned long lower = i < j ? i : j;
                 const unsigned long upper = i < j ? j : i;
                 grm[i * n + j] = static_cast<float>(100 * (c + 1) + lower * n + upper);
             }
         }
         std::unique_ptr<float[]> genotypes(new float[n * markers[c].size()]);
-        for(unsigned long i = 0; i < n * markers[c].size(); i++) {
+        for (unsigned long i = 0; i < n * markers[c].size(); i++) {
             genotypes[i] = static_cast<float>(1000 * (c + 1) + i);
         }
         return MLMALOCO::Built{markers[c],
-            static_cast<unsigned long>(markers[c].size()), std::move(grm), std::move(genotypes)};
+                               static_cast<unsigned long>(markers[c].size()), std::move(grm), std::move(genotypes)};
     });
     calls.push_back("prepare");
 
-    if(!check(state.size() == chromosomes.size(), "build returned the wrong chromosome count")) {
+    if (!check(state.size() == chromosomes.size(), "build returned the wrong chromosome count")) {
         return false;
     }
-    for(std::size_t c = 0; c < state.size(); c++) {
-        if(!check(state[c].id == chromosomes[c], "build changed the chromosome order")) return false;
-        if(!equals(state[c].built.markers, markers[c], "build marker snapshot differs")) return false;
-        if(!check(state[c].built.markerCount == markers[c].size(),
-                "build marker count differs")) return false;
-        if(!check(state[c].built.grm != nullptr && state[c].built.genotypes != nullptr,
-                "build did not adopt both buffers")) return false;
+    for (std::size_t c = 0; c < state.size(); c++) {
+        if (!check(state[c].id == chromosomes[c], "build changed the chromosome order")) return false;
+        if (!equals(state[c].built.markers, markers[c], "build marker snapshot differs")) return false;
+        if (!check(state[c].built.markerCount == markers[c].size(),
+                   "build marker count differs")) return false;
+        if (!check(state[c].built.grm != nullptr && state[c].built.genotypes != nullptr,
+                   "build did not adopt both buffers")) return false;
     }
 
-    std::set<const void *> pointers;
+    std::set<const void*> pointers;
     std::vector<MLMA::Matrix<double>> grms(state.size());
-    std::vector<const float *> savedGenotypes(state.size());
+    std::vector<const float*> savedGenotypes(state.size());
     std::vector<unsigned long> markerCounts(state.size());
-    for(std::size_t c = 0; c < state.size(); c++) {
-        if(!check(pointers.insert(state[c].built.grm.get()).second,
-                "build reused a GRM buffer")) return false;
-        if(!check(pointers.insert(state[c].built.genotypes.get()).second,
-                "build reused a genotype buffer")) return false;
+    for (std::size_t c = 0; c < state.size(); c++) {
+        if (!check(pointers.insert(state[c].built.grm.get()).second,
+                   "build reused a GRM buffer")) return false;
+        if (!check(pointers.insert(state[c].built.genotypes.get()).second,
+                   "build reused a genotype buffer")) return false;
         savedGenotypes[c] = state[c].built.genotypes.get();
         markerCounts[c] = state[c].built.markerCount;
         grms[c].resize(n, n);
-        for(unsigned long i = 0; i < n; i++) {
-            for(unsigned long j = 0; j < n; j++) {
+        for (unsigned long i = 0; i < n; i++) {
+            for (unsigned long j = 0; j < n; j++) {
                 grms[c](i, j) = state[c].built.grm[i * n + j];
             }
         }
@@ -155,90 +151,85 @@ bool testTwoPhaseDriver() {
     std::vector<std::string> evaluateCalls;
     std::vector<std::vector<double>> seenProportions, seenVariances;
     std::vector<MLMA::Matrix<double>> locoMatrices;
-    std::vector<float *> seenGenotypes;
+    std::vector<float*> seenGenotypes;
     std::size_t call = 0;
     std::vector<double> priorProportions{0.6, 0.4};
     std::vector<double> priorVariances{1.5, 0.9};
 
     std::vector<MLMALOCO::Evaluation<double>> evaluations =
         MLMALOCO::evaluate<double>(std::move(state), kp, n, priorProportions, priorVariances,
-            [&](int chr, MLMA::Matrix<double> locoGrm, float *genotypes, unsigned long sampleCount,
-                std::vector<double> &proportions, std::vector<double> &variances) {
-                evaluateCalls.push_back("evaluate:" + std::to_string(chr));
-                seenProportions.push_back(proportions);
-                seenVariances.push_back(variances);
-                locoMatrices.push_back(locoGrm);
-                seenGenotypes.push_back(genotypes);
-                if(!check(sampleCount == n, "evaluate passed the wrong sample count")) {
-                    return MLMA::Result<double>{};
-                }
+                                   [&](int chr, MLMA::Matrix<double> locoGrm, float* genotypes, unsigned long sampleCount,
+                                       std::vector<double>& proportions, std::vector<double>& variances) {
+                                       evaluateCalls.push_back("evaluate:" + std::to_string(chr));
+                                       seenProportions.push_back(proportions);
+                                       seenVariances.push_back(variances);
+                                       locoMatrices.push_back(locoGrm);
+                                       seenGenotypes.push_back(genotypes);
+                                       if (!check(sampleCount == n, "evaluate passed the wrong sample count")) {
+                                           return MLMA::Result<double>{};
+                                       }
 
-                if(call == 0) {
-                    proportions.clear();
-                    variances = {3.0, 4.0};
-                } else if(call == 1) {
-                    proportions.clear();
-                    variances = {5.0, 6.0};
-                }
-                call++;
+                                       if (call == 0) {
+                                           proportions.clear();
+                                           variances = {3.0, 4.0};
+                                       } else if (call == 1) {
+                                           proportions.clear();
+                                           variances = {5.0, 6.0};
+                                       }
+                                       call++;
 
-                const unsigned long count = markerCounts[call - 1];
-                MLMA::Result<double> result;
-                result.beta.resize(count);
-                result.se.resize(count);
-                result.pval.resize(count);
-                for(unsigned long i = 0; i < count; i++) {
-                    result.beta[i] = chr * 1000.0 + i;
-                    result.se[i] = chr * 10.0 + i;
-                    result.pval[i] = chr * 0.25 + i;
-                }
-                return result;
-            });
+                                       const unsigned long count = markerCounts[call - 1];
+                                       MLMA::Result<double> result;
+                                       result.beta.resize(count);
+                                       result.se.resize(count);
+                                       result.pval.resize(count);
+                                       for (unsigned long i = 0; i < count; i++) {
+                                           result.beta[i] = chr * 1000.0 + i;
+                                           result.se[i] = chr * 10.0 + i;
+                                           result.pval[i] = chr * 0.25 + i;
+                                       }
+                                       return result;
+                                   });
 
     calls.insert(calls.end(), evaluateCalls.begin(), evaluateCalls.end());
     const std::vector<std::string> expectedCalls{
         "build:3", "build:1", "build:2", "prepare", "evaluate:3", "evaluate:1", "evaluate:2"};
-    if(!equals(calls, expectedCalls, "driver call order differs")) return false;
+    if (!equals(calls, expectedCalls, "driver call order differs")) return false;
 
-    if(!check(evaluations.size() == chromosomes.size(),
-            "evaluate returned the wrong chromosome count")) return false;
+    if (!check(evaluations.size() == chromosomes.size(),
+               "evaluate returned the wrong chromosome count")) return false;
     const std::vector<std::vector<double>> expectedProportions{{0.6, 0.4}, {}, {}};
     const std::vector<std::vector<double>> expectedVariances{{1.5, 0.9}, {3.0, 4.0}, {5.0, 6.0}};
-    for(std::size_t c = 0; c < evaluations.size(); c++) {
-        if(!equals(seenProportions[c], expectedProportions[c],
-                "evaluate proportions were not carried forward")) return false;
-        if(!equals(seenVariances[c], expectedVariances[c],
-                "evaluate variances were not carried forward")) return false;
-        if(!check(seenGenotypes[c] == savedGenotypes[c],
-                "evaluate changed the genotype pointer")) return false;
-        if(!equals(evaluations[c].markers, markers[c], "evaluation marker snapshot differs"))
+    for (std::size_t c = 0; c < evaluations.size(); c++) {
+        if (!equals(seenProportions[c], expectedProportions[c],
+                    "evaluate proportions were not carried forward")) return false;
+        if (!equals(seenVariances[c], expectedVariances[c],
+                    "evaluate variances were not carried forward")) return false;
+        if (!check(seenGenotypes[c] == savedGenotypes[c],
+                   "evaluate changed the genotype pointer")) return false;
+        if (!equals(evaluations[c].markers, markers[c], "evaluation marker snapshot differs"))
             return false;
 
         const MLMA::Matrix<double> expected =
             expectedLoco(grms, floatMarkerCounts(markerCounts), c, kp, n);
-        if(!check(locoMatrices[c].rows() == static_cast<int>(n)
-                && locoMatrices[c].cols() == static_cast<int>(n),
-                "evaluate assembled the wrong GRM size")) return false;
-        for(unsigned long i = 0; i < n; i++) {
-            for(unsigned long j = 0; j < n; j++) {
-                if(std::fabs(locoMatrices[c](i, j) - expected(i, j)) <= 1e-12) continue;
+        if (!check(locoMatrices[c].rows() == static_cast<int>(n) && locoMatrices[c].cols() == static_cast<int>(n),
+                   "evaluate assembled the wrong GRM size")) return false;
+        for (unsigned long i = 0; i < n; i++) {
+            for (unsigned long j = 0; j < n; j++) {
+                if (std::fabs(locoMatrices[c](i, j) - expected(i, j)) <= 1e-12) continue;
                 std::cerr << "LOCO GRM differs at chromosome " << c << " (" << i << ", " << j
                           << "): " << locoMatrices[c](i, j) << " != " << expected(i, j) << std::endl;
                 return false;
             }
         }
 
-        const MLMA::Result<double> &association = evaluations[c].association;
-        if(!check(association.beta.size() == static_cast<int>(markers[c].size())
-                && association.se.size() == static_cast<int>(markers[c].size())
-                && association.pval.size() == static_cast<int>(markers[c].size()),
-                "evaluate returned the wrong association size")) return false;
-        for(std::size_t i = 0; i < markers[c].size(); i++) {
+        const MLMA::Result<double>& association = evaluations[c].association;
+        if (!check(association.beta.size() == static_cast<int>(markers[c].size()) && association.se.size() == static_cast<int>(markers[c].size()) && association.pval.size() == static_cast<int>(markers[c].size()),
+                   "evaluate returned the wrong association size")) return false;
+        for (std::size_t i = 0; i < markers[c].size(); i++) {
             const double chr = chromosomes[c];
-            if(!check(association.beta[i] == chr * 1000.0 + i
-                    && association.se[i] == chr * 10.0 + i
-                    && association.pval[i] == chr * 0.25 + i,
-                    "evaluate lost a distinct association")) return false;
+            if (!check(association.beta[i] == chr * 1000.0 + i && association.se[i] == chr * 10.0 + i && association.pval[i] == chr * 0.25 + i,
+                       "evaluate lost a distinct association")) return false;
         }
     }
     return true;
@@ -250,22 +241,22 @@ bool testEmptyDriver() {
         buildCalled = true;
         return MLMALOCO::Built{};
     });
-    if(!check(state.empty() && !buildCalled, "empty build did not stay empty")) return false;
+    if (!check(state.empty() && !buildCalled, "empty build did not stay empty")) return false;
 
     bool evaluateCalled = false;
     std::vector<double> proportions{0.5};
     std::vector<double> variances{1.0};
     std::vector<MLMALOCO::Evaluation<double>> evaluations = MLMALOCO::evaluate<double>(
         std::move(state), {}, 3, proportions, variances,
-        [&](int, MLMA::Matrix<double>, float *, unsigned long, std::vector<double> &,
-            std::vector<double> &) {
+        [&](int, MLMA::Matrix<double>, float*, unsigned long, std::vector<double>&,
+            std::vector<double>&) {
             evaluateCalled = true;
             return MLMA::Result<double>{};
         });
     return check(evaluations.empty() && !evaluateCalled, "empty evaluate did not stay empty");
 }
 
-}
+} // namespace
 
 int main() {
     return testTwoPhaseDriver() && testEmptyDriver() ? 0 : 1;

@@ -10,10 +10,10 @@
 #include <string>
 #include <vector>
 
-void PCA::write(const Eigen::MatrixXd &matrix,
-                const std::vector<std::string> &familyIds,
-                const std::vector<std::string> &individualIds,
-                const std::vector<int> &keep, const std::string &outputPrefix,
+void PCA::write(const Eigen::MatrixXd& matrix,
+                const std::vector<std::string>& familyIds,
+                const std::vector<std::string>& individualIds,
+                const std::vector<int>& keep, const std::string& outputPrefix,
                 int outputCount) {
     const int n = keep.size();
     LOGGER << "\nPerforming principal component analysis ..." << std::endl;
@@ -23,18 +23,18 @@ void PCA::write(const Eigen::MatrixXd &matrix,
 
     const std::string valueFile = outputPrefix + ".eigenval";
     std::ofstream values(valueFile);
-    if(!values) LOGGER.e(0, "cannot open the file [" + valueFile + "] to read.");
-    for(int i = n - 1; i >= 0; i--) values << eigenvalues(i) << std::endl;
+    if (!values) LOGGER.e(0, "cannot open the file [" + valueFile + "] to read.");
+    for (int i = n - 1; i >= 0; i--) values << eigenvalues(i) << std::endl;
     values.close();
     LOGGER << "Eigenvalues of " << n << " individuals have been saved in [" + valueFile + "]." << std::endl;
 
     const std::string vectorFile = outputPrefix + ".eigenvec";
     std::ofstream vectors(vectorFile);
-    if(!vectors) LOGGER.e(0, "cannot open the file [" + vectorFile + "] to read.");
-    if(outputCount > n) outputCount = n;
-    for(int i = 0; i < n; i++) {
+    if (!vectors) LOGGER.e(0, "cannot open the file [" + vectorFile + "] to read.");
+    if (outputCount > n) outputCount = n;
+    for (int i = 0; i < n; i++) {
         vectors << familyIds[keep[i]] << " " << individualIds[keep[i]];
-        for(int j = n - 1; j >= n - outputCount; j--) vectors << " " << eigenvectors(i, j);
+        for (int j = n - 1; j >= n - outputCount; j--) vectors << " " << eigenvectors(i, j);
         vectors << std::endl;
     }
     vectors.close();

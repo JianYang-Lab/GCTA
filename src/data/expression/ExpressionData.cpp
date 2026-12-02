@@ -9,7 +9,7 @@
 using std::string;
 using std::vector;
 
-ExpressionData::ExpressionData(const string &filename) {
+ExpressionData::ExpressionData(const string& filename) {
     std::ifstream input(filename);
     if (!input.is_open()) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
     LOGGER << "Reading gene expression / methylation data from [" + filename + "] ..." << std::endl;

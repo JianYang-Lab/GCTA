@@ -28,28 +28,28 @@
 #include <utility>
 #include <vector>
 
+using std::pair;
 using std::string;
 using std::vector;
-using std::pair;
 
 class GRM {
-public:
-    GRM(Pheno *pheno, Marker *marker);
+  public:
+    GRM(Pheno* pheno, Marker* marker);
     GRM();
     ~GRM() {
         posix_mem_free(grm);
         posix_mem_free(N);
         posix_mem_free(cmask_buf);
-        if(lookup_GRM_table) delete[] lookup_GRM_table;
-        if(sub_miss) delete[] sub_miss;
-        if(geno_buf) posix_mem_free(geno_buf);
-        if(mask_buf) posix_mem_free(mask_buf);
-        if(geno) delete geno;
+        if (lookup_GRM_table) delete[] lookup_GRM_table;
+        if (sub_miss) delete[] sub_miss;
+        if (geno_buf) posix_mem_free(geno_buf);
+        if (mask_buf) posix_mem_free(mask_buf);
+        if (geno) delete geno;
     };
 
-    void calculate_GRM(uintptr_t* genobuf, const vector<uint32_t> &markerIndex);
-    void calculate_GRM_blas(uintptr_t* genobuf, const vector<uint32_t> &markerIndex);
-    
+    void calculate_GRM(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
+    void calculate_GRM_blas(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
+
     void N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cmask);
     void allocate_N();
     void deduce_GRM();
@@ -61,43 +61,41 @@ public:
     void processMakeGRM();
     void processMakeGRMX();
 
-    void loop_block(vector<function<void (double *buf, int num_block)>> callbacks
-                    = vector<function<void (double *buf, int num_block)>>());
+    void loop_block(vector<function<void(double* buf, int num_block)>> callbacks = vector<function<void(double* buf, int num_block)>>());
     void cut_rel(float thresh, bool no_grm = false);
-    void prune_fam(float thresh, bool isSparse = true, float *val = NULL);
+    void prune_fam(float thresh, bool isSparse = true, float* val = NULL);
     void unify_grm(string mgrm_file, string out_file);
     void subtract_grm(string mgrm_file, string out_file);
 
-private:
-    Pheno *pheno = NULL;
-    Marker *marker = NULL;
-    Geno *geno = NULL;
+  private:
+    Pheno* pheno = NULL;
+    Marker* marker = NULL;
+    Geno* geno = NULL;
     vector<uint32_t> index_keep;
     uint32_t part;
     uint32_t num_parts;
     uint32_t num_individual;
     uint64_t num_grm;
-    pair<uint32_t, uint32_t> part_keep_indices; //the index in pheno keep index;
+    pair<uint32_t, uint32_t> part_keep_indices; // the index in pheno keep index;
     vector<pair<int, int>> index_grm_pairs;
 
-    double *grm = NULL;
-    uint32_t *N = NULL;
+    double* grm = NULL;
+    uint32_t* N = NULL;
     uint64_t N_entries = 0;
     bool hasMissing = false;
-    uint32_t *sub_miss = NULL; // sample miss in all markers
+    uint32_t* sub_miss = NULL; // sample miss in all markers
 
     //========
     // for byte style calculation
-    uint16_t *geno_buf = NULL;  // genotype buffer tranpose
-    uint16_t *mask_buf = NULL;  // mask of genotype
-    uint64_t *cmask_buf = NULL; // sample count mask //used in both byte or blas
+    uint16_t* geno_buf = NULL;  // genotype buffer tranpose
+    uint16_t* mask_buf = NULL;  // mask of genotype
+    uint64_t* cmask_buf = NULL; // sample count mask //used in both byte or blas
     int cur_num_block = 0;
     int finished_marker = 0;
     const static int num_marker_block = 5;
     const static int num_lookup_table = 8 * 8 * 8 * 8 * 8;
 
     const static int num_cmask_block = 60;
-
 
     double GRM_table[Constants::NUM_MARKER_READ][8];
     double (*lookup_GRM_table)[num_lookup_table] = NULL;
@@ -111,10 +109,10 @@ private:
     int num_block_handle;
     int num_marker_process_block;
     //====
-    //end for byte style calculation
+    // end for byte style calculation
 
     bool bBLAS;
-    double *stdGeno = NULL;
+    double* stdGeno = NULL;
 
     void output_id();
 
@@ -132,7 +130,7 @@ private:
     const int num_byte_GRM_read = 100 * 1024 * 1024;
     vector<uint64_t> byte_part_grms;
 
-    void outBinFile(FILE *sFile, FILE *dFile);
+    void outBinFile(FILE* sFile, FILE* dFile);
 
     bool isDominance = false;
     bool isMtd = false;
@@ -140,17 +138,13 @@ private:
     vector<double> sd;
     uint32_t numValidMarkers = 0;
 
-    GenoBufItem *gbufitems = NULL;
+    GenoBufItem* gbufitems = NULL;
 
-    //Just for testing
+    // Just for testing
 #ifndef NDEBUG
-    FILE * o_geno0;
-    FILE * o_mask0;
+    FILE* o_geno0;
+    FILE* o_mask0;
 #endif
-
-
-
 };
 
-
-#endif //GCTA2_GRM_H
+#endif // GCTA2_GRM_H

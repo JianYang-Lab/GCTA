@@ -8,7 +8,7 @@
 #include <utility>
 
 AssociationSummary::ParseResult AssociationSummary::parse(
-    std::istream &input, const std::map<std::string, int> &genotypeNameMap, bool GC) {
+    std::istream& input, const std::map<std::string, int>& genotypeNameMap, bool GC) {
     double f_buf = 0.0, b_buf = 0.0, se_buf = 0.0, p_buf = 0.0, N_buf = 0.0, Vp_buf = 0.0, GC_buf = 0.0, h_buf = 0.0;
     std::string A1_buf, A2_buf;
     std::string snp_buf, str_buf0, str_buf;
@@ -19,10 +19,10 @@ AssociationSummary::ParseResult AssociationSummary::parse(
         getline(input, str_buf0);
         std::stringstream iss(str_buf0);
         iss >> snp_buf >> A1_buf >> A2_buf;
-        for (char &allele : A1_buf) {
+        for (char& allele : A1_buf) {
             if (allele >= 'a' && allele <= 'z') allele += 'A' - 'a';
         }
-        for (char &allele : A2_buf) {
+        for (char& allele : A2_buf) {
             if (allele >= 'a' && allele <= 'z') allele += 'A' - 'a';
         }
         iss >> str_buf;
@@ -59,11 +59,11 @@ AssociationSummary::ParseResult AssociationSummary::parse(
 }
 
 AssociationSummary::AlleleFilterResult AssociationSummary::filterAlleles(
-    const std::vector<Row> &input, const std::map<std::string, int> &genotypeNameMap,
-    const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
-    const std::vector<std::string> &allele2) {
+    const std::vector<Row>& input, const std::map<std::string, int>& genotypeNameMap,
+    const std::vector<std::string>& snpNames, const std::vector<std::string>& allele1,
+    const std::vector<std::string>& allele2) {
     AlleleFilterResult result;
-    for (const Row &row : input) {
+    for (const Row& row : input) {
         const int i = genotypeNameMap.find(row.SNP)->second;
         if (row.A1 != allele1[i] && row.A1 != allele2[i]) {
             result.mismatches.push_back(AlleleMismatch{snpNames[i], allele1[i], allele2[i], row.A1});
@@ -76,17 +76,17 @@ AssociationSummary::AlleleFilterResult AssociationSummary::filterAlleles(
 }
 
 AssociationSummary::FrequencyMatchResult AssociationSummary::matchFrequencies(
-    const std::vector<Row> &rows, const std::vector<int> &include,
-    const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
-    const std::vector<std::string> &allele2, std::vector<std::string> &refA,
-    std::vector<std::string> &otherA, std::vector<double> &mu, double frequencyThreshold) {
+    const std::vector<Row>& rows, const std::vector<int>& include,
+    const std::vector<std::string>& snpNames, const std::vector<std::string>& allele1,
+    const std::vector<std::string>& allele2, std::vector<std::string>& refA,
+    std::vector<std::string>& otherA, std::vector<double>& mu, double frequencyThreshold) {
     FrequencyMatchResult result;
     std::map<std::string, int> rowByName;
     for (int i = 0; i < rows.size(); i++) rowByName.insert(std::make_pair(rows[i].SNP, i));
     for (int includeI : include) {
-        const std::string &currentName = snpNames[includeI];
+        const std::string& currentName = snpNames[includeI];
         std::map<std::string, int>::const_iterator iter = rowByName.find(currentName);
-        const Row &row = rows[iter->second];
+        const Row& row = rows[iter->second];
         refA[includeI] = row.A1;
         otherA[includeI] = row.A2;
         bool flipped = false;
@@ -108,10 +108,10 @@ AssociationSummary::FrequencyMatchResult AssociationSummary::matchFrequencies(
     return result;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 AssociationSummary::Statistics<Scalar> AssociationSummary::statistics(
-    const std::vector<Row> &rows, const std::vector<int> &acceptedRows, bool GC,
-    double GCVal, const std::function<double(double)> &pvalue) {
+    const std::vector<Row>& rows, const std::vector<int>& acceptedRows, bool GC,
+    double GCVal, const std::function<double(double)>& pvalue) {
     Statistics<Scalar> result;
     result.freq.resize(acceptedRows.size());
     result.beta.resize(acceptedRows.size());
@@ -120,7 +120,7 @@ AssociationSummary::Statistics<Scalar> AssociationSummary::statistics(
     result.chisq.resize(acceptedRows.size());
     result.N.resize(acceptedRows.size());
     for (int i = 0; i < static_cast<int>(acceptedRows.size()); i++) {
-        const Row &row = rows[acceptedRows[i]];
+        const Row& row = rows[acceptedRows[i]];
         result.freq[i] = row.freq;
         result.beta[i] = row.beta;
         result.se[i] = row.se;
@@ -135,17 +135,17 @@ AssociationSummary::Statistics<Scalar> AssociationSummary::statistics(
 }
 
 void AssociationSummary::writeAlleleMismatches(
-    std::ostream &output, const std::vector<AlleleMismatch> &records) {
+    std::ostream& output, const std::vector<AlleleMismatch>& records) {
     output << "SNP\tA1\tA2\tRefA" << std::endl;
-    for (const AlleleMismatch &record : records) {
+    for (const AlleleMismatch& record : records) {
         output << record.SNP << "\t" << record.A1 << "\t" << record.A2 << "\t" << record.RefA << std::endl;
     }
 }
 
 void AssociationSummary::writeFrequencyMismatches(
-    std::ostream &output, const std::vector<FrequencyMismatch> &records) {
+    std::ostream& output, const std::vector<FrequencyMismatch>& records) {
     output << "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq" << std::endl;
-    for (const FrequencyMismatch &record : records) {
+    for (const FrequencyMismatch& record : records) {
         output << record.SNP << "\t"
                << record.summary_A1 << "\t"
                << record.summary_A2 << "\t"
@@ -158,8 +158,8 @@ void AssociationSummary::writeFrequencyMismatches(
 }
 
 template AssociationSummary::Statistics<float> AssociationSummary::statistics<float>(
-    const std::vector<AssociationSummary::Row> &, const std::vector<int> &, bool, double,
-    const std::function<double(double)> &);
+    const std::vector<AssociationSummary::Row>&, const std::vector<int>&, bool, double,
+    const std::function<double(double)>&);
 template AssociationSummary::Statistics<double> AssociationSummary::statistics<double>(
-    const std::vector<AssociationSummary::Row> &, const std::vector<int> &, bool, double,
-    const std::function<double(double)> &);
+    const std::vector<AssociationSummary::Row>&, const std::vector<int>&, bool, double,
+    const std::function<double(double)>&);

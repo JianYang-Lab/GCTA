@@ -12,7 +12,7 @@
 
 namespace AssociationSummary {
 
-template<typename Scalar>
+template <typename Scalar>
 using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
 
 struct Row {
@@ -62,7 +62,7 @@ struct FrequencyMatchResult {
     std::vector<FrequencyMismatch> mismatches;
 };
 
-template<typename Scalar>
+template <typename Scalar>
 struct Statistics {
     Vector<Scalar> freq;
     Vector<Scalar> beta;
@@ -72,36 +72,36 @@ struct Statistics {
     Vector<Scalar> N;
 };
 
-ParseResult parse(std::istream &input, const std::map<std::string, int> &genotypeNameMap,
+ParseResult parse(std::istream& input, const std::map<std::string, int>& genotypeNameMap,
                   bool GC);
 
 AlleleFilterResult filterAlleles(
-    const std::vector<Row> &input, const std::map<std::string, int> &genotypeNameMap,
-    const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
-    const std::vector<std::string> &allele2);
+    const std::vector<Row>& input, const std::map<std::string, int>& genotypeNameMap,
+    const std::vector<std::string>& snpNames, const std::vector<std::string>& allele1,
+    const std::vector<std::string>& allele2);
 
 FrequencyMatchResult matchFrequencies(
-    const std::vector<Row> &rows, const std::vector<int> &include,
-    const std::vector<std::string> &snpNames, const std::vector<std::string> &allele1,
-    const std::vector<std::string> &allele2, std::vector<std::string> &refA,
-    std::vector<std::string> &otherA, std::vector<double> &mu, double frequencyThreshold);
+    const std::vector<Row>& rows, const std::vector<int>& include,
+    const std::vector<std::string>& snpNames, const std::vector<std::string>& allele1,
+    const std::vector<std::string>& allele2, std::vector<std::string>& refA,
+    std::vector<std::string>& otherA, std::vector<double>& mu, double frequencyThreshold);
 
-template<typename Scalar>
-Statistics<Scalar> statistics(const std::vector<Row> &rows,
-                              const std::vector<int> &acceptedRows, bool GC,
+template <typename Scalar>
+Statistics<Scalar> statistics(const std::vector<Row>& rows,
+                              const std::vector<int>& acceptedRows, bool GC,
                               double GCVal,
-                              const std::function<double(double)> &pvalue);
+                              const std::function<double(double)>& pvalue);
 
 extern template Statistics<float> statistics<float>(
-    const std::vector<Row> &, const std::vector<int> &, bool, double,
-    const std::function<double(double)> &);
+    const std::vector<Row>&, const std::vector<int>&, bool, double,
+    const std::function<double(double)>&);
 extern template Statistics<double> statistics<double>(
-    const std::vector<Row> &, const std::vector<int> &, bool, double,
-    const std::function<double(double)> &);
+    const std::vector<Row>&, const std::vector<int>&, bool, double,
+    const std::function<double(double)>&);
 
-void writeAlleleMismatches(std::ostream &output, const std::vector<AlleleMismatch> &records);
-void writeFrequencyMismatches(std::ostream &output, const std::vector<FrequencyMismatch> &records);
+void writeAlleleMismatches(std::ostream& output, const std::vector<AlleleMismatch>& records);
+void writeFrequencyMismatches(std::ostream& output, const std::vector<FrequencyMismatch>& records);
 
-}
+} // namespace AssociationSummary
 
 #endif

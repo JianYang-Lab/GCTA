@@ -8,20 +8,20 @@
 #include <string>
 #include <vector>
 
-template<typename Scalar>
+template <typename Scalar>
 REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
-    const Input<Scalar> &input, const REMLOptimizer::UnivariateOptions &options,
-    Matrix<Scalar> &inverseV, Matrix<Scalar> &projection) {
+    const Input<Scalar>& input, const REMLOptimizer::UnivariateOptions& options,
+    Matrix<Scalar>& inverseV, Matrix<Scalar>& projection) {
     const int maximumFixedValues =
         static_cast<int>(input.layout.trait1.size()) - 1;
-    if(static_cast<int>(input.fixedCorrelationValues.size()) > maximumFixedValues) {
+    if (static_cast<int>(input.fixedCorrelationValues.size()) > maximumFixedValues) {
         input.fixedCorrelationValues.resize(maximumFixedValues);
     }
 
     LOGGER << "\nCalculating the logLikelihood for the model with the genetic correlation"
            << (input.fixedCorrelationValues.size() > 1 ? "s" : "")
            << " being fixed at ";
-    for(int i = 0; i < static_cast<int>(input.fixedCorrelationValues.size()) - 1; i++) {
+    for (int i = 0; i < static_cast<int>(input.fixedCorrelationValues.size()) - 1; i++) {
         LOGGER << input.fixedCorrelationValues[i] << "\t";
     }
     LOGGER << input.fixedCorrelationValues[input.fixedCorrelationValues.size() - 1]
@@ -29,28 +29,27 @@ REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
 
     BivariateREML::CorrelationLayout reducedLayout(input.layout);
     std::vector<int> reducedComponentIndices(input.componentIndices);
-    for(int i = static_cast<int>(input.fixedCorrelationValues.size()) - 1; i >= 0; i--) {
-        for(int j = i + 1; j < static_cast<int>(input.layout.trait1.size()); j++) {
+    for (int i = static_cast<int>(input.fixedCorrelationValues.size()) - 1; i >= 0; i--) {
+        for (int j = i + 1; j < static_cast<int>(input.layout.trait1.size()); j++) {
             reducedLayout.trait1[j]--;
         }
-        for(int j = i + 1; j < static_cast<int>(input.layout.trait2.size()); j++) {
+        for (int j = i + 1; j < static_cast<int>(input.layout.trait2.size()); j++) {
             reducedLayout.trait2[j]--;
         }
         // The full layout keeps every trait position, but covariance entries
         // already removed by a later fixed value lie past the shrunk vector and
         // cannot affect the reduced model.
-        for(int j = i + 1; j < static_cast<int>(reducedLayout.covariance.size()); j++) {
+        for (int j = i + 1; j < static_cast<int>(reducedLayout.covariance.size()); j++) {
             reducedLayout.covariance[j]--;
         }
-        reducedComponentIndices.erase(reducedComponentIndices.begin()
-                                      + reducedLayout.covariance[i]);
+        reducedComponentIndices.erase(reducedComponentIndices.begin() + reducedLayout.covariance[i]);
         reducedLayout.covariance.erase(reducedLayout.covariance.begin() + i);
     }
 
     Vector<Scalar> variance(reducedComponentIndices.size());
-    for(int i = 0; i < static_cast<int>(reducedComponentIndices.size()); i++) {
+    for (int i = 0; i < static_cast<int>(reducedComponentIndices.size()); i++) {
         variance[i] = std::fabs(input.previousVariance[reducedComponentIndices[i]]);
-        if(variance[i] < 1.0e-30) variance[i] = 0.1;
+        if (variance[i] < 1.0e-30) variance[i] = 0.1;
     }
 
     const int sampleCount = static_cast<int>(input.phenotype.size());
@@ -79,8 +78,8 @@ REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
 }
 
 template REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate<float>(
-    const Input<float> &, const REMLOptimizer::UnivariateOptions &, Matrix<float> &,
-    Matrix<float> &);
+    const Input<float>&, const REMLOptimizer::UnivariateOptions&, Matrix<float>&,
+    Matrix<float>&);
 template REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate<double>(
-    const Input<double> &, const REMLOptimizer::UnivariateOptions &, Matrix<double> &,
-    Matrix<double> &);
+    const Input<double>&, const REMLOptimizer::UnivariateOptions&, Matrix<double>&,
+    Matrix<double>&);

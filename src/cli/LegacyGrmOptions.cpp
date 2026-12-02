@@ -7,10 +7,10 @@
 
 namespace cli {
 
-void applyLegacyGrmOption(LegacyGrmOptions &options,
-                          LegacyGeneralOptions &general,
-                          const ParsedOption &option) {
-    switch(static_cast<LegacyOptionId>(option.id)) {
+void applyLegacyGrmOption(LegacyGrmOptions& options,
+                          LegacyGeneralOptions& general,
+                          const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id)) {
     case LegacyOptionId::Mgrm:
     case LegacyOptionId::MgrmBin:
         options.mGrmFlag = true;
@@ -40,7 +40,7 @@ void applyLegacyGrmOption(LegacyGrmOptions &options,
     case LegacyOptionId::RmHighLd:
         options.rmHighLdCutoff = option.real();
         LOGGER << "--rm-high-ld " << options.rmHighLdCutoff << endl;
-        if(options.rmHighLdCutoff <= 0 || options.rmHighLdCutoff >= 1) {
+        if (options.rmHighLdCutoff <= 0 || options.rmHighLdCutoff >= 1) {
             LOGGER.e(0,
                      "\n the value to be specified after --rm-high-ld should be within the range from 0 to 1.\n");
         }
@@ -63,7 +63,7 @@ void applyLegacyGrmOption(LegacyGrmOptions &options,
         options.makeGrmMtd = static_cast<int>(option.integer());
         general.threadFlag = true;
         LOGGER << "--make-grm-alg " << options.makeGrmMtd << endl;
-        if(options.makeGrmMtd < 0 || options.makeGrmMtd > 1) {
+        if (options.makeGrmMtd < 0 || options.makeGrmMtd > 1) {
             LOGGER.e(0, "\n --make-grm-alg should be 0 or 1.\n");
         }
         break;
@@ -124,7 +124,7 @@ void applyLegacyGrmOption(LegacyGrmOptions &options,
     case LegacyOptionId::GrmAdj:
         options.grmAdjFac = option.real();
         LOGGER << "--grm-adj " << options.grmAdjFac << endl;
-        if(options.grmAdjFac < 0 || options.grmAdjFac > 1) {
+        if (options.grmAdjFac < 0 || options.grmAdjFac > 1) {
             LOGGER.e(0,
                      "\n the value to be specified after --grm-adj should be within the range from 0 to 1.\n");
         }
@@ -132,7 +132,7 @@ void applyLegacyGrmOption(LegacyGrmOptions &options,
     case LegacyOptionId::Dc:
         options.dosageCompen = static_cast<int>(option.integer());
         LOGGER << "--dc " << options.dosageCompen << endl;
-        if(options.dosageCompen != 0 && options.dosageCompen != 1) {
+        if (options.dosageCompen != 0 && options.dosageCompen != 1) {
             LOGGER.e(0,
                      "\n the value to be specified after --dc should be 0 or 1.\n");
         }
@@ -140,7 +140,7 @@ void applyLegacyGrmOption(LegacyGrmOptions &options,
     case LegacyOptionId::GrmCutoff:
     case LegacyOptionId::GrmCutoffV1:
         options.grmCutoff = option.real();
-        if(options.grmCutoff >= -1 && options.grmCutoff <= 2) {
+        if (options.grmCutoff >= -1 && options.grmCutoff <= 2) {
             LOGGER << "--grm-cutoff" << options.grmCutoff << endl;
         } else {
             options.grmCutoff = -2;
@@ -148,7 +148,7 @@ void applyLegacyGrmOption(LegacyGrmOptions &options,
         break;
     case LegacyOptionId::MakeBK:
         options.bKThreshold = option.real();
-        if(options.bKThreshold < 0 || options.bKThreshold > 1) {
+        if (options.bKThreshold < 0 || options.bKThreshold > 1) {
             LOGGER.e(0, "\n --make-bK threshold should be range from 0 to 1.\n");
         } else {
             LOGGER << "--make-bK " << options.bKThreshold << endl;
@@ -157,13 +157,13 @@ void applyLegacyGrmOption(LegacyGrmOptions &options,
     case LegacyOptionId::Pca:
         options.pcaFlag = true;
         general.threadFlag = true;
-        if(option.values.empty()) {
+        if (option.values.empty()) {
             options.outPcNum = 20;
         } else {
             options.outPcNum = static_cast<int>(option.integer());
         }
         LOGGER << "--pca " << options.outPcNum << endl;
-        if(options.outPcNum < 1) {
+        if (options.outPcNum < 1) {
             LOGGER.e(0,
                      "\n the value to be specified after --pca should be positive.\n");
         }
@@ -173,9 +173,8 @@ void applyLegacyGrmOption(LegacyGrmOptions &options,
         general.threadFlag = true;
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id "
-                                    + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
     }
 }
 
-}
+} // namespace cli

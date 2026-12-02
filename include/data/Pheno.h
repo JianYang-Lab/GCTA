@@ -23,11 +23,11 @@
 #include <string>
 
 using std::map;
-using std::vector;
 using std::string;
+using std::vector;
 
 class Pheno {
-public:
+  public:
     Pheno();
     uint8_t get_mask(uint32_t ori_index);
     void filter_sex();
@@ -41,7 +41,7 @@ public:
     void get_pheno(vector<string>& ids, vector<double>& pheno);
     void save_pheno(string filename);
     void filter_keep_index(vector<uint32_t>& k_index);
-    void getMaskBit(uint64_t *maskp);
+    void getMaskBit(uint64_t* maskp);
     uint32_t getSeed();
 
     vector<uint32_t>& getSexValidRawIndex();
@@ -50,9 +50,9 @@ public:
 
     static int registerOption(map<string, vector<string>>& options);
     static void processMain();
-    static vector<string> read_sublist(string sublist_file, vector<vector<double>> *phenos = NULL, vector<int> *keep_row = NULL);
+    static vector<string> read_sublist(string sublist_file, vector<vector<double>>* phenos = NULL, vector<int>* keep_row = NULL);
 
-private:
+  private:
     vector<string> fid;
     vector<string> pid;
     vector<string> mark;
@@ -80,11 +80,9 @@ private:
     void update_pheno(vector<string>& indi_marks, vector<double>& phenos);
     void update_sex(vector<string>& indi_marks, vector<double>& sex);
     void reinit();
- 
+
     static map<string, string> options;
     friend class Geno;
-
 };
 
-
-#endif //GCTA2_PHENO_H
+#endif // GCTA2_PHENO_H

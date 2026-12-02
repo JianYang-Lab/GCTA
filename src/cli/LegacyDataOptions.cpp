@@ -8,10 +8,10 @@
 
 namespace cli {
 
-void applyLegacyDataOption(LegacyDataOptions &options,
-                           LegacyGeneralOptions &general,
-                           const ParsedOption &option) {
-    switch(static_cast<LegacyOptionId>(option.id)) {
+void applyLegacyDataOption(LegacyDataOptions& options,
+                           LegacyGeneralOptions& general,
+                           const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id)) {
     case LegacyOptionId::Bfile:
         options.bfileFlag = 1;
         options.bfile = option.text();
@@ -59,7 +59,7 @@ void applyLegacyDataOption(LegacyDataOptions &options,
     case LegacyOptionId::ImputRsq:
         options.doseRsqCutoff = option.real();
         LOGGER << "--imput-rsq " << options.doseRsqCutoff << endl;
-        if(options.doseRsqCutoff < 0.0 || options.doseRsqCutoff > 1.0) {
+        if (options.doseRsqCutoff < 0.0 || options.doseRsqCutoff > 1.0) {
             LOGGER.e(0, "\n  --imput-rsq should be within the range from 0 to 1.\n");
         }
         break;
@@ -97,14 +97,14 @@ void applyLegacyDataOption(LegacyDataOptions &options,
         options.extractChrStart = options.extractChrEnd =
             static_cast<int>(option.integer());
         LOGGER << "--chr " << options.extractChrStart << endl;
-        if(options.extractChrStart < 1 || options.extractChrStart > 100) {
+        if (options.extractChrStart < 1 || options.extractChrStart > 100) {
             LOGGER.e(0, "\n --chr should be within the range from 1 to 100.\n");
         }
         break;
     case LegacyOptionId::AutosomeNum:
         options.autosomeNum = static_cast<int>(option.integer());
         LOGGER << "--autosome-num " << options.autosomeNum << endl;
-        if(options.autosomeNum < 1 || options.autosomeNum > 100) {
+        if (options.autosomeNum < 1 || options.autosomeNum > 100) {
             LOGGER.e(0,
                      "\n  invalid number specified after the option --autosome-num.\n");
         }
@@ -137,8 +137,7 @@ void applyLegacyDataOption(LegacyDataOptions &options,
         LOGGER << "--extract-region-snp " << options.extractSnpName << " "
                << options.extractRegionWind << "Kb" << endl;
         options.extractRegionWind *= 1000;
-        if(options.extractRegionWind < 1000
-           || options.extractRegionWind > 1e8) {
+        if (options.extractRegionWind < 1000 || options.extractRegionWind > 1e8) {
             LOGGER.e(0,
                      "\n the second parameter of --extract-region is distance in Kb unit. It should take value between 1 and 1e5.");
         }
@@ -149,8 +148,7 @@ void applyLegacyDataOption(LegacyDataOptions &options,
         LOGGER << "--exclude-region-snp " << options.excludeSnpName
                << options.extractRegionWind << "Kb" << endl;
         options.extractRegionWind *= 1000;
-        if(options.extractRegionWind < 1000
-           || options.extractRegionWind > 1e8) {
+        if (options.extractRegionWind < 1000 || options.extractRegionWind > 1e8) {
             LOGGER.e(0,
                      "\n the second parameter of --exclude-region is distance in Kb unit. It should take value between 1 and 1e5.");
         }
@@ -163,8 +161,7 @@ void applyLegacyDataOption(LegacyDataOptions &options,
                << options.extractRegionBp << " " << options.extractRegionWind
                << "Kb" << endl;
         options.extractRegionWind *= 1000;
-        if(options.extractRegionWind < 1000
-           || options.extractRegionWind > 1e8) {
+        if (options.extractRegionWind < 1000 || options.extractRegionWind > 1e8) {
             LOGGER.e(0,
                      "\n the second parameter of --extract-region is distance in Kb unit. It should take value between 1 and 1e5.");
         }
@@ -177,8 +174,7 @@ void applyLegacyDataOption(LegacyDataOptions &options,
                << options.excludeRegionBp << " " << options.extractRegionWind
                << "Kb" << endl;
         options.extractRegionWind *= 1000;
-        if(options.extractRegionWind < 1000
-           || options.extractRegionWind > 1e8) {
+        if (options.extractRegionWind < 1000 || options.extractRegionWind > 1e8) {
             LOGGER.e(0,
                      "\n the second parameter of --exclude-region is distance in Kb unit. It should take value between 1 and 1e5.");
         }
@@ -186,14 +182,14 @@ void applyLegacyDataOption(LegacyDataOptions &options,
     case LegacyOptionId::Maf:
         options.maf = option.real();
         LOGGER << "--maf " << options.maf << endl;
-        if(options.maf < 0 || options.maf > 0.5) {
+        if (options.maf < 0 || options.maf > 0.5) {
             LOGGER.e(0, "\n  --maf should be within the range from 0 to 0.5.\n");
         }
         break;
     case LegacyOptionId::MaxMaf:
         options.maxMaf = option.real();
         LOGGER << "--max-maf " << options.maxMaf << endl;
-        if(options.maxMaf <= 0) {
+        if (options.maxMaf <= 0) {
             LOGGER.e(0, "\n  --max-maf should be > 0.\n");
         }
         break;
@@ -235,9 +231,8 @@ void applyLegacyDataOption(LegacyDataOptions &options,
         LOGGER << "--save-ram" << endl;
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id "
-                                    + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
     }
 }
 
-}
+} // namespace cli

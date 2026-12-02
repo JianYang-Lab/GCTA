@@ -19,15 +19,15 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-bool expectEqual(const std::string &actual, const std::string &expected,
-                 const std::string &label) {
-    if(actual == expected) return true;
+bool expectEqual(const std::string& actual, const std::string& expected,
+                 const std::string& label) {
+    if (actual == expected) return true;
     std::cerr << label << " differs\nexpected:\n[" << expected << "]\nactual:\n["
               << actual << "]" << std::endl;
     return false;
@@ -35,17 +35,21 @@ bool expectEqual(const std::string &actual, const std::string &expected,
 
 // The logger writes through std::cout, so the stream is redirected in place.
 class CoutCapture {
-public:
+  public:
     CoutCapture() : saved_(std::cout.rdbuf(stream_.rdbuf())) {
         std::cout.setf(std::ios::fmtflags(0), std::ios::floatfield);
         std::cout.precision(6);
     }
-    ~CoutCapture() { std::cout.rdbuf(saved_); }
-    std::string str() const { return stream_.str(); }
+    ~CoutCapture() {
+        std::cout.rdbuf(saved_);
+    }
+    std::string str() const {
+        return stream_.str();
+    }
 
-private:
+  private:
     std::ostringstream stream_;
-    std::streambuf *saved_;
+    std::streambuf* saved_;
 };
 
 long processId() {
@@ -57,54 +61,55 @@ long processId() {
 }
 
 class TempDirectory {
-public:
+  public:
     TempDirectory() {
         const auto stamp = std::chrono::high_resolution_clock::now()
-                               .time_since_epoch().count();
-        path = std::filesystem::temp_directory_path()
-            / ("gcta_reml_prediction_io_test_" + std::to_string(stamp) + "_"
-               + std::to_string(processId()));
+                               .time_since_epoch()
+                               .count();
+        path = std::filesystem::temp_directory_path() / ("gcta_reml_prediction_io_test_" + std::to_string(stamp) + "_" + std::to_string(processId()));
         std::filesystem::create_directories(path);
     }
     ~TempDirectory() {
         std::error_code error;
         std::filesystem::remove_all(path, error);
     }
-    bool valid() const { return std::filesystem::is_directory(path); }
+    bool valid() const {
+        return std::filesystem::is_directory(path);
+    }
 
     std::filesystem::path path;
 };
 
-std::string readFile(const std::filesystem::path &path) {
+std::string readFile(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     return std::string((std::istreambuf_iterator<char>(input)),
                        std::istreambuf_iterator<char>());
 }
 
-template<typename Scalar>
+template <typename Scalar>
 using Matrix = REMLPrediction::Matrix<Scalar>;
 
-template<typename Scalar>
+template <typename Scalar>
 using Vector = REMLPrediction::Vector<Scalar>;
 
-template<typename Scalar>
+template <typename Scalar>
 Vector<Scalar> makeVector(std::initializer_list<double> values) {
     Vector<Scalar> result(static_cast<int>(values.size()));
     int index = 0;
-    for(double value : values) result[index++] = static_cast<Scalar>(value);
+    for (double value : values) result[index++] = static_cast<Scalar>(value);
     return result;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
     const int rowCount = static_cast<int>(rows.size());
     const int columnCount =
         rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
     Matrix<Scalar> result(rowCount, columnCount);
     int row = 0;
-    for(const auto &values : rows) {
+    for (const auto& values : rows) {
         int column = 0;
-        for(double value : values) {
+        for (double value : values) {
             result(row, column++) = static_cast<Scalar>(value);
         }
         row++;
@@ -112,34 +117,35 @@ Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> r
     return result;
 }
 
-template<typename Scalar>
-bool testIndividual(const TempDirectory &directory, const std::string &name,
-                    const std::vector<std::string> &fid,
-                    const std::vector<std::string> &pid,
-                    const std::vector<int> &keep, const Vector<Scalar> &py,
-                    const Vector<Scalar> &variance, const Matrix<Scalar> &u,
-                    const std::string &expectedFile, const std::string &label) {
+template <typename Scalar>
+bool testIndividual(const TempDirectory& directory, const std::string& name,
+                    const std::vector<std::string>& fid,
+                    const std::vector<std::string>& pid,
+                    const std::vector<int>& keep, const Vector<Scalar>& py,
+                    const Vector<Scalar>& variance, const Matrix<Scalar>& u,
+                    const std::string& expectedFile, const std::string& label) {
     const std::filesystem::path file = directory.path / (name + ".indi.blp");
     CoutCapture capture;
     REMLPrediction::writeIndividualEffects<Scalar>(
         file.string(), fid, pid, keep, py, variance, u);
     const std::string expectedConsole =
         "\nBLUP solutions of the genetic effects for 2 individuals have been "
-        "saved in the file [" + file.string() + "].\n";
+        "saved in the file [" +
+        file.string() + "].\n";
     bool ok = expectEqual(capture.str(), expectedConsole, label + " console");
     return expectEqual(readFile(file), expectedFile, label + " file") && ok;
 }
 
-template<typename Scalar>
-bool testCrossValidated(const TempDirectory &directory,
-                        const std::string &name,
-                        const std::vector<std::string> &fid,
-                        const std::vector<std::string> &pid,
-                        const std::vector<int> &keep,
-                        const Matrix<Scalar> &bBlups,
-                        const Matrix<Scalar> &cvBlups,
-                        const std::string &expectedFile,
-                        const std::string &label) {
+template <typename Scalar>
+bool testCrossValidated(const TempDirectory& directory,
+                        const std::string& name,
+                        const std::vector<std::string>& fid,
+                        const std::vector<std::string>& pid,
+                        const std::vector<int>& keep,
+                        const Matrix<Scalar>& bBlups,
+                        const Matrix<Scalar>& cvBlups,
+                        const std::string& expectedFile,
+                        const std::string& label) {
     const std::filesystem::path file = directory.path / (name + ".indi.cvblp");
     std::ofstream output(file.string());
     CoutCapture capture;
@@ -148,16 +154,17 @@ bool testCrossValidated(const TempDirectory &directory,
     output.close();
     const std::string expectedConsole =
         "\ncvBLUP solutions of the genetic effects for 2 individuals have been "
-        "saved in the file [" + file.string() + "].\n";
+        "saved in the file [" +
+        file.string() + "].\n";
     bool ok = expectEqual(capture.str(), expectedConsole, label + " console");
     return expectEqual(readFile(file), expectedFile, label + " file") && ok;
 }
 
-}
+} // namespace
 
 int main() {
     TempDirectory directory;
-    if(!check(directory.valid(), "could not create the temporary directory")) {
+    if (!check(directory.valid(), "could not create the temporary directory")) {
         return 1;
     }
 
@@ -169,47 +176,47 @@ int main() {
     const std::vector<int> keep = {2, 0};
 
     bool passed = true;
-    if(!testIndividual<double>(
-           directory, "double",
-           fid, pid, keep,
-           makeVector<double>({1.2345678, -0.000123456789}),
-           makeVector<double>({2.0, 0.5, 10.0}),
-           makeMatrix<double>({{10.0, 20.0, 30.0}, {-40.0, -50.0, -60.0}}),
-           "F2\tI2\t2.46914\t10\t0.617284\t20\t12.3457\t30\t\n"
-           "F0\tI0\t-0.000246914\t-40\t-6.17284e-05\t-50\t-0.00123457\t-60\t\n",
-           "individual double")) {
+    if (!testIndividual<double>(
+            directory, "double",
+            fid, pid, keep,
+            makeVector<double>({1.2345678, -0.000123456789}),
+            makeVector<double>({2.0, 0.5, 10.0}),
+            makeMatrix<double>({{10.0, 20.0, 30.0}, {-40.0, -50.0, -60.0}}),
+            "F2\tI2\t2.46914\t10\t0.617284\t20\t12.3457\t30\t\n"
+            "F0\tI0\t-0.000246914\t-40\t-6.17284e-05\t-50\t-0.00123457\t-60\t\n",
+            "individual double")) {
         passed = false;
     }
-    if(!testIndividual<float>(
-           directory, "float",
-           fid, pid, keep,
-           makeVector<float>({0.25, -3.5}),
-           makeVector<float>({4.0, 0.5}),
-           makeMatrix<float>({{1.5, -2.25}, {8.0, 0.125}}),
-           "F2\tI2\t1\t1.5\t0.125\t-2.25\t\n"
-           "F0\tI0\t-14\t8\t-1.75\t0.125\t\n",
-           "individual float")) {
+    if (!testIndividual<float>(
+            directory, "float",
+            fid, pid, keep,
+            makeVector<float>({0.25, -3.5}),
+            makeVector<float>({4.0, 0.5}),
+            makeMatrix<float>({{1.5, -2.25}, {8.0, 0.125}}),
+            "F2\tI2\t1\t1.5\t0.125\t-2.25\t\n"
+            "F0\tI0\t-14\t8\t-1.75\t0.125\t\n",
+            "individual float")) {
         passed = false;
     }
-    if(!testCrossValidated<double>(
-           directory, "double",
-           fid, pid, keep,
-           makeMatrix<double>({{0.1, 2.0}, {3.14159265, -7.5}}),
-           makeMatrix<double>({{-0.3333333333, 1000000.5},
-                               {0.00000123456789, -0.0000001}}),
-           "F2\tI2\t0.1\t-0.333333\t2\t1e+06\t\n"
-           "F0\tI0\t3.14159\t1.23457e-06\t-7.5\t-1e-07\t\n",
-           "cross-validated double")) {
+    if (!testCrossValidated<double>(
+            directory, "double",
+            fid, pid, keep,
+            makeMatrix<double>({{0.1, 2.0}, {3.14159265, -7.5}}),
+            makeMatrix<double>({{-0.3333333333, 1000000.5},
+                                {0.00000123456789, -0.0000001}}),
+            "F2\tI2\t0.1\t-0.333333\t2\t1e+06\t\n"
+            "F0\tI0\t3.14159\t1.23457e-06\t-7.5\t-1e-07\t\n",
+            "cross-validated double")) {
         passed = false;
     }
-    if(!testCrossValidated<float>(
-           directory, "float",
-           fid, pid, keep,
-           makeMatrix<float>({{0.5, -1.25}, {2.0, 0.0625}}),
-           makeMatrix<float>({{-0.75, 3.5}, {0.375, -6.0}}),
-           "F2\tI2\t0.5\t-0.75\t-1.25\t3.5\t\n"
-           "F0\tI0\t2\t0.375\t0.0625\t-6\t\n",
-           "cross-validated float")) {
+    if (!testCrossValidated<float>(
+            directory, "float",
+            fid, pid, keep,
+            makeMatrix<float>({{0.5, -1.25}, {2.0, 0.0625}}),
+            makeMatrix<float>({{-0.75, 3.5}, {0.375, -6.0}}),
+            "F2\tI2\t0.5\t-0.75\t-1.25\t3.5\t\n"
+            "F0\tI0\t2\t0.375\t0.0625\t-6\t\n",
+            "cross-validated float")) {
         passed = false;
     }
     return passed ? 0 : 1;

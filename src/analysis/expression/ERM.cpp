@@ -10,9 +10,9 @@ using std::vector;
 namespace {
 map<string, string> options;
 bool output_binary = true;
-}
+} // namespace
 
-ERM::ERM(const ExpressionData &data, int algorithm) : data(data), algorithm(algorithm) {
+ERM::ERM(const ExpressionData& data, int algorithm) : data(data), algorithm(algorithm) {
     transform();
     calculate();
 }
@@ -21,7 +21,7 @@ void ERM::transform() {
     transformed = data.values();
     int sample_count = data.sample_count();
     int probe_count = data.probe_count();
-    const vector<vector<bool>> &valid = data.valid();
+    const vector<vector<bool>>& valid = data.valid();
 
     if (algorithm < 2) {
         Eigen::VectorXd means = Eigen::VectorXd::Zero(probe_count);
@@ -38,8 +38,8 @@ void ERM::transform() {
         for (int sample = 0; sample < sample_count; sample++) {
             for (int probe = 0; probe < probe_count; probe++) {
                 transformed(sample, probe) = valid[sample][probe]
-                    ? transformed(sample, probe) - means(probe)
-                    : 0.0;
+                                                 ? transformed(sample, probe) - means(probe)
+                                                 : 0.0;
             }
         }
         if (algorithm == 0) {
@@ -68,8 +68,8 @@ void ERM::transform() {
         for (int sample = 0; sample < sample_count; sample++) {
             for (int probe = 0; probe < probe_count; probe++) {
                 transformed(sample, probe) = valid[sample][probe]
-                    ? transformed(sample, probe) - means(sample)
-                    : 0.0;
+                                                 ? transformed(sample, probe) - means(sample)
+                                                 : 0.0;
             }
         }
     }
@@ -79,7 +79,7 @@ void ERM::calculate() {
     LOGGER << "Recoding gene expression / methylation data ..." << std::endl;
     int sample_count = data.sample_count();
     int probe_count = data.probe_count();
-    const vector<vector<bool>> &valid = data.valid();
+    const vector<vector<bool>>& valid = data.valid();
     vector<vector<int>> missing(sample_count);
     for (int sample = 0; sample < sample_count; sample++) {
         for (int probe = 0; probe < probe_count; probe++) {
@@ -107,8 +107,8 @@ void ERM::calculate() {
         Eigen::VectorXd variances(probe_count);
         for (int probe = 0; probe < probe_count; probe++) {
             variances(probe) = nonmissing(probe) > 1.0
-                ? transformed.col(probe).dot(transformed.col(probe)) / (nonmissing(probe) - 1.0)
-                : 0.0;
+                                   ? transformed.col(probe).dot(transformed.col(probe)) / (nonmissing(probe) - 1.0)
+                                   : 0.0;
         }
         double sum_variances = variances.sum();
         #pragma omp parallel for
@@ -149,18 +149,18 @@ void ERM::calculate() {
     for (int row = 0; row < sample_count; row++) {
         for (int column = 0; column <= row; column++) {
             matrix(row, column) = denominators(row, column) > 0.0
-                ? matrix(row, column) / denominators(row, column)
-                : 0.0;
+                                      ? matrix(row, column) / denominators(row, column)
+                                      : 0.0;
         }
     }
     matrix = matrix.array() / matrix.diagonal().mean();
 }
 
-void ERM::write(const string &prefix, bool binary) const {
+void ERM::write(const string& prefix, bool binary) const {
     RelationshipIO::write(prefix, data.family_ids(), data.individual_ids(), matrix, denominators, binary);
 }
 
-int ERM::registerOption(map<string, vector<string>> &options_in) {
+int ERM::registerOption(map<string, vector<string>>& options_in) {
     int result = 0;
     options["out"] = options_in["out"][0];
     const string expression_flag = "--efile";
@@ -196,7 +196,7 @@ void ERM::processMain() {
     int algorithm = 0;
     try {
         if (options.find("algorithm") != options.end()) algorithm = std::stoi(options["algorithm"]);
-    } catch (std::invalid_argument &) {
+    } catch (std::invalid_argument&) {
         LOGGER.e(0, "--make-erm-alg should be 1, 2 or 3.");
     }
     if (algorithm < 1 || algorithm > 3) LOGGER.e(0, "\n --make-erm-alg should be 1, 2 or 3.\n");

@@ -9,7 +9,7 @@
 // the genotype data base slice so the QTL selection and the genotype recoding
 // operate on the same legacy marker and sample state.
 class GWASSimulationWorkflow : public GenotypeData {
-public:
+  public:
     struct Options {
         int replicates = 1;
         std::string qtlFile;
@@ -23,11 +23,11 @@ public:
         int effectModel = 0;
     };
 
-    GWASSimulationWorkflow(GenotypeData &&data, Options options);
+    GWASSimulationWorkflow(GenotypeData&& data, Options options);
 
     void run();
 
-private:
+  private:
     Options _options;
 };
 

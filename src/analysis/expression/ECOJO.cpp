@@ -19,11 +19,12 @@ using std::vector;
 namespace {
 map<string, string> options;
 string action;
+} // namespace
+
+ECOJO::ECOJO(string output) : output(std::move(output)) {
 }
 
-ECOJO::ECOJO(string output) : output(std::move(output)) {}
-
-void ECOJO::load_expression(const ExpressionData &data) {
+void ECOJO::load_expression(const ExpressionData& data) {
     expression_data = &data;
     sample_count = data.sample_count();
     probe_names = data.probes();
@@ -33,7 +34,7 @@ void ECOJO::load_expression(const ExpressionData &data) {
     }
 }
 
-void ECOJO::load_correlation(const string &filename) {
+void ECOJO::load_correlation(const string& filename) {
     std::ifstream input(filename);
     if (!input.is_open()) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
     LOGGER << "Reading correlation matrix of gene expression from [" + filename + "] ..." << std::endl;
@@ -57,7 +58,7 @@ void ECOJO::load_correlation(const string &filename) {
     LOGGER << "Correlation matrix for " << probe_names.size() << " probes have been included from the file [" + filename + "]." << std::endl;
 }
 
-void ECOJO::read_summary(const string &filename) {
+void ECOJO::read_summary(const string& filename) {
     LOGGER << "\nReading expression-trait association summary-level statistics from [" + filename + "] ..." << std::endl;
     std::ifstream input(filename);
     if (!input) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
@@ -99,7 +100,7 @@ void ECOJO::read_summary(const string &filename) {
     n_values.resize(count);
     p_values.resize(count);
     for (int index = 0; index < count; index++) {
-        const auto &values = summary[probe_names[include[index]]];
+        const auto& values = summary[probe_names[include[index]]];
         z_values(index) = values.first;
         n_values(index) = values.second;
         p_values(index) = StatLib::pchisq(z_values(index) * z_values(index), 1);
@@ -115,11 +116,11 @@ void ECOJO::read_summary(const string &filename) {
     if (expression_data) calculate_correlation(*expression_data);
 }
 
-void ECOJO::calculate_correlation(const ExpressionData &data) {
+void ECOJO::calculate_correlation(const ExpressionData& data) {
     int probe_count = include.size();
     int individual_count = sample_count;
     Eigen::MatrixXd centered(probe_count, individual_count);
-    const vector<vector<bool>> &valid = data.valid();
+    const vector<vector<bool>>& valid = data.valid();
     for (int probe = 0; probe < probe_count; probe++) {
         double mean = 0.0;
         double nonmissing = 0.0;
@@ -133,8 +134,8 @@ void ECOJO::calculate_correlation(const ExpressionData &data) {
         mean /= nonmissing;
         for (int sample = 0; sample < individual_count; sample++) {
             centered(probe, sample) = valid[sample][source_probe]
-                ? data.values()(sample, source_probe) - mean
-                : 0.0;
+                                          ? data.values()(sample, source_probe) - mean
+                                          : 0.0;
         }
     }
     Eigen::VectorXd sumsquares(probe_count);
@@ -151,7 +152,7 @@ void ECOJO::calculate_correlation(const ExpressionData &data) {
     }
 }
 
-void ECOJO::joint(const vector<int> &selected, Eigen::VectorXd &b_joint, Eigen::VectorXd &se_joint, Eigen::VectorXd &p_joint) {
+void ECOJO::joint(const vector<int>& selected, Eigen::VectorXd& b_joint, Eigen::VectorXd& se_joint, Eigen::VectorXd& p_joint) {
     int count = selected.size();
     Eigen::VectorXd b(count), n(count);
     for (int index = 0; index < count; index++) {
@@ -171,7 +172,7 @@ void ECOJO::joint(const vector<int> &selected, Eigen::VectorXd &b_joint, Eigen::
     }
 }
 
-void ECOJO::conditional(const vector<int> &selected, const vector<int> &remain, Eigen::VectorXd &b_cond, Eigen::VectorXd &se_cond, Eigen::VectorXd &p_cond) {
+void ECOJO::conditional(const vector<int>& selected, const vector<int>& remain, Eigen::VectorXd& b_cond, Eigen::VectorXd& se_cond, Eigen::VectorXd& p_cond) {
     Eigen::VectorXd b1(selected.size()), b2(remain.size());
     for (size_t index = 0; index < selected.size(); index++) b1(index) = b_values(selected[index]);
     for (size_t index = 0; index < remain.size(); index++) b2(index) = b_values(remain[index]);
@@ -190,7 +191,7 @@ void ECOJO::conditional(const vector<int> &selected, const vector<int> &remain, 
     }
 }
 
-bool ECOJO::init_correlation(const vector<int> &selected) {
+bool ECOJO::init_correlation(const vector<int>& selected) {
     correlation.resize(selected.size(), selected.size());
     for (size_t row = 0; row < selected.size(); row++) {
         for (size_t column = 0; column < selected.size(); column++) {
@@ -201,7 +202,7 @@ bool ECOJO::init_correlation(const vector<int> &selected) {
     return (1.0 - Eigen::VectorXd::Constant(selected.size(), 1.0).array() / correlation.diagonal().array()).maxCoeff() <= collinear;
 }
 
-void ECOJO::init_cross_correlation(const vector<int> &selected, const vector<int> &remain) {
+void ECOJO::init_cross_correlation(const vector<int>& selected, const vector<int>& remain) {
     cross_correlation.resize(selected.size(), remain.size());
     for (size_t row = 0; row < selected.size(); row++) {
         for (size_t column = 0; column < remain.size(); column++) {
@@ -210,7 +211,7 @@ void ECOJO::init_cross_correlation(const vector<int> &selected, const vector<int
     }
 }
 
-bool ECOJO::insert_correlation(const vector<int> &selected, int insert_index) {
+bool ECOJO::insert_correlation(const vector<int>& selected, int insert_index) {
     Eigen::MatrixXd previous = correlation;
     vector<int> indices = selected;
     indices.push_back(insert_index);
@@ -229,7 +230,7 @@ bool ECOJO::insert_correlation(const vector<int> &selected, int insert_index) {
     return true;
 }
 
-void ECOJO::erase_correlation(const vector<int> &selected) {
+void ECOJO::erase_correlation(const vector<int>& selected) {
     correlation.resize(selected.size(), selected.size());
     for (size_t row = 0; row < selected.size(); row++) {
         for (size_t column = 0; column < selected.size(); column++) {
@@ -247,7 +248,7 @@ void ECOJO::invert_correlation() {
     }
 }
 
-void ECOJO::stepwise(vector<int> &selected, vector<int> &remain, Eigen::VectorXd &b_cond, Eigen::VectorXd &se_cond, Eigen::VectorXd &p_cond) {
+void ECOJO::stepwise(vector<int>& selected, vector<int>& remain, Eigen::VectorXd& b_cond, Eigen::VectorXd& se_cond, Eigen::VectorXd& p_cond) {
     vector<double> p_buffer(p_values.data(), p_values.data() + p_values.size());
     int best = std::min_element(p_buffer.begin(), p_buffer.end()) - p_buffer.begin();
     if (p_buffer[best] >= p_cutoff) return;
@@ -278,7 +279,7 @@ void ECOJO::stepwise(vector<int> &selected, vector<int> &remain, Eigen::VectorXd
     LOGGER << "Finally, " << selected.size() << " associated probes are selected." << std::endl;
 }
 
-bool ECOJO::select_entry(vector<int> &selected, vector<int> &remain, Eigen::VectorXd &b_cond, Eigen::VectorXd &se_cond, Eigen::VectorXd &p_cond) {
+bool ECOJO::select_entry(vector<int>& selected, vector<int>& remain, Eigen::VectorXd& b_cond, Eigen::VectorXd& se_cond, Eigen::VectorXd& p_cond) {
     conditional(selected, remain, b_cond, se_cond, p_cond);
     vector<double> p_buffer(p_cond.data(), p_cond.data() + p_cond.size());
     while (!p_buffer.empty()) {
@@ -300,7 +301,7 @@ bool ECOJO::select_entry(vector<int> &selected, vector<int> &remain, Eigen::Vect
     return false;
 }
 
-void ECOJO::select_stay(vector<int> &selected, Eigen::VectorXd &b_joint, Eigen::VectorXd &se_joint, Eigen::VectorXd &p_joint) {
+void ECOJO::select_stay(vector<int>& selected, Eigen::VectorXd& b_joint, Eigen::VectorXd& se_joint, Eigen::VectorXd& p_joint) {
     while (!selected.empty()) {
         joint(selected, b_joint, se_joint, p_joint);
         vector<double> p_buffer(p_joint.data(), p_joint.data() + p_joint.size());
@@ -336,7 +337,7 @@ void ECOJO::select(double p_cutoff_value, double collinear_value) {
     write_selection(selected, b_joint, se_joint, p_joint);
 }
 
-void ECOJO::write_selection(const vector<int> &selected, const Eigen::VectorXd &b_joint, const Eigen::VectorXd &se_joint, const Eigen::VectorXd &p_joint) {
+void ECOJO::write_selection(const vector<int>& selected, const Eigen::VectorXd& b_joint, const Eigen::VectorXd& se_joint, const Eigen::VectorXd& p_joint) {
     string filename = output + ".slct.ecojo";
     LOGGER << "Saving the " << selected.size() << " independent signals to [" + filename + "] ..." << std::endl;
     std::ofstream output_file(filename);
@@ -372,7 +373,7 @@ void ECOJO::blup(double lambda) {
     }
 }
 
-int ECOJO::registerOption(map<string, vector<string>> &options_in) {
+int ECOJO::registerOption(map<string, vector<string>>& options_in) {
     options["out"] = options_in["out"][0];
     options["p"] = "5e-6";
     options["collinear"] = "0.9";
@@ -396,7 +397,7 @@ int ECOJO::registerOption(map<string, vector<string>> &options_in) {
     if (options_in.find("--ecojo-collinear") != options_in.end() && options_in["--ecojo-collinear"].size() == 1) {
         options["collinear"] = options_in["--ecojo-collinear"][0];
     }
-    for (const string &flag : {string("--efile"), string("--e-cor"), string("--ecojo"), string("--ecojo-slct"), string("--ecojo-blup"), string("--ecojo-p"), string("--ecojo-collinear")}) {
+    for (const string& flag : {string("--efile"), string("--e-cor"), string("--ecojo"), string("--ecojo-slct"), string("--ecojo-blup"), string("--ecojo-p"), string("--ecojo-collinear")}) {
         options_in.erase(flag);
     }
     return 1;

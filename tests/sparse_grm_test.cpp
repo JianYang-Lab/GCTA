@@ -10,17 +10,17 @@
 
 namespace {
 
-bool check(bool condition, const char *message){
-    if(condition) return true;
+bool check(bool condition, const char* message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-}
+} // namespace
 
-int main(){
+int main() {
     const auto directory = std::filesystem::temp_directory_path() /
-        ("gcta_sparse_grm_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
+                           ("gcta_sparse_grm_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);
     const auto prefix = (directory / "relationship").string();
     const std::string id_file = prefix + ".grm.id";
@@ -39,17 +39,17 @@ int main(){
     std::vector<uint32_t> remain;
     SpMat fam;
     readSparseGRM(prefix, fam, ids, remain);
-    if(!check(remain == std::vector<uint32_t>({0, 1}), "retained sample order differs") ||
+    if (!check(remain == std::vector<uint32_t>({0, 1}), "retained sample order differs") ||
         !check(fam.rows() == 2 && fam.cols() == 2 && fam.nonZeros() == 4,
                "sparse matrix dimensions differ")) return 1;
     const double expected[2][2] = {
         {1.1, 0.1},
         {0.1, 0.9},
     };
-    for(int row = 0; row < 2; row++){
-        for(int column = 0; column < 2; column++){
-            if(!check(std::abs(fam.coeff(row, column) - expected[row][column]) < 1e-12,
-                      "sparse matrix value or symmetry differs")) return 1;
+    for (int row = 0; row < 2; row++) {
+        for (int column = 0; column < 2; column++) {
+            if (!check(std::abs(fam.coeff(row, column) - expected[row][column]) < 1e-12,
+                       "sparse matrix value or symmetry differs")) return 1;
         }
     }
     std::filesystem::remove_all(directory);

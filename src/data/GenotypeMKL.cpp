@@ -17,14 +17,13 @@
 
 #include <vector>
 
-void GenotypeData::make_XMat_mkl(float *X)
-{
+void GenotypeData::make_XMat_mkl(float* X) {
     if (_mu.empty()) calcu_mu();
 
     MLMAGenotype::recode(X, _keep, _include, _dosage_flag, _geno_dose, _snp_1, _snp_2, _allele1, _ref_A);
 }
 
-void GenotypeData::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu) {
+void GenotypeData::std_XMat_mkl(float* X, vector<double>& sd_SNP, bool miss_with_mu) {
     if (_mu.empty()) calcu_mu();
 
     MLMAGenotype::standardize(X, sd_SNP, miss_with_mu, _keep, _include, _mu, _dosage_flag);
@@ -32,13 +31,12 @@ void GenotypeData::std_XMat_mkl(float *X, vector<double> &sd_SNP, bool miss_with
 
 ////////////
 // GRM
-void GenotypeData::make_grm_mkl(bool inbred)
-{
+void GenotypeData::make_grm_mkl(bool inbred) {
     check_autosome();
 
     unsigned long n = _keep.size(), m = _include.size();
     _geno_mkl = new float[n * m]; // alloc memory to X matrix
-    _grm_mkl = new float[n * n]; // alloc memory to A
+    _grm_mkl = new float[n * n];  // alloc memory to A
     _grm_N.resize(n, n);
 
     make_XMat_mkl(_geno_mkl);

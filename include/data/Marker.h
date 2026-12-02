@@ -23,13 +23,13 @@
 #include <utility>
 #include <vector>
 
-using std::vector;
+using std::map;
+using std::pair;
 using std::string;
 using std::to_string;
-using std::pair;
-using std::map;
+using std::vector;
 
-struct MarkerInfo{
+struct MarkerInfo {
     string chr;
     string name;
     uint32_t pd;
@@ -37,62 +37,62 @@ struct MarkerInfo{
     bool A_rev;
 };
 
-struct MarkerParam{
+struct MarkerParam {
     uint32_t rawCountSNP;
-    uint32_t rawCountSample; //if unknown, 0;
-    int compressFormat; // -1, don't know;
+    uint32_t rawCountSample; // if unknown, 0;
+    int compressFormat;      // -1, don't know;
     uint64_t posGenoDataStart;
 };
 
 class Marker {
 
-public:
+  public:
     Marker();
     uint32_t count_raw(int part = -1);
     uint32_t count_extract();
     uint32_t getRawIndex(uint32_t extractedIndex);
-    vector<uint32_t>& get_extract_index(); // return the raw index for autosome;
+    vector<uint32_t>& get_extract_index();         // return the raw index for autosome;
     vector<uint32_t> get_extract_index_autosome(); // return the extract index for autosome; //not raw index
     vector<uint32_t> get_extract_index_X();
     int getMIndex(uint32_t raw_index);
-    void getStartPosSize(uint32_t raw_index, uint64_t &pos, uint64_t &size);
+    void getStartPosSize(uint32_t raw_index, uint64_t& pos, uint64_t& size);
     bool isEffecRev(uint32_t extractedIndex);
     bool isEffecRevRaw(uint32_t rawIndex);
-    string get_marker(int rawindex, bool bflip=false);
-    string getMarkerStrExtract(int extractindex, bool bflip=false);
+    string get_marker(int rawindex, bool bflip = false);
+    string getMarkerStrExtract(int extractindex, bool bflip = false);
     static int registerOption(map<string, vector<string>>& options_in);
     static void processMain();
-    static MarkerInfo extractBgenMarkerInfo(FILE *h_bgen, uint64_t &pos);
-    static MarkerParam getBgenMarkerParam(FILE *h_bgen, string &outputs);
+    static MarkerInfo extractBgenMarkerInfo(FILE* h_bgen, uint64_t& pos);
+    static MarkerParam getBgenMarkerParam(FILE* h_bgen, string& outputs);
     void extract_marker(vector<string> markers, bool isExtract);
     void reset_exclude();
     void keep_raw_index(const vector<uint32_t>& keep_index);
     void keep_extracted_index(const vector<uint32_t>& keep_index);
-    void matchSNPListFile(string filename, int num_min_fields, const vector<int>& field_return, vector<string> &fields, vector<bool>& a_rev, bool update_a_rev = false);
+    void matchSNPListFile(string filename, int num_min_fields, const vector<int>& field_return, vector<string>& fields, vector<bool>& a_rev, bool update_a_rev = false);
     void save_marker(string filename);
     vector<uint32_t> getNextWindowIndex(uint32_t cur_marker_index, uint32_t window, bool& chr_ends, bool& isX, bool retRaw = true);
-    uint32_t getNextSize(const vector<uint32_t> &rawRef, uint32_t curExtractIndex, uint32_t num, int &fileIndex, bool &chr_ends, uint8_t &isSexXY);
+    uint32_t getNextSize(const vector<uint32_t>& rawRef, uint32_t curExtractIndex, uint32_t num, int& fileIndex, bool& chr_ends, uint8_t& isSexXY);
     uint32_t getNextWindowSize(uint32_t cur_marker_index, uint32_t window);
 
     MarkerParam getMarkerParams(int part_num);
-    uint8_t mapCHR(string chr_str, bool &success);
+    uint8_t mapCHR(string chr_str, bool& success);
 
     uint64_t getMaxGenoMarkerUptrSize();
     vector<pair<string, vector<uint32_t>>> read_gene(string gfile);
 
-private:
+  private:
     vector<uint8_t> chr;
     vector<string> name;
     vector<float> gd;
     vector<uint32_t> pd;
     vector<string> a1;
     vector<string> a2;
-    vector<bool> A_rev; //effect allele;
+    vector<bool> A_rev; // effect allele;
     vector<uint64_t> byte_start;
     vector<uint64_t> byte_size;
     vector<uint32_t> raw_limits;
 
-    //bgen
+    // bgen
     uint64_t maxGeno1ByteSize = 0;
 
     vector<uint32_t> index_extract;
@@ -118,5 +118,4 @@ private:
     vector<MarkerParam> markerParams;
 };
 
-
-#endif //GCTA2_MARKER_H
+#endif // GCTA2_MARKER_H

@@ -450,44 +450,44 @@ struct LegacyBatOptions {
     bool mbatPrintAllP = false;
 };
 
-const std::vector<OptionSpec> &allOptionSpecs();
-const OptionRegistry &legacyOptionRegistry();
+const std::vector<OptionSpec>& allOptionSpecs();
+const OptionRegistry& legacyOptionRegistry();
 std::vector<std::string> v2SupportedFlags();
-const OptionRegistry &v2OptionRegistry();
-void applyLegacyGeneralOption(LegacyGeneralOptions &options,
-                              const ParsedOption &option);
-void applyLegacyDataOption(LegacyDataOptions &options,
-                           LegacyGeneralOptions &general,
-                           const ParsedOption &option);
-void applyLegacyGrmOption(LegacyGrmOptions &options,
-                          LegacyGeneralOptions &general,
-                          const ParsedOption &option);
-void applyLegacyPopulationOption(LegacyPopulationOptions &options,
-                                 LegacyGrmOptions &grm,
-                                 LegacyGeneralOptions &general,
-                                 const ParsedOption &option);
-void applyLegacyLdOption(LegacyLdOptions &options,
-                         LegacyGeneralOptions &general,
-                         const ParsedOption &option);
-void applyLegacySimulationOption(LegacySimulationOptions &options,
-                                 const ParsedOption &option);
-void applyLegacyRemlOption(LegacyRemlOptions &options,
-                           LegacyGrmOptions &grm,
-                           LegacyGeneralOptions &general,
-                           const ParsedOption &option);
-void applyLegacyBivarRemlOption(LegacyRemlOptions &options,
-                                LegacyGeneralOptions &general,
-                                const ParsedOption &option);
-void applyLegacyMlmaOption(LegacyMlmaOptions &options,
-                           LegacyRemlOptions &reml,
-                           LegacyGeneralOptions &general,
-                           const ParsedOption &option);
-void applyLegacyCojoOption(LegacyCojoOptions &options,
-                           const ParsedOption &option);
-void applyLegacyBatOption(LegacyBatOptions &options,
-                          LegacyGeneralOptions &general,
-                          const ParsedOption &option);
+const OptionRegistry& v2OptionRegistry();
+void applyLegacyGeneralOption(LegacyGeneralOptions& options,
+                              const ParsedOption& option);
+void applyLegacyDataOption(LegacyDataOptions& options,
+                           LegacyGeneralOptions& general,
+                           const ParsedOption& option);
+void applyLegacyGrmOption(LegacyGrmOptions& options,
+                          LegacyGeneralOptions& general,
+                          const ParsedOption& option);
+void applyLegacyPopulationOption(LegacyPopulationOptions& options,
+                                 LegacyGrmOptions& grm,
+                                 LegacyGeneralOptions& general,
+                                 const ParsedOption& option);
+void applyLegacyLdOption(LegacyLdOptions& options,
+                         LegacyGeneralOptions& general,
+                         const ParsedOption& option);
+void applyLegacySimulationOption(LegacySimulationOptions& options,
+                                 const ParsedOption& option);
+void applyLegacyRemlOption(LegacyRemlOptions& options,
+                           LegacyGrmOptions& grm,
+                           LegacyGeneralOptions& general,
+                           const ParsedOption& option);
+void applyLegacyBivarRemlOption(LegacyRemlOptions& options,
+                                LegacyGeneralOptions& general,
+                                const ParsedOption& option);
+void applyLegacyMlmaOption(LegacyMlmaOptions& options,
+                           LegacyRemlOptions& reml,
+                           LegacyGeneralOptions& general,
+                           const ParsedOption& option);
+void applyLegacyCojoOption(LegacyCojoOptions& options,
+                           const ParsedOption& option);
+void applyLegacyBatOption(LegacyBatOptions& options,
+                          LegacyGeneralOptions& general,
+                          const ParsedOption& option);
 
-}
+} // namespace cli
 
 #endif

@@ -14,11 +14,10 @@ using std::vector;
 namespace RelationshipIO {
 
 static void write_ids(
-    const string &prefix,
-    const vector<string> &family_ids,
-    const vector<string> &individual_ids,
-    const string &matrix_file
-) {
+    const string& prefix,
+    const vector<string>& family_ids,
+    const vector<string>& individual_ids,
+    const string& matrix_file) {
     string filename = prefix + ".grm.id";
     std::ofstream output(filename);
     if (!output) LOGGER.e(0, "cannot open file [" + filename + "] to write.");
@@ -29,10 +28,9 @@ static void write_ids(
 }
 
 static string write_binary(
-    const string &prefix,
-    const Eigen::MatrixXd &matrix,
-    const Eigen::MatrixXd &denominators
-) {
+    const string& prefix,
+    const Eigen::MatrixXd& matrix,
+    const Eigen::MatrixXd& denominators) {
     string matrix_file = prefix + ".grm.bin";
     std::fstream matrix_output(matrix_file, std::ios::out | std::ios::binary);
     if (!matrix_output) LOGGER.e(0, "cannot open file [" + matrix_file + "] to write.");
@@ -44,9 +42,9 @@ static string write_binary(
     for (int row = 0; row < sample_count; row++) {
         for (int column = 0; column <= row; column++) {
             float value = static_cast<float>(matrix(row, column));
-            matrix_output.write(reinterpret_cast<char *>(&value), sizeof(value));
+            matrix_output.write(reinterpret_cast<char*>(&value), sizeof(value));
             float denominator = static_cast<float>(denominators(row, column));
-            count_output.write(reinterpret_cast<char *>(&denominator), sizeof(denominator));
+            count_output.write(reinterpret_cast<char*>(&denominator), sizeof(denominator));
         }
     }
     if (!matrix_output.good() || !count_output.good()) {
@@ -60,10 +58,9 @@ static string write_binary(
 }
 
 static string write_gzip(
-    const string &prefix,
-    const Eigen::MatrixXd &matrix,
-    const Eigen::MatrixXd &denominators
-) {
+    const string& prefix,
+    const Eigen::MatrixXd& matrix,
+    const Eigen::MatrixXd& denominators) {
     string matrix_file = prefix + ".grm.gz";
     gzFile output = gzopen(matrix_file.c_str(), "wb");
     if (!output) LOGGER.e(0, "cannot open file [" + matrix_file + "] to write.");
@@ -87,13 +84,12 @@ static string write_gzip(
 }
 
 void write(
-    const string &prefix,
-    const vector<string> &family_ids,
-    const vector<string> &individual_ids,
-    const Eigen::MatrixXd &matrix,
-    const Eigen::MatrixXd &denominators,
-    bool binary
-) {
+    const string& prefix,
+    const vector<string>& family_ids,
+    const vector<string>& individual_ids,
+    const Eigen::MatrixXd& matrix,
+    const Eigen::MatrixXd& denominators,
+    bool binary) {
     if (family_ids.size() != individual_ids.size() || family_ids.size() != static_cast<size_t>(matrix.rows())) {
         LOGGER.e(0, "inconsistent relationship matrix and sample IDs.");
     }
@@ -101,4 +97,4 @@ void write(
     write_ids(prefix, family_ids, individual_ids, matrix_file);
 }
 
-}
+} // namespace RelationshipIO

@@ -48,243 +48,240 @@
 #include <stdlib.h>
 #include <utility>
 
-void option(int option_num, char* option_str[])
-{
+void option(int option_num, char* option_str[]) {
     int i = 0, j = 0;
 
     // OpenMP
     cli::LegacyGeneralOptions general;
-    bool &thread_flag = general.threadFlag;
-    int &thread_num = general.threadNum;
+    bool& thread_flag = general.threadFlag;
+    int& thread_num = general.threadNum;
 
     // raw genotype data
-    string &RG_fname_file = general.rawFilenameFile;
-    string &RG_summary_file = general.rawSummaryFile;
-    double &GC_cutoff = general.gcCutoff;
+    string& RG_fname_file = general.rawFilenameFile;
+    string& RG_summary_file = general.rawSummaryFile;
+    double& GC_cutoff = general.gcCutoff;
 
     // data management
     cli::LegacyDataOptions data;
-    string &bfile = data.bfile;
-    string &bfile2 = data.bfile2;
-    string &bfile_list = data.bfileList;
-    string &update_sex_file = data.updateSexFile;
-    string &update_freq_file = data.updateFreqFile;
-    string &update_refA_file = data.updateRefAFile;
-    string &kp_indi_file = data.keepIndiFile;
-    string &rm_indi_file = data.removeIndiFile;
-    string &extract_snp_file = data.extractSnpFile;
-    string &exclude_snp_file = data.excludeSnpFile;
-    string &extract_snp_name = data.extractSnpName;
-    string &exclude_snp_name = data.excludeSnpName;
-    string &out = data.out;
-    bool &make_bed_flag = data.makeBedFlag;
-    bool &dose_mach_flag = data.doseMachFlag;
-    bool &dose_mach_gz_flag = data.doseMachGzFlag;
-    bool &dose_beagle_flag = data.doseBeagleFlag;
-    bool &bfile2_flag = data.bfile2Flag;
-    bool &out_freq_flag = data.outFreqFlag;
-    bool &out_ssq_flag = data.outSsqFlag;
-    bool &recode = data.recode;
-    bool &recode_nomiss = data.recodeNomiss;
-    bool &recode_std = data.recodeStd;
-    bool &save_ram = data.saveRam;
-    bool &autosome_flag = data.autosomeFlag;
-    int &bfile_flag = data.bfileFlag;
-    int &autosome_num = data.autosomeNum;
-    int &extract_chr_start = data.extractChrStart;
-    int &extract_chr_end = data.extractChrEnd;
-    int &extract_region_chr = data.extractRegionChr;
-    int &extract_region_bp = data.extractRegionBp;
-    int &extract_region_wind = data.extractRegionWind;
-    int &exclude_region_chr = data.excludeRegionChr;
-    int &exclude_region_bp = data.excludeRegionBp;
-    int &exclude_region_wind = data.extractRegionWind;
-    string &dose_file = data.doseFile;
-    string &dose_info_file = data.doseInfoFile;
-    string &update_impRsq_file = data.updateImpRsqFile;
-    double &maf = data.maf;
-    double &max_maf = data.maxMaf;
-    double &dose_Rsq_cutoff = data.doseRsqCutoff;
-    vector<string> &multi_bfiles = data.multiBfiles;
+    string& bfile = data.bfile;
+    string& bfile2 = data.bfile2;
+    string& bfile_list = data.bfileList;
+    string& update_sex_file = data.updateSexFile;
+    string& update_freq_file = data.updateFreqFile;
+    string& update_refA_file = data.updateRefAFile;
+    string& kp_indi_file = data.keepIndiFile;
+    string& rm_indi_file = data.removeIndiFile;
+    string& extract_snp_file = data.extractSnpFile;
+    string& exclude_snp_file = data.excludeSnpFile;
+    string& extract_snp_name = data.extractSnpName;
+    string& exclude_snp_name = data.excludeSnpName;
+    string& out = data.out;
+    bool& make_bed_flag = data.makeBedFlag;
+    bool& dose_mach_flag = data.doseMachFlag;
+    bool& dose_mach_gz_flag = data.doseMachGzFlag;
+    bool& dose_beagle_flag = data.doseBeagleFlag;
+    bool& bfile2_flag = data.bfile2Flag;
+    bool& out_freq_flag = data.outFreqFlag;
+    bool& out_ssq_flag = data.outSsqFlag;
+    bool& recode = data.recode;
+    bool& recode_nomiss = data.recodeNomiss;
+    bool& recode_std = data.recodeStd;
+    bool& save_ram = data.saveRam;
+    bool& autosome_flag = data.autosomeFlag;
+    int& bfile_flag = data.bfileFlag;
+    int& autosome_num = data.autosomeNum;
+    int& extract_chr_start = data.extractChrStart;
+    int& extract_chr_end = data.extractChrEnd;
+    int& extract_region_chr = data.extractRegionChr;
+    int& extract_region_bp = data.extractRegionBp;
+    int& extract_region_wind = data.extractRegionWind;
+    int& exclude_region_chr = data.excludeRegionChr;
+    int& exclude_region_bp = data.excludeRegionBp;
+    int& exclude_region_wind = data.extractRegionWind;
+    string& dose_file = data.doseFile;
+    string& dose_info_file = data.doseInfoFile;
+    string& update_impRsq_file = data.updateImpRsqFile;
+    double& maf = data.maf;
+    double& max_maf = data.maxMaf;
+    double& dose_Rsq_cutoff = data.doseRsqCutoff;
+    vector<string>& multi_bfiles = data.multiBfiles;
 
     // GRM
     cli::LegacyGrmOptions grm;
-    bool &ibc = grm.ibc;
-    bool &ibc_all = grm.ibcAll;
-    bool &grm_flag = grm.grmFlag;
-    bool &grm_bin_flag = grm.grmBinFlag;
-    bool &m_grm_flag = grm.mGrmFlag;
-    bool &m_grm_bin_flag = grm.mGrmBinFlag;
-    bool &make_grm_flag = grm.makeGrmFlag;
-    bool &make_grm_inbred_flag = grm.makeGrmInbredFlag;
-    bool &dominance_flag = grm.dominanceFlag;
-    bool &make_grm_xchar_flag = grm.makeGrmXcharFlag;
-    bool &grm_out_bin_flag = grm.grmOutBinFlag;
-    bool &make_grm_f3_flag = grm.makeGrmF3Flag;
-    bool &align_grm_flag = grm.alignGrmFlag;
-    bool &pca_flag = grm.pcaFlag;
-    double &grm_adj_fac = grm.grmAdjFac;
-    double &grm_cutoff = grm.grmCutoff;
-    double &rm_high_ld_cutoff = grm.rmHighLdCutoff;
-    double &bK_threshold = grm.bKThreshold;
-    int &dosage_compen = grm.dosageCompen;
-    int &out_pc_num = grm.outPcNum;
-    int &make_grm_mtd = grm.makeGrmMtd;
-    string &grm_file = grm.grmFile;
+    bool& ibc = grm.ibc;
+    bool& ibc_all = grm.ibcAll;
+    bool& grm_flag = grm.grmFlag;
+    bool& grm_bin_flag = grm.grmBinFlag;
+    bool& m_grm_flag = grm.mGrmFlag;
+    bool& m_grm_bin_flag = grm.mGrmBinFlag;
+    bool& make_grm_flag = grm.makeGrmFlag;
+    bool& make_grm_inbred_flag = grm.makeGrmInbredFlag;
+    bool& dominance_flag = grm.dominanceFlag;
+    bool& make_grm_xchar_flag = grm.makeGrmXcharFlag;
+    bool& grm_out_bin_flag = grm.grmOutBinFlag;
+    bool& make_grm_f3_flag = grm.makeGrmF3Flag;
+    bool& align_grm_flag = grm.alignGrmFlag;
+    bool& pca_flag = grm.pcaFlag;
+    double& grm_adj_fac = grm.grmAdjFac;
+    double& grm_cutoff = grm.grmCutoff;
+    double& rm_high_ld_cutoff = grm.rmHighLdCutoff;
+    double& bK_threshold = grm.bKThreshold;
+    int& dosage_compen = grm.dosageCompen;
+    int& out_pc_num = grm.outPcNum;
+    int& make_grm_mtd = grm.makeGrmMtd;
+    string& grm_file = grm.grmFile;
 
     // population and projection
     cli::LegacyPopulationOptions population;
-    bool &pcl_flag = population.pclFlag;
-    bool &project_flag = population.projectFlag;
-    string &paa_file = population.paaFile;
-    string &pc_file = population.pcFile;
-    string &project_file = population.projectFile;
-    int &project_N = population.projectN;
-
+    bool& pcl_flag = population.pclFlag;
+    bool& project_flag = population.projectFlag;
+    string& paa_file = population.paaFile;
+    string& pc_file = population.pcFile;
+    string& project_file = population.projectFile;
+    int& project_N = population.projectN;
 
     // LD
     cli::LegacyLdOptions ld;
-    string &LD_file = ld.ldFile;
-    string &ld_score_multi_file = ld.ldScoreMultiFile;
-    bool &LD = ld.ld;
-    bool &LD_search = ld.ldSearch;
-    bool &LD_i = ld.ldI;
-    bool &ld_score_flag = ld.ldScoreFlag;
-    bool &ld_max_rsq_flag = ld.ldMaxRsqFlag;
-    bool &ld_mean_rsq_seg_flag = ld.ldMeanRsqSegFlag;
-    bool &ldscore_adj_flag = ld.ldscoreAdjFlag;
-    int &LD_step = ld.ldStep;
-    double &LD_wind = ld.ldWind;
-    double &LD_sig = ld.ldSig;
-    double &LD_prune_rsq = ld.ldPruneRsq;
-    double &LD_rsq_cutoff = ld.ldRsqCutoff;
-    double &LD_seg = ld.ldSeg;
+    string& LD_file = ld.ldFile;
+    string& ld_score_multi_file = ld.ldScoreMultiFile;
+    bool& LD = ld.ld;
+    bool& LD_search = ld.ldSearch;
+    bool& LD_i = ld.ldI;
+    bool& ld_score_flag = ld.ldScoreFlag;
+    bool& ld_max_rsq_flag = ld.ldMaxRsqFlag;
+    bool& ld_mean_rsq_seg_flag = ld.ldMeanRsqSegFlag;
+    bool& ldscore_adj_flag = ld.ldscoreAdjFlag;
+    int& LD_step = ld.ldStep;
+    double& LD_wind = ld.ldWind;
+    double& LD_sig = ld.ldSig;
+    double& LD_prune_rsq = ld.ldPruneRsq;
+    double& LD_rsq_cutoff = ld.ldRsqCutoff;
+    double& LD_seg = ld.ldSeg;
 
     // initialize paramters for simulation based on real genotype data
     cli::LegacySimulationOptions simulation;
-    bool &simu_qt_flag = simulation.simuQtFlag;
-    bool &simu_cc = simulation.simuCc;
-    bool &simu_emb_flag = simulation.simuEmbFlag;
-    bool &simu_output_causal = simulation.simuOutputCausal;
-    int &simu_rep = simulation.simuRep;
-    int &simu_case_num = simulation.simuCaseNum;
-    int &simu_control_num = simulation.simuControlNum;
-    int &simu_eff_mod = simulation.simuEffMod;
-    double &simu_h2 = simulation.simuH2;
-    double &simu_K = simulation.simuK;
-    double &simu_seed = simulation.simuSeed;
-    string &simu_causal = simulation.simuCausal;
+    bool& simu_qt_flag = simulation.simuQtFlag;
+    bool& simu_cc = simulation.simuCc;
+    bool& simu_emb_flag = simulation.simuEmbFlag;
+    bool& simu_output_causal = simulation.simuOutputCausal;
+    int& simu_rep = simulation.simuRep;
+    int& simu_case_num = simulation.simuCaseNum;
+    int& simu_control_num = simulation.simuControlNum;
+    int& simu_eff_mod = simulation.simuEffMod;
+    double& simu_h2 = simulation.simuH2;
+    double& simu_K = simulation.simuK;
+    double& simu_seed = simulation.simuSeed;
+    string& simu_causal = simulation.simuCausal;
 
     // estimate genetic distance based on hapmap_data
-    bool &hapmap_genet_dst = simulation.hapmapGenetDst;
-    string &hapmap_genet_dst_file = simulation.hapmapGenetDstFile;
+    bool& hapmap_genet_dst = simulation.hapmapGenetDst;
+    string& hapmap_genet_dst_file = simulation.hapmapGenetDstFile;
 
     // REML analysis
     cli::LegacyRemlOptions reml;
-    bool &prevalence_flag = reml.prevalenceFlag;
-    bool &reml_force_converge_flag = reml.remlForceConvergeFlag;
-    bool &reml_no_converge_flag = reml.remlNoConvergeFlag;
-    bool &reml_fixed_var_flag = reml.remlFixedVarFlag;
-    int &mphen = reml.mphen;
-    int &mphen2 = reml.mphen2;
-    int &reml_mtd = reml.remlMtd;
-    int &MaxIter = reml.maxIter;
-    bool &reml_allow_constrain_run = reml.remlAllowConstrainRun;
-    double &prevalence = reml.prevalence;
-    double &prevalence2 = reml.prevalence2;
-    bool &reml_flag = reml.remlFlag;
-    bool &pred_rand_eff = reml.predRandEff;
-    bool &est_fix_eff = reml.estFixEff;
-    bool &est_fix_eff_var = reml.estFixEffVar;
-    bool &blup_snp_flag = reml.blupSnpFlag;
-    bool &no_constrain = reml.noConstrain;
-    bool &reml_lrt_flag = reml.remlLrtFlag;
-    bool &no_lrt = reml.noLrt;
-    bool &bivar_reml_flag = reml.bivarRemlFlag;
-    bool &ignore_Ce = reml.ignoreCe;
-    bool &within_family = reml.withinFamily;
-    bool &reml_bending = reml.remlBending;
-    bool &HE_reg_flag = reml.heRegFlag;
-    bool &reml_diag_one = reml.remlDiagOne;
-    bool &bivar_no_constrain = reml.bivarNoConstrain;
-    int &reml_diagV_adj = reml.remlDiagVAdj;
-    double &reml_diag_mul = reml.remlDiagMul;
-    int &reml_inv_method = reml.remlInvMethod;
-    bool &cv_blup = reml.cvBlup;
-    bool &HE_reg_bivar_flag = reml.heRegBivarFlag;
-    string &weight_file = reml.weightFile;
-    string &phen_file = reml.phenFile;
-    string &qcovar_file = reml.qcovarFile;
-    string &covar_file = reml.covarFile;
-    string &qgxe_file = reml.qgxeFile;
-    string &gxe_file = reml.gxeFile;
-    string &blup_indi_file = reml.blupIndiFile;
-    vector<double> &reml_priors = reml.remlPriors;
-    vector<double> &reml_priors_var = reml.remlPriorsVar;
-    vector<double> &fixed_rg_val = reml.fixedRgVal;
-    vector<int> &reml_drop = reml.remlDrop;
+    bool& prevalence_flag = reml.prevalenceFlag;
+    bool& reml_force_converge_flag = reml.remlForceConvergeFlag;
+    bool& reml_no_converge_flag = reml.remlNoConvergeFlag;
+    bool& reml_fixed_var_flag = reml.remlFixedVarFlag;
+    int& mphen = reml.mphen;
+    int& mphen2 = reml.mphen2;
+    int& reml_mtd = reml.remlMtd;
+    int& MaxIter = reml.maxIter;
+    bool& reml_allow_constrain_run = reml.remlAllowConstrainRun;
+    double& prevalence = reml.prevalence;
+    double& prevalence2 = reml.prevalence2;
+    bool& reml_flag = reml.remlFlag;
+    bool& pred_rand_eff = reml.predRandEff;
+    bool& est_fix_eff = reml.estFixEff;
+    bool& est_fix_eff_var = reml.estFixEffVar;
+    bool& blup_snp_flag = reml.blupSnpFlag;
+    bool& no_constrain = reml.noConstrain;
+    bool& reml_lrt_flag = reml.remlLrtFlag;
+    bool& no_lrt = reml.noLrt;
+    bool& bivar_reml_flag = reml.bivarRemlFlag;
+    bool& ignore_Ce = reml.ignoreCe;
+    bool& within_family = reml.withinFamily;
+    bool& reml_bending = reml.remlBending;
+    bool& HE_reg_flag = reml.heRegFlag;
+    bool& reml_diag_one = reml.remlDiagOne;
+    bool& bivar_no_constrain = reml.bivarNoConstrain;
+    int& reml_diagV_adj = reml.remlDiagVAdj;
+    double& reml_diag_mul = reml.remlDiagMul;
+    int& reml_inv_method = reml.remlInvMethod;
+    bool& cv_blup = reml.cvBlup;
+    bool& HE_reg_bivar_flag = reml.heRegBivarFlag;
+    string& weight_file = reml.weightFile;
+    string& phen_file = reml.phenFile;
+    string& qcovar_file = reml.qcovarFile;
+    string& covar_file = reml.covarFile;
+    string& qgxe_file = reml.qgxeFile;
+    string& gxe_file = reml.gxeFile;
+    string& blup_indi_file = reml.blupIndiFile;
+    vector<double>& reml_priors = reml.remlPriors;
+    vector<double>& reml_priors_var = reml.remlPriorsVar;
+    vector<double>& fixed_rg_val = reml.fixedRgVal;
+    vector<int>& reml_drop = reml.remlDrop;
 
     // Joint analysis of GWAS MA
     cli::LegacyCojoOptions cojo;
-    string &massoc_file = cojo.massocFile;
-    string &massoc_init_snplist = cojo.massocInitSnplist;
-    string &massoc_cond_snplist = cojo.massocCondSnplist;
-    int &massoc_wind = cojo.massocWind;
-    int &massoc_top_SNPs = cojo.massocTopSNPs;
-    int &massoc_mld_slct_alg = cojo.massocMldSlctAlg;
-    double &massoc_p = cojo.massocP;
-    double &massoc_collinear = cojo.massocCollinear;
-    double &massoc_sblup_fac = cojo.massocSblupFac;
-    double &massoc_gc_val = cojo.massocGcVal;
-    bool &massoc_slct_flag = cojo.massocSlctFlag;
-    bool &massoc_joint_flag = cojo.massocJointFlag;
-    bool &massoc_sblup_flag = cojo.massocSblupFlag;
-    bool &massoc_gc_flag = cojo.massocGcFlag;
-    bool &massoc_actual_geno_flag = cojo.massocActualGenoFlag;
-    double &massoc_out_pC_thresh = cojo.massocOutPThresh;
+    string& massoc_file = cojo.massocFile;
+    string& massoc_init_snplist = cojo.massocInitSnplist;
+    string& massoc_cond_snplist = cojo.massocCondSnplist;
+    int& massoc_wind = cojo.massocWind;
+    int& massoc_top_SNPs = cojo.massocTopSNPs;
+    int& massoc_mld_slct_alg = cojo.massocMldSlctAlg;
+    double& massoc_p = cojo.massocP;
+    double& massoc_collinear = cojo.massocCollinear;
+    double& massoc_sblup_fac = cojo.massocSblupFac;
+    double& massoc_gc_val = cojo.massocGcVal;
+    bool& massoc_slct_flag = cojo.massocSlctFlag;
+    bool& massoc_joint_flag = cojo.massocJointFlag;
+    bool& massoc_sblup_flag = cojo.massocSblupFlag;
+    bool& massoc_gc_flag = cojo.massocGcFlag;
+    bool& massoc_actual_geno_flag = cojo.massocActualGenoFlag;
+    double& massoc_out_pC_thresh = cojo.massocOutPThresh;
 
-    // mixed linear model association 
+    // mixed linear model association
     cli::LegacyMlmaOptions mlma;
-    bool &mlma_flag = mlma.mlmaFlag;
-    bool &mlma_loco_flag = mlma.mlmaLocoFlag;
-    bool &mlma_no_adj_covar = mlma.mlmaNoAdjCovar;
-    string &subtract_grm_file = mlma.subtractGrmFile;
+    bool& mlma_flag = mlma.mlmaFlag;
+    bool& mlma_loco_flag = mlma.mlmaLocoFlag;
+    bool& mlma_no_adj_covar = mlma.mlmaNoAdjCovar;
+    string& subtract_grm_file = mlma.subtractGrmFile;
 
     // Fst
-    bool &fst_flag = population.fstFlag;
-    string &subpopu_file = population.subpopuFile;
+    bool& fst_flag = population.fstFlag;
+    string& subpopu_file = population.subpopuFile;
 
     // fastBAT gene-based association test
     cli::LegacyBatOptions bat;
-    bool &sbat_seg_flag = bat.sbatSegFlag;
-    double &sbat_ld_cutoff = bat.sbatLdCutoff;
-    bool &sbat_write_snpset = bat.sbatWriteSnpset;
-    string &sbat_sAssoc_file = bat.sbatSAssocFile;
-    string &sbat_gAnno_file = bat.sbatGAnnoFile;
-    string &sbat_snpset_file = bat.sbatSnpsetFile;
-    int &sbat_wind = bat.sbatWind;
-    int &sbat_seg_size = bat.sbatSegSize;
+    bool& sbat_seg_flag = bat.sbatSegFlag;
+    double& sbat_ld_cutoff = bat.sbatLdCutoff;
+    bool& sbat_write_snpset = bat.sbatWriteSnpset;
+    string& sbat_sAssoc_file = bat.sbatSAssocFile;
+    string& sbat_gAnno_file = bat.sbatGAnnoFile;
+    string& sbat_snpset_file = bat.sbatSnpsetFile;
+    int& sbat_wind = bat.sbatWind;
+    int& sbat_seg_size = bat.sbatSegSize;
 
     // mBAT gene-based association test
-    double &mbat_svd_gamma = bat.mbatSvdGamma;
-    bool &mbat_write_snpset = bat.mbatWriteSnpset;
-    string &mbat_sAssoc_file = bat.mbatSAssocFile;
-    string &mbat_gAnno_file = bat.mbatGAnnoFile;
-    string &mbat_snpset_file = bat.mbatSnpsetFile;
-    int &mbat_wind = bat.mbatWind;
-    bool &mbat_print_all_p = bat.mbatPrintAllP;
-   
+    double& mbat_svd_gamma = bat.mbatSvdGamma;
+    bool& mbat_write_snpset = bat.mbatWriteSnpset;
+    string& mbat_sAssoc_file = bat.mbatSAssocFile;
+    string& mbat_gAnno_file = bat.mbatGAnnoFile;
+    string& mbat_snpset_file = bat.mbatSnpsetFile;
+    int& mbat_wind = bat.mbatWind;
+    bool& mbat_print_all_p = bat.mbatPrintAllP;
 
     double freq_thresh = 0.2;
 
     // Adjustment for PC
-    bool &gwas_data_flag = population.gwasDataFlag;
-    bool &gwas_adj_pc_flag = population.gwasAdjPcFlag;
-    int &pc_adj_wind_size = population.pcAdjWindSize;
-    string &pcadjust_list_file = population.pcadjustListFile;
+    bool& gwas_data_flag = population.gwasDataFlag;
+    bool& gwas_adj_pc_flag = population.gwasAdjPcFlag;
+    int& pc_adj_wind_size = population.pcAdjWindSize;
+    string& pcadjust_list_file = population.pcadjustListFile;
 
     int argc = option_num;
-    vector<char *> argv(option_num + 2);
+    vector<char*> argv(option_num + 2);
     for (i = 0; i < option_num; i++) argv[i] = option_str[i];
     argv[option_num] = const_cast<char*>("gcta");
     argv[option_num + 1] = const_cast<char*>("gcta");
@@ -294,53 +291,43 @@ void option(int option_num, char* option_str[])
             const cli::ParseResult parsed = cli::parseCommandLine(
                 cli::legacyOptionRegistry(), argc - i + 1, argv.data() + i - 1,
                 cli::UnknownOptionPolicy::Stop);
-            for(const cli::ParsedOption &parsedOption : parsed.options) {
-                if(parsedOption.id
-                   >= static_cast<cli::OptionId>(
-                       cli::LegacyOptionId::FastBatLdCutoff)) {
+            for (const cli::ParsedOption& parsedOption : parsed.options) {
+                if (parsedOption.id >= static_cast<cli::OptionId>(
+                                           cli::LegacyOptionId::FastBatLdCutoff)) {
                     applyLegacyBatOption(bat, general, parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::CojoFile)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::CojoFile)) {
                     applyLegacyCojoOption(cojo, parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::Mlma)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::Mlma)) {
                     applyLegacyMlmaOption(mlma, reml, general, parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::RemlBivar)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::RemlBivar)) {
                     applyLegacyBivarRemlOption(reml, general, parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::HeReg)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::HeReg)) {
                     applyLegacyRemlOption(reml, grm, general, parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::SimuQt)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::SimuQt)) {
                     applyLegacySimulationOption(simulation, parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::Ld)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::Ld)) {
                     applyLegacyLdOption(ld, general, parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::Paa)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::Paa)) {
                     applyLegacyPopulationOption(population, grm, general,
                                                 parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::Mgrm)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::Mgrm)) {
                     applyLegacyGrmOption(grm, general, parsedOption);
-                } else if(parsedOption.id
-                          >= static_cast<cli::OptionId>(
-                              cli::LegacyOptionId::Bfile)) {
+                } else if (parsedOption.id >= static_cast<cli::OptionId>(
+                                                  cli::LegacyOptionId::Bfile)) {
                     applyLegacyDataOption(data, general, parsedOption);
                 } else {
                     applyLegacyGeneralOption(general, parsedOption);
                 }
             }
-            if(!parsed.unknownIndex.has_value()) break;
+            if (!parsed.unknownIndex.has_value()) break;
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
@@ -354,22 +341,22 @@ void option(int option_num, char* option_str[])
     // conflicted options
     LOGGER << endl;
     if (bfile2_flag && !bfile_flag) LOGGER.e(0, "the option --bfile2 should always go with the option --bfile.");
-    if(bfile_flag && grm_cutoff>-1.0) LOGGER.e(0, "the --grm-cutoff option is invalid when used in combination with the --bfile option.");
+    if (bfile_flag && grm_cutoff > -1.0) LOGGER.e(0, "the --grm-cutoff option is invalid when used in combination with the --bfile option.");
     if (m_grm_flag) {
         if (grm_flag) {
             grm_flag = false;
             LOGGER << "Warning: --grm option suppressed by the --mgrm option." << endl;
         }
-        if (grm_cutoff>-1.0) {
+        if (grm_cutoff > -1.0) {
             grm_cutoff = -2.0;
             LOGGER << "Warning: --grm-cutoff option suppressed by the --mgrm option." << endl;
         }
     }
     if (pca_flag) {
-        if (grm_adj_fac>-1.0) {
+        if (grm_adj_fac > -1.0) {
             grm_adj_fac = -2.0;
             LOGGER << "Warning: --grm-adj option suppressed by the --pca option." << endl;
-        } else if (dosage_compen>-1) {
+        } else if (dosage_compen > -1) {
             grm_adj_fac = -2;
             LOGGER << "Warning: --dosage-compen option suppressed by the --pca option." << endl;
         }
@@ -386,30 +373,32 @@ void option(int option_num, char* option_str[])
         LOGGER << "Warning: --cvblup option is ignored because there is no --grm or --mgrm option specified." << endl;
         cv_blup = false;
     }
-    if(cv_blup && pred_rand_eff){
+    if (cv_blup && pred_rand_eff) {
         LOGGER << "Warning: --reml-pred-rand options is ignored because --cvblup does more than this option" << endl;
         pred_rand_eff = false;
     }
 
-    if (dosage_compen>-1 && update_sex_file.empty()) LOGGER.e(0, "you need to specify the sex information for the individuals by the option --update-sex because of the use of the –dc option.");
+    if (dosage_compen > -1 && update_sex_file.empty()) LOGGER.e(0, "you need to specify the sex information for the individuals by the option --update-sex because of the use of the –dc option.");
     if (bfile2_flag && update_freq_file.empty()) LOGGER.e(0, "you need to update the allele frequency by the option --update-freq because there are two datasets.");
     if ((dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) && dominance_flag) LOGGER.e(0, "unable to calculate the GRM for dominance effect using imputed dosage data.");
     if (make_grm_xchar_flag && dominance_flag) LOGGER.e(0, "unable to calculate the GRM for dominance effect for the X chromosome.");
     if (mlma_flag || mlma_loco_flag) {
         if (!gxe_file.empty()) LOGGER << "Warning: the option --gxe option is disabled in this analysis." << endl;
         if (!update_sex_file.empty()) LOGGER << "Warning: the option --update-sex option is disabled in this analysis." << endl;
-        if (grm_adj_fac>-1.0) LOGGER << "Warning: the option --grm-adj option is disabled in this analysis." << endl;
-        if (dosage_compen>-1.0) LOGGER << "Warning: the option --dc option is disabled in this analysis." << endl;
+        if (grm_adj_fac > -1.0) LOGGER << "Warning: the option --grm-adj option is disabled in this analysis." << endl;
+        if (dosage_compen > -1.0) LOGGER << "Warning: the option --dc option is disabled in this analysis." << endl;
         if (est_fix_eff) LOGGER << "Warning: the option --reml-est-fix option is disabled in this analysis." << endl;
         if (est_fix_eff_var) LOGGER << "Warning: the option --reml-est-fix-varcov option is disabled in this analysis." << endl;
         if (pred_rand_eff) LOGGER << "Warning: the option --reml-pred-rand option is disabled in this analysis." << endl;
-        if(cv_blup) LOGGER << "Warning: the option --cvblup option is disabled in this analysis." << endl;
-        if (reml_lrt_flag) LOGGER << "Warning: the option --reml-lrt option is disabled in this analysis." << endl; 
+        if (cv_blup) LOGGER << "Warning: the option --cvblup option is disabled in this analysis." << endl;
+        if (reml_lrt_flag) LOGGER << "Warning: the option --reml-lrt option is disabled in this analysis." << endl;
     }
-    if(bivar_reml_flag && prevalence_flag) LOGGER.e(0, "--prevalence option is not compatible with --reml-bivar option. Please check the --reml-bivar-prevalence option!");
+    if (bivar_reml_flag && prevalence_flag) LOGGER.e(0, "--prevalence option is not compatible with --reml-bivar option. Please check the --reml-bivar-prevalence option!");
 
-    if(pcl_flag && gwas_data_flag) {
-        pcl_flag = false; gwas_adj_pc_flag = true; thread_flag = false;
+    if (pcl_flag && gwas_data_flag) {
+        pcl_flag = false;
+        gwas_adj_pc_flag = true;
+        thread_flag = false;
     }
     // OpenMP
     if (thread_flag) {
@@ -419,9 +408,9 @@ void option(int option_num, char* option_str[])
 
     // set autosome
     if (autosome_flag) {
-        if(extract_chr_start == extract_chr_end && extract_chr_start != 0){
+        if (extract_chr_start == extract_chr_end && extract_chr_start != 0) {
             LOGGER << "Warning: --autosome option omitted. You have specified the chromosome to analysis." << endl;
-        }else{
+        } else {
             extract_chr_start = 1;
             extract_chr_end = autosome_num;
         }
@@ -441,11 +430,11 @@ void option(int option_num, char* option_str[])
         return;
     }
     const bool grm_terminal = !bfile_flag &&
-        !(dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) &&
-        !HE_reg_flag && !HE_reg_bivar_flag && !reml_flag && !bivar_reml_flag &&
-        (grm_flag || m_grm_flag);
+                              !(dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) &&
+                              !HE_reg_flag && !HE_reg_bivar_flag && !reml_flag && !bivar_reml_flag &&
+                              (grm_flag || m_grm_flag);
     const bool pure_grm_pca = grm_terminal && pca_flag && grm_flag && !m_grm_flag &&
-        kp_indi_file.empty() && rm_indi_file.empty() && !(grm_cutoff > -1.0);
+                              kp_indi_file.empty() && rm_indi_file.empty() && !(grm_cutoff > -1.0);
     if (pure_grm_pca) {
         GRMMerge::Samples samples;
         GRMMerge::readIds(grm_file, true, samples);
@@ -454,27 +443,27 @@ void option(int option_num, char* option_str[])
             grm_bin_flag || m_grm_bin_flag, true, false);
         data.counts.resize(0, 0);
         PCA::write(data.matrix, samples.familyIds, samples.individualIds,
-            samples.keep, out, out_pc_num);
+                   samples.keep, out, out_pc_num);
         return;
     }
     const bool pure_grm_merge = grm_terminal && !pca_flag && make_grm_flag && m_grm_flag &&
-        kp_indi_file.empty() && rm_indi_file.empty() && update_sex_file.empty() &&
-        !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);
+                                kp_indi_file.empty() && rm_indi_file.empty() && update_sex_file.empty() &&
+                                !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);
     if (pure_grm_merge) {
         GRMMerge::merge(grm_file, grm_bin_flag || m_grm_bin_flag, out, grm_out_bin_flag);
         return;
     }
     const bool pure_single_grm = grm_terminal && grm_flag && !m_grm_flag && !pca_flag &&
-        make_grm_flag && !align_grm_flag && !(bK_threshold > -1) &&
-        kp_indi_file.empty() && rm_indi_file.empty() && update_sex_file.empty() &&
-        !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);
+                                 make_grm_flag && !align_grm_flag && !(bK_threshold > -1) &&
+                                 kp_indi_file.empty() && rm_indi_file.empty() && update_sex_file.empty() &&
+                                 !(grm_cutoff > -1.0) && !(grm_adj_fac > -1.0) && !(dosage_compen > -1);
     if (pure_single_grm) {
         GRMConversion::convert(grm_file, grm_bin_flag || m_grm_bin_flag, out, grm_out_bin_flag);
         return;
     }
     const bool pure_grm_bk = grm_terminal && grm_flag && !m_grm_flag && !pca_flag &&
-        !make_grm_flag && !align_grm_flag && bK_threshold > -1 &&
-        kp_indi_file.empty() && rm_indi_file.empty();
+                             !make_grm_flag && !align_grm_flag && bK_threshold > -1 &&
+                             kp_indi_file.empty() && rm_indi_file.empty();
     if (pure_grm_bk) {
         GRMMerge::Samples samples;
         const GRMMerge::IdFile ids = GRMMerge::readIds(grm_file, true, samples);
@@ -483,7 +472,7 @@ void option(int option_num, char* option_str[])
             grm_bin_flag || m_grm_bin_flag, false, false);
         GRMPruning::apply(data.matrix, data.counts, samples.keep, bK_threshold, false);
         const DenseGRM::Output output{data.matrix, data.counts,
-            samples.familyIds, samples.individualIds, samples.keep};
+                                      samples.familyIds, samples.individualIds, samples.keep};
         DenseGRM::write(output, out, grm_out_bin_flag);
         return;
     }
@@ -491,7 +480,7 @@ void option(int option_num, char* option_str[])
         GRMAlignment::align(grm_file, grm_bin_flag || m_grm_bin_flag);
         return;
     }
-    GenotypeData *pter_gcta = new GenotypeData(autosome_num, rm_high_ld_cutoff, out);
+    GenotypeData* pter_gcta = new GenotypeData(autosome_num, rm_high_ld_cutoff, out);
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
     auto ldOptions = [&]() {
         LDWorkflow::Options options;
@@ -668,32 +657,32 @@ void option(int option_num, char* option_str[])
             if (update_freq_file.empty()) LOGGER.e(0, "since there are two datasets, you should update the allele frequencies calculated from the combined dataset.");
         }
         // Read the list, if there are multiple bfiles
-        if(bfile_flag==2) multi_bfiles = pter_gcta->read_bfile_list(bfile_list);
+        if (bfile_flag == 2) multi_bfiles = pter_gcta->read_bfile_list(bfile_list);
         // Start to read the genotypes
-        if(bfile_flag==1) pter_gcta->read_famfile(bfile + ".fam");
+        if (bfile_flag == 1) pter_gcta->read_famfile(bfile + ".fam");
         else pter_gcta->read_multi_famfiles(multi_bfiles);
         if (!kp_indi_file.empty()) pter_gcta->keep_indi(kp_indi_file);
         if (!rm_indi_file.empty()) pter_gcta->remove_indi(rm_indi_file);
         if (!update_sex_file.empty()) pter_gcta->update_sex(update_sex_file);
         if (!blup_indi_file.empty()) pter_gcta->read_indi_blup(blup_indi_file);
-        if(bfile_flag==1) pter_gcta->read_bimfile(bfile + ".bim");
+        if (bfile_flag == 1) pter_gcta->read_bimfile(bfile + ".bim");
         else pter_gcta->read_multi_bimfiles(multi_bfiles);
         if (!extract_snp_file.empty()) pter_gcta->extract_snp(extract_snp_file);
         if (extract_chr_start > 0) pter_gcta->extract_chr(extract_chr_start, extract_chr_end);
-        if(extract_region_chr>0) pter_gcta->extract_region_bp(extract_region_chr, extract_region_bp, extract_region_wind);
-        if (!extract_snp_name.empty()){
-            if(extract_region_wind>0) pter_gcta->extract_region_snp(extract_snp_name, extract_region_wind);
+        if (extract_region_chr > 0) pter_gcta->extract_region_bp(extract_region_chr, extract_region_bp, extract_region_wind);
+        if (!extract_snp_name.empty()) {
+            if (extract_region_wind > 0) pter_gcta->extract_region_snp(extract_snp_name, extract_region_wind);
             else pter_gcta->extract_single_snp(extract_snp_name);
         }
         if (!exclude_snp_file.empty()) pter_gcta->exclude_snp(exclude_snp_file);
-        if(exclude_region_chr>0) pter_gcta->exclude_region_bp(exclude_region_chr, exclude_region_bp, exclude_region_wind);
+        if (exclude_region_chr > 0) pter_gcta->exclude_region_bp(exclude_region_chr, exclude_region_bp, exclude_region_wind);
         if (!exclude_snp_name.empty()) {
-            if(exclude_region_wind>0) pter_gcta->exclude_region_snp(exclude_snp_name, exclude_region_wind);
+            if (exclude_region_wind > 0) pter_gcta->exclude_region_snp(exclude_snp_name, exclude_region_wind);
             else pter_gcta->exclude_single_snp(exclude_snp_name);
         }
         if (!update_refA_file.empty()) pter_gcta->update_ref_A(update_refA_file);
         if (LD) pter_gcta->read_LD_target_SNPs(LD_file);
-        if(bfile_flag==1) pter_gcta->read_bedfile(bfile + ".bed");
+        if (bfile_flag == 1) pter_gcta->read_bedfile(bfile + ".bed");
         else pter_gcta->read_multi_bedfiles(multi_bfiles);
 
         if (!update_impRsq_file.empty()) pter_gcta->update_impRsq(update_impRsq_file);
@@ -707,12 +696,11 @@ void option(int option_num, char* option_str[])
         else if (make_grm_flag) runGrmConstruction();
         else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
         else if (LD) runLd(LDWorkflow::Operation::Blocks);
-        else if (LD_prune_rsq>-1.0) runLd(LDWorkflow::Operation::Prune);
-        else if (ld_score_flag){
-            if(ld_score_multi_file.empty()) runLd(LDWorkflow::Operation::MeanRsq);
+        else if (LD_prune_rsq > -1.0) runLd(LDWorkflow::Operation::Prune);
+        else if (ld_score_flag) {
+            if (ld_score_multi_file.empty()) runLd(LDWorkflow::Operation::MeanRsq);
             else runLd(LDWorkflow::Operation::MultiSet);
-        }
-        else if (ld_mean_rsq_seg_flag) runLd(LDWorkflow::Operation::Region);
+        } else if (ld_mean_rsq_seg_flag) runLd(LDWorkflow::Operation::Region);
         else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
         else if (blup_snp_flag) runSnpBlup(SNPBLUPWorkflow::Operation::HardCalls);
         else if (mlma_flag) runMlma();
@@ -726,15 +714,13 @@ void option(int option_num, char* option_str[])
             options.selectionAlgorithm = massoc_mld_slct_alg;
             options.conditionalOutputThreshold = massoc_out_pC_thresh;
             runCojo(options);
-        }
-        else if (!massoc_cond_snplist.empty()) {
+        } else if (!massoc_cond_snplist.empty()) {
             COJOWorkflow::Options options = cojoOptions();
             options.operation = COJOWorkflow::Operation::Conditional;
             options.givenSnplistFile = massoc_cond_snplist;
             options.conditionalOutputThreshold = massoc_out_pC_thresh;
             runCojo(options);
-        }
-        else if (massoc_sblup_flag) {
+        } else if (massoc_sblup_flag) {
             COJOWorkflow::Options options = cojoOptions();
             options.operation = COJOWorkflow::Operation::Sblup;
             options.sblupLambda = massoc_sblup_fac;
@@ -744,17 +730,15 @@ void option(int option_num, char* option_str[])
         else if (simu_qt_flag || simu_cc) runSimulation();
         else if (make_bed_flag) pter_gcta->save_plink();
         else if (fst_flag) runPopulation(PopulationWorkflow::Operation::Fst);
-        else if (!sbat_sAssoc_file.empty()){
-            if(!sbat_gAnno_file.empty()) runSbat(SBATWorkflow::Operation::Gene);
-            else if(!sbat_snpset_file.empty()) runSbat(SBATWorkflow::Operation::Set);
-            else if(sbat_seg_flag) runSbat(SBATWorkflow::Operation::Segment);
-        }
-        else if(!mbat_sAssoc_file.empty()){
-           if(!mbat_gAnno_file.empty()) runMbat(MBATWorkflow::Operation::Gene);
-           else if(!mbat_snpset_file.empty()) runMbat(MBATWorkflow::Operation::Set);
-        }
-        else if(gwas_adj_pc_flag) {
-            pcl_flag=false;
+        else if (!sbat_sAssoc_file.empty()) {
+            if (!sbat_gAnno_file.empty()) runSbat(SBATWorkflow::Operation::Gene);
+            else if (!sbat_snpset_file.empty()) runSbat(SBATWorkflow::Operation::Set);
+            else if (sbat_seg_flag) runSbat(SBATWorkflow::Operation::Segment);
+        } else if (!mbat_sAssoc_file.empty()) {
+            if (!mbat_gAnno_file.empty()) runMbat(MBATWorkflow::Operation::Gene);
+            else if (!mbat_snpset_file.empty()) runMbat(MBATWorkflow::Operation::Set);
+        } else if (gwas_adj_pc_flag) {
+            pcl_flag = false;
             PCAdjustWorkflow::Options options;
             options.listFile = pcadjust_list_file;
             options.pcFile = pc_file;
@@ -762,9 +746,8 @@ void option(int option_num, char* option_str[])
             options.windowSize = pc_adj_wind_size;
             PCAdjustWorkflow workflow(std::move(*pter_gcta), options);
             workflow.run();
-        }
-        else if(pcl_flag) runPcProject(PCProjectWorkflow::Operation::PcLoading);
-        else if(project_flag) runPcProject(PCProjectWorkflow::Operation::Project);
+        } else if (pcl_flag) runPcProject(PCProjectWorkflow::Operation::PcLoading);
+        else if (project_flag) runPcProject(PCProjectWorkflow::Operation::Project);
     } else if (dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) {
         if (massoc_slct_flag | massoc_joint_flag | !massoc_cond_snplist.empty()) LOGGER.e(0, "the --dosage option can't be used in combination with the --cojo options.");
         if (dose_mach_flag) pter_gcta->read_imp_info_mach(dose_info_file);
@@ -788,20 +771,18 @@ void option(int option_num, char* option_str[])
         if (out_freq_flag) pter_gcta->save_freq(out_ssq_flag);
         else if (make_grm_flag) runGrmConstruction();
         else if (recode || recode_nomiss || recode_std) pter_gcta->save_XMat(recode_nomiss, recode_std);
-        else if (LD_prune_rsq>-1.0) runLd(LDWorkflow::Operation::Prune);
-        else if (ld_score_flag){
-                if(ld_score_multi_file.empty()) runLd(LDWorkflow::Operation::MeanRsq);
-                else runLd(LDWorkflow::Operation::MultiSet);
-        }
-        else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
+        else if (LD_prune_rsq > -1.0) runLd(LDWorkflow::Operation::Prune);
+        else if (ld_score_flag) {
+            if (ld_score_multi_file.empty()) runLd(LDWorkflow::Operation::MeanRsq);
+            else runLd(LDWorkflow::Operation::MultiSet);
+        } else if (ld_max_rsq_flag) runLd(LDWorkflow::Operation::MaxRsq);
         else if (blup_snp_flag) runSnpBlup(SNPBLUPWorkflow::Operation::Dosage);
         else if (massoc_sblup_flag) {
             COJOWorkflow::Options options = cojoOptions();
             options.operation = COJOWorkflow::Operation::Sblup;
             options.sblupLambda = massoc_sblup_fac;
             runCojo(options);
-        }
-        else if (simu_qt_flag || simu_cc) runSimulation();
+        } else if (simu_qt_flag || simu_cc) runSimulation();
         else if (make_bed_flag) pter_gcta->save_plink();
         else if (fst_flag) runPopulation(PopulationWorkflow::Operation::Fst);
         else if (mlma_flag) runMlma();
@@ -935,8 +916,7 @@ void option(int option_num, char* option_str[])
             }
             GRMWorkflow::run(grm_options);
         }
-    }
-    else if (ld_mean_rsq_seg_flag) runLd(LDWorkflow::Operation::Region);
+    } else if (ld_mean_rsq_seg_flag) runLd(LDWorkflow::Operation::Region);
     else LOGGER.e(0, "no analysis has been launched by the option(s).\n");
 
     delete pter_gcta;

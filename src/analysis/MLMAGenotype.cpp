@@ -4,11 +4,10 @@
 
 #include <cmath>
 
-void MLMAGenotype::recode(float *X, const std::vector<int> &keep, const std::vector<int> &include,
-    bool dosageFlag, std::vector<std::vector<float>> &genoDose,
-    const std::vector<std::vector<bool>> &snp1, const std::vector<std::vector<bool>> &snp2,
-    const std::vector<std::string> &allele1, const std::vector<std::string> &refA)
-{
+void MLMAGenotype::recode(float* X, const std::vector<int>& keep, const std::vector<int>& include,
+                          bool dosageFlag, std::vector<std::vector<float>>& genoDose,
+                          const std::vector<std::vector<bool>>& snp1, const std::vector<std::vector<bool>>& snp2,
+                          const std::vector<std::string>& allele1, const std::vector<std::string>& refA) {
     LOGGER << "Recoding genotypes (individual major mode) ..." << std::endl;
     unsigned long i = 0, j = 0, n = keep.size(), m = include.size();
 
@@ -33,10 +32,9 @@ void MLMAGenotype::recode(float *X, const std::vector<int> &keep, const std::vec
     }
 }
 
-void MLMAGenotype::standardize(float *X, std::vector<double> &sd_SNP, bool missWithMu,
-    const std::vector<int> &keep, const std::vector<int> &include,
-    const std::vector<double> &mu, bool dosageFlag)
-{
+void MLMAGenotype::standardize(float* X, std::vector<double>& sd_SNP, bool missWithMu,
+                               const std::vector<int>& keep, const std::vector<int>& include,
+                               const std::vector<double>& mu, bool dosageFlag) {
     unsigned long i = 0, j = 0, k = 0, n = keep.size(), m = include.size();
     sd_SNP.clear();
     sd_SNP.resize(m);
@@ -45,12 +43,12 @@ void MLMAGenotype::standardize(float *X, std::vector<double> &sd_SNP, bool missW
         for (j = 0; j < m; j++) {
             for (i = 0; i < n; i++) {
                 double d_buf = X[i * m + j] - mu[include[j]];
-                sd_SNP[j] += d_buf*d_buf;
+                sd_SNP[j] += d_buf * d_buf;
             }
             sd_SNP[j] /= (n - 1.0);
         }
     } else {
-        for (j = 0; j < m; j++) sd_SNP[j] = mu[include[j]]*(1.0 - 0.5 * mu[include[j]]);
+        for (j = 0; j < m; j++) sd_SNP[j] = mu[include[j]] * (1.0 - 0.5 * mu[include[j]]);
     }
     for (j = 0; j < m; j++) {
         if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;

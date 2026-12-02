@@ -5,7 +5,7 @@
 
 namespace MatrixOperations {
 
-bool inverse_llt(Eigen::MatrixXd &matrix, double &logdet);
+bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet);
 
 }
 

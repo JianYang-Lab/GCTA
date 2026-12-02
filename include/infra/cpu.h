@@ -46,8 +46,8 @@
   #ifndef EIGEN_USE_BLAS
   #define EIGEN_USE_BLAS
   #endif
-  #include <cblas.h> 
+  #include <cblas.h>
   #include <clapack.h>
 #endif
 
-#endif  //END GCTA_CPU_H
+#endif // END GCTA_CPU_H

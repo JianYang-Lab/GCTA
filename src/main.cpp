@@ -56,18 +56,18 @@
 #define ACAT_MODULE
 
 using std::bind;
+using std::function;
 using std::map;
 using std::to_string;
-using std::function;
 using std::placeholders::_1;
 using std::placeholders::_2;
 using std::placeholders::_3;
 
-void out_ver(bool flag_outFile){
-    function<void (int, const string&, const string&)> log;
-    if(flag_outFile){
+void out_ver(bool flag_outFile) {
+    function<void(int, const string&, const string&)> log;
+    if (flag_outFile) {
         log = bind(&Logger::l, LOGGER_P, _1, _2, _3);
-    }else{
+    } else {
         log = bind(&Logger::m, LOGGER_P, _1, _2, _3);
     }
 
@@ -78,7 +78,7 @@ void out_ver(bool flag_outFile){
     std::string compile_info("");
     std::ostringstream outstring;
     outstring << "* Built at " << __DATE__ << " " << __TIME__ << ", "
-        << "by GCC " << __GNUC__ << "." << __GNUC_MINOR__;
+              << "by GCC " << __GNUC__ << "." << __GNUC_MINOR__;
     compile_info = outstring.str();
     log(0, compile_info, "");
 #endif
@@ -90,25 +90,25 @@ void out_ver(bool flag_outFile){
     log(0, "", "");
 }
 
-int main(int argc, char *argv[]){
+int main(int argc, char* argv[]) {
     out_ver(false);
     LOGGER.ts("main");
     const vector<string> supported_flagsV2 = cli::v2SupportedFlags();
     map<string, vector<string>> options;
     vector<string> keys;
-   if(argc == 1){
+    if (argc == 1) {
         LOGGER.m(0, "Error: no analysis has been launched by the option(s)");
         LOGGER.m(0, "Please see online documentation at https://yanglab.westlake.edu.cn/software/gcta/");
         return 1;
     }
     vector<string> subcommand_arguments;
     string subcommand_error;
-    if(!cli::translateSubcommand(argc, argv, subcommand_arguments, subcommand_error)) {
+    if (!cli::translateSubcommand(argc, argv, subcommand_arguments, subcommand_error)) {
         LOGGER.m(0, "Error: " + subcommand_error);
         const string command(argv[1]);
-        if(command == "cojo") {
+        if (command == "cojo") {
             LOGGER.m(0, "Usage: gcta64 cojo select|joint [options] | cojo cond <snplist> [options] | cojo sblup <lambda> [options]");
-        } else if(command == "fastbat") {
+        } else if (command == "fastbat") {
             LOGGER.m(0, "Usage: gcta64 fastbat gene <ma> <gene-list> [options] | fastbat set <ma> <set-list> [options] | fastbat segment <ma> [size] [options]");
         } else {
             LOGGER.m(0, "Usage: gcta64 <command> [options]");
@@ -116,15 +116,15 @@ int main(int argc, char *argv[]){
         return 1;
     }
     vector<char*> subcommand_argv;
-    if(!subcommand_arguments.empty()) {
+    if (!subcommand_arguments.empty()) {
         subcommand_argv.reserve(subcommand_arguments.size());
-        for(string &argument : subcommand_arguments) {
+        for (string& argument : subcommand_arguments) {
             subcommand_argv.push_back(argument.data());
         }
         argc = static_cast<int>(subcommand_argv.size());
         argv = subcommand_argv.data();
     }
-   #ifdef ACAT_MODULE //fanghl
+   #ifdef ACAT_MODULE // fanghl
     string opt_acat = "--acat";
     string opt_gene_list = "--gene-list";
     string arg_gene_list = "";
@@ -140,10 +140,10 @@ int main(int argc, char *argv[]){
     string arg_out = "acat_res.csv";
     int ACAT_call = 0;
 
-    for (int j = 1; j < argc; j ++){
-        if (argv[j] == opt_acat){
+    for (int j = 1; j < argc; j++) {
+        if (argv[j] == opt_acat) {
             ACAT_call = 1;
-        } else if ((j + 1) < argc && string(argv[j + 1]).substr(0, 2) != "--"){
+        } else if ((j + 1) < argc && string(argv[j + 1]).substr(0, 2) != "--") {
             if (argv[j] == opt_gene_list)
                 arg_gene_list = string(argv[j + 1]);
             else if (argv[j] == opt_snp_list)
@@ -159,41 +159,41 @@ int main(int argc, char *argv[]){
         }
     }
 
-    if (ACAT_call && arg_gene_list != "" && arg_snp_list != "" ){
-        const char * gene_list_file_name = arg_gene_list.c_str();
-        const char * snp_list_file_name = arg_snp_list.c_str();
-        const char * arg_out_file = arg_out.c_str();
+    if (ACAT_call && arg_gene_list != "" && arg_snp_list != "") {
+        const char* gene_list_file_name = arg_gene_list.c_str();
+        const char* snp_list_file_name = arg_snp_list.c_str();
+        const char* arg_out_file = arg_out.c_str();
         acat_func(gene_list_file_name, snp_list_file_name, arg_max_af, arg_min_sample, arg_extend_len, arg_out_file);
         exit(0);
-        }
+    }
   #endif
     try {
         const cli::ParseResult parsed = cli::parseCommandLine(
             cli::v2OptionRegistry(), argc, argv,
             cli::UnknownOptionPolicy::Collect, false);
-        for(const cli::ParsedOption &parsedOption : parsed.options) {
-            if(options.find(parsedOption.flag) != options.end()) {
+        for (const cli::ParsedOption& parsedOption : parsed.options) {
+            if (options.find(parsedOption.flag) != options.end()) {
                 LOGGER.e(0, "invalid multiple options: " + parsedOption.flag);
             }
             options[parsedOption.flag] = {};
             keys.push_back(parsedOption.flag);
-            for(const std::string &value : parsedOption.values) {
+            for (const std::string& value : parsedOption.values) {
                 options[parsedOption.flag].push_back(value);
             }
         }
-    } catch(const cli::OptionError &error) {
+    } catch (const cli::OptionError& error) {
         LOGGER.e(0, std::string(error.what()));
     }
 
-     //Find the --out options
-    if(options.find("--out") != options.end()){
+    // Find the --out options
+    if (options.find("--out") != options.end()) {
         vector<string> outs = options["--out"];
-        if(outs.size() == 0){
+        if (outs.size() == 0) {
             LOGGER.e(0, "no output file name is specified in the \"--out\" option");
-        }else{
+        } else {
             options["out"].push_back(outs[0]);
         }
-    }else{
+    } else {
         LOGGER.w(0, "Warning: No output file specified. Using default output file 'output'.");
         options["out"].push_back("output");
     }
@@ -201,99 +201,96 @@ int main(int argc, char *argv[]){
     // multi thread mode
     int thread_num = 1;
     int is_threaded = false;
-    char *thread_char = getenv("OMP_NUM_THREADS");
-    try{
-        if(thread_char){
+    char* thread_char = getenv("OMP_NUM_THREADS");
+    try {
+        if (thread_char) {
             string thread_string(thread_char);
             thread_num = std::stoi(thread_string);
             is_threaded = true;
         }
-    }catch(std::invalid_argument&){
+    } catch (std::invalid_argument&) {
         ;
     }
 
     bool is_thread_set = false;
-    if(options.find("--thread-num") != options.end()){
+    if (options.find("--thread-num") != options.end()) {
         vector<string> thread_nums = options["--thread-num"];
-        if(thread_nums.size() == 1) {
-            try{
+        if (thread_nums.size() == 1) {
+            try {
                 thread_num = std::stoi(thread_nums[0]);
                 is_threaded = true;
                 is_thread_set = true;
-            }catch(std::invalid_argument&){
+            } catch (std::invalid_argument&) {
                 LOGGER.e(0, "can't get the thread number from the --thread-num option.");
             }
-        }else{
+        } else {
             LOGGER.e(0, "can't set the number of threads.");
         }
     }
 
-    if(options.find("--threads") != options.end()){
+    if (options.find("--threads") != options.end()) {
         vector<string> thread_nums = options["--threads"];
-        if(is_thread_set){
-            LOGGER.e(0,"can't set the number of threads using both --thread-num and --threads");
+        if (is_thread_set) {
+            LOGGER.e(0, "can't set the number of threads using both --thread-num and --threads");
         }
-        if(thread_nums.size() == 1) {
-            try{
+        if (thread_nums.size() == 1) {
+            try {
                 thread_num = std::stoi(thread_nums[0]);
                 is_threaded = true;
-            }catch(std::invalid_argument&){
+            } catch (std::invalid_argument&) {
                 LOGGER.e(0, "can't get the number of threads from --threads option.");
             }
-        }else{
+        } else {
             LOGGER.e(0, "can't set the number of threads.");
         }
     }
 
     #ifdef _WIN32
-       _putenv_s("OMP_NUM_THREADS", to_string(thread_num).c_str());
+    _putenv_s("OMP_NUM_THREADS", to_string(thread_num).c_str());
     #elif defined __linux__ || defined __APPLE__
-        setenv("OMP_NUM_THREADS", to_string(thread_num).c_str(), 1);
+    setenv("OMP_NUM_THREADS", to_string(thread_num).c_str(), 1);
     #else
         #error Only Windows, Mac and Linux are supported.
     #endif
     omp_set_num_threads(thread_num);
 
-
     // end thread;
     map<string, vector<string>> options_total = options;
 
-    //start register the options
-    // Please take care of the order, C++ has few reflation feature, I did in a ugly way.
+    // start register the options
+    //  Please take care of the order, C++ has few reflation feature, I did in a ugly way.
     vector<string> module_names = {"phenotype", "marker", "genotype", "covar", "GRM", "fastFAM", "LD", "ERM", "ECOJO", "GSMR", "MTCOJO"};
     vector<int (*)(map<string, vector<string>>&)> registers = {
-            Pheno::registerOption,
-            Marker::registerOption,
-            Geno::registerOption,
-            Covar::registerOption,
-            GRM::registerOption,
-            FastFAM::registerOption,
-            LD::registerOption,
-            ERM::registerOption,
-            ECOJO::registerOption,
-            GSMR::registerOption,
-            MTCOJO::registerOption
-    };
+        Pheno::registerOption,
+        Marker::registerOption,
+        Geno::registerOption,
+        Covar::registerOption,
+        GRM::registerOption,
+        FastFAM::registerOption,
+        LD::registerOption,
+        ERM::registerOption,
+        ECOJO::registerOption,
+        GSMR::registerOption,
+        MTCOJO::registerOption};
     vector<void (*)()> processMains = {
-            Pheno::processMain,
-            Marker::processMain,
-            Geno::processMain,
-            Covar::processMain,
-            GRM::processMain,
-            FastFAM::processMain,
-            LD::processMain,
-            ERM::processMain,
-            ECOJO::processMain,
-            GSMR::processMain,
-            MTCOJO::processMain
-    };
+        Pheno::processMain,
+        Marker::processMain,
+        Geno::processMain,
+        Covar::processMain,
+        GRM::processMain,
+        FastFAM::processMain,
+        LD::processMain,
+        ERM::processMain,
+        ECOJO::processMain,
+        GSMR::processMain,
+        MTCOJO::processMain};
 
     vector<int> mains;
-    for(int index = 0; index != module_names.size(); index++){
+    for (int index = 0; index != module_names.size(); index++) {
         int num_reg = registers[index](options);
-        if(num_reg == 1){
+        if (num_reg == 1) {
             mains.push_back(index);
-        }else if(num_reg > 1){
+        } else if (num_reg > 1) {
             LOGGER.e(0, "multiple main functions are not supported currently.");
         }
     }
@@ -306,78 +303,77 @@ int main(int argc, char *argv[]){
     }
 
     bool unKnownFlag = false;
-    for(string &key : keys){
-        if(std::find(supported_flagsV2.begin(), supported_flagsV2.end(), key) == supported_flagsV2.end()){
+    for (string& key : keys) {
+        if (std::find(supported_flagsV2.begin(), supported_flagsV2.end(), key) == supported_flagsV2.end()) {
             unKnownFlag = true;
             break;
         }
     }
     // other cases of not handle;
     // can't handle --mgrm --make-grm currently.
-    if(std::find(keys.begin(), keys.end(), "--make-grm") != keys.end() && 
-            std::find(keys.begin(), keys.end(), "--mgrm") != keys.end()){
+    if (std::find(keys.begin(), keys.end(), "--make-grm") != keys.end() &&
+        std::find(keys.begin(), keys.end(), "--mgrm") != keys.end()) {
         unKnownFlag = true;
     }
     bool bShowAll = false;
-    if(options.find("--verbose") != options.end()){
+    if (options.find("--verbose") != options.end()) {
         bShowAll = true;
         options.erase("--verbose");
     }
- 
 
     LOGGER.open(options["out"][0] + ".log");
     out_ver(true);
     NumericBackend::initialize();
-    if(mains.size() != 0 && !unKnownFlag){
+    if (mains.size() != 0 && !unKnownFlag) {
         // List all of the options
         LOGGER.i(0, "Options: ");
         LOGGER.i(0, " ");
-        for(auto &key : keys){
+        for (auto& key : keys) {
             LOGGER << key << " ";
-            for(auto & element : options_total[key]){
+            for (auto& element : options_total[key]) {
                 LOGGER << element << " ";
             }
             LOGGER << std::endl;
         }
         LOGGER.i(0, "");
 
-        if(mains.size() > 1) LOGGER.e(0, "multiple main functions are not supported currently.");
-        if(is_threaded) {
+        if (mains.size() > 1) LOGGER.e(0, "multiple main functions are not supported currently.");
+        if (is_threaded) {
             LOGGER.i(0, "The program will be running with up to " + std::to_string(thread_num) + " threads.");
         }
-        //avoid auto parallel
+        // avoid auto parallel
 
         processMains[mains[0]]();
-    }else{
+    } else {
         try {
             option(argc, argv);
-        } catch (const string &err_msg) {
+        } catch (const string& err_msg) {
             LOGGER.e(0, err_msg);
-        } catch (const char *err_msg) {
+        } catch (const char* err_msg) {
             LOGGER.e(0, string(err_msg));
         }
     }
 
     LOGGER.i(0, "");
 
-    LOGGER.i(0,  "at " + getLocalTime(), "Analysis finished");
+    LOGGER.i(0, "at " + getLocalTime(), "Analysis finished");
     float duration = LOGGER.tp("main");
-    int hours = (int) duration / 3600;
-    string time_str = (hours == 0) ? "" : (to_string(hours) + " hour" + ((hours == 1) ? " ": "s "));
-    int mins = (int) (duration - 3600 * hours) / 60;
-    time_str += (mins == 0) ? "" : (to_string(mins) + " minute" + ((mins == 1) ? " ": "s "));
+    int hours = (int)duration / 3600;
+    string time_str = (hours == 0) ? "" : (to_string(hours) + " hour" + ((hours == 1) ? " " : "s "));
+    int mins = (int)(duration - 3600 * hours) / 60;
+    time_str += (mins == 0) ? "" : (to_string(mins) + " minute" + ((mins == 1) ? " " : "s "));
     float seconds = duration - 3600 * hours - 60 * mins;
-    time_str = time_str + ((time_str == "") ? to_string_precision(seconds,2) : to_string((int)seconds)) + " sec"; 
+    time_str = time_str + ((time_str == "") ? to_string_precision(seconds, 2) : to_string((int)seconds)) + " sec";
 
     #ifdef __linux__
-    if(bShowAll){
-        float vmem = roundf(1000.0 * getVMPeakKB() / 1024/1024) / 1000.0; 
-        float mem = roundf(1000.0 * getMemPeakKB() / 1024/1024) / 1000.0;     
+    if (bShowAll) {
+        float vmem = roundf(1000.0 * getVMPeakKB() / 1024 / 1024) / 1000.0;
+        float mem = roundf(1000.0 * getMemPeakKB() / 1024 / 1024) / 1000.0;
         LOGGER.setprecision(3);
         LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
     }
     #endif
- 
-    LOGGER << "Overall computational time: " << time_str  <<  "." << std::endl;
+
+    LOGGER << "Overall computational time: " << time_str << "." << std::endl;
     return EXIT_SUCCESS;
 }

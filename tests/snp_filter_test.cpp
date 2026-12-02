@@ -7,18 +7,18 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-bool checkResult(const SnpFilter::Result &result,
-                 const std::map<std::string, int> &expectedMap,
-                 const std::vector<int> &expectedInclude,
-                 const std::string &label) {
+bool checkResult(const SnpFilter::Result& result,
+                 const std::map<std::string, int>& expectedMap,
+                 const std::vector<int>& expectedInclude,
+                 const std::string& label) {
     return check(result.snpNameMap == expectedMap, label + " map differs") &&
-        check(result.include == expectedInclude, label + " include differs");
+           check(result.include == expectedInclude, label + " include differs");
 }
 
 bool testMafMin() {
@@ -41,14 +41,14 @@ bool testMafBoundary() {
     const SnpFilter::Result minResult = SnpFilter::filterMafMin(names, mu, 0.2);
     const SnpFilter::Result maxResult = SnpFilter::filterMafMax(names, mu, 0.2);
     return checkResult(minResult, {}, {}, "boundary excluded by minimum") &&
-        checkResult(maxResult, {{"rs1", 0}}, {0}, "boundary kept by maximum");
+           checkResult(maxResult, {{"rs1", 0}}, {0}, "boundary kept by maximum");
 }
 
 bool testMafEmptyInput() {
     const SnpFilter::Result minResult = SnpFilter::filterMafMin({}, {}, 0.2);
     const SnpFilter::Result maxResult = SnpFilter::filterMafMax({}, {}, 0.2);
     return checkResult(minResult, {}, {}, "empty minimum") &&
-        checkResult(maxResult, {}, {}, "empty maximum");
+           checkResult(maxResult, {}, {}, "empty maximum");
 }
 
 bool testMafOrder() {
@@ -58,7 +58,7 @@ bool testMafOrder() {
     return checkResult(result, names, {0, 1, 2}, "include order is stable-sorted");
 }
 
-}
+} // namespace
 
 bool testNamesInRegion() {
     const std::vector<int> include{0, 1, 2};
@@ -66,11 +66,15 @@ bool testNamesInRegion() {
     const std::vector<int> bp{100, 150, 200};
     const std::vector<std::string> names{"a", "b", "c"};
     bool ok = check(SnpFilter::namesInRegion(include, chr, bp, names, 1, 140, 20) ==
-                    std::vector<std::string>{"b"}, "region window differs");
+                        std::vector<std::string>{"b"},
+                    "region window differs");
     ok = check(SnpFilter::namesInRegion(include, chr, bp, names, 1, 140, 100) ==
-               std::vector<std::string>({"a", "b"}), "wide region window differs") && ok;
+                   std::vector<std::string>({"a", "b"}),
+               "wide region window differs") &&
+         ok;
     ok = check(SnpFilter::namesInRegion(include, chr, bp, names, 3, 100, 1000).empty(),
-               "region on another chromosome is not empty") && ok;
+               "region on another chromosome is not empty") &&
+         ok;
     return ok;
 }
 
@@ -81,8 +85,8 @@ bool testFilterTargetList() {
         SnpFilter::filterTargetList(all, selected, {"c", "x", "a", "b"});
     return check(retained == std::vector<std::string>{"c", "a", "b"},
                  "retained target names differ") &&
-        check(selected == std::map<std::string, int>{{"a", 0}, {"b", 1}, {"c", 2}},
-              "selected target map differs");
+           check(selected == std::map<std::string, int>{{"a", 0}, {"b", 1}, {"c", 2}},
+                 "selected target map differs");
 }
 
 bool testFilterTargetListEmptyRequest() {
@@ -90,7 +94,7 @@ bool testFilterTargetListEmptyRequest() {
     std::map<std::string, int> selected{{"a", 0}};
     const std::vector<std::string> retained = SnpFilter::filterTargetList(all, selected, {});
     return check(retained.empty(), "empty request retained names") &&
-        check(selected == std::map<std::string, int>{{"a", 0}}, "empty request changed selection");
+           check(selected == std::map<std::string, int>{{"a", 0}}, "empty request changed selection");
 }
 
 bool testFilterChrRange() {
@@ -99,9 +103,11 @@ bool testFilterChrRange() {
     bool ok = checkResult(SnpFilter::filterChrRange(names, chr, 2, 3), {{"b", 1}, {"c", 2}}, {1, 2},
                           "chromosome range");
     ok = checkResult(SnpFilter::filterChrRange(names, chr, 2, 2), {{"b", 1}}, {1},
-                     "single chromosome") && ok;
+                     "single chromosome") &&
+         ok;
     ok = checkResult(SnpFilter::filterChrRange(names, chr, 4, 5), {}, {},
-                     "out-of-range chromosomes") && ok;
+                     "out-of-range chromosomes") &&
+         ok;
     return ok;
 }
 
@@ -116,7 +122,7 @@ int main() {
     ok = testFilterTargetList() && ok;
     ok = testFilterTargetListEmptyRequest() && ok;
     ok = testFilterChrRange() && ok;
-    if(!ok) return 1;
+    if (!ok) return 1;
     std::cout << "snp_filter tests passed" << std::endl;
     return 0;
 }

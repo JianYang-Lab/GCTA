@@ -9,7 +9,7 @@
 // scalar array is aligned. Both the legacy and v2 sides must use this vector
 // type; mixing std::allocator and Eigen::aligned_allocator gives the same
 // mangled type different layouts.
-template<typename Scalar>
+template <typename Scalar>
 using SparseComponentVector = std::vector<
     Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>,
     Eigen::aligned_allocator<Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>>>;

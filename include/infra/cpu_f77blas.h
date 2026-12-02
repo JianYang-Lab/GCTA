@@ -46,4 +46,4 @@
   #include <f77blas.h>
 #endif
 
-#endif  //END GCTA_F77BLAS_CPU_H
+#endif // END GCTA_F77BLAS_CPU_H

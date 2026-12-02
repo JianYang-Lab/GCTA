@@ -13,12 +13,12 @@ namespace {
 
 // SquareMatrixInverse uses double-precision LAPACK entry points. Promote the
 // float instantiation so the same inversion engine serves both precisions.
-template<typename Scalar>
-bool invertSquare(REMLInformation::Matrix<Scalar> &matrix, int method) {
+template <typename Scalar>
+bool invertSquare(REMLInformation::Matrix<Scalar>& matrix, int method) {
     double logdet = 0.0;
     int rank = 0;
     INVmethod inverseMethod = (method == 0) ? INV_LLT : static_cast<INVmethod>(method);
-    if constexpr(std::is_same<Scalar, double>::value) {
+    if constexpr (std::is_same<Scalar, double>::value) {
         return SquareMatrixInverse(matrix, logdet, rank, inverseMethod);
     } else {
         REMLInformation::Matrix<double> promoted = matrix.template cast<double>();
@@ -28,84 +28,84 @@ bool invertSquare(REMLInformation::Matrix<Scalar> &matrix, int method) {
     }
 }
 
-template<typename Scalar, typename Components>
-void fisherInformationImpl(const REMLInformation::Matrix<Scalar> &projection,
-                           const Components &components,
-                           const std::vector<int> &componentIndices,
-                           REMLInformation::Matrix<Scalar> &information) {
+template <typename Scalar, typename Components>
+void fisherInformationImpl(const REMLInformation::Matrix<Scalar>& projection,
+                           const Components& components,
+                           const std::vector<int>& componentIndices,
+                           REMLInformation::Matrix<Scalar>& information) {
     const int sampleCount = static_cast<int>(projection.cols());
     const int componentCount = static_cast<int>(componentIndices.size());
 
     information.resize(componentCount, componentCount);
     std::vector<REMLInformation::Matrix<Scalar>> products(componentCount);
-    for(int i = 0; i < componentCount; i++) {
+    for (int i = 0; i < componentCount; i++) {
         products[i].resize(sampleCount, sampleCount);
         products[i] = projection * components[componentIndices[i]];
     }
 
     std::vector<double> buffers(static_cast<size_t>(sampleCount));
-    for(int i = 0; i < componentCount; i++) {
-        for(int j = 0; j <= i; j++) {
+    for (int i = 0; i < componentCount; i++) {
+        for (int j = 0; j <= i; j++) {
             std::fill(buffers.begin(), buffers.end(), 0.0);
-            double *d_bufs = buffers.data();
+            double* d_bufs = buffers.data();
             #pragma omp parallel for
-            for(int k = 0; k < sampleCount; k++) {
-                for(int l = 0; l < sampleCount; l++) {
+            for (int k = 0; k < sampleCount; k++) {
+                for (int l = 0; l < sampleCount; l++) {
                     d_bufs[k] += static_cast<double>(products[i](k, l) * products[j](l, k));
                 }
             }
             double value = 0.0;
-            for(int k = 0; k < sampleCount; k++) value += d_bufs[k];
+            for (int k = 0; k < sampleCount; k++) value += d_bufs[k];
             information(i, j) = information(j, i) = static_cast<Scalar>(value);
         }
     }
 }
 
-}
+} // namespace
 
-template<typename Scalar>
-bool REMLInformation::invert(Matrix<Scalar> &matrix, int method) {
+template <typename Scalar>
+bool REMLInformation::invert(Matrix<Scalar>& matrix, int method) {
     return invertSquare(matrix, method);
 }
 
-template<typename Scalar>
-void REMLInformation::traceProducts(const Matrix<Scalar> &projection,
-                                    const std::vector<Matrix<Scalar>> &components,
-                                    const std::vector<int> &componentIndices,
-                                    Vector<Scalar> &traces) {
+template <typename Scalar>
+void REMLInformation::traceProducts(const Matrix<Scalar>& projection,
+                                    const std::vector<Matrix<Scalar>>& components,
+                                    const std::vector<int>& componentIndices,
+                                    Vector<Scalar>& traces) {
     const int sampleCount = static_cast<int>(projection.cols());
     traces.resize(static_cast<int>(componentIndices.size()));
     std::vector<double> buffers(static_cast<size_t>(sampleCount));
-    for(int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
-        const Matrix<Scalar> &component = components[componentIndices[i]];
+    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+        const Matrix<Scalar>& component = components[componentIndices[i]];
         std::fill(buffers.begin(), buffers.end(), 0.0);
-        double *d_bufs = buffers.data();
+        double* d_bufs = buffers.data();
         #pragma omp parallel for
-        for(int l = 0; l < sampleCount; l++) {
-            for(int k = 0; k < sampleCount; k++) {
+        for (int l = 0; l < sampleCount; l++) {
+            for (int k = 0; k < sampleCount; k++) {
                 d_bufs[l] += static_cast<double>(projection(k, l) * component(k, l));
             }
         }
         double trace = 0.0;
-        for(int k = 0; k < sampleCount; k++) trace += d_bufs[k];
+        for (int k = 0; k < sampleCount; k++) trace += d_bufs[k];
         traces[i] = static_cast<Scalar>(trace);
     }
 }
 
-template<typename Scalar>
-void REMLInformation::traceProducts(const Matrix<Scalar> &projection,
-                                    const Components<Scalar> &components,
-                                    const std::vector<int> &componentIndices,
-                                    Vector<Scalar> &traces) {
+template <typename Scalar>
+void REMLInformation::traceProducts(const Matrix<Scalar>& projection,
+                                    const Components<Scalar>& components,
+                                    const std::vector<int>& componentIndices,
+                                    Vector<Scalar>& traces) {
     traces.resize(static_cast<int>(componentIndices.size()));
-    for(int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
-        const Sparse<Scalar> &component = components[componentIndices[i]];
+    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+        const Sparse<Scalar>& component = components[componentIndices[i]];
         const int outerSize = static_cast<int>(component.outerSize());
         Eigen::VectorXd values(outerSize);
         values.setZero(outerSize);
         #pragma omp parallel for
-        for(int k = 0; k < outerSize; k++) {
-            for(typename Sparse<Scalar>::InnerIterator it(component, k); it; ++it) {
+        for (int k = 0; k < outerSize; k++) {
+            for (typename Sparse<Scalar>::InnerIterator it(component, k); it; ++it) {
                 values(k) += static_cast<double>(projection(it.col(), it.row()) * it.value());
             }
         }
@@ -114,41 +114,41 @@ void REMLInformation::traceProducts(const Matrix<Scalar> &projection,
     }
 }
 
-template<typename Scalar>
-void REMLInformation::fisherInformation(const Matrix<Scalar> &projection,
-                                        const std::vector<Matrix<Scalar>> &components,
-                                        const std::vector<int> &componentIndices,
-                                        Matrix<Scalar> &information) {
+template <typename Scalar>
+void REMLInformation::fisherInformation(const Matrix<Scalar>& projection,
+                                        const std::vector<Matrix<Scalar>>& components,
+                                        const std::vector<int>& componentIndices,
+                                        Matrix<Scalar>& information) {
     fisherInformationImpl(projection, components, componentIndices, information);
 }
 
-template<typename Scalar>
-void REMLInformation::fisherInformation(const Matrix<Scalar> &projection,
-                                        const Components<Scalar> &components,
-                                        const std::vector<int> &componentIndices,
-                                        Matrix<Scalar> &information) {
+template <typename Scalar>
+void REMLInformation::fisherInformation(const Matrix<Scalar>& projection,
+                                        const Components<Scalar>& components,
+                                        const std::vector<int>& componentIndices,
+                                        Matrix<Scalar>& information) {
     fisherInformationImpl(projection, components, componentIndices, information);
 }
 
-template bool REMLInformation::invert<float>(Matrix<float> &, int);
-template bool REMLInformation::invert<double>(Matrix<double> &, int);
+template bool REMLInformation::invert<float>(Matrix<float>&, int);
+template bool REMLInformation::invert<double>(Matrix<double>&, int);
 
-template void REMLInformation::traceProducts<float>(const Matrix<float> &,
-    const std::vector<Matrix<float>> &, const std::vector<int> &, Vector<float> &);
-template void REMLInformation::traceProducts<double>(const Matrix<double> &,
-    const std::vector<Matrix<double>> &, const std::vector<int> &, Vector<double> &);
+template void REMLInformation::traceProducts<float>(const Matrix<float>&,
+                                                    const std::vector<Matrix<float>>&, const std::vector<int>&, Vector<float>&);
+template void REMLInformation::traceProducts<double>(const Matrix<double>&,
+                                                     const std::vector<Matrix<double>>&, const std::vector<int>&, Vector<double>&);
 
-template void REMLInformation::traceProducts<float>(const Matrix<float> &,
-    const Components<float> &, const std::vector<int> &, Vector<float> &);
-template void REMLInformation::traceProducts<double>(const Matrix<double> &,
-    const Components<double> &, const std::vector<int> &, Vector<double> &);
+template void REMLInformation::traceProducts<float>(const Matrix<float>&,
+                                                    const Components<float>&, const std::vector<int>&, Vector<float>&);
+template void REMLInformation::traceProducts<double>(const Matrix<double>&,
+                                                     const Components<double>&, const std::vector<int>&, Vector<double>&);
 
-template void REMLInformation::fisherInformation<float>(const Matrix<float> &,
-    const std::vector<Matrix<float>> &, const std::vector<int> &, Matrix<float> &);
-template void REMLInformation::fisherInformation<double>(const Matrix<double> &,
-    const std::vector<Matrix<double>> &, const std::vector<int> &, Matrix<double> &);
+template void REMLInformation::fisherInformation<float>(const Matrix<float>&,
+                                                        const std::vector<Matrix<float>>&, const std::vector<int>&, Matrix<float>&);
+template void REMLInformation::fisherInformation<double>(const Matrix<double>&,
+                                                         const std::vector<Matrix<double>>&, const std::vector<int>&, Matrix<double>&);
 
-template void REMLInformation::fisherInformation<float>(const Matrix<float> &,
-    const Components<float> &, const std::vector<int> &, Matrix<float> &);
-template void REMLInformation::fisherInformation<double>(const Matrix<double> &,
-    const Components<double> &, const std::vector<int> &, Matrix<double> &);
+template void REMLInformation::fisherInformation<float>(const Matrix<float>&,
+                                                        const Components<float>&, const std::vector<int>&, Matrix<float>&);
+template void REMLInformation::fisherInformation<double>(const Matrix<double>&,
+                                                         const Components<double>&, const std::vector<int>&, Matrix<double>&);

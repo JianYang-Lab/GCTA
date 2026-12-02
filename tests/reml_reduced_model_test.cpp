@@ -16,52 +16,50 @@
 
 namespace {
 
-bool check(bool condition, const char *message) {
-    if(condition) return true;
+bool check(bool condition, const char* message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-template<typename Actual, typename Expected>
-bool expectClose(const Actual &actual, const Expected &expected, double tolerance,
-                 const char *label) {
+template <typename Actual, typename Expected>
+bool expectClose(const Actual& actual, const Expected& expected, double tolerance,
+                 const char* label) {
     const Eigen::MatrixXd actualDouble = actual.template cast<double>();
     const Eigen::MatrixXd expectedDouble = expected.template cast<double>();
-    if(actualDouble.rows() != expectedDouble.rows()
-       || actualDouble.cols() != expectedDouble.cols()) {
+    if (actualDouble.rows() != expectedDouble.rows() || actualDouble.cols() != expectedDouble.cols()) {
         std::cerr << label << ": shape mismatch" << std::endl;
         return false;
     }
     const double scale = std::max(1.0, expectedDouble.norm());
     const double difference = (actualDouble - expectedDouble).norm();
-    if(difference <= tolerance * scale) return true;
+    if (difference <= tolerance * scale) return true;
     std::cerr << label << ": norm difference " << difference << " exceeds "
               << tolerance * scale << std::endl;
     return false;
 }
 
-template<typename Actual, typename Expected>
-bool expectExact(const Actual &actual, const Expected &expected, const char *label) {
+template <typename Actual, typename Expected>
+bool expectExact(const Actual& actual, const Expected& expected, const char* label) {
     const Eigen::MatrixXd actualDouble = actual.template cast<double>();
     const Eigen::MatrixXd expectedDouble = expected.template cast<double>();
-    if(actualDouble.rows() != expectedDouble.rows()
-       || actualDouble.cols() != expectedDouble.cols()) {
+    if (actualDouble.rows() != expectedDouble.rows() || actualDouble.cols() != expectedDouble.cols()) {
         std::cerr << label << ": shape mismatch" << std::endl;
         return false;
     }
-    if((actualDouble.array() == expectedDouble.array()).all()) return true;
+    if ((actualDouble.array() == expectedDouble.array()).all()) return true;
     std::cerr << label << ": values differ" << std::endl;
     return false;
 }
 
-bool expectDouble(double actual, double expected, double tolerance, const char *label) {
+bool expectDouble(double actual, double expected, double tolerance, const char* label) {
     const double scale = std::max(1.0, std::fabs(expected));
-    if(std::fabs(actual - expected) <= tolerance * scale) return true;
+    if (std::fabs(actual - expected) <= tolerance * scale) return true;
     std::cerr << label << ": actual " << actual << ", expected " << expected << std::endl;
     return false;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 double toleranceFor() {
     return std::is_same<Scalar, double>::value ? 1e-8 : 1e-4;
 }
@@ -69,14 +67,19 @@ double toleranceFor() {
 // Capture the logger's console stream so the reduced-model banner can be
 // compared exactly.
 class CoutCapture {
-public:
-    CoutCapture() : saved_(std::cout.rdbuf(stream_.rdbuf())) {}
-    ~CoutCapture() { std::cout.rdbuf(saved_); }
-    std::string str() const { return stream_.str(); }
+  public:
+    CoutCapture() : saved_(std::cout.rdbuf(stream_.rdbuf())) {
+    }
+    ~CoutCapture() {
+        std::cout.rdbuf(saved_);
+    }
+    std::string str() const {
+        return stream_.str();
+    }
 
-private:
+  private:
     std::ostringstream stream_;
-    std::streambuf *saved_;
+    std::streambuf* saved_;
 };
 
 struct Fixture {
@@ -95,43 +98,42 @@ Fixture makeFixture() {
     Fixture fixture;
     fixture.components.resize(7);
     fixture.components[0] = 0.5 * Eigen::MatrixXd::Identity(sampleCount, sampleCount);
-    fixture.components[1] = (Eigen::MatrixXd(sampleCount, sampleCount) <<
-        1.0, 0.2, 0.1, 0.0, 0.0,
-        0.2, 1.1, 0.3, 0.1, 0.0,
-        0.1, 0.3, 0.9, 0.2, 0.1,
-        0.0, 0.1, 0.2, 1.2, 0.2,
-        0.0, 0.0, 0.1, 0.2, 1.0).finished();
+    fixture.components[1] = (Eigen::MatrixXd(sampleCount, sampleCount) << 1.0, 0.2, 0.1, 0.0, 0.0,
+                             0.2, 1.1, 0.3, 0.1, 0.0,
+                             0.1, 0.3, 0.9, 0.2, 0.1,
+                             0.0, 0.1, 0.2, 1.2, 0.2,
+                             0.0, 0.0, 0.1, 0.2, 1.0)
+                                .finished();
     fixture.components[2] = 0.25 * Eigen::MatrixXd::Identity(sampleCount, sampleCount);
-    fixture.components[3] = (Eigen::MatrixXd(sampleCount, sampleCount) <<
-        1.3, 0.1, 0.0, 0.2, 0.05,
-        0.1, 0.8, 0.2, 0.0, 0.1,
-        0.0, 0.2, 1.4, 0.1, 0.0,
-        0.2, 0.0, 0.1, 0.7, 0.1,
-        0.05, 0.1, 0.0, 0.1, 1.2).finished();
-    fixture.components[4] = (Eigen::MatrixXd(sampleCount, sampleCount) <<
-        0.9, 0.05, 0.0, 0.0, 0.0,
-        0.05, 1.0, 0.05, 0.0, 0.0,
-        0.0, 0.05, 0.9, 0.05, 0.0,
-        0.0, 0.0, 0.05, 1.1, 0.05,
-        0.0, 0.0, 0.0, 0.05, 1.0).finished();
+    fixture.components[3] = (Eigen::MatrixXd(sampleCount, sampleCount) << 1.3, 0.1, 0.0, 0.2, 0.05,
+                             0.1, 0.8, 0.2, 0.0, 0.1,
+                             0.0, 0.2, 1.4, 0.1, 0.0,
+                             0.2, 0.0, 0.1, 0.7, 0.1,
+                             0.05, 0.1, 0.0, 0.1, 1.2)
+                                .finished();
+    fixture.components[4] = (Eigen::MatrixXd(sampleCount, sampleCount) << 0.9, 0.05, 0.0, 0.0, 0.0,
+                             0.05, 1.0, 0.05, 0.0, 0.0,
+                             0.0, 0.05, 0.9, 0.05, 0.0,
+                             0.0, 0.0, 0.05, 1.1, 0.05,
+                             0.0, 0.0, 0.0, 0.05, 1.0)
+                                .finished();
     fixture.components[5] = 0.75 * Eigen::MatrixXd::Identity(sampleCount, sampleCount);
-    fixture.components[6] = (Eigen::MatrixXd(sampleCount, sampleCount) <<
-        1.1, 0.05, 0.0, 0.0, 0.0,
-        0.05, 1.0, 0.05, 0.0, 0.0,
-        0.0, 0.05, 1.2, 0.05, 0.0,
-        0.0, 0.0, 0.05, 1.0, 0.05,
-        0.0, 0.0, 0.0, 0.05, 1.3).finished();
+    fixture.components[6] = (Eigen::MatrixXd(sampleCount, sampleCount) << 1.1, 0.05, 0.0, 0.0, 0.0,
+                             0.05, 1.0, 0.05, 0.0, 0.0,
+                             0.0, 0.05, 1.2, 0.05, 0.0,
+                             0.0, 0.0, 0.05, 1.0, 0.05,
+                             0.0, 0.0, 0.0, 0.05, 1.3)
+                                .finished();
     fixture.fullIndices = {1, 3, 4, 6};
     fixture.reducedIndices = {3, 6};
     fixture.names = {"decoy0", "V(G1)", "decoy2", "V(G2)", "V(G3)", "decoy5",
                      "V(e)"};
     fixture.covariates = Eigen::MatrixXd::Ones(sampleCount, 1);
-    fixture.phenotype = (Eigen::VectorXd(sampleCount) <<
-        0.8, -1.1, 0.4, 1.6, -0.3).finished();
+    fixture.phenotype = (Eigen::VectorXd(sampleCount) << 0.8, -1.1, 0.4, 1.6, -0.3).finished();
     return fixture;
 }
 
-double phenotypicVariance(const Eigen::VectorXd &phenotype) {
+double phenotypicVariance(const Eigen::VectorXd& phenotype) {
     const Eigen::VectorXd centered = phenotype.array() - phenotype.mean();
     return centered.squaredNorm() / (phenotype.size() - 1.0);
 }
@@ -148,7 +150,7 @@ struct Oracle {
 
 // Independent restatement of the equal-variance start, V, its inverse and log
 // determinant, P and its determinant, Py, and the restricted log likelihood.
-Oracle buildOracle(const Fixture &fixture, const std::vector<int> &indices,
+Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
                    double phenotypicVarianceValue) {
     const int sampleCount = static_cast<int>(fixture.phenotype.size());
     const int componentCount = static_cast<int>(indices.size());
@@ -158,7 +160,7 @@ Oracle buildOracle(const Fixture &fixture, const std::vector<int> &indices,
                                   phenotypicVarianceValue / componentCount);
 
     Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
-    for(int i = 0; i < componentCount; i++) {
+    for (int i = 0; i < componentCount; i++) {
         V += oracle.variance[i] * fixture.components[indices[i]];
     }
     oracle.inverseV = V.inverse();
@@ -168,41 +170,38 @@ Oracle buildOracle(const Fixture &fixture, const std::vector<int> &indices,
         fixture.covariates.transpose() * oracle.inverseVX;
     const double logdetX = XtViX.ldlt().vectorD().array().log().sum();
     oracle.inverseXtVX = XtViX.inverse();
-    oracle.projection = oracle.inverseV
-        - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
+    oracle.projection = oracle.inverseV - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
     oracle.Py = oracle.projection * fixture.phenotype;
-    oracle.logLikelihood = -0.5 * (logdetX + logdetV
-        + (fixture.phenotype.transpose() * oracle.Py)(0, 0));
+    oracle.logLikelihood = -0.5 * (logdetX + logdetV + (fixture.phenotype.transpose() * oracle.Py)(0, 0));
     return oracle;
 }
 
 // One EM step from the initial state, used to show that the fixed-variance
 // run leaves the externally visible state at the initial variance.
-Eigen::VectorXd expectationMaximizationUpdate(const Fixture &fixture,
-                                              const std::vector<int> &indices,
-                                              const Oracle &initial) {
+Eigen::VectorXd expectationMaximizationUpdate(const Fixture& fixture,
+                                              const std::vector<int>& indices,
+                                              const Oracle& initial) {
     const int sampleCount = static_cast<int>(fixture.phenotype.size());
     Eigen::VectorXd updated = initial.variance;
-    for(int i = 0; i < static_cast<int>(indices.size()); i++) {
-        const Eigen::MatrixXd &component = fixture.components[indices[i]];
+    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+        const Eigen::MatrixXd& component = fixture.components[indices[i]];
         const double trace = (initial.projection * component).trace();
         const double score =
             (initial.Py.transpose() * component * initial.Py)(0, 0);
-        updated[i] -= initial.variance[i] * initial.variance[i]
-            * (trace - score) / sampleCount;
+        updated[i] -= initial.variance[i] * initial.variance[i] * (trace - score) / sampleCount;
     }
     return updated;
 }
 
-Oracle buildOracle(const Fixture &fixture, const std::vector<int> &indices,
-                   const Eigen::VectorXd &variance) {
+Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
+                   const Eigen::VectorXd& variance) {
     const int sampleCount = static_cast<int>(fixture.phenotype.size());
     const int componentCount = static_cast<int>(indices.size());
     Oracle oracle;
     oracle.variance = variance;
 
     Eigen::MatrixXd V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
-    for(int i = 0; i < componentCount; i++) {
+    for (int i = 0; i < componentCount; i++) {
         V += oracle.variance[i] * fixture.components[indices[i]];
     }
     oracle.inverseV = V.inverse();
@@ -212,25 +211,23 @@ Oracle buildOracle(const Fixture &fixture, const std::vector<int> &indices,
         fixture.covariates.transpose() * oracle.inverseVX;
     const double logdetX = XtViX.ldlt().vectorD().array().log().sum();
     oracle.inverseXtVX = XtViX.inverse();
-    oracle.projection = oracle.inverseV
-        - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
+    oracle.projection = oracle.inverseV - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
     oracle.Py = oracle.projection * fixture.phenotype;
-    oracle.logLikelihood = -0.5 * (logdetX + logdetV
-        + (fixture.phenotype.transpose() * oracle.Py)(0, 0));
+    oracle.logLikelihood = -0.5 * (logdetX + logdetV + (fixture.phenotype.transpose() * oracle.Py)(0, 0));
     return oracle;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 std::vector<REMLReducedModel::Matrix<Scalar>> castComponents(
-    const std::vector<Eigen::MatrixXd> &components) {
+    const std::vector<Eigen::MatrixXd>& components) {
     std::vector<REMLReducedModel::Matrix<Scalar>> result(components.size());
-    for(size_t i = 0; i < components.size(); i++) {
+    for (size_t i = 0; i < components.size(); i++) {
         result[i] = components[i].template cast<Scalar>();
     }
     return result;
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testSingleComponentEarlyReturn() {
     const Fixture fixture = makeFixture();
     const std::vector<REMLReducedModel::Matrix<Scalar>> components =
@@ -263,36 +260,35 @@ bool testSingleComponentEarlyReturn() {
     const REMLReducedModel::Result result =
         REMLReducedModel::evaluate(input, options, inverseV, projection);
 
-    if(!check(result.logLikelihood == 0.0,
-              "single-component full model did not return zero")) return false;
-    if(!check(result.method == 1, "single-component full model changed method")) {
+    if (!check(result.logLikelihood == 0.0,
+               "single-component full model did not return zero")) return false;
+    if (!check(result.method == 1, "single-component full model changed method")) {
         return false;
     }
-    if(!check(result.informationNotInvertible,
-              "single-component full model cleared information state")) return false;
-    if(!expectExact(inverseV, inverseVSentinel,
-                    "single-component full model touched inverse V")) return false;
+    if (!check(result.informationNotInvertible,
+               "single-component full model cleared information state")) return false;
+    if (!expectExact(inverseV, inverseVSentinel,
+                     "single-component full model touched inverse V")) return false;
     return expectExact(projection, projectionSentinel,
                        "single-component full model touched projection");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testReducedOneStepEm() {
     const Fixture fixture = makeFixture();
     const double ySsq = phenotypicVariance(fixture.phenotype);
-    const std::vector<int> &reduced = fixture.reducedIndices;
+    const std::vector<int>& reduced = fixture.reducedIndices;
     const Oracle oracle = buildOracle(fixture, reduced, ySsq);
     const double tolerance = toleranceFor<Scalar>();
 
-    const std::vector<int> &full = fixture.fullIndices;
-    if(!check(reduced.size() != full.size(),
-              "fixture does not distinguish reduced and full counts")) return false;
+    const std::vector<int>& full = fixture.fullIndices;
+    if (!check(reduced.size() != full.size(),
+               "fixture does not distinguish reduced and full counts")) return false;
     const Oracle fullInitializationOracle =
         buildOracle(fixture, reduced, ySsq / full.size());
     const double scale = std::max(1.0, oracle.inverseV.norm());
-    if(!check((oracle.inverseV - fullInitializationOracle.inverseV).norm()
-                  > 1e-3 * scale,
-              "fixture cannot distinguish full-list initialization")) return false;
+    if (!check((oracle.inverseV - fullInitializationOracle.inverseV).norm() > 1e-3 * scale,
+               "fixture cannot distinguish full-list initialization")) return false;
 
     const std::vector<REMLReducedModel::Matrix<Scalar>> components =
         castComponents<Scalar>(fixture.components);
@@ -323,28 +319,28 @@ bool testReducedOneStepEm() {
     const std::string heading =
         "\nCalculating the logLikelihood for the reduced model ...\n"
         "(variance components 2 5 are dropped from the model)\n";
-    if(!check(console.compare(0, heading.size(), heading) == 0,
-              "plural reduced-model banner differs")) {
+    if (!check(console.compare(0, heading.size(), heading) == 0,
+               "plural reduced-model banner differs")) {
         std::cerr << "  console began with: " << console << std::endl;
         return false;
     }
 
-    if(!check(result.method == 2, "one-step reduced model did not leave method 2")) {
+    if (!check(result.method == 2, "one-step reduced model did not leave method 2")) {
         return false;
     }
-    if(!check(!result.informationNotInvertible,
-              "one-step reduced model unexpectedly flagged information failure")) {
+    if (!check(!result.informationNotInvertible,
+               "one-step reduced model unexpectedly flagged information failure")) {
         return false;
     }
-    if(!expectClose(inverseV, oracle.inverseV, tolerance,
-                    "one-step reduced inverse V")) return false;
-    if(!expectClose(projection, oracle.projection, tolerance,
-                    "one-step reduced projection")) return false;
+    if (!expectClose(inverseV, oracle.inverseV, tolerance,
+                     "one-step reduced inverse V")) return false;
+    if (!expectClose(projection, oracle.projection, tolerance,
+                     "one-step reduced projection")) return false;
     return expectDouble(result.logLikelihood, oracle.logLikelihood, tolerance,
                         "one-step reduced log likelihood");
 }
 
-template<typename Scalar>
+template <typename Scalar>
 bool testFixedVarianceInheritance() {
     const Fixture fixture = makeFixture();
     const double ySsq = phenotypicVariance(fixture.phenotype);
@@ -356,9 +352,8 @@ bool testFixedVarianceInheritance() {
         expectationMaximizationUpdate(fixture, reduced, oracle);
     const Oracle updatedOracle =
         buildOracle(fixture, reduced, updatedVariance);
-    if(!check(std::fabs(updatedOracle.logLikelihood - oracle.logLikelihood)
-                  > 1e-6,
-              "fixture EM step does not move the likelihood")) return false;
+    if (!check(std::fabs(updatedOracle.logLikelihood - oracle.logLikelihood) > 1e-6,
+               "fixture EM step does not move the likelihood")) return false;
 
     const std::vector<REMLReducedModel::Matrix<Scalar>> components =
         castComponents<Scalar>(fixture.components);
@@ -391,34 +386,32 @@ bool testFixedVarianceInheritance() {
     const std::string heading =
         "\nCalculating the logLikelihood for the reduced model ...\n"
         "(variance component 5 is dropped from the model)\n";
-    if(!check(console.compare(0, heading.size(), heading) == 0,
-              "singular reduced-model banner differs")) {
+    if (!check(console.compare(0, heading.size(), heading) == 0,
+               "singular reduced-model banner differs")) {
         std::cerr << "  console began with: " << console << std::endl;
         return false;
     }
 
-    if(!check(result.method == 2,
-              "fixed-variance reduced model did not leave method 2")) return false;
-    if(!check(result.informationNotInvertible,
-              "fixed-variance reduced model lost inherited information state")) {
+    if (!check(result.method == 2,
+               "fixed-variance reduced model did not leave method 2")) return false;
+    if (!check(result.informationNotInvertible,
+               "fixed-variance reduced model lost inherited information state")) {
         return false;
     }
-    if(!expectClose(inverseV, oracle.inverseV, tolerance,
-                    "fixed-variance reduced inverse V")) return false;
-    if(!expectClose(projection, oracle.projection, tolerance,
-                    "fixed-variance reduced projection")) return false;
-    if(!expectDouble(result.logLikelihood, oracle.logLikelihood, tolerance,
-                     "fixed-variance reduced log likelihood")) return false;
-    if(!check(std::fabs(result.logLikelihood
-                        - updatedOracle.logLikelihood)
-                  > 1e-6,
-              "fixed-variance reduced likelihood matches the EM-updated state")) {
+    if (!expectClose(inverseV, oracle.inverseV, tolerance,
+                     "fixed-variance reduced inverse V")) return false;
+    if (!expectClose(projection, oracle.projection, tolerance,
+                     "fixed-variance reduced projection")) return false;
+    if (!expectDouble(result.logLikelihood, oracle.logLikelihood, tolerance,
+                      "fixed-variance reduced log likelihood")) return false;
+    if (!check(std::fabs(result.logLikelihood - updatedOracle.logLikelihood) > 1e-6,
+               "fixed-variance reduced likelihood matches the EM-updated state")) {
         return false;
     }
     return true;
 }
 
-}
+} // namespace
 
 int main() {
     bool success = true;
@@ -428,7 +421,7 @@ int main() {
     success = testReducedOneStepEm<double>() && success;
     success = testFixedVarianceInheritance<float>() && success;
     success = testFixedVarianceInheritance<double>() && success;
-    if(!success) {
+    if (!success) {
         std::cerr << "analysis.reml_reduced_model failed" << std::endl;
         return 1;
     }

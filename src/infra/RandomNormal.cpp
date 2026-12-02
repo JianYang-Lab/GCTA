@@ -9,24 +9,24 @@ std::random_device ran_device;
 std::mt19937 gen(ran_device());
 std::uniform_real_distribution<double> u_dis(0, 1);
 
-}
+} // namespace
 
-double RandomNormal::ran1(int &idum) {
+double RandomNormal::ran1(int& idum) {
     return u_dis(gen);
 }
 
-double RandomNormal::gasdev(int &idum) {
+double RandomNormal::gasdev(int& idum) {
     static int iset = 0;
     static double gset;
     double fac, rsq, v1, v2;
 
-    if(idum < 0) iset = 0;
-    if(iset == 0) {
+    if (idum < 0) iset = 0;
+    if (iset == 0) {
         do {
             v1 = 2.0 * ran1(idum) - 1.0;
             v2 = 2.0 * ran1(idum) - 1.0;
             rsq = v1 * v1 + v2 * v2;
-        } while(rsq >= 1.0 || rsq == 0.0);
+        } while (rsq >= 1.0 || rsq == 0.0);
         fac = std::sqrt(-2.0 * std::log(rsq) / rsq);
         gset = v1 * fac;
         iset = 1;

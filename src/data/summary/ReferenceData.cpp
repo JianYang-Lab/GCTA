@@ -11,13 +11,13 @@ void ReferenceData::calcu_mu() {
     if (!loaded) load();
 }
 
-bool ReferenceData::make_XMat_subset(Eigen::MatrixXf &matrix, std::vector<int> &snp_indices, bool divide_by_std) {
+bool ReferenceData::make_XMat_subset(Eigen::MatrixXf& matrix, std::vector<int>& snp_indices, bool divide_by_std) {
     if (snp_indices.empty()) return false;
     calcu_mu();
     matrix.resize(_keep.size(), snp_indices.size());
     for (size_t column = 0; column < snp_indices.size(); column++) {
         int raw_index = _include[snp_indices[column]];
-        const GenoBufItem &item = geno_items.at(raw_index);
+        const GenoBufItem& item = geno_items.at(raw_index);
         for (size_t sample = 0; sample < _keep.size(); sample++) {
             float value = item.geno[sample];
             if (!divide_by_std && item.sd > 1e-50) value /= sqrt(1.0 / item.sd);
@@ -27,11 +27,11 @@ bool ReferenceData::make_XMat_subset(Eigen::MatrixXf &matrix, std::vector<int> &
     return true;
 }
 
-void ReferenceData::makex_eigenVector(int index, Eigen::VectorXd &values, bool resize, bool minus_2p) {
+void ReferenceData::makex_eigenVector(int index, Eigen::VectorXd& values, bool resize, bool minus_2p) {
     calcu_mu();
     if (resize) values.resize(_keep.size());
     int raw_index = _include[index];
-    const GenoBufItem &item = geno_items.at(raw_index);
+    const GenoBufItem& item = geno_items.at(raw_index);
     for (size_t sample = 0; sample < _keep.size(); sample++) {
         values(sample) = item.geno[sample];
         if (item.sd > 1e-50) values(sample) /= sqrt(1.0 / item.sd);
@@ -75,7 +75,7 @@ void V2ReferenceData::load() {
     geno_items.clear();
     vector<GenoBufItem> items;
     items.reserve(_include.size());
-    auto callback = [this, &raw_include](uintptr_t *buffer, const vector<uint32_t> &indices) {
+    auto callback = [this, &raw_include](uintptr_t* buffer, const vector<uint32_t>& indices) {
         for (size_t index = 0; index < indices.size(); index++) {
             GenoBufItem item;
             item.extractedMarkerIndex = indices[index];

@@ -10,7 +10,7 @@
 // genotype data base slice so the genotype readers operate on the same legacy
 // marker and sample state.
 class PopulationWorkflow : public GenotypeData {
-public:
+  public:
     enum class Operation {
         Paa,
         Ibc,
@@ -24,11 +24,11 @@ public:
         std::string subpopulationFile;
     };
 
-    PopulationWorkflow(GenotypeData &&data, Options options);
+    PopulationWorkflow(GenotypeData&& data, Options options);
 
     void run();
 
-private:
+  private:
     void runPaa();
     void runIbc();
     void runFst();

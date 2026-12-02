@@ -23,9 +23,9 @@ typedef VectorXd eigenVector;
 // read, filter, recode and write it. Analysis workflows share this implementation
 // rather than forwarding through the legacy gcta data holder.
 class GenotypeData {
-public:
+  public:
     GenotypeData(int autosomeNum, double rmLdCutoff, string outputPrefix);
-    GenotypeData(GenotypeData &&) = default;
+    GenotypeData(GenotypeData&&) = default;
     virtual ~GenotypeData() = default;
 
     void read_famfile(string famfile);
@@ -68,64 +68,64 @@ public:
     void enable_grm_bin_flag();
     void make_grm_mkl(bool inbred);
 
-protected:
+  protected:
     // GWAS summary statistics matched to the retained markers, in include order.
     struct SummaryStatistics {
-        eigenVector frequency;   // summary allele frequency (legacy _freq)
-        eigenVector beta;        // marginal effect (_beta)
-        eigenVector betaSe;      // (_beta_se)
-        eigenVector chisq;       // (_chisq)
-        eigenVector pvalue;      // (_pval)
-        eigenVector originalN;   // reported sample size (_N_o)
-        eigenVector Nd;          // derived per-SNP sample size (_Nd)
-        eigenVector MSX;         // SNP genotype variance (_MSX)
-        eigenVector MSXB;        // genotype variance from the reference sample (_MSX_B)
-        double Vp = 0.0;         // phenotypic variance (_jma_Vp)
-        double Ve = 0.0;         // residual variance (_jma_Ve)
-        double GC = -1.0;        // genomic inflation factor (_GC_val)
+        eigenVector frequency; // summary allele frequency (legacy _freq)
+        eigenVector beta;      // marginal effect (_beta)
+        eigenVector betaSe;    // (_beta_se)
+        eigenVector chisq;     // (_chisq)
+        eigenVector pvalue;    // (_pval)
+        eigenVector originalN; // reported sample size (_N_o)
+        eigenVector Nd;        // derived per-SNP sample size (_Nd)
+        eigenVector MSX;       // SNP genotype variance (_MSX)
+        eigenVector MSXB;      // genotype variance from the reference sample (_MSX_B)
+        double Vp = 0.0;       // phenotypic variance (_jma_Vp)
+        double Ve = 0.0;       // residual variance (_jma_Ve)
+        double GC = -1.0;      // genomic inflation factor (_GC_val)
     };
-    void read_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, SummaryStatistics &statistics);
-    void init_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics &statistics);
+    void read_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, SummaryStatistics& statistics);
+    void init_summary_statistics(string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics);
 
     void init_keep();
     void init_include();
-    void get_rsnp(vector<int> &rsnp);
-    void get_rindi(vector<int> &rindi);
-    void update_bim(vector<int> &rsnp);
-    void update_fam(vector<int> &rindi);
+    void get_rsnp(vector<int>& rsnp);
+    void get_rindi(vector<int>& rindi);
+    void update_bim(vector<int>& rsnp);
+    void update_fam(vector<int>& rindi);
     void update_include(vector<int> chr_buf, vector<string> snpid_buf, vector<double> gd_buf, vector<int> bp_buf, vector<string> a1_buf, vector<string> a2_buf, int file_indx);
     void update_keep(vector<string> fid_buf, vector<string> pid_buf, vector<string> fa_id_buf, vector<string> mo_id_buf, vector<int> sex_buf, vector<double> pheno_buf, string famfile);
-    void update_id_map_kp(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep);
-    void update_id_map_rm(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep);
-    void read_snplist(string snplistfile, vector<string> &snplist, string msg = "SNPs");
-    void read_snp_sets(string snpset_file, vector<string> &set_name, vector<vector<string>> &snpset);
-    void read_indi_list(string indi_list_file, vector<string> &indi_list);
-    int read_fac(ifstream &ifstrm, vector<string> &ID, vector<vector<string>> &fac);
-    void read_subpopu(string filename, vector<string> &subpopu, vector<string> &subpopu_name);
+    void update_id_map_kp(const vector<string>& id_list, map<string, int>& id_map, vector<int>& keep);
+    void update_id_map_rm(const vector<string>& id_list, map<string, int>& id_map, vector<int>& keep);
+    void read_snplist(string snplistfile, vector<string>& snplist, string msg = "SNPs");
+    void read_snp_sets(string snpset_file, vector<string>& set_name, vector<vector<string>>& snpset);
+    void read_indi_list(string indi_list_file, vector<string>& indi_list);
+    int read_fac(ifstream& ifstrm, vector<string>& ID, vector<vector<string>>& fac);
+    void read_subpopu(string filename, vector<string>& subpopu, vector<string>& subpopu_name);
 
-    bool make_XMat(MatrixXf &X);
-    bool make_XMat_d(MatrixXf &X);
-    void std_XMat(MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void std_XMat_d(MatrixXf &X, eigenVector &sd_SNP, bool miss_with_mu, bool divid_by_std);
-    void std_XMat_subpopu(string subpopu_file, MatrixXf &X, eigenVector &sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void makex_eigenVector(int j, eigenVector &x, bool resize = true, bool minus_2p = false);
-    void makex_eigenVector_std(int j, eigenVector &x, bool resize = true, double snp_std = 1.0);
-    bool make_XMat_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std);
-    bool make_XMat_d_subset(MatrixXf &X, vector<int> &snp_indx, bool divid_by_std);
+    bool make_XMat(MatrixXf& X);
+    bool make_XMat_d(MatrixXf& X);
+    void std_XMat(MatrixXf& X, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
+    void std_XMat_d(MatrixXf& X, eigenVector& sd_SNP, bool miss_with_mu, bool divid_by_std);
+    void std_XMat_subpopu(string subpopu_file, MatrixXf& X, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
+    void makex_eigenVector(int j, eigenVector& x, bool resize = true, bool minus_2p = false);
+    void makex_eigenVector_std(int j, eigenVector& x, bool resize = true, double snp_std = 1.0);
+    bool make_XMat_subset(MatrixXf& X, vector<int>& snp_indx, bool divid_by_std);
+    bool make_XMat_d_subset(MatrixXf& X, vector<int>& snp_indx, bool divid_by_std);
     void calcu_mu(bool ssq_flag = false);
     void check_autosome();
     void check_chrX();
     void check_sex();
 
-    void make_XMat_mkl(float *X);
-    void std_XMat_mkl(float *X, vector<double> &sd_SNP, bool miss_with_mu = false);
+    void make_XMat_mkl(float* X);
+    void std_XMat_mkl(float* X, vector<double>& sd_SNP, bool miss_with_mu = false);
 
-    int read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only);
-    void read_grm(string grm_file, vector<string> &grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
-    void read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log = true);
+    int read_grm_id(string grm_file, vector<string>& grm_id, bool out_id_log, bool read_id_only);
+    void read_grm(string grm_file, vector<string>& grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
+    void read_grm_filenames(string merge_grm_file, vector<string>& grm_files, bool out_log = true);
 
-    template<typename ElemType>
-    void makex(int j, vector<ElemType> &x, bool minus_2p = false) {
+    template <typename ElemType>
+    void makex(int j, vector<ElemType>& x, bool minus_2p = false) {
         x.resize(_keep.size());
         for (int i = 0; i < static_cast<int>(_keep.size()); i++) {
             if (!_snp_1[_include[j]][_keep[i]] || _snp_2[_include[j]][_keep[i]]) {
@@ -179,8 +179,8 @@ protected:
     bool _grm_bin_flag;
     bool _within_family;
 
-    float *_grm_mkl;
-    float *_geno_mkl;
+    float* _grm_mkl;
+    float* _geno_mkl;
 };
 
 #endif

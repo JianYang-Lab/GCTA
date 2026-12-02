@@ -8,11 +8,11 @@
 
 namespace cli {
 
-void applyLegacyPopulationOption(LegacyPopulationOptions &options,
-                                 LegacyGrmOptions &grm,
-                                 LegacyGeneralOptions &general,
-                                 const ParsedOption &option) {
-    switch(static_cast<LegacyOptionId>(option.id)) {
+void applyLegacyPopulationOption(LegacyPopulationOptions& options,
+                                 LegacyGrmOptions& grm,
+                                 LegacyGeneralOptions& general,
+                                 const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id)) {
     case LegacyOptionId::Paa:
         options.paaFile = option.text();
         LOGGER << "--paa " << options.paaFile << endl;
@@ -30,7 +30,7 @@ void applyLegacyPopulationOption(LegacyPopulationOptions &options,
         options.pclFlag = true;
         general.threadFlag = true;
         options.pcFile = option.text();
-        LOGGER << "--pc-loading " << options.pcFile <<  endl;
+        LOGGER << "--pc-loading " << options.pcFile << endl;
         break;
     case LegacyOptionId::ProjectLoading:
         options.projectFlag = true;
@@ -39,7 +39,7 @@ void applyLegacyPopulationOption(LegacyPopulationOptions &options,
         options.projectN = static_cast<int>(option.integer(1));
         LOGGER << "--project-loading " << options.projectFile << " "
                << options.projectN << endl;
-        if(options.projectN < 1 || options.projectN > 1e3) {
+        if (options.projectN < 1 || options.projectN > 1e3) {
             LOGGER.e(0, "\n invalid number of PCs to output");
         }
         break;
@@ -63,9 +63,8 @@ void applyLegacyPopulationOption(LegacyPopulationOptions &options,
         CommFunc::FileExist(options.subpopuFile);
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id "
-                                    + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
     }
 }
 
-}
+} // namespace cli

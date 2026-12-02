@@ -10,22 +10,23 @@
 namespace cli {
 
 LegacyGeneralOptions::LegacyGeneralOptions()
-    : threadNum(omp_get_max_threads()) {}
+    : threadNum(omp_get_max_threads()) {
+}
 
-void applyLegacyGeneralOption(LegacyGeneralOptions &options,
-                              const ParsedOption &option) {
-    switch(static_cast<LegacyOptionId>(option.id)) {
+void applyLegacyGeneralOption(LegacyGeneralOptions& options,
+                              const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id)) {
     case LegacyOptionId::ThreadNum:
         options.threadNum = static_cast<int>(option.integer());
         LOGGER << option.flag << " " << options.threadNum << endl;
-        if(options.threadNum < 1 || options.threadNum > 1000) {
+        if (options.threadNum < 1 || options.threadNum > 1000) {
             LOGGER.e(0, "\n  --thread-num should be from 1 to 1000.\n");
         }
         break;
     case LegacyOptionId::Threads:
         options.threadNum = static_cast<int>(option.integer());
         LOGGER << option.flag << " " << options.threadNum << endl;
-        if(options.threadNum < 1 || options.threadNum > 1000) {
+        if (options.threadNum < 1 || options.threadNum > 1000) {
             LOGGER.e(0, "\n  --threads should be from 1 to 1000.\n");
         }
         break;
@@ -40,14 +41,13 @@ void applyLegacyGeneralOption(LegacyGeneralOptions &options,
     case LegacyOptionId::GenCall:
         options.gcCutoff = option.real();
         LOGGER << "--gencall " << options.gcCutoff << endl;
-        if(options.gcCutoff < 0.0 || options.gcCutoff > 1.0) {
+        if (options.gcCutoff < 0.0 || options.gcCutoff > 1.0) {
             LOGGER.e(0, "\n  --gencall should be within the range from 0 to 1.\n");
         }
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id "
-                                    + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
     }
 }
 
-}
+} // namespace cli

@@ -17,73 +17,75 @@ namespace {
 
 namespace fs = std::filesystem;
 
-bool check(bool condition, const char *expression, const char *function, int line){
-    if(condition) return true;
+bool check(bool condition, const char* expression, const char* function, int line) {
+    if (condition) return true;
     std::cerr << function << ":" << line << ": check failed: " << expression << std::endl;
     return false;
 }
 
-#define CHECK(condition) \
-    do { \
-        if(!check(static_cast<bool>(condition), #condition, __func__, __LINE__)) return false; \
-    } while(false)
+#define CHECK(condition)                                                                        \
+    do {                                                                                        \
+        if (!check(static_cast<bool>(condition), #condition, __func__, __LINE__)) return false; \
+    } while (false)
 
 class TemporaryDirectory {
-public:
-    TemporaryDirectory(){
+  public:
+    TemporaryDirectory() {
         const fs::path parent = fs::temp_directory_path();
-        for(unsigned int attempt = 0; attempt < 100; attempt++){
+        for (unsigned int attempt = 0; attempt < 100; attempt++) {
             const fs::path candidate = parent / ("gcta_zfstream_test_" + std::to_string(attempt));
             std::error_code error;
-            if(fs::create_directory(candidate, error)){
+            if (fs::create_directory(candidate, error)) {
                 path_ = candidate;
                 return;
             }
-            if(error){
+            if (error) {
                 std::cerr << "cannot create temporary directory: " << error.message() << std::endl;
                 return;
             }
         }
     }
 
-    ~TemporaryDirectory(){
-        if(path_.empty()) return;
+    ~TemporaryDirectory() {
+        if (path_.empty()) return;
         std::error_code error;
         fs::remove_all(path_, error);
     }
 
-    const fs::path &path() const { return path_; }
+    const fs::path& path() const {
+        return path_;
+    }
 
-private:
+  private:
     fs::path path_;
 };
 
-bool read_file(const std::string &path, std::string &contents){
+bool read_file(const std::string& path, std::string& contents) {
     std::ifstream input(path, std::ios::binary);
-    if(!input) return false;
+    if (!input) return false;
     contents.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
     return !input.bad();
 }
 
-bool write_gzip(const std::string &path, const std::string &contents, std::ios_base::openmode mode){
+bool write_gzip(const std::string& path, const std::string& contents, std::ios_base::openmode mode) {
     gzofstream output(path.c_str(), mode);
-    if(!output.is_open()) return false;
+    if (!output.is_open()) return false;
     output.write(contents.data(), static_cast<std::streamsize>(contents.size()));
     const bool write_succeeded = output.good();
     output.close();
     return write_succeeded && !output.fail() && !output.is_open();
 }
 
-bool gzip_matches(const std::string &path, const std::string &expected){
+bool gzip_matches(const std::string& path, const std::string& expected) {
     gzifstream input(path.c_str(), std::ios::in | std::ios::binary);
-    if(!input.is_open()) return false;
+    if (!input.is_open()) return false;
     const std::string actual{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
     const bool read_succeeded = !input.bad();
     input.close();
     return read_succeeded && !input.fail() && !input.is_open() && actual == expected;
 }
 
-bool test_path_roundtrip(const fs::path &directory){
+bool test_path_roundtrip(const fs::path& directory) {
     const std::string path = (directory / "roundtrip.gz").string();
     std::string payload = "first line\n";
     payload.append("binary\0data\n", 12);
@@ -127,7 +129,7 @@ bool test_path_roundtrip(const fs::path &directory){
     return true;
 }
 
-bool test_append_and_truncation(const fs::path &directory){
+bool test_append_and_truncation(const fs::path& directory) {
     const std::string path = (directory / "append.gz").string();
     CHECK(write_gzip(path, "first\n", std::ios::out | std::ios::binary | std::ios::trunc));
     CHECK(write_gzip(path, "second\n", std::ios::out | std::ios::binary | std::ios::app));
@@ -137,7 +139,7 @@ bool test_append_and_truncation(const fs::path &directory){
     return true;
 }
 
-bool test_compression(const fs::path &directory){
+bool test_compression(const fs::path& directory) {
     const std::string stored_path = (directory / "stored.gz").string();
     const std::string compressed_path = (directory / "compressed.gz").string();
     const std::string payload(32 * 1024, 'Z');
@@ -173,15 +175,17 @@ bool test_compression(const fs::path &directory){
 }
 
 class InspectableFileBuf : public gzfilebuf {
-public:
-    std::streamsize available() { return showmanyc(); }
+  public:
+    std::streamsize available() {
+        return showmanyc();
+    }
 
-    std::streambuf *install_buffer(char *buffer, std::streamsize size){
+    std::streambuf* install_buffer(char* buffer, std::streamsize size) {
         return setbuf(buffer, size);
     }
 };
 
-bool test_buffering(const fs::path &directory){
+bool test_buffering(const fs::path& directory) {
     const std::string input_path = (directory / "buffer_input.gz").string();
     const std::string output_path = (directory / "buffer_output.gz").string();
     const std::string input_payload = "buffered input\n";
@@ -225,23 +229,28 @@ bool test_buffering(const fs::path &directory){
 #ifndef _WIN32
 
 class ScopedDescriptor {
-public:
-    explicit ScopedDescriptor(int fd) : fd_(fd) {}
-    ~ScopedDescriptor(){
-        if(fd_ >= 0) ::close(fd_);
+  public:
+    explicit ScopedDescriptor(int fd) : fd_(fd) {
+    }
+    ~ScopedDescriptor() {
+        if (fd_ >= 0) ::close(fd_);
     }
 
-    ScopedDescriptor(const ScopedDescriptor &) = delete;
-    ScopedDescriptor &operator=(const ScopedDescriptor &) = delete;
+    ScopedDescriptor(const ScopedDescriptor&) = delete;
+    ScopedDescriptor& operator=(const ScopedDescriptor&) = delete;
 
-    int get() const { return fd_; }
-    void release() { fd_ = -1; }
+    int get() const {
+        return fd_;
+    }
+    void release() {
+        fd_ = -1;
+    }
 
-private:
+  private:
     int fd_;
 };
 
-bool test_descriptor_streams(const fs::path &directory){
+bool test_descriptor_streams(const fs::path& directory) {
     const std::string output_path = (directory / "descriptor_output.gz").string();
     const std::string input_path = (directory / "descriptor_input.gz").string();
     const std::string output_payload = "descriptor constructor\n";
@@ -254,7 +263,7 @@ bool test_descriptor_streams(const fs::path &directory){
     {
         gzofstream output(output_descriptor.get(), std::ios::out | std::ios::binary);
         const bool opened = output.is_open();
-        if(opened) output_descriptor.release();
+        if (opened) output_descriptor.release();
         CHECK(opened);
         output.write(output_payload.data(), static_cast<std::streamsize>(output_payload.size()));
         const bool write_succeeded = output.good();
@@ -271,7 +280,7 @@ bool test_descriptor_streams(const fs::path &directory){
     gzifstream input;
     input.attach(input_descriptor.get(), std::ios::in | std::ios::binary);
     const bool opened = input.is_open();
-    if(opened) input_descriptor.release();
+    if (opened) input_descriptor.release();
     CHECK(opened);
     const std::string actual{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
     const bool read_succeeded = !input.bad();
@@ -285,28 +294,28 @@ bool test_descriptor_streams(const fs::path &directory){
 
 #endif
 
-}
+} // namespace
 
-int main(){
+int main() {
     try {
         TemporaryDirectory directory;
-        if(directory.path().empty()){
+        if (directory.path().empty()) {
             std::cerr << "could not create a unique temporary test directory" << std::endl;
             return 2;
         }
 
         bool passed = true;
-        if(!test_path_roundtrip(directory.path())) passed = false;
-        if(!test_append_and_truncation(directory.path())) passed = false;
-        if(!test_compression(directory.path())) passed = false;
-        if(!test_buffering(directory.path())) passed = false;
+        if (!test_path_roundtrip(directory.path())) passed = false;
+        if (!test_append_and_truncation(directory.path())) passed = false;
+        if (!test_compression(directory.path())) passed = false;
+        if (!test_buffering(directory.path())) passed = false;
 #ifndef _WIN32
-        if(!test_descriptor_streams(directory.path())) passed = false;
+        if (!test_descriptor_streams(directory.path())) passed = false;
 #endif
-        if(!passed) return 1;
+        if (!passed) return 1;
         std::cout << "legacy zfstream tests passed" << std::endl;
         return 0;
-    } catch(const std::exception &error){
+    } catch (const std::exception& error) {
         std::cerr << "legacy zfstream test exception: " << error.what() << std::endl;
         return 2;
     }

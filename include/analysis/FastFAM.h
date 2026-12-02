@@ -38,131 +38,124 @@
 #include <string>
 #include <vector>
 
+using Eigen::Dynamic;
 using Eigen::Map;
 using Eigen::MatrixXd;
-using Eigen::VectorXd;
-using Eigen::SparseMatrix;
-using Eigen::Dynamic;
 using Eigen::Ref;
+using Eigen::SparseMatrix;
+using Eigen::VectorXd;
 using std::function;
 using std::map;
 using std::string;
 using std::vector;
 
-
 class Geno;
 class Marker;
 class Pheno;
 
-
 class FastFAM {
-public:
+  public:
     FastFAM();
     ~FastFAM();
 
-    void calculate_fam(uintptr_t *buf, const vector<uint32_t> &markerIndex);
-    void calculate_grammar(uintptr_t *buf, const vector<uint32_t> &markerIndex);
-    void calculate_gwa(uintptr_t * geno, const vector<uint32_t> &markerIndex);
-    void calculate_gwa_marker(uintptr_t * geno, const vector<uint32_t> &markerIndex);
-    void calculate_gwa_2df(uintptr_t * geno, const vector<uint32_t> &markerIndex);
-    void calculate_gwa_2df_marker(uintptr_t * geno, const vector<uint32_t> &markerIndex);
-    void calculate_gwa_2df_sandwich(uintptr_t * geno, const vector<uint32_t> &markerIndex);
-    void calculate_gwa_2df_sandwich_marker(uintptr_t * geno, const vector<uint32_t> &markerIndex);
-    void calculate_mixed_2df(uintptr_t *geno, const vector<uint32_t> &markerIndex);
-    void calculate_mixed_2df_sandwich(uintptr_t *geno, const vector<uint32_t> &markerIndex);
-    void output_res(const vector<uint8_t> &isValids, const vector<uint32_t> markerIndex);
-    void output_res_2df(const vector<uint8_t> &isValids, const vector<uint32_t> markerIndex);
+    void calculate_fam(uintptr_t* buf, const vector<uint32_t>& markerIndex);
+    void calculate_grammar(uintptr_t* buf, const vector<uint32_t>& markerIndex);
+    void calculate_gwa(uintptr_t* geno, const vector<uint32_t>& markerIndex);
+    void calculate_gwa_marker(uintptr_t* geno, const vector<uint32_t>& markerIndex);
+    void calculate_gwa_2df(uintptr_t* geno, const vector<uint32_t>& markerIndex);
+    void calculate_gwa_2df_marker(uintptr_t* geno, const vector<uint32_t>& markerIndex);
+    void calculate_gwa_2df_sandwich(uintptr_t* geno, const vector<uint32_t>& markerIndex);
+    void calculate_gwa_2df_sandwich_marker(uintptr_t* geno, const vector<uint32_t>& markerIndex);
+    void calculate_mixed_2df(uintptr_t* geno, const vector<uint32_t>& markerIndex);
+    void calculate_mixed_2df_sandwich(uintptr_t* geno, const vector<uint32_t>& markerIndex);
+    void output_res(const vector<uint8_t>& isValids, const vector<uint32_t> markerIndex);
+    void output_res_2df(const vector<uint8_t>& isValids, const vector<uint32_t> markerIndex);
 
-    void genRandY(uint64_t *buf, int num_marker);
-    void estBeta(uint64_t *buf, int num_marker);
+    void genRandY(uint64_t* buf, int num_marker);
+    void estBeta(uint64_t* buf, int num_marker);
 
-
-
-    double MCREML(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);
-    double spREML(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);
-    double spREML_2df(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig, const double rho, double &logLikelihood);
+    double MCREML(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool& isSig);
+    double spREML(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool& isSig);
+    double spREML_2df(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool& isSig, const double rho, double& logLikelihood);
 
     void conditionCovarReg(Eigen::Ref<VectorXd> pheno);
     void conditionCovarBinReg(Eigen::Ref<VectorXd> y);
 
-    
     static int registerOption(map<string, vector<string>>& options_in);
     static void processMain();
-    void processFAM(vector<function<void (uintptr_t *, const vector<uint32_t> &)>> callBacks);
+    void processFAM(vector<function<void(uintptr_t*, const vector<uint32_t>&)>> callBacks);
 
-
-private:
-    Pheno *pheno;
-    Marker *marker;
-    Geno *geno;
+  private:
+    Pheno* pheno;
+    Marker* marker;
+    Geno* geno;
     uint32_t num_indi;
     int num_covar;
     int numi_indi;
     uint32_t num_marker;
     uint32_t num_finished_marker = 0;
-    float *beta = NULL;
-    float *se = NULL;
-    double *p = NULL;
-    double *padj = NULL;
-    uint8_t *rConverge = NULL;
-    uint32_t * countMarkers = NULL;
-    float *af = NULL;
-    float *info = NULL;
+    float* beta = NULL;
+    float* se = NULL;
+    double* p = NULL;
+    double* padj = NULL;
+    uint8_t* rConverge = NULL;
+    uint32_t* countMarkers = NULL;
+    float* af = NULL;
+    float* info = NULL;
     bool bOutResAll = false;
-    double *p_geno = NULL; 
-    double *p_interaction = NULL; 
-    float *beta_geno = NULL; 
-    float *beta_interaction = NULL; 
-    float *se_geno = NULL; 
-    float *se_interaction = NULL; 
-    float *cov_geno_interaction = NULL; 
-    float *score_geno = NULL; 
-    float *score_interaction = NULL; 
-    float *score = NULL; 
+    double* p_geno = NULL;
+    double* p_interaction = NULL;
+    float* beta_geno = NULL;
+    float* beta_interaction = NULL;
+    float* se_geno = NULL;
+    float* se_interaction = NULL;
+    float* cov_geno_interaction = NULL;
+    float* score_geno = NULL;
+    float* score_interaction = NULL;
+    float* score = NULL;
 
     bool fam_flag;
     MatrixXd H, covar;
     bool covarFlag = false;
-    bool has_envir = false; 
+    bool has_envir = false;
     bool bGrammar = false;
     int num_grammar_markers;
     VectorXd Vi_y;
     VectorXd Vi_y_cinf;
     double c_inf;
     uint64_t finished_rand_marker = 0;
-    Eigen::ConjugateGradient<SpMat, Eigen::Lower|Eigen::Upper> solver;
-    void grammar_func(uintptr_t *genobuf, const vector<uint32_t> &markerIndex);
-    void decodeGenoBlock(uintptr_t * geno, const vector<uint32_t> &markerIndex, int start, int count,
-                         MatrixXd &X, vector<uint8_t> &isValids);
+    Eigen::ConjugateGradient<SpMat, Eigen::Lower | Eigen::Upper> solver;
+    void grammar_func(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
+    void decodeGenoBlock(uintptr_t* geno, const vector<uint32_t>& markerIndex, int start, int count,
+                         MatrixXd& X, vector<uint8_t>& isValids);
     vector<double> v_chisq;
     vector<double> v_c_infs;
     vector<uint8_t> bValids;
- 
 
-    //REML
+    // REML
     std::vector<SpMat, Eigen::aligned_allocator<SpMat>> A;
-    void logLREML(const Ref<const VectorXd> pheno, vector<double> &varcomp, double &logL, double *Hinv=NULL);
+    void logLREML(const Ref<const VectorXd> pheno, vector<double>& varcomp, double& logL, double* Hinv = NULL);
 
     void loadModel();
 
     SpMat V_inverse;
     vector<double> phenos;
     VectorXd phenoVec;
-    VectorXd envirVec; 
+    VectorXd envirVec;
     VectorXd envirVec_scaled;
     VectorXd rawPhenoVec;
     double VR_copy;
 
     void inverseFAM(SpMat& fam, double VG, double VR);
-    void makeIH(MatrixXd &X);
+    void makeIH(MatrixXd& X);
     void grammar(SpMat& fam, double VG, double VR);
 
     static map<string, string> options;
     static map<string, double> options_d;
     static vector<string> processFunctions;
-    double fitREML(double logdet, const SpMat &fam, const VectorXd &pheno);
+    double fitREML(double logdet, const SpMat& fam, const VectorXd& pheno);
 
-    //for BOLT reml
+    // for BOLT reml
     MatrixXd rand_y;
     MatrixXd rand_beta;
     MatrixXd rand_e;
@@ -173,9 +166,8 @@ private:
     MatrixXd randEstBeta;
     VectorXd phenoEstBeta;
     uint64_t finished_boltreml_marker = 0;
-    
-    int mcTrails;
 
+    int mcTrails;
 
     bool bSaveBin = false;
     bool bNoSaveMarker = false;
@@ -183,19 +175,19 @@ private:
     string sFileName;
 
     std::ofstream osOut;
-    FILE * bOut = NULL;
+    FILE* bOut = NULL;
     vector<char> osBuf;
     uint32_t numMarkerOutput = 0;
 
     uint32_t seed;
 
-    //binary
-    bool bBinary = false; 
+    // binary
+    bool bBinary = false;
     void loadBinModel();
     VectorXd phenoVecMu;
- 
-    static bool covarGLM(const VectorXd& phenoVec, const MatrixXd& covar, Ref<VectorXd> est_beta, int maxIter=200, double thresh = 1e-6);
-    void initBinary(const SpMat &fam);
+
+    static bool covarGLM(const VectorXd& phenoVec, const MatrixXd& covar, Ref<VectorXd> est_beta, int maxIter = 200, double thresh = 1e-6);
+    void initBinary(const SpMat& fam);
     Eigen::SimplicialLDLT<SpMat> solverV;
     MatrixXd ViX;
     MatrixXd inv_XtVX_ViX;
@@ -207,19 +199,19 @@ private:
     double taoVal;
     double spaCutOff = 2;
     void estBinGamma();
-    void binGrammar_func(uintptr_t *genobuf, const vector<uint32_t> &markerIndex);
-    void calculate_spa(uintptr_t *genobuf, const vector<uint32_t> &markerIndex);
-    void calculate_spa_marker(uintptr_t *genobuf, const vector<uint32_t> &markerIndex);
-    void getX(uintptr_t *genobuf, const vector<uint32_t> &markerIndex);
+    void binGrammar_func(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
+    void calculate_spa(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
+    void calculate_spa_marker(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
+    void getX(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
     bool binGridREML(const SpMat& fam, Ref<VectorXd> est_a, int maxIter, double threshold);
     double binLogL(double cur_tao, const SpMat& fam, const SpMat& W, const Ref<VectorXd> Y, const Ref<MatrixXd> X);
 
-    void output_res_spa(const vector<uint8_t> &isValids, const vector<uint32_t> markerIndex);
-    float *Tscore = NULL;
-    float *Tse = NULL;
+    void output_res_spa(const vector<uint8_t>& isValids, const vector<uint32_t> markerIndex);
+    float* Tscore = NULL;
+    float* Tse = NULL;
 
     void initVar();
-    bool bPreciseCovar = false; 
+    bool bPreciseCovar = false;
 
     // gene
     void processFAMreg();
@@ -227,11 +219,6 @@ private:
     VectorXd gAF;
     VectorXd gN;
     int num_gene_index;
-    
 };
 
-
-
 #endif
-
-

@@ -19,19 +19,19 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
 std::string stripAnsi(std::string text) {
     std::string clean;
-    for(std::size_t i = 0; i < text.size();) {
-        if(text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
             i += 2;
-            while(i < text.size() && text[i] != 'm') i++;
-            if(i < text.size()) i++;
+            while (i < text.size() && text[i] != 'm') i++;
+            if (i < text.size()) i++;
             continue;
         }
         clean += text[i++];
@@ -40,48 +40,51 @@ std::string stripAnsi(std::string text) {
 }
 
 class Capture {
-public:
-    Capture() : saved_(std::cout.rdbuf(stream_.rdbuf())) {}
+  public:
+    Capture() : saved_(std::cout.rdbuf(stream_.rdbuf())) {
+    }
     ~Capture() {
         std::cout.flush();
         std::cout.rdbuf(saved_);
     }
-    std::string str() const { return stream_.str(); }
+    std::string str() const {
+        return stream_.str();
+    }
 
-private:
+  private:
     std::ostringstream stream_;
-    std::streambuf *saved_;
+    std::streambuf* saved_;
 };
 
-template<typename Callback>
+template <typename Callback>
 std::string captureStdout(Callback callback) {
     Capture capture;
     callback();
     return stripAnsi(capture.str());
 }
 
-bool expectEqual(const std::string &actual, const std::string &expected,
-                 const std::string &label) {
-    if(actual == expected) return true;
+bool expectEqual(const std::string& actual, const std::string& expected,
+                 const std::string& label) {
+    if (actual == expected) return true;
     std::cerr << label << " differs\nexpected:\n[" << expected << "]\nactual:\n["
               << actual << "]" << std::endl;
     return false;
 }
 
-std::string indices(const std::vector<int> &values) {
+std::string indices(const std::vector<int>& values) {
     std::ostringstream stream;
     stream << "[";
-    for(std::size_t i = 0; i < values.size(); i++) {
-        if(i > 0) stream << ", ";
+    for (std::size_t i = 0; i < values.size(); i++) {
+        if (i > 0) stream << ", ";
         stream << values[i];
     }
     stream << "]";
     return stream.str();
 }
 
-bool expectIndices(const std::vector<int> &actual,
-                   const std::vector<int> &expected, const std::string &label) {
-    if(actual == expected) return true;
+bool expectIndices(const std::vector<int>& actual,
+                   const std::vector<int>& expected, const std::string& label) {
+    if (actual == expected) return true;
     std::cerr << label << " differs: expected " << indices(expected)
               << ", actual " << indices(actual) << std::endl;
     return false;
@@ -96,43 +99,42 @@ long processId() {
 }
 
 class TempDirectory {
-public:
+  public:
     TempDirectory() {
         const auto stamp = std::chrono::high_resolution_clock::now()
-                               .time_since_epoch().count();
-        path = std::filesystem::temp_directory_path()
-            / ("gcta_reml_component_selection_test_" + std::to_string(stamp) + "_"
-               + std::to_string(processId()));
+                               .time_since_epoch()
+                               .count();
+        path = std::filesystem::temp_directory_path() / ("gcta_reml_component_selection_test_" + std::to_string(stamp) + "_" + std::to_string(processId()));
         std::filesystem::create_directories(path);
     }
     ~TempDirectory() {
         std::error_code error;
         std::filesystem::remove_all(path, error);
     }
-    bool valid() const { return std::filesystem::is_directory(path); }
+    bool valid() const {
+        return std::filesystem::is_directory(path);
+    }
 
     std::filesystem::path path;
 };
 
 #ifndef _WIN32
-bool expectFatal(const std::filesystem::path &directory,
-                 const std::function<void()> &action,
-                 const std::string &expected, const std::string &label) {
+bool expectFatal(const std::filesystem::path& directory,
+                 const std::function<void()>& action,
+                 const std::string& expected, const std::string& label) {
     static int caseIndex = 0;
-    const auto path = directory
-        / ("fatal_" + std::to_string(processId()) + "_"
-           + std::to_string(caseIndex++) + ".out");
+    const auto path = directory / ("fatal_" + std::to_string(processId()) + "_" + std::to_string(caseIndex++) + ".out");
     std::cout.flush();
     const pid_t child = fork();
-    if(child < 0) return check(false, "could not fork " + label);
-    if(child == 0) {
-        if(!freopen(path.c_str(), "w", stdout)) _exit(2);
+    if (child < 0) return check(false, "could not fork " + label);
+    if (child == 0) {
+        if (!freopen(path.c_str(), "w", stdout)) _exit(2);
         action();
         _exit(0);
     }
 
     int status = 0;
-    if(waitpid(child, &status, 0) != child) {
+    if (waitpid(child, &status, 0) != child) {
         return check(false, "could not wait for " + label);
     }
     std::ifstream input(path, std::ios::binary);
@@ -140,8 +142,8 @@ bool expectFatal(const std::filesystem::path &directory,
                                std::istreambuf_iterator<char>());
     input.close();
     std::filesystem::remove(path);
-    if(!check(WIFEXITED(status) && WEXITSTATUS(status) != 0,
-              label + " was accepted")) {
+    if (!check(WIFEXITED(status) && WEXITSTATUS(status) != 0,
+               label + " was accepted")) {
         return false;
     }
     return expectEqual(stripAnsi(contents), expected, label + " diagnostic");
@@ -174,8 +176,7 @@ bool testNoncontiguousIndices() {
     bool ok = expectEqual(log, "", "noncontiguous success log");
     ok = expectIndices(reduced, {10, 30, 40}, "noncontiguous erasure") && ok;
     ok = expectIndices(drop, {2}, "noncontiguous drop") && ok;
-    return expectIndices(full, {10, 20, 30, 40}, "noncontiguous full unchanged")
-        && ok;
+    return expectIndices(full, {10, 20, 30, 40}, "noncontiguous full unchanged") && ok;
 }
 
 bool testDuplicateDrops() {
@@ -192,7 +193,7 @@ bool testDuplicateDrops() {
 }
 
 #ifndef _WIN32
-bool testFatalDrops(const std::filesystem::path &directory) {
+bool testFatalDrops(const std::filesystem::path& directory) {
     {
         const std::vector<int> full = {0, 1};
         std::vector<int> drop = {0};
@@ -200,11 +201,7 @@ bool testFatalDrops(const std::filesystem::path &directory) {
             "Error: there is only 1 genetic variance component in the model. "
             "You can't drop the 0-th component.\n"
             "An error occurs, please check the options or data\n";
-        if(!expectFatal(directory,
-                        [&]() {
-                            REMLReducedModel::selectComponents(full, drop);
-                        },
-                        expected, "zero position")) {
+        if (!expectFatal(directory, [&]() { REMLReducedModel::selectComponents(full, drop); }, expected, "zero position")) {
             return false;
         }
     }
@@ -215,11 +212,7 @@ bool testFatalDrops(const std::filesystem::path &directory) {
             "Error: there are only 2 genetic variance component in the model. "
             "You can't drop the 3-th component.\n"
             "An error occurs, please check the options or data\n";
-        if(!expectFatal(directory,
-                        [&]() {
-                            REMLReducedModel::selectComponents(full, drop);
-                        },
-                        expected, "residual position")) {
+        if (!expectFatal(directory, [&]() { REMLReducedModel::selectComponents(full, drop); }, expected, "residual position")) {
             return false;
         }
     }
@@ -230,11 +223,7 @@ bool testFatalDrops(const std::filesystem::path &directory) {
             "Error: there are only 2 genetic variance component in the model. "
             "You can't drop the 9-th component.\n"
             "An error occurs, please check the options or data\n";
-        if(!expectFatal(directory,
-                        [&]() {
-                            REMLReducedModel::selectComponents(full, drop);
-                        },
-                        expected, "out-of-range position")) {
+        if (!expectFatal(directory, [&]() { REMLReducedModel::selectComponents(full, drop); }, expected, "out-of-range position")) {
             return false;
         }
     }
@@ -245,11 +234,7 @@ bool testFatalDrops(const std::filesystem::path &directory) {
             "Error: no component has been dropped from the model. Please check "
             "the --reml-lrt option.\n"
             "An error occurs, please check the options or data\n";
-        return expectFatal(directory,
-                           [&]() {
-                               REMLReducedModel::selectComponents(full, drop);
-                           },
-                           expected, "empty drop");
+        return expectFatal(directory, [&]() { REMLReducedModel::selectComponents(full, drop); }, expected, "empty drop");
     }
 }
 #endif
@@ -263,13 +248,13 @@ int main() {
     success = testDuplicateDrops() && success;
 #ifndef _WIN32
     TempDirectory directory;
-    if(!directory.valid()) {
+    if (!directory.valid()) {
         std::cerr << "could not create a temporary directory" << std::endl;
         return 1;
     }
     success = testFatalDrops(directory.path) && success;
 #endif
-    if(!success) {
+    if (!success) {
         std::cerr << "analysis.reml_component_selection failed" << std::endl;
         return 1;
     }

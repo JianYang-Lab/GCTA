@@ -11,44 +11,37 @@
 
 namespace {
 
-bool check(bool condition, const std::string &message) {
-    if(condition) return true;
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
     std::cerr << message << std::endl;
     return false;
 }
 
-template<typename Scalar>
-bool expectDiagonal(const REMLResidual::Matrix<Scalar> &actual,
-                    const std::vector<double> &expected,
-                    const std::string &label) {
+template <typename Scalar>
+bool expectDiagonal(const REMLResidual::Matrix<Scalar>& actual,
+                    const std::vector<double>& expected,
+                    const std::string& label) {
     const int size = static_cast<int>(expected.size());
     bool ok = check(actual.rows() == size && actual.cols() == size,
-                    label + " is " + std::to_string(actual.rows()) + "x"
-                        + std::to_string(actual.cols()) + ", expected "
-                        + std::to_string(size) + "x" + std::to_string(size));
+                    label + " is " + std::to_string(actual.rows()) + "x" + std::to_string(actual.cols()) + ", expected " + std::to_string(size) + "x" + std::to_string(size));
     const int common = std::min(static_cast<int>(actual.rows()),
                                 static_cast<int>(actual.cols()));
-    for(int i = 0; i < common; i++) {
+    for (int i = 0; i < common; i++) {
         const double value = static_cast<double>(actual(i, i));
-        if(value == expected[i]) continue;
-        ok = check(false, label + " diagonal row " + std::to_string(i)
-                          + " is " + std::to_string(value) + ", expected "
-                          + std::to_string(expected[i]));
+        if (value == expected[i]) continue;
+        ok = check(false, label + " diagonal row " + std::to_string(i) + " is " + std::to_string(value) + ", expected " + std::to_string(expected[i]));
     }
     return ok;
 }
 
-template<typename Scalar>
-bool expectZeroOffDiagonal(const REMLResidual::Matrix<Scalar> &actual,
-                           const std::string &label) {
+template <typename Scalar>
+bool expectZeroOffDiagonal(const REMLResidual::Matrix<Scalar>& actual,
+                           const std::string& label) {
     bool ok = true;
-    for(int i = 0; i < static_cast<int>(actual.rows()); i++) {
-        for(int j = 0; j < static_cast<int>(actual.cols()); j++) {
-            if(i == j || static_cast<double>(actual(i, j)) == 0.0) continue;
-            ok = check(false, label + " off-diagonal (" + std::to_string(i)
-                              + "," + std::to_string(j) + ") is "
-                              + std::to_string(actual(i, j))
-                              + ", expected 0");
+    for (int i = 0; i < static_cast<int>(actual.rows()); i++) {
+        for (int j = 0; j < static_cast<int>(actual.cols()); j++) {
+            if (i == j || static_cast<double>(actual(i, j)) == 0.0) continue;
+            ok = check(false, label + " off-diagonal (" + std::to_string(i) + "," + std::to_string(j) + ") is " + std::to_string(actual(i, j)) + ", expected 0");
         }
     }
     return ok;
@@ -60,7 +53,7 @@ bool expectZeroOffDiagonal(const REMLResidual::Matrix<Scalar> &actual,
 // skipped, and S:E appears twice so the later 1.5 must replace the earlier 3.5.
 // The remaining weights are -2.25, 0.0 and 0.75: inverting them would turn the
 // zero into infinity while normalizing or recentering would move all of them.
-template<typename Scalar>
+template <typename Scalar>
 bool testWeightedResidual() {
     std::map<std::string, int> idRows;
     idRows["S:D"] = 0;
@@ -80,13 +73,13 @@ bool testWeightedResidual() {
     return expectZeroOffDiagonal(residual, "weighted residual") && ok;
 }
 
-}
+} // namespace
 
 int main() {
     bool success = true;
     success = testWeightedResidual<float>() && success;
     success = testWeightedResidual<double>() && success;
-    if(!success) {
+    if (!success) {
         std::cerr << "analysis.reml_residual failed" << std::endl;
         return 1;
     }

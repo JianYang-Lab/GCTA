@@ -9,15 +9,15 @@
 
 namespace cli {
 
-void applyLegacyBatOption(LegacyBatOptions &options,
-                          LegacyGeneralOptions &general,
-                          const ParsedOption &option) {
-    switch(static_cast<LegacyOptionId>(option.id)) {
+void applyLegacyBatOption(LegacyBatOptions& options,
+                          LegacyGeneralOptions& general,
+                          const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id)) {
     case LegacyOptionId::FastBatLdCutoff:
         options.sbatLdCutoff = std::sqrt(option.real());
         LOGGER << "--fastBAT-ld-cutoff "
                << options.sbatLdCutoff * options.sbatLdCutoff << endl;
-        if(options.sbatLdCutoff <= 0.1) {
+        if (options.sbatLdCutoff <= 0.1) {
             LOGGER.e(0, "\n --fastBAT_ld_cutoff should be > 0.1\n");
         }
         break;
@@ -43,7 +43,7 @@ void applyLegacyBatOption(LegacyBatOptions &options,
     case LegacyOptionId::FastBatWind:
         options.sbatWind = static_cast<int>(option.integer());
         LOGGER << "--fastBAT-wind " << options.sbatWind << endl;
-        if(options.sbatWind < 0 || options.sbatWind > 1000) {
+        if (options.sbatWind < 0 || options.sbatWind > 1000) {
             LOGGER.e(0,
                      "\n invalid value for --fastBAT-wind. Valid range: 0 ~ 1000\n");
         }
@@ -52,13 +52,13 @@ void applyLegacyBatOption(LegacyBatOptions &options,
     case LegacyOptionId::FastBatSeg:
         options.sbatSegFlag = true;
         general.threadFlag = true;
-        if(option.values.empty()) {
+        if (option.values.empty()) {
             options.sbatSegSize = 100;
         } else {
             options.sbatSegSize = static_cast<int>(option.integer());
         }
         LOGGER << "--fastBAT-seg " << options.sbatSegSize << endl;
-        if(options.sbatSegSize < 10 || options.sbatSegSize > 10000) {
+        if (options.sbatSegSize < 10 || options.sbatSegSize > 10000) {
             LOGGER.e(0,
                      "\n invalid value for --fastBAT-seg. Valid range: 10 ~ 10000\n");
         }
@@ -67,7 +67,7 @@ void applyLegacyBatOption(LegacyBatOptions &options,
     case LegacyOptionId::MBatSvdGamma:
         options.mbatSvdGamma = option.real();
         LOGGER << "--mBAT-svd-gamma " << options.mbatSvdGamma << endl;
-        if(options.mbatSvdGamma <= 0.8) {
+        if (options.mbatSvdGamma <= 0.8) {
             LOGGER.e(0, "\n --mBAT-svd-gamma recommend to be 0.9\n");
         }
         break;
@@ -97,16 +97,15 @@ void applyLegacyBatOption(LegacyBatOptions &options,
     case LegacyOptionId::MBatWind:
         options.mbatWind = static_cast<int>(option.integer());
         LOGGER << "--mBAT-wind " << options.mbatWind << endl;
-        if(options.mbatWind < 0 || options.mbatWind > 1000) {
+        if (options.mbatWind < 0 || options.mbatWind > 1000) {
             LOGGER.e(0,
                      "\n invalid value for --mBAT-wind. Valid range: 0 ~ 1000\n");
         }
         options.mbatWind *= 1000;
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id "
-                                    + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
     }
 }
 
-}
+} // namespace cli

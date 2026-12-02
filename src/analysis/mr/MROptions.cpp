@@ -11,7 +11,7 @@ using std::vector;
 
 namespace {
 
-vector<string> take(map<string, vector<string>> &options, const string &flag) {
+vector<string> take(map<string, vector<string>>& options, const string& flag) {
     vector<string> values;
     auto iter = options.find(flag);
     if (iter == options.end()) return values;
@@ -20,13 +20,13 @@ vector<string> take(map<string, vector<string>> &options, const string &flag) {
     return values;
 }
 
-double number(const vector<string> &values, double current) {
+double number(const vector<string>& values, double current) {
     return values.empty() ? current : atof(values[0].c_str());
 }
 
-}
+} // namespace
 
-MROptions consume_common_mr_options(map<string, vector<string>> &options_in) {
+MROptions consume_common_mr_options(map<string, vector<string>>& options_in) {
     MROptions options;
     options.out = options_in["out"][0];
     auto values = take(options_in, "--ref-ld-chr");
@@ -88,20 +88,20 @@ MROptions consume_common_mr_options(map<string, vector<string>> &options_in) {
 
 namespace MR {
 
-void update_id_map_kp(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep) {
+void update_id_map_kp(const vector<string>& id_list, map<string, int>& id_map, vector<int>& keep) {
     map<string, int> remaining(id_map);
-    for (const string &id : id_list) remaining.erase(id);
-    for (const auto &item : remaining) id_map.erase(item.first);
+    for (const string& id : id_list) remaining.erase(id);
+    for (const auto& item : remaining) id_map.erase(item.first);
     keep.clear();
-    for (const auto &item : id_map) keep.push_back(item.second);
+    for (const auto& item : id_map) keep.push_back(item.second);
     std::stable_sort(keep.begin(), keep.end());
 }
 
-void update_id_map_rm(const vector<string> &id_list, map<string, int> &id_map, vector<int> &keep) {
-    for (const string &id : id_list) id_map.erase(id);
+void update_id_map_rm(const vector<string>& id_list, map<string, int>& id_map, vector<int>& keep) {
+    for (const string& id : id_list) id_map.erase(id);
     keep.clear();
-    for (const auto &item : id_map) keep.push_back(item.second);
+    for (const auto& item : id_map) keep.push_back(item.second);
     std::stable_sort(keep.begin(), keep.end());
 }
 
-}
+} // namespace MR

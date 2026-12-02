@@ -25,25 +25,24 @@
 
 using namespace std;
 
-namespace CommFunc
-{
-	const double FloatErr=numeric_limits<double>::epsilon();
-	double Abs(const double &x);
-	double sum(const vector<double> &x);
-    double mean(const vector<double> &x);
-    double median(const vector<double> &x);
-    double quantile(const Eigen::Ref<const Eigen::VectorXd> &vals, double prob);
-    double quantile(const std::vector<double> &vals, double prob);
-    double var(const vector<double> &x);
-    double cov(const vector<double> &x, const vector<double> &y);
-	bool FloatEqual(double lhs, double rhs);
-	bool FloatNotEqual(double lhs, double rhs);
-	const double Sqr(const double &a);
-	const double Max(const double &a, const double &b);
-	const double Min(const double &a, const double &b);
-	const double Sign(const double &a, const double &b);
-	int rand_seed(); //positive value, return random seed using the system time
-    void FileExist(string filename);
-}
+namespace CommFunc {
+const double FloatErr = numeric_limits<double>::epsilon();
+double Abs(const double& x);
+double sum(const vector<double>& x);
+double mean(const vector<double>& x);
+double median(const vector<double>& x);
+double quantile(const Eigen::Ref<const Eigen::VectorXd>& vals, double prob);
+double quantile(const std::vector<double>& vals, double prob);
+double var(const vector<double>& x);
+double cov(const vector<double>& x, const vector<double>& y);
+bool FloatEqual(double lhs, double rhs);
+bool FloatNotEqual(double lhs, double rhs);
+const double Sqr(const double& a);
+const double Max(const double& a, const double& b);
+const double Min(const double& a, const double& b);
+const double Sign(const double& a, const double& b);
+int rand_seed(); // positive value, return random seed using the system time
+void FileExist(string filename);
+} // namespace CommFunc
 
 #endif
