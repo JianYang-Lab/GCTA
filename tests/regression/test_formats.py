@@ -21,9 +21,7 @@ def make_fixture(work_dir):
     compact_prefix = Path(work_dir) / "input" / "compact"
     write_bgen(compact_prefix, compact_markers, sample_indices=keep_indices)
     keep = Path(work_dir) / "input" / "keep.txt"
-    keep.write_text(
-        "".join(f"F1\tI{index}\n" for index in keep_indices), encoding="utf-8"
-    )
+    keep.write_text("".join(f"F1\tI{index}\n" for index in keep_indices), encoding="utf-8")
     return full_prefix, compact_prefix, keep
 
 
@@ -33,14 +31,28 @@ def run_pair(gcta, work_dir, threads):
         gcta,
         work_dir,
         "subset",
-        ["--bgen", full_prefix.with_suffix(".bgen"), "--sample", full_prefix.with_suffix(".sample"), "--keep", keep, "--make-grm"],
+        [
+            "--bgen",
+            full_prefix.with_suffix(".bgen"),
+            "--sample",
+            full_prefix.with_suffix(".sample"),
+            "--keep",
+            keep,
+            "--make-grm",
+        ],
         threads=threads,
     )
     compact = run_gcta(
         gcta,
         work_dir,
         "compact",
-        ["--bgen", compact_prefix.with_suffix(".bgen"), "--sample", compact_prefix.with_suffix(".sample"), "--make-grm"],
+        [
+            "--bgen",
+            compact_prefix.with_suffix(".bgen"),
+            "--sample",
+            compact_prefix.with_suffix(".sample"),
+            "--make-grm",
+        ],
         threads=threads,
     )
     assert_grm_equal(subset, compact)

@@ -58,9 +58,7 @@ def check_sparse(gcta, work_dir):
     prefix = Path(work_dir) / "input" / "family"
     write_plink(prefix, markers, chromosomes)
     dense = run_gcta(gcta, work_dir, "dense", ["--bfile", prefix, "--make-grm"])
-    direct = run_gcta(
-        gcta, work_dir, "direct", ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05]
-    )
+    direct = run_gcta(gcta, work_dir, "direct", ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05])
     multi = run_gcta(
         gcta,
         work_dir,
@@ -68,9 +66,7 @@ def check_sparse(gcta, work_dir):
         ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
         threads=4,
     )
-    pruned = run_gcta(
-        gcta, work_dir, "pruned", ["--grm", dense, "--make-bK-sparse", 0.05]
-    )
+    pruned = run_gcta(gcta, work_dir, "pruned", ["--grm", dense, "--make-bK-sparse", 0.05])
     for suffix in ("grm.sp", "grm.id"):
         assert_tables_close(direct.with_suffix(f".{suffix}"), pruned.with_suffix(f".{suffix}"))
         assert_tables_close(direct.with_suffix(f".{suffix}"), multi.with_suffix(f".{suffix}"))
@@ -89,15 +85,15 @@ def check_snp_merge(gcta, work_dir):
     subset_outputs = []
     for subset, remainder in enumerate((0, 1)):
         snplist = Path(work_dir) / f"subset_{subset}.snplist"
-        snplist.write_text(
-            "".join(f"rs{index}\n" for index in range(131) if index % 2 == remainder), encoding="utf-8"
+        snplist.write_text("".join(f"rs{index}\n" for index in range(131) if index % 2 == remainder), encoding="utf-8")
+        subset_outputs.append(
+            run_gcta(
+                gcta,
+                work_dir,
+                f"subset_{subset}",
+                ["--bfile", prefix, "--extract", snplist, "--make-grm"],
+            )
         )
-        subset_outputs.append(run_gcta(
-            gcta,
-            work_dir,
-            f"subset_{subset}",
-            ["--bfile", prefix, "--extract", snplist, "--make-grm"],
-        ))
     mgrm = Path(work_dir) / "mgrm.txt"
     mgrm.write_text("".join(f"{output}\n" for output in subset_outputs), encoding="utf-8")
     merged = run_gcta(gcta, work_dir, "merged", ["--mgrm", mgrm, "--make-grm"])
@@ -119,9 +115,7 @@ def check_partitions(gcta, work_dir):
         part_outputs.append(Path(f"{base}.part_3_{part}"))
     joined = Path(work_dir) / "joined"
     for suffix in ("grm.bin", "grm.N.bin", "grm.id"):
-        Path(f"{joined}.{suffix}").write_bytes(
-            b"".join(Path(f"{part}.{suffix}").read_bytes() for part in part_outputs)
-        )
+        Path(f"{joined}.{suffix}").write_bytes(b"".join(Path(f"{part}.{suffix}").read_bytes() for part in part_outputs))
     assert_grm_equal(whole, joined)
 
 

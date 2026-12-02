@@ -64,7 +64,7 @@ def check_x(gcta, work_dir, threads):
         assert rows[0][:7] == ["CHR", "SNP", "POS", "A1", "A2", "AF", "NCHROBS"]
         assert rows[0][7:] == [f"F1|I{index}" for index in range(len(X_SEXES))]
         assert len(rows) == len(X_MARKERS) + 1
-        for index, (fields, marker) in enumerate(zip(rows[1:], X_MARKERS)):
+        for index, (fields, marker) in enumerate(zip(rows[1:], X_MARKERS, strict=False)):
             assert len(fields) == 7 + len(X_SEXES)
             assert fields[:5] == ["23", f"rs{index}", str(1000 + index), "A", "G"]
             af, _, _ = x_marker_statistics(marker, True)
@@ -72,12 +72,10 @@ def check_x(gcta, work_dir, threads):
                 f"chrX AF mismatch for rs{index}: {fields[5]} != {af}"
             )
             valid_alleles = sum(
-                1 if sex == 1 else 2
-                for value, sex in zip(marker, X_SEXES)
-                if value is not None
+                1 if sex == 1 else 2 for value, sex in zip(marker, X_SEXES, strict=False) if value is not None
             )
             assert fields[6] == str(valid_alleles)
-            for observed, value, sex in zip(fields[7:], marker, X_SEXES):
+            for observed, value, sex in zip(fields[7:], marker, X_SEXES, strict=False):
                 if value is None:
                     assert observed == "NA"
                     continue

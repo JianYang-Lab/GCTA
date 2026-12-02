@@ -8,7 +8,8 @@ from pathlib import Path
 from gcta_runner import assert_tables_close, read_table, run_gcta
 from plink import write_plink
 from test_errors import expect_error
-from test_mtcojo import summary_statistics as overlap_summary_statistics, write_ld_scores
+from test_mtcojo import summary_statistics as overlap_summary_statistics
+from test_mtcojo import write_ld_scores
 
 SAMPLE_COUNT = 16
 MARKER_COUNT = 12
@@ -18,10 +19,9 @@ def hadamard_markers():
     matrix = [[1]]
     while len(matrix) < SAMPLE_COUNT:
         size = len(matrix)
-        matrix = (
-            [matrix[row] + matrix[row] for row in range(size)]
-            + [matrix[row] + [-value for value in matrix[row]] for row in range(size)]
-        )
+        matrix = [matrix[row] + matrix[row] for row in range(size)] + [
+            matrix[row] + [-value for value in matrix[row]] for row in range(size)
+        ]
     return [
         [0 if matrix[sample][marker] < 0 else 2 for sample in range(SAMPLE_COUNT)]
         for marker in range(1, MARKER_COUNT + 1)
@@ -36,16 +36,16 @@ def summary_statistics(reverse=False):
         outcome_b = 1.5 * exposure_b
         outcome_se = 0.03 + 0.0015 * index
         if reverse:
-            b, se = exposure_b, exposure_se
-            x, x_se, y_se = outcome_b, outcome_se, exposure_se
+            beta, se = exposure_b, exposure_se
+            effect_beta, effect_se, response_se = outcome_b, outcome_se, exposure_se
             ratio = 2.0 / 3.0
         else:
-            b, se = outcome_b, outcome_se
-            x, x_se, y_se = exposure_b, exposure_se, outcome_se
+            beta, se = outcome_b, outcome_se
+            effect_beta, effect_se, response_se = exposure_b, exposure_se, outcome_se
             ratio = 1.5
-        p = math.erfc(abs(b / se) / math.sqrt(2.0))
-        variance = (y_se / x) ** 2 + ratio**2 * (x_se / x) ** 2 + 1e-6
-        statistics.append({"b": b, "se": se, "p": p, "variance": variance})
+        p_value = math.erfc(abs(beta / se) / math.sqrt(2.0))
+        variance = (response_se / effect_beta) ** 2 + ratio**2 * (effect_se / effect_beta) ** 2 + 1e-6
+        statistics.append({"b": beta, "se": se, "p": p_value, "variance": variance})
     return statistics
 
 
@@ -54,8 +54,7 @@ def write_summary(path, reverse=False):
     Path(path).write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G 0.5 {stat['b']} {stat['se']} {stat['p']} 1000\n"
-            for index, stat in enumerate(statistics)
+            f"rs{index} A G 0.5 {stat['b']} {stat['se']} {stat['p']} 1000\n" for index, stat in enumerate(statistics)
         ),
         encoding="utf-8",
     )
@@ -85,8 +84,8 @@ def expected_pair(exposure, outcome, ratio):
     ]
     precision = sum(1.0 / variance for variance in variances)
     se = math.sqrt(1.0 / precision)
-    p = math.erfc(abs(ratio / se) / math.sqrt(2.0))
-    return ratio, se, p
+    p_value = math.erfc(abs(ratio / se) / math.sqrt(2.0))
+    return ratio, se, p_value
 
 
 def expected_result(reverse=False, indices=None):
@@ -95,8 +94,8 @@ def expected_result(reverse=False, indices=None):
     if indices is not None:
         statistics = [statistics[index] for index in indices]
     se = math.sqrt(1.0 / sum(1.0 / stat["variance"] for stat in statistics))
-    p = math.erfc(abs(ratio / se) / math.sqrt(2.0))
-    return ratio, se, p
+    p_value = math.erfc(abs(ratio / se) / math.sqrt(2.0))
+    return ratio, se, p_value
 
 
 def compress_summary(source, destination, flip_index=None):
@@ -142,7 +141,7 @@ def run_output(gcta, work_dir, threads, compressed_flip=False):
     rows = read_table(result)
     assert len(rows) == 3
     assert [row[:2] for row in rows[1:]] == [["EXP", "OUT"], ["OUT", "EXP"]]
-    for row, reverse in zip(rows[1:], (False, True)):
+    for row, reverse in zip(rows[1:], (False, True), strict=False):
         expected_b, expected_se, expected_p = expected_result(reverse)
         assert math.isclose(float(row[2]), expected_b, rel_tol=2e-5, abs_tol=1e-6)
         assert math.isclose(float(row[3]), expected_se, rel_tol=2e-5, abs_tol=1e-6)
@@ -157,7 +156,7 @@ def run_output(gcta, work_dir, threads, compressed_flip=False):
     assert effect_end - effect_begin - 1 == MARKER_COUNT
     exposure_stats = summary_statistics(reverse=True)
     outcome_stats = summary_statistics()
-    for line in effect_plot[effect_begin + 1:effect_end]:
+    for line in effect_plot[effect_begin + 1 : effect_end]:
         fields = line.split()
         index = int(fields[0][2:])
         assert fields[1:4] == ["A", "G", "0.5"]
@@ -168,7 +167,9 @@ def run_output(gcta, work_dir, threads, compressed_flip=False):
             outcome_stats[index]["b"],
             outcome_stats[index]["se"],
         ]
-        assert all(math.isclose(value, reference, abs_tol=1e-12) for value, reference in zip(observed, expected))
+        assert all(
+            math.isclose(value, reference, abs_tol=1e-12) for value, reference in zip(observed, expected, strict=False)
+        )
 
     if not compressed_flip:
         snp_min_index = arguments.index("--gsmr-snp-min")
@@ -189,8 +190,7 @@ def write_custom_summary(path, statistics):
     Path(path).write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G 0.5 {stat['b']} {stat['se']} {stat['p']} 1000\n"
-            for index, stat in enumerate(statistics)
+            f"rs{index} A G 0.5 {stat['b']} {stat['se']} {stat['p']} 1000\n" for index, stat in enumerate(statistics)
         ),
         encoding="utf-8",
     )
@@ -200,9 +200,9 @@ def scaled_statistics(beta_scale, se_scale):
     base = summary_statistics(reverse=True)
     statistics = []
     for stat in base:
-        b = stat["b"] * beta_scale
+        beta = stat["b"] * beta_scale
         se = stat["se"] * se_scale
-        statistics.append({"b": b, "se": se, "p": math.erfc(abs(b / se) / math.sqrt(2.0))})
+        statistics.append({"b": beta, "se": se, "p": math.erfc(abs(beta / se) / math.sqrt(2.0))})
     return statistics
 
 
@@ -363,10 +363,10 @@ def expected_overlap_result():
         for index in range(2)
     ]
     precision = sum(1.0 / variance for variance in variances)
-    estimate = sum(ratio / variance for ratio, variance in zip(ratios, variances)) / precision
+    estimate = sum(ratio / variance for ratio, variance in zip(ratios, variances, strict=False)) / precision
     se = math.sqrt(1.0 / precision)
-    p = math.erfc(abs(estimate / se) / math.sqrt(2.0))
-    return estimate, se, p
+    p_value = math.erfc(abs(estimate / se) / math.sqrt(2.0))
+    return estimate, se, p_value
 
 
 def run_overlap(gcta, work_dir, algorithm, threads):
@@ -410,8 +410,7 @@ def run_overlap(gcta, work_dir, algorithm, threads):
         exposure = overlap_summary_statistics("X")
         outcome = overlap_summary_statistics("Y")
         null_indices = [
-            index for index in range(MARKER_COUNT)
-            if exposure[index]["p"] >= 0.01 and outcome[index]["p"] >= 0.01
+            index for index in range(MARKER_COUNT) if exposure[index]["p"] >= 0.01 and outcome[index]["p"] >= 0.01
         ]
         assert len(null_indices) == MARKER_COUNT - 2
         x_values = [exposure[index]["z"] for index in null_indices]
@@ -420,10 +419,9 @@ def run_overlap(gcta, work_dir, algorithm, threads):
         y_mean = sum(y_values) / len(y_values)
         x_centered = [value - x_mean for value in x_values]
         y_centered = [value - y_mean for value in y_values]
-        expected_correlation = sum(x * y for x, y in zip(x_centered, y_centered)) / math.sqrt(
-            sum(value * value for value in x_centered)
-            * sum(value * value for value in y_centered)
-        )
+        expected_correlation = sum(
+            exposure_z * outcome_z for exposure_z, outcome_z in zip(x_centered, y_centered, strict=False)
+        ) / math.sqrt(sum(value * value for value in x_centered) * sum(value * value for value in y_centered))
         lines = log.splitlines()
         correlation_line = lines[lines.index("Correlation:") + 1]
         observed_correlation = float(correlation_line.split()[1])

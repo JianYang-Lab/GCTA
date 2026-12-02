@@ -36,6 +36,8 @@ export LD_PRELOAD="${ASAN_LIBRARY}"
 export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
 ctest --test-dir "${BUILD}" --output-on-failure -j "${JOBS}" -L integration
 
+# LSan cannot run through ctest because the test environment rewrites LD_PRELOAD,
+# so drive the leak-sensitive scenarios through a wrapper that sets it directly.
 unset LD_PRELOAD
 LSAN_WORK="${BUILD}/output/lsan"
 mkdir -p "${LSAN_WORK}"

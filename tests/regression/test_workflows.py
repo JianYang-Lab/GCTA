@@ -47,10 +47,7 @@ def write_binary_covariates(prefix, pheno):
     covar = prefix.with_suffix(".binary.covar")
     qcovar = prefix.with_suffix(".binary.qcovar")
     covar.write_text(
-        "".join(
-            f"{fid}\t{iid}\t{'A' if binary == '0' else 'B'}\n"
-            for fid, iid, _, binary in rows
-        ),
+        "".join(f"{fid}\t{iid}\t{'A' if binary == '0' else 'B'}\n" for fid, iid, _, binary in rows),
         encoding="utf-8",
     )
     qcovar.write_text(
@@ -66,12 +63,17 @@ def run_mlma_loco(gcta, work_dir, name, prefix, pheno, covariate_flag, covariate
         work_dir,
         name,
         [
-            "--bfile", prefix,
+            "--bfile",
+            prefix,
             "--mlma-loco",
-            "--pheno", pheno,
-            covariate_flag, covariate,
-            "--reml-priors", 0.5,
-            "--reml-maxit", 100,
+            "--pheno",
+            pheno,
+            covariate_flag,
+            covariate,
+            "--reml-priors",
+            0.5,
+            "--reml-maxit",
+            100,
         ],
         threads=threads,
     )
@@ -95,11 +97,15 @@ def run_family_workflow(gcta, work_dir, scenario, threads):
             work_dir,
             "fastgwa",
             [
-                "--bfile", prefix,
+                "--bfile",
+                prefix,
                 "--fastGWA-lr",
-                "--pheno", pheno,
-                "--qcovar", qcovar,
-                "--seed", 12345,
+                "--pheno",
+                pheno,
+                "--qcovar",
+                qcovar,
+                "--seed",
+                12345,
                 "--nofilter",
             ],
             threads=threads,
@@ -109,9 +115,7 @@ def run_family_workflow(gcta, work_dir, scenario, threads):
         return {f"{scenario}.fastGWA": output.with_suffix(".fastGWA")}
     if scenario == "mlma_loco":
         covar, binary_qcovar = write_binary_covariates(prefix, pheno)
-        output = run_mlma_loco(
-            gcta, work_dir, "loco", prefix, pheno, "--qcovar", qcovar, len(markers), threads
-        )
+        output = run_mlma_loco(gcta, work_dir, "loco", prefix, pheno, "--qcovar", qcovar, len(markers), threads)
         covar_output = run_mlma_loco(
             gcta, work_dir, "loco_covar", prefix, pheno, "--covar", covar, len(markers), threads
         )
@@ -149,12 +153,17 @@ def run_family_workflow(gcta, work_dir, scenario, threads):
         "fastgwa_glmm": "--fastGWA-mlm-binary",
     }
     arguments = [
-        "--bfile", prefix,
-        "--grm-sparse", sparse,
+        "--bfile",
+        prefix,
+        "--grm-sparse",
+        sparse,
         option_by_scenario[scenario],
-        "--pheno", pheno,
-        "--qcovar", qcovar,
-        "--seed", 12345,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--seed",
+        12345,
     ]
     if scenario == "fastgwa_glmm":
         arguments.extend(("--mpheno", 2))
@@ -190,11 +199,15 @@ def run_workflow(gcta, data_dir, work_dir, scenario, threads):
             work_dir,
             "greml",
             [
-                "--grm", grm,
-                "--pheno", pheno,
+                "--grm",
+                grm,
+                "--pheno",
+                pheno,
                 "--reml",
-                "--reml-priors", 0.5,
-                "--reml-maxit", 100,
+                "--reml-priors",
+                0.5,
+                "--reml-maxit",
+                100,
                 "--reml-no-lrt",
                 "--reml-est-fix",
             ],
@@ -204,9 +217,7 @@ def run_workflow(gcta, data_dir, work_dir, scenario, threads):
         return {"greml.hsq": output.with_suffix(".hsq")}
     if scenario == "pca":
         grm = make_grm(gcta, legacy, keep, work_dir, threads)
-        output = run_gcta(
-            gcta, work_dir, "pca", ["--grm", grm, "--pca", 10], threads=threads
-        )
+        output = run_gcta(gcta, work_dir, "pca", ["--grm", grm, "--pca", 10], threads=threads)
         return {
             "pca.eigenval": output.with_suffix(".eigenval"),
             "pca.eigenvec": output.with_suffix(".eigenvec"),
@@ -228,12 +239,17 @@ def run_workflow(gcta, data_dir, work_dir, scenario, threads):
         work_dir,
         "mlma",
         [
-            "--bfile", legacy,
-            "--keep", keep,
+            "--bfile",
+            legacy,
+            "--keep",
+            keep,
             "--mlma",
-            "--pheno", pheno,
-            "--reml-priors", 0.5,
-            "--reml-maxit", 100,
+            "--pheno",
+            pheno,
+            "--reml-priors",
+            0.5,
+            "--reml-maxit",
+            100,
         ],
         threads=threads,
     )
@@ -264,13 +280,9 @@ def assert_eigenvectors_close(actual, expected):
     actual_normalized = normalized_eigenvectors(actual)
     expected_normalized = normalized_eigenvectors(expected)
     actual_temporary = actual_path.parent / f"{actual_path.name}.normalized"
-    actual_temporary.write_text(
-        "".join("\t".join(row) + "\n" for row in actual_normalized), encoding="utf-8"
-    )
+    actual_temporary.write_text("".join("\t".join(row) + "\n" for row in actual_normalized), encoding="utf-8")
     expected_temporary = actual_path.parent / f"{actual_path.name}.expected.normalized"
-    expected_temporary.write_text(
-        "".join("\t".join(row) + "\n" for row in expected_normalized), encoding="utf-8"
-    )
+    expected_temporary.write_text("".join("\t".join(row) + "\n" for row in expected_normalized), encoding="utf-8")
     assert_tables_close(actual_temporary, expected_temporary)
 
 
@@ -297,12 +309,8 @@ def assert_nofilter_close(actual, expected):
         assert invalid_count == 2
     actual_temporary = actual_path.parent / f"{actual_path.name}.normalized"
     expected_temporary = actual_path.parent / f"{actual_path.name}.expected.normalized"
-    actual_temporary.write_text(
-        "".join("\t".join(row) + "\n" for row in actual_rows), encoding="utf-8"
-    )
-    expected_temporary.write_text(
-        "".join("\t".join(row) + "\n" for row in expected_rows), encoding="utf-8"
-    )
+    actual_temporary.write_text("".join("\t".join(row) + "\n" for row in actual_rows), encoding="utf-8")
+    expected_temporary.write_text("".join("\t".join(row) + "\n" for row in expected_rows), encoding="utf-8")
     assert_tables_close(actual_temporary, expected_temporary)
 
 

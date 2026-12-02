@@ -80,9 +80,7 @@ def run_conversion(gcta, work_dir, version, threads):
 
 def conversion_products(directory):
     return sorted(
-        path.name
-        for path in Path(directory).iterdir()
-        if path.is_file() and path.suffix not in (".log", ".console")
+        path.name for path in Path(directory).iterdir() if path.is_file() and path.suffix not in (".log", ".console")
     )
 
 

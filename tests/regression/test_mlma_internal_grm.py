@@ -27,9 +27,7 @@ def cholesky_lower(matrix):
     lower = [[0.0] * size for _ in range(size)]
     for row in range(size):
         for column in range(row + 1):
-            value = matrix[row][column] - sum(
-                lower[row][index] * lower[column][index] for index in range(column)
-            )
+            value = matrix[row][column] - sum(lower[row][index] * lower[column][index] for index in range(column))
             if row == column:
                 assert value > 0.0, "The variance matrix is not positive definite."
                 lower[row][column] = math.sqrt(value)
@@ -46,14 +44,13 @@ def invert_spd(matrix):
         rhs = [1.0 if row == column else 0.0 for row in range(size)]
         forward = [0.0] * size
         for row in range(size):
-            forward[row] = (
-                rhs[row] - sum(lower[row][index] * forward[index] for index in range(row))
-            ) / lower[row][row]
+            forward[row] = (rhs[row] - sum(lower[row][index] * forward[index] for index in range(row))) / lower[row][
+                row
+            ]
         solution = [0.0] * size
         for row in range(size - 1, -1, -1):
             solution[row] = (
-                forward[row]
-                - sum(lower[index][row] * solution[index] for index in range(row + 1, size))
+                forward[row] - sum(lower[index][row] * solution[index] for index in range(row + 1, size))
             ) / lower[row][row]
         for row in range(size):
             inverse[row][column] = solution[row]
@@ -70,22 +67,21 @@ def expected_internal_mlma(genotypes, phenotypes):
     assert all(scale > 0.0 for scale in scales), "Every marker must be polymorphic."
     standardized = [
         [(value - mean) / math.sqrt(scale) for value in marker]
-        for marker, mean, scale in zip(genotypes, means, scales)
+        for marker, mean, scale in zip(genotypes, means, scales, strict=False)
     ]
 
     # A = WW'/m for complete hard calls.
     relationship = [
         [
-            sum(standardized[marker][row] * standardized[marker][column]
-                for marker in range(marker_count)) / marker_count
+            sum(standardized[marker][row] * standardized[marker][column] for marker in range(marker_count))
+            / marker_count
             for column in range(sample_count)
         ]
         for row in range(sample_count)
     ]
     variance = [
         [
-            GENETIC_VARIANCE * relationship[row][column]
-            + (RESIDUAL_VARIANCE if row == column else 0.0)
+            GENETIC_VARIANCE * relationship[row][column] + (RESIDUAL_VARIANCE if row == column else 0.0)
             for column in range(sample_count)
         ]
         for row in range(sample_count)
@@ -93,23 +89,20 @@ def expected_internal_mlma(genotypes, phenotypes):
     inverse_variance = invert_spd(variance)
 
     expected = []
-    for marker, mean in zip(genotypes, means):
+    for marker, mean in zip(genotypes, means, strict=False):
         centered = [value - mean for value in marker]
         inverse_variance_genotypes = [
-            sum(inverse_variance[row][column] * centered[column]
-                for column in range(sample_count))
+            sum(inverse_variance[row][column] * centered[column] for column in range(sample_count))
             for row in range(sample_count)
         ]
-        precision = sum(
-            genotype * value for genotype, value in zip(centered, inverse_variance_genotypes)
+        precision = sum(genotype * value for genotype, value in zip(centered, inverse_variance_genotypes, strict=False))
+        beta = (
+            sum(phenotype * value for phenotype, value in zip(phenotypes, inverse_variance_genotypes, strict=False))
+            / precision
         )
-        beta = sum(
-            phenotype * value
-            for phenotype, value in zip(phenotypes, inverse_variance_genotypes)
-        ) / precision
         se = math.sqrt(1.0 / precision)
-        p = math.erfc(abs(beta / se) / math.sqrt(2.0))
-        expected.append((mean / 2.0, beta, se, p))
+        p_value = math.erfc(abs(beta / se) / math.sqrt(2.0))
+        expected.append((mean / 2.0, beta, se, p_value))
     return expected
 
 
@@ -128,8 +121,7 @@ def run_scenario(gcta, work, scenario, threads):
     pheno = Path(work) / "internal.phen"
     pheno.write_text(
         "".join(
-            f"{fid}\t{iid}\t{phenotype:.17g}\n"
-            for (fid, iid), phenotype in zip(sample_ids, PHENOTYPES)
+            f"{fid}\t{iid}\t{phenotype:.17g}\n" for (fid, iid), phenotype in zip(sample_ids, PHENOTYPES, strict=False)
         ),
         encoding="utf-8",
     )
@@ -142,10 +134,14 @@ def run_scenario(gcta, work, scenario, threads):
             Path(work) / f"threads_{thread_count}",
             "internal",
             [
-                "--bfile", prefix,
+                "--bfile",
+                prefix,
                 "--mlma",
-                "--pheno", pheno,
-                "--reml-fixed-var", GENETIC_VARIANCE, RESIDUAL_VARIANCE,
+                "--pheno",
+                pheno,
+                "--reml-fixed-var",
+                GENETIC_VARIANCE,
+                RESIDUAL_VARIANCE,
             ],
             threads=thread_count,
         )
@@ -153,16 +149,14 @@ def run_scenario(gcta, work, scenario, threads):
         assert "\nCalculating the genetic relationship matrix (GRM) ... \n" in log
         rows = read_table(output.with_suffix(".mlma"))
         assert rows[0] == ["Chr", "SNP", "bp", "A1", "A2", "Freq", "b", "se", "p"]
-        assert [row[1] for row in rows[1:]] == [
-            f"rs{index}" for index in range(len(GENOTYPES))
-        ]
-        for row, marker_index in zip(rows[1:], range(len(GENOTYPES))):
+        assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in range(len(GENOTYPES))]
+        for row, marker_index in zip(rows[1:], range(len(GENOTYPES)), strict=False):
             assert row[:5] == ["1", f"rs{marker_index}", str(1000 + marker_index), "A", "G"]
-            frequency, beta, se, p = expected[marker_index]
+            frequency, beta, se, p_value = expected[marker_index]
             assert_close(float(row[5]), frequency, f"MLMA Freq rs{marker_index}")
             assert_close(float(row[6]), beta, f"MLMA beta rs{marker_index}")
             assert_close(float(row[7]), se, f"MLMA se rs{marker_index}")
-            assert_close(float(row[8]), p, f"MLMA p rs{marker_index}")
+            assert_close(float(row[8]), p_value, f"MLMA p rs{marker_index}")
         outputs[thread_count] = output.with_suffix(".mlma")
 
     if 1 in outputs and threads != 1:

@@ -2,10 +2,10 @@
 
 import argparse
 import os
-from pathlib import Path
 import platform
 import re
 import subprocess
+from pathlib import Path
 
 SYMBOLS = ("cblas_sgemm", "cblas_sgemv", "cblas_sdot", "dsyrk", "dgemm", "dpotrf", "LAPACKE_dsyev")
 
@@ -63,14 +63,45 @@ def main():
     logs = []
     logs.append(run_with_bindings(gcta, work, "grm", ["--bfile", legacy, "--keep", keep, "--make-grm"]))
     grm = work / "grm"
-    logs.append(run_with_bindings(gcta, work, "greml", [
-        "--grm", grm, "--pheno", legacy.with_suffix(".phen"), "--reml",
-        "--reml-priors", 0.5, "--reml-maxit", 100, "--reml-no-lrt",
-    ]))
-    logs.append(run_with_bindings(gcta, work, "mlma", [
-        "--bfile", legacy, "--keep", keep, "--mlma", "--pheno", legacy.with_suffix(".phen"),
-        "--reml-priors", 0.5, "--reml-maxit", 100,
-    ]))
+    logs.append(
+        run_with_bindings(
+            gcta,
+            work,
+            "greml",
+            [
+                "--grm",
+                grm,
+                "--pheno",
+                legacy.with_suffix(".phen"),
+                "--reml",
+                "--reml-priors",
+                0.5,
+                "--reml-maxit",
+                100,
+                "--reml-no-lrt",
+            ],
+        )
+    )
+    logs.append(
+        run_with_bindings(
+            gcta,
+            work,
+            "mlma",
+            [
+                "--bfile",
+                legacy,
+                "--keep",
+                keep,
+                "--mlma",
+                "--pheno",
+                legacy.with_suffix(".phen"),
+                "--reml-priors",
+                0.5,
+                "--reml-maxit",
+                100,
+            ],
+        )
+    )
     logs.append(run_with_bindings(gcta, work, "pca", ["--grm", grm, "--pca", 10]))
     actual = providers("\n".join(logs))
     missing = [symbol for symbol in SYMBOLS if symbol not in actual]

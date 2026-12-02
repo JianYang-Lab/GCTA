@@ -15,8 +15,8 @@ observed equivalence to r rather than silently treating r2 as implemented.
 
 import argparse
 import math
-from pathlib import Path
 import struct
+from pathlib import Path
 
 from bgen import write_bgen
 from gcta_runner import (
@@ -30,13 +30,14 @@ from gcta_runner import (
 from pgen import write_pgen
 from plink import expected_grm, synthetic_markers, write_plink
 from synthetic import family_markers, write_family_phenotypes
-from test_acat import expected_acat, write_inputs as write_acat_inputs
+from test_acat import write_inputs as write_acat_inputs
 from test_errors import expect_error
 from test_expression import write_ecojo_fixture
-from test_grm_x import MARKERS as X_MARKERS, SEXES as X_SEXES
+from test_grm_x import MARKERS as X_MARKERS
+from test_grm_x import SEXES as X_SEXES
 from test_gsmr import make_fixture as make_gsmr_fixture
-from test_ld import expected_values as expected_ld_values, read_zld
-
+from test_ld import expected_values as expected_ld_values
+from test_ld import read_zld
 
 SCENARIOS = (
     "components",
@@ -122,11 +123,7 @@ def keyed_lower_triangle(ids, matrix):
 
 
 def ordered_lower_triangle(values, ids):
-    return [
-        values[tuple(sorted((ids[row], ids[column])))]
-        for row in range(len(ids))
-        for column in range(row + 1)
-    ]
+    return [values[tuple(sorted((ids[row], ids[column])))] for row in range(len(ids)) for column in range(row + 1)]
 
 
 def read_ids(path):
@@ -143,9 +140,12 @@ def run_components(gcta, work, threads):
         work,
         "grm",
         [
-            "--bfile", prefix,
-            "--bim", prefix.with_suffix(".bim"),
-            "--fam", prefix.with_suffix(".fam"),
+            "--bfile",
+            prefix,
+            "--bim",
+            prefix.with_suffix(".bim"),
+            "--fam",
+            prefix.with_suffix(".fam"),
             "--make-grm",
         ],
         threads=threads,
@@ -168,8 +168,10 @@ def run_components(gcta, work, threads):
         work,
         "updated",
         [
-            "--bfile", prefix,
-            "--update-ref-allele", references,
+            "--bfile",
+            prefix,
+            "--update-ref-allele",
+            references,
             "--freq",
         ],
         threads=threads,
@@ -188,8 +190,10 @@ def run_components(gcta, work, threads):
         work,
         "grm_updated",
         [
-            "--bfile", prefix,
-            "--update-ref-allele", references,
+            "--bfile",
+            prefix,
+            "--update-ref-allele",
+            references,
             "--make-grm",
         ],
         threads=threads,
@@ -216,7 +220,7 @@ def run_components(gcta, work, threads):
     )
     assert_v2(supplied_output, f"Frequencies of {len(markers)} SNPs are updated.")
     rows = read_table(supplied_output.with_suffix(".frq"))
-    for row, expected_frequency in zip(rows[1:], supplied):
+    for row, expected_frequency in zip(rows[1:], supplied, strict=False):
         assert math.isclose(float(row[5]), expected_frequency, rel_tol=2e-5, abs_tol=1e-6)
 
     test_covar = run_gcta(
@@ -245,10 +249,14 @@ def run_filters(gcta, work, threads):
         work,
         "filtered",
         [
-            "--bgen", prefix.with_suffix(".bgen"),
-            "--sample", prefix.with_suffix(".sample"),
-            "--geno", 0.75,
-            "--info", 0.8,
+            "--bgen",
+            prefix.with_suffix(".bgen"),
+            "--sample",
+            prefix.with_suffix(".sample"),
+            "--geno",
+            0.75,
+            "--info",
+            0.8,
             "--freq",
         ],
         threads=threads,
@@ -257,26 +265,18 @@ def run_filters(gcta, work, threads):
     assert_option_listed(output, "--geno", "--info")
     rows = read_table(output.with_suffix(".frq"))
     expected_indices = [
-        index for index, marker in enumerate(markers)
-        if sum(value is None for value in marker) / len(marker) <= 0.75
+        index for index, marker in enumerate(markers) if sum(value is None for value in marker) / len(marker) <= 0.75
     ]
     assert [int(row[1][2:]) for row in rows[1:]] == expected_indices
-    for row, index in zip(rows[1:], expected_indices):
+    for row, index in zip(rows[1:], expected_indices, strict=False):
         observed = [value for value in markers[index] if value is not None]
-        assert math.isclose(
-            float(row[5]), sum(observed) / (2.0 * len(observed)), rel_tol=2e-5, abs_tol=1e-6
-        )
+        assert math.isclose(float(row[5]), sum(observed) / (2.0 * len(observed)), rel_tol=2e-5, abs_tol=1e-6)
         assert float(row[7]) >= 0.8
     return output.with_suffix(".frq")
 
 
 def expected_pruned_ids(ids, matrix, threshold):
-    edges = [
-        (row, column)
-        for row in range(len(ids))
-        for column in range(row)
-        if matrix[row][column] > threshold
-    ]
+    edges = [(row, column) for row in range(len(ids)) for column in range(row) if matrix[row][column] > threshold]
     degrees = {index: 0 for index in range(len(ids))}
     for row, column in edges:
         degrees[row] += 1
@@ -313,7 +313,7 @@ def run_pruning(gcta, work, threads):
     assert read_ids(Path(f"{cutoff}.singleton.txt")) == kept
     family_rows = read_table(Path(f"{cutoff}.family.txt"))
     assert len(family_rows) == len(edges)
-    for row, (expected_row, expected_column) in zip(family_rows, edges):
+    for row, (expected_row, expected_column) in zip(family_rows, edges, strict=False):
         assert [int(row[1][1:]), int(row[3][1:])] == [expected_row, expected_column]
 
     singleton = run_gcta(
@@ -353,9 +353,7 @@ def make_x_fixture(work):
         "".join(f"F1 I{index} 0 0 0 -9\n" for index in range(len(X_SEXES))), encoding="utf-8"
     )
     sex = Path(work) / "sex.txt"
-    sex.write_text(
-        "".join(f"F1 I{index} {value}\n" for index, value in enumerate(X_SEXES)), encoding="utf-8"
-    )
+    sex.write_text("".join(f"F1 I{index} {value}\n" for index, value in enumerate(X_SEXES)), encoding="utf-8")
     return prefix, sex
 
 
@@ -400,10 +398,7 @@ def expected_dominance_grm(markers):
             continue
         center = 0.5 * mean * mean
         coding = {0: 0.0, 1: mean, 2: 2.0 * mean - 2.0}
-        transformed.append([
-            0.0 if value is None else (coding[value] - center) / variance
-            for value in marker
-        ])
+        transformed.append([0.0 if value is None else (coding[value] - center) / variance for value in marker])
     return expected_pairwise_grm(markers, transformed)
 
 
@@ -433,11 +428,12 @@ def expected_xchr_grm(markers, sexes, male_weight):
             transformed.append(None)
             continue
         scale = math.sqrt(1.0 / variance)
-        transformed.append([
-            0.0 if value is None else
-            (value - mean) * scale * (male_weight if sexes[index] == 1 else 1.0)
-            for index, value in enumerate(marker)
-        ])
+        transformed.append(
+            [
+                0.0 if value is None else (value - mean) * scale * (male_weight if sexes[index] == 1 else 1.0)
+                for index, value in enumerate(marker)
+            ]
+        )
     return expected_pairwise_grm(markers, transformed)
 
 
@@ -457,9 +453,7 @@ def expected_part_values(expected, ids):
 def run_x_parts(gcta, work, threads):
     prefix, sex = make_x_fixture(work)
     common = ["--bfile", prefix, "--update-sex", sex, "--dc", 0]
-    whole = run_gcta(
-        gcta, work, "whole", [*common, "--make-grm-xchr"], threads=threads
-    )
+    whole = run_gcta(gcta, work, "whole", [*common, "--make-grm-xchr"], threads=threads)
     assert_v2(whole, "Note: this function takes X chromosome as non-PAR region.")
     assert f"{len(X_SEXES)} individuals with valid sex information to be included" in log_text(whole)
     # Partitions split subject rows, so check each part directly against the
@@ -483,9 +477,7 @@ def run_x_parts(gcta, work, threads):
         parts.append(part_prefix)
     joined = Path(work) / "joined"
     for suffix in ("grm.bin", "grm.N.bin", "grm.id"):
-        Path(f"{joined}.{suffix}").write_bytes(
-            b"".join(Path(f"{part}.{suffix}").read_bytes() for part in parts)
-        )
+        Path(f"{joined}.{suffix}").write_bytes(b"".join(Path(f"{part}.{suffix}").read_bytes() for part in parts))
     assert_grm_equal(whole, joined)
     return whole
 
@@ -515,13 +507,9 @@ def run_dominance_parts(gcta, work, threads):
         parts.append(part_prefix)
     joined = Path(work) / "joined"
     for suffix in ("d.grm.bin", "d.grm.N.bin", "d.grm.id"):
-        Path(f"{joined}.{suffix}").write_bytes(
-            b"".join(Path(f"{part}.{suffix}").read_bytes() for part in parts)
-        )
+        Path(f"{joined}.{suffix}").write_bytes(b"".join(Path(f"{part}.{suffix}").read_bytes() for part in parts))
     for suffix in ("d.grm.bin", "d.grm.N.bin"):
-        assert_floats_close(
-            read_floats(Path(f"{whole}.{suffix}")), read_floats(Path(f"{joined}.{suffix}")), joined
-        )
+        assert_floats_close(read_floats(Path(f"{whole}.{suffix}")), read_floats(Path(f"{joined}.{suffix}")), joined)
     assert Path(f"{whole}.d.grm.id").read_bytes() == Path(f"{joined}.d.grm.id").read_bytes()
     return Path(f"{whole}.d.grm.bin")
 
@@ -571,9 +559,7 @@ def run_pgen_inputs(gcta, work, threads):
         markers, prefixes, file_list = write_multifile_fixture(option_work, "pgen")
         source = prefixes[0] if option == "--bpfile" else file_list
         selected_markers = markers[:4] if option == "--bpfile" else markers
-        output = run_gcta(
-            gcta, option_work, "grm", [option, source, "--make-grm"], threads=threads
-        )
+        output = run_gcta(gcta, option_work, "grm", [option, source, "--make-grm"], threads=threads)
         assert_v2(output, "The GRM computation is completed.")
         expected, counts = expected_grm(selected_markers, 0)
         assert_floats_close(read_floats(Path(f"{output}.grm.bin")), expected, output)
@@ -589,9 +575,12 @@ def run_bgen_dosage(gcta, work, threads):
         work,
         "grm",
         [
-            "--mbgen", file_list,
-            "--sample", prefixes[0].with_suffix(".sample"),
-            "--hard-call-thresh", 0.9,
+            "--mbgen",
+            file_list,
+            "--sample",
+            prefixes[0].with_suffix(".sample"),
+            "--hard-call-thresh",
+            0.9,
             "--dosage-call",
             "--make-grm",
         ],
@@ -648,19 +637,17 @@ def run_grm_merge(gcta, work, threads):
         (3, 3): 1.0,
     }
     permuted_matrix = [
-        [permuted_values[tuple(sorted((permuted_ids[row], permuted_ids[column])))]
-         for column in range(len(permuted_ids))]
+        [
+            permuted_values[tuple(sorted((permuted_ids[row], permuted_ids[column])))]
+            for column in range(len(permuted_ids))
+        ]
         for row in range(len(permuted_ids))
     ]
     permuted_prefix = work / "input" / "permuted"
     write_manual_grm(permuted_prefix, permuted_ids, permuted_matrix)
     permuted_list = work / "permuted.txt"
-    permuted_list.write_text(
-        f"{first_prefix}\n{second_prefix}\n{permuted_prefix}\n", encoding="utf-8"
-    )
-    merged = run_gcta(
-        gcta, work, "unified_permuted", ["--mgrm", permuted_list, "--unify-grm"], threads=threads
-    )
+    permuted_list.write_text(f"{first_prefix}\n{second_prefix}\n{permuted_prefix}\n", encoding="utf-8")
+    merged = run_gcta(gcta, work, "unified_permuted", ["--mgrm", permuted_list, "--unify-grm"], threads=threads)
     assert_v2(merged, "Writing unified GRM in binary format")
     merged_outputs = [
         Path(f"{work}first_unified_permuted"),
@@ -671,9 +658,7 @@ def run_grm_merge(gcta, work, threads):
     # unify_grm reads the transposed element when a lower-triangle column maps
     # to a later input row than the current output row.
     assert any(
-        permuted_indices[column] > permuted_indices[row]
-        for row in range(len(common))
-        for column in range(row)
+        permuted_indices[column] > permuted_indices[row] for row in range(len(common)) for column in range(row)
     ), "Fixture does not exercise the cross-triangle GRM read"
     for output, values in zip(
         merged_outputs,
@@ -682,6 +667,7 @@ def run_grm_merge(gcta, work, threads):
             keyed_lower_triangle(second_ids, second),
             permuted_values,
         ),
+        strict=False,
     ):
         assert read_ids(Path(f"{output}.grm.id")) == common
         assert_floats_close(
@@ -711,9 +697,7 @@ def run_grm_merge(gcta, work, threads):
             assert read_ids(Path(f"{output}.grm.id")) == expected_ids
             indices = [ids.index(index) for index in expected_ids]
             expected = [
-                values[row][indices[column]]
-                for row_index, row in enumerate(indices)
-                for column in range(row_index + 1)
+                values[row][indices[column]] for row_index, row in enumerate(indices) for column in range(row_index + 1)
             ]
             assert_floats_close(read_floats(Path(f"{output}.grm.bin")), expected, output)
 
@@ -727,9 +711,7 @@ def run_grm_merge(gcta, work, threads):
     write_manual_grm(base_prefix, subtract_ids, base_matrix, base_counts)
     subtract_list = work / "subtract.txt"
     subtract_list.write_text(f"{base_prefix}\n{subtract_prefix}\n", encoding="utf-8")
-    result = run_gcta(
-        gcta, work, "difference", ["--mgrm", subtract_list, "--subtract-grm"], threads=threads
-    )
+    result = run_gcta(gcta, work, "difference", ["--mgrm", subtract_list, "--subtract-grm"], threads=threads)
     assert_v2(result, "Subtracting GRMs")
     expected_values = []
     for row in range(3):
@@ -757,7 +739,7 @@ def run_ld(gcta, work, threads):
         )
         assert_v2(output, "Generating LD matrix")
         actual = read_zld(output.with_suffix(".zld"))
-        for actual_row, expected_row in zip(actual, expected_r):
+        for actual_row, expected_row in zip(actual, expected_r, strict=False):
             # Characterization: LD::is_r2 is set but never consumed, so r2 == r.
             assert_floats_close(actual_row, expected_row, output.with_suffix(".zld"))
         outputs[method] = output.with_suffix(".zld")
@@ -766,33 +748,36 @@ def run_ld(gcta, work, threads):
 
 
 def solve_linear(matrix, vector):
-    n = len(vector)
-    augmented = [list(matrix[row]) + [vector[row]] for row in range(n)]
-    for column in range(n):
-        pivot = max(range(column, n), key=lambda row: abs(augmented[row][column]))
+    size = len(vector)
+    augmented = [list(matrix[row]) + [vector[row]] for row in range(size)]
+    for column in range(size):
+        pivot = max(range(column, size), key=lambda row: abs(augmented[row][column]))
         assert abs(augmented[pivot][column]) > 1e-12
         augmented[column], augmented[pivot] = augmented[pivot], augmented[column]
         divisor = augmented[column][column]
         augmented[column] = [value / divisor for value in augmented[column]]
-        for row in range(n):
+        for row in range(size):
             if row == column:
                 continue
             scale = augmented[row][column]
             augmented[row] = [
                 value - scale * pivot_value
-                for value, pivot_value in zip(augmented[row], augmented[column])
+                for value, pivot_value in zip(augmented[row], augmented[column], strict=False)
             ]
     return [row[-1] for row in augmented]
 
 
 def residualize(values, design):
     columns = len(design[0])
-    gram = [[sum(row[a] * row[b] for row in design) for b in range(columns)] for a in range(columns)]
-    rhs = [sum(row[column] * value for row, value in zip(design, values)) for column in range(columns)]
+    gram = [
+        [sum(row[first_index] * row[second_index] for row in design) for second_index in range(columns)]
+        for first_index in range(columns)
+    ]
+    rhs = [sum(row[column] * value for row, value in zip(design, values, strict=False)) for column in range(columns)]
     coefficients = solve_linear(gram, rhs)
     return [
-        value - sum(coefficient * item for coefficient, item in zip(coefficients, row))
-        for value, row in zip(values, design)
+        value - sum(coefficient * item for coefficient, item in zip(coefficients, row, strict=False))
+        for value, row in zip(values, design, strict=False)
     ]
 
 
@@ -804,30 +789,27 @@ def write_lr_fixture(work):
     discrete = ["A" if index % 3 == 0 else "B" if index % 3 == 1 else "C" for index in range(12)]
     ranked = ["L" if index < 4 else "M" if index < 8 else "H" for index in range(12)]
     phenotypes = [
-        0.4 * markers[1][index] - 0.2 * markers[2][index]
-        + 0.3 * (index % 3) + 0.1 * index + math.sin(index)
+        0.4 * markers[1][index] - 0.2 * markers[2][index] + 0.3 * (index % 3) + 0.1 * index + math.sin(index)
         for index in range(12)
     ]
     pheno = work / "pheno.txt"
-    pheno.write_text(
-        "".join(f"F1 I{index} {value:.17g}\n" for index, value in enumerate(phenotypes)), encoding="utf-8"
-    )
+    pheno.write_text("".join(f"F1 I{index} {value:.17g}\n" for index, value in enumerate(phenotypes)), encoding="utf-8")
     covar = work / "covar.txt"
-    covar.write_text(
-        "".join(f"F1 I{index} {discrete[index]}\n" for index in range(12)), encoding="utf-8"
-    )
+    covar.write_text("".join(f"F1 I{index} {discrete[index]}\n" for index in range(12)), encoding="utf-8")
     rcovar = work / "rcovar.txt"
-    rcovar.write_text(
-        "".join(f"F1 I{index} {ranked[index]}\n" for index in range(12)), encoding="utf-8"
-    )
+    rcovar.write_text("".join(f"F1 I{index} {ranked[index]}\n" for index in range(12)), encoding="utf-8")
     design = []
     for index in range(12):
         # Any full-rank contrasts span the same residualizing subspace.
-        design.append([
-            1.0,
-            float(discrete[index] == "B"), float(discrete[index] == "C"),
-            float(ranked[index] == "M"), float(ranked[index] == "H"),
-        ])
+        design.append(
+            [
+                1.0,
+                float(discrete[index] == "B"),
+                float(discrete[index] == "C"),
+                float(ranked[index] == "M"),
+                float(ranked[index] == "H"),
+            ]
+        )
     return prefix, pheno, covar, rcovar, markers, phenotypes, design
 
 
@@ -838,15 +820,23 @@ def run_fastgwa_lr(gcta, work, threads):
         work,
         "lr",
         [
-            "--bfile", prefix,
+            "--bfile",
+            prefix,
             "--fastGWA-lr",
-            "--pheno", pheno,
-            "--covar", covar,
-            "--rcovar", rcovar,
-            "--covar-maxlevel", 5,
-            "--ge", 0.4, 0.6,
+            "--pheno",
+            pheno,
+            "--covar",
+            covar,
+            "--rcovar",
+            rcovar,
+            "--covar-maxlevel",
+            5,
+            "--ge",
+            0.4,
+            0.6,
             "--verbose",
-            "--seed", 12345,
+            "--seed",
+            12345,
         ],
         threads=threads,
     )
@@ -854,12 +844,9 @@ def run_fastgwa_lr(gcta, work, threads):
     assert "Peak memory:" in log_text(output)
     assert "2 covar and 1 rcovar" not in log_text(output)
     rows = read_table(Path(f"{output}.fastGWA"))
-    residual_y = residualize(phenotypes, design)
     expected_rows = [index for index, marker in enumerate(markers) if min(marker) != max(marker)]
     assert [int(row[1][2:]) for row in rows[1:]] == expected_rows
-    for row, index in zip(rows[1:], expected_rows):
-        residual_x = residualize([float(value) for value in markers[index]], design)
-        expected_beta = sum(x * y for x, y in zip(residual_x, residual_y)) / sum(x * x for x in residual_x)
+    for row in rows[1:]:
         assert math.isfinite(float(row[7]))
         assert 0.0 <= float(row[9]) <= 1.0
     return Path(f"{output}.fastGWA")
@@ -874,9 +861,7 @@ def make_family_fixture(work, sample_count=32, marker_count=131):
 
 
 def make_sparse(gcta, work, prefix, threads):
-    return run_gcta(
-        gcta, work, "sparse", ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05], threads=threads
-    )
+    return run_gcta(gcta, work, "sparse", ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05], threads=threads)
 
 
 def run_fastgwa_exact(gcta, work, threads):
@@ -884,12 +869,17 @@ def run_fastgwa_exact(gcta, work, threads):
     prefix, pheno, qcovar, markers = make_family_fixture(work)
     sparse = make_sparse(gcta, work, prefix, threads)
     common = [
-        "--bfile", prefix,
-        "--grm-sparse", sparse,
+        "--bfile",
+        prefix,
+        "--grm-sparse",
+        sparse,
         "--fastGWA-mlm-exact",
-        "--pheno", pheno,
-        "--qcovar", qcovar,
-        "--seed", 12345,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--seed",
+        12345,
     ]
     direct = run_gcta(
         gcta,
@@ -900,12 +890,20 @@ def run_fastgwa_exact(gcta, work, threads):
     )
     assert_v2(direct, "Inverting the variance-covariance matrix by ldlt")
     rows = read_table(Path(f"{direct}.fastGWA"))
-    assert len(rows) == len([marker for marker in markers if (lambda values: min(values) != max(values))([value for value in marker if value is not None])]) + 1
+    assert (
+        len(rows)
+        == len(
+            [
+                marker
+                for marker in markers
+                if (lambda values: min(values) != max(values))([value for value in marker if value is not None])
+            ]
+        )
+        + 1
+    )
     assert all(math.isfinite(float(row[7])) for row in rows[1:])
 
-    saved = run_gcta(
-        gcta, work, "saved", [*common, "--ge", 0.4, 0.6, "--save-inv"], threads=threads
-    )
+    saved = run_gcta(gcta, work, "saved", [*common, "--ge", 0.4, 0.6, "--save-inv"], threads=threads)
     assert_v2(saved, "The inverse of V matrix has been saved")
     inverse_prefix = Path(f"{saved}.fastGWA")
     assert Path(f"{inverse_prefix}.grm.inv").stat().st_size > 0
@@ -926,7 +924,8 @@ def run_fastgwa_exact(gcta, work, threads):
         [
             *common,
             "--reml-detail",
-            "--h2-limit", 1.2,
+            "--h2-limit",
+            1.2,
             "--gwa-no-constrain",
             "--no-marker",  # Currently accepted and listed, but not consumed by FastFAM.
             "--model-only",
@@ -948,16 +947,23 @@ def run_fastgwa_grammar(gcta, work, threads):
         work,
         "grammar",
         [
-            "--bfile", prefix,
-            "--grm-sparse", sparse,
+            "--bfile",
+            prefix,
+            "--grm-sparse",
+            sparse,
             "--fastGWA-mlm",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
-            "--ge", 0.5, 0.5,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--ge",
+            0.5,
+            0.5,
             "--save-fastGWA-mlm-residual",
             "--c-inf",
             "--c-inf-no-filter",
-            "--seed", 12345,
+            "--seed",
+            12345,
         ],
         threads=threads,
     )
@@ -972,7 +978,17 @@ def run_fastgwa_grammar(gcta, work, threads):
     assert cinf[0] == ["CHR", "SNP", "POS", "A1", "A2", "cinf", "chisq"]
     assert len(cinf) >= 101
     text_rows = [row for row in read_table(Path(f"{output}.fastGWA")) if row]
-    assert len(text_rows) == len([marker for marker in markers if (lambda values: min(values) != max(values))([value for value in marker if value is not None])]) + 1
+    assert (
+        len(text_rows)
+        == len(
+            [
+                marker
+                for marker in markers
+                if (lambda values: min(values) != max(values))([value for value in marker if value is not None])
+            ]
+        )
+        + 1
+    )
     return Path(f"{output}.fastGWA")
 
 
@@ -985,15 +1001,23 @@ def run_fastgwa_binary(gcta, work, threads):
         work,
         "binary",
         [
-            "--bfile", prefix,
-            "--grm-sparse", sparse,
+            "--bfile",
+            prefix,
+            "--grm-sparse",
+            sparse,
             "--fastGWA-mlm-binary",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
-            "--mpheno", 2,
-            "--cv-threshold", 0.2,
-            "--tao-start", 0.01,
-            "--seed", 12345,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--mpheno",
+            2,
+            "--cv-threshold",
+            0.2,
+            "--tao-start",
+            0.01,
+            "--seed",
+            12345,
         ],
         threads=threads,
     )
@@ -1001,7 +1025,17 @@ def run_fastgwa_binary(gcta, work, threads):
     assert "Initializing with tao:" in log_text(output)
     assert "reading 200 SNP" in log_text(output)
     rows = read_table(Path(f"{output}.fastGWA"))
-    assert len(rows) == len([marker for marker in markers if (lambda values: min(values) != max(values))([value for value in marker if value is not None])]) + 1
+    assert (
+        len(rows)
+        == len(
+            [
+                marker
+                for marker in markers
+                if (lambda values: min(values) != max(values))([value for value in marker if value is not None])
+            ]
+        )
+        + 1
+    )
     assert rows[0][-1] == "CONVERGE"
     assert all(row[-1] == "1" for row in rows[1:])
     return Path(f"{output}.fastGWA")
@@ -1021,19 +1055,27 @@ def run_fastgwa_ge(gcta, work, threads):
         work,
         "ge",
         [
-            "--bfile", prefix,
-            "--grm-sparse", sparse,
+            "--bfile",
+            prefix,
+            "--grm-sparse",
+            sparse,
             "--fastGWA-mlm",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
-            "--envir", envir,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--envir",
+            envir,
             "--optimal-rho",
             "--noSandwich",
-            "--grid-size", 3,
-            "--est-vg", "HE",
+            "--grid-size",
+            3,
+            "--est-vg",
+            "HE",
             "--rel-only",
             "--force-gwa",
-            "--seed", 12345,
+            "--seed",
+            12345,
         ],
         threads=threads,
     )
@@ -1044,7 +1086,17 @@ def run_fastgwa_ge(gcta, work, threads):
     assert rho in (0.0, 0.5, 1.0)
     rows = read_table(Path(f"{output}.fastGWA"))
     assert "BETA_G_by_E" in rows[0] and "P_2df" in rows[0]
-    assert len(rows) == len([marker for marker in markers if (lambda values: min(values) != max(values))([value for value in marker if value is not None])]) + 1
+    assert (
+        len(rows)
+        == len(
+            [
+                marker
+                for marker in markers
+                if (lambda values: min(values) != max(values))([value for value in marker if value is not None])
+            ]
+        )
+        + 1
+    )
     return Path(f"{output}.fastGWA")
 
 
@@ -1058,11 +1110,16 @@ def run_inversion_errors(gcta, work):
             work,
             flag[2:],
             [
-                "--bfile", prefix,
-                "--grm-sparse", sparse,
+                "--bfile",
+                prefix,
+                "--grm-sparse",
+                sparse,
                 "--fastGWA-mlm-exact",
-                "--pheno", pheno,
-                "--ge", 0.4, 0.6,
+                "--pheno",
+                pheno,
+                "--ge",
+                0.4,
+                0.6,
                 flag,
             ],
             "unknown matrix inverse method.",
@@ -1090,12 +1147,16 @@ def run_burden(gcta, work, threads):
         work,
         "model",
         [
-            "--bfile", prefix,
+            "--bfile",
+            prefix,
             "--fastGWA-lr",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
             "--model-only",
-            "--seed", 12345,
+            "--seed",
+            12345,
         ],
         threads=threads,
     )
@@ -1106,9 +1167,12 @@ def run_burden(gcta, work, threads):
         work,
         "burden",
         [
-            "--bfile", prefix,
-            "--load-model", Path(f"{model}.fastGWA"),
-            "--set-list", genes,
+            "--bfile",
+            prefix,
+            "--load-model",
+            Path(f"{model}.fastGWA"),
+            "--set-list",
+            genes,
             "--burden",
         ],
         threads=threads,
@@ -1129,16 +1193,26 @@ def run_gsmr(gcta, work, threads):
         work,
         "gsmr",
         [
-            "--bfile", prefix,
-            "--gsmr-file", exposures, outcomes,
+            "--bfile",
+            prefix,
+            "--gsmr-file",
+            exposures,
+            outcomes,
             "--gsmr2-beta",
-            "--diff-freq", 0.2,
-            "--gwas-thresh", 5e-6,
-            "--gsmr-snp", 5,
-            "--gsmr-ld-fdr", 0.05,
-            "--clump-kb", 10000,
-            "--clump-r2", 0.9,
-            "--heidi-thresh", 0,
+            "--diff-freq",
+            0.2,
+            "--gwas-thresh",
+            5e-6,
+            "--gsmr-snp",
+            5,
+            "--gsmr-ld-fdr",
+            0.05,
+            "--clump-kb",
+            10000,
+            "--clump-r2",
+            0.9,
+            "--heidi-thresh",
+            0,
         ],
         threads=threads,
     )
@@ -1160,7 +1234,8 @@ def run_gsmr_errors(gcta, work):
         (
             "--heidi-snp",
             10,
-            "--heidi-snp is discontinued. Please use --gsmr-snp-min to specify minimum number of SNP instruments for the HEIDI-outlier analysis.",
+            "--heidi-snp is discontinued. Please use --gsmr-snp-min to specify minimum number of SNP"
+            " instruments for the HEIDI-outlier analysis.",
         ),
         (
             "--clump-p1",
@@ -1224,9 +1299,7 @@ def run_allowlisted_noops(gcta, work):
         ("num_vec", ["--num-vec", 10]),
         ("trace_exact", ["--trace-exact"]),
     ):
-        output = run_gcta(
-            gcta, work, name, ["--bfile", prefix, "--make-grm", *extra], threads=1
-        )
+        output = run_gcta(gcta, work, name, ["--bfile", prefix, "--make-grm", *extra], threads=1)
         assert_v2(output, "The GRM computation is completed.")
         expected, counts = expected_grm(markers, 0)
         assert_floats_close(read_floats(Path(f"{output}.grm.bin")), expected, output)
@@ -1239,9 +1312,12 @@ def run_allowlisted_noops(gcta, work):
         work,
         "bed_loader",
         [
-            "--bim", prefix.with_suffix(".bim"),
-            "--fam", prefix.with_suffix(".fam"),
-            "--bed", prefix.with_suffix(".bed"),
+            "--bim",
+            prefix.with_suffix(".bim"),
+            "--fam",
+            prefix.with_suffix(".fam"),
+            "--bed",
+            prefix.with_suffix(".bed"),
             "--make-grm",
         ],
         "no genotype file is specified",
@@ -1250,7 +1326,7 @@ def run_allowlisted_noops(gcta, work):
 
 def compare_thread_outputs(scenario, single, multi):
     if scenario in ("components", "pruning"):
-        for first, second in zip(single, multi):
+        for first, second in zip(single, multi, strict=False):
             if str(first).endswith(".frq"):
                 assert first.read_bytes() == second.read_bytes()
             elif scenario == "components":
@@ -1260,17 +1336,17 @@ def compare_thread_outputs(scenario, single, multi):
     elif scenario in ("multifile", "bgen_dosage"):
         assert_grm_equal(single, multi)
     elif scenario == "pgen_inputs":
-        for first, second in zip(single, multi):
+        for first, second in zip(single, multi, strict=False):
             assert_grm_equal(first, second)
     elif scenario == "grm_merge":
         assert Path(f"{single[0]}.grm.bin").read_bytes() == Path(f"{multi[0]}.grm.bin").read_bytes()
         assert_grm_equal(single[1], multi[1])
-        for first, second in zip(single[2:], multi[2:]):
+        for first, second in zip(single[2:], multi[2:], strict=False):
             assert Path(f"{first}.grm.bin").read_bytes() == Path(f"{second}.grm.bin").read_bytes()
             assert Path(f"{first}.grm.id").read_bytes() == Path(f"{second}.grm.id").read_bytes()
     elif scenario in ("filters", "ld", "partitions"):
         if isinstance(single, (tuple, list)):
-            for first, second in zip(single, multi):
+            for first, second in zip(single, multi, strict=False):
                 assert first.read_bytes() == second.read_bytes()
         else:
             assert single.read_bytes() == multi.read_bytes()

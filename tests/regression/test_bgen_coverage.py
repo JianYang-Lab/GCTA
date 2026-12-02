@@ -3,16 +3,15 @@
 import argparse
 import ctypes.util
 import math
-from pathlib import Path
 import sqlite3
 import struct
 import zlib
+from pathlib import Path
 
 from bgen import write_bgen
 from gcta_runner import assert_floats_close, read_floats, read_table, run_gcta
 from pgen import write_pgen
 from plink import write_plink
-
 
 SCENARIOS = (
     "p2_make_bed",
@@ -74,9 +73,7 @@ X_SEXES = [1, 2, 1, 2, 2, 1]
 
 
 def assert_close(actual, expected, context, rel_tol=2e-5, abs_tol=1e-6):
-    assert math.isclose(float(actual), expected, rel_tol=rel_tol, abs_tol=abs_tol), (
-        f"{context}: {actual} != {expected}"
-    )
+    assert math.isclose(float(actual), expected, rel_tol=rel_tol, abs_tol=abs_tol), f"{context}: {actual} != {expected}"
 
 
 def write_probability_bgen(prefix, markers):
@@ -119,10 +116,18 @@ def write_probability_bgen(prefix, markers):
             compressed = zlib.compress(payload)
             stream.write(struct.pack("<II", len(compressed) + 4, len(payload)))
             stream.write(compressed)
-            variants.append((
-                "1", 1000 + marker_index, rsid.decode(), "A", "G",
-                variant_start, stream.tell() - variant_start, 2,
-            ))
+            variants.append(
+                (
+                    "1",
+                    1000 + marker_index,
+                    rsid.decode(),
+                    "A",
+                    "G",
+                    variant_start,
+                    stream.tell() - variant_start,
+                    2,
+                )
+            )
     with prefix.with_suffix(".sample").open("w", encoding="utf-8") as stream:
         stream.write("ID_1 ID_2 missing sex\n0 0 0 D\n")
         for sample in range(sample_count):
@@ -140,7 +145,8 @@ def write_probability_bgen(prefix, markers):
             (bgen_path.name, bgen_path.stat().st_size, bgen_path.read_bytes()[:1000]),
         )
         connection.execute(
-            "CREATE TABLE Variant (chromosome TEXT, position INTEGER, rsid TEXT, allele1 TEXT, allele2 TEXT, file_start_position INTEGER, size_in_bytes INTEGER, number_of_alleles INTEGER)"
+            "CREATE TABLE Variant (chromosome TEXT, position INTEGER, rsid TEXT, allele1 TEXT, allele2 TEXT,"
+            " file_start_position INTEGER, size_in_bytes INTEGER, number_of_alleles INTEGER)"
         )
         connection.executemany("INSERT INTO Variant VALUES (?, ?, ?, ?, ?, ?, ?, ?)", variants)
     connection.close()
@@ -200,7 +206,7 @@ def expected_bed(markers):
     for marker in markers:
         for offset in range(0, sample_count, 4):
             value = 0
-            for within_byte, genotype in enumerate(marker[offset:offset + 4]):
+            for within_byte, genotype in enumerate(marker[offset : offset + 4]):
                 value |= codes[genotype] << (2 * within_byte)
             result.append(value)
     return bytes(result)
@@ -234,31 +240,34 @@ def check_make_bed(gcta, work):
     outputs = {}
     for threads in (1, 4):
         for dosage_call in (False, True):
-            outputs[threads, dosage_call] = run_make_bed(
-                gcta, work / f"threads_{threads}", dosage_call, threads
-            )
+            outputs[threads, dosage_call] = run_make_bed(gcta, work / f"threads_{threads}", dosage_call, threads)
         outputs[threads, "threshold"] = run_make_bed(
-            gcta, work / f"threads_{threads}", False, threads,
+            gcta,
+            work / f"threads_{threads}",
+            False,
+            threads,
             hard_call_thresh=ALT_HARD_CALL_THRESHOLD,
         )
     for dosage_call in (False, True):
         for suffix in ("bed", "bim", "fam"):
-            assert outputs[1, dosage_call].with_suffix(f".{suffix}").read_bytes() == outputs[
-                4, dosage_call
-            ].with_suffix(f".{suffix}").read_bytes()
+            assert (
+                outputs[1, dosage_call].with_suffix(f".{suffix}").read_bytes()
+                == outputs[4, dosage_call].with_suffix(f".{suffix}").read_bytes()
+            )
     for suffix in ("bed", "bim", "fam"):
-        assert outputs[1, "threshold"].with_suffix(f".{suffix}").read_bytes() == outputs[
-            4, "threshold"
-        ].with_suffix(f".{suffix}").read_bytes()
+        assert (
+            outputs[1, "threshold"].with_suffix(f".{suffix}").read_bytes()
+            == outputs[4, "threshold"].with_suffix(f".{suffix}").read_bytes()
+        )
     assert_cutoff_unambiguous(ALT_HARD_CALL_THRESHOLD)
     default_calls = expected_hardcalls(False)
     threshold_calls = expected_hardcalls(False, ALT_HARD_CALL_THRESHOLD)
     changed = [
         (marker_index, sample, before, after)
         for marker_index, (default_marker, threshold_marker) in enumerate(
-            zip(default_calls, threshold_calls)
+            zip(default_calls, threshold_calls, strict=False)
         )
-        for sample, (before, after) in enumerate(zip(default_marker, threshold_marker))
+        for sample, (before, after) in enumerate(zip(default_marker, threshold_marker, strict=False))
         if before != after
     ]
     assert changed == [
@@ -267,13 +276,13 @@ def check_make_bed(gcta, work):
         (2, 1, None, 2),
         (2, 2, None, 1),
     ], f"unexpected hard-call changes at {ALT_HARD_CALL_THRESHOLD}: {changed}"
-    assert outputs[1, "threshold"].with_suffix(".bed").read_bytes() != outputs[1, False].with_suffix(
-        ".bed"
-    ).read_bytes()
+    assert (
+        outputs[1, "threshold"].with_suffix(".bed").read_bytes() != outputs[1, False].with_suffix(".bed").read_bytes()
+    )
     assert any(
         hardcall is None and dosage is not None
-        for hardcall_marker, dosage_marker in zip(expected_hardcalls(False), expected_hardcalls(True))
-        for hardcall, dosage in zip(hardcall_marker, dosage_marker)
+        for hardcall_marker, dosage_marker in zip(expected_hardcalls(False), expected_hardcalls(True), strict=False)
+        for hardcall, dosage in zip(hardcall_marker, dosage_marker, strict=False)
     )
 
 
@@ -308,10 +317,7 @@ def expected_dominance_grm():
             dominance_values = {0: 2.0 * mean - 2.0, 1: mean, 2: 0.0}
         else:
             dominance_values = {0: 0.0, 1: mean, 2: 2.0 * mean - 2.0}
-        values = [
-            0.0 if value is None else (dominance_values[value] - center) / sample_variance
-            for value in marker
-        ]
+        values = [0.0 if value is None else (dominance_values[value] - center) / sample_variance for value in marker]
         transformed.append((marker_index, values))
     return pair_sums(transformed, P3_MARKERS)
 
@@ -321,10 +327,7 @@ def run_dominance(gcta, work, threads):
     write_bgen(prefix, P3_MARKERS)
     references = work / "input" / "references.txt"
     references.write_text(
-        "".join(
-            f"rs{index} {'G' if index in P3_REVERSED else 'A'}\n"
-            for index in range(len(P3_MARKERS))
-        ),
+        "".join(f"rs{index} {'G' if index in P3_REVERSED else 'A'}\n" for index in range(len(P3_MARKERS))),
         encoding="utf-8",
     )
     output = run_gcta(
@@ -346,9 +349,7 @@ def run_dominance(gcta, work, threads):
 def check_dominance(gcta, work):
     single = run_dominance(gcta, work / "single", 1)
     multi = run_dominance(gcta, work / "multi", 4)
-    assert_floats_close(
-        read_floats(Path(f"{single}.d.grm.bin")), read_floats(Path(f"{multi}.d.grm.bin")), multi
-    )
+    assert_floats_close(read_floats(Path(f"{single}.d.grm.bin")), read_floats(Path(f"{multi}.d.grm.bin")), multi)
     assert Path(f"{single}.d.grm.N.bin").read_bytes() == Path(f"{multi}.d.grm.N.bin").read_bytes()
     assert Path(f"{single}.d.grm.id").read_bytes() == Path(f"{multi}.d.grm.id").read_bytes()
 
@@ -370,7 +371,7 @@ def expected_additive_grm(markers, supplied=None, x_sexes=None):
         else:
             adjusted = [
                 value / 2.0 if sex == 1 else value
-                for value, sex in zip(marker, x_sexes)
+                for value, sex in zip(marker, x_sexes, strict=False)
                 if value is not None
             ]
             mean = sum(adjusted) / valid_n
@@ -392,7 +393,7 @@ def expected_additive_grm(markers, supplied=None, x_sexes=None):
 
 
 def x_statistics(marker, sexes):
-    valid = [(value, sex) for value, sex in zip(marker, sexes) if value is not None]
+    valid = [(value, sex) for value, sex in zip(marker, sexes, strict=False) if value is not None]
     valid_n = len(valid)
     male_n = sum(sex == 1 for _, sex in valid)
     dosage = sum(value for value, _ in valid)
@@ -432,7 +433,7 @@ def recode_rows(markers, mode, sexes=None, male_weight=1.0):
         if mode == "raw":
             values = [
                 None if value is None else value * (male_weight if sex == 1 else 1.0)
-                for value, sex in zip(marker, sexes)
+                for value, sex in zip(marker, sexes, strict=False)
             ]
             adjusted = [value for value in values if value is not None]
             mean = sum(adjusted) / valid_n
@@ -457,7 +458,7 @@ def assert_frequency(path, rows, chromosome=1, bgen=True):
         expected_header.append("INFO")
     assert actual[0] == expected_header
     assert len(actual) == len(rows) + 1
-    for fields, (marker_index, frequency, valid_alleles, info) in zip(actual[1:], rows):
+    for fields, (marker_index, frequency, valid_alleles, info) in zip(actual[1:], rows, strict=False):
         assert fields[:5] == [str(chromosome), f"rs{marker_index}", str(1000 + marker_index), "A", "G"]
         assert_close(fields[5], frequency, f"{path}:{marker_index}:AF")
         assert fields[6] == str(valid_alleles)
@@ -468,18 +469,25 @@ def assert_frequency(path, rows, chromosome=1, bgen=True):
 def assert_xmat(path, rows, sample_count, chromosome=1):
     lines = [line.split("\t") for line in Path(path).read_text(encoding="utf-8").splitlines()]
     assert lines[0] == [
-        "CHR", "SNP", "POS", "A1", "A2", "AF", "NCHROBS", "INFO",
+        "CHR",
+        "SNP",
+        "POS",
+        "A1",
+        "A2",
+        "AF",
+        "NCHROBS",
+        "INFO",
         *[f"F1|I{index}" for index in range(sample_count)],
     ]
     assert len(lines) == len(rows) + 1
-    for fields, row in zip(lines[1:], rows):
+    for fields, row in zip(lines[1:], rows, strict=False):
         marker_index, frequency, valid_alleles, info, expected = row
         assert fields[:5] == [str(chromosome), f"rs{marker_index}", str(1000 + marker_index), "A", "G"]
         assert_close(fields[5], frequency, f"{path}:{marker_index}:AF")
         assert fields[6] == str(valid_alleles)
         assert_close(fields[7], info, f"{path}:{marker_index}:INFO")
         assert len(fields[8:]) == len(expected)
-        for sample, (actual, reference) in enumerate(zip(fields[8:], expected)):
+        for sample, (actual, reference) in enumerate(zip(fields[8:], expected, strict=False)):
             if reference is None:
                 assert actual == "NA", f"{path}:{marker_index}:I{sample}: {actual} != NA"
             else:
@@ -509,10 +517,7 @@ def write_update_frequency(work, format_name):
         arguments = ["--pfile", prefix]
     frequencies = work / "input" / "frequencies.txt"
     frequencies.write_text(
-        "".join(
-            f"rs{index} {allele} {frequency}\n"
-            for index, (allele, frequency) in enumerate(P4_SUPPLIED)
-        ),
+        "".join(f"rs{index} {allele} {frequency}\n" for index, (allele, frequency) in enumerate(P4_SUPPLIED)),
         encoding="utf-8",
     )
     return arguments, frequencies
@@ -614,7 +619,7 @@ def run_recodet(gcta, work, threads):
 def check_recodet(gcta, work):
     single = run_recodet(gcta, work / "single", 1)
     multi = run_recodet(gcta, work / "multi", 4)
-    for first, second in zip(single, multi):
+    for first, second in zip(single, multi, strict=False):
         assert first.read_bytes() == second.read_bytes()
 
 
@@ -622,8 +627,7 @@ def write_x_fixture(work):
     prefix = work / "input" / "x"
     write_bgen(prefix, X_MARKERS, chromosomes=[23] * len(X_MARKERS))
     prefix.with_suffix(".sample").write_text(
-        "ID_1 ID_2 missing sex\n0 0 0 D\n"
-        + "".join(f"F1 I{index} 0 {sex}\n" for index, sex in enumerate(X_SEXES)),
+        "ID_1 ID_2 missing sex\n0 0 0 D\n" + "".join(f"F1 I{index} 0 {sex}\n" for index, sex in enumerate(X_SEXES)),
         encoding="utf-8",
     )
     return prefix
@@ -639,16 +643,10 @@ def run_chrx(gcta, work, threads):
     assert_frequency(frequency.with_suffix(".frq"), expected_frequency, chromosome=23)
     assert frequency.with_suffix(".frq").read_bytes() == frequency_x.with_suffix(".frq").read_bytes()
     recode = run_gcta(gcta, work, "recode", [*common, "--recodet", "std"], threads=threads)
-    assert_xmat(
-        recode.with_suffix(".xmat"), recode_rows(X_MARKERS, "std", X_SEXES), len(X_SEXES), chromosome=23
-    )
+    assert_xmat(recode.with_suffix(".xmat"), recode_rows(X_MARKERS, "std", X_SEXES), len(X_SEXES), chromosome=23)
     raw = run_gcta(gcta, work, "recode_raw", [*common, "--recodet", "raw"], threads=threads)
-    assert_xmat(
-        raw.with_suffix(".xmat"), recode_rows(X_MARKERS, "raw", X_SEXES), len(X_SEXES), chromosome=23
-    )
-    dc0 = run_gcta(
-        gcta, work, "recode_raw_dc0", [*common, "--recodet", "raw", "--dc", "0"], threads=threads
-    )
+    assert_xmat(raw.with_suffix(".xmat"), recode_rows(X_MARKERS, "raw", X_SEXES), len(X_SEXES), chromosome=23)
+    dc0 = run_gcta(gcta, work, "recode_raw_dc0", [*common, "--recodet", "raw", "--dc", "0"], threads=threads)
     assert_xmat(
         dc0.with_suffix(".xmat"),
         recode_rows(X_MARKERS, "raw", X_SEXES, male_weight=0.5),
@@ -670,11 +668,9 @@ def run_chrx(gcta, work, threads):
 def check_chrx(gcta, work):
     single = run_chrx(gcta, work / "single", 1)
     multi = run_chrx(gcta, work / "multi", 4)
-    for first, second in zip(single[:4], multi[:4]):
+    for first, second in zip(single[:4], multi[:4], strict=False):
         assert first.read_bytes() == second.read_bytes(), f"{first} differs between thread counts"
-    assert_floats_close(
-        read_floats(Path(f"{single[4]}.grm.bin")), read_floats(Path(f"{multi[4]}.grm.bin")), multi[4]
-    )
+    assert_floats_close(read_floats(Path(f"{single[4]}.grm.bin")), read_floats(Path(f"{multi[4]}.grm.bin")), multi[4])
     assert Path(f"{single[4]}.grm.N.bin").read_bytes() == Path(f"{multi[4]}.grm.N.bin").read_bytes()
     assert Path(f"{single[4]}.grm.id").read_bytes() == Path(f"{multi[4]}.grm.id").read_bytes()
 

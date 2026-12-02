@@ -2,8 +2,8 @@
 
 import argparse
 import math
-from pathlib import Path
 import platform
+from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
 from plink import write_plink
@@ -31,7 +31,8 @@ def check_quantitative_phenotypes(path):
 def check_qtl(gcta, work_dir, case_control, threads):
     prefix, qtl = make_fixture(work_dir)
     arguments = [
-        "--bfile", prefix,
+        "--bfile",
+        prefix,
         "--simu-cc" if case_control else "--simu-qt",
     ]
     if case_control:
@@ -61,12 +62,17 @@ def check_qtl_generated_effects(gcta, work_dir, threads):
     qtl = Path(work_dir) / "qtl_no_effect.txt"
     qtl.write_text("rs1\nrs2\n", encoding="utf-8")
     arguments = [
-        "--bfile", prefix,
+        "--bfile",
+        prefix,
         "--simu-qt",
-        "--simu-rep", 2,
-        "--simu-hsq", 0.5,
-        "--simu-causal-loci", qtl,
-        "--simu-seed", 12345,
+        "--simu-rep",
+        2,
+        "--simu-hsq",
+        0.5,
+        "--simu-causal-loci",
+        qtl,
+        "--simu-seed",
+        12345,
     ]
     output = run_gcta(gcta, work_dir, "simulated_generated", arguments, threads=threads)
     par_rows = read_table(output.with_suffix(".par"))
@@ -82,12 +88,17 @@ def check_qtl_generated_effects(gcta, work_dir, threads):
 def check_qtl_zero_heritability(gcta, work_dir, threads):
     prefix, qtl = make_fixture(work_dir)
     arguments = [
-        "--bfile", prefix,
+        "--bfile",
+        prefix,
         "--simu-qt",
-        "--simu-rep", 2,
-        "--simu-hsq", 0,
-        "--simu-causal-loci", qtl,
-        "--simu-seed", 12345,
+        "--simu-rep",
+        2,
+        "--simu-hsq",
+        0,
+        "--simu-causal-loci",
+        qtl,
+        "--simu-seed",
+        12345,
     ]
     output = run_gcta(gcta, work_dir, "simulated_zero_hsq", arguments, threads=threads)
     par_rows = read_table(output.with_suffix(".par"))
@@ -100,12 +111,17 @@ def check_qtl_zero_heritability(gcta, work_dir, threads):
 def check_emb(gcta, work_dir, output_causal, threads):
     prefix, qtl = make_fixture(work_dir)
     arguments = [
-        "--bfile", prefix,
+        "--bfile",
+        prefix,
         "--simu-qt",
-        "--simu-rep", 1,
-        "--simu-hsq", 0.5,
-        "--simu-causal-loci", qtl,
-        "--simu-seed", 12345,
+        "--simu-rep",
+        1,
+        "--simu-hsq",
+        0.5,
+        "--simu-causal-loci",
+        qtl,
+        "--simu-seed",
+        12345,
         "--simu-embayesb",
     ]
     if output_causal:
@@ -139,8 +155,17 @@ def main():
             args.gcta,
             Path(args.work),
             "bad_seed",
-            ["--bfile", prefix, "--simu-qt", "--simu-causal-loci", qtl,
-             "--simu-seed", 100, "--out", Path(args.work) / "result"],
+            [
+                "--bfile",
+                prefix,
+                "--simu-qt",
+                "--simu-causal-loci",
+                qtl,
+                "--simu-seed",
+                100,
+                "--out",
+                Path(args.work) / "result",
+            ],
         )
     else:
         single = check_qtl(args.gcta, Path(args.work) / "single", args.scenario == "cc", 1)

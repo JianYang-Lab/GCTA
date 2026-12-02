@@ -35,10 +35,7 @@ def make_fixture(work_dir, input_format, keep_samples):
     exclude.write_text("rs1\nrs3\n", encoding="utf-8")
     arguments.extend(("--keep", keep, "--exclude", exclude))
 
-    expected_markers = [
-        [MARKERS[index][sample] for sample in keep_samples]
-        for index in KEEP_MARKERS
-    ]
+    expected_markers = [[MARKERS[index][sample] for sample in keep_samples] for index in KEEP_MARKERS]
     expected_bed = Path(work_dir) / "input" / "expected"
     write_plink(expected_bed, expected_markers)
     return arguments, expected_bed.with_suffix(".bed"), expected_markers

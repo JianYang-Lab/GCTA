@@ -14,18 +14,16 @@ GROUPS = ["A", "A", "A", "A", "B", "B", "B", "B"]
 
 
 def expected_fst(first, second):
-    sample_counts = [4.0, 4.0]
     n_bar = 4.0
-    n_bar_r = 8.0
     n_c = 6.0
     p_bar = (first + second) / 2.0
     s_sq = (first - p_bar) ** 2 + (second - p_bar) ** 2
     h_bar = first * (1.0 - first) + second * (1.0 - second)
     d_buf = p_bar * (1.0 - p_bar) - 0.5 * s_sq
-    a = (n_bar / n_c) * (s_sq - (d_buf - 0.25 * h_bar) / (n_bar - 1.0))
-    b = (n_bar / (n_bar - 1.0)) * (d_buf - (2 * n_bar - 1.0) * h_bar / (4 * n_bar))
-    c = 0.5 * h_bar
-    return a / (a + b + c)
+    among_component = (n_bar / n_c) * (s_sq - (d_buf - 0.25 * h_bar) / (n_bar - 1.0))
+    within_component = (n_bar / (n_bar - 1.0)) * (d_buf - (2 * n_bar - 1.0) * h_bar / (4 * n_bar))
+    heterozygosity_component = 0.5 * h_bar
+    return among_component / (among_component + within_component + heterozygosity_component)
 
 
 def main():

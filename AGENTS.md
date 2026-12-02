@@ -1,10 +1,14 @@
 # AGENTS.md
 
-## Naming and include conventions
+## Style
 
+- `clang-format` with the root `.clang-format` is authoritative for C and C++ sources, headers and tests; run it instead of hand-formatting. `tests/audit_style.py` (`ctest -R style.audit`) enforces formatting, include order, `#pragma` rules and the naming rules below.
 - Use `infra` for infrastructure directory names and include paths. Do not add new `infrastructure/` paths.
 - Keep source files under `src/` and public headers under the corresponding `include/` module directory (`analysis/`, `cli/`, `data/`, `infra/`).
-- Group includes in this order, with exactly one blank line between groups:
+- Data members end with an underscore (`sample_count_`). Do not use `using namespace` or `using std::`, `using Eigen::` or `using boost::` declarations: write `std::string`, `Eigen::MatrixXd`, and so on. `using X = ...` type aliases are fine.
+- Use `#pragma once` for header guards. Indent every `#pragma omp` line exactly like the statement it applies to, and leave no trailing whitespace.
+- Name for meaning, not brevity: keep `i`, `j` and `k` only as plain loop counters, and avoid `temp`/`tmp` and other single-letter names. The accepted abbreviations are `idx`, `cnt`, `num`, `indi`, `snp`, `pval`, `se`, `beta` and `freq`.
+- Include what you use. Group includes in this order, with exactly one blank line between groups:
   1. The current module's own header.
   2. `analysis/` headers.
   3. `cli/` headers.
@@ -12,7 +16,10 @@
   5. `infra/` headers.
   6. Third-party headers such as Eigen, Boost, zlib, and MKL.
   7. C and C++ standard-library headers.
+- `infra/cpu.h` and `infra/cpu_f77blas.h` are the only headers allowed before the file's own header; they select the MKL BLAS/LAPACK interface before Eigen.
 - Within each group, keep includes in lexicographic order when practical. Do not merge unrelated include blocks or move includes across conditional-compilation boundaries.
+- Python is formatted and linted with `ruff` using the root `ruff.toml`; run `ruff format` and `ruff check` on every Python file you touch.
+- CMake uses lowercase command names and 4-space indentation. Unit tests use the `gcta_add_unit_test` and `gcta_link_math` helpers and regression tests use `gcta_add_regression_test`, all defined in `tests/CMakeLists.txt`; never reorder `target_link_libraries` argument lists.
 
 Example:
 

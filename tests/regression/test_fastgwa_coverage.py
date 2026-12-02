@@ -2,16 +2,15 @@
 
 import argparse
 import math
-from pathlib import Path
 import random
 import re
 import struct
+from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
 from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 from test_fastgwa_2df import write_envir
-
 
 SCENARIOS = (
     "he_envir_grid",
@@ -40,15 +39,11 @@ def assert_v2(output, marker):
 def assert_close(actual, expected, label, rel_tol=2e-5, abs_tol=1e-6):
     assert math.isfinite(actual), f"Non-finite value for {label}: {actual}"
     assert math.isfinite(expected), f"Non-finite oracle for {label}: {expected}"
-    assert math.isclose(actual, expected, rel_tol=rel_tol, abs_tol=abs_tol), (
-        f"{label}: {actual} != {expected}"
-    )
+    assert math.isclose(actual, expected, rel_tol=rel_tol, abs_tol=abs_tol), f"{label}: {actual} != {expected}"
 
 
 def make_family_fixture(work, sample_count=64, marker_count=257, case_fraction=0.5):
-    markers, chromosomes = family_markers(
-        sample_count=sample_count, marker_count=marker_count
-    )
+    markers, chromosomes = family_markers(sample_count=sample_count, marker_count=marker_count)
     prefix = Path(work) / "input" / "family"
     write_plink(prefix, markers, chromosomes)
     pheno, qcovar = write_family_phenotypes(prefix, markers, case_fraction=case_fraction)
@@ -79,25 +74,31 @@ def solve_linear(matrix, rhs):
                 augmented[row][item] -= factor * augmented[column][item]
     result = [0.0] * size
     for row in reversed(range(size)):
-        value = augmented[row][size] - sum(
-            augmented[row][column] * result[column]
-            for column in range(row + 1, size)
-        )
+        value = augmented[row][size] - sum(augmented[row][column] * result[column] for column in range(row + 1, size))
         result[row] = value / augmented[row][row]
     return result
 
 
 def residualize(values, design):
-    columns = list(zip(*design))
+    columns = list(zip(*design, strict=False))
     count = len(columns)
     gram = [
-        [sum(x * z for x, z in zip(columns[row], columns[column])) for column in range(count)]
+        [
+            sum(
+                left_value * column_value
+                for left_value, column_value in zip(columns[row], columns[column], strict=False)
+            )
+            for column in range(count)
+        ]
         for row in range(count)
     ]
-    cross = [sum(x * y for x, y in zip(column, values)) for column in columns]
+    cross = [
+        sum(left_value * right_value for left_value, right_value in zip(column, values, strict=False))
+        for column in columns
+    ]
     coefficients = solve_linear(gram, cross)
     fitted = [sum(row[j] * coefficients[j] for j in range(count)) for row in design]
-    return [value - fit for value, fit in zip(values, fitted)]
+    return [value - fit for value, fit in zip(values, fitted, strict=False)]
 
 
 def read_columns(path, column):
@@ -177,18 +178,26 @@ def run_he_envir_grid(gcta, work, threads):
         work,
         "he",
         [
-            "--bfile", prefix,
-            "--grm-sparse", sparse,
+            "--bfile",
+            prefix,
+            "--grm-sparse",
+            sparse,
             "--fastGWA-mlm",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
-            "--envir", envir,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--envir",
+            envir,
             "--optimal-rho",
             "--noSandwich",
-            "--grid-size", 3,
-            "--est-vg", "HE",
+            "--grid-size",
+            3,
+            "--est-vg",
+            "HE",
             "--force-gwa",
-            "--seed", SEED,
+            "--seed",
+            SEED,
         ],
         threads=threads,
     )
@@ -203,13 +212,12 @@ def run_he_envir_grid(gcta, work, threads):
     scale = math.sqrt(sum(value * value for value in centered) / (len(centered) - 1))
     environment = [value / scale for value in centered]
     expected = []
-    for index, rho in enumerate((0.0, 0.5, 1.0)):
+    for _index, rho in enumerate((0.0, 0.5, 1.0)):
         grid_fam = [[0.0] * len(fam) for _ in fam]
         for row in range(1, len(fam)):
             for column in range(row):
                 grid_fam[row][column] = (
-                    rho * fam[row][column]
-                    + (1.0 - rho) * environment[row] * fam[row][column] * environment[column]
+                    rho * fam[row][column] + (1.0 - rho) * environment[row] * fam[row][column] * environment[column]
                 )
         vg, pvalue = independent_he(grid_fam, phenotype)
         expected.append((rho, vg, pvalue))
@@ -260,8 +268,20 @@ def chi_square_1_sf(value):
 def check_spa_output(text, binary, rare_marker):
     rows = read_table(Path(f"{text}.fastGWA"))
     assert rows[0] == [
-        "CHR", "SNP", "POS", "A1", "A2", "N", "AF1", "T", "SE_T",
-        "P_noSPA", "BETA", "SE", "P", "CONVERGE",
+        "CHR",
+        "SNP",
+        "POS",
+        "A1",
+        "A2",
+        "N",
+        "AF1",
+        "T",
+        "SE_T",
+        "P_noSPA",
+        "BETA",
+        "SE",
+        "P",
+        "CONVERGE",
     ]
     snpinfo = read_table(Path(f"{binary}.fastGWA.snpinfo"))
     assert len(rows) == len(snpinfo)
@@ -269,7 +289,7 @@ def check_spa_output(text, binary, rare_marker):
     data = Path(f"{binary}.fastGWA.bin").read_bytes()
     assert len(data) == (len(rows) - 1) * record.size
     found_rare = False
-    for row, metadata, values in zip(rows[1:], snpinfo[1:], record.iter_unpack(data)):
+    for row, metadata, values in zip(rows[1:], snpinfo[1:], record.iter_unpack(data), strict=False):
         assert row[:5] == metadata
         af, beta, se, p_null, p_adjusted, count = values
         assert count == int(row[5])
@@ -301,15 +321,23 @@ def run_rare_variant_spa(gcta, work, threads):
     assert 0 < carrier_count / len(markers[7]) < 0.5
     sparse = make_sparse(gcta, work, prefix, threads)
     arguments = [
-        "--bfile", prefix,
-        "--grm-sparse", sparse,
+        "--bfile",
+        prefix,
+        "--grm-sparse",
+        sparse,
         "--fastGWA-mlm-binary",
-        "--pheno", pheno,
-        "--qcovar", qcovar,
-        "--mpheno", 2,
-        "--cv-threshold", 0.2,
-        "--tao-start", 0.01,
-        "--seed", SEED,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--mpheno",
+        2,
+        "--cv-threshold",
+        0.2,
+        "--tao-start",
+        0.01,
+        "--seed",
+        SEED,
     ]
     text = run_gcta(gcta, work, "text", arguments, threads=threads)
     binary = run_gcta(gcta, work, "binary", [*arguments, "--save-bin"], threads=threads)
@@ -352,24 +380,29 @@ def parse_reml_detail(path):
 
 
 def run_binary_glmm_diagnostics(gcta, work, threads):
-    prefix, pheno, _, markers, _ = make_family_fixture(
-        work, marker_count=2049, case_fraction=0.4
-    )
+    prefix, pheno, _, markers, _ = make_family_fixture(work, marker_count=2049, case_fraction=0.4)
     sparse = make_sparse(gcta, work, prefix, threads)
     output = run_gcta(
         gcta,
         work,
         "binary",
         [
-            "--bfile", prefix,
-            "--grm-sparse", sparse,
+            "--bfile",
+            prefix,
+            "--grm-sparse",
+            sparse,
             "--fastGWA-mlm-binary",
-            "--pheno", pheno,
-            "--mpheno", 2,
+            "--pheno",
+            pheno,
+            "--mpheno",
+            2,
             "--reml-detail",
-            "--tao-start", 0.01,
-            "--cv-threshold", 0.2,
-            "--seed", SEED,
+            "--tao-start",
+            0.01,
+            "--cv-threshold",
+            0.2,
+            "--seed",
+            SEED,
         ],
         threads=threads,
     )
@@ -384,10 +417,7 @@ def run_binary_glmm_diagnostics(gcta, work, threads):
     binary = read_columns(pheno, 3)
     prevalence = sum(binary) / len(binary)
     intercept = math.log(prevalence / (1.0 - prevalence))
-    working = [
-        intercept + (value - prevalence) / (prevalence * (1.0 - prevalence))
-        for value in binary
-    ]
+    working = [intercept + (value - prevalence) / (prevalence * (1.0 - prevalence)) for value in binary]
     mean = sum(working) / len(working)
     expected_variance = sum((value - mean) ** 2 for value in working) / (len(working) - 1)
     assert_close(initial_variance, expected_variance, "initial binary working variance", abs_tol=2e-5)
@@ -409,9 +439,7 @@ def check_binary_glmm_diagnostics(gcta, work):
 def reversed_plink(source, destination, markers, chromosomes):
     write_plink(destination, [list(reversed(marker)) for marker in markers], chromosomes)
     fam = Path(source).with_suffix(".fam").read_text(encoding="utf-8").splitlines()
-    Path(destination).with_suffix(".fam").write_text(
-        "".join(f"{line}\n" for line in reversed(fam)), encoding="utf-8"
-    )
+    Path(destination).with_suffix(".fam").write_text("".join(f"{line}\n" for line in reversed(fam)), encoding="utf-8")
 
 
 def run_envir_model_roundtrip(gcta, work, threads, sandwich):
@@ -422,15 +450,23 @@ def run_envir_model_roundtrip(gcta, work, threads, sandwich):
 
     def arguments(genotype_prefix):
         return [
-            "--bfile", genotype_prefix,
-            "--grm-sparse", sparse,
+            "--bfile",
+            genotype_prefix,
+            "--grm-sparse",
+            sparse,
             "--fastGWA-mlm",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
-            "--envir", envir,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--envir",
+            envir,
             "--joint-covar",
-            "--ge", 0.4, 0.6,
-            "--seed", SEED,
+            "--ge",
+            0.4,
+            0.6,
+            "--seed",
+            SEED,
             *estimator,
         ]
 
@@ -440,16 +476,16 @@ def run_envir_model_roundtrip(gcta, work, threads, sandwich):
     assert Path(f"{model}.fastGWA.mdl.id").stat().st_size > 0
     reversed_prefix = Path(work) / "input" / "family_reversed"
     reversed_plink(prefix, reversed_prefix, markers, chromosomes)
-    direct_reversed = run_gcta(
-        gcta, work, "direct_reversed", arguments(reversed_prefix), threads=threads
-    )
+    direct_reversed = run_gcta(gcta, work, "direct_reversed", arguments(reversed_prefix), threads=threads)
     loaded = run_gcta(
         gcta,
         work,
         "loaded",
         [
-            "--bfile", reversed_prefix,
-            "--load-model", Path(f"{model}.fastGWA"),
+            "--bfile",
+            reversed_prefix,
+            "--load-model",
+            Path(f"{model}.fastGWA"),
             *estimator,
         ],
         threads=threads,
@@ -467,8 +503,7 @@ def run_envir_model_roundtrip(gcta, work, threads, sandwich):
 
 def check_envir_model_roundtrip(gcta, work, sandwich):
     outputs = [
-        run_envir_model_roundtrip(gcta, Path(work) / f"threads_{threads}", threads, sandwich)
-        for threads in (1, 4)
+        run_envir_model_roundtrip(gcta, Path(work) / f"threads_{threads}", threads, sandwich) for threads in (1, 4)
     ]
     for index in range(3):
         assert_tables_close(outputs[0][index], outputs[1][index])
@@ -488,13 +523,19 @@ def run_nonsignificant_vg_fallback(gcta, work, threads):
     write_independent_phenotype(pheno)
     sparse = make_sparse(gcta, work, prefix, threads)
     mixed = [
-        "--bfile", prefix,
-        "--grm-sparse", sparse,
+        "--bfile",
+        prefix,
+        "--grm-sparse",
+        sparse,
         "--fastGWA-mlm-exact",
-        "--pheno", pheno,
-        "--qcovar", qcovar,
-        "--est-vg", "HE",
-        "--seed", SEED,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--est-vg",
+        "HE",
+        "--seed",
+        SEED,
     ]
     direct = run_gcta(gcta, work, "direct", mixed, threads=threads)
     assert_v2(direct, "the estimate of Vg is not statistically significant")
@@ -516,11 +557,15 @@ def run_nonsignificant_vg_fallback(gcta, work, threads):
         work,
         "linear",
         [
-            "--bfile", prefix,
+            "--bfile",
+            prefix,
             "--fastGWA-lr",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
-            "--seed", SEED,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--seed",
+            SEED,
         ],
         threads=threads,
     )
@@ -543,10 +588,7 @@ def run_nonsignificant_vg_fallback(gcta, work, threads):
 
 
 def check_nonsignificant_vg_fallback(gcta, work):
-    outputs = [
-        run_nonsignificant_vg_fallback(gcta, Path(work) / f"threads_{threads}", threads)
-        for threads in (1, 4)
-    ]
+    outputs = [run_nonsignificant_vg_fallback(gcta, Path(work) / f"threads_{threads}", threads) for threads in (1, 4)]
     for index in range(4):
         assert_tables_close(outputs[0][index], outputs[1][index])
 
@@ -554,10 +596,7 @@ def check_nonsignificant_vg_fallback(gcta, work):
 def write_dirty_qcovar(clean, dirty):
     rows = [line.split() for line in Path(clean).read_text(encoding="utf-8").splitlines()]
     Path(dirty).write_text(
-        "".join(
-            f"{row[0]}\t{row[1]}\t{row[2]}\t{row[3]}\t3.25\t{2.0 * float(row[2]):.17g}\n"
-            for row in rows
-        ),
+        "".join(f"{row[0]}\t{row[1]}\t{row[2]}\t{row[3]}\t3.25\t{2.0 * float(row[2]):.17g}\n" for row in rows),
         encoding="utf-8",
     )
 
@@ -578,13 +617,16 @@ def check_lr_oracle(path, markers, pheno, qcovar):
             continue
         expected_indices.append(marker_index)
     assert len(rows) == len(expected_indices) + 1
-    for row, marker_index in zip(rows[1:], expected_indices):
+    for row, marker_index in zip(rows[1:], expected_indices, strict=False):
         marker = markers[marker_index]
         observed = [value for value in marker if value is not None]
         mean = sum(observed) / len(observed)
         genotype = [float(value) - mean if value is not None else 0.0 for value in marker]
         xx = sum(value * value for value in genotype)
-        xy = sum(x * y for x, y in zip(genotype, phenotype))
+        xy = sum(
+            genotype_value * phenotype_value
+            for genotype_value, phenotype_value in zip(genotype, phenotype, strict=False)
+        )
         beta = xy / xx
         se = math.sqrt((ssy - beta * xy) / degrees_freedom / xx)
         pvalue = chi_square_1_sf((beta / se) ** 2)
@@ -608,11 +650,15 @@ def run_covariate_sanitation(gcta, work, threads):
             work,
             name,
             [
-                "--bfile", prefix,
+                "--bfile",
+                prefix,
                 "--fastGWA-lr",
-                "--pheno", pheno,
-                "--qcovar", qcovar,
-                "--seed", SEED,
+                "--pheno",
+                pheno,
+                "--qcovar",
+                qcovar,
+                "--seed",
+                SEED,
             ],
             threads=threads,
         )
@@ -627,10 +673,7 @@ def run_covariate_sanitation(gcta, work, threads):
 
 
 def check_covariate_sanitation(gcta, work):
-    outputs = [
-        run_covariate_sanitation(gcta, Path(work) / f"threads_{threads}", threads)
-        for threads in (1, 4)
-    ]
+    outputs = [run_covariate_sanitation(gcta, Path(work) / f"threads_{threads}", threads) for threads in (1, 4)]
     for index in range(2):
         assert_tables_close(outputs[0][index], outputs[1][index])
 

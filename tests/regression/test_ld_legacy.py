@@ -18,7 +18,10 @@ MARKERS = [
 def r_squared(first, second):
     first_mean = sum(first) / len(first)
     second_mean = sum(second) / len(second)
-    covariance = sum((a - first_mean) * (b - second_mean) for a, b in zip(first, second)) / (len(first) - 1)
+    covariance = sum(
+        (first_value - first_mean) * (second_value - second_mean)
+        for first_value, second_value in zip(first, second, strict=False)
+    ) / (len(first) - 1)
     first_variance = sum((value - first_mean) ** 2 for value in first) / (len(first) - 1)
     second_variance = sum((value - second_mean) ** 2 for value in second) / (len(second) - 1)
     return covariance * covariance / (first_variance * second_variance)
@@ -26,8 +29,10 @@ def r_squared(first, second):
 
 def expected_rsq():
     return [
-        [0.0 if first_index == second_index else r_squared(first, second)
-         for second_index, second in enumerate(MARKERS)]
+        [
+            0.0 if first_index == second_index else r_squared(first, second)
+            for second_index, second in enumerate(MARKERS)
+        ]
         for first_index, first in enumerate(MARKERS)
     ]
 
@@ -69,12 +74,7 @@ def check_pruning(gcta, work_dir, threads):
         threads=threads,
     )
     expected = expected_rsq()
-    removed = {
-        later
-        for later in range(len(MARKERS))
-        for earlier in range(later)
-        if expected[later][earlier] > 0.5
-    }
+    removed = {later for later in range(len(MARKERS)) for earlier in range(later) if expected[later][earlier] > 0.5}
     expected_ids = [f"rs{index}" for index in range(len(MARKERS)) if index not in removed]
     actual_ids = output.with_suffix(".prune.in").read_text(encoding="utf-8").split()
     assert actual_ids == expected_ids

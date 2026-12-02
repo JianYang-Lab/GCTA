@@ -4,12 +4,12 @@ import argparse
 import gzip
 import math
 import os
-from pathlib import Path
 import random
 import re
 import shutil
 import struct
 import subprocess
+from pathlib import Path
 from statistics import median
 
 from gcta_runner import (
@@ -32,7 +32,6 @@ from test_legacy import expected_legacy_grm
 from test_raw import GENOTYPES as RAW_GENOTYPES
 from test_raw import make_fixture as make_raw_fixture
 from test_v2_flags import write_manual_grm
-
 
 SCENARIOS = (
     "raw-files",
@@ -83,9 +82,9 @@ def assert_gzip_tables_close(actual, expected):
     actual_rows = gzip_table(actual)
     expected_rows = gzip_table(expected)
     assert len(actual_rows) == len(expected_rows)
-    for row_index, (actual_row, expected_row) in enumerate(zip(actual_rows, expected_rows)):
+    for row_index, (actual_row, expected_row) in enumerate(zip(actual_rows, expected_rows, strict=False)):
         assert len(actual_row) == len(expected_row), (actual, row_index)
-        for column_index, (observed, reference) in enumerate(zip(actual_row, expected_row)):
+        for column_index, (observed, reference) in enumerate(zip(actual_row, expected_row, strict=False)):
             if observed == reference:
                 continue
             try:
@@ -93,12 +92,10 @@ def assert_gzip_tables_close(actual, expected):
                 reference_number = float(reference)
             except ValueError as error:
                 raise AssertionError(
-                    f"Text mismatch at {actual}:{row_index + 1}:{column_index + 1}: "
-                    f"{observed} != {reference}"
+                    f"Text mismatch at {actual}:{row_index + 1}:{column_index + 1}: {observed} != {reference}"
                 ) from error
             assert math.isclose(observed_number, reference_number, rel_tol=3e-5, abs_tol=2e-6), (
-                f"Value mismatch at {actual}:{row_index + 1}:{column_index + 1}: "
-                f"{observed} != {reference}"
+                f"Value mismatch at {actual}:{row_index + 1}:{column_index + 1}: {observed} != {reference}"
             )
 
 
@@ -244,9 +241,7 @@ def scenario_hapmap(gcta, work):
         "Position Rate(cM/Mb) Map(cM)\n0 2 0\n100 3 0.1\n300 5 0.2\n1000 7 0.3\n",
         encoding="utf-8",
     )
-    Path(f"{rich_map}2_CEU_b36.txt").write_text(
-        "Position Rate(cM/Mb) Map(cM)\n0 10 0\n1000 20 1\n", encoding="utf-8"
-    )
+    Path(f"{rich_map}2_CEU_b36.txt").write_text("Position Rate(cM/Mb) Map(cM)\n0 10 0\n1000 20 1\n", encoding="utf-8")
     expected_genetdst = (
         "1\trsStart\t0\t50\tA\tG\n"
         "1\trsMid\t0.00025\t150\tC\tT\n"
@@ -285,10 +280,7 @@ def scenario_hapmap(gcta, work):
         assert "Reading PLINK FAM file" not in log
         assert "Reading PLINK BED file" not in log
         rich_outputs.append(output)
-    assert (
-        path_with(rich_outputs[0], ".genetdst").read_bytes()
-        == path_with(rich_outputs[1], ".genetdst").read_bytes()
-    )
+    assert path_with(rich_outputs[0], ".genetdst").read_bytes() == path_with(rich_outputs[1], ".genetdst").read_bytes()
 
     terminal = run_legacy(
         gcta,
@@ -355,9 +347,7 @@ def scenario_hapmap(gcta, work):
     assert not path_with(error_dir / "out", ".genetdst").exists()
 
     partial_map = Path(work) / "input" / "partial_map_"
-    Path(f"{partial_map}1_CEU_b36.txt").write_text(
-        "Position Rate(cM/Mb) Map(cM)\n0 2 0\n100 3 0.1\n", encoding="utf-8"
-    )
+    Path(f"{partial_map}1_CEU_b36.txt").write_text("Position Rate(cM/Mb) Map(cM)\n0 2 0\n100 3 0.1\n", encoding="utf-8")
     error_dir = Path(work) / "errors" / "missing_chr2_map"
     expect_error(
         gcta,
@@ -403,8 +393,7 @@ def scenario_hapmap(gcta, work):
     )
     console = (error_dir / "missing.console").read_text(encoding="utf-8")
     assert (
-        "you need to update the allele frequency by the option --update-freq because there are two datasets."
-        in console
+        "you need to update the allele frequency by the option --update-freq because there are two datasets." in console
     )
     assert not path_with(error_dir / "out", ".genetdst").exists()
 
@@ -453,7 +442,7 @@ def expected_paa(markers, ancestral):
     for sample in range(sample_count):
         counts = [0.0] * 6
         nomiss = 0
-        for marker, ancestor in zip(markers, ancestral):
+        for marker, ancestor in zip(markers, ancestral, strict=False):
             observed = [value for value in marker if value is not None]
             mu = sum(observed) / len(observed)
             value = marker[sample]
@@ -500,11 +489,18 @@ def scenario_paa(gcta, work):
         )
         rows = read_table(output.with_suffix(".paa"))
         assert rows[0] == [
-            "FID", "IID", "NOMISS", "HOM_AA_RARE", "HOM_AA_COMM", "HOM_DA_RARE",
-            "HOM_DA_COMM", "HET_AA_RARE", "HET_AA_COMM",
+            "FID",
+            "IID",
+            "NOMISS",
+            "HOM_AA_RARE",
+            "HOM_AA_COMM",
+            "HOM_DA_RARE",
+            "HOM_DA_COMM",
+            "HET_AA_RARE",
+            "HET_AA_COMM",
         ]
         assert len(rows) == len(markers[0]) + 1
-        for sample, (row, reference) in enumerate(zip(rows[1:], expected)):
+        for sample, (row, reference) in enumerate(zip(rows[1:], expected, strict=False)):
             assert row[:2] == ["F1", f"I{sample}"]
             for column, value in enumerate(reference):
                 assert_close(float(row[column + 2]), value, f"PAA sample {sample} column {column}")
@@ -544,62 +540,64 @@ def expected_ibc(markers, all_estimators):
         for marker in markers:
             observed = [value for value in marker if value is not None]
             mu = sum(observed) / len(observed)
-            p = 0.5 * mu
-            h = 2.0 * p * (1.0 - p)
-            h_i = 0.0 if abs(h) < 1e-50 else 1.0 / h
-            w = h / (1.0 - h)
-            p_q = p / (1.0 - p) if p != 1.0 else math.inf
+            allele_frequency = 0.5 * mu
+            heterozygosity = 2.0 * allele_frequency * (1.0 - allele_frequency)
+            h_i = 0.0 if abs(heterozygosity) < 1e-50 else 1.0 / heterozygosity
+            heterozygosity_weight = heterozygosity / (1.0 - heterozygosity)
+            p_q = allele_frequency / (1.0 - allele_frequency) if allele_frequency != 1.0 else math.inf
             q_p = 0.0 if abs(p_q) < 1e-50 or math.isinf(p_q) else 1.0 / p_q
             value = marker[sample]
             if value is None:
                 continue
-            x = float(value)
-            base = (x - mu) ** 2
+            genotype_value = float(value)
+            base = (genotype_value - mu) ** 2
             f1 = base * h_i
-            f2 = (h - x * (2.0 - x)) * h_i
-            f3 = (x * (x - 1.0 - mu) + mu * p) * h_i
+            f2 = (heterozygosity - genotype_value * (2.0 - genotype_value)) * h_i
+            f3 = (genotype_value * (genotype_value - 1.0 - mu) + mu * allele_frequency) * h_i
             sums[0] += f1
             sums[2] += f2
             sums[4] += f3
             if all_estimators:
-                sums[1] += f1 * w
-                sums[3] += f2 * w
+                sums[1] += f1 * heterozygosity_weight
+                sums[3] += f2 * heterozygosity_weight
                 sums[5] += base
-                sums[6] += x * (x - 1.0 - mu) + mu * p
-                sums[7] += h - x * (2.0 - x)
-                if x < 0.1:
+                sums[6] += genotype_value * (genotype_value - 1.0 - mu) + mu * allele_frequency
+                sums[7] += heterozygosity - genotype_value * (2.0 - genotype_value)
+                if genotype_value < 0.1:
                     sums[8] += p_q
-                    if p > 0.5:
+                    if allele_frequency > 0.5:
                         sums[9] += 1.0
                     else:
                         sums[10] += 1.0
-                elif x > 1.9:
+                elif genotype_value > 1.9:
                     sums[8] += q_p
-                    if p < 0.5:
+                    if allele_frequency < 0.5:
                         sums[9] += 1.0
                     else:
                         sums[10] += 1.0
-                sum_w += w
-                sum_h += h
+                sum_w += heterozygosity_weight
+                sum_h += heterozygosity
             nomiss += 1.0
         simple = [nomiss, sums[0] / nomiss - 1.0, sums[2] / nomiss, sums[4] / nomiss]
         if not all_estimators:
             rows.append(simple)
             continue
-        rows.append([
-            nomiss,
-            sums[9] / nomiss,
-            sums[10] / nomiss,
-            simple[1],
-            sums[1] / sum_w - 1.0,
-            simple[2],
-            sums[3] / sum_w,
-            simple[3],
-            sums[5] / sum_h - 1.0,
-            sums[6] / sum_h,
-            sums[7] / sum_h,
-            sums[8] / nomiss,
-        ])
+        rows.append(
+            [
+                nomiss,
+                sums[9] / nomiss,
+                sums[10] / nomiss,
+                simple[1],
+                sums[1] / sum_w - 1.0,
+                simple[2],
+                sums[3] / sum_w,
+                simple[3],
+                sums[5] / sum_h - 1.0,
+                sums[6] / sum_h,
+                sums[7] / sum_h,
+                sums[8] / nomiss,
+            ]
+        )
     return rows
 
 
@@ -621,7 +619,7 @@ def scenario_ibc(gcta, work):
             rows = read_table(output.with_suffix(".ibc"))
             assert len(rows) == len(markers[0]) + 1
             assert len(rows[0]) == (14 if all_estimators else 6)
-            for sample, (row, reference) in enumerate(zip(rows[1:], expected)):
+            for sample, (row, reference) in enumerate(zip(rows[1:], expected, strict=False)):
                 assert row[:2] == ["F1", f"I{sample}"]
                 for column, value in enumerate(reference):
                     assert_close(float(row[column + 2]), value, f"IBC sample {sample} column {column}")
@@ -634,7 +632,7 @@ def assert_gz_grm(output, stem, expected_values, expected_counts):
     assert len(rows) == len(expected_values)
     sample_count = len(read_table(path_with(output, f"{stem}.grm.id")))
     expected_indices = [(row, column) for row in range(sample_count) for column in range(row + 1)]
-    for index, (row, value, count) in enumerate(zip(rows, expected_values, expected_counts)):
+    for index, (row, value, count) in enumerate(zip(rows, expected_values, expected_counts, strict=False)):
         assert [int(row[0]) - 1, int(row[1]) - 1] == list(expected_indices[index])
         assert_close(float(row[2]), count, f"GRM count {index}")
         assert_close(float(row[3]), value, f"GRM value {index}")
@@ -692,7 +690,7 @@ def make_x_fixture(work, chromosome):
     prefix.with_suffix(".fam").write_text(
         "".join(
             f"{line.split()[0]}\t{line.split()[1]}\t0\t0\t{sex}\t-9\n"
-            for line, sex in zip(lines, X_SEXES)
+            for line, sex in zip(lines, X_SEXES, strict=False)
         ),
         encoding="utf-8",
     )
@@ -714,9 +712,7 @@ def scenario_special_grm(gcta, work, kind):
     if x_mode:
         sex_file = Path(work) / "input" / "sex.txt"
         sex_file.write_text(
-            "".join(
-                f"F1 I{index} {2 if sex == 0 else sex}\n" for index, sex in enumerate(X_SEXES)
-            ),
+            "".join(f"F1 I{index} {2 if sex == 0 else sex}\n" for index, sex in enumerate(X_SEXES)),
             encoding="utf-8",
         )
     for option in options:
@@ -731,7 +727,8 @@ def scenario_special_grm(gcta, work, kind):
                 arguments,
                 threads,
                 "Calculating the dominance genetic relationship matrix"
-                if kind == "d" else "genetic relationship matrix (GRM) for the X chromosome",
+                if kind == "d"
+                else "genetic relationship matrix (GRM) for the X chromosome",
             )
             if option.endswith("gz"):
                 assert_gz_grm(output, stem, expected, counts)
@@ -754,9 +751,10 @@ def scenario_special_grm(gcta, work, kind):
                     assert_floats_close(read_floats(first), read_floats(second), first)
     if kind == "d":
         for suffix in (".d.grm.bin", ".d.grm.N.bin", ".d.grm.id"):
-            assert path_with(outputs[("--make-grm-d-v1", 1)], suffix).read_bytes() == path_with(
-                outputs[("--make-grm-d-bin", 1)], suffix
-            ).read_bytes()
+            assert (
+                path_with(outputs[("--make-grm-d-v1", 1)], suffix).read_bytes()
+                == path_with(outputs[("--make-grm-d-bin", 1)], suffix).read_bytes()
+            )
 
 
 def scenario_inbred_grm(gcta, work):
@@ -801,7 +799,7 @@ def expected_recode(markers, mode):
     rows = []
     for sample in range(len(markers[0])):
         row = []
-        for marker, mu, scale in zip(markers, mus, scales):
+        for marker, mu, scale in zip(markers, mus, scales, strict=False):
             value = marker[sample]
             if mode == "std":
                 row.append(0.0 if value is None else (value - mu) * scale)
@@ -831,7 +829,7 @@ def scenario_recode(gcta, work):
             rows = gzip_table(result)
             assert rows[0] == ["FID", "IID"] + [f"rs{index}" for index in range(len(markers))]
             assert rows[1] == ["Reference", "Allele"] + ["A"] * len(markers)
-            for sample, (row, reference) in enumerate(zip(rows[2:], expected)):
+            for sample, (row, reference) in enumerate(zip(rows[2:], expected, strict=False)):
                 assert row[:2] == ["F1", f"I{sample}"]
                 for marker_index, value in enumerate(reference):
                     observed = row[marker_index + 2]
@@ -844,12 +842,16 @@ def scenario_recode(gcta, work):
 
 
 def correlation(first, second):
-    pairs = [(a, b) for a, b in zip(first, second) if a is not None and b is not None]
-    first_mean = sum(a for a, _ in pairs) / len(pairs)
-    second_mean = sum(b for _, b in pairs) / len(pairs)
-    covariance = sum((a - first_mean) * (b - second_mean) for a, b in pairs)
-    first_ss = sum((a - first_mean) ** 2 for a, _ in pairs)
-    second_ss = sum((b - second_mean) ** 2 for _, b in pairs)
+    pairs = [
+        (first_value, second_value)
+        for first_value, second_value in zip(first, second, strict=False)
+        if first_value is not None and second_value is not None
+    ]
+    first_mean = sum(first_value for first_value, _ in pairs) / len(pairs)
+    second_mean = sum(second_value for _, second_value in pairs) / len(pairs)
+    covariance = sum((first_value - first_mean) * (second_value - second_mean) for first_value, second_value in pairs)
+    first_ss = sum((first_value - first_mean) ** 2 for first_value, _ in pairs)
+    second_ss = sum((second_value - second_mean) ** 2 for _, second_value in pairs)
     if first_ss == 0.0 or second_ss == 0.0:
         return 0.0
     return covariance / math.sqrt(first_ss * second_ss)
@@ -911,7 +913,11 @@ def scenario_ld(gcta, work):
             if expected_indices:
                 assert summary[1][1:7] == ["0.5", "2000", "2000", "rs4", "rs6", "2"]
                 expected_rsq = [value * value for value in expected_correlations]
-                for column, reference in ((7, sum(expected_rsq) / 2), (8, sum(expected_rsq) / 2), (9, max(expected_rsq))):
+                for column, reference in (
+                    (7, sum(expected_rsq) / 2),
+                    (8, sum(expected_rsq) / 2),
+                    (9, max(expected_rsq)),
+                ):
                     assert_close(float(summary[1][column]), reference, f"LD window {window} summary")
                 assert summary[1][10] == "rs4"
             else:
@@ -920,7 +926,7 @@ def scenario_ld(gcta, work):
             r_rows = read_table(path_with(output, ".r.ld"))
             assert snp_rows[0] == ([f"rs{index}" for index in expected_indices] if expected_indices else ["NA"])
             assert len(r_rows) == 1 and len(r_rows[0]) == max(1, len(expected_indices))
-            for observed, reference in zip(r_rows[0], expected_correlations or [0.0]):
+            for observed, reference in zip(r_rows[0], expected_correlations or [0.0], strict=False):
                 assert_close(float(observed), reference, f"LD window {window} correlation")
             window_outputs.append(output)
         compare_suffixes(window_outputs[0], window_outputs[1], (".rsq.ld", ".r.ld", ".snp.ld"))
@@ -947,7 +953,10 @@ def scenario_ld(gcta, work):
         assert output.with_suffix(".prune.in").read_text(encoding="utf-8") == "rs1\nrs2\n\n"
         assert "After LD-pruning, 2 SNPs remain." in output.with_suffix(".log").read_text(encoding="utf-8")
         pruning_outputs.append(output)
-    assert pruning_outputs[0].with_suffix(".prune.in").read_bytes() == pruning_outputs[1].with_suffix(".prune.in").read_bytes()
+    assert (
+        pruning_outputs[0].with_suffix(".prune.in").read_bytes()
+        == pruning_outputs[1].with_suffix(".prune.in").read_bytes()
+    )
 
     update_ref = Path(work) / "input" / "pruning_ref.txt"
     update_ref.write_text("rs0 G\nrs1 G\nrs2 G\n", encoding="utf-8")
@@ -958,8 +967,14 @@ def scenario_ld(gcta, work):
             Path(work) / "pruning_ref" / f"threads_{threads}",
             "prune",
             [
-                "--bfile", pruning_prefix, "--update-ref-allele", update_ref,
-                "--ld-pruning", 0.5, "--ld-wind", 1000,
+                "--bfile",
+                pruning_prefix,
+                "--update-ref-allele",
+                update_ref,
+                "--ld-pruning",
+                0.5,
+                "--ld-wind",
+                1000,
             ],
             threads,
             "Pruning SNPs for LD",
@@ -979,17 +994,15 @@ def scenario_ld(gcta, work):
     info = dosage_dir / "mach.info"
     dose.write_text(
         "".join(
-            f"F1:I{sample} DOSE " + " ".join(
-                "NA" if marker[sample] is None else str(marker[sample])
-                for marker in dosage_markers
-            ) + "\n"
+            f"F1:I{sample} DOSE "
+            + " ".join("NA" if marker[sample] is None else str(marker[sample]) for marker in dosage_markers)
+            + "\n"
             for sample in range(len(dosage_markers[0]))
         ),
         encoding="utf-8",
     )
     info.write_text(
-        "SNP A1 A2 0 0 0 Rsq\n"
-        + "".join(f"rs{index} A G 0 0 0 0.9\n" for index in range(len(dosage_markers))),
+        "SNP A1 A2 0 0 0 Rsq\n" + "".join(f"rs{index} A G 0 0 0 0.9\n" for index in range(len(dosage_markers))),
         encoding="utf-8",
     )
     dosage_ref = dosage_dir / "update_ref.txt"
@@ -1003,15 +1016,12 @@ def scenario_ld(gcta, work):
     def dosage_column(marker, reference):
         observed = [value for value in marker if value is not None]
         mean = sum(observed) / len(observed)
-        recoded = [
-            1e6 if value is None else (value if reference == "A" else 2.0 - value)
-            for value in marker
-        ]
+        recoded = [1e6 if value is None else (value if reference == "A" else 2.0 - value) for value in marker]
         variance = sum((value - mean) ** 2 for value in recoded) / (sample_count - 1)
         scale = math.sqrt(1.0 / variance) if variance > 1e-50 else 0.0
         return [0.0 if value >= 1e5 else (value - mean) * scale for value in recoded]
 
-    columns = [dosage_column(marker, reference) for marker, reference in zip(dosage_markers, references)]
+    columns = [dosage_column(marker, reference) for marker, reference in zip(dosage_markers, references, strict=False)]
     dosage_rsq = [
         [
             (sum(first[sample] * second[sample] for sample in range(sample_count)) / sample_count) ** 2
@@ -1024,8 +1034,7 @@ def scenario_ld(gcta, work):
     unflipped_rs0 = dosage_column(dosage_markers[0], "A")
     unflipped_rs2 = dosage_column(dosage_markers[2], "A")
     unflipped_rsq = (
-        sum(unflipped_rs0[sample] * unflipped_rs2[sample] for sample in range(sample_count))
-        / sample_count
+        sum(unflipped_rs0[sample] * unflipped_rs2[sample] for sample in range(sample_count)) / sample_count
     ) ** 2
     assert unflipped_rsq > 0.6
 
@@ -1036,8 +1045,15 @@ def scenario_ld(gcta, work):
             Path(work) / "pruning_dosage" / f"threads_{threads}",
             "prune",
             [
-                "--dosage-mach", dose, info, "--update-ref-allele", dosage_ref,
-                "--ld-pruning", 0.5, "--ld-wind", 1000,
+                "--dosage-mach",
+                dose,
+                info,
+                "--update-ref-allele",
+                dosage_ref,
+                "--ld-pruning",
+                0.5,
+                "--ld-wind",
+                1000,
             ],
             threads,
             "Pruning SNPs for LD",
@@ -1049,7 +1065,10 @@ def scenario_ld(gcta, work):
         assert "After LD-pruning, 2 SNPs remain." in log
         assert output.with_suffix(".prune.in").read_text(encoding="utf-8") == "rs0\nrs1\n\n"
         dosage_outputs.append(output)
-    assert dosage_outputs[0].with_suffix(".prune.in").read_bytes() == dosage_outputs[1].with_suffix(".prune.in").read_bytes()
+    assert (
+        dosage_outputs[0].with_suffix(".prune.in").read_bytes()
+        == dosage_outputs[1].with_suffix(".prune.in").read_bytes()
+    )
 
     control_outputs = []
     for threads in (1, 4):
@@ -1058,8 +1077,15 @@ def scenario_ld(gcta, work):
             Path(work) / "pruning_dosage" / "cutoff_0.6" / f"threads_{threads}",
             "prune",
             [
-                "--dosage-mach", dose, info, "--update-ref-allele", dosage_ref,
-                "--ld-pruning", 0.6, "--ld-wind", 1000,
+                "--dosage-mach",
+                dose,
+                info,
+                "--update-ref-allele",
+                dosage_ref,
+                "--ld-pruning",
+                0.6,
+                "--ld-wind",
+                1000,
             ],
             threads,
             "Pruning SNPs for LD",
@@ -1069,7 +1095,10 @@ def scenario_ld(gcta, work):
         assert "After LD-pruning, 3 SNPs remain." in log
         assert output.with_suffix(".prune.in").read_text(encoding="utf-8") == "rs0\nrs1\nrs2\n\n"
         control_outputs.append(output)
-    assert control_outputs[0].with_suffix(".prune.in").read_bytes() == control_outputs[1].with_suffix(".prune.in").read_bytes()
+    assert (
+        control_outputs[0].with_suffix(".prune.in").read_bytes()
+        == control_outputs[1].with_suffix(".prune.in").read_bytes()
+    )
 
 
 def scenario_ld_file(gcta, work):
@@ -1100,7 +1129,15 @@ def scenario_ld_file(gcta, work):
             )
             rows = read_table(output.with_suffix(".score.ld"))
             assert rows[0] == [
-                "SNP", "chr", "bp", "freq", "mean_rsq", "snp_num", "max_rsq", "ldscore_SNP", "ldscore_region"
+                "SNP",
+                "chr",
+                "bp",
+                "freq",
+                "mean_rsq",
+                "snp_num",
+                "max_rsq",
+                "ldscore_SNP",
+                "ldscore_region",
             ]
             assert len(rows) == len(markers) + 1
             for index, row in enumerate(rows[1:]):
@@ -1175,11 +1212,9 @@ def scenario_ld_multi(gcta, work):
                 assert_close(float(row[duplicate_base + 1]), 0.0, "multi LD duplicate-set count")
                 assert_close(float(row[duplicate_base + 2]), -1.0, "multi LD duplicate-set maximum")
             else:
-                assert_close(float(row[duplicate_base]), rsq[marker_index][1],
-                             "multi LD duplicate-set mean")
+                assert_close(float(row[duplicate_base]), rsq[marker_index][1], "multi LD duplicate-set mean")
                 assert_close(float(row[duplicate_base + 1]), 1.0, "multi LD duplicate-set count")
-                assert_close(float(row[duplicate_base + 2]), rsq[marker_index][1],
-                             "multi LD duplicate-set maximum")
+                assert_close(float(row[duplicate_base + 2]), rsq[marker_index][1], "multi LD duplicate-set maximum")
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".multi_score.ld",))
 
@@ -1201,7 +1236,15 @@ def scenario_ld_region(gcta, work):
         )
         rows = read_table(output.with_suffix(".score.ld"))
         assert rows[0] == [
-            "SNP", "chr", "bp", "freq", "mean_rsq", "snp_num", "max_rsq", "ldscore_SNP", "ldscore_region"
+            "SNP",
+            "chr",
+            "bp",
+            "freq",
+            "mean_rsq",
+            "snp_num",
+            "max_rsq",
+            "ldscore_SNP",
+            "ldscore_region",
         ]
         assert len(rows) == len(markers) + 1
         for index, row in enumerate(rows[1:]):
@@ -1257,7 +1300,7 @@ def scenario_blup(gcta, work):
         assert all(line.endswith(b"\t") for line in contents.splitlines())
         rows = read_table(result)
         assert len(rows) == len(expected)
-        for index, (row, reference) in enumerate(zip(rows, expected)):
+        for index, (row, reference) in enumerate(zip(rows, expected, strict=False)):
             assert row[:2] == [f"rs{index}", "A"]
             assert_close(float(row[2]), reference, f"BLUP SNP {index}")
 
@@ -1274,10 +1317,7 @@ def scenario_blup(gcta, work):
         observed = [value for value in marker if value is not None]
         mu = sum(observed) / len(observed)
         variance = mu * (1.0 - 0.5 * mu)
-        total = sum(
-            (value - mu) * genetic_values[sample]
-            for sample, value in enumerate(marker) if value is not None
-        )
+        total = sum((value - mu) * genetic_values[sample] for sample, value in enumerate(marker) if value is not None)
         count = len(observed)
         expected.append(total / variance / count * sample_count / len(markers))
     outputs = []
@@ -1359,30 +1399,33 @@ def make_summary_fixture(work):
         marker_mean = sum(marker) / sample_count
         phenotype_mean = sum(phenotypes) / sample_count
         variance = sum((value - marker_mean) ** 2 for value in marker)
-        beta = sum(
-            (marker[sample] - marker_mean) * (phenotypes[sample] - phenotype_mean)
-            for sample in range(sample_count)
-        ) / variance
+        beta = (
+            sum(
+                (marker[sample] - marker_mean) * (phenotypes[sample] - phenotype_mean) for sample in range(sample_count)
+            )
+            / variance
+        )
         residuals = [
             phenotypes[sample] - phenotype_mean - beta * (marker[sample] - marker_mean)
             for sample in range(sample_count)
         ]
         se = math.sqrt(sum(value * value for value in residuals) / (sample_count - 2) / variance)
         z_value = beta / se
-        statistics.append({
-            "beta": beta,
-            "se": se,
-            "p": normal_pvalue(z_value),
-            "freq": marker_mean / 2.0,
-            "chisq": z_value * z_value,
-        })
+        statistics.append(
+            {
+                "beta": beta,
+                "se": se,
+                "p": normal_pvalue(z_value),
+                "freq": marker_mean / 2.0,
+                "chisq": z_value * z_value,
+            }
+        )
     meta = Path(work) / "input.ma"
     meta.parent.mkdir(parents=True, exist_ok=True)
     meta.write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} "
-            f"{stat['p']:.17g} {sample_count}\n"
+            f"rs{index} A G {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} {stat['p']:.17g} {sample_count}\n"
             for index, stat in enumerate(statistics)
         ),
         encoding="utf-8",
@@ -1430,9 +1473,8 @@ def write_strong_summary(path, markers):
     path.write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G {stat['freq']:.17g} {stat['beta']:.17g} "
-            f"{stat['se']:.17g} 1e-6 {len(marker)}\n"
-            for index, (marker, stat) in enumerate(zip(markers, statistics))
+            f"rs{index} A G {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} 1e-6 {len(marker)}\n"
+            for index, (marker, stat) in enumerate(zip(markers, statistics, strict=False))
         ),
         encoding="utf-8",
     )
@@ -1458,18 +1500,19 @@ def make_collinear_fixture(work):
 def write_cojo_erase_summary(path, markers, betas, standard_errors):
     sample_size = 100
     statistics = []
-    for marker, beta, se in zip(markers, betas, standard_errors):
-        statistics.append({
-            "freq": sum(marker) / (2.0 * len(marker)),
-            "beta": beta,
-            "se": se,
-            "p": normal_pvalue(beta / se),
-        })
+    for marker, beta, se in zip(markers, betas, standard_errors, strict=False):
+        statistics.append(
+            {
+                "freq": sum(marker) / (2.0 * len(marker)),
+                "beta": beta,
+                "se": se,
+                "p": normal_pvalue(beta / se),
+            }
+        )
     path.write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} "
-            f"{stat['p']:.17g} {sample_size}\n"
+            f"rs{index} A G {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} {stat['p']:.17g} {sample_size}\n"
             for index, stat in enumerate(statistics)
         ),
         encoding="utf-8",
@@ -1493,7 +1536,22 @@ def scenario_cojo_select(gcta, work):
                 gcta,
                 Path(work) / name / f"threads_{threads}",
                 "cojo",
-                ["--bfile", prefix, "--cojo-file", meta, "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-actual-geno", "--cojo-gc", 1] + options,
+                [
+                    "--bfile",
+                    prefix,
+                    "--cojo-file",
+                    meta,
+                    "--cojo-collinear",
+                    0.9,
+                    "--cojo-wind",
+                    100,
+                    "--restrict-output-pC",
+                    1,
+                    "--cojo-actual-geno",
+                    "--cojo-gc",
+                    1,
+                ]
+                + options,
                 threads,
                 terminal_log,
             )
@@ -1512,8 +1570,22 @@ def scenario_cojo_select(gcta, work):
             gcta,
             Path(work) / "insert_heavy" / f"threads_{threads}",
             "cojo",
-            ["--bfile", prefix, "--cojo-file", strong, "--cojo-top-SNPs", 4, "--cojo-collinear", 0.9,
-             "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-gc", 1],
+            [
+                "--bfile",
+                prefix,
+                "--cojo-file",
+                strong,
+                "--cojo-top-SNPs",
+                4,
+                "--cojo-collinear",
+                0.9,
+                "--cojo-wind",
+                100,
+                "--restrict-output-pC",
+                1,
+                "--cojo-gc",
+                1,
+            ],
             threads,
             "threshold p-value has been set to 0.5",
         )
@@ -1533,8 +1605,22 @@ def scenario_cojo_select(gcta, work):
             gcta,
             Path(work) / "collinear_retry" / f"threads_{threads}",
             "cojo",
-            ["--bfile", collinear_prefix, "--cojo-file", collinear_summary, "--cojo-top-SNPs", 3,
-             "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-gc", 1],
+            [
+                "--bfile",
+                collinear_prefix,
+                "--cojo-file",
+                collinear_summary,
+                "--cojo-top-SNPs",
+                3,
+                "--cojo-collinear",
+                0.9,
+                "--cojo-wind",
+                100,
+                "--restrict-output-pC",
+                1,
+                "--cojo-gc",
+                1,
+            ],
             threads,
             "Performing stepwise model selection",
         )
@@ -1552,9 +1638,17 @@ def scenario_cojo_select(gcta, work):
         joint_error_work,
         "collinear_joint",
         [
-            "--bfile", collinear_prefix.resolve(), "--cojo-file", collinear_summary.resolve(),
-            "--cojo-joint", "--cojo-collinear", 0.9, "--cojo-wind", 100,
-            "--out", (joint_error_work / "collinear_joint").resolve(),
+            "--bfile",
+            collinear_prefix.resolve(),
+            "--cojo-file",
+            collinear_summary.resolve(),
+            "--cojo-joint",
+            "--cojo-collinear",
+            0.9,
+            "--cojo-wind",
+            100,
+            "--out",
+            (joint_error_work / "collinear_joint").resolve(),
         ],
     )
     console = (joint_error_work / "collinear_joint.console").read_text(encoding="utf-8")
@@ -1571,8 +1665,20 @@ def scenario_cojo_select(gcta, work):
             gcta,
             Path(work) / "collinear_default_output" / f"threads_{threads}",
             "cojo",
-            ["--bfile", collinear_prefix, "--cojo-file", collinear_summary, "--cojo-top-SNPs", 3,
-             "--cojo-collinear", 0.9, "--cojo-wind", 100, "--cojo-gc", 1],
+            [
+                "--bfile",
+                collinear_prefix,
+                "--cojo-file",
+                collinear_summary,
+                "--cojo-top-SNPs",
+                3,
+                "--cojo-collinear",
+                0.9,
+                "--cojo-wind",
+                100,
+                "--cojo-gc",
+                1,
+            ],
             threads,
             "Performing stepwise model selection",
         )
@@ -1581,7 +1687,19 @@ def scenario_cojo_select(gcta, work):
         assert "Restricting output threshold" not in log
         rows = read_table(path_with(output, ".cma.cojo"))
         assert rows[0] == [
-            "Chr", "SNP", "bp", "refA", "freq", "b", "se", "p_GC", "n", "freq_geno", "bC", "bC_se", "pC_GC"
+            "Chr",
+            "SNP",
+            "bp",
+            "refA",
+            "freq",
+            "b",
+            "se",
+            "p_GC",
+            "n",
+            "freq_geno",
+            "bC",
+            "bC_se",
+            "pC_GC",
         ]
         assert len(rows) == 2
         row = rows[1]
@@ -1618,8 +1736,23 @@ def scenario_cojo_select(gcta, work):
             gcta,
             Path(work) / "z_present_erase" / f"threads_{threads}",
             "cojo",
-            ["--bfile", erase_prefix, "--cojo-file", erase_summary, "--cojo-slct", "--cojo-p", 0.05,
-             "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-gc", 1],
+            [
+                "--bfile",
+                erase_prefix,
+                "--cojo-file",
+                erase_summary,
+                "--cojo-slct",
+                "--cojo-p",
+                0.05,
+                "--cojo-collinear",
+                0.9,
+                "--cojo-wind",
+                100,
+                "--restrict-output-pC",
+                1,
+                "--cojo-gc",
+                1,
+            ],
             threads,
             "Performing stepwise model selection",
         )
@@ -1638,9 +1771,7 @@ def scenario_cojo_select(gcta, work):
     )
     for name, selection_option, expected_ids, selected_indices, terminal_log, eliminated in strict_variants:
         outputs = []
-        expected = expected_conditional(
-            erase_markers, erase_statistics, selected_indices, summary_sample_size=100
-        )
+        expected = expected_conditional(erase_markers, erase_statistics, selected_indices, summary_sample_size=100)
         if eliminated:
             # Backward-eliminated rs0 is omitted from the conditional output.
             expected.pop(0)
@@ -1649,8 +1780,21 @@ def scenario_cojo_select(gcta, work):
                 gcta,
                 Path(work) / name / f"threads_{threads}",
                 "cojo",
-                ["--bfile", erase_prefix, "--cojo-file", erase_summary, selection_option, "--cojo-p", 0.001,
-                 "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1],
+                [
+                    "--bfile",
+                    erase_prefix,
+                    "--cojo-file",
+                    erase_summary,
+                    selection_option,
+                    "--cojo-p",
+                    0.001,
+                    "--cojo-collinear",
+                    0.9,
+                    "--cojo-wind",
+                    100,
+                    "--restrict-output-pC",
+                    1,
+                ],
                 threads,
                 terminal_log,
             )
@@ -1690,8 +1834,23 @@ def scenario_cojo_select(gcta, work):
             gcta,
             Path(work) / "erase_to_zero" / f"threads_{threads}",
             "cojo",
-            ["--bfile", zero_prefix, "--cojo-file", zero_summary, "--cojo-slct", "--cojo-p", 0.05,
-             "--cojo-collinear", 0.9, "--cojo-wind", 100, "--restrict-output-pC", 1, "--cojo-gc", 1],
+            [
+                "--bfile",
+                zero_prefix,
+                "--cojo-file",
+                zero_summary,
+                "--cojo-slct",
+                "--cojo-p",
+                0.05,
+                "--cojo-collinear",
+                0.9,
+                "--cojo-wind",
+                100,
+                "--restrict-output-pC",
+                1,
+                "--cojo-gc",
+                1,
+            ],
             threads,
             "Performing stepwise model selection",
         )
@@ -1703,7 +1862,12 @@ def scenario_cojo_select(gcta, work):
 
 
 def expected_conditional(
-    markers, statistics, given_indices, positions=None, window_size=None, summary_sample_size=None,
+    markers,
+    statistics,
+    given_indices,
+    positions=None,
+    window_size=None,
+    summary_sample_size=None,
     phenotypic_variance=None,
 ):
     given_indices = sorted(given_indices)
@@ -1718,10 +1882,10 @@ def expected_conditional(
     sample_count = len(markers[0])
     variances = []
     for stat in statistics:
-        h = 2.0 * stat["freq"] * (1.0 - stat["freq"])
+        genotype_variance = 2.0 * stat["freq"] * (1.0 - stat["freq"])
         variances.append(
-            h * summary_sample_size * stat["se"] ** 2
-            + h * stat["beta"] ** 2 * summary_sample_size / (summary_sample_size - 1.0)
+            genotype_variance * summary_sample_size * stat["se"] ** 2
+            + genotype_variance * stat["beta"] ** 2 * summary_sample_size / (summary_sample_size - 1.0)
         )
     if phenotypic_variance is None:
         phenotypic_variance = median(variances)
@@ -1743,10 +1907,11 @@ def expected_conditional(
         for index, stat in enumerate(statistics):
             if index == given_index:
                 continue
-            covariance = sum(
-                first * second for first, second in zip(centered[index], centered[given_index])
-            ) / sample_count
-            z = (
+            covariance = (
+                sum(first * second for first, second in zip(centered[index], centered[given_index], strict=False))
+                / sample_count
+            )
+            z_score = (
                 covariance
                 * min(nd[index], nd[given_index])
                 * math.sqrt(msx[index] * msx[given_index] / (msx_b[index] * msx_b[given_index]))
@@ -1754,13 +1919,13 @@ def expected_conditional(
                 else 0.0
             )
             b2 = msx[index] * nd[index]
-            beta = stat["beta"] - z * statistics[given_index]["beta"] / b2
+            beta = stat["beta"] - z_score * statistics[given_index]["beta"] / b2
             se = math.sqrt(phenotypic_variance / b2)
             expected[index] = (nd[index], beta, se, normal_pvalue(beta / se))
         return expected
     covariance = [
         [
-            sum(first * second for first, second in zip(centered[row], centered[column])) / sample_count
+            sum(first * second for first, second in zip(centered[row], centered[column], strict=False)) / sample_count
             for column in range(len(markers))
         ]
         for row in range(len(markers))
@@ -1775,10 +1940,7 @@ def expected_conditional(
             * math.sqrt(msx[first] * msx[second] / (msx_b[first] * msx_b[second]))
         )
 
-    b_n = [
-        [weighted_covariance(first, second) for second in given_indices]
-        for first in given_indices
-    ]
+    b_n = [[weighted_covariance(first, second) for second in given_indices] for first in given_indices]
     b_n_inverse = invert_matrix(b_n)
     d_n = [msx[index] * nd[index] for index in given_indices]
     for index, stat in enumerate(statistics):
@@ -1790,27 +1952,40 @@ def expected_conditional(
             for column in range(len(given_indices))
         ]
         b2 = msx[index] * nd[index]
-        beta = stat["beta"] - sum(
-            z_bi[position] * d_n[position] * statistics[given]["beta"]
-            for position, given in enumerate(given_indices)
-        ) / b2
+        beta = (
+            stat["beta"]
+            - sum(
+                z_bi[position] * d_n[position] * statistics[given]["beta"]
+                for position, given in enumerate(given_indices)
+            )
+            / b2
+        )
         se = math.sqrt(phenotypic_variance / b2)
         expected[index] = (nd[index], beta, se, normal_pvalue(beta / se))
     return expected
 
 
 def assert_conditional_output(output, statistics, expected, threshold=None, positions=None, gc=None):
-    expected_indices = [
-        index for index, values in expected.items() if threshold is None or values[3] < threshold
-    ]
+    expected_indices = [index for index, values in expected.items() if threshold is None or values[3] < threshold]
     rows = read_table(path_with(output, ".cma.cojo"))
     gc_suffix = "_GC" if gc is not None else ""
     assert rows[0] == [
-        "Chr", "SNP", "bp", "refA", "freq", "b", "se", f"p{gc_suffix}", "n", "freq_geno",
-        "bC", "bC_se", f"pC{gc_suffix}",
+        "Chr",
+        "SNP",
+        "bp",
+        "refA",
+        "freq",
+        "b",
+        "se",
+        f"p{gc_suffix}",
+        "n",
+        "freq_geno",
+        "bC",
+        "bC_se",
+        f"pC{gc_suffix}",
     ]
     assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in expected_indices]
-    for row, index in zip(rows[1:], expected_indices):
+    for row, index in zip(rows[1:], expected_indices, strict=False):
         stat = statistics[index]
         bp = 1000 + index if positions is None else positions[index]
         assert row[:4] == ["1", f"rs{index}", str(bp), stat.get("refA", "A")]
@@ -1821,7 +1996,7 @@ def assert_conditional_output(output, statistics, expected, threshold=None, posi
             assert_close(float(row[column]), reference, f"conditional marginal {index}")
         assert_close(float(row[8]), expected[index][0], f"conditional effective N {index}")
         assert_close(float(row[9]), stat["freq"], f"conditional genotype frequency {index}")
-        for column, reference in zip((10, 11, 12), expected[index][1:]):
+        for column, reference in zip((10, 11, 12), expected[index][1:], strict=False):
             if column == 12 and gc is not None:
                 reference = normal_pvalue(expected[index][1] / expected[index][2] / math.sqrt(gc))
             assert_close(float(row[column]), reference, f"conditional statistic {index}")
@@ -1831,8 +2006,16 @@ def scenario_cojo_cond(gcta, work):
     prefix, markers, meta, statistics = make_summary_fixture(work)
 
     def check_conditional(
-        given, given_indices, expected, name, extra=(), threshold=None, positions=None,
-        metafile=None, output_statistics=None, gc=None,
+        given,
+        given_indices,
+        expected,
+        name,
+        extra=(),
+        threshold=None,
+        positions=None,
+        metafile=None,
+        output_statistics=None,
+        gc=None,
     ):
         if metafile is None:
             metafile = meta
@@ -1851,7 +2034,7 @@ def scenario_cojo_cond(gcta, work):
             given_rows = read_table(path_with(output, ".given.cojo"))
             assert given_rows[0] == ["Chr", "SNP", "bp", "refA", "freq", "b", "se", "p"]
             assert [row[1] for row in given_rows[1:]] == [f"rs{index}" for index in given_indices]
-            for row, index in zip(given_rows[1:], given_indices):
+            for row, index in zip(given_rows[1:], given_indices, strict=False):
                 bp = 1000 + index if positions is None else positions[index]
                 assert row[2] == str(bp)
                 for column, key in ((4, "freq"), (5, "beta"), (6, "se"), (7, "p")):
@@ -1870,9 +2053,7 @@ def scenario_cojo_cond(gcta, work):
     given.write_text("rs1\n", encoding="utf-8")
     expected = expected_conditional(markers, statistics, [1])
     check_conditional(given, [1], expected, "all")
-    check_conditional(
-        given, [1], expected, "restricted", ["--restrict-output-pC", 0.05], 0.05
-    )
+    check_conditional(given, [1], expected, "restricted", ["--restrict-output-pC", 0.05], 0.05)
     bim = path_with(prefix, ".bim")
     original_bim = bim.read_text(encoding="utf-8")
     positions = [1000 + 2000 * index for index in range(len(markers))]
@@ -1888,8 +2069,7 @@ def scenario_cojo_cond(gcta, work):
             given = Path(work) / f"{name}.txt"
             given.write_text("".join(f"rs{index}\n" for index in given_indices), encoding="utf-8")
             expected = {
-                wind: expected_conditional(markers, statistics, given_indices, positions, wind)
-                for wind in (1, 2, 100)
+                wind: expected_conditional(markers, statistics, given_indices, positions, wind) for wind in (1, 2, 100)
             }
             for wind in (1, 2):
                 assert any(
@@ -1917,8 +2097,7 @@ def scenario_cojo_cond(gcta, work):
     weak.write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G {stat['freq']:.17g} {0.2 * stat['se']:.17g} {stat['se']:.17g} "
-            f"0.9 {len(markers[0])}\n"
+            f"rs{index} A G {stat['freq']:.17g} {0.2 * stat['se']:.17g} {stat['se']:.17g} 0.9 {len(markers[0])}\n"
             for index, stat in enumerate(statistics)
         ),
         encoding="utf-8",
@@ -1958,17 +2137,19 @@ def scenario_cojo_cond(gcta, work):
             f"rs{index} {a1} {a2} {stat['freq']:.17g} {stat['beta']:.17g} {stat['se']:.17g} "
             f"{stat['p']:.17g} {len(markers[0])}\n"
         )
-    mixed_lines.extend([
-        "skipBetaNA A G 0.4 NA 0.1 0.5 48\n",
-        "skipBetaDot A G 0.4 . 0.1 0.5 48\n",
-        "skipSeNA A G 0.4 0.1 NA 0.5 48\n",
-        "skipSeDot A G 0.4 0.1 . 0.5 48\n",
-        "skipSeZero A G 0.4 0.1 0 0.5 48\n",
-        "skipPNA A G 0.4 0.1 0.1 NA 48\n",
-        "skipPDot A G 0.4 0.1 0.1 . 48\n",
-        "skipNNA A G 0.4 0.1 0.1 0.5 NA\n",
-        "skipNDot A G 0.4 0.1 0.1 0.5 .\n",
-    ])
+    mixed_lines.extend(
+        [
+            "skipBetaNA A G 0.4 NA 0.1 0.5 48\n",
+            "skipBetaDot A G 0.4 . 0.1 0.5 48\n",
+            "skipSeNA A G 0.4 0.1 NA 0.5 48\n",
+            "skipSeDot A G 0.4 0.1 . 0.5 48\n",
+            "skipSeZero A G 0.4 0.1 0 0.5 48\n",
+            "skipPNA A G 0.4 0.1 0.1 NA 48\n",
+            "skipPDot A G 0.4 0.1 0.1 . 48\n",
+            "skipNNA A G 0.4 0.1 0.1 0.5 NA\n",
+            "skipNDot A G 0.4 0.1 0.1 0.5 .\n",
+        ]
+    )
     mixed_lines.append(
         f"summaryOnly T C {unmatched_stat['freq']} {unmatched_stat['beta']} {unmatched_stat['se']} "
         f"{unmatched_stat['p']:.17g} {unmatched_stat['N']}\n"
@@ -1977,33 +2158,34 @@ def scenario_cojo_cond(gcta, work):
 
     def summary_vp(stat):
         sample_size = stat.get("N", len(markers[0]))
-        h = 2.0 * stat["freq"] * (1.0 - stat["freq"])
-        return (
-            h * sample_size * stat["se"] ** 2
-            + h * stat["beta"] ** 2 * sample_size / (sample_size - 1.0)
-        )
+        genotype_variance = 2.0 * stat["freq"] * (1.0 - stat["freq"])
+        return genotype_variance * sample_size * stat["se"] ** 2 + genotype_variance * stat[
+            "beta"
+        ] ** 2 * sample_size / (sample_size - 1.0)
 
     mixed_valid_statistics = [*mixed_statistics, unmatched_stat]
     mixed_vp = median([summary_vp(stat) for stat in mixed_valid_statistics])
     mixed_gc = median([stat["beta"] ** 2 / stat["se"] ** 2 for stat in mixed_valid_statistics]) / 0.455
     mixed_markers = [list(marker) for marker in markers]
     mixed_markers[3] = [2 - value for value in mixed_markers[3]]
-    mixed_expected = expected_conditional(
-        mixed_markers, mixed_statistics, [1], phenotypic_variance=mixed_vp
-    )
+    mixed_expected = expected_conditional(mixed_markers, mixed_statistics, [1], phenotypic_variance=mixed_vp)
     del mixed_expected[0]
     del mixed_expected[2]
     del mixed_expected[4]
     qc_given = Path(work) / "qc_given.txt"
     qc_given.write_text("rs1\n", encoding="utf-8")
     mixed_outputs = check_conditional(
-        qc_given, [1], mixed_expected, "mixed_qc", ["--cojo-gc"],
-        metafile=mixed_meta, output_statistics=mixed_statistics, gc=mixed_gc,
+        qc_given,
+        [1],
+        mixed_expected,
+        "mixed_qc",
+        ["--cojo-gc"],
+        metafile=mixed_meta,
+        output_statistics=mixed_statistics,
+        gc=mixed_gc,
     )
     for output in mixed_outputs:
-        assert path_with(output, ".badsnps").read_text(encoding="utf-8") == (
-            "SNP\tA1\tA2\tRefA\nrs0\tA\tG\tC\n"
-        )
+        assert path_with(output, ".badsnps").read_text(encoding="utf-8") == ("SNP\tA1\tA2\tRefA\nrs0\tA\tG\tC\n")
         assert path_with(output, ".freq.badsnps").read_text(encoding="utf-8") == (
             "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq\n"
             f"rs2\tA\tG\t{bad_frequency:.6g}\tA\tG\t{original_bad_frequency:.6g}\n"
@@ -2029,14 +2211,10 @@ def scenario_cojo_cond(gcta, work):
         eof_meta = Path(work) / f"{name}.ma"
         eof_meta.write_text(text, encoding="utf-8")
         eof_vp = median([summary_vp(stat) for stat in statistics[:read_count]])
-        eof_expected = expected_conditional(
-            markers, statistics, [1], phenotypic_variance=eof_vp
-        )
+        eof_expected = expected_conditional(markers, statistics, [1], phenotypic_variance=eof_vp)
         if read_count == 11:
             del eof_expected[11]
-        eof_outputs = check_conditional(
-            qc_given, [1], eof_expected, f"eof/{name}", metafile=eof_meta
-        )
+        eof_outputs = check_conditional(qc_given, [1], eof_expected, f"eof/{name}", metafile=eof_meta)
         for output in eof_outputs:
             log = output.with_suffix(".log").read_text(encoding="utf-8")
             assert f"GWAS summary statistics of {read_count} SNPs read from [" in log
@@ -2055,8 +2233,14 @@ def scenario_cojo_cond(gcta, work):
         error_work,
         "unmatched_conditional",
         [
-            "--bfile", prefix.resolve(), "--cojo-file", meta.resolve(), "--cojo-cond", unmatched.resolve(),
-            "--out", (error_work / "unmatched").resolve(),
+            "--bfile",
+            prefix.resolve(),
+            "--cojo-file",
+            meta.resolve(),
+            "--cojo-cond",
+            unmatched.resolve(),
+            "--out",
+            (error_work / "unmatched").resolve(),
         ],
     )
     console = (error_work / "unmatched_conditional.console").read_text(encoding="utf-8")
@@ -2069,8 +2253,14 @@ def scenario_cojo_cond(gcta, work):
         error_work,
         "short_header",
         [
-            "--bfile", prefix.resolve(), "--cojo-file", bad_header.resolve(), "--cojo-cond", qc_given.resolve(),
-            "--out", (error_work / "short_header").resolve(),
+            "--bfile",
+            prefix.resolve(),
+            "--cojo-file",
+            bad_header.resolve(),
+            "--cojo-cond",
+            qc_given.resolve(),
+            "--out",
+            (error_work / "short_header").resolve(),
         ],
     )
     console = (error_work / "short_header.console").read_text(encoding="utf-8")
@@ -2084,8 +2274,14 @@ def scenario_cojo_cond(gcta, work):
         error_work,
         "invalid_sample_size",
         [
-            "--bfile", prefix.resolve(), "--cojo-file", invalid_n.resolve(), "--cojo-cond", qc_given.resolve(),
-            "--out", (error_work / "invalid_sample_size").resolve(),
+            "--bfile",
+            prefix.resolve(),
+            "--cojo-file",
+            invalid_n.resolve(),
+            "--cojo-cond",
+            qc_given.resolve(),
+            "--out",
+            (error_work / "invalid_sample_size").resolve(),
         ],
     )
     console = (error_work / "invalid_sample_size.console").read_text(encoding="utf-8")
@@ -2101,9 +2297,18 @@ def scenario_cojo_cond(gcta, work):
         error_work,
         "collinear_conditional",
         [
-            "--bfile", collinear_prefix.resolve(), "--cojo-file", collinear_summary.resolve(),
-            "--cojo-cond", collinear_given.resolve(), "--cojo-collinear", 0.9, "--cojo-wind", 100,
-            "--out", (error_work / "collinear_conditional").resolve(),
+            "--bfile",
+            collinear_prefix.resolve(),
+            "--cojo-file",
+            collinear_summary.resolve(),
+            "--cojo-cond",
+            collinear_given.resolve(),
+            "--cojo-collinear",
+            0.9,
+            "--cojo-wind",
+            100,
+            "--out",
+            (error_work / "collinear_conditional").resolve(),
         ],
     )
     console = (error_work / "collinear_conditional.console").read_text(encoding="utf-8")
@@ -2118,10 +2323,10 @@ def expected_sblup(markers, statistics, lambda_value):
     sample_count = len(markers[0])
     variances = []
     for stat in statistics:
-        h = 2.0 * stat["freq"] * (1.0 - stat["freq"])
+        genotype_variance = 2.0 * stat["freq"] * (1.0 - stat["freq"])
         variances.append(
-            h * sample_count * stat["se"] ** 2
-            + h * stat["beta"] ** 2 * sample_count / (sample_count - 1.0)
+            genotype_variance * sample_count * stat["se"] ** 2
+            + genotype_variance * stat["beta"] ** 2 * sample_count / (sample_count - 1.0)
         )
     phenotypic_variance = median(variances)
     msx = [2.0 * stat["freq"] * (1.0 - stat["freq"]) for stat in statistics]
@@ -2143,7 +2348,13 @@ def expected_sblup(markers, statistics, lambda_value):
         matrix[index][index] = sample_count + lambda_value
     for first in range(size):
         for second in range(first + 1, size):
-            correlation = sum(a * b for a, b in zip(centered[first], centered[second])) / sample_count
+            correlation = (
+                sum(
+                    row_value * vector_value
+                    for row_value, vector_value in zip(centered[first], centered[second], strict=False)
+                )
+                / sample_count
+            )
             correlation /= math.sqrt(msx_b[first] * msx_b[second])
             value = (
                 correlation
@@ -2153,7 +2364,9 @@ def expected_sblup(markers, statistics, lambda_value):
             matrix[first][second] = matrix[second][first] = value
     xty = [math.sqrt(msx[index]) * sample_count * statistics[index]["beta"] for index in range(size)]
     inverse = invert_matrix(matrix)
-    joint = [sum(a * b for a, b in zip(row, xty)) for row in inverse]
+    joint = [
+        sum(row_value * vector_value for row_value, vector_value in zip(row, xty, strict=False)) for row in inverse
+    ]
     return [joint[index] / math.sqrt(msx[index]) for index in range(size)]
 
 
@@ -2183,10 +2396,7 @@ def scenario_cojo_sblup(gcta, work):
 def write_snp_sets(work):
     sets = Path(work) / "sets.txt"
     sets.write_text(
-        "SET1 rs1 rs2 rs2 rs3 rsMissing END\n"
-        "SET2 rs4 rs5 END\n"
-        "SINGLE rs9 END\n"
-        "EMPTY rsMissing END\n",
+        "SET1 rs1 rs2 rs2 rs3 rsMissing END\nSET2 rs4 rs5 END\nSINGLE rs9 END\nEMPTY rsMissing END\n",
         encoding="utf-8",
     )
     return sets
@@ -2202,14 +2412,26 @@ def scenario_fastbat_set(gcta, work):
             gcta,
             Path(work) / f"threads_{threads}",
             "fastbat",
-            ["--bfile", prefix, "--fastBAT", meta, "--fastBAT-set-list", sets, "--fastBAT-write-snpset", "--fastBAT-ld-cutoff", 0.9, "--fastBAT-wind", 50],
+            [
+                "--bfile",
+                prefix,
+                "--fastBAT",
+                meta,
+                "--fastBAT-set-list",
+                sets,
+                "--fastBAT-write-snpset",
+                "--fastBAT-ld-cutoff",
+                0.9,
+                "--fastBAT-wind",
+                50,
+            ],
             threads,
             "Running fastBAT analysis",
         )
         rows = read_table(path_with(output, ".fastbat"))
         assert rows[0] == ["Set", "No.SNPs", "Chisq(Obs)", "Pvalue", "TopSNP.Pvalue", "TopSNP"]
         assert len(rows) == len(groups) + 1
-        for row, (name, indices) in zip(rows[1:], groups):
+        for row, (name, indices) in zip(rows[1:], groups, strict=False):
             assert row[0] == name and row[1] == str(len(indices))
             assert_close(float(row[2]), sum(statistics[index]["chisq"] for index in indices), "fastBAT chisq")
             best = min(indices, key=lambda index: statistics[index]["p"])
@@ -2240,8 +2462,15 @@ def scenario_fastbat_set(gcta, work):
             Path(work) / "pruned" / f"threads_{threads}",
             "fastbat",
             [
-                "--bfile", prefix, "--fastBAT", meta, "--fastBAT-set-list", pair_sets,
-                "--fastBAT-write-snpset", "--fastBAT-ld-cutoff", 0.1,
+                "--bfile",
+                prefix,
+                "--fastBAT",
+                meta,
+                "--fastBAT-set-list",
+                pair_sets,
+                "--fastBAT-write-snpset",
+                "--fastBAT-ld-cutoff",
+                0.1,
             ],
             threads,
             "Running fastBAT analysis",
@@ -2281,10 +2510,8 @@ def scenario_fastbat_seg(gcta, work):
         assert rows[0] == ["Chr", "Start", "End", "No.SNPs", "Chisq(Obs)", "Pvalue", "TopSNP.Pvalue", "TopSNP"]
         assert len(rows) == len(groups) + 1
         expected_snpsets = []
-        for segment, (row, indices) in enumerate(zip(rows[1:], groups)):
-            assert row[:4] == [
-                "1", str(positions[indices[0]]), str(positions[indices[-1]]), str(len(indices))
-            ]
+        for segment, (row, indices) in enumerate(zip(rows[1:], groups, strict=False)):
+            assert row[:4] == ["1", str(positions[indices[0]]), str(positions[indices[-1]]), str(len(indices))]
             assert_close(float(row[4]), sum(statistics[index]["chisq"] for index in indices), "segment chisq")
             best = min(indices, key=lambda index: statistics[index]["p"])
             assert_close(float(row[6]), statistics[best]["p"], "segment top p")
@@ -2302,10 +2529,7 @@ def scenario_fastbat_seg(gcta, work):
     positions = [1000, 1001, 1002, 20000, 20001, 40000, 100, 101, 102, 70000, 70001, 70002]
     chromosomes = [1] * 6 + [2] * 6
     prefix.with_suffix(".bim").write_text(
-        "".join(
-            f"{chromosomes[index]} rs{index} 0 {positions[index]} A G\n"
-            for index in range(len(statistics))
-        ),
+        "".join(f"{chromosomes[index]} rs{index} 0 {positions[index]} A G\n" for index in range(len(statistics))),
         encoding="utf-8",
     )
     groups = ((0, 1, 2), (3, 4), (5,), (6, 7, 8), (9, 10, 11))
@@ -2322,10 +2546,12 @@ def scenario_fastbat_seg(gcta, work):
         rows = read_table(path_with(output, ".seg.fastbat"))
         assert len(rows) == len(groups) + 1
         expected_snpsets = []
-        for segment, (row, indices) in enumerate(zip(rows[1:], groups)):
+        for segment, (row, indices) in enumerate(zip(rows[1:], groups, strict=False)):
             assert row[:4] == [
-                str(chromosomes[indices[0]]), str(positions[indices[0]]),
-                str(positions[indices[-1]]), str(len(indices)),
+                str(chromosomes[indices[0]]),
+                str(positions[indices[0]]),
+                str(positions[indices[-1]]),
+                str(len(indices)),
             ]
             assert_close(float(row[4]), sum(statistics[index]["chisq"] for index in indices), "boundary segment chisq")
             best = min(indices, key=lambda index: statistics[index]["p"])
@@ -2379,9 +2605,7 @@ def symmetric_eigen(matrix):
             vectors[index][first] = cosine * old_first - sine * old_second
             vectors[index][second] = sine * old_first + cosine * old_second
     order = sorted(range(size), key=lambda index: values[index][index])
-    return [values[index][index] for index in order], [
-        [vectors[row][index] for index in order] for row in range(size)
-    ]
+    return [values[index][index] for index in order], [[vectors[row][index] for index in order] for row in range(size)]
 
 
 def chi_square_upper(value, degrees):
@@ -2408,21 +2632,21 @@ def gamma_upper(shape, value):
                 break
         return 1.0 - total * math.exp(-value + shape * math.log(value) - math.lgamma(shape))
     tiny = 1e-300
-    b = value + 1.0 - shape
-    c = 1.0 / tiny
-    d = 1.0 / b
-    result = d
+    numerator = value + 1.0 - shape
+    denominator = 1.0 / tiny
+    ratio = 1.0 / numerator
+    result = ratio
     for index in range(1, 1000):
         factor = -index * (index - shape)
-        b += 2.0
-        d = factor * d + b
-        if abs(d) < tiny:
-            d = tiny
-        c = b + factor / c
-        if abs(c) < tiny:
-            c = tiny
-        d = 1.0 / d
-        delta = d * c
+        numerator += 2.0
+        ratio = factor * ratio + numerator
+        if abs(ratio) < tiny:
+            ratio = tiny
+        denominator = numerator + factor / denominator
+        if abs(denominator) < tiny:
+            denominator = tiny
+        ratio = 1.0 / ratio
+        delta = ratio * denominator
         result *= delta
         if abs(delta - 1.0) < 1e-12:
             break
@@ -2430,12 +2654,18 @@ def gamma_upper(shape, value):
 
 
 def normal_upper(value):
-    z = -value if value > 0.0 else value
-    t = 1.0 / (1.0 + 0.2316419 * abs(z))
-    density = math.exp(-0.5 * z * z) / 2.50662827463
-    p = density * t * (0.31938153 + t * (-0.356563782 + t *
-        (1.781477937 + t * (-1.821255978 + 1.330274429 * t))))
-    return p if value >= 0.0 else 1.0 - p
+    z_score = -value if value > 0.0 else value
+    t_value = 1.0 / (1.0 + 0.2316419 * abs(z_score))
+    density = math.exp(-0.5 * z_score * z_score) / 2.50662827463
+    tail_probability = (
+        density
+        * t_value
+        * (
+            0.31938153
+            + t_value * (-0.356563782 + t_value * (1.781477937 + t_value * (-1.821255978 + 1.330274429 * t_value)))
+        )
+    )
+    return tail_probability if value >= 0.0 else 1.0 - tail_probability
 
 
 def weighted_chi_square_upper(value, eigenvalues):
@@ -2479,9 +2709,9 @@ def weighted_chi_square_upper(value, eigenvalues):
         cumulant = -0.5 * sum(math.log(1.0 - 2.0 * zeta * weight) for weight in weights)
         second = 2.0 * sum((weight / (1.0 - 2.0 * zeta * weight)) ** 2 for weight in weights)
         sign = -1.0 if zeta < 0.0 else 1.0
-        w = sign * math.sqrt(2.0 * (zeta * observed - cumulant))
-        v = zeta * math.sqrt(second)
-        pvalue = normal_upper(w + math.log(v / w) / w)
+        chi_value = sign * math.sqrt(2.0 * (zeta * observed - cumulant))
+        scale_value = zeta * math.sqrt(second)
+        pvalue = normal_upper(chi_value + math.log(scale_value / chi_value) / chi_value)
     if pvalue <= 1.0:
         return pvalue
     total = sum(weights)
@@ -2501,10 +2731,7 @@ def remove_correlated_pairs(matrix, cutoff):
             if abs(matrix[row][column]) > cutoff:
                 first.append(row)
                 second.append(column)
-    counts = {
-        index: first.count(index) + second.count(index)
-        for index in set(first + second)
-    }
+    counts = {index: first.count(index) + second.count(index) for index in set(first + second)}
     for index in range(len(first)):
         if counts[first[index]] < counts[second[index]]:
             first[index], second[index] = second[index], first[index]
@@ -2548,19 +2775,19 @@ def expected_mbat(markers, statistics, indices, gamma):
     eigenvalues, eigenvectors = symmetric_eigen(matrix)
     size = len(indices)
     cumulative = [0.0] * size
-    reverse = size - 1
-    cumulative[reverse] = eigenvalues[reverse]
-    total = eigenvalues[reverse]
-    reverse -= 1
-    while eigenvalues[reverse] > 1e-10:
-        total += eigenvalues[reverse]
-        cumulative[reverse] = eigenvalues[reverse] + cumulative[reverse + 1]
-        reverse -= 1
-        if reverse < 0:
+    component_index = size - 1
+    cumulative[component_index] = eigenvalues[component_index]
+    total = eigenvalues[component_index]
+    component_index -= 1
+    while eigenvalues[component_index] > 1e-10:
+        total += eigenvalues[component_index]
+        cumulative[component_index] = eigenvalues[component_index] + cumulative[component_index + 1]
+        component_index -= 1
+        if component_index < 0:
             break
     cumulative = [value / total for value in cumulative]
     found = False
-    for reverse in range(reverse + 1, size):
+    for reverse in range(component_index + 1, size):
         if gamma >= cumulative[reverse]:
             reverse -= 1
             found = True
@@ -2581,9 +2808,7 @@ def expected_mbat(markers, statistics, indices, gamma):
 def assert_mbat_singleton(row, stat):
     chisq = stat["chisq"] / 0.9999997
     p_mbat = normal_pvalue(math.sqrt(chisq))
-    cct = 0.5 * (
-        math.tan((0.5 - p_mbat) * math.pi) + math.tan((0.5 - stat["p"]) * math.pi)
-    )
+    cct = 0.5 * (math.tan((0.5 - p_mbat) * math.pi) + math.tan((0.5 - stat["p"]) * math.pi))
     combined = 0.5 - math.atan(cct) / math.pi
     assert row[4] == "1"
     assert_close(float(row[5]), chisq, "mBAT singleton chisq")
@@ -2601,8 +2826,17 @@ def scenario_mbat_set(gcta, work):
     compact_outputs = {}
     for threads in (1, 4):
         common = [
-            "--bfile", prefix, "--mBAT-combo", meta, "--mBAT-set-list", sets, "--mBAT-write-snpset",
-            "--mBAT-svd-gamma", 0.9, "--mBAT-wind", 50,
+            "--bfile",
+            prefix,
+            "--mBAT-combo",
+            meta,
+            "--mBAT-set-list",
+            sets,
+            "--mBAT-write-snpset",
+            "--mBAT-svd-gamma",
+            0.9,
+            "--mBAT-wind",
+            50,
         ]
         output = run_legacy(
             gcta,
@@ -2614,20 +2848,26 @@ def scenario_mbat_set(gcta, work):
         )
         rows = read_table(path_with(output, ".set.assoc.mbat"))
         assert rows[0] == [
-            "Set", "No.SNPs", "TopSNP", "TopSNP_Pvalue", "No.Eigenvalues", "Chisq_mBAT",
-            "P_mBATcombo", "P_mBAT", "Chisq_fastBAT", "P_fastBAT",
+            "Set",
+            "No.SNPs",
+            "TopSNP",
+            "TopSNP_Pvalue",
+            "No.Eigenvalues",
+            "Chisq_mBAT",
+            "P_mBATcombo",
+            "P_mBAT",
+            "Chisq_fastBAT",
+            "P_fastBAT",
         ]
         assert len(rows) == len(groups) + 1
-        for row, (name, indices) in zip(rows[1:], groups):
+        for row, (name, indices) in zip(rows[1:], groups, strict=False):
             assert row[0] == name and row[1] == str(len(indices))
             best = min(indices, key=lambda index: statistics[index]["p"])
             assert row[2] == f"rs{best}"
             assert_close(float(row[3]), statistics[best]["p"], "mBAT top p")
             assert 1 <= int(row[4]) <= len(indices)
             assert float(row[5]) > 0.0 and 0.0 < float(row[6]) < 1.0
-            assert_close(
-                float(row[8]), sum(statistics[index]["chisq"] for index in indices), "mBAT fastBAT chisq"
-            )
+            assert_close(float(row[8]), sum(statistics[index]["chisq"] for index in indices), "mBAT fastBAT chisq")
             if len(indices) == 1:
                 assert_mbat_singleton(row, statistics[indices[0]])
             else:
@@ -2653,7 +2893,13 @@ def scenario_mbat_set(gcta, work):
         )
         compact_rows = read_table(path_with(compact, ".set.assoc.mbat"))
         assert compact_rows[0] == [
-            "Set", "No.SNPs", "TopSNP", "TopSNP_Pvalue", "No.Eigenvalues", "Chisq_mBAT", "P_mBATcombo"
+            "Set",
+            "No.SNPs",
+            "TopSNP",
+            "TopSNP_Pvalue",
+            "No.Eigenvalues",
+            "Chisq_mBAT",
+            "P_mBATcombo",
         ]
         assert compact_rows[1:] == [row[:7] for row in rows[1:]]
         compact_outputs[threads] = compact
@@ -2671,9 +2917,18 @@ def scenario_mbat_set(gcta, work):
             Path(work) / "pruned" / f"threads_{threads}",
             "mbat",
             [
-                "--bfile", prefix, "--mBAT-combo", meta, "--mBAT-set-list", pair_sets,
-                "--mBAT-write-snpset", "--mBAT-svd-gamma", 0.9, "--mBAT-print-all-p",
-                "--fastBAT-ld-cutoff", 0.1,
+                "--bfile",
+                prefix,
+                "--mBAT-combo",
+                meta,
+                "--mBAT-set-list",
+                pair_sets,
+                "--mBAT-write-snpset",
+                "--mBAT-svd-gamma",
+                0.9,
+                "--mBAT-print-all-p",
+                "--fastBAT-ld-cutoff",
+                0.1,
             ],
             threads,
             "Running mBAT-combo analysis",
@@ -2691,9 +2946,7 @@ def scenario_mbat_set(gcta, work):
         assert_close(float(rows[1][9]), fastbat_p, "pruned fastBAT weighted p")
         assert_close(float(rows[1][6]), combine_mbat_pvalues(p_mbat, fastbat_p), "pruned mBAT combined p")
         assert_close(float(rows[1][7]), p_mbat, "pruned mBAT p")
-        assert path_with(output, ".set.snpset.mbat").read_text(encoding="utf-8") == (
-            "PRUNED\nrs9\nrs10\nEND\n\n"
-        )
+        assert path_with(output, ".set.snpset.mbat").read_text(encoding="utf-8") == ("PRUNED\nrs9\nrs10\nEND\n\n")
         pruned_outputs.append(output)
     compare_suffixes(pruned_outputs[0], pruned_outputs[1], (".set.assoc.mbat", ".set.snpset.mbat"))
 
@@ -2704,8 +2957,7 @@ def write_eigen_files(work, sample_count):
     prefix.with_suffix(".eigenval").write_text("2\n1\n", encoding="utf-8")
     prefix.with_suffix(".eigenvec").write_text(
         "".join(
-            f"F1 I{index} {math.cos(index + 1):.17g} {math.sin(index + 1):.17g}\n"
-            for index in range(sample_count)
+            f"F1 I{index} {math.cos(index + 1):.17g} {math.sin(index + 1):.17g}\n" for index in range(sample_count)
         ),
         encoding="utf-8",
     )
@@ -2749,8 +3001,7 @@ PC_ADJUST_MISSING_FREQUENCY_ERROR = (
 )
 
 PC_ADJUST_FREQUENCY_ERROR = (
-    "there are too many SNPs that have large difference in allele frequency. "
-    "Please check the GWAS summary data."
+    "there are too many SNPs that have large difference in allele frequency. Please check the GWAS summary data."
 )
 
 
@@ -2773,17 +3024,23 @@ def run_pc_adjust_error(
     if covariate is not None:
         summaries.append(covariate)
     summaries.extend(additional_covariates)
-    file_list.write_text(
-        "".join(f"{summary.resolve()}\n" for summary in summaries), encoding="utf-8"
-    )
+    file_list.write_text("".join(f"{summary.resolve()}\n" for summary in summaries), encoding="utf-8")
     output = (case / "pcadj").resolve()
     expect_error(
         gcta,
         case,
         "pcadj",
         [
-            "--bfile", prefix.resolve(), "--gwas-adj-pc", file_list.resolve(),
-            "--gwas-adj-pc-wind", wind, "--pc-loading", pcs.resolve(), "--out", output,
+            "--bfile",
+            prefix.resolve(),
+            "--gwas-adj-pc",
+            file_list.resolve(),
+            "--gwas-adj-pc-wind",
+            wind,
+            "--pc-loading",
+            pcs.resolve(),
+            "--out",
+            output,
         ],
         threads=threads,
     )
@@ -2842,34 +3099,26 @@ def write_windowed_pc_prefix(source, destination):
     path_with(destination, ".map").write_text("\n".join(map_lines) + "\n", encoding="utf-8")
 
 
-def expected_pc_adjust(
-    markers, statistics, covariate_stats_list, regions=None, eigenvalues=(2.0,)
-):
+def expected_pc_adjust(markers, statistics, covariate_stats_list, regions=None, eigenvalues=(2.0,)):
     sample_count = len(markers[0])
     count = len(statistics)
     frequencies = [stat["freq"] for stat in statistics]
     target_beta = [stat["beta"] for stat in statistics]
     target_se = [stat["se"] for stat in statistics]
     heritability = [2.0 * frequency * (1.0 - frequency) for frequency in frequencies]
-    covariate_beta = [
-        [stat[0] for stat in covariate_stats] for covariate_stats in covariate_stats_list
-    ]
-    covariate_se = [
-        [stat[1] for stat in covariate_stats] for covariate_stats in covariate_stats_list
-    ]
+    covariate_beta = [[stat[0] for stat in covariate_stats] for covariate_stats in covariate_stats_list]
+    covariate_se = [[stat[1] for stat in covariate_stats] for covariate_stats in covariate_stats_list]
     assert len(covariate_stats_list) == len(eigenvalues)
 
     def trait_variance(beta, se):
         return median(
-            heritability[index] * beta[index] * beta[index]
-            + heritability[index] * sample_count * se[index] * se[index]
+            heritability[index] * beta[index] * beta[index] + heritability[index] * sample_count * se[index] * se[index]
             for index in range(count)
         )
 
     def reestimated_n(variance, beta, se):
         return [
-            (variance - heritability[index] * beta[index] * beta[index])
-            / (heritability[index] * se[index] * se[index])
+            (variance - heritability[index] * beta[index] * beta[index]) / (heritability[index] * se[index] * se[index])
             + 1.0
             for index in range(count)
         ]
@@ -2881,32 +3130,31 @@ def expected_pc_adjust(
     # and sample sizes are not covered.
     covariate_n = [
         reestimated_n(trait_variance(beta, se), beta, se)
-        for beta, se in zip(covariate_beta, covariate_se)
+        for beta, se in zip(covariate_beta, covariate_se, strict=False)
     ]
-    n_o = [median(n) for n in covariate_n]
+    n_o = [median(sample_size) for sample_size in covariate_n]
     # The marker count is the covariate intersection size; the fixture shares
     # all 12 SNP IDs across the target and every covariate.
     marker_count = count
     bxy = [
         sum(
-            heritability[index] * covariate_beta[k][index] * target_beta[index]
-            * covariate_n[k][index]
+            heritability[index] * covariate_beta[k][index] * target_beta[index] * covariate_n[k][index]
             for index in range(count)
-        ) * n_o[k] / (marker_count * eigenvalues[k])
+        )
+        * n_o[k]
+        / (marker_count * eigenvalues[k])
         for k in range(len(covariate_stats_list))
     ]
     delta = [
         sum(
-            math.sqrt(heritability[index]) * covariate_beta[k][index]
-            * covariate_n[k][index] * bxy[k] / eigenvalues[k]
+            math.sqrt(heritability[index]) * covariate_beta[k][index] * covariate_n[k][index] * bxy[k] / eigenvalues[k]
             for k in range(len(covariate_stats_list))
         )
         for index in range(count)
     ]
     delta2 = [
         sum(
-            math.sqrt(heritability[index]) * covariate_beta[k][index]
-            * covariate_n[k][index] / eigenvalues[k]
+            math.sqrt(heritability[index]) * covariate_beta[k][index] * covariate_n[k][index] / eigenvalues[k]
             for k in range(len(covariate_stats_list))
         )
         for index in range(count)
@@ -2918,8 +3166,7 @@ def expected_pc_adjust(
         for index, marker in enumerate(markers)
     ]
     standardized = [
-        [(value - means[index]) / math.sqrt(msx[index]) for value in marker]
-        for index, marker in enumerate(markers)
+        [(value - means[index]) / math.sqrt(msx[index]) for value in marker] for index, marker in enumerate(markers)
     ]
     covariance = [
         [
@@ -2936,12 +3183,10 @@ def expected_pc_adjust(
     for index in range(count):
         region = regions[index]
         scale = math.sqrt(msx[index])
-        b_c = target_beta[index] - sum(
-            covariance[index][other] * delta[other] for other in region
-        ) / scale / len(region)
-        b_zx = sum(
-            covariance[index][other] * delta2[other] for other in region
-        ) / scale / len(region)
+        b_c = target_beta[index] - sum(covariance[index][other] * delta[other] for other in region) / scale / len(
+            region
+        )
+        b_zx = sum(covariance[index][other] * delta2[other] for other in region) / scale / len(region)
         expected[index] = (target_n[index], b_c, b_zx)
     return expected
 
@@ -2953,7 +3198,7 @@ def assert_pc_adjust_output(output, statistics, retained_indices=None, expected=
     assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bzx"]
     assert len(rows) == len(retained_indices) + 1
     changed = False
-    for index, row in zip(retained_indices, rows[1:]):
+    for index, row in zip(retained_indices, rows[1:], strict=False):
         assert row[:3] == [f"rs{index}", "A", "G"]
         assert_close(float(row[3]), statistics[index]["freq"], "PC-adjust frequency")
         assert_close(float(row[4]), statistics[index]["beta"], "PC-adjust original beta")
@@ -2985,9 +3230,7 @@ def write_reversed_summary(source, destination, snp_index):
 def write_missing_frequency_summary(source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     extra = f"rsMissingFreq A G . 0.05 0.1 {normal_pvalue(0.5):.17g} 48"
-    destination.write_text(
-        source.read_text(encoding="utf-8").rstrip("\n") + f"\n{extra}\n", encoding="utf-8"
-    )
+    destination.write_text(source.read_text(encoding="utf-8").rstrip("\n") + f"\n{extra}\n", encoding="utf-8")
 
 
 def write_frequency_discrepancy_summary(source, destination, snp_index, frequency):
@@ -3024,8 +3267,8 @@ def scenario_gwas_adj_pc(gcta, work):
     covariate.write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G {statistics[index]['freq']:.17g} {beta:.17g} {se:.17g} {p:.17g} 48\n"
-            for index, (beta, se, p) in enumerate(covariate_stats)
+            f"rs{index} A G {statistics[index]['freq']:.17g} {beta:.17g} {se:.17g} {p_value:.17g} 48\n"
+            for index, (beta, se, p_value) in enumerate(covariate_stats)
         ),
         encoding="utf-8",
     )
@@ -3063,8 +3306,8 @@ def scenario_gwas_adj_pc(gcta, work):
     second_covariate.write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G {statistics[index]['freq']:.17g} {beta:.17g} {se:.17g} {p:.17g} 48\n"
-            for index, (beta, se, p) in enumerate(second_covariate_stats)
+            f"rs{index} A G {statistics[index]['freq']:.17g} {beta:.17g} {se:.17g} {p_value:.17g} 48\n"
+            for index, (beta, se, p_value) in enumerate(second_covariate_stats)
         ),
         encoding="utf-8",
     )
@@ -3094,26 +3337,25 @@ def scenario_gwas_adj_pc(gcta, work):
         for suffix in (".badsnps", ".miss_freq.badsnps", ".freq.badsnps"):
             assert not path_with(output, suffix).exists()
         two_covariate_outputs[threads] = output
-    assert path_with(two_covariate_outputs[1], ".pcadj.cma").read_bytes() == path_with(
-        two_covariate_outputs[4], ".pcadj.cma"
-    ).read_bytes()
+    assert (
+        path_with(two_covariate_outputs[1], ".pcadj.cma").read_bytes()
+        == path_with(two_covariate_outputs[4], ".pcadj.cma").read_bytes()
+    )
     two_covariate_rows = read_table(path_with(two_covariate_outputs[1], ".pcadj.cma"))[1:]
     one_covariate_rows = read_table(path_with(outputs[("text", 1)], ".pcadj.cma"))[1:]
     assert len(two_covariate_rows) == len(one_covariate_rows) == len(statistics)
-    for row, baseline in zip(two_covariate_rows, one_covariate_rows):
+    for row, baseline in zip(two_covariate_rows, one_covariate_rows, strict=False):
         assert_close(float(row[7]), float(baseline[7]), "PC-adjust two-covariate target N")
-    assert any(row[8] != baseline[8] for row, baseline in zip(two_covariate_rows, one_covariate_rows))
-    assert any(row[9] != baseline[9] for row, baseline in zip(two_covariate_rows, one_covariate_rows))
+    assert any(row[8] != baseline[8] for row, baseline in zip(two_covariate_rows, one_covariate_rows, strict=False))
+    assert any(row[9] != baseline[9] for row, baseline in zip(two_covariate_rows, one_covariate_rows, strict=False))
 
     windowed_prefix = Path(work) / "input" / "windowed"
     write_windowed_pc_prefix(prefix, windowed_prefix)
     windowed_regions = [None] * len(statistics)
-    for (window, _, _), region in zip(PC_ADJUST_WINDOWS, PC_ADJUST_WINDOW_REGIONS):
+    for (window, _, _), region in zip(PC_ADJUST_WINDOWS, PC_ADJUST_WINDOW_REGIONS, strict=False):
         for index in window:
             windowed_regions[index] = region
-    windowed_expected = expected_pc_adjust(
-        markers, statistics, [covariate_stats], windowed_regions
-    )
+    windowed_expected = expected_pc_adjust(markers, statistics, [covariate_stats], windowed_regions)
     windowed_outputs = {}
     for threads in (1, 4):
         output = run_pc_adjust(
@@ -3133,7 +3375,7 @@ def scenario_gwas_adj_pc(gcta, work):
     windowed_rows = read_table(path_with(windowed_outputs[1], ".pcadj.cma"))
     baseline_rows = read_table(path_with(outputs[("text", 1)], ".pcadj.cma"))
     assert [row[:3] for row in windowed_rows] == [row[:3] for row in baseline_rows]
-    assert any(row[8] != baseline[8] for row, baseline in zip(windowed_rows[1:], baseline_rows[1:]))
+    assert any(row[8] != baseline[8] for row, baseline in zip(windowed_rows[1:], baseline_rows[1:], strict=False))
 
     # Terminal-SNP filtering is independent of the legacy non-compacted output-indexing defect.
     bad_index = len(statistics) - 1
@@ -3195,21 +3437,18 @@ def scenario_gwas_adj_pc(gcta, work):
                 assert path_with(gzip_output, suffix).read_bytes() == path_with(output, suffix).read_bytes()
             gzip_outputs[threads] = gzip_output
         for suffix in (".pcadj.cma", ".badsnps"):
-            assert path_with(gzip_outputs[1], suffix).read_bytes() == path_with(
-                gzip_outputs[4], suffix
-            ).read_bytes()
+            assert path_with(gzip_outputs[1], suffix).read_bytes() == path_with(gzip_outputs[4], suffix).read_bytes()
 
     reversed_target = Path(work) / "reversed-target.ma"
     reversed_covariate = Path(work) / "reversed-covariate.ma"
     write_reversed_summary(meta, reversed_target, 5)
     write_reversed_summary(covariate, reversed_covariate, 6)
-    reversed_output = run_pc_adjust(
-        gcta, work, "reversed-alleles", prefix, pcs, reversed_target, reversed_covariate
-    )
+    reversed_output = run_pc_adjust(gcta, work, "reversed-alleles", prefix, pcs, reversed_target, reversed_covariate)
     assert not path_with(reversed_output, ".badsnps").exists()
-    assert path_with(reversed_output, ".pcadj.cma").read_bytes() == path_with(
-        outputs[("text", 1)], ".pcadj.cma"
-    ).read_bytes()
+    assert (
+        path_with(reversed_output, ".pcadj.cma").read_bytes()
+        == path_with(outputs[("text", 1)], ".pcadj.cma").read_bytes()
+    )
 
     # One missing-frequency SNP exceeds the legacy 5% limit with the 12-SNP fixture.
     missing_target = Path(work) / "missing-freq" / "target.ma"
@@ -3252,9 +3491,7 @@ def scenario_gwas_adj_pc(gcta, work):
     discrepancy_covariate = Path(work) / "freq-discrepancy" / "covariate.ma"
     reference_frequency = statistics[0]["freq"]
     # rs0 is A/G in the fixture, so no allele flip changes the supplied A frequency.
-    discrepant_frequency = (
-        reference_frequency - 0.25 if reference_frequency > 0.5 else reference_frequency + 0.25
-    )
+    discrepant_frequency = reference_frequency - 0.25 if reference_frequency > 0.5 else reference_frequency + 0.25
     assert abs(discrepant_frequency - reference_frequency) > 0.2
     write_frequency_discrepancy_summary(meta, discrepancy_target, 0, discrepant_frequency)
     write_frequency_discrepancy_summary(covariate, discrepancy_covariate, 0, discrepant_frequency)
@@ -3309,10 +3546,8 @@ def scenario_gwas_adj_pc(gcta, work):
     )
     warning_log = warning_output.with_suffix(".log").read_text(encoding="utf-8")
     expected_warnings = [
-        "Warning: Only the first element would be accepted. "
-        f"File [{warning_pcs.resolve()}.eigenval], line 1.",
-        "Warning: Only the first element would be accepted. "
-        f"File [{warning_pcs.resolve()}.eigenval], line 2.",
+        f"Warning: Only the first element would be accepted. File [{warning_pcs.resolve()}.eigenval], line 1.",
+        f"Warning: Only the first element would be accepted. File [{warning_pcs.resolve()}.eigenval], line 2.",
         "Warning: Only the first element would be accepted. "
         f"File [{(warning_case / 'pcadjust.txt').resolve()}], line 1.",
     ]
@@ -3373,8 +3608,7 @@ def scenario_gwas_adj_pc(gcta, work):
         gcta, work, "missing-gzip-target", prefix, pcs, missing_gzip_target, covariate_gzip
     )
     assert (
-        f"Error: cannot open the file [{missing_gzip_target.resolve()}] to read."
-        in missing_gzip_console.splitlines()
+        f"Error: cannot open the file [{missing_gzip_target.resolve()}] to read." in missing_gzip_console.splitlines()
     )
     assert_no_pc_adjust_outputs(missing_gzip_output)
 
@@ -3397,8 +3631,7 @@ def scenario_gwas_adj_pc(gcta, work):
     )
     assert (
         f"Error: Failed to read [{malformed_gzip_target.resolve()}]. "
-        f"An error occurs in line 2,{malformed_gzip_line}"
-        in malformed_gzip_console.splitlines()
+        f"An error occurs in line 2,{malformed_gzip_line}" in malformed_gzip_console.splitlines()
     )
     assert_no_pc_adjust_outputs(malformed_gzip_output)
 
@@ -3420,7 +3653,7 @@ def scenario_pc_loading(gcta, work):
         )
         rows = read_table(path_with(output, ".pcl"))
         assert rows[0] == ["SNP", "A1", "A2", "mu", "pc1_loading", "pc2_loading"]
-        for marker_index, (marker, row) in enumerate(zip(markers, rows[1:])):
+        for marker_index, (marker, row) in enumerate(zip(markers, rows[1:], strict=False)):
             observed = [value for value in marker if value is not None]
             mu = sum(observed) / len(observed)
             scale = 1.0 / math.sqrt(mu * (1.0 - 0.5 * mu))
@@ -3428,10 +3661,9 @@ def scenario_pc_loading(gcta, work):
             assert row[:3] == [f"rs{marker_index}", "A", "G"]
             assert_close(float(row[3]), mu, "PC loading mu")
             for pc in range(2):
-                expected = sum(
-                    eigenvectors[sample][pc] * standardized[sample]
-                    for sample in range(len(marker))
-                ) / (eigenvalues[pc] * len(markers))
+                expected = sum(eigenvectors[sample][pc] * standardized[sample] for sample in range(len(marker))) / (
+                    eigenvalues[pc] * len(markers)
+                )
                 assert_close(float(row[4 + pc]), expected, f"PC loading {marker_index}/{pc}")
         outputs.append(output)
     compare_suffixes(outputs[0], outputs[1], (".pcl",))
@@ -3471,7 +3703,7 @@ def scenario_project_loading(gcta, work):
             assert row[:2] == ["F1", f"I{sample}"]
             for pc in range(2):
                 expected = 0.0
-                for marker, mu, loading in zip(markers, mus, loadings):
+                for marker, mu, loading in zip(markers, mus, loadings, strict=False):
                     value = marker[sample]
                     if value is not None:
                         expected += (value - mu) / math.sqrt(mu * (1.0 - 0.5 * mu)) * loading[pc]
@@ -3518,18 +3750,14 @@ def solve_he_bivar(grm_prefixes, pheno_path):
         group = []
         for row in range(len(values)):
             for column in range(row):
-                design = [1.0] + [
-                    relatedness(grm, indices[row], indices[column]) for grm in grms
-                ]
+                design = [1.0] + [relatedness(grm, indices[row], indices[column]) for grm in grms]
                 group.append(((row, column), values[row] * values[column], design))
         observations.append(group)
     first, second = traits
     cross = []
     for row in range(len(first[0])):
         for column in range(len(second[0])):
-            design = [1.0] + [
-                relatedness(grm, first[1][row], second[1][column]) for grm in grms
-            ]
+            design = [1.0] + [relatedness(grm, first[1][row], second[1][column]) for grm in grms]
             cross.append(((row, column), first[0][row] * second[0][column], design))
     observations.append(cross)
 
@@ -3631,8 +3859,10 @@ def solve_he_bivar(grm_prefixes, pheno_path):
     for trait, group in enumerate(observations):
         lhs, rhs, total = normal_equations(group, trait)
         inverse = invert_matrix(lhs)
-        coefficients = [sum(a * b for a, b in zip(row, rhs)) for row in inverse]
-        residual = total - sum(a * b for a, b in zip(coefficients, rhs))
+        coefficients = [
+            sum(row_value * rhs_value for row_value, rhs_value in zip(row, rhs, strict=False)) for row in inverse
+        ]
+        residual = total - sum(row_value * rhs_value for row_value, rhs_value in zip(coefficients, rhs, strict=False))
         degrees = len(group) - width
         variance = residual / degrees
         beta.append(coefficients)
@@ -3643,13 +3873,21 @@ def solve_he_bivar(grm_prefixes, pheno_path):
         for omitted in range(leave_out_count):
             lhs_i, rhs_i, _ = normal_equations(group, trait, omitted)
             inverse_i = invert_matrix(lhs_i)
-            estimates.append([sum(a * b for a, b in zip(row, rhs_i)) for row in inverse_i])
+            estimates.append(
+                [
+                    sum(row_value * rhs_value for row_value, rhs_value in zip(row, rhs_i, strict=False))
+                    for row in inverse_i
+                ]
+            )
         beta_jackknife.append(estimates)
         errors = []
         for coefficient in range(width):
             mean = sum(row[coefficient] for row in estimates) / leave_out_count
-            errors.append(math.sqrt((leave_out_count - 1) / leave_out_count *
-                                    sum((row[coefficient] - mean) ** 2 for row in estimates)))
+            errors.append(
+                math.sqrt(
+                    (leave_out_count - 1) / leave_out_count * sum((row[coefficient] - mean) ** 2 for row in estimates)
+                )
+            )
         jackknife.append(errors)
 
     expected = {}
@@ -3661,8 +3899,11 @@ def solve_he_bivar(grm_prefixes, pheno_path):
         for trait in range(3):
             suffix = "" if len(grms) == 1 else str(component + 1)
             name = f"{trait_codes[trait]}(G{suffix})/Vp_tr{trait_ids[trait]}"
-            expected[name] = (beta[trait][component + 1], standard_errors[trait][component + 1],
-                              jackknife[trait][component + 1])
+            expected[name] = (
+                beta[trait][component + 1],
+                standard_errors[trait][component + 1],
+                jackknife[trait][component + 1],
+            )
 
     sums = []
     sum_errors = []
@@ -3673,15 +3914,20 @@ def solve_he_bivar(grm_prefixes, pheno_path):
             inverse = invert_matrix(normal_equations(observations[trait], trait)[0])
             degrees = len(observations[trait]) - width
             _, rhs, total = normal_equations(observations[trait], trait)
-            variance = (total - sum(a * b for a, b in zip(beta[trait], rhs))) / degrees
+            variance = (
+                total - sum(row_value * rhs_value for row_value, rhs_value in zip(beta[trait], rhs, strict=False))
+            ) / degrees
             sum_variance = sum(inverse[row][column] * variance for row in range(1, width) for column in range(1, width))
             sum_errors.append(math.sqrt(sum_variance))
             estimates = [sum(row[1:]) for row in beta_jackknife[trait]]
             mean = sum(estimates) / len(estimates)
-            sum_jackknife.append(math.sqrt((len(estimates) - 1) / len(estimates) *
-                                           sum((value - mean) ** 2 for value in estimates)))
+            sum_jackknife.append(
+                math.sqrt((len(estimates) - 1) / len(estimates) * sum((value - mean) ** 2 for value in estimates))
+            )
             expected[f"Sum of {trait_codes[trait]}(G)/Vp_tr{trait_ids[trait]}"] = (
-                sums[-1], sum_errors[-1], sum_jackknife[-1],
+                sums[-1],
+                sum_errors[-1],
+                sum_jackknife[-1],
             )
 
     def signed_sqrt(value):
@@ -3689,24 +3935,30 @@ def solve_he_bivar(grm_prefixes, pheno_path):
 
     def correlation(first, second, cross_value, first_se, second_se, cross_se):
         estimate = cross_value / signed_sqrt(first * second)
-        error = signed_sqrt(estimate * estimate * (
-            cross_se * cross_se / (cross_value * cross_value)
-            + first_se * first_se / (4 * first * first)
-            + second_se * second_se / (4 * second * second)
-        ))
+        error = signed_sqrt(
+            estimate
+            * estimate
+            * (
+                cross_se * cross_se / (cross_value * cross_value)
+                + first_se * first_se / (4 * first * first)
+                + second_se * second_se / (4 * second * second)
+            )
+        )
         return estimate, error
 
     for component in range(len(grms)):
         estimate, error = correlation(
-            beta[0][component + 1], beta[1][component + 1], beta[2][component + 1],
-            standard_errors[0][component + 1], standard_errors[1][component + 1],
+            beta[0][component + 1],
+            beta[1][component + 1],
+            beta[2][component + 1],
+            standard_errors[0][component + 1],
+            standard_errors[1][component + 1],
             standard_errors[2][component + 1],
         )
         count = min(len(beta_jackknife[0]), len(beta_jackknife[1]))
         values = [
-            beta_jackknife[2][index][component + 1] / signed_sqrt(
-                beta_jackknife[0][index][component + 1] * beta_jackknife[1][index][component + 1]
-            )
+            beta_jackknife[2][index][component + 1]
+            / signed_sqrt(beta_jackknife[0][index][component + 1] * beta_jackknife[1][index][component + 1])
             for index in range(count)
         ]
         mean = sum(values) / count
@@ -3741,14 +3993,16 @@ def assert_he_bivar_output(result, grm_prefixes, pheno_path):
             name, fields = row[0], row[1:]
         if name in expected:
             found.add(name)
-            for column, reference in zip((1, 2, 3), expected[name]):
+            for column, reference in zip((1, 2, 3), expected[name], strict=False):
                 observed = float(fields[column - 1])
                 if math.isnan(reference):
                     assert math.isnan(observed), (result, name, column, observed, reference)
                 else:
                     # The cross-trait leave-one-out systems can be ill-conditioned; the exact
                     # old/new differential remains byte-for-byte, independent of solver roundoff.
-                    cross_jackknife = column == 3 and (name.endswith("tr12") or name.startswith("rG") or name == "Total rG")
+                    cross_jackknife = column == 3 and (
+                        name.endswith("tr12") or name.startswith("rG") or name == "Total rG"
+                    )
                     assert_close(
                         observed,
                         reference,
@@ -3860,7 +4114,7 @@ def invert_matrix(matrix):
             factor = augmented[row][column]
             augmented[row] = [
                 value - factor * pivot_value
-                for value, pivot_value in zip(augmented[row], augmented[column])
+                for value, pivot_value in zip(augmented[row], augmented[column], strict=False)
             ]
     return [row[size:] for row in augmented]
 
@@ -3877,13 +4131,14 @@ def expected_mlma(markers, phenotypes, covariates, indices):
             for sample in range(len(phenotypes))
         ]
         width = len(design[0])
-        xtx = [
-            [sum(row[first] * row[second] for row in design) for second in range(width)]
-            for first in range(width)
+        xtx = [[sum(row[first] * row[second] for row in design) for second in range(width)] for first in range(width)]
+        xty = [
+            sum(row[column] * value for row, value in zip(design, phenotypes, strict=False)) for column in range(width)
         ]
-        xty = [sum(row[column] * value for row, value in zip(design, phenotypes)) for column in range(width)]
         inverse = invert_matrix(xtx)
-        coefficients = [sum(a * b for a, b in zip(row, xty)) for row in inverse]
+        coefficients = [
+            sum(row_value * vector_value for row_value, vector_value in zip(row, xty, strict=False)) for row in inverse
+        ]
         beta = coefficients[-1]
         se = math.sqrt(inverse[-1][-1])
         frequency = sum(observed) / (2.0 * len(observed))
@@ -3915,10 +4170,9 @@ def expected_subtracted_mlma(markers, phenotypes, indices, full_grm, subset_grm)
 
     inverse_variance = invert_matrix(variance)
     inverse_variance_intercept = [sum(row) for row in inverse_variance]
-    intercept = (
-        sum(value * phenotype for value, phenotype in zip(inverse_variance_intercept, phenotypes))
-        / sum(inverse_variance_intercept)
-    )
+    intercept = sum(
+        value * phenotype for value, phenotype in zip(inverse_variance_intercept, phenotypes, strict=False)
+    ) / sum(inverse_variance_intercept)
     adjusted_phenotypes = [phenotype - intercept for phenotype in phenotypes]
 
     expected = {}
@@ -3928,15 +4182,18 @@ def expected_subtracted_mlma(markers, phenotypes, indices, full_grm, subset_grm)
         mu = sum(observed) / len(observed)
         genotypes = [0.0 if value is None else value - mu for value in marker]
         inverse_variance_genotypes = [
-            sum(value * genotype for value, genotype in zip(row, genotypes))
-            for row in inverse_variance
+            sum(value * genotype for value, genotype in zip(row, genotypes, strict=False)) for row in inverse_variance
         ]
         precision = sum(
-            genotype * value for genotype, value in zip(genotypes, inverse_variance_genotypes)
+            genotype * value for genotype, value in zip(genotypes, inverse_variance_genotypes, strict=False)
         )
-        beta = sum(
-            phenotype * value for phenotype, value in zip(adjusted_phenotypes, inverse_variance_genotypes)
-        ) / precision
+        beta = (
+            sum(
+                phenotype * value
+                for phenotype, value in zip(adjusted_phenotypes, inverse_variance_genotypes, strict=False)
+            )
+            / precision
+        )
         se = math.sqrt(1.0 / precision)
         frequency = sum(observed) / (2.0 * len(observed))
         expected[index] = (frequency, beta, se, normal_pvalue(beta / se))
@@ -3947,9 +4204,9 @@ def assert_mlma_output(output, chromosomes, indices, expected):
     rows = read_table(output.with_suffix(".mlma"))
     assert rows[0] == ["Chr", "SNP", "bp", "A1", "A2", "Freq", "b", "se", "p"]
     assert [row[1] for row in rows[1:]] == [f"rs{index}" for index in indices]
-    for row, index in zip(rows[1:], indices):
+    for row, index in zip(rows[1:], indices, strict=False):
         assert row[:5] == [str(chromosomes[index]), f"rs{index}", str(1000 + index), "A", "G"]
-        for column, reference in zip((5, 6, 7, 8), expected[index]):
+        for column, reference in zip((5, 6, 7, 8), expected[index], strict=False):
             assert_close(float(row[column]), reference, f"MLMA rs{index}")
 
 
@@ -3964,15 +4221,13 @@ def check_mlma_variants(gcta, work, grm, pheno):
     phenotypes = [float(fields[2]) for fields in pheno_rows]
     qcovar = pheno.with_suffix(".qcovar")
     covariates = [
-        tuple(float(value) for value in line.split()[2:4])
-        for line in qcovar.read_text(encoding="utf-8").splitlines()
+        tuple(float(value) for value in line.split()[2:4]) for line in qcovar.read_text(encoding="utf-8").splitlines()
     ]
     covar = pheno.with_suffix(".covar")
     covar_levels = ["A" if sample % 3 else "B" for sample in range(len(pheno_rows))]
     covar.write_text(
         "".join(
-            f"{fields[0]}\t{fields[1]}\t{level}\n"
-            for fields, level in zip(pheno_rows, covar_levels)
+            f"{fields[0]}\t{fields[1]}\t{level}\n" for fields, level in zip(pheno_rows, covar_levels, strict=False)
         ),
         encoding="utf-8",
     )
@@ -3998,16 +4253,28 @@ def check_mlma_variants(gcta, work, grm, pheno):
         (
             "covariate",
             [
-                "--grm", grm, "--qcovar", qcovar, "--mlma-no-preadj-covar",
-                "--reml-fixed-var", 0, 1,
+                "--grm",
+                grm,
+                "--qcovar",
+                qcovar,
+                "--mlma-no-preadj-covar",
+                "--reml-fixed-var",
+                0,
+                1,
             ],
             expected_covariate,
         ),
         (
             "discrete_covar",
             [
-                "--grm", grm, "--covar", covar, "--mlma-no-preadj-covar",
-                "--reml-fixed-var", 0, 1,
+                "--grm",
+                grm,
+                "--covar",
+                covar,
+                "--mlma-no-preadj-covar",
+                "--reml-fixed-var",
+                0,
+                1,
             ],
             expected_discrete,
         ),
@@ -4033,14 +4300,14 @@ def check_mlma_variants(gcta, work, grm, pheno):
             outputs[(name, threads)] = output
         compare_suffixes(outputs[(name, 1)], outputs[(name, 4)], (".mlma",))
     for name in ("subtract", "discrete_covar"):
-        assert path_with(outputs[(name, 1)], ".mlma").read_bytes() == path_with(
-            outputs[(name, 4)], ".mlma"
-        ).read_bytes()
+        assert (
+            path_with(outputs[(name, 1)], ".mlma").read_bytes() == path_with(outputs[(name, 4)], ".mlma").read_bytes()
+        )
     fixed_rows = read_table(path_with(outputs[("fixed", 1)], ".mlma"))
     subtract_rows = read_table(path_with(outputs[("subtract", 1)], ".mlma"))
     assert any(
         not math.isclose(float(subtract_row[column]), float(fixed_row[column]), rel_tol=3e-5, abs_tol=2e-6)
-        for fixed_row, subtract_row in zip(fixed_rows[1:], subtract_rows[1:])
+        for fixed_row, subtract_row in zip(fixed_rows[1:], subtract_rows[1:], strict=False)
         for column in (6, 7, 8)
     )
     compare_suffixes(outputs[("fixed", 1)], outputs[("multi-grm", 1)], (".mlma",))
@@ -4073,8 +4340,13 @@ def check_mlma_variants(gcta, work, grm, pheno):
         error_work,
         "disjoint_phenotype",
         [
-            "--bfile", prefix.resolve(), "--pheno", disjoint_pheno.resolve(), "--mlma",
-            "--out", (error_work / "disjoint_phenotype").resolve(),
+            "--bfile",
+            prefix.resolve(),
+            "--pheno",
+            disjoint_pheno.resolve(),
+            "--mlma",
+            "--out",
+            (error_work / "disjoint_phenotype").resolve(),
         ],
     )
     disjoint_console = (error_work / "disjoint_phenotype.console").read_text(encoding="utf-8")
@@ -4085,8 +4357,17 @@ def check_mlma_variants(gcta, work, grm, pheno):
         error_work,
         "subtract_mgrm",
         [
-            "--bfile", prefix.resolve(), "--mgrm-bin", grm_list.resolve(), "--mlma-subtract-grm", grm.resolve(),
-            "--pheno", pheno.resolve(), "--mlma", "--out", (error_work / "subtract_mgrm").resolve(),
+            "--bfile",
+            prefix.resolve(),
+            "--mgrm-bin",
+            grm_list.resolve(),
+            "--mlma-subtract-grm",
+            grm.resolve(),
+            "--pheno",
+            pheno.resolve(),
+            "--mlma",
+            "--out",
+            (error_work / "subtract_mgrm").resolve(),
         ],
     )
     assert "the --mlma-subtract-grm option cannot be used in combination with the --mgrm option." in (
@@ -4104,8 +4385,16 @@ def scenario_reml_variants(gcta, work):
                 Path(work) / option[2:] / f"threads_{threads}",
                 "reml",
                 [
-                    "--grm", grm, "--pheno", pheno, option, "--reml-priors", 0.5,
-                    "--reml-no-lrt", "--reml-maxit", 100,
+                    "--grm",
+                    grm,
+                    "--pheno",
+                    pheno,
+                    option,
+                    "--reml-priors",
+                    0.5,
+                    "--reml-no-lrt",
+                    "--reml-maxit",
+                    100,
                 ],
                 threads,
                 "Log-likelihood ratio converged.",
@@ -4251,12 +4540,8 @@ def scenario_grm_merge(gcta, work):
         [23, 26, 28, 29],
         [24, 27, 29, 31],
     ]
-    second_matrix = [
-        [source_matrix[row][column] for column in second_order] for row in second_order
-    ]
-    second_counts = [
-        [source_counts[row][column] for column in second_order] for row in second_order
-    ]
+    second_matrix = [[source_matrix[row][column] for column in second_order] for row in second_order]
+    second_counts = [[source_counts[row][column] for column in second_order] for row in second_order]
     write_manual_grm(first_prefix, [0, 1, 2, 3], first_matrix, first_counts)
     write_manual_grm(second_prefix, second_ids, second_matrix, second_counts)
     first_gzip = Path(work) / "input" / "first_gzip"
@@ -4307,15 +4592,13 @@ def scenario_grm_merge(gcta, work):
             )
             assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == expected_ids
             if binary_output:
-                assert_floats_close(
-                    read_floats(output.with_suffix(".grm.bin")), expected, output
-                )
+                assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected, output)
                 assert read_floats(output.with_suffix(".grm.N.bin")) == expected_counts
             else:
                 rows = gzip_table(output.with_suffix(".grm.gz"))
                 assert [row[:2] for row in rows] == [["1", "1"], ["2", "1"], ["2", "2"]]
                 assert [float(row[2]) for row in rows] == expected_counts
-                for row, value in zip(rows, expected):
+                for row, value in zip(rows, expected, strict=False):
                     assert_close(float(row[3]), value, output)
             format_outputs[(threads, name)] = output
     for threads in (1, 4):
@@ -4406,16 +4689,10 @@ def scenario_grm_merge(gcta, work):
     )
 
     disjoint = errors / "disjoint"
-    write_manual_grm(
-        disjoint / "input" / "a", [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
-    )
-    write_manual_grm(
-        disjoint / "input" / "b", [2, 3], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
-    )
+    write_manual_grm(disjoint / "input" / "a", [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
+    write_manual_grm(disjoint / "input" / "b", [2, 3], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
     disjoint_list = disjoint / "grms.txt"
-    disjoint_list.write_text(
-        f"{disjoint / 'input' / 'a'}\n{disjoint / 'input' / 'b'}\n", encoding="utf-8"
-    )
+    disjoint_list.write_text(f"{disjoint / 'input' / 'a'}\n{disjoint / 'input' / 'b'}\n", encoding="utf-8")
     expect_merge_error(
         "disjoint",
         ["--mgrm-bin", disjoint_list, "--make-grm"],
@@ -4425,9 +4702,7 @@ def scenario_grm_merge(gcta, work):
 
     duplicate = errors / "duplicate"
     duplicate_source = duplicate / "input" / "a"
-    write_manual_grm(
-        duplicate_source, [0, 0], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
-    )
+    write_manual_grm(duplicate_source, [0, 0], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
     duplicate_list = duplicate / "grms.txt"
     duplicate_list.write_text(f"{duplicate_source}\n", encoding="utf-8")
     expect_merge_error(
@@ -4439,9 +4714,7 @@ def scenario_grm_merge(gcta, work):
 
     missing_id = errors / "missing-id"
     missing_id_source = missing_id / "input" / "a"
-    write_manual_grm(
-        missing_id_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
-    )
+    write_manual_grm(missing_id_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
     missing_id_source.with_suffix(".grm.id").unlink()
     missing_id_list = missing_id / "grms.txt"
     missing_id_list.write_text(f"{missing_id_source}\n", encoding="utf-8")
@@ -4454,9 +4727,7 @@ def scenario_grm_merge(gcta, work):
 
     missing_matrix = errors / "missing-matrix"
     missing_matrix_source = missing_matrix / "input" / "a"
-    write_manual_grm(
-        missing_matrix_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
-    )
+    write_manual_grm(missing_matrix_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
     missing_matrix_source.with_suffix(".grm.bin").unlink()
     missing_matrix_list = missing_matrix / "grms.txt"
     missing_matrix_list.write_text(f"{missing_matrix_source}\n", encoding="utf-8")
@@ -4473,9 +4744,7 @@ def scenario_grm_merge(gcta, work):
 
     missing_counts = errors / "missing-counts"
     missing_counts_source = missing_counts / "input" / "a"
-    write_manual_grm(
-        missing_counts_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]]
-    )
+    write_manual_grm(missing_counts_source, [0, 1], [[1.0, 0.5], [0.5, 1.0]], [[10, 11], [11, 20]])
     missing_counts_source.with_suffix(".grm.N.bin").unlink()
     missing_counts_list = missing_counts / "grms.txt"
     missing_counts_list.write_text(f"{missing_counts_source}\n", encoding="utf-8")
@@ -4537,9 +4806,7 @@ def scenario_grm_conversion(gcta, work):
     with gzip.open(f"{gzip_source}.grm.gz", "wt", encoding="utf-8") as stream:
         for row in range(sample_count):
             for column in range(row + 1):
-                stream.write(
-                    f"{row + 1}\t{column + 1}\t{counts[row][column]}\t{matrix[row][column]}\n"
-                )
+                stream.write(f"{row + 1}\t{column + 1}\t{counts[row][column]}\t{matrix[row][column]}\n")
 
     def assert_conversion_output(output, binary_output):
         output = Path(output)
@@ -4593,17 +4860,21 @@ def scenario_grm_conversion(gcta, work):
         case = work / "default" / f"threads_{threads}"
         case.mkdir(parents=True, exist_ok=True)
         environment = os.environ.copy()
-        environment.update({
-            "OMP_NUM_THREADS": str(threads),
-            "OMP_DYNAMIC": "FALSE",
-            "MKL_NUM_THREADS": str(threads),
-            "MKL_DYNAMIC": "FALSE",
-        })
+        environment.update(
+            {
+                "OMP_NUM_THREADS": str(threads),
+                "OMP_DYNAMIC": "FALSE",
+                "MKL_NUM_THREADS": str(threads),
+                "MKL_DYNAMIC": "FALSE",
+            }
+        )
         command = [
             str(Path(gcta).resolve()),
-            "--grm", str(Path(binary_source).resolve()),
+            "--grm",
+            str(Path(binary_source).resolve()),
             "--make-grm",
-            "--thread-num", str(threads),
+            "--thread-num",
+            str(threads),
         ]
         result = subprocess.run(
             command,
@@ -4630,18 +4901,13 @@ def scenario_grm_conversion(gcta, work):
         assert not (case / "output.grm.bin").exists()
         default_outputs.append(output)
     for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
-        assert Path(f"{default_outputs[0]}{suffix}").read_bytes() == Path(
-            f"{default_outputs[1]}{suffix}"
-        ).read_bytes()
+        assert Path(f"{default_outputs[0]}{suffix}").read_bytes() == Path(f"{default_outputs[1]}{suffix}").read_bytes()
 
     for threads in (1, 4):
         case = work / "in_place" / f"threads_{threads}"
         source = case / "source"
         write_binary(source, canonical_ids)
-        before = {
-            suffix: Path(f"{source}{suffix}").read_bytes()
-            for suffix in (".grm.bin", ".grm.N.bin", ".grm.id")
-        }
+        before = {suffix: Path(f"{source}{suffix}").read_bytes() for suffix in (".grm.bin", ".grm.N.bin", ".grm.id")}
         output = run_legacy(
             gcta,
             case,
@@ -4694,9 +4960,9 @@ def scenario_grm_conversion(gcta, work):
         assert output.with_suffix(".grm.id").read_text(encoding="utf-8") == "F:1\tI:1\n"
         fallback_outputs.append(output)
     for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
-        assert Path(f"{fallback_outputs[0]}{suffix}").read_bytes() == Path(
-            f"{fallback_outputs[1]}{suffix}"
-        ).read_bytes()
+        assert (
+            Path(f"{fallback_outputs[0]}{suffix}").read_bytes() == Path(f"{fallback_outputs[1]}{suffix}").read_bytes()
+        )
 
     errors = work / "errors"
 
@@ -4752,8 +5018,7 @@ def scenario_grm_conversion(gcta, work):
             ["--grm-gz", short_gzip, "--make-grm"],
             [
                 f"Reading the GRM from [{short_gzip}.grm.gz].",
-                f"there are 3 lines in the [{short_gzip}.grm.gz] file. "
-                "The expected number of lines is 6.",
+                f"there are 3 lines in the [{short_gzip}.grm.gz] file. The expected number of lines is 6.",
             ],
             ["GRM for 3 individuals"],
             threads,
@@ -4763,15 +5028,11 @@ def scenario_grm_conversion(gcta, work):
 def write_manual_gzip_grm(prefix, ids, matrix, counts):
     prefix = Path(prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
-    Path(f"{prefix}.grm.id").write_text(
-        "".join(f"F1\tI{index}\n" for index in ids), encoding="utf-8"
-    )
+    Path(f"{prefix}.grm.id").write_text("".join(f"F1\tI{index}\n" for index in ids), encoding="utf-8")
     with gzip.open(f"{prefix}.grm.gz", "wt", encoding="utf-8") as stream:
         for row in range(len(ids)):
             for column in range(row + 1):
-                stream.write(
-                    f"{row + 1}\t{column + 1}\t{counts[row][column]}\t{matrix[row][column]}\n"
-                )
+                stream.write(f"{row + 1}\t{column + 1}\t{counts[row][column]}\t{matrix[row][column]}\n")
 
 
 def scenario_grm_align(gcta, work):
@@ -4797,7 +5058,7 @@ def scenario_grm_align(gcta, work):
         assert all(math.isfinite(value) for value in read_floats(path_with(full, ".aligned.grm.bin")))
         assert all(math.isfinite(value) for value in read_floats(path_with(subset, ".aligned.grm.bin")))
         outputs.append((full, subset))
-    for first, second in zip(outputs[0], outputs[1]):
+    for first, second in zip(outputs[0], outputs[1], strict=False):
         for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
             assert path_with(first, suffix).read_bytes() == path_with(second, suffix).read_bytes()
 
@@ -4836,15 +5097,11 @@ def scenario_grm_align(gcta, work):
                 threads,
                 "2 GRMs have been aligned",
             )
-            for source, name in zip(sources, ("a", "b")):
+            for source, name in zip(sources, ("a", "b"), strict=False):
                 values, counts = expected[name]
-                assert_floats_close(
-                    read_floats(path_with(source, ".aligned.grm.bin")), values, source
-                )
+                assert_floats_close(read_floats(path_with(source, ".aligned.grm.bin")), values, source)
                 assert read_floats(path_with(source, ".aligned.grm.N.bin")) == counts
-                assert path_with(source, ".aligned.grm.id").read_text(
-                    encoding="utf-8"
-                ) == "F1\tI0\nF1\tI2\n"
+                assert path_with(source, ".aligned.grm.id").read_text(encoding="utf-8") == "F1\tI0\nF1\tI2\n"
         for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
             for name, binary_source, gzip_source in (
                 ("a", binary_a, gzip_a),
@@ -5013,14 +5270,8 @@ def scenario_make_bk(gcta, work):
         )
         lower = [values[row][column] for row in range(len(values)) for column in range(row + 1)]
         path_with(prefix, ".grm.bin").write_bytes(struct.pack(f"<{len(lower)}f", *lower))
-        lower_counts = [
-            sample_counts[row][column]
-            for row in range(len(sample_counts))
-            for column in range(row + 1)
-        ]
-        path_with(prefix, ".grm.N.bin").write_bytes(
-            struct.pack(f"<{len(lower_counts)}f", *lower_counts)
-        )
+        lower_counts = [sample_counts[row][column] for row in range(len(sample_counts)) for column in range(row + 1)]
+        path_with(prefix, ".grm.N.bin").write_bytes(struct.pack(f"<{len(lower_counts)}f", *lower_counts))
 
     threshold_source = work / "threshold" / "input" / "source"
     write_binary(threshold_source, threshold_ids, threshold_matrix, threshold_counts)
@@ -5047,16 +5298,13 @@ def scenario_make_bk(gcta, work):
             f"The off-diagonals that are < {threshold} are set to zero.",
         )
         assert path_with(output, ".grm.bin").read_bytes() == expected_bin
-        assert path_with(output, ".grm.N.bin").read_bytes() == path_with(
-            threshold_source, ".grm.N.bin"
-        ).read_bytes()
-        assert path_with(output, ".grm.id").read_bytes() == path_with(
-            threshold_source, ".grm.id"
-        ).read_bytes()
+        assert path_with(output, ".grm.N.bin").read_bytes() == path_with(threshold_source, ".grm.N.bin").read_bytes()
+        assert path_with(output, ".grm.id").read_bytes() == path_with(threshold_source, ".grm.id").read_bytes()
         threshold_outputs.append(output)
-    assert path_with(threshold_outputs[0], ".grm.bin").read_bytes() == path_with(
-        threshold_outputs[1], ".grm.bin"
-    ).read_bytes()
+    assert (
+        path_with(threshold_outputs[0], ".grm.bin").read_bytes()
+        == path_with(threshold_outputs[1], ".grm.bin").read_bytes()
+    )
 
     def expected_subset(indices):
         source_bin = read_floats(path_with(threshold_source, ".grm.bin"))
@@ -5067,9 +5315,7 @@ def scenario_make_bk(gcta, work):
             for subset_column, source_column in enumerate(indices[: subset_row + 1]):
                 index = source_row * (source_row + 1) // 2 + source_column
                 value = source_bin[index]
-                subset_bin.append(
-                    0.0 if subset_column < subset_row and value < threshold else value
-                )
+                subset_bin.append(0.0 if subset_column < subset_row and value < threshold else value)
                 subset_counts.append(source_counts[index])
         return (
             struct.pack(f"<{len(subset_bin)}f", *subset_bin),
@@ -5102,9 +5348,10 @@ def scenario_make_bk(gcta, work):
             log = path_with(output, ".log").read_text(encoding="utf-8")
             assert terminal in log
             fallback_outputs.append(output)
-        assert path_with(fallback_outputs[0], ".grm.bin").read_bytes() == path_with(
-            fallback_outputs[1], ".grm.bin"
-        ).read_bytes()
+        assert (
+            path_with(fallback_outputs[0], ".grm.bin").read_bytes()
+            == path_with(fallback_outputs[1], ".grm.bin").read_bytes()
+        )
 
     for threads in (1, 4):
         output = run_legacy(
@@ -5116,9 +5363,7 @@ def scenario_make_bk(gcta, work):
             "GRM of 4 individuals has been saved",
         )
         for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
-            assert path_with(output, suffix).read_bytes() == path_with(
-                threshold_source, suffix
-            ).read_bytes()
+            assert path_with(output, suffix).read_bytes() == path_with(threshold_source, suffix).read_bytes()
         log = path_with(output, ".log").read_text(encoding="utf-8")
         assert "The off-diagonals that are <" not in log
 
@@ -5140,12 +5385,13 @@ def scenario_make_bk(gcta, work):
         for source in alignment_sources:
             for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
                 assert path_with(source, suffix).is_file()
-            assert path_with(source, ".aligned.grm.N.bin").read_bytes() == path_with(
-                threshold_source, ".grm.N.bin"
-            ).read_bytes()
-            assert path_with(source, ".aligned.grm.id").read_bytes() == path_with(
-                threshold_source, ".grm.id"
-            ).read_bytes()
+            assert (
+                path_with(source, ".aligned.grm.N.bin").read_bytes()
+                == path_with(threshold_source, ".grm.N.bin").read_bytes()
+            )
+            assert (
+                path_with(source, ".aligned.grm.id").read_bytes() == path_with(threshold_source, ".grm.id").read_bytes()
+            )
         assert not path_with(output, ".grm.bin").exists()
         log = path_with(output, ".log").read_text(encoding="utf-8")
         assert "The off-diagonals that are <" not in log
@@ -5189,8 +5435,7 @@ def scenario_make_bk(gcta, work):
         for row in range(len(threshold_ids)):
             for column in range(row + 1):
                 stream.write(
-                    f"{row + 1}\t{column + 1}\t{threshold_counts[row][column]}\t"
-                    f"{threshold_matrix[row][column]}\n"
+                    f"{row + 1}\t{column + 1}\t{threshold_counts[row][column]}\t{threshold_matrix[row][column]}\n"
                 )
     expect_error(
         gcta,
@@ -5258,13 +5503,9 @@ def scenario_grm_pca(gcta, work):
         Path(f"{prefix}.grm.bin").write_bytes(struct.pack(f"<{len(lower)}f", *lower))
         if sample_counts is not None:
             lower_counts = [
-                sample_counts[row][column]
-                for row in range(len(sample_counts))
-                for column in range(row + 1)
+                sample_counts[row][column] for row in range(len(sample_counts)) for column in range(row + 1)
             ]
-            Path(f"{prefix}.grm.N.bin").write_bytes(
-                struct.pack(f"<{len(lower_counts)}f", *lower_counts)
-            )
+            Path(f"{prefix}.grm.N.bin").write_bytes(struct.pack(f"<{len(lower_counts)}f", *lower_counts))
 
     def write_gzip(prefix, sample_ids, values, sample_counts):
         prefix = Path(prefix)
@@ -5276,13 +5517,9 @@ def scenario_grm_pca(gcta, work):
         with gzip.open(f"{prefix}.grm.gz", "wt", encoding="utf-8") as stream:
             for row in range(len(values)):
                 for column in range(row + 1):
-                    stream.write(
-                        f"{row + 1}\t{column + 1}\t{sample_counts[row][column]}\t"
-                        f"{values[row][column]}\n"
-                    )
+                    stream.write(f"{row + 1}\t{column + 1}\t{sample_counts[row][column]}\t{values[row][column]}\n")
 
-    def assert_analytic(output, requested, sample_ids=ids, values=matrix,
-                        components=None):
+    def assert_analytic(output, requested, sample_ids=ids, values=matrix, components=None):
         output = Path(output)
         assert output.with_suffix(".eigenval").read_bytes() == expected_eigenvalues
         rows = read_table(output.with_suffix(".eigenvec"))
@@ -5292,9 +5529,7 @@ def scenario_grm_pca(gcta, work):
         assert all(len(row) == 2 + selected for row in rows)
         if components is None:
             components = expected_components
-        vectors = [
-            [float(row[2 + column]) for row in rows] for column in range(selected)
-        ]
+        vectors = [[float(row[2 + column]) for row in rows] for column in range(selected)]
         for column, vector in enumerate(vectors):
             assert_close(
                 sum(value * value for value in vector),
@@ -5304,19 +5539,16 @@ def scenario_grm_pca(gcta, work):
             )
             for previous in range(column):
                 assert_close(
-                    sum(left * right for left, right in zip(vector, vectors[previous])),
+                    sum(left * right for left, right in zip(vector, vectors[previous], strict=False)),
                     0.0,
                     f"{output} eigenvector {column} orthogonality",
                     abs_tol=1e-6,
                 )
             for index, row in enumerate(values):
                 residual = (
-                    sum(row[k] * vector[k] for k in range(sample_count))
-                    - expected_values[column] * vector[index]
+                    sum(row[k] * vector[k] for k in range(sample_count)) - expected_values[column] * vector[index]
                 )
-                assert abs(residual) <= 5e-6, (
-                    f"{output} eigenpair {column} residual {residual}"
-                )
+                assert abs(residual) <= 5e-6, f"{output} eigenpair {column} residual {residual}"
             for row in rows:
                 identity = tuple(row[:2])
                 assert_close(
@@ -5332,8 +5564,7 @@ def scenario_grm_pca(gcta, work):
             shutil.rmtree(directory)
         return run_legacy(gcta, directory, name, arguments, threads, terminal)
 
-    def run_pca(case, arguments, threads, requested=3, sample_ids=ids,
-                values=matrix, components=None):
+    def run_pca(case, arguments, threads, requested=3, sample_ids=ids, values=matrix, components=None):
         output = run_fresh(
             case,
             "pca",
@@ -5360,9 +5591,7 @@ def scenario_grm_pca(gcta, work):
         log = output.with_suffix(".log").read_text(encoding="utf-8")
         assert f"Reading the GRM from [{gzip_source}.grm.gz]." in log
 
-        output = run_pca(
-            "analytic/binary-no-counts", ["--grm", no_counts_source, "--pca", 3], threads
-        )
+        output = run_pca("analytic/binary-no-counts", ["--grm", no_counts_source, "--pca", 3], threads)
         log = output.with_suffix(".log").read_text(encoding="utf-8")
         assert "Reading the number of SNPs for the GRM" not in log
 
@@ -5385,9 +5614,7 @@ def scenario_grm_pca(gcta, work):
             threads,
         )
         assert not path_with(align_output, ".aligned.grm.bin").exists()
-        assert not list((work / "precedence" / "align" / f"threads_{threads}").rglob(
-            "*.aligned.grm.*"
-        ))
+        assert not list((work / "precedence" / "align" / f"threads_{threads}").rglob("*.aligned.grm.*"))
         bk_output = run_pca(
             "precedence/make-bk",
             ["--grm", binary_source, "--pca", 3, "--make-bK", 0.05],
@@ -5442,9 +5669,7 @@ def scenario_grm_pca(gcta, work):
 
     permuted_ids = [ids[2], ids[0], ids[1]]
     permutation = [2, 0, 1]
-    permuted_matrix = [
-        [matrix[row][column] for column in permutation] for row in permutation
-    ]
+    permuted_matrix = [[matrix[row][column] for column in permutation] for row in permutation]
     permuted_source = work / "input" / "permuted"
     write_binary(permuted_source, permuted_ids, permuted_matrix, counts)
 
@@ -5554,8 +5779,7 @@ def scenario_grm_pca(gcta, work):
             f"Reading IDs of the GRM from [{short_gzip}.grm.id].",
             f"3 IDs are read from [{short_gzip}.grm.id].",
             f"Reading the GRM from [{short_gzip}.grm.gz].",
-            f"there are 3 lines in the [{short_gzip}.grm.gz] file. "
-            "The expected number of lines is 6.",
+            f"there are 3 lines in the [{short_gzip}.grm.gz] file. The expected number of lines is 6.",
         ],
         forbidden=["Performing principal component analysis"],
     )
@@ -5567,17 +5791,13 @@ def scenario_grm_pca(gcta, work):
         encoding="utf-8",
     )
     with gzip.open(f"{missing_count}.grm.gz", "wt", encoding="utf-8") as stream:
-        stream.write(
-            "1\t1\t10\t2.0\n2\t1\t2.0\n2\t2\t20\t2.0\n"
-            "3\t1\t30\t0.0\n3\t2\t31\t0.0\n3\t3\t32\t1.0\n"
-        )
+        stream.write("1\t1\t10\t2.0\n2\t1\t2.0\n2\t2\t20\t2.0\n3\t1\t30\t0.0\n3\t2\t31\t0.0\n3\t3\t32\t1.0\n")
     expect_pca_error(
         "missing-count-column",
         ["--grm-gz", missing_count, "--pca", 3],
         [
             f"Reading the GRM from [{missing_count}.grm.gz].",
-            f"failed to read [{missing_count}.grm.gz]. The format of the GRM file "
-            "has been changed?",
+            f"failed to read [{missing_count}.grm.gz]. The format of the GRM file has been changed?",
             "Error occurs in line:",
             "2\t1\t2.0",
         ],
@@ -5601,7 +5821,6 @@ def scenario_grm_pca(gcta, work):
     console = (open_values / "pca.console").read_text(encoding="utf-8")
     assert "cannot open the file [out.eigenval] to read." in console
     assert not (open_values / "out.eigenvec").exists()
-
 
 
 def main():

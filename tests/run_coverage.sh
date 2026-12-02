@@ -9,6 +9,7 @@ TEST_JOBS="${TEST_JOBS:-${JOBS:-1}}"
 GCOVR="${GCOVR:-gcovr}"
 GCOV="${GCOV:-gcov}"
 MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-90}"
+
 CMAKE_ARGS=()
 if [[ -n "${MKL_DIR:-}" ]]; then
     CMAKE_ARGS+=("-DMKL_DIR=${MKL_DIR}")
@@ -17,6 +18,7 @@ if [[ -n "${GCTA_LEGACY_REFERENCE:-}" ]]; then
     CMAKE_ARGS+=("-DGCTA_LEGACY_REFERENCE=${GCTA_LEGACY_REFERENCE}")
 fi
 
+# Coverage is only meaningful when the report tool is actually installed.
 if ! command -v "${GCOVR}" >/dev/null 2>&1; then
     echo "gcovr is required; set GCOVR to its executable path" >&2
     exit 1
@@ -29,6 +31,7 @@ cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
     "${CMAKE_ARGS[@]}"
 cmake --build "${BUILD}" -j "${BUILD_JOBS}"
 
+# Drop counters from any previous run so the report reflects this test run only.
 find "${BUILD}" -name '*.gcda' -delete
 ctest --test-dir "${BUILD}" --output-on-failure -j "${TEST_JOBS}"
 

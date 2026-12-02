@@ -22,8 +22,7 @@ def make_fixture(work_dir, chromosome):
     lines = prefix.with_suffix(".fam").read_text(encoding="utf-8").splitlines()
     prefix.with_suffix(".fam").write_text(
         "".join(
-            f"{line.split()[0]}\t{line.split()[1]}\t0\t0\t{sex}\t-9\n"
-            for line, sex in zip(lines, SEXES)
+            f"{line.split()[0]}\t{line.split()[1]}\t0\t0\t{sex}\t-9\n" for line, sex in zip(lines, SEXES, strict=False)
         ),
         encoding="utf-8",
     )
@@ -36,7 +35,7 @@ def marker_statistics(marker, x_mode):
     dosage = 0.0
     male_hom_alt_n = 0
     male_het_n = 0
-    for value, sex in zip(marker, SEXES):
+    for value, sex in zip(marker, SEXES, strict=False):
         if value is None:
             continue
         valid_n += 1
@@ -68,7 +67,7 @@ def expected_grm(x_mode, dominance):
             valid_counts.append(False)
             continue
         values = []
-        for index, (value, sex) in enumerate(zip(marker, SEXES)):
+        for _index, (value, sex) in enumerate(zip(marker, SEXES, strict=False)):
             if dominance:
                 center = 0.5 * mean * mean
                 scale = 1.0 / sd
@@ -93,7 +92,7 @@ def expected_grm(x_mode, dominance):
         for column in range(row + 1):
             total = 0.0
             count = 0
-            for index, marker in enumerate(MARKERS):
+            for index, _marker in enumerate(MARKERS):
                 if not valid_counts[index]:
                     continue
                 if MARKERS[index][row] is None or MARKERS[index][column] is None:
@@ -125,18 +124,16 @@ def check_x_recode(gcta, work, threads):
             if variance < 1e-50:
                 continue
             valid_alleles = sum(
-                1 if sex == 1 else 2
-                for value, sex in zip(marker, SEXES)
-                if value is not None
+                1 if sex == 1 else 2 for value, sex in zip(marker, SEXES, strict=False) if value is not None
             )
             expected_rows.append((index, marker, af, valid_alleles))
         assert len(rows) == len(expected_rows) + 1
-        for fields, (index, marker, af, valid_alleles) in zip(rows[1:], expected_rows):
+        for fields, (index, marker, af, valid_alleles) in zip(rows[1:], expected_rows, strict=False):
             assert len(fields) == 7 + len(SEXES)
             assert fields[:5] == ["23", f"rs{index}", str(1000 + index), "A", "G"]
             assert math.isclose(float(fields[5]), af, rel_tol=2e-6, abs_tol=2e-6)
             assert fields[6] == str(valid_alleles)
-            for observed, (value, sex) in zip(fields[7:], zip(marker, SEXES)):
+            for observed, (value, sex) in zip(fields[7:], zip(marker, SEXES, strict=False), strict=False):
                 if value is None:
                     assert observed == "NA"
                     continue
@@ -165,7 +162,9 @@ def main():
         output = run_gcta(args.gcta, work, "grm", ["--bfile", prefix, option], threads=threads)
         suffix = ".d.grm.bin" if args.scenario == "dominance" else ".grm.bin"
         assert_floats_close(read_floats(output.with_suffix(suffix)), expected, output)
-        assert_floats_close(read_floats(output.with_suffix(suffix.replace(".grm.bin", ".grm.N.bin"))), expected_counts, output)
+        assert_floats_close(
+            read_floats(output.with_suffix(suffix.replace(".grm.bin", ".grm.N.bin"))), expected_counts, output
+        )
         outputs.append(output)
         if args.scenario == "dominance":
             references = work / "input" / "reverse_ref.txt"

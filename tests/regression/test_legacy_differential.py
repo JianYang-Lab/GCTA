@@ -9,11 +9,11 @@ import gzip
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 
 class HarnessError(Exception):
@@ -33,11 +33,7 @@ def script_literals(path):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     except (OSError, SyntaxError) as error:
         raise HarnessError(f"Cannot parse scenario script {path}: {error}") from error
-    return {
-        node.value
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Constant) and isinstance(node.value, str)
-    }
+    return {node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and isinstance(node.value, str)}
 
 
 def validate_configuration(config, repository):
@@ -53,9 +49,7 @@ def validate_configuration(config, repository):
         raise HarnessError(f"Invalid or duplicate m1.legacy_main_flags in {ledger_path}")
     expected_count = config.get("expected_main_flag_count")
     if len(main_flags) != expected_count:
-        raise HarnessError(
-            f"Ledger has {len(main_flags)} legacy main flags; configuration requires {expected_count}"
-        )
+        raise HarnessError(f"Ledger has {len(main_flags)} legacy main flags; configuration requires {expected_count}")
 
     exclusion_rules = config.get("exclusion_rules", {})
     for name, rule in exclusion_rules.items():
@@ -88,8 +82,7 @@ def validate_configuration(config, repository):
         missing_literals = [flag for flag in flags if flag not in literals]
         if missing_literals:
             raise HarnessError(
-                f"Scenario {name} does not contain exact CLI literals in {script.name}: "
-                + ", ".join(missing_literals)
+                f"Scenario {name} does not contain exact CLI literals in {script.name}: " + ", ".join(missing_literals)
             )
         if not entry.get("scenario"):
             raise HarnessError(f"Scenario {name} has no underlying scenario argument")
@@ -126,10 +119,7 @@ def validate_configuration(config, repository):
     missing = set(main_flags) - covered
     extra = covered - set(main_flags)
     if missing or extra:
-        raise HarnessError(
-            "Legacy flag coverage is incomplete: "
-            f"missing={sorted(missing)}, unknown={sorted(extra)}"
-        )
+        raise HarnessError(f"Legacy flag coverage is incomplete: missing={sorted(missing)}, unknown={sorted(extra)}")
     return scenarios, exclusion_rules, main_flags
 
 
@@ -201,9 +191,7 @@ def audit_thread_coverage(relative_paths, entry):
         key_parts[index] = "{threads}"
         groups.setdefault("/".join(key_parts), set()).add(threads)
 
-    incomplete = {
-        key: sorted(values) for key, values in groups.items() if values != {1, 4}
-    }
+    incomplete = {key: sorted(values) for key, values in groups.items() if values != {1, 4}}
     mode = entry.get("thread_mode", "paired")
     if incomplete:
         raise HarnessError(f"Outputs without a corresponding 1/4-thread counterpart: {incomplete}")
@@ -225,7 +213,7 @@ def sha256(data):
 
 
 def first_difference(old, new):
-    for index, (left, right) in enumerate(zip(old, new)):
+    for index, (left, right) in enumerate(zip(old, new, strict=False)):
         if left != right:
             return index
     if len(old) != len(new):
@@ -243,7 +231,7 @@ def gzip_header_length(data):
     if flags & 0x04:
         if position + 2 > len(data):
             raise ValueError("truncated gzip extra field")
-        length = int.from_bytes(data[position:position + 2], "little")
+        length = int.from_bytes(data[position : position + 2], "little")
         position += 2 + length
     for flag in (0x08, 0x10):
         if flags & flag:
@@ -289,14 +277,14 @@ def compare_eigenvectors(relative, old_path, new_path):
     if len(old_lines) != len(new_lines):
         return {**base, "status": "mismatch", "kind": "eigenvector-row-count"}
     flipped = set()
-    for line_number, (old_line, new_line) in enumerate(zip(old_lines, new_lines), start=1):
+    for line_number, (old_line, new_line) in enumerate(zip(old_lines, new_lines, strict=False), start=1):
         old_fields = old_line.split()
         new_fields = new_line.split()
         if len(old_fields) != len(new_fields) or len(old_fields) < 2:
             return {**base, "status": "mismatch", "kind": "eigenvector-column-count", "line": line_number}
         if old_fields[:2] != new_fields[:2]:
             return {**base, "status": "mismatch", "kind": "eigenvector-id", "line": line_number}
-        for column, (old_value, new_value) in enumerate(zip(old_fields[2:], new_fields[2:]), start=1):
+        for column, (old_value, new_value) in enumerate(zip(old_fields[2:], new_fields[2:], strict=False), start=1):
             old_absolute = old_value[1:] if old_value.startswith("-") else old_value
             new_absolute = new_value[1:] if new_value.startswith("-") else new_value
             if old_absolute != new_absolute:
@@ -405,15 +393,17 @@ def run_script(script, scenario, binary, data, work, timeout, preload=None):
         scenario,
     ]
     environment = os.environ.copy()
-    environment.update({
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "PYTHONHASHSEED": "0",
-        "OMP_DYNAMIC": "FALSE",
-        "MKL_DYNAMIC": "FALSE",
-        "LC_ALL": "C",
-        "LANG": "C",
-        "TZ": "UTC",
-    })
+    environment.update(
+        {
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONHASHSEED": "0",
+            "OMP_DYNAMIC": "FALSE",
+            "MKL_DYNAMIC": "FALSE",
+            "LC_ALL": "C",
+            "LANG": "C",
+            "TZ": "UTC",
+        }
+    )
     if preload:
         environment["LD_PRELOAD"] = str(preload) + (
             ":" + environment["LD_PRELOAD"] if environment.get("LD_PRELOAD") else ""
@@ -482,10 +472,12 @@ def compare_scenario(entry, old, new, data, work, timeout, exclusion_rules, prel
         record["preload"] = binary_record(scenario_preload)
         record["preload_evidence"] = entry["requires_preload"]
     if old_run["returncode"] or new_run["returncode"]:
-        record.update({
-            "status": "failed",
-            "error": "Underlying scenario failed; inspect old/new harness.console files",
-        })
+        record.update(
+            {
+                "status": "failed",
+                "error": "Underlying scenario failed; inspect old/new harness.console files",
+            }
+        )
         return record
 
     try:
@@ -507,20 +499,18 @@ def compare_scenario(entry, old, new, data, work, timeout, exclusion_rules, prel
             for relative in sorted(old_names)
         ]
         mismatches = [item for item in artifacts if item["status"] == "mismatch"]
-        normalizations = [
-            item for item in artifacts if item["status"] == "exact-after-header-normalization"
-        ]
-        sign_normalizations = [
-            item for item in artifacts if item["status"] == "exact-after-sign-normalization"
-        ]
-        record.update({
-            "status": "failed" if mismatches else "passed",
-            "thread_coverage": thread_coverage,
-            "artifacts": artifacts,
-            "artifact_count": len(artifacts),
-            "gzip_header_normalizations": normalizations,
-            "sign_normalizations": sign_normalizations,
-        })
+        normalizations = [item for item in artifacts if item["status"] == "exact-after-header-normalization"]
+        sign_normalizations = [item for item in artifacts if item["status"] == "exact-after-sign-normalization"]
+        record.update(
+            {
+                "status": "failed" if mismatches else "passed",
+                "thread_coverage": thread_coverage,
+                "artifacts": artifacts,
+                "artifact_count": len(artifacts),
+                "gzip_header_normalizations": normalizations,
+                "sign_normalizations": sign_normalizations,
+            }
+        )
         if mismatches:
             record["error"] = f"{len(mismatches)} primary artifact(s) differ"
     except (HarnessError, OSError) as error:
@@ -627,17 +617,17 @@ def main():
             blocked = entry.get("blocked")
             if blocked:
                 print(f"BLOCKED {entry['name']}: {blocked['reason']}", flush=True)
-                report["scenarios"].append({
-                    "name": entry["name"],
-                    "legacy_flags": entry["legacy_flags"],
-                    "status": "blocked",
-                    "blocked": blocked,
-                })
+                report["scenarios"].append(
+                    {
+                        "name": entry["name"],
+                        "legacy_flags": entry["legacy_flags"],
+                        "status": "blocked",
+                        "blocked": blocked,
+                    }
+                )
                 continue
             print(f"RUN     {entry['name']}", flush=True)
-            record = compare_scenario(
-                entry, old, new, data, work, args.timeout, exclusion_rules, preload
-            )
+            record = compare_scenario(entry, old, new, data, work, args.timeout, exclusion_rules, preload)
             report["scenarios"].append(record)
             if record["status"] == "passed":
                 normalizations = len(record["gzip_header_normalizations"])
@@ -664,9 +654,7 @@ def main():
             "failed": failed_count,
             "blocked": blocked_count,
         }
-        report["status"] = (
-            "failed" if failed else "passed-with-blocked" if blocked_count else "passed"
-        )
+        report["status"] = "failed" if failed else "passed-with-blocked" if blocked_count else "passed"
         (work / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"Report: {work / 'report.json'} ({report['status']})")
         return 1 if failed else 0

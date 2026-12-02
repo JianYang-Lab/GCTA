@@ -55,17 +55,17 @@ def run_once(binary, arguments, work_dir, name, threads, cpus=None):
     command = [
         binary,
         *arguments,
-        "--out", output,
-        "--thread-num", threads,
+        "--out",
+        output,
+        "--thread-num",
+        threads,
     ]
     return measure(command, work_dir, name, threads, cpus)
 
 
 def compare_scenario(args, baseline, candidate, data, work, scenario):
     scenario_work = work / scenario
-    arguments, sample_count, marker_count = prepare_scenario(
-        baseline, data, scenario_work, scenario
-    )
+    arguments, sample_count, marker_count = prepare_scenario(baseline, data, scenario_work, scenario)
     results = []
     for threads in args.threads:
         baseline_work = scenario_work / "baseline" / f"threads_{threads}"
@@ -106,28 +106,23 @@ def compare_scenario(args, baseline, candidate, data, work, scenario):
         time_ratio = candidate_time / baseline_time if baseline_time > 0 else 1.0
         cpu_ratio = candidate_cpu / baseline_cpu if baseline_cpu > 0 else 1.0
         rss_ratio = candidate_rss / baseline_rss if baseline_rss > 0 else 1.0
-        wall_regression = (
-            baseline_time >= args.min_wall_seconds
-            and time_ratio > 1.0 + args.max_slowdown
+        wall_regression = baseline_time >= args.min_wall_seconds and time_ratio > 1.0 + args.max_slowdown
+        failed = cpu_ratio > 1.0 + args.max_slowdown or wall_regression or rss_ratio > 1.0 + args.max_rss_increase
+        results.append(
+            {
+                "threads": threads,
+                "baseline_median_seconds": baseline_time,
+                "candidate_median_seconds": candidate_time,
+                "time_ratio": time_ratio,
+                "baseline_median_cpu_seconds": baseline_cpu,
+                "candidate_median_cpu_seconds": candidate_cpu,
+                "cpu_ratio": cpu_ratio,
+                "baseline_median_rss_kb": baseline_rss,
+                "candidate_median_rss_kb": candidate_rss,
+                "rss_ratio": rss_ratio,
+                "status": "fail" if failed else "pass",
+            }
         )
-        failed = (
-            cpu_ratio > 1.0 + args.max_slowdown
-            or wall_regression
-            or rss_ratio > 1.0 + args.max_rss_increase
-        )
-        results.append({
-            "threads": threads,
-            "baseline_median_seconds": baseline_time,
-            "candidate_median_seconds": candidate_time,
-            "time_ratio": time_ratio,
-            "baseline_median_cpu_seconds": baseline_cpu,
-            "candidate_median_cpu_seconds": candidate_cpu,
-            "cpu_ratio": cpu_ratio,
-            "baseline_median_rss_kb": baseline_rss,
-            "candidate_median_rss_kb": candidate_rss,
-            "rss_ratio": rss_ratio,
-            "status": "fail" if failed else "pass",
-        })
         print(
             f"{scenario}, threads={threads}: "
             f"wall {baseline_time:.6f}s -> {candidate_time:.6f}s "
@@ -169,15 +164,11 @@ def main():
         "results": [],
     }
     for scenario in args.scenarios:
-        report["results"].append(
-            compare_scenario(args, baseline, candidate, data, work, scenario)
-        )
+        report["results"].append(compare_scenario(args, baseline, candidate, data, work, scenario))
     report_path = work / "compare.json"
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     failed = any(
-        measurement["status"] == "fail"
-        for result in report["results"]
-        for measurement in result["measurements"]
+        measurement["status"] == "fail" for result in report["results"] for measurement in result["measurements"]
     )
     print(f"Saved benchmark comparison to {report_path}")
     if failed and not args.report_only:

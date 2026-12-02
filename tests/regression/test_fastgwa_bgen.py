@@ -17,10 +17,14 @@ def check_bgen_info(gcta, work, threads):
     bgen_prefix = Path(work) / "input" / "family_bgen"
     write_bgen(bgen_prefix, markers, chromosomes)
     arguments = [
-        "--bgen", bgen_prefix.with_suffix(".bgen"),
-        "--sample", bgen_prefix.with_suffix(".sample"),
-        "--pheno", pheno,
-        "--qcovar", qcovar,
+        "--bgen",
+        bgen_prefix.with_suffix(".bgen"),
+        "--sample",
+        bgen_prefix.with_suffix(".sample"),
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
         "--nofilter",
     ]
     linear = run_gcta(
@@ -84,14 +88,20 @@ def check_reml_detail(gcta, work, threads):
         work,
         "detail",
         [
-            "--bfile", prefix,
-            "--pheno", pheno,
-            "--qcovar", qcovar,
-            "--envir", envir,
-            "--grm-sparse", sparse,
+            "--bfile",
+            prefix,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--envir",
+            envir,
+            "--grm-sparse",
+            sparse,
             "--fastGWA-mlm",
             "--reml-detail",
-            "--h2-limit", 1.2,
+            "--h2-limit",
+            1.2,
         ],
         threads=threads,
     )
@@ -114,9 +124,7 @@ def check_empty_grm(gcta, work, threads):
     empty = Path(work) / "empty"
     empty.with_suffix(".grm.sp").write_text("", encoding="utf-8")
     fam_rows = read_table(prefix.with_suffix(".fam"))
-    empty.with_suffix(".grm.id").write_text(
-        "".join(f"{row[0]}\t{row[1]}\n" for row in fam_rows), encoding="utf-8"
-    )
+    empty.with_suffix(".grm.id").write_text("".join(f"{row[0]}\t{row[1]}\n" for row in fam_rows), encoding="utf-8")
     arguments = ["--bfile", prefix, "--pheno", pheno, "--seed", 12345]
     fallback = run_gcta(
         gcta,
@@ -150,7 +158,7 @@ def main():
     if args.scenario == "bgen_info":
         single = check_bgen_info(args.gcta, Path(args.work) / "single", 1)
         multi = check_bgen_info(args.gcta, Path(args.work) / "multi", 4)
-        for first, second in zip(single, multi):
+        for first, second in zip(single, multi, strict=False):
             assert_tables_close(first.with_suffix(".fastGWA"), second.with_suffix(".fastGWA"))
     elif args.scenario == "reml_detail":
         single = check_reml_detail(args.gcta, Path(args.work) / "single", 1)

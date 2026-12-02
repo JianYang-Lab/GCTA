@@ -1,8 +1,8 @@
 import math
 import os
-from pathlib import Path
 import struct
 import subprocess
+from pathlib import Path
 
 
 def run_gcta(gcta, work_dir, name, arguments, threads=1, timeout=120, thread_flag="--thread-num"):
@@ -17,8 +17,10 @@ def run_gcta(gcta, work_dir, name, arguments, threads=1, timeout=120, thread_fla
     command = [
         str(Path(gcta).resolve()),
         *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),
-        "--out", str(output),
-        thread_flag, str(threads),
+        "--out",
+        str(output),
+        thread_flag,
+        str(threads),
     ]
     result = subprocess.run(
         command,
@@ -44,10 +46,8 @@ def read_floats(path):
 
 
 def assert_floats_close(actual, expected, path, rel_tol=2e-6, abs_tol=2e-6):
-    assert len(actual) == len(expected), (
-        f"Element count mismatch for {path}: {len(actual)} != {len(expected)}"
-    )
-    for index, (observed, reference) in enumerate(zip(actual, expected)):
+    assert len(actual) == len(expected), f"Element count mismatch for {path}: {len(actual)} != {len(expected)}"
+    for index, (observed, reference) in enumerate(zip(actual, expected, strict=False)):
         assert math.isfinite(observed), f"Non-finite value at {path}[{index}]: {observed}"
         assert math.isclose(observed, reference, rel_tol=rel_tol, abs_tol=abs_tol), (
             f"Value mismatch at {path}[{index}]: {observed} != {reference}"
@@ -64,24 +64,22 @@ def assert_tables_close(actual, expected, rel_tol=2e-5, abs_tol=1e-6):
     assert len(actual_rows) == len(expected_rows), (
         f"Row count mismatch for {actual}: {len(actual_rows)} != {len(expected_rows)}"
     )
-    for row_index, (actual_row, expected_row) in enumerate(zip(actual_rows, expected_rows)):
+    for row_index, (actual_row, expected_row) in enumerate(zip(actual_rows, expected_rows, strict=False)):
         assert len(actual_row) == len(expected_row), f"Column count mismatch at {actual}:{row_index + 1}"
-        for column_index, (observed, reference) in enumerate(zip(actual_row, expected_row)):
+        for column_index, (observed, reference) in enumerate(zip(actual_row, expected_row, strict=False)):
             if observed == reference:
                 continue
             try:
                 observed_number = float(observed)
                 reference_number = float(reference)
-            except ValueError:
+            except ValueError as error:
                 raise AssertionError(
-                    f"Text mismatch at {actual}:{row_index + 1}:{column_index + 1}: "
-                    f"{observed} != {reference}"
-                )
+                    f"Text mismatch at {actual}:{row_index + 1}:{column_index + 1}: {observed} != {reference}"
+                ) from error
             if math.isnan(observed_number) and math.isnan(reference_number):
                 continue
             assert math.isclose(observed_number, reference_number, rel_tol=rel_tol, abs_tol=abs_tol), (
-                f"Value mismatch at {actual}:{row_index + 1}:{column_index + 1}: "
-                f"{observed} != {reference}"
+                f"Value mismatch at {actual}:{row_index + 1}:{column_index + 1}: {observed} != {reference}"
             )
 
 
@@ -96,7 +94,5 @@ def assert_grm_equal(first, second, rel_tol=2e-6, abs_tol=2e-6):
         if first_data == second_data:
             continue
         assert suffix == "grm.bin", f"Count mismatch: {first_path}"
-        assert_floats_close(
-            read_floats(first_path), read_floats(second_path), first_path, rel_tol, abs_tol
-        )
+        assert_floats_close(read_floats(first_path), read_floats(second_path), first_path, rel_tol, abs_tol)
     assert Path(f"{first}.grm.id").read_bytes() == Path(f"{second}.grm.id").read_bytes()

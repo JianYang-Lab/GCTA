@@ -32,7 +32,7 @@ def expected_subpopulation_grm():
             indices = [index for index, value in enumerate(GROUPS) if value == group and marker[index] is not None]
             mean = sum(marker[index] for index in indices) / len(indices)
             variance = mean * (1.0 - 0.5 * mean)
-            scale = 0.0 if variance < 1e-50 else 1.0 / (variance ** 0.5)
+            scale = 0.0 if variance < 1e-50 else 1.0 / (variance**0.5)
             for index in indices:
                 standardized[marker_index][index] = (marker[index] - mean) * scale
     values = []
@@ -40,12 +40,13 @@ def expected_subpopulation_grm():
     for row in range(sample_count):
         for column in range(row + 1):
             indices = [
-                index for index, marker in enumerate(MARKERS)
-                if marker[row] is not None and marker[column] is not None
+                index for index, marker in enumerate(MARKERS) if marker[row] is not None and marker[column] is not None
             ]
             counts.append(float(len(indices)))
             if indices:
-                values.append(sum(standardized[index][row] * standardized[index][column] for index in indices) / len(indices))
+                values.append(
+                    sum(standardized[index][row] * standardized[index][column] for index in indices) / len(indices)
+                )
             else:
                 values.append(0.0)
     return values, counts
@@ -59,7 +60,7 @@ def expected_subpopulation_dosage_grm():
             indices = [index for index, value in enumerate(DOSAGE_GROUPS) if value == group]
             mean = sum(marker[index] for index in indices) / len(indices)
             variance = sum((marker[index] - mean) ** 2 for index in indices) / (len(indices) - 1.0)
-            scale = 0.0 if variance < 1e-50 else 1.0 / (variance ** 0.5)
+            scale = 0.0 if variance < 1e-50 else 1.0 / (variance**0.5)
             for index in indices:
                 standardized[marker_index][index] = (marker[index] - mean) * scale
     values = []
@@ -86,24 +87,18 @@ def write_mach_dosage(prefix):
     sample_count = len(DOSAGE_MARKERS[0])
     dose.write_text(
         "".join(
-            f"F1:I{sample} DOSE "
-            + " ".join(str(marker[sample]) for marker in DOSAGE_MARKERS)
-            + "\n"
+            f"F1:I{sample} DOSE " + " ".join(str(marker[sample]) for marker in DOSAGE_MARKERS) + "\n"
             for sample in range(sample_count)
         ),
         encoding="utf-8",
     )
     info.write_text(
-        "SNP A1 A2 0 0 0 Rsq\n"
-        + "".join(f"rs{index} A G 0 0 0 0.9\n" for index in range(len(DOSAGE_MARKERS))),
+        "SNP A1 A2 0 0 0 Rsq\n" + "".join(f"rs{index} A G 0 0 0 0.9\n" for index in range(len(DOSAGE_MARKERS))),
         encoding="utf-8",
     )
     # The colon form exposes the sample token as both family and individual ID.
     groups.write_text(
-        "".join(
-            f"F1:I{index}\tF1:I{index}\t{group}\n"
-            for index, group in enumerate(DOSAGE_GROUPS)
-        ),
+        "".join(f"F1:I{index}\tF1:I{index}\t{group}\n" for index, group in enumerate(DOSAGE_GROUPS)),
         encoding="utf-8",
     )
     return dose, info, groups

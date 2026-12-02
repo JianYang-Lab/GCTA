@@ -57,7 +57,8 @@ def expected_erm(algorithm, data=PROBE_DATA):
     for row in range(sample_count):
         for column in range(row + 1):
             common = [
-                probe for probe in range(probe_count)
+                probe
+                for probe in range(probe_count)
                 if data[row][probe] is not None and data[column][probe] is not None
             ]
             numerator = sum(transformed[row][probe] * transformed[column][probe] for probe in common)
@@ -209,18 +210,14 @@ def ecojo_correlation():
         values = [row[probe] for row in ECOJO_DATA]
         mean = sum(values) / len(values)
         centered.append([value - mean for value in values])
-    numerator = sum(left * right for left, right in zip(centered[0], centered[1]))
-    denominator = math.sqrt(
-        sum(value * value for value in centered[0])
-        * sum(value * value for value in centered[1])
-    )
+    numerator = sum(left * right for left, right in zip(centered[0], centered[1], strict=False))
+    denominator = math.sqrt(sum(value * value for value in centered[0]) * sum(value * value for value in centered[1]))
     return numerator / denominator
 
 
 def write_ecojo_summary(path, z_values=ECOJO_Z, n_values=ECOJO_N):
     Path(path).write_text(
-        "Probe z N\n"
-        + "".join(f"P{index} {z_value} {n_values[index]}\n" for index, z_value in enumerate(z_values)),
+        "Probe z N\n" + "".join(f"P{index} {z_value} {n_values[index]}\n" for index, z_value in enumerate(z_values)),
         encoding="utf-8",
     )
 
@@ -246,17 +243,17 @@ def solve_2x2(matrix, vector):
 
 
 def ecojo_marginals(z_values=ECOJO_Z, n_values=ECOJO_N):
-    b = []
+    betas = []
     se = []
-    for z_value, n_value in zip(z_values, n_values):
+    for z_value, n_value in zip(z_values, n_values, strict=False):
         scale = math.sqrt(z_value * z_value + n_value)
         if scale < 1e-30:
-            b.append(0.0)
+            betas.append(0.0)
             se.append(-1.0)
         else:
-            b.append(z_value / scale)
+            betas.append(z_value / scale)
             se.append(1.0 / scale)
-    return b, se
+    return betas, se
 
 
 def check_ecojo_blup(result, expected_b, expected_se, expected_blup, z_values=ECOJO_Z, n_values=ECOJO_N):
@@ -276,10 +273,10 @@ def check_ecojo_selection(result, expected):
     rows = read_table(result)
     assert rows[0] == ["Probe", "b", "se", "z", "n", "bJ", "bJ_se", "zJ", "pJ"]
     assert len(rows) == len(expected) + 1
-    for row, values in zip(rows[1:], expected):
-        probe, b, se, z_value, n_value, expected_bj, expected_sej = values
+    for row, values in zip(rows[1:], expected, strict=False):
+        probe, beta, se, z_value, n_value, expected_bj, expected_sej = values
         assert row[0] == probe
-        assert math.isclose(float(row[1]), b, rel_tol=2e-5, abs_tol=1e-6)
+        assert math.isclose(float(row[1]), beta, rel_tol=2e-5, abs_tol=1e-6)
         assert math.isclose(float(row[2]), se, rel_tol=2e-5, abs_tol=1e-6)
         assert row[3] == str(int(z_value))
         assert row[4] == str(int(n_value))
@@ -299,16 +296,16 @@ def run_ecojo_select(gcta, work_dir, threads, collinear=None):
     output = run_gcta(gcta, work_dir, "select", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     result = Path(f"{output}.slct.ecojo")
-    b, se = ecojo_marginals()
+    betas, se = ecojo_marginals()
     r_value = ecojo_correlation()
     correlation = [[1.0, r_value], [r_value, 1.0]]
     selected = [0] if collinear is not None else [0, 1]
-    expected_bj = [b[0]] if collinear is not None else solve_2x2(correlation, b)
+    expected_bj = [betas[0]] if collinear is not None else solve_2x2(correlation, betas)
     inverse_diagonal = 1.0 if collinear is not None else 1.0 / (1.0 - r_value * r_value)
     expected = [
         (
             f"P{index}",
-            b[index],
+            betas[index],
             se[index],
             ECOJO_Z[index],
             ECOJO_N[index],
@@ -332,12 +329,12 @@ def run_ecojo_blup(gcta, work_dir, threads):
         output = run_gcta(gcta, work_dir, name, arguments, threads=threads)
         assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
         outputs.append(Path(f"{output}.blup.ecojo"))
-    b, se = ecojo_marginals()
+    betas, se = ecojo_marginals()
     r_value = ecojo_correlation()
     diagonal = 1.0 + 2.0 * (1.0 / ECOJO_LAMBDA - 1.0) / (sum(ECOJO_N) / 2.0)
-    expected_blup = solve_2x2([[diagonal, r_value], [r_value, diagonal]], b)
+    expected_blup = solve_2x2([[diagonal, r_value], [r_value, diagonal]], betas)
     for result in outputs:
-        check_ecojo_blup(result, b, se, expected_blup)
+        check_ecojo_blup(result, betas, se, expected_blup)
     assert_tables_close(*outputs)
     return outputs[0]
 
@@ -351,8 +348,8 @@ def run_ecojo_single_signal(gcta, work_dir, threads):
     output = run_gcta(gcta, work_dir, "single_signal", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     result = Path(f"{output}.slct.ecojo")
-    b, se = ecojo_marginals(z_values, n_values)
-    check_ecojo_selection(result, [("P0", b[0], se[0], 9, 100, b[0], 0.1)])
+    betas, se = ecojo_marginals(z_values, n_values)
+    check_ecojo_selection(result, [("P0", betas[0], se[0], 9, 100, betas[0], 0.1)])
     return result
 
 
@@ -367,8 +364,8 @@ def run_ecojo_backward(gcta, work_dir, threads):
     assert "Accepted options:" not in console
     assert "Performing backward elimination..." in console
     result = Path(f"{output}.slct.ecojo")
-    b, se = ecojo_marginals(z_values, n_values)
-    check_ecojo_selection(result, [("P1", b[1], se[1], 30, 100, b[1], 0.1)])
+    betas, se = ecojo_marginals(z_values, n_values)
+    check_ecojo_selection(result, [("P1", betas[1], se[1], 30, 100, betas[1], 0.1)])
     return result
 
 
@@ -396,11 +393,8 @@ def run_ecojo_many_signals(gcta, work_dir, threads):
     assert "Accepted options:" not in console
     assert "5 associated probes have been selected." in console
     result = Path(f"{output}.slct.ecojo")
-    b, se = ecojo_marginals(z_values, n_values)
-    expected = [
-        (f"P{index}", b[index], se[index], 30, 100, b[index], 0.1)
-        for index in range(6)
-    ]
+    betas, se = ecojo_marginals(z_values, n_values)
+    expected = [(f"P{index}", betas[index], se[index], 30, 100, betas[index], 0.1) for index in range(6)]
     check_ecojo_selection(result, expected)
     return result
 
@@ -420,19 +414,19 @@ def run_ecojo_collinear_skip(gcta, work_dir, threads):
     summary = work_dir / "ecojo.ma"
     write_ecojo_summary(summary, z_values, n_values)
     arguments = [
-        "--efile", expression,
-        "--ecojo", summary,
+        "--efile",
+        expression,
+        "--ecojo",
+        summary,
         "--ecojo-slct",
-        "--ecojo-collinear", 0.9,
+        "--ecojo-collinear",
+        0.9,
     ]
     output = run_gcta(gcta, work_dir, "collinear_skip", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     result = Path(f"{output}.slct.ecojo")
-    b, se = ecojo_marginals(z_values, n_values)
-    expected = [
-        (f"P{index}", b[index], se[index], 30, 100, b[index], 0.1)
-        for index in (0, 2)
-    ]
+    betas, se = ecojo_marginals(z_values, n_values)
+    expected = [(f"P{index}", betas[index], se[index], 30, 100, betas[index], 0.1) for index in (0, 2)]
     check_ecojo_selection(result, expected)
     return result
 
@@ -446,11 +440,11 @@ def run_ecojo_blup_zero(gcta, work_dir, threads):
     output = run_gcta(gcta, work_dir, "blup_zero", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     result = Path(f"{output}.blup.ecojo")
-    b, se = ecojo_marginals(z_values, n_values)
+    betas, se = ecojo_marginals(z_values, n_values)
     diagonal = 1.0 + 2.0 * (1.0 / ECOJO_LAMBDA - 1.0) / (sum(n_values) / 2.0)
     r_value = ecojo_correlation()
-    expected_blup = solve_2x2([[diagonal, r_value], [r_value, diagonal]], b)
-    check_ecojo_blup(result, b, se, expected_blup, z_values, n_values)
+    expected_blup = solve_2x2([[diagonal, r_value], [r_value, diagonal]], betas)
+    check_ecojo_blup(result, betas, se, expected_blup, z_values, n_values)
     assert read_table(result)[1][1:5] == ["0", "-1", "0", "0"]
     return result
 
@@ -464,10 +458,10 @@ def run_ecojo_blup_lu(gcta, work_dir, threads):
     assert "Accepted options:" not in console
     assert "Note: no solution to LDLT decomposition. Switching to LU decomposition." in console
     result = Path(f"{output}.blup.ecojo")
-    b, se = ecojo_marginals()
+    betas, se = ecojo_marginals()
     diagonal = 1.0 + 2.0 * (1.0 / ECOJO_LAMBDA - 1.0) / (sum(ECOJO_N) / 2.0)
-    expected_blup = solve_2x2([[diagonal, 2.0], [2.0, diagonal]], b)
-    check_ecojo_blup(result, b, se, expected_blup)
+    expected_blup = solve_2x2([[diagonal, 2.0], [2.0, diagonal]], betas)
+    check_ecojo_blup(result, betas, se, expected_blup)
     return result
 
 
@@ -481,7 +475,10 @@ def expect_ecojo_too_many(gcta, work_dir):
     arguments = ["--efile", expression, "--ecojo", summary, "--ecojo-slct", "--out", output]
     expect_error(gcta, work_dir, "too_many", arguments)
     console = (work_dir / "too_many.console").read_text(encoding="utf-8")
-    assert "too many probes. The number of probes in a joint analysis should not be larger than the sample size." in console
+    assert (
+        "too many probes. The number of probes in a joint analysis should not be larger than the sample size."
+        in console
+    )
     assert "Accepted options:" not in console
 
 

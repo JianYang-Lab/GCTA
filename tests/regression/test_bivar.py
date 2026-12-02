@@ -86,8 +86,22 @@ def main():
             args.gcta,
             work,
             "bad_priors",
-            ["--grm", grm, "--pheno", pheno, "--reml-bivar",
-             "--reml-priors", 0.4, 0.4, 0.1, 0, 0, "--reml-no-lrt", "--out", work / "result"],
+            [
+                "--grm",
+                grm,
+                "--pheno",
+                pheno,
+                "--reml-bivar",
+                "--reml-priors",
+                0.4,
+                0.4,
+                0.1,
+                0,
+                0,
+                "--reml-no-lrt",
+                "--out",
+                work / "result",
+            ],
         )
         console = (work / "bad_priors.console").read_text(encoding="utf-8")
         assert "At least 6 prior values should be specified" in console

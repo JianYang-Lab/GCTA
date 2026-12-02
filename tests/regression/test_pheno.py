@@ -48,8 +48,10 @@ def make_fixture(work, input_format="plink"):
 def input_arguments(prefix, input_format="plink"):
     if input_format == "bgen":
         return [
-            "--bgen", prefix.with_suffix(".bgen"),
-            "--sample", prefix.with_suffix(".sample"),
+            "--bgen",
+            prefix.with_suffix(".bgen"),
+            "--sample",
+            prefix.with_suffix(".sample"),
         ]
     return ["--bfile", prefix]
 
@@ -78,7 +80,7 @@ def assert_frequencies(path, sample_indices):
     rows = read_table(path)
     assert rows[0] == ["CHR", "SNP", "POS", "A1", "A2", "AF", "NCHROBS"]
     assert len(rows) == len(MARKERS) + 1
-    for marker_index, (fields, marker) in enumerate(zip(rows[1:], MARKERS)):
+    for marker_index, (fields, marker) in enumerate(zip(rows[1:], MARKERS, strict=False)):
         observed = [marker[index] for index in sample_indices if marker[index] is not None]
         expected_frequency = sum(observed) / (2.0 * len(observed))
         assert fields[:5] == ["1", f"rs{marker_index}", str(1000 + marker_index), "A", "G"]
@@ -112,10 +114,7 @@ def check_bgen_sample(gcta, work):
     expected_sex = (0, 1, 2, 0, 0, 0, 0, 0)
     assert_fam(
         output.with_suffix(".fam"),
-        [
-            (f"F{index}", f"sample-{index}", 0, 0, expected_sex[index], "nan")
-            for index in range(SAMPLE_COUNT)
-        ],
+        [(f"F{index}", f"sample-{index}", 0, 0, expected_sex[index], "nan") for index in range(SAMPLE_COUNT)],
     )
 
 
@@ -182,9 +181,7 @@ def check_duplicate_keep_remove(gcta, work):
     prefix = make_fixture(work)
     keep = Path(work) / "keep.txt"
     remove = Path(work) / "remove.txt"
-    keep.write_text(
-        "".join(f"F1 I{index}\n" for index in (6, 2, 2, 4, 6, 0, 0)), encoding="utf-8"
-    )
+    keep.write_text("".join(f"F1 I{index}\n" for index in (6, 2, 2, 4, 6, 0, 0)), encoding="utf-8")
     remove.write_text("".join(f"F1 I{index}\n" for index in (2, 7, 2)), encoding="utf-8")
     arguments = [*input_arguments(prefix), "--keep", keep, "--remove", remove]
     output = run_make_bed(gcta, work, "converted", arguments)

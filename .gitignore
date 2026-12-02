@@ -4,6 +4,7 @@
 !.gitmodules
 !.gitattributes
 !.clang-format
+!.git-blame-ignore-revs
 !.opencode/
 compile_commands.json
 *[Bb]uild*/

@@ -4,8 +4,8 @@ import argparse
 import gzip
 import math
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
 from plink import write_plink
@@ -20,10 +20,9 @@ def orthogonal_markers(sample_count=SAMPLE_COUNT, marker_count=MARKER_COUNT):
     matrix = [[1]]
     while len(matrix) < sample_count:
         size = len(matrix)
-        matrix = (
-            [matrix[row] + matrix[row] for row in range(size)]
-            + [matrix[row] + [-value for value in matrix[row]] for row in range(size)]
-        )
+        matrix = [matrix[row] + matrix[row] for row in range(size)] + [
+            matrix[row] + [-value for value in matrix[row]] for row in range(size)
+        ]
     return [
         [0 if matrix[sample][marker] < 0 else 2 for sample in range(sample_count)]
         for marker in range(1, marker_count + 1)
@@ -38,9 +37,9 @@ def summary_statistics(trait):
         z_magnitude = 6.0 if pair == 0 else math.sqrt(1.0 + (0.08 if trait == "Y" else 0.1) * ld_score)
         z_value = z_magnitude if trait == "Y" or index % 2 == 0 else -z_magnitude
         se = 0.04 + 0.001 * index if trait == "Y" else 0.05 + 0.002 * index
-        b = z_value * se
-        p = math.erfc(abs(z_value) / math.sqrt(2.0))
-        statistics.append({"b": b, "se": se, "p": p, "z": z_value})
+        beta = z_value * se
+        p_value = math.erfc(abs(z_value) / math.sqrt(2.0))
+        statistics.append({"b": beta, "se": se, "p": p_value, "z": z_value})
     return statistics
 
 
@@ -48,8 +47,7 @@ def write_statistics(path, statistics):
     Path(path).write_text(
         "SNP A1 A2 freq b se p N\n"
         + "".join(
-            f"rs{index} A G 0.5 {stat['b']} {stat['se']} {stat['p']} 1000\n"
-            for index, stat in enumerate(statistics)
+            f"rs{index} A G 0.5 {stat['b']} {stat['se']} {stat['p']} 1000\n" for index, stat in enumerate(statistics)
         ),
         encoding="utf-8",
     )
@@ -113,7 +111,7 @@ def mtcojo_arguments(prefix, trait_list, bxy, reference, weights):
 def read_log_matrix(output, label, size):
     lines = Path(f"{output}.log").read_text(encoding="utf-8").splitlines()
     start = lines.index(label)
-    values = [[float(value) for value in line.split()] for line in lines[start + 1:start + size + 1]]
+    values = [[float(value) for value in line.split()] for line in lines[start + 1 : start + size + 1]]
     assert len(values) == size and all(len(row) == size for row in values)
     return values
 
@@ -126,9 +124,9 @@ def check_zero_cross_intercept(output):
 
 def assert_matrix_close(actual, expected):
     assert len(actual) == len(expected)
-    for actual_row, expected_row in zip(actual, expected):
+    for actual_row, expected_row in zip(actual, expected, strict=False):
         assert len(actual_row) == len(expected_row)
-        for observed, reference in zip(actual_row, expected_row):
+        for observed, reference in zip(actual_row, expected_row, strict=False):
             assert math.isclose(observed, reference, rel_tol=2e-5, abs_tol=1e-6)
 
 
@@ -199,8 +197,8 @@ def internal_statistics(trait):
         z_magnitude = 5.5 if index < 10 else math.sqrt(1.0 + (0.08 if trait == "Y" else 0.1) * ld_score)
         z_value = z_magnitude if trait == "Y" or index % 2 == 0 else -z_magnitude
         se = 0.04 + 0.001 * (index % 12) if trait == "Y" else 0.05 + 0.002 * (index % 12)
-        b = z_value * se
-        statistics.append({"b": b, "se": se, "p": math.erfc(abs(z_value) / math.sqrt(2.0)), "z": z_value})
+        beta = z_value * se
+        statistics.append({"b": beta, "se": se, "p": math.erfc(abs(z_value) / math.sqrt(2.0)), "z": z_value})
     return statistics
 
 
@@ -221,7 +219,7 @@ def expected_gsmr(outcome, exposure, indices):
         for index in indices
     ]
     precision = sum(1.0 / variance for variance in variances)
-    estimate = sum(ratio / variance for ratio, variance in zip(ratios, variances)) / precision
+    estimate = sum(ratio / variance for ratio, variance in zip(ratios, variances, strict=False)) / precision
     return estimate, math.sqrt(1.0 / precision)
 
 
@@ -313,7 +311,7 @@ def assert_single_covar_output(result, target, covariate, bxy, indices=None, cro
     rows = read_table(result)
     assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bC_se", "bC_pval"]
     assert len(rows) == len(indices) + 1
-    for row, index in zip(rows[1:], indices):
+    for row, index in zip(rows[1:], indices, strict=False):
         assert len(row) == 11
         assert row[:4] == [f"rs{index}", "A", "G", "0.5"]
         assert math.isclose(float(row[4]), target[index]["b"], rel_tol=2e-5, abs_tol=1e-6)

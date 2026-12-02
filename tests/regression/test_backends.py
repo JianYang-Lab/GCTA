@@ -3,8 +3,8 @@
 import argparse
 import ctypes.util
 import os
-from pathlib import Path
 import platform
+from pathlib import Path
 
 from gcta_runner import assert_floats_close, read_floats, run_gcta
 from plink import expected_grm, synthetic_markers, write_plink

@@ -39,13 +39,14 @@ def write_fixture(work_dir, format_name):
             encoding="utf-8",
         )
         info.write_text(
-            "SNP A1 A2 0 0 0 Rsq\n"
-            + "".join(f"rs{index} A G 0 0 0 0.9\n" for index in range(len(MARKERS))),
+            "SNP A1 A2 0 0 0 Rsq\n" + "".join(f"rs{index} A G 0 0 0 0.9\n" for index in range(len(MARKERS))),
             encoding="utf-8",
         )
     else:
         dose.write_text(
-            "0 0 0 " + " ".join(f"I{sample}" for sample in range(len(MARKERS[0]))) + "\n"
+            "0 0 0 "
+            + " ".join(f"I{sample}" for sample in range(len(MARKERS[0])))
+            + "\n"
             + "".join(
                 f"rs{index} A G " + " ".join(str(value) for value in marker) + "\n"
                 for index, marker in enumerate(MARKERS)
@@ -54,10 +55,7 @@ def write_fixture(work_dir, format_name):
         )
         info.write_text(
             "#CHROM SNP BP A1 A2 X X X 0 0 0 0 0\n"
-            + "".join(
-                f"1 rs{index} {1000 + index} A G x x x 0 0 0 0 0\n"
-                for index in range(len(MARKERS))
-            ),
+            + "".join(f"1 rs{index} {1000 + index} A G x x x 0 0 0 0 0\n" for index in range(len(MARKERS))),
             encoding="utf-8",
         )
     return dose, info

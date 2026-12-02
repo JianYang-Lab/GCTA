@@ -20,27 +20,18 @@ def write_plink(prefix, genotypes, chromosomes=None):
         "".join(f"{fid} {iid} 0 0 0 -9\n" for fid, iid in sample_ids), encoding="utf-8"
     )
     prefix.with_suffix(".bim").write_text(
-        "".join(
-            f"{chromosomes[index]} rs{index} 0 {1000 + index} A G\n"
-            for index in range(marker_count)
-        ),
+        "".join(f"{chromosomes[index]} rs{index} 0 {1000 + index} A G\n" for index in range(marker_count)),
         encoding="utf-8",
     )
     prefix.with_suffix(".map").write_text(
-        "".join(
-            f"{chromosomes[index]} rs{index} 0 {1000 + index}\n" for index in range(marker_count)
-        ),
+        "".join(f"{chromosomes[index]} rs{index} 0 {1000 + index}\n" for index in range(marker_count)),
         encoding="utf-8",
     )
 
     allele_pairs = {0: ("G", "G"), 1: ("A", "G"), 2: ("A", "A"), None: ("0", "0")}
     with prefix.with_suffix(".ped").open("w", encoding="utf-8") as stream:
         for sample_index, (fid, iid) in enumerate(sample_ids):
-            alleles = [
-                allele
-                for marker in genotypes
-                for allele in allele_pairs[marker[sample_index]]
-            ]
+            alleles = [allele for marker in genotypes for allele in allele_pairs[marker[sample_index]]]
             stream.write(f"{fid} {iid} 0 0 0 -9 " + " ".join(alleles) + "\n")
 
     code_by_genotype = {2: 0, None: 1, 1: 2, 0: 3}
@@ -49,7 +40,7 @@ def write_plink(prefix, genotypes, chromosomes=None):
         for marker in genotypes:
             for offset in range(0, sample_count, 4):
                 value = 0
-                for within_byte, genotype in enumerate(marker[offset:offset + 4]):
+                for within_byte, genotype in enumerate(marker[offset : offset + 4]):
                     value |= code_by_genotype[genotype] << (2 * within_byte)
                 stream.write(bytes((value,)))
     return sample_ids
@@ -76,9 +67,7 @@ def expected_grm(genotypes, algorithm):
         variance_sum += variance
         if algorithm == 0:
             scale = math.sqrt(1.0 / variance)
-            values = [
-                (value - 2.0 * frequency) * scale if value is not None else 0.0 for value in marker
-            ]
+            values = [(value - 2.0 * frequency) * scale if value is not None else 0.0 for value in marker]
         else:
             values = [value - 2.0 * frequency if value is not None else 0.0 for value in marker]
         for row in range(sample_count):

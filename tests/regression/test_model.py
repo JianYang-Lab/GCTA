@@ -16,11 +16,15 @@ def run_roundtrip(gcta, work_dir, scenario, threads):
     write_plink(prefix, markers, chromosomes)
     pheno, qcovar = write_family_phenotypes(prefix, markers)
     arguments = [
-        "--bfile", prefix,
-        "--pheno", pheno,
-        "--qcovar", qcovar,
+        "--bfile",
+        prefix,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
         "--joint-covar",
-        "--seed", 12345,
+        "--seed",
+        12345,
     ]
     if scenario in ("model_mlm", "model_exact", "model_glmm"):
         sparse = run_gcta(
@@ -42,9 +46,7 @@ def run_roundtrip(gcta, work_dir, scenario, threads):
     if scenario == "model_glmm":
         arguments.extend(("--mpheno", 2))
     direct = run_gcta(gcta, work_dir, "direct", arguments, threads=threads)
-    model = run_gcta(
-        gcta, work_dir, "model", [*arguments, "--model-only"], threads=threads
-    )
+    model = run_gcta(gcta, work_dir, "model", [*arguments, "--model-only"], threads=threads)
     load_prefix = prefix
     if scenario == "model_lr_reordered":
         load_prefix = Path(work_dir) / "input" / "family_reversed"

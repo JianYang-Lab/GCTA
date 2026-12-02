@@ -2,8 +2,8 @@ import ctypes
 import ctypes.util
 import sqlite3
 import struct
-from pathlib import Path
 import zlib
+from pathlib import Path
 
 
 def compress_zstd(payload):
@@ -14,7 +14,11 @@ def compress_zstd(payload):
     library.ZSTD_compressBound.argtypes = [ctypes.c_size_t]
     library.ZSTD_compressBound.restype = ctypes.c_size_t
     library.ZSTD_compress.argtypes = [
-        ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+        ctypes.c_void_p,
+        ctypes.c_size_t,
+        ctypes.c_int,
     ]
     library.ZSTD_compress.restype = ctypes.c_size_t
     library.ZSTD_isError.argtypes = [ctypes.c_size_t]
@@ -81,10 +85,18 @@ def write_bgen(prefix, genotypes, chromosomes=None, sample_indices=None, compres
                 compressed = zlib.compress(payload) if compression == "zlib" else compress_zstd(payload)
                 stream.write(struct.pack("<II", len(compressed) + 4, len(payload)))
                 stream.write(compressed)
-            variants.append((
-                chromosome.decode(), 1000 + marker_index, rsid.decode(), "A", "G",
-                variant_start, stream.tell() - variant_start, 2,
-            ))
+            variants.append(
+                (
+                    chromosome.decode(),
+                    1000 + marker_index,
+                    rsid.decode(),
+                    "A",
+                    "G",
+                    variant_start,
+                    stream.tell() - variant_start,
+                    2,
+                )
+            )
 
     if sample_indices is None:
         sample_indices = range(sample_count)
@@ -107,7 +119,8 @@ def write_bgen(prefix, genotypes, chromosomes=None, sample_indices=None, compres
             (bgen_path.name, bgen_path.stat().st_size, bgen_path.read_bytes()[:1000]),
         )
         connection.execute(
-            "CREATE TABLE Variant (chromosome TEXT, position INTEGER, rsid TEXT, allele1 TEXT, allele2 TEXT, file_start_position INTEGER, size_in_bytes INTEGER, number_of_alleles INTEGER)"
+            "CREATE TABLE Variant (chromosome TEXT, position INTEGER, rsid TEXT, allele1 TEXT, allele2 TEXT,"
+            " file_start_position INTEGER, size_in_bytes INTEGER, number_of_alleles INTEGER)"
         )
         connection.executemany("INSERT INTO Variant VALUES (?, ?, ?, ?, ?, ?, ?, ?)", variants)
     connection.close()

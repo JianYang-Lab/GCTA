@@ -39,8 +39,7 @@ def check(gcta, work, threads):
         correlations = [correlation(markers[index], markers[other]) for other in other]
         rsq = [value * value for value in correlations]
         single_rsq = [
-            correlation(markers[index], markers[other]) ** 2
-            for other in range(MARKER_COUNT) if other != index
+            correlation(markers[index], markers[other]) ** 2 for other in range(MARKER_COUNT) if other != index
         ]
         single_row = single_rows[index + 1]
         assert single_row[:3] == [f"rs{index}", "1", str(1000 + index)]
@@ -85,7 +84,7 @@ def dominance_columns(markers, indices):
 
 
 def dominance_rsq(first, second):
-    dot = sum(a * b for a, b in zip(first, second))
+    dot = sum(first_value * second_value for first_value, second_value in zip(first, second, strict=False))
     first_norm = sum(value * value for value in first)
     second_norm = sum(value * value for value in second)
     if first_norm < 1e-30 or second_norm < 1e-30:
@@ -135,12 +134,17 @@ def main():
     if args.scenario == "dominance_split":
         single = check_dominance(args.gcta, Path(args.work) / "single", 1)
         multi = check_dominance(args.gcta, Path(args.work) / "multi", 4)
-        assert single.with_suffix(".d.multi_score.ld").read_bytes() == multi.with_suffix(".d.multi_score.ld").read_bytes()
+        assert (
+            single.with_suffix(".d.multi_score.ld").read_bytes() == multi.with_suffix(".d.multi_score.ld").read_bytes()
+        )
     else:
         single = check(args.gcta, Path(args.work) / "single", 1)
         multi = check(args.gcta, Path(args.work) / "multi", 4)
         assert single[0].with_suffix(".score.ld").read_bytes() == multi[0].with_suffix(".score.ld").read_bytes()
-        assert single[1].with_suffix(".multi_score.ld").read_bytes() == multi[1].with_suffix(".multi_score.ld").read_bytes()
+        assert (
+            single[1].with_suffix(".multi_score.ld").read_bytes()
+            == multi[1].with_suffix(".multi_score.ld").read_bytes()
+        )
     print(f"Passed large-block LD regression scenario: {args.scenario}")
 
 

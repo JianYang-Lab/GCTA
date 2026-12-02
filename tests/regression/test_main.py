@@ -2,8 +2,8 @@
 
 import argparse
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from bgen import write_bgen
 
@@ -49,9 +49,17 @@ def main():
         ("positional_argument", ["not-an-option"], 'an option must start with "--": not-an-option'),
         ("duplicate_option", ["--freq", "--freq"], "invalid multiple options: --freq"),
         ("empty_out", ["--out"], 'no output file name is specified in the "--out" option'),
-        ("bad_thread_num", ["--thread-num", "bad", "--out", output], "can't get the thread number from the --thread-num option."),
+        (
+            "bad_thread_num",
+            ["--thread-num", "bad", "--out", output],
+            "can't get the thread number from the --thread-num option.",
+        ),
         ("multiple_thread_num", ["--thread-num", "1", "2", "--out", output], "can't set the number of threads."),
-        ("bad_threads", ["--threads", "bad", "--out", output], "can't get the number of threads from --threads option."),
+        (
+            "bad_threads",
+            ["--threads", "bad", "--out", output],
+            "can't get the number of threads from --threads option.",
+        ),
         ("multiple_threads", ["--threads", "1", "2", "--out", output], "can't set the number of threads."),
         (
             "multiple_mains",

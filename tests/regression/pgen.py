@@ -1,5 +1,5 @@
-from pathlib import Path
 import struct
+from pathlib import Path
 
 from plink import write_plink
 
@@ -17,7 +17,7 @@ def write_pgen(prefix, genotypes, chromosomes=None, dosage=False, sexes=None):
     for marker in genotypes:
         for offset in range(0, len(sample_ids), 4):
             value = 0
-            for within_byte, genotype in enumerate(marker[offset:offset + 4]):
+            for within_byte, genotype in enumerate(marker[offset : offset + 4]):
                 value |= code_by_genotype[genotype] << (2 * within_byte)
             records.append(value)
         if dosage:
@@ -33,18 +33,12 @@ def write_pgen(prefix, genotypes, chromosomes=None, dosage=False, sexes=None):
     prefix.with_suffix(".pgen").write_bytes(pgen)
     prefix.with_suffix(".pvar").write_text(
         "#CHROM\tID\tCM\tPOS\tALT\tREF\n"
-        + "".join(
-            f"{chromosomes[index]}\trs{index}\t0\t{1000 + index}\tA\tG\n"
-            for index in range(len(genotypes))
-        ),
+        + "".join(f"{chromosomes[index]}\trs{index}\t0\t{1000 + index}\tA\tG\n" for index in range(len(genotypes))),
         encoding="utf-8",
     )
     prefix.with_suffix(".psam").write_text(
         "#FID\tIID\tPAT\tMAT\tSEX\n"
-        + "".join(
-            f"{fid}\t{iid}\t0\t0\t{sex}\n"
-            for (fid, iid), sex in zip(sample_ids, sexes)
-        ),
+        + "".join(f"{fid}\t{iid}\t0\t0\t{sex}\n" for (fid, iid), sex in zip(sample_ids, sexes, strict=False)),
         encoding="utf-8",
     )
     return sample_ids

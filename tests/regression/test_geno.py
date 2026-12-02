@@ -47,7 +47,7 @@ def assert_genotypes(path):
         (index, marker) for index, marker in enumerate(MARKERS) if marker_statistics(marker)[2] >= 1e-50
     ]
     assert len(lines) == len(expected_markers) + 1
-    for fields, (marker_index, marker) in zip(lines[1:], expected_markers):
+    for fields, (marker_index, marker) in zip(lines[1:], expected_markers, strict=False):
         frequency, chromosome_count, _ = marker_statistics(marker)
         assert_metadata(fields, marker_index, frequency, chromosome_count)
         expected = ["NA" if value is None else str(value) for value in marker]

@@ -50,9 +50,7 @@ def check_make_bed(gcta, work_dir, prefixes, list_path, threads):
         for line in prefix.with_suffix(".bim").read_text(encoding="utf-8").splitlines()
     )
     assert output.with_suffix(".bim").read_text(encoding="utf-8") == expected_bim
-    expected_fam = "".join(
-        f"F1\tI{index}\t0\t0\t0\tnan\n" for index in range(len(MARKERS[0]))
-    )
+    expected_fam = "".join(f"F1\tI{index}\t0\t0\t0\tnan\n" for index in range(len(MARKERS[0])))
     assert output.with_suffix(".fam").read_text(encoding="utf-8") == expected_fam
     return output
 

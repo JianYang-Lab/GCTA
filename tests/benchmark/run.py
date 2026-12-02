@@ -4,17 +4,16 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import random
 import statistics
 import subprocess
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "regression"))
 from gcta_runner import run_gcta
 from synthetic import family_markers, write_family_phenotypes
-
 
 ALLOCATOR_ENVIRONMENT = {
     "MALLOC_TRIM_THRESHOLD_": "0",
@@ -65,10 +64,7 @@ def write_plink_binary(prefix, genotypes, chromosomes=None):
         encoding="utf-8",
     )
     prefix.with_suffix(".bim").write_text(
-        "".join(
-            f"{chromosomes[index]} rs{index} 0 {1000 + index} A G\n"
-            for index in range(marker_count)
-        ),
+        "".join(f"{chromosomes[index]} rs{index} 0 {1000 + index} A G\n" for index in range(marker_count)),
         encoding="utf-8",
     )
     code_by_genotype = {2: 0, None: 1, 1: 2, 0: 3}
@@ -77,7 +73,7 @@ def write_plink_binary(prefix, genotypes, chromosomes=None):
         for marker in genotypes:
             for offset in range(0, sample_count, 4):
                 value = 0
-                for within_byte, genotype in enumerate(marker[offset:offset + 4]):
+                for within_byte, genotype in enumerate(marker[offset : offset + 4]):
                     value |= code_by_genotype[genotype] << (2 * within_byte)
                 stream.write(bytes((value,)))
 
@@ -90,7 +86,6 @@ def repeat_plink(source, destination, repeats):
     marker_count = len(bim_lines)
     bed = source.with_suffix(".bed").read_bytes()
     assert (len(bed) - 3) % marker_count == 0, f"Unexpected BED size: {source}"
-    marker_bytes = (len(bed) - 3) // marker_count
     destination.with_suffix(".bed").write_bytes(bed[:3] + bed[3:] * repeats)
     destination.with_suffix(".fam").write_bytes(source.with_suffix(".fam").read_bytes())
     lines = []
@@ -110,14 +105,10 @@ def write_benchmark_phenotypes(prefix, sample_count, seed=20261119, binary=True)
     binary_values = [1 if rng.random() < 0.5 else 0 for _ in range(sample_count)]
     with prefix.with_suffix(".phen").open("w", encoding="utf-8") as stream:
         for sample in range(sample_count):
-            stream.write(
-                f"F1 I{sample}\t{quantitative[sample]:.17g}\t{binary_values[sample]}\n"
-            )
+            stream.write(f"F1 I{sample}\t{quantitative[sample]:.17g}\t{binary_values[sample]}\n")
     with prefix.with_suffix(".qcovar").open("w", encoding="utf-8") as stream:
         for sample in range(sample_count):
-            stream.write(
-                f"F1 I{sample}\t{rng.gauss(0.0, 1.0):.17g}\t{rng.gauss(0.0, 1.0):.17g}\n"
-            )
+            stream.write(f"F1 I{sample}\t{rng.gauss(0.0, 1.0):.17g}\t{rng.gauss(0.0, 1.0):.17g}\n")
     envir = prefix.parent / "envir.txt"
     with envir.open("w", encoding="utf-8") as stream:
         for sample in range(sample_count):
@@ -132,12 +123,17 @@ def prepare_fastgwa_2df(gcta, work, sandwich=True, sample_count=4096, marker_cou
     repeat_plink(base, prefix, repeats)
     pheno, qcovar, envir = write_benchmark_phenotypes(prefix, sample_count)
     arguments = [
-        "--bfile", prefix,
+        "--bfile",
+        prefix,
         "--fastGWA-lr",
-        "--pheno", pheno,
-        "--qcovar", qcovar,
-        "--envir", envir,
-        "--seed", 12345,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--envir",
+        envir,
+        "--seed",
+        12345,
     ]
     if not sandwich:
         arguments.append("--noSandwich")
@@ -158,12 +154,17 @@ def prepare_fastgwa_family(gcta, work, option, envir, sample_count=1024, marker_
         ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
     )
     arguments = [
-        "--bfile", prefix,
-        "--grm-sparse", sparse,
+        "--bfile",
+        prefix,
+        "--grm-sparse",
+        sparse,
         option,
-        "--pheno", pheno,
-        "--qcovar", qcovar,
-        "--seed", 12345,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--seed",
+        12345,
     ]
     if envir:
         arguments.extend(("--envir", envir_path))
@@ -196,15 +197,23 @@ def prepare_greml(gcta, data, work):
         "grm",
         ["--bfile", legacy, "--keep", keep, "--make-grm"],
     )
-    return [
-        "--grm", grm,
-        "--pheno", legacy.with_suffix(".phen"),
-        "--reml",
-        "--reml-priors", 0.5,
-        "--reml-maxit", 100,
-        "--reml-no-lrt",
-        "--reml-est-fix",
-    ], 1024, 1000
+    return (
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            legacy.with_suffix(".phen"),
+            "--reml",
+            "--reml-priors",
+            0.5,
+            "--reml-maxit",
+            100,
+            "--reml-no-lrt",
+            "--reml-est-fix",
+        ],
+        1024,
+        1000,
+    )
 
 
 def prepare_fastgwa(gcta, work, scenario):
@@ -268,9 +277,7 @@ def prepare_scenario(gcta, data, work, scenario):
         extra = () if scenario == "fastgwa_2df_mixed" else ("--noSandwich",)
         return prepare_fastgwa_family(gcta, work, "--fastGWA-mlm", True, extra=extra)
     if scenario == "fastgwa_glmm_large":
-        return prepare_fastgwa_family(
-            gcta, work, "--fastGWA-mlm-binary", False, extra=("--mpheno", "2")
-        )
+        return prepare_fastgwa_family(gcta, work, "--fastGWA-mlm-binary", False, extra=("--mpheno", "2"))
     if scenario == "ld_matrix":
         return prepare_ld_matrix(work)
     if scenario == "ld_matrix_dense":
@@ -354,8 +361,11 @@ def measure(command, work_dir, name, threads, cpus=None):
     with console_path.open("w", encoding="utf-8") as console:
         subprocess.run(
             [
-                sys.executable, "-c", MEASURE_HELPER,
-                str(result_path), json.dumps([str(argument) for argument in command]),
+                sys.executable,
+                "-c",
+                MEASURE_HELPER,
+                str(result_path),
+                json.dumps([str(argument) for argument in command]),
             ],
             cwd=work_dir,
             env=environment,
@@ -425,9 +435,7 @@ def main():
     work = Path(args.work).resolve()
     data = Path(args.data).resolve()
     scenario_work = work / args.scenario
-    arguments, sample_count, marker_count = prepare_scenario(
-        gcta, data, scenario_work, args.scenario
-    )
+    arguments, sample_count, marker_count = prepare_scenario(gcta, data, scenario_work, args.scenario)
 
     source_commit, source_dirty = source_state()
     results = {
@@ -452,13 +460,13 @@ def main():
         command = [
             gcta,
             *arguments,
-            "--out", output,
-            "--thread-num", threads,
+            "--out",
+            output,
+            "--thread-num",
+            threads,
         ]
         measure(command, thread_work, "warmup", threads, cpus)
-        measurements = [
-            measure(command, thread_work, f"run_{run}", threads, cpus) for run in range(args.repeat)
-        ]
+        measurements = [measure(command, thread_work, f"run_{run}", threads, cpus) for run in range(args.repeat)]
         results["measurements"][str(threads)] = measurements
         elapsed = [measurement["elapsed_seconds"] for measurement in measurements]
         print(

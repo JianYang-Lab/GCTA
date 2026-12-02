@@ -1,0 +1,5 @@
+# Commits that only reformat code or rename identifiers: skip them in git blame.
+# Enable with: git config blame.ignoreRevsFile .git-blame-ignore-revs
+058e936b0d8f8f091c18d5f46c42e24e97f59ab3
+79ffc842385ff092fb080a2f503450e7e58f53fd
+5eb8ad6f9fad78a0afb268e914bf217cb35887c0

@@ -3,9 +3,9 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import tempfile
 import urllib.request
+from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent
 MANIFEST_PATH = DATA_DIR / "manifest.json"
@@ -20,10 +20,7 @@ def sha256(path):
 
 
 def source_url(manifest, path):
-    return (
-        f"{manifest['source_repository']}/raw/{manifest['source_commit']}/"
-        f"{manifest['source_directory']}/{path.name}"
-    )
+    return f"{manifest['source_repository']}/raw/{manifest['source_commit']}/{manifest['source_directory']}/{path.name}"
 
 
 def validate_plink(prefix):
@@ -38,9 +35,7 @@ def validate_plink(prefix):
         assert stream.read(3) == b"\x6c\x1b\x01", f"Invalid BED header: {bed_path}"
     expected_size = 3 + marker_count * ((sample_count + 3) // 4)
     actual_size = bed_path.stat().st_size
-    assert actual_size == expected_size, (
-        f"Invalid BED size: {bed_path}: {actual_size} != {expected_size}"
-    )
+    assert actual_size == expected_size, f"Invalid BED size: {bed_path}: {actual_size} != {expected_size}"
 
 
 def main():

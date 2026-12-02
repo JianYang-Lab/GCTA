@@ -23,8 +23,7 @@ def make_fixture(work_dir):
     lines = prefix.with_suffix(".fam").read_text(encoding="utf-8").splitlines()
     prefix.with_suffix(".fam").write_text(
         "".join(
-            f"{line.split()[0]}\t{line.split()[1]}\t0\t0\t{sex}\t-9\n"
-            for line, sex in zip(lines, SEXES)
+            f"{line.split()[0]}\t{line.split()[1]}\t0\t0\t{sex}\t-9\n" for line, sex in zip(lines, SEXES, strict=False)
         ),
         encoding="utf-8",
     )
@@ -39,7 +38,7 @@ def expected_rows(include_unknown=False, minimum_maf=0.0, maximum_maf=0.5):
         dosage = 0.0
         male_hom_alt_n = 0
         male_het_n = 0
-        for value, sex in zip(marker, SEXES):
+        for value, sex in zip(marker, SEXES, strict=False):
             if value is None or (sex == 0 and not include_unknown):
                 continue
             valid_n += 1
@@ -80,7 +79,7 @@ def check_output(
     assert rows[0] == ["CHR", "SNP", "POS", "A1", "A2", "AF", "NCHROBS"]
     expected = expected_rows(include_unknown, minimum_maf, maximum_maf)
     assert len(rows) == len(expected) + 1
-    for fields, (index, frequency, valid_alleles) in zip(rows[1:], expected):
+    for fields, (index, frequency, valid_alleles) in zip(rows[1:], expected, strict=False):
         assert fields[:5] == ["23", f"rs{index}", str(1000 + index), "A", "G"]
         assert math.isclose(float(fields[5]), frequency, rel_tol=1e-6, abs_tol=1e-6)
         assert fields[6] == str(valid_alleles)
@@ -98,20 +97,33 @@ def check_sum_output(gcta, work_dir, threads):
     )
     rows = read_table(output.with_suffix(".sum"))
     assert rows[0] == [
-        "CHR", "SNP", "POS", "A1", "A2",
-        "AAm", "ABm", "BBm", "Mm", "AAf", "ABf", "BBf", "Mf",
+        "CHR",
+        "SNP",
+        "POS",
+        "A1",
+        "A2",
+        "AAm",
+        "ABm",
+        "BBm",
+        "Mm",
+        "AAf",
+        "ABf",
+        "BBf",
+        "Mf",
     ]
     assert len(rows) == len(MARKERS) + 1
-    for fields, (index, marker) in zip(rows[1:], enumerate(MARKERS)):
+    for fields, (index, marker) in zip(rows[1:], enumerate(MARKERS), strict=False):
         counts = []
         for sex in (1, 2):
-            values = [value for value, sample_sex in zip(marker, SEXES) if sample_sex == sex]
-            counts.extend([
-                values.count(2),
-                values.count(1),
-                values.count(0),
-                values.count(None),
-            ])
+            values = [value for value, sample_sex in zip(marker, SEXES, strict=False) if sample_sex == sex]
+            counts.extend(
+                [
+                    values.count(2),
+                    values.count(1),
+                    values.count(0),
+                    values.count(None),
+                ]
+            )
         assert fields[:5] == ["23", f"rs{index}", str(1000 + index), "A", "G"]
         assert fields[5:] == [str(value) for value in counts]
     return output.with_suffix(".sum")

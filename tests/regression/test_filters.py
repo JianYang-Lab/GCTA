@@ -86,14 +86,11 @@ def scenario_configuration(scenario, work_dir):
         minimum_maf = 0.2
         filter_maf = True
 
-    markers = [
-        [MARKERS[index][sample] for sample in sample_indices]
-        for index in sorted(marker_indices)
-    ]
+    markers = [[MARKERS[index][sample] for sample in sample_indices] for index in sorted(marker_indices)]
     if filter_maf:
         selected = [
             (index, marker)
-            for index, marker in zip(sorted(marker_indices), markers)
+            for index, marker in zip(sorted(marker_indices), markers, strict=False)
             if minimum_maf <= marker_frequency(marker)[1] <= maximum_maf
         ]
         marker_indices = {index for index, _ in selected}
@@ -105,7 +102,7 @@ def check_frequency(path, marker_indices, sample_indices):
     rows = read_table(path)
     assert rows[0] == ["CHR", "SNP", "POS", "A1", "A2", "AF", "NCHROBS"]
     assert len(rows) == len(marker_indices) + 1
-    for fields, index in zip(rows[1:], marker_indices):
+    for fields, index in zip(rows[1:], marker_indices, strict=False):
         marker = [MARKERS[index][sample] for sample in sample_indices]
         frequency, _, chromosome_count = marker_frequency(marker)
         assert fields[:5] == [str(CHROMOSOMES[index]), f"rs{index}", str(1000 + index), "A", "G"]
@@ -137,7 +134,7 @@ def check_scenario(gcta, work_dir, scenario, threads):
     expected_values, expected_counts = expected_grm(
         [
             marker
-            for index, marker in zip(marker_indices, markers)
+            for index, marker in zip(marker_indices, markers, strict=False)
             if CHROMOSOMES[index] <= (23 if scenario == "autosome_num" else 22)
         ],
         0,

@@ -22,7 +22,7 @@ MISSING_PHENOTYPE = 8
 def make_fixture(work_dir):
     prefix = Path(work_dir) / "input" / "data"
     write_plink(prefix, MARKERS)
-    phenotypes = [0.3 + 0.7 * covariate + residual for covariate, residual in zip(COVARIATES, RESIDUALS)]
+    phenotypes = [0.3 + 0.7 * covariate + residual for covariate, residual in zip(COVARIATES, RESIDUALS, strict=False)]
     pheno = prefix.with_suffix(".phen")
     pheno.write_text(
         "".join(
@@ -47,14 +47,10 @@ def expected_cphen(phenotypes):
     mean_phenotype = sum(observed) / len(observed)
     centered_covariates = [value - mean_covariate for value in covariates]
     slope = sum(
-        covariate * (value - mean_phenotype)
-        for covariate, value in zip(centered_covariates, observed)
+        covariate * (value - mean_phenotype) for covariate, value in zip(centered_covariates, observed, strict=False)
     ) / sum(value * value for value in centered_covariates)
     intercept = mean_phenotype - slope * mean_covariate
-    return [
-        (index, phenotypes[index] - intercept - slope * COVARIATES[index])
-        for index in indices
-    ]
+    return [(index, phenotypes[index] - intercept - slope * COVARIATES[index]) for index in indices]
 
 
 def check_output(gcta, work_dir, threads):
@@ -64,19 +60,23 @@ def check_output(gcta, work_dir, threads):
         work_dir,
         "fastgwa",
         [
-            "--bfile", prefix,
+            "--bfile",
+            prefix,
             "--fastGWA-lr",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
             "--save-pheno",
-            "--seed", 12345,
+            "--seed",
+            12345,
         ],
         threads=threads,
     )
     rows = read_table(Path(f"{output}.fastGWA.cphen"))
     expected = expected_cphen(phenotypes)
     assert len(rows) == len(expected)
-    for fields, (index, residual) in zip(rows, expected):
+    for fields, (index, residual) in zip(rows, expected, strict=False):
         assert fields[:2] == ["F1", f"I{index}"]
         assert math.isclose(float(fields[2]), residual, rel_tol=2e-6, abs_tol=2e-6)
     return output

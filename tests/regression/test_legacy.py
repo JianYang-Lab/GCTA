@@ -28,10 +28,7 @@ def expected_legacy_grm(markers, algorithm):
         marker_count += 1
         if algorithm == 0:
             scale = math.sqrt(1.0 / variance) if variance >= 1e-50 else 0.0
-            values = [
-                (value - 2.0 * frequency) * scale if value is not None else 0.0
-                for value in marker
-            ]
+            values = [(value - 2.0 * frequency) * scale if value is not None else 0.0 for value in marker]
         else:
             values = [value - 2.0 * frequency if value is not None else 0.0 for value in marker]
         for row in range(sample_count):
@@ -94,10 +91,7 @@ def make_mbfile_fixture(work_dir):
             chromosomes=[partition + 1] * (stop - start),
         )
         prefix.with_suffix(".bim").write_text(
-            "".join(
-                f"{partition + 1} rs{index} 0 {1000 + index} A G\n"
-                for index in range(start, stop)
-            ),
+            "".join(f"{partition + 1} rs{index} 0 {1000 + index} A G\n" for index in range(start, stop)),
             encoding="utf-8",
         )
         prefixes.append(prefix)
@@ -132,7 +126,7 @@ def check_frequency(gcta, work_dir, threads):
     output = run_gcta(gcta, work_dir, "freq", ["--bfile", prefix, "--freq-v1"], threads=threads)
     lines = [line.split() for line in output.with_suffix(".freq").read_text().splitlines()]
     assert len(lines) == len(markers)
-    for index, (fields, marker) in enumerate(zip(lines, markers)):
+    for index, (fields, marker) in enumerate(zip(lines, markers, strict=False)):
         observed = [value for value in marker if value is not None]
         expected = sum(observed) / (2.0 * len(observed))
         assert fields[:2] == [f"rs{index}", "A"]
@@ -169,9 +163,7 @@ def main():
         assert single.read_bytes() == multi.read_bytes()
     elif args.scenario == "threads_alias":
         prefix, _, _ = make_fixture(work / "input")
-        standard = run_gcta(
-            args.gcta, work, "standard", ["--bfile", prefix, "--make-grm"], threads=4
-        )
+        standard = run_gcta(args.gcta, work, "standard", ["--bfile", prefix, "--make-grm"], threads=4)
         alias = run_gcta(
             args.gcta,
             work,

@@ -1,0 +1,5 @@
+line-length = 120
+exclude = ["third_party", "build"]
+
+[lint]
+select = ["E", "F", "I", "B"]

@@ -1,6 +1,6 @@
 import math
-from pathlib import Path
 import random
+from pathlib import Path
 
 
 def family_markers(sample_count=128, marker_count=2049):
@@ -12,7 +12,6 @@ def family_markers(sample_count=128, marker_count=2049):
     chromosomes = []
 
     for marker_index in range(marker_count):
-        frequency = 0.02 + (marker_index % 480) / 1000.0
         marker = [rng.randrange(2) + rng.randrange(2) for _ in range(founder_count)]
         for offspring in range(founder_count):
             family = offspring // 2
@@ -66,18 +65,11 @@ def write_family_phenotypes(prefix, markers, case_fraction=0.5):
     variance = sum((value - mean) ** 2 for value in genetic) / sample_count
     assert variance > 0
     genetic = [(value - mean) / math.sqrt(variance) for value in genetic]
-    quantitative_covariates = [
-        (rng.gauss(0.0, 1.0), rng.gauss(0.0, 1.0)) for _ in range(sample_count)
-    ]
+    quantitative_covariates = [(rng.gauss(0.0, 1.0), rng.gauss(0.0, 1.0)) for _ in range(sample_count)]
     quantitative = []
     for sample in range(sample_count):
         qcovar1, qcovar2 = quantitative_covariates[sample]
-        value = (
-            math.sqrt(0.7) * genetic[sample]
-            + math.sqrt(0.3) * rng.gauss(0.0, 1.0)
-            + 0.2 * qcovar1
-            - 0.1 * qcovar2
-        )
+        value = math.sqrt(0.7) * genetic[sample] + math.sqrt(0.3) * rng.gauss(0.0, 1.0) + 0.2 * qcovar1 - 0.1 * qcovar2
         quantitative.append(value)
     assert 0.0 < case_fraction < 1.0
     case_count = max(1, min(sample_count - 1, round(sample_count * case_fraction)))
@@ -87,10 +79,7 @@ def write_family_phenotypes(prefix, markers, case_fraction=0.5):
     binary = [1 if value > threshold else 0 for value in quantitative]
 
     prefix.with_suffix(".phen").write_text(
-        "".join(
-            f"F1\tI{sample}\t{quantitative[sample]:.17g}\t{binary[sample]}\n"
-            for sample in range(sample_count)
-        ),
+        "".join(f"F1\tI{sample}\t{quantitative[sample]:.17g}\t{binary[sample]}\n" for sample in range(sample_count)),
         encoding="utf-8",
     )
     prefix.with_suffix(".qcovar").write_text(

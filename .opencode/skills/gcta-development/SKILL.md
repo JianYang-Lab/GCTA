@@ -314,6 +314,11 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 - Build in Debug mode: `cmake -DCMAKE_BUILD_TYPE=Debug ...`.
 - The `--verbose` flag shows peak memory usage on Linux.
 
+## Style and test wiring
+
+- `clang-format` with the root `.clang-format` is authoritative for C/C++ formatting; never hand-format around it. The `style.audit` ctest runs `tests/audit_style.py` and also enforces include order, `#pragma` rules and naming.
+- The CMake test helpers (`gcta_add_unit_test`, `gcta_link_math`, `gcta_add_regression_test`) live in `tests/CMakeLists.txt`; add new unit tests through them instead of copying the executable/test boilerplate.
+
 ## Conventions
 
 - **No comments** unless explicitly necessary (codebase style).

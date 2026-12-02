@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 
 import argparse
-from collections import Counter
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
-
+from collections import Counter
+from pathlib import Path
 
 SPEC_PATTERN = re.compile(r"\{([^{}]*)\}", re.DOTALL)
 COVERED_EVIDENCE = {"independent_oracle", "format_decode", "error_path", "characterization"}
@@ -15,9 +14,7 @@ IMPLEMENTATION_STATUSES = {"noop", "unsupported"}
 
 
 def parsed_flags(source):
-    spec_source = (source / "src/cli/LegacyOptionSpec.cpp").read_text(
-        encoding="utf-8"
-    )
+    spec_source = (source / "src/cli/LegacyOptionSpec.cpp").read_text(encoding="utf-8")
     v2 = set()
     legacy = set()
     for body in SPEC_PATTERN.findall(spec_source):
@@ -50,8 +47,7 @@ def audit(source, build):
     entries = ledger["flags"]
     actual = set(entries)
     assert actual == expected, (
-        f"Ledger/parser mismatch; missing={sorted(expected - actual)}, "
-        f"stale={sorted(actual - expected)}"
+        f"Ledger/parser mismatch; missing={sorted(expected - actual)}, stale={sorted(actual - expected)}"
     )
     assert len(v2) == ledger["m1"]["expected_v2_unique_flags"], "Unexpected v2 flag count"
     legacy_mains = set(ledger["m1"]["legacy_main_flags"])
@@ -61,9 +57,7 @@ def audit(source, build):
     tests = available_tests(build) if build else set()
     for flag in sorted(expected):
         entry = entries[flag]
-        expected_parsers = sorted(
-            parser for parser, flags in (("legacy", legacy), ("v2", v2)) if flag in flags
-        )
+        expected_parsers = sorted(parser for parser, flags in (("legacy", legacy), ("v2", v2)) if flag in flags)
         if sorted(entry["parsers"]) != expected_parsers:
             errors.append(f"{flag}: parser paths {entry['parsers']} != {expected_parsers}")
         m1 = flag in v2 or flag in legacy_mains
@@ -115,12 +109,9 @@ def audit(source, build):
 
 
 def run_covered(build, ledger):
-    mapped = sorted({
-        test
-        for entry in ledger["flags"].values()
-        if entry["status"] == "covered"
-        for test in entry["tests"]
-    })
+    mapped = sorted(
+        {test for entry in ledger["flags"].values() if entry["status"] == "covered" for test in entry["tests"]}
+    )
     assert mapped, "No covered tests mapped"
     expression = "^(" + "|".join(re.escape(test) for test in mapped) + ")$"
     result = subprocess.run(
@@ -148,13 +139,8 @@ def main():
     counts = {status: 0 for status in ("covered", "deferred", "excluded")}
     for entry in ledger["flags"].values():
         counts[entry["status"]] += 1
-    implementation = Counter(
-        entry.get("implementation_status", "verified") for entry in ledger["flags"].values()
-    )
-    print(
-        f"CLI ledger passed: {len(ledger['flags'])} flags; {counts}; "
-        f"implementation={dict(implementation)}"
-    )
+    implementation = Counter(entry.get("implementation_status", "verified") for entry in ledger["flags"].values())
+    print(f"CLI ledger passed: {len(ledger['flags'])} flags; {counts}; implementation={dict(implementation)}")
 
 
 if __name__ == "__main__":

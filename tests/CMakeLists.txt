@@ -1,6 +1,6 @@
 set(GCTA_TEST_DATA "${CMAKE_CURRENT_SOURCE_DIR}/data")
 set(GCTA_TEST_REGRESSION "${CMAKE_CURRENT_SOURCE_DIR}/regression")
-set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Legacy gcta64 reference binary for old/new differential tests")
+set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Reference gcta64 for differential tests")
 if(LINUX)
     add_library(gcta_test_random_device SHARED random_device_determinism.cpp)
 endif()
@@ -18,7 +18,8 @@ if(GCTA_LEGACY_REFERENCE)
     endif()
     add_test(
         NAME cli.legacy.differential.clean
-        COMMAND ${CMAKE_COMMAND} -E remove_directory "${CMAKE_CURRENT_BINARY_DIR}/output/cli.legacy.differential"
+        COMMAND ${CMAKE_COMMAND} -E remove_directory
+            "${CMAKE_CURRENT_BINARY_DIR}/output/cli.legacy.differential"
     )
     set_tests_properties(cli.legacy.differential.clean PROPERTIES
         LABELS "differential" FIXTURES_SETUP "legacy_differential_work"
@@ -62,6 +63,35 @@ function(gcta_add_regression_test test_name script scenario label)
     set_property(GLOBAL APPEND PROPERTY GCTA_LEDGER_TESTS ${test_name})
 endfunction()
 
+function(gcta_link_math target)
+    if(APPLE)
+        target_include_directories(${target} PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
+        target_link_libraries(${target} ${ACCELERATE_LIBRARY})
+    else()
+        target_link_libraries(${target} MKL::MKL)
+    endif()
+endfunction()
+
+# Every unit test target is a single .cpp of the same name. The helper keeps
+# the executable, include directory and test registration in one place; the
+# keywords carry the per-test deviations.
+function(gcta_add_unit_test test_name target)
+    cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "" "LIBRARIES;ARGS;ENVIRONMENT")
+    add_executable(${target} ${target}.cpp)
+    target_include_directories(${target} PRIVATE "${CMAKE_SOURCE_DIR}/include")
+    if(arg_LIBRARIES)
+        target_link_libraries(${target} ${arg_LIBRARIES})
+    endif()
+    if(arg_MATH)
+        gcta_link_math(${target})
+    endif()
+    add_test(NAME ${test_name} COMMAND ${target} ${arg_ARGS})
+    set_tests_properties(${test_name} PROPERTIES LABELS "unit" TIMEOUT 120)
+    if(arg_ENVIRONMENT)
+        set_tests_properties(${test_name} PROPERTIES ENVIRONMENT "${arg_ENVIRONMENT}")
+    endif()
+endfunction()
+
 add_test(
     NAME cli.ledger.audit
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_cli_ledger.py"
@@ -74,6 +104,26 @@ set_tests_properties(cli.ledger.audit PROPERTIES
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
 
+find_program(CLANG_FORMAT_EXECUTABLE clang-format)
+find_program(RUFF_EXECUTABLE ruff)
+if(CLANG_FORMAT_EXECUTABLE AND RUFF_EXECUTABLE)
+    add_test(
+        NAME style.audit
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_style.py"
+            --source "${CMAKE_SOURCE_DIR}"
+            --clang-format "${CLANG_FORMAT_EXECUTABLE}"
+            --ruff "${RUFF_EXECUTABLE}"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    )
+    set_tests_properties(style.audit PROPERTIES
+        LABELS "audit"
+        TIMEOUT 900
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+    )
+else()
+    message(STATUS "style.audit skipped: clang-format/ruff not found")
+endif()
+
 gcta_add_regression_test(grm.standard test_grm.py standard unit)
 gcta_add_regression_test(grm.weighted test_grm.py weighted unit)
 gcta_add_regression_test(grm.missing test_grm.py missing unit)
@@ -84,10 +134,18 @@ gcta_add_regression_test(grm.partitions test_grm.py partitions integration)
 gcta_add_regression_test(grm.xchr test_grm_x.py x integration)
 gcta_add_regression_test(grm.dominance test_grm_x.py dominance integration)
 gcta_add_regression_test(geno.decoding test_geno.py decoding integration)
-foreach(scenario IN ITEMS qcovar covar qcovar_covar rcovar qcovar_rcovar covar_rcovar qcovar_covar_rcovar envir qcovar_envir covar_envir qcovar_covar_envir rcovar_envir qcovar_rcovar_envir covar_rcovar_envir qcovar_covar_rcovar_envir na_filtering duplicate_ids non_numeric single_level single_rank_level disjoint_samples)
+foreach(scenario IN ITEMS
+    qcovar covar qcovar_covar rcovar qcovar_rcovar covar_rcovar qcovar_covar_rcovar envir
+    qcovar_envir covar_envir qcovar_covar_envir rcovar_envir qcovar_rcovar_envir
+    covar_rcovar_envir qcovar_covar_rcovar_envir na_filtering duplicate_ids non_numeric
+    single_level single_rank_level disjoint_samples)
     gcta_add_regression_test(covar.${scenario} test_covar.py ${scenario} integration)
 endforeach()
-foreach(scenario IN ITEMS bgen_sample bgen_sample_bad_header bgen_sample_inconsistent_row fam_variations fam_short_row pheno_numeric_missing pheno_inconsistent_rows pheno_duplicate_ids pheno_too_few_columns pheno_missing_selected_column duplicate_keep_remove keep_one_column keep_missing_file remove_all)
+foreach(scenario IN ITEMS
+    bgen_sample bgen_sample_bad_header bgen_sample_inconsistent_row fam_variations fam_short_row
+    pheno_numeric_missing pheno_inconsistent_rows pheno_duplicate_ids pheno_too_few_columns
+    pheno_missing_selected_column duplicate_keep_remove keep_one_column keep_missing_file
+    remove_all)
     gcta_add_regression_test(pheno.${scenario} test_pheno.py ${scenario} integration)
 endforeach()
 gcta_add_regression_test(filter.maf test_filters.py maf integration)
@@ -102,25 +160,34 @@ gcta_add_regression_test(filter.combined test_filters.py combined integration)
 gcta_add_regression_test(workflow.greml test_workflows.py greml integration)
 gcta_add_regression_test(workflow.pca test_workflows.py pca integration)
 gcta_add_regression_test(workflow.fastgwa_lr test_workflows.py fastgwa_lr integration)
-gcta_add_regression_test(workflow.fastgwa_lr_nofilter test_workflows.py fastgwa_lr_nofilter integration)
+gcta_add_regression_test(workflow.fastgwa_lr_nofilter test_workflows.py
+    fastgwa_lr_nofilter integration)
 gcta_add_regression_test(workflow.fastgwa_save_pheno test_save_pheno.py save_pheno integration)
 gcta_add_regression_test(workflow.mlma test_workflows.py mlma integration)
 gcta_add_regression_test(workflow.fastgwa_exact test_workflows.py fastgwa_exact integration)
 gcta_add_regression_test(workflow.fastgwa_mlm test_workflows.py fastgwa_mlm integration)
 gcta_add_regression_test(workflow.fastgwa_glmm test_workflows.py fastgwa_glmm integration)
 gcta_add_regression_test(analysis.burden test_burden.py binary integration)
-gcta_add_regression_test(analysis.fastgwa_he_envir test_fastgwa_coverage.py he_envir_grid integration)
-gcta_add_regression_test(analysis.fastgwa_rare_spa test_fastgwa_coverage.py rare_variant_spa integration)
-gcta_add_regression_test(analysis.fastgwa_binary_diagnostics test_fastgwa_coverage.py binary_glmm_diagnostics integration)
-gcta_add_regression_test(model.envir_sandwich test_fastgwa_coverage.py envir_model_sandwich integration)
-gcta_add_regression_test(model.envir_nosandwich test_fastgwa_coverage.py envir_model_nosandwich integration)
-gcta_add_regression_test(analysis.fastgwa_vg_fallback test_fastgwa_coverage.py nonsignificant_vg_fallback integration)
-gcta_add_regression_test(analysis.fastgwa_covar_sanitation test_fastgwa_coverage.py covariate_sanitation integration)
+gcta_add_regression_test(analysis.fastgwa_he_envir test_fastgwa_coverage.py
+    he_envir_grid integration)
+gcta_add_regression_test(analysis.fastgwa_rare_spa test_fastgwa_coverage.py
+    rare_variant_spa integration)
+gcta_add_regression_test(analysis.fastgwa_binary_diagnostics test_fastgwa_coverage.py
+    binary_glmm_diagnostics integration)
+gcta_add_regression_test(model.envir_sandwich test_fastgwa_coverage.py
+    envir_model_sandwich integration)
+gcta_add_regression_test(model.envir_nosandwich test_fastgwa_coverage.py
+    envir_model_nosandwich integration)
+gcta_add_regression_test(analysis.fastgwa_vg_fallback test_fastgwa_coverage.py
+    nonsignificant_vg_fallback integration)
+gcta_add_regression_test(analysis.fastgwa_covar_sanitation test_fastgwa_coverage.py
+    covariate_sanitation integration)
 gcta_add_regression_test(analysis.fastgwa_bgen_info test_fastgwa_bgen.py bgen_info integration)
 gcta_add_regression_test(analysis.fastgwa_reml_detail test_fastgwa_bgen.py reml_detail integration)
 gcta_add_regression_test(analysis.fastgwa_empty_grm test_fastgwa_bgen.py empty_grm integration)
 gcta_add_regression_test(workflow.fastgwa_2df test_fastgwa_2df.py linear_sandwich integration)
-gcta_add_regression_test(workflow.fastgwa_2df_linear_nosandwich test_fastgwa_2df.py linear_nosandwich integration)
+gcta_add_regression_test(workflow.fastgwa_2df_linear_nosandwich test_fastgwa_2df.py
+    linear_nosandwich integration)
 gcta_add_regression_test(workflow.fastgwa_2df_mixed test_fastgwa_2df.py mixed_sandwich integration)
 gcta_add_regression_test(workflow.mlma_loco test_workflows.py mlma_loco integration)
 gcta_add_regression_test(analysis.mlma_internal_grm test_mlma_internal_grm.py internal_grm unit)
@@ -137,15 +204,18 @@ gcta_add_regression_test(workflow.gsmr_multi_trait test_gsmr.py multi_trait inte
 gcta_add_regression_test(workflow.gsmr_correlated test_gsmr.py correlated integration)
 gcta_add_regression_test(workflow.gsmr_heidi test_gsmr.py heidi integration)
 gcta_add_regression_test(workflow.gsmr_overlap_ldsc test_gsmr.py overlap_ldsc integration)
-gcta_add_regression_test(workflow.gsmr_overlap_correlation test_gsmr.py overlap_correlation integration)
+gcta_add_regression_test(workflow.gsmr_overlap_correlation test_gsmr.py
+    overlap_correlation integration)
 gcta_add_regression_test(error.gsmr_overlap_invalid test_gsmr.py invalid_overlap integration)
 gcta_add_regression_test(workflow.mtcojo test_mtcojo.py output integration)
 gcta_add_regression_test(workflow.mtcojo_compressed_flip test_mtcojo.py compressed_flip integration)
 gcta_add_regression_test(workflow.mtcojo_internal_bxy test_mtcojo.py internal_bxy integration)
 gcta_add_regression_test(error.mtcojo_missing_ld test_mtcojo.py missing_ld integration)
 gcta_add_regression_test(workflow.mtcojo_beta_heidi test_mtcojo.py beta_heidi_global integration)
-gcta_add_regression_test(workflow.mtcojo_beta_shortfall test_mtcojo.py beta_heidi_shortfall integration)
-gcta_add_regression_test(workflow.mtcojo_multi_covar test_mtcojo.py multi_covar_external_bxy integration)
+gcta_add_regression_test(workflow.mtcojo_beta_shortfall test_mtcojo.py
+    beta_heidi_shortfall integration)
+gcta_add_regression_test(workflow.mtcojo_multi_covar test_mtcojo.py
+    multi_covar_external_bxy integration)
 gcta_add_regression_test(workflow.mtcojo_compressed_ld test_mtcojo.py compressed_ld integration)
 gcta_add_regression_test(workflow.mtcojo_qc_badsnps test_mtcojo.py qc_badsnps integration)
 gcta_add_regression_test(error.mtcojo_freq_overflow test_mtcojo.py freq_overflow_error integration)
@@ -154,23 +224,31 @@ gcta_add_regression_test(workflow.erm_std test_expression.py erm_std integration
 gcta_add_regression_test(workflow.erm_center test_expression.py erm_center integration)
 gcta_add_regression_test(workflow.erm_individual test_expression.py erm_individual integration)
 gcta_add_regression_test(workflow.erm_gz test_expression.py erm_gz integration)
-gcta_add_regression_test(error.expression_duplicate_probe test_expression.py duplicate_probe integration)
+gcta_add_regression_test(error.expression_duplicate_probe test_expression.py
+    duplicate_probe integration)
 gcta_add_regression_test(workflow.ecojo_select test_expression.py ecojo_select integration)
 gcta_add_regression_test(workflow.ecojo_blup test_expression.py ecojo_blup integration)
 gcta_add_regression_test(workflow.ecojo_no_signal test_expression.py ecojo_no_signal integration)
 gcta_add_regression_test(workflow.ecojo_collinear test_expression.py ecojo_collinear integration)
-gcta_add_regression_test(workflow.erm_shared_missing test_expression.py erm_shared_missing integration)
-gcta_add_regression_test(error.erm_invalid_algorithm test_expression.py erm_invalid_algorithm integration)
+gcta_add_regression_test(workflow.erm_shared_missing test_expression.py
+    erm_shared_missing integration)
+gcta_add_regression_test(error.erm_invalid_algorithm test_expression.py
+    erm_invalid_algorithm integration)
 gcta_add_regression_test(error.erm_gz_io test_expression.py erm_gz_io_error integration)
-gcta_add_regression_test(error.expression_duplicate_sample test_expression.py duplicate_sample integration)
-gcta_add_regression_test(workflow.ecojo_single_signal test_expression.py ecojo_single_signal integration)
+gcta_add_regression_test(error.expression_duplicate_sample test_expression.py
+    duplicate_sample integration)
+gcta_add_regression_test(workflow.ecojo_single_signal test_expression.py
+    ecojo_single_signal integration)
 gcta_add_regression_test(workflow.ecojo_backward test_expression.py ecojo_backward integration)
-gcta_add_regression_test(workflow.ecojo_many_signals test_expression.py ecojo_many_signals integration)
-gcta_add_regression_test(workflow.ecojo_collinear_skip test_expression.py ecojo_collinear_skip integration)
+gcta_add_regression_test(workflow.ecojo_many_signals test_expression.py
+    ecojo_many_signals integration)
+gcta_add_regression_test(workflow.ecojo_collinear_skip test_expression.py
+    ecojo_collinear_skip integration)
 gcta_add_regression_test(workflow.ecojo_blup_zero test_expression.py ecojo_blup_zero integration)
 gcta_add_regression_test(workflow.ecojo_blup_lu test_expression.py ecojo_blup_lu integration)
 gcta_add_regression_test(error.ecojo_too_many test_expression.py ecojo_too_many integration)
-gcta_add_regression_test(error.ecojo_output_errors test_expression.py ecojo_output_errors integration)
+gcta_add_regression_test(error.ecojo_output_errors test_expression.py
+    ecojo_output_errors integration)
 gcta_add_regression_test(format.raw_modern test_raw.py modern integration)
 gcta_add_regression_test(format.raw_old test_raw.py old integration)
 gcta_add_regression_test(error.raw_snp_mismatch test_raw.py mismatch integration)
@@ -182,7 +260,9 @@ if(DEFINED ENV{LD_PRELOAD} AND NOT "$ENV{LD_PRELOAD}" STREQUAL "")
     set(GCTA_TEST_SIMU_EMB_PRELOAD "$ENV{LD_PRELOAD}:$<TARGET_FILE:gcta_test_random_device>")
 endif()
 if(LINUX)
-    set_tests_properties(workflow.simu_emb PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;LD_PRELOAD=${GCTA_TEST_SIMU_EMB_PRELOAD}")
+    set_tests_properties(workflow.simu_emb PROPERTIES
+
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;LD_PRELOAD=${GCTA_TEST_SIMU_EMB_PRELOAD}")
 endif()
 gcta_add_regression_test(error.simu_seed test_simu.py bad_seed integration)
 gcta_add_regression_test(workflow.fst test_fst.py output integration)
@@ -195,7 +275,8 @@ gcta_add_regression_test(error.truncated_bed test_errors.py truncated_bed integr
 gcta_add_regression_test(error.unwritable_output test_errors.py unwritable_output integration)
 gcta_add_regression_test(error.grm_short_write test_errors.py grm_short_write integration)
 set_tests_properties(error.grm_short_write PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
-gcta_add_regression_test(error.legacy_invalid_option test_errors.py legacy_invalid_option integration)
+gcta_add_regression_test(error.legacy_invalid_option test_errors.py
+    legacy_invalid_option integration)
 gcta_add_regression_test(error.main_options test_main.py errors integration)
 gcta_add_regression_test(error.geno_options test_errors.py geno_options integration)
 gcta_add_regression_test(legacy.grm_v1 test_legacy.py grm integration)
@@ -203,14 +284,26 @@ gcta_add_regression_test(legacy.freq_v1 test_legacy.py frequency integration)
 gcta_add_regression_test(cli.threads_alias test_legacy.py threads_alias integration)
 gcta_add_regression_test(cli.dispatch test_dispatch.py dual_paths integration)
 gcta_add_regression_test(cli.subcommands.regression test_subcommands.py subcommands integration)
-foreach(scenario IN ITEMS components filters pruning partitions multifile pgen_inputs bgen_dosage grm_merge ld fastgwa_lr fastgwa_exact fastgwa_grammar fastgwa_binary fastgwa_ge inversion_errors obsolete_errors gsmr gsmr_errors ecojo acat_wind allowlisted_noops)
+foreach(scenario IN ITEMS
+    components filters pruning partitions multifile pgen_inputs bgen_dosage grm_merge ld
+    fastgwa_lr fastgwa_exact fastgwa_grammar fastgwa_binary fastgwa_ge inversion_errors
+    obsolete_errors gsmr gsmr_errors ecojo acat_wind allowlisted_noops)
     gcta_add_regression_test(cli.v2_flags.${scenario} test_v2_flags.py ${scenario} integration)
 endforeach()
-foreach(scenario IN ITEMS filters grm_controls ld_controls reml_controls reml_inputs bivar_controls mlma_controls simu_controls dosage_controls misc_controls)
-    gcta_add_regression_test(cli.legacy_modifiers.${scenario} test_legacy_modifiers.py ${scenario} integration)
+foreach(scenario IN ITEMS
+    filters grm_controls ld_controls reml_controls reml_inputs bivar_controls mlma_controls
+    simu_controls dosage_controls misc_controls)
+    gcta_add_regression_test(cli.legacy_modifiers.${scenario} test_legacy_modifiers.py
+        ${scenario} integration)
 endforeach()
-foreach(scenario IN ITEMS raw-files hapmap-genet-dst paa ibc make-grm-formats make-grm-d-formats make-grm-xchr-formats make-grm-inbred-formats recode ld ld-file ld-score-multi ld-score-region ld-max-rsq blup-snp cojo-select cojo-cond cojo-sblup fastbat-set fastbat-seg mbat-set gwas-adj-pc pc-loading project-loading hereg-bivar reml-variants grm-manipulate grm-merge grm-conversion grm-align make-bk grm-pca)
-    gcta_add_regression_test(cli.legacy_commands.${scenario} test_legacy_commands.py ${scenario} integration)
+foreach(scenario IN ITEMS
+    raw-files hapmap-genet-dst paa ibc make-grm-formats make-grm-d-formats make-grm-xchr-formats
+    make-grm-inbred-formats recode ld ld-file ld-score-multi ld-score-region ld-max-rsq blup-snp
+    cojo-select cojo-cond cojo-sblup fastbat-set fastbat-seg mbat-set gwas-adj-pc pc-loading
+    project-loading hereg-bivar reml-variants grm-manipulate grm-merge grm-conversion grm-align
+    make-bk grm-pca)
+    gcta_add_regression_test(cli.legacy_commands.${scenario} test_legacy_commands.py
+        ${scenario} integration)
 endforeach()
 gcta_add_regression_test(error.thread_conflict test_legacy.py thread_conflict integration)
 gcta_add_regression_test(error.ld_invalid_window test_errors.py ld_invalid_window integration)
@@ -260,699 +353,327 @@ gcta_add_regression_test(geno.freq_x_filtered test_freqx.py frequency_max_maf in
 gcta_add_regression_test(geno.sum_x test_freqx.py sum_geno integration)
 gcta_add_regression_test(error.freqx_no_x test_freqx.py no_x integration)
 
-add_executable(association_summary_test association_summary_test.cpp)
-target_include_directories(association_summary_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(association_summary_test associationsummary logger)
-add_test(NAME data.association_summary COMMAND association_summary_test)
-set_tests_properties(data.association_summary PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(snp_set_test snp_set_test.cpp)
-target_include_directories(snp_set_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(snp_set_test snpset)
-add_test(NAME data.snp_set COMMAND snp_set_test)
-set_tests_properties(data.snp_set PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(async_buffer_test async_buffer_test.cpp)
-target_include_directories(async_buffer_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(async_buffer_test Threads::Threads)
-add_test(NAME async.buffer COMMAND async_buffer_test)
-set_tests_properties(async.buffer PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(thread_pool_test thread_pool_test.cpp)
-target_include_directories(thread_pool_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(thread_pool_test threadpool Threads::Threads)
-add_test(NAME thread.pool COMMAND thread_pool_test)
-set_tests_properties(thread.pool PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(geno_lifecycle_test geno_lifecycle_test.cpp)
-target_include_directories(geno_lifecycle_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(geno_lifecycle_test
-    geno Pgenlib sqlite3 libzstd Threads::Threads zlib OpenMP::OpenMP_CXX ${CMAKE_DL_LIBS})
-add_test(
-    NAME geno.lifecycle
-    COMMAND geno_lifecycle_test "${GCTA_TEST_DATA}/gcta_legacy/toy")
-set_tests_properties(geno.lifecycle PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(bgen_payload_test bgen_payload_test.cpp)
-target_include_directories(bgen_payload_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(bgen_payload_test bgenvariant)
-add_test(NAME bgen.payload COMMAND bgen_payload_test)
-set_tests_properties(bgen.payload PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(he_test he_test.cpp)
-target_include_directories(he_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(he_test he)
-if(APPLE)
-    target_include_directories(he_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(he_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(he_test MKL::MKL)
-endif()
-add_test(NAME analysis.he COMMAND he_test)
-set_tests_properties(analysis.he PROPERTIES LABELS "unit" TIMEOUT 120)
+gcta_add_unit_test(data.association_summary association_summary_test
+    LIBRARIES associationsummary logger)
+
+gcta_add_unit_test(data.snp_set snp_set_test LIBRARIES snpset)
+
+gcta_add_unit_test(async.buffer async_buffer_test LIBRARIES Threads::Threads)
+
+gcta_add_unit_test(thread.pool thread_pool_test LIBRARIES threadpool Threads::Threads)
+
+gcta_add_unit_test(geno.lifecycle geno_lifecycle_test
+    LIBRARIES geno Pgenlib sqlite3 libzstd Threads::Threads zlib OpenMP::OpenMP_CXX
+        ${CMAKE_DL_LIBS}
+    ARGS "${GCTA_TEST_DATA}/gcta_legacy/toy")
+
+gcta_add_unit_test(bgen.payload bgen_payload_test LIBRARIES bgenvariant)
+
+gcta_add_unit_test(analysis.he he_test LIBRARIES he MATH)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME analysis.he.perturbed COMMAND he_test)
-    set_tests_properties(analysis.he.perturbed PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "MALLOC_PERTURB_=165")
+    set_tests_properties(analysis.he.perturbed PROPERTIES
+
+        LABELS "unit" TIMEOUT 120 ENVIRONMENT "MALLOC_PERTURB_=165")
 endif()
-add_executable(spa_test spa_test.cpp)
-target_include_directories(spa_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(spa_test spa)
-if(APPLE)
-    target_include_directories(spa_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(spa_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(spa_test MKL::MKL)
-endif()
-add_test(NAME analysis.spa COMMAND spa_test)
-set_tests_properties(analysis.spa PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(sparse_grm_test sparse_grm_test.cpp)
-target_include_directories(sparse_grm_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(sparse_grm_test sparsegrm)
-add_test(NAME analysis.sparse_grm COMMAND sparse_grm_test)
-set_tests_properties(analysis.sparse_grm PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(grm_modules_test grm_modules_test.cpp)
-target_include_directories(grm_modules_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(grm_modules_test projectloading grmpruning grmmerge grmmanipulation logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(grm_modules_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(grm_modules_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(grm_modules_test MKL::MKL)
-endif()
-add_test(NAME analysis.grm_modules COMMAND grm_modules_test)
-set_tests_properties(analysis.grm_modules PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(snp_blup_test snp_blup_test.cpp)
-target_include_directories(snp_blup_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(snp_blup_test snpblup remlsamplelayout logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(snp_blup_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(snp_blup_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(snp_blup_test MKL::MKL)
-endif()
-add_test(NAME analysis.snp_blup COMMAND snp_blup_test)
-set_tests_properties(analysis.snp_blup PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(gwas_simulation_test gwas_simulation_test.cpp)
-target_include_directories(gwas_simulation_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(gwas_simulation_test gwassimulation logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(gwas_simulation_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(gwas_simulation_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(gwas_simulation_test MKL::MKL)
-endif()
-add_test(NAME analysis.gwas_simulation COMMAND gwas_simulation_test)
-set_tests_properties(analysis.gwas_simulation PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(ld_score_test ld_score_test.cpp)
-target_include_directories(ld_score_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(ld_score_test ldmultiscore ldscore logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(ld_score_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(ld_score_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(ld_score_test MKL::MKL)
-endif()
-add_test(NAME analysis.ld_score COMMAND ld_score_test)
-set_tests_properties(analysis.ld_score PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(ld_region_test ld_region_test.cpp)
-target_include_directories(ld_region_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(ld_region_test ldregion ldscore logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(ld_region_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(ld_region_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(ld_region_test MKL::MKL)
-endif()
-add_test(NAME analysis.ld_region COMMAND ld_region_test)
-set_tests_properties(analysis.ld_region PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(ld_max_test ld_max_test.cpp)
-target_include_directories(ld_max_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(ld_max_test ldmax logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(ld_max_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(ld_max_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(ld_max_test MKL::MKL)
-endif()
-add_test(NAME analysis.ld_max COMMAND ld_max_test)
-set_tests_properties(analysis.ld_max PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(ld_pruning_legacy_test ld_pruning_legacy_test.cpp)
-target_include_directories(ld_pruning_legacy_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(ld_pruning_legacy_test ldpruning logger)
-if(APPLE)
-    target_include_directories(ld_pruning_legacy_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(ld_pruning_legacy_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(ld_pruning_legacy_test MKL::MKL)
-endif()
-add_test(NAME analysis.ld_pruning_legacy COMMAND ld_pruning_legacy_test)
-set_tests_properties(analysis.ld_pruning_legacy PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(within_family_reml_test within_family_reml_test.cpp)
-target_include_directories(within_family_reml_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(within_family_reml_test withinfamilyreml logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(within_family_reml_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(within_family_reml_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(within_family_reml_test MKL::MKL)
-endif()
-add_test(NAME analysis.within_family_reml COMMAND within_family_reml_test)
-set_tests_properties(analysis.within_family_reml PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(reml_bending_test reml_bending_test.cpp)
-target_include_directories(reml_bending_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_bending_test remlbending)
-if(APPLE)
-    target_include_directories(reml_bending_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_bending_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_bending_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_bending COMMAND reml_bending_test)
-set_tests_properties(analysis.reml_bending PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_bending_components_test reml_bending_components_test.cpp)
-target_include_directories(reml_bending_components_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_bending_components_test remlbending)
-if(APPLE)
-    target_include_directories(reml_bending_components_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_bending_components_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_bending_components_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_bending_components COMMAND reml_bending_components_test)
-set_tests_properties(analysis.reml_bending_components PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_component_names_test reml_component_names_test.cpp)
-target_include_directories(reml_component_names_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_component_names_test remlcomponentnames)
-add_test(NAME analysis.reml_component_names COMMAND reml_component_names_test)
-set_tests_properties(analysis.reml_component_names PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_inversion_test reml_inversion_test.cpp)
-target_include_directories(reml_inversion_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_inversion_test remlinversion remlbending logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_inversion_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_inversion_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_inversion_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_inversion COMMAND reml_inversion_test)
-set_tests_properties(analysis.reml_inversion PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(bivariate_reml_test bivariate_reml_test.cpp)
-target_include_directories(bivariate_reml_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(bivariate_reml_test bivariatereml logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(bivariate_reml_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(bivariate_reml_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(bivariate_reml_test MKL::MKL)
-endif()
-add_test(NAME analysis.bivariate_reml COMMAND bivariate_reml_test)
-set_tests_properties(analysis.bivariate_reml PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.spa spa_test LIBRARIES spa MATH)
+
+gcta_add_unit_test(analysis.sparse_grm sparse_grm_test LIBRARIES sparsegrm)
+
+gcta_add_unit_test(analysis.grm_modules grm_modules_test
+    LIBRARIES projectloading grmpruning grmmerge grmmanipulation logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.snp_blup snp_blup_test
+    LIBRARIES snpblup remlsamplelayout logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.gwas_simulation gwas_simulation_test
+    LIBRARIES gwassimulation logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.ld_score ld_score_test
+    LIBRARIES ldmultiscore ldscore logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.ld_region ld_region_test
+    LIBRARIES ldregion ldscore logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.ld_max ld_max_test
+    LIBRARIES ldmax logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.ld_pruning_legacy ld_pruning_legacy_test
+    LIBRARIES ldpruning logger
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.within_family_reml within_family_reml_test
+    LIBRARIES withinfamilyreml logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.reml_bending reml_bending_test LIBRARIES remlbending MATH)
+
+gcta_add_unit_test(analysis.reml_bending_components reml_bending_components_test
+    LIBRARIES remlbending
+    MATH)
+
+gcta_add_unit_test(analysis.reml_component_names reml_component_names_test
+    LIBRARIES remlcomponentnames)
+
+gcta_add_unit_test(analysis.reml_inversion reml_inversion_test
+    LIBRARIES remlinversion remlbending logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.bivariate_reml bivariate_reml_test
+    LIBRARIES bivariatereml logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
 add_test(NAME analysis.bivariate_reml.threads COMMAND bivariate_reml_test)
-set_tests_properties(analysis.bivariate_reml.threads PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
-add_executable(reml_summary_test reml_summary_test.cpp)
-target_include_directories(reml_summary_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_summary_test remlsummary Eigen3::Eigen)
-add_test(NAME analysis.reml_summary COMMAND reml_summary_test)
-set_tests_properties(analysis.reml_summary PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_report_test reml_report_test.cpp)
-target_include_directories(reml_report_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_report_test remlreport logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_report_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_report_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_report_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_report COMMAND reml_report_test)
-set_tests_properties(analysis.reml_report PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_design_test reml_design_test.cpp)
-target_include_directories(reml_design_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_design_test remldesign logger Eigen3::Eigen)
-add_test(NAME analysis.reml_design COMMAND reml_design_test)
-set_tests_properties(analysis.reml_design PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_environment_test reml_environment_test.cpp)
-target_include_directories(reml_environment_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_environment_test remlenvironment remldesign logger Eigen3::Eigen)
-add_test(NAME analysis.reml_environment COMMAND reml_environment_test)
-set_tests_properties(analysis.reml_environment PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_input_test reml_input_test.cpp)
-target_include_directories(reml_input_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_input_test remlinput logger)
-add_test(NAME analysis.reml_input COMMAND reml_input_test)
-set_tests_properties(analysis.reml_input PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_case_control_test reml_case_control_test.cpp)
-target_include_directories(reml_case_control_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_case_control_test remlcasecontrol logger Eigen3::Eigen)
-add_test(NAME analysis.reml_case_control COMMAND reml_case_control_test)
-set_tests_properties(analysis.reml_case_control PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_sample_layout_test reml_sample_layout_test.cpp)
-target_include_directories(reml_sample_layout_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_sample_layout_test remlsamplelayout Eigen3::Eigen)
-add_test(NAME analysis.reml_sample_layout COMMAND reml_sample_layout_test)
-set_tests_properties(analysis.reml_sample_layout PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_bivariate_layout_test reml_bivariate_layout_test.cpp)
-target_include_directories(reml_bivariate_layout_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_bivariate_layout_test remlsamplelayout logger Eigen3::Eigen)
-add_test(NAME analysis.reml_bivariate_layout COMMAND reml_bivariate_layout_test)
-set_tests_properties(analysis.reml_bivariate_layout PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_residual_test reml_residual_test.cpp)
-target_include_directories(reml_residual_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_residual_test remlresidual Eigen3::Eigen)
-add_test(NAME analysis.reml_residual COMMAND reml_residual_test)
-set_tests_properties(analysis.reml_residual PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_diagonal_test reml_diagonal_test.cpp)
-target_include_directories(reml_diagonal_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_diagonal_test remldiagonal logger Eigen3::Eigen)
-add_test(NAME analysis.reml_diagonal COMMAND reml_diagonal_test)
-set_tests_properties(analysis.reml_diagonal PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
+set_tests_properties(analysis.bivariate_reml.threads PROPERTIES
+
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+
+gcta_add_unit_test(analysis.reml_summary reml_summary_test LIBRARIES remlsummary Eigen3::Eigen)
+
+gcta_add_unit_test(analysis.reml_report reml_report_test
+    LIBRARIES remlreport logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.reml_design reml_design_test
+    LIBRARIES remldesign logger Eigen3::Eigen)
+
+gcta_add_unit_test(analysis.reml_environment reml_environment_test
+    LIBRARIES remlenvironment remldesign logger Eigen3::Eigen)
+
+gcta_add_unit_test(analysis.reml_input reml_input_test LIBRARIES remlinput logger)
+
+gcta_add_unit_test(analysis.reml_case_control reml_case_control_test
+    LIBRARIES remlcasecontrol logger Eigen3::Eigen)
+
+gcta_add_unit_test(analysis.reml_sample_layout reml_sample_layout_test
+    LIBRARIES remlsamplelayout Eigen3::Eigen)
+
+gcta_add_unit_test(analysis.reml_bivariate_layout reml_bivariate_layout_test
+    LIBRARIES remlsamplelayout logger Eigen3::Eigen)
+
+gcta_add_unit_test(analysis.reml_residual reml_residual_test LIBRARIES remlresidual Eigen3::Eigen)
+
+gcta_add_unit_test(analysis.reml_diagonal reml_diagonal_test
+    LIBRARIES remldiagonal logger Eigen3::Eigen
+    ENVIRONMENT "OMP_NUM_THREADS=1")
 add_test(NAME analysis.reml_diagonal.threads COMMAND reml_diagonal_test)
-set_tests_properties(analysis.reml_diagonal.threads PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
-add_executable(reml_prediction_test reml_prediction_test.cpp)
-target_include_directories(reml_prediction_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_prediction_test remlprediction Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_prediction_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_prediction_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_prediction_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_prediction COMMAND reml_prediction_test)
-set_tests_properties(analysis.reml_prediction PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(reml_prediction_io_test reml_prediction_io_test.cpp)
-target_include_directories(reml_prediction_io_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_prediction_io_test remlprediction logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_prediction_io_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_prediction_io_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_prediction_io_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_prediction_io COMMAND reml_prediction_io_test)
-set_tests_properties(analysis.reml_prediction_io PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(reml_reduced_model_test reml_reduced_model_test.cpp)
-target_include_directories(reml_reduced_model_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_reduced_model_test remlreducedmodel Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_reduced_model_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_reduced_model_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_reduced_model_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_reduced_model COMMAND reml_reduced_model_test)
-set_tests_properties(analysis.reml_reduced_model PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(reml_analysis_test reml_analysis_test.cpp)
-target_include_directories(reml_analysis_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_analysis_test remlanalysis distributions logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_analysis_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_analysis_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_analysis_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_analysis COMMAND reml_analysis_test)
-set_tests_properties(analysis.reml_analysis PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(reml_component_selection_test reml_component_selection_test.cpp)
-target_include_directories(reml_component_selection_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_component_selection_test remlreducedmodel logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_component_selection_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_component_selection_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_component_selection_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_component_selection COMMAND reml_component_selection_test)
-set_tests_properties(analysis.reml_component_selection PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(reml_fixed_correlation_test reml_fixed_correlation_test.cpp)
-target_include_directories(reml_fixed_correlation_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_fixed_correlation_test remlfixedcorrelation remloptimizer bivariatereml logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_fixed_correlation_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_fixed_correlation_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_fixed_correlation_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_fixed_correlation COMMAND reml_fixed_correlation_test)
-set_tests_properties(analysis.reml_fixed_correlation PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(liability_scale_test liability_scale_test.cpp)
-target_include_directories(liability_scale_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(liability_scale_test liabilityscale Boost::math)
-add_test(NAME analysis.liability_scale COMMAND liability_scale_test)
-set_tests_properties(analysis.liability_scale PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_information_test reml_information_test.cpp)
-target_include_directories(reml_information_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_information_test remlinformation logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_information_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_information_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_information_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_information COMMAND reml_information_test)
-set_tests_properties(analysis.reml_information PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_updates_test reml_updates_test.cpp)
-target_include_directories(reml_updates_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_updates_test remlupdates remlinformation Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_updates_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_updates_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_updates_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_updates COMMAND reml_updates_test)
-set_tests_properties(analysis.reml_updates PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_initialization_test reml_initialization_test.cpp)
-target_include_directories(reml_initialization_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_initialization_test remlinitialization logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_initialization_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_initialization_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_initialization_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_initialization COMMAND reml_initialization_test)
-set_tests_properties(analysis.reml_initialization PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_constraints_test reml_constraints_test.cpp)
-target_include_directories(reml_constraints_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_constraints_test remlconstraints Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_constraints_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_constraints_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_constraints_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_constraints COMMAND reml_constraints_test)
-set_tests_properties(analysis.reml_constraints PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(reml_optimizer_test reml_optimizer_test.cpp)
-target_include_directories(reml_optimizer_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(reml_optimizer_test remloptimizer remlconstraints remlinformation remlinversion remlupdates withinfamilyreml logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(reml_optimizer_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(reml_optimizer_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(reml_optimizer_test MKL::MKL)
-endif()
-add_test(NAME analysis.reml_optimizer COMMAND reml_optimizer_test)
-set_tests_properties(analysis.reml_optimizer PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(he_regression_test he_regression_test.cpp)
-target_include_directories(he_regression_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(he_regression_test hebivariate heregression logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(he_regression_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(he_regression_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(he_regression_test MKL::MKL)
-endif()
-add_test(NAME analysis.he_regression COMMAND he_regression_test)
-set_tests_properties(analysis.he_regression PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(he_bivariate_layout_test he_bivariate_layout_test.cpp)
-target_include_directories(he_bivariate_layout_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(he_bivariate_layout_test hebivariate heregression logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(he_bivariate_layout_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(he_bivariate_layout_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(he_bivariate_layout_test MKL::MKL)
-endif()
-add_test(NAME analysis.he_bivariate_layout COMMAND he_bivariate_layout_test)
-set_tests_properties(analysis.he_bivariate_layout PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(he_grm_input_test he_grm_input_test.cpp)
-target_include_directories(he_grm_input_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(he_grm_input_test heregression logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(he_grm_input_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(he_grm_input_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(he_grm_input_test MKL::MKL)
-endif()
-add_test(NAME analysis.he_grm_input COMMAND he_grm_input_test)
-set_tests_properties(analysis.he_grm_input PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(mlma_test mlma_test.cpp)
-target_include_directories(mlma_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(mlma_test mlma grmalignment logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(mlma_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(mlma_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(mlma_test MKL::MKL)
-endif()
-add_test(NAME analysis.mlma COMMAND mlma_test)
-set_tests_properties(analysis.mlma PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(mlma_lu_test mlma_lu_test.cpp)
-target_include_directories(mlma_lu_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(mlma_lu_test mlma logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(mlma_lu_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(mlma_lu_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(mlma_lu_test MKL::MKL)
-endif()
-add_test(NAME analysis.mlma_lu COMMAND mlma_lu_test)
-set_tests_properties(analysis.mlma_lu PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(mlma_genotype_test mlma_genotype_test.cpp)
-target_include_directories(mlma_genotype_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(mlma_genotype_test mlmagenotype logger)
-add_test(NAME analysis.mlma_genotype COMMAND mlma_genotype_test)
-set_tests_properties(analysis.mlma_genotype PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
+set_tests_properties(analysis.reml_diagonal.threads PROPERTIES
+
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+
+gcta_add_unit_test(analysis.reml_prediction reml_prediction_test
+    LIBRARIES remlprediction Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.reml_prediction_io reml_prediction_io_test
+    LIBRARIES remlprediction logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.reml_reduced_model reml_reduced_model_test
+    LIBRARIES remlreducedmodel Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.reml_analysis reml_analysis_test
+    LIBRARIES remlanalysis distributions logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.reml_component_selection reml_component_selection_test
+    LIBRARIES remlreducedmodel logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.reml_fixed_correlation reml_fixed_correlation_test
+    LIBRARIES remlfixedcorrelation remloptimizer bivariatereml logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.liability_scale liability_scale_test
+    LIBRARIES liabilityscale Boost::math)
+
+gcta_add_unit_test(analysis.reml_information reml_information_test
+    LIBRARIES remlinformation logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.reml_updates reml_updates_test
+    LIBRARIES remlupdates remlinformation Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.reml_initialization reml_initialization_test
+    LIBRARIES remlinitialization logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.reml_constraints reml_constraints_test
+    LIBRARIES remlconstraints Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.reml_optimizer reml_optimizer_test
+    LIBRARIES remloptimizer remlconstraints remlinformation remlinversion remlupdates
+        withinfamilyreml logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.he_regression he_regression_test
+    LIBRARIES hebivariate heregression logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.he_bivariate_layout he_bivariate_layout_test
+    LIBRARIES hebivariate heregression logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.he_grm_input he_grm_input_test
+    LIBRARIES heregression logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.mlma mlma_test
+    LIBRARIES mlma grmalignment logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.mlma_lu mlma_lu_test
+    LIBRARIES mlma logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.mlma_genotype mlma_genotype_test
+    LIBRARIES mlmagenotype logger
+    ENVIRONMENT "OMP_NUM_THREADS=1")
 add_test(NAME analysis.mlma_genotype.threads COMMAND mlma_genotype_test)
-set_tests_properties(analysis.mlma_genotype.threads PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
-add_executable(mlma_grm_test mlma_grm_test.cpp)
-target_include_directories(mlma_grm_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(mlma_grm_test mlmagrm logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(mlma_grm_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(mlma_grm_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(mlma_grm_test MKL::MKL)
-endif()
-add_test(NAME analysis.mlma_grm COMMAND mlma_grm_test)
-set_tests_properties(analysis.mlma_grm PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
+set_tests_properties(analysis.mlma_genotype.threads PROPERTIES
+
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+
+gcta_add_unit_test(analysis.mlma_grm mlma_grm_test
+    LIBRARIES mlmagrm logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
 add_test(NAME analysis.mlma_grm.threads COMMAND mlma_grm_test)
-set_tests_properties(analysis.mlma_grm.threads PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
-add_executable(mlma_loco_test mlma_loco_test.cpp)
-target_include_directories(mlma_loco_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(mlma_loco_test mlmaloco mlma logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(mlma_loco_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(mlma_loco_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(mlma_loco_test MKL::MKL)
-endif()
-add_test(NAME analysis.mlma_loco COMMAND mlma_loco_test)
-set_tests_properties(analysis.mlma_loco PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(grm_alignment_matrix_test grm_alignment_matrix_test.cpp)
-target_include_directories(grm_alignment_matrix_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(grm_alignment_matrix_test grmalignment logger Eigen3::Eigen)
-add_test(NAME analysis.grm_alignment_matrix COMMAND grm_alignment_matrix_test)
-set_tests_properties(analysis.grm_alignment_matrix PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
+set_tests_properties(analysis.mlma_grm.threads PROPERTIES
+
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+
+gcta_add_unit_test(analysis.mlma_loco mlma_loco_test
+    LIBRARIES mlmaloco mlma logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.grm_alignment_matrix grm_alignment_matrix_test
+    LIBRARIES grmalignment logger Eigen3::Eigen
+    ENVIRONMENT "OMP_NUM_THREADS=1")
 add_test(NAME analysis.grm_alignment_matrix.threads COMMAND grm_alignment_matrix_test)
-set_tests_properties(analysis.grm_alignment_matrix.threads PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
-add_executable(cojo_test cojo_test.cpp)
-target_include_directories(cojo_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(cojo_test cojo logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(cojo_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(cojo_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(cojo_test MKL::MKL)
-endif()
-add_test(NAME analysis.cojo COMMAND cojo_test)
-set_tests_properties(analysis.cojo PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(pc_adjust_test pc_adjust_test.cpp)
-target_include_directories(pc_adjust_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(pc_adjust_test pcadjust commfunc Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(pc_adjust_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(pc_adjust_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(pc_adjust_test MKL::MKL)
-endif()
-add_test(NAME analysis.pc_adjust COMMAND pc_adjust_test)
-set_tests_properties(analysis.pc_adjust PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(pca_loading_test pca_loading_test.cpp)
-target_include_directories(pca_loading_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(pca_loading_test pcaloading logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(pca_loading_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(pca_loading_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(pca_loading_test MKL::MKL)
-endif()
-add_test(NAME analysis.pca_loading COMMAND pca_loading_test)
-set_tests_properties(analysis.pca_loading PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(sblup_test sblup_test.cpp)
-target_include_directories(sblup_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(sblup_test sblup logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(sblup_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(sblup_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(sblup_test MKL::MKL)
-endif()
-add_test(NAME analysis.sblup COMMAND sblup_test)
-set_tests_properties(analysis.sblup PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(mbat_test mbat_test.cpp)
-target_include_directories(mbat_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(mbat_test mbat logger)
-if(APPLE)
-    target_include_directories(mbat_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(mbat_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(mbat_test MKL::MKL)
-endif()
-add_test(NAME analysis.mbat COMMAND mbat_test)
-set_tests_properties(analysis.mbat PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(sbat_test sbat_test.cpp)
-target_include_directories(sbat_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(sbat_test sbat logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(sbat_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(sbat_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(sbat_test MKL::MKL)
-endif()
-add_test(NAME analysis.sbat COMMAND sbat_test)
-set_tests_properties(analysis.sbat PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(population_test population_test.cpp)
-target_include_directories(population_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(population_test population)
-add_test(NAME analysis.population COMMAND population_test)
-set_tests_properties(analysis.population PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(dosage_map_test dosage_map_test.cpp)
-target_include_directories(dosage_map_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(dosage_map_test dosagemap logger)
-if(APPLE)
-    target_include_directories(dosage_map_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(dosage_map_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(dosage_map_test MKL::MKL)
-endif()
-add_test(NAME analysis.dosage_map COMMAND dosage_map_test)
-set_tests_properties(analysis.dosage_map PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(id_list_test id_list_test.cpp)
-target_include_directories(id_list_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(id_list_test idlist)
-add_test(NAME analysis.id_list COMMAND id_list_test)
-set_tests_properties(analysis.id_list PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(fam_file_test fam_file_test.cpp)
-target_include_directories(fam_file_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(fam_file_test famfile)
-add_test(NAME analysis.fam_file COMMAND fam_file_test)
-set_tests_properties(analysis.fam_file PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(bim_file_test bim_file_test.cpp)
-target_include_directories(bim_file_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(bim_file_test bimfile)
-add_test(NAME analysis.bim_file COMMAND bim_file_test)
-set_tests_properties(analysis.bim_file PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(bed_file_test bed_file_test.cpp)
-target_include_directories(bed_file_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(bed_file_test bedfile)
-add_test(NAME analysis.bed_file COMMAND bed_file_test)
-set_tests_properties(analysis.bed_file PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(genotype_vector_test genotype_vector_test.cpp)
-target_include_directories(genotype_vector_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(genotype_vector_test genotypevector Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(genotype_vector_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(genotype_vector_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(genotype_vector_test MKL::MKL)
-endif()
-add_test(NAME analysis.genotype_vector COMMAND genotype_vector_test)
-set_tests_properties(analysis.genotype_vector PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(genotype_matrix_test genotype_matrix_test.cpp)
-target_include_directories(genotype_matrix_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(genotype_matrix_test genotypematrix Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(genotype_matrix_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(genotype_matrix_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(genotype_matrix_test MKL::MKL)
-endif()
-add_test(NAME analysis.genotype_matrix COMMAND genotype_matrix_test)
-set_tests_properties(analysis.genotype_matrix PROPERTIES LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=1")
-add_executable(snp_filter_test snp_filter_test.cpp)
-target_include_directories(snp_filter_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(snp_filter_test snpfilter)
-add_test(NAME analysis.snp_filter COMMAND snp_filter_test)
-set_tests_properties(analysis.snp_filter PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(annotation_file_test annotation_file_test.cpp)
-target_include_directories(annotation_file_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(annotation_file_test annotationfile logger)
-add_test(NAME analysis.annotation_file COMMAND annotation_file_test)
-set_tests_properties(analysis.annotation_file PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(multi_file_merge_test multi_file_merge_test.cpp)
-target_include_directories(multi_file_merge_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(multi_file_merge_test multifilemerge)
-add_test(NAME analysis.multi_file_merge COMMAND multi_file_merge_test)
-set_tests_properties(analysis.multi_file_merge PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(summary_file_test summary_file_test.cpp)
-target_include_directories(summary_file_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(summary_file_test summaryfile logger)
-if(APPLE)
-    target_include_directories(summary_file_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(summary_file_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(summary_file_test MKL::MKL)
-endif()
-add_test(NAME analysis.summary_file COMMAND summary_file_test)
-set_tests_properties(analysis.summary_file PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(summary_data_test summary_data_test.cpp)
-target_include_directories(summary_data_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(summary_data_test summarydata zlib Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(summary_data_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(summary_data_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(summary_data_test MKL::MKL)
-endif()
-add_test(NAME analysis.summary_data COMMAND summary_data_test)
-set_tests_properties(analysis.summary_data PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(infra_utils_test infra_utils_test.cpp)
-target_include_directories(infra_utils_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(infra_utils_test optionio utils mem tables)
-add_test(NAME infra.utils COMMAND infra_utils_test)
-set_tests_properties(infra.utils PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(option_parser_test option_parser_test.cpp)
-target_include_directories(option_parser_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(option_parser_test optionparser legacyoptionspec optionspec)
-add_test(NAME cli.option_parser COMMAND option_parser_test)
-set_tests_properties(cli.option_parser PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(option_catalog_test option_catalog_test.cpp)
-target_include_directories(option_catalog_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(option_catalog_test legacyoptionspec optionparser optionspec)
-add_test(NAME cli.option_catalog COMMAND option_catalog_test)
-set_tests_properties(cli.option_catalog PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(subcommand_test subcommand_test.cpp)
-target_include_directories(subcommand_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(subcommand_test subcommand legacyoptionspec)
-add_test(NAME cli.subcommands COMMAND subcommand_test)
-set_tests_properties(cli.subcommands PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(matrix_inverse_test matrix_inverse_test.cpp)
-target_include_directories(matrix_inverse_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(matrix_inverse_test logger Eigen3::Eigen)
-if(APPLE)
-    target_include_directories(matrix_inverse_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(matrix_inverse_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(matrix_inverse_test MKL::MKL)
-endif()
-add_test(NAME matrix.inverse COMMAND matrix_inverse_test)
-set_tests_properties(matrix.inverse PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(logger_test logger_test.cpp)
-target_include_directories(logger_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(logger_test logger)
-add_test(NAME infra.logger COMMAND logger_test)
-set_tests_properties(infra.logger PROPERTIES LABELS "unit" TIMEOUT 120)
+set_tests_properties(analysis.grm_alignment_matrix.threads PROPERTIES
+
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4")
+
+gcta_add_unit_test(analysis.cojo cojo_test
+    LIBRARIES cojo logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.pc_adjust pc_adjust_test
+    LIBRARIES pcadjust commfunc Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.pca_loading pca_loading_test
+    LIBRARIES pcaloading logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.sblup sblup_test
+    LIBRARIES sblup logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.mbat mbat_test
+    LIBRARIES mbat logger
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.sbat sbat_test
+    LIBRARIES sbat logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.population population_test LIBRARIES population)
+
+gcta_add_unit_test(analysis.dosage_map dosage_map_test LIBRARIES dosagemap logger MATH)
+
+gcta_add_unit_test(analysis.id_list id_list_test LIBRARIES idlist)
+
+gcta_add_unit_test(analysis.fam_file fam_file_test LIBRARIES famfile)
+
+gcta_add_unit_test(analysis.bim_file bim_file_test LIBRARIES bimfile)
+
+gcta_add_unit_test(analysis.bed_file bed_file_test LIBRARIES bedfile)
+
+gcta_add_unit_test(analysis.genotype_vector genotype_vector_test
+    LIBRARIES genotypevector Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.genotype_matrix genotype_matrix_test
+    LIBRARIES genotypematrix Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(analysis.snp_filter snp_filter_test LIBRARIES snpfilter)
+
+gcta_add_unit_test(analysis.annotation_file annotation_file_test LIBRARIES annotationfile logger)
+
+gcta_add_unit_test(analysis.multi_file_merge multi_file_merge_test LIBRARIES multifilemerge)
+
+gcta_add_unit_test(analysis.summary_file summary_file_test LIBRARIES summaryfile logger MATH)
+
+gcta_add_unit_test(analysis.summary_data summary_data_test
+    LIBRARIES summarydata zlib Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(infra.utils infra_utils_test LIBRARIES optionio utils mem tables)
+
+gcta_add_unit_test(cli.option_parser option_parser_test
+    LIBRARIES optionparser legacyoptionspec optionspec)
+
+gcta_add_unit_test(cli.option_catalog option_catalog_test
+    LIBRARIES legacyoptionspec optionparser optionspec)
+
+gcta_add_unit_test(cli.subcommands subcommand_test LIBRARIES subcommand legacyoptionspec)
+
+gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES logger Eigen3::Eigen MATH)
+
+gcta_add_unit_test(infra.logger logger_test LIBRARIES logger)
+
 add_executable(zfstream_test zfstream_test.cpp)
-target_include_directories(zfstream_test PRIVATE "${CMAKE_SOURCE_DIR}" ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
+target_include_directories(zfstream_test PRIVATE
+
+    "${CMAKE_SOURCE_DIR}" ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
 target_link_libraries(zfstream_test zfstream)
 add_test(NAME infra.zfstream COMMAND zfstream_test)
 set_tests_properties(infra.zfstream PROPERTIES LABELS "unit" TIMEOUT 120)
-add_executable(math_utils_test math_utils_test.cpp)
-target_include_directories(math_utils_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_link_libraries(math_utils_test commfunc utils logger dcdflib statlib distributions liabilityscale randomnormal Eigen3::Eigen Boost::math)
-if(APPLE)
-    target_include_directories(math_utils_test PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    target_link_libraries(math_utils_test ${ACCELERATE_LIBRARY})
-else()
-    target_link_libraries(math_utils_test MKL::MKL)
-endif()
-add_test(NAME analysis.math_utils COMMAND math_utils_test)
-set_tests_properties(analysis.math_utils PROPERTIES LABELS "unit" TIMEOUT 120)
+
+gcta_add_unit_test(analysis.math_utils math_utils_test
+    LIBRARIES commfunc utils logger dcdflib statlib distributions liabilityscale randomnormal
+        Eigen3::Eigen Boost::math
+    MATH)
 gcta_add_regression_test(linkage.numeric_symbols test_linkage.py numeric_symbols integration)
 set_tests_properties(linkage.numeric_symbols PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 gcta_add_regression_test(backend.grm test_backends.py grm integration)

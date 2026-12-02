@@ -2,8 +2,8 @@
 
 import argparse
 import math
-from pathlib import Path
 import struct
+from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
 from plink import write_plink
@@ -15,10 +15,7 @@ SCENARIOS = ("linear_sandwich", "linear_nosandwich", "mixed_sandwich", "mixed_no
 def write_envir(prefix, sample_count):
     path = Path(prefix).parent / "envir.txt"
     path.write_text(
-        "".join(
-            f"F1 I{index}\t{((index * 7) % 13 - 6) / 3.0:.17g}\n"
-            for index in range(sample_count)
-        ),
+        "".join(f"F1 I{index}\t{((index * 7) % 13 - 6) / 3.0:.17g}\n" for index in range(sample_count)),
         encoding="utf-8",
     )
     return path
@@ -30,11 +27,16 @@ def make_arguments(gcta, work, scenario, markers, chromosomes):
     pheno, qcovar = write_family_phenotypes(prefix, markers)
     envir = write_envir(prefix, len(markers[0]))
     arguments = [
-        "--bfile", prefix,
-        "--pheno", pheno,
-        "--qcovar", qcovar,
-        "--envir", envir,
-        "--seed", 12345,
+        "--bfile",
+        prefix,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--envir",
+        envir,
+        "--seed",
+        12345,
     ]
     if scenario.startswith("mixed"):
         sparse = run_gcta(
@@ -60,24 +62,45 @@ def check_pair(text, binary, label):
     record = struct.Struct("<9f3dI")
     data = Path(f"{binary}.fastGWA.bin").read_bytes()
     assert len(data) == (len(rows) - 1) * record.size, f"Unexpected binary size: {binary}"
-    for (text_row, snp_row), values in zip(zip(rows[1:], snpinfo[1:]), record.iter_unpack(data)):
+    for (text_row, snp_row), values in zip(
+        zip(rows[1:], snpinfo[1:], strict=False), record.iter_unpack(data), strict=False
+    ):
         assert text_row[:5] == snp_row
-        af, beta_geno, beta_interaction, se_geno, se_interaction, cov, score_geno, \
-            score_interaction, score, p_geno, p_interaction, p, count = values
+        (
+            af,
+            beta_geno,
+            beta_interaction,
+            se_geno,
+            se_interaction,
+            cov,
+            score_geno,
+            score_interaction,
+            score,
+            p_geno,
+            p_interaction,
+            p_value,
+            count,
+        ) = values
         assert count == int(text_row[5]), f"{label}: N mismatch"
         numeric = (
-            (af, text_row[6]), (beta_geno, text_row[7]), (beta_interaction, text_row[8]),
-            (se_geno, text_row[9]), (se_interaction, text_row[10]), (cov, text_row[11]),
-            (score_geno, text_row[12]), (score_interaction, text_row[13]), (score, text_row[14]),
-            (p_geno, text_row[15]), (p_interaction, text_row[16]), (p, text_row[17]),
+            (af, text_row[6]),
+            (beta_geno, text_row[7]),
+            (beta_interaction, text_row[8]),
+            (se_geno, text_row[9]),
+            (se_interaction, text_row[10]),
+            (cov, text_row[11]),
+            (score_geno, text_row[12]),
+            (score_interaction, text_row[13]),
+            (score, text_row[14]),
+            (p_geno, text_row[15]),
+            (p_interaction, text_row[16]),
+            (p_value, text_row[17]),
         )
         for observed, reference in numeric:
             reference = float(reference)
             if math.isnan(observed) and math.isnan(reference):
                 continue
-            assert math.isclose(observed, reference, rel_tol=2e-5, abs_tol=1e-8), (
-                f"{label}: {observed} != {reference}"
-            )
+            assert math.isclose(observed, reference, rel_tol=2e-5, abs_tol=1e-8), f"{label}: {observed} != {reference}"
     return Path(f"{binary}.fastGWA.bin").read_bytes()
 
 

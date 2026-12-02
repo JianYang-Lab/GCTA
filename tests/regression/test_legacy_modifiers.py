@@ -3,11 +3,11 @@
 import argparse
 import gzip
 import math
-from pathlib import Path
 import struct
+from pathlib import Path
 from statistics import NormalDist
 
-from gcta_runner import assert_grm_equal, assert_tables_close, read_floats, read_table, run_gcta
+from gcta_runner import assert_grm_equal, read_floats, read_table
 from test_dosage import write_fixture as write_dosage_fixture
 from test_errors import expect_error
 from test_legacy_commands import (
@@ -15,10 +15,7 @@ from test_legacy_commands import (
     assert_close,
     make_basic_fixture,
     make_family_grm,
-    make_summary_fixture,
-    path_with,
     run_legacy,
-    write_snp_sets,
 )
 from test_simu import make_fixture as make_simu_fixture
 
@@ -53,7 +50,7 @@ def expected_freq_rows(markers, marker_indices, sample_indices=None, references=
 def assert_frequencies(output, expected):
     rows = read_table(output.with_suffix(".freq"))
     assert len(rows) == len(expected)
-    for fields, (snp, reference, frequency) in zip(rows, expected):
+    for fields, (snp, reference, frequency) in zip(rows, expected, strict=False):
         assert len(fields) == 3
         assert fields[:2] == [snp, reference]
         assert math.isclose(float(fields[2]), frequency, rel_tol=1e-12, abs_tol=1e-12), (
@@ -109,10 +106,7 @@ def scenario_filters(gcta, work, threads):
     supplied = [0.125 + 0.0625 * (index % 6) for index in all_indices]
     update_freq = work / "update.freq"
     update_freq.write_text(
-        "".join(
-            f"rs{index} {'A' if index % 2 == 0 else 'G'} {supplied[index]}\n"
-            for index in all_indices
-        ),
+        "".join(f"rs{index} {'A' if index % 2 == 0 else 'G'} {supplied[index]}\n" for index in all_indices),
         encoding="utf-8",
     )
     references = ["A" if index % 2 == 0 else "G" for index in all_indices]
@@ -124,16 +118,32 @@ def scenario_filters(gcta, work, threads):
 
     cases = (
         ("extract-snp", ["--extract-snp", "rs3"], expected_freq_rows(markers, [3])),
-        ("exclude-snp", ["--exclude-snp", "rs3"], expected_freq_rows(markers, [index for index in all_indices if index != 3])),
+        (
+            "exclude-snp",
+            ["--exclude-snp", "rs3"],
+            expected_freq_rows(markers, [index for index in all_indices if index != 3]),
+        ),
         ("extract-region-snp", ["--extract-region-snp", "rs3", 2], expected_freq_rows(markers, [3])),
         ("extract-region-bp", ["--extract-region-bp", 1, positions[3], 2], expected_freq_rows(markers, [3])),
-        ("exclude-region-snp", ["--exclude-region-snp", "rs3", 2], expected_freq_rows(markers, [index for index in all_indices if index != 3])),
-        ("exclude-region-bp", ["--exclude-region-bp", 1, positions[3], 2], expected_freq_rows(markers, [index for index in all_indices if index != 3])),
+        (
+            "exclude-region-snp",
+            ["--exclude-region-snp", "rs3", 2],
+            expected_freq_rows(markers, [index for index in all_indices if index != 3]),
+        ),
+        (
+            "exclude-region-bp",
+            ["--exclude-region-bp", 1, positions[3], 2],
+            expected_freq_rows(markers, [index for index in all_indices if index != 3]),
+        ),
         ("maf", ["--maf", 0.2], expected_freq_rows(markers, maf_indices)),
         ("max-maf", ["--max-maf", 0.3], expected_freq_rows(markers, max_maf_indices)),
         ("keep", ["--keep", keep], expected_freq_rows(markers, all_indices, kept_samples)),
         ("remove", ["--remove", remove], expected_freq_rows(markers, all_indices, retained_samples)),
-        ("exclude", ["--exclude", exclude], expected_freq_rows(markers, [index for index in all_indices if index not in (2, 7)])),
+        (
+            "exclude",
+            ["--exclude", exclude],
+            expected_freq_rows(markers, [index for index in all_indices if index not in (2, 7)]),
+        ),
         (
             "update-freq",
             ["--update-freq", update_freq],
@@ -152,7 +162,9 @@ def scenario_filters(gcta, work, threads):
     for name, extra, expected in cases:
         outputs = []
         for threads in (1, 4):
-            outputs.append(run_freq_case(gcta, work / name / f"threads_{threads}", "freq", prefix, extra, expected, threads))
+            outputs.append(
+                run_freq_case(gcta, work / name / f"threads_{threads}", "freq", prefix, extra, expected, threads)
+            )
         assert outputs[0].read_bytes() == outputs[1].read_bytes()
         results.append(outputs[0])
     return results
@@ -166,14 +178,15 @@ def assert_eigen_equal(first, second):
     values = eigen_values(first)
     reference = eigen_values(second)
     assert len(values) == len(reference)
-    assert all(math.isclose(a, b, rel_tol=2e-4, abs_tol=2e-6) for a, b in zip(values, reference))
+    assert all(
+        math.isclose(observed, expected, rel_tol=2e-4, abs_tol=2e-6)
+        for observed, expected in zip(values, reference, strict=False)
+    )
 
 
 def scenario_grm_controls(gcta, work, threads):
     prefix, _ = make_basic_fixture(work)
-    source = run_legacy(
-        gcta, work, "source", ["--bfile", prefix, "--make-grm-v1"], threads, "GRM"
-    )
+    source = run_legacy(gcta, work, "source", ["--bfile", prefix, "--make-grm-v1"], threads, "GRM")
     outputs = []
 
     dominance = run_legacy(
@@ -199,23 +212,35 @@ def scenario_grm_controls(gcta, work, threads):
     outputs.append(Path(f"{high_ld}.grm.bin"))
 
     cutoff = run_legacy(
-        gcta, work, "cutoff", ["--grm", source, "--make-grm", "--grm-cutoff", 0.5, "--save-ram"], threads, "Pruning the GRM"
+        gcta,
+        work,
+        "cutoff",
+        ["--grm", source, "--make-grm", "--grm-cutoff", 0.5, "--save-ram"],
+        threads,
+        "Pruning the GRM",
     )
     cutoff_alias = run_legacy(
-        gcta, work, "cutoff_alias", ["--grm", source, "--make-grm", "--grm-cutoff-v1", 0.5, "--save-ram"], threads, "Pruning the GRM"
+        gcta,
+        work,
+        "cutoff_alias",
+        ["--grm", source, "--make-grm", "--grm-cutoff-v1", 0.5, "--save-ram"],
+        threads,
+        "Pruning the GRM",
     )
     assert Path(f"{cutoff}.grm.id").read_bytes() == Path(f"{cutoff_alias}.grm.id").read_bytes()
     assert Path(f"{cutoff}.grm.bin").read_bytes() == Path(f"{cutoff_alias}.grm.bin").read_bytes()
     outputs.append(Path(f"{cutoff_alias}.grm.bin"))
 
-    binary_pca = run_legacy(gcta, work, "binary_pca", ["--grm-bin", source, "--pca", 2], threads, "Performing principal component analysis")
-    baseline_pca = run_legacy(gcta, work, "baseline_pca", ["--grm", source, "--pca", 2], threads, "Performing principal component analysis")
+    binary_pca = run_legacy(
+        gcta, work, "binary_pca", ["--grm-bin", source, "--pca", 2], threads, "Performing principal component analysis"
+    )
+    baseline_pca = run_legacy(
+        gcta, work, "baseline_pca", ["--grm", source, "--pca", 2], threads, "Performing principal component analysis"
+    )
     assert_eigen_equal(binary_pca, baseline_pca)
     outputs.append(Path(f"{binary_pca}.eigenval"))
 
-    compressed = run_legacy(
-        gcta, work, "compressed", ["--bfile", prefix, "--make-grm-gz"], threads, "GRM"
-    )
+    compressed = run_legacy(gcta, work, "compressed", ["--bfile", prefix, "--make-grm-gz"], threads, "GRM")
     gz_pca = run_legacy(
         gcta, work, "gz_pca", ["--grm-gz", compressed, "--pca", 2], threads, "Performing principal component analysis"
     )
@@ -224,18 +249,32 @@ def scenario_grm_controls(gcta, work, threads):
 
     binary_list = Path(work) / "binary_grms.txt"
     binary_list.write_text(f"{source}\n", encoding="utf-8")
-    mgrm_bin = run_legacy(gcta, work, "mgrm_bin", ["--mgrm-bin", binary_list, "--pca", 2], threads, "Performing principal component analysis")
+    mgrm_bin = run_legacy(
+        gcta,
+        work,
+        "mgrm_bin",
+        ["--mgrm-bin", binary_list, "--pca", 2],
+        threads,
+        "Performing principal component analysis",
+    )
     assert_eigen_equal(mgrm_bin, baseline_pca)
     outputs.append(Path(f"{mgrm_bin}.eigenval"))
 
     gz_list = Path(work) / "gz_grms.txt"
     gz_list.write_text(f"{compressed}\n", encoding="utf-8")
-    mgrm_gz = run_legacy(gcta, work, "mgrm_gz", ["--mgrm-gz", gz_list, "--pca", 2], threads, "Performing principal component analysis")
+    mgrm_gz = run_legacy(
+        gcta, work, "mgrm_gz", ["--mgrm-gz", gz_list, "--pca", 2], threads, "Performing principal component analysis"
+    )
     assert_eigen_equal(mgrm_gz, baseline_pca)
     outputs.append(Path(f"{mgrm_gz}.eigenval"))
 
     prune_default = run_legacy(
-        gcta, work, "prune_default", ["--bfile", prefix, "--ld-pruning", 0.5, "--ld-wind", 1], threads, "Pruning SNPs for LD"
+        gcta,
+        work,
+        "prune_default",
+        ["--bfile", prefix, "--ld-pruning", 0.5, "--ld-wind", 1],
+        threads,
+        "Pruning SNPs for LD",
     )
     prune_alias = run_legacy(
         gcta,
@@ -287,7 +326,12 @@ def scenario_ld_controls(gcta, work, threads):
     outputs.append(Path(f"{include_target}.snp.ld"))
 
     prune_default = run_legacy(
-        gcta, work, "prune_default", ["--bfile", prefix, "--ld-pruning", 0.5, "--ld-wind", 1000], threads, "Pruning SNPs for LD"
+        gcta,
+        work,
+        "prune_default",
+        ["--bfile", prefix, "--ld-pruning", 0.5, "--ld-wind", 1000],
+        threads,
+        "Pruning SNPs for LD",
     )
     prune_alias = run_legacy(
         gcta,
@@ -353,9 +397,7 @@ def make_indefinite_reml_fixture(work, sample_count=16, diagonal=None):
         for row in range(sample_count):
             for _ in range(row + 1):
                 stream.write(struct.pack("<f", 1000.0))
-    Path(f"{prefix}.grm.id").write_text(
-        "".join(f"F1 I{index}\n" for index in range(sample_count)), encoding="utf-8"
-    )
+    Path(f"{prefix}.grm.id").write_text("".join(f"F1 I{index}\n" for index in range(sample_count)), encoding="utf-8")
     pheno = Path(work) / "one.phen"
     pheno.write_text(
         "".join(f"F1 I{index} {(index % 5) - 2 + 0.1 * index}\n" for index in range(sample_count)),
@@ -415,9 +457,9 @@ def scenario_reml_controls(gcta, work, threads):
         "unconverged",
         [*base, "--reml-no-lrt", "--reml-maxit", 2, "--out", Path(work) / "unconverged_result"],
     )
-    assert "Log-likelihood not converged (stop after 2 iteractions)" in Path(
-        work / "unconverged.console"
-    ).read_text(encoding="utf-8")
+    assert "Log-likelihood not converged (stop after 2 iteractions)" in Path(work / "unconverged.console").read_text(
+        encoding="utf-8"
+    )
 
     even = Path(work) / "even.snplist"
     even.write_text("".join(f"rs{index}\n" for index in range(0, 201, 2)), encoding="utf-8")
@@ -436,8 +478,16 @@ def scenario_reml_controls(gcta, work, threads):
         Path(work) / "multigrm",
         "reml",
         [
-            "--mgrm", grm_list, "--pheno", pheno, "--reml", "--reml-priors", 0.25, 0.25,
-            "--reml-maxit", 100,
+            "--mgrm",
+            grm_list,
+            "--pheno",
+            pheno,
+            "--reml",
+            "--reml-priors",
+            0.25,
+            0.25,
+            "--reml-maxit",
+            100,
         ],
         threads,
         "Log-likelihood ratio converged",
@@ -458,13 +508,20 @@ def scenario_reml_controls(gcta, work, threads):
         work,
         "multigrm_prior_count",
         [
-            "--mgrm", grm_list, "--pheno", pheno, "--reml", "--reml-priors-var", 0.2,
-            "--out", Path(work) / "multigrm_prior_count_result",
+            "--mgrm",
+            grm_list,
+            "--pheno",
+            pheno,
+            "--reml",
+            "--reml-priors-var",
+            0.2,
+            "--out",
+            Path(work) / "multigrm_prior_count_result",
         ],
     )
-    assert "At least 2 prior values should be specified" in Path(
-        work / "multigrm_prior_count.console"
-    ).read_text(encoding="utf-8")
+    assert "At least 2 prior values should be specified" in Path(work / "multigrm_prior_count.console").read_text(
+        encoding="utf-8"
+    )
 
     special_grm, special_pheno = make_indefinite_reml_fixture(Path(work) / "inverse")
     special_cases = (
@@ -508,7 +565,6 @@ def scenario_reml_controls(gcta, work, threads):
     return outputs
 
 
-
 def scenario_reml_inputs(gcta, work, threads):
     grm, pheno = make_family_grm(gcta, work, sample_count=64, marker_count=201)
     phenotypes = [line.split() for line in Path(pheno).read_text(encoding="utf-8").splitlines()]
@@ -523,9 +579,7 @@ def scenario_reml_inputs(gcta, work, threads):
         encoding="utf-8",
     )
     weights = Path(work) / "weights.txt"
-    weights.write_text(
-        "".join(f"{row[0]} {row[1]} 1.0\n" for row in phenotypes), encoding="utf-8"
-    )
+    weights.write_text("".join(f"{row[0]} {row[1]} 1.0\n" for row in phenotypes), encoding="utf-8")
     qcovar = Path(pheno).with_suffix(".qcovar")
     variants = (
         ("prevalence", ["--reml-priors", 0.5, "--mpheno", 2, "--prevalence", 0.1]),
@@ -545,11 +599,13 @@ def scenario_reml_inputs(gcta, work, threads):
         output = run_legacy(gcta, case, "reml", [*base, *flags], threads, "Analysis finished")
         hsq = Path(f"{output}.hsq")
         assert hsq.exists() and hsq.stat().st_size > 0, name
-        assert any(math.isfinite(float(row[1])) for row in read_table(hsq) if len(row) > 1 and row[0] in ("V(G)", "V(G)/Vp"))
+        assert any(
+            math.isfinite(float(row[1])) for row in read_table(hsq) if len(row) > 1 and row[0] in ("V(G)", "V(G)/Vp")
+        )
         if name == "covariates":
             rows = read_table(hsq)
             fixed_start = rows.index(["Fix_eff", "SE"])
-            fixed_rows = rows[fixed_start + 1:]
+            fixed_rows = rows[fixed_start + 1 :]
             assert len(fixed_rows) == 4
             assert all(math.isfinite(float(value)) for row in fixed_rows for value in row)
             log = Path(f"{output}.log").read_text(encoding="utf-8")
@@ -584,7 +640,9 @@ def scenario_bivar_controls(gcta, work, threads):
     )
     outputs = []
     for name, flags in variants:
-        output = run_legacy(gcta, Path(work) / name, "bivar", [*common, *flags], threads, "Log-likelihood ratio converged")
+        output = run_legacy(
+            gcta, Path(work) / name, "bivar", [*common, *flags], threads, "Log-likelihood ratio converged"
+        )
         hsq = Path(f"{output}.hsq")
         values = read_hsq_values(hsq)
         assert values["n"] == 256
@@ -654,9 +712,22 @@ def scenario_bivar_controls(gcta, work, threads):
         Path(work) / "binary_prevalence",
         "bivar",
         [
-            "--grm", grm, "--pheno", binary_pheno, "--reml-bivar", "--reml-no-lrt",
-            "--reml-fixed-var", 0.3, 0.3, 0.1, 0.7, 0.7, 0.1,
-            "--reml-bivar-prevalence", 0.1, "--reml-force-converge",
+            "--grm",
+            grm,
+            "--pheno",
+            binary_pheno,
+            "--reml-bivar",
+            "--reml-no-lrt",
+            "--reml-fixed-var",
+            0.3,
+            0.3,
+            0.1,
+            0.7,
+            0.7,
+            0.1,
+            "--reml-bivar-prevalence",
+            0.1,
+            "--reml-force-converge",
         ],
         threads,
         "the model is evaluated at fixed variance components",
@@ -697,8 +768,24 @@ def scenario_bivar_controls(gcta, work, threads):
         Path(work) / "multigrm",
         "bivar",
         [
-            "--mgrm", grm_list, "--pheno", pheno, "--reml-bivar", 1, 2, "--reml-no-lrt",
-            "--reml-fixed-var", 0.3, 0.3, 0.05, 0.2, 0.2, 0.02, 0.5, 0.5, 0.05,
+            "--mgrm",
+            grm_list,
+            "--pheno",
+            pheno,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-no-lrt",
+            "--reml-fixed-var",
+            0.3,
+            0.3,
+            0.05,
+            0.2,
+            0.2,
+            0.02,
+            0.5,
+            0.5,
+            0.05,
         ],
         threads,
         "the model is evaluated at fixed variance components",
@@ -728,9 +815,19 @@ def scenario_bivar_controls(gcta, work, threads):
         Path(work) / "multigrm_lrt_rg",
         "bivar",
         [
-            "--mgrm", grm_list, "--pheno", pheno, "--reml-bivar", 1, 2,
-            "--reml-maxit", 100, "--reml-force-converge",
-            "--reml-bivar-lrt-rg", 0.4, 0.3,
+            "--mgrm",
+            grm_list,
+            "--pheno",
+            pheno,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-maxit",
+            100,
+            "--reml-force-converge",
+            "--reml-bivar-lrt-rg",
+            0.4,
+            0.3,
         ],
         threads,
         "genetic correlations being fixed at",
@@ -771,9 +868,25 @@ def scenario_bivar_controls(gcta, work, threads):
         work,
         "multigrm_bad_priors",
         [
-            "--mgrm", grm_list, "--pheno", pheno, "--reml-bivar", 1, 2,
-            "--reml-priors", 0.8, 0.5, 0, 0.8, 0.5, 0, 0, 0, 0,
-            "--out", Path(work) / "multigrm_bad_priors_result",
+            "--mgrm",
+            grm_list,
+            "--pheno",
+            pheno,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-priors",
+            0.8,
+            0.5,
+            0,
+            0.8,
+            0.5,
+            0,
+            0,
+            0,
+            0,
+            "--out",
+            Path(work) / "multigrm_bad_priors_result",
         ],
     )
     assert "The sum of all prior values for trait 1 should not exceed 1.0" in Path(
@@ -797,8 +910,20 @@ def scenario_bivar_controls(gcta, work, threads):
         Path(work) / "inverse_fallback",
         "bivar",
         [
-            "--grm", special_grm, "--pheno", special_two, "--reml-bivar", "--reml-no-lrt",
-            "--reml-fixed-var", 1, 1, 0.1, 0, 0, 0, "--reml-force-converge",
+            "--grm",
+            special_grm,
+            "--pheno",
+            special_two,
+            "--reml-bivar",
+            "--reml-no-lrt",
+            "--reml-fixed-var",
+            1,
+            1,
+            0.1,
+            0,
+            0,
+            0,
+            "--reml-force-converge",
         ],
         threads,
         "the model is evaluated at fixed variance components",
@@ -817,8 +942,15 @@ def scenario_bivar_controls(gcta, work, threads):
         work,
         "same_trait",
         [
-            "--grm", grm, "--pheno", pheno, "--reml-bivar", 1, 1,
-            "--out", Path(work) / "same_trait_result",
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--reml-bivar",
+            1,
+            1,
+            "--out",
+            Path(work) / "same_trait_result",
         ],
     )
     assert "--reml-bivar. Invalid input parameters." in Path(work / "same_trait.console").read_text(encoding="utf-8")
@@ -832,13 +964,23 @@ def scenario_mlma_controls(gcta, work, threads):
         qcovar = Path(pheno).with_suffix(".qcovar")
     source_prefix = Path(pheno).with_suffix("")
     extract = Path(work) / "subset.snplist"
-    extract.write_text(
-        "".join(f"rs{index}\n" for index in range(0, 201, 2)), encoding="utf-8"
-    )
+    extract.write_text("".join(f"rs{index}\n" for index in range(0, 201, 2)), encoding="utf-8")
     subset_grm = run_legacy(
         gcta, work, "subset_grm", ["--bfile", source_prefix, "--extract", extract, "--make-grm-v1"], threads, "GRM"
     )
-    base = ["--bfile", source_prefix, "--grm", grm, "--pheno", pheno, "--mlma", "--reml-priors", 0.5, "--reml-maxit", 100]
+    base = [
+        "--bfile",
+        source_prefix,
+        "--grm",
+        grm,
+        "--pheno",
+        pheno,
+        "--mlma",
+        "--reml-priors",
+        0.5,
+        "--reml-maxit",
+        100,
+    ]
     variants = (
         ("baseline", []),
         ("no-adj", ["--mlma-no-adj-covar"]),
@@ -864,13 +1006,19 @@ def scenario_simu_controls(gcta, work, threads):
         work,
         "simu",
         [
-            "--bfile", prefix,
+            "--bfile",
+            prefix,
             "--simu-qt",
-            "--simu-rep", 1,
-            "--simu-hsq", 0.5,
-            "--simu-causal-loci", qtl,
-            "--simu-seed", 12345,
-            "--simu-eff-mod", 1,
+            "--simu-rep",
+            1,
+            "--simu-hsq",
+            0.5,
+            "--simu-causal-loci",
+            qtl,
+            "--simu-seed",
+            12345,
+            "--simu-eff-mod",
+            1,
             "--simu-embayesb",
             "--simu-ouput-causal",
         ],
@@ -889,15 +1037,11 @@ def scenario_simu_controls(gcta, work, threads):
 
 def scenario_dosage_controls(gcta, work, threads):
     dose, info = write_dosage_fixture(work, "mach")
-    baseline = run_legacy(
-        gcta, work, "mach", ["--dosage-mach", dose, info, "--make-grm"], threads, "GRM"
-    )
+    baseline = run_legacy(gcta, work, "mach", ["--dosage-mach", dose, info, "--make-grm"], threads, "GRM")
     compressed = Path(f"{dose}.gz")
     with gzip.open(compressed, "wt", encoding="utf-8") as stream:
         stream.write(Path(dose).read_text(encoding="utf-8"))
-    gz = run_legacy(
-        gcta, work, "mach_gz", ["--dosage-mach-gz", compressed, info, "--make-grm"], threads, "GRM"
-    )
+    gz = run_legacy(gcta, work, "mach_gz", ["--dosage-mach-gz", compressed, info, "--make-grm"], threads, "GRM")
     assert_grm_equal(baseline, gz)
 
     info_rows = Path(info).read_text(encoding="utf-8").splitlines()
@@ -914,7 +1058,9 @@ def scenario_dosage_controls(gcta, work, threads):
         threads,
         "GRM",
     )
-    assert "After filtering for imputation Rsq > 0.8, there are 3 SNPs" in Path(f"{filtered}.log").read_text(encoding="utf-8")
+    assert "After filtering for imputation Rsq > 0.8, there are 3 SNPs" in Path(f"{filtered}.log").read_text(
+        encoding="utf-8"
+    )
 
     updated_info = Path(work) / "updated_rsq.txt"
     updated_info.write_text("".join(f"rs{index} 0.95\n" for index in range(4)), encoding="utf-8")
@@ -949,6 +1095,7 @@ def scenario_misc_controls(gcta, work, threads):
     assert Path(f"{ssq}.freq").read_text() == Path(f"{freq}.freq").read_text()
     return Path(f"{ssq}.freq")
 
+
 def main():
     parser = argparse.ArgumentParser(description="Legacy modifier regression tests")
     parser.add_argument("--gcta", required=True)
@@ -978,7 +1125,7 @@ def main():
         single = (single,)
     if isinstance(multi, Path):
         multi = (multi,)
-    for first, second in zip(single, multi):
+    for first, second in zip(single, multi, strict=False):
         assert Path(first).read_bytes() == Path(second).read_bytes(), (first, second)
     print(f"Passed legacy modifier scenario: {args.scenario}")
 

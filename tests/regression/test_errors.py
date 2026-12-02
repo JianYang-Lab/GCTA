@@ -2,9 +2,9 @@
 
 import argparse
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 SCENARIOS = (
     "missing_input",
@@ -69,10 +69,7 @@ def check_geno_options(gcta, data_dir, work_dir):
         shutil.copyfile(prefix.with_suffix(suffix), x_prefix.with_suffix(suffix))
     x_bim = x_prefix.with_suffix(".bim")
     x_bim.write_text(
-        "".join(
-            "23 " + " ".join(line.split()[1:]) + "\n"
-            for line in x_bim.read_text(encoding="utf-8").splitlines()
-        ),
+        "".join("23 " + " ".join(line.split()[1:]) + "\n" for line in x_bim.read_text(encoding="utf-8").splitlines()),
         encoding="utf-8",
     )
     truncated_prefix = prepare_bed(data_dir, work_dir / "fixtures" / "truncated", "truncated_bed")
@@ -121,9 +118,7 @@ def check_geno_options(gcta, data_dir, work_dir):
             "name": "max_maf_out_of_range",
             "arguments": ["--bfile", prefix, "--freq", "--max-maf", "0.6"],
             "returncode": 1,
-            "diagnostics": (
-                "Error: the value specified for --max-maf can't be smaller than 0 or larger than 0.5",
-            ),
+            "diagnostics": ("Error: the value specified for --max-maf can't be smaller than 0 or larger than 0.5",),
             "v2": False,
         },
         {
@@ -137,9 +132,7 @@ def check_geno_options(gcta, data_dir, work_dir):
             "name": "maf_contradictory",
             "arguments": ["--bfile", prefix, "--freq", "--maf", "0.4", "--max-maf", "0.3"],
             "returncode": 1,
-            "diagnostics": (
-                "Error: value specified for --max-maf can't be smaller than that for --min-maf",
-            ),
+            "diagnostics": ("Error: value specified for --max-maf can't be smaller than that for --min-maf",),
             "v2": False,
         },
         {
@@ -234,9 +227,7 @@ def check_geno_options(gcta, data_dir, work_dir):
         case_failures = []
         if result.returncode != case["returncode"]:
             case_failures.append(f"exit code {result.returncode} != {case['returncode']}")
-        diagnostics = tuple(
-            line for line in result.stdout.splitlines() if line.startswith(("Warning:", "Error:"))
-        )
+        diagnostics = tuple(line for line in result.stdout.splitlines() if line.startswith(("Warning:", "Error:")))
         if diagnostics != case["diagnostics"]:
             case_failures.append(f"diagnostics {diagnostics!r} != {case['diagnostics']!r}")
         if "Accepted options:" in result.stdout:

@@ -14,14 +14,11 @@ def beta_density(value, first, second):
 
 
 def expected_acat(rows):
-    weights = [
-        (beta_density(af, 1.0, 25.0) / beta_density(af, 0.5, 0.5)) ** 2
-        for af, _ in rows
-    ]
+    weights = [(beta_density(af, 1.0, 25.0) / beta_density(af, 0.5, 0.5)) ** 2 for af, _ in rows]
     weight_sum = sum(weights)
     statistic = sum(
         weight / weight_sum * math.tan((0.5 - p_value) * math.pi)
-        for weight, (_, p_value) in zip(weights, rows)
+        for weight, (_, p_value) in zip(weights, rows, strict=False)
     )
     if abs(statistic) > 1.0:
         result = math.atan(1.0 / statistic) / math.pi
@@ -52,8 +49,19 @@ def write_inputs(work):
 
 def snp_row(chrom, name, position, af, p_value, sample_size=1000):
     return [
-        str(chrom), name, str(position), "A", "G", str(sample_size), str(af),
-        "0", "0", "0", "0", "0", str(p_value),
+        str(chrom),
+        name,
+        str(position),
+        "A",
+        "G",
+        str(sample_size),
+        str(af),
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        str(p_value),
     ]
 
 
@@ -76,7 +84,7 @@ def assert_acat_rows(output, expected):
     rows = read_table(output)
     assert rows[0] == ["CHR", "GENE", "START", "END", "SNP_NUM", "P_ACAT"]
     assert len(rows) == len(expected) + 1
-    for row, (chrom, gene, start, end, included) in zip(rows[1:], expected):
+    for row, (chrom, gene, start, end, included) in zip(rows[1:], expected, strict=False):
         assert len(row) == 6
         assert row[:5] == [chrom, gene, str(start), str(end), str(len(included))]
         expected_p = expected_acat(included)
@@ -106,8 +114,7 @@ def run_filtering(gcta, work):
         gcta,
         work,
         "filtering.csv",
-        ["--acat", "--gene-list", genes, "--snp-list", snps,
-         "--max-maf", 0.05, "--min-mac", 20],
+        ["--acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05, "--min-mac", 20],
     )
     included = [(0.02, 0.05), (0.02, 0.2), (0.01, 0.3), (0.05, 0.4)]
     assert_acat_rows(output, [("1", "FILTER", 100, 200, included)])
@@ -196,8 +203,7 @@ def main():
             args.gcta,
             work,
             "missing_gene_list",
-            ["--acat", "--gene-list", work / "absent.genes", "--snp-list", snps,
-             "--out", work / "missing.csv"],
+            ["--acat", "--gene-list", work / "absent.genes", "--snp-list", snps, "--out", work / "missing.csv"],
         )
         console = (work / "missing_gene_list.console").read_text(encoding="utf-8")
         assert "error, open gene list file failed." in console
@@ -205,8 +211,7 @@ def main():
             args.gcta,
             work,
             "missing_snp_list",
-            ["--acat", "--gene-list", genes, "--snp-list", work / "absent.snps",
-             "--out", work / "missing_snp.csv"],
+            ["--acat", "--gene-list", genes, "--snp-list", work / "absent.snps", "--out", work / "missing_snp.csv"],
         )
         console = (work / "missing_snp_list.console").read_text(encoding="utf-8")
         assert "error, open snp list file failed." in console
@@ -216,8 +221,7 @@ def main():
             args.gcta,
             work,
             "invalid_chromosome",
-            ["--acat", "--gene-list", bad_genes, "--snp-list", snps,
-             "--out", work / "invalid_chromosome.csv"],
+            ["--acat", "--gene-list", bad_genes, "--snp-list", snps, "--out", work / "invalid_chromosome.csv"],
         )
         console = (work / "invalid_chromosome.console").read_text(encoding="utf-8")
         assert "error, chrom M not recognized." in console
@@ -226,8 +230,7 @@ def main():
             args.gcta,
             work,
             "acat.csv",
-            ["--acat", "--gene-list", genes, "--snp-list", snps,
-             "--max-maf", 0.05, "--min-mac", 20],
+            ["--acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05, "--min-mac", 20],
         )
         rows = read_table(output)
         assert rows[0] == ["CHR", "GENE", "START", "END", "SNP_NUM", "P_ACAT"]

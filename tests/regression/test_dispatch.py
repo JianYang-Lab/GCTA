@@ -52,7 +52,7 @@ def main():
     modern_rows = modern.with_suffix(".frq").read_text(encoding="utf-8").splitlines()[1:]
     legacy_rows = legacy.with_suffix(".freq").read_text(encoding="utf-8").splitlines()
     assert len(modern_rows) == len(legacy_rows) == len(MARKERS)
-    for modern_row, legacy_row in zip(modern_rows, legacy_rows):
+    for modern_row, legacy_row in zip(modern_rows, legacy_rows, strict=False):
         modern_fields = modern_row.split()
         legacy_fields = legacy_row.split()
         assert modern_fields[1] == legacy_fields[0]
@@ -71,10 +71,7 @@ def main():
     x_prefix = make_x_fixture(work / "x", 23)
     x_fam = read_table(x_prefix.with_suffix(".fam"))
     x_prefix.with_suffix(".fam").write_text(
-        "".join(
-            f"{row[0]}\t{row[1]}\t0\t0\t{2 if row[4] == '0' else row[4]}\t-9\n"
-            for row in x_fam
-        ),
+        "".join(f"{row[0]}\t{row[1]}\t0\t0\t{2 if row[4] == '0' else row[4]}\t-9\n" for row in x_fam),
         encoding="utf-8",
     )
     x_fam = x_prefix.with_suffix(".fam").read_text(encoding="utf-8").splitlines()

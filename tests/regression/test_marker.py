@@ -2,8 +2,8 @@
 
 import argparse
 import math
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 
 from bgen import write_bgen
 from gcta_runner import read_table, run_gcta
@@ -28,8 +28,18 @@ MARKERS = [
     [0, 1, 2, 0, 1, 2, 0, 1],
 ]
 GENE_HEADER = [
-    "GENE", "START", "END", "VAR_N", "MAF_MEAN", "T",
-    "SE_T", "P_noSPA", "BETA", "SE", "P", "CONVERGE",
+    "GENE",
+    "START",
+    "END",
+    "VAR_N",
+    "MAF_MEAN",
+    "T",
+    "SE_T",
+    "P_noSPA",
+    "BETA",
+    "SE",
+    "P",
+    "CONVERGE",
 ]
 
 
@@ -48,7 +58,7 @@ def check_frequencies(path, markers, indices, metadata, bgen=False):
         header.append("INFO")
     assert rows[0] == header
     assert len(rows) == len(indices) + 1
-    for fields, index, expected_metadata in zip(rows[1:], indices, metadata):
+    for fields, index, expected_metadata in zip(rows[1:], indices, metadata, strict=False):
         chromosome, name, position = expected_metadata
         assert fields[:5] == [str(chromosome), name, str(position), "A", "G"]
         observed = [value for value in markers[index] if value is not None]
@@ -75,14 +85,20 @@ def make_gene_model(gcta, work):
         work,
         "model",
         [
-            "--bfile", prefix,
-            "--grm-sparse", sparse,
+            "--bfile",
+            prefix,
+            "--grm-sparse",
+            sparse,
             "--fastGWA-mlm-binary",
-            "--pheno", pheno,
-            "--qcovar", qcovar,
-            "--mpheno", 2,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--mpheno",
+            2,
             "--model-only",
-            "--seed", 12345,
+            "--seed",
+            12345,
         ],
     )
     return prefix, Path(f"{model}.fastGWA"), markers
@@ -98,7 +114,7 @@ def check_gene_output(output, markers):
         ("G5", "2400", "2402", range(1400, 1403)),
     ]
     assert len(rows) == len(expected) + 1
-    for fields, (name, start, end, indices) in zip(rows[1:], expected):
+    for fields, (name, start, end, indices) in zip(rows[1:], expected, strict=False):
         indices = list(indices)
         assert fields[:4] == [name, start, end, str(len(indices))]
         frequencies = []
@@ -132,9 +148,12 @@ def run_gene_sets(gcta, work):
         work,
         "burden",
         [
-            "--bfile", prefix,
-            "--load-model", model,
-            "--set-list", genes,
+            "--bfile",
+            prefix,
+            "--load-model",
+            model,
+            "--set-list",
+            genes,
             "--burden",
         ],
     )
@@ -170,9 +189,12 @@ def run_gene_sets(gcta, work):
             work,
             name,
             [
-                "--bfile", prefix,
-                "--load-model", model,
-                "--set-list", gene_file,
+                "--bfile",
+                prefix,
+                "--load-model",
+                model,
+                "--set-list",
+                gene_file,
                 "--burden",
             ],
             diagnostic,
@@ -215,15 +237,9 @@ def run_pvar_layouts(gcta, work):
         prefix = work / "input" / layout
         write_pgen(prefix, MARKERS)
         if layout == "six":
-            contents = "".join(
-                f"1\th{index}\t7.5\t{300 + index}\ta\tg\n"
-                for index in range(len(MARKERS))
-            )
+            contents = "".join(f"1\th{index}\t7.5\t{300 + index}\ta\tg\n" for index in range(len(MARKERS)))
         else:
-            contents = "".join(
-                f"1\th{index}\t{300 + index}\ta\tg\n"
-                for index in range(len(MARKERS))
-            )
+            contents = "".join(f"1\th{index}\t{300 + index}\ta\tg\n" for index in range(len(MARKERS)))
         prefix.with_suffix(".pvar").write_text(contents, encoding="utf-8")
         output = run_gcta(gcta, work, layout, ["--pfile", prefix, "--freq"])
         check_frequencies(
@@ -279,8 +295,10 @@ def run_bgen_filters(gcta, work):
         work,
         "mixed",
         [
-            "--bgen", mixed.with_suffix(".bgen"),
-            "--sample", mixed.with_suffix(".sample"),
+            "--bgen",
+            mixed.with_suffix(".bgen"),
+            "--sample",
+            mixed.with_suffix(".sample"),
             "--freq",
         ],
     )
@@ -307,15 +325,16 @@ def run_bgen_filters(gcta, work):
         work,
         "chromosome",
         [
-            "--bgen", selected.with_suffix(".bgen"),
-            "--sample", selected.with_suffix(".sample"),
-            "--chr", 2,
+            "--bgen",
+            selected.with_suffix(".bgen"),
+            "--sample",
+            selected.with_suffix(".sample"),
+            "--chr",
+            2,
             "--freq",
         ],
     )
-    check_frequencies(
-        output.with_suffix(".frq"), MARKERS, [2], [(2, "rs2", 1002)], bgen=True
-    )
+    check_frequencies(output.with_suffix(".frq"), MARKERS, [2], [(2, "rs2", 1002)], bgen=True)
 
     extracted = work / "input" / "extracted"
     write_bgen(extracted, MARKERS[:4])
@@ -326,9 +345,12 @@ def run_bgen_filters(gcta, work):
         work,
         "extract",
         [
-            "--bgen", extracted.with_suffix(".bgen"),
-            "--sample", extracted.with_suffix(".sample"),
-            "--extract", extract,
+            "--bgen",
+            extracted.with_suffix(".bgen"),
+            "--sample",
+            extracted.with_suffix(".sample"),
+            "--extract",
+            extract,
             "--freq",
         ],
     )
@@ -409,8 +431,10 @@ def run_bgen_index_errors(gcta, work):
             case_work,
             name,
             [
-                "--bgen", bgen,
-                "--sample", prefix.with_suffix(".sample"),
+                "--bgen",
+                bgen,
+                "--sample",
+                prefix.with_suffix(".sample"),
                 "--freq",
             ],
             diagnostic,

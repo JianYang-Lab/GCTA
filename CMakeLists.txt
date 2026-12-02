@@ -1,4 +1,4 @@
-CMAKE_MINIMUM_REQUIRED(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16)
 
 project(GCTA2 LANGUAGES C CXX)
 
@@ -8,18 +8,18 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if (CMAKE_COMPILER_IS_GNUCC)
-    MESSAGE("Compiling by GCC ${CMAKE_CXX_COMPILER_VERSION}")
-    if (NOT (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 6.0))
-        MESSAGE(FATAL_ERROR "GCTA can't build without GCC version >= 6.1")
+if(CMAKE_COMPILER_IS_GNUCC)
+    message("Compiling by GCC ${CMAKE_CXX_COMPILER_VERSION}")
+    if(NOT (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 6.0))
+        message(FATAL_ERROR "GCTA can't build without GCC version >= 6.1")
     endif()
-elseif ("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang")
-    MESSAGE("Compiling by Clang ${CMAKE_CXX_COMPILER_VERSION}")
-    if (NOT (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 8.0))
-        MESSAGE(FATAL_ERROR "GCTA can't build without Clang version >= 8.0")
+elseif("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang")
+    message("Compiling by Clang ${CMAKE_CXX_COMPILER_VERSION}")
+    if(NOT (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 8.0))
+        message(FATAL_ERROR "GCTA can't build without Clang version >= 8.0")
     endif()
 else()
-    MESSAGE(FATAL_ERROR "GCTA can only compile with GCC or Clang")
+    message(FATAL_ERROR "GCTA can only compile with GCC or Clang")
 endif()
 
 if(UNIX AND NOT APPLE)
@@ -95,7 +95,6 @@ if(NOT WIN32)
     find_package(GSL REQUIRED)
 endif()
 
-# Find OpenMP
 if(APPLE)
     # Use manual flags for OpenMP with Apple Clang
     set(OpenMP_C_FLAGS "-Xpreprocessor -fopenmp")
@@ -108,9 +107,6 @@ if(APPLE)
 endif()
 
 if(LINUX)
-    if(NOT OMP_LIBRARY)
-        set(OMP_LIBRARY "/usr/lib/libgomp.so")
-    endif()
     if(NOT MKL_DIR)
         set(MKL_DIR "/opt/intel/mkl/lib/intel64/cmake/mkl")
     endif()
@@ -129,7 +125,7 @@ endif()
 
 if(WIN32)
     set(OpenMP_omp_LIBRARY "${LLVM_ROOT}/lib/libomp.lib")
-    set(OpenMP_C_FLAGS "-fopenmp") 
+    set(OpenMP_C_FLAGS "-fopenmp")
     set(OpenMP_C_LIB_NAMES "omp")
     set(OpenMP_CXX_FLAGS "-fopenmp")
     set(OpenMP_CXX_LIB_NAMES "omp")
@@ -160,7 +156,7 @@ foreach(lib_src ${SRCS})
     target_include_directories(${lib_name} PUBLIC
         ${COMMON_INCLUDES}
         ${MKL_INCLUDE}
-        # PLINK2.0 pgen library;
+        # PLINK2.0 pgen library.
         "${CMAKE_SOURCE_DIR}/third_party/plink-ng/2.0/include"
         "${CMAKE_SOURCE_DIR}/third_party/plink-ng/2.0/simde")
 
@@ -188,10 +184,14 @@ target_link_libraries(rawillumina logger)
 target_link_libraries(dosagemap logger idlist)
 target_link_libraries(plinkwriter logger)
 target_link_libraries(genotypetextwriter logger zfstream)
-target_link_libraries(genotypedata population remldesign remlinput remlsamplelayout snpblup cojo associationsummary commfunc distributions genotypematrix genotypevector multifilemerge snpfilter snpset annotationfile bedfile bimfile dosagemap famfile genotypetextwriter idlist plinkwriter logger utils zfstream)
+target_link_libraries(genotypedata
+    population remldesign remlinput remlsamplelayout snpblup cojo associationsummary commfunc
+    distributions genotypematrix genotypevector multifilemerge snpfilter snpset annotationfile
+    bedfile bimfile dosagemap famfile genotypetextwriter idlist plinkwriter logger utils zfstream)
 target_link_libraries(genotypegrm genotypedata densegrm grmmanipulation grmmerge logger utils)
 target_link_libraries(genotypemkl genotypedata mlmagenotype mlmagrm logger)
-target_link_libraries(genotypesummary genotypedata cojo associationsummary commfunc distributions logger)
+target_link_libraries(genotypesummary
+    genotypedata cojo associationsummary commfunc distributions logger)
 target_link_libraries(densegrm logger zfstream)
 target_link_libraries(geno pheno marker logger threadpool optionio utils tables mem bgenvariant)
 target_link_libraries(covar pheno logger optionio utils statlib)
@@ -204,19 +204,28 @@ target_link_libraries(gwassimulation commfunc logger Eigen3::Eigen)
 target_link_libraries(gwassimulationworkflow genotypedata gwassimulation randomnormal logger)
 target_link_libraries(hebivariate distributions logger Eigen3::Eigen)
 target_link_libraries(heregression distributions logger Eigen3::Eigen)
-target_link_libraries(heanalysis grmmerge remlinput remlsamplelayout hebivariate heregression idlist utils logger)
-target_link_libraries(bivariateremlworkflow annotationfile bivariatereml densegrm grmmanipulation grmmerge idlist remlanalysis remlcasecontrol remlcomponentnames remldesign remlinput remlsamplelayout utils logger)
-target_link_libraries(univariateremlworkflow annotationfile densegrm grmalignment grmmanipulation grmmerge idlist remlanalysis remlbending remlcasecontrol remlcomponentnames remldesign remldiagonal remlenvironment remlinput remlreducedmodel remlresidual remlsamplelayout withinfamilyreml utils logger)
+target_link_libraries(heanalysis
+    grmmerge remlinput remlsamplelayout hebivariate heregression idlist utils logger)
+target_link_libraries(bivariateremlworkflow
+    annotationfile bivariatereml densegrm grmmanipulation grmmerge idlist remlanalysis
+    remlcasecontrol remlcomponentnames remldesign remlinput remlsamplelayout utils logger)
+target_link_libraries(univariateremlworkflow
+    annotationfile densegrm grmalignment grmmanipulation grmmerge idlist remlanalysis remlbending
+    remlcasecontrol remlcomponentnames remldesign remldiagonal remlenvironment remlinput
+    remlreducedmodel remlresidual remlsamplelayout withinfamilyreml utils logger)
 target_link_libraries(grmpruning logger)
 target_link_libraries(grmalignment logger densegrm grmmerge utils)
 target_link_libraries(grmbuilder logger densegrm)
 target_link_libraries(grmconstructionworkflow genotypedata grmbuilder logger)
 target_link_libraries(grmmanipulation Eigen3::Eigen)
-target_link_libraries(grmworkflow annotationfile densegrm grmmanipulation grmmerge grmpruning idlist logger pca utils)
+target_link_libraries(grmworkflow
+    annotationfile densegrm grmmanipulation grmmerge grmpruning idlist logger pca utils)
 target_link_libraries(linearregression distributions logger Eigen3::Eigen)
 target_link_libraries(mlma distributions logger Eigen3::Eigen)
 target_link_libraries(mlmaloco mlma)
-target_link_libraries(mlmaworkflow genotypedata genotypegrm genotypemkl mlma mlmaloco remlanalysis remlcomponentnames remldesign remlinput remlsamplelayout withinfamilyreml logger)
+target_link_libraries(mlmaworkflow
+    genotypedata genotypegrm genotypemkl mlma mlmaloco remlanalysis remlcomponentnames remldesign
+    remlinput remlsamplelayout withinfamilyreml logger)
 target_link_libraries(mlmagenotype logger)
 target_link_libraries(mlmagrm logger)
 target_link_libraries(mbat sbat distributions logger Eigen3::Eigen)
@@ -226,7 +235,9 @@ target_link_libraries(ldregion ldscore logger Eigen3::Eigen)
 target_link_libraries(ldpruning logger)
 target_link_libraries(ldscore logger Eigen3::Eigen)
 target_link_libraries(ldsearch linearregression logger commfunc)
-target_link_libraries(ldworkflow genotypedata genotypemkl grmmerge ldmax ldmultiscore ldpruning ldregion ldscore ldsearch snpset logger)
+target_link_libraries(ldworkflow
+    genotypedata genotypemkl grmmerge ldmax ldmultiscore ldpruning ldregion ldscore ldsearch
+    snpset logger)
 target_link_libraries(snpblup logger Eigen3::Eigen)
 target_link_libraries(snpblupworkflow genotypedata snpblup logger)
 target_link_libraries(cojoworkflow genotypedata genotypesummary cojo sblup logger)
@@ -240,14 +251,16 @@ target_link_libraries(grmconversion logger densegrm grmmerge)
 target_link_libraries(grmmerge logger densegrm utils)
 target_link_libraries(pca logger)
 target_link_libraries(pcaloading logger)
-target_link_libraries(pcprojectworkflow genotypedata pcaloading projectloading remlsamplelayout logger)
+target_link_libraries(pcprojectworkflow
+    genotypedata pcaloading projectloading remlsamplelayout logger)
 target_link_libraries(projectloading logger)
 target_link_libraries(population logger)
 target_link_libraries(populationworkflow genotypedata population remldesign)
 target_link_libraries(spa statlib)
 target_link_libraries(distributions commfunc logger dcdflib statlib)
 target_link_libraries(sparsegrm pheno logger utils)
-target_link_libraries(fastfam covar geno marker pheno logger optionio statlib utils he spa sparsegrm)
+target_link_libraries(fastfam
+    covar geno marker pheno logger optionio statlib utils he spa sparsegrm)
 target_link_libraries(ld geno logger statlib utils)
 target_link_libraries(expressiondata logger)
 target_link_libraries(zfstream zlib)
@@ -276,8 +289,12 @@ target_link_libraries(remlreducedmodel remloptimizer remlinitialization logger)
 target_link_libraries(remlreport remlsummary bivariatereml liabilityscale distributions logger)
 target_link_libraries(remlprediction logger)
 target_link_libraries(remlupdates remlinformation)
-target_link_libraries(remloptimizer remlconstraints remlinformation remlinversion remlupdates bivariatereml withinfamilyreml logger)
-target_link_libraries(remlanalysis remlinitialization remloptimizer remlreducedmodel remlfixedcorrelation remlprediction remlsummary remlreport remlinversion bivariatereml logger)
+target_link_libraries(remloptimizer
+    remlconstraints remlinformation remlinversion remlupdates bivariatereml withinfamilyreml
+    logger)
+target_link_libraries(remlanalysis
+    remlinitialization remloptimizer remlreducedmodel remlfixedcorrelation remlprediction
+    remlsummary remlreport remlinversion bivariatereml logger)
 
 add_executable(gcta64 ${MAIN_SOURCE})
 
@@ -295,7 +312,20 @@ target_link_libraries(legacyremloptions optionparser commfunc logger)
 target_link_libraries(legacymlmaoptions optionparser logger)
 target_link_libraries(legacycojooptions optionparser commfunc logger)
 target_link_libraries(legacybatoptions optionparser commfunc logger)
-target_link_libraries(legacyoptions legacybatoptions legacycojooptions legacymlmaoptions legacyremloptions legacysimulationoptions legacyldoptions legacypopulationoptions legacygrmoptions legacydataoptions legacyoptionspec legacygeneraloptions subcommand optionparser optionspec Eigen3::Eigen dcdflib statlib distributions rawillumina dosagemap geneticdistance population populationworkflow plinkwriter genotypetextwriter genotypedata genotypegrm genotypemkl densegrm grmpruning grmalignment grmconversion grmworkflow grmconstructionworkflow pca pcaloading projectloading pcprojectworkflow grmbuilder grmmerge grmmanipulation bivariateremlworkflow univariateremlworkflow mlmaworkflow linearregression ldworkflow ldmax ldmultiscore ldpruning ldregion ldscore ldsearch cojoworkflow snpblupworkflow snpblup withinfamilyreml gwassimulation gwassimulationworkflow randomnormal hebivariate heregression heanalysis mlma cojo pcadjust pcadjustworkflow associationsummary summaryfile sblup mbatworkflow mbat sbatworkflow sbat snpset idlist famfile bimfile bedfile genotypevector genotypematrix snpfilter annotationfile multifilemerge)
+target_link_libraries(legacyoptions
+    legacybatoptions legacycojooptions legacymlmaoptions legacyremloptions legacysimulationoptions
+    legacyldoptions legacypopulationoptions legacygrmoptions legacydataoptions legacyoptionspec
+    legacygeneraloptions subcommand optionparser optionspec Eigen3::Eigen dcdflib statlib
+    distributions rawillumina dosagemap geneticdistance population populationworkflow plinkwriter
+    genotypetextwriter genotypedata genotypegrm genotypemkl densegrm grmpruning grmalignment
+    grmconversion grmworkflow grmconstructionworkflow pca pcaloading projectloading
+    pcprojectworkflow grmbuilder grmmerge grmmanipulation bivariateremlworkflow
+    univariateremlworkflow mlmaworkflow linearregression ldworkflow ldmax ldmultiscore ldpruning
+    ldregion ldscore ldsearch cojoworkflow snpblupworkflow snpblup withinfamilyreml gwassimulation
+    gwassimulationworkflow randomnormal hebivariate heregression heanalysis mlma cojo pcadjust
+    pcadjustworkflow associationsummary summaryfile sblup mbatworkflow mbat sbatworkflow sbat
+    snpset idlist famfile bimfile bedfile genotypevector genotypematrix snpfilter annotationfile
+    multifilemerge)
 target_link_libraries(mroptions logger)
 target_link_libraries(mtcojo mroptions summarydata referencedata distributions)
 target_link_libraries(gsmr mroptions mtcojo)
@@ -346,13 +376,14 @@ target_include_directories(gcta64 PRIVATE
 
 target_include_directories(Pgenlib PRIVATE ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
 
-target_link_libraries(gcta64 ${GCTA_LIBS} Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS})
+target_link_libraries(gcta64
+    ${GCTA_LIBS} Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS})
 
-if (NOT APPLE)
+if(NOT APPLE)
     target_link_libraries(gcta64 MKL::MKL)
 endif()
 
-if (NOT WIN32)
+if(NOT WIN32)
     target_link_libraries(gcta64 GSL::gsl)
 endif()
 
@@ -362,12 +393,12 @@ if(GCTA_BUILD_TESTING)
     add_subdirectory(tests)
 endif()
 
-IF(EXISTS "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
-    EXECUTE_PROCESS(COMMAND ${CMAKE_COMMAND} -E copy_if_different
+if(EXISTS "${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json")
+    execute_process(COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json
         ${CMAKE_CURRENT_SOURCE_DIR}/compile_commands.json
     )
-ENDIF()
+endif()
 
 # List all targets
 get_property(imported_targets DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY IMPORTED_TARGETS)

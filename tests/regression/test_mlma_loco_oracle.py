@@ -57,17 +57,11 @@ def write_dataset(prefix):
     sample_ids = write_plink(prefix, calls, chromosome_list)
     prefix = Path(prefix)
     prefix.with_suffix(".bim").write_text(
-        "".join(
-            f"{chromosome} {name} 0 {position} A G\n"
-            for chromosome, name, position in MARKER_METADATA
-        ),
+        "".join(f"{chromosome} {name} 0 {position} A G\n" for chromosome, name, position in MARKER_METADATA),
         encoding="utf-8",
     )
     prefix.with_suffix(".map").write_text(
-        "".join(
-            f"{chromosome} {name} 0 {position}\n"
-            for chromosome, name, position in MARKER_METADATA
-        ),
+        "".join(f"{chromosome} {name} 0 {position}\n" for chromosome, name, position in MARKER_METADATA),
         encoding="utf-8",
     )
     return sample_ids, calls
@@ -78,9 +72,7 @@ def cholesky_lower(matrix):
     lower = [[0.0] * size for _ in range(size)]
     for row in range(size):
         for column in range(row + 1):
-            value = matrix[row][column] - sum(
-                lower[row][index] * lower[column][index] for index in range(column)
-            )
+            value = matrix[row][column] - sum(lower[row][index] * lower[column][index] for index in range(column))
             if row == column:
                 assert value > 0.0, "The variance matrix is not positive definite."
                 lower[row][column] = math.sqrt(value)
@@ -97,14 +89,13 @@ def invert_spd(matrix):
         rhs = [1.0 if row == column else 0.0 for row in range(size)]
         forward = [0.0] * size
         for row in range(size):
-            forward[row] = (
-                rhs[row] - sum(lower[row][index] * forward[index] for index in range(row))
-            ) / lower[row][row]
+            forward[row] = (rhs[row] - sum(lower[row][index] * forward[index] for index in range(row))) / lower[row][
+                row
+            ]
         solution = [0.0] * size
         for row in range(size - 1, -1, -1):
             solution[row] = (
-                forward[row]
-                - sum(lower[index][row] * solution[index] for index in range(row + 1, size))
+                forward[row] - sum(lower[index][row] * solution[index] for index in range(row + 1, size))
             ) / lower[row][row]
         for row in range(size):
             inverse[row][column] = solution[row]
@@ -125,12 +116,10 @@ def expected_loco_output(calls):
     autosomes = sorted({MARKER_METADATA[index][0] for index in kept})
     assert len(autosomes) >= 3
     kept_by_chromosome = {
-        chromosome: [index for index in kept if MARKER_METADATA[index][0] == chromosome]
-        for chromosome in autosomes
+        chromosome: [index for index in kept if MARKER_METADATA[index][0] == chromosome] for chromosome in autosomes
     }
     marker_counts = {
-        chromosome: len(chromosome_markers)
-        for chromosome, chromosome_markers in kept_by_chromosome.items()
+        chromosome: len(chromosome_markers) for chromosome, chromosome_markers in kept_by_chromosome.items()
     }
     assert sorted(marker_counts.values()) == [2, 3, 5]
 
@@ -144,13 +133,8 @@ def expected_loco_output(calls):
         variance = mean * (1.0 - 0.5 * mean)
         means[index] = mean
         scales[index] = 0.0 if abs(variance) < 1.0e-50 else 1.0 / math.sqrt(variance)
-        standardized[index] = [
-            (value - mean) * scales[index] if value is not None else 0.0
-            for value in calls[index]
-        ]
-        centered[index] = [
-            value - mean if value is not None else 0.0 for value in calls[index]
-        ]
+        standardized[index] = [(value - mean) * scales[index] if value is not None else 0.0 for value in calls[index]]
+        centered[index] = [value - mean if value is not None else 0.0 for value in calls[index]]
 
     relationships = {}
     for chromosome in autosomes:
@@ -176,23 +160,18 @@ def expected_loco_output(calls):
         for row in range(sample_count):
             for column in range(sample_count):
                 loco[row][column] = (
-                    sum(
-                        relationships[other][row][column] * marker_counts[other]
-                        for other in others
-                    )
-                    / other_count
+                    sum(relationships[other][row][column] * marker_counts[other] for other in others) / other_count
                 )
         variance = [
             [
-                GENETIC_VARIANCE * loco[row][column]
-                + (RESIDUAL_VARIANCE if row == column else 0.0)
+                GENETIC_VARIANCE * loco[row][column] + (RESIDUAL_VARIANCE if row == column else 0.0)
                 for column in range(sample_count)
             ]
             for row in range(sample_count)
         ]
         inverse_variance = invert_spd(variance)
 
-        def quadratic(left, right):
+        def quadratic(left, right, inverse_variance=inverse_variance):
             return sum(
                 left[row] * inverse_variance[row][column] * right[column]
                 for row in range(sample_count)
@@ -210,14 +189,13 @@ def expected_loco_output(calls):
             if precision <= 0.0:
                 beta = float("nan")
                 se = float("inf")
-                p = float("nan")
+                p_value = float("nan")
             else:
                 beta = (
-                    quadratic(centered[index], PHENOTYPES)
-                    - intercept * quadratic(centered[index], ones)
+                    quadratic(centered[index], PHENOTYPES) - intercept * quadratic(centered[index], ones)
                 ) / precision
                 se = math.sqrt(1.0 / precision)
-                p = math.erfc(abs(beta / se) / math.sqrt(2.0))
+                p_value = math.erfc(abs(beta / se) / math.sqrt(2.0))
             rows.append(
                 (
                     str(chromosome),
@@ -228,7 +206,7 @@ def expected_loco_output(calls):
                     0.5 * means[index],
                     beta,
                     se,
-                    p,
+                    p_value,
                 )
             )
     return rows
@@ -241,9 +219,7 @@ def assert_close(observed, expected, context, rel_tol=5e-5, abs_tol=1e-7):
         assert math.isnan(observed), f"Expected NaN for {context}: {observed}"
         return
     if math.isinf(expected):
-        assert math.isinf(observed) and (observed > 0) == (expected > 0), (
-            f"Expected infinity for {context}: {observed}"
-        )
+        assert math.isinf(observed) and (observed > 0) == (expected > 0), f"Expected infinity for {context}: {observed}"
         return
     assert math.isfinite(observed), f"Non-finite value for {context}: {observed}"
     assert math.isclose(observed, expected, rel_tol=rel_tol, abs_tol=abs_tol), (
@@ -259,8 +235,7 @@ def run_scenario(gcta, work, scenario, threads):
     pheno = Path(work) / "loco.phen"
     pheno.write_text(
         "".join(
-            f"{fid}\t{iid}\t{phenotype:.17g}\n"
-            for (fid, iid), phenotype in zip(sample_ids, PHENOTYPES)
+            f"{fid}\t{iid}\t{phenotype:.17g}\n" for (fid, iid), phenotype in zip(sample_ids, PHENOTYPES, strict=False)
         ),
         encoding="utf-8",
     )
@@ -279,12 +254,17 @@ def run_scenario(gcta, work, scenario, threads):
             Path(work) / f"threads_{thread_count}",
             "loco",
             [
-                "--bfile", prefix,
+                "--bfile",
+                prefix,
                 "--mlma-loco",
-                "--pheno", pheno,
+                "--pheno",
+                pheno,
                 "--autosome",
-                "--exclude", exclude,
-                "--reml-fixed-var", GENETIC_VARIANCE, RESIDUAL_VARIANCE,
+                "--exclude",
+                exclude,
+                "--reml-fixed-var",
+                GENETIC_VARIANCE,
+                RESIDUAL_VARIANCE,
             ],
             threads=thread_count,
         )
@@ -296,14 +276,14 @@ def run_scenario(gcta, work, scenario, threads):
         rows = read_table(output.with_suffix(".loco.mlma"))
         assert rows[0] == ["Chr", "SNP", "bp", "A1", "A2", "Freq", "b", "se", "p"]
         assert len(rows) - 1 == len(expected)
-        for row, (chromosome, name, position, allele1, allele2, frequency, beta, se, p) in zip(
-            rows[1:], expected
+        for row, (chromosome, name, position, allele1, allele2, frequency, beta, se, p_value) in zip(
+            rows[1:], expected, strict=False
         ):
             assert row[:5] == [chromosome, name, position, allele1, allele2]
             assert_close(float(row[5]), frequency, f"LOCO Freq {name}")
             assert_close(float(row[6]), beta, f"LOCO beta {name}")
             assert_close(float(row[7]), se, f"LOCO se {name}")
-            assert_close(float(row[8]), p, f"LOCO p {name}")
+            assert_close(float(row[8]), p_value, f"LOCO p {name}")
         outputs[thread_count] = output.with_suffix(".loco.mlma")
 
     if threads != 1:

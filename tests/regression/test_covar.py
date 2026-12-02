@@ -74,20 +74,34 @@ TRANSFORMED_COLUMNS = {
     ],
     "rcovar": [
         [
-            -1.0 / math.sqrt(2.0), 0.0, 1.0 / math.sqrt(2.0),
-            -1.0 / math.sqrt(2.0), 0.0, 1.0 / math.sqrt(2.0),
-            -1.0 / math.sqrt(2.0), 0.0,
+            -1.0 / math.sqrt(2.0),
+            0.0,
+            1.0 / math.sqrt(2.0),
+            -1.0 / math.sqrt(2.0),
+            0.0,
+            1.0 / math.sqrt(2.0),
+            -1.0 / math.sqrt(2.0),
+            0.0,
         ],
         [
-            1.0 / math.sqrt(6.0), -math.sqrt(2.0 / 3.0), 1.0 / math.sqrt(6.0),
-            1.0 / math.sqrt(6.0), -math.sqrt(2.0 / 3.0), 1.0 / math.sqrt(6.0),
-            1.0 / math.sqrt(6.0), -math.sqrt(2.0 / 3.0),
+            1.0 / math.sqrt(6.0),
+            -math.sqrt(2.0 / 3.0),
+            1.0 / math.sqrt(6.0),
+            1.0 / math.sqrt(6.0),
+            -math.sqrt(2.0 / 3.0),
+            1.0 / math.sqrt(6.0),
+            1.0 / math.sqrt(6.0),
+            -math.sqrt(2.0 / 3.0),
         ],
         [
-            -1.0 / math.sqrt(2.0), 1.0 / math.sqrt(2.0),
-            1.0 / math.sqrt(2.0), -1.0 / math.sqrt(2.0),
-            1.0 / math.sqrt(2.0), -1.0 / math.sqrt(2.0),
-            -1.0 / math.sqrt(2.0), 1.0 / math.sqrt(2.0),
+            -1.0 / math.sqrt(2.0),
+            1.0 / math.sqrt(2.0),
+            1.0 / math.sqrt(2.0),
+            -1.0 / math.sqrt(2.0),
+            1.0 / math.sqrt(2.0),
+            -1.0 / math.sqrt(2.0),
+            -1.0 / math.sqrt(2.0),
+            1.0 / math.sqrt(2.0),
         ],
     ],
     "envir": [[float(value) for value in column] for column in ENVIR_TEXT],
@@ -97,8 +111,7 @@ TRANSFORMED_COLUMNS = {
 def write_columns(path, columns, header=None):
     text = "" if header is None else header + "\n"
     text += "".join(
-        f"F1 I{index} " + " ".join(column[index] for column in columns) + "\n"
-        for index in range(SAMPLE_COUNT)
+        f"F1 I{index} " + " ".join(column[index] for column in columns) + "\n" for index in range(SAMPLE_COUNT)
     )
     Path(path).write_text(text, encoding="utf-8")
 
@@ -156,7 +169,7 @@ def read_designs(output, expected_samples):
         assert size % expected_samples == 0
         column_count = size // expected_samples
         matrix = []
-        for line in lines[start + 2:start + 2 + column_count]:
+        for line in lines[start + 2 : start + 2 + column_count]:
             fields = line.split()
             assert len(fields) == expected_samples, f"Malformed design-matrix row: {line}"
             matrix.append([float(value) for value in fields])
@@ -171,15 +184,13 @@ def expected_designs(flags, indices):
         if flag not in flags:
             continue
         raw.extend([[column[index] for index in indices] for column in RAW_COLUMNS[flag]])
-        transformed.extend(
-            [[column[index] for index in indices] for column in TRANSFORMED_COLUMNS[flag]]
-        )
+        transformed.extend([[column[index] for index in indices] for column in TRANSFORMED_COLUMNS[flag]])
     return raw, transformed
 
 
 def assert_design(actual, expected, label):
     assert len(actual) == len(expected), f"Column count mismatch for {label}"
-    for index, (observed, reference) in enumerate(zip(actual, expected)):
+    for index, (observed, reference) in enumerate(zip(actual, expected, strict=False)):
         assert_floats_close(
             observed,
             reference,

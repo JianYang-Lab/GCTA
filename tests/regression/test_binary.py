@@ -2,8 +2,8 @@
 
 import argparse
 import math
-from pathlib import Path
 import struct
+from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
 from plink import write_plink
@@ -13,9 +13,7 @@ SCENARIOS = ("fastgwa_lr_savebin", "fastgwa_glmm_savebin")
 
 
 def assert_close(actual, expected, label, abs_tol=1e-6):
-    assert math.isclose(actual, expected, rel_tol=2e-5, abs_tol=abs_tol), (
-        f"{label}: {actual} != {expected}"
-    )
+    assert math.isclose(actual, expected, rel_tol=2e-5, abs_tol=abs_tol), f"{label}: {actual} != {expected}"
 
 
 def run_scenario(gcta, work_dir, scenario, threads):
@@ -25,11 +23,15 @@ def run_scenario(gcta, work_dir, scenario, threads):
     pheno, qcovar = write_family_phenotypes(prefix, markers)
     option = "--fastGWA-lr" if scenario == "fastgwa_lr_savebin" else "--fastGWA-mlm-binary"
     arguments = [
-        "--bfile", prefix,
+        "--bfile",
+        prefix,
         option,
-        "--pheno", pheno,
-        "--qcovar", qcovar,
-        "--seed", 12345,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--seed",
+        12345,
     ]
     if scenario == "fastgwa_glmm_savebin":
         sparse = run_gcta(
@@ -41,9 +43,7 @@ def run_scenario(gcta, work_dir, scenario, threads):
         )
         arguments.extend(("--grm-sparse", sparse, "--mpheno", 2))
     text = run_gcta(gcta, work_dir, "text", arguments, threads=threads)
-    binary = run_gcta(
-        gcta, work_dir, "binary", [*arguments, "--save-bin"], threads=threads
-    )
+    binary = run_gcta(gcta, work_dir, "binary", [*arguments, "--save-bin"], threads=threads)
     text_path = Path(f"{text}.fastGWA")
     binary_path = Path(f"{binary}.fastGWA.bin")
     snpinfo_path = Path(f"{binary}.fastGWA.snpinfo")
@@ -51,7 +51,7 @@ def run_scenario(gcta, work_dir, scenario, threads):
     snpinfo_rows = read_table(snpinfo_path)
     assert len(text_rows) == len(snpinfo_rows) == 2048
     assert snpinfo_rows[0] == ["CHR", "SNP", "POS", "A1", "A2"]
-    for text_row, snpinfo_row in zip(text_rows[1:], snpinfo_rows[1:]):
+    for text_row, snpinfo_row in zip(text_rows[1:], snpinfo_rows[1:], strict=False):
         assert text_row[:5] == snpinfo_row
 
     layout = "<fffdI" if scenario == "fastgwa_lr_savebin" else "<fffddI"
@@ -62,14 +62,14 @@ def run_scenario(gcta, work_dir, scenario, threads):
     )
     for index, values in enumerate(record.iter_unpack(data)):
         text_row = text_rows[index + 1]
-        af, beta, se, p, count = values[:5]
+        af, beta, se, p_value, count = values[:5]
         if scenario == "fastgwa_glmm_savebin":
-            af, beta, se, p, padj, count = values
+            af, beta, se, p_value, padj, count = values
             assert_close(padj, float(text_row[12]), f"adjusted P at record {index}", 1e-12)
-            assert_close(p, float(text_row[9]), f"unadjusted P at record {index}", 1e-12)
+            assert_close(p_value, float(text_row[9]), f"unadjusted P at record {index}", 1e-12)
             beta_column, se_column = 10, 11
         else:
-            assert_close(p, float(text_row[9]), f"P at record {index}", 1e-12)
+            assert_close(p_value, float(text_row[9]), f"P at record {index}", 1e-12)
             beta_column, se_column = 7, 8
         assert count == int(text_row[5])
         assert_close(af, float(text_row[6]), f"AF at record {index}")
