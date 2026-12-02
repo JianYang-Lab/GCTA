@@ -1,6 +1,6 @@
 ---
 name: gcta-development
-description: Use when working on the GCTA (Genome-wide Complex Trait Analysis) C++ codebase — adding/modifying analysis modules, command-line options, genotype/phenotype/GRM processing, or debugging build issues. Covers the v2 module system in src/, the legacy v1 gcta class in legacy/, the CMake/CPM build, the Logger singleton, OpenMP threading, and the option-registration dispatch pattern.
+description: Use when working on the GCTA (Genome-wide Complex Trait Analysis) C++ codebase — adding/modifying analysis modules, command-line options, genotype/phenotype/GRM processing, or debugging build issues. Covers the v2 module system in src/, the legacy CLI driver (src/cli) with its GenotypeData-based workflow drivers, the CMake/CPM build, the Logger singleton, OpenMP threading, and the option-registration dispatch pattern.
 ---
 
 # GCTA Development Skill
@@ -21,21 +21,25 @@ analysis-specific binary/text outputs.
 
 ```
 src/main.cpp       v2 option parsing and dispatch entry point.
-src/data/          v2 phenotype, marker, genotype, and covariate processing.
-src/analysis/      v2 GRM, fastGWA, LD, ACAT, and statistical routines.
+src/cli/           legacy command-line parsing and dispatch (LegacyOptions.cpp).
+src/data/          v2 phenotype, marker, genotype, and covariate processing, plus the
+                   shared GenotypeData state used by the legacy CLI workflows.
+src/analysis/      v2 GRM, fastGWA, LD, ACAT, and statistical routines, plus the
+                   legacy CLI workflow drivers (*Workflow.cpp).
 src/infra/ v2 logging, I/O, numerical backend, threading, and utilities.
-include/           v2 headers in matching data/analysis/infra directories.
-legacy/            v1 implementation: the legacy `gcta` class + option parser.
+include/           headers in matching analysis/cli/data/infra directories.
 third_party/       plink-ng (git submodule), Pgenlib, zstd wrapper.
 cmake/          CPM.cmake, toolchain files.
 resources/      desktop entry + icons.
 scripts/        HPC and macOS helper scripts.
 docs/           (mostly empty) Sphinx-style manual.
+tests/          unit tests, regression scripts, CLI ledger and differential harness.
 ```
 
-The executable target is `gcta64`, built from `src/main.cpp` + per-module
-libraries auto-globbed recursively from `src/`, plus the `mainV1` library from
-`legacy/CMakeLists.txt`.
+The executable target is `gcta64`, built from `src/main.cpp` plus one static
+library per `.cpp` file auto-globbed recursively from `src/`. There is no
+separate legacy library any more: `src/cli/LegacyOptions.cpp` becomes the
+`legacyoptions` library, whose CMake link list names every driver it dispatches to.
 
 ## Two-layer architecture (IMPORTANT)
 
@@ -51,17 +55,45 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
    - v2 uses bitwise genotype processing (uint64_t blocks), `AsyncBuffer`
      for I/O, and the global `Logger` singleton (`LOGGER`).
    - The `supported_flagsV2` list in `src/main.cpp` enumerates which flags
-     are handled by v2. Anything else falls through to v1.
+     are handled by v2. Anything else falls through to the legacy CLI path.
 
-2. **v1 (legacy)** — `legacy/*.cpp` + `legacy/gcta.h`.
-   - The monolithic `gcta` class (~700 lines in the header) holds all
-     genotype/phenotype/GRM state and methods like `read_bimfile`,
-     `make_grm`, `mlm_assoc`, `cojo`, `gsmr`, etc.
-   - `legacy/option.cpp` / `option.h` parse the command line via the legacy
-     `option(argc, argv)` function, called as a fallback when v2 does not
-     claim the main slot.
-   - v1 uses Eigen dense/sparse matrices and the `CommFunc`/`StatFunc`/
-     `StrFunc` utility libraries.
+2. **Legacy CLI analyses** — `src/cli/LegacyOptions.cpp` + workflow drivers in
+   `src/analysis/`.
+   - `option(argc, argv)` parses the command line with a `strcmp` chain (the
+     `tests/audit_cli_ledger.py` ledger audit reads the flag list from that
+     file and expects the `strcmp(argv[i], "--flag")` form), validates
+     conflicting options, reads the genotype data into a `GenotypeData` object
+     and dispatches through small `runX` lambdas.
+   - Each terminal analysis is a driver class deriving from
+     `data/GenotypeData` with an `Options` struct (parsed flag values) and
+     `run()`; it takes over the genotype state with
+     `std::move(*pter_gcta)` and never forwards back:
+
+     | Driver | Operations |
+     |---|---|
+     | `GRMConstructionWorkflow` | `--make-grm` (hard calls, dominance, X chromosome) |
+     | `GRMWorkflow` | filtered GRM write, big-K pruning, PCA |
+     | `PCProjectWorkflow` | `--pc-loading`, project loading |
+     | `UnivariateREMLWorkflow`, `BivariateREMLWorkflow`, `HEAnalysis` | GREML, bivariate REML, HE regression |
+     | `MLMAWorkflow` | `--mlma`, `--mlma-loco` |
+     | `LDWorkflow` | LD blocks, mean r², multi-set, region, max r², pruning |
+     | `PopulationWorkflow` | `--paa`, `--ibc`, `--fst` |
+     | `GWASSimulationWorkflow` | `--simu-qt`, `--simu-cc` |
+     | `SNPBLUPWorkflow` | `--blup-snp` (hard calls and dosage) |
+     | `COJOWorkflow` | `--cojo-slct`, `--cojo-cond`, `--cojo-sblup`, `--cojo-joint` |
+     | `SBATWorkflow`, `MBATWorkflow` | fastBAT and mBAT-combo (gene, set, segment) |
+     | `PCAdjustWorkflow` | `--gwas-adj-pc` |
+
+   - `GenotypeData` (`include/data/GenotypeData.h`, implemented in
+     `src/data/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp` and
+     `GenotypeSummary.cpp`) owns the shared PLINK/dosage sample, marker,
+     genotype and GRM state and exposes the readers, filters, recoding, GRM
+     and summary-statistics operations (`init_summary_statistics`,
+     `read_snp_sets`, `make_XMat_subset`, `makex_eigenVector`, ...) as
+     protected members. Drivers use these directly through inheritance.
+   - The drivers use Eigen dense/sparse matrices; the numerical kernels
+     (`COJO`, `SBLUP`, `SBAT`, `MBAT`, `REML*`, `LD*`, ...) are plain
+     functions in `src/analysis/` and the drivers only sequence them.
 
 **Dispatch flow:**
 ```
@@ -70,7 +102,7 @@ main() -> parse argv into options map
        -> if any module claimed main AND all flags are in supported_flagsV2:
               processMains[mains[0]]()   // v2 path
           else:
-              option(argc, argv)         // v1 fallback path
+              option(argc, argv)         // legacy CLI path
 ```
 
 ## Module registration pattern (v2)
@@ -151,8 +183,16 @@ before consumers (GRM, FastFAM, LD).
   cmake -DCMAKE_BUILD_TYPE=Release -G Ninja -B build/Release -S .
   cmake --build build/Release
   ```
-- Each v2 module `.cpp` is compiled into its own static library, then linked into
-  the `gcta64` executable along with `mainV1`.
+- Every `.cpp` under `src/` is compiled into its own static library by a
+  recursive glob and linked into the `gcta64` executable. Dependencies between
+  libraries are declared with `target_link_libraries` in the top-level
+  `CMakeLists.txt`; the `legacyoptions` link list names every legacy workflow
+  driver.
+- On Linux, `EIGEN_USE_MKL_ALL` is defined for every target and every library
+  carries the MKL link interface. Do not rely on including `infra/cpu.h` in a
+  single file to select the MKL backend: weak Eigen template instantiations
+  are shared across objects at link time, so a mixed configuration makes the
+  numerics depend on link order.
 - `compile_commands.json` is generated and copied to the source root for
   IDE/clangd integration.
 
@@ -165,9 +205,18 @@ before consumers (GRM, FastFAM, LD).
 - **`MarkerInfo`** / **`MarkerParam`** (`include/data/Marker.h`): SNP metadata
   (chr, name, pd, alleles, A_rev) and BGEN parsing parameters.
 - **`PhenoMask`** (`include/data/Pheno.h`): bitmask + shift for phenotype flags.
-- **Eigen types** (v1, `legacy/gcta.h`): `eigenMatrix`, `eigenVector`,
-  `eigenSparseMat`, `eigenDiagMat` — aliased to double or float based on
-  `SINGLE_PRECISION` define.
+- **`GenotypeData`** (`include/data/GenotypeData.h`): shared legacy sample,
+  marker, genotype and GRM state; base class of every legacy workflow driver.
+  `GenotypeData::SummaryStatistics` holds GWAS summary statistics matched to
+  the retained markers (used by COJO, fastBAT and mBAT).
+- **Eigen types**: `eigenMatrix`, `eigenVector` (`include/data/GenotypeData.h`)
+  and `eigenSparseMat` (`include/infra/SparseComponents.h`) — dense types are
+  double or float based on the `SINGLE_PRECISION` define.
+- **Statistics**: `Distributions` (chi-square, incomplete beta, Student t,
+  Benjamini-Hochberg, weighted chi-square), `LiabilityScale`, `StatLib`
+  (`include/analysis/`), `CommFunc`, `RandomNormal` (`include/infra/`), and the
+  legacy string helpers in `include/infra/utils.hpp` (`split_legacy_string`,
+  `match_legacy_ids`, `first_legacy_string`, `uppercase_legacy`, ...).
 
 ## Genotype file formats
 
@@ -208,12 +257,34 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 3. Add any new flags to `supported_flagsV2`.
 4. The new `.cpp` will be auto-globbed into a library by CMake.
 
-### Modifying v1 (legacy) functionality
+### Modifying legacy CLI functionality
 
-1. Edit `legacy/option.cpp` / `option.h` for CLI parsing changes.
-2. Edit the relevant `legacy/*.cpp` file (e.g., `est_hsq.cpp` for GREML,
-   `grm.cpp` for GRM construction, `gsmr.cpp` for GSMR, etc.).
-3. The `gcta` class in `legacy/gcta.h` is the central data structure.
+1. Flag parsing, option conflicts and dispatch live only in
+   `src/cli/LegacyOptions.cpp`; the analysis itself lives in the matching
+   `src/analysis/*Workflow.cpp` driver. Keep new flags in the
+   `strcmp(argv[i], "--flag")` chain and record them in `tests/cli_ledger.json`.
+2. Shared readers, filters, recoding, GRM or summary-statistics operations
+   belong in `GenotypeData` (`src/data/GenotypeData.cpp` and its siblings),
+   not in a driver or in the CLI file.
+3. Legacy CLI behavior is checked byte-for-byte against a pinned reference
+   binary (`GCTA_LEGACY_REFERENCE`, scenarios in
+   `tests/legacy_differential.json`). Do not normalize numeric, text or
+   sentinel differences, and do not fix legacy quirks inside a refactor.
+
+### Adding a new legacy analysis
+
+1. Create `include/analysis/FooWorkflow.h` and `src/analysis/FooWorkflow.cpp`:
+   a class deriving from `GenotypeData` with an `Options` struct and `run()`.
+2. In `src/cli/LegacyOptions.cpp` add a `runFoo` lambda that fills the options
+   from the parsed variables and runs
+   `FooWorkflow workflow(std::move(*pter_gcta), options); workflow.run();`
+   at the right position of the terminal `else if` chain.
+3. Add `target_link_libraries(fooworkflow genotypedata ...)` in
+   `CMakeLists.txt` and add `fooworkflow` to the `legacyoptions` link list.
+4. Verify with a clean Release build, the full regression suite
+   (`ctest --test-dir build/Release --output-on-failure`), the coverage run
+   (`tests/run_coverage.sh build/Coverage`) and, before merging, the
+   sanitizer run (`tests/run_sanitizer.sh build/Sanitizer`).
 
 ### Debugging
 
@@ -234,8 +305,8 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 - **Naming**: classes are PascalCase (`Geno`, `GRM`, `FastFAM`); methods are
   snake_case or camelCase; static members prefixed with `s` or in static
   maps; member variables often prefixed with `b` (bool) or `n` (count).
-- **Includes**: v2 headers live under `include/{data,analysis,infra}/`,
-  v1 headers in `legacy/`. Use qualified project includes such as
-  `"data/Geno.h"`, and `<Header>` for system/third-party headers.
+- **Includes**: headers live under `include/{analysis,cli,data,infra}/`. Use
+  qualified project includes such as `"data/Geno.h"`, and `<Header>` for
+  system/third-party headers. Group them in the order given in `AGENTS.md`.
 - **Third-party headers**: PLINK2 pgen library at
   `third_party/plink-ng/2.0/include`; Eigen at `eigen-mirror/eigen#3.4.0`.

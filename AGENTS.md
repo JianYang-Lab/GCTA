@@ -3,13 +3,13 @@
 ## Naming and include conventions
 
 - Use `infra` for infrastructure directory names and include paths. Do not add new `infrastructure/` paths.
-- Keep source files under `src/` and public headers under the corresponding `include/` module directory.
+- Keep source files under `src/` and public headers under the corresponding `include/` module directory (`analysis/`, `cli/`, `data/`, `infra/`).
 - Group includes in this order, with exactly one blank line between groups:
   1. The current module's own header.
   2. `analysis/` headers.
-  3. `data/` headers.
-  4. `infra/` headers.
-  5. `legacy/` headers.
+  3. `cli/` headers.
+  4. `data/` headers.
+  5. `infra/` headers.
   6. Third-party headers such as Eigen, Boost, zlib, and MKL.
   7. C and C++ standard-library headers.
 - Within each group, keep includes in lexicographic order when practical. Do not merge unrelated include blocks or move includes across conditional-compilation boundaries.
@@ -26,16 +26,22 @@ Example:
 #include "infra/Logger.h"
 #include "infra/numeric/MatrixOperations.h"
 
-#include "legacy/StatFunc.h"
-
 #include <Eigen/Dense>
 
 #include <algorithm>
 #include <cmath>
 ```
 
+## Layering
+
+- `src/cli/LegacyOptions.cpp` is the only place that parses legacy command-line flags and dispatches them; keep the `strcmp(argv[i], "--flag")` form because `tests/audit_cli_ledger.py` reads the flag list from it.
+- Each legacy analysis is a terminal driver in `src/analysis/` deriving from `data/GenotypeData` with an `Options` struct and `run()`. It takes over the genotype state with `std::move(*pter_gcta)` and must stay small: shared readers, filters, recoding, GRM and summary-statistics operations belong in `GenotypeData` (`src/data/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp`, `GenotypeSummary.cpp`), not in a driver.
+- Statistical and string helpers come from `analysis/Distributions.h`, `analysis/LiabilityScale.h`, `analysis/StatLib.h`, `infra/CommFunc.h`, `infra/RandomNormal.h` and `infra/utils.hpp`.
+
 ## Verification
 
+- Legacy CLI behavior must stay byte-identical to the pinned reference binary (`GCTA_LEGACY_REFERENCE`, see `tests/legacy_differential.json`); do not normalize numeric, text or sentinel differences.
+- Eigen's MKL backend is selected project-wide through CMake (`EIGEN_USE_MKL_ALL`); do not rely on per-file include order to select it, because weak template instantiations are shared across objects at link time.
 - Apply include-only changes consistently to project-owned sources and tests; do not reformat `third_party/`.
 - After renaming or reorganizing includes, run a clean Release build and the complete regression suite, including `install.runtime`.
 - Do not change statistical logic, baselines, or CLI behavior for naming and formatting changes.
