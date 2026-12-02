@@ -158,7 +158,22 @@ enum class LegacyOptionId {
     MlmaSubtractGrm,
     MlmaLoco,
     MlmaNoAdjCovar,
-    MlmaNoPreadjCovar
+    MlmaNoPreadjCovar,
+    CojoFile,
+    CojoSlct,
+    CojoStepwise,
+    CojoForward,
+    CojoBackward,
+    CojoTopSNPs,
+    CojoActualGeno,
+    CojoP,
+    RestrictOutputPC,
+    CojoCollinear,
+    CojoWind,
+    CojoJoint,
+    CojoCond,
+    CojoGc,
+    CojoSblup
 };
 
 struct LegacyGeneralOptions {
@@ -373,6 +388,29 @@ struct LegacyMlmaOptions {
     std::string subtractGrmFile;
 };
 
+struct LegacyCojoOptions {
+    std::string massocFile;
+    std::string massocInitSnplist;
+    std::string massocCondSnplist;
+
+    int massocWind = 10000000;
+    int massocTopSNPs = -1;
+    int massocMldSlctAlg = 0;
+
+    double massocP = 5e-8;
+    double massocCollinear = 0.9;
+    double massocSblupFac = -1;
+    double massocGcVal = -1;
+
+    bool massocSlctFlag = false;
+    bool massocJointFlag = false;
+    bool massocSblupFlag = false;
+    bool massocGcFlag = false;
+    bool massocActualGenoFlag = false;
+
+    double massocOutPThresh = -1;
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
@@ -401,6 +439,8 @@ void applyLegacyBivarRemlOption(LegacyRemlOptions &options,
 void applyLegacyMlmaOption(LegacyMlmaOptions &options,
                            LegacyRemlOptions &reml,
                            LegacyGeneralOptions &general,
+                           const ParsedOption &option);
+void applyLegacyCojoOption(LegacyCojoOptions &options,
                            const ParsedOption &option);
 
 }

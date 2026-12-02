@@ -230,11 +230,23 @@ void option(int option_num, char* option_str[])
     vector<int> &reml_drop = reml.remlDrop;
 
     // Joint analysis of GWAS MA
-    string massoc_file = "", massoc_init_snplist = "", massoc_cond_snplist = "";
-    int massoc_wind = 1e7, massoc_top_SNPs = -1, massoc_mld_slct_alg = 0;
-    double massoc_p = 5e-8, massoc_collinear = 0.9, massoc_sblup_fac = -1, massoc_gc_val = -1;
-    bool massoc_slct_flag = false, massoc_joint_flag = false, massoc_sblup_flag = false, massoc_gc_flag = false, massoc_actual_geno_flag = false;
-    double massoc_out_pC_thresh = -1;
+    cli::LegacyCojoOptions cojo;
+    string &massoc_file = cojo.massocFile;
+    string &massoc_init_snplist = cojo.massocInitSnplist;
+    string &massoc_cond_snplist = cojo.massocCondSnplist;
+    int &massoc_wind = cojo.massocWind;
+    int &massoc_top_SNPs = cojo.massocTopSNPs;
+    int &massoc_mld_slct_alg = cojo.massocMldSlctAlg;
+    double &massoc_p = cojo.massocP;
+    double &massoc_collinear = cojo.massocCollinear;
+    double &massoc_sblup_fac = cojo.massocSblupFac;
+    double &massoc_gc_val = cojo.massocGcVal;
+    bool &massoc_slct_flag = cojo.massocSlctFlag;
+    bool &massoc_joint_flag = cojo.massocJointFlag;
+    bool &massoc_sblup_flag = cojo.massocSblupFlag;
+    bool &massoc_gc_flag = cojo.massocGcFlag;
+    bool &massoc_actual_geno_flag = cojo.massocActualGenoFlag;
+    double &massoc_out_pC_thresh = cojo.massocOutPThresh;
 
     // mixed linear model association 
     cli::LegacyMlmaOptions mlma;
@@ -284,7 +296,11 @@ void option(int option_num, char* option_str[])
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
                 if(parsedOption.id
-                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Mlma)) {
+                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::CojoFile)) {
+                    applyLegacyCojoOption(cojo, parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::Mlma)) {
                     applyLegacyMlmaOption(mlma, reml, general, parsedOption);
                 } else if(parsedOption.id
                           >= static_cast<cli::OptionId>(
@@ -323,77 +339,7 @@ void option(int option_num, char* option_str[])
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
-        if (strcmp(argv[i], "--cojo-file") == 0) {
-            massoc_file = argv[++i];
-            LOGGER << "--cojo-file " << massoc_file << endl;
-            CommFunc::FileExist(massoc_file);
-        } else if (strcmp(argv[i], "--cojo-slct") == 0) {
-            massoc_slct_flag = true;
-            massoc_mld_slct_alg = 0;
-            LOGGER << "--cojo-slct" << endl;
-        } else if (strcmp(argv[i], "--cojo-stepwise") == 0) {
-            massoc_slct_flag = true;
-            massoc_mld_slct_alg = 0;
-            LOGGER << "--cojo-stepwise" << endl;
-        } else if (strcmp(argv[i], "--cojo-forward") == 0) {
-            massoc_slct_flag = true;
-            massoc_mld_slct_alg = 1;
-            LOGGER << "--cojo-forward" << endl;
-        } else if (strcmp(argv[i], "--cojo-backward") == 0) {
-            massoc_slct_flag = true;
-            massoc_mld_slct_alg = 2;
-            LOGGER << "--cojo-backward" << endl;
-        } else if (strcmp(argv[i], "--cojo-top-SNPs") == 0) {
-            massoc_slct_flag = true;
-            massoc_top_SNPs = atoi(argv[++i]);
-            LOGGER << "--cojo-top-SNPs " << massoc_top_SNPs << endl;
-            if (massoc_top_SNPs < 1 || massoc_top_SNPs > 10000) LOGGER.e(0, "\n --cojo-top-SNPs should be within the range from 1 to 10000.\n");
-        } else if (strcmp(argv[i], "--cojo-actual-geno") == 0) {
-            massoc_actual_geno_flag = false;
-            LOGGER << "--cojo-actual-geno is deprecated currently." << endl;
-        } else if (strcmp(argv[i], "--cojo-p") == 0) {
-            massoc_p = atof(argv[++i]);
-            LOGGER << "--cojo-p " << massoc_p << endl;
-            if (massoc_p > 0.05 || massoc_p <= 0) LOGGER.e(0, "\n --cojo-p should be within the range from 0 to 0.05.\n");
-        } else if (strcmp(argv[i], "--restrict-output-pC") == 0) {
-            massoc_out_pC_thresh = strtod(argv[++i], NULL);
-        } else if (strcmp(argv[i], "--cojo-collinear") == 0) {
-            massoc_collinear = atof(argv[++i]);
-            LOGGER << "--cojo-collinear " << massoc_collinear << endl;
-            if (massoc_collinear > 0.99 || massoc_collinear < 0.01) LOGGER.e(0, "\n --cojo-collinear should be within the ragne from 0.01 to 0.99.\n");
-        } else if (strcmp(argv[i], "--cojo-wind") == 0) {
-            massoc_wind = atoi(argv[++i]);
-            LOGGER << "--cojo-wind " << massoc_wind << endl;
-
-            // debug
-            if (massoc_wind > 100000) LOGGER.e(0, "\n invalid value for --cojo-wind. Valid range: 100 ~ 100000\n");
-
-            //if (massoc_wind < 100 || massoc_wind > 100000) LOGGER.e(0, "\n invalid value for --cojo-wind. Valid range: 100 ~ 100000\n");
-            massoc_wind *= 1000;
-        } else if (strcmp(argv[i], "--cojo-joint") == 0) {
-            massoc_joint_flag = true;
-            LOGGER << "--cojo-joint" << endl;
-        } else if (strcmp(argv[i], "--cojo-cond") == 0) {
-            massoc_cond_snplist = argv[++i];
-            LOGGER << "--cojo-cond " << massoc_cond_snplist << endl;
-        } else if (strcmp(argv[i], "--cojo-gc") == 0) {
-            massoc_gc_flag = true;
-            i++;
-            if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) {
-                massoc_gc_val = -1;
-                i--;
-            } else {
-                massoc_gc_val = atof(argv[i]);
-                if (massoc_gc_val < 1 || massoc_gc_val > 10) LOGGER.e(0, "\n invalid value specified after --cojo-gc.\n");
-            }
-            LOGGER << "--cojo-gc " << ((massoc_gc_val < 0) ? "" : argv[i]) << endl;
-        } else if (strcmp(argv[i], "--cojo-sblup") == 0) {
-            massoc_sblup_flag = true;
-            massoc_sblup_fac = atof(argv[++i]);
-            LOGGER << "--cojo-sblup " << massoc_sblup_fac << endl;
-            if (massoc_sblup_fac < 0) LOGGER.e(0, "\n invalid value for --cojo-sblup.\n");
-        }
-        else if (strcmp(argv[i], "--fastBAT-ld-cutoff") == 0) {
+        if (strcmp(argv[i], "--fastBAT-ld-cutoff") == 0) {
             sbat_ld_cutoff = sqrt(atof(argv[++i]));
             LOGGER << "--fastBAT-ld-cutoff " << sbat_ld_cutoff * sbat_ld_cutoff << endl;
             if (sbat_ld_cutoff <= 0.1) LOGGER.e(0, "\n --fastBAT_ld_cutoff should be > 0.1\n");
