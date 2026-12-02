@@ -55,7 +55,6 @@ double legacyNormalQuantile(double probability, bool upper) {
 }
 
 int testNormalFunctions() {
-    using boost::math::complement;
     const boost::math::normal normal(0.0, 1.0);
     for (double value : {-3.0, -2.0, -1.0, 0.0, 0.75, 3.0}) {
         const double exact_upper = 0.5 * std::erfc(value / std::sqrt(2.0));
@@ -68,10 +67,10 @@ int testNormalFunctions() {
     if (!expect_close(LiabilityScale::normalQuantile(0.5), 0.0, 2e-8,
                       "normalQuantile median failed") ||
         !expect_close(LiabilityScale::normalQuantile(0.975, false),
-                      boost::math::quantile(complement(normal, 0.975)), 2e-6,
+                      boost::math::quantile(boost::math::complement(normal, 0.975)), 2e-6,
                       "upper-tail normalQuantile negative quantile differs from Boost.Math") ||
         !expect_close(LiabilityScale::normalQuantile(0.025, false),
-                      boost::math::quantile(complement(normal, 0.025)), 2e-6,
+                      boost::math::quantile(boost::math::complement(normal, 0.025)), 2e-6,
                       "upper-tail normalQuantile positive quantile differs from Boost.Math") ||
         !expect_close(LiabilityScale::normalQuantile(0.975, true),
                       boost::math::quantile(normal, 0.975), 2e-6,

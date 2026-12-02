@@ -247,7 +247,7 @@ void MLMAWorkflow::run() {
     const auto markerCount = static_cast<int>(include_.size());
     MLMA::BlockReader readBlock = [this](int start, int count) {
         std::vector<int> indices(count);
-        for (int k = start, l = 0; l < count; k++, l++) indices[l] = k;
+        for (int k = start, offset = 0; offset < count; k++, offset++) indices[offset] = k;
         Eigen::MatrixXf block;
         make_XMat_subset(block, indices, false);
         return block;
@@ -467,7 +467,7 @@ void MLMAWorkflow::runLoco() {
                                        const auto markerCount = static_cast<int>(include_.size());
                                        MLMA::BlockReader readBlock = [this](int start, int count) {
                                            std::vector<int> indices(count);
-                                           for (int k = start, l = 0; l < count; k++, l++) indices[l] = k;
+                                           for (int k = start, offset = 0; offset < count; k++, offset++) indices[offset] = k;
                                            Eigen::MatrixXf block;
                                            make_XMat_subset(block, indices, false);
                                            return block;

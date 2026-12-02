@@ -119,7 +119,7 @@ bool rankContrast(int dimension, double* contrast_matrix) {
 #if GCTA_CPU_x86
     dgeqrf(&dimension, &dimension, qr_matrix, &lda, tau, work, &lwork, &info);
 #else
-    dgeqrf_(&n, &n, X, &lda, tau, work, &lwork, &info);
+    dgeqrf_(&dimension, &dimension, qr_matrix, &lda, tau, work, &lwork, &info);
 #endif
     if (info != 0) {
         return false;
@@ -144,7 +144,7 @@ bool rankContrast(int dimension, double* contrast_matrix) {
     dormqr(&side, &transpose_flag, &dimension, &dimension, &dimension, qr_matrix, &lda, tau, contrast_out,
            &lda, work, &lwork, &info);
 #else
-    dormqr_(&side, &t, &n, &n, &n, X, &lda, tau, c,
+    dormqr_(&side, &transpose_flag, &dimension, &dimension, &dimension, qr_matrix, &lda, tau, contrast_out,
             &lda, work, &lwork, &info);
 #endif
     if (info != 0) {

@@ -1048,8 +1048,8 @@ void FastFAM::conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno) {
     dgemv(&nT, &num_covar, &numi_indi, &a1, H.data(), &num_covar, adjusted_pheno.data(), &incr, &b1, Hy, &incr);
     dgemv(&nT, &numi_indi, &num_covar, &a2, covar.data(), &numi_indi, Hy, &incr, &b2, adjusted_pheno.data(), &incr);
 #else
-    dgemv_(&nT, &num_covar, &numi_indi, &a1, H.data(), &num_covar, y.data(), &incr, &b1, Hy, &incr);
-    dgemv_(&nT, &numi_indi, &num_covar, &a2, covar.data(), &numi_indi, Hy, &incr, &b2, y.data(), &incr);
+    dgemv_(&nT, &num_covar, &numi_indi, &a1, H.data(), &num_covar, adjusted_pheno.data(), &incr, &b1, Hy, &incr);
+    dgemv_(&nT, &numi_indi, &num_covar, &a2, covar.data(), &numi_indi, Hy, &incr, &b2, adjusted_pheno.data(), &incr);
 #endif
     delete[] Hy;
 }
@@ -1216,7 +1216,7 @@ double FastFAM::MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     double prev2_logdet = logdet1, prev_logdet = logdet2;
     double prev2_f = f1, prev_f = f2;
     double objective, logdet;
-    for (int s = 0; s < 5; s++) {
+    for (int i = 0; i < 5; i++) {
         logdet = (prev2_logdet * prev_f - prev_logdet * prev2_f) / (prev_f - prev2_f);
         if (std::abs(logdet - prev_logdet) < 0.01) {
             break;

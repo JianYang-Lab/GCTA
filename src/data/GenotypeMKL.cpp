@@ -10,10 +10,10 @@
  * details
  */
 
-#include "data/GenotypeData.h"
-
 #include "analysis/MLMAGenotype.h"
 #include "analysis/MLMAGrm.h"
+
+#include "data/GenotypeData.h"
 
 #include <vector>
 

@@ -167,7 +167,7 @@ double phenotypicVariance(const Eigen::VectorXd& phenotype) {
 }
 
 struct DenseModel {
-    Eigen::MatrixXd V;
+    Eigen::MatrixXd covariance;
     Eigen::MatrixXd inverseV;
     Eigen::MatrixXd inverseVX;
     Eigen::MatrixXd inverseXtVX;
@@ -188,11 +188,11 @@ DenseModel buildDenseModel(const std::vector<Eigen::MatrixXd>& components,
                            const Eigen::VectorXd& variance) {
     DenseModel model;
     const auto sampleCount = static_cast<int>(phenotype.size());
-    model.V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
+    model.covariance = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < static_cast<int>(indices.size()); i++) {
-        model.V += variance[i] * components[indices[i]];
+        model.covariance += variance[i] * components[indices[i]];
     }
-    Eigen::LLT<Eigen::MatrixXd> decomposition(model.V);
+    Eigen::LLT<Eigen::MatrixXd> decomposition(model.covariance);
     model.logdetV =
         2.0 * decomposition.matrixLLT().diagonal().array().log().sum();
     model.inverseV =

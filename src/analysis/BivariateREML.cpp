@@ -94,7 +94,7 @@ bool computInverseLogdetLU(BivariateREML::Matrix<Scalar>& matrix, double& logdet
 #if GCTA_CPU_x86
     dgetrf(&lapackDimension, &lapackDimension, matrix_mkl, &lapackDimension, IPIV, &INFO);
 #else
-    dgetrf_(&N, &N, matrix_mkl, &N, IPIV, &INFO);
+    dgetrf_(&lapackDimension, &lapackDimension, matrix_mkl, &lapackDimension, IPIV, &INFO);
 #endif
     if (INFO < 0) LOGGER.e(0, "LU decomposition failed. Invalid values found in the matrix.\n");
     else if (INFO > 0) {
@@ -113,7 +113,7 @@ bool computInverseLogdetLU(BivariateREML::Matrix<Scalar>& matrix, double& logdet
 #if GCTA_CPU_x86
         dgetri(&lapackDimension, matrix_mkl, &lapackDimension, IPIV, WORK, &LWORK, &INFO);
 #else
-        dgetri_(&N, matrix_mkl, &N, IPIV, WORK, &LWORK, &INFO);
+        dgetri_(&lapackDimension, matrix_mkl, &lapackDimension, IPIV, WORK, &LWORK, &INFO);
 #endif
         if (INFO < 0) {
             LOGGER.e(0, "invalid values found in the variance-covariance (V) matrix.\n");

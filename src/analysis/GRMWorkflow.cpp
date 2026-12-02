@@ -65,11 +65,11 @@ void mergeGrms(const GRMWorkflow::Options& options, State& state) {
 
     std::vector<GRMMerge::Source> sources;
     sources.reserve(grmFiles.size());
-    for (int f = 0; f < static_cast<int>(grmFiles.size()); f++) {
-        LOGGER << "Reading the GRM from the " << f + 1 << "th file ..." << std::endl;
-        const GRMMerge::IdFile ids = readIds(grmFiles[f], true, state);
+    for (int fileIndex = 0; fileIndex < static_cast<int>(grmFiles.size()); fileIndex++) {
+        LOGGER << "Reading the GRM from the " << fileIndex + 1 << "th file ..." << std::endl;
+        const GRMMerge::IdFile ids = readIds(grmFiles[fileIndex], true, state);
         DenseGRM::MatrixData data = DenseGRM::read(
-            grmFiles[f], static_cast<int>(ids.ids.size()), options.inputBinary, false, false);
+            grmFiles[fileIndex], static_cast<int>(ids.ids.size()), options.inputBinary, false, false);
         sources.push_back({ids.ids, std::move(data)});
     }
 

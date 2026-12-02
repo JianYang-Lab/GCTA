@@ -138,11 +138,11 @@ void LDMultiScore::accumulate(const LDScore::Input& input, const std::vector<int
             else ssxSqrtInv[j] = 1.0 / std::sqrt(ssxSqrtInv[j]);
         }
 
-        for (int s = 0; s < setCount; s++) {
+        for (int setIndex = 0; setIndex < setCount; setIndex++) {
             std::vector<int> used;
             std::vector<bool> setFlagSub(size);
             for (int j = 0, k = points[i]; j < size; j++, k++) {
-                if (setFlags[s][k]) {
+                if (setFlags[setIndex][k]) {
                     used.push_back(j);
                     setFlagSub[j] = true;
                 } else {
@@ -190,15 +190,15 @@ void LDMultiScore::accumulate(const LDScore::Input& input, const std::vector<int
             for (int j = 0, k = points[i]; j < size; j++, k++) {
                 if (second) {
                     if (rsqSize[j] > 0.0) {
-                        meanRsq[s][k] = (meanRsq[s][k] * snpNum[s][k] + meanSub[j] * rsqSize[j]) /
-                                        (snpNum[s][k] + rsqSize[j]);
-                        snpNum[s][k] += rsqSize[j];
-                        if (maxRsq[s][k] < maxSub[j]) maxRsq[s][k] = maxSub[j];
+                        meanRsq[setIndex][k] = (meanRsq[setIndex][k] * snpNum[setIndex][k] + meanSub[j] * rsqSize[j]) /
+                                               (snpNum[setIndex][k] + rsqSize[j]);
+                        snpNum[setIndex][k] += rsqSize[j];
+                        if (maxRsq[setIndex][k] < maxSub[j]) maxRsq[setIndex][k] = maxSub[j];
                     }
                 } else {
-                    meanRsq[s][k] = meanSub[j];
-                    snpNum[s][k] = rsqSize[j];
-                    maxRsq[s][k] = maxSub[j];
+                    meanRsq[setIndex][k] = meanSub[j];
+                    snpNum[setIndex][k] = rsqSize[j];
+                    maxRsq[setIndex][k] = maxSub[j];
                 }
             }
         }

@@ -42,18 +42,18 @@ std::vector<Evaluation<Scalar>> evaluate(State state, const std::vector<int>& kp
     std::vector<int> chromosomes(state.size());
     std::vector<float*> grms(state.size());
     std::vector<float> markerCounts(state.size());
-    for (std::size_t c = 0; c < state.size(); c++) {
-        chromosomes[c] = state[c].id;
-        grms[c] = state[c].built.grm.get();
-        markerCounts[c] = static_cast<float>(state[c].built.markerCount);
+    for (std::size_t chromosomeIndex = 0; chromosomeIndex < state.size(); chromosomeIndex++) {
+        chromosomes[chromosomeIndex] = state[chromosomeIndex].id;
+        grms[chromosomeIndex] = state[chromosomeIndex].built.grm.get();
+        markerCounts[chromosomeIndex] = static_cast<float>(state[chromosomeIndex].built.markerCount);
     }
 
     std::vector<Evaluation<Scalar>> evaluations(state.size());
-    for (std::size_t c = 0; c < state.size(); c++) {
-        evaluations[c].markers = state[c].built.markers;
-        evaluations[c].association = evaluateOne(state[c].id,
-                                                 MLMA::makeLocoGrm<Scalar>(c, chromosomes, grms, markerCounts, kp, numIndi),
-                                                 state[c].built.genotypes.get(), numIndi, priorProportions, priorVariances);
+    for (std::size_t chromosomeIndex = 0; chromosomeIndex < state.size(); chromosomeIndex++) {
+        evaluations[chromosomeIndex].markers = state[chromosomeIndex].built.markers;
+        evaluations[chromosomeIndex].association = evaluateOne(state[chromosomeIndex].id,
+                                                               MLMA::makeLocoGrm<Scalar>(chromosomeIndex, chromosomes, grms, markerCounts, kp, numIndi),
+                                                               state[chromosomeIndex].built.genotypes.get(), numIndi, priorProportions, priorVariances);
     }
     return evaluations;
 }

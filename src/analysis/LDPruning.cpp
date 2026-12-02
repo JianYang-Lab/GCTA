@@ -65,7 +65,7 @@ void LDPruning::pruneBlocks(const float* genotypes, int sampleCount, int markerC
         auto* block = new float[numIndi * size];
         #pragma omp parallel for
         for (unsigned long j = 0; j < numIndi; j++) {
-            for (unsigned long k = 0, l = points[i]; k < size; k++, l++) block[j * size + k] = genotypes[j * numMarker + l];
+            for (unsigned long k = 0, source_idx = points[i]; k < size; k++, source_idx++) block[j * size + k] = genotypes[j * numMarker + source_idx];
         }
 
         auto* rsq = new float[size * size];

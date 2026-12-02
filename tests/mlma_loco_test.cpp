@@ -73,12 +73,12 @@ MLMA::Matrix<double> expectedLoco(const std::vector<MLMA::Matrix<double>>& grms,
                                   unsigned long numIndi) {
     MLMA::Matrix<double> result = MLMA::Matrix<double>::Zero(numIndi, numIndi);
     double count = 0.0;
-    for (std::size_t c = 0; c < grms.size(); c++) {
-        if (c == target) continue;
-        count += markerCounts[c];
+    for (std::size_t chromosomeIndex = 0; chromosomeIndex < grms.size(); chromosomeIndex++) {
+        if (chromosomeIndex == target) continue;
+        count += markerCounts[chromosomeIndex];
         for (unsigned long i = 0; i < numIndi; i++) {
             for (unsigned long j = 0; j < numIndi; j++) {
-                result(i, j) += grms[c](kp[i], kp[j]) * markerCounts[c];
+                result(i, j) += grms[chromosomeIndex](kp[i], kp[j]) * markerCounts[chromosomeIndex];
             }
         }
     }
@@ -119,12 +119,12 @@ bool testTwoPhaseDriver() {
     if (!check(state.size() == chromosomes.size(), "build returned the wrong chromosome count")) {
         return false;
     }
-    for (std::size_t c = 0; c < state.size(); c++) {
-        if (!check(state[c].id == chromosomes[c], "build changed the chromosome order")) return false;
-        if (!equals(state[c].built.markers, markers[c], "build marker snapshot differs")) return false;
-        if (!check(state[c].built.markerCount == markers[c].size(),
+    for (std::size_t chromosomeIndex = 0; chromosomeIndex < state.size(); chromosomeIndex++) {
+        if (!check(state[chromosomeIndex].id == chromosomes[chromosomeIndex], "build changed the chromosome order")) return false;
+        if (!equals(state[chromosomeIndex].built.markers, markers[chromosomeIndex], "build marker snapshot differs")) return false;
+        if (!check(state[chromosomeIndex].built.markerCount == markers[chromosomeIndex].size(),
                    "build marker count differs")) return false;
-        if (!check(state[c].built.grm != nullptr && state[c].built.genotypes != nullptr,
+        if (!check(state[chromosomeIndex].built.grm != nullptr && state[chromosomeIndex].built.genotypes != nullptr,
                    "build did not adopt both buffers")) return false;
     }
 
@@ -132,17 +132,17 @@ bool testTwoPhaseDriver() {
     std::vector<MLMA::Matrix<double>> grms(state.size());
     std::vector<const float*> savedGenotypes(state.size());
     std::vector<unsigned long> markerCounts(state.size());
-    for (std::size_t c = 0; c < state.size(); c++) {
-        if (!check(pointers.insert(state[c].built.grm.get()).second,
+    for (std::size_t chromosomeIndex = 0; chromosomeIndex < state.size(); chromosomeIndex++) {
+        if (!check(pointers.insert(state[chromosomeIndex].built.grm.get()).second,
                    "build reused a GRM buffer")) return false;
-        if (!check(pointers.insert(state[c].built.genotypes.get()).second,
+        if (!check(pointers.insert(state[chromosomeIndex].built.genotypes.get()).second,
                    "build reused a genotype buffer")) return false;
-        savedGenotypes[c] = state[c].built.genotypes.get();
-        markerCounts[c] = state[c].built.markerCount;
-        grms[c].resize(numIndi, numIndi);
+        savedGenotypes[chromosomeIndex] = state[chromosomeIndex].built.genotypes.get();
+        markerCounts[chromosomeIndex] = state[chromosomeIndex].built.markerCount;
+        grms[chromosomeIndex].resize(numIndi, numIndi);
         for (unsigned long i = 0; i < numIndi; i++) {
             for (unsigned long j = 0; j < numIndi; j++) {
-                grms[c](i, j) = state[c].built.grm[i * numIndi + j];
+                grms[chromosomeIndex](i, j) = state[chromosomeIndex].built.grm[i * numIndi + j];
             }
         }
     }
@@ -199,34 +199,34 @@ bool testTwoPhaseDriver() {
                "evaluate returned the wrong chromosome count")) return false;
     const std::vector<std::vector<double>> expectedProportions{{0.6, 0.4}, {}, {}};
     const std::vector<std::vector<double>> expectedVariances{{1.5, 0.9}, {3.0, 4.0}, {5.0, 6.0}};
-    for (std::size_t c = 0; c < evaluations.size(); c++) {
-        if (!equals(seenProportions[c], expectedProportions[c],
+    for (std::size_t chromosomeIndex = 0; chromosomeIndex < evaluations.size(); chromosomeIndex++) {
+        if (!equals(seenProportions[chromosomeIndex], expectedProportions[chromosomeIndex],
                     "evaluate proportions were not carried forward")) return false;
-        if (!equals(seenVariances[c], expectedVariances[c],
+        if (!equals(seenVariances[chromosomeIndex], expectedVariances[chromosomeIndex],
                     "evaluate variances were not carried forward")) return false;
-        if (!check(seenGenotypes[c] == savedGenotypes[c],
+        if (!check(seenGenotypes[chromosomeIndex] == savedGenotypes[chromosomeIndex],
                    "evaluate changed the genotype pointer")) return false;
-        if (!equals(evaluations[c].markers, markers[c], "evaluation marker snapshot differs"))
+        if (!equals(evaluations[chromosomeIndex].markers, markers[chromosomeIndex], "evaluation marker snapshot differs"))
             return false;
 
         const MLMA::Matrix<double> expected =
-            expectedLoco(grms, floatMarkerCounts(markerCounts), c, kp, numIndi);
-        if (!check(locoMatrices[c].rows() == static_cast<int>(numIndi) && locoMatrices[c].cols() == static_cast<int>(numIndi),
+            expectedLoco(grms, floatMarkerCounts(markerCounts), chromosomeIndex, kp, numIndi);
+        if (!check(locoMatrices[chromosomeIndex].rows() == static_cast<int>(numIndi) && locoMatrices[chromosomeIndex].cols() == static_cast<int>(numIndi),
                    "evaluate assembled the wrong GRM size")) return false;
         for (unsigned long i = 0; i < numIndi; i++) {
             for (unsigned long j = 0; j < numIndi; j++) {
-                if (std::fabs(locoMatrices[c](i, j) - expected(i, j)) <= 1e-12) continue;
-                std::cerr << "LOCO GRM differs at chromosome " << c << " (" << i << ", " << j
-                          << "): " << locoMatrices[c](i, j) << " != " << expected(i, j) << std::endl;
+                if (std::fabs(locoMatrices[chromosomeIndex](i, j) - expected(i, j)) <= 1e-12) continue;
+                std::cerr << "LOCO GRM differs at chromosome " << chromosomeIndex << " (" << i << ", " << j
+                          << "): " << locoMatrices[chromosomeIndex](i, j) << " != " << expected(i, j) << std::endl;
                 return false;
             }
         }
 
-        const MLMA::Result<double>& association = evaluations[c].association;
-        if (!check(association.beta.size() == static_cast<int>(markers[c].size()) && association.se.size() == static_cast<int>(markers[c].size()) && association.pval.size() == static_cast<int>(markers[c].size()),
+        const MLMA::Result<double>& association = evaluations[chromosomeIndex].association;
+        if (!check(association.beta.size() == static_cast<int>(markers[chromosomeIndex].size()) && association.se.size() == static_cast<int>(markers[chromosomeIndex].size()) && association.pval.size() == static_cast<int>(markers[chromosomeIndex].size()),
                    "evaluate returned the wrong association size")) return false;
-        for (std::size_t i = 0; i < markers[c].size(); i++) {
-            const double chr = chromosomes[c];
+        for (std::size_t i = 0; i < markers[chromosomeIndex].size(); i++) {
+            const double chr = chromosomes[chromosomeIndex];
             if (!check(association.beta[i] == chr * 1000.0 + i && association.se[i] == chr * 10.0 + i && association.pval[i] == chr * 0.25 + i,
                        "evaluate lost a distinct association")) return false;
         }

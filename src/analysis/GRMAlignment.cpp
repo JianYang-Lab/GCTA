@@ -56,12 +56,12 @@ void GRMAlignment::align(const std::string& grmListFile, bool binary) {
 
     std::vector<Source> sources;
     sources.reserve(grmFiles.size());
-    for (int f = 0; f < static_cast<int>(grmFiles.size()); f++) {
-        LOGGER << "Reading the GRM from the " << f + 1 << "th file ..." << std::endl;
-        const GRMMerge::IdFile ids = GRMMerge::readIds(grmFiles[f], true, samples);
+    for (int fileIndex = 0; fileIndex < static_cast<int>(grmFiles.size()); fileIndex++) {
+        LOGGER << "Reading the GRM from the " << fileIndex + 1 << "th file ..." << std::endl;
+        const GRMMerge::IdFile ids = GRMMerge::readIds(grmFiles[fileIndex], true, samples);
         DenseGRM::MatrixData data = DenseGRM::read(
-            grmFiles[f], static_cast<int>(ids.ids.size()), binary, false, false);
-        sources.push_back({grmFiles[f], ids.ids, std::move(data)});
+            grmFiles[fileIndex], static_cast<int>(ids.ids.size()), binary, false, false);
+        sources.push_back({grmFiles[fileIndex], ids.ids, std::move(data)});
     }
     GRMAlignment::write(sources, samples.familyIds, samples.individualIds, samples.keep);
 }

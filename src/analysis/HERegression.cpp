@@ -96,9 +96,9 @@ void HERegression::run(const Input<Scalar>& input) {
                         lhs(0, row) = lhs(row, 0) += relationships[k];
                         lhsIndividuals[ii](0, row) = lhsIndividuals[ii](row, 0) += relationships[k];
                         lhsIndividuals[jj](0, row) = lhsIndividuals[jj](row, 0) += relationships[k];
-                        for (int l = 0; l <= k; l++) {
-                            const int column = l + 1;
-                            const float product = relationships[k] * relationships[l];
+                        for (int componentIndex = 0; componentIndex <= k; componentIndex++) {
+                            const int column = componentIndex + 1;
+                            const float product = relationships[k] * relationships[componentIndex];
                             lhs(column, row) = lhs(row, column) += product;
                             lhsIndividuals[ii](column, row) = lhsIndividuals[ii](row, column) += product;
                             lhsIndividuals[jj](column, row) = lhsIndividuals[jj](row, column) += product;

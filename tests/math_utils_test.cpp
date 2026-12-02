@@ -131,7 +131,6 @@ int test_common_utils() {
 }
 
 int test_beta_gamma_distributions() {
-    using boost::math::complement;
     const double alpha = 2.5;
     const double beta = 3.5;
     for (double value : {0.0, 0.2, 0.8, 1.0}) {
@@ -143,25 +142,24 @@ int test_beta_gamma_distributions() {
     if (!expect_close(Distributions::studentT(7.0, 0.0, true), 1.0, 0.0, "two-sided t probability at zero failed") ||
         !expect_close(Distributions::studentT(7.0, 0.0, false), 0.5, 0.0, "one-sided t probability at zero failed") ||
         !expect_close(Distributions::studentT(7.0, 1.75, true),
-                      2.0 * boost::math::cdf(complement(students_t, 1.75)), 3e-8,
+                      2.0 * boost::math::cdf(boost::math::complement(students_t, 1.75)), 3e-8,
                       "two-sided t probability differs from Boost.Math", 3e-8) ||
         !expect_close(Distributions::studentT(7.0, 1.75, false),
-                      boost::math::cdf(complement(students_t, 1.75)), 3e-8,
+                      boost::math::cdf(boost::math::complement(students_t, 1.75)), 3e-8,
                       "one-sided t probability differs from Boost.Math", 3e-8)) return 1;
 
     const boost::math::chi_squared chi_squared(4.0);
     for (double value : {0.0, 3.7, 12.0}) {
-        if (!expect_close(Distributions::chiSquareUpper(4.0, value), boost::math::cdf(complement(chi_squared, value)),
+        if (!expect_close(Distributions::chiSquareUpper(4.0, value), boost::math::cdf(boost::math::complement(chi_squared, value)),
                           3e-8, "chi-square upper tail differs from Boost.Math", 3e-8)) return 1;
     }
     return 0;
 }
 
 int test_inverse_distributions() {
-    using boost::math::complement;
     const boost::math::chi_squared chi_squared(4.0);
     if (!expect_close(Distributions::chiSquareQuantile(0.05, 4.0),
-                      boost::math::quantile(complement(chi_squared, 0.05)),
+                      boost::math::quantile(boost::math::complement(chi_squared, 0.05)),
                       2e-5, "chiSquareQuantile differs from the Boost.Math upper-tail quantile")) return 1;
     return 0;
 }
@@ -178,7 +176,6 @@ int test_fdr_and_interpolation() {
 }
 
 int test_normal_and_chisq_distributions() {
-    using boost::math::complement;
     const boost::math::normal normal(0.0, 1.0);
     for (double value : {-2.0, -1.0, 0.0, 0.75, 3.0}) {
         const double exact_upper = 0.5 * std::erfc(value / std::sqrt(2.0));
@@ -187,7 +184,7 @@ int test_normal_and_chisq_distributions() {
             !expect_close(LiabilityScale::normalDensity(value), exact_density, 1e-8, "normalDensity differs from the normal density")) return 1;
     }
     if (!expect_close(LiabilityScale::normalQuantile(0.5), 0.0, 2e-8, "normalQuantile median failed") ||
-        !expect_close(LiabilityScale::normalQuantile(0.975, false), boost::math::quantile(complement(normal, 0.975)),
+        !expect_close(LiabilityScale::normalQuantile(0.975, false), boost::math::quantile(boost::math::complement(normal, 0.975)),
                       2e-6, "upper-tail normalQuantile differs from Boost.Math") ||
         !expect_close(LiabilityScale::normalQuantile(0.975, true), boost::math::quantile(normal, 0.975),
                       2e-6, "default lower-tail normalQuantile differs from Boost.Math") ||
@@ -197,11 +194,11 @@ int test_normal_and_chisq_distributions() {
     const boost::math::chi_squared chi_squared(4.0);
     if (!check(Distributions::chiSquareUpperSentinel(-1.0, 4.0) == -9.0, "pchisq negative-input sentinel failed") ||
         !expect_close(Distributions::chiSquareUpperSentinel(0.0, 4.0), 1.0, 1e-14, "pchisq at zero failed") ||
-        !expect_close(Distributions::chiSquareUpperSentinel(5.0, 4.0), boost::math::cdf(complement(chi_squared, 5.0)),
+        !expect_close(Distributions::chiSquareUpperSentinel(5.0, 4.0), boost::math::cdf(boost::math::complement(chi_squared, 5.0)),
                       2e-12, "pchisq differs from Boost.Math") ||
         !check(Distributions::chiSquareQuantile(-0.01, 4.0) == -9.0, "qchisq negative-input sentinel failed") ||
         !check(Distributions::chiSquareQuantile(1.0, 4.0) == 0.0, "qchisq at one should be zero") ||
-        !expect_close(Distributions::chiSquareQuantile(0.05, 4.0), boost::math::quantile(complement(chi_squared, 0.05)),
+        !expect_close(Distributions::chiSquareQuantile(0.05, 4.0), boost::math::quantile(boost::math::complement(chi_squared, 0.05)),
                       3e-9, "qchisq differs from Boost.Math")) return 1;
     const double infinity = std::numeric_limits<double>::infinity();
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -211,11 +208,11 @@ int test_normal_and_chisq_distributions() {
         !check(std::isnan(Distributions::chiSquareUpperSentinel(nan, 4.0)), "pchisq NaN input was not propagated") ||
         !check(std::isnan(StatLib::pchisq(-1.0, 4)) || !std::isnan(StatLib::pchisq(infinity, 4.0)),
                "StatLib invalid-input behavior failed") ||
-        !expect_close(StatLib::pchisq(5.0, 4), boost::math::cdf(complement(chi_squared, 5.0)),
+        !expect_close(StatLib::pchisq(5.0, 4), boost::math::cdf(boost::math::complement(chi_squared, 5.0)),
                       2e-12, "StatLib integer-df overload differs") ||
-        !expect_close(StatLib::pchisq(5.0, 4.0), boost::math::cdf(complement(chi_squared, 5.0)),
+        !expect_close(StatLib::pchisq(5.0, 4.0), boost::math::cdf(boost::math::complement(chi_squared, 5.0)),
                       2e-12, "StatLib floating-df overload differs") ||
-        !expect_close(Distributions::chiSquareUpperSentinel(5.0, 2.5), boost::math::cdf(complement(fractional_df, 5.0)),
+        !expect_close(Distributions::chiSquareUpperSentinel(5.0, 2.5), boost::math::cdf(boost::math::complement(fractional_df, 5.0)),
                       2e-12, "pchisq fractional-df result differs")) return 1;
     const boost::math::chi_squared chi_squared_one(1.0);
     if (!check(Distributions::chiSquareQuantile(0.0, 1.0) == -9.0, "qchisq zero-input sentinel failed") ||
@@ -223,9 +220,9 @@ int test_normal_and_chisq_distributions() {
         !check(Distributions::chiSquareQuantile(nan, 1.0) == -9.0, "qchisq NaN-input sentinel failed") ||
         !check(std::isinf(StatLib::qchisqd1(0.0)) || !std::isnan(StatLib::qchisqd1(infinity)),
                "StatLib qchisqd1 boundary behavior failed") ||
-        !expect_close(Distributions::chiSquareQuantile(0.05, 1.0), boost::math::quantile(complement(chi_squared_one, 0.05)),
+        !expect_close(Distributions::chiSquareQuantile(0.05, 1.0), boost::math::quantile(boost::math::complement(chi_squared_one, 0.05)),
                       2e-8, "qchisq df-one delegation differs") ||
-        !expect_close(Distributions::chiSquareQuantile(0.05, 2.5), boost::math::quantile(complement(fractional_df, 0.05)),
+        !expect_close(Distributions::chiSquareQuantile(0.05, 2.5), boost::math::quantile(boost::math::complement(fractional_df, 0.05)),
                       3e-9, "qchisq fractional-df result differs")) return 1;
     return 0;
 }

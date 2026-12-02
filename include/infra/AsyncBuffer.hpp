@@ -12,12 +12,12 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 #pragma once
-#include <mutex>
 
 #include "infra/mem.hpp"
 
 #include <chrono>
 #include <condition_variable>
+#include <mutex>
 #include <tuple>
 
 struct BufferStat {

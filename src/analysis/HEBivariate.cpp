@@ -94,12 +94,12 @@ void HEBivariate::run(const Input<Scalar>& input) {
     const std::vector<unsigned long> nJk = {n1, n2, minn};
     double zScore = 0.0;
     std::vector<double> totalSS = {0.0, 0.0, 0.0};
-    for (int t = 0; t < 3; t++) {
-        lhs[t].setZero(termCount, termCount);
-        lhs[t](0, 0) = nObs[t];
-        rhs[t].setZero(termCount);
-        lhsJk[t].resize(nJk[t]);
-        rhsJk[t].resize(nJk[t]);
+    for (int traitIndex = 0; traitIndex < 3; traitIndex++) {
+        lhs[traitIndex].setZero(termCount, termCount);
+        lhs[traitIndex](0, 0) = nObs[traitIndex];
+        rhs[traitIndex].setZero(termCount);
+        lhsJk[traitIndex].resize(nJk[traitIndex]);
+        rhsJk[traitIndex].resize(nJk[traitIndex]);
     }
 
     for (unsigned long i = 0; i < n1; i++) {
@@ -168,9 +168,9 @@ void HEBivariate::run(const Input<Scalar>& input) {
                     lhs[0](0, rowIndex) = lhs[0](rowIndex, 0) += aij[k];
                     lhsJk[0][t1i](0, rowIndex) = lhsJk[0][t1i](rowIndex, 0) += aij[k];
                     lhsJk[0][t1j](0, rowIndex) = lhsJk[0][t1j](rowIndex, 0) += aij[k];
-                    for (int l = 0; l <= k; l++) {
-                        const int colIndex = l + 1;
-                        lhsValue = aij[k] * aij[l];
+                    for (int componentIndex = 0; componentIndex <= k; componentIndex++) {
+                        const int colIndex = componentIndex + 1;
+                        lhsValue = aij[k] * aij[componentIndex];
                         lhs[0](colIndex, rowIndex) = lhs[0](rowIndex, colIndex) += lhsValue;
                         lhsJk[0][t1i](colIndex, rowIndex) = lhsJk[0][t1i](rowIndex, colIndex) += lhsValue;
                         lhsJk[0][t1j](colIndex, rowIndex) = lhsJk[0][t1j](rowIndex, colIndex) += lhsValue;
@@ -191,9 +191,9 @@ void HEBivariate::run(const Input<Scalar>& input) {
                     lhs[1](0, rowIndex) = lhs[1](rowIndex, 0) += aij[k];
                     lhsJk[1][t2i](0, rowIndex) = lhsJk[1][t2i](rowIndex, 0) += aij[k];
                     lhsJk[1][t2j](0, rowIndex) = lhsJk[1][t2j](rowIndex, 0) += aij[k];
-                    for (int l = 0; l <= k; l++) {
-                        const int colIndex = l + 1;
-                        lhsValue = aij[k] * aij[l];
+                    for (int componentIndex = 0; componentIndex <= k; componentIndex++) {
+                        const int colIndex = componentIndex + 1;
+                        lhsValue = aij[k] * aij[componentIndex];
                         lhs[1](colIndex, rowIndex) = lhs[1](rowIndex, colIndex) += lhsValue;
                         lhsJk[1][t2i](colIndex, rowIndex) = lhsJk[1][t2i](rowIndex, colIndex) += lhsValue;
                         lhsJk[1][t2j](colIndex, rowIndex) = lhsJk[1][t2j](rowIndex, colIndex) += lhsValue;
@@ -219,9 +219,9 @@ void HEBivariate::run(const Input<Scalar>& input) {
                     if (t12i == t21j) {
                         lhsJk[2][t12i](0, rowIndex) = lhsJk[2][t12i](rowIndex, 0) -= aij[k];
                     }
-                    for (int l = 0; l <= k; l++) {
-                        const int colIndex = l + 1;
-                        lhsValue = aij[k] * aij[l];
+                    for (int componentIndex = 0; componentIndex <= k; componentIndex++) {
+                        const int colIndex = componentIndex + 1;
+                        lhsValue = aij[k] * aij[componentIndex];
                         lhs[2](colIndex, rowIndex) = lhs[2](rowIndex, colIndex) += lhsValue;
                         if (t12i < static_cast<long>(minn) && t21j < static_cast<long>(minn)) {
                             lhsJk[2][t12i](colIndex, rowIndex) = lhsJk[2][t12i](rowIndex, colIndex) += lhsValue;
@@ -255,9 +255,9 @@ void HEBivariate::run(const Input<Scalar>& input) {
                     if (t21i == t12j) {
                         lhsJk[2][t12j](0, rowIndex) = lhsJk[2][t12j](rowIndex, 0) -= aij[k];
                     }
-                    for (int l = 0; l <= k; l++) {
-                        const int colIndex = l + 1;
-                        lhsValue = aij[k] * aij[l];
+                    for (int componentIndex = 0; componentIndex <= k; componentIndex++) {
+                        const int colIndex = componentIndex + 1;
+                        lhsValue = aij[k] * aij[componentIndex];
                         lhs[2](colIndex, rowIndex) = lhs[2](rowIndex, colIndex) += lhsValue;
                         if (t21i < static_cast<long>(minn) && t12j < static_cast<long>(minn)) {
                             lhsJk[2][t12j](colIndex, rowIndex) = lhsJk[2][t12j](rowIndex, colIndex) += lhsValue;
@@ -317,21 +317,21 @@ void HEBivariate::run(const Input<Scalar>& input) {
     std::vector<double> betaSum(3);
     std::vector<double> seSum(3);
     std::vector<double> pvalSum(3);
-    for (int t = 0; t < 3; t++) {
-        invLhs[t] = lhs[t].inverse();
-        beta[t] = invLhs[t] * rhs[t];
-        const double sse = totalSS[t] - beta[t].dot(rhs[t]);
-        df[t] = nObs[t] - termCount;
-        vare[t] = sse / df[t];
-        se[t] = (invLhs[t].diagonal() * vare[t]).array().sqrt();
-        const Vector<Scalar> tstat = (beta[t].array() / se[t].array()).abs();
-        pval[t].setZero(termCount);
+    for (int traitIndex = 0; traitIndex < 3; traitIndex++) {
+        invLhs[traitIndex] = lhs[traitIndex].inverse();
+        beta[traitIndex] = invLhs[traitIndex] * rhs[traitIndex];
+        const double sse = totalSS[traitIndex] - beta[traitIndex].dot(rhs[traitIndex]);
+        df[traitIndex] = nObs[traitIndex] - termCount;
+        vare[traitIndex] = sse / df[traitIndex];
+        se[traitIndex] = (invLhs[traitIndex].diagonal() * vare[traitIndex]).array().sqrt();
+        const Vector<Scalar> tstat = (beta[traitIndex].array() / se[traitIndex].array()).abs();
+        pval[traitIndex].setZero(termCount);
         for (int i = 0; i < termCount; i++) {
-            pval[t][i] = Distributions::studentT(df[t], tstat[i], true);
+            pval[traitIndex][i] = Distributions::studentT(df[traitIndex], tstat[i], true);
         }
-        betaSum[t] = kvec.dot(beta[t]);
-        seSum[t] = std::sqrt((kvec.transpose() * invLhs[t] * kvec * vare[t])(0, 0));
-        pvalSum[t] = Distributions::studentT(df[t], std::fabs(betaSum[t] / seSum[t]), true);
+        betaSum[traitIndex] = kvec.dot(beta[traitIndex]);
+        seSum[traitIndex] = std::sqrt((kvec.transpose() * invLhs[traitIndex] * kvec * vare[traitIndex])(0, 0));
+        pvalSum[traitIndex] = Distributions::studentT(df[traitIndex], std::fabs(betaSum[traitIndex] / seSum[traitIndex]), true);
     }
 
     std::vector<Matrix<Scalar>> betaJk(3);
@@ -341,30 +341,30 @@ void HEBivariate::run(const Input<Scalar>& input) {
     std::vector<double> seSumJk(3);
     std::vector<double> pvalSumJk(3);
     Matrix<Scalar> invLhsi;
-    for (int t = 0; t < 3; t++) {
-        betaJk[t].setZero(nJk[t], termCount);
-        for (unsigned long i = 0; i < nJk[t]; i++) {
-            invLhsi = (lhs[t] - lhsJk[t][i]).inverse();
-            betaJk[t].row(i) = invLhsi * (rhs[t] - rhsJk[t][i]);
+    for (int traitIndex = 0; traitIndex < 3; traitIndex++) {
+        betaJk[traitIndex].setZero(nJk[traitIndex], termCount);
+        for (unsigned long i = 0; i < nJk[traitIndex]; i++) {
+            invLhsi = (lhs[traitIndex] - lhsJk[traitIndex][i]).inverse();
+            betaJk[traitIndex].row(i) = invLhsi * (rhs[traitIndex] - rhsJk[traitIndex][i]);
         }
-        const Vector<Scalar> ones = Vector<Scalar>::Ones(nJk[t]);
-        const Vector<Scalar> betaMeanJk = betaJk[t].colwise().mean();
-        seJk[t] = (betaJk[t] - ones * betaMeanJk.transpose()).colwise().squaredNorm();
-        seJk[t] *= (nJk[t] - 1) / static_cast<double>(nJk[t]);
-        seJk[t] = seJk[t].array().sqrt();
+        const Vector<Scalar> ones = Vector<Scalar>::Ones(nJk[traitIndex]);
+        const Vector<Scalar> betaMeanJk = betaJk[traitIndex].colwise().mean();
+        seJk[traitIndex] = (betaJk[traitIndex] - ones * betaMeanJk.transpose()).colwise().squaredNorm();
+        seJk[traitIndex] *= (nJk[traitIndex] - 1) / static_cast<double>(nJk[traitIndex]);
+        seJk[traitIndex] = seJk[traitIndex].array().sqrt();
 
-        betaSumJk[t] = betaJk[t].transpose().colwise().sum();
-        betaSumJk[t] -= betaJk[t].col(0);
-        const double betaSumMeanJk = betaSumJk[t].mean();
-        seSumJk[t] = (betaSumJk[t].array() - betaSumMeanJk).matrix().squaredNorm();
-        seSumJk[t] = std::sqrt((nJk[t] - 1) / static_cast<double>(nJk[t]) * seSumJk[t]);
+        betaSumJk[traitIndex] = betaJk[traitIndex].transpose().colwise().sum();
+        betaSumJk[traitIndex] -= betaJk[traitIndex].col(0);
+        const double betaSumMeanJk = betaSumJk[traitIndex].mean();
+        seSumJk[traitIndex] = (betaSumJk[traitIndex].array() - betaSumMeanJk).matrix().squaredNorm();
+        seSumJk[traitIndex] = std::sqrt((nJk[traitIndex] - 1) / static_cast<double>(nJk[traitIndex]) * seSumJk[traitIndex]);
 
-        const Vector<Scalar> tstat = (betaMeanJk.array() / seJk[t].array()).abs();
-        pvalJk[t].setZero(termCount);
+        const Vector<Scalar> tstat = (betaMeanJk.array() / seJk[traitIndex].array()).abs();
+        pvalJk[traitIndex].setZero(termCount);
         for (int i = 0; i < termCount; i++) {
-            pvalJk[t][i] = Distributions::studentT(df[t], tstat[i], true);
+            pvalJk[traitIndex][i] = Distributions::studentT(df[traitIndex], tstat[i], true);
         }
-        pvalSumJk[t] = Distributions::studentT(df[t], std::fabs(betaSumMeanJk / seSumJk[t]), true);
+        pvalSumJk[traitIndex] = Distributions::studentT(df[traitIndex], std::fabs(betaSumMeanJk / seSumJk[traitIndex]), true);
     }
 
     std::vector<double> rG(componentCount);
@@ -404,8 +404,8 @@ void HEBivariate::run(const Input<Scalar>& input) {
     Matrix<Scalar> betaGJk(minn, 3 * componentCount);
     int column = 0;
     for (int i = 0; i < componentCount; i++) {
-        for (int t = 0; t < 3; t++) {
-            betaGJk.col(column++) = betaJk[t].col(i + 1);
+        for (int traitIndex = 0; traitIndex < 3; traitIndex++) {
+            betaGJk.col(column++) = betaJk[traitIndex].col(i + 1);
         }
     }
     const Matrix<Scalar> centered = betaGJk.rowwise() - betaGJk.colwise().mean();
@@ -421,30 +421,30 @@ void HEBivariate::run(const Input<Scalar>& input) {
     output << std::left << std::setw(20) << "Coefficient" << std::setw(16) << "Estimate"
            << std::setw(16) << "SE_OLS" << std::setw(16) << "SE_Jackknife"
            << std::setw(16) << "P_OLS" << std::setw(16) << "P_Jackknife" << std::endl;
-    for (int t = 0; t < 3; t++) {
+    for (int traitIndex = 0; traitIndex < 3; traitIndex++) {
         std::stringstream name;
-        name << "Intercept_tr" << traitIds[t];
-        output << std::setw(20) << name.str() << std::setw(16) << beta[t][0]
-               << std::setw(16) << se[t][0] << std::setw(16) << seJk[t][0]
-               << std::setw(16) << pval[t][0] << std::setw(16) << pvalJk[t][0] << std::endl;
+        name << "Intercept_tr" << traitIds[traitIndex];
+        output << std::setw(20) << name.str() << std::setw(16) << beta[traitIndex][0]
+               << std::setw(16) << se[traitIndex][0] << std::setw(16) << seJk[traitIndex][0]
+               << std::setw(16) << pval[traitIndex][0] << std::setw(16) << pvalJk[traitIndex][0] << std::endl;
     }
     for (int i = 1; i < termCount; i++) {
-        for (int t = 0; t < 3; t++) {
+        for (int traitIndex = 0; traitIndex < 3; traitIndex++) {
             std::stringstream name;
-            if (componentCount == 1) name << traitCodes[t] << "(G)/Vp_tr" << traitIds[t];
-            else name << traitCodes[t] << "(G" << i << ")/Vp_tr" << traitIds[t];
-            output << std::setw(20) << name.str() << std::setw(16) << beta[t][i]
-                   << std::setw(16) << se[t][i] << std::setw(16) << seJk[t][i]
-                   << std::setw(16) << pval[t][i] << std::setw(16) << pvalJk[t][i] << std::endl;
+            if (componentCount == 1) name << traitCodes[traitIndex] << "(G)/Vp_tr" << traitIds[traitIndex];
+            else name << traitCodes[traitIndex] << "(G" << i << ")/Vp_tr" << traitIds[traitIndex];
+            output << std::setw(20) << name.str() << std::setw(16) << beta[traitIndex][i]
+                   << std::setw(16) << se[traitIndex][i] << std::setw(16) << seJk[traitIndex][i]
+                   << std::setw(16) << pval[traitIndex][i] << std::setw(16) << pvalJk[traitIndex][i] << std::endl;
         }
     }
     if (componentCount > 1) {
-        for (int t = 0; t < 3; t++) {
+        for (int traitIndex = 0; traitIndex < 3; traitIndex++) {
             std::stringstream name;
-            name << "Sum of " << traitCodes[t] << "(G)/Vp_tr" << traitIds[t];
-            output << std::setw(20) << name.str() << std::setw(16) << betaSum[t]
-                   << std::setw(16) << seSum[t] << std::setw(16) << seSumJk[t]
-                   << std::setw(16) << pvalSum[t] << std::setw(16) << pvalSumJk[t] << std::endl;
+            name << "Sum of " << traitCodes[traitIndex] << "(G)/Vp_tr" << traitIds[traitIndex];
+            output << std::setw(20) << name.str() << std::setw(16) << betaSum[traitIndex]
+                   << std::setw(16) << seSum[traitIndex] << std::setw(16) << seSumJk[traitIndex]
+                   << std::setw(16) << pvalSum[traitIndex] << std::setw(16) << pvalSumJk[traitIndex] << std::endl;
         }
     }
     for (int i = 0; i < componentCount; i++) {

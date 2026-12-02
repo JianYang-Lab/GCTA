@@ -51,8 +51,8 @@ void fisherInformationImpl(const REMLInformation::Matrix<Scalar>& projection,
             double* row_sums_data = row_sums.data();
             #pragma omp parallel for
             for (int k = 0; k < sampleCount; k++) {
-                for (int l = 0; l < sampleCount; l++) {
-                    row_sums_data[k] += static_cast<double>(products[i](k, l) * products[j](l, k));
+                for (int columnIndex = 0; columnIndex < sampleCount; columnIndex++) {
+                    row_sums_data[k] += static_cast<double>(products[i](k, columnIndex) * products[j](columnIndex, k));
                 }
             }
             double value = 0.0;
@@ -82,9 +82,9 @@ void REMLInformation::traceProducts(const Matrix<Scalar>& projection,
         std::fill(row_sums.begin(), row_sums.end(), 0.0);
         double* row_sums_data = row_sums.data();
         #pragma omp parallel for
-        for (int l = 0; l < sampleCount; l++) {
+        for (int rowIndex = 0; rowIndex < sampleCount; rowIndex++) {
             for (int k = 0; k < sampleCount; k++) {
-                row_sums_data[l] += static_cast<double>(projection(k, l) * component(k, l));
+                row_sums_data[rowIndex] += static_cast<double>(projection(k, rowIndex) * component(k, rowIndex));
             }
         }
         double trace = 0.0;

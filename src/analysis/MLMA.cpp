@@ -55,7 +55,7 @@ bool MLMA::invertFlatLU(int dimension, float* matrix, double& logdet) {
 #if GCTA_CPU_x86
     dgetrf(&lapackDimension, &lapackDimension, Vi_mkl, &lapackDimension, IPIV, &INFO);
 #else
-    dgetrf_(&N, &N, Vi_mkl, &N, IPIV, &INFO);
+    dgetrf_(&lapackDimension, &lapackDimension, Vi_mkl, &lapackDimension, IPIV, &INFO);
 #endif
     if (INFO < 0) LOGGER.e(0, "LU decomposition failed. Invalid values found in the matrix.\n");
     else if (INFO > 0) {
@@ -76,7 +76,7 @@ bool MLMA::invertFlatLU(int dimension, float* matrix, double& logdet) {
 #if GCTA_CPU_x86
         dgetri(&lapackDimension, Vi_mkl, &lapackDimension, IPIV, WORK, &LWORK, &INFO);
 #else
-        dgetri_(&N, Vi_mkl, &N, IPIV, WORK, &LWORK, &INFO);
+        dgetri_(&lapackDimension, Vi_mkl, &lapackDimension, IPIV, WORK, &LWORK, &INFO);
 #endif
         if (INFO < 0) LOGGER.e(0, "invalid values found in the variance-covariance (V) matrix.\n");
         else if (INFO > 0) {
@@ -222,7 +222,7 @@ MLMA::Result<Scalar> MLMA::run(const Input<Scalar>& input) {
             blockSize = maxBlockSize;
             if (newStart > static_cast<int>(numMarker)) blockSize = numMarker - i;
             indices.resize(blockSize);
-            for (int k = i, l = 0; l < blockSize; k++, l++) indices[l] = k;
+            for (int k = i, offset = 0; offset < blockSize; k++, offset++) indices[offset] = k;
             block = input.readBlock(i, blockSize);
         }
 
@@ -284,7 +284,7 @@ MLMA::Result<Scalar> MLMA::runWithCovariates(const CovariateInput<Scalar>& input
             blockSize = maxBlockSize;
             if (newStart > static_cast<int>(numMarker)) blockSize = numMarker - i;
             indices.resize(blockSize);
-            for (int k = i, l = 0; l < blockSize; k++, l++) indices[l] = k;
+            for (int k = i, offset = 0; offset < blockSize; k++, offset++) indices[offset] = k;
             block = input.readBlock(i, blockSize);
         }
 

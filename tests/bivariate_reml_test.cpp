@@ -545,9 +545,9 @@ bool testSparseOrderingAndSymmetry(double tolerance) {
 template <typename Scalar>
 Matrix<Scalar> bivariateGrmFixture() {
     Matrix<Scalar> grm(6, 6);
-    for (int r = 0; r < 6; r++) {
-        for (int c = 0; c < 6; c++) {
-            grm(r, c) = static_cast<Scalar>(100.0 * r + c + 0.25);
+    for (int rowIndex = 0; rowIndex < 6; rowIndex++) {
+        for (int colIndex = 0; colIndex < 6; colIndex++) {
+            grm(rowIndex, colIndex) = static_cast<Scalar>(100.0 * rowIndex + colIndex + 0.25);
         }
     }
     grm(4, 1) = static_cast<Scalar>(0.0);
@@ -1128,11 +1128,11 @@ Dense correlationInformation(int size) {
         0.001345, 0.013520, 0.001153,
         -0.000712, 0.001153, 0.015840;
     Dense information = Dense::Zero(size, size);
-    for (int b = 0; b < size / 3; b++) {
+    for (int blockIndex = 0; blockIndex < size / 3; blockIndex++) {
         for (int i = 0; i < 3; i++) {
             for (int j = 0; j < 3; j++) {
-                information(3 * b + i, 3 * b + j) =
-                    (b == 0 ? 1.0 : 1.6) * block(i, j);
+                information(3 * blockIndex + i, 3 * blockIndex + j) =
+                    (blockIndex == 0 ? 1.0 : 1.6) * block(i, j);
             }
         }
     }

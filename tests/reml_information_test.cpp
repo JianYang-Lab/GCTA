@@ -269,8 +269,8 @@ bool testDenseFisher(double tolerance) {
     // Orientation guard: the legacy contraction uses PA_i(k,l) * PA_j(l,k).
     double sameOrientation = 0.0;
     for (int k = 0; k < products[0].rows(); k++) {
-        for (int l = 0; l < products[0].cols(); l++) {
-            sameOrientation += static_cast<double>(products[0](k, l) * products[1](k, l));
+        for (int columnIndex = 0; columnIndex < products[0].cols(); columnIndex++) {
+            sameOrientation += static_cast<double>(products[0](k, columnIndex) * products[1](k, columnIndex));
         }
     }
     const double transposedOrientation =
