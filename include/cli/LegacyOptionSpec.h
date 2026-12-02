@@ -5,10 +5,52 @@
 #include "cli/OptionSpec.h"
 
 #include <string>
+#include <vector>
 
 namespace cli {
 
-enum class LegacyOptionId { ThreadNum, Threads, RawFiles, RawSummary, GenCall };
+enum class LegacyOptionId {
+    ThreadNum,
+    Threads,
+    RawFiles,
+    RawSummary,
+    GenCall,
+    Bfile,
+    Mbfile,
+    MakeBed,
+    Bfile2,
+    DosageMach,
+    DosageMachGz,
+    DosageBeagle,
+    ImputRsq,
+    UpdateImputRsq,
+    UpdateFreq,
+    UpdateRefAllele,
+    Keep,
+    Remove,
+    UpdateSex,
+    Chr,
+    AutosomeNum,
+    Autosome,
+    Extract,
+    Exclude,
+    ExtractSnp,
+    ExcludeSnp,
+    ExtractRegionSnp,
+    ExcludeRegionSnp,
+    ExtractRegionBp,
+    ExcludeRegionBp,
+    Maf,
+    MaxMaf,
+    Out,
+    FreqV1,
+    Freq,
+    Ssq,
+    Recode,
+    RecodeNomiss,
+    RecodeStd,
+    SaveRam
+};
 
 struct LegacyGeneralOptions {
     bool threadFlag = false;
@@ -20,9 +62,64 @@ struct LegacyGeneralOptions {
     LegacyGeneralOptions();
 };
 
+struct LegacyDataOptions {
+    std::string bfile;
+    std::string bfile2;
+    std::string bfileList;
+    std::string updateSexFile;
+    std::string updateFreqFile;
+    std::string updateRefAFile;
+    std::string keepIndiFile;
+    std::string removeIndiFile;
+    std::string extractSnpFile;
+    std::string excludeSnpFile;
+    std::string extractSnpName;
+    std::string excludeSnpName;
+    std::string out = "gcta";
+
+    bool snpMajor = false;
+    bool makeBedFlag = false;
+    bool doseMachFlag = false;
+    bool doseMachGzFlag = false;
+    bool doseBeagleFlag = false;
+    bool bfile2Flag = false;
+    bool outFreqFlag = false;
+    bool outSsqFlag = false;
+    bool refA = false;
+    bool recode = false;
+    bool recodeNomiss = false;
+    bool recodeStd = false;
+    bool saveRam = false;
+    bool autosomeFlag = false;
+
+    int bfileFlag = 0;
+    int autosomeNum = 22;
+    int extractChrStart = 0;
+    int extractChrEnd = 0;
+    int extractRegionChr = 0;
+    int extractRegionBp = 0;
+    int extractRegionWind = 0;
+    int excludeRegionChr = 0;
+    int excludeRegionBp = 0;
+    int excludeRegionWind = 0;
+
+    std::string doseFile;
+    std::string doseInfoFile;
+    std::string updateImpRsqFile;
+
+    double maf = 0.0;
+    double maxMaf = 0.0;
+    double doseRsqCutoff = 0.0;
+
+    std::vector<std::string> multiBfiles;
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
+void applyLegacyDataOption(LegacyDataOptions &options,
+                           LegacyGeneralOptions &general,
+                           const ParsedOption &option);
 
 }
 

@@ -68,13 +68,49 @@ void option(int option_num, char* option_str[])
     double &GC_cutoff = general.gcCutoff;
 
     // data management
-    string bfile = "", bfile2 = "", bfile_list = "", update_sex_file = "", update_freq_file = "", update_refA_file = "", kp_indi_file = "", rm_indi_file = "", extract_snp_file = "", exclude_snp_file = "", extract_snp_name = "", exclude_snp_name = "", out = "gcta";
-    bool SNP_major = false, make_bed_flag = false, dose_mach_flag = false, dose_mach_gz_flag = false, dose_beagle_flag = false, bfile2_flag = false, out_freq_flag = false, out_ssq_flag = false;
-    bool ref_A = false, recode = false, recode_nomiss = false, recode_std = false, save_ram = false, autosome_flag = false;
-    int bfile_flag = 0, autosome_num = 22, extract_chr_start = 0, extract_chr_end = 0, extract_region_chr = 0, extract_region_bp = 0, extract_region_wind = 0, exclude_region_chr = 0, exclude_region_bp = 0, exclude_region_wind = 0;
-    string dose_file = "", dose_info_file = "", update_impRsq_file = "";
-    double maf = 0.0, max_maf = 0.0, dose_Rsq_cutoff = 0.0;
-    vector<string> multi_bfiles;
+    cli::LegacyDataOptions data;
+    string &bfile = data.bfile;
+    string &bfile2 = data.bfile2;
+    string &bfile_list = data.bfileList;
+    string &update_sex_file = data.updateSexFile;
+    string &update_freq_file = data.updateFreqFile;
+    string &update_refA_file = data.updateRefAFile;
+    string &kp_indi_file = data.keepIndiFile;
+    string &rm_indi_file = data.removeIndiFile;
+    string &extract_snp_file = data.extractSnpFile;
+    string &exclude_snp_file = data.excludeSnpFile;
+    string &extract_snp_name = data.extractSnpName;
+    string &exclude_snp_name = data.excludeSnpName;
+    string &out = data.out;
+    bool &make_bed_flag = data.makeBedFlag;
+    bool &dose_mach_flag = data.doseMachFlag;
+    bool &dose_mach_gz_flag = data.doseMachGzFlag;
+    bool &dose_beagle_flag = data.doseBeagleFlag;
+    bool &bfile2_flag = data.bfile2Flag;
+    bool &out_freq_flag = data.outFreqFlag;
+    bool &out_ssq_flag = data.outSsqFlag;
+    bool &recode = data.recode;
+    bool &recode_nomiss = data.recodeNomiss;
+    bool &recode_std = data.recodeStd;
+    bool &save_ram = data.saveRam;
+    bool &autosome_flag = data.autosomeFlag;
+    int &bfile_flag = data.bfileFlag;
+    int &autosome_num = data.autosomeNum;
+    int &extract_chr_start = data.extractChrStart;
+    int &extract_chr_end = data.extractChrEnd;
+    int &extract_region_chr = data.extractRegionChr;
+    int &extract_region_bp = data.extractRegionBp;
+    int &extract_region_wind = data.extractRegionWind;
+    int &exclude_region_chr = data.excludeRegionChr;
+    int &exclude_region_bp = data.excludeRegionBp;
+    int &exclude_region_wind = data.extractRegionWind;
+    string &dose_file = data.doseFile;
+    string &dose_info_file = data.doseInfoFile;
+    string &update_impRsq_file = data.updateImpRsqFile;
+    double &maf = data.maf;
+    double &max_maf = data.maxMaf;
+    double &dose_Rsq_cutoff = data.doseRsqCutoff;
+    vector<string> &multi_bfiles = data.multiBfiles;
 
     // GRM
     bool ibc = false, ibc_all = false, grm_flag = false, grm_bin_flag = true, m_grm_flag = false, m_grm_bin_flag = true, make_grm_flag = false, make_grm_inbred_flag = false, dominance_flag = false, make_grm_xchar_flag = false, grm_out_bin_flag = true, make_grm_f3_flag = false;
@@ -174,165 +210,19 @@ void option(int option_num, char* option_str[])
                 cli::legacyOptionRegistry(), argc - i + 1, argv.data() + i - 1,
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
-                applyLegacyGeneralOption(general, parsedOption);
+                if(parsedOption.id
+                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Bfile)) {
+                    applyLegacyDataOption(data, general, parsedOption);
+                } else {
+                    applyLegacyGeneralOption(general, parsedOption);
+                }
             }
             if(!parsed.unknownIndex.has_value()) break;
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
-        // data management
-        if (strcmp(argv[i], "--bfile") == 0) {
-            bfile_flag = 1;
-            bfile = argv[++i];
-            LOGGER << "--bfile " << argv[i] << endl;
-        } else if (strcmp(argv[i], "--mbfile") == 0) {
-            bfile_flag = 2;
-            bfile_list = argv[++i];
-            LOGGER << "--mbfile " << argv[i] << endl;
-        } else if (strcmp(argv[i], "--make-bed") == 0) {
-            make_bed_flag = true;
-            LOGGER << "--make-bed " << endl;
-        } else if (strcmp(argv[i], "--bfile2") == 0) {
-            bfile2_flag = true;
-            bfile2 = argv[++i];
-            LOGGER << "--bfile2 " << argv[i] << endl;
-        } else if (strcmp(argv[i], "--dosage-mach") == 0) {
-            dose_mach_flag = true;
-            dose_beagle_flag = false;
-            dose_file = argv[++i];
-            dose_info_file = argv[++i];
-            LOGGER << "--dosage-mach " << dose_file << " " << dose_info_file << endl;
-        } else if (strcmp(argv[i], "--dosage-mach-gz") == 0) {
-            dose_mach_gz_flag = true;
-            dose_beagle_flag = false;
-            dose_file = argv[++i];
-            dose_info_file = argv[++i];
-            LOGGER << "--dosage-mach-gz " << dose_file << " " << dose_info_file << endl;
-        } else if (strcmp(argv[i], "--dosage-beagle") == 0) {
-            dose_beagle_flag = true;
-            dose_mach_flag = false;
-            dose_mach_gz_flag = false;
-            dose_file = argv[++i];
-            dose_info_file = argv[++i];
-            LOGGER << "--dosage-beagle " << dose_file << " " << dose_info_file << endl;
-        } else if (strcmp(argv[i], "--imput-rsq") == 0) {
-            dose_Rsq_cutoff = atof(argv[++i]);
-            LOGGER << "--imput-rsq " << dose_Rsq_cutoff << endl;
-            if (dose_Rsq_cutoff < 0.0 || dose_Rsq_cutoff > 1.0) LOGGER.e(0, "\n  --imput-rsq should be within the range from 0 to 1.\n");
-        } else if (strcmp(argv[i], "--update-imput-rsq") == 0) {
-            update_impRsq_file = argv[++i];
-            LOGGER << "--update-imput-rsq " << update_impRsq_file << endl;
-            CommFunc::FileExist(update_impRsq_file);
-        } else if (strcmp(argv[i], "--update-freq") == 0) {
-            update_freq_file = argv[++i];
-            LOGGER << "--update-freq " << update_freq_file << endl;
-            CommFunc::FileExist(update_freq_file);
-        } else if (strcmp(argv[i], "--update-ref-allele") == 0) {
-            update_refA_file = argv[++i];
-            LOGGER << "--update-ref-allele " << update_refA_file << endl;
-            CommFunc::FileExist(update_refA_file);
-        } else if (strcmp(argv[i], "--keep") == 0) {
-            kp_indi_file = argv[++i];
-            LOGGER << "--keep " << kp_indi_file << endl;
-            CommFunc::FileExist(kp_indi_file);
-        } else if (strcmp(argv[i], "--remove") == 0) {
-            rm_indi_file = argv[++i];
-            LOGGER << "--remove " << rm_indi_file << endl;
-            CommFunc::FileExist(rm_indi_file);
-        } else if (strcmp(argv[i], "--update-sex") == 0) {
-            update_sex_file = argv[++i];
-            LOGGER << "--update-sex " << update_sex_file << endl;
-            CommFunc::FileExist(update_sex_file);
-        } else if (strcmp(argv[i], "--chr") == 0) {
-            extract_chr_start = extract_chr_end = atoi(argv[++i]);
-            LOGGER << "--chr " << extract_chr_start << endl;
-            if (extract_chr_start < 1 || extract_chr_start > 100) LOGGER.e(0, "\n --chr should be within the range from 1 to 100.\n");
-        } else if (strcmp(argv[i], "--autosome-num") == 0) {
-            autosome_num = atoi(argv[++i]);
-            LOGGER << "--autosome-num " << autosome_num << endl;
-            if (autosome_num < 1 || autosome_num > 100) LOGGER.e(0, "\n  invalid number specified after the option --autosome-num.\n");
-        } else if (strcmp(argv[i], "--autosome") == 0) {
-            autosome_flag = true;
-            LOGGER << "--autosome" << endl;
-        } else if (strcmp(argv[i], "--extract") == 0) {
-            extract_snp_file = argv[++i];
-            LOGGER << "--extract " << extract_snp_file << endl;
-            CommFunc::FileExist(extract_snp_file);
-        } else if (strcmp(argv[i], "--exclude") == 0) {
-            exclude_snp_file = argv[++i];
-            LOGGER << "--exclude " << exclude_snp_file << endl;
-            CommFunc::FileExist(exclude_snp_file);
-        } else if (strcmp(argv[i], "--extract-snp") == 0) {
-            extract_snp_name = argv[++i];
-            LOGGER << "--extract-snp " << extract_snp_name << endl;
-        } else if (strcmp(argv[i], "--extract-region-snp") == 0) {
-            extract_snp_name = argv[++i];
-            extract_region_wind = atoi(argv[++i]);
-            LOGGER << "--extract-region-snp " << extract_snp_name << " " << extract_region_wind << "Kb" << endl;
-            extract_region_wind *= 1000;
-            if(extract_region_wind < 1000 || extract_region_wind > 1e8) LOGGER.e(0, "\n the second parameter of --extract-region is distance in Kb unit. It should take value between 1 and 1e5.");
-        } else if (strcmp(argv[i], "--extract-region-bp") == 0) {
-            extract_region_chr = atoi(argv[++i]);
-            extract_region_bp = atoi(argv[++i]);
-            extract_region_wind = atoi(argv[++i]);
-            LOGGER << "--extract-region-bp " << extract_region_chr << " " << extract_region_bp << " " << extract_region_wind << "Kb" << endl;
-            extract_region_wind *= 1000;
-            if(extract_region_wind < 1000 || extract_region_wind > 1e8) LOGGER.e(0, "\n the second parameter of --extract-region is distance in Kb unit. It should take value between 1 and 1e5.");
-        } else if (strcmp(argv[i], "--exclude-snp") == 0) {
-            exclude_snp_name = argv[++i];
-            LOGGER << "--exclude-snp " << exclude_snp_name << endl;
-        } else if (strcmp(argv[i], "--exclude-region-snp") == 0) {
-            exclude_snp_name = argv[++i];
-            exclude_region_wind = atoi(argv[++i]);
-            LOGGER << "--exclude-region-snp " << exclude_snp_name << exclude_region_wind << "Kb" << endl;
-            exclude_region_wind *= 1000;
-            if(exclude_region_wind < 1000 || exclude_region_wind > 1e8) LOGGER.e(0, "\n the second parameter of --exclude-region is distance in Kb unit. It should take value between 1 and 1e5.");
-        } else if (strcmp(argv[i], "--exclude-region-bp") == 0) {
-            exclude_region_chr = atoi(argv[++i]);
-            exclude_region_bp = atoi(argv[++i]);
-            exclude_region_wind = atoi(argv[++i]);
-            LOGGER << "--exclude-region-bp " << exclude_region_chr << " " << exclude_region_bp << " " << exclude_region_wind << "Kb" << endl;
-            exclude_region_wind *= 1000;
-            if(exclude_region_wind < 1000 || exclude_region_wind > 1e8) LOGGER.e(0, "\n the second parameter of --exclude-region is distance in Kb unit. It should take value between 1 and 1e5.");
-        } else if (strcmp(argv[i], "--maf") == 0) {
-            maf = atof(argv[++i]);
-            LOGGER << "--maf " << maf << endl;
-            if (maf < 0 || maf > 0.5) LOGGER.e(0, "\n  --maf should be within the range from 0 to 0.5.\n");
-        } else if (strcmp(argv[i], "--max-maf") == 0) {
-            max_maf = atof(argv[++i]);
-            LOGGER << "--max-maf " << max_maf << endl;
-            if (max_maf <= 0) LOGGER.e(0, "\n  --max-maf should be > 0.\n");
-        } else if (strcmp(argv[i], "--out") == 0) {
-            out = argv[++i];
-            LOGGER << "--out " << out << endl;
-        } else if (strcmp(argv[i], "--freq-v1") == 0) {
-            out_freq_flag = true;
-            thread_flag = true;
-            LOGGER << "--freq-v1" << endl;
-        } else if (strcmp(argv[i], "--freq") == 0) {
-            out_freq_flag = true;
-            thread_flag = true;
-            LOGGER << "--freq" << endl;
-        } else if (strcmp(argv[i], "--ssq") == 0) {
-            out_ssq_flag = true;
-            LOGGER << "--ssq" << endl;
-        } else if (strcmp(argv[i], "--recode") == 0) {
-            recode = true;
-            thread_flag = true;
-            LOGGER << "--recode" << endl;
-        } else if (strcmp(argv[i], "--recode-nomiss") == 0) {
-            recode_nomiss = true;
-            thread_flag = true;
-            LOGGER << "--recode-nomiss" << endl;
-        } else if (strcmp(argv[i], "--recode-std") == 0) {
-            recode_std = true;
-            thread_flag = true;
-            LOGGER << "--recode-std" << endl;
-        } else if (strcmp(argv[i], "--save-ram") == 0) {
-            save_ram = true;
-            LOGGER << "--save-ram" << endl;
-        }// GRM
-        else if (strcmp(argv[i], "--paa") == 0) {
+        // GRM
+        if (strcmp(argv[i], "--paa") == 0) {
             paa_file = argv[++i];
             LOGGER << "--paa " << paa_file << endl;
             CommFunc::FileExist(paa_file);
