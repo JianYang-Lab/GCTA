@@ -11,7 +11,7 @@
 #include <vector>
 
 void GenotypeData::enable_grm_bin_flag() {
-    _grm_bin_flag = true;
+    grm_bin_flag_ = true;
 }
 
 int GenotypeData::read_grm_id(std::string grm_file, std::vector<std::string>& grm_id, bool out_id_log, bool read_id_only) {
@@ -38,11 +38,11 @@ int GenotypeData::read_grm_id(std::string grm_file, std::vector<std::string>& gr
     int n = grm_id.size();
     if (out_id_log) LOGGER << n << " IDs are read from [" + grm_id_file + "]." << std::endl;
 
-    if (_id_map.empty()) {
-        _fid = fid;
-        _pid = pid;
-        _indi_num = _fid.size();
-        _sex.resize(_fid.size());
+    if (id_map_.empty()) {
+        fid_ = fid;
+        pid_ = pid;
+        indi_num_ = fid_.size();
+        sex_.resize(fid_.size());
         init_keep();
     }
 
@@ -52,9 +52,9 @@ int GenotypeData::read_grm_id(std::string grm_file, std::vector<std::string>& gr
 void GenotypeData::read_grm(std::string grm_file, std::vector<std::string>& grm_id, bool out_id_log, bool read_id_only, bool dont_read_N) {
     const int n = read_grm_id(grm_file, grm_id, out_id_log, read_id_only);
     if (read_id_only) return;
-    DenseGRM::MatrixData data = DenseGRM::read(grm_file, n, _grm_bin_flag, dont_read_N, _within_family);
-    _grm = data.matrix;
-    if (!dont_read_N) _grm_N = data.counts;
+    DenseGRM::MatrixData data = DenseGRM::read(grm_file, n, grm_bin_flag_, dont_read_N, within_family_);
+    grm_ = data.matrix;
+    if (!dont_read_N) grm_N_ = data.counts;
 }
 
 void GenotypeData::read_grm_filenames(std::string merge_grm_file, std::vector<std::string>& grm_files, bool out_log) {

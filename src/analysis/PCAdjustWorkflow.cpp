@@ -119,14 +119,14 @@ void output_snp_effect_for_pc(std::string output_file, std::vector<std::string> 
 } // namespace
 
 PCAdjustWorkflow::PCAdjustWorkflow(GenotypeData&& data, Options options)
-    : GenotypeData(std::move(data)), _options(std::move(options)) {
+    : GenotypeData(std::move(data)), options_(std::move(options)) {
 }
 
 void PCAdjustWorkflow::read_pc_adjust_file() {
 
     int ncovar = 0, i = 0, j = 0;
     std::vector<std::string> pheno_file, snplist;
-    std::string eigenvalue_file = _options.pcFile + ".eigenval";
+    std::string eigenvalue_file = options_.pcFile + ".eigenval";
     std::map<std::string, int>::iterator iter;
 
     // Read the summary data
@@ -140,17 +140,17 @@ void PCAdjustWorkflow::read_pc_adjust_file() {
             LOGGER.w(0, "Only the first element would be accepted. File [" + eigenvalue_file + "], line " + std::to_string(line_number) + ".");
         },
         [this](const std::string& token) {
-            _eigen_value.push_back(atof(token.c_str()));
+            eigen_value_.push_back(atof(token.c_str()));
         });
     in_lambda.close();
 
     // Read the file list for PC adjust analysis
-    std::ifstream meta_list(_options.listFile.c_str());
-    if (!meta_list) LOGGER.e(0, "cannot open the file [" + _options.listFile + "] to read.");
+    std::ifstream meta_list(options_.listFile.c_str());
+    if (!meta_list) LOGGER.e(0, "cannot open the file [" + options_.listFile + "] to read.");
     PCAdjust::readFirstColumn(
         meta_list,
         [this](int line_number) {
-            LOGGER.w(0, "Only the first element would be accepted. File [" + _options.listFile + "], line " + std::to_string(line_number) + ".");
+            LOGGER.w(0, "Only the first element would be accepted. File [" + options_.listFile + "], line " + std::to_string(line_number) + ".");
         },
         [&pheno_file](const std::string& token) {
             pheno_file.push_back(token);
@@ -162,8 +162,8 @@ void PCAdjustWorkflow::read_pc_adjust_file() {
     ncovar = pheno_file.size() - 1;
     if (ncovar == 0)
         LOGGER.e(0, "At least 1 PC loading vector is required.");
-    if (ncovar > _eigen_value.size())
-        LOGGER.e(0, "there are summary data for " + std::to_string(ncovar) + " covariates, but " + std::to_string(_eigen_value.size()) + " eigenvalues are provided.");
+    if (ncovar > eigen_value_.size())
+        LOGGER.e(0, "there are summary data for " + std::to_string(ncovar) + " covariates, but " + std::to_string(eigen_value_.size()) + " eigenvalues are provided.");
 
     // Covariates
     for (i = 1; i <= ncovar; i++) {
@@ -171,80 +171,80 @@ void PCAdjustWorkflow::read_pc_adjust_file() {
             snplist = read_snp_metafile_txt(pheno_file[i], gws_snp_name_map, -9);
         else
             snplist = read_snp_metafile_gz(pheno_file[i], gws_snp_name_map, -9);
-        if (i == 1) SummaryFile::initMetaSnpMap(snplist, _meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
-        else update_id_map_kp(snplist, _meta_snp_name_map, _meta_remain_snp);
-        update_id_map_kp(snplist, _snp_name_map, _include);
+        if (i == 1) SummaryFile::initMetaSnpMap(snplist, meta_snp_name_map_, meta_snp_name_, meta_remain_snp_);
+        else update_id_map_kp(snplist, meta_snp_name_map_, meta_remain_snp_);
+        update_id_map_kp(snplist, snp_name_map_, include_);
     }
-    _ttl_mk_num = _meta_snp_name_map.size();
+    ttl_mk_num_ = meta_snp_name_map_.size();
 
     // Target trait
     if (pheno_file[0].substr(pheno_file[0].length() - 3, 3) != ".gz")
         snplist = read_snp_metafile_txt(pheno_file[0], gws_snp_name_map, -9);
     else
         snplist = read_snp_metafile_gz(pheno_file[0], gws_snp_name_map, -9);
-    update_id_map_kp(snplist, _meta_snp_name_map, _meta_remain_snp);
-    update_id_map_kp(snplist, _snp_name_map, _include);
+    update_id_map_kp(snplist, meta_snp_name_map_, meta_remain_snp_);
+    update_id_map_kp(snplist, snp_name_map_, include_);
 
     // Initialization of variables
-    int nsnp = _meta_snp_name_map.size();
+    int nsnp = meta_snp_name_map_.size();
     eigenMatrix snp_freq;
     std::vector<std::vector<std::string>> snp_a1, snp_a2;
-    SummaryData::init_gwas_variable(snp_a1, snp_a2, snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o, ncovar + 1, nsnp);
+    SummaryData::init_gwas_variable(snp_a1, snp_a2, snp_freq, meta_snp_b_, meta_snp_se_, meta_snp_pval_, meta_snp_n_o_, ncovar + 1, nsnp);
 
     // reset SNP variables
-    SummaryFile::updateMetaSnp(_meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
+    SummaryFile::updateMetaSnp(meta_snp_name_map_, meta_snp_name_, meta_remain_snp_);
     LOGGER.i(0, std::to_string(nsnp) + " SNPs in common between the summary data and the PC loading(s).");
 
-    _snp_val_flag.clear();
-    _snp_val_flag.resize(ncovar + 1);
+    snp_val_flag_.clear();
+    snp_val_flag_.resize(ncovar + 1);
     for (i = 0; i < ncovar + 1; i++) {
-        _snp_val_flag[i].resize(nsnp);
-        for (j = 0; j < nsnp; j++) _snp_val_flag[i][j] = false;
+        snp_val_flag_[i].resize(nsnp);
+        for (j = 0; j < nsnp; j++) snp_val_flag_[i][j] = false;
     }
 
     // Read the meta analysis
-    _meta_vp_trait.resize(ncovar + 1);
+    meta_vp_trait_.resize(ncovar + 1);
     // Target trait and Covariates
     for (i = 0; i <= ncovar; i++) {
         eigenVector snp_freq_buf(nsnp), snp_b_buf(nsnp), snp_se_buf(nsnp), snp_pval_buf(nsnp), snp_n_buf(nsnp);
         if (pheno_file[i].substr(pheno_file[i].length() - 3, 3) != ".gz")
-            _meta_vp_trait(i) = read_single_metafile_txt(pheno_file[i], _meta_snp_name_map, snp_a1[i], snp_a2[i], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, _snp_val_flag[i]);
-        else _meta_vp_trait(i) = read_single_metafile_gz(pheno_file[i], _meta_snp_name_map, snp_a1[i], snp_a2[i], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, _snp_val_flag[i]);
-        if (_meta_vp_trait(i) < 0) {
+            meta_vp_trait_(i) = read_single_metafile_txt(pheno_file[i], meta_snp_name_map_, snp_a1[i], snp_a2[i], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, snp_val_flag_[i]);
+        else meta_vp_trait_(i) = read_single_metafile_gz(pheno_file[i], meta_snp_name_map_, snp_a1[i], snp_a2[i], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, snp_val_flag_[i]);
+        if (meta_vp_trait_(i) < 0) {
             if (i == 0) LOGGER.e(0, "negative phenotypic variance of the target trait.");
             else LOGGER.e(0, "negative phenotypic variance of the covariate #" + std::to_string(i + 1) + ".");
         }
         snp_freq.col(i) = snp_freq_buf;
-        _meta_snp_b.col(i) = snp_b_buf;
-        _meta_snp_se.col(i) = snp_se_buf;
-        _meta_snp_pval.col(i) = snp_pval_buf;
-        _meta_snp_n_o.col(i) = snp_n_buf;
+        meta_snp_b_.col(i) = snp_b_buf;
+        meta_snp_se_.col(i) = snp_se_buf;
+        meta_snp_pval_.col(i) = snp_pval_buf;
+        meta_snp_n_o_.col(i) = snp_n_buf;
     }
 
     // QC of SNPs
     LOGGER.i(0, "Filtering out SNPs with multiple alleles or missing value ...");
 
     std::vector<std::string> badsnps;
-    badsnps = SummaryFile::removeBadSnps<eigenMatrix::Scalar>(_meta_snp_name, _meta_remain_snp, _snp_val_flag, snp_a1, snp_a2, snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o,
-                                                              _snp_name_map, _allele1, _allele2, 1, ncovar, _out);
+    badsnps = SummaryFile::removeBadSnps<eigenMatrix::Scalar>(meta_snp_name_, meta_remain_snp_, snp_val_flag_, snp_a1, snp_a2, snp_freq, meta_snp_b_, meta_snp_se_, meta_snp_pval_, meta_snp_n_o_,
+                                                              snp_name_map_, allele1_, allele2_, 1, ncovar, out_);
     if (badsnps.size() > 0) {
-        update_id_map_rm(badsnps, _snp_name_map, _include);
-        SummaryFile::updateMtcojoSnpRm(badsnps, _meta_snp_name_map, _meta_remain_snp);
+        update_id_map_rm(badsnps, snp_name_map_, include_);
+        SummaryFile::updateMtcojoSnpRm(badsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
     // For output
-    _meta_snp_a1 = snp_a1[0];
-    _meta_snp_a2 = snp_a2[0];
-    _meta_snp_freq = snp_freq;
+    meta_snp_a1_ = snp_a1[0];
+    meta_snp_a2_ = snp_a2[0];
+    meta_snp_freq_ = snp_freq;
 
     if (nsnp < 1) LOGGER.e(0, "no SNP is retained after filtering.");
     else LOGGER.i(0, std::to_string(nsnp) + " SNPs are retained after filtering.");
-    LOGGER.i(0, std::to_string(_include.size()) + " SNPs are in common between the summary data and the LD reference sample.");
+    LOGGER.i(0, std::to_string(include_.size()) + " SNPs are in common between the summary data and the LD reference sample.");
 }
 
 void PCAdjustWorkflow::adjust_snp_effect_for_pc(eigenVector& bzy_adj, eigenVector& bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size) {
-    PCAdjust::Input input{_include, _chr, _bp, _meta_snp_b, _meta_snp_n_o, _eigen_value,
-                          static_cast<int>(_keep.size()), wind_size};
+    PCAdjust::Input input{include_, chr_, bp_, meta_snp_b_, meta_snp_n_o_, eigen_value_,
+                          static_cast<int>(keep_.size()), wind_size};
     const std::function<void(int, Eigen::VectorXd&)> readGenotype =
         [this](int marker, Eigen::VectorXd& values) {
             makex_eigenVector(marker, values, false, true);
@@ -257,61 +257,61 @@ void PCAdjustWorkflow::run() {
     // Read the summary data
     read_pc_adjust_file();
 
-    int i = 0, j = 0, npheno = _meta_snp_b.cols();
+    int i = 0, j = 0, npheno = meta_snp_b_.cols();
 
     // Calculate allele frequency
-    if (_mu.empty()) calcu_mu();
+    if (mu_.empty()) calcu_mu();
 
     // Check allele frequency
     std::vector<std::string> afsnps;
     LOGGER.i(0, "Checking differences in allele frequencies between the GWAS summary data and the reference sample...");
-    afsnps = SummaryFile::removeFreqDiffSnps<eigenMatrix::Scalar>(_meta_snp_name, _meta_remain_snp, _snp_name_map, _mu, _meta_snp_freq, _snp_val_flag, npheno, _options.frequencyThreshold, _out);
+    afsnps = SummaryFile::removeFreqDiffSnps<eigenMatrix::Scalar>(meta_snp_name_, meta_remain_snp_, snp_name_map_, mu_, meta_snp_freq_, snp_val_flag_, npheno, options_.frequencyThreshold, out_);
     // Update SNPs set
     if (afsnps.size() > 0) {
-        update_id_map_rm(afsnps, _snp_name_map, _include);
-        SummaryFile::updateMtcojoSnpRm(afsnps, _meta_snp_name_map, _meta_remain_snp);
+        update_id_map_rm(afsnps, snp_name_map_, include_);
+        SummaryFile::updateMtcojoSnpRm(afsnps, meta_snp_name_map_, meta_remain_snp_);
     }
     // Check missing allele frequency
     LOGGER.i(0, "Update allele frequencies for the GWAS summary data ...");
-    afsnps = update_snp_freq(_meta_snp_name, _meta_remain_snp, _snp_name_map, _mu, _meta_snp_freq, _snp_val_flag, npheno, _out);
+    afsnps = update_snp_freq(meta_snp_name_, meta_remain_snp_, snp_name_map_, mu_, meta_snp_freq_, snp_val_flag_, npheno, out_);
     // Update SNPs set
     if (afsnps.size() > 0) {
-        update_id_map_rm(afsnps, _snp_name_map, _include);
-        SummaryFile::updateMtcojoSnpRm(afsnps, _meta_snp_name_map, _meta_remain_snp);
+        update_id_map_rm(afsnps, snp_name_map_, include_);
+        SummaryFile::updateMtcojoSnpRm(afsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
     // Re-estimate sample sizes
     eigenVector n_o(npheno);
     for (i = 0; i < npheno; i++) {
-        eigenVector snp_n = _meta_snp_n_o.col(i);
-        n_o(i) = PCAdjust::estimateSampleSize(_meta_remain_snp, _meta_snp_freq.col(i), _meta_snp_b.col(i), _meta_snp_se.col(i), snp_n, _meta_vp_trait(i));
-        _meta_snp_n_o.col(i) = snp_n;
+        eigenVector snp_n = meta_snp_n_o_.col(i);
+        n_o(i) = PCAdjust::estimateSampleSize(meta_remain_snp_, meta_snp_freq_.col(i), meta_snp_b_.col(i), meta_snp_se_.col(i), snp_n, meta_vp_trait_(i));
+        meta_snp_n_o_.col(i) = snp_n;
     }
 
     // bxy (PC -> phenotype)
     eigenVector bxy_hat(npheno - 1);
     for (i = 1; i < npheno; i++) {
-        eigenVector bzx_tmp = _meta_snp_b.col(i);
-        bxy_hat(i - 1) = PCAdjust::estimatePcEffect(_meta_remain_snp, _meta_snp_b.col(0), _meta_snp_freq.col(0), bzx_tmp, _meta_snp_freq.col(i), _meta_snp_n_o.col(i), n_o(i), _ttl_mk_num, _eigen_value[i - 1]);
-        _meta_snp_b.col(i) = bzx_tmp;
+        eigenVector bzx_tmp = meta_snp_b_.col(i);
+        bxy_hat(i - 1) = PCAdjust::estimatePcEffect(meta_remain_snp_, meta_snp_b_.col(0), meta_snp_freq_.col(0), bzx_tmp, meta_snp_freq_.col(i), meta_snp_n_o_.col(i), n_o(i), ttl_mk_num_, eigen_value_[i - 1]);
+        meta_snp_b_.col(i) = bzx_tmp;
         LOGGER << "PC" << i << ", bxy = " << bxy_hat(i - 1) << std::endl;
     }
 
     // Restrict effects to SNPs in the reference sample
     eigenVector bzy, bzy_se, bzy_pval, bzy_n;
-    PCAdjust::restrictEffects(_meta_snp_name_map, _snp_name, _include, _meta_snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_n_o,
+    PCAdjust::restrictEffects(meta_snp_name_map_, snp_name_, include_, meta_snp_freq_, meta_snp_b_, meta_snp_se_, meta_snp_n_o_,
                               bzy, bzy_se, bzy_n, npheno - 1);
 
     // Estimate delta
-    int m = _include.size();
+    int m = include_.size();
     eigenVector bzy_adj(m);
     eigenVector bzx_hat(m);
     bzy_adj.setZero(m);
-    int wind_size = _options.windowSize;
+    int wind_size = options_.windowSize;
     wind_size = wind_size * 1000;
 
     adjust_snp_effect_for_pc(bzy_adj, bzx_hat, bzy, bxy_hat, wind_size);
 
-    output_snp_effect_for_pc(_out, _meta_snp_name, _meta_remain_snp, _snp_name_map, _snp_name, _meta_snp_a1, _meta_snp_a2,
-                             _meta_snp_freq.col(0), bzy, bzy_se, _meta_snp_pval.col(0), bzy_n, bzy_adj, bzx_hat);
+    output_snp_effect_for_pc(out_, meta_snp_name_, meta_remain_snp_, snp_name_map_, snp_name_, meta_snp_a1_, meta_snp_a2_,
+                             meta_snp_freq_.col(0), bzy, bzy_se, meta_snp_pval_.col(0), bzy_n, bzy_adj, bzx_hat);
 }

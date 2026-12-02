@@ -27,5 +27,5 @@ class GWASSimulationWorkflow : public GenotypeData {
     void run();
 
   private:
-    Options _options;
+    Options options_;
 };

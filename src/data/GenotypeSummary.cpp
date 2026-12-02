@@ -29,13 +29,13 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
     if (split_legacy_string(str_buf, vs_buf) < 7) LOGGER.e(0, "format error in the input file [" + metafile + "].");
     statistics.Vp = 0.0;
     statistics.GC = -1;
-    const AssociationSummary::ParseResult parsed = AssociationSummary::parse(Meta, _snp_name_map, GC);
+    const AssociationSummary::ParseResult parsed = AssociationSummary::parse(Meta, snp_name_map_, GC);
     Meta.close();
     const int count = parsed.count;
     const std::vector<double>& Vp_v_buf = parsed.Vp;
     const std::vector<double>& GC_v_buf = parsed.GC;
     AssociationSummary::AlleleFilterResult allele_filter =
-        AssociationSummary::filterAlleles(parsed.rows, _snp_name_map, _snp_name, _allele1, _allele2);
+        AssociationSummary::filterAlleles(parsed.rows, snp_name_map_, snp_name_, allele1_, allele2_);
     rows = std::move(allele_filter.rows);
     snplist = std::move(allele_filter.acceptedNames);
     allele_mismatches = std::move(allele_filter.mismatches);
@@ -54,35 +54,35 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
     }
 
     LOGGER << "Matching the GWAS meta-analysis results to the genotype data ..." << std::endl;
-    update_id_map_kp(snplist, _snp_name_map, _include);
-    if (_mu.empty()) calcu_mu();
+    update_id_map_kp(snplist, snp_name_map_, include_);
+    if (mu_.empty()) calcu_mu();
 
     const AssociationSummary::FrequencyMatchResult frequency_match =
-        AssociationSummary::matchFrequencies(rows, _include, _snp_name, _allele1, _allele2,
-                                             _ref_A, _other_A, _mu, freq_diff_thresh);
+        AssociationSummary::matchFrequencies(rows, include_, snp_name_, allele1_, allele2_,
+                                             ref_A_, other_A_, mu_, freq_diff_thresh);
     const std::vector<int>& indx = frequency_match.acceptedRows;
     const std::vector<AssociationSummary::FrequencyMismatch>& frequency_mismatches = frequency_match.mismatches;
-    update_id_map_kp(frequency_match.acceptedNames, _snp_name_map, _include);
+    update_id_map_kp(frequency_match.acceptedNames, snp_name_map_, include_);
 
     if (!allele_mismatches.empty()) {
-        std::string badsnpfile = _out + ".badsnps";
+        std::string badsnpfile = out_ + ".badsnps";
         std::ofstream obadsnp(badsnpfile.c_str());
         AssociationSummary::writeAlleleMismatches(obadsnp, allele_mismatches);
         obadsnp.close();
         LOGGER << "Warning: can't match the reference alleles of " << allele_mismatches.size() << " SNPs to those in the genotype data. These SNPs have been saved in [" + badsnpfile + "]." << std::endl;
     }
     if (!frequency_mismatches.empty()) {
-        std::string badsnpfile = _out + ".freq.badsnps";
+        std::string badsnpfile = out_ + ".freq.badsnps";
         std::ofstream obadsnp(badsnpfile.c_str());
         AssociationSummary::writeFrequencyMismatches(obadsnp, frequency_mismatches);
         obadsnp.close();
         LOGGER << frequency_mismatches.size() << " SNP(s) have large difference of allele frequency between the GWAS summary data and the reference sample. These SNPs have been saved in [" << badsnpfile << "]." << std::endl;
     }
 
-    if (_include.empty()) LOGGER.e(0, "none of the SNPs in the GWAS summary data can be found in the genotype data.");
-    else LOGGER << _include.size() << " SNPs are matched to the genotype data." << std::endl;
+    if (include_.empty()) LOGGER.e(0, "none of the SNPs in the GWAS summary data can be found in the genotype data.");
+    else LOGGER << include_.size() << " SNPs are matched to the genotype data." << std::endl;
 
-    if (_mu.empty()) calcu_mu();
+    if (mu_.empty()) calcu_mu();
 
     AssociationSummary::Statistics<eigenVector::Scalar> summary_statistics =
         AssociationSummary::statistics<eigenVector::Scalar>(
@@ -100,12 +100,12 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
 void GenotypeData::init_summary_statistics(std::string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics) {
     read_summary_statistics(metafile, GC, GC_val, frequency_threshold, statistics);
 
-    int i = 0, j = 0, n = _keep.size(), m = _include.size();
+    int i = 0, j = 0, n = keep_.size(), m = include_.size();
     LOGGER << "Calculating the variance of SNP genotypes ..." << std::endl;
     statistics.MSXB.resize(m);
     statistics.Nd.resize(m);
 
-    if (_mu.empty()) calcu_mu();
+    if (mu_.empty()) calcu_mu();
     #pragma omp parallel for
     for (i = 0; i < m; i++) {
         eigenVector x;

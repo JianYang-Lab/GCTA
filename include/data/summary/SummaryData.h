@@ -8,29 +8,29 @@
 
 class SummaryData {
   public:
-    int _expo_num = 0;
-    int _outcome_num = 0;
-    int _n_gsmr_rst_item = 5;
-    int _gsmr_beta_version = 0;
-    Eigen::MatrixXd _r_pheno_sample;
-    std::vector<std::string> _gwas_trait_name;
-    std::vector<std::vector<bool>> _snp_val_flag;
+    int expo_num_ = 0;
+    int outcome_num_ = 0;
+    int n_gsmr_rst_item_ = 5;
+    int gsmr_beta_version_ = 0;
+    Eigen::MatrixXd r_pheno_sample_;
+    std::vector<std::string> gwas_trait_name_;
+    std::vector<std::vector<bool>> snp_val_flag_;
 
-    std::string _target_pheno_name;
-    std::vector<std::string> _meta_snp_name;
-    std::vector<int> _meta_remain_snp;
-    std::map<std::string, int> _meta_snp_name_map;
-    std::vector<std::string> _covar_pheno_name;
-    std::vector<std::string> _meta_snp_a1;
-    std::vector<std::string> _meta_snp_a2;
-    Eigen::MatrixXd _meta_snp_freq;
-    Eigen::MatrixXd _meta_snp_b;
-    Eigen::MatrixXd _meta_snp_se;
-    Eigen::MatrixXd _meta_snp_pval;
-    Eigen::MatrixXd _meta_snp_n_o;
-    Eigen::VectorXd _meta_vp_trait;
-    std::vector<double> _meta_popu_prev;
-    std::vector<double> _meta_smpl_prev;
+    std::string target_pheno_name_;
+    std::vector<std::string> meta_snp_name_;
+    std::vector<int> meta_remain_snp_;
+    std::map<std::string, int> meta_snp_name_map_;
+    std::vector<std::string> covar_pheno_name_;
+    std::vector<std::string> meta_snp_a1_;
+    std::vector<std::string> meta_snp_a2_;
+    Eigen::MatrixXd meta_snp_freq_;
+    Eigen::MatrixXd meta_snp_b_;
+    Eigen::MatrixXd meta_snp_se_;
+    Eigen::MatrixXd meta_snp_pval_;
+    Eigen::MatrixXd meta_snp_n_o_;
+    Eigen::VectorXd meta_vp_trait_;
+    std::vector<double> meta_popu_prev_;
+    std::vector<double> meta_smpl_prev_;
 
     void init_meta_snp_map(std::vector<std::string> snplist, std::map<std::string, int>& snp_name_map, std::vector<std::string>& snp_name, std::vector<int>& remain_snp);
     static void init_gwas_variable(std::vector<std::vector<std::string>>& snp_a1, std::vector<std::vector<std::string>>& snp_a2, Eigen::MatrixXd& snp_freq, Eigen::MatrixXd& snp_b, Eigen::MatrixXd& snp_se, Eigen::MatrixXd& snp_pval, Eigen::MatrixXd& n, int trait_count, int snp_count);

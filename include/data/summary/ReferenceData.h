@@ -15,16 +15,16 @@ class ReferenceData {
   public:
     virtual ~ReferenceData() = default;
 
-    std::map<std::string, int> _snp_name_map;
-    std::vector<std::string> _snp_name;
-    std::vector<int> _chr;
-    std::vector<int> _bp;
-    std::vector<std::string> _allele1;
-    std::vector<std::string> _allele2;
-    std::vector<std::string> _ref_A;
-    std::vector<int> _include;
-    std::vector<int> _keep;
-    std::vector<double> _mu;
+    std::map<std::string, int> snp_name_map_;
+    std::vector<std::string> snp_name_;
+    std::vector<int> chr_;
+    std::vector<int> bp_;
+    std::vector<std::string> allele1_;
+    std::vector<std::string> allele2_;
+    std::vector<std::string> ref_A_;
+    std::vector<int> include_;
+    std::vector<int> keep_;
+    std::vector<double> mu_;
 
     void calcu_mu();
     bool make_XMat_subset(Eigen::MatrixXf& matrix, std::vector<int>& snp_indices, bool divide_by_std);

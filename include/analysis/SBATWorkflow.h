@@ -48,5 +48,5 @@ class SBATWorkflow : public GenotypeData {
     void calculateLambda(std::vector<int>& snp_indx, Eigen::VectorXd& eigenval, int& snp_count,
                          double ld_cutoff, std::vector<int>& sub_indx);
 
-    Options _options;
+    Options options_;
 };

@@ -57,8 +57,8 @@ class OptionRegistry {
   private:
     void rebuildIndex();
 
-    std::vector<OptionSpec> _specs;
-    std::map<std::string_view, const OptionSpec*, std::less<>> _byFlag;
+    std::vector<OptionSpec> specs_;
+    std::map<std::string_view, const OptionSpec*, std::less<>> byFlag_;
 };
 
 } // namespace cli

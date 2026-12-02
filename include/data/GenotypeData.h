@@ -122,59 +122,59 @@ class GenotypeData {
 
     template <typename ElemType>
     void makex(int j, std::vector<ElemType>& x, bool minus_2p = false) {
-        x.resize(_keep.size());
-        for (int i = 0; i < static_cast<int>(_keep.size()); i++) {
-            if (!_snp_1[_include[j]][_keep[i]] || _snp_2[_include[j]][_keep[i]]) {
-                if (_allele1[_include[j]] == _ref_A[_include[j]]) x[i] = (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-                else x[i] = 2.0 - (_snp_1[_include[j]][_keep[i]] + _snp_2[_include[j]][_keep[i]]);
-            } else x[i] = _mu[_include[j]];
-            if (minus_2p) x[i] -= _mu[_include[j]];
+        x.resize(keep_.size());
+        for (int i = 0; i < static_cast<int>(keep_.size()); i++) {
+            if (!snp_1_[include_[j]][keep_[i]] || snp_2_[include_[j]][keep_[i]]) {
+                if (allele1_[include_[j]] == ref_A_[include_[j]]) x[i] = (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
+                else x[i] = 2.0 - (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
+            } else x[i] = mu_[include_[j]];
+            if (minus_2p) x[i] -= mu_[include_[j]];
         }
     }
 
-    int _autosome_num;
-    std::vector<int> _chr;
-    std::vector<std::string> _snp_name;
-    std::map<std::string, int> _snp_name_map;
-    std::map<std::string, std::string> _snp_name_per_chr;
-    std::vector<double> _genet_dst;
-    std::vector<int> _bp;
-    std::vector<std::string> _allele1;
-    std::vector<std::string> _allele2;
-    std::vector<std::string> _ref_A;
-    std::vector<std::string> _other_A;
-    int _snp_num;
-    std::vector<int> _include;
-    std::vector<std::string> _ld_target_snp;
+    int autosome_num_;
+    std::vector<int> chr_;
+    std::vector<std::string> snp_name_;
+    std::map<std::string, int> snp_name_map_;
+    std::map<std::string, std::string> snp_name_per_chr_;
+    std::vector<double> genet_dst_;
+    std::vector<int> bp_;
+    std::vector<std::string> allele1_;
+    std::vector<std::string> allele2_;
+    std::vector<std::string> ref_A_;
+    std::vector<std::string> other_A_;
+    int snp_num_;
+    std::vector<int> include_;
+    std::vector<std::string> ld_target_snp_;
 
-    std::vector<std::string> _fid;
-    std::vector<std::string> _pid;
-    std::map<std::string, int> _id_map;
-    std::vector<std::string> _fa_id;
-    std::vector<std::string> _mo_id;
-    std::vector<int> _sex;
-    std::vector<double> _pheno;
-    int _indi_num;
-    std::vector<int> _keep;
-    eigenMatrix _varcmp_Py;
+    std::vector<std::string> fid_;
+    std::vector<std::string> pid_;
+    std::map<std::string, int> id_map_;
+    std::vector<std::string> fa_id_;
+    std::vector<std::string> mo_id_;
+    std::vector<int> sex_;
+    std::vector<double> pheno_;
+    int indi_num_;
+    std::vector<int> keep_;
+    eigenMatrix varcmp_Py_;
 
-    std::vector<std::vector<bool>> _snp_1;
-    std::vector<std::vector<bool>> _snp_2;
+    std::vector<std::vector<bool>> snp_1_;
+    std::vector<std::vector<bool>> snp_2_;
 
-    bool _dosage_flag;
-    std::vector<std::vector<float>> _geno_dose;
-    std::vector<double> _impRsq;
+    bool dosage_flag_;
+    std::vector<std::vector<float>> geno_dose_;
+    std::vector<double> impRsq_;
 
-    Eigen::MatrixXf _geno;
-    double _rm_ld_cutoff;
-    std::vector<double> _mu;
-    std::string _out;
+    Eigen::MatrixXf geno_;
+    double rm_ld_cutoff_;
+    std::vector<double> mu_;
+    std::string out_;
 
-    Eigen::MatrixXf _grm_N;
-    eigenMatrix _grm;
-    bool _grm_bin_flag;
-    bool _within_family;
+    Eigen::MatrixXf grm_N_;
+    eigenMatrix grm_;
+    bool grm_bin_flag_;
+    bool within_family_;
 
-    float* _grm_mkl;
-    float* _geno_mkl;
+    float* grm_mkl_;
+    float* geno_mkl_;
 };

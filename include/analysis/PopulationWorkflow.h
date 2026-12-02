@@ -32,5 +32,5 @@ class PopulationWorkflow : public GenotypeData {
     void runIbc();
     void runFst();
 
-    Options _options;
+    Options options_;
 };

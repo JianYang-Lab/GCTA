@@ -45,10 +45,10 @@ void update_id_map_rm(const std::vector<std::string>& id_list, std::map<std::str
 
 class MRAnalysis : public SummaryData, public V2ReferenceData {
   public:
-    explicit MRAnalysis(std::string out) : _out(std::move(out)) {
+    explicit MRAnalysis(std::string out) : out_(std::move(out)) {
     }
 
-    std::string _out;
+    std::string out_;
 
     void read_gsmrfile(std::string expo_file_list, std::string outcome_file_list, double gwas_thresh, int nsnp_gsmr, int gsmr_so_alg);
     void gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_ld_dirt, double freq_thresh, double gwas_thresh, double clump_wind_size, double clump_r2_thresh, double std_heidi_thresh, double global_heidi_thresh, double ld_fdr_thresh, int nsnp_gsmr, bool o_snp_instru_flag, int gsmr_so_alg, int gsmr_beta_version);

@@ -57,5 +57,5 @@ class LDWorkflow : public GenotypeData {
                             eigenVector& meanRsq, eigenVector& snpNum, eigenVector& maxRsq,
                             bool second, double rsqCutoff, bool dominance);
 
-    Options _options;
+    Options options_;
 };

@@ -266,22 +266,22 @@ int MRAnalysis::read_mtcojofile(std::string mtcojolist_file, double gwas_thresh,
     // Read the summary data
     LOGGER.i(0, "\nReading GWAS summary data from [" + mtcojolist_file + "] ...");
     // Read the file list for mtCOJO analysis
-    _covar_pheno_name.clear();
-    _meta_smpl_prev.clear();
-    _meta_popu_prev.clear();
-    read_metafile_list(mtcojolist_file, _target_pheno_name, target_pheno_file, _covar_pheno_name, covar_pheno_file, _meta_popu_prev, _meta_smpl_prev);
+    covar_pheno_name_.clear();
+    meta_smpl_prev_.clear();
+    meta_popu_prev_.clear();
+    read_metafile_list(mtcojolist_file, target_pheno_name_, target_pheno_file, covar_pheno_name_, covar_pheno_file, meta_popu_prev_, meta_smpl_prev_);
 
     // Read the SNPs
     // Covariates
     std::map<std::string, int> gws_snp_name_map;
-    ncovar = _covar_pheno_name.size();
+    ncovar = covar_pheno_name_.size();
     for (i = 0; i < ncovar; i++) {
         if (covar_pheno_file[i].substr(covar_pheno_file[i].length() - 3, 3) != ".gz")
             snplist = read_snp_metafile_txt(covar_pheno_file[i], gws_snp_name_map, -9);
         else
             snplist = read_snp_metafile_gz(covar_pheno_file[i], gws_snp_name_map, -9);
-        if (i == 0) init_meta_snp_map(snplist, _meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
-        else update_meta_snp_map(snplist, _meta_snp_name_map, _meta_snp_name, _meta_remain_snp, true);
+        if (i == 0) init_meta_snp_map(snplist, meta_snp_name_map_, meta_snp_name_, meta_remain_snp_);
+        else update_meta_snp_map(snplist, meta_snp_name_map_, meta_snp_name_, meta_remain_snp_, true);
     }
 
     // Target trait
@@ -289,71 +289,71 @@ int MRAnalysis::read_mtcojofile(std::string mtcojolist_file, double gwas_thresh,
         snplist = read_snp_metafile_txt(target_pheno_file, gws_snp_name_map, -9);
     else
         snplist = read_snp_metafile_gz(target_pheno_file, gws_snp_name_map, -9);
-    MR::update_id_map_kp(snplist, _meta_snp_name_map, _meta_remain_snp);
+    MR::update_id_map_kp(snplist, meta_snp_name_map_, meta_remain_snp_);
 
     // Initialization of variables
-    int nsnp = _meta_snp_name_map.size();
+    int nsnp = meta_snp_name_map_.size();
     eigenMatrix snp_freq;
     std::vector<std::vector<std::string>> snp_a1, snp_a2;
 
-    init_gwas_variable(snp_a1, snp_a2, snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o, ncovar + 1, nsnp);
+    init_gwas_variable(snp_a1, snp_a2, snp_freq, meta_snp_b_, meta_snp_se_, meta_snp_pval_, meta_snp_n_o_, ncovar + 1, nsnp);
 
     // reset SNP variables
-    update_meta_snp(_meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
+    update_meta_snp(meta_snp_name_map_, meta_snp_name_, meta_remain_snp_);
     LOGGER.i(0, std::to_string(nsnp) + " SNPs in common between the target trait and the covariate trait(s).");
     // Read the meta analysis
     eigenVector snp_freq_buf(nsnp), snp_b_buf(nsnp), snp_se_buf(nsnp), snp_pval_buf(nsnp), snp_n_buf(nsnp);
 
-    _meta_vp_trait.resize(ncovar + 1);
-    _snp_val_flag.clear();
-    _snp_val_flag.resize(ncovar + 1);
+    meta_vp_trait_.resize(ncovar + 1);
+    snp_val_flag_.clear();
+    snp_val_flag_.resize(ncovar + 1);
     for (i = 0; i < ncovar + 1; i++) {
-        _snp_val_flag[i].resize(nsnp);
-        for (j = 0; j < nsnp; j++) _snp_val_flag[i][j] = false;
+        snp_val_flag_[i].resize(nsnp);
+        for (j = 0; j < nsnp; j++) snp_val_flag_[i][j] = false;
     }
 
     // Target trait
     if (target_pheno_file.substr(target_pheno_file.length() - 3, 3) != ".gz")
-        _meta_vp_trait(0) = read_single_metafile_txt(target_pheno_file, _meta_snp_name_map, snp_a1[0], snp_a2[0], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, _snp_val_flag[0]);
-    else _meta_vp_trait(0) = read_single_metafile_gz(target_pheno_file, _meta_snp_name_map, snp_a1[0], snp_a2[0], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, _snp_val_flag[0]);
-    if (_meta_vp_trait(0) < 0) LOGGER.e(0, "negative phenotypic variance of the target trait, " + _covar_pheno_name[0] + ".");
+        meta_vp_trait_(0) = read_single_metafile_txt(target_pheno_file, meta_snp_name_map_, snp_a1[0], snp_a2[0], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, snp_val_flag_[0]);
+    else meta_vp_trait_(0) = read_single_metafile_gz(target_pheno_file, meta_snp_name_map_, snp_a1[0], snp_a2[0], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, snp_val_flag_[0]);
+    if (meta_vp_trait_(0) < 0) LOGGER.e(0, "negative phenotypic variance of the target trait, " + covar_pheno_name_[0] + ".");
 
     snp_freq.col(0) = snp_freq_buf;
-    _meta_snp_b.col(0) = snp_b_buf;
-    _meta_snp_se.col(0) = snp_se_buf;
-    _meta_snp_pval.col(0) = snp_pval_buf;
-    _meta_snp_n_o.col(0) = snp_n_buf;
+    meta_snp_b_.col(0) = snp_b_buf;
+    meta_snp_se_.col(0) = snp_se_buf;
+    meta_snp_pval_.col(0) = snp_pval_buf;
+    meta_snp_n_o_.col(0) = snp_n_buf;
 
     // Covariates
     for (i = 0; i < ncovar; i++) {
         if (covar_pheno_file[i].substr(covar_pheno_file[i].length() - 3, 3) != ".gz")
-            _meta_vp_trait(i + 1) = read_single_metafile_txt(covar_pheno_file[i], _meta_snp_name_map, snp_a1[i + 1], snp_a2[i + 1], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, _snp_val_flag[i + 1]);
-        else _meta_vp_trait(i + 1) = read_single_metafile_gz(covar_pheno_file[i], _meta_snp_name_map, snp_a1[i + 1], snp_a2[i + 1], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, _snp_val_flag[i + 1]);
-        if (_meta_vp_trait(i + 1) < 0) LOGGER.e(0, "negative phenotypic variance of the covariate #" + std::to_string(i + 1) + ", " + _covar_pheno_name[i + 1] + ".");
+            meta_vp_trait_(i + 1) = read_single_metafile_txt(covar_pheno_file[i], meta_snp_name_map_, snp_a1[i + 1], snp_a2[i + 1], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, snp_val_flag_[i + 1]);
+        else meta_vp_trait_(i + 1) = read_single_metafile_gz(covar_pheno_file[i], meta_snp_name_map_, snp_a1[i + 1], snp_a2[i + 1], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, snp_val_flag_[i + 1]);
+        if (meta_vp_trait_(i + 1) < 0) LOGGER.e(0, "negative phenotypic variance of the covariate #" + std::to_string(i + 1) + ", " + covar_pheno_name_[i + 1] + ".");
         snp_freq.col(i + 1) = snp_freq_buf;
-        _meta_snp_b.col(i + 1) = snp_b_buf;
-        _meta_snp_se.col(i + 1) = snp_se_buf;
-        _meta_snp_pval.col(i + 1) = snp_pval_buf;
-        _meta_snp_n_o.col(i + 1) = snp_n_buf;
+        meta_snp_b_.col(i + 1) = snp_b_buf;
+        meta_snp_se_.col(i + 1) = snp_se_buf;
+        meta_snp_pval_.col(i + 1) = snp_pval_buf;
+        meta_snp_n_o_.col(i + 1) = snp_n_buf;
     }
 
     // QC of SNPs
     LOGGER.i(0, "Filtering out SNPs with multiple alleles or missing value ...");
 
     std::vector<std::string> badsnps;
-    badsnps = remove_bad_snps(_meta_snp_name, _meta_remain_snp, _snp_val_flag, snp_a1, snp_a2, snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o,
-                              _snp_name_map, _allele1, _allele2, 1, ncovar, _out);
+    badsnps = remove_bad_snps(meta_snp_name_, meta_remain_snp_, snp_val_flag_, snp_a1, snp_a2, snp_freq, meta_snp_b_, meta_snp_se_, meta_snp_pval_, meta_snp_n_o_,
+                              snp_name_map_, allele1_, allele2_, 1, ncovar, out_);
 
     if (badsnps.size() > 0) {
-        MR::update_id_map_rm(badsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(badsnps, _meta_snp_name_map, _meta_remain_snp);
+        MR::update_id_map_rm(badsnps, snp_name_map_, include_);
+        update_mtcojo_snp_rm(badsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
     // For output
-    _meta_snp_a1 = snp_a1[0];
-    _meta_snp_a2 = snp_a2[0];
-    _meta_snp_freq = snp_freq;
-    nsnp = _meta_remain_snp.size();
+    meta_snp_a1_ = snp_a1[0];
+    meta_snp_a2_ = snp_a2[0];
+    meta_snp_freq_ = snp_freq;
+    nsnp = meta_remain_snp_.size();
     if (nsnp < 1) LOGGER.e(0, "no SNP is retained after filtering.");
     else LOGGER.i(0, std::to_string(nsnp) + " SNPs are retained after filtering.");
 
@@ -361,14 +361,14 @@ int MRAnalysis::read_mtcojofile(std::string mtcojolist_file, double gwas_thresh,
     double pval_thresh = gwas_thresh;
     std::vector<std::string> keptsnps;
 
-    keptsnps = filter_meta_snp_pval(_meta_snp_name, _meta_remain_snp, _meta_snp_pval, 1, 1 + ncovar, _snp_val_flag, pval_thresh);
-    MR::update_id_map_kp(keptsnps, _snp_name_map, _include);
+    keptsnps = filter_meta_snp_pval(meta_snp_name_, meta_remain_snp_, meta_snp_pval_, 1, 1 + ncovar, snp_val_flag_, pval_thresh);
+    MR::update_id_map_kp(keptsnps, snp_name_map_, include_);
     std::stringstream ss;
     ss << std::scientific << std::setprecision(1) << gwas_thresh;
-    LOGGER.i(0, "There are " + std::to_string(_include.size()) + " genome-wide significant SNPs with p < " + ss.str() + ".\n");
+    LOGGER.i(0, "There are " + std::to_string(include_.size()) + " genome-wide significant SNPs with p < " + ss.str() + ".\n");
     if (keptsnps.size() < nsnp_gsmr) LOGGER.w(0, "We will use LD score regression to estimate bxy, because there are not enough significant SNPs for GSMR analysis. At least " + std::to_string(nsnp_gsmr) + " SNPs are required.\n");
 
-    return (_include.size());
+    return (include_.size());
 }
 
 eigenVector read_external_bxy(std::string filestr, std::vector<std::string> covar_pheno_name) {
@@ -402,7 +402,7 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
     wind_size = wind_size * 1e3;
     // Only select SNPs that are matched with plink binary file
     std::vector<std::pair<double, int>> snp_pvalbuf;
-    int i = 0, indx = 0, nsnp_plink = _include.size(), nsnp_meta = _meta_remain_snp.size();
+    int i = 0, indx = 0, nsnp_plink = include_.size(), nsnp_meta = meta_remain_snp_.size();
     double pvalbuf = 0.0;
     std::string snpbuf = "", snpbuf_left = "", snpbuf_right = "";
     std::map<std::string, int>::iterator iter;
@@ -410,9 +410,9 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
     // Sort the p-value
     for (i = 0; i < nsnp_meta; i++) {
         if (!snp_flag[i]) continue;
-        iter = _snp_name_map.find(_meta_snp_name[_meta_remain_snp[i]]);
-        if (iter == _snp_name_map.end()) continue;
-        snp_pvalbuf.push_back(std::make_pair(snp_chival(_meta_remain_snp[i]), _meta_remain_snp[i]));
+        iter = snp_name_map_.find(meta_snp_name_[meta_remain_snp_[i]]);
+        if (iter == snp_name_map_.end()) continue;
+        snp_pvalbuf.push_back(std::make_pair(snp_chival(meta_remain_snp_[i]), meta_remain_snp_[i]));
     }
 
     std::stable_sort(snp_pvalbuf.begin(), snp_pvalbuf.end());
@@ -426,11 +426,11 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
         pvalbuf = snp_pvalbuf[i].first;
         if (pvalbuf <= pval_thresh) continue;
         indx = snp_pvalbuf[i].second;
-        clumped_snp.insert(std::pair<std::string, bool>(_meta_snp_name[indx], false));
+        clumped_snp.insert(std::pair<std::string, bool>(meta_snp_name_[indx], false));
     }
 
     std::map<std::string, bool>::iterator iter_clump;
-    int geno_indx = 0, geno_indx_j = 0, geno_indx_buf = 0, geno_indx_center = 0, nindi = _keep.size();
+    int geno_indx = 0, geno_indx_j = 0, geno_indx_buf = 0, geno_indx_center = 0, nindi = keep_.size();
     int left_indx = 0, right_indx = 0;
     double r2_left = 0.0, r2_right = 0.0;
     std::vector<std::string> indices_snp;
@@ -438,11 +438,11 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
     nsnp_clumped = clumped_snp.size();
     for (i = 0; i < nsnp_clumped; i++) {
         indx = snp_pvalbuf[i].second;
-        snpbuf = _meta_snp_name[indx];
+        snpbuf = meta_snp_name_[indx];
         if (clumped_snp[snpbuf]) continue;
-        iter = _snp_name_map.find(snpbuf);
+        iter = snp_name_map_.find(snpbuf);
         geno_indx = iter->second;
-        geno_indx_center = std::find(_include.begin(), _include.end(), geno_indx) - _include.begin();
+        geno_indx_center = std::find(include_.begin(), include_.end(), geno_indx) - include_.begin();
         makex_eigenVector(geno_indx_center, x, false, true);
         geno_indx_j = geno_indx_center;
         // Left side
@@ -450,8 +450,8 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
             r2_left = -1;
             geno_indx_j--;
             if (geno_indx_j < 0) break;
-            snpbuf_left = _snp_name[_include[geno_indx_j]];
-            if (_chr[geno_indx] == _chr[_include[geno_indx_j]] && abs(_bp[geno_indx] - _bp[_include[geno_indx_j]]) < wind_size) {
+            snpbuf_left = snp_name_[include_[geno_indx_j]];
+            if (chr_[geno_indx] == chr_[include_[geno_indx_j]] && abs(bp_[geno_indx] - bp_[include_[geno_indx_j]]) < wind_size) {
                 iter_clump = clumped_snp.find(snpbuf_left);
                 if (iter_clump == clumped_snp.end()) continue;
                 // r2
@@ -470,8 +470,8 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
             r2_right = -1;
             geno_indx_j++;
             if (geno_indx_j >= nsnp_plink) break;
-            snpbuf_right = _snp_name[_include[geno_indx_j]];
-            if (_chr[geno_indx] == _chr[_include[geno_indx_j]] && abs(_bp[geno_indx] - _bp[_include[geno_indx_j]]) < wind_size) {
+            snpbuf_right = snp_name_[include_[geno_indx_j]];
+            if (chr_[geno_indx] == chr_[include_[geno_indx_j]] && abs(bp_[geno_indx] - bp_[include_[geno_indx_j]]) < wind_size) {
                 iter_clump = clumped_snp.find(snpbuf_right);
                 if (iter_clump == clumped_snp.end()) continue;
                 // r2
@@ -884,10 +884,10 @@ double global_heidi_outlier_topsnp_iter(eigenVector bxy, eigenMatrix& cov_bxy, e
 
 std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, eigenVector bzx, eigenVector bzx_se, eigenVector bzx_pval, eigenVector bzy, eigenVector bzy_se, eigenVector bzy_pval, double rho_pheno, std::vector<bool> snp_flag, double gwas_thresh, int wind_size, double r2_thresh, double std_heidi_thresh, double global_heidi_thresh, double ld_fdr_thresh, int nsnp_gsmr, std::string& pleio_snps, std::string& err_msg) {
 
-    int i = 0, j = 0, nsnp = _include.size(), nindi = _keep.size();
+    int i = 0, j = 0, nsnp = include_.size(), nindi = keep_.size();
     std::vector<std::string> indices_snp;
-    std::vector<double> rst(_n_gsmr_rst_item);
-    for (i = 0; i < _n_gsmr_rst_item; i++) rst[i] = nan("");
+    std::vector<double> rst(n_gsmr_rst_item_);
+    for (i = 0; i < n_gsmr_rst_item_; i++) rst[i] = nan("");
 
     if (nsnp < nsnp_gsmr) {
         err_msg = "Not enough SNPs to perform the GSMR analysis. At least " + std::to_string(nsnp_gsmr) + " SNPs are required.";
@@ -914,9 +914,9 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
     std::map<std::string, int>::iterator iter;
     int i_buf = 0;
     for (i = 0; i < n_indices_snp; i++) {
-        iter = _snp_name_map.find(indices_snp[i]);
+        iter = snp_name_map_.find(indices_snp[i]);
         i_buf = iter->second;
-        snp_sn[i] = std::find(_include.begin(), _include.end(), i_buf) - _include.begin();
+        snp_sn[i] = std::find(include_.begin(), include_.end(), i_buf) - include_.begin();
     }
 
     // construct x coefficient
@@ -964,7 +964,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
     eigenVector bxy(indices_snp.size());
     bxy.setZero();
     for (i = 0; i < n_indices_snp; i++) {
-        iter = _meta_snp_name_map.find(indices_snp[kept_ID[i]]);
+        iter = meta_snp_name_map_.find(indices_snp[kept_ID[i]]);
         bxy(kept_ID[i]) = bzy(iter->second) / bzx(iter->second);
     }
 
@@ -980,7 +980,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
 
     // estimate cov(bxy) matrix for HEIDI-outlier
     eigenMatrix cov_bxy_p1(n_indices_snp, n_indices_snp), cov_bxy_p2(n_indices_snp, n_indices_snp);
-    est_cov_bxy(cov_bxy_p1, cov_bxy_p2, bzx, bzx_se, bzy_se, ld_r_mat, _meta_snp_name_map, indices_snp, kept_ID);
+    est_cov_bxy(cov_bxy_p1, cov_bxy_p2, bzx, bzx_se, bzy_se, ld_r_mat, meta_snp_name_map_, indices_snp, kept_ID);
     eigenVector bxy_kept(n_indices_snp);
     eigenMatrix cov_bxy(n_indices_snp, n_indices_snp);
     eigenMatrix cov_bxy_buf(cov_bxy_p2);
@@ -990,13 +990,13 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
     }
     cov_bxy = cov_bxy_p1 + cov_bxy_p2;
 
-    if (_gsmr_beta_version & heidi_flag) {
+    if (gsmr_beta_version_ & heidi_flag) {
         // HEIDI-outlier step 1
         int n_kept_snp = 0;
         while (1) {
             n_kept_snp = kept_ID.size();
             int process = indi_heidi_outlier_topsnp_iter(bxy, cov_bxy, bzx, bzx_se, bzy, bzy_se, bzy_pval,
-                                                         ld_r_mat, _meta_snp_name_map, indices_snp, kept_ID, std_heidi_thresh);
+                                                         ld_r_mat, meta_snp_name_map_, indices_snp, kept_ID, std_heidi_thresh);
             n_indices_snp = kept_ID.size();
             if (n_kept_snp - n_indices_snp == 0) break;
             // check
@@ -1012,7 +1012,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
             // bxy by GSMR
             n_kept_snp = kept_ID.size();
             global_heidi_pval = global_heidi_outlier_topsnp_iter(bxy, cov_bxy, bzx, bzx_se, bzy, bzy_se, bzy_pval,
-                                                                 ld_r_mat, _meta_snp_name_map, indices_snp, kept_ID, global_heidi_thresh);
+                                                                 ld_r_mat, meta_snp_name_map_, indices_snp, kept_ID, global_heidi_thresh);
             n_indices_snp = kept_ID.size();
             if (n_kept_snp - n_indices_snp == 0) break;
             // check
@@ -1022,11 +1022,11 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
             }
         }
         rst[4] = global_heidi_pval;
-    } else if (!_gsmr_beta_version & heidi_flag) {
+    } else if (!gsmr_beta_version_ & heidi_flag) {
         // HEIDI-outlier using top SNP
         // Step 1, find the top SNP
         int topsnp_index = -9;
-        topsnp_index = topsnp_bxy(bxy, bzx, bzx_se, _meta_snp_name_map, indices_snp, kept_ID, n_indices_snp);
+        topsnp_index = topsnp_bxy(bxy, bzx, bzx_se, meta_snp_name_map_, indices_snp, kept_ID, n_indices_snp);
         if (topsnp_index < 0) {
             err_msg = "Not enough SNPs to perform the GSMR analysis. At least " + std::to_string(nsnp_gsmr) + " SNPs are required.";
             return rst;
@@ -1035,7 +1035,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
         // Step 2, estimate HEIDI-outlier p-value
         // d = bxy_i - bxy_gsmr
         eigenVector indi_het_pval(n_indices_snp);
-        heidi_outlier_topsnp(indi_het_pval, bxy, cov_bxy, kept_ID, bzx, bzy, topsnp_index, indices_snp, _meta_snp_name_map, false);
+        heidi_outlier_topsnp(indi_het_pval, bxy, cov_bxy, kept_ID, bzx, bzy, topsnp_index, indices_snp, meta_snp_name_map_, false);
         std::vector<int> kept_ID_tmp;
         for (i = 0; i < n_indices_snp; i++) {
             if (i == topsnp_index) {
@@ -1053,7 +1053,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
     std::stable_sort(bxy_kept.data(), bxy_kept.data() + n_indices_snp);
 
     eigenVector vec_1t_v;
-    std::vector<double> gsmr_rst = est_bxy_gsmr(bxy_kept, bxy, indices_snp, kept_ID, bzx, bzx_se, bzy, bzy_se, ld_r_mat, _meta_snp_name_map, vec_1t_v);
+    std::vector<double> gsmr_rst = est_bxy_gsmr(bxy_kept, bxy, indices_snp, kept_ID, bzx, bzx_se, bzy, bzy_se, ld_r_mat, meta_snp_name_map_, vec_1t_v);
     rst[0] = gsmr_rst[0];
     rst[1] = gsmr_rst[1];
     rst[2] = Distributions::chiSquareUpperSentinel(rst[0] * rst[0] / (rst[1] * rst[1]), 1);
@@ -1708,51 +1708,51 @@ void mtcojo_cond_output(std::string output_file, std::vector<std::string> snp_na
 
 void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, std::string w_ld_dirt, double freq_thresh, double gwas_thresh, int clump_wind_size, double clump_r2_thresh, double std_heidi_thresh, double global_heidi_thresh, double ld_fdr_thresh, int nsnp_gsmr, int gsmr_beta_version) {
     if (gsmr_beta_version) {
-        _n_gsmr_rst_item = 5;
-        _gsmr_beta_version = 1;
+        n_gsmr_rst_item_ = 5;
+        gsmr_beta_version_ = 1;
     } else {
-        _n_gsmr_rst_item = 4;
-        _gsmr_beta_version = 0;
+        n_gsmr_rst_item_ = 4;
+        gsmr_beta_version_ = 0;
     }
 
-    int i = 0, j = 0, nsnp = _meta_remain_snp.size(), ncovar = _covar_pheno_name.size();
+    int i = 0, j = 0, nsnp = meta_remain_snp_.size(), ncovar = covar_pheno_name_.size();
     std::vector<bool> snp_pair_flag(nsnp);
     std::vector<std::string> afsnps;
     eigenVector bxy_est(ncovar);
     bxy_est.setConstant(-999999.0);
 
     // Read the bxy
-    if (!mtcojo_bxy_file.empty()) bxy_est = read_external_bxy(mtcojo_bxy_file, _covar_pheno_name);
+    if (!mtcojo_bxy_file.empty()) bxy_est = read_external_bxy(mtcojo_bxy_file, covar_pheno_name_);
 
     // Calculate allele frequency
-    if (_mu.empty()) calcu_mu();
+    if (mu_.empty()) calcu_mu();
     LOGGER.i(0, "Checking the difference in allele frequency between the GWAS summary datasets and the LD reference sample...");
-    afsnps = remove_freq_diff_snps(_meta_snp_name, _meta_remain_snp, _snp_name_map, _mu, _meta_snp_freq, _snp_val_flag, ncovar + 1, freq_thresh, _out);
+    afsnps = remove_freq_diff_snps(meta_snp_name_, meta_remain_snp_, snp_name_map_, mu_, meta_snp_freq_, snp_val_flag_, ncovar + 1, freq_thresh, out_);
     // Update SNPs set
     if (afsnps.size() > 0) {
-        MR::update_id_map_rm(afsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(afsnps, _meta_snp_name_map, _meta_remain_snp);
+        MR::update_id_map_rm(afsnps, snp_name_map_, include_);
+        update_mtcojo_snp_rm(afsnps, meta_snp_name_map_, meta_remain_snp_);
     }
     // Remove monomorphic SNPs
-    afsnps = remove_mono_snps(_snp_name_map, _mu, _out);
+    afsnps = remove_mono_snps(snp_name_map_, mu_, out_);
     // Update SNPs set
     if (afsnps.size() > 0) {
-        MR::update_id_map_rm(afsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(afsnps, _meta_snp_name_map, _meta_remain_snp);
+        MR::update_id_map_rm(afsnps, snp_name_map_, include_);
+        update_mtcojo_snp_rm(afsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
     // Only keep the AF for the target trait
-    int nsnp_freq = _meta_snp_freq.size();
-    _meta_snp_freq.conservativeResize(nsnp_freq, 1);
+    int nsnp_freq = meta_snp_freq_.size();
+    meta_snp_freq_.conservativeResize(nsnp_freq, 1);
 
     // LDSC analysis to estimate h2 and rg
     eigenMatrix ldsc_intercept, ldsc_slope;
     std::vector<std::string> trait_name;
-    trait_name.push_back(_target_pheno_name);
-    trait_name.insert(trait_name.end(), _covar_pheno_name.begin(), _covar_pheno_name.end());
+    trait_name.push_back(target_pheno_name_);
+    trait_name.insert(trait_name.end(), covar_pheno_name_.begin(), covar_pheno_name_.end());
 
     bool proc_flag = true;
-    proc_flag = mtcojo_ldsc(_snp_val_flag, _meta_snp_b, _meta_snp_se, _meta_snp_n_o, ncovar + 1, _meta_snp_name, _meta_remain_snp, ref_ld_dirt, w_ld_dirt, trait_name, ldsc_intercept, ldsc_slope);
+    proc_flag = mtcojo_ldsc(snp_val_flag_, meta_snp_b_, meta_snp_se_, meta_snp_n_o_, ncovar + 1, meta_snp_name_, meta_remain_snp_, ref_ld_dirt, w_ld_dirt, trait_name, ldsc_intercept, ldsc_slope);
     if (!proc_flag) {
         if (ncovar == 1) {
             ldsc_intercept.setZero(ncovar + 1, ncovar + 1);
@@ -1764,7 +1764,7 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
     }
 
     // GSMR analysis
-    std::vector<double> gsmr_rst(_n_gsmr_rst_item);
+    std::vector<double> gsmr_rst(n_gsmr_rst_item_);
     std::stringstream ss_pleio;
     bool pleio_flag = false;
     for (i = 1; i <= ncovar; i++) {
@@ -1773,8 +1773,8 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
         std::vector<std::string> snp_instru;
         std::string err_msg;
         LOGGER.i(0, "\nGSMR analysis for covariate #" + std::to_string(i) + " (" + trait_name[i] + ")" + " ...");
-        for (j = 0; j < nsnp; j++) snp_pair_flag[j] = _snp_val_flag[0][_meta_remain_snp[j]] && _snp_val_flag[i][_meta_remain_snp[j]];
-        gsmr_rst = gsmr_meta(snp_instru, _meta_snp_b.col(i), _meta_snp_se.col(i), _meta_snp_pval.col(i), _meta_snp_b.col(0), _meta_snp_se.col(0), _meta_snp_pval.col(0), 0, snp_pair_flag, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, pleio_snps, err_msg);
+        for (j = 0; j < nsnp; j++) snp_pair_flag[j] = snp_val_flag_[0][meta_remain_snp_[j]] && snp_val_flag_[i][meta_remain_snp_[j]];
+        gsmr_rst = gsmr_meta(snp_instru, meta_snp_b_.col(i), meta_snp_se_.col(i), meta_snp_pval_.col(i), meta_snp_b_.col(0), meta_snp_se_.col(0), meta_snp_pval_.col(0), 0, snp_pair_flag, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, pleio_snps, err_msg);
         if (std::isnan(gsmr_rst[3])) {
             LOGGER.w(0, err_msg);
             LOGGER.i(0, "bxy is estimated from rg.");
@@ -1783,7 +1783,7 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
         }
         // Saving pleiotropic SNPs
         if (pleio_snps.size() > 0) {
-            ss_pleio << _covar_pheno_name[i - 1] << " " << _target_pheno_name << " " << pleio_snps << std::endl;
+            ss_pleio << covar_pheno_name_[i - 1] << " " << target_pheno_name_ << " " << pleio_snps << std::endl;
             pleio_flag = true;
         }
         bxy_est(i - 1) = gsmr_rst[0];
@@ -1791,7 +1791,7 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
         LOGGER.i(0, "GSMR analysis for covariate #" + std::to_string(i) + " (" + trait_name[i] + ") completed.");
     }
     if (pleio_flag) {
-        std::string pleio_snpfile = _out + ".pleio_snps";
+        std::string pleio_snpfile = out_ + ".pleio_snps";
         std::ofstream o_pleio_snp(pleio_snpfile.c_str());
         if (!o_pleio_snp) LOGGER.e(0, "cannot open file [" + pleio_snpfile + "] to write pleiotropic SNPs.");
         o_pleio_snp << ss_pleio.str();
@@ -1805,21 +1805,21 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
     std::vector<std::string> snp_buf;
     for (i = 0; i < nsnp; i++) {
         n_buf = 0;
-        for (j = 0; j < ncovar + 1; j++) n_buf += _snp_val_flag[j][_meta_remain_snp[i]];
+        for (j = 0; j < ncovar + 1; j++) n_buf += snp_val_flag_[j][meta_remain_snp_[i]];
         if (n_buf < ncovar + 1) continue;
-        snp_buf.push_back(_meta_snp_name[_meta_remain_snp[i]]);
+        snp_buf.push_back(meta_snp_name_[meta_remain_snp_[i]]);
     }
-    MR::update_id_map_kp(snp_buf, _meta_snp_name_map, _meta_remain_snp);
+    MR::update_id_map_kp(snp_buf, meta_snp_name_map_, meta_remain_snp_);
 
-    nsnp = _meta_remain_snp.size();
+    nsnp = meta_remain_snp_.size();
     eigenVector snp_bzy(nsnp), snp_bzy_se(nsnp);
     eigenMatrix mtcojo_est, snp_bzx(nsnp, ncovar), snp_bzx_se(nsnp, ncovar);
     for (i = 0; i < nsnp; i++) {
-        snp_bzy(i) = _meta_snp_b(_meta_remain_snp[i], 0);
-        snp_bzy_se(i) = _meta_snp_se(_meta_remain_snp[i], 0);
+        snp_bzy(i) = meta_snp_b_(meta_remain_snp_[i], 0);
+        snp_bzy_se(i) = meta_snp_se_(meta_remain_snp_[i], 0);
         for (j = 0; j < ncovar; j++) {
-            snp_bzx(i, j) = _meta_snp_b(_meta_remain_snp[i], j + 1);
-            snp_bzx_se(i, j) = _meta_snp_se(_meta_remain_snp[i], j + 1);
+            snp_bzx(i, j) = meta_snp_b_(meta_remain_snp_[i], j + 1);
+            snp_bzx_se(i, j) = meta_snp_se_(meta_remain_snp_[i], j + 1);
         }
     }
 
@@ -1828,14 +1828,14 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
     if (ncovar == 1) {
         mtcojo_est = mtcojo_cond_single_covar(snp_bzy, snp_bzy_se, snp_bzx, snp_bzx_se, bxy_est(0), ldsc_intercept, ldsc_slope, nsnp);
     } else {
-        mtcojo_est = mtcojo_cond_multiple_covars(snp_bzy, snp_bzy_se, snp_bzx, snp_bzx_se, bxy_est, ldsc_intercept, ldsc_slope, _meta_vp_trait, nsnp, ncovar);
+        mtcojo_est = mtcojo_cond_multiple_covars(snp_bzy, snp_bzy_se, snp_bzx, snp_bzx_se, bxy_est, ldsc_intercept, ldsc_slope, meta_vp_trait_, nsnp, ncovar);
     }
 
     // Output
-    std::string output_filename = _out + ".mtcojo.cma";
+    std::string output_filename = out_ + ".mtcojo.cma";
     LOGGER.i(0, "Saving the mtCOJO analysis results of " + std::to_string(nsnp) + " remaining SNPs to [" + output_filename + "] ...");
     LOGGER.i(0, "mtCOJO analysis completed.");
-    mtcojo_cond_output(output_filename, _meta_snp_name, _meta_remain_snp, _meta_snp_a1, _meta_snp_a2, _meta_snp_freq, _meta_snp_b.col(0), _meta_snp_se.col(0), _meta_snp_pval.col(0), mtcojo_est, _meta_snp_n_o.col(0), nsnp);
+    mtcojo_cond_output(output_filename, meta_snp_name_, meta_remain_snp_, meta_snp_a1_, meta_snp_a2_, meta_snp_freq_, meta_snp_b_.col(0), meta_snp_se_.col(0), meta_snp_pval_.col(0), mtcojo_est, meta_snp_n_o_.col(0), nsnp);
 }
 
 static MROptions mtcojo_options;

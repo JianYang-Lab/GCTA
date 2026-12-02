@@ -69,19 +69,19 @@ class COJOWorkflow : public GenotypeData {
     void massocCondOutput(std::vector<int>& remain, eigenVector& bC, eigenVector& bC_se,
                           eigenVector& pC);
 
-    Options _options;
-    GenotypeData::SummaryStatistics _statistics;
-    bool _actualGeno = false;
-    int _windowSize = 0;
-    double _pCutoff = 0.0;
-    double _collinear = 0.0;
-    int _snpnumBackward = 0;
-    int _snpnumCollinear = 0;
-    eigenSparseMat _B_N;
-    eigenSparseMat _B;
-    eigenSparseMat _B_N_i;
-    eigenSparseMat _B_i;
-    eigenVector _D_N;
-    eigenSparseMat _Z_N;
-    eigenSparseMat _Z;
+    Options options_;
+    GenotypeData::SummaryStatistics statistics_;
+    bool actualGeno_ = false;
+    int windowSize_ = 0;
+    double pCutoff_ = 0.0;
+    double collinear_ = 0.0;
+    int snpnumBackward_ = 0;
+    int snpnumCollinear_ = 0;
+    eigenSparseMat B_N_;
+    eigenSparseMat B_;
+    eigenSparseMat B_N_i_;
+    eigenSparseMat B_i_;
+    eigenVector D_N_;
+    eigenSparseMat Z_N_;
+    eigenSparseMat Z_;
 };

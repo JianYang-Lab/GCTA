@@ -18,15 +18,15 @@
 #include <vector>
 
 void GenotypeData::make_XMat_mkl(float* X) {
-    if (_mu.empty()) calcu_mu();
+    if (mu_.empty()) calcu_mu();
 
-    MLMAGenotype::recode(X, _keep, _include, _dosage_flag, _geno_dose, _snp_1, _snp_2, _allele1, _ref_A);
+    MLMAGenotype::recode(X, keep_, include_, dosage_flag_, geno_dose_, snp_1_, snp_2_, allele1_, ref_A_);
 }
 
 void GenotypeData::std_XMat_mkl(float* X, std::vector<double>& sd_SNP, bool miss_with_mu) {
-    if (_mu.empty()) calcu_mu();
+    if (mu_.empty()) calcu_mu();
 
-    MLMAGenotype::standardize(X, sd_SNP, miss_with_mu, _keep, _include, _mu, _dosage_flag);
+    MLMAGenotype::standardize(X, sd_SNP, miss_with_mu, keep_, include_, mu_, dosage_flag_);
 }
 
 ////////////
@@ -34,14 +34,14 @@ void GenotypeData::std_XMat_mkl(float* X, std::vector<double>& sd_SNP, bool miss
 void GenotypeData::make_grm_mkl(bool inbred) {
     check_autosome();
 
-    unsigned long n = _keep.size(), m = _include.size();
-    _geno_mkl = new float[n * m]; // alloc memory to X matrix
-    _grm_mkl = new float[n * n];  // alloc memory to A
-    _grm_N.resize(n, n);
+    unsigned long n = keep_.size(), m = include_.size();
+    geno_mkl_ = new float[n * m]; // alloc memory to X matrix
+    grm_mkl_ = new float[n * n];  // alloc memory to A
+    grm_N_.resize(n, n);
 
-    make_XMat_mkl(_geno_mkl);
+    make_XMat_mkl(geno_mkl_);
     std::vector<double> sd_SNP;
-    std_XMat_mkl(_geno_mkl, sd_SNP, false);
+    std_XMat_mkl(geno_mkl_, sd_SNP, false);
 
-    MLMAGrm::assemble(_geno_mkl, _grm_mkl, _grm_N, sd_SNP, inbred, n, m);
+    MLMAGrm::assemble(geno_mkl_, grm_mkl_, grm_N_, sd_SNP, inbred, n, m);
 }

@@ -42,5 +42,5 @@ class MLMAWorkflow : public GenotypeData {
     void runLoco();
 
   private:
-    Options _options;
+    Options options_;
 };

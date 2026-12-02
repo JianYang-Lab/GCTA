@@ -49,22 +49,22 @@ void MRAnalysis::read_gsmrfile(std::string expo_file_list, std::string outcome_f
     smpl_prev_buf.clear();
     pheno_name_buf.clear();
     read_gsmr_file_list(expo_file_list, pheno_name_buf, expo_gwas_file, popu_prev_buf, smpl_prev_buf);
-    _meta_popu_prev = popu_prev_buf;
-    _meta_smpl_prev = smpl_prev_buf;
-    _gwas_trait_name = pheno_name_buf;
+    meta_popu_prev_ = popu_prev_buf;
+    meta_smpl_prev_ = smpl_prev_buf;
+    gwas_trait_name_ = pheno_name_buf;
     gwas_data_file = expo_gwas_file;
 
-    _expo_num = pheno_name_buf.size();
+    expo_num_ = pheno_name_buf.size();
 
     std::vector<std::string> snplist;
     std::map<std::string, int> gws_snp_name_map;
-    for (i = 0; i < _expo_num; i++) {
+    for (i = 0; i < expo_num_; i++) {
         if (expo_gwas_file[i].substr(expo_gwas_file[i].length() - 3, 3) != ".gz")
             snplist = read_snp_metafile_txt(expo_gwas_file[i], gws_snp_name_map, pval_thresh);
         else
             snplist = read_snp_metafile_gz(expo_gwas_file[i], gws_snp_name_map, pval_thresh);
-        if (i == 0) init_meta_snp_map(snplist, _meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
-        else update_meta_snp_map(snplist, _meta_snp_name_map, _meta_snp_name, _meta_remain_snp, true);
+        if (i == 0) init_meta_snp_map(snplist, meta_snp_name_map_, meta_snp_name_, meta_remain_snp_);
+        else update_meta_snp_map(snplist, meta_snp_name_map_, meta_snp_name_, meta_remain_snp_, true);
     }
 
     // Outcome
@@ -73,95 +73,95 @@ void MRAnalysis::read_gsmrfile(std::string expo_file_list, std::string outcome_f
     smpl_prev_buf.clear();
     pheno_name_buf.clear();
     read_gsmr_file_list(outcome_file_list, pheno_name_buf, outcome_gwas_file, popu_prev_buf, smpl_prev_buf);
-    _meta_popu_prev.insert(_meta_popu_prev.end(), popu_prev_buf.begin(), popu_prev_buf.end());
-    _meta_smpl_prev.insert(_meta_smpl_prev.end(), smpl_prev_buf.begin(), smpl_prev_buf.end());
-    _gwas_trait_name.insert(_gwas_trait_name.end(), pheno_name_buf.begin(), pheno_name_buf.end());
+    meta_popu_prev_.insert(meta_popu_prev_.end(), popu_prev_buf.begin(), popu_prev_buf.end());
+    meta_smpl_prev_.insert(meta_smpl_prev_.end(), smpl_prev_buf.begin(), smpl_prev_buf.end());
+    gwas_trait_name_.insert(gwas_trait_name_.end(), pheno_name_buf.begin(), pheno_name_buf.end());
     gwas_data_file.insert(gwas_data_file.end(), outcome_gwas_file.begin(), outcome_gwas_file.end());
 
-    _outcome_num = pheno_name_buf.size();
+    outcome_num_ = pheno_name_buf.size();
 
     std::map<std::string, int> outcome_snp_name_map;
     std::vector<std::string> outcome_snp_name;
     std::vector<int> outcome_remain_snp;
-    for (i = 0; i < _outcome_num; i++) {
+    for (i = 0; i < outcome_num_; i++) {
         if (outcome_gwas_file[i].substr(outcome_gwas_file[i].length() - 3, 3) != ".gz")
             snplist = read_snp_metafile_txt(outcome_gwas_file[i], gws_snp_name_map, pval_thresh);
         else
             snplist = read_snp_metafile_gz(outcome_gwas_file[i], gws_snp_name_map, pval_thresh);
-        update_meta_snp_list(snplist, _meta_snp_name_map);
+        update_meta_snp_list(snplist, meta_snp_name_map_);
         if (i == 0) init_meta_snp_map(snplist, outcome_snp_name_map, outcome_snp_name, outcome_remain_snp);
         else update_meta_snp_map(snplist, outcome_snp_name_map, outcome_snp_name, outcome_remain_snp, false);
     }
     // SNPs in common between exposures and outcomes
-    MR::update_id_map_kp(outcome_snp_name, _meta_snp_name_map, _meta_remain_snp);
+    MR::update_id_map_kp(outcome_snp_name, meta_snp_name_map_, meta_remain_snp_);
 
     // Keep significant SNPs
-    update_id_map_kp_by_map(gws_snp_name_map, _meta_snp_name_map, _meta_remain_snp);
+    update_id_map_kp_by_map(gws_snp_name_map, meta_snp_name_map_, meta_remain_snp_);
     // Initialization of variables
-    int nsnp = _meta_snp_name_map.size(), npheno = _expo_num + _outcome_num;
+    int nsnp = meta_snp_name_map_.size(), npheno = expo_num_ + outcome_num_;
     std::vector<std::vector<std::string>> snp_a1, snp_a2;
     eigenMatrix snp_freq;
 
-    init_gwas_variable(snp_a1, snp_a2, snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o, npheno, nsnp);
+    init_gwas_variable(snp_a1, snp_a2, snp_freq, meta_snp_b_, meta_snp_se_, meta_snp_pval_, meta_snp_n_o_, npheno, nsnp);
 
     // reset SNP variables
-    update_meta_snp(_meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
+    update_meta_snp(meta_snp_name_map_, meta_snp_name_, meta_remain_snp_);
 
     LOGGER.i(0, std::to_string(nsnp) + " genome-wide significant SNPs in common between the exposure(s) and the outcome(s).");
     if (nsnp < nsnp_gsmr) LOGGER.e(0, "not enough SNPs to perform the GSMR analysis.");
 
     // Reading the summary data
-    _meta_vp_trait.resize(npheno);
-    _snp_val_flag.clear();
-    _snp_val_flag.resize(npheno);
+    meta_vp_trait_.resize(npheno);
+    snp_val_flag_.clear();
+    snp_val_flag_.resize(npheno);
     for (i = 0; i < npheno; i++) {
-        _snp_val_flag[i].resize(nsnp);
-        for (j = 0; j < nsnp; j++) _snp_val_flag[i][j] = false;
+        snp_val_flag_[i].resize(nsnp);
+        for (j = 0; j < nsnp; j++) snp_val_flag_[i][j] = false;
     }
 
     // Summary data
     for (i = 0; i < npheno; i++) {
         eigenVector snp_freq_buf(nsnp), snp_b_buf(nsnp), snp_se_buf(nsnp), snp_pval_buf(nsnp), snp_n_buf(nsnp);
         if (gwas_data_file[i].substr(gwas_data_file[i].length() - 3, 3) != ".gz")
-            _meta_vp_trait[i] = read_single_metafile_txt(gwas_data_file[i], _meta_snp_name_map, snp_a1[i], snp_a2[i], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, _snp_val_flag[i]);
-        else _meta_vp_trait[i] = read_single_metafile_gz(gwas_data_file[i], _meta_snp_name_map, snp_a1[i], snp_a2[i], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, _snp_val_flag[i]);
-        if (_meta_vp_trait[i] < 0) LOGGER.e(0, "negative phenotypic variance of trait " + _gwas_trait_name[i] + ".");
+            meta_vp_trait_[i] = read_single_metafile_txt(gwas_data_file[i], meta_snp_name_map_, snp_a1[i], snp_a2[i], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, snp_val_flag_[i]);
+        else meta_vp_trait_[i] = read_single_metafile_gz(gwas_data_file[i], meta_snp_name_map_, snp_a1[i], snp_a2[i], snp_freq_buf, snp_b_buf, snp_se_buf, snp_pval_buf, snp_n_buf, snp_val_flag_[i]);
+        if (meta_vp_trait_[i] < 0) LOGGER.e(0, "negative phenotypic variance of trait " + gwas_trait_name_[i] + ".");
         snp_freq.col(i) = snp_freq_buf;
-        _meta_snp_b.col(i) = snp_b_buf;
-        _meta_snp_se.col(i) = snp_se_buf;
-        _meta_snp_pval.col(i) = snp_pval_buf;
-        _meta_snp_n_o.col(i) = snp_n_buf;
+        meta_snp_b_.col(i) = snp_b_buf;
+        meta_snp_se_.col(i) = snp_se_buf;
+        meta_snp_pval_.col(i) = snp_pval_buf;
+        meta_snp_n_o_.col(i) = snp_n_buf;
     }
 
     // QC of SNPs
     LOGGER.i(0, "Filtering out SNPs with multiple alleles or missing value ...");
     std::vector<std::string> badsnps;
-    badsnps = remove_bad_snps(_meta_snp_name, _meta_remain_snp, _snp_val_flag, snp_a1, snp_a2, snp_freq, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o,
-                              _snp_name_map, _allele1, _allele2, _outcome_num, _expo_num, _out);
+    badsnps = remove_bad_snps(meta_snp_name_, meta_remain_snp_, snp_val_flag_, snp_a1, snp_a2, snp_freq, meta_snp_b_, meta_snp_se_, meta_snp_pval_, meta_snp_n_o_,
+                              snp_name_map_, allele1_, allele2_, outcome_num_, expo_num_, out_);
     if (badsnps.size() > 0) {
-        MR::update_id_map_rm(badsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(badsnps, _meta_snp_name_map, _meta_remain_snp);
+        MR::update_id_map_rm(badsnps, snp_name_map_, include_);
+        update_mtcojo_snp_rm(badsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
     // For output
-    _meta_snp_a1 = snp_a1[0];
-    _meta_snp_a2 = snp_a2[0];
-    _meta_snp_freq = snp_freq;
+    meta_snp_a1_ = snp_a1[0];
+    meta_snp_a2_ = snp_a2[0];
+    meta_snp_freq_ = snp_freq;
 
-    nsnp = _meta_remain_snp.size();
+    nsnp = meta_remain_snp_.size();
     if (nsnp < 1) LOGGER.e(0, "no SNP is retained for the GSMR analysis.");
     else LOGGER.i(0, std::to_string(nsnp) + " SNPs are retained after filtering.");
 
     // Only keep SNPs with p-value < threshold
     std::vector<std::string> keptsnps;
-    keptsnps = filter_meta_snp_pval(_meta_snp_name, _meta_remain_snp, _meta_snp_pval, 0, npheno, _snp_val_flag, gwas_thresh);
+    keptsnps = filter_meta_snp_pval(meta_snp_name_, meta_remain_snp_, meta_snp_pval_, 0, npheno, snp_val_flag_, gwas_thresh);
     if (keptsnps.size() > 0) {
-        MR::update_id_map_kp(keptsnps, _snp_name_map, _include);
+        MR::update_id_map_kp(keptsnps, snp_name_map_, include_);
     }
 
     std::stringstream ss;
     ss << std::scientific << std::setprecision(1) << gwas_thresh;
-    LOGGER.i(0, std::to_string(_include.size()) + " genome-wide significant SNPs with p < " + ss.str() + " are in common among the exposure(s), the outcome(s) and the LD reference sample.\n");
+    LOGGER.i(0, std::to_string(include_.size()) + " genome-wide significant SNPs with p < " + ss.str() + " are in common among the exposure(s), the outcome(s) and the LD reference sample.\n");
 }
 
 eigenMatrix MRAnalysis::rho_sample_overlap(std::vector<std::vector<bool>> snp_val_flag, eigenMatrix snp_b, eigenMatrix snp_se, eigenMatrix snp_pval, eigenMatrix snp_n, int nexpo, int noutcome,
@@ -416,11 +416,11 @@ void collect_snp_instru_effect(std::stringstream& ss, std::vector<std::vector<bo
 
 void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_ld_dirt, double freq_thresh, double gwas_thresh, double clump_wind_size, double clump_r2_thresh, double std_heidi_thresh, double global_heidi_thresh, double ld_fdr_thresh, int nsnp_gsmr, bool o_snp_instru_flag, int gsmr_so_alg, int gsmr_beta_version) {
     if (gsmr_beta_version) {
-        _n_gsmr_rst_item = 5;
-        _gsmr_beta_version = 1;
+        n_gsmr_rst_item_ = 5;
+        gsmr_beta_version_ = 1;
     } else {
-        _n_gsmr_rst_item = 4;
-        _gsmr_beta_version = 0;
+        n_gsmr_rst_item_ = 4;
+        gsmr_beta_version_ = 0;
     }
 
     std::vector<std::vector<double>> bxy_est;
@@ -428,33 +428,33 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
     std::vector<std::string> afsnps;
     std::stringstream ss, ss_gsmr, ss_pleio;
     ss << "#marker_begin" << std::endl;
-    int ntrait = _expo_num + _outcome_num;
+    int ntrait = expo_num_ + outcome_num_;
 
     // Calculate allele frequency
-    if (_mu.empty()) calcu_mu();
+    if (mu_.empty()) calcu_mu();
     LOGGER.i(0, "Checking allele frequencies among the GWAS summary data and the reference sample...");
-    afsnps = remove_freq_diff_snps(_meta_snp_name, _meta_remain_snp, _snp_name_map, _mu, _meta_snp_freq, _snp_val_flag, ntrait, freq_thresh, _out);
+    afsnps = remove_freq_diff_snps(meta_snp_name_, meta_remain_snp_, snp_name_map_, mu_, meta_snp_freq_, snp_val_flag_, ntrait, freq_thresh, out_);
     // Update SNPs set
     if (afsnps.size() > 0) {
-        MR::update_id_map_rm(afsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(afsnps, _meta_snp_name_map, _meta_remain_snp);
+        MR::update_id_map_rm(afsnps, snp_name_map_, include_);
+        update_mtcojo_snp_rm(afsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
     // Remove monomorphic SNPs
-    afsnps = remove_mono_snps(_snp_name_map, _mu, _out);
+    afsnps = remove_mono_snps(snp_name_map_, mu_, out_);
     // Update SNPs set
     if (afsnps.size() > 0) {
-        MR::update_id_map_rm(afsnps, _snp_name_map, _include);
-        update_mtcojo_snp_rm(afsnps, _meta_snp_name_map, _meta_remain_snp);
+        MR::update_id_map_rm(afsnps, snp_name_map_, include_);
+        update_mtcojo_snp_rm(afsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
     // Only keep the AF for the target trait
-    int nsnp_freq = _meta_snp_name_map.size();
-    _meta_snp_freq.conservativeResize(nsnp_freq, 1);
+    int nsnp_freq = meta_snp_name_map_.size();
+    meta_snp_freq_.conservativeResize(nsnp_freq, 1);
 
     // Estimate intercept from LDSC regression
-    _r_pheno_sample = rho_sample_overlap(_snp_val_flag, _meta_snp_b, _meta_snp_se, _meta_snp_pval, _meta_snp_n_o, _expo_num, _outcome_num,
-                                         _meta_snp_name, _meta_remain_snp, ref_ld_dirt, w_ld_dirt, _gwas_trait_name, gsmr_so_alg);
+    r_pheno_sample_ = rho_sample_overlap(snp_val_flag_, meta_snp_b_, meta_snp_se_, meta_snp_pval_, meta_snp_n_o_, expo_num_, outcome_num_,
+                                         meta_snp_name_, meta_remain_snp_, ref_ld_dirt, w_ld_dirt, gwas_trait_name_, gsmr_so_alg);
 
     // GSMR analysis
     switch (gsmr_alg_flag) {
@@ -471,7 +471,7 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
         bxy_est = forward_gsmr(ss, snp_instru_map, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, ss_pleio);
         bxy_est_buf = reverse_gsmr(ss, snp_instru_map, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, ss_pleio);
         int i = 0;
-        for (i = 0; i < _n_gsmr_rst_item; i++) bxy_est[i].insert(bxy_est[i].end(), bxy_est_buf[i].begin(), bxy_est_buf[i].end());
+        for (i = 0; i < n_gsmr_rst_item_; i++) bxy_est[i].insert(bxy_est[i].end(), bxy_est_buf[i].begin(), bxy_est_buf[i].end());
         break;
     }
     }
@@ -481,7 +481,7 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
     // Save pleiotropic SNPs
     bool pleio_flag = ss_pleio.str().size() > 0 ? true : false;
     if (pleio_flag) {
-        std::string pleio_snpfile = _out + ".pleio_snps";
+        std::string pleio_snpfile = out_ + ".pleio_snps";
         std::ofstream o_pleio_snp(pleio_snpfile.c_str());
         if (!o_pleio_snp) LOGGER.e(0, "cannot open file [" + pleio_snpfile + "] to write pleiotropic SNPs.");
         o_pleio_snp << ss_pleio.str();
@@ -490,15 +490,15 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
     }
 
     // Output GSMR result
-    collect_gsmr_result(ss_gsmr, bxy_est, gsmr_alg_flag, _gwas_trait_name, _expo_num, _outcome_num, _gsmr_beta_version, _n_gsmr_rst_item);
+    collect_gsmr_result(ss_gsmr, bxy_est, gsmr_alg_flag, gwas_trait_name_, expo_num_, outcome_num_, gsmr_beta_version_, n_gsmr_rst_item_);
     // Output the SNP instruments
     if (o_snp_instru_flag) {
         int nsnp_instru = snp_instru_map.size();
         if (nsnp_instru >= nsnp_gsmr) {
             std::stringstream ss_effect, ss_pheno;
-            collect_gsmr_trait(ss_pheno, _gwas_trait_name, _expo_num, _outcome_num);
-            collect_snp_instru_effect(ss_effect, _snp_val_flag, snp_instru_map, _meta_snp_name_map, _meta_snp_a1, _meta_snp_a2, _meta_snp_freq, _meta_snp_b, _meta_snp_se);
-            std::string output_filename = _out + ".eff_plot.gz";
+            collect_gsmr_trait(ss_pheno, gwas_trait_name_, expo_num_, outcome_num_);
+            collect_snp_instru_effect(ss_effect, snp_val_flag_, snp_instru_map, meta_snp_name_map_, meta_snp_a1_, meta_snp_a2_, meta_snp_freq_, meta_snp_b_, meta_snp_se_);
+            std::string output_filename = out_ + ".eff_plot.gz";
             LOGGER.i(0, "Saving the SNP instruments for the GSMR plots to [" + output_filename + "] ...");
             gzofstream zofile(output_filename.c_str());
             if (!zofile) LOGGER.e(0, "cannot open the file [" + output_filename + "] to write.");
@@ -513,8 +513,8 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
     }
 
     // Output GSMR results
-    std::string output_filename = _out + ".gsmr";
-    LOGGER.i(0, "Saving the GSMR analyses results of " + std::to_string(_expo_num) + " exposure(s) and " + std::to_string(_outcome_num) + " outcome(s) to [" + output_filename + "] ...");
+    std::string output_filename = out_ + ".gsmr";
+    LOGGER.i(0, "Saving the GSMR analyses results of " + std::to_string(expo_num_) + " exposure(s) and " + std::to_string(outcome_num_) + " outcome(s) to [" + output_filename + "] ...");
     std::ofstream ofile(output_filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + output_filename + "] to write.");
     ofile << ss_gsmr.str();
@@ -523,35 +523,35 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
 }
 
 std::vector<std::vector<double>> MRAnalysis::forward_gsmr(std::stringstream& ss, std::map<std::string, int>& snp_instru_map, double gwas_thresh, double clump_wind_size, double clump_r2_thresh, double std_heidi_thresh, double global_heidi_thresh, double ld_fdr_thresh, int nsnp_gsmr, std::stringstream& ss_pleio) {
-    int i = 0, j = 0, k = 0, t = 0, m = _expo_num * _outcome_num, nsnp = _meta_remain_snp.size();
+    int i = 0, j = 0, k = 0, t = 0, m = expo_num_ * outcome_num_, nsnp = meta_remain_snp_.size();
     std::vector<bool> snp_pair_flag(nsnp);
     std::vector<std::vector<double>> bxy_est;
 
-    bxy_est.resize(_n_gsmr_rst_item);
-    for (i = 0; i < _n_gsmr_rst_item; i++) bxy_est[i].resize(m);
+    bxy_est.resize(n_gsmr_rst_item_);
+    for (i = 0; i < n_gsmr_rst_item_; i++) bxy_est[i].resize(m);
 
     // GSMR analysis
-    std::vector<double> gsmr_rst(_n_gsmr_rst_item);
-    for (i = 0, t = 0; i < _expo_num; i++) {
-        for (j = 0; j < _outcome_num; j++, t++) {
+    std::vector<double> gsmr_rst(n_gsmr_rst_item_);
+    for (i = 0, t = 0; i < expo_num_; i++) {
+        for (j = 0; j < outcome_num_; j++, t++) {
             std::string err_msg = "";
             std::string pleio_snps = "";
             std::vector<std::string> snp_instru;
-            for (k = 0; k < nsnp; k++) snp_pair_flag[k] = _snp_val_flag[i][_meta_remain_snp[k]] && _snp_val_flag[j + _expo_num][_meta_remain_snp[k]];
+            for (k = 0; k < nsnp; k++) snp_pair_flag[k] = snp_val_flag_[i][meta_remain_snp_[k]] && snp_val_flag_[j + expo_num_][meta_remain_snp_[k]];
             LOGGER.i(0, "\nForward GSMR analysis for exposure #" + std::to_string(i + 1) + " and outcome #" + std::to_string(j + 1) + " ...");
-            gsmr_rst = gsmr_meta(snp_instru, _meta_snp_b.col(i), _meta_snp_se.col(i), _meta_snp_pval.col(i),
-                                 _meta_snp_b.col(j + _expo_num), _meta_snp_se.col(j + _expo_num), _meta_snp_pval.col(j + _expo_num), _r_pheno_sample(i, j), snp_pair_flag, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, pleio_snps, err_msg);
+            gsmr_rst = gsmr_meta(snp_instru, meta_snp_b_.col(i), meta_snp_se_.col(i), meta_snp_pval_.col(i),
+                                 meta_snp_b_.col(j + expo_num_), meta_snp_se_.col(j + expo_num_), meta_snp_pval_.col(j + expo_num_), r_pheno_sample_(i, j), snp_pair_flag, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, pleio_snps, err_msg);
             if (std::isnan(gsmr_rst[3]))
                 LOGGER.w(0, err_msg);
             else
                 LOGGER.i(0, "Forward GSMR analysis for exposure #" + std::to_string(i + 1) + " and outcome #" + std::to_string(j + 1) + " completed.");
-            for (k = 0; k < _n_gsmr_rst_item; k++) bxy_est[k][t] = gsmr_rst[k];
+            for (k = 0; k < n_gsmr_rst_item_; k++) bxy_est[k][t] = gsmr_rst[k];
             // Saving pleiotropic SNPs
             if (pleio_snps.size() > 0) {
-                ss_pleio << _gwas_trait_name[i] << " " << _gwas_trait_name[j + _expo_num] << " " << pleio_snps << std::endl;
+                ss_pleio << gwas_trait_name_[i] << " " << gwas_trait_name_[j + expo_num_] << " " << pleio_snps << std::endl;
             }
             // Saving the SNP instruments
-            collect_snp_instru(ss, snp_instru_map, i + 1, j + _expo_num + 1, snp_instru);
+            collect_snp_instru(ss, snp_instru_map, i + 1, j + expo_num_ + 1, snp_instru);
         }
     }
 
@@ -559,35 +559,35 @@ std::vector<std::vector<double>> MRAnalysis::forward_gsmr(std::stringstream& ss,
 }
 
 std::vector<std::vector<double>> MRAnalysis::reverse_gsmr(std::stringstream& ss, std::map<std::string, int>& snp_instru_map, double gwas_thresh, double clump_wind_size, double clump_r2_thresh, double std_heidi_thresh, double global_heidi_thresh, double ld_fdr_thresh, int nsnp_gsmr, std::stringstream& ss_pleio) {
-    int i = 0, j = 0, k = 0, t = 0, m = _expo_num * _outcome_num, nsnp = _meta_remain_snp.size();
+    int i = 0, j = 0, k = 0, t = 0, m = expo_num_ * outcome_num_, nsnp = meta_remain_snp_.size();
     std::vector<bool> snp_pair_flag(nsnp);
     std::vector<std::vector<double>> bxy_est;
 
-    bxy_est.resize(_n_gsmr_rst_item);
-    for (i = 0; i < _n_gsmr_rst_item; i++) bxy_est[i].resize(m);
+    bxy_est.resize(n_gsmr_rst_item_);
+    for (i = 0; i < n_gsmr_rst_item_; i++) bxy_est[i].resize(m);
 
     // GSMR analysis
-    std::vector<double> gsmr_rst(_n_gsmr_rst_item);
-    for (i = 0, t = 0; i < _outcome_num; i++) {
-        for (j = 0; j < _expo_num; j++, t++) {
+    std::vector<double> gsmr_rst(n_gsmr_rst_item_);
+    for (i = 0, t = 0; i < outcome_num_; i++) {
+        for (j = 0; j < expo_num_; j++, t++) {
             std::string err_msg = "";
             std::string pleio_snps = "";
             std::vector<std::string> snp_instru;
-            for (k = 0; k < nsnp; k++) snp_pair_flag[k] = _snp_val_flag[i + _expo_num][_meta_remain_snp[k]] && _snp_val_flag[j][_meta_remain_snp[k]];
+            for (k = 0; k < nsnp; k++) snp_pair_flag[k] = snp_val_flag_[i + expo_num_][meta_remain_snp_[k]] && snp_val_flag_[j][meta_remain_snp_[k]];
             LOGGER.i(0, "\nReverse GSMR analysis for exposure #" + std::to_string(j + 1) + " and outcome #" + std::to_string(i + 1) + " ...");
-            gsmr_rst = gsmr_meta(snp_instru, _meta_snp_b.col(i + _expo_num), _meta_snp_se.col(i + _expo_num), _meta_snp_pval.col(i + _expo_num),
-                                 _meta_snp_b.col(j), _meta_snp_se.col(j), _meta_snp_pval.col(j), _r_pheno_sample(j, i), snp_pair_flag, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, pleio_snps, err_msg);
+            gsmr_rst = gsmr_meta(snp_instru, meta_snp_b_.col(i + expo_num_), meta_snp_se_.col(i + expo_num_), meta_snp_pval_.col(i + expo_num_),
+                                 meta_snp_b_.col(j), meta_snp_se_.col(j), meta_snp_pval_.col(j), r_pheno_sample_(j, i), snp_pair_flag, gwas_thresh, clump_wind_size, clump_r2_thresh, std_heidi_thresh, global_heidi_thresh, ld_fdr_thresh, nsnp_gsmr, pleio_snps, err_msg);
             if (std::isnan(gsmr_rst[3]))
                 LOGGER.w(0, err_msg);
             else
                 LOGGER.i(0, "Reverse GSMR analysis for exposure #" + std::to_string(j + 1) + " and outcome #" + std::to_string(i + 1) + " completed.");
-            for (k = 0; k < _n_gsmr_rst_item; k++) bxy_est[k][t] = gsmr_rst[k];
+            for (k = 0; k < n_gsmr_rst_item_; k++) bxy_est[k][t] = gsmr_rst[k];
             // Saving pleiotropic SNPs
             if (pleio_snps.size() > 0) {
-                ss_pleio << _gwas_trait_name[i + _expo_num] << " " << _gwas_trait_name[j] << " " << pleio_snps << std::endl;
+                ss_pleio << gwas_trait_name_[i + expo_num_] << " " << gwas_trait_name_[j] << " " << pleio_snps << std::endl;
             }
             // Saving the SNP instruments
-            collect_snp_instru(ss, snp_instru_map, i + _expo_num + 1, j + 1, snp_instru);
+            collect_snp_instru(ss, snp_instru_map, i + expo_num_ + 1, j + 1, snp_instru);
         }
     }
 

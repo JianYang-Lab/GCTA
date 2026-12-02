@@ -10,11 +10,11 @@
 #include <vector>
 
 PopulationWorkflow::PopulationWorkflow(GenotypeData&& data, Options options)
-    : GenotypeData(std::move(data)), _options(std::move(options)) {
+    : GenotypeData(std::move(data)), options_(std::move(options)) {
 }
 
 void PopulationWorkflow::run() {
-    switch (_options.operation) {
+    switch (options_.operation) {
     case Operation::Paa:
         runPaa();
         break;
@@ -29,27 +29,27 @@ void PopulationWorkflow::run() {
 
 void PopulationWorkflow::runPaa() {
     check_autosome();
-    if (_mu.empty()) calcu_mu();
-    Population::PaaInput input{_include, _keep, _snp_1, _snp_2, _snp_name_map, _ref_A, _mu, _fid, _pid};
-    Population::writePaa(_options.ancestralAlleleFile, input, _out);
+    if (mu_.empty()) calcu_mu();
+    Population::PaaInput input{include_, keep_, snp_1_, snp_2_, snp_name_map_, ref_A_, mu_, fid_, pid_};
+    Population::writePaa(options_.ancestralAlleleFile, input, out_);
 }
 
 void PopulationWorkflow::runIbc() {
     check_autosome();
-    if (_mu.empty()) calcu_mu();
-    Population::IbcInput input{_include, _keep, _snp_1, _snp_2, _allele2, _ref_A, _mu, _fid, _pid};
-    Population::writeIbc(_options.includeAll, input, _out);
+    if (mu_.empty()) calcu_mu();
+    Population::IbcInput input{include_, keep_, snp_1_, snp_2_, allele2_, ref_A_, mu_, fid_, pid_};
+    Population::writeIbc(options_.includeAll, input, out_);
 }
 
 void PopulationWorkflow::runFst() {
     std::vector<std::string> subpopu, subpopu_name;
-    read_subpopu(_options.subpopulationFile, subpopu, subpopu_name);
+    read_subpopu(options_.subpopulationFile, subpopu, subpopu_name);
 
     eigenMatrix S = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
-        subpopu, "too many subpopulations specified in the file [" + _options.subpopulationFile + "].",
+        subpopu, "too many subpopulations specified in the file [" + options_.subpopulationFile + "].",
         "at least two sub-populations are required.");
-    if (_mu.empty()) calcu_mu();
-    Population::FstInput input{_include, _keep, _snp_1, _snp_2, _allele1, _ref_A, _mu,
-                               _chr, _snp_name, _bp, S, subpopu_name};
-    Population::writeFst(input, _out);
+    if (mu_.empty()) calcu_mu();
+    Population::FstInput input{include_, keep_, snp_1_, snp_2_, allele1_, ref_A_, mu_,
+                               chr_, snp_name_, bp_, S, subpopu_name};
+    Population::writeFst(input, out_);
 }

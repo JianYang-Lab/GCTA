@@ -7,19 +7,19 @@
 #include <utility>
 
 SNPBLUPWorkflow::SNPBLUPWorkflow(GenotypeData&& data, Options options)
-    : GenotypeData(std::move(data)), _options(std::move(options)) {
+    : GenotypeData(std::move(data)), options_(std::move(options)) {
 }
 
 void SNPBLUPWorkflow::run() {
     check_autosome();
-    if (_mu.empty()) calcu_mu();
+    if (mu_.empty()) calcu_mu();
 
-    SNPBLUP::Input input{_include, _keep, _mu};
+    SNPBLUP::Input input{include_, keep_, mu_};
     eigenMatrix b_SNP;
-    if (_options.operation == Operation::HardCalls) {
-        b_SNP = SNPBLUP::hardCalls(input, _snp_1, _snp_2, _allele1, _ref_A, _varcmp_Py);
+    if (options_.operation == Operation::HardCalls) {
+        b_SNP = SNPBLUP::hardCalls(input, snp_1_, snp_2_, allele1_, ref_A_, varcmp_Py_);
     } else {
-        b_SNP = SNPBLUP::dosage(input, _geno_dose, _varcmp_Py);
+        b_SNP = SNPBLUP::dosage(input, geno_dose_, varcmp_Py_);
     }
-    SNPBLUP::write(b_SNP, _include, _snp_name, _ref_A, _out);
+    SNPBLUP::write(b_SNP, include_, snp_name_, ref_A_, out_);
 }

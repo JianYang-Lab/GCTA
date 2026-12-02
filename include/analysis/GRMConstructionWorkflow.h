@@ -25,5 +25,5 @@ class GRMConstructionWorkflow : public GenotypeData {
     void run();
 
   private:
-    Options _options;
+    Options options_;
 };

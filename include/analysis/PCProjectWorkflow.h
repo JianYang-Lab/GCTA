@@ -29,5 +29,5 @@ class PCProjectWorkflow : public GenotypeData {
     void runPcLoading();
     void runProject();
 
-    Options _options;
+    Options options_;
 };
