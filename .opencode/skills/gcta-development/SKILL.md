@@ -103,7 +103,8 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
 
 **Dispatch flow:**
 ```
-main() -> parse argv into options map
+main() -> translateSubcommand()   // new subcommands -> canonical legacy flags
+       -> parse argv into options map
        -> for each v2 module: registerOption(options)  // returns 1 if it claims main
        -> if any module claimed main AND all flags are in supported_flagsV2:
               processMains[mains[0]]()   // v2 path
@@ -150,6 +151,19 @@ before consumers (GRM, FastFAM, LD).
 ## Option parsing conventions
 
 - All CLI flags use `--flag` prefix; values are positional following the flag.
+- New top-level subcommands must be `argv[1]` and are translated to canonical
+  legacy flags by `cli::translateSubcommand` (`src/cli/Subcommand.cpp`) before
+  the ACAT pre-scan and normal parsing. The remaining options pass through in
+  order; raw `--flag` invocations are unchanged. Recognized syntax:
+  - `gcta64 make-grm [options]` -> `--make-grm [options]`
+  - `gcta64 greml [options]` -> `--reml [options]`
+  - `gcta64 mlma [options]` -> `--mlma [options]`
+  - `gcta64 cojo select|joint [options]` -> `--cojo-slct|--cojo-joint [options]`
+  - `gcta64 cojo cond <snplist> [options]` -> `--cojo-cond <snplist> [options]`
+  - `gcta64 cojo sblup <lambda> [options]` -> `--cojo-sblup <lambda> [options]`
+  - `gcta64 fastbat gene <ma> <gene-list> [options]` -> `--fastBAT <ma> --fastBAT-gene-list <gene-list> [options]`
+  - `gcta64 fastbat set <ma> <set-list> [options]` -> `--fastBAT <ma> --fastBAT-set-list <set-list> [options]`
+  - `gcta64 fastbat segment <ma> [size] [options]` -> `--fastBAT <ma> --fastBAT-seg [size] [options]`
 - `src/main.cpp` parses argv into `map<string, vector<string>> options`,
   where each key is a flag and the value is the list of arguments until the
   next `--flag`.

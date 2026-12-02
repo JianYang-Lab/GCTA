@@ -30,6 +30,7 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/LegacyOptions.h"
 #include "cli/OptionParser.h"
+#include "cli/Subcommand.h"
 
 #include "data/Covar.h"
 #include "data/Geno.h"
@@ -99,6 +100,29 @@ int main(int argc, char *argv[]){
         LOGGER.m(0, "Error: no analysis has been launched by the option(s)");
         LOGGER.m(0, "Please see online documentation at https://yanglab.westlake.edu.cn/software/gcta/");
         return 1;
+    }
+    vector<string> subcommand_arguments;
+    string subcommand_error;
+    if(!cli::translateSubcommand(argc, argv, subcommand_arguments, subcommand_error)) {
+        LOGGER.m(0, "Error: " + subcommand_error);
+        const string command(argv[1]);
+        if(command == "cojo") {
+            LOGGER.m(0, "Usage: gcta64 cojo select|joint [options] | cojo cond <snplist> [options] | cojo sblup <lambda> [options]");
+        } else if(command == "fastbat") {
+            LOGGER.m(0, "Usage: gcta64 fastbat gene <ma> <gene-list> [options] | fastbat set <ma> <set-list> [options] | fastbat segment <ma> [size] [options]");
+        } else {
+            LOGGER.m(0, "Usage: gcta64 <command> [options]");
+        }
+        return 1;
+    }
+    vector<char*> subcommand_argv;
+    if(!subcommand_arguments.empty()) {
+        subcommand_argv.reserve(subcommand_arguments.size());
+        for(string &argument : subcommand_arguments) {
+            subcommand_argv.push_back(argument.data());
+        }
+        argc = static_cast<int>(subcommand_argv.size());
+        argv = subcommand_argv.data();
     }
    #ifdef ACAT_MODULE //fanghl
     string opt_acat = "--acat";
