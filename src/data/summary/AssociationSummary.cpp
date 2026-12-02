@@ -91,7 +91,7 @@ AssociationSummary::FrequencyMatchResult AssociationSummary::matchFrequencies(
     for (int i = 0; i < rows.size(); i++) rowByName.insert(std::make_pair(rows[i].SNP, i));
     for (int includeI : include) {
         const std::string& currentName = snpNames[includeI];
-        std::map<std::string, int>::const_iterator iter = rowByName.find(currentName);
+        auto iter = rowByName.find(currentName);
         const Row& row = rows[iter->second];
         refA[includeI] = row.A1;
         otherA[includeI] = row.A2;

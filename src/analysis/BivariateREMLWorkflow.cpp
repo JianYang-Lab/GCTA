@@ -233,7 +233,7 @@ void runImpl(const BivariateREMLWorkflow::Options& options) {
         state.samples.familyIds, state.samples.individualIds, state.samples.keep);
     std::vector<std::string> uniIds = std::move(sampleMap.ids);
     std::map<std::string, int> uniIdMap = std::move(sampleMap.idRows);
-    const int keepCount = static_cast<int>(state.samples.keep.size());
+    const auto keepCount = static_cast<int>(state.samples.keep.size());
     if (keepCount < 1) LOGGER.e(0, "no individuals are in common among the input files.");
     LOGGER.i(0, std::to_string(keepCount) + " individuals are in common in these files.");
 

@@ -105,7 +105,7 @@ void output_snp_effect_for_pc(std::string output_file, std::vector<std::string> 
     std::vector<PCAdjust::AdjustedRecord> records;
     for (i = 0; i < meta_nsnp; i++) {
         std::string snpbuf = meta_snp_name[meta_snp_remain[i]];
-        std::map<std::string, int>::iterator iter = snp_name_map.find(snpbuf);
+        auto iter = snp_name_map.find(snpbuf);
         if (iter == snp_name_map.end()) continue;
         int snp_index = iter->second;
         records.push_back({snp_name[snp_index], snp_a1[meta_snp_remain[i]], snp_a2[meta_snp_remain[i]],

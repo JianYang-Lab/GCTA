@@ -91,7 +91,7 @@ LDSearch::Result LDSearch::estimate(const Input& input) {
             result.leftSnp[i] = "NA";
             result.rightSnp[i] = "NA";
             result.r[i].push_back(0.0);
-            result.snp[i].push_back("NA");
+            result.snp[i].emplace_back("NA");
             result.r2[i] = 0.0;
             result.mdR2[i] = 0.0;
             result.maxR2[i] = 0.0;

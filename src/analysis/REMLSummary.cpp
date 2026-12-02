@@ -69,7 +69,7 @@ template <typename Scalar>
 REMLSummary::Estimate REMLSummary::calculateSumHsq(
     const Vector<Scalar>& varcmp, const Matrix<Scalar>& information,
     const VarianceLayout&, const VpEstimates& vp) {
-    const int componentCount = static_cast<int>(varcmp.size());
+    const auto componentCount = static_cast<int>(varcmp.size());
     double V1 = 0.0, VarV1 = 0.0, Cov12 = 0.0;
     for (int i = 0; i < componentCount - 1; i++) {
         V1 += value(varcmp[i]);

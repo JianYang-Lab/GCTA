@@ -59,15 +59,15 @@ inline int split_legacy_string(const std::string& str, std::vector<std::string>&
     std::string symbolPool = "`1234567890-=~!@#$%^&*()_+qwertyuiop[]\\asdfghjkl;'zxcvbnm,./QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>? \t\n";
     std::string::size_type pos;
 
-    for (int i = 0; i < separator.size(); i++) {
-        pos = symbolPool.find(separator[i]);
+    for (char symbol : separator) {
+        pos = symbolPool.find(symbol);
         if (pos != std::string::npos) symbolPool.erase(symbolPool.begin() + pos);
     }
 
-    for (int i = 0; i < str.size(); i++) {
-        if (symbolPool.find(str[i]) != std::string::npos) {
+    for (char symbol : str) {
+        if (symbolPool.find(symbol) != std::string::npos) {
             if (!look) look = true;
-            strBuf += str[i];
+            strBuf += symbol;
         } else if (look) {
             look = false;
             fields.push_back(strBuf);
@@ -107,22 +107,22 @@ inline void match_legacy_ids(const std::vector<std::string>& first,
     std::map<std::string, int> positions;
     for (int i = 0; i < second.size(); i++) positions.insert(std::pair<std::string, int>(second[i], i));
 
-    for (int i = 0; i < first.size(); i++) {
-        const auto found = positions.find(first[i]);
+    for (const auto& id : first) {
+        const auto found = positions.find(id);
         matches.push_back(found == positions.end() ? -9 : found->second);
     }
 }
 
 // Inline so libraries that do not link utils can still fold legacy ASCII case.
 inline void uppercase_legacy(std::string& str) {
-    for (int i = 0; i < str.size(); i++) {
-        if (str[i] >= 'a' && str[i] <= 'z') str[i] += 'A' - 'a';
+    for (char& symbol : str) {
+        if (symbol >= 'a' && symbol <= 'z') symbol += 'A' - 'a';
     }
 }
 
 inline void lowercase_legacy(std::string& str) {
-    for (int i = 0; i < str.size(); i++) {
-        if (str[i] >= 'A' && str[i] <= 'Z') str[i] -= 'A' - 'a';
+    for (char& symbol : str) {
+        if (symbol >= 'A' && symbol <= 'Z') symbol -= 'A' - 'a';
     }
 }
 

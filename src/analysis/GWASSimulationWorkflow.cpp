@@ -38,7 +38,7 @@ void GWASSimulationWorkflow::run() {
     std::vector<int> qtl_pos = std::move(qtl.positions);
     std::vector<int> have_eff = std::move(qtl.haveEffects);
     std::vector<double> qtl_eff = std::move(qtl.effects);
-    const int qtl_num = static_cast<int>(qtl_pos.size());
+    const auto qtl_num = static_cast<int>(qtl_pos.size());
     update_id_map_kp(qtl_name, snp_name_map_, include_);
 
     // Generate QTL effects

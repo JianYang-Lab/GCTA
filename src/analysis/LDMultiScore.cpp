@@ -92,10 +92,10 @@ LDMultiScore::Membership LDMultiScore::membership(
     for (int i = 0; i < static_cast<int>(include.size()); i++) {
         snpMap.insert(std::make_pair(snpNames[include[i]], i));
     }
-    const std::map<std::string, int>::iterator end = snpMap.end();
+    const auto end = snpMap.end();
     for (int i = 0; i < static_cast<int>(setNames.size()); i++) {
         for (int j = 0; j < static_cast<int>(setNames[i].size()); j++) {
-            const std::map<std::string, int>::iterator found = snpMap.find(setNames[i][j]);
+            const auto found = snpMap.find(setNames[i][j]);
             if (found == end) continue;
             result.setFlags[i][found->second] = true;
             result.matchCounts[i]++;

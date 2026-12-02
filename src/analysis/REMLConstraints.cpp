@@ -13,7 +13,7 @@ int constrainUnivariateImpl(REMLConstraints::Vector<Scalar>& varcmp,
     int num = 0;
     std::vector<int> constrain(varcmp.size());
 
-    const int componentCount = static_cast<int>(varcmp.size());
+    const auto componentCount = static_cast<int>(varcmp.size());
     for (int i = 0; i < componentCount; i++) {
         if (varcmp[i] < 0) {
             delta += floorValue - varcmp[i];
@@ -41,7 +41,7 @@ int constrainBivariateImpl(REMLConstraints::Vector<Scalar>& varcmp,
     int num = 0;
     std::vector<int> constrain(varcmp.size());
 
-    const int trait1Count = static_cast<int>(trait1Positions.size());
+    const auto trait1Count = static_cast<int>(trait1Positions.size());
     for (int i = 0; i < trait1Count; i++) {
         const int pos = trait1Positions[i];
         if (varcmp[pos] < 0) {
@@ -62,7 +62,7 @@ int constrainBivariateImpl(REMLConstraints::Vector<Scalar>& varcmp,
     // Delta is not reset: trait 2 adds to trait 1's divided value and divides
     // the result again, even when no trait-2 component was constrained.
     num = 0;
-    const int trait2Count = static_cast<int>(trait2Positions.size());
+    const auto trait2Count = static_cast<int>(trait2Positions.size());
     for (int i = 0; i < trait2Count; i++) {
         const int pos = trait2Positions[i];
         if (varcmp[pos] < 0) {
@@ -79,8 +79,8 @@ int constrainBivariateImpl(REMLConstraints::Vector<Scalar>& varcmp,
     }
 
     num = 0;
-    for (int i = 0; i < static_cast<int>(constrain.size()); i++) {
-        if (constrain[i] == 1) num++;
+    for (int value : constrain) {
+        if (value == 1) num++;
     }
 
     return num;

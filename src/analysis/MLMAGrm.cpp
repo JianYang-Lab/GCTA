@@ -17,7 +17,7 @@ void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vect
 
     // count the number of missing genotypes
     std::vector<std::vector<int>> missPos(num_indi);
-    bool* X_bool = new bool[num_indi * num_snp];
+    auto* X_bool = new bool[num_indi * num_snp];
     for (i = 0; i < num_indi; i++) {
         for (j = 0; j < num_snp; j++) {
             k = i * num_snp + j;

@@ -21,8 +21,8 @@ REMLDesign::Matrix<Scalar> REMLDesign::coefficientMatrix(
     if (values.size() > 0.5 * labels.size()) LOGGER.e(0, tooManyClasses);
     if (values.size() == 1) LOGGER.e(0, singleClass);
 
-    const int rowCount = static_cast<int>(labels.size());
-    const int columnCount = static_cast<int>(values.size());
+    const auto rowCount = static_cast<int>(labels.size());
+    const auto columnCount = static_cast<int>(values.size());
     std::map<std::string, int> valueIndex;
     for (int i = 0; i < columnCount; i++) {
         valueIndex.insert(std::pair<std::string, int>(values[i], i));

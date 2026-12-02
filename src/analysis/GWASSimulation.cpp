@@ -83,7 +83,7 @@ void GWASSimulation::writePhenotypes(const std::vector<std::vector<double>>& val
     if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     for (int i = 0; i < static_cast<int>(keep.size()); i++) {
         output << familyIds[keep[i]] << " " << individualIds[keep[i]] << " ";
-        for (int j = 0; j < static_cast<int>(values.size()); j++) output << values[j][i] << " ";
+        for (const std::vector<double>& column : values) output << column[i] << " ";
         output << std::endl;
     }
     output.close();
@@ -123,7 +123,7 @@ void GWASSimulation::run(const Input& input) {
             controlBuffer = 0;
             std::vector<double> sorted(values[i]);
             std::stable_sort(sorted.begin(), sorted.end());
-            const int numControls = static_cast<int>(input.totalIndividuals * (1.0 - input.prevalence));
+            const auto numControls = static_cast<int>(input.totalIndividuals * (1.0 - input.prevalence));
             const double threshold = 0.5 * (sorted[numControls] + sorted[numControls - 1]);
             for (int j = 0; j < static_cast<int>(input.keep.size()); j++) {
                 if (values[i][j] > threshold) {

@@ -36,7 +36,7 @@ int getVMemKB() { // Note: this value is in KB!
     int result = -1;
     char line[128];
 
-    while (fgets(line, 128, file) != NULL) {
+    while (fgets(line, 128, file) != nullptr) {
         if (strncmp(line, "VmSize:", 7) == 0) {
             result = parseLine(line);
             break;
@@ -51,7 +51,7 @@ int getMemKB() {
     int result = -1;
     char line[128];
 
-    while (fgets(line, 128, file) != NULL) {
+    while (fgets(line, 128, file) != nullptr) {
         if (strncmp(line, "VmRSS:", 6) == 0) {
             result = parseLine(line);
             break;
@@ -66,7 +66,7 @@ int getMemPeakKB() {
     int result = -1;
     char line[128];
 
-    while (fgets(line, 128, file) != NULL) {
+    while (fgets(line, 128, file) != nullptr) {
         if (strncmp(line, "VmHWM:", 6) == 0) {
             result = parseLine(line);
             break;
@@ -81,7 +81,7 @@ int getVMPeakKB() {
     int result = -1;
     char line[128];
 
-    while (fgets(line, 128, file) != NULL) {
+    while (fgets(line, 128, file) != nullptr) {
         if (strncmp(line, "VmPeak:", 6) == 0) {
             result = parseLine(line);
             break;

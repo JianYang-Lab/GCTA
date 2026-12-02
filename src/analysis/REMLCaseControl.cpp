@@ -13,7 +13,7 @@ template <typename Scalar>
 bool REMLCaseControl::classify(
     const Eigen::Matrix<Scalar, Eigen::Dynamic, 1>& phenotype, bool bivariate,
     double& caseProportion) {
-    const int numIndi = static_cast<int>(phenotype.size());
+    const auto numIndi = static_cast<int>(phenotype.size());
     double case_num = 0.0;
     std::vector<double> value(numIndi);
     for (int i = 0; i < numIndi; i++) value[i] = phenotype(i);

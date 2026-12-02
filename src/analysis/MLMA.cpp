@@ -38,7 +38,7 @@ MLMA::LocoChromosomes MLMA::locoChromosomes(const std::vector<int>& markerChromo
 }
 
 bool MLMA::invertFlatLU(int dimension, float* matrix, double& logdet) {
-    double* Vi_mkl = new double[dimension * dimension];
+    auto* Vi_mkl = new double[dimension * dimension];
 
     #pragma omp parallel for
     for (uint64_t i = 0; i < dimension; i++) {
@@ -48,9 +48,9 @@ bool MLMA::invertFlatLU(int dimension, float* matrix, double& logdet) {
     }
 
     int lapackDimension = (int)dimension;
-    int* IPIV = new int[dimension + 1];
+    auto* IPIV = new int[dimension + 1];
     int LWORK = lapackDimension * lapackDimension;
-    double* WORK = new double[dimension * dimension];
+    auto* WORK = new double[dimension * dimension];
     int INFO;
 #if GCTA_CPU_x86
     dgetrf(&lapackDimension, &lapackDimension, Vi_mkl, &lapackDimension, IPIV, &INFO);
@@ -196,9 +196,9 @@ MLMA::Result<Scalar> MLMA::run(const Input<Scalar>& input) {
     const unsigned long numMarker = input.markerCount;
     double xtViX = 0.0;
     double chisq = 0.0;
-    float* genotypes = new float[numIndi];
-    float* viX = new float[numIndi];
-    float* vi = new float[numIndi * numIndi];
+    auto* genotypes = new float[numIndi];
+    auto* viX = new float[numIndi];
+    auto* vi = new float[numIndi * numIndi];
     #pragma omp parallel for
     for (unsigned long i = 0; i < numIndi; i++) {
         for (unsigned long j = 0; j < numIndi; j++) vi[i * numIndi + j] = input.inverseVariance(i, j);
@@ -251,12 +251,12 @@ MLMA::Result<Scalar> MLMA::runWithCovariates(const CovariateInput<Scalar>& input
     const unsigned long columnCount = input.covariateCount + 1;
     double chisq = 0.0;
     double logdet = 0.0;
-    float* vi = new float[numIndi * numIndi];
-    float* genotypes = new float[numIndi * columnCount];
-    float* viX = new float[numIndi * columnCount];
-    float* xtViX = new float[columnCount * columnCount];
-    float* xtViY = new float[columnCount];
-    float* coefficients = new float[columnCount];
+    auto* vi = new float[numIndi * numIndi];
+    auto* genotypes = new float[numIndi * columnCount];
+    auto* viX = new float[numIndi * columnCount];
+    auto* xtViX = new float[columnCount * columnCount];
+    auto* xtViY = new float[columnCount];
+    auto* coefficients = new float[columnCount];
     #pragma omp parallel for
     for (unsigned long i = 0; i < numIndi; i++) {
         for (unsigned long j = 0; j < numIndi; j++) vi[i * numIndi + j] = input.inverseVariance(i, j);

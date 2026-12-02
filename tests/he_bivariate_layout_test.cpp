@@ -116,7 +116,7 @@ bool expectPhenotypes(const HERegression::Vector<Scalar>& actual,
     const std::size_t common =
         std::min(static_cast<std::size_t>(actual.size()), expected.size());
     for (std::size_t i = 0; i < common; i++) {
-        const double value = static_cast<double>(actual(static_cast<int>(i)));
+        const auto value = static_cast<double>(actual(static_cast<int>(i)));
         if (std::isnan(expected[i])) {
             if (std::isnan(value)) continue;
             ok = check(false, label + " row " + std::to_string(i) + " is " + std::to_string(value) + ", expected NaN");

@@ -12,7 +12,7 @@ static_assert(std::numeric_limits<double>::is_iec559, "Not a supported compiler"
 
 // two step to inverse the matrix
 
-enum INVmethod {
+enum class INVmethod : unsigned {
     INV_LLT = 1,
     INV_LU = 2,
     INV_QR = 3,
@@ -57,43 +57,43 @@ bool SquareMatrixInverse(MatrixType& matrix, double& logdet, int& rank, INVmetho
     int dimension = matrix.rows();
     bool ret = false;
     switch (method) {
-    case INV_LLT: {
+    case INVmethod::INV_LLT: {
         if (_LLT(matrix, logdet)) {
-            method = INV_LLT;
+            method = INVmethod::INV_LLT;
             ret = true;
             break;
         }
     }
-    case INV_LU: {
+    case INVmethod::INV_LU: {
         Eigen::PartialPivLU<MatrixType> lu(matrix);
         double det = lu.determinant();
         if (det >= 1e-10 || det <= -1e-10) {
             logdet = lu.matrixLU().diagonal().array().abs().log().sum();
             matrix = lu.inverse();
-            method = INV_LU;
+            method = INVmethod::INV_LU;
             ret = true;
             break;
         }
     }
-    case INV_QR: {
+    case INVmethod::INV_QR: {
         Eigen::HouseholderQR<MatrixType> qr(matrix);
         double det = qr.absDeterminant();
         if (det > 1e-16) {
             logdet = qr.logAbsDeterminant();
             matrix = qr.solve(MatrixType::Identity(dimension, dimension));
-            method = INV_QR;
+            method = INVmethod::INV_QR;
             ret = true;
             break;
         }
     }
-    case INV_FQR:
+    case INVmethod::INV_FQR:
         // not necessary
         {
             Eigen::ColPivHouseholderQR<MatrixType> qr(matrix);
             if (qr.isInvertible()) {
                 logdet = qr.logAbsDeterminant();
                 matrix = qr.inverse();
-                method = INV_QR;
+                method = INVmethod::INV_QR;
                 ret = true;
                 break;
             } else {
@@ -105,11 +105,11 @@ bool SquareMatrixInverse(MatrixType& matrix, double& logdet, int& rank, INVmetho
                 }
             }
         }
-    case INV_SVD:;
+    case INVmethod::INV_SVD:;
     default:
         rank = 0;
         ret = false;
-        method = INV_ERR;
+        method = INVmethod::INV_ERR;
     }
     return ret;
 }

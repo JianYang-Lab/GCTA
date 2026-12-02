@@ -26,10 +26,10 @@ class Pheno {
     Pheno();
     uint8_t get_mask(uint32_t ori_index);
     void filter_sex();
-    uint32_t count_raw();
+    uint32_t count_raw() const;
     static void set_keep(std::vector<std::string>& indi_marks, std::vector<std::string>& marks, std::vector<uint32_t>& keeps, bool isKeep);
     static void reinit_rm(std::vector<uint32_t>& keeps, std::vector<uint32_t>& rms, int total_sample_number);
-    uint32_t count_keep();
+    uint32_t count_keep() const;
     uint32_t count_male();
     std::vector<std::string> get_id(int from_index, int to_index, std::string delim = "\t");
     std::vector<uint32_t>& get_index_keep();
@@ -45,7 +45,7 @@ class Pheno {
 
     static int registerOption(std::map<std::string, std::vector<std::string>>& options);
     static void processMain();
-    static std::vector<std::string> read_sublist(std::string sublist_file, std::vector<std::vector<double>>* phenos = NULL, std::vector<int>* keep_row = NULL);
+    static std::vector<std::string> read_sublist(std::string sublist_file, std::vector<std::vector<double>>* phenos = nullptr, std::vector<int>* keep_row = nullptr);
 
   private:
     std::vector<std::string> fid;

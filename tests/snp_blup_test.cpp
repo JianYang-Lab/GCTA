@@ -147,7 +147,7 @@ bool testAlignGeneticValues(const std::string& name) {
     const std::vector<int> keep{0, 1, 2, 2};
     const REMLSampleLayout::SampleMap sampleMap =
         REMLSampleLayout::makeSampleMap(familyIds, individualIds, keep);
-    const Scalar sentinel = static_cast<Scalar>(-9876.5);
+    const auto sentinel = static_cast<Scalar>(-9876.5);
     SNPBLUP::Matrix<Scalar> destination(4, 3);
     destination.setConstant(sentinel);
     Scalar* const data = destination.data();

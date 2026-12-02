@@ -63,7 +63,7 @@ bool expectNormalized(const REMLDiagonal::Matrix<Scalar>& matrix,
                    label + " diagonal row " + std::to_string(i) + " is " + std::to_string(static_cast<double>(matrix(i, i))) + ", expected exactly 1") &&
              ok;
         for (int j = 0; j < 3; j++) {
-            const double actual = static_cast<double>(matrix(i, j));
+            const auto actual = static_cast<double>(matrix(i, j));
             ok = check(std::abs(actual - expected[i][j]) <= tolerance,
                        label + " entry (" + std::to_string(i) + "," + std::to_string(j) + ") is " + std::to_string(actual) + ", expected " + std::to_string(expected[i][j])) &&
                  ok;

@@ -203,7 +203,7 @@ bool checkFileReadable(std::string filename) {
 }
 
 uint64_t getFileSize(FILE* file) {
-    if (file == NULL) {
+    if (file == nullptr) {
         return 0;
     }
     fseek(file, 0, SEEK_END);

@@ -42,12 +42,12 @@
 
 class Logger {
   public:
-    enum Type { INFO,
-                PROMPT,
-                PROGRESS,
-                WARN,
-                ERROR,
-                DEBUG };
+    enum class Type : unsigned { INFO,
+                                 PROMPT,
+                                 PROGRESS,
+                                 WARN,
+                                 ERROR,
+                                 DEBUG };
 
     void Log(int level, Type type, const std::string& prompt, const std::string& message);
     void e(int level, const std::string& message, const std::string& title = empty);
@@ -67,7 +67,7 @@ class Logger {
     template <typename T>
     Logger& operator<<(const T& value) {
         std::cout << value;
-        if (m_stat != PROGRESS) {
+        if (m_stat != Type::PROGRESS) {
             m_logFile << value;
         }
         return *m_pThis;
@@ -90,10 +90,8 @@ class Logger {
     static std::mutex log_mutex;
 
     Logger();
-    Logger(const Logger&) {};
-    Logger& operator=(const Logger&) {
-        return *this;
-    };
+    Logger(const Logger&) = default;
+    Logger& operator=(const Logger&) = default;
     bool check();
     static Type m_stat;
     static std::string m_FileName;

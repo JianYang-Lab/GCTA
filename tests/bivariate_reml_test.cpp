@@ -123,7 +123,7 @@ bool checkMatrix(const Matrix<Scalar>& actual, const Dense& expected,
                "matrix dimensions differ")) return false;
     for (int i = 0; i < actual.rows(); i++) {
         for (int j = 0; j < actual.cols(); j++) {
-            const double actualValue = static_cast<double>(actual(i, j));
+            const auto actualValue = static_cast<double>(actual(i, j));
             const double expectedValue = expected(i, j);
             const double scale = std::max(1.0, std::abs(expectedValue));
             if (std::abs(actualValue - expectedValue) > tolerance * scale) {
@@ -1081,7 +1081,7 @@ std::vector<double> constrainOracle(std::vector<double> values,
                                     const BivariateREML::CorrelationLayout& layout,
                                     bool ignoreResidualCovariance,
                                     double diagonalScale, bool backward) {
-    const int covarianceCount = static_cast<int>(layout.covariance.size());
+    const auto covarianceCount = static_cast<int>(layout.covariance.size());
     int varianceOffset = static_cast<int>(layout.trait1.size()) - covarianceCount;
     if (ignoreResidualCovariance) varianceOffset--;
     for (int step = 0; step < covarianceCount; step++) {
@@ -1386,10 +1386,10 @@ bool testCalculateNonPositiveProduct(double tolerance) {
     const Dense informationDense = correlationInformation(6);
     const double values[2][3] = {{0.0, 1.2, 0.4}, {-0.8, 1.2, 0.4}};
 
-    for (int c = 0; c < 2; c++) {
+    for (const auto& row : values) {
         Vector<Scalar> varcmp(6);
-        varcmp << static_cast<Scalar>(values[c][0]),
-            static_cast<Scalar>(values[c][1]), static_cast<Scalar>(values[c][2]),
+        varcmp << static_cast<Scalar>(row[0]),
+            static_cast<Scalar>(row[1]), static_cast<Scalar>(row[2]),
             static_cast<Scalar>(0.5), static_cast<Scalar>(0.6),
             static_cast<Scalar>(0.1);
         Vector<Scalar> rg;
@@ -1476,10 +1476,10 @@ bool testFloatScalarRounding() {
     const double bracket =
         correlationVarianceOracle(varcmpDense, informationFromScalar, layout, 0) /
         ((varcmpDense(2, 0) / root) * (varcmpDense(2, 0) / root));
-    const float expectedVariance = static_cast<float>(
+    const auto expectedVariance = static_cast<float>(
         static_cast<double>(expectedRg * expectedRg) * bracket);
-    const float promotedRg = static_cast<float>(varcmpDense(2, 0) / root);
-    const float promotedVariance = static_cast<float>(
+    const auto promotedRg = static_cast<float>(varcmpDense(2, 0) / root);
+    const auto promotedVariance = static_cast<float>(
         (varcmpDense(2, 0) / root) * (varcmpDense(2, 0) / root) * bracket);
 
     if (!check(std::abs(static_cast<double>(promotedRg - expectedRg)) >

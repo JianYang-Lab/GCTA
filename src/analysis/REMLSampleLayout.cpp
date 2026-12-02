@@ -15,7 +15,7 @@ REMLSampleLayout::SampleMap REMLSampleLayout::makeSampleMap(
     const std::vector<std::string>& individualIds,
     const std::vector<int>& keep) {
     SampleMap samples;
-    const int sampleCount = static_cast<int>(keep.size());
+    const auto sampleCount = static_cast<int>(keep.size());
     samples.ids.reserve(keep.size());
     for (int i = 0; i < sampleCount; i++) {
         const std::string id =

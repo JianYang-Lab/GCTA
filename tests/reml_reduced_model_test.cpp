@@ -152,8 +152,8 @@ struct Oracle {
 // determinant, P and its determinant, Py, and the restricted log likelihood.
 Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
                    double phenotypicVarianceValue) {
-    const int sampleCount = static_cast<int>(fixture.phenotype.size());
-    const int componentCount = static_cast<int>(indices.size());
+    const auto sampleCount = static_cast<int>(fixture.phenotype.size());
+    const auto componentCount = static_cast<int>(indices.size());
     Oracle oracle;
     oracle.variance =
         Eigen::VectorXd::Constant(componentCount,
@@ -181,7 +181,7 @@ Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
 Eigen::VectorXd expectationMaximizationUpdate(const Fixture& fixture,
                                               const std::vector<int>& indices,
                                               const Oracle& initial) {
-    const int sampleCount = static_cast<int>(fixture.phenotype.size());
+    const auto sampleCount = static_cast<int>(fixture.phenotype.size());
     Eigen::VectorXd updated = initial.variance;
     for (int i = 0; i < static_cast<int>(indices.size()); i++) {
         const Eigen::MatrixXd& component = fixture.components[indices[i]];
@@ -195,8 +195,8 @@ Eigen::VectorXd expectationMaximizationUpdate(const Fixture& fixture,
 
 Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
                    const Eigen::VectorXd& variance) {
-    const int sampleCount = static_cast<int>(fixture.phenotype.size());
-    const int componentCount = static_cast<int>(indices.size());
+    const auto sampleCount = static_cast<int>(fixture.phenotype.size());
+    const auto componentCount = static_cast<int>(indices.size());
     Oracle oracle;
     oracle.variance = variance;
 

@@ -50,8 +50,8 @@ void readGrmFile(const GRMWorkflow::Options& options, const std::string& grmFile
 void mergeGrms(const GRMWorkflow::Options& options, State& state) {
     const std::vector<std::string> grmFiles = GRMMerge::readFileList(options.grmFile, true);
 
-    for (int f = 0; f < static_cast<int>(grmFiles.size()); f++) {
-        const GRMMerge::IdFile ids = readIds(grmFiles[f], false, state);
+    for (const std::string& grmFile : grmFiles) {
+        const GRMMerge::IdFile ids = readIds(grmFile, false, state);
         keep_id_map(ids.ids, state.samples.idMap, state.samples.keep);
     }
     std::vector<std::string> commonIds;
@@ -59,7 +59,7 @@ void mergeGrms(const GRMWorkflow::Options& options, State& state) {
         commonIds.push_back(state.samples.familyIds[state.samples.keep[i]] + ":" +
                             state.samples.individualIds[state.samples.keep[i]]);
     }
-    const int count = static_cast<int>(commonIds.size());
+    const auto count = static_cast<int>(commonIds.size());
     if (count == 0) LOGGER.e(0, "no individual is in common among the GRM files.");
     else LOGGER << count << " individuals in common in the GRM files." << std::endl;
 
@@ -94,7 +94,7 @@ void keepIndividuals(const std::string& filename, State& state) {
 
 void removeIndividuals(const std::string& filename, State& state) {
     const std::vector<std::string> ids = readIndividualList(filename);
-    const int previous = static_cast<int>(state.samples.keep.size());
+    const auto previous = static_cast<int>(state.samples.keep.size());
     remove_id_map(ids, state.samples.idMap, state.samples.keep);
     LOGGER << previous - static_cast<int>(state.samples.keep.size())
            << " individuals are removed from [" + filename + "] and there are "

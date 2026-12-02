@@ -188,8 +188,8 @@ void runImpl(const UnivariateREMLWorkflow::Options& options) {
         grmFiles.push_back(options.grmFile);
     } else if (options.multiGrm) {
         grmFiles = GRMMerge::readFileList(options.grmFile, false);
-        for (int i = 0; i < static_cast<int>(grmFiles.size()); i++) {
-            readGrmIds(grmFiles[i], false, state);
+        for (const std::string& grmFile : grmFiles) {
+            readGrmIds(grmFile, false, state);
             keep_id_map(state.grmIds, state.samples.idMap, state.samples.keep);
         }
     }
@@ -261,7 +261,7 @@ void runImpl(const UnivariateREMLWorkflow::Options& options) {
             state.samples.familyIds, state.samples.individualIds,
             state.samples.keep, phenotypes.rows.ids, phenotypes.rows.values,
             options.selectedTrait);
-    const int sampleCount = static_cast<int>(state.samples.keep.size());
+    const auto sampleCount = static_cast<int>(state.samples.keep.size());
     if (sampleCount < 1) LOGGER.e(0, "no individual is in common among the input files.");
     std::vector<std::string> commonIds = std::move(layout.ids);
     std::map<std::string, int> commonIdRows = std::move(layout.idRows);

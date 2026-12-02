@@ -1278,7 +1278,7 @@ bool testSelectBackward() {
         const COJO::BackwardJoint<Scalar> jointCallback =
             [&](const std::vector<int>& indices, COJO::Vector<Scalar>& callbackEffects,
                 COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
-                const int call = static_cast<int>(jointSelected.size());
+                const auto call = static_cast<int>(jointSelected.size());
                 jointSelected.push_back(indices);
                 events.push_back(1000 + call);
                 callbackEffects.resize(indices.size());
@@ -1463,7 +1463,7 @@ struct StepwiseFixture {
     uint64_t topSNPs;
     std::vector<int> events;
     std::vector<std::vector<int>> entrySelected, entryRemaining, backwardSelected;
-    bool aliases;
+    bool aliases = true;
     std::function<bool(std::vector<int>&, std::vector<int>&)> entryAction;
     std::function<void(std::vector<int>&)> backwardAction;
     COJO::StepwiseEntry<Scalar> entryCallback;
@@ -1475,11 +1475,11 @@ struct StepwiseFixture {
                                                             standardErrors(COJO::Vector<Scalar>::Constant(2, Scalar(-2.0))),
                                                             pvalues(COJO::Vector<Scalar>::Constant(2, Scalar(-3.0))),
                                                             marginalChisq(chisq), marginalPvalues(pvalue), includeCount(count), cutoff(pCutoff),
-                                                            algorithm(selectionAlgorithm), topSNPs(top), aliases(true) {
+                                                            algorithm(selectionAlgorithm), topSNPs(top) {
         entryCallback = [this](std::vector<int>& indices, std::vector<int>& candidates,
                                COJO::Vector<Scalar>& callbackEffects, COJO::Vector<Scalar>& se,
                                COJO::Vector<Scalar>& callbackPvalues) {
-            const int call = static_cast<int>(entrySelected.size());
+            const auto call = static_cast<int>(entrySelected.size());
             events.push_back(1);
             entrySelected.push_back(indices);
             entryRemaining.push_back(candidates);
@@ -1493,7 +1493,7 @@ struct StepwiseFixture {
         };
         backwardCallback = [this](std::vector<int>& indices, COJO::Vector<Scalar>& callbackEffects,
                                   COJO::Vector<Scalar>& se, COJO::Vector<Scalar>& callbackPvalues) {
-            const int call = static_cast<int>(backwardSelected.size());
+            const auto call = static_cast<int>(backwardSelected.size());
             events.push_back(2);
             backwardSelected.push_back(indices);
             aliases = aliases && &indices == &selected && &callbackEffects == &effects &&

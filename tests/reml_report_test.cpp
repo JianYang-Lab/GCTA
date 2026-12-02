@@ -137,7 +137,7 @@ Vector<Scalar> makeVector(std::initializer_list<double> values) {
 
 template <typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
-    const int rowCount = static_cast<int>(rows.size());
+    const auto rowCount = static_cast<int>(rows.size());
     const int columnCount =
         rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
     Matrix<Scalar> result(rowCount, columnCount);

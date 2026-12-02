@@ -108,7 +108,7 @@ bool testNoBend() {
 template <typename Scalar>
 bool testThreshold() {
     const double threshold = 1e-6;
-    const Scalar literal = static_cast<Scalar>(threshold);
+    const auto literal = static_cast<Scalar>(threshold);
 
     // The comparison uses the double literal 1e-6. A float value equal to
     // 1e-6 is already above that threshold, so only the double instantiation

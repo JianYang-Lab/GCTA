@@ -160,8 +160,7 @@ std::vector<std::string> SummaryFile::removeFreqDiffSnps(
     int ntrait, double freqThresh, const std::string& outfileName) {
     std::vector<std::string> afSnps;
 
-    for (std::size_t i = 0; i < metaSnpRemain.size(); i++) {
-        const int snpIndex = metaSnpRemain[i];
+    for (int snpIndex : metaSnpRemain) {
         const std::string& snpName = metaSnpName[snpIndex];
         std::vector<double> snpFreq;
 
@@ -339,10 +338,10 @@ double SummaryFile::readSingleTraitTxt(std::istream& input, const std::string& f
 
         if (!missing) {
             const Scalar hValue = 2 * snpFreq(index) * (1 - snpFreq(index));
-            const double heterozygosity = static_cast<double>(hValue);
-            const double beta = static_cast<double>(snpB(index));
-            const double se = static_cast<double>(snpSe(index));
-            const double sample_size = static_cast<double>(snpN(index));
+            const auto heterozygosity = static_cast<double>(hValue);
+            const auto beta = static_cast<double>(snpB(index));
+            const auto se = static_cast<double>(snpSe(index));
+            const auto sample_size = static_cast<double>(snpN(index));
             variances.push_back(heterozygosity * beta * beta + heterozygosity * sample_size * se * se);
         }
     }
@@ -403,10 +402,10 @@ double SummaryFile::readSingleTraitGz(std::istream& input, const std::string& fi
 
         if (!missing) {
             const Scalar hValue = 2 * snpFreq(index) * (1 - snpFreq(index));
-            const double heterozygosity = static_cast<double>(hValue);
-            const double beta = static_cast<double>(snpB(index));
-            const double se = static_cast<double>(snpSe(index));
-            const double sample_size = static_cast<double>(snpN(index));
+            const auto heterozygosity = static_cast<double>(hValue);
+            const auto beta = static_cast<double>(snpB(index));
+            const auto se = static_cast<double>(snpSe(index));
+            const auto sample_size = static_cast<double>(snpN(index));
             variances.push_back(heterozygosity * beta * beta + heterozygosity * sample_size * se * se);
         }
     }

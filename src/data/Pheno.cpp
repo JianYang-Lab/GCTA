@@ -155,8 +155,7 @@ void Pheno::filter_sex() {
     std::vector<uint32_t> male_index;
     new_index.reserve(index_keep.size());
     uint32_t valid_index = 0;
-    for (int i = 0; i < index_keep.size(); i++) {
-        uint32_t index = index_keep[i];
+    for (uint32_t index : index_keep) {
         int8_t sex_item = sex[index];
         switch (sex_item) {
         case 1:
@@ -214,7 +213,7 @@ std::vector<std::string> Pheno::read_sublist(std::string sublist_file, std::vect
     std::vector<int> keep_row;
     std::string err_file = "the file [" + sublist_file + "]";
 
-    const double dNAN = strtod("nan", NULL);
+    const double dNAN = strtod("nan", nullptr);
 
     std::string line;
     int last_length = 0;
@@ -465,11 +464,11 @@ void Pheno::read_sample(std::string sample_file) {
         if (line_elements.size() == col_num) {
             fid.push_back(line_elements[0]);
             pid.push_back(line_elements[1]);
-            fa_id.push_back("0");
-            mo_id.push_back("0");
+            fa_id.emplace_back("0");
+            mo_id.emplace_back("0");
             mark.push_back(line_elements[0] + "\t" + line_elements[1]);
             sex.push_back(sex_map[line_elements[3]]);
-            pheno.push_back(strtod("nan", NULL)); // 5
+            pheno.push_back(strtod("nan", nullptr)); // 5
         } else {
             LOGGER.e(0, "line " + std::to_string(line_number + 3) + " has different number of columns.");
         }
@@ -511,7 +510,7 @@ void Pheno::read_fam(std::string fam_file) {
         fa_id.push_back(line_elements[2]);
         mo_id.push_back(line_elements[3]);
         sex.push_back(std::stoi(line_elements[4]));
-        pheno.push_back(strtod("nan", NULL)); // 5
+        pheno.push_back(strtod("nan", nullptr)); // 5
         last_length = line_elements.size();
 
         index_keep.push_back(line_number - 1);
@@ -524,8 +523,7 @@ void Pheno::read_fam(std::string fam_file) {
 
 uint32_t Pheno::getSeed() {
     boost::crc_32_type result;
-    for (int i = 0; i < pid.size(); i++) {
-        std::string pid_text = pid[i];
+    for (const std::string& pid_text : pid) {
         const char* pid_chars = pid_text.data();
         result.process_bytes(pid_chars, pid_text.size());
     }
@@ -580,11 +578,11 @@ void Pheno::get_pheno(std::vector<std::string>& ids, std::vector<double>& pheno)
     }
 }
 
-uint32_t Pheno::count_raw() {
+uint32_t Pheno::count_raw() const {
     return num_ind;
 }
 
-uint32_t Pheno::count_keep() {
+uint32_t Pheno::count_keep() const {
     return num_keep;
 }
 

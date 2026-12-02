@@ -80,25 +80,25 @@ class FastFAM {
     int numi_indi;
     uint32_t num_marker;
     uint32_t num_finished_marker = 0;
-    float* beta = NULL;
-    float* se = NULL;
-    double* p = NULL;
-    double* padj = NULL;
-    uint8_t* rConverge = NULL;
-    uint32_t* countMarkers = NULL;
-    float* af = NULL;
-    float* info = NULL;
+    float* beta = nullptr;
+    float* se = nullptr;
+    double* p = nullptr;
+    double* padj = nullptr;
+    uint8_t* rConverge = nullptr;
+    uint32_t* countMarkers = nullptr;
+    float* af = nullptr;
+    float* info = nullptr;
     bool bOutResAll = false;
-    double* p_geno = NULL;
-    double* p_interaction = NULL;
-    float* beta_geno = NULL;
-    float* beta_interaction = NULL;
-    float* se_geno = NULL;
-    float* se_interaction = NULL;
-    float* cov_geno_interaction = NULL;
-    float* score_geno = NULL;
-    float* score_interaction = NULL;
-    float* score = NULL;
+    double* p_geno = nullptr;
+    double* p_interaction = nullptr;
+    float* beta_geno = nullptr;
+    float* beta_interaction = nullptr;
+    float* se_geno = nullptr;
+    float* se_interaction = nullptr;
+    float* cov_geno_interaction = nullptr;
+    float* score_geno = nullptr;
+    float* score_interaction = nullptr;
+    float* score = nullptr;
 
     bool fam_flag;
     Eigen::MatrixXd H, covar;
@@ -120,7 +120,7 @@ class FastFAM {
 
     // REML
     std::vector<SpMat, Eigen::aligned_allocator<SpMat>> A;
-    void logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, std::vector<double>& varcomp, double& logL, double* Hinv = NULL);
+    void logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std::vector<double>& varcomp, double& logL, double* Hinv = nullptr);
 
     void loadModel();
 
@@ -161,7 +161,7 @@ class FastFAM {
     std::string sFileName;
 
     std::ofstream osOut;
-    FILE* bOut = NULL;
+    FILE* bOut = nullptr;
     std::vector<char> osBuf;
     uint32_t numMarkerOutput = 0;
 
@@ -193,8 +193,8 @@ class FastFAM {
     double binLogL(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix);
 
     void output_res_spa(const std::vector<uint8_t>& isValids, const std::vector<uint32_t> markerIndex);
-    float* Tscore = NULL;
-    float* Tse = NULL;
+    float* Tscore = nullptr;
+    float* Tse = nullptr;
 
     void initVar();
     bool bPreciseCovar = false;

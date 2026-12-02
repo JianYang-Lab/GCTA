@@ -147,9 +147,9 @@ DosageMap::MachDosage DosageMap::readMachDosage(std::istream& input, int snpCoun
                          std::vector<float>(retainedSnpCount));
     std::string line_text, str_buf;
     int k = 0;
-    for (size_t line = 0; line < selected.size(); line++) {
+    for (int selectedFlag : selected) {
         std::getline(input, line_text);
-        if (selected[line] == 0) continue;
+        if (selectedFlag == 0) continue;
         std::stringstream ss(line_text);
         if (!(ss >> str_buf)) break;
         if (!(ss >> str_buf)) break;

@@ -76,7 +76,7 @@ void REMLEnvironment::appendInteractions(
     std::vector<REMLEnvironment::Matrix<Scalar>>& components, int grmCount,
     const REMLEnvironment::Factors<Scalar>& factors) {
     int pos = grmCount;
-    const int sampleCount = static_cast<int>(factors.quantitative.rows());
+    const auto sampleCount = static_cast<int>(factors.quantitative.rows());
     for (int j = 0; j < static_cast<int>(factors.quantitative.cols()); j++) {
         const Matrix<Scalar> interaction =
             factors.quantitative.block(0, j, sampleCount, 1) * factors.quantitative.block(0, j, sampleCount, 1).transpose();

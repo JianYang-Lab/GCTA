@@ -152,14 +152,14 @@ bool testStatisticsCase(const std::vector<AssociationSummary::Row>& rows,
 
     for (std::size_t i = 0; i < expectedSize; ++i) {
         const AssociationSummary::Row& row = rows[acceptedRows[i]];
-        const Scalar beta = static_cast<Scalar>(row.beta);
-        const Scalar se = static_cast<Scalar>(row.se);
+        const auto beta = static_cast<Scalar>(row.beta);
+        const auto se = static_cast<Scalar>(row.se);
         const Scalar chi = beta / se;
         const Scalar chisq =
             static_cast<Scalar>(static_cast<double>(chi) * static_cast<double>(chi));
         const double callbackInput =
             GC ? static_cast<double>(chisq) / GCVal : static_cast<double>(chisq);
-        const Scalar pval = static_cast<Scalar>(0.1 + 0.2 + 1e-6 * callbackInput);
+        const auto pval = static_cast<Scalar>(0.1 + 0.2 + 1e-6 * callbackInput);
 
         if (!check(result.freq[i] == static_cast<Scalar>(row.freq),
                    "statistics frequency differs") ||
@@ -192,12 +192,12 @@ bool testStatistics() {
         bool distinguished = false;
         for (int index : acceptedRows) {
             const AssociationSummary::Row& row = rows[index];
-            const Scalar beta = static_cast<Scalar>(row.beta);
-            const Scalar se = static_cast<Scalar>(row.se);
+            const auto beta = static_cast<Scalar>(row.beta);
+            const auto se = static_cast<Scalar>(row.se);
             const Scalar chi = beta / se;
             const Scalar scalarStage =
                 static_cast<Scalar>(static_cast<double>(chi) * static_cast<double>(chi));
-            const Scalar doubleStage = static_cast<Scalar>(
+            const auto doubleStage = static_cast<Scalar>(
                 (static_cast<double>(beta) / static_cast<double>(se)) *
                 (static_cast<double>(beta) / static_cast<double>(se)));
             if (scalarStage != doubleStage) distinguished = true;

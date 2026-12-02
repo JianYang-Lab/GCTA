@@ -131,8 +131,8 @@ void SBATWorkflow::runGene() {
 
         if (options_.writeSnpset && result.multiSNP) {
             SBAT::RetainedSubset subset{gene_name[i], {}};
-            for (int k = 0; k < result.subset.size(); k++) {
-                subset.snpNames.push_back(snp_name[snp_indx[result.subset[k]]]);
+            for (int index : result.subset) {
+                subset.snpNames.push_back(snp_name[snp_indx[index]]);
             }
             SBAT::writeRetainedSubset(rogoodsnp, subset);
         }
@@ -238,8 +238,8 @@ void SBATWorkflow::runSet() {
 
         if (options_.writeSnpset && result.multiSNP) {
             SBAT::RetainedSubset subset{set_name[i], {}};
-            for (int k = 0; k < result.subset.size(); k++) {
-                subset.snpNames.push_back(snp_name[snp_indx[result.subset[k]]]);
+            for (int index : result.subset) {
+                subset.snpNames.push_back(snp_name[snp_indx[index]]);
             }
             SBAT::writeRetainedSubset(rogoodsnp, subset);
         }
@@ -339,8 +339,8 @@ void SBATWorkflow::runSegment() {
             SBAT::RetainedSubset subset{"SEG" + std::to_string(i) + ":" + std::to_string(set_start_bp[i]) + "-" +
                                             std::to_string(set_end_bp[i]),
                                         {}};
-            for (int k = 0; k < result.subset.size(); k++) {
-                subset.snpNames.push_back(snp_name[snp_indx[result.subset[k]]]);
+            for (int index : result.subset) {
+                subset.snpNames.push_back(snp_name[snp_indx[index]]);
             }
             SBAT::writeRetainedSubset(rogoodsnp, subset);
         }

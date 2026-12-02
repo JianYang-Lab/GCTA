@@ -67,8 +67,8 @@ REMLPrediction::crossValidatedBLUP(
     Vector<Scalar> centeredResidual = residual.array() - residual.mean();
     Vector<Scalar> base = inverseV * centeredResidual;
 
-    const int componentCount = static_cast<int>(componentIndices.size());
-    const int sampleCount = static_cast<int>(phenotype.size());
+    const auto componentCount = static_cast<int>(componentIndices.size());
+    const auto sampleCount = static_cast<int>(phenotype.size());
     result.bBlups.resize(sampleCount, componentCount);
     result.cvBlups.resize(sampleCount, componentCount);
     for (int i = 0; i < componentCount; i++) {

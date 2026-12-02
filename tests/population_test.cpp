@@ -18,7 +18,7 @@ bool check(bool condition, const char* message) {
 
 template <typename Scalar>
 Population::Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
-    const int rowCount = static_cast<int>(rows.size());
+    const auto rowCount = static_cast<int>(rows.size());
     const int columnCount = rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
     Population::Matrix<Scalar> result(rowCount, columnCount);
     int row = 0;

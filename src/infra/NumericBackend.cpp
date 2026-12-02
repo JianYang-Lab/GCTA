@@ -27,7 +27,7 @@ static std::string current_name = "SYSTEM";
 #endif
 
 #if defined(__linux__) && GCTA_CPU_x86
-static void* openblas_handle = NULL;
+static void* openblas_handle = nullptr;
 
 static bool is_amd() {
     unsigned int eax, ebx, ecx, edx;

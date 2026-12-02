@@ -99,7 +99,7 @@ int main() {
         LOGGER.w(0, "named warning", "Caution");
         LOGGER.d(1, "debug info");
         LOGGER.d(0, "named debug", "Trace");
-        LOGGER.Log(1, Logger::ERROR, "Error: ", "nonfatal error");
+        LOGGER.Log(1, Logger::Type::ERROR, "Error: ", "nonfatal error");
     });
     expected += "plain info\n";
     expected += "    Section indented info\n";
@@ -168,7 +168,7 @@ int main() {
         LOGGER << 2.0 << std::endl;
         LOGGER << width_six << 17 << std::endl;
         LOGGER << std::setfill('0') << std::setw(5) << 9 << std::setfill(' ') << std::endl;
-        LOGGER << Logger::PROMPT << "typed stream" << Logger::INFO << std::endl;
+        LOGGER << Logger::Type::PROMPT << "typed stream" << Logger::Type::INFO << std::endl;
         LOGGER << std::defaultfloat;
     });
     expected += "2.000\n";

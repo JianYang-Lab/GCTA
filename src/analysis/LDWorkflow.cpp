@@ -54,12 +54,12 @@ void LDWorkflow::runBlocks() {
 
     std::vector<int> matches, targets;
     std::vector<std::string> includeNames;
-    for (int i = 0; i < static_cast<int>(include_.size()); i++) {
-        includeNames.push_back(snp_name_[include_[i]]);
+    for (int index : include_) {
+        includeNames.push_back(snp_name_[index]);
     }
     match_legacy_ids(ld_target_snp_, includeNames, matches);
-    for (int i = 0; i < static_cast<int>(matches.size()); i++) {
-        if (matches[i] > -1) targets.push_back(matches[i]);
+    for (int match : matches) {
+        if (match > -1) targets.push_back(match);
     }
 
     LOGGER << "Estimating LD structure..." << std::endl;
@@ -149,7 +149,7 @@ void LDWorkflow::runRegion() {
     } else {
         num_snp = static_cast<int>(include_.size());
         check_autosome();
-        const int window_size = static_cast<int>(options_.windowSize);
+        const auto window_size = static_cast<int>(options_.windowSize);
         LOGGER << "\nCalculating LD score between SNPs (block size of " << window_size / 1000 << "Kb with an overlap of " << window_size / 2000 << "Kb between blocks); LD rsq threshold = " << options_.rsqCutoff << ") ... " << std::endl;
         if (options_.dominance) LOGGER << "(SNP genotypes are coded for dominance effects)" << std::endl;
         getLdBlockPoints(brk_pnt1, brk_pnt2, brk_pnt3, window_size);

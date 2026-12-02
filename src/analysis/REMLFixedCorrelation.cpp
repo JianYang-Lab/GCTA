@@ -53,8 +53,8 @@ REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
         if (variance[i] < 1.0e-30) variance[i] = 0.1;
     }
 
-    const int sampleCount = static_cast<int>(input.phenotype.size());
-    const int covariateCount = static_cast<int>(input.covariates.cols());
+    const auto sampleCount = static_cast<int>(input.phenotype.size());
+    const auto covariateCount = static_cast<int>(input.covariates.cols());
     Matrix<Scalar> inverseVX(sampleCount, covariateCount);
     Matrix<Scalar> inverseXtVX(covariateCount, covariateCount);
     Matrix<Scalar> information(reducedComponentIndices.size(),

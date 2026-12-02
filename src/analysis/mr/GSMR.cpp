@@ -21,19 +21,18 @@
 #include <utility>
 #include <vector>
 
-void update_id_map_kp_by_map(std::map<std::string, int>& id_list_map, std::map<std::string, int>& id_map, std::vector<int>& keep) {
+void update_id_map_kp_by_map(const std::map<std::string, int>& id_list_map, std::map<std::string, int>& id_map, std::vector<int>& keep) {
     int i = 0;
     std::map<std::string, int> id_map_buf(id_map);
-    std::map<std::string, int>::iterator iter, iter_buf;
-    for (iter = id_list_map.begin(); iter != id_list_map.end(); iter++) {
-        iter_buf = id_map_buf.find(iter->first);
+    for (const auto& entry : id_list_map) {
+        const auto iter_buf = id_map_buf.find(entry.first);
         if (iter_buf == id_map_buf.end()) continue;
         id_map_buf.erase(iter_buf);
     }
-    for (iter = id_map_buf.begin(); iter != id_map_buf.end(); iter++) id_map.erase(iter->first);
+    for (auto iter = id_map_buf.begin(); iter != id_map_buf.end(); ++iter) id_map.erase(iter->first);
 
     keep.clear();
-    for (iter = id_map.begin(); iter != id_map.end(); iter++) keep.push_back(iter->second);
+    for (const auto& entry : id_map) keep.push_back(entry.second);
     std::stable_sort(keep.begin(), keep.end());
 }
 void MRAnalysis::read_gsmrfile(std::string expo_file_list, std::string outcome_file_list, double gwas_thresh, int nsnp_gsmr, int gsmr_so_alg) {

@@ -30,11 +30,11 @@ class Covar {
     bool getCovarXRaw(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index);
     bool getCovarX(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index);
     bool getEnvirX(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index);
-    bool setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>>* map_order = NULL);
+    bool setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>>* map_order = nullptr);
 
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();
-    static void read_covar(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar = NULL, std::vector<std::map<std::string, int>>* labels = NULL, std::vector<int>* keep_row_p = NULL);
+    static void read_covar(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar = nullptr, std::vector<std::map<std::string, int>>* labels = nullptr, std::vector<int>* keep_row_p = nullptr);
 
   private:
     static std::map<std::string, std::string> options;

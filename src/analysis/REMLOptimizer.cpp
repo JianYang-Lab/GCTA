@@ -67,8 +67,8 @@ REMLOptimizer::UnivariateResult runIteration(
     const REMLOptimizer::Matrix<Scalar>& covariates = input.covariates;
     const REMLOptimizer::Vector<Scalar>& phenotype = input.phenotype;
     const std::vector<std::string>& variableNames = input.variableNames;
-    const int sampleCount = static_cast<int>(phenotype.size());
-    const int componentCount = static_cast<int>(componentIndices.size());
+    const auto sampleCount = static_cast<int>(phenotype.size());
+    const auto componentCount = static_cast<int>(componentIndices.size());
 
     int constraintCount = 0;
     int iteration = 0;

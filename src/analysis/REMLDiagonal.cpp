@@ -11,7 +11,7 @@ void REMLDiagonal::normalizeToUnitDiagonal(REMLDiagonal::Matrix<Scalar>& matrix)
     const double diag_mean = matrix.diagonal().mean();
     LOGGER << "Mean of diagonal elements of the GRM = " << diag_mean << std::endl;
 
-    const int sampleCount = static_cast<int>(matrix.rows());
+    const auto sampleCount = static_cast<int>(matrix.rows());
     #pragma omp parallel for
     for (int i = 0; i < sampleCount; i++) {
         for (int j = 0; j <= i; j++) {

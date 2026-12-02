@@ -94,10 +94,10 @@ std::vector<int> SBAT::removeCorrelated(const Eigen::MatrixXf& correlation, doub
     std::stable_sort(uniqueIds.begin(), uniqueIds.end());
     uniqueIds.erase(std::unique(uniqueIds.begin(), uniqueIds.end()), uniqueIds.end());
     std::map<int, int> counts;
-    for (int i = 0; i < static_cast<int>(uniqueIds.size()); i++) {
-        const int count = std::count(first.begin(), first.end(), uniqueIds[i]) +
-                          std::count(second.begin(), second.end(), uniqueIds[i]);
-        counts.insert({uniqueIds[i], count});
+    for (int id : uniqueIds) {
+        const int count = std::count(first.begin(), first.end(), id) +
+                          std::count(second.begin(), second.end(), id);
+        counts.insert({id, count});
     }
 
     for (int i = 0; i < static_cast<int>(first.size()); i++) {

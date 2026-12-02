@@ -66,8 +66,8 @@ void GRMBuilder::build(Input& input) {
         for (int i = 0; i < numIndi; i++) {
             for (int j = 0; j <= i; j++) {
                 int missing = 0;
-                for (int k = 0; k < static_cast<int>(missingPositions[j].size()); k++) {
-                    missing += static_cast<int>(valid[i][missingPositions[j][k]]);
+                for (int position : missingPositions[j]) {
+                    missing += static_cast<int>(valid[i][position]);
                 }
                 input.counts(i, j) = numMarker - missingPositions[i].size() - missing;
                 input.counts(j, i) = input.counts(i, j);

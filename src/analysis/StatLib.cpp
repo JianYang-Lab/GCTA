@@ -103,7 +103,7 @@ bool rankContrast(int dimension, double* contrast_matrix) {
     double mean = 1.0 - (1.0 + dimension) / 2.0;
 
     // outer op
-    double* qr_matrix = new double[dimension * dimension];
+    auto* qr_matrix = new double[dimension * dimension];
     for (int i = 0; i < dimension; i++) {
         int base_index = i * dimension;
         for (int j = 0; j < dimension; j++) {
@@ -111,8 +111,8 @@ bool rankContrast(int dimension, double* contrast_matrix) {
         }
     }
 
-    double* tau = new double[dimension];
-    double* work = new double[dimension];
+    auto* tau = new double[dimension];
+    auto* work = new double[dimension];
     int info = 0;
     int lda = dimension;
     int lwork = dimension;

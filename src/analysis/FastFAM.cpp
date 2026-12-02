@@ -165,7 +165,7 @@ void FastFAM::loadBinModel() {
     covar.resize(num_indi, covar_col);
     H.resize(covar_col, num_indi);
 
-    double* tempVec = new double[num_indi];
+    auto* tempVec = new double[num_indi];
     if (fread(tempVec, sizeof(double), num_indi, ibin) != num_indi) {
         LOGGER.e(0, "failed to read mu.");
     }
@@ -183,7 +183,7 @@ void FastFAM::loadBinModel() {
     }
     delete[] tempVec;
     uint64_t num_covar_elements = (uint64_t)num_indi * covar_col;
-    double* tempCovar = new double[num_covar_elements];
+    auto* tempCovar = new double[num_covar_elements];
     // covariate
     if (fread(tempCovar, sizeof(double), num_covar_elements, ibin) != num_covar_elements) {
         LOGGER.e(0, "failed to read covariates from the saved model.");
@@ -271,7 +271,7 @@ void FastFAM::loadModel() {
     // read the phenotype
     LOGGER << "  loading phenotypes..." << std::endl;
     double* phenoP;
-    double* tempP = new double[num_indi];
+    auto* tempP = new double[num_indi];
     if (has_envir) {
         Vi_y.resize(num_indi);
         phenoP = Vi_y.data();
@@ -297,7 +297,7 @@ void FastFAM::loadModel() {
     uint64_t num_covar_elements = (uint64_t)num_indi * head.covarVec_cols;
     fseek(ibin, head.covarVec_start, SEEK_SET);
     this->covar.resize(num_indi, head.covarVec_cols);
-    double* tempCovar = new double[num_covar_elements];
+    auto* tempCovar = new double[num_covar_elements];
     if (fread(tempCovar, sizeof(double), num_covar_elements, ibin) != num_covar_elements) {
         LOGGER.e(0, "failed to read covariates from the saved model.");
     }
@@ -327,7 +327,7 @@ void FastFAM::loadModel() {
     if (has_envir) {
         LOGGER << "  loading the environment variable..." << std::endl;
         double* envirE;
-        double* tempE = new double[num_indi];
+        auto* tempE = new double[num_indi];
         envirVec_scaled.resize(num_indi);
         envirE = envirVec_scaled.data();
         fseek(ibin, head.envirVec_start, SEEK_SET);
@@ -817,8 +817,8 @@ FastFAM::FastFAM() {
                     LOGGER.i(0, "Saving the inverse of V matrix for further analysis, to be used by --load-inv for further analysis");
                     std::ofstream inv_id((options["out"] + ".grm.id").c_str());
                     if (!inv_id) LOGGER.e(0, "failed to write to " + options["out"] + ".grm.id");
-                    for (int k = 0; k < remain_ids_fam.size(); k++) {
-                        inv_id << remain_ids_fam[k] << std::endl;
+                    for (const std::string& id : remain_ids_fam) {
+                        inv_id << id << std::endl;
                     }
 
                     FILE* inv_out = fopen((options["out"] + ".grm.inv").c_str(), "wb");
@@ -1037,7 +1037,7 @@ void FastFAM::makeIH(Eigen::MatrixXd& covariate_matrix) {
 }
 
 void FastFAM::conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno) {
-    double* Hy = new double[num_indi];
+    auto* Hy = new double[num_indi];
     const char nT = 'N';
     const double a1 = 1.0;
     const double a2 = -1.0;
@@ -1131,9 +1131,9 @@ double FastFAM::fitREML(double logdet, const SpMat& fam, const Eigen::VectorXd& 
     finished_rand_marker = 0;
     std::vector<std::function<void(uint64_t*, int)>> callBacks;
     if (!geno->filterMAF()) {
-        callBacks.push_back(std::bind(&Geno::freq64, geno, std::placeholders::_1, std::placeholders::_2));
+        callBacks.emplace_back(std::bind(&Geno::freq64, geno, std::placeholders::_1, std::placeholders::_2));
     }
-    callBacks.push_back(std::bind(&FastFAM::genRandY, this, std::placeholders::_1, std::placeholders::_2));
+    callBacks.emplace_back(std::bind(&FastFAM::genRandY, this, std::placeholders::_1, std::placeholders::_2));
     geno->loop_64block(marker_index, callBacks, true);
 
     Eigen::VectorXd sum_e2_rand(mcTrails); // sum e rand ^ 2
@@ -1152,9 +1152,9 @@ double FastFAM::fitREML(double logdet, const SpMat& fam, const Eigen::VectorXd& 
     finished_rand_marker = 0;
     std::vector<std::function<void(uint64_t*, int)>> callBacks2;
     if (!geno->filterMAF()) {
-        callBacks2.push_back(std::bind(&Geno::freq64, geno, std::placeholders::_1, std::placeholders::_2));
+        callBacks2.emplace_back(std::bind(&Geno::freq64, geno, std::placeholders::_1, std::placeholders::_2));
     }
-    callBacks2.push_back(std::bind(&FastFAM::estBeta, this, std::placeholders::_1, std::placeholders::_2));
+    callBacks2.emplace_back(std::bind(&FastFAM::estBeta, this, std::placeholders::_1, std::placeholders::_2));
     geno->loop_64block(marker_index, callBacks2, true);
 
     LOGGER << "sum of betas" << std::endl;
@@ -1235,7 +1235,7 @@ double FastFAM::MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     return h2;
 }
 
-void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, std::vector<double>& varcomp, double& logL, double* Hinv) {
+void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std::vector<double>& varcomp, double& logL, double* Hinv) {
     int n_comp = varcomp.size();
     int sampleCount = A[0].cols();
 
@@ -1256,7 +1256,7 @@ void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, std::vecto
     Eigen::MatrixXd ViX = solverV.solve(covar); // n*c
 
     Eigen::MatrixXd XtViX = covar.transpose() * ViX; // c*c
-    INVmethod method = INV_FQR;
+    INVmethod method = INVmethod::INV_FQR;
     double logdet_XtViX;
     int rank;
     if (!SquareMatrixInverse(XtViX, logdet_XtViX, rank, method)) {
@@ -1286,7 +1286,7 @@ void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, std::vecto
                 Hi(i, j) = Hi(j, i);
             }
         }
-        INVmethod mtd_hi = INV_FQR;
+        INVmethod mtd_hi = INVmethod::INV_FQR;
         double logdet_hi;
         int rank;
         if (!SquareMatrixInverse(Hi, logdet_hi, rank, mtd_hi)) {
@@ -1752,7 +1752,7 @@ void FastFAM::grammar(SpMat& fam, double VG, double VR) {
 
     LOGGER << "  reading genotypes..." << std::endl;
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> callBacks;
-    callBacks.push_back(std::bind(&FastFAM::grammar_func, this, std::placeholders::_1, std::placeholders::_2));
+    callBacks.emplace_back(std::bind(&FastFAM::grammar_func, this, std::placeholders::_1, std::placeholders::_2));
     geno->loopDouble(marker_index, nMarker, true, true, false, false, callBacks);
 
     if (num_marker_rand != num_grammar_markers) {
@@ -1984,7 +1984,7 @@ void FastFAM::decodeGenoBlock(uintptr_t* genobuf, const std::vector<uint32_t>& m
 
 void FastFAM::calculate_gwa_2df(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex) {
     const char* omp_threads = std::getenv("OMP_NUM_THREADS");
-    const bool multi_threaded = omp_threads != NULL && std::atoi(omp_threads) > 1;
+    const bool multi_threaded = omp_threads != nullptr && std::atoi(omp_threads) > 1;
     if (bSaveBin || multi_threaded) {
         // Keep the byte-for-byte save-bin output on the original per-marker
         // path. The model-based 2df path also falls back when several BLAS
@@ -2781,14 +2781,14 @@ void FastFAM::processFAM(std::vector<std::function<void(uintptr_t*, const std::v
         LOGGER << "fastGWA results will be saved in text format to [" << sFileName << "]." << std::endl;
         osOut.open(sFileName.c_str());
         std::vector<std::string> header = {"CHR", "SNP", "POS", "A1", "A2", "N", "AF1", "BETA", "SE", "P"};
-        if (hasInfo) header.push_back("INFO");
+        if (hasInfo) header.emplace_back("INFO");
         if (bBinary) {
             header = {"CHR", "SNP", "POS", "A1", "A2", "N", "AF1", "T", "SE_T", "P_noSPA", "BETA", "SE", "P", "CONVERGE"};
-            if (hasInfo) header.push_back("INFO");
+            if (hasInfo) header.emplace_back("INFO");
         }
         if (has_envir) {
             header = {"CHR", "SNP", "POS", "A1", "A2", "N", "AF1", "BETA_G", "BETA_G_by_E", "SE_G", "SE_G_by_E", "Cov_BETA_G_and_G_by_E", "chisq_G", "chisq_G_by_E", "chisq_2df", "P_G", "P_G_by_E", "P_2df"};
-            if (hasInfo) header.push_back("INFO");
+            if (hasInfo) header.emplace_back("INFO");
         }
         std::string header_string = boost::algorithm::join(header, "\t");
         if (osOut.bad()) {
@@ -2804,7 +2804,7 @@ void FastFAM::processFAM(std::vector<std::function<void(uintptr_t*, const std::v
         }
         osOut << "CHR\tSNP\tPOS\tA1\tA2" << std::endl;
         bOut = fopen((sFileName + ".bin").c_str(), "wb");
-        if (bOut == NULL) {
+        if (bOut == nullptr) {
             LOGGER.e(0, "can't open [" + sFileName + ".bin] to write.");
         }
     }
@@ -2934,7 +2934,7 @@ int FastFAM::registerOption(std::map<std::string, std::vector<std::string>>& opt
 
     std::string curFlag = "--fastGWA";
     if (options_in.find(curFlag) != options_in.end()) {
-        processFunctions.push_back("fast_fam");
+        processFunctions.emplace_back("fast_fam");
         returnValue++;
         options_in.erase(curFlag);
         LOGGER.e(0, "obsoleted flag. Try --fastGWA-mlm or --fastGWA-mlm-exact.");
@@ -2942,7 +2942,7 @@ int FastFAM::registerOption(std::map<std::string, std::vector<std::string>>& opt
 
     curFlag = "--fastGWA-gram";
     if (options_in.find(curFlag) != options_in.end()) {
-        processFunctions.push_back("fast_fam");
+        processFunctions.emplace_back("fast_fam");
         options["grammar"] = "true";
         returnValue++;
         options_in.erase(curFlag);
@@ -2961,7 +2961,7 @@ int FastFAM::registerOption(std::map<std::string, std::vector<std::string>>& opt
 
     curFlag = "--fastGWA-mlm";
     if (options_in.find(curFlag) != options_in.end()) {
-        processFunctions.push_back("fast_fam");
+        processFunctions.emplace_back("fast_fam");
         options["grammar"] = "true";
         if (options.find("grmsparse_file") == options.end()) {
             LOGGER.e(0, "--fastGWA-mlm only works with --grm-sparse.");
@@ -2972,7 +2972,7 @@ int FastFAM::registerOption(std::map<std::string, std::vector<std::string>>& opt
 
     curFlag = "--fastGWA-mlm-binary";
     if (options_in.find(curFlag) != options_in.end()) {
-        processFunctions.push_back("fast_fam");
+        processFunctions.emplace_back("fast_fam");
         options["binary"] = "true";
         if (options.find("grmsparse_file") == options.end()) {
             LOGGER.e(0, "--fastGWA-mlm-binary only works with --grm-sparse.");
@@ -2992,7 +2992,7 @@ int FastFAM::registerOption(std::map<std::string, std::vector<std::string>>& opt
 
     curFlag = "--fastGWA-mlm-exact";
     if (options_in.find(curFlag) != options_in.end()) {
-        processFunctions.push_back("fast_fam");
+        processFunctions.emplace_back("fast_fam");
         if (options.find("grmsparse_file") == options.end()) {
             LOGGER.e(0, "--fastGWA-mlm-exact only works with --grm-sparse.");
         }
@@ -3002,7 +3002,7 @@ int FastFAM::registerOption(std::map<std::string, std::vector<std::string>>& opt
 
     curFlag = "--fastGWA-lr";
     if (options_in.find(curFlag) != options_in.end()) {
-        processFunctions.push_back("fast_fam");
+        processFunctions.emplace_back("fast_fam");
         if (options.find("grmsparse_file") != options.end()) {
             LOGGER.e(0, "--fastGWA-lr is incompatible with --grm-sparse.");
         }
@@ -3100,9 +3100,9 @@ int FastFAM::registerOption(std::map<std::string, std::vector<std::string>>& opt
                 LOGGER.e(0, "can't read " + options["model_file"] + ".mdl.id.");
             }
             if (checkFileReadable(options["model_file"] + ".mdl.bin")) {
-                processFunctions.push_back("fast_fam");
+                processFunctions.emplace_back("fast_fam");
             } else if (checkFileReadable(options["model_file"] + ".mdl.bin2")) {
-                processFunctions.push_back("fast_fam");
+                processFunctions.emplace_back("fast_fam");
                 options["binary"] = "yes";
             } else {
                 LOGGER.e(0, "can't read the model binary file.");
@@ -3278,22 +3278,22 @@ void FastFAM::processMain() {
                 if (options.find("envir") != options.end()) {
                     if (options.find("noSandwich") != options.end()) {
                         LOGGER.i(0, "\nPerforming fastGWA-GE mixed model association analysis using model-based variance estimator...");
-                        callBacks.push_back(std::bind(&FastFAM::calculate_mixed_2df, &ffam, std::placeholders::_1, std::placeholders::_2));
+                        callBacks.emplace_back(std::bind(&FastFAM::calculate_mixed_2df, &ffam, std::placeholders::_1, std::placeholders::_2));
                     } else {
                         LOGGER.i(0, "\nPerforming fastGWA-GE mixed model association analysis using model-robust (sandwich) variance estimator...");
-                        callBacks.push_back(std::bind(&FastFAM::calculate_mixed_2df_sandwich, &ffam, std::placeholders::_1, std::placeholders::_2));
+                        callBacks.emplace_back(std::bind(&FastFAM::calculate_mixed_2df_sandwich, &ffam, std::placeholders::_1, std::placeholders::_2));
                     }
                 } else {
                     if (bBinary) {
                         LOGGER.i(0, "\nPerforming fastGWA generalized linear mixed model association analysis...");
-                        callBacks.push_back(std::bind(&FastFAM::calculate_spa, &ffam, std::placeholders::_1, std::placeholders::_2));
+                        callBacks.emplace_back(std::bind(&FastFAM::calculate_spa, &ffam, std::placeholders::_1, std::placeholders::_2));
                     } else {
                         if (options.find("grammar") == options.end()) {
                             LOGGER.i(0, "\nPerforming fastGWA mixed model association analysis (exact test)...");
-                            callBacks.push_back(std::bind(&FastFAM::calculate_fam, &ffam, std::placeholders::_1, std::placeholders::_2));
+                            callBacks.emplace_back(std::bind(&FastFAM::calculate_fam, &ffam, std::placeholders::_1, std::placeholders::_2));
                         } else {
                             LOGGER.i(0, "\nPerforming fastGWA mixed model association analysis...");
-                            callBacks.push_back(std::bind(&FastFAM::calculate_grammar, &ffam, std::placeholders::_1, std::placeholders::_2));
+                            callBacks.emplace_back(std::bind(&FastFAM::calculate_grammar, &ffam, std::placeholders::_1, std::placeholders::_2));
                         }
                     }
                 }
@@ -3301,14 +3301,14 @@ void FastFAM::processMain() {
                 if (options.find("envir") != options.end()) {
                     if (options.find("noSandwich") != options.end()) {
                         LOGGER.i(0, "\nPerforming fastGWA-GE linear regression analysis using model-based variance estimator...");
-                        callBacks.push_back(std::bind(&FastFAM::calculate_gwa_2df, &ffam, std::placeholders::_1, std::placeholders::_2));
+                        callBacks.emplace_back(std::bind(&FastFAM::calculate_gwa_2df, &ffam, std::placeholders::_1, std::placeholders::_2));
                     } else {
                         LOGGER.i(0, "\nPerforming fastGWA-GE linear regression analysis using model-robust (sandwich) variance estimator...");
-                        callBacks.push_back(std::bind(&FastFAM::calculate_gwa_2df_sandwich, &ffam, std::placeholders::_1, std::placeholders::_2));
+                        callBacks.emplace_back(std::bind(&FastFAM::calculate_gwa_2df_sandwich, &ffam, std::placeholders::_1, std::placeholders::_2));
                     }
                 } else {
                     LOGGER.i(0, "\nPerforming fastGWA linear regression analysis...");
-                    callBacks.push_back(std::bind(&FastFAM::calculate_gwa, &ffam, std::placeholders::_1, std::placeholders::_2));
+                    callBacks.emplace_back(std::bind(&FastFAM::calculate_gwa, &ffam, std::placeholders::_1, std::placeholders::_2));
                 }
             }
             if (options.find("regiontest") != options.end()) {
@@ -3357,7 +3357,7 @@ void FastFAM::processFAMreg() {
 
     //
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> calls;
-    calls.push_back(std::bind(&FastFAM::getX, this, std::placeholders::_1, std::placeholders::_2));
+    calls.emplace_back(std::bind(&FastFAM::getX, this, std::placeholders::_1, std::placeholders::_2));
     int nMarker = 100;
 
     LOGGER.ts("LOOP_SET_TOT");
@@ -4049,7 +4049,7 @@ void FastFAM::estBinGamma() {
     int curNumModel = 0;
 
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> callBacks;
-    callBacks.push_back(std::bind(&FastFAM::binGrammar_func, this, std::placeholders::_1, std::placeholders::_2));
+    callBacks.emplace_back(std::bind(&FastFAM::binGrammar_func, this, std::placeholders::_1, std::placeholders::_2));
     double cvThreshold = options_d["cv_threshold"];
 
     LOGGER.ts("tuning");

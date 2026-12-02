@@ -64,8 +64,8 @@ REMLReducedModel::Result REMLReducedModel::evaluate(
     REMLInitialization::initialize(std::vector<double>(), std::vector<double>(),
                                    input.phenotypicVariance, 0.0, layout, variance);
 
-    const int sampleCount = static_cast<int>(input.phenotype.size());
-    const int covariateCount = static_cast<int>(input.covariates.cols());
+    const auto sampleCount = static_cast<int>(input.phenotype.size());
+    const auto covariateCount = static_cast<int>(input.covariates.cols());
     Matrix<Scalar> inverseVX(sampleCount, covariateCount);
     Matrix<Scalar> inverseXtVX(covariateCount, covariateCount);
     Matrix<Scalar> information(layout.componentCount, layout.componentCount);

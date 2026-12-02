@@ -23,7 +23,7 @@
 
 namespace {
 
-const int kSampleCount = 8;
+constexpr int kSampleCount = 8;
 
 template <typename Scalar>
 using Matrix = REMLEnvironment::Matrix<Scalar>;

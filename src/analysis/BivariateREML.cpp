@@ -21,7 +21,7 @@ namespace {
 template <typename Scalar>
 bool computInverseLogdetLDLT(BivariateREML::Matrix<Scalar>& matrix, double& logdet) {
     uint64_t dimension = matrix.cols();
-    double* matrix_mkl = new double[dimension * dimension];
+    auto* matrix_mkl = new double[dimension * dimension];
 
     #pragma omp parallel for
     for (uint64_t j = 0; j < dimension; j++) {
@@ -77,7 +77,7 @@ bool computInverseLogdetLDLT(BivariateREML::Matrix<Scalar>& matrix, double& logd
 template <typename Scalar>
 bool computInverseLogdetLU(BivariateREML::Matrix<Scalar>& matrix, double& logdet) {
     unsigned long dimension = matrix.cols();
-    double* matrix_mkl = new double[dimension * dimension];
+    auto* matrix_mkl = new double[dimension * dimension];
 
     #pragma omp parallel for
     for (uint64_t i = 0; i < dimension; i++) {
@@ -87,9 +87,9 @@ bool computInverseLogdetLU(BivariateREML::Matrix<Scalar>& matrix, double& logdet
     }
 
     int lapackDimension = (int)dimension;
-    int* IPIV = new int[dimension + 1];
+    auto* IPIV = new int[dimension + 1];
     int LWORK = lapackDimension * lapackDimension;
-    double* WORK = new double[dimension * dimension];
+    auto* WORK = new double[dimension * dimension];
     int INFO;
 #if GCTA_CPU_x86
     dgetrf(&lapackDimension, &lapackDimension, matrix_mkl, &lapackDimension, IPIV, &INFO);
@@ -163,13 +163,13 @@ BivariateREML::ComponentPlan BivariateREML::makeComponentPlan(
     }
 
     for (int k = 0; k < geneticComponentCount; k++) {
-        plan.reserve.push_back(ReserveCapacity(n1, 0));
-        plan.reserve.push_back(ReserveCapacity(0, n2));
-        plan.reserve.push_back(ReserveCapacity(n2, n1));
+        plan.reserve.emplace_back(n1, 0);
+        plan.reserve.emplace_back(0, n2);
+        plan.reserve.emplace_back(n2, n1);
     }
-    plan.reserve.push_back(ReserveCapacity(1, 0));
-    plan.reserve.push_back(ReserveCapacity(0, 1));
-    if (!ignoreCe) plan.reserve.push_back(ReserveCapacity(n2, n1));
+    plan.reserve.emplace_back(1, 0);
+    plan.reserve.emplace_back(0, 1);
+    if (!ignoreCe) plan.reserve.emplace_back(n2, n1);
 
     return plan;
 }
@@ -178,7 +178,7 @@ template <typename Scalar>
 void BivariateREML::reserveComponents(Components<Scalar>& components,
                                       const ComponentPlan& plan) {
     const int size = plan.n1 + plan.n2;
-    const int componentCount = static_cast<int>(plan.componentIndices.size());
+    const auto componentCount = static_cast<int>(plan.componentIndices.size());
     components.resize(componentCount, Sparse<Scalar>(size, size));
 
     std::vector<int> capacity(size);
@@ -197,7 +197,7 @@ void BivariateREML::constrainCorrelation(Vector<Scalar>& varcmp,
                                          bool ignoreResidualCovariance,
                                          double diagonalScale) {
     static int count = 0;
-    const int covarianceCount = static_cast<int>(layout.covariance.size());
+    const auto covarianceCount = static_cast<int>(layout.covariance.size());
     int varianceOffset = static_cast<int>(layout.trait1.size()) - covarianceCount;
     if (ignoreResidualCovariance) varianceOffset--;
 
@@ -252,7 +252,7 @@ void BivariateREML::calculateCorrelation(const Vector<Scalar>& varcmp,
             rgVariance[i] = rg[i] * rg[i] * (VarV1 / (4 * V1 * V1) + VarV2 / (4 * V2 * V2) + VarC / (covarianceValue * covarianceValue) + CovV1V2 / (2 * V1 * V2) - CovV1C / (V1 * covarianceValue) - CovV2C / (V2 * covarianceValue));
         }
 
-        if (layout.trait1.size() == 2) rgNames.push_back("rG");
+        if (layout.trait1.size() == 2) rgNames.emplace_back("rG");
         else {
             std::stringstream strstrm;
             strstrm << "rG" << i + 1;
@@ -344,7 +344,7 @@ template <typename Scalar>
 BivariateREML::Matrix<Scalar> BivariateREML::stackDesign(
     const Matrix<Scalar>& design, const std::vector<int>& nms1,
     const std::vector<int>& nms2, int n1, int n2) {
-    const int columns = static_cast<int>(design.cols());
+    const auto columns = static_cast<int>(design.cols());
     Matrix<Scalar> stacked = Matrix<Scalar>::Zero(n1 + n2, 2 * columns);
     for (int i = 0; i < n1; i++) {
         stacked.row(i).head(columns) = design.row(nms1[i]);

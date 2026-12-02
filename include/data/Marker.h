@@ -70,7 +70,7 @@ class Marker {
     MarkerParam getMarkerParams(int part_num);
     uint8_t mapCHR(std::string chr_str, bool& success);
 
-    uint64_t getMaxGenoMarkerUptrSize();
+    uint64_t getMaxGenoMarkerUptrSize() const;
     std::vector<std::pair<std::string, std::vector<uint32_t>>> read_gene(std::string gfile);
 
   private:

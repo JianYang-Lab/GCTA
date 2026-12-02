@@ -33,7 +33,7 @@ using Vector = REMLSummary::Vector<Scalar>;
 
 template <typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
-    const int rowCount = static_cast<int>(rows.size());
+    const auto rowCount = static_cast<int>(rows.size());
     const int columnCount = rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
     Matrix<Scalar> result(rowCount, columnCount);
     int row = 0;
@@ -65,7 +65,7 @@ template <typename Scalar>
 double quadraticForm(const Matrix<Scalar>& information,
                      const std::vector<double>& gradient) {
     double result = 0.0;
-    const int size = static_cast<int>(gradient.size());
+    const auto size = static_cast<int>(gradient.size());
     for (int i = 0; i < size; i++) {
         for (int j = 0; j < size; j++) {
             result += gradient[static_cast<size_t>(i)] *

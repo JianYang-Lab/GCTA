@@ -31,7 +31,7 @@ double halfChiSquareUpper(std::size_t degreesOfFreedom, double statistic) {
 
 template <typename Scalar>
 void REMLReport::write(const Input<Scalar>& input) {
-    const int componentCount = static_cast<int>(input.varianceComponents.size());
+    const auto componentCount = static_cast<int>(input.varianceComponents.size());
     const bool bivariate = input.bivariate.has_value();
 
     REMLSummary::Estimate sumHsq;

@@ -44,9 +44,9 @@ static std::string write_binary(
     int sample_count = matrix.rows();
     for (int row = 0; row < sample_count; row++) {
         for (int column = 0; column <= row; column++) {
-            float value = static_cast<float>(matrix(row, column));
+            auto value = static_cast<float>(matrix(row, column));
             matrix_output.write(reinterpret_cast<char*>(&value), sizeof(value));
-            float denominator = static_cast<float>(denominators(row, column));
+            auto denominator = static_cast<float>(denominators(row, column));
             count_output.write(reinterpret_cast<char*>(&denominator), sizeof(denominator));
         }
     }

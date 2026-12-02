@@ -17,7 +17,7 @@
 #include <vector>
 
 namespace CommFunc {
-const double FloatErr = std::numeric_limits<double>::epsilon();
+constexpr double FloatErr = std::numeric_limits<double>::epsilon();
 double Abs(const double& value);
 double sum(const std::vector<double>& values);
 double mean(const std::vector<double>& values);

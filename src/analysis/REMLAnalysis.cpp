@@ -90,8 +90,8 @@ REMLAnalysis::Result<Scalar> REMLAnalysis::run(const Input<Scalar>& input) {
            << " variance component(s)(including residual variance)." << std::endl;
 
     const int sampleCount = input.sampleCount;
-    const int covariateCount = static_cast<int>(input.covariates.cols());
-    const int componentCount = static_cast<int>(input.componentIndices.size());
+    const auto covariateCount = static_cast<int>(input.covariates.cols());
+    const auto componentCount = static_cast<int>(input.componentIndices.size());
     Matrix<Scalar> inverseVX(sampleCount, covariateCount);
     Matrix<Scalar> inverseXtVX(covariateCount, covariateCount);
     Matrix<Scalar> information(componentCount, componentCount);

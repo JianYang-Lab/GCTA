@@ -30,10 +30,10 @@ std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* 
     std::stable_sort(uniqueIds.begin(), uniqueIds.end());
     uniqueIds.erase(std::unique(uniqueIds.begin(), uniqueIds.end()), uniqueIds.end());
     std::map<int, int> counts;
-    for (int i = 0; i < static_cast<int>(uniqueIds.size()); i++) {
-        scratch_value = std::count(first.begin(), first.end(), uniqueIds[i]) +
-                        std::count(second.begin(), second.end(), uniqueIds[i]);
-        counts.insert({uniqueIds[i], scratch_value});
+    for (int id : uniqueIds) {
+        scratch_value = std::count(first.begin(), first.end(), id) +
+                        std::count(second.begin(), second.end(), id);
+        counts.insert({id, scratch_value});
     }
 
     #pragma omp parallel for
@@ -62,13 +62,13 @@ void LDPruning::pruneBlocks(const float* genotypes, int sampleCount, int markerC
         const unsigned long size = points[i + 1] - points[i] + 1;
         if (size < 3) continue;
 
-        float* block = new float[numIndi * size];
+        auto* block = new float[numIndi * size];
         #pragma omp parallel for
         for (unsigned long j = 0; j < numIndi; j++) {
             for (unsigned long k = 0, l = points[i]; k < size; k++, l++) block[j * size + k] = genotypes[j * numMarker + l];
         }
 
-        float* rsq = new float[size * size];
+        auto* rsq = new float[size * size];
         cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, size, size, numIndi, 1.0, block, size, block, size, 0.0, rsq, size);
         #pragma omp parallel for
         for (unsigned long j = 0; j < size; j++) {
@@ -92,7 +92,7 @@ void LDPruning::runLegacy(const float* genotypes, int sampleCount, int markerCou
                           const std::vector<int>& include,
                           const std::vector<int>& chromosomes, double cutoff,
                           const std::vector<std::string>& markerNames,
-                          std::vector<int>& retained,
+                          const std::vector<int>& retained,
                           const std::string& outputPrefix,
                           const std::function<void(const std::vector<std::string>&)>& removeCallback) {
     const std::vector<int> originalInclude(include);

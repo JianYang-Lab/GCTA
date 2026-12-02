@@ -8,11 +8,11 @@
 #include <vector>
 
 #ifdef SINGLE_PRECISION
-typedef Eigen::MatrixXf eigenMatrix;
-typedef Eigen::VectorXf eigenVector;
+using eigenMatrix = Eigen::MatrixXf;
+using eigenVector = Eigen::VectorXf;
 #else
-typedef Eigen::MatrixXd eigenMatrix;
-typedef Eigen::VectorXd eigenVector;
+using eigenMatrix = Eigen::MatrixXd;
+using eigenVector = Eigen::VectorXd;
 #endif
 
 // Owns the legacy PLINK and dosage sample/marker state and the operations that

@@ -20,13 +20,13 @@ template <typename Scalar>
 bool expectDiagonal(const REMLResidual::Matrix<Scalar>& actual,
                     const std::vector<double>& expected,
                     const std::string& label) {
-    const int size = static_cast<int>(expected.size());
+    const auto size = static_cast<int>(expected.size());
     bool ok = check(actual.rows() == size && actual.cols() == size,
                     label + " is " + std::to_string(actual.rows()) + "x" + std::to_string(actual.cols()) + ", expected " + std::to_string(size) + "x" + std::to_string(size));
     const int common = std::min(static_cast<int>(actual.rows()),
                                 static_cast<int>(actual.cols()));
     for (int i = 0; i < common; i++) {
-        const double value = static_cast<double>(actual(i, i));
+        const auto value = static_cast<double>(actual(i, i));
         if (value == expected[i]) continue;
         ok = check(false, label + " diagonal row " + std::to_string(i) + " is " + std::to_string(value) + ", expected " + std::to_string(expected[i]));
     }

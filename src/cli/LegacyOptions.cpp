@@ -485,7 +485,7 @@ void option(int option_num, char* option_str[]) {
         GRMAlignment::align(grm_file, grm_bin_flag || m_grm_bin_flag);
         return;
     }
-    GenotypeData* pter_gcta = new GenotypeData(autosome_num, rm_high_ld_cutoff, out);
+    auto* pter_gcta = new GenotypeData(autosome_num, rm_high_ld_cutoff, out);
     if (grm_bin_flag || m_grm_bin_flag) pter_gcta->enable_grm_bin_flag();
     auto ldOptions = [&]() {
         LDWorkflow::Options options;

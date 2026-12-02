@@ -32,7 +32,7 @@
 #include <unordered_map>
 #include <vector>
 
-typedef struct GenoBufItem {
+struct GenoBufItem {
     // in
     uint32_t extractedMarkerIndex; // for allele lookup
 
@@ -46,7 +46,7 @@ typedef struct GenoBufItem {
     double info;
     uint32_t nValidN;
     uint32_t nValidAllele;
-} GenoBufItem;
+};
 
 class Geno {
   public:
@@ -65,9 +65,9 @@ class Geno {
     void setMaxMAF(double val);
     void setFilterInfo(double val);
     void setFilterMiss(double val);
-    double getFilterInfo();
-    double getMAF();
-    double getFilterMiss();
+    double getFilterInfo() const;
+    double getMAF() const;
+    double getFilterMiss() const;
 
     void makeMarkerX(uint64_t* genobuf, int cur_marker, double* genotype_values, bool center, bool std, uint32_t num_sample = 0);
     static void move_geno(uint8_t* raw_genobuf, uint64_t* keep_list, uint32_t num_raw_sample,
@@ -84,20 +84,20 @@ class Geno {
 
     void loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>> callbacks = std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>>(), bool showLog = true);
 
-    bool getGenoHasInfo();
+    bool getGenoHasInfo() const;
 
     void setGRMMode(bool grm, bool dominace);
 
   private:
     Pheno* pheno;
     Marker* marker;
-    FILE* hOut = NULL;
+    FILE* hOut = nullptr;
     int64_t num_byte_per_marker;
     int64_t num_byte_buffer;
     int num_finished_markers = 0;
     int num_marker_freq = 0;
     bool bFreqFiltered = false;
-    AsyncBuffer<uint8_t>* asyncBuffer = NULL;
+    AsyncBuffer<uint8_t>* asyncBuffer = nullptr;
 
     std::vector<double> AFA1;
     std::vector<uint32_t> countMarkers;
@@ -119,8 +119,8 @@ class Geno {
     uint64_t num_byte_keep_geno1;
     uint64_t num_male_keep_sample;
     uint64_t num_item_geno_buffer;
-    uint64_t* keep_mask = NULL;
-    uint64_t* keep_male_mask = NULL;
+    uint64_t* keep_mask = nullptr;
+    uint64_t* keep_male_mask = nullptr;
     bool isX;
     void bgen2bed(const std::vector<uint32_t>& raw_marker_index);
 
@@ -142,7 +142,7 @@ class Geno {
     double max_maf = 0.5;
     double dFilterInfo = 0;
     double dFilterMiss = 0; // 1 - missingrate
-    void deterFilterMAF();
+    void deterFilterMAF() const;
 
     void openGFiles();
     void closeGFiles();
@@ -152,17 +152,17 @@ class Geno {
     /**** for subset reading ****
      * ****/
 
-    typedef void (Geno::*PreGenoDoubleFunc)();
-    typedef std::unordered_map<std::string, PreGenoDoubleFunc> PreGenoDoubleFuncs;
+    using PreGenoDoubleFunc = void (Geno::*)();
+    using PreGenoDoubleFuncs = std::unordered_map<std::string, PreGenoDoubleFunc>;
 
-    typedef void (Geno::*GetGenoDoubleFunc)(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
-    typedef std::unordered_map<std::string, GetGenoDoubleFunc> GetGenoDoubleFuncs;
+    using GetGenoDoubleFunc = void (Geno::*)(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
+    using GetGenoDoubleFuncs = std::unordered_map<std::string, GetGenoDoubleFunc>;
 
-    typedef void (Geno::*EndGenoDoubleFunc)(void);
-    typedef std::unordered_map<std::string, EndGenoDoubleFunc> EndGenoDoubleFuncs;
+    using EndGenoDoubleFunc = void (Geno::*)(void);
+    using EndGenoDoubleFuncs = std::unordered_map<std::string, EndGenoDoubleFunc>;
 
-    typedef void (Geno::*ReadGenoFunc)(const std::vector<uint32_t>& extractIndex);
-    typedef std::unordered_map<std::string, ReadGenoFunc> ReadGenoFuncs;
+    using ReadGenoFunc = void (Geno::*)(const std::vector<uint32_t>& extractIndex);
+    using ReadGenoFuncs = std::unordered_map<std::string, ReadGenoFunc>;
 
     PreGenoDoubleFuncs preGenoDoubleFuncs;
     GetGenoDoubleFuncs getGenoDoubleFuncs;
@@ -172,7 +172,7 @@ class Geno {
     void readGeno(const std::vector<uint32_t>& extractIndex);
 
     bool hasInfo = false;
-    AsyncBuffer<uintptr_t>* asyncBuf64 = NULL;
+    AsyncBuffer<uintptr_t>* asyncBuf64 = nullptr;
 
     bool bMakeGeno;
     bool bGenoCenter;
@@ -183,7 +183,7 @@ class Geno {
     int iGRMdc = -1; // 0 no male dosage comp; 1 full comp; //default value shall be -1, equal variance
     int iDC = 1;
     bool f_std = false;
-    void setMaleWeight(double& weight, bool& needWeight); // set the male weight by bGRM, dc specity
+    void setMaleWeight(double& weight, bool& needWeight) const; // set the male weight by bGRM, dc specity
 
     int curBufferIndex;
     std::vector<int> numMarkersReadBlocks;
@@ -214,19 +214,19 @@ class Geno {
     uint32_t rawSampleCT;
     uint32_t keepSampleCT;
 
-    uintptr_t* keepMaskPtr = NULL;
-    uintptr_t* keepMaskInterPtr = NULL;
+    uintptr_t* keepMaskPtr = nullptr;
+    uintptr_t* keepMaskInterPtr = nullptr;
 
     uint32_t keepMaleSampleCT;
 
     std::vector<uint32_t> keepSexIndex; // in the raw index of fam
-    uintptr_t* sexMaskPtr = NULL;
-    uintptr_t* sexMaskInterPtr = NULL;
+    uintptr_t* sexMaskPtr = nullptr;
+    uintptr_t* sexMaskInterPtr = nullptr;
 
     std::vector<uint32_t> keepMaleIndex; // in raw index of fam
     std::vector<uint32_t> keepMaleExtractIndex;
-    uintptr_t* maleMaskPtr = NULL;
-    uintptr_t* maleMaskInterPtr = NULL;
+    uintptr_t* maleMaskPtr = nullptr;
+    uintptr_t* maleMaskInterPtr = nullptr;
 
     // BGEN
     int bgenRawGenoBuf1PtrSize;

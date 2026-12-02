@@ -105,8 +105,7 @@ void COJOWorkflow::runMassocCond() {
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     std::vector<COJO::GivenRecord> records;
     records.reserve(pgiven.size());
-    for (int i = 0; i < pgiven.size(); i++) {
-        int j = pgiven[i];
+    for (int j : pgiven) {
         records.push_back({
             chr_[include_[j]],
             snp_name_[include_[j]],

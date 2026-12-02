@@ -32,7 +32,7 @@ using Components = REMLUpdates::Components<Scalar>;
 
 template <typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
-    const int rowCount = static_cast<int>(rows.size());
+    const auto rowCount = static_cast<int>(rows.size());
     const int columnCount = rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
     Matrix<Scalar> result(rowCount, columnCount);
     int row = 0;
@@ -284,7 +284,7 @@ template <typename Scalar, typename Components>
 Matrix<Scalar> oracleFisherInformation(const Matrix<Scalar>& projection,
                                        const Components& components,
                                        const std::vector<int>& componentIndices) {
-    const int componentCount = static_cast<int>(componentIndices.size());
+    const auto componentCount = static_cast<int>(componentIndices.size());
     std::vector<Matrix<Scalar>> products;
     products.reserve(componentIndices.size());
     for (int index : componentIndices) products.push_back(projection * components[index]);
@@ -316,7 +316,7 @@ bool testDenseExpectationMaximization(double tolerance) {
     const Matrix<Scalar> projection = makeProjection<Scalar>();
     const Vector<Scalar> phenotype = makePhenotype<Scalar>();
     const Vector<Scalar> previousVariance = makePreviousVariance<Scalar>();
-    const int sampleCount = static_cast<int>(projection.cols());
+    const auto sampleCount = static_cast<int>(projection.cols());
 
     if (!check(projection.llt().info() == Eigen::Success,
                "dense projection fixture is not positive definite")) return false;
@@ -364,7 +364,7 @@ bool testSparseExpectationMaximization(double tolerance) {
     const Matrix<Scalar> projection = makeProjection<Scalar>();
     const Vector<Scalar> phenotype = makePhenotype<Scalar>();
     const Vector<Scalar> previousVariance = makePreviousVariance<Scalar>();
-    const int sampleCount = static_cast<int>(projection.cols());
+    const auto sampleCount = static_cast<int>(projection.cols());
 
     const std::vector<int> reduced{0, 2};
     const Vector<Scalar> expected = oracleExpectationMaximization(

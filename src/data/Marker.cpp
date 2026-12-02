@@ -756,7 +756,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
     std::string index_fname = bgen_file + ".bgi";
     std::string query_file = "file:" + index_fname + "?nolock=1";
     LOGGER.i(0, "Loading bgen index from [" + index_fname + "]...");
-    rc = sqlite3_open_v2(query_file.c_str(), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, NULL);
+    rc = sqlite3_open_v2(query_file.c_str(), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr);
 
     std::string prompt_index = "'bgenix -g test.bgen -index'";
     if (rc) {
@@ -768,7 +768,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
 
     // check the bgen file
     const char* sql_meta = "SELECT * FROM Metadata";
-    rc = sqlite3_prepare_v2(db, sql_meta, -1, &stmt, NULL);
+    rc = sqlite3_prepare_v2(db, sql_meta, -1, &stmt, nullptr);
     if (rc != SQLITE_OK) {
         LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
@@ -788,11 +788,11 @@ void Marker::read_bgen_index(std::string bgen_file) {
     int num_firstNbytes = file_size < 1000 ? file_size : 1000;
 
     FILE* h_bgen = fopen(bgen_file.c_str(), "rb");
-    if (h_bgen == NULL) {
+    if (h_bgen == nullptr) {
         LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + std::string(strerror(errno)));
     }
 
-    char* geno_first1000bytes = new char[num_firstNbytes];
+    auto* geno_first1000bytes = new char[num_firstNbytes];
     if (num_firstNbytes != fread(geno_first1000bytes, sizeof(char), num_firstNbytes, h_bgen)) {
         LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + std::string(strerror(errno)));
     }
@@ -816,7 +816,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
     // check variants;
     const char* sql_allvar = "SELECT count(*) FROM Variant";
     const char* sql_var1 = "SELECT * FROM Variant";
-    rc = sqlite3_prepare_v2(db, sql_allvar, -1, &stmt, NULL);
+    rc = sqlite3_prepare_v2(db, sql_allvar, -1, &stmt, nullptr);
     if (rc != SQLITE_OK) {
         LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
@@ -844,7 +844,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
     const char* sql = "SELECT chromosome,position,rsid,allele1,allele2,file_start_position,size_in_bytes FROM Variant WHERE number_of_alleles=2";
 
     // count the alleles
-    rc = sqlite3_prepare_v2(db, sql_count, -1, &stmt, NULL);
+    rc = sqlite3_prepare_v2(db, sql_count, -1, &stmt, nullptr);
     if (rc != SQLITE_OK) {
         LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
@@ -877,7 +877,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
     LOGGER.i(0, std::to_string(n_variants) + " SNPs to be included from bgen index file.");
 
     // retrieve each variants
-    rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+    rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
     if (rc != SQLITE_OK) {
         LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
@@ -967,7 +967,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
     LOGGER << "Total SNPs included: " << num_var_added << "/" << num_marker << "." << std::endl;
 }
 
-uint64_t Marker::getMaxGenoMarkerUptrSize() {
+uint64_t Marker::getMaxGenoMarkerUptrSize() const {
     int suptr = sizeof(uintptr_t);
     return (maxGeno1ByteSize + suptr - 1) / suptr;
 }
@@ -997,7 +997,7 @@ MarkerInfo Marker::extractBgenMarkerInfo(FILE* h_bgen, uint64_t& pos) {
         std::unique_ptr<char[]> snp_a1(new char[len_a1 + 1]());
         readBytes(h_bgen, len_a1, snp_a1.get());
         std::transform(snp_a1.get(), snp_a1.get() + len_a1, snp_a1.get(), toupper);
-        alleles.push_back(snp_a1.get());
+        alleles.emplace_back(snp_a1.get());
     }
 
     uint64_t snp_start = ftell(h_bgen);

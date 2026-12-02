@@ -251,7 +251,7 @@ void PCAdjust::restrictEffects(const std::map<std::string, int>& metaSnpNameMap,
     bzyN.resize(numRemain);
     #pragma omp parallel for
     for (int i = 0; i < numRemain; i++) {
-        std::map<std::string, int>::const_iterator iter = metaSnpNameMap.find(snpNames[remain[i]]);
+        auto iter = metaSnpNameMap.find(snpNames[remain[i]]);
         freqTmp(i, 0) = freq(iter->second, 1);
         bzy(i) = beta(iter->second, 0);
         bzySe(i) = se(iter->second, 0);

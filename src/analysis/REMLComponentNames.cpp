@@ -38,7 +38,7 @@ void REMLComponentNames::appendUnivariate(
                           "V(G" + componentSuffix(i, grmCount) + "xE" + componentSuffix(j, categoricalEnvironmentCount) + ")");
         }
     }
-    varianceNames.push_back("V(e)");
+    varianceNames.emplace_back("V(e)");
 }
 
 void REMLComponentNames::appendBivariate(
@@ -53,7 +53,7 @@ void REMLComponentNames::appendBivariate(
         heritabilityNames.push_back("V(" + genetic + ")/Vp_tr1");
         heritabilityNames.push_back("V(" + genetic + ")/Vp_tr2");
     }
-    varianceNames.push_back("V(e)_tr1");
-    varianceNames.push_back("V(e)_tr2");
-    if (residualCovariance) varianceNames.push_back("C(e)_tr12");
+    varianceNames.emplace_back("V(e)_tr1");
+    varianceNames.emplace_back("V(e)_tr2");
+    if (residualCovariance) varianceNames.emplace_back("C(e)_tr12");
 }

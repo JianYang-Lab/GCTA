@@ -33,7 +33,7 @@ bool expectIds(const std::vector<std::string>& actual,
 bool expectRow(const std::map<std::string, int>& idRows,
                const std::string& id, int expectedRow,
                const std::string& label) {
-    const std::map<std::string, int>::const_iterator iter = idRows.find(id);
+    const auto iter = idRows.find(id);
     if (iter == idRows.end()) {
         return check(false, label + " has no row for \"" + id + "\"");
     }

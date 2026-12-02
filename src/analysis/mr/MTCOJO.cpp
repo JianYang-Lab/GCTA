@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-const double eps = 1e-6;
+constexpr double eps = 1e-6;
 
 bool file_exists(std::string filestr) {
     if (FILE* input_file = fopen(filestr.c_str(), "r")) {
@@ -390,7 +390,7 @@ eigenVector read_external_bxy(std::string filestr, std::vector<std::string> cova
         std::vector<std::string> line_elements(begin, end);
         if (line_elements.size() != 2) LOGGER.e(0, "the format of file [" + filestr + "] is not correct.");
         std::string phenotype_name = line_elements[0].c_str();
-        std::map<std::string, int>::iterator iter = covar_pheno_map.find(phenotype_name);
+        auto iter = covar_pheno_map.find(phenotype_name);
         if (iter == covar_pheno_map.end()) continue;
         bxy_est(iter->second) = atof(line_elements[1].c_str());
     }
@@ -412,7 +412,7 @@ std::vector<std::string> MRAnalysis::clumping_meta(eigenVector snp_chival, std::
         if (!snp_flag[i]) continue;
         iter = snp_name_map_.find(meta_snp_name_[meta_remain_snp_[i]]);
         if (iter == snp_name_map_.end()) continue;
-        snp_pvalbuf.push_back(std::make_pair(snp_chival(meta_remain_snp_[i]), meta_remain_snp_[i]));
+        snp_pvalbuf.emplace_back(snp_chival(meta_remain_snp_[i]), meta_remain_snp_[i]);
     }
 
     std::stable_sort(snp_pvalbuf.begin(), snp_pvalbuf.end());
@@ -682,7 +682,7 @@ void est_diff_bxy(eigenVector& bxy_diff, double bxy_est, std::vector<std::string
 
     #pragma omp parallel for
     for (int i = 0; i < n_indices_snp; i++) {
-        std::map<std::string, int>::iterator iter = meta_snp_name_map.find(indices_snp[kept_ID[i]]);
+        auto iter = meta_snp_name_map.find(indices_snp[kept_ID[i]]);
         double difference_value = bzy(iter->second) / bzx(iter->second) - bxy_est;
         bxy_diff(i) = difference_value;
     }
@@ -713,7 +713,7 @@ int topsnp_heidi_outlier(eigenVector bxy, std::vector<int> kept_ID, std::vector<
     for (int i = 0; i < n_candidate_snp; i++) {
         for (int j = 0; j < nbins; j++) {
             if (bxy(kept_ID[ci_index[i]]) < lower_bounder[j] || bxy(kept_ID[ci_index[i]]) >= upper_bounder[j]) continue;
-            std::map<std::string, int>::iterator iter = meta_snp_name_map.find(indices_snp[kept_ID[ci_index[i]]]);
+            auto iter = meta_snp_name_map.find(indices_snp[kept_ID[ci_index[i]]]);
             double chisq_value = (bzx(iter->second) * bzx(iter->second)) / (bzx_se(iter->second) * bzx_se(iter->second));
             chisq_bin[j] += chisq_value;
             nsnps_bin[j]++;
@@ -786,7 +786,7 @@ std::vector<int> keep_non_associate_snp(eigenVector bzy_pval, std::vector<std::s
     std::vector<int> ci_index;
 
     for (int i = 0; i < n_indices_snp; i++) {
-        std::map<std::string, int>::iterator iter = meta_snp_name_map.find(indices_snp[kept_ID[i]]);
+        auto iter = meta_snp_name_map.find(indices_snp[kept_ID[i]]);
         if (bzy_pval(iter->second) < pval_thresh) continue;
         ci_index.push_back(i);
     }

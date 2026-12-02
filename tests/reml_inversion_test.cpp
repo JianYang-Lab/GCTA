@@ -25,7 +25,7 @@ using Vector = REMLInversion::Vector<Scalar>;
 
 template <typename Scalar>
 Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
-    const int rowCount = static_cast<int>(rows.size());
+    const auto rowCount = static_cast<int>(rows.size());
     const int columnCount = rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
     Matrix<Scalar> result(rowCount, columnCount);
     int row = 0;
@@ -62,8 +62,8 @@ bool checkMatrixRelative(const Matrix<Scalar>& actual, const Matrix<Scalar>& exp
                "matrix dimensions differ")) return false;
     for (int i = 0; i < actual.rows(); i++) {
         for (int j = 0; j < actual.cols(); j++) {
-            const double actualValue = static_cast<double>(actual(i, j));
-            const double expectedValue = static_cast<double>(expected(i, j));
+            const auto actualValue = static_cast<double>(actual(i, j));
+            const auto expectedValue = static_cast<double>(expected(i, j));
             const double scale = std::max(1.0, std::abs(expectedValue));
             if (std::abs(actualValue - expectedValue) > tolerance * scale) {
                 std::cerr << label << " differs at " << i << "," << j << ": "
@@ -269,12 +269,12 @@ bool testBendFallback(double tolerance) {
     // Closed-form bending of a diagonal matrix. SelfAdjointEigenSolver reports
     // eigenvalues in ascending order, so the last negative magnitude is the
     // largest negative value.
-    const double originalMean = static_cast<double>(component.diagonal().mean());
+    const auto originalMean = static_cast<double>(component.diagonal().mean());
     double negativeSum = 0.0;
     double largestNegative = 0.0;
     bool haveNegative = false;
     for (int i = 0; i < sampleCount; i++) {
-        const double value = static_cast<double>(component(i, i));
+        const auto value = static_cast<double>(component(i, i));
         if (value >= 0.0) continue;
         negativeSum += value;
         largestNegative = haveNegative ? std::max(largestNegative, value) : value;
@@ -285,7 +285,7 @@ bool testBendFallback(double tolerance) {
     std::vector<double> bent(static_cast<size_t>(sampleCount));
     double bentMean = 0.0;
     for (int i = 0; i < sampleCount; i++) {
-        const double value = static_cast<double>(component(i, i));
+        const auto value = static_cast<double>(component(i, i));
         if (value < 0.0) {
             bent[static_cast<size_t>(i)] = negativeMagnitude *
                                            (negativeSum - value) * (negativeSum - value) / weight;

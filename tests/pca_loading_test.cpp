@@ -181,7 +181,7 @@ bool testAlignEigenvectors() {
     const std::map<std::string, int> sampleRows{
         {"F2:B", 0}, {"F1:C", 1}, {"F1:A", 2}};
 
-    const Scalar sentinel = static_cast<Scalar>(-9876.5);
+    const auto sentinel = static_cast<Scalar>(-9876.5);
     PCALoading::Matrix<Scalar> destination(3, 3);
     destination.setConstant(sentinel);
     Scalar* const data = destination.data();

@@ -197,7 +197,7 @@ void MBATWorkflow::runGene() {
 
         if (options_.writeSnpset) {
             std::vector<std::string> retainedSnps;
-            for (int k = 0; k < snp_indx.size(); k++) retainedSnps.push_back(snp_name_[snp_indx[k]]);
+            for (int index : snp_indx) retainedSnps.push_back(snp_name_[index]);
             SBAT::writeRetainedSubset(rogoodsnp, {gene_name[gene_ori_idx], retainedSnps});
         }
         // Step 3.1 run mBAT analysis
@@ -207,9 +207,9 @@ void MBATWorkflow::runGene() {
         std::vector<int> snp_include_gene;
         if (mu_.empty()) calcu_mu();
         chisq_o[j] = 0;
-        for (int k = 0; k < snp_indx.size(); k++) {
-            chisq_o[j] += snp_chisq[include_in_gene[snp_indx[k]]];
-            snp_include_gene.push_back(include_in_gene[snp_indx[k]]);
+        for (int index : snp_indx) {
+            chisq_o[j] += snp_chisq[include_in_gene[index]];
+            snp_include_gene.push_back(include_in_gene[index]);
         }
         const MBAT::SetResult result = MBAT::evaluateSet(
             snp_include_gene, snpNames, pvalues, beta, betaSe, snp_chisq, options_.svdGamma, options_.ldCutoff,
@@ -389,7 +389,7 @@ void MBATWorkflow::runSet() {
 
         if (options_.writeSnpset && result.multiSNP) {
             std::vector<std::string> retainedSnps;
-            for (int k = 0; k < snp_indx.size(); k++) retainedSnps.push_back(snp_name[snp_indx[k]]);
+            for (int index : snp_indx) retainedSnps.push_back(snp_name[index]);
             SBAT::writeRetainedSubset(rogoodsnp, {set_name[i], retainedSnps});
         }
 

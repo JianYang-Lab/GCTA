@@ -12,6 +12,7 @@
 #include "zlib.h"
 
 #include <cstddef>
+#include <cstdio>
 #include <ios>
 #include <istream> // not iostream, since we don't need cin/cout
 #include <ostream>
@@ -33,7 +34,7 @@ class gzfilebuf : public std::streambuf {
     gzfilebuf();
 
     //  Destructor.
-    virtual ~gzfilebuf();
+    ~gzfilebuf() override;
 
     /**
      *  @brief  Set compression level and strategy on the fly.
@@ -56,7 +57,7 @@ class gzfilebuf : public std::streambuf {
      */
     bool
     is_open() const {
-        return (file != NULL);
+        return (file != nullptr);
     }
 
     /**
@@ -102,8 +103,8 @@ class gzfilebuf : public std::streambuf {
      *  This indicates number of characters in get area of stream buffer.
      *  These characters can be read without accessing the gzipped file.
      */
-    virtual std::streamsize
-    showmanyc();
+    std::streamsize
+    showmanyc() override;
 
     /**
      *  @brief  Fill get area from gzipped file.
@@ -112,8 +113,8 @@ class gzfilebuf : public std::streambuf {
      *  This actually reads characters from gzipped file to stream
      *  buffer. Always buffered.
      */
-    virtual int_type
-    underflow();
+    int_type
+    underflow() override;
 
     /**
      *  @brief  Write put area to gzipped file.
@@ -124,8 +125,8 @@ class gzfilebuf : public std::streambuf {
      *  gzipped file. With unbuffered output this is done one
      *  character at a time.
      */
-    virtual int_type
-    overflow(int_type extra_char = traits_type::eof());
+    int_type
+    overflow(int_type extra_char = traits_type::eof()) override;
 
     /**
      *  @brief  Installs external stream buffer.
@@ -135,9 +136,9 @@ class gzfilebuf : public std::streambuf {
      *
      *  Call setbuf(0,0) to enable unbuffered output.
      */
-    virtual std::streambuf*
+    std::streambuf*
     setbuf(char_type* external_buffer,
-           std::streamsize external_buffer_size);
+           std::streamsize external_buffer_size) override;
 
     /**
      *  @brief  Flush stream buffer to file.
@@ -145,8 +146,8 @@ class gzfilebuf : public std::streambuf {
      *
      *  This calls underflow(EOF) to do the job.
      */
-    virtual int
-    sync();
+    int
+    sync() override;
 
     //
     // Some future enhancements
@@ -186,12 +187,12 @@ class gzfilebuf : public std::streambuf {
     /**
      *  Underlying file pointer.
      */
-    gzFile file;
+    gzFile file = nullptr;
 
     /**
      *  Mode in which file was opened.
      */
-    std::ios_base::openmode io_mode;
+    std::ios_base::openmode io_mode = std::ios_base::openmode(0);
 
     /**
      *  @brief  True if this object owns file descriptor.
@@ -199,7 +200,7 @@ class gzfilebuf : public std::streambuf {
      *  This makes the class responsible for closing the file
      *  upon destruction.
      */
-    bool own_fd;
+    bool own_fd = false;
 
     /**
      *  @brief  Stream buffer.
@@ -207,7 +208,7 @@ class gzfilebuf : public std::streambuf {
      *  For simplicity this remains allocated on the free store for the
      *  entire life span of the gzfilebuf object, unless replaced by setbuf.
      */
-    char_type* buffer;
+    char_type* buffer = nullptr;
 
     /**
      *  @brief  Stream buffer size.
@@ -215,7 +216,7 @@ class gzfilebuf : public std::streambuf {
      *  Defaults to system default buffer size (typically 8192 bytes).
      *  Modified by setbuf.
      */
-    std::streamsize buffer_size;
+    std::streamsize buffer_size = BUFSIZ;
 
     /**
      *  @brief  True if this object owns stream buffer.
@@ -223,7 +224,7 @@ class gzfilebuf : public std::streambuf {
      *  This makes the class responsible for deleting the buffer
      *  upon destruction.
      */
-    bool own_buffer;
+    bool own_buffer = true;
 };
 
 /*****************************************************************************/

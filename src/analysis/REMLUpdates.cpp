@@ -21,7 +21,7 @@ void expectationMaximizationImpl(const REMLUpdates::Matrix<Scalar>& projection,
                                  int sampleCount,
                                  REMLUpdates::Vector<Scalar>& Py,
                                  REMLUpdates::Vector<Scalar>& updated) {
-    const int componentCount = static_cast<int>(componentIndices.size());
+    const auto componentCount = static_cast<int>(componentIndices.size());
     REMLUpdates::Vector<Scalar> traces;
     REMLInformation::traceProducts(projection, components, componentIndices, traces);
 
@@ -46,8 +46,8 @@ bool averageInformationImpl(const REMLUpdates::Matrix<Scalar>& projection,
                             REMLUpdates::Matrix<Scalar>& Hi,
                             REMLUpdates::Vector<Scalar>& Py,
                             REMLUpdates::Vector<Scalar>& updated) {
-    const int sampleCount = static_cast<int>(projection.cols());
-    const int componentCount = static_cast<int>(componentIndices.size());
+    const auto sampleCount = static_cast<int>(projection.cols());
+    const auto componentCount = static_cast<int>(componentIndices.size());
     Py = projection * phenotype;
 
     REMLUpdates::Matrix<Scalar> APy(sampleCount, componentCount);
@@ -90,7 +90,7 @@ void fisherScoringImpl(const REMLUpdates::Matrix<Scalar>& projection,
                        const REMLUpdates::Matrix<Scalar>& inverseInformation,
                        REMLUpdates::Vector<Scalar>& Py,
                        REMLUpdates::Vector<Scalar>& updated) {
-    const int componentCount = static_cast<int>(componentIndices.size());
+    const auto componentCount = static_cast<int>(componentIndices.size());
     Py = projection * phenotype;
 
     REMLUpdates::Vector<Scalar> scoreVector(componentCount);

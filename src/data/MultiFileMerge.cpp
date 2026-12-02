@@ -116,7 +116,7 @@ void retrieveSnp(const std::map<std::string, std::string>& snpNamePerChr,
         const int count = split_legacy_string(position, fields, separator);
         (void)count;
         const int fileIndex = std::atoi(fields[0].c_str());
-        rsnp[fileIndex].push_back(std::make_pair(std::atoi(fields[1].c_str()), iter2->second));
+        rsnp[fileIndex].emplace_back(std::atoi(fields[1].c_str()), iter2->second);
     }
     for (int i = 0; i < fileCount; i++) {
         std::stable_sort(rsnp[i].begin(), rsnp[i].end());

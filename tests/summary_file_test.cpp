@@ -142,7 +142,7 @@ bool checkScalarColumn(const Eigen::Matrix<Scalar, Eigen::Dynamic, 1>& actual,
         return check(false, label + " size differs");
     }
     for (Eigen::Index i = 0; i < actual.size(); i++) {
-        const std::size_t index = static_cast<std::size_t>(i);
+        const auto index = static_cast<std::size_t>(i);
         if (std::isnan(expected[index])) {
             if (!std::isnan(static_cast<double>(actual(i)))) {
                 std::cerr << label << " at " << i << " should be NaN" << std::endl;

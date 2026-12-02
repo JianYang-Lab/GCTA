@@ -348,9 +348,9 @@ bool testBivariateDefaultScalarPrecision() {
     if constexpr (std::is_same<Scalar, float>::value) {
         const Scalar trait1Estimate = actual[layout.trait1[0]];
         const Scalar trait2Estimate = actual[layout.trait2[0]];
-        const Scalar scalarEvaluated = static_cast<Scalar>(
+        const auto scalarEvaluated = static_cast<Scalar>(
             0.5 * std::sqrt(trait1Estimate * trait2Estimate));
-        const Scalar doubleEvaluated = static_cast<Scalar>(
+        const auto doubleEvaluated = static_cast<Scalar>(
             0.5 * std::sqrt(static_cast<double>(trait1Estimate) * static_cast<double>(trait2Estimate)));
         if (!check(doubleEvaluated != scalarEvaluated,
                    "fixture cannot distinguish Scalar and double covariance products")) {

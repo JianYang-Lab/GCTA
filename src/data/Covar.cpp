@@ -160,7 +160,7 @@ Covar::Covar() {
     if (options.find("qcovar") != options.end()) {
         std::string filename = options["qcovar"];
         LOGGER.i(0, "Reading quantitative covariates from [" + filename + "].");
-        read_covar(filename, samples_qcovar, &qcovar, NULL, NULL);
+        read_covar(filename, samples_qcovar, &qcovar, nullptr, nullptr);
         if (hasVectorDuplicate(samples_qcovar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
@@ -170,7 +170,7 @@ Covar::Covar() {
     if (options.find("covar") != options.end()) {
         std::string filename = options["covar"];
         LOGGER.i(0, "Reading discrete covariates from [" + filename + "].");
-        read_covar(filename, samples_covar, &covar, &labels_covar, NULL);
+        read_covar(filename, samples_covar, &covar, &labels_covar, nullptr);
         if (hasVectorDuplicate(samples_covar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
@@ -180,7 +180,7 @@ Covar::Covar() {
     if (options.find("rcovar") != options.end()) {
         std::string filename = options["rcovar"];
         LOGGER.i(0, "Reading ranked covariates from [" + filename + "].");
-        read_covar(filename, samples_rcovar, &rcovar, &labels_rcovar, NULL);
+        read_covar(filename, samples_rcovar, &rcovar, &labels_rcovar, nullptr);
         if (hasVectorDuplicate(samples_rcovar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
@@ -190,7 +190,7 @@ Covar::Covar() {
     if (options.find("envir") != options.end()) {
         std::string filename = options["envir"];
         LOGGER.i(0, "Reading environment variable from [" + filename + "].");
-        read_covar(filename, samples_envir, &envir, NULL, NULL);
+        read_covar(filename, samples_envir, &envir, nullptr, nullptr);
         if (hasVectorDuplicate(samples_envir)) {
             LOGGER.e(0, "environment variable can't have duplicate FID+IID.");
         }
@@ -475,7 +475,7 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
             }
         } else {
             int num_elements = elements.size();
-            double* contrast_matrix = new double[num_elements * num_elements];
+            auto* contrast_matrix = new double[num_elements * num_elements];
             if (StatLib::rankContrast(num_elements, contrast_matrix)) {
                 for (int j = 1; j < num_elements; j++) {
                     std::vector<double> item(num_elements);

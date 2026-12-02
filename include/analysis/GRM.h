@@ -64,14 +64,14 @@ class GRM {
 
     void loop_block(std::vector<std::function<void(double* grm_values, int num_block)>> callbacks = std::vector<std::function<void(double* grm_values, int num_block)>>());
     void cut_rel(float thresh, bool no_grm = false);
-    void prune_fam(float thresh, bool isSparse = true, float* val = NULL);
+    void prune_fam(float thresh, bool isSparse = true, float* val = nullptr);
     void unify_grm(std::string mgrm_file, std::string out_file);
     void subtract_grm(std::string mgrm_file, std::string out_file);
 
   private:
-    Pheno* pheno = NULL;
-    Marker* marker = NULL;
-    Geno* geno = NULL;
+    Pheno* pheno = nullptr;
+    Marker* marker = nullptr;
+    Geno* geno = nullptr;
     std::vector<uint32_t> index_keep;
     uint32_t part;
     uint32_t num_parts;
@@ -80,17 +80,17 @@ class GRM {
     std::pair<uint32_t, uint32_t> part_keep_indices; // the index in pheno keep index;
     std::vector<std::pair<int, int>> index_grm_pairs;
 
-    double* grm = NULL;
-    uint32_t* N = NULL;
+    double* grm = nullptr;
+    uint32_t* N = nullptr;
     uint64_t N_entries = 0;
     bool hasMissing = false;
-    uint32_t* sub_miss = NULL; // sample miss in all markers
+    uint32_t* sub_miss = nullptr; // sample miss in all markers
 
     //========
     // for byte style calculation
-    uint16_t* geno_buf = NULL;  // genotype buffer tranpose
-    uint16_t* mask_buf = NULL;  // mask of genotype
-    uint64_t* cmask_buf = NULL; // sample count mask //used in both byte or blas
+    uint16_t* geno_buf = nullptr;  // genotype buffer tranpose
+    uint16_t* mask_buf = nullptr;  // mask of genotype
+    uint64_t* cmask_buf = nullptr; // sample count mask //used in both byte or blas
     int cur_num_block = 0;
     int finished_marker = 0;
     const static int num_marker_block = 5;
@@ -99,7 +99,7 @@ class GRM {
     const static int num_cmask_block = 60;
 
     double GRM_table[Constants::NUM_MARKER_READ][8];
-    double (*lookup_GRM_table)[num_lookup_table] = NULL;
+    double (*lookup_GRM_table)[num_lookup_table] = nullptr;
 
     std::vector<uint16_t> elements = {0, 2, 3, 4, 5, 6, 7};
     uint64_t num_byte_geno;
@@ -113,7 +113,7 @@ class GRM {
     // end for byte style calculation
 
     bool bBLAS;
-    double* stdGeno = NULL;
+    double* stdGeno = nullptr;
 
     void output_id();
 
@@ -139,7 +139,7 @@ class GRM {
     std::vector<double> sd;
     uint32_t numValidMarkers = 0;
 
-    GenoBufItem* gbufitems = NULL;
+    GenoBufItem* gbufitems = nullptr;
 
     // Just for testing
 #ifndef NDEBUG

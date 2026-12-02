@@ -35,17 +35,17 @@
 #endif
 
 std::string getHostName() {
-    char* env_value = NULL;
+    char* env_value = nullptr;
     std::string computerName;
 
 #if defined(WIN32) || defined(_WIN32) || defined(_WIN64)
     env_value = getenv("COMPUTERNAME");
-    if (env_value != NULL) {
+    if (env_value != nullptr) {
         computerName = env_value;
     }
 #else
     env_value = getenv("HOSTNAME");
-    if (env_value != NULL) {
+    if (env_value != nullptr) {
         computerName = env_value;
     } else {
         env_value = new char[512];

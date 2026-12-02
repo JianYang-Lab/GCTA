@@ -33,7 +33,7 @@ bool close(double first, double second, double tolerance = 1e-12) {
 }
 
 Expected independent_regression(const std::vector<double>& phenotype, const std::vector<double>& relatedness) {
-    const double count = static_cast<double>(phenotype.size());
+    const auto count = static_cast<double>(phenotype.size());
     const double z_mean = std::accumulate(phenotype.begin(), phenotype.end(), 0.0) / count;
     const double a_mean = std::accumulate(relatedness.begin(), relatedness.end(), 0.0) / count;
     double a_square_sum = 0.0;
@@ -98,7 +98,7 @@ Relationships relationships() {
 }
 
 Expected independent_sparse_regression(const Eigen::VectorXd& pheno, const Relationships& relationships) {
-    const int num_indi = static_cast<int>(pheno.size());
+    const auto num_indi = static_cast<int>(pheno.size());
     double ssy = 0.0;
     double xty0 = 0.0;
     double xty1 = 0.0;
@@ -111,7 +111,7 @@ Expected independent_sparse_regression(const Eigen::VectorXd& pheno, const Relat
         }
     }
 
-    const double xx00 = static_cast<double>(num_indi * num_indi);
+    const auto xx00 = static_cast<double>(num_indi * num_indi);
     double xx01 = 0.0;
     double xx11 = 0.0;
     for (const auto& entry : relationships) {

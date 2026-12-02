@@ -38,8 +38,8 @@ Vector<Scalar> makeVector(std::initializer_list<double> values) {
 // threshold fixture values without calling the module under test.
 template <typename Scalar>
 Scalar relativeSquaredNorm(const Vector<Scalar>& current, const Vector<Scalar>& previous) {
-    Scalar squaredDifference = static_cast<Scalar>(0);
-    Scalar squaredCurrent = static_cast<Scalar>(0);
+    auto squaredDifference = static_cast<Scalar>(0);
+    auto squaredCurrent = static_cast<Scalar>(0);
     for (int i = 0; i < current.size(); i++) {
         const Scalar difference = current[i] - previous[i];
         squaredDifference += difference * difference;
@@ -308,8 +308,8 @@ struct DriverOracle {
 // Independent restatement of covarianceMatrix, its inverse and log determinant, P and its
 // determinants, Py, and the AI/Fisher matrices from their definitions.
 DriverOracle buildOracle(const DriverFixture& fixture, const Eigen::VectorXd& variance) {
-    const int sampleCount = static_cast<int>(fixture.covariates.rows());
-    const int componentCount = static_cast<int>(fixture.indices.size());
+    const auto sampleCount = static_cast<int>(fixture.covariates.rows());
+    const auto componentCount = static_cast<int>(fixture.indices.size());
     DriverOracle oracle;
 
     Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
@@ -779,8 +779,8 @@ BivariateOracle buildBivariateOracle(const std::vector<Eigen::MatrixXd>& compone
                                      const Eigen::MatrixXd& covariates,
                                      const Eigen::VectorXd& phenotype,
                                      const Eigen::VectorXd& variance) {
-    const int sampleCount = static_cast<int>(phenotype.size());
-    const int componentCount = static_cast<int>(componentIndices.size());
+    const auto sampleCount = static_cast<int>(phenotype.size());
+    const auto componentCount = static_cast<int>(componentIndices.size());
     BivariateOracle oracle;
 
     Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
@@ -834,8 +834,8 @@ WithinFamilyOracle buildWithinFamilyOracle(
     const Eigen::MatrixXd& covariates,
     const Eigen::VectorXd& phenotype,
     const Eigen::VectorXd& variance) {
-    const int sampleCount = static_cast<int>(phenotype.size());
-    const int componentCount = static_cast<int>(componentIndices.size());
+    const auto sampleCount = static_cast<int>(phenotype.size());
+    const auto componentCount = static_cast<int>(componentIndices.size());
     WithinFamilyOracle oracle;
 
     Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
@@ -923,7 +923,7 @@ Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainCorrelationOracle(
     Eigen::Matrix<Scalar, Eigen::Dynamic, 1> values,
     const BivariateREML::CorrelationLayout& layout,
     bool ignoreResidualCovariance, double diagonalScale) {
-    const int covarianceCount = static_cast<int>(layout.covariance.size());
+    const auto covarianceCount = static_cast<int>(layout.covariance.size());
     int offset = static_cast<int>(layout.trait1.size()) - covarianceCount;
     if (ignoreResidualCovariance) offset--;
     for (int position = covarianceCount - 1; position >= 0; position--) {

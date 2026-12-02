@@ -119,7 +119,7 @@ bool runBivariateCase(const BivariateCase& testCase) {
                      std::string(testCase.label) + " bivariate heritability names") &&
          ok;
 
-    const std::size_t expectedVarianceCount = static_cast<std::size_t>(
+    const auto expectedVarianceCount = static_cast<std::size_t>(
         3 * testCase.grmCount + (testCase.residualCovariance ? 3 : 2));
     const std::size_t expectedHeritabilityCount =
         static_cast<std::size_t>(2 * testCase.grmCount);

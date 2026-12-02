@@ -128,8 +128,8 @@ struct Fixture {
 Eigen::MatrixXd blockMatrix(const Eigen::MatrixXd& trait1,
                             const Eigen::MatrixXd& trait2,
                             const Eigen::MatrixXd& cross) {
-    const int n1 = static_cast<int>(trait1.rows());
-    const int n2 = static_cast<int>(trait2.rows());
+    const auto n1 = static_cast<int>(trait1.rows());
+    const auto n2 = static_cast<int>(trait2.rows());
     Eigen::MatrixXd matrix = Eigen::MatrixXd::Zero(n1 + n2, n1 + n2);
     matrix.topLeftCorner(n1, n1) = trait1;
     matrix.bottomRightCorner(n2, n2) = trait2;
@@ -252,7 +252,7 @@ std::vector<Eigen::MatrixXd> updateComponents(
 // terminal residual covariance survives in the reduced layout.
 void constrainCorrelationOracle(const BivariateREML::CorrelationLayout& layout,
                                 Eigen::VectorXd& variance, double diagonalScale) {
-    const int covarianceCount = static_cast<int>(layout.covariance.size());
+    const auto covarianceCount = static_cast<int>(layout.covariance.size());
     const int offset = static_cast<int>(layout.trait1.size()) - covarianceCount;
     for (int cPos = covarianceCount - 1; cPos >= 0; cPos--) {
         const int vPos = cPos + offset;
@@ -305,7 +305,7 @@ struct OracleResult {
 Eigen::MatrixXd buildV(const std::vector<Eigen::MatrixXd>& components,
                        const std::vector<int>& indices,
                        const Eigen::VectorXd& variance) {
-    const int sampleCount = static_cast<int>(components[0].rows());
+    const auto sampleCount = static_cast<int>(components[0].rows());
     Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < static_cast<int>(indices.size()); i++) {
         covarianceMatrix += variance[i] * components[indices[i]];
@@ -335,7 +335,7 @@ OracleResult simulate(const Fixture& fixture,
                       const std::vector<double>& fixedValues,
                       const Eigen::VectorXd& initialVariance, int iterations,
                       bool correlationConstraint, double diagonalScale) {
-    const int sampleCount = static_cast<int>(fixture.phenotype.size());
+    const auto sampleCount = static_cast<int>(fixture.phenotype.size());
     Eigen::VectorXd variance = initialVariance;
     std::vector<Eigen::MatrixXd> working = fixture.components;
     OracleResult result;

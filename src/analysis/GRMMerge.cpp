@@ -123,8 +123,8 @@ void GRMMerge::merge(const std::string& grmListFile, bool binary,
     const std::vector<std::string> grmFiles = readFileList(grmListFile, true);
 
     Samples samples;
-    for (int f = 0; f < static_cast<int>(grmFiles.size()); f++) {
-        const IdFile ids = readIds(grmFiles[f], false, samples);
+    for (const std::string& grmFile : grmFiles) {
+        const IdFile ids = readIds(grmFile, false, samples);
         keep_id_map(ids.ids, samples.idMap, samples.keep);
     }
     std::vector<std::string> commonIds;

@@ -114,7 +114,7 @@ bool testTwoPhaseDriver() {
         return MLMALOCO::Built{markers[chromosomeIndex],
                                static_cast<unsigned long>(markers[chromosomeIndex].size()), std::move(grm), std::move(genotypes)};
     });
-    calls.push_back("prepare");
+    calls.emplace_back("prepare");
 
     if (!check(state.size() == chromosomes.size(), "build returned the wrong chromosome count")) {
         return false;

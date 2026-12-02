@@ -47,8 +47,8 @@ void GRMAlignment::align(const std::string& grmListFile, bool binary) {
     const std::vector<std::string> grmFiles = GRMMerge::readFileList(grmListFile, true);
 
     GRMMerge::Samples samples;
-    for (int f = 0; f < static_cast<int>(grmFiles.size()); f++) {
-        const GRMMerge::IdFile ids = GRMMerge::readIds(grmFiles[f], false, samples);
+    for (const std::string& grmFile : grmFiles) {
+        const GRMMerge::IdFile ids = GRMMerge::readIds(grmFile, false, samples);
         keep_id_map(ids.ids, samples.idMap, samples.keep);
     }
     if (samples.keep.empty()) LOGGER.e(0, "no individual is in common among the GRM files.");

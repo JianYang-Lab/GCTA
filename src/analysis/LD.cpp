@@ -161,7 +161,7 @@ int LD::registerOption(std::map<std::string, std::vector<std::string>>& options_
 
     std::string curFlag = "--ld-matrix";
     if (options_in.find(curFlag) != options_in.end()) {
-        processFunctions.push_back("ld_matrix");
+        processFunctions.emplace_back("ld_matrix");
         ret_val++;
         options_in.erase(curFlag);
     }
@@ -210,7 +210,7 @@ void LD::processMain() {
             geno.init_AsyncBuffer();
             if (!geno.filterMAF()) {
                 std::vector<std::function<void(uint64_t*, int)>> freqCallBacks;
-                freqCallBacks.push_back(std::bind(&Geno::freq64, &geno, std::placeholders::_1, std::placeholders::_2));
+                freqCallBacks.emplace_back(std::bind(&Geno::freq64, &geno, std::placeholders::_1, std::placeholders::_2));
                 geno.loop_64block(marker.get_extract_index(), freqCallBacks);
                 geno.resetLoop();
                 geno.init_AsyncBuffer();
@@ -222,7 +222,7 @@ void LD::processMain() {
             uint32_t window = options_i["LD_window"] * 1000;
             uint32_t total_num_marker = marker.count_extract();
             uint32_t cur_index_marker = 0;
-            callBacks.push_back(std::bind(&LD::readGeno, &ld, std::placeholders::_1, std::placeholders::_2));
+            callBacks.emplace_back(std::bind(&LD::readGeno, &ld, std::placeholders::_1, std::placeholders::_2));
 
             while (cur_index_marker < total_num_marker) {
                 cur_buffer = !cur_buffer;

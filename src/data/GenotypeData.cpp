@@ -56,25 +56,25 @@ GenotypeData::GenotypeData(int autosomeNum, double rmLdCutoff, std::string outpu
     dosage_flag_ = false;
     grm_bin_flag_ = false;
     within_family_ = false;
-    grm_mkl_ = NULL;
-    geno_mkl_ = NULL;
+    grm_mkl_ = nullptr;
+    geno_mkl_ = nullptr;
 }
 
 void GenotypeData::check_autosome() {
-    for (int i = 0; i < include_.size(); i++) {
-        if (chr_[include_[i]] > autosome_num_) LOGGER.e(0, "this option is for the autosomal SNPs only. Please check the option --autosome.");
+    for (int index : include_) {
+        if (chr_[index] > autosome_num_) LOGGER.e(0, "this option is for the autosomal SNPs only. Please check the option --autosome.");
     }
 }
 
 void GenotypeData::check_chrX() {
-    for (int i = 0; i < include_.size(); i++) {
-        if (chr_[include_[i]] != (autosome_num_ + 1)) LOGGER.e(0, "this option is for SNPs on the X chromosome only.");
+    for (int index : include_) {
+        if (chr_[index] != (autosome_num_ + 1)) LOGGER.e(0, "this option is for SNPs on the X chromosome only.");
     }
 }
 
 void GenotypeData::check_sex() {
-    for (int i = 0; i < keep_.size(); i++) {
-        if (sex_[keep_[i]] != 1 && sex_[keep_[i]] != 2) LOGGER.e(0, "sex information of the individual \"" + fid_[keep_[i]] + " " + pid_[keep_[i]] + "\" is missing.\nUse --update-sex option to update the sex information of the individuals.");
+    for (int index : keep_) {
+        if (sex_[index] != 1 && sex_[index] != 2) LOGGER.e(0, "sex information of the individual \"" + fid_[index] + " " + pid_[index] + "\" is missing.\nUse --update-sex option to update the sex information of the individuals.");
     }
 }
 
@@ -787,7 +787,7 @@ void GenotypeData::read_LD_target_SNPs(std::string snplistfile) {
     for (i = 0; i < snp_num_; i++) snp_map_buf.insert(std::pair<std::string, int>(snp_name_[i], i));
     ld_target_snp_ = SnpFilter::filterTargetList(snp_map_buf, snp_name_map_, ld_target_snp_);
     include_.clear();
-    for (std::map<std::string, int>::iterator iter = snp_name_map_.begin(); iter != snp_name_map_.end(); iter++) include_.push_back(iter->second);
+    for (const auto& entry : snp_name_map_) include_.push_back(entry.second);
     std::stable_sort(include_.begin(), include_.end());
     if (ld_target_snp_.size() == 0) LOGGER.e(0, "no target SNP is retained to estimate the LD structure.");
     else LOGGER << prev_target_snp_num << " target SNPs are read from [" + snplistfile + "], " << ld_target_snp_.size() << " of which exist in the data." << std::endl;
@@ -810,7 +810,7 @@ void GenotypeData::extract_single_snp(std::string snpname) {
 
 void GenotypeData::extract_region_snp(std::string snpname, int wind_size) {
     LOGGER << "Extracting SNPs " << wind_size / 1000 << "kb away from the SNP [" << snpname << "] in either direction ..." << std::endl;
-    std::map<std::string, int>::iterator iter = snp_name_map_.find(snpname);
+    auto iter = snp_name_map_.find(snpname);
     if (iter == snp_name_map_.end()) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
     std::vector<std::string> snplist = SnpFilter::namesInRegion(include_, chr_, bp_, snp_name_, chr_[iter->second], bp_[iter->second], wind_size);
     if (snplist.empty()) LOGGER.e(0, "no SNP found in this region.");
@@ -836,7 +836,7 @@ void GenotypeData::exclude_snp(std::string snplistfile) {
 
 void GenotypeData::exclude_region_snp(std::string snpname, int wind_size) {
     LOGGER << "Excluding SNPs " << wind_size / 1000 << "kb away from the SNP [" << snpname << "] in either direction ..." << std::endl;
-    std::map<std::string, int>::iterator iter = snp_name_map_.find(snpname);
+    auto iter = snp_name_map_.find(snpname);
     if (iter == snp_name_map_.end()) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
     std::vector<std::string> snplist = SnpFilter::namesInRegion(include_, chr_, bp_, snp_name_, chr_[iter->second], bp_[iter->second], wind_size);
     if (snplist.empty()) LOGGER.e(0, "no SNP found in this region.");

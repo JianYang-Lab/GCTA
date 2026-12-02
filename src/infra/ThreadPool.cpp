@@ -22,10 +22,10 @@
 #include <thread>
 #include <vector>
 
-ThreadPool* ThreadPool::m_pThis = NULL;
+ThreadPool* ThreadPool::m_pThis = nullptr;
 
 ThreadPool* ThreadPool::GetPool(int threadCount) {
-    if (m_pThis == NULL) {
+    if (m_pThis == nullptr) {
         m_pThis = new ThreadPool(threadCount);
     }
     return m_pThis;

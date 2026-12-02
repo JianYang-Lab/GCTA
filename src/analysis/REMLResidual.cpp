@@ -12,7 +12,7 @@ void REMLResidual::applyWeights(
     const std::map<std::string, int>& idRows,
     const std::vector<std::string>& weightIds,
     const std::vector<double>& weights) {
-    const int sampleCount = static_cast<int>(residual.rows());
+    const auto sampleCount = static_cast<int>(residual.rows());
     // Left uninitialized on purpose: the legacy vector was a plain VectorXd and
     // callers only ever supplied a record for every retained sample.
     Eigen::VectorXd rowWeights(sampleCount);

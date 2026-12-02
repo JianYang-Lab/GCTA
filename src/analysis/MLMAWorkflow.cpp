@@ -101,8 +101,8 @@ void MLMAWorkflow::run() {
     if (subtractGrmFlag) {
         grmFiles.push_back(options_.grmFile);
         grmFiles.push_back(options_.subtractGrmFile);
-        for (std::size_t i = 0; i < grmFiles.size(); i++) {
-            read_grm(grmFiles[i], grmIds, false, true, true);
+        for (const std::string& grmFile : grmFiles) {
+            read_grm(grmFile, grmIds, false, true, true);
             update_id_map_kp(grmIds, id_map_, keep_);
         }
     } else {
@@ -112,15 +112,15 @@ void MLMAWorkflow::run() {
             update_id_map_kp(grmIds, id_map_, keep_);
         } else if (options_.multiGrm) {
             read_grm_filenames(options_.grmFile, grmFiles, false);
-            for (std::size_t i = 0; i < grmFiles.size(); i++) {
-                read_grm(grmFiles[i], grmIds, false, true, true);
+            for (const std::string& grmFile : grmFiles) {
+                read_grm(grmFile, grmIds, false, true, true);
                 update_id_map_kp(grmIds, id_map_, keep_);
             }
         } else {
-            grmFiles.push_back("NA");
+            grmFiles.emplace_back("NA");
             make_grm_mkl(options_.inbred);
-            for (std::size_t i = 0; i < keep_.size(); i++) {
-                grmIds.push_back(fid_[keep_[i]] + ":" + pid_[keep_[i]]);
+            for (int index : keep_) {
+                grmIds.push_back(fid_[index] + ":" + pid_[index]);
             }
         }
     }
@@ -129,7 +129,7 @@ void MLMAWorkflow::run() {
         REMLSampleLayout::makeSampleMap(fid_, pid_, keep_);
     std::vector<std::string> commonIds = std::move(sampleMap.ids);
     std::map<std::string, int> commonIdRows = std::move(sampleMap.idRows);
-    const int sampleCount = static_cast<int>(keep_.size());
+    const auto sampleCount = static_cast<int>(keep_.size());
     if (sampleCount < 1) LOGGER.e(0, "no individual is in common in the input files.");
     LOGGER << sampleCount << " individuals are in common in these files." << std::endl;
 
@@ -244,7 +244,7 @@ void MLMAWorkflow::run() {
         phenotype, covariates, fixedEffects, noAdjustCovariates);
 
     if (mu_.empty()) calcu_mu();
-    const int markerCount = static_cast<int>(include_.size());
+    const auto markerCount = static_cast<int>(include_.size());
     MLMA::BlockReader readBlock = [this](int start, int count) {
         std::vector<int> indices(count);
         for (int k = start, l = 0; l < count; k++, l++) indices[l] = k;
@@ -341,7 +341,7 @@ void MLMAWorkflow::runLoco() {
         discreteCovariates = std::move(rows.values);
         update_id_map_kp(discreteCovariateIds, id_map_, keep_);
     }
-    const int sampleCount = static_cast<int>(keep_.size());
+    const auto sampleCount = static_cast<int>(keep_.size());
     if (sampleCount < 1) LOGGER.e(0, "no individual is in common among the input files.");
     LOGGER << sampleCount << " individuals are in common in these files." << std::endl;
 
@@ -363,7 +363,7 @@ void MLMAWorkflow::runLoco() {
         make_grm_mkl(options_.inbred);
 
         std::vector<int> markers(include_);
-        const unsigned long markerCount = static_cast<unsigned long>(include_.size());
+        const auto markerCount = static_cast<unsigned long>(include_.size());
         include_ = originalInclude;
         snp_name_map_ = originalSnpNameMap;
         MLMALOCO::Built built{std::move(markers), markerCount,
@@ -375,8 +375,8 @@ void MLMAWorkflow::runLoco() {
     });
 
     std::vector<std::string> grmIds;
-    for (std::size_t i = 0; i < keep_.size(); i++) {
-        grmIds.push_back(fid_[keep_[i]] + ":" + pid_[keep_[i]]);
+    for (int index : keep_) {
+        grmIds.push_back(fid_[index] + ":" + pid_[index]);
     }
     REMLSampleLayout::SampleMap sampleMap =
         REMLSampleLayout::makeSampleMap(fid_, pid_, keep_);
@@ -439,7 +439,7 @@ void MLMAWorkflow::runLoco() {
 
                                        components[0] = std::move(locoGrm);
 
-                                       const int currentSampleCount = static_cast<int>(chromosomeSampleCount);
+                                       const auto currentSampleCount = static_cast<int>(chromosomeSampleCount);
                                        const REMLAnalysis::Input<Scalar> input{
                                            components, componentIndices, reducedComponentIndices, covariates,
                                            phenotype, variableNames, heritabilityNames, currentSampleCount,
@@ -464,7 +464,7 @@ void MLMAWorkflow::runLoco() {
                                        projection.resize(0, 0);
                                        components[0].resize(0, 0);
 
-                                       const int markerCount = static_cast<int>(include_.size());
+                                       const auto markerCount = static_cast<int>(include_.size());
                                        MLMA::BlockReader readBlock = [this](int start, int count) {
                                            std::vector<int> indices(count);
                                            for (int k = start, l = 0; l < count; k++, l++) indices[l] = k;
@@ -510,12 +510,12 @@ void MLMAWorkflow::runLoco() {
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     MLMA::writeAssociationHeader(ofile);
-    for (std::size_t c = 0; c < evaluations.size(); c++) {
-        for (std::size_t i = 0; i < evaluations[c].markers.size(); i++) {
-            const int j = evaluations[c].markers[i];
+    for (const auto& evaluation : evaluations) {
+        for (std::size_t i = 0; i < evaluation.markers.size(); i++) {
+            const int j = evaluation.markers[i];
             MLMA::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_A_[j],
-                                           other_A_[j], 0.5 * mu_[j], evaluations[c].association.beta[i],
-                                           evaluations[c].association.se[i], evaluations[c].association.pval[i]};
+                                           other_A_[j], 0.5 * mu_[j], evaluation.association.beta[i],
+                                           evaluation.association.se[i], evaluation.association.pval[i]};
             MLMA::writeAssociationRow(ofile, record);
         }
     }

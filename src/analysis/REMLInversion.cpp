@@ -47,7 +47,7 @@ bool REMLInversion::invertV(const std::vector<Matrix<Scalar>>& components,
         inverse += components[componentIndices[i]] * variance[i];
     }
 
-    INVmethod method = (policy.method == 0) ? INV_LLT : static_cast<INVmethod>(policy.method);
+    INVmethod method = (policy.method == 0) ? INVmethod::INV_LLT : static_cast<INVmethod>(policy.method);
     int rank = 0;
     if (!invertSquare(inverse, logdet, rank, method)) {
         LOGGER << "Warning: the variance-covaraince matrix V is invertible." << std::endl;
@@ -84,7 +84,7 @@ double REMLInversion::invertP(const Matrix<Scalar>& inverseV, const Matrix<Scala
     inverseXtVX = covariates.transpose() * inverseVX;
     double logdet = 0.0;
     int rank = 0;
-    INVmethod method = (policy.method == 0) ? INV_LLT : static_cast<INVmethod>(policy.method);
+    INVmethod method = (policy.method == 0) ? INVmethod::INV_LLT : static_cast<INVmethod>(policy.method);
     if (!invertSquare(inverseXtVX, logdet, rank, method)) {
         LOGGER.e(0, "\n  the X^t * V^-1 * X matrix is not invertible. Please check the covariate(s) and/or the environmental factor(s).");
     }

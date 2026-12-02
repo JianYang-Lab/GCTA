@@ -187,7 +187,7 @@ DenseModel buildDenseModel(const std::vector<Eigen::MatrixXd>& components,
                            const Eigen::VectorXd& phenotype,
                            const Eigen::VectorXd& variance) {
     DenseModel model;
-    const int sampleCount = static_cast<int>(phenotype.size());
+    const auto sampleCount = static_cast<int>(phenotype.size());
     model.V = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
     for (int i = 0; i < static_cast<int>(indices.size()); i++) {
         model.V += variance[i] * components[indices[i]];
@@ -213,7 +213,7 @@ DenseModel buildDenseModel(const std::vector<Eigen::MatrixXd>& components,
 Eigen::MatrixXd fisherInformation(const Eigen::MatrixXd& projection,
                                   const std::vector<Eigen::MatrixXd>& components,
                                   const std::vector<int>& indices) {
-    const int componentCount = static_cast<int>(indices.size());
+    const auto componentCount = static_cast<int>(indices.size());
     std::vector<Eigen::MatrixXd> products(componentCount);
     for (int i = 0; i < componentCount; i++) {
         products[i] = projection * components[indices[i]];
@@ -234,7 +234,7 @@ Eigen::MatrixXd averageInformation(const Eigen::MatrixXd& projection,
                                    const std::vector<Eigen::MatrixXd>& components,
                                    const std::vector<int>& indices,
                                    const Eigen::VectorXd& Py) {
-    const int componentCount = static_cast<int>(indices.size());
+    const auto componentCount = static_cast<int>(indices.size());
     std::vector<Eigen::VectorXd> products(componentCount);
     for (int i = 0; i < componentCount; i++) {
         products[i] = components[indices[i]] * Py;
@@ -277,7 +277,7 @@ AiStep averageInformationStep(const DenseModel& model,
                               const Eigen::VectorXd& variance,
                               int sampleCount, double previousDifference) {
     AiStep step;
-    const int componentCount = static_cast<int>(indices.size());
+    const auto componentCount = static_cast<int>(indices.size());
     Eigen::VectorXd traces(componentCount);
     Eigen::VectorXd scores(componentCount);
     for (int i = 0; i < componentCount; i++) {
@@ -366,7 +366,7 @@ SummaryOracle buildSummaryOracle(const Eigen::VectorXd& variance,
 double sumHeritabilityVariance(const Eigen::VectorXd& variance,
                                const Eigen::MatrixXd& information,
                                const SummaryOracle& summary) {
-    const int componentCount = static_cast<int>(variance.size());
+    const auto componentCount = static_cast<int>(variance.size());
     double total = 0.0;
     double totalVariance = 0.0;
     double covariance = 0.0;
@@ -571,8 +571,8 @@ CrossValidationOracle buildCrossValidationOracle(
     const std::vector<int>& indices, const Eigen::MatrixXd& covariates,
     const Eigen::VectorXd& phenotype, const Eigen::VectorXd& variance) {
     CrossValidationOracle prediction;
-    const int sampleCount = static_cast<int>(phenotype.size());
-    const int componentCount = static_cast<int>(indices.size());
+    const auto sampleCount = static_cast<int>(phenotype.size());
+    const auto componentCount = static_cast<int>(indices.size());
     const Eigen::MatrixXd xt =
         model.inverseXtVX * model.inverseVX.transpose();
     prediction.fixedEffects = xt * phenotype;
