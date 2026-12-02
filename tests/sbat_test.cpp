@@ -14,7 +14,7 @@
 #include <iterator>
 #include <limits>
 #include <sstream>
-#include <stdlib.h>
+#include <cstdlib>
 #include <string>
 #include <sys/types.h>
 #include <system_error>

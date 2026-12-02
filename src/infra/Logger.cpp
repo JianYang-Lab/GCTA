@@ -30,13 +30,13 @@
 #include <iostream>
 #include <map>
 #include <mutex>
-#include <stdio.h>
+#include <cstdio>
 #include <string>
 
 #ifdef _WIN32
 #include <io.h>
 
-#include <stdio.h>
+#include <cstdio>
 
 #define ISATTY(x) _isatty(_fileno(x))
 #else

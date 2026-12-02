@@ -24,7 +24,7 @@
 #else
 #include <cstdio>
 
-#include <stdlib.h>
+#include <cstdlib>
 
 #define posix_mem_free free
 #endif

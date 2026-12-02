@@ -50,7 +50,7 @@
 #include <ostream>
 #include <sstream>
 #include <stdexcept>
-#include <stdlib.h>
+#include <cstdlib>
 #include <string>
 #include <unordered_set>
 #include <utility>

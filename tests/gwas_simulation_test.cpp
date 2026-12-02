@@ -10,7 +10,7 @@
 #include <iterator>
 #include <map>
 #include <sstream>
-#include <stdlib.h>
+#include <cstdlib>
 #include <string>
 #include <sys/types.h>
 #include <system_error>

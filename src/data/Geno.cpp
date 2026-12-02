@@ -53,8 +53,8 @@
 #include <numeric>
 #include <sstream>
 #include <stdexcept>
-#include <stdio.h>
-#include <stdlib.h>
+#include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <thread>
 #include <tuple>

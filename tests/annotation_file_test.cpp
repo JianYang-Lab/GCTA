@@ -9,7 +9,7 @@
 #include <map>
 #include <sched.h>
 #include <sstream>
-#include <stdlib.h>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
