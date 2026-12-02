@@ -260,19 +260,24 @@ void option(int option_num, char* option_str[])
     string &subpopu_file = population.subpopuFile;
 
     // fastBAT gene-based association test
-    bool sbat_seg_flag = false;
-    double sbat_ld_cutoff = sqrt(0.9); //option to remove overly correlated snps in SBAT test
-    bool sbat_write_snpset = false; //write snplist - used in conjunction with sbat_ld_cutoff
-    string sbat_sAssoc_file = "", sbat_gAnno_file = "", sbat_snpset_file = "";
-    int sbat_wind = 50000, sbat_seg_size = 1e5;
-   
+    cli::LegacyBatOptions bat;
+    bool &sbat_seg_flag = bat.sbatSegFlag;
+    double &sbat_ld_cutoff = bat.sbatLdCutoff;
+    bool &sbat_write_snpset = bat.sbatWriteSnpset;
+    string &sbat_sAssoc_file = bat.sbatSAssocFile;
+    string &sbat_gAnno_file = bat.sbatGAnnoFile;
+    string &sbat_snpset_file = bat.sbatSnpsetFile;
+    int &sbat_wind = bat.sbatWind;
+    int &sbat_seg_size = bat.sbatSegSize;
+
     // mBAT gene-based association test
-    // alstep 1 . add flag
-    double mbat_svd_gamma = 0.9; //option to remove overly correlated snps in mBAT test
-    bool mbat_write_snpset = false; //write snplist _ used in conjunction with mbat_ld_cutoff
-    string mbat_sAssoc_file = "", mbat_gAnno_file = "", mbat_snpset_file = "";
-    int mbat_wind = 50000;
-    bool mbat_print_all_p = false;
+    double &mbat_svd_gamma = bat.mbatSvdGamma;
+    bool &mbat_write_snpset = bat.mbatWriteSnpset;
+    string &mbat_sAssoc_file = bat.mbatSAssocFile;
+    string &mbat_gAnno_file = bat.mbatGAnnoFile;
+    string &mbat_snpset_file = bat.mbatSnpsetFile;
+    int &mbat_wind = bat.mbatWind;
+    bool &mbat_print_all_p = bat.mbatPrintAllP;
    
 
     double freq_thresh = 0.2;
@@ -296,7 +301,12 @@ void option(int option_num, char* option_str[])
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
                 if(parsedOption.id
-                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::CojoFile)) {
+                   >= static_cast<cli::OptionId>(
+                       cli::LegacyOptionId::FastBatLdCutoff)) {
+                    applyLegacyBatOption(bat, general, parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::CojoFile)) {
                     applyLegacyCojoOption(cojo, parsedOption);
                 } else if(parsedOption.id
                           >= static_cast<cli::OptionId>(
@@ -339,71 +349,7 @@ void option(int option_num, char* option_str[])
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
-        if (strcmp(argv[i], "--fastBAT-ld-cutoff") == 0) {
-            sbat_ld_cutoff = sqrt(atof(argv[++i]));
-            LOGGER << "--fastBAT-ld-cutoff " << sbat_ld_cutoff * sbat_ld_cutoff << endl;
-            if (sbat_ld_cutoff <= 0.1) LOGGER.e(0, "\n --fastBAT_ld_cutoff should be > 0.1\n");
-        } else if (strcmp(argv[i], "--fastBAT-write-snpset") == 0) {
-            sbat_write_snpset = true;
-            LOGGER << "--fastBAT-write-snpset" << endl;
-        } else if (strcmp(argv[i], "--fastBAT") == 0) {
-            sbat_sAssoc_file = argv[++i];
-            LOGGER << "--fastBAT " << sbat_sAssoc_file << endl;
-            CommFunc::FileExist(sbat_sAssoc_file);
-        } else if (strcmp(argv[i], "--fastBAT-gene-list") == 0) {
-            sbat_gAnno_file = argv[++i];
-            LOGGER << "--fastBAT-gene-list " << sbat_gAnno_file << endl;
-            CommFunc::FileExist(sbat_gAnno_file);
-        } else if (strcmp(argv[i], "--fastBAT-set-list") == 0) {
-            sbat_snpset_file = argv[++i];
-            LOGGER << "--fastBAT-set-list " << sbat_snpset_file << endl;
-            CommFunc::FileExist(sbat_snpset_file);
-        } else if (strcmp(argv[i], "--fastBAT-wind") == 0) {
-            sbat_wind = atoi(argv[++i]);
-            LOGGER << "--fastBAT-wind " << sbat_wind << endl;
-            if (sbat_wind < 0 || sbat_wind > 1000) LOGGER.e(0, "\n invalid value for --fastBAT-wind. Valid range: 0 ~ 1000\n");
-            sbat_wind *= 1000;
-        } else if (strcmp(argv[i], "--fastBAT-seg") == 0) {
-            sbat_seg_flag = true;
-            thread_flag = true;
-            i++;
-            if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) {
-                sbat_seg_size = 100;
-                i--;
-            } else sbat_seg_size = atoi(argv[i]);
-            LOGGER << "--fastBAT-seg " << sbat_seg_size << endl;
-            if (sbat_seg_size < 10 || sbat_seg_size > 10000) LOGGER.e(0, "\n invalid value for --fastBAT-seg. Valid range: 10 ~ 10000\n");
-            sbat_seg_size *= 1000;
-        }
-        else if (strcmp(argv[i], "--mBAT-svd-gamma") == 0) {
-            mbat_svd_gamma = atof(argv[++i]);
-            LOGGER << "--mBAT-svd-gamma " << mbat_svd_gamma << endl;
-            if (mbat_svd_gamma <= 0.8) LOGGER.e(0, "\n --mBAT-svd-gamma recommend to be 0.9\n");
-        } else if (strcmp(argv[i], "--mBAT-write-snpset") == 0) {
-            mbat_write_snpset = true;
-            LOGGER << "--mBAT-write-snpset" << endl;
-        } else if (strcmp(argv[i], "--mBAT-print-all-p") == 0) {
-            mbat_print_all_p = true;
-            LOGGER << "--mBAT-print-all-p" << endl;
-        } else if (strcmp(argv[i], "--mBAT-combo") == 0) {
-            mbat_sAssoc_file = argv[++i];
-            LOGGER << "--mBAT-combo " << mbat_sAssoc_file << endl;
-            CommFunc::FileExist(mbat_sAssoc_file);
-        } else if (strcmp(argv[i], "--mBAT-gene-list") == 0) {
-            mbat_gAnno_file = argv[++i];
-            LOGGER << "--mBAT-gene-list " << mbat_gAnno_file << endl;
-            CommFunc::FileExist(mbat_gAnno_file);
-        } else if (strcmp(argv[i], "--mBAT-set-list") == 0) {
-            mbat_snpset_file = argv[++i];
-            LOGGER << "--mBAT-set-list " << mbat_snpset_file << endl;
-            CommFunc::FileExist(mbat_snpset_file);
-        } else if (strcmp(argv[i], "--mBAT-wind") == 0) {
-            mbat_wind = atoi(argv[++i]);
-            LOGGER << "--mBAT-wind " << mbat_wind << endl;
-            if (mbat_wind < 0 || mbat_wind > 1000) LOGGER.e(0, "\n invalid value for --mBAT-wind. Valid range: 0 ~ 1000\n");
-            mbat_wind *= 1000;
-        }
-        else if (strcmp(argv[i], "gcta") == 0) break;
+        if (strcmp(argv[i], "gcta") == 0) break;
         else {
             stringstream errmsg;
             errmsg << "\n  invalid option \"" << argv[i] << "\".\n";

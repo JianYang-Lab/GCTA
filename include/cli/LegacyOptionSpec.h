@@ -4,6 +4,8 @@
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
 
+#include <cmath>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -173,7 +175,21 @@ enum class LegacyOptionId {
     CojoJoint,
     CojoCond,
     CojoGc,
-    CojoSblup
+    CojoSblup,
+    FastBatLdCutoff,
+    FastBatWriteSnpset,
+    FastBat,
+    FastBatGeneList,
+    FastBatSetList,
+    FastBatWind,
+    FastBatSeg,
+    MBatSvdGamma,
+    MBatWriteSnpset,
+    MBatPrintAllP,
+    MBatCombo,
+    MBatGeneList,
+    MBatSetList,
+    MBatWind
 };
 
 struct LegacyGeneralOptions {
@@ -411,6 +427,29 @@ struct LegacyCojoOptions {
     double massocOutPThresh = -1;
 };
 
+struct LegacyBatOptions {
+    bool sbatSegFlag = false;
+    double sbatLdCutoff = std::sqrt(0.9);
+    bool sbatWriteSnpset = false;
+
+    std::string sbatSAssocFile;
+    std::string sbatGAnnoFile;
+    std::string sbatSnpsetFile;
+
+    int sbatWind = 50000;
+    int sbatSegSize = 100000;
+
+    double mbatSvdGamma = 0.9;
+    bool mbatWriteSnpset = false;
+
+    std::string mbatSAssocFile;
+    std::string mbatGAnnoFile;
+    std::string mbatSnpsetFile;
+
+    int mbatWind = 50000;
+    bool mbatPrintAllP = false;
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
@@ -442,6 +481,9 @@ void applyLegacyMlmaOption(LegacyMlmaOptions &options,
                            const ParsedOption &option);
 void applyLegacyCojoOption(LegacyCojoOptions &options,
                            const ParsedOption &option);
+void applyLegacyBatOption(LegacyBatOptions &options,
+                          LegacyGeneralOptions &general,
+                          const ParsedOption &option);
 
 }
 
