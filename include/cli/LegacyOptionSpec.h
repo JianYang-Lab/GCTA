@@ -88,7 +88,22 @@ enum class LegacyOptionId {
     GwasAdjPc,
     GwasAdjPcWind,
     Fst,
-    SubPopu
+    SubPopu,
+    Ld,
+    LdStep,
+    LdWind,
+    LdPruningWind,
+    MakeGrmWtWind,
+    LdSig,
+    LdI,
+    LdPruning,
+    LdScore,
+    LdScoreAdj,
+    LdScoreMulti,
+    LdRsqCutoff,
+    LdMaxRsq,
+    LdScoreRegion,
+    LdFile
 };
 
 struct LegacyGeneralOptions {
@@ -198,6 +213,27 @@ struct LegacyPopulationOptions {
     int pcAdjWindSize = 10000;
 };
 
+struct LegacyLdOptions {
+    std::string ldFile;
+    std::string ldScoreMultiFile;
+
+    bool ld = false;
+    bool ldSearch = false;
+    bool ldI = false;
+    bool ldScoreFlag = false;
+    bool ldMaxRsqFlag = false;
+    bool ldMeanRsqSegFlag = false;
+    bool ldscoreAdjFlag = false;
+
+    int ldStep = 10;
+
+    double ldWind = 1e7;
+    double ldSig = 0.05;
+    double ldPruneRsq = -1.0;
+    double ldRsqCutoff = 0.0;
+    double ldSeg = 1e5;
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
@@ -211,6 +247,9 @@ void applyLegacyPopulationOption(LegacyPopulationOptions &options,
                                  LegacyGrmOptions &grm,
                                  LegacyGeneralOptions &general,
                                  const ParsedOption &option);
+void applyLegacyLdOption(LegacyLdOptions &options,
+                         LegacyGeneralOptions &general,
+                         const ParsedOption &option);
 
 }
 

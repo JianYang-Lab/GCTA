@@ -148,10 +148,22 @@ void option(int option_num, char* option_str[])
 
 
     // LD
-    string LD_file = "", ld_score_multi_file = "";
-    bool LD = false, LD_search = false, LD_i = false, ld_score_flag = false, ld_max_rsq_flag = false, ld_mean_rsq_seg_flag = false, ldscore_adj_flag = false;
-    int LD_step = 10;
-    double LD_wind = 1e7, LD_sig = 0.05, LD_prune_rsq = -1.0, LD_rsq_cutoff = 0.0, LD_seg = 1e5;
+    cli::LegacyLdOptions ld;
+    string &LD_file = ld.ldFile;
+    string &ld_score_multi_file = ld.ldScoreMultiFile;
+    bool &LD = ld.ld;
+    bool &LD_search = ld.ldSearch;
+    bool &LD_i = ld.ldI;
+    bool &ld_score_flag = ld.ldScoreFlag;
+    bool &ld_max_rsq_flag = ld.ldMaxRsqFlag;
+    bool &ld_mean_rsq_seg_flag = ld.ldMeanRsqSegFlag;
+    bool &ldscore_adj_flag = ld.ldscoreAdjFlag;
+    int &LD_step = ld.ldStep;
+    double &LD_wind = ld.ldWind;
+    double &LD_sig = ld.ldSig;
+    double &LD_prune_rsq = ld.ldPruneRsq;
+    double &LD_rsq_cutoff = ld.ldRsqCutoff;
+    double &LD_seg = ld.ldSeg;
 
     // initialize paramters for simulation based on real genotype data
     bool simu_qt_flag = false, simu_cc = false, simu_emb_flag = false, simu_output_causal = false;
@@ -234,7 +246,11 @@ void option(int option_num, char* option_str[])
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
                 if(parsedOption.id
-                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Paa)) {
+                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Ld)) {
+                    applyLegacyLdOption(ld, general, parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::Paa)) {
                     applyLegacyPopulationOption(population, grm, general,
                                                 parsedOption);
                 } else if(parsedOption.id
@@ -253,80 +269,8 @@ void option(int option_num, char* option_str[])
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
-        // estimation of LD structure
-        if (strcmp(argv[i], "--ld") == 0) {
-            LD = true;
-            LD_file = argv[++i];
-            LOGGER << "--ld " << LD_file << endl;
-            CommFunc::FileExist(LD_file);
-        } else if (strcmp(argv[i], "--ld-step") == 0) {
-            LD_search = true;
-            LD_step = atoi(argv[++i]);
-            LOGGER << "--ld-step " << LD_step << endl;
-            if (LD_step < 1 || LD_step > 20) LOGGER.e(0, "\n --ld-step should be within the range from 1 to 20.\n");
-        } else if (strcmp(argv[i], "--ld-wind") == 0 || strcmp(argv[i], "--ld-pruning-wind") == 0 || strcmp(argv[i], "--make-grm-wt-wind") == 0) {
-            LD_wind = atof(argv[++i]);
-            LOGGER << argv[i - 1] << " " << LD_wind << endl;
-            LD_wind *= 1000;
-            if (LD_wind < 1e3 || LD_wind > 2e7) {
-                stringstream err_msg;
-                err_msg << "\n  " << argv[i - 1] << " should be 1Kb or 20Mb.\n";
-                LOGGER.e(0, err_msg.str());
-            }
-        } else if (strcmp(argv[i], "--ld-sig") == 0) {
-            LD_sig = atof(argv[++i]);
-            LOGGER << "--ld-sig " << LD_sig << endl;
-            if (LD_sig <= 0) LOGGER.e(0, "\n --ld-sig should be > 0.\n");
-        } else if (strcmp(argv[i], "--ld-i") == 0) {
-            LD_i = true;
-            LOGGER << "--ld-i" << endl;
-        } else if (strcmp(argv[i], "--ld-pruning") == 0) {
-            thread_flag = true;
-            LD_prune_rsq = atof(argv[++i]);
-            LOGGER << "--ld-pruning " << LD_prune_rsq << endl;
-            if (LD_prune_rsq < 0.0001 || LD_prune_rsq > 0.9999) LOGGER.e(0, "\n --ld-pruning should be within the range from 0.0001 to 0.9999.\n");
-        } else if (strcmp(argv[i], "--ld-score") == 0) {
-            ld_score_flag = true;
-            thread_flag = true;
-            LOGGER << "--ld-score" << endl;
-        } else if (strcmp(argv[i], "--ld-score-adj") == 0) {
-            ldscore_adj_flag = true;
-            LOGGER << "--ld-score-adj" << endl;
-        } else if (strcmp(argv[i], "--ld-score-multi") == 0) {
-            ld_score_flag = true;
-            thread_flag = true;
-            ld_score_multi_file = argv[++i];
-            LOGGER << "--ld-score-multi " << ld_score_multi_file << endl;
-            CommFunc::FileExist(ld_score_multi_file);
-        } else if (strcmp(argv[i], "--ld-rsq-cutoff") == 0) {
-            LD_rsq_cutoff = atof(argv[++i]);
-            LOGGER << "--ld-rsq-cutoff " << LD_rsq_cutoff << endl;
-            if (LD_rsq_cutoff < 0.0 || LD_rsq_cutoff > 1.0) {
-                stringstream err_msg;
-                err_msg << "\n  " << argv[i - 1] << " should be within the range from 0 to 1.\n";
-                LOGGER.e(0, err_msg.str());
-            }
-        } else if (strcmp(argv[i], "--ld-max-rsq") == 0) {
-            ld_max_rsq_flag = true;
-            thread_flag = true;
-            LOGGER << "--ld-max-rsq" << endl;
-        } else if (strcmp(argv[i], "--ld-score-region") == 0) {
-            ld_mean_rsq_seg_flag = true;
-            thread_flag = true;
-            i++;
-            if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) {
-                LD_seg = 200;
-                i--;
-            } else LD_seg = atoi(argv[i]);
-            LOGGER << "--ld-score-region" << endl;
-            if (LD_seg < 10) LOGGER.e(0, "\n the input value for --ld-score-region needs to be > 10.\n");
-            LD_seg *= 1000;
-        } else if (strcmp(argv[i], "--ld-file") == 0) {
-            LD_file = argv[++i];
-            LOGGER << "--ld-file " << LD_file << endl;
-        }
         // simulation based on real genotype data
-        else if (strcmp(argv[i], "--simu-qt") == 0) {
+        if (strcmp(argv[i], "--simu-qt") == 0) {
             simu_qt_flag = true;
             LOGGER << "--simu-qt" << endl;
         } else if (strcmp(argv[i], "--simu-cc") == 0) {
