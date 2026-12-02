@@ -34,7 +34,7 @@ Example:
 
 ## Layering
 
-- `src/cli/LegacyOptions.cpp` is the only place that parses legacy command-line flags and dispatches them; keep the `strcmp(argv[i], "--flag")` form because `tests/audit_cli_ledger.py` reads the flag list from it.
+- Legacy command-line parsing is migrating to the declaration table in `src/cli/LegacyOptionSpec.cpp`; `src/cli/LegacyOptions.cpp` still owns dispatch and its remaining flags keep the `strcmp(argv[i], "--flag")` form. During migration `tests/audit_cli_ledger.py` reads both sources, so each flag must appear in exactly one of them.
 - Each legacy analysis is a terminal driver in `src/analysis/` deriving from `data/GenotypeData` with an `Options` struct and `run()`. It takes over the genotype state with `std::move(*pter_gcta)` and must stay small: shared readers, filters, recoding, GRM and summary-statistics operations belong in `GenotypeData` (`src/data/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp`, `GenotypeSummary.cpp`), not in a driver.
 - Statistical and string helpers come from `analysis/Distributions.h`, `analysis/LiabilityScale.h`, `analysis/StatLib.h`, `infra/CommFunc.h`, `infra/RandomNormal.h` and `infra/utils.hpp`.
 

@@ -21,7 +21,8 @@ analysis-specific binary/text outputs.
 
 ```
 src/main.cpp       v2 option parsing and dispatch entry point.
-src/cli/           legacy command-line parsing and dispatch (LegacyOptions.cpp).
+src/cli/           legacy command-line parsing and dispatch (LegacyOptionSpec.cpp,
+                   LegacyOptions.cpp).
 src/data/          v2 phenotype, marker, genotype, and covariate processing, plus the
                    shared GenotypeData state used by the legacy CLI workflows.
 src/analysis/      v2 GRM, fastGWA, LD, ACAT, and statistical routines, plus the
@@ -40,6 +41,7 @@ The executable target is `gcta64`, built from `src/main.cpp` plus one static
 library per `.cpp` file auto-globbed recursively from `src/`. There is no
 separate legacy library any more: `src/cli/LegacyOptions.cpp` becomes the
 `legacyoptions` library, whose CMake link list names every driver it dispatches to.
+Migrated legacy flags are declared in `src/cli/LegacyOptionSpec.cpp`.
 
 ## Two-layer architecture (IMPORTANT)
 
@@ -59,11 +61,14 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
 
 2. **Legacy CLI analyses** — `src/cli/LegacyOptions.cpp` + workflow drivers in
    `src/analysis/`.
-   - `option(argc, argv)` parses the command line with a `strcmp` chain (the
-     `tests/audit_cli_ledger.py` ledger audit reads the flag list from that
-     file and expects the `strcmp(argv[i], "--flag")` form), validates
-     conflicting options, reads the genotype data into a `GenotypeData` object
-     and dispatches through small `runX` lambdas.
+   - `option(argc, argv)` parses the command line with the declaration table
+     in `src/cli/LegacyOptionSpec.cpp` plus a `strcmp` chain for the remaining
+     flags. During migration `tests/audit_cli_ledger.py` reads both sources,
+     so a flag must exist in exactly one of them: declared specs use the
+     `{"--flag", cli::LegacyOptionId::...` form, and unmigrated flags keep the
+     `strcmp(argv[i], "--flag")` form. `option()` then validates conflicting
+     options, reads the genotype data into a `GenotypeData` object and
+     dispatches through small `runX` lambdas.
    - Each terminal analysis is a driver class deriving from
      `data/GenotypeData` with an `Options` struct (parsed flag values) and
      `run()`; it takes over the genotype state with

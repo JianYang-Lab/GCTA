@@ -11,6 +11,11 @@ import sys
 
 V2_PATTERN = re.compile(r"vector<string> supported_flagsV2\s*=\s*\{(.*?)\};", re.DOTALL)
 LEGACY_PATTERN = re.compile(r'strcmp\(argv\[i\],\s*"(--[^"]+)"\)')
+LEGACY_SPEC_PATTERN = re.compile(
+    r'\{\s*"(--[^"]+)"\s*,\s*'
+    r'(?:static_cast<\s*cli::OptionId\s*>\s*\(\s*)?'
+    r'cli::LegacyOptionId::'
+)
 COVERED_EVIDENCE = {"independent_oracle", "format_decode", "error_path", "characterization"}
 IMPLEMENTATION_STATUSES = {"noop", "unsupported"}
 
@@ -23,6 +28,10 @@ def parsed_flags(source):
     v2 = set(re.findall(r'"(--[^"]+)"', match.group(1)))
     legacy_source = (source / "src/cli/LegacyOptions.cpp").read_text(encoding="utf-8")
     legacy = set(LEGACY_PATTERN.findall(legacy_source))
+    legacy_spec_source = (source / "src/cli/LegacyOptionSpec.cpp").read_text(
+        encoding="utf-8"
+    )
+    legacy |= set(LEGACY_SPEC_PATTERN.findall(legacy_spec_source))
     return v2, legacy
 
 

@@ -18,6 +18,9 @@
 
 #include "cli/LegacyOptions.h"
 
+#include "cli/LegacyOptionSpec.h"
+#include "cli/OptionParser.h"
+
 #include "analysis/BivariateREMLWorkflow.h"
 #include "analysis/COJOWorkflow.h"
 #include "analysis/GRMAlignment.h"
@@ -46,8 +49,6 @@
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
-#include <omp.h>
-
 #include <cstdio>
 #include <stdlib.h>
 #include <utility>
@@ -57,12 +58,14 @@ void option(int option_num, char* option_str[])
     int i = 0, j = 0;
 
     // OpenMP
-    bool thread_flag = false;
-    int thread_num = omp_get_max_threads();
+    cli::LegacyGeneralOptions general;
+    bool &thread_flag = general.threadFlag;
+    int &thread_num = general.threadNum;
 
     // raw genotype data
-    string RG_fname_file = "", RG_summary_file = "";
-    double GC_cutoff = 0.7;
+    string &RG_fname_file = general.rawFilenameFile;
+    string &RG_summary_file = general.rawSummaryFile;
+    double &GC_cutoff = general.gcCutoff;
 
     // data management
     string bfile = "", bfile2 = "", bfile_list = "", update_sex_file = "", update_freq_file = "", update_refA_file = "", kp_indi_file = "", rm_indi_file = "", extract_snp_file = "", exclude_snp_file = "", extract_snp_name = "", exclude_snp_name = "", out = "gcta";
@@ -166,28 +169,19 @@ void option(int option_num, char* option_str[])
     argv[option_num + 1] = const_cast<char*>("gcta");
     LOGGER << "Accepted options:" << endl;
     for (i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--thread-num") == 0) {
-            thread_num = atoi(argv[++i]);
-            LOGGER << "--thread-num " << thread_num << endl;
-            if (thread_num < 1 || thread_num > 1000) LOGGER.e(0, "\n  --thread-num should be from 1 to 1000.\n");
+        if (cli::legacyOptionRegistry().find(argv[i]) != nullptr) {
+            const cli::ParseResult parsed = cli::parseCommandLine(
+                cli::legacyOptionRegistry(), argc - i + 1, argv.data() + i - 1,
+                cli::UnknownOptionPolicy::Stop);
+            for(const cli::ParsedOption &parsedOption : parsed.options) {
+                applyLegacyGeneralOption(general, parsedOption);
+            }
+            if(!parsed.unknownIndex.has_value()) break;
+            i += static_cast<int>(*parsed.unknownIndex) - 2;
+            continue;
         }
-        else if (strcmp(argv[i], "--threads") == 0) {
-            thread_num = atoi(argv[++i]);
-            LOGGER << "--threads " << thread_num << endl;
-            if (thread_num < 1 || thread_num > 1000) LOGGER.e(0, "\n  --threads should be from 1 to 1000.\n");
-        }// raw genotype data
-        else if (strcmp(argv[i], "--raw-files") == 0) {
-            RG_fname_file = argv[++i];
-            LOGGER << "--raw-files " << argv[i] << endl;
-        } else if (strcmp(argv[i], "--raw-summary") == 0) {
-            RG_summary_file = argv[++i];
-            LOGGER << "--raw-summary " << argv[i] << endl;
-        } else if (strcmp(argv[i], "--gencall") == 0) {
-            GC_cutoff = atof(argv[++i]);
-            LOGGER << "--gencall " << GC_cutoff << endl;
-            if (GC_cutoff < 0.0 || GC_cutoff > 1.0) LOGGER.e(0, "\n  --gencall should be within the range from 0 to 1.\n");
-        }            // data management
-        else if (strcmp(argv[i], "--bfile") == 0) {
+        // data management
+        if (strcmp(argv[i], "--bfile") == 0) {
             bfile_flag = 1;
             bfile = argv[++i];
             LOGGER << "--bfile " << argv[i] << endl;
