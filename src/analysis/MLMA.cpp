@@ -22,8 +22,8 @@ void MLMA::writeAssociationHeader(std::ostream& out) {
 
 void MLMA::writeAssociationRow(std::ostream& out, const AssociationRecord& record) {
     out << record.chr << "\t" << record.SNP << "\t" << record.bp << "\t" << record.A1 << "\t" << record.A2 << "\t";
-    if (record.p > 1.5) out << "NA\tNA\tNA\tNA" << std::endl;
-    else out << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << std::endl;
+    if (record.pval > 1.5) out << "NA\tNA\tNA\tNA" << std::endl;
+    else out << record.freq << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << std::endl;
 }
 
 MLMA::LocoChromosomes MLMA::locoChromosomes(const std::vector<int>& markerChromosomes, int autosomeNum) {

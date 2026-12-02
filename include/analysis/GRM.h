@@ -39,7 +39,7 @@ class GRM {
     GRM();
     ~GRM() {
         posix_mem_free(grm);
-        posix_mem_free(N);
+        posix_mem_free(pairSnpCounts);
         posix_mem_free(cmask_buf);
         if (lookup_GRM_table) delete[] lookup_GRM_table;
         if (sub_miss) delete[] sub_miss;
@@ -81,7 +81,7 @@ class GRM {
     std::vector<std::pair<int, int>> index_grm_pairs;
 
     double* grm = nullptr;
-    uint32_t* N = nullptr;
+    uint32_t* pairSnpCounts = nullptr;
     uint64_t N_entries = 0;
     bool hasMissing = false;
     uint32_t* sub_miss = nullptr; // sample miss in all markers

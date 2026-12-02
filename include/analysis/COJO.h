@@ -28,9 +28,9 @@ struct GivenRecord {
     int bp;
     std::string refA;
     double freq;
-    double b;
+    double beta;
     double se;
-    double p;
+    double pval;
 };
 
 void writeGiven(std::ostream& out, const std::vector<GivenRecord>& records);
@@ -41,10 +41,10 @@ struct ConditionalRecord {
     int bp;
     std::string refA;
     double freq;
-    double b;
+    double beta;
     double se;
-    double p;
-    double n;
+    double pval;
+    double sampleSize;
     double freqGeno;
     double bC;
     double bCSe;
@@ -60,10 +60,10 @@ struct JointRecord {
     int bp;
     std::string refA;
     double freq;
-    double b;
+    double beta;
     double se;
-    double p;
-    double n;
+    double pval;
+    double sampleSize;
     double freqGeno;
     double bJ;
     double bJSe;
@@ -95,7 +95,7 @@ struct Input {
     const Sparse<Scalar>& B_N_i;
     const Sparse<Scalar>& B_i;
     const Sparse<Scalar>& Z_N;
-    const Sparse<Scalar>& Z;
+    const Sparse<Scalar>& referenceLd;
     double& residualVariance;
     double phenotypicVariance;
     double collinear;
@@ -134,12 +134,12 @@ void initializeZ(const SparseInput<Scalar>& input, const std::vector<int>& indic
 
 template <typename Scalar>
 struct SparseInsertionState {
-    Sparse<Scalar>& B;
+    Sparse<Scalar>& ldMatrix;
     Sparse<Scalar>& B_N;
     Sparse<Scalar>& B_i;
     Sparse<Scalar>& B_N_i;
     Vector<Scalar>& D_N;
-    Sparse<Scalar>& Z;
+    Sparse<Scalar>& referenceLd;
     Sparse<Scalar>& Z_N;
     int& collinearRemovals;
 };
@@ -150,12 +150,12 @@ bool insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& indic
 
 template <typename Scalar>
 struct SparseErasureState {
-    Sparse<Scalar>& B;
+    Sparse<Scalar>& ldMatrix;
     Sparse<Scalar>& B_N;
     Sparse<Scalar>& B_i;
     Sparse<Scalar>& B_N_i;
     Vector<Scalar>& D_N;
-    Sparse<Scalar>& Z;
+    Sparse<Scalar>& referenceLd;
     Sparse<Scalar>& Z_N;
 };
 

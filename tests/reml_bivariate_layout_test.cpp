@@ -147,7 +147,7 @@ bool testStackingAndVariances() {
             idRows, 5, phenotypeIDs, phenotypeValues, 1, 2, false);
     });
 
-    bool ok = expectValues(layout.y,
+    bool ok = expectValues(layout.phenotype,
                            {7.5, 2.0, 2.5, 0.0, 0.0, 75.5, 10.5, 0.0, 20.5,
                             0.0},
                            "stacked phenotype");
@@ -204,7 +204,7 @@ bool testNaNTokenIsAccepted() {
             idRows, 1, phenotypeIDs, phenotypeValues, 1, 2, false);
     });
 
-    bool ok = expectValues(layout.y, {4.5, 0.0, 2.5, 0.0},
+    bool ok = expectValues(layout.phenotype, {4.5, 0.0, 2.5, 0.0},
                            "NaN-overwritten phenotype");
     ok = check(layout.n1 == 2 && layout.n2 == 2,
                "NaN records were not counted as observed") &&
@@ -253,7 +253,7 @@ bool testDuplicateRecordZeroTail() {
     ok = check(layout.nms2.size() == 2,
                "duplicate trait 2 position count is " + std::to_string(layout.nms2.size()) + ", expected 2") &&
          ok;
-    ok = expectValues(layout.y, {3.5, 0.0, 4.5, 5.5, 0.0},
+    ok = expectValues(layout.phenotype, {3.5, 0.0, 4.5, 5.5, 0.0},
                       "duplicate-record phenotype") &&
          ok;
     ok = expectClose(layout.ySsq, 6.125, 1e-5,

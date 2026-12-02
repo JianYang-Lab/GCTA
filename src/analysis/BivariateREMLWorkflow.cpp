@@ -247,7 +247,7 @@ void runImpl(const BivariateREMLWorkflow::Options& options) {
     std::vector<int> nms1 = std::move(bivariate.nms1);
     std::vector<int> nms2 = std::move(bivariate.nms2);
     const int sampleCount = n1 + n2;
-    Vector<Scalar> phenotype = std::move(bivariate.y);
+    Vector<Scalar> phenotype = std::move(bivariate.phenotype);
     double phenotypicVariance = bivariate.ySsq;
     const double secondPhenotypicVariance = bivariate.y2Ssq;
     const bool ignoreResidualCovariance = bivariate.ignoreCe;

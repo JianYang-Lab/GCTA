@@ -7,7 +7,7 @@
 
 struct SPARes {
     double p_adj;
-    double p;
+    double pval;
     double score;
     bool bConverge;
 };
@@ -24,7 +24,7 @@ class SPA {
     void saddleProb(SPARes* res);
 
   private:
-    double q, qinv;
+    double observedStatisticValue, inverseObservedStatistic;
     double gPos, gNeg;
     Eigen::ArrayXd mu;
     int nSample;

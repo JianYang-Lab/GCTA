@@ -48,8 +48,8 @@ int main() {
 
     SPARes fallback{dense_result.p_adj, 1e300, 0.0, true};
     full.saddleProb(&fallback);
-    if (!check(fallback.p_adj == fallback.p && !fallback.bConverge, "SPA fallback did not preserve p")) {
-        std::cerr << "fallback p_adj=" << fallback.p_adj << " p=" << fallback.p
+    if (!check(fallback.p_adj == fallback.pval && !fallback.bConverge, "SPA fallback did not preserve p")) {
+        std::cerr << "fallback p_adj=" << fallback.p_adj << " p=" << fallback.pval
                   << " bConverge=" << fallback.bConverge << std::endl;
         return 1;
     }

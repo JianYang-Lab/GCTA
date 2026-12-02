@@ -124,7 +124,7 @@ AssociationSummary::Statistics<Scalar> AssociationSummary::statistics(
     result.se.resize(acceptedRows.size());
     result.pval.resize(acceptedRows.size());
     result.chisq.resize(acceptedRows.size());
-    result.N.resize(acceptedRows.size());
+    result.sampleSize.resize(acceptedRows.size());
     for (int i = 0; i < static_cast<int>(acceptedRows.size()); i++) {
         const Row& row = rows[acceptedRows[i]];
         result.freq[i] = row.freq;
@@ -135,7 +135,7 @@ AssociationSummary::Statistics<Scalar> AssociationSummary::statistics(
         if (GC) {
             result.pval[i] = pvalue(result.chisq[i] / GCVal);
         } else result.pval[i] = pvalue(result.chisq[i]);
-        result.N[i] = row.N;
+        result.sampleSize[i] = row.sampleSize;
     }
     return result;
 }

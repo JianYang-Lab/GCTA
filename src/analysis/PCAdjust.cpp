@@ -19,7 +19,7 @@ void PCAdjust::writeAdjusted(std::ostream& out, const std::vector<AdjustedRecord
     out << "SNP\tA1\tA2\tfreq\tb\tse\tp\tN\tbC\tbzx" << std::endl;
     for (const AdjustedRecord& record : records) {
         out << record.SNP << "\t" << record.A1 << "\t" << record.A2 << "\t" << record.freq
-            << "\t" << record.b << "\t" << record.se << "\t" << record.p << "\t" << record.N
+            << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << "\t" << record.sampleSize
             << "\t" << record.bC << "\t" << record.bzx << std::endl;
     }
 }

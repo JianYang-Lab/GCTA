@@ -98,18 +98,18 @@ REMLSampleLayout::BivariateLayout<Scalar> REMLSampleLayout::alignBivariate(
         ystr2[iter->second] = trait2;
     }
 
-    layout.y = Vector<Scalar>::Zero(layout.n1 + layout.n2);
+    layout.phenotype = Vector<Scalar>::Zero(layout.n1 + layout.n2);
     for (int i = 0, j = 0, k = 0; i < keepCount; i++) {
         bool trait1Missing = true;
         if (ystr1[i] != "NA" && ystr1[i] != "-9") {
-            layout.y(j) = static_cast<Scalar>(atof(ystr1[i].c_str()));
+            layout.phenotype(j) = static_cast<Scalar>(atof(ystr1[i].c_str()));
             layout.nms1.push_back(i);
             j++;
             trait1Missing = false;
         }
         bool trait2Missing = true;
         if (ystr2[i] != "NA" && ystr2[i] != "-9") {
-            layout.y(layout.n1 + k) =
+            layout.phenotype(layout.n1 + k) =
                 static_cast<Scalar>(atof(ystr2[i].c_str()));
             layout.nms2.push_back(i);
             k++;
@@ -118,12 +118,12 @@ REMLSampleLayout::BivariateLayout<Scalar> REMLSampleLayout::alignBivariate(
         if (!trait1Missing && !trait2Missing) layout.two_tr_comm++;
     }
 
-    const Vector<Scalar> y1_tmp = layout.y.segment(0, layout.n1).array() - layout.y.segment(0, layout.n1).mean();
+    const Vector<Scalar> y1_tmp = layout.phenotype.segment(0, layout.n1).array() - layout.phenotype.segment(0, layout.n1).mean();
     layout.ySsq = y1_tmp.squaredNorm() / (layout.n1 - 1.0);
     if (!(std::fabs(layout.ySsq) < 1e30)) {
         LOGGER.e(0, "the phenotypic variance for trait 1 is infinite. Please check the missing data in your phenotype file. Missing values should be represented by \"NA\" or \"-9\".");
     }
-    const Vector<Scalar> y2_tmp = layout.y.segment(layout.n1, layout.n2).array() - layout.y.segment(layout.n1, layout.n2).mean();
+    const Vector<Scalar> y2_tmp = layout.phenotype.segment(layout.n1, layout.n2).array() - layout.phenotype.segment(layout.n1, layout.n2).mean();
     layout.y2Ssq = y2_tmp.squaredNorm() / (layout.n2 - 1.0);
     if (!(std::fabs(layout.y2Ssq) < 1e30)) {
         LOGGER.e(0, "the phenotypic variance for trait 2 is infinite. Please check the missing data in your phenotype file. Missing values should be represented by \"NA\" or \"-9\".");

@@ -82,7 +82,7 @@ class FastFAM {
     uint32_t num_finished_marker = 0;
     float* beta = nullptr;
     float* se = nullptr;
-    double* p = nullptr;
+    double* pval = nullptr;
     double* padj = nullptr;
     uint8_t* rConverge = nullptr;
     uint32_t* countMarkers = nullptr;
@@ -101,7 +101,7 @@ class FastFAM {
     float* score = nullptr;
 
     bool fam_flag;
-    Eigen::MatrixXd H, covar;
+    Eigen::MatrixXd covariatePseudoInverse, covar;
     bool covarFlag = false;
     bool has_envir = false;
     bool bGrammar = false;
@@ -119,7 +119,7 @@ class FastFAM {
     std::vector<uint8_t> bValids;
 
     // REML
-    std::vector<SpMat, Eigen::aligned_allocator<SpMat>> A;
+    std::vector<SpMat, Eigen::aligned_allocator<SpMat>> components;
     void logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std::vector<double>& varcomp, double& logL, double* Hinv = nullptr);
 
     void loadModel();

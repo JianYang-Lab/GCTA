@@ -16,14 +16,14 @@ LDSearch::Result LDSearch::estimate(const Input& input) {
     const int targetCount = input.targets.size();
     Result result;
     result.snp.resize(targetCount);
-    result.r.resize(targetCount);
+    result.correlations.resize(targetCount);
     result.r2.resize(targetCount);
     result.mdR2.resize(targetCount);
     result.maxR2.resize(targetCount);
     result.maxR2Snp.resize(targetCount);
     result.dL.resize(targetCount);
     result.dR.resize(targetCount);
-    result.K.resize(targetCount);
+    result.snpCount.resize(targetCount);
     result.leftSnp.resize(targetCount);
     result.rightSnp.resize(targetCount);
 
@@ -85,25 +85,25 @@ LDSearch::Result LDSearch::estimate(const Input& input) {
         }
 
         if (indices.empty()) {
-            result.K[i] = 0;
+            result.snpCount[i] = 0;
             result.dL[i] = 0;
             result.dR[i] = 0;
             result.leftSnp[i] = "NA";
             result.rightSnp[i] = "NA";
-            result.r[i].push_back(0.0);
+            result.correlations[i].push_back(0.0);
             result.snp[i].emplace_back("NA");
             result.r2[i] = 0.0;
             result.mdR2[i] = 0.0;
             result.maxR2[i] = 0.0;
             result.maxR2Snp[i] = "NA";
         } else {
-            result.K[i] = indices.size();
+            result.snpCount[i] = indices.size();
             result.dL[i] = input.positions[input.include[input.targets[i]]] - input.positions[input.include[maxLeft]];
             result.dR[i] = input.positions[input.include[maxRight]] - input.positions[input.include[input.targets[i]]];
             result.leftSnp[i] = input.snpNames[input.include[maxLeft]];
             result.rightSnp[i] = input.snpNames[input.include[maxRight]];
-            for (int j = 0; j < result.K[i]; j++) {
-                result.r[i].push_back(rValues[j]);
+            for (int j = 0; j < result.snpCount[i]; j++) {
+                result.correlations[i].push_back(rValues[j]);
                 result.snp[i].push_back(input.snpNames[input.include[indices[j]]]);
             }
             result.r2[i] = CommFunc::mean(rSquaredValues);
@@ -131,7 +131,7 @@ void LDSearch::writeBlocks(const Input& input, const std::vector<double>& mu,
                 << 0.5 * mu[input.include[input.targets[i]]] << "\t"
                 << result.dL[i] << "\t" << result.dR[i] << "\t"
                 << result.leftSnp[i] << "\t" << result.rightSnp[i] << "\t"
-                << result.K[i] << "\t" << result.r2[i] << "\t" << result.mdR2[i] << "\t"
+                << result.snpCount[i] << "\t" << result.r2[i] << "\t" << result.mdR2[i] << "\t"
                 << result.maxR2[i] << "\t" << result.maxR2Snp[i] << std::endl;
     }
     summary.close();
@@ -140,7 +140,7 @@ void LDSearch::writeBlocks(const Input& input, const std::vector<double>& mu,
     std::ofstream correlations(filename);
     if (!correlations) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
     for (int i = 0; i < targetCount; i++) {
-        for (double value : result.r[i]) correlations << value << " ";
+        for (double value : result.correlations[i]) correlations << value << " ";
         correlations << std::endl;
     }
     correlations.close();

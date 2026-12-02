@@ -36,7 +36,7 @@ void COJO::writeGiven(std::ostream& out, const std::vector<GivenRecord>& records
     out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << std::endl;
     for (const GivenRecord& record : records) {
         out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
-            << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << std::endl;
+            << record.freq << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << std::endl;
     }
 }
 
@@ -48,8 +48,8 @@ void COJO::writeConditional(std::ostream& out, const std::vector<ConditionalReco
     for (const ConditionalRecord& record : records) {
         if (!writeAll && !(record.pC < pThreshold)) continue;
         out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
-            << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << "\t"
-            << record.n << "\t" << record.freqGeno << "\t";
+            << record.freq << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << "\t"
+            << record.sampleSize << "\t" << record.freqGeno << "\t";
         if (writeAll && record.pC > 1.5) out << "NA\tNA\tNA" << std::endl;
         else out << record.bC << "\t" << record.bCSe << "\t" << record.pC << std::endl;
     }
@@ -61,8 +61,8 @@ void COJO::writeJoint(std::ostream& out, const std::vector<JointRecord>& records
     for (size_t i = 0; i < records.size(); i++) {
         const JointRecord& record = records[i];
         out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
-            << record.freq << "\t" << record.b << "\t" << record.se << "\t" << record.p << "\t"
-            << record.n << "\t" << record.freqGeno << "\t" << record.bJ << "\t" << record.bJSe << "\t"
+            << record.freq << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << "\t"
+            << record.sampleSize << "\t" << record.freqGeno << "\t" << record.bJ << "\t" << record.bJSe << "\t"
             << record.pJ << "\t";
         if (i == records.size() - 1) out << 0 << std::endl;
         else out << record.nextLd << std::endl;
@@ -188,16 +188,16 @@ bool COJO::insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>&
     std::vector<int> ix(indices);
     ix.push_back(insertIndex);
     std::stable_sort(ix.begin(), ix.end());
-    Sparse<Scalar> B_buf(state.B), B_N_buf(state.B_N);
-    state.B.resize(ix.size(), ix.size());
+    Sparse<Scalar> B_buf(state.ldMatrix), B_N_buf(state.B_N);
+    state.ldMatrix.resize(ix.size(), ix.size());
     state.B_N.resize(ix.size(), ix.size());
     bool get_insert_col = false, get_insert_row = false;
     Vector<Scalar> diagB(ix.size());
     Vector<Scalar> x_i(input.sampleCount), x_j(input.sampleCount);
     for (int j = 0; j < static_cast<int>(ix.size()); j++) {
-        state.B.startVec(j);
+        state.ldMatrix.startVec(j);
         state.B_N.startVec(j);
-        state.B.insertBack(j, j) = input.MSX_B[ix[j]];
+        state.ldMatrix.insertBack(j, j) = input.MSX_B[ix[j]];
         state.B_N.insertBack(j, j) = input.MSX[ix[j]] * input.Nd[ix[j]];
         diagB[j] = input.MSX_B[ix[j]];
         if (insertIndex == ix[j]) get_insert_col = true;
@@ -211,22 +211,22 @@ bool COJO::insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>&
                      std::abs(input.positions[input.include[ix[i]]] - input.positions[input.include[ix[j]]]) < input.windowSize)) {
                     x_i = input.readGenotype(ix[i]);
                     ld_value = x_i.dot(x_j) / static_cast<double>(numSamples);
-                    state.B.insertBack(i, j) = ld_value;
+                    state.ldMatrix.insertBack(i, j) = ld_value;
                     state.B_N.insertBack(i, j) = ld_value * std::min(input.Nd[ix[i]], input.Nd[ix[j]]) *
                                                  std::sqrt(input.MSX[ix[i]] * input.MSX[ix[j]] /
                                                            (input.MSX_B[ix[i]] * input.MSX_B[ix[j]]));
                 }
             } else {
                 if (B_buf.coeff(i - get_insert_row, j - get_insert_col) != 0) {
-                    state.B.insertBack(i, j) = B_buf.coeff(i - get_insert_row, j - get_insert_col);
+                    state.ldMatrix.insertBack(i, j) = B_buf.coeff(i - get_insert_row, j - get_insert_col);
                     state.B_N.insertBack(i, j) = B_N_buf.coeff(i - get_insert_row, j - get_insert_col);
                 }
             }
         }
     }
-    state.B.finalize();
+    state.ldMatrix.finalize();
     state.B_N.finalize();
-    Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B(state.B);
+    Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B(state.ldMatrix);
     state.B_i.resize(ix.size(), ix.size());
     state.B_i.setIdentity();
     state.B_i = ldlt_B.solve(state.B_i).eval();
@@ -236,7 +236,7 @@ bool COJO::insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>&
                  (diagB.array() * state.B_i.diagonal().array()))
                 .maxCoeff() > input.collinear) {
         state.collinearRemovals++;
-        state.B = B_buf;
+        state.ldMatrix = B_buf;
         state.B_N = B_N_buf;
         return false;
     }
@@ -250,11 +250,11 @@ bool COJO::insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>&
     }
 
     if (state.Z_N.cols() < 1) return true;
-    Sparse<Scalar> Z_buf(state.Z), Z_N_buf(state.Z_N);
-    state.Z.resize(ix.size(), input.include.size());
+    Sparse<Scalar> Z_buf(state.referenceLd), Z_N_buf(state.Z_N);
+    state.referenceLd.resize(ix.size(), input.include.size());
     state.Z_N.resize(ix.size(), input.include.size());
     for (int j = 0; j < static_cast<int>(input.include.size()); j++) {
-        state.Z.startVec(j);
+        state.referenceLd.startVec(j);
         state.Z_N.startVec(j);
         get_insert_row = false;
         x_j = input.readGenotype(j);
@@ -266,7 +266,7 @@ bool COJO::insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>&
                      std::abs(input.positions[input.include[ix[i]]] - input.positions[input.include[j]]) < input.windowSize)) {
                     x_i = input.readGenotype(ix[i]);
                     ld_value = x_j.dot(x_i) / static_cast<double>(numSamples);
-                    state.Z.insertBack(i, j) = ld_value;
+                    state.referenceLd.insertBack(i, j) = ld_value;
                     state.Z_N.insertBack(i, j) = ld_value * std::min(input.Nd[ix[i]], input.Nd[j]) *
                                                  std::sqrt(input.MSX[ix[i]] * input.MSX[j] /
                                                            (input.MSX_B[ix[i]] * input.MSX_B[j]));
@@ -274,13 +274,13 @@ bool COJO::insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>&
                 get_insert_row = true;
             } else {
                 if (Z_buf.coeff(i - get_insert_row, j) != 0) {
-                    state.Z.insertBack(i, j) = Z_buf.coeff(i - get_insert_row, j);
+                    state.referenceLd.insertBack(i, j) = Z_buf.coeff(i - get_insert_row, j);
                     state.Z_N.insertBack(i, j) = Z_N_buf.coeff(i - get_insert_row, j);
                 }
             }
         }
     }
-    state.Z.finalize();
+    state.referenceLd.finalize();
     state.Z_N.finalize();
     return true;
 }
@@ -288,8 +288,8 @@ bool COJO::insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>&
 template <typename Scalar>
 void COJO::eraseBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& selectedIndices,
                       int eraseIndex, SparseErasureState<Scalar>& state) {
-    Sparse<Scalar> B_buf(state.B), B_N_buf(state.B_N);
-    state.B.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
+    Sparse<Scalar> B_buf(state.ldMatrix), B_N_buf(state.B_N);
+    state.ldMatrix.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
     state.B_N.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
     state.D_N.resize(selectedIndices.size() - 1);
     bool get_insert_col = false, get_insert_row = false;
@@ -298,7 +298,7 @@ void COJO::eraseBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& 
             get_insert_col = true;
             continue;
         }
-        state.B.startVec(j - get_insert_col);
+        state.ldMatrix.startVec(j - get_insert_col);
         state.B_N.startVec(j - get_insert_col);
         state.D_N[j - get_insert_col] = input.MSX[selectedIndices[j]] * input.Nd[selectedIndices[j]];
         get_insert_row = get_insert_col;
@@ -308,12 +308,12 @@ void COJO::eraseBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& 
                 continue;
             }
             if (B_buf.coeff(i, j) != 0) {
-                state.B.insertBack(i - get_insert_row, j - get_insert_col) = B_buf.coeff(i, j);
+                state.ldMatrix.insertBack(i - get_insert_row, j - get_insert_col) = B_buf.coeff(i, j);
                 state.B_N.insertBack(i - get_insert_row, j - get_insert_col) = B_N_buf.coeff(i, j);
             }
         }
     }
-    state.B.finalize();
+    state.ldMatrix.finalize();
     state.B_N.finalize();
 
     if (state.Z_N.cols() < 1) return;
@@ -323,18 +323,18 @@ void COJO::eraseBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& 
     state.B_N_i.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
     state.B_N_i.setIdentity();
     if (selectedIndices.size() > 1) {
-        Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B(state.B);
+        Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B(state.ldMatrix);
         state.B_i = ldlt_B.solve(state.B_i).eval();
         Eigen::SimplicialLDLT<Sparse<Scalar>> ldlt_B_N(state.B_N);
         state.B_N_i = ldlt_B_N.solve(state.B_N_i).eval();
     }
 
     if (selectedIndices.size() > 1) {
-        Sparse<Scalar> Z_buf(state.Z), Z_N_buf(state.Z_N);
-        state.Z.resize(selectedIndices.size() - 1, input.include.size());
+        Sparse<Scalar> Z_buf(state.referenceLd), Z_N_buf(state.Z_N);
+        state.referenceLd.resize(selectedIndices.size() - 1, input.include.size());
         state.Z_N.resize(selectedIndices.size() - 1, input.include.size());
         for (int j = 0; j < static_cast<int>(input.include.size()); j++) {
-            state.Z.startVec(j);
+            state.referenceLd.startVec(j);
             state.Z_N.startVec(j);
             get_insert_row = false;
             for (int i = 0; i < static_cast<int>(selectedIndices.size()); i++) {
@@ -343,16 +343,16 @@ void COJO::eraseBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& 
                     continue;
                 }
                 if (Z_buf.coeff(i, j) != 0) {
-                    state.Z.insertBack(i - get_insert_row, j) = Z_buf.coeff(i, j);
+                    state.referenceLd.insertBack(i - get_insert_row, j) = Z_buf.coeff(i, j);
                     state.Z_N.insertBack(i - get_insert_row, j) = Z_N_buf.coeff(i, j);
                 }
             }
         }
     } else {
-        state.Z.resize(0, 0);
+        state.referenceLd.resize(0, 0);
         state.Z_N.resize(0, 0);
     }
-    state.Z.finalize();
+    state.referenceLd.finalize();
     state.Z_N.finalize();
 }
 
@@ -459,8 +459,8 @@ void COJO::conditional(const Input<Scalar>& input, const std::vector<int>& selec
         B2 = input.MSX[j] * input.Nd[j];
         if (!CommFunc::FloatEqual(B2, 0.0)) {
             Z_Bi = input.Z_N.col(j).transpose() * input.B_N_i;
-            Z_Bi_buf = input.Z.col(j).transpose() * input.B_i;
-            if (input.Z.col(j).dot(Z_Bi_buf) / input.MSX_B[j] < input.collinear) {
+            Z_Bi_buf = input.referenceLd.col(j).transpose() * input.B_i;
+            if (input.referenceLd.col(j).dot(Z_Bi_buf) / input.MSX_B[j] < input.collinear) {
                 effects[i] = input.beta[j] - Z_Bi.cwiseProduct(input.D_N).dot(marginal) / B2;
                 standardErrors[i] = 1 / B2;
             }

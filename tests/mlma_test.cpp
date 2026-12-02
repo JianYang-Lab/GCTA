@@ -46,13 +46,13 @@ bool testAssociationWriter() {
     if (!check(output.str() == "7\trs7\t12345\tA\tG\t0.25\t1.5\t0.125\t0.05\n", "MLMA numeric association row differs")) return false;
 
     MLMA::AssociationRecord sentinel = numeric;
-    sentinel.p = 2.0;
+    sentinel.pval = 2.0;
     output.str("");
     MLMA::writeAssociationRow(output, sentinel);
     if (!check(output.str() == "7\trs7\t12345\tA\tG\tNA\tNA\tNA\tNA\n", "MLMA association sentinel row differs")) return false;
 
     MLMA::AssociationRecord boundary = numeric;
-    boundary.p = 1.5;
+    boundary.pval = 1.5;
     output.str("");
     MLMA::writeAssociationRow(output, boundary);
     if (!check(output.str() == "7\trs7\t12345\tA\tG\t0.25\t1.5\t0.125\t1.5\n", "MLMA association p-value boundary differs")) return false;

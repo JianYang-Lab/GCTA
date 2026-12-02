@@ -21,8 +21,8 @@ struct Row {
     double freq = 0.0;
     double beta = 0.0;
     double se = 0.0;
-    double p = 0.0;
-    double N = 0.0;
+    double pval = 0.0;
+    double sampleSize = 0.0;
 };
 
 struct ParseResult {
@@ -68,7 +68,7 @@ struct Statistics {
     Vector<Scalar> se;
     Vector<Scalar> pval;
     Vector<Scalar> chisq;
-    Vector<Scalar> N;
+    Vector<Scalar> sampleSize;
 };
 
 ParseResult parse(std::istream& input, const std::map<std::string, int>& genotypeNameMap,

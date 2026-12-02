@@ -25,10 +25,10 @@ struct AdjustedRecord {
     std::string A1;
     std::string A2;
     double freq;
-    double b;
+    double beta;
     double se;
-    double p;
-    double N;
+    double pval;
+    double sampleSize;
     double bC;
     double bzx;
 };

@@ -93,7 +93,7 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
     statistics.betaSe = std::move(summary_statistics.se);
     statistics.pvalue = std::move(summary_statistics.pval);
     statistics.chisq = std::move(summary_statistics.chisq);
-    statistics.originalN = std::move(summary_statistics.N);
+    statistics.originalN = std::move(summary_statistics.sampleSize);
     statistics.Ve = statistics.Vp;
 }
 

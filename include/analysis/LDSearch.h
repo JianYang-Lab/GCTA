@@ -21,14 +21,14 @@ struct Input {
 
 struct Result {
     std::vector<std::vector<std::string>> snp;
-    std::vector<std::vector<double>> r;
+    std::vector<std::vector<double>> correlations;
     std::vector<double> r2;
     std::vector<double> mdR2;
     std::vector<double> maxR2;
     std::vector<std::string> maxR2Snp;
     std::vector<double> dL;
     std::vector<double> dR;
-    std::vector<int> K;
+    std::vector<int> snpCount;
     std::vector<std::string> leftSnp;
     std::vector<std::string> rightSnp;
 };

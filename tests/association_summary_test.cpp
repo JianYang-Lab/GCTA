@@ -46,7 +46,7 @@ bool testMatchedRowsAndStatistics() {
 
     const AssociationSummary::Row& row = result.rows[0];
     if (!check(row.freq == 0.2 && row.beta == 1.0 && row.se == 0.5 &&
-                   row.p == 0.01 && row.N == 100.0,
+                   row.pval == 0.01 && row.sampleSize == 100.0,
                "matched row numeric fields differ")) return false;
 
     const std::vector<double> expectedVariance{
@@ -145,7 +145,7 @@ bool testStatisticsCase(const std::vector<AssociationSummary::Row>& rows,
                    static_cast<std::size_t>(result.se.size()) == expectedSize &&
                    static_cast<std::size_t>(result.pval.size()) == expectedSize &&
                    static_cast<std::size_t>(result.chisq.size()) == expectedSize &&
-                   static_cast<std::size_t>(result.N.size()) == expectedSize,
+                   static_cast<std::size_t>(result.sampleSize.size()) == expectedSize,
                "statistics output size differs from the accepted row count") ||
         !check(callbackInputs.size() == expectedSize,
                "p-value callback call count differs from the accepted row count")) return false;
@@ -165,7 +165,7 @@ bool testStatisticsCase(const std::vector<AssociationSummary::Row>& rows,
                    "statistics frequency differs") ||
             !check(result.beta[i] == beta, "statistics beta differs") ||
             !check(result.se[i] == se, "statistics standard error differs") ||
-            !check(result.N[i] == static_cast<Scalar>(row.N),
+            !check(result.sampleSize[i] == static_cast<Scalar>(row.sampleSize),
                    "statistics sample size differs") ||
             !check(result.chisq[i] == chisq,
                    "statistics chi-square differs from the scalar-stage oracle") ||
@@ -220,7 +220,7 @@ bool testStatistics() {
             });
     return check(empty.freq.size() == 0 && empty.beta.size() == 0 &&
                      empty.se.size() == 0 && empty.pval.size() == 0 &&
-                     empty.chisq.size() == 0 && empty.N.size() == 0,
+                     empty.chisq.size() == 0 && empty.sampleSize.size() == 0,
                  "empty selection produced non-empty statistics") &&
            check(!callbackCalled, "empty selection invoked the p-value callback");
 }
@@ -360,7 +360,7 @@ bool testAlleleFiltering() {
         if (!check(accepted.SNP == source.SNP && accepted.A1 == source.A1 &&
                        accepted.A2 == source.A2 && accepted.freq == source.freq &&
                        accepted.beta == source.beta && accepted.se == source.se &&
-                       accepted.p == source.p && accepted.N == source.N,
+                       accepted.pval == source.pval && accepted.sampleSize == source.sampleSize,
                    "accepted row did not preserve the full source row")) return false;
     }
 

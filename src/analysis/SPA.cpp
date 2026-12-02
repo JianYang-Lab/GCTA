@@ -139,8 +139,8 @@ SPA::K1Res SPA::getRootK1(double init, double observedStatistic, double thresh, 
 SPA::SPA(const Eigen::VectorXd& mu, double observedStatistic, double qinv, const Eigen::Ref<const Eigen::VectorXd>& rgen, const std::vector<uint32_t>& index) {
     this->mu = mu.array();
     nSample = mu.size();
-    this->q = observedStatistic;
-    this->qinv = qinv;
+    this->observedStatisticValue = observedStatistic;
+    this->inverseObservedStatistic = qinv;
     this->geno = rgen.array();
     gPos = 0;
     gNeg = 0;
@@ -177,11 +177,11 @@ SPA::SPA(const Eigen::VectorXd& mu, double observedStatistic, double qinv, const
 }
 
 void SPA::saddleProb(SPARes* res) {
-    K1Res k1Res = getRootK1(0, q);
-    K1Res k2Res = getRootK1(0, qinv);
+    K1Res k1Res = getRootK1(0, observedStatisticValue);
+    K1Res k2Res = getRootK1(0, inverseObservedStatistic);
     if (k1Res.bConverge && k2Res.bConverge) {
-        double p1 = getSaddleProb(k1Res.root, q);
-        double p2 = getSaddleProb(k2Res.root, qinv);
+        double p1 = getSaddleProb(k1Res.root, observedStatisticValue);
+        double p2 = getSaddleProb(k2Res.root, inverseObservedStatistic);
         res->p_adj = std::abs(p1) + std::abs(p2);
         res->bConverge = true;
     } else {
@@ -189,8 +189,8 @@ void SPA::saddleProb(SPARes* res) {
         res->bConverge = false;
     }
 
-    if (res->p_adj != 0 && res->p / res->p_adj > 1000) {
-        res->p_adj = res->p;
+    if (res->p_adj != 0 && res->pval / res->p_adj > 1000) {
+        res->p_adj = res->pval;
         res->bConverge = false;
     }
 }

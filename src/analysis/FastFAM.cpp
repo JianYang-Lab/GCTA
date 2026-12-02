@@ -163,7 +163,7 @@ void FastFAM::loadBinModel() {
     mu.resize(num_indi);
     phenoVec.resize(num_indi);
     covar.resize(num_indi, covar_col);
-    H.resize(covar_col, num_indi);
+    covariatePseudoInverse.resize(covar_col, num_indi);
 
     auto* tempVec = new double[num_indi];
     if (fread(tempVec, sizeof(double), num_indi, ibin) != num_indi) {
@@ -194,14 +194,14 @@ void FastFAM::loadBinModel() {
             covar(j, i) = tempCovar[cur_base + id2[j]];
         }
     }
-    // H
+    // covariate pseudoinverse
     if (fread(tempCovar, sizeof(double), num_covar_elements, ibin) != num_covar_elements) {
         LOGGER.e(0, "failed to read H from the saved model.");
     }
     for (uint64_t i = 0; i < num_indi; i++) {
         uint64_t cur_base = id2[i] * covar_col;
         for (uint64_t j = 0; j < covar_col; j++) {
-            H(j, i) = tempCovar[cur_base + j];
+            covariatePseudoInverse(j, i) = tempCovar[cur_base + j];
         }
     }
     delete[] tempCovar;
@@ -310,14 +310,14 @@ void FastFAM::loadModel() {
 
     if (covarFlag) {
         LOGGER << "  loading " << head.covarVec_cols << " covariates..." << std::endl;
-        H.resize(head.covarVec_cols, num_indi);
+        covariatePseudoInverse.resize(head.covarVec_cols, num_indi);
         if (fread(tempCovar, sizeof(double), num_covar_elements, ibin) != num_covar_elements) {
             LOGGER.e(0, "failed to read covariates from the saved model.");
         }
         for (uint64_t i = 0; i < num_indi; i++) {
             uint64_t cur_base = id2[i] * head.covarVec_cols;
             for (uint64_t j = 0; j < head.covarVec_cols; j++) {
-                H(j, i) = tempCovar[cur_base + j];
+                covariatePseudoInverse(j, i) = tempCovar[cur_base + j];
             }
         }
     }
@@ -988,7 +988,7 @@ saveRes:
         }
 
         if (header.covarFlag) {
-            if (fwrite(this->H.data(), sizeof(double), num_covar_elements, obin) != num_covar_elements) {
+            if (fwrite(this->covariatePseudoInverse.data(), sizeof(double), num_covar_elements, obin) != num_covar_elements) {
                 LOGGER.e(0, "can't write covariates to " + bin_file + ".");
             }
         }
@@ -1033,7 +1033,7 @@ void FastFAM::makeIH(Eigen::MatrixXd& covariate_matrix) {
     }
     covar = covariate_matrix;
 
-    H = lu.solve(covariate_matrix.transpose());
+    covariatePseudoInverse = lu.solve(covariate_matrix.transpose());
 }
 
 void FastFAM::conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno) {
@@ -1045,10 +1045,10 @@ void FastFAM::conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno) {
     const double b2 = 1.0;
     const int incr = 1;
 #if GCTA_CPU_x86
-    dgemv(&nT, &num_covar, &numi_indi, &a1, H.data(), &num_covar, adjusted_pheno.data(), &incr, &b1, Hy, &incr);
+    dgemv(&nT, &num_covar, &numi_indi, &a1, covariatePseudoInverse.data(), &num_covar, adjusted_pheno.data(), &incr, &b1, Hy, &incr);
     dgemv(&nT, &numi_indi, &num_covar, &a2, covar.data(), &numi_indi, Hy, &incr, &b2, adjusted_pheno.data(), &incr);
 #else
-    dgemv_(&nT, &num_covar, &numi_indi, &a1, H.data(), &num_covar, adjusted_pheno.data(), &incr, &b1, Hy, &incr);
+    dgemv_(&nT, &num_covar, &numi_indi, &a1, covariatePseudoInverse.data(), &num_covar, adjusted_pheno.data(), &incr, &b1, Hy, &incr);
     dgemv_(&nT, &numi_indi, &num_covar, &a2, covar.data(), &numi_indi, Hy, &incr, &b2, adjusted_pheno.data(), &incr);
 #endif
     delete[] Hy;
@@ -1057,7 +1057,7 @@ void FastFAM::conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno) {
 void FastFAM::conditionCovarReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno) {
 
     if (covarFlag) {
-        adjusted_pheno = adjusted_pheno - covar * (H * adjusted_pheno);
+        adjusted_pheno = adjusted_pheno - covar * (covariatePseudoInverse * adjusted_pheno);
     }
 }
 
@@ -1237,11 +1237,11 @@ double FastFAM::MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
 
 void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std::vector<double>& varcomp, double& logL, double* Hinv) {
     int n_comp = varcomp.size();
-    int sampleCount = A[0].cols();
+    int sampleCount = components[0].cols();
 
     SpMat covariance_matrix(sampleCount, sampleCount);
     for (int j = 0; j < n_comp; j++) {
-        covariance_matrix += varcomp[j] * A[j];
+        covariance_matrix += varcomp[j] * components[j];
     }
 
     Eigen::SimplicialLDLT<SpMat> solverV;
@@ -1273,7 +1273,7 @@ void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std:
     if (Hinv) {
         Eigen::MatrixXd APy(sampleCount, n_comp);
         for (int i = 0; i < n_comp; i++) {
-            APy.col(i) = A[i] * Py;
+            APy.col(i) = components[i] * Py;
         }
 
         Eigen::MatrixXd Hi(n_comp, n_comp);
@@ -1302,10 +1302,10 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     int sampleCount = pheno.size();
     int n_covar = covar.cols();
 
-    A.resize(2);
-    A[0] = fam;
-    A[1].resize(sampleCount, sampleCount);
-    A[1].setIdentity();
+    components.resize(2);
+    components[0] = fam;
+    components[1].resize(sampleCount, sampleCount);
+    components[1].setIdentity();
 
     double Vp = pheno.array().square().sum() / (sampleCount - 1);
 
@@ -1453,9 +1453,9 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     LOGGER << "Vp" << "\t" << Vp << std::endl;
 
     for (int i = 0; i < n_comp; i++) {
-        A[i].resize(0, 0);
+        components[i].resize(0, 0);
     }
-    A.resize(0);
+    components.resize(0);
 
     double zsq = Vg * Vg / Hinv(0, 0);
     double p_value = StatLib::pchisqd1(zsq);
@@ -1477,10 +1477,10 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
     int sampleCount = pheno.size();
     int n_covar = covar.cols();
 
-    A.resize(2);
-    A[0] = fam;
-    A[1].resize(sampleCount, sampleCount);
-    A[1].setIdentity();
+    components.resize(2);
+    components[0] = fam;
+    components[1].resize(sampleCount, sampleCount);
+    components[1].setIdentity();
 
     double Vp = pheno.array().square().sum() / (sampleCount - 1);
 
@@ -1630,9 +1630,9 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
     LOGGER << "Vp" << "\t" << Vp << std::endl;
 
     for (int i = 0; i < n_comp; i++) {
-        A[i].resize(0, 0);
+        components[i].resize(0, 0);
     }
-    A.resize(0);
+    components.resize(0);
 
     double zsq = Vg * Vg / Hinv(0, 0);
     double p_value = StatLib::pchisqd1(zsq);
@@ -1887,7 +1887,7 @@ void FastFAM::calculate_gwa_marker(uintptr_t* genobuf, const std::vector<uint32_
 
         beta[i] = (float)beta_estimate;
         se[i] = (float)se_estimate;
-        p[i] = StatLib::pchisqd1(z_statistic * z_statistic);
+        pval[i] = StatLib::pchisqd1(z_statistic * z_statistic);
     }
 
     output_res(isValids, markerIndex);
@@ -1934,7 +1934,7 @@ void FastFAM::calculate_gwa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
         }
 
         if (covarFlag) {
-            Eigen::MatrixXd projected = covar * (H * Xcur);
+            Eigen::MatrixXd projected = covar * (covariatePseudoInverse * Xcur);
             Xcur -= projected;
         }
 
@@ -1953,7 +1953,7 @@ void FastFAM::calculate_gwa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
 
             beta[i] = (float)beta_estimate;
             se[i] = (float)se_estimate;
-            p[i] = StatLib::pchisqd1(z_statistic * z_statistic);
+            pval[i] = StatLib::pchisqd1(z_statistic * z_statistic);
         }
     }
 
@@ -2010,9 +2010,9 @@ void FastFAM::calculate_gwa_2df(uintptr_t* genobuf, const std::vector<uint32_t>&
         decodeGenoBlock(genobuf, markerIndex, start, cur_size, genotype_matrix, isValids);
 
         if (covarFlag) {
-            // Project once per block; the small H * genotype_matrix product lets the
+            // Project once per block; the small covariatePseudoInverse * genotype_matrix product lets the
             // subtraction accumulate directly into genotype_matrix.
-            Eigen::MatrixXd HX = H * Xcur;
+            Eigen::MatrixXd HX = covariatePseudoInverse * Xcur;
             Xcur.noalias() -= covar * HX;
         }
 
@@ -2070,7 +2070,7 @@ void FastFAM::calculate_gwa_2df(uintptr_t* genobuf, const std::vector<uint32_t>&
             cov_geno_interaction[i] = (float)(sse * ngtv_2nd_deri_inv(0, 1));
 
             score[i] = (float)chisq_statistic;
-            p[i] = chisq_statistic > 0 ? StatLib::pchisqd2(chisq_statistic) : 1;
+            pval[i] = chisq_statistic > 0 ? StatLib::pchisqd2(chisq_statistic) : 1;
         }
     }
 
@@ -2165,9 +2165,9 @@ void FastFAM::calculate_gwa_2df_marker(uintptr_t* genobuf, const std::vector<uin
 
         score[i] = (float)chisq_statistic;
         if (chisq_statistic > 0) {
-            p[i] = StatLib::pchisqd2(chisq_statistic);
+            pval[i] = StatLib::pchisqd2(chisq_statistic);
         } else {
-            p[i] = 1;
+            pval[i] = 1;
         }
     }
 
@@ -2198,7 +2198,7 @@ void FastFAM::calculate_gwa_2df_sandwich(uintptr_t* genobuf, const std::vector<u
 
         if (covarFlag) {
             auto projected_cur = projected.leftCols(cur_size);
-            projected_cur.noalias() = covar * (H * Xcur);
+            projected_cur.noalias() = covar * (covariatePseudoInverse * Xcur);
             Xcur -= projected_cur;
         }
 
@@ -2285,7 +2285,7 @@ void FastFAM::calculate_gwa_2df_sandwich(uintptr_t* genobuf, const std::vector<u
                 cov_geno_interaction[i] = (float)s01;
 
                 score[i] = (float)chisq_statistic;
-                p[i] = chisq_statistic > 0 ? StatLib::pchisqd2(chisq_statistic) : 1;
+                pval[i] = chisq_statistic > 0 ? StatLib::pchisqd2(chisq_statistic) : 1;
             }
         }
     }
@@ -2402,9 +2402,9 @@ void FastFAM::calculate_gwa_2df_sandwich_marker(uintptr_t* genobuf, const std::v
 
             score[i] = (float)chisq_statistic;
             if (chisq_statistic > 0) {
-                p[i] = StatLib::pchisqd2(chisq_statistic);
+                pval[i] = StatLib::pchisqd2(chisq_statistic);
             } else {
-                p[i] = 1;
+                pval[i] = 1;
             }
         }
     }
@@ -2442,7 +2442,7 @@ void FastFAM::output_res_spa(const std::vector<uint8_t>& isValids, const std::ve
                 if (fwrite(&se[i], sizeof(float), num_write, bOut) != num_write) {
                     LOGGER.e(0, "can't write se to [" + sFileName + ".bin].");
                 }
-                if (fwrite(&p[i], sizeof(double), num_write, bOut) != num_write) {
+                if (fwrite(&pval[i], sizeof(double), num_write, bOut) != num_write) {
                     LOGGER.e(0, "can't write p to [" + sFileName + ".bin].");
                 }
                 if (fwrite(&padj[i], sizeof(double), num_write, bOut) != num_write) {
@@ -2476,7 +2476,7 @@ void FastFAM::output_res_spa(const std::vector<uint8_t>& isValids, const std::ve
                 row.push_back('\t');
                 append_float(row, Tse[i]);
                 row.push_back('\t');
-                append_float(row, p[i]);
+                append_float(row, pval[i]);
                 row.push_back('\t');
                 append_float(row, beta[i]);
                 row.push_back('\t');
@@ -2534,7 +2534,7 @@ void FastFAM::output_res(const std::vector<uint8_t>& isValids, const std::vector
                 append_binary(record_buffer, offset, af[i]);
                 append_binary(record_buffer, offset, beta[i]);
                 append_binary(record_buffer, offset, se[i]);
-                append_binary(record_buffer, offset, p[i]);
+                append_binary(record_buffer, offset, pval[i]);
                 append_binary(record_buffer, offset, countMarkers[i]);
                 if (hasInfo) append_binary(record_buffer, offset, info[i]);
             }
@@ -2559,7 +2559,7 @@ void FastFAM::output_res(const std::vector<uint8_t>& isValids, const std::vector
                 row += "\t";
                 append_float(row, se[i]);
                 row += "\t";
-                append_float(row, p[i]);
+                append_float(row, pval[i]);
                 if (hasInfo) {
                     row += "\t";
                     append_float(row, info[i]);
@@ -2633,7 +2633,7 @@ void FastFAM::output_res_2df(const std::vector<uint8_t>& isValids, const std::ve
                 if (fwrite(&p_interaction[i], sizeof(double), num_write, bOut) != num_write) {
                     LOGGER.e(0, "can't write p_interaction to [" + sFileName + ".bin].");
                 }
-                if (fwrite(&p[i], sizeof(double), num_write, bOut) != num_write) {
+                if (fwrite(&pval[i], sizeof(double), num_write, bOut) != num_write) {
                     LOGGER.e(0, "can't write p to [" + sFileName + ".bin].");
                 }
 
@@ -2652,7 +2652,7 @@ void FastFAM::output_res_2df(const std::vector<uint8_t>& isValids, const std::ve
             if (isValids[i]) {
                 numKept++;
                 osOut << marker->getMarkerStrExtract(markerIndex[i]) << "\t" << countMarkers[i]
-                      << "\t" << af[i] << "\t" << beta_geno[i] << "\t" << beta_interaction[i] << "\t" << se_geno[i] << "\t" << se_interaction[i] << "\t" << cov_geno_interaction[i] << "\t" << score_geno[i] << "\t" << score_interaction[i] << "\t" << score[i] << "\t" << p_geno[i] << "\t" << p_interaction[i] << "\t" << p[i];
+                      << "\t" << af[i] << "\t" << beta_geno[i] << "\t" << beta_interaction[i] << "\t" << se_geno[i] << "\t" << se_interaction[i] << "\t" << cov_geno_interaction[i] << "\t" << score_geno[i] << "\t" << score_interaction[i] << "\t" << score[i] << "\t" << p_geno[i] << "\t" << p_interaction[i] << "\t" << pval[i];
                 if (hasInfo) {
                     osOut << "\t" << info[i];
                 }
@@ -2710,7 +2710,7 @@ void FastFAM::calculate_fam(uintptr_t* genobuf, const std::vector<uint32_t>& mar
 
         beta[i] = (float)beta_estimate; //* geno->RDev[cur_raw_marker];
         se[i] = (float)se_estimate;
-        p[i] = StatLib::pchisqd1(z_statistic * z_statistic);
+        pval[i] = StatLib::pchisqd1(z_statistic * z_statistic);
     }
     output_res(isValids, markerIndex);
 }
@@ -2747,7 +2747,7 @@ void FastFAM::calculate_grammar(uintptr_t* genobuf, const std::vector<uint32_t>&
 
         beta[i] = (float)beta_estimate; //* geno->RDev[cur_raw_marker];
         se[i] = (float)se_estimate;
-        p[i] = StatLib::pchisqd1(chisq_statistic);
+        pval[i] = StatLib::pchisqd1(chisq_statistic);
     }
 
     output_res(isValids, markerIndex);
@@ -2833,7 +2833,7 @@ void FastFAM::processFAM(std::vector<std::function<void(uintptr_t*, const std::v
 
     beta = new float[nMarker];
     se = new float[nMarker];
-    p = new double[nMarker];
+    pval = new double[nMarker];
 
     countMarkers = new uint32_t[nMarker];
     af = new float[nMarker];
@@ -2872,7 +2872,7 @@ void FastFAM::processFAM(std::vector<std::function<void(uintptr_t*, const std::v
 
     delete[] beta;
     delete[] se;
-    delete[] p;
+    delete[] pval;
     delete[] countMarkers;
     delete[] af;
     delete[] info;
@@ -3423,11 +3423,11 @@ void FastFAM::processFAMreg() {
         SPARes res;
         res.score = GW1.dot(phenoVecMu);
         double chisq = std::abs(res.score) / varSNP;
-        res.p = StatLib::pchisqd1(chisq * chisq);
+        res.pval = StatLib::pchisqd1(chisq * chisq);
 
         res.bConverge = true;
         if (chisq < spaCutOff) {
-            res.p_adj = res.p;
+            res.p_adj = res.pval;
         } else {
             std::vector<uint32_t> index0;
             index0.reserve(num_indi);
@@ -3450,7 +3450,7 @@ void FastFAM::processFAMreg() {
         double se = std::abs(beta_estimate) / sqrt(StatLib::qchisqd1(res.p_adj));
 
         osOut << genename << "\t" << gAF.size() << "\t" << gAF.mean() << "\t"
-              << res.score << "\t" << varSNP << "\t" << res.p << "\t"
+              << res.score << "\t" << varSNP << "\t" << res.pval << "\t"
               << beta_estimate << "\t" << se << "\t" << res.p_adj << "\t" << rConverge << std::endl;
 
         int curNGene = i + 1;
@@ -3843,7 +3843,7 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, i
     if (!t_solver.isInvertible()) {
         LOGGER.e(0, "XtWX is not invertible.");
     }
-    H = t_solver.solve(XtW);
+    covariatePseudoInverse = t_solver.solve(XtW);
 
     // for
     weight_matrix.diagonal() = var_mu_i;
@@ -3930,7 +3930,7 @@ void FastFAM::initBinary(const SpMat& fam) {
         fwrite(mu.data(), mu.size(), sizeof(double), pFile);
         fwrite(phenoVec.data(), phenoVec.size(), sizeof(double), pFile);
         fwrite(covar.data(), covar.rows() * covar.cols(), sizeof(double), pFile);
-        fwrite(H.data(), H.rows() * H.cols(), sizeof(double), pFile);
+        fwrite(covariatePseudoInverse.data(), covariatePseudoInverse.rows() * covariatePseudoInverse.cols(), sizeof(double), pFile);
         fclose(pFile);
         LOGGER << "Data for model have been saved to [" << bin_file << "]." << std::endl;
     }
@@ -3986,7 +3986,7 @@ void FastFAM::binGrammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& m
         }
 
         if (bPreciseCovar) {
-            Eigen::MatrixXd projected = covar * (H * Xcur);
+            Eigen::MatrixXd projected = covar * (covariatePseudoInverse * Xcur);
             Xcur -= projected;
         }
 
@@ -4171,7 +4171,7 @@ void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
 
         if (bPreciseCovar) {
             X_raw.leftCols(cur_size) = Xcur;
-            Eigen::MatrixXd projected = covar * (H * Xcur);
+            Eigen::MatrixXd projected = covar * (covariatePseudoInverse * Xcur);
             Xcur -= projected;
         }
 
@@ -4197,7 +4197,7 @@ void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
                 double p_value = StatLib::pchisqd1(chisq * chisq);
                 Tscore[i] = (float)score;
                 Tse[i] = (float)varSNP;
-                p[i] = p_value;
+                pval[i] = p_value;
                 padj[i] = p_value;
                 rConverge[i] = 1;
                 double beta_estimate = score / (varSNP * varSNP);
@@ -4231,7 +4231,7 @@ void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
             SPARes res;
             res.score = xscore.dot(phenoVecMu);
             chisq = std::abs(res.score) / varSNP;
-            res.p = StatLib::pchisqd1(chisq * chisq);
+            res.pval = StatLib::pchisqd1(chisq * chisq);
             res.bConverge = true;
 
             index0.clear();
@@ -4249,7 +4249,7 @@ void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
 
             Tscore[i] = (float)res.score;
             Tse[i] = (float)varSNP;
-            p[i] = res.p;
+            pval[i] = res.pval;
             padj[i] = res.p_adj;
             rConverge[i] = res.bConverge;
             double beta_estimate = res.score / (varSNP * varSNP);
@@ -4291,11 +4291,11 @@ void FastFAM::calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_
         res.score = xvec.dot(phenoVecMu);
         double chisq = std::abs(res.score) / varSNP;
 
-        res.p = StatLib::pchisqd1(chisq * chisq);
+        res.pval = StatLib::pchisqd1(chisq * chisq);
 
         res.bConverge = true;
         if (chisq < spaCutOff) {
-            res.p_adj = res.p;
+            res.p_adj = res.pval;
         } else {
             std::vector<uint32_t> index0;
             index0.reserve(num_indi);
@@ -4316,7 +4316,7 @@ void FastFAM::calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_
 
         Tscore[i] = (float)res.score; //* geno->RDev[cur_raw_marker];
         Tse[i] = (float)varSNP;
-        p[i] = res.p;
+        pval[i] = res.pval;
         padj[i] = res.p_adj;
         rConverge[i] = res.bConverge;
         double beta_estimate = res.score / (varSNP * varSNP);

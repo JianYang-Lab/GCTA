@@ -1057,7 +1057,7 @@ void GRM::deduce_GRM() {
     auto* w_N = new float[num_sample];
 
     double* po_grm = grm;
-    uint32_t* po_N = N;
+    uint32_t* po_N = pairSnpCounts;
 
     uint64_t part_stride = part_keep_indices.second - part_keep_indices.first + 1;
 
@@ -1113,20 +1113,20 @@ void GRM::deduce_GRM() {
 }
 
 void GRM::allocate_N() {
-    if (N) {
+    if (pairSnpCounts) {
         return;
     }
-    int ret = posix_memalign((void**)&N, 32, N_entries * sizeof(uint32_t));
+    int ret = posix_memalign((void**)&pairSnpCounts, 32, N_entries * sizeof(uint32_t));
     if (ret) {
         LOGGER.e(0, "can't allocate enough memory to store (parted) N: " + std::to_string(N_entries * sizeof(uint32_t) / 1024.0 / 1024 / 1024) + "GB required.");
     }
-    memset(N, 0, N_entries * sizeof(uint32_t));
+    memset(pairSnpCounts, 0, N_entries * sizeof(uint32_t));
 }
 
 void GRM::N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cmask) {
     uint64_t startPos = ((uint64_t)grm_index_from + 1 + part_keep_indices.first) * (grm_index_from - part_keep_indices.first) / 2;
 
-    uint32_t* po_N_start = N + startPos;
+    uint32_t* po_N_start = pairSnpCounts + startPos;
     uint32_t* po_N = po_N_start;
     const uintptr_t* p_cmask1 = cur_cmask + grm_index_from;
     for (int index_pair1 = grm_index_from; index_pair1 != grm_index_to + 1; index_pair1++) {

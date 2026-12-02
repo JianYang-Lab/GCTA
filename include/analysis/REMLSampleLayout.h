@@ -83,7 +83,7 @@ extern template Layout<double> alignPhenotype<double>(
 // covariance decision after the legacy overlap rule.
 template <typename Scalar>
 struct BivariateLayout {
-    Vector<Scalar> y;
+    Vector<Scalar> phenotype;
     int n1 = 0;
     int n2 = 0;
     std::vector<int> nms1;

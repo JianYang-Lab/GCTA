@@ -15,9 +15,9 @@ struct AssociationRecord {
     std::string A1;
     std::string A2;
     double freq;
-    double b;
+    double beta;
     double se;
-    double p;
+    double pval;
 };
 
 void writeAssociationHeader(std::ostream& out);

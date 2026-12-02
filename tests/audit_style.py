@@ -308,8 +308,10 @@ def check_leading_underscore_members(files):
 TYPE_PATTERN = (
     r"(?:const\s+)?(?:unsigned\s+|signed\s+)?"
     r"(?:int|double|float|bool|char|long|short|auto"
+    r"|u?int\d+_t|size_t"
     r"|std::[A-Za-z_]\w*(?:\s*<[^{};]*>)?"
-    r"|Eigen::[A-Za-z_]\w*(?:\s*<[^{};]*>)?)"
+    r"|Eigen::[A-Za-z_]\w*(?:\s*<[^{};]*>)?"
+    r"|(?:Vector|Matrix|Sparse)(?:\s*<[^{};]*>)?)"
 )
 DECLARATION_RE = re.compile(
     r"^\s*" + TYPE_PATTERN + r"(?=\s|[&*])\s*(?:const\s+)?[&*]*\s*([A-Za-z])\b(?=\s*[=;,){\[]|$)"
@@ -342,27 +344,21 @@ def declaration_segments(line):
 def check_names(files):
     for path in files:
         lines = strip_cpp(pathlib.Path(path).read_text(errors="replace"))
-        scopes = brace_scope(lines)
-        for index, (line, scope) in enumerate(zip(lines, scopes, strict=False), 1):
+        for index, line in enumerate(lines, 1):
             match = re.search(r"\b(temp|tmp)(?:_\d+|\d+)?\b", line)
             if match:
                 report(path, index, f"temporary name is not allowed: {match.group(0)}")
-            for start, kind in declaration_segments(line):
+            for start, _kind in declaration_segments(line):
                 match = DECLARATION_RE.match(line[start:])
                 if not match:
                     continue
                 name = match.group(1)
                 if name in ("i", "j", "k"):
                     continue
-                # TODO(refactor): single-letter struct members (COJO.h b/p/n,
-                # SPA.h q, ...) are renamed in a follow-up commit; until then
-                # only statements inside functions are enforced.
-                if scope == "class" and kind == "statement":
-                    continue
                 report(path, index, f"single-letter declaration is not allowed: {name}")
             # Second and later declarators of a comma list (`int k = i, l = 0`
             # or a for-init clause); commas inside call arguments are uses.
-            if scope != "class" and not line.lstrip().startswith("#"):
+            if not line.lstrip().startswith("#"):
                 for_init = None
                 for_match = re.search(r"\bfor\s*\(", line)
                 if for_match:
