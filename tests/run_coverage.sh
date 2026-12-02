@@ -37,7 +37,6 @@ mkdir -p "${REPORT_DIR}"
     --root "${ROOT}" \
     --gcov-executable "${GCOV}" \
     --filter "${ROOT}/src/" \
-    --filter "${ROOT}/legacy/" \
     --filter "${ROOT}/include/" \
     --txt "${REPORT_DIR}/coverage.txt" \
     --cobertura "${REPORT_DIR}/coverage.xml" \
