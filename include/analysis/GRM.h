@@ -82,7 +82,7 @@ class GRM {
 
     double* grm = nullptr;
     uint32_t* pairSnpCounts = nullptr;
-    uint64_t N_entries = 0;
+    uint64_t numPairEntries = 0;
     bool hasMissing = false;
     uint32_t* sub_miss = nullptr; // sample miss in all markers
 

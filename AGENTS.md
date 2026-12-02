@@ -7,7 +7,7 @@
 - Keep source files under `src/` and public headers under the corresponding `include/` module directory (`analysis/`, `cli/`, `data/`, `infra/`).
 - Data members end with an underscore (`sample_count_`). Do not use `using namespace` or `using std::`, `using Eigen::` or `using boost::` declarations: write `std::string`, `Eigen::MatrixXd`, and so on. `using X = ...` type aliases are fine.
 - Use `#pragma once` for header guards. Indent every `#pragma omp` line exactly like the statement it applies to, and leave no trailing whitespace.
-- Name for meaning, not brevity: keep `i`, `j` and `k` only as plain loop counters, and avoid `temp`/`tmp` and other single-letter names. The accepted abbreviations are `idx`, `cnt`, `num`, `indi`, `snp`, `pval`, `se`, `beta` and `freq`.
+- Name for meaning, not brevity: keep `i`, `j` and `k` only as plain loop counters, and avoid `temp`/`tmp` and other single-letter names. The accepted abbreviations are `idx`, `cnt`, `num`, `indi`, `snp`, `pval`, `se`, `beta`, `freq`, `hsq`, `var`, `sd`, `ld`, `grm` and `maf`. Mathematical formula letters are not used as identifiers; keep the formula in a comment instead.
 - Include what you use. Group includes in this order, with exactly one blank line between groups:
   1. The current module's own header.
   2. `analysis/` headers.

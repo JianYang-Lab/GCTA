@@ -106,16 +106,16 @@ class FastFAM {
     bool has_envir = false;
     bool bGrammar = false;
     int num_grammar_markers;
-    Eigen::VectorXd Vi_y;
-    Eigen::VectorXd Vi_y_cinf;
-    double c_inf;
+    Eigen::VectorXd inverseVariancePhenotype;
+    Eigen::VectorXd inverseVariancePhenotypeScaled;
+    double grammarGamma;
     uint64_t finished_rand_marker = 0;
     Eigen::ConjugateGradient<SpMat, Eigen::Lower | Eigen::Upper> solver;
     void grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void decodeGenoBlock(uintptr_t* geno, const std::vector<uint32_t>& markerIndex, int start, int count,
                          Eigen::MatrixXd& genotype_matrix, std::vector<uint8_t>& isValids);
     std::vector<double> v_chisq;
-    std::vector<double> v_c_infs;
+    std::vector<double> grammarGammaEstimates;
     std::vector<uint8_t> bValids;
 
     // REML
@@ -124,17 +124,17 @@ class FastFAM {
 
     void loadModel();
 
-    SpMat V_inverse;
+    SpMat inverseVariance;
     std::vector<double> phenos;
     Eigen::VectorXd phenoVec;
     Eigen::VectorXd envirVec;
     Eigen::VectorXd envirVec_scaled;
     Eigen::VectorXd rawPhenoVec;
-    double VR_copy;
+    double varianceResidualSaved;
 
-    void inverseFAM(SpMat& fam, double VG, double VR);
+    void inverseFAM(SpMat& fam, double varianceGenetic, double varianceResidual);
     void makeIH(Eigen::MatrixXd& covariate_matrix);
-    void grammar(SpMat& fam, double VG, double VR);
+    void grammar(SpMat& fam, double varianceGenetic, double varianceResidual);
 
     static std::map<std::string, std::string> options;
     static std::map<std::string, double> options_d;
@@ -146,8 +146,8 @@ class FastFAM {
     Eigen::MatrixXd rand_beta;
     Eigen::MatrixXd rand_e;
 
-    Eigen::MatrixXd randVinvY;
-    Eigen::VectorXd VinvY;
+    Eigen::MatrixXd randomInverseVariancePhenotype;
+    Eigen::VectorXd remlInverseVariancePhenotype;
 
     Eigen::MatrixXd randEstBeta;
     Eigen::VectorXd phenoEstBeta;
@@ -172,11 +172,11 @@ class FastFAM {
     void loadBinModel();
     Eigen::VectorXd phenoVecMu;
 
-    static bool covarGLM(const Eigen::VectorXd& phenoVec, const Eigen::MatrixXd& covar, Eigen::Ref<Eigen::VectorXd> est_beta, int maxIter = 200, double thresh = 1e-6);
+    static bool covarGLM(const Eigen::VectorXd& phenoVec, const Eigen::MatrixXd& covar, Eigen::Ref<Eigen::VectorXd> fixedEffects, int maxIter = 200, double thresh = 1e-6);
     void initBinary(const SpMat& fam);
     Eigen::SimplicialLDLT<SpMat> solverV;
-    Eigen::MatrixXd ViX;
-    Eigen::MatrixXd inv_XtVX_ViX;
+    Eigen::MatrixXd inverseVarianceCovariates;
+    Eigen::MatrixXd fixedEffectEstimator;
     Eigen::VectorXd mu;
     Eigen::VectorXd dWp;
 
@@ -189,12 +189,12 @@ class FastFAM {
     void calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void getX(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
-    bool binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, int maxIter, double threshold);
+    bool binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixedEffects, int maxIter, double threshold);
     double binLogL(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix);
 
     void output_res_spa(const std::vector<uint8_t>& isValids, const std::vector<uint32_t> markerIndex);
-    float* Tscore = nullptr;
-    float* Tse = nullptr;
+    float* testStatistic = nullptr;
+    float* testStandardError = nullptr;
 
     void initVar();
     bool bPreciseCovar = false;

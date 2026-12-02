@@ -296,12 +296,12 @@ bool Geno::filterMAF() {
         double min_maf = options_d["min_maf"] * (1.0 - Constants::SMALL_EPSILON);
         double max_maf = options_d["max_maf"] * (1.0 + Constants::SMALL_EPSILON);
         std::vector<uint32_t> extract_index;
-        double cur_AF;
+        double currentAlleleFrequency;
 
         for (int index = 0; index != AFA1.size(); index++) {
-            cur_AF = AFA1[index];
-            if (cur_AF > 0.5) cur_AF = 1.0 - cur_AF;
-            if ((cur_AF > min_maf) && (cur_AF < max_maf)) {
+            currentAlleleFrequency = AFA1[index];
+            if (currentAlleleFrequency > 0.5) currentAlleleFrequency = 1.0 - currentAlleleFrequency;
+            if ((currentAlleleFrequency > min_maf) && (currentAlleleFrequency < max_maf)) {
                 extract_index.push_back(index);
             }
         }

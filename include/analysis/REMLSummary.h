@@ -36,13 +36,13 @@ template <typename Scalar>
 Estimate calculateHsq(const Vector<Scalar>& varcmp,
                       const Matrix<Scalar>& information,
                       const VarianceLayout& layout,
-                      const VpEstimates& vp, int component);
+                      const VpEstimates& phenotypicVarianceEstimates, int component);
 
 template <typename Scalar>
 Estimate calculateSumHsq(const Vector<Scalar>& varcmp,
                          const Matrix<Scalar>& information,
                          const VarianceLayout&,
-                         const VpEstimates& vp);
+                         const VpEstimates& phenotypicVarianceEstimates);
 
 extern template VpEstimates calculateVp<float>(const Vector<float>&,
                                                const Matrix<float>&, const VarianceLayout&);

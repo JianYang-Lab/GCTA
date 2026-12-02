@@ -196,14 +196,14 @@ bool testEstimateSampleSize() {
     se << 0.2, 0.1, 0.12, 0.15, 0.08, 0.11;
     const Eigen::VectorXd freqCopy = freq, betaCopy = beta, seCopy = se;
     Eigen::VectorXd sampleSizes = Eigen::VectorXd::Constant(6, 99.0);
-    const double Vp = 2.0;
+    const double phenotypicVariance = 2.0;
 
-    const double nO = PCAdjust::estimateSampleSize(remain, freq, beta, se, sampleSizes, Vp);
+    const double nO = PCAdjust::estimateSampleSize(remain, freq, beta, se, sampleSizes, phenotypicVariance);
 
     Eigen::VectorXd expected = Eigen::VectorXd::Zero(6);
     for (int index : remain) {
         const double vf = 2 * freqCopy(index) * (1 - freqCopy(index));
-        expected(index) = (Vp - vf * betaCopy(index) * betaCopy(index)) /
+        expected(index) = (phenotypicVariance - vf * betaCopy(index) * betaCopy(index)) /
                               (vf * seCopy(index) * seCopy(index)) +
                           1.0;
     }

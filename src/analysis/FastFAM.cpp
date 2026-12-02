@@ -83,11 +83,11 @@ struct MDLHeader {
     bool covarFlag;
     uint64_t covarVec_start;
     uint32_t covarVec_cols;
-    uint64_t V_inverse_start;
-    uint32_t V_inverse_items;
-    double c_inf;
+    uint64_t inverseVarianceStart;
+    uint32_t inverseVarianceItems;
+    double grammarGamma;
     bool has_envir;
-    double VR_copy;
+    double varianceResidualSaved;
     uint64_t envirVec_start;
 };
 
@@ -157,7 +157,7 @@ void FastFAM::loadBinModel() {
         LOGGER.e(0, "can't find tao value in [" + bin_file + "]. This file can only be generated from GCTA.");
     }
 
-    if (fread(&c_inf, sizeof(double), 1, ibin) != 1) {
+    if (fread(&grammarGamma, sizeof(double), 1, ibin) != 1) {
         LOGGER.e(0, "can't find c_inf in [" + bin_file + "]. This file can only be generated from GCTA.");
     }
     mu.resize(num_indi);
@@ -259,28 +259,28 @@ void FastFAM::loadModel() {
     }
 
     covarFlag = head.covarFlag;
-    c_inf = head.c_inf;
+    grammarGamma = head.grammarGamma;
 
     has_envir = head.has_envir;
     if (has_envir) {
         options["envir"] = "yes";
     }
 
-    VR_copy = head.VR_copy;
+    varianceResidualSaved = head.varianceResidualSaved;
 
     // read the phenotype
     LOGGER << "  loading phenotypes..." << std::endl;
     double* phenoP;
     auto* tempP = new double[num_indi];
     if (has_envir) {
-        Vi_y.resize(num_indi);
-        phenoP = Vi_y.data();
+        inverseVariancePhenotype.resize(num_indi);
+        phenoP = inverseVariancePhenotype.data();
     } else if ((fam_flag && (!bGrammar)) || (!fam_flag)) {
         phenoVec.resize(num_indi);
         phenoP = phenoVec.data();
     } else {
-        Vi_y_cinf.resize(num_indi);
-        phenoP = Vi_y_cinf.data();
+        inverseVariancePhenotypeScaled.resize(num_indi);
+        phenoP = inverseVariancePhenotypeScaled.data();
     }
     fseek(ibin, head.phenoVec_start, SEEK_SET);
     if (fread(tempP, sizeof(double), num_indi, ibin) != num_indi) {
@@ -347,15 +347,15 @@ void FastFAM::loadModel() {
 
         std::vector<uint32_t> vi, vj;
         std::vector<double> val;
-        vi.resize(head.V_inverse_items);
-        vj.resize(head.V_inverse_items);
-        val.resize(head.V_inverse_items);
+        vi.resize(head.inverseVarianceItems);
+        vj.resize(head.inverseVarianceItems);
+        val.resize(head.inverseVarianceItems);
 
-        V_inverse.resize(num_indi, num_indi);
+        inverseVariance.resize(num_indi, num_indi);
 
         uint32_t cur_item = 0;
         InvItem item;
-        while (cur_item < head.V_inverse_items) {
+        while (cur_item < head.inverseVarianceItems) {
             if (fread(&item, sizeof(item), 1, ibin) == 1) {
                 vi[cur_item] = lookup[item.row];
                 vj[cur_item] = lookup[item.col];
@@ -368,14 +368,14 @@ void FastFAM::loadModel() {
         }
         // reorder
         std::vector<size_t> ordIndex = sort_indexes(vj, vi);
-        for (int i = 0; i < head.V_inverse_items; i++) {
+        for (int i = 0; i < head.inverseVarianceItems; i++) {
             uint32_t idx = ordIndex[i];
-            V_inverse.insert(vi[idx], vj[idx]) = val[idx];
+            inverseVariance.insert(vi[idx], vj[idx]) = val[idx];
         }
     }
 
-    V_inverse.finalize();
-    V_inverse.makeCompressed();
+    inverseVariance.finalize();
+    inverseVariance.makeCompressed();
     fclose(ibin);
     LOGGER << "  loaded successfully." << std::endl;
 }
@@ -413,12 +413,12 @@ FastFAM::FastFAM() {
         LOGGER << "Using random seed: " << seed << std::endl;
     }
 
-    double VG;
-    double VR;
+    double varianceGenetic;
+    double varianceResidual;
     bool flag_est_GE = true;
     if (options.find("G") != options.end()) {
-        VG = std::stod(options["G"]);
-        VR = std::stod(options["E"]);
+        varianceGenetic = std::stod(options["G"]);
+        varianceResidual = std::stod(options["E"]);
         flag_est_GE = false;
     }
 
@@ -594,8 +594,8 @@ FastFAM::FastFAM() {
     double raw_mean = rawPhenoVec.mean();
     rawPhenoVec = rawPhenoVec.array() - raw_mean;
 
-    double Vpheno = phenoVec.array().square().sum() / (phenoVec.size() - 1);
-    if (Vpheno < 1e-5) {
+    double variancePhenotypic = phenoVec.array().square().sum() / (phenoVec.size() - 1);
+    if (variancePhenotypic < 1e-5) {
         LOGGER.e(0, "the Vp is below 1e-5. Please check: 1. Is there a scaling issue with the phenotype? 2. Can the covariates explain all the Vp (e.g., phenotype is included as a covariate by accident)? 3. If it is a binary trait, is the prevalence very low?");
     }
 
@@ -607,8 +607,8 @@ FastFAM::FastFAM() {
 
         if (options.find("inv_file") == options.end()) {
             // no saved inv file
-            std::vector<double> Aij;
-            std::vector<double> Zij;
+            std::vector<double> relatednessValues;
+            std::vector<double> phenotypeProducts;
 
             if (flag_est_GE) {
 
@@ -628,7 +628,7 @@ FastFAM::FastFAM() {
                     SpMat fam_temp;
 
                     std::vector<double> rho(grid_size); // Hyperparameter for grid search
-                    std::vector<double> VG_temp(grid_size);
+                    std::vector<double> varianceGeneticGrid(grid_size);
                     bool fam_flag_temp;
                     std::vector<double> fam_flag_vec(grid_size);
                     std::vector<double> pvalue_temp(grid_size);
@@ -651,22 +651,22 @@ FastFAM::FastFAM() {
                             for (int k = 0; k < fam_temp.outerSize(); ++k) {
                                 for (SpMat::InnerIterator it(fam_temp, k); it; ++it) {
                                     if (it.row() < it.col()) {
-                                        Aij.push_back(it.value());
-                                        Zij.push_back(phenoVec[it.row()] * phenoVec[it.col()]);
+                                        relatednessValues.push_back(it.value());
+                                        phenotypeProducts.push_back(phenoVec[it.row()] * phenoVec[it.col()]);
                                     }
                                 }
                             }
 
-                            VG_temp[iteration] = HE::regress(Zij, Aij, fam_flag_temp, pvalue_temp[iteration]);
+                            varianceGeneticGrid[iteration] = HE::regress(phenotypeProducts, relatednessValues, fam_flag_temp, pvalue_temp[iteration]);
                             fam_flag_vec[iteration] = fam_flag_temp;
 
-                            Aij.clear();
-                            Zij.clear();
+                            relatednessValues.clear();
+                            phenotypeProducts.clear();
                         }
 
                         std::cout << std::endl;
                         for (int iteration = 0; iteration < grid_size; iteration++) {
-                            LOGGER.i(0, "Hyperparameter = " + std::to_string(rho[iteration]) + ", " + "Vg = " + std::to_string(VG_temp[iteration]) + ", " + "P = " + std::to_string(pvalue_temp[iteration]));
+                            LOGGER.i(0, "Hyperparameter = " + std::to_string(rho[iteration]) + ", " + "Vg = " + std::to_string(varianceGeneticGrid[iteration]) + ", " + "P = " + std::to_string(pvalue_temp[iteration]));
                         }
                         std::cout << std::endl;
 
@@ -687,14 +687,14 @@ FastFAM::FastFAM() {
 
                             std::string vgEstMethod = options["VgEstMethod"];
                             if (vgEstMethod == "HE") {
-                                VG_temp[iteration] = HE::regress(fam_temp, phenoVec, fam_flag_temp, pvalue_temp[iteration]);
+                                varianceGeneticGrid[iteration] = HE::regress(fam_temp, phenoVec, fam_flag_temp, pvalue_temp[iteration]);
                                 fam_flag_vec[iteration] = fam_flag_temp;
 
                             } else if (vgEstMethod == "MCREML") {
                                 // for now, the MCREML will not be adopted for estimating variance components in the G+G*E 2df test
                                 LOGGER.e(0, "Unknown method to estimate the Vg");
                             } else if (vgEstMethod == "REML") {
-                                VG_temp[iteration] = spREML_2df(fam_temp, phenoVec, fam_flag_temp, rho[iteration], logL_temp[iteration]);
+                                varianceGeneticGrid[iteration] = spREML_2df(fam_temp, phenoVec, fam_flag_temp, rho[iteration], logL_temp[iteration]);
                                 fam_flag_vec[iteration] = fam_flag_temp;
                             } else {
                                 LOGGER.e(0, "Unknown method to estimate the Vg");
@@ -705,7 +705,7 @@ FastFAM::FastFAM() {
                         if (vgEstMethod == "HE") {
                             std::cout << std::endl;
                             for (int iteration = 0; iteration < grid_size; iteration++) {
-                                LOGGER.i(0, "Hyperparameter = " + std::to_string(rho[iteration]) + ", " + "Vg = " + std::to_string(VG_temp[iteration]) + ", " + "P = " + std::to_string(pvalue_temp[iteration]));
+                                LOGGER.i(0, "Hyperparameter = " + std::to_string(rho[iteration]) + ", " + "Vg = " + std::to_string(varianceGeneticGrid[iteration]) + ", " + "P = " + std::to_string(pvalue_temp[iteration]));
                             }
                             std::cout << std::endl;
 
@@ -715,7 +715,7 @@ FastFAM::FastFAM() {
                         } else if (vgEstMethod == "REML") {
                             std::cout << std::endl;
                             for (int iteration = 0; iteration < grid_size; iteration++) {
-                                LOGGER.i(0, "Hyperparameter = " + std::to_string(rho[iteration]) + ", " + "Vg = " + std::to_string(VG_temp[iteration]) + ", " + "logL = " + std::to_string(logL_temp[iteration]));
+                                LOGGER.i(0, "Hyperparameter = " + std::to_string(rho[iteration]) + ", " + "Vg = " + std::to_string(varianceGeneticGrid[iteration]) + ", " + "logL = " + std::to_string(logL_temp[iteration]));
                             }
                             std::cout << std::endl;
 
@@ -725,12 +725,12 @@ FastFAM::FastFAM() {
                         }
                     }
 
-                    // update fam_flag , fam , VG
+                    // update fam_flag , fam , varianceGenetic
                     LOGGER.i(0, "The optimal hyperparameter is " + std::to_string(optimal_rho));
                     fam_flag = fam_flag_vec[optimal_iter];
                     fam = optimal_rho * fam + (1 - optimal_rho) * envir_scaled_diag * fam * envir_scaled_diag;
-                    VG = VG_temp[optimal_iter];
-                    LOGGER.i(0, "The optimal Vg is " + std::to_string(VG));
+                    varianceGenetic = varianceGeneticGrid[optimal_iter];
+                    LOGGER.i(0, "The optimal Vg is " + std::to_string(varianceGenetic));
 
                     std::ofstream o_optimal_rho;
                     if (options.find("optimal-rho") != options.end()) {
@@ -746,21 +746,21 @@ FastFAM::FastFAM() {
                         for (int k = 0; k < fam.outerSize(); ++k) {
                             for (SpMat::InnerIterator it(fam, k); it; ++it) {
                                 if (it.row() < it.col()) {
-                                    Aij.push_back(it.value());
-                                    Zij.push_back(phenoVec[it.row()] * phenoVec[it.col()]);
+                                    relatednessValues.push_back(it.value());
+                                    phenotypeProducts.push_back(phenoVec[it.row()] * phenoVec[it.col()]);
                                 }
                             }
                         }
 
-                        VG = HE::regress(Zij, Aij, fam_flag);
+                        varianceGenetic = HE::regress(phenotypeProducts, relatednessValues, fam_flag);
                     } else {
                         std::string vgEstMethod = options["VgEstMethod"];
                         if (vgEstMethod == "HE") {
-                            VG = HE::regress(fam, phenoVec, fam_flag);
+                            varianceGenetic = HE::regress(fam, phenoVec, fam_flag);
                         } else if (vgEstMethod == "MCREML") {
-                            VG = MCREML(fam, phenoVec, fam_flag);
+                            varianceGenetic = MCREML(fam, phenoVec, fam_flag);
                         } else if (vgEstMethod == "REML") {
-                            VG = spREML(fam, phenoVec, fam_flag);
+                            varianceGenetic = spREML(fam, phenoVec, fam_flag);
                         } else {
                             LOGGER.e(0, "Unknown method to estimate the Vg");
                         }
@@ -774,16 +774,16 @@ FastFAM::FastFAM() {
                 }
 
                 if (fam_flag) {
-                    VR = Vpheno - VG;
-                    if (VG < 0 && options.find("force_gwa") == options.end()) {
+                    varianceResidual = variancePhenotypic - varianceGenetic;
+                    if (varianceGenetic < 0 && options.find("force_gwa") == options.end()) {
                         LOGGER.w(0, "Constraining Vg to 0.");
                         fam_flag = false;
-                    } else if (VG > Vpheno && fam_flag) {
+                    } else if (varianceGenetic > variancePhenotypic && fam_flag) {
                         if (options.find("no_constrain") != options.end()) {
                             LOGGER.w(0, "Vg is larger than Vp");
                         } else {
-                            VG = 0.99 * Vpheno;
-                            LOGGER.w(0, "Constraining Vg to 0.99 * Vp: " + std::to_string(VG) + ".");
+                            varianceGenetic = 0.99 * variancePhenotypic;
+                            LOGGER.w(0, "Constraining Vg to 0.99 * Vp: " + std::to_string(varianceGenetic) + ".");
                         }
                     }
                 }
@@ -800,7 +800,7 @@ FastFAM::FastFAM() {
                             "\nIn this case, the program will use linear regression for association test.");
 
                 fam.resize(0, 0);
-                V_inverse.resize(0, 0);
+                inverseVariance.resize(0, 0);
                 if (options.find("save_inv") != options.end()) {
                     std::ofstream inv_id((options["out"] + ".grm.id").c_str());
                     if (!inv_id) LOGGER.e(0, "failed to write to " + options["out"] + ".grm.id");
@@ -812,7 +812,7 @@ FastFAM::FastFAM() {
 
             if (!bGrammar) {
                 // ordinary inverse way.
-                inverseFAM(fam, VG, VR);
+                inverseFAM(fam, varianceGenetic, varianceResidual);
                 if (options.find("save_inv") != options.end()) {
                     LOGGER.i(0, "Saving the inverse of V matrix for further analysis, to be used by --load-inv for further analysis");
                     std::ofstream inv_id((options["out"] + ".grm.id").c_str());
@@ -823,8 +823,8 @@ FastFAM::FastFAM() {
 
                     FILE* inv_out = fopen((options["out"] + ".grm.inv").c_str(), "wb");
                     InvItem item;
-                    for (int k = 0; k < V_inverse.outerSize(); ++k) {
-                        for (SpMat::InnerIterator it(V_inverse, k); it; ++it) {
+                    for (int k = 0; k < inverseVariance.outerSize(); ++k) {
+                        for (SpMat::InnerIterator it(inverseVariance, k); it; ++it) {
                             item.row = it.row();
                             item.col = it.col();
                             item.val = it.value();
@@ -841,17 +841,17 @@ FastFAM::FastFAM() {
                 if (has_envir) {
                     SpMat eye(fam.rows(), fam.cols());
                     eye.setIdentity();
-                    fam *= VG;
-                    fam += eye * VR;
+                    fam *= varianceGenetic;
+                    fam += eye * varianceResidual;
                     LOGGER.ts("tuning");
                     solver.compute(fam);
                     if (solver.info() != Eigen::Success) {
                         LOGGER.e(0, "the V matrix is not invertible.");
                     }
-                    Vi_y = solver.solve(phenoVec);
+                    inverseVariancePhenotype = solver.solve(phenoVec);
                 } else {
                     // grammar approx.
-                    grammar(fam, VG, VR);
+                    grammar(fam, varianceGenetic, varianceResidual);
                 }
             }
         } else {
@@ -871,7 +871,7 @@ FastFAM::FastFAM() {
                             "\nPerforming simple regression via removing --grm-sparse instead...");
 
                 fam.resize(0, 0);
-                V_inverse.resize(0, 0);
+                inverseVariance.resize(0, 0);
                 return;
             }
             // go to the original position
@@ -890,7 +890,7 @@ FastFAM::FastFAM() {
                 LOGGER.e(0, "the file is empty or lines are not consistent in inverse V [" + id_file + "].");
             }
 
-            V_inverse.resize(phenoVec.size(), phenoVec.size());
+            inverseVariance.resize(phenoVec.size(), phenoVec.size());
             std::string in_name = options["inv_file"] + ".grm.inv";
             LOGGER.i(0, "Loading the inverse of V martrix from " + in_name + "...");
             LOGGER.ts("LOAD_INV");
@@ -906,7 +906,7 @@ FastFAM::FastFAM() {
             size_t cur_pos = 0;
             while (cur_pos < file_size) {
                 if (fread(&item, sizeof(item), 1, in_file) == 1) {
-                    V_inverse.insert(item.row, item.col) = item.val;
+                    inverseVariance.insert(item.row, item.col) = item.val;
                     cur_pos += sizeof(item);
                 } else {
                     LOGGER.e(0, "can't read file in pos: " + std::to_string(cur_pos));
@@ -914,13 +914,13 @@ FastFAM::FastFAM() {
             }
             fclose(in_file);
 
-            V_inverse.finalize();
-            V_inverse.makeCompressed();
+            inverseVariance.finalize();
+            inverseVariance.makeCompressed();
             LOGGER.i(0, "Inverse of V matrix loaded in " + std::to_string(LOGGER.tp("LOAD_INV")) + " seconds.");
         }
     }
 
-    VR_copy = VR;
+    varianceResidualSaved = varianceResidual;
 
 saveRes:
     if (options.find("model_only") != options.end()) {
@@ -951,10 +951,10 @@ saveRes:
         uint64_t covar_size = header.covarVec_cols * header.num_indi * 8;
         header.has_envir = has_envir;
         header.envirVec_start = header.covarVec_start + covar_size + (header.covarFlag ? covar_size : 0);
-        header.V_inverse_start = header.envirVec_start + (header.has_envir ? header.num_indi * 8 : 0);
-        if (header.fam_flag & (!header.isGrammar)) header.V_inverse_items = V_inverse.nonZeros();
-        header.c_inf = c_inf;
-        header.VR_copy = VR_copy;
+        header.inverseVarianceStart = header.envirVec_start + (header.has_envir ? header.num_indi * 8 : 0);
+        if (header.fam_flag & (!header.isGrammar)) header.inverseVarianceItems = inverseVariance.nonZeros();
+        header.grammarGamma = grammarGamma;
+        header.varianceResidualSaved = varianceResidualSaved;
 
         std::string bin_file = options["out"] + ".mdl.bin";
         FILE* obin = fopen(bin_file.c_str(), "wb");
@@ -968,11 +968,11 @@ saveRes:
 
         fseek(obin, header.phenoVec_start, SEEK_SET);
         if (header.has_envir) {
-            if (fwrite(Vi_y.data(), sizeof(double), header.num_indi, obin) != header.num_indi) {
+            if (fwrite(inverseVariancePhenotype.data(), sizeof(double), header.num_indi, obin) != header.num_indi) {
                 LOGGER.e(0, "can't write phenotype data to " + bin_file + ".");
             }
         } else if (fam_flag && header.isGrammar) {
-            if (fwrite(Vi_y_cinf.data(), sizeof(double), header.num_indi, obin) != header.num_indi) {
+            if (fwrite(inverseVariancePhenotypeScaled.data(), sizeof(double), header.num_indi, obin) != header.num_indi) {
                 LOGGER.e(0, "can't write phenotype data to " + bin_file + ".");
             }
         } else {
@@ -1000,11 +1000,11 @@ saveRes:
             }
         }
 
-        fseek(obin, header.V_inverse_start, SEEK_SET);
+        fseek(obin, header.inverseVarianceStart, SEEK_SET);
         if (header.fam_flag && (!header.isGrammar)) {
             InvItem item;
-            for (int k = 0; k < V_inverse.outerSize(); ++k) {
-                for (SpMat::InnerIterator it(V_inverse, k); it; ++it) {
+            for (int k = 0; k < inverseVariance.outerSize(); ++k) {
+                for (SpMat::InnerIterator it(inverseVariance, k); it; ++it) {
                     item.row = it.row();
                     item.col = it.col();
                     item.val = it.value();
@@ -1099,11 +1099,11 @@ void FastFAM::estBeta(uint64_t* genobuf, int num_marker) {
         geno->makeMarkerX(genobuf, i, ptr + i * num_indi, true, true);
     }
 
-    phenoEstBeta.block(finished_rand_marker, 0, num_marker, 1) = genotype_matrix.transpose() * VinvY;
+    phenoEstBeta.block(finished_rand_marker, 0, num_marker, 1) = genotype_matrix.transpose() * remlInverseVariancePhenotype;
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < mcTrails; i++) {
-        randEstBeta.block(finished_rand_marker, i, num_marker, 1) = genotype_matrix.transpose() * randVinvY.col(i);
+        randEstBeta.block(finished_rand_marker, i, num_marker, 1) = genotype_matrix.transpose() * randomInverseVariancePhenotype.col(i);
     }
 
     finished_rand_marker += num_marker;
@@ -1141,13 +1141,13 @@ double FastFAM::fitREML(double logdet, const SpMat& fam, const Eigen::VectorXd& 
     #pragma omp parallel for
     for (int i = 0; i < mcTrails; i++) {
         rand_y.col(i) = rand_y.col(i) + sqrt_det * rand_e.col(i);
-        randVinvY.col(i) = solver.solve(rand_y.col(i));
-        sum_e2_rand(i) = det2 * (randVinvY.col(i).squaredNorm());
+        randomInverseVariancePhenotype.col(i) = solver.solve(rand_y.col(i));
+        sum_e2_rand(i) = det2 * (randomInverseVariancePhenotype.col(i).squaredNorm());
     }
 
     LOGGER << "solve VinvY" << std::endl;
-    VinvY = solver.solve(pheno);
-    double sum_e2 = det2 * (VinvY.squaredNorm());
+    remlInverseVariancePhenotype = solver.solve(pheno);
+    double sum_e2 = det2 * (remlInverseVariancePhenotype.squaredNorm());
 
     finished_rand_marker = 0;
     std::vector<std::function<void(uint64_t*, int)>> callBacks2;
@@ -1192,8 +1192,8 @@ double FastFAM::MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
 
     generateRandom(rand_e);
 
-    randVinvY.resize(sampleCount, mcTrails);
-    VinvY.resize(sampleCount);
+    randomInverseVariancePhenotype.resize(sampleCount, mcTrails);
+    remlInverseVariancePhenotype.resize(sampleCount);
 
     phenoEstBeta.resize(markerCount, mcTrails);
     randEstBeta.resize(markerCount, mcTrails);
@@ -1229,7 +1229,7 @@ double FastFAM::MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
         prev_f = objective;
     }
 
-    double h2 = pheno.dot(VinvY) / sampleCount;
+    double h2 = pheno.dot(remlInverseVariancePhenotype) / sampleCount;
     LOGGER << "  Vg = " << h2 << std::endl;
     isSig = true;
     return h2;
@@ -1253,9 +1253,9 @@ void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std:
     Eigen::VectorXd diagonal = solverV.vectorD();
     double logdet_V = diagonal.array().log().sum();
 
-    Eigen::MatrixXd ViX = solverV.solve(covar); // n*c
+    Eigen::MatrixXd solvedCovariates = solverV.solve(covar); // n*c
 
-    Eigen::MatrixXd XtViX = covar.transpose() * ViX; // c*c
+    Eigen::MatrixXd XtViX = covar.transpose() * solvedCovariates; // c*c
     INVmethod method = INVmethod::INV_FQR;
     double logdet_XtViX;
     int rank;
@@ -1263,9 +1263,9 @@ void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std:
         LOGGER.e(0, "the XtViX matrix is not invertible.");
     }
 
-    Eigen::MatrixXd b_proj_t = ViX * XtViX;            // n*c
-    Eigen::VectorXd b2 = b_proj_t.transpose() * pheno; // c*1
-    Eigen::VectorXd resi = pheno - covar * b2;         // n*1
+    Eigen::MatrixXd b_proj_t = solvedCovariates * XtViX; // n*c
+    Eigen::VectorXd b2 = b_proj_t.transpose() * pheno;   // c*1
+    Eigen::VectorXd resi = pheno - covar * b2;           // n*1
     Eigen::VectorXd Py = solverV.solve(resi);
 
     logL = -0.5 * (logdet_V + logdet_XtViX + pheno.dot(Py));
@@ -1279,7 +1279,7 @@ void FastFAM::logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std:
         Eigen::MatrixXd Hi(n_comp, n_comp);
         for (int i = 0; i < n_comp; i++) {
             Eigen::VectorXd cur_APy = APy.col(i);
-            Eigen::VectorXd cvec = solverV.solve(cur_APy) - ViX * (b_proj_t.transpose() * cur_APy);
+            Eigen::VectorXd cvec = solverV.solve(cur_APy) - solvedCovariates * (b_proj_t.transpose() * cur_APy);
             Hi(i, i) = 0.5 * cur_APy.dot(cvec);
             for (int j = 0; j < i; j++) {
                 Hi(j, i) = 0.5 * APy.col(j).dot(cvec);
@@ -1307,12 +1307,12 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     components[1].resize(sampleCount, sampleCount);
     components[1].setIdentity();
 
-    double Vp = pheno.array().square().sum() / (sampleCount - 1);
+    double variancePhenotypic = pheno.array().square().sum() / (sampleCount - 1);
 
     std::vector<int> trails = {101, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16};
-    double MAX_Vg = Vp * options_d["h2_limit"];
+    double maxVarianceGenetic = variancePhenotypic * options_d["h2_limit"];
     double start = 0;
-    double end = MAX_Vg;
+    double end = maxVarianceGenetic;
     double end_logL = 0;
     std::vector<bool> bEndNAN(trails.size());
     std::vector<double> starts(trails.size());
@@ -1342,7 +1342,7 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
         for (int i = 0; i < n_trails; i++) {
             std::vector<double> varcomp(n_comp);
             varcomp[0] = start + i * step;
-            varcomp[1] = Vp - varcomp[0];
+            varcomp[1] = variancePhenotypic - varcomp[0];
             double logL;
             logLREML(pheno, varcomp, logL);
             varcomps[i] = varcomp[0];
@@ -1377,7 +1377,7 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
 
         if (b_reml) {
             for (int i = 0; i < logLs.size(); i++) {
-                out << i << "\t" << logLs[i] << "\t" << varcomps[i] << "\t" << Vp - varcomps[i] << std::endl;
+                out << i << "\t" << logLs[i] << "\t" << varcomps[i] << "\t" << variancePhenotypic - varcomps[i] << std::endl;
             }
             out << "----------------------------" << std::endl;
         }
@@ -1400,8 +1400,8 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
         out.close();
     }
 
-    double Vg = (start + end) / 2.0;
-    double Ve = Vp - Vg;
+    double varianceGenetic = (start + end) / 2.0;
+    double varianceResidual = variancePhenotypic - varianceGenetic;
 
     if (b_reml) {
         LOGGER << "\n"
@@ -1414,21 +1414,21 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
         LOGGER << std::endl;
     }
 
-    if (bEndNAN[0] && Ve < 0) {
+    if (bEndNAN[0] && varianceResidual < 0) {
         std::streamsize ss = std::cout.precision();
         LOGGER << "Best guess Vg "
                << std::setprecision(std::numeric_limits<double>::digits10)
                << "range: " << start << " to " << end
-               << ", Vp: " << Vp << std::setprecision(ss) << std::endl;
+               << ", Vp: " << variancePhenotypic << std::setprecision(ss) << std::endl;
         LOGGER.e(0, "fastGWA-REML can't converge.");
     }
 
-    if (MAX_Vg - end <= 1e-10) {
+    if (maxVarianceGenetic - end <= 1e-10) {
         std::streamsize ss = std::cout.precision();
         LOGGER << "Best guess Vg "
                << std::setprecision(std::numeric_limits<double>::digits10)
                << "range: " << start << " to " << end
-               << ", Vp: " << Vp << std::setprecision(ss) << std::endl;
+               << ", Vp: " << variancePhenotypic << std::setprecision(ss) << std::endl;
 
         LOGGER.e(0, "fastGWA-REML can't converge – hit the upper limit!");
     }
@@ -1438,8 +1438,8 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     double logL;
     Eigen::MatrixXd Hinv(n_comp, n_comp);
     std::vector<double> varcomp(n_comp);
-    varcomp[0] = Vg;
-    varcomp[1] = Ve;
+    varcomp[0] = varianceGenetic;
+    varcomp[1] = varianceResidual;
     logLREML(pheno, varcomp, logL, Hinv.data());
 
     LOGGER << "logL: " << logL << std::endl;
@@ -1450,17 +1450,17 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
     LOGGER << "\nSource\tVariance\tSE" << std::endl;
     LOGGER << "Vg" << "\t" << varcomp[0] << "\t" << sqrt(Hinv(0, 0)) << std::endl;
     LOGGER << "Ve" << "\t" << varcomp[1] << "\t" << sqrt(Hinv(1, 1)) << std::endl;
-    LOGGER << "Vp" << "\t" << Vp << std::endl;
+    LOGGER << "Vp" << "\t" << variancePhenotypic << std::endl;
 
     for (int i = 0; i < n_comp; i++) {
         components[i].resize(0, 0);
     }
     components.resize(0);
 
-    double zsq = Vg * Vg / Hinv(0, 0);
+    double zsq = varianceGenetic * varianceGenetic / Hinv(0, 0);
     double p_value = StatLib::pchisqd1(zsq);
 
-    LOGGER << "\nHeritability = " << Vg / Vp << " (Pval = " << p_value << ")" << std::endl;
+    LOGGER << "\nHeritability = " << varianceGenetic / variancePhenotypic << " (Pval = " << p_value << ")" << std::endl;
 
     if (p_value > 0.05) {
         isSig = false;
@@ -1468,7 +1468,7 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
         isSig = true;
     }
 
-    return Vg;
+    return varianceGenetic;
 }
 
 double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno, bool& isSig, const double rho, double& logLikelihood) {
@@ -1482,12 +1482,12 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
     components[1].resize(sampleCount, sampleCount);
     components[1].setIdentity();
 
-    double Vp = pheno.array().square().sum() / (sampleCount - 1);
+    double variancePhenotypic = pheno.array().square().sum() / (sampleCount - 1);
 
     std::vector<int> trails = {101, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16};
-    double MAX_Vg = Vp * options_d["h2_limit"];
+    double maxVarianceGenetic = variancePhenotypic * options_d["h2_limit"];
     double start = 0;
-    double end = MAX_Vg;
+    double end = maxVarianceGenetic;
     double end_logL = 0;
     std::vector<bool> bEndNAN(trails.size());
     std::vector<double> starts(trails.size());
@@ -1517,7 +1517,7 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
         for (int i = 0; i < n_trails; i++) {
             std::vector<double> varcomp(n_comp);
             varcomp[0] = start + i * step;
-            varcomp[1] = Vp - varcomp[0];
+            varcomp[1] = variancePhenotypic - varcomp[0];
             double logL;
             logLREML(pheno, varcomp, logL);
             varcomps[i] = varcomp[0];
@@ -1552,7 +1552,7 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
 
         if (b_reml) {
             for (int i = 0; i < logLs.size(); i++) {
-                out << i << "\t" << logLs[i] << "\t" << varcomps[i] << "\t" << Vp - varcomps[i] << std::endl;
+                out << i << "\t" << logLs[i] << "\t" << varcomps[i] << "\t" << variancePhenotypic - varcomps[i] << std::endl;
             }
             out << "----------------------------" << std::endl;
         }
@@ -1575,8 +1575,8 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
         out.close();
     }
 
-    double Vg = (start + end) / 2.0;
-    double Ve = Vp - Vg;
+    double varianceGenetic = (start + end) / 2.0;
+    double varianceResidual = variancePhenotypic - varianceGenetic;
 
     if (b_reml) {
         LOGGER << "\n"
@@ -1589,21 +1589,21 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
         LOGGER << std::endl;
     }
 
-    if (bEndNAN[0] && Ve < 0) {
+    if (bEndNAN[0] && varianceResidual < 0) {
         std::streamsize ss = std::cout.precision();
         LOGGER << "Best guess Vg "
                << std::setprecision(std::numeric_limits<double>::digits10)
                << "range: " << start << " to " << end
-               << ", Vp: " << Vp << std::setprecision(ss) << std::endl;
+               << ", Vp: " << variancePhenotypic << std::setprecision(ss) << std::endl;
         LOGGER.e(0, "fastGWA-REML can't converge.");
     }
 
-    if (MAX_Vg - end <= 1e-10) {
+    if (maxVarianceGenetic - end <= 1e-10) {
         std::streamsize ss = std::cout.precision();
         LOGGER << "Best guess Vg "
                << std::setprecision(std::numeric_limits<double>::digits10)
                << "range: " << start << " to " << end
-               << ", Vp: " << Vp << std::setprecision(ss) << std::endl;
+               << ", Vp: " << variancePhenotypic << std::setprecision(ss) << std::endl;
 
         LOGGER.e(0, "fastGWA-REML can't converge, hit upper limit!");
     }
@@ -1613,8 +1613,8 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
     double logL;
     Eigen::MatrixXd Hinv(n_comp, n_comp);
     std::vector<double> varcomp(n_comp);
-    varcomp[0] = Vg;
-    varcomp[1] = Ve;
+    varcomp[0] = varianceGenetic;
+    varcomp[1] = varianceResidual;
     logLREML(pheno, varcomp, logL, Hinv.data());
 
     LOGGER << "logL: " << logL << std::endl;
@@ -1627,17 +1627,17 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
     LOGGER << "\nSource\tVariance\tSE" << std::endl;
     LOGGER << "Vg" << "\t" << varcomp[0] << "\t" << sqrt(Hinv(0, 0)) << std::endl;
     LOGGER << "Ve" << "\t" << varcomp[1] << "\t" << sqrt(Hinv(1, 1)) << std::endl;
-    LOGGER << "Vp" << "\t" << Vp << std::endl;
+    LOGGER << "Vp" << "\t" << variancePhenotypic << std::endl;
 
     for (int i = 0; i < n_comp; i++) {
         components[i].resize(0, 0);
     }
     components.resize(0);
 
-    double zsq = Vg * Vg / Hinv(0, 0);
+    double zsq = varianceGenetic * varianceGenetic / Hinv(0, 0);
     double p_value = StatLib::pchisqd1(zsq);
 
-    LOGGER << "\nHeritability = " << Vg / Vp << " (Pval = " << p_value << ")" << std::endl;
+    LOGGER << "\nHeritability = " << varianceGenetic / variancePhenotypic << " (Pval = " << p_value << ")" << std::endl;
 
     if (p_value > 0.05) {
         isSig = false;
@@ -1645,7 +1645,7 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
         isSig = true;
     }
 
-    return Vg;
+    return varianceGenetic;
 }
 
 void FastFAM::grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex) {
@@ -1661,17 +1661,17 @@ void FastFAM::grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& mark
         if (item.valid) {
             Eigen::Map<Eigen::VectorXd> curGeno(item.geno.data(), num_indi);
             conditionCovarReg(curGeno);
-            Eigen::VectorXd Vg = solver.solve(curGeno);
-            double gt_Vg = curGeno.dot(Vg);
-            double g_Vi_y = curGeno.dot(Vi_y);
-            double chisq_statistic = g_Vi_y * g_Vi_y / gt_Vg;
+            Eigen::VectorXd inverseVarianceGenotype = solver.solve(curGeno);
+            double genotypeInverseVarianceGenotype = curGeno.dot(inverseVarianceGenotype);
+            double genotypeInverseVariancePhenotype = curGeno.dot(inverseVariancePhenotype);
+            double chisq_statistic = genotypeInverseVariancePhenotype * genotypeInverseVariancePhenotype / genotypeInverseVarianceGenotype;
 
             v_chisq[index_cur_marker] = chisq_statistic;
 
             if (chisq_statistic < 5) {
-                double gt_g = curGeno.dot(curGeno);
-                double tmp_cinf = gt_Vg / gt_g;
-                v_c_infs[index_cur_marker] = tmp_cinf;
+                double genotypeSquaredNorm = curGeno.dot(curGeno);
+                double grammarGammaSum = genotypeInverseVarianceGenotype / genotypeSquaredNorm;
+                grammarGammaEstimates[index_cur_marker] = grammarGammaSum;
             } else {
                 bValids[index_cur_marker] = false;
             }
@@ -1680,7 +1680,7 @@ void FastFAM::grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& mark
     num_grammar_markers += nMarker;
 }
 
-void FastFAM::grammar(SpMat& fam, double VG, double VR) {
+void FastFAM::grammar(SpMat& fam, double varianceGenetic, double varianceResidual) {
     int num_marker_rand = 2000; // 1000 -> 2000, longda
     int soft_cap = 1000;        // a soft cap to stop the grammar-gamma approx, longda
 
@@ -1689,15 +1689,15 @@ void FastFAM::grammar(SpMat& fam, double VG, double VR) {
     SpMat eye(fam.rows(), fam.cols());
     eye.setIdentity();
 
-    fam *= VG;
-    fam += eye * VR;
+    fam *= varianceGenetic;
+    fam += eye * varianceResidual;
 
     LOGGER.ts("tuning");
     solver.compute(fam);
     if (solver.info() != Eigen::Success) {
         LOGGER.e(0, "the V matrix is not invertible.");
     }
-    Vi_y = solver.solve(phenoVec);
+    inverseVariancePhenotype = solver.solve(phenoVec);
 
     // get 1000 random SNPs
     auto total_markers_index = marker->get_extract_index_autosome();
@@ -1746,7 +1746,7 @@ void FastFAM::grammar(SpMat& fam, double VG, double VR) {
     }
 
     v_chisq.resize(num_marker_rand);
-    v_c_infs.resize(num_marker_rand);
+    grammarGammaEstimates.resize(num_marker_rand);
     bValids.resize(num_marker_rand);
     num_grammar_markers = 0;
 
@@ -1764,7 +1764,7 @@ void FastFAM::grammar(SpMat& fam, double VG, double VR) {
     geno->setFilterInfo(preInfo);
     geno->setFilterMiss(preMiss);
 
-    double tmp_cinf = 0;
+    double grammarGammaSum = 0;
     int n_valid_null = 0;
 
     std::ofstream o_inf;
@@ -1776,10 +1776,10 @@ void FastFAM::grammar(SpMat& fam, double VG, double VR) {
     }
     for (int i = 0; i < num_marker_rand; i++) {
         if (bValids[i]) {
-            tmp_cinf += v_c_infs[i];
+            grammarGammaSum += grammarGammaEstimates[i];
             n_valid_null++;
             if (out_inf) {
-                o_inf << marker->getMarkerStrExtract(marker_index[i]) << "\t" << v_c_infs[i] << "\t" << v_chisq[i] << std::endl;
+                o_inf << marker->getMarkerStrExtract(marker_index[i]) << "\t" << grammarGammaEstimates[i] << "\t" << v_chisq[i] << std::endl;
             }
             // added by longda.
             if (i >= soft_cap && n_valid_null >= nMarker) {
@@ -1796,15 +1796,15 @@ void FastFAM::grammar(SpMat& fam, double VG, double VR) {
         LOGGER.e(0, "not enough valid null SNPs (<100). \nYou may check if too variants are removed by a filter, e.g., MAF.");
     }
 
-    c_inf = tmp_cinf / n_valid_null;
-    LOGGER.i(0, "Mean GRAMMAR-Gamma value = " + std::to_string(c_inf));
+    grammarGamma = grammarGammaSum / n_valid_null;
+    LOGGER.i(0, "Mean GRAMMAR-Gamma value = " + std::to_string(grammarGamma));
     LOGGER << "Tuning of Gamma finished " << LOGGER.tp("tuning") << " seconds." << std::endl;
-    Vi_y_cinf = Vi_y.array() / c_inf;
+    inverseVariancePhenotypeScaled = inverseVariancePhenotype.array() / grammarGamma;
     v_chisq.resize(0);
-    v_c_infs.resize(0);
+    grammarGammaEstimates.resize(0);
     bValids.resize(0);
 
-    if (Vi_y_cinf.size() != num_indi) {
+    if (inverseVariancePhenotypeScaled.size() != num_indi) {
         LOGGER.e(0, "inconsistent sample size - there may be some unknown bugs.");
     }
     if (options.find("save_resi") != options.end()) {
@@ -1813,18 +1813,18 @@ void FastFAM::grammar(SpMat& fam, double VG, double VR) {
         if ((!ogam) || (!oresi)) {
             LOGGER.e(0, "can't write fastGWA-MLM parameters to the file.");
         }
-        ogam << c_inf << std::endl;
+        ogam << grammarGamma << std::endl;
         ogam.close();
 
         for (int i = 0; i < num_indi; i++) {
-            oresi << (pheno->get_id(i, i, "\t")[0]) << "\t" << Vi_y_cinf[i] << "\n";
+            oresi << (pheno->get_id(i, i, "\t")[0]) << "\t" << inverseVariancePhenotypeScaled[i] << "\n";
         }
         oresi.close();
         LOGGER << "Saved GRAMMAR-Gamma residual to [" << options["out"] << ".fastGWA(.residual, .gamma)" << "]." << std::endl;
     }
 }
 
-void FastFAM::inverseFAM(SpMat& fam, double VG, double VR) {
+void FastFAM::inverseFAM(SpMat& fam, double varianceGenetic, double varianceResidual) {
     LOGGER.i(0, "\nInverting the variance-covariance matrix by " + options["inv_method"] + " (This may take a long time)...");
     LOGGER.ts("INVERSE_FAM");
     SpMat eye(fam.rows(), fam.cols());
@@ -1832,8 +1832,8 @@ void FastFAM::inverseFAM(SpMat& fam, double VG, double VR) {
 
     // covariance matrix
 
-    fam *= VG;
-    fam += eye * VR;
+    fam *= varianceGenetic;
+    fam += eye * varianceResidual;
 
     // inverse
     if (options["inv_method"] == "ldlt") {
@@ -1844,7 +1844,7 @@ void FastFAM::inverseFAM(SpMat& fam, double VG, double VR) {
             LOGGER.e(0, "the sparse GRM is not invertible.");
         }
 
-        V_inverse = solver.solve(eye);
+        inverseVariance = solver.solve(eye);
     } else {
         LOGGER.e(0, "unknown matrix inverse method.");
     }
@@ -1878,11 +1878,11 @@ void FastFAM::calculate_gwa_marker(uintptr_t* genobuf, const std::vector<uint32_
         Eigen::Map<Eigen::VectorXd> xMat(item.geno.data(), num_indi);
         conditionCovarReg(xMat);
 
-        double xMat_V_x = 1.0 / xMat.dot(xMat);
-        double xMat_V_p = xMat.dot(phenoVec);
-        double beta_estimate = xMat_V_x * xMat_V_p;
-        double sse = (SSy - beta_estimate * xMat_V_p) * iN;
-        double se_estimate = sqrt(sse * xMat_V_x);
+        double inverseEffectInformation = 1.0 / xMat.dot(xMat);
+        double genotypeInverseVariancePhenotype = xMat.dot(phenoVec);
+        double beta_estimate = inverseEffectInformation * genotypeInverseVariancePhenotype;
+        double sse = (SSy - beta_estimate * genotypeInverseVariancePhenotype) * iN;
+        double se_estimate = sqrt(sse * inverseEffectInformation);
         double z_statistic = beta_estimate / se_estimate;
 
         beta[i] = (float)beta_estimate;
@@ -1945,10 +1945,10 @@ void FastFAM::calculate_gwa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
             if (!isValids[i]) {
                 continue;
             }
-            double xMat_V_x = 1.0 / x2[j];
-            double beta_estimate = xMat_V_x * xp[j];
+            double inverseEffectInformation = 1.0 / x2[j];
+            double beta_estimate = inverseEffectInformation * xp[j];
             double sse = (SSy - beta_estimate * xp[j]) * iN;
-            double se_estimate = sqrt(sse * xMat_V_x);
+            double se_estimate = sqrt(sse * inverseEffectInformation);
             double z_statistic = beta_estimate / se_estimate;
 
             beta[i] = (float)beta_estimate;
@@ -2472,9 +2472,9 @@ void FastFAM::output_res_spa(const std::vector<uint8_t>& isValids, const std::ve
                 numKept++;
                 append_float(row, af[i]);
                 row.push_back('\t');
-                append_float(row, Tscore[i]);
+                append_float(row, testStatistic[i]);
                 row.push_back('\t');
-                append_float(row, Tse[i]);
+                append_float(row, testStandardError[i]);
                 row.push_back('\t');
                 append_float(row, pval[i]);
                 row.push_back('\t');
@@ -2700,12 +2700,12 @@ void FastFAM::calculate_fam(uintptr_t* genobuf, const std::vector<uint32_t>& mar
 
         conditionCovarReg(xMat);
 
-        Eigen::VectorXd xMat_V = V_inverse * xMat;
-        double xMat_V_x = 1.0 / xMat_V.dot(xMat);
-        double xMat_V_p = xMat_V.dot(phenoVec);
+        Eigen::VectorXd inverseVarianceGenotype = inverseVariance * xMat;
+        double inverseEffectInformation = 1.0 / inverseVarianceGenotype.dot(xMat);
+        double genotypeInverseVariancePhenotype = inverseVarianceGenotype.dot(phenoVec);
 
-        double beta_estimate = xMat_V_x * xMat_V_p;
-        double se_estimate = sqrt(xMat_V_x);
+        double beta_estimate = inverseEffectInformation * genotypeInverseVariancePhenotype;
+        double se_estimate = sqrt(inverseEffectInformation);
         double z_statistic = beta_estimate / se_estimate;
 
         beta[i] = (float)beta_estimate; //* geno->RDev[cur_raw_marker];
@@ -2739,10 +2739,10 @@ void FastFAM::calculate_grammar(uintptr_t* genobuf, const std::vector<uint32_t>&
         conditionCovarReg(xvec);
 
         double gtg = xvec.dot(xvec);
-        double gt_Vi_y = xvec.dot(Vi_y_cinf);
+        double gt_Vi_y = xvec.dot(inverseVariancePhenotypeScaled);
 
         double beta_estimate = gt_Vi_y / gtg;
-        double chisq_statistic = beta_estimate * gt_Vi_y * c_inf;
+        double chisq_statistic = beta_estimate * gt_Vi_y * grammarGamma;
         double se_estimate = sqrt(beta_estimate * beta_estimate / chisq_statistic);
 
         beta[i] = (float)beta_estimate; //* geno->RDev[cur_raw_marker];
@@ -2755,7 +2755,7 @@ void FastFAM::calculate_grammar(uintptr_t* genobuf, const std::vector<uint32_t>&
 
 void FastFAM::calculate_mixed_2df(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex) {
     // calculate residualized phenotype
-    phenoVec = VR_copy * Vi_y;
+    phenoVec = varianceResidualSaved * inverseVariancePhenotype;
     // center residualized phenotype
     phenoVec -= Eigen::VectorXd::Ones(phenoVec.size()) * (phenoVec.mean());
 
@@ -2764,7 +2764,7 @@ void FastFAM::calculate_mixed_2df(uintptr_t* genobuf, const std::vector<uint32_t
 
 void FastFAM::calculate_mixed_2df_sandwich(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex) {
     // calculate residualized phenotype
-    phenoVec = VR_copy * Vi_y;
+    phenoVec = varianceResidualSaved * inverseVariancePhenotype;
     // center residualized phenotype
     phenoVec -= Eigen::VectorXd::Ones(phenoVec.size()) * (phenoVec.mean());
 
@@ -2843,8 +2843,8 @@ void FastFAM::processFAM(std::vector<std::function<void(uintptr_t*, const std::v
 
     bool bCenter = true;
     if (bBinary) {
-        Tscore = new float[nMarker];
-        Tse = new float[nMarker];
+        testStatistic = new float[nMarker];
+        testStandardError = new float[nMarker];
         padj = new double[nMarker];
         rConverge = new uint8_t[nMarker];
     }
@@ -2879,8 +2879,8 @@ void FastFAM::processFAM(std::vector<std::function<void(uintptr_t*, const std::v
     if (bBinary) {
         delete[] padj;
         delete[] rConverge;
-        delete[] Tscore;
-        delete[] Tse;
+        delete[] testStatistic;
+        delete[] testStandardError;
     }
     if (has_envir) {
         delete[] beta_geno;
@@ -3419,7 +3419,7 @@ void FastFAM::processFAMreg() {
         } else {
             GW1 = GW1.array() - GW1.mean();
         }
-        double varSNP = std::sqrt(GW1.dot(dWp.cwiseProduct(GW1)) * c_inf);
+        double varSNP = std::sqrt(GW1.dot(dWp.cwiseProduct(GW1)) * grammarGamma);
         SPARes res;
         res.score = GW1.dot(phenoVecMu);
         double chisq = std::abs(res.score) / varSNP;
@@ -3427,7 +3427,7 @@ void FastFAM::processFAMreg() {
 
         res.bConverge = true;
         if (chisq < spaCutOff) {
-            res.p_adj = res.pval;
+            res.adjustedPvalue = res.pval;
         } else {
             std::vector<uint32_t> index0;
             index0.reserve(num_indi);
@@ -3447,11 +3447,11 @@ void FastFAM::processFAMreg() {
 
         int rConverge = (int)res.bConverge;
         double beta_estimate = res.score / (varSNP * varSNP);
-        double se = std::abs(beta_estimate) / sqrt(StatLib::qchisqd1(res.p_adj));
+        double se = std::abs(beta_estimate) / sqrt(StatLib::qchisqd1(res.adjustedPvalue));
 
         osOut << genename << "\t" << gAF.size() << "\t" << gAF.mean() << "\t"
               << res.score << "\t" << varSNP << "\t" << res.pval << "\t"
-              << beta_estimate << "\t" << se << "\t" << res.p_adj << "\t" << rConverge << std::endl;
+              << beta_estimate << "\t" << se << "\t" << res.adjustedPvalue << "\t" << rConverge << std::endl;
 
         int curNGene = i + 1;
         if (curNGene % 2000 == 0) {
@@ -3494,12 +3494,12 @@ void FastFAM::getX(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex)
     num_gene_index += num_marker;
 }
 
-bool FastFAM::covarGLM(const Eigen::VectorXd& phenoVec, const Eigen::MatrixXd& covar, Eigen::Ref<Eigen::VectorXd> est_beta, int maxIter, double thresh) {
+bool FastFAM::covarGLM(const Eigen::VectorXd& phenoVec, const Eigen::MatrixXd& covar, Eigen::Ref<Eigen::VectorXd> fixedEffects, int maxIter, double thresh) {
     bool bConverge = false;
     int curIter = 0;
 
     while (curIter < maxIter) {
-        Eigen::VectorXd theta = covar * est_beta;
+        Eigen::VectorXd theta = covar * fixedEffects;
         Eigen::VectorXd theta_exp = theta.array().exp();
 
         Eigen::VectorXd mu = theta_exp.array() / (theta_exp.array() + 1);
@@ -3514,10 +3514,10 @@ bool FastFAM::covarGLM(const Eigen::VectorXd& phenoVec, const Eigen::MatrixXd& c
         }
         Eigen::VectorXd comp1_2 = XtWX_solver.solve(comp2);
 
-        Eigen::VectorXd new_beta = est_beta + comp1_2;
-        Eigen::VectorXd mChange = (est_beta - new_beta).array().abs() / (est_beta + new_beta).array().abs();
+        Eigen::VectorXd new_beta = fixedEffects + comp1_2;
+        Eigen::VectorXd mChange = (fixedEffects - new_beta).array().abs() / (fixedEffects + new_beta).array().abs();
         double cur_thresh = mChange.maxCoeff();
-        est_beta = new_beta;
+        fixedEffects = new_beta;
         if (cur_thresh < thresh) {
             bConverge = true;
             break;
@@ -3539,7 +3539,7 @@ double FastFAM::binLogL(double cur_tao, const SpMat& fam, const SpMat& weight_ma
         LOGGER.e(0, "the V matrix is not invertible.");
     }
 
-    Eigen::MatrixXd ViX = solverV.solve(design_matrix); // n*c
+    Eigen::MatrixXd solvedCovariates = solverV.solve(design_matrix); // n*c
     if (solverV.info() != Eigen::Success) {
         LOGGER.e(0, "the ViX matrix is not invertible.");
     }
@@ -3547,35 +3547,35 @@ double FastFAM::binLogL(double cur_tao, const SpMat& fam, const SpMat& weight_ma
     Eigen::VectorXd diagonal = solverV.vectorD();
     double logdet_V = diagonal.array().log().sum();
 
-    auto XtVX_solver = (design_matrix.transpose() * ViX).colPivHouseholderQr();
+    auto XtVX_solver = (design_matrix.transpose() * solvedCovariates).colPivHouseholderQr();
     if (!XtVX_solver.isInvertible()) {
         LOGGER.e(0, "the XtViX matrix is not invertible.");
     }
     double logdet_XtVX = XtVX_solver.logAbsDeterminant();
 
-    Eigen::MatrixXd inv_XtVX_ViX = XtVX_solver.solve(ViX.transpose()); // c*n
-    Eigen::VectorXd PY = solverV.solve(response) - ViX * (inv_XtVX_ViX * response);
+    Eigen::MatrixXd coefficientEstimator = XtVX_solver.solve(solvedCovariates.transpose()); // c*n
+    Eigen::VectorXd PY = solverV.solve(response) - solvedCovariates * (coefficientEstimator * response);
 
     return (-0.5 * (logdet_V + logdet_XtVX + response.dot(PY)));
 }
 
-bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, int maxIter, double threshold) {
+bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixedEffects, int maxIter, double threshold) {
     LOGGER << "Performing GLM to get the starting values of beta for the covariates..." << std::endl;
-    if (!covarGLM(phenoVec, covar, est_a, maxIter, threshold)) {
+    if (!covarGLM(phenoVec, covar, fixedEffects, maxIter, threshold)) {
         LOGGER.w(0, "GLM didn't converge.");
     }
-    LOGGER << "GLM finished, fixed effects: " << est_a.transpose() << std::endl;
+    LOGGER << "GLM finished, fixed effects: " << fixedEffects.transpose() << std::endl;
 
     SpMat weight_matrix(num_indi, num_indi);
     weight_matrix.setIdentity();
 
     // init first run
-    Eigen::VectorXd Xa_b = covar * est_a;
+    Eigen::VectorXd Xa_b = covar * fixedEffects;
     Eigen::VectorXd Xa_b_exp = Xa_b.array().exp();
     mu = Xa_b_exp.array() / (Xa_b_exp.array() + 1);
-    Eigen::VectorXd var_mu_i = 1.0 / (mu.array() * (-mu.array() + 1));
+    Eigen::VectorXd inverseBinomialVariance = 1.0 / (mu.array() * (-mu.array() + 1));
     // working vector
-    Eigen::VectorXd working_response = Xa_b.array() + var_mu_i.array() * (phenoVec - mu).array();
+    Eigen::VectorXd working_response = Xa_b.array() + inverseBinomialVariance.array() * (phenoVec - mu).array();
     LOGGER << "Initial Var(Y): " << varVector(working_response) << std::endl;
 
     double cur_tao = options_d["tao_start"] * varVector(working_response);
@@ -3583,7 +3583,7 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, i
     {
         // test the tao val
 
-        weight_matrix.diagonal() = var_mu_i;
+        weight_matrix.diagonal() = inverseBinomialVariance;
         SpMat covariance_matrix = weight_matrix + cur_tao * fam;
         solverV.compute(covariance_matrix);
 
@@ -3591,24 +3591,24 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, i
             LOGGER.e(0, "can't invert the V matrix!");
         }
 
-        ViX = solverV.solve(covar); // n*c
+        inverseVarianceCovariates = solverV.solve(covar); // n*c
 
-        auto XtVX_solver = (covar.transpose() * ViX).colPivHouseholderQr();
+        auto XtVX_solver = (covar.transpose() * inverseVarianceCovariates).colPivHouseholderQr();
         if (!XtVX_solver.isInvertible()) {
             LOGGER.e(0, "the XtViX matrix is not invertible.");
         }
 
-        inv_XtVX_ViX = XtVX_solver.solve(ViX.transpose()); // c*n
-        Eigen::VectorXd ViY = solverV.solve(working_response);
+        fixedEffectEstimator = XtVX_solver.solve(inverseVarianceCovariates.transpose()); // c*n
+        Eigen::VectorXd inverseVarianceWorkingResponse = solverV.solve(working_response);
 
-        est_a = inv_XtVX_ViX * working_response;
-        Xa_b = working_response.array() - var_mu_i.array() * (ViY - ViX * est_a).array();
+        fixedEffects = fixedEffectEstimator * working_response;
+        Xa_b = working_response.array() - inverseBinomialVariance.array() * (inverseVarianceWorkingResponse - inverseVarianceCovariates * fixedEffects).array();
         Xa_b_exp = Xa_b.array().exp();
         mu = Xa_b_exp.array() / (Xa_b_exp.array() + 1);
-        var_mu_i = 1.0 / (mu.array() * (-mu.array() + 1));
-        working_response = Xa_b.array() + var_mu_i.array() * (phenoVec - mu).array();
+        inverseBinomialVariance = 1.0 / (mu.array() * (-mu.array() + 1));
+        working_response = Xa_b.array() + inverseBinomialVariance.array() * (phenoVec - mu).array();
 
-        LOGGER << "Initializing with tao: " << cur_tao << ", Var(Y): " << varVector(working_response) << cur_tao << ", fixed effects: " << est_a.transpose() << "." << std::endl;
+        LOGGER << "Initializing with tao: " << cur_tao << ", Var(Y): " << varVector(working_response) << cur_tao << ", fixed effects: " << fixedEffects.transpose() << "." << std::endl;
     }
 
     bool b_reml = false;
@@ -3640,8 +3640,8 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, i
     while (curIter < maxIter && (!bConverge) && numAbTol < 5) {
         LOGGER << "------------------------------------" << std::endl;
         double pre_tao = cur_tao;
-        Eigen::VectorXd pre_est_a = est_a;
-        weight_matrix.diagonal() = var_mu_i;
+        Eigen::VectorXd previousFixedEffects = fixedEffects;
+        weight_matrix.diagonal() = inverseBinomialVariance;
 
         double varY = varVector(working_response);
         if (curIter == 0) {
@@ -3793,26 +3793,26 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, i
             LOGGER.e(0, "can't invert the V matrix.");
         }
 
-        ViX = solverV.solve(covar); // n*c
+        inverseVarianceCovariates = solverV.solve(covar); // n*c
 
-        auto XtVX_solver = (covar.transpose() * ViX).colPivHouseholderQr();
+        auto XtVX_solver = (covar.transpose() * inverseVarianceCovariates).colPivHouseholderQr();
         if (!XtVX_solver.isInvertible()) {
             LOGGER.e(0, "XtViX is not invertible.");
         }
 
-        inv_XtVX_ViX = XtVX_solver.solve(ViX.transpose()); // c*n
-        Eigen::VectorXd ViY = solverV.solve(working_response);
+        fixedEffectEstimator = XtVX_solver.solve(inverseVarianceCovariates.transpose()); // c*n
+        Eigen::VectorXd inverseVarianceWorkingResponse = solverV.solve(working_response);
 
-        est_a = inv_XtVX_ViX * working_response;
-        Xa_b = working_response.array() - var_mu_i.array() * (ViY - ViX * est_a).array();
+        fixedEffects = fixedEffectEstimator * working_response;
+        Xa_b = working_response.array() - inverseBinomialVariance.array() * (inverseVarianceWorkingResponse - inverseVarianceCovariates * fixedEffects).array();
         Xa_b_exp = Xa_b.array().exp();
         mu = Xa_b_exp.array() / (Xa_b_exp.array() + 1);
-        var_mu_i = 1.0 / (mu.array() * (-mu.array() + 1));
-        working_response = Xa_b.array() + var_mu_i.array() * (phenoVec - mu).array();
+        inverseBinomialVariance = 1.0 / (mu.array() * (-mu.array() + 1));
+        working_response = Xa_b.array() + inverseBinomialVariance.array() * (phenoVec - mu).array();
 
-        LOGGER << "Iter " << curIter << ", tao: " << cur_tao << ", Var(Y): " << varVector(working_response) << ", fixed effects: " << est_a.transpose() << "." << std::endl;
+        LOGGER << "Iter " << curIter << ", tao: " << cur_tao << ", Var(Y): " << varVector(working_response) << ", fixed effects: " << fixedEffects.transpose() << "." << std::endl;
 
-        double thresh = ((est_a - pre_est_a).array().abs() / (est_a.array().abs() + pre_est_a.array().abs() + tol)).maxCoeff();
+        double thresh = ((fixedEffects - previousFixedEffects).array().abs() / (fixedEffects.array().abs() + previousFixedEffects.array().abs() + tol)).maxCoeff();
         thresh = std::max(thresh, std::abs((cur_tao - pre_tao) / (cur_tao + pre_tao + tol)));
         if (thresh < tol) {
             bConverge = true;
@@ -3836,7 +3836,7 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, i
         LOGGER << "fastGWA-BB-REML converged." << std::endl;
     }
     // for analysis
-    weight_matrix.diagonal() = 1.0 / var_mu_i.array();
+    weight_matrix.diagonal() = 1.0 / inverseBinomialVariance.array();
     Eigen::MatrixXd XtW = covar.transpose() * weight_matrix;
     Eigen::MatrixXd XtWX = XtW * covar;
     auto t_solver = XtWX.colPivHouseholderQr();
@@ -3846,7 +3846,7 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, i
     covariatePseudoInverse = t_solver.solve(XtW);
 
     // for
-    weight_matrix.diagonal() = var_mu_i;
+    weight_matrix.diagonal() = inverseBinomialVariance;
     SpMat covariance_matrix = weight_matrix + cur_tao * fam;
     solverV.compute(covariance_matrix);
 
@@ -3856,14 +3856,14 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> est_a, i
         LOGGER.e(0, "can't invert the V matrix.");
     }
 
-    ViX = solverV.solve(covar); // n*c
+    inverseVarianceCovariates = solverV.solve(covar); // n*c
 
-    auto XtVX_solver = (covar.transpose() * ViX).colPivHouseholderQr();
+    auto XtVX_solver = (covar.transpose() * inverseVarianceCovariates).colPivHouseholderQr();
     if (!XtVX_solver.isInvertible()) {
         LOGGER.e(0, "XtViX is not invertible.");
     }
 
-    inv_XtVX_ViX = XtVX_solver.solve(ViX.transpose()); // c*n
+    fixedEffectEstimator = XtVX_solver.solve(inverseVarianceCovariates.transpose()); // c*n
 
     return bConverge;
 }
@@ -3883,12 +3883,12 @@ void FastFAM::initBinary(const SpMat& fam) {
 
     num_covar = covar.cols();
 
-    Eigen::VectorXd est_beta = Eigen::VectorXd::Zero(covar.cols());
+    Eigen::VectorXd fixedEffects = Eigen::VectorXd::Zero(covar.cols());
     double thresh = 1e-6;
     int maxIter = 200;
 
     LOGGER.ts("binREML");
-    binGridREML(fam, est_beta, maxIter, thresh);
+    binGridREML(fam, fixedEffects, maxIter, thresh);
     LOGGER << "fastGWA-BB-REML finished in " << LOGGER.tp("binREML") << " seconds." << std::endl;
 
     initVar();
@@ -3926,7 +3926,7 @@ void FastFAM::initBinary(const SpMat& fam) {
         fwrite(&bPreciseCovar, 1, sizeof(bool), pFile);
 
         fwrite(&taoVal, 1, sizeof(double), pFile);
-        fwrite(&c_inf, 1, sizeof(double), pFile);
+        fwrite(&grammarGamma, 1, sizeof(double), pFile);
         fwrite(mu.data(), mu.size(), sizeof(double), pFile);
         fwrite(phenoVec.data(), phenoVec.size(), sizeof(double), pFile);
         fwrite(covar.data(), covar.rows() * covar.cols(), sizeof(double), pFile);
@@ -3934,8 +3934,8 @@ void FastFAM::initBinary(const SpMat& fam) {
         fclose(pFile);
         LOGGER << "Data for model have been saved to [" << bin_file << "]." << std::endl;
     }
-    ViX.resize(0, 0);
-    inv_XtVX_ViX.resize(0, 0);
+    inverseVarianceCovariates.resize(0, 0);
+    fixedEffectEstimator.resize(0, 0);
 }
 
 void FastFAM::binGrammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex) {
@@ -3953,10 +3953,10 @@ void FastFAM::binGrammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& m
             if (item.valid) {
                 Eigen::Map<Eigen::VectorXd> curGeno(item.geno.data(), num_indi);
                 if (bPreciseCovar) conditionCovarBinReg(curGeno);
-                Eigen::VectorXd PG = solverV.solve(curGeno) - ViX * (inv_XtVX_ViX * curGeno);
+                Eigen::VectorXd PG = solverV.solve(curGeno) - inverseVarianceCovariates * (fixedEffectEstimator * curGeno);
                 Eigen::VectorXd WG = dWp.cwiseProduct(curGeno);
                 double gamma_value = curGeno.dot(PG) / curGeno.dot(WG);
-                v_c_infs[index_cur_marker] = gamma_value;
+                grammarGammaEstimates[index_cur_marker] = gamma_value;
             }
         }
         num_grammar_markers += nMarker;
@@ -3990,7 +3990,7 @@ void FastFAM::binGrammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& m
             Xcur -= projected;
         }
 
-        Eigen::MatrixXd correction = ViX * (inv_XtVX_ViX * Xcur);
+        Eigen::MatrixXd correction = inverseVarianceCovariates * (fixedEffectEstimator * Xcur);
 
         for (int j = 0; j < cur_size; j++) {
             int i = start + j;
@@ -4007,7 +4007,7 @@ void FastFAM::binGrammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& m
                 numerator += x_value * PG[row];
                 denominator += x_value * x_value * dWp[row];
             }
-            v_c_infs[index_cur_marker] = numerator / denominator;
+            grammarGammaEstimates[index_cur_marker] = numerator / denominator;
         }
     }
     num_grammar_markers += nMarker;
@@ -4060,7 +4060,7 @@ void FastFAM::estBinGamma() {
         }
 
         LOGGER << "  reading " << nModelSNP << " SNP..." << std::endl;
-        v_c_infs.resize(curNumModel);
+        grammarGammaEstimates.resize(curNumModel);
         bValids.resize(curNumModel);
 
         std::vector<uint32_t> marker_index(total_markers_index.begin() + curNumModel - nModelSNP, total_markers_index.begin() + curNumModel);
@@ -4071,15 +4071,15 @@ void FastFAM::estBinGamma() {
             LOGGER.e(0, "some SNPs were not read successfully!");
         }
 
-        double tmp_cinf = 0;
-        double cinf_squared_sum = 0;
+        double grammarGammaSum = 0;
+        double grammarGammaSquaredSum = 0;
         int n_valid_null = 0;
 
         for (int i = 0; i < curNumModel; i++) {
             if (bValids[i]) {
-                double curInf = v_c_infs[i];
-                tmp_cinf += curInf;
-                cinf_squared_sum += curInf * curInf;
+                double curInf = grammarGammaEstimates[i];
+                grammarGammaSum += curInf;
+                grammarGammaSquaredSum += curInf * curInf;
                 n_valid_null++;
             }
         }
@@ -4088,19 +4088,19 @@ void FastFAM::estBinGamma() {
             continue;
         }
 
-        c_inf = tmp_cinf / n_valid_null;
+        grammarGamma = grammarGammaSum / n_valid_null;
 
-        double sumsq = cinf_squared_sum - c_inf * c_inf * n_valid_null;
+        double sumsq = grammarGammaSquaredSum - grammarGamma * grammarGamma * n_valid_null;
         if (sumsq < 0 && sumsq > -1e-8) {
             sumsq = 0;
         }
 
-        double sd_c_inf = std::sqrt(sumsq / (n_valid_null - 1));
-        double cv = sd_c_inf / c_inf;
-        if (cv < cvThreshold) {
+        double grammarGammaStandardDeviation = std::sqrt(sumsq / (n_valid_null - 1));
+        double coefficientOfVariation = grammarGammaStandardDeviation / grammarGamma;
+        if (coefficientOfVariation < cvThreshold) {
             break;
         } else {
-            LOGGER << "  GRAMMAR-Gamma value = " << c_inf << ", CV = " << cv << ", rerun " << std::endl;
+            LOGGER << "  GRAMMAR-Gamma value = " << grammarGamma << ", CV = " << coefficientOfVariation << ", rerun " << std::endl;
         }
     }
 
@@ -4109,7 +4109,7 @@ void FastFAM::estBinGamma() {
     geno->setFilterInfo(preInfo);
     geno->setFilterMiss(preMiss);
 
-    LOGGER.i(0, "Mean GRAMMAR-Gamma value = " + std::to_string(c_inf));
+    LOGGER.i(0, "Mean GRAMMAR-Gamma value = " + std::to_string(grammarGamma));
     LOGGER << "Tuning time: " << LOGGER.tp("tuning") << " seconds." << std::endl;
     std::ofstream o_inf;
     bool out_inf = false;
@@ -4121,7 +4121,7 @@ void FastFAM::estBinGamma() {
     if (out_inf) {
         o_inf.close();
     }
-    v_c_infs.resize(0);
+    grammarGammaEstimates.resize(0);
     bValids.resize(0);
 }
 
@@ -4191,12 +4191,12 @@ void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
                 score += x_value * phenoVecMu[row];
                 weighted += x_value * x_value * dWp[row];
             }
-            double varSNP = sqrt(weighted * c_inf);
+            double varSNP = sqrt(weighted * grammarGamma);
             double chisq = std::abs(score) / varSNP;
             if (chisq < spaCutOff) {
                 double p_value = StatLib::pchisqd1(chisq * chisq);
-                Tscore[i] = (float)score;
-                Tse[i] = (float)varSNP;
+                testStatistic[i] = (float)score;
+                testStandardError[i] = (float)varSNP;
                 pval[i] = p_value;
                 padj[i] = p_value;
                 rConverge[i] = 1;
@@ -4227,7 +4227,7 @@ void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
             }
             Eigen::Map<const Eigen::VectorXd> xvec(x_col, num_indi);
 
-            varSNP = std::sqrt(xscore.dot(dWp.cwiseProduct(xscore)) * c_inf);
+            varSNP = std::sqrt(xscore.dot(dWp.cwiseProduct(xscore)) * grammarGamma);
             SPARes res;
             res.score = xscore.dot(phenoVecMu);
             chisq = std::abs(res.score) / varSNP;
@@ -4247,14 +4247,14 @@ void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
             SPA spa(mu, dot_product, qinv, xvec, index0);
             spa.saddleProb(&res);
 
-            Tscore[i] = (float)res.score;
-            Tse[i] = (float)varSNP;
+            testStatistic[i] = (float)res.score;
+            testStandardError[i] = (float)varSNP;
             pval[i] = res.pval;
-            padj[i] = res.p_adj;
+            padj[i] = res.adjustedPvalue;
             rConverge[i] = res.bConverge;
             double beta_estimate = res.score / (varSNP * varSNP);
             beta[i] = (float)beta_estimate;
-            se[i] = std::abs(beta_estimate) / sqrt(StatLib::qchisqd1(res.p_adj));
+            se[i] = std::abs(beta_estimate) / sqrt(StatLib::qchisqd1(res.adjustedPvalue));
         }
     }
 
@@ -4285,7 +4285,7 @@ void FastFAM::calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_
 
         if (bPreciseCovar) conditionCovarBinReg(xvec);
 
-        double varSNP = std::sqrt(xvec.dot(dWp.cwiseProduct(xvec)) * c_inf);
+        double varSNP = std::sqrt(xvec.dot(dWp.cwiseProduct(xvec)) * grammarGamma);
 
         SPARes res;
         res.score = xvec.dot(phenoVecMu);
@@ -4295,7 +4295,7 @@ void FastFAM::calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_
 
         res.bConverge = true;
         if (chisq < spaCutOff) {
-            res.p_adj = res.pval;
+            res.adjustedPvalue = res.pval;
         } else {
             std::vector<uint32_t> index0;
             index0.reserve(num_indi);
@@ -4314,14 +4314,14 @@ void FastFAM::calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_
             spa.saddleProb(&res);
         }
 
-        Tscore[i] = (float)res.score; //* geno->RDev[cur_raw_marker];
-        Tse[i] = (float)varSNP;
+        testStatistic[i] = (float)res.score; //* geno->RDev[cur_raw_marker];
+        testStandardError[i] = (float)varSNP;
         pval[i] = res.pval;
-        padj[i] = res.p_adj;
+        padj[i] = res.adjustedPvalue;
         rConverge[i] = res.bConverge;
         double beta_estimate = res.score / (varSNP * varSNP);
         beta[i] = (float)beta_estimate;
-        se[i] = std::abs(beta_estimate) / sqrt(StatLib::qchisqd1(res.p_adj));
+        se[i] = std::abs(beta_estimate) / sqrt(StatLib::qchisqd1(res.adjustedPvalue));
     }
 
     output_res_spa(isValids, markerIndex);

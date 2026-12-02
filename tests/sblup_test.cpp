@@ -21,11 +21,11 @@ bool close(double actual, double expected) {
 
 template <typename Scalar>
 bool testPrecision() {
-    SBLUP::Vector<Scalar> MSX(2), Nd(2), MSX_B(2), N_o(2), beta(2);
-    MSX << 1.0, 4.0;
+    SBLUP::Vector<Scalar> genotypeVariance(2), Nd(2), referenceGenotypeVariance(2), reportedSampleSize(2), beta(2);
+    genotypeVariance << 1.0, 4.0;
     Nd << 10.0, 20.0;
-    MSX_B << 1.0, 1.0;
-    N_o << 10.0, 10.0;
+    referenceGenotypeVariance << 1.0, 1.0;
+    reportedSampleSize << 10.0, 10.0;
     beta << 1.0, 2.0;
     const std::vector<int> include{0, 1};
     const std::vector<int> chromosomes{1, 1};
@@ -38,10 +38,10 @@ bool testPrecision() {
     };
     const std::vector<int> nearPositions{1000, 1001};
     const SBLUP::Input<Scalar> input{
-        MSX,
+        genotypeVariance,
         Nd,
-        MSX_B,
-        N_o,
+        referenceGenotypeVariance,
+        reportedSampleSize,
         beta,
         include,
         chromosomes,
@@ -60,10 +60,10 @@ bool testPrecision() {
     readCount = 0;
     const std::vector<int> farPositions{1000, 10000};
     const SBLUP::Input<Scalar> separated{
-        MSX,
+        genotypeVariance,
         Nd,
-        MSX_B,
-        N_o,
+        referenceGenotypeVariance,
+        reportedSampleSize,
         beta,
         include,
         chromosomes,

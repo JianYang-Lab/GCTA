@@ -27,12 +27,12 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
     std::vector<AssociationSummary::AlleleMismatch> allele_mismatches;
     std::getline(Meta, str_buf); // the header line
     if (split_legacy_string(str_buf, vs_buf) < 7) LOGGER.e(0, "format error in the input file [" + metafile + "].");
-    statistics.Vp = 0.0;
+    statistics.phenotypicVariance = 0.0;
     statistics.GC = -1;
     const AssociationSummary::ParseResult parsed = AssociationSummary::parse(Meta, snp_name_map_, GC);
     Meta.close();
     const int count = parsed.count;
-    const std::vector<double>& Vp_v_buf = parsed.Vp;
+    const std::vector<double>& phenotypicVarianceBuffer = parsed.phenotypicVariance;
     const std::vector<double>& GC_v_buf = parsed.GC;
     AssociationSummary::AlleleFilterResult allele_filter =
         AssociationSummary::filterAlleles(parsed.rows, snp_name_map_, snp_name_, allele1_, allele2_);
@@ -40,8 +40,8 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
     snplist = std::move(allele_filter.acceptedNames);
     allele_mismatches = std::move(allele_filter.mismatches);
     LOGGER << "GWAS summary statistics of " << count << " SNPs read from [" + metafile + "]." << std::endl;
-    statistics.Vp = CommFunc::median(Vp_v_buf);
-    LOGGER << "Phenotypic variance estimated from summary statistics of all " << count << " SNPs: " << statistics.Vp << " (variance of logit for case-control studies)." << std::endl;
+    statistics.phenotypicVariance = CommFunc::median(phenotypicVarianceBuffer);
+    LOGGER << "Phenotypic variance estimated from summary statistics of all " << count << " SNPs: " << statistics.phenotypicVariance << " (variance of logit for case-control studies)." << std::endl;
     if (GC) {
         if (GC_val > 0) {
             statistics.GC = GC_val;
@@ -94,7 +94,7 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
     statistics.pvalue = std::move(summary_statistics.pval);
     statistics.chisq = std::move(summary_statistics.chisq);
     statistics.originalN = std::move(summary_statistics.sampleSize);
-    statistics.Ve = statistics.Vp;
+    statistics.residualVariance = statistics.phenotypicVariance;
 }
 
 void GenotypeData::init_summary_statistics(std::string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics) {
@@ -102,7 +102,7 @@ void GenotypeData::init_summary_statistics(std::string metafile, bool GC, double
 
     int i = 0, j = 0, num_indi = keep_.size(), num_snp = include_.size();
     LOGGER << "Calculating the variance of SNP genotypes ..." << std::endl;
-    statistics.MSXB.resize(num_snp);
+    statistics.referenceGenotypeVariance.resize(num_snp);
     statistics.Nd.resize(num_snp);
 
     if (mu_.empty()) calcu_mu();
@@ -110,7 +110,7 @@ void GenotypeData::init_summary_statistics(std::string metafile, bool GC, double
     for (i = 0; i < num_snp; i++) {
         eigenVector snp_genotypes;
         makex_eigenVector(i, snp_genotypes, true, true);
-        statistics.MSXB[i] = snp_genotypes.squaredNorm() / (double)num_indi;
+        statistics.referenceGenotypeVariance[i] = snp_genotypes.squaredNorm() / (double)num_indi;
     }
-    COJO::summaryMoments(statistics.frequency, statistics.beta, statistics.betaSe, statistics.originalN, statistics.MSXB, statistics.Vp, actual_genotypes, statistics.MSX, statistics.Nd);
+    COJO::summaryMoments(statistics.frequency, statistics.beta, statistics.betaSe, statistics.originalN, statistics.referenceGenotypeVariance, statistics.phenotypicVariance, actual_genotypes, statistics.genotypeVariance, statistics.Nd);
 }

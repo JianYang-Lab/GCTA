@@ -159,7 +159,7 @@ struct FixtureData {
     Vector<Scalar> fixedEffects;
     Matrix<Scalar> fixedEffectCovariance;
     REMLSummary::VarianceLayout varianceLayout;
-    REMLSummary::VpEstimates vp;
+    REMLSummary::VpEstimates phenotypicVariance;
     std::vector<REMLSummary::Estimate> heritability;
     std::optional<BivariateREML::CorrelationLayout> bivariate;
     std::vector<std::string> variableNames;
@@ -181,7 +181,7 @@ REMLReport::Input<Scalar> inputOf(const FixtureData<Scalar>& data,
                                   const std::string& prefix) {
     return REMLReport::Input<Scalar>{
         data.varianceComponents, data.information, data.fixedEffects,
-        data.fixedEffectCovariance, data.varianceLayout, data.vp,
+        data.fixedEffectCovariance, data.varianceLayout, data.phenotypicVariance,
         data.heritability, data.bivariate, data.variableNames,
         data.heritabilityNames, data.trait1, data.trait2,
         data.printInformation, data.logLikelihood, data.likelihoodRatio,
@@ -208,7 +208,7 @@ FixtureData<Scalar> fixtureOrdinary(double logLikelihood, double reducedLogL,
     data.varianceComponents = makeVector<Scalar>({0.25, 0.75});
     data.information = makeMatrix<Scalar>({{0.04, 0.01}, {0.01, 0.09}});
     data.varianceLayout.trait1 = {0, 1};
-    data.vp.trait1 = REMLSummary::Estimate{1.0, 0.13};
+    data.phenotypicVariance.trait1 = REMLSummary::Estimate{1.0, 0.13};
     data.heritability = {REMLSummary::Estimate{0.25, 0.028125}};
     data.variableNames = {"V(G)", "V(e)"};
     data.heritabilityNames = {"V(G)/Vp"};
@@ -236,7 +236,7 @@ FixtureData<Scalar> fixtureMultiComponent() {
     data.information = makeMatrix<Scalar>(
         {{0.014, 0.002, 0.0}, {0.002, 0.00375, 0.0}, {0.0, 0.0, 0.01625}});
     data.varianceLayout.trait1 = {0, 1, 2};
-    data.vp.trait1 = REMLSummary::Estimate{1.0, 0.038};
+    data.phenotypicVariance.trait1 = REMLSummary::Estimate{1.0, 0.038};
     data.heritability = {REMLSummary::Estimate{0.4, 0.00728},
                          REMLSummary::Estimate{0.1, 0.00298}};
     data.variableNames = {"V(G1)", "V(G2)", "V(e)"};
@@ -262,8 +262,8 @@ FixtureData<Scalar> fixtureBivariate() {
                                            {0.0, 0.0, 0.0, 0.0, 0.25}});
     data.varianceLayout.trait1 = {0, 3};
     data.varianceLayout.trait2 = {1, 4};
-    data.vp.trait1 = REMLSummary::Estimate{1.0, 0.20};
-    data.vp.trait2 = REMLSummary::Estimate{1.0, 0.34};
+    data.phenotypicVariance.trait1 = REMLSummary::Estimate{1.0, 0.20};
+    data.phenotypicVariance.trait2 = REMLSummary::Estimate{1.0, 0.34};
     data.heritability = {REMLSummary::Estimate{0.3, 0.034},
                          REMLSummary::Estimate{0.2, 0.0676},
                          REMLSummary::Estimate{-2.0, -2.0},

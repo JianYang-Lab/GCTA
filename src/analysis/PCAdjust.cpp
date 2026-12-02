@@ -20,7 +20,7 @@ void PCAdjust::writeAdjusted(std::ostream& out, const std::vector<AdjustedRecord
     for (const AdjustedRecord& record : records) {
         out << record.SNP << "\t" << record.A1 << "\t" << record.A2 << "\t" << record.freq
             << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << "\t" << record.sampleSize
-            << "\t" << record.bC << "\t" << record.bzx << std::endl;
+            << "\t" << record.adjustedBeta << "\t" << record.bzx << std::endl;
     }
 }
 
@@ -275,14 +275,14 @@ void PCAdjust::restrictEffects(const std::map<std::string, int>& metaSnpNameMap,
 
 double PCAdjust::estimateSampleSize(const std::vector<int>& remain, const Eigen::VectorXd& freq,
                                     const Eigen::VectorXd& beta, const Eigen::VectorXd& se,
-                                    Eigen::VectorXd& sampleSizes, double Vp) {
+                                    Eigen::VectorXd& sampleSizes, double phenotypicVariance) {
     int i = 0, m1 = remain.size(), m2 = sampleSizes.size();
 
     sampleSizes.resize(m2);
     sampleSizes.setZero(m2);
     for (i = 0; i < m1; i++) {
         double vf = 2 * freq(remain[i]) * (1 - freq(remain[i]));
-        sampleSizes(remain[i]) = (Vp - vf * beta(remain[i]) * beta(remain[i])) / (vf * se(remain[i]) * se(remain[i])) + 1.0;
+        sampleSizes(remain[i]) = (phenotypicVariance - vf * beta(remain[i]) * beta(remain[i])) / (vf * se(remain[i]) * se(remain[i])) + 1.0;
     }
 
     Eigen::VectorXd sampleSizesSorted(sampleSizes);

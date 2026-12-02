@@ -6,7 +6,7 @@
 #include <vector>
 
 struct SPARes {
-    double p_adj;
+    double adjustedPvalue;
     double pval;
     double score;
     bool bConverge;
@@ -25,33 +25,33 @@ class SPA {
 
   private:
     double observedStatisticValue, inverseObservedStatistic;
-    double gPos, gNeg;
+    double positiveGenotypeSum, negativeGenotypeSum;
     Eigen::ArrayXd mu;
-    int nSample;
-    Eigen::ArrayXd mu1muG;
+    int sampleCount;
+    Eigen::ArrayXd binomialVarianceGenotypeSquared;
     Eigen::ArrayXd geno;
-    bool bFast;
-    Eigen::ArrayXd muNZ;
-    Eigen::ArrayXd mu1muNZG;
-    Eigen::ArrayXd gNZ;
-    double NAmu;
-    double NAsigma;
+    bool useSparseApproximation;
+    Eigen::ArrayXd nonZeroMu;
+    Eigen::ArrayXd nonZeroBinomialVarianceGenotypeSquared;
+    Eigen::ArrayXd nonZeroGenotype;
+    double missingGenotypeMu;
+    double missingGenotypeSigma;
 
     double K1adj(double t1, double observedStatistic);
     double K2(double t1);
     double Korg(double t1);
 
-    struct KS {
-        double k1;
-        double k2;
+    struct CumulantValues {
+        double firstCumulant;
+        double secondCumulant;
     };
-    inline void KorgK2(double t1, KS* ks);
+    inline void KorgK2(double t1, CumulantValues* ks);
     double getSaddleProb(double zeta, double observedStatistic);
 
-    struct K1Res {
+    struct RootSearchResult {
         double root;
         int nIter;
         bool bConverge;
     };
-    K1Res getRootK1(double init, double observedStatistic, double thresh = 0.0001220703, int maxIter = 1000);
+    RootSearchResult getRootK1(double init, double observedStatistic, double thresh = 0.0001220703, int maxIter = 1000);
 };

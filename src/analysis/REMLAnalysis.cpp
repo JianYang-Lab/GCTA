@@ -176,12 +176,12 @@ REMLAnalysis::Result<Scalar> REMLAnalysis::run(const Input<Scalar>& input) {
         varianceLayout.trait1.resize(componentCount);
         for (int i = 0; i < componentCount; i++) varianceLayout.trait1[i] = i;
     }
-    const REMLSummary::VpEstimates vp =
+    const REMLSummary::VpEstimates phenotypicVariance =
         REMLSummary::calculateVp(variance, information, varianceLayout);
     std::vector<REMLSummary::Estimate> heritability(componentCount - 1);
     for (int i = 0; i < static_cast<int>(heritability.size()); i++) {
         heritability[i] =
-            REMLSummary::calculateHsq(variance, information, varianceLayout, vp, i);
+            REMLSummary::calculateHsq(variance, information, varianceLayout, phenotypicVariance, i);
     }
 
     double reducedLogLikelihood = 0.0;
@@ -246,7 +246,7 @@ REMLAnalysis::Result<Scalar> REMLAnalysis::run(const Input<Scalar>& input) {
     }
 
     const REMLReport::Input<Scalar> report{
-        variance, information, input.fixedEffects, inverseXtVX, varianceLayout, vp,
+        variance, information, input.fixedEffects, inverseXtVX, varianceLayout, phenotypicVariance,
         heritability, bivariateLayout, input.variableNames, input.heritabilityNames,
         input.trait1, input.trait2,
         !input.forceConverge || !input.informationNotInvertible, logLikelihood,

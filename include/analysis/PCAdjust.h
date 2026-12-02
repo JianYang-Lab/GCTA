@@ -29,7 +29,7 @@ struct AdjustedRecord {
     double se;
     double pval;
     double sampleSize;
-    double bC;
+    double adjustedBeta;
     double bzx;
 };
 
@@ -55,7 +55,7 @@ void restrictEffects(const std::map<std::string, int>& metaSnpNameMap,
                      Eigen::VectorXd& bzyN, int ncovar);
 double estimateSampleSize(const std::vector<int>& remain, const Eigen::VectorXd& freq,
                           const Eigen::VectorXd& beta, const Eigen::VectorXd& se,
-                          Eigen::VectorXd& sampleSizes, double Vp);
+                          Eigen::VectorXd& sampleSizes, double phenotypicVariance);
 double estimatePcEffect(const std::vector<int>& remain, const Eigen::VectorXd& bzy,
                         const Eigen::VectorXd& bzyFreq, Eigen::VectorXd& bzx,
                         const Eigen::VectorXd& bzxFreq, const Eigen::VectorXd& bzxN,

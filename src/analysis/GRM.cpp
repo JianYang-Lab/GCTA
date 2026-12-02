@@ -783,7 +783,7 @@ GRM::GRM(Pheno* pheno, Marker* marker) {
     }
     memset(grm, 0, fill_grm * sizeof(double));
 
-    N_entries = fill_N;
+    numPairEntries = fill_N;
 
     sub_miss = new uint32_t[index_keep.size() + 64]();
 
@@ -1054,43 +1054,43 @@ void GRM::deduce_GRM() {
 
     uint32_t num_sample = index_keep.size();
     auto* w_grm = new float[num_sample];
-    auto* w_N = new float[num_sample];
+    auto* pairMarkerCounts = new float[num_sample];
 
     double* po_grm = grm;
-    uint32_t* po_N = pairSnpCounts;
+    uint32_t* pairCountsPointer = pairSnpCounts;
 
     uint64_t part_stride = part_keep_indices.second - part_keep_indices.first + 1;
 
     if (bBLAS) {
         if (!hasMissing) {
             for (int pair1 = part_keep_indices.first; pair1 != part_keep_indices.second + 1; pair1++) {
-                uint32_t sub_N = numValidMarkers;
+                uint32_t pairMarkerCount = numValidMarkers;
                 for (int pair2 = 0; pair2 != pair1 + 1; pair2++) {
-                    w_N[pair2] = (float)sub_N;
-                    if (sub_N) {
-                        w_grm[pair2] = (float)((*(po_grm + (uint64_t)pair2 * part_stride)) / sub_N) * mtd_weight;
+                    pairMarkerCounts[pair2] = (float)pairMarkerCount;
+                    if (pairMarkerCount) {
+                        w_grm[pair2] = (float)((*(po_grm + (uint64_t)pair2 * part_stride)) / pairMarkerCount) * mtd_weight;
                     } else {
                         w_grm[pair2] = 0.0;
                     }
                 }
-                write_GRM(w_grm, w_N, grm_out, N_out, pair1, thresh);
+                write_GRM(w_grm, pairMarkerCounts, grm_out, N_out, pair1, thresh);
                 po_grm = po_grm + 1;
             }
         } else {
             for (int pair1 = part_keep_indices.first; pair1 != part_keep_indices.second + 1; pair1++) {
                 uint32_t sub_miss1 = numValidMarkers - sub_miss[pair1];
                 for (int pair2 = 0; pair2 != pair1 + 1; pair2++) {
-                    uint32_t sub_N = *(po_N + pair2) + sub_miss1 - sub_miss[pair2];
-                    w_N[pair2] = (float)sub_N;
+                    uint32_t pairMarkerCount = *(pairCountsPointer + pair2) + sub_miss1 - sub_miss[pair2];
+                    pairMarkerCounts[pair2] = (float)pairMarkerCount;
 
-                    if (sub_N) {
-                        w_grm[pair2] = (float)((*(po_grm + (uint64_t)pair2 * part_stride)) / sub_N) * mtd_weight;
+                    if (pairMarkerCount) {
+                        w_grm[pair2] = (float)((*(po_grm + (uint64_t)pair2 * part_stride)) / pairMarkerCount) * mtd_weight;
                     } else {
                         w_grm[pair2] = 0.0;
                     }
                 }
-                write_GRM(w_grm, w_N, grm_out, N_out, pair1, thresh);
-                po_N = po_N + pair1 + 1;
+                write_GRM(w_grm, pairMarkerCounts, grm_out, N_out, pair1, thresh);
+                pairCountsPointer = pairCountsPointer + pair1 + 1;
                 po_grm = po_grm + 1;
             }
         }
@@ -1103,7 +1103,7 @@ void GRM::deduce_GRM() {
         LOGGER.e(0, "can't finish writing GRM marker counts.");
     }
     delete[] w_grm;
-    delete[] w_N;
+    delete[] pairMarkerCounts;
     if (!isSparse) {
         LOGGER.i(0, "GRM has been saved in the file [" + o_name + ".grm.bin]");
         LOGGER.i(0, "Number of SNPs in each pair of individuals has been saved in the file [" + o_name + ".grm.N.bin]");
@@ -1116,18 +1116,18 @@ void GRM::allocate_N() {
     if (pairSnpCounts) {
         return;
     }
-    int ret = posix_memalign((void**)&pairSnpCounts, 32, N_entries * sizeof(uint32_t));
+    int ret = posix_memalign((void**)&pairSnpCounts, 32, numPairEntries * sizeof(uint32_t));
     if (ret) {
-        LOGGER.e(0, "can't allocate enough memory to store (parted) N: " + std::to_string(N_entries * sizeof(uint32_t) / 1024.0 / 1024 / 1024) + "GB required.");
+        LOGGER.e(0, "can't allocate enough memory to store (parted) N: " + std::to_string(numPairEntries * sizeof(uint32_t) / 1024.0 / 1024 / 1024) + "GB required.");
     }
-    memset(pairSnpCounts, 0, N_entries * sizeof(uint32_t));
+    memset(pairSnpCounts, 0, numPairEntries * sizeof(uint32_t));
 }
 
 void GRM::N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cmask) {
     uint64_t startPos = ((uint64_t)grm_index_from + 1 + part_keep_indices.first) * (grm_index_from - part_keep_indices.first) / 2;
 
-    uint32_t* po_N_start = pairSnpCounts + startPos;
-    uint32_t* po_N = po_N_start;
+    uint32_t* pairCountsStart = pairSnpCounts + startPos;
+    uint32_t* pairCountsPointer = pairCountsStart;
     const uintptr_t* p_cmask1 = cur_cmask + grm_index_from;
     for (int index_pair1 = grm_index_from; index_pair1 != grm_index_to + 1; index_pair1++) {
         const uintptr_t* p_cmask2 = cur_cmask;
@@ -1138,13 +1138,13 @@ void GRM::N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cm
                 if (cmask2) {
                     uintptr_t cmask = cmask1 & cmask2;
                     if (cmask) {
-                        *po_N += popcounts(cmask);
+                        *pairCountsPointer += popcounts(cmask);
                     }
                 }
-                po_N++;
+                pairCountsPointer++;
             }
         } else {
-            po_N += index_pair1 + 1;
+            pairCountsPointer += index_pair1 + 1;
         }
     }
 }

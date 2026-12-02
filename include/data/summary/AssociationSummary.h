@@ -27,7 +27,7 @@ struct Row {
 
 struct ParseResult {
     std::vector<Row> rows;
-    std::vector<double> Vp;
+    std::vector<double> phenotypicVariance;
     std::vector<double> GC;
     int count = 0;
 };

@@ -20,11 +20,11 @@ SBLUP::Vector<Scalar> SBLUP::estimate(const Input<Scalar>& input) {
 
     const int numIndi = input.sampleCount;
     const int numMarker = input.include.size();
-    Vector<Scalar> Xty(numMarker);
+    Vector<Scalar> genotypeScore(numMarker);
     uint64_t errorCount = 0;
     for (int i = 0; i < numMarker; i++) {
-        Xty[i] = std::sqrt(input.MSX[i]) * input.N_o[i] * input.beta[i];
-        if (input.MSX_B[i] < 1e-10) errorCount++;
+        genotypeScore[i] = std::sqrt(input.genotypeVariance[i]) * input.reportedSampleSize[i] * input.beta[i];
+        if (input.referenceGenotypeVariance[i] < 1e-10) errorCount++;
     }
     if (errorCount > 0) LOGGER.e(0, "there are " + std::to_string(errorCount) + " SNPs with MAF=0.");
 
@@ -45,7 +45,7 @@ SBLUP::Vector<Scalar> SBLUP::estimate(const Input<Scalar>& input) {
 
     for (int i = 0; i < numMarker; i++) {
         const Vector<Scalar> x_i = input.readStandardized(i);
-        ldMatrix.insertBackUncompressed(i, i) = input.N_o[i] + input.lambda;
+        ldMatrix.insertBackUncompressed(i, i) = input.reportedSampleSize[i] + input.lambda;
         #pragma omp parallel for ordered schedule(static)
         for (int j = i + 1; j < numMarker; j++) {
             if (input.chromosomes[input.include[i]] == input.chromosomes[input.include[j]] &&
@@ -53,7 +53,7 @@ SBLUP::Vector<Scalar> SBLUP::estimate(const Input<Scalar>& input) {
                 const Vector<Scalar> x_j = input.readStandardized(j);
                 const double product = x_i.dot(x_j) / static_cast<double>(numIndi);
                 const double value = product * std::min(input.Nd[i], input.Nd[j]) *
-                                     std::sqrt(input.MSX[i] * input.MSX[j] / (input.MSX_B[i] * input.MSX_B[j]));
+                                     std::sqrt(input.genotypeVariance[i] * input.genotypeVariance[j] / (input.referenceGenotypeVariance[i] * input.referenceGenotypeVariance[j]));
                 #pragma omp ordered
                 {
                     ldMatrix.insertBackUncompressed(j, i) = value;
@@ -69,7 +69,7 @@ SBLUP::Vector<Scalar> SBLUP::estimate(const Input<Scalar>& input) {
     if (solver.info() != Eigen::Success) {
         LOGGER.e(0, "decomposition failed. The SNP correlation matrix is not positive definite.");
     }
-    const Vector<Scalar> joint = solver.solve(Xty);
+    const Vector<Scalar> joint = solver.solve(genotypeScore);
     if (solver.info() != Eigen::Success) {
         LOGGER.e(0, "solving failed. Unable to solve the BLUP equation.");
     }

@@ -38,7 +38,7 @@ void REMLReport::write(const Input<Scalar>& input) {
     if (!bivariate && componentCount > 2) {
         sumHsq = REMLSummary::calculateSumHsq(
             input.varianceComponents, input.information, input.varianceLayout,
-            input.vp);
+            input.phenotypicVariance);
     }
 
     LOGGER << "\nSummary result of REML analysis:" << std::endl;
@@ -49,10 +49,10 @@ void REMLReport::write(const Input<Scalar>& input) {
                << "\t" << std::sqrt(input.information(i, i)) << std::endl;
     }
     if (bivariate) {
-        LOGGER << "Vp_tr1\t" << input.vp.trait1.estimate << "\t"
-               << std::sqrt(input.vp.trait1.samplingVariance) << std::endl;
-        LOGGER << "Vp_tr2\t" << input.vp.trait2.estimate << "\t"
-               << std::sqrt(input.vp.trait2.samplingVariance) << std::endl;
+        LOGGER << "Vp_tr1\t" << input.phenotypicVariance.trait1.estimate << "\t"
+               << std::sqrt(input.phenotypicVariance.trait1.samplingVariance) << std::endl;
+        LOGGER << "Vp_tr2\t" << input.phenotypicVariance.trait2.estimate << "\t"
+               << std::sqrt(input.phenotypicVariance.trait2.samplingVariance) << std::endl;
         for (int i = 0, j = 0; i < static_cast<int>(input.bivariate->trait1.size()) - 1;
              i++, j += 2) {
             const REMLSummary::Estimate& trait1 =
@@ -65,8 +65,8 @@ void REMLReport::write(const Input<Scalar>& input) {
                    << "\t" << std::sqrt(trait2.samplingVariance) << std::endl;
         }
     } else {
-        LOGGER << "Vp\t" << input.vp.trait1.estimate << "\t"
-               << std::sqrt(input.vp.trait1.samplingVariance) << std::endl;
+        LOGGER << "Vp\t" << input.phenotypicVariance.trait1.estimate << "\t"
+               << std::sqrt(input.phenotypicVariance.trait1.samplingVariance) << std::endl;
         for (int i = 0; i < static_cast<int>(input.heritability.size()); i++) {
             LOGGER << input.heritabilityNames[i] << "\t"
                    << input.heritability[i].estimate << "\t"
@@ -221,10 +221,10 @@ void REMLReport::write(const Input<Scalar>& input) {
                << "\t" << std::sqrt(input.information(i, i)) << std::endl;
     }
     if (bivariate) {
-        report << "Vp_tr1\t" << input.vp.trait1.estimate << "\t"
-               << std::sqrt(input.vp.trait1.samplingVariance) << std::endl;
-        report << "Vp_tr2\t" << input.vp.trait2.estimate << "\t"
-               << std::sqrt(input.vp.trait2.samplingVariance) << std::endl;
+        report << "Vp_tr1\t" << input.phenotypicVariance.trait1.estimate << "\t"
+               << std::sqrt(input.phenotypicVariance.trait1.samplingVariance) << std::endl;
+        report << "Vp_tr2\t" << input.phenotypicVariance.trait2.estimate << "\t"
+               << std::sqrt(input.phenotypicVariance.trait2.samplingVariance) << std::endl;
         for (int i = 0, j = 0; i < static_cast<int>(input.bivariate->trait1.size()) - 1;
              i++, j += 2) {
             const REMLSummary::Estimate& trait1 =
@@ -237,8 +237,8 @@ void REMLReport::write(const Input<Scalar>& input) {
                    << "\t" << std::sqrt(trait2.samplingVariance) << std::endl;
         }
     } else {
-        report << "Vp\t" << input.vp.trait1.estimate << "\t"
-               << std::sqrt(input.vp.trait1.samplingVariance) << std::endl;
+        report << "Vp\t" << input.phenotypicVariance.trait1.estimate << "\t"
+               << std::sqrt(input.phenotypicVariance.trait1.samplingVariance) << std::endl;
         for (int i = 0; i < static_cast<int>(input.heritability.size()); i++) {
             report << input.heritabilityNames[i] << "\t"
                    << input.heritability[i].estimate << "\t"

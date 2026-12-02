@@ -48,26 +48,26 @@ class COJOWorkflow : public GenotypeData {
     void runMassocSblup();
     void readFixedSnp(std::string snplistfile, std::string msg, std::vector<int>& pgiven,
                       std::vector<int>& remain);
-    void stepwiseSlct(std::vector<int>& slct, std::vector<int>& remain, eigenVector& bC,
-                      eigenVector& bC_se, eigenVector& pC, int algorithm, uint64_t topSnps);
-    bool slctEntry(std::vector<int>& slct, std::vector<int>& remain, eigenVector& bC,
-                   eigenVector& bC_se, eigenVector& pC);
-    void slctStay(std::vector<int>& slct, eigenVector& bJ, eigenVector& bJ_se,
-                  eigenVector& pJ);
-    void massocJoint(const std::vector<int>& indx, eigenVector& bJ, eigenVector& bJ_se,
-                     eigenVector& pJ);
+    void stepwiseSlct(std::vector<int>& slct, std::vector<int>& remain, eigenVector& conditionalBeta,
+                      eigenVector& conditionalSe, eigenVector& conditionalP, int algorithm, uint64_t topSnps);
+    bool slctEntry(std::vector<int>& slct, std::vector<int>& remain, eigenVector& conditionalBeta,
+                   eigenVector& conditionalSe, eigenVector& conditionalP);
+    void slctStay(std::vector<int>& slct, eigenVector& jointBeta, eigenVector& jointSe,
+                  eigenVector& jointP);
+    void massocJoint(const std::vector<int>& indx, eigenVector& jointBeta, eigenVector& jointSe,
+                     eigenVector& jointP);
     void massocCond(const std::vector<int>& slct, const std::vector<int>& remain,
-                    eigenVector& bC, eigenVector& bC_se, eigenVector& pC);
+                    eigenVector& conditionalBeta, eigenVector& conditionalSe, eigenVector& conditionalP);
     bool initB(const std::vector<int>& indx);
     void initZ(const std::vector<int>& indx);
     bool insertBAndZ(const std::vector<int>& indx, int insert_indx);
     void eraseBAndZ(const std::vector<int>& indx, int erase_indx);
     void ldRval(const std::vector<int>& indx, eigenMatrix& rval);
-    bool massocSblup(double lambda, eigenVector& bJ);
-    void massocSlctOutput(bool joint_only, std::vector<int>& slct, eigenVector& bJ,
-                          eigenVector& bJ_se, eigenVector& pJ, eigenMatrix& rval);
-    void massocCondOutput(std::vector<int>& remain, eigenVector& bC, eigenVector& bC_se,
-                          eigenVector& pC);
+    bool massocSblup(double lambda, eigenVector& jointBeta);
+    void massocSlctOutput(bool joint_only, std::vector<int>& slct, eigenVector& jointBeta,
+                          eigenVector& jointSe, eigenVector& jointP, eigenMatrix& rval);
+    void massocCondOutput(std::vector<int>& remain, eigenVector& conditionalBeta, eigenVector& conditionalSe,
+                          eigenVector& conditionalP);
 
     Options options_;
     GenotypeData::SummaryStatistics statistics_;
@@ -77,11 +77,11 @@ class COJOWorkflow : public GenotypeData {
     double collinear_ = 0.0;
     int snpnumBackward_ = 0;
     int snpnumCollinear_ = 0;
-    eigenSparseMat B_N_;
-    eigenSparseMat B_;
-    eigenSparseMat B_N_i_;
-    eigenSparseMat B_i_;
-    eigenVector D_N_;
-    eigenSparseMat Z_N_;
-    eigenSparseMat Z_;
+    eigenSparseMat sampleSizeWeightedLd_;
+    eigenSparseMat ldMatrix_;
+    eigenSparseMat inverseSampleSizeWeightedLd_;
+    eigenSparseMat inverseLd_;
+    eigenVector genotypeVarianceSampleSize_;
+    eigenSparseMat sampleSizeWeightedReferenceLd_;
+    eigenSparseMat referenceLd_;
 };

@@ -13,10 +13,10 @@ using StandardizedReader = std::function<Vector<Scalar>(int)>;
 
 template <typename Scalar>
 struct Input {
-    const Vector<Scalar>& MSX;
+    const Vector<Scalar>& genotypeVariance;
     const Vector<Scalar>& Nd;
-    const Vector<Scalar>& MSX_B;
-    const Vector<Scalar>& N_o;
+    const Vector<Scalar>& referenceGenotypeVariance;
+    const Vector<Scalar>& reportedSampleSize;
     const Vector<Scalar>& beta;
     const std::vector<int>& include;
     const std::vector<int>& chromosomes;

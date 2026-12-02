@@ -56,10 +56,10 @@ bool testMatchedRowsAndStatistics() {
     };
     const std::vector<double> expectedGc{4.0, 64.0, 9.0};
     if (!check(result.count == 3, "read count excluded an unmatched valid row") ||
-        !check(result.Vp.size() == 3 && result.GC.size() == 3,
+        !check(result.phenotypicVariance.size() == 3 && result.GC.size() == 3,
                "Vp or GC vector excluded an unmatched valid row")) return false;
     for (std::size_t i = 0; i < 3; ++i) {
-        if (!check(close(result.Vp[i], expectedVariance[i]), "Vp arithmetic or membership differs") ||
+        if (!check(close(result.phenotypicVariance[i], expectedVariance[i]), "Vp arithmetic or membership differs") ||
             !check(close(result.GC[i], expectedGc[i]), "GC arithmetic or membership differs")) return false;
     }
     return true;
@@ -81,7 +81,7 @@ bool testSkipSentinels() {
         AssociationSummary::parse(input, genotypeNameMap, true);
     return check(result.rows.empty(), "a sentinel row was returned") &&
            check(result.count == 0, "a sentinel row contributed to the read count") &&
-           check(result.Vp.empty() && result.GC.empty(), "a sentinel row contributed to Vp or GC");
+           check(result.phenotypicVariance.empty() && result.GC.empty(), "a sentinel row contributed to Vp or GC");
 }
 
 bool testFrequencyUsesAtofWithoutSentinelSkip() {
@@ -95,7 +95,7 @@ bool testFrequencyUsesAtofWithoutSentinelSkip() {
                  "frequency NA or dot incorrectly skipped a row") &&
            check(result.rows[0].freq == 0.0 && result.rows[1].freq == 0.0,
                  "frequency did not use atof for NA and dot") &&
-           check(result.Vp == std::vector<double>{0.0, 0.0},
+           check(result.phenotypicVariance == std::vector<double>{0.0, 0.0},
                  "zero frequency did not produce zero Vp") &&
            check(result.GC == std::vector<double>{4.0, 4.0},
                  "frequency sentinel changed GC membership or arithmetic");
@@ -112,10 +112,10 @@ bool testFinalNewlineControlsLastRow() {
         AssociationSummary::parse(unterminated, genotypeNameMap, true);
 
     return check(withNewline.count == 1 && withNewline.rows.size() == 1 &&
-                     withNewline.Vp.size() == 1 && withNewline.GC.size() == 1,
+                     withNewline.phenotypicVariance.size() == 1 && withNewline.GC.size() == 1,
                  "terminated final row was not parsed") &&
            check(withoutNewline.count == 0 && withoutNewline.rows.empty() &&
-                     withoutNewline.Vp.empty() && withoutNewline.GC.empty(),
+                     withoutNewline.phenotypicVariance.empty() && withoutNewline.GC.empty(),
                  "unterminated final row was not discarded");
 }
 
@@ -124,7 +124,7 @@ bool testGcDisabled() {
     const std::map<std::string, int> genotypeNameMap{{"rs1", 0}};
     const AssociationSummary::ParseResult result =
         AssociationSummary::parse(input, genotypeNameMap, false);
-    return check(result.count == 1 && result.Vp.size() == 1 && result.GC.empty(),
+    return check(result.count == 1 && result.phenotypicVariance.size() == 1 && result.GC.empty(),
                  "disabled GC changed read count, Vp, or GC membership");
 }
 

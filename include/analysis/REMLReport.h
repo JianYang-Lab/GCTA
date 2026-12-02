@@ -37,7 +37,7 @@ struct FixedCorrelationModel {
 
 // Everything the summary report prints or writes. varianceComponents,
 // information, fixedEffects and fixedEffectCovariance are the legacy
-// varcmp, Hi, _b and Xt_Vi_X_i; varianceLayout, vp and heritability are the
+// varcmp, Hi, _b and Xt_Vi_X_i; varianceLayout, phenotypicVariance and heritability are the
 // already calculated summary values. bivariate is empty for a univariate
 // analysis, and variableNames/heritabilityNames index the same positions as
 // the legacy _var_name/_hsq_name.
@@ -48,7 +48,7 @@ struct Input {
     const Vector<Scalar>& fixedEffects;
     const Matrix<Scalar>& fixedEffectCovariance;
     REMLSummary::VarianceLayout varianceLayout;
-    REMLSummary::VpEstimates vp;
+    REMLSummary::VpEstimates phenotypicVariance;
     std::vector<REMLSummary::Estimate> heritability;
     std::optional<BivariateREML::CorrelationLayout> bivariate;
     const std::vector<std::string>& variableNames;

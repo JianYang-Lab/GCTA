@@ -51,7 +51,7 @@ AssociationSummary::ParseResult AssociationSummary::parse(
         heterozygosity = 2.0 * freq * (1.0 - freq);
         phenotypicVariance = heterozygosity * sampleSize * se * se + heterozygosity * beta * beta * sampleSize / (sampleSize - 1.0);
         if (phenotypicVariance < 0.0) LOGGER.e(0, "in line:\n\"" + line + "\"");
-        result.Vp.push_back(phenotypicVariance);
+        result.phenotypicVariance.push_back(phenotypicVariance);
         if (GC) {
             genomicControl = beta * beta / se / se;
             if (genomicControl < 0) LOGGER.e(0, "in line:\n\"" + line + "\"");

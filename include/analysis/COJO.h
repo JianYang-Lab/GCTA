@@ -46,9 +46,9 @@ struct ConditionalRecord {
     double pval;
     double sampleSize;
     double freqGeno;
-    double bC;
-    double bCSe;
-    double pC;
+    double conditionalBeta;
+    double conditionalSe;
+    double conditionalP;
 };
 
 void writeConditional(std::ostream& out, const std::vector<ConditionalRecord>& records,
@@ -65,9 +65,9 @@ struct JointRecord {
     double pval;
     double sampleSize;
     double freqGeno;
-    double bJ;
-    double bJSe;
-    double pJ;
+    double jointBeta;
+    double jointSe;
+    double jointP;
     double nextLd;
 };
 
@@ -77,7 +77,7 @@ template <typename Scalar>
 void summaryMoments(const Vector<Scalar>& frequency, const Vector<Scalar>& beta,
                     const Vector<Scalar>& betaSe, const Vector<Scalar>& originalN,
                     const Vector<Scalar>& genotypeVariance, double phenotypicVariance,
-                    bool actualGenotypes, Vector<Scalar>& MSX, Vector<Scalar>& Nd);
+                    bool actualGenotypes, Vector<Scalar>& computedGenotypeVariance, Vector<Scalar>& Nd);
 
 template <typename Scalar>
 void writeLd(std::ostream& out, const std::vector<std::string>& names,
@@ -87,14 +87,14 @@ template <typename Scalar>
 struct Input {
     const Vector<Scalar>& beta;
     const Vector<Scalar>& betaSe;
-    const Vector<Scalar>& D_N;
+    const Vector<Scalar>& genotypeVarianceSampleSize;
     const Vector<Scalar>& Nd;
-    const Vector<Scalar>& MSX;
-    const Vector<Scalar>& MSX_B;
-    const Sparse<Scalar>& B_N;
-    const Sparse<Scalar>& B_N_i;
-    const Sparse<Scalar>& B_i;
-    const Sparse<Scalar>& Z_N;
+    const Vector<Scalar>& genotypeVariance;
+    const Vector<Scalar>& referenceGenotypeVariance;
+    const Sparse<Scalar>& sampleSizeWeightedLd;
+    const Sparse<Scalar>& inverseSampleSizeWeightedLd;
+    const Sparse<Scalar>& inverseLd;
+    const Sparse<Scalar>& sampleSizeWeightedReferenceLd;
     const Sparse<Scalar>& referenceLd;
     double& residualVariance;
     double phenotypicVariance;
@@ -111,8 +111,8 @@ using GenotypeReader = std::function<Vector<Scalar>(int)>;
 template <typename Scalar>
 struct SparseInput {
     const Vector<Scalar>& Nd;
-    const Vector<Scalar>& MSX;
-    const Vector<Scalar>& MSX_B;
+    const Vector<Scalar>& genotypeVariance;
+    const Vector<Scalar>& referenceGenotypeVariance;
     const std::vector<int>& include;
     const std::vector<int>& chromosomes;
     const std::vector<int>& positions;
@@ -125,22 +125,22 @@ struct SparseInput {
 
 template <typename Scalar>
 bool initializeB(const SparseInput<Scalar>& input, const std::vector<int>& indices,
-                 Sparse<Scalar>& ldMatrix, Sparse<Scalar>& B_N, Sparse<Scalar>& B_i,
-                 Sparse<Scalar>& B_N_i, Vector<Scalar>& D_N);
+                 Sparse<Scalar>& ldMatrix, Sparse<Scalar>& sampleSizeWeightedLd, Sparse<Scalar>& inverseLd,
+                 Sparse<Scalar>& inverseSampleSizeWeightedLd, Vector<Scalar>& genotypeVarianceSampleSize);
 
 template <typename Scalar>
 void initializeZ(const SparseInput<Scalar>& input, const std::vector<int>& indices,
-                 Sparse<Scalar>& referenceLd, Sparse<Scalar>& Z_N);
+                 Sparse<Scalar>& referenceLd, Sparse<Scalar>& sampleSizeWeightedReferenceLd);
 
 template <typename Scalar>
 struct SparseInsertionState {
     Sparse<Scalar>& ldMatrix;
-    Sparse<Scalar>& B_N;
-    Sparse<Scalar>& B_i;
-    Sparse<Scalar>& B_N_i;
-    Vector<Scalar>& D_N;
+    Sparse<Scalar>& sampleSizeWeightedLd;
+    Sparse<Scalar>& inverseLd;
+    Sparse<Scalar>& inverseSampleSizeWeightedLd;
+    Vector<Scalar>& genotypeVarianceSampleSize;
     Sparse<Scalar>& referenceLd;
-    Sparse<Scalar>& Z_N;
+    Sparse<Scalar>& sampleSizeWeightedReferenceLd;
     int& collinearRemovals;
 };
 
@@ -151,12 +151,12 @@ bool insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& indic
 template <typename Scalar>
 struct SparseErasureState {
     Sparse<Scalar>& ldMatrix;
-    Sparse<Scalar>& B_N;
-    Sparse<Scalar>& B_i;
-    Sparse<Scalar>& B_N_i;
-    Vector<Scalar>& D_N;
+    Sparse<Scalar>& sampleSizeWeightedLd;
+    Sparse<Scalar>& inverseLd;
+    Sparse<Scalar>& inverseSampleSizeWeightedLd;
+    Vector<Scalar>& genotypeVarianceSampleSize;
     Sparse<Scalar>& referenceLd;
-    Sparse<Scalar>& Z_N;
+    Sparse<Scalar>& sampleSizeWeightedReferenceLd;
 };
 
 template <typename Scalar>
@@ -164,7 +164,7 @@ void eraseBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& select
                 int eraseIndex, SparseErasureState<Scalar>& state);
 
 template <typename Scalar>
-Matrix<Scalar> ldCorrelation(const Sparse<Scalar>& ldMatrix, const Vector<Scalar>& MSX_B,
+Matrix<Scalar> ldCorrelation(const Sparse<Scalar>& ldMatrix, const Vector<Scalar>& referenceGenotypeVariance,
                              const std::vector<int>& indices);
 
 template <typename Scalar>

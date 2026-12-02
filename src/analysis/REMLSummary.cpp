@@ -36,29 +36,29 @@ REMLSummary::VpEstimates REMLSummary::calculateVp(
 template <typename Scalar>
 REMLSummary::Estimate REMLSummary::calculateHsq(
     const Vector<Scalar>& varcmp, const Matrix<Scalar>& information,
-    const VarianceLayout& layout, const VpEstimates& vp, int component) {
-    const double V1 = value(varcmp[component]);
-    const double VarV1 = value(information(component, component));
-    double Cov12 = 0.0;
+    const VarianceLayout& layout, const VpEstimates& phenotypicVarianceEstimates, int component) {
+    const double componentVariance = value(varcmp[component]);
+    const double componentVarianceSamplingVariance = value(information(component, component));
+    double componentPhenotypicCovariance = 0.0;
 
     std::vector<int>::const_iterator position =
         std::find(layout.trait1.begin(), layout.trait1.end(), component);
     if (position != layout.trait1.end()) {
-        for (int j : layout.trait1) Cov12 += value(information(*position, j));
-        const double Vp = vp.trait1.estimate, VarVp = vp.trait1.samplingVariance;
+        for (int j : layout.trait1) componentPhenotypicCovariance += value(information(*position, j));
+        const double phenotypicVariance = phenotypicVarianceEstimates.trait1.estimate, phenotypicVarianceSamplingVariance = phenotypicVarianceEstimates.trait1.samplingVariance;
         Estimate result;
-        result.estimate = V1 / Vp;
-        result.samplingVariance = (V1 / Vp) * (V1 / Vp) * (VarV1 / (V1 * V1) + VarVp / (Vp * Vp) - (2 * Cov12) / (V1 * Vp));
+        result.estimate = componentVariance / phenotypicVariance;
+        result.samplingVariance = (componentVariance / phenotypicVariance) * (componentVariance / phenotypicVariance) * (componentVarianceSamplingVariance / (componentVariance * componentVariance) + phenotypicVarianceSamplingVariance / (phenotypicVariance * phenotypicVariance) - (2 * componentPhenotypicCovariance) / (componentVariance * phenotypicVariance));
         return result;
     }
 
     position = std::find(layout.trait2.begin(), layout.trait2.end(), component);
     if (position != layout.trait2.end()) {
-        for (int j : layout.trait2) Cov12 += value(information(*position, j));
-        const double Vp2 = vp.trait2.estimate, VarVp2 = vp.trait2.samplingVariance;
+        for (int j : layout.trait2) componentPhenotypicCovariance += value(information(*position, j));
+        const double phenotypicVarianceTrait2 = phenotypicVarianceEstimates.trait2.estimate, phenotypicVarianceTrait2SamplingVariance = phenotypicVarianceEstimates.trait2.samplingVariance;
         Estimate result;
-        result.estimate = V1 / Vp2;
-        result.samplingVariance = (V1 / Vp2) * (V1 / Vp2) * (VarV1 / (V1 * V1) + VarVp2 / (Vp2 * Vp2) - (2 * Cov12) / (V1 * Vp2));
+        result.estimate = componentVariance / phenotypicVarianceTrait2;
+        result.samplingVariance = (componentVariance / phenotypicVarianceTrait2) * (componentVariance / phenotypicVarianceTrait2) * (componentVarianceSamplingVariance / (componentVariance * componentVariance) + phenotypicVarianceTrait2SamplingVariance / (phenotypicVarianceTrait2 * phenotypicVarianceTrait2) - (2 * componentPhenotypicCovariance) / (componentVariance * phenotypicVarianceTrait2));
         return result;
     }
 
@@ -68,22 +68,22 @@ REMLSummary::Estimate REMLSummary::calculateHsq(
 template <typename Scalar>
 REMLSummary::Estimate REMLSummary::calculateSumHsq(
     const Vector<Scalar>& varcmp, const Matrix<Scalar>& information,
-    const VarianceLayout&, const VpEstimates& vp) {
+    const VarianceLayout&, const VpEstimates& phenotypicVarianceEstimates) {
     const auto componentCount = static_cast<int>(varcmp.size());
-    double V1 = 0.0, VarV1 = 0.0, Cov12 = 0.0;
+    double geneticVarianceSum = 0.0, geneticVarianceSumSamplingVariance = 0.0, geneticPhenotypicCovariance = 0.0;
     for (int i = 0; i < componentCount - 1; i++) {
-        V1 += value(varcmp[i]);
+        geneticVarianceSum += value(varcmp[i]);
         for (int j = 0; j < componentCount - 1; j++) {
-            VarV1 += value(information(i, j));
+            geneticVarianceSumSamplingVariance += value(information(i, j));
         }
         for (int j = 0; j < componentCount; j++) {
-            Cov12 += value(information(i, j));
+            geneticPhenotypicCovariance += value(information(i, j));
         }
     }
     Estimate result;
-    const double Vp = vp.trait1.estimate, VarVp = vp.trait1.samplingVariance;
-    result.estimate = V1 / Vp;
-    result.samplingVariance = (V1 / Vp) * (V1 / Vp) * (VarV1 / (V1 * V1) + VarVp / (Vp * Vp) - (2 * Cov12) / (V1 * Vp));
+    const double phenotypicVariance = phenotypicVarianceEstimates.trait1.estimate, phenotypicVarianceSamplingVariance = phenotypicVarianceEstimates.trait1.samplingVariance;
+    result.estimate = geneticVarianceSum / phenotypicVariance;
+    result.samplingVariance = (geneticVarianceSum / phenotypicVariance) * (geneticVarianceSum / phenotypicVariance) * (geneticVarianceSumSamplingVariance / (geneticVarianceSum * geneticVarianceSum) + phenotypicVarianceSamplingVariance / (phenotypicVariance * phenotypicVariance) - (2 * geneticPhenotypicCovariance) / (geneticVarianceSum * phenotypicVariance));
     return result;
 }
 

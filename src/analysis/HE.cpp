@@ -15,14 +15,14 @@
 #include <string>
 #include <vector>
 
-double HE::regress(std::vector<double>& Zij, std::vector<double>& Aij, bool& isSig) {
+double HE::regress(std::vector<double>& phenotypeProducts, std::vector<double>& relatednessValues, bool& isSig) {
     double p_val;
-    return regress(Zij, Aij, isSig, p_val);
+    return regress(phenotypeProducts, relatednessValues, isSig, p_val);
 }
 
-double HE::regress(std::vector<double>& Zij, std::vector<double>& Aij, bool& isSig, double& pvalue) {
-    Eigen::Map<Eigen::VectorXd> ZVec(Zij.data(), Zij.size());
-    Eigen::Map<Eigen::VectorXd> AVec(Aij.data(), Aij.size());
+double HE::regress(std::vector<double>& phenotypeProducts, std::vector<double>& relatednessValues, bool& isSig, double& pvalue) {
+    Eigen::Map<Eigen::VectorXd> ZVec(phenotypeProducts.data(), phenotypeProducts.size());
+    Eigen::Map<Eigen::VectorXd> AVec(relatednessValues.data(), relatednessValues.size());
 
     double Zmean = ZVec.mean();
     double Amean = AVec.mean();
@@ -133,13 +133,13 @@ double HE::regress(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eig
 
     pvalue = p_value + 0.0;
 
-    double Vpheno = pheno.array().square().sum() / (pheno.size() - 1);
+    double variancePhenotypic = pheno.array().square().sum() / (pheno.size() - 1);
     LOGGER << "\nSource\tVariance\tSE" << std::endl;
     LOGGER << "Vg\t" << hsq << "\t" << std::sqrt(SD) << std::endl;
-    LOGGER << "Ve\t" << Vpheno - hsq << std::endl;
-    LOGGER << "Vp\t" << Vpheno << std::endl;
+    LOGGER << "Ve\t" << variancePhenotypic - hsq << std::endl;
+    LOGGER << "Vp\t" << variancePhenotypic << std::endl;
 
-    LOGGER << "\nHeritability = " << hsq / Vpheno << " (Pval = " << p_value << ")" << std::endl;
+    LOGGER << "\nHeritability = " << hsq / variancePhenotypic << " (Pval = " << p_value << ")" << std::endl;
 
     if (p_value > 0.05) {
         isSig = false;
