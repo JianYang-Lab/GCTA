@@ -103,7 +103,18 @@ enum class LegacyOptionId {
     LdRsqCutoff,
     LdMaxRsq,
     LdScoreRegion,
-    LdFile
+    LdFile,
+    SimuQt,
+    SimuCc,
+    SimuRep,
+    SimuHsq,
+    SimuK,
+    SimuCausalLoci,
+    SimuEmbayesb,
+    SimuOuputCausal,
+    SimuSeed,
+    SimuEffMod,
+    HapmapGenetDst
 };
 
 struct LegacyGeneralOptions {
@@ -234,6 +245,28 @@ struct LegacyLdOptions {
     double ldSeg = 1e5;
 };
 
+struct LegacySimulationOptions {
+    bool simuQtFlag = false;
+    bool simuCc = false;
+    bool simuEmbFlag = false;
+    bool simuOutputCausal = false;
+    bool hapmapGenetDst = false;
+
+    int simuRep = 1;
+    int simuCaseNum = 0;
+    int simuControlNum = 0;
+    int simuEffMod = 0;
+
+    double simuH2 = 0.1;
+    double simuK = 0.1;
+    double simuSeed;
+
+    std::string simuCausal;
+    std::string hapmapGenetDstFile;
+
+    LegacySimulationOptions();
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
@@ -250,6 +283,8 @@ void applyLegacyPopulationOption(LegacyPopulationOptions &options,
 void applyLegacyLdOption(LegacyLdOptions &options,
                          LegacyGeneralOptions &general,
                          const ParsedOption &option);
+void applyLegacySimulationOption(LegacySimulationOptions &options,
+                                 const ParsedOption &option);
 
 }
 

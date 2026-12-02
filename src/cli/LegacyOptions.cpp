@@ -166,15 +166,23 @@ void option(int option_num, char* option_str[])
     double &LD_seg = ld.ldSeg;
 
     // initialize paramters for simulation based on real genotype data
-    bool simu_qt_flag = false, simu_cc = false, simu_emb_flag = false, simu_output_causal = false;
-    int simu_rep = 1, simu_case_num = 0, simu_control_num = 0, simu_eff_mod = 0;
-    double simu_h2 = 0.1, simu_K = 0.1, simu_seed = -CommFunc::rand_seed();
-    string simu_causal = "";
-
+    cli::LegacySimulationOptions simulation;
+    bool &simu_qt_flag = simulation.simuQtFlag;
+    bool &simu_cc = simulation.simuCc;
+    bool &simu_emb_flag = simulation.simuEmbFlag;
+    bool &simu_output_causal = simulation.simuOutputCausal;
+    int &simu_rep = simulation.simuRep;
+    int &simu_case_num = simulation.simuCaseNum;
+    int &simu_control_num = simulation.simuControlNum;
+    int &simu_eff_mod = simulation.simuEffMod;
+    double &simu_h2 = simulation.simuH2;
+    double &simu_K = simulation.simuK;
+    double &simu_seed = simulation.simuSeed;
+    string &simu_causal = simulation.simuCausal;
 
     // estimate genetic distance based on hapmap_data
-    bool hapmap_genet_dst = false;
-    string hapmap_genet_dst_file = "";
+    bool &hapmap_genet_dst = simulation.hapmapGenetDst;
+    string &hapmap_genet_dst_file = simulation.hapmapGenetDstFile;
 
     // REML analysis
     bool prevalence_flag = false, reml_force_converge_flag = false, reml_no_converge_flag = false, reml_fixed_var_flag = false;
@@ -246,7 +254,11 @@ void option(int option_num, char* option_str[])
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
                 if(parsedOption.id
-                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Ld)) {
+                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::SimuQt)) {
+                    applyLegacySimulationOption(simulation, parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::Ld)) {
                     applyLegacyLdOption(ld, general, parsedOption);
                 } else if(parsedOption.id
                           >= static_cast<cli::OptionId>(
@@ -269,54 +281,8 @@ void option(int option_num, char* option_str[])
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
-        // simulation based on real genotype data
-        if (strcmp(argv[i], "--simu-qt") == 0) {
-            simu_qt_flag = true;
-            LOGGER << "--simu-qt" << endl;
-        } else if (strcmp(argv[i], "--simu-cc") == 0) {
-            simu_cc = true;
-            simu_case_num = atoi(argv[++i]);
-            simu_control_num = atoi(argv[++i]);
-            LOGGER << "--simu-cc " << simu_case_num << " " << simu_control_num << endl;
-            if (simu_case_num < 10) LOGGER.e(0, "--simu-cc, Invalid number of cases. Minimum number 10.");
-            if (simu_control_num < 10) LOGGER.e(0, "--simu-cc, Invalid number of controls. Minimum number 10.");
-        } else if (strcmp(argv[i], "--simu-rep") == 0) {
-            simu_rep = atoi(argv[++i]);
-            LOGGER << "--simu-rep " << simu_rep << endl;
-            if (simu_rep < 1 || simu_rep > 10000) LOGGER.e(0, "--simu-rep should be within the range from 1 to 10000.");
-        } else if (strcmp(argv[i], "--simu-hsq") == 0) {
-            simu_h2 = atof(argv[++i]);
-            LOGGER << "--simu-hsq " << simu_h2 << endl;
-            if (simu_h2 > 1.0 || simu_h2 < 0.0) LOGGER.e(0, "--simu-h2 should be within the range from 0 to 1.");
-        } else if (strcmp(argv[i], "--simu-k") == 0) {
-            simu_K = atof(argv[++i]);
-            LOGGER << "--simu-k " << simu_K << endl;
-            if (simu_K > 0.5 || simu_K < 0.0001) LOGGER.e(0, "--simu-K should be within the range from 0.0001 to 0.5.");
-        } else if (strcmp(argv[i], "--simu-causal-loci") == 0) {
-            simu_causal = argv[++i];
-            LOGGER << "--simu-causal-loci " << simu_causal << endl;
-            CommFunc::FileExist(simu_causal);
-        } else if (strcmp(argv[i], "--simu-embayesb") == 0) { // internal
-            simu_emb_flag = true;
-            LOGGER << "--simu-embayesb" << endl;
-        } else if (strcmp(argv[i], "--simu-ouput-causal") == 0) { // internal
-            simu_output_causal = true;
-            LOGGER << "--simu-output-causal" << endl;
-        } else if (strcmp(argv[i], "--simu-seed") == 0) {
-            simu_seed = atof(argv[++i]);
-            LOGGER << "--simu-seed " << simu_seed << endl;
-            if (simu_seed <= 100) LOGGER.e(0, "--simu-seed should be >100.");
-        } else if (strcmp(argv[i], "--simu-eff-mod") == 0) {
-            simu_eff_mod = atoi(argv[++i]);
-            LOGGER << "--simu-eff-mod " << simu_eff_mod << endl;
-            if (simu_eff_mod != 0 && simu_eff_mod !=1) LOGGER.e(0, "--simu-eff-mod should be 0 or 1.");
-        }
-        else if (strcmp(argv[i], "--hapmap-genet-dst") == 0) { // calculate genetic dst based on HapMap data
-            hapmap_genet_dst = true;
-            hapmap_genet_dst_file = argv[++i];
-            LOGGER << "--hapmap-genet-dst " << hapmap_genet_dst_file << endl;
-        }// estimate variance explained by all SNPs
-        else if (strcmp(argv[i], "--HEreg") == 0) {
+        // estimate variance explained by all SNPs
+        if (strcmp(argv[i], "--HEreg") == 0) {
             HE_reg_flag = true;
             thread_flag = true;
             LOGGER << "--HEreg" << endl;
