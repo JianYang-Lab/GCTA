@@ -7,11 +7,6 @@
 #include <string>
 #include <vector>
 
-using std::map;
-using std::string;
-using std::unique_ptr;
-using std::vector;
-
 struct LDHeader {
     char magic[3];      // ZLD
     uint8_t version;    // 0: orignal version
@@ -52,18 +47,18 @@ class LD {
     ~LD();
     void readGeno(uint64_t* buf, int num_marker);
     void readLD();
-    static int registerOption(map<string, vector<string>>& options_in);
+    static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();
 
   private:
     Geno* geno;
     static uint32_t num_indi;
-    static map<string, string> options;
-    static map<string, int> options_i;
-    static vector<string> processFunctions;
+    static std::map<std::string, std::string> options;
+    static std::map<std::string, int> options_i;
+    static std::vector<std::string> processFunctions;
 
     static bool chr_ends;
-    static unique_ptr<double[]> geno_buffer[2];
+    static std::unique_ptr<double[]> geno_buffer[2];
     static int cur_buffer;
     static uint64_t cur_buffer_offset[2];
     void calcLD();

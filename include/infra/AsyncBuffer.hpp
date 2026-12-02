@@ -20,12 +20,6 @@
 #include <condition_variable>
 #include <tuple>
 
-using std::condition_variable;
-using std::lock_guard;
-using std::mutex;
-using std::tie;
-using std::tuple;
-
 struct BufferStat {
     uint8_t write_count[3] = {0, 0, 0};
     uint8_t read_count[3] = {0, 0, 0};
@@ -83,12 +77,12 @@ class AsyncBuffer {
      * Please don't call this if the stream to read is not end;
      */
     void setEOF() {
-        lock_guard<mutex> lock(mut);
+        std::lock_guard<std::mutex> lock(mut);
         m_stat.eof[m_stat.nextBufferWrite] = true;
     }
 
     void end_write() {
-        lock_guard<mutex> lock(mut);
+        std::lock_guard<std::mutex> lock(mut);
         uint8_t curBufferWrite = m_stat.nextBufferWrite;
         m_stat.write_count[curBufferWrite] -= 1;
         if (!m_stat.eof[curBufferWrite]) {
@@ -97,12 +91,12 @@ class AsyncBuffer {
         rcv.notify_one();
     }
 
-    tuple<T*, bool> start_read() {
+    std::tuple<T*, bool> start_read() {
         std::unique_lock<std::mutex> lock(mut);
         uint8_t curBufferRead = m_stat.nextBufferRead;
         if (m_stat.write_count[curBufferRead] == 0 && !m_stat.accessed[curBufferRead]) {
             m_stat.read_count[curBufferRead] += 1;
-            return tuple<T*, bool>{buffer[curBufferRead], m_stat.eof[curBufferRead]};
+            return std::tuple<T*, bool>{buffer[curBufferRead], m_stat.eof[curBufferRead]};
         } else {
             rcv.wait_for(lock, std::chrono::milliseconds(5000));
             lock.unlock();
@@ -112,7 +106,7 @@ class AsyncBuffer {
     }
 
     void end_read() {
-        lock_guard<mutex> lock(mut);
+        std::lock_guard<std::mutex> lock(mut);
         uint8_t curBufferRead = m_stat.nextBufferRead;
         m_stat.read_count[curBufferRead] -= 1;
         if ((m_stat.read_count[curBufferRead] == 0) && (!m_stat.eof[curBufferRead])) {
@@ -123,9 +117,9 @@ class AsyncBuffer {
     }
 
   private:
-    mutex mut;
+    std::mutex mut;
     BufferStat m_stat;
-    condition_variable rcv, wcv;
+    std::condition_variable rcv, wcv;
     T* buffer[3];
     bool initStatus;
 };

@@ -25,7 +25,7 @@ REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
         LOGGER << input.fixedCorrelationValues[i] << "\t";
     }
     LOGGER << input.fixedCorrelationValues[input.fixedCorrelationValues.size() - 1]
-           << endl;
+           << std::endl;
 
     BivariateREML::CorrelationLayout reducedLayout(input.layout);
     std::vector<int> reducedComponentIndices(input.componentIndices);

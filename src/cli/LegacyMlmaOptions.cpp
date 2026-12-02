@@ -16,26 +16,26 @@ void applyLegacyMlmaOption(LegacyMlmaOptions& options,
         reml.remlFlag = false;
         options.mlmaFlag = true;
         general.threadFlag = true;
-        LOGGER << "--mlma " << endl;
+        LOGGER << "--mlma " << std::endl;
         break;
     case LegacyOptionId::MlmaSubtractGrm:
         options.subtractGrmFile = option.text();
-        LOGGER << "--mlma-subtract-grm " << options.subtractGrmFile << endl;
+        LOGGER << "--mlma-subtract-grm " << options.subtractGrmFile << std::endl;
         break;
     case LegacyOptionId::MlmaLoco:
         reml.remlFlag = false;
         options.mlmaLocoFlag = true;
         general.threadFlag = true;
-        LOGGER << "--mlma-loco " << endl;
+        LOGGER << "--mlma-loco " << std::endl;
         break;
     case LegacyOptionId::MlmaNoAdjCovar:
         options.mlmaNoAdjCovar = true;
         LOGGER << "--mlma-no-adj-covar (use --mlma-no-preadj-covar instead)"
-               << endl;
+               << std::endl;
         break;
     case LegacyOptionId::MlmaNoPreadjCovar:
         options.mlmaNoAdjCovar = true;
-        LOGGER << "--mlma-no-preadj-covar" << endl;
+        LOGGER << "--mlma-no-preadj-covar" << std::endl;
         break;
     default:
         throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));

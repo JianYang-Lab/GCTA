@@ -7,8 +7,6 @@
 #include <cmath>
 #include <limits>
 
-using Eigen::ArrayXd;
-
 double SPA::K1adj(double t1, double q) {
     if (bFast) {
         double temp2dtemp1 = ((muNZ * gNZ) / ((1.0 - muNZ) * (-gNZ * t1).exp() + muNZ)).sum();
@@ -20,14 +18,14 @@ double SPA::K1adj(double t1, double q) {
 
 double SPA::K2(double t1) {
     if (bFast) {
-        static thread_local ArrayXd genot1exp, div21;
+        static thread_local Eigen::ArrayXd genot1exp, div21;
         genot1exp.resize(gNZ.size());
         div21.resize(gNZ.size());
         genot1exp = (-gNZ * t1).exp();
         div21 = (mu1muNZG * genot1exp) / ((1.0 - muNZ) * genot1exp + muNZ).square();
         return ((!div21.isNaN()).select(div21, 0)).sum() + NAsigma;
     } else {
-        static thread_local ArrayXd genot1exp, div21;
+        static thread_local Eigen::ArrayXd genot1exp, div21;
         genot1exp.resize(geno.size());
         div21.resize(geno.size());
         genot1exp = (-geno * t1).exp();
@@ -47,7 +45,7 @@ struct KS {
 
 inline void SPA::KorgK2(double t1, KS* ks) {
     if (bFast) {
-        static thread_local ArrayXd genot1exp, div21;
+        static thread_local Eigen::ArrayXd genot1exp, div21;
         genot1exp.resize(gNZ.size());
         div21.resize(gNZ.size());
         genot1exp = (-gNZ * t1).exp();
@@ -55,7 +53,7 @@ inline void SPA::KorgK2(double t1, KS* ks) {
         ks->k2 = ((!div21.isNaN()).select(div21, 0)).sum() + NAsigma;
         ks->k1 = (1.0 - muNZ + muNZ / genot1exp).log().sum() + NAmu * t1 + 0.5 * NAsigma * t1 * t1;
     } else {
-        static thread_local ArrayXd genot1exp, div21;
+        static thread_local Eigen::ArrayXd genot1exp, div21;
         genot1exp.resize(geno.size());
         div21.resize(geno.size());
         genot1exp = (-geno * t1).exp();

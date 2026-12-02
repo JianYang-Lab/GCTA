@@ -10,21 +10,17 @@
 #include <iterator>
 #include <sstream>
 
-using std::map;
-using std::string;
-using std::vector;
-
-void readSparseGRM(const string& filename, SpMat& fam, const vector<string>& ids, vector<uint32_t>& remain_index) {
+void readSparseGRM(const std::string& filename, SpMat& fam, const std::vector<std::string>& ids, std::vector<uint32_t>& remain_index) {
     LOGGER.i(0, "Reading the sparse GRM file from [" + filename + "]...");
     uint32_t num_indi = ids.size();
-    vector<string> sublist = Pheno::read_sublist(filename + ".grm.id");
-    vector<uint32_t> fam_index;
+    std::vector<std::string> sublist = Pheno::read_sublist(filename + ".grm.id");
+    std::vector<uint32_t> fam_index;
     vector_commonIndex(sublist, ids, fam_index, remain_index);
 
     // Fix index order to outside, that fix the phenotype, covar order
-    vector<size_t> index_list_order = sort_indexes(remain_index);
-    vector<uint32_t> ordered_fam_index(remain_index.size(), 0);
-    vector<uint32_t> ordered_remain_index(remain_index.size(), 0);
+    std::vector<size_t> index_list_order = sort_indexes(remain_index);
+    std::vector<uint32_t> ordered_fam_index(remain_index.size(), 0);
+    std::vector<uint32_t> ordered_remain_index(remain_index.size(), 0);
     std::transform(index_list_order.begin(), index_list_order.end(), ordered_fam_index.begin(), [&fam_index](size_t pos) { return fam_index[pos]; });
     std::transform(index_list_order.begin(), index_list_order.end(), ordered_remain_index.begin(), [&remain_index](size_t pos) { return remain_index[pos]; });
     remain_index = ordered_remain_index;
@@ -34,17 +30,17 @@ void readSparseGRM(const string& filename, SpMat& fam, const vector<string>& ids
         LOGGER.e(0, "can't read [" + filename + ".grm.sp]");
     }
 
-    string line;
+    std::string line;
     int line_number = 0;
     int last_length = 0;
 
-    vector<uint32_t> id1;
-    vector<uint32_t> id2;
-    vector<double> grm;
+    std::vector<uint32_t> id1;
+    std::vector<uint32_t> id2;
+    std::vector<double> grm;
 
-    vector<uint32_t> num_elements(remain_index.size(), 0);
+    std::vector<uint32_t> num_elements(remain_index.size(), 0);
 
-    map<uint32_t, uint32_t> map_index;
+    std::map<uint32_t, uint32_t> map_index;
     for (uint32_t index = 0; index != ordered_fam_index.size(); index++) {
         map_index[ordered_fam_index[index]] = index;
     }
@@ -52,8 +48,8 @@ void readSparseGRM(const string& filename, SpMat& fam, const vector<string>& ids
     while (std::getline(pair_list, line)) {
         line_number++;
         std::istringstream line_buf(line);
-        std::istream_iterator<string> begin(line_buf), end;
-        vector<string> line_elements(begin, end);
+        std::istream_iterator<std::string> begin(line_buf), end;
+        std::vector<std::string> line_elements(begin, end);
 
         uint32_t tmp_id1 = (std::stoi(line_elements[0]));
         uint32_t tmp_id2 = (std::stoi(line_elements[1]));

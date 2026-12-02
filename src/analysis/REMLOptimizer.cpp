@@ -41,7 +41,7 @@ void updateInformation(const REMLOptimizer::Matrix<Scalar>& projection,
     REMLInformation::fisherInformation(projection, components, componentIndices, information);
     if (!REMLInformation::invert(information, options.inversion.method)) {
         if (options.forceConverge) {
-            LOGGER << "Warning: the information matrix is not invertible." << endl;
+            LOGGER << "Warning: the information matrix is not invertible." << std::endl;
             informationNotInvertible = true;
         } else {
             LOGGER.e(0, "the information matrix is not invertible.");
@@ -96,13 +96,13 @@ REMLOptimizer::UnivariateResult runIteration(
             previousVariance = initialVariance;
             if (input.priorVariance) {
                 if (options.fixedVariance) {
-                    LOGGER << "Variance components are fixed at: " << variance.transpose() << endl;
+                    LOGGER << "Variance components are fixed at: " << variance.transpose() << std::endl;
                 } else {
-                    LOGGER << "Prior values of variance components: " << variance.transpose() << endl;
+                    LOGGER << "Prior values of variance components: " << variance.transpose() << std::endl;
                 }
             } else {
                 method = 2;
-                LOGGER << "Calculating prior values of variance components by EM-REML ..." << endl;
+                LOGGER << "Calculating prior values of variance components by EM-REML ..." << std::endl;
             }
         }
         if (iteration == 1) {
@@ -111,7 +111,7 @@ REMLOptimizer::UnivariateResult runIteration(
             for (int i = 0; i < componentCount; i++) {
                 LOGGER << variableNames[componentIndices[i]] << "\t";
             }
-            LOGGER << endl;
+            LOGGER << std::endl;
         }
 
         // The legacy ts/tp pairs only fill the unused local timing variables, so
@@ -160,7 +160,7 @@ REMLOptimizer::UnivariateResult runIteration(
                 variance);
             if (!inverted) {
                 if (options.forceConverge) {
-                    LOGGER << "Warning: the information matrix is not invertible." << endl;
+                    LOGGER << "Warning: the information matrix is not invertible." << std::endl;
                     informationNotInvertible = true;
                 } else {
                     LOGGER.e(0, "the information matrix is not invertible.");
@@ -216,15 +216,15 @@ REMLOptimizer::UnivariateResult runIteration(
                 LOGGER << LOGGER.setprecision(5) << variance[i] << "\t";
             }
             if (constraintCount > 0) {
-                LOGGER << "(" << constraintCount << " component(s) constrained)" << endl;
+                LOGGER << "(" << constraintCount << " component(s) constrained)" << std::endl;
             } else {
-                LOGGER << endl;
+                LOGGER << std::endl;
             }
         } else {
             if (!input.priorVariance) {
-                LOGGER << "Updated prior values: " << variance.transpose() << endl;
+                LOGGER << "Updated prior values: " << variance.transpose() << std::endl;
             }
-            LOGGER << "logL: " << logLikelihood << endl;
+            LOGGER << "logL: " << logLikelihood << std::endl;
         }
 
         if (options.fixedVariance) {
@@ -262,17 +262,17 @@ REMLOptimizer::UnivariateResult runIteration(
     }
 
     if (options.fixedVariance) {
-        LOGGER << "Warning: the model is evaluated at fixed variance components. The (log-)likelihood might not be maximised." << endl;
+        LOGGER << "Warning: the model is evaluated at fixed variance components. The (log-)likelihood might not be maximised." << std::endl;
     } else {
         if (converged) {
-            LOGGER << "Log-likelihood ratio converged." << endl;
+            LOGGER << "Log-likelihood ratio converged." << std::endl;
         } else {
             if (options.forceConverge || options.noConverge) {
-                LOGGER << "Warning: Log-likelihood not converged. Results are not reliable." << endl;
+                LOGGER << "Warning: Log-likelihood not converged. Results are not reliable." << std::endl;
             } else if (iteration == options.maxIterations) {
                 std::stringstream errmsg;
                 errmsg << "Log-likelihood not converged (stop after " << options.maxIterations
-                       << " iteractions). \nYou can specify the option --reml-maxit to allow for more iterations." << endl;
+                       << " iteractions). \nYou can specify the option --reml-maxit to allow for more iterations." << std::endl;
                 if (options.maxIterations > 1) LOGGER.e(0, errmsg.str());
             }
         }

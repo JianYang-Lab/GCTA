@@ -99,12 +99,9 @@ uint64_t fill_inter_zero(uint64_t x) {
 typedef uint32_t halfword_t;
 const uintptr_t k1LU = (uintptr_t)1;
 
-using std::thread;
-using std::to_string;
-
-map<string, string> Geno::options;
-map<string, double> Geno::options_d;
-vector<string> Geno::processFunctions;
+std::map<std::string, std::string> Geno::options;
+std::map<std::string, double> Geno::options_d;
+std::vector<std::string> Geno::processFunctions;
 
 Geno::Geno(Pheno* pheno, Marker* marker) {
     geno_files.clear();
@@ -184,7 +181,7 @@ Geno::Geno(Pheno* pheno, Marker* marker) {
     num_byte_per_marker = (num_raw_sample + 3) / 4;
     num_byte_buffer = num_byte_per_marker * Constants::NUM_MARKER_READ;
 
-    string alleleFileName = "";
+    std::string alleleFileName = "";
     if (options.find("update_freq_file") != options.end()) {
         alleleFileName = options["update_freq_file"];
     }
@@ -194,23 +191,23 @@ Geno::Geno(Pheno* pheno, Marker* marker) {
     setFilterInfo(options_d["info_score"]);
     setFilterMiss(1.0 - options_d["geno_rate"]);
 
-    string filterprompt = "Threshold to filter variants:";
+    std::string filterprompt = "Threshold to filter variants:";
     bool outFilterPrompt = false;
     if (options_d["min_maf"] != 0.0) {
-        filterprompt += " MAF > " + to_string(options_d["min_maf"]);
+        filterprompt += " MAF > " + std::to_string(options_d["min_maf"]);
         outFilterPrompt = true;
     }
     if (options_d["max_maf"] != 0.5) {
-        filterprompt += string(outFilterPrompt ? "," : "") + " MAF < " + to_string(options_d["max_maf"]);
+        filterprompt += std::string(outFilterPrompt ? "," : "") + " MAF < " + std::to_string(options_d["max_maf"]);
         outFilterPrompt = true;
     }
     if (options_d["info_score"] != 0.0) {
-        filterprompt += string(outFilterPrompt ? "," : "") + " imputation INFO score > " + to_string(options_d["info_score"]);
+        filterprompt += std::string(outFilterPrompt ? "," : "") + " imputation INFO score > " + std::to_string(options_d["info_score"]);
         outFilterPrompt = true;
     }
 
     if (options_d["geno_rate"] != 1.0) {
-        filterprompt += string(outFilterPrompt ? "," : "") + " missingness rate < " + to_string(options_d["geno_rate"]);
+        filterprompt += std::string(outFilterPrompt ? "," : "") + " missingness rate < " + std::to_string(options_d["geno_rate"]);
         outFilterPrompt = true;
     }
     if (outFilterPrompt) {
@@ -266,7 +263,7 @@ void Geno::init_keep() {
 }
 
 void Geno::setSexMode() {
-    std::map<string, vector<string>> t_option;
+    std::map<std::string, std::vector<std::string>> t_option;
     t_option["--chrx"] = {};
     t_option["--filter-sex"] = {};
     Pheno::registerOption(t_option);
@@ -279,13 +276,13 @@ void Geno::setSexMode() {
 bool Geno::filterMAF() {
     if ((options_d["min_maf"] != 0.0) || (options_d["max_maf"] != 0.5)) {
         LOGGER.i(0, "Computing allele frequencies...");
-        vector<function<void(uint64_t*, int)>> callBacks;
-        callBacks.push_back(bind(&Geno::freq64, this, _1, _2));
+        std::vector<std::function<void(uint64_t*, int)>> callBacks;
+        callBacks.push_back(std::bind(&Geno::freq64, this, std::placeholders::_1, std::placeholders::_2));
         loop_64block(this->marker->get_extract_index(), callBacks);
         // We adopt the EPSILON from plink, because the double value may have some precision issue;
         double min_maf = options_d["min_maf"] * (1.0 - Constants::SMALL_EPSILON);
         double max_maf = options_d["max_maf"] * (1.0 + Constants::SMALL_EPSILON);
-        vector<uint32_t> extract_index;
+        std::vector<uint32_t> extract_index;
         double cur_AF;
 
         for (int index = 0; index != AFA1.size(); index++) {
@@ -296,8 +293,8 @@ bool Geno::filterMAF() {
             }
         }
 
-        vector<double> AFA1o = AFA1;
-        vector<uint32_t> countMarkerso = countMarkers;
+        std::vector<double> AFA1o = AFA1;
+        std::vector<uint32_t> countMarkerso = countMarkers;
 
         AFA1.resize(extract_index.size());
         countMarkers.resize(extract_index.size());
@@ -311,7 +308,7 @@ bool Geno::filterMAF() {
 
         marker->keep_extracted_index(extract_index);
 
-        LOGGER.i(0, to_string(extract_index.size()) + " SNPs remain from --maf or --max-maf,  ");
+        LOGGER.i(0, std::to_string(extract_index.size()) + " SNPs remain from --maf or --max-maf,  ");
         num_marker_freq = extract_index.size();
         bFreqFiltered = true;
         num_finished_markers = 0;
@@ -321,18 +318,18 @@ bool Geno::filterMAF() {
     }
 }
 
-void Geno::init_AF(string alleleFileName) {
+void Geno::init_AF(std::string alleleFileName) {
     AFA1.clear();
     countMarkers.clear();
     if (!alleleFileName.empty()) {
         LOGGER.i(0, "Reading frequencies from [" + alleleFileName + "]...");
-        vector<int> field_return = {2};
-        vector<string> fields;
-        vector<bool> a_rev;
+        std::vector<int> field_return = {2};
+        std::vector<std::string> fields;
+        std::vector<bool> a_rev;
         marker->matchSNPListFile(alleleFileName, 3, field_return, fields, a_rev, false);
 
         AFA1.resize(a_rev.size());
-        vector<uint32_t> extract_index;
+        std::vector<uint32_t> extract_index;
         bool filterByMaf = false;
         for (int i = 0; i < a_rev.size(); i++) {
             double af;
@@ -357,10 +354,10 @@ void Geno::init_AF(string alleleFileName) {
                 AFA1[i] = af;
             }
         }
-        LOGGER.i(0, "Frequencies of " + to_string(AFA1.size()) + " SNPs are updated.");
+        LOGGER.i(0, "Frequencies of " + std::to_string(AFA1.size()) + " SNPs are updated.");
 
         marker->keep_extracted_index(extract_index);
-        vector<double> AFA1o = AFA1;
+        std::vector<double> AFA1o = AFA1;
 
         AFA1.resize(extract_index.size());
         countMarkers.resize(extract_index.size());
@@ -382,17 +379,17 @@ void Geno::init_AsyncBuffer() {
     asyncBuffer = new AsyncBuffer<uint8_t>(num_byte_buffer);
 }
 
-void Geno::read_bed(const vector<uint32_t>& raw_marker_index) {
+void Geno::read_bed(const std::vector<uint32_t>& raw_marker_index) {
 
     // init start index for each file
-    vector<int32_t> pos;
+    std::vector<int32_t> pos;
     pos.push_back(-1);
     for (int i = 0; i != geno_files.size() - 1; i++) {
         pos.push_back(marker->count_raw(i) - 1);
     }
 
     // init files handles;
-    vector<FILE*> pFiles;
+    std::vector<FILE*> pFiles;
     for (auto& cur_bed_file : geno_files) {
         FILE* pFile = fopen(cur_bed_file.c_str(), "rb");
         if (pFile == NULL) {
@@ -574,13 +571,13 @@ int nextBufIndex(int curIndex) {
     return (curIndex + 1) % 3;
 }
 
-void Geno::readGeno(const vector<uint32_t>& extractIndex) {
+void Geno::readGeno(const std::vector<uint32_t>& extractIndex) {
     (this->*readGenoFuncs[genoFormat])(extractIndex);
 }
 
-void Geno::readGeno_bed(const vector<uint32_t>& extractIndex) {
-    const vector<uint32_t> raw_marker_index = marker->get_extract_index();
-    vector<uint32_t> rawIndices(extractIndex.size());
+void Geno::readGeno_bed(const std::vector<uint32_t>& extractIndex) {
+    const std::vector<uint32_t> raw_marker_index = marker->get_extract_index();
+    std::vector<uint32_t> rawIndices(extractIndex.size());
     std::transform(extractIndex.begin(), extractIndex.end(), rawIndices.begin(),
                    [&raw_marker_index](size_t pos) { return raw_marker_index[pos]; });
 
@@ -621,9 +618,9 @@ void Geno::readGeno_bed(const vector<uint32_t>& extractIndex) {
     }
 }
 
-void Geno::readGeno_pgen(const vector<uint32_t>& extractIndex) {
-    const vector<uint32_t> raw_marker_index = marker->get_extract_index();
-    vector<uint32_t> rawIndices(extractIndex.size());
+void Geno::readGeno_pgen(const std::vector<uint32_t>& extractIndex) {
+    const std::vector<uint32_t> raw_marker_index = marker->get_extract_index();
+    std::vector<uint32_t> rawIndices(extractIndex.size());
     std::transform(extractIndex.begin(), extractIndex.end(), rawIndices.begin(),
                    [&raw_marker_index](size_t pos) { return raw_marker_index[pos]; });
 
@@ -680,10 +677,10 @@ void Geno::getGenoDouble_pgen(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
         LOGGER.e(0, "GCTA can't support mix hard-call and dosage currently.");
     }
 
-    vector<double> rawGeno(keepSampleCT);
+    std::vector<double> rawGeno(keepSampleCT);
     plink2::Dosage16ToDoublesMinus9(cur_buf, dosage_present, dosage_main, keepSampleCT, dosage_ct, rawGeno.data());
 
-    vector<bool> maleMask(keepSampleCT, false);
+    std::vector<bool> maleMask(keepSampleCT, false);
     for (auto index : keepMaleExtractIndex) maleMask[index] = true;
 
     uint32_t validN = 0;
@@ -811,7 +808,7 @@ void Geno::getGenoDouble_bed(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
     if (isSexXY != 1) {
         PgenReader::CountHardFreqMissExt(cur_buf, keepMaskInterPtr, rawSampleCT, keepSampleCT, &snpinfo, f_std);
     } else {
-        string errmsg;
+        std::string errmsg;
         PgenReader::CountHardFreqMissExtX(cur_buf, keepMaskInterPtr, maleMaskInterPtr, rawSampleCT, keepSampleCT, keepMaleSampleCT, &snpinfo, errmsg, iDC == 1, f_std);
     }
     uint32_t curExtractIndex = gbuf->extractedMarkerIndex;
@@ -923,9 +920,9 @@ void Geno::getGenoDouble_bed(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
     gbuf->valid = false;
 }
 
-void Geno::readGeno_bgen(const vector<uint32_t>& extractIndex) {
-    const vector<uint32_t> raw_marker_index = marker->get_extract_index();
-    vector<uint32_t> rawIndices(extractIndex.size());
+void Geno::readGeno_bgen(const std::vector<uint32_t>& extractIndex) {
+    const std::vector<uint32_t> raw_marker_index = marker->get_extract_index();
+    std::vector<uint32_t> rawIndices(extractIndex.size());
     std::transform(extractIndex.begin(), extractIndex.end(), rawIndices.begin(),
                    [&raw_marker_index](size_t pos) { return raw_marker_index[pos]; });
 
@@ -951,7 +948,7 @@ void Geno::readGeno_bgen(const vector<uint32_t>& extractIndex) {
             fseek(bgenFile, pos, SEEK_SET);
             if (fread(g_buf, sizeof(char), size, bgenFile) != size) {
                 int lag_index = rawIndex - baseIndexLookup[fileIndex];
-                LOGGER.e(0, "can't read " + to_string(lag_index) + "th SNP in [" + geno_files[fileIndex] + "].");
+                LOGGER.e(0, "can't read " + std::to_string(lag_index) + "th SNP in [" + geno_files[fileIndex] + "].");
             }
             g_buf += bgenRawGenoBuf1PtrSize;
         }
@@ -989,7 +986,7 @@ void Geno::setMaleWeight(double& weight, bool& needWeight) {
 void Geno::getGenoDouble_bgen(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
     uintptr_t* cur_buf = buf + idx * bgenRawGenoBuf1PtrSize;
     int fileIndex = fileIndexBuf[curBufferIndex];
-    string error_promp = to_string(gbuf->extractedMarkerIndex) + "th SNP of [" + geno_files[fileIndex] + "].";
+    std::string error_promp = std::to_string(gbuf->extractedMarkerIndex) + "th SNP of [" + geno_files[fileIndex] + "].";
     BgenVariant variant(
         compressFormats[fileIndex],
         reinterpret_cast<const uint8_t*>(cur_buf),
@@ -998,7 +995,7 @@ void Geno::getGenoDouble_bgen(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
     const uint8_t* sample_ploidy = variant.ploidy();
     bool is_phased = variant.phased();
 
-    vector<uint32_t> miss_index;
+    std::vector<uint32_t> miss_index;
 
     uint8_t isSexXY = isMarkersSexXYs[curBufferIndex];
 
@@ -1006,12 +1003,12 @@ void Geno::getGenoDouble_bgen(uintptr_t* buf, int idx, GenoBufItem* gbuf) {
     uint64_t dosage_sum = 0, fij_sum = 0, dosage2_sum = 0;
     uint32_t validN = 0;
     uint32_t validAllele = 0;
-    vector<uint32_t> dosages(keepSampleCT);
+    std::vector<uint32_t> dosages(keepSampleCT);
     uint32_t max_dos = mask * 2 + 1;
     bool has_miss = false;
 
     uint32_t curSampleCT = keepSampleCT;
-    vector<uint32_t>* curSampleIndexPtr = &sampleKeepIndex;
+    std::vector<uint32_t>* curSampleIndexPtr = &sampleKeepIndex;
 
     for (int j = 0; j < curSampleCT; j++) {
         uint32_t sindex = (*curSampleIndexPtr)[j];
@@ -1223,10 +1220,10 @@ bool Geno::getGenoHasInfo() {
     return hasInfo;
 }
 
-void Geno::loopDouble(const vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, vector<function<void(uintptr_t* buf, const vector<uint32_t>& exIndex)>> callbacks, bool showLog) {
+void Geno::loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, std::vector<std::function<void(uintptr_t* buf, const std::vector<uint32_t>& exIndex)>> callbacks, bool showLog) {
 
     preGenoDouble(numMarkerBuf, bMakeGeno, bGenoCenter, bGenoStd, bMakeMiss);
-    thread read_thread([this, &extractIndex]() { this->readGeno(extractIndex); });
+    std::thread read_thread([this, &extractIndex]() { this->readGeno(extractIndex); });
     // main loop
 
     LOGGER.ts("LOOP_GENO_PRE");
@@ -1248,8 +1245,8 @@ void Geno::loopDouble(const vector<uint32_t>& extractIndex, int numMarkerBuf, bo
         int nMarker = numMarkersReadBlocks[curBufferIndex];
         uint32_t endIndex = nFinishedMarker + nMarker;
         endIndex = endIndex > nTMarker ? nTMarker : endIndex;
-        vector<uint32_t> curExtractIndex(extractIndex.begin() + nFinishedMarker,
-                                         extractIndex.begin() + endIndex);
+        std::vector<uint32_t> curExtractIndex(extractIndex.begin() + nFinishedMarker,
+                                              extractIndex.begin() + endIndex);
 
         for (auto callback : callbacks) {
             callback(r_buf, curExtractIndex);
@@ -1294,10 +1291,10 @@ void Geno::openGFiles() {
     closeGFiles();
     gFiles.resize(geno_files.size());
     for (int i = 0; i < geno_files.size(); i++) {
-        string cur_filename = geno_files[i];
+        std::string cur_filename = geno_files[i];
         gFiles[i] = fopen(cur_filename.c_str(), "rb");
         if (gFiles[i] == NULL) {
-            LOGGER.e(0, "failed to open genotype [" + cur_filename + "], " + string(strerror(errno)));
+            LOGGER.e(0, "failed to open genotype [" + cur_filename + "], " + std::string(strerror(errno)));
         }
     }
 }
@@ -1324,7 +1321,7 @@ void Geno::sum_geno_x(uint64_t* buf, int num_marker) {
     int cur_num_marker_read = num_marker;
     uint64_t* gender_mask = keep_male_mask;
 
-    vector<string> out_contents;
+    std::vector<std::string> out_contents;
     out_contents.resize(cur_num_marker_read);
 
     #pragma omp parallel for schedule(dynamic)
@@ -1369,7 +1366,7 @@ void Geno::sum_geno_x(uint64_t* buf, int num_marker) {
         out_contents[cur_marker_index] = os.str();
     }
 
-    std::copy(out_contents.begin(), out_contents.end(), std::ostream_iterator<string>(osOut, "\n"));
+    std::copy(out_contents.begin(), out_contents.end(), std::ostream_iterator<std::string>(osOut, "\n"));
 
     num_marker_freq += num_marker;
 }
@@ -1419,12 +1416,12 @@ union Geno_prob {
     uint32_t value = 0;
 };
 
-void Geno::bgen2bed(const vector<uint32_t>& raw_marker_index) {
+void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
     init_keep();
     LOGGER << "Old bgen 2 bed" << std::endl;
     LOGGER.ts("LOOP_BGEN_BED");
     LOGGER.ts("LOOP_BGEN_TOT");
-    vector<uint32_t>& index_keep = pheno->get_index_keep();
+    std::vector<uint32_t>& index_keep = pheno->get_index_keep();
 
     auto buf_size = (num_raw_sample + 31) / 32;
     size_t buf_size_byte = buf_size * 8;
@@ -1458,13 +1455,13 @@ void Geno::bgen2bed(const vector<uint32_t>& raw_marker_index) {
         int z_result = uncompress((Bytef*)dec_data, &dec_size, (Bytef*)snp_data, len_comp);
         delete[] snp_data;
         if (z_result == Z_MEM_ERROR || z_result == Z_BUF_ERROR || dec_size != len_decomp) {
-            LOGGER.e(0, "decompressing genotype data error in " + to_string(raw_index) + "th SNP.");
+            LOGGER.e(0, "decompressing genotype data error in " + std::to_string(raw_index) + "th SNP.");
         }
 
         uint32_t n_sample;
         std::memcpy(&n_sample, dec_data, sizeof(n_sample));
         if (n_sample != num_raw_sample) {
-            LOGGER.e(0, "inconsistent number of samples in " + to_string(raw_index) + "th SNP.");
+            LOGGER.e(0, "inconsistent number of samples in " + std::to_string(raw_index) + "th SNP.");
         }
         uint16_t num_alleles;
         std::memcpy(&num_alleles, dec_data + 4, sizeof(num_alleles));
@@ -1492,7 +1489,7 @@ void Geno::bgen2bed(const vector<uint32_t>& raw_marker_index) {
         }
 
         if (len_prob != double_byte_per_prob * n_sample) {
-            LOGGER.e(0, "malformed data in " + to_string(raw_index) + "th SNP.");
+            LOGGER.e(0, "malformed data in " + std::to_string(raw_index) + "th SNP.");
         }
 
         uint32_t base_value = (1 << bits_prob) - 1;
@@ -1533,7 +1530,7 @@ void Geno::bgen2bed(const vector<uint32_t>& raw_marker_index) {
                         geno_value = 1;
                     }
                 } else {
-                    LOGGER.e(0, "multi-allelic SNPs detected in the " + to_string(raw_index) + "th SNP.");
+                    LOGGER.e(0, "multi-allelic SNPs detected in the " + std::to_string(raw_index) + "th SNP.");
                 }
                 buf_ptr[item_byte] += geno_value << move_byte;
             }
@@ -1573,7 +1570,7 @@ void Geno::bgen2bed(const vector<uint32_t>& raw_marker_index) {
                         geno_value = 2;
                     }
                 } else {
-                    LOGGER.e(0, " multi-allelic SNPs detected in the " + to_string(raw_index) + "th SNP.");
+                    LOGGER.e(0, " multi-allelic SNPs detected in the " + std::to_string(raw_index) + "th SNP.");
                 }
                 buf_ptr[item_byte] += geno_value << move_byte;
             }
@@ -1603,7 +1600,7 @@ void Geno::bgen2bed(const vector<uint32_t>& raw_marker_index) {
 }
 
 void Geno::save_bed(uint64_t* buf, int num_marker) {
-    const string err_string = "can't write to [" + options["out"] + ".bed].";
+    const std::string err_string = "can't write to [" + options["out"] + ".bed].";
     if (hOut == NULL) {
         hOut = fopen((options["out"] + ".bed").c_str(), "wb");
         if (hOut == NULL) {
@@ -1867,7 +1864,7 @@ void Geno::move_geno(uint8_t* buf, uint64_t* keep_list, uint32_t num_raw_sample,
     }
 }
 
-void Geno::loop_64block(const vector<uint32_t>& raw_marker_index, vector<function<void(uint64_t* buf, int num_marker)>> callbacks, bool showLog) {
+void Geno::loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* buf, int num_marker)>> callbacks, bool showLog) {
     init_keep();
     init_AsyncBuffer();
     // show log also act as function that
@@ -1878,7 +1875,7 @@ void Geno::loop_64block(const vector<uint32_t>& raw_marker_index, vector<functio
             num_marker_freq = 0;
         }
     }
-    thread read_thread([this, &raw_marker_index]() { this->read_bed(raw_marker_index); });
+    std::thread read_thread([this, &raw_marker_index]() { this->read_bed(raw_marker_index); });
 
     uint8_t* r_buf = NULL;
     bool isEOF = false;
@@ -2006,7 +2003,7 @@ void Geno::makeMarkerX(uint64_t* buf, int cur_marker, double* w_buf, bool center
 
 void Geno::setMAF(double val) {
     if (val < 0) {
-        LOGGER.e(0, "MAF can't be negative: " + to_string(val));
+        LOGGER.e(0, "MAF can't be negative: " + std::to_string(val));
     }
     this->min_maf = val * (1.0 - Constants::SMALL_EPSILON);
     deterFilterMAF();
@@ -2046,8 +2043,8 @@ void Geno::setFilterMiss(double val) {
     this->dFilterMiss = val;
 }
 
-void Geno::addOneFileOption(string key_store, string append_string, string key_name,
-                            map<string, vector<string>> options_in) {
+void Geno::addOneFileOption(std::string key_store, std::string append_string, std::string key_name,
+                            std::map<std::string, std::vector<std::string>> options_in) {
     if (options_in.find(key_name) != options_in.end()) {
         if (options_in[key_name].size() == 1) {
             options[key_store] = options_in[key_name][0] + append_string;
@@ -2065,7 +2062,7 @@ void Geno::addOneFileOption(string key_store, string append_string, string key_n
     }
 }
 
-int Geno::registerOption(map<string, vector<string>>& options_in) {
+int Geno::registerOption(std::map<std::string, std::vector<std::string>>& options_in) {
     int return_value = 0;
     addOneFileOption("geno_file", ".bed", "--bfile", options_in);
     addOneFileOption("bgen_file", "", "--bgen", options_in);
@@ -2131,7 +2128,7 @@ int Geno::registerOption(map<string, vector<string>>& options_in) {
     addOneValOption<double>("dos_dc", "--dc", options_in, options_d, -1.0, -1.0, 1.0);
 
     options_d["hard_call_thresh"] = 0.9;
-    string flag = "--hard-call-thresh";
+    std::string flag = "--hard-call-thresh";
     if (options_in.find(flag) != options_in.end()) {
         auto option = options_in[flag];
         if (options.size() == 1) {
@@ -2195,8 +2192,8 @@ int Geno::registerOption(map<string, vector<string>>& options_in) {
         processFunctions.push_back("recodet");
         options["recode_method"] = "nomiss";
         if (options_in["--recodet"].size() > 0) {
-            string cop = options_in["--recodet"][0];
-            vector<string> ops = {"nomiss", "raw", "std"};
+            std::string cop = options_in["--recodet"][0];
+            std::vector<std::string> ops = {"nomiss", "raw", "std"};
             if (std::find(ops.begin(), ops.end(), cop) != ops.end()) {
                 options["recode_method"] = cop;
             } else {
@@ -2217,7 +2214,7 @@ int Geno::registerOption(map<string, vector<string>>& options_in) {
     if (options_in.find("--sum-geno-x") != options_in.end()) {
         processFunctions.push_back("sum_geno_x");
         options["sex"] = "yes";
-        std::map<string, vector<string>> t_option;
+        std::map<std::string, std::vector<std::string>> t_option;
         t_option["--chrx"] = {};
         t_option["--filter-sex"] = {};
         Pheno::registerOption(t_option);
@@ -2230,7 +2227,7 @@ int Geno::registerOption(map<string, vector<string>>& options_in) {
 }
 
 void Geno::processFreq() {
-    string name_out = options["out"] + ".frq";
+    std::string name_out = options["out"] + ".frq";
     int buf_size = 23068672;
     osBuf.resize(buf_size);
     osOut.rdbuf()->pubsetbuf(&osBuf[0], buf_size);
@@ -2248,11 +2245,11 @@ void Geno::processFreq() {
     LOGGER << "Computing allele frequencies and saving them to [" << name_out << "]..." << std::endl;
 
     int nMarker = 128;
-    vector<uint32_t> extractIndex(marker->count_extract());
+    std::vector<uint32_t> extractIndex(marker->count_extract());
     std::iota(extractIndex.begin(), extractIndex.end(), 0);
 
-    vector<function<void(uintptr_t*, const vector<uint32_t>&)>> callBacks;
-    callBacks.push_back(bind(&Geno::freq_func, this, _1, _2));
+    std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> callBacks;
+    callBacks.push_back(std::bind(&Geno::freq_func, this, std::placeholders::_1, std::placeholders::_2));
 
     numMarkerOutput = 0;
     loopDouble(extractIndex, nMarker, false, false, false, false, callBacks);
@@ -2263,7 +2260,7 @@ void Geno::processFreq() {
 }
 
 void Geno::processRecodet() {
-    string name_out = options["out"] + ".xmat";
+    std::string name_out = options["out"] + ".xmat";
     int buf_size = 23068672;
     osBuf.resize(buf_size);
     osOut.rdbuf()->pubsetbuf(&osBuf[0], buf_size);
@@ -2279,7 +2276,7 @@ void Geno::processRecodet() {
 
     LOGGER << "Recoding genotypes and saving them to [" << name_out << "]..." << std::endl;
     uint32_t n_sample = pheno->count_keep();
-    vector<string> phenoID = pheno->get_id(0, n_sample - 1, "|");
+    std::vector<std::string> phenoID = pheno->get_id(0, n_sample - 1, "|");
 
     for (auto& phenItem : phenoID) {
         osOut << "\t" << phenItem;
@@ -2303,11 +2300,11 @@ void Geno::processRecodet() {
     }
     bRecodeSaveMiss = saveMiss;
 
-    vector<uint32_t> extractIndex(marker->count_extract());
+    std::vector<uint32_t> extractIndex(marker->count_extract());
     std::iota(extractIndex.begin(), extractIndex.end(), 0);
 
-    vector<function<void(uintptr_t*, const vector<uint32_t>&)>> callBacks;
-    callBacks.push_back(bind(&Geno::recode_func, this, _1, _2));
+    std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> callBacks;
+    callBacks.push_back(std::bind(&Geno::recode_func, this, std::placeholders::_1, std::placeholders::_2));
 
     numMarkerOutput = 0;
     loopDouble(extractIndex, nMarker, true, center, std, saveMiss, callBacks);
@@ -2317,12 +2314,12 @@ void Geno::processRecodet() {
     LOGGER << "Saved " << numMarkerOutput << " SNPs." << std::endl;
 }
 
-void Geno::freq_func(uintptr_t* genobuf, const vector<uint32_t>& markerIndex) {
+void Geno::freq_func(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex) {
     int num_marker = markerIndex.size();
-    vector<uint8_t> isValids(num_marker);
-    vector<double> af(num_marker);
-    vector<uint32_t> nValidAllele(num_marker);
-    vector<double> info(num_marker);
+    std::vector<uint8_t> isValids(num_marker);
+    std::vector<double> af(num_marker);
+    std::vector<uint32_t> nValidAllele(num_marker);
+    std::vector<double> info(num_marker);
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < num_marker; i++) {
         uint32_t cur_marker = markerIndex[i];
@@ -2349,7 +2346,7 @@ void Geno::freq_func(uintptr_t* genobuf, const vector<uint32_t>& markerIndex) {
     }
 }
 
-void Geno::recode_func(uintptr_t* genobuf, const vector<uint32_t>& markerIndex) {
+void Geno::recode_func(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex) {
     int num_marker = markerIndex.size();
     #pragma omp parallel for ordered schedule(static, 1)
     for (int i = 0; i < num_marker; i++) {
@@ -2381,7 +2378,7 @@ void Geno::recode_func(uintptr_t* genobuf, const vector<uint32_t>& markerIndex) 
 }
 
 void Geno::processMain() {
-    vector<function<void(uint64_t*, int)>> callBacks;
+    std::vector<std::function<void(uint64_t*, int)>> callBacks;
     for (auto& process_function : processFunctions) {
         if (process_function == "freq") {
             Pheno pheno;
@@ -2409,11 +2406,11 @@ void Geno::processMain() {
             Marker marker;
             Geno geno(&pheno, &marker);
             geno.filterMAF();
-            string filename = options["out"];
+            std::string filename = options["out"];
             pheno.save_pheno(filename + ".fam");
             marker.save_marker(filename + ".bim");
             LOGGER.i(0, "Saving genotype to PLINK binary PED format [" + filename + ".bed]...");
-            callBacks.push_back(bind(&Geno::save_bed, &geno, _1, _2));
+            callBacks.push_back(std::bind(&Geno::save_bed, &geno, std::placeholders::_1, std::placeholders::_2));
             geno.loop_64block(marker.get_extract_index(), callBacks);
             geno.closeOut();
             LOGGER.i(0, "Genotype has been saved.");
@@ -2423,7 +2420,7 @@ void Geno::processMain() {
             Pheno pheno;
             Marker marker;
             Geno geno(&pheno, &marker);
-            string filename = options["out"];
+            std::string filename = options["out"];
             pheno.save_pheno(filename + ".fam");
             marker.save_marker(filename + ".bim");
             LOGGER.i(0, "Converting bgen to PLINK binary PED format [" + filename + ".bed]...");
@@ -2437,7 +2434,7 @@ void Geno::processMain() {
             Geno geno(&pheno, &marker);
             geno.filterMAF();
             LOGGER.i(0, "Summing up genotypes based on sex");
-            callBacks.push_back(bind(&Geno::sum_geno_x, &geno, _1, _2));
+            callBacks.push_back(std::bind(&Geno::sum_geno_x, &geno, std::placeholders::_1, std::placeholders::_2));
             geno.loop_64block(marker.get_extract_index(), callBacks);
             LOGGER.i(0, "Summary has been saved.");
         }

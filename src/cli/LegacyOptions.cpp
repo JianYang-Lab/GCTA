@@ -57,25 +57,25 @@ void option(int option_num, char* option_str[]) {
     int& thread_num = general.threadNum;
 
     // raw genotype data
-    string& RG_fname_file = general.rawFilenameFile;
-    string& RG_summary_file = general.rawSummaryFile;
+    std::string& RG_fname_file = general.rawFilenameFile;
+    std::string& RG_summary_file = general.rawSummaryFile;
     double& GC_cutoff = general.gcCutoff;
 
     // data management
     cli::LegacyDataOptions data;
-    string& bfile = data.bfile;
-    string& bfile2 = data.bfile2;
-    string& bfile_list = data.bfileList;
-    string& update_sex_file = data.updateSexFile;
-    string& update_freq_file = data.updateFreqFile;
-    string& update_refA_file = data.updateRefAFile;
-    string& kp_indi_file = data.keepIndiFile;
-    string& rm_indi_file = data.removeIndiFile;
-    string& extract_snp_file = data.extractSnpFile;
-    string& exclude_snp_file = data.excludeSnpFile;
-    string& extract_snp_name = data.extractSnpName;
-    string& exclude_snp_name = data.excludeSnpName;
-    string& out = data.out;
+    std::string& bfile = data.bfile;
+    std::string& bfile2 = data.bfile2;
+    std::string& bfile_list = data.bfileList;
+    std::string& update_sex_file = data.updateSexFile;
+    std::string& update_freq_file = data.updateFreqFile;
+    std::string& update_refA_file = data.updateRefAFile;
+    std::string& kp_indi_file = data.keepIndiFile;
+    std::string& rm_indi_file = data.removeIndiFile;
+    std::string& extract_snp_file = data.extractSnpFile;
+    std::string& exclude_snp_file = data.excludeSnpFile;
+    std::string& extract_snp_name = data.extractSnpName;
+    std::string& exclude_snp_name = data.excludeSnpName;
+    std::string& out = data.out;
     bool& make_bed_flag = data.makeBedFlag;
     bool& dose_mach_flag = data.doseMachFlag;
     bool& dose_mach_gz_flag = data.doseMachGzFlag;
@@ -98,13 +98,13 @@ void option(int option_num, char* option_str[]) {
     int& exclude_region_chr = data.excludeRegionChr;
     int& exclude_region_bp = data.excludeRegionBp;
     int& exclude_region_wind = data.extractRegionWind;
-    string& dose_file = data.doseFile;
-    string& dose_info_file = data.doseInfoFile;
-    string& update_impRsq_file = data.updateImpRsqFile;
+    std::string& dose_file = data.doseFile;
+    std::string& dose_info_file = data.doseInfoFile;
+    std::string& update_impRsq_file = data.updateImpRsqFile;
     double& maf = data.maf;
     double& max_maf = data.maxMaf;
     double& dose_Rsq_cutoff = data.doseRsqCutoff;
-    vector<string>& multi_bfiles = data.multiBfiles;
+    std::vector<std::string>& multi_bfiles = data.multiBfiles;
 
     // GRM
     cli::LegacyGrmOptions grm;
@@ -129,21 +129,21 @@ void option(int option_num, char* option_str[]) {
     int& dosage_compen = grm.dosageCompen;
     int& out_pc_num = grm.outPcNum;
     int& make_grm_mtd = grm.makeGrmMtd;
-    string& grm_file = grm.grmFile;
+    std::string& grm_file = grm.grmFile;
 
     // population and projection
     cli::LegacyPopulationOptions population;
     bool& pcl_flag = population.pclFlag;
     bool& project_flag = population.projectFlag;
-    string& paa_file = population.paaFile;
-    string& pc_file = population.pcFile;
-    string& project_file = population.projectFile;
+    std::string& paa_file = population.paaFile;
+    std::string& pc_file = population.pcFile;
+    std::string& project_file = population.projectFile;
     int& project_N = population.projectN;
 
     // LD
     cli::LegacyLdOptions ld;
-    string& LD_file = ld.ldFile;
-    string& ld_score_multi_file = ld.ldScoreMultiFile;
+    std::string& LD_file = ld.ldFile;
+    std::string& ld_score_multi_file = ld.ldScoreMultiFile;
     bool& LD = ld.ld;
     bool& LD_search = ld.ldSearch;
     bool& LD_i = ld.ldI;
@@ -171,11 +171,11 @@ void option(int option_num, char* option_str[]) {
     double& simu_h2 = simulation.simuH2;
     double& simu_K = simulation.simuK;
     double& simu_seed = simulation.simuSeed;
-    string& simu_causal = simulation.simuCausal;
+    std::string& simu_causal = simulation.simuCausal;
 
     // estimate genetic distance based on hapmap_data
     bool& hapmap_genet_dst = simulation.hapmapGenetDst;
-    string& hapmap_genet_dst_file = simulation.hapmapGenetDstFile;
+    std::string& hapmap_genet_dst_file = simulation.hapmapGenetDstFile;
 
     // REML analysis
     cli::LegacyRemlOptions reml;
@@ -210,23 +210,23 @@ void option(int option_num, char* option_str[]) {
     int& reml_inv_method = reml.remlInvMethod;
     bool& cv_blup = reml.cvBlup;
     bool& HE_reg_bivar_flag = reml.heRegBivarFlag;
-    string& weight_file = reml.weightFile;
-    string& phen_file = reml.phenFile;
-    string& qcovar_file = reml.qcovarFile;
-    string& covar_file = reml.covarFile;
-    string& qgxe_file = reml.qgxeFile;
-    string& gxe_file = reml.gxeFile;
-    string& blup_indi_file = reml.blupIndiFile;
-    vector<double>& reml_priors = reml.remlPriors;
-    vector<double>& reml_priors_var = reml.remlPriorsVar;
-    vector<double>& fixed_rg_val = reml.fixedRgVal;
-    vector<int>& reml_drop = reml.remlDrop;
+    std::string& weight_file = reml.weightFile;
+    std::string& phen_file = reml.phenFile;
+    std::string& qcovar_file = reml.qcovarFile;
+    std::string& covar_file = reml.covarFile;
+    std::string& qgxe_file = reml.qgxeFile;
+    std::string& gxe_file = reml.gxeFile;
+    std::string& blup_indi_file = reml.blupIndiFile;
+    std::vector<double>& reml_priors = reml.remlPriors;
+    std::vector<double>& reml_priors_var = reml.remlPriorsVar;
+    std::vector<double>& fixed_rg_val = reml.fixedRgVal;
+    std::vector<int>& reml_drop = reml.remlDrop;
 
     // Joint analysis of GWAS MA
     cli::LegacyCojoOptions cojo;
-    string& massoc_file = cojo.massocFile;
-    string& massoc_init_snplist = cojo.massocInitSnplist;
-    string& massoc_cond_snplist = cojo.massocCondSnplist;
+    std::string& massoc_file = cojo.massocFile;
+    std::string& massoc_init_snplist = cojo.massocInitSnplist;
+    std::string& massoc_cond_snplist = cojo.massocCondSnplist;
     int& massoc_wind = cojo.massocWind;
     int& massoc_top_SNPs = cojo.massocTopSNPs;
     int& massoc_mld_slct_alg = cojo.massocMldSlctAlg;
@@ -246,29 +246,29 @@ void option(int option_num, char* option_str[]) {
     bool& mlma_flag = mlma.mlmaFlag;
     bool& mlma_loco_flag = mlma.mlmaLocoFlag;
     bool& mlma_no_adj_covar = mlma.mlmaNoAdjCovar;
-    string& subtract_grm_file = mlma.subtractGrmFile;
+    std::string& subtract_grm_file = mlma.subtractGrmFile;
 
     // Fst
     bool& fst_flag = population.fstFlag;
-    string& subpopu_file = population.subpopuFile;
+    std::string& subpopu_file = population.subpopuFile;
 
     // fastBAT gene-based association test
     cli::LegacyBatOptions bat;
     bool& sbat_seg_flag = bat.sbatSegFlag;
     double& sbat_ld_cutoff = bat.sbatLdCutoff;
     bool& sbat_write_snpset = bat.sbatWriteSnpset;
-    string& sbat_sAssoc_file = bat.sbatSAssocFile;
-    string& sbat_gAnno_file = bat.sbatGAnnoFile;
-    string& sbat_snpset_file = bat.sbatSnpsetFile;
+    std::string& sbat_sAssoc_file = bat.sbatSAssocFile;
+    std::string& sbat_gAnno_file = bat.sbatGAnnoFile;
+    std::string& sbat_snpset_file = bat.sbatSnpsetFile;
     int& sbat_wind = bat.sbatWind;
     int& sbat_seg_size = bat.sbatSegSize;
 
     // mBAT gene-based association test
     double& mbat_svd_gamma = bat.mbatSvdGamma;
     bool& mbat_write_snpset = bat.mbatWriteSnpset;
-    string& mbat_sAssoc_file = bat.mbatSAssocFile;
-    string& mbat_gAnno_file = bat.mbatGAnnoFile;
-    string& mbat_snpset_file = bat.mbatSnpsetFile;
+    std::string& mbat_sAssoc_file = bat.mbatSAssocFile;
+    std::string& mbat_gAnno_file = bat.mbatGAnnoFile;
+    std::string& mbat_snpset_file = bat.mbatSnpsetFile;
     int& mbat_wind = bat.mbatWind;
     bool& mbat_print_all_p = bat.mbatPrintAllP;
 
@@ -278,14 +278,14 @@ void option(int option_num, char* option_str[]) {
     bool& gwas_data_flag = population.gwasDataFlag;
     bool& gwas_adj_pc_flag = population.gwasAdjPcFlag;
     int& pc_adj_wind_size = population.pcAdjWindSize;
-    string& pcadjust_list_file = population.pcadjustListFile;
+    std::string& pcadjust_list_file = population.pcadjustListFile;
 
     int argc = option_num;
-    vector<char*> argv(option_num + 2);
+    std::vector<char*> argv(option_num + 2);
     for (i = 0; i < option_num; i++) argv[i] = option_str[i];
     argv[option_num] = const_cast<char*>("gcta");
     argv[option_num + 1] = const_cast<char*>("gcta");
-    LOGGER << "Accepted options:" << endl;
+    LOGGER << "Accepted options:" << std::endl;
     for (i = 1; i < argc; i++) {
         if (cli::legacyOptionRegistry().find(argv[i]) != nullptr) {
             const cli::ParseResult parsed = cli::parseCommandLine(
@@ -333,48 +333,48 @@ void option(int option_num, char* option_str[]) {
         }
         if (strcmp(argv[i], "gcta") == 0) break;
         else {
-            stringstream errmsg;
+            std::stringstream errmsg;
             errmsg << "\n  invalid option \"" << argv[i] << "\".\n";
             LOGGER.e(0, errmsg.str());
         }
     }
     // conflicted options
-    LOGGER << endl;
+    LOGGER << std::endl;
     if (bfile2_flag && !bfile_flag) LOGGER.e(0, "the option --bfile2 should always go with the option --bfile.");
     if (bfile_flag && grm_cutoff > -1.0) LOGGER.e(0, "the --grm-cutoff option is invalid when used in combination with the --bfile option.");
     if (m_grm_flag) {
         if (grm_flag) {
             grm_flag = false;
-            LOGGER << "Warning: --grm option suppressed by the --mgrm option." << endl;
+            LOGGER << "Warning: --grm option suppressed by the --mgrm option." << std::endl;
         }
         if (grm_cutoff > -1.0) {
             grm_cutoff = -2.0;
-            LOGGER << "Warning: --grm-cutoff option suppressed by the --mgrm option." << endl;
+            LOGGER << "Warning: --grm-cutoff option suppressed by the --mgrm option." << std::endl;
         }
     }
     if (pca_flag) {
         if (grm_adj_fac > -1.0) {
             grm_adj_fac = -2.0;
-            LOGGER << "Warning: --grm-adj option suppressed by the --pca option." << endl;
+            LOGGER << "Warning: --grm-adj option suppressed by the --pca option." << std::endl;
         } else if (dosage_compen > -1) {
             grm_adj_fac = -2;
-            LOGGER << "Warning: --dosage-compen option suppressed by the --pca option." << endl;
+            LOGGER << "Warning: --dosage-compen option suppressed by the --pca option." << std::endl;
         }
     }
     if (!gxe_file.empty() && !grm_flag && !m_grm_flag) {
-        LOGGER << "Warning: --gxe option is ignored because there is no --grm or --mgrm option specified." << endl;
+        LOGGER << "Warning: --gxe option is ignored because there is no --grm or --mgrm option specified." << std::endl;
         gxe_file = "";
     }
     if (pred_rand_eff && !grm_flag && !m_grm_flag) {
-        LOGGER << "Warning: --reml-pred-rand option is ignored because there is no --grm or --mgrm option specified." << endl;
+        LOGGER << "Warning: --reml-pred-rand option is ignored because there is no --grm or --mgrm option specified." << std::endl;
         pred_rand_eff = false;
     }
     if (cv_blup && !grm_flag && !m_grm_flag) {
-        LOGGER << "Warning: --cvblup option is ignored because there is no --grm or --mgrm option specified." << endl;
+        LOGGER << "Warning: --cvblup option is ignored because there is no --grm or --mgrm option specified." << std::endl;
         cv_blup = false;
     }
     if (cv_blup && pred_rand_eff) {
-        LOGGER << "Warning: --reml-pred-rand options is ignored because --cvblup does more than this option" << endl;
+        LOGGER << "Warning: --reml-pred-rand options is ignored because --cvblup does more than this option" << std::endl;
         pred_rand_eff = false;
     }
 
@@ -383,15 +383,15 @@ void option(int option_num, char* option_str[]) {
     if ((dose_beagle_flag || dose_mach_flag || dose_mach_gz_flag) && dominance_flag) LOGGER.e(0, "unable to calculate the GRM for dominance effect using imputed dosage data.");
     if (make_grm_xchar_flag && dominance_flag) LOGGER.e(0, "unable to calculate the GRM for dominance effect for the X chromosome.");
     if (mlma_flag || mlma_loco_flag) {
-        if (!gxe_file.empty()) LOGGER << "Warning: the option --gxe option is disabled in this analysis." << endl;
-        if (!update_sex_file.empty()) LOGGER << "Warning: the option --update-sex option is disabled in this analysis." << endl;
-        if (grm_adj_fac > -1.0) LOGGER << "Warning: the option --grm-adj option is disabled in this analysis." << endl;
-        if (dosage_compen > -1.0) LOGGER << "Warning: the option --dc option is disabled in this analysis." << endl;
-        if (est_fix_eff) LOGGER << "Warning: the option --reml-est-fix option is disabled in this analysis." << endl;
-        if (est_fix_eff_var) LOGGER << "Warning: the option --reml-est-fix-varcov option is disabled in this analysis." << endl;
-        if (pred_rand_eff) LOGGER << "Warning: the option --reml-pred-rand option is disabled in this analysis." << endl;
-        if (cv_blup) LOGGER << "Warning: the option --cvblup option is disabled in this analysis." << endl;
-        if (reml_lrt_flag) LOGGER << "Warning: the option --reml-lrt option is disabled in this analysis." << endl;
+        if (!gxe_file.empty()) LOGGER << "Warning: the option --gxe option is disabled in this analysis." << std::endl;
+        if (!update_sex_file.empty()) LOGGER << "Warning: the option --update-sex option is disabled in this analysis." << std::endl;
+        if (grm_adj_fac > -1.0) LOGGER << "Warning: the option --grm-adj option is disabled in this analysis." << std::endl;
+        if (dosage_compen > -1.0) LOGGER << "Warning: the option --dc option is disabled in this analysis." << std::endl;
+        if (est_fix_eff) LOGGER << "Warning: the option --reml-est-fix option is disabled in this analysis." << std::endl;
+        if (est_fix_eff_var) LOGGER << "Warning: the option --reml-est-fix-varcov option is disabled in this analysis." << std::endl;
+        if (pred_rand_eff) LOGGER << "Warning: the option --reml-pred-rand option is disabled in this analysis." << std::endl;
+        if (cv_blup) LOGGER << "Warning: the option --cvblup option is disabled in this analysis." << std::endl;
+        if (reml_lrt_flag) LOGGER << "Warning: the option --reml-lrt option is disabled in this analysis." << std::endl;
     }
     if (bivar_reml_flag && prevalence_flag) LOGGER.e(0, "--prevalence option is not compatible with --reml-bivar option. Please check the --reml-bivar-prevalence option!");
 
@@ -402,14 +402,14 @@ void option(int option_num, char* option_str[]) {
     }
     // OpenMP
     if (thread_flag) {
-        if (thread_num == 1) LOGGER << "Note: This is a multi-thread program. You could specify the number of threads by the --thread-num option to speed up the computation if there are multiple processors in your machine." << endl;
-        else LOGGER << "Note: the program will be running on " << thread_num << " threads." << endl;
+        if (thread_num == 1) LOGGER << "Note: This is a multi-thread program. You could specify the number of threads by the --thread-num option to speed up the computation if there are multiple processors in your machine." << std::endl;
+        else LOGGER << "Note: the program will be running on " << thread_num << " threads." << std::endl;
     }
 
     // set autosome
     if (autosome_flag) {
         if (extract_chr_start == extract_chr_end && extract_chr_start != 0) {
-            LOGGER << "Warning: --autosome option omitted. You have specified the chromosome to analysis." << endl;
+            LOGGER << "Warning: --autosome option omitted. You have specified the chromosome to analysis." << std::endl;
         } else {
             extract_chr_start = 1;
             extract_chr_end = autosome_num;
@@ -418,14 +418,14 @@ void option(int option_num, char* option_str[]) {
     if (make_grm_xchar_flag) extract_chr_start = extract_chr_end = (autosome_num + 1);
 
     // Implement
-    LOGGER << endl;
+    LOGGER << std::endl;
     if (!RG_fname_file.empty()) {
         if (RG_summary_file.empty()) LOGGER.e(0, "please input the summary information for the raw data files by the option --raw-summary.");
         RawIllumina::convert(RG_summary_file, RG_fname_file, GC_cutoff, out);
         return;
     }
     if (bfile_flag && hapmap_genet_dst) {
-        vector<GeneticDistance::Marker> markers = GeneticDistance::readPlinkBim(bfile + ".bim");
+        std::vector<GeneticDistance::Marker> markers = GeneticDistance::readPlinkBim(bfile + ".bim");
         GeneticDistance::writeHapMap(hapmap_genet_dst_file, autosome_num, markers, out);
         return;
     }
@@ -653,7 +653,7 @@ void option(int option_num, char* option_str[]) {
     };
     if (bfile_flag) {
         if (bfile2_flag) {
-            LOGGER << "There are two datasets specified (in PLINK binary PED format).\nReading dataset 1 ..." << endl;
+            LOGGER << "There are two datasets specified (in PLINK binary PED format).\nReading dataset 1 ..." << std::endl;
             if (update_freq_file.empty()) LOGGER.e(0, "since there are two datasets, you should update the allele frequencies calculated from the combined dataset.");
         }
         // Read the list, if there are multiple bfiles
@@ -757,7 +757,7 @@ void option(int option_num, char* option_str[]) {
         if (!exclude_snp_file.empty()) pter_gcta->exclude_snp(exclude_snp_file);
         if (!extract_snp_name.empty()) pter_gcta->extract_single_snp(extract_snp_name);
         if (!exclude_snp_name.empty()) pter_gcta->exclude_single_snp(exclude_snp_name);
-        if (extract_chr_start > 0) LOGGER << "Warning: the option --chr, --autosome or --nonautosome is inactive for dosage data." << endl;
+        if (extract_chr_start > 0) LOGGER << "Warning: the option --chr, --autosome or --nonautosome is inactive for dosage data." << std::endl;
         if (!update_refA_file.empty()) pter_gcta->update_ref_A(update_refA_file);
         if (dose_mach_flag) pter_gcta->read_imp_dose_mach(dose_file, kp_indi_file, rm_indi_file, blup_indi_file);
         else if (dose_mach_gz_flag) pter_gcta->read_imp_dose_mach_gz(dose_file, kp_indi_file, rm_indi_file, blup_indi_file);

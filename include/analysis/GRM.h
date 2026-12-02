@@ -27,10 +27,6 @@
 #include <utility>
 #include <vector>
 
-using std::pair;
-using std::string;
-using std::vector;
-
 class GRM {
   public:
     GRM(Pheno* pheno, Marker* marker);
@@ -46,37 +42,37 @@ class GRM {
         if (geno) delete geno;
     };
 
-    void calculate_GRM(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
-    void calculate_GRM_blas(uintptr_t* genobuf, const vector<uint32_t>& markerIndex);
+    void calculate_GRM(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
+    void calculate_GRM_blas(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
 
     void N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cmask);
     void allocate_N();
     void deduce_GRM();
-    vector<uint32_t> divide_parts(uint32_t from, uint32_t to, uint32_t num_parts);
-    vector<uint32_t> divide_parts_mem(uint32_t n_sample, uint32_t num_parts);
+    std::vector<uint32_t> divide_parts(uint32_t from, uint32_t to, uint32_t num_parts);
+    std::vector<uint32_t> divide_parts_mem(uint32_t n_sample, uint32_t num_parts);
 
-    static int registerOption(map<string, vector<string>>& options_in);
+    static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();
     void processMakeGRM();
     void processMakeGRMX();
 
-    void loop_block(vector<function<void(double* buf, int num_block)>> callbacks = vector<function<void(double* buf, int num_block)>>());
+    void loop_block(std::vector<std::function<void(double* buf, int num_block)>> callbacks = std::vector<std::function<void(double* buf, int num_block)>>());
     void cut_rel(float thresh, bool no_grm = false);
     void prune_fam(float thresh, bool isSparse = true, float* val = NULL);
-    void unify_grm(string mgrm_file, string out_file);
-    void subtract_grm(string mgrm_file, string out_file);
+    void unify_grm(std::string mgrm_file, std::string out_file);
+    void subtract_grm(std::string mgrm_file, std::string out_file);
 
   private:
     Pheno* pheno = NULL;
     Marker* marker = NULL;
     Geno* geno = NULL;
-    vector<uint32_t> index_keep;
+    std::vector<uint32_t> index_keep;
     uint32_t part;
     uint32_t num_parts;
     uint32_t num_individual;
     uint64_t num_grm;
-    pair<uint32_t, uint32_t> part_keep_indices; // the index in pheno keep index;
-    vector<pair<int, int>> index_grm_pairs;
+    std::pair<uint32_t, uint32_t> part_keep_indices; // the index in pheno keep index;
+    std::vector<std::pair<int, int>> index_grm_pairs;
 
     double* grm = NULL;
     uint32_t* N = NULL;
@@ -99,7 +95,7 @@ class GRM {
     double GRM_table[Constants::NUM_MARKER_READ][8];
     double (*lookup_GRM_table)[num_lookup_table] = NULL;
 
-    vector<uint16_t> elements = {0, 2, 3, 4, 5, 6, 7};
+    std::vector<uint16_t> elements = {0, 2, 3, 4, 5, 6, 7};
     uint64_t num_byte_geno;
     uint64_t num_byte_cmask;
     int reg_bit_width;
@@ -115,26 +111,26 @@ class GRM {
 
     void output_id();
 
-    string o_name;
+    std::string o_name;
 
-    static map<string, string> options;
-    static map<string, double> options_d;
-    static map<string, bool> options_b;
-    static vector<string> processFunctions;
+    static std::map<std::string, std::string> options;
+    static std::map<std::string, double> options_d;
+    static std::map<std::string, bool> options_b;
+    static std::vector<std::string> processFunctions;
 
-    string grm_file;
+    std::string grm_file;
     int num_byte_buffer;
     uint64_t num_subjects;
-    vector<string> grm_ids;
+    std::vector<std::string> grm_ids;
     const int num_byte_GRM_read = 100 * 1024 * 1024;
-    vector<uint64_t> byte_part_grms;
+    std::vector<uint64_t> byte_part_grms;
 
     void outBinFile(FILE* sFile, FILE* dFile);
 
     bool isDominance = false;
     bool isMtd = false;
     int nMarkerBlock = 128;
-    vector<double> sd;
+    std::vector<double> sd;
     uint32_t numValidMarkers = 0;
 
     GenoBufItem* gbufitems = NULL;

@@ -7,6 +7,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace cli {
@@ -34,7 +35,12 @@ struct ParseResult {
 
 class OptionError : public std::runtime_error {
   public:
-    using std::runtime_error::runtime_error;
+    OptionError(const char* message) : std::runtime_error(message) {
+    }
+    OptionError(const std::string& message) : std::runtime_error(message) {
+    }
+    OptionError(std::string&& message) : std::runtime_error(std::move(message)) {
+    }
 };
 
 // Parses argv[1, argc) through the registry. By default the literal token

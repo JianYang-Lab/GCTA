@@ -243,7 +243,7 @@ void MLMAWorkflow::run() {
     MLMA::BlockReader readBlock = [this](int start, int count) {
         std::vector<int> indices(count);
         for (int k = start, l = 0; l < count; k++, l++) indices[l] = k;
-        MatrixXf block;
+        Eigen::MatrixXf block;
         make_XMat_subset(block, indices, false);
         return block;
     };
@@ -463,7 +463,7 @@ void MLMAWorkflow::runLoco() {
                                        MLMA::BlockReader readBlock = [this](int start, int count) {
                                            std::vector<int> indices(count);
                                            for (int k = start, l = 0; l < count; k++, l++) indices[l] = k;
-                                           MatrixXf block;
+                                           Eigen::MatrixXf block;
                                            make_XMat_subset(block, indices, false);
                                            return block;
                                        };

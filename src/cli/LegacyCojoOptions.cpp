@@ -13,29 +13,29 @@ void applyLegacyCojoOption(LegacyCojoOptions& options,
     switch (static_cast<LegacyOptionId>(option.id)) {
     case LegacyOptionId::CojoFile:
         options.massocFile = option.text();
-        LOGGER << "--cojo-file " << options.massocFile << endl;
+        LOGGER << "--cojo-file " << options.massocFile << std::endl;
         CommFunc::FileExist(options.massocFile);
         break;
     case LegacyOptionId::CojoSlct:
     case LegacyOptionId::CojoStepwise:
         options.massocSlctFlag = true;
         options.massocMldSlctAlg = 0;
-        LOGGER << option.flag << endl;
+        LOGGER << option.flag << std::endl;
         break;
     case LegacyOptionId::CojoForward:
         options.massocSlctFlag = true;
         options.massocMldSlctAlg = 1;
-        LOGGER << "--cojo-forward" << endl;
+        LOGGER << "--cojo-forward" << std::endl;
         break;
     case LegacyOptionId::CojoBackward:
         options.massocSlctFlag = true;
         options.massocMldSlctAlg = 2;
-        LOGGER << "--cojo-backward" << endl;
+        LOGGER << "--cojo-backward" << std::endl;
         break;
     case LegacyOptionId::CojoTopSNPs:
         options.massocSlctFlag = true;
         options.massocTopSNPs = static_cast<int>(option.integer());
-        LOGGER << "--cojo-top-SNPs " << options.massocTopSNPs << endl;
+        LOGGER << "--cojo-top-SNPs " << options.massocTopSNPs << std::endl;
         if (options.massocTopSNPs < 1 || options.massocTopSNPs > 10000) {
             LOGGER.e(0,
                      "\n --cojo-top-SNPs should be within the range from 1 to 10000.\n");
@@ -43,11 +43,11 @@ void applyLegacyCojoOption(LegacyCojoOptions& options,
         break;
     case LegacyOptionId::CojoActualGeno:
         options.massocActualGenoFlag = false;
-        LOGGER << "--cojo-actual-geno is deprecated currently." << endl;
+        LOGGER << "--cojo-actual-geno is deprecated currently." << std::endl;
         break;
     case LegacyOptionId::CojoP:
         options.massocP = option.real();
-        LOGGER << "--cojo-p " << options.massocP << endl;
+        LOGGER << "--cojo-p " << options.massocP << std::endl;
         if (options.massocP > 0.05 || options.massocP <= 0) {
             LOGGER.e(0,
                      "\n --cojo-p should be within the range from 0 to 0.05.\n");
@@ -58,7 +58,7 @@ void applyLegacyCojoOption(LegacyCojoOptions& options,
         break;
     case LegacyOptionId::CojoCollinear:
         options.massocCollinear = option.real();
-        LOGGER << "--cojo-collinear " << options.massocCollinear << endl;
+        LOGGER << "--cojo-collinear " << options.massocCollinear << std::endl;
         if (options.massocCollinear > 0.99 || options.massocCollinear < 0.01) {
             LOGGER.e(0,
                      "\n --cojo-collinear should be within the ragne from 0.01 to 0.99.\n");
@@ -66,7 +66,7 @@ void applyLegacyCojoOption(LegacyCojoOptions& options,
         break;
     case LegacyOptionId::CojoWind:
         options.massocWind = static_cast<int>(option.integer());
-        LOGGER << "--cojo-wind " << options.massocWind << endl;
+        LOGGER << "--cojo-wind " << options.massocWind << std::endl;
         if (options.massocWind > 100000) {
             LOGGER.e(0,
                      "\n invalid value for --cojo-wind. Valid range: 100 ~ 100000\n");
@@ -75,30 +75,30 @@ void applyLegacyCojoOption(LegacyCojoOptions& options,
         break;
     case LegacyOptionId::CojoJoint:
         options.massocJointFlag = true;
-        LOGGER << "--cojo-joint" << endl;
+        LOGGER << "--cojo-joint" << std::endl;
         break;
     case LegacyOptionId::CojoCond:
         options.massocCondSnplist = option.text();
-        LOGGER << "--cojo-cond " << options.massocCondSnplist << endl;
+        LOGGER << "--cojo-cond " << options.massocCondSnplist << std::endl;
         break;
     case LegacyOptionId::CojoGc:
         options.massocGcFlag = true;
         if (option.values.empty()) {
             options.massocGcVal = -1;
-            LOGGER << "--cojo-gc " << endl;
+            LOGGER << "--cojo-gc " << std::endl;
         } else {
             options.massocGcVal = option.real();
             if (options.massocGcVal < 1 || options.massocGcVal > 10) {
                 LOGGER.e(0,
                          "\n invalid value specified after --cojo-gc.\n");
             }
-            LOGGER << "--cojo-gc " << option.text() << endl;
+            LOGGER << "--cojo-gc " << option.text() << std::endl;
         }
         break;
     case LegacyOptionId::CojoSblup:
         options.massocSblupFlag = true;
         options.massocSblupFac = option.real();
-        LOGGER << "--cojo-sblup " << options.massocSblupFac << endl;
+        LOGGER << "--cojo-sblup " << options.massocSblupFac << std::endl;
         if (options.massocSblupFac < 0) {
             LOGGER.e(0, "\n invalid value for --cojo-sblup.\n");
         }

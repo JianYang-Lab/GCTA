@@ -82,11 +82,11 @@ REMLAnalysis::Result<Scalar> REMLAnalysis::run(const Input<Scalar>& input) {
 
     LOGGER << "\nPerforming " << (input.bivariate ? "bivariate" : "")
            << " REML analysis ... (Note: may take hours depending on sample size)."
-           << endl;
+           << std::endl;
     if (input.sampleCount < 10) LOGGER.e(0, "sample size is too small.");
     LOGGER << input.sampleCount << " observations, " << input.covariates.cols()
            << " fixed effect(s), and " << input.componentIndices.size()
-           << " variance component(s)(including residual variance)." << endl;
+           << " variance component(s)(including residual variance)." << std::endl;
 
     const int sampleCount = input.sampleCount;
     const int covariateCount = static_cast<int>(input.covariates.cols());

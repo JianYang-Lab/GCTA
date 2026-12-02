@@ -68,7 +68,7 @@ REMLDesign::Design<Scalar> REMLDesign::constructDesign(
             LOGGER.e(0, "no quantitative covariate is found.");
         }
         LOGGER << quantitativeCovariateCount
-               << " quantitative variable(s) included as covariate(s)." << endl;
+               << " quantitative variable(s) included as covariate(s)." << std::endl;
         design.columnCount += quantitativeCovariateCount;
     }
 
@@ -86,7 +86,7 @@ REMLDesign::Design<Scalar> REMLDesign::constructDesign(
             }
         }
         LOGGER << discreteCovariateCount
-               << " discrete variable(s) included as covariate(s)." << endl;
+               << " discrete variable(s) included as covariate(s)." << std::endl;
         discreteDummies.resize(discreteCovariateCount);
         for (i = 0; i < discreteCovariateCount; i++) {
             std::stringstream error;

@@ -5,8 +5,6 @@
 
 #include <cstring>
 
-using std::string;
-
 #if defined(__linux__) && GCTA_CPU_x86
 #include <cpuid.h>
 
@@ -36,7 +34,7 @@ static bool is_amd() {
     memcpy(vendor, &ebx, 4);
     memcpy(vendor + 4, &edx, 4);
     memcpy(vendor + 8, &ecx, 4);
-    string vendor_string(vendor);
+    std::string vendor_string(vendor);
     return vendor_string == "AuthenticAMD" || vendor_string == "HygonGenuine";
 }
 
@@ -65,7 +63,7 @@ void initialize() {
     initialized = true;
 #if defined(__linux__) && GCTA_CPU_x86
     const char* requested = getenv("GCTA_NUMERIC_BACKEND");
-    string choice = requested ? requested : "auto";
+    std::string choice = requested ? requested : "auto";
     if (choice != "auto" && choice != "mkl" && choice != "openblas") {
         LOGGER.e(0, "unknown numerical backend: " + choice + ". Expected auto, mkl, or openblas.");
     }

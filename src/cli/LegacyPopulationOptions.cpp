@@ -15,22 +15,22 @@ void applyLegacyPopulationOption(LegacyPopulationOptions& options,
     switch (static_cast<LegacyOptionId>(option.id)) {
     case LegacyOptionId::Paa:
         options.paaFile = option.text();
-        LOGGER << "--paa " << options.paaFile << endl;
+        LOGGER << "--paa " << options.paaFile << std::endl;
         CommFunc::FileExist(options.paaFile);
         break;
     case LegacyOptionId::Ibc:
         grm.ibc = true;
-        LOGGER << "--ibc" << endl;
+        LOGGER << "--ibc" << std::endl;
         break;
     case LegacyOptionId::IbcAll:
         grm.ibc = grm.ibcAll = true;
-        LOGGER << "--ibc-all" << endl;
+        LOGGER << "--ibc-all" << std::endl;
         break;
     case LegacyOptionId::PcLoading:
         options.pclFlag = true;
         general.threadFlag = true;
         options.pcFile = option.text();
-        LOGGER << "--pc-loading " << options.pcFile << endl;
+        LOGGER << "--pc-loading " << options.pcFile << std::endl;
         break;
     case LegacyOptionId::ProjectLoading:
         options.projectFlag = true;
@@ -38,7 +38,7 @@ void applyLegacyPopulationOption(LegacyPopulationOptions& options,
         options.projectFile = option.text(0);
         options.projectN = static_cast<int>(option.integer(1));
         LOGGER << "--project-loading " << options.projectFile << " "
-               << options.projectN << endl;
+               << options.projectN << std::endl;
         if (options.projectN < 1 || options.projectN > 1e3) {
             LOGGER.e(0, "\n invalid number of PCs to output");
         }
@@ -46,20 +46,20 @@ void applyLegacyPopulationOption(LegacyPopulationOptions& options,
     case LegacyOptionId::GwasAdjPc:
         options.gwasDataFlag = true;
         options.pcadjustListFile = option.text();
-        LOGGER << "--gwas-adj-pc " << options.pcadjustListFile << endl;
+        LOGGER << "--gwas-adj-pc " << options.pcadjustListFile << std::endl;
         CommFunc::FileExist(options.pcadjustListFile);
         break;
     case LegacyOptionId::GwasAdjPcWind:
         options.pcAdjWindSize = static_cast<int>(option.integer());
-        LOGGER << "--gwas-adj-pc-wind " << options.pcAdjWindSize << endl;
+        LOGGER << "--gwas-adj-pc-wind " << options.pcAdjWindSize << std::endl;
         break;
     case LegacyOptionId::Fst:
         options.fstFlag = true;
-        LOGGER << "--fst " << endl;
+        LOGGER << "--fst " << std::endl;
         break;
     case LegacyOptionId::SubPopu:
         options.subpopuFile = option.text();
-        LOGGER << "--sub-popu " << options.subpopuFile << endl;
+        LOGGER << "--sub-popu " << options.subpopuFile << std::endl;
         CommFunc::FileExist(options.subpopuFile);
         break;
     default:

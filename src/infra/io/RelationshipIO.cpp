@@ -8,17 +8,14 @@
 #include <iomanip>
 #include <sstream>
 
-using std::string;
-using std::vector;
-
 namespace RelationshipIO {
 
 static void write_ids(
-    const string& prefix,
-    const vector<string>& family_ids,
-    const vector<string>& individual_ids,
-    const string& matrix_file) {
-    string filename = prefix + ".grm.id";
+    const std::string& prefix,
+    const std::vector<std::string>& family_ids,
+    const std::vector<std::string>& individual_ids,
+    const std::string& matrix_file) {
+    std::string filename = prefix + ".grm.id";
     std::ofstream output(filename);
     if (!output) LOGGER.e(0, "cannot open file [" + filename + "] to write.");
     for (size_t index = 0; index < family_ids.size(); index++) {
@@ -27,14 +24,14 @@ static void write_ids(
     LOGGER << "IDs for the GRM file [" + matrix_file + "] have been saved in the file [" + filename + "]." << std::endl;
 }
 
-static string write_binary(
-    const string& prefix,
+static std::string write_binary(
+    const std::string& prefix,
     const Eigen::MatrixXd& matrix,
     const Eigen::MatrixXd& denominators) {
-    string matrix_file = prefix + ".grm.bin";
+    std::string matrix_file = prefix + ".grm.bin";
     std::fstream matrix_output(matrix_file, std::ios::out | std::ios::binary);
     if (!matrix_output) LOGGER.e(0, "cannot open file [" + matrix_file + "] to write.");
-    string count_file = prefix + ".grm.N.bin";
+    std::string count_file = prefix + ".grm.N.bin";
     std::fstream count_output(count_file, std::ios::out | std::ios::binary);
     if (!count_output) LOGGER.e(0, "cannot open file [" + count_file + "] to write.");
 
@@ -57,11 +54,11 @@ static string write_binary(
     return matrix_file;
 }
 
-static string write_gzip(
-    const string& prefix,
+static std::string write_gzip(
+    const std::string& prefix,
     const Eigen::MatrixXd& matrix,
     const Eigen::MatrixXd& denominators) {
-    string matrix_file = prefix + ".grm.gz";
+    std::string matrix_file = prefix + ".grm.gz";
     gzFile output = gzopen(matrix_file.c_str(), "wb");
     if (!output) LOGGER.e(0, "cannot open file [" + matrix_file + "] to write.");
     LOGGER << "Saving the genetic relationship matrix to the file [" + matrix_file + "] (in compressed text format)." << std::endl;
@@ -71,7 +68,7 @@ static string write_gzip(
             line << std::scientific << std::setprecision(6)
                  << row + 1 << '\t' << column + 1 << '\t'
                  << denominators(row, column) << '\t' << matrix(row, column) << std::endl;
-            string data = line.str();
+            std::string data = line.str();
             if (gzwrite(output, data.data(), static_cast<unsigned int>(data.size())) != static_cast<int>(data.size())) {
                 gzclose(output);
                 LOGGER.e(0, "failed to write [" + matrix_file + "].");
@@ -84,16 +81,16 @@ static string write_gzip(
 }
 
 void write(
-    const string& prefix,
-    const vector<string>& family_ids,
-    const vector<string>& individual_ids,
+    const std::string& prefix,
+    const std::vector<std::string>& family_ids,
+    const std::vector<std::string>& individual_ids,
     const Eigen::MatrixXd& matrix,
     const Eigen::MatrixXd& denominators,
     bool binary) {
     if (family_ids.size() != individual_ids.size() || family_ids.size() != static_cast<size_t>(matrix.rows())) {
         LOGGER.e(0, "inconsistent relationship matrix and sample IDs.");
     }
-    string matrix_file = binary ? write_binary(prefix, matrix, denominators) : write_gzip(prefix, matrix, denominators);
+    std::string matrix_file = binary ? write_binary(prefix, matrix, denominators) : write_gzip(prefix, matrix, denominators);
     write_ids(prefix, family_ids, individual_ids, matrix_file);
 }
 

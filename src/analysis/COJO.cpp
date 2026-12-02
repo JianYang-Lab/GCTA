@@ -542,7 +542,7 @@ void COJO::selectStepwise(const StepwiseState<Scalar>& state) {
     int prev_num = 0;
     int algorithm = state.algorithm;
     if (algorithm == 0 && state.pCutoff > 1e-3) {
-        LOGGER << "Switched to perform a forward model selection because the significance level is too low..." << endl;
+        LOGGER << "Switched to perform a forward model selection because the significance level is too low..." << std::endl;
         algorithm = 1;
     }
     bool slct_only_contain_remain = true;
@@ -575,7 +575,7 @@ void COJO::selectStepwise(const StepwiseState<Scalar>& state) {
         }
         if (!slct_only_contain_remain) {
             if (state.selected.size() % 5 == 0 && state.selected.size() > static_cast<size_t>(prev_num))
-                LOGGER << state.selected.size() << " associated SNPs have been selected." << endl;
+                LOGGER << state.selected.size() << " associated SNPs have been selected." << std::endl;
             if (state.selected.size() > static_cast<size_t>(prev_num)) prev_num = state.selected.size();
             if (state.selected.size() >= state.topSNPs) break;
         }
@@ -590,11 +590,11 @@ void COJO::selectStepwise(const StepwiseState<Scalar>& state) {
     }
 
     if (state.pCutoff > 1e-3) {
-        LOGGER << "Performing backward elimination..." << endl;
+        LOGGER << "Performing backward elimination..." << std::endl;
         state.backwardCallback(state.selected, state.effects,
                                state.standardErrors, state.pvalues);
     }
-    LOGGER << "Finally, " << state.selected.size() << " associated SNPs are selected." << endl;
+    LOGGER << "Finally, " << state.selected.size() << " associated SNPs are selected." << std::endl;
 }
 
 template void COJO::summaryMoments<float>(const Vector<float>&, const Vector<float>&,

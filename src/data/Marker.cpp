@@ -34,15 +34,12 @@
 #include <numeric>
 #include <utility>
 
-using std::to_string;
-using std::unique_ptr;
-
-map<string, string> Marker::options;
-map<string, int> Marker::options_i;
+std::map<std::string, std::string> Marker::options;
+std::map<std::string, int> Marker::options_i;
 
 Marker::Marker() {
     for (uint8_t index = 0; index <= options_i["last_chr"]; index++) {
-        chr_maps[to_string(index)] = index;
+        chr_maps[std::to_string(index)] = index;
     }
     int last_chr_autosome = options_i["last_chr_autosome"];
     chr_maps["X"] = last_chr_autosome + 1;
@@ -96,13 +93,13 @@ Marker::Marker() {
     }
 
     if (options.find("extract_file") != options.end()) {
-        vector<string> extractlist = read_snplist(options["extract_file"]);
+        std::vector<std::string> extractlist = read_snplist(options["extract_file"]);
         LOGGER << "Get " << extractlist.size() << " SNPs from list [" << options["extract_file"] << "]." << std::endl;
         extract_marker(extractlist, true);
     }
 
     if (options.find("exclude_file") != options.end()) {
-        vector<string> excludelist = read_snplist(options["exclude_file"]);
+        std::vector<std::string> excludelist = read_snplist(options["exclude_file"]);
         LOGGER << "Get " << excludelist.size() << " SNPs from list [" << options["exclude_file"] << "]." << std::endl;
         extract_marker(excludelist, false);
     }
@@ -110,12 +107,12 @@ Marker::Marker() {
 
     if (options.find("update_ref_allele_file") != options.end()) {
         LOGGER.i(0, "Reading reference alleles of SNPs from [" + options["update_ref_allele_file"] + "]...");
-        vector<int> field_return;
-        vector<string> fields;
-        vector<bool> a_rev;
+        std::vector<int> field_return;
+        std::vector<std::string> fields;
+        std::vector<bool> a_rev;
         matchSNPListFile(options["update_ref_allele_file"], 2, field_return, fields, a_rev, true);
 
-        LOGGER.i(0, to_string(index_extract.size()) + " reference alleles are updated.");
+        LOGGER.i(0, std::to_string(index_extract.size()) + " reference alleles are updated.");
     }
 
     if (index_extract.size() == 0) {
@@ -123,9 +120,9 @@ Marker::Marker() {
     }
 }
 
-void Marker::matchSNPListFile(string filename, int num_min_fields, const vector<int>& field_return, vector<string>& fields, vector<bool>& a_rev, bool update_a_rev) {
-    vector<string> temp_fields;
-    vector<bool> temp_a_rev;
+void Marker::matchSNPListFile(std::string filename, int num_min_fields, const std::vector<int>& field_return, std::vector<std::string>& fields, std::vector<bool>& a_rev, bool update_a_rev) {
+    std::vector<std::string> temp_fields;
+    std::vector<bool> temp_a_rev;
     std::ifstream allele_file(filename.c_str());
     if (allele_file.fail()) {
         LOGGER.e(0, "can't open [" + filename + "] to read]");
@@ -135,13 +132,13 @@ void Marker::matchSNPListFile(string filename, int num_min_fields, const vector<
     int require_fields = (field_return.size() > 0) ? (field_return[field_return.size() - 1] + 1) : 0;
     require_fields = (max_fields > require_fields) ? max_fields : require_fields;
 
-    vector<string> marker_name, ref_allele;
-    string line;
-    vector<uint32_t> bad_lines;
+    std::vector<std::string> marker_name, ref_allele;
+    std::string line;
+    std::vector<uint32_t> bad_lines;
     int num_line = 0;
     while (std::getline(allele_file, line)) {
         num_line++;
-        vector<string> line_elements;
+        std::vector<std::string> line_elements;
         uint16_t num_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         num_elements = line_elements.size();
@@ -163,20 +160,20 @@ void Marker::matchSNPListFile(string filename, int num_min_fields, const vector<
     allele_file.close();
 
     // match snp name
-    vector<uint32_t> marker_index, ref_index;
+    std::vector<uint32_t> marker_index, ref_index;
     vector_commonIndex_sorted1(name, marker_name, marker_index, ref_index);
 
     // match alleles
-    vector<uint32_t> index_remained;
+    std::vector<uint32_t> index_remained;
     index_remained.reserve(marker_index.size());
-    vector<uint32_t> ref_index_remained;
+    std::vector<uint32_t> ref_index_remained;
     ref_index_remained.reserve(marker_index.size());
     if (ref_allele.size()) {
         temp_a_rev.reserve(marker_index.size());
         for (int i = 0; i < marker_index.size(); i++) {
             uint32_t cur_marker_index = marker_index[i];
             uint32_t cur_ref_index = ref_index[i];
-            string cur_ref = ref_allele[cur_ref_index];
+            std::string cur_ref = ref_allele[cur_ref_index];
             std::transform(cur_ref.begin(), cur_ref.end(), cur_ref.begin(), toupper);
             if (a1[cur_marker_index] == cur_ref) {
                 temp_a_rev.push_back(A_rev[cur_marker_index]);
@@ -199,16 +196,16 @@ void Marker::matchSNPListFile(string filename, int num_min_fields, const vector<
     }
 
     // match original kept list
-    vector<uint32_t> extract_index, export_index;
+    std::vector<uint32_t> extract_index, export_index;
     vector_commonIndex_sorted1(index_extract, index_remained, extract_index, export_index);
 
-    vector<uint32_t> index_common;
+    std::vector<uint32_t> index_common;
     index_common.resize(extract_index.size());
     std::transform(extract_index.begin(), extract_index.end(), index_common.begin(), [this](size_t pos) { return (this->index_extract)[pos]; });
 
     int rm_snps = index_extract.size() - index_common.size();
     if (rm_snps) {
-        LOGGER.w(0, to_string(rm_snps) + " SNPs are removed due to mismatched SNP IDs or alleles.");
+        LOGGER.w(0, std::to_string(rm_snps) + " SNPs are removed due to mismatched SNP IDs or alleles.");
     }
 
     keep_raw_index(index_common);
@@ -231,8 +228,8 @@ void Marker::matchSNPListFile(string filename, int num_min_fields, const vector<
     }
 }
 
-void Marker::read_mbim(string mfile) {
-    vector<string> mfiles;
+void Marker::read_mbim(std::string mfile) {
+    std::vector<std::string> mfiles;
     boost::split(mfiles, mfile, boost::is_any_of("\t "));
     raw_limits.clear();
     for (auto& mfile : mfiles) {
@@ -241,8 +238,8 @@ void Marker::read_mbim(string mfile) {
     }
 }
 
-void Marker::read_mpvar(string mfile) {
-    vector<string> mfiles;
+void Marker::read_mpvar(std::string mfile) {
+    std::vector<std::string> mfiles;
     boost::split(mfiles, mfile, boost::is_any_of("\t "));
     raw_limits.clear();
     for (auto& mfile : mfiles) {
@@ -251,8 +248,8 @@ void Marker::read_mpvar(string mfile) {
     }
 }
 
-void Marker::read_mbgen(string mbgen_file) {
-    vector<string> mfiles;
+void Marker::read_mbgen(std::string mbgen_file) {
+    std::vector<std::string> mfiles;
     boost::split(mfiles, mbgen_file, boost::is_any_of("\t"));
     raw_limits.clear();
     for (auto& mfile : mfiles) {
@@ -265,8 +262,8 @@ void Marker::read_mbgen(string mbgen_file) {
 }
 
 // cur_marker_index:  is the index point to position of index_extract
-vector<uint32_t> Marker::getNextWindowIndex(uint32_t cur_marker_index, uint32_t window, bool& chr_ends, bool& isX, bool retRaw) {
-    vector<uint32_t> indices;
+std::vector<uint32_t> Marker::getNextWindowIndex(uint32_t cur_marker_index, uint32_t window, bool& chr_ends, bool& isX, bool retRaw) {
+    std::vector<uint32_t> indices;
     if (cur_marker_index >= index_extract.size()) {
         chr_ends = true;
         return indices;
@@ -296,7 +293,7 @@ vector<uint32_t> Marker::getNextWindowIndex(uint32_t cur_marker_index, uint32_t 
     return indices;
 }
 
-uint32_t Marker::getNextSize(const vector<uint32_t>& rawRef, uint32_t curExtractIndex, uint32_t num, int& fileIndex, bool& chr_ends, uint8_t& isSexXY) {
+uint32_t Marker::getNextSize(const std::vector<uint32_t>& rawRef, uint32_t curExtractIndex, uint32_t num, int& fileIndex, bool& chr_ends, uint8_t& isSexXY) {
     bool success;
     const uint8_t Xchr = mapCHR("X", success);
     const uint8_t Ychr = mapCHR("Y", success);
@@ -371,11 +368,11 @@ int Marker::getMIndex(uint32_t raw_index) {
             return i;
         }
     }
-    LOGGER.e(0, "the SNP index is too large in" + to_string(raw_index));
+    LOGGER.e(0, "the SNP index is too large in" + std::to_string(raw_index));
     return 0;
 }
 
-void Marker::save_marker(string filename) {
+void Marker::save_marker(std::string filename) {
     LOGGER.i(0, "Saving SNP information to [" + filename + "]...");
     std::ofstream out(filename.c_str());
     for (auto& i : index_extract) {
@@ -383,13 +380,13 @@ void Marker::save_marker(string filename) {
             << "\t" << pd[i] << "\t" << a1[i] << "\t"
             << a2[i] << std::endl;
     }
-    LOGGER.i(0, to_string(index_extract.size()) + " SNPs saved.");
+    LOGGER.i(0, std::to_string(index_extract.size()) + " SNPs saved.");
 }
 
-void Marker::read_pvar(string pvar_file) {
+void Marker::read_pvar(std::string pvar_file) {
     LOGGER.i(0, "Reading PLINK2 PVAR file from [" + pvar_file + "]...");
-    vector<string> head;
-    map<int, vector<string>> lists;
+    std::vector<std::string> head;
+    std::map<int, std::vector<std::string>> lists;
     int nHeader = 0;
     if (readTxtList(pvar_file, 5, head, nHeader, lists)) {
         int ncol = lists.size();
@@ -408,23 +405,23 @@ void Marker::read_pvar(string pvar_file) {
                 iA1 = 3;
                 iA2 = 4;
             } else {
-                LOGGER.e(0, "The .bim file only has " + to_string(ncol) + " columns, which is not valid.");
+                LOGGER.e(0, "The .bim file only has " + std::to_string(ncol) + " columns, which is not valid.");
             }
         } else {
             if (head[0] == "#CHROM") {
                 iChr = 0;
                 int validHeadCT = 1;
                 bool found;
-                iPOS = findElementVector(head, string("POS"), found);
+                iPOS = findElementVector(head, std::string("POS"), found);
                 if (found) validHeadCT++;
 
-                iID = findElementVector(head, string("ID"), found);
+                iID = findElementVector(head, std::string("ID"), found);
                 if (found) validHeadCT++;
 
-                iA2 = findElementVector(head, string("REF"), found);
+                iA2 = findElementVector(head, std::string("REF"), found);
                 if (found) validHeadCT++;
 
-                iA1 = findElementVector(head, string("ALT"), found);
+                iA1 = findElementVector(head, std::string("ALT"), found);
                 if (found) validHeadCT++;
 
                 if (validHeadCT != 5) {
@@ -445,7 +442,7 @@ void Marker::read_pvar(string pvar_file) {
         a2.resize(newSize);
         A_rev.resize(newSize, false);
         byte_start.resize(newSize, 1);
-        vector<uint8_t> validSNP(nrows);
+        std::vector<uint8_t> validSNP(nrows);
         #pragma omp parallel for
         for (int i = 0; i < nrows; i++) {
             uint32_t curRow = i + oriSize;
@@ -461,7 +458,7 @@ void Marker::read_pvar(string pvar_file) {
                 // gd here if need;
                 pd[curRow] = std::stoi(lists[iPOS][i]);
             } catch (std::invalid_argument&) {
-                LOGGER.e(0, "line " + to_string(nHeader + i + 1) + " contains invalid distance value.");
+                LOGGER.e(0, "line " + std::to_string(nHeader + i + 1) + " contains invalid distance value.");
             }
             auto& curA1 = lists[iA1][i];
             std::transform(curA1.begin(), curA1.end(), curA1.begin(), toupper);
@@ -486,9 +483,9 @@ void Marker::read_pvar(string pvar_file) {
         num_marker = name.size();
         num_extract = index_extract.size();
 
-        LOGGER.i(0, to_string(num_marker) + " SNPs to be included from PVAR file(s).");
+        LOGGER.i(0, std::to_string(num_marker) + " SNPs to be included from PVAR file(s).");
         if (nrows != nValidSNP) {
-            LOGGER.i(0, to_string(num_extract) + " SNPs to be included on valid chromosomes");
+            LOGGER.i(0, std::to_string(num_extract) + " SNPs to be included on valid chromosomes");
         }
 
         MarkerParam markerParam;
@@ -502,7 +499,7 @@ void Marker::read_pvar(string pvar_file) {
     }
 }
 
-void Marker::read_bim(string bim_file) {
+void Marker::read_bim(std::string bim_file) {
     LOGGER.i(0, "Reading PLINK BIM file from [" + bim_file + "]...");
     std::ifstream bim(bim_file.c_str());
     if (!bim) {
@@ -511,19 +508,19 @@ void Marker::read_bim(string bim_file) {
 
     int line_number = name.size();
     int last_length = 0;
-    string line;
+    std::string line;
     int start_line_number = name.size() + 1;
     uint8_t chr_item;
     while (std::getline(bim, line)) {
         line_number++;
-        vector<string> line_elements;
+        std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
         if (line_elements.size() < Constants::NUM_BIM_COL) {
-            LOGGER.e(0, "the bim file [" + bim_file + "], line " + to_string(line_number) + " has elements less than " + to_string(Constants::NUM_BIM_COL));
+            LOGGER.e(0, "the bim file [" + bim_file + "], line " + std::to_string(line_number) + " has elements less than " + std::to_string(Constants::NUM_BIM_COL));
         }
         if (line_number > start_line_number && line_elements.size() != last_length) {
-            LOGGER.w(0, "the bim file [" + bim_file + "], line " + to_string(line_number) +
+            LOGGER.w(0, "the bim file [" + bim_file + "], line " + std::to_string(line_number) +
                             " have different elements, take care");
         }
         // replace strings
@@ -531,7 +528,7 @@ void Marker::read_bim(string bim_file) {
         try {
             chr_item = chr_maps.at(line_elements[0]);
         } catch (std::out_of_range&) {
-            LOGGER.e(0, "Line " + to_string(line_number) + " of [" + bim_file +
+            LOGGER.e(0, "Line " + std::to_string(line_number) + " of [" + bim_file +
                             "] contains illegal chr number, please check");
         }
         chr.push_back(chr_item);
@@ -540,7 +537,7 @@ void Marker::read_bim(string bim_file) {
             gd.push_back(std::stof(line_elements[2]));
             pd.push_back(std::stoi(line_elements[3]));
         } catch (std::invalid_argument&) {
-            LOGGER.e(0, "Line " + to_string(line_number) + " of [" + bim_file +
+            LOGGER.e(0, "Line " + std::to_string(line_number) + " of [" + bim_file +
                             "] contains illegal distance value, please check");
         }
         std::transform(line_elements[4].begin(), line_elements[4].end(), line_elements[4].begin(), toupper);
@@ -557,9 +554,9 @@ void Marker::read_bim(string bim_file) {
     }
     num_marker = name.size();
     num_extract = index_extract.size();
-    LOGGER.i(0, to_string(num_marker) + " SNPs to be included from BIM file(s).");
+    LOGGER.i(0, std::to_string(num_marker) + " SNPs to be included from BIM file(s).");
     if (num_marker != num_extract) {
-        LOGGER.i(0, to_string(num_extract) + " SNPs to be included on valid chromosomes");
+        LOGGER.i(0, std::to_string(num_extract) + " SNPs to be included on valid chromosomes");
     }
     bim.close();
     MarkerParam markerParam;
@@ -570,15 +567,15 @@ void Marker::read_bim(string bim_file) {
     markerParams.push_back(markerParam);
 }
 
-vector<pair<string, vector<uint32_t>>> Marker::read_gene(string gfile) {
+std::vector<std::pair<std::string, std::vector<uint32_t>>> Marker::read_gene(std::string gfile) {
     std::ifstream genein(gfile.c_str());
     if (!genein) {
         LOGGER.e(0, "cannot open the file [" + gfile + "] to read");
     }
 
-    string line;
+    std::string line;
     std::getline(genein, line);
-    vector<string> line_elements;
+    std::vector<std::string> line_elements;
     boost::split(line_elements, line, boost::is_any_of("\t "));
     boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
     int nElements;
@@ -595,32 +592,32 @@ vector<pair<string, vector<uint32_t>>> Marker::read_gene(string gfile) {
     bool bFind = false;
     uint32_t chrStartIndex = 0;
     uint32_t chrEndIndex = 0;
-    vector<uint32_t> curIndices;
+    std::vector<uint32_t> curIndices;
 
-    vector<pair<string, vector<uint32_t>>> gene;
+    std::vector<std::pair<std::string, std::vector<uint32_t>>> gene;
     while (std::getline(genein, line)) {
         line_number++;
-        vector<string> line_elements;
+        std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
         if (line_elements.size() != nElements) {
-            LOGGER.e(0, "  line " + to_string(line_number) + " has elements not equal to " + to_string(nElements));
+            LOGGER.e(0, "  line " + std::to_string(line_number) + " has elements not equal to " + std::to_string(nElements));
         }
         // replace strings
         try {
             chr_item = chr_maps.at(line_elements[1]);
         } catch (std::out_of_range&) {
-            LOGGER.e(0, "  line " + to_string(line_number) + " of [" + gfile +
+            LOGGER.e(0, "  line " + std::to_string(line_number) + " of [" + gfile +
                             "] contains invalid chr, please check");
         }
 
-        string curGeneName = line_elements[0];
+        std::string curGeneName = line_elements[0];
         int curStart, curEnd;
         try {
             curStart = std::stoi(line_elements[2]);
             curEnd = std::stoi(line_elements[3]);
         } catch (std::invalid_argument&) {
-            LOGGER.e(0, "  line " + to_string(line_number) + " of [" + gfile +
+            LOGGER.e(0, "  line " + std::to_string(line_number) + " of [" + gfile +
                             "] contains invalid position value, please check");
         }
 
@@ -650,7 +647,7 @@ vector<pair<string, vector<uint32_t>>> Marker::read_gene(string gfile) {
             curChrItem = chr_item;
         }
 
-        vector<uint32_t> indicies;
+        std::vector<uint32_t> indicies;
         for (uint32_t i = chrStartIndex; i <= chrEndIndex; i++) {
             uint32_t temp_index = index_extract[i];
             uint32_t cur_pd = pd[temp_index];
@@ -659,7 +656,7 @@ vector<pair<string, vector<uint32_t>>> Marker::read_gene(string gfile) {
             }
         }
         if (indicies.size() == 0) continue;
-        pair<string, vector<uint32_t>> pair_gene = std::make_pair(curGeneName + "\t" + to_string(curStart) + "\t" + to_string(curEnd), indicies);
+        std::pair<std::string, std::vector<uint32_t>> pair_gene = std::make_pair(curGeneName + "\t" + std::to_string(curStart) + "\t" + std::to_string(curEnd), indicies);
 
         gene.emplace_back(pair_gene);
     }
@@ -671,7 +668,7 @@ void Marker::getStartPosSize(uint32_t raw_index, uint64_t& pos, uint64_t& size) 
     size = byte_size[raw_index];
 }
 
-MarkerParam Marker::getBgenMarkerParam(FILE* h_bgen, string& outputs) {
+MarkerParam Marker::getBgenMarkerParam(FILE* h_bgen, std::string& outputs) {
     // check file formats
     uint32_t start_byte = read1Byte<uint32_t>(h_bgen);
     uint32_t start_data_block = start_byte + 4;
@@ -681,7 +678,7 @@ MarkerParam Marker::getBgenMarkerParam(FILE* h_bgen, string& outputs) {
     uint32_t n_variants_total = read1Byte<uint32_t>(h_bgen);
 
     auto n_sample = read1Byte<uint32_t>(h_bgen);
-    outputs = outputs + to_string(n_sample) + " samples, " + to_string(n_variants_total) + " SNPs.\n";
+    outputs = outputs + std::to_string(n_sample) + " samples, " + std::to_string(n_variants_total) + " SNPs.\n";
 
     char magic[5];
     readBytes<char>(h_bgen, 4, magic);
@@ -745,17 +742,17 @@ MarkerParam Marker::getBgenMarkerParam(FILE* h_bgen, string& outputs) {
 
 #define RCSTR(TEMP) std::string(reinterpret_cast<const char*>(TEMP))
 
-void Marker::read_bgen_index(string bgen_file) {
+void Marker::read_bgen_index(std::string bgen_file) {
     sqlite3* db;
     int rc;
-    string index_fname = bgen_file + ".bgi";
-    string query_file = "file:" + index_fname + "?nolock=1";
+    std::string index_fname = bgen_file + ".bgi";
+    std::string query_file = "file:" + index_fname + "?nolock=1";
     LOGGER.i(0, "Loading bgen index from [" + index_fname + "]...");
     rc = sqlite3_open_v2(query_file.c_str(), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, NULL);
 
-    string prompt_index = "'bgenix -g test.bgen -index'";
+    std::string prompt_index = "'bgenix -g test.bgen -index'";
     if (rc) {
-        LOGGER.e(0, "can't open the index file: " + string(sqlite3_errmsg(db)) +
+        LOGGER.e(0, "can't open the index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nIndex the bgen file by " + prompt_index + ".");
     }
 
@@ -765,10 +762,10 @@ void Marker::read_bgen_index(string bgen_file) {
     const char* sql_meta = "SELECT * FROM Metadata";
     rc = sqlite3_prepare_v2(db, sql_meta, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
-        LOGGER.e(0, "bad index file: " + string(sqlite3_errmsg(db)) +
+        LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
     }
-    string filename;
+    std::string filename;
     uint64_t file_size;
     const char* first1000bytes;
 
@@ -784,12 +781,12 @@ void Marker::read_bgen_index(string bgen_file) {
 
     FILE* h_bgen = fopen(bgen_file.c_str(), "rb");
     if (h_bgen == NULL) {
-        LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + string(strerror(errno)));
+        LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + std::string(strerror(errno)));
     }
 
     char* geno_first1000bytes = new char[num_firstNbytes];
     if (num_firstNbytes != fread(geno_first1000bytes, sizeof(char), num_firstNbytes, h_bgen)) {
-        LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + string(strerror(errno)));
+        LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + std::string(strerror(errno)));
     }
 
     if (strncmp(first1000bytes, geno_first1000bytes, num_firstNbytes) != 0) {
@@ -813,7 +810,7 @@ void Marker::read_bgen_index(string bgen_file) {
     const char* sql_var1 = "SELECT * FROM Variant";
     rc = sqlite3_prepare_v2(db, sql_allvar, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
-        LOGGER.e(0, "bad index file: " + string(sqlite3_errmsg(db)) +
+        LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
     }
     rc = sqlite3_step(stmt);
@@ -824,7 +821,7 @@ void Marker::read_bgen_index(string bgen_file) {
     }
     rc = sqlite3_finalize(stmt);
 
-    string outputs;
+    std::string outputs;
     MarkerParam markerParam = getBgenMarkerParam(h_bgen, outputs);
     LOGGER << outputs << std::endl;
     if (markerParam.rawCountSNP != n_variants_total_index) {
@@ -841,7 +838,7 @@ void Marker::read_bgen_index(string bgen_file) {
     // count the alleles
     rc = sqlite3_prepare_v2(db, sql_count, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
-        LOGGER.e(0, "bad index file: " + string(sqlite3_errmsg(db)) +
+        LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
     }
     int n_variants = 0;
@@ -849,7 +846,7 @@ void Marker::read_bgen_index(string bgen_file) {
         n_variants = sqlite3_column_int(stmt, 0);
     }
     if (rc != SQLITE_DONE) {
-        LOGGER.e(0, "bad index file: " + string(sqlite3_errmsg(db)) +
+        LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
     }
     rc = sqlite3_finalize(stmt);
@@ -869,18 +866,18 @@ void Marker::read_bgen_index(string bgen_file) {
     A_rev.reserve(cur_total_num_variants);
     byte_start.reserve(cur_total_num_variants);
     byte_size.reserve(cur_total_num_variants);
-    LOGGER.i(0, to_string(n_variants) + " SNPs to be included from bgen index file.");
+    LOGGER.i(0, std::to_string(n_variants) + " SNPs to be included from bgen index file.");
 
     // retrieve each variants
     rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
-        LOGGER.e(0, "bad index file: " + string(sqlite3_errmsg(db)) +
+        LOGGER.e(0, "bad index file: " + std::string(sqlite3_errmsg(db)) +
                         "\nTry to regenerate the index by " + prompt_index + ".");
     }
 
     int count_chr_error = 0;
     while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
-        string snp_chr = RCSTR(sqlite3_column_text(stmt, 0));
+        std::string snp_chr = RCSTR(sqlite3_column_text(stmt, 0));
         uint8_t chr_item = 0;
         bool keep_snp = true;
         try {
@@ -903,8 +900,8 @@ void Marker::read_bgen_index(string bgen_file) {
             name.push_back(RCSTR(sqlite3_column_text(stmt, 2)));
             gd.push_back(0);
             pd.push_back(sqlite3_column_int(stmt, 1));
-            string snp_a1 = RCSTR(sqlite3_column_text(stmt, 3));
-            string snp_a2 = RCSTR(sqlite3_column_text(stmt, 4));
+            std::string snp_a1 = RCSTR(sqlite3_column_text(stmt, 3));
+            std::string snp_a2 = RCSTR(sqlite3_column_text(stmt, 4));
             std::transform(snp_a1.begin(), snp_a1.end(), snp_a1.begin(), toupper);
             std::transform(snp_a2.begin(), snp_a2.end(), snp_a2.begin(), toupper);
             a1.push_back(snp_a1);
@@ -921,7 +918,7 @@ void Marker::read_bgen_index(string bgen_file) {
     }
 
     if (rc != SQLITE_DONE) {
-        LOGGER.e(0, string(sqlite3_errmsg(db)) + "\nbad index file. You may regenerate it by " + prompt_index + ".");
+        LOGGER.e(0, std::string(sqlite3_errmsg(db)) + "\nbad index file. You may regenerate it by " + prompt_index + ".");
     }
 
     sqlite3_finalize(stmt);
@@ -937,8 +934,8 @@ void Marker::read_bgen_index(string bgen_file) {
         uint64_t pos2 = byte_start[index2];
         MarkerInfo m1 = extractBgenMarkerInfo(h_bgen, pos1);
         MarkerInfo m2 = extractBgenMarkerInfo(h_bgen, pos2);
-        vector<string> allele1 = {a1[index1], a2[index1]};
-        vector<string> allele2 = {a1[index2], a2[index2]};
+        std::vector<std::string> allele1 = {a1[index1], a2[index1]};
+        std::vector<std::string> allele2 = {a1[index2], a2[index2]};
         bool success;
         if (mapCHR(m1.chr, success) != chr[index1] || m1.name != name[index1] || m1.pd != pd[index1] || m1.alleles != allele1) {
             LOGGER.e(0, "the first variant in the bgen file is not consistent with that in the index file."
@@ -973,23 +970,23 @@ MarkerInfo Marker::extractBgenMarkerInfo(FILE* h_bgen, uint64_t& pos) {
     fseek(h_bgen, Lid, SEEK_CUR);
 
     auto len_rs = read1Byte<uint16_t>(h_bgen);
-    unique_ptr<char[]> rsid(new char[len_rs + 1]());
+    std::unique_ptr<char[]> rsid(new char[len_rs + 1]());
     readBytes(h_bgen, len_rs, rsid.get());
 
     auto len_chr = read1Byte<uint16_t>(h_bgen);
-    unique_ptr<char[]> snp_chr(new char[len_chr + 1]());
+    std::unique_ptr<char[]> snp_chr(new char[len_chr + 1]());
 
     readBytes(h_bgen, len_chr, snp_chr.get());
 
-    string chr(snp_chr.get());
+    std::string chr(snp_chr.get());
 
     auto snp_pos = read1Byte<uint32_t>(h_bgen);
 
     auto n_alleles = read1Byte<uint16_t>(h_bgen);
-    vector<string> alleles;
+    std::vector<std::string> alleles;
     for (int i = 0; i < n_alleles; i++) {
         auto len_a1 = read1Byte<uint32_t>(h_bgen);
-        unique_ptr<char[]> snp_a1(new char[len_a1 + 1]());
+        std::unique_ptr<char[]> snp_a1(new char[len_a1 + 1]());
         readBytes(h_bgen, len_a1, snp_a1.get());
         std::transform(snp_a1.get(), snp_a1.get() + len_a1, snp_a1.get(), toupper);
         alleles.push_back(snp_a1.get());
@@ -999,7 +996,7 @@ MarkerInfo Marker::extractBgenMarkerInfo(FILE* h_bgen, uint64_t& pos) {
 
     MarkerInfo markerInfo;
     markerInfo.chr = chr;
-    markerInfo.name = string(rsid.get());
+    markerInfo.name = std::string(rsid.get());
     markerInfo.pd = snp_pos;
     markerInfo.alleles = alleles;
     markerInfo.A_rev = false;
@@ -1018,7 +1015,7 @@ MarkerParam Marker::getMarkerParams(int part_num) {
     }
 }
 
-uint8_t Marker::mapCHR(string chr_str, bool& success) {
+uint8_t Marker::mapCHR(std::string chr_str, bool& success) {
     uint8_t chr_item = 0;
     bool keep_snp = true;
     try {
@@ -1050,14 +1047,14 @@ uint32_t Marker::count_extract() {
     return index_extract.size();
 }
 
-vector<uint32_t>& Marker::get_extract_index() { // raw index
+std::vector<uint32_t>& Marker::get_extract_index() { // raw index
     return this->index_extract;
 }
 
-vector<uint32_t> Marker::get_extract_index_autosome() { // returns the index in keep list not raw
+std::vector<uint32_t> Marker::get_extract_index_autosome() { // returns the index in keep list not raw
     uint8_t last_auto_chr = options_i["last_chr_autosome"] + 1;
     uint8_t xy_chr = options_i["last_chr_autosome"] + 3;
-    vector<uint32_t> auto_index;
+    std::vector<uint32_t> auto_index;
     for (int i = 0; i < index_extract.size(); i++) {
         uint32_t curIndex = index_extract[i];
         if (chr[curIndex] < last_auto_chr || chr[curIndex] == xy_chr) {
@@ -1067,9 +1064,9 @@ vector<uint32_t> Marker::get_extract_index_autosome() { // returns the index in 
     return auto_index;
 }
 
-vector<uint32_t> Marker::get_extract_index_X() {
+std::vector<uint32_t> Marker::get_extract_index_X() {
     uint8_t chrx = options_i["last_chr_autosome"] + 1;
-    vector<uint32_t> auto_index;
+    std::vector<uint32_t> auto_index;
     for (int i = 0; i < index_extract.size(); i++) {
         uint32_t curIndex = index_extract[i];
         if (chr[curIndex] == chrx) {
@@ -1079,15 +1076,15 @@ vector<uint32_t> Marker::get_extract_index_X() {
     return auto_index;
 }
 
-void Marker::extract_marker(vector<string> markers, bool isExtract) {
-    vector<uint32_t> ori_index, marker_index;
+void Marker::extract_marker(std::vector<std::string> markers, bool isExtract) {
+    std::vector<uint32_t> ori_index, marker_index;
     size_t numOriMarker = markers.size();
     removeDuplicateSort(markers);
     int numDup = numOriMarker - markers.size();
-    if (numDup != 0) LOGGER.w(0, to_string(numDup) + " duplicated SNPs were ignored in the list.");
+    if (numDup != 0) LOGGER.w(0, std::to_string(numDup) + " duplicated SNPs were ignored in the list.");
 
     vector_commonIndex_sorted1(name, markers, ori_index, marker_index);
-    vector<uint32_t> remain_index;
+    std::vector<uint32_t> remain_index;
     if (isExtract) {
         std::set_intersection(index_extract.begin(), index_extract.end(),
                               ori_index.begin(), ori_index.end(),
@@ -1105,11 +1102,11 @@ void Marker::extract_marker(vector<string> markers, bool isExtract) {
         LOGGER.e(0, "no SNP remains.");
     }
 
-    LOGGER.i(0, string("After ") + (isExtract ? "extracting" : "excluding") + " SNP, " + to_string(num_extract) + " SNPs remain.");
+    LOGGER.i(0, std::string("After ") + (isExtract ? "extracting" : "excluding") + " SNP, " + std::to_string(num_extract) + " SNPs remain.");
 }
 
 void Marker::reset_exclude() {
-    vector<uint32_t> whole_index(num_marker);
+    std::vector<uint32_t> whole_index(num_marker);
     std::iota(whole_index.begin(), whole_index.end(), 0);
 
     index_exclude.resize(whole_index.size() - index_extract.size());
@@ -1119,7 +1116,7 @@ void Marker::reset_exclude() {
 }
 
 // didn't check whether in extracted list or not;
-void Marker::keep_raw_index(const vector<uint32_t>& keep_index) {
+void Marker::keep_raw_index(const std::vector<uint32_t>& keep_index) {
     index_extract.resize(keep_index.size());
     index_extract = keep_index;
 
@@ -1130,8 +1127,8 @@ void Marker::keep_raw_index(const vector<uint32_t>& keep_index) {
     reset_exclude();
 }
 
-void Marker::keep_extracted_index(const vector<uint32_t>& keep_index) {
-    vector<uint32_t> raw_index;
+void Marker::keep_extracted_index(const std::vector<uint32_t>& keep_index) {
+    std::vector<uint32_t> raw_index;
     raw_index.reserve(keep_index.size());
     for (auto index : keep_index) {
         raw_index.push_back(index_extract[index]);
@@ -1140,9 +1137,9 @@ void Marker::keep_extracted_index(const vector<uint32_t>& keep_index) {
     keep_raw_index(raw_index);
 }
 
-string Marker::get_marker(int rawindex, bool bflip) { // raw index
-    string return_string = std::to_string(chr[rawindex]) + "\t" + name[rawindex] + "\t" +
-                           std::to_string(pd[rawindex]) + "\t";
+std::string Marker::get_marker(int rawindex, bool bflip) { // raw index
+    std::string return_string = std::to_string(chr[rawindex]) + "\t" + name[rawindex] + "\t" +
+                                std::to_string(pd[rawindex]) + "\t";
     if (A_rev[rawindex] ^ bflip) {
         return return_string + a2[rawindex] + "\t" + a1[rawindex];
     } else {
@@ -1150,7 +1147,7 @@ string Marker::get_marker(int rawindex, bool bflip) { // raw index
     }
 }
 
-string Marker::getMarkerStrExtract(int extractindex, bool bflip) { // extract index
+std::string Marker::getMarkerStrExtract(int extractindex, bool bflip) { // extract index
     return get_marker(getRawIndex(extractindex), bflip);
 }
 
@@ -1168,25 +1165,25 @@ bool Marker::isEffecRevRaw(uint32_t rawIndex) {
 
 // TODO support multiple column SNP list, currently only take the first SNP list
 //  If multiple column provided, it will miss the correct SNP name.
-vector<string> Marker::read_snplist(string snplist_file) {
+std::vector<std::string> Marker::read_snplist(std::string snplist_file) {
     std::ifstream if_snplist(snplist_file.c_str());
-    vector<string> snplist;
+    std::vector<std::string> snplist;
 
-    string line;
+    std::string line;
     int line_number = 0;
     int last_length = 0;
     while (std::getline(if_snplist, line)) {
         line_number++;
-        vector<string> line_elements;
+        std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
         if (line_elements.size() < 1) {
-            LOGGER.e(0, "the SNP list file [" + snplist_file + "], line " + to_string(line_number) +
+            LOGGER.e(0, "the SNP list file [" + snplist_file + "], line " + std::to_string(line_number) +
                             " has elements less than 1");
         }
 
         if (line_number > 1 && line_elements.size() != last_length) {
-            LOGGER.w(0, "the SNP list file [" + snplist_file + "], line " + to_string(line_number) +
+            LOGGER.w(0, "the SNP list file [" + snplist_file + "], line " + std::to_string(line_number) +
                             " has different elements");
         }
         snplist.push_back(line_elements[0]);
@@ -1196,8 +1193,8 @@ vector<string> Marker::read_snplist(string snplist_file) {
     return snplist;
 }
 
-void Marker::addOneFileOption(string key_store, string append_string, string key_name,
-                              map<string, vector<string>> options_in) {
+void Marker::addOneFileOption(std::string key_store, std::string append_string, std::string key_name,
+                              std::map<std::string, std::vector<std::string>> options_in) {
     if (options_in.find(key_name) != options_in.end()) {
         if (options_in[key_name].size() == 1) {
             options[key_store] = options_in[key_name][0] + append_string;
@@ -1215,7 +1212,7 @@ void Marker::addOneFileOption(string key_store, string append_string, string key
     }
 }
 
-int Marker::registerOption(map<string, vector<string>>& options_in) {
+int Marker::registerOption(std::map<std::string, std::vector<std::string>>& options_in) {
     addOneFileOption("marker_file", ".bim", "--bfile", options_in);
     addOneFileOption("marker_file", "", "--bim", options_in);
     addOneFileOption("extract_file", "", "--extract", options_in);

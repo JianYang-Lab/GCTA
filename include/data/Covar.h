@@ -22,34 +22,30 @@
 #include <map>
 #include <string>
 
-using std::map;
-using std::string;
-using std::vector;
-
 class Covar {
   public:
     Covar();
-    bool getCommonSampleIndex(const vector<string>& sampleIDs, vector<uint32_t>& keep_index, vector<uint32_t>& covar_index);
+    bool getCommonSampleIndex(const std::vector<std::string>& sampleIDs, std::vector<uint32_t>& keep_index, std::vector<uint32_t>& covar_index);
     bool hasCovar();
     bool hasEnvir();
-    bool getCovarXRaw(const vector<string>& sampleIDs, vector<double>& X, vector<uint32_t>& keep_index);
-    bool getCovarX(const vector<string>& sampleIDs, vector<double>& X, vector<uint32_t>& keep_index);
-    bool getEnvirX(const vector<string>& sampleIDs, vector<double>& X, vector<uint32_t>& keep_index);
-    bool setCovarMapping(bool is_rcovar, vector<vector<string>>* map_order = NULL);
+    bool getCovarXRaw(const std::vector<std::string>& sampleIDs, std::vector<double>& X, std::vector<uint32_t>& keep_index);
+    bool getCovarX(const std::vector<std::string>& sampleIDs, std::vector<double>& X, std::vector<uint32_t>& keep_index);
+    bool getEnvirX(const std::vector<std::string>& sampleIDs, std::vector<double>& X, std::vector<uint32_t>& keep_index);
+    bool setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>>* map_order = NULL);
 
-    static int registerOption(map<string, vector<string>>& options_in);
+    static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();
-    static void read_covar(string filename, vector<string>& sub_list, vector<vector<double>>* covar = NULL, vector<map<string, int>>* labels = NULL, vector<int>* keep_row_p = NULL);
+    static void read_covar(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar = NULL, std::vector<std::map<std::string, int>>* labels = NULL, std::vector<int>* keep_row_p = NULL);
 
   private:
-    static map<string, string> options;
-    vector<string> sample_id;
-    vector<map<string, int>> labels_covar;
-    vector<map<string, int>> labels_rcovar;
-    vector<vector<double>> labels_covar_mapping;
-    vector<vector<double>> labels_rcovar_mapping;
-    vector<vector<double>> covar;
-    vector<vector<double>> qcovar;
-    vector<vector<double>> rcovar;
-    vector<vector<double>> envir;
+    static std::map<std::string, std::string> options;
+    std::vector<std::string> sample_id;
+    std::vector<std::map<std::string, int>> labels_covar;
+    std::vector<std::map<std::string, int>> labels_rcovar;
+    std::vector<std::vector<double>> labels_covar_mapping;
+    std::vector<std::vector<double>> labels_rcovar_mapping;
+    std::vector<std::vector<double>> covar;
+    std::vector<std::vector<double>> qcovar;
+    std::vector<std::vector<double>> rcovar;
+    std::vector<std::vector<double>> envir;
 };

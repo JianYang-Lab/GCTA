@@ -10,9 +10,7 @@
 #include <sstream>
 #include <string>
 
-using std::to_string;
-
-void addOneFileOption(string key_store, string append_string, string key_name, map<string, vector<string>> options_in, map<string, string>& options) {
+void addOneFileOption(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options) {
     if (options_in.find(key_name) != options_in.end()) {
         if (options_in[key_name].size() == 1) {
             options[key_store] = options_in[key_name][0] + append_string;
@@ -28,8 +26,8 @@ void addOneFileOption(string key_store, string append_string, string key_name, m
     }
 }
 
-void addMFileListsOption(string key_store, string append_string, string key_name, map<string, vector<string>> options_in, map<string, string>& options) {
-    string list_filename;
+void addMFileListsOption(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options) {
+    std::string list_filename;
     if (options_in.find(key_name) != options_in.end()) {
         if (options_in[key_name].size() == 1) {
             list_filename = options_in[key_name][0];
@@ -40,12 +38,12 @@ void addMFileListsOption(string key_store, string append_string, string key_name
             LOGGER.e(0, "no " + key_name + " parameter found");
         }
 
-        vector<string> m_files;
+        std::vector<std::string> m_files;
         std::ifstream m_file(list_filename);
-        string line;
+        std::string line;
         while (std::getline(m_file, line)) {
             std::istringstream iss(line);
-            string temp_fname;
+            std::string temp_fname;
             if (!(iss >> temp_fname)) {
                 continue;
             }
@@ -55,9 +53,9 @@ void addMFileListsOption(string key_store, string append_string, string key_name
         m_file.close();
 
         if (m_files.size() > 0) {
-            std::set<string> unique_mfiles;
+            std::set<std::string> unique_mfiles;
             auto ends = std::remove_if(m_files.begin(), m_files.end(),
-                                       [&unique_mfiles](const string& item) {
+                                       [&unique_mfiles](const std::string& item) {
                                            if (unique_mfiles.find(item) != unique_mfiles.end()) {
                                                return true;
                                            }
@@ -66,13 +64,13 @@ void addMFileListsOption(string key_store, string append_string, string key_name
                                        });
             m_files.erase(ends, m_files.end());
 
-            vector<string> mc_files;
+            std::vector<std::string> mc_files;
             for (auto& temp_fname : m_files) {
-                string t2_fname;
+                std::string t2_fname;
                 if (temp_fname.size() < append_string.size()) {
                     t2_fname = temp_fname + append_string;
                 } else {
-                    string ext = temp_fname.substr(temp_fname.size() - append_string.size());
+                    std::string ext = temp_fname.substr(temp_fname.size() - append_string.size());
                     if (ext == append_string) {
                         t2_fname = temp_fname;
                     } else {
@@ -94,13 +92,13 @@ void addMFileListsOption(string key_store, string append_string, string key_name
 //        false:  fail to get header. ncol = 0: all comment header, or contains blank line in the header;
 //                                    ncol != 0: head is inconsistent with contents
 //
-bool getListHeaderNew(std::ifstream* input, bool& ioerr, int& ncol, vector<string>& head, int& nHeader) {
+bool getListHeaderNew(std::ifstream* input, bool& ioerr, int& ncol, std::vector<std::string>& head, int& nHeader) {
     int startByte = 0;
     ioerr = false;
     ncol = 0;
-    string line;
+    std::string line;
     uint64_t prePos = 0;
-    string preLine;
+    std::string preLine;
     if (!input->good()) {
         ioerr = true;
         return false;
@@ -124,7 +122,7 @@ bool getListHeaderNew(std::ifstream* input, bool& ioerr, int& ncol, vector<strin
         return false;
     }
 
-    vector<string> line_elements;
+    std::vector<std::string> line_elements;
     boost::split(line_elements, line, boost::is_any_of("\t "));
     int ncol_con = line_elements.size();
 
@@ -133,7 +131,7 @@ bool getListHeaderNew(std::ifstream* input, bool& ioerr, int& ncol, vector<strin
     nHeader = curReadLine - 1;
 
     if (!preLine.empty()) {
-        vector<string> line_elements_head;
+        std::vector<std::string> line_elements_head;
         boost::split(line_elements_head, preLine, boost::is_any_of("\t "));
         int ncol_head = line_elements_head.size();
         boost::replace_all(line_elements_head[ncol_head - 1], "\r", "");
@@ -148,29 +146,29 @@ bool getListHeaderNew(std::ifstream* input, bool& ioerr, int& ncol, vector<strin
     return true;
 }
 
-bool readTxtList(string fileName, int minFields, vector<string>& head, int& nHeader, map<int, vector<string>>& lists) {
+bool readTxtList(std::string fileName, int minFields, std::vector<std::string>& head, int& nHeader, std::map<int, std::vector<std::string>>& lists) {
     std::ifstream input(fileName.c_str());
     int ncol;
     bool ioerr;
     if (getListHeaderNew(&input, ioerr, ncol, head, nHeader)) {
         if (ncol < minFields) {
-            LOGGER.e(0, "the number of fields in [" + fileName + "] is less than " + to_string(minFields) + ".");
+            LOGGER.e(0, "the number of fields in [" + fileName + "] is less than " + std::to_string(minFields) + ".");
         }
         // init the list;
         for (int i = 0; i < ncol; i++) {
             lists[i] = {};
         }
-        string line;
+        std::string line;
         int line_number = nHeader;
         while (std::getline(input, line)) {
             line_number++;
-            vector<string> line_elements;
+            std::vector<std::string> line_elements;
             boost::split(line_elements, line, boost::is_any_of("\t "));
             boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
             if (line_elements.size() < ncol) {
-                LOGGER.e(0, "the file [" + fileName + "] contains different number of elements in line " + to_string(line_number) + ".");
+                LOGGER.e(0, "the file [" + fileName + "] contains different number of elements in line " + std::to_string(line_number) + ".");
             } else if (line_elements.size() > ncol) {
-                LOGGER.w(0, "the file [" + fileName + "] contains extra number of elements in line " + to_string(line_number) + ".");
+                LOGGER.w(0, "the file [" + fileName + "] contains extra number of elements in line " + std::to_string(line_number) + ".");
             }
             for (int i = 0; i < ncol; i++) {
                 lists[i].emplace_back(line_elements[i]);
@@ -192,7 +190,7 @@ bool readTxtList(string fileName, int minFields, vector<string>& head, int& nHea
     }
 }
 
-bool checkFileReadable(string filename) {
+bool checkFileReadable(std::string filename) {
     std::ifstream f(filename.c_str());
     return f.good();
 }

@@ -13,12 +13,12 @@
 #include "infra/Logger.h"
 
 double CommFunc::Abs(const double& x) {
-    complex<double> cld(x);
-    double ldAbs = abs(cld);
+    std::complex<double> cld(x);
+    double ldAbs = std::abs(cld);
     return (ldAbs);
 }
 
-double CommFunc::sum(const vector<double>& x) {
+double CommFunc::sum(const std::vector<double>& x) {
     int size = x.size();
     int i = 0;
     double d_buf = 0.0;
@@ -26,7 +26,7 @@ double CommFunc::sum(const vector<double>& x) {
     return (double)d_buf;
 }
 
-double CommFunc::mean(const vector<double>& x) {
+double CommFunc::mean(const std::vector<double>& x) {
     int size = x.size();
     int i = 0;
     double d_buf = 0.0;
@@ -35,11 +35,11 @@ double CommFunc::mean(const vector<double>& x) {
     return (double)d_buf;
 }
 
-double CommFunc::median(const vector<double>& x) {
-    vector<double> b(x);
+double CommFunc::median(const std::vector<double>& x) {
+    std::vector<double> b(x);
     int size = b.size();
     if (size == 1) return b[0];
-    stable_sort(b.begin(), b.end());
+    std::stable_sort(b.begin(), b.end());
     if (size % 2 == 1) return b[(size - 1) / 2];
     else return (b[size / 2] + b[size / 2 - 1]) / 2;
 }
@@ -57,7 +57,7 @@ double CommFunc::quantile(const std::vector<double>& vals, double prob) {
     return quantile(Eigen::Map<const Eigen::VectorXd>(vals.data(), vals.size()), prob);
 }
 
-double CommFunc::var(const vector<double>& x) {
+double CommFunc::var(const std::vector<double>& x) {
     int size = x.size();
     if (size <= 1) return (0.0);
     int i = 0;
@@ -69,7 +69,7 @@ double CommFunc::var(const vector<double>& x) {
     return (double)s2;
 }
 
-double CommFunc::cov(const vector<double>& x, const vector<double>& y) {
+double CommFunc::cov(const std::vector<double>& x, const std::vector<double>& y) {
     int size = x.size();
     int i = 0;
     double mu1 = 0.0, mu2 = 0.0, c = 0.0;
@@ -112,15 +112,15 @@ const double CommFunc::Sign(const double& a, const double& b) {
 }
 
 int CommFunc::rand_seed() {
-    stringstream str_strm;
+    std::stringstream str_strm;
     str_strm << time(NULL);
-    string seed_str = str_strm.str();
-    reverse(seed_str.begin(), seed_str.end());
+    std::string seed_str = str_strm.str();
+    std::reverse(seed_str.begin(), seed_str.end());
     seed_str.erase(seed_str.begin() + 7, seed_str.end());
     return (abs(atoi(seed_str.c_str())));
 }
 
-void CommFunc::FileExist(string filename) {
-    ifstream ifile(filename.c_str());
+void CommFunc::FileExist(std::string filename) {
+    std::ifstream ifile(filename.c_str());
     if (!ifile) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
 }

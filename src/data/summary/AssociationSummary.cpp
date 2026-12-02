@@ -16,7 +16,7 @@ AssociationSummary::ParseResult AssociationSummary::parse(
     ParseResult result;
 
     while (input) {
-        getline(input, str_buf0);
+        std::getline(input, str_buf0);
         std::stringstream iss(str_buf0);
         iss >> snp_buf >> A1_buf >> A2_buf;
         for (char& allele : A1_buf) {

@@ -68,7 +68,7 @@ void GWASSimulationWorkflow::run() {
     }
 
     // Calculate allele frequency
-    MatrixXf X;
+    Eigen::MatrixXf X;
     make_XMat(X);
     eigenVector sd_SNP;
     std_XMat(X, sd_SNP, false, true, _options.effectModel == 0);

@@ -55,20 +55,12 @@
 
 #define ACAT_MODULE
 
-using std::bind;
-using std::function;
-using std::map;
-using std::to_string;
-using std::placeholders::_1;
-using std::placeholders::_2;
-using std::placeholders::_3;
-
 void out_ver(bool flag_outFile) {
-    function<void(int, const string&, const string&)> log;
+    std::function<void(int, const std::string&, const std::string&)> log;
     if (flag_outFile) {
-        log = bind(&Logger::l, LOGGER_P, _1, _2, _3);
+        log = std::bind(&Logger::l, LOGGER_P, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
     } else {
-        log = bind(&Logger::m, LOGGER_P, _1, _2, _3);
+        log = std::bind(&Logger::m, LOGGER_P, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
     }
 
     log(0, "*******************************************************************", "");
@@ -85,7 +77,7 @@ void out_ver(bool flag_outFile) {
     log(0, "* (C) 2010-present, Yang Lab, Westlake University", "");
     log(0, "* Please report bugs to Jian Yang <jian.yang@westlake.edu.cn>", "");
     log(0, "*******************************************************************", "");
-    log(0, string("at ") + getLocalTime() + ".", "Analysis started");
+    log(0, std::string("at ") + getLocalTime() + ".", "Analysis started");
     log(0, "Hostname: " + getHostName(), "");
     log(0, "", "");
 }
@@ -93,19 +85,19 @@ void out_ver(bool flag_outFile) {
 int main(int argc, char* argv[]) {
     out_ver(false);
     LOGGER.ts("main");
-    const vector<string> supported_flagsV2 = cli::v2SupportedFlags();
-    map<string, vector<string>> options;
-    vector<string> keys;
+    const std::vector<std::string> supported_flagsV2 = cli::v2SupportedFlags();
+    std::map<std::string, std::vector<std::string>> options;
+    std::vector<std::string> keys;
     if (argc == 1) {
         LOGGER.m(0, "Error: no analysis has been launched by the option(s)");
         LOGGER.m(0, "Please see online documentation at https://yanglab.westlake.edu.cn/software/gcta/");
         return 1;
     }
-    vector<string> subcommand_arguments;
-    string subcommand_error;
+    std::vector<std::string> subcommand_arguments;
+    std::string subcommand_error;
     if (!cli::translateSubcommand(argc, argv, subcommand_arguments, subcommand_error)) {
         LOGGER.m(0, "Error: " + subcommand_error);
-        const string command(argv[1]);
+        const std::string command(argv[1]);
         if (command == "cojo") {
             LOGGER.m(0, "Usage: gcta64 cojo select|joint [options] | cojo cond <snplist> [options] | cojo sblup <lambda> [options]");
         } else if (command == "fastbat") {
@@ -115,39 +107,39 @@ int main(int argc, char* argv[]) {
         }
         return 1;
     }
-    vector<char*> subcommand_argv;
+    std::vector<char*> subcommand_argv;
     if (!subcommand_arguments.empty()) {
         subcommand_argv.reserve(subcommand_arguments.size());
-        for (string& argument : subcommand_arguments) {
+        for (std::string& argument : subcommand_arguments) {
             subcommand_argv.push_back(argument.data());
         }
         argc = static_cast<int>(subcommand_argv.size());
         argv = subcommand_argv.data();
     }
    #ifdef ACAT_MODULE // fanghl
-    string opt_acat = "--acat";
-    string opt_gene_list = "--gene-list";
-    string arg_gene_list = "";
-    string opt_snp_list = "--snp-list";
-    string arg_snp_list = "";
-    string opt_max_af = "--max-maf";
+    std::string opt_acat = "--acat";
+    std::string opt_gene_list = "--gene-list";
+    std::string arg_gene_list = "";
+    std::string opt_snp_list = "--snp-list";
+    std::string arg_snp_list = "";
+    std::string opt_max_af = "--max-maf";
     double arg_max_af = 0.01;
-    string opt_min_sample = "--min-mac";
+    std::string opt_min_sample = "--min-mac";
     unsigned int arg_min_sample = 20;
-    string opt_extend_len = "--wind";
+    std::string opt_extend_len = "--wind";
     unsigned int arg_extend_len = 0;
-    string opt_out = "--out";
-    string arg_out = "acat_res.csv";
+    std::string opt_out = "--out";
+    std::string arg_out = "acat_res.csv";
     int ACAT_call = 0;
 
     for (int j = 1; j < argc; j++) {
         if (argv[j] == opt_acat) {
             ACAT_call = 1;
-        } else if ((j + 1) < argc && string(argv[j + 1]).substr(0, 2) != "--") {
+        } else if ((j + 1) < argc && std::string(argv[j + 1]).substr(0, 2) != "--") {
             if (argv[j] == opt_gene_list)
-                arg_gene_list = string(argv[j + 1]);
+                arg_gene_list = std::string(argv[j + 1]);
             else if (argv[j] == opt_snp_list)
-                arg_snp_list = string(argv[j + 1]);
+                arg_snp_list = std::string(argv[j + 1]);
             else if (argv[j] == opt_max_af)
                 arg_max_af = std::stof(argv[j + 1]);
             else if (argv[j] == opt_min_sample)
@@ -155,7 +147,7 @@ int main(int argc, char* argv[]) {
             else if (argv[j] == opt_extend_len)
                 arg_extend_len = std::stoi(argv[j + 1]);
             else if (argv[j] == opt_out)
-                arg_out = string(argv[j + 1]);
+                arg_out = std::string(argv[j + 1]);
         }
     }
 
@@ -187,7 +179,7 @@ int main(int argc, char* argv[]) {
 
     // Find the --out options
     if (options.find("--out") != options.end()) {
-        vector<string> outs = options["--out"];
+        std::vector<std::string> outs = options["--out"];
         if (outs.size() == 0) {
             LOGGER.e(0, "no output file name is specified in the \"--out\" option");
         } else {
@@ -204,7 +196,7 @@ int main(int argc, char* argv[]) {
     char* thread_char = getenv("OMP_NUM_THREADS");
     try {
         if (thread_char) {
-            string thread_string(thread_char);
+            std::string thread_string(thread_char);
             thread_num = std::stoi(thread_string);
             is_threaded = true;
         }
@@ -214,7 +206,7 @@ int main(int argc, char* argv[]) {
 
     bool is_thread_set = false;
     if (options.find("--thread-num") != options.end()) {
-        vector<string> thread_nums = options["--thread-num"];
+        std::vector<std::string> thread_nums = options["--thread-num"];
         if (thread_nums.size() == 1) {
             try {
                 thread_num = std::stoi(thread_nums[0]);
@@ -229,7 +221,7 @@ int main(int argc, char* argv[]) {
     }
 
     if (options.find("--threads") != options.end()) {
-        vector<string> thread_nums = options["--threads"];
+        std::vector<std::string> thread_nums = options["--threads"];
         if (is_thread_set) {
             LOGGER.e(0, "can't set the number of threads using both --thread-num and --threads");
         }
@@ -246,21 +238,21 @@ int main(int argc, char* argv[]) {
     }
 
     #ifdef _WIN32
-    _putenv_s("OMP_NUM_THREADS", to_string(thread_num).c_str());
+    _putenv_s("OMP_NUM_THREADS", std::to_string(thread_num).c_str());
     #elif defined __linux__ || defined __APPLE__
-    setenv("OMP_NUM_THREADS", to_string(thread_num).c_str(), 1);
+    setenv("OMP_NUM_THREADS", std::to_string(thread_num).c_str(), 1);
     #else
         #error Only Windows, Mac and Linux are supported.
     #endif
     omp_set_num_threads(thread_num);
 
     // end thread;
-    map<string, vector<string>> options_total = options;
+    std::map<std::string, std::vector<std::string>> options_total = options;
 
     // start register the options
     //  Please take care of the order, C++ has few reflation feature, I did in a ugly way.
-    vector<string> module_names = {"phenotype", "marker", "genotype", "covar", "GRM", "fastFAM", "LD", "ERM", "ECOJO", "GSMR", "MTCOJO"};
-    vector<int (*)(map<string, vector<string>>&)> registers = {
+    std::vector<std::string> module_names = {"phenotype", "marker", "genotype", "covar", "GRM", "fastFAM", "LD", "ERM", "ECOJO", "GSMR", "MTCOJO"};
+    std::vector<int (*)(std::map<std::string, std::vector<std::string>>&)> registers = {
         Pheno::registerOption,
         Marker::registerOption,
         Geno::registerOption,
@@ -272,7 +264,7 @@ int main(int argc, char* argv[]) {
         ECOJO::registerOption,
         GSMR::registerOption,
         MTCOJO::registerOption};
-    vector<void (*)()> processMains = {
+    std::vector<void (*)()> processMains = {
         Pheno::processMain,
         Marker::processMain,
         Geno::processMain,
@@ -285,7 +277,7 @@ int main(int argc, char* argv[]) {
         GSMR::processMain,
         MTCOJO::processMain};
 
-    vector<int> mains;
+    std::vector<int> mains;
     for (int index = 0; index != module_names.size(); index++) {
         int num_reg = registers[index](options);
         if (num_reg == 1) {
@@ -303,7 +295,7 @@ int main(int argc, char* argv[]) {
     }
 
     bool unKnownFlag = false;
-    for (string& key : keys) {
+    for (std::string& key : keys) {
         if (std::find(supported_flagsV2.begin(), supported_flagsV2.end(), key) == supported_flagsV2.end()) {
             unKnownFlag = true;
             break;
@@ -347,10 +339,10 @@ int main(int argc, char* argv[]) {
     } else {
         try {
             option(argc, argv);
-        } catch (const string& err_msg) {
+        } catch (const std::string& err_msg) {
             LOGGER.e(0, err_msg);
         } catch (const char* err_msg) {
-            LOGGER.e(0, string(err_msg));
+            LOGGER.e(0, std::string(err_msg));
         }
     }
 
@@ -359,11 +351,11 @@ int main(int argc, char* argv[]) {
     LOGGER.i(0, "at " + getLocalTime(), "Analysis finished");
     float duration = LOGGER.tp("main");
     int hours = (int)duration / 3600;
-    string time_str = (hours == 0) ? "" : (to_string(hours) + " hour" + ((hours == 1) ? " " : "s "));
+    std::string time_str = (hours == 0) ? "" : (std::to_string(hours) + " hour" + ((hours == 1) ? " " : "s "));
     int mins = (int)(duration - 3600 * hours) / 60;
-    time_str += (mins == 0) ? "" : (to_string(mins) + " minute" + ((mins == 1) ? " " : "s "));
+    time_str += (mins == 0) ? "" : (std::to_string(mins) + " minute" + ((mins == 1) ? " " : "s "));
     float seconds = duration - 3600 * hours - 60 * mins;
-    time_str = time_str + ((time_str == "") ? to_string_precision(seconds, 2) : to_string((int)seconds)) + " sec";
+    time_str = time_str + ((time_str == "") ? to_string_precision(seconds, 2) : std::to_string((int)seconds)) + " sec";
 
     #ifdef __linux__
     if (bShowAll) {

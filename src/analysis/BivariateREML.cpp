@@ -210,7 +210,7 @@ void BivariateREML::constrainCorrelation(Vector<Scalar>& varcmp,
         Vector<Scalar> eval = eigensolver.eigenvalues();
         if (eval.minCoeff() <= static_cast<Scalar>(0.0)) {
             if (count == 0) {
-                LOGGER << "Note: to constrain the correlation being from -1 to 1, a genetic (or residual) variance-covariance matrix is bended to be positive definite. In this case, the SE is unreliable." << endl;
+                LOGGER << "Note: to constrain the correlation being from -1 to 1, a genetic (or residual) variance-covariance matrix is bended to be positive definite. In this case, the SE is unreliable." << std::endl;
                 count++;
             }
             REMLBending::bendEigenvalues(eval, diagonalScale);

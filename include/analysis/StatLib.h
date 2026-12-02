@@ -17,8 +17,6 @@
 #pragma once
 #include <Eigen/Eigen>
 
-using Eigen::VectorXd;
-
 namespace StatLib {
 double pchisqd1(double x);
 double pchisqd2(double x);
@@ -30,5 +28,5 @@ double pnorm(double x, bool bLowerTail = false);
 
 bool rankContrast(int n, double* Z);
 
-VectorXd weightBetaMAF(const VectorXd& MAF, double weight_alpha, double weight_beta);
+Eigen::VectorXd weightBetaMAF(const Eigen::VectorXd& MAF, double weight_alpha, double weight_beta);
 } // namespace StatLib

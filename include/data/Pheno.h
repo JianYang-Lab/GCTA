@@ -21,65 +21,61 @@
 #include <map>
 #include <string>
 
-using std::map;
-using std::string;
-using std::vector;
-
 class Pheno {
   public:
     Pheno();
     uint8_t get_mask(uint32_t ori_index);
     void filter_sex();
     uint32_t count_raw();
-    static void set_keep(vector<string>& indi_marks, vector<string>& marks, vector<uint32_t>& keeps, bool isKeep);
-    static void reinit_rm(vector<uint32_t>& keeps, vector<uint32_t>& rms, int total_sample_number);
+    static void set_keep(std::vector<std::string>& indi_marks, std::vector<std::string>& marks, std::vector<uint32_t>& keeps, bool isKeep);
+    static void reinit_rm(std::vector<uint32_t>& keeps, std::vector<uint32_t>& rms, int total_sample_number);
     uint32_t count_keep();
     uint32_t count_male();
-    vector<string> get_id(int from_index, int to_index, string delim = "\t");
-    vector<uint32_t>& get_index_keep();
-    void get_pheno(vector<string>& ids, vector<double>& pheno);
-    void save_pheno(string filename);
-    void filter_keep_index(vector<uint32_t>& k_index);
+    std::vector<std::string> get_id(int from_index, int to_index, std::string delim = "\t");
+    std::vector<uint32_t>& get_index_keep();
+    void get_pheno(std::vector<std::string>& ids, std::vector<double>& pheno);
+    void save_pheno(std::string filename);
+    void filter_keep_index(std::vector<uint32_t>& k_index);
     void getMaskBit(uint64_t* maskp);
     uint32_t getSeed();
 
-    vector<uint32_t>& getSexValidRawIndex();
-    vector<uint32_t>& getMaleRawIndex();
-    vector<uint32_t>& getMaleExtractIndex();
+    std::vector<uint32_t>& getSexValidRawIndex();
+    std::vector<uint32_t>& getMaleRawIndex();
+    std::vector<uint32_t>& getMaleExtractIndex();
 
-    static int registerOption(map<string, vector<string>>& options);
+    static int registerOption(std::map<std::string, std::vector<std::string>>& options);
     static void processMain();
-    static vector<string> read_sublist(string sublist_file, vector<vector<double>>* phenos = NULL, vector<int>* keep_row = NULL);
+    static std::vector<std::string> read_sublist(std::string sublist_file, std::vector<std::vector<double>>* phenos = NULL, std::vector<int>* keep_row = NULL);
 
   private:
-    vector<string> fid;
-    vector<string> pid;
-    vector<string> mark;
-    vector<string> fa_id;
-    vector<string> mo_id;
-    vector<int8_t> sex;
-    vector<double> pheno;
-    vector<uint32_t> index_keep;
-    vector<uint32_t> index_rm;
+    std::vector<std::string> fid;
+    std::vector<std::string> pid;
+    std::vector<std::string> mark;
+    std::vector<std::string> fa_id;
+    std::vector<std::string> mo_id;
+    std::vector<int8_t> sex;
+    std::vector<double> pheno;
+    std::vector<uint32_t> index_keep;
+    std::vector<uint32_t> index_rm;
 
-    vector<uint32_t> index_keep_sex;
-    vector<uint32_t> index_keep_male;
-    vector<uint32_t> index_keep_male_extract; // in the sex valid
+    std::vector<uint32_t> index_keep_sex;
+    std::vector<uint32_t> index_keep_male;
+    std::vector<uint32_t> index_keep_male_extract; // in the sex valid
 
-    vector<int> block8_rm;
-    vector<uint8_t> mask_rm;
+    std::vector<int> block8_rm;
+    std::vector<uint8_t> mask_rm;
     int num_ind = 0;
     int num_rm = 0;
     int num_keep = 0;
 
-    void read_fam(string fam_file);
-    void read_sample(string sample_file);
-    void read_psam(string psam_file);
-    void read_checkMPSample(string m_file);
-    void update_pheno(vector<string>& indi_marks, vector<double>& phenos);
-    void update_sex(vector<string>& indi_marks, vector<double>& sex);
+    void read_fam(std::string fam_file);
+    void read_sample(std::string sample_file);
+    void read_psam(std::string psam_file);
+    void read_checkMPSample(std::string m_file);
+    void update_pheno(std::vector<std::string>& indi_marks, std::vector<double>& phenos);
+    void update_sex(std::vector<std::string>& indi_marks, std::vector<double>& sex);
     void reinit();
 
-    static map<string, string> options;
+    static std::map<std::string, std::string> options;
     friend class Geno;
 };

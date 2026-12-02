@@ -23,7 +23,7 @@ void GenotypeData::make_XMat_mkl(float* X) {
     MLMAGenotype::recode(X, _keep, _include, _dosage_flag, _geno_dose, _snp_1, _snp_2, _allele1, _ref_A);
 }
 
-void GenotypeData::std_XMat_mkl(float* X, vector<double>& sd_SNP, bool miss_with_mu) {
+void GenotypeData::std_XMat_mkl(float* X, std::vector<double>& sd_SNP, bool miss_with_mu) {
     if (_mu.empty()) calcu_mu();
 
     MLMAGenotype::standardize(X, sd_SNP, miss_with_mu, _keep, _include, _mu, _dosage_flag);
@@ -40,7 +40,7 @@ void GenotypeData::make_grm_mkl(bool inbred) {
     _grm_N.resize(n, n);
 
     make_XMat_mkl(_geno_mkl);
-    vector<double> sd_SNP;
+    std::vector<double> sd_SNP;
     std_XMat_mkl(_geno_mkl, sd_SNP, false);
 
     MLMAGrm::assemble(_geno_mkl, _grm_mkl, _grm_N, sd_SNP, inbred, n, m);

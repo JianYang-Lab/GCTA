@@ -26,28 +26,28 @@ void PCProjectWorkflow::run() {
 
 void PCProjectWorkflow::runPcLoading() {
     // read eigenvectors and eigenvalues
-    string eigenval_file = _options.pcFile + ".eigenval";
-    ifstream in_eigenval(eigenval_file.c_str());
+    std::string eigenval_file = _options.pcFile + ".eigenval";
+    std::ifstream in_eigenval(eigenval_file.c_str());
     if (!in_eigenval) LOGGER.e(0, "cannot open the file [" + eigenval_file + "] to read.");
-    string eigenvec_file = _options.pcFile + ".eigenvec";
-    ifstream in_eigenvec(eigenvec_file.c_str());
+    std::string eigenvec_file = _options.pcFile + ".eigenvec";
+    std::ifstream in_eigenvec(eigenvec_file.c_str());
     if (!in_eigenvec) LOGGER.e(0, "cannot open the file [" + eigenvec_file + "] to read.");
 
-    LOGGER << "Reading eigenvectors from [" + eigenvec_file + "]." << endl;
-    vector<string> eigenvec_ID;
-    vector<vector<string>> eigenvec_str;
+    LOGGER << "Reading eigenvectors from [" + eigenvec_file + "]." << std::endl;
+    std::vector<std::string> eigenvec_ID;
+    std::vector<std::vector<std::string>> eigenvec_str;
     int eigenvec_num = read_fac(in_eigenvec, eigenvec_ID, eigenvec_str);
-    LOGGER << eigenvec_num << " eigenvectors of " << eigenvec_ID.size() << " individuals are included from [" + eigenvec_file + "]." << endl;
+    LOGGER << eigenvec_num << " eigenvectors of " << eigenvec_ID.size() << " individuals are included from [" + eigenvec_file + "]." << std::endl;
     update_id_map_kp(eigenvec_ID, _id_map, _keep);
 
-    const vector<double> eigenval_buf =
+    const std::vector<double> eigenval_buf =
         PCALoading::readEigenvalues(in_eigenval, eigenvec_num, eigenval_file, eigenvec_file);
 
     const REMLSampleLayout::SampleMap sample_map =
         REMLSampleLayout::makeSampleMap(_fid, _pid, _keep);
     const int sample_count = _keep.size();
     if (sample_count < 1) LOGGER.e(0, "no individual is in common among the input files.");
-    LOGGER << sample_count << " individuals in common between the input files are included in the analysis." << endl;
+    LOGGER << sample_count << " individuals in common between the input files are included in the analysis." << std::endl;
 
     eigenMatrix eigenvec(eigenvec_num, sample_count);
     PCALoading::alignEigenvectors(eigenvec, eigenvec_ID, eigenvec_str, sample_map.idRows);

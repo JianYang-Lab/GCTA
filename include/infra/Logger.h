@@ -39,8 +39,6 @@
 
 #define LOGGER (*Logger::GetLogger())
 #define LOGGER_P Logger::GetLogger()
-using std::endl;
-using std::string;
 
 class Logger {
   public:
@@ -51,16 +49,16 @@ class Logger {
                 ERROR,
                 DEBUG };
 
-    void Log(int level, Type type, const string& prompt, const string& message);
-    void e(int level, const string& message, const string& title = empty);
-    void i(int level, const string& message, const string& title = empty);
-    void d(int level, const string& message, const string& title = empty);
-    void w(int level, const string& message, const string& title = empty);
-    void p(int level, const string& message, const string& title = empty);
-    void m(int level, const string& message, const string& title = empty);
-    void l(int level, const string& message, const string& title = empty);
-    void ts(string marker);
-    float tp(string marker);
+    void Log(int level, Type type, const std::string& prompt, const std::string& message);
+    void e(int level, const std::string& message, const std::string& title = empty);
+    void i(int level, const std::string& message, const std::string& title = empty);
+    void d(int level, const std::string& message, const std::string& title = empty);
+    void w(int level, const std::string& message, const std::string& title = empty);
+    void p(int level, const std::string& message, const std::string& title = empty);
+    void m(int level, const std::string& message, const std::string& title = empty);
+    void l(int level, const std::string& message, const std::string& title = empty);
+    void ts(std::string marker);
+    float tp(std::string marker);
     Logger& operator<<(Type type);
     Logger& operator<<(std::ostream& (*manip)(std::ostream&));
     Logger& operator<<(std::ios& (*pf)(std::ios&));
@@ -77,17 +75,17 @@ class Logger {
 
     int precision(int p);
     int precision();
-    string setprecision(int p);
+    std::string setprecision(int p);
 
-    void open(string ofile);
+    void open(std::string ofile);
     void close();
     void flush();
     static Logger* GetLogger();
 
   private:
-    static std::map<Logger::Type, string> style_map;
-    static std::map<string, std::chrono::time_point<std::chrono::steady_clock>> time_map;
-    static string empty;
+    static std::map<Logger::Type, std::string> style_map;
+    static std::map<std::string, std::chrono::time_point<std::chrono::steady_clock>> time_map;
+    static std::string empty;
 
     static std::mutex log_mutex;
 
@@ -98,7 +96,7 @@ class Logger {
     };
     bool check();
     static Type m_stat;
-    static string m_FileName;
+    static std::string m_FileName;
     static Logger* m_pThis;
     static std::ofstream m_logFile;
 };

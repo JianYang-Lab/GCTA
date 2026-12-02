@@ -39,7 +39,7 @@ void PopulationWorkflow::runIbc() {
 }
 
 void PopulationWorkflow::runFst() {
-    vector<string> subpopu, subpopu_name;
+    std::vector<std::string> subpopu, subpopu_name;
     read_subpopu(_options.subpopulationFile, subpopu, subpopu_name);
 
     eigenMatrix S = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(

@@ -39,20 +39,18 @@
 #define ISATTY(x) isatty(fileno(x))
 #endif
 
-using std::cout;
-
 std::mutex Logger::log_mutex;
 std::string Logger::empty = {};
-std::map<string, std::chrono::time_point<std::chrono::steady_clock>> Logger::time_map;
+std::map<std::string, std::chrono::time_point<std::chrono::steady_clock>> Logger::time_map;
 #ifdef _WIN32
-std::map<Logger::Type, string> Logger::style_map = {{Logger::INFO, ""}, {Logger::PROMPT, ""}, {Logger::PROGRESS, "\r"}, {Logger::WARN, ""}, {Logger::ERROR, ""}, {Logger::DEBUG, ""}};
+std::map<Logger::Type, std::string> Logger::style_map = {{Logger::INFO, ""}, {Logger::PROMPT, ""}, {Logger::PROGRESS, "\r"}, {Logger::WARN, ""}, {Logger::ERROR, ""}, {Logger::DEBUG, ""}};
 #else
-std::map<Logger::Type, string> Logger::style_map = {{Logger::INFO, "\033[0m"}, {Logger::PROMPT, "\033[0;32m"}, {Logger::PROGRESS, "\r"}, {Logger::WARN, "\033[0;33m"}, {Logger::ERROR, "\033[0;31m"}, {Logger::DEBUG, "\033[0;34m"}};
+std::map<Logger::Type, std::string> Logger::style_map = {{Logger::INFO, "\033[0m"}, {Logger::PROMPT, "\033[0;32m"}, {Logger::PROGRESS, "\r"}, {Logger::WARN, "\033[0;33m"}, {Logger::ERROR, "\033[0;31m"}, {Logger::DEBUG, "\033[0;34m"}};
 #endif
 Logger* Logger::m_pThis = NULL;
 Logger::Type Logger::m_stat = Logger::INFO;
 std::ofstream Logger::m_logFile;
-string Logger::m_FileName = "";
+std::string Logger::m_FileName = "";
 
 Logger::Logger() {
     if (!ISATTY(stdout)) {
@@ -80,9 +78,9 @@ bool Logger::check() {
     return true;
 }
 
-void Logger::open(string ofile) {
+void Logger::open(std::string ofile) {
     if (check()) {
-        cout << "Logger has been set, not support to set another time" << endl;
+        std::cout << "Logger has been set, not support to set another time" << std::endl;
     } else {
         m_logFile.open(ofile, std::ios::out);
         m_FileName = ofile;
@@ -100,81 +98,81 @@ void Logger::flush() {
     m_logFile.flush();
 }
 
-void Logger::Log(int level, Type type, const string& prompt, const string& message) {
-    string spaces(level * 2, ' ');
+void Logger::Log(int level, Type type, const std::string& prompt, const std::string& message) {
+    std::string spaces(level * 2, ' ');
     std::lock_guard<std::mutex> lock(log_mutex);
-    (*m_pThis) << spaces << type << prompt << INFO << message << endl;
+    (*m_pThis) << spaces << type << prompt << INFO << message << std::endl;
 }
 
-void Logger::e(int level, const string& message, const string& title) {
-    string head = title.empty() ? "Error: " : (title + " ");
+void Logger::e(int level, const std::string& message, const std::string& title) {
+    std::string head = title.empty() ? "Error: " : (title + " ");
     m_pThis->Log(level, ERROR, head, message);
     m_pThis->Log(level, INFO, "", "An error occurs, please check the options or data");
     exit(EXIT_FAILURE);
 }
 
 int Logger::precision(int p) {
-    cout.precision(p);
+    std::cout.precision(p);
     m_logFile.precision(p);
-    return cout.precision();
+    return std::cout.precision();
 }
 
-string Logger::setprecision(int p) {
-    cout.precision(p);
+std::string Logger::setprecision(int p) {
+    std::cout.precision(p);
     m_logFile.precision(p);
     return ("");
 }
 
 int Logger::precision() {
-    return cout.precision();
+    return std::cout.precision();
 }
 
-void Logger::i(int level, const string& message, const string& title) {
-    string head = title.empty() ? "" : (title + " ");
+void Logger::i(int level, const std::string& message, const std::string& title) {
+    std::string head = title.empty() ? "" : (title + " ");
     m_pThis->Log(level, PROMPT, head, message);
 }
 
-void Logger::w(int level, const string& message, const string& title) {
-    string head = title.empty() ? "Warning: " : (title + " ");
+void Logger::w(int level, const std::string& message, const std::string& title) {
+    std::string head = title.empty() ? "Warning: " : (title + " ");
     m_pThis->Log(level, WARN, head, message);
 }
 
-void Logger::d(int level, const string& message, const string& title) {
+void Logger::d(int level, const std::string& message, const std::string& title) {
     #ifndef NDEBUG
-    string head = title.empty() ? "Debug: " : (title + " ");
+    std::string head = title.empty() ? "Debug: " : (title + " ");
     m_pThis->Log(level, DEBUG, head, message);
     #endif
 }
 
-void Logger::p(int level, const string& message, const string& title) {
-    string head = title.empty() ? "" : (title + " ");
-    string spaces(level * 2, ' ');
+void Logger::p(int level, const std::string& message, const std::string& title) {
+    std::string head = title.empty() ? "" : (title + " ");
+    std::string spaces(level * 2, ' ');
     m_stat = PROGRESS;
     std::lock_guard<std::mutex> lock(log_mutex);
     (*m_pThis) << spaces << head << message << PROGRESS << std::flush;
     m_stat = INFO;
 }
 
-void Logger::m(int level, const string& message, const string& title) {
-    string head = title.empty() ? "" : (title + " ");
-    string spaces(level * 2, ' ');
+void Logger::m(int level, const std::string& message, const std::string& title) {
+    std::string head = title.empty() ? "" : (title + " ");
+    std::string spaces(level * 2, ' ');
     m_stat = PROGRESS;
     std::lock_guard<std::mutex> lock(log_mutex);
-    (*m_pThis) << spaces << PROMPT << head << INFO << message << endl;
+    (*m_pThis) << spaces << PROMPT << head << INFO << message << std::endl;
     m_stat = INFO;
 }
 
-void Logger::l(int level, const string& message, const string& title) {
-    string head = title.empty() ? "" : (title + " ");
-    string spaces(level * 2, ' ');
-    m_logFile << spaces << head << message << endl;
+void Logger::l(int level, const std::string& message, const std::string& title) {
+    std::string head = title.empty() ? "" : (title + " ");
+    std::string spaces(level * 2, ' ');
+    m_logFile << spaces << head << message << std::endl;
 }
 
-void Logger::ts(string key) {
+void Logger::ts(std::string key) {
     time_map[key] = std::chrono::steady_clock::now();
 }
 
-float Logger::tp(string key) {
+float Logger::tp(std::string key) {
     auto end = std::chrono::steady_clock::now();
     float secs = 0.0;
     if (time_map.find(key) != time_map.end()) {
@@ -188,12 +186,12 @@ float Logger::tp(string key) {
 
 Logger& Logger::operator<<(Type type) {
     m_stat = type;
-    cout << style_map[type];
+    std::cout << style_map[type];
     return *m_pThis;
 }
 
 Logger& Logger::operator<<(std::ostream& (*op)(std::ostream&)) {
-    (*op)(cout);
+    (*op)(std::cout);
     if (m_stat != PROGRESS) {
         (*op)(m_logFile);
     }
@@ -201,13 +199,13 @@ Logger& Logger::operator<<(std::ostream& (*op)(std::ostream&)) {
 }
 
 Logger& Logger::operator<<(std::ios& (*pf)(std::ios&)) {
-    cout << pf;
+    std::cout << pf;
     m_logFile << pf;
     return *m_pThis;
 }
 
 Logger& Logger::operator<<(std::ios_base& (*pf)(std::ios_base&)) {
-    cout << pf;
+    std::cout << pf;
     m_logFile << pf;
     return *m_pThis;
 }

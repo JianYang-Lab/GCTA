@@ -28,7 +28,7 @@ void GRMConstructionWorkflow::run() {
         else std_XMat(_geno, sd_SNP, _options.xchr, false, false);
     }
 
-    string out_buf = _out;
+    std::string out_buf = _out;
     if (!_options.associationOnly && _options.dominance) _out += ".d";
     GRMBuilder::Input input{_geno, _grm, _grm_N, _include, _keep, _mu, sd_SNP,
                             _options.dominance, _options.xchr, _options.inbred, _options.outputBinary, _options.method,

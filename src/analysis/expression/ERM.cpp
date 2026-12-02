@@ -3,12 +3,8 @@
 #include "infra/io/RelationshipIO.h"
 #include "infra/Logger.h"
 
-using std::map;
-using std::string;
-using std::vector;
-
 namespace {
-map<string, string> options;
+std::map<std::string, std::string> options;
 bool output_binary = true;
 } // namespace
 
@@ -21,7 +17,7 @@ void ERM::transform() {
     transformed = data.values();
     int sample_count = data.sample_count();
     int probe_count = data.probe_count();
-    const vector<vector<bool>>& valid = data.valid();
+    const std::vector<std::vector<bool>>& valid = data.valid();
 
     if (algorithm < 2) {
         Eigen::VectorXd means = Eigen::VectorXd::Zero(probe_count);
@@ -79,8 +75,8 @@ void ERM::calculate() {
     LOGGER << "Recoding gene expression / methylation data ..." << std::endl;
     int sample_count = data.sample_count();
     int probe_count = data.probe_count();
-    const vector<vector<bool>>& valid = data.valid();
-    vector<vector<int>> missing(sample_count);
+    const std::vector<std::vector<bool>>& valid = data.valid();
+    std::vector<std::vector<int>> missing(sample_count);
     for (int sample = 0; sample < sample_count; sample++) {
         for (int probe = 0; probe < probe_count; probe++) {
             if (!valid[sample][probe]) missing[sample].push_back(probe);
@@ -156,29 +152,29 @@ void ERM::calculate() {
     matrix = matrix.array() / matrix.diagonal().mean();
 }
 
-void ERM::write(const string& prefix, bool binary) const {
+void ERM::write(const std::string& prefix, bool binary) const {
     RelationshipIO::write(prefix, data.family_ids(), data.individual_ids(), matrix, denominators, binary);
 }
 
-int ERM::registerOption(map<string, vector<string>>& options_in) {
+int ERM::registerOption(std::map<std::string, std::vector<std::string>>& options_in) {
     int result = 0;
     options["out"] = options_in["out"][0];
-    const string expression_flag = "--efile";
-    const string erm_flag = "--make-erm";
+    const std::string expression_flag = "--efile";
+    const std::string erm_flag = "--make-erm";
     if (options_in.find(erm_flag) != options_in.end()) {
         options["algorithm"] = "1";
         output_binary = true;
         result++;
         options_in.erase(erm_flag);
     }
-    const string gz_flag = "--make-erm-gz";
+    const std::string gz_flag = "--make-erm-gz";
     if (options_in.find(gz_flag) != options_in.end()) {
         options["algorithm"] = "1";
         output_binary = false;
         result++;
         options_in.erase(gz_flag);
     }
-    const string algorithm_flag = "--make-erm-alg";
+    const std::string algorithm_flag = "--make-erm-alg";
     if (options_in.find(algorithm_flag) != options_in.end()) {
         if (options_in[algorithm_flag].size() == 1) options["algorithm"] = options_in[algorithm_flag][0];
         result++;

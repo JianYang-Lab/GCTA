@@ -50,7 +50,7 @@ GRMMerge::IdFile GRMMerge::readIds(const std::string& grmFile, bool outIdLog, Sa
         ids.individualIds.push_back(token);
         id += token;
         ids.ids.push_back(id);
-        getline(input, token);
+        std::getline(input, token);
     }
     input.close();
     const int count = ids.ids.size();

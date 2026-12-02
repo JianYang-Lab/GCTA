@@ -34,9 +34,7 @@
 #include <set>
 #include <sstream>
 
-using std::to_string;
-
-map<string, string> Pheno::options;
+std::map<std::string, std::string> Pheno::options;
 
 const uintptr_t k1LU = (uintptr_t)1;
 
@@ -62,13 +60,13 @@ Pheno::Pheno() {
 
     if (options.find("mpsam_file") != options.end()) {
         has_pheno = true;
-        string mpsam_file = options["mpsam_file"];
+        std::string mpsam_file = options["mpsam_file"];
         read_checkMPSample(mpsam_file);
     }
 
     if (options.find("mpheno_file") != options.end()) {
         has_pheno = true;
-        string mpsam_file = options["mpheno_file"];
+        std::string mpsam_file = options["mpheno_file"];
         read_checkMPSample(mpsam_file);
     }
 
@@ -77,21 +75,21 @@ Pheno::Pheno() {
     }
 
     if (options.find("keep_file") != options.end()) {
-        vector<string> keep_subjects = read_sublist(options["keep_file"]);
+        std::vector<std::string> keep_subjects = read_sublist(options["keep_file"]);
         LOGGER << "Get " << keep_subjects.size() << " samples from list [" << options["keep_file"] << "]." << std::endl;
         set_keep(keep_subjects, mark, index_keep, true);
     }
 
     if (options.find("remove_file") != options.end()) {
-        vector<string> remove_subjects = read_sublist(options["remove_file"]);
+        std::vector<std::string> remove_subjects = read_sublist(options["remove_file"]);
         LOGGER << "Get " << remove_subjects.size() << " samples from list [" << options["remove_file"] << "]." << std::endl;
         set_keep(remove_subjects, mark, index_keep, false);
     }
 
     if (options.find("qpheno_file") != options.end()) {
-        vector<vector<double>> phenos;
+        std::vector<std::vector<double>> phenos;
         LOGGER.i(0, "Reading phenotype data from [" + options["qpheno_file"] + "]...");
-        vector<string> pheno_subjects = read_sublist(options["qpheno_file"], &phenos);
+        std::vector<std::string> pheno_subjects = read_sublist(options["qpheno_file"], &phenos);
         if (hasVectorDuplicate(pheno_subjects)) {
             LOGGER.e(0, " duplicated IDs found in the phenotype data.");
         }
@@ -112,19 +110,19 @@ Pheno::Pheno() {
         cur_pheno -= 1;
 
         update_pheno(pheno_subjects, phenos[cur_pheno]);
-        LOGGER.i(0, to_string(index_keep.size()) + " overlapping individuals with non-missing data to be included from the phenotype file.");
+        LOGGER.i(0, std::to_string(index_keep.size()) + " overlapping individuals with non-missing data to be included from the phenotype file.");
     }
 
     if (options.find("sex_file") != options.end()) {
-        vector<vector<double>> phenos;
+        std::vector<std::vector<double>> phenos;
         LOGGER.i(0, "Reading gender information from [" + options["sex_file"] + "]...");
-        vector<string> subjects = read_sublist(options["sex_file"], &phenos);
+        std::vector<std::string> subjects = read_sublist(options["sex_file"], &phenos);
         if (hasVectorDuplicate(subjects)) {
             LOGGER.e(0, "duplicated IDs in the gender information.");
         }
-        vector<double> sex_info = phenos[0];
+        std::vector<double> sex_info = phenos[0];
         update_sex(subjects, sex_info);
-        LOGGER.i(0, to_string(index_keep.size()) + " individuals with valid sex information to be included from the phenotype file.");
+        LOGGER.i(0, std::to_string(index_keep.size()) + " individuals with valid sex information to be included from the phenotype file.");
     }
 
     if (options.find("filter_sex") != options.end()) {
@@ -135,11 +133,11 @@ Pheno::Pheno() {
     LOGGER << index_keep.size() << " individuals to be included. " << index_keep_male.size() << " males, " << index_keep_sex.size() - index_keep_male.size() << " females, " << index_keep.size() - index_keep_sex.size() << " unknown." << std::endl;
 }
 
-void Pheno::filter_keep_index(vector<uint32_t>& k_index) {
+void Pheno::filter_keep_index(std::vector<uint32_t>& k_index) {
     if (k_index.size() == index_keep.size()) {
         return;
     }
-    vector<uint32_t> index_keep2(k_index.size(), 0);
+    std::vector<uint32_t> index_keep2(k_index.size(), 0);
     std::transform(k_index.begin(), k_index.end(), index_keep2.begin(),
                    [this](size_t pos) { return this->index_keep[pos]; });
     index_keep = index_keep2;
@@ -148,8 +146,8 @@ void Pheno::filter_keep_index(vector<uint32_t>& k_index) {
 }
 
 void Pheno::filter_sex() {
-    vector<uint32_t> new_index;
-    vector<uint32_t> male_index;
+    std::vector<uint32_t> new_index;
+    std::vector<uint32_t> male_index;
     new_index.reserve(index_keep.size());
     uint32_t valid_index = 0;
     for (int i = 0; i < index_keep.size(); i++) {
@@ -171,7 +169,7 @@ void Pheno::filter_sex() {
     new_index.shrink_to_fit();
     index_keep = new_index;
     index_keep_male = male_index;
-    LOGGER.i(0, to_string(new_index.size()) + " individuals have gender information.");
+    LOGGER.i(0, std::to_string(new_index.size()) + " individuals have gender information.");
 }
 
 void Pheno::reinit() {
@@ -202,24 +200,24 @@ void Pheno::reinit() {
 }
 
 // TODO filter the non-number strings other than nan
-vector<string> Pheno::read_sublist(string sublist_file, vector<vector<double>>* phenos, vector<int>* keep_row_p) {
-    vector<string> subject_list;
+std::vector<std::string> Pheno::read_sublist(std::string sublist_file, std::vector<std::vector<double>>* phenos, std::vector<int>* keep_row_p) {
+    std::vector<std::string> subject_list;
     std::ifstream sublist(sublist_file.c_str());
     if (!sublist.good()) {
         LOGGER.e(0, "can't read [" + sublist_file + "]");
     }
-    vector<int> keep_row;
-    string err_file = "the file [" + sublist_file + "]";
+    std::vector<int> keep_row;
+    std::string err_file = "the file [" + sublist_file + "]";
 
     const double dNAN = strtod("nan", NULL);
 
-    string line;
+    std::string line;
     int last_length = 0;
     int large_elements = 0;
     int min_col = 2;
 
     if (std::getline(sublist, line)) {
-        vector<string> line_elements;
+        std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         int num_elements = line_elements.size();
         last_length = num_elements;
@@ -253,21 +251,21 @@ vector<string> Pheno::read_sublist(string sublist_file, vector<vector<double>>* 
     int line_number = 0;
     while (std::getline(sublist, line)) {
         line_number++;
-        vector<string> line_elements;
+        std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         int num_elements = line_elements.size();
         boost::replace_all(line_elements[num_elements - 1], "\r", "");
 
         if (num_elements != last_length) {
-            string errmsg = err_file + ", line " + to_string(line_number) +
-                            " has different number of columns.";
+            std::string errmsg = err_file + ", line " + std::to_string(line_number) +
+                                 " has different number of columns.";
             LOGGER.w(0, errmsg);
         }
 
         subject_list.push_back(line_elements[0] + "\t" + line_elements[1]);
         if (phenos) {
             if (large_elements > num_elements) {
-                LOGGER.e(0, err_file + ", line " + to_string(line_number) +
+                LOGGER.e(0, err_file + ", line " + std::to_string(line_number) +
                                 " has not enough elements");
             }
             for (int index = 0; index != keep_row.size(); index++) {
@@ -294,25 +292,25 @@ vector<string> Pheno::read_sublist(string sublist_file, vector<vector<double>>* 
     return subject_list;
 }
 
-void Pheno::read_checkMPSample(string m_file) {
-    vector<string> mfiles;
+void Pheno::read_checkMPSample(std::string m_file) {
+    std::vector<std::string> mfiles;
     boost::split(mfiles, m_file, boost::is_any_of("\t "));
     if (mfiles.size() > 0) {
         read_psam(mfiles[0]);
     }
     if (mfiles.size() > 1) {
         LOGGER << "Checking other sample files..." << std::endl;
-        vector<string> head1;
-        map<int, vector<string>> lists1;
+        std::vector<std::string> head1;
+        std::map<int, std::vector<std::string>> lists1;
         int nHeader1 = 0;
         readTxtList(mfiles[0], 2, head1, nHeader1, lists1);
         int ncol1 = lists1.size();
         int nFiles = mfiles.size();
-        vector<uint8_t> fileValids(nFiles, 0);
+        std::vector<uint8_t> fileValids(nFiles, 0);
         #pragma omp parallel for
         for (int i = 1; i < nFiles; i++) {
-            vector<string> head;
-            map<int, vector<string>> lists;
+            std::vector<std::string> head;
+            std::map<int, std::vector<std::string>> lists;
             int nHeader = 0;
             if (readTxtList(mfiles[i], 2, head, nHeader, lists)) {
                 if (head == head1 && ncol1 == lists.size()) {
@@ -341,10 +339,10 @@ void Pheno::read_checkMPSample(string m_file) {
     }
 }
 
-void Pheno::read_psam(string psam_file) {
+void Pheno::read_psam(std::string psam_file) {
     LOGGER.i(0, "Reading PLINK sample file from [" + psam_file + "]...");
-    vector<string> head;
-    map<int, vector<string>> lists;
+    std::vector<std::string> head;
+    std::map<int, std::vector<std::string>> lists;
     int nHeader = 0;
     if (readTxtList(psam_file, 2, head, nHeader, lists)) {
         int ncol = lists.size();
@@ -357,27 +355,27 @@ void Pheno::read_psam(string psam_file) {
                 iMAT = 3;
                 iSEX = 4;
             } else {
-                LOGGER.e(0, "only " + to_string(ncol) + " columns for the FAM file which has at least 6 columns.");
+                LOGGER.e(0, "only " + std::to_string(ncol) + " columns for the FAM file which has at least 6 columns.");
             }
         } else {
             bool foundFID;
-            iFID = findElementVector(head, string("#FID"), foundFID);
+            iFID = findElementVector(head, std::string("#FID"), foundFID);
 
             bool foundIID;
             if (foundFID) {
-                iIID = findElementVector(head, string("IID"), foundIID);
+                iIID = findElementVector(head, std::string("IID"), foundIID);
             } else {
                 // if not find FID, then use the IID instead, different from plink
-                iIID = findElementVector(head, string("#IID"), foundIID);
+                iIID = findElementVector(head, std::string("#IID"), foundIID);
                 iFID = iIID;
             }
             if (!foundIID) LOGGER.e(0, "can't find IID or #IID in the headers, which is invalid for a PSAM file.");
 
             bool found;
-            iSEX = findElementVector(head, string("SEX"), found);
+            iSEX = findElementVector(head, std::string("SEX"), found);
             if (!found) LOGGER.e(0, "the column for gender information is required in the PSAM file.");
-            iPAT = findElementVector(head, string("PAT"), found);
-            iMAT = findElementVector(head, string("MAT"), found);
+            iPAT = findElementVector(head, std::string("PAT"), found);
+            iMAT = findElementVector(head, std::string("MAT"), found);
         }
         uint32_t nrows = lists[0].size();
         fid.resize(nrows);
@@ -393,7 +391,7 @@ void Pheno::read_psam(string psam_file) {
             pid[i] = lists[iIID][i];
             mark[i] = (fid[i] + "\t" + pid[i]);
             int sex_code = 0;
-            string& sex_item = lists[iSEX][i];
+            std::string& sex_item = lists[iSEX][i];
             if (sex_item == "1") {
                 sex_code = 1;
             } else if (sex_item == "2") {
@@ -416,22 +414,22 @@ void Pheno::read_psam(string psam_file) {
 
         num_ind = fid.size();
         num_keep = index_keep.size();
-        LOGGER.i(0, to_string(num_ind) + " individuals to be included from the sample file.");
+        LOGGER.i(0, std::to_string(num_ind) + " individuals to be included from the sample file.");
 
     } else {
         LOGGER.e(0, "invalid PSAM file.");
     }
 }
 
-void Pheno::read_sample(string sample_file) {
+void Pheno::read_sample(std::string sample_file) {
     LOGGER.i(0, "Reading Oxford sample information file from [" + sample_file + "]...");
     std::ifstream hsample(sample_file.c_str());
     if (!hsample) {
         LOGGER.e(0, "cannot open sample file to read.");
     }
-    string line;
+    std::string line;
     std::getline(hsample, line);
-    vector<string> line_elements;
+    std::vector<std::string> line_elements;
     boost::split(line_elements, line, boost::is_any_of("\t "));
     int col_num = line_elements.size();
     boost::replace_all(line_elements[col_num - 1], "\r", "");
@@ -446,7 +444,7 @@ void Pheno::read_sample(string sample_file) {
         LOGGER.e(0, "invalid sample file");
     }
 
-    std::map<string, uint8_t> sex_map;
+    std::map<std::string, uint8_t> sex_map;
     sex_map["0"] = 0;
     sex_map["1"] = 1;
     sex_map["2"] = 2;
@@ -468,7 +466,7 @@ void Pheno::read_sample(string sample_file) {
             sex.push_back(sex_map[line_elements[3]]);
             pheno.push_back(strtod("nan", NULL)); // 5
         } else {
-            LOGGER.e(0, "line " + to_string(line_number + 3) + " has different number of columns.");
+            LOGGER.e(0, "line " + std::to_string(line_number + 3) + " has different number of columns.");
         }
         line_number++;
     }
@@ -477,11 +475,11 @@ void Pheno::read_sample(string sample_file) {
     std::iota(index_keep.begin(), index_keep.end(), 0);
     num_ind = index_keep.size();
     num_keep = index_keep.size();
-    LOGGER.i(0, to_string(num_ind) + " individuals to be included from the sample file.");
+    LOGGER.i(0, std::to_string(num_ind) + " individuals to be included from the sample file.");
     hsample.close();
 }
 
-void Pheno::read_fam(string fam_file) {
+void Pheno::read_fam(std::string fam_file) {
     LOGGER.i(0, "Reading PLINK FAM file from [" + fam_file + "]...");
     std::ifstream fam(fam_file.c_str());
     if (!fam) {
@@ -490,17 +488,17 @@ void Pheno::read_fam(string fam_file) {
 
     int line_number = 0;
     int last_length = 0;
-    string line;
+    std::string line;
     while (std::getline(fam, line)) {
         line_number++;
-        vector<string> line_elements;
+        std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
         if (line_elements.size() < Constants::NUM_FAM_COL) {
-            LOGGER.e(0, "the fam file [" + fam_file + "], line " + to_string(line_number) + " has elements less than " + to_string(Constants::NUM_FAM_COL));
+            LOGGER.e(0, "the fam file [" + fam_file + "], line " + std::to_string(line_number) + " has elements less than " + std::to_string(Constants::NUM_FAM_COL));
         }
         if (line_number > 1 && line_elements.size() != last_length) {
-            LOGGER.w(0, "the fam file [" + fam_file + "], line " + to_string(line_number) + " have different elements");
+            LOGGER.w(0, "the fam file [" + fam_file + "], line " + std::to_string(line_number) + " have different elements");
         }
         fid.push_back(line_elements[0]);
         pid.push_back(line_elements[1]);
@@ -515,22 +513,22 @@ void Pheno::read_fam(string fam_file) {
     }
     num_ind = fid.size();
     num_keep = index_keep.size();
-    LOGGER.i(0, to_string(num_ind) + " individuals to be included from FAM file.");
+    LOGGER.i(0, std::to_string(num_ind) + " individuals to be included from FAM file.");
     fam.close();
 }
 
 uint32_t Pheno::getSeed() {
     boost::crc_32_type result;
     for (int i = 0; i < pid.size(); i++) {
-        string tmp = pid[i];
+        std::string tmp = pid[i];
         const char* buf = tmp.data();
         result.process_bytes(buf, tmp.size());
     }
     return result.checksum();
 }
 
-vector<string> Pheno::get_id(int from_index, int to_index, string delim) {
-    vector<string> out_id;
+std::vector<std::string> Pheno::get_id(int from_index, int to_index, std::string delim) {
+    std::vector<std::string> out_id;
     out_id.reserve(to_index - from_index + 1);
     for (int index = from_index; index <= to_index; index++) {
         int raw_index = index_keep[index];
@@ -539,20 +537,20 @@ vector<string> Pheno::get_id(int from_index, int to_index, string delim) {
     return out_id;
 }
 
-vector<uint32_t>& Pheno::get_index_keep() {
+std::vector<uint32_t>& Pheno::get_index_keep() {
     return this->index_keep;
 }
-vector<uint32_t>& Pheno::getSexValidRawIndex() {
+std::vector<uint32_t>& Pheno::getSexValidRawIndex() {
     return this->index_keep_sex;
 }
-vector<uint32_t>& Pheno::getMaleRawIndex() {
+std::vector<uint32_t>& Pheno::getMaleRawIndex() {
     return this->index_keep_male;
 }
-vector<uint32_t>& Pheno::getMaleExtractIndex() {
+std::vector<uint32_t>& Pheno::getMaleExtractIndex() {
     return this->index_keep_male_extract;
 }
 
-void Pheno::save_pheno(string filename) {
+void Pheno::save_pheno(std::string filename) {
     LOGGER.i(0, "Saving individual information to [" + filename + "]...");
     std::ofstream out(filename.c_str());
     if (!out.good()) {
@@ -561,10 +559,10 @@ void Pheno::save_pheno(string filename) {
     for (auto& i : index_keep) {
         out << mark[i] << "\t" << fa_id[i] << "\t" << mo_id[i] << "\t" << (int)sex[i] << "\t" << pheno[i] << std::endl;
     }
-    LOGGER.i(0, to_string(index_keep.size()) + " individuals have been saved.");
+    LOGGER.i(0, std::to_string(index_keep.size()) + " individuals have been saved.");
 }
 
-void Pheno::get_pheno(vector<string>& ids, vector<double>& pheno) {
+void Pheno::get_pheno(std::vector<std::string>& ids, std::vector<double>& pheno) {
     ids.clear();
     ids.reserve(index_keep.size());
     pheno.clear();
@@ -591,18 +589,18 @@ uint32_t Pheno::count_male() {
 
 // remove have larger priority than keep, once the SNP has been removed, it
 // will never be kept again
-void Pheno::set_keep(vector<string>& indi_marks, vector<string>& marks, vector<uint32_t>& keeps, bool isKeep) {
+void Pheno::set_keep(std::vector<std::string>& indi_marks, std::vector<std::string>& marks, std::vector<uint32_t>& keeps, bool isKeep) {
     int osize = indi_marks.size();
     removeDuplicateSort(indi_marks);
     int nDup = osize - indi_marks.size();
     if (nDup != 0) {
-        LOGGER.w(0, to_string(nDup) + " duplicated samples were ignored in the list.");
+        LOGGER.w(0, std::to_string(nDup) + " duplicated samples were ignored in the list.");
     }
 
-    vector<uint32_t> keep_index, indi_index;
+    std::vector<uint32_t> keep_index, indi_index;
     vector_commonIndex_sorted1(marks, indi_marks, keep_index, indi_index);
 
-    vector<uint32_t> remain_index;
+    std::vector<uint32_t> remain_index;
     if (isKeep) {
         std::set_intersection(keeps.begin(), keeps.end(),
                               keep_index.begin(), keep_index.end(),
@@ -614,17 +612,17 @@ void Pheno::set_keep(vector<string>& indi_marks, vector<string>& marks, vector<u
     }
     keeps = remain_index;
 
-    LOGGER.i(0, string("After ") + (isKeep ? "keeping" : "removing") + " individuals, " + to_string(keeps.size()) + " subjects remain.");
+    LOGGER.i(0, std::string("After ") + (isKeep ? "keeping" : "removing") + " individuals, " + std::to_string(keeps.size()) + " subjects remain.");
 }
 
-void Pheno::update_sex(vector<string>& indi_marks, vector<double>& phenos) {
-    vector<uint32_t> pheno_index, update_index;
+void Pheno::update_sex(std::vector<std::string>& indi_marks, std::vector<double>& phenos) {
+    std::vector<uint32_t> pheno_index, update_index;
     vector_commonIndex_sorted1(mark, indi_marks, pheno_index, update_index);
 
-    vector<uint32_t> common_index, pheno_index2;
+    std::vector<uint32_t> common_index, pheno_index2;
     vector_commonIndex(index_keep, pheno_index, common_index, pheno_index2);
 
-    vector<uint32_t> indicies;
+    std::vector<uint32_t> indicies;
     indicies.reserve(common_index.size());
     for (int i = 0; i < common_index.size(); i++) {
         uint32_t raw_index = index_keep[common_index[i]];
@@ -638,14 +636,14 @@ void Pheno::update_sex(vector<string>& indi_marks, vector<double>& phenos) {
     index_keep = indicies;
 }
 
-void Pheno::update_pheno(vector<string>& indi_marks, vector<double>& phenos) {
-    vector<uint32_t> pheno_index, update_index;
+void Pheno::update_pheno(std::vector<std::string>& indi_marks, std::vector<double>& phenos) {
+    std::vector<uint32_t> pheno_index, update_index;
     vector_commonIndex_sorted1(mark, indi_marks, pheno_index, update_index);
 
-    vector<uint32_t> common_index, pheno_index2;
+    std::vector<uint32_t> common_index, pheno_index2;
     vector_commonIndex(index_keep, pheno_index, common_index, pheno_index2);
 
-    vector<uint32_t> indicies;
+    std::vector<uint32_t> indicies;
     indicies.reserve(common_index.size());
     for (int i = 0; i < common_index.size(); i++) {
         uint32_t raw_index = index_keep[common_index[i]];
@@ -658,8 +656,8 @@ void Pheno::update_pheno(vector<string>& indi_marks, vector<double>& phenos) {
     index_keep = indicies;
 }
 
-void Pheno::reinit_rm(vector<uint32_t>& keeps, vector<uint32_t>& rms, int total_sample_number) {
-    vector<uint32_t> whole_index(total_sample_number);
+void Pheno::reinit_rm(std::vector<uint32_t>& keeps, std::vector<uint32_t>& rms, int total_sample_number) {
+    std::vector<uint32_t> whole_index(total_sample_number);
     std::iota(whole_index.begin(), whole_index.end(), 0);
     rms.clear();
     if (whole_index.size() == keeps.size()) {
@@ -679,14 +677,14 @@ void Pheno::getMaskBit(uint64_t* maskp) {
     }
 }
 
-bool containFastGWA(const map<string, vector<string>>& options_in) {
+bool containFastGWA(const std::map<std::string, std::vector<std::string>>& options_in) {
     for (const auto& [name, _args] : options_in) {
         if (name.rfind("--fastGWA", 0) == 0) return true;
     }
     return false;
 }
 
-int Pheno::registerOption(map<string, vector<string>>& options_in) {
+int Pheno::registerOption(std::map<std::string, std::vector<std::string>>& options_in) {
     addOneFileOption("pheno_file", ".fam", "--bfile", options_in, options);
     addOneFileOption("pheno_file", "", "--fam", options_in, options);
     options_in.erase("--fam");

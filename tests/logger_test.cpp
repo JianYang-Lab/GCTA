@@ -138,7 +138,7 @@ int main() {
     if (terminal.find("    Work 50%") == std::string::npos) return fail("progress output or indentation failed");
 
     terminal = capture_stdout([]() {
-        LOGGER << "stream after progress" << endl;
+        LOGGER << "stream after progress" << std::endl;
     });
     expected += "stream after progress\n";
     if (terminal.find("stream after progress") == std::string::npos) {
@@ -146,8 +146,8 @@ int main() {
     }
 
     terminal = capture_stdout([]() {
-        LOGGER << "stream " << 42 << " " << 3.5 << endl;
-        LOGGER << std::fixed << std::setprecision(2) << 1.25 << endl;
+        LOGGER << "stream " << 42 << " " << 3.5 << std::endl;
+        LOGGER << std::fixed << std::setprecision(2) << 1.25 << std::endl;
     });
     expected += "stream 42 3.5\n";
     expected += "1.25\n";
@@ -157,17 +157,17 @@ int main() {
 
     if (LOGGER.precision(4) != 4 || LOGGER.precision() != 4) return fail("precision setter/getter failed");
     terminal = capture_stdout([]() {
-        LOGGER << 3.14159265 << endl;
+        LOGGER << 3.14159265 << std::endl;
     });
     expected += "3.1416\n";
     if (terminal.find("3.1416") == std::string::npos) return fail("precision was not applied to the terminal");
 
     if (!LOGGER.setprecision(3).empty() || LOGGER.precision() != 3) return fail("string precision helper failed");
     terminal = capture_stdout([]() {
-        LOGGER << 2.0 << endl;
-        LOGGER << width_six << 17 << endl;
-        LOGGER << std::setfill('0') << std::setw(5) << 9 << std::setfill(' ') << endl;
-        LOGGER << Logger::PROMPT << "typed stream" << Logger::INFO << endl;
+        LOGGER << 2.0 << std::endl;
+        LOGGER << width_six << 17 << std::endl;
+        LOGGER << std::setfill('0') << std::setw(5) << 9 << std::setfill(' ') << std::endl;
+        LOGGER << Logger::PROMPT << "typed stream" << Logger::INFO << std::endl;
         LOGGER << std::defaultfloat;
     });
     expected += "2.000\n";
@@ -207,7 +207,7 @@ int main() {
         return fail("flush did not make the exact log contents visible");
     }
     terminal = capture_stdout([]() {
-        LOGGER << endl;
+        LOGGER << std::endl;
     });
     expected += "\n";
 

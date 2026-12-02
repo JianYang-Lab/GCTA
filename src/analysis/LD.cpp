@@ -15,11 +15,11 @@
 #include <numeric>
 #include <string>
 
-map<string, string> LD::options;
-map<string, int> LD::options_i;
-vector<string> LD::processFunctions;
+std::map<std::string, std::string> LD::options;
+std::map<std::string, int> LD::options_i;
+std::vector<std::string> LD::processFunctions;
 bool LD::chr_ends = false;
-unique_ptr<double[]> LD::geno_buffer[2];
+std::unique_ptr<double[]> LD::geno_buffer[2];
 int LD::cur_buffer = 0;
 uint64_t LD::cur_buffer_offset[2] = {0, 0};
 uint32_t LD::num_indi = 0;
@@ -68,7 +68,7 @@ void LD::calcLD() {
     double* ptr1 = geno_buffer[cacl_index_buffer].get();
 
     // GWAS LD is a band: only markers within the physical window are written.
-    vector<uint32_t> band_sizes(nc1);
+    std::vector<uint32_t> band_sizes(nc1);
     for (int i = 0; i < nc1; i++) {
         band_sizes[i] = geno->marker->getNextWindowSize(cur_process_marker_index + i, ld_window);
     }
@@ -76,9 +76,9 @@ void LD::calcLD() {
     double* ptr2 = geno_buffer[!cacl_index_buffer].get();
     const int nc2 = ptr2 ? cur_buffer_offset[!cacl_index_buffer] / nr : 0;
     const int row_block = 64;
-    vector<double> within(static_cast<size_t>(std::min(row_block, nc1)) * nc1);
-    vector<double> cross;
-    vector<float> row;
+    std::vector<double> within(static_cast<size_t>(std::min(row_block, nc1)) * nc1);
+    std::vector<double> cross;
+    std::vector<float> row;
     auto multiply = [&](int rows, int cols, const double* left, const double* right,
                         double* result, int stride) {
 #if GCTA_CPU_x86
@@ -150,11 +150,11 @@ void LD::readGeno(uint64_t* buf, int num_marker) {
     cur_buffer_offset[cur_buffer] += (uint64_t)num_marker * num_indi;
 }
 
-int LD::registerOption(map<string, vector<string>>& options_in) {
+int LD::registerOption(std::map<std::string, std::vector<std::string>>& options_in) {
     int ret_val = 0;
     options["out"] = options_in["out"][0] + ".zld";
 
-    string curFlag = "--ld-matrix";
+    std::string curFlag = "--ld-matrix";
     if (options_in.find(curFlag) != options_in.end()) {
         processFunctions.push_back("ld_matrix");
         ret_val++;
@@ -193,7 +193,7 @@ int LD::registerOption(map<string, vector<string>>& options_in) {
 }
 
 void LD::processMain() {
-    vector<function<void(uint64_t*, int)>> callBacks;
+    std::vector<std::function<void(uint64_t*, int)>> callBacks;
     for (auto& process_function : processFunctions) {
         if (process_function == "ld_matrix") {
             Pheno pheno;
@@ -204,8 +204,8 @@ void LD::processMain() {
             geno.countMarkers.resize(marker.count_extract());
             geno.init_AsyncBuffer();
             if (!geno.filterMAF()) {
-                vector<function<void(uint64_t*, int)>> freqCallBacks;
-                freqCallBacks.push_back(std::bind(&Geno::freq64, &geno, _1, _2));
+                std::vector<std::function<void(uint64_t*, int)>> freqCallBacks;
+                freqCallBacks.push_back(std::bind(&Geno::freq64, &geno, std::placeholders::_1, std::placeholders::_2));
                 geno.loop_64block(marker.get_extract_index(), freqCallBacks);
                 geno.resetLoop();
                 geno.init_AsyncBuffer();
@@ -217,12 +217,12 @@ void LD::processMain() {
             uint32_t window = options_i["LD_window"] * 1000;
             uint32_t total_num_marker = marker.count_extract();
             uint32_t cur_index_marker = 0;
-            callBacks.push_back(std::bind(&LD::readGeno, &ld, _1, _2));
+            callBacks.push_back(std::bind(&LD::readGeno, &ld, std::placeholders::_1, std::placeholders::_2));
 
             while (cur_index_marker < total_num_marker) {
                 cur_buffer = !cur_buffer;
                 bool isX;
-                vector<uint32_t> indices1 = marker.getNextWindowIndex(cur_index_marker, window, chr_ends, isX);
+                std::vector<uint32_t> indices1 = marker.getNextWindowIndex(cur_index_marker, window, chr_ends, isX);
                 geno_buffer[cur_buffer].reset(new double[indices1.size() * num_indi]);
                 cur_buffer_offset[cur_buffer] = 0;
                 geno.num_finished_markers = cur_index_marker;

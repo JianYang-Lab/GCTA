@@ -4,9 +4,6 @@
 
 #include <sstream>
 
-using std::string;
-using std::vector;
-
 void ReferenceData::calcu_mu() {
     if (!loaded) load();
 }
@@ -49,9 +46,9 @@ V2ReferenceData::V2ReferenceData() {
     _keep.resize(pheno->count_keep());
     for (int index = 0; index < pheno->count_keep(); index++) _keep[index] = index;
     for (int raw_index = 0; raw_index < raw_count; raw_index++) {
-        string info = marker->get_marker(raw_index);
+        std::string info = marker->get_marker(raw_index);
         std::stringstream stream(info);
-        string chr, name, position, a1, a2;
+        std::string chr, name, position, a1, a2;
         stream >> chr >> name >> position >> a1 >> a2;
         _chr.push_back(std::stoi(chr));
         _snp_name.push_back(name);
@@ -67,15 +64,15 @@ V2ReferenceData::V2ReferenceData() {
 void V2ReferenceData::load() {
     if (loaded) return;
     if (_include.empty()) LOGGER.e(0, "no SNP is retained for analysis.");
-    vector<uint32_t> raw_include(_include.begin(), _include.end());
+    std::vector<uint32_t> raw_include(_include.begin(), _include.end());
     marker->keep_raw_index(raw_include);
-    vector<uint32_t> extracted(_include.size());
+    std::vector<uint32_t> extracted(_include.size());
     for (size_t index = 0; index < extracted.size(); index++) extracted[index] = index;
     _mu.assign(marker->count_raw(), 0.0);
     geno_items.clear();
-    vector<GenoBufItem> items;
+    std::vector<GenoBufItem> items;
     items.reserve(_include.size());
-    auto callback = [this, &raw_include](uintptr_t* buffer, const vector<uint32_t>& indices) {
+    auto callback = [this, &raw_include](uintptr_t* buffer, const std::vector<uint32_t>& indices) {
         for (size_t index = 0; index < indices.size(); index++) {
             GenoBufItem item;
             item.extractedMarkerIndex = indices[index];
