@@ -237,8 +237,11 @@ void option(int option_num, char* option_str[])
     double massoc_out_pC_thresh = -1;
 
     // mixed linear model association 
-    bool mlma_flag = false, mlma_loco_flag = false, mlma_no_adj_covar = false;
-    string subtract_grm_file = "";
+    cli::LegacyMlmaOptions mlma;
+    bool &mlma_flag = mlma.mlmaFlag;
+    bool &mlma_loco_flag = mlma.mlmaLocoFlag;
+    bool &mlma_no_adj_covar = mlma.mlmaNoAdjCovar;
+    string &subtract_grm_file = mlma.subtractGrmFile;
 
     // Fst
     bool &fst_flag = population.fstFlag;
@@ -281,7 +284,15 @@ void option(int option_num, char* option_str[])
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
                 if(parsedOption.id
-                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::HeReg)) {
+                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Mlma)) {
+                    applyLegacyMlmaOption(mlma, reml, general, parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::RemlBivar)) {
+                    applyLegacyBivarRemlOption(reml, general, parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::HeReg)) {
                     applyLegacyRemlOption(reml, grm, general, parsedOption);
                 } else if(parsedOption.id
                           >= static_cast<cli::OptionId>(
@@ -312,73 +323,7 @@ void option(int option_num, char* option_str[])
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
-        // bivariate REML analysis (remaining)
-        if (strcmp(argv[i], "--reml-bivar") == 0) {
-            bivar_reml_flag = true;
-            thread_flag = true;
-            vector<int> mphen_buf;
-            while (1) {
-                i++;
-                if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) break;
-                mphen_buf.push_back(atoi(argv[i]));
-            }
-            i--;
-            if (mphen_buf.size() < 2 && mphen_buf.size() > 0) LOGGER.e(0, "\n --reml-bivar. Please specify two traits for the bivariate REML analysis.");
-            if (mphen_buf.size() == 0) {
-                mphen = 1;
-                mphen2 = 2;
-            } else {
-                mphen = mphen_buf[0];
-                mphen2 = mphen_buf[1];
-            }
-            if (mphen < 1 || mphen2 < 1 || mphen == mphen2) LOGGER.e(0, "\n --reml-bivar. Invalid input parameters.");
-            LOGGER << "--reml-bivar " << mphen << " " << mphen2 << endl;
-        } else if (strcmp(argv[i], "--reml-bivar-prevalence") == 0) {
-            vector<double> K_buf;
-            while (1) {
-                i++;
-                if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) break;
-                K_buf.push_back(atof(argv[i]));
-            }
-            i--;
-            if (K_buf.size() < 1 || K_buf.size() > 2) LOGGER.e(0, "\n  --reml-bivar-prevalence. Please specify the prevalence of the two diseases.");
-            if (K_buf.size() == 2) {
-                if (K_buf[0] < 0.0 || K_buf[0] > 1.0 || K_buf[1] < 0.0 || K_buf[1] > 1.0) LOGGER.e(0, "\n  --reml-bivar-prevalence. Disease prevalence should be between 0 and 1.");
-                LOGGER << "--reml-bivar-prevalence " << K_buf[0] << " " << K_buf[1] << endl;
-                prevalence = K_buf[0];
-                prevalence2 = K_buf[1];
-            } else {
-                if (K_buf[0] < 0.0 || K_buf[0] > 1.0) LOGGER.e(0, "\n --reml-bivar-prevalence. Disease prevalence should be between 0 and 1.");
-                LOGGER << "--reml-bivar-prevalence " << K_buf[0] << endl;
-                prevalence = prevalence2 = K_buf[0];
-            }
-        } else if (strcmp(argv[i], "--reml-bivar-nocove") == 0) {
-            ignore_Ce = true;
-            LOGGER << "--reml-bivar-nocove" << endl;
-        } else if (strcmp(argv[i], "--reml-bivar-lrt-rg") == 0) {
-            while (1) {
-                i++;
-                if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) break;
-                fixed_rg_val.push_back(atof(argv[i]));
-            }
-            i--;
-            LOGGER << "--reml-bivar-lrt-rg ";
-            bool err_flag = false;
-            for (j = 0; j < fixed_rg_val.size(); j++) {
-                LOGGER << fixed_rg_val[j] << " ";
-                if (fixed_rg_val[j] > 1.0 || fixed_rg_val[j]<-1.0) err_flag = true;
-            }
-            LOGGER << endl;
-            if (err_flag || fixed_rg_val.empty()) LOGGER.e(0, "\n --reml-bivar-lrt-rg. Any input parameter should be within the range from -1 to 1.\n");
-            bool haveZero = false;
-            if (CommFunc::FloatEqual(fixed_rg_val[0], 0.0)) haveZero = true;
-            for (j = 1; j < fixed_rg_val.size(); j++) {
-                if ((CommFunc::FloatNotEqual(fixed_rg_val[0], 0.0) && haveZero) || (CommFunc::FloatEqual(fixed_rg_val[0], 0.0) && !haveZero)) LOGGER.e(0, "\n --reml-bivar-lrt-rg. Input parameters should be all zero or all non-zero values.\n");
-            }
-        } else if (strcmp(argv[i], "--reml-bivar-no-constrain") == 0) {
-            bivar_no_constrain = true;
-            LOGGER << "--reml-bivar-no-constrain" << endl;
-        } else if (strcmp(argv[i], "--cojo-file") == 0) {
+        if (strcmp(argv[i], "--cojo-file") == 0) {
             massoc_file = argv[++i];
             LOGGER << "--cojo-file " << massoc_file << endl;
             CommFunc::FileExist(massoc_file);
@@ -447,25 +392,6 @@ void option(int option_num, char* option_str[])
             massoc_sblup_fac = atof(argv[++i]);
             LOGGER << "--cojo-sblup " << massoc_sblup_fac << endl;
             if (massoc_sblup_fac < 0) LOGGER.e(0, "\n invalid value for --cojo-sblup.\n");
-        } else if (strcmp(argv[i], "--mlma") == 0) {
-            reml_flag = false;
-            mlma_flag = true;
-            thread_flag = true;
-            LOGGER << "--mlma " << endl;
-        } else if (strcmp(argv[i], "--mlma-subtract-grm") == 0) {
-            subtract_grm_file = argv[++i];
-            LOGGER << "--mlma-subtract-grm " << subtract_grm_file << endl;
-        } else if (strcmp(argv[i], "--mlma-loco") == 0) {
-            reml_flag = false;
-            mlma_loco_flag = true;
-            thread_flag = true;
-            LOGGER << "--mlma-loco " << endl;
-        } else if (strcmp(argv[i], "--mlma-no-adj-covar") == 0) {
-            mlma_no_adj_covar = true;
-            LOGGER << "--mlma-no-adj-covar (use --mlma-no-preadj-covar instead)" << endl;
-        } else if (strcmp(argv[i], "--mlma-no-preadj-covar") == 0) {
-            mlma_no_adj_covar = true;	
-            LOGGER << "--mlma-no-preadj-covar" << endl;	
         }
         else if (strcmp(argv[i], "--fastBAT-ld-cutoff") == 0) {
             sbat_ld_cutoff = sqrt(atof(argv[++i]));

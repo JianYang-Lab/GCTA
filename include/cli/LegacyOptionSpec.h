@@ -148,7 +148,17 @@ enum class LegacyOptionId {
     Gxqe,
     Gxe,
     BlupSnp,
-    RemlWfam
+    RemlWfam,
+    RemlBivar,
+    RemlBivarPrevalence,
+    RemlBivarNocove,
+    RemlBivarLrtRg,
+    RemlBivarNoConstrain,
+    Mlma,
+    MlmaSubtractGrm,
+    MlmaLoco,
+    MlmaNoAdjCovar,
+    MlmaNoPreadjCovar
 };
 
 struct LegacyGeneralOptions {
@@ -355,6 +365,14 @@ struct LegacyRemlOptions {
     std::vector<int> remlDrop = {1};
 };
 
+struct LegacyMlmaOptions {
+    bool mlmaFlag = false;
+    bool mlmaLocoFlag = false;
+    bool mlmaNoAdjCovar = false;
+
+    std::string subtractGrmFile;
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
@@ -375,6 +393,13 @@ void applyLegacySimulationOption(LegacySimulationOptions &options,
                                  const ParsedOption &option);
 void applyLegacyRemlOption(LegacyRemlOptions &options,
                            LegacyGrmOptions &grm,
+                           LegacyGeneralOptions &general,
+                           const ParsedOption &option);
+void applyLegacyBivarRemlOption(LegacyRemlOptions &options,
+                                LegacyGeneralOptions &general,
+                                const ParsedOption &option);
+void applyLegacyMlmaOption(LegacyMlmaOptions &options,
+                           LegacyRemlOptions &reml,
                            LegacyGeneralOptions &general,
                            const ParsedOption &option);
 

@@ -246,4 +246,101 @@ void applyLegacyRemlOption(LegacyRemlOptions &options,
     }
 }
 
+void applyLegacyBivarRemlOption(LegacyRemlOptions &options,
+                                LegacyGeneralOptions &general,
+                                const ParsedOption &option) {
+    switch(static_cast<LegacyOptionId>(option.id)) {
+    case LegacyOptionId::RemlBivar:
+        options.bivarRemlFlag = true;
+        general.threadFlag = true;
+        if(option.values.size() == 1) {
+            LOGGER.e(0,
+                     "\n --reml-bivar. Please specify two traits for the bivariate REML analysis.");
+        }
+        if(option.values.empty()) {
+            options.mphen = 1;
+            options.mphen2 = 2;
+        } else {
+            options.mphen = static_cast<int>(option.integer(0));
+            options.mphen2 = static_cast<int>(option.integer(1));
+        }
+        if(options.mphen < 1 || options.mphen2 < 1
+           || options.mphen == options.mphen2) {
+            LOGGER.e(0, "\n --reml-bivar. Invalid input parameters.");
+        }
+        LOGGER << "--reml-bivar " << options.mphen << " " << options.mphen2
+               << endl;
+        break;
+    case LegacyOptionId::RemlBivarPrevalence:
+        if(option.values.empty() || option.values.size() > 2) {
+            LOGGER.e(0,
+                     "\n  --reml-bivar-prevalence. Please specify the prevalence of the two diseases.");
+        }
+        if(option.values.size() == 2) {
+            const double first = option.real(0);
+            const double second = option.real(1);
+            if(first < 0.0 || first > 1.0 || second < 0.0 || second > 1.0) {
+                LOGGER.e(0,
+                         "\n  --reml-bivar-prevalence. Disease prevalence should be between 0 and 1.");
+            }
+            LOGGER << "--reml-bivar-prevalence " << first << " " << second
+                   << endl;
+            options.prevalence = first;
+            options.prevalence2 = second;
+        } else {
+            const double value = option.real(0);
+            if(value < 0.0 || value > 1.0) {
+                LOGGER.e(0,
+                         "\n --reml-bivar-prevalence. Disease prevalence should be between 0 and 1.");
+            }
+            LOGGER << "--reml-bivar-prevalence " << value << endl;
+            options.prevalence = options.prevalence2 = value;
+        }
+        break;
+    case LegacyOptionId::RemlBivarNocove:
+        options.ignoreCe = true;
+        LOGGER << "--reml-bivar-nocove" << endl;
+        break;
+    case LegacyOptionId::RemlBivarLrtRg:
+        for(std::size_t index = 0; index < option.values.size(); index++) {
+            options.fixedRgVal.push_back(option.real(index));
+        }
+        LOGGER << "--reml-bivar-lrt-rg ";
+        {
+            bool errFlag = false;
+            for(const double value : options.fixedRgVal) {
+                LOGGER << value << " ";
+                if(value > 1.0 || value < -1.0) errFlag = true;
+            }
+            LOGGER << endl;
+            if(errFlag || options.fixedRgVal.empty()) {
+                LOGGER.e(0,
+                         "\n --reml-bivar-lrt-rg. Any input parameter should be within the range from -1 to 1.\n");
+            }
+            bool haveZero = false;
+            if(CommFunc::FloatEqual(options.fixedRgVal[0], 0.0)) {
+                haveZero = true;
+            }
+            for(std::size_t index = 1; index < options.fixedRgVal.size();
+                index++) {
+                if((CommFunc::FloatNotEqual(options.fixedRgVal[0], 0.0)
+                    && haveZero)
+                   || (CommFunc::FloatEqual(options.fixedRgVal[0], 0.0)
+                       && !haveZero)) {
+                    LOGGER.e(0,
+                             "\n --reml-bivar-lrt-rg. Input parameters should be all zero or all non-zero values.\n");
+                }
+            }
+        }
+        break;
+    case LegacyOptionId::RemlBivarNoConstrain:
+        options.bivarNoConstrain = true;
+        LOGGER << "--reml-bivar-no-constrain" << endl;
+        break;
+    default:
+        throw std::invalid_argument("unexpected legacy option id "
+                                    + std::to_string(option.id));
+    }
+}
+
 }
