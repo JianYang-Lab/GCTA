@@ -29,6 +29,7 @@
 
 #include "cli/LegacyOptionSpec.h"
 #include "cli/LegacyOptions.h"
+#include "cli/OptionParser.h"
 
 #include "data/Covar.h"
 #include "data/Geno.h"
@@ -94,8 +95,6 @@ int main(int argc, char *argv[]){
     const vector<string> supported_flagsV2 = cli::v2SupportedFlags();
     map<string, vector<string>> options;
     vector<string> keys;
-    string last_key = "";
-    string cur_string = "";
    if(argc == 1){
         LOGGER.m(0, "Error: no analysis has been launched by the option(s)");
         LOGGER.m(0, "Please see online documentation at https://yanglab.westlake.edu.cn/software/gcta/");
@@ -144,23 +143,22 @@ int main(int argc, char *argv[]){
         exit(0);
         }
   #endif
-    for(int index = 1; index < argc; index++){
-        cur_string = argv[index];
-        if(cur_string.substr(0, 2) == "--"){
-            last_key = cur_string;
-            if(options.find(last_key) == options.end()){
-                options[last_key] = {};
-                keys.push_back(last_key);
-            }else{
-                LOGGER.e(0, "invalid multiple options: " + cur_string);
+    try {
+        const cli::ParseResult parsed = cli::parseCommandLine(
+            cli::v2OptionRegistry(), argc, argv,
+            cli::UnknownOptionPolicy::Collect, false);
+        for(const cli::ParsedOption &parsedOption : parsed.options) {
+            if(options.find(parsedOption.flag) != options.end()) {
+                LOGGER.e(0, "invalid multiple options: " + parsedOption.flag);
             }
-        }else{
-            if(last_key == ""){
-                LOGGER.e(0, "an option must start with \"--\": " + cur_string);
-            }else{
-                options[last_key].push_back(cur_string);
+            options[parsedOption.flag] = {};
+            keys.push_back(parsedOption.flag);
+            for(const std::string &value : parsedOption.values) {
+                options[parsedOption.flag].push_back(value);
             }
         }
+    } catch(const cli::OptionError &error) {
+        LOGGER.e(0, std::string(error.what()));
     }
 
      //Find the --out options

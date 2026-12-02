@@ -53,9 +53,10 @@ bool parseReal(std::string_view value, double &parsed) {
 }
 
 void collectLookaheadValues(int &index, int argc, char *const argv[],
-                            std::vector<std::string> &values) {
-    while(index + 1 < argc && !isTerminator(argv[index + 1])
-          && !startsWithDoubleDash(argv[index + 1])) {
+                            std::vector<std::string> &values,
+                            bool stopAtSentinel) {
+    while(index + 1 < argc && !startsWithDoubleDash(argv[index + 1])
+          && (!stopAtSentinel || !isTerminator(argv[index + 1]))) {
         values.emplace_back(argv[++index]);
     }
 }
@@ -130,18 +131,39 @@ double ParsedOption::real(std::size_t index) const {
 
 ParseResult parseCommandLine(const OptionRegistry &registry, int argc,
                              char *const argv[],
-                             UnknownOptionPolicy unknownPolicy) {
+                             UnknownOptionPolicy unknownPolicy,
+                             bool stopAtSentinel) {
     ParseResult result;
     int index = 1;
     while(index < argc) {
         const std::string flag(argv[index]);
-        if(isTerminator(flag)) break;
+        if(stopAtSentinel && isTerminator(flag)) break;
 
         const OptionSpec *const spec = registry.find(flag);
         if(spec == nullptr) {
             if(unknownPolicy == UnknownOptionPolicy::Stop) {
                 result.unknownIndex = static_cast<std::size_t>(index);
                 break;
+            }
+            if(unknownPolicy == UnknownOptionPolicy::Collect) {
+                if(startsWithDoubleDash(flag)) {
+                    ParsedOption option;
+                    option.id = -1;
+                    option.flag = flag;
+                    option.argvIndex = static_cast<std::size_t>(index);
+                    collectLookaheadValues(index, argc, argv, option.values,
+                                           stopAtSentinel);
+                    result.options.push_back(std::move(option));
+                    index++;
+                    continue;
+                }
+                if(result.options.empty()) {
+                    throw OptionError("an option must start with \"--\": "
+                                      + flag);
+                }
+                result.options.back().values.push_back(flag);
+                index++;
+                continue;
             }
             throw OptionError("invalid option \"" + flag + "\"");
         }
@@ -174,12 +196,14 @@ ParseResult parseCommandLine(const OptionRegistry &registry, int argc,
             index += 4;
             break;
         case OptionArity::OneOrMore:
-            collectLookaheadValues(index, argc, argv, option.values);
+            collectLookaheadValues(index, argc, argv, option.values,
+                                   stopAtSentinel);
             if(option.values.empty()) throwMissingValue(flag);
             index++;
             break;
         case OptionArity::OneOrTwo:
-            collectLookaheadValues(index, argc, argv, option.values);
+            collectLookaheadValues(index, argc, argv, option.values,
+                                   stopAtSentinel);
             if(option.values.empty() || option.values.size() > 2) {
                 throw OptionError("option \"" + flag
                                   + "\" expects one or two values, got "
@@ -188,14 +212,15 @@ ParseResult parseCommandLine(const OptionRegistry &registry, int argc,
             index++;
             break;
         case OptionArity::OptionalOne:
-            if(index + 1 < argc && !isTerminator(argv[index + 1])
-               && !startsWithDoubleDash(argv[index + 1])) {
+            if(index + 1 < argc && !startsWithDoubleDash(argv[index + 1])
+               && (!stopAtSentinel || !isTerminator(argv[index + 1]))) {
                 option.values.emplace_back(argv[++index]);
             }
             index++;
             break;
         case OptionArity::ZeroOrAtLeastTwo:
-            collectLookaheadValues(index, argc, argv, option.values);
+            collectLookaheadValues(index, argc, argv, option.values,
+                                   stopAtSentinel);
             if(option.values.size() == 1) {
                 throw OptionError("option \"" + flag
                                   + "\" expects zero or at least two values, got 1");
@@ -203,7 +228,8 @@ ParseResult parseCommandLine(const OptionRegistry &registry, int argc,
             index++;
             break;
         case OptionArity::Any:
-            collectLookaheadValues(index, argc, argv, option.values);
+            collectLookaheadValues(index, argc, argv, option.values,
+                                   stopAtSentinel);
             index++;
             break;
         }

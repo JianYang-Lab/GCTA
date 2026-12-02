@@ -1,3 +1,4 @@
+#include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
 
@@ -35,7 +36,8 @@ bool check(bool condition, const std::string &message) {
 cli::ParseResult parse(
     const cli::OptionRegistry &registry,
     const std::vector<std::string> &arguments,
-    cli::UnknownOptionPolicy policy = cli::UnknownOptionPolicy::Error) {
+    cli::UnknownOptionPolicy policy = cli::UnknownOptionPolicy::Error,
+    bool stopAtSentinel = true) {
     std::vector<char *> argv;
     argv.reserve(arguments.size() + 1);
     argv.push_back(const_cast<char *>("gcta64"));
@@ -43,7 +45,7 @@ cli::ParseResult parse(
         argv.push_back(const_cast<char *>(argument.c_str()));
     }
     return cli::parseCommandLine(registry, static_cast<int>(argv.size()),
-                                 argv.data(), policy);
+                                 argv.data(), policy, stopAtSentinel);
 }
 
 template <typename Function>
@@ -703,6 +705,113 @@ void testAnyAndOpaque() {
     }
 }
 
+void testCollect() {
+    const cli::OptionRegistry &v2 = cli::v2OptionRegistry();
+
+    const cli::ParseResult zero = parse(
+        v2, {"--fastGWA"}, cli::UnknownOptionPolicy::Collect, false);
+    if(check(zero.options.size() == 1, "collect: zero occurrence count")) {
+        check(zero.options[0].values.empty(),
+              "collect: known Any accepts zero values");
+    }
+
+    const cli::ParseResult multiple = parse(
+        v2, {"--fastGWA", "a", "-1", "gcta", "b", "--out", "x"},
+        cli::UnknownOptionPolicy::Collect, false);
+    if(check(multiple.options.size() == 2,
+             "collect: known multiple occurrence count")) {
+        expectValues(multiple.options[0], {"a", "-1", "gcta", "b"},
+                     "collect: known values");
+        expectValues(multiple.options[1], {"x"}, "collect: following flag");
+        check(multiple.options[1].flag == "--out",
+              "collect: following flag spelling");
+        check(!multiple.unknownIndex.has_value(),
+              "collect: unknown index remains unset");
+    }
+
+    const cli::ParseResult unknown = parse(
+        v2, {"--future-flag", "a", "gcta", "b", "--out", "x"},
+        cli::UnknownOptionPolicy::Collect, false);
+    if(check(unknown.options.size() == 2,
+             "collect: unknown flag occurrence count")) {
+        check(unknown.options[0].id == -1, "collect: unknown flag id");
+        check(unknown.options[0].flag == "--future-flag",
+              "collect: unknown flag spelling");
+        check(unknown.options[0].argvIndex == 1,
+              "collect: unknown flag argv index");
+        expectValues(unknown.options[0], {"a", "gcta", "b"},
+                     "collect: unknown flag values");
+        check(unknown.options[1].flag == "--out",
+              "collect: unknown flag stops before next flag");
+    }
+
+    const cli::ParseResult literal = parse(
+        v2, {"--", "a", "--out", "x"},
+        cli::UnknownOptionPolicy::Collect, false);
+    if(check(literal.options.size() == 2,
+             "collect: literal double dash occurrence count")) {
+        check(literal.options[0].id == -1,
+              "collect: literal double dash id");
+        check(literal.options[0].flag == "--",
+              "collect: literal double dash spelling");
+        expectValues(literal.options[0], {"a"},
+                     "collect: literal double dash values");
+    }
+
+    const cli::ParseResult duplicate = parse(
+        v2, {"--out", "a", "--out", "b"},
+        cli::UnknownOptionPolicy::Collect, false);
+    if(check(duplicate.options.size() == 2,
+             "collect: duplicate occurrence count")) {
+        check(duplicate.options[0].flag == "--out"
+                  && duplicate.options[1].flag == "--out",
+              "collect: duplicate flags preserved");
+        expectValues(duplicate.options[0], {"a"},
+                     "collect: first duplicate values");
+        expectValues(duplicate.options[1], {"b"},
+                     "collect: second duplicate values");
+    }
+
+    expectOptionMessage(
+        [&] {
+            parse(v2, {"bare"}, cli::UnknownOptionPolicy::Collect, false);
+        },
+        "collect: first bare token",
+        "an option must start with \"--\": bare");
+
+    const cli::OptionRegistry bareRegistry({
+        {"--zero", 200, cli::OptionValueKind::Flag, cli::OptionArity::Zero},
+        {"--any", 201, cli::OptionValueKind::Opaque, cli::OptionArity::Any},
+    });
+    const cli::ParseResult appended = parse(
+        bareRegistry, {"--zero", "tail"},
+        cli::UnknownOptionPolicy::Collect, false);
+    if(check(appended.options.size() == 1,
+             "collect: bare append occurrence count")) {
+        expectValues(appended.options[0], {"tail"},
+                     "collect: bare token appended");
+    }
+
+    const cli::ParseResult errorSentinel = parse(
+        v2, {"--fastGWA", "a", "gcta", "--out", "x"});
+    if(check(errorSentinel.options.size() == 1,
+             "collect: error policy sentinel count")) {
+        expectValues(errorSentinel.options[0], {"a"},
+                     "collect: error policy sentinel values");
+    }
+
+    const cli::ParseResult stopSentinel = parse(
+        v2, {"--fastGWA", "a", "gcta", "--out", "x"},
+        cli::UnknownOptionPolicy::Stop);
+    if(check(stopSentinel.options.size() == 1,
+             "collect: stop policy sentinel count")) {
+        expectValues(stopSentinel.options[0], {"a"},
+                     "collect: stop policy sentinel values");
+        check(!stopSentinel.unknownIndex.has_value(),
+              "collect: stop policy sentinel unknown index");
+    }
+}
+
 }
 
 int main() {
@@ -746,6 +855,7 @@ int main() {
     testAccessorsAndRegistryValidation();
     testDuplicateOccurrences(registry);
     testAnyAndOpaque();
+    testCollect();
 
     if(failures != 0) {
         std::cerr << failures << " check(s) failed" << std::endl;

@@ -41,7 +41,7 @@ The executable target is `gcta64`, built from `src/main.cpp` plus one static
 library per `.cpp` file auto-globbed recursively from `src/`. There is no
 separate legacy library any more: `src/cli/LegacyOptions.cpp` becomes the
 `legacyoptions` library, whose CMake link list names every driver it dispatches to.
-Legacy flags and the v2 supported-flag list are declared in `src/cli/LegacyOptionSpec.cpp`.
+Legacy flags and the v2 supported-flag list are declared in `src/cli/LegacyOptionSpec.cpp`; v2 tokenization uses the same table through its `Opaque`/`Any` entries.
 
 ## Two-layer architecture (IMPORTANT)
 
@@ -57,8 +57,9 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
    - v2 uses bitwise genotype processing (uint64_t blocks), `AsyncBuffer`
      for I/O, and the global `Logger` singleton (`LOGGER`).
    - The v2 supported-flag list is generated from the declaration table in
-     `src/cli/LegacyOptionSpec.cpp`. Anything else falls through to the
-     legacy CLI path.
+     `src/cli/LegacyOptionSpec.cpp`, and v2 argument tokenization uses that
+     table through `Opaque`/`Any` entries. Anything else falls through to the
+     legacy CLI path; module registration and dispatch are unchanged.
 
 2. **Legacy CLI analyses** — `src/cli/LegacyOptions.cpp` + workflow drivers in
    `src/analysis/`.
