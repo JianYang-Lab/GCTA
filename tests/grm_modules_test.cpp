@@ -1,7 +1,7 @@
-#include "analysis/GRMManipulation.h"
-#include "analysis/GRMMerge.h"
-#include "analysis/GRMPruning.h"
-#include "analysis/ProjectLoading.h"
+#include "analysis/grm/GRMManipulation.h"
+#include "analysis/grm/GRMMerge.h"
+#include "analysis/grm/GRMPruning.h"
+#include "analysis/pca/ProjectLoading.h"
 
 #include <Eigen/Dense>
 

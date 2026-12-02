@@ -1,4 +1,4 @@
-#include "analysis/MLMAGenotype.h"
+#include "analysis/mlma/MLMAGenotype.h"
 
 #include <cmath>
 #include <cstddef>

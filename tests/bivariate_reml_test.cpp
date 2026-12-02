@@ -1,4 +1,4 @@
-#include "analysis/BivariateREML.h"
+#include "analysis/reml/BivariateREML.h"
 
 #include <Eigen/Dense>
 

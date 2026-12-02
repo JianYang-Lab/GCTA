@@ -1,4 +1,4 @@
-#include "analysis/MLMAGrm.h"
+#include "analysis/mlma/MLMAGrm.h"
 
 #include <Eigen/Core>
 

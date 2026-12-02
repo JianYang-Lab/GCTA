@@ -1,4 +1,4 @@
-#include "analysis/PCAdjust.h"
+#include "analysis/pca/PCAdjust.h"
 
 #include <Eigen/Dense>
 

@@ -1,4 +1,4 @@
-#include "analysis/REMLResidual.h"
+#include "analysis/reml/REMLResidual.h"
 
 #include <Eigen/Dense>
 

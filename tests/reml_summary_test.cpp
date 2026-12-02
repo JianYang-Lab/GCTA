@@ -1,4 +1,4 @@
-#include "analysis/REMLSummary.h"
+#include "analysis/reml/REMLSummary.h"
 
 #include <Eigen/Dense>
 

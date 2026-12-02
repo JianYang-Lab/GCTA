@@ -1,4 +1,4 @@
-#include "analysis/REMLDiagonal.h"
+#include "analysis/reml/REMLDiagonal.h"
 
 #include <Eigen/Dense>
 

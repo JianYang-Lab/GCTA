@@ -1,4 +1,4 @@
-#include "analysis/REMLCaseControl.h"
+#include "analysis/reml/REMLCaseControl.h"
 
 #include <Eigen/Dense>
 

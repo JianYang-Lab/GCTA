@@ -1,5 +1,5 @@
-#include "analysis/REMLSampleLayout.h"
-#include "analysis/SNPBLUP.h"
+#include "analysis/reml/REMLSampleLayout.h"
+#include "analysis/reml/SNPBLUP.h"
 
 #include <Eigen/Dense>
 

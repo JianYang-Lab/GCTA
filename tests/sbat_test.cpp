@@ -1,4 +1,4 @@
-#include "analysis/SBAT.h"
+#include "analysis/fastbat/SBAT.h"
 
 #include <Eigen/Dense>
 

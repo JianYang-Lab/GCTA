@@ -1,4 +1,4 @@
-#include "analysis/SBLUP.h"
+#include "analysis/cojo/SBLUP.h"
 
 #include <Eigen/Dense>
 

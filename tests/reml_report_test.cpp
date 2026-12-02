@@ -1,6 +1,6 @@
-#include "analysis/BivariateREML.h"
-#include "analysis/REMLReport.h"
-#include "analysis/REMLSummary.h"
+#include "analysis/reml/BivariateREML.h"
+#include "analysis/reml/REMLReport.h"
+#include "analysis/reml/REMLSummary.h"
 
 #include <Eigen/Dense>
 

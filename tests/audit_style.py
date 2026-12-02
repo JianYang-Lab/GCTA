@@ -83,6 +83,7 @@ THIRD_PARTY_HEADERS = {
     "pgenlib_ffi_support.h",
 }
 MKL_ORDER_PREINCLUDES = {"infra/cpu.h", "infra/cpu_f77blas.h"}
+UTILITY_STEMS = {"main", "acat", "utils", "mem", "tables", "constants", "config", "cpu", "cpu_f77blas", "zfstream"}
 
 
 def run_git(args):
@@ -392,7 +393,7 @@ def is_third_party(header):
         return False
     if SYSTEM_HEADER_RE.match(header):
         return False
-    if header.startswith(("analysis/", "cli/", "data/", "infra/")):
+    if header.startswith(("analysis/", "cli/", "individual/", "summary/", "infra/")):
         return False
     return True
 
@@ -404,13 +405,15 @@ def include_group(header, own):
         return 1
     if header.startswith("cli/"):
         return 2
-    if header.startswith("data/"):
+    if header.startswith("individual/"):
         return 3
-    if header.startswith("infra/"):
+    if header.startswith("summary/"):
         return 4
-    if is_third_party(header):
+    if header.startswith("infra/"):
         return 5
-    return 6
+    if is_third_party(header):
+        return 6
+    return 7
 
 
 def own_header(path):
@@ -419,6 +422,18 @@ def own_header(path):
         if pathlib.Path("include", relative).exists():
             return relative
     return None
+
+
+def check_file_names(files):
+    for path in files:
+        if not path.startswith(("src/", "include/")):
+            continue
+        stem = pathlib.Path(path).stem
+        if not stem[:1].islower():
+            continue
+        if stem in UTILITY_STEMS or stem.endswith("_test"):
+            continue
+        report(path, 1, f"naming rule: lowercase file stem '{stem}' is not an allowed utility file")
 
 
 def check_include_groups(files):
@@ -484,6 +499,7 @@ def main():
     check_using_declarations(cxx_files)
     check_leading_underscore_members(header_files)
     check_names(cxx_files)
+    check_file_names(cxx_files)
     check_include_groups(cxx_files)
     return 1 if VIOLATIONS else 0
 

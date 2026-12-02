@@ -1,4 +1,4 @@
-#include "analysis/Population.h"
+#include "analysis/population/Population.h"
 
 #include <algorithm>
 #include <cmath>

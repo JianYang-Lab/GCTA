@@ -1,4 +1,4 @@
-#include "analysis/LiabilityScale.h"
+#include "analysis/stat/LiabilityScale.h"
 
 #include <boost/math/distributions/normal.hpp>
 

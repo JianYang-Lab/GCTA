@@ -1,4 +1,4 @@
-#include "analysis/REMLInversion.h"
+#include "analysis/reml/REMLInversion.h"
 
 #include <Eigen/Dense>
 

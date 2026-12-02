@@ -1,4 +1,4 @@
-#include "analysis/REMLComponentNames.h"
+#include "analysis/reml/REMLComponentNames.h"
 
 #include <algorithm>
 #include <cstddef>

@@ -1,5 +1,5 @@
-#include "analysis/LDMultiScore.h"
-#include "analysis/LDScore.h"
+#include "analysis/ld/LDMultiScore.h"
+#include "analysis/ld/LDScore.h"
 
 #include <Eigen/Dense>
 

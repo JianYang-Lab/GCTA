@@ -1,4 +1,4 @@
-#include "analysis/REMLConstraints.h"
+#include "analysis/reml/REMLConstraints.h"
 
 #include <Eigen/Dense>
 

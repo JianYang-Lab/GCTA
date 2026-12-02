@@ -1,7 +1,7 @@
-#include "analysis/BivariateREML.h"
-#include "analysis/REMLFixedCorrelation.h"
-#include "analysis/REMLInversion.h"
-#include "analysis/REMLOptimizer.h"
+#include "analysis/reml/BivariateREML.h"
+#include "analysis/reml/REMLFixedCorrelation.h"
+#include "analysis/reml/REMLInversion.h"
+#include "analysis/reml/REMLOptimizer.h"
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>

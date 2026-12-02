@@ -1,4 +1,4 @@
-#include "data/summary/SummaryData.h"
+#include "summary/SummaryData.h"
 
 #include <Eigen/Dense>
 

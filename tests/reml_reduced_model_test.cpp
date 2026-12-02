@@ -1,6 +1,6 @@
-#include "analysis/REMLInversion.h"
-#include "analysis/REMLOptimizer.h"
-#include "analysis/REMLReducedModel.h"
+#include "analysis/reml/REMLInversion.h"
+#include "analysis/reml/REMLOptimizer.h"
+#include "analysis/reml/REMLReducedModel.h"
 
 #include <Eigen/Dense>
 

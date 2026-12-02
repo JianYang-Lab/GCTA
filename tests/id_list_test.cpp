@@ -1,4 +1,4 @@
-#include "data/io/IdList.h"
+#include "individual/formats/IdList.h"
 
 #include <iostream>
 #include <sstream>

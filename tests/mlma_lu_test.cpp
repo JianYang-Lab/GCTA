@@ -1,4 +1,4 @@
-#include "analysis/MLMA.h"
+#include "analysis/mlma/MLMA.h"
 
 #include <algorithm>
 #include <cmath>

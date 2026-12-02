@@ -1,4 +1,4 @@
-#include "analysis/REMLInitialization.h"
+#include "analysis/reml/REMLInitialization.h"
 
 #include <Eigen/Dense>
 

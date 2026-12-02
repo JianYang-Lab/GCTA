@@ -4,7 +4,9 @@
 
 - `clang-format` with the root `.clang-format` is authoritative for C and C++ sources, headers and tests; run it instead of hand-formatting. `tests/audit_style.py` (`ctest -R style.audit`) enforces formatting, include order, `#pragma` rules and the naming rules below.
 - Use `infra` for infrastructure directory names and include paths. Do not add new `infrastructure/` paths.
-- Keep source files under `src/` and public headers under the corresponding `include/` module directory (`analysis/`, `cli/`, `data/`, `infra/`).
+- Keep source files under `src/` and public headers under the corresponding `include/` module directory (`analysis/`, `cli/`, `individual/`, `summary/`, `infra/`).
+- Analysis sources are grouped by analysis family under `src/analysis/` and `include/analysis/`: `reml`, `he`, `grm`, `mlma`, `fastgwa`, `cojo`, `fastbat`, `ld`, `pca`, `population`, `mendelian_randomization`, `eqtl`, `simulation`, `stat`.
+- Files that define a class are named after it in UpperCamelCase; utility and C files stay lowercase and must be in the style audit's allowlist.
 - Data members end with an underscore (`sample_count_`). Do not use `using namespace` or `using std::`, `using Eigen::` or `using boost::` declarations: write `std::string`, `Eigen::MatrixXd`, and so on. `using X = ...` type aliases are fine.
 - Use `#pragma once` for header guards. Indent every `#pragma omp` line exactly like the statement it applies to, and leave no trailing whitespace.
 - Name for meaning, not brevity: keep `i`, `j` and `k` only as plain loop counters, and avoid `temp`/`tmp` and other single-letter names. The accepted abbreviations are `idx`, `cnt`, `num`, `indi`, `snp`, `pval`, `se`, `beta`, `freq`, `hsq`, `var`, `sd`, `ld`, `grm` and `maf`. Mathematical formula letters are not used as identifiers; keep the formula in a comment instead.
@@ -12,10 +14,11 @@
   1. The current module's own header.
   2. `analysis/` headers.
   3. `cli/` headers.
-  4. `data/` headers.
-  5. `infra/` headers.
-  6. Third-party headers such as Eigen, Boost, zlib, and MKL.
-  7. C and C++ standard-library headers.
+  4. `individual/` headers.
+  5. `summary/` headers.
+  6. `infra/` headers.
+  7. Third-party headers such as Eigen, Boost, zlib, and MKL.
+  8. C and C++ standard-library headers.
 - `infra/cpu.h` and `infra/cpu_f77blas.h` are the only headers allowed before the file's own header; they select the MKL BLAS/LAPACK interface before Eigen.
 - Within each group, keep includes in lexicographic order when practical. Do not merge unrelated include blocks or move includes across conditional-compilation boundaries.
 - Python is formatted and linted with `ruff` using the root `ruff.toml`; run `ruff format` and `ruff check` on every Python file you touch.
@@ -24,14 +27,15 @@
 Example:
 
 ```cpp
-#include "analysis/expression/ECOJO.h"
+#include "analysis/eqtl/ECOJO.h"
+#include "analysis/stat/StatLib.h"
 
-#include "analysis/StatLib.h"
+#include "individual/Geno.h"
 
-#include "data/expression/ExpressionData.h"
+#include "summary/SummaryData.h"
 
 #include "infra/Logger.h"
-#include "infra/numeric/MatrixOperations.h"
+#include "infra/MatrixOperations.h"
 
 #include <Eigen/Dense>
 
@@ -43,8 +47,8 @@ Example:
 
 - Legacy command-line flag spellings and the v2 supported-flag list are declared in the authoritative table in `src/cli/LegacyOptionSpec.cpp`; both legacy parsing and v2 tokenization use this table through the `Opaque`/`Any` entries, while module registration and dispatch are unchanged. `src/cli/LegacyOptions.cpp` owns dispatch and handles only the `gcta` sentinel and invalid-option error. `tests/audit_cli_ledger.py` reads the declaration table directly.
 - New top-level subcommands are translated by `cli::translateSubcommand` (`src/cli/Subcommand.cpp`) into canonical legacy flags before the ACAT pre-scan: `make-grm` -> `--make-grm`, `greml` -> `--reml`, `mlma` -> `--mlma`, `cojo select|joint|cond <snplist>|sblup <lambda>` -> `--cojo-slct|--cojo-joint|--cojo-cond <snplist>|--cojo-sblup <lambda>`, and `fastbat gene|set|segment <ma> ...` -> `--fastBAT ...`. Raw `--flag` invocations are passed through unchanged; the subcommand must be `argv[1]`, and option values after it are passed through in order.
-- Each legacy analysis is a terminal driver in `src/analysis/` deriving from `data/GenotypeData` with an `Options` struct and `run()`. It takes over the genotype state with `std::move(*pter_gcta)` and must stay small: shared readers, filters, recoding, GRM and summary-statistics operations belong in `GenotypeData` (`src/data/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp`, `GenotypeSummary.cpp`), not in a driver.
-- Statistical and string helpers come from `analysis/Distributions.h`, `analysis/LiabilityScale.h`, `analysis/StatLib.h`, `infra/CommFunc.h`, `infra/RandomNormal.h` and `infra/utils.hpp`.
+- Each legacy analysis is a terminal driver in `src/analysis/` deriving from `individual/GenotypeData` with an `Options` struct and `run()`. It takes over the genotype state with `std::move(*pter_gcta)` and must stay small: shared readers, filters, recoding, GRM and summary-statistics operations belong in `GenotypeData` (`src/individual/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp`, `GenotypeSummary.cpp`), not in a driver.
+- Statistical and string helpers come from `analysis/stat/Distributions.h`, `analysis/stat/LiabilityScale.h`, `analysis/stat/StatLib.h`, `infra/CommFunc.h`, `infra/RandomNormal.h` and `infra/utils.hpp`.
 
 ## Verification
 

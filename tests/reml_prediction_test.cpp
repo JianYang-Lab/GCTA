@@ -1,4 +1,4 @@
-#include "analysis/REMLPrediction.h"
+#include "analysis/reml/REMLPrediction.h"
 
 #include <Eigen/Dense>
 

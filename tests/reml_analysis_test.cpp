@@ -1,10 +1,10 @@
-#include "analysis/REMLAnalysis.h"
+#include "analysis/reml/REMLAnalysis.h"
 
-#include "analysis/Distributions.h"
-#include "analysis/REMLInversion.h"
-#include "analysis/REMLReport.h"
+#include "analysis/stat/Distributions.h"
+#include "analysis/reml/REMLInversion.h"
+#include "analysis/reml/REMLReport.h"
 
-#include "infra/SparseComponents.h"
+#include "analysis/grm/SparseComponents.h"
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>

@@ -1,4 +1,4 @@
-#include "analysis/REMLBending.h"
+#include "analysis/reml/REMLBending.h"
 
 #include <Eigen/Dense>
 

@@ -1,4 +1,4 @@
-#include "data/io/AnnotationFile.h"
+#include "individual/formats/AnnotationFile.h"
 
 #include <cstdio>
 #include <filesystem>

@@ -16,24 +16,24 @@
  * A copy of the GNU General Public License is attached along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
 */
-#include "analysis/FastFAM.h"
-#include "analysis/GRM.h"
-#include "analysis/LD.h"
-#include "analysis/acat.hpp" //add by fanghl 20210303
-#include "analysis/expression/ECOJO.h"
-#include "analysis/expression/ERM.h"
-#include "analysis/mr/GSMR.h"
-#include "analysis/mr/MTCOJO.h"
+#include "analysis/fastgwa/FastFAM.h"
+#include "analysis/grm/GRM.h"
+#include "analysis/ld/LD.h"
+#include "analysis/fastbat/acat.hpp" //add by fanghl 20210303
+#include "analysis/eqtl/ECOJO.h"
+#include "analysis/eqtl/ERM.h"
+#include "analysis/mendelian_randomization/GSMR.h"
+#include "analysis/mendelian_randomization/MTCOJO.h"
 
 #include "cli/LegacyOptionSpec.h"
 #include "cli/LegacyOptions.h"
 #include "cli/OptionParser.h"
 #include "cli/Subcommand.h"
 
-#include "data/Covar.h"
-#include "data/Geno.h"
-#include "data/Marker.h"
-#include "data/Pheno.h"
+#include "individual/Covar.h"
+#include "individual/Geno.h"
+#include "individual/Marker.h"
+#include "individual/Pheno.h"
 
 #include "infra/Logger.h"
 #include "infra/NumericBackend.h"

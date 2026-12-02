@@ -1,4 +1,4 @@
-#include "analysis/REMLReducedModel.h"
+#include "analysis/reml/REMLReducedModel.h"
 
 #include <chrono>
 #include <cstdio>

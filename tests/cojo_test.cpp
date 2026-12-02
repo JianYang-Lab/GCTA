@@ -1,4 +1,4 @@
-#include "analysis/COJO.h"
+#include "analysis/cojo/COJO.h"
 
 #include <Eigen/Dense>
 

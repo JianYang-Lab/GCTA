@@ -1,4 +1,4 @@
-#include "analysis/WithinFamilyREML.h"
+#include "analysis/reml/WithinFamilyREML.h"
 
 #include <Eigen/Dense>
 

@@ -1,6 +1,6 @@
-#include "analysis/HE.h"
+#include "analysis/he/HE.h"
 
-#include "data/io/SparseGRM.h"
+#include "analysis/grm/SparseGRM.h"
 
 #include <Eigen/Dense>
 #include <boost/math/distributions/chi_squared.hpp>

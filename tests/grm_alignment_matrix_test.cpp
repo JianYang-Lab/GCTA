@@ -1,4 +1,4 @@
-#include "analysis/GRMAlignment.h"
+#include "analysis/grm/GRMAlignment.h"
 
 #include <Eigen/Dense>
 

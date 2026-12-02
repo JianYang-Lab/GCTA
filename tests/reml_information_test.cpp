@@ -1,4 +1,4 @@
-#include "analysis/REMLInformation.h"
+#include "analysis/reml/REMLInformation.h"
 
 #include <Eigen/Dense>
 

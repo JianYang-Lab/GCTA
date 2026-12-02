@@ -1,4 +1,4 @@
-#include "analysis/LDPruning.h"
+#include "analysis/ld/LDPruning.h"
 
 #include <algorithm>
 #include <chrono>

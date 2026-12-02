@@ -23,12 +23,15 @@ analysis-specific binary/text outputs.
 src/main.cpp       v2 option parsing and dispatch entry point.
 src/cli/           legacy command-line parsing and dispatch (LegacyOptionSpec.cpp,
                    LegacyOptions.cpp).
-src/data/          v2 phenotype, marker, genotype, and covariate processing, plus the
-                   shared GenotypeData state used by the legacy CLI workflows.
-src/analysis/      v2 GRM, fastGWA, LD, ACAT, and statistical routines, plus the
-                   legacy CLI workflow drivers (*Workflow.cpp).
-src/infra/ v2 logging, I/O, numerical backend, threading, and utilities.
-include/           headers in matching analysis/cli/data/infra directories.
+src/individual/    v2 phenotype, marker, genotype, and covariate processing, plus the
+                   shared GenotypeData state used by the legacy CLI workflows;
+                   formats/ holds the PLINK/BGEN readers and writers.
+src/summary/       association summary statistics and reference data.
+src/analysis/      analysis families (reml, he, grm, mlma, fastgwa, cojo, fastbat,
+                   ld, pca, population, mendelian_randomization, eqtl, simulation,
+                   stat), including the legacy CLI workflow drivers (*Workflow.cpp).
+src/infra/         v2 logging, I/O, numerical backend, threading, and utilities.
+include/           headers in matching analysis/cli/individual/summary/infra directories.
 third_party/       plink-ng (git submodule), Pgenlib, zstd wrapper.
 cmake/          CPM.cmake, toolchain files.
 resources/      desktop entry + icons.
@@ -47,7 +50,7 @@ Legacy flags and the v2 supported-flag list are declared in `src/cli/LegacyOptio
 
 GCTA has TWO coexisting code generations. Understand which one you are touching:
 
-1. **v2 ("mock layer")** — `src/{data,analysis,infra}/` + matching `include/` directories.
+1. **v2 ("mock layer")** — `src/{individual,summary,analysis,infra}/` + matching `include/` directories.
    - Modular: each module is a class (`Pheno`, `Marker`, `Geno`, `Covar`,
      `GRM`, `FastFAM`, `LD`) with static `registerOption(options)` and
      `processMain()` methods.
@@ -71,7 +74,7 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
      genotype data into a `GenotypeData` object and dispatches through small
      `runX` lambdas.
    - Each terminal analysis is a driver class deriving from
-     `data/GenotypeData` with an `Options` struct (parsed flag values) and
+     `individual/GenotypeData` with an `Options` struct (parsed flag values) and
      `run()`; it takes over the genotype state with
      `std::move(*pter_gcta)` and never forwards back:
 
@@ -90,8 +93,8 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
      | `SBATWorkflow`, `MBATWorkflow` | fastBAT and mBAT-combo (gene, set, segment) |
      | `PCAdjustWorkflow` | `--gwas-adj-pc` |
 
-   - `GenotypeData` (`include/data/GenotypeData.h`, implemented in
-     `src/data/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp` and
+   - `GenotypeData` (`include/individual/GenotypeData.h`, implemented in
+     `src/individual/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp` and
      `GenotypeSummary.cpp`) owns the shared PLINK/dosage sample, marker,
      genotype and GRM state and exposes the readers, filters, recoding, GRM
      and summary-statistics operations (`init_summary_statistics`,
@@ -99,7 +102,7 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
      protected members. Drivers use these directly through inheritance.
    - The drivers use Eigen dense/sparse matrices; the numerical kernels
      (`COJO`, `SBLUP`, `SBAT`, `MBAT`, `REML*`, `LD*`, ...) are plain
-     functions in `src/analysis/` and the drivers only sequence them.
+     functions in `src/analysis/<family>/` and the drivers only sequence them.
 
 **Dispatch flow:**
 ```
@@ -116,12 +119,12 @@ main() -> translateSubcommand()   // new subcommands -> canonical legacy flags
 
 To add a new v2 module or understand an existing one:
 
-1. **Header** (`include/analysis/Foo.h`): declare a class with:
+1. **Header** (`include/analysis/<family>/Foo.h`): declare a class with:
    ```cpp
    static int registerOption(map<string, vector<string>>& options_in);
    static void processMain();
    ```
-2. **Source** (`src/analysis/Foo.cpp`): implement `registerOption` to scan `options_in`
+2. **Source** (`src/analysis/<family>/Foo.cpp`): implement `registerOption` to scan `options_in`
    for this module's flags and return `1` if a main action is requested (or
    `0` if the module only contributes data). Implement `processMain` as the
    entry point executed by `main()`.
@@ -218,23 +221,23 @@ before consumers (GRM, FastFAM, LD).
 
 ## Key data types
 
-- **`GenoBuf`** (`include/data/Geno.h`): buffered genotype block with allele
+- **`GenoBuf`** (`include/individual/Geno.h`): buffered genotype block with allele
   frequencies, missing-data bits, and centered/standardized genotype vectors.
 - **`GenoBufItem`**: per-marker extracted genotype result (geno vector,
   missing bits, af, mean, sd, info, nValidN, nValidAllele).
-- **`MarkerInfo`** / **`MarkerParam`** (`include/data/Marker.h`): SNP metadata
+- **`MarkerInfo`** / **`MarkerParam`** (`include/individual/Marker.h`): SNP metadata
   (chr, name, pd, alleles, A_rev) and BGEN parsing parameters.
-- **`PhenoMask`** (`include/data/Pheno.h`): bitmask + shift for phenotype flags.
-- **`GenotypeData`** (`include/data/GenotypeData.h`): shared legacy sample,
+- **`PhenoMask`** (`include/individual/Pheno.h`): bitmask + shift for phenotype flags.
+- **`GenotypeData`** (`include/individual/GenotypeData.h`): shared legacy sample,
   marker, genotype and GRM state; base class of every legacy workflow driver.
   `GenotypeData::SummaryStatistics` holds GWAS summary statistics matched to
   the retained markers (used by COJO, fastBAT and mBAT).
-- **Eigen types**: `eigenMatrix`, `eigenVector` (`include/data/GenotypeData.h`)
-  and `eigenSparseMat` (`include/infra/SparseComponents.h`) — dense types are
+- **Eigen types**: `eigenMatrix`, `eigenVector` (`include/individual/GenotypeData.h`)
+  and `eigenSparseMat` (`include/analysis/grm/SparseComponents.h`) — dense types are
   double or float based on the `SINGLE_PRECISION` define.
 - **Statistics**: `Distributions` (chi-square, incomplete beta, Student t,
   Benjamini-Hochberg, weighted chi-square), `LiabilityScale`, `StatLib`
-  (`include/analysis/`), `CommFunc`, `RandomNormal` (`include/infra/`), and the
+  (`include/analysis/stat/`), `CommFunc`, `RandomNormal` (`include/infra/`), and the
   legacy string helpers in `include/infra/utils.hpp` (`split_legacy_string`,
   `match_legacy_ids`, `first_legacy_string`, `uppercase_legacy`, ...).
 
@@ -256,8 +259,8 @@ Multi-file input: `--bfile` (single) / `--mbfile` (multi); `--pfile` /
 The ACAT (Aggregated Cauchy Association Test) module has special handling in
 `src/main.cpp` (lines ~107-148): if `--acat` is passed with `--gene-list`
 and `--snp-list`, it calls `acat_func()` directly and exits before the normal
-option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
-`include/analysis/acat.hpp`.
+option dispatch. The ACAT implementation is in `src/analysis/fastbat/acat.c` /
+`include/analysis/fastbat/acat.hpp`.
 
 ## Common development tasks
 
@@ -270,7 +273,7 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 
 ### Adding a new v2 module
 
-1. Create `include/analysis/Foo.h` and `src/analysis/Foo.cpp` following the registration
+1. Create `include/analysis/<family>/Foo.h` and `src/analysis/<family>/Foo.cpp` following the registration
    pattern above.
 2. Add the module to `module_names`, `registers`, and `processMains` in
    `src/main.cpp`.
@@ -282,10 +285,10 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 1. Flag declarations, including v2 support, live in
    `src/cli/LegacyOptionSpec.cpp`; option conflicts and dispatch live in
    `src/cli/LegacyOptions.cpp`; the analysis itself lives in the matching
-   `src/analysis/*Workflow.cpp` driver. Add new flags to the declaration table
+   `src/analysis/*/*Workflow.cpp` driver. Add new flags to the declaration table
    and record them in `tests/cli_ledger.json`.
 2. Shared readers, filters, recoding, GRM or summary-statistics operations
-   belong in `GenotypeData` (`src/data/GenotypeData.cpp` and its siblings),
+   belong in `GenotypeData` (`src/individual/GenotypeData.cpp` and its siblings),
    not in a driver or in the CLI file.
 3. Legacy CLI behavior is checked byte-for-byte against a pinned reference
    binary (`GCTA_LEGACY_REFERENCE`, scenarios in
@@ -294,7 +297,7 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 
 ### Adding a new legacy analysis
 
-1. Create `include/analysis/FooWorkflow.h` and `src/analysis/FooWorkflow.cpp`:
+1. Create `include/analysis/<family>/FooWorkflow.h` and `src/analysis/<family>/FooWorkflow.cpp`:
    a class deriving from `GenotypeData` with an `Options` struct and `run()`.
 2. In `src/cli/LegacyOptions.cpp` add a `runFoo` lambda that fills the options
    from the parsed variables and runs
@@ -310,7 +313,7 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 ### Debugging
 
 - Use `LOGGER.d(level, msg)` for debug messages (only visible in debug builds).
-- `#ifndef NDEBUG` blocks in `include/analysis/GRM.h` show test-only file handles.
+- `#ifndef NDEBUG` blocks in `include/analysis/grm/GRM.h` show test-only file handles.
 - Build in Debug mode: `cmake -DCMAKE_BUILD_TYPE=Debug ...`.
 - The `--verbose` flag shows peak memory usage on Linux.
 
@@ -331,8 +334,8 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 - **Naming**: classes are PascalCase (`Geno`, `GRM`, `FastFAM`); methods are
   snake_case or camelCase; static members prefixed with `s` or in static
   maps; member variables often prefixed with `b` (bool) or `n` (count).
-- **Includes**: headers live under `include/{analysis,cli,data,infra}/`. Use
-  qualified project includes such as `"data/Geno.h"`, and `<Header>` for
+- **Includes**: headers live under `include/{analysis,cli,individual,summary,infra}/`. Use
+  qualified project includes such as `"individual/Geno.h"`, and `<Header>` for
   system/third-party headers. Group them in the order given in `AGENTS.md`.
 - **Third-party headers**: PLINK2 pgen library at
   `third_party/plink-ng/2.0/include`; Eigen at `eigen-mirror/eigen#3.4.0`.

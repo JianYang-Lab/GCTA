@@ -1,4 +1,4 @@
-#include "data/GenotypeMatrix.h"
+#include "individual/GenotypeMatrix.h"
 
 #include <Eigen/Dense>
 

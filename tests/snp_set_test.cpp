@@ -1,4 +1,4 @@
-#include "data/SnpSet.h"
+#include "individual/SnpSet.h"
 
 #include <iostream>
 #include <map>

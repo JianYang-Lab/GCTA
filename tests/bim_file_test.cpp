@@ -1,4 +1,4 @@
-#include "data/io/BimFile.h"
+#include "individual/formats/BimFile.h"
 
 #include <cstddef>
 #include <iostream>

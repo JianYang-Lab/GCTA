@@ -1,4 +1,4 @@
-#include "analysis/HERegression.h"
+#include "analysis/he/HERegression.h"
 
 #include <algorithm>
 #include <chrono>

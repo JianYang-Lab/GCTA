@@ -1,4 +1,4 @@
-#include "data/MultiFileMerge.h"
+#include "individual/MultiFileMerge.h"
 
 #include <iostream>
 #include <map>

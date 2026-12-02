@@ -1,4 +1,4 @@
-#include "analysis/REMLEnvironment.h"
+#include "analysis/reml/REMLEnvironment.h"
 
 #include <Eigen/Dense>
 

@@ -1,4 +1,4 @@
-#include "analysis/SPA.h"
+#include "analysis/fastbat/SPA.h"
 
 #include <Eigen/Dense>
 

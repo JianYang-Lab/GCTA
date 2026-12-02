@@ -1,4 +1,4 @@
-#include "data/SnpFilter.h"
+#include "individual/SnpFilter.h"
 
 #include <iostream>
 #include <map>

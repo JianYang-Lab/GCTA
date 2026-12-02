@@ -1,4 +1,4 @@
-#include "infra/io/zfstream.h"
+#include "infra/zfstream.h"
 
 #include <zlib.h>
 

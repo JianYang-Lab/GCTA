@@ -1,5 +1,5 @@
-#include "analysis/GRMAlignment.h"
-#include "analysis/MLMA.h"
+#include "analysis/grm/GRMAlignment.h"
+#include "analysis/mlma/MLMA.h"
 
 #include <Eigen/Dense>
 

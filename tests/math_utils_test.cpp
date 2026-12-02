@@ -1,6 +1,6 @@
-#include "analysis/Distributions.h"
-#include "analysis/LiabilityScale.h"
-#include "analysis/StatLib.h"
+#include "analysis/stat/Distributions.h"
+#include "analysis/stat/LiabilityScale.h"
+#include "analysis/stat/StatLib.h"
 
 #include "infra/CommFunc.h"
 #include "infra/utils.hpp"

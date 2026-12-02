@@ -5,22 +5,24 @@
 The v2 implementation uses mirrored source and header directories:
 
 ```text
-src/data/                  include/data/
-src/analysis/              include/analysis/
-src/infra/        include/infra/
+src/individual/            include/individual/
+src/individual/formats/    include/individual/formats/
+src/summary/               include/summary/
+src/analysis/<family>/     include/analysis/<family>/
+src/infra/                 include/infra/
 legacy/                    v1 implementation and fallback option parser
 ```
 
 Current module groups include:
 
-- `analysis/HE`: HE regression on sparse relationships and vectorized pair products.
-- `analysis/SPA`: self-contained saddlepoint approximation with caller-supplied means.
-- `data/io`: BGEN variant metadata, compressed payload, dosage decoding, and sparse GRM input.
-- `data/expression` and `analysis/expression`: expression input, ERM, and eCOJO.
-- `data/summary` and `analysis/mr`: summary statistics, reference genotypes, GSMR, and mtCOJO.
-- `infra`: common numeric helpers.
-- `infra/io`: compressed streams, relationship-matrix output, and other shared I/O.
-- `infra/numeric`: matrix operations and numerical backends.
+- `individual`: phenotype, marker, genotype and covariate processing; `individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
+- `summary`: summary statistics, reference genotypes and association summary output.
+- `analysis/he`: HE regression on sparse relationships and vectorized pair products.
+- `analysis/fastbat`: self-contained saddlepoint approximation with caller-supplied means, plus fastBAT and mBAT.
+- `analysis/eqtl`: expression input, ERM, and eCOJO.
+- `analysis/mendelian_randomization`: GSMR and mtCOJO.
+- `analysis/grm`: GRM construction, manipulation, sparse GRM input and relationship I/O.
+- `infra`: common numeric helpers, compressed streams and matrix operations.
 
 The legacy PC-adjustment workflow still uses shared legacy summary support. `StatFunc` and string utilities have not been fully consolidated and must not be replaced merely for architectural symmetry.
 

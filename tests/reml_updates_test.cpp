@@ -1,5 +1,5 @@
-#include "analysis/REMLInformation.h"
-#include "analysis/REMLUpdates.h"
+#include "analysis/reml/REMLInformation.h"
+#include "analysis/reml/REMLUpdates.h"
 
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>

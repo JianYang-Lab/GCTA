@@ -1,4 +1,4 @@
-#include "analysis/GWASSimulation.h"
+#include "analysis/simulation/GWASSimulation.h"
 
 #include <chrono>
 #include <cstddef>

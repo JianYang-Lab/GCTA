@@ -1,4 +1,4 @@
-#include "data/summary/AssociationSummary.h"
+#include "summary/AssociationSummary.h"
 
 #include <algorithm>
 #include <cmath>

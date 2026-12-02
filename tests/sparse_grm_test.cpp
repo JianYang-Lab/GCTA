@@ -1,4 +1,4 @@
-#include "data/io/SparseGRM.h"
+#include "analysis/grm/SparseGRM.h"
 
 #include <chrono>
 #include <cmath>

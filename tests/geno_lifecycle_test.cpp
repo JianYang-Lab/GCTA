@@ -1,6 +1,6 @@
-#include "data/Geno.h"
-#include "data/Marker.h"
-#include "data/Pheno.h"
+#include "individual/Geno.h"
+#include "individual/Marker.h"
+#include "individual/Pheno.h"
 
 #include <cstdint>
 #include <cstring>

@@ -1,5 +1,5 @@
-#include "analysis/HEBivariate.h"
-#include "analysis/HERegression.h"
+#include "analysis/he/HEBivariate.h"
+#include "analysis/he/HERegression.h"
 
 #include <Eigen/Dense>
 
