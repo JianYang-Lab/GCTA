@@ -114,7 +114,41 @@ enum class LegacyOptionId {
     SimuOuputCausal,
     SimuSeed,
     SimuEffMod,
-    HapmapGenetDst
+    HapmapGenetDst,
+    HeReg,
+    HeRegBivar,
+    Reml,
+    Prevalence,
+    RemlPredRand,
+    CvBlup,
+    RemlEstFix,
+    RemlEstFixVarcov,
+    RemlAlg,
+    RemlNoConstrain,
+    RemlPriors,
+    RemlPriorsVar,
+    RemlFixedVar,
+    RemlNoLrt,
+    RemlLrt,
+    RemlMaxit,
+    RemlBendV,
+    RemlForceConverge,
+    RemlAllowNoConverge,
+    RemlBending,
+    RemlAmzvc,
+    RemlDiagOne,
+    RemlDiagVAdj,
+    RemlDiagMul,
+    RemlInvMtd,
+    Pheno,
+    Mpheno,
+    Qcovar,
+    Covar,
+    RemlResDiag,
+    Gxqe,
+    Gxe,
+    BlupSnp,
+    RemlWfam
 };
 
 struct LegacyGeneralOptions {
@@ -267,6 +301,60 @@ struct LegacySimulationOptions {
     LegacySimulationOptions();
 };
 
+struct LegacyRemlOptions {
+    bool prevalenceFlag = false;
+    bool remlForceConvergeFlag = false;
+    bool remlNoConvergeFlag = false;
+    bool remlFixedVarFlag = false;
+
+    int mphen = 1;
+    int mphen2 = 2;
+    int remlMtd = 0;
+    int maxIter = 100;
+
+    bool remlAllowConstrainRun = false;
+
+    double prevalence = -2.0;
+    double prevalence2 = -2.0;
+
+    bool remlFlag = false;
+    bool predRandEff = false;
+    bool estFixEff = false;
+    bool estFixEffVar = false;
+    bool blupSnpFlag = false;
+    bool noConstrain = false;
+    bool remlLrtFlag = false;
+    bool noLrt = false;
+    bool bivarRemlFlag = false;
+    bool ignoreCe = false;
+    bool withinFamily = false;
+    bool remlBending = false;
+    bool heRegFlag = false;
+    bool remlDiagOne = false;
+    bool bivarNoConstrain = false;
+
+    int remlDiagVAdj = 0;
+    double remlDiagMul = 0.01;
+    int remlInvMethod = 0;
+
+    bool cvBlup = false;
+    bool heRegBivarFlag = false;
+
+    std::string weightFile;
+    std::string phenFile;
+    std::string qcovarFile;
+    std::string covarFile;
+    std::string qgxeFile;
+    std::string gxeFile;
+    std::string blupIndiFile;
+
+    std::vector<double> remlPriors;
+    std::vector<double> remlPriorsVar;
+    std::vector<double> fixedRgVal;
+
+    std::vector<int> remlDrop = {1};
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
@@ -285,6 +373,10 @@ void applyLegacyLdOption(LegacyLdOptions &options,
                          const ParsedOption &option);
 void applyLegacySimulationOption(LegacySimulationOptions &options,
                                  const ParsedOption &option);
+void applyLegacyRemlOption(LegacyRemlOptions &options,
+                           LegacyGrmOptions &grm,
+                           LegacyGeneralOptions &general,
+                           const ParsedOption &option);
 
 }
 

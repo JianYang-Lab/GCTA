@@ -185,22 +185,49 @@ void option(int option_num, char* option_str[])
     string &hapmap_genet_dst_file = simulation.hapmapGenetDstFile;
 
     // REML analysis
-    bool prevalence_flag = false, reml_force_converge_flag = false, reml_no_converge_flag = false, reml_fixed_var_flag = false;
-    int mphen = 1, mphen2 = 2, reml_mtd = 0, MaxIter = 100;
-    bool reml_allow_constrain_run = false;
-    double prevalence = -2.0, prevalence2 = -2.0;
-    bool reml_flag = false, pred_rand_eff = false, est_fix_eff = false, est_fix_eff_var = false, blup_snp_flag = false, no_constrain = false, reml_lrt_flag = false, no_lrt = false, bivar_reml_flag = false, ignore_Ce = false, within_family = false, reml_bending = false, HE_reg_flag = false, reml_diag_one = false, bivar_no_constrain = false;
-    int reml_diagV_adj = 0;
-    double reml_diag_mul = 0.01;
-    int reml_inv_method = 0;
-
-    bool cv_blup = false;
-    bool HE_reg_bivar_flag = false;
-    string weight_file = "";
-    string phen_file = "", qcovar_file = "", covar_file = "", qgxe_file = "", gxe_file = "", blup_indi_file = "";
-    vector<double> reml_priors, reml_priors_var, fixed_rg_val;
-    vector<int> reml_drop;
-    reml_drop.push_back(1);
+    cli::LegacyRemlOptions reml;
+    bool &prevalence_flag = reml.prevalenceFlag;
+    bool &reml_force_converge_flag = reml.remlForceConvergeFlag;
+    bool &reml_no_converge_flag = reml.remlNoConvergeFlag;
+    bool &reml_fixed_var_flag = reml.remlFixedVarFlag;
+    int &mphen = reml.mphen;
+    int &mphen2 = reml.mphen2;
+    int &reml_mtd = reml.remlMtd;
+    int &MaxIter = reml.maxIter;
+    bool &reml_allow_constrain_run = reml.remlAllowConstrainRun;
+    double &prevalence = reml.prevalence;
+    double &prevalence2 = reml.prevalence2;
+    bool &reml_flag = reml.remlFlag;
+    bool &pred_rand_eff = reml.predRandEff;
+    bool &est_fix_eff = reml.estFixEff;
+    bool &est_fix_eff_var = reml.estFixEffVar;
+    bool &blup_snp_flag = reml.blupSnpFlag;
+    bool &no_constrain = reml.noConstrain;
+    bool &reml_lrt_flag = reml.remlLrtFlag;
+    bool &no_lrt = reml.noLrt;
+    bool &bivar_reml_flag = reml.bivarRemlFlag;
+    bool &ignore_Ce = reml.ignoreCe;
+    bool &within_family = reml.withinFamily;
+    bool &reml_bending = reml.remlBending;
+    bool &HE_reg_flag = reml.heRegFlag;
+    bool &reml_diag_one = reml.remlDiagOne;
+    bool &bivar_no_constrain = reml.bivarNoConstrain;
+    int &reml_diagV_adj = reml.remlDiagVAdj;
+    double &reml_diag_mul = reml.remlDiagMul;
+    int &reml_inv_method = reml.remlInvMethod;
+    bool &cv_blup = reml.cvBlup;
+    bool &HE_reg_bivar_flag = reml.heRegBivarFlag;
+    string &weight_file = reml.weightFile;
+    string &phen_file = reml.phenFile;
+    string &qcovar_file = reml.qcovarFile;
+    string &covar_file = reml.covarFile;
+    string &qgxe_file = reml.qgxeFile;
+    string &gxe_file = reml.gxeFile;
+    string &blup_indi_file = reml.blupIndiFile;
+    vector<double> &reml_priors = reml.remlPriors;
+    vector<double> &reml_priors_var = reml.remlPriorsVar;
+    vector<double> &fixed_rg_val = reml.fixedRgVal;
+    vector<int> &reml_drop = reml.remlDrop;
 
     // Joint analysis of GWAS MA
     string massoc_file = "", massoc_init_snplist = "", massoc_cond_snplist = "";
@@ -254,7 +281,11 @@ void option(int option_num, char* option_str[])
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
                 if(parsedOption.id
-                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::SimuQt)) {
+                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::HeReg)) {
+                    applyLegacyRemlOption(reml, grm, general, parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::SimuQt)) {
                     applyLegacySimulationOption(simulation, parsedOption);
                 } else if(parsedOption.id
                           >= static_cast<cli::OptionId>(
@@ -281,183 +312,8 @@ void option(int option_num, char* option_str[])
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
-        // estimate variance explained by all SNPs
-        if (strcmp(argv[i], "--HEreg") == 0) {
-            HE_reg_flag = true;
-            thread_flag = true;
-            LOGGER << "--HEreg" << endl;
-        } else if (strcmp(argv[i], "--HEreg-bivar") == 0) {
-            HE_reg_bivar_flag = true;
-            thread_flag = true;
-            vector<int> mphen_buf;
-            while (1) {
-                i++;
-                if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) break;
-                mphen_buf.push_back(atoi(argv[i]));
-            }
-            i--;
-            if (mphen_buf.size() < 2 && mphen_buf.size() > 0) LOGGER.e(0, "\n --HEreg-bivar. Please specify two traits for the bivariate HE regression analysis.");
-            if (mphen_buf.size() == 0) {
-                mphen = 1;
-                mphen2 = 2;
-            } else {
-                mphen = mphen_buf[0];
-                mphen2 = mphen_buf[1];
-            }
-            if (mphen < 1 || mphen2 < 1 || mphen == mphen2) LOGGER.e(0, "\n --HEreg-bivar. Invalid input parameters.");
-            LOGGER << "--HEreg-bivar " << mphen << " " << mphen2 << endl;
-        } else if (strcmp(argv[i], "--reml") == 0) {
-            reml_flag = true;
-            thread_flag = true;
-            LOGGER << "--reml" << endl;
-            if (m_grm_flag) no_lrt = true;
-        } else if (strcmp(argv[i], "--prevalence") == 0) {
-            prevalence_flag = true;
-            prevalence = atof(argv[++i]);
-            LOGGER << "--prevalence " << prevalence << endl;
-            if (prevalence <= 0 || prevalence >= 1) LOGGER.e(0, "\n --prevalence should be between 0 to 1.\n");
-        } else if (strcmp(argv[i], "--reml-pred-rand") == 0) {
-            pred_rand_eff = true;
-            LOGGER << "--reml-pred-rand" << endl;
-        } else if(strcmp(argv[i], "--cvblup") == 0){
-            cv_blup = true;
-            LOGGER << "--cvblup" << endl;
-        } else if (strcmp(argv[i], "--reml-est-fix") == 0) {
-            est_fix_eff = true;
-            LOGGER << "--reml-est-fix" << endl;
-        } else if (strcmp(argv[i], "--reml-est-fix-varcov") == 0) {
-            est_fix_eff = true;
-            est_fix_eff_var = true;
-            LOGGER << "--reml-est-fix-varcov" << endl;
-        } else if (strcmp(argv[i], "--reml-alg") == 0) {
-            reml_mtd = atoi(argv[++i]);
-            LOGGER << "--reml-alg " << reml_mtd << endl;
-            if (reml_mtd < 0 || reml_mtd > 2) LOGGER.e(0, "\n  --reml-alg should be 0, 1 or 2.\n");
-        } else if (strcmp(argv[i], "--reml-no-constrain") == 0) {
-            reml_flag = true;
-            no_constrain = true;
-            LOGGER << "--reml-no-constrain" << endl;
-        } else if (strcmp(argv[i], "--reml-priors") == 0) {
-            while (1) {
-                i++;
-                if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) break;
-                reml_priors.push_back(atof(argv[i]));
-            }
-            i--;
-            LOGGER << "--reml-priors ";
-            bool err_flag = false;
-            for (j = 0; j < reml_priors.size(); j++) {
-                LOGGER << reml_priors[j] << " ";
-                if (reml_priors[j] > 1.0 || reml_priors[j] < -10.0) err_flag = true;
-            }
-            LOGGER << endl;
-            if (err_flag || reml_priors.empty()) LOGGER.e(0, "\n  --reml-priors. Prior values of variance explained should be between 0 and 1.\n");
-        } else if (strcmp(argv[i], "--reml-priors-var") == 0  || strcmp(argv[i], "--reml-fixed-var") == 0) {
-            string s_buf = argv[i];
-            if(s_buf == "--reml-fixed-var") reml_fixed_var_flag = true;
-            while (1) {
-                i++;
-                if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) break;
-                reml_priors_var.push_back(atof(argv[i]));
-            }
-            i--;
-            LOGGER << s_buf << " ";
-            bool err_flag = false;
-            for (j = 0; j < reml_priors_var.size(); j++) {
-                LOGGER << reml_priors_var[j] << " ";
-                if (reml_priors_var[j] < 0.0) err_flag = true;
-            }
-            LOGGER << endl;
-            if (reml_priors_var.empty()) LOGGER.e(0, "\n  " + s_buf + ". Prior values of variance components are required.\n");
-        } else if (strcmp(argv[i], "--reml-no-lrt") == 0) {
-            no_lrt = true;
-            LOGGER << "--reml-no-lrt" << endl;
-        } else if (strcmp(argv[i], "--reml-lrt") == 0) {
-            no_lrt = false;
-            reml_lrt_flag = true;
-            reml_drop.clear();
-            while (1) {
-                i++;
-                if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) break;
-                reml_drop.push_back(atoi(argv[i]));
-            }
-            i--;
-            LOGGER << "--reml-lrt ";
-            bool err_flag = false;
-            for (j = 0; j < reml_drop.size(); j++) {
-                LOGGER << reml_drop[j] << " ";
-                if (reml_drop[j] < 1) err_flag = true;
-            }
-            LOGGER << endl;
-            if (err_flag || reml_drop.empty()) LOGGER.e(0, "\n invalid values specified after --reml-lrt.\n");
-        } else if (strcmp(argv[i], "--reml-maxit") == 0) {
-            MaxIter = atoi(argv[++i]);
-            LOGGER << "--reml-maxit " << MaxIter << endl;
-            if (MaxIter < 1 || MaxIter > 10000) LOGGER.e(0, "\n --reml-maxit should be within the range from 1 to 10000.\n");
-        } else if (strcmp(argv[i], "--reml-bendV") == 0) {
-            LOGGER << "--reml-bendV " << endl;
-        } else if (strcmp(argv[i], "--reml-force-converge") == 0) {
-            reml_force_converge_flag = true;
-            LOGGER << "--reml-force-converge " << endl;
-        } else if (strcmp(argv[i], "--reml-allow-no-converge") == 0) {
-            reml_no_converge_flag = true;
-            LOGGER << "--reml-allow-no-converge " << endl;
-        } else if (strcmp(argv[i], "--reml-bending") == 0) {
-            reml_bending = true;
-            LOGGER << "--reml-bending " << endl;
-        }else if (strcmp(argv[i], "--reml-amzvc") == 0){
-            reml_allow_constrain_run = true;
-            LOGGER << "--reml-amzvc" << endl;
-        } else if (strcmp(argv[i], "--reml-diag-one") == 0) {
-            reml_diag_one = true;
-            LOGGER << "--reml-diag-one " << endl;
-        } else if (strcmp(argv[i], "--reml-diagV-adj") == 0) {
-            reml_diagV_adj = atoi(argv[++i]);
-            LOGGER << "--reml-diagV-adj " << reml_diagV_adj << endl;
-        } else if(strcmp(argv[i], "--reml-diag-mul") == 0) {
-            reml_diag_mul = stod(argv[++i]);
-            LOGGER << "--reml-diag-mul " << reml_diag_mul << endl;
-        } else if(strcmp(argv[i], "--reml-inv-mtd") == 0){
-            reml_inv_method = stoi(argv[++i]);
-            LOGGER << "--reml-inv-mtd " << reml_inv_method << endl;
-        } else if (strcmp(argv[i], "--pheno") == 0) {
-            phen_file = argv[++i];
-            LOGGER << "--pheno " << phen_file << endl;
-            CommFunc::FileExist(phen_file);
-        } else if (strcmp(argv[i], "--mpheno") == 0) {
-            mphen = atoi(argv[++i]);
-            LOGGER << "--mpheno " << mphen << endl;
-            if (mphen < 1) LOGGER.e(0, "--mpheno should be > 0.");
-        } else if (strcmp(argv[i], "--qcovar") == 0) {
-            qcovar_file = argv[++i];
-            LOGGER << "--qcovar " << qcovar_file << endl;
-            CommFunc::FileExist(qcovar_file);
-        } else if (strcmp(argv[i], "--covar") == 0) {
-            covar_file = argv[++i];
-            LOGGER << "--covar " << covar_file << endl;
-            CommFunc::FileExist(covar_file);
-        } else if (strcmp(argv[i], "--reml-res-diag") == 0){
-            weight_file = argv[++i];
-            LOGGER << "--reml-res-diag " << weight_file << endl;
-            CommFunc::FileExist(weight_file);
-        } else if (strcmp(argv[i], "--gxqe") == 0) {
-            qgxe_file = argv[++i];
-            LOGGER << "--gxqe " << qgxe_file << endl;
-            CommFunc::FileExist(qgxe_file);
-        } else if (strcmp(argv[i], "--gxe") == 0) {
-            gxe_file = argv[++i];
-            LOGGER << "--gxe " << gxe_file << endl;
-            CommFunc::FileExist(gxe_file);
-        } else if (strcmp(argv[i], "--blup-snp") == 0) {
-            blup_snp_flag = true;
-            blup_indi_file = argv[++i];
-            LOGGER << "--blup-snp " << blup_indi_file << endl;
-            CommFunc::FileExist(blup_indi_file);
-        } else if (strcmp(argv[i], "--reml-wfam") == 0) {
-            reml_flag = true;
-            within_family = true;
-            LOGGER << "--reml-wfam " << endl;
-        } else if (strcmp(argv[i], "--reml-bivar") == 0) {
+        // bivariate REML analysis (remaining)
+        if (strcmp(argv[i], "--reml-bivar") == 0) {
             bivar_reml_flag = true;
             thread_flag = true;
             vector<int> mphen_buf;
