@@ -342,6 +342,8 @@ def expect_subcommand_error(gcta, work, name, arguments, message, usage):
 
 def check_errors(gcta, work):
     simple_usage = "Usage: gcta64 <command> [options]"
+    greml_usage = "Usage: gcta64 greml [options] | greml bivar [trait1 trait2] [options]"
+    mlma_usage = "Usage: gcta64 mlma [options] | mlma loco [options]"
     cojo_usage = (
         "Usage: gcta64 cojo select|joint [options] | cojo cond <snplist> [options] | cojo sblup <lambda> [options]"
     )
@@ -351,8 +353,16 @@ def check_errors(gcta, work):
     )
     cases = (
         ("make_grm_positional", ["make-grm", "stray"], "make-grm does not take positional arguments", simple_usage),
-        ("greml_positional", ["greml", "stray"], "greml does not take positional arguments", simple_usage),
-        ("mlma_positional", ["mlma", "stray"], "mlma does not take positional arguments", simple_usage),
+        ("greml_positional", ["greml", "stray"], "greml does not take positional arguments", greml_usage),
+        ("greml_bivar_missing", ["greml", "bivar", "1"], "greml bivar requires two traits", greml_usage),
+        (
+            "greml_bivar_extra",
+            ["greml", "bivar", "1", "2", "3"],
+            "greml bivar accepts only two traits",
+            greml_usage,
+        ),
+        ("mlma_positional", ["mlma", "stray"], "mlma does not take positional arguments", mlma_usage),
+        ("mlma_loco_positional", ["mlma", "loco", "stray"], "mlma loco does not take positional arguments", mlma_usage),
         (
             "cojo_missing",
             ["cojo"],

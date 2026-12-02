@@ -284,6 +284,8 @@ gcta_add_regression_test(legacy.freq_v1 test_legacy.py frequency integration)
 gcta_add_regression_test(cli.threads_alias test_legacy.py threads_alias integration)
 gcta_add_regression_test(cli.dispatch test_dispatch.py dual_paths integration)
 gcta_add_regression_test(cli.subcommands.regression test_subcommands.py subcommands integration)
+gcta_add_regression_test(cli.subcommands.families test_subcommand_families.py families integration)
+set_tests_properties(cli.subcommands.families PROPERTIES TIMEOUT 300)
 foreach(scenario IN ITEMS
     components filters pruning partitions multifile pgen_inputs bgen_dosage grm_merge ld
     fastgwa_lr fastgwa_exact fastgwa_grammar fastgwa_binary fastgwa_ge inversion_errors

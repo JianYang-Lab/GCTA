@@ -159,14 +159,29 @@ before consumers (GRM, FastFAM, LD).
   the ACAT pre-scan and normal parsing. The remaining options pass through in
   order; raw `--flag` invocations are unchanged. Recognized syntax:
   - `gcta64 make-grm [options]` -> `--make-grm [options]`
-  - `gcta64 greml [options]` -> `--reml [options]`
-  - `gcta64 mlma [options]` -> `--mlma [options]`
+  - `gcta64 greml [options]` -> `--reml [options]`; `gcta64 greml bivar [trait1 trait2] [options]` -> `--reml-bivar [trait1 trait2] [options]`
+  - `gcta64 mlma [options]` -> `--mlma [options]`; `gcta64 mlma loco [options]` -> `--mlma-loco [options]`
   - `gcta64 cojo select|joint [options]` -> `--cojo-slct|--cojo-joint [options]`
   - `gcta64 cojo cond <snplist> [options]` -> `--cojo-cond <snplist> [options]`
   - `gcta64 cojo sblup <lambda> [options]` -> `--cojo-sblup <lambda> [options]`
   - `gcta64 fastbat gene <ma> <gene-list> [options]` -> `--fastBAT <ma> --fastBAT-gene-list <gene-list> [options]`
   - `gcta64 fastbat set <ma> <set-list> [options]` -> `--fastBAT <ma> --fastBAT-set-list <set-list> [options]`
   - `gcta64 fastbat segment <ma> [size] [options]` -> `--fastBAT <ma> --fastBAT-seg [size] [options]`
+  - `gcta64 he [options]` -> `--HEreg [options]`; `gcta64 he bivar [trait1 trait2] [options]` -> `--HEreg-bivar [trait1 trait2] [options]`
+  - `gcta64 pca [pc-count] [options]` -> `--pca [pc-count] [options]`
+  - `gcta64 pc-loading <pc-file> [options]` -> `--pc-loading <pc-file> [options]`
+  - `gcta64 project-loading <pc-file> <pc-count> [options]` -> `--project-loading <pc-file> <pc-count> [options]`
+  - `gcta64 gwas-adj-pc <pc-file> <list-file> [options]` -> `--pc-loading <pc-file> --gwas-adj-pc <list-file> [options]`
+  - `gcta64 fst [options]` -> `--fst [options]`
+  - `gcta64 paa <ancestral-file> [options]` -> `--paa <ancestral-file> [options]`
+  - `gcta64 ibc [options]` -> `--ibc [options]`
+  - `gcta64 blup-snp <indi-blup-file> [options]` -> `--blup-snp <indi-blup-file> [options]`
+  - `gcta64 ld blocks <snplist>|prune <rsq>|score|score-multi <set-list>|score-region [size]|max-rsq [options]` -> `--ld <snplist>|--ld-pruning <rsq>|--ld-score|--ld-score-multi <set-list>|--ld-score-region [size]|--ld-max-rsq [options]`
+  - `gcta64 gsmr <exposure-list> <outcome-list> [options]` -> `--gsmr-file <exposure-list> <outcome-list> [options]`
+  - `gcta64 mtcojo <trait-list> [options]` -> `--mtcojo-file <trait-list> [options]`
+  - `gcta64 ecojo select <ma> [options]` -> `--ecojo-slct --ecojo <ma> [options]`; `gcta64 ecojo blup <ma> <lambda> [options]` -> `--ecojo-blup <lambda> --ecojo <ma> [options]`
+  - `gcta64 erm <expression-file> [options]` -> `--make-erm --efile <expression-file> [options]`; `gcta64 erm gz <expression-file> [options]` -> `--make-erm-gz --efile <expression-file> [options]`; `gcta64 erm alg <1|2|3> <expression-file> [options]` -> `--make-erm-alg <1|2|3> --efile <expression-file> [options]`
+  - `gcta64 simu qt [options]` -> `--simu-qt [options]`; `gcta64 simu cc <cases> <controls> [options]` -> `--simu-cc <cases> <controls> [options]`
 - `src/main.cpp` parses argv into `map<string, vector<string>> options`,
   where each key is a flag and the value is the list of arguments until the
   next `--flag`.

@@ -71,11 +71,22 @@ int main() {
                   {"gcta64", "--reml", "--grm", "g", "--pheno", "p",
                    "--reml-priors", "0.5", "0.5", "--reml-maxit", "100",
                    "--out", "out"});
+    expectSuccess("greml bivar default mapping",
+                  {"gcta64", "greml", "bivar", "--grm", "g", "--pheno", "p"},
+                  {"gcta64", "--reml-bivar", "--grm", "g", "--pheno", "p"});
+    expectSuccess("greml bivar trait mapping",
+                  {"gcta64", "greml", "bivar", "2", "1", "--grm", "g"},
+                  {"gcta64", "--reml-bivar", "2", "1", "--grm", "g"});
     expectSuccess("mlma mapping",
                   {"gcta64", "mlma", "--bfile", "data", "--pheno", "p",
                    "--mlma-loco", "--out", "out"},
                   {"gcta64", "--mlma", "--bfile", "data", "--pheno", "p",
                    "--mlma-loco", "--out", "out"});
+    expectSuccess("mlma loco mapping",
+                  {"gcta64", "mlma", "loco", "--bfile", "data", "--pheno",
+                   "p", "--out", "out"},
+                  {"gcta64", "--mlma-loco", "--bfile", "data", "--pheno",
+                   "p", "--out", "out"});
 
     expectSuccess("cojo select mapping",
                   {"gcta64", "cojo", "select", "--bfile", "data",
@@ -124,6 +135,132 @@ int main() {
                   {"gcta64", "fastbat", "segment", "meta"},
                   {"gcta64", "--fastBAT", "meta", "--fastBAT-seg"});
 
+    expectSuccess("he mapping",
+                  {"gcta64", "he", "--grm", "g", "--pheno", "p",
+                   "--out", "out"},
+                  {"gcta64", "--HEreg", "--grm", "g", "--pheno", "p",
+                   "--out", "out"});
+    expectSuccess("he bivar default mapping",
+                  {"gcta64", "he", "bivar", "--grm", "g", "--pheno", "p"},
+                  {"gcta64", "--HEreg-bivar", "--grm", "g", "--pheno", "p"});
+    expectSuccess("he bivar trait mapping",
+                  {"gcta64", "he", "bivar", "2", "1", "--grm", "g",
+                   "--thread-num", "4"},
+                  {"gcta64", "--HEreg-bivar", "2", "1", "--grm", "g",
+                   "--thread-num", "4"});
+    expectSuccess("pca default mapping",
+                  {"gcta64", "pca", "--grm", "g", "--out", "out"},
+                  {"gcta64", "--pca", "--grm", "g", "--out", "out"});
+    expectSuccess("pca count mapping",
+                  {"gcta64", "pca", "10", "--grm", "g"},
+                  {"gcta64", "--pca", "10", "--grm", "g"});
+    expectSuccess("pc-loading mapping",
+                  {"gcta64", "pc-loading", "pcs", "--bfile", "data",
+                   "--out", "out"},
+                  {"gcta64", "--pc-loading", "pcs", "--bfile", "data",
+                   "--out", "out"});
+    expectSuccess("project-loading mapping",
+                  {"gcta64", "project-loading", "weights", "2", "--bfile",
+                   "data", "--out", "out"},
+                  {"gcta64", "--project-loading", "weights", "2", "--bfile",
+                   "data", "--out", "out"});
+    expectSuccess("gwas-adj-pc mapping",
+                  {"gcta64", "gwas-adj-pc", "pcs", "list", "--bfile", "data",
+                   "--gwas-adj-pc-wind", "10000", "--out", "out"},
+                  {"gcta64", "--pc-loading", "pcs", "--gwas-adj-pc", "list",
+                   "--bfile", "data", "--gwas-adj-pc-wind", "10000", "--out",
+                   "out"});
+    expectSuccess("fst mapping",
+                  {"gcta64", "fst", "--bfile", "data", "--sub-popu", "sub"},
+                  {"gcta64", "--fst", "--bfile", "data", "--sub-popu", "sub"});
+    expectSuccess("paa mapping",
+                  {"gcta64", "paa", "ancestral.txt", "--bfile", "data"},
+                  {"gcta64", "--paa", "ancestral.txt", "--bfile", "data"});
+    expectSuccess("ibc mapping",
+                  {"gcta64", "ibc", "--bfile", "data", "--ibc-all"},
+                  {"gcta64", "--ibc", "--bfile", "data", "--ibc-all"});
+    expectSuccess("blup-snp mapping",
+                  {"gcta64", "blup-snp", "individual.blup", "--bfile", "data",
+                   "--out", "out"},
+                  {"gcta64", "--blup-snp", "individual.blup", "--bfile",
+                   "data", "--out", "out"});
+    expectSuccess("ld blocks mapping",
+                  {"gcta64", "ld", "blocks", "target.txt", "--bfile", "data",
+                   "--ld-wind", "1000"},
+                  {"gcta64", "--ld", "target.txt", "--bfile", "data",
+                   "--ld-wind", "1000"});
+    expectSuccess("ld prune mapping",
+                  {"gcta64", "ld", "prune", "0.5", "--bfile", "data",
+                   "--ld-wind", "1000"},
+                  {"gcta64", "--ld-pruning", "0.5", "--bfile", "data",
+                   "--ld-wind", "1000"});
+    expectSuccess("ld score mapping",
+                  {"gcta64", "ld", "score", "--bfile", "data", "--ld-wind",
+                   "1000", "--ld-score-adj"},
+                  {"gcta64", "--ld-score", "--bfile", "data", "--ld-wind",
+                   "1000", "--ld-score-adj"});
+    expectSuccess("ld score-multi mapping",
+                  {"gcta64", "ld", "score-multi", "sets.txt", "--bfile", "data",
+                   "--ld-wind", "1000"},
+                  {"gcta64", "--ld-score-multi", "sets.txt", "--bfile",
+                   "data", "--ld-wind", "1000"});
+    expectSuccess("ld score-region default mapping",
+                  {"gcta64", "ld", "score-region", "--ld-file", "score.ld"},
+                  {"gcta64", "--ld-score-region", "--ld-file", "score.ld"});
+    expectSuccess("ld score-region size mapping",
+                  {"gcta64", "ld", "score-region", "20", "--ld-file",
+                   "score.ld"},
+                  {"gcta64", "--ld-score-region", "20", "--ld-file",
+                   "score.ld"});
+    expectSuccess("ld max-rsq mapping",
+                  {"gcta64", "ld", "max-rsq", "--bfile", "data",
+                   "--ld-wind", "1000"},
+                  {"gcta64", "--ld-max-rsq", "--bfile", "data",
+                   "--ld-wind", "1000"});
+    expectSuccess("gsmr mapping",
+                  {"gcta64", "gsmr", "exposures.txt", "outcomes.txt",
+                   "--bfile", "data", "--gsmr-direction", "2"},
+                  {"gcta64", "--gsmr-file", "exposures.txt", "outcomes.txt",
+                   "--bfile", "data", "--gsmr-direction", "2"});
+    expectSuccess("mtcojo mapping",
+                  {"gcta64", "mtcojo", "traits.txt", "--bfile", "data",
+                   "--ref-ld-chr", "ref"},
+                  {"gcta64", "--mtcojo-file", "traits.txt", "--bfile", "data",
+                   "--ref-ld-chr", "ref"});
+    expectSuccess("ecojo select mapping",
+                  {"gcta64", "ecojo", "select", "summary.ma", "--efile",
+                   "expression.txt", "--ecojo-p", "0.01"},
+                  {"gcta64", "--ecojo-slct", "--ecojo", "summary.ma",
+                   "--efile", "expression.txt", "--ecojo-p", "0.01"});
+    expectSuccess("ecojo blup mapping",
+                  {"gcta64", "ecojo", "blup", "summary.ma", "0.5", "--efile",
+                   "expression.txt"},
+                  {"gcta64", "--ecojo-blup", "0.5", "--ecojo", "summary.ma",
+                   "--efile", "expression.txt"});
+    expectSuccess("erm mapping",
+                  {"gcta64", "erm", "expression.txt", "--out", "out"},
+                  {"gcta64", "--make-erm", "--efile", "expression.txt",
+                   "--out", "out"});
+    expectSuccess("erm gz mapping",
+                  {"gcta64", "erm", "gz", "expression.txt", "--out", "out"},
+                  {"gcta64", "--make-erm-gz", "--efile", "expression.txt",
+                   "--out", "out"});
+    expectSuccess("erm alg mapping",
+                  {"gcta64", "erm", "alg", "2", "expression.txt", "--out",
+                   "out"},
+                  {"gcta64", "--make-erm-alg", "2", "--efile",
+                   "expression.txt", "--out", "out"});
+    expectSuccess("simu qt mapping",
+                  {"gcta64", "simu", "qt", "--bfile", "data", "--simu-rep",
+                   "2"},
+                  {"gcta64", "--simu-qt", "--bfile", "data", "--simu-rep",
+                   "2"});
+    expectSuccess("simu cc mapping",
+                  {"gcta64", "simu", "cc", "20", "30", "--bfile", "data",
+                   "--simu-k", "0.5"},
+                  {"gcta64", "--simu-cc", "20", "30", "--bfile", "data",
+                   "--simu-k", "0.5"});
+
     expectError("make-grm positional", {"gcta64", "make-grm", "stray"},
                 "make-grm does not take positional arguments");
     expectError("make-grm trailing positional",
@@ -131,8 +268,20 @@ int main() {
                 "make-grm does not take positional arguments");
     expectError("greml positional", {"gcta64", "greml", "stray"},
                 "greml does not take positional arguments");
+    expectError("greml bivar missing second trait",
+                {"gcta64", "greml", "bivar", "1"},
+                "greml bivar requires two traits");
+    expectError("greml bivar option instead of second trait",
+                {"gcta64", "greml", "bivar", "1", "--grm", "g"},
+                "greml bivar requires two traits");
+    expectError("greml bivar extra trait",
+                {"gcta64", "greml", "bivar", "1", "2", "3"},
+                "greml bivar accepts only two traits");
     expectError("mlma positional", {"gcta64", "mlma", "stray"},
                 "mlma does not take positional arguments");
+    expectError("mlma loco positional",
+                {"gcta64", "mlma", "loco", "stray"},
+                "mlma loco does not take positional arguments");
     expectError("make-grm sentinel is positional",
                 {"gcta64", "make-grm", "gcta"},
                 "make-grm does not take positional arguments");
@@ -202,6 +351,195 @@ int main() {
     expectError("fastbat segment extra positional",
                 {"gcta64", "fastbat", "segment", "meta", "10", "stray"},
                 "fastbat segment accepts only one summary file and one optional size");
+
+    expectError("he unknown subcommand", {"gcta64", "he", "explode"},
+                "unknown he subcommand 'explode'");
+    expectError("he bivar missing second trait",
+                {"gcta64", "he", "bivar", "1"},
+                "he bivar requires two traits");
+    expectError("he bivar option instead of second trait",
+                {"gcta64", "he", "bivar", "1", "--grm", "g"},
+                "he bivar requires two traits");
+    expectError("he bivar extra trait",
+                {"gcta64", "he", "bivar", "1", "2", "3"},
+                "he bivar accepts only two traits");
+    expectError("pca extra positional", {"gcta64", "pca", "10", "20"},
+                "pca accepts only one number of principal components");
+    expectError("pc-loading missing file", {"gcta64", "pc-loading"},
+                "pc-loading requires a PC file");
+    expectError("pc-loading option instead of file",
+                {"gcta64", "pc-loading", "--bfile", "data"},
+                "pc-loading requires a PC file");
+    expectError("pc-loading extra positional",
+                {"gcta64", "pc-loading", "first", "second"},
+                "pc-loading accepts only one PC file");
+    expectError("project-loading missing count",
+                {"gcta64", "project-loading", "weights"},
+                "project-loading requires a PC file and a PC count");
+    expectError("project-loading option instead of count",
+                {"gcta64", "project-loading", "weights", "--bfile", "data"},
+                "project-loading requires a PC file and a PC count");
+    expectError("project-loading extra positional",
+                {"gcta64", "project-loading", "weights", "2", "stray"},
+                "project-loading accepts only one PC file and one PC count");
+    expectError("gwas-adj-pc missing list",
+                {"gcta64", "gwas-adj-pc", "pcs"},
+                "gwas-adj-pc requires a PC file and a summary list file");
+    expectError("gwas-adj-pc option instead of list",
+                {"gcta64", "gwas-adj-pc", "pcs", "--bfile", "data"},
+                "gwas-adj-pc requires a PC file and a summary list file");
+    expectError("gwas-adj-pc extra positional",
+                {"gcta64", "gwas-adj-pc", "pcs", "list", "stray"},
+                "gwas-adj-pc accepts only one PC file and one summary list file");
+    expectError("fst positional", {"gcta64", "fst", "stray"},
+                "fst does not take positional arguments");
+    expectError("paa missing file", {"gcta64", "paa"},
+                "paa requires an ancestral allele file");
+    expectError("paa option instead of file",
+                {"gcta64", "paa", "--bfile", "data"},
+                "paa requires an ancestral allele file");
+    expectError("paa extra positional", {"gcta64", "paa", "first", "second"},
+                "paa accepts only one ancestral allele file");
+    expectError("ibc positional", {"gcta64", "ibc", "stray"},
+                "ibc does not take positional arguments");
+    expectError("blup-snp missing file", {"gcta64", "blup-snp"},
+                "blup-snp requires an individual BLUP file");
+    expectError("blup-snp option instead of file",
+                {"gcta64", "blup-snp", "--bfile", "data"},
+                "blup-snp requires an individual BLUP file");
+    expectError("blup-snp extra positional",
+                {"gcta64", "blup-snp", "first", "second"},
+                "blup-snp accepts only one individual BLUP file");
+    expectError("ld missing subcommand", {"gcta64", "ld"},
+                "ld requires a subcommand: blocks <snplist>, prune <rsq>, score, score-multi <set-list>, score-region [size] or max-rsq");
+    expectError("ld subcommand is an option",
+                {"gcta64", "ld", "--bfile", "data"},
+                "ld requires a subcommand: blocks <snplist>, prune <rsq>, score, score-multi <set-list>, score-region [size] or max-rsq");
+    expectError("ld unknown subcommand", {"gcta64", "ld", "explode"},
+                "unknown ld subcommand 'explode'");
+    expectError("ld blocks missing snplist", {"gcta64", "ld", "blocks"},
+                "ld blocks requires a SNP list file");
+    expectError("ld blocks option instead of snplist",
+                {"gcta64", "ld", "blocks", "--bfile", "data"},
+                "ld blocks requires a SNP list file");
+    expectError("ld blocks extra snplist",
+                {"gcta64", "ld", "blocks", "first", "second"},
+                "ld blocks accepts only one SNP list file");
+    expectError("ld prune missing threshold", {"gcta64", "ld", "prune"},
+                "ld prune requires a pruning r2 threshold");
+    expectError("ld prune option instead of threshold",
+                {"gcta64", "ld", "prune", "--bfile", "data"},
+                "ld prune requires a pruning r2 threshold");
+    expectError("ld prune extra threshold",
+                {"gcta64", "ld", "prune", "0.5", "0.6"},
+                "ld prune accepts only one pruning r2 threshold");
+    expectError("ld score positional", {"gcta64", "ld", "score", "stray"},
+                "ld score does not take positional arguments");
+    expectError("ld score-multi missing set list",
+                {"gcta64", "ld", "score-multi"},
+                "ld score-multi requires a set list file");
+    expectError("ld score-multi option instead of set list",
+                {"gcta64", "ld", "score-multi", "--bfile", "data"},
+                "ld score-multi requires a set list file");
+    expectError("ld score-multi extra set list",
+                {"gcta64", "ld", "score-multi", "first", "second"},
+                "ld score-multi accepts only one set list file");
+    expectError("ld score-region extra size",
+                {"gcta64", "ld", "score-region", "10", "20"},
+                "ld score-region accepts only one region size");
+    expectError("ld max-rsq positional",
+                {"gcta64", "ld", "max-rsq", "stray"},
+                "ld max-rsq does not take positional arguments");
+    expectError("gsmr missing lists", {"gcta64", "gsmr"},
+                "gsmr requires an exposure list and an outcome list");
+    expectError("gsmr missing outcome list",
+                {"gcta64", "gsmr", "exposures.txt"},
+                "gsmr requires an exposure list and an outcome list");
+    expectError("gsmr option instead of outcome list",
+                {"gcta64", "gsmr", "exposures.txt", "--bfile", "data"},
+                "gsmr requires an exposure list and an outcome list");
+    expectError("gsmr extra positional",
+                {"gcta64", "gsmr", "exposures.txt", "outcomes.txt", "stray"},
+                "gsmr accepts only one exposure list and one outcome list");
+    expectError("mtcojo missing list", {"gcta64", "mtcojo"},
+                "mtcojo requires a trait list file");
+    expectError("mtcojo option instead of list",
+                {"gcta64", "mtcojo", "--bfile", "data"},
+                "mtcojo requires a trait list file");
+    expectError("mtcojo extra positional",
+                {"gcta64", "mtcojo", "first", "second"},
+                "mtcojo accepts only one trait list file");
+    expectError("ecojo missing subcommand", {"gcta64", "ecojo"},
+                "ecojo requires a subcommand: select <ma> or blup <ma> <lambda>");
+    expectError("ecojo subcommand is an option",
+                {"gcta64", "ecojo", "--efile", "expression.txt"},
+                "ecojo requires a subcommand: select <ma> or blup <ma> <lambda>");
+    expectError("ecojo unknown subcommand", {"gcta64", "ecojo", "explode"},
+                "unknown ecojo subcommand 'explode'");
+    expectError("ecojo select missing summary",
+                {"gcta64", "ecojo", "select"},
+                "ecojo select requires a summary file");
+    expectError("ecojo select option instead of summary",
+                {"gcta64", "ecojo", "select", "--efile", "expression.txt"},
+                "ecojo select requires a summary file");
+    expectError("ecojo select extra summary",
+                {"gcta64", "ecojo", "select", "first.ma", "second.ma"},
+                "ecojo select accepts only one summary file");
+    expectError("ecojo blup missing lambda",
+                {"gcta64", "ecojo", "blup", "summary.ma"},
+                "ecojo blup requires a summary file and a lambda");
+    expectError("ecojo blup option instead of lambda",
+                {"gcta64", "ecojo", "blup", "summary.ma", "--efile",
+                 "expression.txt"},
+                "ecojo blup requires a summary file and a lambda");
+    expectError("ecojo blup extra positional",
+                {"gcta64", "ecojo", "blup", "summary.ma", "0.5", "stray"},
+                "ecojo blup accepts only one summary file and one lambda");
+    expectError("erm missing expression", {"gcta64", "erm"},
+                "erm requires an expression file");
+    expectError("erm option instead of expression",
+                {"gcta64", "erm", "--make-erm"},
+                "erm requires an expression file");
+    expectError("erm extra positional",
+                {"gcta64", "erm", "first", "second"},
+                "erm accepts only one expression file");
+    expectError("erm gz missing expression", {"gcta64", "erm", "gz"},
+                "erm gz requires an expression file");
+    expectError("erm gz option instead of expression",
+                {"gcta64", "erm", "gz", "--make-erm"},
+                "erm gz requires an expression file");
+    expectError("erm gz extra positional",
+                {"gcta64", "erm", "gz", "first", "second"},
+                "erm gz accepts only one expression file");
+    expectError("erm alg missing expression",
+                {"gcta64", "erm", "alg", "2"},
+                "erm alg requires an algorithm and an expression file");
+    expectError("erm alg option instead of expression",
+                {"gcta64", "erm", "alg", "2", "--make-erm"},
+                "erm alg requires an algorithm and an expression file");
+    expectError("erm alg extra positional",
+                {"gcta64", "erm", "alg", "2", "first", "second"},
+                "erm alg accepts only one algorithm and one expression file");
+    expectError("simu missing subcommand", {"gcta64", "simu"},
+                "simu requires a subcommand: qt or cc <cases> <controls>");
+    expectError("simu subcommand is an option",
+                {"gcta64", "simu", "--bfile", "data"},
+                "simu requires a subcommand: qt or cc <cases> <controls>");
+    expectError("simu unknown subcommand", {"gcta64", "simu", "explode"},
+                "unknown simu subcommand 'explode'");
+    expectError("simu qt positional", {"gcta64", "simu", "qt", "stray"},
+                "simu qt does not take positional arguments");
+    expectError("simu cc missing counts", {"gcta64", "simu", "cc"},
+                "simu cc requires the number of cases and controls");
+    expectError("simu cc missing controls",
+                {"gcta64", "simu", "cc", "20"},
+                "simu cc requires the number of cases and controls");
+    expectError("simu cc option instead of controls",
+                {"gcta64", "simu", "cc", "20", "--bfile", "data"},
+                "simu cc requires the number of cases and controls");
+    expectError("simu cc extra positional",
+                {"gcta64", "simu", "cc", "20", "20", "stray"},
+                "simu cc accepts only the number of cases and controls");
 
     {
         std::vector<std::string> tokens = {"gcta64"};
