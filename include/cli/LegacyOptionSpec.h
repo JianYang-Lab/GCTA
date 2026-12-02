@@ -79,7 +79,16 @@ enum class LegacyOptionId {
     GrmCutoffV1,
     MakeBK,
     Pca,
-    GrmAlign
+    GrmAlign,
+    Paa,
+    Ibc,
+    IbcAll,
+    PcLoading,
+    ProjectLoading,
+    GwasAdjPc,
+    GwasAdjPcWind,
+    Fst,
+    SubPopu
 };
 
 struct LegacyGeneralOptions {
@@ -172,6 +181,23 @@ struct LegacyGrmOptions {
     std::string grmFile;
 };
 
+struct LegacyPopulationOptions {
+    std::string paaFile;
+    std::string pcFile;
+    std::string projectFile;
+    std::string pcadjustListFile;
+    std::string subpopuFile;
+
+    bool pclFlag = false;
+    bool projectFlag = false;
+    bool gwasDataFlag = false;
+    bool gwasAdjPcFlag = false;
+    bool fstFlag = false;
+
+    int projectN = 0;
+    int pcAdjWindSize = 10000;
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
@@ -181,6 +207,10 @@ void applyLegacyDataOption(LegacyDataOptions &options,
 void applyLegacyGrmOption(LegacyGrmOptions &options,
                           LegacyGeneralOptions &general,
                           const ParsedOption &option);
+void applyLegacyPopulationOption(LegacyPopulationOptions &options,
+                                 LegacyGrmOptions &grm,
+                                 LegacyGeneralOptions &general,
+                                 const ParsedOption &option);
 
 }
 

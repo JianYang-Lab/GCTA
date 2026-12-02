@@ -128,8 +128,6 @@ void option(int option_num, char* option_str[])
     bool &make_grm_f3_flag = grm.makeGrmF3Flag;
     bool &align_grm_flag = grm.alignGrmFlag;
     bool &pca_flag = grm.pcaFlag;
-    bool pcl_flag = false;
-    bool project_flag = false;
     double &grm_adj_fac = grm.grmAdjFac;
     double &grm_cutoff = grm.grmCutoff;
     double &rm_high_ld_cutoff = grm.rmHighLdCutoff;
@@ -138,10 +136,15 @@ void option(int option_num, char* option_str[])
     int &out_pc_num = grm.outPcNum;
     int &make_grm_mtd = grm.makeGrmMtd;
     string &grm_file = grm.grmFile;
-    string paa_file = "", pc_file = "";
-    //pca projection
-    string project_file = "";
-    int project_N = 0;
+
+    // population and projection
+    cli::LegacyPopulationOptions population;
+    bool &pcl_flag = population.pclFlag;
+    bool &project_flag = population.projectFlag;
+    string &paa_file = population.paaFile;
+    string &pc_file = population.pcFile;
+    string &project_file = population.projectFile;
+    int &project_N = population.projectN;
 
 
     // LD
@@ -191,8 +194,8 @@ void option(int option_num, char* option_str[])
     string subtract_grm_file = "";
 
     // Fst
-    bool fst_flag = false;
-    string subpopu_file = "";
+    bool &fst_flag = population.fstFlag;
+    string &subpopu_file = population.subpopuFile;
 
     // fastBAT gene-based association test
     bool sbat_seg_flag = false;
@@ -213,9 +216,10 @@ void option(int option_num, char* option_str[])
     double freq_thresh = 0.2;
 
     // Adjustment for PC
-    bool gwas_data_flag = false, gwas_adj_pc_flag = false;
-    int pc_adj_wind_size = 10000;
-    string pcadjust_list_file = "";
+    bool &gwas_data_flag = population.gwasDataFlag;
+    bool &gwas_adj_pc_flag = population.gwasAdjPcFlag;
+    int &pc_adj_wind_size = population.pcAdjWindSize;
+    string &pcadjust_list_file = population.pcadjustListFile;
 
     int argc = option_num;
     vector<char *> argv(option_num + 2);
@@ -230,7 +234,12 @@ void option(int option_num, char* option_str[])
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
                 if(parsedOption.id
-                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Mgrm)) {
+                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Paa)) {
+                    applyLegacyPopulationOption(population, grm, general,
+                                                parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::Mgrm)) {
                     applyLegacyGrmOption(grm, general, parsedOption);
                 } else if(parsedOption.id
                           >= static_cast<cli::OptionId>(
@@ -244,34 +253,8 @@ void option(int option_num, char* option_str[])
             i += static_cast<int>(*parsed.unknownIndex) - 2;
             continue;
         }
-        // GRM
-        if (strcmp(argv[i], "--paa") == 0) {
-            paa_file = argv[++i];
-            LOGGER << "--paa " << paa_file << endl;
-            CommFunc::FileExist(paa_file);
-        } else if (strcmp(argv[i], "--ibc") == 0) {
-            ibc = true;
-            LOGGER << "--ibc" << endl;
-        } else if (strcmp(argv[i], "--ibc-all") == 0) {
-            ibc = ibc_all = true;
-            LOGGER << "--ibc-all" << endl;
-        } else if (strcmp(argv[i], "--pc-loading") == 0) {
-            pcl_flag = true;
-            thread_flag = true;
-            pc_file = argv[++i];
-            //pcl_grm_N = atoi(argv[++i]);
-            LOGGER << "--pc-loading " << pc_file <<  endl;
-            //if(pcl_grm_N < 1 || pcl_grm_N > 1e20) LOGGER.e(0, "\n invalid number of SNPs used to calculate PCs."); 
-        }else if (strcmp(argv[i], "--project-loading") == 0 ){
-            project_flag = true;
-            thread_flag = true;
-            project_file = argv[++i];
-            project_N = atoi(argv[++i]);
-            LOGGER << "--project-loading " << project_file << " " << project_N << endl;
-            if(project_N < 1 || project_N > 1e3) LOGGER.e(0, "\n invalid number of PCs to output");
-        }
         // estimation of LD structure
-        else if (strcmp(argv[i], "--ld") == 0) {
+        if (strcmp(argv[i], "--ld") == 0) {
             LD = true;
             LD_file = argv[++i];
             LOGGER << "--ld " << LD_file << endl;
@@ -717,13 +700,6 @@ void option(int option_num, char* option_str[])
         } else if (strcmp(argv[i], "--mlma-no-preadj-covar") == 0) {
             mlma_no_adj_covar = true;	
             LOGGER << "--mlma-no-preadj-covar" << endl;	
-        } else if (strcmp(argv[i], "--fst") == 0) {
-            fst_flag = true;
-            LOGGER << "--fst " << endl;
-        } else if (strcmp(argv[i], "--sub-popu") == 0) {
-            subpopu_file = argv[++i];
-            LOGGER << "--sub-popu " << subpopu_file << endl;
-            CommFunc::FileExist(subpopu_file);
         }
         else if (strcmp(argv[i], "--fastBAT-ld-cutoff") == 0) {
             sbat_ld_cutoff = sqrt(atof(argv[++i]));
@@ -788,15 +764,7 @@ void option(int option_num, char* option_str[])
             LOGGER << "--mBAT-wind " << mbat_wind << endl;
             if (mbat_wind < 0 || mbat_wind > 1000) LOGGER.e(0, "\n invalid value for --mBAT-wind. Valid range: 0 ~ 1000\n");
             mbat_wind *= 1000;
-        } else if (strcmp(argv[i], "--gwas-adj-pc") == 0) {
-            gwas_data_flag = true;
-            pcadjust_list_file  = argv[++i];
-            LOGGER << "--gwas-adj-pc " << pcadjust_list_file << endl;
-            CommFunc::FileExist(pcadjust_list_file);
-        } else if (strcmp(argv[i], "--gwas-adj-pc-wind") == 0) {
-            pc_adj_wind_size = atoi(argv[++i]);
-            LOGGER << "--gwas-adj-pc-wind " << pc_adj_wind_size << endl;
-        } 
+        }
         else if (strcmp(argv[i], "gcta") == 0) break;
         else {
             stringstream errmsg;
