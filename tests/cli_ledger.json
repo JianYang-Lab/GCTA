@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "m1": {
-    "v2_source": "src/main.cpp:supported_flagsV2",
-    "legacy_source": "legacy/option.cpp:option",
+    "v2_source": "src/cli/LegacyOptionSpec.cpp:OptionSpec.v2",
+    "legacy_source": "src/cli/LegacyOptionSpec.cpp:OptionSpec",
     "expected_v2_unique_flags": 147,
     "legacy_main_flags": [
       "--HEreg",

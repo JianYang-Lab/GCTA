@@ -27,6 +27,7 @@
 #include "analysis/mr/GSMR.h"
 #include "analysis/mr/MTCOJO.h"
 
+#include "cli/LegacyOptionSpec.h"
 #include "cli/LegacyOptions.h"
 
 #include "data/Covar.h"
@@ -90,27 +91,7 @@ void out_ver(bool flag_outFile){
 int main(int argc, char *argv[]){
     out_ver(false);
     LOGGER.ts("main");
-    vector<string> supported_flagsV2 = {"--test-covar",
-        "--bfile", "--bim", "--fam", "--bed", "--keep", "--remove", 
-        "--chr", "--autosome-num", "--autosome", "--extract", "--exclude", "--maf", "--max-maf", 
-        "--freq", "--out", "--make-grm", "--make-grm-part", "--thread-num", "--threads", "--grm",
-        "--grm-cutoff", "--grm-singleton", "--cutoff-detail", "--make-bK-sparse", "--make-bK", "--pheno",
-        "--mpheno", "--ge", "--fastGWA", "--fastGWA-mlm", "--fastGWA-mlm-exact", "--fastGWA-lr", "--save-fastGWA-mlm-residual", "--grm-sparse", "--qcovar", "--covar", "--rcovar", "--covar-maxlevel", "--make-grm-d", "--make-grm-d-part",
-        "--cg", "--ldlt", "--llt", "--pardiso", "--tcg", "--lscg", "--save-inv", "--load-inv",
-        "--update-ref-allele", "--update-freq", "--update-sex", "--mbfile", "--freqx", "--make-grm-xchr", "--make-grm-xchr-part", "--dc", "--make-grm-alg",
-        "--make-bed", "--recodet", "--sum-geno-x", "--sample", "--bgen", "--mbgen", "--hard-call-thresh", "--dosage-call", "--dosage", "--mgrm", "--unify-grm", "--rel-only", 
-        "--ld-matrix", "--r", "--ld-wind", "--r2", "--subtract-grm", "--save-pheno", "--save-bin", "--no-marker", "--joint-covar", "--sparse-cutoff", "--noblas", "--fastGWA-gram",
-        "--inv-t1", "--est-vg", "--force-gwa", "--reml-detail", "--h2-limit", "--gwa-no-constrain", "--verbose", "--c-inf", "--c-inf-no-filter", "--geno", "--info", "--nofilter",
-        "--set-list", "--burden",
-        "--pfile", "--bpfile", "--mpfile", "--mbpfile", "--model-only", "--load-model", "--seed", "--fastGWA-mlm-binary", "--num-vec", "--trace-exact", "--cv-threshold", "--tao-start",
-        "--acat", "--gene-list", "--snp-list", "--min-mac", "--max-maf", "--wind",
-        "--envir", "--optimal-rho", "--noSandwich", "--grid-size",
-        "--efile", "--make-erm", "--make-erm-gz", "--make-erm-alg",
-        "--e-cor", "--ecojo", "--ecojo-slct", "--ecojo-p", "--ecojo-collinear", "--ecojo-blup",
-        "--gsmr-file", "--gsmr-direction", "--gsmr-alg", "--gsmr-so", "--effect-plot", "--gsmr2-beta",
-        "--mtcojo-file", "--mtcojo-bxy", "--ref-ld-chr", "--w-ld-chr", "--diff-freq", "--gwas-thresh",
-        "--heidi-thresh", "--heidi-snp", "--gsmr-snp", "--gsmr-snp-min", "--gsmr-ld-fdr", "--clump-p1", "--clump-kb", "--clump-r2",
-    };
+    const vector<string> supported_flagsV2 = cli::v2SupportedFlags();
     map<string, vector<string>> options;
     vector<string> keys;
     string last_key = "";

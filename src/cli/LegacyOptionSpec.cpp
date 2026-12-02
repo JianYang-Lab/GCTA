@@ -1,15 +1,22 @@
 #include "cli/LegacyOptionSpec.h"
 
-namespace cli {
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
-const OptionRegistry &legacyOptionRegistry() {
-    static const OptionRegistry registry({
+namespace cli {
+namespace {
+
+std::vector<OptionSpec> makeAllOptionSpecs() {
+    std::vector<OptionSpec> specs = {
         {"--thread-num",
          static_cast<cli::OptionId>(cli::LegacyOptionId::ThreadNum),
-         OptionValueKind::Integer, OptionArity::One},
+         OptionValueKind::Integer, OptionArity::One, true},
         {"--threads",
          static_cast<cli::OptionId>(cli::LegacyOptionId::Threads),
-         OptionValueKind::Integer, OptionArity::One},
+         OptionValueKind::Integer, OptionArity::One, true},
         {"--raw-files",
          static_cast<cli::OptionId>(cli::LegacyOptionId::RawFiles),
          OptionValueKind::String, OptionArity::One},
@@ -20,12 +27,12 @@ const OptionRegistry &legacyOptionRegistry() {
          static_cast<cli::OptionId>(cli::LegacyOptionId::GenCall),
          OptionValueKind::Real, OptionArity::One},
         {"--bfile", static_cast<cli::OptionId>(cli::LegacyOptionId::Bfile),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--mbfile", static_cast<cli::OptionId>(cli::LegacyOptionId::Mbfile),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--make-bed",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MakeBed),
-         OptionValueKind::Flag, OptionArity::Zero},
+         OptionValueKind::Flag, OptionArity::Zero, true},
         {"--bfile2", static_cast<cli::OptionId>(cli::LegacyOptionId::Bfile2),
          OptionValueKind::String, OptionArity::One},
         {"--dosage-mach",
@@ -45,29 +52,29 @@ const OptionRegistry &legacyOptionRegistry() {
          OptionValueKind::String, OptionArity::One},
         {"--update-freq",
          static_cast<cli::OptionId>(cli::LegacyOptionId::UpdateFreq),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--update-ref-allele",
          static_cast<cli::OptionId>(cli::LegacyOptionId::UpdateRefAllele),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--keep", static_cast<cli::OptionId>(cli::LegacyOptionId::Keep),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--remove", static_cast<cli::OptionId>(cli::LegacyOptionId::Remove),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--update-sex",
          static_cast<cli::OptionId>(cli::LegacyOptionId::UpdateSex),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--chr", static_cast<cli::OptionId>(cli::LegacyOptionId::Chr),
-         OptionValueKind::Integer, OptionArity::One},
+         OptionValueKind::Integer, OptionArity::One, true},
         {"--autosome-num",
          static_cast<cli::OptionId>(cli::LegacyOptionId::AutosomeNum),
-         OptionValueKind::Integer, OptionArity::One},
+         OptionValueKind::Integer, OptionArity::One, true},
         {"--autosome",
          static_cast<cli::OptionId>(cli::LegacyOptionId::Autosome),
-         OptionValueKind::Flag, OptionArity::Zero},
+         OptionValueKind::Flag, OptionArity::Zero, true},
         {"--extract", static_cast<cli::OptionId>(cli::LegacyOptionId::Extract),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--exclude", static_cast<cli::OptionId>(cli::LegacyOptionId::Exclude),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--extract-snp",
          static_cast<cli::OptionId>(cli::LegacyOptionId::ExtractSnp),
          OptionValueKind::String, OptionArity::One},
@@ -87,16 +94,16 @@ const OptionRegistry &legacyOptionRegistry() {
          static_cast<cli::OptionId>(cli::LegacyOptionId::ExcludeRegionBp),
          OptionValueKind::IntegerList, OptionArity::Three},
         {"--maf", static_cast<cli::OptionId>(cli::LegacyOptionId::Maf),
-         OptionValueKind::Real, OptionArity::One},
+         OptionValueKind::Real, OptionArity::One, true},
         {"--max-maf", static_cast<cli::OptionId>(cli::LegacyOptionId::MaxMaf),
-         OptionValueKind::Real, OptionArity::One},
+         OptionValueKind::Real, OptionArity::One, true},
         {"--out", static_cast<cli::OptionId>(cli::LegacyOptionId::Out),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--freq-v1",
          static_cast<cli::OptionId>(cli::LegacyOptionId::FreqV1),
          OptionValueKind::Flag, OptionArity::Zero},
         {"--freq", static_cast<cli::OptionId>(cli::LegacyOptionId::Freq),
-         OptionValueKind::Flag, OptionArity::Zero},
+         OptionValueKind::Flag, OptionArity::Zero, true},
         {"--ssq", static_cast<cli::OptionId>(cli::LegacyOptionId::Ssq),
          OptionValueKind::Flag, OptionArity::Zero},
         {"--recode", static_cast<cli::OptionId>(cli::LegacyOptionId::Recode),
@@ -111,7 +118,7 @@ const OptionRegistry &legacyOptionRegistry() {
          static_cast<cli::OptionId>(cli::LegacyOptionId::SaveRam),
          OptionValueKind::Flag, OptionArity::Zero},
         {"--mgrm", static_cast<cli::OptionId>(cli::LegacyOptionId::Mgrm),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--mgrm-bin",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MgrmBin),
          OptionValueKind::String, OptionArity::One},
@@ -119,7 +126,7 @@ const OptionRegistry &legacyOptionRegistry() {
          static_cast<cli::OptionId>(cli::LegacyOptionId::MgrmGz),
          OptionValueKind::String, OptionArity::One},
         {"--grm", static_cast<cli::OptionId>(cli::LegacyOptionId::Grm),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--grm-bin",
          static_cast<cli::OptionId>(cli::LegacyOptionId::GrmBin),
          OptionValueKind::String, OptionArity::One},
@@ -131,7 +138,7 @@ const OptionRegistry &legacyOptionRegistry() {
          OptionValueKind::Real, OptionArity::One},
         {"--make-grm",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MakeGrm),
-         OptionValueKind::Flag, OptionArity::Zero},
+         OptionValueKind::Flag, OptionArity::Zero, true},
         {"--make-grm-v1",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MakeGrmV1),
          OptionValueKind::Flag, OptionArity::Zero},
@@ -143,7 +150,7 @@ const OptionRegistry &legacyOptionRegistry() {
          OptionValueKind::Flag, OptionArity::Zero},
         {"--make-grm-alg",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MakeGrmAlg),
-         OptionValueKind::Integer, OptionArity::One},
+         OptionValueKind::Integer, OptionArity::One, true},
         {"--make-grm-f3",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MakeGrmF3),
          OptionValueKind::Flag, OptionArity::Zero},
@@ -161,7 +168,7 @@ const OptionRegistry &legacyOptionRegistry() {
          OptionValueKind::Flag, OptionArity::Zero},
         {"--make-grm-xchr",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MakeGrmXchr),
-         OptionValueKind::Flag, OptionArity::Zero},
+         OptionValueKind::Flag, OptionArity::Zero, true},
         {"--make-grm-xchr-bin",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MakeGrmXchrBin),
          OptionValueKind::Flag, OptionArity::Zero},
@@ -181,16 +188,16 @@ const OptionRegistry &legacyOptionRegistry() {
          static_cast<cli::OptionId>(cli::LegacyOptionId::GrmAdj),
          OptionValueKind::Real, OptionArity::One},
         {"--dc", static_cast<cli::OptionId>(cli::LegacyOptionId::Dc),
-         OptionValueKind::Integer, OptionArity::One},
+         OptionValueKind::Integer, OptionArity::One, true},
         {"--grm-cutoff",
          static_cast<cli::OptionId>(cli::LegacyOptionId::GrmCutoff),
-         OptionValueKind::Real, OptionArity::One},
+         OptionValueKind::Real, OptionArity::One, true},
         {"--grm-cutoff-v1",
          static_cast<cli::OptionId>(cli::LegacyOptionId::GrmCutoffV1),
          OptionValueKind::Real, OptionArity::One},
         {"--make-bK",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MakeBK),
-         OptionValueKind::Real, OptionArity::One},
+         OptionValueKind::Real, OptionArity::One, true},
         {"--pca", static_cast<cli::OptionId>(cli::LegacyOptionId::Pca),
          OptionValueKind::Integer, OptionArity::OptionalOne},
         {"--grm-align",
@@ -227,7 +234,7 @@ const OptionRegistry &legacyOptionRegistry() {
          OptionValueKind::Integer, OptionArity::One},
         {"--ld-wind",
          static_cast<cli::OptionId>(cli::LegacyOptionId::LdWind),
-         OptionValueKind::Real, OptionArity::One},
+         OptionValueKind::Real, OptionArity::One, true},
         {"--ld-pruning-wind",
          static_cast<cli::OptionId>(cli::LegacyOptionId::LdPruningWind),
          OptionValueKind::Real, OptionArity::One},
@@ -373,16 +380,16 @@ const OptionRegistry &legacyOptionRegistry() {
          OptionValueKind::Integer, OptionArity::One},
         {"--pheno",
          static_cast<cli::OptionId>(cli::LegacyOptionId::Pheno),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--mpheno",
          static_cast<cli::OptionId>(cli::LegacyOptionId::Mpheno),
-         OptionValueKind::Integer, OptionArity::One},
+         OptionValueKind::Integer, OptionArity::One, true},
         {"--qcovar",
          static_cast<cli::OptionId>(cli::LegacyOptionId::Qcovar),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--covar",
          static_cast<cli::OptionId>(cli::LegacyOptionId::Covar),
-         OptionValueKind::String, OptionArity::One},
+         OptionValueKind::String, OptionArity::One, true},
         {"--reml-res-diag",
          static_cast<cli::OptionId>(cli::LegacyOptionId::RemlResDiag),
          OptionValueKind::String, OptionArity::One},
@@ -513,7 +520,169 @@ const OptionRegistry &legacyOptionRegistry() {
         {"--mBAT-wind",
          static_cast<cli::OptionId>(cli::LegacyOptionId::MBatWind),
          OptionValueKind::Integer, OptionArity::One},
-    });
+        {"--test-covar", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--bim", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--fam", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--bed", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--make-grm-part", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--grm-singleton", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--cutoff-detail", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--make-bK-sparse", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ge", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--fastGWA", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--fastGWA-mlm", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--fastGWA-mlm-exact", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--fastGWA-lr", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--save-fastGWA-mlm-residual", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--grm-sparse", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--rcovar", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--covar-maxlevel", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--make-grm-d", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--make-grm-d-part", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--cg", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ldlt", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--llt", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--pardiso", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--tcg", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--lscg", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--save-inv", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--load-inv", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--freqx", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--make-grm-xchr-part", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--recodet", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--sum-geno-x", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--sample", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--bgen", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--mbgen", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--hard-call-thresh", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--dosage-call", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--dosage", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--unify-grm", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--rel-only", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ld-matrix", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--r", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--r2", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--subtract-grm", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--save-pheno", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--save-bin", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--no-marker", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--joint-covar", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--sparse-cutoff", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--noblas", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--fastGWA-gram", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--inv-t1", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--est-vg", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--force-gwa", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--reml-detail", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--h2-limit", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gwa-no-constrain", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--verbose", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--c-inf", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--c-inf-no-filter", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--geno", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--info", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--nofilter", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--set-list", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--burden", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--pfile", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--bpfile", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--mpfile", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--mbpfile", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--model-only", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--load-model", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--seed", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--fastGWA-mlm-binary", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--num-vec", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--trace-exact", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--cv-threshold", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--tao-start", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--acat", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gene-list", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--snp-list", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--min-mac", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--wind", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--envir", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--optimal-rho", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--noSandwich", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--grid-size", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--efile", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--make-erm", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--make-erm-gz", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--make-erm-alg", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--e-cor", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ecojo", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ecojo-slct", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ecojo-p", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ecojo-collinear", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ecojo-blup", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gsmr-file", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gsmr-direction", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gsmr-alg", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gsmr-so", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--effect-plot", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gsmr2-beta", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--mtcojo-file", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--mtcojo-bxy", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--ref-ld-chr", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--w-ld-chr", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--diff-freq", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gwas-thresh", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--heidi-thresh", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--heidi-snp", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gsmr-snp", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gsmr-snp-min", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--gsmr-ld-fdr", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--clump-p1", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--clump-kb", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+        {"--clump-r2", -1, OptionValueKind::Opaque, OptionArity::Any, true},
+    };
+    std::set<std::string_view> flags;
+    for(const OptionSpec &spec : specs) {
+        if(!flags.insert(spec.flag).second) {
+            throw std::logic_error("duplicate option flag \"" + std::string(spec.flag) + "\"");
+        }
+    }
+    return specs;
+}
+
+}
+
+const std::vector<OptionSpec> &allOptionSpecs() {
+    static const std::vector<OptionSpec> specs = makeAllOptionSpecs();
+    return specs;
+}
+
+const OptionRegistry &legacyOptionRegistry() {
+    static const OptionRegistry registry = [] {
+        std::vector<OptionSpec> specs;
+        for(const OptionSpec &spec : allOptionSpecs()) {
+            if(spec.id >= 0) specs.push_back(spec);
+        }
+        return OptionRegistry(std::move(specs));
+    }();
+    return registry;
+}
+
+std::vector<std::string> v2SupportedFlags() {
+    std::vector<std::string> flags;
+    for(const OptionSpec &spec : allOptionSpecs()) {
+        if(spec.v2) flags.emplace_back(spec.flag);
+    }
+    return flags;
+}
+
+const OptionRegistry &v2OptionRegistry() {
+    static const OptionRegistry registry = [] {
+        std::vector<OptionSpec> specs;
+        for(const OptionSpec &spec : allOptionSpecs()) {
+            if(!spec.v2) continue;
+            OptionSpec v2Spec = spec;
+            v2Spec.kind = OptionValueKind::Opaque;
+            v2Spec.arity = OptionArity::Any;
+            specs.push_back(v2Spec);
+        }
+        return OptionRegistry(std::move(specs));
+    }();
     return registry;
 }
 

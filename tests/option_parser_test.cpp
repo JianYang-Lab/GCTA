@@ -664,6 +664,45 @@ void testDuplicateOccurrences(const cli::OptionRegistry &registry) {
           "duplicates: per-occurrence values");
 }
 
+void testAnyAndOpaque() {
+    const cli::OptionRegistry registry({
+        {"--any", 100, cli::OptionValueKind::Opaque, cli::OptionArity::Any},
+        {"--next", 101, cli::OptionValueKind::Flag, cli::OptionArity::Zero},
+    });
+
+    const cli::ParseResult zero = parse(registry, {"--any", "--next"});
+    if(check(zero.options.size() == 2, "any: zero occurrence count")) {
+        check(zero.options[0].values.empty(), "any: accepts zero values");
+        check(zero.options[1].flag == "--next",
+              "any: zero leaves the next flag");
+    }
+
+    const cli::ParseResult atEnd = parse(registry, {"--any"});
+    if(check(atEnd.options.size() == 1, "any: end occurrence count")) {
+        check(atEnd.options[0].values.empty(),
+              "any: accepts zero values at end");
+    }
+
+    const cli::ParseResult multiple =
+        parse(registry, {"--any", "abc", "-1", "1.5", "--next"});
+    if(check(multiple.options.size() == 2,
+             "any: multiple occurrence count")) {
+        expectValues(multiple.options[0], {"abc", "-1", "1.5"},
+                     "any: opaque values");
+        check(multiple.options[0].text(0) == "abc",
+              "any: opaque nonnumeric text");
+        check(multiple.options[1].flag == "--next",
+              "any: multiple leaves the next flag");
+    }
+
+    const cli::ParseResult sentinel =
+        parse(registry, {"--any", "abc", "gcta", "--next"});
+    if(check(sentinel.options.size() == 1,
+             "any: sentinel occurrence count")) {
+        expectValues(sentinel.options[0], {"abc"}, "any: sentinel");
+    }
+}
+
 }
 
 int main() {
@@ -706,6 +745,7 @@ int main() {
     testNumericValidation(registry);
     testAccessorsAndRegistryValidation();
     testDuplicateOccurrences(registry);
+    testAnyAndOpaque();
 
     if(failures != 0) {
         std::cerr << failures << " check(s) failed" << std::endl;

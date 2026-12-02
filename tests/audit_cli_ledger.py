@@ -9,29 +9,26 @@ import subprocess
 import sys
 
 
-V2_PATTERN = re.compile(r"vector<string> supported_flagsV2\s*=\s*\{(.*?)\};", re.DOTALL)
-LEGACY_PATTERN = re.compile(r'strcmp\(argv\[i\],\s*"(--[^"]+)"\)')
-LEGACY_SPEC_PATTERN = re.compile(
-    r'\{\s*"(--[^"]+)"\s*,\s*'
-    r'(?:static_cast<\s*cli::OptionId\s*>\s*\(\s*)?'
-    r'cli::LegacyOptionId::'
-)
+SPEC_PATTERN = re.compile(r"\{([^{}]*)\}", re.DOTALL)
 COVERED_EVIDENCE = {"independent_oracle", "format_decode", "error_path", "characterization"}
 IMPLEMENTATION_STATUSES = {"noop", "unsupported"}
 
 
 def parsed_flags(source):
-    main = (source / "src/main.cpp").read_text(encoding="utf-8")
-    match = V2_PATTERN.search(main)
-    if not match:
-        raise AssertionError("Cannot locate supported_flagsV2 in src/main.cpp")
-    v2 = set(re.findall(r'"(--[^"]+)"', match.group(1)))
-    legacy_source = (source / "src/cli/LegacyOptions.cpp").read_text(encoding="utf-8")
-    legacy = set(LEGACY_PATTERN.findall(legacy_source))
-    legacy_spec_source = (source / "src/cli/LegacyOptionSpec.cpp").read_text(
+    spec_source = (source / "src/cli/LegacyOptionSpec.cpp").read_text(
         encoding="utf-8"
     )
-    legacy |= set(LEGACY_SPEC_PATTERN.findall(legacy_spec_source))
+    v2 = set()
+    legacy = set()
+    for body in SPEC_PATTERN.findall(spec_source):
+        flag_match = re.search(r'"(--[^"]+)"', body)
+        if not flag_match:
+            continue
+        flag = flag_match.group(1)
+        if "cli::LegacyOptionId::" in body:
+            legacy.add(flag)
+        if re.search(r"true\s*$", body):
+            v2.add(flag)
     return v2, legacy
 
 

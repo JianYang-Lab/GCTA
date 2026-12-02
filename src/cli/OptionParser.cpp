@@ -93,6 +93,7 @@ void validateValues(const OptionSpec &spec,
     case OptionValueKind::Flag:
     case OptionValueKind::String:
     case OptionValueKind::StringList:
+    case OptionValueKind::Opaque:
         break;
     }
 }
@@ -199,6 +200,10 @@ ParseResult parseCommandLine(const OptionRegistry &registry, int argc,
                 throw OptionError("option \"" + flag
                                   + "\" expects zero or at least two values, got 1");
             }
+            index++;
+            break;
+        case OptionArity::Any:
+            collectLookaheadValues(index, argc, argv, option.values);
             index++;
             break;
         }

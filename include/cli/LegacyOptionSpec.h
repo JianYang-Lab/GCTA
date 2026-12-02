@@ -450,7 +450,10 @@ struct LegacyBatOptions {
     bool mbatPrintAllP = false;
 };
 
+const std::vector<OptionSpec> &allOptionSpecs();
 const OptionRegistry &legacyOptionRegistry();
+std::vector<std::string> v2SupportedFlags();
+const OptionRegistry &v2OptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
 void applyLegacyDataOption(LegacyDataOptions &options,

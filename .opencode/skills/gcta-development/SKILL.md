@@ -41,7 +41,7 @@ The executable target is `gcta64`, built from `src/main.cpp` plus one static
 library per `.cpp` file auto-globbed recursively from `src/`. There is no
 separate legacy library any more: `src/cli/LegacyOptions.cpp` becomes the
 `legacyoptions` library, whose CMake link list names every driver it dispatches to.
-Legacy flags are declared in `src/cli/LegacyOptionSpec.cpp`.
+Legacy flags and the v2 supported-flag list are declared in `src/cli/LegacyOptionSpec.cpp`.
 
 ## Two-layer architecture (IMPORTANT)
 
@@ -56,17 +56,19 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
      `processMains[mains[0]]()` then dispatches. Only ONE main module per run.
    - v2 uses bitwise genotype processing (uint64_t blocks), `AsyncBuffer`
      for I/O, and the global `Logger` singleton (`LOGGER`).
-   - The `supported_flagsV2` list in `src/main.cpp` enumerates which flags
-     are handled by v2. Anything else falls through to the legacy CLI path.
+   - The v2 supported-flag list is generated from the declaration table in
+     `src/cli/LegacyOptionSpec.cpp`. Anything else falls through to the
+     legacy CLI path.
 
 2. **Legacy CLI analyses** — `src/cli/LegacyOptions.cpp` + workflow drivers in
    `src/analysis/`.
    - `option(argc, argv)` parses the command line through the authoritative
-     declaration table in `src/cli/LegacyOptionSpec.cpp`; the ledger audit
-     reads that table directly. `src/cli/LegacyOptions.cpp` handles the
-     `gcta` sentinel and invalid-option error, then validates conflicting
-     options, reads the genotype data into a `GenotypeData` object and
-     dispatches through small `runX` lambdas.
+     declaration table in `src/cli/LegacyOptionSpec.cpp`; the same table
+     supplies the v2 supported-flag list and the ledger audit reads it
+     directly. `src/cli/LegacyOptions.cpp` handles the `gcta` sentinel and
+     invalid-option error, then validates conflicting options, reads the
+     genotype data into a `GenotypeData` object and dispatches through small
+     `runX` lambdas.
    - Each terminal analysis is a driver class deriving from
      `data/GenotypeData` with an `Options` struct (parsed flag values) and
      `run()`; it takes over the genotype state with
@@ -125,7 +127,7 @@ To add a new v2 module or understand an existing one:
    - Add the class name to `module_names`.
    - Add `Foo::registerOption` to `registers`.
    - Add `Foo::processMain` to `processMains`.
-   - Add any new flags to `supported_flagsV2`.
+   - Mark any new flags as v2 in the declaration table.
 
 The `module_names` vector order matters — it defines registration order.
 Modules that produce shared data (Pheno, Marker, Geno, Covar) are registered
@@ -246,7 +248,7 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
 
 ### Adding a new CLI option to an existing v2 module
 
-1. Add the flag string to `supported_flagsV2` in `src/main.cpp`.
+1. Mark the flag as v2 in `src/cli/LegacyOptionSpec.cpp`.
 2. In the module's `registerOption`, check for the flag in `options_in` and
    store its value(s) in the module's static `options` map.
 3. Use the parsed value in `processMain` or the module's processing methods.
@@ -257,15 +259,16 @@ option dispatch. The ACAT implementation is in `src/analysis/acat.c` /
    pattern above.
 2. Add the module to `module_names`, `registers`, and `processMains` in
    `src/main.cpp`.
-3. Add any new flags to `supported_flagsV2`.
+3. Mark any new flags as v2 in the declaration table.
 4. The new `.cpp` will be auto-globbed into a library by CMake.
 
 ### Modifying legacy CLI functionality
 
-1. Flag declarations live in `src/cli/LegacyOptionSpec.cpp`; option
-   conflicts and dispatch live in `src/cli/LegacyOptions.cpp`; the analysis
-   itself lives in the matching `src/analysis/*Workflow.cpp` driver. Add new
-   flags to the declaration table and record them in `tests/cli_ledger.json`.
+1. Flag declarations, including v2 support, live in
+   `src/cli/LegacyOptionSpec.cpp`; option conflicts and dispatch live in
+   `src/cli/LegacyOptions.cpp`; the analysis itself lives in the matching
+   `src/analysis/*Workflow.cpp` driver. Add new flags to the declaration table
+   and record them in `tests/cli_ledger.json`.
 2. Shared readers, filters, recoding, GRM or summary-statistics operations
    belong in `GenotypeData` (`src/data/GenotypeData.cpp` and its siblings),
    not in a driver or in the CLI file.

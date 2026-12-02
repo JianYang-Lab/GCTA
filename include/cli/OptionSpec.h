@@ -18,7 +18,8 @@ enum class OptionValueKind {
     Real,
     StringList,
     IntegerList,
-    RealList
+    RealList,
+    Opaque
 };
 
 enum class OptionArity {
@@ -29,7 +30,8 @@ enum class OptionArity {
     OneOrMore,
     OneOrTwo,
     OptionalOne,
-    ZeroOrAtLeastTwo
+    ZeroOrAtLeastTwo,
+    Any
 };
 
 struct OptionSpec {
@@ -37,6 +39,7 @@ struct OptionSpec {
     OptionId id;
     OptionValueKind kind;
     OptionArity arity;
+    bool v2 = false;
 };
 
 class OptionRegistry {
