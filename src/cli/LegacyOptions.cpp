@@ -113,13 +113,32 @@ void option(int option_num, char* option_str[])
     vector<string> &multi_bfiles = data.multiBfiles;
 
     // GRM
-    bool ibc = false, ibc_all = false, grm_flag = false, grm_bin_flag = true, m_grm_flag = false, m_grm_bin_flag = true, make_grm_flag = false, make_grm_inbred_flag = false, dominance_flag = false, make_grm_xchar_flag = false, grm_out_bin_flag = true, make_grm_f3_flag = false;
-    bool align_grm_flag = false;
-    bool pca_flag = false, pcl_flag = false;
+    cli::LegacyGrmOptions grm;
+    bool &ibc = grm.ibc;
+    bool &ibc_all = grm.ibcAll;
+    bool &grm_flag = grm.grmFlag;
+    bool &grm_bin_flag = grm.grmBinFlag;
+    bool &m_grm_flag = grm.mGrmFlag;
+    bool &m_grm_bin_flag = grm.mGrmBinFlag;
+    bool &make_grm_flag = grm.makeGrmFlag;
+    bool &make_grm_inbred_flag = grm.makeGrmInbredFlag;
+    bool &dominance_flag = grm.dominanceFlag;
+    bool &make_grm_xchar_flag = grm.makeGrmXcharFlag;
+    bool &grm_out_bin_flag = grm.grmOutBinFlag;
+    bool &make_grm_f3_flag = grm.makeGrmF3Flag;
+    bool &align_grm_flag = grm.alignGrmFlag;
+    bool &pca_flag = grm.pcaFlag;
+    bool pcl_flag = false;
     bool project_flag = false;
-    double grm_adj_fac = -2.0, grm_cutoff = -2.0, rm_high_ld_cutoff = -1.0, bK_threshold = -10.0;
-    int dosage_compen = -2, out_pc_num = 20, make_grm_mtd = 0;
-    string grm_file = "", paa_file = "", pc_file = "";
+    double &grm_adj_fac = grm.grmAdjFac;
+    double &grm_cutoff = grm.grmCutoff;
+    double &rm_high_ld_cutoff = grm.rmHighLdCutoff;
+    double &bK_threshold = grm.bKThreshold;
+    int &dosage_compen = grm.dosageCompen;
+    int &out_pc_num = grm.outPcNum;
+    int &make_grm_mtd = grm.makeGrmMtd;
+    string &grm_file = grm.grmFile;
+    string paa_file = "", pc_file = "";
     //pca projection
     string project_file = "";
     int project_N = 0;
@@ -211,7 +230,11 @@ void option(int option_num, char* option_str[])
                 cli::UnknownOptionPolicy::Stop);
             for(const cli::ParsedOption &parsedOption : parsed.options) {
                 if(parsedOption.id
-                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Bfile)) {
+                   >= static_cast<cli::OptionId>(cli::LegacyOptionId::Mgrm)) {
+                    applyLegacyGrmOption(grm, general, parsedOption);
+                } else if(parsedOption.id
+                          >= static_cast<cli::OptionId>(
+                              cli::LegacyOptionId::Bfile)) {
                     applyLegacyDataOption(data, general, parsedOption);
                 } else {
                     applyLegacyGeneralOption(general, parsedOption);
@@ -232,117 +255,6 @@ void option(int option_num, char* option_str[])
         } else if (strcmp(argv[i], "--ibc-all") == 0) {
             ibc = ibc_all = true;
             LOGGER << "--ibc-all" << endl;
-        } else if (strcmp(argv[i], "--mgrm") == 0 || strcmp(argv[i], "--mgrm-bin") == 0) {
-            m_grm_flag = true;
-            grm_file = argv[++i];
-            LOGGER << argv[i - 1] << " " << grm_file << endl;
-        } else if (strcmp(argv[i], "--mgrm-gz") == 0) {
-            m_grm_flag = true;
-            m_grm_bin_flag = false;
-            grm_bin_flag = false;
-            grm_file = argv[++i];
-            LOGGER << "--mgrm-gz " << grm_file << endl;
-        } else if (strcmp(argv[i], "--grm") == 0 || strcmp(argv[i], "--grm-bin") == 0) {
-            grm_flag = true;
-            grm_file = argv[++i];
-            LOGGER << argv[i - 1] << " " << grm_file << endl;
-        } else if (strcmp(argv[i], "--grm-gz") == 0) {
-            grm_flag = true;
-            m_grm_bin_flag = false;
-            grm_bin_flag = false;
-            grm_file = argv[++i];
-            LOGGER << "--grm-gz " << grm_file << endl;
-        } else if (strcmp(argv[i], "--rm-high-ld") == 0) {
-            rm_high_ld_cutoff = atof(argv[++i]);
-            LOGGER << "--rm-high-ld " << rm_high_ld_cutoff << endl;
-            if (rm_high_ld_cutoff <= 0 || rm_high_ld_cutoff >= 1) LOGGER.e(0, "\n the value to be specified after --rm-high-ld should be within the range from 0 to 1.\n");
-        } else if (strcmp(argv[i], "--make-grm") == 0 || strcmp(argv[i], "--make-grm-v1") == 0 || strcmp(argv[i], "--make-grm-bin") == 0) {
-            make_grm_flag = true;
-            thread_flag = true;
-            LOGGER << argv[i] << endl;
-        } else if (strcmp(argv[i], "--make-grm-gz") == 0) {
-            make_grm_flag = true;
-            grm_out_bin_flag = false;
-            thread_flag = true;
-            LOGGER << "--make-grm-gz" << endl;
-        } else if (strcmp(argv[i], "--make-grm-alg") == 0) {
-            make_grm_flag = true;
-            make_grm_mtd = atoi(argv[++i]);
-            thread_flag = true;
-            LOGGER << "--make-grm-alg " << make_grm_mtd << endl;
-            if (make_grm_mtd < 0 || make_grm_mtd > 1) LOGGER.e(0, "\n --make-grm-alg should be 0 or 1.\n");
-        } else if (strcmp(argv[i], "--make-grm-f3") == 0) {
-            make_grm_flag = true;
-            make_grm_f3_flag = true;
-            grm_out_bin_flag = true;
-            thread_flag = true;
-            LOGGER << "--make-grm-f3" << endl;
-        } else if (strcmp(argv[i], "--make-grm-d-v1") == 0 || strcmp(argv[i], "--make-grm-d-bin") == 0) {
-            make_grm_flag = true;
-            dominance_flag = true;
-            thread_flag = true;
-            LOGGER << argv[i] << endl;
-        } else if (strcmp(argv[i], "--make-grm-d-gz") == 0) {
-            make_grm_flag = true;
-            dominance_flag = true;
-            grm_out_bin_flag = false;
-            thread_flag = true;
-            LOGGER << "--make-grm-d-gz" << endl;
-        } else if (strcmp(argv[i], "--dominance") == 0) {
-            dominance_flag = true;
-            thread_flag = true;
-            LOGGER <<"--dominance"<< endl;
-        } else if (strcmp(argv[i], "--make-grm-xchr") == 0 || strcmp(argv[i], "--make-grm-xchr-bin") == 0) {
-            make_grm_flag = true;
-            make_grm_xchar_flag = true;
-            thread_flag = true;
-            LOGGER << argv[i] << endl;
-        } else if (strcmp(argv[i], "--make-grm-xchr-gz") == 0) {
-            make_grm_flag = true;
-            make_grm_xchar_flag = true;
-            grm_out_bin_flag = false;
-            thread_flag = true;
-            LOGGER << "--make-grm-xchr-gz" << endl;
-        } else if (strcmp(argv[i], "--make-grm-inbred") == 0 || strcmp(argv[i], "--make-grm-inbred-bin") == 0) {
-            make_grm_flag = true;
-            make_grm_inbred_flag = true;
-            thread_flag = true;
-            LOGGER << argv[i] << endl;
-        } else if (strcmp(argv[i], "--make-grm-inbred-gz") == 0) {
-            make_grm_flag = true;
-            grm_out_bin_flag = false;
-            make_grm_inbred_flag = true;
-            thread_flag = true;
-            LOGGER << "--make-grm-inbred-gz" << endl;
-        } else if (strcmp(argv[i], "--grm-adj") == 0) {
-            grm_adj_fac = atof(argv[++i]);
-            LOGGER << "--grm-adj " << grm_adj_fac << endl;
-            if (grm_adj_fac < 0 || grm_adj_fac > 1) LOGGER.e(0, "\n the value to be specified after --grm-adj should be within the range from 0 to 1.\n");
-        } else if (strcmp(argv[i], "--dc") == 0) {
-            dosage_compen = atoi(argv[++i]);
-            LOGGER << "--dc " << dosage_compen << endl;
-            if (dosage_compen != 0 && dosage_compen != 1) LOGGER.e(0, "\n the value to be specified after --dc should be 0 or 1.\n");
-        } else if (strcmp(argv[i], "--grm-cutoff") == 0 || strcmp(argv[i], "--grm-cutoff-v1") == 0) {
-            grm_cutoff = atof(argv[++i]);
-            if (grm_cutoff >= -1 && grm_cutoff <= 2) LOGGER << "--grm-cutoff" << grm_cutoff << endl;
-            else grm_cutoff = -2;
-        } else if (strcmp(argv[i], "--grm-align") == 0) {
-            align_grm_flag = true;
-            thread_flag = true;
-        } else if (strcmp(argv[i], "--make-bK") == 0) {
-            bK_threshold = atof(argv[++i]);
-            if (bK_threshold < 0 || bK_threshold > 1) LOGGER.e(0, "\n --make-bK threshold should be range from 0 to 1.\n");
-            else LOGGER << "--make-bK " << bK_threshold << endl;
-        } else if (strcmp(argv[i], "--pca") == 0) {
-            pca_flag = true;
-            thread_flag = true;
-            i++;
-            if (strcmp(argv[i], "gcta") == 0 || strncmp(argv[i], "--", 2) == 0) {
-                out_pc_num = 20;
-                i--;
-            } else out_pc_num = atoi(argv[i]);
-            LOGGER << "--pca " << out_pc_num << endl;
-            if (out_pc_num < 1) LOGGER.e(0, "\n the value to be specified after --pca should be positive.\n");
         } else if (strcmp(argv[i], "--pc-loading") == 0) {
             pcl_flag = true;
             thread_flag = true;

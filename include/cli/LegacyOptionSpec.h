@@ -49,7 +49,37 @@ enum class LegacyOptionId {
     Recode,
     RecodeNomiss,
     RecodeStd,
-    SaveRam
+    SaveRam,
+    Mgrm,
+    MgrmBin,
+    MgrmGz,
+    Grm,
+    GrmBin,
+    GrmGz,
+    RmHighLd,
+    MakeGrm,
+    MakeGrmV1,
+    MakeGrmBin,
+    MakeGrmGz,
+    MakeGrmAlg,
+    MakeGrmF3,
+    MakeGrmDV1,
+    MakeGrmDBin,
+    MakeGrmDGz,
+    Dominance,
+    MakeGrmXchr,
+    MakeGrmXchrBin,
+    MakeGrmXchrGz,
+    MakeGrmInbred,
+    MakeGrmInbredBin,
+    MakeGrmInbredGz,
+    GrmAdj,
+    Dc,
+    GrmCutoff,
+    GrmCutoffV1,
+    MakeBK,
+    Pca,
+    GrmAlign
 };
 
 struct LegacyGeneralOptions {
@@ -114,12 +144,43 @@ struct LegacyDataOptions {
     std::vector<std::string> multiBfiles;
 };
 
+struct LegacyGrmOptions {
+    bool ibc = false;
+    bool ibcAll = false;
+    bool grmFlag = false;
+    bool grmBinFlag = true;
+    bool mGrmFlag = false;
+    bool mGrmBinFlag = true;
+    bool makeGrmFlag = false;
+    bool makeGrmInbredFlag = false;
+    bool dominanceFlag = false;
+    bool makeGrmXcharFlag = false;
+    bool grmOutBinFlag = true;
+    bool makeGrmF3Flag = false;
+    bool alignGrmFlag = false;
+    bool pcaFlag = false;
+
+    double grmAdjFac = -2.0;
+    double grmCutoff = -2.0;
+    double rmHighLdCutoff = -1.0;
+    double bKThreshold = -10.0;
+
+    int dosageCompen = -2;
+    int outPcNum = 20;
+    int makeGrmMtd = 0;
+
+    std::string grmFile;
+};
+
 const OptionRegistry &legacyOptionRegistry();
 void applyLegacyGeneralOption(LegacyGeneralOptions &options,
                               const ParsedOption &option);
 void applyLegacyDataOption(LegacyDataOptions &options,
                            LegacyGeneralOptions &general,
                            const ParsedOption &option);
+void applyLegacyGrmOption(LegacyGrmOptions &options,
+                          LegacyGeneralOptions &general,
+                          const ParsedOption &option);
 
 }
 
