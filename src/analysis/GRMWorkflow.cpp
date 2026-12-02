@@ -15,6 +15,7 @@
 #include <Eigen/Dense>
 
 #include <fstream>
+#include <ostream>
 #include <string>
 #include <utility>
 #include <vector>

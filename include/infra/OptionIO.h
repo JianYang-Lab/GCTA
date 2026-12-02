@@ -15,13 +15,15 @@
 */
 
 #pragma once
-#include <vector>
-
 #include "infra/Logger.h"
 
+#include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <map>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 void addOneFileOption(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options);
 void addMFileListsOption(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options);

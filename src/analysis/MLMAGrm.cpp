@@ -4,7 +4,10 @@
 
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
+
 #include <cmath>
+#include <ostream>
 #include <vector>
 
 void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vector<double>& sd,

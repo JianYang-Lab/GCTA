@@ -1,4 +1,5 @@
 #include "analysis/HEBivariate.h"
+#include "analysis/HERegression.h"
 
 #include <Eigen/Dense>
 
@@ -13,7 +14,10 @@
 #include <iterator>
 #include <limits>
 #include <sstream>
+#include <stdlib.h>
 #include <string>
+#include <sys/types.h>
+#include <system_error>
 #include <vector>
 
 #ifndef _WIN32

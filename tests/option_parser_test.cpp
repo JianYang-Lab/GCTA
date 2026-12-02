@@ -3,7 +3,9 @@
 #include "cli/OptionSpec.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <stdexcept>

@@ -4,6 +4,8 @@
 
 #include <bitset>
 #include <fstream>
+#include <ios>
+#include <ostream>
 #include <string>
 #include <vector>
 

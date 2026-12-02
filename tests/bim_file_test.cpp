@@ -1,5 +1,6 @@
 #include "data/io/BimFile.h"
 
+#include <cstddef>
 #include <iostream>
 #include <sstream>
 #include <string>

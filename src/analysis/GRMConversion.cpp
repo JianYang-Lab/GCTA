@@ -4,6 +4,8 @@
 
 #include "data/io/DenseGRM.h"
 
+#include <string>
+
 void GRMConversion::convert(const std::string& grmFile, bool inputBinary,
                             const std::string& outputPrefix, bool outputBinary) {
     GRMMerge::Samples samples;

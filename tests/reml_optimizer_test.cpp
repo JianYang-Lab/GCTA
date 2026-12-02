@@ -1,12 +1,13 @@
-#include "analysis/REMLOptimizer.h"
-
 #include "analysis/BivariateREML.h"
+#include "analysis/REMLInversion.h"
+#include "analysis/REMLOptimizer.h"
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
 #include <iostream>
 #include <limits>

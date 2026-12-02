@@ -1,8 +1,21 @@
 #include "data/summary/ReferenceData.h"
 
+#include "data/Geno.h"
+#include "data/Marker.h"
+#include "data/Pheno.h"
+
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 void ReferenceData::calcu_mu() {
     if (!loaded) load();

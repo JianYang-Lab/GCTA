@@ -1,7 +1,11 @@
 #include "data/SnpSet.h"
 
 #include <algorithm>
+#include <istream>
+#include <map>
 #include <set>
+#include <string>
+#include <vector>
 
 std::vector<std::string> SnpSet::readNameList(std::istream& input) {
     std::string str_buf;

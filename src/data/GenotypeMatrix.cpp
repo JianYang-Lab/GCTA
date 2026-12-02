@@ -1,6 +1,9 @@
 #include "data/GenotypeMatrix.h"
 
+#include <Eigen/Dense>
+
 #include <cmath>
+#include <vector>
 
 namespace GenotypeMatrix {
 bool make(const Input& input, Eigen::MatrixXf& X) {

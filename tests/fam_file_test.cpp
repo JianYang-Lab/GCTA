@@ -1,5 +1,6 @@
 #include "data/io/FamFile.h"
 
+#include <cstddef>
 #include <iostream>
 #include <sstream>
 #include <string>

@@ -6,6 +6,7 @@
 #include "infra/Logger.h"
 
 #include <algorithm>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>

@@ -4,6 +4,8 @@
 #include "analysis/MBAT.h"
 #include "analysis/SBAT.h"
 
+#include "data/GenotypeData.h"
+
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>

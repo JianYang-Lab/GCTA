@@ -1,6 +1,7 @@
 #include "infra/cpu.h"
 
 #include "analysis/BivariateREML.h"
+
 #include "analysis/REMLBending.h"
 
 #include "infra/Logger.h"
@@ -10,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>

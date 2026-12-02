@@ -1,6 +1,7 @@
 #include "analysis/REMLComponentNames.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <string>
 #include <vector>

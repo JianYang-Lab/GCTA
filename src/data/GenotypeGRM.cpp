@@ -1,13 +1,12 @@
-#include "data/GenotypeData.h"
-
-#include "analysis/GRMManipulation.h"
 #include "analysis/GRMMerge.h"
 
+#include "data/GenotypeData.h"
 #include "data/io/DenseGRM.h"
 
 #include "infra/Logger.h"
 
 #include <fstream>
+#include <ostream>
 #include <string>
 #include <vector>
 

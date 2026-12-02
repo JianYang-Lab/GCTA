@@ -1,11 +1,15 @@
-#include "infra/Logger.h"
 #include "infra/cpu.h"
 
 #include "analysis/LDPruning.h"
 
+#include "infra/Logger.h"
+
 #include <algorithm>
 #include <fstream>
+#include <functional>
 #include <map>
+#include <ostream>
+#include <string>
 #include <vector>
 
 std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* rsq, double cutoff) {

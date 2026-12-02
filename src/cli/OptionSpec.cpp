@@ -1,8 +1,11 @@
 #include "cli/OptionSpec.h"
 
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace cli {
 

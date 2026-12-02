@@ -1,6 +1,5 @@
+#include "analysis/MLMA.h"
 #include "analysis/MLMALOCO.h"
-
-#include <Eigen/Core>
 
 #include <algorithm>
 #include <cmath>

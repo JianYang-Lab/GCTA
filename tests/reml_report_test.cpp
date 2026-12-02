@@ -1,12 +1,11 @@
-#include "analysis/REMLReport.h"
-
 #include "analysis/BivariateREML.h"
+#include "analysis/REMLReport.h"
 #include "analysis/REMLSummary.h"
 
 #include <Eigen/Dense>
 
 #include <chrono>
-#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -14,8 +13,11 @@
 #include <iomanip>
 #include <iostream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <sys/types.h>
+#include <system_error>
 #include <vector>
 
 #ifndef _WIN32

@@ -5,10 +5,10 @@
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
-#include <Eigen/Sparse>
 
 #include <fstream>
 #include <iomanip>
+#include <ostream>
 #include <string>
 #include <vector>
 

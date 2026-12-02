@@ -1,7 +1,6 @@
 #include "analysis/COJO.h"
 
 #include <Eigen/Dense>
-#include <Eigen/SparseCore>
 
 #include <algorithm>
 #include <cmath>

@@ -3,7 +3,10 @@
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
+
 #include <algorithm>
+#include <ostream>
 #include <vector>
 
 template <typename Scalar>

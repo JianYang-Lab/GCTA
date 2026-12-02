@@ -3,6 +3,7 @@
 #include "analysis/HEBivariate.h"
 
 #include "analysis/Distributions.h"
+#include "analysis/HERegression.h"
 
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
@@ -14,6 +15,8 @@
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
+#include <ios>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>

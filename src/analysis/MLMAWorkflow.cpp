@@ -8,17 +8,22 @@
 #include "analysis/REMLDesign.h"
 #include "analysis/REMLEnvironment.h"
 #include "analysis/REMLInput.h"
+#include "analysis/REMLReport.h"
 #include "analysis/REMLSampleLayout.h"
 #include "analysis/WithinFamilyREML.h"
+
+#include "data/GenotypeData.h"
 
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
 #include <Eigen/Dense>
 
+#include <cstddef>
 #include <fstream>
 #include <map>
 #include <memory>
+#include <ostream>
 #include <string>
 #include <utility>
 #include <vector>

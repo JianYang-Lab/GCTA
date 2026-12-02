@@ -1,18 +1,30 @@
 #include "analysis/mr/MTCOJO.h"
 
 #include "analysis/Distributions.h"
+#include "analysis/mr/MRAnalysis.h"
+
+#include "data/summary/SummaryData.h"
 
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 #include "infra/io/zfstream.h"
 
+#include <Eigen/Dense>
+
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <map>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 const double eps = 1e-6;
 

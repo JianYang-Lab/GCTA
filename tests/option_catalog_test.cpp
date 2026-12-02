@@ -1,5 +1,6 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
+#include "cli/OptionSpec.h"
 
 #include <algorithm>
 #include <iostream>

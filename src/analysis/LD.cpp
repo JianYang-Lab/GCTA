@@ -1,19 +1,24 @@
 #include "analysis/LD.h"
 
-#include "analysis/StatLib.h"
+#include "data/Geno.h"
+#include "data/Marker.h"
+#include "data/Pheno.h"
 
-#include "infra/constants.hpp"
-#include "infra/cpu_f77blas.h"
 #include "infra/Logger.h"
+#include "infra/cpu_f77blas.h"
 #include "infra/utils.hpp"
 
 #include <omp.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <functional>
-#include <numeric>
+#include <map>
+#include <memory>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 std::map<std::string, std::string> LD::options;
 std::map<std::string, int> LD::options_i;

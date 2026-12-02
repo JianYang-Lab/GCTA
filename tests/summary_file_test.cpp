@@ -1,6 +1,10 @@
 #include "data/io/SummaryFile.h"
 
+#include <Eigen/Dense>
+
 #include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -9,7 +13,9 @@
 #include <limits>
 #include <map>
 #include <sstream>
+#include <stdlib.h>
 #include <string>
+#include <sys/types.h>
 #include <vector>
 
 #ifndef _WIN32

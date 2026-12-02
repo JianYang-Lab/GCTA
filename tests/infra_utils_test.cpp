@@ -3,6 +3,7 @@
 #include "infra/tables.h"
 #include "infra/utils.hpp"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>

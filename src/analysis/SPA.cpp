@@ -4,8 +4,12 @@
 
 #include "infra/Matrix.hpp"
 
+#include <Eigen/Dense>
+
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <vector>
 
 double SPA::K1adj(double t1, double q) {
     if (bFast) {

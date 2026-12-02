@@ -2,6 +2,9 @@
 
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
+
+#include <ostream>
 #include <vector>
 
 void GRMPruning::apply(Eigen::MatrixXd& matrix, Eigen::MatrixXf& counts,

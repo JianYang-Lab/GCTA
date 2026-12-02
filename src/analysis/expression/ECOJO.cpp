@@ -2,15 +2,23 @@
 
 #include "analysis/StatLib.h"
 
+#include "data/expression/ExpressionData.h"
+
 #include "infra/Logger.h"
 #include "infra/numeric/MatrixOperations.h"
+
+#include <Eigen/Dense>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <map>
+#include <ostream>
 #include <sstream>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 std::map<std::string, std::string> options;

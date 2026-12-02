@@ -1,10 +1,15 @@
 #include "analysis/GRMMerge.h"
 
+#include "data/io/DenseGRM.h"
+
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
+#include <Eigen/Dense>
+
 #include <fstream>
 #include <istream>
+#include <ostream>
 #include <string>
 #include <utility>
 #include <vector>

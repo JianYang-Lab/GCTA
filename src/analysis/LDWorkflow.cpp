@@ -8,6 +8,7 @@
 #include "analysis/LDScore.h"
 #include "analysis/LDSearch.h"
 
+#include "data/GenotypeData.h"
 #include "data/SnpSet.h"
 
 #include "infra/Logger.h"
@@ -16,6 +17,8 @@
 #include <Eigen/Dense>
 
 #include <fstream>
+#include <ostream>
+#include <string>
 #include <utility>
 #include <vector>
 

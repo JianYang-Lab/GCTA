@@ -20,10 +20,14 @@
 
 #include "analysis/GRM.h"
 
-#include "infra/AsyncBuffer.hpp"
+#include "data/Geno.h"
+#include "data/Marker.h"
+#include "data/Pheno.h"
+
 #include "infra/Logger.h"
 #include "infra/NumericBackend.h"
 #include "infra/OptionIO.h"
+#include "infra/mem.hpp"
 #include "infra/utils.hpp"
 
 #include <boost/algorithm/string.hpp>
@@ -31,12 +35,26 @@
 #include <omp.h>
 
 #include <algorithm>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <functional>
 #include <iomanip>
 #include <iterator>
+#include <limits>
+#include <map>
 #include <numeric>
+#include <ostream>
 #include <sstream>
+#include <stdexcept>
+#include <stdlib.h>
+#include <string>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
 std::map<std::string, std::string> GRM::options;
 std::map<std::string, double> GRM::options_d;

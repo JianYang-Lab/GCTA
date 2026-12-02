@@ -6,6 +6,7 @@
 #include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <ostream>
 #include <string>
 #include <vector>
 

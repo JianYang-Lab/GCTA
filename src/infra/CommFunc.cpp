@@ -12,6 +12,20 @@
 
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
+
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <cstddef>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <limits>
+#include <sstream>
+#include <string>
+#include <vector>
+
 double CommFunc::Abs(const double& x) {
     std::complex<double> cld(x);
     double ldAbs = std::abs(cld);

@@ -2,6 +2,9 @@
 #pragma once
 #include "data/Geno.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <string>

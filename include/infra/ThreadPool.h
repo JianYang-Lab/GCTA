@@ -18,12 +18,12 @@
 
 #pragma once
 
-#include <thread>
-
 #include <condition_variable>
 #include <functional>
 #include <mutex>
 #include <queue>
+#include <thread>
+#include <vector>
 
 #define THREADS (*ThreadPool::GetPool())
 #define THREADS_P ThreadPool::GetPool()

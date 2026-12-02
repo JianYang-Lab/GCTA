@@ -1,7 +1,18 @@
 #include "analysis/expression/ERM.h"
 
-#include "infra/io/RelationshipIO.h"
+#include "data/expression/ExpressionData.h"
+
 #include "infra/Logger.h"
+#include "infra/io/RelationshipIO.h"
+
+#include <Eigen/Dense>
+
+#include <cmath>
+#include <map>
+#include <ostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace {
 std::map<std::string, std::string> options;

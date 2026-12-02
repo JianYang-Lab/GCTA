@@ -3,6 +3,10 @@
 #include "infra/Logger.h"
 
 #include <cstdlib>
+#include <istream>
+#include <map>
+#include <string>
+#include <vector>
 
 namespace AnnotationFile {
 int readSexCodes(std::istream& input, const std::map<std::string, int>& idMap,

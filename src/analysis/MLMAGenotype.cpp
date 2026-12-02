@@ -3,6 +3,9 @@
 #include "infra/Logger.h"
 
 #include <cmath>
+#include <ostream>
+#include <string>
+#include <vector>
 
 void MLMAGenotype::recode(float* X, const std::vector<int>& keep, const std::vector<int>& include,
                           bool dosageFlag, std::vector<std::vector<float>>& genoDose,

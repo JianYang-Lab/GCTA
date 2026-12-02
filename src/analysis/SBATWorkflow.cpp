@@ -3,12 +3,15 @@
 #include "analysis/Distributions.h"
 #include "analysis/SBAT.h"
 
+#include "data/GenotypeData.h"
+
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
 
 #include <fstream>
 #include <map>
+#include <ostream>
 #include <string>
 #include <utility>
 #include <vector>

@@ -4,8 +4,13 @@
 #include "analysis/ProjectLoading.h"
 #include "analysis/REMLSampleLayout.h"
 
+#include "data/GenotypeData.h"
+
 #include "infra/Logger.h"
 
+#include <fstream>
+#include <ostream>
+#include <string>
 #include <utility>
 #include <vector>
 

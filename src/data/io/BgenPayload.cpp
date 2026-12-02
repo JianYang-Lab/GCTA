@@ -5,7 +5,9 @@
 #include <zlib.h>
 #include <zstd.h>
 
+#include <cstdint>
 #include <cstring>
+#include <string>
 
 BgenPayload::BgenPayload(int compression, const uint8_t* length_prefixed_data, const std::string& context) {
     uint32_t len_comp;

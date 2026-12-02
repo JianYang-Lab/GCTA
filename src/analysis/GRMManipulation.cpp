@@ -1,5 +1,7 @@
 #include "analysis/GRMManipulation.h"
 
+#include <Eigen/Dense>
+
 #include <algorithm>
 #include <cmath>
 #include <map>

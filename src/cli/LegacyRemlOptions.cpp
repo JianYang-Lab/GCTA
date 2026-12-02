@@ -1,9 +1,12 @@
 #include "cli/LegacyOptionSpec.h"
+#include "cli/OptionParser.h"
+#include "cli/OptionSpec.h"
 
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
 #include <cstddef>
+#include <ostream>
 #include <stdexcept>
 #include <string>
 

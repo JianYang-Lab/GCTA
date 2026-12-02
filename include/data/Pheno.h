@@ -15,11 +15,11 @@
 */
 
 #pragma once
-#include <vector>
-
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 class Pheno {
   public:

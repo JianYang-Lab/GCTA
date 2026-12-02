@@ -1,6 +1,8 @@
 #include "analysis/GWASSimulation.h"
 
 #include <chrono>
+#include <cstddef>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -8,7 +10,10 @@
 #include <iterator>
 #include <map>
 #include <sstream>
+#include <stdlib.h>
 #include <string>
+#include <sys/types.h>
+#include <system_error>
 #include <vector>
 
 #ifndef _WIN32

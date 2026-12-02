@@ -9,11 +9,13 @@
 
 #pragma once
 
-#include <istream> // not iostream, since we don't need cin/cout
-
 #include "zlib.h"
 
+#include <cstddef>
+#include <ios>
+#include <istream> // not iostream, since we don't need cin/cout
 #include <ostream>
+#include <streambuf>
 
 /*****************************************************************************/
 

@@ -1,9 +1,11 @@
 #include "infra/NumericBackend.h"
 
-#include "infra/cpu_f77blas.h"
 #include "infra/Logger.h"
+#include "infra/cpu_f77blas.h"
 
+#include <cstdlib>
 #include <cstring>
+#include <string>
 
 #if defined(__linux__) && GCTA_CPU_x86
 #include <cpuid.h>

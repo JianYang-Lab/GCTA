@@ -17,12 +17,13 @@
 
 #include "infra/cpu.h"
 
+#include <Eigen/Dense>
 #include <boost/math/distributions/beta.hpp>
 #include <boost/math/distributions/chi_squared.hpp>
+#include <boost/math/distributions/complement.hpp>
 #include <boost/math/distributions/normal.hpp>
 
 #include <cmath>
-#include <cstdio>
 #include <limits>
 
 namespace StatLib {

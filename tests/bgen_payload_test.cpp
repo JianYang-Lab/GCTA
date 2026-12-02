@@ -5,13 +5,17 @@
 #include <zstd.h>
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <iterator>
+#include <stdlib.h>
 #include <string>
+#include <sys/types.h>
 #include <utility>
 #include <vector>
 

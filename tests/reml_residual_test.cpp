@@ -3,7 +3,6 @@
 #include <Eigen/Dense>
 
 #include <algorithm>
-#include <cstddef>
 #include <iostream>
 #include <map>
 #include <string>

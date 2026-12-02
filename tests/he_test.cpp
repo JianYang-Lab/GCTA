@@ -1,11 +1,17 @@
 #include "analysis/HE.h"
 
+#include "data/io/SparseGRM.h"
+
+#include <Eigen/Dense>
 #include <boost/math/distributions/chi_squared.hpp>
+#include <boost/math/distributions/complement.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <iostream>
 #include <map>
 #include <numeric>
+#include <utility>
 #include <vector>
 
 namespace {

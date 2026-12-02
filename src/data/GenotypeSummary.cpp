@@ -1,15 +1,18 @@
-#include "data/GenotypeData.h"
-
 #include "analysis/COJO.h"
 #include "analysis/Distributions.h"
 
+#include "data/GenotypeData.h"
 #include "data/summary/AssociationSummary.h"
 
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
+#include <fstream>
+#include <ostream>
+#include <string>
 #include <utility>
+#include <vector>
 
 void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double GC_val, double frequency_threshold, SummaryStatistics& statistics) {
     double freq_diff_thresh = frequency_threshold;

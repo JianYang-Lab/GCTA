@@ -1,10 +1,10 @@
 #include "analysis/REMLInformation.h"
 
 #include <Eigen/Dense>
-#include <Eigen/SparseCore>
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
 #include <iostream>
 #include <vector>

@@ -16,9 +16,9 @@
 
 #include "data/Pheno.h"
 
-#include "infra/constants.hpp"
 #include "infra/Logger.h"
 #include "infra/OptionIO.h"
+#include "infra/constants.hpp"
 #include "infra/utils.hpp"
 
 #include <boost/algorithm/string.hpp>
@@ -26,13 +26,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
+#include <map>
 #include <numeric>
-#include <set>
-#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 std::map<std::string, std::string> Pheno::options;
 

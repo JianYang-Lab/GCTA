@@ -9,8 +9,14 @@
 
 #include "infra/io/zfstream.h"
 
+#include <zlib.h>
+
 #include <cstdio>  // for BUFSIZ
 #include <cstring> // for strcpy, strcat, strlen (mode strings)
+#include <ios>
+#include <istream>
+#include <ostream>
+#include <streambuf>
 
 // Internal buffer sizes (default and "unbuffered" versions)
 #define BIGBUFSIZE BUFSIZ

@@ -2,12 +2,16 @@
 
 #include "analysis/GWASSimulation.h"
 
+#include "data/GenotypeData.h"
+
 #include "infra/Logger.h"
 #include "infra/RandomNormal.h"
 #include "infra/utils.hpp"
 
 #include <Eigen/Dense>
 
+#include <ostream>
+#include <string>
 #include <utility>
 #include <vector>
 

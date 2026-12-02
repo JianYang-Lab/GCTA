@@ -17,16 +17,18 @@
 */
 
 #pragma once
-#include <string>
-
 #include "data/Marker.h"
 #include "data/Pheno.h"
 
 #include "infra/AsyncBuffer.hpp"
-#include "infra/Logger.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
 #include <functional>
 #include <map>
+#include <string>
 #include <unordered_map>
 #include <vector>
 

@@ -1,12 +1,12 @@
-#include "analysis/REMLReducedModel.h"
-
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLOptimizer.h"
+#include "analysis/REMLReducedModel.h"
 
 #include <Eigen/Dense>
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
 #include <iostream>
 #include <sstream>

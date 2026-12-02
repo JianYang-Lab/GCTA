@@ -2,6 +2,11 @@
 
 #include "analysis/mr/MRAnalysis.h"
 
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
 class MTCOJO : public MRAnalysis {
   public:
     explicit MTCOJO(std::string out) : MRAnalysis(std::move(out)) {

@@ -7,6 +7,7 @@
 #include <Eigen/Eigenvalues>
 
 #include <fstream>
+#include <ostream>
 #include <string>
 #include <vector>
 

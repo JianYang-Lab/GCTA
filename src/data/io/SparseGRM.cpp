@@ -6,9 +6,14 @@
 #include "infra/utils.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <sstream>
+#include <string>
+#include <vector>
 
 void readSparseGRM(const std::string& filename, SpMat& fam, const std::vector<std::string>& ids, std::vector<uint32_t>& remain_index) {
     LOGGER.i(0, "Reading the sparse GRM file from [" + filename + "]...");

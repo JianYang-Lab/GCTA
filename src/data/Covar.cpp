@@ -24,10 +24,19 @@
 
 #include <boost/algorithm/string.hpp>
 #include <boost/lexical_cast.hpp>
+#include <boost/lexical_cast/bad_lexical_cast.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <fstream>
+#include <iterator>
+#include <map>
 #include <numeric>
+#include <ostream>
+#include <string>
+#include <vector>
 
 std::map<std::string, std::string> Covar::options;
 

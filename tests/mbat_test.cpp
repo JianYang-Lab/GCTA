@@ -1,4 +1,5 @@
 #include "analysis/MBAT.h"
+#include "analysis/SBAT.h"
 
 #include <Eigen/Dense>
 

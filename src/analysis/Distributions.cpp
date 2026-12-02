@@ -5,6 +5,7 @@
 #include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
 #include <dcdflib.h>
 
 #include <algorithm>

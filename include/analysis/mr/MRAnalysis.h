@@ -1,12 +1,15 @@
 #pragma once
 
 #include "data/summary/ReferenceData.h"
-
 #include "data/summary/SummaryData.h"
 
 #include <Eigen/Dense>
 
+#include <map>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 using eigenMatrix = Eigen::MatrixXd;
 using eigenVector = Eigen::VectorXd;

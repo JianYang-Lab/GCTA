@@ -3,7 +3,6 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionSpec.h"
 
-#include <cstddef>
 #include <string>
 #include <vector>
 

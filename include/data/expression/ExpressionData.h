@@ -2,6 +2,7 @@
 
 #include <Eigen/Dense>
 
+#include <cstddef>
 #include <string>
 #include <vector>
 

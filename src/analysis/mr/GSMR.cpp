@@ -1,11 +1,25 @@
 #include "analysis/mr/GSMR.h"
 
+#include "analysis/mr/MRAnalysis.h"
+
+#include "data/summary/SummaryData.h"
+
 #include "infra/Logger.h"
 #include "infra/io/zfstream.h"
 
+#include <Eigen/Dense>
+
+#include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <iomanip>
+#include <ios>
+#include <map>
+#include <ostream>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 void update_id_map_kp_by_map(std::map<std::string, int>& id_list_map, std::map<std::string, int>& id_map, std::vector<int>& keep) {
     int i = 0;

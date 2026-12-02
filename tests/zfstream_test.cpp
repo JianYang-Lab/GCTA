@@ -1,6 +1,9 @@
 #include "infra/io/zfstream.h"
 
+#include <zlib.h>
+
 #include <array>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iostream>

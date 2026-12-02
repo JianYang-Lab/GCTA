@@ -15,6 +15,10 @@
 */
 #include "infra/tables.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 GBitCountTable::GBitCountTable() {
     count_geno_init(geno_count8, 256);
     count_geno(geno_count_table, GENO_TABLE_COUNT, geno_count8);

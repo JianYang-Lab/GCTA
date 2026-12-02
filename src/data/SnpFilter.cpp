@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <map>
+#include <string>
+#include <vector>
 
 namespace SnpFilter {
 Result filterMafMin(const std::map<std::string, int>& snpNameMap,

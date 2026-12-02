@@ -2,11 +2,17 @@
 
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
 #include <zlib.h>
 
+#include <cstddef>
 #include <fstream>
 #include <iomanip>
+#include <ios>
+#include <ostream>
 #include <sstream>
+#include <string>
+#include <vector>
 
 namespace RelationshipIO {
 

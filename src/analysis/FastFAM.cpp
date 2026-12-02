@@ -18,6 +18,7 @@
 #include "infra/cpu.h"
 
 #include "analysis/FastFAM.h"
+
 #include "analysis/HE.h"
 #include "analysis/SPA.h"
 #include "analysis/StatLib.h"
@@ -26,34 +27,46 @@
 #include "data/Geno.h"
 #include "data/Marker.h"
 #include "data/Pheno.h"
+#include "data/io/SparseGRM.h"
 
 #include "infra/Logger.h"
 #include "infra/Matrix.hpp"
 #include "infra/OptionIO.h"
 #include "infra/utils.hpp"
 
-#include <boost/algorithm/string.hpp>
-#include <boost/algorithm/string/join.hpp>
-#include <boost/random.hpp>
-#include <boost/random/normal_distribution.hpp>
 #include <Eigen/Core>
 #include <Eigen/IterativeLinearSolvers>
 #include <Eigen/Sparse>
 #include <Eigen/SparseCholesky>
 #include <Eigen/SparseCore>
+#include <boost/algorithm/string.hpp>
+#include <boost/algorithm/string/join.hpp>
+#include <boost/random.hpp>
+#include <boost/random/normal_distribution.hpp>
 #include <omp.h>
 
 #include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <functional>
 #include <iomanip>
-#include <iterator>
+#include <ios>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <numeric>
+#include <ostream>
 #include <random>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 struct InvItem {
     int32_t row;

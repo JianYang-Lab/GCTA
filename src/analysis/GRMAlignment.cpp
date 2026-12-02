@@ -7,6 +7,9 @@
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
+#include <Eigen/Dense>
+
+#include <ostream>
 #include <string>
 #include <utility>
 #include <vector>

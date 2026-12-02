@@ -3,6 +3,7 @@
 #include "infra/utils.hpp"
 
 #include <istream>
+#include <string>
 
 namespace BimFile {
 Records readTokenBim(std::istream& input) {

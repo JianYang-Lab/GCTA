@@ -1,6 +1,5 @@
-#include "analysis/REMLFixedCorrelation.h"
-
 #include "analysis/BivariateREML.h"
+#include "analysis/REMLFixedCorrelation.h"
 #include "analysis/REMLInversion.h"
 #include "analysis/REMLOptimizer.h"
 
@@ -9,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <iostream>
 #include <sstream>
 #include <string>

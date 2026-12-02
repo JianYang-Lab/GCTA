@@ -4,13 +4,20 @@
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
+#include <Eigen/Dense>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <istream>
 #include <iterator>
+#include <map>
+#include <ostream>
 #include <sstream>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 

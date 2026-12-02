@@ -7,7 +7,6 @@
 #include "analysis/REMLInformation.h"
 
 #include <Eigen/Dense>
-#include <Eigen/SparseCore>
 
 #include <vector>
 

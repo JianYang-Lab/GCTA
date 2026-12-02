@@ -13,8 +13,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <map>
 #include <ostream>
+#include <string>
 #include <vector>
 
 void COJO::partitionGiven(const std::vector<std::string>& requestedSnps,

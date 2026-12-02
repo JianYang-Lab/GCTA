@@ -6,8 +6,10 @@
 
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
+
 #include <cmath>
-#include <string>
+#include <ostream>
 #include <vector>
 
 namespace {

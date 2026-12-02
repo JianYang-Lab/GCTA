@@ -1,10 +1,10 @@
 #include "analysis/REMLPrediction.h"
 
 #include <Eigen/Dense>
-#include <Eigen/Sparse>
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
 #include <iostream>
 #include <vector>

@@ -2,11 +2,15 @@
 
 #include "infra/Logger.h"
 
+#include <Eigen/Dense>
+
 #include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <map>
+#include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 Population::MuResult Population::calculateMu(const MuInput& input) {

@@ -36,11 +36,18 @@
 #include "infra/io/zfstream.h"
 #include "infra/utils.hpp"
 
+#include <Eigen/Dense>
+
 #include <algorithm>
-#include <iterator>
-#include <set>
+#include <cstddef>
+#include <fstream>
+#include <ios>
+#include <map>
+#include <ostream>
 #include <sstream>
+#include <string>
 #include <utility>
+#include <vector>
 
 GenotypeData::GenotypeData(int autosomeNum, double rmLdCutoff, std::string outputPrefix) {
     _autosome_num = autosomeNum;

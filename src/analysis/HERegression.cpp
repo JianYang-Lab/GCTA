@@ -9,8 +9,12 @@
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <cstddef>
 #include <fstream>
+#include <functional>
 #include <iomanip>
+#include <ios>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>

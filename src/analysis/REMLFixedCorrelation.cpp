@@ -1,11 +1,12 @@
 #include "analysis/REMLFixedCorrelation.h"
 
+#include "analysis/BivariateREML.h"
 #include "analysis/REMLOptimizer.h"
 
 #include "infra/Logger.h"
 
 #include <cmath>
-#include <string>
+#include <ostream>
 #include <vector>
 
 template <typename Scalar>

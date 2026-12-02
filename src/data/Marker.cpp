@@ -14,25 +14,33 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <sstream>
-
 #include "data/Marker.h"
 
-#include "infra/constants.hpp"
 #include "infra/Logger.h"
 #include "infra/OptionIO.h"
+#include "infra/constants.hpp"
 #include "infra/utils.hpp"
 
+#include <boost/algorithm/string.hpp>
 #include <sqlite3.h>
 
-#include <boost/algorithm/string.hpp>
-#include <boost/algorithm/string/join.hpp>
-
 #include <algorithm>
+#include <cctype>
+#include <cerrno>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <numeric>
+#include <ostream>
+#include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 std::map<std::string, std::string> Marker::options;
 std::map<std::string, int> Marker::options_i;

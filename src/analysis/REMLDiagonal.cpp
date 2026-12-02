@@ -4,6 +4,8 @@
 
 #include <Eigen/Dense>
 
+#include <ostream>
+
 template <typename Scalar>
 void REMLDiagonal::normalizeToUnitDiagonal(REMLDiagonal::Matrix<Scalar>& matrix) {
     const double diag_mean = matrix.diagonal().mean();

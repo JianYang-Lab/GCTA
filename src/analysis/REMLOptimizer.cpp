@@ -16,6 +16,8 @@
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <ios>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>

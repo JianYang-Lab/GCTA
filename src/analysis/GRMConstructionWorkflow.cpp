@@ -2,6 +2,9 @@
 
 #include "analysis/GRMBuilder.h"
 
+#include "data/GenotypeData.h"
+
+#include <string>
 #include <utility>
 
 GRMConstructionWorkflow::GRMConstructionWorkflow(GenotypeData&& data, Options options)

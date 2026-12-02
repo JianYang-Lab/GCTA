@@ -4,8 +4,14 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <functional>
+#include <istream>
+#include <map>
+#include <ostream>
 #include <sstream>
+#include <string>
 #include <utility>
+#include <vector>
 
 AssociationSummary::ParseResult AssociationSummary::parse(
     std::istream& input, const std::map<std::string, int>& genotypeNameMap, bool GC) {

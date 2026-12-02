@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <fstream>
 #include <optional>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>

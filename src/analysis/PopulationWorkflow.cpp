@@ -3,6 +3,9 @@
 #include "analysis/Population.h"
 #include "analysis/REMLDesign.h"
 
+#include "data/GenotypeData.h"
+
+#include <string>
 #include <utility>
 #include <vector>
 

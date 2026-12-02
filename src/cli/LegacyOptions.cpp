@@ -13,9 +13,6 @@
 
 #include "cli/LegacyOptions.h"
 
-#include "cli/LegacyOptionSpec.h"
-#include "cli/OptionParser.h"
-
 #include "analysis/BivariateREMLWorkflow.h"
 #include "analysis/COJOWorkflow.h"
 #include "analysis/GRMAlignment.h"
@@ -38,15 +35,23 @@
 #include "analysis/SNPBLUPWorkflow.h"
 #include "analysis/UnivariateREMLWorkflow.h"
 
+#include "cli/LegacyOptionSpec.h"
+#include "cli/OptionParser.h"
+#include "cli/OptionSpec.h"
+
 #include "data/GenotypeData.h"
+#include "data/io/DenseGRM.h"
 #include "data/io/RawIllumina.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
-#include <cstdio>
+#include <cstring>
+#include <ostream>
+#include <sstream>
 #include <stdlib.h>
+#include <string>
 #include <utility>
+#include <vector>
 
 void option(int option_num, char* option_str[]) {
     int i = 0, j = 0;

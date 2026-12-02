@@ -3,11 +3,15 @@
 #include "analysis/MBAT.h"
 
 #include "analysis/Distributions.h"
+#include "analysis/SBAT.h"
 
 #include <Eigen/Eigenvalues>
 
 #include <cmath>
+#include <functional>
 #include <iostream>
+#include <string>
+#include <vector>
 
 #if defined _WIN32 || defined _WIN64
 #include <corecrt_math_defines.h>

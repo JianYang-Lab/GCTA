@@ -4,6 +4,7 @@
 
 #include <Eigen/Dense>
 
+#include <cstddef>
 #include <map>
 #include <string>
 #include <vector>

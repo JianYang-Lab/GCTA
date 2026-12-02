@@ -16,14 +16,12 @@
  * A copy of the GNU General Public License is attached along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
 */
-#include <iostream>
-
-#include "analysis/acat.hpp" //add by fanghl 20210303
-#include "analysis/expression/ECOJO.h"
-#include "analysis/expression/ERM.h"
 #include "analysis/FastFAM.h"
 #include "analysis/GRM.h"
 #include "analysis/LD.h"
+#include "analysis/acat.hpp" //add by fanghl 20210303
+#include "analysis/expression/ECOJO.h"
+#include "analysis/expression/ERM.h"
 #include "analysis/mr/GSMR.h"
 #include "analysis/mr/MTCOJO.h"
 
@@ -37,19 +35,22 @@
 #include "data/Marker.h"
 #include "data/Pheno.h"
 
-#include "infra/config.h"
 #include "infra/Logger.h"
-#include "infra/mem.hpp"
 #include "infra/NumericBackend.h"
+#include "infra/config.h"
+#include "infra/mem.hpp"
 #include "infra/utils.hpp"
 
 #include <omp.h>
 
 #include <algorithm>
-#include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <iostream>
 #include <map>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 

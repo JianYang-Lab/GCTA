@@ -2,9 +2,15 @@
 
 #include "infra/Logger.h"
 
+#include <cstddef>
+#include <cstdlib>
 #include <fstream>
 #include <map>
+#include <ostream>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 ExpressionData::ExpressionData(const std::string& filename) {
     std::ifstream input(filename);

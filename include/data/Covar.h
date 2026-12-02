@@ -15,12 +15,11 @@
 */
 
 #pragma once
-#include <vector>
-
-#include "data/Pheno.h"
-
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 class Covar {
   public:

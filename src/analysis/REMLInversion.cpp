@@ -8,6 +8,7 @@
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <ostream>
 #include <type_traits>
 #include <vector>
 

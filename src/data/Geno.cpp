@@ -19,33 +19,46 @@
 #define NOMINMAX
 #include "data/Geno.h"
 
+#include "data/Marker.h"
+#include "data/Pheno.h"
 #include "data/io/BgenVariant.h"
 
+#include "infra/AsyncBuffer.hpp"
+#include "infra/Logger.h"
+#include "infra/OptionIO.h"
 #include "infra/constants.hpp"
 #include "infra/cpu.h"
-#include "infra/OptionIO.h"
-#include "infra/ThreadPool.h"
 #include "infra/utils.hpp"
 
-#include <stdio.h>
-#include <stdlib.h>
-
+#include <boost/algorithm/string.hpp>
 #include "omp.h"
+#include <pgenlib_ffi_support.h>
 #include "third_party/Pgenlib/PgenReader.h"
 #include "zlib.h"
-#include <boost/algorithm/string.hpp>
 
 #include <algorithm>
-#include <chrono>
+#include <cerrno>
+#include <climits>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <ctime>
+#include <fstream>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <iterator>
+#include <limits>
+#include <map>
 #include <numeric>
 #include <sstream>
+#include <stdexcept>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string>
 #include <thread>
+#include <tuple>
+#include <vector>
 
 #ifdef _WIN64
   #include <intrin.h>

@@ -4,6 +4,8 @@
 #include "infra/io/zfstream.h"
 
 #include <fstream>
+#include <ios>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>

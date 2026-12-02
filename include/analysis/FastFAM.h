@@ -18,8 +18,6 @@
 
 #pragma once
 
-#include "analysis/SPA.h"
-
 #include "data/io/SparseGRM.h"
 
 #include "infra/cpu.h"

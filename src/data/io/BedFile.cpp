@@ -1,6 +1,9 @@
 #include "data/io/BedFile.h"
 
 #include <bitset>
+#include <istream>
+#include <utility>
+#include <vector>
 
 namespace BedFile {
 bool readSnpMajor(std::istream& input, int snpCount, int individualCount,

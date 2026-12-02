@@ -16,6 +16,12 @@
 
 #include "infra/ThreadPool.h"
 
+#include <cstddef>
+#include <functional>
+#include <mutex>
+#include <thread>
+#include <vector>
+
 ThreadPool* ThreadPool::m_pThis = NULL;
 
 ThreadPool* ThreadPool::GetPool(int threadCount) {

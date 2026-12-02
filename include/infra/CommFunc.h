@@ -10,16 +10,10 @@
 
 #pragma once
 
-#include <cstdio>
-
 #include <Eigen/StdVector>
 
-#include <algorithm>
-#include <complex>
-#include <cstdlib>
-#include <ctime>
-#include <fstream>
 #include <limits>
+#include <string>
 #include <vector>
 
 namespace CommFunc {

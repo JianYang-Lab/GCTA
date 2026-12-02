@@ -1,6 +1,8 @@
 #pragma once
 
 #include "data/Geno.h"
+#include "data/Marker.h"
+#include "data/Pheno.h"
 
 #include <Eigen/Dense>
 

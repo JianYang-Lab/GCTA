@@ -1,4 +1,5 @@
 #include "analysis/LDMax.h"
+#include "analysis/LDScore.h"
 
 #include <Eigen/Dense>
 

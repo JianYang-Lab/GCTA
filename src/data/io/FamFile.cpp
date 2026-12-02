@@ -1,6 +1,8 @@
 #include "data/io/FamFile.h"
 
 #include <cstdlib>
+#include <istream>
+#include <string>
 
 namespace FamFile {
 Records readTokenFam(std::istream& input) {

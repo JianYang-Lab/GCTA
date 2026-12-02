@@ -2,6 +2,8 @@
 
 #include "analysis/SNPBLUP.h"
 
+#include "data/GenotypeData.h"
+
 #include <utility>
 
 SNPBLUPWorkflow::SNPBLUPWorkflow(GenotypeData&& data, Options options)

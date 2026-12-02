@@ -2,6 +2,8 @@
 
 #include "analysis/StatLib.h"
 
+#include "data/io/SparseGRM.h"
+
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
@@ -11,6 +13,7 @@
 #include <limits>
 #include <ostream>
 #include <string>
+#include <vector>
 
 double HE::regress(std::vector<double>& Zij, std::vector<double>& Aij, bool& isSig) {
     double p_val;

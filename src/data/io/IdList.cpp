@@ -1,5 +1,9 @@
 #include "data/io/IdList.h"
 
+#include <istream>
+#include <string>
+#include <vector>
+
 namespace IdList {
 std::vector<std::string> readIndividualList(std::istream& input) {
     std::vector<std::string> ids;

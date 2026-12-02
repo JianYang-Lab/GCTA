@@ -6,6 +6,10 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <ios>
+#include <optional>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>

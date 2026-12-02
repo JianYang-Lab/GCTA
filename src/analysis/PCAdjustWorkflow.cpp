@@ -2,6 +2,7 @@
 
 #include "analysis/PCAdjust.h"
 
+#include "data/GenotypeData.h"
 #include "data/io/SummaryFile.h"
 #include "data/summary/SummaryData.h"
 

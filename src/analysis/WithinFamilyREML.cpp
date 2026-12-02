@@ -9,6 +9,7 @@
 #include <Eigen/SparseCore>
 
 #include <cmath>
+#include <ostream>
 #include <vector>
 
 template <typename Scalar>

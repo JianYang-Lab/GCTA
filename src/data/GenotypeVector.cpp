@@ -1,5 +1,7 @@
 #include "data/GenotypeVector.h"
 
+#include <Eigen/Dense>
+
 namespace GenotypeVector {
 void make(const Input& input, int includeIndex, bool resize, bool minus2p,
           Eigen::VectorXd& x) {

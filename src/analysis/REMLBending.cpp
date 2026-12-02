@@ -5,6 +5,7 @@
 #include <Eigen/Dense>
 
 #include <cstddef>
+#include <ostream>
 #include <vector>
 
 template <typename Scalar>

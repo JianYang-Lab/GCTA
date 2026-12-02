@@ -8,7 +8,13 @@
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <istream>
+#include <map>
+#include <ostream>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 

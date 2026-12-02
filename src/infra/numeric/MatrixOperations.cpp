@@ -1,8 +1,11 @@
 #include "infra/numeric/MatrixOperations.h"
 
-#include "infra/cpu_f77blas.h"
 #include "infra/Logger.h"
+#include "infra/cpu_f77blas.h"
 
+#include <Eigen/Dense>
+
+#include <cmath>
 #include <vector>
 
 namespace MatrixOperations {

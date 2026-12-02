@@ -8,8 +8,11 @@
 #include "infra/Logger.h"
 
 #include <cmath>
+#include <cstddef>
 #include <fstream>
 #include <iomanip>
+#include <ios>
+#include <ostream>
 #include <string>
 #include <vector>
 

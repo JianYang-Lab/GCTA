@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -12,7 +14,10 @@
 #include <iterator>
 #include <limits>
 #include <sstream>
+#include <stdlib.h>
 #include <string>
+#include <sys/types.h>
+#include <system_error>
 #include <vector>
 
 #ifndef _WIN32

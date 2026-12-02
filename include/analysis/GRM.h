@@ -18,11 +18,17 @@
 
 #pragma once
 #include "data/Geno.h"
+#include "data/Marker.h"
+#include "data/Pheno.h"
 
 #include "infra/constants.hpp"
 #include "infra/mem.hpp"
 
-#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>

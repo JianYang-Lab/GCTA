@@ -2,7 +2,9 @@
 
 #include "infra/Logger.h"
 
+#include <cstdint>
 #include <cstring>
+#include <string>
 
 namespace {
 
