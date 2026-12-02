@@ -11,7 +11,7 @@
 
 class ECOJO {
   public:
-    explicit ECOJO(std::string output);
+    explicit ECOJO(std::string initial_output);
 
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();

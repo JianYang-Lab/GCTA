@@ -3,6 +3,7 @@ set(GCTA_TEST_REGRESSION "${CMAKE_CURRENT_SOURCE_DIR}/regression")
 set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Reference gcta64 for differential tests")
 if(LINUX)
     add_library(gcta_test_random_device SHARED random_device_determinism.cpp)
+    gcta_enable_project_warnings(gcta_test_random_device)
 endif()
 
 add_test(
@@ -78,6 +79,7 @@ endfunction()
 function(gcta_add_unit_test test_name target)
     cmake_parse_arguments(PARSE_ARGV 2 arg "MATH" "" "LIBRARIES;ARGS;ENVIRONMENT")
     add_executable(${target} ${target}.cpp)
+    gcta_enable_project_warnings(${target})
     target_include_directories(${target} PRIVATE "${CMAKE_SOURCE_DIR}/include")
     if(arg_LIBRARIES)
         target_link_libraries(${target} ${arg_LIBRARIES})
@@ -665,6 +667,7 @@ gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES logger Eigen3::E
 gcta_add_unit_test(infra.logger logger_test LIBRARIES logger)
 
 add_executable(zfstream_test zfstream_test.cpp)
+gcta_enable_project_warnings(zfstream_test)
 target_include_directories(zfstream_test PRIVATE
 
     "${CMAKE_SOURCE_DIR}" ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})

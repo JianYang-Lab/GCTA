@@ -131,9 +131,9 @@ SPA::RootSearchResult SPA::getRootK1(double init, double observedStatistic, doub
     }
 }
 
-SPA::SPA(const Eigen::VectorXd& mu, double observedStatistic, double qinv, const Eigen::Ref<const Eigen::VectorXd>& rgen, const std::vector<uint32_t>& index) {
-    this->mu = mu.array();
-    sampleCount = mu.size();
+SPA::SPA(const Eigen::VectorXd& initial_mu, double observedStatistic, double qinv, const Eigen::Ref<const Eigen::VectorXd>& rgen, const std::vector<uint32_t>& index) {
+    this->mu = initial_mu.array();
+    sampleCount = initial_mu.size();
     this->observedStatisticValue = observedStatistic;
     this->inverseObservedStatistic = qinv;
     this->geno = rgen.array();

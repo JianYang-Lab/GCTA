@@ -50,7 +50,7 @@ struct GenoBufItem {
 
 class Geno {
   public:
-    Geno(Pheno* pheno, Marker* marker);
+    Geno(Pheno* initial_pheno, Marker* initial_marker);
     ~Geno();
     void loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* genobuf, int num_marker)>> callbacks = std::vector<std::function<void(uint64_t* genobuf, int num_marker)>>(), bool showLog = true);
     void freq64(uint64_t* genobuf, int num_marker);
@@ -78,11 +78,11 @@ class Geno {
     static void setSexMode();
 
     // new loop subset manner
-    void preGenoDouble(int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss);
+    void preGenoDouble(int numMarkerBuf, bool newMakeGeno, bool newGenoCenter, bool newGenoStd, bool newMakeMiss);
     void getGenoDouble(uintptr_t* genobuf, int bufIndex, GenoBufItem* gbuf);
     void endGenoDouble();
 
-    void loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>> callbacks = std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>>(), bool showLog = true);
+    void loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool newMakeGeno, bool newGenoCenter, bool newGenoStd, bool newMakeMiss, std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>> callbacks = std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>>(), bool showLog = true);
 
     bool getGenoHasInfo() const;
 

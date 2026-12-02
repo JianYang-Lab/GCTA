@@ -71,19 +71,19 @@ GRM::GRM() {
         grm_ids = Pheno::read_sublist(grm_file + ".grm.id");
         num_subjects = grm_ids.size();
 
-        uint64_t num_grm = num_subjects * (num_subjects + 1) / 2;
+        uint64_t file_grm_elements = num_subjects * (num_subjects + 1) / 2;
         FILE* file = fopen((grm_file + ".grm.bin").c_str(), "rb");
         if (!file) {
             LOGGER.e(0, "can't open " + grm_file + ".grm.bin");
         }
-        if (num_grm * 4 != getFileByteSize(file)) {
+        if (file_grm_elements * 4 != getFileByteSize(file)) {
             LOGGER.e(0, "The IDs in GRM and the IDs in the GRM binary file do not match [" + grm_file + "]");
         }
         fclose(file);
 
-        uint64_t num_grm_byte = num_grm * 4;
-        uint64_t num_parts = (num_grm_byte + num_byte_GRM_read - 1) / num_byte_GRM_read;
-        std::vector<uint32_t> parts = divide_parts(0, num_subjects - 1, num_parts);
+        uint64_t num_grm_byte = file_grm_elements * 4;
+        uint64_t num_file_parts = (num_grm_byte + num_byte_GRM_read - 1) / num_byte_GRM_read;
+        std::vector<uint32_t> parts = divide_parts(0, num_subjects - 1, num_file_parts);
         index_grm_pairs.reserve(parts.size());
         byte_part_grms.reserve(parts.size());
 
@@ -346,17 +346,17 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
 
         for (int j = 0; j < size_grm; j++) {
             uint64_t grm_index = p_index[j];
-            uint64_t num_grm = grm_index + 1;
+            uint64_t row_grm_elements = grm_index + 1;
             uint64_t byte_start_grm = start_pos[grm_index];
             fseek(h_grm, byte_start_grm, SEEK_SET);
-            if (fread(grm_buffer, sizeof(float), num_grm, h_grm) != num_grm) {
+            if (fread(grm_buffer, sizeof(float), row_grm_elements, h_grm) != row_grm_elements) {
                 LOGGER.e(0, "error in reading [" + file_name + "], in position " + std::to_string(ftell(h_grm)), ".");
             }
             uint64_t size_write = j + 1;
             for (int k = 0; k < size_write; k++) {
                 uint32_t cur_index = p_index[k];
                 float grm_value;
-                if (cur_index < num_grm) {
+                if (cur_index < row_grm_elements) {
                     grm_value = *(grm_buffer + cur_index);
                 } else {
                     // fill the other parts
@@ -723,10 +723,10 @@ void GRM::outBinFile(FILE* sFile, FILE* dFile) {
     delete[] grm_out_buffer;
 }
 
-GRM::GRM(Pheno* pheno, Marker* marker) {
-    this->pheno = pheno;
-    this->marker = marker;
-    this->geno = new Geno(pheno, marker);
+GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
+    this->pheno = initial_pheno;
+    this->marker = initial_marker;
+    this->geno = new Geno(initial_pheno, initial_marker);
     // Pay attention to not reflect the newest changes of keep;
     this->index_keep = pheno->get_index_keep();
     this->part = std::stoi(options["cur_part"]);
@@ -1149,8 +1149,8 @@ void GRM::N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cm
     }
 }
 
-std::vector<uint32_t> GRM::divide_parts_mem(uint32_t n_sample, uint32_t num_parts) {
-    int parts = num_parts;
+std::vector<uint32_t> GRM::divide_parts_mem(uint32_t n_sample, uint32_t requested_parts) {
+    int parts = requested_parts;
     std::vector<double> n_part(parts);
     std::vector<double> n_each_part(parts);
     n_part[0] = 1;
@@ -1174,18 +1174,18 @@ std::vector<uint32_t> GRM::divide_parts_mem(uint32_t n_sample, uint32_t num_part
     return div_parts;
 }
 
-std::vector<uint32_t> GRM::divide_parts(uint32_t from, uint32_t to, uint32_t num_parts) {
+std::vector<uint32_t> GRM::divide_parts(uint32_t from, uint32_t to, uint32_t requested_parts) {
     std::vector<uint64_t> num_indi_grms;
     num_indi_grms.reserve(to - from + 1);
     for (uint64_t index = from; index != to + 1; index++) {
         num_indi_grms.push_back((index + 2 + from) * (index + 1 - from) / 2);
     }
 
-    uint64_t indi_parts = num_indi_grms[to - from] / num_parts;
+    uint64_t indi_parts = num_indi_grms[to - from] / requested_parts;
     std::vector<uint32_t> parts;
-    parts.reserve(num_parts);
+    parts.reserve(requested_parts);
     std::vector<uint64_t>::iterator upper;
-    for (uint32_t index = 1; index <= num_parts; index++) {
+    for (uint32_t index = 1; index <= requested_parts; index++) {
         upper = std::upper_bound(num_indi_grms.begin(), num_indi_grms.end(), indi_parts * index);
         if (upper != num_indi_grms.begin()) {
             upper--;

@@ -46,7 +46,7 @@ struct LDInfoStart {
 
 class LD {
   public:
-    LD(Geno* geno);
+    LD(Geno* initial_geno);
     ~LD();
     void readGeno(uint64_t* genobuf, int num_marker);
     void readLD();

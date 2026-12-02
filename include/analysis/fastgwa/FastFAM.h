@@ -57,12 +57,12 @@ class FastFAM {
     void output_res(const std::vector<uint8_t>& isValids, const std::vector<uint32_t> markerIndex);
     void output_res_2df(const std::vector<uint8_t>& isValids, const std::vector<uint32_t> markerIndex);
 
-    void genRandY(uint64_t* genobuf, int num_marker);
-    void estBeta(uint64_t* genobuf, int num_marker);
+    void genRandY(uint64_t* genobuf, int marker_count);
+    void estBeta(uint64_t* genobuf, int marker_count);
 
-    double MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno, bool& isSig);
-    double spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno, bool& isSig);
-    double spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno, bool& isSig, const double rho, double& logLikelihood);
+    double MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno_values, bool& isSig);
+    double spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno_values, bool& isSig);
+    double spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno_values, bool& isSig, const double rho, double& logLikelihood);
 
     void conditionCovarReg(Eigen::Ref<Eigen::VectorXd> pheno);
     void conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno);
@@ -120,7 +120,7 @@ class FastFAM {
 
     // REML
     std::vector<SpMat, Eigen::aligned_allocator<SpMat>> components;
-    void logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno, const std::vector<double>& varcomp, double& logL, double* Hinv = nullptr);
+    void logLREML(const Eigen::Ref<const Eigen::VectorXd> pheno_values, const std::vector<double>& varcomp, double& logL, double* Hinv = nullptr);
 
     void loadModel();
 
@@ -139,7 +139,7 @@ class FastFAM {
     static std::map<std::string, std::string> options;
     static std::map<std::string, double> options_d;
     static std::vector<std::string> processFunctions;
-    double fitREML(double logdet, const SpMat& fam, const Eigen::VectorXd& pheno);
+    double fitREML(double logdet, const SpMat& fam, const Eigen::VectorXd& pheno_values);
 
     // for BOLT reml
     Eigen::MatrixXd rand_y;

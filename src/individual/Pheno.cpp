@@ -565,15 +565,15 @@ void Pheno::save_pheno(std::string filename) {
     LOGGER.i(0, std::to_string(index_keep.size()) + " individuals have been saved.");
 }
 
-void Pheno::get_pheno(std::vector<std::string>& ids, std::vector<double>& pheno) {
+void Pheno::get_pheno(std::vector<std::string>& ids, std::vector<double>& pheno_values) {
     ids.clear();
     ids.reserve(index_keep.size());
-    pheno.clear();
-    pheno.reserve(index_keep.size());
+    pheno_values.clear();
+    pheno_values.reserve(index_keep.size());
     for (auto& index : index_keep) {
         if (std::isfinite(this->pheno[index])) {
             ids.push_back(mark[index]);
-            pheno.push_back(this->pheno[index]);
+            pheno_values.push_back(this->pheno[index]);
         }
     }
 }

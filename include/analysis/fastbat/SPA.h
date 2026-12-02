@@ -15,7 +15,7 @@ struct SPARes {
 class SPA {
   public:
     SPA(
-        const Eigen::VectorXd& mu,
+        const Eigen::VectorXd& initial_mu,
         double observedStatistic,
         double qinv,
         const Eigen::Ref<const Eigen::VectorXd>& rgen,

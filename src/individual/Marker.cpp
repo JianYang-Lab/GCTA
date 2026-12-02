@@ -240,8 +240,8 @@ void Marker::read_mbim(std::string mfile) {
     std::vector<std::string> mfiles;
     boost::split(mfiles, mfile, boost::is_any_of("\t "));
     raw_limits.clear();
-    for (auto& mfile : mfiles) {
-        read_bim(mfile);
+    for (auto& part_file : mfiles) {
+        read_bim(part_file);
         raw_limits.push_back(num_marker);
     }
 }
@@ -250,8 +250,8 @@ void Marker::read_mpvar(std::string mfile) {
     std::vector<std::string> mfiles;
     boost::split(mfiles, mfile, boost::is_any_of("\t "));
     raw_limits.clear();
-    for (auto& mfile : mfiles) {
-        read_pvar(mfile);
+    for (auto& part_file : mfiles) {
+        read_pvar(part_file);
         raw_limits.push_back(num_marker);
     }
 }
@@ -583,13 +583,13 @@ std::vector<std::pair<std::string, std::vector<uint32_t>>> Marker::read_gene(std
 
     std::string line;
     std::getline(genein, line);
-    std::vector<std::string> line_elements;
-    boost::split(line_elements, line, boost::is_any_of("\t "));
-    boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
+    std::vector<std::string> header_elements;
+    boost::split(header_elements, line, boost::is_any_of("\t "));
+    boost::replace_all(header_elements[header_elements.size() - 1], "\r", "");
     int nElements;
-    if (line_elements[0] == "gene" && line_elements[1] == "chr" &&
-        line_elements[2] == "start" && line_elements[3] == "end" && line_elements[4] == "strand") {
-        nElements = line_elements.size();
+    if (header_elements[0] == "gene" && header_elements[1] == "chr" &&
+        header_elements[2] == "start" && header_elements[3] == "end" && header_elements[4] == "strand") {
+        nElements = header_elements.size();
     } else {
         LOGGER.e(0, "invalid gene list file.");
     }

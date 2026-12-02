@@ -116,7 +116,7 @@ std::map<std::string, std::string> Geno::options;
 std::map<std::string, double> Geno::options_d;
 std::vector<std::string> Geno::processFunctions;
 
-Geno::Geno(Pheno* pheno, Marker* marker) {
+Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) {
     geno_files.clear();
     int num_geno = 0;
     if (options.find("geno_file") != options.end()) {
@@ -169,8 +169,8 @@ Geno::Geno(Pheno* pheno, Marker* marker) {
     // open and check genotype files
     openGFiles();
 
-    this->pheno = pheno;
-    this->marker = marker;
+    this->pheno = initial_pheno;
+    this->marker = initial_marker;
 
     // register format handlers subset manner
     preGenoDoubleFuncs["BED"] = &Geno::preGenoDouble_bed;
@@ -190,7 +190,7 @@ Geno::Geno(Pheno* pheno, Marker* marker) {
     readGenoFuncs["BGEN"] = &Geno::readGeno_bgen;
 
     // BED legacy codes
-    num_raw_sample = pheno->count_raw();
+    num_raw_sample = initial_pheno->count_raw();
     num_byte_per_marker = (num_raw_sample + 3) / 4;
     num_byte_buffer = num_byte_per_marker * Constants::NUM_MARKER_READ;
 
@@ -293,15 +293,15 @@ bool Geno::filterMAF() {
         callBacks.emplace_back(std::bind(&Geno::freq64, this, std::placeholders::_1, std::placeholders::_2));
         loop_64block(this->marker->get_extract_index(), callBacks);
         // We adopt the EPSILON from plink, because the double value may have some precision issue;
-        double min_maf = options_d["min_maf"] * (1.0 - Constants::SMALL_EPSILON);
-        double max_maf = options_d["max_maf"] * (1.0 + Constants::SMALL_EPSILON);
+        double maf_min_threshold = options_d["min_maf"] * (1.0 - Constants::SMALL_EPSILON);
+        double maf_max_threshold = options_d["max_maf"] * (1.0 + Constants::SMALL_EPSILON);
         std::vector<uint32_t> extract_index;
         double currentAlleleFrequency;
 
         for (int index = 0; index != AFA1.size(); index++) {
             currentAlleleFrequency = AFA1[index];
             if (currentAlleleFrequency > 0.5) currentAlleleFrequency = 1.0 - currentAlleleFrequency;
-            if ((currentAlleleFrequency > min_maf) && (currentAlleleFrequency < max_maf)) {
+            if ((currentAlleleFrequency > maf_min_threshold) && (currentAlleleFrequency < maf_max_threshold)) {
                 extract_index.push_back(index);
             }
         }
@@ -459,7 +459,7 @@ void Geno::read_bed(const std::vector<uint32_t>& raw_marker_index) {
     }
 }
 
-void Geno::preGenoDouble(int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss) {
+void Geno::preGenoDouble(int numMarkerBuf, bool newMakeGeno, bool newGenoCenter, bool newGenoStd, bool newMakeMiss) {
     sampleKeepIndex = pheno->get_index_keep();
     keepSampleCT = sampleKeepIndex.size();
     rawSampleCT = pheno->count_raw();
@@ -470,10 +470,10 @@ void Geno::preGenoDouble(int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, boo
     keepMaleExtractIndex = pheno->getMaleExtractIndex();
     keepMaleSampleCT = keepMaleIndex.size();
 
-    this->bMakeGeno = bMakeGeno;
-    this->bGenoCenter = bGenoCenter;
-    this->bGenoStd = bGenoStd;
-    this->bMakeMiss = bMakeMiss;
+    this->bMakeGeno = newMakeGeno;
+    this->bGenoCenter = newGenoCenter;
+    this->bGenoStd = newGenoStd;
+    this->bMakeMiss = newMakeMiss;
 
     numMarkersReadBlocks.resize(3);
     isMarkersSexXYs.resize(3);
@@ -1233,9 +1233,9 @@ bool Geno::getGenoHasInfo() const {
     return hasInfo;
 }
 
-void Geno::loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool bMakeGeno, bool bGenoCenter, bool bGenoStd, bool bMakeMiss, std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>> callbacks, bool showLog) {
+void Geno::loopDouble(const std::vector<uint32_t>& extractIndex, int numMarkerBuf, bool newMakeGeno, bool newGenoCenter, bool newGenoStd, bool newMakeMiss, std::vector<std::function<void(uintptr_t* genobuf, const std::vector<uint32_t>& exIndex)>> callbacks, bool showLog) {
 
-    preGenoDouble(numMarkerBuf, bMakeGeno, bGenoCenter, bGenoStd, bMakeMiss);
+    preGenoDouble(numMarkerBuf, newMakeGeno, newGenoCenter, newGenoStd, newMakeMiss);
     std::thread read_thread([this, &extractIndex]() { this->readGeno(extractIndex); });
     // main loop
 
@@ -1525,9 +1525,9 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
                     auto base1 = base + byte_per_prob;
                     Geno_prob prob_item;
                     Geno_prob prob_item1;
-                    for (int i = 0; i != byte_per_prob; i++) {
-                        prob_item.byte[i] = X_prob[base + i];
-                        prob_item1.byte[i] = X_prob[base1 + i];
+                    for (int byte_index = 0; byte_index != byte_per_prob; byte_index++) {
+                        prob_item.byte[byte_index] = X_prob[base + byte_index];
+                        prob_item1.byte[byte_index] = X_prob[base1 + byte_index];
                     }
 
                     uint32_t t1 = prob_item.value;
@@ -1567,9 +1567,9 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
                     auto base1 = base + byte_per_prob;
                     Geno_prob prob_item;
                     Geno_prob prob_item1;
-                    for (int i = 0; i != byte_per_prob; i++) {
-                        prob_item.byte[i] = X_prob[base + i];
-                        prob_item1.byte[i] = X_prob[base1 + i];
+                    for (int byte_index = 0; byte_index != byte_per_prob; byte_index++) {
+                        prob_item.byte[byte_index] = X_prob[base + byte_index];
+                        prob_item1.byte[byte_index] = X_prob[base1 + byte_index];
                     }
 
                     uint32_t t1 = prob_item.value;

@@ -565,14 +565,14 @@ void COJO::selectStepwise(const StepwiseState<Scalar>& state) {
             for (i = 0; i < static_cast<int>(state.remaining.size()); i++) {
                 chisq.push_back(state.marginalChisq[state.remaining[i]]);
             }
-            int max_chisq_index = static_cast<int>(
+            int max_candidate_chisq_index = static_cast<int>(
                 std::max_element(chisq.begin(), chisq.end()) - chisq.begin());
-            if (state.marginalPvalues[state.remaining[max_chisq_index]] >= state.pCutoff) {
+            if (state.marginalPvalues[state.remaining[max_candidate_chisq_index]] >= state.pCutoff) {
                 break;
             } else {
-                state.selected.push_back(state.remaining[max_chisq_index]);
+                state.selected.push_back(state.remaining[max_candidate_chisq_index]);
             }
-            state.remaining.erase(state.remaining.begin() + max_chisq_index);
+            state.remaining.erase(state.remaining.begin() + max_candidate_chisq_index);
             slct_only_contain_remain = true;
         }
         if (!slct_only_contain_remain) {

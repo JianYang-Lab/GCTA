@@ -1523,19 +1523,19 @@ eigenMatrix MRAnalysis::ldsc_snp_rg(eigenMatrix ldsc_var_h2, eigenMatrix bhat_z,
         }
         if (n_cm_snps_buf < nsnp_ldsc_thresh)
             LOGGER.w(0, "Only " + std::to_string(n_cm_snps_buf) + " are retained in the bivariate LD score regression analysis for " + trait_name[trait_indx1[i]] + " and " + trait_name[trait_indx2[i]] + ". The estimate may not be accurate.");
-        eigenVector gcov_z1z2(n_cm_snps_buf), gcov_n1n2(n_cm_snps_buf), ref_ld_buf(n_cm_snps_buf), w_ld_buf(n_cm_snps_buf), n_buf_i(n_cm_snps_buf), n_buf_j(n_cm_snps_buf);
+        eigenVector gcov_z1z2(n_cm_snps_buf), gcov_n1n2_buf(n_cm_snps_buf), ref_ld_buf(n_cm_snps_buf), w_ld_buf(n_cm_snps_buf), n_buf_i(n_cm_snps_buf), n_buf_j(n_cm_snps_buf);
         int compact_index = 0;
         for (k = 0, compact_index = 0; k < n_cm_ld_snps; k++) {
             if (!snp_pair_flag[k]) continue;
             gcov_z1z2(compact_index) = bhat_z(k, trait_indx1[i]) * bhat_z(k, trait_indx2[i]);
-            gcov_n1n2(compact_index) = sqrt(bhat_n(k, trait_indx1[i]) * bhat_n(k, trait_indx2[i]));
+            gcov_n1n2_buf(compact_index) = sqrt(bhat_n(k, trait_indx1[i]) * bhat_n(k, trait_indx2[i]));
             ref_ld_buf(compact_index) = ref_ld(k);
             w_ld_buf(compact_index) = w_ld(k);
             n_buf_i(compact_index) = bhat_n(k, trait_indx1[i]);
             n_buf_j(compact_index) = bhat_n(k, trait_indx2[i]);
             compact_index++;
         }
-        rst_ldsc = est_gcov_trait_1_step(gcov_z1z2, gcov_n1n2, ref_ld_buf, w_ld_buf,
+        rst_ldsc = est_gcov_trait_1_step(gcov_z1z2, gcov_n1n2_buf, ref_ld_buf, w_ld_buf,
                                          ldsc_var_h2(trait_indx1[i], 0), ldsc_var_h2(trait_indx1[i], 1), n_buf_i,
                                          ldsc_var_h2(trait_indx2[i], 0), ldsc_var_h2(trait_indx2[i], 1), n_buf_j, n_cm_snps_buf, ttl_mk_num);
         ldsc_var_rg(i, 0) = rst_ldsc[0];

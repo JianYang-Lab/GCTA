@@ -19,7 +19,7 @@ std::map<std::string, std::string> options;
 bool output_binary = true;
 } // namespace
 
-ERM::ERM(const ExpressionData& data, int algorithm) : data(data), algorithm(algorithm) {
+ERM::ERM(const ExpressionData& initial_data, int initial_algorithm) : data(initial_data), algorithm(initial_algorithm) {
     transform();
     calculate();
 }

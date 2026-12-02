@@ -10,7 +10,7 @@
 
 class ERM {
   public:
-    ERM(const ExpressionData& data, int algorithm);
+    ERM(const ExpressionData& initial_data, int initial_algorithm);
 
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();

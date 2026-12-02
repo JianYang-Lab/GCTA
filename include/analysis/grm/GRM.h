@@ -35,7 +35,7 @@
 
 class GRM {
   public:
-    GRM(Pheno* pheno, Marker* marker);
+    GRM(Pheno* initial_pheno, Marker* initial_marker);
     GRM();
     ~GRM() {
         posix_mem_free(grm);
@@ -54,8 +54,8 @@ class GRM {
     void N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cmask);
     void allocate_N();
     void deduce_GRM();
-    std::vector<uint32_t> divide_parts(uint32_t from, uint32_t to, uint32_t num_parts);
-    std::vector<uint32_t> divide_parts_mem(uint32_t n_sample, uint32_t num_parts);
+    std::vector<uint32_t> divide_parts(uint32_t from, uint32_t to, uint32_t requested_parts);
+    std::vector<uint32_t> divide_parts_mem(uint32_t n_sample, uint32_t requested_parts);
 
     static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
     static void processMain();

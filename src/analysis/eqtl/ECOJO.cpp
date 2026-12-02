@@ -25,7 +25,7 @@ std::map<std::string, std::string> options;
 std::string action;
 } // namespace
 
-ECOJO::ECOJO(std::string output) : output(std::move(output)) {
+ECOJO::ECOJO(std::string initial_output) : output(std::move(initial_output)) {
 }
 
 void ECOJO::load_expression(const ExpressionData& data) {

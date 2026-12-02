@@ -140,6 +140,12 @@ endif()
 
 find_package(OpenMP REQUIRED)
 
+function(gcta_enable_project_warnings target)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID STREQUAL Clang)
+        target_compile_options(${target} PRIVATE -Wshadow)
+    endif()
+endfunction()
+
 set(COMMON_INCLUDES ${CMAKE_SOURCE_DIR}/include)
 set(MAIN_SOURCE "${CMAKE_SOURCE_DIR}/src/main.cpp")
 
@@ -152,6 +158,7 @@ foreach(lib_src ${SRCS})
     get_filename_component(file_name "${lib_src}" NAME_WE)
     string(TOLOWER ${file_name} lib_name)
     add_library(${lib_name} "${lib_src}")
+    gcta_enable_project_warnings(${lib_name})
 
     target_include_directories(${lib_name} PUBLIC
         ${COMMON_INCLUDES}
@@ -297,6 +304,7 @@ target_link_libraries(remlanalysis
     remlsummary remlreport remlinversion bivariatereml logger)
 
 add_executable(gcta64 ${MAIN_SOURCE})
+gcta_enable_project_warnings(gcta64)
 
 add_subdirectory(third_party)
 target_link_libraries(optionparser optionspec)

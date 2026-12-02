@@ -29,8 +29,8 @@ int LD::cur_buffer = 0;
 uint64_t LD::cur_buffer_offset[2] = {0, 0};
 uint32_t LD::num_indi = 0;
 
-LD::LD(Geno* geno) {
-    this->geno = geno;
+LD::LD(Geno* initial_geno) {
+    this->geno = initial_geno;
     num_indi = geno->pheno->count_keep();
     ld_window = options_i["LD_window"] * 1000;
     is_r2 = false;

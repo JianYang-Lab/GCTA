@@ -23,6 +23,7 @@
 - Within each group, keep includes in lexicographic order when practical. Do not merge unrelated include blocks or move includes across conditional-compilation boundaries.
 - Python is formatted and linted with `ruff` using the root `ruff.toml`; run `ruff format` and `ruff check` on every Python file you touch.
 - CMake uses lowercase command names and 4-space indentation. Unit tests use the `gcta_add_unit_test` and `gcta_link_math` helpers and regression tests use `gcta_add_regression_test`, all defined in `tests/CMakeLists.txt`; never reorder `target_link_libraries` argument lists.
+- Project-owned targets enable `-Wshadow` without `-Werror` through `gcta_enable_project_warnings`; third-party dependencies stay exempt.
 
 Example:
 

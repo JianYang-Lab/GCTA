@@ -33,7 +33,7 @@ class Pheno {
     uint32_t count_male();
     std::vector<std::string> get_id(int from_index, int to_index, std::string delim = "\t");
     std::vector<uint32_t>& get_index_keep();
-    void get_pheno(std::vector<std::string>& ids, std::vector<double>& pheno);
+    void get_pheno(std::vector<std::string>& ids, std::vector<double>& pheno_values);
     void save_pheno(std::string filename);
     void filter_keep_index(std::vector<uint32_t>& k_index);
     void getMaskBit(uint64_t* maskp);

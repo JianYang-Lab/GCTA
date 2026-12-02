@@ -443,11 +443,11 @@ void option(int option_num, char* option_str[]) {
     if (pure_grm_pca) {
         GRMMerge::Samples samples;
         GRMMerge::readIds(grm_file, true, samples);
-        DenseGRM::MatrixData data = DenseGRM::read(
+        DenseGRM::MatrixData matrix_data = DenseGRM::read(
             grm_file, static_cast<int>(samples.keep.size()),
             grm_bin_flag || m_grm_bin_flag, true, false);
-        data.counts.resize(0, 0);
-        PCA::write(data.matrix, samples.familyIds, samples.individualIds,
+        matrix_data.counts.resize(0, 0);
+        PCA::write(matrix_data.matrix, samples.familyIds, samples.individualIds,
                    samples.keep, out, out_pc_num);
         return;
     }
@@ -472,11 +472,11 @@ void option(int option_num, char* option_str[]) {
     if (pure_grm_bk) {
         GRMMerge::Samples samples;
         const GRMMerge::IdFile ids = GRMMerge::readIds(grm_file, true, samples);
-        DenseGRM::MatrixData data = DenseGRM::read(
+        DenseGRM::MatrixData matrix_data = DenseGRM::read(
             grm_file, static_cast<int>(ids.ids.size()),
             grm_bin_flag || m_grm_bin_flag, false, false);
-        GRMPruning::apply(data.matrix, data.counts, samples.keep, bK_threshold, false);
-        const DenseGRM::Output output{data.matrix, data.counts,
+        GRMPruning::apply(matrix_data.matrix, matrix_data.counts, samples.keep, bK_threshold, false);
+        const DenseGRM::Output output{matrix_data.matrix, matrix_data.counts,
                                       samples.familyIds, samples.individualIds, samples.keep};
         DenseGRM::write(output, out, grm_out_bin_flag);
         return;

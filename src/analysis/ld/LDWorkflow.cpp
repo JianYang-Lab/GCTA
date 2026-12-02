@@ -230,8 +230,8 @@ void LDWorkflow::getLdBlockPoints(std::vector<int>& primary, std::vector<int>& s
 void LDWorkflow::accumulateLdBlocks(const std::vector<int>& points, const std::vector<int>& limits,
                                     eigenVector& meanRsq, eigenVector& snpNum, eigenVector& maxRsq,
                                     bool second, double rsqCutoff, bool dominance) {
-    const LDScore::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
-        return readGenotypeMatrix(indices, dominance);
+    const LDScore::MatrixReader reader = [this](std::vector<int>& indices, bool useDominance) {
+        return readGenotypeMatrix(indices, useDominance);
     };
     LDScore::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
                          options_.adjustLdScore, reader};
