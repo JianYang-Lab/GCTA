@@ -359,8 +359,6 @@ void GRM::unify_grm(string mgrm_file, string out_file){
                 }
                 *(wbuf + k) = grm_value;
             }
-            //last element
-            //*(wbuf + j) = *(buf + grm_index);
 
             if(size_write != fwrite(wbuf, sizeof(float), size_write, h_wgrm)){
                 LOGGER.e(0, "error in writing to [" + wfile_name + "], pos: " + std::to_string(ftell(h_wgrm)) + "."); 
@@ -480,8 +478,6 @@ void GRM::prune_fam(float thresh, bool isSparse, float *value){
 
     if(isSparse){
         LOGGER.i(0, "Saving the sparse GRM (" + to_string(rm_grm.size()) + " pairs) to [" + options["out"] + ".grm.sp]");
-        //    auto sorted_index = sort_indexes(rm_grm_ID2, rm_grm_ID1);
-        //    for(auto index : sorted_index){
         o_fam << std::setprecision( std::numeric_limits<float>::digits10+2);
         for(int index = 0; index != rm_grm.size(); index++){
             o_fam << rm_grm_ID1[index] << "\t" << rm_grm_ID2[index] << "\t" << rm_grm[index] << std::endl;
@@ -731,7 +727,6 @@ void GRM::outBinFile(FILE *sFile, FILE *dFile) {
 
 
 GRM::GRM(Pheno* pheno, Marker* marker) {
-    //clock_t begin = t_begin();
     this->pheno = pheno;
     this->marker = marker;
     this->geno = new Geno(pheno, marker);
@@ -766,21 +761,6 @@ GRM::GRM(Pheno* pheno, Marker* marker) {
     }
 
     // init the geno buffers
-    /*
-    if(!bBLAS){
-        // use byte style coding
-        this->num_byte_geno = sizeof(uint16_t) * Constants::NUM_MARKER_READ / num_marker_block * index_keep.size();
-        lookup_GRM_table = new double[Constants::NUM_MARKER_READ / num_marker_block][num_lookup_table];
-
-        int ret1 = posix_memalign((void **) &geno_buf, 32, num_byte_geno);
-        int ret2 = posix_memalign((void **) &mask_buf, 32, num_byte_geno);
-        if(ret1 != 0 | ret2 != 0){
-            LOGGER.e(0, "can't allocate enough memory for genotype buffer.");
-        }
-
-   }else{
-   }
-   */
 
     reg_bit_width = 64;
     this->num_grm_handle = reg_bit_width / 64;
@@ -789,13 +769,6 @@ GRM::GRM(Pheno* pheno, Marker* marker) {
     this->num_marker_process_block = this->num_marker_block * this->num_block_handle;
 
     // init the count mask buffer;
-    /*
-    this->num_byte_cmask = sizeof(uint64_t) * Constants::NUM_MARKER_READ * index_keep.size() / num_cmask_block;
-    int ret3 = posix_memalign((void **) &cmask_buf, 32, num_byte_cmask); 
-    if(ret3 != 0){
-        LOGGER.e(0, "can't allocate enough memory to store the mask.");
-    }
-    */
 
     // init the grm and N buffer
     num_individual = part_keep_indices.second - part_keep_indices.first + 1;
@@ -838,7 +811,6 @@ GRM::GRM(Pheno* pheno, Marker* marker) {
         isMtd = options_b["isMtd"];
     }
 
-    //t_print(begin, "  INIT finished");
 
     string fstring = bBLAS ? " v2 " : " ";
     string com_string = string("Computing the ") + (isDominance ? "dominance " : "") + "genetic relationship matrix (GRM)" + fstring + "...";
@@ -900,23 +872,7 @@ uint64_t revbits(uint64_t x) {
     return x;
 }
 
-/*
-void flip64(uint64_t a[64]) {
-  uint64_t m = 0x00000000FFFFFFFF;
-  for (int j = 32; j; j >>= 1, m ^= m << j) {
-    for (int k = 0; k < 64; k = ((k | j) + 1) & ~j) {
-      uint64_t t = (a[k] ^ (a[k | j] >> j)) & m;
-      a[k] ^= t;
-      a[k | j] ^= (t << j);
-    }
-  }
-}
-*/
 
-//#ifdef __linux__
-//#pragma message("multiple target of N thread")
-//__attribute__((target_clones("popcnt","default")))
-//#endif
 #if defined(__linux__) && GCTA_CPU_x86
 __attribute__((target("default")))
 #endif
@@ -937,7 +893,6 @@ void GRM::calculate_GRM_blas(uintptr_t *buf, const vector<uint32_t> &markerIndex
     static int s_n = n - m;
     static int bytesStdGeno = sizeof(double) * n_sample;
 
-   // GenoBufItem items[num_marker];
  
     #pragma omp parallel for
     for(int i = 0; i < num_marker; i++){
@@ -960,9 +915,6 @@ void GRM::calculate_GRM_blas(uintptr_t *buf, const vector<uint32_t> &markerIndex
         int curIndex = validIndex[i];
         memcpy(stdGeno + i * n_sample, gbufitems[curIndex].geno.data(), bytesStdGeno);
         sd.push_back(gbufitems[curIndex].sd);
-        /*
-        if(gbufitems[i].missing[41/64] & (1UL << (41 %64))){
-        */
     }
 
     static char notrans='N', trans='T';
@@ -972,15 +924,12 @@ void GRM::calculate_GRM_blas(uintptr_t *buf, const vector<uint32_t> &markerIndex
     if(part_keep_indices.first == 0){
         NumericBackend::dsyrk(&uplo, &notrans, &n, &curNumValidMarkers, &alpha, stdGeno, &n_sample, &beta, grm, &m);
     }else{
-        //dgemm(&notrans, &trans, &m, &n, &num_marker, &alpha, stdGeno + part_keep_indices.first, &n_sample, stdGeno, &n_sample, &beta, grm, &m);
         NumericBackend::dgemm(&notrans, &trans, &m, &s_n, &curNumValidMarkers, &alpha, stdGeno + part_keep_indices.first, &n_sample, stdGeno, &n_sample, &beta, grm, &m);
         double * grm_start = grm + ((uint64_t)s_n) * m;
         NumericBackend::dsyrk(&uplo, &notrans, &m, &curNumValidMarkers, &alpha, stdGeno + part_keep_indices.first, &n_sample, &beta, grm_start, &m);
     }
 
-    //memset(this->cmask_buf, 0, num_byte_cmask);
 
-    //LOGGER << "count N" << std::endl;
     bool no_missing = true;
     for(int i = 0; i < curNumValidMarkers; i++){
         if(gbufitems[validIndex[i]].nValidN != n){
@@ -1034,298 +983,6 @@ void GRM::calculate_GRM_blas(uintptr_t *buf, const vector<uint32_t> &markerIndex
 
 }
 
-    /*
-    int num_process_block = (num_marker + num_marker_block - 1) / num_marker_block;
-    this->cur_num_block = (num_marker + num_marker_process_block - 1) / num_marker_process_block;
-    num_process_block = cur_num_block;
-    static int keep_sample_size = index_keep.size();
-    static int geno_num64 = geno->num_item_1geno;
-    static int geno_num8 = geno_num64 * 8;
-
-    #pragma omp parallel for schedule(dynamic)
-    for(int index_process_block = 0; index_process_block < num_process_block; index_process_block++){
-        int base_marker_index = index_process_block * num_marker_process_block;
-        uint8_t *cur_buf = (uint8_t*) (buf + base_marker_index * geno_num64);
-        int num_marker_in_process_block = index_process_block == num_process_block - 1 ?
-                                      (num_marker - base_marker_index): num_marker_process_block;
-        // recode genotype
-        for(int index_indi = 0; index_indi < part_keep_indices.second + 1; index_indi += 1) {
-            uint32_t raw_index = index_indi;
-
-            for (int marker_index = 0; marker_index != num_marker_in_process_block; marker_index++) {
-                uint16_t temp_geno = (*(cur_buf  + marker_index * geno_num8 + raw_index / 4)
-                        >> ((raw_index % 4) * 2)) & 3LU;
-                if (temp_geno == 1) {
-                    #pragma omp atomic
-                    sub_miss[index_indi] += 1;
-                    //cmask
-                    #pragma omp atomic
-                    cmask_buf[index_indi + ((base_marker_index + marker_index) / num_cmask_block)*keep_sample_size] |=
-                            (1LLU << ((base_marker_index + marker_index) % num_cmask_block));
-                }
-            }
-       }
-    }
-    */
-
-
-/*
-void GRM::calculate_GRM(uint64_t *buf, int num_marker) {
-    //prepare the 7 freq arrays in current range;
-    double * devs = new double[num_marker];
-    if(!isDominance){
-        #pragma omp parallel for schedule(dynamic)
-        for (int index_marker = 0; index_marker < num_marker; index_marker++) {
-            double af = geno->AFA1[finished_marker + index_marker];
-            double mu = af * 2.0;
-            double dev = mu * (1.0 - af);
-            double rdev = (dev < 1.0e-50) ? 0 : (1.0 / dev);
-            rdev = isMtd? 1.0 : rdev;
-            GRM_table[index_marker][0] = (2.0 - mu) * (2.0 - mu) * rdev;  // 00 00
-            GRM_table[index_marker][2] = (2.0 - mu) * (1.0 - mu) * rdev;  // 00 10
-            GRM_table[index_marker][3] = (2.0 - mu) * (0.0 - mu) * rdev;  // 00 11
-            GRM_table[index_marker][4] = (1.0 - mu) * (1.0 - mu) * rdev;  // 10 10
-            GRM_table[index_marker][5] = (0.0 - mu) * (1.0 - mu) * rdev;  // 11 10
-            GRM_table[index_marker][6] = (0.0 - mu) * (0.0 - mu) * rdev;  // 11 11
-            GRM_table[index_marker][7] = 0.0;                             // 01 01
-        }
-    }else{
-        #pragma omp parallel for schedule(dynamic)
-        for (int index_marker = 0; index_marker < num_marker; index_marker++) {
-            double af = geno->AFA1[finished_marker + index_marker];
-            double mu = af * 2.0;
-            double dev = mu * (1.0 - af);
-            double rdev = (dev < 1.0e-50) ? 0 : (1.0 / dev);
-            double rdev2 = rdev * rdev; 
-            rdev2 = isMtd ? 1.0 : rdev2;
-            double psq = 0.5 * mu * mu;
-            double A00 = 2.0 * mu - 2 - psq;
-            double A10 = mu - psq;
-            double A11 = 0.0 - psq;
-
-            GRM_table[index_marker][0] = A00 * A00 * rdev2;  // 00 00
-            GRM_table[index_marker][2] = A00 * A10 * rdev2;  // 00 10
-            GRM_table[index_marker][3] = A00 * A11 * rdev2;  // 00 11
-            GRM_table[index_marker][4] = A10 * A10 * rdev2;  // 10 10
-            GRM_table[index_marker][5] = A11 * A10 * rdev2;  // 11 10
-            GRM_table[index_marker][6] = A11 * A11 * rdev2;  // 11 11
-            GRM_table[index_marker][7] = 0.0;                // 01 01
-        }
-    }
- 
-
-    //init the remained arrays to 0;
-    #pragma omp parallel for schedule(dynamic)
-    for(int index_marker = num_marker; index_marker < Constants::NUM_MARKER_READ; index_marker++){
-        for(int i = 0; i != 8; i++){
-            GRM_table[index_marker][i] = 0.0;
-        }
-    }
-
-    int num_block = (num_marker + num_marker_block - 1) / num_marker_block;
-
-    int length = elements.size();
-
-    //init GRM lookup table
-    #pragma omp parallel for schedule(dynamic)
-    for(int cur_block = 0; cur_block < num_block; cur_block++) {
-        int cur_block_base = cur_block * num_marker_block;
-        for (int e1 = 0; e1 != length; e1++) {
-            for (int e2 = 0; e2 != length; e2++) {
-                for (int e3 = 0; e3 != length; e3++) {
-                    for (int e4 = 0; e4 != length; e4++) {
-                        for (int e5 = 0; e5 != length; e5++) {
-                            lookup_GRM_table[cur_block][elements[e5]
-                                             | (elements[e4] << 3)
-                                             | (elements[e3] << 6)
-                                             | (elements[e2] << 9)
-                                             | (elements[e1] << 12)] = GRM_table[cur_block_base][elements[e5]] +
-                                                                       GRM_table[cur_block_base + 1][elements[e4]] +
-                                                                       GRM_table[cur_block_base + 2][elements[e3]] +
-                                                                       GRM_table[cur_block_base + 3][elements[e2]] +
-                                                                       GRM_table[cur_block_base + 4][elements[e1]];
-                        }
-                    }
-                }
-            }
-        }
-
-    }
-
-
-    memset(this->geno_buf, 0, num_byte_geno);
-    memset(this->mask_buf, 0, num_byte_geno);
-    memset(this->cmask_buf, 0, num_byte_cmask);
-
-    int num_process_block = (num_marker + num_marker_block - 1) / num_marker_block;
-    this->cur_num_block = (num_marker + num_marker_process_block - 1) / num_marker_process_block;
-    num_process_block = cur_num_block;
-    static int keep_sample_size = index_keep.size();
-
-    static int geno_num64 = geno->num_item_1geno;
-    static int needs_block_geno64 = (part_keep_indices.second + 31) / 32;
-    static int super_block_size = num_block_handle * keep_sample_size;
-    static int super_N_size = num_cmask_block / num_marker_block;
-*/
-/* Don't adapt this code, worse speed
-    //#pragma omp parallel for schedule(dynamic) 
-    for(int index_process_block = 0; index_process_block < num_process_block; index_process_block++){
-        int super_block_num = index_process_block / num_block_handle * super_block_size;
-        int super_block_item = index_process_block % num_block_handle;
-        int super_block_start = super_block_num + super_block_item;
-        int super_N_start = index_process_block / super_N_size * keep_sample_size;
-        int super_N_move = index_process_block * num_marker_block % num_cmask_block;
-
-        int base_marker_index = index_process_block * num_marker_block;
-        int num_marker_in_process_block = index_process_block == num_process_block - 1 ?
-                                      (num_marker - base_marker_index): num_marker_block;
-        uint64_t * gbuf = buf + base_marker_index * geno_num64; 
-        uint32_t base_sample = 0;
-        for(int geno64_block = 0; geno64_block < needs_block_geno64; geno64_block++){
-            int num_sample_geno = geno64_block == geno_num64 - 1 ?
-                                  (keep_sample_size - 32 * geno64_block) : 32;
-
-            uint64_t genot[num_marker_in_process_block];
-            for(int index = 0; index < num_marker_in_process_block; index++){
-                genot[index] = gbuf[geno64_block + index * geno_num64];
-            }
-
-            for(int index_sample = 0; index_sample < num_sample_geno; index_sample++){
-                uint32_t real_index_sample = base_sample + index_sample;
-                //if(real_index_sample > part_keep_indices.second)break;
-               // uint32_t base_geno_buf = real_index_sample * num_process_block + index_process_block;
-                uint32_t base_geno_buf = super_block_start + real_index_sample * num_block_handle;
-                for(int index = 0; index < num_marker_in_process_block; index++){
-                    uint16_t temp_geno = (uint16_t) (genot[index] >> (index_sample * 2)) & 3LU;
-                    int move_bit = index * 3;
-                    uint16_t t2_geno = temp_geno << move_bit;
-                    //#pragma omp atomic
-                    geno_buf[base_geno_buf] |= t2_geno;
-                    if(temp_geno == 1){
-                     //   #pragma omp critical
-                        {
-                            mask_buf[base_geno_buf] |= (7LU << move_bit);
-                            sub_miss[real_index_sample]++;
-                            cmask_buf[super_N_start + real_index_sample] |= (1LLU << (super_N_move + index));
-                        }
-                    }
-                }
-                for(int index = num_marker_in_process_block; index < num_marker_block; index++){
-                    int move_bit = index * 3;
-                    uint16_t m2_mask = (7LU << move_bit);
-                    //#pragma omp atomic
-                    mask_buf[base_geno_buf] |= m2_mask;
-                }
-            }
-
-            base_sample += 32;
-
-        }
-
-    }
-    */
-
-/*
-#ifndef NDEBUG
-    if(finished_marker == 0 ){
-        FILE *test = fopen("test_b0.bin", "wb");
-        fwrite(geno_buf, 1, num_byte_geno, test);
-        FILE *test_cmask = fopen("cmask_b0.bin", "wb");
-        fwrite(cmask_buf, 1, num_byte_cmask, test_cmask);
-        fclose(test);
-        fclose(test_cmask);
-    }
-#endif
-        
-    static int geno_num8 = geno_num64 * 8;
-
-
-    #pragma omp parallel for schedule(dynamic)
-    for(int index_process_block = 0; index_process_block < num_process_block; index_process_block++){
-        int base_marker_index = index_process_block * num_marker_process_block;
-        uint8_t *cur_buf = (uint8_t*) (buf + base_marker_index * geno_num64);
-        int base_buf_pos = num_block_handle * index_process_block * keep_sample_size;
-        uint16_t *cur_geno = this->geno_buf + base_buf_pos;
-        uint16_t *cur_mask = this->mask_buf + base_buf_pos;
-        int num_marker_in_process_block = index_process_block == num_process_block - 1 ?
-                                      (num_marker - base_marker_index): num_marker_process_block;
-        // recode genotype
-        for(int index_indi = 0; index_indi < part_keep_indices.second + 1; index_indi += 1) {
-            uint32_t raw_index = index_indi;
-            int indi_block = index_indi * num_block_handle;
-
-            uint16_t *p_geno = cur_geno + indi_block;
-            uint16_t *p_mask = cur_mask + indi_block;
-
-            for (int marker_index = 0; marker_index != num_marker_in_process_block; marker_index++) {
-                int cur_block = marker_index / num_marker_block;
-                int cur_block_pos = (marker_index % num_marker_block) * 3;
-                uint16_t temp_geno = (*(cur_buf  + marker_index * geno_num8 + raw_index / 4)
-                        >> ((raw_index % 4) * 2)) & 3LU;
-                uint16_t t2_geno = (temp_geno << cur_block_pos);
-                #pragma omp atomic
-                *(p_geno + cur_block) |= t2_geno;
-                if (temp_geno == 1) {
-                    #pragma omp atomic
-                    *(p_mask + cur_block) |= (7LU << cur_block_pos);
-                    #pragma omp atomic
-                    sub_miss[index_indi] += 1;
-                    //cmask
-                    #pragma omp atomic
-                    cmask_buf[index_indi + ((base_marker_index + marker_index) / num_cmask_block)*keep_sample_size] |=
-                            (1LLU << ((base_marker_index + marker_index) % num_cmask_block));
-                }
-            }
-
-            for (int marker_index = num_marker_in_process_block;
-                 marker_index != num_marker_process_block; marker_index++) {
-                int cur_block = marker_index / num_marker_block;
-                int cur_block_pos = (marker_index % num_marker_block) * 3;
-                #pragma omp atomic
-                *(p_mask + cur_block) |= (7LU << cur_block_pos);
-
-            }
-        }
-    }
-
-    #pragma omp parallel for
-    for(int index = 0; index < index_grm_pairs.size(); index++){
-        auto index_pair = index_grm_pairs[index];
-        grm_thread(index_pair.first, index_pair.second);
-        //N_thread(index_pair.first, index_pair.second);
-    }
-
-    #pragma omp parallel for
-    for(int index = 0; index < index_grm_pairs.size(); index++){
-        auto index_pair = index_grm_pairs[index];
-        //grm_thread(index_pair.first, index_pair.second);
-        N_thread(index_pair.first, index_pair.second);
-    }
-
-    //finished_marker += num_marker;
-//}
-*/
-/* don't use 
-    //submit thread
-    int pair_size = index_grm_pairs.size();
-    for(int index = 0; index != pair_size - 1; index++){
-        THREADS.AddJob(std::bind(&GRM::grm_thread, this, index_grm_pairs[index].first, index_grm_pairs[index].second));
-    }
-
-    for(int index = 0; index != pair_size - 1; index++){
-        THREADS.AddJob(std::bind(&GRM::N_thread, this, index_grm_pairs[index].first, index_grm_pairs[index].second));
-    }
-
-    auto last_pair = index_grm_pairs[pair_size - 1];
-    grm_thread(last_pair.first, last_pair.second);
-    N_thread(last_pair.first, last_pair.second);
-
-    THREADS.WaitAll();
-    */
-
-    //std::stringstream out_message;
-    //out_message << std::fixed << std::setprecision(2) << finished_marker * 100.0 / geno->marker->count_extract();
-    //LOGGER.i(0, out_message.str() + "% has been finished");
 
 bool write_GRM(float *grm, float *N, FILE *grm_out, FILE *N_out, uint32_t row_index, float thresh=-99){
     if(thresh == -99){
@@ -1372,7 +1029,6 @@ void GRM::deduce_GRM(){
     fclose(o_mask0);
 #endif
 
-    //clock_t begin = t_begin();
     FILE *grm_out, *N_out;
     if(isSparse){
         string grm_name = o_name + ".grm.sp";
@@ -1396,14 +1052,10 @@ void GRM::deduce_GRM(){
         float weight = 0;
         if(!isDominance){
             for(int i = 0; i < numValidMarkers; i++){
-                //float af = geno->AFA1[i];
-                //float sd = 2.0 * af * (1.0 - af); 
                 weight += sd[i];
             }
         }else{
             for(int i = 0; i < numValidMarkers; i++){
-                //float af = geno->AFA1[i];
-                //float sd = 2.0 * af * (1.0 - af); 
                 weight += sd[i] * sd[i];
             }
         }
@@ -1411,13 +1063,6 @@ void GRM::deduce_GRM(){
     }
 
  
-    /* X chr adjustment
-    float weights[5];
-    weights[2] = 0.5 * mtd_weight; // male male
-    weights[3] = sqrt(0.5) * mtd_weight; // male female;
-    weights[4] = 1.0 * mtd_weight; // female female;
-    // don't need now.
-    */
 
     uint32_t num_sample = index_keep.size();
     float *w_grm = new float[num_sample];
@@ -1427,15 +1072,7 @@ void GRM::deduce_GRM(){
     uint32_t *po_N = N;
 
     uint64_t m = part_keep_indices.second - part_keep_indices.first + 1;
-    //LOGGER << "mtd weight: " << mtd_weight << std::endl;
    
-    /*
-    std::ofstream osub("test1.txt");
-    for(int i = 0; i < part_keep_indices.second + 1; i++){
-        osub << sub_miss[i] << std::endl;
-    }
-    osub.close();
-    */
     
     if(bBLAS){
         if(!hasMissing){
@@ -1471,52 +1108,6 @@ void GRM::deduce_GRM(){
             }
         }
     }
-    /* // don't need special case
-    else{
-        if(!options_b["xchr"]){
-            for(int pair1 = part_keep_indices.first; pair1 != part_keep_indices.second + 1; pair1++){
-                uint32_t sub_miss1 = finished_marker - sub_miss[pair1];
-                for(int pair2 = 0; pair2 != pair1 + 1; pair2++){
-                    uint32_t sub_N = *po_N + sub_miss1 - sub_miss[pair2];
-                    w_N[pair2] = (float)sub_N;
-
-                    if(sub_N){
-                        w_grm[pair2] = (float)((*po_grm)/sub_N) * mtd_weight;
-                    }else{
-                        w_grm[pair2] = 0.0;
-                    }
-                    po_N++;
-                    po_grm++;
-                }
-                //fwrite(w_grm, sizeof(float), pair1 + 1, grm_out);
-                //fwrite(w_N, sizeof(float), pair1 + 1, N_out);
-                write_GRM(w_grm, w_N, grm_out, N_out, pair1, thresh);
-            }
-        }else{
-            for(uint32_t pair1 = part_keep_indices.first; pair1 != part_keep_indices.second + 1; pair1++){
-                uint32_t sub_miss1 = finished_marker - sub_miss[pair1];
-                int8_t weight1 = pheno->get_sex(pair1);
-                for(uint32_t pair2 = 0; pair2 != pair1 + 1; pair2++){
-                    uint32_t sub_N = *po_N + sub_miss1 - sub_miss[pair2];
-                    w_N[pair2] = (float)sub_N;
-
-                    if(sub_N){
-                        int8_t weight2 = weight1 + pheno->get_sex(pair2);
-                        w_grm[pair2] = weights[weight2] * ((*po_grm) /sub_N);
-
-                    }else{
-                        w_grm[pair2] = 0.0;
-                    }
-                    po_N++;
-                    po_grm++;
-                }
-                //fwrite(w_grm, sizeof(float), pair1 + 1, grm_out);
-                //fwrite(w_N, sizeof(float), pair1 + 1, N_out);
-                write_GRM(w_grm, w_N, grm_out, N_out, pair1, thresh);
-            }
-        }
-    }
-    */
 
 
     if(grm_out && fclose(grm_out) != 0){
@@ -1527,7 +1118,6 @@ void GRM::deduce_GRM(){
     }
     delete[] w_grm;
     delete[] w_N;
-    //t_print(begin, "  GRM deduce finished");
     if(!isSparse){
         LOGGER.i(0, "GRM has been saved in the file [" + o_name + ".grm.bin]");
         LOGGER.i(0, "Number of SNPs in each pair of individuals has been saved in the file [" + o_name + ".grm.N.bin]");
@@ -1553,8 +1143,6 @@ void GRM::N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cm
     uint64_t startPos = ((uint64_t)grm_index_from + 1 + part_keep_indices.first) * (grm_index_from - part_keep_indices.first) / 2;
 
     uint32_t *po_N_start = N + startPos;
-    //for(int cur_block = 0; cur_block != Constants::NUM_MARKER_READ / num_cmask_block; cur_block++){
-    //uint64_t *cur_cmask = cmask_buf + cur_block * index_keep.size();
     uint32_t *po_N = po_N_start;
     const uintptr_t *p_cmask1 = cur_cmask + grm_index_from;
     for(int index_pair1 = grm_index_from; index_pair1 != grm_index_to + 1; index_pair1++){
@@ -1575,7 +1163,6 @@ void GRM::N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cm
             po_N += index_pair1 + 1;
         }
     }
-    //}
 }
 
 vector<uint32_t> GRM::divide_parts_mem(uint32_t n_sample, uint32_t num_parts){
@@ -1586,8 +1173,6 @@ vector<uint32_t> GRM::divide_parts_mem(uint32_t n_sample, uint32_t num_parts){
     n_each_part[0] = 1;
     for(int i = 1; i < parts; i++){
         double previous_n = n_part[i - 1];
-        //double cur_n = (sqrt(previous_n * previous_n + 4) - previous_n) / 2.0;
-        //double cur_n = (sqrt(16.0 * previous_n * previous_n + 36.0) - 4.0 * previous_n) / 6.0;
         double cur_n = (sqrt(36.0 * previous_n * previous_n + 100.0) - 6.0 * previous_n) / 10.0;
         n_each_part[i] = cur_n;
         n_part[i] = previous_n + cur_n;
@@ -1726,14 +1311,6 @@ int GRM::registerOption(map<string, vector<string>>& options_in) {
     string op_grmx = "--make-grm-xchr";
     options_b["xchr"] = false;
     if(options_in.find(op_grmx) != options_in.end()){
-        /*
-        std::map<string, vector<string>> t_option;
-        t_option["--chrx"] = {};
-        t_option["--filter-sex"] = {};
-        Pheno::registerOption(t_option);
-        Marker::registerOption(t_option);
-        Geno::registerOption(t_option);
-        */
         processFunctions.push_back("make_grmx");
         options_b["xchr"] = true;
         options_in.erase(op_grmx);
@@ -1761,20 +1338,6 @@ int GRM::registerOption(map<string, vector<string>>& options_in) {
         options_b["isMtd"] = true;
     }
 
-        /*
-    string op_grm_sparse = "--make-grm-sparse";
-    if(options_in.find(op_grm_sparse) != options_in.end()){
-        processFunctions.push_back("make_grm");
-        return_value++;
-        if(options_in[op_grm_sparse].size() == 0){
-            options_d["grm_cutoff"] = 0.05;
-        }else if(options_in[op_grm_sparse].size() >= 1){
-            options_d["grm_cutoff"] = std::stod(options_in[op_grm_sparse][0]);
-        }
-        options_in.erase(op_grm_sparse);
-    }
-        
-        */
     string op_grm_sparse = "--sparse-cutoff";
     if(options_in.find(op_grm_sparse) != options_in.end()){
         if(options_in[op_grm_sparse].size() == 0){
@@ -1881,21 +1444,6 @@ int GRM::registerOption(map<string, vector<string>>& options_in) {
     options_b["isDominance"] = isDominance;
 
     options["use_blas"] = "yes";
-    /*
-    auto it = std::find(processFunctions.begin(), processFunctions.end(), "make_grm");
-    if(it != processFunctions.end()){
-        if((!options_b["isDominance"]) && (!options_b["isMtd"])){
-        }
-    }
-
-    string op_blas = "--noblas";
-    if(options_in.find(op_blas) != options_in.end()){
-        if(options.find("use_blas")!=options.end()){
-            options.erase("use_blas");
-        }
-        options_in.erase(op_blas);
-    }
-    */
 
     return return_value;
 
@@ -1904,14 +1452,6 @@ int GRM::registerOption(map<string, vector<string>>& options_in) {
 void GRM::processMakeGRM(){
     nMarkerBlock = 128;
     gbufitems = new GenoBufItem[nMarkerBlock];
-    /*
-    uint32_t sampleCT, missPtrSize; 
-    geno->setGenoItemSize(sampleCT, missPtrSize);
-    for(int i = 0; i < nMarkerBlock; i++){
-        gbufitems[i].geno.resize(sampleCT);
-        gbufitems[i].missing.resize(missPtrSize);
-    }
-    */
     this->num_byte_geno = sizeof(double) * nMarkerBlock * (part_keep_indices.second + 1);
     int ret = posix_memalign((void **)&stdGeno, 32, num_byte_geno);
     if(ret != 0){
@@ -1922,7 +1462,6 @@ void GRM::processMakeGRM(){
     if(options.find("use_blas") != options.end()){
         callBacks.push_back(bind(&GRM::calculate_GRM_blas, this, _1, _2));
     }else{
-        //callBacks.push_back(bind(&GRM::calculate_GRM, &grm, _1, _2));
         LOGGER.e(0, "the original version has been deleted. Please use GCTA >= 1.92.4");
     }
     geno->setGRMMode(true, isDominance);
@@ -1942,14 +1481,6 @@ void GRM::processMakeGRM(){
 void GRM::processMakeGRMX(){
     nMarkerBlock = 128;
     gbufitems = new GenoBufItem[nMarkerBlock];
-    /*
-    uint32_t sampleCT, missPtrSize; 
-    geno->setGenoItemSize(sampleCT, missPtrSize);
-    for(int i = 0; i < nMarkerBlock; i++){
-        gbufitems[i].geno.resize(sampleCT);
-        gbufitems[i].missing.resize(missPtrSize);
-    }
-    */
     this->num_byte_geno = sizeof(double) * nMarkerBlock * (part_keep_indices.second + 1);
     int ret = posix_memalign((void **)&stdGeno, 32, num_byte_geno);
     if(ret != 0){
@@ -1960,7 +1491,6 @@ void GRM::processMakeGRMX(){
     if(options.find("use_blas") != options.end()){
         callBacks.push_back(bind(&GRM::calculate_GRM_blas, this, _1, _2));
     }else{
-        //callBacks.push_back(bind(&GRM::calculate_GRM, &grm, _1, _2));
         LOGGER.e(0, "the original version has been deleted. Please use GCTA >= 1.92.4");
     }
     geno->setGRMMode(true, isDominance);
@@ -2008,7 +1538,6 @@ void GRM::processMain() {
                 no_grm = true;
             }
             grm.cut_rel(options_d["grm_cutoff"], no_grm);
-           // grm.loop_block(callBacks);
 
         }
 

@@ -9,11 +9,6 @@
  * License, Version 3.  Please see the file LICENSE for more
  * details
  *
- * Mocked by Zhili.
- *
- * This folder contains most majority functions of GCTA.
- * We are moving toward new version by huge mocks on original version.
- * 
  */
 
 #include "cli/LegacyOptions.h"

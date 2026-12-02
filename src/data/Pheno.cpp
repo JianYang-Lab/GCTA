@@ -135,16 +135,6 @@ Pheno::Pheno() {
     reinit();
     LOGGER << index_keep.size() << " individuals to be included. " << index_keep_male.size() << " males, " << index_keep_sex.size() - index_keep_male.size() << " females, " << index_keep.size() - index_keep_sex.size() <<" unknown." << std::endl;
 
-    /*
-    vector<string> filter_marker;
-    for(int i = 0; i < index_keep.size(); i++){
-        filter_marker.push_back(mark[index_keep[i]]);
-    }
-
-    if(hasVectorDuplicate(filter_marker)){
-        LOGGER.e(0, "duplicated sample IDs.");
-    }
-    */
 
 }
 
@@ -203,7 +193,6 @@ void Pheno::reinit(){
         int8_t curSex = sex[curIndex];
         if(curSex == 1){
             index_keep_male.push_back(curIndex);
-            //index_keep_male_extract.push_back(curSexIndex);
             index_keep_male_extract.push_back(i);
             index_keep_sex.push_back(curIndex);
             curSexIndex++;
@@ -375,7 +364,6 @@ void Pheno::read_psam(string psam_file){
             }else{
                 LOGGER.e(0, "only " + to_string(ncol) + " columns for the FAM file which has at least 6 columns.");
             }
-            //pheno.push_back(strtod("nan", NULL)); //5
         }else{
             bool foundFID;
             iFID = findElementVector(head, string("#FID"), foundFID); 
@@ -416,7 +404,6 @@ void Pheno::read_psam(string psam_file){
             }else if(sex_item == "2"){
                 sex_code = 2;
             }// others all unknown
-            //sex[i] = std::stoi(lists[iSEX][i]);
             sex[i] = sex_code;
             if(iPAT != -1){
                 fa_id[i] = lists[iPAT][i];
@@ -539,7 +526,6 @@ void Pheno::read_fam(string fam_file) {
         last_length = line_elements.size();
 
         index_keep.push_back(line_number - 1);
-        //LOGGER.p(0, to_string(line_number) + " subjects in fam processed");
     }
     num_ind = fid.size();
     num_keep = index_keep.size();
@@ -563,7 +549,6 @@ vector<string> Pheno::get_id(int from_index, int to_index, string delim ){
     for(int index = from_index; index <= to_index; index++){
         int raw_index = index_keep[index];
         out_id.push_back(fid[raw_index] + delim + pid[raw_index]);
-        //out_id.push_back(mark[raw_index]);
     }
     return out_id;
 }
@@ -648,29 +633,6 @@ void Pheno::set_keep(vector<string>& indi_marks, vector<string>& marks, vector<u
     keeps = remain_index;
 
     LOGGER.i(0, string("After ") + (isKeep?"keeping":"removing") +  " individuals, " + to_string(keeps.size()) + " subjects remain.");
-/* 
-    std::sort(indi_marks.begin(), indi_marks.end());
-    vector<uint32_t> pIN;
-    uint32_t counter = 0;
-    for(auto& item_mark : marks){
-        if(std::binary_search(indi_marks.begin(), indi_marks.end(), item_mark)){
-            pIN.push_back(counter);
-        }
-        counter++;
-    }
-
-    if(isKeep){
-        auto common = [&pIN](int key) ->bool{
-            return std::find(pIN.begin(), pIN.end(), key) == pIN.end();
-        };
-        keeps.erase(std::remove_if(keeps.begin(), keeps.end(), common), keeps.end());
-    }else{
-        auto diff = [&pIN](int key) ->bool{
-            return std::find(pIN.begin(), pIN.end(), key) != pIN.end();
-        };
-        keeps.erase(std::remove_if(keeps.begin(), keeps.end(), diff), keeps.end());
-    }
-    */
 
 }
 
@@ -715,30 +677,6 @@ void Pheno::update_pheno(vector<string>& indi_marks, vector<double>& phenos){
     }
     index_keep = indicies;
 
-    /*
-    for(int i = 0; i < pheno_index.size(); i++){
-        double temp_update_pheno = phenos[update_index[i]];
-        int raw_index = pheno_index[i];
-        if(std::binary_search(index_keep.begin(), index_keep.end(), raw_index) &&
-                (!std::isnan(temp_update_pheno))){
-            pIN.push_back(raw_index);
-            pheno[raw_index] = temp_update_pheno;
-        }
-    }
-
-    index_keep = pIN;
-
-    for(auto& index : index_keep){
-        auto lower = std::lower_bound(indi_marks.begin(), indi_marks.end(), mark[index]);
-        int lower_index = lower - indi_marks.begin();
-        if(lower != indi_marks.end() && (*lower) == mark[index] && ! std::isnan(phenos[lower_index])){
-            pIN.push_back(index);
-            pheno[index] = phenos[lower_index];
-        }
-    }
-
-    index_keep = pIN;
-    */
 }
 
 
@@ -777,7 +715,6 @@ int Pheno::registerOption(map<string, vector<string>>& options_in){
     addOneFileOption("pheno_file", "", "--fam", options_in, options);
     options_in.erase("--fam");
     addOneFileOption("sample_file", "", "--sample", options_in, options);
-    // options_in.erase("--sample");
 
     addOneFileOption("pheno_file", ".fam", "--bpfile", options_in, options);
     addOneFileOption("psam_file", ".psam", "--pfile", options_in, options);
@@ -788,9 +725,7 @@ int Pheno::registerOption(map<string, vector<string>>& options_in){
 
 
     addOneFileOption("keep_file", "", "--keep", options_in, options);
-    //options_in.erase("--keep");
     addOneFileOption("remove_file", "", "--remove", options_in,options);
-    //options_in.erase("--remove"); // also may use in the GRM
     
     addOneFileOption("sex_file", "", "--update-sex", options_in, options);
 

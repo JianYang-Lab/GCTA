@@ -765,7 +765,6 @@ void GenotypeData::read_snp_sets(string snpset_file, vector<string> &set_name, v
     vector<string> snp_name = result.snpNames;
     in_snpset.close();
     update_id_map_kp(snp_name, _snp_name_map, _include);
-    // cout  << "snpset[0] size: " << snpset[0].size() << endl;
     LOGGER << snp_name.size() << " SNPs in " << snpset.size() << " sets have been included." << endl;
 }
 

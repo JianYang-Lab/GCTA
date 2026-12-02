@@ -44,7 +44,6 @@ public:
         if(sub_miss) delete[] sub_miss;
         if(geno_buf) posix_mem_free(geno_buf);
         if(mask_buf) posix_mem_free(mask_buf);
-        //if(stdGeno) posix_mem_free(stdGeno);
         if(geno) delete geno;
     };
 
@@ -101,7 +100,6 @@ private:
 
 
     double GRM_table[Constants::NUM_MARKER_READ][8];
-    //double lookup_GRM_table[Constants::NUM_MARKER_READ / num_marker_block][num_lookup_table];
     double (*lookup_GRM_table)[num_lookup_table] = NULL;
 
     vector<uint16_t> elements = {0, 2, 3, 4, 5, 6, 7};

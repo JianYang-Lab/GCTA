@@ -289,13 +289,6 @@ int MRAnalysis::read_mtcojofile(string mtcojolist_file, double gwas_thresh, int 
 
     // reset SNP variables
     update_meta_snp(_meta_snp_name_map, _meta_snp_name, _meta_remain_snp);
-//    _meta_snp_name.clear(); _meta_remain_snp.clear();
-//    _meta_snp_name.resize(nsnp); _meta_remain_snp.resize(nsnp);
-//    for( i=0, iter=_meta_snp_name_map.begin(); iter!=_meta_snp_name_map.end(); i++, iter++) {
-//        _meta_snp_name[i] = iter->first;
-//        iter->second = i;
-//        _meta_remain_snp[i] = i;
-//    }
     LOGGER.i(0, to_string(nsnp) + " SNPs in common between the target trait and the covariate trait(s).");
     // Read the meta analysis
     eigenVector snp_freq_buf(nsnp), snp_b_buf(nsnp), snp_se_buf(nsnp), snp_pval_buf(nsnp), snp_n_buf(nsnp);
@@ -783,7 +776,6 @@ int indi_heidi_outlier_topsnp_iter(eigenVector bxy, eigenMatrix &cov_bxy, eigenV
     double pval_thresh = 5e-8;
     vector<int> ci_index;
     // 1. removing SNPs with significant bzy
-    //ci_index = keep_non_associate_snp(bzy_pval, indices_snp, kept_ID, meta_snp_name_map, pval_thresh);
     ci_index.resize(n_indices_snp);
     for(int i=0; i<n_indices_snp; i++) ci_index[i] = i;
 
@@ -877,7 +869,6 @@ vector<double> MRAnalysis::gsmr_meta(vector<string> &snp_instru, eigenVector bzx
     indices_snp = clumping_meta(bzx_chival, snp_flag, gwas_thresh, wind_size, r2_thresh);
     int n_indices_snp = indices_snp.size();
 
-    //LOGGER.i(0, to_string(n_indices_snp) + " index SNPs are obtained from the clumping analysis of the " + nsnp + " genome-wide significant SNPs.");
 
     std::stringstream ss1, ss2;
     ss1 << std::scientific << std::setprecision(1) << gwas_thresh;

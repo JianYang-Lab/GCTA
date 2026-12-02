@@ -38,7 +38,6 @@ public:
     bool getCovarX(const vector<string> &sampleIDs, vector<double> &X, vector<uint32_t> &keep_index);
     bool getEnvirX(const vector<string> &sampleIDs, vector<double> &X, vector<uint32_t> &keep_index);  
     bool setCovarMapping(bool is_rcovar, vector<vector<string>> *map_order = NULL);
-    const vector<string>& getSampleID() const;
 
     static int registerOption(map<string, vector<string>>& options_in);
     static void processMain();

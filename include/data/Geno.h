@@ -236,7 +236,6 @@ private:
     vector<uint32_t> keepMaleExtractIndex;
     uintptr_t *maleMaskPtr = NULL;
     uintptr_t *maleMaskInterPtr = NULL; 
-    //uintptr_t *maleMaskExtractPtr = NULL;
 
     //BGEN
     int bgenRawGenoBuf1PtrSize;

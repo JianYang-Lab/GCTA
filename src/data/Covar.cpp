@@ -394,10 +394,6 @@ Covar::Covar(){
     LOGGER.i(0, to_string(sample_id.size()) + " common individuals among the covariate files to be included.");
 }
 
-const vector<string>& Covar::getSampleID() const{
-    return this->sample_id;
-}
-
 bool Covar::setCovarMapping(bool is_rcovar, vector<vector<string>> *map_order){
     string err_string;
     if(is_rcovar){
@@ -589,7 +585,6 @@ bool Covar::getCovarX(const vector<string> &sampleIDs, vector<double> &X, vector
         for(int j = 0; j < labelp["LABEL_MAX_VALUE"]; j++){
             auto &cur_table = labels_rcovar_mapping[map_rindex];
             std::transform(covar_index.begin(), covar_index.end(), X.begin() + base_pos + j * common_sample_size, [&cur_table, &covarp](int pos){ return cur_table[(int)covarp[pos]];});
-            //std::transform(covarp.begin(), covarp.end(), X.begin() + base_pos + j * common_sample_size, [&cur_table](double covar){ return cur_table[(int)covar];});
             map_rindex++;
         }
     }
@@ -634,19 +629,6 @@ bool Covar::getCovarXRaw(const vector<string> &sampleIDs, vector<double> &X, vec
     }
 
     return true;
-/*  // can't be paralleled
-    for(int j = 0; j < sizeof(covars) / sizeof(covars[0]); j++){
-        auto &pcovar = *covars[j];
-        int base_position = base_X_positions[j] * common_sample_size;
-        #pragma omp parallel for
-        for(int i = 0; i < pcovar.size(); i++){ 
-            auto &t_covar = pcovar[i];
-            int temp_begin_pos = base_position + i * common_sample_size;  
-            std::transform(covar_index.begin(), covar_index.end(), X.begin() + temp_begin_pos, 
-                    [&t_covar](int pos){return t_covar[pos];});
-        }
-    }
-*/
 }
 
 bool Covar::getEnvirX(const vector<string> &sampleIDs, vector<double> &X, vector<uint32_t> &keep_index){
@@ -866,7 +848,3 @@ int Covar::registerOption(map<string, vector<string>>& options_in){
 void Covar::processMain(){
     LOGGER.e(0, "no main function in covariate yet.");
 }
-
-
-//template void Covar::read_covar(string filename, vector<string>& sub_list, vector<vector<int8_t>>* covar, vector<map<string, int8_t>>* labels, vector<int>* keep_row_p);
-//template void Covar::read_covar(string filename, vector<string>& sub_list, vector<vector<double>>* covar, vector<map<string, double>>* labels, vector<int>* keep_row_p);

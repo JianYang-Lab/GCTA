@@ -73,12 +73,9 @@ public:
     void output_res(const vector<uint8_t> &isValids, const vector<uint32_t> markerIndex);
     void output_res_2df(const vector<uint8_t> &isValids, const vector<uint32_t> markerIndex);
 
-    //void readGenoSample(uint64_t *buf, int num_marker);
     void genRandY(uint64_t *buf, int num_marker);
     void estBeta(uint64_t *buf, int num_marker);
 
-    //void output(string filename);
-    //void initMarkerVars();
 
 
     double MCREML(const Ref<const SpMat> fam, const Ref<const VectorXd> pheno, bool &isSig);
@@ -92,7 +89,6 @@ public:
     static int registerOption(map<string, vector<string>>& options_in);
     static void processMain();
     void processFAM(vector<function<void (uintptr_t *, const vector<uint32_t> &)>> callBacks);
-    //void processFAM();
 
 
 private:
@@ -143,8 +139,6 @@ private:
     vector<uint8_t> bValids;
  
 
-    //std::mutex chisq_lock;
-    //
     //REML
     std::vector<SpMat, Eigen::aligned_allocator<SpMat>> A;
     void logLREML(const Ref<const VectorXd> pheno, vector<double> &varcomp, double &logL, double *Hinv=NULL);
@@ -183,7 +177,6 @@ private:
     int mcTrails;
 
 
-    //void reg_thread(uint8_t *buf, int from_marker, int to_marker);
     bool bSaveBin = false;
     bool bNoSaveMarker = false;
     bool hasInfo = false;
@@ -218,7 +211,6 @@ private:
     void calculate_spa(uintptr_t *genobuf, const vector<uint32_t> &markerIndex);
     void calculate_spa_marker(uintptr_t *genobuf, const vector<uint32_t> &markerIndex);
     void getX(uintptr_t *genobuf, const vector<uint32_t> &markerIndex);
-    //void conditionCovarRegBin(Eigen::Ref<VectorXd> pheno);
     bool binGridREML(const SpMat& fam, Ref<VectorXd> est_a, int maxIter, double threshold);
     double binLogL(double cur_tao, const SpMat& fam, const SpMat& W, const Ref<VectorXd> Y, const Ref<MatrixXd> X);
 

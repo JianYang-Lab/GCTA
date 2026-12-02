@@ -55,7 +55,6 @@ public:
     vector<uint32_t> get_extract_index_autosome(); // return the extract index for autosome; //not raw index
     vector<uint32_t> get_extract_index_X();
     int getMIndex(uint32_t raw_index);
-    //uint64_t getStartPosSize(uint32_t raw_index);
     void getStartPosSize(uint32_t raw_index, uint64_t &pos, uint64_t &size);
     bool isEffecRev(uint32_t extractedIndex);
     bool isEffecRevRaw(uint32_t rawIndex);

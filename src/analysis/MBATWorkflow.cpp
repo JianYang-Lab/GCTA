@@ -44,7 +44,6 @@ void MBATWorkflow::runGene() {
     // GC:  If this option is specified, p-values will be adjusted by the genomic control method.
     // By default, the genomic inflation factor will be calculated from the summary-level statistics
     // of all the SNPs unless you specify a value, e.g. --cojo-gc 1.05.
-    std::cout << " StatFunc::pchisq(1e100, 1):" << std::to_string(Distributions::chiSquareUpperSentinel(1e100, 1.0)) << " " << Distributions::chiSquareUpperSentinel(1e100, 1.0) << std::endl;
     GenotypeData::SummaryStatistics summary;
     init_summary_statistics(_options.summaryFile, _options.genomicControl, _options.genomicControlValue, _options.frequencyThreshold, false, summary);
     int snp_num = _include.size();
@@ -103,7 +102,6 @@ void MBATWorkflow::runGene() {
         << " (set by --fastBAT-ld-cutoff 0.9 as default)." << std::endl;
     LOGGER << "For computing mBAT test statistics, top principal components are selected to explain at least "<< _options.svdGamma * 100
         << "% of variance in LD (set by --mBAT-svd-gamma 0.9 as default)." << std::endl;
-    //int mapped = gene_mapped_idx.size();
     std::vector<std::string> min_snp_name(mapped);
     std::vector<double> min_snp_pval(mapped);
     std::vector<int> snp_num_in_gene(mapped);
@@ -113,7 +111,6 @@ void MBATWorkflow::runGene() {
     std::ofstream rogoodsnp;
     if (_options.writeSnpset) {
         rogoodsnp.open(rgoodsnpfile.c_str());
-        // rogoodsnp << "gene\tsnp" << std::endl;
     }
     ////////////////////////////////////////////////////
     Eigen::VectorXd P_mBATcombo, P_mbat_svd_prop, fastbat_gene_pvalue, Chisq_mBAT,chisq_o;
@@ -159,9 +156,7 @@ void MBATWorkflow::runGene() {
         snp_num_in_gene_mBAT[j] = snp_num_in_gene[j];
         if(!skip && snp_num_in_gene[j] > 10000){
             LOGGER << "The following genes have > 10000 SNPs which may take at least a few minutes for each test. You may consider removing these genes from the input list if it takes too much time." << std::endl;
-            // for (int k = 0; k < snp_indx.size(); k++) {
             LOGGER << gene_name[gene_ori_idx] << std::endl; // "\t"<< _snp_name[snp_indx[k]]<< std::endl;
-            // }
         }
     }
 
@@ -190,10 +185,6 @@ void MBATWorkflow::runGene() {
 
         snp_num_in_gene[j] = snp_indx.size();  // assume snp_name_index is ordered and continuous
         snp_num_in_gene_mBAT[j] = snp_num_in_gene[j];
-        // if(!skip && snp_num_in_gene[j] > 10000){
-        //    LOGGER<<"Warning: Too many SNPs in the gene region [" << gene_name[gene_ori_idx] << "]. Maximum limit is 10000. This gene is ignored in the analysis."<<std::endl;
-           // skip = true;
-        // }
         if(skip){
             P_mBATcombo[j] = 2.0;
             snp_num_in_gene[j] = 0;
@@ -249,7 +240,6 @@ void MBATWorkflow::runGene() {
             fastbat_gene_pvalue[j]
         };
         MBAT::writeGeneRow(ofile, record, _options.printAllP);
-       // LOGGER << "mBAT-combo analysis for " << gene_ori_idx+1 << "/"<< gene_num << "-th gene [" << gene_name[gene_ori_idx] << "] has been completed." << std::endl;
     }
     ofile.close();
     rogoodsnp.close();
@@ -267,7 +257,6 @@ void MBATWorkflow::runSet() {
     std::vector< std::vector<std::string> > snpset;
     read_snp_sets(_options.snpsetFile, set_name, snpset);
     int set_num = set_name.size();
-    //cout << "snpset size: " << snpset[0].size();
 
     // read SNP association results
     std::vector<std::string> snp_name;
@@ -315,14 +304,12 @@ void MBATWorkflow::runSet() {
     std::vector<double> min_snp_pval(set_num);
     std::vector<int> snp_num_in_set(set_num); // = snp_num_in_set
     std::vector<int> snp_num_in_set_mBAT(set_num); // = snp_num_in_set_mBAT;
-    // std::map<std::string, int>::iterator iter1, iter2;
     std::map<std::string, int>::iterator iter;
     std::map<std::string, int> snp_name_map;
     std::string rgoodsnpfile = _out + ".set.snpset.mbat";
     std::ofstream rogoodsnp;
     if (_options.writeSnpset) {
         rogoodsnp.open(rgoodsnpfile.c_str());
-        // rogoodsnp << "set\tsnp" << std::endl;
     }
     for (i = 0; i < snp_name.size(); i++) snp_name_map.insert(std::pair<std::string,int>(snp_name[i], i));
     ////////////////////////////////////////////////////
@@ -357,10 +344,7 @@ void MBATWorkflow::runSet() {
         snp_num_in_set_mBAT[i] = snp_indx.size();
         if(!skip && snp_num_in_set[i] > 10000){
             LOGGER << "The following sets have > 10000 SNPs which may take at least a few minutes for each test. You may consider removing these genes from the input list if it takes too much time." << std::endl;
-            // for (int k = 0; k < snp_indx.size(); k++) {
             LOGGER << set_name[i]  << std::endl; // "\t" << snp_name[snp_indx[k]] << std::endl;
-            // }
-            // skip = true;
         }
     }
 
@@ -376,10 +360,6 @@ void MBATWorkflow::runSet() {
         }
         snp_num_in_set[i] = snp_indx.size();
         snp_num_in_set_mBAT[i] = snp_indx.size();
-        // if(!skip && snp_num_in_set[i] > 20000){
-        //     LOGGER<<"Warning: Too many SNPs in the set ["<<set_name[i]<<"]. Maximum limit is 20000. This gene is ignored in the analysis."<<std::endl;
-        //     skip = true;
-        // }
         if(skip){
             P_mBATcombo[i] = 2.0;
             snp_num_in_set[i] = 0;
@@ -423,7 +403,6 @@ void MBATWorkflow::runSet() {
             Chisq_mBAT[i], P_mBATcombo[i], P_mbat_svd_prop[i], chisq_o[i], fastbat_set_pvalue[i]
         };
         MBAT::writeSetRow(ofile, record, _options.printAllP);
-       // LOGGER << "mBAT-combo analysis for " << gene_ori_idx+1 << "/"<< gene_num << "-th gene [" << gene_name[gene_ori_idx] << "] has been completed." << std::endl;
     }
     ofile.close();
     rogoodsnp.close();

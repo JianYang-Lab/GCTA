@@ -65,7 +65,6 @@ void addMFileListsOption(string key_store, string append_string, string key_name
                         return false;
                     });
             m_files.erase(ends, m_files.end());
-            //LOGGER.i(0, to_string(m_files.size()) + " unique items in [" + list_filename + "].");
 
             vector<string> mc_files;
             for(auto &temp_fname : m_files){

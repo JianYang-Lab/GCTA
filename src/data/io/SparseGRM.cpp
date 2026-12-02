@@ -20,7 +20,6 @@ void readSparseGRM(const string &filename, SpMat& fam, const vector<string> &ids
     vector<string> sublist = Pheno::read_sublist(filename + ".grm.id");
     vector<uint32_t> fam_index;
     vector_commonIndex(sublist, ids, fam_index, remain_index);
-    //LOGGER.i(0, "DEBUG: " + to_string(fam_index.size()) + " subjects remained");
 
     //Fix index order to outside, that fix the phenotype, covar order
     vector<size_t> index_list_order = sort_indexes(remain_index);
@@ -80,13 +79,6 @@ void readSparseGRM(const string &filename, SpMat& fam, const vector<string> &ids
         }
     }
     pair_list.close();
-    /*
-    std::ofstream out("test.txt");
-    for(int i = 0; i < id1.size(); i++){
-        out << id1[i] << "\t" <<  id2[i] << "\t" << grm[i] << std::endl;
-    }
-    out.close();
-    */
 
     auto sorted_index = sort_indexes(id2, id1);
 

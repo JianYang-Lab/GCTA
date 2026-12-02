@@ -60,25 +60,6 @@ void GenotypeData::read_grm(string grm_file, vector<string> &grm_id, bool out_id
     if (!dont_read_N) _grm_N = data.counts;
 }
 
-void GenotypeData::rm_cor_indi(double grm_cutoff) {
-    LOGGER << "Pruning the GRM with a cutoff of " << grm_cutoff << " ..." << endl;
-    vector<string> removed_ID = GRMManipulation::correlatedSamples(_grm, _keep, _fid, _pid, grm_cutoff);
-    update_id_map_rm(removed_ID, _id_map, _keep);
-    LOGGER << "After pruning the GRM, there are " << _keep.size() << " individuals (" << removed_ID.size() << " individuals removed)." << endl;
-}
-
-void GenotypeData::adj_grm(double adj_grm_fac) {
-    LOGGER << "Adjusting the GRM for sampling errors ..." << endl;
-    GRMManipulation::adjust(_grm, _grm_N, _keep, adj_grm_fac);
-}
-
-void GenotypeData::dc(int dosage_compen) {
-    LOGGER << "Parameterizing the GRM under the assumption of ";
-    if (dosage_compen == 1) LOGGER << "full dosage compensation ..." << endl;
-    else if (dosage_compen == 0) LOGGER << "no dosage compensation ..." << endl;
-    GRMManipulation::dosageCompensate(_grm, _keep, _sex, dosage_compen);
-}
-
 void GenotypeData::read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log) {
     grm_files = GRMMerge::readFileList(merge_grm_file, out_log);
 }

@@ -345,7 +345,6 @@ int main(int argc, char *argv[]){
         if(is_threaded) {
             LOGGER.i(0, "The program will be running with up to " + std::to_string(thread_num) + " threads.");
         }
-        //ThreadPool *threadPool = ThreadPool::GetPool(thread_num - 1);
         //avoid auto parallel
 
         processMains[mains[0]]();
@@ -376,7 +375,6 @@ int main(int argc, char *argv[]){
         float mem = roundf(1000.0 * getMemPeakKB() / 1024/1024) / 1000.0;     
         LOGGER.setprecision(3);
         LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
-        //system("cat /proc/$PPID/status");
     }
     #endif
  

@@ -236,7 +236,6 @@ void LD::processMain(){
                 if((!geno_buffer[!cur_buffer]) && (!chr_ends)){
                     continue;
                 }
-                //ld.deduceLD();
                 ld.calcLD();
                 LOGGER.p(0, to_string_precision(cur_index_marker * 100.0 / total_num_marker, 2) + "% finished.");
             }

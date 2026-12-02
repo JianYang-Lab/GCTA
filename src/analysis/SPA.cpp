@@ -12,8 +12,6 @@ using Eigen::ArrayXd;
 
 
     double SPA::K1adj(double t1, double q){
-        //ArrayXd temp1 = mu1 * (-geno * t1).exp() + mu;
-        //ArrayXd temp2 = mu * geno;
         if(bFast){
             double temp2dtemp1 = ((muNZ * gNZ)/((1.0 - muNZ) * (-gNZ * t1).exp() + muNZ)).sum();
             return temp2dtemp1 + NAmu + NAsigma * t1 - q;
@@ -69,8 +67,6 @@ using Eigen::ArrayXd;
     double SPA::getSaddleProb(double zeta, double q){
         KS ks;
         KorgK2(zeta, &ks);
-        //double k1 = Korg(zeta);
-        //double k2 = K2(zeta);
         double k1 = ks.k1;
         double k2 = ks.k2;
         double pval = 0;
@@ -133,16 +129,6 @@ using Eigen::ArrayXd;
             }
             res.root = t1;
             res.nIter = nIter;
-            /*
-               if(!res.bConverge){
-               printVector(K1evals, "K1eval");
-               printVector(prevJumps, "prevJump");
-               printVector(K2evals, "K2eval");
-               printVector(newK1s, "newK1");
-               printVector(tnews, "tnew");
-            //output the tempory
-            }
-            */
             return(res);
         }
     }
@@ -152,13 +138,7 @@ SPA::SPA(const Eigen::VectorXd &mu, double q, double qinv, const Eigen::Ref<cons
         nSample = mu.size();
         this->q = q;
         this->qinv = qinv;
-        //new (&geno) Map<VectorXd>(xp, nSample);
         this->geno = rgen.array();
-        //LOGGER << "geno address: " << static_cast<void *>(geno.data()) << std::endl;
-        //LOGGER << "orig address: " << static_cast<void *>(rgen.data()) << std::endl;
-        //LOGGER.e(0, "debug");
-        //double gPos = (geno.array()>0).select(geno, 0).sum();
-        //double gNeg = (geno.array()<0).select(geno, 0).sum();
         gPos = 0;
         gNeg = 0;
         for(int i = 0; i < nSample; i++){

@@ -203,7 +203,6 @@ Logger& Logger::operator<<(std::ostream& (*op)(std::ostream&)){
     (*op)(cout);
     if(m_stat !=PROGRESS){
         (*op)(m_logFile);
-        //m_logFile.flush();
     }
     return *m_pThis;
 }

@@ -123,9 +123,6 @@ protected:
     int read_grm_id(string grm_file, vector<string> &grm_id, bool out_id_log, bool read_id_only);
     void read_grm(string grm_file, vector<string> &grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
     void read_grm_filenames(string merge_grm_file, vector<string> &grm_files, bool out_log = true);
-    void rm_cor_indi(double grm_cutoff);
-    void adj_grm(double adj_grm_fac);
-    void dc(int dosage_compen);
 
     template<typename ElemType>
     void makex(int j, vector<ElemType> &x, bool minus_2p = false) {

@@ -324,8 +324,6 @@ uint32_t Marker::getNextSize(const vector<uint32_t> &rawRef, uint32_t curExtract
         isSexXY = 0;
     }
 
-    //isSexXY = (cur_chr == mapCHR("X", success)); // 1 X
-    //isSexXY = (cur_chr == mapCHR("Y", success)? 2 : 0); // 2 Y;
 
     fileIndex = getMIndex(cur_index);
     uint32_t rawIndexLimits = raw_limits[fileIndex];
@@ -531,10 +529,7 @@ void Marker::read_bim(string bim_file) {
     uint8_t chr_item;
     while(std::getline(bim, line)){
         line_number++;
-        //std::istringstream line_buf(line);
-        //std::istream_iterator<string> begin(line_buf), end;
         vector<string> line_elements;
-        //vector<string> line_elements(begin, end);
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
         if(line_elements.size() < Constants::NUM_BIM_COL) {
@@ -649,7 +644,6 @@ vector<pair<string, vector<uint32_t>>> Marker::read_gene(string gfile){
             bool isSetEnd = false;
             for(uint32_t marker_index = 0; marker_index < index_extract.size(); marker_index++){
                 uint32_t temp_index = index_extract[marker_index];
-                //LOGGER << temp_index << "\t" << (int)chr_item << "\t" << (int)chr[temp_index] << std::endl;
                 if(chr[temp_index] == chr_item){
                     if((!isSetStart)){
                         chrStartIndex = marker_index;
@@ -666,10 +660,7 @@ vector<pair<string, vector<uint32_t>>> Marker::read_gene(string gfile){
             if(isSetStart){
                 if(!isSetEnd) chrEndIndex = index_extract.size() - 1;
             }else{
-                //LOGGER << "gene " << curGeneName << " can not find, chr: " <<  int(chr_item) << std::endl;
-                //curChrItem = chr_item;
                 continue;
-                //LOGGER.e(0, " line " + to_string(line_number) + ", chromosome information can't be found in the genotype file");
             }
             curChrItem = chr_item;
         }
@@ -779,7 +770,6 @@ void Marker::read_bgen_index(string bgen_file){
     LOGGER.i(0, "Loading bgen index from [" + index_fname + "]...");
     rc = sqlite3_open_v2(query_file.c_str(), &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, NULL);
 
-    //string prompt_index = "'gcta64 --bgen test.bgen --bgen-index --out test.bgen.bgi' or 'bgenix -g test.bgen -index'";
     string prompt_index = "'bgenix -g test.bgen -index'";
     if(rc){
         LOGGER.e(0, "can't open the index file: " + string(sqlite3_errmsg(db)) + 
@@ -1020,8 +1010,6 @@ MarkerInfo Marker::extractBgenMarkerInfo(FILE *h_bgen, uint64_t &pos){
 
     uint64_t snp_start = ftell(h_bgen);
 
-    //auto len_comp = read1Byte<uint32_t>(h_bgen); 
-    //fseek(h_bgen, len_comp, SEEK_CUR);
 
     MarkerInfo markerInfo;
     markerInfo.chr = chr;
@@ -1209,8 +1197,6 @@ vector<string> Marker::read_snplist(string snplist_file) {
     int last_length = 0;
     while(std::getline(if_snplist, line)){
         line_number++;
-        //std::istringstream line_buf(line);
-        //std::istream_iterator<string> begin(line_buf), end;
         vector<string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
@@ -1287,8 +1273,6 @@ int Marker::registerOption(map<string, vector<string>>& options_in){
     }
 
     bool filterChrFlag = false;
-    //static map<string, string> options;
-    //static map<string, int> options_i;
     
     static bool specifiedChrFlag = false;
 
