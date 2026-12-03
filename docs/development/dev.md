@@ -70,6 +70,17 @@ For a clean validation build, configure a separate Release directory and run the
 - `cli.legacy.differential`: the legacy CLI against the pinned reference binary, configured with `GCTA_LEGACY_REFERENCE`; artifacts must match byte-for-byte without normalization.
 - `style.audit`: `clang-format`, `ruff`, include-group order, `#pragma` rules and the naming rules in `AGENTS.md`.
 
+### Differential reference binary
+
+The reference binary is built from commit `2357c4a` (Release, Linux x86-64, GCC 16.2) and lives outside the repository and outside `/tmp`, which is a tmpfs that is wiped on reboot:
+
+```text
+/home/kai/.cache/gcta-reference-2357c4a/gcta64
+sha256 e0093ccbae36a23dcbf436d03616ca2eac4643170992db96e9bc887203ac46cc
+```
+
+It was rebuilt on 2026-12-03 after a reboot deleted the previous copy (sha256 `b2fbbaec...`). The hashes differ only because the binary embeds its build timestamp, so a bit-identical rebuild is impossible; the rebuilt binary reproduced all 58 differential scenarios byte-for-byte against the then-current code before it was adopted. To rebuild it, check out `2357c4a` in a separate worktree, configure with `-DGCTA_BUILD_TESTING=OFF`, build the `gcta64` target and confirm that the differential suite passes. Do not replace it with a binary from any other commit.
+
 When migrating a workflow:
 
 1. Add regression tests against the legacy implementation first. Use independent numerical oracles where practical; exit-code-only tests are insufficient for statistical code.
