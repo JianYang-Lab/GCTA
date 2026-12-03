@@ -17,7 +17,7 @@ src/infra/                 include/infra/
 
 Module groups:
 
-- `cli`: the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parseLegacyInvocation`, `validateLegacyInvocation`, `dispatchLegacyInvocation`).
+- `cli`: the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, option-file readers (`OptionFile.cpp`), subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parseLegacyInvocation`, `validateLegacyInvocation`, `dispatchLegacyInvocation`).
 - `individual`: phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state used by the legacy drivers; `individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
 - `summary`: summary statistics, reference genotypes and association summary output.
 - `analysis/reml`: the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
@@ -29,9 +29,9 @@ Module groups:
 - `analysis/eqtl`: expression input, ERM, and eCOJO.
 - `analysis/simulation`: GWAS and trait simulation.
 - `analysis/stat`: shared statistical helpers (`StatLib`, `Distributions`, `LiabilityScale`).
-- `infra`: logging, option-file and compressed-stream I/O, numerical helpers, threading and utilities.
+- `infra`: the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion, threading and the zlib stream wrapper.
 
-The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string utilities in `infra/CommFunc` have not been consolidated with the v2 modules; do not replace them merely for architectural symmetry.
+The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string helpers in `infra/string_utils.h` have not been consolidated with the v2 modules; do not replace them merely for architectural symmetry.
 
 ## Option dispatch
 

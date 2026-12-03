@@ -30,7 +30,9 @@ src/summary/       association summary statistics and reference data.
 src/analysis/      analysis families (reml, he, grm, mlma, fastgwa, cojo, fastbat,
                    ld, pca, population, mendelian_randomization, eqtl, simulation,
                    stat), including the legacy CLI workflow drivers (*Workflow.cpp).
-src/infra/         v2 logging, I/O, numerical backend, threading, and utilities.
+src/infra/         Logger (spdlog-backed), string/vector/file utilities, system and
+                   memory info, numeric backend and matrix inverse, threading,
+                   and the zlib stream wrapper.
 include/           headers in matching analysis/cli/individual/summary/infra directories.
 third_party/       plink-ng (git submodule), Pgenlib, zstd wrapper.
 cmake/          CPM.cmake, toolchain files.
@@ -231,7 +233,7 @@ before consumers (GRM, FastFAM, LD).
   `CMakeLists.txt`; the `legacyoptions` link list names every legacy workflow
   driver.
 - On Linux, `EIGEN_USE_MKL_ALL` is defined for every target and every library
-  carries the MKL link interface. Do not rely on including `infra/cpu.h` in a
+  carries the MKL link interface. Do not rely on including `infra/numeric_backend.h` in a
   single file to select the MKL backend: weak Eigen template instantiations
   are shared across objects at link time, so a mixed configuration makes the
   numerics depend on link order.
@@ -256,9 +258,10 @@ before consumers (GRM, FastFAM, LD).
   double or float based on the `SINGLE_PRECISION` define.
 - **Statistics**: `Distributions` (chi-square, incomplete beta, Student t,
   Benjamini-Hochberg, weighted chi-square), `LiabilityScale`, `StatLib`
-  (`include/analysis/stat/`), `CommFunc`, `RandomNormal` (`include/infra/`), and the
-  legacy string helpers in `include/infra/utils.hpp` (`split_legacy_string`,
-  `match_legacy_ids`, `first_legacy_string`, `uppercase_legacy`, ...).
+  including the descriptive statistics and `nearlyEqual` (`include/analysis/stat/`),
+  `RandomNormal` (`include/infra/random_normal.h`), and the string and vector
+  helpers in `include/infra/string_utils.h` and `include/infra/vector_utils.h`
+  (`splitFields`, `lookupIndices`, `beforeFirst`, `toUpper`, `argsort`, ...).
 
 ## Genotype file formats
 
@@ -347,7 +350,8 @@ option dispatch. The ACAT implementation is in `src/analysis/fastbat/acat.c` /
 - **Error handling**: use `LOGGER.e(0, "message")` to log and exit; use
   `LOGGER.w(0, "message")` for warnings.
 - **Memory**: use `posix_mem_free` for aligned allocations (see `GRM`
-  destructor); use `mem.hpp` utilities for memory tracking.
+  destructor, `infra/aligned_memory.hpp`); use the `infra/memory_info.h`
+  functions for memory tracking.
 - **File I/O**: use the `Logger` for log output; use standard `FILE*` or
   `std::ofstream` for data output.
 - **Naming**: classes are PascalCase (`Geno`, `GRM`, `FastFAM`); methods are
