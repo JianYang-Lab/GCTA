@@ -366,6 +366,8 @@ gcta_add_unit_test(async.buffer async_buffer_test LIBRARIES Threads::Threads)
 
 gcta_add_unit_test(thread.pool thread_pool_test LIBRARIES threadpool Threads::Threads)
 
+gcta_add_unit_test(thread.pool_edges thread_pool_edges_test LIBRARIES threadpool Threads::Threads)
+
 gcta_add_unit_test(geno.lifecycle geno_lifecycle_test
     LIBRARIES geno Pgenlib sqlite3 libzstd Threads::Threads zlib OpenMP::OpenMP_CXX
         ${CMAKE_DL_LIBS}
@@ -657,6 +659,8 @@ gcta_add_unit_test(infra.utils infra_utils_test LIBRARIES optionio utils mem tab
 gcta_add_unit_test(cli.option_parser option_parser_test
     LIBRARIES optionparser legacyoptionspec optionspec)
 
+gcta_add_unit_test(cli.option_spec_edges option_spec_edges_test LIBRARIES optionspec)
+
 gcta_add_unit_test(cli.option_catalog option_catalog_test
     LIBRARIES legacyoptionspec optionparser optionspec)
 
@@ -666,6 +670,29 @@ gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES logger Eigen3::E
 
 gcta_add_unit_test(infra.logger logger_test LIBRARIES logger)
 
+gcta_add_unit_test(analysis.reml_optimizer_edges reml_optimizer_edges_test
+    LIBRARIES remloptimizer remlconstraints remlinformation remlinversion remlupdates
+        withinfamilyreml bivariatereml logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.reml_report_variants reml_report_variants_test
+    LIBRARIES remlreport logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.reml_workflow_edges reml_workflow_edges_test
+    LIBRARIES univariateremlworkflow bivariateremlworkflow logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+gcta_add_unit_test(infra.logger_edges logger_edges_test LIBRARIES logger)
+
+gcta_add_unit_test(infra.option_io_edges option_io_edges_test LIBRARIES optionio logger)
+
+gcta_add_unit_test(cli.legacy_option_apply legacy_option_apply_test
+    LIBRARIES legacygeneraloptions legacysimulationoptions legacycojooptions legacybatoptions
+        legacyldoptions legacyremloptions legacydataoptions commfunc logger optionparser optionspec
+        OpenMP::OpenMP_CXX)
+
 add_executable(zfstream_test zfstream_test.cpp)
 gcta_enable_project_warnings(zfstream_test)
 target_include_directories(zfstream_test PRIVATE
@@ -674,6 +701,14 @@ target_include_directories(zfstream_test PRIVATE
 target_link_libraries(zfstream_test zfstream)
 add_test(NAME infra.zfstream COMMAND zfstream_test)
 set_tests_properties(infra.zfstream PROPERTIES LABELS "unit" TIMEOUT 120)
+
+add_executable(zfstream_edges_test zfstream_edges_test.cpp)
+gcta_enable_project_warnings(zfstream_edges_test)
+target_include_directories(zfstream_edges_test PRIVATE
+    "${CMAKE_SOURCE_DIR}" ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
+target_link_libraries(zfstream_edges_test zfstream)
+add_test(NAME infra.zfstream_edges COMMAND zfstream_edges_test)
+set_tests_properties(infra.zfstream_edges PROPERTIES LABELS "unit" TIMEOUT 120)
 
 gcta_add_unit_test(analysis.math_utils math_utils_test
     LIBRARIES commfunc utils logger dcdflib statlib distributions liabilityscale randomnormal
@@ -711,3 +746,40 @@ set_tests_properties(cli.ledger.coverage PROPERTIES
     DEPENDS "${GCTA_LEDGER_DEPENDENCIES}"
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
+
+# Coverage-driven edge tests for analysis kernels and data readers.
+gcta_add_unit_test(analysis.fastgwa_edges fastgwa_edges_test
+    LIBRARIES linearregression distributions logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.grm_edges grm_edges_test
+    LIBRARIES genotypegrm logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.marker_edges marker_edges_test
+    LIBRARIES bgenpayload logger Eigen3::Eigen zlib libzstd
+    MATH)
+
+gcta_add_unit_test(analysis.mlma_loco_edges mlma_loco_edges_test
+    LIBRARIES mlmaloco mlma Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.ld_max_edges ld_max_edges_test
+    LIBRARIES ldmax ldscore logger Eigen3::Eigen
+    MATH)
+
+gcta_add_unit_test(analysis.snp_filter_edges snp_filter_edges_test LIBRARIES snpfilter)
+
+gcta_add_regression_test(analysis.fastgwa_variant_errors test_fastgwa_variants.py option_errors integration)
+gcta_add_regression_test(analysis.fastgwa_inverse_errors test_fastgwa_variants.py inverse_errors integration)
+gcta_add_regression_test(model.linear_model_errors test_fastgwa_variants.py model_linear_errors integration)
+gcta_add_regression_test(model.binary_model_errors test_fastgwa_variants.py model_binary_errors integration)
+gcta_add_regression_test(grm.keep_remove test_grm_variants.py keep_remove unit)
+gcta_add_regression_test(error.grm_partitions test_grm_variants.py partition_errors integration)
+gcta_add_regression_test(grm.cutoff_without_counts test_grm_variants.py cutoff_without_counts unit)
+gcta_add_regression_test(grm.prune_value test_grm_variants.py prune_value unit)
+gcta_add_regression_test(error.bim_format test_marker_edges.py bim_errors integration)
+gcta_add_regression_test(error.chr_filter test_marker_edges.py chromosome_errors integration)
+gcta_add_regression_test(format.ref_allele_ld test_marker_edges.py ref_allele_ld integration)
+gcta_add_regression_test(error.bgen_zstd test_marker_edges.py bgen_zstd_errors integration)
+gcta_add_regression_test(analysis.he_empty_grm test_he_edges.py empty_grm integration)

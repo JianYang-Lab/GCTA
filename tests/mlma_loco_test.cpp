@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <set>
@@ -12,6 +13,9 @@
 #include <vector>
 
 namespace {
+
+using AssociationEvaluator = std::function<MLMA::Result<double>(
+    int, MLMA::Matrix<double>, float*, unsigned long, std::vector<double>&, std::vector<double>&)>;
 
 bool check(bool condition, const char* message) {
     if (condition) return true;
@@ -155,40 +159,42 @@ bool testTwoPhaseDriver() {
     std::vector<double> priorProportions{0.6, 0.4};
     std::vector<double> priorVariances{1.5, 0.9};
 
+    AssociationEvaluator evaluator =
+        [&](int chr, MLMA::Matrix<double> locoGrm, float* genotypes, unsigned long sampleCount,
+            std::vector<double>& proportions, std::vector<double>& variances) {
+            evaluateCalls.push_back("evaluate:" + std::to_string(chr));
+            seenProportions.push_back(proportions);
+            seenVariances.push_back(variances);
+            locoMatrices.push_back(locoGrm);
+            seenGenotypes.push_back(genotypes);
+            if (!check(sampleCount == numIndi, "evaluate passed the wrong sample count")) {
+                return MLMA::Result<double>{};
+            }
+
+            if (call == 0) {
+                proportions.clear();
+                variances = {3.0, 4.0};
+            } else if (call == 1) {
+                proportions.clear();
+                variances = {5.0, 6.0};
+            }
+            call++;
+
+            const unsigned long count = markerCounts[call - 1];
+            MLMA::Result<double> result;
+            result.beta.resize(count);
+            result.se.resize(count);
+            result.pval.resize(count);
+            for (unsigned long i = 0; i < count; i++) {
+                result.beta[i] = chr * 1000.0 + i;
+                result.se[i] = chr * 10.0 + i;
+                result.pval[i] = chr * 0.25 + i;
+            }
+            return result;
+        };
     std::vector<MLMALOCO::Evaluation<double>> evaluations =
         MLMALOCO::evaluate<double>(std::move(state), kp, numIndi, priorProportions, priorVariances,
-                                   [&](int chr, MLMA::Matrix<double> locoGrm, float* genotypes, unsigned long sampleCount,
-                                       std::vector<double>& proportions, std::vector<double>& variances) {
-                                       evaluateCalls.push_back("evaluate:" + std::to_string(chr));
-                                       seenProportions.push_back(proportions);
-                                       seenVariances.push_back(variances);
-                                       locoMatrices.push_back(locoGrm);
-                                       seenGenotypes.push_back(genotypes);
-                                       if (!check(sampleCount == numIndi, "evaluate passed the wrong sample count")) {
-                                           return MLMA::Result<double>{};
-                                       }
-
-                                       if (call == 0) {
-                                           proportions.clear();
-                                           variances = {3.0, 4.0};
-                                       } else if (call == 1) {
-                                           proportions.clear();
-                                           variances = {5.0, 6.0};
-                                       }
-                                       call++;
-
-                                       const unsigned long count = markerCounts[call - 1];
-                                       MLMA::Result<double> result;
-                                       result.beta.resize(count);
-                                       result.se.resize(count);
-                                       result.pval.resize(count);
-                                       for (unsigned long i = 0; i < count; i++) {
-                                           result.beta[i] = chr * 1000.0 + i;
-                                           result.se[i] = chr * 10.0 + i;
-                                           result.pval[i] = chr * 0.25 + i;
-                                       }
-                                       return result;
-                                   });
+                                   evaluator);
 
     calls.insert(calls.end(), evaluateCalls.begin(), evaluateCalls.end());
     const std::vector<std::string> expectedCalls{
@@ -245,13 +251,13 @@ bool testEmptyDriver() {
     bool evaluateCalled = false;
     std::vector<double> proportions{0.5};
     std::vector<double> variances{1.0};
+    AssociationEvaluator evaluator = [&](int, MLMA::Matrix<double>, float*, unsigned long,
+                                         std::vector<double>&, std::vector<double>&) {
+        evaluateCalled = true;
+        return MLMA::Result<double>{};
+    };
     std::vector<MLMALOCO::Evaluation<double>> evaluations = MLMALOCO::evaluate<double>(
-        std::move(state), {}, 3, proportions, variances,
-        [&](int, MLMA::Matrix<double>, float*, unsigned long, std::vector<double>&,
-            std::vector<double>&) {
-            evaluateCalled = true;
-            return MLMA::Result<double>{};
-        });
+        std::move(state), {}, 3, proportions, variances, evaluator);
     return check(evaluations.empty() && !evaluateCalled, "empty evaluate did not stay empty");
 }
 

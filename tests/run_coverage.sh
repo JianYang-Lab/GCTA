@@ -9,6 +9,9 @@ TEST_JOBS="${TEST_JOBS:-${JOBS:-1}}"
 GCOVR="${GCOVR:-gcovr}"
 GCOV="${GCOV:-gcov}"
 MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-90}"
+MIN_FILE_LINE_COVERAGE="${MIN_FILE_LINE_COVERAGE:-90}"
+# Total branch coverage floor; raised as the suite's branch coverage improves.
+MIN_BRANCH_COVERAGE="${MIN_BRANCH_COVERAGE:-0}"
 
 CMAKE_ARGS=()
 if [[ -n "${MKL_DIR:-}" ]]; then
@@ -50,5 +53,11 @@ mkdir -p "${REPORT_DIR}"
     --print-summary \
     --fail-under-line "${MIN_LINE_COVERAGE}" \
     "${BUILD}"
+
+# Per-file line coverage and the total branch coverage floor.
+python3 "${ROOT}/tests/audit_coverage.py" \
+    --summary "${REPORT_DIR}/coverage.json" \
+    --min-file-line "${MIN_FILE_LINE_COVERAGE}" \
+    --min-branch "${MIN_BRANCH_COVERAGE}"
 
 echo "Coverage reports saved to ${REPORT_DIR}"
