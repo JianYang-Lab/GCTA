@@ -56,7 +56,30 @@ CPMAddPackage(
     NAME zlib
     GITHUB_REPOSITORY madler/zlib
     GIT_TAG v1.3.1
-    OPTIONS "ZLIB_BUILD_EXAMPLES OFF")
+    DOWNLOAD_ONLY YES)
+
+# The legacy reference binary resolves libz from the host at run time, and
+# deflate output differs between zlib implementations even at the same level.
+# Link the host library on Unix so gzip artifacts stay byte-identical to the
+# reference; use the fetched zlib, with its bundled DLL, on Windows.
+if(WIN32)
+    set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "Build zlib examples" FORCE)
+    file(MAKE_DIRECTORY ${zlib_BINARY_DIR})
+    add_subdirectory(${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
+else()
+    include(CheckIncludeFile)
+    check_include_file(unistd.h Z_HAVE_UNISTD_H)
+    file(MAKE_DIRECTORY ${zlib_BINARY_DIR})
+    configure_file(${zlib_SOURCE_DIR}/zconf.h.cmakein ${zlib_BINARY_DIR}/zconf.h @ONLY)
+    find_library(GCTA_ZLIB_RUNTIME NAMES z libz.so.1)
+    if(NOT GCTA_ZLIB_RUNTIME)
+        message(FATAL_ERROR "zlib runtime library not found")
+    endif()
+    add_library(zlib INTERFACE)
+    target_include_directories(zlib INTERFACE ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
+    target_link_libraries(zlib INTERFACE ${GCTA_ZLIB_RUNTIME})
+endif()
+
 CPMAddPackage("gh:eigen-mirror/eigen#3.4.0")
 CPMAddPackage("gh:yixuan/spectra@1.1.0")
 

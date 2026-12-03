@@ -894,3 +894,7 @@ foreach(scenario IN ITEMS
     vg_estimators grammar_features error_paths binary_features burden_features)
     gcta_add_regression_test(analysis.fastgwa_matrix.${scenario} test_fastgwa_matrix.py ${scenario} integration)
 endforeach()
+
+# Compressed output must not depend on how the data is chunked or scheduled.
+gcta_add_unit_test(infra.zfstream_determinism zfstream_determinism_test
+    LIBRARIES zfstream Threads::Threads)

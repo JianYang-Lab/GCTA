@@ -8,7 +8,7 @@ Use CMake 3.16 or later and a C++17 compiler. Initialize the plink-ng submodule 
 git submodule update --init
 ```
 
-CPM fetches Eigen 3.4.0, Boost 1.86.0, Spectra 1.1.0, zlib 1.3.1, zstd 1.5.6, and the SQLite 3.46.0 amalgamation. Install GSL and Intel MKL separately when required by the target platform. OpenBLAS is used on AArch64.
+CPM fetches Eigen 3.4.0, Boost 1.86.0, Spectra 1.1.0, the zlib 1.3.1 headers, zstd 1.5.6, and the SQLite 3.46.0 amalgamation. On Linux and macOS the executable links the system `libz` at run time (see the README for why); install GSL and Intel MKL separately when required by the target platform. OpenBLAS is used on AArch64.
 
 The regression suite is currently validated on Linux x86-64. Other platforms require separate validation.
 

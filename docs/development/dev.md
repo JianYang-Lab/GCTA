@@ -81,6 +81,8 @@ sha256 e0093ccbae36a23dcbf436d03616ca2eac4643170992db96e9bc887203ac46cc
 
 It was rebuilt on 2026-12-03 after a reboot deleted the previous copy (sha256 `b2fbbaec...`). The hashes differ only because the binary embeds its build timestamp, so a bit-identical rebuild is impossible; the rebuilt binary reproduced all 58 differential scenarios byte-for-byte against the then-current code before it was adopted. To rebuild it, check out `2357c4a` in a separate worktree, configure with `-DGCTA_BUILD_TESTING=OFF`, build the `gcta64` target and confirm that the differential suite passes. Do not replace it with a binary from any other commit.
 
+The reference must resolve the host `libz` at run time: the commit `2357c4a` build bundles the CPM-fetched zlib through its RUNPATH, whose deflate output differs from the host library's, so a rebuilt reference has to be compared with the differential suite while its `_deps/zlib-build` directory is absent (or stripped from its RUNPATH). The current build links the host `libz` on Unix for the same reason.
+
 When migrating a workflow:
 
 1. Add regression tests against the legacy implementation first. Use independent numerical oracles where practical; exit-code-only tests are insufficient for statistical code.
