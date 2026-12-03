@@ -28,6 +28,8 @@ Run the regression tests:
 ctest --test-dir build/Release --output-on-failure -j 4
 ```
 
+Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates are available on Linux: `tests/run_coverage.sh` (gcov coverage with per-file and branch floors) and `tests/run_sanitizer.sh` (AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer over the integration tests). Both rebuild their own `build/Coverage` or `build/Sanitizer` directory.
+
 Install to the configured prefix, or stage the installation with `DESTDIR`:
 
 ```sh

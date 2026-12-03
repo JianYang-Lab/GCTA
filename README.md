@@ -72,7 +72,9 @@ Regression tests are enabled by default with `GCTA_BUILD_TESTING=ON` and require
 ctest --test-dir build/Release --output-on-failure -j 4
 ```
 
-Tests include independent numerical oracles, format and error paths, and 1/4-thread comparisons. New statistical code should be covered before its legacy implementation is removed.
+The suite combines C++ unit tests, Python regression scenarios with independent numerical oracles, format and error paths, 1/4-thread comparisons, and audits (CLI ledger, coding style). Pass `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` at configure time to also register the differential tests, which compare the legacy CLI against that reference binary artifact by artifact without normalization. New statistical code should be covered before its legacy implementation is removed.
+
+`style.audit` needs `clang-format` and `ruff` on `PATH`; without them the audit is skipped.
 
 For GCC line and branch coverage, install `gcovr` and run:
 
@@ -80,7 +82,13 @@ For GCC line and branch coverage, install `gcovr` and run:
 tests/run_coverage.sh
 ```
 
-The script uses `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. It requires at least 90% line coverage by default; set `MIN_LINE_COVERAGE` to override the threshold. Compilation uses 8 parallel jobs by default while tests run serially; set `BUILD_JOBS` or `TEST_JOBS` to override (`JOBS` remains a backward-compatible override for test parallelism). `GCOVR`, `GCOV`, and `MKL_DIR` can also be set when the defaults are not appropriate.
+The script rebuilds `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. It fails below 90% total line coverage (`MIN_LINE_COVERAGE`), below 90% line coverage in any source file (`MIN_FILE_LINE_COVERAGE`), or below 70% branch coverage (`MIN_BRANCH_COVERAGE`); branch coverage excludes the exception-handling edges the compiler generates, which no test can reach. Compilation uses 8 parallel jobs by default while tests run serially; set `BUILD_JOBS` or `TEST_JOBS` to override (`JOBS` remains a backward-compatible override for test parallelism). `GCOVR`, `GCOV`, and `MKL_DIR` can also be set when the defaults are not appropriate.
+
+For the AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer run over the integration tests:
+
+```sh
+tests/run_sanitizer.sh
+```
 
 #### Install
 
@@ -98,9 +106,41 @@ DESTDIR=/tmp/gcta-install cmake --install build/Release
 
 On Linux, the installed executable locates bundled libraries through `$ORIGIN/../lib` and external libraries, including MKL, through their configured link paths. A separate MKL installation is still required; the installation is not a fully self-contained package.
 
+## Command line
+
+GCTA accepts the historical `--flag` invocations unchanged. It also accepts a subcommand form that is translated to the same flags before parsing, so both forms produce identical output:
+
+```sh
+gcta64 make-grm    --bfile toy --out toy
+gcta64 greml       --grm toy --pheno toy.pheno          # greml bivar [trait1 trait2] for the bivariate model
+gcta64 mlma        --bfile toy --grm toy --pheno toy.pheno   # or: mlma loco
+gcta64 he          --grm toy --pheno toy.pheno          # or: he bivar [trait1 trait2]
+gcta64 pca         --grm toy [pc-count]
+gcta64 cojo        select|joint [options] | cond <snplist> | sblup <lambda>   --bfile ref --cojo-file study.ma
+gcta64 fastbat     gene <ma> <gene-list> | set <ma> <set-list> | segment <ma> [size]
+gcta64 ld          blocks <snplist> | prune <rsq> | score | score-multi <sets> | score-region [size] | max-rsq
+gcta64 gsmr        <exposure-list> <outcome-list>       --bfile ref
+gcta64 mtcojo      <trait-list>                         --bfile ref
+gcta64 ecojo       select <ma> | blup <ma> <lambda>     --bfile ref
+gcta64 erm         [gz | alg <1|2|3>] <expression-file>
+gcta64 simu        qt | cc <cases> <controls>
+gcta64 fst | ibc | paa <ancestral-file> | blup-snp <indi-blup-file>   --bfile toy
+gcta64 pc-loading <pc-file> | project-loading <pc-file> <pc-count> | gwas-adj-pc <pc-file> <list-file>   --bfile toy
+```
+
+The subcommand must be the first argument; the remaining options are passed through in order, and a malformed subcommand fails with a usage line. The complete flag catalogue (178 legacy flags, 147 v2 flags, 293 unique) is declared once in `src/cli/LegacyOptionSpec.cpp`.
+
 ## Development overview
 
-The v2 implementation is organized under `src/{data,analysis,infra}` with mirrored headers in `include/`. Modules expose `registerOption` and `processMain`; unsupported options fall back to `legacy/`. See `docs/development/dev.md` for the module boundaries and migration checklist.
+Sources and headers are mirrored under `src/` and `include/`:
+
+- `cli/`: the flag catalogue, safe typed option parsing, subcommand translation, and the legacy validation and dispatch (`LegacyOptions.cpp`).
+- `individual/`: phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state; `individual/formats/` holds the PLINK, BGEN, dosage and text-format readers and writers.
+- `summary/`: GWAS summary statistics, reference genotypes and association output.
+- `analysis/<family>/`: the analyses grouped by family (`reml`, `he`, `grm`, `mlma`, `fastgwa`, `cojo`, `fastbat`, `ld`, `pca`, `population`, `mendelian_randomization`, `eqtl`, `simulation`, `stat`), including the CLI workflow drivers.
+- `infra/`: logging, option-file and compressed-stream I/O, numeric helpers, threading and utilities.
+
+v2 modules expose `registerOption` and `processMain`; a module claims the main analysis only when every flag is in the v2 catalogue, otherwise the legacy dispatcher in `src/cli/LegacyOptions.cpp` runs. See `docs/development/dev.md` for the module boundaries and verification requirements, `docs/development/known_issues.md` for documented defects and preserved legacy quirks, and `AGENTS.md` for the coding style and the rules that `ctest -R style.audit` enforces.
 
 ## MCP Server
 

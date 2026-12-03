@@ -4,29 +4,34 @@ See [Known issues](known_issues.md) for documented defects and preserved legacy 
 
 ## Source layout
 
-The v2 implementation uses mirrored source and header directories:
+Sources and headers are mirrored:
 
 ```text
+src/cli/                   include/cli/
 src/individual/            include/individual/
 src/individual/formats/    include/individual/formats/
 src/summary/               include/summary/
 src/analysis/<family>/     include/analysis/<family>/
 src/infra/                 include/infra/
-legacy/                    v1 implementation and fallback option parser
 ```
 
-Current module groups include:
+Module groups:
 
-- `individual`: phenotype, marker, genotype and covariate processing; `individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
+- `cli`: the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parseLegacyInvocation`, `validateLegacyInvocation`, `dispatchLegacyInvocation`).
+- `individual`: phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state used by the legacy drivers; `individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
 - `summary`: summary statistics, reference genotypes and association summary output.
+- `analysis/reml`: the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
 - `analysis/he`: HE regression on sparse relationships and vectorized pair products.
-- `analysis/fastbat`: self-contained saddlepoint approximation with caller-supplied means, plus fastBAT and mBAT.
-- `analysis/eqtl`: expression input, ERM, and eCOJO.
-- `analysis/mendelian_randomization`: GSMR and mtCOJO.
 - `analysis/grm`: GRM construction, manipulation, sparse GRM input and relationship I/O.
-- `infra`: common numeric helpers, compressed streams and matrix operations.
+- `analysis/mlma`, `analysis/fastgwa`, `analysis/cojo`, `analysis/fastbat`: the association analyses, including the saddlepoint approximation shared by fastGWA and fastBAT.
+- `analysis/ld`, `analysis/pca`, `analysis/population`: LD scores and pruning, PC adjustment and projection, and Fst/PAA/IBC.
+- `analysis/mendelian_randomization`: GSMR and mtCOJO.
+- `analysis/eqtl`: expression input, ERM, and eCOJO.
+- `analysis/simulation`: GWAS and trait simulation.
+- `analysis/stat`: shared statistical helpers (`StatLib`, `Distributions`, `LiabilityScale`).
+- `infra`: logging, option-file and compressed-stream I/O, numerical helpers, threading and utilities.
 
-The legacy PC-adjustment workflow still uses shared legacy summary support. `StatFunc` and string utilities have not been fully consolidated and must not be replaced merely for architectural symmetry.
+The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string utilities in `infra/CommFunc` have not been consolidated with the v2 modules; do not replace them merely for architectural symmetry.
 
 ## Option dispatch
 
@@ -35,13 +40,17 @@ The legacy PC-adjustment workflow still uses shared legacy summary support. `Sta
 - `registerOption(options)`: consumes its options and returns whether it claims the main analysis slot.
 - `processMain()`: constructs its data objects and runs the analysis.
 
-Only one main module may run. A main module is selected only when every command-line flag is listed in `supported_flagsV2`; otherwise the command falls back to `legacy/option.cpp`. When two modules share an input flag, only the module that actually runs should consume it. Preserve existing CLI flags and fallback behavior when adding a module.
+Only one main module may run. A main module is selected only when every command-line flag is listed in `supported_flagsV2`, which is generated from the same catalogue as the legacy parser (`src/cli/LegacyOptionSpec.cpp`); otherwise the command falls back to the legacy dispatcher in `src/cli/LegacyOptions.cpp`. When two modules share an input flag, only the module that actually runs should consume it. Preserve existing CLI flags and fallback behavior when adding a module.
+
+Subcommands (`gcta64 greml ...`, `cojo select ...`, `fastbat gene ...` and so on) are translated into the canonical legacy flags by `cli::translateSubcommand` before the ACAT pre-scan; raw `--flag` invocations pass through unchanged.
 
 Use `Pheno`, `Marker`, and `Geno` for v2 genotype input. `Geno::loopDouble()` accepts extracted-marker indices, while marker-management functions may use raw BIM indices; do not mix these index spaces. For ordinary BED input, centered and standardized `GenoBufItem::geno` values use allele-frequency scaling, matching the legacy GSMR convention.
 
 ## Build rules
 
-CMake discovers sources recursively with `CONFIGURE_DEPENDS` and creates a library name from each source basename. Keep basenames unique across directories and declare inter-library dependencies explicitly. A new directory does not by itself prevent target-name collisions.
+CMake discovers sources recursively with `CONFIGURE_DEPENDS` and creates a library name from each source basename (lowercased), so moving a file between directories does not change its library. Keep basenames unique across directories and declare inter-library dependencies explicitly. A new directory does not by itself prevent target-name collisions.
+
+Project-owned libraries, `gcta64` and the test executables enable `-Wshadow` through `gcta_enable_project_warnings`; third-party dependencies stay exempt. Unit tests are registered with `gcta_add_unit_test` and regression scripts with `gcta_add_regression_test` in `tests/CMakeLists.txt`; never reorder `target_link_libraries` argument lists.
 
 The Linux install rule sets `gcta64`'s install RPATH directly on the target. It contains `$ORIGIN/../lib` and external link directories, including the configured MKL path.
 
@@ -54,19 +63,26 @@ cmake --build build/Release -j 4
 ctest --test-dir build/Release --output-on-failure -j 4
 ```
 
-For a clean validation build, configure a separate Release directory and run the same tests plus `install.runtime`.
+For a clean validation build, configure a separate Release directory and run the same tests plus `install.runtime`. The full gate additionally consists of:
+
+- `tests/run_coverage.sh`: the complete suite under gcov instrumentation; fails below 90% total line coverage, below 90% line coverage in any source file, or below 70% branch coverage (compiler-generated exception edges excluded).
+- `tests/run_sanitizer.sh`: the integration tests under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer.
+- `cli.legacy.differential`: the legacy CLI against the pinned reference binary, configured with `GCTA_LEGACY_REFERENCE`; artifacts must match byte-for-byte without normalization.
+- `style.audit`: `clang-format`, `ruff`, include-group order, `#pragma` rules and the naming rules in `AGENTS.md`.
 
 When migrating a workflow:
 
 1. Add regression tests against the legacy implementation first. Use independent numerical oracles where practical; exit-code-only tests are insufficient for statistical code.
-2. Cover primary outputs, errors, exit status, input subsets, and 1/4-thread agreement. Prioritize main workflows and high-risk branches rather than every flag combination.
+2. Cover primary outputs, errors, exit status, input subsets, and 1/4-thread agreement. Every source file must stay above the per-file coverage floor, so cover the error and edge paths of new code as well.
 3. Move the implementation without changing formulas or output formats, then compare v1/v2 results while both paths exist.
-4. Confirm that tests enter the intended v2 path rather than silently falling back to v1.
+4. Confirm that tests enter the intended v2 path rather than silently falling back to the legacy dispatcher.
 5. Delete the legacy implementation in a separate commit only after compatibility is established. Do not rewrite baselines to hide differences.
 
 Deterministic binary outputs should match byte-for-byte. Text results should be compared at their written precision, with documented handling for known nondeterministic fields.
 
 ## Deferred known issues
+
+The general list of open defects and preserved legacy quirks is in [Known issues](known_issues.md). The item below is kept with its full reproduction recipe because it needs a decision about third-party code.
 
 ### PgenReader 64-byte leak
 
