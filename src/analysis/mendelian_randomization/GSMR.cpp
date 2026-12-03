@@ -447,9 +447,9 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
         update_mtcojo_snp_rm(afsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
-    // Only keep the AF for the target trait
-    int nsnp_freq = meta_snp_name_map_.size();
-    meta_snp_freq_.conservativeResize(nsnp_freq, 1);
+    // Only keep the AF for the target trait. The row count must stay unchanged because
+    // meta_snp_name_map_ still uses the original positions of the un-compacted SNP arrays.
+    meta_snp_freq_.conservativeResize(Eigen::NoChange, 1);
 
     // Estimate intercept from LDSC regression
     r_pheno_sample_ = rho_sample_overlap(snp_val_flag_, meta_snp_b_, meta_snp_se_, meta_snp_pval_, meta_snp_n_o_, expo_num_, outcome_num_,

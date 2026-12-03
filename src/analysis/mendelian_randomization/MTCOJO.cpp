@@ -1741,6 +1741,11 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
         update_mtcojo_snp_rm(afsnps, meta_snp_name_map_, meta_remain_snp_);
     }
 
+    // The filters above compact meta_remain_snp_, so the SNP scans below must use
+    // the surviving count rather than the count from before QC.
+    nsnp = meta_remain_snp_.size();
+    snp_pair_flag.resize(nsnp);
+
     // Only keep the AF for the target trait
     int nsnp_freq = meta_snp_freq_.size();
     meta_snp_freq_.conservativeResize(nsnp_freq, 1);

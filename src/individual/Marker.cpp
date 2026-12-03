@@ -860,6 +860,9 @@ void Marker::read_bgen_index(std::string bgen_file) {
     rc = sqlite3_finalize(stmt);
     if (n_variants == 0) {
         LOGGER.w(0, "No biallelic variants.");
+        // Leave an exact marker count so the constructor reports "no SNP remained"
+        // instead of running the genotype loop over an empty marker index.
+        num_marker = chr.size();
         sqlite3_close(db);
         fclose(h_bgen);
         return;

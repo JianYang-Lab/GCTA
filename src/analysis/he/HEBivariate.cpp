@@ -154,6 +154,12 @@ void HEBivariate::run(const Input<Scalar>& input) {
     float rhsValue = 0.0f;
     long t1i = 0, t2i = 0, t12i = 0, t21i = 0;
     long t1j = 0, t2j = 0, t12j = 0, t21j = 0;
+    // A cursor equal to the list length means the individual has no counterpart
+    // in that trait, which must never be looked up.
+    const auto keepMatches = [](const std::vector<int>& keep, long cursor, int individual) {
+        return cursor >= 0 && cursor < static_cast<long>(keep.size()) &&
+               individual == keep[cursor];
+    };
     unsigned long count[] = {0, 0, 0};
     for (int i = 0; i < input.grmIndividuals; i++) {
         t1j = t2j = t12j = t21j = 0;
@@ -162,7 +168,8 @@ void HEBivariate::run(const Input<Scalar>& input) {
                 genotype_value = input.readers[k]();
                 if (i == j) continue;
 
-                if (i == input.firstGrmKeep[t1i] && j == input.firstGrmKeep[t1j]) {
+                if (keepMatches(input.firstGrmKeep, t1i, i) &&
+                    keepMatches(input.firstGrmKeep, t1j, j)) {
                     aij[k] = genotype_value;
                     const int rowIndex = k + 1;
                     lhs[0](0, rowIndex) = lhs[0](rowIndex, 0) += aij[k];
@@ -185,7 +192,8 @@ void HEBivariate::run(const Input<Scalar>& input) {
                     }
                 }
 
-                if (i == input.secondGrmKeep[t2i] && j == input.secondGrmKeep[t2j]) {
+                if (keepMatches(input.secondGrmKeep, t2i, i) &&
+                    keepMatches(input.secondGrmKeep, t2j, j)) {
                     aij[k] = genotype_value;
                     const int rowIndex = k + 1;
                     lhs[1](0, rowIndex) = lhs[1](rowIndex, 0) += aij[k];
@@ -208,7 +216,8 @@ void HEBivariate::run(const Input<Scalar>& input) {
                     }
                 }
 
-                if (i == input.firstGrmKeep[t12i] && j == input.secondGrmKeep[t21j]) {
+                if (keepMatches(input.firstGrmKeep, t12i, i) &&
+                    keepMatches(input.secondGrmKeep, t21j, j)) {
                     aij[k] = genotype_value;
                     const int rowIndex = k + 1;
                     lhs[2](0, rowIndex) = lhs[2](rowIndex, 0) += aij[k];
@@ -244,7 +253,8 @@ void HEBivariate::run(const Input<Scalar>& input) {
                         ++t21j;
                         ++count[2];
                     }
-                } else if (i == input.secondGrmKeep[t21i] && j == input.firstGrmKeep[t12j]) {
+                } else if (keepMatches(input.secondGrmKeep, t21i, i) &&
+                           keepMatches(input.firstGrmKeep, t12j, j)) {
                     aij[k] = genotype_value;
                     const int rowIndex = k + 1;
                     lhs[2](0, rowIndex) = lhs[2](rowIndex, 0) += aij[k];
@@ -284,10 +294,10 @@ void HEBivariate::run(const Input<Scalar>& input) {
             }
         }
 
-        if (i == input.firstGrmKeep[t1i] && t1i < static_cast<long>(n1) - 1) ++t1i;
-        if (i == input.secondGrmKeep[t2i] && t2i < static_cast<long>(n2) - 1) ++t2i;
-        if (i == input.firstGrmKeep[t12i]) ++t12i;
-        if (i == input.secondGrmKeep[t21i]) ++t21i;
+        if (keepMatches(input.firstGrmKeep, t1i, i) && t1i < static_cast<long>(n1) - 1) ++t1i;
+        if (keepMatches(input.secondGrmKeep, t2i, i) && t2i < static_cast<long>(n2) - 1) ++t2i;
+        if (keepMatches(input.firstGrmKeep, t12i, i)) ++t12i;
+        if (keepMatches(input.secondGrmKeep, t21i, i)) ++t21i;
     }
 
     LOGGER << "\n length of covariates:" << std::endl;

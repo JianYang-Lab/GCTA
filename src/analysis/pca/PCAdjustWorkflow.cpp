@@ -12,6 +12,7 @@
 
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
@@ -94,7 +95,8 @@ std::vector<std::string> update_snp_freq(std::vector<std::string> meta_snp_name,
 }
 
 void output_snp_effect_for_pc(std::string output_file, std::vector<std::string> meta_snp_name, std::vector<int> meta_snp_remain,
-                              std::map<std::string, int> snp_name_map, std::vector<std::string> snp_name, std::vector<std::string> snp_a1, std::vector<std::string> snp_a2,
+                              std::map<std::string, int> snp_name_map, const std::vector<int>& include,
+                              std::vector<std::string> snp_name, std::vector<std::string> snp_a1, std::vector<std::string> snp_a2,
                               eigenVector snp_freq, eigenVector snp_b, eigenVector snp_se, eigenVector snp_pval, eigenVector snp_n,
                               eigenVector snp_b_adj, eigenVector bzx_hat) {
     int i = 0, meta_nsnp = meta_snp_remain.size();
@@ -109,9 +111,13 @@ void output_snp_effect_for_pc(std::string output_file, std::vector<std::string> 
         auto iter = snp_name_map.find(snpbuf);
         if (iter == snp_name_map.end()) continue;
         int snp_index = iter->second;
+        // The effect vectors are restricted to the reference SNPs in include order.
+        auto include_position = std::find(include.begin(), include.end(), snp_index);
+        if (include_position == include.end()) continue;
+        int reference_index = include_position - include.begin();
         records.push_back({snp_name[snp_index], snp_a1[meta_snp_remain[i]], snp_a2[meta_snp_remain[i]],
-                           snp_freq(snp_index), snp_b(snp_index), snp_se(snp_index), snp_pval(meta_snp_remain[i]),
-                           snp_n(snp_index), snp_b_adj(snp_index), bzx_hat(snp_index)});
+                           snp_freq(reference_index), snp_b(reference_index), snp_se(reference_index), snp_pval(meta_snp_remain[i]),
+                           snp_n(reference_index), snp_b_adj(reference_index), bzx_hat(reference_index)});
     }
     PCAdjust::writeAdjusted(ofile, records);
     ofile.close();
@@ -313,6 +319,6 @@ void PCAdjustWorkflow::run() {
 
     adjust_snp_effect_for_pc(bzy_adj, bzx_hat, bzy, bxy_hat, wind_size);
 
-    output_snp_effect_for_pc(out_, meta_snp_name_, meta_remain_snp_, snp_name_map_, snp_name_, meta_snp_a1_, meta_snp_a2_,
+    output_snp_effect_for_pc(out_, meta_snp_name_, meta_remain_snp_, snp_name_map_, include_, snp_name_, meta_snp_a1_, meta_snp_a2_,
                              meta_snp_freq_.col(0), bzy, bzy_se, meta_snp_pval_.col(0), bzy_n, bzy_adj, bzx_hat);
 }

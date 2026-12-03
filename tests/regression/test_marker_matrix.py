@@ -122,10 +122,31 @@ def check_bgen_index_corrupt(gcta, work):
             diagnostic,
         )
 
-    # NOTE: a valid BGEN with an empty index variant table makes gcta64
-    # segfault after printing "Computing allele frequencies and saving them".
-    # That pre-existing defect is reported separately instead of being
-    # asserted as expected behavior here.
+    # A valid BGEN whose index has no Variant rows. The header declares zero
+    # variants, so the index is consistent but empty.
+    prefix = work / "empty_variant_table" / "input" / "source"
+    write_bgen(prefix, MARKERS[:1])
+    bgen = prefix.with_suffix(".bgen")
+    index = Path(f"{bgen}.bgi")
+    with bgen.open("wb") as stream:
+        stream.write(struct.pack("<I", 20))
+        stream.write(struct.pack("<III", 20, 0, 8))
+        stream.write(b"bgen")
+        stream.write(struct.pack("<I", 2 << 2))
+    refresh_metadata(index, bgen)
+    connection = sqlite3.connect(index)
+    with connection:
+        connection.execute("DELETE FROM Variant")
+    connection.close()
+    expect_diagnostic(
+        gcta,
+        work / "errors",
+        "empty_variant_table",
+        ["--bgen", bgen, "--sample", prefix.with_suffix(".sample"), "--freq"],
+        "no SNP remained.",
+    )
+    log = (work / "errors" / "empty_variant_table.console").read_text(encoding="utf-8")
+    assert "No biallelic variants." in log
 
     # An index whose only variant is on a chromosome name that cannot be mapped.
     prefix = work / "unknown_chromosome" / "input" / "source"

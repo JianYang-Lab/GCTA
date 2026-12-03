@@ -66,7 +66,8 @@ void PCAdjust::adjust(const Input& input,
     Eigen::VectorXd msx(numSnp);
     for (int i = 0; i < numSnp; i++) {
         Eigen::VectorXd genotypes(numSamples);
-        readGenotype(input.include[i], genotypes);
+        // The callback reads include positions, not the genotype indices in include.
+        readGenotype(i, genotypes);
         msx(i) = genotypes.squaredNorm() / (double)(numSamples - 1);
     }
 
@@ -108,7 +109,7 @@ void PCAdjust::adjust(const Input& input,
             // re-code for SNPs in the window
             x_sub.resize(numSamples, m_in);
             for (int i = snp_start; i <= snp_end; i++) {
-                readGenotype(input.include[i], genotypes);
+                readGenotype(i, genotypes);
                 genotypes = genotypes / sqrt(msx(i));
                 x_sub.col(i - snp_start) = genotypes;
             }
@@ -126,7 +127,7 @@ void PCAdjust::adjust(const Input& input,
             // re-code for SNPs in the left buf window
             x_sub_buf2.resize(numSamples, m_buf2);
             for (int i = snp_buf2_start; i <= snp_buf2_end; i++) {
-                readGenotype(input.include[i], genotypes);
+                readGenotype(i, genotypes);
                 genotypes = genotypes / sqrt(msx(i));
                 x_sub_buf2.col(i - snp_buf2_start) = genotypes;
             }
