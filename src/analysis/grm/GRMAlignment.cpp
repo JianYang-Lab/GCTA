@@ -7,7 +7,7 @@
 #include "individual/IdMap.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -88,7 +88,7 @@ std::vector<DenseGRM::MatrixData> GRMAlignment::write(
     aligned.reserve(sources.size());
     for (const auto& source : sources) {
         std::vector<int> indices;
-        match_legacy_ids(commonIds, source.ids, indices);
+        lookupIndices(commonIds, source.ids, indices);
         const int count = commonIds.size();
         DenseGRM::MatrixData current;
         current.matrix = Eigen::MatrixXd::Zero(count, count);

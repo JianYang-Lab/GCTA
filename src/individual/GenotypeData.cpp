@@ -34,8 +34,9 @@
 #include "individual/formats/PlinkWriter.h"
 
 #include "infra/Logger.h"
+#include "infra/string_utils.h"
+#include "infra/vector_utils.h"
 #include "infra/zfstream.h"
-#include "infra/utils.hpp"
 
 #include <Eigen/Dense>
 
@@ -398,10 +399,10 @@ void read_single_bimfile(std::string bimfile, std::vector<int>& chr, std::vector
         Bim >> int_token;
         bp.push_back(int_token);
         Bim >> text_token;
-        uppercase_legacy(text_token);
+        toUpper(text_token);
         allele1.push_back(text_token);
         Bim >> text_token;
-        uppercase_legacy(text_token);
+        toUpper(text_token);
         allele2.push_back(text_token);
     }
     Bim.close();

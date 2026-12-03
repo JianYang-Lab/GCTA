@@ -19,7 +19,7 @@
 #include "cli/OptionFile.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/vector_utils.h"
 
 #include <boost/algorithm/string.hpp>
 #include <sqlite3.h>
@@ -171,7 +171,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
 
     // match snp name
     std::vector<uint32_t> marker_index, ref_index;
-    vector_commonIndex_sorted1(name, marker_name, marker_index, ref_index);
+    commonIndicesSortedFirst(name, marker_name, marker_index, ref_index);
 
     // match alleles
     std::vector<uint32_t> index_remained;
@@ -207,7 +207,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
 
     // match original kept list
     std::vector<uint32_t> extract_index, export_index;
-    vector_commonIndex_sorted1(index_extract, index_remained, extract_index, export_index);
+    commonIndicesSortedFirst(index_extract, index_remained, extract_index, export_index);
 
     std::vector<uint32_t> index_common;
     index_common.resize(extract_index.size());
@@ -422,16 +422,16 @@ void Marker::read_pvar(std::string pvar_file) {
                 iChr = 0;
                 int validHeadCT = 1;
                 bool found;
-                iPOS = findElementVector(head, std::string("POS"), found);
+                iPOS = indexOf(head, std::string("POS"), found);
                 if (found) validHeadCT++;
 
-                iID = findElementVector(head, std::string("ID"), found);
+                iID = indexOf(head, std::string("ID"), found);
                 if (found) validHeadCT++;
 
-                iA2 = findElementVector(head, std::string("REF"), found);
+                iA2 = indexOf(head, std::string("REF"), found);
                 if (found) validHeadCT++;
 
-                iA1 = findElementVector(head, std::string("ALT"), found);
+                iA1 = indexOf(head, std::string("ALT"), found);
                 if (found) validHeadCT++;
 
                 if (validHeadCT != 5) {
@@ -1092,11 +1092,11 @@ std::vector<uint32_t> Marker::get_extract_index_X() {
 void Marker::extract_marker(std::vector<std::string> markers, bool isExtract) {
     std::vector<uint32_t> ori_index, marker_index;
     size_t numOriMarker = markers.size();
-    removeDuplicateSort(markers);
+    sortUnique(markers);
     int numDup = numOriMarker - markers.size();
     if (numDup != 0) LOGGER.w(0, std::to_string(numDup) + " duplicated SNPs were ignored in the list.");
 
-    vector_commonIndex_sorted1(name, markers, ori_index, marker_index);
+    commonIndicesSortedFirst(name, markers, ori_index, marker_index);
     std::vector<uint32_t> remain_index;
     if (isExtract) {
         std::set_intersection(index_extract.begin(), index_extract.end(),

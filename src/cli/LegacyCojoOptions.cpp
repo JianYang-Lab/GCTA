@@ -1,8 +1,8 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
+#include "infra/file_utils.h"
 
 #include <ostream>
 #include <stdexcept>
@@ -16,7 +16,7 @@ void applyLegacyCojoOption(LegacyCojoOptions& options,
     case LegacyOptionId::CojoFile:
         options.massocFile = option.text();
         LOGGER << "--cojo-file " << options.massocFile << std::endl;
-        CommFunc::FileExist(options.massocFile);
+        requireFileExists(options.massocFile);
         break;
     case LegacyOptionId::CojoSlct:
     case LegacyOptionId::CojoStepwise:

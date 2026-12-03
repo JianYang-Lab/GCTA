@@ -11,7 +11,6 @@
 #include "individual/formats/IdList.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
 
 #include <Eigen/Dense>
 

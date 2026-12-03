@@ -1,7 +1,7 @@
 /*
    GCTA: a tool for Genome-wide Complex Trait Analysis
 
-   Mocks the same memory allocation api cross platform
+   Process memory information helpers.
 
    Developed by Zhili Zheng<zhilizheng@outlook.com>
 
@@ -14,7 +14,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "infra/mem.hpp"
+#include "infra/memory_info.h"
 
 #include <cstdio>
 #include <cstdlib>

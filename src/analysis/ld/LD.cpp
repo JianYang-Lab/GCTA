@@ -5,8 +5,9 @@
 #include "individual/Pheno.h"
 
 #include "infra/Logger.h"
-#include "infra/cpu_f77blas.h"
-#include "infra/utils.hpp"
+#include "infra/fortran_blas.h"
+#include "infra/string_utils.h"
+#include "infra/vector_utils.h"
 
 #include <omp.h>
 
@@ -240,7 +241,7 @@ void LD::processMain() {
                     continue;
                 }
                 ld.calcLD();
-                LOGGER.p(0, to_string_precision(cur_index_marker * 100.0 / total_num_marker, 2) + "% finished.");
+                LOGGER.p(0, fixedToString(cur_index_marker * 100.0 / total_num_marker, 2) + "% finished.");
             }
             // last block if not chr ends;
             if (geno_buffer[cur_buffer]) {

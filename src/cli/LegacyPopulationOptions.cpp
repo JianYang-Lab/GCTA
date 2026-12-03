@@ -1,8 +1,8 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
+#include "infra/file_utils.h"
 
 #include <ostream>
 #include <stdexcept>
@@ -18,7 +18,7 @@ void applyLegacyPopulationOption(LegacyPopulationOptions& options,
     case LegacyOptionId::Paa:
         options.paaFile = option.text();
         LOGGER << "--paa " << options.paaFile << std::endl;
-        CommFunc::FileExist(options.paaFile);
+        requireFileExists(options.paaFile);
         break;
     case LegacyOptionId::Ibc:
         grm.ibc = true;
@@ -49,7 +49,7 @@ void applyLegacyPopulationOption(LegacyPopulationOptions& options,
         options.gwasDataFlag = true;
         options.pcadjustListFile = option.text();
         LOGGER << "--gwas-adj-pc " << options.pcadjustListFile << std::endl;
-        CommFunc::FileExist(options.pcadjustListFile);
+        requireFileExists(options.pcadjustListFile);
         break;
     case LegacyOptionId::GwasAdjPcWind:
         options.pcAdjWindSize = static_cast<int>(option.integer());
@@ -62,7 +62,7 @@ void applyLegacyPopulationOption(LegacyPopulationOptions& options,
     case LegacyOptionId::SubPopu:
         options.subpopuFile = option.text();
         LOGGER << "--sub-popu " << options.subpopuFile << std::endl;
-        CommFunc::FileExist(options.subpopuFile);
+        requireFileExists(options.subpopuFile);
         break;
     default:
         throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));

@@ -1,8 +1,8 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
+#include "infra/file_utils.h"
 
 #include <cmath>
 #include <ostream>
@@ -30,17 +30,17 @@ void applyLegacyBatOption(LegacyBatOptions& options,
     case LegacyOptionId::FastBat:
         options.sbatSAssocFile = option.text();
         LOGGER << "--fastBAT " << options.sbatSAssocFile << std::endl;
-        CommFunc::FileExist(options.sbatSAssocFile);
+        requireFileExists(options.sbatSAssocFile);
         break;
     case LegacyOptionId::FastBatGeneList:
         options.sbatGAnnoFile = option.text();
         LOGGER << "--fastBAT-gene-list " << options.sbatGAnnoFile << std::endl;
-        CommFunc::FileExist(options.sbatGAnnoFile);
+        requireFileExists(options.sbatGAnnoFile);
         break;
     case LegacyOptionId::FastBatSetList:
         options.sbatSnpsetFile = option.text();
         LOGGER << "--fastBAT-set-list " << options.sbatSnpsetFile << std::endl;
-        CommFunc::FileExist(options.sbatSnpsetFile);
+        requireFileExists(options.sbatSnpsetFile);
         break;
     case LegacyOptionId::FastBatWind:
         options.sbatWind = static_cast<int>(option.integer());
@@ -84,17 +84,17 @@ void applyLegacyBatOption(LegacyBatOptions& options,
     case LegacyOptionId::MBatCombo:
         options.mbatSAssocFile = option.text();
         LOGGER << "--mBAT-combo " << options.mbatSAssocFile << std::endl;
-        CommFunc::FileExist(options.mbatSAssocFile);
+        requireFileExists(options.mbatSAssocFile);
         break;
     case LegacyOptionId::MBatGeneList:
         options.mbatGAnnoFile = option.text();
         LOGGER << "--mBAT-gene-list " << options.mbatGAnnoFile << std::endl;
-        CommFunc::FileExist(options.mbatGAnnoFile);
+        requireFileExists(options.mbatGAnnoFile);
         break;
     case LegacyOptionId::MBatSetList:
         options.mbatSnpsetFile = option.text();
         LOGGER << "--mBAT-set-list " << options.mbatSnpsetFile << std::endl;
-        CommFunc::FileExist(options.mbatSnpsetFile);
+        requireFileExists(options.mbatSnpsetFile);
         break;
     case LegacyOptionId::MBatWind:
         options.mbatWind = static_cast<int>(option.integer());

@@ -1,7 +1,7 @@
-#include "infra/NumericBackend.h"
+#include "infra/numeric_backend.h"
 
 #include "infra/Logger.h"
-#include "infra/cpu_f77blas.h"
+#include "infra/fortran_blas.h"
 
 #include <cstdlib>
 #include <cstring>

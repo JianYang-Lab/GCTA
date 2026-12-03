@@ -1,6 +1,6 @@
 #include "individual/formats/BimFile.h"
 
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <istream>
 #include <string>
@@ -23,10 +23,10 @@ Records readTokenBim(std::istream& input) {
         input >> int_token;
         records.positions.push_back(int_token);
         input >> text_token;
-        uppercase_legacy(text_token);
+        toUpper(text_token);
         records.allele1.push_back(text_token);
         input >> text_token;
-        uppercase_legacy(text_token);
+        toUpper(text_token);
         records.allele2.push_back(text_token);
     }
     return records;

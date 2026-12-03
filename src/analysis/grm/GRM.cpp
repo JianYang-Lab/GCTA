@@ -16,7 +16,7 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "infra/cpu_f77blas.h"
+#include "infra/fortran_blas.h"
 
 #include "analysis/grm/GRM.h"
 
@@ -27,9 +27,10 @@
 #include "individual/Pheno.h"
 
 #include "infra/Logger.h"
-#include "infra/NumericBackend.h"
-#include "infra/mem.hpp"
-#include "infra/utils.hpp"
+#include "infra/aligned_memory.hpp"
+#include "infra/file_utils.h"
+#include "infra/numeric_backend.h"
+#include "infra/vector_utils.h"
 
 #include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/join.hpp>
@@ -56,6 +57,14 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+
+#if defined(_MSC_VER)
+#include <intrin.h>
+
+#define popcount __popcnt64
+#elif defined(__GNUC__) || defined(__GNUG__)
+#define popcount __builtin_popcountll
+#endif
 
 std::map<std::string, std::string> GRM::options;
 std::map<std::string, double> GRM::options_d;
@@ -262,7 +271,7 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
         ids[i] = Pheno::read_sublist(cur_file);
         LOGGER << ids[i].size() << " samples have been read." << std::endl;
         std::vector<uint32_t> index1, index2;
-        vector_commonIndex_sorted1(common_id, ids[i], index1, index2);
+        commonIndicesSortedFirst(common_id, ids[i], index1, index2);
         std::vector<std::string> common_ids(index1.size());
         std::transform(index1.begin(), index1.end(), common_ids.begin(), [&common_id](uint32_t id) { return common_id[id]; });
         common_id = common_ids;
@@ -273,7 +282,7 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
         std::vector<std::string> keep_id = Pheno::read_sublist(options["keep_file"]);
         LOGGER << keep_id.size() << " samples have been read." << std::endl;
         std::vector<uint32_t> index1, index2;
-        vector_commonIndex_sorted1(common_id, keep_id, index1, index2);
+        commonIndicesSortedFirst(common_id, keep_id, index1, index2);
         std::vector<std::string> common_ids(index1.size());
         std::transform(index1.begin(), index1.end(), common_ids.begin(), [&common_id](uint32_t id) { return common_id[id]; });
         common_id = common_ids;
@@ -284,7 +293,7 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
         std::vector<std::string> remove_id = Pheno::read_sublist(options["remove_file"]);
         LOGGER << remove_id.size() << " samples have been read." << std::endl;
         std::vector<uint32_t> index1, index2;
-        vector_commonIndex_sorted1(common_id, remove_id, index1, index2);
+        commonIndicesSortedFirst(common_id, remove_id, index1, index2);
         std::vector<uint32_t> keeps(common_id.size());
         std::iota(keeps.begin(), keeps.end(), 0);
         std::vector<uint32_t> remain_index;
@@ -309,7 +318,7 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
     for (int i = 0; i < files.size(); i++) {
         std::string id_file_name = output_fileNames[i] + ".grm.id";
         std::vector<uint32_t> index1;
-        vector_commonIndex_sorted1(common_id, ids[i], index1, grm_indices[i]);
+        commonIndicesSortedFirst(common_id, ids[i], index1, grm_indices[i]);
         std::ofstream out_id(id_file_name.c_str());
         for (auto& index : grm_indices[i]) {
             out_id << ids[i][index] << std::endl;

@@ -20,7 +20,7 @@
 
 #include "analysis/grm/SparseGRM.h"
 
-#include "infra/cpu.h"
+#include "infra/numeric_backend.h"
 
 #include <Eigen/Dense>
 #include <Eigen/IterativeLinearSolvers>

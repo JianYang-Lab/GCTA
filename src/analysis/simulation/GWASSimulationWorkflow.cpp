@@ -5,8 +5,8 @@
 #include "individual/GenotypeData.h"
 
 #include "infra/Logger.h"
-#include "infra/RandomNormal.h"
-#include "infra/utils.hpp"
+#include "infra/random_normal.h"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -58,7 +58,7 @@ void GWASSimulationWorkflow::run() {
         std::vector<std::string> vs_buf(qtl_num);
         for (int i = 0; i < qtl_num; i++) vs_buf[i] = snp_name_[include_[i]];
         std::vector<int> indx;
-        match_legacy_ids(vs_buf, qtl_name, indx);
+        lookupIndices(vs_buf, qtl_name, indx);
         qtl_name = vs_buf;
         std::vector<double> qtl_eff_buf(qtl_eff);
         std::vector<int> qtl_pos_buf(qtl_pos);

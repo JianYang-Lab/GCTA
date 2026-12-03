@@ -17,7 +17,7 @@
 #include "individual/formats/IdList.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -312,7 +312,7 @@ void runImpl(const BivariateREMLWorkflow::Options& options) {
             if (options.dosageCompensation > -1) {
                 dosageCompensate(options.dosageCompensation, state);
             }
-            match_legacy_ids(uniIds, state.grmIds, grmKeep);
+            lookupIndices(uniIds, state.grmIds, grmKeep);
 
             bivariatePositions[0].push_back(plan.correlation.trait1[k]);
             bivariatePositions[1].push_back(plan.correlation.trait2[k]);

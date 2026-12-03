@@ -1,8 +1,9 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
+#include "infra/random_normal.h"
+#include "infra/file_utils.h"
 
 #include <ostream>
 #include <stdexcept>
@@ -11,7 +12,7 @@
 namespace cli {
 
 LegacySimulationOptions::LegacySimulationOptions()
-    : simuSeed(-CommFunc::rand_seed()) {
+    : simuSeed(-RandomNormal::randSeed()) {
 }
 
 void applyLegacySimulationOption(LegacySimulationOptions& options,
@@ -63,7 +64,7 @@ void applyLegacySimulationOption(LegacySimulationOptions& options,
     case LegacyOptionId::SimuCausalLoci:
         options.simuCausal = option.text();
         LOGGER << "--simu-causal-loci " << options.simuCausal << std::endl;
-        CommFunc::FileExist(options.simuCausal);
+        requireFileExists(options.simuCausal);
         break;
     case LegacyOptionId::SimuEmbayesb:
         options.simuEmbFlag = true;

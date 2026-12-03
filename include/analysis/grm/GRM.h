@@ -21,7 +21,7 @@
 #include "individual/Marker.h"
 #include "individual/Pheno.h"
 
-#include "infra/mem.hpp"
+#include "infra/aligned_memory.hpp"
 
 #include <cstddef>
 #include <cstdint>

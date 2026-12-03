@@ -13,7 +13,7 @@
 */
 #pragma once
 
-#include "infra/mem.hpp"
+#include "infra/aligned_memory.hpp"
 
 #include <chrono>
 #include <condition_variable>

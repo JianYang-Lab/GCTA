@@ -4,8 +4,8 @@
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
+#include "infra/file_utils.h"
 
 #include <cstddef>
 #include <ostream>
@@ -199,7 +199,7 @@ void applyLegacyRemlOption(LegacyRemlOptions& options,
     case LegacyOptionId::Pheno:
         options.phenFile = option.text();
         LOGGER << "--pheno " << options.phenFile << std::endl;
-        CommFunc::FileExist(options.phenFile);
+        requireFileExists(options.phenFile);
         break;
     case LegacyOptionId::Mpheno:
         options.mphen = static_cast<int>(option.integer());
@@ -209,33 +209,33 @@ void applyLegacyRemlOption(LegacyRemlOptions& options,
     case LegacyOptionId::Qcovar:
         options.qcovarFile = option.text();
         LOGGER << "--qcovar " << options.qcovarFile << std::endl;
-        CommFunc::FileExist(options.qcovarFile);
+        requireFileExists(options.qcovarFile);
         break;
     case LegacyOptionId::Covar:
         options.covarFile = option.text();
         LOGGER << "--covar " << options.covarFile << std::endl;
-        CommFunc::FileExist(options.covarFile);
+        requireFileExists(options.covarFile);
         break;
     case LegacyOptionId::RemlResDiag:
         options.weightFile = option.text();
         LOGGER << "--reml-res-diag " << options.weightFile << std::endl;
-        CommFunc::FileExist(options.weightFile);
+        requireFileExists(options.weightFile);
         break;
     case LegacyOptionId::Gxqe:
         options.qgxeFile = option.text();
         LOGGER << "--gxqe " << options.qgxeFile << std::endl;
-        CommFunc::FileExist(options.qgxeFile);
+        requireFileExists(options.qgxeFile);
         break;
     case LegacyOptionId::Gxe:
         options.gxeFile = option.text();
         LOGGER << "--gxe " << options.gxeFile << std::endl;
-        CommFunc::FileExist(options.gxeFile);
+        requireFileExists(options.gxeFile);
         break;
     case LegacyOptionId::BlupSnp:
         options.blupSnpFlag = true;
         options.blupIndiFile = option.text();
         LOGGER << "--blup-snp " << options.blupIndiFile << std::endl;
-        CommFunc::FileExist(options.blupIndiFile);
+        requireFileExists(options.blupIndiFile);
         break;
     case LegacyOptionId::RemlWfam:
         options.remlFlag = true;

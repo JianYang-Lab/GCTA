@@ -16,7 +16,7 @@
 #include "analysis/stat/StatLib.h"
 
 #include "infra/Logger.h"
-#include "infra/cpu.h"
+#include "infra/numeric_backend.h"
 
 #include <Eigen/Dense>
 #include <boost/math/distributions/beta.hpp>

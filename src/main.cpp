@@ -36,10 +36,12 @@
 #include "individual/Pheno.h"
 
 #include "infra/Logger.h"
-#include "infra/NumericBackend.h"
-#include "infra/config.h"
-#include "infra/mem.hpp"
-#include "infra/utils.hpp"
+#include "infra/memory_info.h"
+#include "infra/numeric_backend.h"
+#include "infra/string_utils.h"
+#include "infra/system_info.h"
+#include "infra/vector_utils.h"
+#include "infra/version.h"
 
 #include <omp.h>
 
@@ -390,7 +392,7 @@ int main(int argc, char* argv[]) {
     int mins = (int)(duration - 3600 * hours) / 60;
     time_str += (mins == 0) ? "" : (std::to_string(mins) + " minute" + ((mins == 1) ? " " : "s "));
     float seconds = duration - 3600 * hours - 60 * mins;
-    time_str = time_str + ((time_str == "") ? to_string_precision(seconds, 2) : std::to_string((int)seconds)) + " sec";
+    time_str = time_str + ((time_str == "") ? fixedToString(seconds, 2) : std::to_string((int)seconds)) + " sec";
 
     #ifdef __linux__
     if (bShowAll) {

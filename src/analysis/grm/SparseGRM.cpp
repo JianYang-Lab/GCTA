@@ -3,7 +3,7 @@
 #include "individual/Pheno.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/vector_utils.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -20,10 +20,10 @@ void readSparseGRM(const std::string& filename, SpMat& fam, const std::vector<st
     uint32_t num_indi = ids.size();
     std::vector<std::string> sublist = Pheno::read_sublist(filename + ".grm.id");
     std::vector<uint32_t> fam_index;
-    vector_commonIndex(sublist, ids, fam_index, remain_index);
+    commonIndices(sublist, ids, fam_index, remain_index);
 
     // Fix index order to outside, that fix the phenotype, covar order
-    std::vector<size_t> index_list_order = sort_indexes(remain_index);
+    std::vector<size_t> index_list_order = argsort(remain_index);
     std::vector<uint32_t> ordered_fam_index(remain_index.size(), 0);
     std::vector<uint32_t> ordered_remain_index(remain_index.size(), 0);
     std::transform(index_list_order.begin(), index_list_order.end(), ordered_fam_index.begin(), [&fam_index](size_t pos) { return fam_index[pos]; });
@@ -78,7 +78,7 @@ void readSparseGRM(const std::string& filename, SpMat& fam, const std::vector<st
     }
     pair_list.close();
 
-    auto sorted_index = sort_indexes(id2, id1);
+    auto sorted_index = argsort(id2, id1);
 
     fam.resize(ordered_fam_index.size(), ordered_fam_index.size());
     fam.reserve(num_elements);

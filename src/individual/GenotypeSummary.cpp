@@ -7,7 +7,7 @@
 #include "summary/AssociationSummary.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <fstream>
 #include <ostream>
@@ -27,7 +27,7 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
     std::vector<AssociationSummary::Row> rows;
     std::vector<AssociationSummary::AlleleMismatch> allele_mismatches;
     std::getline(Meta, str_buf); // the header line
-    if (split_legacy_string(str_buf, vs_buf) < 7) LOGGER.e(0, "format error in the input file [" + metafile + "].");
+    if (splitFields(str_buf, vs_buf) < 7) LOGGER.e(0, "format error in the input file [" + metafile + "].");
     statistics.phenotypicVariance = 0.0;
     statistics.GC = -1;
     const AssociationSummary::ParseResult parsed = AssociationSummary::parse(Meta, snp_name_map_, GC);

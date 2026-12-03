@@ -21,7 +21,7 @@
 #include "cli/OptionFile.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/vector_utils.h"
 
 #include <boost/algorithm/string.hpp>
 #include <boost/lexical_cast.hpp>
@@ -54,7 +54,7 @@ bool common_3vector(std::vector<std::string>** idListP, std::vector<std::vector<
     }
 
     std::vector<int> s1_index, s2_index;
-    vector_commonIndex_sorted1(s1, s2, s1_index, s2_index);
+    commonIndicesSortedFirst(s1, s2, s1_index, s2_index);
     int remain_size = s1_index.size();
     if (remain_size == 0) {
         return false;
@@ -67,7 +67,7 @@ bool common_3vector(std::vector<std::string>** idListP, std::vector<std::vector<
     std::vector<int> s3_index, s4_index;
     if (s3.size() != 0) {
         std::vector<int> sa_index;
-        vector_commonIndex_sorted1(sample_id, s3, sa_index, s3_index);
+        commonIndicesSortedFirst(sample_id, s3, sa_index, s3_index);
         remain_size = sa_index.size();
         if (remain_size == 0) {
             return false;
@@ -92,7 +92,7 @@ bool common_3vector(std::vector<std::string>** idListP, std::vector<std::vector<
 
         if (s4.size() != 0) {
             std::vector<int> sc_index;
-            vector_commonIndex_sorted1(sample_id, s4, sc_index, s4_index);
+            commonIndicesSortedFirst(sample_id, s4, sc_index, s4_index);
             remain_size = sc_index.size();
             if (remain_size == 0) {
                 return false;
@@ -162,7 +162,7 @@ Covar::Covar() {
         std::string filename = options["qcovar"];
         LOGGER.i(0, "Reading quantitative covariates from [" + filename + "].");
         read_covar(filename, samples_qcovar, &qcovar_values, nullptr, nullptr);
-        if (hasVectorDuplicate(samples_qcovar)) {
+        if (hasDuplicate(samples_qcovar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(qcovar_values.size()) + " covariates of " + std::to_string(samples_qcovar.size()) + " samples to be included.");
@@ -172,7 +172,7 @@ Covar::Covar() {
         std::string filename = options["covar"];
         LOGGER.i(0, "Reading discrete covariates from [" + filename + "].");
         read_covar(filename, samples_covar, &covar_values, &labels_covar, nullptr);
-        if (hasVectorDuplicate(samples_covar)) {
+        if (hasDuplicate(samples_covar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(covar_values.size()) + " covariates of " + std::to_string(samples_covar.size()) + " samples to be included.");
@@ -182,7 +182,7 @@ Covar::Covar() {
         std::string filename = options["rcovar"];
         LOGGER.i(0, "Reading ranked covariates from [" + filename + "].");
         read_covar(filename, samples_rcovar, &rcovar_values, &labels_rcovar, nullptr);
-        if (hasVectorDuplicate(samples_rcovar)) {
+        if (hasDuplicate(samples_rcovar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(rcovar_values.size()) + " covariates of " + std::to_string(samples_rcovar.size()) + " samples to be included.");
@@ -192,7 +192,7 @@ Covar::Covar() {
         std::string filename = options["envir"];
         LOGGER.i(0, "Reading environment variable from [" + filename + "].");
         read_covar(filename, samples_envir, &envir_values, nullptr, nullptr);
-        if (hasVectorDuplicate(samples_envir)) {
+        if (hasDuplicate(samples_envir)) {
             LOGGER.e(0, "environment variable can't have duplicate FID+IID.");
         }
         LOGGER.i(0, std::to_string(envir_values.size()) + " environment variable of " + std::to_string(samples_envir.size()) + " samples to be included.");
@@ -501,7 +501,7 @@ bool Covar::getCommonSampleIndex(const std::vector<std::string>& sampleIDs, std:
     if (sampleIDs.size() == 0 || (!hasCovar())) {
         return false;
     }
-    vector_commonIndex_sorted1(sampleIDs, sample_id, keep_index, covar_index);
+    commonIndicesSortedFirst(sampleIDs, sample_id, keep_index, covar_index);
     if (keep_index.size() == 0) {
         return false;
     }

@@ -3,7 +3,7 @@
 #include "analysis/stat/StatLib.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -326,8 +326,8 @@ double SummaryFile::readSingleTraitTxt(std::istream& input, const std::string& f
         const int index = iter->second;
         snpA1[index] = fields[1];
         snpA2[index] = fields[2];
-        uppercase_legacy(snpA1[index]);
-        uppercase_legacy(snpA2[index]);
+        toUpper(snpA1[index]);
+        toUpper(snpA2[index]);
 
         bool missing = false;
         assignSummaryValue(fields[3], snpFreq(index), missing);
@@ -381,10 +381,10 @@ double SummaryFile::readSingleTraitGz(std::istream& input, const std::string& fi
 
         const int index = iter->second;
         if (!(row >> a1)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
-        uppercase_legacy(a1);
+        toUpper(a1);
         snpA1[index] = a1;
         if (!(row >> a2)) LOGGER.e(0, errorMessage + std::to_string(lineNumber) + "," + line_buffer);
-        uppercase_legacy(a2);
+        toUpper(a2);
         snpA2[index] = a2;
 
         bool missing = false;

@@ -23,7 +23,7 @@
 #include "individual/formats/IdList.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -293,7 +293,7 @@ void runImpl(const UnivariateREMLWorkflow::Options& options) {
         }
         components.resize(componentIndices.size());
         std::vector<int> kp;
-        if (options.associationOnly) match_legacy_ids(commonIds, state.grmIds, kp);
+        if (options.associationOnly) lookupIndices(commonIds, state.grmIds, kp);
         else kp = state.samples.keep;
         components[0] = GRMAlignment::copyMatrix<Scalar>(state.grm, kp);
         if (options.unitDiagonal) {
@@ -323,7 +323,7 @@ void runImpl(const UnivariateREMLWorkflow::Options& options) {
             if (options.dosageCompensation > -1) {
                 dosageCompensate(options.dosageCompensation, state);
             }
-            match_legacy_ids(commonIds, state.grmIds, kp);
+            lookupIndices(commonIds, state.grmIds, kp);
             components[pos] = GRMAlignment::alignMatrix<Scalar>(state.grm, kp);
             if (options.unitDiagonal) {
                 REMLDiagonal::normalizeToUnitDiagonal(components[pos]);

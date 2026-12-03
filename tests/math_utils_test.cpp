@@ -2,7 +2,7 @@
 #include "analysis/stat/LiabilityScale.h"
 #include "analysis/stat/StatLib.h"
 
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -41,42 +41,42 @@ bool expect_close(double actual, double expected, double abs_tolerance,
 int test_string_utils() {
     std::vector<std::string> fields{"stale"};
     const std::string text = "  alpha,beta;;gamma\t delta \n";
-    if (!check(split_legacy_string(text, fields) == 4, "split_legacy_string returned the wrong field count") ||
+    if (!check(splitFields(text, fields) == 4, "splitFields returned the wrong field count") ||
         !check(fields == std::vector<std::string>({"alpha", "beta", "gamma", "delta"}),
-               "split_legacy_string did not split and trim fields correctly")) return 1;
-    if (!check(split_legacy_string("one::two|three", fields, ":|") == 3,
-               "split_legacy_string custom separators failed") ||
+               "splitFields did not split and trim fields correctly")) return 1;
+    if (!check(splitFields("one::two|three", fields, ":|") == 3,
+               "splitFields custom separators failed") ||
         !check(fields == std::vector<std::string>({"one", "two", "three"}),
-               "split_legacy_string custom separator fields differ")) return 1;
+               "splitFields custom separator fields differ")) return 1;
     fields.clear();
-    if (!check(split_legacy_string("", fields) == 0 && fields.empty(),
-               "split_legacy_string empty input failed")) return 1;
-    if (!check(split_legacy_string(" ,;\t", fields) == 0 && fields.empty(),
-               "split_legacy_string separator-only input failed")) return 1;
+    if (!check(splitFields("", fields) == 0 && fields.empty(),
+               "splitFields empty input failed")) return 1;
+    if (!check(splitFields(" ,;\t", fields) == 0 && fields.empty(),
+               "splitFields separator-only input failed")) return 1;
 
-    if (!check(first_legacy_string("alpha.beta.gamma", '.') == "alpha",
-               "first_legacy_string did not return the first field") ||
-        !check(first_legacy_string("alpha", '.').empty(),
-               "first_legacy_string without a separator should be empty") ||
-        !check(last_legacy_string("alpha.beta.gamma", '.') == "gamma",
-               "last_legacy_string did not return the last field") ||
-        !check(last_legacy_string("alpha.beta.", '.').empty(),
-               "last_legacy_string with a trailing separator should be empty") ||
-        !check(last_legacy_string("alpha", '.').empty(),
-               "last_legacy_string without a separator should be empty")) return 1;
+    if (!check(beforeFirst("alpha.beta.gamma", '.') == "alpha",
+               "beforeFirst did not return the first field") ||
+        !check(beforeFirst("alpha", '.').empty(),
+               "beforeFirst without a separator should be empty") ||
+        !check(afterLast("alpha.beta.gamma", '.') == "gamma",
+               "afterLast did not return the last field") ||
+        !check(afterLast("alpha.beta.", '.').empty(),
+               "afterLast with a trailing separator should be empty") ||
+        !check(afterLast("alpha", '.').empty(),
+               "afterLast without a separator should be empty")) return 1;
 
     std::string mixed = "AbC-xYz 019";
-    uppercase_legacy(mixed);
-    if (!check(mixed == "ABC-XYZ 019", "uppercase_legacy changed ASCII text incorrectly")) return 1;
-    lowercase_legacy(mixed);
-    if (!check(mixed == "abc-xyz 019", "lowercase_legacy changed ASCII text incorrectly")) return 1;
-    if (!check(legacy_sub_string("zero one  two", 2) == "two",
-               "legacy_sub_string returned the wrong token")) return 1;
+    toUpper(mixed);
+    if (!check(mixed == "ABC-XYZ 019", "toUpper changed ASCII text incorrectly")) return 1;
+    toLower(mixed);
+    if (!check(mixed == "abc-xyz 019", "toLower changed ASCII text incorrectly")) return 1;
+    if (!check(fieldAt("zero one  two", 2) == "two",
+               "fieldAt returned the wrong token")) return 1;
 
     std::vector<int> matches{99};
-    match_legacy_ids({"b", "missing", "a", "c"}, {"a", "b", "b"}, matches);
+    lookupIndices({"b", "missing", "a", "c"}, {"a", "b", "b"}, matches);
     if (!check(matches == std::vector<int>({1, -9, 0, -9}),
-               "match_legacy_ids returned incorrect indices or missing markers")) return 1;
+               "lookupIndices returned incorrect indices or missing markers")) return 1;
     return 0;
 }
 

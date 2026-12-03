@@ -15,7 +15,7 @@
 #include "individual/GenotypeData.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -145,7 +145,7 @@ void MLMAWorkflow::run() {
 
         LOGGER << "\nReading the primary GRM from [" << grmFiles[1] << "] ..." << std::endl;
         read_grm(grmFiles[1], grmIds, true, false, false);
-        match_legacy_ids(commonIds, grmIds, kp);
+        lookupIndices(commonIds, grmIds, kp);
         MLMA::AlignedGrm<Scalar> aligned = MLMA::alignGrm<Scalar>(grm_, grm_N_, kp);
         components[0] = std::move(aligned.values);
         Eigen::MatrixXf baseCounts = std::move(aligned.counts);
@@ -153,7 +153,7 @@ void MLMAWorkflow::run() {
         LOGGER << "\nReading the secondary GRM from [" << grmFiles[0] << "] ..." << std::endl;
         read_grm(grmFiles[0], grmIds, true, false, false);
         LOGGER << "\nSubtracting [" << grmFiles[1] << "] from [" << grmFiles[0] << "] ..." << std::endl;
-        match_legacy_ids(commonIds, grmIds, kp);
+        lookupIndices(commonIds, grmIds, kp);
         MLMA::subtractGrm<Scalar>(components[0], baseCounts, grm_, grm_N_, kp);
         grm_.resize(0, 0);
         grm_N_.resize(0, 0);
@@ -162,7 +162,7 @@ void MLMAWorkflow::run() {
             static_cast<int>(grmFiles.size()), 0, 0);
         components.resize(componentIndices.size());
         if (grmFlag) {
-            match_legacy_ids(commonIds, grmIds, kp);
+            lookupIndices(commonIds, grmIds, kp);
             components[0] = GRMAlignment::copyMatrix<Scalar>(grm_, kp);
             grm_.resize(0, 0);
         } else if (options_.multiGrm) {
@@ -171,11 +171,11 @@ void MLMAWorkflow::run() {
             for (std::size_t i = 0; i < grmFiles.size(); i++) {
                 LOGGER << "Reading the GRM from the " << i + 1 << "th file ..." << std::endl;
                 read_grm(grmFiles[i], grmIds, true, false, true);
-                match_legacy_ids(commonIds, grmIds, kp);
+                lookupIndices(commonIds, grmIds, kp);
                 components[i] = GRMAlignment::alignMatrix<Scalar>(grm_, kp);
             }
         } else {
-            match_legacy_ids(commonIds, grmIds, kp);
+            lookupIndices(commonIds, grmIds, kp);
             components[0] = MLMA::copyFlatGrm<Scalar>(grm_mkl_, sampleCount, kp);
             delete[] grm_mkl_;
             grm_mkl_ = nullptr;
@@ -404,7 +404,7 @@ void MLMAWorkflow::runLoco() {
            << std::endl;
 
     std::vector<int> kp;
-    match_legacy_ids(commonIds, grmIds, kp);
+    lookupIndices(commonIds, grmIds, kp);
     std::vector<int> componentIndices(2);
     componentIndices[0] = 0;
     componentIndices[1] = 1;

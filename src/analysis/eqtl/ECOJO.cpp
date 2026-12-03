@@ -5,7 +5,7 @@
 #include "analysis/eqtl/ExpressionData.h"
 
 #include "infra/Logger.h"
-#include "infra/MatrixOperations.h"
+#include "infra/matrix_inverse.h"
 
 #include <Eigen/Dense>
 

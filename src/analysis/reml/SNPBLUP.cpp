@@ -1,7 +1,7 @@
 #include "analysis/reml/SNPBLUP.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -99,7 +99,7 @@ SNPBLUP::GeneticValues SNPBLUP::readGeneticValues(std::ifstream& input) {
         input >> str_buf;
         id_buf += str_buf;
         std::getline(input, str_buf);
-        values.columnCount = split_legacy_string(str_buf, fields, " \t\n");
+        values.columnCount = splitFields(str_buf, fields, " \t\n");
         if (values.columnCount < 1) continue;
         values.ids.push_back(id_buf);
         values.rows.push_back(fields);

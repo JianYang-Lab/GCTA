@@ -1,4 +1,4 @@
-#include "infra/cpu.h"
+#include "infra/numeric_backend.h"
 
 #include "analysis/he/HEBivariate.h"
 
@@ -6,7 +6,7 @@
 #include "analysis/he/HERegression.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -33,7 +33,7 @@ HEBivariate::Layout<Scalar> HEBivariate::alignPhenotypes(
     layout.secondPhenotype = HERegression::Vector<Scalar>::Zero(commonIds.size());
 
     std::vector<int> phenotypeKeep;
-    match_legacy_ids(commonIds, phenotypeIds, phenotypeKeep);
+    lookupIndices(commonIds, phenotypeIds, phenotypeKeep);
 
     std::vector<std::string> firstIds;
     std::vector<std::string> secondIds;
@@ -59,8 +59,8 @@ HEBivariate::Layout<Scalar> HEBivariate::alignPhenotypes(
     if (layout.firstPhenotype.size() == 0) LOGGER.e(0, "no non-missing phenotypes for trait 1.");
     if (layout.secondPhenotype.size() == 0) LOGGER.e(0, "no non-missing phenotypes for trait 2.");
 
-    match_legacy_ids(firstIds, grmIds, layout.firstGrmKeep);
-    match_legacy_ids(secondIds, grmIds, layout.secondGrmKeep);
+    lookupIndices(firstIds, grmIds, layout.firstGrmKeep);
+    lookupIndices(secondIds, grmIds, layout.secondGrmKeep);
     return layout;
 }
 

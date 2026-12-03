@@ -10,7 +10,7 @@
 #include "individual/formats/IdList.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <cstddef>
 #include <fstream>
@@ -137,7 +137,7 @@ void runUnivariateImpl(const HEAnalysis::Options& options) {
     HERegression::Vector<Scalar> phenotype = std::move(layout.phenotype);
 
     std::vector<int> grmKeep;
-    match_legacy_ids(commonIds, grm.ids, grmKeep);
+    lookupIndices(commonIds, grm.ids, grmKeep);
 
     const std::vector<HERegression::Reader> readers = makeReaders(grm.streams);
     const HERegression::Finalize closeInputs = [&grm]() {

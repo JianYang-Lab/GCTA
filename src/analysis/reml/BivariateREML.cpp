@@ -1,4 +1,4 @@
-#include "infra/cpu.h"
+#include "infra/fortran_blas.h"
 
 #include "analysis/reml/BivariateREML.h"
 

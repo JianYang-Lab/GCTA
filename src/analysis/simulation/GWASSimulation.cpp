@@ -3,7 +3,7 @@
 #include "analysis/stat/StatLib.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -31,7 +31,7 @@ GWASSimulation::QtlFile GWASSimulation::readQtlFile(
         input >> name;
         if (input.eof()) break;
         iter = snpNameMap.find(name);
-        if (std::getline(input, remainder) && split_legacy_string(remainder, fields, " \t\n") > 0) {
+        if (std::getline(input, remainder) && splitFields(remainder, fields, " \t\n") > 0) {
             qtl.haveEffects.push_back(1);
             effect = atof(fields[0].c_str());
             if (std::fabs(effect) > 1e5) {

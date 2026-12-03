@@ -5,7 +5,7 @@
 #include "individual/IdMap.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -23,7 +23,7 @@ std::vector<std::string> GRMMerge::readFileNames(std::istream& input) {
         if (line.empty()) continue;
 
         std::vector<std::string> fields;
-        split_legacy_string(line, fields);
+        splitFields(line, fields);
         if (fields.size() == 1) names.push_back(fields[0]);
     }
     return names;
@@ -91,7 +91,7 @@ DenseGRM::MatrixData GRMMerge::merge(const std::vector<Source>& sources,
     Eigen::MatrixXd counts = Eigen::MatrixXd::Zero(count, count);
     for (const auto& source : sources) {
         std::vector<int> indices;
-        match_legacy_ids(commonIds, source.ids, indices);
+        lookupIndices(commonIds, source.ids, indices);
         for (int i = 0; i < count; i++) {
             for (int j = 0; j <= i; j++) {
                 if (indices[i] >= indices[j]) {

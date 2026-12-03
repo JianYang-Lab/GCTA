@@ -1,7 +1,7 @@
 /*
    GCTA: a tool for Genome-wide Complex Trait Analysis
 
-   Mocks the same memory allocation api cross platform
+   Sorting, indexing and formatting helpers for std::vector.
 
    Developed by Zhili Zheng<zhilizheng@outlook.com>
 
@@ -14,24 +14,17 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#pragma once
+#include "infra/vector_utils.h"
 
-#ifdef _WIN32
-#include <malloc.h>
+#include <map>
+#include <string>
+#include <vector>
 
-#define posix_memalign(p, a, s) (((*(p)) = _aligned_malloc((s), (a))), *(p) ? 0 : errno)
-#define posix_mem_free _aligned_free
-#else
-#include <cstdio>
-
-#include <cstdlib>
-
-#define posix_mem_free free
-#endif
-
-// These functions are only for test purpose, don't forget to remove calls
-int getVMemKB();
-int getMemKB();
-
-int getVMPeakKB();
-int getMemPeakKB();
+std::vector<int> membership_mask(const std::vector<std::string>& ids,
+                                 const std::map<std::string, int>& index) {
+    std::vector<int> mask(ids.size());
+    for (size_t i = 0; i < ids.size(); i++) {
+        mask[i] = index.find(ids[i]) == index.end() ? 0 : 1;
+    }
+    return mask;
+}

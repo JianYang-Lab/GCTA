@@ -19,7 +19,7 @@
 #include "cli/OptionFile.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/vector_utils.h"
 
 #include <boost/algorithm/string.hpp>
 #include <boost/crc.hpp>
@@ -97,7 +97,7 @@ Pheno::Pheno() {
         std::vector<std::vector<double>> phenos;
         LOGGER.i(0, "Reading phenotype data from [" + options["qpheno_file"] + "]...");
         std::vector<std::string> pheno_subjects = read_sublist(options["qpheno_file"], &phenos);
-        if (hasVectorDuplicate(pheno_subjects)) {
+        if (hasDuplicate(pheno_subjects)) {
             LOGGER.e(0, " duplicated IDs found in the phenotype data.");
         }
 
@@ -124,7 +124,7 @@ Pheno::Pheno() {
         std::vector<std::vector<double>> phenos;
         LOGGER.i(0, "Reading gender information from [" + options["sex_file"] + "]...");
         std::vector<std::string> subjects = read_sublist(options["sex_file"], &phenos);
-        if (hasVectorDuplicate(subjects)) {
+        if (hasDuplicate(subjects)) {
             LOGGER.e(0, "duplicated IDs in the gender information.");
         }
         std::vector<double> sex_info = phenos[0];
@@ -365,23 +365,23 @@ void Pheno::read_psam(std::string psam_file) {
             }
         } else {
             bool foundFID;
-            iFID = findElementVector(head, std::string("#FID"), foundFID);
+            iFID = indexOf(head, std::string("#FID"), foundFID);
 
             bool foundIID;
             if (foundFID) {
-                iIID = findElementVector(head, std::string("IID"), foundIID);
+                iIID = indexOf(head, std::string("IID"), foundIID);
             } else {
                 // if not find FID, then use the IID instead, different from plink
-                iIID = findElementVector(head, std::string("#IID"), foundIID);
+                iIID = indexOf(head, std::string("#IID"), foundIID);
                 iFID = iIID;
             }
             if (!foundIID) LOGGER.e(0, "can't find IID or #IID in the headers, which is invalid for a PSAM file.");
 
             bool found;
-            iSEX = findElementVector(head, std::string("SEX"), found);
+            iSEX = indexOf(head, std::string("SEX"), found);
             if (!found) LOGGER.e(0, "the column for gender information is required in the PSAM file.");
-            iPAT = findElementVector(head, std::string("PAT"), found);
-            iMAT = findElementVector(head, std::string("MAT"), found);
+            iPAT = indexOf(head, std::string("PAT"), found);
+            iMAT = indexOf(head, std::string("MAT"), found);
         }
         uint32_t nrows = lists[0].size();
         fid.resize(nrows);
@@ -596,14 +596,14 @@ uint32_t Pheno::count_male() {
 // will never be kept again
 void Pheno::set_keep(std::vector<std::string>& indi_marks, std::vector<std::string>& marks, std::vector<uint32_t>& keeps, bool isKeep) {
     int osize = indi_marks.size();
-    removeDuplicateSort(indi_marks);
+    sortUnique(indi_marks);
     int nDup = osize - indi_marks.size();
     if (nDup != 0) {
         LOGGER.w(0, std::to_string(nDup) + " duplicated samples were ignored in the list.");
     }
 
     std::vector<uint32_t> keep_index, indi_index;
-    vector_commonIndex_sorted1(marks, indi_marks, keep_index, indi_index);
+    commonIndicesSortedFirst(marks, indi_marks, keep_index, indi_index);
 
     std::vector<uint32_t> remain_index;
     if (isKeep) {
@@ -622,10 +622,10 @@ void Pheno::set_keep(std::vector<std::string>& indi_marks, std::vector<std::stri
 
 void Pheno::update_sex(std::vector<std::string>& indi_marks, std::vector<double>& phenos) {
     std::vector<uint32_t> pheno_index, update_index;
-    vector_commonIndex_sorted1(mark, indi_marks, pheno_index, update_index);
+    commonIndicesSortedFirst(mark, indi_marks, pheno_index, update_index);
 
     std::vector<uint32_t> common_index, pheno_index2;
-    vector_commonIndex(index_keep, pheno_index, common_index, pheno_index2);
+    commonIndices(index_keep, pheno_index, common_index, pheno_index2);
 
     std::vector<uint32_t> indicies;
     indicies.reserve(common_index.size());
@@ -643,10 +643,10 @@ void Pheno::update_sex(std::vector<std::string>& indi_marks, std::vector<double>
 
 void Pheno::update_pheno(std::vector<std::string>& indi_marks, std::vector<double>& phenos) {
     std::vector<uint32_t> pheno_index, update_index;
-    vector_commonIndex_sorted1(mark, indi_marks, pheno_index, update_index);
+    commonIndicesSortedFirst(mark, indi_marks, pheno_index, update_index);
 
     std::vector<uint32_t> common_index, pheno_index2;
-    vector_commonIndex(index_keep, pheno_index, common_index, pheno_index2);
+    commonIndices(index_keep, pheno_index, common_index, pheno_index2);
 
     std::vector<uint32_t> indicies;
     indicies.reserve(common_index.size());

@@ -1,8 +1,8 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
+#include "infra/file_utils.h"
 
 #include <ostream>
 #include <stdexcept>
@@ -68,32 +68,32 @@ void applyLegacyDataOption(LegacyDataOptions& options,
     case LegacyOptionId::UpdateImputRsq:
         options.updateImpRsqFile = option.text();
         LOGGER << "--update-imput-rsq " << options.updateImpRsqFile << std::endl;
-        CommFunc::FileExist(options.updateImpRsqFile);
+        requireFileExists(options.updateImpRsqFile);
         break;
     case LegacyOptionId::UpdateFreq:
         options.updateFreqFile = option.text();
         LOGGER << "--update-freq " << options.updateFreqFile << std::endl;
-        CommFunc::FileExist(options.updateFreqFile);
+        requireFileExists(options.updateFreqFile);
         break;
     case LegacyOptionId::UpdateRefAllele:
         options.updateRefAFile = option.text();
         LOGGER << "--update-ref-allele " << options.updateRefAFile << std::endl;
-        CommFunc::FileExist(options.updateRefAFile);
+        requireFileExists(options.updateRefAFile);
         break;
     case LegacyOptionId::Keep:
         options.keepIndiFile = option.text();
         LOGGER << "--keep " << options.keepIndiFile << std::endl;
-        CommFunc::FileExist(options.keepIndiFile);
+        requireFileExists(options.keepIndiFile);
         break;
     case LegacyOptionId::Remove:
         options.removeIndiFile = option.text();
         LOGGER << "--remove " << options.removeIndiFile << std::endl;
-        CommFunc::FileExist(options.removeIndiFile);
+        requireFileExists(options.removeIndiFile);
         break;
     case LegacyOptionId::UpdateSex:
         options.updateSexFile = option.text();
         LOGGER << "--update-sex " << options.updateSexFile << std::endl;
-        CommFunc::FileExist(options.updateSexFile);
+        requireFileExists(options.updateSexFile);
         break;
     case LegacyOptionId::Chr:
         options.extractChrStart = options.extractChrEnd =
@@ -118,12 +118,12 @@ void applyLegacyDataOption(LegacyDataOptions& options,
     case LegacyOptionId::Extract:
         options.extractSnpFile = option.text();
         LOGGER << "--extract " << options.extractSnpFile << std::endl;
-        CommFunc::FileExist(options.extractSnpFile);
+        requireFileExists(options.extractSnpFile);
         break;
     case LegacyOptionId::Exclude:
         options.excludeSnpFile = option.text();
         LOGGER << "--exclude " << options.excludeSnpFile << std::endl;
-        CommFunc::FileExist(options.excludeSnpFile);
+        requireFileExists(options.excludeSnpFile);
         break;
     case LegacyOptionId::ExtractSnp:
         options.extractSnpName = option.text();

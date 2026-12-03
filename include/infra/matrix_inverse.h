@@ -1,12 +1,11 @@
 #pragma once
 
-#include "infra/cpu.h"
+#include "infra/Logger.h"
+#include "infra/fortran_blas.h"
 
-#include <infra/Logger.h>
+#include <Eigen/Dense>
 
-#include <Eigen/Eigen>
-
-#include <iostream>
+#include <limits>
 
 static_assert(std::numeric_limits<double>::is_iec559, "Not a supported compiler");
 
@@ -22,7 +21,7 @@ enum class INVmethod : unsigned {
 };
 
 template <typename MatrixType>
-bool _LLT(MatrixType& matrix, double& logdet) {
+bool inverseByCholesky(MatrixType& matrix, double& logdet) {
     auto* vi = matrix.data();
     Eigen::Matrix<typename MatrixType::Scalar, Eigen::Dynamic, 1> diag = matrix.diagonal();
 
@@ -58,7 +57,7 @@ bool SquareMatrixInverse(MatrixType& matrix, double& logdet, int& rank, INVmetho
     bool ret = false;
     switch (method) {
     case INVmethod::INV_LLT: {
-        if (_LLT(matrix, logdet)) {
+        if (inverseByCholesky(matrix, logdet)) {
             method = INVmethod::INV_LLT;
             ret = true;
             break;
@@ -118,3 +117,9 @@ template <typename T>
 int sgn(T val) {
     return (T(0) < val) - (val < T(0));
 }
+
+namespace MatrixOperations {
+
+bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet);
+
+} // namespace MatrixOperations

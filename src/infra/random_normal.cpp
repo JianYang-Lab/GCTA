@@ -1,7 +1,12 @@
-#include "infra/RandomNormal.h"
+#include "infra/random_normal.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <ctime>
 #include <random>
+#include <sstream>
+#include <string>
 
 namespace {
 
@@ -10,6 +15,15 @@ std::mt19937 gen(ran_device());
 std::uniform_real_distribution<double> u_dis(0, 1);
 
 } // namespace
+
+int RandomNormal::randSeed() {
+    std::stringstream str_strm;
+    str_strm << time(nullptr);
+    std::string seed_str = str_strm.str();
+    std::reverse(seed_str.begin(), seed_str.end());
+    seed_str.erase(seed_str.begin() + 7, seed_str.end());
+    return (abs(atoi(seed_str.c_str())));
+}
 
 double RandomNormal::ran1(int& idum) {
     return u_dis(gen);

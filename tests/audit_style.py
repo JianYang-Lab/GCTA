@@ -82,8 +82,7 @@ THIRD_PARTY_HEADERS = {
     "lapacke.h",
     "pgenlib_ffi_support.h",
 }
-MKL_ORDER_PREINCLUDES = {"infra/cpu.h", "infra/cpu_f77blas.h"}
-UTILITY_STEMS = {"main", "acat", "utils", "mem", "tables", "constants", "config", "cpu", "cpu_f77blas", "zfstream"}
+MKL_ORDER_PREINCLUDES = {"infra/numeric_backend.h", "infra/fortran_blas.h"}
 
 
 def run_git(args):
@@ -431,7 +430,11 @@ def check_file_names(files):
         stem = pathlib.Path(path).stem
         if not stem[:1].islower():
             continue
-        if stem in UTILITY_STEMS or stem.endswith("_test"):
+        if path.startswith(("src/infra/", "include/infra/")):
+            continue
+        if stem in {"main", "acat"}:
+            continue
+        if path.startswith("tests/") and stem.endswith("_test"):
             continue
         report(path, 1, f"naming rule: lowercase file stem '{stem}' is not an allowed utility file")
 
@@ -457,7 +460,11 @@ def check_include_groups(files):
                 includes.append((index, match.group(3), include_group(match.group(3), own)))
         if own and any(header == own for _, header, _ in includes):
             first = next(
-                ((index, header) for index, header, _ in includes if header not in MKL_ORDER_PREINCLUDES),
+                (
+                    (index, header)
+                    for index, header, _ in includes
+                    if header == own or header not in MKL_ORDER_PREINCLUDES
+                ),
                 None,
             )
             if first and first[1] != own:

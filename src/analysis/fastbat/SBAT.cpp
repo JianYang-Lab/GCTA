@@ -1,11 +1,11 @@
-#include "infra/cpu.h"
+#include "infra/numeric_backend.h"
 
 #include "analysis/fastbat/SBAT.h"
 
 #include "analysis/stat/Distributions.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Eigenvalues>
 
@@ -27,7 +27,7 @@ SBAT::GeneAnnotation SBAT::readGeneAnnotation(const std::string& filename) {
     std::string line;
     std::vector<std::string> fields;
     while (std::getline(input, line)) {
-        if (split_legacy_string(line, fields) != 4) LOGGER.e(0, "in line \"" + line + "\".");
+        if (splitFields(line, fields) != 4) LOGGER.e(0, "in line \"" + line + "\".");
         annotation.chromosomes.push_back(atoi(fields[0].c_str()));
         annotation.starts.push_back(atoi(fields[1].c_str()));
         annotation.ends.push_back(atoi(fields[2].c_str()));

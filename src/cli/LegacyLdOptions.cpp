@@ -1,8 +1,8 @@
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
+#include "infra/file_utils.h"
 
 #include <ostream>
 #include <stdexcept>
@@ -18,7 +18,7 @@ void applyLegacyLdOption(LegacyLdOptions& options,
         options.ld = true;
         options.ldFile = option.text();
         LOGGER << "--ld " << options.ldFile << std::endl;
-        CommFunc::FileExist(options.ldFile);
+        requireFileExists(options.ldFile);
         break;
     case LegacyOptionId::LdStep:
         options.ldSearch = true;
@@ -72,7 +72,7 @@ void applyLegacyLdOption(LegacyLdOptions& options,
         general.threadFlag = true;
         options.ldScoreMultiFile = option.text();
         LOGGER << "--ld-score-multi " << options.ldScoreMultiFile << std::endl;
-        CommFunc::FileExist(options.ldScoreMultiFile);
+        requireFileExists(options.ldScoreMultiFile);
         break;
     case LegacyOptionId::LdRsqCutoff:
         options.ldRsqCutoff = option.real();

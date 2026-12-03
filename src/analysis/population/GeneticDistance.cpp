@@ -1,7 +1,7 @@
 #include "analysis/population/GeneticDistance.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -15,7 +15,7 @@
 
 namespace {
 
-int splitFields(const std::string& text, std::vector<std::string>& fields) {
+int splitHapMapFields(const std::string& text, std::vector<std::string>& fields) {
     if (text.empty()) return 0;
     fields.clear();
 
@@ -63,9 +63,9 @@ std::vector<GeneticDistance::Marker> GeneticDistance::readPlinkBim(const std::st
         input >> geneticDistance;
         input >> position;
         input >> allele1;
-        uppercase_legacy(allele1);
+        toUpper(allele1);
         input >> allele2;
-        uppercase_legacy(allele2);
+        toUpper(allele2);
         markers.push_back({chromosome, name, position, allele1, allele2});
     }
     input.close();
@@ -100,7 +100,7 @@ void GeneticDistance::writeHapMap(const std::string& mapPrefix, int autosomeCoun
         std::vector<std::string> fields;
         std::getline(input, line);
         while (std::getline(input, line)) {
-            if (splitFields(line, fields) < 3) continue;
+            if (splitHapMapFields(line, fields) < 3) continue;
             hapMap[i][0].push_back(std::atof(fields[0].c_str()));
             hapMap[i][1].push_back(std::atof(fields[1].c_str()));
         }

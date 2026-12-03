@@ -27,8 +27,7 @@
 
 #include "infra/AsyncBuffer.hpp"
 #include "infra/Logger.h"
-#include "infra/cpu.h"
-#include "infra/utils.hpp"
+#include "infra/numeric_backend.h"
 
 #include <boost/algorithm/string.hpp>
 #include "omp.h"
@@ -59,6 +58,16 @@
 #include <thread>
 #include <tuple>
 #include <vector>
+
+#if defined(_MSC_VER)
+#include <intrin.h>
+
+#define popcount __popcnt64
+#elif defined(__GNUC__) || defined(__GNUG__)
+#define popcount __builtin_popcountll
+#else
+#error "Compiler is not supported"
+#endif
 
 constexpr double MAF_EPSILON = 0.00000000000005684341886080801486968994140625; // 2^-44
 

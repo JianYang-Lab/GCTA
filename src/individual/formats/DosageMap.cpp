@@ -3,7 +3,7 @@
 #include "individual/formats/IdList.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -26,7 +26,7 @@ void readHeader(std::istream& input, bool allowRsqHat) {
     std::getline(input, line);
 
     std::vector<std::string> fields;
-    const int columnCount = split_legacy_string(line, fields, " \t\n");
+    const int columnCount = splitFields(line, fields, " \t\n");
     if (columnCount < 7) LOGGER.e(0, kReadError);
     if (fields[6] != "Rsq" && !(allowRsqHat && fields[6] == "Rsq_hat")) LOGGER.e(0, kReadError);
 }
@@ -114,7 +114,7 @@ DosageMap::MachIndividuals DosageMap::readMachIndividuals(std::istream& input, c
         bool kp_flag = true;
         std::stringstream ss(line_text);
         if (!(ss >> str_buf)) break;
-        const int separator_pos = split_legacy_string(str_buf, vs_buf, ">");
+        const int separator_pos = splitFields(str_buf, vs_buf, ">");
         if (separator_pos > 1) {
             if (vs_buf[0].empty()) LOGGER.e(0, "the family ID of the individual [" + str_buf + "] is missing.");
             else vs_buf[0].erase(vs_buf[0].end() - 1);

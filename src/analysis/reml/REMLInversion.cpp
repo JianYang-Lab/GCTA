@@ -3,7 +3,7 @@
 #include "analysis/reml/REMLBending.h"
 
 #include "infra/Logger.h"
-#include "infra/Matrix.hpp"
+#include "infra/matrix_inverse.h"
 
 #include <Eigen/Dense>
 

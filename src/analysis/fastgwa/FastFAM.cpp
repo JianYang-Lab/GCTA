@@ -15,7 +15,7 @@
    A copy of the GNU General Public License is attached along with this program.
    If not, see <http://www.gnu.org/licenses/>.
 */
-#include "infra/cpu.h"
+#include "infra/numeric_backend.h"
 
 #include "analysis/fastgwa/FastFAM.h"
 
@@ -32,8 +32,8 @@
 #include "individual/Pheno.h"
 
 #include "infra/Logger.h"
-#include "infra/Matrix.hpp"
-#include "infra/utils.hpp"
+#include "infra/matrix_inverse.h"
+#include "infra/vector_utils.h"
 
 #include <Eigen/Core>
 #include <Eigen/IterativeLinearSolvers>
@@ -108,7 +108,7 @@ void FastFAM::loadBinModel() {
     uint32_t sample_keep_geno = pheno->count_keep();
     std::vector<std::string> sampleIDs = pheno->get_id(0, sample_keep_geno - 1, "\t");
     std::vector<uint32_t> id1, id2;
-    vector_commonIndex_sorted1(sampleIDs, modelIDs, id1, id2);
+    commonIndicesSortedFirst(sampleIDs, modelIDs, id1, id2);
     if (id2.size() != num_indi) {
         LOGGER.e(0, "some sample IDs in the saved model file do not exist in the genotype file.");
     }
@@ -226,7 +226,7 @@ void FastFAM::loadModel() {
     uint32_t sample_keep_geno = pheno->count_keep();
     std::vector<std::string> sampleIDs = pheno->get_id(0, sample_keep_geno - 1, "\t");
     std::vector<uint32_t> id1, id2;
-    vector_commonIndex_sorted1(sampleIDs, modelIDs, id1, id2);
+    commonIndicesSortedFirst(sampleIDs, modelIDs, id1, id2);
     if (id2.size() != num_indi) {
         LOGGER.e(0, "Some sample IDs in the saved model file do not exist in genotype file!");
     }
@@ -344,7 +344,7 @@ void FastFAM::loadModel() {
 
     if (fam_flag && (!bGrammar)) {
         LOGGER << "  loading V matrix..." << std::endl;
-        std::vector<size_t> lookup = sort_indexes(id2);
+        std::vector<size_t> lookup = argsort(id2);
 
         std::vector<uint32_t> vi, vj;
         std::vector<double> val;
@@ -368,7 +368,7 @@ void FastFAM::loadModel() {
             }
         }
         // reorder
-        std::vector<size_t> ordIndex = sort_indexes(vj, vi);
+        std::vector<size_t> ordIndex = argsort(vj, vi);
         for (int i = 0; i < head.inverseVarianceItems; i++) {
             uint32_t idx = ordIndex[i];
             inverseVariance.insert(vi[idx], vj[idx]) = val[idx];

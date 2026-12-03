@@ -1,7 +1,7 @@
 #include "analysis/reml/REMLInput.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -26,7 +26,7 @@ REMLInput::Phenotypes REMLInput::readPhenotypes(
     std::string str_buf, fid_buf, pid_buf;
     LOGGER << "Reading phenotypes from [" + filename + "]." << std::endl;
     std::getline(in_phen, str_buf);
-    int phen_num = split_legacy_string(str_buf, fields) - 2;
+    int phen_num = splitFields(str_buf, fields) - 2;
     if (phen_num <= 0) LOGGER.e(0, "no phenotype data is found.");
     if (phen_num > 1) {
         LOGGER << "There are " << phen_num << " traits specified in the file ["
@@ -63,7 +63,7 @@ REMLInput::Phenotypes REMLInput::readPhenotypes(
         if (in_phen.eof()) break;
         in_phen >> pid_buf;
         std::getline(in_phen, str_buf);
-        if (split_legacy_string(str_buf, fields) != phen_num) {
+        if (splitFields(str_buf, fields) != phen_num) {
             std::stringstream errmsg;
             errmsg << fields.size() - phen_num
                    << " phenotype values are missing in line #" << line
@@ -100,7 +100,7 @@ int REMLInput::readFactor(std::ifstream& stream, Rows& rows) {
         stream >> str_buf;
         id_buf += ":" + str_buf;
         std::getline(stream, str_buf);
-        fac_num = split_legacy_string(str_buf, fields);
+        fac_num = splitFields(str_buf, fields);
         if (line > 0 && fac_num != prev_fac_num) {
             LOGGER.e(0, "each row should have the same number of columns.\n" + id_buf + "\t" + str_buf);
         }
@@ -181,7 +181,7 @@ REMLInput::Weights REMLInput::readWeights(const std::string& filename) {
     std::vector<std::string> fields;
     LOGGER << "Reading weights from [" + filename + "]." << std::endl;
     std::getline(in_phen, str_buf);
-    int phen_num = split_legacy_string(str_buf, fields) - 2;
+    int phen_num = splitFields(str_buf, fields) - 2;
     if (phen_num <= 0) LOGGER.e(0, "no weight data is found.");
     if (phen_num > 1) {
         LOGGER << "There are " << phen_num << " weights specified in the file ["
@@ -195,7 +195,7 @@ REMLInput::Weights REMLInput::readWeights(const std::string& filename) {
         if (in_phen.eof()) break;
         in_phen >> pid_buf;
         std::getline(in_phen, str_buf);
-        if (split_legacy_string(str_buf, fields) != phen_num) {
+        if (splitFields(str_buf, fields) != phen_num) {
             std::stringstream errmsg;
             errmsg << fields.size() - phen_num
                    << " weight values are missing in line #" << line

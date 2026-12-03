@@ -1,7 +1,7 @@
 #include "individual/MultiFileMerge.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -113,7 +113,7 @@ void retrieveSnp(const std::map<std::string, std::string>& snpNamePerChr,
         std::vector<std::string> fields;
         const std::string position = iter1->second;
         const char separator[] = ":";
-        const int count = split_legacy_string(position, fields, separator);
+        const int count = splitFields(position, fields, separator);
         (void)count;
         const int fileIndex = std::atoi(fields[0].c_str());
         rsnp[fileIndex].emplace_back(std::atoi(fields[1].c_str()), iter2->second);

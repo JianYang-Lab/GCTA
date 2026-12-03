@@ -1,6 +1,6 @@
 #include "analysis/reml/REMLInformation.h"
 
-#include "infra/Matrix.hpp"
+#include "infra/matrix_inverse.h"
 
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>

@@ -1,6 +1,6 @@
 // Must precede Eigen so that the norm products use the same MKL backend as the
 // legacy translation units that included gcta.h.
-#include "infra/cpu.h"
+#include "infra/numeric_backend.h"
 
 #include "analysis/reml/REMLOptimizer.h"
 

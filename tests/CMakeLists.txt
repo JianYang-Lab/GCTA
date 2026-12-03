@@ -597,7 +597,7 @@ gcta_add_unit_test(analysis.cojo cojo_test
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
 gcta_add_unit_test(analysis.pc_adjust pc_adjust_test
-    LIBRARIES pcadjust commfunc statlib Eigen3::Eigen
+    LIBRARIES pcadjust statlib Eigen3::Eigen
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
@@ -654,7 +654,15 @@ gcta_add_unit_test(analysis.summary_data summary_data_test
     LIBRARIES summarydata zlib Eigen3::Eigen
     MATH)
 
-gcta_add_unit_test(infra.utils infra_utils_test LIBRARIES optionfile utils mem idmap)
+gcta_add_unit_test(infra.system_info system_info_test LIBRARIES system_info)
+
+gcta_add_unit_test(infra.file_utils file_utils_test LIBRARIES file_utils optionfile)
+
+gcta_add_unit_test(infra.string_utils string_utils_test LIBRARIES string_utils)
+
+gcta_add_unit_test(infra.vector_utils vector_utils_test LIBRARIES vector_utils idmap)
+
+gcta_add_unit_test(infra.memory_info memory_info_test LIBRARIES memory_info)
 
 gcta_add_unit_test(cli.option_parser option_parser_test
     LIBRARIES optionparser legacyoptionspec optionspec)
@@ -690,7 +698,7 @@ gcta_add_unit_test(cli.option_file_edges option_file_edges_test LIBRARIES option
 
 gcta_add_unit_test(cli.legacy_option_apply legacy_option_apply_test
     LIBRARIES legacygeneraloptions legacysimulationoptions legacycojooptions legacybatoptions
-        legacyldoptions legacyremloptions legacydataoptions commfunc logger optionparser optionspec
+        legacyldoptions legacyremloptions legacydataoptions file_utils random_normal logger optionparser optionspec
         OpenMP::OpenMP_CXX)
 
 add_executable(zfstream_test zfstream_test.cpp)
@@ -711,7 +719,7 @@ add_test(NAME infra.zfstream_edges COMMAND zfstream_edges_test)
 set_tests_properties(infra.zfstream_edges PROPERTIES LABELS "unit" TIMEOUT 120)
 
 gcta_add_unit_test(analysis.math_utils math_utils_test
-    LIBRARIES commfunc utils logger dcdflib statlib distributions liabilityscale randomnormal
+    LIBRARIES string_utils logger dcdflib statlib distributions liabilityscale random_normal
         Eigen3::Eigen Boost::math
     MATH)
 gcta_add_regression_test(linkage.numeric_symbols test_linkage.py numeric_symbols integration)
@@ -862,7 +870,7 @@ gcta_add_regression_test(error.mtcojo_gsmr_short test_mr_matrix.py mtcojo_gsmr_s
 gcta_add_regression_test(workflow.mtcojo_freq_qc test_mr_matrix.py mtcojo_freq_qc integration)
 
 gcta_add_unit_test(data.pheno_covar_internal pheno_covar_internal_test
-    LIBRARIES covar pheno logger optionfile utils statlib
+    LIBRARIES covar pheno logger optionfile vector_utils statlib
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
 

@@ -1,7 +1,7 @@
 /*
    GCTA: a tool for Genome-wide Complex Trait Analysis
 
-   Utils.
+   Host and build environment information.
 
    Developed by Zhili Zheng<zhilizheng@outlook.com>
 
@@ -14,19 +14,14 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <infra/utils.hpp>
+#include "infra/system_info.h"
 
 #include <chrono>
-#include <cstdint>
 #include <cstdlib>
 #include <ctime>
 #include <iomanip>
-#include <map>
 #include <sstream>
-#include <cstdio>
-#include <cstdlib>
 #include <string>
-#include <vector>
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <unistd.h>
@@ -92,53 +87,4 @@ std::string getLocalTime() {
     std::ostringstream oss;
     oss << tm;
     return oss.str();
-}
-
-std::string getFileName(const std::string& path) {
-    auto index = path.find_last_of("\\/");
-    if (index == std::string::npos) {
-        return path;
-    } else {
-        return path.substr(index + 1);
-    }
-}
-
-// get the path without the last slash
-std::string getPathName(const std::string& path) {
-    auto index = path.find_last_of("\\/");
-    if (index == std::string::npos) {
-        return "";
-    } else {
-        return path.substr(0, index);
-    }
-}
-
-std::string joinPath(const std::string& dir, const std::string& path) {
-    #ifdef WIN32
-    std::string sep = "\\";
-    #else
-    std::string sep = "/";
-    #endif
-    if (dir.empty()) {
-        return path;
-    } else {
-        return dir + path;
-    }
-}
-
-uint64_t getFileByteSize(FILE* file) {
-    uint64_t f_size;
-    fseek(file, 0, SEEK_END);
-    f_size = ftell(file);
-    rewind(file);
-    return f_size;
-}
-
-std::vector<int> membership_mask(const std::vector<std::string>& ids,
-                                 const std::map<std::string, int>& index) {
-    std::vector<int> mask(ids.size());
-    for (size_t i = 0; i < ids.size(); i++) {
-        mask[i] = index.find(ids[i]) == index.end() ? 0 : 1;
-    }
-    return mask;
 }

@@ -12,7 +12,7 @@
 #include "individual/SnpSet.h"
 
 #include "infra/Logger.h"
-#include "infra/utils.hpp"
+#include "infra/string_utils.h"
 
 #include <Eigen/Dense>
 
@@ -57,7 +57,7 @@ void LDWorkflow::runBlocks() {
     for (int index : include_) {
         includeNames.push_back(snp_name_[index]);
     }
-    match_legacy_ids(ld_target_snp_, includeNames, matches);
+    lookupIndices(ld_target_snp_, includeNames, matches);
     for (int match : matches) {
         if (match > -1) targets.push_back(match);
     }

@@ -1,9 +1,7 @@
 /*
    GCTA: a tool for Genome-wide Complex Trait Analysis
 
-   Some utils in header files
-
-   Singleton pattern to use in the whole program.
+   Sorting, indexing and formatting helpers for std::vector.
 
    Developed by Zhili Zheng<zhilizheng@outlook.com>
 
@@ -15,117 +13,22 @@
    A copy of the GNU General Public License is attached along with this program.
    If not, see <http://www.gnu.org/licenses/>.
 */
+
 #pragma once
-#if defined(_MSC_VER)
-#include <intrin.h>
-
-#define popcount __popcnt64
-#elif defined(__GNUC__) || defined(__GNUG__)
-#define popcount __builtin_popcountll
-#else
-#error "Compiler is not supported"
-#endif
-
-#include <string>
 
 #include <algorithm>
 #include <cstdint>
 #include <map>
 #include <numeric>
 #include <sstream>
+#include <string>
 #include <vector>
 
-std::string getHostName();
-std::string getLocalTime();
-std::string getFileName(const std::string& path);
-std::string getPathName(const std::string& path);
-std::string joinPath(const std::string& dir, const std::string& path);
-std::string getSSEvar();
-std::string getOSName();
-uint64_t getFileByteSize(FILE* file);
 std::vector<int> membership_mask(const std::vector<std::string>& ids,
                                  const std::map<std::string, int>& index);
 
-// Inline so libraries that do not link utils can still parse legacy token lists.
-inline int split_legacy_string(const std::string& str, std::vector<std::string>& fields,
-                               std::string separator = " ,\t;\n") {
-    if (str.empty()) return 0;
-    fields.clear();
-
-    bool look = false;
-    std::string strBuf;
-    std::string symbolPool = "`1234567890-=~!@#$%^&*()_+qwertyuiop[]\\asdfghjkl;'zxcvbnm,./QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>? \t\n";
-    std::string::size_type pos;
-
-    for (char symbol : separator) {
-        pos = symbolPool.find(symbol);
-        if (pos != std::string::npos) symbolPool.erase(symbolPool.begin() + pos);
-    }
-
-    for (char symbol : str) {
-        if (symbolPool.find(symbol) != std::string::npos) {
-            if (!look) look = true;
-            strBuf += symbol;
-        } else if (look) {
-            look = false;
-            fields.push_back(strBuf);
-            strBuf.clear();
-        }
-    }
-    if (look) fields.push_back(strBuf);
-
-    return fields.size();
-}
-
-// Inline so libraries that do not link utils can still slice legacy fields.
-inline std::string first_legacy_string(const std::string& str, const char separator) {
-    int pos = str.find(separator);
-    if (pos != -1) return std::string(str.begin(), str.begin() + pos);
-    return std::string("");
-}
-
-inline std::string last_legacy_string(const std::string& str, const char separator) {
-    int pos = str.find_last_of(separator);
-    if (pos != -1) return std::string(str.begin() + pos + 1, str.end());
-    return std::string("");
-}
-
-inline std::string legacy_sub_string(const std::string& rst, int pos) {
-    std::vector<std::string> split_parts;
-    split_legacy_string(rst, split_parts);
-    return split_parts[pos];
-}
-
-// Inline so libraries that do not link utils can still map legacy id lists.
-inline void match_legacy_ids(const std::vector<std::string>& first,
-                             const std::vector<std::string>& second,
-                             std::vector<int>& matches) {
-    matches.clear();
-
-    std::map<std::string, int> positions;
-    for (int i = 0; i < second.size(); i++) positions.insert(std::pair<std::string, int>(second[i], i));
-
-    for (const auto& id : first) {
-        const auto found = positions.find(id);
-        matches.push_back(found == positions.end() ? -9 : found->second);
-    }
-}
-
-// Inline so libraries that do not link utils can still fold legacy ASCII case.
-inline void uppercase_legacy(std::string& str) {
-    for (char& symbol : str) {
-        if (symbol >= 'a' && symbol <= 'z') symbol += 'A' - 'a';
-    }
-}
-
-inline void lowercase_legacy(std::string& str) {
-    for (char& symbol : str) {
-        if (symbol >= 'A' && symbol <= 'Z') symbol -= 'A' - 'a';
-    }
-}
-
 template <typename T>
-bool hasVectorDuplicate(const std::vector<T>& values) {
+bool hasDuplicate(const std::vector<T>& values) {
     std::vector<T> sorted_values = values;
     std::sort(sorted_values.begin(), sorted_values.end());
     auto last = std::unique(sorted_values.begin(), sorted_values.end());
@@ -133,13 +36,13 @@ bool hasVectorDuplicate(const std::vector<T>& values) {
 }
 
 template <typename T>
-void removeDuplicateSort(std::vector<T>& values) {
+void sortUnique(std::vector<T>& values) {
     std::sort(values.begin(), values.end());
     values.erase(std::unique(values.begin(), values.end()), values.end());
 }
 
 template <typename T>
-std::vector<size_t> sort_indexes(const std::vector<T>& values) {
+std::vector<size_t> argsort(const std::vector<T>& values) {
     std::vector<size_t> index(values.size());
     std::iota(index.begin(), index.end(), 0);
 
@@ -152,7 +55,7 @@ std::vector<size_t> sort_indexes(const std::vector<T>& values) {
 }
 
 template <typename T>
-std::vector<size_t> sort_indexes(const std::vector<T>& v1, const std::vector<T>& v2) {
+std::vector<size_t> argsort(const std::vector<T>& v1, const std::vector<T>& v2) {
     if (v1.size() != v2.size()) return std::vector<size_t>();
 
     std::vector<size_t> index(v1.size());
@@ -173,7 +76,7 @@ std::vector<size_t> sort_indexes(const std::vector<T>& v1, const std::vector<T>&
 }
 
 template <typename T, typename P>
-void vector_commonIndex(const std::vector<T>& v1, const std::vector<T>& v2, std::vector<P>& k1, std::vector<P>& k2) {
+void commonIndices(const std::vector<T>& v1, const std::vector<T>& v2, std::vector<P>& k1, std::vector<P>& k2) {
     k1.clear();
     k2.clear();
     if (v1 == v2) {
@@ -184,8 +87,8 @@ void vector_commonIndex(const std::vector<T>& v1, const std::vector<T>& v2, std:
         std::iota(k2.begin(), k2.end(), 0);
         return;
     }
-    std::vector<size_t> v1_index = sort_indexes(v1);
-    std::vector<size_t> v2_index = sort_indexes(v2);
+    std::vector<size_t> v1_index = argsort(v1);
+    std::vector<size_t> v2_index = argsort(v2);
 
     std::vector<T> sorted_v1(v1.size());
     std::vector<T> sorted_v2(v2.size());
@@ -210,9 +113,9 @@ void vector_commonIndex(const std::vector<T>& v1, const std::vector<T>& v2, std:
 }
 
 template <typename T, typename P>
-void vector_commonIndex_sorted1(const std::vector<T>& v1, const std::vector<T>& v2, std::vector<P>& k1, std::vector<P>& k2) {
-    vector_commonIndex(v1, v2, k1, k2);
-    std::vector<size_t> k1_index = sort_indexes(k1);
+void commonIndicesSortedFirst(const std::vector<T>& v1, const std::vector<T>& v2, std::vector<P>& k1, std::vector<P>& k2) {
+    commonIndices(v1, v2, k1, k2);
+    std::vector<size_t> k1_index = argsort(k1);
     std::vector<P> k1_sorted(k1.size()), k2_sorted(k2.size());
     std::transform(k1_index.begin(), k1_index.end(), k1_sorted.begin(), [&k1](size_t pos) { return k1[pos]; });
     std::transform(k1_index.begin(), k1_index.end(), k2_sorted.begin(), [&k2](size_t pos) { return k2[pos]; });
@@ -220,7 +123,7 @@ void vector_commonIndex_sorted1(const std::vector<T>& v1, const std::vector<T>& 
     k2 = k2_sorted;
 }
 
-/* Permute vector elements to all the combinations
+/* Cartesian product of vector elements
  * @param elements: vector of each possible values
  * @param combines: out: combinations of these vectors;
  * @param partial_combination and col:  only for internal use, don't change these values;
@@ -232,18 +135,18 @@ void vector_commonIndex_sorted1(const std::vector<T>& v1, const std::vector<T>& 
            {20, 21, 22}
      };
      vector<vector<int>> combines;
-     permute_vector(elements, combines);
+     cartesianProduct(elements, combines);
  * @depends vector c++11
  * @Bug report: zhili<zhilizheng@outlook.com>
  */
 template <typename T>
-void permute_vector(const std::vector<std::vector<T>>& elements, std::vector<std::vector<T>>& combines, std::vector<T> partial_combination = {}, size_t col = 0) {
+void cartesianProduct(const std::vector<std::vector<T>>& elements, std::vector<std::vector<T>>& combines, std::vector<T> partial_combination = {}, size_t col = 0) {
     size_t e_size = elements.size();
     partial_combination.resize(e_size);
     if (col < e_size) {
         for (size_t i = 0; i < elements[col].size(); i++) {
             partial_combination[col] = elements[col][i];
-            permute_vector(elements, combines, partial_combination, col + 1);
+            cartesianProduct(elements, combines, partial_combination, col + 1);
         }
     } else {
         combines.emplace_back(partial_combination);
@@ -251,7 +154,7 @@ void permute_vector(const std::vector<std::vector<T>>& elements, std::vector<std
 }
 
 template <typename T>
-std::string to_string_precision(const T value, const int digits = 0) {
+std::string fixedToString(const T value, const int digits = 0) {
     std::ostringstream out;
     if (digits > 0) {
         out.precision(digits);
@@ -261,7 +164,7 @@ std::string to_string_precision(const T value, const int digits = 0) {
 }
 
 template <typename T>
-int findElementVector(const std::vector<T>& vec, T element, bool& found) {
+int indexOf(const std::vector<T>& vec, T element, bool& found) {
     auto it = std::find(vec.begin(), vec.end(), element);
     if (it != vec.end()) {
         found = true;
