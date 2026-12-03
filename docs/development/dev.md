@@ -93,6 +93,8 @@ When migrating a workflow:
 
 Deterministic binary outputs should match byte-for-byte. Text results should be compared at their written precision, with documented handling for known nondeterministic fields.
 
+Correctness tests are independent and parallel: each test writes only to its own work directory (`tests/output/<test name>` under the build directory) and never to a shared path, so the gates run `ctest -j8`. Performance measurements (`tests/benchmark`) must never run in parallel with other work. Passed tests have their outputs removed at the end of a gate (`tests/clean_test_output.py`, also available as the `test-output-clean` target); failed tests keep theirs.
+
 ## Deferred known issues
 
 The general list of open defects and preserved legacy quirks is in [Known issues](known_issues.md). The item below is kept with its full reproduction recipe because it needs a decision about third-party code.

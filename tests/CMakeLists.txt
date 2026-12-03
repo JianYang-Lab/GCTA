@@ -126,6 +126,13 @@ else()
     message(STATUS "style.audit skipped: clang-format/ruff not found")
 endif()
 
+# Remove the work directories of passed tests; failed tests keep theirs.
+add_custom_target(test-output-clean
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/clean_test_output.py"
+        --build "${CMAKE_BINARY_DIR}" --remove-unknown
+    COMMENT "Removing the output directories of passed tests"
+)
+
 gcta_add_regression_test(grm.standard test_grm.py standard unit)
 gcta_add_regression_test(grm.weighted test_grm.py weighted unit)
 gcta_add_regression_test(grm.missing test_grm.py missing unit)

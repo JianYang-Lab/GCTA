@@ -55,3 +55,7 @@ python3 "${ROOT}/tests/regression/test_legacy_commands.py" \
 python3 "${ROOT}/tests/regression/test_acat.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/acat" --scenario output
+
+# Keep the outputs of failed tests only; everything else is reproducible.
+python3 "${ROOT}/tests/clean_test_output.py" --build "${BUILD}" --remove-unknown
+rm -rf "${LSAN_WORK}"

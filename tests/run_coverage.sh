@@ -5,7 +5,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="${1:-${ROOT}/build/Coverage}"
 BUILD_JOBS="${BUILD_JOBS:-8}"
-TEST_JOBS="${TEST_JOBS:-${JOBS:-1}}"
+# Correctness tests are independent and use one work directory per test, so they
+# run in parallel; performance measurements must never run in parallel.
+TEST_JOBS="${TEST_JOBS:-${JOBS:-8}}"
 GCOVR="${GCOVR:-gcovr}"
 GCOV="${GCOV:-gcov}"
 MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-90}"
@@ -62,5 +64,8 @@ python3 "${ROOT}/tests/audit_coverage.py" \
     --summary "${REPORT_DIR}/coverage.json" \
     --min-file-line "${MIN_FILE_LINE_COVERAGE}" \
     --min-branch "${MIN_BRANCH_COVERAGE}"
+
+# Keep only the reports; the per-test outputs are large and reproducible.
+python3 "${ROOT}/tests/clean_test_output.py" --build "${BUILD}" --remove-unknown
 
 echo "Coverage reports saved to ${REPORT_DIR}"

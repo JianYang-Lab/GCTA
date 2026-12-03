@@ -82,7 +82,9 @@ For GCC line and branch coverage, install `gcovr` and run:
 tests/run_coverage.sh
 ```
 
-The script rebuilds `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. It fails below 90% total line coverage (`MIN_LINE_COVERAGE`), below 90% line coverage in any source file (`MIN_FILE_LINE_COVERAGE`), or below 70% branch coverage (`MIN_BRANCH_COVERAGE`); branch coverage excludes the exception-handling edges the compiler generates, which no test can reach. Compilation uses 8 parallel jobs by default while tests run serially; set `BUILD_JOBS` or `TEST_JOBS` to override (`JOBS` remains a backward-compatible override for test parallelism). `GCOVR`, `GCOV`, and `MKL_DIR` can also be set when the defaults are not appropriate.
+The script rebuilds `build/Coverage`, runs the complete suite, and writes text, HTML, JSON summary, and Cobertura XML reports under `build/Coverage/coverage`. It fails below 90% total line coverage (`MIN_LINE_COVERAGE`), below 90% line coverage in any source file (`MIN_FILE_LINE_COVERAGE`), or below 70% branch coverage (`MIN_BRANCH_COVERAGE`); branch coverage excludes the exception-handling edges the compiler generates, which no test can reach. Compilation uses 8 parallel jobs by default; the tests also run with 8 parallel jobs because correctness tests are independent and each writes only to its own work directory, while performance measurements such as `tests/benchmark` are never run in parallel. Set `BUILD_JOBS` or `TEST_JOBS` to override (`JOBS` remains a backward-compatible override for test parallelism). `GCOVR`, `GCOV`, and `MKL_DIR` can also be set when the defaults are not appropriate.
+
+The outputs of passed tests are removed when a gate finishes; failed tests keep theirs for debugging. After a plain `ctest` run, `cmake --build build/Release --target test-output-clean` (or `tests/clean_test_output.py --build build/Release`) does the same.
 
 For the AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer run over the integration tests:
 
