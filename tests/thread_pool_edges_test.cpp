@@ -1,3 +1,7 @@
+#define private public
+#include "infra/ThreadPool.h"
+#undef private
+
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -7,10 +11,6 @@
 #include <queue>
 #include <thread>
 #include <vector>
-
-#define private public
-#include "infra/ThreadPool.h"
-#undef private
 
 namespace {
 

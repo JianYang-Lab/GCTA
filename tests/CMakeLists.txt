@@ -783,3 +783,40 @@ gcta_add_regression_test(error.chr_filter test_marker_edges.py chromosome_errors
 gcta_add_regression_test(format.ref_allele_ld test_marker_edges.py ref_allele_ld integration)
 gcta_add_regression_test(error.bgen_zstd test_marker_edges.py bgen_zstd_errors integration)
 gcta_add_regression_test(analysis.he_empty_grm test_he_edges.py empty_grm integration)
+
+gcta_add_regression_test(analysis.he_matrix.bivar_missing test_he_matrix.py bivar_missing integration)
+gcta_add_regression_test(analysis.he_matrix.bivar_multigrm test_he_matrix.py bivar_multigrm integration)
+gcta_add_regression_test(analysis.he_matrix.regression_multigrm test_he_matrix.py regression_multigrm integration)
+gcta_add_regression_test(analysis.he_matrix.grm_errors test_he_matrix.py grm_errors integration)
+gcta_add_regression_test(analysis.he_matrix.bivar_errors test_he_matrix.py bivar_errors integration)
+
+gcta_add_regression_test(analysis.cojo_matrix.select test_cojo_matrix.py select integration)
+gcta_add_regression_test(analysis.cojo_matrix.backward test_cojo_matrix.py backward integration)
+gcta_add_regression_test(analysis.cojo_matrix.forward test_cojo_matrix.py forward integration)
+gcta_add_regression_test(analysis.cojo_matrix.joint_only test_cojo_matrix.py joint_only integration)
+gcta_add_regression_test(analysis.cojo_matrix.top_snps test_cojo_matrix.py top_snps integration)
+gcta_add_regression_test(analysis.cojo_matrix.no_signal test_cojo_matrix.py no_signal integration)
+gcta_add_regression_test(analysis.cojo_matrix.conditional test_cojo_matrix.py conditional integration)
+gcta_add_regression_test(analysis.cojo_matrix.genomic_control test_cojo_matrix.py genomic_control integration)
+gcta_add_regression_test(analysis.cojo_matrix.sblup test_cojo_matrix.py sblup integration)
+gcta_add_regression_test(analysis.cojo_matrix.errors test_cojo_matrix.py errors integration)
+gcta_add_regression_test(analysis.cojo_matrix.output_errors test_cojo_matrix.py output_errors integration)
+
+gcta_add_regression_test(analysis.mlma_matrix.mgrm_covariates test_mlma_matrix.py mgrm_covariates integration)
+gcta_add_regression_test(analysis.mlma_matrix.subtract test_mlma_matrix.py subtract integration)
+gcta_add_regression_test(analysis.mlma_matrix.no_adjust test_mlma_matrix.py no_adjust integration)
+gcta_add_regression_test(analysis.mlma_matrix.loco_covariates test_mlma_matrix.py loco_covariates integration)
+gcta_add_regression_test(analysis.mlma_matrix.errors test_mlma_matrix.py errors integration)
+
+gcta_add_regression_test(analysis.reml_matrix.univariate_filters test_reml_matrix.py univariate_filters integration)
+gcta_add_regression_test(analysis.reml_matrix.univariate_mgrm test_reml_matrix.py univariate_mgrm integration)
+gcta_add_regression_test(analysis.reml_matrix.bivariate_filters test_reml_matrix.py bivariate_filters integration)
+gcta_add_regression_test(analysis.reml_matrix.bivariate_mgrm test_reml_matrix.py bivariate_mgrm integration)
+gcta_add_regression_test(analysis.reml_matrix.bivariate_fixed_rg test_reml_matrix.py bivariate_fixed_rg integration)
+gcta_add_regression_test(analysis.reml_matrix.errors test_reml_matrix.py errors integration)
+
+gcta_add_unit_test(analysis.reml_branch_edges reml_branch_edges_test
+    LIBRARIES remlbending remlconstraints remldesign remlinformation remlinitialization
+        remlprediction remlresidual remlsamplelayout withinfamilyreml logger Eigen3::Eigen
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")

@@ -10,8 +10,10 @@ GCOVR="${GCOVR:-gcovr}"
 GCOV="${GCOV:-gcov}"
 MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-90}"
 MIN_FILE_LINE_COVERAGE="${MIN_FILE_LINE_COVERAGE:-90}"
-# Total branch coverage floor; raised as the suite's branch coverage improves.
-MIN_BRANCH_COVERAGE="${MIN_BRANCH_COVERAGE:-0}"
+# Branch coverage excludes compiler-generated exception-handling edges: they
+# are only coverable by deliberately throwing through library code and would
+# otherwise dominate the metric (about 31% of all branches in this project).
+MIN_BRANCH_COVERAGE="${MIN_BRANCH_COVERAGE:-70}"
 
 CMAKE_ARGS=()
 if [[ -n "${MKL_DIR:-}" ]]; then
@@ -50,6 +52,7 @@ mkdir -p "${REPORT_DIR}"
     --json-summary-pretty \
     --json-summary "${REPORT_DIR}/coverage.json" \
     --html-details "${REPORT_DIR}/coverage.html" \
+    --exclude-throw-branches \
     --print-summary \
     --fail-under-line "${MIN_LINE_COVERAGE}" \
     "${BUILD}"

@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+
+import argparse
+import math
+import random
+from pathlib import Path
+
+from gcta_runner import read_table, run_gcta
+from plink import write_plink
+from test_errors import expect_error
+
+SCENARIOS = (
+    "select",
+    "backward",
+    "forward",
+    "joint_only",
+    "top_snps",
+    "no_signal",
+    "conditional",
+    "genomic_control",
+    "sblup",
+    "errors",
+    "output_errors",
+)
+
+SAMPLE_COUNT = 300
+MARKER_COUNT = 40
+CAUSAL = (5, 11, 17, 23, 29, 35)
+EFFECT = 0.55
+SEED = 20261203
+
+
+def simulate(
+    work,
+    name,
+    causal=CAUSAL,
+    sample_count=SAMPLE_COUNT,
+    marker_count=MARKER_COUNT,
+    duplicate=None,
+    monomorphic=None,
+):
+    rng = random.Random(SEED)
+    markers = []
+    for marker in range(marker_count):
+        frequency = 0.25 + 0.5 * ((marker * 7) % 11) / 10.0
+        genotype = []
+        for _ in range(sample_count):
+            draws = sum(1 for _ in range(2) if rng.random() < frequency)
+            genotype.append(draws)
+        markers.append(genotype)
+    if duplicate is not None:
+        source, target = duplicate
+        markers[target] = list(markers[source])
+    if monomorphic is not None:
+        markers[monomorphic] = [0] * sample_count
+
+    phenotype = [rng.gauss(0.0, 1.0) for _ in range(sample_count)]
+    for marker in causal:
+        values = markers[marker]
+        mean = sum(values) / sample_count
+        variance = sum((value - mean) ** 2 for value in values) / sample_count
+        if variance <= 0.0:
+            continue
+        scale = EFFECT / math.sqrt(variance)
+        phenotype = [value + scale * (genotype - mean) for value, genotype in zip(phenotype, values, strict=False)]
+
+    prefix = Path(work) / "input" / name
+    write_plink(prefix, markers, [1] * marker_count)
+    statistics = []
+    for values in markers:
+        mean = sum(values) / sample_count
+        centered = [value - mean for value in values]
+        variance = sum(value * value for value in centered) / sample_count
+        if variance == 0.0:
+            statistics.append((0.0, 0.0, 1.0, 1.0))
+            continue
+        response_mean = sum(phenotype) / sample_count
+        covariance = (
+            sum(centered[index] * (phenotype[index] - response_mean) for index in range(sample_count)) / sample_count
+        )
+        beta = covariance / variance
+        residual = [phenotype[index] - response_mean - beta * centered[index] for index in range(sample_count)]
+        rss = sum(value * value for value in residual)
+        se = math.sqrt(rss / (sample_count - 2) / (variance * sample_count))
+        p_value = math.erfc(abs(beta / se) / math.sqrt(2.0))
+        statistics.append((mean / 2.0, beta, se, p_value))
+
+    meta = Path(work) / "input" / f"{name}.ma"
+    meta.write_text(
+        "SNP A1 A2 freq b se p N\n"
+        + "".join(
+            f"rs{marker} A G {frequency:.17g} {beta:.17g} {se:.17g} {p_value:.17g} {sample_count}\n"
+            for marker, (frequency, beta, se, p_value) in enumerate(statistics)
+        ),
+        encoding="utf-8",
+    )
+    return prefix, meta
+
+
+def selected_names(output):
+    path = Path(f"{output}.jma.cojo")
+    rows = read_table(path)
+    return [row[1] for row in rows[1:]], rows
+
+
+def check_select(gcta, work):
+    prefix, meta = simulate(work, "family")
+
+    stepwise = run_gcta(
+        gcta,
+        work,
+        "stepwise",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-slct", "--cojo-p", 0.002],
+    )
+    names, rows = selected_names(stepwise)
+    assert len(names) >= len(CAUSAL), names
+    assert set(names) <= {f"rs{marker}" for marker in CAUSAL}, names
+    log = stepwise.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Switched to perform a forward model selection because the significance level is too low..." in log
+    assert "Performing backward elimination..." in log
+    assert f"Finally, {len(names)} associated SNPs are selected." in log
+    assert all(float(row[12]) < 0.002 for row in rows[1:])
+    assert rows[-1][13] == "0"
+    assert Path(f"{stepwise}.cma.cojo").exists()
+    assert Path(f"{stepwise}.ldr.cojo").exists()
+
+    strict = run_gcta(
+        gcta,
+        work,
+        "stepwise_strict",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-slct", "--cojo-p", 1e-4],
+    )
+    strict_names, strict_rows = selected_names(strict)
+    assert set(strict_names) <= {f"rs{marker}" for marker in CAUSAL}
+    assert len(strict_names) >= 3
+    strict_log = strict.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Switched to perform a forward model selection" not in strict_log
+    assert "Performing backward elimination..." not in strict_log
+    assert f"Finally, {len(strict_names)} associated SNPs are selected." in strict_log
+    assert all(float(row[12]) < 1e-4 for row in strict_rows[1:])
+
+
+def check_backward(gcta, work):
+    prefix, meta = simulate(work, "family")
+    output = run_gcta(
+        gcta,
+        work,
+        "backward",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-backward", "--cojo-p", 0.002],
+    )
+    names, rows = selected_names(output)
+    assert set(names) <= {f"rs{marker}" for marker in CAUSAL}, names
+    assert len(names) >= 4
+    log = output.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Performing backward selection on 40 SNPs at threshold p-value = 0.002" in log
+    assert "SNPs eliminated by backward selection and 0 SNPs filtered by collinearity test" not in log
+    assert Path(f"{output}.cma.cojo").exists() is False
+
+
+def check_forward(gcta, work):
+    prefix, meta = simulate(work, "family")
+    output = run_gcta(
+        gcta,
+        work,
+        "forward",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-forward", "--cojo-p", 0.002],
+    )
+    names, _ = selected_names(output)
+    assert set(names) <= {f"rs{marker}" for marker in CAUSAL}
+    log = output.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Performing forward model selection on 40 SNPs" in log
+    assert "Performing backward elimination..." in log
+
+
+def check_joint_only(gcta, work):
+    prefix, meta = simulate(work, "family")
+    output = run_gcta(
+        gcta,
+        work,
+        "joint",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-joint"],
+    )
+    names, rows = selected_names(output)
+    assert len(names) == MARKER_COUNT
+    assert len(rows) == MARKER_COUNT + 1
+    log = output.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Performing joint analysis on all the 40 SNPs ..." in log
+    assert "Saving the joint analysis result of 40 SNPs" in log
+    assert "Residual variance =" not in log
+    assert not Path(f"{output}.cma.cojo").exists()
+    ld = read_table(Path(f"{output}.ldr.cojo"))
+    assert ld[0][0] == "SNP"
+    assert len(ld) == MARKER_COUNT + 1
+    for index in range(1, MARKER_COUNT + 1):
+        assert math.isclose(float(ld[index][index]), 1.0, rel_tol=1e-6)
+
+
+def check_top_snps(gcta, work):
+    prefix, meta = simulate(work, "family")
+    output = run_gcta(
+        gcta,
+        work,
+        "top",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-slct", "--cojo-top-SNPs", 2],
+    )
+    names, rows = selected_names(output)
+    assert len(names) == 2, names
+    assert set(names) <= {f"rs{marker}" for marker in CAUSAL}
+    log = output.with_suffix(".log").read_text(encoding="utf-8")
+    assert "The threshold p-value has been set to 0.5 because of the --cojo-top-SNPs option." in log
+    assert "Finally, 2 associated SNPs are selected." in log
+    assert all(float(row[12]) < 0.05 for row in rows[1:])
+
+
+def check_no_signal(gcta, work):
+    prefix, meta = simulate(work, "null", causal=())
+    output = run_gcta(
+        gcta,
+        work,
+        "null",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-slct", "--cojo-p", 1e-5],
+    )
+    log = output.with_suffix(".log").read_text(encoding="utf-8")
+    assert "No SNPs have been selected." in log
+    assert not Path(f"{output}.jma.cojo").exists()
+    assert not Path(f"{output}.cma.cojo").exists()
+
+
+def check_conditional(gcta, work):
+    prefix, meta = simulate(work, "family")
+    given = Path(work) / "input" / "given.txt"
+    given.write_text(f"rs{CAUSAL[0]}\nrs{CAUSAL[1]}\n", encoding="utf-8")
+    output = run_gcta(
+        gcta,
+        work,
+        "conditional",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", given],
+    )
+    given_rows = read_table(Path(f"{output}.given.cojo"))
+    assert given_rows[0] == ["Chr", "SNP", "bp", "refA", "freq", "b", "se", "p"]
+    assert [row[1] for row in given_rows[1:]] == [f"rs{CAUSAL[0]}", f"rs{CAUSAL[1]}"]
+    conditional_rows = read_table(Path(f"{output}.cma.cojo"))
+    assert len(conditional_rows) == MARKER_COUNT - 2 + 1
+    by_name = {row[1]: row for row in conditional_rows[1:]}
+    assert float(by_name[f"rs{CAUSAL[2]}"][12]) < 0.01
+    log = output.with_suffix(".log").read_text(encoding="utf-8")
+    assert "(collinearity cutoff = 0.9)" in log
+
+    all_given = Path(work) / "input" / "all_given.txt"
+    all_given.write_text("".join(f"rs{marker}\n" for marker in range(MARKER_COUNT)), encoding="utf-8")
+    empty_output = run_gcta(
+        gcta,
+        work,
+        "conditional_all",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", all_given],
+    )
+    assert len(read_table(Path(f"{empty_output}.cma.cojo"))) == 1
+    assert len(read_table(Path(f"{empty_output}.given.cojo"))) == MARKER_COUNT + 1
+
+    restricted = run_gcta(
+        gcta,
+        work,
+        "conditional_restricted",
+        [
+            "--bfile",
+            prefix,
+            "--cojo-file",
+            meta,
+            "--cojo-cond",
+            given,
+            "--restrict-output-pC",
+            0.001,
+        ],
+    )
+    restricted_rows = read_table(Path(f"{restricted}.cma.cojo"))
+    assert len(restricted_rows) >= 2
+    for row in restricted_rows[1:]:
+        assert float(row[12]) < 0.001
+    restricted_log = restricted.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Restricting output threshold to 0.001." in restricted_log
+
+    duplicate_prefix, duplicate_meta = simulate(work, "duplicate", duplicate=(0, 1))
+    duplicate_given = Path(work) / "input" / "duplicate_given.txt"
+    duplicate_given.write_text("rs0\n", encoding="utf-8")
+    duplicate_output = run_gcta(
+        gcta,
+        work,
+        "conditional_collinear",
+        ["--bfile", duplicate_prefix, "--cojo-file", duplicate_meta, "--cojo-cond", duplicate_given],
+    )
+    duplicate_rows = read_table(Path(f"{duplicate_output}.cma.cojo"))
+    duplicate_by_name = {row[1]: row for row in duplicate_rows[1:]}
+    # The perfectly correlated remaining SNP is skipped by the collinearity test.
+    assert duplicate_by_name["rs1"][10:] == ["NA", "NA", "NA"]
+
+
+def check_genomic_control(gcta, work):
+    prefix, meta = simulate(work, "family")
+    fixed = run_gcta(
+        gcta,
+        work,
+        "gc_fixed",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-joint", "--cojo-gc", 2.0],
+    )
+    rows = read_table(Path(f"{fixed}.jma.cojo"))
+    assert "p_GC" in rows[0] and "pJ_GC" in rows[0]
+    for row in rows[1:6]:
+        z = float(row[5]) / float(row[6])
+        expected = math.erfc(math.sqrt(z * z / 2.0 / 2.0))
+        assert math.isclose(float(row[7]), expected, rel_tol=2e-4, abs_tol=1e-12)
+
+    automatic = run_gcta(
+        gcta,
+        work,
+        "gc_auto",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-joint", "--cojo-gc"],
+    )
+    auto_rows = read_table(Path(f"{automatic}.jma.cojo"))
+    assert "p_GC" in auto_rows[0]
+    assert all(math.isfinite(float(row[7])) for row in auto_rows[1:])
+    log = automatic.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Genomic inflation factor calculated from" in log
+    assert "p-values will be adjusted by the genomic control approach." in log
+
+
+def check_sblup(gcta, work):
+    prefix, meta = simulate(work, "family")
+    output = run_gcta(
+        gcta,
+        work,
+        "sblup",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-sblup", 0.05],
+    )
+    rows = read_table(Path(f"{output}.sblup.cojo"))
+    assert len(rows) == MARKER_COUNT
+    assert all(len(row) == 4 for row in rows)
+    assert all(math.isfinite(float(row[3])) for row in rows)
+
+    monomorphic_prefix, monomorphic_meta = simulate(work, "monomorphic", monomorphic=0)
+    expect_error(
+        gcta,
+        work,
+        "sblup_monomorphic",
+        ["--bfile", monomorphic_prefix, "--cojo-file", monomorphic_meta, "--cojo-sblup", 0.05],
+    )
+    console = (work / "sblup_monomorphic.console").read_text(encoding="utf-8")
+    assert "SNPs with MAF=0." in console
+
+
+def check_errors(gcta, work):
+    small_prefix, small_meta = simulate(work, "small", causal=(2, 5, 8), sample_count=12, marker_count=20)
+    expect_error(
+        gcta,
+        work,
+        "too_many_snps",
+        ["--bfile", small_prefix, "--cojo-file", small_meta, "--cojo-joint"],
+    )
+    console = (work / "too_many_snps.console").read_text(encoding="utf-8")
+    assert "too many SNPs. The number of SNPs in a joint analysis should not be larger than the sample size." in console
+
+    prefix, meta = simulate(work, "family")
+    empty = Path(work) / "input" / "empty.txt"
+    empty.write_text("", encoding="utf-8")
+    expect_error(
+        gcta,
+        work,
+        "empty_given",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", empty],
+    )
+    console = (work / "empty_given.console").read_text(encoding="utf-8")
+    assert "failed to read any SNP from the file" in console
+
+    unknown = Path(work) / "input" / "unknown.txt"
+    unknown.write_text("rs_not_present\n", encoding="utf-8")
+    expect_error(
+        gcta,
+        work,
+        "unknown_given",
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", unknown],
+    )
+    console = (work / "unknown_given.console").read_text(encoding="utf-8")
+    assert "none of the given SNPs can be matched to the genotype and summary data." in console
+
+
+def check_output_errors(gcta, work):
+    prefix, meta = simulate(work, "family")
+    given = Path(work) / "input" / "given.txt"
+    given.write_text(f"rs{CAUSAL[0]}\n", encoding="utf-8")
+    cases = (
+        ("jma_blocked", ["--cojo-slct"], "jma.cojo"),
+        ("ldr_blocked", ["--cojo-slct"], "ldr.cojo"),
+        ("given_blocked", ["--cojo-cond", given], "given.cojo"),
+        ("cma_blocked", ["--cojo-cond", given], "cma.cojo"),
+        ("sblup_blocked", ["--cojo-sblup", 0.05], "sblup.cojo"),
+    )
+    for name, extra, suffix in cases:
+        output = work / name / "result"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        blocked = Path(f"{output}.{suffix}")
+        blocked.mkdir(exist_ok=True)
+        expect_error(
+            gcta,
+            work,
+            name,
+            ["--bfile", prefix, "--cojo-file", meta, *extra, "--out", output],
+        )
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert "cannot open the file" in console, console
+        assert str(blocked) in console
+
+
+def main():
+    parser = argparse.ArgumentParser(description="GCTA COJO branch-coverage matrix")
+    parser.add_argument("--gcta", required=True)
+    parser.add_argument("--data")
+    parser.add_argument("--work", required=True)
+    parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    args = parser.parse_args()
+    work = Path(args.work) / args.scenario
+    work.mkdir(parents=True, exist_ok=True)
+
+    checks = {
+        "select": check_select,
+        "backward": check_backward,
+        "forward": check_forward,
+        "joint_only": check_joint_only,
+        "top_snps": check_top_snps,
+        "no_signal": check_no_signal,
+        "conditional": check_conditional,
+        "genomic_control": check_genomic_control,
+        "sblup": check_sblup,
+        "errors": check_errors,
+        "output_errors": check_output_errors,
+    }
+    checks[args.scenario](args.gcta, work)
+    print(f"Passed COJO branch matrix scenario: {args.scenario}")
+
+
+if __name__ == "__main__":
+    main()
