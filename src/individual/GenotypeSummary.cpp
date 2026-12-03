@@ -1,11 +1,11 @@
 #include "analysis/cojo/COJO.h"
 #include "analysis/stat/Distributions.h"
+#include "analysis/stat/StatLib.h"
 
 #include "individual/GenotypeData.h"
 
 #include "summary/AssociationSummary.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
@@ -41,14 +41,14 @@ void GenotypeData::read_summary_statistics(std::string metafile, bool GC, double
     snplist = std::move(allele_filter.acceptedNames);
     allele_mismatches = std::move(allele_filter.mismatches);
     LOGGER << "GWAS summary statistics of " << count << " SNPs read from [" + metafile + "]." << std::endl;
-    statistics.phenotypicVariance = CommFunc::median(phenotypicVarianceBuffer);
+    statistics.phenotypicVariance = StatLib::median(phenotypicVarianceBuffer);
     LOGGER << "Phenotypic variance estimated from summary statistics of all " << count << " SNPs: " << statistics.phenotypicVariance << " (variance of logit for case-control studies)." << std::endl;
     if (GC) {
         if (GC_val > 0) {
             statistics.GC = GC_val;
             LOGGER << "User specified genomic inflation factor: " << statistics.GC << std::endl;
         } else {
-            statistics.GC = CommFunc::median(GC_v_buf) / 0.455;
+            statistics.GC = StatLib::median(GC_v_buf) / 0.455;
             LOGGER << "Genomic inflation factor calculated from " << count << " SNPs: " << statistics.GC << std::endl;
         }
         LOGGER << "p-values will be adjusted by the genomic control approach." << std::endl;

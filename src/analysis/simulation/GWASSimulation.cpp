@@ -1,6 +1,7 @@
 #include "analysis/simulation/GWASSimulation.h"
 
-#include "infra/CommFunc.h"
+#include "analysis/stat/StatLib.h"
+
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
@@ -100,7 +101,7 @@ void GWASSimulation::run(const Input& input) {
                 genetic[i] += input.genotypes(i, j) * input.qtlEffects[j];
             }
         }
-        geneticVariance = CommFunc::var(genetic);
+        geneticVariance = StatLib::var(genetic);
         environmentalVariance = geneticVariance * (1.0 / input.heritability - 1.0);
     }
     const double environmentalSd = std::sqrt(environmentalVariance);

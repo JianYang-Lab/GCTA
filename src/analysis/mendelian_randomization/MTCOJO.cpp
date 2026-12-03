@@ -1,11 +1,11 @@
 #include "analysis/mendelian_randomization/MTCOJO.h"
 
-#include "analysis/stat/Distributions.h"
 #include "analysis/mendelian_randomization/MRAnalysis.h"
+#include "analysis/stat/Distributions.h"
+#include "analysis/stat/StatLib.h"
 
 #include "summary/SummaryData.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 #include "infra/zfstream.h"
 
@@ -220,7 +220,7 @@ std::vector<std::string> MRAnalysis::remove_mono_snps(std::map<std::string, int>
     for (iter = snp_name_map.begin(); iter != snp_name_map.end(); iter++) {
         double af = ref_snpfreq[iter->second] / 2;
         if (af > 0.5) af = 1.0 - af;
-        if (CommFunc::FloatEqual(af, 0.0)) afsnps.push_back(iter->first);
+        if (StatLib::nearlyEqual(af, 0.0)) afsnps.push_back(iter->first);
         if (af < 0.01) n_raresnp++;
     }
 
@@ -573,8 +573,8 @@ std::vector<int> init_interval_bxy(eigenVector bxy_sort, eigenVector bxy, std::v
     int i = 0, nsnp = kept_ID.size();
     std::vector<int> ci_index;
 
-    double lower_bounder = CommFunc::quantile(bxy_sort, lower_prob);
-    double upper_bounder = CommFunc::quantile(bxy_sort, upper_prob);
+    double lower_bounder = StatLib::quantile(bxy_sort, lower_prob);
+    double upper_bounder = StatLib::quantile(bxy_sort, upper_prob);
     for (i = 0; i < nsnp; i++) {
         if (bxy(kept_ID[i]) >= lower_bounder && bxy(kept_ID[i]) <= upper_bounder)
             ci_index.push_back(kept_ID[i]);
@@ -591,8 +591,8 @@ int topsnp_bxy(eigenVector bxy, eigenVector bzx, eigenVector bzx_se, std::map<st
     std::map<std::string, int>::iterator iter;
     for (i = 0; i < n_indices_snp; i++) bxy_sort(i) = bxy(kept_ID[i]);
     std::stable_sort(bxy_sort.data(), bxy_sort.data() + bxy_sort.size());
-    lower_bounder = CommFunc::quantile(bxy_sort, 0.4);
-    upper_bounder = CommFunc::quantile(bxy_sort, 0.6);
+    lower_bounder = StatLib::quantile(bxy_sort, 0.4);
+    upper_bounder = StatLib::quantile(bxy_sort, 0.6);
     for (i = 0; i < n_indices_snp; i++) {
         if (bxy(kept_ID[i]) >= lower_bounder && bxy(kept_ID[i]) <= upper_bounder) {
             iter = meta_snp_name_map.find(indices_snp[kept_ID[i]]);
@@ -640,7 +640,7 @@ void est_cov_bxy_gsmr(eigenMatrix& cov_bxy, double bxy_hat, eigenVector bzx, eig
 }
 
 std::vector<double> est_bxy_gsmr(eigenVector bxy_sort, eigenVector bxy, std::vector<std::string> indices_snp, std::vector<int> kept_ID, eigenVector bzx, eigenVector bzx_se, eigenVector bzy, eigenVector bzy_se, eigenMatrix ld_r_mat, std::map<std::string, int> meta_snp_name_map, eigenVector& vec_1t_v) {
-    double bxy_median = CommFunc::quantile(bxy_sort, 0.50);
+    double bxy_median = StatLib::quantile(bxy_sort, 0.50);
 
     // cov(bxy_i, bxy_j)
     int i = 0, n_indices_snp = kept_ID.size();
@@ -699,8 +699,8 @@ int topsnp_heidi_outlier(eigenVector bxy, std::vector<int> kept_ID, std::vector<
     std::stable_sort(bxy_sort.data(), bxy_sort.data() + n_candidate_snp);
 
     for (int i = 0; i < nbins; i++) {
-        lower_bounder[i] = CommFunc::quantile(bxy_sort, hist_prob[i]);
-        upper_bounder[i] = CommFunc::quantile(bxy_sort, hist_prob[i + 1]);
+        lower_bounder[i] = StatLib::quantile(bxy_sort, hist_prob[i]);
+        upper_bounder[i] = StatLib::quantile(bxy_sort, hist_prob[i + 1]);
     }
 
     // 2. calculate mean(chi^2) in each bin
@@ -969,7 +969,7 @@ std::vector<double> MRAnalysis::gsmr_meta(std::vector<std::string>& snp_instru, 
     }
 
     std::vector<int> remain_index(kept_ID);
-    bool heidi_flag = CommFunc::FloatNotEqual(std::abs(global_heidi_thresh) + std::abs(std_heidi_thresh), 0) ? true : false;
+    bool heidi_flag = StatLib::nearlyNotEqual(std::abs(global_heidi_thresh) + std::abs(std_heidi_thresh), 0) ? true : false;
     if (heidi_flag && n_indices_snp < 10) {
         LOGGER.w(0, "We suggest that users extract this exposure-outcome pair and rerun it as a separate job with HEIDI turned off for comparison.");
     }

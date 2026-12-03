@@ -1,8 +1,8 @@
 #include "analysis/ld/LDSearch.h"
 
 #include "analysis/fastgwa/LinearRegression.h"
+#include "analysis/stat/StatLib.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
 #include <algorithm>
@@ -106,8 +106,8 @@ LDSearch::Result LDSearch::estimate(const Input& input) {
                 result.correlations[i].push_back(rValues[j]);
                 result.snp[i].push_back(input.snpNames[input.include[indices[j]]]);
             }
-            result.r2[i] = CommFunc::mean(rSquaredValues);
-            result.mdR2[i] = CommFunc::median(rSquaredValues);
+            result.r2[i] = StatLib::mean(rSquaredValues);
+            result.mdR2[i] = StatLib::median(rSquaredValues);
             const int maxIndex = std::max_element(rSquaredValues.begin(), rSquaredValues.end()) - rSquaredValues.begin();
             result.maxR2[i] = rSquaredValues[maxIndex];
             result.maxR2Snp[i] = result.snp[i][maxIndex];

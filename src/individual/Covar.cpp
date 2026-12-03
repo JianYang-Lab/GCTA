@@ -18,8 +18,9 @@
 
 #include "analysis/stat/StatLib.h"
 
+#include "cli/OptionFile.h"
+
 #include "infra/Logger.h"
-#include "infra/OptionIO.h"
 #include "infra/utils.hpp"
 
 #include <boost/algorithm/string.hpp>

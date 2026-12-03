@@ -2,6 +2,8 @@
 
 #include "analysis/grm/DenseGRM.h"
 
+#include "individual/IdMap.h"
+
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 

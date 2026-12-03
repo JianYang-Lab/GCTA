@@ -21,7 +21,6 @@
 #include "individual/Marker.h"
 #include "individual/Pheno.h"
 
-#include "infra/constants.hpp"
 #include "infra/mem.hpp"
 
 #include <cstddef>
@@ -98,7 +97,7 @@ class GRM {
 
     const static int num_cmask_block = 60;
 
-    double GRM_table[Constants::NUM_MARKER_READ][8];
+    double GRM_table[Geno::MARKERS_PER_BLOCK][8];
     double (*lookup_GRM_table)[num_lookup_table] = nullptr;
 
     std::vector<uint16_t> elements = {0, 2, 3, 4, 5, 6, 7};

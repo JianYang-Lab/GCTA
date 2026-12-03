@@ -597,7 +597,7 @@ gcta_add_unit_test(analysis.cojo cojo_test
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
 gcta_add_unit_test(analysis.pc_adjust pc_adjust_test
-    LIBRARIES pcadjust commfunc Eigen3::Eigen
+    LIBRARIES pcadjust commfunc statlib Eigen3::Eigen
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
@@ -654,7 +654,7 @@ gcta_add_unit_test(analysis.summary_data summary_data_test
     LIBRARIES summarydata zlib Eigen3::Eigen
     MATH)
 
-gcta_add_unit_test(infra.utils infra_utils_test LIBRARIES optionio utils mem tables)
+gcta_add_unit_test(infra.utils infra_utils_test LIBRARIES optionfile utils mem idmap)
 
 gcta_add_unit_test(cli.option_parser option_parser_test
     LIBRARIES optionparser legacyoptionspec optionspec)
@@ -686,7 +686,7 @@ gcta_add_unit_test(analysis.reml_workflow_edges reml_workflow_edges_test
 
 gcta_add_unit_test(infra.logger_edges logger_edges_test LIBRARIES logger)
 
-gcta_add_unit_test(infra.option_io_edges option_io_edges_test LIBRARIES optionio logger)
+gcta_add_unit_test(cli.option_file_edges option_file_edges_test LIBRARIES optionfile logger)
 
 gcta_add_unit_test(cli.legacy_option_apply legacy_option_apply_test
     LIBRARIES legacygeneraloptions legacysimulationoptions legacycojooptions legacybatoptions
@@ -862,7 +862,7 @@ gcta_add_regression_test(error.mtcojo_gsmr_short test_mr_matrix.py mtcojo_gsmr_s
 gcta_add_regression_test(workflow.mtcojo_freq_qc test_mr_matrix.py mtcojo_freq_qc integration)
 
 gcta_add_unit_test(data.pheno_covar_internal pheno_covar_internal_test
-    LIBRARIES covar pheno logger optionio utils statlib
+    LIBRARIES covar pheno logger optionfile utils statlib
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
 

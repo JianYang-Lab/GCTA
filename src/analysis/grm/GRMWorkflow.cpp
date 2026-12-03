@@ -6,6 +6,7 @@
 #include "analysis/grm/GRMPruning.h"
 #include "analysis/pca/PCA.h"
 
+#include "individual/IdMap.h"
 #include "individual/formats/AnnotationFile.h"
 #include "individual/formats/IdList.h"
 

@@ -50,6 +50,8 @@ struct GenoBufItem {
 
 class Geno {
   public:
+    static constexpr int MARKERS_PER_BLOCK = 120;
+
     Geno(Pheno* initial_pheno, Marker* initial_marker);
     ~Geno();
     void loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* genobuf, int num_marker)>> callbacks = std::vector<std::function<void(uint64_t* genobuf, int num_marker)>>(), bool showLog = true);

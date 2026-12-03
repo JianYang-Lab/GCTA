@@ -16,9 +16,9 @@
 
 #include "individual/Pheno.h"
 
+#include "cli/OptionFile.h"
+
 #include "infra/Logger.h"
-#include "infra/OptionIO.h"
-#include "infra/constants.hpp"
 #include "infra/utils.hpp"
 
 #include <boost/algorithm/string.hpp>
@@ -38,6 +38,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+constexpr int NUM_FAM_COL = 6;
 
 std::map<std::string, std::string> Pheno::options;
 
@@ -498,8 +500,8 @@ void Pheno::read_fam(std::string fam_file) {
         std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
-        if (line_elements.size() < Constants::NUM_FAM_COL) {
-            LOGGER.e(0, "the fam file [" + fam_file + "], line " + std::to_string(line_number) + " has elements less than " + std::to_string(Constants::NUM_FAM_COL));
+        if (line_elements.size() < NUM_FAM_COL) {
+            LOGGER.e(0, "the fam file [" + fam_file + "], line " + std::to_string(line_number) + " has elements less than " + std::to_string(NUM_FAM_COL));
         }
         if (line_number > 1 && line_elements.size() != last_length) {
             LOGGER.w(0, "the fam file [" + fam_file + "], line " + std::to_string(line_number) + " have different elements");

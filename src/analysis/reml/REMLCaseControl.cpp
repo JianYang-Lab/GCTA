@@ -1,6 +1,7 @@
 #include "analysis/reml/REMLCaseControl.h"
 
-#include "infra/CommFunc.h"
+#include "analysis/stat/StatLib.h"
+
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
@@ -20,9 +21,9 @@ bool REMLCaseControl::classify(
     std::stable_sort(value.begin(), value.end());
     value.erase(std::unique(value.begin(), value.end()), value.end());
     if (value.size() == 2) {
-        if (CommFunc::FloatEqual(value[0], 0.0) && CommFunc::FloatEqual(value[1], 1.0)) {
+        if (StatLib::nearlyEqual(value[0], 0.0) && StatLib::nearlyEqual(value[1], 1.0)) {
             case_num = phenotype.sum();
-        } else if (CommFunc::FloatEqual(value[0], 1.0) && CommFunc::FloatEqual(value[1], 2.0)) {
+        } else if (StatLib::nearlyEqual(value[0], 1.0) && StatLib::nearlyEqual(value[1], 2.0)) {
             case_num = phenotype.sum() - numIndi;
         }
         if (!bivariate) {

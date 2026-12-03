@@ -1,3 +1,5 @@
+#include "analysis/stat/StatLib.h"
+
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
@@ -316,12 +318,12 @@ void applyLegacyBivarRemlOption(LegacyRemlOptions& options,
                          "\n --reml-bivar-lrt-rg. Any input parameter should be within the range from -1 to 1.\n");
             }
             bool haveZero = false;
-            if (CommFunc::FloatEqual(options.fixedRgVal[0], 0.0)) {
+            if (StatLib::nearlyEqual(options.fixedRgVal[0], 0.0)) {
                 haveZero = true;
             }
             for (std::size_t index = 1; index < options.fixedRgVal.size();
                  index++) {
-                if ((CommFunc::FloatNotEqual(options.fixedRgVal[0], 0.0) && haveZero) || (CommFunc::FloatEqual(options.fixedRgVal[0], 0.0) && !haveZero)) {
+                if ((StatLib::nearlyNotEqual(options.fixedRgVal[0], 0.0) && haveZero) || (StatLib::nearlyEqual(options.fixedRgVal[0], 0.0) && !haveZero)) {
                     LOGGER.e(0,
                              "\n --reml-bivar-lrt-rg. Input parameters should be all zero or all non-zero values.\n");
                 }

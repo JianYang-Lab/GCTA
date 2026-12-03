@@ -2,7 +2,6 @@
 
 #include "analysis/stat/StatLib.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
@@ -40,7 +39,7 @@ double betaContinuedFraction(double alpha, double beta, double value) {
     const double qam = alpha - 1.0;
     double numerator = 1.0;
     double denominator = 1.0 - qab * value / qap;
-    if (CommFunc::Abs(denominator) < FPMIN) denominator = FPMIN;
+    if (std::fabs(denominator) < FPMIN) denominator = FPMIN;
     denominator = 1.0 / denominator;
     double result = denominator;
 
@@ -48,20 +47,20 @@ double betaContinuedFraction(double alpha, double beta, double value) {
         const int m2 = 2 * iteration;
         double term = iteration * (beta - iteration) * value / ((qam + m2) * (alpha + m2));
         denominator = 1.0 + term * denominator;
-        if (CommFunc::Abs(denominator) < FPMIN) denominator = FPMIN;
+        if (std::fabs(denominator) < FPMIN) denominator = FPMIN;
         numerator = 1.0 + term / numerator;
-        if (CommFunc::Abs(numerator) < FPMIN) numerator = FPMIN;
+        if (std::fabs(numerator) < FPMIN) numerator = FPMIN;
         denominator = 1.0 / denominator;
         result *= denominator * numerator;
         term = -(alpha + iteration) * (qab + iteration) * value / ((alpha + m2) * (qap + m2));
         denominator = 1.0 + term * denominator;
-        if (CommFunc::Abs(denominator) < FPMIN) denominator = FPMIN;
+        if (std::fabs(denominator) < FPMIN) denominator = FPMIN;
         numerator = 1.0 + term / numerator;
-        if (CommFunc::Abs(numerator) < FPMIN) numerator = FPMIN;
+        if (std::fabs(numerator) < FPMIN) numerator = FPMIN;
         denominator = 1.0 / denominator;
         const double del = denominator * numerator;
         result *= del;
-        if (CommFunc::Abs(del - 1.0) <= Eps) break;
+        if (std::fabs(del - 1.0) <= Eps) break;
     }
     return result;
 }
@@ -85,7 +84,7 @@ void gammaSeries(double& gamser, const double shape, const double value, double&
         ++shape_step;
         del *= value / shape_step;
         sum += del;
-        if (CommFunc::Abs(del) < CommFunc::Abs(sum) * Eps) {
+        if (std::fabs(del) < std::fabs(sum) * Eps) {
             gamser = sum * std::exp(-value + shape * std::log(value) - gln);
             return;
         }
@@ -109,13 +108,13 @@ void gammaContinuedFraction(double& gammcf, const double shape, const double val
         term = -i * (i - shape);
         denominator_term += 2.0;
         denominator = term * denominator + denominator_term;
-        if (CommFunc::Abs(denominator) < FPMIN) denominator = FPMIN;
+        if (std::fabs(denominator) < FPMIN) denominator = FPMIN;
         numerator = denominator_term + term / numerator;
-        if (CommFunc::Abs(numerator) < FPMIN) numerator = FPMIN;
+        if (std::fabs(numerator) < FPMIN) numerator = FPMIN;
         denominator = 1.0 / denominator;
         del = denominator * numerator;
         result *= del;
-        if (CommFunc::Abs(del - 1.0) <= EPS) break;
+        if (std::fabs(del - 1.0) <= EPS) break;
     }
     if (i > ITMAX) LOGGER.e(0, "a is too large, and ITMAX is too small in gcf");
     gammcf = std::exp(-value + shape * std::log(value) - gln) * result;
@@ -255,7 +254,7 @@ double saddlepointUpper(double value, Eigen::VectorXd lambda) {
 
 double momentUpper(double value, const Eigen::VectorXd& lambda) {
     const double sum = lambda.sum();
-    if (CommFunc::FloatEqual(sum, 0.0)) return 2.0;
+    if (StatLib::nearlyEqual(sum, 0.0)) return 2.0;
 
     const double squareSum = lambda.dot(lambda);
     const double scale = squareSum / sum;
@@ -323,7 +322,7 @@ std::vector<double> benjaminiHochberg(const std::vector<double>& pValues) {
     for (int i = 0; i < num_pvalues; i++) {
         const double adjusted = static_cast<double>(num_pvalues) / (num_pvalues - i) * sorted[i].first;
         if (adjusted < minValue) minValue = adjusted;
-        fdr[sorted[i].second] = CommFunc::Min(1.0, minValue);
+        fdr[sorted[i].second] = std::min(1.0, minValue);
     }
     return fdr;
 }

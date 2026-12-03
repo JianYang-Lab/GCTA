@@ -3,8 +3,8 @@
 #include "analysis/cojo/COJO.h"
 
 #include "analysis/stat/Distributions.h"
+#include "analysis/stat/StatLib.h"
 
-#include "infra/CommFunc.h"
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
@@ -381,7 +381,7 @@ double COJO::residualVariance(const Input<Scalar>& input, const std::vector<int>
         sampleSizes[k] = input.Nd[selected[k]];
         variance += input.genotypeVarianceSampleSize[k] * jointEffects[k] * marginalEffects[k];
     }
-    const double medianSampleSize = CommFunc::median(sampleSizes);
+    const double medianSampleSize = StatLib::median(sampleSizes);
     if (medianSampleSize - numSnp < 1) {
         LOGGER.e(0, "no degree of freedom is left for the residues. The model is over-fitted. Please specify a more stringent p-value cut-off.");
     }
@@ -457,7 +457,7 @@ void COJO::conditional(const Input<Scalar>& input, const std::vector<int>& selec
     for (int i = 0; i < static_cast<int>(remaining.size()); i++) {
         const int j = remaining[i];
         diagonalWeight = input.genotypeVariance[j] * input.Nd[j];
-        if (!CommFunc::FloatEqual(diagonalWeight, 0.0)) {
+        if (!StatLib::nearlyEqual(diagonalWeight, 0.0)) {
             weightedReferenceLdInverseProduct = input.sampleSizeWeightedReferenceLd.col(j).transpose() * input.inverseSampleSizeWeightedLd;
             referenceLdInverseProduct = input.referenceLd.col(j).transpose() * input.inverseLd;
             if (input.referenceLd.col(j).dot(referenceLdInverseProduct) / input.referenceGenotypeVariance[j] < input.collinear) {

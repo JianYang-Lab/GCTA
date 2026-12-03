@@ -2,7 +2,6 @@
 #include "analysis/stat/LiabilityScale.h"
 #include "analysis/stat/StatLib.h"
 
-#include "infra/CommFunc.h"
 #include "infra/utils.hpp"
 
 #include <Eigen/Dense>
@@ -12,6 +11,7 @@
 #include <boost/math/distributions/students_t.hpp>
 #include <boost/math/special_functions/beta.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <iomanip>
@@ -81,51 +81,49 @@ int test_string_utils() {
 }
 
 int test_common_utils() {
-    if (!check(CommFunc::Abs(-3.5) == 3.5 && CommFunc::Abs(3.5) == 3.5 && CommFunc::Abs(0.0) == 0.0,
+    if (!check(std::fabs(-3.5) == 3.5 && std::fabs(3.5) == 3.5 && std::fabs(0.0) == 0.0,
                "Abs failed")) return 1;
-    if (!check(CommFunc::sum({}) == 0.0, "sum of an empty vector should be zero") ||
-        !expect_close(CommFunc::sum({1.5, -2.0, 4.25}), 3.75, 0.0, "sum returned the wrong value") ||
-        !expect_close(CommFunc::mean({1.5, -2.0, 4.25}), 1.25, 1e-15, "mean returned the wrong value")) return 1;
+    if (!expect_close(StatLib::mean({1.5, -2.0, 4.25}), 1.25, 1e-15, "mean returned the wrong value")) return 1;
 
     const std::vector<double> odd{9.0, 1.0, 5.0};
     const auto odd_copy = odd;
-    if (!check(CommFunc::median(odd) == 5.0, "odd-sized median failed") ||
+    if (!check(StatLib::median(odd) == 5.0, "odd-sized median failed") ||
         !check(odd == odd_copy, "median modified its input") ||
-        !check(CommFunc::median({9.0, 1.0, 5.0, 3.0}) == 4.0, "even-sized median failed") ||
-        !check(CommFunc::median({-2.5}) == -2.5, "single-element median failed")) return 1;
+        !check(StatLib::median({9.0, 1.0, 5.0, 3.0}) == 4.0, "even-sized median failed") ||
+        !check(StatLib::median({-2.5}) == -2.5, "single-element median failed")) return 1;
 
     const std::vector<double> sorted{0.0, 10.0, 20.0, 30.0};
-    if (!expect_close(CommFunc::quantile(sorted, 0.0), 0.0, 0.0, "minimum quantile failed") ||
-        !expect_close(CommFunc::quantile(sorted, 0.25), 7.5, 1e-15, "first-quartile interpolation failed") ||
-        !expect_close(CommFunc::quantile(sorted, 0.5), 15.0, 1e-15, "median quantile interpolation failed") ||
-        !expect_close(CommFunc::quantile(sorted, 1.0), 30.0, 0.0, "maximum quantile failed")) return 1;
+    if (!expect_close(StatLib::quantile(sorted, 0.0), 0.0, 0.0, "minimum quantile failed") ||
+        !expect_close(StatLib::quantile(sorted, 0.25), 7.5, 1e-15, "first-quartile interpolation failed") ||
+        !expect_close(StatLib::quantile(sorted, 0.5), 15.0, 1e-15, "median quantile interpolation failed") ||
+        !expect_close(StatLib::quantile(sorted, 1.0), 30.0, 0.0, "maximum quantile failed")) return 1;
     Eigen::VectorXd eigen_values(4);
     eigen_values << 0.0, 10.0, 20.0, 30.0;
-    if (!expect_close(CommFunc::quantile(eigen_values, 0.4), 12.0, 1e-14,
+    if (!expect_close(StatLib::quantile(eigen_values, 0.4), 12.0, 1e-14,
                       "Eigen quantile interpolation failed")) return 1;
     const std::vector<double> empty;
     Eigen::VectorXd empty_eigen(0);
-    if (!check(std::isnan(CommFunc::quantile(empty, 0.5)), "empty vector quantile should be NaN") ||
-        !check(std::isnan(CommFunc::quantile(empty_eigen, 0.5)), "empty Eigen quantile should be NaN")) return 1;
+    if (!check(std::isnan(StatLib::quantile(empty, 0.5)), "empty vector quantile should be NaN") ||
+        !check(std::isnan(StatLib::quantile(empty_eigen, 0.5)), "empty Eigen quantile should be NaN")) return 1;
 
     const std::vector<double> valuesX{1.0, 2.0, 4.0};
     const std::vector<double> valuesY{2.0, 1.0, 5.0};
-    if (!expect_close(CommFunc::var(valuesX), 7.0 / 3.0, 2e-15, "sample variance failed") ||
-        !expect_close(CommFunc::cov(valuesX, valuesY), 8.0 / 3.0, 2e-15, "sample covariance failed") ||
-        !check(CommFunc::var({}) == 0.0 && CommFunc::var({4.0}) == 0.0,
+    if (!expect_close(StatLib::var(valuesX), 7.0 / 3.0, 2e-15, "sample variance failed") ||
+        !expect_close(StatLib::cov(valuesX, valuesY), 8.0 / 3.0, 2e-15, "sample covariance failed") ||
+        !check(StatLib::var({}) == 0.0 && StatLib::var({4.0}) == 0.0,
                "degenerate sample variance should be zero")) return 1;
 
     constexpr double eps = std::numeric_limits<double>::epsilon();
-    if (!check(CommFunc::FloatEqual(1.25, 1.25), "FloatEqual rejected exact equality") ||
-        !check(CommFunc::FloatEqual(0.0, 0.5 * eps), "FloatEqual rejected a sub-epsilon difference") ||
-        !check(!CommFunc::FloatEqual(0.0, eps), "FloatEqual accepted the epsilon boundary") ||
-        !check(CommFunc::FloatNotEqual(0.0, eps), "FloatNotEqual rejected the epsilon boundary") ||
-        !check(!CommFunc::FloatNotEqual(0.0, 0.5 * eps), "FloatNotEqual accepted a sub-epsilon difference")) return 1;
-    if (!check(CommFunc::Sqr(-3.0) == 9.0, "Sqr failed") ||
-        !check(CommFunc::Max(-2.0, 3.0) == 3.0 && CommFunc::Max(4.0, 3.0) == 4.0, "Max failed") ||
-        !check(CommFunc::Min(-2.0, 3.0) == -2.0 && CommFunc::Min(4.0, 3.0) == 3.0, "Min failed") ||
-        !check(CommFunc::Sign(-3.0, 2.0) == 3.0 && CommFunc::Sign(3.0, -2.0) == -3.0 &&
-                   CommFunc::Sign(-3.0, 0.0) == 3.0,
+    if (!check(StatLib::nearlyEqual(1.25, 1.25), "FloatEqual rejected exact equality") ||
+        !check(StatLib::nearlyEqual(0.0, 0.5 * eps), "FloatEqual rejected a sub-epsilon difference") ||
+        !check(!StatLib::nearlyEqual(0.0, eps), "FloatEqual accepted the epsilon boundary") ||
+        !check(StatLib::nearlyNotEqual(0.0, eps), "FloatNotEqual rejected the epsilon boundary") ||
+        !check(!StatLib::nearlyNotEqual(0.0, 0.5 * eps), "FloatNotEqual accepted a sub-epsilon difference")) return 1;
+    if (!check((-3.0) * (-3.0) == 9.0, "Sqr failed") ||
+        !check(std::max(-2.0, 3.0) == 3.0 && std::max(4.0, 3.0) == 4.0, "Max failed") ||
+        !check(std::min(-2.0, 3.0) == -2.0 && std::min(4.0, 3.0) == 3.0, "Min failed") ||
+        !check(StatLib::Sign(-3.0, 2.0) == 3.0 && StatLib::Sign(3.0, -2.0) == -3.0 &&
+                   StatLib::Sign(-3.0, 0.0) == 3.0,
                "Sign failed")) return 1;
     return 0;
 }

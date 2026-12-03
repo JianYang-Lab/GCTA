@@ -19,14 +19,14 @@
 #define NOMINMAX
 #include "individual/Geno.h"
 
+#include "cli/OptionFile.h"
+
 #include "individual/Marker.h"
 #include "individual/Pheno.h"
 #include "individual/formats/BgenVariant.h"
 
 #include "infra/AsyncBuffer.hpp"
 #include "infra/Logger.h"
-#include "infra/OptionIO.h"
-#include "infra/constants.hpp"
 #include "infra/cpu.h"
 #include "infra/utils.hpp"
 
@@ -59,6 +59,8 @@
 #include <thread>
 #include <tuple>
 #include <vector>
+
+constexpr double MAF_EPSILON = 0.00000000000005684341886080801486968994140625; // 2^-44
 
 #ifdef _WIN64
   #include <intrin.h>
@@ -192,7 +194,7 @@ Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) {
     // BED legacy codes
     num_raw_sample = initial_pheno->count_raw();
     num_byte_per_marker = (num_raw_sample + 3) / 4;
-    num_byte_buffer = num_byte_per_marker * Constants::NUM_MARKER_READ;
+    num_byte_buffer = num_byte_per_marker * Geno::MARKERS_PER_BLOCK;
 
     std::string alleleFileName = "";
     if (options.find("update_freq_file") != options.end()) {
@@ -256,7 +258,7 @@ void Geno::init_keep() {
     total_markers = 2 * num_keep_sample;
     num_byte_keep_geno1 = (num_keep_sample + 3) / 4;
     num_item_1geno = (num_keep_sample + 31) / 32;
-    num_item_geno_buffer = num_item_1geno * Constants::NUM_MARKER_READ;
+    num_item_geno_buffer = num_item_1geno * Geno::MARKERS_PER_BLOCK;
 
     if (keep_mask) delete[] keep_mask;
     keep_mask = new uint64_t[(num_raw_sample + 63) / 64]();
@@ -293,8 +295,8 @@ bool Geno::filterMAF() {
         callBacks.emplace_back(std::bind(&Geno::freq64, this, std::placeholders::_1, std::placeholders::_2));
         loop_64block(this->marker->get_extract_index(), callBacks);
         // We adopt the EPSILON from plink, because the double value may have some precision issue;
-        double maf_min_threshold = options_d["min_maf"] * (1.0 - Constants::SMALL_EPSILON);
-        double maf_max_threshold = options_d["max_maf"] * (1.0 + Constants::SMALL_EPSILON);
+        double maf_min_threshold = options_d["min_maf"] * (1.0 - MAF_EPSILON);
+        double maf_max_threshold = options_d["max_maf"] * (1.0 + MAF_EPSILON);
         std::vector<uint32_t> extract_index;
         double currentAlleleFrequency;
 
@@ -443,7 +445,7 @@ void Geno::read_bed(const std::vector<uint32_t>& raw_marker_index) {
         pos[cur_file_index] = cur_marker_index;
 
         num_marker_read += 1;
-        if (num_marker_read == Constants::NUM_MARKER_READ) {
+        if (num_marker_read == Geno::MARKERS_PER_BLOCK) {
             asyncBuffer->end_write();
             bNewWrite = true;
             num_marker_read = 0;
@@ -1898,7 +1900,7 @@ void Geno::loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vect
         LOGGER.ts("LOOP_GENO_TOT");
         LOGGER.ts("LOOP_GENO_PRE");
     }
-    int cur_num_blocks = (raw_marker_index.size() + Constants::NUM_MARKER_READ - 1) / Constants::NUM_MARKER_READ;
+    int cur_num_blocks = (raw_marker_index.size() + Geno::MARKERS_PER_BLOCK - 1) / Geno::MARKERS_PER_BLOCK;
 
     auto* geno_buf = new uint64_t[num_item_geno_buffer];
     for (int cur_block = 0; cur_block < cur_num_blocks; ++cur_block) {
@@ -1909,9 +1911,9 @@ void Geno::loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vect
         }
         // correct the marker read;
         if (cur_block == (cur_num_blocks - 1)) {
-            cur_num_marker_read = raw_marker_index.size() - Constants::NUM_MARKER_READ * cur_block;
+            cur_num_marker_read = raw_marker_index.size() - Geno::MARKERS_PER_BLOCK * cur_block;
         } else {
-            cur_num_marker_read = Constants::NUM_MARKER_READ;
+            cur_num_marker_read = Geno::MARKERS_PER_BLOCK;
         }
 
         move_geno(r_buf, keep_mask, num_raw_sample, num_keep_sample, cur_num_marker_read, geno_buf);
@@ -2018,7 +2020,7 @@ void Geno::setMAF(double val) {
     if (val < 0) {
         LOGGER.e(0, "MAF can't be negative: " + std::to_string(val));
     }
-    this->min_maf = val * (1.0 - Constants::SMALL_EPSILON);
+    this->min_maf = val * (1.0 - MAF_EPSILON);
     deterFilterMAF();
 }
 
@@ -2044,7 +2046,7 @@ void Geno::setMaxMAF(double val) {
     if (val <= 0 || val > 0.5) {
         LOGGER.e(0, "the value specified for --max-maf can't be negative or larger than 0.5");
     }
-    this->max_maf = val * (1.0 + Constants::SMALL_EPSILON);
+    this->max_maf = val * (1.0 + MAF_EPSILON);
     deterFilterMAF();
 }
 

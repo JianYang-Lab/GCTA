@@ -1,9 +1,7 @@
 /*
    GCTA: a tool for Genome-wide Complex Trait Analysis
 
-   Constants using across the program
-
-   Developed by Zhili Zheng<zhilizheng@outlook.com>
+   Helpers for keeping and removing samples in an ID map.
 
    This file is distributed in the hope that it will be useful,
    but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -13,14 +11,12 @@
    A copy of the GNU General Public License is attached along with this program.
    If not, see <http://www.gnu.org/licenses/>.
 */
+
 #pragma once
 
-namespace Constants {
-constexpr int NUM_FAM_COL = 6;
-constexpr int NUM_BIM_COL = 6;
+#include <map>
+#include <string>
+#include <vector>
 
-constexpr int NUM_MARKER_READ = 120;
-
-constexpr double SMALL_EPSILON = 0.00000000000005684341886080801486968994140625; // 2^(-44)
-
-} // namespace Constants
+void keep_id_map(const std::vector<std::string>& idList, std::map<std::string, int>& idMap, std::vector<int>& keep);
+void remove_id_map(const std::vector<std::string>& idList, std::map<std::string, int>& idMap, std::vector<int>& keep);

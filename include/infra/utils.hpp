@@ -43,8 +43,6 @@ std::string joinPath(const std::string& dir, const std::string& path);
 std::string getSSEvar();
 std::string getOSName();
 uint64_t getFileByteSize(FILE* file);
-void keep_id_map(const std::vector<std::string>& idList, std::map<std::string, int>& idMap, std::vector<int>& keep);
-void remove_id_map(const std::vector<std::string>& idList, std::map<std::string, int>& idMap, std::vector<int>& keep);
 std::vector<int> membership_mask(const std::vector<std::string>& ids,
                                  const std::map<std::string, int>& index);
 

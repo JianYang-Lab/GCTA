@@ -1,6 +1,7 @@
 #include "summary/SummaryFile.h"
 
-#include "infra/CommFunc.h"
+#include "analysis/stat/StatLib.h"
+
 #include "infra/Logger.h"
 #include "infra/utils.hpp"
 
@@ -346,7 +347,7 @@ double SummaryFile::readSingleTraitTxt(std::istream& input, const std::string& f
         }
     }
 
-    return variances.empty() ? 0.0 : CommFunc::median(variances);
+    return variances.empty() ? 0.0 : StatLib::median(variances);
 }
 
 template <typename Scalar>
@@ -410,7 +411,7 @@ double SummaryFile::readSingleTraitGz(std::istream& input, const std::string& fi
         }
     }
 
-    return variances.empty() ? 0.0 : CommFunc::median(variances);
+    return variances.empty() ? 0.0 : StatLib::median(variances);
 }
 
 template std::vector<std::string> SummaryFile::removeFreqDiffSnps<double>(

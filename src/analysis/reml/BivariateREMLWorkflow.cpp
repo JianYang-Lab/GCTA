@@ -12,6 +12,7 @@
 #include "analysis/reml/REMLReport.h"
 #include "analysis/reml/REMLSampleLayout.h"
 
+#include "individual/IdMap.h"
 #include "individual/formats/AnnotationFile.h"
 #include "individual/formats/IdList.h"
 

@@ -15,6 +15,7 @@
 */
 #include "analysis/stat/StatLib.h"
 
+#include "infra/Logger.h"
 #include "infra/cpu.h"
 
 #include <Eigen/Dense>
@@ -23,8 +24,11 @@
 #include <boost/math/distributions/complement.hpp>
 #include <boost/math/distributions/normal.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
+#include <vector>
 
 namespace StatLib {
 boost::math::chi_squared dist1(1);
@@ -95,6 +99,80 @@ double pnorm(double value, bool bLowerTail) {
     } else {
         return boost::math::cdf(boost::math::complement(norm_dist, value));
     }
+}
+
+double mean(const std::vector<double>& values) {
+    const int size = static_cast<int>(values.size());
+    const double total = std::accumulate(values.begin(), values.end(), 0.0);
+    return total / static_cast<double>(size);
+}
+
+double median(const std::vector<double>& values) {
+    std::vector<double> sorted_values(values);
+    const int size = static_cast<int>(sorted_values.size());
+    if (size == 1) return sorted_values[0];
+    std::stable_sort(sorted_values.begin(), sorted_values.end());
+    if (size % 2 == 1) return sorted_values[(size - 1) / 2];
+    else return (sorted_values[size / 2] + sorted_values[size / 2 - 1]) / 2;
+}
+
+double quantile(const Eigen::Ref<const Eigen::VectorXd>& vals, double prob) {
+    if (prob < 0 || prob > 1) LOGGER.e(0, "requested quantile probability is invalid");
+    if (vals.size() == 0) return std::numeric_limits<double>::quiet_NaN();
+    double index = prob * (vals.size() - 1);
+    unsigned below = std::floor(index), above = std::ceil(index);
+    if (below == above) return vals[above];
+    return (above - index) * vals[below] + (index - below) * vals[above];
+}
+
+double quantile(const std::vector<double>& vals, double prob) {
+    return quantile(Eigen::Map<const Eigen::VectorXd>(vals.data(), vals.size()), prob);
+}
+
+double var(const std::vector<double>& values) {
+    const int size = static_cast<int>(values.size());
+    if (size <= 1) return (0.0);
+    int i = 0;
+    double mu = 0.0, s2 = 0.0;
+    for (i = 0; i < size; i++) mu += values[i];
+    mu /= static_cast<double>(size);
+    for (i = 0; i < size; i++) s2 += (values[i] - mu) * (values[i] - mu);
+    s2 /= static_cast<double>(size - 1);
+    return (double)s2;
+}
+
+double cov(const std::vector<double>& values_x, const std::vector<double>& values_y) {
+    const int size = static_cast<int>(values_x.size());
+    int i = 0;
+    double mu1 = 0.0, mu2 = 0.0, covariance = 0.0;
+    for (i = 0; i < size; i++) {
+        mu1 += values_x[i];
+        mu2 += values_y[i];
+    }
+    mu1 /= static_cast<double>(size);
+    mu2 /= static_cast<double>(size);
+
+    for (i = 0; i < size; i++) covariance += (values_x[i] - mu1) * (values_y[i] - mu2);
+    covariance /= static_cast<double>(size - 1);
+    return covariance;
+}
+
+bool nearlyEqual(double lhs, double rhs) {
+    if (std::fabs(lhs - rhs) < std::numeric_limits<double>::epsilon()) return true;
+    return false;
+}
+
+bool nearlyNotEqual(double lhs, double rhs) {
+    if (std::fabs(lhs - rhs) >= std::numeric_limits<double>::epsilon()) return true;
+    return false;
+}
+
+// std::copysign is not equivalent: this legacy version compares against zero
+// instead of reading sign bits, so it keeps -0.0 unchanged when both arguments
+// are non-negative, treats -0.0 as a non-negative sign, and treats a NaN sign as
+// negative, while copysign follows the sign bit of its second argument.
+double Sign(const double& value, const double& sign) {
+    return sign >= 0 ? (value >= 0 ? value : -value) : (value >= 0 ? -value : value);
 }
 
 // dimension rank size,  contrast_matrix shall be dimension * dimension double memory.

@@ -1,6 +1,6 @@
 #include "analysis/pca/PCAdjust.h"
 
-#include "infra/CommFunc.h"
+#include "analysis/stat/StatLib.h"
 
 #include <Eigen/Dense>
 
@@ -288,7 +288,7 @@ double PCAdjust::estimateSampleSize(const std::vector<int>& remain, const Eigen:
 
     Eigen::VectorXd sampleSizesSorted(sampleSizes);
     std::stable_sort(sampleSizesSorted.data(), sampleSizesSorted.data() + m2);
-    double nO = CommFunc::quantile(sampleSizesSorted, 0.50);
+    double nO = StatLib::quantile(sampleSizesSorted, 0.50);
 
     return nO;
 }

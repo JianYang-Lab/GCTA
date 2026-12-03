@@ -24,6 +24,8 @@
 #include "analysis/he/HE.h"
 #include "analysis/stat/StatLib.h"
 
+#include "cli/OptionFile.h"
+
 #include "individual/Covar.h"
 #include "individual/Geno.h"
 #include "individual/Marker.h"
@@ -31,7 +33,6 @@
 
 #include "infra/Logger.h"
 #include "infra/Matrix.hpp"
-#include "infra/OptionIO.h"
 #include "infra/utils.hpp"
 
 #include <Eigen/Core>

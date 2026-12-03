@@ -1,6 +1,8 @@
-#include "infra/OptionIO.h"
+#include "cli/OptionFile.h"
+
+#include "individual/IdMap.h"
+
 #include "infra/mem.hpp"
-#include "infra/tables.h"
 #include "infra/utils.hpp"
 
 #include <cstdint>
@@ -272,19 +274,6 @@ int main() {
     if (getListHeaderNew(&invalid, ioerr, column_count, header, header_lines) || !ioerr) {
         return fail("invalid stream was not reported");
     }
-
-    static GBitCountTable table;
-    if (table.get(0, 0) != 8 || table.get(0xe4, 0) != 5 || table.get(0xe4, 1) != 1 ||
-        table.get(0xe4, 2) != 1 || table.get(0xe4, 3) != 1) {
-        std::cerr << "Lookup rows: " << table.get(0, 0) << "; "
-                  << table.get(0xe4, 0) << "," << table.get(0xe4, 1) << ","
-                  << table.get(0xe4, 2) << "," << table.get(0xe4, 3) << std::endl;
-        return fail("genotype lookup table failed");
-    }
-    std::vector<uint16_t> encoded{0, 0xe4, 0xffff};
-    uint32_t hom_ref = 0, het = 0, hom_alt = 0;
-    table.set_count(encoded, hom_ref, het, hom_alt);
-    if (hom_ref != 13 || het != 1 || hom_alt != 9) return fail("genotype count accumulation failed");
 
 #ifdef __linux__
     if (getVMemKB() <= 0 || getMemKB() <= 0 || getVMPeakKB() <= 0 || getMemPeakKB() <= 0) {

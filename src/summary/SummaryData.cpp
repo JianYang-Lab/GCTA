@@ -1,6 +1,7 @@
 #include "summary/SummaryData.h"
 
-#include "infra/CommFunc.h"
+#include "analysis/stat/StatLib.h"
+
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
@@ -55,7 +56,7 @@ std::string uppercase(std::string value) {
 }
 
 double median(const std::vector<double>& values) {
-    return values.empty() ? 0.0 : CommFunc::median(values);
+    return values.empty() ? 0.0 : StatLib::median(values);
 }
 
 std::vector<std::string> read_snp_metafile(const std::string& filename, std::map<std::string, int>& gws_snp_name_map, double thresh) {

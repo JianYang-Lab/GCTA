@@ -20,13 +20,14 @@
 
 #include "analysis/grm/GRM.h"
 
+#include "cli/OptionFile.h"
+
 #include "individual/Geno.h"
 #include "individual/Marker.h"
 #include "individual/Pheno.h"
 
 #include "infra/Logger.h"
 #include "infra/NumericBackend.h"
-#include "infra/OptionIO.h"
 #include "infra/mem.hpp"
 #include "infra/utils.hpp"
 

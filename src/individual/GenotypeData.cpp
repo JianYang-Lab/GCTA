@@ -20,6 +20,7 @@
 
 #include "individual/GenotypeMatrix.h"
 #include "individual/GenotypeVector.h"
+#include "individual/IdMap.h"
 #include "individual/MultiFileMerge.h"
 #include "individual/SnpFilter.h"
 #include "individual/SnpSet.h"

@@ -15,7 +15,10 @@
 */
 
 #pragma once
+
 #include <Eigen/Eigen>
+
+#include <vector>
 
 namespace StatLib {
 double pchisqd1(double value);
@@ -25,6 +28,16 @@ double pchisq(double value, double df);
 double qchisqd1(double value);
 
 double pnorm(double value, bool bLowerTail = false);
+
+double mean(const std::vector<double>& values);
+double median(const std::vector<double>& values);
+double quantile(const Eigen::Ref<const Eigen::VectorXd>& vals, double prob);
+double quantile(const std::vector<double>& vals, double prob);
+double var(const std::vector<double>& values);
+double cov(const std::vector<double>& values_x, const std::vector<double>& values_y);
+bool nearlyEqual(double lhs, double rhs);
+bool nearlyNotEqual(double lhs, double rhs);
+double Sign(const double& value, const double& sign);
 
 bool rankContrast(int dimension, double* contrast_matrix);
 
