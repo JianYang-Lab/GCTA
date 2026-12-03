@@ -16,7 +16,8 @@ std::vector<int> REMLReducedModel::selectComponents(
     std::vector<int> reduced = fullIndices;
     std::stable_sort(drop.begin(), drop.end());
     drop.erase(std::unique(drop.begin(), drop.end()), drop.end());
-    for (int i = static_cast<int>(drop.size()) - 1; i >= 0; i--) {
+    const int numDropped = static_cast<int>(drop.size());
+    for (int i = numDropped - 1; i >= 0; i--) {
         if (drop[i] < 1 || drop[i] > static_cast<int>(fullIndices.size()) - 1) {
             std::stringstream errmsg;
             errmsg << "there " << (fullIndices.size() > 2 ? "are" : "is")
@@ -46,7 +47,8 @@ REMLReducedModel::Result REMLReducedModel::evaluate(
         input.componentIndices.size() - input.reducedComponentIndices.size() > 1;
     LOGGER << "\nCalculating the logLikelihood for the reduced model ...\n(variance component"
            << (multiComponent ? "s " : " ");
-    for (int i = 0; i < static_cast<int>(input.componentIndices.size()) - 1; i++) {
+    const int numComponents = static_cast<int>(input.componentIndices.size());
+    for (int i = 0; i < numComponents - 1; i++) {
         const int component = input.componentIndices[i];
         if (std::find(input.reducedComponentIndices.begin(),
                       input.reducedComponentIndices.end(), component) == input.reducedComponentIndices.end()) {

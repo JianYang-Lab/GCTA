@@ -36,7 +36,8 @@ double parseValue<double>(const std::string& value) {
 std::vector<int> matchNames(const std::vector<std::string>& requested,
                             const std::vector<std::string>& available) {
     std::map<std::string, int> positions;
-    for (int i = 0; i < static_cast<int>(available.size()); i++) positions.insert({available[i], i});
+    const int numAvailable = static_cast<int>(available.size());
+    for (int i = 0; i < numAvailable; i++) positions.insert({available[i], i});
     std::vector<int> matches;
     matches.reserve(requested.size());
     for (const auto& name : requested) {
@@ -152,10 +153,10 @@ void ProjectLoading::project(const std::string& loadingPrefix, const std::string
     LOGGER << "Processing subject number: " << std::endl;
     Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> pcs(input.keep.size(), outputCount);
     #pragma omp parallel for ordered schedule(dynamic)
-    for (int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+    for (std::size_t i = 0; i < input.keep.size(); i++) {
         LOGGER << std::to_string(i + 1) + "\r" << std::flush;
         Eigen::Matrix<T, 1, Eigen::Dynamic> genotypes(input.include.size());
-        for (int j = 0; j < static_cast<int>(input.include.size()); j++) {
+        for (std::size_t j = 0; j < input.include.size(); j++) {
             const int marker = input.include[j];
             const int sample = input.keep[i];
             if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
@@ -171,7 +172,7 @@ void ProjectLoading::project(const std::string& loadingPrefix, const std::string
         genotypes.resize(0);
     }
 
-    for (int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+    for (std::size_t i = 0; i < input.keep.size(); i++) {
         output << input.familyIds[input.keep[i]] << "\t" << input.individualIds[input.keep[i]] << "\t";
         for (int pc = 0; pc < outputCount; pc++) output << pcs(i, pc) << "\t";
         output << "\n";

@@ -10,6 +10,7 @@
 - Data members end with an underscore (`sample_count_`). The underscore suffix is reserved for data members; local variables and parameters never end with an underscore. Do not use `using namespace` or `using std::`, `using Eigen::` or `using boost::` declarations: write `std::string`, `Eigen::MatrixXd`, and so on. `using X = ...` type aliases are fine.
 - Use `#pragma once` for header guards. Indent every `#pragma omp` line exactly like the statement it applies to, and leave no trailing whitespace.
 - Name for meaning, not brevity: keep `i`, `j` and `k` only as plain loop counters, and avoid `temp`/`tmp` and other single-letter names. The accepted abbreviations are `idx`, `cnt`, `num`, `indi`, `snp`, `pval`, `se`, `beta`, `freq`, `hsq`, `var`, `sd`, `ld`, `grm` and `maf`. Mathematical formula letters are not used as identifiers; keep the formula in a comment instead.
+- Loop indices are `std::size_t` when they only address standard containers and `Eigen::Index` when a bound comes from Eigen (`.size()`, `.rows()`, `.cols()` return the signed `Index`); otherwise keep `int` and compare it against a named count hoisted before the loop (`const int numValues = static_cast<int>(values.size());`). Never leave a `static_cast` inside a loop condition, and never compare an `int` with `.size()` directly. Project-owned targets compile with `-Wsign-compare`.
 - Include what you use. Group includes in this order, with exactly one blank line between groups:
   1. The current module's own header.
   2. `analysis/` headers.
@@ -23,7 +24,7 @@
 - Within each group, keep includes in lexicographic order when practical. Do not merge unrelated include blocks or move includes across conditional-compilation boundaries.
 - Python is formatted and linted with `ruff` using the root `ruff.toml`; run `ruff format` and `ruff check` on every Python file you touch.
 - CMake uses lowercase command names and 4-space indentation. Unit tests use the `gcta_add_unit_test` and `gcta_link_math` helpers and regression tests use `gcta_add_regression_test`, all defined in `tests/CMakeLists.txt`; never reorder `target_link_libraries` argument lists.
-- Project-owned targets enable `-Wshadow` without `-Werror` through `gcta_enable_project_warnings`; third-party dependencies stay exempt.
+- Project-owned targets enable `-Wshadow` and `-Wsign-compare` without `-Werror` through `gcta_enable_project_warnings`; third-party dependencies stay exempt.
 
 Example:
 

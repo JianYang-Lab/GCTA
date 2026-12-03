@@ -153,7 +153,7 @@ find_package(OpenMP REQUIRED)
 
 function(gcta_enable_project_warnings target)
     if(CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID STREQUAL Clang)
-        target_compile_options(${target} PRIVATE -Wshadow)
+        target_compile_options(${target} PRIVATE -Wshadow -Wsign-compare)
     endif()
 endfunction()
 

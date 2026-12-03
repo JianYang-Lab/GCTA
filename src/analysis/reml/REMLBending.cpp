@@ -10,7 +10,7 @@
 
 template <typename Scalar>
 bool REMLBending::bendEigenvalues(Vector<Scalar>& eval, double diagonalScale) {
-    int j = 0;
+    Eigen::Index j = 0;
     double eval_m = eval.mean();
     if (eval.minCoeff() > 1e-6) return false;
     double negativeSum = 0.0, lastNegative = 0.0;

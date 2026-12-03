@@ -88,7 +88,8 @@ Sparse<Scalar> makeSparse(const Matrix<Scalar>& matrix) {
 template <typename Scalar>
 std::vector<double> toValues(const Vector<Scalar>& vector) {
     std::vector<double> values(static_cast<size_t>(vector.size()));
-    for (int i = 0; i < vector.size(); i++) {
+    const int numValues = static_cast<int>(vector.size());
+    for (int i = 0; i < numValues; i++) {
         values[static_cast<size_t>(i)] = static_cast<double>(vector[i]);
     }
     return values;

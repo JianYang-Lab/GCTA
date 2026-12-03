@@ -38,7 +38,8 @@ uint64_t getFileSize(FILE* file);
 
 template <typename T>
 void readBytes(FILE* file, int num_item, T* destination) {
-    if (num_item != fread(destination, sizeof(T), num_item, file)) {
+    const std::size_t numItems = static_cast<std::size_t>(num_item);
+    if (numItems != fread(destination, sizeof(T), numItems, file)) {
         LOGGER.e(0, "on reading bgen file on position " + std::to_string(ftell(file)));
     }
 }

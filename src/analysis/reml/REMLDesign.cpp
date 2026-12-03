@@ -57,7 +57,8 @@ REMLDesign::Design<Scalar> REMLDesign::constructDesign(
     Matrix<Scalar> quantitativeColumns;
     if (hasQuantitativeCovariates) {
         quantitativeColumns.resize(sampleCount, quantitativeCovariateCount);
-        for (i = 0; i < static_cast<int>(quantitativeCovariateIDs.size()); i++) {
+        const int numQuantitativeCovariates = static_cast<int>(quantitativeCovariateIDs.size());
+        for (i = 0; i < numQuantitativeCovariates; i++) {
             iter = idMap.find(quantitativeCovariateIDs[i]);
             if (iter == idMap.end()) continue;
             for (j = 0; j < quantitativeCovariateCount; j++) {
@@ -79,7 +80,8 @@ REMLDesign::Design<Scalar> REMLDesign::constructDesign(
         for (i = 0; i < discreteCovariateCount; i++) {
             covariateValues[i].resize(sampleCount);
         }
-        for (i = 0; i < static_cast<int>(discreteCovariateIDs.size()); i++) {
+        const int numDiscreteCovariates = static_cast<int>(discreteCovariateIDs.size());
+        for (i = 0; i < numDiscreteCovariates; i++) {
             iter = idMap.find(discreteCovariateIDs[i]);
             if (iter == idMap.end()) continue;
             for (j = 0; j < discreteCovariateCount; j++) {
@@ -104,7 +106,8 @@ REMLDesign::Design<Scalar> REMLDesign::constructDesign(
     }
 
     design.columnCount += static_cast<int>(quantitativeEnvironment.cols());
-    for (i = 0; i < static_cast<int>(environmentFactors.size()); i++) {
+    const int numEnvironmentFactors = static_cast<int>(environmentFactors.size());
+    for (i = 0; i < numEnvironmentFactors; i++) {
         design.columnCount +=
             static_cast<int>(environmentFactors[i].cols()) - 1;
     }
@@ -120,7 +123,8 @@ REMLDesign::Design<Scalar> REMLDesign::constructDesign(
             quantitativeColumns;
         column += static_cast<int>(quantitativeColumns.cols());
     }
-    for (i = 0; i < static_cast<int>(discreteDummies.size()); i++) {
+    const int numDiscreteDummies = static_cast<int>(discreteDummies.size());
+    for (i = 0; i < numDiscreteDummies; i++) {
         const int dummyColumns = static_cast<int>(discreteDummies[i].cols()) - 1;
         design.matrix.block(0, column, sampleCount, dummyColumns) =
             discreteDummies[i].block(0, 1, sampleCount, dummyColumns);
@@ -132,7 +136,7 @@ REMLDesign::Design<Scalar> REMLDesign::constructDesign(
             quantitativeEnvironment;
         column += static_cast<int>(quantitativeEnvironment.cols());
     }
-    for (i = 0; i < static_cast<int>(environmentFactors.size()); i++) {
+    for (i = 0; i < numEnvironmentFactors; i++) {
         const int dummyColumns = static_cast<int>(environmentFactors[i].cols()) - 1;
         design.matrix.block(0, column, sampleCount, dummyColumns) =
             environmentFactors[i].block(0, 1, sampleCount, dummyColumns);

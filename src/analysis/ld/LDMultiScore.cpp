@@ -36,7 +36,7 @@ void accumulateSplit(const LDScore::Input& input, int size, int sizeLimit,
     points.push_back(j);
     points.push_back(size - 1);
 
-    for (int i = 0; i < static_cast<int>(points.size()) - 1; i++) {
+    for (std::size_t i = 0; i + 1 < points.size(); i++) {
         const int subSize = points[i + 1] - points[i] + 1;
         if (subSize < 3) continue;
 
@@ -48,16 +48,16 @@ void accumulateSplit(const LDScore::Input& input, int size, int sizeLimit,
 
         #pragma omp parallel for
         for (int row = 0; row < subSize; row++) {
-            const unsigned long rowIndex = row + points[i];
+            const int rowIndex = row + points[i];
             rsqSizeSub[row] = 0.0;
             meanSub[row] = 0.0;
-            for (int k = 0; k < static_cast<int>(used.size()); k++) {
+            for (std::size_t k = 0; k < used.size(); k++) {
                 const int colIndex = used[k];
                 if (second) {
                     if (rowIndex <= s1 && colIndex <= s1) continue;
                     if (rowIndex >= s2 && colIndex >= s2) continue;
                 }
-                if (colIndex == static_cast<int>(rowIndex)) continue;
+                if (colIndex == rowIndex) continue;
                 rsqSub(row, k) *= ssxSub[row] * ssxSqrtInv[colIndex];
                 rsqSub(row, k) = rsqSub(row, k) * rsqSub(row, k);
                 if (rsqSub(row, k) >= rsqCutoff) {
@@ -89,12 +89,13 @@ LDMultiScore::Membership LDMultiScore::membership(
 
     // Insertion keeps the first include column when SNP names are duplicated.
     std::map<std::string, int> snpMap;
-    for (int i = 0; i < static_cast<int>(include.size()); i++) {
+    const int numInclude = static_cast<int>(include.size());
+    for (int i = 0; i < numInclude; i++) {
         snpMap.insert(std::make_pair(snpNames[include[i]], i));
     }
     const auto end = snpMap.end();
-    for (int i = 0; i < static_cast<int>(setNames.size()); i++) {
-        for (int j = 0; j < static_cast<int>(setNames[i].size()); j++) {
+    for (std::size_t i = 0; i < setNames.size(); i++) {
+        for (std::size_t j = 0; j < setNames[i].size(); j++) {
             const auto found = snpMap.find(setNames[i][j]);
             if (found == end) continue;
             result.setFlags[i][found->second] = true;
@@ -116,7 +117,7 @@ void LDMultiScore::accumulate(const LDScore::Input& input, const std::vector<int
     int s2 = 0;
     const int sizeLimit = 10000;
     const int setCount = setFlags.size();
-    for (int i = 0; i < static_cast<int>(points.size()) - 1; i++) {
+    for (std::size_t i = 0; i + 1 < points.size(); i++) {
         if (input.chromosomes[input.include[points[i]]] != input.chromosomes[input.include[points[i + 1]]]) continue;
         const int size = points[i + 1] - points[i] + 1;
         if (size < 3) continue;

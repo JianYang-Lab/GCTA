@@ -189,7 +189,7 @@ DenseModel buildDenseModel(const std::vector<Eigen::MatrixXd>& components,
     DenseModel model;
     const auto sampleCount = static_cast<int>(phenotype.size());
     model.covariance = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
-    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+    for (std::size_t i = 0; i < indices.size(); i++) {
         model.covariance += variance[i] * components[indices[i]];
     }
     Eigen::LLT<Eigen::MatrixXd> decomposition(model.covariance);
@@ -255,7 +255,7 @@ Eigen::VectorXd expectationMaximizationUpdate(
     const std::vector<int>& indices, const Eigen::VectorXd& variance,
     int sampleCount) {
     Eigen::VectorXd updated = variance;
-    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+    for (std::size_t i = 0; i < indices.size(); i++) {
         const Eigen::MatrixXd& component = components[indices[i]];
         const double trace = (model.projection * component).trace();
         const double score = model.Py.dot(component * model.Py);
@@ -334,8 +334,8 @@ SummaryOracle buildSummaryOracle(const Eigen::VectorXd& variance,
     }
     summary.hsqEstimate = Eigen::VectorXd::Zero(variance.size());
     summary.hsqVariance = Eigen::VectorXd::Zero(variance.size());
-    for (int component = 0; component < static_cast<int>(variance.size());
-         component++) {
+    const int componentCount = static_cast<int>(variance.size());
+    for (int component = 0; component < componentCount; component++) {
         const auto trait1 =
             std::find(layout.trait1.begin(), layout.trait1.end(), component);
         const auto trait2 =
@@ -437,12 +437,15 @@ std::string formatUnivariateReport(
     std::ostringstream report;
     report << "Source\tVariance\tSE" << std::setiosflags(std::ios::fixed)
            << std::setprecision(6) << std::endl;
-    for (int i = 0; i < variance.size(); i++) {
+    const int numVarianceComponents = static_cast<int>(variance.size());
+    for (int i = 0; i < numVarianceComponents; i++) {
         report << variableNames[i] << "\t" << variance[i] << "\t"
                << standardErrors[i] << std::endl;
     }
     report << "Vp\t" << vpEstimate << "\t" << vpStandardError << std::endl;
-    for (int i = 0; i < heritabilityEstimate.size(); i++) {
+    const int numHeritabilityValues =
+        static_cast<int>(heritabilityEstimate.size());
+    for (int i = 0; i < numHeritabilityValues; i++) {
         report << heritabilityNames[i] << "\t" << heritabilityEstimate[i]
                << "\t" << heritabilityStandardError[i] << std::endl;
     }
@@ -462,7 +465,8 @@ std::string formatUnivariateReport(
     report << "n\t" << sampleCount << std::endl;
     if (estimateFixedEffects) {
         report << "\nFix_eff\tSE" << std::endl;
-        for (int i = 0; i < fixedEffects.size(); i++) {
+        const int numFixedEffects = static_cast<int>(fixedEffects.size());
+        for (int i = 0; i < numFixedEffects; i++) {
             report << std::setprecision(6) << fixedEffects[i] << "\t"
                    << fixedStandardErrors[i] << std::endl;
         }
@@ -487,17 +491,18 @@ std::string formatBivariateReport(
     std::ostringstream report;
     report << "Source\tVariance\tSE" << std::setiosflags(std::ios::fixed)
            << std::setprecision(6) << std::endl;
-    for (int i = 0; i < variance.size(); i++) {
+    const int numVarianceComponents = static_cast<int>(variance.size());
+    for (int i = 0; i < numVarianceComponents; i++) {
         report << variableNames[i] << "\t" << variance[i] << "\t"
                << standardErrors[i] << std::endl;
     }
     report << "Vp_tr1\t" << vp1Estimate << "\t" << vp1StandardError << std::endl;
     report << "Vp_tr2\t" << vp2Estimate << "\t" << vp2StandardError << std::endl;
-    for (int i = 0; i < static_cast<int>(heritabilityNames.size()); i++) {
+    for (std::size_t i = 0; i < heritabilityNames.size(); i++) {
         report << heritabilityNames[i] << "\t" << heritabilityEstimate[i]
                << "\t" << heritabilityStandardError[i] << std::endl;
     }
-    for (int i = 0; i < static_cast<int>(correlation.names.size()); i++) {
+    for (std::size_t i = 0; i < correlation.names.size(); i++) {
         report << correlation.names[i] << "\t" << correlation.estimates[i]
                << "\t" << std::sqrt(correlation.variances[i]) << std::endl;
     }
@@ -505,7 +510,8 @@ std::string formatBivariateReport(
     if (hasFixedCorrelation) {
         report << "logL0\t" << std::setprecision(3) << fixedLogLikelihood
                << " (when rG fixed at ";
-        for (int i = 0; i < static_cast<int>(fixedValues.size()) - 1; i++) {
+        const int numFixedValues = static_cast<int>(fixedValues.size()) - 1;
+        for (int i = 0; i < numFixedValues; i++) {
             report << fixedValues[i] << "\t";
         }
         report << fixedValues[fixedValues.size() - 1] << ")" << std::endl;
@@ -518,7 +524,8 @@ std::string formatBivariateReport(
     report << "n\t" << sampleCount << std::endl;
     if (estimateFixedEffects) {
         report << "\nFix_eff\tSE" << std::endl;
-        for (int i = 0; i < fixedEffects.size(); i++) {
+        const int numFixedEffects = static_cast<int>(fixedEffects.size());
+        for (int i = 0; i < numFixedEffects; i++) {
             report << std::setprecision(6) << fixedEffects[i] << "\t"
                    << fixedStandardErrors[i] << std::endl;
         }
@@ -532,9 +539,11 @@ std::string formatIndividualEffects(
     const Eigen::VectorXd& Py, const Eigen::VectorXd& variance,
     const Eigen::MatrixXd& randomEffects) {
     std::ostringstream output;
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    for (std::size_t i = 0; i < keep.size(); i++) {
         output << familyIds[keep[i]] << "\t" << individualIds[keep[i]] << "\t";
-        for (int j = 0; j < variance.size(); j++) {
+        const int numVarianceComponents =
+            static_cast<int>(variance.size());
+        for (int j = 0; j < numVarianceComponents; j++) {
             output << std::setprecision(6) << Py[i] * variance[j] << "\t"
                    << randomEffects(i, j) << "\t";
         }
@@ -548,7 +557,7 @@ std::string formatCrossValidatedEffects(
     const std::vector<std::string>& individualIds, const std::vector<int>& keep,
     const Eigen::MatrixXd& bBlups, const Eigen::MatrixXd& cvBlups) {
     std::ostringstream output;
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    for (std::size_t i = 0; i < keep.size(); i++) {
         output << familyIds[keep[i]] << "\t" << individualIds[keep[i]] << "\t";
         for (int j = 0; j < bBlups.cols(); j++) {
             output << std::setprecision(6) << bBlups(i, j) << "\t"

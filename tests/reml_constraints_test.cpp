@@ -36,7 +36,8 @@ bool checkVectorExact(const REMLConstraints::Vector<Scalar>& actual,
                       const REMLConstraints::Vector<Scalar>& expected,
                       const char* label) {
     if (!check(actual.size() == expected.size(), "vector dimensions differ")) return false;
-    for (int i = 0; i < actual.size(); i++) {
+    const int numValues = static_cast<int>(actual.size());
+    for (int i = 0; i < numValues; i++) {
         if (!(actual[i] == expected[i])) {
             std::cerr << label << ": " << actual[i] << " != " << expected[i]
                       << " at position " << i << std::endl;

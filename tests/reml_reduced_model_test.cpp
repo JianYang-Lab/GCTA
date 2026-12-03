@@ -183,7 +183,7 @@ Eigen::VectorXd expectationMaximizationUpdate(const Fixture& fixture,
                                               const Oracle& initial) {
     const auto sampleCount = static_cast<int>(fixture.phenotype.size());
     Eigen::VectorXd updated = initial.variance;
-    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+    for (std::size_t i = 0; i < indices.size(); i++) {
         const Eigen::MatrixXd& component = fixture.components[indices[i]];
         const double trace = (initial.projection * component).trace();
         const double score =

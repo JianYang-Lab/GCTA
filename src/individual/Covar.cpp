@@ -143,7 +143,7 @@ bool common_3vector(std::vector<std::string>** idListP, std::vector<std::vector<
         auto& source_indices = *(indicies[i]);
         auto& target_values = *(targetvalues[i]);
         std::vector<double> t_value(source_indices.size());
-        for (int j = 0; j < source_values.size(); j++) {
+        for (std::size_t j = 0; j < source_values.size(); j++) {
             auto& pvalue = source_values[j];
             std::transform(source_indices.begin(), source_indices.end(),
                            t_value.begin(), [&pvalue](int pos) { return pvalue[pos]; });
@@ -439,7 +439,7 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
 
     selected_mapping.resize(expand_col_covar);
 
-    for (int i = 0; i < selected_covar.size(); i++) {
+    for (std::size_t i = 0; i < selected_covar.size(); i++) {
         auto& map_item = selected_labels[i];
         std::vector<std::string> elements;
         for (auto const& t_map : map_item) {
@@ -469,7 +469,8 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
         }
 
         if (!is_rcovar) {
-            for (int j = 1; j < elements.size(); j++) {
+            const int numElements = static_cast<int>(elements.size());
+            for (int j = 1; j < numElements; j++) {
                 std::vector<double> item(elements.size(), 0);
                 item[map_item[elements[j]]] = 1.0;
                 selected_mapping[start_col_X[i] + j - 1] = item;
@@ -536,8 +537,12 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
     std::vector<int> start_col_X;
     start_col_X.push_back(0);
     int expand_col_covar = 0;
+    const int numQcovariates = static_cast<int>(qcovar.size());
+    const int numCovariates = static_cast<int>(covar.size());
+    const int numRcovariates = static_cast<int>(rcovar.size());
+    const int numEnvir = static_cast<int>(envir.size());
 
-    for (int i = 0; i < qcovar.size(); i++) {
+    for (std::size_t i = 0; i < qcovar.size(); i++) {
         expand_col_covar++;
         start_col_X.push_back(expand_col_covar);
     }
@@ -552,14 +557,14 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
         start_col_X.push_back(expand_col_covar);
     }
 
-    for (int i = 0; i < envir.size(); i++) {
+    for (std::size_t i = 0; i < envir.size(); i++) {
         expand_col_covar++;
         start_col_X.push_back(expand_col_covar);
     }
 
     covariates.resize(expand_col_covar * common_sample_size);
 
-    for (int i = 0; i < qcovar.size(); i++) {
+    for (int i = 0; i < numQcovariates; i++) {
         auto& covarp = this->qcovar[i];
         int base_pos = i * common_sample_size;
         std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos,
@@ -568,7 +573,7 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
 
     int base_covar = qcovar.size();
     int map_index = 0;
-    for (int i = 0; i < covar.size(); i++) {
+    for (int i = 0; i < numCovariates; i++) {
         auto& covarp = this->covar[i];
         auto& labelp = this->labels_covar[i];
         int base_pos = (start_col_X[base_covar + i]) * common_sample_size;
@@ -581,7 +586,7 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
 
     int base_rcovar = qcovar.size() + covar.size();
     int map_rindex = 0;
-    for (int i = 0; i < rcovar.size(); i++) {
+    for (int i = 0; i < numRcovariates; i++) {
         auto& covarp = this->rcovar[i];
         auto& labelp = this->labels_rcovar[i];
         int base_pos = (start_col_X[base_rcovar + i]) * common_sample_size;
@@ -593,7 +598,7 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
     }
 
     int base_envir = qcovar.size() + covar.size() + rcovar.size();
-    for (int i = 0; i < envir.size(); i++) {
+    for (int i = 0; i < numEnvir; i++) {
         auto& covarp = this->envir[i];
         int base_pos = (start_col_X[base_envir + i]) * common_sample_size;
         std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos,
@@ -612,13 +617,14 @@ bool Covar::getCovarXRaw(const std::vector<std::string>& sampleIDs, std::vector<
     uint64_t common_sample_size = covar_index.size();
     uint64_t total_col_covar = qcovar.size() + covar.size() + rcovar.size();
     covariates.resize(total_col_covar * common_sample_size);
+    const int numTotalCovariates = static_cast<int>(total_col_covar);
 
     std::vector<std::vector<double>>* covars[] = {&qcovar, &covar, &rcovar};
     std::vector<uint64_t> base_X_positions = {0, qcovar.size(), qcovar.size() + covar.size()};
     std::vector<uint64_t> look_X_positions = {qcovar.size(), qcovar.size() + covar.size(), total_col_covar};
 
     #pragma omp parallel for
-    for (int i = 0; i < total_col_covar; i++) {
+    for (int i = 0; i < numTotalCovariates; i++) {
         // get which covar
         auto const it = std::lower_bound(look_X_positions.begin(), look_X_positions.end(), i + 1);
         int j = std::distance(look_X_positions.begin(), it);
@@ -644,15 +650,16 @@ bool Covar::getEnvirX(const std::vector<std::string>& sampleIDs, std::vector<dou
     std::vector<int> start_col_X;
     start_col_X.push_back(0);
     int expand_col_covar = 0;
+    const int numEnvir = static_cast<int>(envir.size());
 
-    for (int i = 0; i < envir.size(); i++) {
+    for (std::size_t i = 0; i < envir.size(); i++) {
         expand_col_covar++;
         start_col_X.push_back(expand_col_covar);
     }
 
     covariates.resize(expand_col_covar * common_sample_size);
 
-    for (int i = 0; i < envir.size(); i++) {
+    for (int i = 0; i < numEnvir; i++) {
         auto& covarp = this->envir[i];
         int base_pos = i * common_sample_size;
         std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos,
@@ -737,9 +744,10 @@ void Covar::read_covar(std::string filename, std::vector<std::string>& sub_list,
         line_number++;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
-        if (line_elements.size() < last_keep) {
+        const int numElements = static_cast<int>(line_elements.size());
+        if (numElements < last_keep) {
             LOGGER.e(0, "can't read " + std::to_string(last_keep) + "th column of line " + std::to_string(line_number) + " from " + err_string);
-        } else if (line_elements.size() != ncol) {
+        } else if (numElements != ncol) {
             LOGGER.w(0, "inconsistent column number in line " + std::to_string(line_number) + " from " + err_string);
         }
 
@@ -821,8 +829,8 @@ int Covar::registerOption(std::map<std::string, std::vector<std::string>>& optio
         LOGGER << "samples " << sample_index.size() << std::endl;
         LOGGER << "X size: " << covariates.size() << std::endl;
 
-        for (int j = 0; j < covariates.size() / sample_index.size(); j++) {
-            for (int i = 0; i < sample_index.size(); i++) {
+        for (std::size_t j = 0; j < covariates.size() / sample_index.size(); j++) {
+            for (std::size_t i = 0; i < sample_index.size(); i++) {
                 LOGGER << covariates[i + j * sample_index.size()] << " ";
             }
             LOGGER << std::endl;
@@ -835,8 +843,8 @@ int Covar::registerOption(std::map<std::string, std::vector<std::string>>& optio
         LOGGER << "samples " << sample_index.size() << std::endl;
         LOGGER << "X size: " << covariates.size() << std::endl;
 
-        for (int j = 0; j < covariates.size() / sample_index.size(); j++) {
-            for (int i = 0; i < sample_index.size(); i++) {
+        for (std::size_t j = 0; j < covariates.size() / sample_index.size(); j++) {
+            for (std::size_t i = 0; i < sample_index.size(); i++) {
                 LOGGER << covariates[i + j * sample_index.size()] << " ";
             }
             LOGGER << std::endl;

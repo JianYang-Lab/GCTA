@@ -238,7 +238,7 @@ std::vector<Eigen::MatrixXd> updateComponents(
     const Eigen::VectorXd& variance,
     const std::vector<double>& fixedValues) {
     std::vector<Eigen::MatrixXd> updated(original);
-    for (int i = 0; i < static_cast<int>(fixedValues.size()); i++) {
+    for (std::size_t i = 0; i < fixedValues.size(); i++) {
         const double g1 = variance[reducedLayout.trait1[i]];
         const double g2 = variance[reducedLayout.trait2[i]];
         updated[originalLayout.trait1[i]] = original[originalLayout.trait1[i]] + original[originalLayout.covariance[i]] * (0.5 * fixedValues[i] * std::sqrt(g2 / g1));
@@ -307,7 +307,7 @@ Eigen::MatrixXd buildV(const std::vector<Eigen::MatrixXd>& components,
                        const Eigen::VectorXd& variance) {
     const auto sampleCount = static_cast<int>(components[0].rows());
     Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
-    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+    for (std::size_t i = 0; i < indices.size(); i++) {
         covarianceMatrix += variance[i] * components[indices[i]];
     }
     return covarianceMatrix;
@@ -347,7 +347,7 @@ OracleResult simulate(const Fixture& fixture,
         evaluateState(covarianceMatrix, fixture.covariates, fixture.phenotype, result);
 
         Eigen::VectorXd updated(variance.size());
-        for (int i = 0; i < static_cast<int>(reducedIndices.size()); i++) {
+        for (std::size_t i = 0; i < reducedIndices.size(); i++) {
             const Eigen::MatrixXd& component = working[reducedIndices[i]];
             const double trace = (result.projection * component).trace();
             const double score =
@@ -366,7 +366,7 @@ OracleResult simulate(const Fixture& fixture,
 Eigen::VectorXd absoluteOrTenth(const Eigen::VectorXd& previous,
                                 const std::vector<int>& indices) {
     Eigen::VectorXd variance(indices.size());
-    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+    for (std::size_t i = 0; i < indices.size(); i++) {
         variance[i] = std::fabs(previous[indices[i]]);
         if (variance[i] < 1.0e-30) variance[i] = 0.1;
     }

@@ -105,7 +105,8 @@ void GenotypeData::init_keep() {
     keep_.clear();
     keep_.resize(indi_num_);
     id_map_.clear();
-    int i = 0, size = 0;
+    int i = 0;
+    std::size_t size = 0;
     for (i = 0; i < indi_num_; i++) {
         keep_[i] = i;
         id_map_.insert(std::pair<std::string, int>(fid_[i] + ":" + pid_[i], i));
@@ -486,7 +487,8 @@ void GenotypeData::read_multi_bedfiles(std::vector<std::string> multi_bfiles) {
     snp_2_.clear();
     snp_1_.resize(include_.size());
     snp_2_.resize(include_.size());
-    for (i = 0; i < include_.size(); i++) {
+    const int num_included = static_cast<int>(include_.size());
+    for (i = 0; i < num_included; i++) {
         snp_1_[i].resize(keep_.size());
         snp_2_[i].resize(keep_.size());
     }
@@ -731,12 +733,12 @@ void GenotypeData::save_plink() {
     if (dosage_flag_) dose2bed();
 
     std::vector<PlinkWriter::Sample> samples(keep_.size());
-    for (int i = 0; i < keep_.size(); i++) {
+    for (std::size_t i = 0; i < keep_.size(); i++) {
         const int sample = keep_[i];
         samples[i] = {fid_[sample], pid_[sample], fa_id_[sample], mo_id_[sample], sex_[sample], pheno_[sample]};
     }
     std::vector<PlinkWriter::Marker> markers(include_.size());
-    for (int i = 0; i < include_.size(); i++) {
+    for (std::size_t i = 0; i < include_.size(); i++) {
         const int marker = include_[i];
         markers[i] = {chr_[marker], snp_name_[marker], genet_dst_[marker], bp_[marker], allele1_[marker], allele2_[marker]};
     }
@@ -857,7 +859,7 @@ void GenotypeData::exclude_region_bp(int chr, int bp, int wind_size) {
 void GenotypeData::exclude_single_snp(std::string snpname) {
     std::vector<std::string> snplist;
     snplist.push_back(snpname);
-    int include_size = include_.size();
+    std::size_t include_size = include_.size();
     update_id_map_rm(snplist, snp_name_map_, include_);
     if (include_.size() == include_size) LOGGER.e(0, "cannot find the SNP [" + snpname + "] in the data.");
     else LOGGER << "The SNP [" + snpname + "] has been excluded from the analysis." << std::endl;

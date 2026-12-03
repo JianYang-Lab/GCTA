@@ -86,7 +86,7 @@ LDRegion::Partitions LDRegion::partition(const LDScore::Input& input, int segmen
     std::stable_sort(result.primary.begin(), result.primary.end());
     result.primary.erase(std::unique(result.primary.begin(), result.primary.end()), result.primary.end());
 
-    for (unsigned long i = 1; i < result.primary.size() && result.primary.size() > 2; i++) {
+    for (std::size_t i = 1; i < result.primary.size() && result.primary.size() > 2; i++) {
         if (input.chromosomes[input.include[result.primary[i - 1]]] == input.chromosomes[input.include[result.primary[i]]] &&
             result.primary[i] - result.primary[i - 1] > 1) {
             const int midpoint = (result.primary[i - 1] + result.primary[i]) / 2;
@@ -110,7 +110,7 @@ void LDRegion::write(const LDScore::Input& input, int segmentBp, bool dominance,
     int size = 0;
     int meanSize = 0;
     int count = 0;
-    for (int i = 0; i + 1 < static_cast<int>(partitions.primary.size()); i++) {
+    for (std::size_t i = 0; i + 1 < partitions.primary.size(); i++) {
         size = partitions.primary[i + 1] - partitions.primary[i] + 1;
         if (size > 2) {
             meanSize += size;
@@ -122,7 +122,7 @@ void LDRegion::write(const LDScore::Input& input, int segmentBp, bool dominance,
     partitions = LDRegion::partition(input, 0, meanSize);
 
     std::vector<double> regional(numMarker);
-    for (int i = 0; i + 1 < static_cast<int>(partitions.primary.size()); i++) {
+    for (std::size_t i = 0; i + 1 < partitions.primary.size(); i++) {
         size = partitions.primary[i + 1] - partitions.primary[i] + 1;
         if (size < 3) continue;
         double score = 0.0;
@@ -130,7 +130,7 @@ void LDRegion::write(const LDScore::Input& input, int segmentBp, bool dominance,
         score /= static_cast<double>(size);
         for (int j = partitions.primary[i]; j <= partitions.primary[i + 1]; j++) regional[j] = score;
     }
-    for (int i = 0; i + 1 < static_cast<int>(partitions.secondary.size()); i++) {
+    for (std::size_t i = 0; i + 1 < partitions.secondary.size(); i++) {
         size = partitions.secondary[i + 1] - partitions.secondary[i] + 1;
         if (size < 3) continue;
         double score = 0.0;

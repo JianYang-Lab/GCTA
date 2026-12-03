@@ -74,7 +74,8 @@ void lookupIndices(const std::vector<std::string>& first,
     matches.clear();
 
     std::map<std::string, int> positions;
-    for (int i = 0; i < second.size(); i++) positions.insert(std::pair<std::string, int>(second[i], i));
+    const int num_ids = static_cast<int>(second.size());
+    for (int i = 0; i < num_ids; i++) positions.insert(std::pair<std::string, int>(second[i], i));
 
     for (const auto& id : first) {
         const auto found = positions.find(id);

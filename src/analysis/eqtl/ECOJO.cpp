@@ -257,10 +257,11 @@ void ECOJO::stepwise(std::vector<int>& selected, std::vector<int>& remain, Eigen
     int best = std::min_element(p_buffer.begin(), p_buffer.end()) - p_buffer.begin();
     if (p_buffer[best] >= p_cutoff) return;
     selected.push_back(best);
-    for (int index = 0; index < include.size(); index++) {
+    const int numInclude = static_cast<int>(include.size());
+    for (int index = 0; index < numInclude; index++) {
         if (index != best) remain.push_back(index);
     }
-    int previous_count = 0;
+    std::size_t previous_count = 0;
     init_correlation(selected);
     init_cross_correlation(selected, remain);
     if (p_cutoff > 1e-3) LOGGER << "Performing forward model selection because the significance level is too low..." << std::endl;
@@ -359,7 +360,7 @@ void ECOJO::blup(double lambda) {
     LOGGER << "\nPerforming joint analysis on all the " << include.size() << " probes ..." << std::endl;
     double mean_n = n_values.mean();
     double diagonal = 1.0 + include.size() * (1.0 / lambda - 1.0) / mean_n;
-    for (int index = 0; index < include.size(); index++) whole_correlation(index, index) = diagonal;
+    for (std::size_t index = 0; index < include.size(); index++) whole_correlation(index, index) = diagonal;
     double logdet = 0.0;
     if (!MatrixOperations::inverse_llt(whole_correlation, logdet)) {
         LOGGER << "Note: no solution to LDLT decomposition. Switching to LU decomposition." << std::endl;
@@ -371,7 +372,7 @@ void ECOJO::blup(double lambda) {
     std::ofstream output_file(filename);
     if (!output_file) LOGGER.e(0, "cannot open file [" + filename + "] to write.");
     output_file << "Probe\tb\tse\tz\tn\tb_blup" << std::endl;
-    for (int index = 0; index < include.size(); index++) {
+    for (std::size_t index = 0; index < include.size(); index++) {
         output_file << probe_names[include[index]] << "\t" << b_values(index) << "\t" << se_values(index)
                     << "\t" << z_values(index) << "\t" << n_values(index) << "\t" << b_blup(index) << std::endl;
     }

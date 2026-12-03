@@ -169,7 +169,8 @@ void PCAdjustWorkflow::read_pc_adjust_file() {
     ncovar = pheno_file.size() - 1;
     if (ncovar == 0)
         LOGGER.e(0, "At least 1 PC loading vector is required.");
-    if (ncovar > eigen_value_.size())
+    const int numEigenValues = static_cast<int>(eigen_value_.size());
+    if (ncovar > numEigenValues)
         LOGGER.e(0, "there are summary data for " + std::to_string(ncovar) + " covariates, but " + std::to_string(eigen_value_.size()) + " eigenvalues are provided.");
 
     // Covariates

@@ -55,7 +55,7 @@ void mergeGrms(const GRMWorkflow::Options& options, State& state) {
         keep_id_map(ids.ids, state.samples.idMap, state.samples.keep);
     }
     std::vector<std::string> commonIds;
-    for (int i = 0; i < static_cast<int>(state.samples.keep.size()); i++) {
+    for (std::size_t i = 0; i < state.samples.keep.size(); i++) {
         commonIds.push_back(state.samples.familyIds[state.samples.keep[i]] + ":" +
                             state.samples.individualIds[state.samples.keep[i]]);
     }
@@ -65,7 +65,7 @@ void mergeGrms(const GRMWorkflow::Options& options, State& state) {
 
     std::vector<GRMMerge::Source> sources;
     sources.reserve(grmFiles.size());
-    for (int fileIndex = 0; fileIndex < static_cast<int>(grmFiles.size()); fileIndex++) {
+    for (std::size_t fileIndex = 0; fileIndex < grmFiles.size(); fileIndex++) {
         LOGGER << "Reading the GRM from the " << fileIndex + 1 << "th file ..." << std::endl;
         const GRMMerge::IdFile ids = readIds(grmFiles[fileIndex], true, state);
         DenseGRM::MatrixData data = DenseGRM::read(

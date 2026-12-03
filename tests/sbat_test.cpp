@@ -333,7 +333,8 @@ bool testSegments() {
     const std::vector<SBAT::Segment> segments = SBAT::makeSegments(include, chromosomes, positions, 10000);
     const std::vector<std::vector<int>> expected{{0, 1, 2}, {3, 4}, {5}, {6, 7, 8}, {9, 10, 11}};
     if (!check(segments.size() == expected.size(), "SBAT segment count differs")) return false;
-    for (int index = 0; index < static_cast<int>(expected.size()); index++) {
+    const int numSegments = static_cast<int>(expected.size());
+    for (int index = 0; index < numSegments; index++) {
         if (!check(segments[index].indices == expected[index], "SBAT segment indices differ") ||
             !check(segments[index].chromosome == (index < 3 ? 1 : 2), "SBAT segment chromosome differs") ||
             !check(segments[index].start == positions[include[expected[index].front()]] &&

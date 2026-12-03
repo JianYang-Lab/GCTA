@@ -313,7 +313,8 @@ void MBATWorkflow::runSet() {
     if (options_.writeSnpset) {
         rogoodsnp.open(rgoodsnpfile.c_str());
     }
-    for (i = 0; i < snp_name.size(); i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
+    const int numSnps = static_cast<int>(snp_name.size());
+    for (i = 0; i < numSnps; i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
     ////////////////////////////////////////////////////
     Eigen::VectorXd P_mBATcombo, P_mbat_svd_prop, fastbat_set_pvalue, Chisq_mBAT, chisq_o;
     P_mBATcombo.resize(set_num);
@@ -337,7 +338,8 @@ void MBATWorkflow::runSet() {
         bool skip = false;
         if (snpset[i].size() < 1) skip = true;
         std::vector<int> snp_indx;
-        for (j = 0; j < snpset[i].size(); j++) {
+        const int numSetSnps = static_cast<int>(snpset[i].size());
+        for (j = 0; j < numSetSnps; j++) {
             iter = snp_name_map.find(snpset[i][j]);
             if (iter != snp_name_map.end()) snp_indx.push_back(iter->second);
         }
@@ -354,7 +356,8 @@ void MBATWorkflow::runSet() {
         bool skip = false;
         if (snpset[i].size() < 1) skip = true;
         std::vector<int> snp_indx;
-        for (j = 0; j < snpset[i].size(); j++) {
+        const int numSetSnps = static_cast<int>(snpset[i].size());
+        for (j = 0; j < numSetSnps; j++) {
             iter = snp_name_map.find(snpset[i][j]);
             if (iter != snp_name_map.end()) snp_indx.push_back(iter->second);
         }

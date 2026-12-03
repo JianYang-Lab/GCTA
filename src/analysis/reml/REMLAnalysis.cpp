@@ -179,7 +179,8 @@ REMLAnalysis::Result<Scalar> REMLAnalysis::run(const Input<Scalar>& input) {
     const REMLSummary::VpEstimates phenotypicVariance =
         REMLSummary::calculateVp(variance, information, varianceLayout);
     std::vector<REMLSummary::Estimate> heritability(componentCount - 1);
-    for (int i = 0; i < static_cast<int>(heritability.size()); i++) {
+    const int numHeritability = static_cast<int>(heritability.size());
+    for (int i = 0; i < numHeritability; i++) {
         heritability[i] =
             REMLSummary::calculateHsq(variance, information, varianceLayout, phenotypicVariance, i);
     }

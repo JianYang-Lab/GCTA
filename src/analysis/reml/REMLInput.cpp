@@ -206,7 +206,7 @@ REMLInput::Weights REMLInput::readWeights(const std::string& filename) {
         const char* text_token = fields[0].c_str();
         char* pEnd;
         double value_token = strtod(text_token, &pEnd);
-        if (std::isfinite(value_token) && strlen(text_token) == pEnd - text_token) {
+        if (std::isfinite(value_token) && strlen(text_token) == static_cast<std::size_t>(pEnd - text_token)) {
             weights.ids.push_back(fid_buf + ":" + pid_buf);
             weights.values.push_back(value_token);
         } else {

@@ -400,6 +400,45 @@ def report_underscore_suffix(path, line):
     )
 
 
+def check_loop_condition_casts(files):
+    for path in files:
+        text = "\n".join(strip_cpp(pathlib.Path(path).read_text(errors="replace")))
+        for match in re.finditer(r"\bfor\s*\(", text):
+            header_start = match.end()
+            depth = 1
+            index = header_start
+            while index < len(text) and depth:
+                if text[index] == "(":
+                    depth += 1
+                elif text[index] == ")":
+                    depth -= 1
+                index += 1
+            if depth:
+                continue
+            header = text[header_start : index - 1]
+            segments = []
+            segment_start = 0
+            depth = 0
+            for position, char in enumerate(header):
+                if char == "(":
+                    depth += 1
+                elif char == ")":
+                    depth -= 1
+                elif char == ";" and depth == 0:
+                    segments.append(header[segment_start:position])
+                    segment_start = position + 1
+            segments.append(header[segment_start:])
+            if len(segments) < 3:
+                continue
+            if re.search(r"\bstatic_cast\s*<", segments[1]):
+                line = text.count("\n", 0, match.start()) + 1
+                report(
+                    path,
+                    line,
+                    "loop condition must not contain a static_cast; hoist the bound into a named count",
+                )
+
+
 def is_third_party(header):
     if header.startswith(THIRD_PARTY_PREFIXES) or header in THIRD_PARTY_HEADERS:
         return True
@@ -521,6 +560,7 @@ def main():
     check_using_declarations(cxx_files)
     check_leading_underscore_members(header_files)
     check_names(cxx_files)
+    check_loop_condition_casts(cxx_files)
     check_file_names(cxx_files)
     check_include_groups(cxx_files)
     return 1 if VIOLATIONS else 0

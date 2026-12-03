@@ -283,7 +283,8 @@ Outcome<Scalar> runDense(const DenseFixture& fixture,
     const REMLOptimizer::Vector<Scalar> phenotype =
         fixture.phenotype.template cast<Scalar>();
     REMLOptimizer::Vector<Scalar> variance(static_cast<int>(initial.size()));
-    for (int i = 0; i < variance.size(); i++) {
+    const int numComponents = static_cast<int>(variance.size());
+    for (int i = 0; i < numComponents; i++) {
         variance[i] = static_cast<Scalar>(initial[i]);
     }
 
@@ -329,7 +330,8 @@ Outcome<Scalar> runSparse(const BivariateFixture& fixture,
     const REMLOptimizer::Vector<Scalar> phenotype =
         fixture.phenotype.template cast<Scalar>();
     REMLOptimizer::Vector<Scalar> variance(static_cast<int>(initial.size()));
-    for (int i = 0; i < variance.size(); i++) {
+    const int numComponents = static_cast<int>(variance.size());
+    for (int i = 0; i < numComponents; i++) {
         variance[i] = static_cast<Scalar>(initial[i]);
     }
     BivariateREML::CorrelationLayout layout = fixture.layout;
@@ -375,7 +377,7 @@ OracleState oracleAt(const std::vector<Eigen::MatrixXd>& components,
     const auto sampleCount = static_cast<int>(phenotype.size());
     Eigen::MatrixXd covariance =
         Eigen::MatrixXd::Zero(sampleCount, sampleCount);
-    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+    for (std::size_t i = 0; i < indices.size(); i++) {
         covariance += variance[i] * components[indices[i]];
     }
     const Eigen::MatrixXd inverse = covariance.inverse();
@@ -393,12 +395,13 @@ OracleState oracleAt(const std::vector<Eigen::MatrixXd>& components,
     oracle.scores.resize(static_cast<int>(indices.size()));
     oracle.information.resize(static_cast<int>(indices.size()),
                               static_cast<int>(indices.size()));
-    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+    for (std::size_t i = 0; i < indices.size(); i++) {
         const Eigen::MatrixXd& component = components[indices[i]];
         oracle.traces(i) = (oracle.projection * component).trace();
         oracle.scores(i) = (oracle.Py.transpose() * component * oracle.Py)(0, 0);
     }
-    for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+    const int numIndices = static_cast<int>(indices.size());
+    for (int i = 0; i < numIndices; i++) {
         for (int j = 0; j <= i; j++) {
             const double value =
                 (oracle.projection * components[indices[i]] * oracle.projection *
@@ -413,7 +416,8 @@ OracleState oracleAt(const std::vector<Eigen::MatrixXd>& components,
 OracleState oracleOf(const DenseFixture& fixture,
                      const std::vector<double>& variance) {
     Eigen::VectorXd vector(static_cast<int>(variance.size()));
-    for (int i = 0; i < vector.size(); i++) vector[i] = variance[i];
+    const int numValues = static_cast<int>(vector.size());
+    for (int i = 0; i < numValues; i++) vector[i] = variance[i];
     return oracleAt(fixture.components, fixture.indices, fixture.covariates,
                     fixture.phenotype, vector);
 }
@@ -421,7 +425,8 @@ OracleState oracleOf(const DenseFixture& fixture,
 OracleState oracleOf(const BivariateFixture& fixture,
                      const std::vector<double>& variance) {
     Eigen::VectorXd vector(static_cast<int>(variance.size()));
-    for (int i = 0; i < vector.size(); i++) vector[i] = variance[i];
+    const int numValues = static_cast<int>(vector.size());
+    for (int i = 0; i < numValues; i++) vector[i] = variance[i];
     return oracleAt(fixture.components, fixture.indices, fixture.covariates,
                     fixture.phenotype, vector);
 }
@@ -481,7 +486,9 @@ bool expectPrintedIteration(const std::string& console, int iteration,
                   << std::endl;
         return false;
     }
-    for (int i = 0; i < expectedVariance.size(); i++) {
+    const int numExpectedVariances =
+        static_cast<int>(expectedVariance.size());
+    for (int i = 0; i < numExpectedVariances; i++) {
         if (!expectDouble(printed.variance[static_cast<std::size_t>(i)],
                           expectedVariance[i], tolerance,
                           label + " printed variance")) {
@@ -498,7 +505,8 @@ Eigen::VectorXd constrainUnivariateOracle(Eigen::VectorXd values,
     double delta = 0.0;
     int count = 0;
     std::vector<int> constrained(values.size(), 0);
-    for (int i = 0; i < values.size(); i++) {
+    const int numValues = static_cast<int>(values.size());
+    for (int i = 0; i < numValues; i++) {
         if (values[i] < 0.0) {
             delta += floorValue - values[i];
             values[i] = floorValue;
@@ -507,7 +515,7 @@ Eigen::VectorXd constrainUnivariateOracle(Eigen::VectorXd values,
         }
     }
     delta /= (values.size() - count);
-    for (int i = 0; i < values.size(); i++) {
+    for (int i = 0; i < numValues; i++) {
         if (constrained[i] < 1 && values[i] > delta) values[i] -= delta;
     }
     return values;
@@ -523,7 +531,7 @@ Eigen::VectorXd constrainBivariateOracle(Eigen::VectorXd values,
     double delta = 0.0;
     int count = 0;
     std::vector<int> constrained(values.size(), 0);
-    for (int i = 0; i < static_cast<int>(trait1.size()); i++) {
+    for (std::size_t i = 0; i < trait1.size(); i++) {
         const int position = trait1[i];
         if (values[position] < 0.0) {
             delta += floorValue - values[position];
@@ -533,7 +541,7 @@ Eigen::VectorXd constrainBivariateOracle(Eigen::VectorXd values,
         }
     }
     delta /= (trait1.size() - count);
-    for (int i = 0; i < static_cast<int>(trait1.size()); i++) {
+    for (std::size_t i = 0; i < trait1.size(); i++) {
         const int position = trait1[i];
         if (constrained[position] < 1 && values[position] > delta) {
             values[position] -= delta;
@@ -541,7 +549,7 @@ Eigen::VectorXd constrainBivariateOracle(Eigen::VectorXd values,
     }
 
     count = 0;
-    for (int i = 0; i < static_cast<int>(trait2.size()); i++) {
+    for (std::size_t i = 0; i < trait2.size(); i++) {
         const int position = trait2[i];
         if (values[position] < 0.0) {
             delta += floorValue - values[position];
@@ -551,7 +559,7 @@ Eigen::VectorXd constrainBivariateOracle(Eigen::VectorXd values,
         }
     }
     delta /= (trait2.size() - count);
-    for (int i = 0; i < static_cast<int>(trait2.size()); i++) {
+    for (std::size_t i = 0; i < trait2.size(); i++) {
         const int position = trait2[i];
         if (constrained[position] < 1 && values[position] > delta) {
             values[position] -= delta;
@@ -636,7 +644,8 @@ bool testEmWarmUp(const DenseFixture& fixture, const std::vector<double>& initia
     const double tolerance = toleranceFor<Scalar>();
     const OracleState oracle = oracleOf(fixture, initial);
     Eigen::VectorXd expected(static_cast<int>(initial.size()));
-    for (int i = 0; i < expected.size(); i++) {
+    const int numComponents = static_cast<int>(expected.size());
+    for (int i = 0; i < numComponents; i++) {
         expected[i] = initial[static_cast<std::size_t>(i)] -
                       initial[static_cast<std::size_t>(i)] *
                           initial[static_cast<std::size_t>(i)] *
@@ -669,7 +678,8 @@ bool testEmWarmUpBivariate(const BivariateFixture& fixture,
     const double tolerance = toleranceFor<Scalar>();
     const OracleState oracle = oracleOf(fixture, initial);
     Eigen::VectorXd expected(static_cast<int>(initial.size()));
-    for (int i = 0; i < expected.size(); i++) {
+    const int numComponents = static_cast<int>(expected.size());
+    for (int i = 0; i < numComponents; i++) {
         expected[i] = initial[static_cast<std::size_t>(i)] -
                       initial[static_cast<std::size_t>(i)] *
                           initial[static_cast<std::size_t>(i)] *

@@ -180,7 +180,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
     ref_index_remained.reserve(marker_index.size());
     if (ref_allele.size()) {
         reversed_alleles.reserve(marker_index.size());
-        for (int i = 0; i < marker_index.size(); i++) {
+        for (std::size_t i = 0; i < marker_index.size(); i++) {
             uint32_t cur_marker_index = marker_index[i];
             uint32_t cur_ref_index = ref_index[i];
             std::string cur_ref = ref_allele[cur_ref_index];
@@ -200,7 +200,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
     }
 
     if (update_a_rev) {
-        for (int i = 0; i < index_remained.size(); i++) {
+        for (std::size_t i = 0; i < index_remained.size(); i++) {
             A_rev[index_remained[i]] = reversed_alleles[i];
         }
     }
@@ -231,7 +231,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
         for (auto i : export_index) {
             uint32_t t_index = ref_index_remained[i];
             uint32_t t_index_from = t_index * field_num;
-            for (int j = t_index_from; j < t_index_from + field_num; j++) {
+            for (std::size_t j = t_index_from; j < t_index_from + field_num; j++) {
                 fields.push_back(list_fields[j]);
             }
         }
@@ -373,7 +373,8 @@ uint32_t Marker::getNextWindowSize(uint32_t cur_marker_index, uint32_t window) {
 }
 
 int Marker::getMIndex(uint32_t raw_index) {
-    for (int i = 0; i < raw_limits.size(); i++) {
+    const int numRawLimits = static_cast<int>(raw_limits.size());
+    for (int i = 0; i < numRawLimits; i++) {
         if (raw_index < raw_limits[i]) {
             return i;
         }
@@ -453,8 +454,9 @@ void Marker::read_pvar(std::string pvar_file) {
         A_rev.resize(newSize, false);
         byte_start.resize(newSize, 1);
         std::vector<uint8_t> validSNP(nrows);
+        const int numRows = static_cast<int>(nrows);
         #pragma omp parallel for
-        for (int i = 0; i < nrows; i++) {
+        for (int i = 0; i < numRows; i++) {
             uint32_t curRow = i + oriSize;
             bool success;
             chr[curRow] = mapCHR(lists[iChr][i], success);
@@ -481,7 +483,7 @@ void Marker::read_pvar(std::string pvar_file) {
 
         index_extract.reserve(newSize);
         uint32_t nValidSNP = 0;
-        for (int i = 0; i < nrows; i++) {
+        for (int i = 0; i < numRows; i++) {
             uint32_t curRow = i + oriSize;
             if (validSNP[i]) {
                 index_extract.push_back(curRow);
@@ -526,10 +528,11 @@ void Marker::read_bim(std::string bim_file) {
         std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
-        if (line_elements.size() < NUM_BIM_COL) {
+        const int numElements = static_cast<int>(line_elements.size());
+        if (numElements < NUM_BIM_COL) {
             LOGGER.e(0, "the bim file [" + bim_file + "], line " + std::to_string(line_number) + " has elements less than " + std::to_string(NUM_BIM_COL));
         }
-        if (line_number > start_line_number && line_elements.size() != last_length) {
+        if (line_number > start_line_number && numElements != last_length) {
             LOGGER.w(0, "the bim file [" + bim_file + "], line " + std::to_string(line_number) +
                             " have different elements, take care");
         }
@@ -610,7 +613,8 @@ std::vector<std::pair<std::string, std::vector<uint32_t>>> Marker::read_gene(std
         std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
-        if (line_elements.size() != nElements) {
+        const int numElements = static_cast<int>(line_elements.size());
+        if (numElements != nElements) {
             LOGGER.e(0, "  line " + std::to_string(line_number) + " has elements not equal to " + std::to_string(nElements));
         }
         // replace strings
@@ -660,7 +664,7 @@ std::vector<std::pair<std::string, std::vector<uint32_t>>> Marker::read_gene(std
         std::vector<uint32_t> indicies;
         for (uint32_t i = chrStartIndex; i <= chrEndIndex; i++) {
             uint32_t snp_index = index_extract[i];
-            uint32_t cur_pd = pd[snp_index];
+            int cur_pd = pd[snp_index];
             if (cur_pd >= curStart && cur_pd <= curEnd) {
                 indicies.push_back(i);
             }
@@ -787,7 +791,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
     }
 
     // check 1000 bytes and file size;
-    int num_firstNbytes = file_size < 1000 ? file_size : 1000;
+    std::size_t num_firstNbytes = file_size < 1000 ? file_size : 1000;
 
     FILE* h_bgen = fopen(bgen_file.c_str(), "rb");
     if (h_bgen == nullptr) {
@@ -807,7 +811,8 @@ void Marker::read_bgen_index(std::string bgen_file) {
     delete[] geno_first1000bytes;
 
     fseek(h_bgen, 0L, SEEK_END);
-    if (file_size != ftell(h_bgen)) {
+    const uint64_t file_position = static_cast<uint64_t>(ftell(h_bgen));
+    if (file_size != file_position) {
         LOGGER.e(0, "bad index file, the file size isn't consistent."
                     "\nTry to regenerate the index by " +
                         prompt_index + ".");
@@ -834,7 +839,8 @@ void Marker::read_bgen_index(std::string bgen_file) {
     std::string outputs;
     MarkerParam markerParam = getBgenMarkerParam(h_bgen, outputs);
     LOGGER << outputs << std::endl;
-    if (markerParam.rawCountSNP != n_variants_total_index) {
+    const int num_indexed_variants = static_cast<int>(markerParam.rawCountSNP);
+    if (num_indexed_variants != n_variants_total_index) {
         LOGGER.e(0, "bad index file, the indexed SNPs are different from those in the bgen file."
                     "\nTry to regenerate the index by " +
                         prompt_index + ".");
@@ -1020,7 +1026,8 @@ MarkerInfo Marker::extractBgenMarkerInfo(FILE* h_bgen, uint64_t& pos) {
 }
 
 MarkerParam Marker::getMarkerParams(int part_num) {
-    if (part_num < markerParams.size()) {
+    const int num_marker_params = static_cast<int>(markerParams.size());
+    if (part_num < num_marker_params) {
         return markerParams[part_num];
     } else {
         LOGGER.e(0, "the marker parameters are out of range.");
@@ -1068,7 +1075,8 @@ std::vector<uint32_t> Marker::get_extract_index_autosome() { // returns the inde
     uint8_t last_auto_chr = options_i["last_chr_autosome"] + 1;
     uint8_t xy_chr = options_i["last_chr_autosome"] + 3;
     std::vector<uint32_t> auto_index;
-    for (int i = 0; i < index_extract.size(); i++) {
+    const int num_extracted = static_cast<int>(index_extract.size());
+    for (int i = 0; i < num_extracted; i++) {
         uint32_t curIndex = index_extract[i];
         if (chr[curIndex] < last_auto_chr || chr[curIndex] == xy_chr) {
             auto_index.push_back(i);
@@ -1080,7 +1088,8 @@ std::vector<uint32_t> Marker::get_extract_index_autosome() { // returns the inde
 std::vector<uint32_t> Marker::get_extract_index_X() {
     uint8_t chrx = options_i["last_chr_autosome"] + 1;
     std::vector<uint32_t> auto_index;
-    for (int i = 0; i < index_extract.size(); i++) {
+    const int num_extracted = static_cast<int>(index_extract.size());
+    for (int i = 0; i < num_extracted; i++) {
         uint32_t curIndex = index_extract[i];
         if (chr[curIndex] == chrx) {
             auto_index.push_back(i);
@@ -1184,13 +1193,13 @@ std::vector<std::string> Marker::read_snplist(std::string snplist_file) {
 
     std::string line;
     int line_number = 0;
-    int last_length = 0;
+    std::size_t last_length = 0;
     while (std::getline(if_snplist, line)) {
         line_number++;
         std::vector<std::string> line_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
-        if (line_elements.size() < 1) {
+        if (line_elements.empty()) {
             LOGGER.e(0, "the SNP list file [" + snplist_file + "], line " + std::to_string(line_number) +
                             " has elements less than 1");
         }

@@ -118,7 +118,8 @@ void adoptPhenotypes(GRMMerge::Samples& samples,
     samples.keep.resize(samples.familyIds.size());
     samples.idMap.clear();
     int previous = 0;
-    for (int i = 0; i < static_cast<int>(samples.familyIds.size()); i++) {
+    const int numFamilyIds = static_cast<int>(samples.familyIds.size());
+    for (int i = 0; i < numFamilyIds; i++) {
         samples.keep[i] = i;
         samples.idMap.insert(std::pair<std::string, int>(
             samples.familyIds[i] + ":" + samples.individualIds[i], i));
@@ -315,7 +316,8 @@ void runImpl(const UnivariateREMLWorkflow::Options& options) {
                << " GRM file names specified in the file [" << options.grmFile
                << "]." << std::endl;
         std::vector<int> kp;
-        for (int i = 0; i < static_cast<int>(grmFiles.size()); i++, pos++) {
+        const int numGrmFiles = static_cast<int>(grmFiles.size());
+        for (int i = 0; i < numGrmFiles; i++, pos++) {
             LOGGER << "Reading the GRM from the " << i + 1 << "th file ..."
                    << std::endl;
             readGrm(options, grmFiles[i], true, !adjustGrmCounts, state);

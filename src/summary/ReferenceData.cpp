@@ -57,7 +57,8 @@ V2ReferenceData::V2ReferenceData() {
 
     int raw_count = marker->count_raw();
     keep_.resize(pheno->count_keep());
-    for (int index = 0; index < pheno->count_keep(); index++) keep_[index] = index;
+    const int numKeep = static_cast<int>(pheno->count_keep());
+    for (int index = 0; index < numKeep; index++) keep_[index] = index;
     for (int raw_index = 0; raw_index < raw_count; raw_index++) {
         std::string info = marker->get_marker(raw_index);
         std::stringstream stream(info);

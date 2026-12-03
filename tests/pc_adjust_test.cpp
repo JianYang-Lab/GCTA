@@ -208,7 +208,8 @@ bool testEstimateSampleSize() {
                           1.0;
     }
     if (!check(sampleSizes.size() == 6, "PC-adjust sample-size vector was resized")) return false;
-    for (int i = 0; i < sampleSizes.size(); i++) {
+    const int numSampleSizes = static_cast<int>(sampleSizes.size());
+    for (int i = 0; i < numSampleSizes; i++) {
         if (!check(close(sampleSizes(i), expected(i)), "PC-adjust per-SNP sample size differs")) return false;
     }
     for (int i : {0, 2, 5}) {
@@ -250,7 +251,8 @@ bool testEstimatePcEffect() {
         remain, bzy, bzyFreq, bzx, bzxFreq, bzxN, nO, totalMarkerCount, eigenvalue);
 
     if (!check(close(actual, expected), "PC-adjust bxy sum or scaling differs")) return false;
-    for (int i = 0; i < bzx.size(); i++) {
+    const int numMarkers = static_cast<int>(bzx.size());
+    for (int i = 0; i < numMarkers; i++) {
         if (!check(close(bzx(i), expectedBzx(i)), "PC-adjust bzx standardization or mutation differs")) return false;
     }
     return check(bzx(1) == bzxCopy(1) && bzx(4) == bzxCopy(4),

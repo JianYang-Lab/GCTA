@@ -110,7 +110,8 @@ Pheno::Pheno() {
             }
         }
 
-        if (cur_pheno <= 0 || cur_pheno > phenos.size()) {
+        const int numPhenos = static_cast<int>(phenos.size());
+        if (cur_pheno <= 0 || cur_pheno > numPhenos) {
             LOGGER.e(0, "the value specified for --mpheno can't be less than 0 or larger than the total number of columns in .pheno file.");
         }
 
@@ -274,7 +275,8 @@ std::vector<std::string> Pheno::read_sublist(std::string sublist_file, std::vect
                 LOGGER.e(0, err_file + ", line " + std::to_string(line_number) +
                                 " has not enough elements");
             }
-            for (int index = 0; index != keep_row.size(); index++) {
+            const int num_keep_rows = static_cast<int>(keep_row.size());
+            for (int index = 0; index != num_keep_rows; index++) {
                 const char* field_text = line_elements[index + 2].c_str();
                 double field_value;
                 // special case -9
@@ -284,7 +286,8 @@ std::vector<std::string> Pheno::read_sublist(std::string sublist_file, std::vect
                     char* pEnd;
                     // this hold for all other strings, include "."
                     field_value = strtod(field_text, &pEnd);
-                    if (strlen(field_text) != pEnd - field_text) {
+                    const std::size_t parsed_length = static_cast<std::size_t>(pEnd - field_text);
+                    if (strlen(field_text) != parsed_length) {
                         field_value = dNAN;
                     }
                 }
@@ -319,7 +322,8 @@ void Pheno::read_checkMPSample(std::string sample_files) {
             std::map<int, std::vector<std::string>> lists;
             int nHeader = 0;
             if (readTxtList(mfiles[i], 2, head, nHeader, lists)) {
-                if (head == head1 && ncol1 == lists.size()) {
+                const int num_lists = static_cast<int>(lists.size());
+                if (head == head1 && ncol1 == num_lists) {
                     for (int j = 0; j < ncol1; j++) {
                         if (lists[j] != lists1[j]) {
                             fileValids[i] = false;
@@ -392,7 +396,7 @@ void Pheno::read_psam(std::string psam_file) {
         sex.resize(nrows);
         pheno.resize(nrows, std::numeric_limits<double>::quiet_NaN());
         #pragma omp parallel for
-        for (int i = 0; i < nrows; i++) {
+        for (std::size_t i = 0; i < nrows; i++) {
             fid[i] = lists[iFID][i];
             pid[i] = lists[iIID][i];
             mark[i] = (fid[i] + "\t" + pid[i]);
@@ -437,7 +441,7 @@ void Pheno::read_sample(std::string sample_file) {
     std::getline(hsample, line);
     std::vector<std::string> line_elements;
     boost::split(line_elements, line, boost::is_any_of("\t "));
-    int col_num = line_elements.size();
+    std::size_t col_num = line_elements.size();
     boost::replace_all(line_elements[col_num - 1], "\r", "");
     if (line_elements[0] == "ID_1" && line_elements[1] == "ID_2" && line_elements[2] == "missing" && line_elements[3] == "sex") {
         std::getline(hsample, line);
@@ -493,7 +497,7 @@ void Pheno::read_fam(std::string fam_file) {
     }
 
     int line_number = 0;
-    int last_length = 0;
+    std::size_t last_length = 0;
     std::string line;
     while (std::getline(fam, line)) {
         line_number++;
@@ -629,7 +633,7 @@ void Pheno::update_sex(std::vector<std::string>& indi_marks, std::vector<double>
 
     std::vector<uint32_t> indicies;
     indicies.reserve(common_index.size());
-    for (int i = 0; i < common_index.size(); i++) {
+    for (std::size_t i = 0; i < common_index.size(); i++) {
         uint32_t raw_index = index_keep[common_index[i]];
         int updated_pheno = std::round(phenos[update_index[pheno_index2[i]]]);
         if (updated_pheno != 1 && updated_pheno != 2) {
@@ -650,7 +654,7 @@ void Pheno::update_pheno(std::vector<std::string>& indi_marks, std::vector<doubl
 
     std::vector<uint32_t> indicies;
     indicies.reserve(common_index.size());
-    for (int i = 0; i < common_index.size(); i++) {
+    for (std::size_t i = 0; i < common_index.size(); i++) {
         uint32_t raw_index = index_keep[common_index[i]];
         double updated_pheno = phenos[update_index[pheno_index2[i]]];
         if (!std::isnan(updated_pheno)) {

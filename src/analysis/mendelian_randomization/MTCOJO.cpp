@@ -366,7 +366,8 @@ int MRAnalysis::read_mtcojofile(std::string mtcojolist_file, double gwas_thresh,
     std::stringstream ss;
     ss << std::scientific << std::setprecision(1) << gwas_thresh;
     LOGGER.i(0, "There are " + std::to_string(include_.size()) + " genome-wide significant SNPs with p < " + ss.str() + ".\n");
-    if (keptsnps.size() < nsnp_gsmr) LOGGER.w(0, "We will use LD score regression to estimate bxy, because there are not enough significant SNPs for GSMR analysis. At least " + std::to_string(nsnp_gsmr) + " SNPs are required.\n");
+    const int numKeptSnps = static_cast<int>(keptsnps.size());
+    if (numKeptSnps < nsnp_gsmr) LOGGER.w(0, "We will use LD score regression to estimate bxy, because there are not enough significant SNPs for GSMR analysis. At least " + std::to_string(nsnp_gsmr) + " SNPs are required.\n");
 
     return (include_.size());
 }
@@ -514,7 +515,8 @@ std::vector<int> rm_cor_elements(eigenMatrix r_mat, double r2_thresh, bool r2_fl
         std::stable_sort(rm_uni_ID.begin(), rm_uni_ID.end());
         rm_uni_ID.erase(std::unique(rm_uni_ID.begin(), rm_uni_ID.end()), rm_uni_ID.end());
         std::map<int, int> rm_uni_ID_count;
-        for (i = 0; i < rm_uni_ID.size(); i++) {
+        const int numUniqueIds = static_cast<int>(rm_uni_ID.size());
+        for (i = 0; i < numUniqueIds; i++) {
             scratch_value = std::count(rm_mat_ID1.begin(), rm_mat_ID1.end(), rm_uni_ID[i]) + std::count(rm_mat_ID2.begin(), rm_mat_ID2.end(), rm_uni_ID[i]);
             rm_uni_ID_count.insert(std::pair<int, int>(rm_uni_ID[i], scratch_value));
         }

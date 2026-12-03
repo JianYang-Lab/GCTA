@@ -39,10 +39,11 @@ MLMA::LocoChromosomes MLMA::locoChromosomes(const std::vector<int>& markerChromo
 
 bool MLMA::invertFlatLU(int dimension, float* matrix, double& logdet) {
     auto* inverseVarianceBuffer = new double[dimension * dimension];
+    const uint64_t numDimensions = static_cast<uint64_t>(dimension);
 
     #pragma omp parallel for
-    for (uint64_t i = 0; i < dimension; i++) {
-        for (uint64_t j = 0; j < dimension; j++) {
+    for (uint64_t i = 0; i < numDimensions; i++) {
+        for (uint64_t j = 0; j < numDimensions; j++) {
             inverseVarianceBuffer[i * dimension + j] = matrix[i * dimension + j];
         }
     }
@@ -67,7 +68,7 @@ bool MLMA::invertFlatLU(int dimension, float* matrix, double& logdet) {
         return (false);
     } else {
         logdet = 0.0;
-        for (uint64_t i = 0; i < dimension; i++) {
+        for (uint64_t i = 0; i < numDimensions; i++) {
             double diagonal_value = inverseVarianceBuffer[i * dimension + i];
             logdet += log(fabs(diagonal_value));
         }
@@ -87,8 +88,8 @@ bool MLMA::invertFlatLU(int dimension, float* matrix, double& logdet) {
             return (false);
         } else {
             #pragma omp parallel for
-            for (uint64_t j = 0; j < dimension; j++) {
-                for (uint64_t i = 0; i < dimension; i++) matrix[i * dimension + j] = inverseVarianceBuffer[i * dimension + j];
+            for (uint64_t j = 0; j < numDimensions; j++) {
+                for (uint64_t i = 0; i < numDimensions; i++) matrix[i * dimension + j] = inverseVarianceBuffer[i * dimension + j];
             }
         }
     }

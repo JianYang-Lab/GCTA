@@ -40,7 +40,7 @@ LDMax::Partitions LDMax::partition(const LDScore::Input& input, int windowBp, in
     std::stable_sort(result.primary.begin(), result.primary.end());
     result.primary.erase(std::unique(result.primary.begin(), result.primary.end()), result.primary.end());
 
-    for (unsigned long i = 1; i < result.primary.size() && result.primary.size() > 2; i++) {
+    for (std::size_t i = 1; i < result.primary.size() && result.primary.size() > 2; i++) {
         if (input.chromosomes[input.include[result.primary[i - 1]]] == input.chromosomes[input.include[result.primary[i]]] &&
             result.primary[i] - result.primary[i - 1] > 1) {
             const int midpoint = (result.primary[i - 1] + result.primary[i]) / 2;
@@ -58,7 +58,7 @@ void LDMax::accumulate(const LDScore::Input& input, const std::vector<int>& poin
                        LDScore::Vector<Scalar>& multiRsq, LDScore::Vector<Scalar>& multiRsqAdj,
                        LDScore::Vector<Scalar>& maxRsq, std::vector<int>& maxPos,
                        double rsqCutoff, bool dominance) {
-    for (int i = 0; i < static_cast<int>(points.size()) - 1; i++) {
+    for (std::size_t i = 0; i + 1 < points.size(); i++) {
         if (input.chromosomes[input.include[points[i]]] != input.chromosomes[input.include[points[i + 1]]]) continue;
         const int size = points[i + 1] - points[i] + 1;
         if (size < 3) continue;

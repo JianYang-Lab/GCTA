@@ -73,7 +73,8 @@ bool checkValues(const Vector<Scalar>& actual, const std::vector<double>& expect
                  double tolerance, const char* label) {
     if (!check(actual.size() == static_cast<int>(expected.size()),
                "vector dimensions differ")) return false;
-    for (int i = 0; i < actual.size(); i++) {
+    const int numValues = static_cast<int>(actual.size());
+    for (int i = 0; i < numValues; i++) {
         if (!checkClose(static_cast<double>(actual[i]), expected[static_cast<size_t>(i)],
                         tolerance, label)) {
             std::cerr << " at position " << i << std::endl;
@@ -221,7 +222,8 @@ bool testSparseTrace(double tolerance) {
 
     Vector<Scalar> denseTraces;
     REMLInformation::traceProducts(projection, components, ordered, denseTraces);
-    for (int i = 0; i < denseTraces.size(); i++) {
+    const int numTraces = static_cast<int>(denseTraces.size());
+    for (int i = 0; i < numTraces; i++) {
         if (!checkClose(static_cast<double>(denseTraces[i]),
                         static_cast<double>(traces[i]), tolerance,
                         "sparse and dense traces differ")) return false;

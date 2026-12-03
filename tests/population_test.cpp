@@ -62,7 +62,8 @@ bool checkValues(const Population::Vector<Scalar>& actual,
                  double tolerance, const char* message) {
     if (!check(actual.size() == static_cast<int>(expected.size()),
                "vector dimensions differ")) return false;
-    for (int i = 0; i < actual.size(); i++) {
+    const int numValues = static_cast<int>(actual.size());
+    for (int i = 0; i < numValues; i++) {
         if (!checkClose(static_cast<double>(actual[i]), expected[static_cast<size_t>(i)],
                         tolerance, message)) {
             std::cerr << " at position " << i << std::endl;

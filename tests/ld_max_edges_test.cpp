@@ -24,7 +24,7 @@ bool testSecondaryPartitions() {
     const std::vector<int> positions{1000, 1001, 1002, 1003, 3000000, 3000001};
     const LDScore::MatrixReader reader = [](std::vector<int>& indices, bool) {
         Eigen::MatrixXf genotypes(20, indices.size());
-        for (int column = 0; column < static_cast<int>(indices.size()); column++) {
+        for (std::size_t column = 0; column < indices.size(); column++) {
             for (int row = 0; row < 20; row++) {
                 genotypes(row, column) = static_cast<float>(((row + indices[column]) % 4) - 1.5);
             }

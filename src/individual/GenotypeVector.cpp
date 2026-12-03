@@ -8,7 +8,7 @@ void make(const Input& input, int includeIndex, bool resize, bool minus2p,
     const int marker = input.include[includeIndex];
     if (resize) genotypes.resize(input.keep.size());
     #pragma omp parallel for
-    for (int i = 0; i < input.keep.size(); i++) {
+    for (std::size_t i = 0; i < input.keep.size(); i++) {
         const int sample = input.keep[i];
         if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
             if (input.allele1[marker] == input.refA[marker]) {
@@ -28,7 +28,7 @@ void makeStandardized(const Input& input, int includeIndex, bool resize,
     const int marker = input.include[includeIndex];
     if (resize) genotypes.resize(input.keep.size());
     #pragma omp parallel for
-    for (int i = 0; i < input.keep.size(); i++) {
+    for (std::size_t i = 0; i < input.keep.size(); i++) {
         const int sample = input.keep[i];
         if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
             if (input.allele1[marker] == input.refA[marker]) {

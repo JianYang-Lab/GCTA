@@ -252,8 +252,10 @@ bool testWriteLd() {
 template <typename Scalar>
 bool matches(const COJO::Sparse<Scalar>& matrix, const COJO::Matrix<Scalar>& expected, bool lower) {
     if (matrix.rows() != expected.rows() || matrix.cols() != expected.cols()) return false;
-    for (int j = 0; j < static_cast<int>(expected.cols()); j++) {
-        for (int i = 0; i < static_cast<int>(expected.rows()); i++) {
+    const int numColumns = static_cast<int>(expected.cols());
+    const int numRows = static_cast<int>(expected.rows());
+    for (int j = 0; j < numColumns; j++) {
+        for (int i = 0; i < numRows; i++) {
             if (lower && i < j) continue;
             if (!close(matrix.coeff(i, j), expected(i, j))) return false;
         }
@@ -265,10 +267,12 @@ template <typename Scalar>
 bool sameSparse(const COJO::Sparse<Scalar>& actual, const COJO::Sparse<Scalar>& expected) {
     if (actual.rows() != expected.rows() || actual.cols() != expected.cols() ||
         actual.nonZeros() != expected.nonZeros()) return false;
-    for (int j = 0; j <= static_cast<int>(expected.cols()); j++) {
+    const int numColumns = static_cast<int>(expected.cols());
+    for (int j = 0; j <= numColumns; j++) {
         if (actual.outerIndexPtr()[j] != expected.outerIndexPtr()[j]) return false;
     }
-    for (int k = 0; k < static_cast<int>(expected.nonZeros()); k++) {
+    const int numNonZeros = static_cast<int>(expected.nonZeros());
+    for (int k = 0; k < numNonZeros; k++) {
         if (actual.innerIndexPtr()[k] != expected.innerIndexPtr()[k] ||
             actual.valuePtr()[k] != expected.valuePtr()[k]) return false;
     }
@@ -593,7 +597,9 @@ bool testInsertBAndZ() {
         !check(matches(inverseLd, expectedB_i_dense, false), "COJO inserted B inverse differs") ||
         !check(matches(inverseSampleSizeWeightedLd, expectedInverseSampleSizeWeightedLdDense, false), "COJO inserted B_N inverse differs")) return false;
     if (!check(genotypeVarianceSampleSize.size() == expectedGenotypeVarianceSampleSize.size(), "COJO inserted D_N size differs")) return false;
-    for (int i = 0; i < static_cast<int>(genotypeVarianceSampleSize.size()); i++) {
+    const int numVariances =
+        static_cast<int>(genotypeVarianceSampleSize.size());
+    for (int i = 0; i < numVariances; i++) {
         if (!check(close(genotypeVarianceSampleSize[i], expectedGenotypeVarianceSampleSize[i]), "COJO inserted D_N differs")) return false;
     }
     return check(matches(referenceLd, expectedZ_dense, false), "COJO inserted Z matrix differs") &&
@@ -665,7 +671,9 @@ bool testInsertBAndZCollinearFailure() {
         !check(sameSparse(referenceLd, oldZ), "COJO failed insertion changed Z") ||
         !check(sameSparse(sampleSizeWeightedReferenceLd, oldSampleSizeWeightedReferenceLd), "COJO failed insertion changed Z_N")) return false;
     if (!check(genotypeVarianceSampleSize.size() == oldGenotypeVarianceSampleSize.size(), "COJO failed insertion changed D_N size")) return false;
-    for (int i = 0; i < static_cast<int>(genotypeVarianceSampleSize.size()); i++) {
+    const int numVariances =
+        static_cast<int>(genotypeVarianceSampleSize.size());
+    for (int i = 0; i < numVariances; i++) {
         if (!check(genotypeVarianceSampleSize[i] == oldGenotypeVarianceSampleSize[i], "COJO failed insertion changed D_N")) return false;
     }
     return true;
@@ -724,7 +732,9 @@ bool testInsertBAndZEmptyZ() {
         !check(matches(inverseLd, expectedB_i_dense, false), "COJO inserted B inverse without Z differs") ||
         !check(matches(inverseSampleSizeWeightedLd, expectedInverseSampleSizeWeightedLdDense, false), "COJO inserted B_N inverse without Z differs")) return false;
     if (!check(genotypeVarianceSampleSize.size() == expectedGenotypeVarianceSampleSize.size(), "COJO inserted D_N size without Z differs")) return false;
-    for (int i = 0; i < static_cast<int>(genotypeVarianceSampleSize.size()); i++) {
+    const int numVariances =
+        static_cast<int>(genotypeVarianceSampleSize.size());
+    for (int i = 0; i < numVariances; i++) {
         if (!check(close(genotypeVarianceSampleSize[i], expectedGenotypeVarianceSampleSize[i]), "COJO inserted D_N without Z differs")) return false;
     }
     return true;
@@ -774,7 +784,9 @@ bool testEraseBAndZ() {
         !check(matches(referenceLd, expectedZ_dense, false), "COJO erased Z matrix differs") ||
         !check(matches(sampleSizeWeightedReferenceLd, expectedSampleSizeWeightedReferenceLdDense, false), "COJO erased Z_N matrix differs") ||
         !check(genotypeVarianceSampleSize.size() == expectedGenotypeVarianceSampleSize.size(), "COJO erased D_N size differs")) return false;
-    for (int i = 0; i < static_cast<int>(genotypeVarianceSampleSize.size()); i++) {
+    const int numVariances =
+        static_cast<int>(genotypeVarianceSampleSize.size());
+    for (int i = 0; i < numVariances; i++) {
         if (!check(genotypeVarianceSampleSize[i] == expectedGenotypeVarianceSampleSize[i], "COJO erased D_N differs")) return false;
     }
     return true;
@@ -825,7 +837,9 @@ bool testEraseBAndZEmptyZ() {
     if (!check(matches(ldMatrix, expectedB_dense, true), "COJO erased B matrix without Z differs") ||
         !check(matches(sampleSizeWeightedLd, expectedSampleSizeWeightedLdDense, true), "COJO erased B_N matrix without Z differs") ||
         !check(genotypeVarianceSampleSize.size() == expectedGenotypeVarianceSampleSize.size(), "COJO erased D_N size without Z differs")) return false;
-    for (int i = 0; i < static_cast<int>(genotypeVarianceSampleSize.size()); i++) {
+    const int numVariances =
+        static_cast<int>(genotypeVarianceSampleSize.size());
+    for (int i = 0; i < numVariances; i++) {
         if (!check(genotypeVarianceSampleSize[i] == expectedGenotypeVarianceSampleSize[i], "COJO erased D_N without Z differs")) return false;
     }
     return true;
@@ -1284,7 +1298,8 @@ bool testSelectBackward() {
                 callbackEffects.resize(indices.size());
                 se.resize(indices.size());
                 callbackPvalues.resize(indices.size());
-                for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+                const int numIndices = static_cast<int>(indices.size());
+                for (int i = 0; i < numIndices; i++) {
                     callbackEffects[i] = Scalar(call * 10 + i);
                     se[i] = Scalar(call * 100 + i);
                     callbackPvalues[i] = Scalar(sequence[call][i]);
@@ -1340,7 +1355,8 @@ bool testSelectBackward() {
                 callbackEffects.resize(indices.size());
                 se.resize(indices.size());
                 callbackPvalues.resize(indices.size());
-                for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+                const int numIndices = static_cast<int>(indices.size());
+                for (int i = 0; i < numIndices; i++) {
                     callbackEffects[i] = Scalar(call * 10 + i);
                     se[i] = Scalar(call * 100 + i);
                     callbackPvalues[i] = Scalar(sequence[call][i]);
@@ -1388,7 +1404,8 @@ bool testSelectBackward() {
                 callbackEffects.resize(indices.size());
                 se.resize(indices.size());
                 callbackPvalues.resize(indices.size());
-                for (int i = 0; i < static_cast<int>(indices.size()); i++) {
+                const int numIndices = static_cast<int>(indices.size());
+                for (int i = 0; i < numIndices; i++) {
                     callbackEffects[i] = Scalar(i + 1);
                     se[i] = Scalar(i + 2);
                     callbackPvalues[i] = Scalar(exactCutoff);

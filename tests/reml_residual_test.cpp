@@ -37,8 +37,10 @@ template <typename Scalar>
 bool expectZeroOffDiagonal(const REMLResidual::Matrix<Scalar>& actual,
                            const std::string& label) {
     bool ok = true;
-    for (int i = 0; i < static_cast<int>(actual.rows()); i++) {
-        for (int j = 0; j < static_cast<int>(actual.cols()); j++) {
+    const int numRows = static_cast<int>(actual.rows());
+    const int numColumns = static_cast<int>(actual.cols());
+    for (int i = 0; i < numRows; i++) {
+        for (int j = 0; j < numColumns; j++) {
             if (i == j || static_cast<double>(actual(i, j)) == 0.0) continue;
             ok = check(false, label + " off-diagonal (" + std::to_string(i) + "," + std::to_string(j) + ") is " + std::to_string(actual(i, j)) + ", expected 0");
         }

@@ -53,7 +53,8 @@ void REMLReport::write(const Input<Scalar>& input) {
                << std::sqrt(input.phenotypicVariance.trait1.samplingVariance) << std::endl;
         LOGGER << "Vp_tr2\t" << input.phenotypicVariance.trait2.estimate << "\t"
                << std::sqrt(input.phenotypicVariance.trait2.samplingVariance) << std::endl;
-        for (int i = 0, j = 0; i < static_cast<int>(input.bivariate->trait1.size()) - 1;
+        const int numTraitPairs = static_cast<int>(input.bivariate->trait1.size()) - 1;
+        for (int i = 0, j = 0; i < numTraitPairs;
              i++, j += 2) {
             const REMLSummary::Estimate& trait1 =
                 input.heritability[input.bivariate->trait1[i]];
@@ -67,7 +68,7 @@ void REMLReport::write(const Input<Scalar>& input) {
     } else {
         LOGGER << "Vp\t" << input.phenotypicVariance.trait1.estimate << "\t"
                << std::sqrt(input.phenotypicVariance.trait1.samplingVariance) << std::endl;
-        for (int i = 0; i < static_cast<int>(input.heritability.size()); i++) {
+        for (std::size_t i = 0; i < input.heritability.size(); i++) {
             LOGGER << input.heritabilityNames[i] << "\t"
                    << input.heritability[i].estimate << "\t"
                    << std::sqrt(input.heritability[i].samplingVariance) << std::endl;
@@ -94,8 +95,9 @@ void REMLReport::write(const Input<Scalar>& input) {
                        << " for trait #2; User-specified disease prevalence = "
                        << input.trait2.prevalence << " for trait #2" << std::endl;
             }
+            const int numTraitPairs = static_cast<int>(input.bivariate->trait1.size()) - 1;
             for (int i = 0, j = 0;
-                 i < static_cast<int>(input.bivariate->trait1.size()) - 1;
+                 i < numTraitPairs;
                  i++, j += 2) {
                 if (input.trait1.isCaseControl) {
                     const REMLSummary::Estimate& trait1 =
@@ -131,7 +133,7 @@ void REMLReport::write(const Input<Scalar>& input) {
                    << input.trait1.caseProportion
                    << "; User-specified disease prevalence = "
                    << input.trait1.prevalence << ")" << std::endl;
-            for (int i = 0; i < static_cast<int>(input.heritability.size()); i++) {
+            for (std::size_t i = 0; i < input.heritability.size(); i++) {
                 LOGGER << input.heritabilityNames[i] << "_L\t"
                        << LiabilityScale::transformHeritability(
                               input.trait1.caseProportion,
@@ -166,7 +168,7 @@ void REMLReport::write(const Input<Scalar>& input) {
         BivariateREML::calculateCorrelation(
             input.varianceComponents, input.information, *input.bivariate,
             correlation, correlationVariance, correlationNames);
-        for (int i = 0; i < static_cast<int>(correlationNames.size()); i++) {
+        for (std::size_t i = 0; i < correlationNames.size(); i++) {
             LOGGER << correlationNames[i] << "\t" << correlation[i] << "\t"
                    << std::sqrt(correlationVariance[i]) << std::endl;
         }
@@ -189,7 +191,8 @@ void REMLReport::write(const Input<Scalar>& input) {
                << " of fixed effect"
                << (input.fixedEffectCovariance.rows() > 1 ? "s" : "") << ":" << std::endl;
         LOGGER << "\nSource\tEstimate\tSE" << std::endl;
-        for (int i = 0; i < static_cast<int>(input.fixedEffectCovariance.rows()); i++) {
+        const int numFixedEffects = static_cast<int>(input.fixedEffectCovariance.rows());
+        for (int i = 0; i < numFixedEffects; i++) {
             if (i == 0) LOGGER << "mean\t";
             else LOGGER << "X_" << i + 1 << "\t";
             LOGGER << std::fixed << input.fixedEffects[i] << "\t"
@@ -201,9 +204,11 @@ void REMLReport::write(const Input<Scalar>& input) {
         LOGGER << std::endl;
         LOGGER << "Variance-covariance matrix of the estimated fixed effect"
                << (input.fixedEffectCovariance.rows() > 1 ? "s" : "") << ":" << std::endl;
-        for (int i = 0; i < static_cast<int>(input.fixedEffectCovariance.rows());
+        const int numFixedEffects = static_cast<int>(input.fixedEffectCovariance.rows());
+        const int numFixedEffectColumns = static_cast<int>(input.fixedEffectCovariance.cols());
+        for (int i = 0; i < numFixedEffects;
              i++) {
-            for (int j = 0; j < static_cast<int>(input.fixedEffectCovariance.cols());
+            for (int j = 0; j < numFixedEffectColumns;
                  j++) {
                 LOGGER << std::fixed << input.fixedEffectCovariance(i, j) << "\t";
             }
@@ -225,7 +230,8 @@ void REMLReport::write(const Input<Scalar>& input) {
                << std::sqrt(input.phenotypicVariance.trait1.samplingVariance) << std::endl;
         report << "Vp_tr2\t" << input.phenotypicVariance.trait2.estimate << "\t"
                << std::sqrt(input.phenotypicVariance.trait2.samplingVariance) << std::endl;
-        for (int i = 0, j = 0; i < static_cast<int>(input.bivariate->trait1.size()) - 1;
+        const int numTraitPairs = static_cast<int>(input.bivariate->trait1.size()) - 1;
+        for (int i = 0, j = 0; i < numTraitPairs;
              i++, j += 2) {
             const REMLSummary::Estimate& trait1 =
                 input.heritability[input.bivariate->trait1[i]];
@@ -239,7 +245,7 @@ void REMLReport::write(const Input<Scalar>& input) {
     } else {
         report << "Vp\t" << input.phenotypicVariance.trait1.estimate << "\t"
                << std::sqrt(input.phenotypicVariance.trait1.samplingVariance) << std::endl;
-        for (int i = 0; i < static_cast<int>(input.heritability.size()); i++) {
+        for (std::size_t i = 0; i < input.heritability.size(); i++) {
             report << input.heritabilityNames[i] << "\t"
                    << input.heritability[i].estimate << "\t"
                    << std::sqrt(input.heritability[i].samplingVariance) << std::endl;
@@ -259,8 +265,9 @@ void REMLReport::write(const Input<Scalar>& input) {
                    << "; User-specified disease prevalence = "
                    << input.trait1.prevalence << " for disease 1 and = "
                    << input.trait2.prevalence << " for disease 2)" << std::endl;
+            const int numTraitPairs = static_cast<int>(input.bivariate->trait1.size()) - 1;
             for (int i = 0, j = 0;
-                 i < static_cast<int>(input.bivariate->trait1.size()) - 1;
+                 i < numTraitPairs;
                  i++, j += 2) {
                 const REMLSummary::Estimate& trait1 =
                     input.heritability[input.bivariate->trait1[i]];
@@ -292,7 +299,7 @@ void REMLReport::write(const Input<Scalar>& input) {
                    << input.trait1.caseProportion
                    << "; User-specified disease prevalence = "
                    << input.trait1.prevalence << ")" << std::endl;
-            for (int i = 0; i < static_cast<int>(input.heritability.size()); i++) {
+            for (std::size_t i = 0; i < input.heritability.size(); i++) {
                 report << input.heritabilityNames[i] << "_L\t"
                        << LiabilityScale::transformHeritability(
                               input.trait1.caseProportion,
@@ -321,7 +328,7 @@ void REMLReport::write(const Input<Scalar>& input) {
     }
 
     if (bivariate) {
-        for (int i = 0; i < static_cast<int>(correlationNames.size()); i++) {
+        for (std::size_t i = 0; i < correlationNames.size(); i++) {
             report << correlationNames[i] << "\t" << correlation[i] << "\t"
                    << std::sqrt(correlationVariance[i]) << std::endl;
         }
@@ -343,9 +350,8 @@ void REMLReport::write(const Input<Scalar>& input) {
         report << "logL0\t" << std::setprecision(3)
                << input.fixedCorrelationModel->logLikelihood
                << " (when rG fixed at ";
-        for (int i = 0;
-             i < static_cast<int>(input.fixedCorrelationModel->values.size()) - 1;
-             i++) {
+        const int numFixedCorrelations = static_cast<int>(input.fixedCorrelationModel->values.size()) - 1;
+        for (int i = 0; i < numFixedCorrelations; i++) {
             report << input.fixedCorrelationModel->values[i] << "\t";
         }
         report << input.fixedCorrelationModel
@@ -364,7 +370,8 @@ void REMLReport::write(const Input<Scalar>& input) {
     report << "n\t" << input.sampleCount << std::endl;
     if (input.estimateFixedEffects) {
         report << "\nFix_eff\tSE" << std::endl;
-        for (int i = 0; i < static_cast<int>(input.fixedEffectCovariance.rows()); i++) {
+        const int numFixedEffects = static_cast<int>(input.fixedEffectCovariance.rows());
+        for (int i = 0; i < numFixedEffects; i++) {
             report << std::setprecision(6) << input.fixedEffects[i] << "\t"
                    << std::sqrt(input.fixedEffectCovariance(i, i)) << std::endl;
         }

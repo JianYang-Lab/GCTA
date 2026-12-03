@@ -107,12 +107,13 @@ DenseGRM::MatrixData DenseGRM::read(const std::string& inputPrefix, int sampleCo
 
 void DenseGRM::write(const Output& output, const std::string& outputPrefix, bool binary) {
     std::string grmFile;
+    const int numKept = static_cast<int>(output.keep.size());
     if (binary) {
         grmFile = outputPrefix + ".grm.bin";
         std::fstream matrixFile(grmFile, std::ios::out | std::ios::binary);
         if (!matrixFile) LOGGER.e(0, "cannot open the file [" + grmFile + "] to write.");
         float value = 0.0;
-        for (int i = 0; i < static_cast<int>(output.keep.size()); i++) {
+        for (int i = 0; i < numKept; i++) {
             for (int j = 0; j <= i; j++) {
                 value = static_cast<float>(output.matrix(i, j));
                 matrixFile.write(reinterpret_cast<char*>(&value), sizeof(float));
@@ -125,7 +126,7 @@ void DenseGRM::write(const Output& output, const std::string& outputPrefix, bool
         std::fstream countStream(countFile, std::ios::out | std::ios::binary);
         if (!countStream) LOGGER.e(0, "cannot open the file [" + countFile + "] to write.");
         value = 0.0;
-        for (int i = 0; i < static_cast<int>(output.keep.size()); i++) {
+        for (int i = 0; i < numKept; i++) {
             for (int j = 0; j <= i; j++) {
                 value = static_cast<float>(output.counts(i, j));
                 countStream.write(reinterpret_cast<char*>(&value), sizeof(float));
@@ -141,7 +142,7 @@ void DenseGRM::write(const Output& output, const std::string& outputPrefix, bool
         LOGGER << "Saving the genetic relationship matrix to the file [" + grmFile + "] (in compressed text format)." << std::endl;
         matrixFile.setf(std::ios::scientific);
         matrixFile.precision(6);
-        for (int i = 0; i < static_cast<int>(output.keep.size()); i++) {
+        for (int i = 0; i < numKept; i++) {
             if (output.counts.rows() > 0) {
                 matrixFile.setf(std::ios::scientific);
                 matrixFile.precision(6);

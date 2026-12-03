@@ -18,7 +18,7 @@ REMLPrediction::Matrix<Scalar> REMLPrediction::randomEffects(
     const std::vector<int>& componentIndices, const Vector<Scalar>& py,
     const Vector<Scalar>& variance) {
     Matrix<Scalar> result(py.size(), static_cast<int>(componentIndices.size()));
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         result.col(i) =
             (components[componentIndices[i]] * py) * variance[i];
     }
@@ -31,7 +31,7 @@ REMLPrediction::Matrix<Scalar> REMLPrediction::randomEffects(
     const std::vector<int>& componentIndices, const Vector<Scalar>& py,
     const Vector<Scalar>& variance) {
     Matrix<Scalar> result(py.size(), static_cast<int>(componentIndices.size()));
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         result.col(i) =
             (components[componentIndices[i]] * py) * variance[i];
     }
@@ -96,9 +96,9 @@ void REMLPrediction::writeIndividualEffects(
     const Vector<Scalar>& py, const Vector<Scalar>& variance,
     const Matrix<Scalar>& blupValues) {
     std::ofstream output(filename.c_str());
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    for (std::size_t i = 0; i < keep.size(); i++) {
         output << fid[keep[i]] << "\t" << pid[keep[i]] << "\t";
-        for (int j = 0; j < static_cast<int>(variance.size()); j++) {
+        for (Eigen::Index j = 0; j < variance.size(); j++) {
             output << std::setprecision(6) << py[i] * variance[j] << "\t"
                    << blupValues(i, j) << "\t";
         }
@@ -115,7 +115,7 @@ void REMLPrediction::writeCrossValidatedEffects(
     const std::vector<std::string>& fid, const std::vector<std::string>& pid,
     const std::vector<int>& keep, const Matrix<Scalar>& bBlups,
     const Matrix<Scalar>& cvBlups) {
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    for (std::size_t i = 0; i < keep.size(); i++) {
         output << fid[keep[i]] << "\t" << pid[keep[i]] << "\t";
         for (int j = 0; j < bBlups.cols(); j++) {
             output << std::setprecision(6) << bBlups(i, j) << "\t"

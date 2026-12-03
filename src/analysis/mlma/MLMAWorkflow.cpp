@@ -234,7 +234,7 @@ void MLMAWorkflow::run() {
         REMLReport::CaseControl{false, 0.0, -2.0}, fid_, pid_, keep_, out_};
     REMLAnalysis::Result<Scalar> result = REMLAnalysis::run(input);
     std::vector<double> variance(result.variance.size());
-    for (int i = 0; i < static_cast<int>(result.variance.size()); i++) {
+    for (Eigen::Index i = 0; i < result.variance.size(); i++) {
         variance[i] = result.variance[i];
     }
     projection.resize(0, 0);
@@ -458,7 +458,7 @@ void MLMAWorkflow::runLoco() {
                                            phenotype, covariates, fixedEffects, noAdjustCovariates);
                                        priors.clear();
                                        priorVars.resize(result.variance.size());
-                                       for (int i = 0; i < static_cast<int>(result.variance.size()); i++) {
+                                       for (Eigen::Index i = 0; i < result.variance.size(); i++) {
                                            priorVars[i] = result.variance[i];
                                        }
                                        projection.resize(0, 0);

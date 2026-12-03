@@ -14,7 +14,8 @@ std::vector<std::string> GRMManipulation::correlatedSamples(
     const std::vector<std::string>& individualIds, double cutoff) {
     std::vector<int> first;
     std::vector<int> second;
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    const int numKept = static_cast<int>(keep.size());
+    for (int i = 0; i < numKept; i++) {
         for (int j = 0; j < i; j++) {
             if (matrix(keep[i], keep[j]) > cutoff) {
                 first.push_back(keep[i]);
@@ -34,7 +35,8 @@ std::vector<std::string> GRMManipulation::correlatedSamples(
         counts.insert({id, count});
     }
 
-    for (int i = 0; i < static_cast<int>(first.size()); i++) {
+    const int numCorrelated = static_cast<int>(first.size());
+    for (int i = 0; i < numCorrelated; i++) {
         const auto firstCount = counts.find(first[i]);
         const auto secondCount = counts.find(second[i]);
         if (firstCount->second < secondCount->second) {
@@ -54,7 +56,8 @@ std::vector<std::string> GRMManipulation::correlatedSamples(
 void GRMManipulation::subset(Eigen::MatrixXd& matrix, const std::vector<int>& keep) {
     const Eigen::MatrixXd original_matrix(matrix);
     matrix.resize(keep.size(), keep.size());
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    const int numKept = static_cast<int>(keep.size());
+    for (int i = 0; i < numKept; i++) {
         for (int j = 0; j <= i; j++) matrix(i, j) = original_matrix(keep[i], keep[j]);
     }
 }
@@ -62,7 +65,8 @@ void GRMManipulation::subset(Eigen::MatrixXd& matrix, const std::vector<int>& ke
 void GRMManipulation::subset(Eigen::MatrixXf& matrix, const std::vector<int>& keep) {
     const Eigen::MatrixXf original_matrix(matrix);
     matrix.resize(keep.size(), keep.size());
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    const int numKept = static_cast<int>(keep.size());
+    for (int i = 0; i < numKept; i++) {
         for (int j = 0; j <= i; j++) matrix(i, j) = original_matrix(keep[i], keep[j]);
     }
 }
@@ -91,7 +95,8 @@ void GRMManipulation::adjust(Eigen::MatrixXd& matrix, const Eigen::MatrixXf& cou
     diagVariance /= numIndi - 1.0;
     offVariance /= 0.5 * numIndi * (numIndi - 1.0) - 1.0;
 
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    const int numKept = static_cast<int>(keep.size());
+    for (int i = 0; i < numKept; i++) {
         const double adjustment = 1.0 - (factor + 1.0 / counts(keep[i], keep[i])) / diagVariance;
         if (matrix(keep[i], keep[i]) > 0) {
             matrix(keep[i], keep[i]) = 1.0 + adjustment * (matrix(keep[i], keep[i]) - 1.0);
@@ -118,7 +123,8 @@ void GRMManipulation::dosageCompensate(Eigen::MatrixXd& matrix,
         secondScale = std::sqrt(0.5);
     }
 
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    const int numKept = static_cast<int>(keep.size());
+    for (int i = 0; i < numKept; i++) {
         for (int j = 0; j <= i; j++) {
             const int product = sex[keep[i]] * sex[keep[j]];
             if (product == 1) matrix(i, j) *= firstScale;

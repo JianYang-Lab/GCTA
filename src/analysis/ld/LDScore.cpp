@@ -32,7 +32,7 @@ void accumulateSplit(const LDScore::Input& input, int size, int sizeLimit,
     points.push_back(j);
     points.push_back(size - 1);
 
-    for (int i = 0; i < static_cast<int>(points.size()) - 1; i++) {
+    for (std::size_t i = 0; i + 1 < points.size(); i++) {
         const int subSize = points[i + 1] - points[i] + 1;
         if (subSize < 3) continue;
 
@@ -43,7 +43,7 @@ void accumulateSplit(const LDScore::Input& input, int size, int sizeLimit,
 
         #pragma omp parallel for
         for (int row = 0; row < subSize; row++) {
-            const unsigned long rowIndex = row + points[i];
+            const int rowIndex = row + points[i];
             rsqSizeSub[row] = 0.0;
             meanSub[row] = 0.0;
             for (int k = 0; k < size; k++) {
@@ -51,7 +51,7 @@ void accumulateSplit(const LDScore::Input& input, int size, int sizeLimit,
                     if (rowIndex <= s1 && k <= s1) continue;
                     if (rowIndex >= s2 && k >= s2) continue;
                 }
-                if (k == static_cast<int>(rowIndex)) continue;
+                if (k == rowIndex) continue;
                 rsqSub(row, k) *= ssxSub[row] * ssxSqrtInv[k];
                 rsqSub(row, k) = rsqSub(row, k) * rsqSub(row, k);
                 if (rsqSub(row, k) >= rsqCutoff) {
@@ -114,7 +114,7 @@ LDScore::Partitions LDScore::partition(const Input& input, int windowBp, int win
     std::stable_sort(result.primary.begin(), result.primary.end());
     result.primary.erase(std::unique(result.primary.begin(), result.primary.end()), result.primary.end());
 
-    for (unsigned long i = 1; i < result.primary.size() && result.primary.size() > 2; i++) {
+    for (std::size_t i = 1; i < result.primary.size() && result.primary.size() > 2; i++) {
         if (input.chromosomes[input.include[result.primary[i - 1]]] == input.chromosomes[input.include[result.primary[i]]] &&
             result.primary[i] - result.primary[i - 1] > 1) {
             const int midpoint = (result.primary[i - 1] + result.primary[i]) / 2;
@@ -135,7 +135,7 @@ void LDScore::accumulate(const Input& input, const std::vector<int>& points,
     int s1 = 0;
     int s2 = 0;
     const int sizeLimit = 10000;
-    for (int i = 0; i < static_cast<int>(points.size()) - 1; i++) {
+    for (std::size_t i = 0; i + 1 < points.size(); i++) {
         if (input.chromosomes[input.include[points[i]]] != input.chromosomes[input.include[points[i + 1]]]) continue;
         const int size = points[i + 1] - points[i] + 1;
         if (size < 3) continue;

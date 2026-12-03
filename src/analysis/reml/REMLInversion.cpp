@@ -43,7 +43,7 @@ bool REMLInversion::invertV(const std::vector<Matrix<Scalar>>& components,
         return true;
     }
 
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         inverse += components[componentIndices[i]] * variance[i];
     }
 

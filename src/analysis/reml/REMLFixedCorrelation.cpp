@@ -22,7 +22,8 @@ REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
     LOGGER << "\nCalculating the logLikelihood for the model with the genetic correlation"
            << (input.fixedCorrelationValues.size() > 1 ? "s" : "")
            << " being fixed at ";
-    for (int i = 0; i < static_cast<int>(input.fixedCorrelationValues.size()) - 1; i++) {
+    const int numFixedValues = static_cast<int>(input.fixedCorrelationValues.size());
+    for (int i = 0; i < numFixedValues - 1; i++) {
         LOGGER << input.fixedCorrelationValues[i] << "\t";
     }
     LOGGER << input.fixedCorrelationValues[input.fixedCorrelationValues.size() - 1]
@@ -30,17 +31,20 @@ REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
 
     BivariateREML::CorrelationLayout reducedLayout(input.layout);
     std::vector<int> reducedComponentIndices(input.componentIndices);
-    for (int i = static_cast<int>(input.fixedCorrelationValues.size()) - 1; i >= 0; i--) {
-        for (int j = i + 1; j < static_cast<int>(input.layout.trait1.size()); j++) {
+    const int numTrait1Positions = static_cast<int>(input.layout.trait1.size());
+    const int numTrait2Positions = static_cast<int>(input.layout.trait2.size());
+    for (int i = numFixedValues - 1; i >= 0; i--) {
+        for (int j = i + 1; j < numTrait1Positions; j++) {
             reducedLayout.trait1[j]--;
         }
-        for (int j = i + 1; j < static_cast<int>(input.layout.trait2.size()); j++) {
+        for (int j = i + 1; j < numTrait2Positions; j++) {
             reducedLayout.trait2[j]--;
         }
         // The full layout keeps every trait position, but covariance entries
         // already removed by a later fixed value lie past the shrunk vector and
         // cannot affect the reduced model.
-        for (int j = i + 1; j < static_cast<int>(reducedLayout.covariance.size()); j++) {
+        const int numCovariances = static_cast<int>(reducedLayout.covariance.size());
+        for (int j = i + 1; j < numCovariances; j++) {
             reducedLayout.covariance[j]--;
         }
         reducedComponentIndices.erase(reducedComponentIndices.begin() + reducedLayout.covariance[i]);
@@ -48,7 +52,7 @@ REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
     }
 
     Vector<Scalar> variance(reducedComponentIndices.size());
-    for (int i = 0; i < static_cast<int>(reducedComponentIndices.size()); i++) {
+    for (std::size_t i = 0; i < reducedComponentIndices.size(); i++) {
         variance[i] = std::fabs(input.previousVariance[reducedComponentIndices[i]]);
         if (variance[i] < 1.0e-30) variance[i] = 0.1;
     }

@@ -315,7 +315,8 @@ int main(int argc, char* argv[]) {
         MTCOJO::processMain};
 
     std::vector<int> mains;
-    for (int index = 0; index != module_names.size(); index++) {
+    const int numModules = static_cast<int>(module_names.size());
+    for (int index = 0; index != numModules; index++) {
         int num_reg = registers[index](options);
         if (num_reg == 1) {
             mains.push_back(index);

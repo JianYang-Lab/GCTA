@@ -113,7 +113,8 @@ void adoptPhenotypes(GRMMerge::Samples& samples,
     samples.keep.resize(samples.familyIds.size());
     samples.idMap.clear();
     int previous = 0;
-    for (int i = 0; i < static_cast<int>(samples.familyIds.size()); i++) {
+    const int numFamilyIds = static_cast<int>(samples.familyIds.size());
+    for (int i = 0; i < numFamilyIds; i++) {
         samples.keep[i] = i;
         samples.idMap.insert(std::pair<std::string, int>(
             samples.familyIds[i] + ":" + samples.individualIds[i], i));
@@ -182,7 +183,8 @@ void runImpl(const BivariateREMLWorkflow::Options& options) {
     } else if (options.multiGrm) {
         grmFiles = GRMMerge::readFileList(options.grmFile, false);
         int lastSampleCount = 0;
-        for (int i = 0; i < static_cast<int>(grmFiles.size()); i++) {
+        const int numGrmFiles = static_cast<int>(grmFiles.size());
+        for (int i = 0; i < numGrmFiles; i++) {
             readGrmIds(grmFiles[i], false, state);
             if (i > 0 && static_cast<int>(state.grmIds.size()) != lastSampleCount) {
                 LOGGER.e(0, "bivariate REML can't handle multiple GRMs with different sample sizes. \n"
@@ -304,7 +306,8 @@ void runImpl(const BivariateREMLWorkflow::Options& options) {
                << " GRM file names specified in the file [" + options.grmFile
                << "]." << std::endl;
         std::vector<int> grmKeep;
-        for (int k = 0; k < static_cast<int>(grmFiles.size()); k++) {
+        const int numGrmFiles = static_cast<int>(grmFiles.size());
+        for (int k = 0; k < numGrmFiles; k++) {
             LOGGER << "Reading the GRM from the " << k + 1 << "th file ..."
                    << std::endl;
             readGrm(options, grmFiles[k], true, !adjustGrmCounts, state);

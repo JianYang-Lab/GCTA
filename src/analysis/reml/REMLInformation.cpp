@@ -77,7 +77,7 @@ void REMLInformation::traceProducts(const Matrix<Scalar>& projection,
     const auto sampleCount = static_cast<int>(projection.cols());
     traces.resize(static_cast<int>(componentIndices.size()));
     std::vector<double> row_sums(static_cast<size_t>(sampleCount));
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         const Matrix<Scalar>& component = components[componentIndices[i]];
         std::fill(row_sums.begin(), row_sums.end(), 0.0);
         double* row_sums_data = row_sums.data();
@@ -99,7 +99,7 @@ void REMLInformation::traceProducts(const Matrix<Scalar>& projection,
                                     const std::vector<int>& componentIndices,
                                     Vector<Scalar>& traces) {
     traces.resize(static_cast<int>(componentIndices.size()));
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         const Sparse<Scalar>& component = components[componentIndices[i]];
         const auto outerSize = static_cast<int>(component.outerSize());
         Eigen::VectorXd values(outerSize);

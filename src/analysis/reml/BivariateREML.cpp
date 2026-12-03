@@ -363,7 +363,7 @@ void BivariateREML::updateFixedCorrelationComponents(
     const std::vector<double>& fixedCorrelationValues,
     const Components<Scalar>& originalComponents,
     Components<Scalar>& updatedComponents) {
-    for (int i = 0; i < static_cast<int>(fixedCorrelationValues.size()); i++) {
+    for (std::size_t i = 0; i < fixedCorrelationValues.size(); i++) {
         const double g1 = previousVariance[reducedLayout.trait1[i]];
         const double g2 = previousVariance[reducedLayout.trait2[i]];
         const int trait1 = originalLayout.trait1[i];
@@ -386,7 +386,7 @@ bool BivariateREML::invertV(const Components<Scalar>& sparseComponents,
     logdet = 0.0;
     inverse = Matrix<Scalar>::Zero(sampleCount, sampleCount);
 
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         double cur_varcmp = previousVariance[i];
         #pragma omp parallel for
         for (int k = 0; k < sparseComponents[componentIndices[i]].outerSize(); ++k) {

@@ -33,7 +33,7 @@ REMLSampleLayout::Vector<Scalar> REMLSampleLayout::fillPhenotype(
     const std::vector<std::vector<std::string>>& phenotypeValues,
     int selectedTrait) {
     Vector<Scalar> phenotype = Vector<Scalar>::Zero(sampleCount);
-    for (int i = 0; i < static_cast<int>(phenotypeIDs.size()); i++) {
+    for (std::size_t i = 0; i < phenotypeIDs.size(); i++) {
         const std::map<std::string, int>::const_iterator iter =
             idRows.find(phenotypeIDs[i]);
         if (iter == idRows.end()) continue;
@@ -85,7 +85,7 @@ REMLSampleLayout::BivariateLayout<Scalar> REMLSampleLayout::alignBivariate(
     int selectedTrait, int secondTrait, bool ignoreResidualCovariance) {
     BivariateLayout<Scalar> layout;
     std::vector<std::string> ystr1(keepCount), ystr2(keepCount);
-    for (int i = 0; i < static_cast<int>(phenotypeIDs.size()); i++) {
+    for (std::size_t i = 0; i < phenotypeIDs.size(); i++) {
         const std::map<std::string, int>::const_iterator iter =
             idRows.find(phenotypeIDs[i]);
         if (iter == idRows.end()) continue;

@@ -72,7 +72,7 @@ std::vector<GeneticDistance::Marker> GeneticDistance::readPlinkBim(const std::st
     LOGGER << markers.size() << " SNPs to be included from [" + bimFile + "]." << std::endl;
 
     std::map<std::string, int> nameMap;
-    for (int i = 0; i < static_cast<int>(markers.size()); i++) {
+    for (std::size_t i = 0; i < markers.size(); i++) {
         if (nameMap.find(markers[i].name) != nameMap.end()) {
             LOGGER << "Warning: Duplicated SNP ID \"" + markers[i].name + "\" ";
             std::stringstream renamed;
@@ -107,7 +107,8 @@ void GeneticDistance::writeHapMap(const std::string& mapPrefix, int autosomeCoun
     }
 
     std::vector<double> distances(markers.size());
-    for (int i = 0; i < static_cast<int>(markers.size()); i++) {
+    const int numMarkers = static_cast<int>(markers.size());
+    for (int i = 0; i < numMarkers; i++) {
         if (i == 0 || markers[i - 1].chromosome != markers[i].chromosome) {
             distances[i] = 0.0;
             continue;
@@ -137,7 +138,7 @@ void GeneticDistance::writeHapMap(const std::string& mapPrefix, int autosomeCoun
     const std::string outputFile = outputPrefix + ".genetdst";
     std::ofstream output(outputFile);
     if (!output) LOGGER.e(0, "cannot open file " + outputFile + " to write.");
-    for (int i = 0; i < static_cast<int>(markers.size()); i++) {
+    for (std::size_t i = 0; i < markers.size(); i++) {
         output << markers[i].chromosome << "\t" << markers[i].name << "\t"
                << distances[i] * 1e-6 << "\t" << markers[i].position << "\t"
                << markers[i].allele1 << "\t" << markers[i].allele2 << std::endl;

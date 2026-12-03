@@ -147,7 +147,7 @@ std::pair<double, double> prevalence(const std::vector<std::string>& values, con
 } // namespace
 
 void SummaryData::init_meta_snp_map(std::vector<std::string> snplist, std::map<std::string, int>& snp_name_map, std::vector<std::string>& snp_name, std::vector<int>& remain_snp) {
-    int size = 0;
+    std::size_t size = 0;
     snp_name_map.clear();
     remain_snp.resize(snplist.size());
     for (size_t index = 0; index < snplist.size(); index++) {
@@ -184,7 +184,7 @@ void SummaryData::update_meta_snp_list(std::vector<std::string>& snplist, std::m
 }
 
 void SummaryData::update_meta_snp_map(std::vector<std::string> snplist, std::map<std::string, int>& snp_id_map, std::vector<std::string>& snp_id, std::vector<int>& snp_indx, bool indx_flag) {
-    int size = 0;
+    std::size_t size = 0;
     std::map<std::string, int> added;
     for (size_t index = 0, next = snp_id_map.size(); index < snplist.size(); index++) {
         added.insert(std::make_pair(snplist[index], index));

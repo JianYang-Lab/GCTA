@@ -18,7 +18,7 @@ Population::MuResult Population::calculateMu(const MuInput& input) {
     std::vector<double> xFac(input.keep.size(), 1.0);
     std::vector<double> fac(input.keep.size(), 0.5);
     bool noSexInfo = false;
-    for (int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+    for (std::size_t i = 0; i < input.keep.size(); i++) {
         if (input.sex[input.keep[i]] == 1) {
             xFac[i] = 0.5;
         } else if (input.sex[input.keep[i]] == 2) {
@@ -32,7 +32,7 @@ Population::MuResult Population::calculateMu(const MuInput& input) {
     MuResult result;
     result.mu.resize(input.snpCount);
     #pragma omp parallel for
-    for (int j = 0; j < static_cast<int>(input.include.size()); j++) {
+    for (std::size_t j = 0; j < input.include.size(); j++) {
         const int marker = input.include[j];
         const std::vector<double>* weights = &autoFac;
         if (input.chromosomes[marker] == input.autosomeCount + 1) {
@@ -43,7 +43,7 @@ Population::MuResult Population::calculateMu(const MuInput& input) {
 
         double fcount = 0.0;
         if (input.dosage) {
-            for (int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+            for (std::size_t i = 0; i < input.keep.size(); i++) {
                 const float value = input.genoDose[input.keep[i]][marker];
                 if (value < 1e5) {
                     result.mu[marker] += (*weights)[i] * value;
@@ -51,7 +51,7 @@ Population::MuResult Population::calculateMu(const MuInput& input) {
                 }
             }
         } else {
-            for (int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+            for (std::size_t i = 0; i < input.keep.size(); i++) {
                 const int sample = input.keep[i];
                 if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
                     double value = input.snp1[marker][sample] + input.snp2[marker][sample];
@@ -67,7 +67,7 @@ Population::MuResult Population::calculateMu(const MuInput& input) {
     }
 
     if (noSexInfo) {
-        for (int j = 0; j < static_cast<int>(input.include.size()); j++) {
+        for (std::size_t j = 0; j < input.include.size(); j++) {
             if (input.chromosomes[input.include[j]] == input.autosomeCount + 1) {
                 result.missingSexOnX = true;
                 break;
@@ -107,7 +107,7 @@ void Population::writePaa(const std::string& ancestralAlleleFile, const PaaInput
     std::vector<double> homDaRare(sampleCount), homDaCommon(sampleCount);
     std::vector<double> hetAaRare(sampleCount), hetAaCommon(sampleCount), noMiss(sampleCount);
     for (int i = 0; i < sampleCount; i++) {
-        for (int k = 0; k < static_cast<int>(input.include.size()); k++) {
+        for (std::size_t k = 0; k < input.include.size(); k++) {
             const int marker = input.include[k];
             if (ancestral[marker] == ".") continue;
             const int sample = input.keep[i];
@@ -373,14 +373,15 @@ Population::SubpopulationMapping Population::mapSubpopulations(
     const std::vector<std::string>& ids,
     const std::vector<std::vector<std::string>>& labelRows) {
     std::map<std::string, int> samplePositions;
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    const int numKept = static_cast<int>(keep.size());
+    for (int i = 0; i < numKept; i++) {
         samplePositions.insert(std::make_pair(
             familyIds[keep[i]] + ":" + individualIds[keep[i]], i));
     }
 
     SubpopulationMapping mapping;
     mapping.labels.resize(keep.size());
-    for (int i = 0; i < static_cast<int>(ids.size()); i++) {
+    for (std::size_t i = 0; i < ids.size(); i++) {
         const auto found = samplePositions.find(ids[i]);
         if (found != samplePositions.end()) mapping.labels[found->second] = labelRows[i][0];
     }
@@ -409,12 +410,12 @@ void Population::writeFst(const FstInput& input, const std::string& outputPrefix
     }
     output << "Fst" << std::endl;
 
-    for (int i = 0; i < static_cast<int>(input.include.size()); i++) {
+    for (std::size_t i = 0; i < input.include.size(); i++) {
         const int marker = input.include[i];
         output << input.chromosomes[marker] << "\t" << input.snpNames[marker] << "\t"
                << input.positions[marker] << "\t" << input.referenceAlleles[marker] << "\t";
         Eigen::VectorXd genotypes(input.keep.size());
-        for (int sampleIndex = 0; sampleIndex < static_cast<int>(input.keep.size()); sampleIndex++) {
+        for (std::size_t sampleIndex = 0; sampleIndex < input.keep.size(); sampleIndex++) {
             const int sample = input.keep[sampleIndex];
             if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
                 const double value = input.snp1[marker][sample] + input.snp2[marker][sample];

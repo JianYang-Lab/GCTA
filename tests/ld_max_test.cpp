@@ -69,7 +69,7 @@ bool testPrecision(const std::filesystem::path& directory, const std::string& na
         Eigen::MatrixXf genotypes(20, indices.size());
         const double firstScale = 10.0;
         const double secondScale = std::sqrt(5.0);
-        for (int column = 0; column < static_cast<int>(indices.size()); column++) {
+        for (std::size_t column = 0; column < indices.size(); column++) {
             for (int row = 0; row < 20; row++) {
                 if (indices[column] < 3) {
                     const double values[4] = {-3.0, -1.0, 1.0, 3.0};

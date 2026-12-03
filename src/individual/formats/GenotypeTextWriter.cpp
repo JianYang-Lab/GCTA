@@ -36,7 +36,7 @@ void GenotypeTextWriter::writeXMat(bool missWithMu, bool standardize, const Inpu
     for (int j = 0; j < markerCount; j++) output << input.referenceAlleles[input.include[j]] << " ";
     output << std::endl;
 
-    for (int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+    for (std::size_t i = 0; i < input.keep.size(); i++) {
         const int sample = input.keep[i];
         output << input.familyIds[sample] << ' ' << input.individualIds[sample] << ' ';
         for (int j = 0; j < markerCount; j++) {

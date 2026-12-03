@@ -83,6 +83,7 @@ void MBAT::svdDecomposition(Eigen::MatrixXf& matrix, double proportion, int& eig
     const Eigen::MatrixXd eigenvectors = solver.eigenvectors().cast<double>();
     int reverse = eigenvalues.size();
     cumulative.resize(reverse);
+    const int numEigenvalues = static_cast<int>(eigenvalues.size());
     cumulative.setZero();
     reverse--;
     if (eigenvalues(reverse) < 0) std::cout << "Error, all eigenvector are negative" << std::endl;
@@ -98,7 +99,7 @@ void MBAT::svdDecomposition(Eigen::MatrixXf& matrix, double proportion, int& eig
     }
     cumulative *= 1.0 / sum;
     bool haveValue = false;
-    for (reverse = reverse + 1; reverse < eigenvalues.size(); reverse++) {
+    for (reverse = reverse + 1; reverse < numEigenvalues; reverse++) {
         if (proportion >= cumulative(reverse)) {
             reverse--;
             haveValue = true;
@@ -164,7 +165,7 @@ MBAT::SetResult MBAT::evaluateSet(const std::vector<int>& indices, const std::ve
         result.multiSNP = true;
         SBAT::Result lambda = lambdaCalculator(indices);
         Eigen::VectorXd zscores(indices.size());
-        for (int k = 0; k < static_cast<int>(indices.size()); k++) {
+        for (std::size_t k = 0; k < indices.size(); k++) {
             zscores[k] = beta[indices[k]] / betaSe[indices[k]];
         }
         const AssociationResult associationResult = association(lambda.correlation, gamma, zscores);

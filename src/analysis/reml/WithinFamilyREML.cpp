@@ -18,7 +18,8 @@ void WithinFamilyREML::sparsify(const std::vector<Matrix<Scalar>>& dense,
                                 const std::vector<int>& componentIndices, int sampleCount) {
     LOGGER << "Accelarating for family based GRM ..." << std::endl;
     sparse.resize(componentIndices.size());
-    for (int pos = 0; pos < static_cast<int>(componentIndices.size()) - 1; pos++) {
+    const int numComponents = static_cast<int>(componentIndices.size());
+    for (int pos = 0; pos < numComponents - 1; pos++) {
         sparse[pos] = dense[pos].sparseView();
     }
     const int pos = componentIndices.back();
@@ -38,7 +39,7 @@ bool WithinFamilyREML::invert(const std::vector<int>& componentIndices,
     }
 
     Sparse<Scalar> total(sampleCount, sampleCount);
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         total = total + components[componentIndices[i]] * variance[i];
     }
     Eigen::SimplicialLDLT<Sparse<Scalar>> solver;

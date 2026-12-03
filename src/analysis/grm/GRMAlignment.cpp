@@ -58,7 +58,7 @@ void GRMAlignment::align(const std::string& grmListFile, bool binary) {
 
     std::vector<Source> sources;
     sources.reserve(grmFiles.size());
-    for (int fileIndex = 0; fileIndex < static_cast<int>(grmFiles.size()); fileIndex++) {
+    for (std::size_t fileIndex = 0; fileIndex < grmFiles.size(); fileIndex++) {
         LOGGER << "Reading the GRM from the " << fileIndex + 1 << "th file ..." << std::endl;
         const GRMMerge::IdFile ids = GRMMerge::readIds(grmFiles[fileIndex], true, samples);
         DenseGRM::MatrixData data = DenseGRM::read(
@@ -77,7 +77,8 @@ std::vector<DenseGRM::MatrixData> GRMAlignment::write(
     std::vector<std::string> commonFamilyIds;
     std::vector<std::string> commonIndividualIds;
     std::vector<int> outputKeep(keep.size());
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    const int numKept = static_cast<int>(keep.size());
+    for (int i = 0; i < numKept; i++) {
         commonIds.push_back(familyIds[keep[i]] + ":" + individualIds[keep[i]]);
         commonFamilyIds.push_back(familyIds[keep[i]]);
         commonIndividualIds.push_back(individualIds[keep[i]]);

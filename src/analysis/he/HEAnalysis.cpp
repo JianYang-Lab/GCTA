@@ -61,7 +61,8 @@ void adoptPhenotypes(GRMMerge::Samples& samples,
     samples.keep.resize(samples.familyIds.size());
     samples.idMap.clear();
     int previous = 0;
-    for (int i = 0; i < static_cast<int>(samples.familyIds.size()); i++) {
+    const int numFamilyIds = static_cast<int>(samples.familyIds.size());
+    for (int i = 0; i < numFamilyIds; i++) {
         samples.keep[i] = i;
         samples.idMap.insert(std::pair<std::string, int>(
             samples.familyIds[i] + ":" + samples.individualIds[i], i));
@@ -165,7 +166,7 @@ void runBivariateImpl(const HEAnalysis::Options& options) {
 
     std::vector<std::string> commonIds;
     commonIds.reserve(samples.keep.size());
-    for (int i = 0; i < static_cast<int>(samples.keep.size()); i++) {
+    for (std::size_t i = 0; i < samples.keep.size(); i++) {
         const int row = samples.keep[i];
         commonIds.push_back(samples.familyIds[row] + ":" + samples.individualIds[row]);
     }

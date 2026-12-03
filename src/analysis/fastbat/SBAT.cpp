@@ -100,7 +100,7 @@ std::vector<int> SBAT::removeCorrelated(const Eigen::MatrixXf& correlation, doub
         counts.insert({id, count});
     }
 
-    for (int i = 0; i < static_cast<int>(first.size()); i++) {
+    for (std::size_t i = 0; i < first.size(); i++) {
         const auto firstCount = counts.find(first[i]);
         const auto secondCount = counts.find(second[i]);
         if (firstCount->second < secondCount->second) {
@@ -142,10 +142,11 @@ SBAT::Result SBAT::calculateLambda(const Eigen::MatrixXf& genotypes, double cuto
         }
     }
     result.count = result.subset.size();
-    if (result.subset.size() < correlation.size()) {
-        Eigen::MatrixXf reduced(result.subset.size(), result.subset.size());
-        for (int i = 0; i < static_cast<int>(result.subset.size()); i++) {
-            for (int j = 0; j < static_cast<int>(result.subset.size()); j++) {
+    const int numSubset = static_cast<int>(result.subset.size());
+    if (numSubset < correlation.size()) {
+        Eigen::MatrixXf reduced(numSubset, numSubset);
+        for (int i = 0; i < numSubset; i++) {
+            for (int j = 0; j < numSubset; j++) {
                 reduced(i, j) = correlation(result.subset[i], result.subset[j]);
             }
         }
@@ -208,7 +209,8 @@ SBAT::SetResult SBAT::evaluateSet(const std::vector<int>& indices, const std::ve
 std::vector<SBAT::GeneMapping> SBAT::mapGenes(const std::vector<Locus>& snps,
                                               const std::vector<GeneRegion>& genes, int window) {
     std::map<int, std::string> chrEnd;
-    for (int i = 1; i < static_cast<int>(snps.size()); i++) {
+    const int numSnps = static_cast<int>(snps.size());
+    for (int i = 1; i < numSnps; i++) {
         if (snps[i].chromosome != snps[i - 1].chromosome) {
             chrEnd.insert({snps[i - 1].chromosome, snps[i - 1].name});
         }
@@ -219,7 +221,7 @@ std::vector<SBAT::GeneMapping> SBAT::mapGenes(const std::vector<Locus>& snps,
     std::vector<Locus>::const_iterator iter;
     std::map<int, std::string>::const_iterator chrIter;
     #pragma omp parallel for private(iter, chrIter)
-    for (int i = 0; i < static_cast<int>(genes.size()); i++) {
+    for (std::size_t i = 0; i < genes.size(); i++) {
         iter = std::find_if(snps.begin(), snps.end(), [&genes, i, window](const Locus& snp) {
             return snp.chromosome == genes[i].chromosome && snp.position >= genes[i].start - window;
         });
@@ -227,7 +229,7 @@ std::vector<SBAT::GeneMapping> SBAT::mapGenes(const std::vector<Locus>& snps,
         else mappings[i].start = "NA";
     }
     #pragma omp parallel for private(iter, chrIter)
-    for (int i = 0; i < static_cast<int>(genes.size()); i++) {
+    for (std::size_t i = 0; i < genes.size(); i++) {
         if (mappings[i].start == "NA") {
             mappings[i].end = "NA";
             continue;
@@ -271,7 +273,8 @@ std::vector<SBAT::Segment> SBAT::makeSegments(const std::vector<int>& include,
     }
 
     std::vector<Segment> segments;
-    for (int i = 0; i < static_cast<int>(breakpoints.size()) - 1; i++) {
+    const int numBreakpoints = static_cast<int>(breakpoints.size());
+    for (int i = 0; i < numBreakpoints - 1; i++) {
         const int size = breakpoints[i + 1] - breakpoints[i] + 1;
         if (size < 3 && i % 2 != 0) continue;
         Segment segment;

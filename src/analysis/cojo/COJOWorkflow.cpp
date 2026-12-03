@@ -57,7 +57,8 @@ void COJOWorkflow::runMassocSlct() {
             return;
         }
     } else { // mld_slct_alg = 2 for backward selection
-        for (i = 0; i < include_.size(); i++) slct.push_back(i);
+        const int numInclude = static_cast<int>(include_.size());
+        for (i = 0; i < numInclude; i++) slct.push_back(i);
         if (options_.selectionAlgorithm == 2) {
             LOGGER << "Performing backward selection on " << include_.size() << " SNPs at threshold p-value = " << pCutoff_ << " ..." << std::endl;
             slctStay(slct, conditionalBeta, conditionalSe, conditionalP);
@@ -78,7 +79,8 @@ void COJOWorkflow::runMassocSlct() {
 
     // output conditional results
     if (!options_.jointOnly && options_.selectionAlgorithm != 2) {
-        if (conditionalP.size() != remain.size()) {
+        const int numRemain = static_cast<int>(remain.size());
+        if (conditionalP.size() != numRemain) {
             massocCond(slct, remain, conditionalBeta, conditionalSe, conditionalP);
         }
         massocCondOutput(remain, conditionalBeta, conditionalSe, conditionalP);
@@ -143,7 +145,8 @@ void COJOWorkflow::massocSlctOutput(bool joint_only, std::vector<int>& slct, eig
     std::vector<std::string> names;
     records.reserve(slct.size());
     names.reserve(slct.size());
-    for (int i = 0; i < slct.size(); i++) {
+    const int numSelected = static_cast<int>(slct.size());
+    for (int i = 0; i < numSelected; i++) {
         int j = slct[i];
         records.push_back({
             chr_[include_[j]],
@@ -159,7 +162,7 @@ void COJOWorkflow::massocSlctOutput(bool joint_only, std::vector<int>& slct, eig
             jointBeta[i],
             jointSe[i],
             jointP[i],
-            i == slct.size() - 1 ? 0.0 : rval(i, i + 1),
+            i == numSelected - 1 ? 0.0 : rval(i, i + 1),
         });
         names.push_back(snp_name_[include_[j]]);
     }
@@ -185,7 +188,7 @@ void COJOWorkflow::massocCondOutput(std::vector<int>& remain, eigenVector& condi
 
     std::vector<COJO::ConditionalRecord> records;
     records.reserve(remain.size());
-    for (int i = 0; i < remain.size(); i++) {
+    for (std::size_t i = 0; i < remain.size(); i++) {
         int j = remain[i];
         records.push_back({
             chr_[include_[j]],
@@ -469,7 +472,7 @@ void COJOWorkflow::runMassocSblup() {
     windowSize_ = options_.windowSize;
     init_summary_statistics(options_.summaryFile, false, -1, options_.frequencyThreshold, false, statistics_);
 
-    int j = 0;
+    std::size_t j = 0;
     eigenVector jointBeta;
     LOGGER << "\nPerforming joint analysis on all the " << include_.size() << " SNPs ..." << std::endl;
     LOGGER << "(Assuming complete linkage equilibrium between SNPs which are more than " << windowSize_ / 1e6 << "Mb away from each other)" << std::endl;

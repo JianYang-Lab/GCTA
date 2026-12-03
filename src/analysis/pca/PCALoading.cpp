@@ -82,7 +82,7 @@ void PCALoading::alignEigenvectors(
     const std::vector<std::vector<std::string>>& rows,
     const std::map<std::string, int>& sampleRows) {
     const int eigenvectorCount = destination.rows();
-    for (int i = 0; i < static_cast<int>(ids.size()); i++) {
+    for (std::size_t i = 0; i < ids.size(); i++) {
         const std::map<std::string, int>::const_iterator iter =
             sampleRows.find(ids[i]);
         if (iter == sampleRows.end()) continue;

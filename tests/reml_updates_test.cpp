@@ -56,7 +56,8 @@ template <typename Scalar>
 bool checkVector(const Vector<Scalar>& actual, const Vector<Scalar>& expected,
                  double tolerance, const char* label) {
     if (!check(actual.size() == expected.size(), "vector dimensions differ")) return false;
-    for (int i = 0; i < actual.size(); i++) {
+    const int numValues = static_cast<int>(actual.size());
+    for (int i = 0; i < numValues; i++) {
         if (!checkClose(static_cast<double>(actual[i]),
                         static_cast<double>(expected[i]), tolerance, label)) {
             std::cerr << " at position " << i << std::endl;
@@ -70,7 +71,8 @@ template <typename Scalar>
 bool checkExact(const Vector<Scalar>& actual, const Vector<Scalar>& expected,
                 const char* label) {
     if (!check(actual.size() == expected.size(), "vector dimensions differ")) return false;
-    for (int i = 0; i < actual.size(); i++) {
+    const int numValues = static_cast<int>(actual.size());
+    for (int i = 0; i < numValues; i++) {
         if (!check(actual[i] == expected[i], label)) {
             std::cerr << " at position " << i << std::endl;
             return false;
@@ -195,7 +197,7 @@ Vector<Scalar> oracleScores(const Matrix<Scalar>& projection,
                             const std::vector<int>& componentIndices) {
     const Vector<Scalar> Py = oraclePy(projection, phenotype);
     Vector<Scalar> scores(static_cast<int>(componentIndices.size()));
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         const Vector<Scalar> weighted = components[componentIndices[i]] * Py;
         scores(i) = Py.dot(weighted);
     }
@@ -207,7 +209,7 @@ Vector<Scalar> oracleTraces(const Matrix<Scalar>& projection,
                             const Components& components,
                             const std::vector<int>& componentIndices) {
     Vector<Scalar> traces(static_cast<int>(componentIndices.size()));
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         traces(i) = (projection * components[componentIndices[i]]).trace();
     }
     return traces;
@@ -223,7 +225,7 @@ Vector<Scalar> oracleExpectationMaximization(
     int sampleCount) {
     const Vector<Scalar> Py = oraclePy(projection, phenotype);
     Vector<Scalar> expected(static_cast<int>(componentIndices.size()));
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         const Scalar trace = (projection * components[componentIndices[i]]).trace();
         const Vector<Scalar> weighted = components[componentIndices[i]] * Py;
         const Scalar score = Py.dot(weighted);
@@ -242,7 +244,7 @@ Matrix<Scalar> oracleAverageInformationProducts(
     const Vector<Scalar> Py = oraclePy(projection, phenotype);
     Matrix<Scalar> products(projection.rows(),
                             static_cast<int>(componentIndices.size()));
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         products.col(i) = components[componentIndices[i]] * Py;
     }
     return products;
@@ -420,7 +422,8 @@ bool testDenseAverageInformation(double tolerance) {
     const Vector<Scalar> undamped = oracleUpdate(previousVariance, delta, false);
 
     double dampingGap = 0.0;
-    for (int i = 0; i < delta.size(); i++) {
+    const int numComponents = static_cast<int>(delta.size());
+    for (int i = 0; i < numComponents; i++) {
         dampingGap = std::max(dampingGap,
                               std::abs(static_cast<double>(damped[i] - undamped[i])));
     }

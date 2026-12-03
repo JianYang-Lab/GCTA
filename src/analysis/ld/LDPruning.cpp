@@ -37,7 +37,7 @@ std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* 
     }
 
     #pragma omp parallel for
-    for (int i = 0; i < static_cast<int>(first.size()); i++) {
+    for (std::size_t i = 0; i < first.size(); i++) {
         const auto firstCount = counts.find(first[i]);
         const auto secondCount = counts.find(second[i]);
         if (firstCount->second < secondCount->second) {
@@ -57,7 +57,7 @@ void LDPruning::pruneBlocks(const float* genotypes, int sampleCount, int markerC
                             std::vector<int>& removed) {
     const unsigned long numIndi = sampleCount;
     const unsigned long numMarker = markerCount;
-    for (unsigned long i = 0; i < points.size() - 1; i++) {
+    for (std::size_t i = 0; i < points.size() - 1; i++) {
         if (chromosomes[include[points[i]]] != chromosomes[include[points[i + 1]]]) continue;
         const unsigned long size = points[i + 1] - points[i] + 1;
         if (size < 3) continue;

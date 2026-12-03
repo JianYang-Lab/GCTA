@@ -171,7 +171,7 @@ void FastFAM::loadBinModel() {
         LOGGER.e(0, "failed to read mu.");
     }
     // switch order;
-    for (int i = 0; i < num_indi; i++) {
+    for (std::size_t i = 0; i < num_indi; i++) {
         mu[i] = tempVec[id2[i]];
     }
 
@@ -179,7 +179,7 @@ void FastFAM::loadBinModel() {
         LOGGER.e(0, "failed to read phenotype.");
     }
     // switch order;
-    for (int i = 0; i < num_indi; i++) {
+    for (std::size_t i = 0; i < num_indi; i++) {
         phenoVec[i] = tempVec[id2[i]];
     }
     delete[] tempVec;
@@ -288,7 +288,7 @@ void FastFAM::loadModel() {
         LOGGER.e(0, "failed to read phenotype from the saved model.");
     }
     // switch order;
-    for (int i = 0; i < num_indi; i++) {
+    for (std::size_t i = 0; i < num_indi; i++) {
         phenoP[i] = tempP[id2[i]];
     }
     delete[] tempP;
@@ -336,7 +336,7 @@ void FastFAM::loadModel() {
             LOGGER.e(0, "failed to read the environment variable from the saved model.");
         }
         // switch order;
-        for (int i = 0; i < num_indi; i++) {
+        for (std::size_t i = 0; i < num_indi; i++) {
             envirE[i] = tempE[id2[i]];
         }
         delete[] tempE;
@@ -369,7 +369,7 @@ void FastFAM::loadModel() {
         }
         // reorder
         std::vector<size_t> ordIndex = argsort(vj, vi);
-        for (int i = 0; i < head.inverseVarianceItems; i++) {
+        for (std::size_t i = 0; i < head.inverseVarianceItems; i++) {
             uint32_t idx = ordIndex[i];
             inverseVariance.insert(vi[idx], vj[idx]) = val[idx];
         }
@@ -545,7 +545,7 @@ FastFAM::FastFAM() {
         if (options.find("save_pheno") != options.end()) {
             std::ofstream pheno_w((options["out"] + ".cphen").c_str());
             if (!pheno_w) LOGGER.e(0, "failed to write " + options["out"] + ".cphen");
-            for (int k = 0; k < remain_ids_fam.size(); k++) {
+            for (std::size_t k = 0; k < remain_ids_fam.size(); k++) {
                 pheno_w << remain_ids_fam[k] << "\t" << phenoVec[k] << std::endl;
             }
             pheno_w.close();
@@ -1069,8 +1069,8 @@ void generateRandom(Eigen::Ref<Eigen::MatrixXd> mat) {
     boost::mt19937 rng(std::chrono::system_clock::now().time_since_epoch().count() + 77);
     boost::variate_generator<boost::mt19937&, boost::normal_distribution<>>
         randn(rng, boost::normal_distribution<>(0.0, 1.0));
-    for (int i = 0; i < col; i++) {
-        for (int j = 0; j < row; j++) {
+    for (std::size_t i = 0; i < col; i++) {
+        for (std::size_t j = 0; j < row; j++) {
             mat(j, i) = randn();
         }
     }
@@ -1333,7 +1333,7 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
         out << "index\tlogL\tVg\tVe" << std::endl;
     }
 
-    for (int iter = 0; iter < trails.size(); iter++) {
+    for (std::size_t iter = 0; iter < trails.size(); iter++) {
         int n_trails = trails[iter];
         double step = (end - start) / (n_trails - 1);
         std::vector<double> varcomps(n_trails);
@@ -1377,7 +1377,7 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
         }
 
         if (b_reml) {
-            for (int i = 0; i < logLs.size(); i++) {
+            for (std::size_t i = 0; i < logLs.size(); i++) {
                 out << i << "\t" << logLs[i] << "\t" << varcomps[i] << "\t" << variancePhenotypic - varcomps[i] << std::endl;
             }
             out << "----------------------------" << std::endl;
@@ -1409,7 +1409,7 @@ double FastFAM::spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const
                << "Upper boundary detail: " << std::endl;
         LOGGER << "  " << "iter\tstep\tstart\tend\tendNAN" << std::endl;
         LOGGER << std::boolalpha;
-        for (int iter = 0; iter < trails.size(); iter++) {
+        for (std::size_t iter = 0; iter < trails.size(); iter++) {
             LOGGER << "  " << iter << "\t" << steps[iter] << "\t" << starts[iter] << "\t" << ends[iter] << "\t" << bEndNAN[iter] << std::endl;
         }
         LOGGER << std::endl;
@@ -1508,7 +1508,7 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
         out << "index\tlogL\tVg\tVe" << std::endl;
     }
 
-    for (int iter = 0; iter < trails.size(); iter++) {
+    for (std::size_t iter = 0; iter < trails.size(); iter++) {
         int n_trails = trails[iter];
         double step = (end - start) / (n_trails - 1);
         std::vector<double> varcomps(n_trails);
@@ -1552,7 +1552,7 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
         }
 
         if (b_reml) {
-            for (int i = 0; i < logLs.size(); i++) {
+            for (std::size_t i = 0; i < logLs.size(); i++) {
                 out << i << "\t" << logLs[i] << "\t" << varcomps[i] << "\t" << variancePhenotypic - varcomps[i] << std::endl;
             }
             out << "----------------------------" << std::endl;
@@ -1584,7 +1584,7 @@ double FastFAM::spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<c
                << "Up boundary detail: " << std::endl;
         LOGGER << "  " << "iter\tstep\tstart\tend\tendNAN" << std::endl;
         LOGGER << std::boolalpha;
-        for (int iter = 0; iter < trails.size(); iter++) {
+        for (std::size_t iter = 0; iter < trails.size(); iter++) {
             LOGGER << "  " << iter << "\t" << steps[iter] << "\t" << starts[iter] << "\t" << ends[iter] << "\t" << bEndNAN[iter] << std::endl;
         }
         LOGGER << std::endl;
@@ -1702,7 +1702,8 @@ void FastFAM::grammar(SpMat& fam, double varianceGenetic, double varianceResidua
 
     // get 1000 random SNPs
     auto total_markers_index = marker->get_extract_index_autosome();
-    if (total_markers_index.size() < num_marker_rand) {
+    const int numExtractedMarkers = static_cast<int>(total_markers_index.size());
+    if (numExtractedMarkers < num_marker_rand) {
         LOGGER.e(0, "can't read " + std::to_string(num_marker_rand) + " SNPs from autosomes for tuning.");
     }
     std::default_random_engine generator;
@@ -1817,7 +1818,8 @@ void FastFAM::grammar(SpMat& fam, double varianceGenetic, double varianceResidua
         ogam << grammarGamma << std::endl;
         ogam.close();
 
-        for (int i = 0; i < num_indi; i++) {
+        const int numIndividuals = static_cast<int>(num_indi);
+        for (int i = 0; i < numIndividuals; i++) {
             oresi << (pheno->get_id(i, i, "\t")[0]) << "\t" << inverseVariancePhenotypeScaled[i] << "\n";
         }
         oresi.close();
@@ -2428,7 +2430,7 @@ void FastFAM::output_res_spa(const std::vector<uint8_t>& isValids, const std::ve
     int numKept = 0;
     int marker_count = markerIndex.size();
     if (bSaveBin) {
-        int num_write = 1;
+        const std::size_t num_write = 1;
         for (int i = 0; i != marker_count; i++) {
             if (isValids[i]) {
                 numKept++;
@@ -2595,7 +2597,7 @@ void FastFAM::output_res_2df(const std::vector<uint8_t>& isValids, const std::ve
     int numKept = 0;
     int marker_count = markerIndex.size();
     if (bSaveBin) {
-        int num_write = 1;
+        const std::size_t num_write = 1;
         for (int i = 0; i != marker_count; i++) {
             if (isValids[i]) {
                 numKept++;
@@ -3711,7 +3713,7 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixedEff
         double start = startTao;
         double end = endTao;
 
-        for (int iter = 0; iter < trails.size(); iter++) {
+        for (std::size_t iter = 0; iter < trails.size(); iter++) {
             int n_trails = trails[iter];
             double step = (end - start) / (n_trails - 1);
             std::vector<double> varcomps(n_trails);
@@ -3751,7 +3753,7 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixedEff
             }
 
             if (b_reml) {
-                for (int i = 0; i < logLs.size(); i++) {
+                for (std::size_t i = 0; i < logLs.size(); i++) {
                     out << i << "\t" << logLs[i] << "\t" << varcomps[i] << std::endl;
                 }
                 out << "----------------------------" << std::endl;
@@ -3774,7 +3776,7 @@ bool FastFAM::binGridREML(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixedEff
                        << "Upper boundary detail: " << std::endl;
                 LOGGER << "  " << "iter\tstep\tstart\tend\tendNAN" << std::endl;
                 LOGGER << std::boolalpha;
-                for (int detail_iter = 0; detail_iter < trails.size(); detail_iter++) {
+                for (std::size_t detail_iter = 0; detail_iter < trails.size(); detail_iter++) {
                     LOGGER << "  " << detail_iter << "\t" << steps[detail_iter] << "\t" << starts[detail_iter] << "\t" << ends[detail_iter] << "\t" << bEndNAN[detail_iter] << std::endl;
                 }
                 LOGGER << std::endl;
@@ -4018,7 +4020,8 @@ void FastFAM::estBinGamma() {
     int num_marker_rand = 2000;
     LOGGER.i(0, "\nTuning parameters using null SNPs...");
     auto total_markers_index = marker->get_extract_index_autosome();
-    if (total_markers_index.size() < num_marker_rand) {
+    const int numExtractedMarkers = static_cast<int>(total_markers_index.size());
+    if (numExtractedMarkers < num_marker_rand) {
         LOGGER.e(0, "can't read " + std::to_string(num_marker_rand) + " SNPs from the autosomes for tuning.");
     }
     std::random_device rd;

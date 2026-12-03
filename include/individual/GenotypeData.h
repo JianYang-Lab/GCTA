@@ -123,7 +123,7 @@ class GenotypeData {
     template <typename ElemType>
     void makex(int j, std::vector<ElemType>& snp_genotypes, bool minus_2p = false) {
         snp_genotypes.resize(keep_.size());
-        for (int i = 0; i < static_cast<int>(keep_.size()); i++) {
+        for (std::size_t i = 0; i < keep_.size(); i++) {
             if (!snp_1_[include_[j]][keep_[i]] || snp_2_[include_[j]][keep_[i]]) {
                 if (allele1_[include_[j]] == ref_A_[include_[j]]) snp_genotypes[i] = (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
                 else snp_genotypes[i] = 2.0 - (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);

@@ -67,7 +67,7 @@ Dense formV(const Components<Scalar>& components,
             const Vector<Scalar>& variance) {
     const int sampleCount = components.empty() ? 0 : components[0].rows();
     Dense total = Dense::Zero(sampleCount, sampleCount);
-    for (int i = 0; i < static_cast<int>(componentIndices.size()); i++) {
+    for (std::size_t i = 0; i < componentIndices.size(); i++) {
         total += denseComponent(components[componentIndices[i]]) *
                  static_cast<double>(variance[i]);
     }
@@ -202,7 +202,7 @@ std::vector<Dense> fixedCorrelationOracle(
     for (const Sparse<Scalar>& component : originalComponents) {
         expected.push_back(denseComponent(component));
     }
-    for (int i = 0; i < static_cast<int>(fixedCorrelationValues.size()); i++) {
+    for (std::size_t i = 0; i < fixedCorrelationValues.size(); i++) {
         const int trait1 = originalLayout.trait1[i];
         const int trait2 = originalLayout.trait2[i];
         const int covariance = originalLayout.covariance[i];
@@ -230,7 +230,7 @@ bool checkFixedCorrelationComponents(const Components<Scalar>& actual,
     if (!check(actual.size() == expected.size(), "component counts differ")) {
         return false;
     }
-    for (int k = 0; k < static_cast<int>(actual.size()); k++) {
+    for (std::size_t k = 0; k < actual.size(); k++) {
         const Dense dense = denseComponent(actual[k]);
         if (dense.rows() != expected[k].rows() ||
             dense.cols() != expected[k].cols()) {
@@ -308,7 +308,7 @@ bool testUpdateFixedCorrelationRebuild(double tolerance) {
     // The two variance vectors must move the rebuilt components differently,
     // otherwise this fixture cannot see an accumulation.
     bool distinguishes = false;
-    for (int k = 0; k < static_cast<int>(components.size()) && !distinguishes; k++) {
+    for (std::size_t k = 0; k < components.size() && !distinguishes; k++) {
         for (int i = 0; i < firstExpected[k].rows() && !distinguishes; i++) {
             for (int j = 0; j < firstExpected[k].cols(); j++) {
                 if (firstExpected[k](i, j) != secondExpected[k](i, j)) {
@@ -1147,7 +1147,7 @@ bool testConstrainSingle(double tolerance) {
     const std::vector<double> expected =
         constrainOracle(input, layout, false, diagonalScale, true);
     Vector<Scalar> varcmp(static_cast<int>(input.size()));
-    for (int i = 0; i < static_cast<int>(input.size()); i++) {
+    for (std::size_t i = 0; i < input.size(); i++) {
         varcmp[i] = static_cast<Scalar>(input[i]);
     }
 
@@ -1163,7 +1163,7 @@ bool testConstrainSingle(double tolerance) {
                     "positive-definite residual trait 2 variance was modified")) {
         return false;
     }
-    for (int i = 0; i < static_cast<int>(input.size()); i++) {
+    for (std::size_t i = 0; i < input.size(); i++) {
         if (!checkClose(static_cast<double>(varcmp[i]), expected[i], tolerance,
                         "single constrained component differs")) return false;
     }
@@ -1212,7 +1212,7 @@ bool testConstrainIgnoreResidual(double tolerance) {
     const std::vector<double> expected =
         constrainOracle(input, layout, true, diagonalScale, true);
     Vector<Scalar> varcmp(static_cast<int>(input.size()));
-    for (int i = 0; i < static_cast<int>(input.size()); i++) {
+    for (std::size_t i = 0; i < input.size(); i++) {
         varcmp[i] = static_cast<Scalar>(input[i]);
     }
 
@@ -1234,7 +1234,7 @@ bool testConstrainIgnoreResidual(double tolerance) {
                     "ignored-residual fixture changed the second covariance")) {
         return false;
     }
-    for (int i = 0; i < static_cast<int>(input.size()); i++) {
+    for (std::size_t i = 0; i < input.size(); i++) {
         if (!checkClose(static_cast<double>(varcmp[i]), expected[i], tolerance,
                         "ignored-residual constrained component differs")) {
             return false;
@@ -1255,7 +1255,7 @@ bool testConstrainBackwardOrder(double tolerance) {
     const std::vector<double> forward =
         constrainOracle(input, layout, false, diagonalScale, false);
     bool orderMatters = false;
-    for (int i = 0; i < static_cast<int>(input.size()); i++) {
+    for (std::size_t i = 0; i < input.size(); i++) {
         if (std::abs(expected[i] - forward[i]) > 1e-9) orderMatters = true;
     }
     if (!check(orderMatters, "backward-order fixture does not distinguish order")) {
@@ -1263,12 +1263,12 @@ bool testConstrainBackwardOrder(double tolerance) {
     }
 
     Vector<Scalar> varcmp(static_cast<int>(input.size()));
-    for (int i = 0; i < static_cast<int>(input.size()); i++) {
+    for (std::size_t i = 0; i < input.size(); i++) {
         varcmp[i] = static_cast<Scalar>(input[i]);
     }
     BivariateREML::constrainCorrelation(varcmp, layout, false, diagonalScale);
 
-    for (int i = 0; i < static_cast<int>(input.size()); i++) {
+    for (std::size_t i = 0; i < input.size(); i++) {
         if (!checkClose(static_cast<double>(varcmp[i]), expected[i], tolerance,
                         "backward-order constrained component differs")) {
             return false;
@@ -1280,7 +1280,8 @@ bool testConstrainBackwardOrder(double tolerance) {
 template <typename Scalar>
 Dense scalarToDense(const Vector<Scalar>& source) {
     Dense result(source.size(), 1);
-    for (int i = 0; i < source.size(); i++) {
+    const int numValues = static_cast<int>(source.size());
+    for (int i = 0; i < numValues; i++) {
         result(i, 0) = static_cast<double>(source[i]);
     }
     return result;

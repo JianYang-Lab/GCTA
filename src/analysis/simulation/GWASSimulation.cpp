@@ -66,7 +66,7 @@ void GWASSimulation::writeParameters(const std::vector<std::string>& qtlNames,
     std::ofstream output(filename.c_str());
     if (!output) LOGGER.e(0, "cannot open par file [" + filename + "] to write!");
     output << "QTL\tRefAllele\tFrequency\tEffect" << std::endl;
-    for (int i = 0; i < static_cast<int>(qtlEffects.size()); i++) {
+    for (std::size_t i = 0; i < qtlEffects.size(); i++) {
         output << qtlNames[i] << "\t" << referenceAlleles[qtlPositions[i]] << "\t"
                << 0.5 * mu[qtlPositions[i]] << "\t" << qtlEffects[i] << std::endl;
     }
@@ -82,7 +82,7 @@ void GWASSimulation::writePhenotypes(const std::vector<std::vector<double>>& val
     const std::string filename = outputPrefix + ".phen";
     std::ofstream output(filename.c_str());
     if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    for (int i = 0; i < static_cast<int>(keep.size()); i++) {
+    for (std::size_t i = 0; i < keep.size(); i++) {
         output << familyIds[keep[i]] << " " << individualIds[keep[i]] << " ";
         for (const std::vector<double>& column : values) output << column[i] << " ";
         output << std::endl;
@@ -96,8 +96,8 @@ void GWASSimulation::run(const Input& input) {
     double environmentalVariance = 1.0;
     std::vector<double> genetic(input.keep.size());
     if (input.heritability > 0.0) {
-        for (int i = 0; i < static_cast<int>(input.keep.size()); i++) {
-            for (int j = 0; j < static_cast<int>(input.qtlEffects.size()); j++) {
+        for (std::size_t i = 0; i < input.keep.size(); i++) {
+            for (std::size_t j = 0; j < input.qtlEffects.size(); j++) {
                 genetic[i] += input.genotypes(i, j) * input.qtlEffects[j];
             }
         }
@@ -115,7 +115,7 @@ void GWASSimulation::run(const Input& input) {
     int controlBuffer = 0;
     for (int i = 0; i < input.replicates; i++) {
         values[i].resize(input.keep.size());
-        for (int j = 0; j < static_cast<int>(input.keep.size()); j++) {
+        for (std::size_t j = 0; j < input.keep.size(); j++) {
             if (input.heritability < 1.0) values[i][j] = genetic[j] + environmentalSd * input.normal();
             else values[i][j] = genetic[j];
         }
@@ -126,7 +126,7 @@ void GWASSimulation::run(const Input& input) {
             std::stable_sort(sorted.begin(), sorted.end());
             const auto numControls = static_cast<int>(input.totalIndividuals * (1.0 - input.prevalence));
             const double threshold = 0.5 * (sorted[numControls] + sorted[numControls - 1]);
-            for (int j = 0; j < static_cast<int>(input.keep.size()); j++) {
+            for (std::size_t j = 0; j < input.keep.size(); j++) {
                 if (values[i][j] > threshold) {
                     if (caseBuffer < input.caseCount) {
                         values[i][j] = 2;
@@ -162,10 +162,10 @@ void GWASSimulation::run(const Input& input) {
     std::ofstream output(filename.c_str());
     if (!output) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     LOGGER << "Saving the simulated data to the file [" + filename + "] (in emBayesB format)." << std::endl;
-    for (int i = 0; i < static_cast<int>(input.keep.size()); i++) {
+    for (std::size_t i = 0; i < input.keep.size(); i++) {
         if (values[0][i] == -9) continue;
         output << input.individualIds[input.keep[i]] << " " << genetic[i] << " " << values[0][i] << std::endl;
-        for (int j = 0; j < static_cast<int>(input.include.size()); j++) {
+        for (std::size_t j = 0; j < input.include.size(); j++) {
             if (input.snp1[input.include[j]][input.keep[i]] && !input.snp2[input.include[j]][input.keep[i]]) {
                 output << input.mu[input.include[j]] << " ";
             } else {

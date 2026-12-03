@@ -60,7 +60,8 @@ template <typename Scalar>
 bool checkVector(const LDScore::Vector<Scalar>& actual, const std::vector<double>& expected,
                  double tolerance, const char* label) {
     if (!check(actual.size() == static_cast<int>(expected.size()), "LD vector size differs")) return false;
-    for (int i = 0; i < actual.size(); i++) {
+    const int numValues = static_cast<int>(actual.size());
+    for (int i = 0; i < numValues; i++) {
         if (std::abs(actual[i] - expected[i]) >= tolerance) {
             std::cerr << label << " differs at " << i << ": " << actual[i] << " != " << expected[i] << std::endl;
             return false;
@@ -77,7 +78,7 @@ bool testSmall(const std::filesystem::path& directory, const std::string& name, 
     LDScore::MatrixReader reader = [](std::vector<int>& indices, bool) {
         Eigen::MatrixXf genotypes(4, indices.size());
         const double scale = std::sqrt(20.0);
-        for (int column = 0; column < static_cast<int>(indices.size()); column++) {
+        for (std::size_t column = 0; column < indices.size(); column++) {
             for (int row = 0; row < 4; row++) {
                 if (indices[column] < 3) {
                     const double values[4] = {-3.0, -1.0, 1.0, 3.0};
@@ -195,7 +196,7 @@ bool testSmallMulti(const std::filesystem::path& directory, const std::string& n
     LDScore::MatrixReader reader = [](std::vector<int>& indices, bool) {
         Eigen::MatrixXf genotypes(4, indices.size());
         const double scale = std::sqrt(20.0);
-        for (int column = 0; column < static_cast<int>(indices.size()); column++) {
+        for (std::size_t column = 0; column < indices.size(); column++) {
             for (int row = 0; row < 4; row++) {
                 if (indices[column] < 3) {
                     const double values[4] = {-3.0, -1.0, 1.0, 3.0};
@@ -261,7 +262,7 @@ bool testMembership() {
     if (!check(membership.setFlags.size() == setNames.size() &&
                    membership.matchCounts.size() == setNames.size(),
                "membership set count differs")) return false;
-    for (int i = 0; i < static_cast<int>(setNames.size()); i++) {
+    for (std::size_t i = 0; i < setNames.size(); i++) {
         if (!check(membership.setFlags[i] == expectedFlags[i],
                    "membership flags differ for duplicate names or set order")) return false;
         if (!check(membership.matchCounts[i] == expectedCounts[i],

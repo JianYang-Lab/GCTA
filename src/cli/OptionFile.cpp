@@ -172,9 +172,10 @@ bool readTxtList(std::string fileName, int minFields, std::vector<std::string>& 
             std::vector<std::string> line_elements;
             boost::split(line_elements, line, boost::is_any_of("\t "));
             boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
-            if (line_elements.size() < ncol) {
+            const int numElements = static_cast<int>(line_elements.size());
+            if (numElements < ncol) {
                 LOGGER.e(0, "the file [" + fileName + "] contains different number of elements in line " + std::to_string(line_number) + ".");
-            } else if (line_elements.size() > ncol) {
+            } else if (numElements > ncol) {
                 LOGGER.w(0, "the file [" + fileName + "] contains extra number of elements in line " + std::to_string(line_number) + ".");
             }
             for (int i = 0; i < ncol; i++) {

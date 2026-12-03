@@ -88,7 +88,8 @@ AssociationSummary::FrequencyMatchResult AssociationSummary::matchFrequencies(
     std::vector<std::string>& otherA, std::vector<double>& mu, double frequencyThreshold) {
     FrequencyMatchResult result;
     std::map<std::string, int> rowByName;
-    for (int i = 0; i < rows.size(); i++) rowByName.insert(std::make_pair(rows[i].SNP, i));
+    const int numRows = static_cast<int>(rows.size());
+    for (int i = 0; i < numRows; i++) rowByName.insert(std::make_pair(rows[i].SNP, i));
     for (int includeI : include) {
         const std::string& currentName = snpNames[includeI];
         auto iter = rowByName.find(currentName);
@@ -125,7 +126,7 @@ AssociationSummary::Statistics<Scalar> AssociationSummary::statistics(
     result.pval.resize(acceptedRows.size());
     result.chisq.resize(acceptedRows.size());
     result.sampleSize.resize(acceptedRows.size());
-    for (int i = 0; i < static_cast<int>(acceptedRows.size()); i++) {
+    for (std::size_t i = 0; i < acceptedRows.size(); i++) {
         const Row& row = rows[acceptedRows[i]];
         result.freq[i] = row.freq;
         result.beta[i] = row.beta;

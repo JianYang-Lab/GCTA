@@ -36,7 +36,7 @@ bool REMLCaseControl::classify(
     } else if (value.size() < 2) {
         LOGGER << "Only " << value.size()
                << " type(s) of phenotype values observed: ";
-        for (int i = 0; i < static_cast<int>(value.size()); i++) {
+        for (std::size_t i = 0; i < value.size(); i++) {
             LOGGER << value[i] << "\t";
         }
         LOGGER << std::endl;

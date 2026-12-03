@@ -40,7 +40,8 @@ template <typename Scalar>
 Scalar relativeSquaredNorm(const Vector<Scalar>& current, const Vector<Scalar>& previous) {
     auto squaredDifference = static_cast<Scalar>(0);
     auto squaredCurrent = static_cast<Scalar>(0);
-    for (int i = 0; i < current.size(); i++) {
+    const int numComponents = static_cast<int>(current.size());
+    for (int i = 0; i < numComponents; i++) {
         const Scalar difference = current[i] - previous[i];
         squaredDifference += difference * difference;
         squaredCurrent += current[i] * current[i];
@@ -359,7 +360,8 @@ std::vector<REMLOptimizer::Matrix<Scalar>> castComponents(const DriverFixture& f
 template <typename Scalar>
 REMLOptimizer::Vector<Scalar> castVector(const Eigen::VectorXd& values) {
     REMLOptimizer::Vector<Scalar> result(values.size());
-    for (int i = 0; i < values.size(); i++) result[i] = static_cast<Scalar>(values[i]);
+    const int numValues = static_cast<int>(values.size());
+    for (int i = 0; i < numValues; i++) result[i] = static_cast<Scalar>(values[i]);
     return result;
 }
 
@@ -466,7 +468,8 @@ bool testEmWarmUpDriver() {
     const double tolerance = driverTolerance<Scalar>();
 
     Eigen::VectorXd expected = initial;
-    for (int i = 0; i < initial.size(); i++) {
+    const int numComponents = static_cast<int>(initial.size());
+    for (int i = 0; i < numComponents; i++) {
         expected[i] = initial[i] - initial[i] * initial[i] * (oracle.traces[i] - oracle.scores[i]) / fixture.covariates.rows();
     }
 
@@ -520,7 +523,8 @@ bool testPriorOneStepAiDriver() {
     const double tolerance = driverTolerance<Scalar>();
 
     Eigen::VectorXd scores = oracle.scores;
-    for (int i = 0; i < scores.size(); i++) {
+    const int numComponents = static_cast<int>(scores.size());
+    for (int i = 0; i < numComponents; i++) {
         scores[i] = -0.5 * (oracle.traces[i] - scores[i]);
     }
     const Eigen::VectorXd expected = initial + 0.316 * (oracle.aiInformation.inverse() * scores);
@@ -880,7 +884,7 @@ std::vector<Eigen::MatrixXd> fixedCorrelationComponents(
     const std::vector<double>& fixedValues,
     const Eigen::VectorXd& variance) {
     std::vector<Eigen::MatrixXd> updated = originalComponents;
-    for (int i = 0; i < static_cast<int>(fixedValues.size()); i++) {
+    for (std::size_t i = 0; i < fixedValues.size(); i++) {
         const double g1 = variance[reducedLayout.trait1[i]];
         const double g2 = variance[reducedLayout.trait2[i]];
         const int trait1 = originalLayout.trait1[i];
@@ -904,13 +908,14 @@ Eigen::Matrix<Scalar, 2, 2> constrainedBlock(
     const double originalMean = values.mean();
     double sum = 0.0;
     double lastNegative = 0.0;
-    for (int i = 0; i < values.size(); i++) {
+    const int numValues = static_cast<int>(values.size());
+    for (int i = 0; i < numValues; i++) {
         if (values[i] >= 0) continue;
         sum += static_cast<double>(values[i]);
         lastNegative = -static_cast<double>(values[i]);
     }
     const double weight = sum * sum / diagonalScale + 1.0;
-    for (int i = 0; i < values.size(); i++) {
+    for (int i = 0; i < numValues; i++) {
         if (values[i] >= 0) continue;
         values[i] = static_cast<Scalar>(lastNegative * (sum - values[i]) * (sum - values[i]) / weight);
     }
@@ -952,7 +957,7 @@ Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainVarianceOracle(
     double delta = 0.0;
     int count = 0;
     std::vector<int> constrained(values.size(), 0);
-    for (int i = 0; i < static_cast<int>(trait1.size()); i++) {
+    for (std::size_t i = 0; i < trait1.size(); i++) {
         const int position = trait1[i];
         if (values[position] < static_cast<Scalar>(0.0)) {
             delta += floorValue - static_cast<double>(values[position]);
@@ -962,7 +967,7 @@ Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainVarianceOracle(
         }
     }
     delta /= (trait1.size() - count);
-    for (int i = 0; i < static_cast<int>(trait1.size()); i++) {
+    for (std::size_t i = 0; i < trait1.size(); i++) {
         const int position = trait1[i];
         if (constrained[position] < 1 && static_cast<double>(values[position]) > delta) {
             values[position] -= static_cast<Scalar>(delta);
@@ -970,7 +975,7 @@ Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainVarianceOracle(
     }
 
     count = 0;
-    for (int i = 0; i < static_cast<int>(trait2.size()); i++) {
+    for (std::size_t i = 0; i < trait2.size(); i++) {
         const int position = trait2[i];
         if (values[position] < static_cast<Scalar>(0.0)) {
             delta += floorValue - static_cast<double>(values[position]);
@@ -980,7 +985,7 @@ Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainVarianceOracle(
         }
     }
     delta /= (trait2.size() - count);
-    for (int i = 0; i < static_cast<int>(trait2.size()); i++) {
+    for (std::size_t i = 0; i < trait2.size(); i++) {
         const int position = trait2[i];
         if (constrained[position] < 1 && static_cast<double>(values[position]) > delta) {
             values[position] -= static_cast<Scalar>(delta);
@@ -1183,11 +1188,12 @@ bool testBivariateNoConstraintKeepsCorrelation() {
         fixture.phenotype, initial);
 
     Eigen::VectorXd unconstrained = initial;
-    for (int i = 0; i < initial.size(); i++) {
+    const int numComponents = static_cast<int>(initial.size());
+    for (int i = 0; i < numComponents; i++) {
         unconstrained[i] = initial[i] - initial[i] * initial[i] * (oracle.traces[i] - oracle.scores[i]) / fixture.phenotype.size();
     }
     bool hasNegativeVariance = false;
-    for (int i = 0; i < static_cast<int>(fixture.layout.trait1.size()); i++) {
+    for (std::size_t i = 0; i < fixture.layout.trait1.size(); i++) {
         if (unconstrained[fixture.layout.trait1[i]] < 0.0 || unconstrained[fixture.layout.trait2[i]] < 0.0) {
             hasNegativeVariance = true;
         }
@@ -1291,7 +1297,8 @@ Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainUnivariateOracle(
     double delta = 0.0;
     int count = 0;
     std::vector<int> constrained(values.size(), 0);
-    for (int i = 0; i < values.size(); i++) {
+    const int numValues = static_cast<int>(values.size());
+    for (int i = 0; i < numValues; i++) {
         if (values[i] < static_cast<Scalar>(0.0)) {
             delta += floorValue - static_cast<double>(values[i]);
             values[i] = static_cast<Scalar>(floorValue);
@@ -1300,7 +1307,7 @@ Eigen::Matrix<Scalar, Eigen::Dynamic, 1> constrainUnivariateOracle(
         }
     }
     delta /= (values.size() - count);
-    for (int i = 0; i < values.size(); i++) {
+    for (int i = 0; i < numValues; i++) {
         if (constrained[i] < 1 && static_cast<double>(values[i]) > delta) {
             values[i] -= static_cast<Scalar>(delta);
         }

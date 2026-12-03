@@ -63,15 +63,17 @@ void writeBed(const PlinkWriter::Input& input, const std::string& outputPrefix) 
     byte[0] = static_cast<char>(bits.to_ulong());
     output.write(byte, 1);
 
-    for (int i = 0; i < static_cast<int>(input.include.size()); i++) {
+    const std::size_t numInclude = input.include.size();
+    const int numKeep = static_cast<int>(input.keep.size());
+    for (std::size_t i = 0; i < numInclude; i++) {
         int position = 0;
         bits.reset();
-        for (int j = 0; j < static_cast<int>(input.keep.size()); j++) {
+        for (int j = 0; j < numKeep; j++) {
             const int marker = input.include[i];
             const int sample = input.keep[j];
             bits[position++] = !input.snp2[marker][sample];
             bits[position++] = !input.snp1[marker][sample];
-            if (position > 7 || j == static_cast<int>(input.keep.size()) - 1) {
+            if (position > 7 || j == numKeep - 1) {
                 byte[0] = static_cast<char>(bits.to_ulong());
                 output.write(byte, 1);
                 position = 0;
