@@ -100,14 +100,14 @@ void PCAdjust::adjust(const Input& input,
     Eigen::MatrixXd x_sub, x_sub_buf2;
     Eigen::MatrixXd ztz_buf1, ztz_in, ztz_buf2;
     while (1) {
-        int m_buf1 = snp_buf1_end - snp_buf1_start + 1, m_in = snp_end - snp_start + 1, m_buf2 = snp_buf2_end - snp_buf2_start + 1;
+        int numSnpInLeftBuffer = snp_buf1_end - snp_buf1_start + 1, numSnpInWindow = snp_end - snp_start + 1, numSnpInRightBuffer = snp_buf2_end - snp_buf2_start + 1;
 
         Eigen::VectorXd genotypes(numSamples);
 
-        if (m_buf1 == 1) {
+        if (numSnpInLeftBuffer == 1) {
             // the first iteration
             // re-code for SNPs in the window
-            x_sub.resize(numSamples, m_in);
+            x_sub.resize(numSamples, numSnpInWindow);
             for (int i = snp_start; i <= snp_end; i++) {
                 readGenotype(i, genotypes);
                 genotypes = genotypes / sqrt(msx(i));
@@ -117,15 +117,15 @@ void PCAdjust::adjust(const Input& input,
             x_sub = x_sub_buf2;
         }
         // buf 1
-        if (m_buf1 > 1) {
+        if (numSnpInLeftBuffer > 1) {
             ztz_buf1 = ztz_buf2.transpose();
         }
         // within window
         ztz_in = x_sub.transpose() * x_sub / (double)(numSamples - 1);
         // buf 2
-        if (m_buf2 > 1) {
+        if (numSnpInRightBuffer > 1) {
             // re-code for SNPs in the left buf window
-            x_sub_buf2.resize(numSamples, m_buf2);
+            x_sub_buf2.resize(numSamples, numSnpInRightBuffer);
             for (int i = snp_buf2_start; i <= snp_buf2_end; i++) {
                 readGenotype(i, genotypes);
                 genotypes = genotypes / sqrt(msx(i));
@@ -134,31 +134,31 @@ void PCAdjust::adjust(const Input& input,
             ztz_buf2 = x_sub.transpose() * x_sub_buf2 / (double)(numSamples - 1);
         }
         // adjust SNP effect
-        Eigen::VectorXd left_effect(m_in), within_effect(m_in), right_effect(m_in);
-        left_effect.setZero(m_in);
-        within_effect.setZero(m_in);
-        right_effect.setZero(m_in);
-        if (m_buf1 > 1) left_effect = (ztz_buf1 * snp_delta.segment(snp_buf1_start, m_buf1)).array() / msx.segment(snp_start, m_in).array().sqrt();
-        within_effect = (ztz_in * snp_delta.segment(snp_start, m_in)).array() / msx.segment(snp_start, m_in).array().sqrt();
-        if (m_buf2 > 1) right_effect = (ztz_buf2 * snp_delta.segment(snp_buf2_start, m_buf2)).array() / msx.segment(snp_start, m_in).array().sqrt();
-        Eigen::VectorXd bzy_delta(m_in);
-        int nsnp_region = m_in;
-        if (m_buf1 > 1) nsnp_region += m_buf1;
-        if (m_buf2 > 1) nsnp_region += m_buf2;
-        bzy_delta = bzy.segment(snp_start, m_in) - (left_effect + within_effect + right_effect) / (double)nsnp_region;
-        bzyAdj.segment(snp_start, m_in) = bzy_delta;
+        Eigen::VectorXd left_effect(numSnpInWindow), within_effect(numSnpInWindow), right_effect(numSnpInWindow);
+        left_effect.setZero(numSnpInWindow);
+        within_effect.setZero(numSnpInWindow);
+        right_effect.setZero(numSnpInWindow);
+        if (numSnpInLeftBuffer > 1) left_effect = (ztz_buf1 * snp_delta.segment(snp_buf1_start, numSnpInLeftBuffer)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
+        within_effect = (ztz_in * snp_delta.segment(snp_start, numSnpInWindow)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
+        if (numSnpInRightBuffer > 1) right_effect = (ztz_buf2 * snp_delta.segment(snp_buf2_start, numSnpInRightBuffer)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
+        Eigen::VectorXd bzy_delta(numSnpInWindow);
+        int nsnp_region = numSnpInWindow;
+        if (numSnpInLeftBuffer > 1) nsnp_region += numSnpInLeftBuffer;
+        if (numSnpInRightBuffer > 1) nsnp_region += numSnpInRightBuffer;
+        bzy_delta = bzy.segment(snp_start, numSnpInWindow) - (left_effect + within_effect + right_effect) / (double)nsnp_region;
+        bzyAdj.segment(snp_start, numSnpInWindow) = bzy_delta;
 
         // Test bzx
-        Eigen::VectorXd t1(m_in), t2(m_in), t3(m_in);
-        t1.setZero(m_in);
-        t2.setZero(m_in);
-        t3.setZero(m_in);
-        if (m_buf1 > 1) t1 = (ztz_buf1 * snp_delta2.segment(snp_buf1_start, m_buf1)).array() / msx.segment(snp_start, m_in).array().sqrt();
-        t2 = (ztz_in * snp_delta2.segment(snp_start, m_in)).array() / msx.segment(snp_start, m_in).array().sqrt();
-        if (m_buf2 > 1) t3 = (ztz_buf2 * snp_delta2.segment(snp_buf2_start, m_buf2)).array() / msx.segment(snp_start, m_in).array().sqrt();
-        Eigen::VectorXd bzx_delta(m_in);
+        Eigen::VectorXd t1(numSnpInWindow), t2(numSnpInWindow), t3(numSnpInWindow);
+        t1.setZero(numSnpInWindow);
+        t2.setZero(numSnpInWindow);
+        t3.setZero(numSnpInWindow);
+        if (numSnpInLeftBuffer > 1) t1 = (ztz_buf1 * snp_delta2.segment(snp_buf1_start, numSnpInLeftBuffer)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
+        t2 = (ztz_in * snp_delta2.segment(snp_start, numSnpInWindow)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
+        if (numSnpInRightBuffer > 1) t3 = (ztz_buf2 * snp_delta2.segment(snp_buf2_start, numSnpInRightBuffer)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
+        Eigen::VectorXd bzx_delta(numSnpInWindow);
         bzx_delta = (t1 + t2 + t3) / (double)nsnp_region;
-        bzxHat.segment(snp_start, m_in) = bzx_delta;
+        bzxHat.segment(snp_start, numSnpInWindow) = bzx_delta;
 
         // move the window
         if (snp_end == numSnp - 1) break;

@@ -317,6 +317,9 @@ DECLARATION_RE = re.compile(
     r"^\s*" + TYPE_PATTERN + r"(?=\s|[&*])\s*(?:const\s+)?[&*]*\s*([A-Za-z])\b(?=\s*[=;,){\[]|$)"
 )
 COMMA_DECLARATOR_RE = re.compile(r",\s*(?:const\s+)?([A-Za-z])\b(?=\s*[=;,)]|\s*$)")
+SUFFIX_DECLARATION_RE = re.compile(
+    r"^\s*" + TYPE_PATTERN + r"(?=\s|[&*])\s*(?:const\s+)?[&*]*\s*([A-Za-z]\w*_)(?=\s*[=;,){\[]|$)"
+)
 
 
 def declaration_segments(line):
@@ -344,45 +347,57 @@ def declaration_segments(line):
 def check_names(files):
     for path in files:
         lines = strip_cpp(pathlib.Path(path).read_text(errors="replace"))
-        for index, line in enumerate(lines, 1):
+        scopes = brace_scope(lines)
+        for index, (line, scope) in enumerate(zip(lines, scopes, strict=False), 1):
             match = re.search(r"\b(temp|tmp)(?:_\d+|\d+)?\b", line)
             if match:
                 report(path, index, f"temporary name is not allowed: {match.group(0)}")
             for start, _kind in declaration_segments(line):
                 match = DECLARATION_RE.match(line[start:])
                 if not match:
+                    if scope != "class":
+                        match = SUFFIX_DECLARATION_RE.match(line[start:])
+                        if match:
+                            report_underscore_suffix(path, index)
                     continue
                 name = match.group(1)
-                if name in ("i", "j", "k"):
-                    continue
-                report(path, index, f"single-letter declaration is not allowed: {name}")
+                if name not in ("i", "j", "k"):
+                    report(path, index, f"single-letter declaration is not allowed: {name}")
             # Second and later declarators of a comma list (`int k = i, l = 0`
             # or a for-init clause); commas inside call arguments are uses.
-            if not line.lstrip().startswith("#"):
-                for_init = None
-                for_match = re.search(r"\bfor\s*\(", line)
-                if for_match:
-                    semi = line.find(";", for_match.end())
-                    for_init = (for_match.end(), semi if semi >= 0 else len(line))
-                depth = 0
-                for pos, char in enumerate(line):
-                    if char == "(":
-                        depth += 1
-                        continue
-                    if char == ")":
-                        depth = max(0, depth - 1)
-                        continue
-                    if char != ",":
-                        continue
-                    match = COMMA_DECLARATOR_RE.match(line, pos)
-                    if not match:
-                        continue
-                    in_for_init = for_init is not None and for_init[0] <= pos < for_init[1]
-                    if depth != 0 and not (in_for_init and depth == 1):
-                        continue
+            if line.lstrip().startswith("#"):
+                continue
+            for_init = None
+            for_match = re.search(r"\bfor\s*\(", line)
+            if for_match:
+                semi = line.find(";", for_match.end())
+                for_init = (for_match.end(), semi if semi >= 0 else len(line))
+            depth = 0
+            for pos, char in enumerate(line):
+                if char == "(":
+                    depth += 1
+                    continue
+                if char == ")":
+                    depth = max(0, depth - 1)
+                    continue
+                if char != ",":
+                    continue
+                in_for_init = for_init is not None and for_init[0] <= pos < for_init[1]
+                if depth != 0 and not (in_for_init and depth == 1):
+                    continue
+                match = COMMA_DECLARATOR_RE.match(line, pos)
+                if match:
                     name = match.group(1)
                     if name not in ("i", "j", "k"):
                         report(path, index, f"single-letter declaration is not allowed: {name}")
+
+
+def report_underscore_suffix(path, line):
+    report(
+        path,
+        line,
+        "local variable or parameter ends with an underscore; the suffix is reserved for data members",
+    )
 
 
 def is_third_party(header):

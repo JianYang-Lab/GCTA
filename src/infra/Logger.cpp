@@ -78,68 +78,68 @@ std::map<Logger::Type, std::string> Logger::style_map = {{Logger::Type::INFO, ""
 #else
 std::map<Logger::Type, std::string> Logger::style_map = {{Logger::Type::INFO, "\033[0m"}, {Logger::Type::PROMPT, "\033[0;32m"}, {Logger::Type::PROGRESS, "\r"}, {Logger::Type::WARN, "\033[0;33m"}, {Logger::Type::ERROR, "\033[0;31m"}, {Logger::Type::DEBUG, "\033[0;34m"}};
 #endif
-Logger* Logger::m_pThis = nullptr;
-Logger::Type Logger::m_stat = Logger::Type::INFO;
-std::ostringstream Logger::m_stream;
-std::string Logger::m_FileName = "";
+Logger* Logger::instance_ = nullptr;
+Logger::Type Logger::stat_ = Logger::Type::INFO;
+std::ostringstream Logger::stream_;
+std::string Logger::fileName_ = "";
 
 Logger::Logger()
-    : m_impl(new Impl()) {
+    : impl_(new Impl()) {
     if (!ISATTY(stdout)) {
         Logger::style_map = {{Logger::Type::INFO, ""}, {Logger::Type::PROMPT, ""}, {Logger::Type::PROGRESS, "\n"}, {Logger::Type::WARN, ""}, {Logger::Type::ERROR, ""}, {Logger::Type::DEBUG, ""}};
     }
     auto console_sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(std::cout);
     console_sink->set_formatter(make_formatter());
-    m_impl->console = std::make_shared<spdlog::logger>("gcta_console", console_sink);
-    m_impl->console->set_level(spdlog::level::trace);
+    impl_->console = std::make_shared<spdlog::logger>("gcta_console", console_sink);
+    impl_->console->set_level(spdlog::level::trace);
 }
 
 Logger::~Logger() {
-    delete m_impl;
+    delete impl_;
 }
 
 Logger* Logger::GetLogger() {
-    if (m_pThis == nullptr) {
-        m_pThis = new Logger();
+    if (instance_ == nullptr) {
+        instance_ = new Logger();
     }
-    return m_pThis;
+    return instance_;
 }
 
 bool Logger::check() {
-    if (m_pThis == nullptr) {
+    if (instance_ == nullptr) {
         return false;
     }
-    if (!m_impl->file) {
+    if (!impl_->file) {
         return false;
     }
-    if (m_FileName.empty()) {
+    if (fileName_.empty()) {
         return false;
     }
     return true;
 }
 
 void Logger::sync_stream_state() {
-    m_stream.flags(std::cout.flags());
-    m_stream.precision(std::cout.precision());
-    m_stream.fill(std::cout.fill());
-    m_stream.width(std::cout.width());
+    stream_.flags(std::cout.flags());
+    stream_.precision(std::cout.precision());
+    stream_.fill(std::cout.fill());
+    stream_.width(std::cout.width());
 }
 
 void Logger::write_console_locked(const std::string& text) {
-    m_impl->console->log(spdlog::level::trace, spdlog::string_view_t(text.data(), text.size()));
+    impl_->console->log(spdlog::level::trace, spdlog::string_view_t(text.data(), text.size()));
 }
 
 void Logger::write_file_locked(const std::string& text) {
-    if (m_impl->file) {
-        m_impl->file->log(spdlog::level::trace, spdlog::string_view_t(text.data(), text.size()));
+    if (impl_->file) {
+        impl_->file->log(spdlog::level::trace, spdlog::string_view_t(text.data(), text.size()));
     }
 }
 
 void Logger::write_locked() {
-    const std::string text = m_stream.str();
-    m_stream.str("");
+    const std::string text = stream_.str();
+    stream_.str("");
     write_console_locked(text);
-    if (m_stat != Type::PROGRESS) {
+    if (stat_ != Type::PROGRESS) {
         write_file_locked(text);
     }
 }
@@ -148,11 +148,11 @@ void Logger::open(std::string ofile) {
     if (check()) {
         std::cout << "Logger has been set, not support to set another time" << std::endl;
     } else {
-        m_FileName = ofile;
+        fileName_ = ofile;
         const std::filesystem::path parent = std::filesystem::path(ofile).parent_path();
         std::error_code error;
         if (!parent.empty() && !std::filesystem::is_directory(parent, error)) {
-            m_pThis->e(0, "can't write to log file [" + ofile + "].\nPlease check file/folder permission or disk quota.");
+            instance_->e(0, "can't write to log file [" + ofile + "].\nPlease check file/folder permission or disk quota.");
         }
         try {
             auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(ofile, true);
@@ -160,52 +160,52 @@ void Logger::open(std::string ofile) {
             auto file_logger = std::make_shared<spdlog::logger>("gcta_file", file_sink);
             file_logger->set_level(spdlog::level::trace);
             std::lock_guard<std::recursive_mutex> lock(log_mutex);
-            m_impl->file = file_logger;
+            impl_->file = file_logger;
         } catch (const spdlog::spdlog_ex&) {
-            m_pThis->e(0, "can't write to log file [" + ofile + "].\nPlease check file/folder permission or disk quota.");
+            instance_->e(0, "can't write to log file [" + ofile + "].\nPlease check file/folder permission or disk quota.");
         }
     }
 }
 
 void Logger::close() {
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
-    if (m_impl->file) {
-        m_impl->file->flush();
-        m_impl->file.reset();
+    if (impl_->file) {
+        impl_->file->flush();
+        impl_->file.reset();
     }
 }
 
 void Logger::flush() {
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
-    if (m_impl->file) {
-        m_impl->file->flush();
+    if (impl_->file) {
+        impl_->file->flush();
     }
 }
 
 void Logger::Log(int level, Type type, const std::string& prompt, const std::string& message) {
     std::string spaces(level * 2, ' ');
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
-    (*m_pThis) << spaces << type << prompt << Type::INFO << message << std::endl;
+    (*instance_) << spaces << type << prompt << Type::INFO << message << std::endl;
 }
 
 void Logger::e(int level, const std::string& message, const std::string& title) {
     std::string head = title.empty() ? "Error: " : (title + " ");
-    m_pThis->Log(level, Type::ERROR, head, message);
-    m_pThis->Log(level, Type::INFO, "", "An error occurs, please check the options or data");
+    instance_->Log(level, Type::ERROR, head, message);
+    instance_->Log(level, Type::INFO, "", "An error occurs, please check the options or data");
     exit(EXIT_FAILURE);
 }
 
 int Logger::precision(int digits) {
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
     std::cout.precision(digits);
-    m_stream.precision(digits);
+    stream_.precision(digits);
     return std::cout.precision();
 }
 
 std::string Logger::setprecision(int digits) {
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
     std::cout.precision(digits);
-    m_stream.precision(digits);
+    stream_.precision(digits);
     return ("");
 }
 
@@ -216,37 +216,37 @@ int Logger::precision() {
 
 void Logger::i(int level, const std::string& message, const std::string& title) {
     std::string head = title.empty() ? "" : (title + " ");
-    m_pThis->Log(level, Type::PROMPT, head, message);
+    instance_->Log(level, Type::PROMPT, head, message);
 }
 
 void Logger::w(int level, const std::string& message, const std::string& title) {
     std::string head = title.empty() ? "Warning: " : (title + " ");
-    m_pThis->Log(level, Type::WARN, head, message);
+    instance_->Log(level, Type::WARN, head, message);
 }
 
 void Logger::d(int level, const std::string& message, const std::string& title) {
     #ifndef NDEBUG
     std::string head = title.empty() ? "Debug: " : (title + " ");
-    m_pThis->Log(level, Type::DEBUG, head, message);
+    instance_->Log(level, Type::DEBUG, head, message);
     #endif
 }
 
 void Logger::p(int level, const std::string& message, const std::string& title) {
     std::string head = title.empty() ? "" : (title + " ");
     std::string spaces(level * 2, ' ');
-    m_stat = Type::PROGRESS;
+    stat_ = Type::PROGRESS;
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
-    (*m_pThis) << spaces << head << message << Type::PROGRESS << std::flush;
-    m_stat = Type::INFO;
+    (*instance_) << spaces << head << message << Type::PROGRESS << std::flush;
+    stat_ = Type::INFO;
 }
 
 void Logger::m(int level, const std::string& message, const std::string& title) {
     std::string head = title.empty() ? "" : (title + " ");
     std::string spaces(level * 2, ' ');
-    m_stat = Type::PROGRESS;
+    stat_ = Type::PROGRESS;
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
-    (*m_pThis) << spaces << Type::PROMPT << head << Type::INFO << message << std::endl;
-    m_stat = Type::INFO;
+    (*instance_) << spaces << Type::PROMPT << head << Type::INFO << message << std::endl;
+    stat_ = Type::INFO;
 }
 
 void Logger::l(int level, const std::string& message, const std::string& title) {
@@ -254,8 +254,8 @@ void Logger::l(int level, const std::string& message, const std::string& title) 
     std::string spaces(level * 2, ' ');
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
     write_file_locked(spaces + head + message + "\n");
-    if (m_impl->file) {
-        m_impl->file->flush();
+    if (impl_->file) {
+        impl_->file->flush();
     }
 }
 
@@ -270,49 +270,49 @@ float Logger::tp(std::string key) {
         auto duration = end - time_map[key];
         secs = std::chrono::duration_cast<std::chrono::duration<float>>(duration).count();
     } else {
-        m_pThis->w(2, "can't find key of time start");
+        instance_->w(2, "can't find key of time start");
     }
     return secs;
 }
 
 Logger& Logger::operator<<(Type type) {
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
-    m_stat = type;
+    stat_ = type;
     write_console_locked(style_map[type]);
-    return *m_pThis;
+    return *instance_;
 }
 
 Logger& Logger::operator<<(std::ostream& (*op)(std::ostream&)) {
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
     sync_stream_state();
-    (*op)(m_stream);
+    (*op)(stream_);
     const bool flush = is_flushing_manipulator(op);
     write_locked();
     if (flush) {
-        m_impl->console->flush();
-        if (m_stat != Type::PROGRESS) {
-            if (m_impl->file) {
-                m_impl->file->flush();
+        impl_->console->flush();
+        if (stat_ != Type::PROGRESS) {
+            if (impl_->file) {
+                impl_->file->flush();
             }
         }
     }
-    return *m_pThis;
+    return *instance_;
 }
 
 Logger& Logger::operator<<(std::ios& (*pf)(std::ios&)) {
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
     sync_stream_state();
     pf(std::cout);
-    pf(m_stream);
+    pf(stream_);
     write_locked();
-    return *m_pThis;
+    return *instance_;
 }
 
 Logger& Logger::operator<<(std::ios_base& (*pf)(std::ios_base&)) {
     std::lock_guard<std::recursive_mutex> lock(log_mutex);
     sync_stream_state();
     pf(std::cout);
-    pf(m_stream);
+    pf(stream_);
     write_locked();
-    return *m_pThis;
+    return *instance_;
 }

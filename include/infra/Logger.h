@@ -68,13 +68,13 @@ class Logger {
     Logger& operator<<(const T& value) {
         std::lock_guard<std::recursive_mutex> lock(log_mutex);
         sync_stream_state();
-        m_stream << value;
-        std::cout.flags(m_stream.flags());
-        std::cout.precision(m_stream.precision());
-        std::cout.fill(m_stream.fill());
-        std::cout.width(m_stream.width());
+        stream_ << value;
+        std::cout.flags(stream_.flags());
+        std::cout.precision(stream_.precision());
+        std::cout.fill(stream_.fill());
+        std::cout.width(stream_.width());
         write_locked();
-        return *m_pThis;
+        return *instance_;
     };
 
     int precision(int digits);
@@ -104,9 +104,9 @@ class Logger {
     void write_locked();
     void write_console_locked(const std::string& text);
     void write_file_locked(const std::string& text);
-    static Type m_stat;
-    static std::string m_FileName;
-    static Logger* m_pThis;
-    static std::ostringstream m_stream;
-    Impl* m_impl;
+    static Type stat_;
+    static std::string fileName_;
+    static Logger* instance_;
+    static std::ostringstream stream_;
+    Impl* impl_;
 };

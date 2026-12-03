@@ -298,9 +298,9 @@ std::vector<std::string> Pheno::read_sublist(std::string sublist_file, std::vect
     return subject_list;
 }
 
-void Pheno::read_checkMPSample(std::string m_file) {
+void Pheno::read_checkMPSample(std::string sample_files) {
     std::vector<std::string> mfiles;
-    boost::split(mfiles, m_file, boost::is_any_of("\t "));
+    boost::split(mfiles, sample_files, boost::is_any_of("\t "));
     if (mfiles.size() > 0) {
         read_psam(mfiles[0]);
     }

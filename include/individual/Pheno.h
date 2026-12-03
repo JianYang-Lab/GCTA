@@ -71,7 +71,7 @@ class Pheno {
     void read_fam(std::string fam_file);
     void read_sample(std::string sample_file);
     void read_psam(std::string psam_file);
-    void read_checkMPSample(std::string m_file);
+    void read_checkMPSample(std::string sample_files);
     void update_pheno(std::vector<std::string>& indi_marks, std::vector<double>& phenos);
     void update_sex(std::vector<std::string>& indi_marks, std::vector<double>& sex);
     void reinit();

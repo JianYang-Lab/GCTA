@@ -1376,16 +1376,16 @@ void Geno::sum_geno_x(uint64_t* genobuf, int num_marker) {
         int all_miss = odd_ct - both_ct;
         int all_AA = num_keep_sample - odd_ct - even_ct + both_ct;
 
-        int m_BB = both_ct_m;
-        int m_AB = even_ct_m - both_ct_m;
-        int m_miss = odd_ct_m - both_ct_m;
-        int m_AA = num_male_keep_sample - odd_ct_m - even_ct_m + both_ct_m;
+        int male_BB = both_ct_m;
+        int male_AB = even_ct_m - both_ct_m;
+        int male_miss = odd_ct_m - both_ct_m;
+        int male_AA = num_male_keep_sample - odd_ct_m - even_ct_m + both_ct_m;
 
         std::ostringstream os;
         int raw_index_marker = num_marker_freq + cur_marker_index;
         os << marker->get_marker(marker->getRawIndex(raw_index_marker)) << "\t";
-        os << m_AA << "\t" << m_AB << "\t" << m_BB << "\t" << m_miss << "\t";
-        os << all_AA - m_AA << "\t" << all_AB - m_AB << "\t" << all_BB - m_BB << "\t" << all_miss - m_miss;
+        os << male_AA << "\t" << male_AB << "\t" << male_BB << "\t" << male_miss << "\t";
+        os << all_AA - male_AA << "\t" << all_AB - male_AB << "\t" << all_BB - male_BB << "\t" << all_miss - male_miss;
 
         out_contents[cur_marker_index] = os.str();
     }
@@ -1796,20 +1796,20 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                     uint32_t rqa_idx_lowbits = CTZ64U(cur_include_halfword); // tailing zero
                     uint64_t halfword_invshifted = (~cur_include_halfword) >> rqa_idx_lowbits;
                     uint64_t raw_quaterarr_curblock_unmasked[num_marker];
-                    int m_bit = rqa_idx_lowbits * 2;
+                    int bit_shift = rqa_idx_lowbits * 2;
                     for (int i = 0; i != num_marker; i++) {
-                        raw_quaterarr_curblock_unmasked[i] = raw_quaterarr_word[i] >> m_bit;
+                        raw_quaterarr_curblock_unmasked[i] = raw_quaterarr_word[i] >> bit_shift;
                     }
                     uint32_t rqa_block_len = CTZ64U(halfword_invshifted); // find another keep
                     uint32_t block_len_limit = kBitsPerWordD2 - word_write_halfshift;
-                    m_bit = 2 * word_write_halfshift;
+                    bit_shift = 2 * word_write_halfshift;
                     for (int i = 0; i != num_marker; i++) {
-                        cur_output_word[i] |= raw_quaterarr_curblock_unmasked[i] << m_bit; // avoid overwrite current saved bits
+                        cur_output_word[i] |= raw_quaterarr_curblock_unmasked[i] << bit_shift; // avoid overwrite current saved bits
                     }
                     if (rqa_block_len < block_len_limit) {     // 2  16
                         word_write_halfshift += rqa_block_len; // 0 2
-                        m_bit = 2 * word_write_halfshift;
-                        uint64_t bit_mask = (k1LU << m_bit) - k1LU;
+                        bit_shift = 2 * word_write_halfshift;
+                        uint64_t bit_mask = (k1LU << bit_shift) - k1LU;
                         for (int i = 0; i != num_marker; i++) {
                             cur_output_word[i] &= bit_mask; // mask high end, and keep low needed bits
                         }

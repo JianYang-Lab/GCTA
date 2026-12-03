@@ -45,23 +45,23 @@ void addMFileListsOption(std::string key_store, std::string append_string, std::
             LOGGER.e(0, "no " + key_name + " parameter found");
         }
 
-        std::vector<std::string> m_files;
-        std::ifstream m_file(list_filename);
+        std::vector<std::string> file_names;
+        std::ifstream list_file(list_filename);
         std::string line;
-        while (std::getline(m_file, line)) {
+        while (std::getline(list_file, line)) {
             std::istringstream iss(line);
             std::string file_name;
             if (!(iss >> file_name)) {
                 continue;
             }
             boost::replace_all(file_name, "\r", "");
-            m_files.push_back(file_name);
+            file_names.push_back(file_name);
         }
-        m_file.close();
+        list_file.close();
 
-        if (m_files.size() > 0) {
+        if (file_names.size() > 0) {
             std::set<std::string> unique_mfiles;
-            auto ends = std::remove_if(m_files.begin(), m_files.end(),
+            auto ends = std::remove_if(file_names.begin(), file_names.end(),
                                        [&unique_mfiles](const std::string& item) {
                                            if (unique_mfiles.find(item) != unique_mfiles.end()) {
                                                return true;
@@ -69,10 +69,10 @@ void addMFileListsOption(std::string key_store, std::string append_string, std::
                                            unique_mfiles.insert(item);
                                            return false;
                                        });
-            m_files.erase(ends, m_files.end());
+            file_names.erase(ends, file_names.end());
 
             std::vector<std::string> mc_files;
-            for (auto& file_name : m_files) {
+            for (auto& file_name : file_names) {
                 std::string t2_fname;
                 if (file_name.size() < append_string.size()) {
                     t2_fname = file_name + append_string;

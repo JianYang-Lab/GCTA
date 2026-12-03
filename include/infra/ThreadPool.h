@@ -47,7 +47,7 @@ class ThreadPool {
         return *this;
     };
 
-    static ThreadPool* m_pThis;
+    static ThreadPool* instance_;
 
     void MainLoop();
 
