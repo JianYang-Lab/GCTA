@@ -820,3 +820,69 @@ gcta_add_unit_test(analysis.reml_branch_edges reml_branch_edges_test
         remlprediction remlresidual remlsamplelayout withinfamilyreml logger Eigen3::Eigen
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
+
+foreach(scenario IN ITEMS
+    option_conflicts suppression_warnings legacy_filters dosage_filters two_datasets legacy_dispatch)
+    gcta_add_regression_test(cli.matrix.${scenario} test_cli_matrix.py ${scenario} integration)
+endforeach()
+
+foreach(scenario IN ITEMS
+    psam_layouts pheno_errors sex_filter covar_errors covar_headers test_covar_without_data)
+    gcta_add_regression_test(pheno.matrix.${scenario} test_pheno_covar_matrix.py ${scenario} integration)
+endforeach()
+
+gcta_add_regression_test(workflow.pcadjust_qc test_pcadjust_matrix.py nonfatal_qc integration)
+gcta_add_regression_test(workflow.pcadjust_negative_variance test_pcadjust_matrix.py negative_variance integration)
+gcta_add_regression_test(error.pcadjust_missing_metafile test_pcadjust_matrix.py missing_metafile integration)
+
+gcta_add_regression_test(workflow.pca_loading_ref_allele test_pca_matrix.py pc_loading_ref_allele integration)
+gcta_add_regression_test(workflow.project_loading_allele_swap test_pca_matrix.py project_allele_swap integration)
+gcta_add_regression_test(error.project_loading_too_many test_pca_matrix.py project_too_many integration)
+
+gcta_add_regression_test(analysis.fst_three_populations test_population_matrix.py fst_three_populations integration)
+gcta_add_regression_test(workflow.paa_allele_table test_population_matrix.py paa_allele_table integration)
+gcta_add_regression_test(workflow.hapmap_distance_edges test_population_matrix.py distance_edges integration)
+
+gcta_add_regression_test(analysis.ld_secondary_blocks test_ld_matrix.py spread_secondary integration)
+gcta_add_regression_test(error.ld_matrix_errors test_ld_matrix.py ld_errors integration)
+
+gcta_add_regression_test(workflow.mbat_gene_snpset test_fastbat_matrix.py mbat_gene_snpset integration)
+gcta_add_regression_test(workflow.fastbat_large_skips test_fastbat_matrix.py fastbat_large_skips integration)
+
+gcta_add_regression_test(error.gsmr_option_matrix test_mr_matrix.py gsmr_options_errors integration)
+gcta_add_regression_test(workflow.gsmr_reverse test_mr_matrix.py gsmr_reverse integration)
+gcta_add_regression_test(workflow.gsmr_qc test_mr_matrix.py gsmr_qc integration)
+gcta_add_regression_test(workflow.gsmr_effect_multi test_mr_matrix.py gsmr_effect_multi integration)
+gcta_add_regression_test(workflow.gsmr_short_instruments test_mr_matrix.py gsmr_short_instruments integration)
+gcta_add_regression_test(workflow.gsmr_reverse_heidi test_mr_matrix.py gsmr_reverse_heidi integration)
+gcta_add_regression_test(workflow.mtcojo_qc test_mr_matrix.py mtcojo_qc integration)
+gcta_add_regression_test(error.mtcojo_ld_errors test_mr_matrix.py mtcojo_ld_errors integration)
+gcta_add_regression_test(error.mtcojo_short_ldsc test_mr_matrix.py mtcojo_short_ldsc integration)
+gcta_add_regression_test(error.mtcojo_gsmr_short test_mr_matrix.py mtcojo_gsmr_short integration)
+gcta_add_regression_test(workflow.mtcojo_freq_qc test_mr_matrix.py mtcojo_freq_qc integration)
+
+gcta_add_unit_test(data.pheno_covar_internal pheno_covar_internal_test
+    LIBRARIES covar pheno logger optionio utils statlib
+    MATH
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
+foreach(scenario IN ITEMS
+    bgen_index_corrupt bgen_header_variants format_edges ref_allele_edges chromosome_filters pvar_edges)
+    gcta_add_regression_test(analysis.marker_matrix.${scenario} test_marker_matrix.py ${scenario} integration)
+endforeach()
+
+gcta_add_regression_test(analysis.grm_matrix.operations test_grm_matrix.py grm_operations integration)
+gcta_add_regression_test(analysis.grm_matrix.errors test_grm_matrix.py grm_errors integration)
+gcta_add_regression_test(analysis.grm_matrix.manipulation_errors test_grm_matrix.py grm_manipulation_errors integration)
+
+foreach(scenario IN ITEMS
+    legacy_updates legacy_filters legacy_dosage_edges legacy_multifile_edges subpopulation_edges)
+    gcta_add_regression_test(analysis.genotype_matrix.${scenario} test_genotype_matrix.py ${scenario} integration)
+endforeach()
+
+gcta_add_regression_test(analysis.geno_matrix.option_errors test_geno_matrix.py option_errors integration)
+
+foreach(scenario IN ITEMS
+    vg_estimators grammar_features error_paths binary_features burden_features)
+    gcta_add_regression_test(analysis.fastgwa_matrix.${scenario} test_fastgwa_matrix.py ${scenario} integration)
+endforeach()
