@@ -1,5 +1,7 @@
 # Development guide
 
+See [Known issues](known_issues.md) for documented defects and preserved legacy quirks before changing analysis code.
+
 ## Source layout
 
 The v2 implementation uses mirrored source and header directories:

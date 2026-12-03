@@ -36,7 +36,9 @@ third_party/       plink-ng (git submodule), Pgenlib, zstd wrapper.
 cmake/          CPM.cmake, toolchain files.
 resources/      desktop entry + icons.
 scripts/        HPC and macOS helper scripts.
-docs/           (mostly empty) Sphinx-style manual.
+docs/           development guide (docs/development/dev.md), known issues
+                (docs/development/known_issues.md), build docs, change notes and the
+                Sphinx-style manual.
 tests/          unit tests, regression scripts, CLI ledger and differential harness.
 ```
 
@@ -45,6 +47,8 @@ library per `.cpp` file auto-globbed recursively from `src/`. There is no
 separate legacy library any more: `src/cli/LegacyOptions.cpp` becomes the
 `legacyoptions` library, whose CMake link list names every driver it dispatches to.
 Legacy flags and the v2 supported-flag list are declared in `src/cli/LegacyOptionSpec.cpp`; v2 tokenization uses the same table through its `Opaque`/`Any` entries.
+
+Known defects and preserved legacy quirks are listed in `docs/development/known_issues.md`. Read it before changing analysis code, and do not "fix" a preserved legacy quirk without an explicit decision: the legacy CLI must stay byte-identical to the pinned reference binary.
 
 ## Two-layer architecture (IMPORTANT)
 
