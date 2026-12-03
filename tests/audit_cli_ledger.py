@@ -17,6 +17,7 @@ def parsed_flags(source):
     spec_source = (source / "src/cli/LegacyOptionSpec.cpp").read_text(encoding="utf-8")
     v2 = set()
     legacy = set()
+    bare_legacy = set()
     for body in SPEC_PATTERN.findall(spec_source):
         flag_match = re.search(r'"(--[^"]+)"', body)
         if not flag_match:
@@ -24,9 +25,11 @@ def parsed_flags(source):
         flag = flag_match.group(1)
         if "cli::LegacyOptionId::" in body:
             legacy.add(flag)
+            if "OptionArity::Zero" in body:
+                bare_legacy.add(flag)
         if re.search(r"true\s*$", body):
             v2.add(flag)
-    return v2, legacy
+    return v2, legacy, bare_legacy
 
 
 def available_tests(build):
@@ -42,7 +45,7 @@ def available_tests(build):
 def audit(source, build):
     ledger_path = source / "tests/cli_ledger.json"
     ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
-    v2, legacy = parsed_flags(source)
+    v2, legacy, bare_legacy = parsed_flags(source)
     expected = v2 | legacy
     entries = ledger["flags"]
     actual = set(entries)
@@ -80,6 +83,18 @@ def audit(source, build):
                 errors.append(f"{flag}: missing dispatch evidence")
             if not entry.get("threads"):
                 errors.append(f"{flag}: missing threading evidence")
+            error_tests = entry.get("error_tests")
+            if error_tests is None and not entry.get("error_path_none"):
+                errors.append(f"{flag}: covered without error_tests or an error_path_none reason")
+            error_tests = error_tests or []
+            if entry.get("error_path_none") and flag not in bare_legacy:
+                errors.append(f"{flag}: error_path_none is only allowed for bare boolean flags")
+            if not entry.get("error_path_none") and len(set(entry.get("tests", [])) | set(error_tests)) < 2:
+                errors.append(f"{flag}: needs a valid-path and an error-path test")
+            if build:
+                for test in error_tests:
+                    if test not in tests:
+                        errors.append(f"{flag}: mapped error ctest does not exist: {test}")
         if status == "excluded" and not entry.get("details"):
             errors.append(f"{flag}: exclusion lacks attempted paths and required conditions")
         implementation = entry.get("implementation_status")

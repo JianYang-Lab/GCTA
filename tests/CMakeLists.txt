@@ -895,6 +895,35 @@ foreach(scenario IN ITEMS
     gcta_add_regression_test(analysis.fastgwa_matrix.${scenario} test_fastgwa_matrix.py ${scenario} integration)
 endforeach()
 
+# Independent numerical oracles for flags that previously had only a baseline comparison.
+gcta_add_regression_test(analysis.pca_oracle test_pca_oracle.py pca unit)
+gcta_add_regression_test(analysis.prevalence_oracle.univariate test_prevalence_oracle.py univariate unit)
+gcta_add_regression_test(analysis.prevalence_oracle.bivariate test_prevalence_oracle.py bivariate unit)
+gcta_add_regression_test(analysis.mlma_oracle.mlma test_mlma_oracle.py mlma unit)
+gcta_add_regression_test(analysis.mlma_oracle.subtract test_mlma_oracle.py subtract unit)
+gcta_add_regression_test(analysis.mlma_oracle.no_adjust test_mlma_oracle.py no_adjust unit)
+gcta_add_regression_test(analysis.mlma_oracle.no_preadj test_mlma_oracle.py no_preadj unit)
+gcta_add_regression_test(analysis.reml_grid.univariate test_reml_grid_oracle.py univariate unit)
+gcta_add_regression_test(analysis.reml_grid.no_constrain test_reml_grid_oracle.py no_constrain unit)
+gcta_add_regression_test(analysis.reml_grid.bivariate test_reml_grid_oracle.py bivariate unit)
+gcta_add_regression_test(analysis.reml_grid.allow_no_converge test_reml_grid_oracle.py allow_no_converge unit)
+gcta_add_regression_test(analysis.fastgwa_oracle.lr test_fastgwa_oracle.py lr unit)
+gcta_add_regression_test(analysis.fastgwa_oracle.mlm test_fastgwa_oracle.py mlm unit)
+gcta_add_regression_test(analysis.fastgwa_oracle.exact test_fastgwa_oracle.py exact unit)
+gcta_add_regression_test(analysis.ld_oracle.score test_ld_oracle.py score unit)
+gcta_add_regression_test(analysis.ld_oracle.score_cutoff test_ld_oracle.py score_cutoff unit)
+gcta_add_regression_test(analysis.ld_oracle.score_adjusted test_ld_oracle.py score_adjusted unit)
+gcta_add_regression_test(analysis.ld_oracle.pruning test_ld_oracle.py pruning unit)
+gcta_add_regression_test(analysis.ld_oracle.ld_i test_ld_oracle.py ld_i unit)
+gcta_add_regression_test(analysis.grm_cutoff_oracle test_grm_cutoff_oracle.py cutoff unit)
+
+# Exhaustive subcommand translation and flag error matrices.
+gcta_add_unit_test(cli.subcommand_matrix subcommand_matrix_test LIBRARIES subcommand legacyoptionspec optionspec)
+
+foreach(family IN ITEMS general data grm reml mlma cojo bat ld population simulation v2)
+    gcta_add_regression_test(cli.flag_error.${family} test_flag_error_matrix.py ${family} integration)
+endforeach()
+
 # Compressed output must not depend on how the data is chunked or scheduled.
 gcta_add_unit_test(infra.zfstream_determinism zfstream_determinism_test
     LIBRARIES zfstream Threads::Threads)

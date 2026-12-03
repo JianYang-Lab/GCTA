@@ -26,6 +26,8 @@ must stay byte-identical to the pinned reference binary.
 | K14 | A PgenReader leak is known and not suppressed; the LSan check only runs workflows that do not load genotype data | `tests/run_sanitizer.sh` | Sanitizer gate |
 | K15 | `--ld-step` sets `ldSearch`, which no dispatch reads | `src/cli/LegacyLdOptions.cpp` | subcommand work, 2026-12 |
 | K16 | `joinPath` computes a path separator but never inserts it; it returns `dir + path`, so callers must pass a directory that already ends with a separator | `src/infra/file_utils.cpp` | infra review, 2026-12 |
+| K17 | `--make-grm-alg` without a value crashes with SIGSEGV: `GRM::registerOption` reads `values[0]` of an empty list | `src/analysis/grm/GRM.cpp` | `cli.flag_error.grm` |
+| K18 | `--test-covar` on its own crashes with SIGSEGV: `Covar::registerOption` reads `values[0]` of an empty list | `src/individual/Covar.cpp` | `cli.flag_error.data` |
 
 ## Preserved legacy quirks
 

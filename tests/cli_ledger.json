@@ -77,7 +77,9 @@
   "notes": [
     "All flags from both parsers are enumerated. M1 covers every v2 flag and every legacy terminal main-analysis trigger.",
     "M2 covers every legacy-only modifier; no deferred entries remain. Covered entries map to a passing ctest with observable output, format/error evidence, and 1/4-thread checks where numerical.",
-    "Existing baselines are characterized evidence with source tests/baselines/manifest.json and sanity assertions; new M2 tests do not modify existing baselines."
+    "Existing baselines are characterized evidence with source tests/baselines/manifest.json and sanity assertions; new M2 tests do not modify existing baselines.",
+    "Every covered flag lists error_tests (the cli.flag_error.* matrix generated from the option catalog) or an error_path_none reason; bare boolean flags have no validation path.",
+    "Flags with a *_oracle or reml_grid test use an independent numerical oracle computed inside the test instead of a baseline comparison."
   ],
   "flags": {
     "--HEreg": {
@@ -86,6 +88,8 @@
       "tests": [
         "workflow.hereg"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "legacy option() terminal chain",
@@ -99,6 +103,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.hereg-bivar"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml"
       ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.hereg-bivar with decoded output/numeric checks.",
@@ -114,6 +121,9 @@
       "tests": [
         "analysis.acat",
         "error.acat_missing_input"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -136,6 +146,9 @@
         "filter.remove",
         "filter.exclude",
         "filter.combined"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -160,6 +173,10 @@
         "filter.exclude",
         "filter.combined"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -174,6 +191,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.allowlisted_noops"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "error_path",
       "details": "v2 accepts --bed in the supported flag list but has no active BED loader; the scenario asserts the exact 'no genotype file is specified' diagnostic.",
@@ -191,6 +211,10 @@
         "grm.standard",
         "cli.dispatch"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "dual-path comparison; logs assert both v2 processMain and legacy Accepted options, with decoded outputs compared",
@@ -205,6 +229,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.misc_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.data"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -223,6 +250,9 @@
         "format.make_bed_dense",
         "format.make_bed_bgen"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -236,6 +266,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.components"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -251,6 +284,9 @@
       "tests": [
         "cli.legacy_commands.blup-snp"
       ],
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.blup-snp with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -264,6 +300,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.pgen_inputs"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -280,6 +319,9 @@
         "analysis.burden",
         "analysis.marker_gene_sets"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Binary burden scenarios verify the exact output schema, causal/null genes, variant compaction, empty-gene omission, joint/non-joint models, and 1/4-thread agreement. The known linear burden initialization defect is not characterized as valid behavior. analysis.marker_gene_sets additionally oracles exact gene intervals, VAR_N, and MAF_MEAN; BETA, SE, T, and P are not oracle-validated.",
       "dispatch": "v2 module processMain",
@@ -293,6 +335,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_grammar"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -308,6 +353,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_grammar"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -321,6 +369,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.inversion_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -344,6 +395,10 @@
         "filter.exclude",
         "filter.combined"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -359,6 +414,9 @@
       "tests": [
         "cli.v2_flags.gsmr"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -372,6 +430,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.gsmr_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -387,6 +448,9 @@
       "tests": [
         "cli.v2_flags.gsmr"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -401,6 +465,8 @@
       "tests": [
         "cli.legacy_commands.cojo-select"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -415,6 +481,8 @@
       "tests": [
         "cli.legacy_commands.cojo-select"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.cojo-select with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -428,6 +496,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.cojo-select"
+      ],
+      "error_tests": [
+        "cli.flag_error.cojo"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -443,6 +514,9 @@
       "tests": [
         "cli.legacy_commands.cojo-cond"
       ],
+      "error_tests": [
+        "cli.flag_error.cojo"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.cojo-cond with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -456,6 +530,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.cojo-select"
+      ],
+      "error_tests": [
+        "cli.flag_error.cojo"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -471,6 +548,8 @@
       "tests": [
         "cli.legacy_commands.cojo-select"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.cojo-select with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -484,6 +563,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.cojo-select"
+      ],
+      "error_tests": [
+        "cli.flag_error.cojo"
       ],
       "evidence": "characterization",
       "details": "M2 COJO scenario enables genomic control and asserts decoded selection output plus 1/4-thread agreement.",
@@ -499,6 +581,8 @@
       "tests": [
         "workflow.cojo_joint"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "legacy option() terminal chain",
@@ -512,6 +596,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.cojo-select"
+      ],
+      "error_tests": [
+        "cli.flag_error.cojo"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -527,6 +614,9 @@
       "tests": [
         "cli.legacy_commands.cojo-sblup"
       ],
+      "error_tests": [
+        "cli.flag_error.cojo"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.cojo-sblup with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -541,6 +631,8 @@
       "tests": [
         "cli.legacy_commands.cojo-select"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.cojo-select with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -555,6 +647,8 @@
       "tests": [
         "cli.legacy_commands.cojo-select"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.cojo-select with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -568,6 +662,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.cojo-select"
+      ],
+      "error_tests": [
+        "cli.flag_error.cojo"
       ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.cojo-select with decoded output/numeric checks.",
@@ -583,6 +680,9 @@
       "tests": [
         "cli.legacy_commands.cojo-select"
       ],
+      "error_tests": [
+        "cli.flag_error.cojo"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -596,6 +696,10 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_lr"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -612,6 +716,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_lr"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -625,6 +732,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.pruning"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -640,6 +750,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_binary"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -654,6 +767,8 @@
       "tests": [
         "cli.legacy_modifiers.reml_inputs"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -668,6 +783,10 @@
       "tests": [
         "cli.v2_flags.partitions",
         "grm.xchr"
+      ],
+      "error_tests": [
+        "cli.flag_error.grm",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Partitioned GRM/sex/dosage-compensation behavior asserted against full GRM and independent X oracle.",
@@ -684,6 +803,9 @@
       "tests": [
         "cli.v2_flags.gsmr"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -698,6 +820,8 @@
       "tests": [
         "cli.legacy_modifiers.grm_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -711,6 +835,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.multifile"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "characterization",
       "details": "v2 has no dosage reader; with PLINK input the flag is a no-op and the scenario asserts the expected GRM rather than a dosage effect.",
@@ -727,6 +854,9 @@
       "tests": [
         "format.beagle_dosage"
       ],
+      "error_tests": [
+        "cli.flag_error.data"
+      ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -742,6 +872,9 @@
         "cli.v2_flags.bgen_dosage",
         "format.bgen_make_bed_dosage"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -756,6 +889,9 @@
       "tests": [
         "format.mach_dosage"
       ],
+      "error_tests": [
+        "cli.flag_error.data"
+      ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -769,6 +905,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.dosage_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.data"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -792,6 +931,9 @@
         "workflow.ecojo_no_signal",
         "workflow.ecojo_collinear"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -814,6 +956,9 @@
         "workflow.ecojo_no_signal",
         "workflow.ecojo_collinear"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -828,6 +973,9 @@
       "tests": [
         "workflow.ecojo_blup"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -841,6 +989,9 @@
       "status": "covered",
       "tests": [
         "workflow.ecojo_collinear"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -857,6 +1008,9 @@
         "cli.v2_flags.ecojo",
         "workflow.ecojo_backward"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -870,6 +1024,9 @@
       "status": "covered",
       "tests": [
         "workflow.ecojo_select"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -891,6 +1048,9 @@
         "workflow.gsmr_overlap_ldsc",
         "workflow.gsmr_overlap_correlation",
         "error.gsmr_overlap_invalid"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Exact effect-plot schema (trait and effect begin/end blocks, 12 SNP rows) and per-SNP exposure/outcome b and se match the fixture statistics at 1 and 4 threads.",
@@ -914,6 +1074,9 @@
         "workflow.ecojo_no_signal",
         "workflow.ecojo_collinear"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -929,6 +1092,9 @@
         "cli.v2_flags.fastgwa_ge",
         "analysis.fastgwa_he_envir"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "analysis.fastgwa_he_envir independently recomputes HE Vg/P at rho=0, 0.5, and 1 using the environment scores and asserts the optimal-rho output; association 2df results and GRM construction are not claimed.",
       "dispatch": "v2 module processMain",
@@ -943,6 +1109,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_ge",
         "analysis.fastgwa_he_envir"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "analysis.fastgwa_he_envir with --est-vg HE independently recomputes Vg/P over rho=0, 0.5, and 1 and asserts the optimal-rho output; association 2df results and GRM construction are not claimed.",
@@ -969,6 +1138,10 @@
         "format.make_bed_dense",
         "format.make_bed_bgen"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -984,6 +1157,9 @@
       "tests": [
         "cli.legacy_modifiers.filters"
       ],
+      "error_tests": [
+        "cli.flag_error.data"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -998,6 +1174,9 @@
       "tests": [
         "cli.legacy_modifiers.filters"
       ],
+      "error_tests": [
+        "cli.flag_error.data"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -1011,6 +1190,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.filters"
+      ],
+      "error_tests": [
+        "cli.flag_error.data"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -1035,6 +1217,10 @@
         "workflow.fastbat",
         "workflow.mbat"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -1050,6 +1236,9 @@
       "tests": [
         "cli.legacy_modifiers.filters"
       ],
+      "error_tests": [
+        "cli.flag_error.data"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -1063,6 +1252,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.filters"
+      ],
+      "error_tests": [
+        "cli.flag_error.data"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -1078,6 +1270,9 @@
       "tests": [
         "cli.legacy_modifiers.filters"
       ],
+      "error_tests": [
+        "cli.flag_error.data"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -1091,6 +1286,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.components"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1106,6 +1304,9 @@
       "tests": [
         "cli.legacy_commands.fastbat-set"
       ],
+      "error_tests": [
+        "cli.flag_error.bat"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.fastbat-set with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -1119,6 +1320,9 @@
       "status": "covered",
       "tests": [
         "workflow.fastbat"
+      ],
+      "error_tests": [
+        "cli.flag_error.bat"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -1134,6 +1338,9 @@
       "tests": [
         "cli.legacy_commands.fastbat-set"
       ],
+      "error_tests": [
+        "cli.flag_error.bat"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -1147,6 +1354,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.fastbat-seg"
+      ],
+      "error_tests": [
+        "cli.flag_error.bat"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -1162,6 +1372,9 @@
       "tests": [
         "cli.legacy_commands.fastbat-set"
       ],
+      "error_tests": [
+        "cli.flag_error.bat"
+      ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -1175,6 +1388,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.fastbat-set"
+      ],
+      "error_tests": [
+        "cli.flag_error.bat"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -1190,6 +1406,8 @@
       "tests": [
         "cli.legacy_commands.fastbat-seg"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -1203,6 +1421,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.obsolete_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1218,6 +1439,9 @@
       "tests": [
         "cli.v2_flags.obsolete_errors"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -1231,10 +1455,14 @@
       "status": "covered",
       "tests": [
         "workflow.fastgwa_lr",
-        "model.lr_roundtrip"
+        "model.lr_roundtrip",
+        "analysis.fastgwa_oracle.lr"
       ],
-      "evidence": "characterization",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1246,10 +1474,14 @@
       "status": "covered",
       "tests": [
         "workflow.fastgwa_mlm",
-        "model.mlm_roundtrip"
+        "model.mlm_roundtrip",
+        "analysis.fastgwa_oracle.mlm"
       ],
-      "evidence": "characterization",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1262,6 +1494,9 @@
       "tests": [
         "workflow.fastgwa_glmm",
         "model.glmm_roundtrip"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "characterization",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
@@ -1276,10 +1511,14 @@
       "status": "covered",
       "tests": [
         "workflow.fastgwa_exact",
-        "model.exact_roundtrip"
+        "model.exact_roundtrip",
+        "analysis.fastgwa_oracle.exact"
       ],
-      "evidence": "characterization",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "v2 module processMain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -1291,6 +1530,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_ge"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1306,6 +1548,9 @@
       "tests": [
         "geno.decoding",
         "cli.dispatch"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -1323,6 +1568,8 @@
         "legacy.freq_v1",
         "cli.dispatch"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "dual-path comparison; logs assert both v2 processMain and legacy Accepted options, with decoded outputs compared",
@@ -1342,6 +1589,9 @@
         "geno.sum_x",
         "error.freqx_no_x"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -1356,6 +1606,8 @@
       "tests": [
         "workflow.fst"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "legacy option() terminal chain",
@@ -1370,6 +1622,9 @@
       "tests": [
         "cli.v2_flags.inversion_errors"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -1383,6 +1638,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.raw-files"
+      ],
+      "error_tests": [
+        "cli.flag_error.general"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -1399,6 +1657,9 @@
         "analysis.acat",
         "error.acat_missing_input"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -1412,6 +1673,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.filters"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1428,6 +1692,9 @@
         "cli.v2_flags.fastgwa_ge",
         "analysis.fastgwa_he_envir"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "analysis.fastgwa_he_envir with --grid-size 3 asserts exactly three HE grid points with independently recomputed Vg/P at rho=0, 0.5, and 1 plus the optimal-rho output; association 2df results and GRM construction are not claimed.",
       "dispatch": "v2 module processMain",
@@ -1441,6 +1708,10 @@
       "status": "covered",
       "tests": [
         "workflow.hereg"
+      ],
+      "error_tests": [
+        "cli.flag_error.grm",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -1457,6 +1728,9 @@
       "tests": [
         "cli.legacy_modifiers.grm_controls"
       ],
+      "error_tests": [
+        "cli.flag_error.grm"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -1471,6 +1745,8 @@
       "tests": [
         "cli.legacy_commands.grm-align"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.grm-align with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -1484,6 +1760,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.grm_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.grm"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -1499,6 +1778,10 @@
       "tests": [
         "cli.v2_flags.pruning"
       ],
+      "error_tests": [
+        "cli.flag_error.grm",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -1512,10 +1795,14 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.grm_controls"
+        "cli.legacy_modifiers.grm_controls",
+        "analysis.grm_cutoff_oracle"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [
+        "cli.flag_error.grm"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -1527,6 +1814,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.grm_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.grm"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -1541,6 +1831,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.pruning"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1571,6 +1864,9 @@
         "model.exact_roundtrip",
         "model.glmm_roundtrip"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -1584,6 +1880,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.gsmr_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "error_path",
       "details": "Obsolete option is rejected with the exact diagnostic '--gsmr-alg has been superseded by --gsmr-direction.'; no success-path mapping is claimed.",
@@ -1606,6 +1905,9 @@
         "workflow.gsmr_overlap_correlation",
         "error.gsmr_overlap_invalid"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Direction 2 only: exact EXP/OUT and OUT/EXP b, se, and p match the fixture ratio at 1 and 4 threads, including the compressed flipped-allele fixture.",
       "dispatch": "v2 module processMain",
@@ -1623,6 +1925,9 @@
         "workflow.gsmr_correlated",
         "workflow.gsmr_heidi"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -1636,6 +1941,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.gsmr"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1651,6 +1959,9 @@
       "tests": [
         "workflow.gsmr",
         "cli.v2_flags.gsmr"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "At --gsmr-snp 5 with all other arguments identical, the v2 GSMR module reruns the canonical --gsmr-snp-min 5 analysis at 1 and 4 threads; exact .gsmr bytes match, inheriting the independently computed b/se/p and 12-SNP instrument count. v2 dispatch is checked via the option listing and GSMR completion marker, not legacy fallback.",
@@ -1673,6 +1984,9 @@
         "workflow.gsmr_overlap_correlation",
         "error.gsmr_overlap_invalid"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "At tested --gsmr-snp-min values 2, 5, and 10, exact instrument/HEIDI-retained counts (2, 12, and 11 SNPs) are asserted at 1 and 4 threads; arbitrary thresholds are not claimed.",
       "dispatch": "v2 module processMain",
@@ -1694,6 +2008,9 @@
         "workflow.gsmr_overlap_correlation",
         "error.gsmr_overlap_invalid"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Overlap paths only: --gsmr-so 0 asserts exact overlap b/se/p and LD score regression completion, --gsmr-so 1 asserts exact overlap b/se/p and the independent null-SNP correlation, and --gsmr-so 2 asserts its exact invalid-value diagnostic. Ordinary single-trait GSMR paths are not claimed.",
       "dispatch": "v2 module processMain",
@@ -1709,6 +2026,9 @@
         "cli.v2_flags.gsmr",
         "workflow.mtcojo_beta_heidi"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "On the MTCOJO path only, --gsmr2-beta with --heidi-thresh 0 0.3 asserts the exact 8/10 bxy-restricted and 9-retained sets, the rs4 pleiotropic SNP, and independent bxy/se; the GSMR2 extra output column is not asserted.",
       "dispatch": "v2 module processMain",
@@ -1722,6 +2042,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_exact"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1737,6 +2060,9 @@
       "tests": [
         "cli.legacy_commands.gwas-adj-pc"
       ],
+      "error_tests": [
+        "cli.flag_error.population"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.gwas-adj-pc with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -1750,6 +2076,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.gwas-adj-pc"
+      ],
+      "error_tests": [
+        "cli.flag_error.population"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -1765,6 +2094,9 @@
       "tests": [
         "cli.v2_flags.gsmr"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -1778,6 +2110,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.reml_inputs"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -1793,6 +2128,9 @@
       "tests": [
         "cli.legacy_modifiers.reml_inputs"
       ],
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -1807,6 +2145,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_exact"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -1820,6 +2161,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.hapmap-genet-dst"
+      ],
+      "error_tests": [
+        "cli.flag_error.simulation"
       ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.hapmap-genet-dst with decoded output/numeric checks.",
@@ -1836,6 +2180,9 @@
         "cli.v2_flags.bgen_dosage",
         "format.bgen_make_bed_dosage"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Explicit 0.88 threshold produces four independently predicted hard-call changes and exact BED/BIM/FAM bytes at 1 and 4 threads.",
       "dispatch": "v2 module processMain",
@@ -1849,6 +2196,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.gsmr_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1876,6 +2226,9 @@
         "workflow.mtcojo_beta_heidi",
         "error.mtcojo_missing_ld"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "On the MTCOJO path only, --gsmr2-beta with --heidi-thresh 0 0.3 asserts the exact 8/10 bxy-restricted and 9-retained sets, the rs4 pleiotropic SNP, and independent bxy/se; the GSMR2 extra output column is not asserted.",
       "dispatch": "v2 module processMain",
@@ -1890,6 +2243,8 @@
       "tests": [
         "cli.legacy_commands.ibc"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.ibc with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -1904,6 +2259,8 @@
       "tests": [
         "cli.legacy_commands.ibc"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -1917,6 +2274,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.dosage_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.data"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -1932,6 +2292,9 @@
       "tests": [
         "cli.v2_flags.filters"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -1945,6 +2308,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.inversion_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -1964,6 +2330,9 @@
         "model.exact_roundtrip",
         "model.glmm_roundtrip"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "characterization",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "v2 module processMain",
@@ -1977,6 +2346,10 @@
       "status": "covered",
       "tests": [
         "format.make_bed"
+      ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
       ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -1993,6 +2366,9 @@
       "tests": [
         "cli.legacy_commands.ld"
       ],
+      "error_tests": [
+        "cli.flag_error.ld"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.ld with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2008,6 +2384,9 @@
         "cli.legacy_commands.ld-file",
         "error.ld_file_sparse"
       ],
+      "error_tests": [
+        "cli.flag_error.ld"
+      ],
       "evidence": "independent_oracle",
       "details": "Reads a per-SNP LD score file and writes regional means; asserts the LD-score identity, the regional mean, finite values, and identical 1/4-thread output. A sparse three-SNP score file fails with the regional-block diagnostic instead of crashing.",
       "dispatch": "legacy option() terminal chain",
@@ -2020,10 +2399,13 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.ld_controls"
+        "cli.legacy_modifiers.ld_controls",
+        "analysis.ld_oracle.ld_i"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -2035,6 +2417,9 @@
       "status": "covered",
       "tests": [
         "analysis.ld"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -2050,6 +2435,8 @@
       "tests": [
         "cli.legacy_commands.ld-max-rsq"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.ld-max-rsq with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2064,6 +2451,9 @@
       "tests": [
         "legacy.ld_pruning"
       ],
+      "error_tests": [
+        "cli.flag_error.ld"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "legacy option() terminal chain",
@@ -2076,10 +2466,14 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.ld_controls"
+        "cli.legacy_modifiers.ld_controls",
+        "analysis.ld_oracle.pruning"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [
+        "cli.flag_error.ld"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -2090,10 +2484,14 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.ld_controls"
+        "cli.legacy_modifiers.ld_controls",
+        "analysis.ld_oracle.score_cutoff"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [
+        "cli.flag_error.ld"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -2104,8 +2502,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "legacy.ld_score"
+        "legacy.ld_score",
+        "analysis.ld_oracle.score"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "legacy option() terminal chain",
@@ -2118,10 +2519,13 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.ld_controls"
+        "cli.legacy_modifiers.ld_controls",
+        "analysis.ld_oracle.score_adjusted"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -2133,6 +2537,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.ld-score-multi"
+      ],
+      "error_tests": [
+        "cli.flag_error.ld"
       ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.ld-score-multi with decoded output/numeric checks.",
@@ -2148,6 +2555,9 @@
       "tests": [
         "cli.legacy_commands.ld-score-region"
       ],
+      "error_tests": [
+        "cli.flag_error.ld"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.ld-score-region with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2162,6 +2572,9 @@
       "tests": [
         "cli.legacy_commands.ld"
       ],
+      "error_tests": [
+        "cli.flag_error.ld"
+      ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -2175,6 +2588,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.ld_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.ld"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -2193,6 +2609,10 @@
         "legacy.ld_score",
         "legacy.ld_pruning"
       ],
+      "error_tests": [
+        "cli.flag_error.ld",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -2208,6 +2628,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_exact"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -2222,6 +2645,9 @@
       "tests": [
         "cli.v2_flags.inversion_errors"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -2235,6 +2661,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_exact"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -2253,6 +2682,9 @@
         "model.exact_roundtrip",
         "model.glmm_roundtrip"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "characterization",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "v2 module processMain",
@@ -2266,6 +2698,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.inversion_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -2281,6 +2716,9 @@
       "tests": [
         "cli.legacy_commands.mbat-set"
       ],
+      "error_tests": [
+        "cli.flag_error.bat"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.mbat-set with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2294,6 +2732,9 @@
       "status": "covered",
       "tests": [
         "workflow.mbat"
+      ],
+      "error_tests": [
+        "cli.flag_error.bat"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -2309,6 +2750,8 @@
       "tests": [
         "cli.legacy_commands.mbat-set"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -2322,6 +2765,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.mbat-set"
+      ],
+      "error_tests": [
+        "cli.flag_error.bat"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -2337,6 +2783,9 @@
       "tests": [
         "cli.legacy_commands.mbat-set"
       ],
+      "error_tests": [
+        "cli.flag_error.bat"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -2350,6 +2799,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.mbat-set"
+      ],
+      "error_tests": [
+        "cli.flag_error.bat"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -2365,6 +2817,8 @@
       "tests": [
         "cli.legacy_commands.mbat-set"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -2393,6 +2847,10 @@
         "geno.sum_x",
         "error.freqx_no_x"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -2408,6 +2866,10 @@
       "tests": [
         "cli.v2_flags.pruning",
         "cli.legacy_commands.make-bk"
+      ],
+      "error_tests": [
+        "cli.flag_error.grm",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Both v2 and legacy pruning/bK paths independently assert thresholded GRM values, preserved counts and IDs, and 1/4-thread agreement.",
@@ -2430,6 +2892,9 @@
         "grm.snp_merge",
         "grm.partitions"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -2444,6 +2909,9 @@
       "tests": [
         "format.make_bed",
         "cli.dispatch"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -2461,6 +2929,9 @@
         "workflow.erm_std",
         "workflow.erm_center",
         "workflow.erm_individual"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -2484,6 +2955,9 @@
         "workflow.ecojo_no_signal",
         "workflow.ecojo_collinear"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -2497,6 +2971,9 @@
       "status": "covered",
       "tests": [
         "workflow.erm_gz"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -2512,6 +2989,9 @@
       "tests": [
         "grm.standard",
         "cli.dispatch"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -2530,6 +3010,10 @@
         "grm.weighted",
         "legacy.grm_v1"
       ],
+      "error_tests": [
+        "cli.flag_error.grm",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -2545,6 +3029,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2560,6 +3046,9 @@
         "grm.xchr",
         "grm.dominance"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -2574,6 +3063,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-d-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-d-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2588,6 +3079,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-d-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-d-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2601,6 +3094,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.partitions"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Each subject-range dominance partition's GRM and pair-specific N are independently computed from raw markers; joined/whole agreement and 1/4-thread output are also checked.",
@@ -2616,6 +3112,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-d-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-d-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2630,6 +3128,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2644,6 +3144,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2658,6 +3160,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-inbred-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-inbred-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2672,6 +3176,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-inbred-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-inbred-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2686,6 +3192,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-inbred-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-inbred-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2699,6 +3207,9 @@
       "status": "covered",
       "tests": [
         "grm.partitions"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -2715,6 +3226,8 @@
         "legacy.grm_v1",
         "cli.dispatch"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "dual-path comparison; logs assert both v2 processMain and legacy Accepted options, with decoded outputs compared",
@@ -2728,6 +3241,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.grm_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.ld"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -2744,6 +3260,9 @@
         "grm.xchr",
         "cli.dispatch"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "dual-path comparison; logs assert both v2 processMain and legacy Accepted options, with decoded outputs compared",
@@ -2759,6 +3278,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-xchr-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-xchr-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2773,6 +3294,8 @@
       "tests": [
         "cli.legacy_commands.make-grm-xchr-formats"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.make-grm-xchr-formats with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -2786,6 +3309,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.partitions"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Each subject-range X partition's GRM and pair-specific N are independently computed from raw markers, sex and --dc 0 male weighting; joined/whole agreement and 1/4-thread output are also checked.",
@@ -2817,6 +3343,10 @@
         "geno.sum_x",
         "error.freqx_no_x"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -2831,6 +3361,10 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.multifile"
+      ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -2847,6 +3381,9 @@
       "tests": [
         "cli.v2_flags.bgen_dosage"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -2861,6 +3398,9 @@
       "tests": [
         "cli.v2_flags.pgen_inputs"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -2874,6 +3414,10 @@
       "status": "covered",
       "tests": [
         "grm.snp_merge"
+      ],
+      "error_tests": [
+        "cli.flag_error.grm",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -2890,6 +3434,9 @@
       "tests": [
         "cli.legacy_modifiers.grm_controls"
       ],
+      "error_tests": [
+        "cli.flag_error.grm"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -2903,6 +3450,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.grm_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.grm"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -2919,6 +3469,9 @@
         "analysis.acat",
         "error.acat_missing_input"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -2931,10 +3484,13 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "workflow.mlma"
+        "workflow.mlma",
+        "analysis.mlma_oracle.mlma"
       ],
-      "evidence": "characterization",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "legacy option() terminal chain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -2945,10 +3501,13 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "workflow.mlma_loco"
+        "workflow.mlma_loco",
+        "analysis.mlma_loco_oracle"
       ],
-      "evidence": "characterization",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "legacy option() terminal chain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -2959,10 +3518,13 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.mlma_controls"
+        "cli.legacy_modifiers.mlma_controls",
+        "analysis.mlma_oracle.no_adjust"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -2974,10 +3536,13 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.mlma_controls",
-        "cli.legacy_commands.reml-variants"
+        "cli.legacy_commands.reml-variants",
+        "analysis.mlma_oracle.no_preadj"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -2989,10 +3554,14 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.mlma_controls",
-        "cli.legacy_commands.reml-variants"
+        "cli.legacy_commands.reml-variants",
+        "analysis.mlma_oracle.subtract"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [
+        "cli.flag_error.mlma"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -3008,6 +3577,9 @@
         "model.exact_roundtrip",
         "model.glmm_roundtrip"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "characterization",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "v2 module processMain",
@@ -3021,6 +3593,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.pgen_inputs"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -3051,6 +3626,10 @@
         "model.exact_roundtrip",
         "model.glmm_roundtrip"
       ],
+      "error_tests": [
+        "cli.flag_error.reml",
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -3069,6 +3648,9 @@
         "workflow.mtcojo_internal_bxy",
         "error.mtcojo_missing_ld"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -3085,6 +3667,9 @@
         "workflow.mtcojo_compressed_flip",
         "workflow.mtcojo_internal_bxy"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -3098,6 +3683,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_exact"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "characterization",
       "details": "Accepted and listed by FastFAM but not consumed; the scenario asserts v2 dispatch and model output, not a functional marker effect.",
@@ -3114,6 +3702,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_ge"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -3127,6 +3718,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.allowlisted_noops"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "characterization",
       "details": "Accepted and listed v2 flag, but no v2 code consumes it; the scenario asserts GRM equivalence with and without the flag.",
@@ -3151,6 +3745,9 @@
         "workflow.fastgwa_glmm",
         "workflow.mlma_loco"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "characterization",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "v2 module processMain",
@@ -3164,6 +3761,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.allowlisted_noops"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "characterization",
       "details": "Accepted and listed v2 flag, but no v2 code consumes it; the scenario asserts GRM equivalence with and without the flag.",
@@ -3181,6 +3781,9 @@
         "cli.v2_flags.fastgwa_ge",
         "analysis.fastgwa_he_envir"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "analysis.fastgwa_he_envir asserts the optimal-rho file selects the minimum independently recomputed HE P over rho=0, 0.5, and 1; association 2df results, GRM construction, and other rho values are not claimed.",
       "dispatch": "v2 module processMain",
@@ -3194,6 +3797,10 @@
       "status": "covered",
       "tests": [
         "grm.standard"
+      ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -3210,6 +3817,9 @@
       "tests": [
         "cli.legacy_commands.paa"
       ],
+      "error_tests": [
+        "cli.flag_error.population"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.paa with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -3223,6 +3833,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.inversion_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -3238,6 +3851,9 @@
       "tests": [
         "cli.legacy_commands.pc-loading"
       ],
+      "error_tests": [
+        "cli.flag_error.population"
+      ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.pc-loading with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -3250,10 +3866,14 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "workflow.pca"
+        "workflow.pca",
+        "analysis.pca_oracle"
       ],
-      "evidence": "characterization",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
+      "error_tests": [
+        "cli.flag_error.grm"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "legacy option() terminal chain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -3266,6 +3886,9 @@
       "tests": [
         "format.pgen_hardcall",
         "format.pgen_dosage"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -3285,6 +3908,10 @@
         "workflow.mlma",
         "workflow.hereg"
       ],
+      "error_tests": [
+        "cli.flag_error.reml",
+        "cli.flag_error.v2"
+      ],
       "evidence": "characterization",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -3298,10 +3925,14 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.reml_inputs"
+        "cli.legacy_modifiers.reml_inputs",
+        "analysis.prevalence_oracle.univariate"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -3313,6 +3944,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.project-loading"
+      ],
+      "error_tests": [
+        "cli.flag_error.population"
       ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.project-loading with decoded output/numeric checks.",
@@ -3344,6 +3978,10 @@
         "model.exact_roundtrip",
         "model.glmm_roundtrip"
       ],
+      "error_tests": [
+        "cli.flag_error.reml",
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -3359,6 +3997,9 @@
       "tests": [
         "cli.v2_flags.ld"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -3372,6 +4013,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.ld"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "characterization",
       "details": "LD.cpp selects the r2 method flag but does not consume it; the scenario records exact output equivalence to --r.",
@@ -3390,6 +4034,9 @@
         "format.raw_old",
         "error.raw_snp_mismatch"
       ],
+      "error_tests": [
+        "cli.flag_error.general"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "legacy option() terminal chain",
@@ -3403,6 +4050,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_commands.raw-files"
+      ],
+      "error_tests": [
+        "cli.flag_error.general"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -3418,6 +4068,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_lr"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -3432,6 +4085,8 @@
       "tests": [
         "cli.legacy_commands.recode"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.recode with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -3446,6 +4101,8 @@
       "tests": [
         "cli.legacy_commands.recode"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.recode with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -3460,6 +4117,8 @@
       "tests": [
         "cli.legacy_commands.recode"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.recode with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -3475,6 +4134,9 @@
         "geno.decoding",
         "format.pgen_hardcall",
         "format.pgen_dosage"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -3501,6 +4163,9 @@
         "workflow.mtcojo_internal_bxy",
         "error.mtcojo_missing_ld"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "In the overlap --gsmr-so paths only, the reference LD scores drive exact overlap b/se/p and the LDSC/correlation statistics at 1 and 4 threads; ordinary single-trait reference-LD paths are not claimed.",
       "dispatch": "v2 module processMain",
@@ -3516,6 +4181,9 @@
         "cli.v2_flags.fastgwa_ge",
         "analysis.fastgwa_vg_fallback"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Related-pair HE non-significance triggers linear fallback, with output checked against the independently verified fastGWA-lr table at 1 and 4 threads.",
       "dispatch": "v2 module processMain",
@@ -3528,10 +4196,13 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "workflow.greml"
+        "workflow.greml",
+        "analysis.reml_grid.univariate"
       ],
-      "evidence": "characterization",
-      "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
       "dispatch": "legacy option() terminal chain",
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
@@ -3543,6 +4214,9 @@
       "status": "covered",
       "tests": [
         "error.legacy_invalid_option"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -3556,10 +4230,13 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.reml_controls"
+        "cli.legacy_modifiers.reml_controls",
+        "analysis.reml_grid.allow_no_converge"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -3572,6 +4249,8 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3586,6 +4265,8 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3600,6 +4281,8 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3612,7 +4295,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "workflow.bivar_reml"
+        "workflow.bivar_reml",
+        "analysis.reml_grid.bivariate"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml"
       ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -3628,6 +4315,9 @@
       "tests": [
         "cli.legacy_modifiers.bivar_controls"
       ],
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3642,6 +4332,8 @@
       "tests": [
         "cli.legacy_modifiers.bivar_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3656,6 +4348,8 @@
       "tests": [
         "cli.legacy_modifiers.bivar_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3668,10 +4362,14 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.bivar_controls"
+        "cli.legacy_modifiers.bivar_controls",
+        "analysis.prevalence_oracle.bivariate"
       ],
-      "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
+      "evidence": "independent_oracle",
+      "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
         "legacy"
       ],
@@ -3683,6 +4381,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_exact"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -3698,6 +4399,9 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3712,6 +4416,8 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3725,6 +4431,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.reml_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -3740,6 +4449,8 @@
       "tests": [
         "workflow.greml"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -3754,6 +4465,8 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3769,6 +4482,9 @@
         "cli.legacy_modifiers.reml_controls",
         "cli.legacy_commands.reml-variants"
       ],
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3783,6 +4499,8 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3796,6 +4514,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.reml_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -3811,6 +4532,9 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3825,6 +4549,9 @@
       "tests": [
         "workflow.greml"
       ],
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -3837,8 +4564,11 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.legacy_commands.reml-variants"
+        "cli.legacy_commands.reml-variants",
+        "analysis.reml_grid.no_constrain"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.reml-variants with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -3853,6 +4583,8 @@
       "tests": [
         "workflow.greml"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -3867,6 +4599,8 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3880,6 +4614,9 @@
       "status": "covered",
       "tests": [
         "workflow.greml"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -3895,6 +4632,9 @@
       "tests": [
         "cli.legacy_modifiers.reml_controls"
       ],
+      "error_tests": [
+        "cli.flag_error.reml"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3908,6 +4648,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.reml_inputs"
+      ],
+      "error_tests": [
+        "cli.flag_error.reml"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -3923,6 +4666,8 @@
       "tests": [
         "cli.legacy_commands.reml-variants"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.reml-variants with decoded output/numeric checks.",
       "dispatch": "legacy option() terminal chain",
@@ -3945,6 +4690,10 @@
         "filter.exclude",
         "filter.combined"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -3960,6 +4709,9 @@
       "tests": [
         "cli.legacy_commands.cojo-select"
       ],
+      "error_tests": [
+        "cli.flag_error.cojo"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -3973,6 +4725,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.grm_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.grm"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -3994,6 +4749,9 @@
         "format.mbgen",
         "format.mpfile"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -4009,6 +4767,9 @@
         "binary.fastgwa_lr",
         "binary.fastgwa_glmm"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -4022,6 +4783,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_grammar"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -4037,6 +4801,9 @@
       "tests": [
         "cli.v2_flags.fastgwa_exact"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -4050,6 +4817,9 @@
       "status": "covered",
       "tests": [
         "workflow.fastgwa_save_pheno"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "characterization",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
@@ -4065,6 +4835,8 @@
       "tests": [
         "cli.dispatch"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -4095,6 +4867,9 @@
         "model.exact_roundtrip",
         "model.glmm_roundtrip"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -4110,6 +4885,9 @@
         "analysis.burden",
         "analysis.marker_gene_sets"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Binary burden scenarios use a deterministic gene list to verify causal, null, compacted, and empty regions with exact output and 1/4-thread agreement. analysis.marker_gene_sets additionally oracles exact gene intervals, VAR_N, and MAF_MEAN; BETA, SE, T, and P are not oracle-validated.",
       "dispatch": "v2 module processMain",
@@ -4123,6 +4901,9 @@
       "status": "covered",
       "tests": [
         "workflow.simu_qt"
+      ],
+      "error_tests": [
+        "cli.flag_error.simulation"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -4138,6 +4919,9 @@
       "tests": [
         "workflow.simu_cc"
       ],
+      "error_tests": [
+        "cli.flag_error.simulation"
+      ],
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "legacy option() terminal chain",
@@ -4151,6 +4935,9 @@
       "status": "covered",
       "tests": [
         "cli.legacy_modifiers.simu_controls"
+      ],
+      "error_tests": [
+        "cli.flag_error.simulation"
       ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
@@ -4166,6 +4953,8 @@
       "tests": [
         "cli.legacy_modifiers.simu_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -4179,6 +4968,9 @@
       "status": "covered",
       "tests": [
         "workflow.simu_qt"
+      ],
+      "error_tests": [
+        "cli.flag_error.simulation"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -4194,6 +4986,9 @@
       "tests": [
         "workflow.simu_cc"
       ],
+      "error_tests": [
+        "cli.flag_error.simulation"
+      ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -4208,6 +5003,8 @@
       "tests": [
         "cli.legacy_modifiers.simu_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -4222,6 +5019,8 @@
       "tests": [
         "workflow.simu_qt"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "independent_oracle",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "legacy option() terminal chain",
@@ -4235,6 +5034,9 @@
       "status": "covered",
       "tests": [
         "workflow.simu_qt"
+      ],
+      "error_tests": [
+        "cli.flag_error.simulation"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -4250,6 +5052,9 @@
       "tests": [
         "workflow.simu_qt"
       ],
+      "error_tests": [
+        "cli.flag_error.simulation"
+      ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -4264,6 +5069,9 @@
       "tests": [
         "analysis.acat",
         "error.acat_missing_input"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -4301,6 +5109,9 @@
         "model.exact_roundtrip",
         "model.glmm_roundtrip"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -4315,6 +5126,8 @@
       "tests": [
         "cli.legacy_modifiers.misc_controls"
       ],
+      "error_tests": [],
+      "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -4329,6 +5142,9 @@
       "tests": [
         "workflow.fst"
       ],
+      "error_tests": [
+        "cli.flag_error.population"
+      ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
       "parsers": [
@@ -4342,6 +5158,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.grm_merge"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -4362,6 +5181,9 @@
         "geno.sum_x",
         "error.freqx_no_x"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -4377,6 +5199,9 @@
         "cli.v2_flags.fastgwa_binary",
         "analysis.fastgwa_binary_diagnostics"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "analysis.fastgwa_binary_diagnostics independently recomputes the initial binary working-response variance and the 0.01-scaled initial tao; association BETA, SE, and SPA results are not oracle-validated.",
       "dispatch": "v2 module processMain",
@@ -4390,6 +5215,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.inversion_errors"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -4405,6 +5233,9 @@
       "tests": [
         "cli.v2_flags.components"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Runs --freq with --test-covar and a covariate file; asserts v2 dispatch, the empty-covariate diagnostic, and exit 0 instead of SIGFPE. The flag remains a developer diagnostic with no supported analysis semantics.",
       "dispatch": "v2 module processMain",
@@ -4419,6 +5250,10 @@
       "tests": [
         "cli.threads_alias",
         "error.thread_conflict"
+      ],
+      "error_tests": [
+        "cli.flag_error.general",
+        "cli.flag_error.v2"
       ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -4436,6 +5271,10 @@
         "cli.threads_alias",
         "error.thread_conflict"
       ],
+      "error_tests": [
+        "cli.flag_error.general",
+        "cli.flag_error.v2"
+      ],
       "evidence": "error_path",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
       "dispatch": "v2 module processMain",
@@ -4450,6 +5289,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.allowlisted_noops"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "characterization",
       "details": "Accepted and listed v2 flag, but no v2 code consumes it; the scenario asserts GRM equivalence with and without the flag.",
@@ -4466,6 +5308,9 @@
       "tests": [
         "cli.v2_flags.grm_merge"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
       "dispatch": "v2 module processMain",
@@ -4479,6 +5324,10 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.components"
+      ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -4495,6 +5344,9 @@
       "tests": [
         "cli.legacy_modifiers.dosage_controls"
       ],
+      "error_tests": [
+        "cli.flag_error.data"
+      ],
       "evidence": "characterization",
       "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
       "parsers": [
@@ -4508,6 +5360,10 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.components"
+      ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -4524,6 +5380,10 @@
       "tests": [
         "cli.v2_flags.partitions"
       ],
+      "error_tests": [
+        "cli.flag_error.data",
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "Partitioned GRM/sex/dosage-compensation behavior asserted against full GRM and independent X oracle.",
       "dispatch": "v2 module processMain",
@@ -4538,6 +5398,9 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_lr"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -4564,6 +5427,9 @@
         "workflow.mtcojo_internal_bxy",
         "error.mtcojo_missing_ld"
       ],
+      "error_tests": [
+        "cli.flag_error.v2"
+      ],
       "evidence": "independent_oracle",
       "details": "In the overlap --gsmr-so paths only, the weight LD scores drive exact overlap b/se/p and the LDSC/correlation statistics at 1 and 4 threads; ordinary single-trait weight-LD paths are not claimed.",
       "dispatch": "v2 module processMain",
@@ -4578,6 +5444,9 @@
       "tests": [
         "cli.v2_flags.acat_wind",
         "analysis.acat"
+      ],
+      "error_tests": [
+        "cli.flag_error.v2"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
