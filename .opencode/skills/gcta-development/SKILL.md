@@ -144,7 +144,7 @@ before consumers (GRM, FastFAM, LD).
 
 ## Logger (global singleton)
 
-`include/infra/Logger.h` + `src/infra/Logger.cpp`. Accessed via the `LOGGER` macro.
+`include/infra/Logger.h` + `src/infra/Logger.cpp`. Accessed via the `LOGGER` macro. The sinks are provided by spdlog through a pimpl, so `Logger.h` must stay free of spdlog includes.
 - `LOGGER.i(level, msg)` / `LOGGER.w(...)` / `LOGGER.e(level, msg)` —
   `e` logs an error and EXITS the program.
 - `LOGGER.m(level, msg)` — terminal-only message (not written to log file).

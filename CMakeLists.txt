@@ -61,6 +61,17 @@ CPMAddPackage("gh:eigen-mirror/eigen#3.4.0")
 CPMAddPackage("gh:yixuan/spectra@1.1.0")
 
 CPMAddPackage(
+    NAME spdlog
+    GITHUB_REPOSITORY gabime/spdlog
+    GIT_TAG v1.15.3
+    EXCLUDE_FROM_ALL YES
+    OPTIONS
+    "SPDLOG_BUILD_EXAMPLE OFF"
+    "SPDLOG_BUILD_TESTS OFF"
+    "SPDLOG_BUILD_BENCH OFF"
+    "SPDLOG_SYSTEM_INCLUDES ON")
+
+CPMAddPackage(
     NAME zstd
     GITHUB_REPOSITORY facebook/zstd
     GIT_TAG v1.5.6
@@ -180,6 +191,7 @@ foreach(lib_src ${SRCS})
     list(APPEND GCTA_LIBS ${lib_name})
 endforeach(lib_src)
 
+target_link_libraries(logger spdlog::spdlog_header_only)
 target_link_libraries(numericbackend logger)
 target_link_libraries(optionio logger)
 target_link_libraries(commfunc logger)

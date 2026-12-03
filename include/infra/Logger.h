@@ -31,10 +31,10 @@
 #include <mutex>
 
 #include <chrono>
-#include <fstream>
 #include <ios>
 #include <iostream>
 #include <map>
+#include <sstream>
 #include <string>
 
 #define LOGGER (*Logger::GetLogger())
@@ -66,10 +66,14 @@ class Logger {
 
     template <typename T>
     Logger& operator<<(const T& value) {
-        std::cout << value;
-        if (m_stat != Type::PROGRESS) {
-            m_logFile << value;
-        }
+        std::lock_guard<std::recursive_mutex> lock(log_mutex);
+        sync_stream_state();
+        m_stream << value;
+        std::cout.flags(m_stream.flags());
+        std::cout.precision(m_stream.precision());
+        std::cout.fill(m_stream.fill());
+        std::cout.width(m_stream.width());
+        write_locked();
         return *m_pThis;
     };
 
@@ -83,18 +87,26 @@ class Logger {
     static Logger* GetLogger();
 
   private:
+    struct Impl;
+
     static std::map<Logger::Type, std::string> style_map;
     static std::map<std::string, std::chrono::time_point<std::chrono::steady_clock>> time_map;
     static std::string empty;
 
-    static std::mutex log_mutex;
+    static std::recursive_mutex log_mutex;
 
     Logger();
+    ~Logger();
     Logger(const Logger&) = default;
     Logger& operator=(const Logger&) = default;
     bool check();
+    void sync_stream_state();
+    void write_locked();
+    void write_console_locked(const std::string& text);
+    void write_file_locked(const std::string& text);
     static Type m_stat;
     static std::string m_FileName;
     static Logger* m_pThis;
-    static std::ofstream m_logFile;
+    static std::ostringstream m_stream;
+    Impl* m_impl;
 };
