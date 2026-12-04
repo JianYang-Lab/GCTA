@@ -25,8 +25,8 @@ The intentional file-level exceptions are:
 Module groups:
 
 - `cli`: the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, option-file readers (`OptionFile.cpp`), subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parse_legacy_invocation`, `validate_legacy_invocation`, `dispatch_legacy_invocation`).
-- `data/individual`: individual-level phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state used by the legacy drivers; `data/individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
-- `data/summary`: summary-level association statistics, reference genotypes and association summary output.
+- `data/individual`: individual-level phenotype, marker, genotype and covariate processing, reference-genotype access, and the shared `GenotypeData` state used by the legacy drivers; `data/individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
+- `data/summary`: summary-level association statistics and association summary output.
 - `analysis/reml`: the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
 - `analysis/he`: HE regression on sparse relationships and vectorized pair products.
 - `analysis/grm`: GRM construction, manipulation, sparse GRM input and relationship I/O.

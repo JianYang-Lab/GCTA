@@ -1,6 +1,6 @@
 #pragma once
 
-#include "data/summary/ReferenceData.h"
+#include "data/individual/ReferenceData.h"
 #include "data/summary/SummaryData.h"
 
 #include <Eigen/Dense>

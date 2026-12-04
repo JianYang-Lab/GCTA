@@ -23,10 +23,11 @@ analysis-specific binary/text outputs.
 src/main.cpp         v2 option parsing and dispatch entry point.
 src/cli/             legacy command-line parsing and dispatch (LegacyOptionSpec.cpp,
                      LegacyOptions.cpp).
-src/data/individual/ v2 phenotype, marker, genotype, and covariate processing, plus the
-                     shared GenotypeData state used by the legacy CLI workflows;
-                     formats/ holds the PLINK/BGEN readers and writers.
-src/data/summary/    association summary statistics and reference data.
+src/data/individual/ v2 phenotype, marker, genotype, and covariate processing, plus
+                     reference-genotype access and the shared GenotypeData state used
+                     by the legacy CLI workflows; formats/ holds the PLINK/BGEN
+                     readers and writers.
+src/data/summary/    association summary statistics and output.
 src/analysis/        analysis families (reml, he, grm, mlma, fastgwa, cojo, fastbat,
                      ld, pca, population, mendelian_randomization, eqtl, simulation,
                      stat), including the legacy CLI workflow drivers (*Workflow.cpp).

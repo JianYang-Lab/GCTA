@@ -1,4 +1,4 @@
-#include "data/summary/ReferenceData.h"
+#include "data/individual/ReferenceData.h"
 
 #include "data/individual/Geno.h"
 #include "data/individual/Marker.h"

@@ -13,7 +13,7 @@ from pathlib import Path
 
 # Documented gcov artifacts that cannot be covered by any test.
 EXEMPT_FILES = {
-    "include/data/summary/ReferenceData.h": (
+    "include/data/individual/ReferenceData.h": (
         "the abstract base's deleting destructor has no callable definition; the uncovered line is a gcov artifact"
     ),
 }
