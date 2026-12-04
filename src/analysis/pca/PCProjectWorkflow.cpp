@@ -4,7 +4,7 @@
 #include "analysis/pca/ProjectLoading.h"
 #include "analysis/reml/REMLSampleLayout.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include "infra/Logger.h"
 

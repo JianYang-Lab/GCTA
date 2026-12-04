@@ -1,6 +1,6 @@
 
 #pragma once
-#include "individual/Geno.h"
+#include "data/individual/Geno.h"
 
 #include <cstddef>
 #include <cstdint>

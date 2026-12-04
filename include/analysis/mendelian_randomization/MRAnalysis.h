@@ -1,7 +1,7 @@
 #pragma once
 
-#include "summary/ReferenceData.h"
-#include "summary/SummaryData.h"
+#include "data/summary/ReferenceData.h"
+#include "data/summary/SummaryData.h"
 
 #include <Eigen/Dense>
 

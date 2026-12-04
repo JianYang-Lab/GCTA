@@ -1,4 +1,4 @@
-#include "individual/formats/FamFile.h"
+#include "data/individual/formats/FamFile.h"
 
 #include <cstddef>
 #include <iostream>

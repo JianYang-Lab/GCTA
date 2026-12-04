@@ -40,8 +40,8 @@
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
 
-#include "individual/GenotypeData.h"
-#include "individual/formats/RawIllumina.h"
+#include "data/individual/GenotypeData.h"
+#include "data/individual/formats/RawIllumina.h"
 
 #include "infra/Logger.h"
 

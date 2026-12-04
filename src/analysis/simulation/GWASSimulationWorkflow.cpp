@@ -2,7 +2,7 @@
 
 #include "analysis/simulation/GWASSimulation.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include "infra/Logger.h"
 #include "infra/random_normal.h"

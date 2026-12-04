@@ -1,7 +1,7 @@
 #ifndef _WIN32
 
-#include "individual/Covar.h"
-#include "individual/Pheno.h"
+#include "data/individual/Covar.h"
+#include "data/individual/Pheno.h"
 
 #include <cmath>
 #include <cstdint>

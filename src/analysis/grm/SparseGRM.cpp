@@ -1,6 +1,6 @@
 #include "analysis/grm/SparseGRM.h"
 
-#include "individual/Pheno.h"
+#include "data/individual/Pheno.h"
 
 #include "infra/Logger.h"
 #include "infra/vector_utils.h"

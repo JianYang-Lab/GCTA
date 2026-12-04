@@ -2,7 +2,7 @@
 
 #include "analysis/reml/SNPBLUP.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include <utility>
 

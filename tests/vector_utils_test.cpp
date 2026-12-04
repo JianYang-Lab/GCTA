@@ -1,4 +1,4 @@
-#include "individual/IdMap.h"
+#include "data/individual/IdMap.h"
 
 #include "infra/vector_utils.h"
 

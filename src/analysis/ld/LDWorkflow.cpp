@@ -8,8 +8,8 @@
 #include "analysis/ld/LDScore.h"
 #include "analysis/ld/LDSearch.h"
 
-#include "individual/GenotypeData.h"
-#include "individual/SnpSet.h"
+#include "data/individual/GenotypeData.h"
+#include "data/individual/SnpSet.h"
 
 #include "infra/Logger.h"
 #include "infra/string_utils.h"

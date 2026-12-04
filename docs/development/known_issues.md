@@ -13,7 +13,7 @@ must stay byte-identical to the pinned reference binary.
 | K9 | The bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction; this is pinned legacy behavior that the `hereg-bivar` oracle reproduces | `src/analysis/he/HEBivariate.cpp` | `tests/regression/test_he_matrix.py` |
 | K14 | A PgenReader leak is known and not suppressed; the LSan check only runs workflows that do not load genotype data | `tests/run_sanitizer.sh` | Sanitizer gate |
 | K15 | `--ld-step` sets `ld_search_`, which no dispatch reads | `src/cli/LegacyLdOptions.cpp` | subcommand work, 2026-12 |
-| K19 | `SummaryFile.cpp` uses the same `snp_indx > 0` test fixed in MTCOJO (K8), so a reference SNP at index 0 is treated as not found | `src/summary/SummaryFile.cpp` | code review during the K8 fix, 2026-12 |
+| K19 | `SummaryFile.cpp` uses the same `snp_indx > 0` test fixed in MTCOJO (K8), so a reference SNP at index 0 is treated as not found | `src/data/summary/SummaryFile.cpp` | code review during the K8 fix, 2026-12 |
 | K20 | The `.mdl.bin2` stream is opened without a null check (pre-existing TODO) | `src/analysis/fastgwa/FastFAM.cpp` | code review during the K5 fix, 2026-12 |
 
 ## Preserved legacy quirks

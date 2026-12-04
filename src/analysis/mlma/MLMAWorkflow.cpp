@@ -12,7 +12,7 @@
 #include "analysis/reml/REMLSampleLayout.h"
 #include "analysis/reml/WithinFamilyREML.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include "infra/Logger.h"
 #include "infra/string_utils.h"

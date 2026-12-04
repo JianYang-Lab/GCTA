@@ -3,7 +3,7 @@
 #include "analysis/stat/Distributions.h"
 #include "analysis/fastbat/SBAT.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include "infra/Logger.h"
 

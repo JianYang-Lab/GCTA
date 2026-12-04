@@ -1,6 +1,6 @@
-#include "individual/formats/BgenPayload.h"
+#include "data/individual/formats/BgenPayload.h"
 
-#include "summary/ReferenceData.h"
+#include "data/summary/ReferenceData.h"
 
 #include <zstd.h>
 

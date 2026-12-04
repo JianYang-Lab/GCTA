@@ -4,7 +4,7 @@
 
 #include "analysis/grm/DenseGRM.h"
 
-#include "individual/IdMap.h"
+#include "data/individual/IdMap.h"
 
 #include "infra/Logger.h"
 #include "infra/string_utils.h"

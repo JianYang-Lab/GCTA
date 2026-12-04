@@ -446,7 +446,7 @@ def is_third_party(header):
         return False
     if SYSTEM_HEADER_RE.match(header):
         return False
-    if header.startswith(("analysis/", "cli/", "individual/", "summary/", "infra/")):
+    if header.startswith(("analysis/", "cli/", "data/", "infra/")):
         return False
     return True
 
@@ -458,15 +458,13 @@ def include_group(header, own):
         return 1
     if header.startswith("cli/"):
         return 2
-    if header.startswith("individual/"):
+    if header.startswith("data/"):
         return 3
-    if header.startswith("summary/"):
-        return 4
     if header.startswith("infra/"):
-        return 5
+        return 4
     if is_third_party(header):
-        return 6
-    return 7
+        return 5
+    return 6
 
 
 def own_header(path):

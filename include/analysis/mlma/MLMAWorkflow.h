@@ -2,7 +2,7 @@
 
 #include "analysis/reml/REMLInversion.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include <string>
 #include <vector>

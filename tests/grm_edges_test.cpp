@@ -1,4 +1,4 @@
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include <filesystem>
 #include <fstream>

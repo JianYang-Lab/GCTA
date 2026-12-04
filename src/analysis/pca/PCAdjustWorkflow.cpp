@@ -2,10 +2,10 @@
 
 #include "analysis/pca/PCAdjust.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
-#include "summary/SummaryData.h"
-#include "summary/SummaryFile.h"
+#include "data/summary/SummaryData.h"
+#include "data/summary/SummaryFile.h"
 
 #include "infra/Logger.h"
 #include "infra/zfstream.h"

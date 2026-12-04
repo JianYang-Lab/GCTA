@@ -1,6 +1,6 @@
 #pragma once
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 // Terminal driver for SNP BLUP output from previously loaded individual
 // genetic values. It shares the genotype data base slice so hard calls and

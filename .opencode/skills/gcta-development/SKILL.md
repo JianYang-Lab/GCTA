@@ -20,20 +20,20 @@ analysis-specific binary/text outputs.
 ## Repository layout
 
 ```
-src/main.cpp       v2 option parsing and dispatch entry point.
-src/cli/           legacy command-line parsing and dispatch (LegacyOptionSpec.cpp,
-                   LegacyOptions.cpp).
-src/individual/    v2 phenotype, marker, genotype, and covariate processing, plus the
-                   shared GenotypeData state used by the legacy CLI workflows;
-                   formats/ holds the PLINK/BGEN readers and writers.
-src/summary/       association summary statistics and reference data.
-src/analysis/      analysis families (reml, he, grm, mlma, fastgwa, cojo, fastbat,
-                   ld, pca, population, mendelian_randomization, eqtl, simulation,
-                   stat), including the legacy CLI workflow drivers (*Workflow.cpp).
-src/infra/         Logger (spdlog-backed), string/vector/file utilities, system and
-                   memory info, numeric backend and matrix inverse, threading,
-                   and the zlib stream wrapper.
-include/           headers in matching analysis/cli/individual/summary/infra directories.
+src/main.cpp         v2 option parsing and dispatch entry point.
+src/cli/             legacy command-line parsing and dispatch (LegacyOptionSpec.cpp,
+                     LegacyOptions.cpp).
+src/data/individual/ v2 phenotype, marker, genotype, and covariate processing, plus the
+                     shared GenotypeData state used by the legacy CLI workflows;
+                     formats/ holds the PLINK/BGEN readers and writers.
+src/data/summary/    association summary statistics and reference data.
+src/analysis/        analysis families (reml, he, grm, mlma, fastgwa, cojo, fastbat,
+                     ld, pca, population, mendelian_randomization, eqtl, simulation,
+                     stat), including the legacy CLI workflow drivers (*Workflow.cpp).
+src/infra/           Logger (spdlog-backed), string/vector/file utilities, system and
+                     memory info, numeric backend and matrix inverse, threading,
+                     and the zlib stream wrapper.
+include/             headers in matching analysis/cli/data/infra directories.
 third_party/       plink-ng (git submodule), Pgenlib, zstd wrapper.
 cmake/          CPM.cmake, toolchain files.
 resources/      desktop entry + icons.
@@ -56,7 +56,7 @@ Known defects and preserved legacy quirks are listed in `docs/development/known_
 
 GCTA has TWO coexisting code generations. Understand which one you are touching:
 
-1. **v2 ("mock layer")** — `src/{individual,summary,analysis,infra}/` + matching `include/` directories.
+1. **v2 ("mock layer")** — `src/{data/individual,data/summary,analysis,infra}/` + matching `include/` directories.
    - Modular: each module is a class (`Pheno`, `Marker`, `Geno`, `Covar`,
      `GRM`, `FastFAM`, `LD`) with static `registerOption(options)` and
      `processMain()` methods.
@@ -80,7 +80,7 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
      genotype data into a `GenotypeData` object and dispatches through small
      `runX` lambdas.
    - Each terminal analysis is a driver class deriving from
-     `individual/GenotypeData` with an `Options` struct (parsed flag values) and
+     `data/individual/GenotypeData` with an `Options` struct (parsed flag values) and
      `run()`; it takes over the genotype state with
      `std::move(*pter_gcta)` and never forwards back:
 
@@ -99,8 +99,8 @@ GCTA has TWO coexisting code generations. Understand which one you are touching:
      | `SBATWorkflow`, `MBATWorkflow` | fastBAT and mBAT-combo (gene, set, segment) |
      | `PCAdjustWorkflow` | `--gwas-adj-pc` |
 
-   - `GenotypeData` (`include/individual/GenotypeData.h`, implemented in
-     `src/individual/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp` and
+   - `GenotypeData` (`include/data/individual/GenotypeData.h`, implemented in
+     `src/data/individual/GenotypeData.cpp`, `GenotypeGRM.cpp`, `GenotypeMKL.cpp` and
      `GenotypeSummary.cpp`) owns the shared PLINK/dosage sample, marker,
      genotype and GRM state and exposes the readers, filters, recoding, GRM
      and summary-statistics operations (`init_summary_statistics`,
@@ -242,18 +242,18 @@ before consumers (GRM, FastFAM, LD).
 
 ## Key data types
 
-- **`GenoBuf`** (`include/individual/Geno.h`): buffered genotype block with allele
+- **`GenoBuf`** (`include/data/individual/Geno.h`): buffered genotype block with allele
   frequencies, missing-data bits, and centered/standardized genotype vectors.
 - **`GenoBufItem`**: per-marker extracted genotype result (geno vector,
   missing bits, af, mean, sd, info, nValidN, nValidAllele).
-- **`MarkerInfo`** / **`MarkerParam`** (`include/individual/Marker.h`): SNP metadata
+- **`MarkerInfo`** / **`MarkerParam`** (`include/data/individual/Marker.h`): SNP metadata
   (chr, name, pd, alleles, A_rev) and BGEN parsing parameters.
-- **`PhenoMask`** (`include/individual/Pheno.h`): bitmask + shift for phenotype flags.
-- **`GenotypeData`** (`include/individual/GenotypeData.h`): shared legacy sample,
+- **`PhenoMask`** (`include/data/individual/Pheno.h`): bitmask + shift for phenotype flags.
+- **`GenotypeData`** (`include/data/individual/GenotypeData.h`): shared legacy sample,
   marker, genotype and GRM state; base class of every legacy workflow driver.
   `GenotypeData::SummaryStatistics` holds GWAS summary statistics matched to
   the retained markers (used by COJO, fastBAT and mBAT).
-- **Eigen types**: `eigenMatrix`, `eigenVector` (`include/individual/GenotypeData.h`)
+- **Eigen types**: `eigenMatrix`, `eigenVector` (`include/data/individual/GenotypeData.h`)
   and `eigenSparseMat` (`include/analysis/grm/SparseComponents.h`) — dense types are
   double or float based on the `SINGLE_PRECISION` define.
 - **Statistics**: `Distributions` (chi-square, incomplete beta, Student t,
@@ -310,7 +310,7 @@ option dispatch. The ACAT implementation is in `src/analysis/fastbat/acat.c` /
    `src/analysis/*/*Workflow.cpp` driver. Add new flags to the declaration table
    and record them in `tests/cli_ledger.json`.
 2. Shared readers, filters, recoding, GRM or summary-statistics operations
-   belong in `GenotypeData` (`src/individual/GenotypeData.cpp` and its siblings),
+   belong in `GenotypeData` (`src/data/individual/GenotypeData.cpp` and its siblings),
    not in a driver or in the CLI file.
 3. Legacy CLI behavior is checked byte-for-byte against a pinned reference
    binary (`GCTA_LEGACY_REFERENCE`, scenarios in
@@ -357,8 +357,8 @@ option dispatch. The ACAT implementation is in `src/analysis/fastbat/acat.c` /
 - **Naming**: classes are PascalCase (`Geno`, `GRM`, `FastFAM`); methods are
   snake_case or camelCase; static members prefixed with `s` or in static
   maps; member variables often prefixed with `b` (bool) or `n` (count).
-- **Includes**: headers live under `include/{analysis,cli,individual,summary,infra}/`. Use
-  qualified project includes such as `"individual/Geno.h"`, and `<Header>` for
+- **Includes**: headers live under `include/{analysis,cli,data,infra}/`. Use
+  qualified project includes such as `"data/individual/Geno.h"`, and `<Header>` for
   system/third-party headers. Group them in the order given in `docs/development/naming.md`.
 - **Third-party headers**: PLINK2 pgen library at
   `third_party/plink-ng/2.0/include`; Eigen at `eigen-mirror/eigen#3.4.0`.

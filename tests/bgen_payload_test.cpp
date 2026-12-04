@@ -1,5 +1,5 @@
-#include "individual/formats/BgenPayload.h"
-#include "individual/formats/BgenVariant.h"
+#include "data/individual/formats/BgenPayload.h"
+#include "data/individual/formats/BgenVariant.h"
 
 #include <zlib.h>
 #include <zstd.h>

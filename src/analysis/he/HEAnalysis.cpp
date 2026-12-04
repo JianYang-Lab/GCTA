@@ -6,8 +6,8 @@
 #include "analysis/reml/REMLInput.h"
 #include "analysis/reml/REMLSampleLayout.h"
 
-#include "individual/IdMap.h"
-#include "individual/formats/IdList.h"
+#include "data/individual/IdMap.h"
+#include "data/individual/formats/IdList.h"
 
 #include "infra/Logger.h"
 #include "infra/string_utils.h"

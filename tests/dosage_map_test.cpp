@@ -1,4 +1,4 @@
-#include "individual/formats/DosageMap.h"
+#include "data/individual/formats/DosageMap.h"
 
 #include <cstddef>
 #include <cstdio>

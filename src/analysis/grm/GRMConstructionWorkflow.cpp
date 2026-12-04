@@ -2,7 +2,7 @@
 
 #include "analysis/grm/GRMBuilder.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include <string>
 #include <utility>

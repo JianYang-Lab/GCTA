@@ -2,7 +2,7 @@
 
 #include "analysis/grm/SparseComponents.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include <cstdint>
 #include <string>

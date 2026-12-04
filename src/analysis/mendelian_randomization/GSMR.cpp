@@ -2,7 +2,7 @@
 
 #include "analysis/mendelian_randomization/MRAnalysis.h"
 
-#include "summary/SummaryData.h"
+#include "data/summary/SummaryData.h"
 
 #include "infra/Logger.h"
 #include "infra/zfstream.h"

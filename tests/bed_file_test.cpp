@@ -1,4 +1,4 @@
-#include "individual/formats/BedFile.h"
+#include "data/individual/formats/BedFile.h"
 
 #include <iostream>
 #include <sstream>

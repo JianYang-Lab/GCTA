@@ -30,10 +30,10 @@
 #include "cli/OptionParser.h"
 #include "cli/Subcommand.h"
 
-#include "individual/Covar.h"
-#include "individual/Geno.h"
-#include "individual/Marker.h"
-#include "individual/Pheno.h"
+#include "data/individual/Covar.h"
+#include "data/individual/Geno.h"
+#include "data/individual/Marker.h"
+#include "data/individual/Pheno.h"
 
 #include "infra/Logger.h"
 #include "infra/memory_info.h"

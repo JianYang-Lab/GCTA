@@ -1,4 +1,4 @@
-#include "individual/GenotypeVector.h"
+#include "data/individual/GenotypeVector.h"
 
 #include <Eigen/Dense>
 

@@ -3,7 +3,7 @@
 #include "analysis/population/Population.h"
 #include "analysis/reml/REMLDesign.h"
 
-#include "individual/GenotypeData.h"
+#include "data/individual/GenotypeData.h"
 
 #include <string>
 #include <utility>
