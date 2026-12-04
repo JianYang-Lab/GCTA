@@ -310,6 +310,13 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
     std::string out_string = options["out"];
     std::string basename_out = getFileName(out_string);
     std::string path_out = getPathName(out_string);
+    if (!path_out.empty() && path_out.back() != '/' && path_out.back() != '\\') {
+        #ifdef WIN32
+        path_out += "\\";
+        #else
+        path_out += "/";
+        #endif
+    }
     for (auto& filename : files) {
         std::string basename = getFileName(filename);
         output_fileNames.push_back(joinPath(path_out, basename + "_" + basename_out));

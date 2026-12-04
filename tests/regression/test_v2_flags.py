@@ -609,7 +609,7 @@ def run_grm_merge(gcta, work, threads):
     unified = run_gcta(gcta, work, "unified", ["--mgrm", file_list, "--unify-grm"], threads=threads)
     assert_v2(unified, "Writing unified GRM in binary format")
     common = [1, 2, 3]
-    outputs = [Path(f"{work}first_unified"), Path(f"{work}second_unified")]
+    outputs = [work / "first_unified", work / "second_unified"]
     for output in outputs:
         assert read_ids(Path(f"{output}.grm.id")) == common
     expected_first = []
@@ -650,9 +650,9 @@ def run_grm_merge(gcta, work, threads):
     merged = run_gcta(gcta, work, "unified_permuted", ["--mgrm", permuted_list, "--unify-grm"], threads=threads)
     assert_v2(merged, "Writing unified GRM in binary format")
     merged_outputs = [
-        Path(f"{work}first_unified_permuted"),
-        Path(f"{work}second_unified_permuted"),
-        Path(f"{work}permuted_unified_permuted"),
+        work / "first_unified_permuted",
+        work / "second_unified_permuted",
+        work / "permuted_unified_permuted",
     ]
     permuted_indices = [permuted_ids.index(index) for index in common]
     # unify_grm reads the transposed element when a lower-triangle column maps
@@ -691,8 +691,8 @@ def run_grm_merge(gcta, work, threads):
         )
         assert_v2(filtered, "Writing unified GRM in binary format")
         for output, ids, values in (
-            (Path(f"{work}first_unified_{mode}"), first_ids, first),
-            (Path(f"{work}second_unified_{mode}"), second_ids, second),
+            (work / f"first_unified_{mode}", first_ids, first),
+            (work / f"second_unified_{mode}", second_ids, second),
         ):
             assert read_ids(Path(f"{output}.grm.id")) == expected_ids
             indices = [ids.index(index) for index in expected_ids]

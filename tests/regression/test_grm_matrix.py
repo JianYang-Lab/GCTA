@@ -72,9 +72,9 @@ def check_operations(gcta, work):
         ["--mgrm", unified_list, "--unify-grm", "--keep", keep, "--remove", remove],
     )
     expected_ids = [row for row in keep_rows if row != keep_rows[0]]
-    # unify_grm concatenates the output directory and the input basename.
-    unified_full = Path(f"{unified_work}full_unified")
-    unified_subset = Path(f"{unified_work}subset_unified")
+    # Unified outputs are written into the output directory under the input basename.
+    unified_full = unified_work / "full_unified"
+    unified_subset = unified_work / "subset_unified"
     for unified_prefix in (unified_full, unified_subset):
         assert read_id_lines(unified_prefix) == expected_ids
         assert Path(f"{unified_prefix}.grm.bin").stat().st_size == len(expected_ids) * (len(expected_ids) + 1) // 2 * 4
