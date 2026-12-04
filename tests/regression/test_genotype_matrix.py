@@ -71,6 +71,13 @@ def check_updates(gcta, work):
     assert "Imputation Rsq of 2 SNPs are updated" in log
     assert "Warning: imputation Rsq of 10 SNPs have not been updated." in log
 
+    # Without scores --imput-rsq warns and leaves the SNP set untouched.
+    baseline = run_legacy(gcta, work, "rsq_baseline", prefix, ["--freq"])
+    output = run_legacy(gcta, work, "rsq_inactive", prefix, ["--imput-rsq", 0.8, "--freq"])
+    log = Path(f"{output}.log").read_text(encoding="utf-8")
+    assert "Warning: the option --imput-rsq is inactive" in log
+    assert Path(f"{output}.freq").read_text(encoding="utf-8") == Path(f"{baseline}.freq").read_text(encoding="utf-8")
+
     sex = work / "sex.txt"
     sex.write_text("".join(f"F1 I{index} {1 + index % 2}\n" for index in range(8)), encoding="utf-8")
     output = run_legacy(gcta, work, "sex", prefix, ["--update-sex", sex])

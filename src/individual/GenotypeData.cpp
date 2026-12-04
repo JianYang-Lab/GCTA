@@ -902,7 +902,10 @@ void GenotypeData::filter_snp_max_maf(double max_maf) {
 }
 
 void GenotypeData::filter_impRsq(double rsq_cutoff) {
-    if (impRsq_.empty()) LOGGER << "Warning: the option --imput-rsq is inactive because GCTA can't find the imputation quality scores for the SNPs. Use the option --update-imput-rsq to input the imputation quality scores." << std::endl;
+    if (impRsq_.empty()) {
+        LOGGER << "Warning: the option --imput-rsq is inactive because GCTA can't find the imputation quality scores for the SNPs. Use the option --update-imput-rsq to input the imputation quality scores." << std::endl;
+        return;
+    }
     LOGGER << "Filtering SNPs with imputation Rsq > " << rsq_cutoff << " ..." << std::endl;
     std::map<std::string, int> id_map_buf(snp_name_map_);
     int prev_size = include_.size();
