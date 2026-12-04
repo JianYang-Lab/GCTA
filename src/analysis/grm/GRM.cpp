@@ -1332,6 +1332,9 @@ int GRM::registerOption(std::map<std::string, std::vector<std::string>>& options
     options_b["isMtd"] = false;
     std::string op_grm_mtd = "--make-grm-alg";
     if (options_in.find(op_grm_mtd) != options_in.end()) {
+        if (options_in[op_grm_mtd].empty()) {
+            LOGGER.e(0, "no --make-grm-alg parameter found");
+        }
         if (std::stoi(options_in[op_grm_mtd][0]) > 0)
             options_b["isMtd"] = true;
     }

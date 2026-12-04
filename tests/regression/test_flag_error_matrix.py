@@ -121,11 +121,6 @@ FAMILY_NO_VALIDATION = {
 # Error forms that cannot be asserted because the current implementation reads
 # past an empty value vector and crashes without a diagnostic.
 UNCOVERED = {
-    "--make-grm-alg": (
-        "grm",
-        "missing value",
-        "GRM::registerOption reads values[0] of an empty list (SIGSEGV)",
-    ),
     "--test-covar": (
         "v2",
         "flag alone",
@@ -420,6 +415,13 @@ CASES = {
             ["--rm-high-ld", "0"],
             "error",
             "Error: \n the value to be specified after --rm-high-ld should be within the range from 0 to 1.\n",
+        ),
+        (
+            "--make-grm-alg",
+            "missing",
+            ["--make-grm-alg"],
+            "error",
+            "Error: no --make-grm-alg parameter found",
         ),
         ("--make-grm-alg", "nonnumeric", ["--make-grm-alg", "abc"], "abort", "what():  stoi"),
         ("--make-grm-alg", "range", ["--make-grm-alg", "2"], "error", "Error: \n --make-grm-alg should be 0 or 1.\n"),
