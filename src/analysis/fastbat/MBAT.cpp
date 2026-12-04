@@ -5,6 +5,8 @@
 #include "analysis/stat/Distributions.h"
 #include "analysis/fastbat/SBAT.h"
 
+#include "infra/Logger.h"
+
 #include <Eigen/Eigenvalues>
 
 #include <cmath>
@@ -86,7 +88,7 @@ void MBAT::svdDecomposition(Eigen::MatrixXf& matrix, double proportion, int& eig
     const int numEigenvalues = static_cast<int>(eigenvalues.size());
     cumulative.setZero();
     reverse--;
-    if (eigenvalues(reverse) < 0) std::cout << "Error, all eigenvector are negative" << std::endl;
+    if (eigenvalues(reverse) < 0) LOGGER.e(0, "all eigenvector are negative");
     cumulative(reverse) = eigenvalues(reverse);
     sum = eigenvalues(reverse);
     reverse--;

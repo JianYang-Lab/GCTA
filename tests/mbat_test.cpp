@@ -5,10 +5,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#ifndef _WIN32
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -49,6 +58,36 @@ bool testSvd() {
     }
     return true;
 }
+
+#ifndef _WIN32
+bool testNegativeEigenvaluesExit() {
+    const auto path = std::filesystem::temp_directory_path() /
+                      ("gcta_mbat_negative_" + std::to_string(getpid()) + ".log");
+    std::cout.flush();
+    const pid_t child = fork();
+    if (child < 0) return check(false, "could not fork mBAT negative eigenvalue test");
+    if (child == 0) {
+        if (!freopen(path.c_str(), "w", stdout)) _exit(2);
+        Eigen::MatrixXf matrix = -Eigen::MatrixXf::Identity(3, 3);
+        int count = 0;
+        Eigen::VectorXd values;
+        Eigen::MatrixXd vectors;
+        MBAT::svdDecomposition(matrix, 0.9, count, values, vectors);
+        _exit(0);
+    }
+
+    int status = 0;
+    if (waitpid(child, &status, 0) != child) return check(false, "could not wait for mBAT negative eigenvalue test");
+    std::ifstream input(path, std::ios::binary);
+    const std::string contents((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    input.close();
+    std::filesystem::remove(path);
+    return check(WIFEXITED(status) && WEXITSTATUS(status) != 0,
+                 "mBAT accepted an all-negative eigensystem") &&
+           check(contents.find("all eigenvector are negative") != std::string::npos,
+                 "mBAT negative eigenvalue diagnostic differs");
+}
+#endif
 
 bool testAssociation() {
     Eigen::MatrixXf correlation(2, 2);
@@ -192,6 +231,9 @@ bool testGeneOutputFormatting() {
 int main() {
     if (!testSvd() || !testAssociation() || !testSetSingleton() || !testSetPruning() || !testSetTopSNPTie() ||
         !testSetOutputFormatting() || !testGeneOutputFormatting()) return 1;
+#ifndef _WIN32
+    if (!testNegativeEigenvaluesExit()) return 1;
+#endif
     const double first = 0.2;
     const double second = 0.1;
     const double statistic = 0.5 * (std::tan((0.5 - first) * M_PI) + std::tan((0.5 - second) * M_PI));
