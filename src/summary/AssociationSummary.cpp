@@ -13,18 +13,18 @@
 #include <utility>
 #include <vector>
 
-AssociationSummary::ParseResult AssociationSummary::parse(
-    std::istream& input, const std::map<std::string, int>& genotypeNameMap, bool GC) {
-    double freq = 0.0, beta = 0.0, se = 0.0, pval = 0.0, sampleSize = 0.0, phenotypicVariance = 0.0, genomicControl = 0.0, heterozygosity = 0.0;
+association_summary::ParseResult association_summary::parse(
+    std::istream& input, const std::map<std::string, int>& genotype_name_map, bool gc) {
+    double freq = 0.0, beta = 0.0, se = 0.0, pval = 0.0, sample_size = 0.0, phenotypic_variance = 0.0, genomic_control = 0.0, heterozygosity = 0.0;
     std::string allele1, allele2;
-    std::string snpName, line, str_buf;
+    std::string snp_name, line, str_buf;
     std::map<std::string, int>::const_iterator iter;
     ParseResult result;
 
     while (input) {
         std::getline(input, line);
         std::stringstream iss(line);
-        iss >> snpName >> allele1 >> allele2;
+        iss >> snp_name >> allele1 >> allele2;
         for (char& allele : allele1) {
             if (allele >= 'a' && allele <= 'z') allele += 'A' - 'a';
         }
@@ -44,129 +44,129 @@ AssociationSummary::ParseResult AssociationSummary::parse(
         pval = atof(str_buf.c_str());
         iss >> str_buf;
         if (str_buf == "NA" || str_buf == ".") continue;
-        sampleSize = atof(str_buf.c_str());
-        if (sampleSize < 10) LOGGER.e(0, "invalid sample size in line:\n\"" + line + "\"");
+        sample_size = atof(str_buf.c_str());
+        if (sample_size < 10) LOGGER.e(0, "invalid sample size in line:\n\"" + line + "\"");
         if (input.eof()) break;
-        iter = genotypeNameMap.find(snpName);
+        iter = genotype_name_map.find(snp_name);
         heterozygosity = 2.0 * freq * (1.0 - freq);
-        phenotypicVariance = heterozygosity * sampleSize * se * se + heterozygosity * beta * beta * sampleSize / (sampleSize - 1.0);
-        if (phenotypicVariance < 0.0) LOGGER.e(0, "in line:\n\"" + line + "\"");
-        result.phenotypicVariance.push_back(phenotypicVariance);
-        if (GC) {
-            genomicControl = beta * beta / se / se;
-            if (genomicControl < 0) LOGGER.e(0, "in line:\n\"" + line + "\"");
-            result.GC.push_back(genomicControl);
+        phenotypic_variance = heterozygosity * sample_size * se * se + heterozygosity * beta * beta * sample_size / (sample_size - 1.0);
+        if (phenotypic_variance < 0.0) LOGGER.e(0, "in line:\n\"" + line + "\"");
+        result.phenotypic_variance_.push_back(phenotypic_variance);
+        if (gc) {
+            genomic_control = beta * beta / se / se;
+            if (genomic_control < 0) LOGGER.e(0, "in line:\n\"" + line + "\"");
+            result.gc_.push_back(genomic_control);
         }
-        result.count++;
-        if (iter == genotypeNameMap.end()) continue;
-        result.rows.push_back(Row{snpName, allele1, allele2, freq, beta, se, pval, sampleSize});
+        result.count_++;
+        if (iter == genotype_name_map.end()) continue;
+        result.rows_.push_back(Row{snp_name, allele1, allele2, freq, beta, se, pval, sample_size});
     }
     return result;
 }
 
-AssociationSummary::AlleleFilterResult AssociationSummary::filterAlleles(
-    const std::vector<Row>& input, const std::map<std::string, int>& genotypeNameMap,
-    const std::vector<std::string>& snpNames, const std::vector<std::string>& allele1,
+association_summary::AlleleFilterResult association_summary::filter_alleles(
+    const std::vector<Row>& input, const std::map<std::string, int>& genotype_name_map,
+    const std::vector<std::string>& snp_names, const std::vector<std::string>& allele1,
     const std::vector<std::string>& allele2) {
     AlleleFilterResult result;
     for (const Row& row : input) {
-        const int i = genotypeNameMap.find(row.SNP)->second;
-        if (row.A1 != allele1[i] && row.A1 != allele2[i]) {
-            result.mismatches.push_back(AlleleMismatch{snpNames[i], allele1[i], allele2[i], row.A1});
+        const int i = genotype_name_map.find(row.snp_)->second;
+        if (row.a1_ != allele1[i] && row.a1_ != allele2[i]) {
+            result.mismatches_.push_back(AlleleMismatch{snp_names[i], allele1[i], allele2[i], row.a1_});
             continue;
         }
-        result.acceptedNames.push_back(row.SNP);
-        result.rows.push_back(row);
+        result.accepted_names_.push_back(row.snp_);
+        result.rows_.push_back(row);
     }
     return result;
 }
 
-AssociationSummary::FrequencyMatchResult AssociationSummary::matchFrequencies(
+association_summary::FrequencyMatchResult association_summary::match_frequencies(
     const std::vector<Row>& rows, const std::vector<int>& include,
-    const std::vector<std::string>& snpNames, const std::vector<std::string>& allele1,
-    const std::vector<std::string>& allele2, std::vector<std::string>& refA,
-    std::vector<std::string>& otherA, std::vector<double>& mu, double frequencyThreshold) {
+    const std::vector<std::string>& snp_names, const std::vector<std::string>& allele1,
+    const std::vector<std::string>& allele2, std::vector<std::string>& ref_a,
+    std::vector<std::string>& other_a, std::vector<double>& mu, double frequency_threshold) {
     FrequencyMatchResult result;
-    std::map<std::string, int> rowByName;
-    const int numRows = static_cast<int>(rows.size());
-    for (int i = 0; i < numRows; i++) rowByName.insert(std::make_pair(rows[i].SNP, i));
-    for (int includeI : include) {
-        const std::string& currentName = snpNames[includeI];
-        auto iter = rowByName.find(currentName);
+    std::map<std::string, int> row_by_name;
+    const int num_rows = static_cast<int>(rows.size());
+    for (int i = 0; i < num_rows; i++) row_by_name.insert(std::make_pair(rows[i].snp_, i));
+    for (int include_i : include) {
+        const std::string& current_name = snp_names[include_i];
+        auto iter = row_by_name.find(current_name);
         const Row& row = rows[iter->second];
-        refA[includeI] = row.A1;
-        otherA[includeI] = row.A2;
+        ref_a[include_i] = row.a1_;
+        other_a[include_i] = row.a2_;
         bool flipped = false;
-        if (!mu.empty() && row.A1 == allele2[includeI]) {
-            mu[includeI] = 2.0 - mu[includeI];
+        if (!mu.empty() && row.a1_ == allele2[include_i]) {
+            mu[include_i] = 2.0 - mu[include_i];
             flipped = true;
         }
-        double currentFrequency = mu[includeI] / 2.0;
-        if (std::abs(currentFrequency - row.freq) < frequencyThreshold) {
-            result.acceptedNames.push_back(currentName);
-            result.acceptedRows.push_back(iter->second);
+        double current_frequency = mu[include_i] / 2.0;
+        if (std::abs(current_frequency - row.freq_) < frequency_threshold) {
+            result.accepted_names_.push_back(current_name);
+            result.accepted_rows_.push_back(iter->second);
         } else {
-            if (flipped) currentFrequency = 1.0 - currentFrequency;
-            result.mismatches.push_back(FrequencyMismatch{
-                currentName, refA[includeI], otherA[includeI], row.freq,
-                allele1[includeI], allele2[includeI], currentFrequency});
+            if (flipped) current_frequency = 1.0 - current_frequency;
+            result.mismatches_.push_back(FrequencyMismatch{
+                current_name, ref_a[include_i], other_a[include_i], row.freq_,
+                allele1[include_i], allele2[include_i], current_frequency});
         }
     }
     return result;
 }
 
 template <typename Scalar>
-AssociationSummary::Statistics<Scalar> AssociationSummary::statistics(
-    const std::vector<Row>& rows, const std::vector<int>& acceptedRows, bool GC,
-    double GCVal, const std::function<double(double)>& pvalue) {
+association_summary::Statistics<Scalar> association_summary::statistics(
+    const std::vector<Row>& rows, const std::vector<int>& accepted_rows, bool gc,
+    double gc_val, const std::function<double(double)>& pvalue) {
     Statistics<Scalar> result;
-    result.freq.resize(acceptedRows.size());
-    result.beta.resize(acceptedRows.size());
-    result.se.resize(acceptedRows.size());
-    result.pval.resize(acceptedRows.size());
-    result.chisq.resize(acceptedRows.size());
-    result.sampleSize.resize(acceptedRows.size());
-    for (std::size_t i = 0; i < acceptedRows.size(); i++) {
-        const Row& row = rows[acceptedRows[i]];
-        result.freq[i] = row.freq;
-        result.beta[i] = row.beta;
-        result.se[i] = row.se;
-        double chi = result.beta[i] / result.se[i];
-        result.chisq[i] = chi * chi;
-        if (GC) {
-            result.pval[i] = pvalue(result.chisq[i] / GCVal);
-        } else result.pval[i] = pvalue(result.chisq[i]);
-        result.sampleSize[i] = row.sampleSize;
+    result.freq_.resize(accepted_rows.size());
+    result.beta_.resize(accepted_rows.size());
+    result.se_.resize(accepted_rows.size());
+    result.pval_.resize(accepted_rows.size());
+    result.chisq_.resize(accepted_rows.size());
+    result.sample_size_.resize(accepted_rows.size());
+    for (std::size_t i = 0; i < accepted_rows.size(); i++) {
+        const Row& row = rows[accepted_rows[i]];
+        result.freq_[i] = row.freq_;
+        result.beta_[i] = row.beta_;
+        result.se_[i] = row.se_;
+        double chi = result.beta_[i] / result.se_[i];
+        result.chisq_[i] = chi * chi;
+        if (gc) {
+            result.pval_[i] = pvalue(result.chisq_[i] / gc_val);
+        } else result.pval_[i] = pvalue(result.chisq_[i]);
+        result.sample_size_[i] = row.sample_size_;
     }
     return result;
 }
 
-void AssociationSummary::writeAlleleMismatches(
+void association_summary::write_allele_mismatches(
     std::ostream& output, const std::vector<AlleleMismatch>& records) {
     output << "SNP\tA1\tA2\tRefA" << std::endl;
     for (const AlleleMismatch& record : records) {
-        output << record.SNP << "\t" << record.A1 << "\t" << record.A2 << "\t" << record.RefA << std::endl;
+        output << record.snp_ << "\t" << record.a1_ << "\t" << record.a2_ << "\t" << record.ref_a_ << std::endl;
     }
 }
 
-void AssociationSummary::writeFrequencyMismatches(
+void association_summary::write_frequency_mismatches(
     std::ostream& output, const std::vector<FrequencyMismatch>& records) {
     output << "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq" << std::endl;
     for (const FrequencyMismatch& record : records) {
-        output << record.SNP << "\t"
-               << record.summary_a1 << "\t"
-               << record.summary_a2 << "\t"
-               << record.summary_a1_freq << "\t"
-               << record.geno_a1 << "\t"
-               << record.geno_a2 << "\t"
-               << record.geno_a1_freq
+        output << record.snp_ << "\t"
+               << record.summary_a1_ << "\t"
+               << record.summary_a2_ << "\t"
+               << record.summary_a1_freq_ << "\t"
+               << record.geno_a1_ << "\t"
+               << record.geno_a2_ << "\t"
+               << record.geno_a1_freq_
                << std::endl;
     }
 }
 
-template AssociationSummary::Statistics<float> AssociationSummary::statistics<float>(
-    const std::vector<AssociationSummary::Row>&, const std::vector<int>&, bool, double,
+template association_summary::Statistics<float> association_summary::statistics<float>(
+    const std::vector<association_summary::Row>&, const std::vector<int>&, bool, double,
     const std::function<double(double)>&);
-template AssociationSummary::Statistics<double> AssociationSummary::statistics<double>(
-    const std::vector<AssociationSummary::Row>&, const std::vector<int>&, bool, double,
+template association_summary::Statistics<double> association_summary::statistics<double>(
+    const std::vector<association_summary::Row>&, const std::vector<int>&, bool, double,
     const std::function<double(double)>&);

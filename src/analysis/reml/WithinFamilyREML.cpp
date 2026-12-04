@@ -13,50 +13,50 @@
 #include <vector>
 
 template <typename Scalar>
-void WithinFamilyREML::sparsify(const std::vector<Matrix<Scalar>>& dense,
-                                Components<Scalar>& sparse,
-                                const std::vector<int>& componentIndices, int sampleCount) {
+void within_family_reml::sparsify(const std::vector<Matrix<Scalar>>& dense,
+                                  Components<Scalar>& sparse,
+                                  const std::vector<int>& component_indices, int sample_count) {
     LOGGER << "Accelarating for family based GRM ..." << std::endl;
-    sparse.resize(componentIndices.size());
-    const int numComponents = static_cast<int>(componentIndices.size());
-    for (int pos = 0; pos < numComponents - 1; pos++) {
+    sparse.resize(component_indices.size());
+    const int num_components = static_cast<int>(component_indices.size());
+    for (int pos = 0; pos < num_components - 1; pos++) {
         sparse[pos] = dense[pos].sparseView();
     }
-    const int pos = componentIndices.back();
-    sparse[pos].resize(sampleCount, sampleCount);
+    const int pos = component_indices.back();
+    sparse[pos].resize(sample_count, sample_count);
     sparse[pos].setIdentity();
 }
 
 template <typename Scalar>
-bool WithinFamilyREML::invert(const std::vector<int>& componentIndices,
-                              const Components<Scalar>& components, int sampleCount,
-                              const Vector<Scalar>& variance, Matrix<Scalar>& inverse, double& logdet) {
-    if (componentIndices.size() == 1) {
-        inverse = Matrix<Scalar>::Zero(sampleCount, sampleCount);
-        inverse.diagonal() = Vector<Scalar>::Constant(sampleCount, 1.0 / variance[0]);
-        logdet = sampleCount * std::log(variance[0]);
+bool within_family_reml::invert(const std::vector<int>& component_indices,
+                                const Components<Scalar>& components, int sample_count,
+                                const Vector<Scalar>& variance, Matrix<Scalar>& inverse, double& logdet) {
+    if (component_indices.size() == 1) {
+        inverse = Matrix<Scalar>::Zero(sample_count, sample_count);
+        inverse.diagonal() = Vector<Scalar>::Constant(sample_count, 1.0 / variance[0]);
+        logdet = sample_count * std::log(variance[0]);
         return true;
     }
 
-    Sparse<Scalar> total(sampleCount, sampleCount);
-    for (std::size_t i = 0; i < componentIndices.size(); i++) {
-        total = total + components[componentIndices[i]] * variance[i];
+    Sparse<Scalar> total(sample_count, sample_count);
+    for (std::size_t i = 0; i < component_indices.size(); i++) {
+        total = total + components[component_indices[i]] * variance[i];
     }
     Eigen::SimplicialLDLT<Sparse<Scalar>> solver;
     solver.compute(total);
     if (solver.info() != Eigen::Success) LOGGER.e(0, "can't invert the within-family relatedness matrix");
 
     logdet = solver.vectorD().array().log().sum();
-    const Sparse<Scalar> inverseSparse = solver.solve(components[componentIndices.back()]);
-    inverse = Matrix<Scalar>(inverseSparse);
+    const Sparse<Scalar> inverse_sparse = solver.solve(components[component_indices.back()]);
+    inverse = Matrix<Scalar>(inverse_sparse);
     return true;
 }
 
-template void WithinFamilyREML::sparsify<float>(const std::vector<Matrix<float>>&,
-                                                Components<float>&, const std::vector<int>&, int);
-template void WithinFamilyREML::sparsify<double>(const std::vector<Matrix<double>>&,
-                                                 Components<double>&, const std::vector<int>&, int);
-template bool WithinFamilyREML::invert<float>(const std::vector<int>&,
-                                              const Components<float>&, int, const Vector<float>&, Matrix<float>&, double&);
-template bool WithinFamilyREML::invert<double>(const std::vector<int>&,
-                                               const Components<double>&, int, const Vector<double>&, Matrix<double>&, double&);
+template void within_family_reml::sparsify<float>(const std::vector<Matrix<float>>&,
+                                                  Components<float>&, const std::vector<int>&, int);
+template void within_family_reml::sparsify<double>(const std::vector<Matrix<double>>&,
+                                                   Components<double>&, const std::vector<int>&, int);
+template bool within_family_reml::invert<float>(const std::vector<int>&,
+                                                const Components<float>&, int, const Vector<float>&, Matrix<float>&, double&);
+template bool within_family_reml::invert<double>(const std::vector<int>&,
+                                                 const Components<double>&, int, const Vector<double>&, Matrix<double>&, double&);

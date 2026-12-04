@@ -52,11 +52,11 @@ int GenotypeData::read_grm_id(std::string grm_file, std::vector<std::string>& gr
 void GenotypeData::read_grm(std::string grm_file, std::vector<std::string>& grm_id, bool out_id_log, bool read_id_only, bool dont_read_n) {
     const int num_indi = read_grm_id(grm_file, grm_id, out_id_log, read_id_only);
     if (read_id_only) return;
-    DenseGRM::MatrixData data = DenseGRM::read(grm_file, num_indi, grm_bin_flag_, dont_read_n, within_family_);
-    grm_ = data.matrix;
-    if (!dont_read_n) grm_n_ = data.counts;
+    dense_grm::MatrixData data = dense_grm::read(grm_file, num_indi, grm_bin_flag_, dont_read_n, within_family_);
+    grm_ = data.matrix_;
+    if (!dont_read_n) grm_n_ = data.counts_;
 }
 
 void GenotypeData::read_grm_filenames(std::string merge_grm_file, std::vector<std::string>& grm_files, bool out_log) {
-    grm_files = GRMMerge::readFileList(merge_grm_file, out_log);
+    grm_files = grm_merge::read_file_list(merge_grm_file, out_log);
 }

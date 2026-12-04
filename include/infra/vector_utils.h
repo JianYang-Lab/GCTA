@@ -28,7 +28,7 @@ std::vector<int> membership_mask(const std::vector<std::string>& ids,
                                  const std::map<std::string, int>& index);
 
 template <typename T>
-bool hasDuplicate(const std::vector<T>& values) {
+bool has_duplicate(const std::vector<T>& values) {
     std::vector<T> sorted_values = values;
     std::sort(sorted_values.begin(), sorted_values.end());
     auto last = std::unique(sorted_values.begin(), sorted_values.end());
@@ -36,7 +36,7 @@ bool hasDuplicate(const std::vector<T>& values) {
 }
 
 template <typename T>
-void sortUnique(std::vector<T>& values) {
+void sort_unique(std::vector<T>& values) {
     std::sort(values.begin(), values.end());
     values.erase(std::unique(values.begin(), values.end()), values.end());
 }
@@ -76,7 +76,7 @@ std::vector<size_t> argsort(const std::vector<T>& v1, const std::vector<T>& v2) 
 }
 
 template <typename T, typename P>
-void commonIndices(const std::vector<T>& v1, const std::vector<T>& v2, std::vector<P>& k1, std::vector<P>& k2) {
+void common_indices(const std::vector<T>& v1, const std::vector<T>& v2, std::vector<P>& k1, std::vector<P>& k2) {
     k1.clear();
     k2.clear();
     if (v1 == v2) {
@@ -113,8 +113,8 @@ void commonIndices(const std::vector<T>& v1, const std::vector<T>& v2, std::vect
 }
 
 template <typename T, typename P>
-void commonIndicesSortedFirst(const std::vector<T>& v1, const std::vector<T>& v2, std::vector<P>& k1, std::vector<P>& k2) {
-    commonIndices(v1, v2, k1, k2);
+void common_indices_sorted_first(const std::vector<T>& v1, const std::vector<T>& v2, std::vector<P>& k1, std::vector<P>& k2) {
+    common_indices(v1, v2, k1, k2);
     std::vector<size_t> k1_index = argsort(k1);
     std::vector<P> k1_sorted(k1.size()), k2_sorted(k2.size());
     std::transform(k1_index.begin(), k1_index.end(), k1_sorted.begin(), [&k1](size_t pos) { return k1[pos]; });
@@ -135,18 +135,18 @@ void commonIndicesSortedFirst(const std::vector<T>& v1, const std::vector<T>& v2
            {20, 21, 22}
      };
      vector<vector<int>> combines;
-     cartesianProduct(elements, combines);
+     cartesian_product(elements, combines);
  * @depends vector c++11
  * @Bug report: zhili<zhilizheng@outlook.com>
  */
 template <typename T>
-void cartesianProduct(const std::vector<std::vector<T>>& elements, std::vector<std::vector<T>>& combines, std::vector<T> partial_combination = {}, size_t col = 0) {
+void cartesian_product(const std::vector<std::vector<T>>& elements, std::vector<std::vector<T>>& combines, std::vector<T> partial_combination = {}, size_t col = 0) {
     size_t e_size = elements.size();
     partial_combination.resize(e_size);
     if (col < e_size) {
         for (size_t i = 0; i < elements[col].size(); i++) {
             partial_combination[col] = elements[col][i];
-            cartesianProduct(elements, combines, partial_combination, col + 1);
+            cartesian_product(elements, combines, partial_combination, col + 1);
         }
     } else {
         combines.emplace_back(partial_combination);
@@ -154,7 +154,7 @@ void cartesianProduct(const std::vector<std::vector<T>>& elements, std::vector<s
 }
 
 template <typename T>
-std::string fixedToString(const T value, const int digits = 0) {
+std::string fixed_to_string(const T value, const int digits = 0) {
     std::ostringstream out;
     if (digits > 0) {
         out.precision(digits);
@@ -164,7 +164,7 @@ std::string fixedToString(const T value, const int digits = 0) {
 }
 
 template <typename T>
-int indexOf(const std::vector<T>& vec, T element, bool& found) {
+int index_of(const std::vector<T>& vec, T element, bool& found) {
     auto it = std::find(vec.begin(), vec.end(), element);
     if (it != vec.end()) {
         found = true;

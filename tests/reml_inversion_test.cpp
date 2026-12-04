@@ -18,16 +18,16 @@ bool check(bool condition, const char* message) {
 }
 
 template <typename Scalar>
-using Matrix = REMLInversion::Matrix<Scalar>;
+using Matrix = reml_inversion::Matrix<Scalar>;
 
 template <typename Scalar>
-using Vector = REMLInversion::Vector<Scalar>;
+using Vector = reml_inversion::Vector<Scalar>;
 
 template <typename Scalar>
-Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> rows) {
-    const auto rowCount = static_cast<int>(rows.size());
-    const int columnCount = rowCount == 0 ? 0 : static_cast<int>(rows.begin()->size());
-    Matrix<Scalar> result(rowCount, columnCount);
+Matrix<Scalar> make_matrix(std::initializer_list<std::initializer_list<double>> rows) {
+    const auto row_count = static_cast<int>(rows.size());
+    const int column_count = row_count == 0 ? 0 : static_cast<int>(rows.begin()->size());
+    Matrix<Scalar> result(row_count, column_count);
     int row = 0;
     for (const auto& values : rows) {
         int column = 0;
@@ -38,8 +38,8 @@ Matrix<Scalar> makeMatrix(std::initializer_list<std::initializer_list<double>> r
 }
 
 template <typename Scalar>
-bool checkMatrix(const Matrix<Scalar>& actual, const Matrix<Scalar>& expected,
-                 double tolerance, const char* label) {
+bool check_matrix(const Matrix<Scalar>& actual, const Matrix<Scalar>& expected,
+                  double tolerance, const char* label) {
     if (!check(actual.rows() == expected.rows() && actual.cols() == expected.cols(),
                "matrix dimensions differ")) return false;
     for (int i = 0; i < actual.rows(); i++) {
@@ -56,16 +56,16 @@ bool checkMatrix(const Matrix<Scalar>& actual, const Matrix<Scalar>& expected,
 }
 
 template <typename Scalar>
-bool checkMatrixRelative(const Matrix<Scalar>& actual, const Matrix<Scalar>& expected,
-                         double tolerance, const char* label) {
+bool check_matrix_relative(const Matrix<Scalar>& actual, const Matrix<Scalar>& expected,
+                           double tolerance, const char* label) {
     if (!check(actual.rows() == expected.rows() && actual.cols() == expected.cols(),
                "matrix dimensions differ")) return false;
     for (int i = 0; i < actual.rows(); i++) {
         for (int j = 0; j < actual.cols(); j++) {
-            const auto actualValue = static_cast<double>(actual(i, j));
-            const auto expectedValue = static_cast<double>(expected(i, j));
-            const double scale = std::max(1.0, std::abs(expectedValue));
-            if (std::abs(actualValue - expectedValue) > tolerance * scale) {
+            const auto actual_value = static_cast<double>(actual(i, j));
+            const auto expected_value = static_cast<double>(expected(i, j));
+            const double scale = std::max(1.0, std::abs(expected_value));
+            if (std::abs(actual_value - expected_value) > tolerance * scale) {
                 std::cerr << label << " differs at " << i << "," << j << ": "
                           << actual(i, j) << " != " << expected(i, j) << std::endl;
                 return false;
@@ -75,7 +75,7 @@ bool checkMatrixRelative(const Matrix<Scalar>& actual, const Matrix<Scalar>& exp
     return true;
 }
 
-bool checkClose(double actual, double expected, double tolerance, const char* message) {
+bool check_close(double actual, double expected, double tolerance, const char* message) {
     if (std::abs(actual - expected) <= tolerance * std::max(1.0, std::abs(expected))) {
         return true;
     }
@@ -84,301 +84,301 @@ bool checkClose(double actual, double expected, double tolerance, const char* me
 }
 
 template <typename Scalar>
-bool testSingleComponent(double tolerance) {
-    const int sampleCount = 3;
+bool test_single_component(double tolerance) {
+    const int sample_count = 3;
     const std::vector<Matrix<Scalar>> components{
-        Matrix<Scalar>::Zero(sampleCount, sampleCount),
-        makeMatrix<Scalar>({{2.0, 0.0, 0.0}, {0.0, 2.0, 0.0}, {0.0, 0.0, 2.0}})};
+        Matrix<Scalar>::Zero(sample_count, sample_count),
+        make_matrix<Scalar>({{2.0, 0.0, 0.0}, {0.0, 2.0, 0.0}, {0.0, 0.0, 2.0}})};
     Vector<Scalar> variance(1);
     variance[0] = static_cast<Scalar>(2.5);
 
-    REMLInversion::Policy policy;
-    policy.method = 5;
-    policy.diagonalAdjustment = 2;
-    policy.diagonalMultiplier = 0.37;
+    reml_inversion::Policy policy;
+    policy.method_ = 5;
+    policy.diagonal_adjustment_ = 2;
+    policy.diagonal_multiplier_ = 0.37;
 
     Matrix<Scalar> inverse;
     double logdet = -123.0;
-    if (!check(REMLInversion::invertV(components, {1}, sampleCount, variance, policy,
-                                      inverse, logdet),
+    if (!check(reml_inversion::invert_v(components, {1}, sample_count, variance, policy,
+                                        inverse, logdet),
                "single-component shortcut failed")) return false;
 
-    Matrix<Scalar> expected = Matrix<Scalar>::Zero(sampleCount, sampleCount);
+    Matrix<Scalar> expected = Matrix<Scalar>::Zero(sample_count, sample_count);
     expected.diagonal() = Vector<Scalar>::Constant(
-        sampleCount, static_cast<Scalar>(1.0 / static_cast<double>(variance[0])));
-    if (!checkMatrix(inverse, expected, tolerance,
-                     "single-component inverse bypasses the policy") ||
-        !checkClose(logdet, static_cast<double>(sampleCount * std::log(variance[0])),
-                    tolerance, "single-component logdet differs")) return false;
+        sample_count, static_cast<Scalar>(1.0 / static_cast<double>(variance[0])));
+    if (!check_matrix(inverse, expected, tolerance,
+                      "single-component inverse bypasses the policy") ||
+        !check_close(logdet, static_cast<double>(sample_count * std::log(variance[0])),
+                     tolerance, "single-component logdet differs")) return false;
     return true;
 }
 
 template <typename Scalar>
-bool testNonContiguousComponents(double tolerance) {
-    const int sampleCount = 3;
+bool test_non_contiguous_components(double tolerance) {
+    const int sample_count = 3;
     const std::vector<Matrix<Scalar>> components{
-        makeMatrix<Scalar>({{4.0, 0.5, 0.0}, {0.5, 3.0, 0.25}, {0.0, 0.25, 2.0}}),
-        makeMatrix<Scalar>({{10.0, 0.0, 0.0}, {0.0, 10.0, 0.0}, {0.0, 0.0, 10.0}}),
-        makeMatrix<Scalar>({{1.0, 0.1, 0.0}, {0.1, 1.0, 0.0}, {0.0, 0.0, 0.5}})};
+        make_matrix<Scalar>({{4.0, 0.5, 0.0}, {0.5, 3.0, 0.25}, {0.0, 0.25, 2.0}}),
+        make_matrix<Scalar>({{10.0, 0.0, 0.0}, {0.0, 10.0, 0.0}, {0.0, 0.0, 10.0}}),
+        make_matrix<Scalar>({{1.0, 0.1, 0.0}, {0.1, 1.0, 0.0}, {0.0, 0.0, 0.5}})};
     Vector<Scalar> variance(2);
     variance << static_cast<Scalar>(0.75), static_cast<Scalar>(0.4);
 
-    REMLInversion::Policy policy;
-    policy.method = 0;
+    reml_inversion::Policy policy;
+    policy.method_ = 0;
 
     Matrix<Scalar> inverse;
     double logdet = 0.0;
-    if (!check(REMLInversion::invertV(components, {0, 2}, sampleCount, variance, policy,
-                                      inverse, logdet),
+    if (!check(reml_inversion::invert_v(components, {0, 2}, sample_count, variance, policy,
+                                        inverse, logdet),
                "non-contiguous component inversion failed")) return false;
 
     const Matrix<Scalar> total = components[0] * variance[0] +
                                  components[2] * variance[1];
     const Matrix<Scalar> expected = total.inverse();
-    const double expectedLogdet = std::log(std::abs(total.determinant()));
-    if (!checkMatrix(inverse, expected, tolerance,
-                     "non-contiguous component inverse differs") ||
-        !checkClose(logdet, expectedLogdet, tolerance,
-                    "non-contiguous component logdet differs")) return false;
+    const double expected_logdet = std::log(std::abs(total.determinant()));
+    if (!check_matrix(inverse, expected, tolerance,
+                      "non-contiguous component inverse differs") ||
+        !check_close(logdet, expected_logdet, tolerance,
+                     "non-contiguous component logdet differs")) return false;
     return true;
 }
 
 template <typename Scalar>
-bool testSingularWithoutAdjustment() {
-    const int sampleCount = 4;
+bool test_singular_without_adjustment() {
+    const int sample_count = 4;
     const std::vector<Matrix<Scalar>> components{
-        Matrix<Scalar>::Ones(sampleCount, sampleCount),
-        Matrix<Scalar>::Zero(sampleCount, sampleCount)};
+        Matrix<Scalar>::Ones(sample_count, sample_count),
+        Matrix<Scalar>::Zero(sample_count, sample_count)};
     Vector<Scalar> variance(2);
     variance << static_cast<Scalar>(1.0), static_cast<Scalar>(1.0);
 
-    REMLInversion::Policy policy;
-    policy.method = 0;
-    policy.diagonalAdjustment = 0;
+    reml_inversion::Policy policy;
+    policy.method_ = 0;
+    policy.diagonal_adjustment_ = 0;
 
     Matrix<Scalar> inverse;
-    const double previousLogdet = 77.5;
-    double logdet = previousLogdet;
-    if (!check(!REMLInversion::invertV(components, {0, 1}, sampleCount, variance, policy,
-                                       inverse, logdet),
+    const double previous_logdet = 77.5;
+    double logdet = previous_logdet;
+    if (!check(!reml_inversion::invert_v(components, {0, 1}, sample_count, variance, policy,
+                                         inverse, logdet),
                "singular matrix without adjustment was accepted")) return false;
-    if (!check(logdet == previousLogdet,
+    if (!check(logdet == previous_logdet,
                "singular matrix without adjustment changed the previous logdet")) return false;
     return true;
 }
 
 template <typename Scalar>
-Matrix<Scalar> adjustmentFixture() {
-    const int sampleCount = 16;
-    Matrix<Scalar> component = Matrix<Scalar>::Zero(sampleCount, sampleCount);
-    const double diagonal[sampleCount] = {
+Matrix<Scalar> adjustment_fixture() {
+    const int sample_count = 16;
+    Matrix<Scalar> component = Matrix<Scalar>::Zero(sample_count, sample_count);
+    const double diagonal[sample_count] = {
         -0.1, -0.2, 100.0, 1e-20, 1e-20, 1e-20, 1e-20, 1e-20,
         1e-20, 1e-20, 1e-20, 1e-20, 1e-20, 1e-20, 1e-20, 1e-20};
-    for (int i = 0; i < sampleCount; i++) {
+    for (int i = 0; i < sample_count; i++) {
         component(i, i) = static_cast<Scalar>(diagonal[i]);
     }
     return component;
 }
 
 template <typename Scalar>
-bool testDiagonalAdjustment(double tolerance, double multiplier) {
-    const int sampleCount = 16;
-    const Matrix<Scalar> component = adjustmentFixture<Scalar>();
+bool test_diagonal_adjustment(double tolerance, double multiplier) {
+    const int sample_count = 16;
+    const Matrix<Scalar> component = adjustment_fixture<Scalar>();
     const std::vector<Matrix<Scalar>> components{
-        component, Matrix<Scalar>::Zero(sampleCount, sampleCount)};
+        component, Matrix<Scalar>::Zero(sample_count, sample_count)};
     Vector<Scalar> variance(2);
     variance << static_cast<Scalar>(1.0), static_cast<Scalar>(0.0);
 
-    REMLInversion::Policy policy;
-    policy.method = 0;
-    policy.diagonalAdjustment = 1;
-    policy.diagonalMultiplier = multiplier;
+    reml_inversion::Policy policy;
+    policy.method_ = 0;
+    policy.diagonal_adjustment_ = 1;
+    policy.diagonal_multiplier_ = multiplier;
 
     Matrix<Scalar> inverse;
     double logdet = 0.0;
-    if (!check(REMLInversion::invertV(components, {0, 1}, sampleCount, variance, policy,
-                                      inverse, logdet),
+    if (!check(reml_inversion::invert_v(components, {0, 1}, sample_count, variance, policy,
+                                        inverse, logdet),
                "diagonal adjustment inversion failed")) return false;
 
     Scalar mean = 0.0;
-    for (int i = 0; i < sampleCount; i++) mean += component(i, i);
-    mean /= static_cast<Scalar>(sampleCount);
+    for (int i = 0; i < sample_count; i++) mean += component(i, i);
+    mean /= static_cast<Scalar>(sample_count);
     const double delta = static_cast<double>(mean) * multiplier;
 
-    Matrix<Scalar> expected = Matrix<Scalar>::Zero(sampleCount, sampleCount);
-    double expectedLogdet = 0.0;
-    for (int i = 0; i < sampleCount; i++) {
+    Matrix<Scalar> expected = Matrix<Scalar>::Zero(sample_count, sample_count);
+    double expected_logdet = 0.0;
+    for (int i = 0; i < sample_count; i++) {
         const double adjusted = static_cast<double>(component(i, i)) + delta;
         expected(i, i) = static_cast<Scalar>(1.0 / adjusted);
-        expectedLogdet += std::log(std::abs(adjusted));
+        expected_logdet += std::log(std::abs(adjusted));
     }
-    if (!checkMatrixRelative(inverse, expected, tolerance,
-                             "diagonal adjustment inverse differs") ||
-        !checkClose(logdet, expectedLogdet, tolerance,
-                    "diagonal adjustment logdet differs")) return false;
+    if (!check_matrix_relative(inverse, expected, tolerance,
+                               "diagonal adjustment inverse differs") ||
+        !check_close(logdet, expected_logdet, tolerance,
+                     "diagonal adjustment logdet differs")) return false;
     return true;
 }
 
 template <typename Scalar>
-bool testZeroMultiplier() {
-    const int sampleCount = 16;
+bool test_zero_multiplier() {
+    const int sample_count = 16;
     const std::vector<Matrix<Scalar>> components{
-        adjustmentFixture<Scalar>(), Matrix<Scalar>::Zero(sampleCount, sampleCount)};
+        adjustment_fixture<Scalar>(), Matrix<Scalar>::Zero(sample_count, sample_count)};
     Vector<Scalar> variance(2);
     variance << static_cast<Scalar>(1.0), static_cast<Scalar>(0.0);
 
-    REMLInversion::Policy policy;
-    policy.method = 0;
-    policy.diagonalAdjustment = 1;
-    policy.diagonalMultiplier = 0.0;
+    reml_inversion::Policy policy;
+    policy.method_ = 0;
+    policy.diagonal_adjustment_ = 1;
+    policy.diagonal_multiplier_ = 0.0;
 
     Matrix<Scalar> inverse;
-    const double previousLogdet = 31.25;
-    double logdet = previousLogdet;
-    if (!check(!REMLInversion::invertV(components, {0, 1}, sampleCount, variance, policy,
-                                       inverse, logdet),
+    const double previous_logdet = 31.25;
+    double logdet = previous_logdet;
+    if (!check(!reml_inversion::invert_v(components, {0, 1}, sample_count, variance, policy,
+                                         inverse, logdet),
                "zero multiplier adjusted a singular matrix")) return false;
-    if (!check(logdet == previousLogdet,
+    if (!check(logdet == previous_logdet,
                "zero multiplier changed the previous logdet")) return false;
     return true;
 }
 
 template <typename Scalar>
-bool testBendFallback(double tolerance) {
-    const int sampleCount = 16;
-    const Matrix<Scalar> component = adjustmentFixture<Scalar>();
+bool test_bend_fallback(double tolerance) {
+    const int sample_count = 16;
+    const Matrix<Scalar> component = adjustment_fixture<Scalar>();
     const std::vector<Matrix<Scalar>> components{
-        component, Matrix<Scalar>::Zero(sampleCount, sampleCount)};
+        component, Matrix<Scalar>::Zero(sample_count, sample_count)};
     Vector<Scalar> variance(2);
     variance << static_cast<Scalar>(1.0), static_cast<Scalar>(0.0);
 
-    REMLInversion::Policy policy;
-    policy.method = 0;
-    policy.diagonalAdjustment = 2;
-    policy.diagonalMultiplier = 0.05;
+    reml_inversion::Policy policy;
+    policy.method_ = 0;
+    policy.diagonal_adjustment_ = 2;
+    policy.diagonal_multiplier_ = 0.05;
 
     Matrix<Scalar> inverse;
-    const double previousLogdet = 456.75;
-    double logdet = previousLogdet;
-    if (!check(REMLInversion::invertV(components, {0, 1}, sampleCount, variance, policy,
-                                      inverse, logdet),
+    const double previous_logdet = 456.75;
+    double logdet = previous_logdet;
+    if (!check(reml_inversion::invert_v(components, {0, 1}, sample_count, variance, policy,
+                                        inverse, logdet),
                "bend fallback inversion failed")) return false;
-    if (!check(logdet == previousLogdet,
+    if (!check(logdet == previous_logdet,
                "bend fallback changed the previous logdet")) return false;
 
     // Closed-form bending of a diagonal matrix. SelfAdjointEigenSolver reports
     // eigenvalues in ascending order, so the last negative magnitude is the
     // largest negative value.
-    const auto originalMean = static_cast<double>(component.diagonal().mean());
-    double negativeSum = 0.0;
-    double largestNegative = 0.0;
-    bool haveNegative = false;
-    for (int i = 0; i < sampleCount; i++) {
+    const auto original_mean = static_cast<double>(component.diagonal().mean());
+    double negative_sum = 0.0;
+    double largest_negative = 0.0;
+    bool have_negative = false;
+    for (int i = 0; i < sample_count; i++) {
         const auto value = static_cast<double>(component(i, i));
         if (value >= 0.0) continue;
-        negativeSum += value;
-        largestNegative = haveNegative ? std::max(largestNegative, value) : value;
-        haveNegative = true;
+        negative_sum += value;
+        largest_negative = have_negative ? std::max(largest_negative, value) : value;
+        have_negative = true;
     }
-    const double negativeMagnitude = -largestNegative;
-    const double weight = negativeSum * negativeSum / policy.diagonalMultiplier + 1.0;
-    std::vector<double> bent(static_cast<size_t>(sampleCount));
-    double bentMean = 0.0;
-    for (int i = 0; i < sampleCount; i++) {
+    const double negative_magnitude = -largest_negative;
+    const double weight = negative_sum * negative_sum / policy.diagonal_multiplier_ + 1.0;
+    std::vector<double> bent(static_cast<size_t>(sample_count));
+    double bent_mean = 0.0;
+    for (int i = 0; i < sample_count; i++) {
         const auto value = static_cast<double>(component(i, i));
         if (value < 0.0) {
-            bent[static_cast<size_t>(i)] = negativeMagnitude *
-                                           (negativeSum - value) * (negativeSum - value) / weight;
+            bent[static_cast<size_t>(i)] = negative_magnitude *
+                                           (negative_sum - value) * (negative_sum - value) / weight;
         } else {
             bent[static_cast<size_t>(i)] = value;
         }
-        bentMean += bent[static_cast<size_t>(i)];
+        bent_mean += bent[static_cast<size_t>(i)];
     }
-    bentMean /= static_cast<double>(sampleCount);
+    bent_mean /= static_cast<double>(sample_count);
 
-    Matrix<Scalar> expected = Matrix<Scalar>::Zero(sampleCount, sampleCount);
-    for (int i = 0; i < sampleCount; i++) {
-        const double eigenvalue = bent[static_cast<size_t>(i)] * originalMean / bentMean;
+    Matrix<Scalar> expected = Matrix<Scalar>::Zero(sample_count, sample_count);
+    for (int i = 0; i < sample_count; i++) {
+        const double eigenvalue = bent[static_cast<size_t>(i)] * original_mean / bent_mean;
         expected(i, i) = static_cast<Scalar>(1.0 / eigenvalue);
     }
-    return checkMatrixRelative(inverse, expected, tolerance,
-                               "bend fallback reconstruction differs");
+    return check_matrix_relative(inverse, expected, tolerance,
+                                 "bend fallback reconstruction differs");
 }
 
 template <typename Scalar>
-bool testProjection(const Matrix<Scalar>& covariates, const REMLInversion::Policy& policy,
-                    double tolerance) {
-    const Matrix<Scalar> inverseV = makeMatrix<Scalar>(
+bool test_projection(const Matrix<Scalar>& covariates, const reml_inversion::Policy& policy,
+                     double tolerance) {
+    const Matrix<Scalar> inverse_v = make_matrix<Scalar>(
         {{4.0, 1.0, 0.5}, {1.0, 3.0, 0.25}, {0.5, 0.25, 2.0}});
 
-    Matrix<Scalar> inverseVX;
-    Matrix<Scalar> inverseXtVX;
+    Matrix<Scalar> inverse_vx;
+    Matrix<Scalar> inverse_xt_vx;
     Matrix<Scalar> projection;
-    const double logdet = REMLInversion::invertP(inverseV, covariates, policy,
-                                                 inverseVX, inverseXtVX, projection);
+    const double logdet = reml_inversion::invert_p(inverse_v, covariates, policy,
+                                                   inverse_vx, inverse_xt_vx, projection);
 
-    const Matrix<Scalar> expectedInverseVX = inverseV * covariates;
-    const Matrix<Scalar> expectedInverseXtVX = covariates.transpose() * expectedInverseVX;
-    const Matrix<Scalar> expectedInverseXtVXInverse = expectedInverseXtVX.inverse();
-    const Matrix<Scalar> expectedProjection = inverseV -
-                                              expectedInverseVX * expectedInverseXtVXInverse * expectedInverseVX.transpose();
-    const double expectedLogdet = std::log(std::abs(expectedInverseXtVX.determinant()));
+    const Matrix<Scalar> expected_inverse_vx = inverse_v * covariates;
+    const Matrix<Scalar> expected_inverse_xt_vx = covariates.transpose() * expected_inverse_vx;
+    const Matrix<Scalar> expected_inverse_xt_vx_inverse = expected_inverse_xt_vx.inverse();
+    const Matrix<Scalar> expected_projection = inverse_v -
+                                               expected_inverse_vx * expected_inverse_xt_vx_inverse * expected_inverse_vx.transpose();
+    const double expected_logdet = std::log(std::abs(expected_inverse_xt_vx.determinant()));
 
-    if (!checkMatrix(inverseVX, expectedInverseVX, tolerance,
-                     "inverseV * covariates differs") ||
-        !checkMatrix(inverseXtVX, expectedInverseXtVXInverse, tolerance,
-                     "inverse XtVX differs") ||
-        !checkMatrix(projection, expectedProjection, tolerance,
-                     "projection differs") ||
-        !checkClose(logdet, expectedLogdet, tolerance,
-                    "projection logdet differs")) return false;
+    if (!check_matrix(inverse_vx, expected_inverse_vx, tolerance,
+                      "inverseV * covariates differs") ||
+        !check_matrix(inverse_xt_vx, expected_inverse_xt_vx_inverse, tolerance,
+                      "inverse XtVX differs") ||
+        !check_matrix(projection, expected_projection, tolerance,
+                      "projection differs") ||
+        !check_close(logdet, expected_logdet, tolerance,
+                     "projection logdet differs")) return false;
 
-    const Matrix<Scalar> variance = inverseV.inverse();
+    const Matrix<Scalar> variance = inverse_v.inverse();
     const Matrix<Scalar> projected = projection * variance * projection;
-    const Matrix<Scalar> projectedCovariates = projection * covariates;
+    const Matrix<Scalar> projected_covariates = projection * covariates;
     const Matrix<Scalar> zero = Matrix<Scalar>::Zero(projection.rows(), covariates.cols());
-    if (!checkMatrix(projected, projection, tolerance,
-                     "projection is not idempotent in the V metric") ||
-        !checkMatrix(projectedCovariates, zero, tolerance,
-                     "projection does not annihilate covariates")) return false;
+    if (!check_matrix(projected, projection, tolerance,
+                      "projection is not idempotent in the V metric") ||
+        !check_matrix(projected_covariates, zero, tolerance,
+                      "projection does not annihilate covariates")) return false;
     return true;
 }
 
 template <typename Scalar>
-bool testProjections(double tolerance) {
-    const Matrix<Scalar> oneCovariate = makeMatrix<Scalar>({{1.0}, {2.0}, {-1.0}});
-    REMLInversion::Policy policy;
-    if (!testProjection(oneCovariate, policy, tolerance)) return false;
+bool test_projections(double tolerance) {
+    const Matrix<Scalar> one_covariate = make_matrix<Scalar>({{1.0}, {2.0}, {-1.0}});
+    reml_inversion::Policy policy;
+    if (!test_projection(one_covariate, policy, tolerance)) return false;
 
-    const Matrix<Scalar> twoCovariates =
-        makeMatrix<Scalar>({{1.0, 0.0}, {1.0, 1.0}, {1.0, -1.0}});
-    policy.method = 2;
-    policy.diagonalAdjustment = 2;
-    policy.diagonalMultiplier = 0.37;
-    return testProjection(twoCovariates, policy, tolerance);
+    const Matrix<Scalar> two_covariates =
+        make_matrix<Scalar>({{1.0, 0.0}, {1.0, 1.0}, {1.0, -1.0}});
+    policy.method_ = 2;
+    policy.diagonal_adjustment_ = 2;
+    policy.diagonal_multiplier_ = 0.37;
+    return test_projection(two_covariates, policy, tolerance);
 }
 
 template <typename Scalar>
-bool runAll(double tolerance) {
-    return testSingleComponent<Scalar>(tolerance) &&
-           testNonContiguousComponents<Scalar>(tolerance) &&
-           testSingularWithoutAdjustment<Scalar>() &&
-           testDiagonalAdjustment<Scalar>(tolerance, 0.05) &&
-           testDiagonalAdjustment<Scalar>(tolerance, 0.01) &&
-           testZeroMultiplier<Scalar>() &&
-           testBendFallback<Scalar>(tolerance) &&
-           testProjections<Scalar>(tolerance);
+bool run_all(double tolerance) {
+    return test_single_component<Scalar>(tolerance) &&
+           test_non_contiguous_components<Scalar>(tolerance) &&
+           test_singular_without_adjustment<Scalar>() &&
+           test_diagonal_adjustment<Scalar>(tolerance, 0.05) &&
+           test_diagonal_adjustment<Scalar>(tolerance, 0.01) &&
+           test_zero_multiplier<Scalar>() &&
+           test_bend_fallback<Scalar>(tolerance) &&
+           test_projections<Scalar>(tolerance);
 }
 
 } // namespace
 
 int main() {
     bool passed = true;
-    if (!runAll<float>(2e-4)) {
+    if (!run_all<float>(2e-4)) {
         std::cerr << "float REML inversion checks failed" << std::endl;
         passed = false;
     }
-    if (!runAll<double>(1e-11)) {
+    if (!run_all<double>(1e-11)) {
         std::cerr << "double REML inversion checks failed" << std::endl;
         passed = false;
     }

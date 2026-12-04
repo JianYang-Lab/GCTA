@@ -14,9 +14,9 @@
 #include <string>
 #include <vector>
 
-REMLInput::Phenotypes REMLInput::readPhenotypes(
-    const std::string& filename, int selectedTrait,
-    std::optional<int> secondTrait) {
+reml_input::Phenotypes reml_input::read_phenotypes(
+    const std::string& filename, int selected_trait,
+    std::optional<int> second_trait) {
     // Read phenotype data
     std::ifstream in_phen(filename.c_str());
     if (!in_phen) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
@@ -26,36 +26,36 @@ REMLInput::Phenotypes REMLInput::readPhenotypes(
     std::string str_buf, fid_buf, pid_buf;
     LOGGER << "Reading phenotypes from [" + filename + "]." << std::endl;
     std::getline(in_phen, str_buf);
-    int phen_num = splitFields(str_buf, fields) - 2;
+    int phen_num = split_fields(str_buf, fields) - 2;
     if (phen_num <= 0) LOGGER.e(0, "no phenotype data is found.");
     if (phen_num > 1) {
         LOGGER << "There are " << phen_num << " traits specified in the file ["
                << filename << "]." << std::endl;
     }
-    if (selectedTrait > phen_num) {
+    if (selected_trait > phen_num) {
         std::stringstream errmsg;
-        errmsg << "can not find the " << selectedTrait << "th trait in the file ["
+        errmsg << "can not find the " << selected_trait << "th trait in the file ["
                << filename << "].";
         LOGGER.e(0, errmsg.str());
     }
-    if (secondTrait && *secondTrait > phen_num) {
+    if (second_trait && *second_trait > phen_num) {
         std::stringstream errmsg;
-        errmsg << "can not find the " << *secondTrait << "th trait in the file ["
+        errmsg << "can not find the " << *second_trait << "th trait in the file ["
                << filename << "].";
         LOGGER.e(0, errmsg.str());
     }
-    if (secondTrait) {
-        LOGGER << "Traits " << selectedTrait << " and " << *secondTrait
+    if (second_trait) {
+        LOGGER << "Traits " << selected_trait << " and " << *second_trait
                << " are included in the bivariate analysis." << std::endl;
     } else {
         if (phen_num > 1) {
-            LOGGER << "Trait #" << selectedTrait << " is included for analysis."
+            LOGGER << "Trait #" << selected_trait << " is included for analysis."
                    << std::endl;
         }
     }
     in_phen.seekg(std::ios::beg);
-    const int mphen = selectedTrait - 1;
-    const int mphen2 = secondTrait ? *secondTrait - 1 : 0;
+    const int mphen = selected_trait - 1;
+    const int mphen2 = second_trait ? *second_trait - 1 : 0;
     int line = 1;
     while (in_phen) {
         line++;
@@ -63,33 +63,33 @@ REMLInput::Phenotypes REMLInput::readPhenotypes(
         if (in_phen.eof()) break;
         in_phen >> pid_buf;
         std::getline(in_phen, str_buf);
-        if (splitFields(str_buf, fields) != phen_num) {
+        if (split_fields(str_buf, fields) != phen_num) {
             std::stringstream errmsg;
             errmsg << fields.size() - phen_num
                    << " phenotype values are missing in line #" << line
                    << " in the file [" << filename << "]";
             LOGGER.e(0, errmsg.str());
         }
-        if (secondTrait) {
+        if (second_trait) {
             if ((fields[mphen] == "-9" || fields[mphen] == "NA") && (fields[mphen2] == "-9" || fields[mphen2] == "NA")) {
                 continue;
             }
         } else {
             if (fields[mphen] == "-9" || fields[mphen] == "NA") continue;
         }
-        phenotypes.rows.ids.push_back(fid_buf + ":" + pid_buf);
-        phenotypes.familyIds.push_back(fid_buf);
-        phenotypes.individualIds.push_back(pid_buf);
-        phenotypes.rows.values.push_back(fields);
+        phenotypes.rows_.ids_.push_back(fid_buf + ":" + pid_buf);
+        phenotypes.family_ids_.push_back(fid_buf);
+        phenotypes.individual_ids_.push_back(pid_buf);
+        phenotypes.rows_.values_.push_back(fields);
     }
     in_phen.close();
-    phenotypes.rows.columnCount = phen_num;
-    LOGGER << "Non-missing phenotypes of " << phenotypes.rows.values.size()
+    phenotypes.rows_.column_count_ = phen_num;
+    LOGGER << "Non-missing phenotypes of " << phenotypes.rows_.values_.size()
            << " individuals are included from [" << filename << "]." << std::endl;
     return phenotypes;
 }
 
-int REMLInput::readFactor(std::ifstream& stream, Rows& rows) {
+int reml_input::read_factor(std::ifstream& stream, Rows& rows) {
     int line = 0, fac_num = 0, prev_fac_num = 0;
     std::string str_buf, id_buf;
     std::vector<std::string> fields;
@@ -100,7 +100,7 @@ int REMLInput::readFactor(std::ifstream& stream, Rows& rows) {
         stream >> str_buf;
         id_buf += ":" + str_buf;
         std::getline(stream, str_buf);
-        fac_num = splitFields(str_buf, fields);
+        fac_num = split_fields(str_buf, fields);
         if (line > 0 && fac_num != prev_fac_num) {
             LOGGER.e(0, "each row should have the same number of columns.\n" + id_buf + "\t" + str_buf);
         }
@@ -111,23 +111,23 @@ int REMLInput::readFactor(std::ifstream& stream, Rows& rows) {
             if (fields[i] == "-9" || fields[i] == "NA") continue_flag = true;
         }
         if (continue_flag) continue;
-        rows.ids.push_back(id_buf);
-        rows.values.push_back(fields);
+        rows.ids_.push_back(id_buf);
+        rows.values_.push_back(fields);
     }
     stream.close();
-    rows.columnCount = fac_num;
+    rows.column_count_ = fac_num;
     return fac_num;
 }
 
-int REMLInput::readCovariates(const std::string& filename, Rows& rows,
-                              bool quantitative) {
+int reml_input::read_covariates(const std::string& filename, Rows& rows,
+                                bool quantitative) {
     // Read covariate data
     std::ifstream in_covar(filename.c_str());
     if (!in_covar) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
 
-    rows.ids.clear();
-    rows.values.clear();
-    rows.columnCount = 0;
+    rows.ids_.clear();
+    rows.values_.clear();
+    rows.column_count_ = 0;
     if (quantitative) {
         LOGGER << "Reading quantitative covariate(s) from [" + filename + "]."
                << std::endl;
@@ -135,43 +135,43 @@ int REMLInput::readCovariates(const std::string& filename, Rows& rows,
         LOGGER << "Reading discrete covariate(s) from [" + filename + "]."
                << std::endl;
     }
-    const int covar_num = readFactor(in_covar, rows);
+    const int covar_num = read_factor(in_covar, rows);
     if (quantitative) {
-        LOGGER << covar_num << " quantitative covariate(s) of " << rows.ids.size()
+        LOGGER << covar_num << " quantitative covariate(s) of " << rows.ids_.size()
                << " individuals are included from [" + filename + "]." << std::endl;
     } else {
-        LOGGER << covar_num << " discrete covariate(s) of " << rows.ids.size()
+        LOGGER << covar_num << " discrete covariate(s) of " << rows.ids_.size()
                << " individuals are included from [" + filename + "]." << std::endl;
     }
 
     return covar_num;
 }
 
-int REMLInput::readEnvironmentalFactors(const std::string& filename, Rows& rows,
-                                        bool continuous) {
+int reml_input::read_environmental_factors(const std::string& filename, Rows& rows,
+                                           bool continuous) {
     // Read phenotype data
     std::ifstream in_ge(filename.c_str());
     if (!in_ge) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
 
-    rows.ids.clear();
-    rows.values.clear();
-    rows.columnCount = 0;
+    rows.ids_.clear();
+    rows.values_.clear();
+    rows.column_count_ = 0;
     std::string env = "environmental";
     if (continuous == true) env = "continuous " + env;
     else env = "categorical " + env;
     LOGGER << "Reading " << env
            << " factor(s) for the analysis of GE interaction from [" + filename + "]." << std::endl;
-    const int ge_num = readFactor(in_ge, rows);
+    const int ge_num = read_factor(in_ge, rows);
     if (ge_num == 0) {
         LOGGER.e(0, "no " + env + " factor is specified. Please check the format of the file: " + filename + ".");
     }
-    LOGGER << ge_num << " " << env << " factor(s) for " << rows.ids.size()
+    LOGGER << ge_num << " " << env << " factor(s) for " << rows.ids_.size()
            << " individuals are included from [" + filename + "]." << std::endl;
 
     return ge_num;
 }
 
-REMLInput::Weights REMLInput::readWeights(const std::string& filename) {
+reml_input::Weights reml_input::read_weights(const std::string& filename) {
     // Read weight data
     std::ifstream in_phen(filename.c_str());
     if (!in_phen) LOGGER.e(0, "cannot open the weight [" + filename + "] to read.");
@@ -181,7 +181,7 @@ REMLInput::Weights REMLInput::readWeights(const std::string& filename) {
     std::vector<std::string> fields;
     LOGGER << "Reading weights from [" + filename + "]." << std::endl;
     std::getline(in_phen, str_buf);
-    int phen_num = splitFields(str_buf, fields) - 2;
+    int phen_num = split_fields(str_buf, fields) - 2;
     if (phen_num <= 0) LOGGER.e(0, "no weight data is found.");
     if (phen_num > 1) {
         LOGGER << "There are " << phen_num << " weights specified in the file ["
@@ -195,7 +195,7 @@ REMLInput::Weights REMLInput::readWeights(const std::string& filename) {
         if (in_phen.eof()) break;
         in_phen >> pid_buf;
         std::getline(in_phen, str_buf);
-        if (splitFields(str_buf, fields) != phen_num) {
+        if (split_fields(str_buf, fields) != phen_num) {
             std::stringstream errmsg;
             errmsg << fields.size() - phen_num
                    << " weight values are missing in line #" << line
@@ -204,17 +204,17 @@ REMLInput::Weights REMLInput::readWeights(const std::string& filename) {
         }
 
         const char* text_token = fields[0].c_str();
-        char* pEnd;
-        double value_token = strtod(text_token, &pEnd);
-        if (std::isfinite(value_token) && strlen(text_token) == static_cast<std::size_t>(pEnd - text_token)) {
-            weights.ids.push_back(fid_buf + ":" + pid_buf);
-            weights.values.push_back(value_token);
+        char* p_end;
+        double value_token = strtod(text_token, &p_end);
+        if (std::isfinite(value_token) && strlen(text_token) == static_cast<std::size_t>(p_end - text_token)) {
+            weights.ids_.push_back(fid_buf + ":" + pid_buf);
+            weights.values_.push_back(value_token);
         } else {
             LOGGER.w(0, "ignored line #" + std::to_string(line) + ".");
         }
     }
     in_phen.close();
-    LOGGER << "Non-missing weights of " << weights.ids.size()
+    LOGGER << "Non-missing weights of " << weights.ids_.size()
            << " individuals are included from [" + filename + "]." << std::endl;
     return weights;
 }

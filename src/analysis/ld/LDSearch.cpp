@@ -12,147 +12,147 @@
 #include <string>
 #include <vector>
 
-LDSearch::Result LDSearch::estimate(const Input& input) {
-    const int targetCount = input.targets.size();
+ld_search::Result ld_search::estimate(const Input& input) {
+    const int target_count = input.targets_.size();
     Result result;
-    result.snp.resize(targetCount);
-    result.correlations.resize(targetCount);
-    result.r2.resize(targetCount);
-    result.mdR2.resize(targetCount);
-    result.maxR2.resize(targetCount);
-    result.maxR2Snp.resize(targetCount);
-    result.dL.resize(targetCount);
-    result.dR.resize(targetCount);
-    result.snpCount.resize(targetCount);
-    result.leftSnp.resize(targetCount);
-    result.rightSnp.resize(targetCount);
+    result.snp_.resize(target_count);
+    result.correlations_.resize(target_count);
+    result.r2_.resize(target_count);
+    result.md_r2_.resize(target_count);
+    result.max_r2_.resize(target_count);
+    result.max_r2_snp_.resize(target_count);
+    result.d_l_.resize(target_count);
+    result.d_r_.resize(target_count);
+    result.snp_count_.resize(target_count);
+    result.left_snp_.resize(target_count);
+    result.right_snp_.resize(target_count);
 
-    std::map<int, int> targetMap;
-    for (int i = 0; i < targetCount; i++) targetMap.insert({input.include[input.targets[i]], i});
+    std::map<int, int> target_map;
+    for (int i = 0; i < target_count; i++) target_map.insert({input.include_[input.targets_[i]], i});
     LOGGER << "Parameters used to search for SNPs in LD with the given SNPs: window size="
-           << static_cast<int>(input.windowSize * 0.001) << "Kb, significant level=" << input.alpha << std::endl;
+           << static_cast<int>(input.window_size_ * 0.001) << "Kb, significant level=" << input.alpha_ << std::endl;
 
-    for (int i = 0; i < targetCount; i++) {
+    for (int i = 0; i < target_count; i++) {
         std::vector<int> indices;
-        std::vector<double> rSquaredValues;
-        std::vector<double> rValues;
-        int maxLeft = input.targets[i];
-        int maxRight = input.targets[i];
-        int left = input.targets[i];
-        int right = input.targets[i];
-        std::vector<double> targetGenotypes;
-        input.readGenotype(left, targetGenotypes);
-        if (input.includeSelf) {
+        std::vector<double> r_squared_values;
+        std::vector<double> r_values;
+        int max_left = input.targets_[i];
+        int max_right = input.targets_[i];
+        int left = input.targets_[i];
+        int right = input.targets_[i];
+        std::vector<double> target_genotypes;
+        input.read_genotype_(left, target_genotypes);
+        if (input.include_self_) {
             indices.push_back(left);
-            rSquaredValues.push_back(1.0);
-            rValues.push_back(1.0);
+            r_squared_values.push_back(1.0);
+            r_values.push_back(1.0);
         }
 
         while (true) {
-            if (right == static_cast<int>(input.include.size()) - 1) break;
-            if (input.chromosomes[input.include[right]] != input.chromosomes[input.include[right + 1]]) break;
-            if (input.positions[input.include[right + 1]] - input.positions[input.include[input.targets[i]]] > input.windowSize) break;
+            if (right == static_cast<int>(input.include_.size()) - 1) break;
+            if (input.chromosomes_[input.include_[right]] != input.chromosomes_[input.include_[right + 1]]) break;
+            if (input.positions_[input.include_[right + 1]] - input.positions_[input.include_[input.targets_[i]]] > input.window_size_) break;
             right++;
-            if (targetMap.find(input.include[right]) != targetMap.end()) continue;
-            std::vector<double> neighborGenotypes;
-            input.readGenotype(right, neighborGenotypes);
+            if (target_map.find(input.include_[right]) != target_map.end()) continue;
+            std::vector<double> neighbor_genotypes;
+            input.read_genotype_(right, neighbor_genotypes);
             std::vector<double> fit;
-            LinearRegression::fit(targetGenotypes, neighborGenotypes, fit, false);
-            if (fit[2] < input.alpha) {
-                maxRight = right;
+            linear_regression::fit(target_genotypes, neighbor_genotypes, fit, false);
+            if (fit[2] < input.alpha_) {
+                max_right = right;
                 indices.push_back(right);
-                rSquaredValues.push_back(fit[3]);
-                rValues.push_back(fit[4]);
+                r_squared_values.push_back(fit[3]);
+                r_values.push_back(fit[4]);
             }
         }
 
         while (true) {
             if (left == 0) break;
-            if (input.chromosomes[input.include[left]] != input.chromosomes[input.include[left - 1]]) break;
-            if (input.positions[input.include[input.targets[i]]] - input.positions[input.include[left - 1]] > input.windowSize) break;
+            if (input.chromosomes_[input.include_[left]] != input.chromosomes_[input.include_[left - 1]]) break;
+            if (input.positions_[input.include_[input.targets_[i]]] - input.positions_[input.include_[left - 1]] > input.window_size_) break;
             left--;
-            if (targetMap.find(input.include[left]) != targetMap.end()) continue;
-            std::vector<double> neighborGenotypes;
-            input.readGenotype(left, neighborGenotypes);
+            if (target_map.find(input.include_[left]) != target_map.end()) continue;
+            std::vector<double> neighbor_genotypes;
+            input.read_genotype_(left, neighbor_genotypes);
             std::vector<double> fit;
-            LinearRegression::fit(targetGenotypes, neighborGenotypes, fit, false);
-            if (fit[2] < input.alpha) {
-                maxLeft = left;
+            linear_regression::fit(target_genotypes, neighbor_genotypes, fit, false);
+            if (fit[2] < input.alpha_) {
+                max_left = left;
                 indices.insert(indices.begin(), left);
-                rSquaredValues.insert(rSquaredValues.begin(), fit[3]);
-                rValues.insert(rValues.begin(), fit[4]);
+                r_squared_values.insert(r_squared_values.begin(), fit[3]);
+                r_values.insert(r_values.begin(), fit[4]);
             }
         }
 
         if (indices.empty()) {
-            result.snpCount[i] = 0;
-            result.dL[i] = 0;
-            result.dR[i] = 0;
-            result.leftSnp[i] = "NA";
-            result.rightSnp[i] = "NA";
-            result.correlations[i].push_back(0.0);
-            result.snp[i].emplace_back("NA");
-            result.r2[i] = 0.0;
-            result.mdR2[i] = 0.0;
-            result.maxR2[i] = 0.0;
-            result.maxR2Snp[i] = "NA";
+            result.snp_count_[i] = 0;
+            result.d_l_[i] = 0;
+            result.d_r_[i] = 0;
+            result.left_snp_[i] = "NA";
+            result.right_snp_[i] = "NA";
+            result.correlations_[i].push_back(0.0);
+            result.snp_[i].emplace_back("NA");
+            result.r2_[i] = 0.0;
+            result.md_r2_[i] = 0.0;
+            result.max_r2_[i] = 0.0;
+            result.max_r2_snp_[i] = "NA";
         } else {
-            result.snpCount[i] = indices.size();
-            result.dL[i] = input.positions[input.include[input.targets[i]]] - input.positions[input.include[maxLeft]];
-            result.dR[i] = input.positions[input.include[maxRight]] - input.positions[input.include[input.targets[i]]];
-            result.leftSnp[i] = input.snpNames[input.include[maxLeft]];
-            result.rightSnp[i] = input.snpNames[input.include[maxRight]];
-            for (int j = 0; j < result.snpCount[i]; j++) {
-                result.correlations[i].push_back(rValues[j]);
-                result.snp[i].push_back(input.snpNames[input.include[indices[j]]]);
+            result.snp_count_[i] = indices.size();
+            result.d_l_[i] = input.positions_[input.include_[input.targets_[i]]] - input.positions_[input.include_[max_left]];
+            result.d_r_[i] = input.positions_[input.include_[max_right]] - input.positions_[input.include_[input.targets_[i]]];
+            result.left_snp_[i] = input.snp_names_[input.include_[max_left]];
+            result.right_snp_[i] = input.snp_names_[input.include_[max_right]];
+            for (int j = 0; j < result.snp_count_[i]; j++) {
+                result.correlations_[i].push_back(r_values[j]);
+                result.snp_[i].push_back(input.snp_names_[input.include_[indices[j]]]);
             }
-            result.r2[i] = StatLib::mean(rSquaredValues);
-            result.mdR2[i] = StatLib::median(rSquaredValues);
-            const int maxIndex = std::max_element(rSquaredValues.begin(), rSquaredValues.end()) - rSquaredValues.begin();
-            result.maxR2[i] = rSquaredValues[maxIndex];
-            result.maxR2Snp[i] = result.snp[i][maxIndex];
+            result.r2_[i] = stat_lib::mean(r_squared_values);
+            result.md_r2_[i] = stat_lib::median(r_squared_values);
+            const int max_index = std::max_element(r_squared_values.begin(), r_squared_values.end()) - r_squared_values.begin();
+            result.max_r2_[i] = r_squared_values[max_index];
+            result.max_r2_snp_[i] = result.snp_[i][max_index];
         }
-        LOGGER << i + 1 << " of " << targetCount << " target SNPs.\r";
+        LOGGER << i + 1 << " of " << target_count << " target SNPs.\r";
     }
     return result;
 }
 
-void LDSearch::writeBlocks(const Input& input, const std::vector<double>& mu,
-                           const std::string& outputPrefix) {
+void ld_search::write_blocks(const Input& input, const std::vector<double>& mu,
+                             const std::string& output_prefix) {
     const Result result = estimate(input);
-    const int targetCount = input.targets.size();
+    const int target_count = input.targets_.size();
 
-    std::string filename = outputPrefix + ".rsq.ld";
+    std::string filename = output_prefix + ".rsq.ld";
     std::ofstream summary(filename);
     if (!summary) LOGGER.e(0, "cannot open the file [" + filename + "] to save result!");
     summary << "target_SNP\tfreq\tL_region\tR_region\tL_snp\tR_snp\tnSNPs\tmean_rsq\tmedian_rsq\tmax_rsq\tmax_rsq_snp" << std::endl;
-    for (int i = 0; i < targetCount; i++) {
-        summary << input.snpNames[input.include[input.targets[i]]] << "\t"
-                << 0.5 * mu[input.include[input.targets[i]]] << "\t"
-                << result.dL[i] << "\t" << result.dR[i] << "\t"
-                << result.leftSnp[i] << "\t" << result.rightSnp[i] << "\t"
-                << result.snpCount[i] << "\t" << result.r2[i] << "\t" << result.mdR2[i] << "\t"
-                << result.maxR2[i] << "\t" << result.maxR2Snp[i] << std::endl;
+    for (int i = 0; i < target_count; i++) {
+        summary << input.snp_names_[input.include_[input.targets_[i]]] << "\t"
+                << 0.5 * mu[input.include_[input.targets_[i]]] << "\t"
+                << result.d_l_[i] << "\t" << result.d_r_[i] << "\t"
+                << result.left_snp_[i] << "\t" << result.right_snp_[i] << "\t"
+                << result.snp_count_[i] << "\t" << result.r2_[i] << "\t" << result.md_r2_[i] << "\t"
+                << result.max_r2_[i] << "\t" << result.max_r2_snp_[i] << std::endl;
     }
     summary.close();
 
-    filename = outputPrefix + ".r.ld";
+    filename = output_prefix + ".r.ld";
     std::ofstream correlations(filename);
     if (!correlations) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
-    for (int i = 0; i < targetCount; i++) {
-        for (double value : result.correlations[i]) correlations << value << " ";
+    for (int i = 0; i < target_count; i++) {
+        for (double value : result.correlations_[i]) correlations << value << " ";
         correlations << std::endl;
     }
     correlations.close();
 
-    filename = outputPrefix + ".snp.ld";
+    filename = output_prefix + ".snp.ld";
     std::ofstream snps(filename);
     if (!snps) LOGGER.e(0, "cannot open the file [" + filename + "] to save result.");
-    for (int i = 0; i < targetCount; i++) {
-        for (const auto& name : result.snp[i]) snps << name << " ";
+    for (int i = 0; i < target_count; i++) {
+        for (const auto& name : result.snp_[i]) snps << name << " ";
         snps << std::endl;
     }
     snps.close();
-    LOGGER << "Results have been saved in [" + outputPrefix + ".rsq.ld]" + ", [" + outputPrefix + ".r.ld]" + " and [" + outputPrefix + ".snp.ld].\n"
+    LOGGER << "Results have been saved in [" + output_prefix + ".rsq.ld]" + ", [" + output_prefix + ".r.ld]" + " and [" + output_prefix + ".snp.ld].\n"
            << std::endl;
 }

@@ -23,7 +23,7 @@
 #include <fstream>
 #include <string>
 
-std::string getFileName(const std::string& path) {
+std::string get_file_name(const std::string& path) {
     auto index = path.find_last_of("\\/");
     if (index == std::string::npos) {
         return path;
@@ -33,7 +33,7 @@ std::string getFileName(const std::string& path) {
 }
 
 // get the path without the last slash
-std::string getPathName(const std::string& path) {
+std::string get_path_name(const std::string& path) {
     auto index = path.find_last_of("\\/");
     if (index == std::string::npos) {
         return "";
@@ -42,7 +42,7 @@ std::string getPathName(const std::string& path) {
     }
 }
 
-std::string joinPath(const std::string& dir, const std::string& path) {
+std::string join_path(const std::string& dir, const std::string& path) {
     #ifdef WIN32
     std::string sep = "\\";
     #else
@@ -57,7 +57,7 @@ std::string joinPath(const std::string& dir, const std::string& path) {
     }
 }
 
-uint64_t getFileByteSize(FILE* file) {
+uint64_t get_file_byte_size(FILE* file) {
     uint64_t f_size;
     fseek(file, 0, SEEK_END);
     f_size = ftell(file);
@@ -65,7 +65,7 @@ uint64_t getFileByteSize(FILE* file) {
     return f_size;
 }
 
-void requireFileExists(std::string filename) {
+void require_file_exists(std::string filename) {
     std::ifstream ifile(filename.c_str());
     if (!ifile) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
 }

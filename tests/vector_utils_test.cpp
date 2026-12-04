@@ -14,11 +14,11 @@ int fail(const char* message) {
 }
 
 int main() {
-    if (!hasDuplicate(std::vector<int>{1, 2, 1}) || hasDuplicate(std::vector<int>{1, 2, 3})) {
+    if (!has_duplicate(std::vector<int>{1, 2, 1}) || has_duplicate(std::vector<int>{1, 2, 3})) {
         return fail("duplicate detection failed");
     }
     std::vector<int> unique{3, 1, 3, 2, 1};
-    sortUnique(unique);
+    sort_unique(unique);
     if (unique != std::vector<int>({1, 2, 3})) return fail("duplicate removal failed");
 
     std::vector<std::string> primary{"b", "a", "c"};
@@ -29,28 +29,28 @@ int main() {
     if (!argsort(values, std::vector<int>{1}).empty()) return fail("mismatched sort inputs were accepted");
 
     std::vector<uint32_t> first_indices, second_indices;
-    commonIndices(primary, std::vector<std::string>{"c", "a"}, first_indices, second_indices);
+    common_indices(primary, std::vector<std::string>{"c", "a"}, first_indices, second_indices);
     if (first_indices != std::vector<uint32_t>({1, 2}) || second_indices != std::vector<uint32_t>({1, 0})) {
         return fail("common-index mapping failed");
     }
-    commonIndicesSortedFirst(primary, primary, first_indices, second_indices);
+    common_indices_sorted_first(primary, primary, first_indices, second_indices);
     if (first_indices != std::vector<uint32_t>({0, 1, 2}) || second_indices != first_indices) {
         return fail("identical common-index mapping failed");
     }
 
     std::vector<std::vector<int>> combinations;
-    cartesianProduct(std::vector<std::vector<int>>{{1, 2}, {3, 4}}, combinations);
+    cartesian_product(std::vector<std::vector<int>>{{1, 2}, {3, 4}}, combinations);
     if (combinations != std::vector<std::vector<int>>({{1, 3}, {1, 4}, {2, 3}, {2, 4}})) {
         return fail("vector permutation failed");
     }
-    cartesianProduct({}, combinations);
+    cartesian_product({}, combinations);
     if (combinations.size() != 5 || !combinations.back().empty()) return fail("empty permutation failed");
-    if (fixedToString(1.25, 2) != "1.25" || fixedToString(2.0) != "2.000000") {
+    if (fixed_to_string(1.25, 2) != "1.25" || fixed_to_string(2.0) != "2.000000") {
         return fail("precision formatting failed");
     }
     bool found = false;
-    if (indexOf(primary, std::string("c"), found) != 2 || !found) return fail("existing element search failed");
-    if (indexOf(primary, std::string("missing"), found) != -1 || found) return fail("missing element search failed");
+    if (index_of(primary, std::string("c"), found) != 2 || !found) return fail("existing element search failed");
+    if (index_of(primary, std::string("missing"), found) != -1 || found) return fail("missing element search failed");
 
     std::map<std::string, int> id_map{{"a", 30}, {"b", 40}, {"c", 10}, {"d", 20}};
     std::vector<int> keep{9};

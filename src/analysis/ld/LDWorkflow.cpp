@@ -27,135 +27,135 @@ LDWorkflow::LDWorkflow(GenotypeData&& data, Options options)
 }
 
 void LDWorkflow::run() {
-    switch (options_.operation) {
+    switch (options_.operation_) {
     case Operation::Blocks:
-        runBlocks();
+        run_blocks();
         break;
     case Operation::MeanRsq:
-        runMeanRsq();
+        run_mean_rsq();
         break;
     case Operation::MultiSet:
-        runMultiSet();
+        run_multi_set();
         break;
     case Operation::Region:
-        runRegion();
+        run_region();
         break;
     case Operation::MaxRsq:
-        runMaxRsq();
+        run_max_rsq();
         break;
     case Operation::Prune:
-        runPrune();
+        run_prune();
         break;
     }
 }
 
-void LDWorkflow::runBlocks() {
+void LDWorkflow::run_blocks() {
     if (mu_.empty()) calcu_mu();
 
     std::vector<int> matches, targets;
-    std::vector<std::string> includeNames;
+    std::vector<std::string> include_names;
     for (int index : include_) {
-        includeNames.push_back(snp_name_[index]);
+        include_names.push_back(snp_name_[index]);
     }
-    lookupIndices(ld_target_snp_, includeNames, matches);
+    lookup_indices(ld_target_snp_, include_names, matches);
     for (int match : matches) {
         if (match > -1) targets.push_back(match);
     }
 
     LOGGER << "Estimating LD structure..." << std::endl;
-    LDSearch::GenotypeReader reader = [this](int index, std::vector<double>& genotypes) { makex(index, genotypes); };
-    LDSearch::Input input{targets, options_.windowSize, options_.alpha, options_.includeQ,
-                          include_, chr_, bp_, snp_name_, reader};
-    LDSearch::writeBlocks(input, mu_, out_);
+    ld_search::GenotypeReader reader = [this](int index, std::vector<double>& genotypes) { makex(index, genotypes); };
+    ld_search::Input input{targets, options_.window_size_, options_.alpha_, options_.include_q_,
+                           include_, chr_, bp_, snp_name_, reader};
+    ld_search::write_blocks(input, mu_, out_);
 }
 
-void LDWorkflow::runMeanRsq() {
+void LDWorkflow::run_mean_rsq() {
     check_autosome();
     if (mu_.empty()) calcu_mu();
 
-    const LDScore::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
-        return readGenotypeMatrix(indices, dominance);
+    const ld_score::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
+        return read_genotype_matrix(indices, dominance);
     };
-    LDScore::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
-                         options_.adjustLdScore, reader};
-    LDScore::write<eigenVector::Scalar>(input, static_cast<int>(options_.windowSize),
-                                        options_.rsqCutoff, options_.dominance,
-                                        snp_name_, mu_, out_);
+    ld_score::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
+                          options_.adjust_ld_score_, reader};
+    ld_score::write<EigenVector::Scalar>(input, static_cast<int>(options_.window_size_),
+                                         options_.rsq_cutoff_, options_.dominance_,
+                                         snp_name_, mu_, out_);
 }
 
-void LDWorkflow::runMultiSet() {
+void LDWorkflow::run_multi_set() {
     check_autosome();
     int i = 0;
 
-    std::ifstream in_snpset_filenames(options_.multiSetFile.c_str());
-    if (!in_snpset_filenames) LOGGER.e(0, "cannot open the file [" + options_.multiSetFile + "] to read.");
-    std::vector<std::string> snpset_filenaems = GRMMerge::readFileNames(in_snpset_filenames);
+    std::ifstream in_snpset_filenames(options_.multi_set_file_.c_str());
+    if (!in_snpset_filenames) LOGGER.e(0, "cannot open the file [" + options_.multi_set_file_ + "] to read.");
+    std::vector<std::string> snpset_filenaems = grm_merge::read_file_names(in_snpset_filenames);
     in_snpset_filenames.close();
 
     int set_num = snpset_filenaems.size();
-    LOGGER << "There are " << set_num << " filenames specified in [" + options_.multiSetFile + "]." << std::endl;
-    if (set_num < 1) LOGGER.e(0, "no filename found in [" + options_.multiSetFile + "].");
+    LOGGER << "There are " << set_num << " filenames specified in [" + options_.multi_set_file_ + "]." << std::endl;
+    if (set_num < 1) LOGGER.e(0, "no filename found in [" + options_.multi_set_file_ + "].");
 
     std::vector<std::vector<std::string>> snplist(set_num);
     for (i = 0; i < set_num; i++) {
         std::ifstream i_snplist(snpset_filenaems[i].c_str());
         if (!i_snplist) LOGGER.e(0, "cannot open the file [" + snpset_filenaems[i] + "] to read.");
         LOGGER << "Reading the list of SNPs from [" + snpset_filenaems[i] + "]." << std::endl;
-        snplist[i] = SnpSet::readNameList(i_snplist);
+        snplist[i] = snp_set::read_name_list(i_snplist);
         i_snplist.close();
     }
 
-    const LDMultiScore::Membership membership = LDMultiScore::membership(snp_name_, include_, snplist);
+    const ld_multi_score::Membership membership = ld_multi_score::membership(snp_name_, include_, snplist);
     for (i = 0; i < set_num; i++) {
-        LOGGER << membership.matchCounts[i] << " SNPs included from [" << snpset_filenaems[i] << "]. " << std::endl;
+        LOGGER << membership.match_counts_[i] << " SNPs included from [" << snpset_filenaems[i] << "]. " << std::endl;
     }
-    const std::vector<std::vector<bool>>& set_flag = membership.setFlags;
+    const std::vector<std::vector<bool>>& set_flag = membership.set_flags_;
 
-    const LDScore::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
-        return readGenotypeMatrix(indices, dominance);
+    const ld_score::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
+        return read_genotype_matrix(indices, dominance);
     };
-    LDScore::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
-                         options_.adjustLdScore, reader};
-    LDMultiScore::write<eigenVector::Scalar>(input, static_cast<int>(options_.windowSize),
-                                             options_.rsqCutoff, options_.dominance, set_flag,
-                                             snp_name_, mu_, out_);
+    ld_score::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
+                          options_.adjust_ld_score_, reader};
+    ld_multi_score::write<EigenVector::Scalar>(input, static_cast<int>(options_.window_size_),
+                                               options_.rsq_cutoff_, options_.dominance_, set_flag,
+                                               snp_name_, mu_, out_);
 }
 
-void LDWorkflow::runRegion() {
+void LDWorkflow::run_region() {
     int i = 0, num_snp = 0;
     std::vector<float> mrsq, snp_num, max_rsq, ldscore;
     std::vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
 
-    if (!options_.regionFile.empty()) {
-        std::ifstream ild(options_.regionFile.c_str());
-        if (!ild) LOGGER.e(0, "cannot open the file [" + options_.regionFile + "] to read.");
+    if (!options_.region_file_.empty()) {
+        std::ifstream ild(options_.region_file_.c_str());
+        if (!ild) LOGGER.e(0, "cannot open the file [" + options_.region_file_ + "] to read.");
 
-        LOGGER << "Reading per-SNP LD score from [" + options_.regionFile + "] ..." << std::endl;
-        LDRegion::Score score = LDRegion::readScore(ild, options_.regionFile);
-        snp_num_ = score.count;
-        snp_name_ = std::move(score.snpNames);
-        chr_ = std::move(score.chromosomes);
-        bp_ = std::move(score.positions);
-        mu_ = std::move(score.mu);
-        mrsq = std::move(score.meanRsq);
-        snp_num = std::move(score.snpNum);
-        max_rsq = std::move(score.maxRsq);
-        ldscore = std::move(score.ldscore);
-        num_snp = score.count;
-        LOGGER << "Per-SNP LD score for " << num_snp << " SNPs read from [" + options_.regionFile + "]." << std::endl;
+        LOGGER << "Reading per-SNP LD score from [" + options_.region_file_ + "] ..." << std::endl;
+        ld_region::Score score = ld_region::read_score(ild, options_.region_file_);
+        snp_num_ = score.count_;
+        snp_name_ = std::move(score.snp_names_);
+        chr_ = std::move(score.chromosomes_);
+        bp_ = std::move(score.positions_);
+        mu_ = std::move(score.mu_);
+        mrsq = std::move(score.mean_rsq_);
+        snp_num = std::move(score.snp_num_);
+        max_rsq = std::move(score.max_rsq_);
+        ldscore = std::move(score.ldscore_);
+        num_snp = score.count_;
+        LOGGER << "Per-SNP LD score for " << num_snp << " SNPs read from [" + options_.region_file_ + "]." << std::endl;
 
         include_.resize(num_snp);
         for (i = 0; i < num_snp; i++) include_[i] = i;
     } else {
         num_snp = static_cast<int>(include_.size());
         check_autosome();
-        const auto window_size = static_cast<int>(options_.windowSize);
-        LOGGER << "\nCalculating LD score between SNPs (block size of " << window_size / 1000 << "Kb with an overlap of " << window_size / 2000 << "Kb between blocks); LD rsq threshold = " << options_.rsqCutoff << ") ... " << std::endl;
-        if (options_.dominance) LOGGER << "(SNP genotypes are coded for dominance effects)" << std::endl;
-        getLdBlockPoints(brk_pnt1, brk_pnt2, brk_pnt3, window_size);
-        eigenVector mrsq_buf = eigenVector::Zero(num_snp), snp_num_buf = eigenVector::Zero(num_snp), max_rsq_buf = eigenVector::Zero(num_snp);
-        accumulateLdBlocks(brk_pnt1, brk_pnt3, mrsq_buf, snp_num_buf, max_rsq_buf, false, options_.rsqCutoff, options_.dominance);
-        if (brk_pnt2.size() > 1) accumulateLdBlocks(brk_pnt2, brk_pnt3, mrsq_buf, snp_num_buf, max_rsq_buf, true, options_.rsqCutoff, options_.dominance);
+        const auto window_size = static_cast<int>(options_.window_size_);
+        LOGGER << "\nCalculating LD score between SNPs (block size of " << window_size / 1000 << "Kb with an overlap of " << window_size / 2000 << "Kb between blocks); LD rsq threshold = " << options_.rsq_cutoff_ << ") ... " << std::endl;
+        if (options_.dominance_) LOGGER << "(SNP genotypes are coded for dominance effects)" << std::endl;
+        get_ld_block_points(brk_pnt1, brk_pnt2, brk_pnt3, window_size);
+        EigenVector mrsq_buf = EigenVector::Zero(num_snp), snp_num_buf = EigenVector::Zero(num_snp), max_rsq_buf = EigenVector::Zero(num_snp);
+        accumulate_ld_blocks(brk_pnt1, brk_pnt3, mrsq_buf, snp_num_buf, max_rsq_buf, false, options_.rsq_cutoff_, options_.dominance_);
+        if (brk_pnt2.size() > 1) accumulate_ld_blocks(brk_pnt2, brk_pnt3, mrsq_buf, snp_num_buf, max_rsq_buf, true, options_.rsq_cutoff_, options_.dominance_);
         mrsq.resize(num_snp);
         snp_num.resize(num_snp);
         max_rsq.resize(num_snp);
@@ -168,27 +168,27 @@ void LDWorkflow::runRegion() {
         }
     }
 
-    const LDScore::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
-        return readGenotypeMatrix(indices, dominance);
+    const ld_score::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
+        return read_genotype_matrix(indices, dominance);
     };
-    LDScore::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
-                         options_.adjustLdScore, reader};
-    LDRegion::write(input, options_.segmentSize, options_.dominance, snp_name_, mu_,
-                    mrsq, snp_num, max_rsq, ldscore, out_);
+    ld_score::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
+                          options_.adjust_ld_score_, reader};
+    ld_region::write(input, options_.segment_size_, options_.dominance_, snp_name_, mu_,
+                     mrsq, snp_num, max_rsq, ldscore, out_);
 }
 
-void LDWorkflow::runMaxRsq() {
-    const LDScore::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
-        return readGenotypeMatrix(indices, dominance);
+void LDWorkflow::run_max_rsq() {
+    const ld_score::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
+        return read_genotype_matrix(indices, dominance);
     };
-    LDScore::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
-                         options_.adjustLdScore, reader};
-    LDMax::write<eigenVector::Scalar>(input, static_cast<int>(options_.windowSize),
-                                      options_.rsqCutoff, options_.dominance,
-                                      snp_name_, mu_, out_);
+    ld_score::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
+                          options_.adjust_ld_score_, reader};
+    ld_max::write<EigenVector::Scalar>(input, static_cast<int>(options_.window_size_),
+                                       options_.rsq_cutoff_, options_.dominance_,
+                                       snp_name_, mu_, out_);
 }
 
-void LDWorkflow::runPrune() {
+void LDWorkflow::run_prune() {
     check_autosome();
 
     unsigned long num_indi = keep_.size(), num_snp = include_.size();
@@ -198,42 +198,42 @@ void LDWorkflow::runPrune() {
     std_x_mat_mkl(geno_mkl_, sd_snp, true);
 
     std::vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
-    getLdBlockPoints(brk_pnt1, brk_pnt2, brk_pnt3, static_cast<int>(options_.windowSize) * 2);
+    get_ld_block_points(brk_pnt1, brk_pnt2, brk_pnt3, static_cast<int>(options_.window_size_) * 2);
 
-    LDPruning::runLegacy(geno_mkl_, static_cast<int>(num_indi), static_cast<int>(num_snp),
-                         brk_pnt1, brk_pnt2, include_, chr_, options_.pruningCutoff, snp_name_, include_, out_,
-                         [this](const std::vector<std::string>& rm_snp_name) {
-                             update_id_map_rm(rm_snp_name, snp_name_map_, include_);
-                         });
+    ld_pruning::run_legacy(geno_mkl_, static_cast<int>(num_indi), static_cast<int>(num_snp),
+                           brk_pnt1, brk_pnt2, include_, chr_, options_.pruning_cutoff_, snp_name_, include_, out_,
+                           [this](const std::vector<std::string>& rm_snp_name) {
+                               update_id_map_rm(rm_snp_name, snp_name_map_, include_);
+                           });
 }
 
-Eigen::MatrixXf LDWorkflow::readGenotypeMatrix(std::vector<int>& indices, bool dominance) {
+Eigen::MatrixXf LDWorkflow::read_genotype_matrix(std::vector<int>& indices, bool dominance) {
     Eigen::MatrixXf genotypes;
     if (dominance) make_x_mat_d_subset(genotypes, indices, true);
     else make_x_mat_subset(genotypes, indices, true);
     return genotypes;
 }
 
-void LDWorkflow::getLdBlockPoints(std::vector<int>& primary, std::vector<int>& secondary,
-                                  std::vector<int>& limits, int windowBp, int windowSnp) {
-    const LDScore::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
-        return readGenotypeMatrix(indices, dominance);
+void LDWorkflow::get_ld_block_points(std::vector<int>& primary, std::vector<int>& secondary,
+                                     std::vector<int>& limits, int window_bp, int window_snp) {
+    const ld_score::MatrixReader reader = [this](std::vector<int>& indices, bool dominance) {
+        return read_genotype_matrix(indices, dominance);
     };
-    LDScore::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
-                         options_.adjustLdScore, reader};
-    LDScore::Partitions partitions = LDScore::partition(input, windowBp, windowSnp);
-    primary = std::move(partitions.primary);
-    secondary = std::move(partitions.secondary);
-    limits = std::move(partitions.limits);
+    ld_score::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
+                          options_.adjust_ld_score_, reader};
+    ld_score::Partitions partitions = ld_score::partition(input, window_bp, window_snp);
+    primary = std::move(partitions.primary_);
+    secondary = std::move(partitions.secondary_);
+    limits = std::move(partitions.limits_);
 }
 
-void LDWorkflow::accumulateLdBlocks(const std::vector<int>& points, const std::vector<int>& limits,
-                                    eigenVector& meanRsq, eigenVector& snpNum, eigenVector& maxRsq,
-                                    bool second, double rsqCutoff, bool dominance) {
-    const LDScore::MatrixReader reader = [this](std::vector<int>& indices, bool useDominance) {
-        return readGenotypeMatrix(indices, useDominance);
+void LDWorkflow::accumulate_ld_blocks(const std::vector<int>& points, const std::vector<int>& limits,
+                                      EigenVector& mean_rsq, EigenVector& snp_num, EigenVector& max_rsq,
+                                      bool second, double rsq_cutoff, bool dominance) {
+    const ld_score::MatrixReader reader = [this](std::vector<int>& indices, bool use_dominance) {
+        return read_genotype_matrix(indices, use_dominance);
     };
-    LDScore::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
-                         options_.adjustLdScore, reader};
-    LDScore::accumulate(input, points, limits, meanRsq, snpNum, maxRsq, second, rsqCutoff, dominance);
+    ld_score::Input input{include_, chr_, bp_, static_cast<int>(keep_.size()),
+                          options_.adjust_ld_score_, reader};
+    ld_score::accumulate(input, points, limits, mean_rsq, snp_num, max_rsq, second, rsq_cutoff, dominance);
 }

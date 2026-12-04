@@ -37,20 +37,20 @@ class Capture {
 };
 
 template <typename Callback>
-std::string captureStdout(Callback callback) {
+std::string capture_stdout(Callback callback) {
     Capture capture;
     callback();
     return capture.str();
 }
 
-const char* const mainLog =
+const char* const main_log =
     "Bending the GRM(s) to be positive-definite (may take a while if there are multiple GRMs)...\n";
 
 template <typename Scalar>
-using Matrix = REMLBending::Matrix<Scalar>;
+using Matrix = reml_bending::Matrix<Scalar>;
 
 template <typename Scalar>
-Matrix<Scalar> makeMatrix(double a00, double a01, double a10, double a11) {
+Matrix<Scalar> make_matrix(double a00, double a01, double a10, double a11) {
     Matrix<Scalar> result(2, 2);
     result << static_cast<Scalar>(a00), static_cast<Scalar>(a01),
         static_cast<Scalar>(a10), static_cast<Scalar>(a11);
@@ -58,7 +58,7 @@ Matrix<Scalar> makeMatrix(double a00, double a01, double a10, double a11) {
 }
 
 template <typename Scalar>
-Matrix<Scalar> prefilledMatrix() {
+Matrix<Scalar> prefilled_matrix() {
     Matrix<Scalar> result(3, 3);
     result << static_cast<Scalar>(1.0), static_cast<Scalar>(2.0), static_cast<Scalar>(3.0),
         static_cast<Scalar>(4.0), static_cast<Scalar>(5.0), static_cast<Scalar>(6.0),
@@ -67,14 +67,14 @@ Matrix<Scalar> prefilledMatrix() {
 }
 
 template <typename Scalar>
-bool bitwiseEqual(const Matrix<Scalar>& left, const Matrix<Scalar>& right) {
+bool bitwise_equal(const Matrix<Scalar>& left, const Matrix<Scalar>& right) {
     return left.rows() == right.rows() && left.cols() == right.cols() &&
            std::memcmp(left.data(), right.data(),
                        sizeof(Scalar) * static_cast<std::size_t>(left.size())) == 0;
 }
 
-std::size_t countOccurrences(const std::string& text,
-                             const std::string& needle) {
+std::size_t count_occurrences(const std::string& text,
+                              const std::string& needle) {
     std::size_t count = 0;
     for (std::size_t position = text.find(needle);
          position != std::string::npos;
@@ -85,13 +85,13 @@ std::size_t countOccurrences(const std::string& text,
 }
 
 template <typename Scalar>
-bool expectCleared(const Matrix<Scalar>& matrix, const std::string& label) {
+bool expect_cleared(const Matrix<Scalar>& matrix, const std::string& label) {
     return check(matrix.rows() == 0 && matrix.cols() == 0,
                  label + " was not cleared to 0x0");
 }
 
 template <typename Scalar>
-double maxDifference(const Matrix<Scalar>& actual, const double expected[2][2]) {
+double max_difference(const Matrix<Scalar>& actual, const double expected[2][2]) {
     double difference = 0.0;
     for (Eigen::Index row = 0; row < 2; row++) {
         for (Eigen::Index column = 0; column < 2; column++) {
@@ -110,41 +110,41 @@ double maxDifference(const Matrix<Scalar>& actual, const double expected[2][2]) 
 // the original mean 0.5, leaving {0, 1}. Reconstructing the diagonal matrix
 // therefore yields diag(0, 1).
 template <typename Scalar>
-bool testNoncontiguousComponents(double tolerance) {
+bool test_noncontiguous_components(double tolerance) {
     std::vector<Matrix<Scalar>> components;
-    components.push_back(makeMatrix<Scalar>(2.0, 0.5, 0.5, 1.5));
-    components.push_back(makeMatrix<Scalar>(4.0, 0.25, 0.25, 3.0));
-    components.push_back(makeMatrix<Scalar>(-1.0, 0.0, 0.0, 2.0));
-    const Matrix<Scalar> originalSecondGenetic = components[0];
-    const Matrix<Scalar> originalResidual = components[1];
+    components.push_back(make_matrix<Scalar>(2.0, 0.5, 0.5, 1.5));
+    components.push_back(make_matrix<Scalar>(4.0, 0.25, 0.25, 3.0));
+    components.push_back(make_matrix<Scalar>(-1.0, 0.0, 0.0, 2.0));
+    const Matrix<Scalar> original_second_genetic = components[0];
+    const Matrix<Scalar> original_residual = components[1];
 
     const std::vector<int> indices = {2, 0, 1};
-    Matrix<Scalar> inverseV = prefilledMatrix<Scalar>();
-    Matrix<Scalar> projection = prefilledMatrix<Scalar>();
+    Matrix<Scalar> inverse_v = prefilled_matrix<Scalar>();
+    Matrix<Scalar> projection = prefilled_matrix<Scalar>();
 
-    const std::string log = captureStdout([&]() {
-        REMLBending::bendComponents(components, indices, 0.05, inverseV,
-                                    projection);
+    const std::string log = capture_stdout([&]() {
+        reml_bending::bend_components(components, indices, 0.05, inverse_v,
+                                      projection);
     });
 
-    const std::string expectedLog =
-        std::string(mainLog) + "Bending the 1th GRM completed.\n";
-    bool ok = check(log == expectedLog,
+    const std::string expected_log =
+        std::string(main_log) + "Bending the 1th GRM completed.\n";
+    bool ok = check(log == expected_log,
                     "non-contiguous log differs from the exact expected log");
-    ok = check(countOccurrences(log, "Bending the ") == 2,
+    ok = check(count_occurrences(log, "Bending the ") == 2,
                "non-contiguous log contains a component-value message") &&
          ok;
-    ok = expectCleared(inverseV, "non-contiguous inverseV") && ok;
-    ok = expectCleared(projection, "non-contiguous projection") && ok;
+    ok = expect_cleared(inverse_v, "non-contiguous inverseV") && ok;
+    ok = expect_cleared(projection, "non-contiguous projection") && ok;
 
-    const double expectedBent[2][2] = {{0.0, 0.0}, {0.0, 1.0}};
-    ok = check(maxDifference(components[2], expectedBent) < tolerance,
+    const double expected_bent[2][2] = {{0.0, 0.0}, {0.0, 1.0}};
+    ok = check(max_difference(components[2], expected_bent) < tolerance,
                "diag(-1,2) was not reconstructed as diag(0,1)") &&
          ok;
-    ok = check(bitwiseEqual(components[0], originalSecondGenetic),
+    ok = check(bitwise_equal(components[0], original_second_genetic),
                "positive-definite second genetic component changed") &&
          ok;
-    ok = check(bitwiseEqual(components[1], originalResidual),
+    ok = check(bitwise_equal(components[1], original_residual),
                "residual decoy component changed") &&
          ok;
     return ok;
@@ -154,31 +154,31 @@ bool testNoncontiguousComponents(double tolerance) {
 // happen even though the residual decoy is indefinite and the same index order
 // is used.
 template <typename Scalar>
-bool testAllPositive() {
+bool test_all_positive() {
     std::vector<Matrix<Scalar>> components;
-    components.push_back(makeMatrix<Scalar>(2.0, 0.5, 0.5, 1.5));
-    components.push_back(makeMatrix<Scalar>(-5.0, 0.0, 0.0, 4.0));
-    components.push_back(makeMatrix<Scalar>(3.0, -0.25, -0.25, 2.0));
+    components.push_back(make_matrix<Scalar>(2.0, 0.5, 0.5, 1.5));
+    components.push_back(make_matrix<Scalar>(-5.0, 0.0, 0.0, 4.0));
+    components.push_back(make_matrix<Scalar>(3.0, -0.25, -0.25, 2.0));
     const std::vector<Matrix<Scalar>> original = components;
 
     const std::vector<int> indices = {2, 0, 1};
-    Matrix<Scalar> inverseV = prefilledMatrix<Scalar>();
-    Matrix<Scalar> projection = prefilledMatrix<Scalar>();
+    Matrix<Scalar> inverse_v = prefilled_matrix<Scalar>();
+    Matrix<Scalar> projection = prefilled_matrix<Scalar>();
 
-    const std::string log = captureStdout([&]() {
-        REMLBending::bendComponents(components, indices, 0.05, inverseV,
-                                    projection);
+    const std::string log = capture_stdout([&]() {
+        reml_bending::bend_components(components, indices, 0.05, inverse_v,
+                                      projection);
     });
 
-    bool ok = check(log == mainLog,
+    bool ok = check(log == main_log,
                     "all-positive log differs from the main log only");
-    ok = check(countOccurrences(log, "Bending the ") == 1,
+    ok = check(count_occurrences(log, "Bending the ") == 1,
                "all-positive log contains a completion message") &&
          ok;
-    ok = expectCleared(inverseV, "all-positive inverseV") && ok;
-    ok = expectCleared(projection, "all-positive projection") && ok;
+    ok = expect_cleared(inverse_v, "all-positive inverseV") && ok;
+    ok = expect_cleared(projection, "all-positive projection") && ok;
     for (std::size_t i = 0; i < components.size(); i++) {
-        ok = check(bitwiseEqual(components[i], original[i]),
+        ok = check(bitwise_equal(components[i], original[i]),
                    "all-positive component " + std::to_string(i) + " changed") &&
              ok;
     }
@@ -186,20 +186,20 @@ bool testAllPositive() {
 }
 
 template <typename Scalar>
-bool runAll(double tolerance) {
-    return testNoncontiguousComponents<Scalar>(tolerance) &&
-           testAllPositive<Scalar>();
+bool run_all(double tolerance) {
+    return test_noncontiguous_components<Scalar>(tolerance) &&
+           test_all_positive<Scalar>();
 }
 
 } // namespace
 
 int main() {
     bool passed = true;
-    if (!runAll<float>(2e-5)) {
+    if (!run_all<float>(2e-5)) {
         std::cerr << "float REML bending components checks failed" << std::endl;
         passed = false;
     }
-    if (!runAll<double>(1e-12)) {
+    if (!run_all<double>(1e-12)) {
         std::cerr << "double REML bending components checks failed" << std::endl;
         passed = false;
     }

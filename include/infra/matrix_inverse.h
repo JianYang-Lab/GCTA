@@ -12,16 +12,16 @@ static_assert(std::numeric_limits<double>::is_iec559, "Not a supported compiler"
 // two step to inverse the matrix
 
 enum class INVmethod : unsigned {
-    INV_LLT = 1,
-    INV_LU = 2,
-    INV_QR = 3,
-    INV_FQR = 4,
-    INV_SVD = 5,
-    INV_ERR = 100
+    InvLlt = 1,
+    InvLu = 2,
+    InvQr = 3,
+    InvFqr = 4,
+    InvSvd = 5,
+    InvErr = 100
 };
 
 template <typename MatrixType>
-bool inverseByCholesky(MatrixType& matrix, double& logdet) {
+bool inverse_by_cholesky(MatrixType& matrix, double& logdet) {
     auto* vi = matrix.data();
     Eigen::Matrix<typename MatrixType::Scalar, Eigen::Dynamic, 1> diag = matrix.diagonal();
 
@@ -52,47 +52,47 @@ bool inverseByCholesky(MatrixType& matrix, double& logdet) {
 }
 
 template <typename MatrixType>
-bool SquareMatrixInverse(MatrixType& matrix, double& logdet, int& rank, INVmethod& method) {
+bool square_matrix_inverse(MatrixType& matrix, double& logdet, int& rank, INVmethod& method) {
     int dimension = matrix.rows();
     bool ret = false;
     switch (method) {
-    case INVmethod::INV_LLT: {
-        if (inverseByCholesky(matrix, logdet)) {
-            method = INVmethod::INV_LLT;
+    case INVmethod::InvLlt: {
+        if (inverse_by_cholesky(matrix, logdet)) {
+            method = INVmethod::InvLlt;
             ret = true;
             break;
         }
     }
-    case INVmethod::INV_LU: {
+    case INVmethod::InvLu: {
         Eigen::PartialPivLU<MatrixType> lu(matrix);
         double det = lu.determinant();
         if (det >= 1e-10 || det <= -1e-10) {
             logdet = lu.matrixLU().diagonal().array().abs().log().sum();
             matrix = lu.inverse();
-            method = INVmethod::INV_LU;
+            method = INVmethod::InvLu;
             ret = true;
             break;
         }
     }
-    case INVmethod::INV_QR: {
+    case INVmethod::InvQr: {
         Eigen::HouseholderQR<MatrixType> qr(matrix);
         double det = qr.absDeterminant();
         if (det > 1e-16) {
             logdet = qr.logAbsDeterminant();
             matrix = qr.solve(MatrixType::Identity(dimension, dimension));
-            method = INVmethod::INV_QR;
+            method = INVmethod::InvQr;
             ret = true;
             break;
         }
     }
-    case INVmethod::INV_FQR:
+    case INVmethod::InvFqr:
         // not necessary
         {
             Eigen::ColPivHouseholderQR<MatrixType> qr(matrix);
             if (qr.isInvertible()) {
                 logdet = qr.logAbsDeterminant();
                 matrix = qr.inverse();
-                method = INVmethod::INV_QR;
+                method = INVmethod::InvQr;
                 ret = true;
                 break;
             } else {
@@ -104,11 +104,11 @@ bool SquareMatrixInverse(MatrixType& matrix, double& logdet, int& rank, INVmetho
                 }
             }
         }
-    case INVmethod::INV_SVD:;
+    case INVmethod::InvSvd:;
     default:
         rank = 0;
         ret = false;
-        method = INVmethod::INV_ERR;
+        method = INVmethod::InvErr;
     }
     return ret;
 }
@@ -118,8 +118,8 @@ int sgn(T val) {
     return (T(0) < val) - (val < T(0));
 }
 
-namespace MatrixOperations {
+namespace matrix_operations {
 
 bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet);
 
-} // namespace MatrixOperations
+} // namespace matrix_operations

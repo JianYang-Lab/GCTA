@@ -9,7 +9,7 @@ int fail(const char* message) {
 
 int main() {
 #ifdef __linux__
-    if (getVMemKB() <= 0 || getMemKB() <= 0 || getVMPeakKB() <= 0 || getMemPeakKB() <= 0) {
+    if (get_v_mem_kb() <= 0 || get_mem_kb() <= 0 || get_vm_peak_kb() <= 0 || get_mem_peak_kb() <= 0) {
         return fail("process memory counters failed");
     }
 #endif

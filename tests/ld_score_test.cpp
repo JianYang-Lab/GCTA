@@ -20,7 +20,7 @@ bool check(bool condition, const char* message) {
     return false;
 }
 
-bool checkScoreOutput(const std::string& prefix, double tolerance) {
+bool check_score_output(const std::string& prefix, double tolerance) {
     std::ifstream input(prefix + ".score.ld");
     std::ostringstream contents;
     contents << input.rdbuf();
@@ -57,11 +57,11 @@ bool checkScoreOutput(const std::string& prefix, double tolerance) {
 }
 
 template <typename Scalar>
-bool checkVector(const LDScore::Vector<Scalar>& actual, const std::vector<double>& expected,
-                 double tolerance, const char* label) {
+bool check_vector(const ld_score::Vector<Scalar>& actual, const std::vector<double>& expected,
+                  double tolerance, const char* label) {
     if (!check(actual.size() == static_cast<int>(expected.size()), "LD vector size differs")) return false;
-    const int numValues = static_cast<int>(actual.size());
-    for (int i = 0; i < numValues; i++) {
+    const int num_values = static_cast<int>(actual.size());
+    for (int i = 0; i < num_values; i++) {
         if (std::abs(actual[i] - expected[i]) >= tolerance) {
             std::cerr << label << " differs at " << i << ": " << actual[i] << " != " << expected[i] << std::endl;
             return false;
@@ -71,11 +71,11 @@ bool checkVector(const LDScore::Vector<Scalar>& actual, const std::vector<double
 }
 
 template <typename Scalar>
-bool testSmall(const std::filesystem::path& directory, const std::string& name, double tolerance) {
+bool test_small(const std::filesystem::path& directory, const std::string& name, double tolerance) {
     const std::vector<int> include{0, 1, 2, 3};
     const std::vector<int> chromosomes{1, 1, 1, 1};
     const std::vector<int> positions{1000, 1001, 1002, 1003};
-    LDScore::MatrixReader reader = [](std::vector<int>& indices, bool) {
+    ld_score::MatrixReader reader = [](std::vector<int>& indices, bool) {
         Eigen::MatrixXf genotypes(4, indices.size());
         const double scale = std::sqrt(20.0);
         for (std::size_t column = 0; column < indices.size(); column++) {
@@ -91,52 +91,52 @@ bool testSmall(const std::filesystem::path& directory, const std::string& name, 
         }
         return genotypes;
     };
-    const LDScore::Input input{include, chromosomes, positions, 4, false, reader};
-    const LDScore::Partitions partitions = LDScore::partition(input, 1000);
-    if (!check(partitions.primary == std::vector<int>({0, 3}) && partitions.secondary.empty() &&
-                   partitions.limits.empty(),
+    const ld_score::Input input{include, chromosomes, positions, 4, false, reader};
+    const ld_score::Partitions partitions = ld_score::partition(input, 1000);
+    if (!check(partitions.primary_ == std::vector<int>({0, 3}) && partitions.secondary_.empty() &&
+                   partitions.limits_.empty(),
                "small LD partitions differ")) return false;
 
-    LDScore::write<Scalar>(input, 1000, 0.5, false, {"rs0", "rs1", "rs2", "rs3"},
-                           {1.0, 1.0, 1.0, 1.0}, (directory / name).string());
-    if (!checkScoreOutput((directory / name).string(), 2e-5)) return false;
+    ld_score::write<Scalar>(input, 1000, 0.5, false, {"rs0", "rs1", "rs2", "rs3"},
+                            {1.0, 1.0, 1.0, 1.0}, (directory / name).string());
+    if (!check_score_output((directory / name).string(), 2e-5)) return false;
 
-    LDScore::Vector<Scalar> mean = LDScore::Vector<Scalar>::Zero(4);
-    LDScore::Vector<Scalar> count = LDScore::Vector<Scalar>::Zero(4);
-    LDScore::Vector<Scalar> maximum = LDScore::Vector<Scalar>::Zero(4);
-    LDScore::accumulate(input, partitions.primary, partitions.limits, mean, count, maximum, false, 0.5, false);
-    LDScore::accumulate(input, partitions.primary, {1, 1}, mean, count, maximum, true, 0.5, false);
-    return checkVector(mean, {1.0, 1.0, 1.0, 0.0}, tolerance, "overlap mean") &&
-           checkVector(count, {3.0, 3.0, 4.0, 0.0}, tolerance, "overlap count") &&
-           checkVector(maximum, {1.0, 1.0, 1.0, 0.0}, tolerance, "overlap maximum");
+    ld_score::Vector<Scalar> mean = ld_score::Vector<Scalar>::Zero(4);
+    ld_score::Vector<Scalar> count = ld_score::Vector<Scalar>::Zero(4);
+    ld_score::Vector<Scalar> maximum = ld_score::Vector<Scalar>::Zero(4);
+    ld_score::accumulate(input, partitions.primary_, partitions.limits_, mean, count, maximum, false, 0.5, false);
+    ld_score::accumulate(input, partitions.primary_, {1, 1}, mean, count, maximum, true, 0.5, false);
+    return check_vector(mean, {1.0, 1.0, 1.0, 0.0}, tolerance, "overlap mean") &&
+           check_vector(count, {3.0, 3.0, 4.0, 0.0}, tolerance, "overlap count") &&
+           check_vector(maximum, {1.0, 1.0, 1.0, 0.0}, tolerance, "overlap maximum");
 }
 
 template <typename Scalar>
-bool testLarge(double tolerance) {
-    const int markerCount = 10001;
-    const std::vector<int> include = [markerCount] {
-        std::vector<int> values(markerCount);
-        for (int i = 0; i < markerCount; i++) values[i] = i;
+bool test_large(double tolerance) {
+    const int marker_count = 10001;
+    const std::vector<int> include = [marker_count] {
+        std::vector<int> values(marker_count);
+        for (int i = 0; i < marker_count; i++) values[i] = i;
         return values;
     }();
-    const std::vector<int> chromosomes(markerCount, 1);
+    const std::vector<int> chromosomes(marker_count, 1);
     const std::vector<int> positions = include;
-    LDScore::MatrixReader reader = [](std::vector<int>& indices, bool) {
+    ld_score::MatrixReader reader = [](std::vector<int>& indices, bool) {
         return Eigen::MatrixXf::Zero(4, indices.size());
     };
-    const LDScore::Input input{include, chromosomes, positions, 4, true, reader};
-    LDScore::Vector<Scalar> mean = LDScore::Vector<Scalar>::Zero(markerCount);
-    LDScore::Vector<Scalar> count = LDScore::Vector<Scalar>::Zero(markerCount);
-    LDScore::Vector<Scalar> maximum = LDScore::Vector<Scalar>::Zero(markerCount);
-    const std::vector<int> points{0, markerCount - 1};
-    LDScore::accumulate(input, points, {}, mean, count, maximum, false, 0.0, false);
+    const ld_score::Input input{include, chromosomes, positions, 4, true, reader};
+    ld_score::Vector<Scalar> mean = ld_score::Vector<Scalar>::Zero(marker_count);
+    ld_score::Vector<Scalar> count = ld_score::Vector<Scalar>::Zero(marker_count);
+    ld_score::Vector<Scalar> maximum = ld_score::Vector<Scalar>::Zero(marker_count);
+    const std::vector<int> points{0, marker_count - 1};
+    ld_score::accumulate(input, points, {}, mean, count, maximum, false, 0.0, false);
     for (int index : {0, 4999, 5000, 10000}) {
         if (!check(std::abs(mean[index] + 0.5) < tolerance && std::abs(count[index] - 10000.0) < tolerance &&
                        std::abs(maximum[index]) < tolerance,
                    "large split first-pass values differ")) return false;
     }
 
-    LDScore::accumulate(input, points, {5000, 5000}, mean, count, maximum, true, 0.0, false);
+    ld_score::accumulate(input, points, {5000, 5000}, mean, count, maximum, true, 0.0, false);
     for (int index : {0, 5000}) {
         if (!check(std::abs(mean[index] + 0.5) < tolerance && std::abs(count[index] - 15000.0) < tolerance &&
                        std::abs(maximum[index]) < tolerance,
@@ -150,7 +150,7 @@ bool testLarge(double tolerance) {
     return true;
 }
 
-bool checkMultiOutput(const std::string& prefix, double tolerance) {
+bool check_multi_output(const std::string& prefix, double tolerance) {
     std::ifstream input(prefix + ".multi_score.ld");
     std::ostringstream contents;
     contents << input.rdbuf();
@@ -189,11 +189,11 @@ bool checkMultiOutput(const std::string& prefix, double tolerance) {
 }
 
 template <typename Scalar>
-bool testSmallMulti(const std::filesystem::path& directory, const std::string& name, double tolerance) {
+bool test_small_multi(const std::filesystem::path& directory, const std::string& name, double tolerance) {
     const std::vector<int> include{0, 1, 2, 3};
     const std::vector<int> chromosomes{1, 1, 1, 1};
     const std::vector<int> positions{1000, 1001, 1002, 1003};
-    LDScore::MatrixReader reader = [](std::vector<int>& indices, bool) {
+    ld_score::MatrixReader reader = [](std::vector<int>& indices, bool) {
         Eigen::MatrixXf genotypes(4, indices.size());
         const double scale = std::sqrt(20.0);
         for (std::size_t column = 0; column < indices.size(); column++) {
@@ -209,96 +209,96 @@ bool testSmallMulti(const std::filesystem::path& directory, const std::string& n
         }
         return genotypes;
     };
-    const LDScore::Input input{include, chromosomes, positions, 4, false, reader};
-    const std::vector<std::vector<bool>> setFlags{
+    const ld_score::Input input{include, chromosomes, positions, 4, false, reader};
+    const std::vector<std::vector<bool>> set_flags{
         {true, true, true, true},
         {false, false, true, true},
         {false, false, false, false},
     };
-    LDMultiScore::write<Scalar>(input, 1000, 0.5, false, setFlags,
-                                {"rs0", "rs1", "rs2", "rs3"}, {1.0, 1.0, 1.0, 1.0},
-                                (directory / (name + "_multi")).string());
-    if (!checkMultiOutput((directory / (name + "_multi")).string(), 2e-5)) return false;
+    ld_multi_score::write<Scalar>(input, 1000, 0.5, false, set_flags,
+                                  {"rs0", "rs1", "rs2", "rs3"}, {1.0, 1.0, 1.0, 1.0},
+                                  (directory / (name + "_multi")).string());
+    if (!check_multi_output((directory / (name + "_multi")).string(), 2e-5)) return false;
 
-    std::vector<LDScore::Vector<Scalar>> mean(3), count(3), maximum(3);
+    std::vector<ld_score::Vector<Scalar>> mean(3), count(3), maximum(3);
     for (int set = 0; set < 3; set++) {
-        mean[set] = LDScore::Vector<Scalar>::Zero(4);
-        count[set] = LDScore::Vector<Scalar>::Zero(4);
-        maximum[set] = LDScore::Vector<Scalar>::Zero(4);
+        mean[set] = ld_score::Vector<Scalar>::Zero(4);
+        count[set] = ld_score::Vector<Scalar>::Zero(4);
+        maximum[set] = ld_score::Vector<Scalar>::Zero(4);
     }
     const std::vector<int> points{0, 3};
-    LDMultiScore::accumulate(input, points, {}, setFlags, mean, count, maximum, false, 0.5, false);
-    LDMultiScore::accumulate(input, points, {1, 1}, setFlags, mean, count, maximum, true, 0.5, false);
-    return checkVector(mean[0], {1.0, 1.0, 1.0, 0.0}, tolerance, "multi all-set mean") &&
-           checkVector(count[0], {3.0, 3.0, 4.0, 0.0}, tolerance, "multi all-set count") &&
-           checkVector(maximum[0], {1.0, 1.0, 1.0, 0.0}, tolerance, "multi all-set maximum") &&
-           checkVector(mean[1], {1.0, 1.0, 0.0, 0.0}, tolerance, "multi subset mean") &&
-           checkVector(count[1], {2.0, 2.0, 0.0, 0.0}, tolerance, "multi subset count") &&
-           checkVector(maximum[1], {1.0, 1.0, 0.0, 0.0}, tolerance, "multi subset maximum") &&
-           checkVector(mean[2], {0.0, 0.0, 0.0, 0.0}, tolerance, "multi empty-set mean") &&
-           checkVector(count[2], {0.0, 0.0, 0.0, 0.0}, tolerance, "multi empty-set count") &&
-           checkVector(maximum[2], {0.0, 0.0, 0.0, 0.0}, tolerance, "multi empty-set maximum");
+    ld_multi_score::accumulate(input, points, {}, set_flags, mean, count, maximum, false, 0.5, false);
+    ld_multi_score::accumulate(input, points, {1, 1}, set_flags, mean, count, maximum, true, 0.5, false);
+    return check_vector(mean[0], {1.0, 1.0, 1.0, 0.0}, tolerance, "multi all-set mean") &&
+           check_vector(count[0], {3.0, 3.0, 4.0, 0.0}, tolerance, "multi all-set count") &&
+           check_vector(maximum[0], {1.0, 1.0, 1.0, 0.0}, tolerance, "multi all-set maximum") &&
+           check_vector(mean[1], {1.0, 1.0, 0.0, 0.0}, tolerance, "multi subset mean") &&
+           check_vector(count[1], {2.0, 2.0, 0.0, 0.0}, tolerance, "multi subset count") &&
+           check_vector(maximum[1], {1.0, 1.0, 0.0, 0.0}, tolerance, "multi subset maximum") &&
+           check_vector(mean[2], {0.0, 0.0, 0.0, 0.0}, tolerance, "multi empty-set mean") &&
+           check_vector(count[2], {0.0, 0.0, 0.0, 0.0}, tolerance, "multi empty-set count") &&
+           check_vector(maximum[2], {0.0, 0.0, 0.0, 0.0}, tolerance, "multi empty-set maximum");
 }
 
-bool testMembership() {
-    const std::vector<std::string> snpNames{"rs1", "rs2", "rs1", "rs3", "rs9"};
+bool test_membership() {
+    const std::vector<std::string> snp_names{"rs1", "rs2", "rs1", "rs3", "rs9"};
     const std::vector<int> include{2, 0, 1, 3};
-    const std::vector<std::vector<std::string>> setNames{
+    const std::vector<std::vector<std::string>> set_names{
         {"rs1", "rs2", "rs1", "missing"},
         {"rs9"},
         {},
         {"rs3", "rs3", "rs3"},
         {"rs2", "rs3", "rs1"},
     };
-    const LDMultiScore::Membership membership = LDMultiScore::membership(snpNames, include, setNames);
-    const std::vector<std::vector<bool>> expectedFlags{
+    const ld_multi_score::Membership membership = ld_multi_score::membership(snp_names, include, set_names);
+    const std::vector<std::vector<bool>> expected_flags{
         {true, false, true, false},
         {false, false, false, false},
         {false, false, false, false},
         {false, false, false, true},
         {true, false, true, true},
     };
-    const std::vector<int> expectedCounts{3, 0, 0, 3, 3};
-    if (!check(membership.setFlags.size() == setNames.size() &&
-                   membership.matchCounts.size() == setNames.size(),
+    const std::vector<int> expected_counts{3, 0, 0, 3, 3};
+    if (!check(membership.set_flags_.size() == set_names.size() &&
+                   membership.match_counts_.size() == set_names.size(),
                "membership set count differs")) return false;
-    for (std::size_t i = 0; i < setNames.size(); i++) {
-        if (!check(membership.setFlags[i] == expectedFlags[i],
+    for (std::size_t i = 0; i < set_names.size(); i++) {
+        if (!check(membership.set_flags_[i] == expected_flags[i],
                    "membership flags differ for duplicate names or set order")) return false;
-        if (!check(membership.matchCounts[i] == expectedCounts[i],
+        if (!check(membership.match_counts_[i] == expected_counts[i],
                    "membership counts differ for duplicate or unknown tokens")) return false;
     }
 
-    const LDMultiScore::Membership empty = LDMultiScore::membership(snpNames, include, {});
-    return check(empty.setFlags.empty() && empty.matchCounts.empty(),
+    const ld_multi_score::Membership empty = ld_multi_score::membership(snp_names, include, {});
+    return check(empty.set_flags_.empty() && empty.match_counts_.empty(),
                  "empty set list produced membership");
 }
 
 template <typename Scalar>
-bool testLargeMulti(double tolerance) {
-    const int markerCount = 10001;
-    const std::vector<int> include = [markerCount] {
-        std::vector<int> values(markerCount);
-        for (int i = 0; i < markerCount; i++) values[i] = i;
+bool test_large_multi(double tolerance) {
+    const int marker_count = 10001;
+    const std::vector<int> include = [marker_count] {
+        std::vector<int> values(marker_count);
+        for (int i = 0; i < marker_count; i++) values[i] = i;
         return values;
     }();
-    const std::vector<int> chromosomes(markerCount, 1);
+    const std::vector<int> chromosomes(marker_count, 1);
     const std::vector<int> positions = include;
-    LDScore::MatrixReader reader = [](std::vector<int>& indices, bool) {
+    ld_score::MatrixReader reader = [](std::vector<int>& indices, bool) {
         return Eigen::MatrixXf::Zero(4, indices.size());
     };
-    const LDScore::Input input{include, chromosomes, positions, 4, true, reader};
-    std::vector<std::vector<bool>> setFlags(3, std::vector<bool>(markerCount, false));
-    setFlags[0].assign(markerCount, true);
-    setFlags[1][0] = setFlags[1][5000] = setFlags[1][10000] = true;
-    std::vector<LDScore::Vector<Scalar>> mean(3), count(3), maximum(3);
+    const ld_score::Input input{include, chromosomes, positions, 4, true, reader};
+    std::vector<std::vector<bool>> set_flags(3, std::vector<bool>(marker_count, false));
+    set_flags[0].assign(marker_count, true);
+    set_flags[1][0] = set_flags[1][5000] = set_flags[1][10000] = true;
+    std::vector<ld_score::Vector<Scalar>> mean(3), count(3), maximum(3);
     for (int set = 0; set < 3; set++) {
-        mean[set] = LDScore::Vector<Scalar>::Zero(markerCount);
-        count[set] = LDScore::Vector<Scalar>::Zero(markerCount);
-        maximum[set] = LDScore::Vector<Scalar>::Zero(markerCount);
+        mean[set] = ld_score::Vector<Scalar>::Zero(marker_count);
+        count[set] = ld_score::Vector<Scalar>::Zero(marker_count);
+        maximum[set] = ld_score::Vector<Scalar>::Zero(marker_count);
     }
-    const std::vector<int> points{0, markerCount - 1};
-    LDMultiScore::accumulate(input, points, {}, setFlags, mean, count, maximum, false, 0.0, false);
+    const std::vector<int> points{0, marker_count - 1};
+    ld_multi_score::accumulate(input, points, {}, set_flags, mean, count, maximum, false, 0.0, false);
     for (int index : {0, 5000, 10000}) {
         if (!check(std::abs(mean[0][index] + 0.5) < tolerance && std::abs(count[0][index] - 10000.0) < tolerance &&
                        std::abs(maximum[0][index]) < tolerance &&
@@ -314,17 +314,17 @@ bool testLargeMulti(double tolerance) {
                    "large multi split nonmember values differ")) return false;
     }
 
-    LDMultiScore::accumulate(input, points, {5000, 5000}, setFlags, mean, count, maximum, true, 0.0, false);
-    const double expectedAll[2] = {15000.0, 15001.0};
-    const double expectedSubset[5] = {3.0, 4.0, 3.0, 5.0, 4.0};
+    ld_multi_score::accumulate(input, points, {5000, 5000}, set_flags, mean, count, maximum, true, 0.0, false);
+    const double expected_all[2] = {15000.0, 15001.0};
+    const double expected_subset[5] = {3.0, 4.0, 3.0, 5.0, 4.0};
     const int indices[5] = {0, 1, 5000, 5001, 10000};
     for (int i = 0; i < 5; i++) {
         const int index = indices[i];
         if (!check(std::abs(mean[0][index] + 0.5) < tolerance &&
-                       std::abs(count[0][index] - expectedAll[index <= 5000 ? 0 : 1]) < tolerance &&
+                       std::abs(count[0][index] - expected_all[index <= 5000 ? 0 : 1]) < tolerance &&
                        std::abs(maximum[0][index]) < tolerance &&
                        std::abs(mean[1][index] + 0.5) < tolerance &&
-                       std::abs(count[1][index] - expectedSubset[i]) < tolerance &&
+                       std::abs(count[1][index] - expected_subset[i]) < tolerance &&
                        std::abs(maximum[1][index]) < tolerance &&
                        std::abs(mean[2][index]) < tolerance && std::abs(count[2][index]) < tolerance &&
                        std::abs(maximum[2][index]) < tolerance,
@@ -339,12 +339,12 @@ int main() {
     const auto directory = std::filesystem::temp_directory_path() /
                            ("gcta_ld_score_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);
-    const bool passed = testSmall<float>(directory, "float", 2e-5) &&
-                        testSmall<double>(directory, "double", 1e-10) &&
-                        testLarge<float>(2e-5) && testLarge<double>(1e-10) &&
-                        testSmallMulti<float>(directory, "float", 2e-5) &&
-                        testSmallMulti<double>(directory, "double", 1e-10) &&
-                        testLargeMulti<float>(2e-5) && testLargeMulti<double>(1e-10) && testMembership();
+    const bool passed = test_small<float>(directory, "float", 2e-5) &&
+                        test_small<double>(directory, "double", 1e-10) &&
+                        test_large<float>(2e-5) && test_large<double>(1e-10) &&
+                        test_small_multi<float>(directory, "float", 2e-5) &&
+                        test_small_multi<double>(directory, "double", 1e-10) &&
+                        test_large_multi<float>(2e-5) && test_large_multi<double>(1e-10) && test_membership();
     std::filesystem::remove_all(directory);
     return passed ? 0 : 1;
 }

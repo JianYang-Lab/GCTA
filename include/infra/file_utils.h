@@ -20,9 +20,9 @@
 #include <cstdio>
 #include <string>
 
-std::string getFileName(const std::string& path);
-std::string getPathName(const std::string& path);
+std::string get_file_name(const std::string& path);
+std::string get_path_name(const std::string& path);
 // Callers must pass a directory that already ends with a separator.
-std::string joinPath(const std::string& dir, const std::string& path);
-uint64_t getFileByteSize(FILE* file);
-void requireFileExists(std::string filename);
+std::string join_path(const std::string& dir, const std::string& path);
+uint64_t get_file_byte_size(FILE* file);
+void require_file_exists(std::string filename);

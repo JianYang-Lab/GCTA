@@ -20,67 +20,67 @@ bool close(double actual, double expected) {
 }
 
 template <typename Scalar>
-bool testPrecision() {
-    SBLUP::Vector<Scalar> genotypeVariance(2), Nd(2), referenceGenotypeVariance(2), reportedSampleSize(2), beta(2);
-    genotypeVariance << 1.0, 4.0;
-    Nd << 10.0, 20.0;
-    referenceGenotypeVariance << 1.0, 1.0;
-    reportedSampleSize << 10.0, 10.0;
+bool test_precision() {
+    sblup::Vector<Scalar> genotype_variance(2), nd(2), reference_genotype_variance(2), reported_sample_size(2), beta(2);
+    genotype_variance << 1.0, 4.0;
+    nd << 10.0, 20.0;
+    reference_genotype_variance << 1.0, 1.0;
+    reported_sample_size << 10.0, 10.0;
     beta << 1.0, 2.0;
     const std::vector<int> include{0, 1};
     const std::vector<int> chromosomes{1, 1};
-    int readCount = 0;
-    const SBLUP::StandardizedReader<Scalar> reader = [&readCount](int index) {
-        readCount++;
-        SBLUP::Vector<Scalar> values(4);
+    int read_count = 0;
+    const sblup::StandardizedReader<Scalar> reader = [&read_count](int index) {
+        read_count++;
+        sblup::Vector<Scalar> values(4);
         values.setConstant(index == 0 ? 1.0 : 0.5);
         return values;
     };
-    const std::vector<int> nearPositions{1000, 1001};
-    const SBLUP::Input<Scalar> input{
-        genotypeVariance,
-        Nd,
-        referenceGenotypeVariance,
-        reportedSampleSize,
+    const std::vector<int> near_positions{1000, 1001};
+    const sblup::Input<Scalar> input{
+        genotype_variance,
+        nd,
+        reference_genotype_variance,
+        reported_sample_size,
         beta,
         include,
         chromosomes,
-        nearPositions,
+        near_positions,
         4,
         100,
         1.0,
         reader,
     };
-    const SBLUP::Vector<Scalar> joint = SBLUP::estimate(input);
+    const sblup::Vector<Scalar> joint = sblup::estimate(input);
     if (!check(joint.size() == 2, "SBLUP result size differs") ||
         !check(close(joint[0], -290.0 / 21.0) && close(joint[1], 340.0 / 21.0),
                "SBLUP joint estimates differ") ||
-        !check(readCount == 3, "SBLUP standardized read count differs")) return false;
+        !check(read_count == 3, "SBLUP standardized read count differs")) return false;
 
-    readCount = 0;
-    const std::vector<int> farPositions{1000, 10000};
-    const SBLUP::Input<Scalar> separated{
-        genotypeVariance,
-        Nd,
-        referenceGenotypeVariance,
-        reportedSampleSize,
+    read_count = 0;
+    const std::vector<int> far_positions{1000, 10000};
+    const sblup::Input<Scalar> separated{
+        genotype_variance,
+        nd,
+        reference_genotype_variance,
+        reported_sample_size,
         beta,
         include,
         chromosomes,
-        farPositions,
+        far_positions,
         4,
         100,
         1.0,
         reader,
     };
-    const SBLUP::Vector<Scalar> diagonal = SBLUP::estimate(separated);
+    const sblup::Vector<Scalar> diagonal = sblup::estimate(separated);
     return check(close(diagonal[0], 10.0 / 11.0) && close(diagonal[1], 40.0 / 11.0),
                  "SBLUP window-excluded estimates differ") &&
-           check(readCount == 2, "SBLUP window-excluded read count differs");
+           check(read_count == 2, "SBLUP window-excluded read count differs");
 }
 
 } // namespace
 
 int main() {
-    return testPrecision<float>() && testPrecision<double>() ? 0 : 1;
+    return test_precision<float>() && test_precision<double>() ? 0 : 1;
 }

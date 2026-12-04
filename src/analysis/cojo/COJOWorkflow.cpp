@@ -16,28 +16,28 @@ COJOWorkflow::COJOWorkflow(GenotypeData&& data, Options options)
 }
 
 void COJOWorkflow::run() {
-    switch (options_.operation) {
+    switch (options_.operation_) {
     case Operation::Select:
-        runMassocSlct();
+        run_massoc_slct();
         break;
     case Operation::Conditional:
-        runMassocCond();
+        run_massoc_cond();
         break;
     case Operation::Sblup:
-        runMassocSblup();
+        run_massoc_sblup();
         break;
     }
 }
 
-void COJOWorkflow::runMassocSlct() {
-    actual_geno_ = options_.actualGenotypes;
-    window_size_ = options_.windowSize;
-    p_cutoff_ = options_.pCutoff;
-    collinear_ = options_.collinearity;
+void COJOWorkflow::run_massoc_slct() {
+    actual_geno_ = options_.actual_genotypes_;
+    window_size_ = options_.window_size_;
+    p_cutoff_ = options_.p_cutoff_;
+    collinear_ = options_.collinearity_;
     snpnum_backward_ = 0;
     snpnum_collinear_ = 0;
-    init_summary_statistics(options_.summaryFile, options_.genomicControl, options_.genomicControlValue, options_.frequencyThreshold, actual_geno_, statistics_);
-    int64_t top_snps = options_.topSnps;
+    init_summary_statistics(options_.summary_file_, options_.genomic_control_, options_.genomic_control_value_, options_.frequency_threshold_, actual_geno_, statistics_);
+    int64_t top_snps = options_.top_snps_;
     if (top_snps < 0) top_snps = 1e10;
     else {
         p_cutoff_ = 0.5;
@@ -45,58 +45,58 @@ void COJOWorkflow::runMassocSlct() {
     }
     int i = 0, j = 0;
     std::vector<int> slct, remain;
-    eigenVector conditionalBeta, conditionalSe, conditionalP;
+    EigenVector conditional_beta, conditional_se, conditional_p;
     LOGGER << std::endl;
-    if (!options_.jointOnly && options_.selectionAlgorithm < 2) {
-        LOGGER << "Performing " << ((options_.selectionAlgorithm == 0) ? "stepwise" : "forward") << " model selection on " << include_.size() << " SNPs to select association signals ... (p cutoff = " << p_cutoff_ << "; ";
+    if (!options_.joint_only_ && options_.selection_algorithm_ < 2) {
+        LOGGER << "Performing " << ((options_.selection_algorithm_ == 0) ? "stepwise" : "forward") << " model selection on " << include_.size() << " SNPs to select association signals ... (p cutoff = " << p_cutoff_ << "; ";
         LOGGER << "collinearity cutoff = " << collinear_ << ")" << std::endl;
         if (!actual_geno_) LOGGER << "(Assuming complete linkage equilibrium between SNPs which are more than " << window_size_ / 1e6 << "Mb away from each other)" << std::endl;
-        stepwiseSlct(slct, remain, conditionalBeta, conditionalSe, conditionalP, options_.selectionAlgorithm, top_snps);
+        stepwise_slct(slct, remain, conditional_beta, conditional_se, conditional_p, options_.selection_algorithm_, top_snps);
         if (slct.empty()) {
             LOGGER << "No SNPs have been selected." << std::endl;
             return;
         }
     } else { // mld_slct_alg = 2 for backward selection
-        const int numInclude = static_cast<int>(include_.size());
-        for (i = 0; i < numInclude; i++) slct.push_back(i);
-        if (options_.selectionAlgorithm == 2) {
+        const int num_include = static_cast<int>(include_.size());
+        for (i = 0; i < num_include; i++) slct.push_back(i);
+        if (options_.selection_algorithm_ == 2) {
             LOGGER << "Performing backward selection on " << include_.size() << " SNPs at threshold p-value = " << p_cutoff_ << " ..." << std::endl;
-            slctStay(slct, conditionalBeta, conditionalSe, conditionalP);
+            slct_stay(slct, conditional_beta, conditional_se, conditional_p);
         }
     }
 
     // joint analysis
-    eigenVector jointBeta, jointSe, jointP;
+    EigenVector joint_beta, joint_se, joint_p;
     LOGGER << "Performing joint analysis on all the " << slct.size();
-    if (options_.jointOnly) LOGGER << " SNPs ..." << std::endl;
+    if (options_.joint_only_) LOGGER << " SNPs ..." << std::endl;
     else LOGGER << " selected signals ..." << std::endl;
     if (slct.size() >= keep_.size()) LOGGER.e(0, "too many SNPs. The number of SNPs in a joint analysis should not be larger than the sample size.");
-    massocJoint(slct, jointBeta, jointSe, jointP);
-    eigenMatrix rval(slct.size(), slct.size());
-    ldRval(slct, rval);
-    if (actual_geno_) LOGGER << "Residual variance = " << statistics_.residualVariance << std::endl;
-    massocSlctOutput(options_.jointOnly, slct, jointBeta, jointSe, jointP, rval);
+    massoc_joint(slct, joint_beta, joint_se, joint_p);
+    EigenMatrix rval(slct.size(), slct.size());
+    ld_rval(slct, rval);
+    if (actual_geno_) LOGGER << "Residual variance = " << statistics_.residual_variance_ << std::endl;
+    massoc_slct_output(options_.joint_only_, slct, joint_beta, joint_se, joint_p, rval);
 
     // output conditional results
-    if (!options_.jointOnly && options_.selectionAlgorithm != 2) {
-        const int numRemain = static_cast<int>(remain.size());
-        if (conditionalP.size() != numRemain) {
-            massocCond(slct, remain, conditionalBeta, conditionalSe, conditionalP);
+    if (!options_.joint_only_ && options_.selection_algorithm_ != 2) {
+        const int num_remain = static_cast<int>(remain.size());
+        if (conditional_p.size() != num_remain) {
+            massoc_cond(slct, remain, conditional_beta, conditional_se, conditional_p);
         }
-        massocCondOutput(remain, conditionalBeta, conditionalSe, conditionalP);
+        massoc_cond_output(remain, conditional_beta, conditional_se, conditional_p);
         LOGGER << "(" << snpnum_backward_ << " SNPs eliminated by backward selection and " << snpnum_collinear_ << " SNPs filtered by collinearity test are not included in the output)" << std::endl;
     }
 }
 
-void COJOWorkflow::runMassocCond() {
-    actual_geno_ = options_.actualGenotypes;
-    window_size_ = options_.windowSize;
-    collinear_ = options_.collinearity;
-    init_summary_statistics(options_.summaryFile, options_.genomicControl, options_.genomicControlValue, options_.frequencyThreshold, actual_geno_, statistics_);
+void COJOWorkflow::run_massoc_cond() {
+    actual_geno_ = options_.actual_genotypes_;
+    window_size_ = options_.window_size_;
+    collinear_ = options_.collinearity_;
+    init_summary_statistics(options_.summary_file_, options_.genomic_control_, options_.genomic_control_value_, options_.frequency_threshold_, actual_geno_, statistics_);
     std::vector<int> pgiven, remain;
-    readFixedSnp(options_.givenSnplistFile, "given SNPs", pgiven, remain);
+    read_fixed_snp(options_.given_snplist_file_, "given SNPs", pgiven, remain);
 
-    eigenVector conditionalBeta, conditionalSe, conditionalP;
+    EigenVector conditional_beta, conditional_se, conditional_p;
     LOGGER << "Performing single-SNP association analysis conditional on the " << pgiven.size() << " given SNPs ... ";
     LOGGER << "(collinearity cutoff = " << collinear_ << ")" << std::endl;
     if (!actual_geno_) LOGGER << "(Assuming complete linkage equilibrium between SNPs which are more than " << window_size_ / 1e6 << "Mb away from each other)" << std::endl;
@@ -105,7 +105,7 @@ void COJOWorkflow::runMassocCond() {
     LOGGER << "Saving the summary statistics of the given SNPs in the file [" + filename + "] ..." << std::endl;
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    std::vector<COJO::GivenRecord> records;
+    std::vector<cojo::GivenRecord> records;
     records.reserve(pgiven.size());
     for (int j : pgiven) {
         records.push_back({
@@ -113,60 +113,60 @@ void COJOWorkflow::runMassocCond() {
             snp_name_[include_[j]],
             bp_[include_[j]],
             ref_a_[include_[j]],
-            statistics_.frequency[j],
-            statistics_.beta[j],
-            statistics_.betaSe[j],
-            statistics_.pvalue[j],
+            statistics_.frequency_[j],
+            statistics_.beta_[j],
+            statistics_.beta_se_[j],
+            statistics_.pvalue_[j],
         });
     }
-    COJO::writeGiven(ofile, records);
+    cojo::write_given(ofile, records);
     ofile.close();
 
-    massocCond(pgiven, remain, conditionalBeta, conditionalSe, conditionalP);
-    massocCondOutput(remain, conditionalBeta, conditionalSe, conditionalP);
+    massoc_cond(pgiven, remain, conditional_beta, conditional_se, conditional_p);
+    massoc_cond_output(remain, conditional_beta, conditional_se, conditional_p);
 }
 
-void COJOWorkflow::readFixedSnp(std::string snplistfile, std::string msg, std::vector<int>& pgiven, std::vector<int>& remain) {
-    std::vector<std::string> givenSNPs;
-    read_snplist(snplistfile, givenSNPs, msg);
-    if (givenSNPs.empty()) LOGGER.e(0, "failed to read any SNP from the file [" + snplistfile + "].");
-    COJO::partitionGiven(givenSNPs, snp_name_, include_, pgiven, remain);
+void COJOWorkflow::read_fixed_snp(std::string snplistfile, std::string msg, std::vector<int>& pgiven, std::vector<int>& remain) {
+    std::vector<std::string> given_snps;
+    read_snplist(snplistfile, given_snps, msg);
+    if (given_snps.empty()) LOGGER.e(0, "failed to read any SNP from the file [" + snplistfile + "].");
+    cojo::partition_given(given_snps, snp_name_, include_, pgiven, remain);
     if (pgiven.size() > 0) LOGGER << pgiven.size() << " of them are matched to the genotype and summary data." << std::endl;
     else LOGGER.e(0, "none of the given SNPs can be matched to the genotype and summary data.");
 }
 
-void COJOWorkflow::massocSlctOutput(bool joint_only, std::vector<int>& slct, eigenVector& jointBeta, eigenVector& jointSe, eigenVector& jointP, eigenMatrix& rval) {
+void COJOWorkflow::massoc_slct_output(bool joint_only, std::vector<int>& slct, EigenVector& joint_beta, EigenVector& joint_se, EigenVector& joint_p, EigenMatrix& rval) {
     std::string filename = out_ + ".jma.cojo";
     if (joint_only) LOGGER << "Saving the joint analysis result of " << slct.size() << " SNPs to [" + filename + "] ..." << std::endl;
     else LOGGER << "Saving the " << slct.size() << " independent signals to [" + filename + "] ..." << std::endl;
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    std::vector<COJO::JointRecord> records;
+    std::vector<cojo::JointRecord> records;
     std::vector<std::string> names;
     records.reserve(slct.size());
     names.reserve(slct.size());
-    const int numSelected = static_cast<int>(slct.size());
-    for (int i = 0; i < numSelected; i++) {
+    const int num_selected = static_cast<int>(slct.size());
+    for (int i = 0; i < num_selected; i++) {
         int j = slct[i];
         records.push_back({
             chr_[include_[j]],
             snp_name_[include_[j]],
             bp_[include_[j]],
             ref_a_[include_[j]],
-            statistics_.frequency[j],
-            statistics_.beta[j],
-            statistics_.betaSe[j],
-            statistics_.pvalue[j],
-            statistics_.Nd[j],
+            statistics_.frequency_[j],
+            statistics_.beta_[j],
+            statistics_.beta_se_[j],
+            statistics_.pvalue_[j],
+            statistics_.nd_[j],
             0.5 * mu_[include_[j]],
-            jointBeta[i],
-            jointSe[i],
-            jointP[i],
-            i == numSelected - 1 ? 0.0 : rval(i, i + 1),
+            joint_beta[i],
+            joint_se[i],
+            joint_p[i],
+            i == num_selected - 1 ? 0.0 : rval(i, i + 1),
         });
         names.push_back(snp_name_[include_[j]]);
     }
-    COJO::writeJoint(ofile, records, statistics_.GC > 0);
+    cojo::write_joint(ofile, records, statistics_.gc_ > 0);
     ofile.close();
 
     filename = out_ + ".ldr.cojo";
@@ -174,19 +174,19 @@ void COJOWorkflow::massocSlctOutput(bool joint_only, std::vector<int>& slct, eig
     else LOGGER << "Saving the LD structure of " << slct.size() << " independent signals to [" + filename + "] ..." << std::endl;
     ofile.open(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    COJO::writeLd(ofile, names, rval);
+    cojo::write_ld(ofile, names, rval);
     ofile.close();
 }
 
-void COJOWorkflow::massocCondOutput(std::vector<int>& remain, eigenVector& conditionalBeta, eigenVector& conditionalSe, eigenVector& conditionalP) {
-    double out_thresh = options_.conditionalOutputThreshold;
+void COJOWorkflow::massoc_cond_output(std::vector<int>& remain, EigenVector& conditional_beta, EigenVector& conditional_se, EigenVector& conditional_p) {
+    double out_thresh = options_.conditional_output_threshold_;
     std::string filename = out_ + ".cma.cojo";
     LOGGER << "Saving the conditional analysis results of " << remain.size() << " remaining SNPs to [" + filename + "] ..." << std::endl;
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
     if (out_thresh >= 0) LOGGER << "Restricting output threshold to " << out_thresh << "." << std::endl;
 
-    std::vector<COJO::ConditionalRecord> records;
+    std::vector<cojo::ConditionalRecord> records;
     records.reserve(remain.size());
     for (std::size_t i = 0; i < remain.size(); i++) {
         int j = remain[i];
@@ -195,168 +195,168 @@ void COJOWorkflow::massocCondOutput(std::vector<int>& remain, eigenVector& condi
             snp_name_[include_[j]],
             bp_[include_[j]],
             ref_a_[include_[j]],
-            statistics_.frequency[j],
-            statistics_.beta[j],
-            statistics_.betaSe[j],
-            statistics_.pvalue[j],
-            statistics_.Nd[j],
+            statistics_.frequency_[j],
+            statistics_.beta_[j],
+            statistics_.beta_se_[j],
+            statistics_.pvalue_[j],
+            statistics_.nd_[j],
             0.5 * mu_[include_[j]],
-            conditionalBeta[i],
-            conditionalSe[i],
-            conditionalP[i],
+            conditional_beta[i],
+            conditional_se[i],
+            conditional_p[i],
         });
     }
-    COJO::writeConditional(ofile, records, statistics_.GC > 0, out_thresh);
+    cojo::write_conditional(ofile, records, statistics_.gc_ > 0, out_thresh);
     ofile.close();
 }
 
-void COJOWorkflow::stepwiseSlct(std::vector<int>& slct, std::vector<int>& remain, eigenVector& conditionalBeta, eigenVector& conditionalSe, eigenVector& conditionalP, int algorithm, uint64_t top_snps) {
-    const COJO::StepwiseEntry<eigenVector::Scalar> entryCallback =
-        [this](std::vector<int>& entrySelected, std::vector<int>& entryRemaining,
-               eigenVector& entryConditionalBeta, eigenVector& entryConditionalSe,
-               eigenVector& entryConditionalP) {
-            return slctEntry(entrySelected, entryRemaining, entryConditionalBeta,
-                             entryConditionalSe, entryConditionalP);
+void COJOWorkflow::stepwise_slct(std::vector<int>& slct, std::vector<int>& remain, EigenVector& conditional_beta, EigenVector& conditional_se, EigenVector& conditional_p, int algorithm, uint64_t top_snps) {
+    const cojo::StepwiseEntry<EigenVector::Scalar> entry_callback =
+        [this](std::vector<int>& entry_selected, std::vector<int>& entry_remaining,
+               EigenVector& entry_conditional_beta, EigenVector& entry_conditional_se,
+               EigenVector& entry_conditional_p) {
+            return slct_entry(entry_selected, entry_remaining, entry_conditional_beta,
+                              entry_conditional_se, entry_conditional_p);
         };
-    const COJO::StepwiseBackward<eigenVector::Scalar> backwardCallback =
-        [this](std::vector<int>& backwardSelected, eigenVector& backwardJointBeta,
-               eigenVector& backwardJointSe, eigenVector& backwardJointP) {
-            slctStay(backwardSelected, backwardJointBeta, backwardJointSe, backwardJointP);
+    const cojo::StepwiseBackward<EigenVector::Scalar> backward_callback =
+        [this](std::vector<int>& backward_selected, EigenVector& backward_joint_beta,
+               EigenVector& backward_joint_se, EigenVector& backward_joint_p) {
+            slct_stay(backward_selected, backward_joint_beta, backward_joint_se, backward_joint_p);
         };
-    const COJO::StepwiseState<eigenVector::Scalar> state{
+    const cojo::StepwiseState<EigenVector::Scalar> state{
         slct,
         remain,
-        conditionalBeta,
-        conditionalSe,
-        conditionalP,
-        statistics_.chisq,
-        statistics_.pvalue,
+        conditional_beta,
+        conditional_se,
+        conditional_p,
+        statistics_.chisq_,
+        statistics_.pvalue_,
         static_cast<int>(include_.size()),
         p_cutoff_,
         algorithm,
         top_snps,
-        entryCallback,
-        backwardCallback,
+        entry_callback,
+        backward_callback,
     };
-    COJO::selectStepwise(state);
+    cojo::select_stepwise(state);
 }
 
-bool COJOWorkflow::slctEntry(std::vector<int>& slct, std::vector<int>& remain, eigenVector& conditionalBeta, eigenVector& conditionalSe, eigenVector& conditionalP) {
+bool COJOWorkflow::slct_entry(std::vector<int>& slct, std::vector<int>& remain, EigenVector& conditional_beta, EigenVector& conditional_se, EigenVector& conditional_p) {
     if (slct.size() < 1) {
         LOGGER.e(0, "Warning, this should not happend");
     }
-    const COJO::EntryConditional<eigenVector::Scalar> conditionalCallback =
-        [this](const std::vector<int>& indx, const std::vector<int>& remain_indx, eigenVector& effects,
-               eigenVector& b_se, eigenVector& pvalues) {
-            massocCond(indx, remain_indx, effects, b_se, pvalues);
+    const cojo::EntryConditional<EigenVector::Scalar> conditional_callback =
+        [this](const std::vector<int>& indx, const std::vector<int>& remain_indx, EigenVector& effects,
+               EigenVector& b_se, EigenVector& pvalues) {
+            massoc_cond(indx, remain_indx, effects, b_se, pvalues);
         };
-    const COJO::EntryInsert<eigenVector::Scalar> insertCallback =
+    const cojo::EntryInsert<EigenVector::Scalar> insert_callback =
         [this](const std::vector<int>& indx, int insert_indx) {
-            return insertBAndZ(indx, insert_indx);
+            return insert_b_and_z(indx, insert_indx);
         };
-    COJO::EntryState<eigenVector::Scalar> state{
+    cojo::EntryState<EigenVector::Scalar> state{
         slct,
         remain,
-        conditionalBeta,
-        conditionalSe,
-        conditionalP,
-        conditionalCallback,
-        insertCallback,
+        conditional_beta,
+        conditional_se,
+        conditional_p,
+        conditional_callback,
+        insert_callback,
     };
-    return COJO::selectEntry(state, p_cutoff_);
+    return cojo::select_entry(state, p_cutoff_);
 }
 
-void COJOWorkflow::slctStay(std::vector<int>& slct, eigenVector& jointBeta, eigenVector& jointSe, eigenVector& jointP) {
+void COJOWorkflow::slct_stay(std::vector<int>& slct, EigenVector& joint_beta, EigenVector& joint_se, EigenVector& joint_p) {
     if (sample_size_weighted_ld_.cols() < 1) {
-        if (!initB(slct)) LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
+        if (!init_b(slct)) LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
     }
 
-    const COJO::BackwardJoint<eigenVector::Scalar> jointCallback =
-        [this](const std::vector<int>& indx, eigenVector& effects, eigenVector& b_se, eigenVector& pvalues) {
-            massocJoint(indx, effects, b_se, pvalues);
+    const cojo::BackwardJoint<EigenVector::Scalar> joint_callback =
+        [this](const std::vector<int>& indx, EigenVector& effects, EigenVector& b_se, EigenVector& pvalues) {
+            massoc_joint(indx, effects, b_se, pvalues);
         };
-    const COJO::BackwardErase<eigenVector::Scalar> eraseCallback =
+    const cojo::BackwardErase<EigenVector::Scalar> erase_callback =
         [this](const std::vector<int>& indx, int erase_indx) {
-            eraseBAndZ(indx, erase_indx);
+            erase_b_and_z(indx, erase_indx);
         };
-    COJO::BackwardState<eigenVector::Scalar> state{
+    cojo::BackwardState<EigenVector::Scalar> state{
         slct,
-        jointBeta,
-        jointSe,
-        jointP,
+        joint_beta,
+        joint_se,
+        joint_p,
         snpnum_backward_,
-        jointCallback,
-        eraseCallback,
+        joint_callback,
+        erase_callback,
     };
-    COJO::selectBackward(state, p_cutoff_);
+    cojo::select_backward(state, p_cutoff_);
 }
 
-void COJOWorkflow::massocJoint(const std::vector<int>& indx, eigenVector& jointBeta, eigenVector& jointSe, eigenVector& jointP) {
-    COJO::Initialize initializeB = [this](const std::vector<int>& indices) { return initB(indices); };
-    COJO::Initialize initializeZ = [this](const std::vector<int>& indices) { initZ(indices); return true; };
-    COJO::Input<eigenVector::Scalar> input{
-        statistics_.beta,
-        statistics_.betaSe,
+void COJOWorkflow::massoc_joint(const std::vector<int>& indx, EigenVector& joint_beta, EigenVector& joint_se, EigenVector& joint_p) {
+    cojo::Initialize initialize_b = [this](const std::vector<int>& indices) { return init_b(indices); };
+    cojo::Initialize initialize_z = [this](const std::vector<int>& indices) { init_z(indices); return true; };
+    cojo::Input<EigenVector::Scalar> input{
+        statistics_.beta_,
+        statistics_.beta_se_,
         genotype_variance_sample_size_,
-        statistics_.Nd,
-        statistics_.genotypeVariance,
-        statistics_.referenceGenotypeVariance,
+        statistics_.nd_,
+        statistics_.genotype_variance_,
+        statistics_.reference_genotype_variance_,
         sample_size_weighted_ld_,
         inverse_sample_size_weighted_ld_,
         inverse_ld_,
         sample_size_weighted_reference_ld_,
         reference_ld_,
-        statistics_.residualVariance,
-        statistics_.phenotypicVariance,
+        statistics_.residual_variance_,
+        statistics_.phenotypic_variance_,
         collinear_,
-        statistics_.GC,
+        statistics_.gc_,
         actual_geno_,
-        initializeB,
-        initializeZ,
+        initialize_b,
+        initialize_z,
     };
-    COJO::joint(input, indx, jointBeta, jointSe, jointP);
+    cojo::joint(input, indx, joint_beta, joint_se, joint_p);
 }
 
-void COJOWorkflow::massocCond(const std::vector<int>& slct, const std::vector<int>& remain, eigenVector& conditionalBeta, eigenVector& conditionalSe, eigenVector& conditionalP) {
-    COJO::Initialize initializeB = [this](const std::vector<int>& indices) { return initB(indices); };
-    COJO::Initialize initializeZ = [this](const std::vector<int>& indices) { initZ(indices); return true; };
-    COJO::Input<eigenVector::Scalar> input{
-        statistics_.beta,
-        statistics_.betaSe,
+void COJOWorkflow::massoc_cond(const std::vector<int>& slct, const std::vector<int>& remain, EigenVector& conditional_beta, EigenVector& conditional_se, EigenVector& conditional_p) {
+    cojo::Initialize initialize_b = [this](const std::vector<int>& indices) { return init_b(indices); };
+    cojo::Initialize initialize_z = [this](const std::vector<int>& indices) { init_z(indices); return true; };
+    cojo::Input<EigenVector::Scalar> input{
+        statistics_.beta_,
+        statistics_.beta_se_,
         genotype_variance_sample_size_,
-        statistics_.Nd,
-        statistics_.genotypeVariance,
-        statistics_.referenceGenotypeVariance,
+        statistics_.nd_,
+        statistics_.genotype_variance_,
+        statistics_.reference_genotype_variance_,
         sample_size_weighted_ld_,
         inverse_sample_size_weighted_ld_,
         inverse_ld_,
         sample_size_weighted_reference_ld_,
         reference_ld_,
-        statistics_.residualVariance,
-        statistics_.phenotypicVariance,
+        statistics_.residual_variance_,
+        statistics_.phenotypic_variance_,
         collinear_,
-        statistics_.GC,
+        statistics_.gc_,
         actual_geno_,
-        initializeB,
-        initializeZ,
+        initialize_b,
+        initialize_z,
     };
-    COJO::conditional(input, slct, remain, conditionalBeta, conditionalSe, conditionalP);
+    cojo::conditional(input, slct, remain, conditional_beta, conditional_se, conditional_p);
 }
 
-bool COJOWorkflow::initB(const std::vector<int>& indx) {
+bool COJOWorkflow::init_b(const std::vector<int>& indx) {
     if (indx.size() < 1) {
         LOGGER.e(0, "slct size is zero will cause Eigen Matrix of"
                     "Vector operation error.");
     }
-    eigenVector genotypes(keep_.size());
-    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &genotypes](int index) {
+    EigenVector genotypes(keep_.size());
+    cojo::GenotypeReader<EigenVector::Scalar> reader = [this, &genotypes](int index) {
         makex_eigen_vector(index, genotypes, false, true);
         return genotypes;
     };
-    COJO::SparseInput<eigenVector::Scalar> input{
-        statistics_.Nd,
-        statistics_.genotypeVariance,
-        statistics_.referenceGenotypeVariance,
+    cojo::SparseInput<EigenVector::Scalar> input{
+        statistics_.nd_,
+        statistics_.genotype_variance_,
+        statistics_.reference_genotype_variance_,
         include_,
         chr_,
         bp_,
@@ -366,24 +366,24 @@ bool COJOWorkflow::initB(const std::vector<int>& indx) {
         collinear_,
         reader,
     };
-    return COJO::initializeB(input, indx, ld_matrix_, sample_size_weighted_ld_, inverse_ld_, inverse_sample_size_weighted_ld_, genotype_variance_sample_size_);
+    return cojo::initialize_b(input, indx, ld_matrix_, sample_size_weighted_ld_, inverse_ld_, inverse_sample_size_weighted_ld_, genotype_variance_sample_size_);
 }
 
-void COJOWorkflow::initZ(const std::vector<int>& indx) {
+void COJOWorkflow::init_z(const std::vector<int>& indx) {
     if (indx.size() < 1) {
         LOGGER.e(0,
                  "slct size is zero will cause Eigen Matrix of Vector "
                  "operation error.");
     }
-    eigenVector genotypes(keep_.size());
-    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &genotypes](int index) {
+    EigenVector genotypes(keep_.size());
+    cojo::GenotypeReader<EigenVector::Scalar> reader = [this, &genotypes](int index) {
         makex_eigen_vector(index, genotypes, false, true);
         return genotypes;
     };
-    COJO::SparseInput<eigenVector::Scalar> input{
-        statistics_.Nd,
-        statistics_.genotypeVariance,
-        statistics_.referenceGenotypeVariance,
+    cojo::SparseInput<EigenVector::Scalar> input{
+        statistics_.nd_,
+        statistics_.genotype_variance_,
+        statistics_.reference_genotype_variance_,
         include_,
         chr_,
         bp_,
@@ -393,24 +393,24 @@ void COJOWorkflow::initZ(const std::vector<int>& indx) {
         collinear_,
         reader,
     };
-    COJO::initializeZ(input, indx, reference_ld_, sample_size_weighted_reference_ld_);
+    cojo::initialize_z(input, indx, reference_ld_, sample_size_weighted_reference_ld_);
 }
 
-bool COJOWorkflow::insertBAndZ(const std::vector<int>& indx, int insert_indx) {
+bool COJOWorkflow::insert_b_and_z(const std::vector<int>& indx, int insert_indx) {
     if (indx.size() < 1) {
         LOGGER.e(0,
                  "slct size is zero will cause Eigen Matrix of Vector "
                  "operation error.");
     }
-    eigenVector genotypes(keep_.size());
-    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &genotypes](int index) {
+    EigenVector genotypes(keep_.size());
+    cojo::GenotypeReader<EigenVector::Scalar> reader = [this, &genotypes](int index) {
         makex_eigen_vector(index, genotypes, false, true);
         return genotypes;
     };
-    COJO::SparseInput<eigenVector::Scalar> input{
-        statistics_.Nd,
-        statistics_.genotypeVariance,
-        statistics_.referenceGenotypeVariance,
+    cojo::SparseInput<EigenVector::Scalar> input{
+        statistics_.nd_,
+        statistics_.genotype_variance_,
+        statistics_.reference_genotype_variance_,
         include_,
         chr_,
         bp_,
@@ -420,7 +420,7 @@ bool COJOWorkflow::insertBAndZ(const std::vector<int>& indx, int insert_indx) {
         collinear_,
         reader,
     };
-    COJO::SparseInsertionState<eigenVector::Scalar> state{
+    cojo::SparseInsertionState<EigenVector::Scalar> state{
         ld_matrix_,
         sample_size_weighted_ld_,
         inverse_ld_,
@@ -430,19 +430,19 @@ bool COJOWorkflow::insertBAndZ(const std::vector<int>& indx, int insert_indx) {
         sample_size_weighted_reference_ld_,
         snpnum_collinear_,
     };
-    return COJO::insertBAndZ(input, indx, insert_indx, state);
+    return cojo::insert_b_and_z(input, indx, insert_indx, state);
 }
 
-void COJOWorkflow::eraseBAndZ(const std::vector<int>& indx, int erase_indx) {
-    eigenVector genotypes(keep_.size());
-    COJO::GenotypeReader<eigenVector::Scalar> reader = [this, &genotypes](int index) {
+void COJOWorkflow::erase_b_and_z(const std::vector<int>& indx, int erase_indx) {
+    EigenVector genotypes(keep_.size());
+    cojo::GenotypeReader<EigenVector::Scalar> reader = [this, &genotypes](int index) {
         makex_eigen_vector(index, genotypes, false, true);
         return genotypes;
     };
-    COJO::SparseInput<eigenVector::Scalar> input{
-        statistics_.Nd,
-        statistics_.genotypeVariance,
-        statistics_.referenceGenotypeVariance,
+    cojo::SparseInput<EigenVector::Scalar> input{
+        statistics_.nd_,
+        statistics_.genotype_variance_,
+        statistics_.reference_genotype_variance_,
         include_,
         chr_,
         bp_,
@@ -452,7 +452,7 @@ void COJOWorkflow::eraseBAndZ(const std::vector<int>& indx, int erase_indx) {
         collinear_,
         reader,
     };
-    COJO::SparseErasureState<eigenVector::Scalar> state{
+    cojo::SparseErasureState<EigenVector::Scalar> state{
         ld_matrix_,
         sample_size_weighted_ld_,
         inverse_ld_,
@@ -461,46 +461,46 @@ void COJOWorkflow::eraseBAndZ(const std::vector<int>& indx, int erase_indx) {
         reference_ld_,
         sample_size_weighted_reference_ld_,
     };
-    COJO::eraseBAndZ(input, indx, erase_indx, state);
+    cojo::erase_b_and_z(input, indx, erase_indx, state);
 }
 
-void COJOWorkflow::ldRval(const std::vector<int>& indx, eigenMatrix& rval) {
-    rval = COJO::ldCorrelation(ld_matrix_, statistics_.referenceGenotypeVariance, indx);
+void COJOWorkflow::ld_rval(const std::vector<int>& indx, EigenMatrix& rval) {
+    rval = cojo::ld_correlation(ld_matrix_, statistics_.reference_genotype_variance_, indx);
 }
 
-void COJOWorkflow::runMassocSblup() {
-    window_size_ = options_.windowSize;
-    init_summary_statistics(options_.summaryFile, false, -1, options_.frequencyThreshold, false, statistics_);
+void COJOWorkflow::run_massoc_sblup() {
+    window_size_ = options_.window_size_;
+    init_summary_statistics(options_.summary_file_, false, -1, options_.frequency_threshold_, false, statistics_);
 
     std::size_t j = 0;
-    eigenVector jointBeta;
+    EigenVector joint_beta;
     LOGGER << "\nPerforming joint analysis on all the " << include_.size() << " SNPs ..." << std::endl;
     LOGGER << "(Assuming complete linkage equilibrium between SNPs which are more than " << window_size_ / 1e6 << "Mb away from each other)" << std::endl;
-    if (massocSblup(options_.sblupLambda, jointBeta)) {
+    if (massoc_sblup(options_.sblup_lambda_, joint_beta)) {
         std::string filename = out_ + ".sblup.cojo";
         LOGGER << "Saving the joint analysis result of " << include_.size() << " SNPs to [" + filename + "] ..." << std::endl;
         std::ofstream ofile(filename.c_str());
         if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
         for (j = 0; j < include_.size(); j++) {
             // change here: convert from u to effects before writing to file
-            ofile << snp_name_[include_[j]] << "\t" << ref_a_[include_[j]] << "\t" << statistics_.beta[j] << "\t" << jointBeta[j] / sqrt(statistics_.genotypeVariance[j]) << std::endl;
+            ofile << snp_name_[include_[j]] << "\t" << ref_a_[include_[j]] << "\t" << statistics_.beta_[j] << "\t" << joint_beta[j] / sqrt(statistics_.genotype_variance_[j]) << std::endl;
         }
         ofile.close();
     } else LOGGER.e(0, "Jacobi iteration cannot converge. You can increase the maximum number of iterations by the option --massoc-sblup-maxit.");
 }
 
-bool COJOWorkflow::massocSblup(double lambda, eigenVector& jointBeta) {
-    SBLUP::StandardizedReader<eigenVector::Scalar> reader = [this](int index) {
-        eigenVector genotypes(keep_.size());
-        makex_eigen_vector_std(index, genotypes, false, sqrt(statistics_.referenceGenotypeVariance[index]));
+bool COJOWorkflow::massoc_sblup(double lambda, EigenVector& joint_beta) {
+    sblup::StandardizedReader<EigenVector::Scalar> reader = [this](int index) {
+        EigenVector genotypes(keep_.size());
+        makex_eigen_vector_std(index, genotypes, false, sqrt(statistics_.reference_genotype_variance_[index]));
         return genotypes;
     };
-    SBLUP::Input<eigenVector::Scalar> input{
-        statistics_.genotypeVariance,
-        statistics_.Nd,
-        statistics_.referenceGenotypeVariance,
-        statistics_.originalN,
-        statistics_.beta,
+    sblup::Input<EigenVector::Scalar> input{
+        statistics_.genotype_variance_,
+        statistics_.nd_,
+        statistics_.reference_genotype_variance_,
+        statistics_.original_n_,
+        statistics_.beta_,
         include_,
         chr_,
         bp_,
@@ -509,6 +509,6 @@ bool COJOWorkflow::massocSblup(double lambda, eigenVector& jointBeta) {
         lambda,
         reader,
     };
-    jointBeta = SBLUP::estimate(input);
+    joint_beta = sblup::estimate(input);
     return true;
 }

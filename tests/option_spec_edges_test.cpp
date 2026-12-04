@@ -16,22 +16,22 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-cli::OptionSpec makeSpec(const char* flag, cli::OptionId id) {
+cli::OptionSpec make_spec(const char* flag, cli::OptionId id) {
     return {flag, id, cli::OptionValueKind::String, cli::OptionArity::One};
 }
 
-bool hasFlag(const cli::OptionRegistry& registry, const char* flag,
-             cli::OptionId id) {
+bool has_flag(const cli::OptionRegistry& registry, const char* flag,
+              cli::OptionId id) {
     const cli::OptionSpec* spec = registry.find(flag);
-    return spec != nullptr && spec->id == id;
+    return spec != nullptr && spec->id_ == id;
 }
 
-void selfCopyAssign(cli::OptionRegistry& registry) {
+void self_copy_assign(cli::OptionRegistry& registry) {
     cli::OptionRegistry& alias = registry;
     registry = alias;
 }
 
-void selfMoveAssign(cli::OptionRegistry& registry) {
+void self_move_assign(cli::OptionRegistry& registry) {
     cli::OptionRegistry& alias = registry;
     registry = std::move(alias);
 }
@@ -39,44 +39,44 @@ void selfMoveAssign(cli::OptionRegistry& registry) {
 } // namespace
 
 int main() {
-    const std::vector<cli::OptionSpec> specs{makeSpec("--alpha", 1),
-                                             makeSpec("--beta", 2)};
+    const std::vector<cli::OptionSpec> specs{make_spec("--alpha", 1),
+                                             make_spec("--beta", 2)};
     cli::OptionRegistry original(specs);
 
     cli::OptionRegistry copied(original);
-    check(hasFlag(copied, "--alpha", 1) && hasFlag(copied, "--beta", 2),
+    check(has_flag(copied, "--alpha", 1) && has_flag(copied, "--beta", 2),
           "copy construction lost flags");
     check(copied.specs().size() == 2, "copy construction changed the spec count");
 
-    cli::OptionRegistry assigned({makeSpec("--gamma", 3)});
+    cli::OptionRegistry assigned({make_spec("--gamma", 3)});
     assigned = original;
-    check(assigned.specs().size() == 2 && hasFlag(assigned, "--beta", 2),
+    check(assigned.specs().size() == 2 && has_flag(assigned, "--beta", 2),
           "copy assignment did not replace the flags");
     check(assigned.find("--gamma") == nullptr,
           "copy assignment kept an obsolete flag");
 
-    selfCopyAssign(assigned);
-    check(assigned.specs().size() == 2 && hasFlag(assigned, "--alpha", 1),
+    self_copy_assign(assigned);
+    check(assigned.specs().size() == 2 && has_flag(assigned, "--alpha", 1),
           "self copy assignment changed the flags");
 
     cli::OptionRegistry movable(specs);
     cli::OptionRegistry moved(std::move(movable));
-    check(moved.specs().size() == 2 && hasFlag(moved, "--alpha", 1),
+    check(moved.specs().size() == 2 && has_flag(moved, "--alpha", 1),
           "move construction lost flags");
     check(movable.specs().empty() && movable.find("--alpha") == nullptr,
           "move construction left flags in the source");
 
-    cli::OptionRegistry target({makeSpec("--delta", 4)});
+    cli::OptionRegistry target({make_spec("--delta", 4)});
     target = std::move(moved);
-    check(target.specs().size() == 2 && hasFlag(target, "--beta", 2),
+    check(target.specs().size() == 2 && has_flag(target, "--beta", 2),
           "move assignment did not replace the flags");
     check(target.find("--delta") == nullptr,
           "move assignment kept an obsolete flag");
     check(moved.specs().empty() && moved.find("--alpha") == nullptr,
           "move assignment left flags in the source");
 
-    selfMoveAssign(target);
-    check(target.specs().size() == 2 && hasFlag(target, "--alpha", 1),
+    self_move_assign(target);
+    check(target.specs().size() == 2 && has_flag(target, "--alpha", 1),
           "self move assignment changed the flags");
 
     if (failures != 0) {

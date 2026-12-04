@@ -5,42 +5,42 @@
 #include <string>
 #include <vector>
 
-namespace REMLInput {
+namespace reml_input {
 // IDs are FID:IID and values keep the raw fields exactly as they were read.
-// columnCount is the width established by the first line, which is not a
+// column_count_ is the width established by the first line, which is not a
 // header and is read again as data.
 struct Rows {
-    std::vector<std::string> ids;
-    std::vector<std::vector<std::string>> values;
-    int columnCount = 0;
+    std::vector<std::string> ids_;
+    std::vector<std::vector<std::string>> values_;
+    int column_count_ = 0;
 };
 
 struct Phenotypes {
-    Rows rows;
-    std::vector<std::string> familyIds;
-    std::vector<std::string> individualIds;
+    Rows rows_;
+    std::vector<std::string> family_ids_;
+    std::vector<std::string> individual_ids_;
 };
 
 struct Weights {
-    std::vector<std::string> ids;
-    std::vector<double> values;
+    std::vector<std::string> ids_;
+    std::vector<double> values_;
 };
 
 // A row keeps either selected trait unless both are exactly -9 or NA.
 // Otherwise the selected trait alone decides. Raw trait strings, including
 // values such as NaN, are never converted or normalized here.
-Phenotypes readPhenotypes(const std::string& filename, int selectedTrait,
-                          std::optional<int> secondTrait = std::nullopt);
+Phenotypes read_phenotypes(const std::string& filename, int selected_trait,
+                           std::optional<int> second_trait = std::nullopt);
 
 // Appends to rows and closes the stream, so callers that reuse a stream
 // keep the legacy append-and-close contract. Returns the last row width.
-int readFactor(std::ifstream& stream, Rows& rows);
+int read_factor(std::ifstream& stream, Rows& rows);
 
-int readCovariates(const std::string& filename, Rows& rows, bool quantitative);
-int readEnvironmentalFactors(const std::string& filename, Rows& rows,
-                             bool continuous);
+int read_covariates(const std::string& filename, Rows& rows, bool quantitative);
+int read_environmental_factors(const std::string& filename, Rows& rows,
+                               bool continuous);
 
 // Only the first column is a weight; it must be one finite strtod token.
 // Other columns are required but their contents are never inspected.
-Weights readWeights(const std::string& filename);
-} // namespace REMLInput
+Weights read_weights(const std::string& filename);
+} // namespace reml_input

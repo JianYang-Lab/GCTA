@@ -7,27 +7,27 @@
 #include <string>
 #include <vector>
 
-void MLMAGenotype::recode(float* genotypes, const std::vector<int>& keep, const std::vector<int>& include,
-                          bool dosageFlag, std::vector<std::vector<float>>& genoDose,
-                          const std::vector<std::vector<bool>>& snp1, const std::vector<std::vector<bool>>& snp2,
-                          const std::vector<std::string>& allele1, const std::vector<std::string>& refA) {
+void mlma_genotype::recode(float* genotypes, const std::vector<int>& keep, const std::vector<int>& include,
+                           bool dosage_flag, std::vector<std::vector<float>>& geno_dose,
+                           const std::vector<std::vector<bool>>& snp1, const std::vector<std::vector<bool>>& snp2,
+                           const std::vector<std::string>& allele1, const std::vector<std::string>& ref_a) {
     LOGGER << "Recoding genotypes (individual major mode) ..." << std::endl;
     unsigned long i = 0, j = 0, num_indi = keep.size(), num_snp = include.size();
 
     #pragma omp parallel for private(j)
     for (i = 0; i < num_indi; i++) {
-        if (dosageFlag) {
+        if (dosage_flag) {
             for (j = 0; j < num_snp; j++) {
-                if (genoDose[keep[i]][include[j]] < 1e5) {
-                    if (allele1[include[j]] == refA[include[j]]) genotypes[i * num_snp + j] = genoDose[keep[i]][include[j]];
-                    else genotypes[i * num_snp + j] = 2.0 - genoDose[keep[i]][include[j]];
+                if (geno_dose[keep[i]][include[j]] < 1e5) {
+                    if (allele1[include[j]] == ref_a[include[j]]) genotypes[i * num_snp + j] = geno_dose[keep[i]][include[j]];
+                    else genotypes[i * num_snp + j] = 2.0 - geno_dose[keep[i]][include[j]];
                 } else genotypes[i * num_snp + j] = 1e6;
             }
-            genoDose[i].clear();
+            geno_dose[i].clear();
         } else {
             for (j = 0; j < include.size(); j++) {
                 if (!snp1[include[j]][keep[i]] || snp2[include[j]][keep[i]]) {
-                    if (allele1[include[j]] == refA[include[j]]) genotypes[i * num_snp + j] = snp1[include[j]][keep[i]] + snp2[include[j]][keep[i]];
+                    if (allele1[include[j]] == ref_a[include[j]]) genotypes[i * num_snp + j] = snp1[include[j]][keep[i]] + snp2[include[j]][keep[i]];
                     else genotypes[i * num_snp + j] = 2.0 - (snp1[include[j]][keep[i]] + snp2[include[j]][keep[i]]);
                 } else genotypes[i * num_snp + j] = 1e6;
             }
@@ -35,13 +35,13 @@ void MLMAGenotype::recode(float* genotypes, const std::vector<int>& keep, const 
     }
 }
 
-void MLMAGenotype::standardize(float* genotypes, std::vector<double>& sd_snp, bool missWithMu,
-                               const std::vector<int>& keep, const std::vector<int>& include,
-                               const std::vector<double>& mu, bool dosageFlag) {
+void mlma_genotype::standardize(float* genotypes, std::vector<double>& sd_snp, bool miss_with_mu,
+                                const std::vector<int>& keep, const std::vector<int>& include,
+                                const std::vector<double>& mu, bool dosage_flag) {
     unsigned long i = 0, j = 0, k = 0, num_indi = keep.size(), num_snp = include.size();
     sd_snp.clear();
     sd_snp.resize(num_snp);
-    if (dosageFlag) {
+    if (dosage_flag) {
         #pragma omp parallel for private(i)
         for (j = 0; j < num_snp; j++) {
             for (i = 0; i < num_indi; i++) {
@@ -65,7 +65,7 @@ void MLMAGenotype::standardize(float* genotypes, std::vector<double>& sd_snp, bo
             if (genotypes[k] < 1e5) {
                 genotypes[k] -= mu[include[j]];
                 genotypes[k] *= sd_snp[j];
-            } else if (missWithMu) genotypes[k] = 0.0;
+            } else if (miss_with_mu) genotypes[k] = 0.0;
         }
     }
 }

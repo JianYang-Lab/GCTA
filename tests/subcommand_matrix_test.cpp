@@ -19,7 +19,7 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-std::vector<char*> makeArgv(std::vector<std::string>& tokens) {
+std::vector<char*> make_argv(std::vector<std::string>& tokens) {
     std::vector<char*> argv;
     argv.reserve(tokens.size());
     for (std::string& token : tokens) {
@@ -29,16 +29,16 @@ std::vector<char*> makeArgv(std::vector<std::string>& tokens) {
 }
 
 struct Leaf {
-    const char* label;
-    std::vector<std::string> words;
-    std::vector<std::string> positionals;
-    std::vector<std::string> canonical;
+    const char* label_;
+    std::vector<std::string> words_;
+    std::vector<std::string> positionals_;
+    std::vector<std::string> canonical_;
     // Tokens that must be rejected as a stray positional after the required
     // positionals, including one optional positional where the command has one.
-    std::vector<std::string> strayTokens;
+    std::vector<std::string> stray_tokens_;
     // True when the command consumes a positional, so the literal "gcta" is an
     // ordinary value rather than a sentinel.
-    bool sentinelIsValue = false;
+    bool sentinel_is_value_ = false;
 };
 
 const std::vector<Leaf>& leaves() {
@@ -214,7 +214,7 @@ const std::vector<Leaf>& leaves() {
     return table;
 }
 
-std::size_t valueCount(cli::OptionArity arity) {
+std::size_t value_count(cli::OptionArity arity) {
     switch (arity) {
     case cli::OptionArity::Zero:
         return 0;
@@ -234,23 +234,23 @@ std::size_t valueCount(cli::OptionArity arity) {
     return 0;
 }
 
-std::vector<std::string> inputTokens(const std::vector<std::string>& words,
-                                     const std::vector<std::string>& tail) {
+std::vector<std::string> input_tokens(const std::vector<std::string>& words,
+                                      const std::vector<std::string>& tail) {
     std::vector<std::string> tokens = {"gcta64"};
     tokens.insert(tokens.end(), words.begin(), words.end());
     tokens.insert(tokens.end(), tail.begin(), tail.end());
     return tokens;
 }
 
-std::vector<std::string> inputTokens(const Leaf& leaf,
-                                     const std::vector<std::string>& tail) {
-    std::vector<std::string> positionals = leaf.positionals;
+std::vector<std::string> input_tokens(const Leaf& leaf,
+                                      const std::vector<std::string>& tail) {
+    std::vector<std::string> positionals = leaf.positionals_;
     positionals.insert(positionals.end(), tail.begin(), tail.end());
-    return inputTokens(leaf.words, positionals);
+    return input_tokens(leaf.words_, positionals);
 }
 
-void replaceLast(std::vector<std::string>& tokens, const std::string& from,
-                 const std::string& to) {
+void replace_last(std::vector<std::string>& tokens, const std::string& from,
+                  const std::string& to) {
     for (std::size_t index = tokens.size(); index > 0; --index) {
         if (tokens[index - 1] == from) {
             tokens[index - 1] = to;
@@ -259,29 +259,29 @@ void replaceLast(std::vector<std::string>& tokens, const std::string& from,
     }
 }
 
-std::vector<std::string> expectedTokens(const Leaf& leaf,
-                                        const std::vector<std::string>& tail) {
+std::vector<std::string> expected_tokens(const Leaf& leaf,
+                                         const std::vector<std::string>& tail) {
     std::vector<std::string> expected = {"gcta64"};
-    expected.insert(expected.end(), leaf.canonical.begin(), leaf.canonical.end());
+    expected.insert(expected.end(), leaf.canonical_.begin(), leaf.canonical_.end());
     expected.insert(expected.end(), tail.begin(), tail.end());
     return expected;
 }
 
-std::vector<std::string> directTokens(const std::vector<std::string>& head) {
+std::vector<std::string> direct_tokens(const std::vector<std::string>& head) {
     std::vector<std::string> tokens = {"gcta64"};
     tokens.insert(tokens.end(), head.begin(), head.end());
     return tokens;
 }
 
-void expectSuccess(const std::string& label,
-                   const std::vector<std::string>& input,
-                   const std::vector<std::string>& expected) {
+void expect_success(const std::string& label,
+                    const std::vector<std::string>& input,
+                    const std::vector<std::string>& expected) {
     ++cases;
     std::vector<std::string> tokens = input;
-    std::vector<char*> argv = makeArgv(tokens);
+    std::vector<char*> argv = make_argv(tokens);
     std::vector<std::string> arguments;
     std::string error;
-    const bool translated = cli::translateSubcommand(
+    const bool translated = cli::translate_subcommand(
         static_cast<int>(argv.size()), argv.data(), arguments, error);
     if (!check(translated, label + " unexpectedly failed: " + error)) return;
     check(error.empty(), label + " returned an error: " + error);
@@ -294,20 +294,20 @@ void expectSuccess(const std::string& label,
     }
 }
 
-void expectError(const std::string& label,
-                 const std::vector<std::string>& input) {
+void expect_error(const std::string& label,
+                  const std::vector<std::string>& input) {
     ++cases;
     std::vector<std::string> tokens = input;
-    std::vector<char*> argv = makeArgv(tokens);
+    std::vector<char*> argv = make_argv(tokens);
     std::vector<std::string> arguments;
     std::string error;
-    const bool translated = cli::translateSubcommand(
+    const bool translated = cli::translate_subcommand(
         static_cast<int>(argv.size()), argv.data(), arguments, error);
     check(!translated, label + " unexpectedly succeeded");
     check(!error.empty(), label + " failed without a diagnostic");
 }
 
-std::vector<std::string> flagValues(std::size_t count) {
+std::vector<std::string> flag_values(std::size_t count) {
     std::vector<std::string> values;
     for (std::size_t index = 0; index < count; ++index) {
         values.emplace_back(std::to_string(index + 1));
@@ -318,54 +318,54 @@ std::vector<std::string> flagValues(std::size_t count) {
 } // namespace
 
 int main() {
-    const std::vector<cli::OptionSpec>& specs = cli::allOptionSpecs();
+    const std::vector<cli::OptionSpec>& specs = cli::all_option_specs();
 
     for (const Leaf& leaf : leaves()) {
         for (const cli::OptionSpec& spec : specs) {
-            const std::string flag(spec.flag);
+            const std::string flag(spec.flag_);
             std::vector<std::string> tail = {flag};
             const std::vector<std::string> values =
-                flagValues(valueCount(spec.arity));
+                flag_values(value_count(spec.arity_));
             tail.insert(tail.end(), values.begin(), values.end());
-            expectSuccess(std::string("flag ") + flag + " after " + leaf.label,
-                          inputTokens(leaf, tail), expectedTokens(leaf, tail));
+            expect_success(std::string("flag ") + flag + " after " + leaf.label_,
+                           input_tokens(leaf, tail), expected_tokens(leaf, tail));
         }
 
         // A bare token after the positionals is never accepted.
-        expectError(std::string("bare positional after ") + leaf.label,
-                    inputTokens(leaf, leaf.strayTokens));
+        expect_error(std::string("bare positional after ") + leaf.label_,
+                     input_tokens(leaf, leaf.stray_tokens_));
 
         // The legacy sentinel is an ordinary value inside a subcommand.
-        if (leaf.sentinelIsValue) {
-            std::vector<std::string> sentinelPositionals = leaf.positionals;
-            if (sentinelPositionals.empty()) {
-                sentinelPositionals.emplace_back("gcta");
+        if (leaf.sentinel_is_value_) {
+            std::vector<std::string> sentinel_positionals = leaf.positionals_;
+            if (sentinel_positionals.empty()) {
+                sentinel_positionals.emplace_back("gcta");
             } else {
-                sentinelPositionals.back() = "gcta";
+                sentinel_positionals.back() = "gcta";
             }
-            std::vector<std::string> sentinelCanonical = leaf.canonical;
-            if (leaf.positionals.empty()) {
-                sentinelCanonical.emplace_back("gcta");
+            std::vector<std::string> sentinel_canonical = leaf.canonical_;
+            if (leaf.positionals_.empty()) {
+                sentinel_canonical.emplace_back("gcta");
             } else {
-                replaceLast(sentinelCanonical, leaf.positionals.back(), "gcta");
+                replace_last(sentinel_canonical, leaf.positionals_.back(), "gcta");
             }
-            expectSuccess(std::string("sentinel positional after ") + leaf.label,
-                          inputTokens(leaf.words, sentinelPositionals),
-                          directTokens(sentinelCanonical));
+            expect_success(std::string("sentinel positional after ") + leaf.label_,
+                           input_tokens(leaf.words_, sentinel_positionals),
+                           direct_tokens(sentinel_canonical));
         } else {
-            expectError(std::string("sentinel positional after ") + leaf.label,
-                        inputTokens(leaf.words, {"gcta"}));
+            expect_error(std::string("sentinel positional after ") + leaf.label_,
+                         input_tokens(leaf.words_, {"gcta"}));
         }
-        expectSuccess(std::string("sentinel value after ") + leaf.label,
-                      inputTokens(leaf, {"--out", "gcta"}),
-                      expectedTokens(leaf, {"--out", "gcta"}));
+        expect_success(std::string("sentinel value after ") + leaf.label_,
+                       input_tokens(leaf, {"--out", "gcta"}),
+                       expected_tokens(leaf, {"--out", "gcta"}));
     }
 
     // A flag that is absent from the catalog keeps its values untouched.
     for (const Leaf& leaf : leaves()) {
         const std::vector<std::string> tail = {"--unknown-flag", "alpha", "beta"};
-        expectSuccess(std::string("unknown flag after ") + leaf.label,
-                      inputTokens(leaf, tail), expectedTokens(leaf, tail));
+        expect_success(std::string("unknown flag after ") + leaf.label_,
+                       input_tokens(leaf, tail), expected_tokens(leaf, tail));
     }
 
     if (failures != 0) {

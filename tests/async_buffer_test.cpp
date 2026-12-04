@@ -16,7 +16,7 @@ int main() {
                 for (uint64_t index = 0; index < block_size; index++) {
                     data[index] = block * block_size + index;
                 }
-                if (block + 1 == block_count) async_buffer.setEOF();
+                if (block + 1 == block_count) async_buffer.set_eof();
                 async_buffer.end_write();
                 if (block % 17 == 0) std::this_thread::yield();
             }

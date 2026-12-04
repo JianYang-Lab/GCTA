@@ -15,12 +15,12 @@
 #include <string>
 #include <vector>
 
-void readSparseGRM(const std::string& filename, SpMat& fam, const std::vector<std::string>& ids, std::vector<uint32_t>& remain_index) {
+void read_sparse_grm(const std::string& filename, SpMat& fam, const std::vector<std::string>& ids, std::vector<uint32_t>& remain_index) {
     LOGGER.i(0, "Reading the sparse GRM file from [" + filename + "]...");
     uint32_t num_indi = ids.size();
     std::vector<std::string> sublist = Pheno::read_sublist(filename + ".grm.id");
     std::vector<uint32_t> fam_index;
-    commonIndices(sublist, ids, fam_index, remain_index);
+    common_indices(sublist, ids, fam_index, remain_index);
 
     // Fix index order to outside, that fix the phenotype, covar order
     std::vector<size_t> index_list_order = argsort(remain_index);

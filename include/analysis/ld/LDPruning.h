@@ -4,19 +4,19 @@
 #include <string>
 #include <vector>
 
-namespace LDPruning {
-std::vector<int> correlatedMarkers(int size, int start, const float* rsq, double cutoff);
-void pruneBlocks(const float* genotypes, int sampleCount, int markerCount,
-                 const std::vector<int>& points, const std::vector<int>& include,
-                 const std::vector<int>& chromosomes, double cutoff,
-                 std::vector<int>& removed);
-void runLegacy(const float* genotypes, int sampleCount, int markerCount,
-               const std::vector<int>& primaryPoints,
-               const std::vector<int>& secondaryPoints,
-               const std::vector<int>& include,
-               const std::vector<int>& chromosomes, double cutoff,
-               const std::vector<std::string>& markerNames,
-               const std::vector<int>& retained,
-               const std::string& outputPrefix,
-               const std::function<void(const std::vector<std::string>&)>& removeCallback);
-} // namespace LDPruning
+namespace ld_pruning {
+std::vector<int> correlated_markers(int size, int start, const float* rsq, double cutoff);
+void prune_blocks(const float* genotypes, int sample_count, int marker_count,
+                  const std::vector<int>& points, const std::vector<int>& include,
+                  const std::vector<int>& chromosomes, double cutoff,
+                  std::vector<int>& removed);
+void run_legacy(const float* genotypes, int sample_count, int marker_count,
+                const std::vector<int>& primary_points,
+                const std::vector<int>& secondary_points,
+                const std::vector<int>& include,
+                const std::vector<int>& chromosomes, double cutoff,
+                const std::vector<std::string>& marker_names,
+                const std::vector<int>& retained,
+                const std::string& output_prefix,
+                const std::function<void(const std::vector<std::string>&)>& remove_callback);
+} // namespace ld_pruning

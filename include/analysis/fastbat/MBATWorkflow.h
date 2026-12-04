@@ -20,18 +20,18 @@ class MBATWorkflow : public GenotypeData {
     };
 
     struct Options {
-        Operation operation = Operation::Gene;
-        std::string summaryFile;          // --mBAT-combo
-        std::string geneAnnotationFile;   // --mBAT-gene-list
-        std::string snpsetFile;           // --mBAT-set-list
-        int windowSize = 50000;           // --mBAT-wind in bp
-        double svdGamma = 0.9;            // --mBAT-svd-gamma
-        double ldCutoff = std::sqrt(0.9); // --fastBAT-ld-cutoff (shared with fastBAT)
-        bool writeSnpset = false;         // --mBAT-write-snpset
-        bool printAllP = false;           // --mBAT-print-all-p
-        bool genomicControl = false;      // --cojo-gc
-        double genomicControlValue = -1;  // --cojo-gc value
-        double frequencyThreshold = 0.2;  // legacy freq_thresh
+        Operation operation_ = Operation::Gene;
+        std::string summary_file_;          // --mBAT-combo
+        std::string gene_annotation_file_;  // --mBAT-gene-list
+        std::string snpset_file_;           // --mBAT-set-list
+        int window_size_ = 50000;           // --mBAT-wind in bp
+        double svd_gamma_ = 0.9;            // --mBAT-svd-gamma
+        double ld_cutoff_ = std::sqrt(0.9); // --fastBAT-ld-cutoff (shared with fastBAT)
+        bool write_snpset_ = false;         // --mBAT-write-snpset
+        bool print_all_p_ = false;          // --mBAT-print-all-p
+        bool genomic_control_ = false;      // --cojo-gc
+        double genomic_control_value_ = -1; // --cojo-gc value
+        double frequency_threshold_ = 0.2;  // legacy freq_thresh
     };
 
     MBATWorkflow(GenotypeData&& data, Options options);
@@ -39,9 +39,9 @@ class MBATWorkflow : public GenotypeData {
     void run();
 
   private:
-    void runGene();
-    void runSet();
-    void calculateLambda(std::vector<int>& snp_indx, Eigen::MatrixXf& rval, Eigen::VectorXd& eigenval, int& snp_count, double ld_cutoff, std::vector<int>& sub_indx);
+    void run_gene();
+    void run_set();
+    void calculate_lambda(std::vector<int>& snp_indx, Eigen::MatrixXf& rval, Eigen::VectorXd& eigenval, int& snp_count, double ld_cutoff, std::vector<int>& sub_indx);
 
     Options options_;
 };

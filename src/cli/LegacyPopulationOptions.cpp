@@ -10,62 +10,62 @@
 
 namespace cli {
 
-void applyLegacyPopulationOption(LegacyPopulationOptions& options,
-                                 LegacyGrmOptions& grm,
-                                 LegacyGeneralOptions& general,
-                                 const ParsedOption& option) {
-    switch (static_cast<LegacyOptionId>(option.id)) {
+void apply_legacy_population_option(LegacyPopulationOptions& options,
+                                    LegacyGrmOptions& grm,
+                                    LegacyGeneralOptions& general,
+                                    const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id_)) {
     case LegacyOptionId::Paa:
-        options.paaFile = option.text();
-        LOGGER << "--paa " << options.paaFile << std::endl;
-        requireFileExists(options.paaFile);
+        options.paa_file_ = option.text();
+        LOGGER << "--paa " << options.paa_file_ << std::endl;
+        require_file_exists(options.paa_file_);
         break;
     case LegacyOptionId::Ibc:
-        grm.ibc = true;
+        grm.ibc_ = true;
         LOGGER << "--ibc" << std::endl;
         break;
     case LegacyOptionId::IbcAll:
-        grm.ibc = grm.ibcAll = true;
+        grm.ibc_ = grm.ibc_all_ = true;
         LOGGER << "--ibc-all" << std::endl;
         break;
     case LegacyOptionId::PcLoading:
-        options.pclFlag = true;
-        general.threadFlag = true;
-        options.pcFile = option.text();
-        LOGGER << "--pc-loading " << options.pcFile << std::endl;
+        options.pcl_flag_ = true;
+        general.thread_flag_ = true;
+        options.pc_file_ = option.text();
+        LOGGER << "--pc-loading " << options.pc_file_ << std::endl;
         break;
     case LegacyOptionId::ProjectLoading:
-        options.projectFlag = true;
-        general.threadFlag = true;
-        options.projectFile = option.text(0);
-        options.projectN = static_cast<int>(option.integer(1));
-        LOGGER << "--project-loading " << options.projectFile << " "
-               << options.projectN << std::endl;
-        if (options.projectN < 1 || options.projectN > 1e3) {
+        options.project_flag_ = true;
+        general.thread_flag_ = true;
+        options.project_file_ = option.text(0);
+        options.project_n_ = static_cast<int>(option.integer(1));
+        LOGGER << "--project-loading " << options.project_file_ << " "
+               << options.project_n_ << std::endl;
+        if (options.project_n_ < 1 || options.project_n_ > 1e3) {
             LOGGER.e(0, "\n invalid number of PCs to output");
         }
         break;
     case LegacyOptionId::GwasAdjPc:
-        options.gwasDataFlag = true;
-        options.pcadjustListFile = option.text();
-        LOGGER << "--gwas-adj-pc " << options.pcadjustListFile << std::endl;
-        requireFileExists(options.pcadjustListFile);
+        options.gwas_data_flag_ = true;
+        options.pcadjust_list_file_ = option.text();
+        LOGGER << "--gwas-adj-pc " << options.pcadjust_list_file_ << std::endl;
+        require_file_exists(options.pcadjust_list_file_);
         break;
     case LegacyOptionId::GwasAdjPcWind:
-        options.pcAdjWindSize = static_cast<int>(option.integer());
-        LOGGER << "--gwas-adj-pc-wind " << options.pcAdjWindSize << std::endl;
+        options.pc_adj_wind_size_ = static_cast<int>(option.integer());
+        LOGGER << "--gwas-adj-pc-wind " << options.pc_adj_wind_size_ << std::endl;
         break;
     case LegacyOptionId::Fst:
-        options.fstFlag = true;
+        options.fst_flag_ = true;
         LOGGER << "--fst " << std::endl;
         break;
     case LegacyOptionId::SubPopu:
-        options.subpopuFile = option.text();
-        LOGGER << "--sub-popu " << options.subpopuFile << std::endl;
-        requireFileExists(options.subpopuFile);
+        options.subpopu_file_ = option.text();
+        LOGGER << "--sub-popu " << options.subpopu_file_ << std::endl;
+        require_file_exists(options.subpopu_file_);
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id_));
     }
 }
 

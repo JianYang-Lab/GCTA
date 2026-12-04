@@ -13,63 +13,63 @@
 #include <utility>
 #include <vector>
 
-Population::MuResult Population::calculateMu(const MuInput& input) {
-    std::vector<double> autoFac(input.keep.size(), 1.0);
-    std::vector<double> xFac(input.keep.size(), 1.0);
-    std::vector<double> fac(input.keep.size(), 0.5);
-    bool noSexInfo = false;
-    for (std::size_t i = 0; i < input.keep.size(); i++) {
-        if (input.sex[input.keep[i]] == 1) {
-            xFac[i] = 0.5;
-        } else if (input.sex[input.keep[i]] == 2) {
-            xFac[i] = 1.0;
+population::MuResult population::calculate_mu(const MuInput& input) {
+    std::vector<double> auto_fac(input.keep_.size(), 1.0);
+    std::vector<double> x_fac(input.keep_.size(), 1.0);
+    std::vector<double> fac(input.keep_.size(), 0.5);
+    bool no_sex_info = false;
+    for (std::size_t i = 0; i < input.keep_.size(); i++) {
+        if (input.sex_[input.keep_[i]] == 1) {
+            x_fac[i] = 0.5;
+        } else if (input.sex_[input.keep_[i]] == 2) {
+            x_fac[i] = 1.0;
         } else {
-            xFac[i] = 1.0;
-            noSexInfo = true;
+            x_fac[i] = 1.0;
+            no_sex_info = true;
         }
     }
 
     MuResult result;
-    result.mu.resize(input.snpCount);
+    result.mu_.resize(input.snp_count_);
     #pragma omp parallel for
-    for (std::size_t j = 0; j < input.include.size(); j++) {
-        const int marker = input.include[j];
-        const std::vector<double>* weights = &autoFac;
-        if (input.chromosomes[marker] == input.autosomeCount + 1) {
-            weights = &xFac;
-        } else if (input.chromosomes[marker] > input.autosomeCount + 1) {
+    for (std::size_t j = 0; j < input.include_.size(); j++) {
+        const int marker = input.include_[j];
+        const std::vector<double>* weights = &auto_fac;
+        if (input.chromosomes_[marker] == input.autosome_count_ + 1) {
+            weights = &x_fac;
+        } else if (input.chromosomes_[marker] > input.autosome_count_ + 1) {
             weights = &fac;
         }
 
         double fcount = 0.0;
-        if (input.dosage) {
-            for (std::size_t i = 0; i < input.keep.size(); i++) {
-                const float value = input.genoDose[input.keep[i]][marker];
+        if (input.dosage_) {
+            for (std::size_t i = 0; i < input.keep_.size(); i++) {
+                const float value = input.geno_dose_[input.keep_[i]][marker];
                 if (value < 1e5) {
-                    result.mu[marker] += (*weights)[i] * value;
+                    result.mu_[marker] += (*weights)[i] * value;
                     fcount += (*weights)[i];
                 }
             }
         } else {
-            for (std::size_t i = 0; i < input.keep.size(); i++) {
-                const int sample = input.keep[i];
-                if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
-                    double value = input.snp1[marker][sample] + input.snp2[marker][sample];
-                    if (input.secondAlleles[marker] == input.referenceAlleles[marker]) {
+            for (std::size_t i = 0; i < input.keep_.size(); i++) {
+                const int sample = input.keep_[i];
+                if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
+                    double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                    if (input.second_alleles_[marker] == input.reference_alleles_[marker]) {
                         value = 2.0 - value;
                     }
-                    result.mu[marker] += (*weights)[i] * value;
+                    result.mu_[marker] += (*weights)[i] * value;
                     fcount += (*weights)[i];
                 }
             }
         }
-        if (fcount > 0.0) result.mu[marker] /= fcount;
+        if (fcount > 0.0) result.mu_[marker] /= fcount;
     }
 
-    if (noSexInfo) {
-        for (std::size_t j = 0; j < input.include.size(); j++) {
-            if (input.chromosomes[input.include[j]] == input.autosomeCount + 1) {
-                result.missingSexOnX = true;
+    if (no_sex_info) {
+        for (std::size_t j = 0; j < input.include_.size(); j++) {
+            if (input.chromosomes_[input.include_[j]] == input.autosome_count_ + 1) {
+                result.missing_sex_on_x_ = true;
                 break;
             }
         }
@@ -77,380 +77,380 @@ Population::MuResult Population::calculateMu(const MuInput& input) {
     return result;
 }
 
-void Population::writePaa(const std::string& ancestralAlleleFile, const PaaInput& input,
-                          const std::string& outputPrefix) {
-    std::ifstream ancestralFile(ancestralAlleleFile);
-    if (!ancestralFile) LOGGER.e(0, "cannot open the file [" + ancestralAlleleFile + "] to read.");
+void population::write_paa(const std::string& ancestral_allele_file, const PaaInput& input,
+                           const std::string& output_prefix) {
+    std::ifstream ancestral_file(ancestral_allele_file);
+    if (!ancestral_file) LOGGER.e(0, "cannot open the file [" + ancestral_allele_file + "] to read.");
 
-    LOGGER << "Reading ancestral alleles of the SNPs from [" + ancestralAlleleFile + "]." << std::endl;
-    std::vector<std::string> ancestral(input.snpNameMap.size(), ".");
-    const auto end = input.snpNameMap.end();
+    LOGGER << "Reading ancestral alleles of the SNPs from [" + ancestral_allele_file + "]." << std::endl;
+    std::vector<std::string> ancestral(input.snp_name_map_.size(), ".");
+    const auto end = input.snp_name_map_.end();
     std::string snp;
     std::string allele = ".";
     int count = 0;
-    while (ancestralFile) {
-        ancestralFile >> snp;
-        if (ancestralFile.eof()) break;
-        const auto found = input.snpNameMap.find(snp);
-        ancestralFile >> allele;
+    while (ancestral_file) {
+        ancestral_file >> snp;
+        if (ancestral_file.eof()) break;
+        const auto found = input.snp_name_map_.find(snp);
+        ancestral_file >> allele;
         if (found != end && allele != ".") {
             ancestral[found->second] = allele;
             count++;
         }
     }
-    ancestralFile.close();
-    LOGGER << "Ancestral alleles for " << count << " SNPs are included from [" + ancestralAlleleFile + "]." << std::endl;
+    ancestral_file.close();
+    LOGGER << "Ancestral alleles for " << count << " SNPs are included from [" + ancestral_allele_file + "]." << std::endl;
 
     LOGGER << "Calculating proportion of ancestral alleles ..." << std::endl;
-    const int sampleCount = input.keep.size();
-    std::vector<double> homAaRare(sampleCount), homAaCommon(sampleCount);
-    std::vector<double> homDaRare(sampleCount), homDaCommon(sampleCount);
-    std::vector<double> hetAaRare(sampleCount), hetAaCommon(sampleCount), noMiss(sampleCount);
-    for (int i = 0; i < sampleCount; i++) {
-        for (std::size_t k = 0; k < input.include.size(); k++) {
-            const int marker = input.include[k];
+    const int sample_count = input.keep_.size();
+    std::vector<double> hom_aa_rare(sample_count), hom_aa_common(sample_count);
+    std::vector<double> hom_da_rare(sample_count), hom_da_common(sample_count);
+    std::vector<double> het_aa_rare(sample_count), het_aa_common(sample_count), no_miss(sample_count);
+    for (int i = 0; i < sample_count; i++) {
+        for (std::size_t k = 0; k < input.include_.size(); k++) {
+            const int marker = input.include_[k];
             if (ancestral[marker] == ".") continue;
-            const int sample = input.keep[i];
-            if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
-                const double value = input.snp1[marker][sample] + input.snp2[marker][sample];
+            const int sample = input.keep_[i];
+            if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
+                const double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
                 if (value < 0.1) {
-                    if (input.referenceAlleles[marker] == ancestral[marker]) {
-                        if (input.mu[marker] > 1.0) homDaRare[i] += 1.0;
-                        else homDaCommon[i] += 1.0;
+                    if (input.reference_alleles_[marker] == ancestral[marker]) {
+                        if (input.mu_[marker] > 1.0) hom_da_rare[i] += 1.0;
+                        else hom_da_common[i] += 1.0;
                     } else {
-                        if (input.mu[marker] > 1.0) homAaRare[i] += 1.0;
-                        else homAaCommon[i] += 1.0;
+                        if (input.mu_[marker] > 1.0) hom_aa_rare[i] += 1.0;
+                        else hom_aa_common[i] += 1.0;
                     }
                 } else if (value > 1.9) {
-                    if (input.referenceAlleles[marker] == ancestral[marker]) {
-                        if (input.mu[marker] > 1.0) homAaCommon[i] += 1.0;
-                        else homAaRare[i] += 1.0;
+                    if (input.reference_alleles_[marker] == ancestral[marker]) {
+                        if (input.mu_[marker] > 1.0) hom_aa_common[i] += 1.0;
+                        else hom_aa_rare[i] += 1.0;
                     } else {
-                        if (input.mu[marker] > 1.0) homDaCommon[i] += 1.0;
-                        else homDaRare[i] += 1.0;
+                        if (input.mu_[marker] > 1.0) hom_da_common[i] += 1.0;
+                        else hom_da_rare[i] += 1.0;
                     }
                 } else {
-                    if (input.referenceAlleles[marker] == ancestral[marker]) {
-                        if (input.mu[marker] > 1.0) hetAaCommon[i] += 1.0;
-                        else hetAaRare[i] += 1.0;
+                    if (input.reference_alleles_[marker] == ancestral[marker]) {
+                        if (input.mu_[marker] > 1.0) het_aa_common[i] += 1.0;
+                        else het_aa_rare[i] += 1.0;
                     } else {
-                        if (input.mu[marker] > 1.0) hetAaRare[i] += 1.0;
-                        else hetAaCommon[i] += 1.0;
+                        if (input.mu_[marker] > 1.0) het_aa_rare[i] += 1.0;
+                        else het_aa_common[i] += 1.0;
                     }
                 }
-                noMiss[i] += 1.0;
+                no_miss[i] += 1.0;
             }
         }
-        homAaRare[i] /= noMiss[i];
-        homAaCommon[i] /= noMiss[i];
-        homDaRare[i] /= noMiss[i];
-        homDaCommon[i] /= noMiss[i];
-        hetAaRare[i] /= noMiss[i];
-        hetAaCommon[i] /= noMiss[i];
-        LOGGER << i + 1 << " of " << sampleCount << " individuals.\r";
+        hom_aa_rare[i] /= no_miss[i];
+        hom_aa_common[i] /= no_miss[i];
+        hom_da_rare[i] /= no_miss[i];
+        hom_da_common[i] /= no_miss[i];
+        het_aa_rare[i] /= no_miss[i];
+        het_aa_common[i] /= no_miss[i];
+        LOGGER << i + 1 << " of " << sample_count << " individuals.\r";
     }
 
-    const std::string outputFile = outputPrefix + ".paa";
-    std::ofstream output(outputFile);
-    if (!output) LOGGER.e(0, "cannot open the file [" + outputFile + "] to write.");
+    const std::string output_file = output_prefix + ".paa";
+    std::ofstream output(output_file);
+    if (!output) LOGGER.e(0, "cannot open the file [" + output_file + "] to write.");
     output << "FID\tIID\tNOMISS\tHOM_AA_RARE\tHOM_AA_COMM\tHOM_DA_RARE\tHOM_DA_COMM\tHET_AA_RARE\tHET_AA_COMM" << std::endl;
-    for (int i = 0; i < sampleCount; i++) {
-        output << input.familyIds[i] << "\t" << input.individualIds[i] << "\t" << noMiss[i]
-               << "\t" << homAaRare[i] << "\t" << homAaCommon[i] << "\t" << homDaRare[i]
-               << "\t" << homDaCommon[i] << "\t" << hetAaRare[i] << "\t" << hetAaCommon[i] << std::endl;
+    for (int i = 0; i < sample_count; i++) {
+        output << input.family_ids_[i] << "\t" << input.individual_ids_[i] << "\t" << no_miss[i]
+               << "\t" << hom_aa_rare[i] << "\t" << hom_aa_common[i] << "\t" << hom_da_rare[i]
+               << "\t" << hom_da_common[i] << "\t" << het_aa_rare[i] << "\t" << het_aa_common[i] << std::endl;
     }
     output.close();
-    LOGGER << "Proportion of ancestral alleles has been saved in file [" + outputFile + "]." << std::endl;
+    LOGGER << "Proportion of ancestral alleles has been saved in file [" + output_file + "]." << std::endl;
 }
 
-void Population::writeIbc(bool allEstimators, const IbcInput& input,
-                          const std::string& outputPrefix) {
+void population::write_ibc(bool all_estimators, const IbcInput& input,
+                           const std::string& output_prefix) {
     LOGGER << "Calculating the inbreeding coefficients ..." << std::endl;
-    const int markerCount = input.include.size();
-    const int sampleCount = input.keep.size();
-    std::vector<double> heterozygosity(markerCount), hInverse(markerCount), weight(markerCount);
-    std::vector<double> alleleFreq(markerCount), pOverQ(markerCount), qOverP(markerCount);
+    const int marker_count = input.include_.size();
+    const int sample_count = input.keep_.size();
+    std::vector<double> heterozygosity(marker_count), h_inverse(marker_count), weight(marker_count);
+    std::vector<double> allele_freq(marker_count), p_over_q(marker_count), q_over_p(marker_count);
     #pragma omp parallel for
-    for (int j = 0; j < markerCount; j++) {
-        const int marker = input.include[j];
-        alleleFreq[j] = 0.5 * input.mu[marker];
-        heterozygosity[j] = 2.0 * alleleFreq[j] * (1.0 - alleleFreq[j]);
-        pOverQ[j] = alleleFreq[j] / (1.0 - alleleFreq[j]);
-        if (std::fabs(pOverQ[j]) < 1.0e-50) qOverP[j] = 0.0;
-        else qOverP[j] = 1.0 / pOverQ[j];
+    for (int j = 0; j < marker_count; j++) {
+        const int marker = input.include_[j];
+        allele_freq[j] = 0.5 * input.mu_[marker];
+        heterozygosity[j] = 2.0 * allele_freq[j] * (1.0 - allele_freq[j]);
+        p_over_q[j] = allele_freq[j] / (1.0 - allele_freq[j]);
+        if (std::fabs(p_over_q[j]) < 1.0e-50) q_over_p[j] = 0.0;
+        else q_over_p[j] = 1.0 / p_over_q[j];
         weight[j] = heterozygosity[j] / (1.0 - heterozygosity[j]);
-        if (std::fabs(heterozygosity[j]) < 1.0e-50) hInverse[j] = 0.0;
-        else hInverse[j] = 1.0 / heterozygosity[j];
+        if (std::fabs(heterozygosity[j]) < 1.0e-50) h_inverse[j] = 0.0;
+        else h_inverse[j] = 1.0 / heterozygosity[j];
     }
 
-    std::vector<double> f1(sampleCount), f2(sampleCount), f3(sampleCount), noMiss(sampleCount);
-    std::vector<double> f1Weighted, f2Weighted, f4, f5, f6, f7, rareHom, commonHom;
-    if (allEstimators) {
-        f4.resize(sampleCount);
-        f5.resize(sampleCount);
-        f6.resize(sampleCount);
-        f7.resize(sampleCount);
-        f1Weighted.resize(sampleCount);
-        f2Weighted.resize(sampleCount);
-        rareHom.resize(sampleCount);
-        commonHom.resize(sampleCount);
+    std::vector<double> f1(sample_count), f2(sample_count), f3(sample_count), no_miss(sample_count);
+    std::vector<double> f1_weighted, f2_weighted, f4, f5, f6, f7, rare_hom, common_hom;
+    if (all_estimators) {
+        f4.resize(sample_count);
+        f5.resize(sample_count);
+        f6.resize(sample_count);
+        f7.resize(sample_count);
+        f1_weighted.resize(sample_count);
+        f2_weighted.resize(sample_count);
+        rare_hom.resize(sample_count);
+        common_hom.resize(sample_count);
     }
 
     #pragma omp parallel for
-    for (int i = 0; i < sampleCount; i++) {
-        double sumWeight = 0.0;
-        double sumH = 0.0;
-        for (int k = 0; k < markerCount; k++) {
-            const int marker = input.include[k];
-            const int sample = input.keep[i];
-            if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
-                double value = input.snp1[marker][sample] + input.snp2[marker][sample];
-                if (input.secondAlleles[marker] == input.referenceAlleles[marker]) value = 2.0 - value;
-                double term = (value - input.mu[marker]) * (value - input.mu[marker]);
-                if (allEstimators) f4[i] += term;
-                term *= hInverse[k];
+    for (int i = 0; i < sample_count; i++) {
+        double sum_weight = 0.0;
+        double sum_h = 0.0;
+        for (int k = 0; k < marker_count; k++) {
+            const int marker = input.include_[k];
+            const int sample = input.keep_[i];
+            if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
+                double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                if (input.second_alleles_[marker] == input.reference_alleles_[marker]) value = 2.0 - value;
+                double term = (value - input.mu_[marker]) * (value - input.mu_[marker]);
+                if (all_estimators) f4[i] += term;
+                term *= h_inverse[k];
                 f1[i] += term;
-                if (allEstimators) f1Weighted[i] += term * weight[k];
+                if (all_estimators) f1_weighted[i] += term * weight[k];
                 term = heterozygosity[k] - value * (2.0 - value);
-                if (allEstimators) f6[i] += term;
-                term *= hInverse[k];
+                if (all_estimators) f6[i] += term;
+                term *= h_inverse[k];
                 f2[i] += term;
-                if (allEstimators) f2Weighted[i] += term * weight[k];
-                term = value * (value - 1.0 - input.mu[marker]) + input.mu[marker] * alleleFreq[k];
-                f3[i] += term * hInverse[k];
-                if (allEstimators) {
+                if (all_estimators) f2_weighted[i] += term * weight[k];
+                term = value * (value - 1.0 - input.mu_[marker]) + input.mu_[marker] * allele_freq[k];
+                f3[i] += term * h_inverse[k];
+                if (all_estimators) {
                     f5[i] += term;
-                    sumWeight += weight[k];
-                    sumH += heterozygosity[k];
-                    if (value < 0.1) f7[i] += pOverQ[k];
-                    else if (value > 1.9) f7[i] += qOverP[k];
+                    sum_weight += weight[k];
+                    sum_h += heterozygosity[k];
+                    if (value < 0.1) f7[i] += p_over_q[k];
+                    else if (value > 1.9) f7[i] += q_over_p[k];
                     if (value < 0.1) {
-                        if (alleleFreq[k] > 0.5) rareHom[i] += 1.0;
-                        else commonHom[i] += 1.0;
+                        if (allele_freq[k] > 0.5) rare_hom[i] += 1.0;
+                        else common_hom[i] += 1.0;
                     } else if (value > 1.9) {
-                        if (alleleFreq[k] < 0.5) rareHom[i] += 1.0;
-                        else commonHom[i] += 1.0;
+                        if (allele_freq[k] < 0.5) rare_hom[i] += 1.0;
+                        else common_hom[i] += 1.0;
                     }
                 }
-                noMiss[i] += 1.0;
+                no_miss[i] += 1.0;
             }
         }
-        f1[i] /= noMiss[i];
-        f2[i] /= noMiss[i];
-        f3[i] /= noMiss[i];
-        if (allEstimators) {
-            f1Weighted[i] /= sumWeight;
-            f2Weighted[i] /= sumWeight;
-            f4[i] /= sumH;
-            f5[i] /= sumH;
-            f6[i] /= sumH;
-            rareHom[i] /= noMiss[i];
-            commonHom[i] /= noMiss[i];
-            f7[i] /= noMiss[i];
+        f1[i] /= no_miss[i];
+        f2[i] /= no_miss[i];
+        f3[i] /= no_miss[i];
+        if (all_estimators) {
+            f1_weighted[i] /= sum_weight;
+            f2_weighted[i] /= sum_weight;
+            f4[i] /= sum_h;
+            f5[i] /= sum_h;
+            f6[i] /= sum_h;
+            rare_hom[i] /= no_miss[i];
+            common_hom[i] /= no_miss[i];
+            f7[i] /= no_miss[i];
         }
     }
 
-    const std::string outputFile = outputPrefix + ".ibc";
-    std::ofstream output(outputFile);
-    if (!output) LOGGER.e(0, "cannot open the file [" + outputFile + "] to write.");
-    if (allEstimators) {
+    const std::string output_file = output_prefix + ".ibc";
+    std::ofstream output(output_file);
+    if (!output) LOGGER.e(0, "cannot open the file [" + output_file + "] to write.");
+    if (all_estimators) {
         output << "FID\tIID\tNOMISS\tP_RARE_HOM\tP_COMM_HOM\tFhat1\tFhat1_w\tFhat2\tFhat2_w\tFhat3\tFhat4\tFhat5\tFhat6\tFhat7" << std::endl;
-        for (int i = 0; i < sampleCount; i++) {
-            const int sample = input.keep[i];
-            output << input.familyIds[sample] << "\t" << input.individualIds[sample] << "\t" << noMiss[i]
-                   << "\t" << rareHom[i] << "\t" << commonHom[i] << "\t" << f1[i] - 1.0
-                   << "\t" << f1Weighted[i] - 1.0 << "\t" << f2[i] << "\t" << f2Weighted[i]
+        for (int i = 0; i < sample_count; i++) {
+            const int sample = input.keep_[i];
+            output << input.family_ids_[sample] << "\t" << input.individual_ids_[sample] << "\t" << no_miss[i]
+                   << "\t" << rare_hom[i] << "\t" << common_hom[i] << "\t" << f1[i] - 1.0
+                   << "\t" << f1_weighted[i] - 1.0 << "\t" << f2[i] << "\t" << f2_weighted[i]
                    << "\t" << f3[i] << "\t" << f4[i] - 1.0 << "\t" << f5[i] << "\t" << f6[i]
                    << "\t" << f7[i] << std::endl;
         }
     } else {
         output << "FID\tIID\tNOMISS\tFhat1\tFhat2\tFhat3" << std::endl;
-        for (int i = 0; i < sampleCount; i++) {
-            const int sample = input.keep[i];
-            output << input.familyIds[sample] << "\t" << input.individualIds[sample] << "\t" << noMiss[i]
+        for (int i = 0; i < sample_count; i++) {
+            const int sample = input.keep_[i];
+            output << input.family_ids_[sample] << "\t" << input.individual_ids_[sample] << "\t" << no_miss[i]
                    << "\t" << f1[i] - 1.0 << "\t" << f2[i] << "\t" << f3[i] << std::endl;
         }
     }
     output.close();
-    LOGGER << "Inbreeding coefficients have been saved in the file [" + outputFile + "]." << std::endl;
+    LOGGER << "Inbreeding coefficients have been saved in the file [" + output_file + "]." << std::endl;
 }
 
 template <typename Scalar>
-void Population::standardizeSubpopulations(Eigen::MatrixXf& genotypes, Vector<Scalar>& sdSNP,
-                                           const Matrix<Scalar>& design,
-                                           const std::vector<int>& include,
-                                           const std::vector<double>& mu, bool dosage,
-                                           bool divideByStd, bool missWithMu) {
-    unsigned long i = 0, j = 0, numSamples = genotypes.rows(), numMarkers = include.size();
-    sdSNP.resize(numMarkers);
+void population::standardize_subpopulations(Eigen::MatrixXf& genotypes, Vector<Scalar>& sd_snp,
+                                            const Matrix<Scalar>& design,
+                                            const std::vector<int>& include,
+                                            const std::vector<double>& mu, bool dosage,
+                                            bool divide_by_std, bool miss_with_mu) {
+    unsigned long i = 0, j = 0, num_samples = genotypes.rows(), num_markers = include.size();
+    sd_snp.resize(num_markers);
     if (dosage) {
-        for (j = 0; j < numMarkers; j++) {
-            sdSNP[j] = (genotypes.col(j) - Eigen::VectorXf::Constant(numSamples, mu[include[j]])).squaredNorm() /
-                       (numSamples - 1.0);
+        for (j = 0; j < num_markers; j++) {
+            sd_snp[j] = (genotypes.col(j) - Eigen::VectorXf::Constant(num_samples, mu[include[j]])).squaredNorm() /
+                        (num_samples - 1.0);
         }
     } else {
-        for (j = 0; j < numMarkers; j++) sdSNP[j] = mu[include[j]] * (1.0 - 0.5 * mu[include[j]]);
+        for (j = 0; j < num_markers; j++) sd_snp[j] = mu[include[j]] * (1.0 - 0.5 * mu[include[j]]);
     }
-    if (divideByStd) {
-        for (j = 0; j < numMarkers; j++) {
-            if (std::fabs(sdSNP[j]) < 1.0e-50) sdSNP[j] = 0.0;
-            else sdSNP[j] = std::sqrt(1.0 / sdSNP[j]);
+    if (divide_by_std) {
+        for (j = 0; j < num_markers; j++) {
+            if (std::fabs(sd_snp[j]) < 1.0e-50) sd_snp[j] = 0.0;
+            else sd_snp[j] = std::sqrt(1.0 / sd_snp[j]);
         }
     }
 
-    const int populationCount = design.cols();
+    const int population_count = design.cols();
     int popu = 0;
-    std::vector<Vector<Scalar>> sdSNPSub(populationCount), muSNPSub(populationCount);
-    for (popu = 0; popu < populationCount; popu++) {
-        (muSNPSub[popu]).resize(numMarkers);
-        (sdSNPSub[popu]).resize(numMarkers);
+    std::vector<Vector<Scalar>> sd_snp_sub(population_count), mu_snp_sub(population_count);
+    for (popu = 0; popu < population_count; popu++) {
+        (mu_snp_sub[popu]).resize(num_markers);
+        (sd_snp_sub[popu]).resize(num_markers);
         #pragma omp parallel for private(i)
-        for (j = 0; j < numMarkers; j++) {
-            double mSub = 0.0;
-            (muSNPSub[popu])(j) = 0.0;
-            for (i = 0; i < numSamples; i++) {
+        for (j = 0; j < num_markers; j++) {
+            double m_sub = 0.0;
+            (mu_snp_sub[popu])(j) = 0.0;
+            for (i = 0; i < num_samples; i++) {
                 if (genotypes(i, j) < 1e5 && design(i, popu) > 0.0) {
-                    mSub += 1.0;
-                    (muSNPSub[popu])(j) += genotypes(i, j);
+                    m_sub += 1.0;
+                    (mu_snp_sub[popu])(j) += genotypes(i, j);
                 }
             }
-            (muSNPSub[popu])(j) /= mSub;
-            if (divideByStd) {
+            (mu_snp_sub[popu])(j) /= m_sub;
+            if (divide_by_std) {
                 if (dosage) {
-                    (sdSNPSub[popu])(j) = 0.0;
-                    for (i = 0; i < numSamples; i++) {
+                    (sd_snp_sub[popu])(j) = 0.0;
+                    for (i = 0; i < num_samples; i++) {
                         if (genotypes(i, j) < 1e5 && design(i, popu) > 0.0) {
-                            (sdSNPSub[popu])(j) += (genotypes(i, j) - (muSNPSub[popu])(j)) *
-                                                   (genotypes(i, j) - (muSNPSub[popu])(j));
+                            (sd_snp_sub[popu])(j) += (genotypes(i, j) - (mu_snp_sub[popu])(j)) *
+                                                     (genotypes(i, j) - (mu_snp_sub[popu])(j));
                         }
                     }
-                    (sdSNPSub[popu])(j) /= (mSub - 1.0);
+                    (sd_snp_sub[popu])(j) /= (m_sub - 1.0);
                 } else {
-                    (sdSNPSub[popu])(j) = (muSNPSub[popu])(j) *
-                                          (1.0 - 0.5 * (muSNPSub[popu])(j));
+                    (sd_snp_sub[popu])(j) = (mu_snp_sub[popu])(j) *
+                                            (1.0 - 0.5 * (mu_snp_sub[popu])(j));
                 }
-                if ((sdSNPSub[popu])(j) < 1.0e-50) (sdSNPSub[popu])(j) = 0.0;
-                else (sdSNPSub[popu])(j) = 1.0 / std::sqrt((sdSNPSub[popu])(j));
+                if ((sd_snp_sub[popu])(j) < 1.0e-50) (sd_snp_sub[popu])(j) = 0.0;
+                else (sd_snp_sub[popu])(j) = 1.0 / std::sqrt((sd_snp_sub[popu])(j));
             }
         }
     }
 
-    for (popu = 0; popu < populationCount; popu++) {
+    for (popu = 0; popu < population_count; popu++) {
         #pragma omp parallel for private(j)
-        for (i = 0; i < numSamples; i++) {
+        for (i = 0; i < num_samples; i++) {
             if (design(i, popu) > 0.0) {
-                for (j = 0; j < numMarkers; j++) {
+                for (j = 0; j < num_markers; j++) {
                     if (genotypes(i, j) < 1e5) {
-                        genotypes(i, j) -= (muSNPSub[popu])(j);
-                        if (divideByStd) genotypes(i, j) *= (sdSNPSub[popu])(j);
-                    } else if (missWithMu) genotypes(i, j) = 0.0;
+                        genotypes(i, j) -= (mu_snp_sub[popu])(j);
+                        if (divide_by_std) genotypes(i, j) *= (sd_snp_sub[popu])(j);
+                    } else if (miss_with_mu) genotypes(i, j) = 0.0;
                 }
             }
         }
     }
 }
 
-void Population::scaleChromosomeX(Eigen::MatrixXf& genotypes, const std::vector<int>& sex,
-                                  const std::vector<int>& keep, bool missWithMu) {
-    unsigned long i = 0, j = 0, numSamples = keep.size(), numMarkers = genotypes.cols();
-    double fBuf = std::sqrt(0.5);
+void population::scale_chromosome_x(Eigen::MatrixXf& genotypes, const std::vector<int>& sex,
+                                    const std::vector<int>& keep, bool miss_with_mu) {
+    unsigned long i = 0, j = 0, num_samples = keep.size(), num_markers = genotypes.cols();
+    double f_buf = std::sqrt(0.5);
 
     #pragma omp parallel for private(j)
-    for (i = 0; i < numSamples; i++) {
+    for (i = 0; i < num_samples; i++) {
         if (sex[keep[i]] == 1) {
-            for (j = 0; j < numMarkers; j++) {
-                if (genotypes(i, j) < 1e5) genotypes(i, j) *= fBuf;
-                else if (missWithMu) genotypes(i, j) = 0.0;
+            for (j = 0; j < num_markers; j++) {
+                if (genotypes(i, j) < 1e5) genotypes(i, j) *= f_buf;
+                else if (miss_with_mu) genotypes(i, j) = 0.0;
             }
         }
     }
 }
 
-Population::SubpopulationMapping Population::mapSubpopulations(
-    const std::vector<std::string>& familyIds,
-    const std::vector<std::string>& individualIds,
+population::SubpopulationMapping population::map_subpopulations(
+    const std::vector<std::string>& family_ids,
+    const std::vector<std::string>& individual_ids,
     const std::vector<int>& keep,
     const std::vector<std::string>& ids,
-    const std::vector<std::vector<std::string>>& labelRows) {
-    std::map<std::string, int> samplePositions;
-    const int numKept = static_cast<int>(keep.size());
-    for (int i = 0; i < numKept; i++) {
-        samplePositions.insert(std::make_pair(
-            familyIds[keep[i]] + ":" + individualIds[keep[i]], i));
+    const std::vector<std::vector<std::string>>& label_rows) {
+    std::map<std::string, int> sample_positions;
+    const int num_kept = static_cast<int>(keep.size());
+    for (int i = 0; i < num_kept; i++) {
+        sample_positions.insert(std::make_pair(
+            family_ids[keep[i]] + ":" + individual_ids[keep[i]], i));
     }
 
     SubpopulationMapping mapping;
-    mapping.labels.resize(keep.size());
+    mapping.labels_.resize(keep.size());
     for (std::size_t i = 0; i < ids.size(); i++) {
-        const auto found = samplePositions.find(ids[i]);
-        if (found != samplePositions.end()) mapping.labels[found->second] = labelRows[i][0];
+        const auto found = sample_positions.find(ids[i]);
+        if (found != sample_positions.end()) mapping.labels_[found->second] = label_rows[i][0];
     }
 
-    mapping.names = mapping.labels;
-    std::stable_sort(mapping.names.begin(), mapping.names.end());
-    mapping.names.erase(std::unique(mapping.names.begin(), mapping.names.end()), mapping.names.end());
+    mapping.names_ = mapping.labels_;
+    std::stable_sort(mapping.names_.begin(), mapping.names_.end());
+    mapping.names_.erase(std::unique(mapping.names_.begin(), mapping.names_.end()), mapping.names_.end());
     return mapping;
 }
 
-void Population::writeFst(const FstInput& input, const std::string& outputPrefix) {
-    const int populationCount = input.subpopulationNames.size();
-    Eigen::VectorXd nSub(populationCount);
-    for (int i = 0; i < populationCount; i++) nSub[i] = input.design.col(i).sum();
-    const double nBar = nSub.mean();
-    const double nBarTotal = nBar * populationCount;
-    const double nC = (nBarTotal - nSub.squaredNorm() / nBarTotal) / (populationCount - 1.0);
+void population::write_fst(const FstInput& input, const std::string& output_prefix) {
+    const int population_count = input.subpopulation_names_.size();
+    Eigen::VectorXd n_sub(population_count);
+    for (int i = 0; i < population_count; i++) n_sub[i] = input.design_.col(i).sum();
+    const double n_bar = n_sub.mean();
+    const double n_bar_total = n_bar * population_count;
+    const double n_c = (n_bar_total - n_sub.squaredNorm() / n_bar_total) / (population_count - 1.0);
 
-    const std::string outputFile = outputPrefix + ".fst";
-    LOGGER << "\nSaving the Fst test results" << input.include.size() << " SNPs to [" + outputFile + "] ..." << std::endl;
-    std::ofstream output(outputFile);
-    if (!output) LOGGER.e(0, "cannot open the file [" + outputFile + "] to write.");
+    const std::string output_file = output_prefix + ".fst";
+    LOGGER << "\nSaving the Fst test results" << input.include_.size() << " SNPs to [" + output_file + "] ..." << std::endl;
+    std::ofstream output(output_file);
+    if (!output) LOGGER.e(0, "cannot open the file [" + output_file + "] to write.");
     output << "Chr\tSNP\tbp\trefA\t";
-    for (int i = 0; i < populationCount; i++) {
-        output << "freq_" << input.subpopulationNames[i] << "(n=" << nSub[i] << ")\t";
+    for (int i = 0; i < population_count; i++) {
+        output << "freq_" << input.subpopulation_names_[i] << "(n=" << n_sub[i] << ")\t";
     }
     output << "Fst" << std::endl;
 
-    for (std::size_t i = 0; i < input.include.size(); i++) {
-        const int marker = input.include[i];
-        output << input.chromosomes[marker] << "\t" << input.snpNames[marker] << "\t"
-               << input.positions[marker] << "\t" << input.referenceAlleles[marker] << "\t";
-        Eigen::VectorXd genotypes(input.keep.size());
-        for (std::size_t sampleIndex = 0; sampleIndex < input.keep.size(); sampleIndex++) {
-            const int sample = input.keep[sampleIndex];
-            if (!input.snp1[marker][sample] || input.snp2[marker][sample]) {
-                const double value = input.snp1[marker][sample] + input.snp2[marker][sample];
-                genotypes[sampleIndex] = input.firstAlleles[marker] == input.referenceAlleles[marker]
-                                             ? value
-                                             : 2.0 - value;
+    for (std::size_t i = 0; i < input.include_.size(); i++) {
+        const int marker = input.include_[i];
+        output << input.chromosomes_[marker] << "\t" << input.snp_names_[marker] << "\t"
+               << input.positions_[marker] << "\t" << input.reference_alleles_[marker] << "\t";
+        Eigen::VectorXd genotypes(input.keep_.size());
+        for (std::size_t sample_index = 0; sample_index < input.keep_.size(); sample_index++) {
+            const int sample = input.keep_[sample_index];
+            if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
+                const double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                genotypes[sample_index] = input.first_alleles_[marker] == input.reference_alleles_[marker]
+                                              ? value
+                                              : 2.0 - value;
             } else {
-                genotypes[sampleIndex] = input.mu[marker];
+                genotypes[sample_index] = input.mu_[marker];
             }
         }
 
-        Eigen::VectorXd pSub(populationCount);
-        for (int j = 0; j < populationCount; j++) {
-            pSub[j] = genotypes.dot(input.design.col(j)) * 0.5 / nSub[j];
-            output << pSub[j] << "\t";
+        Eigen::VectorXd p_sub(population_count);
+        for (int j = 0; j < population_count; j++) {
+            p_sub[j] = genotypes.dot(input.design_.col(j)) * 0.5 / n_sub[j];
+            output << p_sub[j] << "\t";
         }
-        const double pBar = pSub.dot(nSub) / nBarTotal;
-        const Eigen::VectorXd centered_freq = pSub.array() - pBar;
-        const double sSq = (centered_freq.array() * centered_freq.array() * nSub.array()).sum() /
-                           ((populationCount - 1.0) * nBar);
-        const Eigen::VectorXd hSub = 2 * pSub.array() * (1.0 - pSub.array());
-        const double hBar = hSub.dot(nSub) / nBarTotal;
-        const double dBuf = pBar * (1.0 - pBar) - (populationCount - 1.0) * sSq / populationCount;
-        const double componentA = (nBar / nC) * (sSq - (1.0 / (nBar - 1.0)) * (dBuf - 0.25 * hBar));
-        const double componentB = (nBar / (nBar - 1.0)) *
-                                  (dBuf - (2 * nBar - 1.0) * hBar / (4 * nBar));
-        const double componentC = 0.5 * hBar;
-        output << componentA / (componentA + componentB + componentC) << std::endl;
+        const double p_bar = p_sub.dot(n_sub) / n_bar_total;
+        const Eigen::VectorXd centered_freq = p_sub.array() - p_bar;
+        const double s_sq = (centered_freq.array() * centered_freq.array() * n_sub.array()).sum() /
+                            ((population_count - 1.0) * n_bar);
+        const Eigen::VectorXd h_sub = 2 * p_sub.array() * (1.0 - p_sub.array());
+        const double h_bar = h_sub.dot(n_sub) / n_bar_total;
+        const double d_buf = p_bar * (1.0 - p_bar) - (population_count - 1.0) * s_sq / population_count;
+        const double component_a = (n_bar / n_c) * (s_sq - (1.0 / (n_bar - 1.0)) * (d_buf - 0.25 * h_bar));
+        const double component_b = (n_bar / (n_bar - 1.0)) *
+                                   (d_buf - (2 * n_bar - 1.0) * h_bar / (4 * n_bar));
+        const double component_c = 0.5 * h_bar;
+        output << component_a / (component_a + component_b + component_c) << std::endl;
     }
     output.close();
 }
 
-template void Population::standardizeSubpopulations<float>(
+template void population::standardize_subpopulations<float>(
     Eigen::MatrixXf&, Vector<float>&, const Matrix<float>&,
     const std::vector<int>&, const std::vector<double>&, bool, bool, bool);
-template void Population::standardizeSubpopulations<double>(
+template void population::standardize_subpopulations<double>(
     Eigen::MatrixXf&, Vector<double>&, const Matrix<double>&,
     const std::vector<int>&, const std::vector<double>&, bool, bool, bool);

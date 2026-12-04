@@ -5,34 +5,34 @@
 #include <string>
 #include <vector>
 
-namespace LDMax {
+namespace ld_max {
 struct Partitions {
-    std::vector<int> primary;
-    std::vector<int> secondary;
-    std::vector<int> limits;
+    std::vector<int> primary_;
+    std::vector<int> secondary_;
+    std::vector<int> limits_;
 };
 
-Partitions partition(const LDScore::Input& input, int windowBp, int windowSnp);
+Partitions partition(const ld_score::Input& input, int window_bp, int window_snp);
 
 template <typename Scalar>
-void accumulate(const LDScore::Input& input, const std::vector<int>& points,
-                LDScore::Vector<Scalar>& multiRsq, LDScore::Vector<Scalar>& multiRsqAdj,
-                LDScore::Vector<Scalar>& maxRsq, std::vector<int>& maxPos,
-                double rsqCutoff, bool dominance);
+void accumulate(const ld_score::Input& input, const std::vector<int>& points,
+                ld_score::Vector<Scalar>& multi_rsq, ld_score::Vector<Scalar>& multi_rsq_adj,
+                ld_score::Vector<Scalar>& max_rsq, std::vector<int>& max_pos,
+                double rsq_cutoff, bool dominance);
 
 template <typename Scalar>
-void write(const LDScore::Input& input, int windowSize, double rsqCutoff, bool dominance,
-           const std::vector<std::string>& snpNames, const std::vector<double>& mu,
-           const std::string& outputPrefix);
+void write(const ld_score::Input& input, int window_size, double rsq_cutoff, bool dominance,
+           const std::vector<std::string>& snp_names, const std::vector<double>& mu,
+           const std::string& output_prefix);
 
-extern template void accumulate<float>(const LDScore::Input&, const std::vector<int>&,
-                                       LDScore::Vector<float>&, LDScore::Vector<float>&, LDScore::Vector<float>&,
+extern template void accumulate<float>(const ld_score::Input&, const std::vector<int>&,
+                                       ld_score::Vector<float>&, ld_score::Vector<float>&, ld_score::Vector<float>&,
                                        std::vector<int>&, double, bool);
-extern template void accumulate<double>(const LDScore::Input&, const std::vector<int>&,
-                                        LDScore::Vector<double>&, LDScore::Vector<double>&, LDScore::Vector<double>&,
+extern template void accumulate<double>(const ld_score::Input&, const std::vector<int>&,
+                                        ld_score::Vector<double>&, ld_score::Vector<double>&, ld_score::Vector<double>&,
                                         std::vector<int>&, double, bool);
-extern template void write<float>(const LDScore::Input&, int, double, bool,
+extern template void write<float>(const ld_score::Input&, int, double, bool,
                                   const std::vector<std::string>&, const std::vector<double>&, const std::string&);
-extern template void write<double>(const LDScore::Input&, int, double, bool,
+extern template void write<double>(const ld_score::Input&, int, double, bool,
                                    const std::vector<std::string>&, const std::vector<double>&, const std::string&);
-} // namespace LDMax
+} // namespace ld_max

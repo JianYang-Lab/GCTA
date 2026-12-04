@@ -8,11 +8,11 @@
 #include <vector>
 
 #ifdef SINGLE_PRECISION
-using eigenMatrix = Eigen::MatrixXf;
-using eigenVector = Eigen::VectorXf;
+using EigenMatrix = Eigen::MatrixXf;
+using EigenVector = Eigen::VectorXf;
 #else
-using eigenMatrix = Eigen::MatrixXd;
-using eigenVector = Eigen::VectorXd;
+using EigenMatrix = Eigen::MatrixXd;
+using EigenVector = Eigen::VectorXd;
 #endif
 
 // Owns the legacy PLINK and dosage sample/marker state and the operations that
@@ -20,7 +20,7 @@ using eigenVector = Eigen::VectorXd;
 // rather than forwarding through the legacy gcta data holder.
 class GenotypeData {
   public:
-    GenotypeData(int autosomeNum, double rmLdCutoff, std::string outputPrefix);
+    GenotypeData(int autosome_num, double rm_ld_cutoff, std::string output_prefix);
     GenotypeData(GenotypeData&&) = default;
     virtual ~GenotypeData() = default;
 
@@ -67,21 +67,21 @@ class GenotypeData {
   protected:
     // GWAS summary statistics matched to the retained markers, in include order.
     struct SummaryStatistics {
-        eigenVector frequency;                 // summary allele frequency (legacy _freq)
-        eigenVector beta;                      // marginal effect (_beta)
-        eigenVector betaSe;                    // (_beta_se)
-        eigenVector chisq;                     // (_chisq)
-        eigenVector pvalue;                    // (_pval)
-        eigenVector originalN;                 // reported sample size (_N_o)
-        eigenVector Nd;                        // derived per-SNP sample size (_Nd)
-        eigenVector genotypeVariance;          // SNP genotype variance (_MSX)
-        eigenVector referenceGenotypeVariance; // genotype variance from the reference sample (_MSX_B)
-        double phenotypicVariance = 0.0;       // phenotypic variance (_jma_Vp)
-        double residualVariance = 0.0;         // residual variance (_jma_Ve)
-        double GC = -1.0;                      // genomic inflation factor (_GC_val)
+        EigenVector frequency_;                   // summary allele frequency (legacy _freq)
+        EigenVector beta_;                        // marginal effect (_beta)
+        EigenVector beta_se_;                     // (_beta_se)
+        EigenVector chisq_;                       // (_chisq)
+        EigenVector pvalue_;                      // (_pval)
+        EigenVector original_n_;                  // reported sample size (_N_o)
+        EigenVector nd_;                          // derived per-SNP sample size (_Nd)
+        EigenVector genotype_variance_;           // SNP genotype variance (_MSX)
+        EigenVector reference_genotype_variance_; // genotype variance from the reference sample (_MSX_B)
+        double phenotypic_variance_ = 0.0;        // phenotypic variance (_jma_Vp)
+        double residual_variance_ = 0.0;          // residual variance (_jma_Ve)
+        double gc_ = -1.0;                        // genomic inflation factor (_GC_val)
     };
-    void read_summary_statistics(std::string metafile, bool GC, double gc_val, double frequency_threshold, SummaryStatistics& statistics);
-    void init_summary_statistics(std::string metafile, bool GC, double gc_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics);
+    void read_summary_statistics(std::string metafile, bool gc, double gc_val, double frequency_threshold, SummaryStatistics& statistics);
+    void init_summary_statistics(std::string metafile, bool gc, double gc_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics);
 
     void init_keep();
     void init_include();
@@ -96,16 +96,16 @@ class GenotypeData {
     void read_snplist(std::string snplistfile, std::vector<std::string>& snplist, std::string msg = "SNPs");
     void read_snp_sets(std::string snpset_file, std::vector<std::string>& set_name, std::vector<std::vector<std::string>>& snpset);
     void read_indi_list(std::string indi_list_file, std::vector<std::string>& indi_list);
-    int read_fac(std::ifstream& ifstrm, std::vector<std::string>& ID, std::vector<std::vector<std::string>>& fac);
+    int read_fac(std::ifstream& ifstrm, std::vector<std::string>& id, std::vector<std::vector<std::string>>& fac);
     void read_subpopu(std::string filename, std::vector<std::string>& subpopu, std::vector<std::string>& subpopu_name);
 
     bool make_x_mat(Eigen::MatrixXf& genotypes);
     bool make_x_mat_d(Eigen::MatrixXf& genotypes);
-    void std_x_mat(Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void std_x_mat_d(Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool miss_with_mu, bool divid_by_std);
-    void std_x_mat_subpopu(std::string subpopu_file, Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void makex_eigen_vector(int j, eigenVector& snp_genotypes, bool resize = true, bool minus_2p = false);
-    void makex_eigen_vector_std(int j, eigenVector& snp_genotypes, bool resize = true, double snp_std = 1.0);
+    void std_x_mat(Eigen::MatrixXf& genotypes, EigenVector& sd_snp, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
+    void std_x_mat_d(Eigen::MatrixXf& genotypes, EigenVector& sd_snp, bool miss_with_mu, bool divid_by_std);
+    void std_x_mat_subpopu(std::string subpopu_file, Eigen::MatrixXf& genotypes, EigenVector& sd_snp, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
+    void makex_eigen_vector(int j, EigenVector& snp_genotypes, bool resize = true, bool minus_2p = false);
+    void makex_eigen_vector_std(int j, EigenVector& snp_genotypes, bool resize = true, double snp_std = 1.0);
     bool make_x_mat_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std);
     bool make_x_mat_d_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std);
     void calcu_mu(bool ssq_flag = false);
@@ -156,7 +156,7 @@ class GenotypeData {
     std::vector<double> pheno_;
     int indi_num_;
     std::vector<int> keep_;
-    eigenMatrix varcmp_py_;
+    EigenMatrix varcmp_py_;
 
     std::vector<std::vector<bool>> snp_1_;
     std::vector<std::vector<bool>> snp_2_;
@@ -171,7 +171,7 @@ class GenotypeData {
     std::string out_;
 
     Eigen::MatrixXf grm_n_;
-    eigenMatrix grm_;
+    EigenMatrix grm_;
     bool grm_bin_flag_;
     bool within_family_;
 

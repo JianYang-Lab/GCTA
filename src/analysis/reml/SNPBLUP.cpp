@@ -14,81 +14,81 @@
 #include <vector>
 
 template <typename Scalar>
-SNPBLUP::Matrix<Scalar> SNPBLUP::hardCalls(const Input& input,
-                                           const std::vector<std::vector<bool>>& snp1,
-                                           const std::vector<std::vector<bool>>& snp2,
-                                           const std::vector<std::string>& firstAlleles,
-                                           const std::vector<std::string>& referenceAlleles,
-                                           const Matrix<Scalar>& geneticValues) {
-    const int columns = geneticValues.cols();
+snp_blup::Matrix<Scalar> snp_blup::hard_calls(const Input& input,
+                                              const std::vector<std::vector<bool>>& snp1,
+                                              const std::vector<std::vector<bool>>& snp2,
+                                              const std::vector<std::string>& first_alleles,
+                                              const std::vector<std::string>& reference_alleles,
+                                              const Matrix<Scalar>& genetic_values) {
+    const int columns = genetic_values.cols();
     LOGGER << "Calculating the BLUP solutions to SNP effects ..." << std::endl;
-    std::vector<double> variances(input.include.size());
-    Matrix<Scalar> effects = Matrix<Scalar>::Zero(input.include.size(), columns);
-    for (std::size_t j = 0; j < input.include.size(); j++) {
-        variances[j] = input.mu[input.include[j]] * (1.0 - 0.5 * input.mu[input.include[j]]);
+    std::vector<double> variances(input.include_.size());
+    Matrix<Scalar> effects = Matrix<Scalar>::Zero(input.include_.size(), columns);
+    for (std::size_t j = 0; j < input.include_.size(); j++) {
+        variances[j] = input.mu_[input.include_[j]] * (1.0 - 0.5 * input.mu_[input.include_[j]]);
         if (std::fabs(variances[j]) < 1.0e-50) variances[j] = 0.0;
         else variances[j] = 1.0 / variances[j];
     }
 
-    for (std::size_t k = 0; k < input.include.size(); k++) {
+    for (std::size_t k = 0; k < input.include_.size(); k++) {
         double count = 0.0;
-        const int marker = input.include[k];
-        for (std::size_t i = 0; i < input.keep.size(); i++) {
-            const int sample = input.keep[i];
+        const int marker = input.include_[k];
+        for (std::size_t i = 0; i < input.keep_.size(); i++) {
+            const int sample = input.keep_[i];
             if (!snp1[marker][sample] || snp2[marker][sample]) {
                 double value = 0.0;
-                if (firstAlleles[marker] == referenceAlleles[marker]) value = snp1[marker][sample] + snp2[marker][sample];
+                if (first_alleles[marker] == reference_alleles[marker]) value = snp1[marker][sample] + snp2[marker][sample];
                 else value = 2.0 - (snp1[marker][sample] + snp2[marker][sample]);
-                value -= input.mu[marker];
-                for (int j = 0; j < columns; j++) effects(k, j) += value * geneticValues(i, j);
+                value -= input.mu_[marker];
+                for (int j = 0; j < columns; j++) effects(k, j) += value * genetic_values(i, j);
                 count += 1.0;
             }
         }
         for (int j = 0; j < columns; j++) {
             effects(k, j) = (effects(k, j) * variances[k] / count) *
-                            (static_cast<double>(input.keep.size()) / static_cast<double>(input.include.size()));
+                            (static_cast<double>(input.keep_.size()) / static_cast<double>(input.include_.size()));
         }
     }
     return effects;
 }
 
 template <typename Scalar>
-SNPBLUP::Matrix<Scalar> SNPBLUP::dosage(const Input& input,
-                                        std::vector<std::vector<float>>& genoDose,
-                                        const Matrix<Scalar>& geneticValues) {
-    const int columns = geneticValues.cols();
-    for (std::size_t i = 0; i < input.keep.size(); i++) {
-        for (std::size_t j = 0; j < input.include.size(); j++) {
-            genoDose[input.keep[i]][input.include[j]] -= input.mu[input.include[j]];
+snp_blup::Matrix<Scalar> snp_blup::dosage(const Input& input,
+                                          std::vector<std::vector<float>>& geno_dose,
+                                          const Matrix<Scalar>& genetic_values) {
+    const int columns = genetic_values.cols();
+    for (std::size_t i = 0; i < input.keep_.size(); i++) {
+        for (std::size_t j = 0; j < input.include_.size(); j++) {
+            geno_dose[input.keep_[i]][input.include_[j]] -= input.mu_[input.include_[j]];
         }
     }
 
     LOGGER << "Calculating the BLUP solutions to SNP effects using imputed dosage scores ... " << std::endl;
-    std::vector<double> variances(input.include.size());
-    Matrix<Scalar> effects = Matrix<Scalar>::Zero(input.include.size(), columns);
-    for (std::size_t j = 0; j < input.include.size(); j++) {
-        for (std::size_t i = 0; i < input.keep.size(); i++) {
-            const float value = genoDose[input.keep[i]][input.include[j]];
+    std::vector<double> variances(input.include_.size());
+    Matrix<Scalar> effects = Matrix<Scalar>::Zero(input.include_.size(), columns);
+    for (std::size_t j = 0; j < input.include_.size(); j++) {
+        for (std::size_t i = 0; i < input.keep_.size(); i++) {
+            const float value = geno_dose[input.keep_[i]][input.include_[j]];
             variances[j] += value * value;
         }
-        variances[j] /= static_cast<double>(input.keep.size() - 1);
+        variances[j] /= static_cast<double>(input.keep_.size() - 1);
         if (std::fabs(variances[j]) < 1.0e-50) variances[j] = 0.0;
         else variances[j] = 1.0 / variances[j];
     }
-    for (std::size_t k = 0; k < input.include.size(); k++) {
-        for (std::size_t i = 0; i < input.keep.size(); i++) {
+    for (std::size_t k = 0; k < input.include_.size(); k++) {
+        for (std::size_t i = 0; i < input.keep_.size(); i++) {
             for (int j = 0; j < columns; j++) {
-                effects(k, j) += genoDose[input.keep[i]][input.include[k]] * geneticValues(i, j);
+                effects(k, j) += geno_dose[input.keep_[i]][input.include_[k]] * genetic_values(i, j);
             }
         }
         for (int j = 0; j < columns; j++) {
-            effects(k, j) = effects(k, j) * variances[k] / static_cast<double>(input.include.size());
+            effects(k, j) = effects(k, j) * variances[k] / static_cast<double>(input.include_.size());
         }
     }
     return effects;
 }
 
-SNPBLUP::GeneticValues SNPBLUP::readGeneticValues(std::ifstream& input) {
+snp_blup::GeneticValues snp_blup::read_genetic_values(std::ifstream& input) {
     GeneticValues values;
     std::string str_buf, id_buf;
     std::vector<std::string> fields;
@@ -99,24 +99,24 @@ SNPBLUP::GeneticValues SNPBLUP::readGeneticValues(std::ifstream& input) {
         input >> str_buf;
         id_buf += str_buf;
         std::getline(input, str_buf);
-        values.columnCount = splitFields(str_buf, fields, " \t\n");
-        if (values.columnCount < 1) continue;
-        values.ids.push_back(id_buf);
-        values.rows.push_back(fields);
+        values.column_count_ = split_fields(str_buf, fields, " \t\n");
+        if (values.column_count_ < 1) continue;
+        values.ids_.push_back(id_buf);
+        values.rows_.push_back(fields);
     }
     return values;
 }
 
 template <typename Scalar>
-void SNPBLUP::alignGeneticValues(
+void snp_blup::align_genetic_values(
     Matrix<Scalar>& destination, const std::vector<std::string>& ids,
     const std::vector<std::vector<std::string>>& rows,
-    const std::map<std::string, int>& sampleRows, int columnCount) {
+    const std::map<std::string, int>& sample_rows, int column_count) {
     for (std::size_t i = 0; i < ids.size(); i++) {
         const std::map<std::string, int>::const_iterator iter =
-            sampleRows.find(ids[i]);
-        if (iter == sampleRows.end()) continue;
-        for (int j = 0, k = 0; j < columnCount; j += 2, k++) {
+            sample_rows.find(ids[i]);
+        if (iter == sample_rows.end()) continue;
+        for (int j = 0, k = 0; j < column_count; j += 2, k++) {
             destination(iter->second, k) =
                 static_cast<Scalar>(std::atof(rows[i][j].c_str()));
         }
@@ -124,17 +124,17 @@ void SNPBLUP::alignGeneticValues(
 }
 
 template <typename Scalar>
-void SNPBLUP::write(const Matrix<Scalar>& effects, const std::vector<int>& include,
-                    const std::vector<std::string>& snpNames,
-                    const std::vector<std::string>& referenceAlleles,
-                    const std::string& outputPrefix) {
-    const std::string filename = outputPrefix + ".snp.blp";
+void snp_blup::write(const Matrix<Scalar>& effects, const std::vector<int>& include,
+                     const std::vector<std::string>& snp_names,
+                     const std::vector<std::string>& reference_alleles,
+                     const std::string& output_prefix) {
+    const std::string filename = output_prefix + ".snp.blp";
     std::ofstream output(filename.c_str());
     if (!output) LOGGER.e(0, "cannot open the file " + filename + " to write.");
     const int columns = effects.cols();
     LOGGER << "Writing BLUP solutions of SNP effects for " << include.size() << " SNPs to [" + filename + "]." << std::endl;
     for (std::size_t i = 0; i < include.size(); i++) {
-        output << snpNames[include[i]] << "\t" << referenceAlleles[include[i]] << "\t";
+        output << snp_names[include[i]] << "\t" << reference_alleles[include[i]] << "\t";
         for (int j = 0; j < columns; j++) output << effects(i, j) << "\t";
         output << std::endl;
     }
@@ -142,25 +142,25 @@ void SNPBLUP::write(const Matrix<Scalar>& effects, const std::vector<int>& inclu
     LOGGER << "BLUP solutions of SNP effects for " << include.size() << " SNPs have been saved in the file [" + filename + "]." << std::endl;
 }
 
-template SNPBLUP::Matrix<float> SNPBLUP::hardCalls<float>(const Input&,
-                                                          const std::vector<std::vector<bool>>&, const std::vector<std::vector<bool>>&,
-                                                          const std::vector<std::string>&, const std::vector<std::string>&, const Matrix<float>&);
-template SNPBLUP::Matrix<double> SNPBLUP::hardCalls<double>(const Input&,
-                                                            const std::vector<std::vector<bool>>&, const std::vector<std::vector<bool>>&,
-                                                            const std::vector<std::string>&, const std::vector<std::string>&, const Matrix<double>&);
-template SNPBLUP::Matrix<float> SNPBLUP::dosage<float>(const Input&, std::vector<std::vector<float>>&,
-                                                       const Matrix<float>&);
-template SNPBLUP::Matrix<double> SNPBLUP::dosage<double>(const Input&, std::vector<std::vector<float>>&,
-                                                         const Matrix<double>&);
-template void SNPBLUP::alignGeneticValues<float>(
+template snp_blup::Matrix<float> snp_blup::hard_calls<float>(const Input&,
+                                                             const std::vector<std::vector<bool>>&, const std::vector<std::vector<bool>>&,
+                                                             const std::vector<std::string>&, const std::vector<std::string>&, const Matrix<float>&);
+template snp_blup::Matrix<double> snp_blup::hard_calls<double>(const Input&,
+                                                               const std::vector<std::vector<bool>>&, const std::vector<std::vector<bool>>&,
+                                                               const std::vector<std::string>&, const std::vector<std::string>&, const Matrix<double>&);
+template snp_blup::Matrix<float> snp_blup::dosage<float>(const Input&, std::vector<std::vector<float>>&,
+                                                         const Matrix<float>&);
+template snp_blup::Matrix<double> snp_blup::dosage<double>(const Input&, std::vector<std::vector<float>>&,
+                                                           const Matrix<double>&);
+template void snp_blup::align_genetic_values<float>(
     Matrix<float>&, const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&,
     const std::map<std::string, int>&, int);
-template void SNPBLUP::alignGeneticValues<double>(
+template void snp_blup::align_genetic_values<double>(
     Matrix<double>&, const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&,
     const std::map<std::string, int>&, int);
-template void SNPBLUP::write<float>(const Matrix<float>&, const std::vector<int>&,
-                                    const std::vector<std::string>&, const std::vector<std::string>&, const std::string&);
-template void SNPBLUP::write<double>(const Matrix<double>&, const std::vector<int>&,
+template void snp_blup::write<float>(const Matrix<float>&, const std::vector<int>&,
                                      const std::vector<std::string>&, const std::vector<std::string>&, const std::string&);
+template void snp_blup::write<double>(const Matrix<double>&, const std::vector<int>&,
+                                      const std::vector<std::string>&, const std::vector<std::string>&, const std::string&);

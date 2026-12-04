@@ -6,69 +6,69 @@
 #include <string>
 #include <vector>
 
-namespace SnpFilter {
-Result filterMafMin(const std::map<std::string, int>& snpNameMap,
-                    const std::vector<double>& mu, double maf) {
+namespace snp_filter {
+Result filter_maf_min(const std::map<std::string, int>& snp_name_map,
+                      const std::vector<double>& mu, double maf) {
     Result result;
-    for (const auto& item : snpNameMap) {
+    for (const auto& item : snp_name_map) {
         const double allele_freq = mu[item.second] * 0.5;
         if (allele_freq <= maf || (1.0 - allele_freq) <= maf) continue;
-        result.snpNameMap.insert(item);
-        result.include.push_back(item.second);
+        result.snp_name_map_.insert(item);
+        result.include_.push_back(item.second);
     }
-    std::stable_sort(result.include.begin(), result.include.end());
+    std::stable_sort(result.include_.begin(), result.include_.end());
     return result;
 }
 
-Result filterMafMax(const std::map<std::string, int>& snpNameMap,
-                    const std::vector<double>& mu, double maxMaf) {
+Result filter_maf_max(const std::map<std::string, int>& snp_name_map,
+                      const std::vector<double>& mu, double max_maf) {
     Result result;
-    for (const auto& item : snpNameMap) {
+    for (const auto& item : snp_name_map) {
         const double allele_freq = mu[item.second] * 0.5;
-        if (allele_freq > maxMaf && 1.0 - allele_freq > maxMaf) continue;
-        result.snpNameMap.insert(item);
-        result.include.push_back(item.second);
+        if (allele_freq > max_maf && 1.0 - allele_freq > max_maf) continue;
+        result.snp_name_map_.insert(item);
+        result.include_.push_back(item.second);
     }
-    std::stable_sort(result.include.begin(), result.include.end());
+    std::stable_sort(result.include_.begin(), result.include_.end());
     return result;
 }
 
-std::vector<std::string> namesInRegion(
+std::vector<std::string> names_in_region(
     const std::vector<int>& include, const std::vector<int>& chr,
-    const std::vector<int>& bp, const std::vector<std::string>& snpName,
-    int chrTarget, int bpTarget, int windSize) {
+    const std::vector<int>& bp, const std::vector<std::string>& snp_name,
+    int chr_target, int bp_target, int wind_size) {
     std::vector<std::string> names;
     for (const int index : include) {
-        if (chr[index] == chrTarget && std::abs(bp[index] - bpTarget) <= windSize) {
-            names.push_back(snpName[index]);
+        if (chr[index] == chr_target && std::abs(bp[index] - bp_target) <= wind_size) {
+            names.push_back(snp_name[index]);
         }
     }
     return names;
 }
 
-Result filterChrRange(const std::map<std::string, int>& snpNameMap,
-                      const std::vector<int>& chr, int chrStart, int chrEnd) {
+Result filter_chr_range(const std::map<std::string, int>& snp_name_map,
+                        const std::vector<int>& chr, int chr_start, int chr_end) {
     Result result;
-    for (const auto& item : snpNameMap) {
-        if (chr[item.second] >= chrStart && chr[item.second] <= chrEnd) {
-            result.snpNameMap.insert(item);
-            result.include.push_back(item.second);
+    for (const auto& item : snp_name_map) {
+        if (chr[item.second] >= chr_start && chr[item.second] <= chr_end) {
+            result.snp_name_map_.insert(item);
+            result.include_.push_back(item.second);
         }
     }
-    std::stable_sort(result.include.begin(), result.include.end());
+    std::stable_sort(result.include_.begin(), result.include_.end());
     return result;
 }
 
-std::vector<std::string> filterTargetList(
-    const std::map<std::string, int>& allSnpNameMap,
-    std::map<std::string, int>& snpNameMap,
+std::vector<std::string> filter_target_list(
+    const std::map<std::string, int>& all_snp_name_map,
+    std::map<std::string, int>& snp_name_map,
     const std::vector<std::string>& requested) {
     std::vector<std::string> retained = requested;
     for (int i = static_cast<int>(retained.size()) - 1; i >= 0; i--) {
-        const auto iter = allSnpNameMap.find(retained[i]);
-        if (iter != allSnpNameMap.end()) snpNameMap.insert(*iter);
+        const auto iter = all_snp_name_map.find(retained[i]);
+        if (iter != all_snp_name_map.end()) snp_name_map.insert(*iter);
         else retained.erase(retained.begin() + i);
     }
     return retained;
 }
-} // namespace SnpFilter
+} // namespace snp_filter

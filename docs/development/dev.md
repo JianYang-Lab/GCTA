@@ -17,7 +17,7 @@ src/infra/                 include/infra/
 
 Module groups:
 
-- `cli`: the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, option-file readers (`OptionFile.cpp`), subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parseLegacyInvocation`, `validateLegacyInvocation`, `dispatchLegacyInvocation`).
+- `cli`: the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, option-file readers (`OptionFile.cpp`), subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parse_legacy_invocation`, `validate_legacy_invocation`, `dispatch_legacy_invocation`).
 - `individual`: phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state used by the legacy drivers; `individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
 - `summary`: summary statistics, reference genotypes and association summary output.
 - `analysis/reml`: the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
@@ -28,7 +28,7 @@ Module groups:
 - `analysis/mendelian_randomization`: GSMR and mtCOJO.
 - `analysis/eqtl`: expression input, ERM, and eCOJO.
 - `analysis/simulation`: GWAS and trait simulation.
-- `analysis/stat`: shared statistical helpers (`StatLib`, `Distributions`, `LiabilityScale`).
+- `analysis/stat`: shared statistical helpers (`stat_lib`, `distributions`, `liability_scale`).
 - `infra`: the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion, threading and the zlib stream wrapper.
 
 The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string helpers in `infra/string_utils.h` have not been consolidated with the v2 modules; do not replace them merely for architectural symmetry.
@@ -37,14 +37,14 @@ The PC-adjustment workflow still shares the legacy summary-statistics support, a
 
 `src/main.cpp` registers modules in a fixed order. A module implements:
 
-- `registerOption(options)`: consumes its options and returns whether it claims the main analysis slot.
-- `processMain()`: constructs its data objects and runs the analysis.
+- `register_option(options)`: consumes its options and returns whether it claims the main analysis slot.
+- `process_main()`: constructs its data objects and runs the analysis.
 
-Only one main module may run. A main module is selected only when every command-line flag is listed in `supported_flagsV2`, which is generated from the same catalogue as the legacy parser (`src/cli/LegacyOptionSpec.cpp`); otherwise the command falls back to the legacy dispatcher in `src/cli/LegacyOptions.cpp`. When two modules share an input flag, only the module that actually runs should consume it. Preserve existing CLI flags and fallback behavior when adding a module.
+Only one main module may run. A main module is selected only when every command-line flag is listed in `supported_flags_v2`, which is generated from the same catalogue as the legacy parser (`src/cli/LegacyOptionSpec.cpp`); otherwise the command falls back to the legacy dispatcher in `src/cli/LegacyOptions.cpp`. When two modules share an input flag, only the module that actually runs should consume it. Preserve existing CLI flags and fallback behavior when adding a module.
 
-Subcommands (`gcta64 greml ...`, `cojo select ...`, `fastbat gene ...` and so on) are translated into the canonical legacy flags by `cli::translateSubcommand` before the ACAT pre-scan; raw `--flag` invocations pass through unchanged.
+Subcommands (`gcta64 greml ...`, `cojo select ...`, `fastbat gene ...` and so on) are translated into the canonical legacy flags by `cli::translate_subcommand` before the ACAT pre-scan; raw `--flag` invocations pass through unchanged.
 
-Use `Pheno`, `Marker`, and `Geno` for v2 genotype input. `Geno::loopDouble()` accepts extracted-marker indices, while marker-management functions may use raw BIM indices; do not mix these index spaces. For ordinary BED input, centered and standardized `GenoBufItem::geno` values use allele-frequency scaling, matching the legacy GSMR convention.
+Use `Pheno`, `Marker`, and `Geno` for v2 genotype input. `Geno::loop_double()` accepts extracted-marker indices, while marker-management functions may use raw BIM indices; do not mix these index spaces. For ordinary BED input, centered and standardized `GenoBufItem::geno_` values use allele-frequency scaling, matching the legacy GSMR convention.
 
 ## Build rules
 

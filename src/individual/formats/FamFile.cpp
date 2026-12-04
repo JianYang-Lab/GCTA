@@ -4,25 +4,25 @@
 #include <istream>
 #include <string>
 
-namespace FamFile {
-Records readTokenFam(std::istream& input) {
+namespace fam_file {
+Records read_token_fam(std::istream& input) {
     Records records;
     std::string token;
     while (input) {
         input >> token;
         if (input.eof()) break;
-        records.familyIds.push_back(token);
+        records.family_ids_.push_back(token);
         input >> token;
-        records.individualIds.push_back(token);
+        records.individual_ids_.push_back(token);
         input >> token;
-        records.fatherIds.push_back(token);
+        records.father_ids_.push_back(token);
         input >> token;
-        records.motherIds.push_back(token);
+        records.mother_ids_.push_back(token);
         input >> token;
-        records.sexes.push_back(std::atoi(token.c_str()));
+        records.sexes_.push_back(std::atoi(token.c_str()));
         input >> token;
-        records.phenotypes.push_back(std::atoi(token.c_str()));
+        records.phenotypes_.push_back(std::atoi(token.c_str()));
     }
     return records;
 }
-} // namespace FamFile
+} // namespace fam_file

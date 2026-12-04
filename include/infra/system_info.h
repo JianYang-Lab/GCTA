@@ -18,7 +18,7 @@
 
 #include <string>
 
-std::string getHostName();
-std::string getLocalTime();
-std::string getOSName();
-std::string getSSEvar();
+std::string get_host_name();
+std::string get_local_time();
+std::string get_os_name();
+std::string get_ss_evar();

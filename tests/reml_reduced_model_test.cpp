@@ -23,16 +23,16 @@ bool check(bool condition, const char* message) {
 }
 
 template <typename Actual, typename Expected>
-bool expectClose(const Actual& actual, const Expected& expected, double tolerance,
-                 const char* label) {
-    const Eigen::MatrixXd actualDouble = actual.template cast<double>();
-    const Eigen::MatrixXd expectedDouble = expected.template cast<double>();
-    if (actualDouble.rows() != expectedDouble.rows() || actualDouble.cols() != expectedDouble.cols()) {
+bool expect_close(const Actual& actual, const Expected& expected, double tolerance,
+                  const char* label) {
+    const Eigen::MatrixXd actual_double = actual.template cast<double>();
+    const Eigen::MatrixXd expected_double = expected.template cast<double>();
+    if (actual_double.rows() != expected_double.rows() || actual_double.cols() != expected_double.cols()) {
         std::cerr << label << ": shape mismatch" << std::endl;
         return false;
     }
-    const double scale = std::max(1.0, expectedDouble.norm());
-    const double difference = (actualDouble - expectedDouble).norm();
+    const double scale = std::max(1.0, expected_double.norm());
+    const double difference = (actual_double - expected_double).norm();
     if (difference <= tolerance * scale) return true;
     std::cerr << label << ": norm difference " << difference << " exceeds "
               << tolerance * scale << std::endl;
@@ -40,19 +40,19 @@ bool expectClose(const Actual& actual, const Expected& expected, double toleranc
 }
 
 template <typename Actual, typename Expected>
-bool expectExact(const Actual& actual, const Expected& expected, const char* label) {
-    const Eigen::MatrixXd actualDouble = actual.template cast<double>();
-    const Eigen::MatrixXd expectedDouble = expected.template cast<double>();
-    if (actualDouble.rows() != expectedDouble.rows() || actualDouble.cols() != expectedDouble.cols()) {
+bool expect_exact(const Actual& actual, const Expected& expected, const char* label) {
+    const Eigen::MatrixXd actual_double = actual.template cast<double>();
+    const Eigen::MatrixXd expected_double = expected.template cast<double>();
+    if (actual_double.rows() != expected_double.rows() || actual_double.cols() != expected_double.cols()) {
         std::cerr << label << ": shape mismatch" << std::endl;
         return false;
     }
-    if ((actualDouble.array() == expectedDouble.array()).all()) return true;
+    if ((actual_double.array() == expected_double.array()).all()) return true;
     std::cerr << label << ": values differ" << std::endl;
     return false;
 }
 
-bool expectDouble(double actual, double expected, double tolerance, const char* label) {
+bool expect_double(double actual, double expected, double tolerance, const char* label) {
     const double scale = std::max(1.0, std::fabs(expected));
     if (std::fabs(actual - expected) <= tolerance * scale) return true;
     std::cerr << label << ": actual " << actual << ", expected " << expected << std::endl;
@@ -60,7 +60,7 @@ bool expectDouble(double actual, double expected, double tolerance, const char* 
 }
 
 template <typename Scalar>
-double toleranceFor() {
+double tolerance_for() {
     return std::is_same<Scalar, double>::value ? 1e-8 : 1e-4;
 }
 
@@ -83,144 +83,144 @@ class CoutCapture {
 };
 
 struct Fixture {
-    std::vector<Eigen::MatrixXd> components;
-    std::vector<int> fullIndices;
-    std::vector<int> reducedIndices;
-    std::vector<std::string> names;
-    Eigen::MatrixXd covariates;
-    Eigen::VectorXd phenotype;
+    std::vector<Eigen::MatrixXd> components_;
+    std::vector<int> full_indices_;
+    std::vector<int> reduced_indices_;
+    std::vector<std::string> names_;
+    Eigen::MatrixXd covariates_;
+    Eigen::VectorXd phenotype_;
 };
 
 // Seven stored components with two unused decoys; the full and reduced index
 // lists are both non-contiguous so every lookup by component index is visible.
-Fixture makeFixture() {
-    const int sampleCount = 5;
+Fixture make_fixture() {
+    const int sample_count = 5;
     Fixture fixture;
-    fixture.components.resize(7);
-    fixture.components[0] = 0.5 * Eigen::MatrixXd::Identity(sampleCount, sampleCount);
-    fixture.components[1] = (Eigen::MatrixXd(sampleCount, sampleCount) << 1.0, 0.2, 0.1, 0.0, 0.0,
-                             0.2, 1.1, 0.3, 0.1, 0.0,
-                             0.1, 0.3, 0.9, 0.2, 0.1,
-                             0.0, 0.1, 0.2, 1.2, 0.2,
-                             0.0, 0.0, 0.1, 0.2, 1.0)
-                                .finished();
-    fixture.components[2] = 0.25 * Eigen::MatrixXd::Identity(sampleCount, sampleCount);
-    fixture.components[3] = (Eigen::MatrixXd(sampleCount, sampleCount) << 1.3, 0.1, 0.0, 0.2, 0.05,
-                             0.1, 0.8, 0.2, 0.0, 0.1,
-                             0.0, 0.2, 1.4, 0.1, 0.0,
-                             0.2, 0.0, 0.1, 0.7, 0.1,
-                             0.05, 0.1, 0.0, 0.1, 1.2)
-                                .finished();
-    fixture.components[4] = (Eigen::MatrixXd(sampleCount, sampleCount) << 0.9, 0.05, 0.0, 0.0, 0.0,
-                             0.05, 1.0, 0.05, 0.0, 0.0,
-                             0.0, 0.05, 0.9, 0.05, 0.0,
-                             0.0, 0.0, 0.05, 1.1, 0.05,
-                             0.0, 0.0, 0.0, 0.05, 1.0)
-                                .finished();
-    fixture.components[5] = 0.75 * Eigen::MatrixXd::Identity(sampleCount, sampleCount);
-    fixture.components[6] = (Eigen::MatrixXd(sampleCount, sampleCount) << 1.1, 0.05, 0.0, 0.0, 0.0,
-                             0.05, 1.0, 0.05, 0.0, 0.0,
-                             0.0, 0.05, 1.2, 0.05, 0.0,
-                             0.0, 0.0, 0.05, 1.0, 0.05,
-                             0.0, 0.0, 0.0, 0.05, 1.3)
-                                .finished();
-    fixture.fullIndices = {1, 3, 4, 6};
-    fixture.reducedIndices = {3, 6};
-    fixture.names = {"decoy0", "V(G1)", "decoy2", "V(G2)", "V(G3)", "decoy5",
-                     "V(e)"};
-    fixture.covariates = Eigen::MatrixXd::Ones(sampleCount, 1);
-    fixture.phenotype = (Eigen::VectorXd(sampleCount) << 0.8, -1.1, 0.4, 1.6, -0.3).finished();
+    fixture.components_.resize(7);
+    fixture.components_[0] = 0.5 * Eigen::MatrixXd::Identity(sample_count, sample_count);
+    fixture.components_[1] = (Eigen::MatrixXd(sample_count, sample_count) << 1.0, 0.2, 0.1, 0.0, 0.0,
+                              0.2, 1.1, 0.3, 0.1, 0.0,
+                              0.1, 0.3, 0.9, 0.2, 0.1,
+                              0.0, 0.1, 0.2, 1.2, 0.2,
+                              0.0, 0.0, 0.1, 0.2, 1.0)
+                                 .finished();
+    fixture.components_[2] = 0.25 * Eigen::MatrixXd::Identity(sample_count, sample_count);
+    fixture.components_[3] = (Eigen::MatrixXd(sample_count, sample_count) << 1.3, 0.1, 0.0, 0.2, 0.05,
+                              0.1, 0.8, 0.2, 0.0, 0.1,
+                              0.0, 0.2, 1.4, 0.1, 0.0,
+                              0.2, 0.0, 0.1, 0.7, 0.1,
+                              0.05, 0.1, 0.0, 0.1, 1.2)
+                                 .finished();
+    fixture.components_[4] = (Eigen::MatrixXd(sample_count, sample_count) << 0.9, 0.05, 0.0, 0.0, 0.0,
+                              0.05, 1.0, 0.05, 0.0, 0.0,
+                              0.0, 0.05, 0.9, 0.05, 0.0,
+                              0.0, 0.0, 0.05, 1.1, 0.05,
+                              0.0, 0.0, 0.0, 0.05, 1.0)
+                                 .finished();
+    fixture.components_[5] = 0.75 * Eigen::MatrixXd::Identity(sample_count, sample_count);
+    fixture.components_[6] = (Eigen::MatrixXd(sample_count, sample_count) << 1.1, 0.05, 0.0, 0.0, 0.0,
+                              0.05, 1.0, 0.05, 0.0, 0.0,
+                              0.0, 0.05, 1.2, 0.05, 0.0,
+                              0.0, 0.0, 0.05, 1.0, 0.05,
+                              0.0, 0.0, 0.0, 0.05, 1.3)
+                                 .finished();
+    fixture.full_indices_ = {1, 3, 4, 6};
+    fixture.reduced_indices_ = {3, 6};
+    fixture.names_ = {"decoy0", "V(G1)", "decoy2", "V(G2)", "V(G3)", "decoy5",
+                      "V(e)"};
+    fixture.covariates_ = Eigen::MatrixXd::Ones(sample_count, 1);
+    fixture.phenotype_ = (Eigen::VectorXd(sample_count) << 0.8, -1.1, 0.4, 1.6, -0.3).finished();
     return fixture;
 }
 
-double phenotypicVariance(const Eigen::VectorXd& phenotype) {
+double phenotypic_variance(const Eigen::VectorXd& phenotype) {
     const Eigen::VectorXd centered = phenotype.array() - phenotype.mean();
     return centered.squaredNorm() / (phenotype.size() - 1.0);
 }
 
 struct Oracle {
-    Eigen::VectorXd variance;
-    Eigen::MatrixXd inverseV;
-    Eigen::MatrixXd inverseVX;
-    Eigen::MatrixXd inverseXtVX;
-    Eigen::MatrixXd projection;
-    Eigen::VectorXd Py;
-    double logLikelihood = 0.0;
+    Eigen::VectorXd variance_;
+    Eigen::MatrixXd inverse_v_;
+    Eigen::MatrixXd inverse_vx_;
+    Eigen::MatrixXd inverse_xt_vx_;
+    Eigen::MatrixXd projection_;
+    Eigen::VectorXd py_;
+    double log_likelihood_ = 0.0;
 };
 
 // Independent restatement of the equal-variance start, covarianceMatrix, its inverse and log
 // determinant, P and its determinant, Py, and the restricted log likelihood.
-Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
-                   double phenotypicVarianceValue) {
-    const auto sampleCount = static_cast<int>(fixture.phenotype.size());
-    const auto componentCount = static_cast<int>(indices.size());
+Oracle build_oracle(const Fixture& fixture, const std::vector<int>& indices,
+                    double phenotypic_variance_value) {
+    const auto sample_count = static_cast<int>(fixture.phenotype_.size());
+    const auto component_count = static_cast<int>(indices.size());
     Oracle oracle;
-    oracle.variance =
-        Eigen::VectorXd::Constant(componentCount,
-                                  phenotypicVarianceValue / componentCount);
+    oracle.variance_ =
+        Eigen::VectorXd::Constant(component_count,
+                                  phenotypic_variance_value / component_count);
 
-    Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
-    for (int i = 0; i < componentCount; i++) {
-        covarianceMatrix += oracle.variance[i] * fixture.components[indices[i]];
+    Eigen::MatrixXd covariance_matrix = Eigen::MatrixXd::Zero(sample_count, sample_count);
+    for (int i = 0; i < component_count; i++) {
+        covariance_matrix += oracle.variance_[i] * fixture.components_[indices[i]];
     }
-    oracle.inverseV = covarianceMatrix.inverse();
-    const double logdetV = covarianceMatrix.ldlt().vectorD().array().log().sum();
-    oracle.inverseVX = oracle.inverseV * fixture.covariates;
-    const Eigen::MatrixXd XtViX =
-        fixture.covariates.transpose() * oracle.inverseVX;
-    const double logdetX = XtViX.ldlt().vectorD().array().log().sum();
-    oracle.inverseXtVX = XtViX.inverse();
-    oracle.projection = oracle.inverseV - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
-    oracle.Py = oracle.projection * fixture.phenotype;
-    oracle.logLikelihood = -0.5 * (logdetX + logdetV + (fixture.phenotype.transpose() * oracle.Py)(0, 0));
+    oracle.inverse_v_ = covariance_matrix.inverse();
+    const double logdet_v = covariance_matrix.ldlt().vectorD().array().log().sum();
+    oracle.inverse_vx_ = oracle.inverse_v_ * fixture.covariates_;
+    const Eigen::MatrixXd xt_vi_x =
+        fixture.covariates_.transpose() * oracle.inverse_vx_;
+    const double logdet_x = xt_vi_x.ldlt().vectorD().array().log().sum();
+    oracle.inverse_xt_vx_ = xt_vi_x.inverse();
+    oracle.projection_ = oracle.inverse_v_ - oracle.inverse_vx_ * oracle.inverse_xt_vx_ * oracle.inverse_vx_.transpose();
+    oracle.py_ = oracle.projection_ * fixture.phenotype_;
+    oracle.log_likelihood_ = -0.5 * (logdet_x + logdet_v + (fixture.phenotype_.transpose() * oracle.py_)(0, 0));
     return oracle;
 }
 
 // One EM step from the initial state, used to show that the fixed-variance
 // run leaves the externally visible state at the initial variance.
-Eigen::VectorXd expectationMaximizationUpdate(const Fixture& fixture,
-                                              const std::vector<int>& indices,
-                                              const Oracle& initial) {
-    const auto sampleCount = static_cast<int>(fixture.phenotype.size());
-    Eigen::VectorXd updated = initial.variance;
+Eigen::VectorXd expectation_maximization_update(const Fixture& fixture,
+                                                const std::vector<int>& indices,
+                                                const Oracle& initial) {
+    const auto sample_count = static_cast<int>(fixture.phenotype_.size());
+    Eigen::VectorXd updated = initial.variance_;
     for (std::size_t i = 0; i < indices.size(); i++) {
-        const Eigen::MatrixXd& component = fixture.components[indices[i]];
-        const double trace = (initial.projection * component).trace();
+        const Eigen::MatrixXd& component = fixture.components_[indices[i]];
+        const double trace = (initial.projection_ * component).trace();
         const double score =
-            (initial.Py.transpose() * component * initial.Py)(0, 0);
-        updated[i] -= initial.variance[i] * initial.variance[i] * (trace - score) / sampleCount;
+            (initial.py_.transpose() * component * initial.py_)(0, 0);
+        updated[i] -= initial.variance_[i] * initial.variance_[i] * (trace - score) / sample_count;
     }
     return updated;
 }
 
-Oracle buildOracle(const Fixture& fixture, const std::vector<int>& indices,
-                   const Eigen::VectorXd& variance) {
-    const auto sampleCount = static_cast<int>(fixture.phenotype.size());
-    const auto componentCount = static_cast<int>(indices.size());
+Oracle build_oracle(const Fixture& fixture, const std::vector<int>& indices,
+                    const Eigen::VectorXd& variance) {
+    const auto sample_count = static_cast<int>(fixture.phenotype_.size());
+    const auto component_count = static_cast<int>(indices.size());
     Oracle oracle;
-    oracle.variance = variance;
+    oracle.variance_ = variance;
 
-    Eigen::MatrixXd covarianceMatrix = Eigen::MatrixXd::Zero(sampleCount, sampleCount);
-    for (int i = 0; i < componentCount; i++) {
-        covarianceMatrix += oracle.variance[i] * fixture.components[indices[i]];
+    Eigen::MatrixXd covariance_matrix = Eigen::MatrixXd::Zero(sample_count, sample_count);
+    for (int i = 0; i < component_count; i++) {
+        covariance_matrix += oracle.variance_[i] * fixture.components_[indices[i]];
     }
-    oracle.inverseV = covarianceMatrix.inverse();
-    const double logdetV = covarianceMatrix.ldlt().vectorD().array().log().sum();
-    oracle.inverseVX = oracle.inverseV * fixture.covariates;
-    const Eigen::MatrixXd XtViX =
-        fixture.covariates.transpose() * oracle.inverseVX;
-    const double logdetX = XtViX.ldlt().vectorD().array().log().sum();
-    oracle.inverseXtVX = XtViX.inverse();
-    oracle.projection = oracle.inverseV - oracle.inverseVX * oracle.inverseXtVX * oracle.inverseVX.transpose();
-    oracle.Py = oracle.projection * fixture.phenotype;
-    oracle.logLikelihood = -0.5 * (logdetX + logdetV + (fixture.phenotype.transpose() * oracle.Py)(0, 0));
+    oracle.inverse_v_ = covariance_matrix.inverse();
+    const double logdet_v = covariance_matrix.ldlt().vectorD().array().log().sum();
+    oracle.inverse_vx_ = oracle.inverse_v_ * fixture.covariates_;
+    const Eigen::MatrixXd xt_vi_x =
+        fixture.covariates_.transpose() * oracle.inverse_vx_;
+    const double logdet_x = xt_vi_x.ldlt().vectorD().array().log().sum();
+    oracle.inverse_xt_vx_ = xt_vi_x.inverse();
+    oracle.projection_ = oracle.inverse_v_ - oracle.inverse_vx_ * oracle.inverse_xt_vx_ * oracle.inverse_vx_.transpose();
+    oracle.py_ = oracle.projection_ * fixture.phenotype_;
+    oracle.log_likelihood_ = -0.5 * (logdet_x + logdet_v + (fixture.phenotype_.transpose() * oracle.py_)(0, 0));
     return oracle;
 }
 
 template <typename Scalar>
-std::vector<REMLReducedModel::Matrix<Scalar>> castComponents(
+std::vector<reml_reduced_model::Matrix<Scalar>> cast_components(
     const std::vector<Eigen::MatrixXd>& components) {
-    std::vector<REMLReducedModel::Matrix<Scalar>> result(components.size());
+    std::vector<reml_reduced_model::Matrix<Scalar>> result(components.size());
     for (size_t i = 0; i < components.size(); i++) {
         result[i] = components[i].template cast<Scalar>();
     }
@@ -228,91 +228,91 @@ std::vector<REMLReducedModel::Matrix<Scalar>> castComponents(
 }
 
 template <typename Scalar>
-bool testSingleComponentEarlyReturn() {
-    const Fixture fixture = makeFixture();
-    const std::vector<REMLReducedModel::Matrix<Scalar>> components =
-        castComponents<Scalar>(fixture.components);
-    const REMLReducedModel::Matrix<Scalar> covariates =
-        fixture.covariates.template cast<Scalar>();
-    const REMLReducedModel::Vector<Scalar> phenotype =
-        fixture.phenotype.template cast<Scalar>();
+bool test_single_component_early_return() {
+    const Fixture fixture = make_fixture();
+    const std::vector<reml_reduced_model::Matrix<Scalar>> components =
+        cast_components<Scalar>(fixture.components_);
+    const reml_reduced_model::Matrix<Scalar> covariates =
+        fixture.covariates_.template cast<Scalar>();
+    const reml_reduced_model::Vector<Scalar> phenotype =
+        fixture.phenotype_.template cast<Scalar>();
 
-    REMLReducedModel::Matrix<Scalar> inverseV(2, 2);
-    REMLReducedModel::Matrix<Scalar> projection(2, 2);
-    inverseV << static_cast<Scalar>(7.5), static_cast<Scalar>(-3.25),
+    reml_reduced_model::Matrix<Scalar> inverse_v(2, 2);
+    reml_reduced_model::Matrix<Scalar> projection(2, 2);
+    inverse_v << static_cast<Scalar>(7.5), static_cast<Scalar>(-3.25),
         static_cast<Scalar>(0.5), static_cast<Scalar>(11.0);
     projection << static_cast<Scalar>(-2.0), static_cast<Scalar>(4.5),
         static_cast<Scalar>(1.25), static_cast<Scalar>(-0.75);
-    const REMLReducedModel::Matrix<Scalar> inverseVSentinel = inverseV;
-    const REMLReducedModel::Matrix<Scalar> projectionSentinel = projection;
+    const reml_reduced_model::Matrix<Scalar> inverse_v_sentinel = inverse_v;
+    const reml_reduced_model::Matrix<Scalar> projection_sentinel = projection;
 
-    REMLOptimizer::UnivariateOptions options;
-    options.method = 1;
-    options.maxIterations = 7;
-    options.fixedVariance = true;
-    options.informationNotInvertible = true;
+    reml_optimizer::UnivariateOptions options;
+    options.method_ = 1;
+    options.max_iterations_ = 7;
+    options.fixed_variance_ = true;
+    options.information_not_invertible_ = true;
 
     const std::vector<int> full = {6};
     const std::vector<int> reduced = {6};
-    const REMLReducedModel::Input<Scalar> input{
-        components, full, reduced, covariates, phenotype, fixture.names,
-        phenotypicVariance(fixture.phenotype), false};
-    const REMLReducedModel::Result result =
-        REMLReducedModel::evaluate(input, options, inverseV, projection);
+    const reml_reduced_model::Input<Scalar> input{
+        components, full, reduced, covariates, phenotype, fixture.names_,
+        phenotypic_variance(fixture.phenotype_), false};
+    const reml_reduced_model::Result result =
+        reml_reduced_model::evaluate(input, options, inverse_v, projection);
 
-    if (!check(result.logLikelihood == 0.0,
+    if (!check(result.log_likelihood_ == 0.0,
                "single-component full model did not return zero")) return false;
-    if (!check(result.method == 1, "single-component full model changed method")) {
+    if (!check(result.method_ == 1, "single-component full model changed method")) {
         return false;
     }
-    if (!check(result.informationNotInvertible,
+    if (!check(result.information_not_invertible_,
                "single-component full model cleared information state")) return false;
-    if (!expectExact(inverseV, inverseVSentinel,
-                     "single-component full model touched inverse V")) return false;
-    return expectExact(projection, projectionSentinel,
-                       "single-component full model touched projection");
+    if (!expect_exact(inverse_v, inverse_v_sentinel,
+                      "single-component full model touched inverse V")) return false;
+    return expect_exact(projection, projection_sentinel,
+                        "single-component full model touched projection");
 }
 
 template <typename Scalar>
-bool testReducedOneStepEm() {
-    const Fixture fixture = makeFixture();
-    const double ySsq = phenotypicVariance(fixture.phenotype);
-    const std::vector<int>& reduced = fixture.reducedIndices;
-    const Oracle oracle = buildOracle(fixture, reduced, ySsq);
-    const double tolerance = toleranceFor<Scalar>();
+bool test_reduced_one_step_em() {
+    const Fixture fixture = make_fixture();
+    const double y_ssq = phenotypic_variance(fixture.phenotype_);
+    const std::vector<int>& reduced = fixture.reduced_indices_;
+    const Oracle oracle = build_oracle(fixture, reduced, y_ssq);
+    const double tolerance = tolerance_for<Scalar>();
 
-    const std::vector<int>& full = fixture.fullIndices;
+    const std::vector<int>& full = fixture.full_indices_;
     if (!check(reduced.size() != full.size(),
                "fixture does not distinguish reduced and full counts")) return false;
-    const Oracle fullInitializationOracle =
-        buildOracle(fixture, reduced, ySsq / full.size());
-    const double scale = std::max(1.0, oracle.inverseV.norm());
-    if (!check((oracle.inverseV - fullInitializationOracle.inverseV).norm() > 1e-3 * scale,
+    const Oracle full_initialization_oracle =
+        build_oracle(fixture, reduced, y_ssq / full.size());
+    const double scale = std::max(1.0, oracle.inverse_v_.norm());
+    if (!check((oracle.inverse_v_ - full_initialization_oracle.inverse_v_).norm() > 1e-3 * scale,
                "fixture cannot distinguish full-list initialization")) return false;
 
-    const std::vector<REMLReducedModel::Matrix<Scalar>> components =
-        castComponents<Scalar>(fixture.components);
-    const REMLReducedModel::Matrix<Scalar> covariates =
-        fixture.covariates.template cast<Scalar>();
-    const REMLReducedModel::Vector<Scalar> phenotype =
-        fixture.phenotype.template cast<Scalar>();
-    REMLReducedModel::Matrix<Scalar> inverseV;
-    REMLReducedModel::Matrix<Scalar> projection;
+    const std::vector<reml_reduced_model::Matrix<Scalar>> components =
+        cast_components<Scalar>(fixture.components_);
+    const reml_reduced_model::Matrix<Scalar> covariates =
+        fixture.covariates_.template cast<Scalar>();
+    const reml_reduced_model::Vector<Scalar> phenotype =
+        fixture.phenotype_.template cast<Scalar>();
+    reml_reduced_model::Matrix<Scalar> inverse_v;
+    reml_reduced_model::Matrix<Scalar> projection;
 
-    REMLOptimizer::UnivariateOptions options;
-    options.method = 0;
-    options.maxIterations = 1;
-    options.allowConstrainedRun = true;
-    options.inversion = REMLInversion::Policy{0, 0, 0.01};
+    reml_optimizer::UnivariateOptions options;
+    options.method_ = 0;
+    options.max_iterations_ = 1;
+    options.allow_constrained_run_ = true;
+    options.inversion_ = reml_inversion::Policy{0, 0, 0.01};
 
-    const REMLReducedModel::Input<Scalar> input{
-        components, full, reduced, covariates, phenotype, fixture.names, ySsq,
+    const reml_reduced_model::Input<Scalar> input{
+        components, full, reduced, covariates, phenotype, fixture.names_, y_ssq,
         false};
-    REMLReducedModel::Result result;
+    reml_reduced_model::Result result;
     std::string console;
     {
         CoutCapture capture;
-        result = REMLReducedModel::evaluate(input, options, inverseV, projection);
+        result = reml_reduced_model::evaluate(input, options, inverse_v, projection);
         console = capture.str();
     }
 
@@ -325,61 +325,61 @@ bool testReducedOneStepEm() {
         return false;
     }
 
-    if (!check(result.method == 2, "one-step reduced model did not leave method 2")) {
+    if (!check(result.method_ == 2, "one-step reduced model did not leave method 2")) {
         return false;
     }
-    if (!check(!result.informationNotInvertible,
+    if (!check(!result.information_not_invertible_,
                "one-step reduced model unexpectedly flagged information failure")) {
         return false;
     }
-    if (!expectClose(inverseV, oracle.inverseV, tolerance,
-                     "one-step reduced inverse V")) return false;
-    if (!expectClose(projection, oracle.projection, tolerance,
-                     "one-step reduced projection")) return false;
-    return expectDouble(result.logLikelihood, oracle.logLikelihood, tolerance,
-                        "one-step reduced log likelihood");
+    if (!expect_close(inverse_v, oracle.inverse_v_, tolerance,
+                      "one-step reduced inverse V")) return false;
+    if (!expect_close(projection, oracle.projection_, tolerance,
+                      "one-step reduced projection")) return false;
+    return expect_double(result.log_likelihood_, oracle.log_likelihood_, tolerance,
+                         "one-step reduced log likelihood");
 }
 
 template <typename Scalar>
-bool testFixedVarianceInheritance() {
-    const Fixture fixture = makeFixture();
-    const double ySsq = phenotypicVariance(fixture.phenotype);
+bool test_fixed_variance_inheritance() {
+    const Fixture fixture = make_fixture();
+    const double y_ssq = phenotypic_variance(fixture.phenotype_);
     const std::vector<int> reduced = {1, 3, 6};
-    const Oracle oracle = buildOracle(fixture, reduced, ySsq);
-    const double tolerance = toleranceFor<Scalar>();
+    const Oracle oracle = build_oracle(fixture, reduced, y_ssq);
+    const double tolerance = tolerance_for<Scalar>();
 
-    const Eigen::VectorXd updatedVariance =
-        expectationMaximizationUpdate(fixture, reduced, oracle);
-    const Oracle updatedOracle =
-        buildOracle(fixture, reduced, updatedVariance);
-    if (!check(std::fabs(updatedOracle.logLikelihood - oracle.logLikelihood) > 1e-6,
+    const Eigen::VectorXd updated_variance =
+        expectation_maximization_update(fixture, reduced, oracle);
+    const Oracle updated_oracle =
+        build_oracle(fixture, reduced, updated_variance);
+    if (!check(std::fabs(updated_oracle.log_likelihood_ - oracle.log_likelihood_) > 1e-6,
                "fixture EM step does not move the likelihood")) return false;
 
-    const std::vector<REMLReducedModel::Matrix<Scalar>> components =
-        castComponents<Scalar>(fixture.components);
-    const REMLReducedModel::Matrix<Scalar> covariates =
-        fixture.covariates.template cast<Scalar>();
-    const REMLReducedModel::Vector<Scalar> phenotype =
-        fixture.phenotype.template cast<Scalar>();
-    REMLReducedModel::Matrix<Scalar> inverseV;
-    REMLReducedModel::Matrix<Scalar> projection;
+    const std::vector<reml_reduced_model::Matrix<Scalar>> components =
+        cast_components<Scalar>(fixture.components_);
+    const reml_reduced_model::Matrix<Scalar> covariates =
+        fixture.covariates_.template cast<Scalar>();
+    const reml_reduced_model::Vector<Scalar> phenotype =
+        fixture.phenotype_.template cast<Scalar>();
+    reml_reduced_model::Matrix<Scalar> inverse_v;
+    reml_reduced_model::Matrix<Scalar> projection;
 
-    REMLOptimizer::UnivariateOptions options;
-    options.method = 1;
-    options.maxIterations = 1;
-    options.fixedVariance = true;
-    options.allowConstrainedRun = true;
-    options.informationNotInvertible = true;
-    options.inversion = REMLInversion::Policy{0, 0, 0.01};
+    reml_optimizer::UnivariateOptions options;
+    options.method_ = 1;
+    options.max_iterations_ = 1;
+    options.fixed_variance_ = true;
+    options.allow_constrained_run_ = true;
+    options.information_not_invertible_ = true;
+    options.inversion_ = reml_inversion::Policy{0, 0, 0.01};
 
-    const REMLReducedModel::Input<Scalar> input{
-        components, fixture.fullIndices, reduced, covariates, phenotype,
-        fixture.names, ySsq, true};
-    REMLReducedModel::Result result;
+    const reml_reduced_model::Input<Scalar> input{
+        components, fixture.full_indices_, reduced, covariates, phenotype,
+        fixture.names_, y_ssq, true};
+    reml_reduced_model::Result result;
     std::string console;
     {
         CoutCapture capture;
-        result = REMLReducedModel::evaluate(input, options, inverseV, projection);
+        result = reml_reduced_model::evaluate(input, options, inverse_v, projection);
         console = capture.str();
     }
 
@@ -392,19 +392,19 @@ bool testFixedVarianceInheritance() {
         return false;
     }
 
-    if (!check(result.method == 2,
+    if (!check(result.method_ == 2,
                "fixed-variance reduced model did not leave method 2")) return false;
-    if (!check(result.informationNotInvertible,
+    if (!check(result.information_not_invertible_,
                "fixed-variance reduced model lost inherited information state")) {
         return false;
     }
-    if (!expectClose(inverseV, oracle.inverseV, tolerance,
-                     "fixed-variance reduced inverse V")) return false;
-    if (!expectClose(projection, oracle.projection, tolerance,
-                     "fixed-variance reduced projection")) return false;
-    if (!expectDouble(result.logLikelihood, oracle.logLikelihood, tolerance,
-                      "fixed-variance reduced log likelihood")) return false;
-    if (!check(std::fabs(result.logLikelihood - updatedOracle.logLikelihood) > 1e-6,
+    if (!expect_close(inverse_v, oracle.inverse_v_, tolerance,
+                      "fixed-variance reduced inverse V")) return false;
+    if (!expect_close(projection, oracle.projection_, tolerance,
+                      "fixed-variance reduced projection")) return false;
+    if (!expect_double(result.log_likelihood_, oracle.log_likelihood_, tolerance,
+                       "fixed-variance reduced log likelihood")) return false;
+    if (!check(std::fabs(result.log_likelihood_ - updated_oracle.log_likelihood_) > 1e-6,
                "fixed-variance reduced likelihood matches the EM-updated state")) {
         return false;
     }
@@ -415,12 +415,12 @@ bool testFixedVarianceInheritance() {
 
 int main() {
     bool success = true;
-    success = testSingleComponentEarlyReturn<float>() && success;
-    success = testSingleComponentEarlyReturn<double>() && success;
-    success = testReducedOneStepEm<float>() && success;
-    success = testReducedOneStepEm<double>() && success;
-    success = testFixedVarianceInheritance<float>() && success;
-    success = testFixedVarianceInheritance<double>() && success;
+    success = test_single_component_early_return<float>() && success;
+    success = test_single_component_early_return<double>() && success;
+    success = test_reduced_one_step_em<float>() && success;
+    success = test_reduced_one_step_em<double>() && success;
+    success = test_fixed_variance_inheritance<float>() && success;
+    success = test_fixed_variance_inheritance<double>() && success;
     if (!success) {
         std::cerr << "analysis.reml_reduced_model failed" << std::endl;
         return 1;

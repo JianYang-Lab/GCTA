@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace GRMConversion {
-void convert(const std::string& grmFile, bool inputBinary,
-             const std::string& outputPrefix, bool outputBinary);
+namespace grm_conversion {
+void convert(const std::string& grm_file, bool input_binary,
+             const std::string& output_prefix, bool output_binary);
 }

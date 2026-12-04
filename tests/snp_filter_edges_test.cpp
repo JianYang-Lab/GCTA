@@ -80,10 +80,10 @@ int main() {
     const std::map<std::string, int> names{{"rs1", 0}};
     const std::vector<double> frequencies{0.5};
     bool passed = expect_bad_alloc(
-        [&] { SnpFilter::filterMafMin(names, frequencies, 0.0); },
+        [&] { snp_filter::filter_maf_min(names, frequencies, 0.0); },
         "minimum MAF filter did not propagate an allocation failure");
     passed = expect_bad_alloc(
-                 [&] { SnpFilter::filterMafMax(names, frequencies, 0.5); },
+                 [&] { snp_filter::filter_maf_max(names, frequencies, 0.5); },
                  "maximum MAF filter did not propagate an allocation failure") &&
              passed;
 
@@ -92,22 +92,22 @@ int main() {
     const std::vector<int> positions{100};
     const std::vector<std::string> identifiers{"rs1"};
     passed = expect_bad_alloc(
-                 [&] { SnpFilter::namesInRegion(include, chromosomes, positions, identifiers, 1, 100, 0); },
+                 [&] { snp_filter::names_in_region(include, chromosomes, positions, identifiers, 1, 100, 0); },
                  "region filter did not propagate an allocation failure") &&
              passed;
     passed = expect_bad_alloc(
-                 [&] { SnpFilter::filterChrRange(names, chromosomes, 1, 1); },
+                 [&] { snp_filter::filter_chr_range(names, chromosomes, 1, 1); },
                  "chromosome filter did not propagate an allocation failure") &&
              passed;
 
     std::map<std::string, int> selected;
     const std::vector<std::string> requested{"rs1"};
     passed = expect_bad_alloc(
-                 [&] { SnpFilter::filterTargetList(names, selected, requested); },
+                 [&] { snp_filter::filter_target_list(names, selected, requested); },
                  "target list filter did not propagate an allocation failure") &&
              passed;
     passed = expect_bad_alloc_after(
-                 [&] { SnpFilter::filterTargetList(names, selected, requested); }, 1,
+                 [&] { snp_filter::filter_target_list(names, selected, requested); }, 1,
                  "target list filter did not propagate an insertion failure") &&
              passed;
     if (!passed) return 1;

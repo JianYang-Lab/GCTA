@@ -12,15 +12,15 @@ must stay byte-identical to the pinned reference binary.
 |---|---|---|---|
 | K9 | The bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction; this is pinned legacy behavior that the `hereg-bivar` oracle reproduces | `src/analysis/he/HEBivariate.cpp` | `tests/regression/test_he_matrix.py` |
 | K14 | A PgenReader leak is known and not suppressed; the LSan check only runs workflows that do not load genotype data | `tests/run_sanitizer.sh` | Sanitizer gate |
-| K15 | `--ld-step` sets `ldSearch`, which no dispatch reads | `src/cli/LegacyLdOptions.cpp` | subcommand work, 2026-12 |
-| K19 | `SummaryFile.cpp` uses the same `snpIndx > 0` test fixed in MTCOJO (K8), so a reference SNP at index 0 is treated as not found | `src/summary/SummaryFile.cpp` | code review during the K8 fix, 2026-12 |
+| K15 | `--ld-step` sets `ld_search_`, which no dispatch reads | `src/cli/LegacyLdOptions.cpp` | subcommand work, 2026-12 |
+| K19 | `SummaryFile.cpp` uses the same `snp_indx > 0` test fixed in MTCOJO (K8), so a reference SNP at index 0 is treated as not found | `src/summary/SummaryFile.cpp` | code review during the K8 fix, 2026-12 |
 | K20 | The `.mdl.bin2` stream is opened without a null check (pre-existing TODO) | `src/analysis/fastgwa/FastFAM.cpp` | code review during the K5 fix, 2026-12 |
 
 ## Preserved legacy quirks
 
 These are intentional for compatibility with the pinned reference binary.
 
-- The `exclude_region_wind` alias refers to `data.extractRegionWind`, so
+- The `exclude_region_wind` alias refers to `options.extract_region_wind_`, so
   `--exclude-region-bp` uses the extraction window.
 - `--bfile` without an analysis exits with status 0; the "no analysis has been
   launched" error is unreachable on that path.
@@ -29,7 +29,7 @@ These are intentional for compatibility with the pinned reference binary.
 - mBAT reads its LD cutoff from `sbat_ld_cutoff`, and fastBAT/mBAT read the
   genomic-control values from the COJO fields.
 - `--cojo-actual-geno` is hard-forced off and only prints a deprecation note.
-- `--reml-bivar-prevalence` does not set `prevalenceFlag`, so the univariate
+- `--reml-bivar-prevalence` does not set `prevalence_flag_`, so the univariate
   conflict check stays inactive for that spelling.
 - Dead branches kept for byte-identical behavior: the GRAMMAR-Gamma
   `Vg = 0.99 * Vp` fallback (`no_constrain` is always set at registration), the
@@ -59,7 +59,7 @@ These are intentional for compatibility with the pinned reference binary.
   parameter files for the three simulation scenarios.
 - K2, K3, K4, K6, K7, K16, K17, K18: the data and CLI fix batch from
   December 2026 (v2 `--update-freq` column, empty imputation RSQ, short
-  reference-allele lines, unified GRM paths and `joinPath`, option-list EOF,
+  reference-allele lines, unified GRM paths and `join_path`, option-list EOF,
   and missing values for `--make-grm-alg` and `--test-covar`).
 - `0c4d0e8`: out-of-bounds reads in GSMR (`conservativeResize` shrank the row
   space that `meta_snp_name_map_` still indexes), in bivariate HE (per-trait

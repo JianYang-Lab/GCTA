@@ -10,81 +10,81 @@
 #include <vector>
 
 template <typename Scalar>
-REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate(
-    const Input<Scalar>& input, const REMLOptimizer::UnivariateOptions& options,
-    Matrix<Scalar>& inverseV, Matrix<Scalar>& projection) {
-    const int maximumFixedValues =
-        static_cast<int>(input.layout.trait1.size()) - 1;
-    if (static_cast<int>(input.fixedCorrelationValues.size()) > maximumFixedValues) {
-        input.fixedCorrelationValues.resize(maximumFixedValues);
+reml_fixed_correlation::Result reml_fixed_correlation::evaluate(
+    const Input<Scalar>& input, const reml_optimizer::UnivariateOptions& options,
+    Matrix<Scalar>& inverse_v, Matrix<Scalar>& projection) {
+    const int maximum_fixed_values =
+        static_cast<int>(input.layout_.trait1_.size()) - 1;
+    if (static_cast<int>(input.fixed_correlation_values_.size()) > maximum_fixed_values) {
+        input.fixed_correlation_values_.resize(maximum_fixed_values);
     }
 
     LOGGER << "\nCalculating the logLikelihood for the model with the genetic correlation"
-           << (input.fixedCorrelationValues.size() > 1 ? "s" : "")
+           << (input.fixed_correlation_values_.size() > 1 ? "s" : "")
            << " being fixed at ";
-    const int numFixedValues = static_cast<int>(input.fixedCorrelationValues.size());
-    for (int i = 0; i < numFixedValues - 1; i++) {
-        LOGGER << input.fixedCorrelationValues[i] << "\t";
+    const int num_fixed_values = static_cast<int>(input.fixed_correlation_values_.size());
+    for (int i = 0; i < num_fixed_values - 1; i++) {
+        LOGGER << input.fixed_correlation_values_[i] << "\t";
     }
-    LOGGER << input.fixedCorrelationValues[input.fixedCorrelationValues.size() - 1]
+    LOGGER << input.fixed_correlation_values_[input.fixed_correlation_values_.size() - 1]
            << std::endl;
 
-    BivariateREML::CorrelationLayout reducedLayout(input.layout);
-    std::vector<int> reducedComponentIndices(input.componentIndices);
-    const int numTrait1Positions = static_cast<int>(input.layout.trait1.size());
-    const int numTrait2Positions = static_cast<int>(input.layout.trait2.size());
-    for (int i = numFixedValues - 1; i >= 0; i--) {
-        for (int j = i + 1; j < numTrait1Positions; j++) {
-            reducedLayout.trait1[j]--;
+    bivariate_reml::CorrelationLayout reduced_layout(input.layout_);
+    std::vector<int> reduced_component_indices(input.component_indices_);
+    const int num_trait1_positions = static_cast<int>(input.layout_.trait1_.size());
+    const int num_trait2_positions = static_cast<int>(input.layout_.trait2_.size());
+    for (int i = num_fixed_values - 1; i >= 0; i--) {
+        for (int j = i + 1; j < num_trait1_positions; j++) {
+            reduced_layout.trait1_[j]--;
         }
-        for (int j = i + 1; j < numTrait2Positions; j++) {
-            reducedLayout.trait2[j]--;
+        for (int j = i + 1; j < num_trait2_positions; j++) {
+            reduced_layout.trait2_[j]--;
         }
         // The full layout keeps every trait position, but covariance entries
         // already removed by a later fixed value lie past the shrunk vector and
         // cannot affect the reduced model.
-        const int numCovariances = static_cast<int>(reducedLayout.covariance.size());
-        for (int j = i + 1; j < numCovariances; j++) {
-            reducedLayout.covariance[j]--;
+        const int num_covariances = static_cast<int>(reduced_layout.covariance_.size());
+        for (int j = i + 1; j < num_covariances; j++) {
+            reduced_layout.covariance_[j]--;
         }
-        reducedComponentIndices.erase(reducedComponentIndices.begin() + reducedLayout.covariance[i]);
-        reducedLayout.covariance.erase(reducedLayout.covariance.begin() + i);
+        reduced_component_indices.erase(reduced_component_indices.begin() + reduced_layout.covariance_[i]);
+        reduced_layout.covariance_.erase(reduced_layout.covariance_.begin() + i);
     }
 
-    Vector<Scalar> variance(reducedComponentIndices.size());
-    for (std::size_t i = 0; i < reducedComponentIndices.size(); i++) {
-        variance[i] = std::fabs(input.previousVariance[reducedComponentIndices[i]]);
+    Vector<Scalar> variance(reduced_component_indices.size());
+    for (std::size_t i = 0; i < reduced_component_indices.size(); i++) {
+        variance[i] = std::fabs(input.previous_variance_[reduced_component_indices[i]]);
         if (variance[i] < 1.0e-30) variance[i] = 0.1;
     }
 
-    const auto sampleCount = static_cast<int>(input.phenotype.size());
-    const auto covariateCount = static_cast<int>(input.covariates.cols());
-    Matrix<Scalar> inverseVX(sampleCount, covariateCount);
-    Matrix<Scalar> inverseXtVX(covariateCount, covariateCount);
-    Matrix<Scalar> information(reducedComponentIndices.size(),
-                               reducedComponentIndices.size());
-    Vector<Scalar> Py(sampleCount);
+    const auto sample_count = static_cast<int>(input.phenotype_.size());
+    const auto covariate_count = static_cast<int>(input.covariates_.cols());
+    Matrix<Scalar> inverse_vx(sample_count, covariate_count);
+    Matrix<Scalar> inverse_xt_vx(covariate_count, covariate_count);
+    Matrix<Scalar> information(reduced_component_indices.size(),
+                               reduced_component_indices.size());
+    Vector<Scalar> py(sample_count);
 
-    const REMLOptimizer::BivariateInput<Scalar> driverInput{
-        input.components, reducedComponentIndices, reducedLayout, input.covariates,
-        input.phenotype, input.variableNames, input.phenotypicVariance, false,
-        input.noConstraint, input.ignoreResidualCovariance,
-        input.noCorrelationConstraint, true, input.layout,
-        input.fixedCorrelationValues, input.originalComponents, input.vInverseMethod};
-    const REMLOptimizer::UnivariateResult driverResult = REMLOptimizer::runBivariate(
-        driverInput, options, inverseV, projection, inverseVX, inverseXtVX, information,
-        Py, variance);
+    const reml_optimizer::BivariateInput<Scalar> driver_input{
+        input.components_, reduced_component_indices, reduced_layout, input.covariates_,
+        input.phenotype_, input.variable_names_, input.phenotypic_variance_, false,
+        input.no_constraint_, input.ignore_residual_covariance_,
+        input.no_correlation_constraint_, true, input.layout_,
+        input.fixed_correlation_values_, input.original_components_, input.v_inverse_method_};
+    const reml_optimizer::UnivariateResult driver_result = reml_optimizer::run_bivariate(
+        driver_input, options, inverse_v, projection, inverse_vx, inverse_xt_vx, information,
+        py, variance);
 
     Result result;
-    result.logLikelihood = driverResult.logLikelihood;
-    result.method = driverResult.method;
-    result.informationNotInvertible = driverResult.informationNotInvertible;
+    result.log_likelihood_ = driver_result.log_likelihood_;
+    result.method_ = driver_result.method_;
+    result.information_not_invertible_ = driver_result.information_not_invertible_;
     return result;
 }
 
-template REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate<float>(
-    const Input<float>&, const REMLOptimizer::UnivariateOptions&, Matrix<float>&,
+template reml_fixed_correlation::Result reml_fixed_correlation::evaluate<float>(
+    const Input<float>&, const reml_optimizer::UnivariateOptions&, Matrix<float>&,
     Matrix<float>&);
-template REMLFixedCorrelation::Result REMLFixedCorrelation::evaluate<double>(
-    const Input<double>&, const REMLOptimizer::UnivariateOptions&, Matrix<double>&,
+template reml_fixed_correlation::Result reml_fixed_correlation::evaluate<double>(
+    const Input<double>&, const reml_optimizer::UnivariateOptions&, Matrix<double>&,
     Matrix<double>&);

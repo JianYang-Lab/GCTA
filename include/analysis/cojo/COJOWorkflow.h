@@ -21,21 +21,21 @@ class COJOWorkflow : public GenotypeData {
     };
 
     struct Options {
-        Operation operation = Operation::Select;
-        std::string summaryFile;                // --cojo-file
-        std::string givenSnplistFile;           // --cojo-cond list
-        int windowSize = 10000000;              // --cojo-wind in bp
-        double pCutoff = 5e-8;                  // --cojo-p
-        double collinearity = 0.9;              // --cojo-collinear
-        int64_t topSnps = -1;                   // --cojo-top-SNPs
-        bool jointOnly = false;                 // --cojo-joint
-        bool genomicControl = false;            // --cojo-gc
-        double genomicControlValue = -1;        // --cojo-gc value
-        bool actualGenotypes = false;           // --cojo-actual-geno
-        int selectionAlgorithm = 0;             // 0 stepwise/slct, 1 forward, 2 backward
-        double conditionalOutputThreshold = -1; // legacy g_massoc_out_thresh
-        double frequencyThreshold = 0.2;        // legacy freq_thresh
-        double sblupLambda = -1;                // --cojo-sblup value
+        Operation operation_ = Operation::Select;
+        std::string summary_file_;                 // --cojo-file
+        std::string given_snplist_file_;           // --cojo-cond list
+        int window_size_ = 10000000;               // --cojo-wind in bp
+        double p_cutoff_ = 5e-8;                   // --cojo-p
+        double collinearity_ = 0.9;                // --cojo-collinear
+        int64_t top_snps_ = -1;                    // --cojo-top-SNPs
+        bool joint_only_ = false;                  // --cojo-joint
+        bool genomic_control_ = false;             // --cojo-gc
+        double genomic_control_value_ = -1;        // --cojo-gc value
+        bool actual_genotypes_ = false;            // --cojo-actual-geno
+        int selection_algorithm_ = 0;              // 0 stepwise/slct, 1 forward, 2 backward
+        double conditional_output_threshold_ = -1; // legacy g_massoc_out_thresh
+        double frequency_threshold_ = 0.2;         // legacy freq_thresh
+        double sblup_lambda_ = -1;                 // --cojo-sblup value
     };
 
     COJOWorkflow(GenotypeData&& data, Options options);
@@ -43,31 +43,31 @@ class COJOWorkflow : public GenotypeData {
     void run();
 
   private:
-    void runMassocSlct();
-    void runMassocCond();
-    void runMassocSblup();
-    void readFixedSnp(std::string snplistfile, std::string msg, std::vector<int>& pgiven,
-                      std::vector<int>& remain);
-    void stepwiseSlct(std::vector<int>& slct, std::vector<int>& remain, eigenVector& conditionalBeta,
-                      eigenVector& conditionalSe, eigenVector& conditionalP, int algorithm, uint64_t topSnps);
-    bool slctEntry(std::vector<int>& slct, std::vector<int>& remain, eigenVector& conditionalBeta,
-                   eigenVector& conditionalSe, eigenVector& conditionalP);
-    void slctStay(std::vector<int>& slct, eigenVector& jointBeta, eigenVector& jointSe,
-                  eigenVector& jointP);
-    void massocJoint(const std::vector<int>& indx, eigenVector& jointBeta, eigenVector& jointSe,
-                     eigenVector& jointP);
-    void massocCond(const std::vector<int>& slct, const std::vector<int>& remain,
-                    eigenVector& conditionalBeta, eigenVector& conditionalSe, eigenVector& conditionalP);
-    bool initB(const std::vector<int>& indx);
-    void initZ(const std::vector<int>& indx);
-    bool insertBAndZ(const std::vector<int>& indx, int insert_indx);
-    void eraseBAndZ(const std::vector<int>& indx, int erase_indx);
-    void ldRval(const std::vector<int>& indx, eigenMatrix& rval);
-    bool massocSblup(double lambda, eigenVector& jointBeta);
-    void massocSlctOutput(bool joint_only, std::vector<int>& slct, eigenVector& jointBeta,
-                          eigenVector& jointSe, eigenVector& jointP, eigenMatrix& rval);
-    void massocCondOutput(std::vector<int>& remain, eigenVector& conditionalBeta, eigenVector& conditionalSe,
-                          eigenVector& conditionalP);
+    void run_massoc_slct();
+    void run_massoc_cond();
+    void run_massoc_sblup();
+    void read_fixed_snp(std::string snplistfile, std::string msg, std::vector<int>& pgiven,
+                        std::vector<int>& remain);
+    void stepwise_slct(std::vector<int>& slct, std::vector<int>& remain, EigenVector& conditional_beta,
+                       EigenVector& conditional_se, EigenVector& conditional_p, int algorithm, uint64_t top_snps);
+    bool slct_entry(std::vector<int>& slct, std::vector<int>& remain, EigenVector& conditional_beta,
+                    EigenVector& conditional_se, EigenVector& conditional_p);
+    void slct_stay(std::vector<int>& slct, EigenVector& joint_beta, EigenVector& joint_se,
+                   EigenVector& joint_p);
+    void massoc_joint(const std::vector<int>& indx, EigenVector& joint_beta, EigenVector& joint_se,
+                      EigenVector& joint_p);
+    void massoc_cond(const std::vector<int>& slct, const std::vector<int>& remain,
+                     EigenVector& conditional_beta, EigenVector& conditional_se, EigenVector& conditional_p);
+    bool init_b(const std::vector<int>& indx);
+    void init_z(const std::vector<int>& indx);
+    bool insert_b_and_z(const std::vector<int>& indx, int insert_indx);
+    void erase_b_and_z(const std::vector<int>& indx, int erase_indx);
+    void ld_rval(const std::vector<int>& indx, EigenMatrix& rval);
+    bool massoc_sblup(double lambda, EigenVector& joint_beta);
+    void massoc_slct_output(bool joint_only, std::vector<int>& slct, EigenVector& joint_beta,
+                            EigenVector& joint_se, EigenVector& joint_p, EigenMatrix& rval);
+    void massoc_cond_output(std::vector<int>& remain, EigenVector& conditional_beta, EigenVector& conditional_se,
+                            EigenVector& conditional_p);
 
     Options options_;
     GenotypeData::SummaryStatistics statistics_;
@@ -77,11 +77,11 @@ class COJOWorkflow : public GenotypeData {
     double collinear_ = 0.0;
     int snpnum_backward_ = 0;
     int snpnum_collinear_ = 0;
-    eigenSparseMat sample_size_weighted_ld_;
-    eigenSparseMat ld_matrix_;
-    eigenSparseMat inverse_sample_size_weighted_ld_;
-    eigenSparseMat inverse_ld_;
-    eigenVector genotype_variance_sample_size_;
-    eigenSparseMat sample_size_weighted_reference_ld_;
-    eigenSparseMat reference_ld_;
+    EigenSparseMat sample_size_weighted_ld_;
+    EigenSparseMat ld_matrix_;
+    EigenSparseMat inverse_sample_size_weighted_ld_;
+    EigenSparseMat inverse_ld_;
+    EigenVector genotype_variance_sample_size_;
+    EigenSparseMat sample_size_weighted_reference_ld_;
+    EigenSparseMat reference_ld_;
 };

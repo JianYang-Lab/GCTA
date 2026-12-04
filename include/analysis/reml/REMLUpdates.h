@@ -7,7 +7,7 @@
 
 #include <vector>
 
-namespace REMLUpdates {
+namespace reml_updates {
 template <typename Scalar>
 using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 template <typename Scalar>
@@ -18,106 +18,106 @@ template <typename Scalar>
 using Components = SparseComponentVector<Scalar>;
 
 template <typename Scalar>
-void expectationMaximization(const Matrix<Scalar>& projection,
-                             const Vector<Scalar>& phenotype,
-                             const std::vector<Matrix<Scalar>>& components,
-                             const std::vector<int>& componentIndices,
-                             const Vector<Scalar>& previousVariance,
-                             int sampleCount,
-                             Vector<Scalar>& Py,
-                             Vector<Scalar>& updated);
+void expectation_maximization(const Matrix<Scalar>& projection,
+                              const Vector<Scalar>& phenotype,
+                              const std::vector<Matrix<Scalar>>& components,
+                              const std::vector<int>& component_indices,
+                              const Vector<Scalar>& previous_variance,
+                              int sample_count,
+                              Vector<Scalar>& py,
+                              Vector<Scalar>& updated);
 
 template <typename Scalar>
-void expectationMaximization(const Matrix<Scalar>& projection,
-                             const Vector<Scalar>& phenotype,
-                             const Components<Scalar>& components,
-                             const std::vector<int>& componentIndices,
-                             const Vector<Scalar>& previousVariance,
-                             int sampleCount,
-                             Vector<Scalar>& Py,
-                             Vector<Scalar>& updated);
+void expectation_maximization(const Matrix<Scalar>& projection,
+                              const Vector<Scalar>& phenotype,
+                              const Components<Scalar>& components,
+                              const std::vector<int>& component_indices,
+                              const Vector<Scalar>& previous_variance,
+                              int sample_count,
+                              Vector<Scalar>& py,
+                              Vector<Scalar>& updated);
 
 template <typename Scalar>
-bool averageInformation(const Matrix<Scalar>& projection,
-                        const Vector<Scalar>& phenotype,
-                        const std::vector<Matrix<Scalar>>& components,
-                        const std::vector<int>& componentIndices,
-                        const Vector<Scalar>& previousVariance,
-                        double dlogL,
-                        int inverseMethod,
-                        Matrix<Scalar>& Hi,
-                        Vector<Scalar>& Py,
-                        Vector<Scalar>& updated);
+bool average_information(const Matrix<Scalar>& projection,
+                         const Vector<Scalar>& phenotype,
+                         const std::vector<Matrix<Scalar>>& components,
+                         const std::vector<int>& component_indices,
+                         const Vector<Scalar>& previous_variance,
+                         double dlog_l,
+                         int inverse_method,
+                         Matrix<Scalar>& hi,
+                         Vector<Scalar>& py,
+                         Vector<Scalar>& updated);
 
 template <typename Scalar>
-bool averageInformation(const Matrix<Scalar>& projection,
-                        const Vector<Scalar>& phenotype,
-                        const Components<Scalar>& components,
-                        const std::vector<int>& componentIndices,
-                        const Vector<Scalar>& previousVariance,
-                        double dlogL,
-                        int inverseMethod,
-                        Matrix<Scalar>& Hi,
-                        Vector<Scalar>& Py,
-                        Vector<Scalar>& updated);
+bool average_information(const Matrix<Scalar>& projection,
+                         const Vector<Scalar>& phenotype,
+                         const Components<Scalar>& components,
+                         const std::vector<int>& component_indices,
+                         const Vector<Scalar>& previous_variance,
+                         double dlog_l,
+                         int inverse_method,
+                         Matrix<Scalar>& hi,
+                         Vector<Scalar>& py,
+                         Vector<Scalar>& updated);
 
 template <typename Scalar>
-void fisherScoring(const Matrix<Scalar>& projection,
-                   const Vector<Scalar>& phenotype,
-                   const std::vector<Matrix<Scalar>>& components,
-                   const std::vector<int>& componentIndices,
-                   const Matrix<Scalar>& inverseInformation,
-                   Vector<Scalar>& Py,
-                   Vector<Scalar>& updated);
+void fisher_scoring(const Matrix<Scalar>& projection,
+                    const Vector<Scalar>& phenotype,
+                    const std::vector<Matrix<Scalar>>& components,
+                    const std::vector<int>& component_indices,
+                    const Matrix<Scalar>& inverse_information,
+                    Vector<Scalar>& py,
+                    Vector<Scalar>& updated);
 
 template <typename Scalar>
-void fisherScoring(const Matrix<Scalar>& projection,
-                   const Vector<Scalar>& phenotype,
-                   const Components<Scalar>& components,
-                   const std::vector<int>& componentIndices,
-                   const Matrix<Scalar>& inverseInformation,
-                   Vector<Scalar>& Py,
-                   Vector<Scalar>& updated);
+void fisher_scoring(const Matrix<Scalar>& projection,
+                    const Vector<Scalar>& phenotype,
+                    const Components<Scalar>& components,
+                    const std::vector<int>& component_indices,
+                    const Matrix<Scalar>& inverse_information,
+                    Vector<Scalar>& py,
+                    Vector<Scalar>& updated);
 
-extern template void expectationMaximization<float>(const Matrix<float>&,
-                                                    const Vector<float>&, const std::vector<Matrix<float>>&, const std::vector<int>&,
-                                                    const Vector<float>&, int, Vector<float>&, Vector<float>&);
-extern template void expectationMaximization<double>(const Matrix<double>&,
-                                                     const Vector<double>&, const std::vector<Matrix<double>>&, const std::vector<int>&,
-                                                     const Vector<double>&, int, Vector<double>&, Vector<double>&);
+extern template void expectation_maximization<float>(const Matrix<float>&,
+                                                     const Vector<float>&, const std::vector<Matrix<float>>&, const std::vector<int>&,
+                                                     const Vector<float>&, int, Vector<float>&, Vector<float>&);
+extern template void expectation_maximization<double>(const Matrix<double>&,
+                                                      const Vector<double>&, const std::vector<Matrix<double>>&, const std::vector<int>&,
+                                                      const Vector<double>&, int, Vector<double>&, Vector<double>&);
 
-extern template void expectationMaximization<float>(const Matrix<float>&,
-                                                    const Vector<float>&, const Components<float>&, const std::vector<int>&,
-                                                    const Vector<float>&, int, Vector<float>&, Vector<float>&);
-extern template void expectationMaximization<double>(const Matrix<double>&,
-                                                     const Vector<double>&, const Components<double>&, const std::vector<int>&,
-                                                     const Vector<double>&, int, Vector<double>&, Vector<double>&);
+extern template void expectation_maximization<float>(const Matrix<float>&,
+                                                     const Vector<float>&, const Components<float>&, const std::vector<int>&,
+                                                     const Vector<float>&, int, Vector<float>&, Vector<float>&);
+extern template void expectation_maximization<double>(const Matrix<double>&,
+                                                      const Vector<double>&, const Components<double>&, const std::vector<int>&,
+                                                      const Vector<double>&, int, Vector<double>&, Vector<double>&);
 
-extern template bool averageInformation<float>(const Matrix<float>&,
-                                               const Vector<float>&, const std::vector<Matrix<float>>&, const std::vector<int>&,
-                                               const Vector<float>&, double, int, Matrix<float>&, Vector<float>&, Vector<float>&);
-extern template bool averageInformation<double>(const Matrix<double>&,
-                                                const Vector<double>&, const std::vector<Matrix<double>>&, const std::vector<int>&,
-                                                const Vector<double>&, double, int, Matrix<double>&, Vector<double>&, Vector<double>&);
+extern template bool average_information<float>(const Matrix<float>&,
+                                                const Vector<float>&, const std::vector<Matrix<float>>&, const std::vector<int>&,
+                                                const Vector<float>&, double, int, Matrix<float>&, Vector<float>&, Vector<float>&);
+extern template bool average_information<double>(const Matrix<double>&,
+                                                 const Vector<double>&, const std::vector<Matrix<double>>&, const std::vector<int>&,
+                                                 const Vector<double>&, double, int, Matrix<double>&, Vector<double>&, Vector<double>&);
 
-extern template bool averageInformation<float>(const Matrix<float>&,
-                                               const Vector<float>&, const Components<float>&, const std::vector<int>&,
-                                               const Vector<float>&, double, int, Matrix<float>&, Vector<float>&, Vector<float>&);
-extern template bool averageInformation<double>(const Matrix<double>&,
-                                                const Vector<double>&, const Components<double>&, const std::vector<int>&,
-                                                const Vector<double>&, double, int, Matrix<double>&, Vector<double>&, Vector<double>&);
+extern template bool average_information<float>(const Matrix<float>&,
+                                                const Vector<float>&, const Components<float>&, const std::vector<int>&,
+                                                const Vector<float>&, double, int, Matrix<float>&, Vector<float>&, Vector<float>&);
+extern template bool average_information<double>(const Matrix<double>&,
+                                                 const Vector<double>&, const Components<double>&, const std::vector<int>&,
+                                                 const Vector<double>&, double, int, Matrix<double>&, Vector<double>&, Vector<double>&);
 
-extern template void fisherScoring<float>(const Matrix<float>&,
-                                          const Vector<float>&, const std::vector<Matrix<float>>&, const std::vector<int>&,
-                                          const Matrix<float>&, Vector<float>&, Vector<float>&);
-extern template void fisherScoring<double>(const Matrix<double>&,
-                                           const Vector<double>&, const std::vector<Matrix<double>>&, const std::vector<int>&,
-                                           const Matrix<double>&, Vector<double>&, Vector<double>&);
+extern template void fisher_scoring<float>(const Matrix<float>&,
+                                           const Vector<float>&, const std::vector<Matrix<float>>&, const std::vector<int>&,
+                                           const Matrix<float>&, Vector<float>&, Vector<float>&);
+extern template void fisher_scoring<double>(const Matrix<double>&,
+                                            const Vector<double>&, const std::vector<Matrix<double>>&, const std::vector<int>&,
+                                            const Matrix<double>&, Vector<double>&, Vector<double>&);
 
-extern template void fisherScoring<float>(const Matrix<float>&,
-                                          const Vector<float>&, const Components<float>&, const std::vector<int>&,
-                                          const Matrix<float>&, Vector<float>&, Vector<float>&);
-extern template void fisherScoring<double>(const Matrix<double>&,
-                                           const Vector<double>&, const Components<double>&, const std::vector<int>&,
-                                           const Matrix<double>&, Vector<double>&, Vector<double>&);
-} // namespace REMLUpdates
+extern template void fisher_scoring<float>(const Matrix<float>&,
+                                           const Vector<float>&, const Components<float>&, const std::vector<int>&,
+                                           const Matrix<float>&, Vector<float>&, Vector<float>&);
+extern template void fisher_scoring<double>(const Matrix<double>&,
+                                            const Vector<double>&, const Components<double>&, const std::vector<int>&,
+                                            const Matrix<double>&, Vector<double>&, Vector<double>&);
+} // namespace reml_updates

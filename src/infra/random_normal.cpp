@@ -16,7 +16,7 @@ std::uniform_real_distribution<double> u_dis(0, 1);
 int active_seed = 0;
 bool has_active_seed = false;
 
-bool activateSeed(int idum) {
+bool activate_seed(int idum) {
     if (has_active_seed && active_seed == idum) return false;
     // The default simulation seed is the negative of a time value; a negative
     // idum keeps the legacy random-per-process behaviour.
@@ -30,7 +30,7 @@ bool activateSeed(int idum) {
 
 } // namespace
 
-int RandomNormal::randSeed() {
+int random_normal::rand_seed() {
     std::stringstream str_strm;
     str_strm << time(nullptr);
     std::string seed_str = str_strm.str();
@@ -39,17 +39,17 @@ int RandomNormal::randSeed() {
     return (abs(atoi(seed_str.c_str())));
 }
 
-double RandomNormal::ran1(int& idum) {
-    activateSeed(idum);
+double random_normal::ran1(int& idum) {
+    activate_seed(idum);
     return u_dis(gen);
 }
 
-double RandomNormal::gasdev(int& idum) {
+double random_normal::gasdev(int& idum) {
     static int iset = 0;
     static double gset;
     double fac, rsq, v1, v2;
 
-    if (activateSeed(idum)) iset = 0;
+    if (activate_seed(idum)) iset = 0;
     if (iset == 0) {
         do {
             v1 = 2.0 * ran1(idum) - 1.0;

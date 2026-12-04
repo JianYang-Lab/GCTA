@@ -9,71 +9,71 @@
 #include <string>
 #include <vector>
 
-namespace MBAT {
+namespace mbat {
 struct AssociationResult {
-    int eigenvalueCount;
-    double chisq;
-    double pvalue;
+    int eigenvalue_count_;
+    double chisq_;
+    double pvalue_;
 };
 
 struct SetResult {
-    int count;
-    double fastbatChisq;
-    double fastbatPvalue;
-    int eigenvalueCount;
-    double mbatChisq;
-    double mbatPvalue;
-    double combinedPvalue;
-    double topPvalue;
-    std::string topName;
-    std::vector<int> subset;
-    bool multiSNP;
+    int count_;
+    double fastbat_chisq_;
+    double fastbat_pvalue_;
+    int eigenvalue_count_;
+    double mbat_chisq_;
+    double mbat_pvalue_;
+    double combined_pvalue_;
+    double top_pvalue_;
+    std::string top_name_;
+    std::vector<int> subset_;
+    bool multi_snp_;
 };
 
 struct SetOutputRecord {
-    std::string name;
-    int count;
-    std::string topName;
-    double topPvalue;
-    int eigenvalueCount;
-    double mbatChisq;
-    double combinedPvalue;
-    double mbatPvalue;
-    double fastbatChisq;
-    double fastbatPvalue;
+    std::string name_;
+    int count_;
+    std::string top_name_;
+    double top_pvalue_;
+    int eigenvalue_count_;
+    double mbat_chisq_;
+    double combined_pvalue_;
+    double mbat_pvalue_;
+    double fastbat_chisq_;
+    double fastbat_pvalue_;
 };
 
 struct GeneOutputRecord {
-    std::string name;
-    int chromosome;
-    int start;
-    int end;
-    int count;
-    std::string snpStart;
-    std::string snpEnd;
-    std::string topName;
-    double topPvalue;
-    int eigenvalueCount;
-    double mbatChisq;
-    double combinedPvalue;
-    double mbatPvalue;
-    double fastbatChisq;
-    double fastbatPvalue;
+    std::string name_;
+    int chromosome_;
+    int start_;
+    int end_;
+    int count_;
+    std::string snp_start_;
+    std::string snp_end_;
+    std::string top_name_;
+    double top_pvalue_;
+    int eigenvalue_count_;
+    double mbat_chisq_;
+    double combined_pvalue_;
+    double mbat_pvalue_;
+    double fastbat_chisq_;
+    double fastbat_pvalue_;
 };
 
-void writeSetHeader(std::ostream& out, bool printAll);
-void writeSetRow(std::ostream& out, const SetOutputRecord& record, bool printAll);
-void writeGeneHeader(std::ostream& out, bool printAll);
-void writeGeneRow(std::ostream& out, const GeneOutputRecord& record, bool printAll);
-double combinedPvalue(double mbatPvalue, double fastbatPvalue);
-void svdDecomposition(Eigen::MatrixXf& matrix, double proportion, int& eigenvalueCount,
-                      Eigen::VectorXd& eigenvaluesUsed, Eigen::MatrixXd& vectorsUsed);
+void write_set_header(std::ostream& out, bool print_all);
+void write_set_row(std::ostream& out, const SetOutputRecord& record, bool print_all);
+void write_gene_header(std::ostream& out, bool print_all);
+void write_gene_row(std::ostream& out, const GeneOutputRecord& record, bool print_all);
+double combined_pvalue(double mbat_pvalue, double fastbat_pvalue);
+void svd_decomposition(Eigen::MatrixXf& matrix, double proportion, int& eigenvalue_count,
+                       Eigen::VectorXd& eigenvalues_used, Eigen::MatrixXd& vectors_used);
 AssociationResult association(Eigen::MatrixXf& correlation, double proportion,
                               const Eigen::VectorXd& zscores);
-AssociationResult singletonAssociation(double zscore);
-SetResult evaluateSet(const std::vector<int>& indices, const std::vector<std::string>& snpNames,
-                      const std::vector<double>& snpPvalues, const std::vector<double>& beta,
-                      const std::vector<double>& betaSe, const std::vector<double>& snpChisq,
-                      double gamma, double cutoff,
-                      const std::function<SBAT::Result(const std::vector<int>&)>& lambdaCalculator);
-} // namespace MBAT
+AssociationResult singleton_association(double zscore);
+SetResult evaluate_set(const std::vector<int>& indices, const std::vector<std::string>& snp_names,
+                       const std::vector<double>& snp_pvalues, const std::vector<double>& beta,
+                       const std::vector<double>& beta_se, const std::vector<double>& snp_chisq,
+                       double gamma, double cutoff,
+                       const std::function<sbat::Result(const std::vector<int>&)>& lambda_calculator);
+} // namespace mbat

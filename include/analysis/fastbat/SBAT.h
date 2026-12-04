@@ -7,114 +7,114 @@
 #include <string>
 #include <vector>
 
-namespace SBAT {
+namespace sbat {
 struct Result {
-    Eigen::MatrixXf correlation;
-    std::vector<int> subset;
-    int count;
-    Eigen::VectorXd eigenvalues;
+    Eigen::MatrixXf correlation_;
+    std::vector<int> subset_;
+    int count_;
+    Eigen::VectorXd eigenvalues_;
 };
 
 struct Segment {
-    std::vector<int> indices;
-    int chromosome;
-    int start;
-    int end;
+    std::vector<int> indices_;
+    int chromosome_;
+    int start_;
+    int end_;
 };
 
 struct Locus {
-    std::string name;
-    int chromosome;
-    int position;
+    std::string name_;
+    int chromosome_;
+    int position_;
 };
 
 struct GeneRegion {
-    int chromosome;
-    int start;
-    int end;
+    int chromosome_;
+    int start_;
+    int end_;
 };
 
 struct GeneAnnotation {
-    std::vector<std::string> names;
-    std::vector<int> chromosomes;
-    std::vector<int> starts;
-    std::vector<int> ends;
+    std::vector<std::string> names_;
+    std::vector<int> chromosomes_;
+    std::vector<int> starts_;
+    std::vector<int> ends_;
 };
 
 struct GeneMapping {
-    std::string start;
-    std::string end;
+    std::string start_;
+    std::string end_;
 };
 
 struct FastBATResult {
-    double chisq;
-    double pvalue;
+    double chisq_;
+    double pvalue_;
 };
 
 struct SetResult {
-    int count;
-    double chisq;
-    double pvalue;
-    double topPvalue;
-    std::string topName;
-    std::vector<int> subset;
-    bool multiSNP;
+    int count_;
+    double chisq_;
+    double pvalue_;
+    double top_pvalue_;
+    std::string top_name_;
+    std::vector<int> subset_;
+    bool multi_snp_;
 };
 
 struct SetRecord {
-    std::string name;
-    int count;
-    double chisq;
-    double pvalue;
-    double topPvalue;
-    std::string topName;
+    std::string name_;
+    int count_;
+    double chisq_;
+    double pvalue_;
+    double top_pvalue_;
+    std::string top_name_;
 };
 
 struct GeneRecord {
-    std::string name;
-    int chromosome;
-    int start;
-    int end;
-    int count;
-    std::string snpStart;
-    std::string snpEnd;
-    double chisq;
-    double pvalue;
-    double topPvalue;
-    std::string topName;
+    std::string name_;
+    int chromosome_;
+    int start_;
+    int end_;
+    int count_;
+    std::string snp_start_;
+    std::string snp_end_;
+    double chisq_;
+    double pvalue_;
+    double top_pvalue_;
+    std::string top_name_;
 };
 
 struct SegmentRecord {
-    int chromosome;
-    int start;
-    int end;
-    int count;
-    double chisq;
-    double pvalue;
-    double topPvalue;
-    std::string topName;
+    int chromosome_;
+    int start_;
+    int end_;
+    int count_;
+    double chisq_;
+    double pvalue_;
+    double top_pvalue_;
+    std::string top_name_;
 };
 
 struct RetainedSubset {
-    std::string label;
-    std::vector<std::string> snpNames;
+    std::string label_;
+    std::vector<std::string> snp_names_;
 };
 
-GeneAnnotation readGeneAnnotation(const std::string& filename);
-void writeFastBAT(std::ostream& out, const std::vector<SetRecord>& records);
-void writeGeneFastBAT(std::ostream& out, const std::vector<GeneRecord>& records);
-void writeSegmentFastBAT(std::ostream& out, const std::vector<SegmentRecord>& records);
-void writeRetainedSubset(std::ostream& out, const RetainedSubset& subset);
+GeneAnnotation read_gene_annotation(const std::string& filename);
+void write_fast_bat(std::ostream& out, const std::vector<SetRecord>& records);
+void write_gene_fast_bat(std::ostream& out, const std::vector<GeneRecord>& records);
+void write_segment_fast_bat(std::ostream& out, const std::vector<SegmentRecord>& records);
+void write_retained_subset(std::ostream& out, const RetainedSubset& subset);
 
-std::vector<int> removeCorrelated(const Eigen::MatrixXf& correlation, double cutoff);
-Result calculateLambda(const Eigen::MatrixXf& genotypes, double cutoff);
-FastBATResult evaluateFastBAT(const std::vector<double>& chisq, double initialChisq, double cutoff,
-                              const Result& lambda);
-SetResult evaluateSet(const std::vector<int>& indices, const std::vector<std::string>& snpNames,
-                      const std::vector<double>& snpPvalues, const std::vector<double>& snpChisq,
-                      double cutoff, const std::function<Result(const std::vector<int>&)>& lambdaCalculator);
-std::vector<GeneMapping> mapGenes(const std::vector<Locus>& snps, const std::vector<GeneRegion>& genes,
-                                  int window);
-std::vector<Segment> makeSegments(const std::vector<int>& include, const std::vector<int>& chromosomes,
-                                  const std::vector<int>& positions, int segmentSize);
-} // namespace SBAT
+std::vector<int> remove_correlated(const Eigen::MatrixXf& correlation, double cutoff);
+Result calculate_lambda(const Eigen::MatrixXf& genotypes, double cutoff);
+FastBATResult evaluate_fast_bat(const std::vector<double>& chisq, double initial_chisq, double cutoff,
+                                const Result& lambda);
+SetResult evaluate_set(const std::vector<int>& indices, const std::vector<std::string>& snp_names,
+                       const std::vector<double>& snp_pvalues, const std::vector<double>& snp_chisq,
+                       double cutoff, const std::function<Result(const std::vector<int>&)>& lambda_calculator);
+std::vector<GeneMapping> map_genes(const std::vector<Locus>& snps, const std::vector<GeneRegion>& genes,
+                                   int window);
+std::vector<Segment> make_segments(const std::vector<int>& include, const std::vector<int>& chromosomes,
+                                   const std::vector<int>& positions, int segment_size);
+} // namespace sbat

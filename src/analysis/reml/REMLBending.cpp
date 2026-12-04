@@ -9,49 +9,49 @@
 #include <vector>
 
 template <typename Scalar>
-bool REMLBending::bendEigenvalues(Vector<Scalar>& eval, double diagonalScale) {
+bool reml_bending::bend_eigenvalues(Vector<Scalar>& eval, double diagonal_scale) {
     Eigen::Index j = 0;
     double eval_m = eval.mean();
     if (eval.minCoeff() > 1e-6) return false;
-    double negativeSum = 0.0, lastNegative = 0.0;
+    double negative_sum = 0.0, last_negative = 0.0;
     for (j = 0; j < eval.size(); j++) {
         if (eval[j] >= 0) continue;
-        negativeSum += eval[j];
-        lastNegative = -eval[j];
+        negative_sum += eval[j];
+        last_negative = -eval[j];
     }
-    double bendWeight = negativeSum * negativeSum / diagonalScale + 1;
+    double bend_weight = negative_sum * negative_sum / diagonal_scale + 1;
     for (j = 0; j < eval.size(); j++) {
         if (eval[j] >= 0) continue;
-        eval[j] = lastNegative * (negativeSum - eval[j]) * (negativeSum - eval[j]) / bendWeight;
+        eval[j] = last_negative * (negative_sum - eval[j]) * (negative_sum - eval[j]) / bend_weight;
     }
     eval *= eval_m / eval.mean();
     return true;
 }
 
 template <typename Scalar>
-void REMLBending::bendComponents(std::vector<Matrix<Scalar>>& components,
-                                 const std::vector<int>& componentIndices,
-                                 double diagonalScale, Matrix<Scalar>& inverseV,
-                                 Matrix<Scalar>& projection) {
-    inverseV.resize(0, 0);
+void reml_bending::bend_components(std::vector<Matrix<Scalar>>& components,
+                                   const std::vector<int>& component_indices,
+                                   double diagonal_scale, Matrix<Scalar>& inverse_v,
+                                   Matrix<Scalar>& projection) {
+    inverse_v.resize(0, 0);
     projection.resize(0, 0);
     LOGGER << "Bending the GRM(s) to be positive-definite (may take a while if there are multiple GRMs)..." << std::endl;
-    for (std::size_t i = 0; i + 1 < componentIndices.size(); i++) {
+    for (std::size_t i = 0; i + 1 < component_indices.size(); i++) {
         Eigen::SelfAdjointEigenSolver<Matrix<Scalar>> eigensolver(
-            components[componentIndices[i]]);
+            components[component_indices[i]]);
         Vector<Scalar> eval = eigensolver.eigenvalues();
-        if (bendEigenvalues(eval, diagonalScale)) {
-            components[componentIndices[i]] = eigensolver.eigenvectors() * Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval) * eigensolver.eigenvectors().transpose();
+        if (bend_eigenvalues(eval, diagonal_scale)) {
+            components[component_indices[i]] = eigensolver.eigenvectors() * Eigen::DiagonalMatrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>(eval) * eigensolver.eigenvectors().transpose();
             LOGGER << "Bending the " << i + 1 << "th GRM completed." << std::endl;
         }
     }
 }
 
-template bool REMLBending::bendEigenvalues<float>(Vector<float>&, double);
-template bool REMLBending::bendEigenvalues<double>(Vector<double>&, double);
-template void REMLBending::bendComponents<float>(
+template bool reml_bending::bend_eigenvalues<float>(Vector<float>&, double);
+template bool reml_bending::bend_eigenvalues<double>(Vector<double>&, double);
+template void reml_bending::bend_components<float>(
     std::vector<Matrix<float>>&, const std::vector<int>&, double,
     Matrix<float>&, Matrix<float>&);
-template void REMLBending::bendComponents<double>(
+template void reml_bending::bend_components<double>(
     std::vector<Matrix<double>>&, const std::vector<int>&, double,
     Matrix<double>&, Matrix<double>&);

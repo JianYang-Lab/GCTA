@@ -12,43 +12,43 @@
 namespace cli {
 
 LegacyGeneralOptions::LegacyGeneralOptions()
-    : threadNum(omp_get_max_threads()) {
+    : thread_num_(omp_get_max_threads()) {
 }
 
-void applyLegacyGeneralOption(LegacyGeneralOptions& options,
-                              const ParsedOption& option) {
-    switch (static_cast<LegacyOptionId>(option.id)) {
+void apply_legacy_general_option(LegacyGeneralOptions& options,
+                                 const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id_)) {
     case LegacyOptionId::ThreadNum:
-        options.threadNum = static_cast<int>(option.integer());
-        LOGGER << option.flag << " " << options.threadNum << std::endl;
-        if (options.threadNum < 1 || options.threadNum > 1000) {
+        options.thread_num_ = static_cast<int>(option.integer());
+        LOGGER << option.flag_ << " " << options.thread_num_ << std::endl;
+        if (options.thread_num_ < 1 || options.thread_num_ > 1000) {
             LOGGER.e(0, "\n  --thread-num should be from 1 to 1000.\n");
         }
         break;
     case LegacyOptionId::Threads:
-        options.threadNum = static_cast<int>(option.integer());
-        LOGGER << option.flag << " " << options.threadNum << std::endl;
-        if (options.threadNum < 1 || options.threadNum > 1000) {
+        options.thread_num_ = static_cast<int>(option.integer());
+        LOGGER << option.flag_ << " " << options.thread_num_ << std::endl;
+        if (options.thread_num_ < 1 || options.thread_num_ > 1000) {
             LOGGER.e(0, "\n  --threads should be from 1 to 1000.\n");
         }
         break;
     case LegacyOptionId::RawFiles:
-        options.rawFilenameFile = option.text();
-        LOGGER << "--raw-files " << options.rawFilenameFile << std::endl;
+        options.raw_filename_file_ = option.text();
+        LOGGER << "--raw-files " << options.raw_filename_file_ << std::endl;
         break;
     case LegacyOptionId::RawSummary:
-        options.rawSummaryFile = option.text();
-        LOGGER << "--raw-summary " << options.rawSummaryFile << std::endl;
+        options.raw_summary_file_ = option.text();
+        LOGGER << "--raw-summary " << options.raw_summary_file_ << std::endl;
         break;
     case LegacyOptionId::GenCall:
-        options.gcCutoff = option.real();
-        LOGGER << "--gencall " << options.gcCutoff << std::endl;
-        if (options.gcCutoff < 0.0 || options.gcCutoff > 1.0) {
+        options.gc_cutoff_ = option.real();
+        LOGGER << "--gencall " << options.gc_cutoff_ << std::endl;
+        if (options.gc_cutoff_ < 0.0 || options.gc_cutoff_ > 1.0) {
             LOGGER.e(0, "\n  --gencall should be within the range from 0 to 1.\n");
         }
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id_));
     }
 }
 

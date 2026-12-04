@@ -21,20 +21,20 @@ SBATWorkflow::SBATWorkflow(GenotypeData&& data, Options options)
 }
 
 void SBATWorkflow::run() {
-    switch (options_.operation) {
+    switch (options_.operation_) {
     case Operation::Gene:
-        runGene();
+        run_gene();
         break;
     case Operation::Set:
-        runSet();
+        run_set();
         break;
     case Operation::Segment:
-        runSegment();
+        run_segment();
         break;
     }
 }
 
-void SBATWorkflow::runGene() {
+void SBATWorkflow::run_gene() {
     int i = 0;
 
     // read SNP association results
@@ -42,7 +42,7 @@ void SBATWorkflow::runGene() {
     std::vector<int> snp_chr, snp_bp;
     std::vector<double> snp_pval;
     GenotypeData::SummaryStatistics summary;
-    init_summary_statistics(options_.summaryFile, options_.genomicControl, options_.genomicControlValue, options_.frequencyThreshold, false, summary);
+    init_summary_statistics(options_.summary_file_, options_.genomic_control_, options_.genomic_control_value_, options_.frequency_threshold_, false, summary);
     int snp_num = include_.size();
     // re-calculate chi-square
     std::vector<double> snp_chisq(snp_num);
@@ -54,30 +54,30 @@ void SBATWorkflow::runGene() {
         snp_name[i] = snp_name_[include_[i]];
         snp_chr[i] = chr_[include_[i]];
         snp_bp[i] = bp_[include_[i]];
-        snp_pval[i] = summary.pvalue[i];
-        snp_chisq[i] = Distributions::chiSquareQuantile(summary.pvalue[i], 1.0);
+        snp_pval[i] = summary.pvalue_[i];
+        snp_chisq[i] = distributions::chi_square_quantile(summary.pvalue_[i], 1.0);
     }
 
     // read gene list
     std::vector<std::string> gene_name;
     std::vector<int> gene_chr, gene_bp1, gene_bp2;
-    SBAT::GeneAnnotation annotation = SBAT::readGeneAnnotation(options_.geneAnnotationFile);
-    gene_name = std::move(annotation.names);
-    gene_chr = std::move(annotation.chromosomes);
-    gene_bp1 = std::move(annotation.starts);
-    gene_bp2 = std::move(annotation.ends);
+    sbat::GeneAnnotation annotation = sbat::read_gene_annotation(options_.gene_annotation_file_);
+    gene_name = std::move(annotation.names_);
+    gene_chr = std::move(annotation.chromosomes_);
+    gene_bp1 = std::move(annotation.starts_);
+    gene_bp2 = std::move(annotation.ends_);
 
     // map genes to SNPs
-    LOGGER << "Mapping the physical positions of genes to SNP data (gene boundaries: " << options_.windowSize / 1000 << "Kb away from UTRs) ..." << std::endl;
+    LOGGER << "Mapping the physical positions of genes to SNP data (gene boundaries: " << options_.window_size_ / 1000 << "Kb away from UTRs) ..." << std::endl;
     int gene_num = gene_name.size();
-    std::vector<SBAT::Locus> snps(snp_num);
+    std::vector<sbat::Locus> snps(snp_num);
     for (i = 0; i < snp_num; i++) snps[i] = {snp_name[i], snp_chr[i], snp_bp[i]};
-    std::vector<SBAT::GeneRegion> genes(gene_num);
+    std::vector<sbat::GeneRegion> genes(gene_num);
     for (i = 0; i < gene_num; i++) genes[i] = {gene_chr[i], gene_bp1[i], gene_bp2[i]};
-    const std::vector<SBAT::GeneMapping> mappings = SBAT::mapGenes(snps, genes, options_.windowSize);
+    const std::vector<sbat::GeneMapping> mappings = sbat::map_genes(snps, genes, options_.window_size_);
     int mapped = 0;
     for (i = 0; i < gene_num; i++) {
-        if (mappings[i].start != "NA" && mappings[i].end != "NA") mapped++;
+        if (mappings[i].start_ != "NA" && mappings[i].end_ != "NA") mapped++;
     }
     if (mapped < 1) LOGGER.e(0, "no gene can be mapped to the SNP data. Please check the input data regarding chromosome and bp.");
     else LOGGER << mapped << " genes have been mapped to SNP data." << std::endl;
@@ -85,7 +85,7 @@ void SBATWorkflow::runGene() {
     // run gene-based test
     if (mu_.empty()) calcu_mu();
     LOGGER << "\nRunning fastBAT analysis for genes ..." << std::endl;
-    if (options_.ldCutoff < 1) LOGGER << "Pruning SNPs with LD rsq cutoff = " << options_.ldCutoff * options_.ldCutoff << std::endl;
+    if (options_.ld_cutoff_ < 1) LOGGER << "Pruning SNPs with LD rsq cutoff = " << options_.ld_cutoff_ * options_.ld_cutoff_ << std::endl;
     std::vector<double> gene_pval(gene_num), chisq_o(gene_num), min_snp_pval(gene_num), eigenval_fastbat(gene_num);
     std::vector<std::string> min_snp_name(gene_num);
     std::vector<int> snp_num_in_gene(gene_num);
@@ -94,12 +94,12 @@ void SBATWorkflow::runGene() {
     std::string rgoodsnpfile = out_ + ".gene.snpset";
     std::ofstream rogoodsnp;
 
-    if (options_.writeSnpset) rogoodsnp.open(rgoodsnpfile.c_str());
-    const int numSnps = static_cast<int>(snp_name.size());
-    for (i = 0; i < numSnps; i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
+    if (options_.write_snpset_) rogoodsnp.open(rgoodsnpfile.c_str());
+    const int num_snps = static_cast<int>(snp_name.size());
+    for (i = 0; i < num_snps; i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
     for (i = 0; i < gene_num; i++) {
-        iter1 = snp_name_map.find(mappings[i].start);
-        iter2 = snp_name_map.find(mappings[i].end);
+        iter1 = snp_name_map.find(mappings[i].start_);
+        iter2 = snp_name_map.find(mappings[i].end_);
         bool skip = false;
         if (iter1 == snp_name_map.end() || iter2 == snp_name_map.end() || iter1->second >= iter2->second) skip = true;
         snp_num_in_gene[i] = skip ? 0 : iter2->second - iter1->second + 1;
@@ -114,28 +114,28 @@ void SBATWorkflow::runGene() {
         }
         std::vector<int> snp_indx;
         for (int j = iter1->second; j <= iter2->second; j++) snp_indx.push_back(j);
-        const SBAT::SetResult result = SBAT::evaluateSet(
-            snp_indx, snp_name, snp_pval, snp_chisq, options_.ldCutoff,
-            [this, cutoff = options_.ldCutoff](const std::vector<int>& indices) {
+        const sbat::SetResult result = sbat::evaluate_set(
+            snp_indx, snp_name, snp_pval, snp_chisq, options_.ld_cutoff_,
+            [this, cutoff = options_.ld_cutoff_](const std::vector<int>& indices) {
                 std::vector<int> lambda_indices(indices);
                 Eigen::VectorXd eigenval;
                 int count = 0;
                 std::vector<int> subset;
-                calculateLambda(lambda_indices, eigenval, count, cutoff, subset);
-                return SBAT::Result{Eigen::MatrixXf(), subset, count, eigenval};
+                calculate_lambda(lambda_indices, eigenval, count, cutoff, subset);
+                return sbat::Result{Eigen::MatrixXf(), subset, count, eigenval};
             });
-        chisq_o[i] = result.chisq;
-        snp_num_in_gene[i] = result.count;
-        gene_pval[i] = result.pvalue;
-        min_snp_pval[i] = result.topPvalue;
-        min_snp_name[i] = result.topName;
+        chisq_o[i] = result.chisq_;
+        snp_num_in_gene[i] = result.count_;
+        gene_pval[i] = result.pvalue_;
+        min_snp_pval[i] = result.top_pvalue_;
+        min_snp_name[i] = result.top_name_;
 
-        if (options_.writeSnpset && result.multiSNP) {
-            SBAT::RetainedSubset subset{gene_name[i], {}};
-            for (int index : result.subset) {
-                subset.snpNames.push_back(snp_name[snp_indx[index]]);
+        if (options_.write_snpset_ && result.multi_snp_) {
+            sbat::RetainedSubset subset{gene_name[i], {}};
+            for (int index : result.subset_) {
+                subset.snp_names_.push_back(snp_name[snp_indx[index]]);
             }
-            SBAT::writeRetainedSubset(rogoodsnp, subset);
+            sbat::write_retained_subset(rogoodsnp, subset);
         }
 
         if ((i + 1) % 100 == 0 || (i + 1) == gene_num) LOGGER << i + 1 << " of " << gene_num << " genes.\r";
@@ -145,27 +145,27 @@ void SBATWorkflow::runGene() {
     LOGGER << "\nSaving the results of the fastBAT analysis to [" + filename + "] ..." << std::endl;
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    std::vector<SBAT::GeneRecord> records;
+    std::vector<sbat::GeneRecord> records;
     for (i = 0; i < gene_num; i++) {
         records.push_back({gene_name[i], gene_chr[i], gene_bp1[i], gene_bp2[i], snp_num_in_gene[i],
-                           mappings[i].start, mappings[i].end, chisq_o[i], gene_pval[i], min_snp_pval[i],
+                           mappings[i].start_, mappings[i].end_, chisq_o[i], gene_pval[i], min_snp_pval[i],
                            min_snp_name[i]});
     }
-    SBAT::writeGeneFastBAT(ofile, records);
+    sbat::write_gene_fast_bat(ofile, records);
     ofile.close();
-    if (options_.writeSnpset) {
+    if (options_.write_snpset_) {
         LOGGER << "The SNP sets have been saved in file [" << rgoodsnpfile << "]." << std::endl;
         rogoodsnp.close();
     }
 }
 
-void SBATWorkflow::runSet() {
+void SBATWorkflow::run_set() {
     int i = 0, j = 0;
 
     // read SNP set file
     std::vector<std::string> set_name;
     std::vector<std::vector<std::string>> snpset;
-    read_snp_sets(options_.snpsetFile, set_name, snpset);
+    read_snp_sets(options_.snpset_file_, set_name, snpset);
     int set_num = set_name.size();
 
     // read SNP association results
@@ -173,7 +173,7 @@ void SBATWorkflow::runSet() {
     std::vector<int> snp_chr, snp_bp;
     std::vector<double> snp_pval;
     GenotypeData::SummaryStatistics summary;
-    init_summary_statistics(options_.summaryFile, options_.genomicControl, options_.genomicControlValue, options_.frequencyThreshold, false, summary);
+    init_summary_statistics(options_.summary_file_, options_.genomic_control_, options_.genomic_control_value_, options_.frequency_threshold_, false, summary);
     int snp_num = include_.size();
     // re-calculate chi-square
     std::vector<double> snp_chisq(snp_num);
@@ -185,13 +185,13 @@ void SBATWorkflow::runSet() {
         snp_name[i] = snp_name_[include_[i]];
         snp_chr[i] = chr_[include_[i]];
         snp_bp[i] = bp_[include_[i]];
-        snp_pval[i] = summary.pvalue[i];
-        snp_chisq[i] = Distributions::chiSquareQuantile(summary.pvalue[i], 1.0);
+        snp_pval[i] = summary.pvalue_[i];
+        snp_chisq[i] = distributions::chi_square_quantile(summary.pvalue_[i], 1.0);
     }
     // run gene-based test
     if (mu_.empty()) calcu_mu();
     LOGGER << "\nRunning fastBAT analysis ..." << std::endl;
-    if (options_.ldCutoff < 1) LOGGER << "Pruning SNPs with maximum LD cutoff " << options_.ldCutoff << std::endl;
+    if (options_.ld_cutoff_ < 1) LOGGER << "Pruning SNPs with maximum LD cutoff " << options_.ld_cutoff_ << std::endl;
     std::vector<double> set_pval(set_num), chisq_o(set_num), min_snp_pval(set_num);
     std::vector<std::string> min_snp_name(set_num);
     std::vector<int> snp_num_in_set(set_num);
@@ -200,16 +200,16 @@ void SBATWorkflow::runSet() {
 
     std::string rgoodsnpfile = out_ + ".snpset";
     std::ofstream rogoodsnp;
-    if (options_.writeSnpset) rogoodsnp.open(rgoodsnpfile.c_str());
+    if (options_.write_snpset_) rogoodsnp.open(rgoodsnpfile.c_str());
 
-    const int numSnps = static_cast<int>(snp_name.size());
-    for (i = 0; i < numSnps; i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
+    const int num_snps = static_cast<int>(snp_name.size());
+    for (i = 0; i < num_snps; i++) snp_name_map.insert(std::pair<std::string, int>(snp_name[i], i));
     for (i = 0; i < set_num; i++) {
         bool skip = false;
         if (snpset[i].size() < 1) skip = true;
         std::vector<int> snp_indx;
-        const int numSetSnps = static_cast<int>(snpset[i].size());
-        for (j = 0; j < numSetSnps; j++) {
+        const int num_set_snps = static_cast<int>(snpset[i].size());
+        for (j = 0; j < num_set_snps; j++) {
             iter = snp_name_map.find(snpset[i][j]);
             if (iter != snp_name_map.end()) snp_indx.push_back(iter->second);
         }
@@ -223,28 +223,28 @@ void SBATWorkflow::runSet() {
             snp_num_in_set[i] = 0;
             continue;
         }
-        const SBAT::SetResult result = SBAT::evaluateSet(
-            snp_indx, snp_name, snp_pval, snp_chisq, options_.ldCutoff,
-            [this, cutoff = options_.ldCutoff](const std::vector<int>& indices) {
+        const sbat::SetResult result = sbat::evaluate_set(
+            snp_indx, snp_name, snp_pval, snp_chisq, options_.ld_cutoff_,
+            [this, cutoff = options_.ld_cutoff_](const std::vector<int>& indices) {
                 std::vector<int> lambda_indices(indices);
                 Eigen::VectorXd eigenval;
                 int count = 0;
                 std::vector<int> subset;
-                calculateLambda(lambda_indices, eigenval, count, cutoff, subset);
-                return SBAT::Result{Eigen::MatrixXf(), subset, count, eigenval};
+                calculate_lambda(lambda_indices, eigenval, count, cutoff, subset);
+                return sbat::Result{Eigen::MatrixXf(), subset, count, eigenval};
             });
-        chisq_o[i] = result.chisq;
-        snp_num_in_set[i] = result.count;
-        set_pval[i] = result.pvalue;
-        min_snp_pval[i] = result.topPvalue;
-        min_snp_name[i] = result.topName;
+        chisq_o[i] = result.chisq_;
+        snp_num_in_set[i] = result.count_;
+        set_pval[i] = result.pvalue_;
+        min_snp_pval[i] = result.top_pvalue_;
+        min_snp_name[i] = result.top_name_;
 
-        if (options_.writeSnpset && result.multiSNP) {
-            SBAT::RetainedSubset subset{set_name[i], {}};
-            for (int index : result.subset) {
-                subset.snpNames.push_back(snp_name[snp_indx[index]]);
+        if (options_.write_snpset_ && result.multi_snp_) {
+            sbat::RetainedSubset subset{set_name[i], {}};
+            for (int index : result.subset_) {
+                subset.snp_names_.push_back(snp_name[snp_indx[index]]);
             }
-            SBAT::writeRetainedSubset(rogoodsnp, subset);
+            sbat::write_retained_subset(rogoodsnp, subset);
         }
 
         if ((i + 1) % 100 == 0 || (i + 1) == set_num) LOGGER << i + 1 << " of " << set_num << " sets.\r";
@@ -254,20 +254,20 @@ void SBATWorkflow::runSet() {
     LOGGER << "\nSaving the results of the fastBAT analysis to [" + filename + "] ..." << std::endl;
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    std::vector<SBAT::SetRecord> records;
+    std::vector<sbat::SetRecord> records;
     for (i = 0; i < set_num; i++) {
         records.push_back({set_name[i], snp_num_in_set[i], chisq_o[i], set_pval[i], min_snp_pval[i],
                            min_snp_name[i]});
     }
-    SBAT::writeFastBAT(ofile, records);
+    sbat::write_fast_bat(ofile, records);
     ofile.close();
-    if (options_.writeSnpset) {
+    if (options_.write_snpset_) {
         LOGGER << "The SNP sets have been saved in file [" << rgoodsnpfile << "]." << std::endl;
         rogoodsnp.close();
     }
 }
 
-void SBATWorkflow::runSegment() {
+void SBATWorkflow::run_segment() {
     int i = 0;
 
     // read SNP association results
@@ -276,7 +276,7 @@ void SBATWorkflow::runSegment() {
     std::vector<int> snp_chr, snp_bp;
     std::vector<double> snp_pval;
     GenotypeData::SummaryStatistics summary;
-    init_summary_statistics(options_.summaryFile, options_.genomicControl, options_.genomicControlValue, options_.frequencyThreshold, false, summary);
+    init_summary_statistics(options_.summary_file_, options_.genomic_control_, options_.genomic_control_value_, options_.frequency_threshold_, false, summary);
     int snp_num = include_.size();
     // re-calculate chi-square
     std::vector<double> snp_chisq(snp_num);
@@ -288,17 +288,17 @@ void SBATWorkflow::runSegment() {
         snp_name[i] = snp_name_[include_[i]];
         snp_chr[i] = chr_[include_[i]];
         snp_bp[i] = bp_[include_[i]];
-        snp_pval[i] = summary.pvalue[i];
-        snp_chisq[i] = Distributions::chiSquareQuantile(summary.pvalue[i], 1.0);
+        snp_pval[i] = summary.pvalue_[i];
+        snp_chisq[i] = distributions::chi_square_quantile(summary.pvalue_[i], 1.0);
     }
 
     // run gene-based test
     if (mu_.empty()) calcu_mu();
-    LOGGER << "\nRunning fastBAT analysis at genomic segments with a length of " << options_.segmentSize / 1000 << "Kb ..." << std::endl;
-    if (options_.ldCutoff < 1) LOGGER << "Pruning SNPs with maximum LD cutoff " << options_.ldCutoff << std::endl;
+    LOGGER << "\nRunning fastBAT analysis at genomic segments with a length of " << options_.segment_size_ / 1000 << "Kb ..." << std::endl;
+    if (options_.ld_cutoff_ < 1) LOGGER << "Pruning SNPs with maximum LD cutoff " << options_.ld_cutoff_ << std::endl;
     std::vector<std::vector<int>> snp_set_indx;
     std::vector<int> set_chr, set_start_bp, set_end_bp;
-    segmentBlocks(options_.segmentSize, snp_set_indx, set_chr, set_start_bp, set_end_bp);
+    segment_blocks(options_.segment_size_, snp_set_indx, set_chr, set_start_bp, set_end_bp);
     int set_num = snp_set_indx.size();
     std::vector<double> set_pval(set_num), chisq_o(set_num), min_snp_pval(set_num);
     std::vector<std::string> min_snp_name(set_num);
@@ -306,7 +306,7 @@ void SBATWorkflow::runSegment() {
 
     std::string rgoodsnpfile = out_ + ".seg.snpset";
     std::ofstream rogoodsnp;
-    if (options_.writeSnpset) rogoodsnp.open(rgoodsnpfile.c_str());
+    if (options_.write_snpset_) rogoodsnp.open(rgoodsnpfile.c_str());
 
     for (i = 0; i < set_num; i++) {
         bool skip = false;
@@ -322,30 +322,30 @@ void SBATWorkflow::runSegment() {
             snp_num_in_set[i] = 0;
             continue;
         }
-        const SBAT::SetResult result = SBAT::evaluateSet(
-            snp_indx, snp_name, snp_pval, snp_chisq, options_.ldCutoff,
-            [this, cutoff = options_.ldCutoff](const std::vector<int>& indices) {
+        const sbat::SetResult result = sbat::evaluate_set(
+            snp_indx, snp_name, snp_pval, snp_chisq, options_.ld_cutoff_,
+            [this, cutoff = options_.ld_cutoff_](const std::vector<int>& indices) {
                 std::vector<int> lambda_indices(indices);
                 Eigen::VectorXd eigenval;
                 int count = 0;
                 std::vector<int> subset;
-                calculateLambda(lambda_indices, eigenval, count, cutoff, subset);
-                return SBAT::Result{Eigen::MatrixXf(), subset, count, eigenval};
+                calculate_lambda(lambda_indices, eigenval, count, cutoff, subset);
+                return sbat::Result{Eigen::MatrixXf(), subset, count, eigenval};
             });
-        chisq_o[i] = result.chisq;
-        snp_num_in_set[i] = result.count;
-        set_pval[i] = result.pvalue;
-        min_snp_pval[i] = result.topPvalue;
-        min_snp_name[i] = result.topName;
+        chisq_o[i] = result.chisq_;
+        snp_num_in_set[i] = result.count_;
+        set_pval[i] = result.pvalue_;
+        min_snp_pval[i] = result.top_pvalue_;
+        min_snp_name[i] = result.top_name_;
 
-        if (options_.writeSnpset && result.multiSNP) {
-            SBAT::RetainedSubset subset{"SEG" + std::to_string(i) + ":" + std::to_string(set_start_bp[i]) + "-" +
+        if (options_.write_snpset_ && result.multi_snp_) {
+            sbat::RetainedSubset subset{"SEG" + std::to_string(i) + ":" + std::to_string(set_start_bp[i]) + "-" +
                                             std::to_string(set_end_bp[i]),
                                         {}};
-            for (int index : result.subset) {
-                subset.snpNames.push_back(snp_name[snp_indx[index]]);
+            for (int index : result.subset_) {
+                subset.snp_names_.push_back(snp_name[snp_indx[index]]);
             }
-            SBAT::writeRetainedSubset(rogoodsnp, subset);
+            sbat::write_retained_subset(rogoodsnp, subset);
         }
 
         if ((i + 1) % 100 == 0 || (i + 1) == set_num) LOGGER << i + 1 << " of " << set_num << " sets.\r";
@@ -355,38 +355,38 @@ void SBATWorkflow::runSegment() {
     LOGGER << "\nSaving the results of the segment-based fastBAT analysis to [" + filename + "] ..." << std::endl;
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    std::vector<SBAT::SegmentRecord> records;
+    std::vector<sbat::SegmentRecord> records;
     for (i = 0; i < set_num; i++) {
         records.push_back({set_chr[i], set_start_bp[i], set_end_bp[i], snp_num_in_set[i], chisq_o[i],
                            set_pval[i], min_snp_pval[i], min_snp_name[i]});
     }
-    SBAT::writeSegmentFastBAT(ofile, records);
+    sbat::write_segment_fast_bat(ofile, records);
     ofile.close();
-    if (options_.writeSnpset) {
+    if (options_.write_snpset_) {
         LOGGER << "The SNP sets have been saved in file [" << rgoodsnpfile << "]." << std::endl;
         rogoodsnp.close();
     }
 }
 
-void SBATWorkflow::segmentBlocks(int seg_size, std::vector<std::vector<int>>& snp_set_indx, std::vector<int>& set_chr, std::vector<int>& set_start_bp, std::vector<int>& set_end_bp) {
-    const std::vector<SBAT::Segment> segments = SBAT::makeSegments(include_, chr_, bp_, seg_size);
+void SBATWorkflow::segment_blocks(int seg_size, std::vector<std::vector<int>>& snp_set_indx, std::vector<int>& set_chr, std::vector<int>& set_start_bp, std::vector<int>& set_end_bp) {
+    const std::vector<sbat::Segment> segments = sbat::make_segments(include_, chr_, bp_, seg_size);
     snp_set_indx.clear();
     set_chr.clear();
     set_start_bp.clear();
     set_end_bp.clear();
-    for (const SBAT::Segment& segment : segments) {
-        snp_set_indx.push_back(segment.indices);
-        set_chr.push_back(segment.chromosome);
-        set_start_bp.push_back(segment.start);
-        set_end_bp.push_back(segment.end);
+    for (const sbat::Segment& segment : segments) {
+        snp_set_indx.push_back(segment.indices_);
+        set_chr.push_back(segment.chromosome_);
+        set_start_bp.push_back(segment.start_);
+        set_end_bp.push_back(segment.end_);
     }
 }
 
-void SBATWorkflow::calculateLambda(std::vector<int>& snp_indx, Eigen::VectorXd& eigenval, int& snp_count, double ld_cutoff, std::vector<int>& sub_indx) {
+void SBATWorkflow::calculate_lambda(std::vector<int>& snp_indx, Eigen::VectorXd& eigenval, int& snp_count, double ld_cutoff, std::vector<int>& sub_indx) {
     Eigen::MatrixXf genotypes;
     make_x_mat_subset(genotypes, snp_indx, false);
-    SBAT::Result result = SBAT::calculateLambda(genotypes, ld_cutoff);
-    sub_indx = std::move(result.subset);
-    snp_count = result.count;
-    eigenval = std::move(result.eigenvalues);
+    sbat::Result result = sbat::calculate_lambda(genotypes, ld_cutoff);
+    sub_indx = std::move(result.subset_);
+    snp_count = result.count_;
+    eigenval = std::move(result.eigenvalues_);
 }

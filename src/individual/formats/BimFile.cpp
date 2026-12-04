@@ -5,8 +5,8 @@
 #include <istream>
 #include <string>
 
-namespace BimFile {
-Records readTokenBim(std::istream& input) {
+namespace bim_file {
+Records read_token_bim(std::istream& input) {
     Records records;
     int int_token = 0;
     std::string text_token = "0";
@@ -15,20 +15,20 @@ Records readTokenBim(std::istream& input) {
     while (input) {
         input >> int_token;
         if (input.eof()) break;
-        records.chromosomes.push_back(int_token);
+        records.chromosomes_.push_back(int_token);
         input >> str_buf;
-        records.snpNames.push_back(str_buf);
+        records.snp_names_.push_back(str_buf);
         input >> double_token;
-        records.geneticDistances.push_back(double_token);
+        records.genetic_distances_.push_back(double_token);
         input >> int_token;
-        records.positions.push_back(int_token);
+        records.positions_.push_back(int_token);
         input >> text_token;
-        toUpper(text_token);
-        records.allele1.push_back(text_token);
+        to_upper(text_token);
+        records.allele1_.push_back(text_token);
         input >> text_token;
-        toUpper(text_token);
-        records.allele2.push_back(text_token);
+        to_upper(text_token);
+        records.allele2_.push_back(text_token);
     }
     return records;
 }
-} // namespace BimFile
+} // namespace bim_file

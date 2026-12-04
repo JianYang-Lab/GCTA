@@ -32,8 +32,8 @@ class ReferenceData {
 
   protected:
     virtual void load() = 0;
-    std::map<int, GenoBufItem> geno_items;
-    bool loaded = false;
+    std::map<int, GenoBufItem> geno_items_;
+    bool loaded_ = false;
 };
 
 class V2ReferenceData : public ReferenceData {
@@ -41,8 +41,8 @@ class V2ReferenceData : public ReferenceData {
     V2ReferenceData();
 
   private:
-    std::unique_ptr<Pheno> pheno;
-    std::unique_ptr<Marker> marker;
-    std::unique_ptr<Geno> geno;
+    std::unique_ptr<Pheno> pheno_;
+    std::unique_ptr<Marker> marker_;
+    std::unique_ptr<Geno> geno_;
     void load() override;
 };

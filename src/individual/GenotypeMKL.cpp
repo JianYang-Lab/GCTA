@@ -20,13 +20,13 @@
 void GenotypeData::make_x_mat_mkl(float* genotypes) {
     if (mu_.empty()) calcu_mu();
 
-    MLMAGenotype::recode(genotypes, keep_, include_, dosage_flag_, geno_dose_, snp_1_, snp_2_, allele1_, ref_a_);
+    mlma_genotype::recode(genotypes, keep_, include_, dosage_flag_, geno_dose_, snp_1_, snp_2_, allele1_, ref_a_);
 }
 
 void GenotypeData::std_x_mat_mkl(float* genotypes, std::vector<double>& sd_snp, bool miss_with_mu) {
     if (mu_.empty()) calcu_mu();
 
-    MLMAGenotype::standardize(genotypes, sd_snp, miss_with_mu, keep_, include_, mu_, dosage_flag_);
+    mlma_genotype::standardize(genotypes, sd_snp, miss_with_mu, keep_, include_, mu_, dosage_flag_);
 }
 
 ////////////
@@ -43,5 +43,5 @@ void GenotypeData::make_grm_mkl(bool inbred) {
     std::vector<double> sd_snp;
     std_x_mat_mkl(geno_mkl_, sd_snp, false);
 
-    MLMAGrm::assemble(geno_mkl_, grm_mkl_, grm_n_, sd_snp, inbred, num_indi, num_snp);
+    mlma_grm::assemble(geno_mkl_, grm_mkl_, grm_n_, sd_snp, inbred, num_indi, num_snp);
 }

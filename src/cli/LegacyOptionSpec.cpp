@@ -12,7 +12,7 @@
 namespace cli {
 namespace {
 
-std::vector<OptionSpec> makeAllOptionSpecs() {
+std::vector<OptionSpec> make_all_option_specs() {
     std::vector<OptionSpec> specs = {
         {"--thread-num",
          static_cast<cli::OptionId>(cli::LegacyOptionId::ThreadNum),
@@ -452,7 +452,7 @@ std::vector<OptionSpec> makeAllOptionSpecs() {
          static_cast<cli::OptionId>(cli::LegacyOptionId::CojoBackward),
          OptionValueKind::Flag, OptionArity::Zero},
         {"--cojo-top-SNPs",
-         static_cast<cli::OptionId>(cli::LegacyOptionId::CojoTopSNPs),
+         static_cast<cli::OptionId>(cli::LegacyOptionId::CojoTopSnps),
          OptionValueKind::Integer, OptionArity::One},
         {"--cojo-actual-geno",
          static_cast<cli::OptionId>(cli::LegacyOptionId::CojoActualGeno),
@@ -641,8 +641,8 @@ std::vector<OptionSpec> makeAllOptionSpecs() {
     };
     std::set<std::string_view> flags;
     for (const OptionSpec& spec : specs) {
-        if (!flags.insert(spec.flag).second) {
-            throw std::logic_error("duplicate option flag \"" + std::string(spec.flag) + "\"");
+        if (!flags.insert(spec.flag_).second) {
+            throw std::logic_error("duplicate option flag \"" + std::string(spec.flag_) + "\"");
         }
     }
     return specs;
@@ -650,39 +650,39 @@ std::vector<OptionSpec> makeAllOptionSpecs() {
 
 } // namespace
 
-const std::vector<OptionSpec>& allOptionSpecs() {
-    static const std::vector<OptionSpec> specs = makeAllOptionSpecs();
+const std::vector<OptionSpec>& all_option_specs() {
+    static const std::vector<OptionSpec> specs = make_all_option_specs();
     return specs;
 }
 
-const OptionRegistry& legacyOptionRegistry() {
+const OptionRegistry& legacy_option_registry() {
     static const OptionRegistry registry = [] {
         std::vector<OptionSpec> specs;
-        for (const OptionSpec& spec : allOptionSpecs()) {
-            if (spec.id >= 0) specs.push_back(spec);
+        for (const OptionSpec& spec : all_option_specs()) {
+            if (spec.id_ >= 0) specs.push_back(spec);
         }
         return OptionRegistry(std::move(specs));
     }();
     return registry;
 }
 
-std::vector<std::string> v2SupportedFlags() {
+std::vector<std::string> v2_supported_flags() {
     std::vector<std::string> flags;
-    for (const OptionSpec& spec : allOptionSpecs()) {
-        if (spec.v2) flags.emplace_back(spec.flag);
+    for (const OptionSpec& spec : all_option_specs()) {
+        if (spec.v2_) flags.emplace_back(spec.flag_);
     }
     return flags;
 }
 
-const OptionRegistry& v2OptionRegistry() {
+const OptionRegistry& v2_option_registry() {
     static const OptionRegistry registry = [] {
         std::vector<OptionSpec> specs;
-        for (const OptionSpec& spec : allOptionSpecs()) {
-            if (!spec.v2) continue;
-            OptionSpec v2Spec = spec;
-            v2Spec.kind = OptionValueKind::Opaque;
-            v2Spec.arity = OptionArity::Any;
-            specs.push_back(v2Spec);
+        for (const OptionSpec& spec : all_option_specs()) {
+            if (!spec.v2_) continue;
+            OptionSpec v2_spec = spec;
+            v2_spec.kind_ = OptionValueKind::Opaque;
+            v2_spec.arity_ = OptionArity::Any;
+            specs.push_back(v2_spec);
         }
         return OptionRegistry(std::move(specs));
     }();

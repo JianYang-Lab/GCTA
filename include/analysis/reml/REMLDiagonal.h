@@ -2,7 +2,7 @@
 
 #include <Eigen/Dense>
 
-namespace REMLDiagonal {
+namespace reml_diagonal {
 template <typename Scalar>
 using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 
@@ -18,8 +18,8 @@ using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 // guard is applied, so the caller must supply a matrix with non-zero
 // diagonals.
 template <typename Scalar>
-void normalizeToUnitDiagonal(Matrix<Scalar>& matrix);
+void normalize_to_unit_diagonal(Matrix<Scalar>& matrix);
 
-extern template void normalizeToUnitDiagonal<float>(Matrix<float>&);
-extern template void normalizeToUnitDiagonal<double>(Matrix<double>&);
-} // namespace REMLDiagonal
+extern template void normalize_to_unit_diagonal<float>(Matrix<float>&);
+extern template void normalize_to_unit_diagonal<double>(Matrix<double>&);
+} // namespace reml_diagonal

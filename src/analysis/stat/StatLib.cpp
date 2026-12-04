@@ -30,7 +30,7 @@
 #include <numeric>
 #include <vector>
 
-namespace StatLib {
+namespace stat_lib {
 boost::math::chi_squared dist1(1);
 boost::math::chi_squared dist2(2);
 boost::math::normal_distribution<> norm_dist(0.0, 1.0);
@@ -79,22 +79,22 @@ double qchisqd1(double value) {
     }
 }
 
-Eigen::VectorXd weightBetaMAF(const Eigen::VectorXd& MAF, double weight_alpha, double weight_beta) {
+Eigen::VectorXd weight_beta_maf(const Eigen::VectorXd& maf, double weight_alpha, double weight_beta) {
     boost::math::beta_distribution<> beta_weight(weight_alpha, weight_beta);
-    int p_len = MAF.size();
+    int p_len = maf.size();
     Eigen::VectorXd weights(p_len);
     for (int i = 0; i < p_len; i++) {
-        double af = MAF[i];
+        double af = maf[i];
         weights[i] = boost::math::pdf(beta_weight, af);
     }
     return weights;
 }
 
-double pnorm(double value, bool bLowerTail) {
+double pnorm(double value, bool b_lower_tail) {
     if (!std::isfinite(value)) {
         return std::numeric_limits<double>::quiet_NaN();
     }
-    if (bLowerTail) {
+    if (b_lower_tail) {
         return boost::math::cdf(norm_dist, value);
     } else {
         return boost::math::cdf(boost::math::complement(norm_dist, value));
@@ -157,12 +157,12 @@ double cov(const std::vector<double>& values_x, const std::vector<double>& value
     return covariance;
 }
 
-bool nearlyEqual(double lhs, double rhs) {
+bool nearly_equal(double lhs, double rhs) {
     if (std::fabs(lhs - rhs) < std::numeric_limits<double>::epsilon()) return true;
     return false;
 }
 
-bool nearlyNotEqual(double lhs, double rhs) {
+bool nearly_not_equal(double lhs, double rhs) {
     if (std::fabs(lhs - rhs) >= std::numeric_limits<double>::epsilon()) return true;
     return false;
 }
@@ -171,13 +171,13 @@ bool nearlyNotEqual(double lhs, double rhs) {
 // instead of reading sign bits, so it keeps -0.0 unchanged when both arguments
 // are non-negative, treats -0.0 as a non-negative sign, and treats a NaN sign as
 // negative, while copysign follows the sign bit of its second argument.
-double Sign(const double& value, const double& sign) {
+double sign(const double& value, const double& sign) {
     return sign >= 0 ? (value >= 0 ? value : -value) : (value >= 0 ? -value : value);
 }
 
 // dimension rank size,  contrast_matrix shall be dimension * dimension double memory.
 //  return true, success; false, unsuccess
-bool rankContrast(int dimension, double* contrast_matrix) {
+bool rank_contrast(int dimension, double* contrast_matrix) {
     double mean = 1.0 - (1.0 + dimension) / 2.0;
 
     // outer op
@@ -244,4 +244,4 @@ bool rankContrast(int dimension, double* contrast_matrix) {
     return true;
 }
 
-} // namespace StatLib
+} // namespace stat_lib

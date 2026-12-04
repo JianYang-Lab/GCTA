@@ -15,23 +15,23 @@
 namespace cli {
 namespace {
 
-constexpr std::string_view kTerminator = "gcta";
+constexpr std::string_view K_TERMINATOR = "gcta";
 
-bool isTerminator(std::string_view token) {
-    return token == kTerminator;
+bool is_terminator(std::string_view token) {
+    return token == K_TERMINATOR;
 }
 
-bool startsWithDoubleDash(std::string_view token) {
+bool starts_with_double_dash(std::string_view token) {
     return token.substr(0, 2) == "--";
 }
 
-std::string_view withoutLeadingPlus(std::string_view value) {
+std::string_view without_leading_plus(std::string_view value) {
     if (!value.empty() && value.front() == '+') value.remove_prefix(1);
     return value;
 }
 
-bool parseInteger(std::string_view value, std::int64_t& parsed) {
-    value = withoutLeadingPlus(value);
+bool parse_integer(std::string_view value, std::int64_t& parsed) {
+    value = without_leading_plus(value);
     if (value.empty()) return false;
     const char* const begin = value.data();
     const char* const end = begin + value.size();
@@ -39,8 +39,8 @@ bool parseInteger(std::string_view value, std::int64_t& parsed) {
     return result.ec == std::errc() && result.ptr == end;
 }
 
-bool parseReal(std::string_view value, double& parsed) {
-    value = withoutLeadingPlus(value);
+bool parse_real(std::string_view value, double& parsed) {
+    value = without_leading_plus(value);
     if (value.empty()) return false;
     const char* const begin = value.data();
     const char* const end = begin + value.size();
@@ -49,27 +49,27 @@ bool parseReal(std::string_view value, double& parsed) {
     return result.ec == std::errc() && result.ptr == end;
 }
 
-[[noreturn]] void throwMissingValue(std::string_view flag) {
+[[noreturn]] void throw_missing_value(std::string_view flag) {
     throw OptionError("missing value for option \"" + std::string(flag) + "\"");
 }
 
-void collectLookaheadValues(int& index, int argc, char* const argv[],
-                            std::vector<std::string>& values,
-                            bool stopAtSentinel) {
-    while (index + 1 < argc && !startsWithDoubleDash(argv[index + 1]) && (!stopAtSentinel || !isTerminator(argv[index + 1]))) {
+void collect_lookahead_values(int& index, int argc, char* const argv[],
+                              std::vector<std::string>& values,
+                              bool stop_at_sentinel) {
+    while (index + 1 < argc && !starts_with_double_dash(argv[index + 1]) && (!stop_at_sentinel || !is_terminator(argv[index + 1]))) {
         values.emplace_back(argv[++index]);
     }
 }
 
-void validateValues(const OptionSpec& spec,
-                    const std::vector<std::string>& values) {
-    switch (spec.kind) {
+void validate_values(const OptionSpec& spec,
+                     const std::vector<std::string>& values) {
+    switch (spec.kind_) {
     case OptionValueKind::Integer:
     case OptionValueKind::IntegerList:
         for (const std::string& value : values) {
             std::int64_t parsed = 0;
-            if (!parseInteger(value, parsed)) {
-                throw OptionError("invalid integer value \"" + value + "\" for option \"" + std::string(spec.flag) + "\"");
+            if (!parse_integer(value, parsed)) {
+                throw OptionError("invalid integer value \"" + value + "\" for option \"" + std::string(spec.flag_) + "\"");
             }
         }
         break;
@@ -77,11 +77,11 @@ void validateValues(const OptionSpec& spec,
     case OptionValueKind::RealList:
         for (const std::string& value : values) {
             double parsed = 0.0;
-            if (!parseReal(value, parsed)) {
-                throw OptionError("invalid real value \"" + value + "\" for option \"" + std::string(spec.flag) + "\"");
+            if (!parse_real(value, parsed)) {
+                throw OptionError("invalid real value \"" + value + "\" for option \"" + std::string(spec.flag_) + "\"");
             }
             if (!std::isfinite(parsed)) {
-                throw OptionError("non-finite real value \"" + value + "\" for option \"" + std::string(spec.flag) + "\"");
+                throw OptionError("non-finite real value \"" + value + "\" for option \"" + std::string(spec.flag_) + "\"");
             }
         }
         break;
@@ -96,17 +96,17 @@ void validateValues(const OptionSpec& spec,
 } // namespace
 
 const std::string& ParsedOption::text(std::size_t index) const {
-    if (index >= values.size()) {
-        throw OptionError("value index " + std::to_string(index) + " out of range for option \"" + flag + "\"");
+    if (index >= values_.size()) {
+        throw OptionError("value index " + std::to_string(index) + " out of range for option \"" + flag_ + "\"");
     }
-    return values[index];
+    return values_[index];
 }
 
 std::int64_t ParsedOption::integer(std::size_t index) const {
     const std::string& value = text(index);
     std::int64_t parsed = 0;
-    if (!parseInteger(value, parsed)) {
-        throw OptionError("invalid integer value \"" + value + "\" for option \"" + flag + "\"");
+    if (!parse_integer(value, parsed)) {
+        throw OptionError("invalid integer value \"" + value + "\" for option \"" + flag_ + "\"");
     }
     return parsed;
 }
@@ -114,44 +114,44 @@ std::int64_t ParsedOption::integer(std::size_t index) const {
 double ParsedOption::real(std::size_t index) const {
     const std::string& value = text(index);
     double parsed = 0.0;
-    if (!parseReal(value, parsed) || !std::isfinite(parsed)) {
-        throw OptionError("invalid real value \"" + value + "\" for option \"" + flag + "\"");
+    if (!parse_real(value, parsed) || !std::isfinite(parsed)) {
+        throw OptionError("invalid real value \"" + value + "\" for option \"" + flag_ + "\"");
     }
     return parsed;
 }
 
-ParseResult parseCommandLine(const OptionRegistry& registry, int argc,
-                             char* const argv[],
-                             UnknownOptionPolicy unknownPolicy,
-                             bool stopAtSentinel) {
+ParseResult parse_command_line(const OptionRegistry& registry, int argc,
+                               char* const argv[],
+                               UnknownOptionPolicy unknown_policy,
+                               bool stop_at_sentinel) {
     ParseResult result;
     int index = 1;
     while (index < argc) {
         const std::string flag(argv[index]);
-        if (stopAtSentinel && isTerminator(flag)) break;
+        if (stop_at_sentinel && is_terminator(flag)) break;
 
         const OptionSpec* const spec = registry.find(flag);
         if (spec == nullptr) {
-            if (unknownPolicy == UnknownOptionPolicy::Stop) {
-                result.unknownIndex = static_cast<std::size_t>(index);
+            if (unknown_policy == UnknownOptionPolicy::Stop) {
+                result.unknown_index_ = static_cast<std::size_t>(index);
                 break;
             }
-            if (unknownPolicy == UnknownOptionPolicy::Collect) {
-                if (startsWithDoubleDash(flag)) {
+            if (unknown_policy == UnknownOptionPolicy::Collect) {
+                if (starts_with_double_dash(flag)) {
                     ParsedOption option;
-                    option.id = -1;
-                    option.flag = flag;
-                    option.argvIndex = static_cast<std::size_t>(index);
-                    collectLookaheadValues(index, argc, argv, option.values,
-                                           stopAtSentinel);
-                    result.options.push_back(std::move(option));
+                    option.id_ = -1;
+                    option.flag_ = flag;
+                    option.argv_index_ = static_cast<std::size_t>(index);
+                    collect_lookahead_values(index, argc, argv, option.values_,
+                                             stop_at_sentinel);
+                    result.options_.push_back(std::move(option));
                     index++;
                     continue;
                 }
-                if (result.options.empty()) {
+                if (result.options_.empty()) {
                     throw OptionError("an option must start with \"--\": " + flag);
                 }
-                result.options.back().values.push_back(flag);
+                result.options_.back().values_.push_back(flag);
                 index++;
                 continue;
             }
@@ -159,69 +159,69 @@ ParseResult parseCommandLine(const OptionRegistry& registry, int argc,
         }
 
         ParsedOption option;
-        option.id = spec->id;
-        option.flag = flag;
-        option.argvIndex = static_cast<std::size_t>(index);
+        option.id_ = spec->id_;
+        option.flag_ = flag;
+        option.argv_index_ = static_cast<std::size_t>(index);
 
-        switch (spec->arity) {
+        switch (spec->arity_) {
         case OptionArity::Zero:
             index++;
             break;
         case OptionArity::One:
-            if (index + 1 >= argc) throwMissingValue(flag);
-            option.values.emplace_back(argv[index + 1]);
+            if (index + 1 >= argc) throw_missing_value(flag);
+            option.values_.emplace_back(argv[index + 1]);
             index += 2;
             break;
         case OptionArity::Two:
-            if (index + 2 >= argc) throwMissingValue(flag);
-            option.values.emplace_back(argv[index + 1]);
-            option.values.emplace_back(argv[index + 2]);
+            if (index + 2 >= argc) throw_missing_value(flag);
+            option.values_.emplace_back(argv[index + 1]);
+            option.values_.emplace_back(argv[index + 2]);
             index += 3;
             break;
         case OptionArity::Three:
-            if (index + 3 >= argc) throwMissingValue(flag);
-            option.values.emplace_back(argv[index + 1]);
-            option.values.emplace_back(argv[index + 2]);
-            option.values.emplace_back(argv[index + 3]);
+            if (index + 3 >= argc) throw_missing_value(flag);
+            option.values_.emplace_back(argv[index + 1]);
+            option.values_.emplace_back(argv[index + 2]);
+            option.values_.emplace_back(argv[index + 3]);
             index += 4;
             break;
         case OptionArity::OneOrMore:
-            collectLookaheadValues(index, argc, argv, option.values,
-                                   stopAtSentinel);
-            if (option.values.empty()) throwMissingValue(flag);
+            collect_lookahead_values(index, argc, argv, option.values_,
+                                     stop_at_sentinel);
+            if (option.values_.empty()) throw_missing_value(flag);
             index++;
             break;
         case OptionArity::OneOrTwo:
-            collectLookaheadValues(index, argc, argv, option.values,
-                                   stopAtSentinel);
-            if (option.values.empty() || option.values.size() > 2) {
-                throw OptionError("option \"" + flag + "\" expects one or two values, got " + std::to_string(option.values.size()));
+            collect_lookahead_values(index, argc, argv, option.values_,
+                                     stop_at_sentinel);
+            if (option.values_.empty() || option.values_.size() > 2) {
+                throw OptionError("option \"" + flag + "\" expects one or two values, got " + std::to_string(option.values_.size()));
             }
             index++;
             break;
         case OptionArity::OptionalOne:
-            if (index + 1 < argc && !startsWithDoubleDash(argv[index + 1]) && (!stopAtSentinel || !isTerminator(argv[index + 1]))) {
-                option.values.emplace_back(argv[++index]);
+            if (index + 1 < argc && !starts_with_double_dash(argv[index + 1]) && (!stop_at_sentinel || !is_terminator(argv[index + 1]))) {
+                option.values_.emplace_back(argv[++index]);
             }
             index++;
             break;
         case OptionArity::ZeroOrAtLeastTwo:
-            collectLookaheadValues(index, argc, argv, option.values,
-                                   stopAtSentinel);
-            if (option.values.size() == 1) {
+            collect_lookahead_values(index, argc, argv, option.values_,
+                                     stop_at_sentinel);
+            if (option.values_.size() == 1) {
                 throw OptionError("option \"" + flag + "\" expects zero or at least two values, got 1");
             }
             index++;
             break;
         case OptionArity::Any:
-            collectLookaheadValues(index, argc, argv, option.values,
-                                   stopAtSentinel);
+            collect_lookahead_values(index, argc, argv, option.values_,
+                                     stop_at_sentinel);
             index++;
             break;
         }
 
-        validateValues(*spec, option.values);
-        result.options.push_back(std::move(option));
+        validate_values(*spec, option.values_);
+        result.options_.push_back(std::move(option));
     }
     return result;
 }

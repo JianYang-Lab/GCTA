@@ -56,7 +56,7 @@ std::string uppercase(std::string value) {
 }
 
 double median(const std::vector<double>& values) {
-    return values.empty() ? 0.0 : StatLib::median(values);
+    return values.empty() ? 0.0 : stat_lib::median(values);
 }
 
 std::vector<std::string> read_snp_metafile(const std::string& filename, std::map<std::string, int>& gws_snp_name_map, double thresh) {

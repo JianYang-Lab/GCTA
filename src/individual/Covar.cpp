@@ -39,22 +39,22 @@
 #include <string>
 #include <vector>
 
-std::map<std::string, std::string> Covar::options;
+std::map<std::string, std::string> Covar::options_;
 
-bool common_3vector(std::vector<std::string>** idListP, std::vector<std::vector<double>>** valueP,
-                    std::vector<std::string>* target_id, std::vector<std::vector<double>>** targetP) {
+bool common_3vector(std::vector<std::string>** id_list_p, std::vector<std::vector<double>>** value_p,
+                    std::vector<std::string>* target_id, std::vector<std::vector<double>>** target_p) {
 
     // can't be (*idlist)[0], this get the first element
-    std::vector<std::string>& s1 = *(idListP[0]);
-    std::vector<std::string>& s2 = *(idListP[1]);
-    std::vector<std::string>& s3 = *(idListP[2]);
-    std::vector<std::string>& s4 = *(idListP[3]);
+    std::vector<std::string>& s1 = *(id_list_p[0]);
+    std::vector<std::string>& s2 = *(id_list_p[1]);
+    std::vector<std::string>& s3 = *(id_list_p[2]);
+    std::vector<std::string>& s4 = *(id_list_p[3]);
     if (s1.size() == 0 || s2.size() == 0) {
         return false;
     }
 
     std::vector<int> s1_index, s2_index;
-    commonIndicesSortedFirst(s1, s2, s1_index, s2_index);
+    common_indices_sorted_first(s1, s2, s1_index, s2_index);
     int remain_size = s1_index.size();
     if (remain_size == 0) {
         return false;
@@ -67,7 +67,7 @@ bool common_3vector(std::vector<std::string>** idListP, std::vector<std::vector<
     std::vector<int> s3_index, s4_index;
     if (s3.size() != 0) {
         std::vector<int> sa_index;
-        commonIndicesSortedFirst(sample_id, s3, sa_index, s3_index);
+        common_indices_sorted_first(sample_id, s3, sa_index, s3_index);
         remain_size = sa_index.size();
         if (remain_size == 0) {
             return false;
@@ -92,7 +92,7 @@ bool common_3vector(std::vector<std::string>** idListP, std::vector<std::vector<
 
         if (s4.size() != 0) {
             std::vector<int> sc_index;
-            commonIndicesSortedFirst(sample_id, s4, sc_index, s4_index);
+            common_indices_sorted_first(sample_id, s4, sc_index, s4_index);
             remain_size = sc_index.size();
             if (remain_size == 0) {
                 return false;
@@ -125,14 +125,14 @@ bool common_3vector(std::vector<std::string>** idListP, std::vector<std::vector<
     std::transform(s1_index.begin(), s1_index.end(), target_id->begin(),
                    [&s1](int pos) { return s1[pos]; });
 
-    auto& value1 = *valueP[0];
-    auto& value2 = *valueP[1];
-    auto& value3 = *valueP[2];
-    auto& value4 = *valueP[3];
-    auto& targetvalue1 = *targetP[0];
-    auto& targetvalue2 = *targetP[1];
-    auto& targetvalue3 = *targetP[2];
-    auto& targetvalue4 = *targetP[3];
+    auto& value1 = *value_p[0];
+    auto& value2 = *value_p[1];
+    auto& value3 = *value_p[2];
+    auto& value4 = *value_p[3];
+    auto& targetvalue1 = *target_p[0];
+    auto& targetvalue2 = *target_p[1];
+    auto& targetvalue3 = *target_p[2];
+    auto& targetvalue4 = *target_p[3];
 
     std::vector<std::vector<double>>* values[] = {&value1, &value2, &value3, &value4};
     std::vector<int>* indicies[] = {&s1_index, &s2_index, &s3_index, &s4_index};
@@ -158,55 +158,55 @@ Covar::Covar() {
     std::vector<std::string> samples_qcovar, samples_covar, samples_rcovar, samples_envir;
     std::vector<std::vector<double>> qcovar_values, covar_values, rcovar_values, envir_values;
 
-    if (options.find("qcovar") != options.end()) {
-        std::string filename = options["qcovar"];
+    if (options_.find("qcovar") != options_.end()) {
+        std::string filename = options_["qcovar"];
         LOGGER.i(0, "Reading quantitative covariates from [" + filename + "].");
         read_covar(filename, samples_qcovar, &qcovar_values, nullptr, nullptr);
-        if (hasDuplicate(samples_qcovar)) {
+        if (has_duplicate(samples_qcovar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(qcovar_values.size()) + " covariates of " + std::to_string(samples_qcovar.size()) + " samples to be included.");
     }
 
-    if (options.find("covar") != options.end()) {
-        std::string filename = options["covar"];
+    if (options_.find("covar") != options_.end()) {
+        std::string filename = options_["covar"];
         LOGGER.i(0, "Reading discrete covariates from [" + filename + "].");
-        read_covar(filename, samples_covar, &covar_values, &labels_covar, nullptr);
-        if (hasDuplicate(samples_covar)) {
+        read_covar(filename, samples_covar, &covar_values, &labels_covar_, nullptr);
+        if (has_duplicate(samples_covar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(covar_values.size()) + " covariates of " + std::to_string(samples_covar.size()) + " samples to be included.");
     }
 
-    if (options.find("rcovar") != options.end()) {
-        std::string filename = options["rcovar"];
+    if (options_.find("rcovar") != options_.end()) {
+        std::string filename = options_["rcovar"];
         LOGGER.i(0, "Reading ranked covariates from [" + filename + "].");
-        read_covar(filename, samples_rcovar, &rcovar_values, &labels_rcovar, nullptr);
-        if (hasDuplicate(samples_rcovar)) {
+        read_covar(filename, samples_rcovar, &rcovar_values, &labels_rcovar_, nullptr);
+        if (has_duplicate(samples_rcovar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(rcovar_values.size()) + " covariates of " + std::to_string(samples_rcovar.size()) + " samples to be included.");
     }
 
-    if (options.find("envir") != options.end()) {
-        std::string filename = options["envir"];
+    if (options_.find("envir") != options_.end()) {
+        std::string filename = options_["envir"];
         LOGGER.i(0, "Reading environment variable from [" + filename + "].");
         read_covar(filename, samples_envir, &envir_values, nullptr, nullptr);
-        if (hasDuplicate(samples_envir)) {
+        if (has_duplicate(samples_envir)) {
             LOGGER.e(0, "environment variable can't have duplicate FID+IID.");
         }
         LOGGER.i(0, std::to_string(envir_values.size()) + " environment variable of " + std::to_string(samples_envir.size()) + " samples to be included.");
     }
 
-    this->rcovar.resize(rcovar_values.size());
-    this->covar.resize(covar_values.size());
-    this->qcovar.resize(qcovar_values.size());
-    this->envir.resize(envir_values.size());
+    this->rcovar_.resize(rcovar_values.size());
+    this->covar_.resize(covar_values.size());
+    this->qcovar_.resize(qcovar_values.size());
+    this->envir_.resize(envir_values.size());
 
     int flags_samples = (samples_qcovar.size() != 0) + (samples_covar.size() != 0) * 10 +
                         (samples_rcovar.size() != 0) * 100 + (samples_envir.size() != 0) * 1000;
 
-    std::vector<std::string>* idList[4];
+    std::vector<std::string>* id_list[4];
     std::vector<std::vector<double>>* values[4];
     std::vector<std::vector<double>>* targets[4];
 
@@ -214,202 +214,202 @@ Covar::Covar() {
     case 0:
         return;
     case 1:
-        sample_id = samples_qcovar;
-        this->qcovar = qcovar_values;
+        sample_id_ = samples_qcovar;
+        this->qcovar_ = qcovar_values;
         return;
     case 10:
-        sample_id = samples_covar;
-        this->covar = covar_values;
-        setCovarMapping(false);
+        sample_id_ = samples_covar;
+        this->covar_ = covar_values;
+        set_covar_mapping(false);
         return;
     case 100:
-        sample_id = samples_rcovar;
-        this->rcovar = rcovar_values;
-        setCovarMapping(true);
+        sample_id_ = samples_rcovar;
+        this->rcovar_ = rcovar_values;
+        set_covar_mapping(true);
         return;
     case 1000:
-        sample_id = samples_envir;
-        this->envir = envir_values;
+        sample_id_ = samples_envir;
+        this->envir_ = envir_values;
         return;
     case 11:
-        idList[0] = &samples_qcovar;
-        idList[1] = &samples_covar;
-        idList[2] = &samples_rcovar;
-        idList[3] = &samples_envir;
+        id_list[0] = &samples_qcovar;
+        id_list[1] = &samples_covar;
+        id_list[2] = &samples_rcovar;
+        id_list[3] = &samples_envir;
         values[0] = &qcovar_values;
         values[1] = &covar_values;
         values[2] = &rcovar_values;
         values[3] = &envir_values;
-        targets[0] = &(this->qcovar);
-        targets[1] = &(this->covar);
-        targets[2] = &(this->rcovar);
-        targets[3] = &(this->envir);
+        targets[0] = &(this->qcovar_);
+        targets[1] = &(this->covar_);
+        targets[2] = &(this->rcovar_);
+        targets[3] = &(this->envir_);
         break;
     case 101:
-        idList[0] = &samples_qcovar;
-        idList[2] = &samples_covar;
-        idList[1] = &samples_rcovar;
-        idList[3] = &samples_envir;
+        id_list[0] = &samples_qcovar;
+        id_list[2] = &samples_covar;
+        id_list[1] = &samples_rcovar;
+        id_list[3] = &samples_envir;
         values[0] = &qcovar_values;
         values[2] = &covar_values;
         values[1] = &rcovar_values;
         values[3] = &envir_values;
-        targets[0] = &(this->qcovar);
-        targets[2] = &(this->covar);
-        targets[1] = &(this->rcovar);
-        targets[3] = &(this->envir);
+        targets[0] = &(this->qcovar_);
+        targets[2] = &(this->covar_);
+        targets[1] = &(this->rcovar_);
+        targets[3] = &(this->envir_);
         break;
     case 110:
-        idList[2] = &samples_qcovar;
-        idList[1] = &samples_covar;
-        idList[0] = &samples_rcovar;
-        idList[3] = &samples_envir;
+        id_list[2] = &samples_qcovar;
+        id_list[1] = &samples_covar;
+        id_list[0] = &samples_rcovar;
+        id_list[3] = &samples_envir;
         values[2] = &qcovar_values;
         values[1] = &covar_values;
         values[0] = &rcovar_values;
         values[3] = &envir_values;
-        targets[2] = &(this->qcovar);
-        targets[1] = &(this->covar);
-        targets[0] = &(this->rcovar);
-        targets[3] = &(this->envir);
+        targets[2] = &(this->qcovar_);
+        targets[1] = &(this->covar_);
+        targets[0] = &(this->rcovar_);
+        targets[3] = &(this->envir_);
         break;
     case 1001:
-        idList[0] = &samples_qcovar;
-        idList[2] = &samples_covar;
-        idList[3] = &samples_rcovar;
-        idList[1] = &samples_envir;
+        id_list[0] = &samples_qcovar;
+        id_list[2] = &samples_covar;
+        id_list[3] = &samples_rcovar;
+        id_list[1] = &samples_envir;
         values[0] = &qcovar_values;
         values[2] = &covar_values;
         values[3] = &rcovar_values;
         values[1] = &envir_values;
-        targets[0] = &(this->qcovar);
-        targets[2] = &(this->covar);
-        targets[3] = &(this->rcovar);
-        targets[1] = &(this->envir);
+        targets[0] = &(this->qcovar_);
+        targets[2] = &(this->covar_);
+        targets[3] = &(this->rcovar_);
+        targets[1] = &(this->envir_);
         break;
     case 1010:
-        idList[2] = &samples_qcovar;
-        idList[0] = &samples_covar;
-        idList[3] = &samples_rcovar;
-        idList[1] = &samples_envir;
+        id_list[2] = &samples_qcovar;
+        id_list[0] = &samples_covar;
+        id_list[3] = &samples_rcovar;
+        id_list[1] = &samples_envir;
         values[2] = &qcovar_values;
         values[0] = &covar_values;
         values[3] = &rcovar_values;
         values[1] = &envir_values;
-        targets[2] = &(this->qcovar);
-        targets[0] = &(this->covar);
-        targets[3] = &(this->rcovar);
-        targets[1] = &(this->envir);
+        targets[2] = &(this->qcovar_);
+        targets[0] = &(this->covar_);
+        targets[3] = &(this->rcovar_);
+        targets[1] = &(this->envir_);
         break;
     case 1100:
-        idList[2] = &samples_qcovar;
-        idList[3] = &samples_covar;
-        idList[0] = &samples_rcovar;
-        idList[1] = &samples_envir;
+        id_list[2] = &samples_qcovar;
+        id_list[3] = &samples_covar;
+        id_list[0] = &samples_rcovar;
+        id_list[1] = &samples_envir;
         values[2] = &qcovar_values;
         values[3] = &covar_values;
         values[0] = &rcovar_values;
         values[1] = &envir_values;
-        targets[2] = &(this->qcovar);
-        targets[3] = &(this->covar);
-        targets[0] = &(this->rcovar);
-        targets[1] = &(this->envir);
+        targets[2] = &(this->qcovar_);
+        targets[3] = &(this->covar_);
+        targets[0] = &(this->rcovar_);
+        targets[1] = &(this->envir_);
         break;
     case 111:
-        idList[0] = &samples_qcovar;
-        idList[1] = &samples_covar;
-        idList[2] = &samples_rcovar;
-        idList[3] = &samples_envir;
+        id_list[0] = &samples_qcovar;
+        id_list[1] = &samples_covar;
+        id_list[2] = &samples_rcovar;
+        id_list[3] = &samples_envir;
         values[0] = &qcovar_values;
         values[1] = &covar_values;
         values[2] = &rcovar_values;
         values[3] = &envir_values;
-        targets[0] = &(this->qcovar);
-        targets[1] = &(this->covar);
-        targets[2] = &(this->rcovar);
-        targets[3] = &(this->envir);
+        targets[0] = &(this->qcovar_);
+        targets[1] = &(this->covar_);
+        targets[2] = &(this->rcovar_);
+        targets[3] = &(this->envir_);
         break;
     case 1011:
-        idList[0] = &samples_qcovar;
-        idList[1] = &samples_covar;
-        idList[3] = &samples_rcovar;
-        idList[2] = &samples_envir;
+        id_list[0] = &samples_qcovar;
+        id_list[1] = &samples_covar;
+        id_list[3] = &samples_rcovar;
+        id_list[2] = &samples_envir;
         values[0] = &qcovar_values;
         values[1] = &covar_values;
         values[3] = &rcovar_values;
         values[2] = &envir_values;
-        targets[0] = &(this->qcovar);
-        targets[1] = &(this->covar);
-        targets[3] = &(this->rcovar);
-        targets[2] = &(this->envir);
+        targets[0] = &(this->qcovar_);
+        targets[1] = &(this->covar_);
+        targets[3] = &(this->rcovar_);
+        targets[2] = &(this->envir_);
         break;
     case 1101:
-        idList[0] = &samples_qcovar;
-        idList[3] = &samples_covar;
-        idList[1] = &samples_rcovar;
-        idList[2] = &samples_envir;
+        id_list[0] = &samples_qcovar;
+        id_list[3] = &samples_covar;
+        id_list[1] = &samples_rcovar;
+        id_list[2] = &samples_envir;
         values[0] = &qcovar_values;
         values[3] = &covar_values;
         values[1] = &rcovar_values;
         values[2] = &envir_values;
-        targets[0] = &(this->qcovar);
-        targets[3] = &(this->covar);
-        targets[1] = &(this->rcovar);
-        targets[2] = &(this->envir);
+        targets[0] = &(this->qcovar_);
+        targets[3] = &(this->covar_);
+        targets[1] = &(this->rcovar_);
+        targets[2] = &(this->envir_);
         break;
     case 1110:
-        idList[3] = &samples_qcovar;
-        idList[1] = &samples_covar;
-        idList[0] = &samples_rcovar;
-        idList[2] = &samples_envir;
+        id_list[3] = &samples_qcovar;
+        id_list[1] = &samples_covar;
+        id_list[0] = &samples_rcovar;
+        id_list[2] = &samples_envir;
         values[3] = &qcovar_values;
         values[1] = &covar_values;
         values[0] = &rcovar_values;
         values[2] = &envir_values;
-        targets[3] = &(this->qcovar);
-        targets[1] = &(this->covar);
-        targets[0] = &(this->rcovar);
-        targets[2] = &(this->envir);
+        targets[3] = &(this->qcovar_);
+        targets[1] = &(this->covar_);
+        targets[0] = &(this->rcovar_);
+        targets[2] = &(this->envir_);
         break;
     case 1111:
-        idList[0] = &samples_qcovar;
-        idList[1] = &samples_covar;
-        idList[2] = &samples_rcovar;
-        idList[3] = &samples_envir;
+        id_list[0] = &samples_qcovar;
+        id_list[1] = &samples_covar;
+        id_list[2] = &samples_rcovar;
+        id_list[3] = &samples_envir;
         values[0] = &qcovar_values;
         values[1] = &covar_values;
         values[2] = &rcovar_values;
         values[3] = &envir_values;
-        targets[0] = &(this->qcovar);
-        targets[1] = &(this->covar);
-        targets[2] = &(this->rcovar);
-        targets[3] = &(this->envir);
+        targets[0] = &(this->qcovar_);
+        targets[1] = &(this->covar_);
+        targets[2] = &(this->rcovar_);
+        targets[3] = &(this->envir_);
         break;
     default:
         LOGGER.e(0, "unexpected error in the covariate file. Please check.");
     }
-    if (common_3vector(idList, values, &sample_id, targets)) {
+    if (common_3vector(id_list, values, &sample_id_, targets)) {
         LOGGER.i(0, std::to_string(qcovar_values.size()) + " qcovar, " + std::to_string(covar_values.size()) + " covar and " + std::to_string(rcovar_values.size()) + " rcovar to be included.");
-        setCovarMapping(false);
-        setCovarMapping(true);
+        set_covar_mapping(false);
+        set_covar_mapping(true);
     } else {
         LOGGER.e(0, "no covariate to be included.");
     }
-    LOGGER.i(0, std::to_string(sample_id.size()) + " common individuals among the covariate files to be included.");
+    LOGGER.i(0, std::to_string(sample_id_.size()) + " common individuals among the covariate files to be included.");
 }
 
-bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>>* map_order) {
+bool Covar::set_covar_mapping(bool is_rcovar, std::vector<std::vector<std::string>>* map_order) {
     std::string err_string;
     if (is_rcovar) {
         err_string = "can't specify inconsistent or single ranked covariate labels.";
     } else {
         err_string = "can't specify inconsistent or single covariate labels.";
     }
-    if (sample_id.size() == 0 || (is_rcovar ? rcovar.size() : covar.size()) == 0) {
+    if (sample_id_.size() == 0 || (is_rcovar ? rcovar_.size() : covar_.size()) == 0) {
         return false;
     }
     if (map_order) {
-        if (map_order->size() != covar.size()) {
+        if (map_order->size() != covar_.size()) {
             LOGGER.e(0, err_string);
             return false;
         }
@@ -419,13 +419,13 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
     std::vector<int> start_col_x;
     start_col_x.push_back(0);
 
-    auto* plabels_covar = &this->labels_covar;
-    auto* pcovar = &this->covar;
-    auto* plabels_covar_mapping = &this->labels_covar_mapping;
+    auto* plabels_covar = &this->labels_covar_;
+    auto* pcovar = &this->covar_;
+    auto* plabels_covar_mapping = &this->labels_covar_mapping_;
     if (is_rcovar) {
-        plabels_covar = &this->labels_rcovar;
-        pcovar = &this->rcovar;
-        plabels_covar_mapping = &this->labels_rcovar_mapping;
+        plabels_covar = &this->labels_rcovar_;
+        pcovar = &this->rcovar_;
+        plabels_covar_mapping = &this->labels_rcovar_mapping_;
     }
 
     auto& selected_labels = *plabels_covar;
@@ -469,8 +469,8 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
         }
 
         if (!is_rcovar) {
-            const int numElements = static_cast<int>(elements.size());
-            for (int j = 1; j < numElements; j++) {
+            const int num_elements = static_cast<int>(elements.size());
+            for (int j = 1; j < num_elements; j++) {
                 std::vector<double> item(elements.size(), 0);
                 item[map_item[elements[j]]] = 1.0;
                 selected_mapping[start_col_x[i] + j - 1] = item;
@@ -478,7 +478,7 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
         } else {
             int num_elements = elements.size();
             auto* contrast_matrix = new double[num_elements * num_elements];
-            if (StatLib::rankContrast(num_elements, contrast_matrix)) {
+            if (stat_lib::rank_contrast(num_elements, contrast_matrix)) {
                 for (int j = 1; j < num_elements; j++) {
                     std::vector<double> item(num_elements);
                     int base_index_z = j * num_elements;
@@ -498,37 +498,37 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
     return true;
 }
 
-bool Covar::getCommonSampleIndex(const std::vector<std::string>& sampleIDs, std::vector<uint32_t>& keep_index, std::vector<uint32_t>& covar_index) {
-    if (sampleIDs.size() == 0 || (!hasCovar())) {
+bool Covar::get_common_sample_index(const std::vector<std::string>& sample_ids, std::vector<uint32_t>& keep_index, std::vector<uint32_t>& covar_index) {
+    if (sample_ids.size() == 0 || (!has_covar())) {
         return false;
     }
-    commonIndicesSortedFirst(sampleIDs, sample_id, keep_index, covar_index);
+    common_indices_sorted_first(sample_ids, sample_id_, keep_index, covar_index);
     if (keep_index.size() == 0) {
         return false;
     }
     return true;
 }
 
-bool Covar::hasCovar() {
-    int total_col_covar = qcovar.size() + covar.size() + rcovar.size() + envir.size();
-    if (sample_id.size() == 0 || total_col_covar == 0) {
+bool Covar::has_covar() {
+    int total_col_covar = qcovar_.size() + covar_.size() + rcovar_.size() + envir_.size();
+    if (sample_id_.size() == 0 || total_col_covar == 0) {
         return false;
     } else {
         return true;
     }
 }
 
-bool Covar::hasEnvir() {
-    if (sample_id.size() == 0 || envir.size() == 0) {
+bool Covar::has_envir() {
+    if (sample_id_.size() == 0 || envir_.size() == 0) {
         return false;
     } else {
         return true;
     }
 }
 
-bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index) {
+bool Covar::get_covar_x(const std::vector<std::string>& sample_ids, std::vector<double>& covariates, std::vector<uint32_t>& keep_index) {
     std::vector<uint32_t> covar_index;
-    if (!getCommonSampleIndex(sampleIDs, keep_index, covar_index)) {
+    if (!get_common_sample_index(sample_ids, keep_index, covar_index)) {
         return false;
     }
 
@@ -537,69 +537,69 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
     std::vector<int> start_col_x;
     start_col_x.push_back(0);
     int expand_col_covar = 0;
-    const int numQcovariates = static_cast<int>(qcovar.size());
-    const int numCovariates = static_cast<int>(covar.size());
-    const int numRcovariates = static_cast<int>(rcovar.size());
-    const int numEnvir = static_cast<int>(envir.size());
+    const int num_qcovariates = static_cast<int>(qcovar_.size());
+    const int num_covariates = static_cast<int>(covar_.size());
+    const int num_rcovariates = static_cast<int>(rcovar_.size());
+    const int num_envir = static_cast<int>(envir_.size());
 
-    for (std::size_t i = 0; i < qcovar.size(); i++) {
+    for (std::size_t i = 0; i < qcovar_.size(); i++) {
         expand_col_covar++;
         start_col_x.push_back(expand_col_covar);
     }
 
-    for (auto& label : labels_covar) {
+    for (auto& label : labels_covar_) {
         expand_col_covar += label["LABEL_MAX_VALUE"];
         start_col_x.push_back(expand_col_covar);
     }
 
-    for (auto& label : labels_rcovar) {
+    for (auto& label : labels_rcovar_) {
         expand_col_covar += label["LABEL_MAX_VALUE"];
         start_col_x.push_back(expand_col_covar);
     }
 
-    for (std::size_t i = 0; i < envir.size(); i++) {
+    for (std::size_t i = 0; i < envir_.size(); i++) {
         expand_col_covar++;
         start_col_x.push_back(expand_col_covar);
     }
 
     covariates.resize(expand_col_covar * common_sample_size);
 
-    for (int i = 0; i < numQcovariates; i++) {
-        auto& covarp = this->qcovar[i];
+    for (int i = 0; i < num_qcovariates; i++) {
+        auto& covarp = this->qcovar_[i];
         int base_pos = i * common_sample_size;
         std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos,
                        [&covarp](int pos) { return covarp[pos]; });
     }
 
-    int base_covar = qcovar.size();
+    int base_covar = qcovar_.size();
     int map_index = 0;
-    for (int i = 0; i < numCovariates; i++) {
-        auto& covarp = this->covar[i];
-        auto& labelp = this->labels_covar[i];
+    for (int i = 0; i < num_covariates; i++) {
+        auto& covarp = this->covar_[i];
+        auto& labelp = this->labels_covar_[i];
         int base_pos = (start_col_x[base_covar + i]) * common_sample_size;
         for (int j = 0; j < labelp["LABEL_MAX_VALUE"]; j++) {
-            auto& cur_table = labels_covar_mapping[map_index];
+            auto& cur_table = labels_covar_mapping_[map_index];
             std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos + j * common_sample_size, [&cur_table, &covarp](int pos) { return cur_table[(int)covarp[pos]]; });
             map_index++;
         }
     }
 
-    int base_rcovar = qcovar.size() + covar.size();
+    int base_rcovar = qcovar_.size() + covar_.size();
     int map_rindex = 0;
-    for (int i = 0; i < numRcovariates; i++) {
-        auto& covarp = this->rcovar[i];
-        auto& labelp = this->labels_rcovar[i];
+    for (int i = 0; i < num_rcovariates; i++) {
+        auto& covarp = this->rcovar_[i];
+        auto& labelp = this->labels_rcovar_[i];
         int base_pos = (start_col_x[base_rcovar + i]) * common_sample_size;
         for (int j = 0; j < labelp["LABEL_MAX_VALUE"]; j++) {
-            auto& cur_table = labels_rcovar_mapping[map_rindex];
+            auto& cur_table = labels_rcovar_mapping_[map_rindex];
             std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos + j * common_sample_size, [&cur_table, &covarp](int pos) { return cur_table[(int)covarp[pos]]; });
             map_rindex++;
         }
     }
 
-    int base_envir = qcovar.size() + covar.size() + rcovar.size();
-    for (int i = 0; i < numEnvir; i++) {
-        auto& covarp = this->envir[i];
+    int base_envir = qcovar_.size() + covar_.size() + rcovar_.size();
+    for (int i = 0; i < num_envir; i++) {
+        auto& covarp = this->envir_[i];
         int base_pos = (start_col_x[base_envir + i]) * common_sample_size;
         std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos,
                        [&covarp](int pos) { return covarp[pos]; });
@@ -608,23 +608,23 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
     return true;
 }
 
-bool Covar::getCovarXRaw(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index) {
+bool Covar::get_covar_x_raw(const std::vector<std::string>& sample_ids, std::vector<double>& covariates, std::vector<uint32_t>& keep_index) {
     std::vector<uint32_t> covar_index;
-    if (!getCommonSampleIndex(sampleIDs, keep_index, covar_index)) {
+    if (!get_common_sample_index(sample_ids, keep_index, covar_index)) {
         return false;
     }
 
     uint64_t common_sample_size = covar_index.size();
-    uint64_t total_col_covar = qcovar.size() + covar.size() + rcovar.size();
+    uint64_t total_col_covar = qcovar_.size() + covar_.size() + rcovar_.size();
     covariates.resize(total_col_covar * common_sample_size);
-    const int numTotalCovariates = static_cast<int>(total_col_covar);
+    const int num_total_covariates = static_cast<int>(total_col_covar);
 
-    std::vector<std::vector<double>>* covars[] = {&qcovar, &covar, &rcovar};
-    std::vector<uint64_t> base_x_positions = {0, qcovar.size(), qcovar.size() + covar.size()};
-    std::vector<uint64_t> look_x_positions = {qcovar.size(), qcovar.size() + covar.size(), total_col_covar};
+    std::vector<std::vector<double>>* covars[] = {&qcovar_, &covar_, &rcovar_};
+    std::vector<uint64_t> base_x_positions = {0, qcovar_.size(), qcovar_.size() + covar_.size()};
+    std::vector<uint64_t> look_x_positions = {qcovar_.size(), qcovar_.size() + covar_.size(), total_col_covar};
 
     #pragma omp parallel for
-    for (int i = 0; i < numTotalCovariates; i++) {
+    for (int i = 0; i < num_total_covariates; i++) {
         // get which covar
         auto const it = std::lower_bound(look_x_positions.begin(), look_x_positions.end(), i + 1);
         int j = std::distance(look_x_positions.begin(), it);
@@ -639,9 +639,9 @@ bool Covar::getCovarXRaw(const std::vector<std::string>& sampleIDs, std::vector<
     return true;
 }
 
-bool Covar::getEnvirX(const std::vector<std::string>& sampleIDs, std::vector<double>& covariates, std::vector<uint32_t>& keep_index) {
+bool Covar::get_envir_x(const std::vector<std::string>& sample_ids, std::vector<double>& covariates, std::vector<uint32_t>& keep_index) {
     std::vector<uint32_t> covar_index;
-    if (!getCommonSampleIndex(sampleIDs, keep_index, covar_index)) {
+    if (!get_common_sample_index(sample_ids, keep_index, covar_index)) {
         return false;
     }
 
@@ -650,17 +650,17 @@ bool Covar::getEnvirX(const std::vector<std::string>& sampleIDs, std::vector<dou
     std::vector<int> start_col_x;
     start_col_x.push_back(0);
     int expand_col_covar = 0;
-    const int numEnvir = static_cast<int>(envir.size());
+    const int num_envir = static_cast<int>(envir_.size());
 
-    for (std::size_t i = 0; i < envir.size(); i++) {
+    for (std::size_t i = 0; i < envir_.size(); i++) {
         expand_col_covar++;
         start_col_x.push_back(expand_col_covar);
     }
 
     covariates.resize(expand_col_covar * common_sample_size);
 
-    for (int i = 0; i < numEnvir; i++) {
-        auto& covarp = this->envir[i];
+    for (int i = 0; i < num_envir; i++) {
+        auto& covarp = this->envir_[i];
         int base_pos = i * common_sample_size;
         std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos,
                        [&covarp](int pos) { return covarp[pos]; });
@@ -738,16 +738,16 @@ void Covar::read_covar(std::string filename, std::vector<std::string>& sub_list,
         }
     }
 
-    int n_item = atoi(options["covar_maxlevel"].c_str());
+    int n_item = atoi(options_["covar_maxlevel"].c_str());
 
     while (std::getline(hcovar, line)) {
         line_number++;
         boost::split(line_elements, line, boost::is_any_of("\t "));
         boost::replace_all(line_elements[line_elements.size() - 1], "\r", "");
-        const int numElements = static_cast<int>(line_elements.size());
-        if (numElements < last_keep) {
+        const int num_elements = static_cast<int>(line_elements.size());
+        if (num_elements < last_keep) {
             LOGGER.e(0, "can't read " + std::to_string(last_keep) + "th column of line " + std::to_string(line_number) + " from " + err_string);
-        } else if (numElements != ncol) {
+        } else if (num_elements != ncol) {
             LOGGER.w(0, "inconsistent column number in line " + std::to_string(line_number) + " from " + err_string);
         }
 
@@ -798,18 +798,18 @@ void Covar::read_covar(std::string filename, std::vector<std::string>& sub_list,
     }
 }
 
-int Covar::registerOption(std::map<std::string, std::vector<std::string>>& options_in) {
-    addOneFileOption("qcovar", "", "--qcovar", options_in, options);
-    addOneFileOption("covar", "", "--covar", options_in, options);
-    addOneFileOption("rcovar", "", "--rcovar", options_in, options);
-    addOneFileOption("envir", "", "--envir", options_in, options);
+int Covar::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
+    add_one_file_option("qcovar", "", "--qcovar", options_in, options_);
+    add_one_file_option("covar", "", "--covar", options_in, options_);
+    add_one_file_option("rcovar", "", "--rcovar", options_in, options_);
+    add_one_file_option("envir", "", "--envir", options_in, options_);
 
     std::string op = "--covar-maxlevel";
-    options["covar_maxlevel"] = "33";
+    options_["covar_maxlevel"] = "33";
     if (options_in.find(op) != options_in.end()) {
         auto options_tmp = options_in[op];
         if (options_tmp.size() >= 1) {
-            options["covar_maxlevel"] = options_tmp[0];
+            options_["covar_maxlevel"] = options_tmp[0];
         }
     }
 
@@ -825,7 +825,7 @@ int Covar::registerOption(std::map<std::string, std::vector<std::string>>& optio
         Covar covar;
         std::vector<double> covariates;
         std::vector<uint32_t> sample_index;
-        if (!covar.getCovarXRaw(samples, covariates, sample_index) || sample_index.empty()) {
+        if (!covar.get_covar_x_raw(samples, covariates, sample_index) || sample_index.empty()) {
             LOGGER.w(0, "no covariate data is available for --test-covar.");
             return 0;
         }
@@ -839,7 +839,7 @@ int Covar::registerOption(std::map<std::string, std::vector<std::string>>& optio
             LOGGER << std::endl;
         }
 
-        if (!covar.getCovarX(samples, covariates, sample_index) || sample_index.empty()) {
+        if (!covar.get_covar_x(samples, covariates, sample_index) || sample_index.empty()) {
             LOGGER.w(0, "no covariate data is available for --test-covar.");
             return 0;
         }
@@ -857,6 +857,6 @@ int Covar::registerOption(std::map<std::string, std::vector<std::string>>& optio
     return 0;
 }
 
-void Covar::processMain() {
+void Covar::process_main() {
     LOGGER.e(0, "no main function in covariate yet.");
 }

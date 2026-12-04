@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* rsq, double cutoff) {
+std::vector<int> ld_pruning::correlated_markers(int size, int start, const float* rsq, double cutoff) {
     int scratch_value = 0;
     std::vector<int> first;
     std::vector<int> second;
@@ -25,12 +25,12 @@ std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* 
         }
     }
 
-    std::vector<int> uniqueIds(first);
-    uniqueIds.insert(uniqueIds.end(), second.begin(), second.end());
-    std::stable_sort(uniqueIds.begin(), uniqueIds.end());
-    uniqueIds.erase(std::unique(uniqueIds.begin(), uniqueIds.end()), uniqueIds.end());
+    std::vector<int> unique_ids(first);
+    unique_ids.insert(unique_ids.end(), second.begin(), second.end());
+    std::stable_sort(unique_ids.begin(), unique_ids.end());
+    unique_ids.erase(std::unique(unique_ids.begin(), unique_ids.end()), unique_ids.end());
     std::map<int, int> counts;
-    for (int id : uniqueIds) {
+    for (int id : unique_ids) {
         scratch_value = std::count(first.begin(), first.end(), id) +
                         std::count(second.begin(), second.end(), id);
         counts.insert({id, scratch_value});
@@ -38,9 +38,9 @@ std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* 
 
     #pragma omp parallel for
     for (std::size_t i = 0; i < first.size(); i++) {
-        const auto firstCount = counts.find(first[i]);
-        const auto secondCount = counts.find(second[i]);
-        if (firstCount->second < secondCount->second) {
+        const auto first_count = counts.find(first[i]);
+        const auto second_count = counts.find(second[i]);
+        if (first_count->second < second_count->second) {
             scratch_value = first[i];
             first[i] = second[i];
             second[i] = scratch_value;
@@ -51,79 +51,79 @@ std::vector<int> LDPruning::correlatedMarkers(int size, int start, const float* 
     return first;
 }
 
-void LDPruning::pruneBlocks(const float* genotypes, int sampleCount, int markerCount,
-                            const std::vector<int>& points, const std::vector<int>& include,
-                            const std::vector<int>& chromosomes, double cutoff,
-                            std::vector<int>& removed) {
-    const unsigned long numIndi = sampleCount;
-    const unsigned long numMarker = markerCount;
+void ld_pruning::prune_blocks(const float* genotypes, int sample_count, int marker_count,
+                              const std::vector<int>& points, const std::vector<int>& include,
+                              const std::vector<int>& chromosomes, double cutoff,
+                              std::vector<int>& removed) {
+    const unsigned long num_indi = sample_count;
+    const unsigned long num_marker = marker_count;
     for (std::size_t i = 0; i < points.size() - 1; i++) {
         if (chromosomes[include[points[i]]] != chromosomes[include[points[i + 1]]]) continue;
         const unsigned long size = points[i + 1] - points[i] + 1;
         if (size < 3) continue;
 
-        auto* block = new float[numIndi * size];
+        auto* block = new float[num_indi * size];
         #pragma omp parallel for
-        for (unsigned long j = 0; j < numIndi; j++) {
-            for (unsigned long k = 0, source_idx = points[i]; k < size; k++, source_idx++) block[j * size + k] = genotypes[j * numMarker + source_idx];
+        for (unsigned long j = 0; j < num_indi; j++) {
+            for (unsigned long k = 0, source_idx = points[i]; k < size; k++, source_idx++) block[j * size + k] = genotypes[j * num_marker + source_idx];
         }
 
         auto* rsq = new float[size * size];
-        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, size, size, numIndi, 1.0, block, size, block, size, 0.0, rsq, size);
+        cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans, size, size, num_indi, 1.0, block, size, block, size, 0.0, rsq, size);
         #pragma omp parallel for
         for (unsigned long j = 0; j < size; j++) {
             for (unsigned long k = 0; k < size; k++) {
                 const unsigned long index = j * size + k;
-                rsq[index] /= static_cast<float>(numIndi);
+                rsq[index] /= static_cast<float>(num_indi);
                 rsq[index] = rsq[index] * rsq[index];
             }
         }
-        const std::vector<int> blockRemoved = correlatedMarkers(static_cast<int>(size), points[i], rsq, cutoff);
-        removed.insert(removed.end(), blockRemoved.begin(), blockRemoved.end());
+        const std::vector<int> block_removed = correlated_markers(static_cast<int>(size), points[i], rsq, cutoff);
+        removed.insert(removed.end(), block_removed.begin(), block_removed.end());
 
         delete[] block;
         delete[] rsq;
     }
 }
 
-void LDPruning::runLegacy(const float* genotypes, int sampleCount, int markerCount,
-                          const std::vector<int>& primaryPoints,
-                          const std::vector<int>& secondaryPoints,
-                          const std::vector<int>& include,
-                          const std::vector<int>& chromosomes, double cutoff,
-                          const std::vector<std::string>& markerNames,
-                          const std::vector<int>& retained,
-                          const std::string& outputPrefix,
-                          const std::function<void(const std::vector<std::string>&)>& removeCallback) {
-    const std::vector<int> originalInclude(include);
+void ld_pruning::run_legacy(const float* genotypes, int sample_count, int marker_count,
+                            const std::vector<int>& primary_points,
+                            const std::vector<int>& secondary_points,
+                            const std::vector<int>& include,
+                            const std::vector<int>& chromosomes, double cutoff,
+                            const std::vector<std::string>& marker_names,
+                            const std::vector<int>& retained,
+                            const std::string& output_prefix,
+                            const std::function<void(const std::vector<std::string>&)>& remove_callback) {
+    const std::vector<int> original_include(include);
 
     LOGGER << "\nPruning SNPs for LD ..." << std::endl;
     std::vector<int> removed;
-    pruneBlocks(genotypes, sampleCount, markerCount, primaryPoints, originalInclude,
-                chromosomes, cutoff, removed);
-    if (secondaryPoints.size() > 1) {
-        pruneBlocks(genotypes, sampleCount, markerCount, secondaryPoints, originalInclude,
-                    chromosomes, cutoff, removed);
+    prune_blocks(genotypes, sample_count, marker_count, primary_points, original_include,
+                 chromosomes, cutoff, removed);
+    if (secondary_points.size() > 1) {
+        prune_blocks(genotypes, sample_count, marker_count, secondary_points, original_include,
+                     chromosomes, cutoff, removed);
     }
 
     std::stable_sort(removed.begin(), removed.end());
     removed.erase(std::unique(removed.begin(), removed.end()), removed.end());
 
-    std::vector<std::string> removedNames(removed.size());
-    const unsigned long removedCount = removed.size();
+    std::vector<std::string> removed_names(removed.size());
+    const unsigned long removed_count = removed.size();
     #pragma omp parallel for
-    for (unsigned long i = 0; i < removedCount; i++) {
-        removedNames[i] = markerNames[originalInclude[removed[i]]];
+    for (unsigned long i = 0; i < removed_count; i++) {
+        removed_names[i] = marker_names[original_include[removed[i]]];
     }
-    removeCallback(removedNames);
+    remove_callback(removed_names);
 
     const unsigned long remaining = retained.size();
     LOGGER << "After LD-pruning, " << remaining << " SNPs remain." << std::endl;
 
-    const std::string prunedFile = outputPrefix + ".prune.in";
-    std::ofstream output(prunedFile.c_str());
-    for (unsigned long i = 0; i < remaining; i++) output << markerNames[retained[i]] << std::endl;
+    const std::string pruned_file = output_prefix + ".prune.in";
+    std::ofstream output(pruned_file.c_str());
+    for (unsigned long i = 0; i < remaining; i++) output << marker_names[retained[i]] << std::endl;
     output << std::endl;
 
-    LOGGER << "The list of " << remaining << " LD-pruned SNPs (pruned in) has been saved in the file [" + prunedFile + "]." << std::endl;
+    LOGGER << "The list of " << remaining << " LD-pruned SNPs (pruned in) has been saved in the file [" + pruned_file + "]." << std::endl;
 }

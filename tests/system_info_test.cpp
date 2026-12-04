@@ -10,11 +10,11 @@ int fail(const char* message) {
 }
 
 int main() {
-    if (getOSName().empty() || getSSEvar().empty() || getLocalTime().empty()) return fail("system helpers failed");
+    if (get_os_name().empty() || get_ss_evar().empty() || get_local_time().empty()) return fail("system helpers failed");
 
 #ifndef _WIN32
     unsetenv("HOSTNAME");
-    if (getHostName().empty()) return fail("hostname fallback failed");
+    if (get_host_name().empty()) return fail("hostname fallback failed");
 #endif
 
     return 0;

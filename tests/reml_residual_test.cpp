@@ -17,9 +17,9 @@ bool check(bool condition, const std::string& message) {
 }
 
 template <typename Scalar>
-bool expectDiagonal(const REMLResidual::Matrix<Scalar>& actual,
-                    const std::vector<double>& expected,
-                    const std::string& label) {
+bool expect_diagonal(const reml_residual::Matrix<Scalar>& actual,
+                     const std::vector<double>& expected,
+                     const std::string& label) {
     const auto size = static_cast<int>(expected.size());
     bool ok = check(actual.rows() == size && actual.cols() == size,
                     label + " is " + std::to_string(actual.rows()) + "x" + std::to_string(actual.cols()) + ", expected " + std::to_string(size) + "x" + std::to_string(size));
@@ -34,13 +34,13 @@ bool expectDiagonal(const REMLResidual::Matrix<Scalar>& actual,
 }
 
 template <typename Scalar>
-bool expectZeroOffDiagonal(const REMLResidual::Matrix<Scalar>& actual,
-                           const std::string& label) {
+bool expect_zero_off_diagonal(const reml_residual::Matrix<Scalar>& actual,
+                              const std::string& label) {
     bool ok = true;
-    const int numRows = static_cast<int>(actual.rows());
-    const int numColumns = static_cast<int>(actual.cols());
-    for (int i = 0; i < numRows; i++) {
-        for (int j = 0; j < numColumns; j++) {
+    const int num_rows = static_cast<int>(actual.rows());
+    const int num_columns = static_cast<int>(actual.cols());
+    for (int i = 0; i < num_rows; i++) {
+        for (int j = 0; j < num_columns; j++) {
             if (i == j || static_cast<double>(actual(i, j)) == 0.0) continue;
             ok = check(false, label + " off-diagonal (" + std::to_string(i) + "," + std::to_string(j) + ") is " + std::to_string(actual(i, j)) + ", expected 0");
         }
@@ -55,31 +55,31 @@ bool expectZeroOffDiagonal(const REMLResidual::Matrix<Scalar>& actual,
 // The remaining weights are -2.25, 0.0 and 0.75: inverting them would turn the
 // zero into infinity while normalizing or recentering would move all of them.
 template <typename Scalar>
-bool testWeightedResidual() {
-    std::map<std::string, int> idRows;
-    idRows["S:D"] = 0;
-    idRows["S:B"] = 1;
-    idRows["S:E"] = 2;
-    idRows["S:C"] = 3;
-    const std::vector<std::string> weightIds = {
+bool test_weighted_residual() {
+    std::map<std::string, int> id_rows;
+    id_rows["S:D"] = 0;
+    id_rows["S:B"] = 1;
+    id_rows["S:E"] = 2;
+    id_rows["S:C"] = 3;
+    const std::vector<std::string> weight_ids = {
         "S:E", "GHOST:X", "S:C", "S:D", "S:E", "S:B"};
     const std::vector<double> weights = {3.5, 99.0, 0.0, -2.25, 1.5, 0.75};
 
-    REMLResidual::Matrix<Scalar> residual =
-        REMLResidual::Matrix<Scalar>::Identity(4, 4);
-    REMLResidual::applyWeights<Scalar>(residual, idRows, weightIds, weights);
+    reml_residual::Matrix<Scalar> residual =
+        reml_residual::Matrix<Scalar>::Identity(4, 4);
+    reml_residual::apply_weights<Scalar>(residual, id_rows, weight_ids, weights);
 
-    bool ok = expectDiagonal(residual, {-2.25, 0.75, 1.5, 0.0},
-                             "weighted residual");
-    return expectZeroOffDiagonal(residual, "weighted residual") && ok;
+    bool ok = expect_diagonal(residual, {-2.25, 0.75, 1.5, 0.0},
+                              "weighted residual");
+    return expect_zero_off_diagonal(residual, "weighted residual") && ok;
 }
 
 } // namespace
 
 int main() {
     bool success = true;
-    success = testWeightedResidual<float>() && success;
-    success = testWeightedResidual<double>() && success;
+    success = test_weighted_residual<float>() && success;
+    success = test_weighted_residual<double>() && success;
     if (!success) {
         std::cerr << "analysis.reml_residual failed" << std::endl;
         return 1;

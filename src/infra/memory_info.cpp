@@ -20,7 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 
-int parseLine(char* line) {
+int parse_line(char* line) {
     // This assumes that a digit will be found and the line ends in " Kb".
     int i = strlen(line);
     const char* cursor = line;
@@ -31,14 +31,14 @@ int parseLine(char* line) {
 }
 
 // limit to 2TB
-int getVMemKB() { // Note: this value is in KB!
+int get_v_mem_kb() { // Note: this value is in KB!
     FILE* file = fopen("/proc/self/status", "r");
     int result = -1;
     char line[128];
 
     while (fgets(line, 128, file) != nullptr) {
         if (strncmp(line, "VmSize:", 7) == 0) {
-            result = parseLine(line);
+            result = parse_line(line);
             break;
         }
     }
@@ -46,14 +46,14 @@ int getVMemKB() { // Note: this value is in KB!
     return result;
 }
 
-int getMemKB() {
+int get_mem_kb() {
     FILE* file = fopen("/proc/self/status", "r");
     int result = -1;
     char line[128];
 
     while (fgets(line, 128, file) != nullptr) {
         if (strncmp(line, "VmRSS:", 6) == 0) {
-            result = parseLine(line);
+            result = parse_line(line);
             break;
         }
     }
@@ -61,14 +61,14 @@ int getMemKB() {
     return result;
 }
 
-int getMemPeakKB() {
+int get_mem_peak_kb() {
     FILE* file = fopen("/proc/self/status", "r");
     int result = -1;
     char line[128];
 
     while (fgets(line, 128, file) != nullptr) {
         if (strncmp(line, "VmHWM:", 6) == 0) {
-            result = parseLine(line);
+            result = parse_line(line);
             break;
         }
     }
@@ -76,14 +76,14 @@ int getMemPeakKB() {
     return result;
 }
 
-int getVMPeakKB() {
+int get_vm_peak_kb() {
     FILE* file = fopen("/proc/self/status", "r");
     int result = -1;
     char line[128];
 
     while (fgets(line, 128, file) != nullptr) {
         if (strncmp(line, "VmPeak:", 6) == 0) {
-            result = parseLine(line);
+            result = parse_line(line);
             break;
         }
     }

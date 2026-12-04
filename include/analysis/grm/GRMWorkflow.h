@@ -2,29 +2,29 @@
 
 #include <string>
 
-namespace GRMWorkflow {
+namespace grm_workflow {
 enum class Operation {
     Write,
     PruneBigK,
-    PCA,
+    Pca,
 };
 
 struct Options {
-    Operation operation = Operation::Write;
-    std::string grmFile;
-    bool multiGrm = false;
-    std::string keepFile;
-    std::string removeFile;
-    std::string sexFile;
-    double cutoff = -2.0;
-    double adjustmentFactor = -2.0;
-    int dosageCompensation = -2;
-    bool inputBinary = true;
-    bool outputBinary = true;
-    double bigKThreshold = -1.0;
-    int pcCount = 20;
-    std::string outputPrefix;
+    Operation operation_ = Operation::Write;
+    std::string grm_file_;
+    bool multi_grm_ = false;
+    std::string keep_file_;
+    std::string remove_file_;
+    std::string sex_file_;
+    double cutoff_ = -2.0;
+    double adjustment_factor_ = -2.0;
+    int dosage_compensation_ = -2;
+    bool input_binary_ = true;
+    bool output_binary_ = true;
+    double big_k_threshold_ = -1.0;
+    int pc_count_ = 20;
+    std::string output_prefix_;
 };
 
 void run(const Options& options);
-} // namespace GRMWorkflow
+} // namespace grm_workflow

@@ -5,28 +5,28 @@
 #include <string>
 #include <vector>
 
-namespace GRMBuilder {
+namespace grm_builder {
 struct Input {
-    Eigen::MatrixXf& genotypes;
-    Eigen::MatrixXd& matrix;
-    Eigen::MatrixXf& counts;
-    const std::vector<int>& include;
-    const std::vector<int>& keep;
-    const std::vector<double>& mu;
-    Eigen::VectorXd& markerSd;
-    bool dominance;
-    bool xChromosome;
-    bool inbred;
-    bool outputBinary;
-    int method;
-    bool mlma;
-    bool f3;
-    bool haveMissing;
-    bool dosage;
-    const std::vector<std::string>& familyIds;
-    const std::vector<std::string>& individualIds;
-    const std::string& outputPrefix;
+    Eigen::MatrixXf& genotypes_;
+    Eigen::MatrixXd& matrix_;
+    Eigen::MatrixXf& counts_;
+    const std::vector<int>& include_;
+    const std::vector<int>& keep_;
+    const std::vector<double>& mu_;
+    Eigen::VectorXd& marker_sd_;
+    bool dominance_;
+    bool x_chromosome_;
+    bool inbred_;
+    bool output_binary_;
+    int method_;
+    bool mlma_;
+    bool f3_;
+    bool have_missing_;
+    bool dosage_;
+    const std::vector<std::string>& family_ids_;
+    const std::vector<std::string>& individual_ids_;
+    const std::string& output_prefix_;
 };
 
 void build(Input& input);
-} // namespace GRMBuilder
+} // namespace grm_builder

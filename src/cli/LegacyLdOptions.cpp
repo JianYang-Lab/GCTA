@@ -10,103 +10,103 @@
 
 namespace cli {
 
-void applyLegacyLdOption(LegacyLdOptions& options,
-                         LegacyGeneralOptions& general,
-                         const ParsedOption& option) {
-    switch (static_cast<LegacyOptionId>(option.id)) {
+void apply_legacy_ld_option(LegacyLdOptions& options,
+                            LegacyGeneralOptions& general,
+                            const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id_)) {
     case LegacyOptionId::Ld:
-        options.ld = true;
-        options.ldFile = option.text();
-        LOGGER << "--ld " << options.ldFile << std::endl;
-        requireFileExists(options.ldFile);
+        options.ld_ = true;
+        options.ld_file_ = option.text();
+        LOGGER << "--ld " << options.ld_file_ << std::endl;
+        require_file_exists(options.ld_file_);
         break;
     case LegacyOptionId::LdStep:
-        options.ldSearch = true;
-        options.ldStep = static_cast<int>(option.integer());
-        LOGGER << "--ld-step " << options.ldStep << std::endl;
-        if (options.ldStep < 1 || options.ldStep > 20) {
+        options.ld_search_ = true;
+        options.ld_step_ = static_cast<int>(option.integer());
+        LOGGER << "--ld-step " << options.ld_step_ << std::endl;
+        if (options.ld_step_ < 1 || options.ld_step_ > 20) {
             LOGGER.e(0, "\n --ld-step should be within the range from 1 to 20.\n");
         }
         break;
     case LegacyOptionId::LdWind:
     case LegacyOptionId::LdPruningWind:
     case LegacyOptionId::MakeGrmWtWind:
-        options.ldWind = option.real();
-        LOGGER << option.flag << " " << options.ldWind << std::endl;
-        options.ldWind *= 1000;
-        if (options.ldWind < 1e3 || options.ldWind > 2e7) {
-            LOGGER.e(0, "\n  " + option.flag + " should be 1Kb or 20Mb.\n");
+        options.ld_wind_ = option.real();
+        LOGGER << option.flag_ << " " << options.ld_wind_ << std::endl;
+        options.ld_wind_ *= 1000;
+        if (options.ld_wind_ < 1e3 || options.ld_wind_ > 2e7) {
+            LOGGER.e(0, "\n  " + option.flag_ + " should be 1Kb or 20Mb.\n");
         }
         break;
     case LegacyOptionId::LdSig:
-        options.ldSig = option.real();
-        LOGGER << "--ld-sig " << options.ldSig << std::endl;
-        if (options.ldSig <= 0) {
+        options.ld_sig_ = option.real();
+        LOGGER << "--ld-sig " << options.ld_sig_ << std::endl;
+        if (options.ld_sig_ <= 0) {
             LOGGER.e(0, "\n --ld-sig should be > 0.\n");
         }
         break;
     case LegacyOptionId::LdI:
-        options.ldI = true;
+        options.ld_i_ = true;
         LOGGER << "--ld-i" << std::endl;
         break;
     case LegacyOptionId::LdPruning:
-        general.threadFlag = true;
-        options.ldPruneRsq = option.real();
-        LOGGER << "--ld-pruning " << options.ldPruneRsq << std::endl;
-        if (options.ldPruneRsq < 0.0001 || options.ldPruneRsq > 0.9999) {
+        general.thread_flag_ = true;
+        options.ld_prune_rsq_ = option.real();
+        LOGGER << "--ld-pruning " << options.ld_prune_rsq_ << std::endl;
+        if (options.ld_prune_rsq_ < 0.0001 || options.ld_prune_rsq_ > 0.9999) {
             LOGGER.e(0,
                      "\n --ld-pruning should be within the range from 0.0001 to 0.9999.\n");
         }
         break;
     case LegacyOptionId::LdScore:
-        options.ldScoreFlag = true;
-        general.threadFlag = true;
+        options.ld_score_flag_ = true;
+        general.thread_flag_ = true;
         LOGGER << "--ld-score" << std::endl;
         break;
     case LegacyOptionId::LdScoreAdj:
-        options.ldscoreAdjFlag = true;
+        options.ldscore_adj_flag_ = true;
         LOGGER << "--ld-score-adj" << std::endl;
         break;
     case LegacyOptionId::LdScoreMulti:
-        options.ldScoreFlag = true;
-        general.threadFlag = true;
-        options.ldScoreMultiFile = option.text();
-        LOGGER << "--ld-score-multi " << options.ldScoreMultiFile << std::endl;
-        requireFileExists(options.ldScoreMultiFile);
+        options.ld_score_flag_ = true;
+        general.thread_flag_ = true;
+        options.ld_score_multi_file_ = option.text();
+        LOGGER << "--ld-score-multi " << options.ld_score_multi_file_ << std::endl;
+        require_file_exists(options.ld_score_multi_file_);
         break;
     case LegacyOptionId::LdRsqCutoff:
-        options.ldRsqCutoff = option.real();
-        LOGGER << "--ld-rsq-cutoff " << options.ldRsqCutoff << std::endl;
-        if (options.ldRsqCutoff < 0.0 || options.ldRsqCutoff > 1.0) {
-            LOGGER.e(0, "\n  " + option.flag + " should be within the range from 0 to 1.\n");
+        options.ld_rsq_cutoff_ = option.real();
+        LOGGER << "--ld-rsq-cutoff " << options.ld_rsq_cutoff_ << std::endl;
+        if (options.ld_rsq_cutoff_ < 0.0 || options.ld_rsq_cutoff_ > 1.0) {
+            LOGGER.e(0, "\n  " + option.flag_ + " should be within the range from 0 to 1.\n");
         }
         break;
     case LegacyOptionId::LdMaxRsq:
-        options.ldMaxRsqFlag = true;
-        general.threadFlag = true;
+        options.ld_max_rsq_flag_ = true;
+        general.thread_flag_ = true;
         LOGGER << "--ld-max-rsq" << std::endl;
         break;
     case LegacyOptionId::LdScoreRegion:
-        options.ldMeanRsqSegFlag = true;
-        general.threadFlag = true;
-        if (option.values.empty()) {
-            options.ldSeg = 200;
+        options.ld_mean_rsq_seg_flag_ = true;
+        general.thread_flag_ = true;
+        if (option.values_.empty()) {
+            options.ld_seg_ = 200;
         } else {
-            options.ldSeg = static_cast<int>(option.integer());
+            options.ld_seg_ = static_cast<int>(option.integer());
         }
         LOGGER << "--ld-score-region" << std::endl;
-        if (options.ldSeg < 10) {
+        if (options.ld_seg_ < 10) {
             LOGGER.e(0,
                      "\n the input value for --ld-score-region needs to be > 10.\n");
         }
-        options.ldSeg *= 1000;
+        options.ld_seg_ *= 1000;
         break;
     case LegacyOptionId::LdFile:
-        options.ldFile = option.text();
-        LOGGER << "--ld-file " << options.ldFile << std::endl;
+        options.ld_file_ = option.text();
+        LOGGER << "--ld-file " << options.ld_file_ << std::endl;
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id_));
     }
 }
 

@@ -68,7 +68,7 @@ void out_ver(bool flag_out_file) {
 
     log(0, "*******************************************************************", "");
     log(0, "* Genome-wide Complex Trait Analysis (GCTA)", "");
-    log(0, std::string("* version ") + std::string(GCTA_VERSION) + std::string(" ") + getOSName(), "");
+    log(0, std::string("* version ") + std::string(GCTA_VERSION) + std::string(" ") + get_os_name(), "");
 #if (defined __linux__ || defined __linux) && defined __GNUC__
     std::string compile_info("");
     std::ostringstream outstring;
@@ -80,15 +80,15 @@ void out_ver(bool flag_out_file) {
     log(0, "* (C) 2010-present, Yang Lab, Westlake University", "");
     log(0, "* Please report bugs to Jian Yang <jian.yang@westlake.edu.cn>", "");
     log(0, "*******************************************************************", "");
-    log(0, std::string("at ") + getLocalTime() + ".", "Analysis started");
-    log(0, "Hostname: " + getHostName(), "");
+    log(0, std::string("at ") + get_local_time() + ".", "Analysis started");
+    log(0, "Hostname: " + get_host_name(), "");
     log(0, "", "");
 }
 
 int main(int argc, char* argv[]) {
     out_ver(false);
     LOGGER.ts("main");
-    const std::vector<std::string> supported_flags_v2 = cli::v2SupportedFlags();
+    const std::vector<std::string> supported_flags_v2 = cli::v2_supported_flags();
     std::map<std::string, std::vector<std::string>> options;
     std::vector<std::string> keys;
     if (argc == 1) {
@@ -98,7 +98,7 @@ int main(int argc, char* argv[]) {
     }
     std::vector<std::string> subcommand_arguments;
     std::string subcommand_error;
-    if (!cli::translateSubcommand(argc, argv, subcommand_arguments, subcommand_error)) {
+    if (!cli::translate_subcommand(argc, argv, subcommand_arguments, subcommand_error)) {
         LOGGER.m(0, "Error: " + subcommand_error);
         const std::string command(argv[1]);
         if (command == "cojo") {
@@ -197,17 +197,17 @@ int main(int argc, char* argv[]) {
     }
   #endif
     try {
-        const cli::ParseResult parsed = cli::parseCommandLine(
-            cli::v2OptionRegistry(), argc, argv,
+        const cli::ParseResult parsed = cli::parse_command_line(
+            cli::v2_option_registry(), argc, argv,
             cli::UnknownOptionPolicy::Collect, false);
-        for (const cli::ParsedOption& parsedOption : parsed.options) {
-            if (options.find(parsedOption.flag) != options.end()) {
-                LOGGER.e(0, "invalid multiple options: " + parsedOption.flag);
+        for (const cli::ParsedOption& parsed_option : parsed.options_) {
+            if (options.find(parsed_option.flag_) != options.end()) {
+                LOGGER.e(0, "invalid multiple options: " + parsed_option.flag_);
             }
-            options[parsedOption.flag] = {};
-            keys.push_back(parsedOption.flag);
-            for (const std::string& value : parsedOption.values) {
-                options[parsedOption.flag].push_back(value);
+            options[parsed_option.flag_] = {};
+            keys.push_back(parsed_option.flag_);
+            for (const std::string& value : parsed_option.values_) {
+                options[parsed_option.flag_].push_back(value);
             }
         }
     } catch (const cli::OptionError& error) {
@@ -290,33 +290,33 @@ int main(int argc, char* argv[]) {
     //  Please take care of the order, C++ has few reflation feature, I did in a ugly way.
     std::vector<std::string> module_names = {"phenotype", "marker", "genotype", "covar", "GRM", "fastFAM", "LD", "ERM", "ECOJO", "GSMR", "MTCOJO"};
     std::vector<int (*)(std::map<std::string, std::vector<std::string>>&)> registers = {
-        Pheno::registerOption,
-        Marker::registerOption,
-        Geno::registerOption,
-        Covar::registerOption,
-        GRM::registerOption,
-        FastFAM::registerOption,
-        LD::registerOption,
-        ERM::registerOption,
-        ECOJO::registerOption,
-        GSMR::registerOption,
-        MTCOJO::registerOption};
-    std::vector<void (*)()> processMains = {
-        Pheno::processMain,
-        Marker::processMain,
-        Geno::processMain,
-        Covar::processMain,
-        GRM::processMain,
-        FastFAM::processMain,
-        LD::processMain,
-        ERM::processMain,
-        ECOJO::processMain,
-        GSMR::processMain,
-        MTCOJO::processMain};
+        Pheno::register_option,
+        Marker::register_option,
+        Geno::register_option,
+        Covar::register_option,
+        GRM::register_option,
+        FastFAM::register_option,
+        LD::register_option,
+        ERM::register_option,
+        ECOJO::register_option,
+        GSMR::register_option,
+        MTCOJO::register_option};
+    std::vector<void (*)()> process_mains = {
+        Pheno::process_main,
+        Marker::process_main,
+        Geno::process_main,
+        Covar::process_main,
+        GRM::process_main,
+        FastFAM::process_main,
+        LD::process_main,
+        ERM::process_main,
+        ECOJO::process_main,
+        GSMR::process_main,
+        MTCOJO::process_main};
 
     std::vector<int> mains;
-    const int numModules = static_cast<int>(module_names.size());
-    for (int index = 0; index != numModules; index++) {
+    const int num_modules = static_cast<int>(module_names.size());
+    for (int index = 0; index != num_modules; index++) {
         int num_reg = registers[index](options);
         if (num_reg == 1) {
             mains.push_back(index);
@@ -332,10 +332,10 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    bool unKnownFlag = false;
+    bool un_known_flag = false;
     for (std::string& key : keys) {
         if (std::find(supported_flags_v2.begin(), supported_flags_v2.end(), key) == supported_flags_v2.end()) {
-            unKnownFlag = true;
+            un_known_flag = true;
             break;
         }
     }
@@ -343,18 +343,18 @@ int main(int argc, char* argv[]) {
     // can't handle --mgrm --make-grm currently.
     if (std::find(keys.begin(), keys.end(), "--make-grm") != keys.end() &&
         std::find(keys.begin(), keys.end(), "--mgrm") != keys.end()) {
-        unKnownFlag = true;
+        un_known_flag = true;
     }
-    bool bShowAll = false;
+    bool b_show_all = false;
     if (options.find("--verbose") != options.end()) {
-        bShowAll = true;
+        b_show_all = true;
         options.erase("--verbose");
     }
 
     LOGGER.open(options["out"][0] + ".log");
     out_ver(true);
-    NumericBackend::initialize();
-    if (mains.size() != 0 && !unKnownFlag) {
+    numeric_backend::initialize();
+    if (mains.size() != 0 && !un_known_flag) {
         // List all of the options
         LOGGER.i(0, "Options: ");
         LOGGER.i(0, " ");
@@ -373,7 +373,7 @@ int main(int argc, char* argv[]) {
         }
         // avoid auto parallel
 
-        processMains[mains[0]]();
+        process_mains[mains[0]]();
     } else {
         try {
             option(argc, argv);
@@ -386,19 +386,19 @@ int main(int argc, char* argv[]) {
 
     LOGGER.i(0, "");
 
-    LOGGER.i(0, "at " + getLocalTime(), "Analysis finished");
+    LOGGER.i(0, "at " + get_local_time(), "Analysis finished");
     float duration = LOGGER.tp("main");
     int hours = (int)duration / 3600;
     std::string time_str = (hours == 0) ? "" : (std::to_string(hours) + " hour" + ((hours == 1) ? " " : "s "));
     int mins = (int)(duration - 3600 * hours) / 60;
     time_str += (mins == 0) ? "" : (std::to_string(mins) + " minute" + ((mins == 1) ? " " : "s "));
     float seconds = duration - 3600 * hours - 60 * mins;
-    time_str = time_str + ((time_str == "") ? fixedToString(seconds, 2) : std::to_string((int)seconds)) + " sec";
+    time_str = time_str + ((time_str == "") ? fixed_to_string(seconds, 2) : std::to_string((int)seconds)) + " sec";
 
     #ifdef __linux__
-    if (bShowAll) {
-        float vmem = roundf(1000.0 * getVMPeakKB() / 1024 / 1024) / 1000.0;
-        float mem = roundf(1000.0 * getMemPeakKB() / 1024 / 1024) / 1000.0;
+    if (b_show_all) {
+        float vmem = roundf(1000.0 * get_vm_peak_kb() / 1024 / 1024) / 1000.0;
+        float mem = roundf(1000.0 * get_mem_peak_kb() / 1024 / 1024) / 1000.0;
         LOGGER.setprecision(3);
         LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
     }

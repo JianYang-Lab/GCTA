@@ -7,31 +7,31 @@
 #include <string>
 #include <vector>
 
-namespace GRMMerge {
+namespace grm_merge {
 struct Source {
-    std::vector<std::string> ids;
-    DenseGRM::MatrixData data;
+    std::vector<std::string> ids_;
+    dense_grm::MatrixData data_;
 };
 
 struct IdFile {
-    std::vector<std::string> familyIds;
-    std::vector<std::string> individualIds;
-    std::vector<std::string> ids;
+    std::vector<std::string> family_ids_;
+    std::vector<std::string> individual_ids_;
+    std::vector<std::string> ids_;
 };
 
 struct Samples {
-    std::vector<std::string> familyIds;
-    std::vector<std::string> individualIds;
-    std::vector<int> keep;
-    std::map<std::string, int> idMap;
+    std::vector<std::string> family_ids_;
+    std::vector<std::string> individual_ids_;
+    std::vector<int> keep_;
+    std::map<std::string, int> id_map_;
 };
 
-std::vector<std::string> readFileNames(std::istream& input);
-std::vector<std::string> readFileList(const std::string& grmListFile, bool outLog);
-IdFile readIds(const std::string& grmFile, bool outIdLog, Samples& samples);
+std::vector<std::string> read_file_names(std::istream& input);
+std::vector<std::string> read_file_list(const std::string& grm_list_file, bool out_log);
+IdFile read_ids(const std::string& grm_file, bool out_id_log, Samples& samples);
 
-DenseGRM::MatrixData merge(const std::vector<Source>& sources,
-                           const std::vector<std::string>& commonIds);
-void merge(const std::string& grmListFile, bool binary,
-           const std::string& outputPrefix, bool outputBinary);
-} // namespace GRMMerge
+dense_grm::MatrixData merge(const std::vector<Source>& sources,
+                            const std::vector<std::string>& common_ids);
+void merge(const std::string& grm_list_file, bool binary,
+           const std::string& output_prefix, bool output_binary);
+} // namespace grm_merge

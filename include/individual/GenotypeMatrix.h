@@ -5,18 +5,18 @@
 #include <string>
 #include <vector>
 
-namespace GenotypeMatrix {
+namespace genotype_matrix {
 struct Input {
-    const std::vector<int>& include;
-    const std::vector<int>& keep;
-    const std::vector<std::vector<bool>>& snp1;
-    const std::vector<std::vector<bool>>& snp2;
-    std::vector<std::vector<float>>& genoDose;
-    const std::vector<std::string>& allele1;
-    const std::vector<std::string>& refA;
-    const std::vector<double>& mu;
-    const std::vector<int>& sex;
-    bool dosage;
+    const std::vector<int>& include_;
+    const std::vector<int>& keep_;
+    const std::vector<std::vector<bool>>& snp1_;
+    const std::vector<std::vector<bool>>& snp2_;
+    std::vector<std::vector<float>>& geno_dose_;
+    const std::vector<std::string>& allele1_;
+    const std::vector<std::string>& ref_a_;
+    const std::vector<double>& mu_;
+    const std::vector<int>& sex_;
+    bool dosage_;
 };
 
 // Fills genotypes with observed calls in allele1/refA orientation and 1e6 for
@@ -25,24 +25,24 @@ struct Input {
 bool make(const Input& input, Eigen::MatrixXf& genotypes);
 // Dominance coding: below 0.5 becomes 0, below 1.5 becomes mu, otherwise
 // 2*mu - 2; missing values stay 1e6.
-bool makeDominance(const Input& input, Eigen::MatrixXf& genotypes);
+bool make_dominance(const Input& input, Eigen::MatrixXf& genotypes);
 
 // Centers genotypes on mu and optionally scales by per-SNP standard deviations.
 // Dosage uses the data-driven variance, bit planes use mu*(1 - mu/2).
 void standardize(const Input& input, Eigen::MatrixXf& genotypes,
                  Eigen::VectorXd& sd_snp, bool miss_with_mu, bool divid_by_std);
 // Scales male rows by sqrt(0.5) for the X-chromosome GRM.
-void scaleXchr(const Input& input, Eigen::MatrixXf& genotypes, bool miss_with_mu);
+void scale_xchr(const Input& input, Eigen::MatrixXf& genotypes, bool miss_with_mu);
 // Dominance standardization: subtracts mu^2/2 and applies the reciprocal
 // (or squared) sd. sd_snp is resized, not zeroed, before accumulation.
-void standardizeDominance(const Input& input, Eigen::MatrixXf& genotypes,
-                          Eigen::VectorXd& sd_snp, bool miss_with_mu, bool divid_by_std);
+void standardize_dominance(const Input& input, Eigen::MatrixXf& genotypes,
+                           Eigen::VectorXd& sd_snp, bool miss_with_mu, bool divid_by_std);
 
 // Subset variants over include[snpIndices[j]]. Missing calls are zero.
 // Returns false when snpIndices is empty, before touching genotypes.
-bool makeSubset(const Input& input, const std::vector<int>& snpIndices,
-                bool dividByStd, Eigen::MatrixXf& genotypes);
+bool make_subset(const Input& input, const std::vector<int>& snp_indices,
+                 bool divid_by_std, Eigen::MatrixXf& genotypes);
 // Dominance subset: subtracts mu^2/2 after dominance coding.
-bool makeDominanceSubset(const Input& input, const std::vector<int>& snpIndices,
-                         bool dividByStd, Eigen::MatrixXf& genotypes);
-} // namespace GenotypeMatrix
+bool make_dominance_subset(const Input& input, const std::vector<int>& snp_indices,
+                           bool divid_by_std, Eigen::MatrixXf& genotypes);
+} // namespace genotype_matrix

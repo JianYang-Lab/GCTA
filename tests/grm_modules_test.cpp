@@ -23,54 +23,54 @@ bool check(bool condition, const char* message) {
     return false;
 }
 
-bool testFileNames() {
+bool test_file_names() {
     std::istringstream ordered("third.grm\nfirst.grm\nsecond.grm\n");
-    if (!check(GRMMerge::readFileNames(ordered) ==
+    if (!check(grm_merge::read_file_names(ordered) ==
                    std::vector<std::string>({"third.grm", "first.grm", "second.grm"}),
                "GRM file name order differs")) return false;
 
     std::istringstream separated(" \talpha.grm \t\n\t beta.grm  \n");
-    if (!check(GRMMerge::readFileNames(separated) ==
+    if (!check(grm_merge::read_file_names(separated) ==
                    std::vector<std::string>({"alpha.grm", "beta.grm"}),
                "GRM file name tabs and spaces differ")) return false;
 
-    std::istringstream emptyLines("\n\nalpha.grm\n\n");
-    if (!check(GRMMerge::readFileNames(emptyLines) == std::vector<std::string>({"alpha.grm"}),
+    std::istringstream empty_lines("\n\nalpha.grm\n\n");
+    if (!check(grm_merge::read_file_names(empty_lines) == std::vector<std::string>({"alpha.grm"}),
                "GRM file name raw empty lines differ")) return false;
 
-    std::istringstream whitespaceOnly(" \t \n\t\n");
-    if (!check(GRMMerge::readFileNames(whitespaceOnly).empty(),
+    std::istringstream whitespace_only(" \t \n\t\n");
+    if (!check(grm_merge::read_file_names(whitespace_only).empty(),
                "GRM file name whitespace-only lines differ")) return false;
 
     std::istringstream multiple("alpha.grm\nbeta.grm gamma.grm\ndelta.grm,epsilon.grm\n"
                                 "zeta.grm;eta.grm\n theta.grm\tiota.grm\nkappa.grm\n");
-    if (!check(GRMMerge::readFileNames(multiple) ==
+    if (!check(grm_merge::read_file_names(multiple) ==
                    std::vector<std::string>({"alpha.grm", "kappa.grm"}),
                "GRM file name multi-token lines differ")) return false;
 
     std::istringstream separators(",alpha.grm;\n;beta.grm,\n");
-    if (!check(GRMMerge::readFileNames(separators) ==
+    if (!check(grm_merge::read_file_names(separators) ==
                    std::vector<std::string>({"alpha.grm", "beta.grm"}),
                "GRM file name leading and trailing separators differ")) return false;
 
-    std::istringstream carriageReturns("\r\nalpha.grm\r\nbeta.grm\r\n");
-    if (!check(GRMMerge::readFileNames(carriageReturns) ==
+    std::istringstream carriage_returns("\r\nalpha.grm\r\nbeta.grm\r\n");
+    if (!check(grm_merge::read_file_names(carriage_returns) ==
                    std::vector<std::string>({"alpha.grm", "beta.grm"}),
                "GRM file name CRLF handling differs")) return false;
 
-    std::istringstream embeddedCarriageReturn("alpha.grm\rbeta.grm\n");
-    if (!check(GRMMerge::readFileNames(embeddedCarriageReturn).empty(),
+    std::istringstream embedded_carriage_return("alpha.grm\rbeta.grm\n");
+    if (!check(grm_merge::read_file_names(embedded_carriage_return).empty(),
                "GRM file name embedded carriage return handling differs")) return false;
 
-    std::istringstream outsidePool("alpha.grm\vbeta.grm\n\valpha.grm\v\n");
-    if (!check(GRMMerge::readFileNames(outsidePool) == std::vector<std::string>({"alpha.grm"}),
+    std::istringstream outside_pool("alpha.grm\vbeta.grm\n\valpha.grm\v\n");
+    if (!check(grm_merge::read_file_names(outside_pool) == std::vector<std::string>({"alpha.grm"}),
                "GRM file name non-pool character handling differs")) return false;
 
     std::istringstream empty("");
-    return check(GRMMerge::readFileNames(empty).empty(), "GRM file name empty input differs");
+    return check(grm_merge::read_file_names(empty).empty(), "GRM file name empty input differs");
 }
 
-bool testPruning() {
+bool test_pruning() {
     Eigen::MatrixXd matrix = Eigen::MatrixXd::Constant(4, 4, 2.0);
     matrix(1, 3) = 0.25;
     matrix(3, 3) = 3.0;
@@ -80,7 +80,7 @@ bool testPruning() {
     counts(3, 3) = 8.0f;
     counts(1, 1) = 9.0f;
 
-    GRMPruning::apply(matrix, counts, {3, 1}, 0.5, true);
+    grm_pruning::apply(matrix, counts, {3, 1}, 0.5, true);
     if (!check(matrix.rows() == 2 && matrix.cols() == 2, "pruned matrix dimensions differ") ||
         !check(counts.rows() == 2 && counts.cols() == 2, "pruned count dimensions differ") ||
         !check(matrix(0, 0) == 3.0 && matrix(1, 0) == 0.0 && matrix(1, 1) == 4.0,
@@ -89,48 +89,48 @@ bool testPruning() {
                "pruned counts differ")) return false;
 
     matrix(1, 0) = 0.25;
-    GRMPruning::apply(matrix, counts, {0, 1}, 0.5, false);
+    grm_pruning::apply(matrix, counts, {0, 1}, 0.5, false);
     return check(matrix(1, 0) == 0.0, "threshold-only pruning differs");
 }
 
-bool testSubset() {
+bool test_subset() {
     Eigen::MatrixXd matrix(4, 4);
     matrix << 1.5, 101.0, 102.0, 103.0,
         2.25, 2.5, 112.0, 113.0,
         3.25, 3.5, 3.75, 123.0,
         4.25, 4.5, 4.75, 5.0;
     const std::vector<int> keep{1, 3};
-    const std::vector<int> expectedKeep(keep);
-    GRMManipulation::subset(matrix, keep);
+    const std::vector<int> expected_keep(keep);
+    grm_manipulation::subset(matrix, keep);
     if (!check(matrix.rows() == 2 && matrix.cols() == 2,
                "subset double matrix dimensions differ") ||
         !check(matrix(0, 0) == 2.5 && matrix(1, 0) == 4.5 && matrix(1, 1) == 5.0,
                "subset double matrix values differ") ||
-        !check(keep == expectedKeep, "subset double keep order differs")) return false;
+        !check(keep == expected_keep, "subset double keep order differs")) return false;
 
-    Eigen::MatrixXf floatMatrix(4, 4);
-    floatMatrix << 1.5f, 101.0f, 102.0f, 103.0f,
+    Eigen::MatrixXf float_matrix(4, 4);
+    float_matrix << 1.5f, 101.0f, 102.0f, 103.0f,
         2.25f, 2.5f, 112.0f, 113.0f,
         3.25f, 3.5f, 3.75f, 123.0f,
         4.25f, 4.5f, 4.75f, 5.0f;
-    const std::vector<int> floatKeep{1, 3};
-    const std::vector<int> expectedFloatKeep(floatKeep);
-    GRMManipulation::subset(floatMatrix, floatKeep);
-    return check(floatMatrix.rows() == 2 && floatMatrix.cols() == 2,
+    const std::vector<int> float_keep{1, 3};
+    const std::vector<int> expected_float_keep(float_keep);
+    grm_manipulation::subset(float_matrix, float_keep);
+    return check(float_matrix.rows() == 2 && float_matrix.cols() == 2,
                  "subset float matrix dimensions differ") &&
-           check(floatMatrix(0, 0) == 2.5f && floatMatrix(1, 0) == 4.5f &&
-                     floatMatrix(1, 1) == 5.0f,
+           check(float_matrix(0, 0) == 2.5f && float_matrix(1, 0) == 4.5f &&
+                     float_matrix(1, 1) == 5.0f,
                  "subset float matrix values differ") &&
-           check(floatKeep == expectedFloatKeep, "subset float keep order differs");
+           check(float_keep == expected_float_keep, "subset float keep order differs");
 }
 
 template <typename T>
-bool testProjection(const std::filesystem::path& directory, const std::string& name,
-                    double tolerance) {
-    const std::string loadingPrefix = (directory / (name + "_weights")).string();
-    const std::string outputPrefix = (directory / (name + "_projection")).string();
+bool test_projection(const std::filesystem::path& directory, const std::string& name,
+                     double tolerance) {
+    const std::string loading_prefix = (directory / (name + "_weights")).string();
+    const std::string output_prefix = (directory / (name + "_projection")).string();
     {
-        std::ofstream loading(loadingPrefix + ".pcl");
+        std::ofstream loading(loading_prefix + ".pcl");
         loading << "SNP A1 A2 mu pc1_loading pc2_loading\n"
                    "rs0 A G 1.0 0.5 -0.25\n"
                    "rs1 G A 1.0 0.25 0.5\n"
@@ -138,7 +138,7 @@ bool testProjection(const std::filesystem::path& directory, const std::string& n
     }
 
     std::vector<int> include{0, 1};
-    std::vector<std::string> referenceAlleles{"A", "A"};
+    std::vector<std::string> reference_alleles{"A", "A"};
     const std::vector<std::vector<bool>> snp1{
         {true, true, false},
         {true, false, false},
@@ -147,7 +147,7 @@ bool testProjection(const std::filesystem::path& directory, const std::string& n
         {true, false, false},
         {true, true, false},
     };
-    const ProjectLoading::Input input{
+    const project_loading::Input input{
         {0, 1, 2},
         snp1,
         snp2,
@@ -155,21 +155,21 @@ bool testProjection(const std::filesystem::path& directory, const std::string& n
         {"rs0", "rs1"},
         {"A", "G"},
         {"G", "A"},
-        referenceAlleles,
+        reference_alleles,
         {"F0", "F0", "F0"},
         {"I0", "I1", "I2"},
     };
-    ProjectLoading::project<T>(loadingPrefix, outputPrefix, 2, input);
+    project_loading::project<T>(loading_prefix, output_prefix, 2, input);
 
     if (!check(include == std::vector<int>({0, 1}), "projection include order differs") ||
-        !check(referenceAlleles == std::vector<std::string>({"A", "G"}),
+        !check(reference_alleles == std::vector<std::string>({"A", "G"}),
                "projection reference alleles differ")) return false;
-    std::ifstream missing(outputPrefix + ".proj.missnp");
-    std::ostringstream missingContents;
-    missingContents << missing.rdbuf();
-    if (!check(missingContents.str() == "rsMissing\n", "projection missing-SNP report differs")) return false;
+    std::ifstream missing(output_prefix + ".proj.missnp");
+    std::ostringstream missing_contents;
+    missing_contents << missing.rdbuf();
+    if (!check(missing_contents.str() == "rsMissing\n", "projection missing-SNP report differs")) return false;
 
-    std::ifstream projected(outputPrefix + ".proj.eigenvec");
+    std::ifstream projected(output_prefix + ".proj.eigenvec");
     const double scale = std::sqrt(2.0);
     const double expected[3][2] = {
         {0.75 * scale, 0.25 * scale},
@@ -200,14 +200,14 @@ bool testProjection(const std::filesystem::path& directory, const std::string& n
 } // namespace
 
 int main() {
-    if (!testFileNames()) return 1;
-    if (!testPruning()) return 1;
-    if (!testSubset()) return 1;
+    if (!test_file_names()) return 1;
+    if (!test_pruning()) return 1;
+    if (!test_subset()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /
                            ("gcta_grm_modules_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);
-    const bool passed = testProjection<float>(directory, "float", 2e-5) &&
-                        testProjection<double>(directory, "double", 1e-6);
+    const bool passed = test_projection<float>(directory, "float", 2e-5) &&
+                        test_projection<double>(directory, "double", 1e-6);
     std::filesystem::remove_all(directory);
     return passed ? 0 : 1;
 }

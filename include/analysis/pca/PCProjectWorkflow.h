@@ -15,10 +15,10 @@ class PCProjectWorkflow : public GenotypeData {
     };
 
     struct Options {
-        Operation operation = Operation::PcLoading;
-        std::string pcFile;
-        std::string projectFile;
-        int projectN = 0;
+        Operation operation_ = Operation::PcLoading;
+        std::string pc_file_;
+        std::string project_file_;
+        int project_n_ = 0;
     };
 
     PCProjectWorkflow(GenotypeData&& data, Options options);
@@ -26,8 +26,8 @@ class PCProjectWorkflow : public GenotypeData {
     void run();
 
   private:
-    void runPcLoading();
-    void runProject();
+    void run_pc_loading();
+    void run_project();
 
     Options options_;
 };

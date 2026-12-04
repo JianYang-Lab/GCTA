@@ -12,7 +12,7 @@ class BgenPayload {
     uint32_t size() const;
 
   private:
-    std::vector<uint8_t> decoded;
-    const uint8_t* uncompressed = nullptr;
-    uint32_t payload_size = 0;
+    std::vector<uint8_t> decoded_;
+    const uint8_t* uncompressed_ = nullptr;
+    uint32_t payload_size_ = 0;
 };

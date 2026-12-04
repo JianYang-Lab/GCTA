@@ -27,7 +27,7 @@ class Pheno {
     uint8_t get_mask(uint32_t ori_index);
     void filter_sex();
     uint32_t count_raw() const;
-    static void set_keep(std::vector<std::string>& indi_marks, std::vector<std::string>& marks, std::vector<uint32_t>& keeps, bool isKeep);
+    static void set_keep(std::vector<std::string>& indi_marks, std::vector<std::string>& marks, std::vector<uint32_t>& keeps, bool is_keep);
     static void reinit_rm(std::vector<uint32_t>& keeps, std::vector<uint32_t>& rms, int total_sample_number);
     uint32_t count_keep() const;
     uint32_t count_male();
@@ -36,37 +36,37 @@ class Pheno {
     void get_pheno(std::vector<std::string>& ids, std::vector<double>& pheno_values);
     void save_pheno(std::string filename);
     void filter_keep_index(std::vector<uint32_t>& k_index);
-    void getMaskBit(uint64_t* maskp);
-    uint32_t getSeed();
+    void get_mask_bit(uint64_t* maskp);
+    uint32_t get_seed();
 
-    std::vector<uint32_t>& getSexValidRawIndex();
-    std::vector<uint32_t>& getMaleRawIndex();
-    std::vector<uint32_t>& getMaleExtractIndex();
+    std::vector<uint32_t>& get_sex_valid_raw_index();
+    std::vector<uint32_t>& get_male_raw_index();
+    std::vector<uint32_t>& get_male_extract_index();
 
-    static int registerOption(std::map<std::string, std::vector<std::string>>& options);
-    static void processMain();
+    static int register_option(std::map<std::string, std::vector<std::string>>& options);
+    static void process_main();
     static std::vector<std::string> read_sublist(std::string sublist_file, std::vector<std::vector<double>>* phenos = nullptr, std::vector<int>* keep_row = nullptr);
 
   private:
-    std::vector<std::string> fid;
-    std::vector<std::string> pid;
-    std::vector<std::string> mark;
-    std::vector<std::string> fa_id;
-    std::vector<std::string> mo_id;
-    std::vector<int8_t> sex;
-    std::vector<double> pheno;
-    std::vector<uint32_t> index_keep;
-    std::vector<uint32_t> index_rm;
+    std::vector<std::string> fid_;
+    std::vector<std::string> pid_;
+    std::vector<std::string> mark_;
+    std::vector<std::string> fa_id_;
+    std::vector<std::string> mo_id_;
+    std::vector<int8_t> sex_;
+    std::vector<double> pheno_;
+    std::vector<uint32_t> index_keep_;
+    std::vector<uint32_t> index_rm_;
 
-    std::vector<uint32_t> index_keep_sex;
-    std::vector<uint32_t> index_keep_male;
-    std::vector<uint32_t> index_keep_male_extract; // in the sex valid
+    std::vector<uint32_t> index_keep_sex_;
+    std::vector<uint32_t> index_keep_male_;
+    std::vector<uint32_t> index_keep_male_extract_; // in the sex valid
 
-    std::vector<int> block8_rm;
-    std::vector<uint8_t> mask_rm;
-    int num_ind = 0;
-    int num_rm = 0;
-    int num_keep = 0;
+    std::vector<int> block8_rm_;
+    std::vector<uint8_t> mask_rm_;
+    int num_ind_ = 0;
+    int num_rm_ = 0;
+    int num_keep_ = 0;
 
     void read_fam(std::string fam_file);
     void read_sample(std::string sample_file);
@@ -76,6 +76,6 @@ class Pheno {
     void update_sex(std::vector<std::string>& indi_marks, std::vector<double>& sex);
     void reinit();
 
-    static std::map<std::string, std::string> options;
+    static std::map<std::string, std::string> options_;
     friend class Geno;
 };

@@ -19,13 +19,13 @@
 #include <string>
 #include <vector>
 
-int splitFields(const std::string& str, std::vector<std::string>& fields,
-                std::string separator = " ,\t;\n");
-std::string beforeFirst(const std::string& str, const char separator);
-std::string afterLast(const std::string& str, const char separator);
-std::string fieldAt(const std::string& rst, int pos);
-void lookupIndices(const std::vector<std::string>& first,
-                   const std::vector<std::string>& second,
-                   std::vector<int>& matches);
-void toUpper(std::string& str);
-void toLower(std::string& str);
+int split_fields(const std::string& str, std::vector<std::string>& fields,
+                 std::string separator = " ,\t;\n");
+std::string before_first(const std::string& str, const char separator);
+std::string after_last(const std::string& str, const char separator);
+std::string field_at(const std::string& rst, int pos);
+void lookup_indices(const std::vector<std::string>& first,
+                    const std::vector<std::string>& second,
+                    std::vector<int>& matches);
+void to_upper(std::string& str);
+void to_lower(std::string& str);

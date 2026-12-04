@@ -26,265 +26,265 @@
 namespace {
 
 template <typename Scalar>
-REMLOptimizer::UnivariateOptions makeOptions(
-    const REMLAnalysis::Input<Scalar>& input) {
-    REMLOptimizer::UnivariateOptions options;
-    options.method = input.method;
-    options.maxIterations = input.maxIterations;
-    options.fixedVariance = input.fixedVariance;
-    options.forceConverge = input.forceConverge;
-    options.noConverge = input.noConverge;
-    options.allowConstrainedRun = input.allowConstrainedRun;
-    options.informationNotInvertible = input.informationNotInvertible;
-    options.inversion = input.inversion;
+reml_optimizer::UnivariateOptions make_options(
+    const reml_analysis::Input<Scalar>& input) {
+    reml_optimizer::UnivariateOptions options;
+    options.method_ = input.method_;
+    options.max_iterations_ = input.max_iterations_;
+    options.fixed_variance_ = input.fixed_variance_;
+    options.force_converge_ = input.force_converge_;
+    options.no_converge_ = input.no_converge_;
+    options.allow_constrained_run_ = input.allow_constrained_run_;
+    options.information_not_invertible_ = input.information_not_invertible_;
+    options.inversion_ = input.inversion_;
     return options;
 }
 
-BivariateREML::CorrelationLayout correlationLayout(
+bivariate_reml::CorrelationLayout correlation_layout(
     const std::vector<std::vector<int>>& layout) {
-    BivariateREML::CorrelationLayout result;
-    if (layout.size() > 0) result.trait1 = layout[0];
-    if (layout.size() > 1) result.trait2 = layout[1];
-    if (layout.size() > 2) result.covariance = layout[2];
+    bivariate_reml::CorrelationLayout result;
+    if (layout.size() > 0) result.trait1_ = layout[0];
+    if (layout.size() > 1) result.trait2_ = layout[1];
+    if (layout.size() > 2) result.covariance_ = layout[2];
     return result;
 }
 
 } // namespace
 
 template <typename Scalar>
-REMLAnalysis::Result<Scalar> REMLAnalysis::run(const Input<Scalar>& input) {
-    if (!input.bivariate) {
-        Vector<Scalar> centered = input.phenotype.array() - input.phenotype.mean();
-        input.phenotypicVariance =
-            centered.squaredNorm() / (input.sampleCount - 1.0);
-        if (!(std::fabs(input.phenotypicVariance) < 1e30)) {
+reml_analysis::Result<Scalar> reml_analysis::run(const Input<Scalar>& input) {
+    if (!input.bivariate_) {
+        Vector<Scalar> centered = input.phenotype_.array() - input.phenotype_.mean();
+        input.phenotypic_variance_ =
+            centered.squaredNorm() / (input.sample_count_ - 1.0);
+        if (!(std::fabs(input.phenotypic_variance_) < 1e30)) {
             LOGGER.e(0, "the phenotypic variance is infinite. Please check the missing data in your phenotype file. Missing values should be represented by \"NA\" or \"-9\".");
         }
     }
 
-    const bool priorProportionsGiven = !input.priorProportions.empty();
-    const bool priorVariancesGiven = !input.priorVariances.empty();
-    const std::size_t requiredPriors =
-        input.componentIndices.size() - (input.bivariate ? 0 : 1);
-    if (priorProportionsGiven && input.priorProportions.size() < requiredPriors) {
+    const bool prior_proportions_given = !input.prior_proportions_.empty();
+    const bool prior_variances_given = !input.prior_variances_.empty();
+    const std::size_t required_priors =
+        input.component_indices_.size() - (input.bivariate_ ? 0 : 1);
+    if (prior_proportions_given && input.prior_proportions_.size() < required_priors) {
         std::stringstream errmsg;
         errmsg << "in option --reml-priors. There are "
-               << input.componentIndices.size() << " variance components. At least "
-               << requiredPriors << " prior values should be specified.";
+               << input.component_indices_.size() << " variance components. At least "
+               << required_priors << " prior values should be specified.";
         LOGGER.e(0, errmsg.str());
     }
-    if (priorVariancesGiven && input.priorVariances.size() < requiredPriors) {
+    if (prior_variances_given && input.prior_variances_.size() < required_priors) {
         std::stringstream errmsg;
         errmsg << "in option --reml-priors-var. There are "
-               << input.componentIndices.size() << " variance components. At least "
-               << requiredPriors << " prior values should be specified.";
+               << input.component_indices_.size() << " variance components. At least "
+               << required_priors << " prior values should be specified.";
         LOGGER.e(0, errmsg.str());
     }
 
-    LOGGER << "\nPerforming " << (input.bivariate ? "bivariate" : "")
+    LOGGER << "\nPerforming " << (input.bivariate_ ? "bivariate" : "")
            << " REML analysis ... (Note: may take hours depending on sample size)."
            << std::endl;
-    if (input.sampleCount < 10) LOGGER.e(0, "sample size is too small.");
-    LOGGER << input.sampleCount << " observations, " << input.covariates.cols()
-           << " fixed effect(s), and " << input.componentIndices.size()
+    if (input.sample_count_ < 10) LOGGER.e(0, "sample size is too small.");
+    LOGGER << input.sample_count_ << " observations, " << input.covariates_.cols()
+           << " fixed effect(s), and " << input.component_indices_.size()
            << " variance component(s)(including residual variance)." << std::endl;
 
-    const int sampleCount = input.sampleCount;
-    const auto covariateCount = static_cast<int>(input.covariates.cols());
-    const auto componentCount = static_cast<int>(input.componentIndices.size());
-    Matrix<Scalar> inverseVX(sampleCount, covariateCount);
-    Matrix<Scalar> inverseXtVX(covariateCount, covariateCount);
-    Matrix<Scalar> information(componentCount, componentCount);
-    Vector<Scalar> Py(sampleCount);
+    const int sample_count = input.sample_count_;
+    const auto covariate_count = static_cast<int>(input.covariates_.cols());
+    const auto component_count = static_cast<int>(input.component_indices_.size());
+    Matrix<Scalar> inverse_vx(sample_count, covariate_count);
+    Matrix<Scalar> inverse_xt_vx(covariate_count, covariate_count);
+    Matrix<Scalar> information(component_count, component_count);
+    Vector<Scalar> py(sample_count);
     Vector<Scalar> variance;
 
-    REMLInitialization::Layout initialization;
-    initialization.componentCount = componentCount;
-    if (input.bivariate) {
-        initialization.trait1 = input.layout[0];
-        initialization.trait2 = input.layout[1];
-        initialization.covariance = input.layout[2];
+    reml_initialization::Layout initialization;
+    initialization.component_count_ = component_count;
+    if (input.bivariate_) {
+        initialization.trait1_ = input.layout_[0];
+        initialization.trait2_ = input.layout_[1];
+        initialization.covariance_ = input.layout_[2];
     } else {
-        initialization.trait1.resize(componentCount);
-        for (int i = 0; i < componentCount; i++) initialization.trait1[i] = i;
+        initialization.trait1_.resize(component_count);
+        for (int i = 0; i < component_count; i++) initialization.trait1_[i] = i;
     }
-    REMLInitialization::initialize(input.priorVariances, input.priorProportions,
-                                   input.phenotypicVariance,
-                                   input.secondPhenotypicVariance, initialization,
-                                   variance);
+    reml_initialization::initialize(input.prior_variances_, input.prior_proportions_,
+                                    input.phenotypic_variance_,
+                                    input.second_phenotypic_variance_, initialization,
+                                    variance);
 
-    const bool priorVariance = priorVariancesGiven || priorProportionsGiven;
-    REMLOptimizer::UnivariateOptions options = makeOptions(input);
-    REMLOptimizer::UnivariateResult fit;
-    if (input.bivariate) {
-        const BivariateREML::CorrelationLayout layout = correlationLayout(input.layout);
-        BivariateREML::CorrelationLayout originalLayout;
-        if (!input.previousLayout.empty()) {
-            originalLayout = correlationLayout(input.previousLayout);
+    const bool prior_variance = prior_variances_given || prior_proportions_given;
+    reml_optimizer::UnivariateOptions options = make_options(input);
+    reml_optimizer::UnivariateResult fit;
+    if (input.bivariate_) {
+        const bivariate_reml::CorrelationLayout layout = correlation_layout(input.layout_);
+        bivariate_reml::CorrelationLayout original_layout;
+        if (!input.previous_layout_.empty()) {
+            original_layout = correlation_layout(input.previous_layout_);
         }
-        const REMLOptimizer::BivariateInput<Scalar> driverInput{
-            input.componentsSparse, input.componentIndices, layout, input.covariates,
-            input.phenotype, input.variableNames, input.phenotypicVariance,
-            priorVariance, input.noConstraint, input.ignoreResidualCovariance,
-            input.noCorrelationConstraint, false, originalLayout,
-            input.fixedCorrelationValues, input.originalComponentsSparse,
-            input.vInverseMethod};
-        fit = REMLOptimizer::runBivariate(driverInput, options, input.inverseV,
-                                          input.projection, inverseVX, inverseXtVX,
-                                          information, Py, variance);
-    } else if (input.withinFamily) {
-        const REMLOptimizer::WithinFamilyInput<Scalar> driverInput{
-            input.componentsSparse, input.componentIndices, input.covariates,
-            input.phenotype, input.variableNames, input.phenotypicVariance,
-            priorVariance, input.noConstraint};
-        fit = REMLOptimizer::runWithinFamily(driverInput, options, input.inverseV,
-                                             input.projection, inverseVX,
-                                             inverseXtVX, information, Py, variance);
+        const reml_optimizer::BivariateInput<Scalar> driver_input{
+            input.components_sparse_, input.component_indices_, layout, input.covariates_,
+            input.phenotype_, input.variable_names_, input.phenotypic_variance_,
+            prior_variance, input.no_constraint_, input.ignore_residual_covariance_,
+            input.no_correlation_constraint_, false, original_layout,
+            input.fixed_correlation_values_, input.original_components_sparse_,
+            input.v_inverse_method_};
+        fit = reml_optimizer::run_bivariate(driver_input, options, input.inverse_v_,
+                                            input.projection_, inverse_vx, inverse_xt_vx,
+                                            information, py, variance);
+    } else if (input.within_family_) {
+        const reml_optimizer::WithinFamilyInput<Scalar> driver_input{
+            input.components_sparse_, input.component_indices_, input.covariates_,
+            input.phenotype_, input.variable_names_, input.phenotypic_variance_,
+            prior_variance, input.no_constraint_};
+        fit = reml_optimizer::run_within_family(driver_input, options, input.inverse_v_,
+                                                input.projection_, inverse_vx,
+                                                inverse_xt_vx, information, py, variance);
     } else {
-        const REMLOptimizer::UnivariateInput<Scalar> driverInput{
-            input.components, input.componentIndices, input.covariates,
-            input.phenotype, input.variableNames, input.phenotypicVariance,
-            priorVariance, input.noConstraint};
-        fit = REMLOptimizer::runUnivariate(driverInput, options, input.inverseV,
-                                           input.projection, inverseVX, inverseXtVX,
-                                           information, Py, variance);
+        const reml_optimizer::UnivariateInput<Scalar> driver_input{
+            input.components_, input.component_indices_, input.covariates_,
+            input.phenotype_, input.variable_names_, input.phenotypic_variance_,
+            prior_variance, input.no_constraint_};
+        fit = reml_optimizer::run_univariate(driver_input, options, input.inverse_v_,
+                                             input.projection_, inverse_vx, inverse_xt_vx,
+                                             information, py, variance);
     }
-    input.method = fit.method;
-    input.informationNotInvertible = fit.informationNotInvertible;
-    const double logLikelihood = fit.logLikelihood;
+    input.method_ = fit.method_;
+    input.information_not_invertible_ = fit.information_not_invertible_;
+    const double log_likelihood = fit.log_likelihood_;
 
-    Matrix<Scalar> randomEffects;
-    if (input.predictRandomEffects) {
-        if (input.bivariate || input.withinFamily) {
-            randomEffects = REMLPrediction::randomEffects(
-                input.componentsSparse, input.componentIndices, Py, variance);
+    Matrix<Scalar> random_effects;
+    if (input.predict_random_effects_) {
+        if (input.bivariate_ || input.within_family_) {
+            random_effects = reml_prediction::random_effects(
+                input.components_sparse_, input.component_indices_, py, variance);
         } else {
-            randomEffects = REMLPrediction::randomEffects(
-                input.components, input.componentIndices, Py, variance);
+            random_effects = reml_prediction::random_effects(
+                input.components_, input.component_indices_, py, variance);
         }
     }
-    if (input.estimateFixedEffects) {
-        input.fixedEffects = REMLPrediction::fixedEffects(inverseXtVX, inverseVX,
-                                                          input.phenotype);
+    if (input.estimate_fixed_effects_) {
+        input.fixed_effects_ = reml_prediction::fixed_effects(inverse_xt_vx, inverse_vx,
+                                                              input.phenotype_);
     }
 
-    REMLSummary::VarianceLayout varianceLayout;
-    if (input.bivariate) {
-        varianceLayout.trait1 = input.layout[0];
-        varianceLayout.trait2 = input.layout[1];
+    reml_summary::VarianceLayout variance_layout;
+    if (input.bivariate_) {
+        variance_layout.trait1_ = input.layout_[0];
+        variance_layout.trait2_ = input.layout_[1];
     } else {
-        varianceLayout.trait1.resize(componentCount);
-        for (int i = 0; i < componentCount; i++) varianceLayout.trait1[i] = i;
+        variance_layout.trait1_.resize(component_count);
+        for (int i = 0; i < component_count; i++) variance_layout.trait1_[i] = i;
     }
-    const REMLSummary::VpEstimates phenotypicVariance =
-        REMLSummary::calculateVp(variance, information, varianceLayout);
-    std::vector<REMLSummary::Estimate> heritability(componentCount - 1);
-    const int numHeritability = static_cast<int>(heritability.size());
-    for (int i = 0; i < numHeritability; i++) {
+    const reml_summary::VpEstimates phenotypic_variance =
+        reml_summary::calculate_vp(variance, information, variance_layout);
+    std::vector<reml_summary::Estimate> heritability(component_count - 1);
+    const int num_heritability = static_cast<int>(heritability.size());
+    for (int i = 0; i < num_heritability; i++) {
         heritability[i] =
-            REMLSummary::calculateHsq(variance, information, varianceLayout, phenotypicVariance, i);
+            reml_summary::calculate_hsq(variance, information, variance_layout, phenotypic_variance, i);
     }
 
-    double reducedLogLikelihood = 0.0;
-    double likelihoodRatio = 0.0;
-    if (!input.noLikelihoodRatioTest) {
-        REMLOptimizer::UnivariateOptions reducedOptions = makeOptions(input);
-        const REMLReducedModel::Input<Scalar> reducedInput{
-            input.components, input.componentIndices, input.reducedComponentIndices,
-            input.covariates, input.phenotype, input.variableNames,
-            input.phenotypicVariance, input.noConstraint};
-        const REMLReducedModel::Result reduced =
-            REMLReducedModel::evaluate(reducedInput, reducedOptions, input.inverseV,
-                                       input.projection);
-        input.method = reduced.method;
-        input.informationNotInvertible = reduced.informationNotInvertible;
-        reducedLogLikelihood = reduced.logLikelihood;
-        likelihoodRatio =
-            REMLOptimizer::nonnegativeLikelihoodRatio(logLikelihood,
-                                                      reducedLogLikelihood);
+    double reduced_log_likelihood = 0.0;
+    double likelihood_ratio = 0.0;
+    if (!input.no_likelihood_ratio_test_) {
+        reml_optimizer::UnivariateOptions reduced_options = make_options(input);
+        const reml_reduced_model::Input<Scalar> reduced_input{
+            input.components_, input.component_indices_, input.reduced_component_indices_,
+            input.covariates_, input.phenotype_, input.variable_names_,
+            input.phenotypic_variance_, input.no_constraint_};
+        const reml_reduced_model::Result reduced =
+            reml_reduced_model::evaluate(reduced_input, reduced_options, input.inverse_v_,
+                                         input.projection_);
+        input.method_ = reduced.method_;
+        input.information_not_invertible_ = reduced.information_not_invertible_;
+        reduced_log_likelihood = reduced.log_likelihood_;
+        likelihood_ratio =
+            reml_optimizer::nonnegative_likelihood_ratio(log_likelihood,
+                                                         reduced_log_likelihood);
     }
 
-    double fixedCorrelationLogLikelihood = 0.0;
-    if (input.bivariate && !input.fixedCorrelationValues.empty()) {
-        REMLOptimizer::UnivariateOptions fixedOptions = makeOptions(input);
-        const BivariateREML::CorrelationLayout layout = correlationLayout(input.layout);
-        input.previousLayout = input.layout;
-        input.originalComponentsSparse = input.componentsSparse;
-        const REMLFixedCorrelation::Input<Scalar> fixedInput{
-            input.fixedCorrelationValues, layout, input.componentIndices, variance,
-            input.componentsSparse, input.originalComponentsSparse, input.covariates,
-            input.phenotype, input.variableNames, input.phenotypicVariance,
-            input.noConstraint, input.ignoreResidualCovariance,
-            input.noCorrelationConstraint, input.vInverseMethod};
-        const REMLFixedCorrelation::Result fixed =
-            REMLFixedCorrelation::evaluate(fixedInput, fixedOptions, input.inverseV,
-                                           input.projection);
-        input.method = fixed.method;
-        input.informationNotInvertible = fixed.informationNotInvertible;
-        fixedCorrelationLogLikelihood = fixed.logLikelihood;
-        likelihoodRatio = REMLOptimizer::nonnegativeLikelihoodRatio(
-            logLikelihood, fixedCorrelationLogLikelihood);
+    double fixed_correlation_log_likelihood = 0.0;
+    if (input.bivariate_ && !input.fixed_correlation_values_.empty()) {
+        reml_optimizer::UnivariateOptions fixed_options = make_options(input);
+        const bivariate_reml::CorrelationLayout layout = correlation_layout(input.layout_);
+        input.previous_layout_ = input.layout_;
+        input.original_components_sparse_ = input.components_sparse_;
+        const reml_fixed_correlation::Input<Scalar> fixed_input{
+            input.fixed_correlation_values_, layout, input.component_indices_, variance,
+            input.components_sparse_, input.original_components_sparse_, input.covariates_,
+            input.phenotype_, input.variable_names_, input.phenotypic_variance_,
+            input.no_constraint_, input.ignore_residual_covariance_,
+            input.no_correlation_constraint_, input.v_inverse_method_};
+        const reml_fixed_correlation::Result fixed =
+            reml_fixed_correlation::evaluate(fixed_input, fixed_options, input.inverse_v_,
+                                             input.projection_);
+        input.method_ = fixed.method_;
+        input.information_not_invertible_ = fixed.information_not_invertible_;
+        fixed_correlation_log_likelihood = fixed.log_likelihood_;
+        likelihood_ratio = reml_optimizer::nonnegative_likelihood_ratio(
+            log_likelihood, fixed_correlation_log_likelihood);
     }
 
-    if (input.associationOnly) {
+    if (input.association_only_) {
         Result<Scalar> result;
-        result.variance = variance;
+        result.variance_ = variance;
         return result;
     }
 
-    std::optional<BivariateREML::CorrelationLayout> bivariateLayout;
-    if (input.bivariate) bivariateLayout = correlationLayout(input.layout);
-    std::optional<REMLReport::ReducedModel> reducedModel;
-    if (!input.noLikelihoodRatioTest && componentCount > 1) {
-        reducedModel = REMLReport::ReducedModel{
-            reducedLogLikelihood,
-            static_cast<std::size_t>(componentCount - input.reducedComponentIndices.size())};
+    std::optional<bivariate_reml::CorrelationLayout> bivariate_layout;
+    if (input.bivariate_) bivariate_layout = correlation_layout(input.layout_);
+    std::optional<reml_report::ReducedModel> reduced_model;
+    if (!input.no_likelihood_ratio_test_ && component_count > 1) {
+        reduced_model = reml_report::ReducedModel{
+            reduced_log_likelihood,
+            static_cast<std::size_t>(component_count - input.reduced_component_indices_.size())};
     }
-    std::optional<REMLReport::FixedCorrelationModel> fixedCorrelationModel;
-    if (input.bivariate && !input.fixedCorrelationValues.empty()) {
-        fixedCorrelationModel = REMLReport::FixedCorrelationModel{
-            fixedCorrelationLogLikelihood, input.fixedCorrelationValues};
-    }
-
-    const REMLReport::Input<Scalar> report{
-        variance, information, input.fixedEffects, inverseXtVX, varianceLayout, phenotypicVariance,
-        heritability, bivariateLayout, input.variableNames, input.heritabilityNames,
-        input.trait1, input.trait2,
-        !input.forceConverge || !input.informationNotInvertible, logLikelihood,
-        likelihoodRatio, reducedModel, fixedCorrelationModel, input.sampleCount,
-        input.estimateFixedEffects, input.estimateFixedEffectVariance,
-        input.outputPrefix};
-    REMLReport::write(report);
-
-    if (input.predictRandomEffects) {
-        const std::string randomEffectFile = input.outputPrefix + ".indi.blp";
-        REMLPrediction::writeIndividualEffects(
-            randomEffectFile, input.familyIds, input.individualIds, input.keep, Py,
-            variance, randomEffects);
+    std::optional<reml_report::FixedCorrelationModel> fixed_correlation_model;
+    if (input.bivariate_ && !input.fixed_correlation_values_.empty()) {
+        fixed_correlation_model = reml_report::FixedCorrelationModel{
+            fixed_correlation_log_likelihood, input.fixed_correlation_values_};
     }
 
-    if (input.crossValidation) {
-        const std::string randomEffectFile = input.outputPrefix + ".indi.cvblp";
-        std::ofstream randomEffectOutput(randomEffectFile.c_str());
+    const reml_report::Input<Scalar> report{
+        variance, information, input.fixed_effects_, inverse_xt_vx, variance_layout, phenotypic_variance,
+        heritability, bivariate_layout, input.variable_names_, input.heritability_names_,
+        input.trait1_, input.trait2_,
+        !input.force_converge_ || !input.information_not_invertible_, log_likelihood,
+        likelihood_ratio, reduced_model, fixed_correlation_model, input.sample_count_,
+        input.estimate_fixed_effects_, input.estimate_fixed_effect_variance_,
+        input.output_prefix_};
+    reml_report::write(report);
+
+    if (input.predict_random_effects_) {
+        const std::string random_effect_file = input.output_prefix_ + ".indi.blp";
+        reml_prediction::write_individual_effects(
+            random_effect_file, input.family_ids_, input.individual_ids_, input.keep_, py,
+            variance, random_effects);
+    }
+
+    if (input.cross_validation_) {
+        const std::string random_effect_file = input.output_prefix_ + ".indi.cvblp";
+        std::ofstream random_effect_output(random_effect_file.c_str());
         double logdet = 0.0;
-        REMLInversion::invertV(input.components, input.componentIndices, sampleCount,
-                               variance, input.inversion, input.inverseV, logdet);
-        REMLInversion::invertP(input.inverseV, input.covariates, input.inversion,
-                               inverseVX, inverseXtVX, input.projection);
-        const REMLPrediction::CrossValidatedBlup<Scalar> prediction =
-            REMLPrediction::crossValidatedBLUP(
-                input.components, input.componentIndices, input.inverseV, inverseVX,
-                inverseXtVX, input.covariates, input.phenotype, variance);
-        input.fixedEffects = prediction.fixedEffects;
-        REMLPrediction::writeCrossValidatedEffects(
-            randomEffectOutput, randomEffectFile, input.familyIds,
-            input.individualIds, input.keep, prediction.bBlups, prediction.cvBlups);
+        reml_inversion::invert_v(input.components_, input.component_indices_, sample_count,
+                                 variance, input.inversion_, input.inverse_v_, logdet);
+        reml_inversion::invert_p(input.inverse_v_, input.covariates_, input.inversion_,
+                                 inverse_vx, inverse_xt_vx, input.projection_);
+        const reml_prediction::CrossValidatedBlup<Scalar> prediction =
+            reml_prediction::cross_validated_blup(
+                input.components_, input.component_indices_, input.inverse_v_, inverse_vx,
+                inverse_xt_vx, input.covariates_, input.phenotype_, variance);
+        input.fixed_effects_ = prediction.fixed_effects_;
+        reml_prediction::write_cross_validated_effects(
+            random_effect_output, random_effect_file, input.family_ids_,
+            input.individual_ids_, input.keep_, prediction.b_blups_, prediction.cv_blups_);
     }
 
     Result<Scalar> result;
-    result.variance = variance;
+    result.variance_ = variance;
     return result;
 }
 
-template REMLAnalysis::Result<float> REMLAnalysis::run<float>(const Input<float>&);
-template REMLAnalysis::Result<double> REMLAnalysis::run<double>(const Input<double>&);
+template reml_analysis::Result<float> reml_analysis::run<float>(const Input<float>&);
+template reml_analysis::Result<double> reml_analysis::run<double>(const Input<double>&);

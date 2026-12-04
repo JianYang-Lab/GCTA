@@ -1,7 +1,7 @@
 #pragma once
 
-namespace RandomNormal {
-int randSeed(); // positive value, return random seed using the system time
+namespace random_normal {
+int rand_seed(); // positive value, return random seed using the system time
 double ran1(int& idum);
 double gasdev(int& idum);
-} // namespace RandomNormal
+} // namespace random_normal

@@ -25,27 +25,27 @@
 #include <string>
 #include <vector>
 
-void addOneFileOption(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options);
-void addMFileListsOption(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options);
+void add_one_file_option(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options);
+void add_m_file_lists_option(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options);
 
 // get the header of the text file; true: get success, false: only string start with #
-bool getListHeaderNew(std::ifstream* input, bool& ioerr, int& ncol, std::vector<std::string>& head, int& nHeader);
-bool readTxtList(std::string fileName, int minFields, std::vector<std::string>& head, int& nHeader, std::map<int, std::vector<std::string>>& lists);
+bool get_list_header_new(std::ifstream* input, bool& ioerr, int& ncol, std::vector<std::string>& head, int& n_header);
+bool read_txt_list(std::string file_name, int min_fields, std::vector<std::string>& head, int& n_header, std::map<int, std::vector<std::string>>& lists);
 
-bool checkFileReadable(std::string filename);
+bool check_file_readable(std::string filename);
 
-uint64_t getFileSize(FILE* file);
+uint64_t get_file_size(FILE* file);
 
 template <typename T>
-void readBytes(FILE* file, int num_item, T* destination) {
-    const std::size_t numItems = static_cast<std::size_t>(num_item);
-    if (numItems != fread(destination, sizeof(T), numItems, file)) {
+void read_bytes(FILE* file, int num_item, T* destination) {
+    const std::size_t num_items = static_cast<std::size_t>(num_item);
+    if (num_items != fread(destination, sizeof(T), num_items, file)) {
         LOGGER.e(0, "on reading bgen file on position " + std::to_string(ftell(file)));
     }
 }
 
 template <typename T>
-T read1Byte(FILE* file) {
+T read1_byte(FILE* file) {
     T destination;
     if (1 != fread(&destination, sizeof(T), 1, file)) {
         LOGGER.e(0, "on reading bgen file on position " + std::to_string(ftell(file)));
@@ -54,22 +54,22 @@ T read1Byte(FILE* file) {
 }
 
 template <typename T>
-void addOneValOption(std::string key_store, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, T>& options, T defVal, T lowVal, T upVal) {
-    std::string curFlag = key_name;
-    T val = defVal;
-    if (options_in.find(curFlag) != options_in.end()) {
-        auto option = options_in[curFlag];
+void add_one_val_option(std::string key_store, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, T>& options, T def_val, T low_val, T up_val) {
+    std::string cur_flag = key_name;
+    T val = def_val;
+    if (options_in.find(cur_flag) != options_in.end()) {
+        auto option = options_in[cur_flag];
         if (option.size() == 1) {
             try {
                 val = std::stod(option[0]);
             } catch (std::invalid_argument&) {
-                LOGGER.e(0, "illegal value in " + curFlag + ".");
+                LOGGER.e(0, "illegal value in " + cur_flag + ".");
             }
-            if (val < lowVal || val > upVal) {
-                LOGGER.e(0, curFlag + " can't be smaller than " + std::to_string(lowVal) + " or larger than " + std::to_string(upVal) + ".");
+            if (val < low_val || val > up_val) {
+                LOGGER.e(0, cur_flag + " can't be smaller than " + std::to_string(low_val) + " or larger than " + std::to_string(up_val) + ".");
             }
         } else {
-            LOGGER.e(0, "multiple value in " + curFlag + " are not supported currently");
+            LOGGER.e(0, "multiple value in " + cur_flag + " are not supported currently");
         }
     }
     options[key_store] = val;

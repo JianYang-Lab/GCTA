@@ -19,79 +19,79 @@
 #include <string>
 #include <vector>
 
-void COJO::partitionGiven(const std::vector<std::string>& requestedSnps,
-                          const std::vector<std::string>& snpNames, const std::vector<int>& include,
-                          std::vector<int>& given, std::vector<int>& remaining) {
+void cojo::partition_given(const std::vector<std::string>& requested_snps,
+                           const std::vector<std::string>& snp_names, const std::vector<int>& include,
+                           std::vector<int>& given, std::vector<int>& remaining) {
     std::map<std::string, int> requested;
     given.clear();
     remaining.clear();
-    for (size_t i = 0; i < requestedSnps.size(); i++) requested.insert({requestedSnps[i], i});
+    for (size_t i = 0; i < requested_snps.size(); i++) requested.insert({requested_snps[i], i});
     for (size_t i = 0; i < include.size(); i++) {
-        if (requested.find(snpNames[include[i]]) != requested.end()) given.push_back(i);
+        if (requested.find(snp_names[include[i]]) != requested.end()) given.push_back(i);
         else remaining.push_back(i);
     }
 }
 
-void COJO::writeGiven(std::ostream& out, const std::vector<GivenRecord>& records) {
+void cojo::write_given(std::ostream& out, const std::vector<GivenRecord>& records) {
     out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << std::endl;
     for (const GivenRecord& record : records) {
-        out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
-            << record.freq << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << std::endl;
+        out << record.chr_ << "\t" << record.snp_ << "\t" << record.bp_ << "\t" << record.ref_a_ << "\t"
+            << record.freq_ << "\t" << record.beta_ << "\t" << record.se_ << "\t" << record.pval_ << std::endl;
     }
 }
 
-void COJO::writeConditional(std::ostream& out, const std::vector<ConditionalRecord>& records,
-                            bool gcAdjusted, double pThreshold) {
-    out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << (gcAdjusted ? "_GC" : "")
-        << "\tn\tfreq_geno\tbC\tbC_se\tpC" << (gcAdjusted ? "_GC" : "") << std::endl;
-    const bool writeAll = pThreshold < 0;
+void cojo::write_conditional(std::ostream& out, const std::vector<ConditionalRecord>& records,
+                             bool gc_adjusted, double p_threshold) {
+    out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << (gc_adjusted ? "_GC" : "")
+        << "\tn\tfreq_geno\tbC\tbC_se\tpC" << (gc_adjusted ? "_GC" : "") << std::endl;
+    const bool write_all = p_threshold < 0;
     for (const ConditionalRecord& record : records) {
-        if (!writeAll && !(record.conditionalP < pThreshold)) continue;
-        out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
-            << record.freq << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << "\t"
-            << record.sampleSize << "\t" << record.freqGeno << "\t";
-        if (writeAll && record.conditionalP > 1.5) out << "NA\tNA\tNA" << std::endl;
-        else out << record.conditionalBeta << "\t" << record.conditionalSe << "\t" << record.conditionalP << std::endl;
+        if (!write_all && !(record.conditional_p_ < p_threshold)) continue;
+        out << record.chr_ << "\t" << record.snp_ << "\t" << record.bp_ << "\t" << record.ref_a_ << "\t"
+            << record.freq_ << "\t" << record.beta_ << "\t" << record.se_ << "\t" << record.pval_ << "\t"
+            << record.sample_size_ << "\t" << record.freq_geno_ << "\t";
+        if (write_all && record.conditional_p_ > 1.5) out << "NA\tNA\tNA" << std::endl;
+        else out << record.conditional_beta_ << "\t" << record.conditional_se_ << "\t" << record.conditional_p_ << std::endl;
     }
 }
 
-void COJO::writeJoint(std::ostream& out, const std::vector<JointRecord>& records, bool gcAdjusted) {
-    out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << (gcAdjusted ? "_GC" : "")
-        << "\tn\tfreq_geno\tbJ\tbJ_se\tpJ" << (gcAdjusted ? "_GC" : "") << "\tLD_r" << std::endl;
+void cojo::write_joint(std::ostream& out, const std::vector<JointRecord>& records, bool gc_adjusted) {
+    out << "Chr\tSNP\tbp\trefA\tfreq\tb\tse\tp" << (gc_adjusted ? "_GC" : "")
+        << "\tn\tfreq_geno\tbJ\tbJ_se\tpJ" << (gc_adjusted ? "_GC" : "") << "\tLD_r" << std::endl;
     for (size_t i = 0; i < records.size(); i++) {
         const JointRecord& record = records[i];
-        out << record.chr << "\t" << record.snp << "\t" << record.bp << "\t" << record.refA << "\t"
-            << record.freq << "\t" << record.beta << "\t" << record.se << "\t" << record.pval << "\t"
-            << record.sampleSize << "\t" << record.freqGeno << "\t" << record.jointBeta << "\t" << record.jointSe << "\t"
-            << record.jointP << "\t";
+        out << record.chr_ << "\t" << record.snp_ << "\t" << record.bp_ << "\t" << record.ref_a_ << "\t"
+            << record.freq_ << "\t" << record.beta_ << "\t" << record.se_ << "\t" << record.pval_ << "\t"
+            << record.sample_size_ << "\t" << record.freq_geno_ << "\t" << record.joint_beta_ << "\t" << record.joint_se_ << "\t"
+            << record.joint_p_ << "\t";
         if (i == records.size() - 1) out << 0 << std::endl;
-        else out << record.nextLd << std::endl;
+        else out << record.next_ld_ << std::endl;
     }
 }
 
 template <typename Scalar>
-void COJO::summaryMoments(const Vector<Scalar>& frequency, const Vector<Scalar>& beta,
-                          const Vector<Scalar>& betaSe, const Vector<Scalar>& originalN,
-                          const Vector<Scalar>& genotypeVariance, double phenotypicVariance,
-                          bool actualGenotypes, Vector<Scalar>& computedGenotypeVariance, Vector<Scalar>& Nd) {
-    if (actualGenotypes) {
-        computedGenotypeVariance = genotypeVariance;
-        Nd = originalN;
+void cojo::summary_moments(const Vector<Scalar>& frequency, const Vector<Scalar>& beta,
+                           const Vector<Scalar>& beta_se, const Vector<Scalar>& original_n,
+                           const Vector<Scalar>& genotype_variance, double phenotypic_variance,
+                           bool actual_genotypes, Vector<Scalar>& computed_genotype_variance, Vector<Scalar>& nd) {
+    if (actual_genotypes) {
+        computed_genotype_variance = genotype_variance;
+        nd = original_n;
     } else {
-        computedGenotypeVariance = 2.0 * frequency.array() * (1.0 - frequency.array());
-        Nd.resize(frequency.size());
-        const int numFrequency = static_cast<int>(frequency.size());
-        for (int i = 0; i < numFrequency; i++) {
-            Nd[i] = (phenotypicVariance - computedGenotypeVariance[i] * beta[i] * beta[i]) /
-                        (computedGenotypeVariance[i] * betaSe[i] * betaSe[i]) +
+        computed_genotype_variance = 2.0 * frequency.array() * (1.0 - frequency.array());
+        nd.resize(frequency.size());
+        const int num_frequency = static_cast<int>(frequency.size());
+        for (int i = 0; i < num_frequency; i++) {
+            nd[i] = (phenotypic_variance - computed_genotype_variance[i] * beta[i] * beta[i]) /
+                        (computed_genotype_variance[i] * beta_se[i] * beta_se[i]) +
                     1;
         }
     }
 }
 
 template <typename Scalar>
-void COJO::writeLd(std::ostream& out, const std::vector<std::string>& names,
-                   const Matrix<Scalar>& correlation) {
+void cojo::write_ld(std::ostream& out, const std::vector<std::string>& names,
+                    const Matrix<Scalar>& correlation) {
     out << "SNP\t";
     for (const std::string& name : names) out << name << "\t";
     out << std::endl;
@@ -103,298 +103,298 @@ void COJO::writeLd(std::ostream& out, const std::vector<std::string>& names,
 }
 
 template <typename Scalar>
-bool COJO::initializeB(const SparseInput<Scalar>& input, const std::vector<int>& indices,
-                       Sparse<Scalar>& ldMatrix, Sparse<Scalar>& sampleSizeWeightedLd, Sparse<Scalar>& inverseLd,
-                       Sparse<Scalar>& inverseSampleSizeWeightedLd, Vector<Scalar>& genotypeVarianceSampleSize) {
-    const int numSamples = input.sampleCount;
+bool cojo::initialize_b(const SparseInput<Scalar>& input, const std::vector<int>& indices,
+                        Sparse<Scalar>& ld_matrix, Sparse<Scalar>& sample_size_weighted_ld, Sparse<Scalar>& inverse_ld,
+                        Sparse<Scalar>& inverse_sample_size_weighted_ld, Vector<Scalar>& genotype_variance_sample_size) {
+    const int num_samples = input.sample_count_;
     double ld_value = 0.0;
-    Vector<Scalar> diagB(indices.size());
-    ldMatrix.resize(indices.size(), indices.size());
-    sampleSizeWeightedLd.resize(indices.size(), indices.size());
-    genotypeVarianceSampleSize.resize(indices.size());
-    const int numIndices = static_cast<int>(indices.size());
-    for (int i = 0; i < numIndices; i++) {
-        genotypeVarianceSampleSize[i] = input.genotypeVariance[indices[i]] * input.Nd[indices[i]];
-        ldMatrix.startVec(i);
-        sampleSizeWeightedLd.startVec(i);
-        ldMatrix.insertBack(i, i) = input.referenceGenotypeVariance[indices[i]];
-        sampleSizeWeightedLd.insertBack(i, i) = genotypeVarianceSampleSize[i];
-        diagB[i] = input.referenceGenotypeVariance[indices[i]];
-        const Vector<Scalar> x_i = input.readGenotype(indices[i]);
-        for (int j = i + 1; j < numIndices; j++) {
-            if (input.actualGenotypes ||
-                (input.chromosomes[input.include[indices[i]]] == input.chromosomes[input.include[indices[j]]] &&
-                 std::abs(input.positions[input.include[indices[i]]] - input.positions[input.include[indices[j]]]) < input.windowSize)) {
-                const Vector<Scalar> x_j = input.readGenotype(indices[j]);
-                ld_value = x_i.dot(x_j) / static_cast<double>(numSamples);
-                ldMatrix.insertBack(j, i) = ld_value;
-                sampleSizeWeightedLd.insertBack(j, i) = ld_value * std::min(input.Nd[indices[i]], input.Nd[indices[j]]) *
-                                                        std::sqrt(input.genotypeVariance[indices[i]] * input.genotypeVariance[indices[j]] /
-                                                                  (input.referenceGenotypeVariance[indices[i]] * input.referenceGenotypeVariance[indices[j]]));
+    Vector<Scalar> diag_b(indices.size());
+    ld_matrix.resize(indices.size(), indices.size());
+    sample_size_weighted_ld.resize(indices.size(), indices.size());
+    genotype_variance_sample_size.resize(indices.size());
+    const int num_indices = static_cast<int>(indices.size());
+    for (int i = 0; i < num_indices; i++) {
+        genotype_variance_sample_size[i] = input.genotype_variance_[indices[i]] * input.nd_[indices[i]];
+        ld_matrix.startVec(i);
+        sample_size_weighted_ld.startVec(i);
+        ld_matrix.insertBack(i, i) = input.reference_genotype_variance_[indices[i]];
+        sample_size_weighted_ld.insertBack(i, i) = genotype_variance_sample_size[i];
+        diag_b[i] = input.reference_genotype_variance_[indices[i]];
+        const Vector<Scalar> x_i = input.read_genotype_(indices[i]);
+        for (int j = i + 1; j < num_indices; j++) {
+            if (input.actual_genotypes_ ||
+                (input.chromosomes_[input.include_[indices[i]]] == input.chromosomes_[input.include_[indices[j]]] &&
+                 std::abs(input.positions_[input.include_[indices[i]]] - input.positions_[input.include_[indices[j]]]) < input.window_size_)) {
+                const Vector<Scalar> x_j = input.read_genotype_(indices[j]);
+                ld_value = x_i.dot(x_j) / static_cast<double>(num_samples);
+                ld_matrix.insertBack(j, i) = ld_value;
+                sample_size_weighted_ld.insertBack(j, i) = ld_value * std::min(input.nd_[indices[i]], input.nd_[indices[j]]) *
+                                                           std::sqrt(input.genotype_variance_[indices[i]] * input.genotype_variance_[indices[j]] /
+                                                                     (input.reference_genotype_variance_[indices[i]] * input.reference_genotype_variance_[indices[j]]));
             }
         }
     }
-    ldMatrix.finalize();
-    sampleSizeWeightedLd.finalize();
+    ld_matrix.finalize();
+    sample_size_weighted_ld.finalize();
 
-    Eigen::SimplicialLDLT<Sparse<Scalar>> ldDecomposition(ldMatrix);
-    if (ldDecomposition.vectorD().minCoeff() < 0 ||
-        std::sqrt(ldDecomposition.vectorD().maxCoeff() / ldDecomposition.vectorD().minCoeff()) > 30) return false;
-    inverseLd.resize(indices.size(), indices.size());
-    inverseLd.setIdentity();
-    inverseLd = ldDecomposition.solve(inverseLd).eval();
+    Eigen::SimplicialLDLT<Sparse<Scalar>> ld_decomposition(ld_matrix);
+    if (ld_decomposition.vectorD().minCoeff() < 0 ||
+        std::sqrt(ld_decomposition.vectorD().maxCoeff() / ld_decomposition.vectorD().minCoeff()) > 30) return false;
+    inverse_ld.resize(indices.size(), indices.size());
+    inverse_ld.setIdentity();
+    inverse_ld = ld_decomposition.solve(inverse_ld).eval();
     if ((1 - Vector<Scalar>::Constant(indices.size(), 1).array() /
-                 (diagB.array() * inverseLd.diagonal().array()))
-            .maxCoeff() > input.collinear) return false;
-    Eigen::SimplicialLDLT<Sparse<Scalar>> sampleSizeWeightedLdDecomposition(sampleSizeWeightedLd);
-    inverseSampleSizeWeightedLd.resize(indices.size(), indices.size());
-    inverseSampleSizeWeightedLd.setIdentity();
-    inverseSampleSizeWeightedLd = sampleSizeWeightedLdDecomposition.solve(inverseSampleSizeWeightedLd).eval();
+                 (diag_b.array() * inverse_ld.diagonal().array()))
+            .maxCoeff() > input.collinear_) return false;
+    Eigen::SimplicialLDLT<Sparse<Scalar>> sample_size_weighted_ld_decomposition(sample_size_weighted_ld);
+    inverse_sample_size_weighted_ld.resize(indices.size(), indices.size());
+    inverse_sample_size_weighted_ld.setIdentity();
+    inverse_sample_size_weighted_ld = sample_size_weighted_ld_decomposition.solve(inverse_sample_size_weighted_ld).eval();
     return true;
 }
 
 template <typename Scalar>
-void COJO::initializeZ(const SparseInput<Scalar>& input, const std::vector<int>& indices,
-                       Sparse<Scalar>& referenceLd, Sparse<Scalar>& sampleSizeWeightedReferenceLd) {
-    const int numSamples = input.sampleCount;
+void cojo::initialize_z(const SparseInput<Scalar>& input, const std::vector<int>& indices,
+                        Sparse<Scalar>& reference_ld, Sparse<Scalar>& sample_size_weighted_reference_ld) {
+    const int num_samples = input.sample_count_;
     double ld_value = 0.0;
-    referenceLd.resize(indices.size(), input.include.size());
-    sampleSizeWeightedReferenceLd.resize(indices.size(), input.include.size());
-    const int numIncludeSnps = static_cast<int>(input.include.size());
-    const int numIndices = static_cast<int>(indices.size());
-    for (int j = 0; j < numIncludeSnps; j++) {
-        referenceLd.startVec(j);
-        sampleSizeWeightedReferenceLd.startVec(j);
-        const Vector<Scalar> x_j = input.readGenotype(j);
-        for (int i = 0; i < numIndices; i++) {
-            if (input.actualGenotypes ||
+    reference_ld.resize(indices.size(), input.include_.size());
+    sample_size_weighted_reference_ld.resize(indices.size(), input.include_.size());
+    const int num_include_snps = static_cast<int>(input.include_.size());
+    const int num_indices = static_cast<int>(indices.size());
+    for (int j = 0; j < num_include_snps; j++) {
+        reference_ld.startVec(j);
+        sample_size_weighted_reference_ld.startVec(j);
+        const Vector<Scalar> x_j = input.read_genotype_(j);
+        for (int i = 0; i < num_indices; i++) {
+            if (input.actual_genotypes_ ||
                 (indices[i] != j &&
-                 input.chromosomes[input.include[indices[i]]] == input.chromosomes[input.include[j]] &&
-                 std::abs(input.positions[input.include[indices[i]]] - input.positions[input.include[j]]) < input.windowSize)) {
-                const Vector<Scalar> x_i = input.readGenotype(indices[i]);
-                ld_value = x_j.dot(x_i) / static_cast<double>(numSamples);
-                referenceLd.insertBack(i, j) = ld_value;
-                sampleSizeWeightedReferenceLd.insertBack(i, j) = ld_value * std::min(input.Nd[indices[i]], input.Nd[j]) *
-                                                                 std::sqrt(input.genotypeVariance[indices[i]] * input.genotypeVariance[j] /
-                                                                           (input.referenceGenotypeVariance[indices[i]] * input.referenceGenotypeVariance[j]));
+                 input.chromosomes_[input.include_[indices[i]]] == input.chromosomes_[input.include_[j]] &&
+                 std::abs(input.positions_[input.include_[indices[i]]] - input.positions_[input.include_[j]]) < input.window_size_)) {
+                const Vector<Scalar> x_i = input.read_genotype_(indices[i]);
+                ld_value = x_j.dot(x_i) / static_cast<double>(num_samples);
+                reference_ld.insertBack(i, j) = ld_value;
+                sample_size_weighted_reference_ld.insertBack(i, j) = ld_value * std::min(input.nd_[indices[i]], input.nd_[j]) *
+                                                                     std::sqrt(input.genotype_variance_[indices[i]] * input.genotype_variance_[j] /
+                                                                               (input.reference_genotype_variance_[indices[i]] * input.reference_genotype_variance_[j]));
             }
         }
     }
-    referenceLd.finalize();
-    sampleSizeWeightedReferenceLd.finalize();
+    reference_ld.finalize();
+    sample_size_weighted_reference_ld.finalize();
 }
 
 template <typename Scalar>
-bool COJO::insertBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& indices,
-                       int insertIndex, SparseInsertionState<Scalar>& state) {
-    const int numSamples = input.sampleCount;
+bool cojo::insert_b_and_z(const SparseInput<Scalar>& input, const std::vector<int>& indices,
+                          int insert_index, SparseInsertionState<Scalar>& state) {
+    const int num_samples = input.sample_count_;
     double ld_value = 0.0;
     std::vector<int> ix(indices);
-    ix.push_back(insertIndex);
+    ix.push_back(insert_index);
     std::stable_sort(ix.begin(), ix.end());
-    Sparse<Scalar> ldMatrixBuffer(state.ldMatrix), sampleSizeWeightedLdBuffer(state.sampleSizeWeightedLd);
-    state.ldMatrix.resize(ix.size(), ix.size());
-    state.sampleSizeWeightedLd.resize(ix.size(), ix.size());
+    Sparse<Scalar> ld_matrix_buffer(state.ld_matrix_), sample_size_weighted_ld_buffer(state.sample_size_weighted_ld_);
+    state.ld_matrix_.resize(ix.size(), ix.size());
+    state.sample_size_weighted_ld_.resize(ix.size(), ix.size());
     bool get_insert_col = false, get_insert_row = false;
-    Vector<Scalar> diagB(ix.size());
-    Vector<Scalar> x_i(input.sampleCount), x_j(input.sampleCount);
-    const int numIx = static_cast<int>(ix.size());
-    for (int j = 0; j < numIx; j++) {
-        state.ldMatrix.startVec(j);
-        state.sampleSizeWeightedLd.startVec(j);
-        state.ldMatrix.insertBack(j, j) = input.referenceGenotypeVariance[ix[j]];
-        state.sampleSizeWeightedLd.insertBack(j, j) = input.genotypeVariance[ix[j]] * input.Nd[ix[j]];
-        diagB[j] = input.referenceGenotypeVariance[ix[j]];
-        if (insertIndex == ix[j]) get_insert_col = true;
+    Vector<Scalar> diag_b(ix.size());
+    Vector<Scalar> x_i(input.sample_count_), x_j(input.sample_count_);
+    const int num_ix = static_cast<int>(ix.size());
+    for (int j = 0; j < num_ix; j++) {
+        state.ld_matrix_.startVec(j);
+        state.sample_size_weighted_ld_.startVec(j);
+        state.ld_matrix_.insertBack(j, j) = input.reference_genotype_variance_[ix[j]];
+        state.sample_size_weighted_ld_.insertBack(j, j) = input.genotype_variance_[ix[j]] * input.nd_[ix[j]];
+        diag_b[j] = input.reference_genotype_variance_[ix[j]];
+        if (insert_index == ix[j]) get_insert_col = true;
         get_insert_row = get_insert_col;
-        x_j = input.readGenotype(ix[j]);
-        for (int i = j + 1; i < numIx; i++) {
-            if (insertIndex == ix[i]) get_insert_row = true;
-            if (insertIndex == ix[j] || insertIndex == ix[i]) {
-                if (input.actualGenotypes ||
-                    (input.chromosomes[input.include[ix[i]]] == input.chromosomes[input.include[ix[j]]] &&
-                     std::abs(input.positions[input.include[ix[i]]] - input.positions[input.include[ix[j]]]) < input.windowSize)) {
-                    x_i = input.readGenotype(ix[i]);
-                    ld_value = x_i.dot(x_j) / static_cast<double>(numSamples);
-                    state.ldMatrix.insertBack(i, j) = ld_value;
-                    state.sampleSizeWeightedLd.insertBack(i, j) = ld_value * std::min(input.Nd[ix[i]], input.Nd[ix[j]]) *
-                                                                  std::sqrt(input.genotypeVariance[ix[i]] * input.genotypeVariance[ix[j]] /
-                                                                            (input.referenceGenotypeVariance[ix[i]] * input.referenceGenotypeVariance[ix[j]]));
+        x_j = input.read_genotype_(ix[j]);
+        for (int i = j + 1; i < num_ix; i++) {
+            if (insert_index == ix[i]) get_insert_row = true;
+            if (insert_index == ix[j] || insert_index == ix[i]) {
+                if (input.actual_genotypes_ ||
+                    (input.chromosomes_[input.include_[ix[i]]] == input.chromosomes_[input.include_[ix[j]]] &&
+                     std::abs(input.positions_[input.include_[ix[i]]] - input.positions_[input.include_[ix[j]]]) < input.window_size_)) {
+                    x_i = input.read_genotype_(ix[i]);
+                    ld_value = x_i.dot(x_j) / static_cast<double>(num_samples);
+                    state.ld_matrix_.insertBack(i, j) = ld_value;
+                    state.sample_size_weighted_ld_.insertBack(i, j) = ld_value * std::min(input.nd_[ix[i]], input.nd_[ix[j]]) *
+                                                                      std::sqrt(input.genotype_variance_[ix[i]] * input.genotype_variance_[ix[j]] /
+                                                                                (input.reference_genotype_variance_[ix[i]] * input.reference_genotype_variance_[ix[j]]));
                 }
             } else {
-                if (ldMatrixBuffer.coeff(i - get_insert_row, j - get_insert_col) != 0) {
-                    state.ldMatrix.insertBack(i, j) = ldMatrixBuffer.coeff(i - get_insert_row, j - get_insert_col);
-                    state.sampleSizeWeightedLd.insertBack(i, j) = sampleSizeWeightedLdBuffer.coeff(i - get_insert_row, j - get_insert_col);
+                if (ld_matrix_buffer.coeff(i - get_insert_row, j - get_insert_col) != 0) {
+                    state.ld_matrix_.insertBack(i, j) = ld_matrix_buffer.coeff(i - get_insert_row, j - get_insert_col);
+                    state.sample_size_weighted_ld_.insertBack(i, j) = sample_size_weighted_ld_buffer.coeff(i - get_insert_row, j - get_insert_col);
                 }
             }
         }
     }
-    state.ldMatrix.finalize();
-    state.sampleSizeWeightedLd.finalize();
-    Eigen::SimplicialLDLT<Sparse<Scalar>> ldDecomposition(state.ldMatrix);
-    state.inverseLd.resize(ix.size(), ix.size());
-    state.inverseLd.setIdentity();
-    state.inverseLd = ldDecomposition.solve(state.inverseLd).eval();
-    if (ldDecomposition.vectorD().minCoeff() < 0 ||
-        std::sqrt(ldDecomposition.vectorD().maxCoeff() / ldDecomposition.vectorD().minCoeff()) > 30 ||
+    state.ld_matrix_.finalize();
+    state.sample_size_weighted_ld_.finalize();
+    Eigen::SimplicialLDLT<Sparse<Scalar>> ld_decomposition(state.ld_matrix_);
+    state.inverse_ld_.resize(ix.size(), ix.size());
+    state.inverse_ld_.setIdentity();
+    state.inverse_ld_ = ld_decomposition.solve(state.inverse_ld_).eval();
+    if (ld_decomposition.vectorD().minCoeff() < 0 ||
+        std::sqrt(ld_decomposition.vectorD().maxCoeff() / ld_decomposition.vectorD().minCoeff()) > 30 ||
         (1 - Vector<Scalar>::Constant(ix.size(), 1).array() /
-                 (diagB.array() * state.inverseLd.diagonal().array()))
-                .maxCoeff() > input.collinear) {
-        state.collinearRemovals++;
-        state.ldMatrix = ldMatrixBuffer;
-        state.sampleSizeWeightedLd = sampleSizeWeightedLdBuffer;
+                 (diag_b.array() * state.inverse_ld_.diagonal().array()))
+                .maxCoeff() > input.collinear_) {
+        state.collinear_removals_++;
+        state.ld_matrix_ = ld_matrix_buffer;
+        state.sample_size_weighted_ld_ = sample_size_weighted_ld_buffer;
         return false;
     }
-    Eigen::SimplicialLDLT<Sparse<Scalar>> sampleSizeWeightedLdDecomposition(state.sampleSizeWeightedLd);
-    state.inverseSampleSizeWeightedLd.resize(ix.size(), ix.size());
-    state.inverseSampleSizeWeightedLd.setIdentity();
-    state.inverseSampleSizeWeightedLd = sampleSizeWeightedLdDecomposition.solve(state.inverseSampleSizeWeightedLd).eval();
-    state.genotypeVarianceSampleSize.resize(ix.size());
-    for (int j = 0; j < numIx; j++) {
-        state.genotypeVarianceSampleSize[j] = input.genotypeVariance[ix[j]] * input.Nd[ix[j]];
+    Eigen::SimplicialLDLT<Sparse<Scalar>> sample_size_weighted_ld_decomposition(state.sample_size_weighted_ld_);
+    state.inverse_sample_size_weighted_ld_.resize(ix.size(), ix.size());
+    state.inverse_sample_size_weighted_ld_.setIdentity();
+    state.inverse_sample_size_weighted_ld_ = sample_size_weighted_ld_decomposition.solve(state.inverse_sample_size_weighted_ld_).eval();
+    state.genotype_variance_sample_size_.resize(ix.size());
+    for (int j = 0; j < num_ix; j++) {
+        state.genotype_variance_sample_size_[j] = input.genotype_variance_[ix[j]] * input.nd_[ix[j]];
     }
 
-    if (state.sampleSizeWeightedReferenceLd.cols() < 1) return true;
-    Sparse<Scalar> referenceLdBuffer(state.referenceLd), sampleSizeWeightedReferenceLdBuffer(state.sampleSizeWeightedReferenceLd);
-    state.referenceLd.resize(ix.size(), input.include.size());
-    state.sampleSizeWeightedReferenceLd.resize(ix.size(), input.include.size());
-    const int numIncludeSnps = static_cast<int>(input.include.size());
-    for (int j = 0; j < numIncludeSnps; j++) {
-        state.referenceLd.startVec(j);
-        state.sampleSizeWeightedReferenceLd.startVec(j);
+    if (state.sample_size_weighted_reference_ld_.cols() < 1) return true;
+    Sparse<Scalar> reference_ld_buffer(state.reference_ld_), sample_size_weighted_reference_ld_buffer(state.sample_size_weighted_reference_ld_);
+    state.reference_ld_.resize(ix.size(), input.include_.size());
+    state.sample_size_weighted_reference_ld_.resize(ix.size(), input.include_.size());
+    const int num_include_snps = static_cast<int>(input.include_.size());
+    for (int j = 0; j < num_include_snps; j++) {
+        state.reference_ld_.startVec(j);
+        state.sample_size_weighted_reference_ld_.startVec(j);
         get_insert_row = false;
-        x_j = input.readGenotype(j);
-        for (int i = 0; i < numIx; i++) {
-            if (insertIndex == ix[i]) {
-                if (input.actualGenotypes ||
+        x_j = input.read_genotype_(j);
+        for (int i = 0; i < num_ix; i++) {
+            if (insert_index == ix[i]) {
+                if (input.actual_genotypes_ ||
                     (ix[i] != j &&
-                     input.chromosomes[input.include[ix[i]]] == input.chromosomes[input.include[j]] &&
-                     std::abs(input.positions[input.include[ix[i]]] - input.positions[input.include[j]]) < input.windowSize)) {
-                    x_i = input.readGenotype(ix[i]);
-                    ld_value = x_j.dot(x_i) / static_cast<double>(numSamples);
-                    state.referenceLd.insertBack(i, j) = ld_value;
-                    state.sampleSizeWeightedReferenceLd.insertBack(i, j) = ld_value * std::min(input.Nd[ix[i]], input.Nd[j]) *
-                                                                           std::sqrt(input.genotypeVariance[ix[i]] * input.genotypeVariance[j] /
-                                                                                     (input.referenceGenotypeVariance[ix[i]] * input.referenceGenotypeVariance[j]));
+                     input.chromosomes_[input.include_[ix[i]]] == input.chromosomes_[input.include_[j]] &&
+                     std::abs(input.positions_[input.include_[ix[i]]] - input.positions_[input.include_[j]]) < input.window_size_)) {
+                    x_i = input.read_genotype_(ix[i]);
+                    ld_value = x_j.dot(x_i) / static_cast<double>(num_samples);
+                    state.reference_ld_.insertBack(i, j) = ld_value;
+                    state.sample_size_weighted_reference_ld_.insertBack(i, j) = ld_value * std::min(input.nd_[ix[i]], input.nd_[j]) *
+                                                                                std::sqrt(input.genotype_variance_[ix[i]] * input.genotype_variance_[j] /
+                                                                                          (input.reference_genotype_variance_[ix[i]] * input.reference_genotype_variance_[j]));
                 }
                 get_insert_row = true;
             } else {
-                if (referenceLdBuffer.coeff(i - get_insert_row, j) != 0) {
-                    state.referenceLd.insertBack(i, j) = referenceLdBuffer.coeff(i - get_insert_row, j);
-                    state.sampleSizeWeightedReferenceLd.insertBack(i, j) = sampleSizeWeightedReferenceLdBuffer.coeff(i - get_insert_row, j);
+                if (reference_ld_buffer.coeff(i - get_insert_row, j) != 0) {
+                    state.reference_ld_.insertBack(i, j) = reference_ld_buffer.coeff(i - get_insert_row, j);
+                    state.sample_size_weighted_reference_ld_.insertBack(i, j) = sample_size_weighted_reference_ld_buffer.coeff(i - get_insert_row, j);
                 }
             }
         }
     }
-    state.referenceLd.finalize();
-    state.sampleSizeWeightedReferenceLd.finalize();
+    state.reference_ld_.finalize();
+    state.sample_size_weighted_reference_ld_.finalize();
     return true;
 }
 
 template <typename Scalar>
-void COJO::eraseBAndZ(const SparseInput<Scalar>& input, const std::vector<int>& selectedIndices,
-                      int eraseIndex, SparseErasureState<Scalar>& state) {
-    Sparse<Scalar> ldMatrixBuffer(state.ldMatrix), sampleSizeWeightedLdBuffer(state.sampleSizeWeightedLd);
-    state.ldMatrix.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
-    state.sampleSizeWeightedLd.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
-    state.genotypeVarianceSampleSize.resize(selectedIndices.size() - 1);
+void cojo::erase_b_and_z(const SparseInput<Scalar>& input, const std::vector<int>& selected_indices,
+                         int erase_index, SparseErasureState<Scalar>& state) {
+    Sparse<Scalar> ld_matrix_buffer(state.ld_matrix_), sample_size_weighted_ld_buffer(state.sample_size_weighted_ld_);
+    state.ld_matrix_.resize(selected_indices.size() - 1, selected_indices.size() - 1);
+    state.sample_size_weighted_ld_.resize(selected_indices.size() - 1, selected_indices.size() - 1);
+    state.genotype_variance_sample_size_.resize(selected_indices.size() - 1);
     bool get_insert_col = false, get_insert_row = false;
-    const int numSelected = static_cast<int>(selectedIndices.size());
-    const int numIncludeSnps = static_cast<int>(input.include.size());
-    for (int j = 0; j < numSelected; j++) {
-        if (eraseIndex == selectedIndices[j]) {
+    const int num_selected = static_cast<int>(selected_indices.size());
+    const int num_include_snps = static_cast<int>(input.include_.size());
+    for (int j = 0; j < num_selected; j++) {
+        if (erase_index == selected_indices[j]) {
             get_insert_col = true;
             continue;
         }
-        state.ldMatrix.startVec(j - get_insert_col);
-        state.sampleSizeWeightedLd.startVec(j - get_insert_col);
-        state.genotypeVarianceSampleSize[j - get_insert_col] = input.genotypeVariance[selectedIndices[j]] * input.Nd[selectedIndices[j]];
+        state.ld_matrix_.startVec(j - get_insert_col);
+        state.sample_size_weighted_ld_.startVec(j - get_insert_col);
+        state.genotype_variance_sample_size_[j - get_insert_col] = input.genotype_variance_[selected_indices[j]] * input.nd_[selected_indices[j]];
         get_insert_row = get_insert_col;
-        for (int i = j; i < numSelected; i++) {
-            if (eraseIndex == selectedIndices[i]) {
+        for (int i = j; i < num_selected; i++) {
+            if (erase_index == selected_indices[i]) {
                 get_insert_row = true;
                 continue;
             }
-            if (ldMatrixBuffer.coeff(i, j) != 0) {
-                state.ldMatrix.insertBack(i - get_insert_row, j - get_insert_col) = ldMatrixBuffer.coeff(i, j);
-                state.sampleSizeWeightedLd.insertBack(i - get_insert_row, j - get_insert_col) = sampleSizeWeightedLdBuffer.coeff(i, j);
+            if (ld_matrix_buffer.coeff(i, j) != 0) {
+                state.ld_matrix_.insertBack(i - get_insert_row, j - get_insert_col) = ld_matrix_buffer.coeff(i, j);
+                state.sample_size_weighted_ld_.insertBack(i - get_insert_row, j - get_insert_col) = sample_size_weighted_ld_buffer.coeff(i, j);
             }
         }
     }
-    state.ldMatrix.finalize();
-    state.sampleSizeWeightedLd.finalize();
+    state.ld_matrix_.finalize();
+    state.sample_size_weighted_ld_.finalize();
 
-    if (state.sampleSizeWeightedReferenceLd.cols() < 1) return;
+    if (state.sample_size_weighted_reference_ld_.cols() < 1) return;
 
-    state.inverseLd.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
-    state.inverseLd.setIdentity();
-    state.inverseSampleSizeWeightedLd.resize(selectedIndices.size() - 1, selectedIndices.size() - 1);
-    state.inverseSampleSizeWeightedLd.setIdentity();
-    if (selectedIndices.size() > 1) {
-        Eigen::SimplicialLDLT<Sparse<Scalar>> ldDecomposition(state.ldMatrix);
-        state.inverseLd = ldDecomposition.solve(state.inverseLd).eval();
-        Eigen::SimplicialLDLT<Sparse<Scalar>> sampleSizeWeightedLdDecomposition(state.sampleSizeWeightedLd);
-        state.inverseSampleSizeWeightedLd = sampleSizeWeightedLdDecomposition.solve(state.inverseSampleSizeWeightedLd).eval();
+    state.inverse_ld_.resize(selected_indices.size() - 1, selected_indices.size() - 1);
+    state.inverse_ld_.setIdentity();
+    state.inverse_sample_size_weighted_ld_.resize(selected_indices.size() - 1, selected_indices.size() - 1);
+    state.inverse_sample_size_weighted_ld_.setIdentity();
+    if (selected_indices.size() > 1) {
+        Eigen::SimplicialLDLT<Sparse<Scalar>> ld_decomposition(state.ld_matrix_);
+        state.inverse_ld_ = ld_decomposition.solve(state.inverse_ld_).eval();
+        Eigen::SimplicialLDLT<Sparse<Scalar>> sample_size_weighted_ld_decomposition(state.sample_size_weighted_ld_);
+        state.inverse_sample_size_weighted_ld_ = sample_size_weighted_ld_decomposition.solve(state.inverse_sample_size_weighted_ld_).eval();
     }
 
-    if (selectedIndices.size() > 1) {
-        Sparse<Scalar> referenceLdBuffer(state.referenceLd), sampleSizeWeightedReferenceLdBuffer(state.sampleSizeWeightedReferenceLd);
-        state.referenceLd.resize(selectedIndices.size() - 1, input.include.size());
-        state.sampleSizeWeightedReferenceLd.resize(selectedIndices.size() - 1, input.include.size());
-        for (int j = 0; j < numIncludeSnps; j++) {
-            state.referenceLd.startVec(j);
-            state.sampleSizeWeightedReferenceLd.startVec(j);
+    if (selected_indices.size() > 1) {
+        Sparse<Scalar> reference_ld_buffer(state.reference_ld_), sample_size_weighted_reference_ld_buffer(state.sample_size_weighted_reference_ld_);
+        state.reference_ld_.resize(selected_indices.size() - 1, input.include_.size());
+        state.sample_size_weighted_reference_ld_.resize(selected_indices.size() - 1, input.include_.size());
+        for (int j = 0; j < num_include_snps; j++) {
+            state.reference_ld_.startVec(j);
+            state.sample_size_weighted_reference_ld_.startVec(j);
             get_insert_row = false;
-            for (int i = 0; i < numSelected; i++) {
-                if (eraseIndex == selectedIndices[i]) {
+            for (int i = 0; i < num_selected; i++) {
+                if (erase_index == selected_indices[i]) {
                     get_insert_row = true;
                     continue;
                 }
-                if (referenceLdBuffer.coeff(i, j) != 0) {
-                    state.referenceLd.insertBack(i - get_insert_row, j) = referenceLdBuffer.coeff(i, j);
-                    state.sampleSizeWeightedReferenceLd.insertBack(i - get_insert_row, j) = sampleSizeWeightedReferenceLdBuffer.coeff(i, j);
+                if (reference_ld_buffer.coeff(i, j) != 0) {
+                    state.reference_ld_.insertBack(i - get_insert_row, j) = reference_ld_buffer.coeff(i, j);
+                    state.sample_size_weighted_reference_ld_.insertBack(i - get_insert_row, j) = sample_size_weighted_reference_ld_buffer.coeff(i, j);
                 }
             }
         }
     } else {
-        state.referenceLd.resize(0, 0);
-        state.sampleSizeWeightedReferenceLd.resize(0, 0);
+        state.reference_ld_.resize(0, 0);
+        state.sample_size_weighted_reference_ld_.resize(0, 0);
     }
-    state.referenceLd.finalize();
-    state.sampleSizeWeightedReferenceLd.finalize();
+    state.reference_ld_.finalize();
+    state.sample_size_weighted_reference_ld_.finalize();
 }
 
 template <typename Scalar>
-COJO::Matrix<Scalar> COJO::ldCorrelation(const Sparse<Scalar>& ldMatrix, const Vector<Scalar>& referenceGenotypeVariance,
-                                         const std::vector<int>& indices) {
+cojo::Matrix<Scalar> cojo::ld_correlation(const Sparse<Scalar>& ld_matrix, const Vector<Scalar>& reference_genotype_variance,
+                                          const std::vector<int>& indices) {
     Vector<Scalar> sd(indices.size());
-    const int numIndices = static_cast<int>(indices.size());
-    for (int i = 0; i < numIndices; i++) sd[i] = std::sqrt(referenceGenotypeVariance[indices[i]]);
+    const int num_indices = static_cast<int>(indices.size());
+    for (int i = 0; i < num_indices; i++) sd[i] = std::sqrt(reference_genotype_variance[indices[i]]);
     Matrix<Scalar> correlation(indices.size(), indices.size());
-    for (int j = 0; j < numIndices; j++) {
+    for (int j = 0; j < num_indices; j++) {
         correlation(j, j) = 1.0;
-        for (int i = j + 1; i < numIndices; i++) {
-            correlation(i, j) = correlation(j, i) = ldMatrix.coeff(i, j) / sd[i] / sd[j];
+        for (int i = j + 1; i < num_indices; i++) {
+            correlation(i, j) = correlation(j, i) = ld_matrix.coeff(i, j) / sd[i] / sd[j];
         }
     }
     return correlation;
 }
 
 template <typename Scalar>
-double COJO::residualVariance(const Input<Scalar>& input, const std::vector<int>& selected,
-                              const Vector<Scalar>& jointEffects, const Vector<Scalar>& marginalEffects) {
+double cojo::residual_variance(const Input<Scalar>& input, const std::vector<int>& selected,
+                               const Vector<Scalar>& joint_effects, const Vector<Scalar>& marginal_effects) {
     double variance = 0.0;
-    const int numSnp = jointEffects.size();
-    std::vector<double> sampleSizes(numSnp);
-    for (int k = 0; k < numSnp; k++) {
-        sampleSizes[k] = input.Nd[selected[k]];
-        variance += input.genotypeVarianceSampleSize[k] * jointEffects[k] * marginalEffects[k];
+    const int num_snp = joint_effects.size();
+    std::vector<double> sample_sizes(num_snp);
+    for (int k = 0; k < num_snp; k++) {
+        sample_sizes[k] = input.nd_[selected[k]];
+        variance += input.genotype_variance_sample_size_[k] * joint_effects[k] * marginal_effects[k];
     }
-    const double medianSampleSize = StatLib::median(sampleSizes);
-    if (medianSampleSize - numSnp < 1) {
+    const double median_sample_size = stat_lib::median(sample_sizes);
+    if (median_sample_size - num_snp < 1) {
         LOGGER.e(0, "no degree of freedom is left for the residues. The model is over-fitted. Please specify a more stringent p-value cut-off.");
     }
-    variance = ((medianSampleSize - 1) * input.phenotypicVariance - variance) / (medianSampleSize - numSnp);
+    variance = ((median_sample_size - 1) * input.phenotypic_variance_ - variance) / (median_sample_size - num_snp);
     if (variance <= 0.0) {
         LOGGER.e(0, "residual variance is out of boundary. The model is over-fitted. Please specify a more stringent p-value cut-off.");
     }
@@ -402,262 +402,262 @@ double COJO::residualVariance(const Input<Scalar>& input, const std::vector<int>
 }
 
 template <typename Scalar>
-void COJO::joint(const Input<Scalar>& input, const std::vector<int>& indices,
-                 Vector<Scalar>& effects, Vector<Scalar>& standardErrors, Vector<Scalar>& pvalues) {
-    if (input.sampleSizeWeightedLd.cols() < 1) {
-        if (!input.initializeB(indices)) {
+void cojo::joint(const Input<Scalar>& input, const std::vector<int>& indices,
+                 Vector<Scalar>& effects, Vector<Scalar>& standard_errors, Vector<Scalar>& pvalues) {
+    if (input.sample_size_weighted_ld_.cols() < 1) {
+        if (!input.initialize_b_(indices)) {
             LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
         }
     }
 
-    const int numSnp = indices.size();
+    const int num_snp = indices.size();
     double chisq = 0.0;
-    Vector<Scalar> marginal(numSnp);
-    for (int i = 0; i < numSnp; i++) marginal[i] = input.beta[indices[i]];
-    effects.resize(numSnp);
-    standardErrors.resize(numSnp);
-    pvalues.resize(numSnp);
-    effects = input.inverseSampleSizeWeightedLd * input.genotypeVarianceSampleSize.asDiagonal() * marginal;
-    standardErrors = input.inverseSampleSizeWeightedLd.diagonal();
-    pvalues = Vector<Scalar>::Ones(numSnp);
-    if (input.actualGenotypes) input.residualVariance = residualVariance(input, indices, effects, marginal);
-    standardErrors *= input.residualVariance;
-    for (int i = 0; i < numSnp; i++) {
-        if (standardErrors[i] > 1.0e-30) {
-            standardErrors[i] = std::sqrt(standardErrors[i]);
-            chisq = effects[i] / standardErrors[i];
-            if (input.gc > 0) pvalues[i] = Distributions::chiSquareUpperSentinel(chisq * chisq / input.gc, 1);
-            else pvalues[i] = Distributions::chiSquareUpperSentinel(chisq * chisq, 1);
+    Vector<Scalar> marginal(num_snp);
+    for (int i = 0; i < num_snp; i++) marginal[i] = input.beta_[indices[i]];
+    effects.resize(num_snp);
+    standard_errors.resize(num_snp);
+    pvalues.resize(num_snp);
+    effects = input.inverse_sample_size_weighted_ld_ * input.genotype_variance_sample_size_.asDiagonal() * marginal;
+    standard_errors = input.inverse_sample_size_weighted_ld_.diagonal();
+    pvalues = Vector<Scalar>::Ones(num_snp);
+    if (input.actual_genotypes_) input.residual_variance_ = residual_variance(input, indices, effects, marginal);
+    standard_errors *= input.residual_variance_;
+    for (int i = 0; i < num_snp; i++) {
+        if (standard_errors[i] > 1.0e-30) {
+            standard_errors[i] = std::sqrt(standard_errors[i]);
+            chisq = effects[i] / standard_errors[i];
+            if (input.gc_ > 0) pvalues[i] = distributions::chi_square_upper_sentinel(chisq * chisq / input.gc_, 1);
+            else pvalues[i] = distributions::chi_square_upper_sentinel(chisq * chisq, 1);
         } else {
             effects[i] = 0.0;
-            standardErrors[i] = 0.0;
+            standard_errors[i] = 0.0;
         }
     }
 }
 
 template <typename Scalar>
-void COJO::conditional(const Input<Scalar>& input, const std::vector<int>& selected,
+void cojo::conditional(const Input<Scalar>& input, const std::vector<int>& selected,
                        const std::vector<int>& remaining, Vector<Scalar>& effects,
-                       Vector<Scalar>& standardErrors, Vector<Scalar>& pvalues) {
+                       Vector<Scalar>& standard_errors, Vector<Scalar>& pvalues) {
     if (selected.size() < 1) LOGGER.e(0, "Warning, this should not happend");
-    if (input.sampleSizeWeightedLd.cols() < 1) {
-        if (!input.initializeB(selected)) {
+    if (input.sample_size_weighted_ld_.cols() < 1) {
+        if (!input.initialize_b_(selected)) {
             LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
         }
     }
-    if (input.sampleSizeWeightedReferenceLd.cols() < 1) input.initializeZ(selected);
+    if (input.sample_size_weighted_reference_ld_.cols() < 1) input.initialize_z_(selected);
 
-    const int numSnp = selected.size();
+    const int num_snp = selected.size();
     double chisq = 0.0;
-    Vector<Scalar> marginal(numSnp), marginalSe(numSnp);
-    for (int i = 0; i < numSnp; i++) {
-        marginal[i] = input.beta[selected[i]];
-        marginalSe[i] = input.betaSe[selected[i]];
+    Vector<Scalar> marginal(num_snp), marginal_se(num_snp);
+    for (int i = 0; i < num_snp; i++) {
+        marginal[i] = input.beta_[selected[i]];
+        marginal_se[i] = input.beta_se_[selected[i]];
     }
-    const Vector<Scalar> jointEffects = input.inverseSampleSizeWeightedLd * input.genotypeVarianceSampleSize.asDiagonal() * marginal;
-    if (input.actualGenotypes) input.residualVariance = residualVariance(input, selected, jointEffects, marginal);
+    const Vector<Scalar> joint_effects = input.inverse_sample_size_weighted_ld_ * input.genotype_variance_sample_size_.asDiagonal() * marginal;
+    if (input.actual_genotypes_) input.residual_variance_ = residual_variance(input, selected, joint_effects, marginal);
 
-    double diagonalWeight = 0.0;
+    double diagonal_weight = 0.0;
     effects = Vector<Scalar>::Zero(remaining.size());
-    standardErrors = Vector<Scalar>::Zero(remaining.size());
+    standard_errors = Vector<Scalar>::Zero(remaining.size());
     pvalues = Vector<Scalar>::Constant(remaining.size(), 2.0);
-    Vector<Scalar> weightedReferenceLdInverseProduct(numSnp), referenceLdInverseProduct(numSnp);
-    const double cutoff = 1e-10 * input.phenotypicVariance;
-    const int numRemaining = static_cast<int>(remaining.size());
-    for (int i = 0; i < numRemaining; i++) {
+    Vector<Scalar> weighted_reference_ld_inverse_product(num_snp), reference_ld_inverse_product(num_snp);
+    const double cutoff = 1e-10 * input.phenotypic_variance_;
+    const int num_remaining = static_cast<int>(remaining.size());
+    for (int i = 0; i < num_remaining; i++) {
         const int j = remaining[i];
-        diagonalWeight = input.genotypeVariance[j] * input.Nd[j];
-        if (!StatLib::nearlyEqual(diagonalWeight, 0.0)) {
-            weightedReferenceLdInverseProduct = input.sampleSizeWeightedReferenceLd.col(j).transpose() * input.inverseSampleSizeWeightedLd;
-            referenceLdInverseProduct = input.referenceLd.col(j).transpose() * input.inverseLd;
-            if (input.referenceLd.col(j).dot(referenceLdInverseProduct) / input.referenceGenotypeVariance[j] < input.collinear) {
-                effects[i] = input.beta[j] - weightedReferenceLdInverseProduct.cwiseProduct(input.genotypeVarianceSampleSize).dot(marginal) / diagonalWeight;
-                standardErrors[i] = 1 / diagonalWeight;
+        diagonal_weight = input.genotype_variance_[j] * input.nd_[j];
+        if (!stat_lib::nearly_equal(diagonal_weight, 0.0)) {
+            weighted_reference_ld_inverse_product = input.sample_size_weighted_reference_ld_.col(j).transpose() * input.inverse_sample_size_weighted_ld_;
+            reference_ld_inverse_product = input.reference_ld_.col(j).transpose() * input.inverse_ld_;
+            if (input.reference_ld_.col(j).dot(reference_ld_inverse_product) / input.reference_genotype_variance_[j] < input.collinear_) {
+                effects[i] = input.beta_[j] - weighted_reference_ld_inverse_product.cwiseProduct(input.genotype_variance_sample_size_).dot(marginal) / diagonal_weight;
+                standard_errors[i] = 1 / diagonal_weight;
             }
         }
-        if (input.actualGenotypes) {
-            standardErrors[i] *= input.residualVariance - (diagonalWeight * effects[i] * input.beta[j]) / (input.Nd[j] - numSnp - 1);
+        if (input.actual_genotypes_) {
+            standard_errors[i] *= input.residual_variance_ - (diagonal_weight * effects[i] * input.beta_[j]) / (input.nd_[j] - num_snp - 1);
         } else {
-            standardErrors[i] *= input.residualVariance;
+            standard_errors[i] *= input.residual_variance_;
         }
-        if (standardErrors[i] > cutoff) {
-            standardErrors[i] = std::sqrt(standardErrors[i]);
-            chisq = effects[i] / standardErrors[i];
-            if (input.gc > 0) pvalues[i] = Distributions::chiSquareUpperSentinel(chisq * chisq / input.gc, 1);
-            else pvalues[i] = Distributions::chiSquareUpperSentinel(chisq * chisq, 1);
+        if (standard_errors[i] > cutoff) {
+            standard_errors[i] = std::sqrt(standard_errors[i]);
+            chisq = effects[i] / standard_errors[i];
+            if (input.gc_ > 0) pvalues[i] = distributions::chi_square_upper_sentinel(chisq * chisq / input.gc_, 1);
+            else pvalues[i] = distributions::chi_square_upper_sentinel(chisq * chisq, 1);
         }
     }
 }
 
 template <typename Scalar>
-bool COJO::selectEntry(const EntryState<Scalar>& state, double pCutoff) {
-    state.conditionalCallback(state.selected, state.remaining, state.effects,
-                              state.standardErrors, state.pvalues);
-    std::vector<double> pvalueBuffer;
-    pvalueBuffer.resize(state.pvalues.size());
-    const int numPvalues = static_cast<int>(state.pvalues.size());
-    for (int i = 0; i < numPvalues; i++) pvalueBuffer[i] = state.pvalues[i];
+bool cojo::select_entry(const EntryState<Scalar>& state, double p_cutoff) {
+    state.conditional_callback_(state.selected_, state.remaining_, state.effects_,
+                                state.standard_errors_, state.pvalues_);
+    std::vector<double> pvalue_buffer;
+    pvalue_buffer.resize(state.pvalues_.size());
+    const int num_pvalues = static_cast<int>(state.pvalues_.size());
+    for (int i = 0; i < num_pvalues; i++) pvalue_buffer[i] = state.pvalues_[i];
     while (true) {
-        const int minIndex = static_cast<int>(
-            std::min_element(pvalueBuffer.begin(), pvalueBuffer.end()) - pvalueBuffer.begin());
-        if (pvalueBuffer[minIndex] >= pCutoff) return false;
-        if (state.insertCallback(state.selected, state.remaining[minIndex])) {
-            state.selected.push_back(state.remaining[minIndex]);
-            std::stable_sort(state.selected.begin(), state.selected.end());
-            state.remaining.erase(state.remaining.begin() + minIndex);
+        const int min_index = static_cast<int>(
+            std::min_element(pvalue_buffer.begin(), pvalue_buffer.end()) - pvalue_buffer.begin());
+        if (pvalue_buffer[min_index] >= p_cutoff) return false;
+        if (state.insert_callback_(state.selected_, state.remaining_[min_index])) {
+            state.selected_.push_back(state.remaining_[min_index]);
+            std::stable_sort(state.selected_.begin(), state.selected_.end());
+            state.remaining_.erase(state.remaining_.begin() + min_index);
             return true;
         }
-        pvalueBuffer.erase(pvalueBuffer.begin() + minIndex);
-        state.remaining.erase(state.remaining.begin() + minIndex);
+        pvalue_buffer.erase(pvalue_buffer.begin() + min_index);
+        state.remaining_.erase(state.remaining_.begin() + min_index);
     }
 }
 
 template <typename Scalar>
-void COJO::selectBackward(const BackwardState<Scalar>& state, double pCutoff) {
-    std::vector<double> pvalueBuffer;
-    while (!state.selected.empty()) {
-        state.jointCallback(state.selected, state.effects, state.standardErrors, state.pvalues);
-        pvalueBuffer.resize(state.pvalues.size());
-        const int numPvalues = static_cast<int>(state.pvalues.size());
-        for (int i = 0; i < numPvalues; i++) pvalueBuffer[i] = state.pvalues[i];
+void cojo::select_backward(const BackwardState<Scalar>& state, double p_cutoff) {
+    std::vector<double> pvalue_buffer;
+    while (!state.selected_.empty()) {
+        state.joint_callback_(state.selected_, state.effects_, state.standard_errors_, state.pvalues_);
+        pvalue_buffer.resize(state.pvalues_.size());
+        const int num_pvalues = static_cast<int>(state.pvalues_.size());
+        for (int i = 0; i < num_pvalues; i++) pvalue_buffer[i] = state.pvalues_[i];
         const int worst = static_cast<int>(
-            std::max_element(pvalueBuffer.begin(), pvalueBuffer.end()) - pvalueBuffer.begin());
-        if (state.pvalues[worst] > pCutoff) {
-            state.removals++;
-            state.eraseCallback(state.selected, state.selected[worst]);
-            state.selected.erase(state.selected.begin() + worst);
+            std::max_element(pvalue_buffer.begin(), pvalue_buffer.end()) - pvalue_buffer.begin());
+        if (state.pvalues_[worst] > p_cutoff) {
+            state.removals_++;
+            state.erase_callback_(state.selected_, state.selected_[worst]);
+            state.selected_.erase(state.selected_.begin() + worst);
         } else break;
     }
 }
 
 template <typename Scalar>
-void COJO::selectStepwise(const StepwiseState<Scalar>& state) {
+void cojo::select_stepwise(const StepwiseState<Scalar>& state) {
     int i = 0;
     std::vector<double> chisq;
 
-    for (i = 0; i < state.includeCount; i++) {
-        state.remaining.push_back(i);
+    for (i = 0; i < state.include_count_; i++) {
+        state.remaining_.push_back(i);
     }
 
-    const int numRemaining = static_cast<int>(state.remaining.size());
-    for (i = 0; i < numRemaining; i++) {
-        chisq.push_back(state.marginalChisq[state.remaining[i]]);
+    const int num_remaining = static_cast<int>(state.remaining_.size());
+    for (i = 0; i < num_remaining; i++) {
+        chisq.push_back(state.marginal_chisq_[state.remaining_[i]]);
     }
 
     int max_chisq_index = static_cast<int>(
         std::max_element(chisq.begin(), chisq.end()) - chisq.begin());
-    if (state.marginalPvalues[state.remaining[max_chisq_index]] >= state.pCutoff) {
+    if (state.marginal_pvalues_[state.remaining_[max_chisq_index]] >= state.p_cutoff_) {
         return;
     } else {
-        state.selected.push_back(state.remaining[max_chisq_index]);
+        state.selected_.push_back(state.remaining_[max_chisq_index]);
     }
 
-    state.remaining.erase(state.remaining.begin() + max_chisq_index);
+    state.remaining_.erase(state.remaining_.begin() + max_chisq_index);
 
     int prev_num = 0;
-    int algorithm = state.algorithm;
-    if (algorithm == 0 && state.pCutoff > 1e-3) {
+    int algorithm = state.algorithm_;
+    if (algorithm == 0 && state.p_cutoff_ > 1e-3) {
         LOGGER << "Switched to perform a forward model selection because the significance level is too low..." << std::endl;
         algorithm = 1;
     }
     bool slct_only_contain_remain = true;
-    while (!state.remaining.empty()) {
-        if (state.selected.size() > 0) {
+    while (!state.remaining_.empty()) {
+        if (state.selected_.size() > 0) {
             slct_only_contain_remain = false;
-            if (state.entryCallback(state.selected, state.remaining, state.effects,
-                                    state.standardErrors, state.pvalues)) {
+            if (state.entry_callback_(state.selected_, state.remaining_, state.effects_,
+                                      state.standard_errors_, state.pvalues_)) {
                 if (algorithm == 0) {
-                    state.backwardCallback(state.selected, state.effects,
-                                           state.standardErrors, state.pvalues);
+                    state.backward_callback_(state.selected_, state.effects_,
+                                             state.standard_errors_, state.pvalues_);
                 }
             } else {
                 break;
             }
         } else {
             chisq.clear();
-            const int numRemainingNow = static_cast<int>(state.remaining.size());
-            for (i = 0; i < numRemainingNow; i++) {
-                chisq.push_back(state.marginalChisq[state.remaining[i]]);
+            const int num_remaining_now = static_cast<int>(state.remaining_.size());
+            for (i = 0; i < num_remaining_now; i++) {
+                chisq.push_back(state.marginal_chisq_[state.remaining_[i]]);
             }
             int max_candidate_chisq_index = static_cast<int>(
                 std::max_element(chisq.begin(), chisq.end()) - chisq.begin());
-            if (state.marginalPvalues[state.remaining[max_candidate_chisq_index]] >= state.pCutoff) {
+            if (state.marginal_pvalues_[state.remaining_[max_candidate_chisq_index]] >= state.p_cutoff_) {
                 break;
             } else {
-                state.selected.push_back(state.remaining[max_candidate_chisq_index]);
+                state.selected_.push_back(state.remaining_[max_candidate_chisq_index]);
             }
-            state.remaining.erase(state.remaining.begin() + max_candidate_chisq_index);
+            state.remaining_.erase(state.remaining_.begin() + max_candidate_chisq_index);
             slct_only_contain_remain = true;
         }
         if (!slct_only_contain_remain) {
-            if (state.selected.size() % 5 == 0 && state.selected.size() > static_cast<size_t>(prev_num))
-                LOGGER << state.selected.size() << " associated SNPs have been selected." << std::endl;
-            if (state.selected.size() > static_cast<size_t>(prev_num)) prev_num = state.selected.size();
-            if (state.selected.size() >= state.topSNPs) break;
+            if (state.selected_.size() % 5 == 0 && state.selected_.size() > static_cast<size_t>(prev_num))
+                LOGGER << state.selected_.size() << " associated SNPs have been selected." << std::endl;
+            if (state.selected_.size() > static_cast<size_t>(prev_num)) prev_num = state.selected_.size();
+            if (state.selected_.size() >= state.top_snps_) break;
         }
     }
     if (slct_only_contain_remain) {
         if (algorithm == 0) {
-            state.backwardCallback(state.selected, state.effects,
-                                   state.standardErrors, state.pvalues);
+            state.backward_callback_(state.selected_, state.effects_,
+                                     state.standard_errors_, state.pvalues_);
         } else {
             LOGGER.e(0, "Warning, this should not happend");
         }
     }
 
-    if (state.pCutoff > 1e-3) {
+    if (state.p_cutoff_ > 1e-3) {
         LOGGER << "Performing backward elimination..." << std::endl;
-        state.backwardCallback(state.selected, state.effects,
-                               state.standardErrors, state.pvalues);
+        state.backward_callback_(state.selected_, state.effects_,
+                                 state.standard_errors_, state.pvalues_);
     }
-    LOGGER << "Finally, " << state.selected.size() << " associated SNPs are selected." << std::endl;
+    LOGGER << "Finally, " << state.selected_.size() << " associated SNPs are selected." << std::endl;
 }
 
-template void COJO::summaryMoments<float>(const Vector<float>&, const Vector<float>&,
-                                          const Vector<float>&, const Vector<float>&, const Vector<float>&, double, bool,
-                                          Vector<float>&, Vector<float>&);
-template void COJO::summaryMoments<double>(const Vector<double>&, const Vector<double>&,
-                                           const Vector<double>&, const Vector<double>&, const Vector<double>&, double, bool,
-                                           Vector<double>&, Vector<double>&);
-template bool COJO::initializeB<float>(const SparseInput<float>&, const std::vector<int>&,
-                                       Sparse<float>&, Sparse<float>&, Sparse<float>&, Sparse<float>&, Vector<float>&);
-template bool COJO::initializeB<double>(const SparseInput<double>&, const std::vector<int>&,
-                                        Sparse<double>&, Sparse<double>&, Sparse<double>&, Sparse<double>&, Vector<double>&);
-template void COJO::initializeZ<float>(const SparseInput<float>&, const std::vector<int>&,
-                                       Sparse<float>&, Sparse<float>&);
-template void COJO::initializeZ<double>(const SparseInput<double>&, const std::vector<int>&,
-                                        Sparse<double>&, Sparse<double>&);
-template bool COJO::insertBAndZ<float>(const SparseInput<float>&, const std::vector<int>&,
-                                       int, SparseInsertionState<float>&);
-template bool COJO::insertBAndZ<double>(const SparseInput<double>&, const std::vector<int>&,
-                                        int, SparseInsertionState<double>&);
-template void COJO::eraseBAndZ<float>(const SparseInput<float>&, const std::vector<int>&,
-                                      int, SparseErasureState<float>&);
-template void COJO::eraseBAndZ<double>(const SparseInput<double>&, const std::vector<int>&,
-                                       int, SparseErasureState<double>&);
-template COJO::Matrix<float> COJO::ldCorrelation<float>(const Sparse<float>&, const Vector<float>&,
-                                                        const std::vector<int>&);
-template COJO::Matrix<double> COJO::ldCorrelation<double>(const Sparse<double>&, const Vector<double>&,
-                                                          const std::vector<int>&);
-template double COJO::residualVariance<float>(const Input<float>&, const std::vector<int>&,
-                                              const Vector<float>&, const Vector<float>&);
-template double COJO::residualVariance<double>(const Input<double>&, const std::vector<int>&,
-                                               const Vector<double>&, const Vector<double>&);
-template void COJO::joint<float>(const Input<float>&, const std::vector<int>&,
+template void cojo::summary_moments<float>(const Vector<float>&, const Vector<float>&,
+                                           const Vector<float>&, const Vector<float>&, const Vector<float>&, double, bool,
+                                           Vector<float>&, Vector<float>&);
+template void cojo::summary_moments<double>(const Vector<double>&, const Vector<double>&,
+                                            const Vector<double>&, const Vector<double>&, const Vector<double>&, double, bool,
+                                            Vector<double>&, Vector<double>&);
+template bool cojo::initialize_b<float>(const SparseInput<float>&, const std::vector<int>&,
+                                        Sparse<float>&, Sparse<float>&, Sparse<float>&, Sparse<float>&, Vector<float>&);
+template bool cojo::initialize_b<double>(const SparseInput<double>&, const std::vector<int>&,
+                                         Sparse<double>&, Sparse<double>&, Sparse<double>&, Sparse<double>&, Vector<double>&);
+template void cojo::initialize_z<float>(const SparseInput<float>&, const std::vector<int>&,
+                                        Sparse<float>&, Sparse<float>&);
+template void cojo::initialize_z<double>(const SparseInput<double>&, const std::vector<int>&,
+                                         Sparse<double>&, Sparse<double>&);
+template bool cojo::insert_b_and_z<float>(const SparseInput<float>&, const std::vector<int>&,
+                                          int, SparseInsertionState<float>&);
+template bool cojo::insert_b_and_z<double>(const SparseInput<double>&, const std::vector<int>&,
+                                           int, SparseInsertionState<double>&);
+template void cojo::erase_b_and_z<float>(const SparseInput<float>&, const std::vector<int>&,
+                                         int, SparseErasureState<float>&);
+template void cojo::erase_b_and_z<double>(const SparseInput<double>&, const std::vector<int>&,
+                                          int, SparseErasureState<double>&);
+template cojo::Matrix<float> cojo::ld_correlation<float>(const Sparse<float>&, const Vector<float>&,
+                                                         const std::vector<int>&);
+template cojo::Matrix<double> cojo::ld_correlation<double>(const Sparse<double>&, const Vector<double>&,
+                                                           const std::vector<int>&);
+template double cojo::residual_variance<float>(const Input<float>&, const std::vector<int>&,
+                                               const Vector<float>&, const Vector<float>&);
+template double cojo::residual_variance<double>(const Input<double>&, const std::vector<int>&,
+                                                const Vector<double>&, const Vector<double>&);
+template void cojo::joint<float>(const Input<float>&, const std::vector<int>&,
                                  Vector<float>&, Vector<float>&, Vector<float>&);
-template void COJO::joint<double>(const Input<double>&, const std::vector<int>&,
+template void cojo::joint<double>(const Input<double>&, const std::vector<int>&,
                                   Vector<double>&, Vector<double>&, Vector<double>&);
-template void COJO::conditional<float>(const Input<float>&, const std::vector<int>&,
+template void cojo::conditional<float>(const Input<float>&, const std::vector<int>&,
                                        const std::vector<int>&, Vector<float>&, Vector<float>&, Vector<float>&);
-template void COJO::conditional<double>(const Input<double>&, const std::vector<int>&,
+template void cojo::conditional<double>(const Input<double>&, const std::vector<int>&,
                                         const std::vector<int>&, Vector<double>&, Vector<double>&, Vector<double>&);
-template bool COJO::selectEntry<float>(const EntryState<float>&, double);
-template bool COJO::selectEntry<double>(const EntryState<double>&, double);
-template void COJO::selectBackward<float>(const BackwardState<float>&, double);
-template void COJO::selectBackward<double>(const BackwardState<double>&, double);
-template void COJO::selectStepwise<float>(const StepwiseState<float>&);
-template void COJO::selectStepwise<double>(const StepwiseState<double>&);
-template void COJO::writeLd<float>(std::ostream&, const std::vector<std::string>&,
-                                   const Matrix<float>&);
-template void COJO::writeLd<double>(std::ostream&, const std::vector<std::string>&,
-                                    const Matrix<double>&);
+template bool cojo::select_entry<float>(const EntryState<float>&, double);
+template bool cojo::select_entry<double>(const EntryState<double>&, double);
+template void cojo::select_backward<float>(const BackwardState<float>&, double);
+template void cojo::select_backward<double>(const BackwardState<double>&, double);
+template void cojo::select_stepwise<float>(const StepwiseState<float>&);
+template void cojo::select_stepwise<double>(const StepwiseState<double>&);
+template void cojo::write_ld<float>(std::ostream&, const std::vector<std::string>&,
+                                    const Matrix<float>&);
+template void cojo::write_ld<double>(std::ostream&, const std::vector<std::string>&,
+                                     const Matrix<double>&);

@@ -10,14 +10,14 @@
 class GRMConstructionWorkflow : public GenotypeData {
   public:
     struct Options {
-        bool dominance = false;
-        bool xchr = false;
-        bool inbred = false;
-        bool outputBinary = true;
-        int method = 0;
-        bool associationOnly = false;
-        bool diagonalF3 = false;
-        std::string subpopulationFile;
+        bool dominance_ = false;
+        bool xchr_ = false;
+        bool inbred_ = false;
+        bool output_binary_ = true;
+        int method_ = 0;
+        bool association_only_ = false;
+        bool diagonal_f3_ = false;
+        std::string subpopulation_file_;
     };
 
     GRMConstructionWorkflow(GenotypeData&& data, Options options);

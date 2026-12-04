@@ -90,7 +90,7 @@ bool expect_fatal(const std::function<void()>& action, const std::string& diagno
            check(contents.find(diagnostic) != std::string::npos, "payload diagnostic differs: " + contents);
 }
 
-bool testZstdErrors() {
+bool test_zstd_errors() {
     const std::vector<uint8_t> payload{1, 2, 3, 4, 5, 6, 7};
     const std::vector<uint8_t> unknown = zstd_compress_without_size(payload);
     if (!check(!unknown.empty(), "could not build a zstd frame without content size")) return false;
@@ -110,9 +110,9 @@ bool testZstdErrors() {
 
 class DummyReferenceData : public ReferenceData {
   public:
-    static int destroyed;
+    static int destroyed_;
     ~DummyReferenceData() override {
-        destroyed++;
+        destroyed_++;
     }
 
   private:
@@ -120,19 +120,19 @@ class DummyReferenceData : public ReferenceData {
     }
 };
 
-int DummyReferenceData::destroyed = 0;
+int DummyReferenceData::destroyed_ = 0;
 
-bool testVirtualDestructor() {
-    DummyReferenceData::destroyed = 0;
+bool test_virtual_destructor() {
+    DummyReferenceData::destroyed_ = 0;
     ReferenceData* data = new DummyReferenceData();
     delete data;
-    return check(DummyReferenceData::destroyed == 1, "reference data destructor was not dispatched virtually");
+    return check(DummyReferenceData::destroyed_ == 1, "reference data destructor was not dispatched virtually");
 }
 
 } // namespace
 
 int main() {
-    const bool passed = testZstdErrors() && testVirtualDestructor();
+    const bool passed = test_zstd_errors() && test_virtual_destructor();
     if (!passed) return 1;
     std::cout << "marker edge tests passed" << std::endl;
     return 0;

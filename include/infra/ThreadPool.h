@@ -25,23 +25,23 @@
 #include <thread>
 #include <vector>
 
-#define THREADS (*ThreadPool::GetPool())
-#define THREADS_P ThreadPool::GetPool()
+#define THREADS (*ThreadPool::get_pool())
+#define THREADS_P ThreadPool::get_pool()
 
 class ThreadPool {
   public:
-    static ThreadPool* GetPool(int threadCount = 5);
-    void AddJob(std::function<void(void)> job);
-    void JoinAll();
-    void WaitAll();
-    int GetRemainCount();
-    int getThreadCount();
+    static ThreadPool* get_pool(int thread_count = 5);
+    void add_job(std::function<void(void)> job);
+    void join_all();
+    void wait_all();
+    int get_remain_count();
+    int get_thread_count();
     ~ThreadPool() {
-        JoinAll();
+        join_all();
     };
 
   private:
-    explicit ThreadPool(int threadCount);
+    explicit ThreadPool(int thread_count);
     ThreadPool(const ThreadPool&) {};
     ThreadPool& operator=(const ThreadPool&) {
         return *this;
@@ -49,16 +49,16 @@ class ThreadPool {
 
     static ThreadPool* instance_;
 
-    void MainLoop();
+    void main_loop();
 
-    std::vector<std::thread> threads;
+    std::vector<std::thread> threads_;
 
-    std::queue<std::function<void(void)>> thread_queue;
-    std::mutex mutex_queue;
+    std::queue<std::function<void(void)>> thread_queue_;
+    std::mutex mutex_queue_;
 
-    int num_job_left = 0;
-    std::mutex mutex_job_left;
-    bool is_exit_mainloop = false;
-    std::condition_variable cond_job_avail;
-    std::condition_variable cond_wait;
+    int num_job_left_ = 0;
+    std::mutex mutex_job_left_;
+    bool is_exit_mainloop_ = false;
+    std::condition_variable cond_job_avail_;
+    std::condition_variable cond_wait_;
 };

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace HERegression {
+namespace he_regression {
 template <typename Scalar>
 using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 template <typename Scalar>
@@ -16,22 +16,22 @@ using Reader = std::function<float()>;
 using Finalize = std::function<void()>;
 
 struct GrmInputs {
-    int individuals;
-    std::vector<std::ifstream*> streams;
+    int individuals_;
+    std::vector<std::ifstream*> streams_;
 };
 
-GrmInputs openGrmInputs(const std::vector<std::string>& prefixes,
-                        std::vector<std::string>& ids,
-                        const std::function<int(const std::string&, std::vector<std::string>&)>& readIds);
+GrmInputs open_grm_inputs(const std::vector<std::string>& prefixes,
+                          std::vector<std::string>& ids,
+                          const std::function<int(const std::string&, std::vector<std::string>&)>& read_ids);
 
 template <typename Scalar>
 struct Input {
-    const Vector<Scalar>& phenotype;
-    const std::vector<int>& grmKeep;
-    int grmIndividuals;
-    const std::vector<Reader>& readers;
-    const Finalize& closeInputs;
-    const std::string& outputPrefix;
+    const Vector<Scalar>& phenotype_;
+    const std::vector<int>& grm_keep_;
+    int grm_individuals_;
+    const std::vector<Reader>& readers_;
+    const Finalize& close_inputs_;
+    const std::string& output_prefix_;
 };
 
 template <typename Scalar>
@@ -39,4 +39,4 @@ void run(const Input<Scalar>& input);
 
 extern template void run<float>(const Input<float>&);
 extern template void run<double>(const Input<double>&);
-} // namespace HERegression
+} // namespace he_regression

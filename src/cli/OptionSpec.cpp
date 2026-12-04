@@ -15,43 +15,43 @@ OptionRegistry::OptionRegistry(std::initializer_list<OptionSpec> specs)
 
 OptionRegistry::OptionRegistry(std::vector<OptionSpec> specs)
     : specs_(std::move(specs)) {
-    rebuildIndex();
+    rebuild_index();
 }
 
 OptionRegistry::OptionRegistry(const OptionRegistry& other)
     : specs_(other.specs_) {
-    rebuildIndex();
+    rebuild_index();
 }
 
 OptionRegistry& OptionRegistry::operator=(const OptionRegistry& other) {
     if (this == &other) return *this;
     specs_ = other.specs_;
-    rebuildIndex();
+    rebuild_index();
     return *this;
 }
 
 OptionRegistry::OptionRegistry(OptionRegistry&& other)
     : specs_(std::move(other.specs_)) {
     other.by_flag_.clear();
-    rebuildIndex();
+    rebuild_index();
 }
 
 OptionRegistry& OptionRegistry::operator=(OptionRegistry&& other) {
     if (this == &other) return *this;
     specs_ = std::move(other.specs_);
     other.by_flag_.clear();
-    rebuildIndex();
+    rebuild_index();
     return *this;
 }
 
-void OptionRegistry::rebuildIndex() {
+void OptionRegistry::rebuild_index() {
     by_flag_.clear();
     for (const OptionSpec& spec : specs_) {
-        if (spec.flag.substr(0, 2) != "--") {
-            throw std::invalid_argument("option flag \"" + std::string(spec.flag) + "\" must start with \"--\"");
+        if (spec.flag_.substr(0, 2) != "--") {
+            throw std::invalid_argument("option flag \"" + std::string(spec.flag_) + "\" must start with \"--\"");
         }
-        if (!by_flag_.emplace(spec.flag, &spec).second) {
-            throw std::invalid_argument("duplicate option flag \"" + std::string(spec.flag) + "\"");
+        if (!by_flag_.emplace(spec.flag_, &spec).second) {
+            throw std::invalid_argument("duplicate option flag \"" + std::string(spec.flag_) + "\"");
         }
     }
 }

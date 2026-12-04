@@ -26,31 +26,31 @@ int main() {
     const Eigen::VectorXd geno = (Eigen::VectorXd(4) << 0.0, 1.0, 0.0, -1.0).finished();
     const std::vector<uint32_t> sparse{0, 1};
     const std::vector<uint32_t> dense{0, 1, 2, 3};
-    constexpr double observedStatistic = 0.5;
-    constexpr double qinv = -0.5;
+    constexpr double OBSERVED_STATISTIC = 0.5;
+    constexpr double QINV = -0.5;
 
     SPARes fast_result{0.0, 1.0, 0.0, false};
-    SPA fast(mu, observedStatistic, qinv, geno, sparse);
-    fast.saddleProb(&fast_result);
+    SPA fast(mu, OBSERVED_STATISTIC, QINV, geno, sparse);
+    fast.saddle_prob(&fast_result);
     SPARes dense_result{0.0, 1.0, 0.0, false};
-    SPA full(mu, observedStatistic, qinv, geno, dense);
-    full.saddleProb(&dense_result);
-    if (!check(fast_result.bConverge && dense_result.bConverge, "SPA did not converge") ||
-        !check(close(fast_result.adjustedPvalue, dense_result.adjustedPvalue), "fast and dense SPA results differ")) return 1;
+    SPA full(mu, OBSERVED_STATISTIC, QINV, geno, dense);
+    full.saddle_prob(&dense_result);
+    if (!check(fast_result.b_converge_ && dense_result.b_converge_, "SPA did not converge") ||
+        !check(close(fast_result.adjusted_pvalue_, dense_result.adjusted_pvalue_), "fast and dense SPA results differ")) return 1;
 
     const Eigen::VectorXd other_mu = Eigen::VectorXd::Constant(4, 0.25);
     SPARes other_result{0.0, 1.0, 0.0, false};
-    SPA other(other_mu, observedStatistic, qinv, geno, dense);
-    other.saddleProb(&other_result);
+    SPA other(other_mu, OBSERVED_STATISTIC, QINV, geno, dense);
+    other.saddle_prob(&other_result);
     SPARes repeated{0.0, 1.0, 0.0, false};
-    full.saddleProb(&repeated);
-    if (!check(close(repeated.adjustedPvalue, dense_result.adjustedPvalue), "SPA instances share mutable state")) return 1;
+    full.saddle_prob(&repeated);
+    if (!check(close(repeated.adjusted_pvalue_, dense_result.adjusted_pvalue_), "SPA instances share mutable state")) return 1;
 
-    SPARes fallback{dense_result.adjustedPvalue, 1e300, 0.0, true};
-    full.saddleProb(&fallback);
-    if (!check(fallback.adjustedPvalue == fallback.pval && !fallback.bConverge, "SPA fallback did not preserve p")) {
-        std::cerr << "fallback p_adj=" << fallback.adjustedPvalue << " p=" << fallback.pval
-                  << " bConverge=" << fallback.bConverge << std::endl;
+    SPARes fallback{dense_result.adjusted_pvalue_, 1e300, 0.0, true};
+    full.saddle_prob(&fallback);
+    if (!check(fallback.adjusted_pvalue_ == fallback.pval_ && !fallback.b_converge_, "SPA fallback did not preserve p")) {
+        std::cerr << "fallback p_adj=" << fallback.adjusted_pvalue_ << " p=" << fallback.pval_
+                  << " bConverge=" << fallback.b_converge_ << std::endl;
         return 1;
     }
     return 0;

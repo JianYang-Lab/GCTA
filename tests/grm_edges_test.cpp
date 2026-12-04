@@ -27,7 +27,7 @@ class TestGenotypeData : public GenotypeData {
     using GenotypeData::sex_;
 };
 
-bool testReadGrmIdentifier() {
+bool test_read_grm_identifier() {
     const std::filesystem::path directory =
         std::filesystem::temp_directory_path() / "gcta_grm_edge_identifiers";
     std::filesystem::create_directories(directory);
@@ -57,7 +57,7 @@ bool testReadGrmIdentifier() {
 } // namespace
 
 int main() {
-    if (!testReadGrmIdentifier()) return 1;
+    if (!test_read_grm_identifier()) return 1;
     std::cout << "GRM edge tests passed" << std::endl;
     return 0;
 }

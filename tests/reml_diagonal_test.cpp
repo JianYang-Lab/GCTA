@@ -19,24 +19,24 @@ bool check(bool condition, const std::string& message) {
 
 class Capture {
   public:
-    Capture() : previous(std::cout.rdbuf(output.rdbuf())) {
+    Capture() : previous_(std::cout.rdbuf(output_.rdbuf())) {
     }
     ~Capture() {
         std::cout.flush();
-        std::cout.rdbuf(previous);
+        std::cout.rdbuf(previous_);
     }
     std::string str() const {
-        return output.str();
+        return output_.str();
     }
 
   private:
-    std::ostringstream output;
-    std::streambuf* previous;
+    std::ostringstream output_;
+    std::streambuf* previous_;
 };
 
 template <typename Scalar>
-REMLDiagonal::Matrix<Scalar> fixture() {
-    REMLDiagonal::Matrix<Scalar> matrix(3, 3);
+reml_diagonal::Matrix<Scalar> fixture() {
+    reml_diagonal::Matrix<Scalar> matrix(3, 3);
     matrix << Scalar(2), Scalar(4), Scalar(6),
         Scalar(4), Scalar(3), Scalar(5),
         Scalar(6), Scalar(5), Scalar(4);
@@ -52,8 +52,8 @@ const double expected[3][3] = {
     {6.0 / 4.0, 5.0 / 4.0, 1.0}};
 
 template <typename Scalar>
-bool expectNormalized(const REMLDiagonal::Matrix<Scalar>& matrix,
-                      const std::string& label) {
+bool expect_normalized(const reml_diagonal::Matrix<Scalar>& matrix,
+                       const std::string& label) {
     const double tolerance =
         static_cast<double>(std::numeric_limits<Scalar>::epsilon()) * 16.0;
     bool ok = check(matrix.rows() == 3 && matrix.cols() == 3,
@@ -73,26 +73,26 @@ bool expectNormalized(const REMLDiagonal::Matrix<Scalar>& matrix,
 }
 
 template <typename Scalar>
-bool testNormalization() {
+bool test_normalization() {
     const std::string label = std::is_same<Scalar, float>::value
                                   ? "float GRM"
                                   : "double GRM";
 
-    REMLDiagonal::Matrix<Scalar> first = fixture<Scalar>();
+    reml_diagonal::Matrix<Scalar> first = fixture<Scalar>();
     std::string log;
     {
         Capture capture;
-        REMLDiagonal::normalizeToUnitDiagonal(first);
+        reml_diagonal::normalize_to_unit_diagonal(first);
         log = capture.str();
     }
     bool ok = check(log == "Mean of diagonal elements of the GRM = 3\n",
                     label + " pre-mutation mean log is \"" + log + "\", expected \"Mean of diagonal elements of the GRM = 3\\n\"");
-    ok = expectNormalized(first, label) && ok;
+    ok = expect_normalized(first, label) && ok;
 
-    REMLDiagonal::Matrix<Scalar> second = fixture<Scalar>();
+    reml_diagonal::Matrix<Scalar> second = fixture<Scalar>();
     {
         Capture capture;
-        REMLDiagonal::normalizeToUnitDiagonal(second);
+        reml_diagonal::normalize_to_unit_diagonal(second);
     }
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) {
@@ -108,8 +108,8 @@ bool testNormalization() {
 
 int main() {
     bool success = true;
-    success = testNormalization<float>() && success;
-    success = testNormalization<double>() && success;
+    success = test_normalization<float>() && success;
+    success = test_normalization<double>() && success;
     if (!success) {
         std::cerr << "analysis.reml_diagonal failed" << std::endl;
         return 1;

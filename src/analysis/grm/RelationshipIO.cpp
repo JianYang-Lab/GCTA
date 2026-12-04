@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace RelationshipIO {
+namespace relationship_io {
 
 static void write_ids(
     const std::string& prefix,
@@ -100,4 +100,4 @@ void write(
     write_ids(prefix, family_ids, individual_ids, matrix_file);
 }
 
-} // namespace RelationshipIO
+} // namespace relationship_io

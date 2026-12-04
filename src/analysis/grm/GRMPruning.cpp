@@ -7,25 +7,25 @@
 #include <ostream>
 #include <vector>
 
-void GRMPruning::apply(Eigen::MatrixXd& matrix, Eigen::MatrixXf& counts,
-                       const std::vector<int>& keep, double threshold, bool subset) {
-    const int numKept = static_cast<int>(keep.size());
+void grm_pruning::apply(Eigen::MatrixXd& matrix, Eigen::MatrixXf& counts,
+                        const std::vector<int>& keep, double threshold, bool subset) {
+    const int num_kept = static_cast<int>(keep.size());
     if (subset) {
-        const Eigen::MatrixXd matrixBuffer(matrix);
+        const Eigen::MatrixXd matrix_buffer(matrix);
         matrix.resize(keep.size(), keep.size());
-        for (int i = 0; i < numKept; i++) {
-            for (int j = 0; j <= i; j++) matrix(i, j) = matrixBuffer(keep[i], keep[j]);
+        for (int i = 0; i < num_kept; i++) {
+            for (int j = 0; j <= i; j++) matrix(i, j) = matrix_buffer(keep[i], keep[j]);
         }
-        const Eigen::MatrixXf countBuffer(counts);
+        const Eigen::MatrixXf count_buffer(counts);
         counts.resize(keep.size(), keep.size());
-        for (int i = 0; i < numKept; i++) {
-            for (int j = 0; j <= i; j++) counts(i, j) = countBuffer(keep[i], keep[j]);
+        for (int i = 0; i < num_kept; i++) {
+            for (int j = 0; j <= i; j++) counts(i, j) = count_buffer(keep[i], keep[j]);
         }
     }
 
     LOGGER << "\nThe off-diagonals that are < " << threshold << " are set to zero.\n"
            << std::endl;
-    for (int i = 0; i < numKept; i++) {
+    for (int i = 0; i < num_kept; i++) {
         for (int j = 0; j < i; j++) {
             if (matrix(i, j) < threshold) matrix(i, j) = 0.0;
         }

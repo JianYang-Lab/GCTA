@@ -7,7 +7,7 @@
 #include <cmath>
 #include <vector>
 
-namespace MatrixOperations {
+namespace matrix_operations {
 
 bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet) {
     int size = matrix.cols();
@@ -47,4 +47,4 @@ bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet) {
     return true;
 }
 
-} // namespace MatrixOperations
+} // namespace matrix_operations

@@ -11,63 +11,63 @@
 #include <vector>
 
 struct LDHeader {
-    char magic[3];      // ZLD
-    uint8_t version;    // 0: orignal version
-    uint8_t valueType;  // 0: r; 1: r2;
-    uint8_t matrixType; // 0: triangular;  1: full
-    uint32_t numMarker;
-    uint8_t compressType; // 0: zfp; 1: SZ
-    uint8_t order;        // 0: colMajor; 1: rowMajor;
-    uint32_t window;      // number of bp
-    uint64_t fileSize;    // size of file in bype;
+    char magic_[3];       // ZLD
+    uint8_t version_;     // 0: orignal version
+    uint8_t value_type_;  // 0: r; 1: r2;
+    uint8_t matrix_type_; // 0: triangular;  1: full
+    uint32_t num_marker_;
+    uint8_t compress_type_; // 0: zfp; 1: SZ
+    uint8_t order_;         // 0: colMajor; 1: rowMajor;
+    uint32_t window_;       // number of bp
+    uint64_t file_size_;    // size of file in bype;
     // reserve 256btye for further extension
-    uint64_t markerInfoStart; // the start of marker = 256;
-    // no marker info if LDinfostart==markerInfoStart
-    uint64_t LDInfoStart; // the start of LD infomation
+    uint64_t marker_info_start_; // the start of marker = 256;
+    // no marker info if ld_info_start_ == marker_info_start_
+    uint64_t ld_info_start_; // the start of LD infomation
     // For check the data corrupted or not
-    uint32_t headerCRC;   // the CRC of above bytes
-    uint32_t resourceCRC; // the CRC from the 256byte to end;
+    uint32_t header_crc_;   // the CRC of above bytes
+    uint32_t resource_crc_; // the CRC from the 256byte to end;
 };
 
 struct LDBlockInfo {
-    uint32_t index;
+    uint32_t index_;
 };
 
 struct LDInfoStart {
-    uint32_t startIndex; // marker index in the marker info or .gld.esi
-    uint32_t numMarker;
+    uint32_t start_index_; // marker index in the marker info or .gld.esi
+    uint32_t num_marker_;
     // marker Index 50 seems resonalbe 30K * 8 * 1024/1024  * 50 = 114MB
-    uint32_t* numRelAfter = nullptr;  // how many marker relation saved; size = 1
-    uint32_t* numRelBefore = nullptr; // how many marker before;
-    uint64_t startByte;               // the byte of start
-    uint64_t compressSize;            // compressed size;
-    uint64_t decompressSize;          // decompressed size;
+    uint32_t* num_rel_after_ = nullptr;  // how many marker relation saved; size = 1
+    uint32_t* num_rel_before_ = nullptr; // how many marker before;
+    uint64_t start_byte_;                // the byte of start
+    uint64_t compress_size_;             // compressed size;
+    uint64_t decompress_size_;           // decompressed size;
 };
 
 class LD {
   public:
     LD(Geno* initial_geno);
     ~LD();
-    void readGeno(uint64_t* genobuf, int num_marker);
-    void readLD();
-    static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
-    static void processMain();
+    void read_geno(uint64_t* genobuf, int num_marker);
+    void read_ld();
+    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
+    static void process_main();
 
   private:
-    Geno* geno;
-    static uint32_t num_indi;
-    static std::map<std::string, std::string> options;
-    static std::map<std::string, int> options_i;
-    static std::vector<std::string> processFunctions;
+    Geno* geno_;
+    static uint32_t num_indi_;
+    static std::map<std::string, std::string> options_;
+    static std::map<std::string, int> options_i_;
+    static std::vector<std::string> process_functions_;
 
-    static bool chr_ends;
-    static std::unique_ptr<double[]> geno_buffer[2];
-    static int cur_buffer;
-    static uint64_t cur_buffer_offset[2];
-    void calcLD();
-    uint32_t ld_window;
-    bool is_r2;
-    uint32_t cur_process_marker_index;
+    static bool chr_ends_;
+    static std::unique_ptr<double[]> geno_buffer_[2];
+    static int cur_buffer_;
+    static uint64_t cur_buffer_offset_[2];
+    void calc_ld();
+    uint32_t ld_window_;
+    bool is_r2_;
+    uint32_t cur_process_marker_index_;
 
-    FILE* h_ld;
+    FILE* h_ld_;
 };

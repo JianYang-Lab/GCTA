@@ -15,9 +15,9 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-bool checkVector(const Eigen::VectorXd& actual,
-                 const std::vector<double>& expected,
-                 const std::string& label) {
+bool check_vector(const Eigen::VectorXd& actual,
+                  const std::vector<double>& expected,
+                  const std::string& label) {
     if (!check(actual.size() == static_cast<int>(expected.size()), label + " size differs")) return false;
     for (size_t index = 0; index < expected.size(); index++) {
         if (!check(actual[index] == expected[index], label + " value differs")) return false;
@@ -26,78 +26,78 @@ bool checkVector(const Eigen::VectorXd& actual,
 }
 
 struct Fixture {
-    std::vector<int> include{0};
-    std::vector<int> keep{0, 1, 2};
-    std::vector<std::vector<bool>> snp1{{true, false, true}};
-    std::vector<std::vector<bool>> snp2{{false, true, true}};
-    std::vector<std::string> allele1{"A"};
-    std::vector<std::string> refA{"A"};
-    std::vector<double> mu{0.5};
+    std::vector<int> include_{0};
+    std::vector<int> keep_{0, 1, 2};
+    std::vector<std::vector<bool>> snp1_{{true, false, true}};
+    std::vector<std::vector<bool>> snp2_{{false, true, true}};
+    std::vector<std::string> allele1_{"A"};
+    std::vector<std::string> ref_a_{"A"};
+    std::vector<double> mu_{0.5};
 
-    GenotypeVector::Input input() const {
-        return {include, keep, snp1, snp2, allele1, refA, mu};
+    genotype_vector::Input input() const {
+        return {include_, keep_, snp1_, snp2_, allele1_, ref_a_, mu_};
     }
 };
 
-bool testObservedOrientation() {
+bool test_observed_orientation() {
     const Fixture fixture;
     Eigen::VectorXd genotypes;
-    GenotypeVector::make(fixture.input(), 0, true, false, genotypes);
-    const bool plain = checkVector(genotypes, {0.5, 1.0, 2.0}, "plain genotypes");
-    GenotypeVector::make(fixture.input(), 0, true, true, genotypes);
-    return plain && checkVector(genotypes, {0.0, 0.5, 1.5}, "centered genotypes");
+    genotype_vector::make(fixture.input(), 0, true, false, genotypes);
+    const bool plain = check_vector(genotypes, {0.5, 1.0, 2.0}, "plain genotypes");
+    genotype_vector::make(fixture.input(), 0, true, true, genotypes);
+    return plain && check_vector(genotypes, {0.0, 0.5, 1.5}, "centered genotypes");
 }
 
-bool testAlleleFlip() {
+bool test_allele_flip() {
     Fixture fixture;
-    fixture.refA = {"G"};
+    fixture.ref_a_ = {"G"};
     Eigen::VectorXd genotypes;
-    GenotypeVector::make(fixture.input(), 0, true, true, genotypes);
-    return checkVector(genotypes, {0.0, 0.5, -0.5}, "flipped genotypes");
+    genotype_vector::make(fixture.input(), 0, true, true, genotypes);
+    return check_vector(genotypes, {0.0, 0.5, -0.5}, "flipped genotypes");
 }
 
-bool testMissingUsesMu() {
+bool test_missing_uses_mu() {
     Fixture fixture;
-    fixture.snp2 = {{false, false, true}};
+    fixture.snp2_ = {{false, false, true}};
     Eigen::VectorXd genotypes;
-    GenotypeVector::make(fixture.input(), 0, true, true, genotypes);
-    return checkVector(genotypes, {0.0, -0.5, 1.5}, "missing uses mu");
+    genotype_vector::make(fixture.input(), 0, true, true, genotypes);
+    return check_vector(genotypes, {0.0, -0.5, 1.5}, "missing uses mu");
 }
 
-bool testStandardized() {
+bool test_standardized() {
     const Fixture fixture;
     Eigen::VectorXd genotypes;
-    GenotypeVector::makeStandardized(fixture.input(), 0, true, 2.0, genotypes);
-    return checkVector(genotypes, {0.0, 0.25, 0.75}, "standardized genotypes");
+    genotype_vector::make_standardized(fixture.input(), 0, true, 2.0, genotypes);
+    return check_vector(genotypes, {0.0, 0.25, 0.75}, "standardized genotypes");
 }
 
-bool testStandardizedMissingIsZero() {
+bool test_standardized_missing_is_zero() {
     Fixture fixture;
-    fixture.snp2 = {{false, false, true}};
+    fixture.snp2_ = {{false, false, true}};
     Eigen::VectorXd genotypes;
-    GenotypeVector::makeStandardized(fixture.input(), 0, true, 2.0, genotypes);
-    return checkVector(genotypes, {0.0, -0.25, 0.75}, "standardized missing is zero");
+    genotype_vector::make_standardized(fixture.input(), 0, true, 2.0, genotypes);
+    return check_vector(genotypes, {0.0, -0.25, 0.75}, "standardized missing is zero");
 }
 
-bool testNoResizeKeepsTail() {
+bool test_no_resize_keeps_tail() {
     Fixture fixture;
-    fixture.keep = {0, 1};
+    fixture.keep_ = {0, 1};
     Eigen::VectorXd genotypes(3);
     genotypes << 9.0, 9.0, 9.0;
-    GenotypeVector::make(fixture.input(), 0, false, false, genotypes);
-    return checkVector(genotypes, {0.5, 1.0, 9.0}, "no-resize tail preserved");
+    genotype_vector::make(fixture.input(), 0, false, false, genotypes);
+    return check_vector(genotypes, {0.5, 1.0, 9.0}, "no-resize tail preserved");
 }
 
 } // namespace
 
 int main() {
     bool ok = true;
-    ok = testObservedOrientation() && ok;
-    ok = testAlleleFlip() && ok;
-    ok = testMissingUsesMu() && ok;
-    ok = testStandardized() && ok;
-    ok = testStandardizedMissingIsZero() && ok;
-    ok = testNoResizeKeepsTail() && ok;
+    ok = test_observed_orientation() && ok;
+    ok = test_allele_flip() && ok;
+    ok = test_missing_uses_mu() && ok;
+    ok = test_standardized() && ok;
+    ok = test_standardized_missing_is_zero() && ok;
+    ok = test_no_resize_keeps_tail() && ok;
     if (!ok) return 1;
     std::cout << "genotype_vector tests passed" << std::endl;
     return 0;

@@ -17,10 +17,10 @@ class PopulationWorkflow : public GenotypeData {
     };
 
     struct Options {
-        Operation operation = Operation::Paa;
-        std::string ancestralAlleleFile;
-        bool includeAll = false;
-        std::string subpopulationFile;
+        Operation operation_ = Operation::Paa;
+        std::string ancestral_allele_file_;
+        bool include_all_ = false;
+        std::string subpopulation_file_;
     };
 
     PopulationWorkflow(GenotypeData&& data, Options options);
@@ -28,9 +28,9 @@ class PopulationWorkflow : public GenotypeData {
     void run();
 
   private:
-    void runPaa();
-    void runIbc();
-    void runFst();
+    void run_paa();
+    void run_ibc();
+    void run_fst();
 
     Options options_;
 };

@@ -14,42 +14,42 @@ PopulationWorkflow::PopulationWorkflow(GenotypeData&& data, Options options)
 }
 
 void PopulationWorkflow::run() {
-    switch (options_.operation) {
+    switch (options_.operation_) {
     case Operation::Paa:
-        runPaa();
+        run_paa();
         break;
     case Operation::Ibc:
-        runIbc();
+        run_ibc();
         break;
     case Operation::Fst:
-        runFst();
+        run_fst();
         break;
     }
 }
 
-void PopulationWorkflow::runPaa() {
+void PopulationWorkflow::run_paa() {
     check_autosome();
     if (mu_.empty()) calcu_mu();
-    Population::PaaInput input{include_, keep_, snp_1_, snp_2_, snp_name_map_, ref_a_, mu_, fid_, pid_};
-    Population::writePaa(options_.ancestralAlleleFile, input, out_);
+    population::PaaInput input{include_, keep_, snp_1_, snp_2_, snp_name_map_, ref_a_, mu_, fid_, pid_};
+    population::write_paa(options_.ancestral_allele_file_, input, out_);
 }
 
-void PopulationWorkflow::runIbc() {
+void PopulationWorkflow::run_ibc() {
     check_autosome();
     if (mu_.empty()) calcu_mu();
-    Population::IbcInput input{include_, keep_, snp_1_, snp_2_, allele2_, ref_a_, mu_, fid_, pid_};
-    Population::writeIbc(options_.includeAll, input, out_);
+    population::IbcInput input{include_, keep_, snp_1_, snp_2_, allele2_, ref_a_, mu_, fid_, pid_};
+    population::write_ibc(options_.include_all_, input, out_);
 }
 
-void PopulationWorkflow::runFst() {
+void PopulationWorkflow::run_fst() {
     std::vector<std::string> subpopu, subpopu_name;
-    read_subpopu(options_.subpopulationFile, subpopu, subpopu_name);
+    read_subpopu(options_.subpopulation_file_, subpopu, subpopu_name);
 
-    eigenMatrix subpopu_matrix = REMLDesign::coefficientMatrix<eigenMatrix::Scalar>(
-        subpopu, "too many subpopulations specified in the file [" + options_.subpopulationFile + "].",
+    EigenMatrix subpopu_matrix = reml_design::coefficient_matrix<EigenMatrix::Scalar>(
+        subpopu, "too many subpopulations specified in the file [" + options_.subpopulation_file_ + "].",
         "at least two sub-populations are required.");
     if (mu_.empty()) calcu_mu();
-    Population::FstInput input{include_, keep_, snp_1_, snp_2_, allele1_, ref_a_, mu_,
+    population::FstInput input{include_, keep_, snp_1_, snp_2_, allele1_, ref_a_, mu_,
                                chr_, snp_name_, bp_, subpopu_matrix, subpopu_name};
-    Population::writeFst(input, out_);
+    population::write_fst(input, out_);
 }

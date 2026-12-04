@@ -162,7 +162,7 @@ def brace_scope(lines):
     scopes = []
     for line in lines:
         scopes.append(stack[-1] if stack else None)
-        if re.search(r"\b(class|struct)\b[^;]*$", line):
+        if re.search(r"\b(class|struct|union)\b[^;]*$", line):
             pending_class = True
         for _index, char in enumerate(line):
             if char == ";":

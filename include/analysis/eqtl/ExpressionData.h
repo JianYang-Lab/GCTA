@@ -11,31 +11,31 @@ class ExpressionData {
     explicit ExpressionData(const std::string& filename);
 
     size_t sample_count() const {
-        return fid.size();
+        return fid_.size();
     }
     size_t probe_count() const {
-        return probe_names.size();
+        return probe_names_.size();
     }
     const std::vector<std::string>& family_ids() const {
-        return fid;
+        return fid_;
     }
     const std::vector<std::string>& individual_ids() const {
-        return pid;
+        return pid_;
     }
     const std::vector<std::string>& probes() const {
-        return probe_names;
+        return probe_names_;
     }
     const Eigen::MatrixXd& values() const {
-        return probe_data;
+        return probe_data_;
     }
     const std::vector<std::vector<bool>>& valid() const {
-        return valid_data;
+        return valid_data_;
     }
 
   private:
-    std::vector<std::string> fid;
-    std::vector<std::string> pid;
-    std::vector<std::string> probe_names;
-    Eigen::MatrixXd probe_data;
-    std::vector<std::vector<bool>> valid_data;
+    std::vector<std::string> fid_;
+    std::vector<std::string> pid_;
+    std::vector<std::string> probe_names_;
+    Eigen::MatrixXd probe_data_;
+    std::vector<std::vector<bool>> valid_data_;
 };

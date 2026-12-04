@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-namespace IdList {
-std::vector<std::string> readIndividualList(std::istream& input) {
+namespace id_list {
+std::vector<std::string> read_individual_list(std::istream& input) {
     std::vector<std::string> ids;
     std::string token, id;
     while (input) {
@@ -20,7 +20,7 @@ std::vector<std::string> readIndividualList(std::istream& input) {
     return ids;
 }
 
-std::vector<std::string> readFilePrefixes(std::istream& input) {
+std::vector<std::string> read_file_prefixes(std::istream& input) {
     std::vector<std::string> prefixes;
     std::string line;
     while (std::getline(input, line)) {
@@ -28,4 +28,4 @@ std::vector<std::string> readFilePrefixes(std::istream& input) {
     }
     return prefixes;
 }
-} // namespace IdList
+} // namespace id_list

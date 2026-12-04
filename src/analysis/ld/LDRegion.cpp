@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-LDRegion::Score LDRegion::readScore(std::ifstream& input, const std::string& filename) {
+ld_region::Score ld_region::read_score(std::ifstream& input, const std::string& filename) {
     std::string line;
     int count = 0;
     std::getline(input, line);
@@ -21,30 +21,30 @@ LDRegion::Score LDRegion::readScore(std::ifstream& input, const std::string& fil
     input.open(filename.c_str());
 
     Score score;
-    score.count = count;
-    score.snpNames.resize(count);
-    score.chromosomes.resize(count);
-    score.positions.resize(count);
-    score.mu.resize(count);
-    score.meanRsq.resize(count);
-    score.snpNum.resize(count);
-    score.maxRsq.resize(count);
-    score.ldscore.resize(count);
+    score.count_ = count;
+    score.snp_names_.resize(count);
+    score.chromosomes_.resize(count);
+    score.positions_.resize(count);
+    score.mu_.resize(count);
+    score.mean_rsq_.resize(count);
+    score.snp_num_.resize(count);
+    score.max_rsq_.resize(count);
+    score.ldscore_.resize(count);
 
     int i = 0;
     std::getline(input, line);
     while (input) {
         input >> line;
         if (input.eof() || line.size() < 1) break;
-        score.snpNames[i] = line;
-        if (!(input >> score.chromosomes[i])) LOGGER.e(0, "in the file [" + filename + "].");
-        if (!(input >> score.positions[i])) LOGGER.e(0, "in the file [" + filename + "].");
-        if (!(input >> score.mu[i])) LOGGER.e(0, "in the file [" + filename + "].");
-        score.mu[i] *= 2.0;
-        if (!(input >> score.meanRsq[i])) LOGGER.e(0, "in the file [" + filename + "].");
-        if (!(input >> score.snpNum[i])) LOGGER.e(0, "in the file [" + filename + "].");
-        if (!(input >> score.maxRsq[i])) LOGGER.e(0, "in the file [" + filename + "].");
-        if (!(input >> score.ldscore[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        score.snp_names_[i] = line;
+        if (!(input >> score.chromosomes_[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if (!(input >> score.positions_[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if (!(input >> score.mu_[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        score.mu_[i] *= 2.0;
+        if (!(input >> score.mean_rsq_[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if (!(input >> score.snp_num_[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if (!(input >> score.max_rsq_[i])) LOGGER.e(0, "in the file [" + filename + "].");
+        if (!(input >> score.ldscore_[i])) LOGGER.e(0, "in the file [" + filename + "].");
         std::getline(input, line);
         i++;
     }
@@ -52,100 +52,100 @@ LDRegion::Score LDRegion::readScore(std::ifstream& input, const std::string& fil
     return score;
 }
 
-LDRegion::Partitions LDRegion::partition(const LDScore::Input& input, int segmentBp, int windowSnp) {
-    const unsigned long numMarker = input.include.size();
+ld_region::Partitions ld_region::partition(const ld_score::Input& input, int segment_bp, int window_snp) {
+    const unsigned long num_marker = input.include_.size();
     Partitions result;
-    result.primary.push_back(0);
-    bool chromosomeStart = true;
-    int previousLength = 0;
-    for (unsigned long i = 1, j = 0; i < numMarker; i++) {
-        if (i == numMarker - 1) {
-            if (!chromosomeStart && previousLength < 0.5 * windowSnp) result.primary[j - 1] = result.primary[j] = numMarker - 1;
-            else result.primary.push_back(numMarker - 1);
-        } else if (input.chromosomes[input.include[i]] != input.chromosomes[input.include[result.primary[j]]]) {
-            if (!chromosomeStart && previousLength < 0.5 * windowSnp) {
-                result.primary[j - 1] = i - 1;
-                result.primary[j] = i;
+    result.primary_.push_back(0);
+    bool chromosome_start = true;
+    int previous_length = 0;
+    for (unsigned long i = 1, j = 0; i < num_marker; i++) {
+        if (i == num_marker - 1) {
+            if (!chromosome_start && previous_length < 0.5 * window_snp) result.primary_[j - 1] = result.primary_[j] = num_marker - 1;
+            else result.primary_.push_back(num_marker - 1);
+        } else if (input.chromosomes_[input.include_[i]] != input.chromosomes_[input.include_[result.primary_[j]]]) {
+            if (!chromosome_start && previous_length < 0.5 * window_snp) {
+                result.primary_[j - 1] = i - 1;
+                result.primary_[j] = i;
             } else {
-                result.primary.push_back(i - 1);
+                result.primary_.push_back(i - 1);
                 j++;
-                result.primary.push_back(i);
+                result.primary_.push_back(i);
                 j++;
             }
-            chromosomeStart = true;
-        } else if ((input.positions[input.include[i]] - input.positions[input.include[result.primary[j]]] > segmentBp) &&
-                   (i - result.primary[j] > static_cast<unsigned long>(windowSnp))) {
-            previousLength = i - result.primary[j];
-            chromosomeStart = false;
-            result.primary.push_back(i - 1);
+            chromosome_start = true;
+        } else if ((input.positions_[input.include_[i]] - input.positions_[input.include_[result.primary_[j]]] > segment_bp) &&
+                   (i - result.primary_[j] > static_cast<unsigned long>(window_snp))) {
+            previous_length = i - result.primary_[j];
+            chromosome_start = false;
+            result.primary_.push_back(i - 1);
             j++;
-            result.primary.push_back(i);
+            result.primary_.push_back(i);
             j++;
         }
     }
-    std::stable_sort(result.primary.begin(), result.primary.end());
-    result.primary.erase(std::unique(result.primary.begin(), result.primary.end()), result.primary.end());
+    std::stable_sort(result.primary_.begin(), result.primary_.end());
+    result.primary_.erase(std::unique(result.primary_.begin(), result.primary_.end()), result.primary_.end());
 
-    for (std::size_t i = 1; i < result.primary.size() && result.primary.size() > 2; i++) {
-        if (input.chromosomes[input.include[result.primary[i - 1]]] == input.chromosomes[input.include[result.primary[i]]] &&
-            result.primary[i] - result.primary[i - 1] > 1) {
-            const int midpoint = (result.primary[i - 1] + result.primary[i]) / 2;
-            result.secondary.push_back(midpoint);
-            result.secondary.push_back(midpoint + 1);
+    for (std::size_t i = 1; i < result.primary_.size() && result.primary_.size() > 2; i++) {
+        if (input.chromosomes_[input.include_[result.primary_[i - 1]]] == input.chromosomes_[input.include_[result.primary_[i]]] &&
+            result.primary_[i] - result.primary_[i - 1] > 1) {
+            const int midpoint = (result.primary_[i - 1] + result.primary_[i]) / 2;
+            result.secondary_.push_back(midpoint);
+            result.secondary_.push_back(midpoint + 1);
         }
     }
     return result;
 }
 
-void LDRegion::write(const LDScore::Input& input, int segmentBp, bool dominance,
-                     const std::vector<std::string>& snpNames, const std::vector<double>& mu,
-                     const std::vector<float>& meanRsq, const std::vector<float>& snpNum,
-                     const std::vector<float>& maxRsq, const std::vector<float>& ldscore,
-                     const std::string& outputPrefix) {
-    const int numMarker = input.include.size();
-    LOGGER << "Calculating regional mean LD score (region width =  " << segmentBp / 1000
-           << "Kb with an overlap of " << segmentBp / 2000 << "Kb between regions) ... " << std::endl;
+void ld_region::write(const ld_score::Input& input, int segment_bp, bool dominance,
+                      const std::vector<std::string>& snp_names, const std::vector<double>& mu,
+                      const std::vector<float>& mean_rsq, const std::vector<float>& snp_num,
+                      const std::vector<float>& max_rsq, const std::vector<float>& ldscore,
+                      const std::string& output_prefix) {
+    const int num_marker = input.include_.size();
+    LOGGER << "Calculating regional mean LD score (region width =  " << segment_bp / 1000
+           << "Kb with an overlap of " << segment_bp / 2000 << "Kb between regions) ... " << std::endl;
 
-    Partitions partitions = LDRegion::partition(input, segmentBp);
+    Partitions partitions = ld_region::partition(input, segment_bp);
     int size = 0;
-    int meanSize = 0;
+    int mean_size = 0;
     int count = 0;
-    for (std::size_t i = 0; i + 1 < partitions.primary.size(); i++) {
-        size = partitions.primary[i + 1] - partitions.primary[i] + 1;
+    for (std::size_t i = 0; i + 1 < partitions.primary_.size(); i++) {
+        size = partitions.primary_[i + 1] - partitions.primary_[i] + 1;
         if (size > 2) {
-            meanSize += size;
+            mean_size += size;
             count++;
         }
     }
     if (count == 0) LOGGER.e(0, "no region contains at least 3 SNPs; cannot calculate regional LD score.");
-    meanSize /= count;
-    partitions = LDRegion::partition(input, 0, meanSize);
+    mean_size /= count;
+    partitions = ld_region::partition(input, 0, mean_size);
 
-    std::vector<double> regional(numMarker);
-    for (std::size_t i = 0; i + 1 < partitions.primary.size(); i++) {
-        size = partitions.primary[i + 1] - partitions.primary[i] + 1;
+    std::vector<double> regional(num_marker);
+    for (std::size_t i = 0; i + 1 < partitions.primary_.size(); i++) {
+        size = partitions.primary_[i + 1] - partitions.primary_[i] + 1;
         if (size < 3) continue;
         double score = 0.0;
-        for (int j = partitions.primary[i]; j <= partitions.primary[i + 1]; j++) score += ldscore[j];
+        for (int j = partitions.primary_[i]; j <= partitions.primary_[i + 1]; j++) score += ldscore[j];
         score /= static_cast<double>(size);
-        for (int j = partitions.primary[i]; j <= partitions.primary[i + 1]; j++) regional[j] = score;
+        for (int j = partitions.primary_[i]; j <= partitions.primary_[i + 1]; j++) regional[j] = score;
     }
-    for (std::size_t i = 0; i + 1 < partitions.secondary.size(); i++) {
-        size = partitions.secondary[i + 1] - partitions.secondary[i] + 1;
+    for (std::size_t i = 0; i + 1 < partitions.secondary_.size(); i++) {
+        size = partitions.secondary_[i + 1] - partitions.secondary_[i] + 1;
         if (size < 3) continue;
         double score = 0.0;
-        for (int j = partitions.secondary[i]; j <= partitions.secondary[i + 1]; j++) score += ldscore[j];
+        for (int j = partitions.secondary_[i]; j <= partitions.secondary_[i + 1]; j++) score += ldscore[j];
         score /= static_cast<double>(size);
-        for (int j = partitions.secondary[i]; j <= partitions.secondary[i + 1]; j++) regional[j] = 0.5 * (score + regional[j]);
+        for (int j = partitions.secondary_[i]; j <= partitions.secondary_[i + 1]; j++) regional[j] = 0.5 * (score + regional[j]);
     }
 
-    const std::string filename = outputPrefix + (dominance ? ".d.score.ld" : ".score.ld");
+    const std::string filename = output_prefix + (dominance ? ".d.score.ld" : ".score.ld");
     LOGGER << "Writing the regional LD score to file [" + filename + "] ..." << std::endl;
     std::ofstream output(filename.data());
     output << "SNP chr bp freq mean_rsq snp_num max_rsq ldscore_SNP ldscore_region" << std::endl;
-    for (int i = 0; i < numMarker; i++) {
-        output << snpNames[input.include[i]] << " " << input.chromosomes[input.include[i]] << " "
-               << input.positions[input.include[i]] << " " << 0.5 * mu[input.include[i]];
-        output << " " << meanRsq[i] << " " << snpNum[i] << " " << maxRsq[i] << " " << ldscore[i] << " " << regional[i] << "\n";
+    for (int i = 0; i < num_marker; i++) {
+        output << snp_names[input.include_[i]] << " " << input.chromosomes_[input.include_[i]] << " "
+               << input.positions_[input.include_[i]] << " " << 0.5 * mu[input.include_[i]];
+        output << " " << mean_rsq[i] << " " << snp_num[i] << " " << max_rsq[i] << " " << ldscore[i] << " " << regional[i] << "\n";
     }
 }

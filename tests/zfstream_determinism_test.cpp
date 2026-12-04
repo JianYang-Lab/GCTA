@@ -65,14 +65,14 @@ class TemporaryDirectory {
     fs::path path_;
 };
 
-bool readFile(const std::string& path, std::string& contents) {
+bool read_file(const std::string& path, std::string& contents) {
     std::ifstream input(path, std::ios::binary);
     if (!input) return false;
     contents.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
     return !input.bad();
 }
 
-bool decompressFile(const std::string& path, std::string& contents) {
+bool decompress_file(const std::string& path, std::string& contents) {
     gzifstream input(path.c_str(), std::ios::in | std::ios::binary);
     if (!input.is_open()) return false;
     contents.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
@@ -81,11 +81,11 @@ bool decompressFile(const std::string& path, std::string& contents) {
     return read_succeeded;
 }
 
-// Mirrors DenseGRM::write and GenotypeTextWriter: one formatted record per
+// Mirrors dense_grm::write and genotype_text_writer: one formatted record per
 // line, flushed with std::endl, at the default compression level.
-std::string grmRecords(int sampleCount) {
+std::string grm_records(int sample_count) {
     std::string text;
-    for (int row = 0; row < sampleCount; row++) {
+    for (int row = 0; row < sample_count; row++) {
         for (int column = 0; column <= row; column++) {
             std::ostringstream line;
             line << std::scientific << std::setprecision(6)
@@ -99,7 +99,7 @@ std::string grmRecords(int sampleCount) {
     return text;
 }
 
-std::string recodeRecords() {
+std::string recode_records() {
     std::string text = "FID IID rs0 rs1 rs2 rs3\nReference Allele A A A A\n";
     for (int sample = 0; sample < 128; sample++) {
         std::ostringstream line;
@@ -124,7 +124,7 @@ enum class WriteMode {
     SlowChunks,
 };
 
-bool writeWithMode(const std::string& path, const std::string& payload, WriteMode mode) {
+bool write_with_mode(const std::string& path, const std::string& payload, WriteMode mode) {
     gzofstream output(path.c_str(), std::ios::out | std::ios::binary | std::ios::trunc);
     CHECK(output.is_open());
     switch (mode) {
@@ -184,7 +184,7 @@ class ConfigurableBuffer : public gzfilebuf {
     }
 };
 
-bool writeWithBuffer(const std::string& path, const std::string& payload, std::streamsize buffer_size) {
+bool write_with_buffer(const std::string& path, const std::string& payload, std::streamsize buffer_size) {
     std::vector<char> external_buffer(buffer_size > 0 ? static_cast<std::size_t>(buffer_size) : 0);
     ConfigurableBuffer buffer;
     if (buffer_size > 0) {
@@ -201,40 +201,40 @@ bool writeWithBuffer(const std::string& path, const std::string& payload, std::s
     return write_succeeded;
 }
 
-bool sameCompressedBytes(
+bool same_compressed_bytes(
     const std::string& expected_path,
     const std::string& observed_path,
     const std::string& payload) {
     std::string expected;
     std::string observed;
     std::string restored;
-    CHECK(readFile(expected_path, expected));
-    CHECK(readFile(observed_path, observed));
+    CHECK(read_file(expected_path, expected));
+    CHECK(read_file(observed_path, observed));
     CHECK(expected == observed);
-    CHECK(decompressFile(observed_path, restored));
+    CHECK(decompress_file(observed_path, restored));
     CHECK(restored == payload);
     return true;
 }
 
-bool testPayload(const fs::path& directory, const std::string& name, const std::string& payload) {
+bool test_payload(const fs::path& directory, const std::string& name, const std::string& payload) {
     const std::string baseline_path = (directory / (name + "_whole.gz")).string();
-    CHECK(writeWithMode(baseline_path, payload, WriteMode::Whole));
+    CHECK(write_with_mode(baseline_path, payload, WriteMode::Whole));
 
     std::string baseline;
-    CHECK(readFile(baseline_path, baseline));
+    CHECK(read_file(baseline_path, baseline));
 
     const std::array<WriteMode, 3> modes{WriteMode::Records, WriteMode::VaryingChunks, WriteMode::SlowChunks};
     for (std::size_t index = 0; index < modes.size(); index++) {
         const std::string path = (directory / (name + "_mode" + std::to_string(index) + ".gz")).string();
-        CHECK(writeWithMode(path, payload, modes[index]));
-        CHECK(sameCompressedBytes(baseline_path, path, payload));
+        CHECK(write_with_mode(path, payload, modes[index]));
+        CHECK(same_compressed_bytes(baseline_path, path, payload));
     }
 
     const std::array<std::streamsize, 5> buffer_sizes{0, 1, 17, 4093, 65521};
     for (std::size_t index = 0; index < buffer_sizes.size(); index++) {
         const std::string path = (directory / (name + "_buffer" + std::to_string(index) + ".gz")).string();
-        CHECK(writeWithBuffer(path, payload, buffer_sizes[index]));
-        CHECK(sameCompressedBytes(baseline_path, path, payload));
+        CHECK(write_with_buffer(path, payload, buffer_sizes[index]));
+        CHECK(same_compressed_bytes(baseline_path, path, payload));
     }
 
     // Concurrent writers with uneven pauses cover scheduler-dependent timing.
@@ -244,12 +244,12 @@ bool testPayload(const fs::path& directory, const std::string& name, const std::
         threaded_paths.push_back((directory / (name + "_thread" + std::to_string(index) + ".gz")).string());
         writers.emplace_back([path = threaded_paths.back(), &payload, index] {
             std::this_thread::sleep_for(std::chrono::microseconds(50 * index));
-            writeWithMode(path, payload, WriteMode::VaryingChunks);
+            write_with_mode(path, payload, WriteMode::VaryingChunks);
         });
     }
     for (std::thread& writer : writers) writer.join();
     for (const std::string& path : threaded_paths) {
-        CHECK(sameCompressedBytes(baseline_path, path, payload));
+        CHECK(same_compressed_bytes(baseline_path, path, payload));
     }
     return true;
 }
@@ -265,8 +265,8 @@ int main() {
         }
 
         bool passed = true;
-        if (!testPayload(directory.path(), "grm", grmRecords(64))) passed = false;
-        if (!testPayload(directory.path(), "recode", recodeRecords())) passed = false;
+        if (!test_payload(directory.path(), "grm", grm_records(64))) passed = false;
+        if (!test_payload(directory.path(), "recode", recode_records())) passed = false;
         if (!passed) return 1;
         std::cout << "zfstream determinism tests passed" << std::endl;
         return 0;

@@ -25,10 +25,10 @@ size_t open_file_count() {
 #endif
 
 bool check_layout(uint32_t sample_count) {
-    constexpr uint32_t marker_count = 2;
+    constexpr uint32_t MARKER_COUNT = 2;
     const uint32_t bytes_per_marker = (sample_count + 3) / 4;
     const uint32_t words_per_marker = (bytes_per_marker + 7) / 8;
-    std::vector<uint8_t> input(marker_count * bytes_per_marker + 8 * sizeof(uint64_t));
+    std::vector<uint8_t> input(MARKER_COUNT * bytes_per_marker + 8 * sizeof(uint64_t));
     for (size_t index = 0; index < input.size(); index++) {
         input[index] = static_cast<uint8_t>(11 + 37 * index);
     }
@@ -36,9 +36,9 @@ bool check_layout(uint32_t sample_count) {
     for (uint32_t index = 0; index < sample_count; index++) {
         keep[index / 64] |= 1ULL << (index % 64);
     }
-    std::vector<uint64_t> actual(marker_count * words_per_marker, 0);
-    std::vector<uint64_t> expected(marker_count * words_per_marker, 0);
-    for (uint32_t marker = 0; marker < marker_count; marker++) {
+    std::vector<uint64_t> actual(MARKER_COUNT * words_per_marker, 0);
+    std::vector<uint64_t> expected(MARKER_COUNT * words_per_marker, 0);
+    for (uint32_t marker = 0; marker < MARKER_COUNT; marker++) {
         memcpy(
             reinterpret_cast<uint8_t*>(expected.data()) + marker * words_per_marker * sizeof(uint64_t),
             input.data() + marker * bytes_per_marker,
@@ -49,7 +49,7 @@ bool check_layout(uint32_t sample_count) {
         keep.data(),
         sample_count,
         sample_count,
-        marker_count,
+        MARKER_COUNT,
         actual.data());
     if (actual == expected) return true;
     std::cerr << "stale genotype layout for " << sample_count << " samples" << std::endl;
@@ -152,9 +152,9 @@ int main(int argc, char** argv) {
     options["--bfile"] = {argv[1]};
     options["--out"] = {"geno_lifecycle"};
     options["--make-bed"] = {};
-    Pheno::registerOption(options);
-    Marker::registerOption(options);
-    Geno::registerOption(options);
+    Pheno::register_option(options);
+    Marker::register_option(options);
+    Geno::register_option(options);
 
     const size_t initial_files = open_file_count();
     for (int round = 0; round < 4; round++) {
@@ -168,7 +168,7 @@ int main(int argc, char** argv) {
             packed.assign((pheno.count_keep() + 31) / 32, 0x0123456789abcdefULL + round);
             genotype_bytes = (pheno.count_keep() + 3) / 4;
             geno.save_bed(packed.data(), 1);
-            geno.closeOut();
+            geno.close_out();
         }
         std::ifstream stream("geno_lifecycle.bed", std::ios::binary);
         const std::string written((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());

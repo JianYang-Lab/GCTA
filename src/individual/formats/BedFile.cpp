@@ -5,72 +5,72 @@
 #include <utility>
 #include <vector>
 
-namespace BedFile {
-bool readSnpMajor(std::istream& input, int snpCount, int individualCount,
-                  const std::vector<int>& snpMask,
-                  const std::vector<int>& individualMask,
-                  int retainedSnpCount, int retainedIndividualCount,
-                  Planes& planes) {
-    planes.first.assign(retainedSnpCount, std::vector<bool>(retainedIndividualCount));
-    planes.second.assign(retainedSnpCount, std::vector<bool>(retainedIndividualCount));
+namespace bed_file {
+bool read_snp_major(std::istream& input, int snp_count, int individual_count,
+                    const std::vector<int>& snp_mask,
+                    const std::vector<int>& individual_mask,
+                    int retained_snp_count, int retained_individual_count,
+                    Planes& planes) {
+    planes.first_.assign(retained_snp_count, std::vector<bool>(retained_individual_count));
+    planes.second_.assign(retained_snp_count, std::vector<bool>(retained_individual_count));
 
     char ch;
     std::bitset<8> bits;
     int snp_indx = 0;
-    for (int j = 0; j < snpCount; j++) {
-        if (!snpMask[j]) {
-            for (int i = 0; i < individualCount; i += 4) input.read(&ch, 1);
+    for (int j = 0; j < snp_count; j++) {
+        if (!snp_mask[j]) {
+            for (int i = 0; i < individual_count; i += 4) input.read(&ch, 1);
             continue;
         }
         int indi_indx = 0;
-        for (int i = 0; i < individualCount;) {
+        for (int i = 0; i < individual_count;) {
             input.read(&ch, 1);
             if (!input) return false;
             bits = ch;
             int k = 0;
-            while (k < 7 && i < individualCount) {
-                if (!individualMask[i]) k += 2;
+            while (k < 7 && i < individual_count) {
+                if (!individual_mask[i]) k += 2;
                 else {
-                    planes.second[snp_indx][indi_indx] = !bits[k++];
-                    planes.first[snp_indx][indi_indx] = !bits[k++];
+                    planes.second_[snp_indx][indi_indx] = !bits[k++];
+                    planes.first_[snp_indx][indi_indx] = !bits[k++];
                     indi_indx++;
                 }
                 i++;
             }
         }
-        if (snp_indx == retainedSnpCount) break;
+        if (snp_indx == retained_snp_count) break;
         snp_indx++;
     }
     return true;
 }
 
-bool readSnpMajorIndexed(std::istream& input,
-                         const std::vector<std::pair<int, int>>& snpPairs,
-                         const std::vector<int>& individualMask,
-                         std::vector<std::vector<bool>>& first,
-                         std::vector<std::vector<bool>>& second) {
+bool read_snp_major_indexed(std::istream& input,
+                            const std::vector<std::pair<int, int>>& snp_pairs,
+                            const std::vector<int>& individual_mask,
+                            std::vector<std::vector<bool>>& first,
+                            std::vector<std::vector<bool>>& second) {
     char ch;
     std::bitset<8> bits;
-    const int pairCount = snpPairs.size();
-    const int individualCount = individualMask.size();
+    const int pair_count = snp_pairs.size();
+    const int individual_count = individual_mask.size();
     int t1 = 0;
-    for (int j = 0; t1 < pairCount; j++) {
-        if (j != snpPairs[t1].first) {
-            for (int i = 0; i < individualCount; i += 4) input.read(&ch, 1);
+    for (int j = 0; t1 < pair_count; j++) {
+        if (j != snp_pairs[t1].first) {
+            for (int i = 0; i < individual_count; i += 4) input.read(&ch, 1);
             continue;
         }
-        const int snpIndex = snpPairs[t1].second;
+        const int snp_index = snp_pairs[t1].second;
         int indi_indx = 0;
-        for (int i = 0; i < individualCount;) {
+        for (int i = 0; i < individual_count;) {
             input.read(&ch, 1);
             if (!input) return false;
             bits = ch;
             int k = 0;
-            while (k < 7 && i < individualCount) {
-                if (!individualMask[i]) k += 2;
+            while (k < 7 && i < individual_count) {
+                if (!individual_mask[i]) k += 2;
                 else {
-                    second[snpIndex][indi_indx] = !bits[k++];
-                    first[snpIndex][indi_indx] = !bits[k++];
+                    second[snp_index][indi_indx] = !bits[k++];
+                    first[snp_index][indi_indx] = !bits[k++];
                     indi_indx++;
                 }
                 i++;
@@ -80,4 +80,4 @@ bool readSnpMajorIndexed(std::istream& input,
     }
     return true;
 }
-} // namespace BedFile
+} // namespace bed_file

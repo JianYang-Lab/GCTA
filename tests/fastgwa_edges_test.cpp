@@ -17,7 +17,7 @@ bool close(double actual, double expected, double tolerance) {
     return std::fabs(actual - expected) <= tolerance;
 }
 
-bool testFit(bool table) {
+bool test_fit(bool table) {
     const std::vector<double> predictor{1.0, 2.0, 3.0, 4.0, 5.0};
     const std::vector<double> phenotype{2.0, 4.0, 5.0, 4.0, 5.0};
     std::vector<double> result;
@@ -28,7 +28,7 @@ bool testFit(bool table) {
     const double intercept_se = std::sqrt((sse / 3.0) * (1.0 / 5.0 + 9.0 / 10.0));
     const double r_squared = 0.6;
 
-    const Eigen::MatrixXd summary = LinearRegression::fit(phenotype, predictor, result, table);
+    const Eigen::MatrixXd summary = linear_regression::fit(phenotype, predictor, result, table);
     const bool values_ok =
         check(result.size() == 5, "regression result size differs") &&
         check(close(result[0], slope, 1e-12), "regression slope differs") &&
@@ -50,7 +50,7 @@ bool testFit(bool table) {
 } // namespace
 
 int main() {
-    const bool passed = testFit(false) && testFit(true);
+    const bool passed = test_fit(false) && test_fit(true);
     if (!passed) return 1;
     std::cout << "fastGWA edge tests passed" << std::endl;
     return 0;

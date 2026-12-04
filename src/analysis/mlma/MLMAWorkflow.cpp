@@ -29,7 +29,7 @@
 #include <vector>
 
 namespace {
-using Scalar = eigenMatrix::Scalar;
+using Scalar = EigenMatrix::Scalar;
 }
 
 MLMAWorkflow::MLMAWorkflow(GenotypeData&& data, Options options)
@@ -37,215 +37,215 @@ MLMAWorkflow::MLMAWorkflow(GenotypeData&& data, Options options)
 }
 
 void MLMAWorkflow::run() {
-    within_family_ = options_.withinFamily;
-    grm_bin_flag_ = options_.inputBinary;
+    within_family_ = options_.within_family_;
+    grm_bin_flag_ = options_.input_binary_;
 
-    const bool quantitativeCovariate = !options_.quantitativeCovariateFile.empty();
-    const bool discreteCovariate = !options_.covariateFile.empty();
-    bool noAdjustCovariates = options_.noAdjustCovariates;
-    if (!quantitativeCovariate && !discreteCovariate) noAdjustCovariates = false;
+    const bool quantitative_covariate = !options_.quantitative_covariate_file_.empty();
+    const bool discrete_covariate = !options_.covariate_file_.empty();
+    bool no_adjust_covariates = options_.no_adjust_covariates_;
+    if (!quantitative_covariate && !discrete_covariate) no_adjust_covariates = false;
 
-    bool grmFlag = !options_.grmFile.empty();
-    if (options_.multiGrm) grmFlag = false;
-    const bool subtractGrmFlag = !options_.subtractGrmFile.empty();
-    if (subtractGrmFlag && options_.multiGrm) {
+    bool grm_flag = !options_.grm_file_.empty();
+    if (options_.multi_grm_) grm_flag = false;
+    const bool subtract_grm_flag = !options_.subtract_grm_file_.empty();
+    if (subtract_grm_flag && options_.multi_grm_) {
         LOGGER.e(0, "the --mlma-subtract-grm option cannot be used in combination with the --mgrm option.");
     }
 
-    int quantitativeCovariateCount = 0;
-    int discreteCovariateCount = 0;
-    std::vector<std::string> phenotypeIds;
-    std::vector<std::vector<std::string>> phenotypeValues;
-    std::vector<std::string> quantitativeCovariateIds;
-    std::vector<std::vector<std::string>> quantitativeCovariates;
-    std::vector<std::string> discreteCovariateIds;
-    std::vector<std::vector<std::string>> discreteCovariates;
-    std::vector<std::string> grmIds;
-    std::vector<std::string> grmFiles;
+    int quantitative_covariate_count = 0;
+    int discrete_covariate_count = 0;
+    std::vector<std::string> phenotype_ids;
+    std::vector<std::vector<std::string>> phenotype_values;
+    std::vector<std::string> quantitative_covariate_ids;
+    std::vector<std::vector<std::string>> quantitative_covariates;
+    std::vector<std::string> discrete_covariate_ids;
+    std::vector<std::vector<std::string>> discrete_covariates;
+    std::vector<std::string> grm_ids;
+    std::vector<std::string> grm_files;
 
-    if (options_.phenotypeFile.empty()) {
+    if (options_.phenotype_file_.empty()) {
         LOGGER.e(0, "no file name in --pheno.");
     }
-    REMLInput::Phenotypes phenotypes = REMLInput::readPhenotypes(
-        options_.phenotypeFile, options_.selectedTrait);
-    phenotypeIds = std::move(phenotypes.rows.ids);
-    phenotypeValues = std::move(phenotypes.rows.values);
+    reml_input::Phenotypes phenotypes = reml_input::read_phenotypes(
+        options_.phenotype_file_, options_.selected_trait_);
+    phenotype_ids = std::move(phenotypes.rows_.ids_);
+    phenotype_values = std::move(phenotypes.rows_.values_);
     if (id_map_.empty()) {
-        fid_ = std::move(phenotypes.familyIds);
-        pid_ = std::move(phenotypes.individualIds);
+        fid_ = std::move(phenotypes.family_ids_);
+        pid_ = std::move(phenotypes.individual_ids_);
         indi_num_ = fid_.size();
         init_keep();
     }
-    update_id_map_kp(phenotypeIds, id_map_, keep_);
-    if (quantitativeCovariate) {
-        REMLInput::Rows rows;
-        quantitativeCovariateCount = REMLInput::readCovariates(
-            options_.quantitativeCovariateFile, rows, true);
-        quantitativeCovariateIds = std::move(rows.ids);
-        quantitativeCovariates = std::move(rows.values);
-        update_id_map_kp(quantitativeCovariateIds, id_map_, keep_);
+    update_id_map_kp(phenotype_ids, id_map_, keep_);
+    if (quantitative_covariate) {
+        reml_input::Rows rows;
+        quantitative_covariate_count = reml_input::read_covariates(
+            options_.quantitative_covariate_file_, rows, true);
+        quantitative_covariate_ids = std::move(rows.ids_);
+        quantitative_covariates = std::move(rows.values_);
+        update_id_map_kp(quantitative_covariate_ids, id_map_, keep_);
     }
-    if (discreteCovariate) {
-        REMLInput::Rows rows;
-        discreteCovariateCount = REMLInput::readCovariates(
-            options_.covariateFile, rows, false);
-        discreteCovariateIds = std::move(rows.ids);
-        discreteCovariates = std::move(rows.values);
-        update_id_map_kp(discreteCovariateIds, id_map_, keep_);
+    if (discrete_covariate) {
+        reml_input::Rows rows;
+        discrete_covariate_count = reml_input::read_covariates(
+            options_.covariate_file_, rows, false);
+        discrete_covariate_ids = std::move(rows.ids_);
+        discrete_covariates = std::move(rows.values_);
+        update_id_map_kp(discrete_covariate_ids, id_map_, keep_);
     }
     // The GRM reads below will overwrite keep_.
     if (keep_.size() < 1) {
         LOGGER.e(0, "no individual is in common among the input files.");
     }
 
-    if (subtractGrmFlag) {
-        grmFiles.push_back(options_.grmFile);
-        grmFiles.push_back(options_.subtractGrmFile);
-        for (const std::string& grmFile : grmFiles) {
-            read_grm(grmFile, grmIds, false, true, true);
-            update_id_map_kp(grmIds, id_map_, keep_);
+    if (subtract_grm_flag) {
+        grm_files.push_back(options_.grm_file_);
+        grm_files.push_back(options_.subtract_grm_file_);
+        for (const std::string& grm_file : grm_files) {
+            read_grm(grm_file, grm_ids, false, true, true);
+            update_id_map_kp(grm_ids, id_map_, keep_);
         }
     } else {
-        if (grmFlag) {
-            grmFiles.push_back(options_.grmFile);
-            read_grm(options_.grmFile, grmIds, true, false, true);
-            update_id_map_kp(grmIds, id_map_, keep_);
-        } else if (options_.multiGrm) {
-            read_grm_filenames(options_.grmFile, grmFiles, false);
-            for (const std::string& grmFile : grmFiles) {
-                read_grm(grmFile, grmIds, false, true, true);
-                update_id_map_kp(grmIds, id_map_, keep_);
+        if (grm_flag) {
+            grm_files.push_back(options_.grm_file_);
+            read_grm(options_.grm_file_, grm_ids, true, false, true);
+            update_id_map_kp(grm_ids, id_map_, keep_);
+        } else if (options_.multi_grm_) {
+            read_grm_filenames(options_.grm_file_, grm_files, false);
+            for (const std::string& grm_file : grm_files) {
+                read_grm(grm_file, grm_ids, false, true, true);
+                update_id_map_kp(grm_ids, id_map_, keep_);
             }
         } else {
-            grmFiles.emplace_back("NA");
-            make_grm_mkl(options_.inbred);
+            grm_files.emplace_back("NA");
+            make_grm_mkl(options_.inbred_);
             for (int index : keep_) {
-                grmIds.push_back(fid_[index] + ":" + pid_[index]);
+                grm_ids.push_back(fid_[index] + ":" + pid_[index]);
             }
         }
     }
 
-    REMLSampleLayout::SampleMap sampleMap =
-        REMLSampleLayout::makeSampleMap(fid_, pid_, keep_);
-    std::vector<std::string> commonIds = std::move(sampleMap.ids);
-    std::map<std::string, int> commonIdRows = std::move(sampleMap.idRows);
-    const auto sampleCount = static_cast<int>(keep_.size());
-    if (sampleCount < 1) LOGGER.e(0, "no individual is in common in the input files.");
-    LOGGER << sampleCount << " individuals are in common in these files." << std::endl;
+    reml_sample_layout::SampleMap sample_map =
+        reml_sample_layout::make_sample_map(fid_, pid_, keep_);
+    std::vector<std::string> common_ids = std::move(sample_map.ids_);
+    std::map<std::string, int> common_id_rows = std::move(sample_map.id_rows_);
+    const auto sample_count = static_cast<int>(keep_.size());
+    if (sample_count < 1) LOGGER.e(0, "no individual is in common in the input files.");
+    LOGGER << sample_count << " individuals are in common in these files." << std::endl;
 
-    eigenVector phenotype = REMLSampleLayout::fillPhenotype<Scalar>(
-        commonIdRows, sampleCount, phenotypeIds, phenotypeValues, options_.selectedTrait);
+    EigenVector phenotype = reml_sample_layout::fill_phenotype<Scalar>(
+        common_id_rows, sample_count, phenotype_ids, phenotype_values, options_.selected_trait_);
 
-    std::vector<int> componentIndices;
-    std::vector<eigenMatrix> components;
+    std::vector<int> component_indices;
+    std::vector<EigenMatrix> components;
     std::vector<int> kp;
-    if (subtractGrmFlag) {
-        componentIndices = REMLEnvironment::componentIndices(1, 0, 0);
-        components.resize(componentIndices.size());
+    if (subtract_grm_flag) {
+        component_indices = reml_environment::component_indices(1, 0, 0);
+        components.resize(component_indices.size());
 
-        LOGGER << "\nReading the primary GRM from [" << grmFiles[1] << "] ..." << std::endl;
-        read_grm(grmFiles[1], grmIds, true, false, false);
-        lookupIndices(commonIds, grmIds, kp);
-        MLMA::AlignedGrm<Scalar> aligned = MLMA::alignGrm<Scalar>(grm_, grm_n_, kp);
-        components[0] = std::move(aligned.values);
-        Eigen::MatrixXf baseCounts = std::move(aligned.counts);
+        LOGGER << "\nReading the primary GRM from [" << grm_files[1] << "] ..." << std::endl;
+        read_grm(grm_files[1], grm_ids, true, false, false);
+        lookup_indices(common_ids, grm_ids, kp);
+        mlma::AlignedGrm<Scalar> aligned = mlma::align_grm<Scalar>(grm_, grm_n_, kp);
+        components[0] = std::move(aligned.values_);
+        Eigen::MatrixXf base_counts = std::move(aligned.counts_);
 
-        LOGGER << "\nReading the secondary GRM from [" << grmFiles[0] << "] ..." << std::endl;
-        read_grm(grmFiles[0], grmIds, true, false, false);
-        LOGGER << "\nSubtracting [" << grmFiles[1] << "] from [" << grmFiles[0] << "] ..." << std::endl;
-        lookupIndices(commonIds, grmIds, kp);
-        MLMA::subtractGrm<Scalar>(components[0], baseCounts, grm_, grm_n_, kp);
+        LOGGER << "\nReading the secondary GRM from [" << grm_files[0] << "] ..." << std::endl;
+        read_grm(grm_files[0], grm_ids, true, false, false);
+        LOGGER << "\nSubtracting [" << grm_files[1] << "] from [" << grm_files[0] << "] ..." << std::endl;
+        lookup_indices(common_ids, grm_ids, kp);
+        mlma::subtract_grm<Scalar>(components[0], base_counts, grm_, grm_n_, kp);
         grm_.resize(0, 0);
         grm_n_.resize(0, 0);
     } else {
-        componentIndices = REMLEnvironment::componentIndices(
-            static_cast<int>(grmFiles.size()), 0, 0);
-        components.resize(componentIndices.size());
-        if (grmFlag) {
-            lookupIndices(commonIds, grmIds, kp);
-            components[0] = GRMAlignment::copyMatrix<Scalar>(grm_, kp);
+        component_indices = reml_environment::component_indices(
+            static_cast<int>(grm_files.size()), 0, 0);
+        components.resize(component_indices.size());
+        if (grm_flag) {
+            lookup_indices(common_ids, grm_ids, kp);
+            components[0] = grm_alignment::copy_matrix<Scalar>(grm_, kp);
             grm_.resize(0, 0);
-        } else if (options_.multiGrm) {
-            LOGGER << "There are " << grmFiles.size()
-                   << " GRM file names specified in the file [" << options_.grmFile << "]." << std::endl;
-            for (std::size_t i = 0; i < grmFiles.size(); i++) {
+        } else if (options_.multi_grm_) {
+            LOGGER << "There are " << grm_files.size()
+                   << " GRM file names specified in the file [" << options_.grm_file_ << "]." << std::endl;
+            for (std::size_t i = 0; i < grm_files.size(); i++) {
                 LOGGER << "Reading the GRM from the " << i + 1 << "th file ..." << std::endl;
-                read_grm(grmFiles[i], grmIds, true, false, true);
-                lookupIndices(commonIds, grmIds, kp);
-                components[i] = GRMAlignment::alignMatrix<Scalar>(grm_, kp);
+                read_grm(grm_files[i], grm_ids, true, false, true);
+                lookup_indices(common_ids, grm_ids, kp);
+                components[i] = grm_alignment::align_matrix<Scalar>(grm_, kp);
             }
         } else {
-            lookupIndices(commonIds, grmIds, kp);
-            components[0] = MLMA::copyFlatGrm<Scalar>(grm_mkl_, sampleCount, kp);
+            lookup_indices(common_ids, grm_ids, kp);
+            components[0] = mlma::copy_flat_grm<Scalar>(grm_mkl_, sample_count, kp);
             delete[] grm_mkl_;
             grm_mkl_ = nullptr;
         }
     }
-    components[componentIndices.size() - 1] = eigenMatrix::Identity(sampleCount, sampleCount);
+    components[component_indices.size() - 1] = EigenMatrix::Identity(sample_count, sample_count);
 
-    std::vector<eigenMatrix> environmentFactors;
-    eigenMatrix quantitativeEnvironment;
-    REMLDesign::Design<Scalar> design = REMLDesign::constructDesign<Scalar>(
-        sampleCount, commonIdRows, quantitativeCovariate, quantitativeCovariateCount,
-        quantitativeCovariateIds, quantitativeCovariates, discreteCovariate,
-        discreteCovariateCount, discreteCovariateIds, discreteCovariates,
-        environmentFactors, quantitativeEnvironment);
-    eigenMatrix covariates = std::move(design.matrix);
-    const int covariateCount = design.columnCount;
+    std::vector<EigenMatrix> environment_factors;
+    EigenMatrix quantitative_environment;
+    reml_design::Design<Scalar> design = reml_design::construct_design<Scalar>(
+        sample_count, common_id_rows, quantitative_covariate, quantitative_covariate_count,
+        quantitative_covariate_ids, quantitative_covariates, discrete_covariate,
+        discrete_covariate_count, discrete_covariate_ids, discrete_covariates,
+        environment_factors, quantitative_environment);
+    EigenMatrix covariates = std::move(design.matrix_);
+    const int covariate_count = design.column_count_;
 
-    std::vector<std::string> variableNames;
-    std::vector<std::string> heritabilityNames;
-    REMLComponentNames::appendUnivariate(
-        variableNames, heritabilityNames, static_cast<int>(grmFiles.size()), 0, 0);
+    std::vector<std::string> variable_names;
+    std::vector<std::string> heritability_names;
+    reml_component_names::append_univariate(
+        variable_names, heritability_names, static_cast<int>(grm_files.size()), 0, 0);
 
-    REMLAnalysis::Components<Scalar> sparseComponents;
-    if (options_.withinFamily) {
-        WithinFamilyREML::sparsify<Scalar>(
-            components, sparseComponents, componentIndices, sampleCount);
+    reml_analysis::Components<Scalar> sparse_components;
+    if (options_.within_family_) {
+        within_family_reml::sparsify<Scalar>(
+            components, sparse_components, component_indices, sample_count);
         components.clear();
     }
 
     LOGGER << "\nPerforming MLM association analyses"
-           << (subtractGrmFlag ? "" : " (including the candidate SNP)") << " ..." << std::endl;
+           << (subtract_grm_flag ? "" : " (including the candidate SNP)") << " ..." << std::endl;
 
-    double phenotypicVariance = 0.0;
-    int method = options_.remlMethod;
-    bool informationNotInvertible = false;
-    int vInverseMethod = 0;
-    REMLAnalysis::Components<Scalar> originalComponentsSparse;
-    std::vector<std::vector<int>> componentLayout;
-    std::vector<std::vector<int>> previousLayout;
-    std::vector<double> fixedCorrelationValues;
-    eigenVector fixedEffects;
-    eigenMatrix inverseV;
-    eigenMatrix projection;
-    const std::vector<int> reducedComponentIndices;
+    double phenotypic_variance = 0.0;
+    int method = options_.reml_method_;
+    bool information_not_invertible = false;
+    int v_inverse_method = 0;
+    reml_analysis::Components<Scalar> original_components_sparse;
+    std::vector<std::vector<int>> component_layout;
+    std::vector<std::vector<int>> previous_layout;
+    std::vector<double> fixed_correlation_values;
+    EigenVector fixed_effects;
+    EigenMatrix inverse_v;
+    EigenMatrix projection;
+    const std::vector<int> reduced_component_indices;
 
-    const REMLAnalysis::Input<Scalar> input{
-        components, componentIndices, reducedComponentIndices, covariates, phenotype,
-        variableNames, heritabilityNames, sampleCount, phenotypicVariance, 0.0,
-        options_.priorProportions, options_.priorVariances, false, options_.withinFamily,
-        false, false, options_.maxIterations, options_.fixedVariance,
-        options_.forceConverge, options_.noConverge, options_.allowConstrainedRun,
-        options_.inversion, inverseV, projection, method, informationNotInvertible,
-        vInverseMethod, sparseComponents, originalComponentsSparse, componentLayout,
-        previousLayout, fixedCorrelationValues, false, true, true, options_.noConstraint,
-        true, true, false, fixedEffects, REMLReport::CaseControl{false, 0.0, -2.0},
-        REMLReport::CaseControl{false, 0.0, -2.0}, fid_, pid_, keep_, out_};
-    REMLAnalysis::Result<Scalar> result = REMLAnalysis::run(input);
-    std::vector<double> variance(result.variance.size());
-    for (Eigen::Index i = 0; i < result.variance.size(); i++) {
-        variance[i] = result.variance[i];
+    const reml_analysis::Input<Scalar> input{
+        components, component_indices, reduced_component_indices, covariates, phenotype,
+        variable_names, heritability_names, sample_count, phenotypic_variance, 0.0,
+        options_.prior_proportions_, options_.prior_variances_, false, options_.within_family_,
+        false, false, options_.max_iterations_, options_.fixed_variance_,
+        options_.force_converge_, options_.no_converge_, options_.allow_constrained_run_,
+        options_.inversion_, inverse_v, projection, method, information_not_invertible,
+        v_inverse_method, sparse_components, original_components_sparse, component_layout,
+        previous_layout, fixed_correlation_values, false, true, true, options_.no_constraint_,
+        true, true, false, fixed_effects, reml_report::CaseControl{false, 0.0, -2.0},
+        reml_report::CaseControl{false, 0.0, -2.0}, fid_, pid_, keep_, out_};
+    reml_analysis::Result<Scalar> result = reml_analysis::run(input);
+    std::vector<double> variance(result.variance_.size());
+    for (Eigen::Index i = 0; i < result.variance_.size(); i++) {
+        variance[i] = result.variance_[i];
     }
     projection.resize(0, 0);
     components.clear();
 
-    std::vector<float> associationPhenotypes = MLMA::associationPhenotype<Scalar>(
-        phenotype, covariates, fixedEffects, noAdjustCovariates);
+    std::vector<float> association_phenotypes = mlma::association_phenotype<Scalar>(
+        phenotype, covariates, fixed_effects, no_adjust_covariates);
 
     if (mu_.empty()) calcu_mu();
-    const auto markerCount = static_cast<int>(include_.size());
-    MLMA::BlockReader readBlock = [this](int start, int count) {
+    const auto marker_count = static_cast<int>(include_.size());
+    mlma::BlockReader read_block = [this](int start, int count) {
         std::vector<int> indices(count);
         for (int k = start, offset = 0; offset < count; k++, offset++) indices[offset] = k;
         Eigen::MatrixXf block;
@@ -253,270 +253,270 @@ void MLMAWorkflow::run() {
         return block;
     };
 
-    eigenVector beta;
-    eigenVector se;
-    eigenVector pval;
-    if (noAdjustCovariates) {
-        MLMA::Inverse inverse = [](int size, float* matrix) {
+    EigenVector beta;
+    EigenVector se;
+    EigenVector pval;
+    if (no_adjust_covariates) {
+        mlma::Inverse inverse = [](int size, float* matrix) {
             double logdet = 0.0;
-            return MLMA::invertFlatLU(size, matrix, logdet);
+            return mlma::invert_flat_lu(size, matrix, logdet);
         };
-        MLMA::CovariateInput<Scalar> associationInput{
-            associationPhenotypes.data(), inverseV, covariates, covariateCount, sampleCount, markerCount,
-            readBlock, inverse};
-        MLMA::Result<Scalar> association = MLMA::runWithCovariates<Scalar>(associationInput);
-        beta = std::move(association.beta);
-        se = std::move(association.se);
-        pval = std::move(association.pval);
+        mlma::CovariateInput<Scalar> association_input{
+            association_phenotypes.data(), inverse_v, covariates, covariate_count, sample_count, marker_count,
+            read_block, inverse};
+        mlma::Result<Scalar> association = mlma::run_with_covariates<Scalar>(association_input);
+        beta = std::move(association.beta_);
+        se = std::move(association.se_);
+        pval = std::move(association.pval_);
     } else {
-        MLMA::Input<Scalar> associationInput{
-            associationPhenotypes.data(), inverseV, sampleCount, markerCount, readBlock};
-        MLMA::Result<Scalar> association = MLMA::run<Scalar>(associationInput);
-        beta = std::move(association.beta);
-        se = std::move(association.se);
-        pval = std::move(association.pval);
+        mlma::Input<Scalar> association_input{
+            association_phenotypes.data(), inverse_v, sample_count, marker_count, read_block};
+        mlma::Result<Scalar> association = mlma::run<Scalar>(association_input);
+        beta = std::move(association.beta_);
+        se = std::move(association.se_);
+        pval = std::move(association.pval_);
     }
     delete[] geno_mkl_;
     geno_mkl_ = nullptr;
 
     const std::string filename = out_ + ".mlma";
     LOGGER << "\nSaving the results of the mixed linear model association analyses of "
-           << markerCount << " SNPs to [" + filename + "] ..." << std::endl;
+           << marker_count << " SNPs to [" + filename + "] ..." << std::endl;
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    MLMA::writeAssociationHeader(ofile);
-    for (int i = 0; i < markerCount; i++) {
+    mlma::write_association_header(ofile);
+    for (int i = 0; i < marker_count; i++) {
         const int j = include_[i];
-        MLMA::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_a_[j],
+        mlma::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_a_[j],
                                        other_a_[j], 0.5 * mu_[j], beta[i], se[i], pval[i]};
-        MLMA::writeAssociationRow(ofile, record);
+        mlma::write_association_row(ofile, record);
     }
     ofile.close();
 }
 
-void MLMAWorkflow::runLoco() {
+void MLMAWorkflow::run_loco() {
     within_family_ = false;
 
-    const bool quantitativeCovariate = !options_.quantitativeCovariateFile.empty();
-    const bool discreteCovariate = !options_.covariateFile.empty();
-    bool noAdjustCovariates = options_.noAdjustCovariates;
-    if (!quantitativeCovariate && !discreteCovariate) noAdjustCovariates = false;
+    const bool quantitative_covariate = !options_.quantitative_covariate_file_.empty();
+    const bool discrete_covariate = !options_.covariate_file_.empty();
+    bool no_adjust_covariates = options_.no_adjust_covariates_;
+    if (!quantitative_covariate && !discrete_covariate) no_adjust_covariates = false;
 
-    int quantitativeCovariateCount = 0;
-    int discreteCovariateCount = 0;
-    std::vector<std::string> phenotypeIds;
-    std::vector<std::vector<std::string>> phenotypeValues;
-    std::vector<std::string> quantitativeCovariateIds;
-    std::vector<std::vector<std::string>> quantitativeCovariates;
-    std::vector<std::string> discreteCovariateIds;
-    std::vector<std::vector<std::string>> discreteCovariates;
+    int quantitative_covariate_count = 0;
+    int discrete_covariate_count = 0;
+    std::vector<std::string> phenotype_ids;
+    std::vector<std::vector<std::string>> phenotype_values;
+    std::vector<std::string> quantitative_covariate_ids;
+    std::vector<std::vector<std::string>> quantitative_covariates;
+    std::vector<std::string> discrete_covariate_ids;
+    std::vector<std::vector<std::string>> discrete_covariates;
 
-    if (options_.phenotypeFile.empty()) {
+    if (options_.phenotype_file_.empty()) {
         LOGGER.e(0, "no file name in --pheno.");
     }
-    REMLInput::Phenotypes phenotypes = REMLInput::readPhenotypes(
-        options_.phenotypeFile, options_.selectedTrait);
-    phenotypeIds = std::move(phenotypes.rows.ids);
-    phenotypeValues = std::move(phenotypes.rows.values);
+    reml_input::Phenotypes phenotypes = reml_input::read_phenotypes(
+        options_.phenotype_file_, options_.selected_trait_);
+    phenotype_ids = std::move(phenotypes.rows_.ids_);
+    phenotype_values = std::move(phenotypes.rows_.values_);
     if (id_map_.empty()) {
-        fid_ = std::move(phenotypes.familyIds);
-        pid_ = std::move(phenotypes.individualIds);
+        fid_ = std::move(phenotypes.family_ids_);
+        pid_ = std::move(phenotypes.individual_ids_);
         indi_num_ = fid_.size();
         init_keep();
     }
-    update_id_map_kp(phenotypeIds, id_map_, keep_);
-    if (quantitativeCovariate) {
-        REMLInput::Rows rows;
-        quantitativeCovariateCount = REMLInput::readCovariates(
-            options_.quantitativeCovariateFile, rows, true);
-        quantitativeCovariateIds = std::move(rows.ids);
-        quantitativeCovariates = std::move(rows.values);
-        update_id_map_kp(quantitativeCovariateIds, id_map_, keep_);
+    update_id_map_kp(phenotype_ids, id_map_, keep_);
+    if (quantitative_covariate) {
+        reml_input::Rows rows;
+        quantitative_covariate_count = reml_input::read_covariates(
+            options_.quantitative_covariate_file_, rows, true);
+        quantitative_covariate_ids = std::move(rows.ids_);
+        quantitative_covariates = std::move(rows.values_);
+        update_id_map_kp(quantitative_covariate_ids, id_map_, keep_);
     }
-    if (discreteCovariate) {
-        REMLInput::Rows rows;
-        discreteCovariateCount = REMLInput::readCovariates(
-            options_.covariateFile, rows, false);
-        discreteCovariateIds = std::move(rows.ids);
-        discreteCovariates = std::move(rows.values);
-        update_id_map_kp(discreteCovariateIds, id_map_, keep_);
+    if (discrete_covariate) {
+        reml_input::Rows rows;
+        discrete_covariate_count = reml_input::read_covariates(
+            options_.covariate_file_, rows, false);
+        discrete_covariate_ids = std::move(rows.ids_);
+        discrete_covariates = std::move(rows.values_);
+        update_id_map_kp(discrete_covariate_ids, id_map_, keep_);
     }
-    const auto sampleCount = static_cast<int>(keep_.size());
-    if (sampleCount < 1) LOGGER.e(0, "no individual is in common among the input files.");
-    LOGGER << sampleCount << " individuals are in common in these files." << std::endl;
+    const auto sample_count = static_cast<int>(keep_.size());
+    if (sample_count < 1) LOGGER.e(0, "no individual is in common among the input files.");
+    LOGGER << sample_count << " individuals are in common in these files." << std::endl;
 
-    MLMA::LocoChromosomes locoChromosomes =
-        MLMA::locoChromosomes(chr_, autosome_num_);
-    if (locoChromosomes.unique.size() < 2) {
+    mlma::LocoChromosomes loco_chromosomes =
+        mlma::loco_chromosomes(chr_, autosome_num_);
+    if (loco_chromosomes.unique_.size() < 2) {
         LOGGER.e(0, "There is only one chromosome. The MLM leave-on-chromosome-out (LOCO) analysis requires at least two chromosomes.");
     }
-    const std::vector<int> chromosomes = locoChromosomes.autosomes;
-    const std::vector<int> originalInclude(include_);
-    const std::map<std::string, int> originalSnpNameMap(snp_name_map_);
+    const std::vector<int> chromosomes = loco_chromosomes.autosomes_;
+    const std::vector<int> original_include(include_);
+    const std::map<std::string, int> original_snp_name_map(snp_name_map_);
     LOGGER << std::endl;
     if (mu_.empty()) calcu_mu();
     LOGGER << "\nCalculating the genetic relationship matrix for each of the "
            << chromosomes.size() << " chromosomes ... " << std::endl;
-    MLMALOCO::State state = MLMALOCO::build(chromosomes, [&](int chromosome) {
+    mlma_loco::State state = mlma_loco::build(chromosomes, [&](int chromosome) {
         LOGGER << "Chr " << chromosome << ":" << std::endl;
         extract_chr(chromosome, chromosome);
-        make_grm_mkl(options_.inbred);
+        make_grm_mkl(options_.inbred_);
 
         std::vector<int> markers(include_);
-        const auto markerCount = static_cast<unsigned long>(include_.size());
-        include_ = originalInclude;
-        snp_name_map_ = originalSnpNameMap;
-        MLMALOCO::Built built{std::move(markers), markerCount,
-                              std::unique_ptr<float[]>(grm_mkl_),
-                              std::unique_ptr<float[]>(geno_mkl_)};
+        const auto marker_count = static_cast<unsigned long>(include_.size());
+        include_ = original_include;
+        snp_name_map_ = original_snp_name_map;
+        mlma_loco::Built built{std::move(markers), marker_count,
+                               std::unique_ptr<float[]>(grm_mkl_),
+                               std::unique_ptr<float[]>(geno_mkl_)};
         grm_mkl_ = nullptr;
         geno_mkl_ = nullptr;
         return built;
     });
 
-    std::vector<std::string> grmIds;
+    std::vector<std::string> grm_ids;
     for (int index : keep_) {
-        grmIds.push_back(fid_[index] + ":" + pid_[index]);
+        grm_ids.push_back(fid_[index] + ":" + pid_[index]);
     }
-    REMLSampleLayout::SampleMap sampleMap =
-        REMLSampleLayout::makeSampleMap(fid_, pid_, keep_);
-    std::vector<std::string> commonIds = std::move(sampleMap.ids);
-    std::map<std::string, int> commonIdRows = std::move(sampleMap.idRows);
+    reml_sample_layout::SampleMap sample_map =
+        reml_sample_layout::make_sample_map(fid_, pid_, keep_);
+    std::vector<std::string> common_ids = std::move(sample_map.ids_);
+    std::map<std::string, int> common_id_rows = std::move(sample_map.id_rows_);
 
-    eigenVector phenotype = REMLSampleLayout::fillPhenotype<Scalar>(
-        commonIdRows, sampleCount, phenotypeIds, phenotypeValues, options_.selectedTrait);
+    EigenVector phenotype = reml_sample_layout::fill_phenotype<Scalar>(
+        common_id_rows, sample_count, phenotype_ids, phenotype_values, options_.selected_trait_);
 
-    std::vector<eigenMatrix> environmentFactors;
-    eigenMatrix quantitativeEnvironment;
-    REMLDesign::Design<Scalar> design = REMLDesign::constructDesign<Scalar>(
-        sampleCount, commonIdRows, quantitativeCovariate, quantitativeCovariateCount,
-        quantitativeCovariateIds, quantitativeCovariates, discreteCovariate,
-        discreteCovariateCount, discreteCovariateIds, discreteCovariates,
-        environmentFactors, quantitativeEnvironment);
-    eigenMatrix covariates = std::move(design.matrix);
-    const int covariateCount = design.columnCount;
+    std::vector<EigenMatrix> environment_factors;
+    EigenMatrix quantitative_environment;
+    reml_design::Design<Scalar> design = reml_design::construct_design<Scalar>(
+        sample_count, common_id_rows, quantitative_covariate, quantitative_covariate_count,
+        quantitative_covariate_ids, quantitative_covariates, discrete_covariate,
+        discrete_covariate_count, discrete_covariate_ids, discrete_covariates,
+        environment_factors, quantitative_environment);
+    EigenMatrix covariates = std::move(design.matrix_);
+    const int covariate_count = design.column_count_;
 
-    std::vector<std::string> variableNames;
-    std::vector<std::string> heritabilityNames;
-    REMLComponentNames::appendUnivariate(variableNames, heritabilityNames, 1, 0, 0);
+    std::vector<std::string> variable_names;
+    std::vector<std::string> heritability_names;
+    reml_component_names::append_univariate(variable_names, heritability_names, 1, 0, 0);
 
     LOGGER << "\nPerforming MLM association analyses (leave-one-chromosome-out) ..."
            << std::endl;
 
     std::vector<int> kp;
-    lookupIndices(commonIds, grmIds, kp);
-    std::vector<int> componentIndices(2);
-    componentIndices[0] = 0;
-    componentIndices[1] = 1;
-    std::vector<eigenMatrix> components(componentIndices.size());
-    components[1] = eigenMatrix::Identity(sampleCount, sampleCount);
+    lookup_indices(common_ids, grm_ids, kp);
+    std::vector<int> component_indices(2);
+    component_indices[0] = 0;
+    component_indices[1] = 1;
+    std::vector<EigenMatrix> components(component_indices.size());
+    components[1] = EigenMatrix::Identity(sample_count, sample_count);
 
-    double phenotypicVariance = 0.0;
-    int method = options_.remlMethod;
-    bool informationNotInvertible = false;
-    int vInverseMethod = 0;
-    REMLAnalysis::Components<Scalar> sparseComponents;
-    REMLAnalysis::Components<Scalar> originalComponentsSparse;
-    std::vector<std::vector<int>> componentLayout;
-    std::vector<std::vector<int>> previousLayout;
-    std::vector<double> fixedCorrelationValues;
-    eigenVector fixedEffects;
-    eigenMatrix inverseV;
-    eigenMatrix projection;
-    const std::vector<int> reducedComponentIndices;
-    std::vector<double> priorProportions = options_.priorProportions;
-    std::vector<double> priorVariances = options_.priorVariances;
+    double phenotypic_variance = 0.0;
+    int method = options_.reml_method_;
+    bool information_not_invertible = false;
+    int v_inverse_method = 0;
+    reml_analysis::Components<Scalar> sparse_components;
+    reml_analysis::Components<Scalar> original_components_sparse;
+    std::vector<std::vector<int>> component_layout;
+    std::vector<std::vector<int>> previous_layout;
+    std::vector<double> fixed_correlation_values;
+    EigenVector fixed_effects;
+    EigenMatrix inverse_v;
+    EigenMatrix projection;
+    const std::vector<int> reduced_component_indices;
+    std::vector<double> prior_proportions = options_.prior_proportions_;
+    std::vector<double> prior_variances = options_.prior_variances_;
 
-    std::vector<MLMALOCO::Evaluation<Scalar>> evaluations =
-        MLMALOCO::evaluate<Scalar>(std::move(state), kp, sampleCount,
-                                   priorProportions, priorVariances,
-                                   [&](int chromosome, MLMA::Matrix<Scalar> locoGrm, float*,
-                                       unsigned long chromosomeSampleCount, std::vector<double>& priors,
-                                       std::vector<double>& priorVars) {
-                                       LOGGER << "\n-----------------------------------\n#Chr "
-                                              << chromosome << ":" << std::endl;
-                                       extract_chr(chromosome, chromosome);
+    std::vector<mlma_loco::Evaluation<Scalar>> evaluations =
+        mlma_loco::evaluate<Scalar>(std::move(state), kp, sample_count,
+                                    prior_proportions, prior_variances,
+                                    [&](int chromosome, mlma::Matrix<Scalar> loco_grm, float*,
+                                        unsigned long chromosome_sample_count, std::vector<double>& priors,
+                                        std::vector<double>& prior_vars) {
+                                        LOGGER << "\n-----------------------------------\n#Chr "
+                                               << chromosome << ":" << std::endl;
+                                        extract_chr(chromosome, chromosome);
 
-                                       components[0] = std::move(locoGrm);
+                                        components[0] = std::move(loco_grm);
 
-                                       const auto currentSampleCount = static_cast<int>(chromosomeSampleCount);
-                                       const REMLAnalysis::Input<Scalar> input{
-                                           components, componentIndices, reducedComponentIndices, covariates,
-                                           phenotype, variableNames, heritabilityNames, currentSampleCount,
-                                           phenotypicVariance, 0.0, priors, priorVars, false, false, false,
-                                           false, options_.maxIterations, options_.fixedVariance,
-                                           options_.forceConverge, options_.noConverge,
-                                           options_.allowConstrainedRun, options_.inversion, inverseV,
-                                           projection, method, informationNotInvertible, vInverseMethod,
-                                           sparseComponents, originalComponentsSparse, componentLayout,
-                                           previousLayout, fixedCorrelationValues, false, true, true,
-                                           options_.noConstraint, true, true, false, fixedEffects,
-                                           REMLReport::CaseControl{false, 0.0, -2.0},
-                                           REMLReport::CaseControl{false, 0.0, -2.0}, fid_, pid_, keep_, out_};
-                                       REMLAnalysis::Result<Scalar> result = REMLAnalysis::run(input);
-                                       std::vector<float> associationPhenotypes = MLMA::associationPhenotype<Scalar>(
-                                           phenotype, covariates, fixedEffects, noAdjustCovariates);
-                                       priors.clear();
-                                       priorVars.resize(result.variance.size());
-                                       for (Eigen::Index i = 0; i < result.variance.size(); i++) {
-                                           priorVars[i] = result.variance[i];
-                                       }
-                                       projection.resize(0, 0);
-                                       components[0].resize(0, 0);
+                                        const auto current_sample_count = static_cast<int>(chromosome_sample_count);
+                                        const reml_analysis::Input<Scalar> input{
+                                            components, component_indices, reduced_component_indices, covariates,
+                                            phenotype, variable_names, heritability_names, current_sample_count,
+                                            phenotypic_variance, 0.0, priors, prior_vars, false, false, false,
+                                            false, options_.max_iterations_, options_.fixed_variance_,
+                                            options_.force_converge_, options_.no_converge_,
+                                            options_.allow_constrained_run_, options_.inversion_, inverse_v,
+                                            projection, method, information_not_invertible, v_inverse_method,
+                                            sparse_components, original_components_sparse, component_layout,
+                                            previous_layout, fixed_correlation_values, false, true, true,
+                                            options_.no_constraint_, true, true, false, fixed_effects,
+                                            reml_report::CaseControl{false, 0.0, -2.0},
+                                            reml_report::CaseControl{false, 0.0, -2.0}, fid_, pid_, keep_, out_};
+                                        reml_analysis::Result<Scalar> result = reml_analysis::run(input);
+                                        std::vector<float> association_phenotypes = mlma::association_phenotype<Scalar>(
+                                            phenotype, covariates, fixed_effects, no_adjust_covariates);
+                                        priors.clear();
+                                        prior_vars.resize(result.variance_.size());
+                                        for (Eigen::Index i = 0; i < result.variance_.size(); i++) {
+                                            prior_vars[i] = result.variance_[i];
+                                        }
+                                        projection.resize(0, 0);
+                                        components[0].resize(0, 0);
 
-                                       const auto markerCount = static_cast<int>(include_.size());
-                                       MLMA::BlockReader readBlock = [this](int start, int count) {
-                                           std::vector<int> indices(count);
-                                           for (int k = start, offset = 0; offset < count; k++, offset++) indices[offset] = k;
-                                           Eigen::MatrixXf block;
-                                           make_x_mat_subset(block, indices, false);
-                                           return block;
-                                       };
-                                       eigenVector beta;
-                                       eigenVector se;
-                                       eigenVector pval;
-                                       if (noAdjustCovariates) {
-                                           MLMA::Inverse inverse = [](int size, float* matrix) {
-                                               double logdet = 0.0;
-                                               return MLMA::invertFlatLU(size, matrix, logdet);
-                                           };
-                                           MLMA::CovariateInput<Scalar> associationInput{
-                                               associationPhenotypes.data(), inverseV, covariates, covariateCount,
-                                               currentSampleCount, markerCount, readBlock, inverse};
-                                           MLMA::Result<Scalar> association =
-                                               MLMA::runWithCovariates<Scalar>(associationInput);
-                                           beta = std::move(association.beta);
-                                           se = std::move(association.se);
-                                           pval = std::move(association.pval);
-                                       } else {
-                                           MLMA::Input<Scalar> associationInput{
-                                               associationPhenotypes.data(), inverseV, currentSampleCount, markerCount, readBlock};
-                                           MLMA::Result<Scalar> association = MLMA::run<Scalar>(associationInput);
-                                           beta = std::move(association.beta);
-                                           se = std::move(association.se);
-                                           pval = std::move(association.pval);
-                                       }
+                                        const auto marker_count = static_cast<int>(include_.size());
+                                        mlma::BlockReader read_block = [this](int start, int count) {
+                                            std::vector<int> indices(count);
+                                            for (int k = start, offset = 0; offset < count; k++, offset++) indices[offset] = k;
+                                            Eigen::MatrixXf block;
+                                            make_x_mat_subset(block, indices, false);
+                                            return block;
+                                        };
+                                        EigenVector beta;
+                                        EigenVector se;
+                                        EigenVector pval;
+                                        if (no_adjust_covariates) {
+                                            mlma::Inverse inverse = [](int size, float* matrix) {
+                                                double logdet = 0.0;
+                                                return mlma::invert_flat_lu(size, matrix, logdet);
+                                            };
+                                            mlma::CovariateInput<Scalar> association_input{
+                                                association_phenotypes.data(), inverse_v, covariates, covariate_count,
+                                                current_sample_count, marker_count, read_block, inverse};
+                                            mlma::Result<Scalar> association =
+                                                mlma::run_with_covariates<Scalar>(association_input);
+                                            beta = std::move(association.beta_);
+                                            se = std::move(association.se_);
+                                            pval = std::move(association.pval_);
+                                        } else {
+                                            mlma::Input<Scalar> association_input{
+                                                association_phenotypes.data(), inverse_v, current_sample_count, marker_count, read_block};
+                                            mlma::Result<Scalar> association = mlma::run<Scalar>(association_input);
+                                            beta = std::move(association.beta_);
+                                            se = std::move(association.se_);
+                                            pval = std::move(association.pval_);
+                                        }
 
-                                       include_ = originalInclude;
-                                       snp_name_map_ = originalSnpNameMap;
-                                       LOGGER << "-----------------------------------" << std::endl;
-                                       return MLMA::Result<Scalar>{
-                                           std::move(beta), std::move(se), std::move(pval)};
-                                   });
+                                        include_ = original_include;
+                                        snp_name_map_ = original_snp_name_map;
+                                        LOGGER << "-----------------------------------" << std::endl;
+                                        return mlma::Result<Scalar>{
+                                            std::move(beta), std::move(se), std::move(pval)};
+                                    });
 
     const std::string filename = out_ + ".loco.mlma";
     LOGGER << "\nSaving the results of the mixed linear model association analyses of "
            << include_.size() << " SNPs to [" + filename + "] ..." << std::endl;
     std::ofstream ofile(filename.c_str());
     if (!ofile) LOGGER.e(0, "cannot open the file [" + filename + "] to write.");
-    MLMA::writeAssociationHeader(ofile);
+    mlma::write_association_header(ofile);
     for (const auto& evaluation : evaluations) {
-        for (std::size_t i = 0; i < evaluation.markers.size(); i++) {
-            const int j = evaluation.markers[i];
-            MLMA::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_a_[j],
-                                           other_a_[j], 0.5 * mu_[j], evaluation.association.beta[i],
-                                           evaluation.association.se[i], evaluation.association.pval[i]};
-            MLMA::writeAssociationRow(ofile, record);
+        for (std::size_t i = 0; i < evaluation.markers_.size(); i++) {
+            const int j = evaluation.markers_[i];
+            mlma::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_a_[j],
+                                           other_a_[j], 0.5 * mu_[j], evaluation.association_.beta_[i],
+                                           evaluation.association_.se_[i], evaluation.association_.pval_[i]};
+            mlma::write_association_row(ofile, record);
         }
     }
     ofile.close();

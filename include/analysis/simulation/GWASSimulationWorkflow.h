@@ -10,16 +10,16 @@
 class GWASSimulationWorkflow : public GenotypeData {
   public:
     struct Options {
-        int replicates = 1;
-        std::string qtlFile;
-        int caseCount = 0;
-        int controlCount = 0;
-        double heritability = 0.1;
-        double prevalence = 0.1;
-        int seed = 0;
-        bool outputCausal = false;
-        bool emBayesB = false;
-        int effectModel = 0;
+        int replicates_ = 1;
+        std::string qtl_file_;
+        int case_count_ = 0;
+        int control_count_ = 0;
+        double heritability_ = 0.1;
+        double prevalence_ = 0.1;
+        int seed_ = 0;
+        bool output_causal_ = false;
+        bool em_bayes_b_ = false;
+        int effect_model_ = 0;
     };
 
     GWASSimulationWorkflow(GenotypeData&& data, Options options);

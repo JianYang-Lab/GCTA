@@ -12,11 +12,11 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-bool testThrowingBuild() {
+bool test_throwing_build() {
     int calls = 0;
     const std::string diagnostic = "builder failed";
     try {
-        MLMALOCO::build({1, 2}, [&](int chromosome) -> MLMALOCO::Built {
+        mlma_loco::build({1, 2}, [&](int chromosome) -> mlma_loco::Built {
             calls++;
             throw std::runtime_error(diagnostic + " for chromosome " + std::to_string(chromosome));
         });
@@ -31,7 +31,7 @@ bool testThrowingBuild() {
 } // namespace
 
 int main() {
-    if (!testThrowingBuild()) return 1;
+    if (!test_throwing_build()) return 1;
     std::cout << "MLMA LOCO edge tests passed" << std::endl;
     return 0;
 }

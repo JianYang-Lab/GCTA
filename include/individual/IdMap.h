@@ -18,5 +18,5 @@
 #include <string>
 #include <vector>
 
-void keep_id_map(const std::vector<std::string>& idList, std::map<std::string, int>& idMap, std::vector<int>& keep);
-void remove_id_map(const std::vector<std::string>& idList, std::map<std::string, int>& idMap, std::vector<int>& keep);
+void keep_id_map(const std::vector<std::string>& id_list, std::map<std::string, int>& id_map, std::vector<int>& keep);
+void remove_id_map(const std::vector<std::string>& id_list, std::map<std::string, int>& id_map, std::vector<int>& keep);

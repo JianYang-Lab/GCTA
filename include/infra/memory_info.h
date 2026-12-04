@@ -17,8 +17,8 @@
 #pragma once
 
 // These functions are only for test purpose, don't forget to remove calls
-int getVMemKB();
-int getMemKB();
+int get_v_mem_kb();
+int get_mem_kb();
 
-int getVMPeakKB();
-int getMemPeakKB();
+int get_vm_peak_kb();
+int get_mem_peak_kb();

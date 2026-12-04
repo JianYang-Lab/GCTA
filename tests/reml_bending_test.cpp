@@ -19,10 +19,10 @@ bool check(bool condition, const char* message) {
 }
 
 template <typename Scalar>
-using Vector = REMLBending::Vector<Scalar>;
+using Vector = reml_bending::Vector<Scalar>;
 
 template <typename Scalar>
-Vector<Scalar> makeVector(std::initializer_list<double> values) {
+Vector<Scalar> make_vector(std::initializer_list<double> values) {
     Vector<Scalar> result(static_cast<Eigen::Index>(values.size()));
     Eigen::Index index = 0;
     for (double value : values) result[index++] = static_cast<Scalar>(value);
@@ -30,14 +30,14 @@ Vector<Scalar> makeVector(std::initializer_list<double> values) {
 }
 
 template <typename Scalar>
-bool bitwiseEqual(const Vector<Scalar>& left, const Vector<Scalar>& right) {
+bool bitwise_equal(const Vector<Scalar>& left, const Vector<Scalar>& right) {
     return left.size() == right.size() &&
            std::memcmp(left.data(), right.data(),
                        sizeof(Scalar) * static_cast<size_t>(left.size())) == 0;
 }
 
 template <typename Scalar>
-double maxDifference(const Vector<Scalar>& actual, const std::vector<double>& expected) {
+double max_difference(const Vector<Scalar>& actual, const std::vector<double>& expected) {
     double difference = 0.0;
     for (Eigen::Index i = 0; i < actual.size(); i++) {
         difference = std::max(difference,
@@ -47,7 +47,7 @@ double maxDifference(const Vector<Scalar>& actual, const std::vector<double>& ex
 }
 
 template <typename Scalar>
-double maxDifference(const Vector<Scalar>& left, const Vector<Scalar>& right) {
+double max_difference(const Vector<Scalar>& left, const Vector<Scalar>& right) {
     double difference = 0.0;
     for (Eigen::Index i = 0; i < left.size(); i++) {
         difference = std::max(difference,
@@ -59,54 +59,54 @@ double maxDifference(const Vector<Scalar>& left, const Vector<Scalar>& right) {
 // Closed-form oracle written independently of the implementation. With
 // accumulate set, lastNegative accumulates the magnitudes (the wrong behaviour); the
 // implementation overwrites lastNegative with the last negative magnitude.
-std::vector<double> expectedBend(const std::vector<double>& seed, double diagonalScale,
-                                 bool accumulate) {
-    double evalMean = 0.0;
-    for (double value : seed) evalMean += value;
-    evalMean /= static_cast<double>(seed.size());
+std::vector<double> expected_bend(const std::vector<double>& seed, double diagonal_scale,
+                                  bool accumulate) {
+    double eval_mean = 0.0;
+    for (double value : seed) eval_mean += value;
+    eval_mean /= static_cast<double>(seed.size());
 
-    double negativeSum = 0.0, lastNegative = 0.0;
+    double negative_sum = 0.0, last_negative = 0.0;
     for (double value : seed) {
         if (value >= 0.0) continue;
-        negativeSum += value;
-        lastNegative = accumulate ? lastNegative - value : -value;
+        negative_sum += value;
+        last_negative = accumulate ? last_negative - value : -value;
     }
-    const double bendWeight = negativeSum * negativeSum / diagonalScale + 1.0;
+    const double bend_weight = negative_sum * negative_sum / diagonal_scale + 1.0;
 
     std::vector<double> result = seed;
     for (double& value : result) {
         if (value >= 0.0) continue;
-        value = lastNegative * (negativeSum - value) * (negativeSum - value) / bendWeight;
+        value = last_negative * (negative_sum - value) * (negative_sum - value) / bend_weight;
     }
 
-    double bentMean = 0.0;
-    for (double value : result) bentMean += value;
-    bentMean /= static_cast<double>(result.size());
-    for (double& value : result) value *= evalMean / bentMean;
+    double bent_mean = 0.0;
+    for (double value : result) bent_mean += value;
+    bent_mean /= static_cast<double>(result.size());
+    for (double& value : result) value *= eval_mean / bent_mean;
     return result;
 }
 
 template <typename Scalar>
-Scalar nextUp(Scalar value) {
+Scalar next_up(Scalar value) {
     return std::nextafter(value, std::numeric_limits<Scalar>::infinity());
 }
 
 template <typename Scalar>
-Scalar nextDown(Scalar value) {
+Scalar next_down(Scalar value) {
     return std::nextafter(value, -std::numeric_limits<Scalar>::infinity());
 }
 
 template <typename Scalar>
-bool testNoBend() {
-    const Vector<Scalar> original = makeVector<Scalar>({0.5, 2.0, 1e-5});
+bool test_no_bend() {
+    const Vector<Scalar> original = make_vector<Scalar>({0.5, 2.0, 1e-5});
     Vector<Scalar> eval = original;
-    if (!check(!REMLBending::bendEigenvalues(eval, 0.05),
+    if (!check(!reml_bending::bend_eigenvalues(eval, 0.05),
                "positive-definite spectrum was reported as bent")) return false;
-    return check(bitwiseEqual(eval, original), "positive-definite spectrum changed");
+    return check(bitwise_equal(eval, original), "positive-definite spectrum changed");
 }
 
 template <typename Scalar>
-bool testThreshold() {
+bool test_threshold() {
     const double threshold = 1e-6;
     const auto literal = static_cast<Scalar>(threshold);
 
@@ -115,109 +115,109 @@ bool testThreshold() {
     // can exercise exact equality; the largest Scalar not above the threshold
     // is used below for both precision modes.
     {
-        Vector<Scalar> eval = makeVector<Scalar>({static_cast<double>(literal), 2.0});
+        Vector<Scalar> eval = make_vector<Scalar>({static_cast<double>(literal), 2.0});
         const Vector<Scalar> original = eval;
         const bool expected = !(static_cast<double>(literal) > threshold);
-        if (!check(REMLBending::bendEigenvalues(eval, 0.05) == expected,
+        if (!check(reml_bending::bend_eigenvalues(eval, 0.05) == expected,
                    "value equal to 1e-6 was classified incorrectly")) return false;
-        if (expected && !check(bitwiseEqual(eval, original),
+        if (expected && !check(bitwise_equal(eval, original),
                                "threshold-only bend changed the spectrum")) return false;
     }
 
-    Scalar atThreshold = literal;
-    if (static_cast<double>(atThreshold) > threshold) atThreshold = nextDown(atThreshold);
+    Scalar at_threshold = literal;
+    if (static_cast<double>(at_threshold) > threshold) at_threshold = next_down(at_threshold);
 
     {
-        Vector<Scalar> eval = makeVector<Scalar>({static_cast<double>(atThreshold), 2.0});
+        Vector<Scalar> eval = make_vector<Scalar>({static_cast<double>(at_threshold), 2.0});
         const Vector<Scalar> original = eval;
-        if (!check(REMLBending::bendEigenvalues(eval, 0.05),
+        if (!check(reml_bending::bend_eigenvalues(eval, 0.05),
                    "largest minimum not above 1e-6 was not bent") ||
-            !check(bitwiseEqual(eval, original),
+            !check(bitwise_equal(eval, original),
                    "bend without negatives changed the spectrum")) return false;
     }
 
     {
-        Vector<Scalar> eval = makeVector<Scalar>({static_cast<double>(nextDown(atThreshold)), 2.0});
-        if (!check(REMLBending::bendEigenvalues(eval, 0.05),
+        Vector<Scalar> eval = make_vector<Scalar>({static_cast<double>(next_down(at_threshold)), 2.0});
+        if (!check(reml_bending::bend_eigenvalues(eval, 0.05),
                    "minimum below 1e-6 was not bent")) return false;
     }
 
     {
-        Vector<Scalar> eval = makeVector<Scalar>({static_cast<double>(nextUp(atThreshold)), 2.0});
+        Vector<Scalar> eval = make_vector<Scalar>({static_cast<double>(next_up(at_threshold)), 2.0});
         const Vector<Scalar> original = eval;
-        if (!check(!REMLBending::bendEigenvalues(eval, 0.05),
+        if (!check(!reml_bending::bend_eigenvalues(eval, 0.05),
                    "minimum above 1e-6 was bent") ||
-            !check(bitwiseEqual(eval, original), "rejected spectrum changed")) return false;
+            !check(bitwise_equal(eval, original), "rejected spectrum changed")) return false;
     }
     return true;
 }
 
 template <typename Scalar>
-bool testZeroWithoutNegatives() {
-    const Vector<Scalar> original = makeVector<Scalar>({0.0, 0.5, 2.0});
+bool test_zero_without_negatives() {
+    const Vector<Scalar> original = make_vector<Scalar>({0.0, 0.5, 2.0});
     Vector<Scalar> eval = original;
-    if (!check(REMLBending::bendEigenvalues(eval, 0.05),
+    if (!check(reml_bending::bend_eigenvalues(eval, 0.05),
                "zero minimum without negatives was not bent")) return false;
-    return check(bitwiseEqual(eval, original), "zero minimum without negatives changed");
+    return check(bitwise_equal(eval, original), "zero minimum without negatives changed");
 }
 
 template <typename Scalar>
-bool testMixed(double tolerance, double diagonalScale) {
+bool test_mixed(double tolerance, double diagonal_scale) {
     const std::vector<double> seed{-1.0, -0.25, -3.0, 0.5};
-    Vector<Scalar> eval = makeVector<Scalar>({-1.0, -0.25, -3.0, 0.5});
-    if (!check(REMLBending::bendEigenvalues(eval, diagonalScale),
+    Vector<Scalar> eval = make_vector<Scalar>({-1.0, -0.25, -3.0, 0.5});
+    if (!check(reml_bending::bend_eigenvalues(eval, diagonal_scale),
                "mixed spectrum was not bent")) return false;
 
-    const std::vector<double> expected = expectedBend(seed, diagonalScale, false);
-    if (!check(maxDifference(eval, expected) < tolerance,
+    const std::vector<double> expected = expected_bend(seed, diagonal_scale, false);
+    if (!check(max_difference(eval, expected) < tolerance,
                "mixed spectrum differs from the closed-form result")) return false;
 
-    const std::vector<double> accumulated = expectedBend(seed, diagonalScale, true);
-    if (!check(maxDifference(eval, accumulated) > tolerance,
+    const std::vector<double> accumulated = expected_bend(seed, diagonal_scale, true);
+    if (!check(max_difference(eval, accumulated) > tolerance,
                "mixed spectrum does not distinguish P overwrite from accumulation") ||
-        !check(maxDifference(eval, expected) < maxDifference(eval, accumulated),
+        !check(max_difference(eval, expected) < max_difference(eval, accumulated),
                "mixed spectrum is not closer to overwrite P than accumulated P")) return false;
 
-    double originalMean = 0.0;
-    for (double value : seed) originalMean += value;
-    originalMean /= static_cast<double>(seed.size());
-    double actualMean = 0.0;
-    for (Eigen::Index i = 0; i < eval.size(); i++) actualMean += static_cast<double>(eval[i]);
-    actualMean /= static_cast<double>(eval.size());
-    return check(std::abs(actualMean - originalMean) < tolerance, "mean was not preserved");
+    double original_mean = 0.0;
+    for (double value : seed) original_mean += value;
+    original_mean /= static_cast<double>(seed.size());
+    double actual_mean = 0.0;
+    for (Eigen::Index i = 0; i < eval.size(); i++) actual_mean += static_cast<double>(eval[i]);
+    actual_mean /= static_cast<double>(eval.size());
+    return check(std::abs(actual_mean - original_mean) < tolerance, "mean was not preserved");
 }
 
 template <typename Scalar>
-bool testScaleSensitivity(double tolerance) {
-    Vector<Scalar> narrow = makeVector<Scalar>({-1.0, -0.25, -3.0, 0.5});
-    Vector<Scalar> wide = makeVector<Scalar>({-1.0, -0.25, -3.0, 0.5});
-    if (!check(REMLBending::bendEigenvalues(narrow, 0.01),
+bool test_scale_sensitivity(double tolerance) {
+    Vector<Scalar> narrow = make_vector<Scalar>({-1.0, -0.25, -3.0, 0.5});
+    Vector<Scalar> wide = make_vector<Scalar>({-1.0, -0.25, -3.0, 0.5});
+    if (!check(reml_bending::bend_eigenvalues(narrow, 0.01),
                "mixed spectrum at diagonal scale 0.01 was not bent") ||
-        !check(REMLBending::bendEigenvalues(wide, 0.05),
+        !check(reml_bending::bend_eigenvalues(wide, 0.05),
                "mixed spectrum at diagonal scale 0.05 was not bent")) return false;
-    return check(maxDifference(narrow, wide) > tolerance,
+    return check(max_difference(narrow, wide) > tolerance,
                  "diagonal scale is not reflected in the bent spectrum");
 }
 
 template <typename Scalar>
-bool runAll(double tolerance) {
-    return testNoBend<Scalar>() &&
-           testThreshold<Scalar>() &&
-           testZeroWithoutNegatives<Scalar>() &&
-           testMixed<Scalar>(tolerance, 0.01) &&
-           testMixed<Scalar>(tolerance, 0.05) &&
-           testScaleSensitivity<Scalar>(tolerance);
+bool run_all(double tolerance) {
+    return test_no_bend<Scalar>() &&
+           test_threshold<Scalar>() &&
+           test_zero_without_negatives<Scalar>() &&
+           test_mixed<Scalar>(tolerance, 0.01) &&
+           test_mixed<Scalar>(tolerance, 0.05) &&
+           test_scale_sensitivity<Scalar>(tolerance);
 }
 
 } // namespace
 
 int main() {
     bool passed = true;
-    if (!runAll<float>(2e-5)) {
+    if (!run_all<float>(2e-5)) {
         std::cerr << "float REML bending checks failed" << std::endl;
         passed = false;
     }
-    if (!runAll<double>(1e-10)) {
+    if (!run_all<double>(1e-10)) {
         std::cerr << "double REML bending checks failed" << std::endl;
         passed = false;
     }

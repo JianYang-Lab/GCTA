@@ -4,13 +4,13 @@
 
 namespace {
 
-double quantileStep(double estimate, double step) {
+double quantile_step(double estimate, double step) {
     return (step + 0.5 * estimate * std::pow(step, 2) + (2 * std::pow(estimate, 2) + 1) * std::pow(step, 3) / 6 + (6 * std::pow(estimate, 3) + 7 * estimate) * std::pow(step, 4) / 12);
 }
 
 } // namespace
 
-double LiabilityScale::normalUpper(double value) {
+double liability_scale::normal_upper(double value) {
     double z_score = 0.0;
     if (value > 0) z_score = -1.0 * value;
     else z_score = value;
@@ -22,20 +22,20 @@ double LiabilityScale::normalUpper(double value) {
     return value >= 0 ? p0 : 1.0 - p0;
 }
 
-double LiabilityScale::normalDensity(double value) {
+double liability_scale::normal_density(double value) {
     return (0.39894228 * std::exp(-0.5 * std::pow(value, 2)));
 }
 
-double LiabilityScale::normalQuantile(double probability, bool upper) {
+double liability_scale::normal_quantile(double probability, bool upper) {
     double quantile = 0;
     if (upper) probability = 1 - probability;
-    for (int i = 0; i < 4; i++) quantile = quantile + quantileStep(quantile, (normalUpper(quantile) - probability) / normalDensity(quantile));
+    for (int i = 0; i < 4; i++) quantile = quantile + quantile_step(quantile, (normal_upper(quantile) - probability) / normal_density(quantile));
     return (quantile);
 }
 
-double LiabilityScale::transformHeritability(double case_proportion, double population_prevalence, double hsq) {
-    double threshold = normalQuantile(1.0 - population_prevalence);
-    double density = normalDensity(threshold);
+double liability_scale::transform_heritability(double case_proportion, double population_prevalence, double hsq) {
+    double threshold = normal_quantile(1.0 - population_prevalence);
+    double density = normal_density(threshold);
     double scale_factor = (population_prevalence * (1 - population_prevalence) / (density * density)) * (population_prevalence * (1 - population_prevalence) / (case_proportion * (1 - case_proportion)));
     return (hsq * scale_factor);
 }

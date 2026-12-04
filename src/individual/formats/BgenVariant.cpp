@@ -35,10 +35,10 @@ BgenVariant::BgenVariant(
     const uint8_t* variant_data,
     const std::string& context,
     uint32_t expected_samples)
-    : payload(compression, find_payload(variant_data), context) {
-    const uint8_t* data = payload.data();
-    std::memcpy(&sample_count, data, sizeof(sample_count));
-    if (sample_count != expected_samples) {
+    : payload_(compression, find_payload(variant_data), context) {
+    const uint8_t* data = payload_.data();
+    std::memcpy(&sample_count_, data, sizeof(sample_count_));
+    if (sample_count_ != expected_samples) {
         LOGGER.e(0, "inconsistent number of individuals in " + context);
     }
 
@@ -53,7 +53,7 @@ BgenVariant::BgenVariant(
         LOGGER.e(0, "multiploidy detected in " + context);
     }
 
-    const uint8_t* genotype_probabilities = data + sample_count + 8;
-    is_phased = genotype_probabilities[0] != 0;
-    bits_probability = genotype_probabilities[1];
+    const uint8_t* genotype_probabilities = data + sample_count_ + 8;
+    is_phased_ = genotype_probabilities[0] != 0;
+    bits_probability_ = genotype_probabilities[1];
 }

@@ -42,21 +42,21 @@
 
 class Logger {
   public:
-    enum class Type : unsigned { INFO,
-                                 PROMPT,
-                                 PROGRESS,
-                                 WARN,
-                                 ERROR,
-                                 DEBUG };
+    enum class Type : unsigned { Info,
+                                 Prompt,
+                                 Progress,
+                                 Warn,
+                                 Error,
+                                 Debug };
 
     void Log(int level, Type type, const std::string& prompt, const std::string& message);
-    void e(int level, const std::string& message, const std::string& title = empty);
-    void i(int level, const std::string& message, const std::string& title = empty);
-    void d(int level, const std::string& message, const std::string& title = empty);
-    void w(int level, const std::string& message, const std::string& title = empty);
-    void p(int level, const std::string& message, const std::string& title = empty);
-    void m(int level, const std::string& message, const std::string& title = empty);
-    void l(int level, const std::string& message, const std::string& title = empty);
+    void e(int level, const std::string& message, const std::string& title = empty_);
+    void i(int level, const std::string& message, const std::string& title = empty_);
+    void d(int level, const std::string& message, const std::string& title = empty_);
+    void w(int level, const std::string& message, const std::string& title = empty_);
+    void p(int level, const std::string& message, const std::string& title = empty_);
+    void m(int level, const std::string& message, const std::string& title = empty_);
+    void l(int level, const std::string& message, const std::string& title = empty_);
     void ts(std::string marker);
     float tp(std::string marker);
     Logger& operator<<(Type type);
@@ -66,7 +66,7 @@ class Logger {
 
     template <typename T>
     Logger& operator<<(const T& value) {
-        std::lock_guard<std::recursive_mutex> lock(log_mutex);
+        std::lock_guard<std::recursive_mutex> lock(log_mutex_);
         sync_stream_state();
         stream_ << value;
         std::cout.flags(stream_.flags());
@@ -89,11 +89,11 @@ class Logger {
   private:
     struct Impl;
 
-    static std::map<Logger::Type, std::string> style_map;
-    static std::map<std::string, std::chrono::time_point<std::chrono::steady_clock>> time_map;
-    static std::string empty;
+    static std::map<Logger::Type, std::string> style_map_;
+    static std::map<std::string, std::chrono::time_point<std::chrono::steady_clock>> time_map_;
+    static std::string empty_;
 
-    static std::recursive_mutex log_mutex;
+    static std::recursive_mutex log_mutex_;
 
     Logger();
     ~Logger();

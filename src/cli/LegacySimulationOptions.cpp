@@ -12,89 +12,89 @@
 namespace cli {
 
 LegacySimulationOptions::LegacySimulationOptions()
-    : simuSeed(-RandomNormal::randSeed()) {
+    : simu_seed_(-random_normal::rand_seed()) {
 }
 
-void applyLegacySimulationOption(LegacySimulationOptions& options,
-                                 const ParsedOption& option) {
-    switch (static_cast<LegacyOptionId>(option.id)) {
+void apply_legacy_simulation_option(LegacySimulationOptions& options,
+                                    const ParsedOption& option) {
+    switch (static_cast<LegacyOptionId>(option.id_)) {
     case LegacyOptionId::SimuQt:
-        options.simuQtFlag = true;
+        options.simu_qt_flag_ = true;
         LOGGER << "--simu-qt" << std::endl;
         break;
     case LegacyOptionId::SimuCc:
-        options.simuCc = true;
-        options.simuCaseNum = static_cast<int>(option.integer(0));
-        options.simuControlNum = static_cast<int>(option.integer(1));
-        LOGGER << "--simu-cc " << options.simuCaseNum << " "
-               << options.simuControlNum << std::endl;
-        if (options.simuCaseNum < 10) {
+        options.simu_cc_ = true;
+        options.simu_case_num_ = static_cast<int>(option.integer(0));
+        options.simu_control_num_ = static_cast<int>(option.integer(1));
+        LOGGER << "--simu-cc " << options.simu_case_num_ << " "
+               << options.simu_control_num_ << std::endl;
+        if (options.simu_case_num_ < 10) {
             LOGGER.e(0,
                      "--simu-cc, Invalid number of cases. Minimum number 10.");
         }
-        if (options.simuControlNum < 10) {
+        if (options.simu_control_num_ < 10) {
             LOGGER.e(0,
                      "--simu-cc, Invalid number of controls. Minimum number 10.");
         }
         break;
     case LegacyOptionId::SimuRep:
-        options.simuRep = static_cast<int>(option.integer());
-        LOGGER << "--simu-rep " << options.simuRep << std::endl;
-        if (options.simuRep < 1 || options.simuRep > 10000) {
+        options.simu_rep_ = static_cast<int>(option.integer());
+        LOGGER << "--simu-rep " << options.simu_rep_ << std::endl;
+        if (options.simu_rep_ < 1 || options.simu_rep_ > 10000) {
             LOGGER.e(0,
                      "--simu-rep should be within the range from 1 to 10000.");
         }
         break;
     case LegacyOptionId::SimuHsq:
-        options.simuH2 = option.real();
-        LOGGER << "--simu-hsq " << options.simuH2 << std::endl;
-        if (options.simuH2 > 1.0 || options.simuH2 < 0.0) {
+        options.simu_h2_ = option.real();
+        LOGGER << "--simu-hsq " << options.simu_h2_ << std::endl;
+        if (options.simu_h2_ > 1.0 || options.simu_h2_ < 0.0) {
             LOGGER.e(0,
                      "--simu-h2 should be within the range from 0 to 1.");
         }
         break;
     case LegacyOptionId::SimuK:
-        options.simuK = option.real();
-        LOGGER << "--simu-k " << options.simuK << std::endl;
-        if (options.simuK > 0.5 || options.simuK < 0.0001) {
+        options.simu_k_ = option.real();
+        LOGGER << "--simu-k " << options.simu_k_ << std::endl;
+        if (options.simu_k_ > 0.5 || options.simu_k_ < 0.0001) {
             LOGGER.e(0,
                      "--simu-K should be within the range from 0.0001 to 0.5.");
         }
         break;
     case LegacyOptionId::SimuCausalLoci:
-        options.simuCausal = option.text();
-        LOGGER << "--simu-causal-loci " << options.simuCausal << std::endl;
-        requireFileExists(options.simuCausal);
+        options.simu_causal_ = option.text();
+        LOGGER << "--simu-causal-loci " << options.simu_causal_ << std::endl;
+        require_file_exists(options.simu_causal_);
         break;
     case LegacyOptionId::SimuEmbayesb:
-        options.simuEmbFlag = true;
+        options.simu_emb_flag_ = true;
         LOGGER << "--simu-embayesb" << std::endl;
         break;
     case LegacyOptionId::SimuOuputCausal:
-        options.simuOutputCausal = true;
+        options.simu_output_causal_ = true;
         LOGGER << "--simu-output-causal" << std::endl;
         break;
     case LegacyOptionId::SimuSeed:
-        options.simuSeed = option.real();
-        LOGGER << "--simu-seed " << options.simuSeed << std::endl;
-        if (options.simuSeed <= 100) {
+        options.simu_seed_ = option.real();
+        LOGGER << "--simu-seed " << options.simu_seed_ << std::endl;
+        if (options.simu_seed_ <= 100) {
             LOGGER.e(0, "--simu-seed should be >100.");
         }
         break;
     case LegacyOptionId::SimuEffMod:
-        options.simuEffMod = static_cast<int>(option.integer());
-        LOGGER << "--simu-eff-mod " << options.simuEffMod << std::endl;
-        if (options.simuEffMod != 0 && options.simuEffMod != 1) {
+        options.simu_eff_mod_ = static_cast<int>(option.integer());
+        LOGGER << "--simu-eff-mod " << options.simu_eff_mod_ << std::endl;
+        if (options.simu_eff_mod_ != 0 && options.simu_eff_mod_ != 1) {
             LOGGER.e(0, "--simu-eff-mod should be 0 or 1.");
         }
         break;
     case LegacyOptionId::HapmapGenetDst:
-        options.hapmapGenetDst = true;
-        options.hapmapGenetDstFile = option.text();
-        LOGGER << "--hapmap-genet-dst " << options.hapmapGenetDstFile << std::endl;
+        options.hapmap_genet_dst_ = true;
+        options.hapmap_genet_dst_file_ = option.text();
+        LOGGER << "--hapmap-genet-dst " << options.hapmap_genet_dst_file_ << std::endl;
         break;
     default:
-        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id));
+        throw std::invalid_argument("unexpected legacy option id " + std::to_string(option.id_));
     }
 }
 

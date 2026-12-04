@@ -3,17 +3,17 @@
 #include <string>
 #include <vector>
 
-namespace GeneticDistance {
+namespace genetic_distance {
 struct Marker {
-    int chromosome;
-    std::string name;
-    int position;
-    std::string allele1;
-    std::string allele2;
+    int chromosome_;
+    std::string name_;
+    int position_;
+    std::string allele1_;
+    std::string allele2_;
 };
 
-std::vector<Marker> readPlinkBim(const std::string& bimFile);
+std::vector<Marker> read_plink_bim(const std::string& bim_file);
 
-void writeHapMap(const std::string& mapPrefix, int autosomeCount,
-                 const std::vector<Marker>& markers, const std::string& outputPrefix);
-} // namespace GeneticDistance
+void write_hap_map(const std::string& map_prefix, int autosome_count,
+                   const std::vector<Marker>& markers, const std::string& output_prefix);
+} // namespace genetic_distance

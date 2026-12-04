@@ -13,10 +13,10 @@
 class PCAdjustWorkflow : public GenotypeData {
   public:
     struct Options {
-        std::string listFile;            // --gwas-adj-pc: target trait first, then PC-loading traits
-        std::string pcFile;              // --pc-loading prefix (.eigenval)
-        double frequencyThreshold = 0.2; // legacy freq_thresh
-        int windowSize = 10000;          // --gwas-adj-pc-wind in Kb
+        std::string list_file_;            // --gwas-adj-pc: target trait first, then PC-loading traits
+        std::string pc_file_;              // --pc-loading prefix (.eigenval)
+        double frequency_threshold_ = 0.2; // legacy freq_thresh
+        int window_size_ = 10000;          // --gwas-adj-pc-wind in Kb
     };
 
     PCAdjustWorkflow(GenotypeData&& data, Options options);
@@ -25,7 +25,7 @@ class PCAdjustWorkflow : public GenotypeData {
 
   private:
     void read_pc_adjust_file();
-    void adjust_snp_effect_for_pc(eigenVector& bzy_adj, eigenVector& bzx_hat, eigenVector bzy, eigenVector bxy_hat, int wind_size);
+    void adjust_snp_effect_for_pc(EigenVector& bzy_adj, EigenVector& bzx_hat, EigenVector bzy, EigenVector bxy_hat, int wind_size);
 
     Options options_;
     std::vector<std::vector<bool>> snp_val_flag_;
@@ -34,12 +34,12 @@ class PCAdjustWorkflow : public GenotypeData {
     std::map<std::string, int> meta_snp_name_map_;
     std::vector<std::string> meta_snp_a1_;
     std::vector<std::string> meta_snp_a2_;
-    eigenMatrix meta_snp_freq_;
-    eigenMatrix meta_snp_b_;
-    eigenMatrix meta_snp_se_;
-    eigenMatrix meta_snp_pval_;
-    eigenMatrix meta_snp_n_o_;
-    eigenVector meta_vp_trait_;
+    EigenMatrix meta_snp_freq_;
+    EigenMatrix meta_snp_b_;
+    EigenMatrix meta_snp_se_;
+    EigenMatrix meta_snp_pval_;
+    EigenMatrix meta_snp_n_o_;
+    EigenVector meta_vp_trait_;
     double ttl_mk_num_ = 0.0;
     std::vector<double> eigen_value_;
 };

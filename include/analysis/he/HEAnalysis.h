@@ -2,19 +2,19 @@
 
 #include <string>
 
-namespace HEAnalysis {
-// Traits are 1-based positions in the phenotype file, as in REMLInput.
+namespace he_analysis {
+// Traits are 1-based positions in the phenotype file, as in reml_input.
 struct Options {
-    std::string grmFile;
-    bool multiGrm = false;
-    std::string phenotypeFile;
-    std::string keepFile;
-    std::string removeFile;
-    int selectedTrait = 1;
-    int secondTrait = 2;
-    std::string outputPrefix;
+    std::string grm_file_;
+    bool multi_grm_ = false;
+    std::string phenotype_file_;
+    std::string keep_file_;
+    std::string remove_file_;
+    int selected_trait_ = 1;
+    int second_trait_ = 2;
+    std::string output_prefix_;
 };
 
-void runUnivariate(const Options& options);
-void runBivariate(const Options& options);
-} // namespace HEAnalysis
+void run_univariate(const Options& options);
+void run_bivariate(const Options& options);
+} // namespace he_analysis

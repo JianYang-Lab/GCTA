@@ -4,36 +4,36 @@
 #include <string>
 #include <vector>
 
-namespace LDSearch {
+namespace ld_search {
 using GenotypeReader = std::function<void(int, std::vector<double>&)>;
 
 struct Input {
-    const std::vector<int>& targets;
-    double windowSize;
-    double alpha;
-    bool includeSelf;
-    const std::vector<int>& include;
-    const std::vector<int>& chromosomes;
-    const std::vector<int>& positions;
-    const std::vector<std::string>& snpNames;
-    const GenotypeReader& readGenotype;
+    const std::vector<int>& targets_;
+    double window_size_;
+    double alpha_;
+    bool include_self_;
+    const std::vector<int>& include_;
+    const std::vector<int>& chromosomes_;
+    const std::vector<int>& positions_;
+    const std::vector<std::string>& snp_names_;
+    const GenotypeReader& read_genotype_;
 };
 
 struct Result {
-    std::vector<std::vector<std::string>> snp;
-    std::vector<std::vector<double>> correlations;
-    std::vector<double> r2;
-    std::vector<double> mdR2;
-    std::vector<double> maxR2;
-    std::vector<std::string> maxR2Snp;
-    std::vector<double> dL;
-    std::vector<double> dR;
-    std::vector<int> snpCount;
-    std::vector<std::string> leftSnp;
-    std::vector<std::string> rightSnp;
+    std::vector<std::vector<std::string>> snp_;
+    std::vector<std::vector<double>> correlations_;
+    std::vector<double> r2_;
+    std::vector<double> md_r2_;
+    std::vector<double> max_r2_;
+    std::vector<std::string> max_r2_snp_;
+    std::vector<double> d_l_;
+    std::vector<double> d_r_;
+    std::vector<int> snp_count_;
+    std::vector<std::string> left_snp_;
+    std::vector<std::string> right_snp_;
 };
 
 Result estimate(const Input& input);
-void writeBlocks(const Input& input, const std::vector<double>& mu,
-                 const std::string& outputPrefix);
-} // namespace LDSearch
+void write_blocks(const Input& input, const std::vector<double>& mu,
+                  const std::string& output_prefix);
+} // namespace ld_search

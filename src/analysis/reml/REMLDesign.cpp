@@ -12,152 +12,152 @@
 #include <vector>
 
 template <typename Scalar>
-REMLDesign::Matrix<Scalar> REMLDesign::coefficientMatrix(
-    const std::vector<std::string>& labels, const std::string& tooManyClasses,
-    const std::string& singleClass) {
+reml_design::Matrix<Scalar> reml_design::coefficient_matrix(
+    const std::vector<std::string>& labels, const std::string& too_many_classes,
+    const std::string& single_class) {
     std::vector<std::string> values(labels);
     std::stable_sort(values.begin(), values.end());
     values.erase(std::unique(values.begin(), values.end()), values.end());
-    if (values.size() > 0.5 * labels.size()) LOGGER.e(0, tooManyClasses);
-    if (values.size() == 1) LOGGER.e(0, singleClass);
+    if (values.size() > 0.5 * labels.size()) LOGGER.e(0, too_many_classes);
+    if (values.size() == 1) LOGGER.e(0, single_class);
 
-    const auto rowCount = static_cast<int>(labels.size());
-    const auto columnCount = static_cast<int>(values.size());
-    std::map<std::string, int> valueIndex;
-    for (int i = 0; i < columnCount; i++) {
-        valueIndex.insert(std::pair<std::string, int>(values[i], i));
+    const auto row_count = static_cast<int>(labels.size());
+    const auto column_count = static_cast<int>(values.size());
+    std::map<std::string, int> value_index;
+    for (int i = 0; i < column_count; i++) {
+        value_index.insert(std::pair<std::string, int>(values[i], i));
     }
 
-    Matrix<Scalar> coefficients(rowCount, columnCount);
-    coefficients.setZero(rowCount, columnCount);
-    for (int i = 0; i < rowCount; i++) {
+    Matrix<Scalar> coefficients(row_count, column_count);
+    coefficients.setZero(row_count, column_count);
+    for (int i = 0; i < row_count; i++) {
         const std::map<std::string, int>::const_iterator iter =
-            valueIndex.find(labels[i]);
+            value_index.find(labels[i]);
         coefficients(i, iter->second) = static_cast<Scalar>(1.0);
     }
     return coefficients;
 }
 
 template <typename Scalar>
-REMLDesign::Design<Scalar> REMLDesign::constructDesign(
-    int sampleCount, const std::map<std::string, int>& idMap,
-    bool hasQuantitativeCovariates, int quantitativeCovariateCount,
-    const std::vector<std::string>& quantitativeCovariateIDs,
-    const std::vector<std::vector<std::string>>& quantitativeCovariates,
-    bool hasDiscreteCovariates, int discreteCovariateCount,
-    const std::vector<std::string>& discreteCovariateIDs,
-    const std::vector<std::vector<std::string>>& discreteCovariates,
-    const std::vector<Matrix<Scalar>>& environmentFactors,
-    const Matrix<Scalar>& quantitativeEnvironment) {
+reml_design::Design<Scalar> reml_design::construct_design(
+    int sample_count, const std::map<std::string, int>& id_map,
+    bool has_quantitative_covariates, int quantitative_covariate_count,
+    const std::vector<std::string>& quantitative_covariate_ids,
+    const std::vector<std::vector<std::string>>& quantitative_covariates,
+    bool has_discrete_covariates, int discrete_covariate_count,
+    const std::vector<std::string>& discrete_covariate_ids,
+    const std::vector<std::vector<std::string>>& discrete_covariates,
+    const std::vector<Matrix<Scalar>>& environment_factors,
+    const Matrix<Scalar>& quantitative_environment) {
     int i = 0, j = 0;
     std::map<std::string, int>::const_iterator iter;
 
     Design<Scalar> design;
-    design.columnCount = 1;
-    Matrix<Scalar> quantitativeColumns;
-    if (hasQuantitativeCovariates) {
-        quantitativeColumns.resize(sampleCount, quantitativeCovariateCount);
-        const int numQuantitativeCovariates = static_cast<int>(quantitativeCovariateIDs.size());
-        for (i = 0; i < numQuantitativeCovariates; i++) {
-            iter = idMap.find(quantitativeCovariateIDs[i]);
-            if (iter == idMap.end()) continue;
-            for (j = 0; j < quantitativeCovariateCount; j++) {
-                quantitativeColumns(iter->second, j) = static_cast<Scalar>(
-                    atof(quantitativeCovariates[i][j].c_str()));
+    design.column_count_ = 1;
+    Matrix<Scalar> quantitative_columns;
+    if (has_quantitative_covariates) {
+        quantitative_columns.resize(sample_count, quantitative_covariate_count);
+        const int num_quantitative_covariates = static_cast<int>(quantitative_covariate_ids.size());
+        for (i = 0; i < num_quantitative_covariates; i++) {
+            iter = id_map.find(quantitative_covariate_ids[i]);
+            if (iter == id_map.end()) continue;
+            for (j = 0; j < quantitative_covariate_count; j++) {
+                quantitative_columns(iter->second, j) = static_cast<Scalar>(
+                    atof(quantitative_covariates[i][j].c_str()));
             }
         }
-        if (quantitativeCovariateCount == 0) {
+        if (quantitative_covariate_count == 0) {
             LOGGER.e(0, "no quantitative covariate is found.");
         }
-        LOGGER << quantitativeCovariateCount
+        LOGGER << quantitative_covariate_count
                << " quantitative variable(s) included as covariate(s)." << std::endl;
-        design.columnCount += quantitativeCovariateCount;
+        design.column_count_ += quantitative_covariate_count;
     }
 
-    std::vector<Matrix<Scalar>> discreteDummies;
-    if (hasDiscreteCovariates) {
-        std::vector<std::vector<std::string>> covariateValues(discreteCovariateCount);
-        for (i = 0; i < discreteCovariateCount; i++) {
-            covariateValues[i].resize(sampleCount);
+    std::vector<Matrix<Scalar>> discrete_dummies;
+    if (has_discrete_covariates) {
+        std::vector<std::vector<std::string>> covariate_values(discrete_covariate_count);
+        for (i = 0; i < discrete_covariate_count; i++) {
+            covariate_values[i].resize(sample_count);
         }
-        const int numDiscreteCovariates = static_cast<int>(discreteCovariateIDs.size());
-        for (i = 0; i < numDiscreteCovariates; i++) {
-            iter = idMap.find(discreteCovariateIDs[i]);
-            if (iter == idMap.end()) continue;
-            for (j = 0; j < discreteCovariateCount; j++) {
-                covariateValues[j][iter->second] = discreteCovariates[i][j];
+        const int num_discrete_covariates = static_cast<int>(discrete_covariate_ids.size());
+        for (i = 0; i < num_discrete_covariates; i++) {
+            iter = id_map.find(discrete_covariate_ids[i]);
+            if (iter == id_map.end()) continue;
+            for (j = 0; j < discrete_covariate_count; j++) {
+                covariate_values[j][iter->second] = discrete_covariates[i][j];
             }
         }
-        LOGGER << discreteCovariateCount
+        LOGGER << discrete_covariate_count
                << " discrete variable(s) included as covariate(s)." << std::endl;
-        discreteDummies.resize(discreteCovariateCount);
-        for (i = 0; i < discreteCovariateCount; i++) {
+        discrete_dummies.resize(discrete_covariate_count);
+        for (i = 0; i < discrete_covariate_count; i++) {
             std::stringstream error;
             error << "too many classes for the " << i + 1
                   << "th discrete variable. \nPlease use the --qcovar if it is a quantitative covariate.";
-            const std::string tooManyClasses = error.str();
+            const std::string too_many_classes = error.str();
             error.str("");
             error << "the " << i + 1 << "th discrete variable has only one class.";
-            const std::string singleClass = error.str();
-            discreteDummies[i] = coefficientMatrix<Scalar>(
-                covariateValues[i], tooManyClasses, singleClass);
-            design.columnCount += static_cast<int>(discreteDummies[i].cols()) - 1;
+            const std::string single_class = error.str();
+            discrete_dummies[i] = coefficient_matrix<Scalar>(
+                covariate_values[i], too_many_classes, single_class);
+            design.column_count_ += static_cast<int>(discrete_dummies[i].cols()) - 1;
         }
     }
 
-    design.columnCount += static_cast<int>(quantitativeEnvironment.cols());
-    const int numEnvironmentFactors = static_cast<int>(environmentFactors.size());
-    for (i = 0; i < numEnvironmentFactors; i++) {
-        design.columnCount +=
-            static_cast<int>(environmentFactors[i].cols()) - 1;
+    design.column_count_ += static_cast<int>(quantitative_environment.cols());
+    const int num_environment_factors = static_cast<int>(environment_factors.size());
+    for (i = 0; i < num_environment_factors; i++) {
+        design.column_count_ +=
+            static_cast<int>(environment_factors[i].cols()) - 1;
     }
 
     int column = 0;
-    design.matrix.resize(sampleCount, design.columnCount);
-    design.matrix.block(0, column, sampleCount, 1) =
-        Matrix<Scalar>::Ones(sampleCount, 1);
+    design.matrix_.resize(sample_count, design.column_count_);
+    design.matrix_.block(0, column, sample_count, 1) =
+        Matrix<Scalar>::Ones(sample_count, 1);
     column++;
-    if (hasQuantitativeCovariates) {
-        design.matrix.block(0, column, sampleCount,
-                            quantitativeColumns.cols()) =
-            quantitativeColumns;
-        column += static_cast<int>(quantitativeColumns.cols());
+    if (has_quantitative_covariates) {
+        design.matrix_.block(0, column, sample_count,
+                             quantitative_columns.cols()) =
+            quantitative_columns;
+        column += static_cast<int>(quantitative_columns.cols());
     }
-    const int numDiscreteDummies = static_cast<int>(discreteDummies.size());
-    for (i = 0; i < numDiscreteDummies; i++) {
-        const int dummyColumns = static_cast<int>(discreteDummies[i].cols()) - 1;
-        design.matrix.block(0, column, sampleCount, dummyColumns) =
-            discreteDummies[i].block(0, 1, sampleCount, dummyColumns);
-        column += dummyColumns;
+    const int num_discrete_dummies = static_cast<int>(discrete_dummies.size());
+    for (i = 0; i < num_discrete_dummies; i++) {
+        const int dummy_columns = static_cast<int>(discrete_dummies[i].cols()) - 1;
+        design.matrix_.block(0, column, sample_count, dummy_columns) =
+            discrete_dummies[i].block(0, 1, sample_count, dummy_columns);
+        column += dummy_columns;
     }
-    if (quantitativeEnvironment.cols() > 0) {
-        design.matrix.block(0, column, sampleCount,
-                            quantitativeEnvironment.cols()) =
-            quantitativeEnvironment;
-        column += static_cast<int>(quantitativeEnvironment.cols());
+    if (quantitative_environment.cols() > 0) {
+        design.matrix_.block(0, column, sample_count,
+                             quantitative_environment.cols()) =
+            quantitative_environment;
+        column += static_cast<int>(quantitative_environment.cols());
     }
-    for (i = 0; i < numEnvironmentFactors; i++) {
-        const int dummyColumns = static_cast<int>(environmentFactors[i].cols()) - 1;
-        design.matrix.block(0, column, sampleCount, dummyColumns) =
-            environmentFactors[i].block(0, 1, sampleCount, dummyColumns);
-        column += dummyColumns;
+    for (i = 0; i < num_environment_factors; i++) {
+        const int dummy_columns = static_cast<int>(environment_factors[i].cols()) - 1;
+        design.matrix_.block(0, column, sample_count, dummy_columns) =
+            environment_factors[i].block(0, 1, sample_count, dummy_columns);
+        column += dummy_columns;
     }
     return design;
 }
 
-template REMLDesign::Matrix<float> REMLDesign::coefficientMatrix<float>(
+template reml_design::Matrix<float> reml_design::coefficient_matrix<float>(
     const std::vector<std::string>&, const std::string&, const std::string&);
-template REMLDesign::Matrix<double> REMLDesign::coefficientMatrix<double>(
+template reml_design::Matrix<double> reml_design::coefficient_matrix<double>(
     const std::vector<std::string>&, const std::string&, const std::string&);
 
-template REMLDesign::Design<float> REMLDesign::constructDesign<float>(
+template reml_design::Design<float> reml_design::construct_design<float>(
     int, const std::map<std::string, int>&, bool, int,
     const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&, bool, int,
     const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&,
     const std::vector<Matrix<float>>&, const Matrix<float>&);
-template REMLDesign::Design<double> REMLDesign::constructDesign<double>(
+template reml_design::Design<double> reml_design::construct_design<double>(
     int, const std::map<std::string, int>&, bool, int,
     const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&, bool, int,

@@ -20,14 +20,14 @@
 
 #include <vector>
 
-namespace StatLib {
+namespace stat_lib {
 double pchisqd1(double value);
 double pchisqd2(double value);
 double pchisq(double value, int df);
 double pchisq(double value, double df);
 double qchisqd1(double value);
 
-double pnorm(double value, bool bLowerTail = false);
+double pnorm(double value, bool b_lower_tail = false);
 
 double mean(const std::vector<double>& values);
 double median(const std::vector<double>& values);
@@ -35,11 +35,11 @@ double quantile(const Eigen::Ref<const Eigen::VectorXd>& vals, double prob);
 double quantile(const std::vector<double>& vals, double prob);
 double var(const std::vector<double>& values);
 double cov(const std::vector<double>& values_x, const std::vector<double>& values_y);
-bool nearlyEqual(double lhs, double rhs);
-bool nearlyNotEqual(double lhs, double rhs);
-double Sign(const double& value, const double& sign);
+bool nearly_equal(double lhs, double rhs);
+bool nearly_not_equal(double lhs, double rhs);
+double sign(const double& value, const double& sign);
 
-bool rankContrast(int dimension, double* contrast_matrix);
+bool rank_contrast(int dimension, double* contrast_matrix);
 
-Eigen::VectorXd weightBetaMAF(const Eigen::VectorXd& MAF, double weight_alpha, double weight_beta);
-} // namespace StatLib
+Eigen::VectorXd weight_beta_maf(const Eigen::VectorXd& maf, double weight_alpha, double weight_beta);
+} // namespace stat_lib

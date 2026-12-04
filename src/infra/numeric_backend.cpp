@@ -14,7 +14,7 @@
 
 #endif
 
-namespace NumericBackend {
+namespace numeric_backend {
 
 #if GCTA_CPU_x86
 DsyrkFunc dsyrk = &::dsyrk;
@@ -80,4 +80,4 @@ void initialize() {
     LOGGER.i(0, "GRM BLAS backend: " + current_name);
 }
 
-} // namespace NumericBackend
+} // namespace numeric_backend

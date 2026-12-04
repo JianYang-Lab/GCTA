@@ -10,13 +10,13 @@
 #include <ostream>
 #include <vector>
 
-void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vector<double>& sd,
-                       bool inbred, unsigned long num_indi, unsigned long num_snp) {
+void mlma_grm::assemble(float* geno, float* grm, Eigen::MatrixXf& grm_n, std::vector<double>& sd,
+                        bool inbred, unsigned long num_indi, unsigned long num_snp) {
     unsigned long i = 0, j = 0, k = 0;
     LOGGER << "\nCalculating the genetic relationship matrix (GRM) ... " << std::endl;
 
     // count the number of missing genotypes
-    std::vector<std::vector<int>> missPos(num_indi);
+    std::vector<std::vector<int>> miss_pos(num_indi);
     auto* x_bool = new bool[num_indi * num_snp];
     for (i = 0; i < num_indi; i++) {
         for (j = 0; j < num_snp; j++) {
@@ -24,7 +24,7 @@ void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vect
             if (geno[k] < 1e5) x_bool[k] = true;
             else {
                 geno[k] = 0.0;
-                missPos[i].push_back(j);
+                miss_pos[i].push_back(j);
                 x_bool[k] = false;
             }
         }
@@ -34,9 +34,9 @@ void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vect
     #pragma omp parallel for private(j, k)
     for (i = 0; i < num_indi; i++) {
         for (j = 0; j <= i; j++) {
-            int missJ = 0;
-            for (k = 0; k < missPos[j].size(); k++) missJ += (int)x_bool[i * num_snp + missPos[j][k]];
-            grmN(i, j) = num_snp - missPos[i].size() - missJ;
+            int miss_j = 0;
+            for (k = 0; k < miss_pos[j].size(); k++) miss_j += (int)x_bool[i * num_snp + miss_pos[j][k]];
+            grm_n(i, j) = num_snp - miss_pos[i].size() - miss_j;
         }
     }
 
@@ -47,7 +47,7 @@ void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vect
     #pragma omp parallel for private(j)
     for (i = 0; i < num_indi; i++) {
         for (j = 0; j <= i; j++) {
-            if (grmN(i, j) > 0.0) grm[i * num_indi + j] /= grmN(i, j);
+            if (grm_n(i, j) > 0.0) grm[i * num_indi + j] /= grm_n(i, j);
             else grm[i * num_indi + j] = 0.0;
         }
     }

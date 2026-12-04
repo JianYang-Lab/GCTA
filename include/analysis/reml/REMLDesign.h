@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace REMLDesign {
+namespace reml_design {
 template <typename Scalar>
 using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 
@@ -14,14 +14,14 @@ using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 // level that the fixed-effect design leaves out. Stable sorting keeps
 // repeated labels in input order before deduplication.
 template <typename Scalar>
-Matrix<Scalar> coefficientMatrix(const std::vector<std::string>& labels,
-                                 const std::string& tooManyClasses,
-                                 const std::string& singleClass);
+Matrix<Scalar> coefficient_matrix(const std::vector<std::string>& labels,
+                                  const std::string& too_many_classes,
+                                  const std::string& single_class);
 
 template <typename Scalar>
 struct Design {
-    Matrix<Scalar> matrix;
-    int columnCount = 0;
+    Matrix<Scalar> matrix_;
+    int column_count_ = 0;
 };
 
 // Fixed effects are ordered intercept, quantitative covariates, discrete
@@ -35,35 +35,35 @@ struct Design {
 // record instead keeps the default empty-string level, which then sorts
 // first and becomes the omitted reference level.
 template <typename Scalar>
-Design<Scalar> constructDesign(
-    int sampleCount,
-    const std::map<std::string, int>& idMap,
-    bool hasQuantitativeCovariates, int quantitativeCovariateCount,
-    const std::vector<std::string>& quantitativeCovariateIDs,
-    const std::vector<std::vector<std::string>>& quantitativeCovariates,
-    bool hasDiscreteCovariates, int discreteCovariateCount,
-    const std::vector<std::string>& discreteCovariateIDs,
-    const std::vector<std::vector<std::string>>& discreteCovariates,
-    const std::vector<Matrix<Scalar>>& environmentFactors,
-    const Matrix<Scalar>& quantitativeEnvironment);
+Design<Scalar> construct_design(
+    int sample_count,
+    const std::map<std::string, int>& id_map,
+    bool has_quantitative_covariates, int quantitative_covariate_count,
+    const std::vector<std::string>& quantitative_covariate_ids,
+    const std::vector<std::vector<std::string>>& quantitative_covariates,
+    bool has_discrete_covariates, int discrete_covariate_count,
+    const std::vector<std::string>& discrete_covariate_ids,
+    const std::vector<std::vector<std::string>>& discrete_covariates,
+    const std::vector<Matrix<Scalar>>& environment_factors,
+    const Matrix<Scalar>& quantitative_environment);
 
-extern template Matrix<float> coefficientMatrix<float>(
+extern template Matrix<float> coefficient_matrix<float>(
     const std::vector<std::string>&, const std::string&, const std::string&);
-extern template Matrix<double> coefficientMatrix<double>(
+extern template Matrix<double> coefficient_matrix<double>(
     const std::vector<std::string>&, const std::string&, const std::string&);
 
-extern template Design<float> constructDesign<float>(
+extern template Design<float> construct_design<float>(
     int, const std::map<std::string, int>&, bool, int,
     const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&, bool, int,
     const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&,
     const std::vector<Matrix<float>>&, const Matrix<float>&);
-extern template Design<double> constructDesign<double>(
+extern template Design<double> construct_design<double>(
     int, const std::map<std::string, int>&, bool, int,
     const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&, bool, int,
     const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&,
     const std::vector<Matrix<double>>&, const Matrix<double>&);
-} // namespace REMLDesign
+} // namespace reml_design

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace RelationshipIO {
+namespace relationship_io {
 
 void write(
     const std::string& prefix,

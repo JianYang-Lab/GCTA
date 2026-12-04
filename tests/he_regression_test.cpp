@@ -23,13 +23,13 @@ bool check(bool condition, const char* message) {
     return false;
 }
 
-bool checkOutput(const std::string& prefix, double tolerance) {
+bool check_output(const std::string& prefix, double tolerance) {
     std::ifstream input(prefix + ".HEreg");
     std::string section;
-    bool cpIntercept = false;
-    bool cpSlope = false;
-    bool sdIntercept = false;
-    bool sdSlope = false;
+    bool cp_intercept = false;
+    bool cp_slope = false;
+    bool sd_intercept = false;
+    bool sd_slope = false;
     std::string line;
     while (std::getline(input, line)) {
         if (line == "HE-CP") {
@@ -44,34 +44,34 @@ bool checkOutput(const std::string& prefix, double tolerance) {
         std::string name;
         double value = 0.0;
         if (!(fields >> name >> value)) continue;
-        if (name == "Intercept" && section == "cp" && std::abs(value + 4.0 / 3.0) < tolerance) cpIntercept = true;
-        if (name == "V(G)/Vp" && section == "cp" && std::abs(value - 2.0) < tolerance) cpSlope = true;
-        if (name == "Intercept" && section == "sd" && std::abs(value + 2.5) < tolerance) sdIntercept = true;
-        if (name == "V(G)/Vp" && section == "sd" && std::abs(value - 3.0) < tolerance) sdSlope = true;
+        if (name == "Intercept" && section == "cp" && std::abs(value + 4.0 / 3.0) < tolerance) cp_intercept = true;
+        if (name == "V(G)/Vp" && section == "cp" && std::abs(value - 2.0) < tolerance) cp_slope = true;
+        if (name == "Intercept" && section == "sd" && std::abs(value + 2.5) < tolerance) sd_intercept = true;
+        if (name == "V(G)/Vp" && section == "sd" && std::abs(value - 3.0) < tolerance) sd_slope = true;
     }
-    return check(cpIntercept && cpSlope && sdIntercept && sdSlope,
+    return check(cp_intercept && cp_slope && sd_intercept && sd_slope,
                  "HE coefficient estimates differ from the independent OLS solution");
 }
 
 template <typename Scalar>
-bool testPrecision(const std::filesystem::path& directory, const std::string& name) {
-    HERegression::Vector<Scalar> phenotype(3);
+bool test_precision(const std::filesystem::path& directory, const std::string& name) {
+    he_regression::Vector<Scalar> phenotype(3);
     phenotype << 1.0, 2.0, 3.0;
-    const std::vector<int> grmKeep{0, 1, 2};
-    const HERegression::Reader reader = [values = std::vector<float>{1.0f, 0.5f, 1.0f, 0.25f, 0.75f, 1.0f},
-                                         position = std::size_t(0)]() mutable {
+    const std::vector<int> grm_keep{0, 1, 2};
+    const he_regression::Reader reader = [values = std::vector<float>{1.0f, 0.5f, 1.0f, 0.25f, 0.75f, 1.0f},
+                                          position = std::size_t(0)]() mutable {
         return values[position++];
     };
-    const std::vector<HERegression::Reader> readers{reader};
+    const std::vector<he_regression::Reader> readers{reader};
     bool closed = false;
-    const HERegression::Finalize closeInputs = [&closed] { closed = true; };
+    const he_regression::Finalize close_inputs = [&closed] { closed = true; };
     const std::string prefix = (directory / name).string();
-    const HERegression::Input<Scalar> input{phenotype, grmKeep, 3, readers, closeInputs, prefix};
-    HERegression::run(input);
-    return check(closed, "HE inputs were not closed") && checkOutput(prefix, 2e-5);
+    const he_regression::Input<Scalar> input{phenotype, grm_keep, 3, readers, close_inputs, prefix};
+    he_regression::run(input);
+    return check(closed, "HE inputs were not closed") && check_output(prefix, 2e-5);
 }
 
-std::vector<float> bivariateGrm(bool second) {
+std::vector<float> bivariate_grm(bool second) {
     std::vector<float> values;
     for (int i = 0; i < 6; i++) {
         for (int j = 0; j <= i; j++) {
@@ -83,7 +83,7 @@ std::vector<float> bivariateGrm(bool second) {
     return values;
 }
 
-bool checkBivariateOutput(const std::string& prefix) {
+bool check_bivariate_output(const std::string& prefix) {
     std::ifstream input(prefix + ".HEreg");
     std::vector<std::string> lines;
     std::string line;
@@ -118,10 +118,10 @@ bool checkBivariateOutput(const std::string& prefix) {
         }
         if (!check(found, ("bivariate HE row is missing: " + name).c_str())) return false;
     }
-    const auto nanRow = std::find_if(lines.begin(), lines.end(), [](const std::string& candidate) {
+    const auto nan_row = std::find_if(lines.begin(), lines.end(), [](const std::string& candidate) {
         return candidate.rfind("rG2", 0) == 0;
     });
-    if (!check(nanRow != lines.end() && nanRow->find("-nan") != std::string::npos,
+    if (!check(nan_row != lines.end() && nan_row->find("-nan") != std::string::npos,
                "bivariate HE NaN sentinel differs")) return false;
     if (!check(std::find(lines.begin(), lines.end(), "N_tr1               6               ") != lines.end() &&
                    std::find(lines.begin(), lines.end(), "N_tr2               4               ") != lines.end(),
@@ -131,35 +131,35 @@ bool checkBivariateOutput(const std::string& prefix) {
 }
 
 template <typename Scalar>
-bool testBivariatePrecision(const std::filesystem::path& directory, const std::string& name) {
-    HERegression::Vector<Scalar> first(6), second(4);
+bool test_bivariate_precision(const std::filesystem::path& directory, const std::string& name) {
+    he_regression::Vector<Scalar> first(6), second(4);
     first << 1.0, 2.0, 4.0, 3.0, 5.0, 6.0;
     second << 2.0, 1.0, 3.0, 5.0;
-    const std::vector<int> firstKeep{0, 1, 2, 3, 4, 5};
-    const std::vector<int> secondKeep{0, 2, 3, 5};
-    const std::vector<float> firstGrm = bivariateGrm(false);
-    const std::vector<float> secondGrm = bivariateGrm(true);
-    std::size_t firstReads = 0, secondReads = 0;
-    const HERegression::Reader firstReader = [&] { return firstGrm[firstReads++]; };
-    const HERegression::Reader secondReader = [&] { return secondGrm[secondReads++]; };
-    const std::vector<HERegression::Reader> readers{firstReader, secondReader};
+    const std::vector<int> first_keep{0, 1, 2, 3, 4, 5};
+    const std::vector<int> second_keep{0, 2, 3, 5};
+    const std::vector<float> first_grm = bivariate_grm(false);
+    const std::vector<float> second_grm = bivariate_grm(true);
+    std::size_t first_reads = 0, second_reads = 0;
+    const he_regression::Reader first_reader = [&] { return first_grm[first_reads++]; };
+    const he_regression::Reader second_reader = [&] { return second_grm[second_reads++]; };
+    const std::vector<he_regression::Reader> readers{first_reader, second_reader};
     bool closed = false;
-    const HERegression::Finalize closeInputs = [&closed] { closed = true; };
+    const he_regression::Finalize close_inputs = [&closed] { closed = true; };
     const std::string prefix = (directory / (name + "_bivariate")).string();
-    const HEBivariate::Input<Scalar> input{
+    const he_bivariate::Input<Scalar> input{
         first,
         second,
-        firstKeep,
-        secondKeep,
+        first_keep,
+        second_keep,
         6,
         readers,
-        closeInputs,
+        close_inputs,
         prefix,
     };
-    HEBivariate::run(input);
+    he_bivariate::run(input);
     return check(closed, "bivariate HE inputs were not closed") &&
-           check(firstReads == 21 && secondReads == 21, "bivariate HE GRM read count differs") &&
-           checkBivariateOutput(prefix);
+           check(first_reads == 21 && second_reads == 21, "bivariate HE GRM read count differs") &&
+           check_bivariate_output(prefix);
 }
 
 } // namespace
@@ -168,8 +168,8 @@ int main() {
     const auto directory = std::filesystem::temp_directory_path() /
                            ("gcta_he_regression_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);
-    const bool passed = testPrecision<float>(directory, "float") && testPrecision<double>(directory, "double") &&
-                        testBivariatePrecision<float>(directory, "float") && testBivariatePrecision<double>(directory, "double");
+    const bool passed = test_precision<float>(directory, "float") && test_precision<double>(directory, "double") &&
+                        test_bivariate_precision<float>(directory, "float") && test_bivariate_precision<double>(directory, "double");
     std::filesystem::remove_all(directory);
     return passed ? 0 : 1;
 }

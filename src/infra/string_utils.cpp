@@ -20,57 +20,57 @@
 #include <string>
 #include <vector>
 
-int splitFields(const std::string& str, std::vector<std::string>& fields,
-                std::string separator) {
+int split_fields(const std::string& str, std::vector<std::string>& fields,
+                 std::string separator) {
     if (str.empty()) return 0;
     fields.clear();
 
     bool look = false;
-    std::string strBuf;
-    std::string symbolPool = "`1234567890-=~!@#$%^&*()_+qwertyuiop[]\\asdfghjkl;'zxcvbnm,./QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>? \t\n";
+    std::string str_buf;
+    std::string symbol_pool = "`1234567890-=~!@#$%^&*()_+qwertyuiop[]\\asdfghjkl;'zxcvbnm,./QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>? \t\n";
     std::string::size_type pos;
 
     for (char symbol : separator) {
-        pos = symbolPool.find(symbol);
-        if (pos != std::string::npos) symbolPool.erase(symbolPool.begin() + pos);
+        pos = symbol_pool.find(symbol);
+        if (pos != std::string::npos) symbol_pool.erase(symbol_pool.begin() + pos);
     }
 
     for (char symbol : str) {
-        if (symbolPool.find(symbol) != std::string::npos) {
+        if (symbol_pool.find(symbol) != std::string::npos) {
             if (!look) look = true;
-            strBuf += symbol;
+            str_buf += symbol;
         } else if (look) {
             look = false;
-            fields.push_back(strBuf);
-            strBuf.clear();
+            fields.push_back(str_buf);
+            str_buf.clear();
         }
     }
-    if (look) fields.push_back(strBuf);
+    if (look) fields.push_back(str_buf);
 
     return fields.size();
 }
 
-std::string beforeFirst(const std::string& str, const char separator) {
+std::string before_first(const std::string& str, const char separator) {
     int pos = str.find(separator);
     if (pos != -1) return std::string(str.begin(), str.begin() + pos);
     return std::string("");
 }
 
-std::string afterLast(const std::string& str, const char separator) {
+std::string after_last(const std::string& str, const char separator) {
     int pos = str.find_last_of(separator);
     if (pos != -1) return std::string(str.begin() + pos + 1, str.end());
     return std::string("");
 }
 
-std::string fieldAt(const std::string& rst, int pos) {
+std::string field_at(const std::string& rst, int pos) {
     std::vector<std::string> split_parts;
-    splitFields(rst, split_parts);
+    split_fields(rst, split_parts);
     return split_parts[pos];
 }
 
-void lookupIndices(const std::vector<std::string>& first,
-                   const std::vector<std::string>& second,
-                   std::vector<int>& matches) {
+void lookup_indices(const std::vector<std::string>& first,
+                    const std::vector<std::string>& second,
+                    std::vector<int>& matches) {
     matches.clear();
 
     std::map<std::string, int> positions;
@@ -83,13 +83,13 @@ void lookupIndices(const std::vector<std::string>& first,
     }
 }
 
-void toUpper(std::string& str) {
+void to_upper(std::string& str) {
     for (char& symbol : str) {
         if (symbol >= 'a' && symbol <= 'z') symbol += 'A' - 'a';
     }
 }
 
-void toLower(std::string& str) {
+void to_lower(std::string& str) {
     for (char& symbol : str) {
         if (symbol >= 'A' && symbol <= 'Z') symbol -= 'A' - 'a';
     }

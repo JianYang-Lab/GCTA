@@ -37,18 +37,18 @@ class GRM {
     GRM(Pheno* initial_pheno, Marker* initial_marker);
     GRM();
     ~GRM() {
-        posix_mem_free(grm);
-        posix_mem_free(pairSnpCounts);
-        posix_mem_free(cmask_buf);
-        if (lookup_grm_table) delete[] lookup_grm_table;
-        if (sub_miss) delete[] sub_miss;
-        if (geno_buf) posix_mem_free(geno_buf);
-        if (mask_buf) posix_mem_free(mask_buf);
-        if (geno) delete geno;
+        posix_mem_free(grm_);
+        posix_mem_free(pair_snp_counts_);
+        posix_mem_free(cmask_buf_);
+        if (lookup_grm_table_) delete[] lookup_grm_table_;
+        if (sub_miss_) delete[] sub_miss_;
+        if (geno_buf_) posix_mem_free(geno_buf_);
+        if (mask_buf_) posix_mem_free(mask_buf_);
+        if (geno_) delete geno_;
     };
 
-    void calculate_grm(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
-    void calculate_grm_blas(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
+    void calculate_grm(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
+    void calculate_grm_blas(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
 
     void n_thread(int grm_index_from, int grm_index_to, const uintptr_t* cmask);
     void allocate_n();
@@ -56,89 +56,89 @@ class GRM {
     std::vector<uint32_t> divide_parts(uint32_t from, uint32_t to, uint32_t requested_parts);
     std::vector<uint32_t> divide_parts_mem(uint32_t n_sample, uint32_t requested_parts);
 
-    static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
-    static void processMain();
-    void processMakeGRM();
-    void processMakeGRMX();
+    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
+    static void process_main();
+    void process_make_grm();
+    void process_make_grmx();
 
     void loop_block(std::vector<std::function<void(double* grm_values, int num_block)>> callbacks = std::vector<std::function<void(double* grm_values, int num_block)>>());
     void cut_rel(float thresh, bool no_grm = false);
-    void prune_fam(float thresh, bool isSparse = true, float* val = nullptr);
+    void prune_fam(float thresh, bool is_sparse = true, float* val = nullptr);
     void unify_grm(std::string mgrm_file, std::string out_file);
     void subtract_grm(std::string mgrm_file, std::string out_file);
 
   private:
-    Pheno* pheno = nullptr;
-    Marker* marker = nullptr;
-    Geno* geno = nullptr;
-    std::vector<uint32_t> index_keep;
-    uint32_t part;
-    uint32_t num_parts;
-    uint32_t num_individual;
-    uint64_t num_grm;
-    std::pair<uint32_t, uint32_t> part_keep_indices; // the index in pheno keep index;
-    std::vector<std::pair<int, int>> index_grm_pairs;
+    Pheno* pheno_ = nullptr;
+    Marker* marker_ = nullptr;
+    Geno* geno_ = nullptr;
+    std::vector<uint32_t> index_keep_;
+    uint32_t part_;
+    uint32_t num_parts_;
+    uint32_t num_individual_;
+    uint64_t num_grm_;
+    std::pair<uint32_t, uint32_t> part_keep_indices_; // the index in pheno keep index;
+    std::vector<std::pair<int, int>> index_grm_pairs_;
 
-    double* grm = nullptr;
-    uint32_t* pairSnpCounts = nullptr;
-    uint64_t numPairEntries = 0;
-    bool hasMissing = false;
-    uint32_t* sub_miss = nullptr; // sample miss in all markers
+    double* grm_ = nullptr;
+    uint32_t* pair_snp_counts_ = nullptr;
+    uint64_t num_pair_entries_ = 0;
+    bool has_missing_ = false;
+    uint32_t* sub_miss_ = nullptr; // sample miss in all markers
 
     //========
     // for byte style calculation
-    uint16_t* geno_buf = nullptr;  // genotype buffer tranpose
-    uint16_t* mask_buf = nullptr;  // mask of genotype
-    uint64_t* cmask_buf = nullptr; // sample count mask //used in both byte or blas
-    int cur_num_block = 0;
-    int finished_marker = 0;
-    const static int num_marker_block = 5;
-    const static int num_lookup_table = 8 * 8 * 8 * 8 * 8;
+    uint16_t* geno_buf_ = nullptr;  // genotype buffer tranpose
+    uint16_t* mask_buf_ = nullptr;  // mask of genotype
+    uint64_t* cmask_buf_ = nullptr; // sample count mask //used in both byte or blas
+    int cur_num_block_ = 0;
+    int finished_marker_ = 0;
+    const static int num_marker_block_ = 5;
+    const static int num_lookup_table_ = 8 * 8 * 8 * 8 * 8;
 
-    const static int num_cmask_block = 60;
+    const static int num_cmask_block_ = 60;
 
-    double grm_table[Geno::MARKERS_PER_BLOCK][8];
-    double (*lookup_grm_table)[num_lookup_table] = nullptr;
+    double grm_table_[Geno::MARKERS_PER_BLOCK][8];
+    double (*lookup_grm_table_)[num_lookup_table_] = nullptr;
 
-    std::vector<uint16_t> elements = {0, 2, 3, 4, 5, 6, 7};
-    uint64_t num_byte_geno;
-    uint64_t num_byte_cmask;
-    int reg_bit_width;
-    int num_grm_handle;
-    int num_count_handle;
-    int num_block_handle;
-    int num_marker_process_block;
+    std::vector<uint16_t> elements_ = {0, 2, 3, 4, 5, 6, 7};
+    uint64_t num_byte_geno_;
+    uint64_t num_byte_cmask_;
+    int reg_bit_width_;
+    int num_grm_handle_;
+    int num_count_handle_;
+    int num_block_handle_;
+    int num_marker_process_block_;
     //====
     // end for byte style calculation
 
-    bool bBLAS;
-    double* stdGeno = nullptr;
+    bool b_blas_;
+    double* std_geno_ = nullptr;
 
     void output_id();
 
-    std::string o_name;
+    std::string o_name_;
 
-    static std::map<std::string, std::string> options;
-    static std::map<std::string, double> options_d;
-    static std::map<std::string, bool> options_b;
-    static std::vector<std::string> processFunctions;
+    static std::map<std::string, std::string> options_;
+    static std::map<std::string, double> options_d_;
+    static std::map<std::string, bool> options_b_;
+    static std::vector<std::string> process_functions_;
 
-    std::string grm_file;
-    int num_byte_buffer;
-    uint64_t num_subjects;
-    std::vector<std::string> grm_ids;
-    const int num_byte_grm_read = 100 * 1024 * 1024;
-    std::vector<uint64_t> byte_part_grms;
+    std::string grm_file_;
+    int num_byte_buffer_;
+    uint64_t num_subjects_;
+    std::vector<std::string> grm_ids_;
+    const int num_byte_grm_read_ = 100 * 1024 * 1024;
+    std::vector<uint64_t> byte_part_grms_;
 
-    void outBinFile(FILE* sFile, FILE* dFile);
+    void out_bin_file(FILE* s_file, FILE* d_file);
 
-    bool isDominance = false;
-    bool isMtd = false;
-    int nMarkerBlock = 128;
-    std::vector<double> sd;
-    uint32_t numValidMarkers = 0;
+    bool is_dominance_ = false;
+    bool is_mtd_ = false;
+    int n_marker_block_ = 128;
+    std::vector<double> sd_;
+    uint32_t num_valid_markers_ = 0;
 
-    GenoBufItem* gbufitems = nullptr;
+    GenoBufItem* gbufitems_ = nullptr;
 
     // Just for testing
 #ifndef NDEBUG

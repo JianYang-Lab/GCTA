@@ -165,7 +165,7 @@ enum class LegacyOptionId {
     CojoStepwise,
     CojoForward,
     CojoBackward,
-    CojoTopSNPs,
+    CojoTopSnps,
     CojoActualGeno,
     CojoP,
     RestrictOutputPC,
@@ -192,299 +192,299 @@ enum class LegacyOptionId {
 };
 
 struct LegacyGeneralOptions {
-    bool threadFlag = false;
-    int threadNum;
-    std::string rawFilenameFile;
-    std::string rawSummaryFile;
-    double gcCutoff = 0.7;
+    bool thread_flag_ = false;
+    int thread_num_;
+    std::string raw_filename_file_;
+    std::string raw_summary_file_;
+    double gc_cutoff_ = 0.7;
 
     LegacyGeneralOptions();
 };
 
 struct LegacyDataOptions {
-    std::string bfile;
-    std::string bfile2;
-    std::string bfileList;
-    std::string updateSexFile;
-    std::string updateFreqFile;
-    std::string updateRefAFile;
-    std::string keepIndiFile;
-    std::string removeIndiFile;
-    std::string extractSnpFile;
-    std::string excludeSnpFile;
-    std::string extractSnpName;
-    std::string excludeSnpName;
-    std::string out = "gcta";
+    std::string bfile_;
+    std::string bfile2_;
+    std::string bfile_list_;
+    std::string update_sex_file_;
+    std::string update_freq_file_;
+    std::string update_ref_a_file_;
+    std::string keep_indi_file_;
+    std::string remove_indi_file_;
+    std::string extract_snp_file_;
+    std::string exclude_snp_file_;
+    std::string extract_snp_name_;
+    std::string exclude_snp_name_;
+    std::string out_ = "gcta";
 
-    bool snpMajor = false;
-    bool makeBedFlag = false;
-    bool doseMachFlag = false;
-    bool doseMachGzFlag = false;
-    bool doseBeagleFlag = false;
-    bool bfile2Flag = false;
-    bool outFreqFlag = false;
-    bool outSsqFlag = false;
-    bool refA = false;
-    bool recode = false;
-    bool recodeNomiss = false;
-    bool recodeStd = false;
-    bool saveRam = false;
-    bool autosomeFlag = false;
+    bool snp_major_ = false;
+    bool make_bed_flag_ = false;
+    bool dose_mach_flag_ = false;
+    bool dose_mach_gz_flag_ = false;
+    bool dose_beagle_flag_ = false;
+    bool bfile2_flag_ = false;
+    bool out_freq_flag_ = false;
+    bool out_ssq_flag_ = false;
+    bool ref_a_ = false;
+    bool recode_ = false;
+    bool recode_nomiss_ = false;
+    bool recode_std_ = false;
+    bool save_ram_ = false;
+    bool autosome_flag_ = false;
 
-    int bfileFlag = 0;
-    int autosomeNum = 22;
-    int extractChrStart = 0;
-    int extractChrEnd = 0;
-    int extractRegionChr = 0;
-    int extractRegionBp = 0;
-    int extractRegionWind = 0;
-    int excludeRegionChr = 0;
-    int excludeRegionBp = 0;
-    int excludeRegionWind = 0;
+    int bfile_flag_ = 0;
+    int autosome_num_ = 22;
+    int extract_chr_start_ = 0;
+    int extract_chr_end_ = 0;
+    int extract_region_chr_ = 0;
+    int extract_region_bp_ = 0;
+    int extract_region_wind_ = 0;
+    int exclude_region_chr_ = 0;
+    int exclude_region_bp_ = 0;
+    int exclude_region_wind_ = 0;
 
-    std::string doseFile;
-    std::string doseInfoFile;
-    std::string updateImpRsqFile;
+    std::string dose_file_;
+    std::string dose_info_file_;
+    std::string update_imp_rsq_file_;
 
-    double maf = 0.0;
-    double maxMaf = 0.0;
-    double doseRsqCutoff = 0.0;
+    double maf_ = 0.0;
+    double max_maf_ = 0.0;
+    double dose_rsq_cutoff_ = 0.0;
 
-    std::vector<std::string> multiBfiles;
+    std::vector<std::string> multi_bfiles_;
 };
 
 struct LegacyGrmOptions {
-    bool ibc = false;
-    bool ibcAll = false;
-    bool grmFlag = false;
-    bool grmBinFlag = true;
-    bool mGrmFlag = false;
-    bool mGrmBinFlag = true;
-    bool makeGrmFlag = false;
-    bool makeGrmInbredFlag = false;
-    bool dominanceFlag = false;
-    bool makeGrmXcharFlag = false;
-    bool grmOutBinFlag = true;
-    bool makeGrmF3Flag = false;
-    bool alignGrmFlag = false;
-    bool pcaFlag = false;
+    bool ibc_ = false;
+    bool ibc_all_ = false;
+    bool grm_flag_ = false;
+    bool grm_bin_flag_ = true;
+    bool m_grm_flag_ = false;
+    bool m_grm_bin_flag_ = true;
+    bool make_grm_flag_ = false;
+    bool make_grm_inbred_flag_ = false;
+    bool dominance_flag_ = false;
+    bool make_grm_xchar_flag_ = false;
+    bool grm_out_bin_flag_ = true;
+    bool make_grm_f3_flag_ = false;
+    bool align_grm_flag_ = false;
+    bool pca_flag_ = false;
 
-    double grmAdjFac = -2.0;
-    double grmCutoff = -2.0;
-    double rmHighLdCutoff = -1.0;
-    double bKThreshold = -10.0;
+    double grm_adj_fac_ = -2.0;
+    double grm_cutoff_ = -2.0;
+    double rm_high_ld_cutoff_ = -1.0;
+    double b_k_threshold_ = -10.0;
 
-    int dosageCompen = -2;
-    int outPcNum = 20;
-    int makeGrmMtd = 0;
+    int dosage_compen_ = -2;
+    int out_pc_num_ = 20;
+    int make_grm_mtd_ = 0;
 
-    std::string grmFile;
+    std::string grm_file_;
 };
 
 struct LegacyPopulationOptions {
-    std::string paaFile;
-    std::string pcFile;
-    std::string projectFile;
-    std::string pcadjustListFile;
-    std::string subpopuFile;
+    std::string paa_file_;
+    std::string pc_file_;
+    std::string project_file_;
+    std::string pcadjust_list_file_;
+    std::string subpopu_file_;
 
-    bool pclFlag = false;
-    bool projectFlag = false;
-    bool gwasDataFlag = false;
-    bool gwasAdjPcFlag = false;
-    bool fstFlag = false;
+    bool pcl_flag_ = false;
+    bool project_flag_ = false;
+    bool gwas_data_flag_ = false;
+    bool gwas_adj_pc_flag_ = false;
+    bool fst_flag_ = false;
 
-    int projectN = 0;
-    int pcAdjWindSize = 10000;
+    int project_n_ = 0;
+    int pc_adj_wind_size_ = 10000;
 };
 
 struct LegacyLdOptions {
-    std::string ldFile;
-    std::string ldScoreMultiFile;
+    std::string ld_file_;
+    std::string ld_score_multi_file_;
 
-    bool ld = false;
-    bool ldSearch = false;
-    bool ldI = false;
-    bool ldScoreFlag = false;
-    bool ldMaxRsqFlag = false;
-    bool ldMeanRsqSegFlag = false;
-    bool ldscoreAdjFlag = false;
+    bool ld_ = false;
+    bool ld_search_ = false;
+    bool ld_i_ = false;
+    bool ld_score_flag_ = false;
+    bool ld_max_rsq_flag_ = false;
+    bool ld_mean_rsq_seg_flag_ = false;
+    bool ldscore_adj_flag_ = false;
 
-    int ldStep = 10;
+    int ld_step_ = 10;
 
-    double ldWind = 1e7;
-    double ldSig = 0.05;
-    double ldPruneRsq = -1.0;
-    double ldRsqCutoff = 0.0;
-    double ldSeg = 1e5;
+    double ld_wind_ = 1e7;
+    double ld_sig_ = 0.05;
+    double ld_prune_rsq_ = -1.0;
+    double ld_rsq_cutoff_ = 0.0;
+    double ld_seg_ = 1e5;
 };
 
 struct LegacySimulationOptions {
-    bool simuQtFlag = false;
-    bool simuCc = false;
-    bool simuEmbFlag = false;
-    bool simuOutputCausal = false;
-    bool hapmapGenetDst = false;
+    bool simu_qt_flag_ = false;
+    bool simu_cc_ = false;
+    bool simu_emb_flag_ = false;
+    bool simu_output_causal_ = false;
+    bool hapmap_genet_dst_ = false;
 
-    int simuRep = 1;
-    int simuCaseNum = 0;
-    int simuControlNum = 0;
-    int simuEffMod = 0;
+    int simu_rep_ = 1;
+    int simu_case_num_ = 0;
+    int simu_control_num_ = 0;
+    int simu_eff_mod_ = 0;
 
-    double simuH2 = 0.1;
-    double simuK = 0.1;
-    double simuSeed;
+    double simu_h2_ = 0.1;
+    double simu_k_ = 0.1;
+    double simu_seed_;
 
-    std::string simuCausal;
-    std::string hapmapGenetDstFile;
+    std::string simu_causal_;
+    std::string hapmap_genet_dst_file_;
 
     LegacySimulationOptions();
 };
 
 struct LegacyRemlOptions {
-    bool prevalenceFlag = false;
-    bool remlForceConvergeFlag = false;
-    bool remlNoConvergeFlag = false;
-    bool remlFixedVarFlag = false;
+    bool prevalence_flag_ = false;
+    bool reml_force_converge_flag_ = false;
+    bool reml_no_converge_flag_ = false;
+    bool reml_fixed_var_flag_ = false;
 
-    int mphen = 1;
-    int mphen2 = 2;
-    int remlMtd = 0;
-    int maxIter = 100;
+    int mphen_ = 1;
+    int mphen2_ = 2;
+    int reml_mtd_ = 0;
+    int max_iter_ = 100;
 
-    bool remlAllowConstrainRun = false;
+    bool reml_allow_constrain_run_ = false;
 
-    double prevalence = -2.0;
-    double prevalence2 = -2.0;
+    double prevalence_ = -2.0;
+    double prevalence2_ = -2.0;
 
-    bool remlFlag = false;
-    bool predRandEff = false;
-    bool estFixEff = false;
-    bool estFixEffVar = false;
-    bool blupSnpFlag = false;
-    bool noConstrain = false;
-    bool remlLrtFlag = false;
-    bool noLrt = false;
-    bool bivarRemlFlag = false;
-    bool ignoreCe = false;
-    bool withinFamily = false;
-    bool remlBending = false;
-    bool heRegFlag = false;
-    bool remlDiagOne = false;
-    bool bivarNoConstrain = false;
+    bool reml_flag_ = false;
+    bool pred_rand_eff_ = false;
+    bool est_fix_eff_ = false;
+    bool est_fix_eff_var_ = false;
+    bool blup_snp_flag_ = false;
+    bool no_constrain_ = false;
+    bool reml_lrt_flag_ = false;
+    bool no_lrt_ = false;
+    bool bivar_reml_flag_ = false;
+    bool ignore_ce_ = false;
+    bool within_family_ = false;
+    bool reml_bending_ = false;
+    bool he_reg_flag_ = false;
+    bool reml_diag_one_ = false;
+    bool bivar_no_constrain_ = false;
 
-    int remlDiagVAdj = 0;
-    double remlDiagMul = 0.01;
-    int remlInvMethod = 0;
+    int reml_diag_v_adj_ = 0;
+    double reml_diag_mul_ = 0.01;
+    int reml_inv_method_ = 0;
 
-    bool cvBlup = false;
-    bool heRegBivarFlag = false;
+    bool cv_blup_ = false;
+    bool he_reg_bivar_flag_ = false;
 
-    std::string weightFile;
-    std::string phenFile;
-    std::string qcovarFile;
-    std::string covarFile;
-    std::string qgxeFile;
-    std::string gxeFile;
-    std::string blupIndiFile;
+    std::string weight_file_;
+    std::string phen_file_;
+    std::string qcovar_file_;
+    std::string covar_file_;
+    std::string qgxe_file_;
+    std::string gxe_file_;
+    std::string blup_indi_file_;
 
-    std::vector<double> remlPriors;
-    std::vector<double> remlPriorsVar;
-    std::vector<double> fixedRgVal;
+    std::vector<double> reml_priors_;
+    std::vector<double> reml_priors_var_;
+    std::vector<double> fixed_rg_val_;
 
-    std::vector<int> remlDrop = {1};
+    std::vector<int> reml_drop_ = {1};
 };
 
 struct LegacyMlmaOptions {
-    bool mlmaFlag = false;
-    bool mlmaLocoFlag = false;
-    bool mlmaNoAdjCovar = false;
+    bool mlma_flag_ = false;
+    bool mlma_loco_flag_ = false;
+    bool mlma_no_adj_covar_ = false;
 
-    std::string subtractGrmFile;
+    std::string subtract_grm_file_;
 };
 
 struct LegacyCojoOptions {
-    std::string massocFile;
-    std::string massocInitSnplist;
-    std::string massocCondSnplist;
+    std::string massoc_file_;
+    std::string massoc_init_snplist_;
+    std::string massoc_cond_snplist_;
 
-    int massocWind = 10000000;
-    int massocTopSNPs = -1;
-    int massocMldSlctAlg = 0;
+    int massoc_wind_ = 10000000;
+    int massoc_top_snps_ = -1;
+    int massoc_mld_slct_alg_ = 0;
 
-    double massocP = 5e-8;
-    double massocCollinear = 0.9;
-    double massocSblupFac = -1;
-    double massocGcVal = -1;
+    double massoc_p_ = 5e-8;
+    double massoc_collinear_ = 0.9;
+    double massoc_sblup_fac_ = -1;
+    double massoc_gc_val_ = -1;
 
-    bool massocSlctFlag = false;
-    bool massocJointFlag = false;
-    bool massocSblupFlag = false;
-    bool massocGcFlag = false;
-    bool massocActualGenoFlag = false;
+    bool massoc_slct_flag_ = false;
+    bool massoc_joint_flag_ = false;
+    bool massoc_sblup_flag_ = false;
+    bool massoc_gc_flag_ = false;
+    bool massoc_actual_geno_flag_ = false;
 
-    double massocOutPThresh = -1;
+    double massoc_out_p_thresh_ = -1;
 };
 
 struct LegacyBatOptions {
-    bool sbatSegFlag = false;
-    double sbatLdCutoff = std::sqrt(0.9);
-    bool sbatWriteSnpset = false;
+    bool sbat_seg_flag_ = false;
+    double sbat_ld_cutoff_ = std::sqrt(0.9);
+    bool sbat_write_snpset_ = false;
 
-    std::string sbatSAssocFile;
-    std::string sbatGAnnoFile;
-    std::string sbatSnpsetFile;
+    std::string sbat_s_assoc_file_;
+    std::string sbat_g_anno_file_;
+    std::string sbat_snpset_file_;
 
-    int sbatWind = 50000;
-    int sbatSegSize = 100000;
+    int sbat_wind_ = 50000;
+    int sbat_seg_size_ = 100000;
 
-    double mbatSvdGamma = 0.9;
-    bool mbatWriteSnpset = false;
+    double mbat_svd_gamma_ = 0.9;
+    bool mbat_write_snpset_ = false;
 
-    std::string mbatSAssocFile;
-    std::string mbatGAnnoFile;
-    std::string mbatSnpsetFile;
+    std::string mbat_s_assoc_file_;
+    std::string mbat_g_anno_file_;
+    std::string mbat_snpset_file_;
 
-    int mbatWind = 50000;
-    bool mbatPrintAllP = false;
+    int mbat_wind_ = 50000;
+    bool mbat_print_all_p_ = false;
 };
 
-const std::vector<OptionSpec>& allOptionSpecs();
-const OptionRegistry& legacyOptionRegistry();
-std::vector<std::string> v2SupportedFlags();
-const OptionRegistry& v2OptionRegistry();
-void applyLegacyGeneralOption(LegacyGeneralOptions& options,
+const std::vector<OptionSpec>& all_option_specs();
+const OptionRegistry& legacy_option_registry();
+std::vector<std::string> v2_supported_flags();
+const OptionRegistry& v2_option_registry();
+void apply_legacy_general_option(LegacyGeneralOptions& options,
+                                 const ParsedOption& option);
+void apply_legacy_data_option(LegacyDataOptions& options,
+                              LegacyGeneralOptions& general,
                               const ParsedOption& option);
-void applyLegacyDataOption(LegacyDataOptions& options,
-                           LegacyGeneralOptions& general,
-                           const ParsedOption& option);
-void applyLegacyGrmOption(LegacyGrmOptions& options,
-                          LegacyGeneralOptions& general,
-                          const ParsedOption& option);
-void applyLegacyPopulationOption(LegacyPopulationOptions& options,
-                                 LegacyGrmOptions& grm,
-                                 LegacyGeneralOptions& general,
-                                 const ParsedOption& option);
-void applyLegacyLdOption(LegacyLdOptions& options,
-                         LegacyGeneralOptions& general,
-                         const ParsedOption& option);
-void applyLegacySimulationOption(LegacySimulationOptions& options,
-                                 const ParsedOption& option);
-void applyLegacyRemlOption(LegacyRemlOptions& options,
-                           LegacyGrmOptions& grm,
-                           LegacyGeneralOptions& general,
-                           const ParsedOption& option);
-void applyLegacyBivarRemlOption(LegacyRemlOptions& options,
-                                LegacyGeneralOptions& general,
-                                const ParsedOption& option);
-void applyLegacyMlmaOption(LegacyMlmaOptions& options,
-                           LegacyRemlOptions& reml,
-                           LegacyGeneralOptions& general,
-                           const ParsedOption& option);
-void applyLegacyCojoOption(LegacyCojoOptions& options,
-                           const ParsedOption& option);
-void applyLegacyBatOption(LegacyBatOptions& options,
-                          LegacyGeneralOptions& general,
-                          const ParsedOption& option);
+void apply_legacy_grm_option(LegacyGrmOptions& options,
+                             LegacyGeneralOptions& general,
+                             const ParsedOption& option);
+void apply_legacy_population_option(LegacyPopulationOptions& options,
+                                    LegacyGrmOptions& grm,
+                                    LegacyGeneralOptions& general,
+                                    const ParsedOption& option);
+void apply_legacy_ld_option(LegacyLdOptions& options,
+                            LegacyGeneralOptions& general,
+                            const ParsedOption& option);
+void apply_legacy_simulation_option(LegacySimulationOptions& options,
+                                    const ParsedOption& option);
+void apply_legacy_reml_option(LegacyRemlOptions& options,
+                              LegacyGrmOptions& grm,
+                              LegacyGeneralOptions& general,
+                              const ParsedOption& option);
+void apply_legacy_bivar_reml_option(LegacyRemlOptions& options,
+                                    LegacyGeneralOptions& general,
+                                    const ParsedOption& option);
+void apply_legacy_mlma_option(LegacyMlmaOptions& options,
+                              LegacyRemlOptions& reml,
+                              LegacyGeneralOptions& general,
+                              const ParsedOption& option);
+void apply_legacy_cojo_option(LegacyCojoOptions& options,
+                              const ParsedOption& option);
+void apply_legacy_bat_option(LegacyBatOptions& options,
+                             LegacyGeneralOptions& general,
+                             const ParsedOption& option);
 
 } // namespace cli

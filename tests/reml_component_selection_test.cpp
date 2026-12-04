@@ -27,7 +27,7 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-std::string stripAnsi(std::string text) {
+std::string strip_ansi(std::string text) {
     std::string clean;
     for (std::size_t i = 0; i < text.size();) {
         if (text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
@@ -59,14 +59,14 @@ class Capture {
 };
 
 template <typename Callback>
-std::string captureStdout(Callback callback) {
+std::string capture_stdout(Callback callback) {
     Capture capture;
     callback();
-    return stripAnsi(capture.str());
+    return strip_ansi(capture.str());
 }
 
-bool expectEqual(const std::string& actual, const std::string& expected,
-                 const std::string& label) {
+bool expect_equal(const std::string& actual, const std::string& expected,
+                  const std::string& label) {
     if (actual == expected) return true;
     std::cerr << label << " differs\nexpected:\n[" << expected << "]\nactual:\n["
               << actual << "]" << std::endl;
@@ -84,15 +84,15 @@ std::string indices(const std::vector<int>& values) {
     return stream.str();
 }
 
-bool expectIndices(const std::vector<int>& actual,
-                   const std::vector<int>& expected, const std::string& label) {
+bool expect_indices(const std::vector<int>& actual,
+                    const std::vector<int>& expected, const std::string& label) {
     if (actual == expected) return true;
     std::cerr << label << " differs: expected " << indices(expected)
               << ", actual " << indices(actual) << std::endl;
     return false;
 }
 
-long processId() {
+long process_id() {
 #ifdef _WIN32
     return 0;
 #else
@@ -106,26 +106,26 @@ class TempDirectory {
         const auto stamp = std::chrono::high_resolution_clock::now()
                                .time_since_epoch()
                                .count();
-        path = std::filesystem::temp_directory_path() / ("gcta_reml_component_selection_test_" + std::to_string(stamp) + "_" + std::to_string(processId()));
-        std::filesystem::create_directories(path);
+        path_ = std::filesystem::temp_directory_path() / ("gcta_reml_component_selection_test_" + std::to_string(stamp) + "_" + std::to_string(process_id()));
+        std::filesystem::create_directories(path_);
     }
     ~TempDirectory() {
         std::error_code error;
-        std::filesystem::remove_all(path, error);
+        std::filesystem::remove_all(path_, error);
     }
     bool valid() const {
-        return std::filesystem::is_directory(path);
+        return std::filesystem::is_directory(path_);
     }
 
-    std::filesystem::path path;
+    std::filesystem::path path_;
 };
 
 #ifndef _WIN32
-bool expectFatal(const std::filesystem::path& directory,
-                 const std::function<void()>& action,
-                 const std::string& expected, const std::string& label) {
-    static int caseIndex = 0;
-    const auto path = directory / ("fatal_" + std::to_string(processId()) + "_" + std::to_string(caseIndex++) + ".out");
+bool expect_fatal(const std::filesystem::path& directory,
+                  const std::function<void()>& action,
+                  const std::string& expected, const std::string& label) {
+    static int case_index = 0;
+    const auto path = directory / ("fatal_" + std::to_string(process_id()) + "_" + std::to_string(case_index++) + ".out");
     std::cout.flush();
     const pid_t child = fork();
     if (child < 0) return check(false, "could not fork " + label);
@@ -148,54 +148,54 @@ bool expectFatal(const std::filesystem::path& directory,
                label + " was accepted")) {
         return false;
     }
-    return expectEqual(stripAnsi(contents), expected, label + " diagnostic");
+    return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
 #endif
 
 // Four components with one dropped position, plus unsorted duplicates whose
 // normalization is visible in both the argument and the result.
-bool testPositionalErasure() {
+bool test_positional_erasure() {
     const std::vector<int> full = {0, 1, 2, 3, 4};
     std::vector<int> drop = {3, 1, 3, 2};
     std::vector<int> reduced;
-    const std::string log = captureStdout([&]() {
-        reduced = REMLReducedModel::selectComponents(full, drop);
+    const std::string log = capture_stdout([&]() {
+        reduced = reml_reduced_model::select_components(full, drop);
     });
-    bool ok = expectEqual(log, "", "success log");
-    ok = expectIndices(drop, {1, 2, 3}, "normalized drop") && ok;
+    bool ok = expect_equal(log, "", "success log");
+    ok = expect_indices(drop, {1, 2, 3}, "normalized drop") && ok;
     // Positions 3, 2 and 1 address stored entries 2, 1 and 0.
-    ok = expectIndices(reduced, {3, 4}, "descending erasure") && ok;
-    return expectIndices(full, {0, 1, 2, 3, 4}, "full indices unchanged") && ok;
+    ok = expect_indices(reduced, {3, 4}, "descending erasure") && ok;
+    return expect_indices(full, {0, 1, 2, 3, 4}, "full indices unchanged") && ok;
 }
 
-bool testNoncontiguousIndices() {
+bool test_noncontiguous_indices() {
     const std::vector<int> full = {10, 20, 30, 40};
     std::vector<int> drop = {2};
     std::vector<int> reduced;
-    const std::string log = captureStdout([&]() {
-        reduced = REMLReducedModel::selectComponents(full, drop);
+    const std::string log = capture_stdout([&]() {
+        reduced = reml_reduced_model::select_components(full, drop);
     });
-    bool ok = expectEqual(log, "", "noncontiguous success log");
-    ok = expectIndices(reduced, {10, 30, 40}, "noncontiguous erasure") && ok;
-    ok = expectIndices(drop, {2}, "noncontiguous drop") && ok;
-    return expectIndices(full, {10, 20, 30, 40}, "noncontiguous full unchanged") && ok;
+    bool ok = expect_equal(log, "", "noncontiguous success log");
+    ok = expect_indices(reduced, {10, 30, 40}, "noncontiguous erasure") && ok;
+    ok = expect_indices(drop, {2}, "noncontiguous drop") && ok;
+    return expect_indices(full, {10, 20, 30, 40}, "noncontiguous full unchanged") && ok;
 }
 
-bool testDuplicateDrops() {
+bool test_duplicate_drops() {
     const std::vector<int> full = {5, 6, 7};
     std::vector<int> drop = {1, 1, 1};
     std::vector<int> reduced;
-    const std::string log = captureStdout([&]() {
-        reduced = REMLReducedModel::selectComponents(full, drop);
+    const std::string log = capture_stdout([&]() {
+        reduced = reml_reduced_model::select_components(full, drop);
     });
-    bool ok = expectEqual(log, "", "duplicate success log");
-    ok = expectIndices(drop, {1}, "duplicate drop normalized once") && ok;
+    bool ok = expect_equal(log, "", "duplicate success log");
+    ok = expect_indices(drop, {1}, "duplicate drop normalized once") && ok;
     // A second erasure at position 1 would also remove 7.
-    return expectIndices(reduced, {6, 7}, "duplicate erasure once") && ok;
+    return expect_indices(reduced, {6, 7}, "duplicate erasure once") && ok;
 }
 
 #ifndef _WIN32
-bool testFatalDrops(const std::filesystem::path& directory) {
+bool test_fatal_drops(const std::filesystem::path& directory) {
     {
         const std::vector<int> full = {0, 1};
         std::vector<int> drop = {0};
@@ -203,7 +203,7 @@ bool testFatalDrops(const std::filesystem::path& directory) {
             "Error: there is only 1 genetic variance component in the model. "
             "You can't drop the 0-th component.\n"
             "An error occurs, please check the options or data\n";
-        if (!expectFatal(directory, [&]() { REMLReducedModel::selectComponents(full, drop); }, expected, "zero position")) {
+        if (!expect_fatal(directory, [&]() { reml_reduced_model::select_components(full, drop); }, expected, "zero position")) {
             return false;
         }
     }
@@ -214,7 +214,7 @@ bool testFatalDrops(const std::filesystem::path& directory) {
             "Error: there are only 2 genetic variance component in the model. "
             "You can't drop the 3-th component.\n"
             "An error occurs, please check the options or data\n";
-        if (!expectFatal(directory, [&]() { REMLReducedModel::selectComponents(full, drop); }, expected, "residual position")) {
+        if (!expect_fatal(directory, [&]() { reml_reduced_model::select_components(full, drop); }, expected, "residual position")) {
             return false;
         }
     }
@@ -225,7 +225,7 @@ bool testFatalDrops(const std::filesystem::path& directory) {
             "Error: there are only 2 genetic variance component in the model. "
             "You can't drop the 9-th component.\n"
             "An error occurs, please check the options or data\n";
-        if (!expectFatal(directory, [&]() { REMLReducedModel::selectComponents(full, drop); }, expected, "out-of-range position")) {
+        if (!expect_fatal(directory, [&]() { reml_reduced_model::select_components(full, drop); }, expected, "out-of-range position")) {
             return false;
         }
     }
@@ -236,7 +236,7 @@ bool testFatalDrops(const std::filesystem::path& directory) {
             "Error: no component has been dropped from the model. Please check "
             "the --reml-lrt option.\n"
             "An error occurs, please check the options or data\n";
-        return expectFatal(directory, [&]() { REMLReducedModel::selectComponents(full, drop); }, expected, "empty drop");
+        return expect_fatal(directory, [&]() { reml_reduced_model::select_components(full, drop); }, expected, "empty drop");
     }
 }
 #endif
@@ -245,16 +245,16 @@ bool testFatalDrops(const std::filesystem::path& directory) {
 
 int main() {
     bool success = true;
-    success = testPositionalErasure() && success;
-    success = testNoncontiguousIndices() && success;
-    success = testDuplicateDrops() && success;
+    success = test_positional_erasure() && success;
+    success = test_noncontiguous_indices() && success;
+    success = test_duplicate_drops() && success;
 #ifndef _WIN32
     TempDirectory directory;
     if (!directory.valid()) {
         std::cerr << "could not create a temporary directory" << std::endl;
         return 1;
     }
-    success = testFatalDrops(directory.path) && success;
+    success = test_fatal_drops(directory.path_) && success;
 #endif
     if (!success) {
         std::cerr << "analysis.reml_component_selection failed" << std::endl;

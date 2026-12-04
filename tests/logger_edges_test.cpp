@@ -67,9 +67,9 @@ void stream_arrays() {
 }
 
 void stream_progress_arrays() {
-    LOGGER << Logger::Type::PROGRESS;
+    LOGGER << Logger::Type::Progress;
     stream_arrays();
-    LOGGER << Logger::Type::INFO;
+    LOGGER << Logger::Type::Info;
 }
 
 bool read_file(const std::filesystem::path& path, std::string& contents) {
@@ -141,9 +141,9 @@ int main() {
     }
 
     terminal = capture_stdout([&] {
-        LOGGER << Logger::Type::PROGRESS << text << ' ' << letter << ' ' << big
+        LOGGER << Logger::Type::Progress << text << ' ' << letter << ' ' << big
                << ' ' << small << ' ' << flag << ' ' << ratio << std::flush;
-        LOGGER << Logger::Type::INFO;
+        LOGGER << Logger::Type::Info;
     });
     if (terminal.find("typed text Q 1234567890123 42 1 0.5") ==
         std::string::npos) {
@@ -167,7 +167,7 @@ int main() {
     }
 
     terminal = capture_stdout([] {
-        LOGGER << Logger::Type::INFO;
+        LOGGER << Logger::Type::Info;
         stream_arrays();
     });
     if (terminal.find(expected_array) == std::string::npos) {

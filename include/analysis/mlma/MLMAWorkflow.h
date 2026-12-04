@@ -13,33 +13,33 @@
 class MLMAWorkflow : public GenotypeData {
   public:
     struct Options {
-        std::string grmFile;
-        bool multiGrm = false;
-        std::string subtractGrmFile;
-        bool inputBinary = true;
-        std::string phenotypeFile;
-        std::string quantitativeCovariateFile;
-        std::string covariateFile;
-        int selectedTrait = 1;
-        int maxIterations = 100;
-        std::vector<double> priorProportions;
-        std::vector<double> priorVariances;
-        bool noConstraint = false;
-        bool withinFamily = false;
-        bool inbred = false;
-        bool noAdjustCovariates = false;
-        int remlMethod = 0;
-        REMLInversion::Policy inversion;
-        bool fixedVariance = false;
-        bool forceConverge = false;
-        bool noConverge = false;
-        bool allowConstrainedRun = false;
+        std::string grm_file_;
+        bool multi_grm_ = false;
+        std::string subtract_grm_file_;
+        bool input_binary_ = true;
+        std::string phenotype_file_;
+        std::string quantitative_covariate_file_;
+        std::string covariate_file_;
+        int selected_trait_ = 1;
+        int max_iterations_ = 100;
+        std::vector<double> prior_proportions_;
+        std::vector<double> prior_variances_;
+        bool no_constraint_ = false;
+        bool within_family_ = false;
+        bool inbred_ = false;
+        bool no_adjust_covariates_ = false;
+        int reml_method_ = 0;
+        reml_inversion::Policy inversion_;
+        bool fixed_variance_ = false;
+        bool force_converge_ = false;
+        bool no_converge_ = false;
+        bool allow_constrained_run_ = false;
     };
 
     MLMAWorkflow(GenotypeData&& data, Options options);
 
     void run();
-    void runLoco();
+    void run_loco();
 
   private:
     Options options_;

@@ -37,45 +37,45 @@
 #ifndef LOCAL_STRUCT /*LOCAL_STRUCT*/
 #define LOCAL_STRUCT
 
-struct SNP_NODE {
-    unsigned long snp_pos;
-    double weight;
-    double p_value;
-    struct SNP_NODE* next;
+struct SnpNode {
+    unsigned long snp_pos_;
+    double weight_;
+    double p_value_;
+    struct SnpNode* next_;
 };
 
-struct GENE_NODE {
-    unsigned long gene_pos_s_e[2];
-    char gene_name[20];
-    struct SNP_POINTER_NODE* snp_pointer;
-    struct SNP_POINTER_NODE* snp_pointer_tail;
-    struct GENE_NODE* prev;
-    struct GENE_NODE* next;
+struct GeneNode {
+    unsigned long gene_pos_s_e_[2];
+    char gene_name_[20];
+    struct SnpPointerNode* snp_pointer_;
+    struct SnpPointerNode* snp_pointer_tail_;
+    struct GeneNode* prev_;
+    struct GeneNode* next_;
 };
 
-struct HASH_NODE {
-    struct SNP_NODE* snp_dt;
-    struct SNP_NODE* snp_dt_tail;
-    struct GENE_NODE* gene_dt;
-    struct GENE_NODE* gene_dt_tail;
-    unsigned long* gene_order_list;
-    unsigned long gene_num;
+struct HashNode {
+    struct SnpNode* snp_dt_;
+    struct SnpNode* snp_dt_tail_;
+    struct GeneNode* gene_dt_;
+    struct GeneNode* gene_dt_tail_;
+    unsigned long* gene_order_list_;
+    unsigned long gene_num_;
 };
 
-struct SNP_POINTER_NODE {
-    struct SNP_NODE* snp_pt;
-    struct SNP_POINTER_NODE* next;
+struct SnpPointerNode {
+    struct SnpNode* snp_pt_;
+    struct SnpPointerNode* next_;
 };
 #endif /*LOCAL_STRUCT*/
 
 static unsigned int hash_func(char*);
 static const char* unhash_func(unsigned int);
-static void structure_gene_data(struct HASH_NODE*, const char*, bool, unsigned int);
-static void structure_snp_data(struct HASH_NODE*, const char*, bool, double, unsigned int);
+static void structure_gene_data(struct HashNode*, const char*, bool, unsigned int);
+static void structure_snp_data(struct HashNode*, const char*, bool, double, unsigned int);
 static bool judge_snp_in_gene(unsigned long, unsigned long*, unsigned long);
 static void* thread_worker_1(void*);
-static void print_res_file(struct HASH_NODE*, const char*);
-static void free_mem(struct HASH_NODE*);
+static void print_res_file(struct HashNode*, const char*);
+static void free_mem(struct HashNode*);
 
 int acat_func(const char*, const char*, double, unsigned int, unsigned int, const char*);
 
@@ -109,14 +109,14 @@ int acat_func(const char* gene_list_file, const char* snp_list_file, double max_
     unsigned char i = 0;
     time_t t_start, t_stop;
 
-    struct HASH_NODE hash_dt[HASH_LEN];
+    struct HashNode hash_dt[HASH_LEN];
     for (i = 0; i < HASH_LEN; ++i) {
-        hash_dt[i].snp_dt = NULL;
-        hash_dt[i].snp_dt_tail = NULL;
-        hash_dt[i].gene_dt = NULL;
-        hash_dt[i].gene_dt_tail = NULL;
-        hash_dt[i].gene_order_list = NULL;
-        hash_dt[i].gene_num = 0;
+        hash_dt[i].snp_dt_ = NULL;
+        hash_dt[i].snp_dt_tail_ = NULL;
+        hash_dt[i].gene_dt_ = NULL;
+        hash_dt[i].gene_dt_tail_ = NULL;
+        hash_dt[i].gene_order_list_ = NULL;
+        hash_dt[i].gene_num_ = 0;
     }
 
     printf(">structure gene_list data start...\n");
@@ -134,7 +134,7 @@ int acat_func(const char* gene_list_file, const char* snp_list_file, double max_
     printf(">mapping snp to gene start...\n");
     time(&t_start);
     for (i = 0; i < HASH_LEN; i++) {
-        if (hash_dt[i].gene_dt != NULL && hash_dt[i].snp_dt != NULL) {
+        if (hash_dt[i].gene_dt_ != NULL && hash_dt[i].snp_dt_ != NULL) {
             thread_worker_1(&(hash_dt[i]));
         }
     }
@@ -182,7 +182,7 @@ unhash_func(unsigned int chrom_hash) {
 }
 
 static void
-structure_gene_data(struct HASH_NODE* hash_dt, const char* gene_list_name, bool head, unsigned int extend_len) {
+structure_gene_data(struct HashNode* hash_dt, const char* gene_list_name, bool head, unsigned int extend_len) {
     FILE* f_in = fopen(gene_list_name, "r");
     char line_buffer[LINE_BUFFER_LEN];
     char field_buffer[FIELD_BUFFER_LEN];
@@ -191,8 +191,8 @@ structure_gene_data(struct HASH_NODE* hash_dt, const char* gene_list_name, bool 
     unsigned char chrom_hash = 0;
     unsigned long gene_start = 0;
     unsigned long gene_end = 0;
-    struct GENE_NODE* new;
-    struct GENE_NODE* this;
+    struct GeneNode* new;
+    struct GeneNode* this;
     unsigned long this_start = 0;
     unsigned long* gene_list;
     unsigned long most_right = 0;
@@ -247,46 +247,46 @@ structure_gene_data(struct HASH_NODE* hash_dt, const char* gene_list_name, bool 
             exit(EXIT_FAILURE);
         }
 
-        new = (struct GENE_NODE*)malloc(sizeof(struct GENE_NODE));
-        (new->gene_pos_s_e)[0] = gene_start;
-        (new->gene_pos_s_e)[1] = gene_end;
-        strcpy(new->gene_name, gene_name);
-        new->snp_pointer = NULL;
-        new->snp_pointer_tail = NULL;
-        new->prev = NULL;
-        new->next = NULL;
-        hash_dt[chrom_hash].gene_num += 1;
+        new = (struct GeneNode*)malloc(sizeof(struct GeneNode));
+        (new->gene_pos_s_e_)[0] = gene_start;
+        (new->gene_pos_s_e_)[1] = gene_end;
+        strcpy(new->gene_name_, gene_name);
+        new->snp_pointer_ = NULL;
+        new->snp_pointer_tail_ = NULL;
+        new->prev_ = NULL;
+        new->next_ = NULL;
+        hash_dt[chrom_hash].gene_num_ += 1;
 
-        if (hash_dt[chrom_hash].gene_dt == NULL) {
-            hash_dt[chrom_hash].gene_dt = new;
-            hash_dt[chrom_hash].gene_dt_tail = new;
+        if (hash_dt[chrom_hash].gene_dt_ == NULL) {
+            hash_dt[chrom_hash].gene_dt_ = new;
+            hash_dt[chrom_hash].gene_dt_tail_ = new;
         } else {
-            this = hash_dt[chrom_hash].gene_dt;
+            this = hash_dt[chrom_hash].gene_dt_;
             while (1) {
                 if (this == NULL)
                     break;
-                this_start = (this->gene_pos_s_e)[0];
+                this_start = (this->gene_pos_s_e_)[0];
                 if (this_start > gene_start) {
-                    if (this->prev == NULL) {
-                        hash_dt[chrom_hash].gene_dt = new;
-                        new->next = this;
-                        this->prev = new;
+                    if (this->prev_ == NULL) {
+                        hash_dt[chrom_hash].gene_dt_ = new;
+                        new->next_ = this;
+                        this->prev_ = new;
                         break;
                     } else {
-                        (this->prev)->next = new;
-                        new->prev = this->prev;
-                        new->next = this;
-                        this->prev = new;
+                        (this->prev_)->next_ = new;
+                        new->prev_ = this->prev_;
+                        new->next_ = this;
+                        this->prev_ = new;
                         break;
                     }
                 } else {
-                    if (this->next == NULL) {
-                        this->next = new;
-                        new->prev = this;
-                        hash_dt[chrom_hash].gene_dt_tail = new;
+                    if (this->next_ == NULL) {
+                        this->next_ = new;
+                        new->prev_ = this;
+                        hash_dt[chrom_hash].gene_dt_tail_ = new;
                         break;
                     } else {
-                        this = this->next;
+                        this = this->next_;
                     }
                 }
             }
@@ -295,14 +295,14 @@ structure_gene_data(struct HASH_NODE* hash_dt, const char* gene_list_name, bool 
     fclose(f_in);
 
     for (i = 0; i < HASH_LEN; ++i) {
-        if (hash_dt[i].gene_dt) {
-            gene_list = (unsigned long*)malloc(sizeof(unsigned long) * hash_dt[i].gene_num * 3);
-            this = hash_dt[i].gene_dt;
+        if (hash_dt[i].gene_dt_) {
+            gene_list = (unsigned long*)malloc(sizeof(unsigned long) * hash_dt[i].gene_num_ * 3);
+            this = hash_dt[i].gene_dt_;
             j = 0;
             most_right = 0;
             while (this) {
-                gene_start = ((long)((this->gene_pos_s_e)[0] - extend_len) > 0) ? (this->gene_pos_s_e)[0] - extend_len : 1;
-                gene_end = (this->gene_pos_s_e)[1] + extend_len;
+                gene_start = ((long)((this->gene_pos_s_e_)[0] - extend_len) > 0) ? (this->gene_pos_s_e_)[0] - extend_len : 1;
+                gene_end = (this->gene_pos_s_e_)[1] + extend_len;
                 if (gene_end > most_right)
                     most_right = gene_end;
                 gene_list[j] = gene_start;
@@ -311,16 +311,16 @@ structure_gene_data(struct HASH_NODE* hash_dt, const char* gene_list_name, bool 
                 ++j;
                 gene_list[j] = most_right;
                 ++j;
-                this = this->next;
+                this = this->next_;
             }
-            hash_dt[i].gene_order_list = gene_list;
+            hash_dt[i].gene_order_list_ = gene_list;
         }
     }
     return;
 }
 
 static void
-structure_snp_data(struct HASH_NODE* hash_dt, const char* snp_list_name, bool head,
+structure_snp_data(struct HashNode* hash_dt, const char* snp_list_name, bool head,
                    double max_af, unsigned int min_sample) {
     FILE* f_in = fopen(snp_list_name, "r");
     char line_buffer[LINE_BUFFER_LEN];
@@ -331,7 +331,7 @@ structure_snp_data(struct HASH_NODE* hash_dt, const char* snp_list_name, bool he
     unsigned long sample_num = 0;
     double af = 0.0;
     double p_value = 0.0;
-    struct SNP_NODE* new;
+    struct SnpNode* new;
 
     if (f_in == NULL) {
         fprintf(stderr, "error, open snp list file failed.\n");
@@ -390,20 +390,20 @@ structure_snp_data(struct HASH_NODE* hash_dt, const char* snp_list_name, bool he
         sample_num = af * sample_num * 2;
 
         if ((af - max_af) <= 1e-15 && sample_num >= (unsigned long)min_sample &&
-            hash_dt[chrom_hash].gene_dt != NULL &&
-            judge_snp_in_gene(snp_pos, hash_dt[chrom_hash].gene_order_list, hash_dt[chrom_hash].gene_num)) {
-            new = (struct SNP_NODE*)malloc(sizeof(struct SNP_NODE));
-            new->next = NULL;
-            new->snp_pos = snp_pos;
-            new->weight = pow(BETA_DENSITY(af, 1, 25) / BETA_DENSITY(af, 0.5, 0.5), 2);
-            new->p_value = p_value;
+            hash_dt[chrom_hash].gene_dt_ != NULL &&
+            judge_snp_in_gene(snp_pos, hash_dt[chrom_hash].gene_order_list_, hash_dt[chrom_hash].gene_num_)) {
+            new = (struct SnpNode*)malloc(sizeof(struct SnpNode));
+            new->next_ = NULL;
+            new->snp_pos_ = snp_pos;
+            new->weight_ = pow(BETA_DENSITY(af, 1, 25) / BETA_DENSITY(af, 0.5, 0.5), 2);
+            new->p_value_ = p_value;
 
-            if (hash_dt[chrom_hash].snp_dt == NULL) {
-                hash_dt[chrom_hash].snp_dt = new;
-                hash_dt[chrom_hash].snp_dt_tail = new;
+            if (hash_dt[chrom_hash].snp_dt_ == NULL) {
+                hash_dt[chrom_hash].snp_dt_ = new;
+                hash_dt[chrom_hash].snp_dt_tail_ = new;
             } else {
-                hash_dt[chrom_hash].snp_dt_tail->next = new;
-                hash_dt[chrom_hash].snp_dt_tail = new;
+                hash_dt[chrom_hash].snp_dt_tail_->next_ = new;
+                hash_dt[chrom_hash].snp_dt_tail_ = new;
             }
         }
     }
@@ -436,13 +436,13 @@ judge_snp_in_gene(unsigned long snp_pos, unsigned long* gene_order_list, unsigne
 
 static void*
 thread_worker_1(void* hash_dt) {
-    struct HASH_NODE hash_node;
-    struct GENE_NODE* gene_dt_head;
-    struct GENE_NODE* gene_dt_pt;
-    struct GENE_NODE* gene_dt_tail;
-    struct GENE_NODE* gene_dt_backtrack;
-    struct SNP_POINTER_NODE* snp_pt_node;
-    struct SNP_NODE* snp_dt_head;
+    struct HashNode hash_node;
+    struct GeneNode* gene_dt_head;
+    struct GeneNode* gene_dt_pt;
+    struct GeneNode* gene_dt_tail;
+    struct GeneNode* gene_dt_backtrack;
+    struct SnpPointerNode* snp_pt_node;
+    struct SnpNode* snp_dt_head;
     unsigned long* gene_order_list;
     unsigned long list_len;
     unsigned long i = 0;
@@ -450,15 +450,15 @@ thread_worker_1(void* hash_dt) {
     unsigned long snp_pos = 0;
     int out_mark = 0;
 
-    hash_node = *((struct HASH_NODE*)hash_dt);
-    gene_dt_head = hash_node.gene_dt;
-    gene_order_list = hash_node.gene_order_list;
-    list_len = hash_node.gene_num * 3;
-    snp_dt_head = hash_node.snp_dt;
-    gene_dt_tail = hash_node.gene_dt_tail;
+    hash_node = *((struct HashNode*)hash_dt);
+    gene_dt_head = hash_node.gene_dt_;
+    gene_order_list = hash_node.gene_order_list_;
+    list_len = hash_node.gene_num_ * 3;
+    snp_dt_head = hash_node.snp_dt_;
+    gene_dt_tail = hash_node.gene_dt_tail_;
 
     while (snp_dt_head) {
-        snp_pos = snp_dt_head->snp_pos;
+        snp_pos = snp_dt_head->snp_pos_;
         out_mark = 1;
         gene_dt_pt = gene_dt_head;
         gene_index = 0;
@@ -466,29 +466,29 @@ thread_worker_1(void* hash_dt) {
         for (i = 0; i < list_len; i += 3) {
             if (snp_pos < gene_order_list[i]) {
                 out_mark = 0;
-                gene_dt_backtrack = gene_dt_pt->prev;
+                gene_dt_backtrack = gene_dt_pt->prev_;
                 for (; gene_index > 0; gene_index -= 3) {
                     if (snp_pos <= gene_order_list[gene_index - 1]) {
                         if (snp_pos <= gene_order_list[gene_index - 2]) {
-                            snp_pt_node = (struct SNP_POINTER_NODE*)malloc(sizeof(struct SNP_POINTER_NODE));
-                            snp_pt_node->snp_pt = snp_dt_head;
-                            snp_pt_node->next = NULL;
-                            if (gene_dt_backtrack->snp_pointer == NULL) {
-                                gene_dt_backtrack->snp_pointer = snp_pt_node;
-                                gene_dt_backtrack->snp_pointer_tail = snp_pt_node;
+                            snp_pt_node = (struct SnpPointerNode*)malloc(sizeof(struct SnpPointerNode));
+                            snp_pt_node->snp_pt_ = snp_dt_head;
+                            snp_pt_node->next_ = NULL;
+                            if (gene_dt_backtrack->snp_pointer_ == NULL) {
+                                gene_dt_backtrack->snp_pointer_ = snp_pt_node;
+                                gene_dt_backtrack->snp_pointer_tail_ = snp_pt_node;
                             } else {
-                                (gene_dt_backtrack->snp_pointer_tail)->next = snp_pt_node;
-                                gene_dt_backtrack->snp_pointer_tail = snp_pt_node;
+                                (gene_dt_backtrack->snp_pointer_tail_)->next_ = snp_pt_node;
+                                gene_dt_backtrack->snp_pointer_tail_ = snp_pt_node;
                             }
                         }
-                        gene_dt_backtrack = gene_dt_backtrack->prev;
+                        gene_dt_backtrack = gene_dt_backtrack->prev_;
                     } else {
                         break;
                     }
                 }
                 break;
             }
-            gene_dt_pt = gene_dt_pt->next;
+            gene_dt_pt = gene_dt_pt->next_;
             gene_index += 3;
         }
 
@@ -497,34 +497,34 @@ thread_worker_1(void* hash_dt) {
             for (gene_index = list_len; gene_index > 0; gene_index -= 3) {
                 if (snp_pos <= gene_order_list[gene_index - 1]) {
                     if (snp_pos <= gene_order_list[gene_index - 2]) {
-                        snp_pt_node = (struct SNP_POINTER_NODE*)malloc(sizeof(struct SNP_POINTER_NODE));
-                        snp_pt_node->snp_pt = snp_dt_head;
-                        snp_pt_node->next = NULL;
-                        if (gene_dt_backtrack->snp_pointer == NULL) {
-                            gene_dt_backtrack->snp_pointer = snp_pt_node;
-                            gene_dt_backtrack->snp_pointer_tail = snp_pt_node;
+                        snp_pt_node = (struct SnpPointerNode*)malloc(sizeof(struct SnpPointerNode));
+                        snp_pt_node->snp_pt_ = snp_dt_head;
+                        snp_pt_node->next_ = NULL;
+                        if (gene_dt_backtrack->snp_pointer_ == NULL) {
+                            gene_dt_backtrack->snp_pointer_ = snp_pt_node;
+                            gene_dt_backtrack->snp_pointer_tail_ = snp_pt_node;
                         } else {
-                            (gene_dt_backtrack->snp_pointer_tail)->next = snp_pt_node;
-                            gene_dt_backtrack->snp_pointer_tail = snp_pt_node;
+                            (gene_dt_backtrack->snp_pointer_tail_)->next_ = snp_pt_node;
+                            gene_dt_backtrack->snp_pointer_tail_ = snp_pt_node;
                         }
                     }
                 } else {
                     break;
                 }
-                gene_dt_backtrack = gene_dt_backtrack->prev;
+                gene_dt_backtrack = gene_dt_backtrack->prev_;
             }
         }
-        snp_dt_head = snp_dt_head->next;
+        snp_dt_head = snp_dt_head->next_;
     }
     return NULL;
 }
 
 static void
-print_res_file(struct HASH_NODE* hash_dt, const char* f_out_name) {
+print_res_file(struct HashNode* hash_dt, const char* f_out_name) {
     FILE* f_out = fopen(f_out_name, "w");
     unsigned char i = 0;
-    struct GENE_NODE* gene_dt;
-    struct SNP_POINTER_NODE* snp_pt_node;
+    struct GeneNode* gene_dt;
+    struct SnpPointerNode* snp_pt_node;
     double weight_sum = 0.0;
     double weight_ave = 0.0;
     double c_value_sum = 0.0;
@@ -536,38 +536,38 @@ print_res_file(struct HASH_NODE* hash_dt, const char* f_out_name) {
     fprintf(f_out, "CHR\tGENE\tSTART\tEND\tSNP_NUM\tP_ACAT\n");
 
     for (i = 0; i < HASH_LEN; i++) {
-        if (hash_dt[i].gene_dt != NULL && hash_dt[i].snp_dt != NULL) {
-            gene_dt = hash_dt[i].gene_dt;
+        if (hash_dt[i].gene_dt_ != NULL && hash_dt[i].snp_dt_ != NULL) {
+            gene_dt = hash_dt[i].gene_dt_;
             while (1) {
                 if (gene_dt == NULL)
                     break;
-                if (gene_dt->snp_pointer != NULL) {
+                if (gene_dt->snp_pointer_ != NULL) {
                     weight_sum = 0.0;
                     c_value_sum = 0.0;
                     snp_amount = 0;
 
-                    snp_pt_node = gene_dt->snp_pointer;
+                    snp_pt_node = gene_dt->snp_pointer_;
                     while (1) {
                         if (snp_pt_node == NULL)
                             break;
-                        weight_sum += (snp_pt_node->snp_pt)->weight;
+                        weight_sum += (snp_pt_node->snp_pt_)->weight_;
                         snp_amount++;
-                        snp_pt_node = snp_pt_node->next;
+                        snp_pt_node = snp_pt_node->next_;
                     }
 
-                    snp_pt_node = gene_dt->snp_pointer;
+                    snp_pt_node = gene_dt->snp_pointer_;
                     while (1) {
                         if (snp_pt_node == NULL)
                             break;
-                        p_value = (snp_pt_node->snp_pt)->p_value;
-                        weight_ave = ((snp_pt_node->snp_pt)->weight) / weight_sum;
+                        p_value = (snp_pt_node->snp_pt_)->p_value_;
+                        weight_ave = ((snp_pt_node->snp_pt_)->weight_) / weight_sum;
                         if (p_value >= 1e-15) {
                             angle = (0.5 - p_value) * M_PI;
                             c_value_sum += weight_ave * (sin(angle) / cos(angle));
                         } else {
                             c_value_sum += (weight_ave / p_value) * M_PI;
                         }
-                        snp_pt_node = snp_pt_node->next;
+                        snp_pt_node = snp_pt_node->next_;
                     }
                     if (fabs(c_value_sum) > 1) {
                         cauchy = PCAUCHY2(c_value_sum);
@@ -577,10 +577,10 @@ print_res_file(struct HASH_NODE* hash_dt, const char* f_out_name) {
                         cauchy = 1.0L - PCAUCHY(c_value_sum);
                     }
 
-                    fprintf(f_out, "%s\t%s\t%ld\t%ld\t%ld\t%le\n", unhash_func(i), gene_dt->gene_name,
-                            (gene_dt->gene_pos_s_e)[0], (gene_dt->gene_pos_s_e)[1], snp_amount, cauchy);
+                    fprintf(f_out, "%s\t%s\t%ld\t%ld\t%ld\t%le\n", unhash_func(i), gene_dt->gene_name_,
+                            (gene_dt->gene_pos_s_e_)[0], (gene_dt->gene_pos_s_e_)[1], snp_amount, cauchy);
                 }
-                gene_dt = gene_dt->next;
+                gene_dt = gene_dt->next_;
             }
         }
     }
@@ -589,42 +589,42 @@ print_res_file(struct HASH_NODE* hash_dt, const char* f_out_name) {
 }
 
 static void
-free_mem(struct HASH_NODE* hash_dt) {
+free_mem(struct HashNode* hash_dt) {
     unsigned char i;
-    struct GENE_NODE* gene_dt;
-    struct GENE_NODE* gene_dt_tmp;
-    struct SNP_POINTER_NODE* snp_pt_node;
-    struct SNP_POINTER_NODE* snp_pt_tmp;
-    struct SNP_NODE* snp_dt;
-    struct SNP_NODE* snp_dt_tmp;
+    struct GeneNode* gene_dt;
+    struct GeneNode* gene_dt_tmp;
+    struct SnpPointerNode* snp_pt_node;
+    struct SnpPointerNode* snp_pt_tmp;
+    struct SnpNode* snp_dt;
+    struct SnpNode* snp_dt_tmp;
 
     for (i = 0; i < HASH_LEN; i++) {
-        if (hash_dt[i].gene_dt) {
-            hash_dt[i].gene_dt_tail = NULL;
-            free(hash_dt[i].gene_order_list);
-            gene_dt = hash_dt[i].gene_dt;
+        if (hash_dt[i].gene_dt_) {
+            hash_dt[i].gene_dt_tail_ = NULL;
+            free(hash_dt[i].gene_order_list_);
+            gene_dt = hash_dt[i].gene_dt_;
             while (gene_dt) {
-                if (gene_dt->snp_pointer) {
-                    gene_dt->snp_pointer_tail = NULL;
-                    snp_pt_node = gene_dt->snp_pointer;
+                if (gene_dt->snp_pointer_) {
+                    gene_dt->snp_pointer_tail_ = NULL;
+                    snp_pt_node = gene_dt->snp_pointer_;
                     while (snp_pt_node) {
-                        snp_pt_tmp = snp_pt_node->next;
+                        snp_pt_tmp = snp_pt_node->next_;
                         free(snp_pt_node);
                         snp_pt_node = snp_pt_tmp;
                     }
                 }
-                gene_dt_tmp = gene_dt->next;
+                gene_dt_tmp = gene_dt->next_;
                 if (gene_dt_tmp != NULL)
-                    gene_dt_tmp->prev = NULL;
+                    gene_dt_tmp->prev_ = NULL;
                 free(gene_dt);
                 gene_dt = gene_dt_tmp;
             }
         }
-        if (hash_dt[i].snp_dt) {
-            hash_dt[i].snp_dt_tail = NULL;
-            snp_dt = hash_dt[i].snp_dt;
+        if (hash_dt[i].snp_dt_) {
+            hash_dt[i].snp_dt_tail_ = NULL;
+            snp_dt = hash_dt[i].snp_dt_;
             while (snp_dt) {
-                snp_dt_tmp = snp_dt->next;
+                snp_dt_tmp = snp_dt->next_;
                 free(snp_dt);
                 snp_dt = snp_dt_tmp;
             }

@@ -17,9 +17,9 @@
 namespace {
 
 struct Expected {
-    double slope;
-    double pvalue;
-    bool significant;
+    double slope_;
+    double pvalue_;
+    bool significant_;
 };
 
 bool check(bool condition, const char* message) {
@@ -64,22 +64,22 @@ bool centered(const std::vector<double>& values) {
 
 bool run_case(const std::vector<double>& phenotype, const std::vector<double>& relatedness, double expected_slope) {
     const Expected expected = independent_regression(phenotype, relatedness);
-    if (!check(close(expected.slope, expected_slope), "test fixture slope differs")) return false;
+    if (!check(close(expected.slope_, expected_slope), "test fixture slope differs")) return false;
 
     std::vector<double> z_with_p = phenotype;
     std::vector<double> a_with_p = relatedness;
-    bool significant = !expected.significant;
+    bool significant = !expected.significant_;
     double pvalue = -1.0;
-    const double slope = HE::regress(z_with_p, a_with_p, significant, pvalue);
-    if (!check(close(slope, expected.slope), "HE slope differs from independent least squares") ||
-        !check(close(pvalue, expected.pvalue), "HE p-value differs from independent chi-square calculation") ||
-        !check(significant == expected.significant, "HE significance threshold differs") ||
+    const double slope = he::regress(z_with_p, a_with_p, significant, pvalue);
+    if (!check(close(slope, expected.slope_), "HE slope differs from independent least squares") ||
+        !check(close(pvalue, expected.pvalue_), "HE p-value differs from independent chi-square calculation") ||
+        !check(significant == expected.significant_, "HE significance threshold differs") ||
         !check(centered(z_with_p) && centered(a_with_p), "HE did not center its inputs in place")) return false;
 
     std::vector<double> z_without_p = phenotype;
     std::vector<double> a_without_p = relatedness;
-    bool significant_without_p = !expected.significant;
-    const double slope_without_p = HE::regress(z_without_p, a_without_p, significant_without_p);
+    bool significant_without_p = !expected.significant_;
+    const double slope_without_p = he::regress(z_without_p, a_without_p, significant_without_p);
     return check(close(slope_without_p, slope), "HE overloads return different slopes") &&
            check(significant_without_p == significant, "HE overloads return different significance");
 }
@@ -148,19 +148,19 @@ SpMat sparse_relationships(bool symmetric) {
 
 bool run_sparse_case(const Eigen::VectorXd& pheno, double expected_slope) {
     const Expected expected = independent_sparse_regression(pheno, relationships());
-    if (!check(close(expected.slope, expected_slope, 1e-10), "sparse test fixture slope differs")) return false;
+    if (!check(close(expected.slope_, expected_slope, 1e-10), "sparse test fixture slope differs")) return false;
 
     for (bool symmetric : {false, true}) {
         SpMat fam = sparse_relationships(symmetric);
-        bool significant = !expected.significant;
+        bool significant = !expected.significant_;
         double pvalue = -1.0;
-        const double slope = HE::regress(fam, pheno, significant, pvalue);
-        if (!check(close(slope, expected.slope, 1e-10), "sparse HE slope differs from independent normal equations") ||
-            !check(close(pvalue, expected.pvalue, 1e-10), "sparse HE p-value differs from independent chi-square calculation") ||
-            !check(significant == expected.significant, "sparse HE significance threshold differs")) return false;
+        const double slope = he::regress(fam, pheno, significant, pvalue);
+        if (!check(close(slope, expected.slope_, 1e-10), "sparse HE slope differs from independent normal equations") ||
+            !check(close(pvalue, expected.pvalue_, 1e-10), "sparse HE p-value differs from independent chi-square calculation") ||
+            !check(significant == expected.significant_, "sparse HE significance threshold differs")) return false;
 
-        bool significant_without_p = !expected.significant;
-        const double slope_without_p = HE::regress(fam, pheno, significant_without_p);
+        bool significant_without_p = !expected.significant_;
+        const double slope_without_p = he::regress(fam, pheno, significant_without_p);
         if (!check(close(slope_without_p, slope, 1e-10), "sparse HE overloads return different slopes") ||
             !check(significant_without_p == significant, "sparse HE overloads return different significance")) return false;
     }
@@ -171,7 +171,7 @@ bool check_invalid_sparse(const SpMat& fam) {
     const Eigen::VectorXd pheno = (Eigen::VectorXd(4) << 1.0, 2.0, 3.0, 4.0).finished();
     bool significant = true;
     double pvalue = 0.375;
-    const double slope = HE::regress(fam, pheno, significant, pvalue);
+    const double slope = he::regress(fam, pheno, significant, pvalue);
     return check(std::isnan(slope), "invalid sparse HE did not return NaN") &&
            check(!significant, "invalid sparse HE was marked significant") &&
            check(pvalue == 0.375, "invalid sparse HE modified the p-value");

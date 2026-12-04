@@ -13,7 +13,7 @@ class SNPBLUPWorkflow : public GenotypeData {
     };
 
     struct Options {
-        Operation operation = Operation::HardCalls;
+        Operation operation_ = Operation::HardCalls;
     };
 
     SNPBLUPWorkflow(GenotypeData&& data, Options options);

@@ -4,12 +4,12 @@
 
 #include <vector>
 
-namespace Distributions {
-double chiSquareUpper(double df, double chiSquare);
-double chiSquareUpperSentinel(double value, double df);
-double chiSquareQuantile(double probability, double df);
-std::vector<double> benjaminiHochberg(const std::vector<double>& pValues);
-double weightedChiSquareUpper(double value, const Eigen::VectorXd& lambda);
-double incompleteBeta(double alpha, double beta, double value);
-double studentT(double df, double tValue, bool twoTail = true);
-} // namespace Distributions
+namespace distributions {
+double chi_square_upper(double df, double chi_square);
+double chi_square_upper_sentinel(double value, double df);
+double chi_square_quantile(double probability, double df);
+std::vector<double> benjamini_hochberg(const std::vector<double>& p_values);
+double weighted_chi_square_upper(double value, const Eigen::VectorXd& lambda);
+double incomplete_beta(double alpha, double beta, double value);
+double student_t(double df, double t_value, bool two_tail = true);
+} // namespace distributions

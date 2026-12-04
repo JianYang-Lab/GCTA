@@ -24,100 +24,100 @@
 
 ThreadPool* ThreadPool::instance_ = nullptr;
 
-ThreadPool* ThreadPool::GetPool(int threadCount) {
+ThreadPool* ThreadPool::get_pool(int thread_count) {
     if (instance_ == nullptr) {
-        instance_ = new ThreadPool(threadCount);
+        instance_ = new ThreadPool(thread_count);
     }
     return instance_;
 }
 
-ThreadPool::ThreadPool(int threadCount) {
-    num_job_left = 0;
-    is_exit_mainloop = false;
-    threads = std::vector<std::thread>(threadCount);
+ThreadPool::ThreadPool(int thread_count) {
+    num_job_left_ = 0;
+    is_exit_mainloop_ = false;
+    threads_ = std::vector<std::thread>(thread_count);
 
-    for (int i = 0; i != threadCount; i++) {
-        threads[i] = std::thread([this] {
-            this->MainLoop();
+    for (int i = 0; i != thread_count; i++) {
+        threads_[i] = std::thread([this] {
+            this->main_loop();
         });
     }
 }
 
-void ThreadPool::AddJob(std::function<void(void)> job_function) {
+void ThreadPool::add_job(std::function<void(void)> job_function) {
     {
-        std::lock_guard<std::mutex> lock(mutex_queue);
-        thread_queue.emplace(job_function);
+        std::lock_guard<std::mutex> lock(mutex_queue_);
+        thread_queue_.emplace(job_function);
     }
     {
-        std::lock_guard<std::mutex> lock(mutex_job_left);
-        num_job_left++;
+        std::lock_guard<std::mutex> lock(mutex_job_left_);
+        num_job_left_++;
     }
-    cond_job_avail.notify_one();
+    cond_job_avail_.notify_one();
 }
 
-void ThreadPool::JoinAll() {
+void ThreadPool::join_all() {
     {
-        std::lock_guard<std::mutex> lock(mutex_queue);
-        if (is_exit_mainloop) {
+        std::lock_guard<std::mutex> lock(mutex_queue_);
+        if (is_exit_mainloop_) {
             return;
         }
     }
 
-    cond_job_avail.notify_all();
+    cond_job_avail_.notify_all();
 
-    for (auto& thread : threads) {
+    for (auto& thread : threads_) {
         if (thread.joinable()) {
             thread.join();
         }
     }
 }
 
-void ThreadPool::WaitAll() {
-    std::unique_lock<std::mutex> lock(mutex_job_left);
-    if (num_job_left > 0) {
-        cond_wait.wait(lock, [this] {
-            return num_job_left == 0;
+void ThreadPool::wait_all() {
+    std::unique_lock<std::mutex> lock(mutex_job_left_);
+    if (num_job_left_ > 0) {
+        cond_wait_.wait(lock, [this] {
+            return num_job_left_ == 0;
         });
     }
 }
 
-int ThreadPool::GetRemainCount() {
-    std::unique_lock<std::mutex> lock(mutex_job_left);
-    return num_job_left;
+int ThreadPool::get_remain_count() {
+    std::unique_lock<std::mutex> lock(mutex_job_left_);
+    return num_job_left_;
 }
 
-int ThreadPool::getThreadCount() {
-    return threads.size();
+int ThreadPool::get_thread_count() {
+    return threads_.size();
 }
 
-void ThreadPool::MainLoop() {
+void ThreadPool::main_loop() {
     std::function<void(void)> job_function;
     while (true) {
         {
-            std::unique_lock<std::mutex> lock(mutex_queue);
-            if (is_exit_mainloop) {
+            std::unique_lock<std::mutex> lock(mutex_queue_);
+            if (is_exit_mainloop_) {
                 return;
             }
 
-            cond_job_avail.wait(lock, [this] {
-                return thread_queue.size() > 0 || is_exit_mainloop;
+            cond_job_avail_.wait(lock, [this] {
+                return thread_queue_.size() > 0 || is_exit_mainloop_;
             });
 
-            if (is_exit_mainloop) {
+            if (is_exit_mainloop_) {
                 return;
             }
 
-            job_function = thread_queue.front();
-            thread_queue.pop();
+            job_function = thread_queue_.front();
+            thread_queue_.pop();
         }
 
         job_function();
 
         {
-            std::lock_guard<std::mutex> lock(mutex_job_left);
-            num_job_left--;
+            std::lock_guard<std::mutex> lock(mutex_job_left_);
+            num_job_left_--;
         }
 
-        cond_wait.notify_one();
+        cond_wait_.notify_one();
     }
 }

@@ -16,104 +16,104 @@
 #include <utility>
 #include <vector>
 
-std::vector<std::string> GRMMerge::readFileNames(std::istream& input) {
+std::vector<std::string> grm_merge::read_file_names(std::istream& input) {
     std::vector<std::string> names;
     std::string line;
     while (std::getline(input, line)) {
         if (line.empty()) continue;
 
         std::vector<std::string> fields;
-        splitFields(line, fields);
+        split_fields(line, fields);
         if (fields.size() == 1) names.push_back(fields[0]);
     }
     return names;
 }
 
-std::vector<std::string> GRMMerge::readFileList(const std::string& grmListFile, bool outLog) {
-    std::ifstream listFile(grmListFile.c_str());
-    if (!listFile) LOGGER.e(0, "cannot open the file [" + grmListFile + "] to read.");
-    std::vector<std::string> grmFiles = readFileNames(listFile);
-    if (outLog) LOGGER << "There are " << grmFiles.size() << " GRM file names specified in [" + grmListFile + "]." << std::endl;
-    if (grmFiles.size() > 1000) {
-        LOGGER.e(0, "too many GRM file names specified in [" + grmListFile + "]. The maximum number is 1000.");
+std::vector<std::string> grm_merge::read_file_list(const std::string& grm_list_file, bool out_log) {
+    std::ifstream list_file(grm_list_file.c_str());
+    if (!list_file) LOGGER.e(0, "cannot open the file [" + grm_list_file + "] to read.");
+    std::vector<std::string> grm_files = read_file_names(list_file);
+    if (out_log) LOGGER << "There are " << grm_files.size() << " GRM file names specified in [" + grm_list_file + "]." << std::endl;
+    if (grm_files.size() > 1000) {
+        LOGGER.e(0, "too many GRM file names specified in [" + grm_list_file + "]. The maximum number is 1000.");
     }
-    if (grmFiles.size() < 1) LOGGER.e(0, "no GRM file name is found in [" + grmListFile + "].");
-    return grmFiles;
+    if (grm_files.size() < 1) LOGGER.e(0, "no GRM file name is found in [" + grm_list_file + "].");
+    return grm_files;
 }
 
-GRMMerge::IdFile GRMMerge::readIds(const std::string& grmFile, bool outIdLog, Samples& samples) {
-    const std::string grmIdFile = grmFile + ".grm.id";
-    if (outIdLog) LOGGER << "Reading IDs of the GRM from [" + grmIdFile + "]." << std::endl;
-    std::ifstream input(grmIdFile.c_str());
-    if (!input) LOGGER.e(0, "cannot open the file [" + grmIdFile + "] to read.");
+grm_merge::IdFile grm_merge::read_ids(const std::string& grm_file, bool out_id_log, Samples& samples) {
+    const std::string grm_id_file = grm_file + ".grm.id";
+    if (out_id_log) LOGGER << "Reading IDs of the GRM from [" + grm_id_file + "]." << std::endl;
+    std::ifstream input(grm_id_file.c_str());
+    if (!input) LOGGER.e(0, "cannot open the file [" + grm_id_file + "] to read.");
     std::string token, id;
     IdFile ids;
     while (input) {
         input >> token;
         if (input.eof()) break;
-        ids.familyIds.push_back(token);
+        ids.family_ids_.push_back(token);
         id = token + ":";
         input >> token;
-        ids.individualIds.push_back(token);
+        ids.individual_ids_.push_back(token);
         id += token;
-        ids.ids.push_back(id);
+        ids.ids_.push_back(id);
         std::getline(input, token);
     }
     input.close();
-    const int count = ids.ids.size();
-    if (outIdLog) LOGGER << count << " IDs are read from [" + grmIdFile + "]." << std::endl;
+    const int count = ids.ids_.size();
+    if (out_id_log) LOGGER << count << " IDs are read from [" + grm_id_file + "]." << std::endl;
 
-    if (samples.idMap.empty()) {
-        samples.familyIds = ids.familyIds;
-        samples.individualIds = ids.individualIds;
-        samples.keep.resize(samples.familyIds.size());
-        samples.idMap.clear();
+    if (samples.id_map_.empty()) {
+        samples.family_ids_ = ids.family_ids_;
+        samples.individual_ids_ = ids.individual_ids_;
+        samples.keep_.resize(samples.family_ids_.size());
+        samples.id_map_.clear();
         int size = 0;
-        const int numFamilyIds = static_cast<int>(samples.familyIds.size());
-        for (int i = 0; i < numFamilyIds; i++) {
-            samples.keep[i] = i;
-            samples.idMap.insert(std::pair<std::string, int>(
-                samples.familyIds[i] + ":" + samples.individualIds[i], i));
-            if (size == static_cast<int>(samples.idMap.size())) {
-                LOGGER.e(0, "Duplicate individual ID found: \"" + samples.familyIds[i] + "\t" +
-                                samples.individualIds[i] + "\".");
+        const int num_family_ids = static_cast<int>(samples.family_ids_.size());
+        for (int i = 0; i < num_family_ids; i++) {
+            samples.keep_[i] = i;
+            samples.id_map_.insert(std::pair<std::string, int>(
+                samples.family_ids_[i] + ":" + samples.individual_ids_[i], i));
+            if (size == static_cast<int>(samples.id_map_.size())) {
+                LOGGER.e(0, "Duplicate individual ID found: \"" + samples.family_ids_[i] + "\t" +
+                                samples.individual_ids_[i] + "\".");
             }
-            size = samples.idMap.size();
+            size = samples.id_map_.size();
         }
     }
 
     return ids;
 }
 
-DenseGRM::MatrixData GRMMerge::merge(const std::vector<Source>& sources,
-                                     const std::vector<std::string>& commonIds) {
-    const int count = commonIds.size();
+dense_grm::MatrixData grm_merge::merge(const std::vector<Source>& sources,
+                                       const std::vector<std::string>& common_ids) {
+    const int count = common_ids.size();
     Eigen::MatrixXd weighted = Eigen::MatrixXd::Zero(count, count);
     Eigen::MatrixXd counts = Eigen::MatrixXd::Zero(count, count);
     for (const auto& source : sources) {
         std::vector<int> indices;
-        lookupIndices(commonIds, source.ids, indices);
+        lookup_indices(common_ids, source.ids_, indices);
         for (int i = 0; i < count; i++) {
             for (int j = 0; j <= i; j++) {
                 if (indices[i] >= indices[j]) {
-                    weighted(i, j) += source.data.matrix(indices[i], indices[j]) *
-                                      source.data.counts(indices[i], indices[j]);
-                    counts(i, j) += source.data.counts(indices[i], indices[j]);
+                    weighted(i, j) += source.data_.matrix_(indices[i], indices[j]) *
+                                      source.data_.counts_(indices[i], indices[j]);
+                    counts(i, j) += source.data_.counts_(indices[i], indices[j]);
                 } else {
-                    weighted(i, j) += source.data.matrix(indices[j], indices[i]) *
-                                      source.data.counts(indices[j], indices[i]);
-                    counts(i, j) += source.data.counts(indices[j], indices[i]);
+                    weighted(i, j) += source.data_.matrix_(indices[j], indices[i]) *
+                                      source.data_.counts_(indices[j], indices[i]);
+                    counts(i, j) += source.data_.counts_(indices[j], indices[i]);
                 }
             }
         }
     }
 
-    DenseGRM::MatrixData merged = sources.back().data;
+    dense_grm::MatrixData merged = sources.back().data_;
     for (int i = 0; i < count; i++) {
         for (int j = 0; j <= i; j++) {
-            if (counts(i, j) == 0) merged.matrix(i, j) = 0;
-            else merged.matrix(i, j) = weighted(i, j) / counts(i, j);
-            merged.counts(i, j) = counts(i, j);
+            if (counts(i, j) == 0) merged.matrix_(i, j) = 0;
+            else merged.matrix_(i, j) = weighted(i, j) / counts(i, j);
+            merged.counts_(i, j) = counts(i, j);
         }
     }
     LOGGER << "\n"
@@ -121,36 +121,36 @@ DenseGRM::MatrixData GRMMerge::merge(const std::vector<Source>& sources,
     return merged;
 }
 
-void GRMMerge::merge(const std::string& grmListFile, bool binary,
-                     const std::string& outputPrefix, bool outputBinary) {
-    const std::vector<std::string> grmFiles = readFileList(grmListFile, true);
+void grm_merge::merge(const std::string& grm_list_file, bool binary,
+                      const std::string& output_prefix, bool output_binary) {
+    const std::vector<std::string> grm_files = read_file_list(grm_list_file, true);
 
     Samples samples;
-    for (const std::string& grmFile : grmFiles) {
-        const IdFile ids = readIds(grmFile, false, samples);
-        keep_id_map(ids.ids, samples.idMap, samples.keep);
+    for (const std::string& grm_file : grm_files) {
+        const IdFile ids = read_ids(grm_file, false, samples);
+        keep_id_map(ids.ids_, samples.id_map_, samples.keep_);
     }
-    std::vector<std::string> commonIds;
-    for (std::size_t i = 0; i < samples.keep.size(); i++) {
-        commonIds.push_back(samples.familyIds[samples.keep[i]] + ":" +
-                            samples.individualIds[samples.keep[i]]);
+    std::vector<std::string> common_ids;
+    for (std::size_t i = 0; i < samples.keep_.size(); i++) {
+        common_ids.push_back(samples.family_ids_[samples.keep_[i]] + ":" +
+                             samples.individual_ids_[samples.keep_[i]]);
     }
-    const int count = commonIds.size();
+    const int count = common_ids.size();
     if (count == 0) LOGGER.e(0, "no individual is in common among the GRM files.");
     LOGGER << count << " individuals in common in the GRM files." << std::endl;
 
     std::vector<Source> sources;
-    sources.reserve(grmFiles.size());
-    for (std::size_t fileIndex = 0; fileIndex < grmFiles.size(); fileIndex++) {
-        LOGGER << "Reading the GRM from the " << fileIndex + 1 << "th file ..." << std::endl;
-        const IdFile ids = readIds(grmFiles[fileIndex], true, samples);
-        DenseGRM::MatrixData data = DenseGRM::read(
-            grmFiles[fileIndex], static_cast<int>(ids.ids.size()), binary, false, false);
-        sources.push_back({ids.ids, std::move(data)});
+    sources.reserve(grm_files.size());
+    for (std::size_t file_index = 0; file_index < grm_files.size(); file_index++) {
+        LOGGER << "Reading the GRM from the " << file_index + 1 << "th file ..." << std::endl;
+        const IdFile ids = read_ids(grm_files[file_index], true, samples);
+        dense_grm::MatrixData data = dense_grm::read(
+            grm_files[file_index], static_cast<int>(ids.ids_.size()), binary, false, false);
+        sources.push_back({ids.ids_, std::move(data)});
     }
-    const DenseGRM::MatrixData merged = merge(sources, commonIds);
+    const dense_grm::MatrixData merged = merge(sources, common_ids);
 
-    const DenseGRM::Output output{merged.matrix, merged.counts,
-                                  samples.familyIds, samples.individualIds, samples.keep};
-    DenseGRM::write(output, outputPrefix, outputBinary);
+    const dense_grm::Output output{merged.matrix_, merged.counts_,
+                                   samples.family_ids_, samples.individual_ids_, samples.keep_};
+    dense_grm::write(output, output_prefix, output_binary);
 }

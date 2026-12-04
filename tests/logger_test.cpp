@@ -19,19 +19,19 @@ int fail(const std::string& message) {
 
 class Capture {
   public:
-    Capture() : previous(std::cout.rdbuf(output.rdbuf())) {
+    Capture() : previous_(std::cout.rdbuf(output_.rdbuf())) {
     }
     ~Capture() {
         std::cout.flush();
-        std::cout.rdbuf(previous);
+        std::cout.rdbuf(previous_);
     }
     std::string str() const {
-        return output.str();
+        return output_.str();
     }
 
   private:
-    std::ostringstream output;
-    std::streambuf* previous;
+    std::ostringstream output_;
+    std::streambuf* previous_;
 };
 
 template <typename Callback>
@@ -56,20 +56,20 @@ class TempDirectory {
         const auto base = std::filesystem::temp_directory_path();
         const auto stamp = std::chrono::high_resolution_clock::now().time_since_epoch().count();
         for (int attempt = 0; attempt < 100; attempt++) {
-            path = base / ("gcta_logger_test_" + std::to_string(stamp) + "_" + std::to_string(attempt));
-            if (std::filesystem::create_directory(path)) return;
+            path_ = base / ("gcta_logger_test_" + std::to_string(stamp) + "_" + std::to_string(attempt));
+            if (std::filesystem::create_directory(path_)) return;
         }
-        path.clear();
+        path_.clear();
     }
     ~TempDirectory() {
         std::error_code error;
-        std::filesystem::remove_all(path, error);
+        std::filesystem::remove_all(path_, error);
     }
     bool valid() const {
-        return !path.empty();
+        return !path_.empty();
     }
 
-    std::filesystem::path path;
+    std::filesystem::path path_;
 };
 
 std::ios& width_six(std::ios& stream) {
@@ -85,9 +85,9 @@ int main() {
 
     TempDirectory temporary;
     if (!temporary.valid()) return fail("temporary directory creation failed");
-    const auto log_path = temporary.path / "messages.log";
-    const auto ignored_path = temporary.path / "ignored.log";
-    const auto reopened_path = temporary.path / "reopened.log";
+    const auto log_path = temporary.path_ / "messages.log";
+    const auto ignored_path = temporary.path_ / "ignored.log";
+    const auto reopened_path = temporary.path_ / "reopened.log";
 
     LOGGER.open(log_path.string());
     std::string expected;
@@ -99,7 +99,7 @@ int main() {
         LOGGER.w(0, "named warning", "Caution");
         LOGGER.d(1, "debug info");
         LOGGER.d(0, "named debug", "Trace");
-        LOGGER.Log(1, Logger::Type::ERROR, "Error: ", "nonfatal error");
+        LOGGER.Log(1, Logger::Type::Error, "Error: ", "nonfatal error");
     });
     expected += "plain info\n";
     expected += "    Section indented info\n";
@@ -168,7 +168,7 @@ int main() {
         LOGGER << 2.0 << std::endl;
         LOGGER << width_six << 17 << std::endl;
         LOGGER << std::setfill('0') << std::setw(5) << 9 << std::setfill(' ') << std::endl;
-        LOGGER << Logger::Type::PROMPT << "typed stream" << Logger::Type::INFO << std::endl;
+        LOGGER << Logger::Type::Prompt << "typed stream" << Logger::Type::Info << std::endl;
         LOGGER << std::defaultfloat;
     });
     expected += "2.000\n";

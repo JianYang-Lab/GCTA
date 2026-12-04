@@ -8,7 +8,7 @@
 
 using SpMat = Eigen::SparseMatrix<double, Eigen::ColMajor, long long>;
 
-void readSparseGRM(
+void read_sparse_grm(
     const std::string& filename,
     SpMat& fam,
     const std::vector<std::string>& ids,

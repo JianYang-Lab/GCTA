@@ -140,9 +140,9 @@ bool check_variant(bool phased) {
         255, phased ? uint64_t{255} : uint64_t{510}, phased ? uint64_t{255} : uint64_t{383}};
     const uint32_t expected_fij[] = {
         0, phased ? uint32_t{0} : uint32_t{510}, phased ? uint32_t{32512} : uint32_t{256}};
-    return check(first.value == expected_values[0] && second.value == expected_values[1] && third.value == expected_values[2],
+    return check(first.value_ == expected_values[0] && second.value_ == expected_values[1] && third.value_ == expected_values[2],
                  "variant dosages differ") &&
-           check(first.fij == expected_fij[0] && second.fij == expected_fij[1] && third.fij == expected_fij[2],
+           check(first.fij_ == expected_fij[0] && second.fij_ == expected_fij[1] && third.fij_ == expected_fij[2],
                  "variant dosage information differs");
 }
 

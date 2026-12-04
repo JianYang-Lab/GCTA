@@ -57,7 +57,7 @@ class gzfilebuf : public std::streambuf {
      */
     bool
     is_open() const {
-        return (file != nullptr);
+        return (file_ != nullptr);
     }
 
     /**
@@ -187,12 +187,12 @@ class gzfilebuf : public std::streambuf {
     /**
      *  Underlying file pointer.
      */
-    gzFile file = nullptr;
+    gzFile file_ = nullptr;
 
     /**
      *  Mode in which file was opened.
      */
-    std::ios_base::openmode io_mode = std::ios_base::openmode(0);
+    std::ios_base::openmode io_mode_ = std::ios_base::openmode(0);
 
     /**
      *  @brief  True if this object owns file descriptor.
@@ -200,7 +200,7 @@ class gzfilebuf : public std::streambuf {
      *  This makes the class responsible for closing the file
      *  upon destruction.
      */
-    bool own_fd = false;
+    bool own_fd_ = false;
 
     /**
      *  @brief  Stream buffer.
@@ -208,7 +208,7 @@ class gzfilebuf : public std::streambuf {
      *  For simplicity this remains allocated on the free store for the
      *  entire life span of the gzfilebuf object, unless replaced by setbuf.
      */
-    char_type* buffer = nullptr;
+    char_type* buffer_ = nullptr;
 
     /**
      *  @brief  Stream buffer size.
@@ -216,7 +216,7 @@ class gzfilebuf : public std::streambuf {
      *  Defaults to system default buffer size (typically 8192 bytes).
      *  Modified by setbuf.
      */
-    std::streamsize buffer_size = BUFSIZ;
+    std::streamsize buffer_size_ = BUFSIZ;
 
     /**
      *  @brief  True if this object owns stream buffer.
@@ -224,7 +224,7 @@ class gzfilebuf : public std::streambuf {
      *  This makes the class responsible for deleting the buffer
      *  upon destruction.
      */
-    bool own_buffer = true;
+    bool own_buffer_ = true;
 };
 
 /*****************************************************************************/
@@ -261,7 +261,7 @@ class gzifstream : public std::istream {
      */
     gzfilebuf*
     rdbuf() const {
-        return const_cast<gzfilebuf*>(&sb);
+        return const_cast<gzfilebuf*>(&sb_);
     }
 
     /**
@@ -270,7 +270,7 @@ class gzifstream : public std::istream {
      */
     bool
     is_open() {
-        return sb.is_open();
+        return sb_.is_open();
     }
 
     /**
@@ -313,7 +313,7 @@ class gzifstream : public std::istream {
     /**
      *  Underlying stream buffer.
      */
-    gzfilebuf sb;
+    gzfilebuf sb_;
 };
 
 /*****************************************************************************/
@@ -350,7 +350,7 @@ class gzofstream : public std::ostream {
      */
     gzfilebuf*
     rdbuf() const {
-        return const_cast<gzfilebuf*>(&sb);
+        return const_cast<gzfilebuf*>(&sb_);
     }
 
     /**
@@ -359,7 +359,7 @@ class gzofstream : public std::ostream {
      */
     bool
     is_open() {
-        return sb.is_open();
+        return sb_.is_open();
     }
 
     /**
@@ -402,7 +402,7 @@ class gzofstream : public std::ostream {
     /**
      *  Underlying stream buffer.
      */
-    gzfilebuf sb;
+    gzfilebuf sb_;
 };
 
 /*****************************************************************************/
@@ -429,11 +429,11 @@ class gzomanip2 {
 
   private:
     // Underlying manipulator function
-    gzofstream& (*func)(gzofstream&, T1, T2);
+    gzofstream& (*func_)(gzofstream&, T1, T2);
 
     // Arguments for manipulator function
-    T1 val1;
-    T2 val2;
+    T1 val1_;
+    T2 val2_;
 };
 
 /*****************************************************************************/
@@ -450,14 +450,14 @@ template <typename T1, typename T2>
 inline gzomanip2<T1, T2>::gzomanip2(gzofstream& (*manipulator)(gzofstream&, T1, T2),
                                     T1 v1,
                                     T2 v2)
-    : func(manipulator), val1(v1), val2(v2) {
+    : func_(manipulator), val1_(v1), val2_(v2) {
 }
 
 // Insertor applies underlying manipulator function to stream
 template <typename T1, typename T2>
 inline gzofstream&
 operator<<(gzofstream& stream, const gzomanip2<T1, T2>& manipulator) {
-    return (*manipulator.func)(stream, manipulator.val1, manipulator.val2);
+    return (*manipulator.func_)(stream, manipulator.val1_, manipulator.val2_);
 }
 
 // Insert this onto stream to simplify setting of compression level

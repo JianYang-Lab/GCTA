@@ -17,12 +17,12 @@
 #include <vector>
 
 template <typename Scalar>
-GRMAlignment::Matrix<Scalar> GRMAlignment::copyMatrix(const Matrix<Scalar>& source, const std::vector<int>& kp) {
-    const unsigned long numIndi = kp.size();
+grm_alignment::Matrix<Scalar> grm_alignment::copy_matrix(const Matrix<Scalar>& source, const std::vector<int>& kp) {
+    const unsigned long num_indi = kp.size();
     unsigned long i = 0, j = 0;
-    Matrix<Scalar> result(numIndi, numIndi);
+    Matrix<Scalar> result(num_indi, num_indi);
     #pragma omp parallel for private(j)
-    for (i = 0; i < numIndi; i++) {
+    for (i = 0; i < num_indi; i++) {
         for (j = 0; j <= i; j++) {
             result(j, i) = result(i, j) = source(kp[i], kp[j]);
         }
@@ -31,12 +31,12 @@ GRMAlignment::Matrix<Scalar> GRMAlignment::copyMatrix(const Matrix<Scalar>& sour
 }
 
 template <typename Scalar>
-GRMAlignment::Matrix<Scalar> GRMAlignment::alignMatrix(const Matrix<Scalar>& source, const std::vector<int>& kp) {
-    const unsigned long numIndi = kp.size();
+grm_alignment::Matrix<Scalar> grm_alignment::align_matrix(const Matrix<Scalar>& source, const std::vector<int>& kp) {
+    const unsigned long num_indi = kp.size();
     unsigned long j = 0, k = 0;
-    Matrix<Scalar> result(numIndi, numIndi);
+    Matrix<Scalar> result(num_indi, num_indi);
     #pragma omp parallel for private(k)
-    for (j = 0; j < numIndi; j++) {
+    for (j = 0; j < num_indi; j++) {
         for (k = 0; k <= j; k++) {
             if (kp[j] >= kp[k]) result(k, j) = result(j, k) = source(kp[j], kp[k]);
             else result(k, j) = result(j, k) = source(kp[k], kp[j]);
@@ -45,79 +45,79 @@ GRMAlignment::Matrix<Scalar> GRMAlignment::alignMatrix(const Matrix<Scalar>& sou
     return result;
 }
 
-void GRMAlignment::align(const std::string& grmListFile, bool binary) {
-    const std::vector<std::string> grmFiles = GRMMerge::readFileList(grmListFile, true);
+void grm_alignment::align(const std::string& grm_list_file, bool binary) {
+    const std::vector<std::string> grm_files = grm_merge::read_file_list(grm_list_file, true);
 
-    GRMMerge::Samples samples;
-    for (const std::string& grmFile : grmFiles) {
-        const GRMMerge::IdFile ids = GRMMerge::readIds(grmFile, false, samples);
-        keep_id_map(ids.ids, samples.idMap, samples.keep);
+    grm_merge::Samples samples;
+    for (const std::string& grm_file : grm_files) {
+        const grm_merge::IdFile ids = grm_merge::read_ids(grm_file, false, samples);
+        keep_id_map(ids.ids_, samples.id_map_, samples.keep_);
     }
-    if (samples.keep.empty()) LOGGER.e(0, "no individual is in common among the GRM files.");
-    LOGGER << samples.keep.size() << " individuals are in common among the GRM files." << std::endl;
+    if (samples.keep_.empty()) LOGGER.e(0, "no individual is in common among the GRM files.");
+    LOGGER << samples.keep_.size() << " individuals are in common among the GRM files." << std::endl;
 
     std::vector<Source> sources;
-    sources.reserve(grmFiles.size());
-    for (std::size_t fileIndex = 0; fileIndex < grmFiles.size(); fileIndex++) {
-        LOGGER << "Reading the GRM from the " << fileIndex + 1 << "th file ..." << std::endl;
-        const GRMMerge::IdFile ids = GRMMerge::readIds(grmFiles[fileIndex], true, samples);
-        DenseGRM::MatrixData data = DenseGRM::read(
-            grmFiles[fileIndex], static_cast<int>(ids.ids.size()), binary, false, false);
-        sources.push_back({grmFiles[fileIndex], ids.ids, std::move(data)});
+    sources.reserve(grm_files.size());
+    for (std::size_t file_index = 0; file_index < grm_files.size(); file_index++) {
+        LOGGER << "Reading the GRM from the " << file_index + 1 << "th file ..." << std::endl;
+        const grm_merge::IdFile ids = grm_merge::read_ids(grm_files[file_index], true, samples);
+        dense_grm::MatrixData data = dense_grm::read(
+            grm_files[file_index], static_cast<int>(ids.ids_.size()), binary, false, false);
+        sources.push_back({grm_files[file_index], ids.ids_, std::move(data)});
     }
-    GRMAlignment::write(sources, samples.familyIds, samples.individualIds, samples.keep);
+    grm_alignment::write(sources, samples.family_ids_, samples.individual_ids_, samples.keep_);
 }
 
-std::vector<DenseGRM::MatrixData> GRMAlignment::write(
+std::vector<dense_grm::MatrixData> grm_alignment::write(
     const std::vector<Source>& sources,
-    const std::vector<std::string>& familyIds,
-    const std::vector<std::string>& individualIds,
+    const std::vector<std::string>& family_ids,
+    const std::vector<std::string>& individual_ids,
     const std::vector<int>& keep) {
-    std::vector<std::string> commonIds;
-    std::vector<std::string> commonFamilyIds;
-    std::vector<std::string> commonIndividualIds;
-    std::vector<int> outputKeep(keep.size());
-    const int numKept = static_cast<int>(keep.size());
-    for (int i = 0; i < numKept; i++) {
-        commonIds.push_back(familyIds[keep[i]] + ":" + individualIds[keep[i]]);
-        commonFamilyIds.push_back(familyIds[keep[i]]);
-        commonIndividualIds.push_back(individualIds[keep[i]]);
-        outputKeep[i] = i;
+    std::vector<std::string> common_ids;
+    std::vector<std::string> common_family_ids;
+    std::vector<std::string> common_individual_ids;
+    std::vector<int> output_keep(keep.size());
+    const int num_kept = static_cast<int>(keep.size());
+    for (int i = 0; i < num_kept; i++) {
+        common_ids.push_back(family_ids[keep[i]] + ":" + individual_ids[keep[i]]);
+        common_family_ids.push_back(family_ids[keep[i]]);
+        common_individual_ids.push_back(individual_ids[keep[i]]);
+        output_keep[i] = i;
     }
 
-    std::vector<DenseGRM::MatrixData> aligned;
+    std::vector<dense_grm::MatrixData> aligned;
     aligned.reserve(sources.size());
     for (const auto& source : sources) {
         std::vector<int> indices;
-        lookupIndices(commonIds, source.ids, indices);
-        const int count = commonIds.size();
-        DenseGRM::MatrixData current;
-        current.matrix = Eigen::MatrixXd::Zero(count, count);
-        current.counts = Eigen::MatrixXf::Zero(count, count);
+        lookup_indices(common_ids, source.ids_, indices);
+        const int count = common_ids.size();
+        dense_grm::MatrixData current;
+        current.matrix_ = Eigen::MatrixXd::Zero(count, count);
+        current.counts_ = Eigen::MatrixXf::Zero(count, count);
         for (int i = 0; i < count; i++) {
             for (int j = 0; j <= i; j++) {
                 if (indices[i] >= indices[j]) {
-                    current.matrix(i, j) = source.data.matrix(indices[i], indices[j]) *
-                                           source.data.counts(indices[i], indices[j]);
-                    current.counts(i, j) = source.data.counts(indices[i], indices[j]);
+                    current.matrix_(i, j) = source.data_.matrix_(indices[i], indices[j]) *
+                                            source.data_.counts_(indices[i], indices[j]);
+                    current.counts_(i, j) = source.data_.counts_(indices[i], indices[j]);
                 } else {
-                    current.matrix(i, j) = source.data.matrix(indices[j], indices[i]) *
-                                           source.data.counts(indices[j], indices[i]);
-                    current.counts(i, j) = source.data.counts(indices[j], indices[i]);
+                    current.matrix_(i, j) = source.data_.matrix_(indices[j], indices[i]) *
+                                            source.data_.counts_(indices[j], indices[i]);
+                    current.counts_(i, j) = source.data_.counts_(indices[j], indices[i]);
                 }
             }
         }
         for (int i = 0; i < count; i++) {
             for (int j = 0; j <= i; j++) {
-                if (current.counts(i, j) == 0) current.matrix(i, j) = 0;
-                else current.matrix(i, j) = current.matrix(i, j) / current.counts(i, j);
-                current.counts(i, j) = current.counts(i, j);
+                if (current.counts_(i, j) == 0) current.matrix_(i, j) = 0;
+                else current.matrix_(i, j) = current.matrix_(i, j) / current.counts_(i, j);
+                current.counts_(i, j) = current.counts_(i, j);
             }
         }
 
-        DenseGRM::Output output{current.matrix, current.counts,
-                                commonFamilyIds, commonIndividualIds, outputKeep};
-        DenseGRM::write(output, source.prefix + ".aligned", true);
+        dense_grm::Output output{current.matrix_, current.counts_,
+                                 common_family_ids, common_individual_ids, output_keep};
+        dense_grm::write(output, source.prefix_ + ".aligned", true);
         aligned.push_back(std::move(current));
     }
     LOGGER << "\n"
@@ -125,7 +125,7 @@ std::vector<DenseGRM::MatrixData> GRMAlignment::write(
     return aligned;
 }
 
-template GRMAlignment::Matrix<float> GRMAlignment::copyMatrix<float>(const Matrix<float>&, const std::vector<int>&);
-template GRMAlignment::Matrix<double> GRMAlignment::copyMatrix<double>(const Matrix<double>&, const std::vector<int>&);
-template GRMAlignment::Matrix<float> GRMAlignment::alignMatrix<float>(const Matrix<float>&, const std::vector<int>&);
-template GRMAlignment::Matrix<double> GRMAlignment::alignMatrix<double>(const Matrix<double>&, const std::vector<int>&);
+template grm_alignment::Matrix<float> grm_alignment::copy_matrix<float>(const Matrix<float>&, const std::vector<int>&);
+template grm_alignment::Matrix<double> grm_alignment::copy_matrix<double>(const Matrix<double>&, const std::vector<int>&);
+template grm_alignment::Matrix<float> grm_alignment::align_matrix<float>(const Matrix<float>&, const std::vector<int>&);
+template grm_alignment::Matrix<double> grm_alignment::align_matrix<double>(const Matrix<double>&, const std::vector<int>&);

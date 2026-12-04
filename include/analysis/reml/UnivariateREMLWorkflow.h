@@ -5,50 +5,50 @@
 #include <string>
 #include <vector>
 
-namespace UnivariateREMLWorkflow {
-// Traits are 1-based positions in the phenotype file, as in REMLInput.
-// cutoff, adjustmentFactor and dosageCompensation keep the legacy -2
+namespace univariate_reml_workflow {
+// Traits are 1-based positions in the phenotype file, as in reml_input.
+// cutoff_, adjustment_factor_ and dosage_compensation_ keep the legacy -2
 // sentinels, so a value above -1 enables the corresponding GRM step.
 struct Options {
-    std::string grmFile;
-    bool multiGrm = false;
-    bool inputBinary = true;
-    std::string phenotypeFile;
-    int selectedTrait = 1;
-    std::string quantitativeCovariateFile;
-    std::string covariateFile;
-    std::string quantitativeEnvironmentFile;
-    std::string environmentFile;
-    std::string keepFile;
-    std::string removeFile;
-    std::string sexFile;
-    std::string weightFile;
-    double cutoff = -2.0;
-    double adjustmentFactor = -2.0;
-    int dosageCompensation = -2;
-    bool predictRandomEffects = false;
-    bool estimateFixedEffects = false;
-    bool estimateFixedEffectVariance = false;
-    int remlMethod = 0;
-    int maxIterations = 100;
-    REMLInversion::Policy inversion;
-    std::vector<double> priorProportions;
-    std::vector<double> priorVariances;
-    std::vector<int> reducedComponentDrop;
-    bool noLikelihoodRatioTest = false;
-    double prevalence = -2.0;
-    bool noConstraint = false;
-    bool associationOnly = false;
-    bool withinFamily = false;
-    bool bending = false;
-    bool unitDiagonal = false;
-    bool fixedVariance = false;
-    bool forceConverge = false;
-    bool noConverge = false;
-    bool allowConstrainedRun = false;
-    bool crossValidation = false;
-    std::string outputPrefix;
+    std::string grm_file_;
+    bool multi_grm_ = false;
+    bool input_binary_ = true;
+    std::string phenotype_file_;
+    int selected_trait_ = 1;
+    std::string quantitative_covariate_file_;
+    std::string covariate_file_;
+    std::string quantitative_environment_file_;
+    std::string environment_file_;
+    std::string keep_file_;
+    std::string remove_file_;
+    std::string sex_file_;
+    std::string weight_file_;
+    double cutoff_ = -2.0;
+    double adjustment_factor_ = -2.0;
+    int dosage_compensation_ = -2;
+    bool predict_random_effects_ = false;
+    bool estimate_fixed_effects_ = false;
+    bool estimate_fixed_effect_variance_ = false;
+    int reml_method_ = 0;
+    int max_iterations_ = 100;
+    reml_inversion::Policy inversion_;
+    std::vector<double> prior_proportions_;
+    std::vector<double> prior_variances_;
+    std::vector<int> reduced_component_drop_;
+    bool no_likelihood_ratio_test_ = false;
+    double prevalence_ = -2.0;
+    bool no_constraint_ = false;
+    bool association_only_ = false;
+    bool within_family_ = false;
+    bool bending_ = false;
+    bool unit_diagonal_ = false;
+    bool fixed_variance_ = false;
+    bool force_converge_ = false;
+    bool no_converge_ = false;
+    bool allow_constrained_run_ = false;
+    bool cross_validation_ = false;
+    std::string output_prefix_;
 };
 
 void run(const Options& options);
-} // namespace UnivariateREMLWorkflow
+} // namespace univariate_reml_workflow

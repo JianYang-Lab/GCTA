@@ -11,49 +11,49 @@
 #include <utility>
 #include <vector>
 
-namespace MultiFileMerge {
-int updateKeep(const FamRecords& records,
-               const std::string& famfile,
-               FamRecords& merged,
-               std::map<std::string, int>& idMap,
-               std::vector<int>& keep) {
-    const int nindi_buf = records.fid.size();
-    if (merged.fid.empty()) {
+namespace multi_file_merge {
+int update_keep(const FamRecords& records,
+                const std::string& famfile,
+                FamRecords& merged,
+                std::map<std::string, int>& id_map,
+                std::vector<int>& keep) {
+    const int nindi_buf = records.fid_.size();
+    if (merged.fid_.empty()) {
         merged = records;
         keep.clear();
-        idMap.clear();
+        id_map.clear();
         int size = 0;
         for (int i = 0; i < nindi_buf; i++) {
             keep.push_back(i);
-            idMap.insert(std::make_pair(merged.fid[i] + ":" + merged.pid[i], i));
-            if (size == static_cast<int>(idMap.size())) {
-                LOGGER.e(0, "duplicated individual IDs found: " + merged.fid[i] + " " + merged.pid[i] + ".");
+            id_map.insert(std::make_pair(merged.fid_[i] + ":" + merged.pid_[i], i));
+            if (size == static_cast<int>(id_map.size())) {
+                LOGGER.e(0, "duplicated individual IDs found: " + merged.fid_[i] + " " + merged.pid_[i] + ".");
             }
-            size = idMap.size();
+            size = id_map.size();
         }
     } else {
         for (int i = 0; i < nindi_buf; i++) {
-            const std::string indi_str = records.fid[i] + ":" + records.pid[i];
-            const auto iter = idMap.find(indi_str);
-            if (iter != idMap.end()) {
+            const std::string indi_str = records.fid_[i] + ":" + records.pid_[i];
+            const auto iter = id_map.find(indi_str);
+            if (iter != id_map.end()) {
                 const int indx = iter->second;
-                if (records.faId[i] != merged.faId[indx]) {
-                    LOGGER.e(0, "inconsistent paternal IDs found, " + records.fid[i] + " " + records.pid[i] + ", from [" + famfile + "].");
+                if (records.fa_id_[i] != merged.fa_id_[indx]) {
+                    LOGGER.e(0, "inconsistent paternal IDs found, " + records.fid_[i] + " " + records.pid_[i] + ", from [" + famfile + "].");
                 }
-                if (records.moId[i] != merged.moId[indx]) {
-                    LOGGER.e(0, "inconsistent maternal IDs found, " + records.fid[i] + " " + records.pid[i] + ", from [" + famfile + "].");
+                if (records.mo_id_[i] != merged.mo_id_[indx]) {
+                    LOGGER.e(0, "inconsistent maternal IDs found, " + records.fid_[i] + " " + records.pid_[i] + ", from [" + famfile + "].");
                 }
-                if (records.sex[i] != merged.sex[indx]) {
-                    LOGGER.e(0, "inconsistent gender found, " + records.fid[i] + " " + records.pid[i] + ", from [" + famfile + "].");
+                if (records.sex_[i] != merged.sex_[indx]) {
+                    LOGGER.e(0, "inconsistent gender found, " + records.fid_[i] + " " + records.pid_[i] + ", from [" + famfile + "].");
                 }
-                if (records.pheno[i] != merged.pheno[indx]) {
-                    LOGGER.e(0, "inconsistent phenotype found, " + records.fid[i] + " " + records.pid[i] + ", from [" + famfile + "].");
+                if (records.pheno_[i] != merged.pheno_[indx]) {
+                    LOGGER.e(0, "inconsistent phenotype found, " + records.fid_[i] + " " + records.pid_[i] + ", from [" + famfile + "].");
                 }
                 if (i != indx) {
                     LOGGER.e(0, "inconsistent order of individuals found from [" + famfile + "]. Please make sure that the order of individuals is the same across the fam files.");
                 }
             } else {
-                LOGGER.e(0, "unexpected individual ID found, " + records.fid[i] + " " + records.pid[i] + ", from [" + famfile + "].");
+                LOGGER.e(0, "unexpected individual ID found, " + records.fid_[i] + " " + records.pid_[i] + ", from [" + famfile + "].");
             }
         }
     }
@@ -61,8 +61,8 @@ int updateKeep(const FamRecords& records,
 }
 
 namespace {
-std::string duplicatedSnpName(const std::string& name, int chr, int bp,
-                              const std::string& a1, const std::string& a2) {
+std::string duplicated_snp_name(const std::string& name, int chr, int bp,
+                                const std::string& a1, const std::string& a2) {
     std::stringstream ss;
     ss << "chr" << chr + 1 << ":" << bp << ":" << a1 << a2;
     LOGGER.w(0, "Duplicated SNP ID " + name + " has been changed to " + ss.str() + ".");
@@ -70,56 +70,56 @@ std::string duplicatedSnpName(const std::string& name, int chr, int bp,
 }
 } // namespace
 
-void updateInclude(BimRecords& records, int fileIndex,
-                   std::map<std::string, std::string>& snpNamePerChr,
-                   BimRecords& merged) {
-    for (size_t i = 0; i < records.snpId.size(); i++) {
-        if (snpNamePerChr.find(records.snpId[i]) != snpNamePerChr.end()) {
-            records.snpId[i] = duplicatedSnpName(records.snpId[i], records.chr[i],
-                                                 records.bp[i], records.allele1[i], records.allele2[i]);
+void update_include(BimRecords& records, int file_index,
+                    std::map<std::string, std::string>& snp_name_per_chr,
+                    BimRecords& merged) {
+    for (size_t i = 0; i < records.snp_id_.size(); i++) {
+        if (snp_name_per_chr.find(records.snp_id_[i]) != snp_name_per_chr.end()) {
+            records.snp_id_[i] = duplicated_snp_name(records.snp_id_[i], records.chr_[i],
+                                                     records.bp_[i], records.allele1_[i], records.allele2_[i]);
         }
-        snpNamePerChr.insert(std::make_pair(records.snpId[i],
-                                            std::to_string(fileIndex) + ":" + std::to_string(i)));
+        snp_name_per_chr.insert(std::make_pair(records.snp_id_[i],
+                                               std::to_string(file_index) + ":" + std::to_string(i)));
     }
 
-    merged.chr.insert(merged.chr.end(), records.chr.begin(), records.chr.end());
-    merged.snpId.insert(merged.snpId.end(), records.snpId.begin(), records.snpId.end());
-    merged.genetDst.insert(merged.genetDst.end(), records.genetDst.begin(), records.genetDst.end());
-    merged.bp.insert(merged.bp.end(), records.bp.begin(), records.bp.end());
-    merged.allele1.insert(merged.allele1.end(), records.allele1.begin(), records.allele1.end());
-    merged.allele2.insert(merged.allele2.end(), records.allele2.begin(), records.allele2.end());
+    merged.chr_.insert(merged.chr_.end(), records.chr_.begin(), records.chr_.end());
+    merged.snp_id_.insert(merged.snp_id_.end(), records.snp_id_.begin(), records.snp_id_.end());
+    merged.genet_dst_.insert(merged.genet_dst_.end(), records.genet_dst_.begin(), records.genet_dst_.end());
+    merged.bp_.insert(merged.bp_.end(), records.bp_.begin(), records.bp_.end());
+    merged.allele1_.insert(merged.allele1_.end(), records.allele1_.begin(), records.allele1_.end());
+    merged.allele2_.insert(merged.allele2_.end(), records.allele2_.begin(), records.allele2_.end());
 }
 
 // Removes entries of chrMap whose SNP is absent from idMap.
-void pruneChrMap(std::map<std::string, std::string>& chrMap,
-                 const std::map<std::string, int>& idMap) {
-    std::map<std::string, std::string> chr_map_copy(chrMap);
-    for (const auto& item : idMap) chr_map_copy.erase(item.first);
-    for (const auto& item : chr_map_copy) chrMap.erase(item.first);
+void prune_chr_map(std::map<std::string, std::string>& chr_map,
+                   const std::map<std::string, int>& id_map) {
+    std::map<std::string, std::string> chr_map_copy(chr_map);
+    for (const auto& item : id_map) chr_map_copy.erase(item.first);
+    for (const auto& item : chr_map_copy) chr_map.erase(item.first);
 }
 
 // Splits each "file:row" position from snpNamePerChr, groups the pairs by
 // file and maps them to raw SNP indices; each file's list is stable-sorted.
-void retrieveSnp(const std::map<std::string, std::string>& snpNamePerChr,
-                 const std::map<std::string, int>& snpIdMap,
-                 std::vector<std::vector<std::pair<int, int>>>& rsnp,
-                 int fileCount) {
+void retrieve_snp(const std::map<std::string, std::string>& snp_name_per_chr,
+                  const std::map<std::string, int>& snp_id_map,
+                  std::vector<std::vector<std::pair<int, int>>>& rsnp,
+                  int file_count) {
     rsnp.clear();
-    rsnp.resize(fileCount);
+    rsnp.resize(file_count);
     // Legacy parallel iteration: both maps are keyed by the same SNP names
     // with identical ordering, so index-walking preserves the pairing.
-    auto iter2 = snpIdMap.begin();
-    for (auto iter1 = snpNamePerChr.begin(); iter1 != snpNamePerChr.end(); iter1++, iter2++) {
+    auto iter2 = snp_id_map.begin();
+    for (auto iter1 = snp_name_per_chr.begin(); iter1 != snp_name_per_chr.end(); iter1++, iter2++) {
         std::vector<std::string> fields;
         const std::string position = iter1->second;
         const char separator[] = ":";
-        const int count = splitFields(position, fields, separator);
+        const int count = split_fields(position, fields, separator);
         (void)count;
-        const int fileIndex = std::atoi(fields[0].c_str());
-        rsnp[fileIndex].emplace_back(std::atoi(fields[1].c_str()), iter2->second);
+        const int file_index = std::atoi(fields[0].c_str());
+        rsnp[file_index].emplace_back(std::atoi(fields[1].c_str()), iter2->second);
     }
-    for (int i = 0; i < fileCount; i++) {
+    for (int i = 0; i < file_count; i++) {
         std::stable_sort(rsnp[i].begin(), rsnp[i].end());
     }
 }
-} // namespace MultiFileMerge
+} // namespace multi_file_merge

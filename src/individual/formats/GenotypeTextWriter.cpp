@@ -10,54 +10,54 @@
 #include <string>
 #include <vector>
 
-void GenotypeTextWriter::writeXMat(bool missWithMu, bool standardize, const Input& input,
-                                   const std::string& outputPrefix) {
-    const int markerCount = input.include.size();
-    std::vector<double> markerSd;
+void genotype_text_writer::write_x_mat(bool miss_with_mu, bool standardize, const Input& input,
+                                       const std::string& output_prefix) {
+    const int marker_count = input.include_.size();
+    std::vector<double> marker_sd;
     if (standardize) {
-        markerSd.resize(markerCount);
-        for (int j = 0; j < markerCount; j++) {
-            const int marker = input.include[j];
-            markerSd[j] = input.mu[marker] * (1.0 - 0.5 * input.mu[marker]);
-            if (std::fabs(markerSd[j]) < 1.0e-50) markerSd[j] = 0.0;
-            else markerSd[j] = std::sqrt(1.0 / markerSd[j]);
+        marker_sd.resize(marker_count);
+        for (int j = 0; j < marker_count; j++) {
+            const int marker = input.include_[j];
+            marker_sd[j] = input.mu_[marker] * (1.0 - 0.5 * input.mu_[marker]);
+            if (std::fabs(marker_sd[j]) < 1.0e-50) marker_sd[j] = 0.0;
+            else marker_sd[j] = std::sqrt(1.0 / marker_sd[j]);
         }
     }
 
-    const std::string outputFile = outputPrefix + ".xmat.gz";
+    const std::string output_file = output_prefix + ".xmat.gz";
     gzofstream output;
-    output.open(outputFile.c_str());
-    if (!output.is_open()) LOGGER.e(0, "cannot open the file [" + outputFile + "] to write.");
-    LOGGER << "Saving the recoded genotype matrix to the file [" + outputFile + "]." << std::endl;
+    output.open(output_file.c_str());
+    if (!output.is_open()) LOGGER.e(0, "cannot open the file [" + output_file + "] to write.");
+    LOGGER << "Saving the recoded genotype matrix to the file [" + output_file + "]." << std::endl;
     output << "FID IID ";
-    for (int j = 0; j < markerCount; j++) output << input.snpNames[input.include[j]] << " ";
+    for (int j = 0; j < marker_count; j++) output << input.snp_names_[input.include_[j]] << " ";
     output << std::endl;
     output << "Reference Allele ";
-    for (int j = 0; j < markerCount; j++) output << input.referenceAlleles[input.include[j]] << " ";
+    for (int j = 0; j < marker_count; j++) output << input.reference_alleles_[input.include_[j]] << " ";
     output << std::endl;
 
-    for (std::size_t i = 0; i < input.keep.size(); i++) {
-        const int sample = input.keep[i];
-        output << input.familyIds[sample] << ' ' << input.individualIds[sample] << ' ';
-        for (int j = 0; j < markerCount; j++) {
-            const int marker = input.include[j];
+    for (std::size_t i = 0; i < input.keep_.size(); i++) {
+        const int sample = input.keep_[i];
+        output << input.family_ids_[sample] << ' ' << input.individual_ids_[sample] << ' ';
+        for (int j = 0; j < marker_count; j++) {
+            const int marker = input.include_[j];
             bool valid;
             double value;
-            if (input.dosageMode) {
-                valid = input.dosage[sample][marker] < 1e5;
-                value = input.dosage[sample][marker];
+            if (input.dosage_mode_) {
+                valid = input.dosage_[sample][marker] < 1e5;
+                value = input.dosage_[sample][marker];
             } else {
-                valid = !input.snp1[marker][sample] || input.snp2[marker][sample];
-                value = input.snp1[marker][sample] + input.snp2[marker][sample];
+                valid = !input.snp1_[marker][sample] || input.snp2_[marker][sample];
+                value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
             }
             if (valid) {
-                if (input.firstAlleles[marker] != input.referenceAlleles[marker]) value = 2.0 - value;
-                if (standardize) value = (value - input.mu[marker]) * markerSd[j];
+                if (input.first_alleles_[marker] != input.reference_alleles_[marker]) value = 2.0 - value;
+                if (standardize) value = (value - input.mu_[marker]) * marker_sd[j];
                 output << value << ' ';
             } else if (standardize) {
                 output << "0 ";
-            } else if (missWithMu) {
-                output << input.mu[marker] << ' ';
+            } else if (miss_with_mu) {
+                output << input.mu_[marker] << ' ';
             } else {
                 output << "NA ";
             }
@@ -65,18 +65,18 @@ void GenotypeTextWriter::writeXMat(bool missWithMu, bool standardize, const Inpu
         output << std::endl;
     }
     output.close();
-    LOGGER << "The recoded genotype matrix has been saved in the file [" + outputFile + "] (in compressed text format)." << std::endl;
+    LOGGER << "The recoded genotype matrix has been saved in the file [" + output_file + "] (in compressed text format)." << std::endl;
 }
 
-void GenotypeTextWriter::writeFrequencies(const Input& input, const std::string& outputPrefix) {
-    const std::string outputFile = outputPrefix + ".freq";
-    std::ofstream output(outputFile);
-    if (!output) LOGGER.e(0, "cannot open the file [" + outputFile + "] to write.");
-    LOGGER << "Writing allele frequencies of " << input.include.size() << " SNPs to [" + outputFile + "]." << std::endl;
-    for (int marker : input.include) {
-        output << input.snpNames[marker] << "\t" << input.referenceAlleles[marker] << "\t"
-               << std::setprecision(15) << input.mu[marker] * 0.5 << std::endl;
+void genotype_text_writer::write_frequencies(const Input& input, const std::string& output_prefix) {
+    const std::string output_file = output_prefix + ".freq";
+    std::ofstream output(output_file);
+    if (!output) LOGGER.e(0, "cannot open the file [" + output_file + "] to write.");
+    LOGGER << "Writing allele frequencies of " << input.include_.size() << " SNPs to [" + output_file + "]." << std::endl;
+    for (int marker : input.include_) {
+        output << input.snp_names_[marker] << "\t" << input.reference_alleles_[marker] << "\t"
+               << std::setprecision(15) << input.mu_[marker] * 0.5 << std::endl;
     }
     output.close();
-    LOGGER << "Allele frequencies of " << input.include.size() << " SNPs have been saved in the file [" + outputFile + "]." << std::endl;
+    LOGGER << "Allele frequencies of " << input.include_.size() << " SNPs have been saved in the file [" + output_file + "]." << std::endl;
 }

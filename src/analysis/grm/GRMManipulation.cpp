@@ -8,14 +8,14 @@
 #include <string>
 #include <vector>
 
-std::vector<std::string> GRMManipulation::correlatedSamples(
+std::vector<std::string> grm_manipulation::correlated_samples(
     const Eigen::MatrixXd& matrix, const std::vector<int>& keep,
-    const std::vector<std::string>& familyIds,
-    const std::vector<std::string>& individualIds, double cutoff) {
+    const std::vector<std::string>& family_ids,
+    const std::vector<std::string>& individual_ids, double cutoff) {
     std::vector<int> first;
     std::vector<int> second;
-    const int numKept = static_cast<int>(keep.size());
-    for (int i = 0; i < numKept; i++) {
+    const int num_kept = static_cast<int>(keep.size());
+    for (int i = 0; i < num_kept; i++) {
         for (int j = 0; j < i; j++) {
             if (matrix(keep[i], keep[j]) > cutoff) {
                 first.push_back(keep[i]);
@@ -24,22 +24,22 @@ std::vector<std::string> GRMManipulation::correlatedSamples(
         }
     }
 
-    std::vector<int> uniqueIds(first);
-    uniqueIds.insert(uniqueIds.end(), second.begin(), second.end());
-    std::stable_sort(uniqueIds.begin(), uniqueIds.end());
-    uniqueIds.erase(std::unique(uniqueIds.begin(), uniqueIds.end()), uniqueIds.end());
+    std::vector<int> unique_ids(first);
+    unique_ids.insert(unique_ids.end(), second.begin(), second.end());
+    std::stable_sort(unique_ids.begin(), unique_ids.end());
+    unique_ids.erase(std::unique(unique_ids.begin(), unique_ids.end()), unique_ids.end());
     std::map<int, int> counts;
-    for (int id : uniqueIds) {
+    for (int id : unique_ids) {
         const int count = std::count(first.begin(), first.end(), id) +
                           std::count(second.begin(), second.end(), id);
         counts.insert({id, count});
     }
 
-    const int numCorrelated = static_cast<int>(first.size());
-    for (int i = 0; i < numCorrelated; i++) {
-        const auto firstCount = counts.find(first[i]);
-        const auto secondCount = counts.find(second[i]);
-        if (firstCount->second < secondCount->second) {
+    const int num_correlated = static_cast<int>(first.size());
+    for (int i = 0; i < num_correlated; i++) {
+        const auto first_count = counts.find(first[i]);
+        const auto second_count = counts.find(second[i]);
+        if (first_count->second < second_count->second) {
             const int swap_value = first[i];
             first[i] = second[i];
             second[i] = swap_value;
@@ -49,86 +49,86 @@ std::vector<std::string> GRMManipulation::correlatedSamples(
     std::stable_sort(first.begin(), first.end());
     first.erase(std::unique(first.begin(), first.end()), first.end());
     std::vector<std::string> removed;
-    for (int id : first) removed.push_back(familyIds[id] + ":" + individualIds[id]);
+    for (int id : first) removed.push_back(family_ids[id] + ":" + individual_ids[id]);
     return removed;
 }
 
-void GRMManipulation::subset(Eigen::MatrixXd& matrix, const std::vector<int>& keep) {
+void grm_manipulation::subset(Eigen::MatrixXd& matrix, const std::vector<int>& keep) {
     const Eigen::MatrixXd original_matrix(matrix);
     matrix.resize(keep.size(), keep.size());
-    const int numKept = static_cast<int>(keep.size());
-    for (int i = 0; i < numKept; i++) {
+    const int num_kept = static_cast<int>(keep.size());
+    for (int i = 0; i < num_kept; i++) {
         for (int j = 0; j <= i; j++) matrix(i, j) = original_matrix(keep[i], keep[j]);
     }
 }
 
-void GRMManipulation::subset(Eigen::MatrixXf& matrix, const std::vector<int>& keep) {
+void grm_manipulation::subset(Eigen::MatrixXf& matrix, const std::vector<int>& keep) {
     const Eigen::MatrixXf original_matrix(matrix);
     matrix.resize(keep.size(), keep.size());
-    const int numKept = static_cast<int>(keep.size());
-    for (int i = 0; i < numKept; i++) {
+    const int num_kept = static_cast<int>(keep.size());
+    for (int i = 0; i < num_kept; i++) {
         for (int j = 0; j <= i; j++) matrix(i, j) = original_matrix(keep[i], keep[j]);
     }
 }
 
-void GRMManipulation::adjust(Eigen::MatrixXd& matrix, const Eigen::MatrixXf& counts,
-                             const std::vector<int>& keep, double factor) {
-    const int numIndi = keep.size();
-    double offMean = 0.0;
-    double diagMean = 0.0;
-    double offVariance = 0.0;
-    double diagVariance = 0.0;
-    for (int i = 0; i < numIndi; i++) {
-        diagMean += matrix(keep[i], keep[i]);
-        for (int j = 0; j < i; j++) offMean += matrix(keep[i], keep[j]);
+void grm_manipulation::adjust(Eigen::MatrixXd& matrix, const Eigen::MatrixXf& counts,
+                              const std::vector<int>& keep, double factor) {
+    const int num_indi = keep.size();
+    double off_mean = 0.0;
+    double diag_mean = 0.0;
+    double off_variance = 0.0;
+    double diag_variance = 0.0;
+    for (int i = 0; i < num_indi; i++) {
+        diag_mean += matrix(keep[i], keep[i]);
+        for (int j = 0; j < i; j++) off_mean += matrix(keep[i], keep[j]);
     }
-    diagMean /= numIndi;
-    offMean /= 0.5 * numIndi * (numIndi - 1.0);
-    for (int i = 0; i < numIndi; i++) {
-        double deviation = matrix(keep[i], keep[i]) - diagMean;
-        diagVariance += deviation * deviation;
+    diag_mean /= num_indi;
+    off_mean /= 0.5 * num_indi * (num_indi - 1.0);
+    for (int i = 0; i < num_indi; i++) {
+        double deviation = matrix(keep[i], keep[i]) - diag_mean;
+        diag_variance += deviation * deviation;
         for (int j = 0; j < i; j++) {
-            deviation = matrix(keep[i], keep[j]) - offMean;
-            offVariance += deviation * deviation;
+            deviation = matrix(keep[i], keep[j]) - off_mean;
+            off_variance += deviation * deviation;
         }
     }
-    diagVariance /= numIndi - 1.0;
-    offVariance /= 0.5 * numIndi * (numIndi - 1.0) - 1.0;
+    diag_variance /= num_indi - 1.0;
+    off_variance /= 0.5 * num_indi * (num_indi - 1.0) - 1.0;
 
-    const int numKept = static_cast<int>(keep.size());
-    for (int i = 0; i < numKept; i++) {
-        const double adjustment = 1.0 - (factor + 1.0 / counts(keep[i], keep[i])) / diagVariance;
+    const int num_kept = static_cast<int>(keep.size());
+    for (int i = 0; i < num_kept; i++) {
+        const double adjustment = 1.0 - (factor + 1.0 / counts(keep[i], keep[i])) / diag_variance;
         if (matrix(keep[i], keep[i]) > 0) {
             matrix(keep[i], keep[i]) = 1.0 + adjustment * (matrix(keep[i], keep[i]) - 1.0);
         }
         for (int j = 0; j < i; j++) {
             if (counts(keep[i], keep[j]) > 0) {
                 matrix(keep[i], keep[j]) *= 1.0 -
-                                            (factor + 1.0 / counts(keep[i], keep[j])) / offVariance;
+                                            (factor + 1.0 / counts(keep[i], keep[j])) / off_variance;
             }
         }
     }
 }
 
-void GRMManipulation::dosageCompensate(Eigen::MatrixXd& matrix,
-                                       const std::vector<int>& keep,
-                                       const std::vector<int>& sex, int mode) {
-    double firstScale = 1.0;
-    double secondScale = 1.0;
+void grm_manipulation::dosage_compensate(Eigen::MatrixXd& matrix,
+                                         const std::vector<int>& keep,
+                                         const std::vector<int>& sex, int mode) {
+    double first_scale = 1.0;
+    double second_scale = 1.0;
     if (mode == 1) {
-        firstScale = 2.0;
-        secondScale = std::sqrt(2.0);
+        first_scale = 2.0;
+        second_scale = std::sqrt(2.0);
     } else if (mode == 0) {
-        firstScale = 0.5;
-        secondScale = std::sqrt(0.5);
+        first_scale = 0.5;
+        second_scale = std::sqrt(0.5);
     }
 
-    const int numKept = static_cast<int>(keep.size());
-    for (int i = 0; i < numKept; i++) {
+    const int num_kept = static_cast<int>(keep.size());
+    for (int i = 0; i < num_kept; i++) {
         for (int j = 0; j <= i; j++) {
             const int product = sex[keep[i]] * sex[keep[j]];
-            if (product == 1) matrix(i, j) *= firstScale;
-            else if (product == 2) matrix(i, j) *= secondScale;
+            if (product == 1) matrix(i, j) *= first_scale;
+            else if (product == 2) matrix(i, j) *= second_scale;
         }
     }
 }

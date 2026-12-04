@@ -25,16 +25,16 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-std::filesystem::path caseDir(const std::string& name) {
-    static int caseIndex = 0;
+std::filesystem::path case_dir(const std::string& name) {
+    static int case_index = 0;
     const std::filesystem::path path = std::filesystem::temp_directory_path() /
                                        ("gcta_pheno_covar_" + std::to_string(getpid()) + "_" +
-                                        std::to_string(caseIndex++) + "_" + name);
+                                        std::to_string(case_index++) + "_" + name);
     std::filesystem::create_directories(path);
     return path;
 }
 
-bool runCase(const std::function<void()>& action, const std::string& label) {
+bool run_case(const std::function<void()>& action, const std::string& label) {
     std::cout.flush();
     const pid_t child = fork();
     if (child < 0) return check(false, "could not fork " + label);
@@ -48,7 +48,7 @@ bool runCase(const std::function<void()>& action, const std::string& label) {
     return check(WEXITSTATUS(status) == 0, label + " failed");
 }
 
-bool expectDeath(const std::function<void()>& action, const std::string& label) {
+bool expect_death(const std::function<void()>& action, const std::string& label) {
     std::cout.flush();
     const pid_t child = fork();
     if (child < 0) return check(false, "could not fork " + label);
@@ -62,8 +62,8 @@ bool expectDeath(const std::function<void()>& action, const std::string& label) 
     return check(WEXITSTATUS(status) != 0, label + " was accepted");
 }
 
-std::filesystem::path writeFam(const std::filesystem::path& directory,
-                               const std::vector<int>& sexes) {
+std::filesystem::path write_fam(const std::filesystem::path& directory,
+                                const std::vector<int>& sexes) {
     const std::filesystem::path fam = directory / "data.fam";
     std::ofstream stream(fam);
     for (std::size_t index = 0; index < sexes.size(); index++) {
@@ -72,7 +72,7 @@ std::filesystem::path writeFam(const std::filesystem::path& directory,
     return fam;
 }
 
-std::filesystem::path writePhenotypes(const std::filesystem::path& directory) {
+std::filesystem::path write_phenotypes(const std::filesystem::path& directory) {
     const std::filesystem::path path = directory / "pheno.txt";
     std::ofstream stream(path);
     stream << "F1 I0 0.5 10\n";
@@ -82,14 +82,14 @@ std::filesystem::path writePhenotypes(const std::filesystem::path& directory) {
     return path;
 }
 
-bool testPhenoFamAndFilters() {
-    const std::filesystem::path directory = caseDir("pheno_fam");
-    writeFam(directory, {1, 2, 0, 1});
-    return runCase(
+bool test_pheno_fam_and_filters() {
+    const std::filesystem::path directory = case_dir("pheno_fam");
+    write_fam(directory, {1, 2, 0, 1});
+    return run_case(
         [&directory] {
             std::map<std::string, std::vector<std::string>> options = {
                 {"--bfile", {(directory / "data").string()}}};
-            Pheno::registerOption(options);
+            Pheno::register_option(options);
             Pheno pheno;
             check(pheno.count_keep() == 4, "unexpected phenotype sample count");
             std::vector<std::string> ids = pheno.get_id(0, 3);
@@ -104,30 +104,30 @@ bool testPhenoFamAndFilters() {
                   "filter_keep_index indices differ");
 
             std::vector<uint32_t> full = {0, 1, 2, 3};
-            Pheno::registerOption(options);
+            Pheno::register_option(options);
             Pheno second;
             second.filter_keep_index(full);
             check(second.count_keep() == 4, "full filter_keep_index changed the sample count");
             second.filter_sex();
             check(second.get_index_keep().size() == 3, "filter_sex count differs");
             check(second.count_male() == 2, "filter_sex male count differs");
-            check(second.getSexValidRawIndex().size() == 3, "filter_sex saved indices differ");
-            check(second.getMaleRawIndex().size() == 2, "filter_sex male raw indices differ");
+            check(second.get_sex_valid_raw_index().size() == 3, "filter_sex saved indices differ");
+            check(second.get_male_raw_index().size() == 2, "filter_sex male raw indices differ");
         },
         "phenotype filters");
 }
 
-bool testPhenoPhenotypes() {
-    const std::filesystem::path directory = caseDir("pheno_values");
-    writeFam(directory, {1, 1, 1, 1});
-    const std::filesystem::path pheno = writePhenotypes(directory);
-    return runCase(
+bool test_pheno_phenotypes() {
+    const std::filesystem::path directory = case_dir("pheno_values");
+    write_fam(directory, {1, 1, 1, 1});
+    const std::filesystem::path pheno = write_phenotypes(directory);
+    return run_case(
         [&directory, &pheno] {
             std::map<std::string, std::vector<std::string>> options = {
                 {"--bfile", {(directory / "data").string()}},
                 {"--pheno", {pheno.string()}},
                 {"--mpheno", {"1"}}};
-            Pheno::registerOption(options);
+            Pheno::register_option(options);
             Pheno instance;
             check(instance.count_keep() == 3, "missing phenotype sample count differs");
             std::vector<std::string> ids;
@@ -142,33 +142,33 @@ bool testPhenoPhenotypes() {
         "phenotype values");
 }
 
-bool testPhenoSaveFailure() {
-    const std::filesystem::path directory = caseDir("pheno_save_failure");
-    writeFam(directory, {1, 1});
-    return expectDeath(
+bool test_pheno_save_failure() {
+    const std::filesystem::path directory = case_dir("pheno_save_failure");
+    write_fam(directory, {1, 1});
+    return expect_death(
         [&directory] {
             std::map<std::string, std::vector<std::string>> options = {
                 {"--bfile", {(directory / "data").string()}}};
-            Pheno::registerOption(options);
+            Pheno::register_option(options);
             Pheno instance;
             instance.save_pheno((directory / "missing" / "nested" / "saved.fam").string());
         },
         "save_pheno failure");
 }
 
-bool testPhenoSublistKeepRow() {
-    const std::filesystem::path directory = caseDir("pheno_keep_row");
+bool test_pheno_sublist_keep_row() {
+    const std::filesystem::path directory = case_dir("pheno_keep_row");
     const std::filesystem::path list = directory / "pheno.txt";
     std::ofstream stream(list);
     stream << "F1 I0 0.5 10 100\n";
     stream << "F1 I1 1.5 11 101\n";
     stream << "F1 I2 2.5 12 102\n";
     stream.close();
-    return runCase(
+    return run_case(
         [&list] {
             std::vector<std::vector<double>> phenos;
-            std::vector<int> keepRow = {0, 1};
-            const std::vector<std::string> ids = Pheno::read_sublist(list.string(), &phenos, &keepRow);
+            std::vector<int> keep_row = {0, 1};
+            const std::vector<std::string> ids = Pheno::read_sublist(list.string(), &phenos, &keep_row);
             check(ids.size() == 3, "keep-row subject count differs");
             check(phenos.size() == 2, "keep-row phenotype column count differs");
             check(phenos[0].size() == 3, "keep-row phenotype row count differs");
@@ -178,53 +178,53 @@ bool testPhenoSublistKeepRow() {
         "read_sublist keep row");
 }
 
-bool testPhenoFatalInputs() {
-    const std::filesystem::path directory = caseDir("pheno_fatal");
+bool test_pheno_fatal_inputs() {
+    const std::filesystem::path directory = case_dir("pheno_fatal");
     const std::filesystem::path empty = directory / "empty.txt";
     std::ofstream(empty).close();
     const std::filesystem::path two = directory / "two.txt";
     std::ofstream(two) << "F1 I0\nF1 I1\n";
-    const std::filesystem::path shortLine = directory / "short.txt";
-    std::ofstream(shortLine) << "F1 I0 0.5\nF1 I1\n";
-    const std::filesystem::path tooFew = directory / "few.txt";
-    std::ofstream(tooFew) << "F1 I0 0.5\nF1 I1 1.5\n";
+    const std::filesystem::path short_line = directory / "short.txt";
+    std::ofstream(short_line) << "F1 I0 0.5\nF1 I1\n";
+    const std::filesystem::path too_few = directory / "few.txt";
+    std::ofstream(too_few) << "F1 I0 0.5\nF1 I1 1.5\n";
     bool ok = true;
-    ok = expectDeath([&empty] { Pheno::read_sublist(empty.string(), nullptr); }, "empty sublist") && ok;
-    ok = expectDeath(
+    ok = expect_death([&empty] { Pheno::read_sublist(empty.string(), nullptr); }, "empty sublist") && ok;
+    ok = expect_death(
              [&two] {
                  std::vector<std::vector<double>> phenos;
                  Pheno::read_sublist(two.string(), &phenos);
              },
              "two-column phenotype sublist") &&
          ok;
-    ok = expectDeath(
-             [&shortLine] {
+    ok = expect_death(
+             [&short_line] {
                  std::vector<std::vector<double>> phenos;
-                 Pheno::read_sublist(shortLine.string(), &phenos);
+                 Pheno::read_sublist(short_line.string(), &phenos);
              },
              "short phenotype line") &&
          ok;
-    ok = expectDeath(
-             [&tooFew] {
+    ok = expect_death(
+             [&too_few] {
                  std::vector<std::vector<double>> phenos;
-                 std::vector<int> keepRow = {3};
-                 Pheno::read_sublist(tooFew.string(), &phenos, &keepRow);
+                 std::vector<int> keep_row = {3};
+                 Pheno::read_sublist(too_few.string(), &phenos, &keep_row);
              },
              "missing selected phenotype column") &&
          ok;
-    ok = expectDeath([] { Pheno::processMain(); }, "phenotype module main") && ok;
-    ok = expectDeath(
+    ok = expect_death([] { Pheno::process_main(); }, "phenotype module main") && ok;
+    ok = expect_death(
              [] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--mpheno", {"1"}}};
-                 Pheno::registerOption(options);
+                 Pheno::register_option(options);
              },
              "mpheno without phenotype") &&
          ok;
     return ok;
 }
 
-void writeCovarFiles(const std::filesystem::path& directory) {
+void write_covar_files(const std::filesystem::path& directory) {
     std::ofstream qcovar(directory / "qcovar.txt");
     qcovar << "#FID IID Q1 Q2\n";
     for (int index = 0; index < 4; index++) {
@@ -242,12 +242,12 @@ void writeCovarFiles(const std::filesystem::path& directory) {
     }
 }
 
-std::vector<std::string> sampleIds() {
+std::vector<std::string> sample_ids() {
     return {"F1\tI0", "F1\tI1", "F1\tI2", "F1\tI3"};
 }
 
-bool testPhenoMultiSampleChecks() {
-    const std::filesystem::path directory = caseDir("pheno_multi_sample");
+bool test_pheno_multi_sample_checks() {
+    const std::filesystem::path directory = case_dir("pheno_multi_sample");
     const std::filesystem::path first = directory / "first.psam";
     const std::filesystem::path second = directory / "second.psam";
     const std::filesystem::path different = directory / "different.psam";
@@ -263,18 +263,18 @@ bool testPhenoMultiSampleChecks() {
         std::ofstream stream(different);
         stream << "#FID IID PAT MAT SEX\nF2 J0 0 0 1\nF2 J1 0 0 2\n";
     }
-    const std::filesystem::path sameList = directory / "same.txt";
-    std::ofstream(sameList) << first.string() << "\n"
-                            << second.string() << "\n";
-    const std::filesystem::path differentList = directory / "different.txt";
-    std::ofstream(differentList) << first.string() << "\n"
-                                 << different.string() << "\n";
+    const std::filesystem::path same_list = directory / "same.txt";
+    std::ofstream(same_list) << first.string() << "\n"
+                             << second.string() << "\n";
+    const std::filesystem::path different_list = directory / "different.txt";
+    std::ofstream(different_list) << first.string() << "\n"
+                                  << different.string() << "\n";
     bool ok = true;
-    ok = runCase(
-             [&sameList] {
+    ok = run_case(
+             [&same_list] {
                  std::map<std::string, std::vector<std::string>> options = {
-                     {"--mpfile", {sameList.string()}}};
-                 Pheno::registerOption(options);
+                     {"--mpfile", {same_list.string()}}};
+                 Pheno::register_option(options);
                  Pheno instance;
                  check(instance.count_keep() == 2, "multi-sample check count differs");
              },
@@ -283,90 +283,90 @@ bool testPhenoMultiSampleChecks() {
     return ok;
 }
 
-bool testPhenoFatalReaders() {
-    const std::filesystem::path directory = caseDir("pheno_fatal_readers");
+bool test_pheno_fatal_readers() {
+    const std::filesystem::path directory = case_dir("pheno_fatal_readers");
     const std::filesystem::path sample = directory / "bad.sample";
     std::ofstream(sample) << "ID_1 ID_2 missing sex\n1 2 3 D\n";
     bool ok = true;
-    ok = expectDeath(
+    ok = expect_death(
              [&directory] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--bfile", {(directory / "absent").string()}}};
-                 Pheno::registerOption(options);
+                 Pheno::register_option(options);
                  Pheno instance;
              },
              "missing FAM file") &&
          ok;
-    ok = expectDeath(
+    ok = expect_death(
              [&sample] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--sample", {sample.string()}}};
-                 Pheno::registerOption(options);
+                 Pheno::register_option(options);
                  Pheno instance;
              },
              "invalid Oxford sample header") &&
          ok;
-    ok = expectDeath(
+    ok = expect_death(
              [&directory] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--sample", {(directory / "absent.sample").string()}}};
-                 Pheno::registerOption(options);
+                 Pheno::register_option(options);
                  Pheno instance;
              },
              "missing Oxford sample file") &&
          ok;
-    ok = expectDeath([] { Pheno instance; }, "no phenotype source") && ok;
-    const std::filesystem::path pheno = writePhenotypes(directory);
-    ok = expectDeath(
+    ok = expect_death([] { Pheno instance; }, "no phenotype source") && ok;
+    const std::filesystem::path pheno = write_phenotypes(directory);
+    ok = expect_death(
              [&directory, &pheno] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--bfile", {(directory / "absent").string()}},
                      {"--pheno", {pheno.string()}},
                      {"--mpheno", {"not-a-number"}}};
-                 Pheno::registerOption(options);
+                 Pheno::register_option(options);
                  Pheno instance;
              },
              "non-numeric mpheno") &&
          ok;
-    ok = expectDeath(
+    ok = expect_death(
              [&directory] { Pheno::read_sublist((directory / "absent.txt").string(), nullptr); },
              "missing sublist") &&
          ok;
     return ok;
 }
 
-bool testCovarCombinations() {
-    const std::filesystem::path directory = caseDir("covar_combinations");
-    writeCovarFiles(directory);
+bool test_covar_combinations() {
+    const std::filesystem::path directory = case_dir("covar_combinations");
+    write_covar_files(directory);
     bool ok = true;
     for (int mask = 1; mask < 16; mask++) {
-        ok = runCase(
+        ok = run_case(
                  [&directory, mask] {
                      std::map<std::string, std::vector<std::string>> options;
                      if (mask & 1) options["--qcovar"] = {(directory / "qcovar.txt").string()};
                      if (mask & 2) options["--covar"] = {(directory / "covar.txt").string()};
                      if (mask & 4) options["--rcovar"] = {(directory / "rcovar.txt").string()};
                      if (mask & 8) options["--envir"] = {(directory / "envir.txt").string()};
-                     Covar::registerOption(options);
+                     Covar::register_option(options);
                      Covar covar;
-                     check(covar.hasCovar(), "covariate combination has no covariates");
-                     check(covar.hasEnvir() == ((mask & 8) != 0), "environment flag differs");
+                     check(covar.has_covar(), "covariate combination has no covariates");
+                     check(covar.has_envir() == ((mask & 8) != 0), "environment flag differs");
                      std::vector<double> values;
                      std::vector<uint32_t> index;
-                     check(covar.getCovarXRaw(sampleIds(), values, index), "raw design failed");
-                     const std::size_t rawColumns = static_cast<std::size_t>((mask & 1 ? 2 : 0) +
-                                                                             (mask & 2 ? 1 : 0) +
-                                                                             (mask & 4 ? 1 : 0));
-                     check(index.size() == 4 && values.size() == rawColumns * 4,
+                     check(covar.get_covar_x_raw(sample_ids(), values, index), "raw design failed");
+                     const std::size_t raw_columns = static_cast<std::size_t>((mask & 1 ? 2 : 0) +
+                                                                              (mask & 2 ? 1 : 0) +
+                                                                              (mask & 4 ? 1 : 0));
+                     check(index.size() == 4 && values.size() == raw_columns * 4,
                            "raw design size differs");
-                     check(covar.getCovarX(sampleIds(), values, index), "contrast design failed");
-                     const std::size_t contrastColumns = static_cast<std::size_t>((mask & 1 ? 2 : 0) +
-                                                                                  (mask & 2 ? 1 : 0) +
-                                                                                  (mask & 4 ? 2 : 0) +
-                                                                                  (mask & 8 ? 1 : 0));
-                     check(values.size() == contrastColumns * 4, "contrast design size differs");
+                     check(covar.get_covar_x(sample_ids(), values, index), "contrast design failed");
+                     const std::size_t contrast_columns = static_cast<std::size_t>((mask & 1 ? 2 : 0) +
+                                                                                   (mask & 2 ? 1 : 0) +
+                                                                                   (mask & 4 ? 2 : 0) +
+                                                                                   (mask & 8 ? 1 : 0));
+                     check(values.size() == contrast_columns * 4, "contrast design size differs");
                      if (mask & 8) {
-                         check(covar.getEnvirX(sampleIds(), values, index), "environment design failed");
+                         check(covar.get_envir_x(sample_ids(), values, index), "environment design failed");
                          check(values.size() == 4, "environment design size differs");
                          check(std::fabs(values[0]) < 1e-12 && std::fabs(values[3] - 0.75) < 1e-12,
                                "environment values differ");
@@ -378,25 +378,25 @@ bool testCovarCombinations() {
     return ok;
 }
 
-bool testCovarMappingAndReads() {
-    const std::filesystem::path directory = caseDir("covar_mapping");
-    writeCovarFiles(directory);
+bool test_covar_mapping_and_reads() {
+    const std::filesystem::path directory = case_dir("covar_mapping");
+    write_covar_files(directory);
     bool ok = true;
-    ok = runCase(
+    ok = run_case(
              [&directory] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--covar", {(directory / "covar.txt").string()}},
                      {"--rcovar", {(directory / "rcovar.txt").string()}}};
-                 Covar::registerOption(options);
+                 Covar::register_option(options);
                  Covar covar;
                  std::vector<std::vector<std::string>> order = {{"B", "A"}};
-                 check(covar.setCovarMapping(false, &order), "covariate mapping failed");
-                 std::vector<std::vector<std::string>> rankedOrder = {{"H", "M", "L"}};
-                 check(covar.setCovarMapping(true, &rankedOrder), "ranked mapping failed");
+                 check(covar.set_covar_mapping(false, &order), "covariate mapping failed");
+                 std::vector<std::vector<std::string>> ranked_order = {{"H", "M", "L"}};
+                 check(covar.set_covar_mapping(true, &ranked_order), "ranked mapping failed");
                  std::vector<std::vector<double>> values;
                  std::vector<std::string> subjects;
-                 std::vector<int> keepRow = {1, 2};
-                 Covar::read_covar((directory / "qcovar.txt").string(), subjects, &values, nullptr, &keepRow);
+                 std::vector<int> keep_row = {1, 2};
+                 Covar::read_covar((directory / "qcovar.txt").string(), subjects, &values, nullptr, &keep_row);
                  check(subjects.size() == 4 && values.size() == 2, "keep-row covariate count differs");
                  check(values[0].size() == 4, "keep-row covariate row count differs");
                  check(std::fabs(values[0][0] - 0.0) < 1e-12 &&
@@ -405,49 +405,49 @@ bool testCovarMappingAndReads() {
              },
              "covariate mapping and keep rows") &&
          ok;
-    ok = expectDeath(
+    ok = expect_death(
              [&directory] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--covar", {(directory / "covar.txt").string()}}};
-                 Covar::registerOption(options);
+                 Covar::register_option(options);
                  Covar covar;
                  std::vector<std::vector<std::string>> order = {{"A", "B"}, {"A", "B"}};
-                 covar.setCovarMapping(false, &order);
+                 covar.set_covar_mapping(false, &order);
              },
              "covariate mapping size") &&
          ok;
-    ok = expectDeath(
+    ok = expect_death(
              [&directory] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--covar", {(directory / "covar.txt").string()}}};
-                 Covar::registerOption(options);
+                 Covar::register_option(options);
                  Covar covar;
                  std::vector<std::vector<std::string>> order = {{"A", "C"}};
-                 covar.setCovarMapping(false, &order);
+                 covar.set_covar_mapping(false, &order);
              },
              "covariate mapping element") &&
          ok;
-    ok = expectDeath(
+    ok = expect_death(
              [&directory] {
                  std::vector<std::string> subjects;
                  std::vector<std::vector<double>> values;
-                 std::vector<int> keepRow = {4};
-                 Covar::read_covar((directory / "qcovar.txt").string(), subjects, &values, nullptr, &keepRow);
+                 std::vector<int> keep_row = {4};
+                 Covar::read_covar((directory / "qcovar.txt").string(), subjects, &values, nullptr, &keep_row);
              },
              "covariate keep column beyond header") &&
          ok;
-    const std::filesystem::path twoColumns = directory / "two_columns.txt";
-    std::ofstream(twoColumns) << "F1 I0\nF1 I1\n";
-    ok = expectDeath(
-             [&twoColumns] {
+    const std::filesystem::path two_columns = directory / "two_columns.txt";
+    std::ofstream(two_columns) << "F1 I0\nF1 I1\n";
+    ok = expect_death(
+             [&two_columns] {
                  std::vector<std::string> subjects;
                  std::vector<std::vector<double>> values;
-                 Covar::read_covar(twoColumns.string(), subjects, &values);
+                 Covar::read_covar(two_columns.string(), subjects, &values);
              },
              "covariate two-column file") &&
          ok;
-    ok = expectDeath([] { Covar::processMain(); }, "covariate module main") && ok;
-    ok = expectDeath(
+    ok = expect_death([] { Covar::process_main(); }, "covariate module main") && ok;
+    ok = expect_death(
              [&directory] {
                  std::vector<std::string> subjects;
                  std::vector<std::vector<double>> values;
@@ -458,12 +458,12 @@ bool testCovarMappingAndReads() {
 
     const std::filesystem::path levels = directory / "levels.txt";
     std::ofstream(levels) << "#FID IID C\nF1 I0 A\nF1 I1 B\nF1 I2 C\nF1 I3 A\n";
-    ok = expectDeath(
+    ok = expect_death(
              [&directory, &levels] {
                  std::map<std::string, std::vector<std::string>> options = {
                      {"--covar", {levels.string()}},
                      {"--covar-maxlevel", {"1"}}};
-                 Covar::registerOption(options);
+                 Covar::register_option(options);
                  Covar covar;
              },
              "covariate level limit") &&
@@ -475,15 +475,15 @@ bool testCovarMappingAndReads() {
 
 int main() {
     bool ok = true;
-    ok = testPhenoFamAndFilters() && ok;
-    ok = testPhenoPhenotypes() && ok;
-    ok = testPhenoSaveFailure() && ok;
-    ok = testPhenoSublistKeepRow() && ok;
-    ok = testPhenoFatalInputs() && ok;
-    ok = testPhenoMultiSampleChecks() && ok;
-    ok = testPhenoFatalReaders() && ok;
-    ok = testCovarCombinations() && ok;
-    ok = testCovarMappingAndReads() && ok;
+    ok = test_pheno_fam_and_filters() && ok;
+    ok = test_pheno_phenotypes() && ok;
+    ok = test_pheno_save_failure() && ok;
+    ok = test_pheno_sublist_keep_row() && ok;
+    ok = test_pheno_fatal_inputs() && ok;
+    ok = test_pheno_multi_sample_checks() && ok;
+    ok = test_pheno_fatal_readers() && ok;
+    ok = test_covar_combinations() && ok;
+    ok = test_covar_mapping_and_reads() && ok;
     if (!ok) return 1;
     std::cout << "pheno/covar internal tests passed" << std::endl;
     return 0;

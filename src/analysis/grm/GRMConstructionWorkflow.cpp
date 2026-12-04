@@ -12,30 +12,30 @@ GRMConstructionWorkflow::GRMConstructionWorkflow(GenotypeData&& data, Options op
 }
 
 void GRMConstructionWorkflow::run() {
-    if (!options_.dominance && options_.xchr) check_chr_x();
+    if (!options_.dominance_ && options_.xchr_) check_chr_x();
     else check_autosome();
 
     bool have_mis = false;
-    if (options_.dominance) have_mis = make_x_mat_d(geno_);
+    if (options_.dominance_) have_mis = make_x_mat_d(geno_);
     else have_mis = make_x_mat(geno_);
 
-    eigenVector sd_snp;
-    if (options_.method == 0) {
-        if (options_.dominance) std_x_mat_d(geno_, sd_snp, false, true);
+    EigenVector sd_snp;
+    if (options_.method_ == 0) {
+        if (options_.dominance_) std_x_mat_d(geno_, sd_snp, false, true);
         else {
-            if (options_.subpopulationFile.empty()) std_x_mat(geno_, sd_snp, options_.xchr, false, true);
-            else std_x_mat_subpopu(options_.subpopulationFile, geno_, sd_snp, options_.xchr, false, true);
+            if (options_.subpopulation_file_.empty()) std_x_mat(geno_, sd_snp, options_.xchr_, false, true);
+            else std_x_mat_subpopu(options_.subpopulation_file_, geno_, sd_snp, options_.xchr_, false, true);
         }
     } else {
-        if (options_.dominance) std_x_mat_d(geno_, sd_snp, false, false);
-        else std_x_mat(geno_, sd_snp, options_.xchr, false, false);
+        if (options_.dominance_) std_x_mat_d(geno_, sd_snp, false, false);
+        else std_x_mat(geno_, sd_snp, options_.xchr_, false, false);
     }
 
     std::string out_buf = out_;
-    if (!options_.associationOnly && options_.dominance) out_ += ".d";
-    GRMBuilder::Input input{geno_, grm_, grm_n_, include_, keep_, mu_, sd_snp,
-                            options_.dominance, options_.xchr, options_.inbred, options_.outputBinary, options_.method,
-                            options_.associationOnly, options_.diagonalF3, have_mis, dosage_flag_, fid_, pid_, out_};
-    GRMBuilder::build(input);
+    if (!options_.association_only_ && options_.dominance_) out_ += ".d";
+    grm_builder::Input input{geno_, grm_, grm_n_, include_, keep_, mu_, sd_snp,
+                             options_.dominance_, options_.xchr_, options_.inbred_, options_.output_binary_, options_.method_,
+                             options_.association_only_, options_.diagonal_f3_, have_mis, dosage_flag_, fid_, pid_, out_};
+    grm_builder::build(input);
     out_ = out_buf;
 }

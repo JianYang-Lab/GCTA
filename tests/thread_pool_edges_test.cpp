@@ -26,28 +26,28 @@ bool check(bool condition, const std::string& message) {
 } // namespace
 
 int main() {
-    ThreadPool* pool = ThreadPool::GetPool(2);
-    if (!check(pool == ThreadPool::GetPool(), "thread pool singleton changed")) {
+    ThreadPool* pool = ThreadPool::get_pool(2);
+    if (!check(pool == ThreadPool::get_pool(), "thread pool singleton changed")) {
         return 1;
     }
-    if (!check(pool->getThreadCount() == 2,
+    if (!check(pool->get_thread_count() == 2,
                "thread pool ignored the requested thread count")) {
         return 1;
     }
 
-    constexpr int job_count = 32;
+    constexpr int JOB_COUNT = 32;
     std::atomic<int> completed{0};
-    for (int index = 0; index < job_count; ++index) {
-        pool->AddJob([&completed] {
+    for (int index = 0; index < JOB_COUNT; ++index) {
+        pool->add_job([&completed] {
             completed.fetch_add(1, std::memory_order_relaxed);
         });
     }
-    pool->WaitAll();
-    if (!check(completed.load(std::memory_order_relaxed) == job_count,
+    pool->wait_all();
+    if (!check(completed.load(std::memory_order_relaxed) == JOB_COUNT,
                "thread pool did not complete every job")) {
         return 1;
     }
-    if (!check(pool->GetRemainCount() == 0,
+    if (!check(pool->get_remain_count() == 0,
                "thread pool still reported pending jobs")) {
         return 1;
     }
@@ -58,19 +58,19 @@ int main() {
     std::atomic<bool> joining{false};
     std::thread joiner([&] {
         joining.store(true, std::memory_order_release);
-        pool->JoinAll();
+        pool->join_all();
     });
     while (!joining.load(std::memory_order_acquire)) std::this_thread::yield();
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     {
-        std::lock_guard<std::mutex> lock(pool->mutex_queue);
-        pool->is_exit_mainloop = true;
+        std::lock_guard<std::mutex> lock(pool->mutex_queue_);
+        pool->is_exit_mainloop_ = true;
     }
-    pool->cond_job_avail.notify_all();
+    pool->cond_job_avail_.notify_all();
     joiner.join();
 
     bool joined = true;
-    for (std::thread& thread : pool->threads) {
+    for (std::thread& thread : pool->threads_) {
         if (thread.joinable()) {
             thread.join();
             joined = false;
@@ -79,8 +79,8 @@ int main() {
     check(joined, "JoinAll returned before it joined every worker");
 
     // A second call takes the early return now that the workers have exited.
-    pool->JoinAll();
-    check(pool->GetRemainCount() == 0,
+    pool->join_all();
+    check(pool->get_remain_count() == 0,
           "JoinAll changed the remaining job count");
 
     if (failures != 0) {

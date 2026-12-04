@@ -5,10 +5,10 @@
 #include <string>
 #include <vector>
 
-namespace PCA {
+namespace pca {
 void write(const Eigen::MatrixXd& matrix,
-           const std::vector<std::string>& familyIds,
-           const std::vector<std::string>& individualIds,
-           const std::vector<int>& keep, const std::string& outputPrefix,
-           int outputCount);
+           const std::vector<std::string>& family_ids,
+           const std::vector<std::string>& individual_ids,
+           const std::vector<int>& keep, const std::string& output_prefix,
+           int output_count);
 }

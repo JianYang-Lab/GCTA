@@ -35,11 +35,11 @@ enum class OptionArity {
 };
 
 struct OptionSpec {
-    std::string_view flag;
-    OptionId id;
-    OptionValueKind kind;
-    OptionArity arity;
-    bool v2 = false;
+    std::string_view flag_;
+    OptionId id_;
+    OptionValueKind kind_;
+    OptionArity arity_;
+    bool v2_ = false;
 };
 
 class OptionRegistry {
@@ -55,7 +55,7 @@ class OptionRegistry {
     const std::vector<OptionSpec>& specs() const;
 
   private:
-    void rebuildIndex();
+    void rebuild_index();
 
     std::vector<OptionSpec> specs_;
     std::map<std::string_view, const OptionSpec*, std::less<>> by_flag_;

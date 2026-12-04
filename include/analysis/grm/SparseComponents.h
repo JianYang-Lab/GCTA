@@ -14,9 +14,9 @@ using SparseComponentVector = std::vector<
     Eigen::aligned_allocator<Eigen::SparseMatrix<Scalar, Eigen::ColMajor, long long>>>;
 
 #ifdef SINGLE_PRECISION
-using eigenSparseMat = Eigen::SparseMatrix<float, Eigen::ColMajor, long long>;
-using eigenSparseMatVector = SparseComponentVector<float>;
+using EigenSparseMat = Eigen::SparseMatrix<float, Eigen::ColMajor, long long>;
+using EigenSparseMatVector = SparseComponentVector<float>;
 #else
-using eigenSparseMat = Eigen::SparseMatrix<double, Eigen::ColMajor, long long>;
-using eigenSparseMatVector = SparseComponentVector<double>;
+using EigenSparseMat = Eigen::SparseMatrix<double, Eigen::ColMajor, long long>;
+using EigenSparseMatVector = SparseComponentVector<double>;
 #endif

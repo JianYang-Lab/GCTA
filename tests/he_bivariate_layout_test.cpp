@@ -33,7 +33,7 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-std::string stripAnsi(std::string text) {
+std::string strip_ansi(std::string text) {
     std::string clean;
     for (std::size_t i = 0; i < text.size();) {
         if (text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
@@ -65,21 +65,21 @@ class Capture {
 };
 
 template <typename Callback>
-std::string captureStdout(Callback callback) {
+std::string capture_stdout(Callback callback) {
     Capture capture;
     callback();
-    return stripAnsi(capture.str());
+    return strip_ansi(capture.str());
 }
 
-bool expectEqual(const std::string& actual, const std::string& expected,
-                 const std::string& label) {
+bool expect_equal(const std::string& actual, const std::string& expected,
+                  const std::string& label) {
     if (actual == expected) return true;
     std::cerr << label << " differs\nexpected:\n[" << expected << "]\nactual:\n["
               << actual << "]" << std::endl;
     return false;
 }
 
-long processId() {
+long process_id() {
 #ifdef _WIN32
     return 0;
 #else
@@ -93,24 +93,24 @@ class TempDirectory {
         const auto stamp = std::chrono::high_resolution_clock::now()
                                .time_since_epoch()
                                .count();
-        path = std::filesystem::temp_directory_path() / ("gcta_he_bivariate_layout_test_" + std::to_string(stamp) + "_" + std::to_string(processId()));
-        std::filesystem::create_directories(path);
+        path_ = std::filesystem::temp_directory_path() / ("gcta_he_bivariate_layout_test_" + std::to_string(stamp) + "_" + std::to_string(process_id()));
+        std::filesystem::create_directories(path_);
     }
     ~TempDirectory() {
         std::error_code error;
-        std::filesystem::remove_all(path, error);
+        std::filesystem::remove_all(path_, error);
     }
     bool valid() const {
-        return std::filesystem::is_directory(path);
+        return std::filesystem::is_directory(path_);
     }
 
-    std::filesystem::path path;
+    std::filesystem::path path_;
 };
 
 template <typename Scalar>
-bool expectPhenotypes(const HERegression::Vector<Scalar>& actual,
-                      const std::vector<double>& expected,
-                      const std::string& label) {
+bool expect_phenotypes(const he_regression::Vector<Scalar>& actual,
+                       const std::vector<double>& expected,
+                       const std::string& label) {
     bool ok = check(actual.size() == static_cast<int>(expected.size()),
                     label + " size is " + std::to_string(actual.size()) + ", expected " + std::to_string(expected.size()));
     const std::size_t common =
@@ -128,9 +128,9 @@ bool expectPhenotypes(const HERegression::Vector<Scalar>& actual,
     return ok;
 }
 
-bool expectIndices(const std::vector<int>& actual,
-                   const std::vector<int>& expected,
-                   const std::string& label) {
+bool expect_indices(const std::vector<int>& actual,
+                    const std::vector<int>& expected,
+                    const std::string& label) {
     bool ok = check(actual.size() == expected.size(),
                     label + " size is " + std::to_string(actual.size()) + ", expected " + std::to_string(expected.size()));
     const std::size_t common = std::min(actual.size(), expected.size());
@@ -142,10 +142,10 @@ bool expectIndices(const std::vector<int>& actual,
 }
 
 template <typename Scalar>
-bool testLayout(const std::string& label) {
+bool test_layout(const std::string& label) {
     // Common IDs are in final keep/GRM order; full GRM order differs and
     // indices 4 and 8 are GRM members that are not common.
-    const std::vector<std::string> commonIds{
+    const std::vector<std::string> common_ids{
         "F2:I2",
         "F1:I1",
         "F5:I5",
@@ -153,7 +153,7 @@ bool testLayout(const std::string& label) {
         "F8:I8",
         "F9:I9",
     };
-    const std::vector<std::string> grmIds{
+    const std::vector<std::string> grm_ids{
         "F1:I1",
         "F2:I2",
         "F5:I5",
@@ -166,7 +166,7 @@ bool testLayout(const std::string& label) {
     };
     // Shuffled phenotype records, unknown IDs in the middle, and a second
     // record for F1:I1 and F2:I2 whose values must lose to the first record.
-    const std::vector<std::string> phenotypeIds{
+    const std::vector<std::string> phenotype_ids{
         "F9:I9",
         "F1:I1",
         "F5:I5",
@@ -178,7 +178,7 @@ bool testLayout(const std::string& label) {
         "F2:I2",
         "F2:I2",
     };
-    const std::vector<std::vector<std::string>> phenotypeValues{
+    const std::vector<std::vector<std::string>> phenotype_values{
         {"x", "NA", "na"},
         {"x", "1.5", "2.5"},
         {"x", "-9.0", "NA"},
@@ -191,38 +191,38 @@ bool testLayout(const std::string& label) {
         {"x", "1.25", "2.75"},
     };
 
-    HEBivariate::Layout<Scalar> layout;
-    const std::string log = captureStdout([&] {
-        layout = HEBivariate::alignPhenotypes<Scalar>(
-            commonIds, phenotypeIds, phenotypeValues, 2, 3, grmIds);
+    he_bivariate::Layout<Scalar> layout;
+    const std::string log = capture_stdout([&] {
+        layout = he_bivariate::align_phenotypes<Scalar>(
+            common_ids, phenotype_ids, phenotype_values, 2, 3, grm_ids);
     });
 
-    bool ok = expectEqual(log,
-                          "4 non-missing phenotypes for trait #1 and 3 for trait #2\n",
-                          label + " count log");
-    ok = expectPhenotypes(layout.firstPhenotype,
-                          {1.5, -9.0,
-                           std::numeric_limits<double>::quiet_NaN(), 3.25},
-                          label + " trait 1") &&
+    bool ok = expect_equal(log,
+                           "4 non-missing phenotypes for trait #1 and 3 for trait #2\n",
+                           label + " count log");
+    ok = expect_phenotypes(layout.first_phenotype_,
+                           {1.5, -9.0,
+                            std::numeric_limits<double>::quiet_NaN(), 3.25},
+                           label + " trait 1") &&
          ok;
-    ok = expectPhenotypes(layout.secondPhenotype, {2.5, 0.0, 0.0},
-                          label + " trait 2") &&
+    ok = expect_phenotypes(layout.second_phenotype_, {2.5, 0.0, 0.0},
+                           label + " trait 2") &&
          ok;
-    ok = expectIndices(layout.firstGrmKeep, {0, 2, 3, 5},
-                       label + " trait 1 GRM rows") &&
+    ok = expect_indices(layout.first_grm_keep_, {0, 2, 3, 5},
+                        label + " trait 1 GRM rows") &&
          ok;
-    ok = expectIndices(layout.secondGrmKeep, {0, 5, 6},
-                       label + " trait 2 GRM rows") &&
+    ok = expect_indices(layout.second_grm_keep_, {0, 5, 6},
+                        label + " trait 2 GRM rows") &&
          ok;
     return ok;
 }
 
 #ifndef _WIN32
-bool expectFatal(const std::filesystem::path& directory,
-                 const std::function<void()>& action,
-                 const std::string& expected, const std::string& label) {
-    static int caseIndex = 0;
-    const auto path = directory / ("fatal_" + std::to_string(processId()) + "_" + std::to_string(caseIndex++) + ".out");
+bool expect_fatal(const std::filesystem::path& directory,
+                  const std::function<void()>& action,
+                  const std::string& expected, const std::string& label) {
+    static int case_index = 0;
+    const auto path = directory / ("fatal_" + std::to_string(process_id()) + "_" + std::to_string(case_index++) + ".out");
     std::cout.flush();
     const pid_t child = fork();
     if (child < 0) return check(false, "could not fork " + label);
@@ -245,42 +245,42 @@ bool expectFatal(const std::filesystem::path& directory,
                label + " was accepted")) {
         return false;
     }
-    return expectEqual(stripAnsi(contents), expected, label + " diagnostic");
+    return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
 #endif
 
 template <typename Scalar>
-bool testFatalCases(const std::filesystem::path& directory) {
+bool test_fatal_cases(const std::filesystem::path& directory) {
 #ifdef _WIN32
     (void)directory;
     return true;
 #else
     const std::vector<std::string> ids{"A", "B"};
-    const std::vector<std::string> grmIds{"A", "B"};
+    const std::vector<std::string> grm_ids{"A", "B"};
 
-    const std::string firstMissing =
+    const std::string first_missing =
         "0 non-missing phenotypes for trait #1 and 2 for trait #2\n"
         "Error: no non-missing phenotypes for trait 1.\n"
         "An error occurs, please check the options or data\n";
-    const std::vector<std::vector<std::string>> firstMissingValues{
+    const std::vector<std::vector<std::string>> first_missing_values{
         {"x", "NA", "1.5"},
         {"x", "-9", "2.5"},
     };
-    if (!expectFatal(directory, [&] { HEBivariate::alignPhenotypes<Scalar>(
-                                          ids, ids, firstMissingValues, 2, 3, grmIds); }, firstMissing, "empty trait 1")) {
+    if (!expect_fatal(directory, [&] { he_bivariate::align_phenotypes<Scalar>(
+                                           ids, ids, first_missing_values, 2, 3, grm_ids); }, first_missing, "empty trait 1")) {
         return false;
     }
 
-    const std::vector<std::vector<std::string>> secondMissingValues{
+    const std::vector<std::vector<std::string>> second_missing_values{
         {"x", "1.5", "NA"},
         {"x", "2.5", "-9"},
     };
-    const std::string secondMissing =
+    const std::string second_missing =
         "2 non-missing phenotypes for trait #1 and 0 for trait #2\n"
         "Error: no non-missing phenotypes for trait 2.\n"
         "An error occurs, please check the options or data\n";
-    return expectFatal(directory, [&] { HEBivariate::alignPhenotypes<Scalar>(
-                                            ids, ids, secondMissingValues, 2, 3, grmIds); }, secondMissing, "empty trait 2");
+    return expect_fatal(directory, [&] { he_bivariate::align_phenotypes<Scalar>(
+                                             ids, ids, second_missing_values, 2, 3, grm_ids); }, second_missing, "empty trait 2");
 #endif
 }
 
@@ -291,10 +291,10 @@ int main() {
     if (!check(directory.valid(), "could not create temporary directory")) {
         return 1;
     }
-    bool ok = testLayout<float>("float");
-    ok = testLayout<double>("double") && ok;
-    ok = testFatalCases<float>(directory.path) && ok;
-    ok = testFatalCases<double>(directory.path) && ok;
+    bool ok = test_layout<float>("float");
+    ok = test_layout<double>("double") && ok;
+    ok = test_fatal_cases<float>(directory.path_) && ok;
+    ok = test_fatal_cases<double>(directory.path_) && ok;
     if (!ok) return 1;
     std::cout << "HE bivariate layout tests passed" << std::endl;
     return 0;

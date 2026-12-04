@@ -13,8 +13,8 @@ class ECOJO {
   public:
     explicit ECOJO(std::string initial_output);
 
-    static int registerOption(std::map<std::string, std::vector<std::string>>& options_in);
-    static void processMain();
+    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
+    static void process_main();
 
     void load_expression(const ExpressionData& data);
     void load_correlation(const std::string& filename);
@@ -23,22 +23,22 @@ class ECOJO {
     void blup(double lambda);
 
   private:
-    std::string output;
-    const ExpressionData* expression_data = nullptr;
-    std::vector<std::string> probe_names;
-    std::map<std::string, int> probe_map;
-    std::vector<int> include;
-    size_t sample_count = 0;
-    Eigen::MatrixXd whole_correlation;
-    Eigen::MatrixXd correlation;
-    Eigen::MatrixXd cross_correlation;
-    Eigen::VectorXd z_values;
-    Eigen::VectorXd b_values;
-    Eigen::VectorXd se_values;
-    Eigen::VectorXd n_values;
-    Eigen::VectorXd p_values;
-    double p_cutoff = 5e-6;
-    double collinear = 0.9;
+    std::string output_;
+    const ExpressionData* expression_data_ = nullptr;
+    std::vector<std::string> probe_names_;
+    std::map<std::string, int> probe_map_;
+    std::vector<int> include_;
+    size_t sample_count_ = 0;
+    Eigen::MatrixXd whole_correlation_;
+    Eigen::MatrixXd correlation_;
+    Eigen::MatrixXd cross_correlation_;
+    Eigen::VectorXd z_values_;
+    Eigen::VectorXd b_values_;
+    Eigen::VectorXd se_values_;
+    Eigen::VectorXd n_values_;
+    Eigen::VectorXd p_values_;
+    double p_cutoff_ = 5e-6;
+    double collinear_ = 0.9;
 
     void calculate_correlation(const ExpressionData& data);
     void joint(const std::vector<int>& selected, Eigen::VectorXd& b_joint, Eigen::VectorXd& se_joint, Eigen::VectorXd& p_joint);

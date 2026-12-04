@@ -28,7 +28,7 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-std::string stripAnsi(std::string text) {
+std::string strip_ansi(std::string text) {
     std::string clean;
     for (std::size_t i = 0; i < text.size();) {
         if (text[i] == '\033' && i + 1 < text.size() && text[i + 1] == '[') {
@@ -42,15 +42,15 @@ std::string stripAnsi(std::string text) {
     return clean;
 }
 
-bool expectEqual(const std::string& actual, const std::string& expected,
-                 const std::string& label) {
+bool expect_equal(const std::string& actual, const std::string& expected,
+                  const std::string& label) {
     if (actual == expected) return true;
     std::cerr << label << " differs\nexpected:\n[" << expected << "]\nactual:\n["
               << actual << "]" << std::endl;
     return false;
 }
 
-long processId() {
+long process_id() {
 #ifdef _WIN32
     return 0;
 #else
@@ -64,21 +64,21 @@ class TempDirectory {
         const auto stamp = std::chrono::high_resolution_clock::now()
                                .time_since_epoch()
                                .count();
-        path = std::filesystem::temp_directory_path() / ("gcta_he_grm_input_test_" + std::to_string(stamp) + "_" + std::to_string(processId()));
-        std::filesystem::create_directories(path);
+        path_ = std::filesystem::temp_directory_path() / ("gcta_he_grm_input_test_" + std::to_string(stamp) + "_" + std::to_string(process_id()));
+        std::filesystem::create_directories(path_);
     }
     ~TempDirectory() {
         std::error_code error;
-        std::filesystem::remove_all(path, error);
+        std::filesystem::remove_all(path_, error);
     }
     bool valid() const {
-        return std::filesystem::is_directory(path);
+        return std::filesystem::is_directory(path_);
     }
 
-    std::filesystem::path path;
+    std::filesystem::path path_;
 };
 
-bool writeFloats(const std::filesystem::path& path, const std::vector<float>& values) {
+bool write_floats(const std::filesystem::path& path, const std::vector<float>& values) {
     std::ofstream output(path, std::ios::binary);
     if (!output) return false;
     for (const float value : values) {
@@ -88,7 +88,7 @@ bool writeFloats(const std::filesystem::path& path, const std::vector<float>& va
     return static_cast<bool>(output);
 }
 
-bool testOpenGrmInputs(const std::filesystem::path& directory) {
+bool test_open_grm_inputs(const std::filesystem::path& directory) {
     const std::vector<std::string> prefixes{
         (directory / "first").string(),
         (directory / "second").string(),
@@ -100,7 +100,7 @@ bool testOpenGrmInputs(const std::filesystem::path& directory) {
         {prefixes[2], {0.25f, -0.75f, 1.0f}},
     };
     for (const auto& [prefix, values] : files) {
-        if (!check(writeFloats(prefix + ".grm.bin", values),
+        if (!check(write_floats(prefix + ".grm.bin", values),
                    "could not write " + prefix + ".grm.bin")) return false;
     }
 
@@ -109,33 +109,33 @@ bool testOpenGrmInputs(const std::filesystem::path& directory) {
         {"F3:I3", "F4:I4"},
         {"F5:I5", "F6:I6"},
     };
-    std::vector<std::string> callbackPrefixes;
-    std::vector<std::string> receivedIds;
-    std::vector<std::string> grmIds{"stale", "ids"};
-    const std::function<int(const std::string&, std::vector<std::string>&)> readIds =
+    std::vector<std::string> callback_prefixes;
+    std::vector<std::string> received_ids;
+    std::vector<std::string> grm_ids{"stale", "ids"};
+    const std::function<int(const std::string&, std::vector<std::string>&)> read_ids =
         [&](const std::string& prefix, std::vector<std::string>& ids_out) {
             const auto found = std::find(prefixes.begin(), prefixes.end(), prefix);
             if (!check(found != prefixes.end(), "unknown GRM prefix: " + prefix)) return 0;
             const std::size_t index = static_cast<std::size_t>(found - prefixes.begin());
-            callbackPrefixes.push_back(prefix);
-            if (index == 0) receivedIds = ids_out;
+            callback_prefixes.push_back(prefix);
+            if (index == 0) received_ids = ids_out;
             ids_out = ids[index];
             return 2;
         };
 
-    HERegression::GrmInputs inputs = HERegression::openGrmInputs(prefixes, grmIds, readIds);
-    bool ok = check(callbackPrefixes == prefixes,
+    he_regression::GrmInputs inputs = he_regression::open_grm_inputs(prefixes, grm_ids, read_ids);
+    bool ok = check(callback_prefixes == prefixes,
                     "GRM ID callback order differs from the component order");
-    ok = check(receivedIds == std::vector<std::string>{"stale", "ids"},
+    ok = check(received_ids == std::vector<std::string>{"stale", "ids"},
                "GRM ID callback did not receive the shared ID vector") &&
          ok;
-    ok = check(inputs.individuals == 2, "GRM individual count differs from the first component") && ok;
-    ok = check(grmIds == ids[2], "GRM IDs do not retain the last component") && ok;
-    ok = check(inputs.streams.size() == prefixes.size(), "GRM stream count differs") && ok;
+    ok = check(inputs.individuals_ == 2, "GRM individual count differs from the first component") && ok;
+    ok = check(grm_ids == ids[2], "GRM IDs do not retain the last component") && ok;
+    ok = check(inputs.streams_.size() == prefixes.size(), "GRM stream count differs") && ok;
 
-    const std::size_t common = std::min(inputs.streams.size(), prefixes.size());
+    const std::size_t common = std::min(inputs.streams_.size(), prefixes.size());
     for (std::size_t i = 0; i < common; i++) {
-        std::ifstream* stream = inputs.streams[i];
+        std::ifstream* stream = inputs.streams_[i];
         if (!check(stream != nullptr, "GRM stream is null") ||
             !check(stream->is_open(), "GRM stream is not open")) {
             ok = false;
@@ -152,7 +152,7 @@ bool testOpenGrmInputs(const std::filesystem::path& directory) {
                    "GRM stream has unread values") &&
              ok;
     }
-    for (std::ifstream* stream : inputs.streams) {
+    for (std::ifstream* stream : inputs.streams_) {
         if (stream == nullptr) continue;
         stream->close();
         delete stream;
@@ -161,11 +161,11 @@ bool testOpenGrmInputs(const std::filesystem::path& directory) {
 }
 
 #ifndef _WIN32
-bool expectFatal(const std::filesystem::path& directory,
-                 const std::function<void()>& action,
-                 const std::string& expected, const std::string& label) {
-    static int caseIndex = 0;
-    const auto path = directory / ("fatal_" + std::to_string(processId()) + "_" + std::to_string(caseIndex++) + ".out");
+bool expect_fatal(const std::filesystem::path& directory,
+                  const std::function<void()>& action,
+                  const std::string& expected, const std::string& label) {
+    static int case_index = 0;
+    const auto path = directory / ("fatal_" + std::to_string(process_id()) + "_" + std::to_string(case_index++) + ".out");
     std::cout.flush();
     const pid_t child = fork();
     if (child < 0) return check(false, "could not fork " + label);
@@ -188,24 +188,24 @@ bool expectFatal(const std::filesystem::path& directory,
                label + " was accepted")) {
         return false;
     }
-    return expectEqual(stripAnsi(contents), expected, label + " diagnostic");
+    return expect_equal(strip_ansi(contents), expected, label + " diagnostic");
 }
 #endif
 
-bool testMismatchBeforeOpen(const std::filesystem::path& directory) {
+bool test_mismatch_before_open(const std::filesystem::path& directory) {
 #ifdef _WIN32
     (void)directory;
     return true;
 #else
     const std::string first = (directory / "mismatch_first").string();
     const std::string second = (directory / "mismatch_second").string();
-    if (!check(writeFloats(first + ".grm.bin", {1.0f}),
+    if (!check(write_floats(first + ".grm.bin", {1.0f}),
                "could not write " + first + ".grm.bin")) return false;
     if (!check(!std::filesystem::exists(second + ".grm.bin"),
                "second GRM binary unexpectedly exists")) return false;
 
     const std::vector<std::string> prefixes{first, second};
-    const std::function<int(const std::string&, std::vector<std::string>&)> readIds =
+    const std::function<int(const std::string&, std::vector<std::string>&)> read_ids =
         [](const std::string& prefix, std::vector<std::string>& ids) {
             ids = {"F1:I1"};
             return prefix.find("mismatch_first") != std::string::npos ? 1 : 2;
@@ -213,9 +213,9 @@ bool testMismatchBeforeOpen(const std::filesystem::path& directory) {
     const std::string expected =
         "Error: file [" + second + "] contains a different number of individuals from other GRM files.\n"
                                    "An error occurs, please check the options or data\n";
-    return expectFatal(directory, [&] {
+    return expect_fatal(directory, [&] {
                            std::vector<std::string> ids;
-                           HERegression::openGrmInputs(prefixes, ids, readIds); }, expected, "GRM size mismatch before second open");
+                           he_regression::open_grm_inputs(prefixes, ids, read_ids); }, expected, "GRM size mismatch before second open");
 #endif
 }
 
@@ -226,8 +226,8 @@ int main() {
     if (!check(directory.valid(), "could not create temporary directory")) {
         return 1;
     }
-    bool ok = testOpenGrmInputs(directory.path);
-    ok = testMismatchBeforeOpen(directory.path) && ok;
+    bool ok = test_open_grm_inputs(directory.path_);
+    ok = test_mismatch_before_open(directory.path_) && ok;
     if (!ok) return 1;
     std::cout << "HE GRM input tests passed" << std::endl;
     return 0;

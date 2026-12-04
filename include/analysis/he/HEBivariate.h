@@ -5,46 +5,46 @@
 #include <string>
 #include <vector>
 
-namespace HEBivariate {
+namespace he_bivariate {
 template <typename Scalar>
 struct Input {
-    const HERegression::Vector<Scalar>& firstPhenotype;
-    const HERegression::Vector<Scalar>& secondPhenotype;
-    const std::vector<int>& firstGrmKeep;
-    const std::vector<int>& secondGrmKeep;
-    int grmIndividuals;
-    const std::vector<HERegression::Reader>& readers;
-    const HERegression::Finalize& closeInputs;
-    const std::string& outputPrefix;
+    const he_regression::Vector<Scalar>& first_phenotype_;
+    const he_regression::Vector<Scalar>& second_phenotype_;
+    const std::vector<int>& first_grm_keep_;
+    const std::vector<int>& second_grm_keep_;
+    int grm_individuals_;
+    const std::vector<he_regression::Reader>& readers_;
+    const he_regression::Finalize& close_inputs_;
+    const std::string& output_prefix_;
 };
 
 template <typename Scalar>
 struct Layout {
-    HERegression::Vector<Scalar> firstPhenotype;
-    HERegression::Vector<Scalar> secondPhenotype;
-    std::vector<int> firstGrmKeep;
-    std::vector<int> secondGrmKeep;
+    he_regression::Vector<Scalar> first_phenotype_;
+    he_regression::Vector<Scalar> second_phenotype_;
+    std::vector<int> first_grm_keep_;
+    std::vector<int> second_grm_keep_;
 };
 
 template <typename Scalar>
-Layout<Scalar> alignPhenotypes(const std::vector<std::string>& commonIds,
-                               const std::vector<std::string>& phenotypeIds,
-                               const std::vector<std::vector<std::string>>& phenotypeValues,
-                               int selectedTrait, int secondTrait,
-                               const std::vector<std::string>& grmIds);
+Layout<Scalar> align_phenotypes(const std::vector<std::string>& common_ids,
+                                const std::vector<std::string>& phenotype_ids,
+                                const std::vector<std::vector<std::string>>& phenotype_values,
+                                int selected_trait, int second_trait,
+                                const std::vector<std::string>& grm_ids);
 
 template <typename Scalar>
 void run(const Input<Scalar>& input);
 
-extern template Layout<float> alignPhenotypes<float>(
+extern template Layout<float> align_phenotypes<float>(
     const std::vector<std::string>&, const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&, int, int,
     const std::vector<std::string>&);
-extern template Layout<double> alignPhenotypes<double>(
+extern template Layout<double> align_phenotypes<double>(
     const std::vector<std::string>&, const std::vector<std::string>&,
     const std::vector<std::vector<std::string>>&, int, int,
     const std::vector<std::string>&);
 
 extern template void run<float>(const Input<float>&);
 extern template void run<double>(const Input<double>&);
-} // namespace HEBivariate
+} // namespace he_bivariate

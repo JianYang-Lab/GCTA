@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace REMLReport {
+namespace reml_report {
 template <typename Scalar>
 using Matrix = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>;
 template <typename Scalar>
@@ -20,53 +20,53 @@ using Vector = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
 // prevalence above -1 was supplied. Case proportion and prevalence stay
 // separate because the console and file gates use them differently.
 struct CaseControl {
-    bool isCaseControl = false;
-    double caseProportion = 0.0;
-    double prevalence = -1.0;
+    bool is_case_control_ = false;
+    double case_proportion_ = 0.0;
+    double prevalence_ = -1.0;
 };
 
 struct ReducedModel {
-    double logLikelihood = 0.0;
-    std::size_t degreesOfFreedom = 0;
+    double log_likelihood_ = 0.0;
+    std::size_t degrees_of_freedom_ = 0;
 };
 
 struct FixedCorrelationModel {
-    double logLikelihood = 0.0;
-    std::vector<double> values;
+    double log_likelihood_ = 0.0;
+    std::vector<double> values_;
 };
 
-// Everything the summary report prints or writes. varianceComponents,
-// information, fixedEffects and fixedEffectCovariance are the legacy
-// varcmp, Hi, _b and Xt_Vi_X_i; varianceLayout, phenotypicVariance and heritability are the
-// already calculated summary values. bivariate is empty for a univariate
-// analysis, and variableNames/heritabilityNames index the same positions as
+// Everything the summary report prints or writes. variance_components_,
+// information_, fixed_effects and fixed_effect_covariance_ are the legacy
+// varcmp, hi, _b and Xt_Vi_X_i; variance_layout_, phenotypic_variance_ and heritability_ are the
+// already calculated summary values. bivariate_ is empty for a univariate
+// analysis, and variable_names_/heritability_names_ index the same positions as
 // the legacy _var_name/_hsq_name.
 template <typename Scalar>
 struct Input {
-    const Vector<Scalar>& varianceComponents;
-    const Matrix<Scalar>& information;
-    const Vector<Scalar>& fixedEffects;
-    const Matrix<Scalar>& fixedEffectCovariance;
-    REMLSummary::VarianceLayout varianceLayout;
-    REMLSummary::VpEstimates phenotypicVariance;
-    std::vector<REMLSummary::Estimate> heritability;
-    std::optional<BivariateREML::CorrelationLayout> bivariate;
-    const std::vector<std::string>& variableNames;
-    const std::vector<std::string>& heritabilityNames;
-    CaseControl trait1;
-    CaseControl trait2;
-    bool printInformation = false;
-    double logLikelihood = 0.0;
-    double likelihoodRatio = 0.0;
-    std::optional<ReducedModel> reducedModel;
-    std::optional<FixedCorrelationModel> fixedCorrelationModel;
-    int sampleCount = 0;
-    bool estimateFixedEffects = false;
-    bool estimateFixedEffectVariance = false;
-    std::string outputPrefix;
+    const Vector<Scalar>& variance_components_;
+    const Matrix<Scalar>& information_;
+    const Vector<Scalar>& fixed_effects_;
+    const Matrix<Scalar>& fixed_effect_covariance_;
+    reml_summary::VarianceLayout variance_layout_;
+    reml_summary::VpEstimates phenotypic_variance_;
+    std::vector<reml_summary::Estimate> heritability_;
+    std::optional<bivariate_reml::CorrelationLayout> bivariate_;
+    const std::vector<std::string>& variable_names_;
+    const std::vector<std::string>& heritability_names_;
+    CaseControl trait1_;
+    CaseControl trait2_;
+    bool print_information_ = false;
+    double log_likelihood_ = 0.0;
+    double likelihood_ratio_ = 0.0;
+    std::optional<ReducedModel> reduced_model_;
+    std::optional<FixedCorrelationModel> fixed_correlation_model_;
+    int sample_count_ = 0;
+    bool estimate_fixed_effects_ = false;
+    bool estimate_fixed_effect_variance_ = false;
+    std::string output_prefix_;
 };
 
-// Prints the console summary and writes <outputPrefix>.hsq. Formatting is
+// Prints the console summary and writes <output_prefix_>.hsq. Formatting is
 // left on the logger and file streams exactly where the legacy code left
 // it; nothing is restored on return.
 template <typename Scalar>
@@ -74,4 +74,4 @@ void write(const Input<Scalar>& input);
 
 extern template void write<float>(const Input<float>&);
 extern template void write<double>(const Input<double>&);
-} // namespace REMLReport
+} // namespace reml_report

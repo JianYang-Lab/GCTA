@@ -39,7 +39,7 @@ int main() {
     const std::vector<std::string> ids{"F1\tI0", "F1\tI1"};
     std::vector<uint32_t> remain;
     SpMat fam;
-    readSparseGRM(prefix, fam, ids, remain);
+    read_sparse_grm(prefix, fam, ids, remain);
     if (!check(remain == std::vector<uint32_t>({0, 1}), "retained sample order differs") ||
         !check(fam.rows() == 2 && fam.cols() == 2 && fam.nonZeros() == 4,
                "sparse matrix dimensions differ")) return 1;

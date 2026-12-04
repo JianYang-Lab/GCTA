@@ -5,55 +5,55 @@
 
 namespace {
 
-std::string componentSuffix(int index, int count) {
+std::string component_suffix(int index, int count) {
     return count == 1 ? std::string() : std::to_string(index + 1);
 }
 
-void appendGenetic(std::vector<std::string>& varianceNames,
-                   std::vector<std::string>& heritabilityNames,
-                   const std::string& name) {
-    varianceNames.push_back(name);
-    heritabilityNames.push_back(name + "/Vp");
+void append_genetic(std::vector<std::string>& variance_names,
+                    std::vector<std::string>& heritability_names,
+                    const std::string& name) {
+    variance_names.push_back(name);
+    heritability_names.push_back(name + "/Vp");
 }
 
 } // namespace
 
-void REMLComponentNames::appendUnivariate(
-    std::vector<std::string>& varianceNames,
-    std::vector<std::string>& heritabilityNames, int grmCount,
-    int quantitativeEnvironmentCount, int categoricalEnvironmentCount) {
-    for (int i = 0; i < grmCount; i++) {
-        appendGenetic(varianceNames, heritabilityNames,
-                      "V(G" + componentSuffix(i, grmCount) + ")");
+void reml_component_names::append_univariate(
+    std::vector<std::string>& variance_names,
+    std::vector<std::string>& heritability_names, int grm_count,
+    int quantitative_environment_count, int categorical_environment_count) {
+    for (int i = 0; i < grm_count; i++) {
+        append_genetic(variance_names, heritability_names,
+                       "V(G" + component_suffix(i, grm_count) + ")");
     }
-    for (int j = 0; j < quantitativeEnvironmentCount; j++) {
-        for (int i = 0; i < grmCount; i++) {
-            appendGenetic(varianceNames, heritabilityNames,
-                          "V(G" + componentSuffix(i, grmCount) + "xqE" + componentSuffix(j, quantitativeEnvironmentCount) + ")");
+    for (int j = 0; j < quantitative_environment_count; j++) {
+        for (int i = 0; i < grm_count; i++) {
+            append_genetic(variance_names, heritability_names,
+                           "V(G" + component_suffix(i, grm_count) + "xqE" + component_suffix(j, quantitative_environment_count) + ")");
         }
     }
-    for (int j = 0; j < categoricalEnvironmentCount; j++) {
-        for (int i = 0; i < grmCount; i++) {
-            appendGenetic(varianceNames, heritabilityNames,
-                          "V(G" + componentSuffix(i, grmCount) + "xE" + componentSuffix(j, categoricalEnvironmentCount) + ")");
+    for (int j = 0; j < categorical_environment_count; j++) {
+        for (int i = 0; i < grm_count; i++) {
+            append_genetic(variance_names, heritability_names,
+                           "V(G" + component_suffix(i, grm_count) + "xE" + component_suffix(j, categorical_environment_count) + ")");
         }
     }
-    varianceNames.emplace_back("V(e)");
+    variance_names.emplace_back("V(e)");
 }
 
-void REMLComponentNames::appendBivariate(
-    std::vector<std::string>& varianceNames,
-    std::vector<std::string>& heritabilityNames, int grmCount,
-    bool residualCovariance) {
-    for (int i = 0; i < grmCount; i++) {
-        const std::string genetic = "G" + componentSuffix(i, grmCount);
-        varianceNames.push_back("V(" + genetic + ")_tr1");
-        varianceNames.push_back("V(" + genetic + ")_tr2");
-        varianceNames.push_back("C(" + genetic + ")_tr12");
-        heritabilityNames.push_back("V(" + genetic + ")/Vp_tr1");
-        heritabilityNames.push_back("V(" + genetic + ")/Vp_tr2");
+void reml_component_names::append_bivariate(
+    std::vector<std::string>& variance_names,
+    std::vector<std::string>& heritability_names, int grm_count,
+    bool residual_covariance) {
+    for (int i = 0; i < grm_count; i++) {
+        const std::string genetic = "G" + component_suffix(i, grm_count);
+        variance_names.push_back("V(" + genetic + ")_tr1");
+        variance_names.push_back("V(" + genetic + ")_tr2");
+        variance_names.push_back("C(" + genetic + ")_tr12");
+        heritability_names.push_back("V(" + genetic + ")/Vp_tr1");
+        heritability_names.push_back("V(" + genetic + ")/Vp_tr2");
     }
-    varianceNames.emplace_back("V(e)_tr1");
-    varianceNames.emplace_back("V(e)_tr2");
-    if (residualCovariance) varianceNames.emplace_back("C(e)_tr12");
+    variance_names.emplace_back("V(e)_tr1");
+    variance_names.emplace_back("V(e)_tr2");
+    if (residual_covariance) variance_names.emplace_back("C(e)_tr12");
 }

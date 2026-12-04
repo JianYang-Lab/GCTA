@@ -12,158 +12,158 @@
 
 namespace {
 
-DenseGRM::MatrixData readBinary(const std::string& inputPrefix, int sampleCount, bool skipCounts) {
-    const std::string matrixFilename = inputPrefix + ".grm.bin";
-    std::ifstream matrixFile(matrixFilename, std::ios::in | std::ios::binary);
-    if (!matrixFile.is_open()) LOGGER.e(0, "cannot open the file [" + matrixFilename + "] to read.");
+dense_grm::MatrixData read_binary(const std::string& input_prefix, int sample_count, bool skip_counts) {
+    const std::string matrix_filename = input_prefix + ".grm.bin";
+    std::ifstream matrix_file(matrix_filename, std::ios::in | std::ios::binary);
+    if (!matrix_file.is_open()) LOGGER.e(0, "cannot open the file [" + matrix_filename + "] to read.");
 
-    DenseGRM::MatrixData data;
-    data.matrix.resize(sampleCount, sampleCount);
-    LOGGER << "Reading the GRM from [" + matrixFilename + "]." << std::endl;
+    dense_grm::MatrixData data;
+    data.matrix_.resize(sample_count, sample_count);
+    LOGGER << "Reading the GRM from [" + matrix_filename + "]." << std::endl;
     float value = 0.0;
-    for (int i = 0; i < sampleCount; i++) {
+    for (int i = 0; i < sample_count; i++) {
         for (int j = 0; j <= i; j++) {
-            if (!matrixFile.read(reinterpret_cast<char*>(&value), sizeof(float))) {
-                LOGGER.e(0, "Is the size of the [" + matrixFilename + "] file incorrect?");
+            if (!matrix_file.read(reinterpret_cast<char*>(&value), sizeof(float))) {
+                LOGGER.e(0, "Is the size of the [" + matrix_filename + "] file incorrect?");
             }
-            data.matrix(j, i) = data.matrix(i, j) = value;
+            data.matrix_(j, i) = data.matrix_(i, j) = value;
         }
     }
-    matrixFile.close();
+    matrix_file.close();
 
-    if (!skipCounts) {
-        const std::string countFilename = inputPrefix + ".grm.N.bin";
-        std::ifstream countFile(countFilename, std::ios::in | std::ios::binary);
-        if (!countFile.is_open()) LOGGER.e(0, "cannot open the file [" + countFilename + "] to read.");
-        data.counts.resize(sampleCount, sampleCount);
-        LOGGER << "Reading the number of SNPs for the GRM from [" + countFilename + "]." << std::endl;
+    if (!skip_counts) {
+        const std::string count_filename = input_prefix + ".grm.N.bin";
+        std::ifstream count_file(count_filename, std::ios::in | std::ios::binary);
+        if (!count_file.is_open()) LOGGER.e(0, "cannot open the file [" + count_filename + "] to read.");
+        data.counts_.resize(sample_count, sample_count);
+        LOGGER << "Reading the number of SNPs for the GRM from [" + count_filename + "]." << std::endl;
         value = 0.0;
-        for (int i = 0; i < sampleCount; i++) {
+        for (int i = 0; i < sample_count; i++) {
             for (int j = 0; j <= i; j++) {
-                if (!countFile.read(reinterpret_cast<char*>(&value), sizeof(float))) {
-                    LOGGER.e(0, "Is the size of the [" + countFilename + "] file incorrect?");
+                if (!count_file.read(reinterpret_cast<char*>(&value), sizeof(float))) {
+                    LOGGER.e(0, "Is the size of the [" + count_filename + "] file incorrect?");
                 }
-                data.counts(j, i) = data.counts(i, j) = value;
+                data.counts_(j, i) = data.counts_(i, j) = value;
             }
         }
-        countFile.close();
+        count_file.close();
     }
-    LOGGER << "GRM for " << sampleCount << " individuals are included from [" + matrixFilename + "]." << std::endl;
+    LOGGER << "GRM for " << sample_count << " individuals are included from [" + matrix_filename + "]." << std::endl;
     return data;
 }
 
-DenseGRM::MatrixData readGzip(const std::string& inputPrefix, int sampleCount, bool withinFamily) {
-    const std::string matrixFilename = inputPrefix + ".grm.gz";
-    gzifstream matrixFile;
-    matrixFile.open(matrixFilename.c_str());
-    if (!matrixFile.is_open()) LOGGER.e(0, "cannot open the file [" + matrixFilename + "] to read.");
+dense_grm::MatrixData read_gzip(const std::string& input_prefix, int sample_count, bool within_family) {
+    const std::string matrix_filename = input_prefix + ".grm.gz";
+    gzifstream matrix_file;
+    matrix_file.open(matrix_filename.c_str());
+    if (!matrix_file.is_open()) LOGGER.e(0, "cannot open the file [" + matrix_filename + "] to read.");
 
-    const int maxLineLength = 1000;
-    char line_buffer[maxLineLength];
+    const int max_line_length = 1000;
+    char line_buffer[max_line_length];
     long first = 0;
     long second = 0;
-    long lineCount = 0;
+    long line_count = 0;
     double value = 0.0;
     double count = 0.0;
-    const std::string error = "failed to read [" + matrixFilename + "]. The format of the GRM file has been changed?\nError occurs in line:\n";
-    LOGGER << "Reading the GRM from [" + matrixFilename + "]." << std::endl;
-    DenseGRM::MatrixData data;
-    data.matrix.resize(sampleCount, sampleCount);
-    data.counts.resize(sampleCount, sampleCount);
+    const std::string error = "failed to read [" + matrix_filename + "]. The format of the GRM file has been changed?\nError occurs in line:\n";
+    LOGGER << "Reading the GRM from [" + matrix_filename + "]." << std::endl;
+    dense_grm::MatrixData data;
+    data.matrix_.resize(sample_count, sample_count);
+    data.counts_.resize(sample_count, sample_count);
     while (true) {
-        matrixFile.getline(line_buffer, maxLineLength, '\n');
-        if (matrixFile.fail() || !matrixFile.good()) break;
+        matrix_file.getline(line_buffer, max_line_length, '\n');
+        if (matrix_file.fail() || !matrix_file.good()) break;
         std::stringstream line(line_buffer);
         if (!(line >> first)) LOGGER.e(0, error + line_buffer);
         if (!(line >> second)) LOGGER.e(0, error + line_buffer);
         if (!(line >> count)) LOGGER.e(0, error + line_buffer);
         if (!(line >> value)) LOGGER.e(0, error + line_buffer);
-        if (first < second || first > sampleCount || second > sampleCount) LOGGER.e(0, error + line_buffer);
+        if (first < second || first > sample_count || second > sample_count) LOGGER.e(0, error + line_buffer);
         if (count == 0) LOGGER << "Warning: " << line_buffer << std::endl;
-        data.counts(first - 1, second - 1) = data.counts(second - 1, first - 1) = count;
-        data.matrix(first - 1, second - 1) = data.matrix(second - 1, first - 1) = value;
-        lineCount++;
+        data.counts_(first - 1, second - 1) = data.counts_(second - 1, first - 1) = count;
+        data.matrix_(first - 1, second - 1) = data.matrix_(second - 1, first - 1) = value;
+        line_count++;
         std::string extra;
         if (line >> extra) LOGGER.e(0, error + line_buffer);
     }
-    matrixFile.close();
-    if (!withinFamily && lineCount != static_cast<long>(sampleCount) * (sampleCount + 1) * 0.5) {
+    matrix_file.close();
+    if (!within_family && line_count != static_cast<long>(sample_count) * (sample_count + 1) * 0.5) {
         std::stringstream message;
-        message << "there are " << lineCount << " lines in the [" << matrixFilename << "] file. The expected number of lines is "
-                << static_cast<long>(sampleCount * (sampleCount + 1) * 0.5) << "." << std::endl;
+        message << "there are " << line_count << " lines in the [" << matrix_filename << "] file. The expected number of lines is "
+                << static_cast<long>(sample_count * (sample_count + 1) * 0.5) << "." << std::endl;
         LOGGER.e(0, message.str());
     }
-    LOGGER << "GRM for " << sampleCount << " individuals are included from [" + matrixFilename + "]." << std::endl;
+    LOGGER << "GRM for " << sample_count << " individuals are included from [" + matrix_filename + "]." << std::endl;
     return data;
 }
 
 } // namespace
 
-DenseGRM::MatrixData DenseGRM::read(const std::string& inputPrefix, int sampleCount, bool binary,
-                                    bool skipCounts, bool withinFamily) {
-    return binary ? readBinary(inputPrefix, sampleCount, skipCounts)
-                  : readGzip(inputPrefix, sampleCount, withinFamily);
+dense_grm::MatrixData dense_grm::read(const std::string& input_prefix, int sample_count, bool binary,
+                                      bool skip_counts, bool within_family) {
+    return binary ? read_binary(input_prefix, sample_count, skip_counts)
+                  : read_gzip(input_prefix, sample_count, within_family);
 }
 
-void DenseGRM::write(const Output& output, const std::string& outputPrefix, bool binary) {
-    std::string grmFile;
-    const int numKept = static_cast<int>(output.keep.size());
+void dense_grm::write(const Output& output, const std::string& output_prefix, bool binary) {
+    std::string grm_file;
+    const int num_kept = static_cast<int>(output.keep_.size());
     if (binary) {
-        grmFile = outputPrefix + ".grm.bin";
-        std::fstream matrixFile(grmFile, std::ios::out | std::ios::binary);
-        if (!matrixFile) LOGGER.e(0, "cannot open the file [" + grmFile + "] to write.");
+        grm_file = output_prefix + ".grm.bin";
+        std::fstream matrix_file(grm_file, std::ios::out | std::ios::binary);
+        if (!matrix_file) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
         float value = 0.0;
-        for (int i = 0; i < numKept; i++) {
+        for (int i = 0; i < num_kept; i++) {
             for (int j = 0; j <= i; j++) {
-                value = static_cast<float>(output.matrix(i, j));
-                matrixFile.write(reinterpret_cast<char*>(&value), sizeof(float));
+                value = static_cast<float>(output.matrix_(i, j));
+                matrix_file.write(reinterpret_cast<char*>(&value), sizeof(float));
             }
         }
-        matrixFile.close();
-        LOGGER << "GRM of " << output.keep.size() << " individuals has been saved in the file [" + grmFile + "] (in binary format)." << std::endl;
+        matrix_file.close();
+        LOGGER << "GRM of " << output.keep_.size() << " individuals has been saved in the file [" + grm_file + "] (in binary format)." << std::endl;
 
-        const std::string countFile = outputPrefix + ".grm.N.bin";
-        std::fstream countStream(countFile, std::ios::out | std::ios::binary);
-        if (!countStream) LOGGER.e(0, "cannot open the file [" + countFile + "] to write.");
+        const std::string count_file = output_prefix + ".grm.N.bin";
+        std::fstream count_stream(count_file, std::ios::out | std::ios::binary);
+        if (!count_stream) LOGGER.e(0, "cannot open the file [" + count_file + "] to write.");
         value = 0.0;
-        for (int i = 0; i < numKept; i++) {
+        for (int i = 0; i < num_kept; i++) {
             for (int j = 0; j <= i; j++) {
-                value = static_cast<float>(output.counts(i, j));
-                countStream.write(reinterpret_cast<char*>(&value), sizeof(float));
+                value = static_cast<float>(output.counts_(i, j));
+                count_stream.write(reinterpret_cast<char*>(&value), sizeof(float));
             }
         }
-        countStream.close();
-        LOGGER << "Number of SNPs to calculate the genetic relationship between each pair of individuals has been saved in the file [" + countFile + "] (in binary format)." << std::endl;
+        count_stream.close();
+        LOGGER << "Number of SNPs to calculate the genetic relationship between each pair of individuals has been saved in the file [" + count_file + "] (in binary format)." << std::endl;
     } else {
-        grmFile = outputPrefix + ".grm.gz";
-        gzofstream matrixFile;
-        matrixFile.open(grmFile.c_str());
-        if (!matrixFile.is_open()) LOGGER.e(0, "cannot open the file [" + grmFile + "] to write.");
-        LOGGER << "Saving the genetic relationship matrix to the file [" + grmFile + "] (in compressed text format)." << std::endl;
-        matrixFile.setf(std::ios::scientific);
-        matrixFile.precision(6);
-        for (int i = 0; i < numKept; i++) {
-            if (output.counts.rows() > 0) {
-                matrixFile.setf(std::ios::scientific);
-                matrixFile.precision(6);
+        grm_file = output_prefix + ".grm.gz";
+        gzofstream matrix_file;
+        matrix_file.open(grm_file.c_str());
+        if (!matrix_file.is_open()) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
+        LOGGER << "Saving the genetic relationship matrix to the file [" + grm_file + "] (in compressed text format)." << std::endl;
+        matrix_file.setf(std::ios::scientific);
+        matrix_file.precision(6);
+        for (int i = 0; i < num_kept; i++) {
+            if (output.counts_.rows() > 0) {
+                matrix_file.setf(std::ios::scientific);
+                matrix_file.precision(6);
                 for (int j = 0; j <= i; j++) {
-                    matrixFile << i + 1 << '\t' << j + 1 << '\t' << output.counts(i, j) << '\t'
-                               << output.matrix(i, j) << std::endl;
+                    matrix_file << i + 1 << '\t' << j + 1 << '\t' << output.counts_(i, j) << '\t'
+                                << output.matrix_(i, j) << std::endl;
                 }
             } else {
                 for (int j = 0; j <= i; j++) {
-                    matrixFile << i + 1 << '\t' << j + 1 << "\t0\t" << output.matrix(i, j) << std::endl;
+                    matrix_file << i + 1 << '\t' << j + 1 << "\t0\t" << output.matrix_(i, j) << std::endl;
                 }
             }
         }
-        matrixFile.close();
-        LOGGER << "The genetic relationship matrix has been saved in the file [" + grmFile + "] (in compressed text format)." << std::endl;
+        matrix_file.close();
+        LOGGER << "The genetic relationship matrix has been saved in the file [" + grm_file + "] (in compressed text format)." << std::endl;
     }
 
-    const std::string idFile = outputPrefix + ".grm.id";
-    std::ofstream ids(idFile);
-    if (!ids) LOGGER.e(0, "cannot open the file [" + idFile + "] to write.");
-    for (int sample : output.keep) ids << output.familyIds[sample] + "\t" + output.individualIds[sample] << std::endl;
+    const std::string id_file = output_prefix + ".grm.id";
+    std::ofstream ids(id_file);
+    if (!ids) LOGGER.e(0, "cannot open the file [" + id_file + "] to write.");
+    for (int sample : output.keep_) ids << output.family_ids_[sample] + "\t" + output.individual_ids_[sample] << std::endl;
     ids.close();
-    LOGGER << "IDs for the GRM file [" + grmFile + "] have been saved in the file [" + idFile + "]." << std::endl;
+    LOGGER << "IDs for the GRM file [" + grm_file + "] have been saved in the file [" + id_file + "]." << std::endl;
 }

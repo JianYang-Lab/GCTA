@@ -28,31 +28,31 @@
 
 #endif
 
-std::string getHostName() {
+std::string get_host_name() {
     char* env_value = nullptr;
-    std::string computerName;
+    std::string computer_name;
 
 #if defined(WIN32) || defined(_WIN32) || defined(_WIN64)
     env_value = getenv("COMPUTERNAME");
     if (env_value != nullptr) {
-        computerName = env_value;
+        computer_name = env_value;
     }
 #else
     env_value = getenv("HOSTNAME");
     if (env_value != nullptr) {
-        computerName = env_value;
+        computer_name = env_value;
     } else {
         env_value = new char[512];
         if (gethostname(env_value, 512) == 0) {
-            computerName = env_value;
+            computer_name = env_value;
         }
         delete[] env_value;
     }
 #endif
-    return computerName;
+    return computer_name;
 }
 
-std::string getOSName() {
+std::string get_os_name() {
     #ifdef _WIN64
     return "Windows";
     #elif __linux__
@@ -64,7 +64,7 @@ std::string getOSName() {
     #endif
 }
 
-std::string getSSEvar() {
+std::string get_ss_evar() {
     #ifdef __AVX512F__
     return "avx512";
     #elif __AVX2__
@@ -80,7 +80,7 @@ std::string getSSEvar() {
     #endif
 }
 
-std::string getLocalTime() {
+std::string get_local_time() {
     auto now = std::chrono::system_clock::now();
     auto now_c = std::chrono::system_clock::to_time_t(now);
     auto tm = std::put_time(std::localtime(&now_c), "%T %Z on %a %b %d %Y");

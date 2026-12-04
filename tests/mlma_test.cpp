@@ -35,90 +35,90 @@ bool invert(int size, float* matrix) {
     return true;
 }
 
-bool testAssociationWriter() {
+bool test_association_writer() {
     std::ostringstream output;
-    MLMA::writeAssociationHeader(output);
+    mlma::write_association_header(output);
     if (!check(output.str() == "Chr\tSNP\tbp\tA1\tA2\tFreq\tb\tse\tp\n", "MLMA association header differs")) return false;
 
-    const MLMA::AssociationRecord numeric{7, "rs7", 12345, "A", "G", 0.25, 1.5, 0.125, 0.05};
+    const mlma::AssociationRecord numeric{7, "rs7", 12345, "A", "G", 0.25, 1.5, 0.125, 0.05};
     output.str("");
-    MLMA::writeAssociationRow(output, numeric);
+    mlma::write_association_row(output, numeric);
     if (!check(output.str() == "7\trs7\t12345\tA\tG\t0.25\t1.5\t0.125\t0.05\n", "MLMA numeric association row differs")) return false;
 
-    MLMA::AssociationRecord sentinel = numeric;
-    sentinel.pval = 2.0;
+    mlma::AssociationRecord sentinel = numeric;
+    sentinel.pval_ = 2.0;
     output.str("");
-    MLMA::writeAssociationRow(output, sentinel);
+    mlma::write_association_row(output, sentinel);
     if (!check(output.str() == "7\trs7\t12345\tA\tG\tNA\tNA\tNA\tNA\n", "MLMA association sentinel row differs")) return false;
 
-    MLMA::AssociationRecord boundary = numeric;
-    boundary.pval = 1.5;
+    mlma::AssociationRecord boundary = numeric;
+    boundary.pval_ = 1.5;
     output.str("");
-    MLMA::writeAssociationRow(output, boundary);
+    mlma::write_association_row(output, boundary);
     if (!check(output.str() == "7\trs7\t12345\tA\tG\t0.25\t1.5\t0.125\t1.5\n", "MLMA association p-value boundary differs")) return false;
 
-    const MLMA::AssociationRecord fieldOrder{22, "rsOrder", 987654, "C", "T", 0.75, -3.5, 2.25, 0.0001};
+    const mlma::AssociationRecord field_order{22, "rsOrder", 987654, "C", "T", 0.75, -3.5, 2.25, 0.0001};
     output.str("");
-    MLMA::writeAssociationRow(output, fieldOrder);
+    mlma::write_association_row(output, field_order);
     return check(output.str() == "22\trsOrder\t987654\tC\tT\t0.75\t-3.5\t2.25\t0.0001\n", "MLMA association field order differs");
 }
 
-bool testLocoChromosomes() {
-    const std::vector<int> markerChromosomes{3, 1, 2, 1, 5, 2, 4, 3};
-    const MLMA::LocoChromosomes mixed = MLMA::locoChromosomes(markerChromosomes, 3);
-    if (!check(mixed.unique == std::vector<int>{1, 2, 3, 4, 5}, "MLMA LOCO chromosomes are not sorted unique") ||
-        !check(mixed.autosomes == std::vector<int>{1, 2, 3}, "MLMA LOCO autosomes differ")) return false;
+bool test_loco_chromosomes() {
+    const std::vector<int> marker_chromosomes{3, 1, 2, 1, 5, 2, 4, 3};
+    const mlma::LocoChromosomes mixed = mlma::loco_chromosomes(marker_chromosomes, 3);
+    if (!check(mixed.unique_ == std::vector<int>{1, 2, 3, 4, 5}, "MLMA LOCO chromosomes are not sorted unique") ||
+        !check(mixed.autosomes_ == std::vector<int>{1, 2, 3}, "MLMA LOCO autosomes differ")) return false;
 
-    const std::vector<int> twoUniqueMarkers{4, 9, 4};
-    const MLMA::LocoChromosomes twoUnique = MLMA::locoChromosomes(twoUniqueMarkers, 4);
-    if (!check(twoUnique.unique == std::vector<int>{4, 9}, "MLMA LOCO two-chromosome unique set differs") ||
-        !check(twoUnique.autosomes == std::vector<int>{4}, "MLMA LOCO two-chromosome autosome set differs") ||
-        !check(!(twoUnique.unique.size() < 2), "MLMA LOCO two-chromosome prefilter is satisfied")) return false;
+    const std::vector<int> two_unique_markers{4, 9, 4};
+    const mlma::LocoChromosomes two_unique = mlma::loco_chromosomes(two_unique_markers, 4);
+    if (!check(two_unique.unique_ == std::vector<int>{4, 9}, "MLMA LOCO two-chromosome unique set differs") ||
+        !check(two_unique.autosomes_ == std::vector<int>{4}, "MLMA LOCO two-chromosome autosome set differs") ||
+        !check(!(two_unique.unique_.size() < 2), "MLMA LOCO two-chromosome prefilter is satisfied")) return false;
 
-    const MLMA::LocoChromosomes empty = MLMA::locoChromosomes(std::vector<int>(), 22);
-    return check(empty.unique.empty(), "MLMA LOCO empty unique set differs") &&
-           check(empty.autosomes.empty(), "MLMA LOCO empty autosome set differs");
+    const mlma::LocoChromosomes empty = mlma::loco_chromosomes(std::vector<int>(), 22);
+    return check(empty.unique_.empty(), "MLMA LOCO empty unique set differs") &&
+           check(empty.autosomes_.empty(), "MLMA LOCO empty autosome set differs");
 }
 
 template <typename Scalar>
-bool testAssociationPhenotype() {
-    MLMA::Vector<Scalar> phenotypes(3);
+bool test_association_phenotype() {
+    mlma::Vector<Scalar> phenotypes(3);
     phenotypes << 1.5, -2.0, 0.25;
-    MLMA::Matrix<Scalar> covariates(3, 2);
+    mlma::Matrix<Scalar> covariates(3, 2);
     covariates << 2.0, -1.0,
         0.5, 1.0,
         -1.5, 2.0;
-    MLMA::Vector<Scalar> coefficients(2);
+    mlma::Vector<Scalar> coefficients(2);
     coefficients << 0.25, -0.5;
-    const MLMA::Vector<Scalar> yCopy = phenotypes;
-    const MLMA::Matrix<Scalar> XCopy = covariates;
-    const MLMA::Vector<Scalar> coefficientCopy = coefficients;
+    const mlma::Vector<Scalar> y_copy = phenotypes;
+    const mlma::Matrix<Scalar> x_copy = covariates;
+    const mlma::Vector<Scalar> coefficient_copy = coefficients;
 
-    const std::vector<float> adjusted = MLMA::associationPhenotype<Scalar>(phenotypes, covariates, coefficients, false);
+    const std::vector<float> adjusted = mlma::association_phenotype<Scalar>(phenotypes, covariates, coefficients, false);
     if (!check(adjusted.size() == 3, "MLMA association phenotype sample count differs") ||
         !check(adjusted[0] == 0.5f && adjusted[1] == -1.625f && adjusted[2] == 1.625f,
                "MLMA association phenotype covariate adjustment differs")) return false;
 
     // The mismatched coefficients make covariates * coefficients invalid, so this branch must not evaluate it.
-    MLMA::Vector<Scalar> unreachable(4);
+    mlma::Vector<Scalar> unreachable(4);
     unreachable << std::numeric_limits<Scalar>::infinity(), std::numeric_limits<Scalar>::infinity(),
         std::numeric_limits<Scalar>::infinity(), std::numeric_limits<Scalar>::infinity();
-    const MLMA::Vector<Scalar> unreachableCopy = unreachable;
-    const std::vector<float> unadjusted = MLMA::associationPhenotype<Scalar>(phenotypes, covariates, unreachable, true);
+    const mlma::Vector<Scalar> unreachable_copy = unreachable;
+    const std::vector<float> unadjusted = mlma::association_phenotype<Scalar>(phenotypes, covariates, unreachable, true);
     if (!check(unadjusted.size() == 3, "MLMA unadjusted association phenotype sample count differs") ||
         !check(unadjusted[0] == 1.5f && unadjusted[1] == -2.0f && unadjusted[2] == 0.25f,
                "MLMA unadjusted association phenotype differs")) return false;
 
-    return check((phenotypes.array() == yCopy.array()).all(), "MLMA association phenotype modified y") &&
-           check((covariates.array() == XCopy.array()).all(), "MLMA association phenotype modified X") &&
-           check((coefficients.array() == coefficientCopy.array()).all(),
+    return check((phenotypes.array() == y_copy.array()).all(), "MLMA association phenotype modified y") &&
+           check((covariates.array() == x_copy.array()).all(), "MLMA association phenotype modified X") &&
+           check((coefficients.array() == coefficient_copy.array()).all(),
                  "MLMA association phenotype modified coefficients") &&
-           check((unreachable.array() == unreachableCopy.array()).all(),
+           check((unreachable.array() == unreachable_copy.array()).all(),
                  "MLMA association phenotype modified unused coefficients");
 }
 
 template <typename Scalar>
-bool testLocoGrm() {
+bool test_loco_grm() {
     const std::vector<int> chrs{1, 2, 1, 3};
     std::vector<float> skipped(9, 20.0f);
     std::vector<float> chr2{
@@ -144,12 +144,12 @@ bool testLocoGrm() {
         11.0f,
         9.0f,
     };
-    const std::vector<float*> grmChrs{skipped.data(), chr2.data(), duplicate.data(), chr3.data()};
-    const std::vector<float> markerCount{2.0f, 4.0f, 8.0f, 12.0f};
+    const std::vector<float*> grm_chrs{skipped.data(), chr2.data(), duplicate.data(), chr3.data()};
+    const std::vector<float> marker_count{2.0f, 4.0f, 8.0f, 12.0f};
     const std::vector<int> kp{2, 0, 1};
 
-    const MLMA::Matrix<Scalar> actual = MLMA::makeLocoGrm<Scalar>(0, chrs, grmChrs, markerCount, kp, 3);
-    MLMA::Matrix<Scalar> expected(3, 3);
+    const mlma::Matrix<Scalar> actual = mlma::make_loco_grm<Scalar>(0, chrs, grm_chrs, marker_count, kp, 3);
+    mlma::Matrix<Scalar> expected(3, 3);
     expected << 7.75f, 5.75f, 9.0f,
         5.75f, 2.5f, 4.0f,
         9.0f, 4.0f, 4.25f;
@@ -162,17 +162,17 @@ bool testLocoGrm() {
 }
 
 template <typename Scalar>
-bool testCopyGrm() {
-    MLMA::Matrix<Scalar> source(4, 4);
+bool test_copy_grm() {
+    mlma::Matrix<Scalar> source(4, 4);
     source << 1.0, 2.0, 3.0, 4.0,
         5.0, 6.0, 7.0, 8.0,
         9.0, 10.0, 11.0, 12.0,
         13.0, 14.0, 15.0, 16.0;
     const std::vector<int> kp{2, 0, 3, 1};
 
-    const MLMA::Matrix<Scalar> actual = GRMAlignment::copyMatrix(source, kp);
+    const mlma::Matrix<Scalar> actual = grm_alignment::copy_matrix(source, kp);
 
-    MLMA::Matrix<Scalar> expected(4, 4);
+    mlma::Matrix<Scalar> expected(4, 4);
     expected << 11.0, 3.0, 15.0, 7.0,
         3.0, 1.0, 13.0, 5.0,
         15.0, 13.0, 16.0, 8.0,
@@ -187,7 +187,7 @@ bool testCopyGrm() {
 }
 
 template <typename Scalar>
-bool testCopyFlatGrm() {
+bool test_copy_flat_grm() {
     const float source[] = {
         1.0f,
         2.0f,
@@ -208,9 +208,9 @@ bool testCopyFlatGrm() {
     };
     const std::vector<int> kp{2, 0, 3, 1};
 
-    const MLMA::Matrix<Scalar> actual = MLMA::copyFlatGrm<Scalar>(source, 4, kp);
+    const mlma::Matrix<Scalar> actual = mlma::copy_flat_grm<Scalar>(source, 4, kp);
 
-    MLMA::Matrix<Scalar> expected(4, 4);
+    mlma::Matrix<Scalar> expected(4, 4);
     expected << 11.0, 3.0, 15.0, 7.0,
         3.0, 1.0, 13.0, 5.0,
         15.0, 13.0, 16.0, 8.0,
@@ -225,17 +225,17 @@ bool testCopyFlatGrm() {
 }
 
 template <typename Scalar>
-bool testAlignGrmValues() {
-    MLMA::Matrix<Scalar> source(4, 4);
+bool test_align_grm_values() {
+    mlma::Matrix<Scalar> source(4, 4);
     source << 1.0, 2.0, 3.0, 4.0,
         5.0, 6.0, 7.0, 8.0,
         9.0, 10.0, 11.0, 12.0,
         13.0, 14.0, 15.0, 16.0;
     const std::vector<int> kp{2, 0, 3, 1};
 
-    const MLMA::Matrix<Scalar> actual = GRMAlignment::alignMatrix(source, kp);
+    const mlma::Matrix<Scalar> actual = grm_alignment::align_matrix(source, kp);
 
-    MLMA::Matrix<Scalar> expected(4, 4);
+    mlma::Matrix<Scalar> expected(4, 4);
     expected << 11.0, 9.0, 15.0, 10.0,
         9.0, 1.0, 13.0, 5.0,
         15.0, 13.0, 16.0, 14.0,
@@ -250,69 +250,69 @@ bool testAlignGrmValues() {
 }
 
 template <typename Scalar>
-bool testAlignGrm() {
-    MLMA::Matrix<Scalar> source(4, 4);
+bool test_align_grm() {
+    mlma::Matrix<Scalar> source(4, 4);
     source << 1.0, 2.0, 3.0, 4.0,
         5.0, 6.0, 7.0, 8.0,
         9.0, 10.0, 11.0, 12.0,
         13.0, 14.0, 15.0, 16.0;
-    Eigen::MatrixXf sourceN(4, 4);
-    sourceN << 21.0f, 22.0f, 23.0f, 24.0f,
+    Eigen::MatrixXf source_n(4, 4);
+    source_n << 21.0f, 22.0f, 23.0f, 24.0f,
         25.0f, 26.0f, 27.0f, 28.0f,
         29.0f, 30.0f, 31.0f, 32.0f,
         33.0f, 34.0f, 35.0f, 36.0f;
     const std::vector<int> kp{2, 0, 3, 1};
 
-    const MLMA::AlignedGrm<Scalar> actual = MLMA::alignGrm(source, sourceN, kp);
+    const mlma::AlignedGrm<Scalar> actual = mlma::align_grm(source, source_n, kp);
 
-    MLMA::Matrix<Scalar> expectedValues(4, 4);
-    expectedValues << 11.0, 9.0, 15.0, 10.0,
+    mlma::Matrix<Scalar> expected_values(4, 4);
+    expected_values << 11.0, 9.0, 15.0, 10.0,
         9.0, 1.0, 13.0, 5.0,
         15.0, 13.0, 16.0, 14.0,
         10.0, 5.0, 14.0, 6.0;
-    Eigen::MatrixXf expectedCounts(4, 4);
-    expectedCounts << 31.0f, 29.0f, 35.0f, 30.0f,
+    Eigen::MatrixXf expected_counts(4, 4);
+    expected_counts << 31.0f, 29.0f, 35.0f, 30.0f,
         29.0f, 21.0f, 33.0f, 25.0f,
         35.0f, 33.0f, 36.0f, 34.0f,
         30.0f, 25.0f, 34.0f, 26.0f;
     for (int j = 0; j < 4; j++) {
         for (int k = 0; k < 4; k++) {
-            if (!check(actual.values(j, k) == expectedValues(j, k), "MLMA aligned GRM values differ") ||
-                !check(actual.counts(j, k) == expectedCounts(j, k), "MLMA aligned GRM counts differ") ||
-                !check(actual.values(j, k) == actual.values(k, j), "MLMA aligned GRM values are not symmetric") ||
-                !check(actual.counts(j, k) == actual.counts(k, j), "MLMA aligned GRM counts are not symmetric")) return false;
+            if (!check(actual.values_(j, k) == expected_values(j, k), "MLMA aligned GRM values differ") ||
+                !check(actual.counts_(j, k) == expected_counts(j, k), "MLMA aligned GRM counts differ") ||
+                !check(actual.values_(j, k) == actual.values_(k, j), "MLMA aligned GRM values are not symmetric") ||
+                !check(actual.counts_(j, k) == actual.counts_(k, j), "MLMA aligned GRM counts are not symmetric")) return false;
         }
     }
     return true;
 }
 
 template <typename Scalar>
-bool testSubtractGrm(double tolerance) {
-    MLMA::Matrix<Scalar> base(4, 4);
+bool test_subtract_grm(double tolerance) {
+    mlma::Matrix<Scalar> base(4, 4);
     base << 1.0, 2.0, 3.0, 4.0,
         2.0, 5.0, 6.0, 7.0,
         3.0, 6.0, 8.0, 9.0,
         4.0, 7.0, 9.0, 10.0;
-    Eigen::MatrixXf baseN(4, 4);
-    baseN << 10.0f, 11.0f, 12.0f, 13.0f,
+    Eigen::MatrixXf base_n(4, 4);
+    base_n << 10.0f, 11.0f, 12.0f, 13.0f,
         11.0f, 14.0f, 15.0f, 16.0f,
         12.0f, 15.0f, 17.0f, 18.0f,
         13.0f, 16.0f, 18.0f, 19.0f;
-    MLMA::Matrix<Scalar> subtract(4, 4);
+    mlma::Matrix<Scalar> subtract(4, 4);
     subtract << 0.5, 1.0, 1.5, 2.0,
         1.0, 2.5, 3.0, 3.5,
         1.5, 3.0, 4.0, 4.5,
         2.0, 3.5, 4.5, 5.0;
-    Eigen::MatrixXf subtractN(4, 4);
-    subtractN << 1.0f, 2.0f, 3.0f, 4.0f,
+    Eigen::MatrixXf subtract_n(4, 4);
+    subtract_n << 1.0f, 2.0f, 3.0f, 4.0f,
         2.0f, 3.0f, 4.0f, 5.0f,
         3.0f, 4.0f, 5.0f, 6.0f,
         4.0f, 5.0f, 6.0f, 7.0f;
     const std::vector<int> kp{2, 0, 3, 1};
 
-    MLMA::subtractGrm(base, baseN, subtract, subtractN, kp);
+    mlma::subtract_grm(base, base_n, subtract, subtract_n, kp);
 
-    MLMA::Matrix<Scalar> expected(4, 4);
+    mlma::Matrix<Scalar> expected(4, 4);
     expected << -2.0, 2.1875, 1.5, 4.444444444444444,
         2.1875, 5.346153846153846, 7.454545454545454, 7.857142857142857,
         1.5, 7.454545454545454, 10.1, 11.115384615384615,
@@ -327,11 +327,11 @@ bool testSubtractGrm(double tolerance) {
 }
 
 template <typename Scalar>
-bool testSmall(double tolerance) {
+bool test_small(double tolerance) {
     float phenotype[] = {1.0f, 2.0f, 3.0f};
-    MLMA::Matrix<Scalar> inverseVariance = 2.0 * MLMA::Matrix<Scalar>::Identity(3, 3);
+    mlma::Matrix<Scalar> inverse_variance = 2.0 * mlma::Matrix<Scalar>::Identity(3, 3);
     std::vector<std::pair<int, int>> calls;
-    const MLMA::BlockReader reader = [&calls](int start, int count) {
+    const mlma::BlockReader reader = [&calls](int start, int count) {
         calls.emplace_back(start, count);
         Eigen::MatrixXf block(3, 3);
         block << 1.0f, 0.0f, 0.0f,
@@ -339,20 +339,20 @@ bool testSmall(double tolerance) {
             1.0f, 1.0f, 0.0f;
         return block;
     };
-    const MLMA::Input<Scalar> input{phenotype, inverseVariance, 3, 3, reader};
-    const MLMA::Result<Scalar> result = MLMA::run(input);
-    if (!check(inverseVariance.rows() == 0 && inverseVariance.cols() == 0, "MLMA did not clear Vi") ||
+    const mlma::Input<Scalar> input{phenotype, inverse_variance, 3, 3, reader};
+    const mlma::Result<Scalar> result = mlma::run(input);
+    if (!check(inverse_variance.rows() == 0 && inverse_variance.cols() == 0, "MLMA did not clear Vi") ||
         !check(calls == std::vector<std::pair<int, int>>{{0, 3}}, "MLMA small block calls differ") ||
-        !check(close(result.beta[0], 2.0, tolerance) && close(result.se[0], 0.5, tolerance),
+        !check(close(result.beta_[0], 2.0, tolerance) && close(result.se_[0], 0.5, tolerance),
                "MLMA first unadjusted estimate differs") ||
-        !check(close(result.beta[1], 2.5, tolerance) && close(result.se[1], 0.5, tolerance),
+        !check(close(result.beta_[1], 2.5, tolerance) && close(result.se_[1], 0.5, tolerance),
                "MLMA second unadjusted estimate differs") ||
-        !check(result.pval[0] >= 0.0 && result.pval[0] <= 1.0 && result.pval[1] >= 0.0 && result.pval[1] <= 1.0,
+        !check(result.pval_[0] >= 0.0 && result.pval_[0] <= 1.0 && result.pval_[1] >= 0.0 && result.pval_[1] <= 1.0,
                "MLMA p-values are invalid")) return false;
 
-    MLMA::Matrix<Scalar> covariance = 2.0 * MLMA::Matrix<Scalar>::Identity(3, 3);
-    MLMA::Matrix<Scalar> fixed = MLMA::Matrix<Scalar>::Ones(3, 1);
-    const MLMA::CovariateInput<Scalar> covariateInput{
+    mlma::Matrix<Scalar> covariance = 2.0 * mlma::Matrix<Scalar>::Identity(3, 3);
+    mlma::Matrix<Scalar> fixed = mlma::Matrix<Scalar>::Ones(3, 1);
+    const mlma::CovariateInput<Scalar> covariate_input{
         phenotype,
         covariance,
         fixed,
@@ -362,28 +362,28 @@ bool testSmall(double tolerance) {
         reader,
         invert,
     };
-    const MLMA::Result<Scalar> adjusted = MLMA::runWithCovariates(covariateInput);
+    const mlma::Result<Scalar> adjusted = mlma::run_with_covariates(covariate_input);
     if (!check(covariance.rows() == 0 && covariance.cols() == 0, "MLMA covariate path did not clear Vi") ||
-        !check(close(adjusted.beta[0], 0.0, tolerance) && close(adjusted.se[0], std::sqrt(0.75), tolerance),
+        !check(close(adjusted.beta_[0], 0.0, tolerance) && close(adjusted.se_[0], std::sqrt(0.75), tolerance),
                "MLMA first covariate-adjusted estimate differs") ||
-        !check(close(adjusted.beta[1], 1.5, tolerance) && close(adjusted.se[1], std::sqrt(0.75), tolerance),
+        !check(close(adjusted.beta_[1], 1.5, tolerance) && close(adjusted.se_[1], std::sqrt(0.75), tolerance),
                "MLMA second covariate-adjusted estimate differs") ||
-        !check(adjusted.pval[0] >= 0.0 && adjusted.pval[0] <= 1.0 &&
-                   adjusted.pval[1] >= 0.0 && adjusted.pval[1] <= 1.0,
+        !check(adjusted.pval_[0] >= 0.0 && adjusted.pval_[0] <= 1.0 &&
+                   adjusted.pval_[1] >= 0.0 && adjusted.pval_[1] <= 1.0,
                "MLMA covariate-adjusted p-values are invalid")) return false;
 
-    MLMA::Matrix<Scalar> negative = -2.0 * MLMA::Matrix<Scalar>::Identity(3, 3);
-    const MLMA::Input<Scalar> negativeInput{phenotype, negative, 3, 3, reader};
-    const MLMA::Result<Scalar> sentinel = MLMA::run(negativeInput);
-    return check(sentinel.pval[0] == 2.0 && sentinel.pval[1] == 2.0,
+    mlma::Matrix<Scalar> negative = -2.0 * mlma::Matrix<Scalar>::Identity(3, 3);
+    const mlma::Input<Scalar> negative_input{phenotype, negative, 3, 3, reader};
+    const mlma::Result<Scalar> sentinel = mlma::run(negative_input);
+    return check(sentinel.pval_[0] == 2.0 && sentinel.pval_[1] == 2.0,
                  "MLMA sentinel p-values differ");
 }
 
 template <typename Scalar>
-bool testLargeBlocks(double tolerance) {
+bool test_large_blocks(double tolerance) {
     float phenotype[] = {0.0f, 1.0f};
     std::vector<std::pair<int, int>> calls;
-    const MLMA::BlockReader reader = [&calls](int start, int count) {
+    const mlma::BlockReader reader = [&calls](int start, int count) {
         calls.emplace_back(start, count);
         Eigen::MatrixXf block(2, count);
         for (int column = 0; column < count; column++) {
@@ -392,18 +392,18 @@ bool testLargeBlocks(double tolerance) {
         }
         return block;
     };
-    MLMA::Matrix<Scalar> inverseVariance = MLMA::Matrix<Scalar>::Identity(2, 2);
-    const MLMA::Input<Scalar> input{phenotype, inverseVariance, 2, 10001, reader};
-    const MLMA::Result<Scalar> result = MLMA::run(input);
+    mlma::Matrix<Scalar> inverse_variance = mlma::Matrix<Scalar>::Identity(2, 2);
+    const mlma::Input<Scalar> input{phenotype, inverse_variance, 2, 10001, reader};
+    const mlma::Result<Scalar> result = mlma::run(input);
     if (!check(calls == std::vector<std::pair<int, int>>{{0, 10000}, {10000, 1}},
                "MLMA large block calls differ") ||
-        !check(close(result.beta[10000], 1.0, tolerance) && close(result.se[10000], 1.0, tolerance),
+        !check(close(result.beta_[10000], 1.0, tolerance) && close(result.se_[10000], 1.0, tolerance),
                "MLMA second-block estimate differs")) return false;
 
     calls.clear();
-    MLMA::Matrix<Scalar> covariance = MLMA::Matrix<Scalar>::Identity(2, 2);
-    MLMA::Matrix<Scalar> fixed = MLMA::Matrix<Scalar>::Ones(2, 1);
-    const MLMA::CovariateInput<Scalar> covariateInput{
+    mlma::Matrix<Scalar> covariance = mlma::Matrix<Scalar>::Identity(2, 2);
+    mlma::Matrix<Scalar> fixed = mlma::Matrix<Scalar>::Ones(2, 1);
+    const mlma::CovariateInput<Scalar> covariate_input{
         phenotype,
         covariance,
         fixed,
@@ -413,25 +413,25 @@ bool testLargeBlocks(double tolerance) {
         reader,
         invert,
     };
-    const MLMA::Result<Scalar> adjusted = MLMA::runWithCovariates(covariateInput);
+    const mlma::Result<Scalar> adjusted = mlma::run_with_covariates(covariate_input);
     return check(calls == std::vector<std::pair<int, int>>{{0, 10000}, {10000, 1}},
                  "MLMA covariate large block calls differ") &&
-           check(close(adjusted.beta[10000], 1.0, tolerance) &&
-                     close(adjusted.se[10000], std::sqrt(2.0), tolerance),
+           check(close(adjusted.beta_[10000], 1.0, tolerance) &&
+                     close(adjusted.se_[10000], std::sqrt(2.0), tolerance),
                  "MLMA covariate second-block estimate differs");
 }
 
 } // namespace
 
 int main() {
-    return testAssociationWriter() && testLocoChromosomes() && testAssociationPhenotype<float>() && testAssociationPhenotype<double>() && testLocoGrm<float>() && testLocoGrm<double>() &&
-                   testCopyGrm<float>() && testCopyGrm<double>() &&
-                   testCopyFlatGrm<float>() && testCopyFlatGrm<double>() &&
-                   testAlignGrmValues<float>() && testAlignGrmValues<double>() &&
-                   testAlignGrm<float>() && testAlignGrm<double>() &&
-                   testSubtractGrm<float>(2e-5) && testSubtractGrm<double>(2e-5) &&
-                   testSmall<float>(2e-5) && testSmall<double>(2e-5) &&
-                   testLargeBlocks<float>(2e-5) && testLargeBlocks<double>(2e-5)
+    return test_association_writer() && test_loco_chromosomes() && test_association_phenotype<float>() && test_association_phenotype<double>() && test_loco_grm<float>() && test_loco_grm<double>() &&
+                   test_copy_grm<float>() && test_copy_grm<double>() &&
+                   test_copy_flat_grm<float>() && test_copy_flat_grm<double>() &&
+                   test_align_grm_values<float>() && test_align_grm_values<double>() &&
+                   test_align_grm<float>() && test_align_grm<double>() &&
+                   test_subtract_grm<float>(2e-5) && test_subtract_grm<double>(2e-5) &&
+                   test_small<float>(2e-5) && test_small<double>(2e-5) &&
+                   test_large_blocks<float>(2e-5) && test_large_blocks<double>(2e-5)
                ? 0
                : 1;
 }

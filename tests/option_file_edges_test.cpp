@@ -50,7 +50,7 @@ class Capture {
 };
 
 template <typename Callback>
-std::string captureOutput(Callback callback) {
+std::string capture_output(Callback callback) {
     Capture capture;
     callback();
     return capture.str();
@@ -84,7 +84,7 @@ class TempDirectory {
     std::filesystem::path path_;
 };
 
-std::string stripAnsi(std::string text) {
+std::string strip_ansi(std::string text) {
     std::string stripped;
     stripped.reserve(text.size());
     for (std::size_t index = 0; index < text.size(); ++index) {
@@ -104,8 +104,8 @@ std::string stripAnsi(std::string text) {
 
 #ifndef _WIN32
 
-bool expectFatal(const std::function<void()>& action,
-                 const std::string& expected, const std::string& label) {
+bool expect_fatal(const std::function<void()>& action,
+                  const std::string& expected, const std::string& label) {
     const std::filesystem::path path =
         std::filesystem::temp_directory_path() /
         ("gcta_option_io_" + std::to_string(getpid()) + "_" + label + ".out");
@@ -138,7 +138,7 @@ bool expectFatal(const std::function<void()>& action,
                    ", expected " + std::to_string(EXIT_FAILURE))) {
         return false;
     }
-    const std::string stripped = stripAnsi(contents);
+    const std::string stripped = strip_ansi(contents);
     if (stripped.find(expected) != std::string::npos &&
         stripped.find("An error occurs, please check the options or data") !=
             std::string::npos) {
@@ -151,7 +151,7 @@ bool expectFatal(const std::function<void()>& action,
 
 #endif
 
-void testByteReaders(const std::filesystem::path& directory) {
+void test_byte_readers(const std::filesystem::path& directory) {
     const std::filesystem::path path = directory / "bytes.bin";
     FILE* stream = std::fopen(path.c_str(), "wb");
     if (!check(stream != nullptr, "could not create the byte file")) return;
@@ -163,46 +163,46 @@ void testByteReaders(const std::filesystem::path& directory) {
     stream = std::fopen(path.c_str(), "rb");
     if (!check(stream != nullptr, "could not read the byte file")) return;
     std::uint32_t restored[2]{};
-    readBytes(stream, 2, restored);
+    read_bytes(stream, 2, restored);
     check(restored[0] == values[0] && restored[1] == values[1],
           "readBytes did not restore the array");
     std::rewind(stream);
-    check(read1Byte<std::uint8_t>(stream) ==
+    check(read1_byte<std::uint8_t>(stream) ==
               static_cast<std::uint8_t>(values[0]),
           "read1Byte did not return the first byte");
     std::rewind(stream);
     char characters[4]{};
-    readBytes(stream, 4, characters);
+    read_bytes(stream, 4, characters);
     check(static_cast<std::uint8_t>(characters[0]) ==
               static_cast<std::uint8_t>(values[0]),
           "readBytes<char> did not restore the bytes");
     std::rewind(stream);
     float floats[1]{};
-    readBytes(stream, 1, floats);
+    read_bytes(stream, 1, floats);
     check(floats[0] != 0.0F, "readBytes<float> did not read a value");
     std::rewind(stream);
-    check(read1Byte<unsigned int>(stream) == values[0],
+    check(read1_byte<unsigned int>(stream) == values[0],
           "read1Byte<unsigned int> did not return the first word");
     std::rewind(stream);
-    check(read1Byte<unsigned short>(stream) ==
+    check(read1_byte<unsigned short>(stream) ==
               static_cast<unsigned short>(values[0]),
           "read1Byte<unsigned short> did not return the first half word");
     std::fclose(stream);
 }
 
-void testValueOptions() {
+void test_value_options() {
     std::map<std::string, std::vector<std::string>> empty;
     std::map<std::string, double> numeric;
 
-    addOneValOption("maf", "--maf", empty, numeric, 0.05, 0.0, 0.5);
+    add_one_val_option("maf", "--maf", empty, numeric, 0.05, 0.0, 0.5);
     check(numeric["maf"] == 0.05, "numeric option did not use the default");
 
     std::map<std::string, std::vector<std::string>> single{{"--maf", {"0.25"}}};
-    addOneValOption("maf", "--maf", single, numeric, 0.05, 0.0, 0.5);
+    add_one_val_option("maf", "--maf", single, numeric, 0.05, 0.0, 0.5);
     check(numeric["maf"] == 0.25, "numeric option did not parse a double");
 }
 
-void testListsAndFiles(const std::filesystem::path& directory) {
+void test_lists_and_files(const std::filesystem::path& directory) {
     const std::filesystem::path first = directory / "first.bed";
     const std::filesystem::path second = directory / "second.bed";
     std::ofstream(first).put('x');
@@ -211,8 +211,8 @@ void testListsAndFiles(const std::filesystem::path& directory) {
     std::map<std::string, std::vector<std::string>> parsed{
         {"--bed", {first.string(), second.string()}}};
     std::map<std::string, std::string> options;
-    const std::string warning = stripAnsi(captureOutput([&] {
-        addOneFileOption("bed", "", "--bed", parsed, options);
+    const std::string warning = strip_ansi(capture_output([&] {
+        add_one_file_option("bed", "", "--bed", parsed, options);
     }));
     check(options["bed"] == first.string(),
           "multiple-file option did not keep the first file");
@@ -228,8 +228,8 @@ void testListsAndFiles(const std::filesystem::path& directory) {
                              << "x\n";
     std::map<std::string, std::vector<std::string>> list_option{
         {"--list", {list_path.string(), list_path.string()}}};
-    const std::string list_warning = stripAnsi(captureOutput([&] {
-        addMFileListsOption("beds", ".bed", "--list", list_option, options);
+    const std::string list_warning = strip_ansi(capture_output([&] {
+        add_m_file_lists_option("beds", ".bed", "--list", list_option, options);
     }));
     check(options["beds"] == first.string() + "\t" +
                                  (directory / "third").string() + ".bed\tx.bed",
@@ -239,13 +239,13 @@ void testListsAndFiles(const std::filesystem::path& directory) {
           "multiple-list warning is \"" + list_warning + "\"");
 }
 
-void testTextList(const std::filesystem::path& directory) {
+void test_text_list(const std::filesystem::path& directory) {
     const std::filesystem::path header_path = directory / "header.txt";
     std::ofstream(header_path) << "# FID IID VALUE\nF1 I1 1.5 x\nF2 I2 2.5 y\n";
     std::vector<std::string> head;
     std::map<int, std::vector<std::string>> columns;
     int header_lines = -1;
-    check(readTxtList(header_path.string(), 3, head, header_lines, columns),
+    check(read_txt_list(header_path.string(), 3, head, header_lines, columns),
           "header text table was rejected");
     check(header_lines == 1 && head.size() == 4 &&
               head[0] == "#" && head[3] == "VALUE",
@@ -257,8 +257,8 @@ void testTextList(const std::filesystem::path& directory) {
     std::ofstream(extra_path) << "a b c\n1 2 3 4\n";
     head.clear();
     columns.clear();
-    const std::string warning = stripAnsi(captureOutput([&] {
-        check(readTxtList(extra_path.string(), 3, head, header_lines, columns),
+    const std::string warning = strip_ansi(capture_output([&] {
+        check(read_txt_list(extra_path.string(), 3, head, header_lines, columns),
               "extra-field table was rejected");
     }));
     check(warning ==
@@ -275,8 +275,8 @@ void testTextList(const std::filesystem::path& directory) {
     int column_count = -1;
     head.clear();
     header_lines = -1;
-    check(!getListHeaderNew(&inconsistent, ioerr, column_count, head,
-                            header_lines),
+    check(!get_list_header_new(&inconsistent, ioerr, column_count, head,
+                               header_lines),
           "inconsistent header was accepted");
     check(!ioerr && column_count == 3,
           "inconsistent header reported the wrong column count");
@@ -291,7 +291,7 @@ void testTextList(const std::filesystem::path& directory) {
     column_count = -1;
     head.clear();
     header_lines = -1;
-    check(!getListHeaderNew(&comments, ioerr, column_count, head, header_lines),
+    check(!get_list_header_new(&comments, ioerr, column_count, head, header_lines),
           "comment-only list was accepted as a header");
     check(!ioerr && column_count == 0 && header_lines == 2,
           "comment-only list reported the wrong state");
@@ -304,8 +304,8 @@ void testTextList(const std::filesystem::path& directory) {
     column_count = -1;
     head.clear();
     header_lines = -1;
-    check(!getListHeaderNew(&empty_stream, ioerr, column_count, head,
-                            header_lines),
+    check(!get_list_header_new(&empty_stream, ioerr, column_count, head,
+                               header_lines),
           "empty list was accepted as a header");
     check(!ioerr && column_count == 0 && header_lines == 0,
           "empty list reported the wrong state");
@@ -314,7 +314,7 @@ void testTextList(const std::filesystem::path& directory) {
 
 #ifndef _WIN32
 
-void testFatalReaders(const std::filesystem::path& directory) {
+void test_fatal_readers(const std::filesystem::path& directory) {
     const std::filesystem::path short_path = directory / "short.bin";
     {
         std::ofstream short_file(short_path, std::ios::binary);
@@ -325,53 +325,53 @@ void testFatalReaders(const std::filesystem::path& directory) {
     std::ofstream(empty_path).close();
 
     bool ok = true;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  FILE* stream = std::fopen(short_path.c_str(), "rb");
                  std::uint32_t destination[2]{};
-                 readBytes(stream, 2, destination);
+                 read_bytes(stream, 2, destination);
                  std::fclose(stream);
              },
              "on reading bgen file on position 4", "readBytes short") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  FILE* stream = std::fopen(empty_path.c_str(), "rb");
-                 (void)read1Byte<std::uint8_t>(stream);
+                 (void)read1_byte<std::uint8_t>(stream);
                  std::fclose(stream);
              },
              "on reading bgen file on position 0", "read1Byte empty") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  FILE* stream = std::fopen(short_path.c_str(), "rb");
                  char destination[5]{};
-                 readBytes(stream, 5, destination);
+                 read_bytes(stream, 5, destination);
                  std::fclose(stream);
              },
              "on reading bgen file on position 4", "readBytes char short") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  FILE* stream = std::fopen(short_path.c_str(), "rb");
                  float destination[2]{};
-                 readBytes(stream, 2, destination);
+                 read_bytes(stream, 2, destination);
                  std::fclose(stream);
              },
              "on reading bgen file on position 4", "readBytes float short") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  FILE* stream = std::fopen(empty_path.c_str(), "rb");
-                 (void)read1Byte<unsigned int>(stream);
+                 (void)read1_byte<unsigned int>(stream);
                  std::fclose(stream);
              },
              "on reading bgen file on position 0", "read1Byte unsigned int") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  FILE* stream = std::fopen(empty_path.c_str(), "rb");
-                 (void)read1Byte<unsigned short>(stream);
+                 (void)read1_byte<unsigned short>(stream);
                  std::fclose(stream);
              },
              "on reading bgen file on position 0", "read1Byte unsigned short") &&
@@ -379,47 +379,47 @@ void testFatalReaders(const std::filesystem::path& directory) {
     check(ok, "one or more byte-reader diagnostics differ");
 }
 
-void testFatalValueOptions() {
+void test_fatal_value_options() {
     bool ok = true;
-    ok = expectFatal(
+    ok = expect_fatal(
              [] {
                  std::map<std::string, std::vector<std::string>> input{
                      {"--maf", {"abc"}}};
                  std::map<std::string, double> numeric;
-                 addOneValOption("maf", "--maf", input, numeric, 0.05, 0.0,
-                                 0.5);
+                 add_one_val_option("maf", "--maf", input, numeric, 0.05, 0.0,
+                                    0.5);
              },
              "illegal value in --maf.", "value option invalid") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [] {
                  std::map<std::string, std::vector<std::string>> input{
                      {"--maf", {"-1"}}};
                  std::map<std::string, double> numeric;
-                 addOneValOption("maf", "--maf", input, numeric, 0.05, 0.0,
-                                 0.5);
+                 add_one_val_option("maf", "--maf", input, numeric, 0.05, 0.0,
+                                    0.5);
              },
              "--maf can't be smaller than 0.000000 or larger than 0.500000.",
              "value option low") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [] {
                  std::map<std::string, std::vector<std::string>> input{
                      {"--maf", {"1"}}};
                  std::map<std::string, double> numeric;
-                 addOneValOption("maf", "--maf", input, numeric, 0.05, 0.0,
-                                 0.5);
+                 add_one_val_option("maf", "--maf", input, numeric, 0.05, 0.0,
+                                    0.5);
              },
              "--maf can't be smaller than 0.000000 or larger than 0.500000.",
              "value option high") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [] {
                  std::map<std::string, std::vector<std::string>> input{
                      {"--maf", {"0.1", "0.2"}}};
                  std::map<std::string, double> numeric;
-                 addOneValOption("maf", "--maf", input, numeric, 0.05, 0.0,
-                                 0.5);
+                 add_one_val_option("maf", "--maf", input, numeric, 0.05, 0.0,
+                                    0.5);
              },
              "multiple value in --maf are not supported currently",
              "value option multiple") &&
@@ -427,7 +427,7 @@ void testFatalValueOptions() {
     check(ok, "one or more numeric-option diagnostics differ");
 }
 
-void testFatalListsAndFiles(const std::filesystem::path& directory) {
+void test_fatal_lists_and_files(const std::filesystem::path& directory) {
     const std::filesystem::path first = directory / "first.bed";
     std::ofstream(first).put('x');
     const std::filesystem::path empty_list = directory / "empty_list.txt";
@@ -443,95 +443,95 @@ void testFatalListsAndFiles(const std::filesystem::path& directory) {
     std::ofstream(comments_list) << "# first\n# second\n";
 
     bool ok = true;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::map<std::string, std::vector<std::string>> parsed{
                      {"--bed", {}}};
                  std::map<std::string, std::string> options;
-                 addOneFileOption("bed", "", "--bed", parsed, options);
+                 add_one_file_option("bed", "", "--bed", parsed, options);
              },
              "no --bed parameter found", "single file empty") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::map<std::string, std::vector<std::string>> parsed{
                      {"--bed", {(directory / "missing.bed").string()}}};
                  std::map<std::string, std::string> options;
-                 addOneFileOption("bed", "", "--bed", parsed, options);
+                 add_one_file_option("bed", "", "--bed", parsed, options);
              },
              "--bed " + (directory / "missing.bed").string() + " not found",
              "single file missing") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::map<std::string, std::vector<std::string>> parsed{
                      {"--list", {}}};
                  std::map<std::string, std::string> options;
-                 addMFileListsOption("beds", ".bed", "--list", parsed, options);
+                 add_m_file_lists_option("beds", ".bed", "--list", parsed, options);
              },
              "no --list parameter found", "file list empty") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::map<std::string, std::vector<std::string>> parsed{
                      {"--list", {empty_list.string()}}};
                  std::map<std::string, std::string> options;
-                 addMFileListsOption("beds", ".bed", "--list", parsed, options);
+                 add_m_file_lists_option("beds", ".bed", "--list", parsed, options);
              },
              "no item in [" + empty_list.string() + "].", "file list no items") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::vector<std::string> head;
                  std::map<int, std::vector<std::string>> columns;
                  int header_lines = 0;
-                 readTxtList((directory / "missing.txt").string(), 1, head,
-                             header_lines, columns);
+                 read_txt_list((directory / "missing.txt").string(), 1, head,
+                               header_lines, columns);
              },
              "can't read [" + (directory / "missing.txt").string() + "].",
              "text list missing") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::vector<std::string> head;
                  std::map<int, std::vector<std::string>> columns;
                  int header_lines = 0;
-                 readTxtList(inconsistent_list.string(), 1, head, header_lines,
-                             columns);
+                 read_txt_list(inconsistent_list.string(), 1, head, header_lines,
+                               columns);
              },
              "data are inconsistent with the headers.",
              "text list inconsistent header") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::vector<std::string> head;
                  std::map<int, std::vector<std::string>> columns;
                  int header_lines = 0;
-                 readTxtList(comments_list.string(), 1, head, header_lines,
-                             columns);
+                 read_txt_list(comments_list.string(), 1, head, header_lines,
+                               columns);
              },
              "blank header line or no valid text data.",
              "text list comments only") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::vector<std::string> head;
                  std::map<int, std::vector<std::string>> columns;
                  int header_lines = 0;
-                 readTxtList(narrow_list.string(), 4, head, header_lines,
-                             columns);
+                 read_txt_list(narrow_list.string(), 4, head, header_lines,
+                               columns);
              },
              "the number of fields in [" + narrow_list.string() +
                  "] is less than 4.",
              "text list minimum fields") &&
          ok;
-    ok = expectFatal(
+    ok = expect_fatal(
              [&] {
                  std::vector<std::string> head;
                  std::map<int, std::vector<std::string>> columns;
                  int header_lines = 0;
-                 readTxtList(short_list.string(), 1, head, header_lines,
-                             columns);
+                 read_txt_list(short_list.string(), 1, head, header_lines,
+                               columns);
              },
              "the file [" + short_list.string() +
                  "] contains different number of elements in line 2.",
@@ -551,14 +551,14 @@ int main() {
         return 2;
     }
 
-    testByteReaders(temporary.path());
-    testValueOptions();
-    testListsAndFiles(temporary.path());
-    testTextList(temporary.path());
+    test_byte_readers(temporary.path());
+    test_value_options();
+    test_lists_and_files(temporary.path());
+    test_text_list(temporary.path());
 #ifndef _WIN32
-    testFatalReaders(temporary.path());
-    testFatalValueOptions();
-    testFatalListsAndFiles(temporary.path());
+    test_fatal_readers(temporary.path());
+    test_fatal_value_options();
+    test_fatal_lists_and_files(temporary.path());
 #endif
 
     if (failures != 0) {
