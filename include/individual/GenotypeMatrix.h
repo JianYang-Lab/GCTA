@@ -30,13 +30,13 @@ bool makeDominance(const Input& input, Eigen::MatrixXf& genotypes);
 // Centers genotypes on mu and optionally scales by per-SNP standard deviations.
 // Dosage uses the data-driven variance, bit planes use mu*(1 - mu/2).
 void standardize(const Input& input, Eigen::MatrixXf& genotypes,
-                 Eigen::VectorXd& sd_SNP, bool miss_with_mu, bool divid_by_std);
+                 Eigen::VectorXd& sd_snp, bool miss_with_mu, bool divid_by_std);
 // Scales male rows by sqrt(0.5) for the X-chromosome GRM.
 void scaleXchr(const Input& input, Eigen::MatrixXf& genotypes, bool miss_with_mu);
 // Dominance standardization: subtracts mu^2/2 and applies the reciprocal
-// (or squared) sd. sd_SNP is resized, not zeroed, before accumulation.
+// (or squared) sd. sd_snp is resized, not zeroed, before accumulation.
 void standardizeDominance(const Input& input, Eigen::MatrixXf& genotypes,
-                          Eigen::VectorXd& sd_SNP, bool miss_with_mu, bool divid_by_std);
+                          Eigen::VectorXd& sd_snp, bool miss_with_mu, bool divid_by_std);
 
 // Subset variants over include[snpIndices[j]]. Missing calls are zero.
 // Returns false when snpIndices is empty, before touching genotypes.

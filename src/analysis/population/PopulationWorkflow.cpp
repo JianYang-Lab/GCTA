@@ -30,14 +30,14 @@ void PopulationWorkflow::run() {
 void PopulationWorkflow::runPaa() {
     check_autosome();
     if (mu_.empty()) calcu_mu();
-    Population::PaaInput input{include_, keep_, snp_1_, snp_2_, snp_name_map_, ref_A_, mu_, fid_, pid_};
+    Population::PaaInput input{include_, keep_, snp_1_, snp_2_, snp_name_map_, ref_a_, mu_, fid_, pid_};
     Population::writePaa(options_.ancestralAlleleFile, input, out_);
 }
 
 void PopulationWorkflow::runIbc() {
     check_autosome();
     if (mu_.empty()) calcu_mu();
-    Population::IbcInput input{include_, keep_, snp_1_, snp_2_, allele2_, ref_A_, mu_, fid_, pid_};
+    Population::IbcInput input{include_, keep_, snp_1_, snp_2_, allele2_, ref_a_, mu_, fid_, pid_};
     Population::writeIbc(options_.includeAll, input, out_);
 }
 
@@ -49,7 +49,7 @@ void PopulationWorkflow::runFst() {
         subpopu, "too many subpopulations specified in the file [" + options_.subpopulationFile + "].",
         "at least two sub-populations are required.");
     if (mu_.empty()) calcu_mu();
-    Population::FstInput input{include_, keep_, snp_1_, snp_2_, allele1_, ref_A_, mu_,
+    Population::FstInput input{include_, keep_, snp_1_, snp_2_, allele1_, ref_a_, mu_,
                                chr_, snp_name_, bp_, subpopu_matrix, subpopu_name};
     Population::writeFst(input, out_);
 }

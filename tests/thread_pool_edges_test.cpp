@@ -66,7 +66,7 @@ int main() {
         std::lock_guard<std::mutex> lock(pool->mutex_queue);
         pool->is_exit_mainloop = true;
     }
-    pool->cond_jobAvail.notify_all();
+    pool->cond_job_avail.notify_all();
     joiner.join();
 
     bool joined = true;

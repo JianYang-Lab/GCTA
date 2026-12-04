@@ -81,7 +81,7 @@ std::map<Logger::Type, std::string> Logger::style_map = {{Logger::Type::INFO, "\
 Logger* Logger::instance_ = nullptr;
 Logger::Type Logger::stat_ = Logger::Type::INFO;
 std::ostringstream Logger::stream_;
-std::string Logger::fileName_ = "";
+std::string Logger::file_name_ = "";
 
 Logger::Logger()
     : impl_(new Impl()) {
@@ -112,7 +112,7 @@ bool Logger::check() {
     if (!impl_->file) {
         return false;
     }
-    if (fileName_.empty()) {
+    if (file_name_.empty()) {
         return false;
     }
     return true;
@@ -148,7 +148,7 @@ void Logger::open(std::string ofile) {
     if (check()) {
         std::cout << "Logger has been set, not support to set another time" << std::endl;
     } else {
-        fileName_ = ofile;
+        file_name_ = ofile;
         const std::filesystem::path parent = std::filesystem::path(ofile).parent_path();
         std::error_code error;
         if (!parent.empty() && !std::filesystem::is_directory(parent, error)) {

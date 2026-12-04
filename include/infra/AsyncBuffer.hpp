@@ -56,13 +56,13 @@ class AsyncBuffer {
 
     T* start_write() {
         std::unique_lock<std::mutex> lock(mut);
-        uint8_t curBufferWrite = bufferStat_.nextBufferWrite;
-        if (bufferStat_.accessed[curBufferWrite] &&
-            bufferStat_.write_count[curBufferWrite] == 0 &&
-            bufferStat_.read_count[curBufferWrite] == 0 &&
-            (!bufferStat_.eof[curBufferWrite])) {
-            bufferStat_.write_count[curBufferWrite] += 1;
-            bufferStat_.accessed[curBufferWrite] = false;
+        uint8_t curBufferWrite = buffer_stat_.nextBufferWrite;
+        if (buffer_stat_.accessed[curBufferWrite] &&
+            buffer_stat_.write_count[curBufferWrite] == 0 &&
+            buffer_stat_.read_count[curBufferWrite] == 0 &&
+            (!buffer_stat_.eof[curBufferWrite])) {
+            buffer_stat_.write_count[curBufferWrite] += 1;
+            buffer_stat_.accessed[curBufferWrite] = false;
 
             return buffer[curBufferWrite];
         } else {
@@ -78,25 +78,25 @@ class AsyncBuffer {
      */
     void setEOF() {
         std::lock_guard<std::mutex> lock(mut);
-        bufferStat_.eof[bufferStat_.nextBufferWrite] = true;
+        buffer_stat_.eof[buffer_stat_.nextBufferWrite] = true;
     }
 
     void end_write() {
         std::lock_guard<std::mutex> lock(mut);
-        uint8_t curBufferWrite = bufferStat_.nextBufferWrite;
-        bufferStat_.write_count[curBufferWrite] -= 1;
-        if (!bufferStat_.eof[curBufferWrite]) {
-            bufferStat_.nextBufferWrite = (curBufferWrite + 1) % 3;
+        uint8_t curBufferWrite = buffer_stat_.nextBufferWrite;
+        buffer_stat_.write_count[curBufferWrite] -= 1;
+        if (!buffer_stat_.eof[curBufferWrite]) {
+            buffer_stat_.nextBufferWrite = (curBufferWrite + 1) % 3;
         }
         rcv.notify_one();
     }
 
     std::tuple<T*, bool> start_read() {
         std::unique_lock<std::mutex> lock(mut);
-        uint8_t curBufferRead = bufferStat_.nextBufferRead;
-        if (bufferStat_.write_count[curBufferRead] == 0 && !bufferStat_.accessed[curBufferRead]) {
-            bufferStat_.read_count[curBufferRead] += 1;
-            return std::tuple<T*, bool>{buffer[curBufferRead], bufferStat_.eof[curBufferRead]};
+        uint8_t curBufferRead = buffer_stat_.nextBufferRead;
+        if (buffer_stat_.write_count[curBufferRead] == 0 && !buffer_stat_.accessed[curBufferRead]) {
+            buffer_stat_.read_count[curBufferRead] += 1;
+            return std::tuple<T*, bool>{buffer[curBufferRead], buffer_stat_.eof[curBufferRead]};
         } else {
             rcv.wait_for(lock, std::chrono::milliseconds(5000));
             lock.unlock();
@@ -107,18 +107,18 @@ class AsyncBuffer {
 
     void end_read() {
         std::lock_guard<std::mutex> lock(mut);
-        uint8_t curBufferRead = bufferStat_.nextBufferRead;
-        bufferStat_.read_count[curBufferRead] -= 1;
-        if ((bufferStat_.read_count[curBufferRead] == 0) && (!bufferStat_.eof[curBufferRead])) {
-            bufferStat_.nextBufferRead = (curBufferRead + 1) % 3;
-            bufferStat_.accessed[curBufferRead] = true;
+        uint8_t curBufferRead = buffer_stat_.nextBufferRead;
+        buffer_stat_.read_count[curBufferRead] -= 1;
+        if ((buffer_stat_.read_count[curBufferRead] == 0) && (!buffer_stat_.eof[curBufferRead])) {
+            buffer_stat_.nextBufferRead = (curBufferRead + 1) % 3;
+            buffer_stat_.accessed[curBufferRead] = true;
         }
         wcv.notify_one();
     }
 
   private:
     std::mutex mut;
-    BufferStat bufferStat_;
+    BufferStat buffer_stat_;
     std::condition_variable rcv, wcv;
     T* buffer[3];
     bool initStatus;

@@ -58,9 +58,9 @@
 
 #define ACAT_MODULE
 
-void out_ver(bool flag_outFile) {
+void out_ver(bool flag_out_file) {
     std::function<void(int, const std::string&, const std::string&)> log;
-    if (flag_outFile) {
+    if (flag_out_file) {
         log = std::bind(&Logger::l, LOGGER_P, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
     } else {
         log = std::bind(&Logger::m, LOGGER_P, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
@@ -88,7 +88,7 @@ void out_ver(bool flag_outFile) {
 int main(int argc, char* argv[]) {
     out_ver(false);
     LOGGER.ts("main");
-    const std::vector<std::string> supported_flagsV2 = cli::v2SupportedFlags();
+    const std::vector<std::string> supported_flags_v2 = cli::v2SupportedFlags();
     std::map<std::string, std::vector<std::string>> options;
     std::vector<std::string> keys;
     if (argc == 1) {
@@ -167,11 +167,11 @@ int main(int argc, char* argv[]) {
     unsigned int arg_extend_len = 0;
     std::string opt_out = "--out";
     std::string arg_out = "acat_res.csv";
-    int ACAT_call = 0;
+    int acat_call = 0;
 
     for (int j = 1; j < argc; j++) {
         if (argv[j] == opt_acat) {
-            ACAT_call = 1;
+            acat_call = 1;
         } else if ((j + 1) < argc && std::string(argv[j + 1]).substr(0, 2) != "--") {
             if (argv[j] == opt_gene_list)
                 arg_gene_list = std::string(argv[j + 1]);
@@ -188,7 +188,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    if (ACAT_call && arg_gene_list != "" && arg_snp_list != "") {
+    if (acat_call && arg_gene_list != "" && arg_snp_list != "") {
         const char* gene_list_file_name = arg_gene_list.c_str();
         const char* snp_list_file_name = arg_snp_list.c_str();
         const char* arg_out_file = arg_out.c_str();
@@ -334,7 +334,7 @@ int main(int argc, char* argv[]) {
 
     bool unKnownFlag = false;
     for (std::string& key : keys) {
-        if (std::find(supported_flagsV2.begin(), supported_flagsV2.end(), key) == supported_flagsV2.end()) {
+        if (std::find(supported_flags_v2.begin(), supported_flags_v2.end(), key) == supported_flags_v2.end()) {
             unKnownFlag = true;
             break;
         }

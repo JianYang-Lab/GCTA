@@ -27,7 +27,7 @@ struct MarkerInfo {
     std::string name;
     uint32_t pd;
     std::vector<std::string> alleles;
-    bool A_rev;
+    bool a_rev;
 };
 
 struct MarkerParam {
@@ -46,7 +46,7 @@ class Marker {
     uint32_t getRawIndex(uint32_t extractedIndex);
     std::vector<uint32_t>& get_extract_index();         // return the raw index for autosome;
     std::vector<uint32_t> get_extract_index_autosome(); // return the extract index for autosome; //not raw index
-    std::vector<uint32_t> get_extract_index_X();
+    std::vector<uint32_t> get_extract_index_x();
     int getMIndex(uint32_t raw_index);
     void getStartPosSize(uint32_t raw_index, uint64_t& pos, uint64_t& size);
     bool isEffecRev(uint32_t extractedIndex);
@@ -81,7 +81,7 @@ class Marker {
     std::vector<uint32_t> pd;
     std::vector<std::string> a1;
     std::vector<std::string> a2;
-    std::vector<bool> A_rev; // effect allele;
+    std::vector<bool> a_rev_; // effect allele;
     std::vector<uint64_t> byte_start;
     std::vector<uint64_t> byte_size;
     std::vector<uint32_t> raw_limits;

@@ -52,7 +52,7 @@ void ThreadPool::AddJob(std::function<void(void)> job_function) {
         std::lock_guard<std::mutex> lock(mutex_job_left);
         num_job_left++;
     }
-    cond_jobAvail.notify_one();
+    cond_job_avail.notify_one();
 }
 
 void ThreadPool::JoinAll() {
@@ -63,7 +63,7 @@ void ThreadPool::JoinAll() {
         }
     }
 
-    cond_jobAvail.notify_all();
+    cond_job_avail.notify_all();
 
     for (auto& thread : threads) {
         if (thread.joinable()) {
@@ -99,7 +99,7 @@ void ThreadPool::MainLoop() {
                 return;
             }
 
-            cond_jobAvail.wait(lock, [this] {
+            cond_job_avail.wait(lock, [this] {
                 return thread_queue.size() > 0 || is_exit_mainloop;
             });
 

@@ -193,9 +193,9 @@ void LDWorkflow::runPrune() {
 
     unsigned long num_indi = keep_.size(), num_snp = include_.size();
     geno_mkl_ = new float[num_indi * num_snp]; // alloc memory to X matrix
-    make_XMat_mkl(geno_mkl_);
-    std::vector<double> sd_SNP;
-    std_XMat_mkl(geno_mkl_, sd_SNP, true);
+    make_x_mat_mkl(geno_mkl_);
+    std::vector<double> sd_snp;
+    std_x_mat_mkl(geno_mkl_, sd_snp, true);
 
     std::vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
     getLdBlockPoints(brk_pnt1, brk_pnt2, brk_pnt3, static_cast<int>(options_.windowSize) * 2);
@@ -209,8 +209,8 @@ void LDWorkflow::runPrune() {
 
 Eigen::MatrixXf LDWorkflow::readGenotypeMatrix(std::vector<int>& indices, bool dominance) {
     Eigen::MatrixXf genotypes;
-    if (dominance) make_XMat_d_subset(genotypes, indices, true);
-    else make_XMat_subset(genotypes, indices, true);
+    if (dominance) make_x_mat_d_subset(genotypes, indices, true);
+    else make_x_mat_subset(genotypes, indices, true);
     return genotypes;
 }
 

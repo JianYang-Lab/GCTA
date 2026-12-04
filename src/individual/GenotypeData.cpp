@@ -68,7 +68,7 @@ void GenotypeData::check_autosome() {
     }
 }
 
-void GenotypeData::check_chrX() {
+void GenotypeData::check_chr_x() {
     for (int index : include_) {
         if (chr_[index] != (autosome_num_ + 1)) LOGGER.e(0, "this option is for SNPs on the X chromosome only.");
     }
@@ -129,8 +129,8 @@ void GenotypeData::read_bimfile(std::string bimfile) {
     allele2_ = std::move(records.allele2);
     Bim.close();
     snp_num_ = chr_.size();
-    ref_A_ = allele1_;
-    other_A_ = allele2_;
+    ref_a_ = allele1_;
+    other_a_ = allele2_;
     LOGGER << snp_num_ << " SNPs to be included from [" + bimfile + "]." << std::endl;
 
     // Initialize include_
@@ -204,9 +204,9 @@ void GenotypeData::update_bim(std::vector<int>& rsnp) {
 
     // update bim information
     std::vector<int> chr_buf, bp_buf;
-    std::vector<std::string> a1_buf, a2_buf, ref_A_buf, other_A_buf;
+    std::vector<std::string> a1_buf, a2_buf, ref_a_buf, other_a_buf;
     std::vector<std::string> snp_name_buf;
-    std::vector<double> genet_dst_buf, impRsq_buf;
+    std::vector<double> genet_dst_buf, imp_rsq_buf;
     for (i = 0; i < snp_num_; i++) {
         if (!rsnp[i]) continue;
         chr_buf.push_back(chr_[i]);
@@ -215,9 +215,9 @@ void GenotypeData::update_bim(std::vector<int>& rsnp) {
         bp_buf.push_back(bp_[i]);
         a1_buf.push_back(allele1_[i]);
         a2_buf.push_back(allele2_[i]);
-        ref_A_buf.push_back(ref_A_[i]);
-        other_A_buf.push_back(other_A_[i]);
-        if (impRsq_.size() > 0) impRsq_buf.push_back(impRsq_[i]);
+        ref_a_buf.push_back(ref_a_[i]);
+        other_a_buf.push_back(other_a_[i]);
+        if (imp_rsq_.size() > 0) imp_rsq_buf.push_back(imp_rsq_[i]);
     }
     chr_.clear();
     snp_name_.clear();
@@ -225,18 +225,18 @@ void GenotypeData::update_bim(std::vector<int>& rsnp) {
     bp_.clear();
     allele1_.clear();
     allele2_.clear();
-    ref_A_.clear();
-    other_A_.clear();
-    impRsq_.clear();
+    ref_a_.clear();
+    other_a_.clear();
+    imp_rsq_.clear();
     chr_ = chr_buf;
     snp_name_ = snp_name_buf;
     genet_dst_ = genet_dst_buf;
     bp_ = bp_buf;
     allele1_ = a1_buf;
     allele2_ = a2_buf;
-    ref_A_ = ref_A_buf;
-    other_A_ = other_A_buf;
-    impRsq_ = impRsq_buf;
+    ref_a_ = ref_a_buf;
+    other_a_ = other_a_buf;
+    imp_rsq_ = imp_rsq_buf;
     snp_num_ = chr_.size();
     include_.clear();
     include_.resize(snp_num_);
@@ -438,8 +438,8 @@ void GenotypeData::read_multi_bimfiles(std::vector<std::string> multi_bfiles) {
         snp_name_map_.insert(std::pair<std::string, int>(snp_name_[i], i));
         include_[i] = i;
     }
-    ref_A_ = allele1_;
-    other_A_ = allele2_;
+    ref_a_ = allele1_;
+    other_a_ = allele2_;
 
     LOGGER.i(0, std::to_string(snp_num_) + " SNPs to be included from PLINK BIM files.");
 }
@@ -529,15 +529,15 @@ void GenotypeData::read_imp_info_mach_gz(std::string zinfofile) {
     snp_name_ = std::move(map.snpNames);
     allele1_ = std::move(map.firstAlleles);
     allele2_ = std::move(map.secondAlleles);
-    impRsq_ = std::move(map.rsq);
+    imp_rsq_ = std::move(map.rsq);
     zinf.clear();
     zinf.close();
     snp_num_ = snp_name_.size();
     chr_.resize(snp_num_);
     bp_.resize(snp_num_);
     genet_dst_.resize(snp_num_);
-    ref_A_ = allele1_;
-    other_A_ = allele2_;
+    ref_a_ = allele1_;
+    other_a_ = allele2_;
 
     // Initialize include_
     init_include();
@@ -556,14 +556,14 @@ void GenotypeData::read_imp_info_mach(std::string infofile) {
     snp_name_ = std::move(map.snpNames);
     allele1_ = std::move(map.firstAlleles);
     allele2_ = std::move(map.secondAlleles);
-    impRsq_ = std::move(map.rsq);
+    imp_rsq_ = std::move(map.rsq);
     inf.close();
     snp_num_ = snp_name_.size();
     chr_.resize(snp_num_);
     bp_.resize(snp_num_);
     genet_dst_.resize(snp_num_);
-    ref_A_ = allele1_;
-    other_A_ = allele2_;
+    ref_a_ = allele1_;
+    other_a_ = allele2_;
 
     // Initialize include_
     init_include();
@@ -687,14 +687,14 @@ void GenotypeData::read_imp_info_beagle(std::string zinfofile) {
     bp_ = std::move(map.positions);
     allele1_ = std::move(map.firstAlleles);
     allele2_ = std::move(map.secondAlleles);
-    impRsq_ = std::move(map.rsq);
+    imp_rsq_ = std::move(map.rsq);
     zinf.clear();
     zinf.close();
     snp_num_ = snp_name_.size();
     LOGGER << snp_num_ << " SNPs to be included from [" + zinfofile + "]." << std::endl;
     genet_dst_.resize(snp_num_);
-    ref_A_ = allele1_;
-    other_A_ = allele2_;
+    ref_a_ = allele1_;
+    other_a_ = allele2_;
 
     // Initialize include_
     init_include();
@@ -781,7 +781,7 @@ void GenotypeData::read_snp_sets(std::string snpset_file, std::vector<std::strin
     LOGGER << snp_name.size() << " SNPs in " << snpset.size() << " sets have been included." << std::endl;
 }
 
-void GenotypeData::read_LD_target_SNPs(std::string snplistfile) {
+void GenotypeData::read_ld_target_snps(std::string snplistfile) {
     // Read snplist file
     ld_target_snp_.clear();
     read_snplist(snplistfile, ld_target_snp_);
@@ -901,15 +901,15 @@ void GenotypeData::filter_snp_max_maf(double max_maf) {
     }
 }
 
-void GenotypeData::filter_impRsq(double rsq_cutoff) {
-    if (impRsq_.empty()) {
+void GenotypeData::filter_imp_rsq(double rsq_cutoff) {
+    if (imp_rsq_.empty()) {
         LOGGER << "Warning: the option --imput-rsq is inactive because GCTA can't find the imputation quality scores for the SNPs. Use the option --update-imput-rsq to input the imputation quality scores." << std::endl;
         return;
     }
     LOGGER << "Filtering SNPs with imputation Rsq > " << rsq_cutoff << " ..." << std::endl;
     std::map<std::string, int> id_map_buf(snp_name_map_);
     int prev_size = include_.size();
-    DosageMap::RsqFilter filter = DosageMap::filterRsq(id_map_buf, impRsq_, rsq_cutoff);
+    DosageMap::RsqFilter filter = DosageMap::filterRsq(id_map_buf, imp_rsq_, rsq_cutoff);
     snp_name_map_ = std::move(filter.snpNameMap);
     include_ = std::move(filter.include);
     LOGGER << "After filtering for imputation Rsq > " << rsq_cutoff << ", there are " << include_.size() << " SNPs (" << prev_size - include_.size() << " SNPs with imputation Rsq < " << rsq_cutoff << ")." << std::endl;
@@ -973,13 +973,13 @@ void GenotypeData::update_sex(std::string sex_file) {
     LOGGER << "Sex information for " << icount << " individuals are update from [" + sex_file + "]." << std::endl;
 }
 
-void GenotypeData::update_ref_A(std::string ref_A_file) {
-    std::ifstream i_ref_A(ref_A_file.c_str());
-    if (!i_ref_A) LOGGER.e(0, "cannot open the file [" + ref_A_file + "] to read.");
-    LOGGER << "Reading reference alleles of SNPs from [" + ref_A_file + "]." << std::endl;
-    int icount = AnnotationFile::readRefAlleles(i_ref_A, snp_name_map_, allele1_, allele2_, ref_A_, other_A_);
-    i_ref_A.close();
-    LOGGER << "Reference alleles of " << icount << " SNPs are updated from [" + ref_A_file + "]." << std::endl;
+void GenotypeData::update_ref_a(std::string ref_a_file) {
+    std::ifstream i_ref_a(ref_a_file.c_str());
+    if (!i_ref_a) LOGGER.e(0, "cannot open the file [" + ref_a_file + "] to read.");
+    LOGGER << "Reading reference alleles of SNPs from [" + ref_a_file + "]." << std::endl;
+    int icount = AnnotationFile::readRefAlleles(i_ref_a, snp_name_map_, allele1_, allele2_, ref_a_, other_a_);
+    i_ref_a.close();
+    LOGGER << "Reference alleles of " << icount << " SNPs are updated from [" + ref_a_file + "]." << std::endl;
     if (icount != snp_num_) LOGGER << "Warning: reference alleles of " << snp_num_ - icount << " SNPs have not been updated." << std::endl;
 }
 
@@ -987,7 +987,7 @@ void GenotypeData::calcu_mu(bool ssq_flag) {
     LOGGER << "Calculating allele frequencies ..." << std::endl;
     Population::MuInput input{
         keep_, include_, sex_, chr_, autosome_num_, dosage_flag_,
-        snp_1_, snp_2_, geno_dose_, allele2_, ref_A_, snp_num_};
+        snp_1_, snp_2_, geno_dose_, allele2_, ref_a_, snp_num_};
     Population::MuResult result = Population::calculateMu(input);
     mu_ = std::move(result.mu);
 
@@ -996,13 +996,13 @@ void GenotypeData::calcu_mu(bool ssq_flag) {
     }
 }
 
-void GenotypeData::update_impRsq(std::string zinfofile) {
+void GenotypeData::update_imp_rsq(std::string zinfofile) {
     std::ifstream iRsq(zinfofile.c_str());
     if (!iRsq) LOGGER.e(0, "cannot open the file [" + zinfofile + "] to read.");
 
     LOGGER << "Reading imputation Rsq of the SNPs from [" + zinfofile + "]." << std::endl;
     DosageMap::RsqUpdate update = DosageMap::readRsq(iRsq, snp_name_map_, snp_num_);
-    impRsq_ = std::move(update.values);
+    imp_rsq_ = std::move(update.values);
     iRsq.close();
 
     LOGGER << "Imputation Rsq of " << update.updated << " SNPs are updated from [" + zinfofile + "]." << std::endl;
@@ -1013,7 +1013,7 @@ void GenotypeData::update_freq(std::string freq) {
     std::ifstream ifreq(freq.c_str());
     if (!ifreq) LOGGER.e(0, "cannot open the file [" + freq + "] to read.");
     LOGGER << "Reading allele frequencies of the SNPs from [" + freq + "]." << std::endl;
-    int icount = AnnotationFile::readFrequencies(ifreq, snp_name_map_, allele1_, allele2_, ref_A_, mu_, snp_num_);
+    int icount = AnnotationFile::readFrequencies(ifreq, snp_name_map_, allele1_, allele2_, ref_a_, mu_, snp_num_);
     ifreq.close();
 
     LOGGER << "Allele frequencies of " << icount << " SNPs are updated from [" + freq + "]." << std::endl;
@@ -1023,7 +1023,7 @@ void GenotypeData::update_freq(std::string freq) {
 void GenotypeData::save_freq(bool ssq_flag) {
     if (mu_.empty()) calcu_mu(ssq_flag);
     GenotypeTextWriter::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, fid_, pid_,
-                                    snp_name_, allele1_, ref_A_, mu_, dosage_flag_};
+                                    snp_name_, allele1_, ref_a_, mu_, dosage_flag_};
     GenotypeTextWriter::writeFrequencies(input, out_);
 }
 
@@ -1037,32 +1037,32 @@ void GenotypeData::read_indi_blup(std::string blup_indi_file) {
     update_id_map_kp(genetic_values.ids, id_map_, keep_);
     const REMLSampleLayout::SampleMap sample_map =
         REMLSampleLayout::makeSampleMap(fid_, pid_, keep_);
-    varcmp_Py_.setZero(keep_.size(), genetic_values.columnCount / 2);
-    SNPBLUP::alignGeneticValues(varcmp_Py_, genetic_values.ids,
+    varcmp_py_.setZero(keep_.size(), genetic_values.columnCount / 2);
+    SNPBLUP::alignGeneticValues(varcmp_py_, genetic_values.ids,
                                 genetic_values.rows, sample_map.idRows, genetic_values.columnCount);
     LOGGER << "BLUP solution to the total genetic effects for " << keep_.size() << " individuals have been read from [" + blup_indi_file + "]." << std::endl;
 }
 
-bool GenotypeData::make_XMat(Eigen::MatrixXf& genotypes) {
+bool GenotypeData::make_x_mat(Eigen::MatrixXf& genotypes) {
     if (mu_.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes (individual major mode) ..." << std::endl;
-    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
+    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_a_, mu_, sex_, dosage_flag_};
     return GenotypeMatrix::make(input, genotypes);
 }
 
-bool GenotypeData::make_XMat_d(Eigen::MatrixXf& genotypes) {
+bool GenotypeData::make_x_mat_d(Eigen::MatrixXf& genotypes) {
     if (mu_.empty()) calcu_mu();
 
     LOGGER << "Recoding genotypes for dominance effects (individual major mode) ..." << std::endl;
-    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
+    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_a_, mu_, sex_, dosage_flag_};
     return GenotypeMatrix::makeDominance(input, genotypes);
 }
 
-void GenotypeData::std_XMat(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
+void GenotypeData::std_x_mat(Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
     if (mu_.empty()) calcu_mu();
-    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
-    GenotypeMatrix::standardize(input, genotypes, sd_SNP, miss_with_mu, divid_by_std);
+    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_a_, mu_, sex_, dosage_flag_};
+    GenotypeMatrix::standardize(input, genotypes, sd_snp, miss_with_mu, divid_by_std);
     if (!grm_xchr_flag) return;
 
     // for the X-chromosome
@@ -1070,13 +1070,13 @@ void GenotypeData::std_XMat(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, boo
     GenotypeMatrix::scaleXchr(input, genotypes, miss_with_mu);
 }
 
-void GenotypeData::std_XMat_d(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool miss_with_mu, bool divid_by_std) {
+void GenotypeData::std_x_mat_d(Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool miss_with_mu, bool divid_by_std) {
     if (mu_.empty()) calcu_mu();
-    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
-    GenotypeMatrix::standardizeDominance(input, genotypes, sd_SNP, miss_with_mu, divid_by_std);
+    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_a_, mu_, sex_, dosage_flag_};
+    GenotypeMatrix::standardizeDominance(input, genotypes, sd_snp, miss_with_mu, divid_by_std);
 }
 
-void GenotypeData::std_XMat_subpopu(std::string subpopu_file, Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
+void GenotypeData::std_x_mat_subpopu(std::string subpopu_file, Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std) {
     std::vector<std::string> subpopu, subpopu_name;
     read_subpopu(subpopu_file, subpopu, subpopu_name);
 
@@ -1087,7 +1087,7 @@ void GenotypeData::std_XMat_subpopu(std::string subpopu_file, Eigen::MatrixXf& g
     if (mu_.empty()) calcu_mu();
 
     Population::standardizeSubpopulations<eigenVector::Scalar>(
-        genotypes, sd_SNP, subpopu_matrix, include_, mu_, dosage_flag_, divid_by_std, miss_with_mu);
+        genotypes, sd_snp, subpopu_matrix, include_, mu_, dosage_flag_, divid_by_std, miss_with_mu);
 
     if (!grm_xchr_flag) return;
 
@@ -1096,35 +1096,35 @@ void GenotypeData::std_XMat_subpopu(std::string subpopu_file, Eigen::MatrixXf& g
     Population::scaleChromosomeX(genotypes, sex_, keep_, miss_with_mu);
 }
 
-void GenotypeData::makex_eigenVector(int j, eigenVector& snp_genotypes, bool resize, bool minus_2p) {
-    GenotypeVector::Input input{include_, keep_, snp_1_, snp_2_, allele1_, ref_A_, mu_};
+void GenotypeData::makex_eigen_vector(int j, eigenVector& snp_genotypes, bool resize, bool minus_2p) {
+    GenotypeVector::Input input{include_, keep_, snp_1_, snp_2_, allele1_, ref_a_, mu_};
     GenotypeVector::make(input, j, resize, minus_2p, snp_genotypes);
 }
 
 // change here: returns standardized genotypes
-void GenotypeData::makex_eigenVector_std(int j, eigenVector& snp_genotypes, bool resize, double snp_std) {
-    GenotypeVector::Input input{include_, keep_, snp_1_, snp_2_, allele1_, ref_A_, mu_};
+void GenotypeData::makex_eigen_vector_std(int j, eigenVector& snp_genotypes, bool resize, double snp_std) {
+    GenotypeVector::Input input{include_, keep_, snp_1_, snp_2_, allele1_, ref_a_, mu_};
     GenotypeVector::makeStandardized(input, j, resize, snp_std, snp_genotypes);
 }
 
-void GenotypeData::save_XMat(bool miss_with_mu, bool std) {
+void GenotypeData::save_x_mat(bool miss_with_mu, bool std) {
     if (std && dosage_flag_) LOGGER.e(0, "the --recode-std is invalid for dosage data.");
     if ((miss_with_mu || std) && mu_.empty()) calcu_mu();
     GenotypeTextWriter::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, fid_, pid_,
-                                    snp_name_, allele1_, ref_A_, mu_, dosage_flag_};
+                                    snp_name_, allele1_, ref_a_, mu_, dosage_flag_};
     GenotypeTextWriter::writeXMat(miss_with_mu, std, input, out_);
 }
 
-bool GenotypeData::make_XMat_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std) {
+bool GenotypeData::make_x_mat_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std) {
     if (snp_indx.empty()) return false;
     if (mu_.empty()) calcu_mu();
-    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
+    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_a_, mu_, sex_, dosage_flag_};
     return GenotypeMatrix::makeSubset(input, snp_indx, divid_by_std, genotypes);
 }
 
-bool GenotypeData::make_XMat_d_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std) {
+bool GenotypeData::make_x_mat_d_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std) {
     if (snp_indx.empty()) return false;
     if (mu_.empty()) calcu_mu();
-    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_A_, mu_, sex_, dosage_flag_};
+    GenotypeMatrix::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, allele1_, ref_a_, mu_, sex_, dosage_flag_};
     return GenotypeMatrix::makeDominanceSubset(input, snp_indx, divid_by_std, genotypes);
 }

@@ -21,14 +21,14 @@ class ReferenceData {
     std::vector<int> bp_;
     std::vector<std::string> allele1_;
     std::vector<std::string> allele2_;
-    std::vector<std::string> ref_A_;
+    std::vector<std::string> ref_a_;
     std::vector<int> include_;
     std::vector<int> keep_;
     std::vector<double> mu_;
 
     void calcu_mu();
-    bool make_XMat_subset(Eigen::MatrixXf& matrix, std::vector<int>& snp_indices, bool divide_by_std);
-    void makex_eigenVector(int index, Eigen::VectorXd& values, bool resize = true, bool minus_2p = false);
+    bool make_x_mat_subset(Eigen::MatrixXf& matrix, std::vector<int>& snp_indices, bool divide_by_std);
+    void makex_eigen_vector(int index, Eigen::VectorXd& values, bool resize = true, bool minus_2p = false);
 
   protected:
     virtual void load() = 0;

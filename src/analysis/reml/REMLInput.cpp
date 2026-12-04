@@ -150,8 +150,8 @@ int REMLInput::readCovariates(const std::string& filename, Rows& rows,
 int REMLInput::readEnvironmentalFactors(const std::string& filename, Rows& rows,
                                         bool continuous) {
     // Read phenotype data
-    std::ifstream in_GE(filename.c_str());
-    if (!in_GE) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+    std::ifstream in_ge(filename.c_str());
+    if (!in_ge) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
 
     rows.ids.clear();
     rows.values.clear();
@@ -161,14 +161,14 @@ int REMLInput::readEnvironmentalFactors(const std::string& filename, Rows& rows,
     else env = "categorical " + env;
     LOGGER << "Reading " << env
            << " factor(s) for the analysis of GE interaction from [" + filename + "]." << std::endl;
-    const int GE_num = readFactor(in_GE, rows);
-    if (GE_num == 0) {
+    const int ge_num = readFactor(in_ge, rows);
+    if (ge_num == 0) {
         LOGGER.e(0, "no " + env + " factor is specified. Please check the format of the file: " + filename + ".");
     }
-    LOGGER << GE_num << " " << env << " factor(s) for " << rows.ids.size()
+    LOGGER << ge_num << " " << env << " factor(s) for " << rows.ids.size()
            << " individuals are included from [" + filename + "]." << std::endl;
 
-    return GE_num;
+    return ge_num;
 }
 
 REMLInput::Weights REMLInput::readWeights(const std::string& filename) {

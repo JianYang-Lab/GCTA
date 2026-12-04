@@ -40,19 +40,19 @@ class GRM {
         posix_mem_free(grm);
         posix_mem_free(pairSnpCounts);
         posix_mem_free(cmask_buf);
-        if (lookup_GRM_table) delete[] lookup_GRM_table;
+        if (lookup_grm_table) delete[] lookup_grm_table;
         if (sub_miss) delete[] sub_miss;
         if (geno_buf) posix_mem_free(geno_buf);
         if (mask_buf) posix_mem_free(mask_buf);
         if (geno) delete geno;
     };
 
-    void calculate_GRM(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
-    void calculate_GRM_blas(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
+    void calculate_grm(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
+    void calculate_grm_blas(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
 
-    void N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cmask);
-    void allocate_N();
-    void deduce_GRM();
+    void n_thread(int grm_index_from, int grm_index_to, const uintptr_t* cmask);
+    void allocate_n();
+    void deduce_grm();
     std::vector<uint32_t> divide_parts(uint32_t from, uint32_t to, uint32_t requested_parts);
     std::vector<uint32_t> divide_parts_mem(uint32_t n_sample, uint32_t requested_parts);
 
@@ -97,8 +97,8 @@ class GRM {
 
     const static int num_cmask_block = 60;
 
-    double GRM_table[Geno::MARKERS_PER_BLOCK][8];
-    double (*lookup_GRM_table)[num_lookup_table] = nullptr;
+    double grm_table[Geno::MARKERS_PER_BLOCK][8];
+    double (*lookup_grm_table)[num_lookup_table] = nullptr;
 
     std::vector<uint16_t> elements = {0, 2, 3, 4, 5, 6, 7};
     uint64_t num_byte_geno;
@@ -127,7 +127,7 @@ class GRM {
     int num_byte_buffer;
     uint64_t num_subjects;
     std::vector<std::string> grm_ids;
-    const int num_byte_GRM_read = 100 * 1024 * 1024;
+    const int num_byte_grm_read = 100 * 1024 * 1024;
     std::vector<uint64_t> byte_part_grms;
 
     void outBinFile(FILE* sFile, FILE* dFile);

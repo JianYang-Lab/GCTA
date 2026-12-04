@@ -253,16 +253,16 @@ bool testFrequencyMatching() {
     const AssociationSummary::FrequencyMismatch& rejectedFlip = result.mismatches[0];
     const AssociationSummary::FrequencyMismatch& rejectedDirect = result.mismatches[1];
     if (!check(rejectedFlip.SNP == "rejected-flip" &&
-                   rejectedFlip.summary_A1 == "T" && rejectedFlip.summary_A2 == "G" &&
-                   rejectedFlip.summary_A1_freq == 0.25 &&
-                   rejectedFlip.geno_A1 == "G" && rejectedFlip.geno_A2 == "T" &&
-                   rejectedFlip.geno_A1_freq == 0.25,
+                   rejectedFlip.summary_a1 == "T" && rejectedFlip.summary_a2 == "G" &&
+                   rejectedFlip.summary_a1_freq == 0.25 &&
+                   rejectedFlip.geno_a1 == "G" && rejectedFlip.geno_a2 == "T" &&
+                   rejectedFlip.geno_a1_freq == 0.25,
                "rejected flip record or original genotype frequency differs") ||
         !check(rejectedDirect.SNP == "rejected-direct" &&
-                   rejectedDirect.summary_A1 == "G" && rejectedDirect.summary_A2 == "T" &&
-                   rejectedDirect.summary_A1_freq == 0.25 &&
-                   rejectedDirect.geno_A1 == "G" && rejectedDirect.geno_A2 == "T" &&
-                   rejectedDirect.geno_A1_freq == 0.5,
+                   rejectedDirect.summary_a1 == "G" && rejectedDirect.summary_a2 == "T" &&
+                   rejectedDirect.summary_a1_freq == 0.25 &&
+                   rejectedDirect.geno_a1 == "G" && rejectedDirect.geno_a2 == "T" &&
+                   rejectedDirect.geno_a1_freq == 0.5,
                "rejected nonflip record differs")) return false;
 
     return check(refA == std::vector<std::string>{"A", "G", "C", "T"},
@@ -312,8 +312,8 @@ bool testFrequencyMatchingRejectsThresholdEquality() {
                      result.mismatches.size() == 1,
                  "frequency difference equal to the threshold was accepted") &&
            check(result.mismatches[0].SNP == "threshold" &&
-                     result.mismatches[0].summary_A1_freq == 0.25 &&
-                     result.mismatches[0].geno_A1_freq == 0.5 &&
+                     result.mismatches[0].summary_a1_freq == 0.25 &&
+                     result.mismatches[0].geno_a1_freq == 0.5 &&
                      refA == std::vector<std::string>{"A"} &&
                      otherA == std::vector<std::string>{"C"} && mu == std::vector<double>{1.0},
                  "threshold rejection fields or mutations differ");

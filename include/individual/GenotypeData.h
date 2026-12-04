@@ -26,7 +26,7 @@ class GenotypeData {
 
     void read_famfile(std::string famfile);
     void read_bimfile(std::string bimfile);
-    void read_LD_target_SNPs(std::string snplistfile);
+    void read_ld_target_snps(std::string snplistfile);
     void read_bedfile(std::string bedfile);
     std::vector<std::string> read_bfile_list(std::string bfile_list);
     void read_multi_famfiles(std::vector<std::string> multi_bfiles);
@@ -38,8 +38,8 @@ class GenotypeData {
     void read_imp_dose_mach(std::string dosefile, std::string kp_indi_file, std::string rm_indi_file, std::string blup_indi_file);
     void read_imp_info_beagle(std::string zinfofile);
     void read_imp_dose_beagle(std::string zdosefile, std::string kp_indi_file, std::string rm_indi_file, std::string blup_indi_file);
-    void update_ref_A(std::string ref_A_file);
-    void update_impRsq(std::string zinfofile);
+    void update_ref_a(std::string ref_a_file);
+    void update_imp_rsq(std::string zinfofile);
     void update_freq(std::string freq);
     void save_freq(bool ssq_flag);
     void extract_snp(std::string snplistfile);
@@ -53,12 +53,12 @@ class GenotypeData {
     void extract_chr(int chr_start, int chr_end);
     void filter_snp_maf(double maf);
     void filter_snp_max_maf(double max_maf);
-    void filter_impRsq(double rsq_cutoff);
+    void filter_imp_rsq(double rsq_cutoff);
     void keep_indi(std::string indi_list_file);
     void remove_indi(std::string indi_list_file);
     void update_sex(std::string sex_file);
     void read_indi_blup(std::string blup_indi_file);
-    void save_XMat(bool miss_with_mu, bool std);
+    void save_x_mat(bool miss_with_mu, bool std);
     void save_plink();
     void dose2bed();
     void enable_grm_bin_flag();
@@ -80,8 +80,8 @@ class GenotypeData {
         double residualVariance = 0.0;         // residual variance (_jma_Ve)
         double GC = -1.0;                      // genomic inflation factor (_GC_val)
     };
-    void read_summary_statistics(std::string metafile, bool GC, double GC_val, double frequency_threshold, SummaryStatistics& statistics);
-    void init_summary_statistics(std::string metafile, bool GC, double GC_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics);
+    void read_summary_statistics(std::string metafile, bool GC, double gc_val, double frequency_threshold, SummaryStatistics& statistics);
+    void init_summary_statistics(std::string metafile, bool GC, double gc_val, double frequency_threshold, bool actual_genotypes, SummaryStatistics& statistics);
 
     void init_keep();
     void init_include();
@@ -99,25 +99,25 @@ class GenotypeData {
     int read_fac(std::ifstream& ifstrm, std::vector<std::string>& ID, std::vector<std::vector<std::string>>& fac);
     void read_subpopu(std::string filename, std::vector<std::string>& subpopu, std::vector<std::string>& subpopu_name);
 
-    bool make_XMat(Eigen::MatrixXf& genotypes);
-    bool make_XMat_d(Eigen::MatrixXf& genotypes);
-    void std_XMat(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void std_XMat_d(Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool miss_with_mu, bool divid_by_std);
-    void std_XMat_subpopu(std::string subpopu_file, Eigen::MatrixXf& genotypes, eigenVector& sd_SNP, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
-    void makex_eigenVector(int j, eigenVector& snp_genotypes, bool resize = true, bool minus_2p = false);
-    void makex_eigenVector_std(int j, eigenVector& snp_genotypes, bool resize = true, double snp_std = 1.0);
-    bool make_XMat_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std);
-    bool make_XMat_d_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std);
+    bool make_x_mat(Eigen::MatrixXf& genotypes);
+    bool make_x_mat_d(Eigen::MatrixXf& genotypes);
+    void std_x_mat(Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
+    void std_x_mat_d(Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool miss_with_mu, bool divid_by_std);
+    void std_x_mat_subpopu(std::string subpopu_file, Eigen::MatrixXf& genotypes, eigenVector& sd_snp, bool grm_xchr_flag, bool miss_with_mu, bool divid_by_std);
+    void makex_eigen_vector(int j, eigenVector& snp_genotypes, bool resize = true, bool minus_2p = false);
+    void makex_eigen_vector_std(int j, eigenVector& snp_genotypes, bool resize = true, double snp_std = 1.0);
+    bool make_x_mat_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std);
+    bool make_x_mat_d_subset(Eigen::MatrixXf& genotypes, std::vector<int>& snp_indx, bool divid_by_std);
     void calcu_mu(bool ssq_flag = false);
     void check_autosome();
-    void check_chrX();
+    void check_chr_x();
     void check_sex();
 
-    void make_XMat_mkl(float* genotypes);
-    void std_XMat_mkl(float* genotypes, std::vector<double>& sd_SNP, bool miss_with_mu = false);
+    void make_x_mat_mkl(float* genotypes);
+    void std_x_mat_mkl(float* genotypes, std::vector<double>& sd_snp, bool miss_with_mu = false);
 
     int read_grm_id(std::string grm_file, std::vector<std::string>& grm_id, bool out_id_log, bool read_id_only);
-    void read_grm(std::string grm_file, std::vector<std::string>& grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_N = false);
+    void read_grm(std::string grm_file, std::vector<std::string>& grm_id, bool out_id_log = true, bool read_id_only = false, bool dont_read_n = false);
     void read_grm_filenames(std::string merge_grm_file, std::vector<std::string>& grm_files, bool out_log = true);
 
     template <typename ElemType>
@@ -125,7 +125,7 @@ class GenotypeData {
         snp_genotypes.resize(keep_.size());
         for (std::size_t i = 0; i < keep_.size(); i++) {
             if (!snp_1_[include_[j]][keep_[i]] || snp_2_[include_[j]][keep_[i]]) {
-                if (allele1_[include_[j]] == ref_A_[include_[j]]) snp_genotypes[i] = (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
+                if (allele1_[include_[j]] == ref_a_[include_[j]]) snp_genotypes[i] = (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
                 else snp_genotypes[i] = 2.0 - (snp_1_[include_[j]][keep_[i]] + snp_2_[include_[j]][keep_[i]]);
             } else snp_genotypes[i] = mu_[include_[j]];
             if (minus_2p) snp_genotypes[i] -= mu_[include_[j]];
@@ -141,8 +141,8 @@ class GenotypeData {
     std::vector<int> bp_;
     std::vector<std::string> allele1_;
     std::vector<std::string> allele2_;
-    std::vector<std::string> ref_A_;
-    std::vector<std::string> other_A_;
+    std::vector<std::string> ref_a_;
+    std::vector<std::string> other_a_;
     int snp_num_;
     std::vector<int> include_;
     std::vector<std::string> ld_target_snp_;
@@ -156,21 +156,21 @@ class GenotypeData {
     std::vector<double> pheno_;
     int indi_num_;
     std::vector<int> keep_;
-    eigenMatrix varcmp_Py_;
+    eigenMatrix varcmp_py_;
 
     std::vector<std::vector<bool>> snp_1_;
     std::vector<std::vector<bool>> snp_2_;
 
     bool dosage_flag_;
     std::vector<std::vector<float>> geno_dose_;
-    std::vector<double> impRsq_;
+    std::vector<double> imp_rsq_;
 
     Eigen::MatrixXf geno_;
     double rm_ld_cutoff_;
     std::vector<double> mu_;
     std::string out_;
 
-    Eigen::MatrixXf grm_N_;
+    Eigen::MatrixXf grm_n_;
     eigenMatrix grm_;
     bool grm_bin_flag_;
     bool within_family_;

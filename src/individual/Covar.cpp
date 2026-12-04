@@ -416,8 +416,8 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
     }
 
     int expand_col_covar = 0;
-    std::vector<int> start_col_X;
-    start_col_X.push_back(0);
+    std::vector<int> start_col_x;
+    start_col_x.push_back(0);
 
     auto* plabels_covar = &this->labels_covar;
     auto* pcovar = &this->covar;
@@ -434,7 +434,7 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
 
     for (auto& label : selected_labels) {
         expand_col_covar += label["LABEL_MAX_VALUE"];
-        start_col_X.push_back(expand_col_covar);
+        start_col_x.push_back(expand_col_covar);
     }
 
     selected_mapping.resize(expand_col_covar);
@@ -473,7 +473,7 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
             for (int j = 1; j < numElements; j++) {
                 std::vector<double> item(elements.size(), 0);
                 item[map_item[elements[j]]] = 1.0;
-                selected_mapping[start_col_X[i] + j - 1] = item;
+                selected_mapping[start_col_x[i] + j - 1] = item;
             }
         } else {
             int num_elements = elements.size();
@@ -485,7 +485,7 @@ bool Covar::setCovarMapping(bool is_rcovar, std::vector<std::vector<std::string>
                     std::transform(elements.begin(), elements.end(), item.begin(),
                                    [&map_item, contrast_matrix, &base_index_z](std::string element) { return contrast_matrix[base_index_z + map_item[element]]; });
 
-                    selected_mapping[start_col_X[i] + j - 1] = item;
+                    selected_mapping[start_col_x[i] + j - 1] = item;
                 }
             } else {
                 delete[] contrast_matrix;
@@ -534,8 +534,8 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
 
     int common_sample_size = covar_index.size();
 
-    std::vector<int> start_col_X;
-    start_col_X.push_back(0);
+    std::vector<int> start_col_x;
+    start_col_x.push_back(0);
     int expand_col_covar = 0;
     const int numQcovariates = static_cast<int>(qcovar.size());
     const int numCovariates = static_cast<int>(covar.size());
@@ -544,22 +544,22 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
 
     for (std::size_t i = 0; i < qcovar.size(); i++) {
         expand_col_covar++;
-        start_col_X.push_back(expand_col_covar);
+        start_col_x.push_back(expand_col_covar);
     }
 
     for (auto& label : labels_covar) {
         expand_col_covar += label["LABEL_MAX_VALUE"];
-        start_col_X.push_back(expand_col_covar);
+        start_col_x.push_back(expand_col_covar);
     }
 
     for (auto& label : labels_rcovar) {
         expand_col_covar += label["LABEL_MAX_VALUE"];
-        start_col_X.push_back(expand_col_covar);
+        start_col_x.push_back(expand_col_covar);
     }
 
     for (std::size_t i = 0; i < envir.size(); i++) {
         expand_col_covar++;
-        start_col_X.push_back(expand_col_covar);
+        start_col_x.push_back(expand_col_covar);
     }
 
     covariates.resize(expand_col_covar * common_sample_size);
@@ -576,7 +576,7 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
     for (int i = 0; i < numCovariates; i++) {
         auto& covarp = this->covar[i];
         auto& labelp = this->labels_covar[i];
-        int base_pos = (start_col_X[base_covar + i]) * common_sample_size;
+        int base_pos = (start_col_x[base_covar + i]) * common_sample_size;
         for (int j = 0; j < labelp["LABEL_MAX_VALUE"]; j++) {
             auto& cur_table = labels_covar_mapping[map_index];
             std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos + j * common_sample_size, [&cur_table, &covarp](int pos) { return cur_table[(int)covarp[pos]]; });
@@ -589,7 +589,7 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
     for (int i = 0; i < numRcovariates; i++) {
         auto& covarp = this->rcovar[i];
         auto& labelp = this->labels_rcovar[i];
-        int base_pos = (start_col_X[base_rcovar + i]) * common_sample_size;
+        int base_pos = (start_col_x[base_rcovar + i]) * common_sample_size;
         for (int j = 0; j < labelp["LABEL_MAX_VALUE"]; j++) {
             auto& cur_table = labels_rcovar_mapping[map_rindex];
             std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos + j * common_sample_size, [&cur_table, &covarp](int pos) { return cur_table[(int)covarp[pos]]; });
@@ -600,7 +600,7 @@ bool Covar::getCovarX(const std::vector<std::string>& sampleIDs, std::vector<dou
     int base_envir = qcovar.size() + covar.size() + rcovar.size();
     for (int i = 0; i < numEnvir; i++) {
         auto& covarp = this->envir[i];
-        int base_pos = (start_col_X[base_envir + i]) * common_sample_size;
+        int base_pos = (start_col_x[base_envir + i]) * common_sample_size;
         std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos,
                        [&covarp](int pos) { return covarp[pos]; });
     }
@@ -620,18 +620,18 @@ bool Covar::getCovarXRaw(const std::vector<std::string>& sampleIDs, std::vector<
     const int numTotalCovariates = static_cast<int>(total_col_covar);
 
     std::vector<std::vector<double>>* covars[] = {&qcovar, &covar, &rcovar};
-    std::vector<uint64_t> base_X_positions = {0, qcovar.size(), qcovar.size() + covar.size()};
-    std::vector<uint64_t> look_X_positions = {qcovar.size(), qcovar.size() + covar.size(), total_col_covar};
+    std::vector<uint64_t> base_x_positions = {0, qcovar.size(), qcovar.size() + covar.size()};
+    std::vector<uint64_t> look_x_positions = {qcovar.size(), qcovar.size() + covar.size(), total_col_covar};
 
     #pragma omp parallel for
     for (int i = 0; i < numTotalCovariates; i++) {
         // get which covar
-        auto const it = std::lower_bound(look_X_positions.begin(), look_X_positions.end(), i + 1);
-        int j = std::distance(look_X_positions.begin(), it);
+        auto const it = std::lower_bound(look_x_positions.begin(), look_x_positions.end(), i + 1);
+        int j = std::distance(look_x_positions.begin(), it);
 
         auto& pcovar = *covars[j];
         int base_pos = i * common_sample_size;
-        auto& t_covar = pcovar[i - base_X_positions[j]];
+        auto& t_covar = pcovar[i - base_x_positions[j]];
         std::transform(covar_index.begin(), covar_index.end(), covariates.begin() + base_pos,
                        [&t_covar](int pos) { return t_covar[pos]; });
     }
@@ -647,14 +647,14 @@ bool Covar::getEnvirX(const std::vector<std::string>& sampleIDs, std::vector<dou
 
     int common_sample_size = covar_index.size();
 
-    std::vector<int> start_col_X;
-    start_col_X.push_back(0);
+    std::vector<int> start_col_x;
+    start_col_x.push_back(0);
     int expand_col_covar = 0;
     const int numEnvir = static_cast<int>(envir.size());
 
     for (std::size_t i = 0; i < envir.size(); i++) {
         expand_col_covar++;
-        start_col_X.push_back(expand_col_covar);
+        start_col_x.push_back(expand_col_covar);
     }
 
     covariates.resize(expand_col_covar * common_sample_size);

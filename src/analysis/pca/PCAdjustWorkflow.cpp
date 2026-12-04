@@ -255,7 +255,7 @@ void PCAdjustWorkflow::adjust_snp_effect_for_pc(eigenVector& bzy_adj, eigenVecto
                           static_cast<int>(keep_.size()), wind_size};
     const std::function<void(int, Eigen::VectorXd&)> readGenotype =
         [this](int marker, Eigen::VectorXd& values) {
-            makex_eigenVector(marker, values, false, true);
+            makex_eigen_vector(marker, values, false, true);
         };
     PCAdjust::adjust(input, readGenotype, bzy, bxy_hat, bzy_adj, bzx_hat);
 }

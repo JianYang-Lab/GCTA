@@ -66,9 +66,9 @@ double HE::regress(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eig
 double HE::regress(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno, bool& isSig, double& pvalue) {
     int num_covar = 1;
     int num_component = 1;
-    int col_X = num_covar + num_component;
-    Eigen::MatrixXd XtX = Eigen::MatrixXd::Zero(col_X, col_X);
-    Eigen::VectorXd XtY = Eigen::VectorXd::Zero(col_X);
+    int col_x = num_covar + num_component;
+    Eigen::MatrixXd XtX = Eigen::MatrixXd::Zero(col_x, col_x);
+    Eigen::VectorXd XtY = Eigen::VectorXd::Zero(col_x);
     double SSy = 0;
 
     if (fam.nonZeros() == 0) {
@@ -120,7 +120,7 @@ double HE::regress(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eig
     LOGGER << "beta:" << std::endl;
     LOGGER << betas.transpose() << std::endl;
 
-    double sse = (SSy - betas.dot(XtY)) / (size - col_X);
+    double sse = (SSy - betas.dot(XtY)) / (size - col_x);
     LOGGER << "SSE: " << sse << std::endl;
 
     Eigen::VectorXd SDs = sse * XtXi.diagonal();

@@ -21,18 +21,18 @@ SnpSet::ParseResult SnpSet::parse(
     std::istream& input, const std::map<std::string, int>& genotypeNameMap) {
     std::string str_buf;
     std::vector<std::string> vs_buf, snpset_buf;
-    std::set<std::string> snpUniqSet_buf;
+    std::set<std::string> snp_uniq_set_buf;
     ParseResult result;
     while (input >> str_buf) {
         if (str_buf != "END" && str_buf != "end") vs_buf.push_back(str_buf);
         else {
             if (vs_buf.empty()) continue;
             result.setNames.push_back(vs_buf[0]);
-            snpUniqSet_buf.clear();
+            snp_uniq_set_buf.clear();
             for (std::size_t i = 1; i < vs_buf.size(); i++) {
                 if (genotypeNameMap.find(vs_buf[i]) != genotypeNameMap.end()) {
-                    if (snpUniqSet_buf.find(vs_buf[i]) != snpUniqSet_buf.end()) continue;
-                    snpUniqSet_buf.insert(vs_buf[i]);
+                    if (snp_uniq_set_buf.find(vs_buf[i]) != snp_uniq_set_buf.end()) continue;
+                    snp_uniq_set_buf.insert(vs_buf[i]);
 
                     snpset_buf.push_back(vs_buf[i]);
                     result.snpNames.push_back(vs_buf[i]);

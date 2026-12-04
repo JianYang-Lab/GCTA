@@ -208,13 +208,13 @@ void LD::processMain() {
             geno.init_keep();
             geno.AFA1.resize(marker.count_extract());
             geno.countMarkers.resize(marker.count_extract());
-            geno.init_AsyncBuffer();
+            geno.init_async_buffer();
             if (!geno.filterMAF()) {
                 std::vector<std::function<void(uint64_t*, int)>> freqCallBacks;
                 freqCallBacks.emplace_back(std::bind(&Geno::freq64, &geno, std::placeholders::_1, std::placeholders::_2));
                 geno.loop_64block(marker.get_extract_index(), freqCallBacks);
                 geno.resetLoop();
-                geno.init_AsyncBuffer();
+                geno.init_async_buffer();
             }
 
             LD ld(&geno);
@@ -232,7 +232,7 @@ void LD::processMain() {
                 geno_buffer[cur_buffer].reset(new double[indices1.size() * num_indi]);
                 cur_buffer_offset[cur_buffer] = 0;
                 geno.num_finished_markers = cur_index_marker;
-                geno.init_AsyncBuffer();
+                geno.init_async_buffer();
                 geno.loop_64block(indices1, callBacks, false);
                 cur_index_marker += indices1.size();
 

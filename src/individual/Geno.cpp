@@ -184,21 +184,21 @@ Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) {
     this->marker = initial_marker;
 
     // register format handlers subset manner
-    preGenoDoubleFuncs["BED"] = &Geno::preGenoDouble_bed;
-    preGenoDoubleFuncs["PGEN"] = &Geno::preGenoDouble_pgen;
-    preGenoDoubleFuncs["BGEN"] = &Geno::preGenoDouble_bgen;
+    preGenoDoubleFuncs["BED"] = &Geno::pre_geno_double_bed;
+    preGenoDoubleFuncs["PGEN"] = &Geno::pre_geno_double_pgen;
+    preGenoDoubleFuncs["BGEN"] = &Geno::pre_geno_double_bgen;
 
-    getGenoDoubleFuncs["BED"] = &Geno::getGenoDouble_bed;
-    getGenoDoubleFuncs["PGEN"] = &Geno::getGenoDouble_pgen;
-    getGenoDoubleFuncs["BGEN"] = &Geno::getGenoDouble_bgen;
+    getGenoDoubleFuncs["BED"] = &Geno::get_geno_double_bed;
+    getGenoDoubleFuncs["PGEN"] = &Geno::get_geno_double_pgen;
+    getGenoDoubleFuncs["BGEN"] = &Geno::get_geno_double_bgen;
 
-    endGenoDoubleFuncs["BED"] = &Geno::endGenoDouble_bed;
-    endGenoDoubleFuncs["PGEN"] = &Geno::endGenoDouble_pgen;
-    endGenoDoubleFuncs["BGEN"] = &Geno::endGenoDouble_bgen;
+    endGenoDoubleFuncs["BED"] = &Geno::end_geno_double_bed;
+    endGenoDoubleFuncs["PGEN"] = &Geno::end_geno_double_pgen;
+    endGenoDoubleFuncs["BGEN"] = &Geno::end_geno_double_bgen;
 
-    readGenoFuncs["BED"] = &Geno::readGeno_bed;
-    readGenoFuncs["PGEN"] = &Geno::readGeno_pgen;
-    readGenoFuncs["BGEN"] = &Geno::readGeno_bgen;
+    readGenoFuncs["BED"] = &Geno::read_geno_bed;
+    readGenoFuncs["PGEN"] = &Geno::read_geno_pgen;
+    readGenoFuncs["BGEN"] = &Geno::read_geno_bgen;
 
     // BED legacy codes
     num_raw_sample = initial_pheno->count_raw();
@@ -252,7 +252,7 @@ Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) {
         iDC = 1;
     }
 
-    init_AF(alleleFileName);
+    init_af(alleleFileName);
 }
 
 Geno::~Geno() {
@@ -343,7 +343,7 @@ bool Geno::filterMAF() {
     }
 }
 
-void Geno::init_AF(std::string alleleFileName) {
+void Geno::init_af(std::string alleleFileName) {
     AFA1.clear();
     countMarkers.clear();
     if (!alleleFileName.empty()) {
@@ -400,7 +400,7 @@ void Geno::init_AF(std::string alleleFileName) {
     }
 }
 
-void Geno::init_AsyncBuffer() {
+void Geno::init_async_buffer() {
     if (asyncBuffer) {
         delete asyncBuffer;
     }
@@ -510,7 +510,7 @@ void Geno::preGenoDouble(int numMarkerBuf, bool newMakeGeno, bool newGenoCenter,
     missPtrSize = PgenReader::GetSubsetMaskSize(keepSampleCT);
 }
 
-void Geno::preGenoDouble_pgen() {
+void Geno::pre_geno_double_pgen() {
     hasInfo = false;
     compressFormats.clear();
     rawCountSamples.clear();
@@ -536,7 +536,7 @@ void Geno::preGenoDouble_pgen() {
     }
 }
 
-void Geno::preGenoDouble_bed() {
+void Geno::pre_geno_double_bed() {
     hasInfo = false;
     // checking the bed files
 
@@ -576,7 +576,7 @@ void Geno::preGenoDouble_bed() {
     // for missing pointer size of 1 genotype
 }
 
-void Geno::preGenoDouble_bgen() {
+void Geno::pre_geno_double_bgen() {
     hasInfo = true;
 
     compressFormats.clear();
@@ -608,7 +608,7 @@ void Geno::readGeno(const std::vector<uint32_t>& extractIndex) {
     (this->*readGenoFuncs[genoFormat])(extractIndex);
 }
 
-void Geno::readGeno_bed(const std::vector<uint32_t>& extractIndex) {
+void Geno::read_geno_bed(const std::vector<uint32_t>& extractIndex) {
     const std::vector<uint32_t> raw_marker_index = marker->get_extract_index();
     std::vector<uint32_t> rawIndices(extractIndex.size());
     std::transform(extractIndex.begin(), extractIndex.end(), rawIndices.begin(),
@@ -652,7 +652,7 @@ void Geno::readGeno_bed(const std::vector<uint32_t>& extractIndex) {
     }
 }
 
-void Geno::readGeno_pgen(const std::vector<uint32_t>& extractIndex) {
+void Geno::read_geno_pgen(const std::vector<uint32_t>& extractIndex) {
     const std::vector<uint32_t> raw_marker_index = marker->get_extract_index();
     std::vector<uint32_t> rawIndices(extractIndex.size());
     std::transform(extractIndex.begin(), extractIndex.end(), rawIndices.begin(),
@@ -702,7 +702,7 @@ void Geno::getGenoDouble(uintptr_t* genobuf, int bufIndex, GenoBufItem* gbuf) {
     (this->*getGenoDoubleFuncs[genoFormat])(genobuf, bufIndex, gbuf);
 }
 
-void Geno::getGenoDouble_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
+void Geno::get_geno_double_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
     uintptr_t* cur_buf = genobuf + idx * pgenGenoBuf1PtrSize;
     uintptr_t* dosage_present = cur_buf + pgenGenoPtrSize;
     uint16_t* dosage_main = reinterpret_cast<uint16_t*>(cur_buf + pgenGenoPtrSize + pgenDosagePresentPtrSize);
@@ -836,7 +836,7 @@ void Geno::getGenoDouble_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
     }
 }
 
-void Geno::getGenoDouble_bed(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
+void Geno::get_geno_double_bed(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
     SNPInfo snpinfo;
     uintptr_t* cur_buf = genobuf + idx * bedRawGenoBuf1PtrSize;
     uint8_t isSexXY = isMarkersSexXYs[curBufferIndex];
@@ -955,7 +955,7 @@ void Geno::getGenoDouble_bed(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
     gbuf->valid = false;
 }
 
-void Geno::readGeno_bgen(const std::vector<uint32_t>& extractIndex) {
+void Geno::read_geno_bgen(const std::vector<uint32_t>& extractIndex) {
     const std::vector<uint32_t> raw_marker_index = marker->get_extract_index();
     std::vector<uint32_t> rawIndices(extractIndex.size());
     std::transform(extractIndex.begin(), extractIndex.end(), rawIndices.begin(),
@@ -1019,7 +1019,7 @@ void Geno::setMaleWeight(double& weight, bool& needWeight) const {
     }
 }
 
-void Geno::getGenoDouble_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
+void Geno::get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) {
     uintptr_t* cur_buf = genobuf + idx * bgenRawGenoBuf1PtrSize;
     int fileIndex = fileIndexBuf[curBufferIndex];
     std::string error_promp = std::to_string(gbuf->extractedMarkerIndex) + "th SNP of [" + geno_files[fileIndex] + "].";
@@ -1230,7 +1230,7 @@ void Geno::setGRMMode(bool grm, bool dominace) {
     this->bGRMDom = dominace;
 }
 
-void Geno::endGenoDouble_bed() {
+void Geno::end_geno_double_bed() {
     delete asyncBuf64;
     delete[] keepMaskPtr;
     delete[] keepMaskInterPtr;
@@ -1245,11 +1245,11 @@ void Geno::endGenoDouble() {
     (this->*endGenoDoubleFuncs[genoFormat])();
 }
 
-void Geno::endGenoDouble_bgen() {
+void Geno::end_geno_double_bgen() {
     delete asyncBuf64;
 }
 
-void Geno::endGenoDouble_pgen() {
+void Geno::end_geno_double_pgen() {
     delete asyncBuf64;
 }
 
@@ -1385,21 +1385,21 @@ void Geno::sum_geno_x(uint64_t* genobuf, int num_marker) {
             both_ct_m += popcount(g_buf_b & mask_gender);
         }
 
-        int all_BB = both_ct;
-        int all_AB = even_ct - both_ct;
+        int all_bb = both_ct;
+        int all_ab = even_ct - both_ct;
         int all_miss = odd_ct - both_ct;
-        int all_AA = num_keep_sample - odd_ct - even_ct + both_ct;
+        int all_aa = num_keep_sample - odd_ct - even_ct + both_ct;
 
-        int male_BB = both_ct_m;
-        int male_AB = even_ct_m - both_ct_m;
+        int male_bb = both_ct_m;
+        int male_ab = even_ct_m - both_ct_m;
         int male_miss = odd_ct_m - both_ct_m;
-        int male_AA = num_male_keep_sample - odd_ct_m - even_ct_m + both_ct_m;
+        int male_aa = num_male_keep_sample - odd_ct_m - even_ct_m + both_ct_m;
 
         std::ostringstream os;
         int raw_index_marker = num_marker_freq + cur_marker_index;
         os << marker->get_marker(marker->getRawIndex(raw_index_marker)) << "\t";
-        os << male_AA << "\t" << male_AB << "\t" << male_BB << "\t" << male_miss << "\t";
-        os << all_AA - male_AA << "\t" << all_AB - male_AB << "\t" << all_BB - male_BB << "\t" << all_miss - male_miss;
+        os << male_aa << "\t" << male_ab << "\t" << male_bb << "\t" << male_miss << "\t";
+        os << all_aa - male_aa << "\t" << all_ab - male_ab << "\t" << all_bb - male_bb << "\t" << all_miss - male_miss;
 
         out_contents[cur_marker_index] = os.str();
     }
@@ -1450,7 +1450,7 @@ void Geno::freq64_x(uint64_t* genobuf, int num_marker) {
     num_marker_freq += num_marker;
 }
 
-union Geno_prob {
+union GenoProb {
     char byte[4];
     uint32_t value = 0;
 };
@@ -1515,7 +1515,7 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
         uint8_t* geno_prob = sample_ploidy + n_sample;
         uint8_t is_phased = *(geno_prob);
         uint8_t bits_prob = *(geno_prob + 1);
-        uint8_t* X_prob = geno_prob + 2;
+        uint8_t* x_prob = geno_prob + 2;
         uint32_t len_prob = len_decomp - n_sample - 10;
         if (is_phased) {
             LOGGER.e(0, "GCTA does not support phased data currently.");
@@ -1549,11 +1549,11 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
                 } else if (item_ploidy == 2) {
                     auto base = sindex * double_byte_per_prob;
                     auto base1 = base + byte_per_prob;
-                    Geno_prob prob_item;
-                    Geno_prob prob_item1;
+                    GenoProb prob_item;
+                    GenoProb prob_item1;
                     for (int byte_index = 0; byte_index != byte_per_prob; byte_index++) {
-                        prob_item.byte[byte_index] = X_prob[base + byte_index];
-                        prob_item1.byte[byte_index] = X_prob[base1 + byte_index];
+                        prob_item.byte[byte_index] = x_prob[base + byte_index];
+                        prob_item1.byte[byte_index] = x_prob[base1 + byte_index];
                     }
 
                     uint32_t t1 = prob_item.value;
@@ -1591,11 +1591,11 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
                 } else if (item_ploidy == 2) {
                     auto base = sindex * double_byte_per_prob;
                     auto base1 = base + byte_per_prob;
-                    Geno_prob prob_item;
-                    Geno_prob prob_item1;
+                    GenoProb prob_item;
+                    GenoProb prob_item1;
                     for (int byte_index = 0; byte_index != byte_per_prob; byte_index++) {
-                        prob_item.byte[byte_index] = X_prob[base + byte_index];
-                        prob_item1.byte[byte_index] = X_prob[base1 + byte_index];
+                        prob_item.byte[byte_index] = x_prob[base + byte_index];
+                        prob_item1.byte[byte_index] = x_prob[base1 + byte_index];
                     }
 
                     uint32_t t1 = prob_item.value;
@@ -1912,7 +1912,7 @@ void Geno::move_geno(uint8_t* genobuf, uint64_t* keep_list, uint32_t num_raw_sam
 
 void Geno::loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* genobuf, int num_marker)>> callbacks, bool showLog) {
     init_keep();
-    init_AsyncBuffer();
+    init_async_buffer();
     // show log also act as function that
     if (showLog) {
         LOGGER.i(0, "Reading PLINK BED file(s) in SNP-major format...");

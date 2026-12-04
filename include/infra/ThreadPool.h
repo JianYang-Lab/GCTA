@@ -59,6 +59,6 @@ class ThreadPool {
     int num_job_left = 0;
     std::mutex mutex_job_left;
     bool is_exit_mainloop = false;
-    std::condition_variable cond_jobAvail;
+    std::condition_variable cond_job_avail;
     std::condition_variable cond_wait;
 };

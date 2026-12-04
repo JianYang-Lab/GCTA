@@ -189,11 +189,11 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
             std::string cur_ref = ref_allele[cur_ref_index];
             std::transform(cur_ref.begin(), cur_ref.end(), cur_ref.begin(), toupper);
             if (a1[cur_marker_index] == cur_ref) {
-                reversed_alleles.push_back(A_rev[cur_marker_index]);
+                reversed_alleles.push_back(a_rev_[cur_marker_index]);
                 index_remained.push_back(cur_marker_index);
                 ref_index_remained.push_back(cur_ref_index);
             } else if (a2[cur_marker_index] == cur_ref) {
-                reversed_alleles.push_back(!A_rev[cur_marker_index]);
+                reversed_alleles.push_back(!a_rev_[cur_marker_index]);
                 index_remained.push_back(cur_marker_index);
                 ref_index_remained.push_back(cur_ref_index);
             }
@@ -204,7 +204,7 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
 
     if (update_a_rev) {
         for (std::size_t i = 0; i < index_remained.size(); i++) {
-            A_rev[index_remained[i]] = reversed_alleles[i];
+            a_rev_[index_remained[i]] = reversed_alleles[i];
         }
     }
 
@@ -454,7 +454,7 @@ void Marker::read_pvar(std::string pvar_file) {
         pd.resize(newSize);
         a1.resize(newSize);
         a2.resize(newSize);
-        A_rev.resize(newSize, false);
+        a_rev_.resize(newSize, false);
         byte_start.resize(newSize, 1);
         std::vector<uint8_t> validSNP(nrows);
         const int numRows = static_cast<int>(nrows);
@@ -560,7 +560,7 @@ void Marker::read_bim(std::string bim_file) {
         std::transform(line_elements[5].begin(), line_elements[5].end(), line_elements[5].begin(), toupper);
         a1.push_back(line_elements[4]);
         a2.push_back(line_elements[5]);
-        A_rev.push_back(false);
+        a_rev_.push_back(false);
         // TODO refractor the code.
         byte_start.push_back(1);
         last_length = line_elements.size();
@@ -794,19 +794,19 @@ void Marker::read_bgen_index(std::string bgen_file) {
     }
 
     // check 1000 bytes and file size;
-    std::size_t num_firstNbytes = file_size < 1000 ? file_size : 1000;
+    std::size_t num_first_nbytes = file_size < 1000 ? file_size : 1000;
 
     FILE* h_bgen = fopen(bgen_file.c_str(), "rb");
     if (h_bgen == nullptr) {
         LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + std::string(strerror(errno)));
     }
 
-    auto* geno_first1000bytes = new char[num_firstNbytes];
-    if (num_firstNbytes != fread(geno_first1000bytes, sizeof(char), num_firstNbytes, h_bgen)) {
+    auto* geno_first1000bytes = new char[num_first_nbytes];
+    if (num_first_nbytes != fread(geno_first1000bytes, sizeof(char), num_first_nbytes, h_bgen)) {
         LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + std::string(strerror(errno)));
     }
 
-    if (strncmp(first1000bytes, geno_first1000bytes, num_firstNbytes) != 0) {
+    if (strncmp(first1000bytes, geno_first1000bytes, num_first_nbytes) != 0) {
         LOGGER.e(0, "bad index file, the first 1000 bytes aren't consistent."
                     "\nTry to regenerate the index by " +
                         prompt_index + ".");
@@ -885,7 +885,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
     pd.reserve(cur_total_num_variants);
     a1.reserve(cur_total_num_variants);
     a2.reserve(cur_total_num_variants);
-    A_rev.reserve(cur_total_num_variants);
+    a_rev_.reserve(cur_total_num_variants);
     byte_start.reserve(cur_total_num_variants);
     byte_size.reserve(cur_total_num_variants);
     LOGGER.i(0, std::to_string(n_variants) + " SNPs to be included from bgen index file.");
@@ -929,7 +929,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
             a1.push_back(snp_a1);
             a2.push_back(snp_a2);
 
-            A_rev.push_back(false);
+            a_rev_.push_back(false);
             byte_start.push_back(sqlite3_column_int64(stmt, 5));
             uint64_t cur_size = sqlite3_column_int64(stmt, 6);
             byte_size.push_back(cur_size);
@@ -1021,7 +1021,7 @@ MarkerInfo Marker::extractBgenMarkerInfo(FILE* h_bgen, uint64_t& pos) {
     markerInfo.name = std::string(rsid.get());
     markerInfo.pd = snp_pos;
     markerInfo.alleles = alleles;
-    markerInfo.A_rev = false;
+    markerInfo.a_rev = false;
 
     pos = snp_start; // set the position easy for seek
 
@@ -1088,7 +1088,7 @@ std::vector<uint32_t> Marker::get_extract_index_autosome() { // returns the inde
     return auto_index;
 }
 
-std::vector<uint32_t> Marker::get_extract_index_X() {
+std::vector<uint32_t> Marker::get_extract_index_x() {
     uint8_t chrx = options_i["last_chr_autosome"] + 1;
     std::vector<uint32_t> auto_index;
     const int num_extracted = static_cast<int>(index_extract.size());
@@ -1165,7 +1165,7 @@ void Marker::keep_extracted_index(const std::vector<uint32_t>& keep_index) {
 std::string Marker::get_marker(int rawindex, bool bflip) { // raw index
     std::string return_string = std::to_string(chr[rawindex]) + "\t" + name[rawindex] + "\t" +
                                 std::to_string(pd[rawindex]) + "\t";
-    if (A_rev[rawindex] ^ bflip) {
+    if (a_rev_[rawindex] ^ bflip) {
         return return_string + a2[rawindex] + "\t" + a1[rawindex];
     } else {
         return return_string + a1[rawindex] + "\t" + a2[rawindex];
@@ -1181,11 +1181,11 @@ uint32_t Marker::getRawIndex(uint32_t extractedIndex) {
 }
 
 bool Marker::isEffecRev(uint32_t extractedIndex) {
-    return A_rev[index_extract[extractedIndex]];
+    return a_rev_[index_extract[extractedIndex]];
 }
 
 bool Marker::isEffecRevRaw(uint32_t rawIndex) {
-    return A_rev[rawIndex];
+    return a_rev_[rawIndex];
 }
 
 // TODO support multiple column SNP list, currently only take the first SNP list

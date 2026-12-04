@@ -35,27 +35,27 @@ void MLMAGenotype::recode(float* genotypes, const std::vector<int>& keep, const 
     }
 }
 
-void MLMAGenotype::standardize(float* genotypes, std::vector<double>& sd_SNP, bool missWithMu,
+void MLMAGenotype::standardize(float* genotypes, std::vector<double>& sd_snp, bool missWithMu,
                                const std::vector<int>& keep, const std::vector<int>& include,
                                const std::vector<double>& mu, bool dosageFlag) {
     unsigned long i = 0, j = 0, k = 0, num_indi = keep.size(), num_snp = include.size();
-    sd_SNP.clear();
-    sd_SNP.resize(num_snp);
+    sd_snp.clear();
+    sd_snp.resize(num_snp);
     if (dosageFlag) {
         #pragma omp parallel for private(i)
         for (j = 0; j < num_snp; j++) {
             for (i = 0; i < num_indi; i++) {
                 double centered_value = genotypes[i * num_snp + j] - mu[include[j]];
-                sd_SNP[j] += centered_value * centered_value;
+                sd_snp[j] += centered_value * centered_value;
             }
-            sd_SNP[j] /= (num_indi - 1.0);
+            sd_snp[j] /= (num_indi - 1.0);
         }
     } else {
-        for (j = 0; j < num_snp; j++) sd_SNP[j] = mu[include[j]] * (1.0 - 0.5 * mu[include[j]]);
+        for (j = 0; j < num_snp; j++) sd_snp[j] = mu[include[j]] * (1.0 - 0.5 * mu[include[j]]);
     }
     for (j = 0; j < num_snp; j++) {
-        if (fabs(sd_SNP[j]) < 1.0e-50) sd_SNP[j] = 0.0;
-        else sd_SNP[j] = sqrt(1.0 / sd_SNP[j]);
+        if (fabs(sd_snp[j]) < 1.0e-50) sd_snp[j] = 0.0;
+        else sd_snp[j] = sqrt(1.0 / sd_snp[j]);
     }
 
     #pragma omp parallel for private(j, k)
@@ -64,7 +64,7 @@ void MLMAGenotype::standardize(float* genotypes, std::vector<double>& sd_SNP, bo
             k = i * num_snp + j;
             if (genotypes[k] < 1e5) {
                 genotypes[k] -= mu[include[j]];
-                genotypes[k] *= sd_SNP[j];
+                genotypes[k] *= sd_snp[j];
             } else if (missWithMu) genotypes[k] = 0.0;
         }
     }

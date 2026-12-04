@@ -17,15 +17,15 @@ void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vect
 
     // count the number of missing genotypes
     std::vector<std::vector<int>> missPos(num_indi);
-    auto* X_bool = new bool[num_indi * num_snp];
+    auto* x_bool = new bool[num_indi * num_snp];
     for (i = 0; i < num_indi; i++) {
         for (j = 0; j < num_snp; j++) {
             k = i * num_snp + j;
-            if (geno[k] < 1e5) X_bool[k] = true;
+            if (geno[k] < 1e5) x_bool[k] = true;
             else {
                 geno[k] = 0.0;
                 missPos[i].push_back(j);
-                X_bool[k] = false;
+                x_bool[k] = false;
             }
         }
     }
@@ -35,7 +35,7 @@ void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vect
     for (i = 0; i < num_indi; i++) {
         for (j = 0; j <= i; j++) {
             int missJ = 0;
-            for (k = 0; k < missPos[j].size(); k++) missJ += (int)X_bool[i * num_snp + missPos[j][k]];
+            for (k = 0; k < missPos[j].size(); k++) missJ += (int)x_bool[i * num_snp + missPos[j][k]];
             grmN(i, j) = num_snp - missPos[i].size() - missJ;
         }
     }
@@ -71,5 +71,5 @@ void MLMAGrm::assemble(float* geno, float* grm, Eigen::MatrixXf& grmN, std::vect
             else geno[k] = 0.0;
         }
     }
-    delete[] X_bool;
+    delete[] x_bool;
 }

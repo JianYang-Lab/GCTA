@@ -154,12 +154,12 @@ void AssociationSummary::writeFrequencyMismatches(
     output << "SNP\tsummary_A1\tsummary_A2\tsummary_A1_freq\tgeno_A1\tgeno_A2\tgeno_A1_freq" << std::endl;
     for (const FrequencyMismatch& record : records) {
         output << record.SNP << "\t"
-               << record.summary_A1 << "\t"
-               << record.summary_A2 << "\t"
-               << record.summary_A1_freq << "\t"
-               << record.geno_A1 << "\t"
-               << record.geno_A2 << "\t"
-               << record.geno_A1_freq
+               << record.summary_a1 << "\t"
+               << record.summary_a2 << "\t"
+               << record.summary_a1_freq << "\t"
+               << record.geno_a1 << "\t"
+               << record.geno_a2 << "\t"
+               << record.geno_a1_freq
                << std::endl;
     }
 }

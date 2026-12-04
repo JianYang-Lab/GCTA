@@ -105,7 +105,7 @@ class Logger {
     void write_console_locked(const std::string& text);
     void write_file_locked(const std::string& text);
     static Type stat_;
-    static std::string fileName_;
+    static std::string file_name_;
     static Logger* instance_;
     static std::ostringstream stream_;
     Impl* impl_;

@@ -68,13 +68,13 @@ Pheno::Pheno() {
     if (options.find("mpsam_file") != options.end()) {
         has_pheno = true;
         std::string mpsam_file = options["mpsam_file"];
-        read_checkMPSample(mpsam_file);
+        read_check_mp_sample(mpsam_file);
     }
 
     if (options.find("mpheno_file") != options.end()) {
         has_pheno = true;
         std::string mpsam_file = options["mpheno_file"];
-        read_checkMPSample(mpsam_file);
+        read_check_mp_sample(mpsam_file);
     }
 
     if (!has_pheno) {
@@ -301,7 +301,7 @@ std::vector<std::string> Pheno::read_sublist(std::string sublist_file, std::vect
     return subject_list;
 }
 
-void Pheno::read_checkMPSample(std::string sample_files) {
+void Pheno::read_check_mp_sample(std::string sample_files) {
     std::vector<std::string> mfiles;
     boost::split(mfiles, sample_files, boost::is_any_of("\t "));
     if (mfiles.size() > 0) {

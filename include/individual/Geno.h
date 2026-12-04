@@ -113,8 +113,8 @@ class Geno {
 
     void read_bed(const std::vector<uint32_t>& raw_marker_index);
 
-    void init_AF(std::string alleleFileName);
-    void init_AsyncBuffer();
+    void init_af(std::string alleleFileName);
+    void init_async_buffer();
     uint64_t num_item_1geno;
     uint64_t num_raw_sample;
     uint64_t num_keep_sample;
@@ -194,20 +194,20 @@ class Geno {
     std::vector<int32_t> baseIndexLookup;
 
     // BED format;
-    void preGenoDouble_bed();
-    void getGenoDouble_bed(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
-    void endGenoDouble_bed();
-    void readGeno_bed(const std::vector<uint32_t>& extractIndex);
+    void pre_geno_double_bed();
+    void get_geno_double_bed(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
+    void end_geno_double_bed();
+    void read_geno_bed(const std::vector<uint32_t>& extractIndex);
     // BGEN format;
-    void preGenoDouble_bgen();
-    void getGenoDouble_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
-    void endGenoDouble_bgen();
-    void readGeno_bgen(const std::vector<uint32_t>& extractIndex);
+    void pre_geno_double_bgen();
+    void get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
+    void end_geno_double_bgen();
+    void read_geno_bgen(const std::vector<uint32_t>& extractIndex);
     // PGEN format;
-    void preGenoDouble_pgen();
-    void getGenoDouble_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
-    void endGenoDouble_pgen();
-    void readGeno_pgen(const std::vector<uint32_t>& extractIndex);
+    void pre_geno_double_pgen();
+    void get_geno_double_pgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf);
+    void end_geno_double_pgen();
+    void read_geno_pgen(const std::vector<uint32_t>& extractIndex);
 
     // BED
     int bedRawGenoBuf1PtrSize; // how many 64bit geno of raw sample save

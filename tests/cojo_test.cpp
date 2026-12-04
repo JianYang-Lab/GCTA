@@ -353,11 +353,11 @@ bool testInitializeB() {
     expectedSampleSizeWeightedLd(2, 1) = expectedSampleSizeWeightedLd(1, 2) = -75.0 * std::sqrt(0.5);
     expectedSampleSizeWeightedLd(4, 2) = expectedSampleSizeWeightedLd(2, 4) = -25.0;
 
-    const COJO::Matrix<Scalar> expectedB_i = expectedB.inverse();
+    const COJO::Matrix<Scalar> expected_b_i = expectedB.inverse();
     const COJO::Matrix<Scalar> expectedInverseSampleSizeWeightedLd = expectedSampleSizeWeightedLd.inverse();
     if (!check(matches(ldMatrix, expectedB, true), "COJO B matrix differs") ||
         !check(matches(sampleSizeWeightedLd, expectedSampleSizeWeightedLd, true), "COJO B_N matrix differs") ||
-        !check(matches(inverseLd, expectedB_i, false), "COJO B inverse differs") ||
+        !check(matches(inverseLd, expected_b_i, false), "COJO B inverse differs") ||
         !check(matches(inverseSampleSizeWeightedLd, expectedInverseSampleSizeWeightedLd, false), "COJO B_N inverse differs")) return false;
     for (int i = 0; i < 5; i++) {
         if (!check(close(genotypeVarianceSampleSize[i], expectedSampleSizeWeightedLd(i, i)), "COJO D_N differs")) return false;
@@ -400,18 +400,18 @@ bool testInitializeB() {
     actualSampleSizeWeightedLd(2, 1) = actualSampleSizeWeightedLd(1, 2) = -75.0 * std::sqrt(0.5);
     actualSampleSizeWeightedLd(3, 1) = actualSampleSizeWeightedLd(1, 3) = 100.0 * std::sqrt(0.375);
 
-    const COJO::Matrix<Scalar> actualB_i = actualB.inverse();
+    const COJO::Matrix<Scalar> actual_b_i = actualB.inverse();
     const COJO::Matrix<Scalar> actualInverseSampleSizeWeightedLd = actualSampleSizeWeightedLd.inverse();
     if (!check(matches(ldMatrix, actualB, true), "COJO actual B matrix differs") ||
         !check(matches(sampleSizeWeightedLd, actualSampleSizeWeightedLd, true), "COJO actual B_N matrix differs") ||
-        !check(matches(inverseLd, actualB_i, false), "COJO actual B inverse differs") ||
+        !check(matches(inverseLd, actual_b_i, false), "COJO actual B inverse differs") ||
         !check(matches(inverseSampleSizeWeightedLd, actualInverseSampleSizeWeightedLd, false), "COJO actual B_N inverse differs")) return false;
     for (int i = 0; i < 4; i++) {
         if (!check(close(genotypeVarianceSampleSize[i], actualSampleSizeWeightedLd(i, i)), "COJO actual D_N differs")) return false;
     }
 
-    COJO::Vector<Scalar> degenerateMSX_B = fixture.referenceGenotypeVariance;
-    degenerateMSX_B[1] = degenerateMSX_B[0];
+    COJO::Vector<Scalar> degenerate_msx_b = fixture.referenceGenotypeVariance;
+    degenerate_msx_b[1] = degenerate_msx_b[0];
     std::vector<COJO::Vector<Scalar>> degenerateGenotypes(2, COJO::Vector<Scalar>(4));
     degenerateGenotypes[0] << 1.0, -1.0, 1.0, -1.0;
     degenerateGenotypes[1] = degenerateGenotypes[0];
@@ -421,7 +421,7 @@ bool testInitializeB() {
     const COJO::SparseInput<Scalar> degenerateInput{
         fixture.Nd,
         fixture.genotypeVariance,
-        degenerateMSX_B,
+        degenerate_msx_b,
         fixture.include,
         fixture.chromosomes,
         fixture.positions,
@@ -444,7 +444,7 @@ bool testInitializeB() {
                  "COJO B repeated reader calls differ") &&
            check(matches(ldMatrix, expectedB, true), "COJO repeated B matrix differs") &&
            check(matches(sampleSizeWeightedLd, expectedSampleSizeWeightedLd, true), "COJO repeated B_N matrix differs") &&
-           check(matches(inverseLd, expectedB_i, false), "COJO repeated B inverse differs") &&
+           check(matches(inverseLd, expected_b_i, false), "COJO repeated B inverse differs") &&
            check(matches(inverseSampleSizeWeightedLd, expectedInverseSampleSizeWeightedLd, false), "COJO repeated B_N inverse differs");
 }
 
@@ -579,22 +579,22 @@ bool testInsertBAndZ() {
     if (!check(COJO::insertBAndZ(input, {0, 2}, 1, state),
                "COJO B and Z insertion failed")) return false;
 
-    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expectedB_i, expectedInverseSampleSizeWeightedLd, expectedZ, expectedSampleSizeWeightedReferenceLd;
+    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expected_b_i, expectedInverseSampleSizeWeightedLd, expectedZ, expectedSampleSizeWeightedReferenceLd;
     COJO::Vector<Scalar> expectedGenotypeVarianceSampleSize;
-    if (!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedSampleSizeWeightedLd, expectedB_i,
+    if (!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedSampleSizeWeightedLd, expected_b_i,
                                  expectedInverseSampleSizeWeightedLd, expectedGenotypeVarianceSampleSize),
                "COJO full B initialization failed")) return false;
     COJO::initializeZ(input, {0, 1, 2}, expectedZ, expectedSampleSizeWeightedReferenceLd);
-    const COJO::Matrix<Scalar> expectedB_dense(expectedB);
+    const COJO::Matrix<Scalar> expected_b_dense(expectedB);
     const COJO::Matrix<Scalar> expectedSampleSizeWeightedLdDense(expectedSampleSizeWeightedLd);
-    const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i);
+    const COJO::Matrix<Scalar> expected_b_i_dense(expected_b_i);
     const COJO::Matrix<Scalar> expectedInverseSampleSizeWeightedLdDense(expectedInverseSampleSizeWeightedLd);
-    const COJO::Matrix<Scalar> expectedZ_dense(expectedZ);
+    const COJO::Matrix<Scalar> expected_z_dense(expectedZ);
     const COJO::Matrix<Scalar> expectedSampleSizeWeightedReferenceLdDense(expectedSampleSizeWeightedReferenceLd);
     if (!check(collinearRemovals == 0, "COJO insertion counted a collinearity removal") ||
-        !check(matches(ldMatrix, expectedB_dense, true), "COJO inserted B matrix differs") ||
+        !check(matches(ldMatrix, expected_b_dense, true), "COJO inserted B matrix differs") ||
         !check(matches(sampleSizeWeightedLd, expectedSampleSizeWeightedLdDense, true), "COJO inserted B_N matrix differs") ||
-        !check(matches(inverseLd, expectedB_i_dense, false), "COJO inserted B inverse differs") ||
+        !check(matches(inverseLd, expected_b_i_dense, false), "COJO inserted B inverse differs") ||
         !check(matches(inverseSampleSizeWeightedLd, expectedInverseSampleSizeWeightedLdDense, false), "COJO inserted B_N inverse differs")) return false;
     if (!check(genotypeVarianceSampleSize.size() == expectedGenotypeVarianceSampleSize.size(), "COJO inserted D_N size differs")) return false;
     const int numVariances =
@@ -602,7 +602,7 @@ bool testInsertBAndZ() {
     for (int i = 0; i < numVariances; i++) {
         if (!check(close(genotypeVarianceSampleSize[i], expectedGenotypeVarianceSampleSize[i]), "COJO inserted D_N differs")) return false;
     }
-    return check(matches(referenceLd, expectedZ_dense, false), "COJO inserted Z matrix differs") &&
+    return check(matches(referenceLd, expected_z_dense, false), "COJO inserted Z matrix differs") &&
            check(matches(sampleSizeWeightedReferenceLd, expectedSampleSizeWeightedReferenceLdDense, false), "COJO inserted Z_N matrix differs");
 }
 
@@ -656,17 +656,17 @@ bool testInsertBAndZCollinearFailure() {
     if (!check(!COJO::insertBAndZ(failingInput, {0, 2}, 1, state),
                "COJO collinear insertion was accepted")) return false;
 
-    COJO::Sparse<Scalar> attemptB, attemptB_N, attemptB_i, attemptB_N_i;
-    COJO::Vector<Scalar> attemptD_N;
-    if (!check(!COJO::initializeB(failingInput, {0, 1, 2}, attemptB, attemptB_N, attemptB_i,
-                                  attemptB_N_i, attemptD_N),
+    COJO::Sparse<Scalar> attemptB, attempt_b_n, attempt_b_i, attempt_b_n_i;
+    COJO::Vector<Scalar> attempt_d_n;
+    if (!check(!COJO::initializeB(failingInput, {0, 1, 2}, attemptB, attempt_b_n, attempt_b_i,
+                                  attempt_b_n_i, attempt_d_n),
                "COJO full collinear initialization was accepted")) return false;
-    const COJO::Matrix<Scalar> attemptB_i_dense(attemptB_i);
+    const COJO::Matrix<Scalar> attempt_b_i_dense(attempt_b_i);
     if (!check(collinearRemovals == 1, "COJO failed insertion did not increment the counter") ||
         !check(sameSparse(ldMatrix, oldB), "COJO failed insertion did not restore B") ||
         !check(sameSparse(sampleSizeWeightedLd, oldSampleSizeWeightedLd), "COJO failed insertion did not restore B_N") ||
         !check(inverseLd.rows() == 3 && inverseLd.cols() == 3, "COJO failed insertion did not resize B inverse") ||
-        !check(matches(inverseLd, attemptB_i_dense, false), "COJO failed insertion B inverse differs") ||
+        !check(matches(inverseLd, attempt_b_i_dense, false), "COJO failed insertion B inverse differs") ||
         !check(sameSparse(inverseSampleSizeWeightedLd, oldInverseSampleSizeWeightedLd), "COJO failed insertion changed B_N inverse") ||
         !check(sameSparse(referenceLd, oldZ), "COJO failed insertion changed Z") ||
         !check(sameSparse(sampleSizeWeightedReferenceLd, oldSampleSizeWeightedReferenceLd), "COJO failed insertion changed Z_N")) return false;
@@ -718,18 +718,18 @@ bool testInsertBAndZEmptyZ() {
         !check(sampleSizeWeightedReferenceLd.rows() == 0 && sampleSizeWeightedReferenceLd.cols() == 0 && sampleSizeWeightedReferenceLd.nonZeros() == 0,
                "COJO insertion without Z changed Z_N")) return false;
 
-    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expectedB_i, expectedInverseSampleSizeWeightedLd;
+    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expected_b_i, expectedInverseSampleSizeWeightedLd;
     COJO::Vector<Scalar> expectedGenotypeVarianceSampleSize;
-    if (!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedSampleSizeWeightedLd, expectedB_i,
+    if (!check(COJO::initializeB(input, {0, 1, 2}, expectedB, expectedSampleSizeWeightedLd, expected_b_i,
                                  expectedInverseSampleSizeWeightedLd, expectedGenotypeVarianceSampleSize),
                "COJO full B initialization without Z failed")) return false;
-    const COJO::Matrix<Scalar> expectedB_dense(expectedB);
+    const COJO::Matrix<Scalar> expected_b_dense(expectedB);
     const COJO::Matrix<Scalar> expectedSampleSizeWeightedLdDense(expectedSampleSizeWeightedLd);
-    const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i);
+    const COJO::Matrix<Scalar> expected_b_i_dense(expected_b_i);
     const COJO::Matrix<Scalar> expectedInverseSampleSizeWeightedLdDense(expectedInverseSampleSizeWeightedLd);
-    if (!check(matches(ldMatrix, expectedB_dense, true), "COJO inserted B matrix without Z differs") ||
+    if (!check(matches(ldMatrix, expected_b_dense, true), "COJO inserted B matrix without Z differs") ||
         !check(matches(sampleSizeWeightedLd, expectedSampleSizeWeightedLdDense, true), "COJO inserted B_N matrix without Z differs") ||
-        !check(matches(inverseLd, expectedB_i_dense, false), "COJO inserted B inverse without Z differs") ||
+        !check(matches(inverseLd, expected_b_i_dense, false), "COJO inserted B inverse without Z differs") ||
         !check(matches(inverseSampleSizeWeightedLd, expectedInverseSampleSizeWeightedLdDense, false), "COJO inserted B_N inverse without Z differs")) return false;
     if (!check(genotypeVarianceSampleSize.size() == expectedGenotypeVarianceSampleSize.size(), "COJO inserted D_N size without Z differs")) return false;
     const int numVariances =
@@ -767,21 +767,21 @@ bool testEraseBAndZ() {
     COJO::eraseBAndZ(input, selected, 1, state);
     if (!check(fixture.reads.empty(), "COJO erasure read genotypes")) return false;
 
-    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expectedB_i, expectedInverseSampleSizeWeightedLd, expectedZ, expectedSampleSizeWeightedReferenceLd;
+    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expected_b_i, expectedInverseSampleSizeWeightedLd, expectedZ, expectedSampleSizeWeightedReferenceLd;
     COJO::Vector<Scalar> expectedGenotypeVarianceSampleSize;
     const std::vector<int> retained{0, 2, 3};
-    if (!check(COJO::initializeB(input, retained, expectedB, expectedSampleSizeWeightedLd, expectedB_i,
+    if (!check(COJO::initializeB(input, retained, expectedB, expectedSampleSizeWeightedLd, expected_b_i,
                                  expectedInverseSampleSizeWeightedLd, expectedGenotypeVarianceSampleSize),
                "COJO erasure full B initialization failed")) return false;
     COJO::initializeZ(input, retained, expectedZ, expectedSampleSizeWeightedReferenceLd);
-    const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedSampleSizeWeightedLdDense(expectedSampleSizeWeightedLd);
-    const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i), expectedInverseSampleSizeWeightedLdDense(expectedInverseSampleSizeWeightedLd);
-    const COJO::Matrix<Scalar> expectedZ_dense(expectedZ), expectedSampleSizeWeightedReferenceLdDense(expectedSampleSizeWeightedReferenceLd);
-    if (!check(matches(ldMatrix, expectedB_dense, true), "COJO erased B matrix differs") ||
+    const COJO::Matrix<Scalar> expected_b_dense(expectedB), expectedSampleSizeWeightedLdDense(expectedSampleSizeWeightedLd);
+    const COJO::Matrix<Scalar> expected_b_i_dense(expected_b_i), expectedInverseSampleSizeWeightedLdDense(expectedInverseSampleSizeWeightedLd);
+    const COJO::Matrix<Scalar> expected_z_dense(expectedZ), expectedSampleSizeWeightedReferenceLdDense(expectedSampleSizeWeightedReferenceLd);
+    if (!check(matches(ldMatrix, expected_b_dense, true), "COJO erased B matrix differs") ||
         !check(matches(sampleSizeWeightedLd, expectedSampleSizeWeightedLdDense, true), "COJO erased B_N matrix differs") ||
-        !check(matches(inverseLd, expectedB_i_dense, false), "COJO erased B inverse differs") ||
+        !check(matches(inverseLd, expected_b_i_dense, false), "COJO erased B inverse differs") ||
         !check(matches(inverseSampleSizeWeightedLd, expectedInverseSampleSizeWeightedLdDense, false), "COJO erased B_N inverse differs") ||
-        !check(matches(referenceLd, expectedZ_dense, false), "COJO erased Z matrix differs") ||
+        !check(matches(referenceLd, expected_z_dense, false), "COJO erased Z matrix differs") ||
         !check(matches(sampleSizeWeightedReferenceLd, expectedSampleSizeWeightedReferenceLdDense, false), "COJO erased Z_N matrix differs") ||
         !check(genotypeVarianceSampleSize.size() == expectedGenotypeVarianceSampleSize.size(), "COJO erased D_N size differs")) return false;
     const int numVariances =
@@ -813,14 +813,14 @@ bool testEraseBAndZEmptyZ() {
     const std::vector<int> selected{0, 1, 2};
     if (!check(COJO::initializeB(input, selected, ldMatrix, sampleSizeWeightedLd, inverseLd, inverseSampleSizeWeightedLd, genotypeVarianceSampleSize),
                "COJO erasure without Z base B initialization failed")) return false;
-    const COJO::Sparse<Scalar> oldB_i(inverseLd), oldInverseSampleSizeWeightedLd(inverseSampleSizeWeightedLd);
+    const COJO::Sparse<Scalar> old_b_i(inverseLd), oldInverseSampleSizeWeightedLd(inverseSampleSizeWeightedLd);
     fixture.reads.clear();
     COJO::SparseErasureState<Scalar> state{ldMatrix, sampleSizeWeightedLd, inverseLd, inverseSampleSizeWeightedLd, genotypeVarianceSampleSize, referenceLd, sampleSizeWeightedReferenceLd};
     COJO::eraseBAndZ(input, selected, 1, state);
     if (!check(fixture.reads.empty(), "COJO erasure without Z read genotypes") ||
-        !check(sameSparse(inverseLd, oldB_i), "COJO erasure without Z changed B inverse") ||
+        !check(sameSparse(inverseLd, old_b_i), "COJO erasure without Z changed B inverse") ||
         !check(sameSparse(inverseSampleSizeWeightedLd, oldInverseSampleSizeWeightedLd), "COJO erasure without Z changed B_N inverse") ||
-        !check(inverseLd.isCompressed() == oldB_i.isCompressed() &&
+        !check(inverseLd.isCompressed() == old_b_i.isCompressed() &&
                    inverseSampleSizeWeightedLd.isCompressed() == oldInverseSampleSizeWeightedLd.isCompressed(),
                "COJO erasure without Z changed inverse compression") ||
         !check(referenceLd.rows() == 0 && referenceLd.cols() == 0 && referenceLd.nonZeros() == 0,
@@ -828,13 +828,13 @@ bool testEraseBAndZEmptyZ() {
         !check(sampleSizeWeightedReferenceLd.rows() == 0 && sampleSizeWeightedReferenceLd.cols() == 0 && sampleSizeWeightedReferenceLd.nonZeros() == 0,
                "COJO erasure without Z changed Z_N")) return false;
 
-    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expectedB_i, expectedInverseSampleSizeWeightedLd;
+    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expected_b_i, expectedInverseSampleSizeWeightedLd;
     COJO::Vector<Scalar> expectedGenotypeVarianceSampleSize;
-    if (!check(COJO::initializeB(input, {0, 2}, expectedB, expectedSampleSizeWeightedLd, expectedB_i,
+    if (!check(COJO::initializeB(input, {0, 2}, expectedB, expectedSampleSizeWeightedLd, expected_b_i,
                                  expectedInverseSampleSizeWeightedLd, expectedGenotypeVarianceSampleSize),
                "COJO erasure without Z full B initialization failed")) return false;
-    const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedSampleSizeWeightedLdDense(expectedSampleSizeWeightedLd);
-    if (!check(matches(ldMatrix, expectedB_dense, true), "COJO erased B matrix without Z differs") ||
+    const COJO::Matrix<Scalar> expected_b_dense(expectedB), expectedSampleSizeWeightedLdDense(expectedSampleSizeWeightedLd);
+    if (!check(matches(ldMatrix, expected_b_dense, true), "COJO erased B matrix without Z differs") ||
         !check(matches(sampleSizeWeightedLd, expectedSampleSizeWeightedLdDense, true), "COJO erased B_N matrix without Z differs") ||
         !check(genotypeVarianceSampleSize.size() == expectedGenotypeVarianceSampleSize.size(), "COJO erased D_N size without Z differs")) return false;
     const int numVariances =
@@ -871,20 +871,20 @@ bool testEraseBAndZToEmpty() {
     COJO::eraseBAndZ(input, {0, 2}, 0, state);
     if (!check(fixture.reads.empty(), "COJO first repeated erasure read genotypes")) return false;
 
-    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expectedB_i, expectedInverseSampleSizeWeightedLd, expectedZ, expectedSampleSizeWeightedReferenceLd;
+    COJO::Sparse<Scalar> expectedB, expectedSampleSizeWeightedLd, expected_b_i, expectedInverseSampleSizeWeightedLd, expectedZ, expectedSampleSizeWeightedReferenceLd;
     COJO::Vector<Scalar> expectedGenotypeVarianceSampleSize;
-    if (!check(COJO::initializeB(input, {2}, expectedB, expectedSampleSizeWeightedLd, expectedB_i,
+    if (!check(COJO::initializeB(input, {2}, expectedB, expectedSampleSizeWeightedLd, expected_b_i,
                                  expectedInverseSampleSizeWeightedLd, expectedGenotypeVarianceSampleSize),
                "COJO repeated erasure full B initialization failed")) return false;
     COJO::initializeZ(input, {2}, expectedZ, expectedSampleSizeWeightedReferenceLd);
-    const COJO::Matrix<Scalar> expectedB_dense(expectedB), expectedSampleSizeWeightedLdDense(expectedSampleSizeWeightedLd);
-    const COJO::Matrix<Scalar> expectedB_i_dense(expectedB_i), expectedInverseSampleSizeWeightedLdDense(expectedInverseSampleSizeWeightedLd);
-    const COJO::Matrix<Scalar> expectedZ_dense(expectedZ), expectedSampleSizeWeightedReferenceLdDense(expectedSampleSizeWeightedReferenceLd);
-    if (!check(matches(ldMatrix, expectedB_dense, true), "COJO first repeated erasure B differs") ||
+    const COJO::Matrix<Scalar> expected_b_dense(expectedB), expectedSampleSizeWeightedLdDense(expectedSampleSizeWeightedLd);
+    const COJO::Matrix<Scalar> expected_b_i_dense(expected_b_i), expectedInverseSampleSizeWeightedLdDense(expectedInverseSampleSizeWeightedLd);
+    const COJO::Matrix<Scalar> expected_z_dense(expectedZ), expectedSampleSizeWeightedReferenceLdDense(expectedSampleSizeWeightedReferenceLd);
+    if (!check(matches(ldMatrix, expected_b_dense, true), "COJO first repeated erasure B differs") ||
         !check(matches(sampleSizeWeightedLd, expectedSampleSizeWeightedLdDense, true), "COJO first repeated erasure B_N differs") ||
-        !check(matches(inverseLd, expectedB_i_dense, false), "COJO first repeated erasure B inverse differs") ||
+        !check(matches(inverseLd, expected_b_i_dense, false), "COJO first repeated erasure B inverse differs") ||
         !check(matches(inverseSampleSizeWeightedLd, expectedInverseSampleSizeWeightedLdDense, false), "COJO first repeated erasure B_N inverse differs") ||
-        !check(matches(referenceLd, expectedZ_dense, false), "COJO first repeated erasure Z differs") ||
+        !check(matches(referenceLd, expected_z_dense, false), "COJO first repeated erasure Z differs") ||
         !check(matches(sampleSizeWeightedReferenceLd, expectedSampleSizeWeightedReferenceLdDense, false), "COJO first repeated erasure Z_N differs") ||
         !check(genotypeVarianceSampleSize.size() == 1 && genotypeVarianceSampleSize[0] == expectedGenotypeVarianceSampleSize[0],
                "COJO first repeated erasure D_N differs")) return false;

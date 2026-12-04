@@ -146,7 +146,7 @@ void MLMAWorkflow::run() {
         LOGGER << "\nReading the primary GRM from [" << grmFiles[1] << "] ..." << std::endl;
         read_grm(grmFiles[1], grmIds, true, false, false);
         lookupIndices(commonIds, grmIds, kp);
-        MLMA::AlignedGrm<Scalar> aligned = MLMA::alignGrm<Scalar>(grm_, grm_N_, kp);
+        MLMA::AlignedGrm<Scalar> aligned = MLMA::alignGrm<Scalar>(grm_, grm_n_, kp);
         components[0] = std::move(aligned.values);
         Eigen::MatrixXf baseCounts = std::move(aligned.counts);
 
@@ -154,9 +154,9 @@ void MLMAWorkflow::run() {
         read_grm(grmFiles[0], grmIds, true, false, false);
         LOGGER << "\nSubtracting [" << grmFiles[1] << "] from [" << grmFiles[0] << "] ..." << std::endl;
         lookupIndices(commonIds, grmIds, kp);
-        MLMA::subtractGrm<Scalar>(components[0], baseCounts, grm_, grm_N_, kp);
+        MLMA::subtractGrm<Scalar>(components[0], baseCounts, grm_, grm_n_, kp);
         grm_.resize(0, 0);
-        grm_N_.resize(0, 0);
+        grm_n_.resize(0, 0);
     } else {
         componentIndices = REMLEnvironment::componentIndices(
             static_cast<int>(grmFiles.size()), 0, 0);
@@ -249,7 +249,7 @@ void MLMAWorkflow::run() {
         std::vector<int> indices(count);
         for (int k = start, offset = 0; offset < count; k++, offset++) indices[offset] = k;
         Eigen::MatrixXf block;
-        make_XMat_subset(block, indices, false);
+        make_x_mat_subset(block, indices, false);
         return block;
     };
 
@@ -287,8 +287,8 @@ void MLMAWorkflow::run() {
     MLMA::writeAssociationHeader(ofile);
     for (int i = 0; i < markerCount; i++) {
         const int j = include_[i];
-        MLMA::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_A_[j],
-                                       other_A_[j], 0.5 * mu_[j], beta[i], se[i], pval[i]};
+        MLMA::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_a_[j],
+                                       other_a_[j], 0.5 * mu_[j], beta[i], se[i], pval[i]};
         MLMA::writeAssociationRow(ofile, record);
     }
     ofile.close();
@@ -469,7 +469,7 @@ void MLMAWorkflow::runLoco() {
                                            std::vector<int> indices(count);
                                            for (int k = start, offset = 0; offset < count; k++, offset++) indices[offset] = k;
                                            Eigen::MatrixXf block;
-                                           make_XMat_subset(block, indices, false);
+                                           make_x_mat_subset(block, indices, false);
                                            return block;
                                        };
                                        eigenVector beta;
@@ -513,8 +513,8 @@ void MLMAWorkflow::runLoco() {
     for (const auto& evaluation : evaluations) {
         for (std::size_t i = 0; i < evaluation.markers.size(); i++) {
             const int j = evaluation.markers[i];
-            MLMA::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_A_[j],
-                                           other_A_[j], 0.5 * mu_[j], evaluation.association.beta[i],
+            MLMA::AssociationRecord record{chr_[j], snp_name_[j], bp_[j], ref_a_[j],
+                                           other_a_[j], 0.5 * mu_[j], evaluation.association.beta[i],
                                            evaluation.association.se[i], evaluation.association.pval[i]};
             MLMA::writeAssociationRow(ofile, record);
         }

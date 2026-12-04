@@ -62,7 +62,7 @@ class FastFAM {
 
     double MCREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno_values, bool& isSig);
     double spREML(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno_values, bool& isSig);
-    double spREML_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno_values, bool& isSig, const double rho, double& logLikelihood);
+    double sp_reml_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<const Eigen::VectorXd> pheno_values, bool& isSig, const double rho, double& logLikelihood);
 
     void conditionCovarReg(Eigen::Ref<Eigen::VectorXd> pheno);
     void conditionCovarBinReg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno);
@@ -128,7 +128,7 @@ class FastFAM {
     std::vector<double> phenos;
     Eigen::VectorXd phenoVec;
     Eigen::VectorXd envirVec;
-    Eigen::VectorXd envirVec_scaled;
+    Eigen::VectorXd envir_vec_scaled;
     Eigen::VectorXd rawPhenoVec;
     double varianceResidualSaved;
 
@@ -185,7 +185,7 @@ class FastFAM {
     double taoVal;
     double spaCutOff = 2;
     void estBinGamma();
-    void binGrammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
+    void bin_grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);
     void getX(uintptr_t* genobuf, const std::vector<uint32_t>& markerIndex);

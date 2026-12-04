@@ -21,7 +21,7 @@ void ReferenceData::calcu_mu() {
     if (!loaded) load();
 }
 
-bool ReferenceData::make_XMat_subset(Eigen::MatrixXf& matrix, std::vector<int>& snp_indices, bool divide_by_std) {
+bool ReferenceData::make_x_mat_subset(Eigen::MatrixXf& matrix, std::vector<int>& snp_indices, bool divide_by_std) {
     if (snp_indices.empty()) return false;
     calcu_mu();
     matrix.resize(keep_.size(), snp_indices.size());
@@ -37,7 +37,7 @@ bool ReferenceData::make_XMat_subset(Eigen::MatrixXf& matrix, std::vector<int>& 
     return true;
 }
 
-void ReferenceData::makex_eigenVector(int index, Eigen::VectorXd& values, bool resize, bool minus_2p) {
+void ReferenceData::makex_eigen_vector(int index, Eigen::VectorXd& values, bool resize, bool minus_2p) {
     calcu_mu();
     if (resize) values.resize(keep_.size());
     int raw_index = include_[index];
@@ -69,7 +69,7 @@ V2ReferenceData::V2ReferenceData() {
         bp_.push_back(std::stoi(position));
         allele1_.push_back(a1);
         allele2_.push_back(a2);
-        ref_A_.push_back(a1);
+        ref_a_.push_back(a1);
         snp_name_map_.insert(std::make_pair(name, raw_index));
         include_.push_back(raw_index);
     }

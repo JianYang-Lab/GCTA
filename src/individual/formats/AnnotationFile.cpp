@@ -49,17 +49,17 @@ int readRefAlleles(std::istream& input, const std::map<std::string, int>& snpNam
                    std::vector<std::string>& refA,
                    std::vector<std::string>& otherA) {
     int icount = 0;
-    std::string str_buf, ref_A_buf;
+    std::string str_buf, ref_a_buf;
     while (input) {
         input >> str_buf;
         if (input.eof()) break;
         const auto iter = snpNameMap.find(str_buf);
-        input >> ref_A_buf;
+        input >> ref_a_buf;
         if (iter != snpNameMap.end()) {
-            if (ref_A_buf == allele1[iter->second]) {
+            if (ref_a_buf == allele1[iter->second]) {
                 refA[iter->second] = allele1[iter->second];
                 otherA[iter->second] = allele2[iter->second];
-            } else if (ref_A_buf == allele2[iter->second]) {
+            } else if (ref_a_buf == allele2[iter->second]) {
                 refA[iter->second] = allele2[iter->second];
                 otherA[iter->second] = allele1[iter->second];
             } else {
@@ -77,7 +77,7 @@ int readFrequencies(std::istream& input, const std::map<std::string, int>& snpNa
                     const std::vector<std::string>& allele2,
                     const std::vector<std::string>& refA,
                     std::vector<double>& mu, int snpCount) {
-    std::string ref_A_buf;
+    std::string ref_a_buf;
     double allele_freq = 0.0;
     std::string snp_name_buf, str_buf;
     int icount = 0;
@@ -87,17 +87,17 @@ int readFrequencies(std::istream& input, const std::map<std::string, int>& snpNa
         input >> snp_name_buf;
         if (input.eof()) break;
         const auto iter = snpNameMap.find(snp_name_buf);
-        input >> ref_A_buf;
+        input >> ref_a_buf;
         input >> str_buf;
         allele_freq = std::atof(str_buf.c_str());
         if (iter != snpNameMap.end()) {
             if (allele_freq > 1.0 || allele_freq < 0.0) {
                 LOGGER.e(0, "invalid value of allele frequency for the SNP " + snp_name_buf + ".");
             }
-            if (ref_A_buf != allele1[iter->second] && ref_A_buf != allele2[iter->second]) {
-                LOGGER.e(0, "Invalid allele type \"" + ref_A_buf + "\" for the SNP " + snp_name_buf + ".");
+            if (ref_a_buf != allele1[iter->second] && ref_a_buf != allele2[iter->second]) {
+                LOGGER.e(0, "Invalid allele type \"" + ref_a_buf + "\" for the SNP " + snp_name_buf + ".");
             }
-            if (ref_A_buf == refA[iter->second]) mu[iter->second] = allele_freq * 2.0;
+            if (ref_a_buf == refA[iter->second]) mu[iter->second] = allele_freq * 2.0;
             else mu[iter->second] = (1.0 - allele_freq) * 2.0;
             icount++;
         }

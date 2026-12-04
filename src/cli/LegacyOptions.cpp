@@ -508,21 +508,21 @@ void runBfileInvocation(LegacyInvocation& invocation, GenotypeData& genotype_dat
         if (invocation.data.extractRegionWind > 0) genotype_data.exclude_region_snp(invocation.data.excludeSnpName, invocation.data.extractRegionWind);
         else genotype_data.exclude_single_snp(invocation.data.excludeSnpName);
     }
-    if (!invocation.data.updateRefAFile.empty()) genotype_data.update_ref_A(invocation.data.updateRefAFile);
-    if (invocation.ld.ld) genotype_data.read_LD_target_SNPs(invocation.ld.ldFile);
+    if (!invocation.data.updateRefAFile.empty()) genotype_data.update_ref_a(invocation.data.updateRefAFile);
+    if (invocation.ld.ld) genotype_data.read_ld_target_snps(invocation.ld.ldFile);
     if (invocation.data.bfileFlag == 1) genotype_data.read_bedfile(invocation.data.bfile + ".bed");
     else genotype_data.read_multi_bedfiles(invocation.data.multiBfiles);
 
-    if (!invocation.data.updateImpRsqFile.empty()) genotype_data.update_impRsq(invocation.data.updateImpRsqFile);
+    if (!invocation.data.updateImpRsqFile.empty()) genotype_data.update_imp_rsq(invocation.data.updateImpRsqFile);
     if (!invocation.data.updateFreqFile.empty()) genotype_data.update_freq(invocation.data.updateFreqFile);
-    if (invocation.data.doseRsqCutoff > 0.0) genotype_data.filter_impRsq(invocation.data.doseRsqCutoff);
+    if (invocation.data.doseRsqCutoff > 0.0) genotype_data.filter_imp_rsq(invocation.data.doseRsqCutoff);
     if (invocation.data.maf > 0) genotype_data.filter_snp_maf(invocation.data.maf);
     if (invocation.data.maxMaf > 0.0) genotype_data.filter_snp_max_maf(invocation.data.maxMaf);
     if (invocation.data.outFreqFlag) genotype_data.save_freq(invocation.data.outSsqFlag);
     else if (!invocation.population.paaFile.empty()) runPopulation(invocation, genotype_data, PopulationWorkflow::Operation::Paa);
     else if (invocation.grm.ibc) runPopulation(invocation, genotype_data, PopulationWorkflow::Operation::Ibc);
     else if (invocation.grm.makeGrmFlag) runGrmConstruction(invocation, genotype_data);
-    else if (invocation.data.recode || invocation.data.recodeNomiss || invocation.data.recodeStd) genotype_data.save_XMat(invocation.data.recodeNomiss, invocation.data.recodeStd);
+    else if (invocation.data.recode || invocation.data.recodeNomiss || invocation.data.recodeStd) genotype_data.save_x_mat(invocation.data.recodeNomiss, invocation.data.recodeStd);
     else if (invocation.ld.ld) runLd(invocation, genotype_data, LDWorkflow::Operation::Blocks);
     else if (invocation.ld.ldPruneRsq > -1.0) runLd(invocation, genotype_data, LDWorkflow::Operation::Prune);
     else if (invocation.ld.ldScoreFlag) {
@@ -588,19 +588,19 @@ void runDosageInvocation(LegacyInvocation& invocation, GenotypeData& genotype_da
     if (!invocation.data.extractSnpName.empty()) genotype_data.extract_single_snp(invocation.data.extractSnpName);
     if (!invocation.data.excludeSnpName.empty()) genotype_data.exclude_single_snp(invocation.data.excludeSnpName);
     if (invocation.data.extractChrStart > 0) LOGGER << "Warning: the option --chr, --autosome or --nonautosome is inactive for dosage data." << std::endl;
-    if (!invocation.data.updateRefAFile.empty()) genotype_data.update_ref_A(invocation.data.updateRefAFile);
+    if (!invocation.data.updateRefAFile.empty()) genotype_data.update_ref_a(invocation.data.updateRefAFile);
     if (invocation.data.doseMachFlag) genotype_data.read_imp_dose_mach(invocation.data.doseFile, invocation.data.keepIndiFile, invocation.data.removeIndiFile, invocation.reml.blupIndiFile);
     else if (invocation.data.doseMachGzFlag) genotype_data.read_imp_dose_mach_gz(invocation.data.doseFile, invocation.data.keepIndiFile, invocation.data.removeIndiFile, invocation.reml.blupIndiFile);
     else if (invocation.data.doseBeagleFlag) genotype_data.read_imp_dose_beagle(invocation.data.doseFile, invocation.data.keepIndiFile, invocation.data.removeIndiFile, invocation.reml.blupIndiFile);
     if (!invocation.data.updateSexFile.empty()) genotype_data.update_sex(invocation.data.updateSexFile);
-    if (!invocation.data.updateImpRsqFile.empty()) genotype_data.update_impRsq(invocation.data.updateImpRsqFile);
+    if (!invocation.data.updateImpRsqFile.empty()) genotype_data.update_imp_rsq(invocation.data.updateImpRsqFile);
     if (!invocation.data.updateFreqFile.empty()) genotype_data.update_freq(invocation.data.updateFreqFile);
-    if (invocation.data.doseRsqCutoff > 0.0) genotype_data.filter_impRsq(invocation.data.doseRsqCutoff);
+    if (invocation.data.doseRsqCutoff > 0.0) genotype_data.filter_imp_rsq(invocation.data.doseRsqCutoff);
     if (invocation.data.maf > 0.0) genotype_data.filter_snp_maf(invocation.data.maf);
     if (invocation.data.maxMaf > 0.0) genotype_data.filter_snp_max_maf(invocation.data.maxMaf);
     if (invocation.data.outFreqFlag) genotype_data.save_freq(invocation.data.outSsqFlag);
     else if (invocation.grm.makeGrmFlag) runGrmConstruction(invocation, genotype_data);
-    else if (invocation.data.recode || invocation.data.recodeNomiss || invocation.data.recodeStd) genotype_data.save_XMat(invocation.data.recodeNomiss, invocation.data.recodeStd);
+    else if (invocation.data.recode || invocation.data.recodeNomiss || invocation.data.recodeStd) genotype_data.save_x_mat(invocation.data.recodeNomiss, invocation.data.recodeStd);
     else if (invocation.ld.ldPruneRsq > -1.0) runLd(invocation, genotype_data, LDWorkflow::Operation::Prune);
     else if (invocation.ld.ldScoreFlag) {
         if (invocation.ld.ldScoreMultiFile.empty()) runLd(invocation, genotype_data, LDWorkflow::Operation::MeanRsq);

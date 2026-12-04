@@ -32,33 +32,33 @@ OptionRegistry& OptionRegistry::operator=(const OptionRegistry& other) {
 
 OptionRegistry::OptionRegistry(OptionRegistry&& other)
     : specs_(std::move(other.specs_)) {
-    other.byFlag_.clear();
+    other.by_flag_.clear();
     rebuildIndex();
 }
 
 OptionRegistry& OptionRegistry::operator=(OptionRegistry&& other) {
     if (this == &other) return *this;
     specs_ = std::move(other.specs_);
-    other.byFlag_.clear();
+    other.by_flag_.clear();
     rebuildIndex();
     return *this;
 }
 
 void OptionRegistry::rebuildIndex() {
-    byFlag_.clear();
+    by_flag_.clear();
     for (const OptionSpec& spec : specs_) {
         if (spec.flag.substr(0, 2) != "--") {
             throw std::invalid_argument("option flag \"" + std::string(spec.flag) + "\" must start with \"--\"");
         }
-        if (!byFlag_.emplace(spec.flag, &spec).second) {
+        if (!by_flag_.emplace(spec.flag, &spec).second) {
             throw std::invalid_argument("duplicate option flag \"" + std::string(spec.flag) + "\"");
         }
     }
 }
 
 const OptionSpec* OptionRegistry::find(std::string_view flag) const {
-    const auto entry = byFlag_.find(flag);
-    return entry == byFlag_.end() ? nullptr : entry->second;
+    const auto entry = by_flag_.find(flag);
+    return entry == by_flag_.end() ? nullptr : entry->second;
 }
 
 const std::vector<OptionSpec>& OptionRegistry::specs() const {

@@ -47,12 +47,12 @@ struct AlleleFilterResult {
 
 struct FrequencyMismatch {
     std::string SNP;
-    std::string summary_A1;
-    std::string summary_A2;
-    double summary_A1_freq = 0.0;
-    std::string geno_A1;
-    std::string geno_A2;
-    double geno_A1_freq = 0.0;
+    std::string summary_a1;
+    std::string summary_a2;
+    double summary_a1_freq = 0.0;
+    std::string geno_a1;
+    std::string geno_a2;
+    double geno_a1_freq = 0.0;
 };
 
 struct FrequencyMatchResult {

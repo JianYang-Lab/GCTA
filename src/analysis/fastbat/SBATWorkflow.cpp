@@ -384,7 +384,7 @@ void SBATWorkflow::segmentBlocks(int seg_size, std::vector<std::vector<int>>& sn
 
 void SBATWorkflow::calculateLambda(std::vector<int>& snp_indx, Eigen::VectorXd& eigenval, int& snp_count, double ld_cutoff, std::vector<int>& sub_indx) {
     Eigen::MatrixXf genotypes;
-    make_XMat_subset(genotypes, snp_indx, false);
+    make_x_mat_subset(genotypes, snp_indx, false);
     SBAT::Result result = SBAT::calculateLambda(genotypes, ld_cutoff);
     sub_indx = std::move(result.subset);
     snp_count = result.count;

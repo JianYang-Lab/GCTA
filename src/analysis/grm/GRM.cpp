@@ -92,7 +92,7 @@ GRM::GRM() {
         fclose(file);
 
         uint64_t num_grm_byte = file_grm_elements * 4;
-        uint64_t num_file_parts = (num_grm_byte + num_byte_GRM_read - 1) / num_byte_GRM_read;
+        uint64_t num_file_parts = (num_grm_byte + num_byte_grm_read - 1) / num_byte_grm_read;
         std::vector<uint32_t> parts = divide_parts(0, num_subjects - 1, num_file_parts);
         index_grm_pairs.reserve(parts.size());
         byte_part_grms.reserve(parts.size());
@@ -173,19 +173,19 @@ void GRM::subtract_grm(std::string mgrm_file, std::string out_file) {
     uint64_t grm_file_size = grm_size * 4;
 
     FILE* h_grm1 = fopen((files[0] + ".grm.bin").c_str(), "rb");
-    FILE* h_grmN1 = fopen((files[0] + ".grm.N.bin").c_str(), "rb");
+    FILE* h_grm_n1 = fopen((files[0] + ".grm.N.bin").c_str(), "rb");
     FILE* h_grm2 = fopen((files[1] + ".grm.bin").c_str(), "rb");
-    FILE* h_grmN2 = fopen((files[1] + ".grm.N.bin").c_str(), "rb");
+    FILE* h_grm_n2 = fopen((files[1] + ".grm.N.bin").c_str(), "rb");
     if (grm_file_size != getFileSize(h_grm1)) {
         LOGGER.e(0, "The size of [" + files[0] + ".grm.bin] is not correct.");
     }
-    if (grm_file_size != getFileSize(h_grmN1)) {
+    if (grm_file_size != getFileSize(h_grm_n1)) {
         LOGGER.e(0, "The size of [" + files[0] + ".grm.N.bin] is not correct.");
     }
     if (grm_file_size != getFileSize(h_grm2)) {
         LOGGER.e(0, "The size of [" + files[1] + ".grm.bin] is not correct.");
     }
-    if (grm_file_size != getFileSize(h_grmN2)) {
+    if (grm_file_size != getFileSize(h_grm_n2)) {
         LOGGER.e(0, "The size of [" + files[1] + ".grm.N.bin] is not correct.");
     }
 
@@ -201,14 +201,14 @@ void GRM::subtract_grm(std::string mgrm_file, std::string out_file) {
     uint64_t remain_item = grm_size % itemRead;
     LOGGER.i(0, "Subtracting GRMs...");
     FILE* ho_grm = fopen((out_file + ".grm.bin").c_str(), "wb");
-    FILE* ho_grmN = fopen((out_file + ".grm.N.bin").c_str(), "wb");
+    FILE* ho_grm_n = fopen((out_file + ".grm.N.bin").c_str(), "wb");
 
     for (int i = 0; i < loop_num; i++) {
         if (i == loop_num - 1 && remain_item != 0) itemRead = remain_item;
         readBytes(h_grm1, itemRead, grm_buffer1);
         readBytes(h_grm2, itemRead, grm_buffer2);
-        readBytes(h_grmN1, itemRead, count_buffer1);
-        readBytes(h_grmN2, itemRead, count_buffer2);
+        readBytes(h_grm_n1, itemRead, count_buffer1);
+        readBytes(h_grm_n2, itemRead, count_buffer2);
         for (std::size_t j = 0; j < itemRead; j++) {
             count_result[j] = count_buffer1[j] - count_buffer2[j];
             grm_result[j] = (float)(((double)grm_buffer1[j] * count_buffer1[j] - (double)grm_buffer2[j] * count_buffer2[j]) / count_result[j]);
@@ -216,7 +216,7 @@ void GRM::subtract_grm(std::string mgrm_file, std::string out_file) {
         if (fwrite(grm_result, sizeof(float), itemRead, ho_grm) != itemRead) {
             LOGGER.e(0, "can't write to [" + out_file + ".grm.bin].");
         }
-        if (fwrite(count_result, sizeof(float), itemRead, ho_grmN) != itemRead) {
+        if (fwrite(count_result, sizeof(float), itemRead, ho_grm_n) != itemRead) {
             LOGGER.e(0, "can't write to [" + out_file + ".grm.N.bin].");
         }
     }
@@ -306,7 +306,7 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
     }
     std::vector<std::vector<uint32_t>> grm_indices(files.size());
     // produce output file names
-    std::vector<std::string> output_fileNames;
+    std::vector<std::string> output_file_names;
     std::string out_string = options["out"];
     std::string basename_out = getFileName(out_string);
     std::string path_out = getPathName(out_string);
@@ -319,12 +319,12 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
     }
     for (auto& filename : files) {
         std::string basename = getFileName(filename);
-        output_fileNames.push_back(joinPath(path_out, basename + "_" + basename_out));
+        output_file_names.push_back(joinPath(path_out, basename + "_" + basename_out));
     }
 
     #pragma omp parallel for
     for (std::size_t i = 0; i < files.size(); i++) {
-        std::string id_file_name = output_fileNames[i] + ".grm.id";
+        std::string id_file_name = output_file_names[i] + ".grm.id";
         std::vector<uint32_t> index1;
         commonIndicesSortedFirst(common_id, ids[i], index1, grm_indices[i]);
         std::ofstream out_id(id_file_name.c_str());
@@ -342,7 +342,7 @@ void GRM::unify_grm(std::string mgrm_file, std::string out_file) {
         uint32_t size_grm = p_index.size();
         uint32_t largest_grm_size = ids[i].size();
         std::string file_name = files[i] + ".grm.bin";
-        std::string wfile_name = output_fileNames[i] + ".grm.bin";
+        std::string wfile_name = output_file_names[i] + ".grm.bin";
         FILE* h_grm = fopen(file_name.c_str(), "rb");
         if (!h_grm) {
             LOGGER.e(0, "can't read " + file_name + ".");
@@ -417,23 +417,23 @@ void GRM::prune_fam(float thresh, bool isSparse, float* value) {
     }
 
     // Save the kept IDs, which may change by --keep and --remove
-    std::vector<std::string> keep_ID;
-    keep_ID.reserve(index_keep.size());
+    std::vector<std::string> kept_grm_ids;
+    kept_grm_ids.reserve(index_keep.size());
     for (auto& index : index_keep) {
-        keep_ID.emplace_back(grm_ids[index]);
+        kept_grm_ids.emplace_back(grm_ids[index]);
     }
-    LOGGER.i(2, "Saving " + std::to_string(keep_ID.size()) + " individual IDs");
-    std::copy(keep_ID.begin(), keep_ID.end(), std::ostream_iterator<std::string>(o_id, "\n"));
+    LOGGER.i(2, "Saving " + std::to_string(kept_grm_ids.size()) + " individual IDs");
+    std::copy(kept_grm_ids.begin(), kept_grm_ids.end(), std::ostream_iterator<std::string>(o_id, "\n"));
     o_id.close();
-    keep_ID.clear();
-    keep_ID.shrink_to_fit();
+    kept_grm_ids.clear();
+    kept_grm_ids.shrink_to_fit();
 
     // Save pair1 par2 GRM
     std::unordered_set<int> keeps_ori(index_keep.begin(), index_keep.end());
     auto* grm_buf = new float[num_byte_buffer];
     float cur_grm, *cur_grm_pos0;
     std::vector<float> rm_grm;
-    std::vector<int> rm_grm_ID1, rm_grm_ID2;
+    std::vector<int> rm_grm_id1, rm_grm_id2;
     auto* out_grm_buf = new float[num_byte_buffer];
     float* cur_grm_buf;
     int new_id1 = 0;
@@ -458,8 +458,8 @@ void GRM::prune_fam(float thresh, bool isSparse, float* value) {
                     if (id2 > id1) break;
                     cur_grm = *(cur_grm_pos0 + id2);
                     if (cur_grm > thresh) {
-                        rm_grm_ID1.push_back(new_id1);
-                        rm_grm_ID2.push_back(new_id2);
+                        rm_grm_id1.push_back(new_id1);
+                        rm_grm_id2.push_back(new_id2);
                         rm_grm.push_back(*value);
                         *(cur_grm_buf++) = (*value);
                     } else {
@@ -473,8 +473,8 @@ void GRM::prune_fam(float thresh, bool isSparse, float* value) {
                     if (id2 > id1) break;
                     cur_grm = *(cur_grm_pos0 + id2);
                     if (cur_grm > thresh) {
-                        rm_grm_ID1.push_back(new_id1);
-                        rm_grm_ID2.push_back(new_id2);
+                        rm_grm_id1.push_back(new_id1);
+                        rm_grm_id2.push_back(new_id2);
                         rm_grm.push_back(cur_grm);
                         *(cur_grm_buf++) = cur_grm;
                     } else {
@@ -504,7 +504,7 @@ void GRM::prune_fam(float thresh, bool isSparse, float* value) {
         LOGGER.i(0, "Saving the sparse GRM (" + std::to_string(rm_grm.size()) + " pairs) to [" + options["out"] + ".grm.sp]");
         o_fam << std::setprecision(std::numeric_limits<float>::digits10 + 2);
         for (std::size_t index = 0; index != rm_grm.size(); index++) {
-            o_fam << rm_grm_ID1[index] << "\t" << rm_grm_ID2[index] << "\t" << rm_grm[index] << std::endl;
+            o_fam << rm_grm_id1[index] << "\t" << rm_grm_id2[index] << "\t" << rm_grm[index] << std::endl;
         }
         o_fam.close();
         LOGGER.i(0, "Success:", "finished generating a sparse GRM");
@@ -515,12 +515,12 @@ void GRM::prune_fam(float thresh, bool isSparse, float* value) {
 
     FILE* NFile = fopen((grm_file + ".grm.N.bin").c_str(), "rb");
     FILE* ONFile = fopen((options["out"] + ".grm.N.bin").c_str(), "wb");
-    auto* N_buf = new float[num_byte_buffer];
-    float* cur_N_pos0;
-    auto* out_N_buf = new float[num_byte_buffer];
-    float* cur_N_buf;
+    auto* n_buf = new float[num_byte_buffer];
+    float* cur_n_pos0;
+    auto* out_n_buf = new float[num_byte_buffer];
+    float* cur_n_buf;
     for (std::size_t part_index = 0; part_index != index_grm_pairs.size(); part_index++) {
-        if (fread(N_buf, sizeof(float), byte_part_grms[part_index], NFile) != byte_part_grms[part_index]) {
+        if (fread(n_buf, sizeof(float), byte_part_grms[part_index], NFile) != byte_part_grms[part_index]) {
             LOGGER.w(0, "Reading GRM N failed between line " + std::to_string(index_grm_pairs[part_index].first + 1) + " and " + std::to_string(index_grm_pairs[part_index].second + 1));
             LOGGER.i(0, "Stop pruning the GRM N");
             break;
@@ -528,28 +528,28 @@ void GRM::prune_fam(float thresh, bool isSparse, float* value) {
         if (part_index % 50 == 0) {
             LOGGER.i(2, "Processing part " + std::to_string(part_index + 1));
         }
-        cur_N_pos0 = N_buf;
-        cur_N_buf = out_N_buf;
+        cur_n_pos0 = n_buf;
+        cur_n_buf = out_n_buf;
 
         for (int id1 = index_grm_pairs[part_index].first; id1 != index_grm_pairs[part_index].second + 1; id1++) {
             if (keeps_ori.find(id1) == keeps_ori.end()) {
-                cur_N_pos0 += id1 + 1;
+                cur_n_pos0 += id1 + 1;
                 continue;
             }
             for (int id2 : index_keep) {
                 if (id2 > id1) break;
-                *(cur_N_buf++) = *(cur_N_pos0 + id2);
+                *(cur_n_buf++) = *(cur_n_pos0 + id2);
             }
-            cur_N_pos0 += id1 + 1;
+            cur_n_pos0 += id1 + 1;
         }
 
-        const std::size_t write_items = cur_N_buf - out_N_buf;
-        if (fwrite(out_N_buf, sizeof(float), write_items, ONFile) != write_items) {
+        const std::size_t write_items = cur_n_buf - out_n_buf;
+        if (fwrite(out_n_buf, sizeof(float), write_items, ONFile) != write_items) {
             LOGGER.e(0, "Failed to write the GRM N");
         }
     }
-    delete[] out_N_buf;
-    delete[] N_buf;
+    delete[] out_n_buf;
+    delete[] n_buf;
     fclose(ONFile);
     fclose(NFile);
     LOGGER.i(0, "GRM N has been saved to [" + options["out"] + ".grm.N.bin]");
@@ -584,7 +584,7 @@ void GRM::cut_rel(float thresh, bool no_grm) {
     auto* grm_buf = new float[num_byte_buffer];
     float cur_grm, *cur_grm_pos0;
     std::vector<float> rm_grm;
-    std::vector<int> rm_grm_ID1, rm_grm_ID2;
+    std::vector<int> rm_grm_id1, rm_grm_id2;
     for (std::size_t part_index = 0; part_index != index_grm_pairs.size(); part_index++) {
         if (fread(grm_buf, sizeof(float), byte_part_grms[part_index], grmFile) != byte_part_grms[part_index]) {
             LOGGER.e(0, "Failed to read GRM between line " + std::to_string(index_grm_pairs[part_index].first + 1) + " and " + std::to_string(index_grm_pairs[part_index].second + 1));
@@ -602,8 +602,8 @@ void GRM::cut_rel(float thresh, bool no_grm) {
                 if (id2 >= id1) break;
                 cur_grm = *(cur_grm_pos0 + id2);
                 if (cur_grm > thresh) {
-                    rm_grm_ID1.push_back(id1);
-                    rm_grm_ID2.push_back(id2);
+                    rm_grm_id1.push_back(id1);
+                    rm_grm_id2.push_back(id2);
                     rm_grm.push_back(cur_grm);
                 }
             }
@@ -614,7 +614,7 @@ void GRM::cut_rel(float thresh, bool no_grm) {
 
     if (detail_flag) {
         for (std::size_t index = 0; index != rm_grm.size(); index++) {
-            out_fam << grm_ids[rm_grm_ID1[index]] << "\t" << grm_ids[rm_grm_ID2[index]] << "\t" << rm_grm[index] << std::endl;
+            out_fam << grm_ids[rm_grm_id1[index]] << "\t" << grm_ids[rm_grm_id2[index]] << "\t" << rm_grm[index] << std::endl;
         }
         out_fam.close();
         LOGGER.i(0, "Related family pairs have been saved to " + options["out"] + ".family.txt");
@@ -622,54 +622,54 @@ void GRM::cut_rel(float thresh, bool no_grm) {
 
     int scratch_value;
     // copy from GCTA 1.26
-    std::vector<int> rm_uni_ID(rm_grm_ID1);
-    rm_uni_ID.insert(rm_uni_ID.end(), rm_grm_ID2.begin(), rm_grm_ID2.end());
-    std::stable_sort(rm_uni_ID.begin(), rm_uni_ID.end());
-    rm_uni_ID.erase(unique(rm_uni_ID.begin(), rm_uni_ID.end()), rm_uni_ID.end());
-    std::map<int, int> rm_uni_ID_count;
-    for (int id : rm_uni_ID) {
-        scratch_value = count(rm_grm_ID1.begin(), rm_grm_ID1.end(), id) + count(rm_grm_ID2.begin(), rm_grm_ID2.end(), id);
-        rm_uni_ID_count.insert(std::pair<int, int>(id, scratch_value));
+    std::vector<int> rm_uni_id(rm_grm_id1);
+    rm_uni_id.insert(rm_uni_id.end(), rm_grm_id2.begin(), rm_grm_id2.end());
+    std::stable_sort(rm_uni_id.begin(), rm_uni_id.end());
+    rm_uni_id.erase(unique(rm_uni_id.begin(), rm_uni_id.end()), rm_uni_id.end());
+    std::map<int, int> rm_uni_id_count;
+    for (int id : rm_uni_id) {
+        scratch_value = count(rm_grm_id1.begin(), rm_grm_id1.end(), id) + count(rm_grm_id2.begin(), rm_grm_id2.end(), id);
+        rm_uni_id_count.insert(std::pair<int, int>(id, scratch_value));
     }
 
     // swapping
     std::map<int, int>::iterator iter1, iter2;
-    for (std::size_t i = 0; i < rm_grm_ID1.size(); i++) {
-        iter1 = rm_uni_ID_count.find(rm_grm_ID1[i]);
-        iter2 = rm_uni_ID_count.find(rm_grm_ID2[i]);
+    for (std::size_t i = 0; i < rm_grm_id1.size(); i++) {
+        iter1 = rm_uni_id_count.find(rm_grm_id1[i]);
+        iter2 = rm_uni_id_count.find(rm_grm_id2[i]);
         if (iter1->second < iter2->second) {
-            scratch_value = rm_grm_ID1[i];
-            rm_grm_ID1[i] = rm_grm_ID2[i];
-            rm_grm_ID2[i] = scratch_value;
+            scratch_value = rm_grm_id1[i];
+            rm_grm_id1[i] = rm_grm_id2[i];
+            rm_grm_id2[i] = scratch_value;
         }
     }
 
-    std::stable_sort(rm_grm_ID1.begin(), rm_grm_ID1.end());
-    rm_grm_ID1.erase(unique(rm_grm_ID1.begin(), rm_grm_ID1.end()), rm_grm_ID1.end());
-    std::vector<std::string> removed_ID;
-    removed_ID.reserve(rm_grm_ID1.size());
-    for (auto& index : rm_grm_ID1) removed_ID.push_back(grm_ids[index]);
+    std::stable_sort(rm_grm_id1.begin(), rm_grm_id1.end());
+    rm_grm_id1.erase(unique(rm_grm_id1.begin(), rm_grm_id1.end()), rm_grm_id1.end());
+    std::vector<std::string> removed_id;
+    removed_id.reserve(rm_grm_id1.size());
+    for (auto& index : rm_grm_id1) removed_id.push_back(grm_ids[index]);
 
-    auto diff = [&rm_grm_ID1](int value) -> bool {
-        return std::binary_search(rm_grm_ID1.begin(), rm_grm_ID1.end(), value);
+    auto diff = [&rm_grm_id1](int value) -> bool {
+        return std::binary_search(rm_grm_id1.begin(), rm_grm_id1.end(), value);
     };
     index_keep.erase(std::remove_if(index_keep.begin(), index_keep.end(), diff), index_keep.end());
 
-    std::vector<std::string> keep_ID;
-    keep_ID.reserve(index_keep.size());
+    std::vector<std::string> kept_grm_ids;
+    kept_grm_ids.reserve(index_keep.size());
     for (auto& index : index_keep) {
-        keep_ID.emplace_back(grm_ids[index]);
+        kept_grm_ids.emplace_back(grm_ids[index]);
     }
 
-    LOGGER.i(0, "After pruning the GRM, there are " + std::to_string(keep_ID.size()) + " individuals (" + std::to_string(removed_ID.size()) + " individuals removed).");
+    LOGGER.i(0, "After pruning the GRM, there are " + std::to_string(kept_grm_ids.size()) + " individuals (" + std::to_string(removed_id.size()) + " individuals removed).");
     if (!no_grm) {
-        std::copy(keep_ID.begin(), keep_ID.end(), std::ostream_iterator<std::string>(o_keep, "\n"));
+        std::copy(kept_grm_ids.begin(), kept_grm_ids.end(), std::ostream_iterator<std::string>(o_keep, "\n"));
         o_keep.close();
         LOGGER.i(2, "Pruned unrelated IDs have been saved to " + options["out"] + ".grm.id");
     }
 
     if (detail_flag) {
-        std::copy(keep_ID.begin(), keep_ID.end(), std::ostream_iterator<std::string>(o_single, "\n"));
+        std::copy(kept_grm_ids.begin(), kept_grm_ids.end(), std::ostream_iterator<std::string>(o_single, "\n"));
         o_single.close();
         LOGGER.i(2, "Pruned singleton IDs have been saved to " + options["out"] + ".singleton.txt");
     }
@@ -696,15 +696,15 @@ void GRM::cut_rel(float thresh, bool no_grm) {
         LOGGER.w(2, "There is no [" + grm_file + ".grm.N.bin]");
         return;
     }
-    FILE* N_out_file = fopen((options["out"] + ".grm.N.bin").c_str(), "wb");
-    if (!N_out_file) {
+    FILE* n_out_file = fopen((options["out"] + ".grm.N.bin").c_str(), "wb");
+    if (!n_out_file) {
         LOGGER.w(2, "can't open [" + options["out"] + ".grm.N.bin] to write. Ignore this step");
         fclose(NFile);
         return;
     }
-    outBinFile(NFile, N_out_file);
+    outBinFile(NFile, n_out_file);
     fclose(NFile);
-    fclose(N_out_file);
+    fclose(n_out_file);
     LOGGER.i(2, "Number of SNPs has been saved to [" + options["out"] + ".grm.N.bin]");
 }
 
@@ -791,7 +791,7 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
     num_grm = ((uint64_t)part_keep_indices.first + part_keep_indices.second + 2) * num_individual / 2;
 
     uint64_t fill_grm = (num_grm + num_count_handle - 1) / num_count_handle * num_count_handle;
-    uint64_t fill_N = fill_grm;
+    uint64_t fill_n = fill_grm;
     if (bBLAS) {
         fill_grm = (uint64_t)num_individual * (part_keep_indices.second + 1);
     }
@@ -802,7 +802,7 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
     }
     memset(grm, 0, fill_grm * sizeof(double));
 
-    numPairEntries = fill_N;
+    numPairEntries = fill_n;
 
     sub_miss = new uint32_t[index_keep.size() + 64]();
 
@@ -899,7 +899,7 @@ uint32_t popcounts(uint64_t dw) {
     return popcount(dw);
 }
 
-void GRM::calculate_GRM_blas(uintptr_t* grm_values, const std::vector<uint32_t>& markerIndex) {
+void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>& markerIndex) {
     int num_marker = markerIndex.size();
 
     static int num_part = part_keep_indices.second - part_keep_indices.first + 1;
@@ -952,7 +952,7 @@ void GRM::calculate_GRM_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
     }
     if (!no_missing && !hasMissing) {
         hasMissing = true;
-        allocate_N();
+        allocate_n();
     }
     if (!no_missing) {
         const int markerPerN = sizeof(uintptr_t) * CHAR_BIT;
@@ -984,7 +984,7 @@ void GRM::calculate_GRM_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
             #pragma omp parallel for
             for (std::size_t index = 0; index < index_grm_pairs.size(); index++) {
                 auto index_pair = index_grm_pairs[index];
-                N_thread(index_pair.first, index_pair.second, sample_miss);
+                n_thread(index_pair.first, index_pair.second, sample_miss);
             }
         }
         delete[] sample_miss;
@@ -995,14 +995,14 @@ void GRM::calculate_GRM_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
     numValidMarkers += curNumValidMarkers;
 }
 
-bool write_GRM(float* grm, float* counts, FILE* grm_out, FILE* N_out, uint32_t row_index, float thresh = -99) {
+bool write_grm(float* grm, float* counts, FILE* grm_out, FILE* n_out, uint32_t row_index, float thresh = -99) {
     if (thresh == -99) {
         // binary output
         size_t count = row_index + 1;
         if (fwrite(grm, sizeof(float), count, grm_out) != count) {
             LOGGER.e(0, "can't write GRM values.");
         }
-        if (fwrite(counts, sizeof(float), count, N_out) != count) {
+        if (fwrite(counts, sizeof(float), count, n_out) != count) {
             LOGGER.e(0, "can't write GRM marker counts.");
         }
     } else {
@@ -1022,7 +1022,7 @@ bool write_GRM(float* grm, float* counts, FILE* grm_out, FILE* N_out, uint32_t r
     return true;
 }
 
-void GRM::deduce_GRM() {
+void GRM::deduce_grm() {
     LOGGER.i(0, "The GRM computation is completed.");
     float thresh = -99;
     bool isSparse = false;
@@ -1039,20 +1039,20 @@ void GRM::deduce_GRM() {
     fclose(o_mask0);
 #endif
 
-    FILE *grm_out, *N_out;
+    FILE *grm_out, *n_out;
     if (isSparse) {
         std::string grm_name = o_name + ".grm.sp";
         grm_out = fopen(grm_name.c_str(), "wb");
-        N_out = nullptr;
+        n_out = nullptr;
         if (!grm_out) {
             LOGGER.e(0, "can't open " + o_name + ".grm.sp to write");
         }
     } else {
         std::string grm_name = o_name + ".grm.bin";
-        std::string N_name = o_name + ".grm.N.bin";
+        std::string n_name = o_name + ".grm.N.bin";
         grm_out = fopen(grm_name.c_str(), "wb");
-        N_out = fopen(N_name.c_str(), "wb");
-        if ((!grm_out) || (!N_out)) {
+        n_out = fopen(n_name.c_str(), "wb");
+        if ((!grm_out) || (!n_out)) {
             LOGGER.e(0, "can't open " + o_name + ".grm.bin or .grm.N.bin to write");
         }
     }
@@ -1094,7 +1094,7 @@ void GRM::deduce_GRM() {
                         w_grm[pair2] = 0.0;
                     }
                 }
-                write_GRM(w_grm, pairMarkerCounts, grm_out, N_out, pair1, thresh);
+                write_grm(w_grm, pairMarkerCounts, grm_out, n_out, pair1, thresh);
                 po_grm = po_grm + 1;
             }
         } else {
@@ -1111,7 +1111,7 @@ void GRM::deduce_GRM() {
                         w_grm[pair2] = 0.0;
                     }
                 }
-                write_GRM(w_grm, pairMarkerCounts, grm_out, N_out, pair1, thresh);
+                write_grm(w_grm, pairMarkerCounts, grm_out, n_out, pair1, thresh);
                 pairCountsPointer = pairCountsPointer + pair1 + 1;
                 po_grm = po_grm + 1;
             }
@@ -1121,7 +1121,7 @@ void GRM::deduce_GRM() {
     if (grm_out && fclose(grm_out) != 0) {
         LOGGER.e(0, "can't finish writing GRM output.");
     }
-    if (N_out && fclose(N_out) != 0) {
+    if (n_out && fclose(n_out) != 0) {
         LOGGER.e(0, "can't finish writing GRM marker counts.");
     }
     delete[] w_grm;
@@ -1134,7 +1134,7 @@ void GRM::deduce_GRM() {
     }
 }
 
-void GRM::allocate_N() {
+void GRM::allocate_n() {
     if (pairSnpCounts) {
         return;
     }
@@ -1145,7 +1145,7 @@ void GRM::allocate_N() {
     memset(pairSnpCounts, 0, numPairEntries * sizeof(uint32_t));
 }
 
-void GRM::N_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cmask) {
+void GRM::n_thread(int grm_index_from, int grm_index_to, const uintptr_t* cur_cmask) {
     uint64_t startPos = ((uint64_t)grm_index_from + 1 + part_keep_indices.first) * (grm_index_from - part_keep_indices.first) / 2;
 
     uint32_t* pairCountsStart = pairSnpCounts + startPos;
@@ -1463,7 +1463,7 @@ void GRM::processMakeGRM() {
 
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> callBacks;
     if (options.find("use_blas") != options.end()) {
-        callBacks.emplace_back(std::bind(&GRM::calculate_GRM_blas, this, std::placeholders::_1, std::placeholders::_2));
+        callBacks.emplace_back(std::bind(&GRM::calculate_grm_blas, this, std::placeholders::_1, std::placeholders::_2));
     } else {
         LOGGER.e(0, "the original version has been deleted. Please use GCTA >= 1.92.4");
     }
@@ -1475,7 +1475,7 @@ void GRM::processMakeGRM() {
     LOGGER << "Computing GRM..." << std::endl;
     geno->loopDouble(processIndex, nMarkerBlock, true, true, isSTD, true, callBacks);
     LOGGER << "  Used " << numValidMarkers << " valid SNPs." << std::endl;
-    deduce_GRM();
+    deduce_grm();
     delete[] gbufitems;
     posix_mem_free(stdGeno);
     geno->setGRMMode(false, false);
@@ -1492,19 +1492,19 @@ void GRM::processMakeGRMX() {
 
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> callBacks;
     if (options.find("use_blas") != options.end()) {
-        callBacks.emplace_back(std::bind(&GRM::calculate_GRM_blas, this, std::placeholders::_1, std::placeholders::_2));
+        callBacks.emplace_back(std::bind(&GRM::calculate_grm_blas, this, std::placeholders::_1, std::placeholders::_2));
     } else {
         LOGGER.e(0, "the original version has been deleted. Please use GCTA >= 1.92.4");
     }
     geno->setGRMMode(true, isDominance);
     bool isSTD = true;
     if (isMtd) isSTD = false;
-    std::vector<uint32_t> processIndex = marker->get_extract_index_X();
+    std::vector<uint32_t> processIndex = marker->get_extract_index_x();
     sd.reserve(processIndex.size());
     LOGGER << "Computing GRM..." << std::endl;
     geno->loopDouble(processIndex, nMarkerBlock, true, true, isSTD, true, callBacks);
     LOGGER << numValidMarkers << " valid SNPs are included." << std::endl;
-    deduce_GRM();
+    deduce_grm();
     delete[] gbufitems;
     posix_mem_free(stdGeno);
     geno->setGRMMode(false, false);
