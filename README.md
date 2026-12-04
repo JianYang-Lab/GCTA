@@ -134,11 +134,12 @@ The subcommand must be the first argument; the remaining options are passed thro
 
 ## Development overview
 
-Sources and headers are mirrored under `src/` and `include/`:
+Sources and headers use mirrored module directories under `src/` and `include/`.
+Implementation-only files such as the legacy option-family sources and the `GenotypeData` implementation slices do not each have a same-named header:
 
 - `cli/`: the flag catalogue, safe typed option parsing, option-file readers, subcommand translation, and the legacy validation and dispatch (`LegacyOptions.cpp`).
-- `individual/`: phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state; `individual/formats/` holds the PLINK, BGEN, dosage and text-format readers and writers.
-- `summary/`: GWAS summary statistics, reference genotypes and association output.
+- `individual/`: individual-level phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state; `individual/formats/` holds the PLINK, BGEN, dosage and text-format readers and writers.
+- `summary/`: summary-level GWAS statistics, reference genotypes and association output.
 - `analysis/<family>/`: the analyses grouped by family (`reml`, `he`, `grm`, `mlma`, `fastgwa`, `cojo`, `fastbat`, `ld`, `pca`, `population`, `mendelian_randomization`, `eqtl`, `simulation`, `stat`), including the CLI workflow drivers.
 - `infra/`: the spdlog-backed `Logger`, string/vector/file utilities, system and memory information, the numeric backend (MKL/OpenBLAS selection) with matrix inversion, threading and the zlib stream wrapper.
 

@@ -106,6 +106,16 @@ set_tests_properties(cli.ledger.audit PROPERTIES
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
 
+add_test(
+    NAME build.include_dependencies.audit
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_include_dependencies.py" --source "${CMAKE_SOURCE_DIR}"
+)
+set_tests_properties(build.include_dependencies.audit PROPERTIES
+    LABELS "audit"
+    TIMEOUT 30
+    ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+)
+
 find_program(CLANG_FORMAT_EXECUTABLE clang-format)
 find_program(RUFF_EXECUTABLE ruff)
 if(CLANG_FORMAT_EXECUTABLE AND RUFF_EXECUTABLE)

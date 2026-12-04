@@ -270,7 +270,7 @@ target_link_libraries(mlma distributions logger Eigen3::Eigen)
 target_link_libraries(mlmaloco mlma)
 target_link_libraries(mlmaworkflow
     genotypedata genotypegrm genotypemkl mlma mlmaloco remlanalysis remlcomponentnames remldesign
-    remlinput remlsamplelayout withinfamilyreml logger string_utils)
+    remlinput remlsamplelayout withinfamilyreml grmalignment remlenvironment logger string_utils)
 target_link_libraries(mlmagenotype logger)
 target_link_libraries(mlmagrm logger)
 target_link_libraries(mbat sbat distributions logger Eigen3::Eigen)
@@ -312,6 +312,7 @@ target_link_libraries(zfstream zlib)
 target_link_libraries(relationshipio logger zlib)
 target_link_libraries(erm expressiondata relationshipio)
 target_link_libraries(ecojo expressiondata matrix_inverse statlib)
+target_link_libraries(referencedata geno marker pheno logger)
 target_link_libraries(summarydata logger statlib)
 target_link_libraries(summaryfile logger string_utils statlib)
 target_link_libraries(annotationfile logger)
@@ -372,8 +373,8 @@ target_link_libraries(legacyoptions
     snpset idlist famfile bimfile bedfile genotypevector genotypematrix snpfilter annotationfile
     multifilemerge)
 target_link_libraries(mroptions logger)
-target_link_libraries(mtcojo mroptions summarydata referencedata distributions statlib)
-target_link_libraries(gsmr mroptions mtcojo)
+target_link_libraries(mtcojo mroptions summarydata referencedata distributions statlib zfstream)
+target_link_libraries(gsmr mroptions mtcojo zfstream)
 
 set(GCTA_TARGETS gcta64 ${GCTA_LIBS})
 function(targets_includes targets include_dir)

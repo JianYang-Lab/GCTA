@@ -4,7 +4,7 @@ See [Known issues](known_issues.md) for documented defects and preserved legacy 
 
 ## Source layout
 
-Sources and headers are mirrored:
+Sources and headers use mirrored module directories, but not every source file has a same-named header:
 
 ```text
 src/cli/                   include/cli/
@@ -15,11 +15,18 @@ src/analysis/<family>/     include/analysis/<family>/
 src/infra/                 include/infra/
 ```
 
+The intentional file-level exceptions are:
+
+- `GenotypeGRM.cpp`, `GenotypeMKL.cpp`, and `GenotypeSummary.cpp` implement `GenotypeData` members declared in `include/individual/GenotypeData.h`.
+- The `src/cli/Legacy*Options.cpp` option-family translation units share the CLI catalogue and parser headers instead of defining one header per source file.
+- `MROptions.cpp` implements the option helpers declared in `include/analysis/mendelian_randomization/MRAnalysis.h`.
+- `main.cpp` is the executable entry point and has no corresponding header.
+
 Module groups:
 
 - `cli`: the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, option-file readers (`OptionFile.cpp`), subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parse_legacy_invocation`, `validate_legacy_invocation`, `dispatch_legacy_invocation`).
-- `individual`: phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state used by the legacy drivers; `individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
-- `summary`: summary statistics, reference genotypes and association summary output.
+- `individual`: individual-level phenotype, marker, genotype and covariate processing plus the shared `GenotypeData` state used by the legacy drivers; `individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
+- `summary`: summary-level association statistics, reference genotypes and association summary output.
 - `analysis/reml`: the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
 - `analysis/he`: HE regression on sparse relationships and vectorized pair products.
 - `analysis/grm`: GRM construction, manipulation, sparse GRM input and relationship I/O.
