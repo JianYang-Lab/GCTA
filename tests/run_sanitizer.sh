@@ -48,10 +48,13 @@ LD_PRELOAD="${ASAN_LIBRARY}" ASAN_OPTIONS="detect_leaks=1:abort_on_error=1" exec
 EOF
 chmod +x "${LSAN_WRAPPER}"
 
-echo "Running LSan on workflows that do not load genotype data; the known PgenReader leak is not suppressed."
+echo "Running LSan on non-PGEN workflows, including BED genotype loading; the known PgenReader leak is not suppressed."
 python3 "${ROOT}/tests/regression/test_legacy_commands.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/ld-file" --scenario ld-file
+python3 "${ROOT}/tests/regression/test_ld_legacy.py" \
+    --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
+    --work "${LSAN_WORK}/ld-pruning" --scenario pruning
 python3 "${ROOT}/tests/regression/test_acat.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/acat" --scenario output

@@ -192,15 +192,15 @@ void LDWorkflow::run_prune() {
     check_autosome();
 
     unsigned long num_indi = keep_.size(), num_snp = include_.size();
-    geno_mkl_ = new float[num_indi * num_snp]; // alloc memory to X matrix
-    make_x_mat_mkl(geno_mkl_);
+    std::vector<float> genotypes(num_indi * num_snp);
+    make_x_mat_mkl(genotypes.data());
     std::vector<double> sd_snp;
-    std_x_mat_mkl(geno_mkl_, sd_snp, true);
+    std_x_mat_mkl(genotypes.data(), sd_snp, true);
 
     std::vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
     get_ld_block_points(brk_pnt1, brk_pnt2, brk_pnt3, static_cast<int>(options_.window_size_) * 2);
 
-    ld_pruning::run_legacy(geno_mkl_, static_cast<int>(num_indi), static_cast<int>(num_snp),
+    ld_pruning::run_legacy(genotypes.data(), static_cast<int>(num_indi), static_cast<int>(num_snp),
                            brk_pnt1, brk_pnt2, include_, chr_, options_.pruning_cutoff_, snp_name_, include_, out_,
                            [this](const std::vector<std::string>& rm_snp_name) {
                                update_id_map_rm(rm_snp_name, snp_name_map_, include_);
