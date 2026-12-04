@@ -64,11 +64,15 @@ void PCAdjust::adjust(const Input& input,
 
     // Estimate var(z)
     Eigen::VectorXd msx(numSnp);
+    Eigen::VectorXd msxStd(numSnp);
     for (int i = 0; i < numSnp; i++) {
         Eigen::VectorXd genotypes(numSamples);
         // The callback reads include positions, not the genotype indices in include.
         readGenotype(i, genotypes);
         msx(i) = genotypes.squaredNorm() / (double)(numSamples - 1);
+        // A monomorphic marker has no standardized genotype; keeping a unit
+        // scale avoids the 0/0 that used to turn the whole window into NaN.
+        msxStd(i) = msx(i) > 0.0 ? std::sqrt(msx(i)) : 1.0;
     }
 
     // Open the window
@@ -110,7 +114,7 @@ void PCAdjust::adjust(const Input& input,
             x_sub.resize(numSamples, numSnpInWindow);
             for (int i = snp_start; i <= snp_end; i++) {
                 readGenotype(i, genotypes);
-                genotypes = genotypes / sqrt(msx(i));
+                genotypes = genotypes / msxStd(i);
                 x_sub.col(i - snp_start) = genotypes;
             }
         } else {
@@ -128,7 +132,7 @@ void PCAdjust::adjust(const Input& input,
             x_sub_buf2.resize(numSamples, numSnpInRightBuffer);
             for (int i = snp_buf2_start; i <= snp_buf2_end; i++) {
                 readGenotype(i, genotypes);
-                genotypes = genotypes / sqrt(msx(i));
+                genotypes = genotypes / msxStd(i);
                 x_sub_buf2.col(i - snp_buf2_start) = genotypes;
             }
             ztz_buf2 = x_sub.transpose() * x_sub_buf2 / (double)(numSamples - 1);
@@ -138,9 +142,9 @@ void PCAdjust::adjust(const Input& input,
         left_effect.setZero(numSnpInWindow);
         within_effect.setZero(numSnpInWindow);
         right_effect.setZero(numSnpInWindow);
-        if (numSnpInLeftBuffer > 1) left_effect = (ztz_buf1 * snp_delta.segment(snp_buf1_start, numSnpInLeftBuffer)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
-        within_effect = (ztz_in * snp_delta.segment(snp_start, numSnpInWindow)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
-        if (numSnpInRightBuffer > 1) right_effect = (ztz_buf2 * snp_delta.segment(snp_buf2_start, numSnpInRightBuffer)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
+        if (numSnpInLeftBuffer > 1) left_effect = (ztz_buf1 * snp_delta.segment(snp_buf1_start, numSnpInLeftBuffer)).array() / msxStd.segment(snp_start, numSnpInWindow).array();
+        within_effect = (ztz_in * snp_delta.segment(snp_start, numSnpInWindow)).array() / msxStd.segment(snp_start, numSnpInWindow).array();
+        if (numSnpInRightBuffer > 1) right_effect = (ztz_buf2 * snp_delta.segment(snp_buf2_start, numSnpInRightBuffer)).array() / msxStd.segment(snp_start, numSnpInWindow).array();
         Eigen::VectorXd bzy_delta(numSnpInWindow);
         int nsnp_region = numSnpInWindow;
         if (numSnpInLeftBuffer > 1) nsnp_region += numSnpInLeftBuffer;
@@ -153,9 +157,9 @@ void PCAdjust::adjust(const Input& input,
         t1.setZero(numSnpInWindow);
         t2.setZero(numSnpInWindow);
         t3.setZero(numSnpInWindow);
-        if (numSnpInLeftBuffer > 1) t1 = (ztz_buf1 * snp_delta2.segment(snp_buf1_start, numSnpInLeftBuffer)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
-        t2 = (ztz_in * snp_delta2.segment(snp_start, numSnpInWindow)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
-        if (numSnpInRightBuffer > 1) t3 = (ztz_buf2 * snp_delta2.segment(snp_buf2_start, numSnpInRightBuffer)).array() / msx.segment(snp_start, numSnpInWindow).array().sqrt();
+        if (numSnpInLeftBuffer > 1) t1 = (ztz_buf1 * snp_delta2.segment(snp_buf1_start, numSnpInLeftBuffer)).array() / msxStd.segment(snp_start, numSnpInWindow).array();
+        t2 = (ztz_in * snp_delta2.segment(snp_start, numSnpInWindow)).array() / msxStd.segment(snp_start, numSnpInWindow).array();
+        if (numSnpInRightBuffer > 1) t3 = (ztz_buf2 * snp_delta2.segment(snp_buf2_start, numSnpInRightBuffer)).array() / msxStd.segment(snp_start, numSnpInWindow).array();
         Eigen::VectorXd bzx_delta(numSnpInWindow);
         bzx_delta = (t1 + t2 + t3) / (double)nsnp_region;
         bzxHat.segment(snp_start, numSnpInWindow) = bzx_delta;
@@ -283,6 +287,9 @@ double PCAdjust::estimateSampleSize(const std::vector<int>& remain, const Eigen:
     sampleSizes.setZero(m2);
     for (i = 0; i < m1; i++) {
         double vf = 2 * freq(remain[i]) * (1 - freq(remain[i]));
+        // A monomorphic marker has no genetic variance and therefore no
+        // sample-size estimate; leaving it at zero keeps the median finite.
+        if (vf <= 0.0) continue;
         sampleSizes(remain[i]) = (phenotypicVariance - vf * beta(remain[i]) * beta(remain[i])) / (vf * se(remain[i]) * se(remain[i])) + 1.0;
     }
 

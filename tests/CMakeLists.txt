@@ -851,6 +851,7 @@ endforeach()
 gcta_add_regression_test(workflow.pcadjust_qc test_pcadjust_matrix.py nonfatal_qc integration)
 gcta_add_regression_test(workflow.pcadjust_negative_variance test_pcadjust_matrix.py negative_variance integration)
 gcta_add_regression_test(error.pcadjust_missing_metafile test_pcadjust_matrix.py missing_metafile integration)
+gcta_add_regression_test(workflow.pcadjust_repeatability test_pcadjust_matrix.py repeatability integration)
 
 gcta_add_regression_test(workflow.pca_loading_ref_allele test_pca_matrix.py pc_loading_ref_allele integration)
 gcta_add_regression_test(workflow.project_loading_allele_swap test_pca_matrix.py project_allele_swap integration)

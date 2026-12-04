@@ -23,7 +23,7 @@ from test_legacy_commands import (
     write_eigen_files,
 )
 
-SCENARIOS = ("nonfatal_qc", "negative_variance", "missing_metafile")
+SCENARIOS = ("nonfatal_qc", "negative_variance", "missing_metafile", "repeatability")
 SAMPLE_COUNT = 8
 MARKER_COUNT = 30
 
@@ -147,6 +147,22 @@ def scenario_negative_variance(gcta, work):
     assert not Path(f"{output}.pcadj.cma").exists()
 
 
+def scenario_repeatability(gcta, work):
+    work = Path(work)
+    prefix, pcs, target, covariate, _, _ = make_fixture(work)
+    first = run_pc_adjust(gcta, work, "first", prefix, pcs, target, covariate)
+    second = run_pc_adjust(gcta, work, "second", prefix, pcs, target, covariate)
+    for suffix in (".pcadj.cma", ".badsnps", ".freq.badsnps", ".miss_freq.badsnps"):
+        first_path = Path(f"{first}{suffix}")
+        second_path = Path(f"{second}{suffix}")
+        assert first_path.exists() == second_path.exists(), f"Artifact set differs for {suffix}"
+        if first_path.exists():
+            assert first_path.read_bytes() == second_path.read_bytes(), f"Artifact differs for {suffix}"
+    rows = read_table(f"{first}.pcadj.cma")
+    assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bzx"]
+    assert all(math.isfinite(float(row[column])) for row in rows[1:] for column in range(3, 10))
+
+
 def scenario_missing_metafile(gcta, work):
     work = Path(work)
     prefix, pcs, target, covariate, _, _ = make_fixture(work)
@@ -171,6 +187,7 @@ def main():
         "nonfatal_qc": scenario_nonfatal_qc,
         "negative_variance": scenario_negative_variance,
         "missing_metafile": scenario_missing_metafile,
+        "repeatability": scenario_repeatability,
     }[args.scenario](args.gcta, work)
     print(f"Passed PC-adjust matrix scenario: {args.scenario}")
 
