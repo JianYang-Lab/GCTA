@@ -2041,7 +2041,9 @@ void Geno::makeMarkerX(uint64_t* genobuf, int cur_marker, double* genotype_value
         sub_index += 4;
     }
     // last 4
-    uint8_t geno_temp = (uint8_t)(geno >> move_bit);
+    // When the last word is full, move_bit reaches 64; a shift by the word
+    // width is undefined, and the value is not needed because last_2block is 0.
+    uint8_t geno_temp = (last_2block > 0) ? (uint8_t)(geno >> move_bit) : 0;
     for (std::size_t ri = 0; ri < last_2block; ri++) {
         genotype_values[sub_index + ri] = g_lookup[geno_temp][ri];
     }
