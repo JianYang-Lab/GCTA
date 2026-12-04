@@ -1,6 +1,6 @@
 # Development guide
 
-See [Known issues](known_issues.md) for documented defects and preserved legacy quirks before changing analysis code.
+See [Known issues](known_issues.md) for documented defects and preserved legacy quirks and [Naming conventions](naming.md) for the identifier, member, loop and file rules before changing analysis code.
 
 ## Source layout
 
@@ -68,7 +68,7 @@ For a clean validation build, configure a separate Release directory and run the
 - `tests/run_coverage.sh`: the complete suite under gcov instrumentation; fails below 90% total line coverage, below 90% line coverage in any source file, or below 70% branch coverage (compiler-generated exception edges excluded).
 - `tests/run_sanitizer.sh`: the integration tests under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer.
 - `cli.legacy.differential`: the legacy CLI against the pinned reference binary, configured with `GCTA_LEGACY_REFERENCE`; artifacts must match byte-for-byte without normalization.
-- `style.audit`: `clang-format`, `ruff`, include-group order, `#pragma` rules and the naming rules in `AGENTS.md`.
+- `style.audit`: `clang-format`, `ruff`, include-group order, `#pragma` rules and the naming rules in `docs/development/naming.md`.
 
 ### Differential reference binary
 

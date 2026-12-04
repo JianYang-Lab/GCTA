@@ -142,7 +142,7 @@ Sources and headers are mirrored under `src/` and `include/`:
 - `analysis/<family>/`: the analyses grouped by family (`reml`, `he`, `grm`, `mlma`, `fastgwa`, `cojo`, `fastbat`, `ld`, `pca`, `population`, `mendelian_randomization`, `eqtl`, `simulation`, `stat`), including the CLI workflow drivers.
 - `infra/`: the spdlog-backed `Logger`, string/vector/file utilities, system and memory information, the numeric backend (MKL/OpenBLAS selection) with matrix inversion, threading and the zlib stream wrapper.
 
-v2 modules expose `registerOption` and `processMain`; a module claims the main analysis only when every flag is in the v2 catalogue, otherwise the legacy dispatcher in `src/cli/LegacyOptions.cpp` runs. See `docs/development/dev.md` for the module boundaries and verification requirements, `docs/development/known_issues.md` for documented defects and preserved legacy quirks, and `AGENTS.md` for the coding style and the rules that `ctest -R style.audit` enforces.
+v2 modules expose `registerOption` and `processMain`; a module claims the main analysis only when every flag is in the v2 catalogue, otherwise the legacy dispatcher in `src/cli/LegacyOptions.cpp` runs. See `docs/development/dev.md` for the module boundaries and verification requirements, `docs/development/naming.md` for the coding style, `docs/development/known_issues.md` for documented defects and preserved legacy quirks, and `AGENTS.md` for the build and gate entry points.
 
 ## MCP Server
 

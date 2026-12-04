@@ -359,6 +359,6 @@ option dispatch. The ACAT implementation is in `src/analysis/fastbat/acat.c` /
   maps; member variables often prefixed with `b` (bool) or `n` (count).
 - **Includes**: headers live under `include/{analysis,cli,individual,summary,infra}/`. Use
   qualified project includes such as `"individual/Geno.h"`, and `<Header>` for
-  system/third-party headers. Group them in the order given in `AGENTS.md`.
+  system/third-party headers. Group them in the order given in `docs/development/naming.md`.
 - **Third-party headers**: PLINK2 pgen library at
   `third_party/plink-ng/2.0/include`; Eigen at `eigen-mirror/eigen#3.4.0`.
