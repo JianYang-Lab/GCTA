@@ -823,6 +823,9 @@ FastFAM::FastFAM() {
                     }
 
                     FILE* inv_out = fopen((options["out"] + ".grm.inv").c_str(), "wb");
+                    if (inv_out == nullptr) {
+                        LOGGER.e(0, "failed to write to [" + options["out"] + ".grm.inv]");
+                    }
                     InvItem item;
                     for (int k = 0; k < inverseVariance.outerSize(); ++k) {
                         for (SpMat::InnerIterator it(inverseVariance, k); it; ++it) {
@@ -1773,6 +1776,9 @@ void FastFAM::grammar(SpMat& fam, double varianceGenetic, double varianceResidua
     bool out_inf = false;
     if (options.find("c-inf") != options.end()) {
         o_inf.open(options["out"] + ".cinf");
+        if (!o_inf.is_open()) {
+            LOGGER.e(0, "can't open [" + options["out"] + ".cinf] to write.");
+        }
         o_inf << "CHR\tSNP\tPOS\tA1\tA2\tcinf\tchisq" << std::endl;
         out_inf = true;
     }
@@ -2794,7 +2800,7 @@ void FastFAM::processFAM(std::vector<std::function<void(uintptr_t*, const std::v
             if (hasInfo) header.emplace_back("INFO");
         }
         std::string header_string = boost::algorithm::join(header, "\t");
-        if (osOut.bad()) {
+        if (!osOut.is_open()) {
             LOGGER.e(0, "can't open [" + sFileName + "] to write.");
         }
         osOut << header_string << std::endl;
@@ -2802,7 +2808,7 @@ void FastFAM::processFAM(std::vector<std::function<void(uintptr_t*, const std::v
         bSaveBin = true;
         LOGGER << "fastGWA results will be saved in binary format to [" << sFileName << "(.snpinfo, .bin)]" << std::endl;
         osOut.open((sFileName + ".snpinfo").c_str());
-        if (osOut.bad()) {
+        if (!osOut.is_open()) {
             LOGGER.e(0, "can't open [" + sFileName + ".snpinfo] to write.");
         }
         osOut << "CHR\tSNP\tPOS\tA1\tA2" << std::endl;
@@ -3337,7 +3343,7 @@ void FastFAM::processFAMreg() {
         header = {"GENE", "START", "END", "VAR_N", "MAF_MEAN", "T", "SE_T", "P_noSPA", "BETA", "SE", "P", "CONVERGE"};
     }
     std::string header_string = boost::algorithm::join(header, "\t");
-    if (osOut.bad()) {
+    if (!osOut.is_open()) {
         LOGGER.e(0, "can't open [" + sFileName + "] to write.");
     }
     osOut << header_string << std::endl;
@@ -4119,6 +4125,9 @@ void FastFAM::estBinGamma() {
     bool out_inf = false;
     if (options.find("c-inf") != options.end()) {
         o_inf.open(options["out"] + ".cinf");
+        if (!o_inf.is_open()) {
+            LOGGER.e(0, "can't open [" + options["out"] + ".cinf] to write.");
+        }
         o_inf << "CHR\tSNP\tPOS\tA1\tA2\tcinf" << std::endl;
         out_inf = true;
     }

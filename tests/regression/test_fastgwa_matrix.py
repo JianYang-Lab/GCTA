@@ -312,19 +312,51 @@ def check_error_paths(gcta, work):
     blocked_out.mkdir(parents=True, exist_ok=True)
     blocked_cases = (
         (
+            "text",
+            "case_text",
+            "case_text.fastGWA",
+            lambda out: ["--fastGWA-lr", "--pheno", pheno],
+            "can't open",
+        ),
+        (
+            "snpinfo",
+            "case_snpinfo",
+            "case_snpinfo.fastGWA.snpinfo",
+            lambda out: ["--fastGWA-lr", "--pheno", pheno, "--save-bin"],
+            "can't open",
+        ),
+        (
+            "cinf",
+            "case_cinf",
+            "case_cinf.fastGWA.cinf",
+            lambda out: [
+                "--fastGWA-mlm",
+                "--grm-sparse",
+                sparse,
+                "--pheno",
+                pheno,
+                "--c-inf",
+                "--c-inf-no-filter",
+            ],
+            "can't open",
+        ),
+        (
             "cphen",
+            "case_cphen",
             "case_cphen.fastGWA.cphen",
             lambda out: ["--fastGWA-lr", "--pheno", pheno, "--qcovar", qcovar, "--save-pheno"],
             "failed to write",
         ),
         (
             "model_id",
+            "case_model",
             "case_model.fastGWA.mdl.id",
             lambda out: ["--fastGWA-lr", "--pheno", pheno, "--model-only"],
             "failed to write",
         ),
         (
             "inverse_id",
+            "case_inverse",
             "case_inverse.fastGWA.grm.id",
             lambda out: [
                 "--fastGWA-mlm-exact",
@@ -341,6 +373,7 @@ def check_error_paths(gcta, work):
         ),
         (
             "inverse_values",
+            "case_values",
             "case_values.fastGWA.grm.inv",
             lambda out: [
                 "--fastGWA-mlm-exact",
@@ -357,9 +390,9 @@ def check_error_paths(gcta, work):
         ),
     )
     blocked_out.mkdir(parents=True, exist_ok=True)
-    for name, blocked_name, arguments, diagnostic in blocked_cases:
+    for name, prefix_name, blocked_name, arguments, diagnostic in blocked_cases:
         (blocked_out / blocked_name).mkdir(parents=True, exist_ok=True)
-        output_prefix = blocked_out / f"case_{name.split('_')[0]}"
+        output_prefix = blocked_out / prefix_name
         expect_v2_error(
             gcta,
             work / "errors",
