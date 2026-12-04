@@ -472,12 +472,13 @@
       "error_tests": [],
       "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
       "evidence": "characterization",
-      "details": "M2 modifier scenario runs legacy dispatch, compares 1/4-thread output, and asserts the modifier-specific decoded output or exact diagnostic.",
+      "details": "No-op: the legacy apply path hard-forces the flag off (massoc_actual_geno_flag_ = false) and only prints the deprecation line \"--cojo-actual-geno is deprecated currently.\"; the M2 scenario runs legacy dispatch, compares 1/4-thread output, and asserts the decoded log so the missing effect is observable.",
       "parsers": [
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "implementation_status": "noop"
     },
     "--cojo-backward": {
       "scope": "M1",

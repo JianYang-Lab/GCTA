@@ -107,6 +107,18 @@ set_tests_properties(cli.ledger.audit PROPERTIES
 )
 
 add_test(
+    NAME cli.capability_ledger.audit
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_cli_capability_ledger.py"
+    --source "${CMAKE_SOURCE_DIR}"
+    --build "${CMAKE_BINARY_DIR}"
+)
+set_tests_properties(cli.capability_ledger.audit PROPERTIES
+    LABELS "audit"
+    TIMEOUT 30
+    ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+)
+
+add_test(
     NAME build.include_dependencies.audit
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_include_dependencies.py" --source "${CMAKE_SOURCE_DIR}"
 )
