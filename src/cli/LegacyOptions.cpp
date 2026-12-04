@@ -579,7 +579,7 @@ void runBfileInvocation(LegacyInvocation& invocation, GenotypeData& genotype_dat
 }
 
 void runDosageInvocation(LegacyInvocation& invocation, GenotypeData& genotype_data) {
-    if (invocation.cojo.massocSlctFlag | invocation.cojo.massocJointFlag | !invocation.cojo.massocCondSnplist.empty()) LOGGER.e(0, "the --dosage option can't be used in combination with the --cojo options.");
+    if (invocation.cojo.massocSlctFlag | invocation.cojo.massocJointFlag | !invocation.cojo.massocCondSnplist.empty() | invocation.cojo.massocSblupFlag) LOGGER.e(0, "the --dosage option can't be used in combination with the --cojo options.");
     if (invocation.data.doseMachFlag) genotype_data.read_imp_info_mach(invocation.data.doseInfoFile);
     else if (invocation.data.doseMachGzFlag) genotype_data.read_imp_info_mach_gz(invocation.data.doseInfoFile);
     else if (invocation.data.doseBeagleFlag) genotype_data.read_imp_info_beagle(invocation.data.doseInfoFile);
@@ -607,12 +607,7 @@ void runDosageInvocation(LegacyInvocation& invocation, GenotypeData& genotype_da
         else runLd(invocation, genotype_data, LDWorkflow::Operation::MultiSet);
     } else if (invocation.ld.ldMaxRsqFlag) runLd(invocation, genotype_data, LDWorkflow::Operation::MaxRsq);
     else if (invocation.reml.blupSnpFlag) runSnpBlup(genotype_data, SNPBLUPWorkflow::Operation::Dosage);
-    else if (invocation.cojo.massocSblupFlag) {
-        COJOWorkflow::Options options = cojoOptions(invocation);
-        options.operation = COJOWorkflow::Operation::Sblup;
-        options.sblupLambda = invocation.cojo.massocSblupFac;
-        runCojo(genotype_data, options);
-    } else if (invocation.simulation.simuQtFlag || invocation.simulation.simuCc) runSimulation(invocation, genotype_data);
+    else if (invocation.simulation.simuQtFlag || invocation.simulation.simuCc) runSimulation(invocation, genotype_data);
     else if (invocation.data.makeBedFlag) genotype_data.save_plink();
     else if (invocation.population.fstFlag) runPopulation(invocation, genotype_data, PopulationWorkflow::Operation::Fst);
     else if (invocation.mlma.mlmaFlag) runMlma(invocation, genotype_data);
