@@ -110,7 +110,7 @@ bool getListHeaderNew(std::ifstream* input, bool& ioerr, int& ncol, std::vector<
         ioerr = true;
         return false;
     }
-    std::size_t found;
+    std::size_t found = std::string::npos;
     int curReadLine = 0;
     while (std::getline(*input, line)) {
         curReadLine++;
@@ -124,7 +124,8 @@ bool getListHeaderNew(std::ifstream* input, bool& ioerr, int& ncol, std::vector<
         }
     }
 
-    if (line.at(found) == '#' || found == std::string::npos) {
+    // An empty stream or a stream with only comment or blank lines has no header.
+    if (line.empty() || found == std::string::npos) {
         nHeader = curReadLine;
         return false;
     }

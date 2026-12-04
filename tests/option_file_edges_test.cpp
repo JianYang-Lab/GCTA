@@ -281,6 +281,35 @@ void testTextList(const std::filesystem::path& directory) {
     check(!ioerr && column_count == 3,
           "inconsistent header reported the wrong column count");
     inconsistent.close();
+
+    // A stream with only comments has no header; readTxtList turns this into
+    // the "blank header line or no valid text data" error.
+    const std::filesystem::path comments_path = directory / "comments.txt";
+    std::ofstream(comments_path) << "# first\n# second\n";
+    std::ifstream comments(comments_path);
+    ioerr = true;
+    column_count = -1;
+    head.clear();
+    header_lines = -1;
+    check(!getListHeaderNew(&comments, ioerr, column_count, head, header_lines),
+          "comment-only list was accepted as a header");
+    check(!ioerr && column_count == 0 && header_lines == 2,
+          "comment-only list reported the wrong state");
+    comments.close();
+
+    const std::filesystem::path empty_text = directory / "empty.txt";
+    std::ofstream(empty_text).close();
+    std::ifstream empty_stream(empty_text);
+    ioerr = true;
+    column_count = -1;
+    head.clear();
+    header_lines = -1;
+    check(!getListHeaderNew(&empty_stream, ioerr, column_count, head,
+                            header_lines),
+          "empty list was accepted as a header");
+    check(!ioerr && column_count == 0 && header_lines == 0,
+          "empty list reported the wrong state");
+    empty_stream.close();
 }
 
 #ifndef _WIN32
@@ -410,6 +439,8 @@ void testFatalListsAndFiles(const std::filesystem::path& directory) {
     const std::filesystem::path inconsistent_list =
         directory / "inconsistent_list.txt";
     std::ofstream(inconsistent_list) << "# a b c\n1 2 3\n";
+    const std::filesystem::path comments_list = directory / "comments_list.txt";
+    std::ofstream(comments_list) << "# first\n# second\n";
 
     bool ok = true;
     ok = expectFatal(
@@ -470,6 +501,17 @@ void testFatalListsAndFiles(const std::filesystem::path& directory) {
              },
              "data are inconsistent with the headers.",
              "text list inconsistent header") &&
+         ok;
+    ok = expectFatal(
+             [&] {
+                 std::vector<std::string> head;
+                 std::map<int, std::vector<std::string>> columns;
+                 int header_lines = 0;
+                 readTxtList(comments_list.string(), 1, head, header_lines,
+                             columns);
+             },
+             "blank header line or no valid text data.",
+             "text list comments only") &&
          ok;
     ok = expectFatal(
              [&] {
