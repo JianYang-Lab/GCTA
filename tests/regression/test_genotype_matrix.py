@@ -2,6 +2,7 @@
 
 import argparse
 import gzip
+import math
 import shutil
 from pathlib import Path
 
@@ -46,6 +47,15 @@ def check_updates(gcta, work):
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "Allele frequencies of 1 SNPs are updated" in log
     assert "Warning: allele frequencies of 11 SNPs have not been updated." in log
+
+    # The v2 path reads the last column of the update file as the frequency.
+    output = run_gcta(gcta, work, "freq_v2", ["--bfile", prefix, "--update-freq", frequency, "--freq"])
+    console = Path(f"{output}.console").read_text(encoding="utf-8")
+    assert "Accepted options:" not in console, "v2 --update-freq fell back to the legacy parser"
+    assert "Frequencies of 1 SNPs are updated." in console
+    rows = read_table(f"{output}.frq")
+    assert len(rows) == 2 and rows[1][1] == "rs0", f"unexpected rows: {rows}"
+    assert math.isclose(float(rows[1][5]), 0.4, rel_tol=2e-5, abs_tol=1e-6)
 
     reference = work / "reference.txt"
     reference.write_text("rs0 A\nrs1 G\n", encoding="utf-8")

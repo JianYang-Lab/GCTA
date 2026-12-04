@@ -139,8 +139,10 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
     }
 
     int max_fields = num_min_fields;
-    int require_fields = (field_return.size() > 0) ? (field_return[field_return.size() - 1] + 1) : 0;
-    require_fields = (max_fields > require_fields) ? max_fields : require_fields;
+    int require_fields = max_fields;
+    for (auto index : field_return) {
+        if (index >= 0 && index + 1 > require_fields) require_fields = index + 1;
+    }
 
     std::vector<std::string> marker_name, ref_allele;
     std::string line;
@@ -164,7 +166,12 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
             ref_allele.push_back(line_elements[1]);
         }
         for (auto index : field_return) {
-            list_fields.push_back(line_elements[index]);
+            int column = index;
+            if (column < 0) {
+                column = num_elements - 1;
+                while (column > 0 && line_elements[column].empty()) column--;
+            }
+            list_fields.push_back(line_elements[column]);
         }
     }
     allele_file.close();

@@ -348,7 +348,9 @@ void Geno::init_AF(std::string alleleFileName) {
     countMarkers.clear();
     if (!alleleFileName.empty()) {
         LOGGER.i(0, "Reading frequencies from [" + alleleFileName + "]...");
-        std::vector<int> field_return = {2};
+        // The frequency is the last column, so both the documented three-column
+        // file and a file with an extra allele column are read correctly.
+        std::vector<int> field_return = {-1};
         std::vector<std::string> fields;
         std::vector<bool> a_rev;
         marker->matchSNPListFile(alleleFileName, 3, field_return, fields, a_rev, false);
