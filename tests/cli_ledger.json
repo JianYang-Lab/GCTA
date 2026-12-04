@@ -334,10 +334,12 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.fastgwa_grammar"
+        "cli.v2_flags.fastgwa_grammar",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "error_tests": [
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -351,10 +353,12 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.fastgwa_grammar"
+        "cli.v2_flags.fastgwa_grammar",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "error_tests": [
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -612,10 +616,12 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.legacy_commands.cojo-sblup"
+        "cli.legacy_commands.cojo-sblup",
+        "error.dosage_cojo_sblup"
       ],
       "error_tests": [
-        "cli.flag_error.cojo"
+        "cli.flag_error.cojo",
+        "error.dosage_cojo_sblup"
       ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.cojo-sblup with decoded output/numeric checks.",
@@ -852,10 +858,12 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "format.beagle_dosage"
+        "format.beagle_dosage",
+        "error.dosage_cojo_sblup"
       ],
       "error_tests": [
-        "cli.flag_error.data"
+        "cli.flag_error.data",
+        "error.dosage_cojo_sblup"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -887,10 +895,12 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "format.mach_dosage"
+        "format.mach_dosage",
+        "error.dosage_cojo_sblup"
       ],
       "error_tests": [
-        "cli.flag_error.data"
+        "cli.flag_error.data",
+        "error.dosage_cojo_sblup"
       ],
       "evidence": "independent_oracle",
       "details": "Mapped existing behavioral scenario asserts this modifier through decoded numerical output and 1/4-thread agreement.",
@@ -1108,7 +1118,8 @@
       "status": "covered",
       "tests": [
         "cli.v2_flags.fastgwa_ge",
-        "analysis.fastgwa_he_envir"
+        "analysis.fastgwa_he_envir",
+        "analysis.fastgwa_matrix.vg_estimators"
       ],
       "error_tests": [
         "cli.flag_error.v2"
@@ -1456,10 +1467,12 @@
       "tests": [
         "workflow.fastgwa_lr",
         "model.lr_roundtrip",
-        "analysis.fastgwa_oracle.lr"
+        "analysis.fastgwa_oracle.lr",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "error_tests": [
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "evidence": "independent_oracle",
       "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
@@ -1475,10 +1488,13 @@
       "tests": [
         "workflow.fastgwa_mlm",
         "model.mlm_roundtrip",
-        "analysis.fastgwa_oracle.mlm"
+        "analysis.fastgwa_oracle.mlm",
+        "analysis.fastgwa_matrix.error_paths",
+        "analysis.fastgwa_matrix.vg_estimators"
       ],
       "error_tests": [
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "evidence": "independent_oracle",
       "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
@@ -1512,10 +1528,12 @@
       "tests": [
         "workflow.fastgwa_exact",
         "model.exact_roundtrip",
-        "analysis.fastgwa_oracle.exact"
+        "analysis.fastgwa_oracle.exact",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "error_tests": [
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "evidence": "independent_oracle",
       "details": "Independent numerical oracle computed in the test (see the mapped *_oracle / reml_grid tests); previously: Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone. Characterized outputs use the pre-existing checked-in tests/baselines/manifest.json provenance plus convergence, dimensions, and finite-value sanity checks.",
@@ -2058,7 +2076,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.legacy_commands.gwas-adj-pc"
+        "cli.legacy_commands.gwas-adj-pc",
+        "workflow.pcadjust_repeatability"
       ],
       "error_tests": [
         "cli.flag_error.population"
@@ -2273,7 +2292,8 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "cli.legacy_modifiers.dosage_controls"
+        "cli.legacy_modifiers.dosage_controls",
+        "analysis.genotype_matrix.legacy_updates"
       ],
       "error_tests": [
         "cli.flag_error.data"
@@ -2714,10 +2734,12 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.legacy_commands.mbat-set"
+        "cli.legacy_commands.mbat-set",
+        "analysis.mbat"
       ],
       "error_tests": [
-        "cli.flag_error.bat"
+        "cli.flag_error.bat",
+        "analysis.mbat"
       ],
       "evidence": "independent_oracle",
       "details": "Legacy terminal command asserted by cli.legacy_commands.mbat-set with decoded output/numeric checks.",
@@ -3008,7 +3030,8 @@
       "tests": [
         "grm.standard",
         "grm.weighted",
-        "legacy.grm_v1"
+        "legacy.grm_v1",
+        "cli.flag_error.grm"
       ],
       "error_tests": [
         "cli.flag_error.grm",
@@ -3665,7 +3688,8 @@
       "tests": [
         "workflow.mtcojo",
         "workflow.mtcojo_compressed_flip",
-        "workflow.mtcojo_internal_bxy"
+        "workflow.mtcojo_internal_bxy",
+        "workflow.mtcojo_reference_index_zero"
       ],
       "error_tests": [
         "cli.flag_error.v2"
@@ -4765,10 +4789,12 @@
       "status": "covered",
       "tests": [
         "binary.fastgwa_lr",
-        "binary.fastgwa_glmm"
+        "binary.fastgwa_glmm",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "error_tests": [
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "evidence": "format_decode",
       "details": "Asserts command-specific decoded output, numerical content, and/or exact diagnostic; not exit status alone.",
@@ -4799,10 +4825,12 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.fastgwa_exact"
+        "cli.v2_flags.fastgwa_exact",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "error_tests": [
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "analysis.fastgwa_matrix.error_paths"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
@@ -4917,7 +4945,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "workflow.simu_cc"
+        "workflow.simu_cc",
+        "cli.subcommands.families"
       ],
       "error_tests": [
         "cli.flag_error.simulation"
@@ -5017,7 +5046,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "workflow.simu_qt"
+        "workflow.simu_qt",
+        "cli.subcommands.families"
       ],
       "error_tests": [],
       "error_path_none": "bare boolean flag (OptionArity::Zero): both parsers accept it without validation, so no error path exists",
@@ -5050,7 +5080,8 @@
       "scope": "M2",
       "status": "covered",
       "tests": [
-        "workflow.simu_qt"
+        "workflow.simu_qt",
+        "cli.subcommands.families"
       ],
       "error_tests": [
         "cli.flag_error.simulation"
@@ -5231,10 +5262,12 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.components"
+        "cli.v2_flags.components",
+        "cli.flag_error.data"
       ],
       "error_tests": [
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "cli.flag_error.data"
       ],
       "evidence": "error_path",
       "details": "Runs --freq with --test-covar and a covariate file; asserts v2 dispatch, the empty-covariate diagnostic, and exit 0 instead of SIGFPE. The flag remains a developer diagnostic with no supported analysis semantics.",
@@ -5306,7 +5339,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.grm_merge"
+        "cli.v2_flags.grm_merge",
+        "analysis.grm_matrix.operations"
       ],
       "error_tests": [
         "cli.flag_error.v2"
@@ -5323,7 +5357,8 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.components"
+        "cli.v2_flags.components",
+        "analysis.genotype_matrix.legacy_updates"
       ],
       "error_tests": [
         "cli.flag_error.data",
@@ -5359,11 +5394,13 @@
       "scope": "M1",
       "status": "covered",
       "tests": [
-        "cli.v2_flags.components"
+        "cli.v2_flags.components",
+        "analysis.marker_matrix.ref_allele_edges"
       ],
       "error_tests": [
         "cli.flag_error.data",
-        "cli.flag_error.v2"
+        "cli.flag_error.v2",
+        "analysis.marker_matrix.ref_allele_edges"
       ],
       "evidence": "independent_oracle",
       "details": "Behavior asserted by the named v2 scenario with decoded output/numeric checks.",
