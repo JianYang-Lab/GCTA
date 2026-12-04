@@ -767,10 +767,13 @@ add_test(
         --build "${CMAKE_BINARY_DIR}"
         --run
 )
+# The ledger reruns its mapped tests in the same work directories, so the
+# nested run must not overlap any outer test.
 set_tests_properties(cli.ledger.coverage PROPERTIES
     LABELS "audit"
     TIMEOUT 120
     DEPENDS "${GCTA_LEDGER_DEPENDENCIES}"
+    RUN_SERIAL TRUE
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
 )
 
