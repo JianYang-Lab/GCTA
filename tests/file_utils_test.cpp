@@ -19,7 +19,8 @@ int fail(const char* message) {
 int main() {
     if (getFileName("plain") != "plain" || getFileName("/tmp/prefix") != "prefix") return fail("basename failed");
     if (getPathName("plain") != "" || getPathName("/tmp/prefix") != "/tmp") return fail("dirname failed");
-    if (joinPath("", "prefix") != "prefix" || joinPath("/tmp/", "prefix") != "/tmp/prefix") {
+    if (joinPath("", "prefix") != "prefix" || joinPath("/tmp/", "prefix") != "/tmp/prefix" ||
+        joinPath("/tmp", "prefix") != "/tmp/prefix") {
         return fail("path joining failed");
     }
 
