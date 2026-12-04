@@ -1685,6 +1685,13 @@ void Geno::resetLoop() {
 void Geno::freq64(uint64_t* genobuf, int num_marker) {
     const static uint64_t MASK = 6148914691236517205UL;
     if (bFreqFiltered) return;
+    // The MCREML path calls freq64 directly, before any filter has sized the
+    // frequency storage.
+    if (AFA1.empty()) {
+        AFA1.resize(marker->count_extract());
+        countMarkers.resize(marker->count_extract());
+        num_marker_freq = 0;
+    }
     if (isX) {
         freq64_x(genobuf, num_marker);
         return;

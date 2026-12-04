@@ -93,6 +93,20 @@ def check_vg_estimators(gcta, work):
     assert "Performing fastGWA mixed model association analysis..." in log
     assert Path(f"{fixed}.fastGWA").exists()
 
+    mcreml = run_gcta(
+        gcta,
+        work,
+        "mcreml",
+        ["--bfile", prefix, "--grm-sparse", sparse, "--fastGWA-mlm", "--pheno", pheno, "--est-vg", "MCREML"],
+    )
+    log = Path(f"{mcreml}.log").read_text(encoding="utf-8")
+    assert "Fitting MCREML" in log
+    assert "Vg = " in log
+    rows = read_table(f"{mcreml}.fastGWA")
+    assert rows[0][:5] == ["CHR", "SNP", "POS", "A1", "A2"]
+    assert len(rows) > 2
+    assert all(math.isfinite(float(row[8])) and math.isfinite(float(row[9])) for row in rows[1:])
+
     rel_only = run_gcta(
         gcta,
         work,
