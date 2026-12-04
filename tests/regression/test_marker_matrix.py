@@ -354,7 +354,7 @@ def check_ref_allele_edges(gcta, work):
 
     reference = work / "reference.txt"
     reference.write_text(
-        "rs0 G\nrs1 A\nrs2 g\nrs3 bad\nrs4\nrs5 G extra\nrs99 G\n",
+        "rs0 G\nrs1 A\nrs2 g\nrs3 bad\nrs4 A\nrs5 G extra\nrs99 G\n",
         encoding="utf-8",
     )
     output = run_gcta(
@@ -376,6 +376,17 @@ def check_ref_allele_edges(gcta, work):
     assert len(read_table(f"{output}.frq")) == 2
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "5 SNPs are removed due to mismatched SNP IDs or alleles." in log
+
+    # A reference file without an allele column is rejected with file and line.
+    no_allele = work / "no_allele.txt"
+    no_allele.write_text("rs0\nrs1\n", encoding="utf-8")
+    expect_diagnostic(
+        gcta,
+        work / "errors",
+        "reference_no_allele",
+        ["--bfile", prefix, "--update-ref-allele", no_allele, "--freq"],
+        f"the file [{no_allele}], line 1 has elements less than 2",
+    )
 
 
 def check_chromosome_filters(gcta, work):

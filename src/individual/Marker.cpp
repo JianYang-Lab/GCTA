@@ -146,21 +146,17 @@ void Marker::matchSNPListFile(std::string filename, int num_min_fields, const st
 
     std::vector<std::string> marker_name, ref_allele;
     std::string line;
-    std::vector<uint32_t> bad_lines;
     int num_line = 0;
     while (std::getline(allele_file, line)) {
         num_line++;
         std::vector<std::string> line_elements;
-        uint16_t num_elements;
         boost::split(line_elements, line, boost::is_any_of("\t "));
-        num_elements = line_elements.size();
+        int num_elements = static_cast<int>(line_elements.size());
         boost::replace_all(line_elements[num_elements - 1], "\r", "");
         if (num_elements < require_fields) {
-            bad_lines.push_back(num_line);
+            LOGGER.e(0, "the file [" + filename + "], line " + std::to_string(num_line) + " has elements less than " + std::to_string(require_fields));
         }
-        if (num_elements >= 1) {
-            marker_name.push_back(line_elements[0]);
-        }
+        marker_name.push_back(line_elements[0]);
 
         if (num_elements >= 2) {
             ref_allele.push_back(line_elements[1]);
