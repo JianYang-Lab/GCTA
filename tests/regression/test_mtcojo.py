@@ -491,6 +491,46 @@ def run_qc_badsnps(gcta, work_dir, threads):
     return result
 
 
+def run_reference_index_zero(gcta, work_dir, threads):
+    work_dir = Path(work_dir)
+    prefix, trait_list, bxy, reference, weights = make_fixture(work_dir)
+    bim_path = Path(f"{prefix}.bim")
+    bim_lines = bim_path.read_text(encoding="utf-8").splitlines()
+    fields = bim_lines[0].split()
+    fields[4], fields[5] = fields[5], fields[4]
+    bim_lines[0] = " ".join(fields)
+    bim_path.write_text("\n".join(bim_lines) + "\n", encoding="utf-8")
+    output = run_gcta(
+        gcta,
+        work_dir,
+        "mtcojo",
+        mtcojo_arguments(prefix, trait_list, bxy, reference, weights),
+        threads=threads,
+    )
+    check_zero_cross_intercept(output)
+    assert not Path(f"{output}.badsnps").exists()
+    result = Path(f"{output}.mtcojo.cma")
+    rows = read_table(result)
+    assert rows[0] == ["SNP", "A1", "A2", "freq", "b", "se", "p", "N", "bC", "bC_se", "bC_pval"]
+    assert len(rows) == MARKER_COUNT + 1
+    target = summary_statistics("Y")
+    covariate = summary_statistics("X")
+    row = rows[1]
+    assert row[:2] == ["rs0", "G"]
+    assert row[2:4] == ["A", "0.5"]
+    assert math.isclose(float(row[4]), -target[0]["b"], rel_tol=2e-5, abs_tol=1e-6)
+    assert math.isclose(float(row[5]), target[0]["se"], rel_tol=2e-5, abs_tol=1e-6)
+    assert math.isclose(float(row[6]), target[0]["p"], rel_tol=2e-5, abs_tol=1e-100)
+    expected_b = -(target[0]["b"] - BXY * covariate[0]["b"])
+    expected_se = math.sqrt(target[0]["se"] ** 2 + BXY**2 * covariate[0]["se"] ** 2)
+    expected_p = math.erfc(abs(expected_b / expected_se) / math.sqrt(2.0))
+    assert math.isclose(float(row[8]), expected_b, rel_tol=2e-5, abs_tol=1e-6)
+    assert math.isclose(float(row[9]), expected_se, rel_tol=2e-5, abs_tol=1e-6)
+    assert math.isclose(float(row[10]), expected_p, rel_tol=2e-5, abs_tol=1e-100)
+    assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
+    return result
+
+
 def run_clump_ld_prune(gcta, work_dir, threads):
     work_dir = Path(work_dir)
     markers = orthogonal_markers(64, INTERNAL_COUNT)
@@ -606,6 +646,7 @@ def main():
             "multi_covar_external_bxy",
             "compressed_ld",
             "qc_badsnps",
+            "reference_index_zero",
             "freq_overflow_error",
             "clump_ld_prune",
         ),
@@ -635,6 +676,7 @@ def main():
             "beta_heidi_shortfall": run_beta_heidi_shortfall,
             "multi_covar_external_bxy": run_multi_covar_external_bxy,
             "qc_badsnps": run_qc_badsnps,
+            "reference_index_zero": run_reference_index_zero,
             "clump_ld_prune": run_clump_ld_prune,
         }
         single = runners[args.scenario](args.gcta, Path(args.work) / "single", 1)

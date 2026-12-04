@@ -227,6 +227,7 @@ gcta_add_regression_test(workflow.mtcojo_multi_covar test_mtcojo.py
     multi_covar_external_bxy integration)
 gcta_add_regression_test(workflow.mtcojo_compressed_ld test_mtcojo.py compressed_ld integration)
 gcta_add_regression_test(workflow.mtcojo_qc_badsnps test_mtcojo.py qc_badsnps integration)
+gcta_add_regression_test(workflow.mtcojo_reference_index_zero test_mtcojo.py reference_index_zero integration)
 gcta_add_regression_test(error.mtcojo_freq_overflow test_mtcojo.py freq_overflow_error integration)
 gcta_add_regression_test(workflow.mtcojo_clump_prune test_mtcojo.py clump_ld_prune integration)
 gcta_add_regression_test(workflow.erm_std test_expression.py erm_std integration)

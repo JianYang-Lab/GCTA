@@ -88,7 +88,7 @@ std::vector<std::string> MRAnalysis::remove_bad_snps(std::vector<std::string> sn
         iter = plink_snp_name_map.find(snp_name[snp_remain[i]]);
         if (iter != plink_snp_name_map.end()) snpindx = iter->second;
         // Alleles
-        if (snpindx > 0) {
+        if (snpindx >= 0) {
             allelebuf.push_back(snp_ref_a1[snpindx]);
             allelebuf.push_back(snp_ref_a2[snpindx]);
         } else {
