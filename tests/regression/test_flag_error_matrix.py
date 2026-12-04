@@ -118,17 +118,6 @@ FAMILY_NO_VALIDATION = {
 }
 
 
-# Error forms that cannot be asserted because the current implementation reads
-# past an empty value vector and crashes without a diagnostic.
-UNCOVERED = {
-    "--test-covar": (
-        "v2",
-        "flag alone",
-        "Covar::registerOption reads values[0] of an empty list (SIGSEGV)",
-    ),
-}
-
-
 def region_diagnostic(option):
     return f"Error: \n the second parameter of {option} is distance in Kb unit. It should take value between 1 and 1e5."
 
@@ -392,6 +381,13 @@ CASES = {
         ),
         ("--max-maf", "nonnumeric", ["--max-maf", "abc"], "abort", "what():  stof"),
         ("--max-maf", "range", ["--max-maf", "0"], "error", "Error: \n  --max-maf should be > 0.\n"),
+        (
+            "--test-covar",
+            "missing",
+            ["--test-covar"],
+            "error",
+            "Error: no --test-covar parameter found",
+        ),
         ("--out", "missing", ["--out"], "error", 'Error: no output file name is specified in the "--out" option'),
     ),
     "grm": (
@@ -2024,9 +2020,6 @@ def run_scenario(gcta, work, scenario, entries):
         f"{counts['error']} error diagnostics, {counts['abort']} abort diagnostics, "
         f"{counts['accepted']} accepted no-ops"
     )
-    for flag, (family, form, reason) in UNCOVERED.items():
-        if family == scenario:
-            print(f"uncovered: {flag} ({form}): {reason}")
     if scenario == "v2":
         accepted = sorted({entry[0] for entry in entries if entry[3] == "accepted"})
         print(

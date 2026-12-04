@@ -814,6 +814,9 @@ int Covar::registerOption(std::map<std::string, std::vector<std::string>>& optio
     }
 
     if (options_in.find("--test-covar") != options_in.end()) {
+        if (options_in["--test-covar"].empty()) {
+            LOGGER.e(0, "no --test-covar parameter found");
+        }
         std::string filename = options_in["--test-covar"][0];
         std::vector<std::string> samples;
         Covar::read_covar(filename, samples);
