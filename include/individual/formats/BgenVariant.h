@@ -49,11 +49,23 @@ class BgenVariant {
 
 inline BgenDosage BgenVariant::dosage_at(uint32_t sample_index) const {
     const uint8_t bits = probability_bits();
-    const uint64_t mask = (1U << bits) - 1;
+    const uint64_t mask = (1ULL << bits) - 1;
     const uint32_t start_bits = sample_index * bits * 2;
-    uint64_t packed;
-    std::memcpy(&packed, probabilities() + start_bits / CHAR_BIT, sizeof(packed));
-    packed >>= start_bits % CHAR_BIT;
+    const uint32_t bit_offset = start_bits % CHAR_BIT;
+    const uint8_t* source = probabilities() + start_bits / CHAR_BIT;
+    // Load only the bytes the two probabilities occupy so trailing samples stay
+    // inside probability_bytes().
+    const uint32_t need_bytes = (bit_offset + 2u * bits + CHAR_BIT - 1u) / CHAR_BIT;
+    uint64_t packed = 0;
+    std::memcpy(&packed, source, need_bytes < sizeof(packed) ? need_bytes : sizeof(packed));
+    packed >>= bit_offset;
+    if (need_bytes > sizeof(packed)) {
+        // Wide probabilities with a nonzero bit offset can span 65..71 bits, so
+        // the bits past the first word sit in a ninth source byte.
+        uint64_t tail = 0;
+        std::memcpy(&tail, source + sizeof(packed), need_bytes - sizeof(packed));
+        packed |= tail << (CHAR_BIT * sizeof(packed) - bit_offset);
+    }
     const uint32_t prob1 = packed & mask;
     const uint32_t prob2 = (packed >> bits) & mask;
     if (is_phased_) {

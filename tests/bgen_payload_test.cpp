@@ -5,6 +5,7 @@
 #include <zstd.h>
 
 #include <algorithm>
+#include <climits>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -146,6 +147,130 @@ bool check_variant(bool phased) {
                  "variant dosage information differs");
 }
 
+// Independent dosage fixture: packs the chosen probabilities LSB-first the way
+// the BGEN format stores them and derives expected dosages directly from those
+// values, never by decoding bytes with dosage_at.
+struct DosageFixture {
+    std::vector<uint8_t> payload;
+    std::vector<uint8_t> probabilities;
+    std::vector<BgenDosage> dosages;
+};
+
+DosageFixture dosage_fixture(uint8_t bits, bool phased, const std::vector<std::pair<uint32_t, uint32_t>>& probabilities) {
+    DosageFixture fixture;
+    append(fixture.payload, static_cast<uint32_t>(probabilities.size()));
+    append(fixture.payload, static_cast<uint16_t>(2));
+    append(fixture.payload, static_cast<uint8_t>(2));
+    append(fixture.payload, static_cast<uint8_t>(2));
+    for (size_t index = 0; index < probabilities.size(); index++) append(fixture.payload, static_cast<uint8_t>(2));
+    append(fixture.payload, static_cast<uint8_t>(phased ? 1 : 0));
+    append(fixture.payload, static_cast<uint8_t>(bits));
+    fixture.probabilities.assign((2 * probabilities.size() * bits + CHAR_BIT - 1) / CHAR_BIT, 0);
+    size_t bit_position = 0;
+    for (const auto& pair : probabilities) {
+        for (const uint32_t value : {pair.first, pair.second}) {
+            for (uint8_t bit = 0; bit < bits; bit++) {
+                if ((value >> bit) & 1u) {
+                    fixture.probabilities[bit_position / CHAR_BIT] |=
+                        static_cast<uint8_t>(1u << (bit_position % CHAR_BIT));
+                }
+                bit_position++;
+            }
+        }
+    }
+    fixture.payload.insert(
+        fixture.payload.end(), fixture.probabilities.begin(), fixture.probabilities.end());
+    for (const auto& pair : probabilities) {
+        const uint32_t prob1 = pair.first;
+        const uint32_t prob2 = pair.second;
+        if (phased) {
+            fixture.dosages.push_back({prob1 + prob2, 2u * prob1 * prob2});
+        } else {
+            fixture.dosages.push_back({2u * prob1 + prob2, 2u * prob1});
+        }
+    }
+    return fixture;
+}
+
+bool check_dosages(uint8_t bits, bool phased, const std::vector<std::pair<uint32_t, uint32_t>>& probabilities,
+                   int compression, std::vector<BgenDosage>& observed) {
+    const DosageFixture fixture = dosage_fixture(bits, phased, probabilities);
+    const auto record = variant_record(fixture.payload, compression);
+    BgenVariant variant(compression, record.data(), "test SNP.", static_cast<uint32_t>(probabilities.size()));
+    if (!check(variant.samples() == probabilities.size(), "dosage fixture sample count differs") ||
+        !check(variant.probability_bits() == bits, "dosage fixture probability width differs") ||
+        !check(variant.probability_bytes() == fixture.probabilities.size(), "dosage fixture probability size differs") ||
+        !check(std::equal(fixture.probabilities.begin(), fixture.probabilities.end(), variant.probabilities()),
+               "dosage fixture probabilities differ")) {
+        return false;
+    }
+
+    observed.clear();
+    for (uint32_t sample = 0; sample < probabilities.size(); sample++) {
+        const BgenDosage dosage = variant.dosage_at(sample);
+        const BgenDosage expected = fixture.dosages[sample];
+        if (!check(dosage.value_ == expected.value_ && dosage.fij_ == expected.fij_,
+                   ("dosage differs from the fixture expectation at sample " + std::to_string(sample)).c_str())) {
+            return false;
+        }
+        observed.push_back(dosage);
+    }
+    return true;
+}
+
+bool check_unaligned_dosages() {
+    // Five-bit probabilities: every pair spans 10 bits, so samples 1..3 and 5..6
+    // start mid-byte and the last pair ends exactly at the buffer end.
+    const std::vector<std::pair<uint32_t, uint32_t>> probabilities{
+        {31, 0}, {0, 31}, {31, 31}, {17, 5}, {5, 17}, {1, 2}, {31, 31}};
+    std::vector<BgenDosage> observed;
+    if (!check_dosages(5, false, probabilities, 1, observed)) return false;
+    return check(observed[0].value_ == 62 && observed[0].fij_ == 62 &&
+                     observed[5].value_ == 4 && observed[5].fij_ == 2 &&
+                     observed[6].value_ == 93 && observed[6].fij_ == 62,
+                 "hand-computed unaligned dosage anchors differ");
+}
+
+bool check_wide_dosages() {
+    // 32-bit probabilities: every pair spans a full 64-bit word; values with the
+    // top bits set check the width-32 mask and reading through the last byte.
+    const std::vector<std::pair<uint32_t, uint32_t>> probabilities{
+        {1, 2}, {0x80000000u, 0}, {0x40000000u, 0x20000001u}, {0xFFFFFFFFu, 0x80000000u}, {0x12345678u, 0x9ABCDEF0u}};
+    std::vector<BgenDosage> observed;
+    if (!check_dosages(32, true, probabilities, 0, observed)) return false;
+    return check(observed[0].value_ == 3 && observed[0].fij_ == 4 &&
+                     observed[1].value_ == 0x80000000u && observed[1].fij_ == 0 &&
+                     observed[2].value_ == 0x60000001u && observed[2].fij_ == 0x80000000u &&
+                     observed[3].value_ == 0x7FFFFFFFu && observed[3].fij_ == 0,
+                 "hand-computed wide dosage anchors differ");
+}
+
+bool check_dosage_widths() {
+    // Every width 1..32 in both phases, reading every sample including the last:
+    // the trailing pair ends at probability_bytes() exactly, so any past-the-end
+    // load shows up under sanitizers.
+    for (uint8_t bits = 1; bits <= 32; bits++) {
+        const uint32_t max_probability = bits >= 32 ? 0xFFFFFFFFu : ((1u << bits) - 1u);
+        std::vector<std::pair<uint32_t, uint32_t>> probabilities;
+        probabilities.reserve(9);
+        for (uint32_t sample = 0; sample < 9; sample++) {
+            uint32_t prob1 = (2654435761u * (sample + 3) + (bits << 8)) & max_probability;
+            uint32_t prob2 = (0x9E3779B9u * (sample * 7 + 1) + bits) & max_probability;
+            if (sample == 4 || sample == 8) {
+                prob1 = max_probability;
+                prob2 = max_probability;
+            } else if (sample == 0) {
+                prob2 = 0;
+            }
+            probabilities.push_back({prob1, prob2});
+        }
+        std::vector<BgenDosage> observed;
+        if (!check_dosages(bits, false, probabilities, 0, observed)) return false;
+        if (!check_dosages(bits, true, probabilities, bits % 3 == 0 ? 1 : 0, observed)) return false;
+    }
+    return true;
+}
+
 #ifndef _WIN32
 bool expect_fatal(const std::function<void()>& action, const std::string& diagnostic) {
     static int case_index = 0;
@@ -197,6 +322,9 @@ int main() {
     BgenPayload empty_payload(0, empty_record.data(), "empty SNP.");
     if (!check_contents(empty_payload, empty)) return 1;
     if (!check_variant(false) || !check_variant(true)) return 1;
+    if (!check_unaligned_dosages()) return 1;
+    if (!check_wide_dosages()) return 1;
+    if (!check_dosage_widths()) return 1;
 
 #ifndef _WIN32
     const std::vector<uint8_t> expected{1, 2, 3, 4, 5};

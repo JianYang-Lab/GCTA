@@ -36,6 +36,10 @@ export LD_PRELOAD="${ASAN_LIBRARY}"
 export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
 ctest --test-dir "${BUILD}" --output-on-failure -j "${JOBS}" -L integration
 
+# The unit label is not ASan-clean yet (analysis.cojo), but bgen.payload decodes
+# heap-allocated BGEN payloads and must stay bounds-checked.
+ctest --test-dir "${BUILD}" --output-on-failure -j "${JOBS}" -R '^bgen.payload$'
+
 # LSan cannot run through ctest because the test environment rewrites LD_PRELOAD,
 # so drive the leak-sensitive scenarios through a wrapper that sets it directly.
 unset LD_PRELOAD
