@@ -78,8 +78,8 @@ def check_qtl_generated_effects(gcta, work_dir, threads):
     par_rows = read_table(output.with_suffix(".par"))
     assert par_rows[0] == ["QTL", "RefAllele", "Frequency", "Effect"]
     assert [row[0] for row in par_rows[1:]] == ["rs1", "rs2"]
-    # Without the differential harness preload the production RNG differs per process,
-    # so assert validity here rather than 1/4-thread equality.
+    # --simu-seed drives the production RNG, so generated effects are checked
+    # for validity here and for repeatability in the subcommand-family scenario.
     effects = [float(row[3]) for row in par_rows[1:]]
     assert all(math.isfinite(effect) and effect != 0.0 for effect in effects)
     check_quantitative_phenotypes(output.with_suffix(".phen"))

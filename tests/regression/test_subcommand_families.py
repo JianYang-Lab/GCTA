@@ -506,11 +506,19 @@ def check_simulation(gcta, work):
                 f"{name}_{threads}",
                 new_arguments,
                 old_arguments,
-                (".par",),
+                (".par", ".phen"),
                 threads=threads,
             )
-            # The simulated phenotypes are drawn from the process RNG, so the
-            # existing oracle compares their layout rather than their values.
+            # Both seeded runs must reproduce the simulated values byte for byte.
+            repeat_output = run_gcta(
+                gcta,
+                work,
+                f"{name}_{threads}_repeat",
+                new_arguments,
+                threads=threads,
+            )
+            for suffix in (".par", ".phen"):
+                assert Path(f"{new_output}{suffix}").read_bytes() == Path(f"{repeat_output}{suffix}").read_bytes()
             new_rows = read_table(Path(f"{new_output}.phen"))
             old_rows = read_table(Path(f"{old_output}.phen"))
             assert len(new_rows) == len(old_rows)

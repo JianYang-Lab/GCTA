@@ -13,6 +13,20 @@ namespace {
 std::random_device ran_device;
 std::mt19937 gen(ran_device());
 std::uniform_real_distribution<double> u_dis(0, 1);
+int active_seed = 0;
+bool has_active_seed = false;
+
+bool activateSeed(int idum) {
+    if (has_active_seed && active_seed == idum) return false;
+    // The default simulation seed is the negative of a time value; a negative
+    // idum keeps the legacy random-per-process behaviour.
+    const unsigned int stream_seed = idum < 0 ? ran_device() : static_cast<unsigned int>(idum);
+    gen.seed(stream_seed);
+    u_dis.reset();
+    active_seed = idum;
+    has_active_seed = true;
+    return true;
+}
 
 } // namespace
 
@@ -26,6 +40,7 @@ int RandomNormal::randSeed() {
 }
 
 double RandomNormal::ran1(int& idum) {
+    activateSeed(idum);
     return u_dis(gen);
 }
 
@@ -34,7 +49,7 @@ double RandomNormal::gasdev(int& idum) {
     static double gset;
     double fac, rsq, v1, v2;
 
-    if (idum < 0) iset = 0;
+    if (activateSeed(idum)) iset = 0;
     if (iset == 0) {
         do {
             v1 = 2.0 * ran1(idum) - 1.0;
