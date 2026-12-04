@@ -11,12 +11,7 @@ must stay byte-identical to the pinned reference binary.
 | ID | Symptom | Location | Found by |
 |---|---|---|---|
 | K1 | `--est-vg MCREML` segfaults in `Geno::freq64`; the whole MCREML path (`fitREML`, `MCREML`, `genRandY`, `estBeta` in FastFAM) cannot run | `src/analysis/fastgwa/FastFAM.cpp` | manual reproduction during the fastGWA matrix work |
-| K2 | The v2 `--update-freq` path always throws `std::invalid_argument`: `Geno::init_AF` reads `fields` although `Marker::matchSNPListFile` never fills it | `src/individual/Geno.cpp` | `tests/regression/test_genotype_matrix.py` (`legacy_updates`) |
-| K3 | `GenotypeData::filter_impRsq` segfaults when `impRsq_` is empty, after printing the imputation-RSQ warning | `src/individual/GenotypeData.cpp` | `tests/regression/test_genotype_matrix.py` |
-| K4 | `Marker::matchSNPListFile` segfaults when the reference-allele file has no allele column | `src/individual/Marker.cpp` | `tests/regression/test_marker_matrix.py` |
 | K5 | fastGWA text and `.snpinfo` outputs are opened with a `.bad()` check, so a blocked output path silently succeeds; the `.grm.inv` and c-inf `fopen` results are never checked | `src/analysis/fastgwa/FastFAM.cpp` | `tests/regression/test_fastgwa_matrix.py` (`error_paths`) |
-| K6 | `GRM::unify_grm` joins the output directory and the basename without a path separator | `src/analysis/grm/GRM.cpp` | `tests/regression/test_grm_matrix.py` (`grm_operations`) |
-| K7 | The header scan of the option-list reader reaches EOF with an empty `line` and calls `line.at(found)`, which throws `std::out_of_range`; the error branches after it are unreachable | `src/cli/OptionFile.cpp` | `tests/option_file_edges_test.cpp` |
 | K8 | `remove_bad_snps` tests `snpindx > 0`, so a reference SNP found at index 0 is treated as not found | `src/analysis/mendelian_randomization/MTCOJO.cpp` | code review during the GSMR fix |
 | K9 | The bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction; this is pinned legacy behavior that the `hereg-bivar` oracle reproduces | `src/analysis/he/HEBivariate.cpp` | `tests/regression/test_he_matrix.py` |
 | K10 | `--dosage-mach` or `--dosage-beagle` together with `--cojo-sblup` segfaults because dosage data has no hard-call state; the pinned reference binary has the same defect | `src/cli/LegacyOptions.cpp` dispatch | differential campaign, 2026-11 |
@@ -25,9 +20,6 @@ must stay byte-identical to the pinned reference binary.
 | K13 | MBAT prints "Error, all eigenvector are negative" and continues instead of exiting | `src/analysis/fastbat/MBAT.cpp` | code review, 2026-12 |
 | K14 | A PgenReader leak is known and not suppressed; the LSan check only runs workflows that do not load genotype data | `tests/run_sanitizer.sh` | Sanitizer gate |
 | K15 | `--ld-step` sets `ldSearch`, which no dispatch reads | `src/cli/LegacyLdOptions.cpp` | subcommand work, 2026-12 |
-| K16 | `joinPath` computes a path separator but never inserts it; it returns `dir + path`, so callers must pass a directory that already ends with a separator | `src/infra/file_utils.cpp` | infra review, 2026-12 |
-| K17 | `--make-grm-alg` without a value crashes with SIGSEGV: `GRM::registerOption` reads `values[0]` of an empty list | `src/analysis/grm/GRM.cpp` | `cli.flag_error.grm` |
-| K18 | `--test-covar` on its own crashes with SIGSEGV: `Covar::registerOption` reads `values[0]` of an empty list | `src/individual/Covar.cpp` | `cli.flag_error.data` |
 
 ## Preserved legacy quirks
 
@@ -62,6 +54,10 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K2, K3, K4, K6, K7, K16, K17, K18: the data and CLI fix batch from
+  December 2026 (v2 `--update-freq` column, empty imputation RSQ, short
+  reference-allele lines, unified GRM paths and `joinPath`, option-list EOF,
+  and missing values for `--make-grm-alg` and `--test-covar`).
 - `0c4d0e8`: out-of-bounds reads in GSMR (`conservativeResize` shrank the row
   space that `meta_snp_name_map_` still indexes), in bivariate HE (per-trait
   cursors advanced past the filtered keep lists), in MTCOJO (a pre-QC SNP
