@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+
+"""Differential tests for the migration-period `next cojo` command tree.
+
+Every artifacts scenario runs the legacy raw-flag invocation and the
+`gcta64 next cojo ...` invocation of the same analysis and compares the
+primary artifacts byte for byte. Logs and console output are not compared:
+the new entry point does not reproduce the legacy banner or footer. The
+errors scenario pins the parse contract: help exits 0, usage errors exit 2
+without creating a log file, and runtime analysis failures keep exit 1.
+"""
+
+import argparse
+import os
+import subprocess
+from pathlib import Path
+
+from gcta_runner import run_gcta
+from test_cojo_matrix import CAUSAL, MARKER_COUNT, simulate
+
+SCENARIOS = (
+    "artifacts",
+    "errors",
+)
+
+SELECT_ARTIFACTS = (".jma.cojo", ".cma.cojo", ".ldr.cojo")
+JOINT_ARTIFACTS = (".jma.cojo", ".ldr.cojo")
+
+
+def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
+    """Runs `gcta64 next ...` and returns the process return code."""
+    work_dir = Path(work_dir).resolve()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = str(threads)
+    environment["OMP_DYNAMIC"] = "FALSE"
+    environment["MKL_NUM_THREADS"] = str(threads)
+    environment["MKL_DYNAMIC"] = "FALSE"
+    command = [
+        str(Path(gcta).resolve()),
+        "next",
+        *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),
+    ]
+    result = subprocess.run(
+        command,
+        cwd=work_dir,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    (work_dir / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    return result.returncode
+
+
+def assert_artifacts_equal(old_prefix, new_prefix, suffixes):
+    for suffix in suffixes:
+        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+
+
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
+    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+    new_prefix = run_gcta(
+        gcta,
+        work,
+        f"{name}_next",
+        ["next", "cojo", *new_arguments],
+        threads=threads,
+        thread_flag="--threads",
+    )
+    assert_artifacts_equal(old_prefix, new_prefix, suffixes)
+    print(f"Passed next cojo equivalence: {name}")
+
+
+def check_artifacts(gcta, work):
+    prefix, meta = simulate(work, "family")
+    null_prefix, null_meta = simulate(work, "null", causal=())
+    given = Path(work) / "input" / "given.txt"
+    given.write_text(f"rs{CAUSAL[0]}\nrs{CAUSAL[1]}\n", encoding="utf-8")
+    extracted = Path(work) / "input" / "extracted.txt"
+    extracted.write_text("".join(f"rs{marker}\n" for marker in range(1, MARKER_COUNT, 2)), encoding="utf-8")
+
+    summary = ["--bfile", prefix, "--summary-file", meta]
+    legacy = ["--bfile", prefix, "--cojo-file", meta]
+
+    check_pair(
+        gcta,
+        work,
+        "select_stepwise",
+        [*legacy, "--cojo-slct", "--cojo-p", 0.002],
+        ["select", *summary, "--p-cutoff", 0.002],
+        SELECT_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "select_forward",
+        [*legacy, "--cojo-forward", "--cojo-p", 0.002],
+        ["select", *summary, "--method", "forward", "--p-cutoff", 0.002],
+        SELECT_ARTIFACTS,
+    )
+    # The legacy top-SNPs+backward combination forced the working p cutoff to
+    # 0.5; the new CLI expresses the same analysis with --p-cutoff 0.5.
+    check_pair(
+        gcta,
+        work,
+        "backward_top_snps",
+        [*legacy, "--cojo-backward", "--cojo-top-SNPs", 3],
+        ["select", *summary, "--method", "backward", "--p-cutoff", 0.5],
+        JOINT_ARTIFACTS,
+        threads=4,
+    )
+    # Legacy joint+backward ran backward selection and wrote only the joint
+    # artifacts; the new equivalent is `select --method backward`.
+    check_pair(
+        gcta,
+        work,
+        "joint_backward",
+        [*legacy, "--cojo-joint", "--cojo-backward", "--cojo-p", 0.002],
+        ["select", *summary, "--method", "backward", "--p-cutoff", 0.002],
+        JOINT_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "select_top_snps",
+        [*legacy, "--cojo-slct", "--cojo-top-SNPs", 2],
+        ["select", *summary, "--top-snps", 2],
+        SELECT_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "select_modifiers",
+        [*legacy, "--cojo-slct", "--cojo-p", 0.002, "--cojo-collinear", 0.95, "--cojo-wind", 5000],
+        ["select", *summary, "--p-cutoff", 0.002, "--collinearity", 0.95, "--window-kb", 5000],
+        SELECT_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "select_filters",
+        [*legacy, "--cojo-slct", "--cojo-p", 0.002, "--extract", extracted, "--maf", 0.1],
+        ["select", *summary, "--p-cutoff", 0.002, "--extract", extracted, "--maf", 0.1],
+        SELECT_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "joint",
+        [*legacy, "--cojo-joint"],
+        ["joint", *summary],
+        JOINT_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "joint_genomic_control",
+        [*legacy, "--cojo-joint", "--cojo-gc", 2.0],
+        ["joint", *summary, "--genomic-control", 2.0],
+        JOINT_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "joint_genomic_control_auto",
+        [*legacy, "--cojo-joint", "--cojo-gc"],
+        ["joint", *summary, "--genomic-control", "auto"],
+        JOINT_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "conditional_restricted",
+        [*legacy, "--cojo-cond", given, "--restrict-output-pC", 0.001],
+        ["cond", given, *summary, "--conditional-output-p", 0.001],
+        (".given.cojo", ".cma.cojo"),
+    )
+    check_pair(
+        gcta,
+        work,
+        "sblup",
+        [*legacy, "--cojo-sblup", 0.05],
+        ["sblup", 0.05, *summary],
+        (".sblup.cojo",),
+        threads=4,
+    )
+
+    # The no-signal run writes none of the primary artifacts on both paths.
+    null_legacy = run_gcta(
+        gcta,
+        work,
+        "no_signal_legacy",
+        ["--bfile", null_prefix, "--cojo-file", null_meta, "--cojo-slct", "--cojo-p", 1e-5],
+    )
+    null_next = run_gcta(
+        gcta,
+        work,
+        "no_signal_next",
+        ["next", "cojo", "select", "--bfile", null_prefix, "--summary-file", null_meta, "--p-cutoff", 1e-5],
+        thread_flag="--threads",
+    )
+    for suffix in SELECT_ARTIFACTS:
+        assert not Path(f"{null_legacy}{suffix}").exists(), f"no-signal legacy wrote {suffix}"
+        assert not Path(f"{null_next}{suffix}").exists(), f"no-signal next wrote {suffix}"
+    print("Passed next cojo equivalence: no_signal")
+
+
+def check_errors(gcta, work):
+    prefix, meta = simulate(work, "family")
+    given_empty = Path(work) / "input" / "empty.txt"
+    given_empty.write_text("", encoding="utf-8")
+
+    cojo = ["cojo"]
+    summary = ["--summary-file", meta]
+
+    # Help exits 0 and does not create a log.
+    help_code = run_next(gcta, work, "help_select", [*cojo, "select", "--help"])
+    assert help_code == 0, f"select --help: expected exit 0, got {help_code}"
+    assert not (work / "select.log").exists(), "select --help must not create a log"
+    assert (work / "help_select.console").read_text(encoding="utf-8"), "select --help printed nothing"
+    help_code = run_next(gcta, work, "help_root", [*cojo, "--help"])
+    assert help_code == 0, f"next cojo --help: expected exit 0, got {help_code}"
+
+    def expect_error(name, arguments, threads=1):
+        output = Path(work) / name
+        code = run_next(gcta, work, name, [*cojo, *arguments], threads=threads)
+        assert code == 2, f"{name}: expected usage error exit 2, got {code}"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
+
+    expect_error("missing_summary", ["select", "--bfile", prefix, "--out", "missing_summary", "--threads", 1])
+    expect_error("missing_out", ["select", "--bfile", prefix, *summary, "--threads", 1])
+    expect_error(
+        "both_inputs",
+        ["select", "--bfile", prefix, "--mbfile", prefix, *summary, "--out", "both_inputs", "--threads", 1],
+    )
+    expect_error("no_input", ["select", *summary, "--out", "no_input", "--threads", 1])
+    expect_error(
+        "top_and_p",
+        [
+            "select",
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "top_and_p",
+            "--top-snps",
+            2,
+            "--p-cutoff",
+            0.002,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "backward_top",
+        [
+            "select",
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "backward_top",
+            "--method",
+            "backward",
+            "--top-snps",
+            3,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "backward_conditional_output",
+        [
+            "select",
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "backward_conditional_output",
+            "--method",
+            "backward",
+            "--conditional-output-p",
+            0.01,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "p_above_ceiling",
+        ["select", "--bfile", prefix, *summary, "--out", "p_above_ceiling", "--p-cutoff", 0.06, "--threads", 1],
+    )
+    expect_error(
+        "window_below_floor",
+        ["select", "--bfile", prefix, *summary, "--out", "window_below_floor", "--window-kb", 50, "--threads", 1],
+    )
+    expect_error(
+        "maf_above_half",
+        ["select", "--bfile", prefix, *summary, "--out", "maf_above_half", "--maf", 0.8, "--threads", 1],
+    )
+    expect_error(
+        "max_maf_zero", ["select", "--bfile", prefix, *summary, "--out", "max_maf_zero", "--max-maf", 0, "--threads", 1]
+    )
+    expect_error(
+        "genomic_control_out_of_range",
+        [
+            "joint",
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "genomic_control_out_of_range",
+            "--genomic-control",
+            20,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "sblup_negative_lambda",
+        ["sblup", -1, "--bfile", prefix, *summary, "--out", "sblup_negative_lambda", "--threads", 1],
+    )
+    expect_error(
+        "joint_rejects_selection",
+        ["joint", "--bfile", prefix, *summary, "--out", "joint_rejects_selection", "--p-cutoff", 0.001, "--threads", 1],
+    )
+    expect_error(
+        "sblup_rejects_genomic_control",
+        [
+            "sblup",
+            0.05,
+            "--bfile",
+            prefix,
+            *summary,
+            "--out",
+            "sblup_rejects_genomic_control",
+            "--genomic-control",
+            2,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "legacy_flag_rejected",
+        ["select", "--bfile", prefix, *summary, "--out", "legacy_flag_rejected", "--cojo-slct", "--threads", 1],
+    )
+    expect_error("threads_zero", ["select", "--bfile", prefix, *summary, "--out", "threads_zero", "--threads", 0])
+    expect_error("unknown_action", ["merge", "--bfile", prefix, *summary, "--out", "unknown_action"])
+
+    # `next` only implements the cojo family during the migration.
+    code = run_next(gcta, work, "next_without_cojo", ["greml"])
+    assert code == 2, f"next without cojo: expected exit 2, got {code}"
+
+    # Runtime analysis failures keep the legacy diagnostics and exit code 1.
+    runtime_out = Path(work) / "runtime_empty_given"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_empty_given",
+        [*cojo, "cond", given_empty, "--bfile", prefix, *summary, "--out", "runtime_empty_given", "--threads", 1],
+    )
+    assert code == 1, f"runtime error: expected exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
+    console = (work / "runtime_empty_given.console").read_text(encoding="utf-8")
+    assert "failed to read any SNP from the file" in console, console
+
+    print("Passed next cojo error matrix")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="GCTA new-CLI COJO regression matrix")
+    parser.add_argument("--gcta", required=True)
+    parser.add_argument("--data")
+    parser.add_argument("--work", required=True)
+    parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    args = parser.parse_args()
+    work = Path(args.work) / args.scenario
+    work.mkdir(parents=True, exist_ok=True)
+
+    checks = {
+        "artifacts": check_artifacts,
+        "errors": check_errors,
+    }
+    checks[args.scenario](args.gcta, work)
+    print(f"Passed new-CLI COJO scenario: {args.scenario}")
+
+
+if __name__ == "__main__":
+    main()

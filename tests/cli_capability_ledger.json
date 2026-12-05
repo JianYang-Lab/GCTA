@@ -1,13 +1,18 @@
 {
   "schema_version": 1,
   "spec": "docs/development/cli_redesign/cojo.md",
-  "status": "spec-only",
+  "status": "migration",
+  "implementation_tests": [
+    "cli.cojo_cli",
+    "cli.next_cojo.artifacts",
+    "cli.next_cojo.errors"
+  ],
   "notes": [
-    "First slice of the CLI redesign: the cojo action family only, specified but not wired into the implementation.",
+    "First slice of the CLI redesign: the cojo action family, implemented for the migration period as `gcta64 next cojo select|joint|cond|sblup ...`; raw flags and the legacy `cojo` subcommand keep their legacy parser, diagnostics and byte-identical reference behavior.",
     "The legacy binary stays byte-identical to the reference; no legacy trigger precedence is reproduced bug-for-bug.",
     "Every capability maps onto the existing COJOWorkflow::Options fields; no analysis-layer CLI types are added.",
     "Oracle ctest names reference existing tests only; new-CLI tests are added by the implementation slice, not invented here.",
-    "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit)."
+    "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the migration status additionally requires every implementation_tests entry to exist."
   ],
   "input_rule": {
     "exactly_one": ["--bfile", "--mbfile"],
@@ -322,29 +327,29 @@
       "id": "joint+cond",
       "legacy": "the selection/joint trigger was checked first, so --cojo-cond with --cojo-joint silently ignored the conditional SNP list",
       "resolution": "separate actions; one action per invocation, so the combination cannot be expressed",
-      "oracle_tests": [],
-      "coverage_note": "the silent-ignore precedence is pinned by no existing test; new-CLI rejection coverage lands with the implementation slice"
+      "oracle_tests": ["cli.cojo_cli", "cli.next_cojo.errors"],
+      "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.next_cojo.errors pins unknown-option rejection"
     },
     {
       "id": "cond+sblup",
       "legacy": "the conditional branch was checked before the sblup branch, so --cojo-cond with --cojo-sblup silently ignored sblup",
       "resolution": "separate actions; one action per invocation, so the combination cannot be expressed",
-      "oracle_tests": [],
-      "coverage_note": "the silent-ignore precedence is pinned by no existing test; new-CLI rejection coverage lands with the implementation slice"
+      "oracle_tests": ["cli.cojo_cli", "cli.next_cojo.errors"],
+      "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.next_cojo.errors pins unknown-option rejection"
     },
     {
       "id": "top+p",
       "legacy": "--cojo-top-SNPs forced the working p cutoff to 0.5 and silently overrode --cojo-p",
       "resolution": "--top-snps and --p-cutoff are mutually exclusive on select; the workflow keeps forcing p_cutoff_ = 0.5 when top_snps_ >= 0",
-      "oracle_tests": ["analysis.cojo_matrix.top_snps"],
-      "coverage_note": "the oracle asserts the exact forced-cutoff diagnostic and the selection result"
+      "oracle_tests": ["analysis.cojo_matrix.top_snps", "cli.cojo_cli"],
+      "coverage_note": "the oracle asserts the exact forced-cutoff diagnostic and the selection result; cli.cojo_cli pins the parser-level mutual exclusion"
     },
     {
       "id": "top+backward",
       "legacy": "--cojo-backward with --cojo-top-SNPs ignored the top count but still forced the working p cutoff to 0.5 before backward elimination",
       "resolution": "reject --top-snps with --method backward; express the same analysis as cojo select --method backward --p-cutoff 0.5, with backward accepting p in (0, 1]",
-      "oracle_tests": ["analysis.cojo_matrix.backward", "analysis.cojo_matrix.top_snps"],
-      "coverage_note": "the two oracles pin backward elimination and the forced p=0.5 diagnostic separately; no existing test combines them, so the implementation slice must add a direct equivalence case"
+      "oracle_tests": ["analysis.cojo_matrix.backward", "analysis.cojo_matrix.top_snps", "cli.next_cojo.artifacts"],
+      "coverage_note": "the two oracles pin backward elimination and the forced p=0.5 diagnostic separately; the direct equivalence case is the backward_top_snps scenario of cli.next_cojo.artifacts"
     },
     {
       "id": "joint+backward",
@@ -353,16 +358,17 @@
       "oracle_tests": [
         "analysis.cojo_matrix.backward",
         "analysis.cojo_matrix.joint_only",
-        "cli.legacy_commands.cojo-select"
+        "cli.legacy_commands.cojo-select",
+        "cli.next_cojo.artifacts"
       ],
-      "coverage_note": "backward pins the selection-plus-joint artifact path, joint_only pins the joint-only artifact set; a direct differential check of the equivalence lands with the implementation slice"
+      "coverage_note": "backward pins the selection-plus-joint artifact path, joint_only pins the joint-only artifact set; the direct differential check is the joint_backward scenario of cli.next_cojo.artifacts"
     },
     {
       "id": "restrict+sblup",
       "legacy": "--restrict-output-pC had no effect on sblup because only .cma.cojo writing reads the threshold",
       "resolution": "sblup does not offer --conditional-output-p",
-      "oracle_tests": ["analysis.cojo_matrix.sblup"],
-      "coverage_note": "the sblup oracle validates un-filtered artifacts; the threshold only feeds .cma output, pinned by the conditional oracle"
+      "oracle_tests": ["analysis.cojo_matrix.sblup", "cli.cojo_cli"],
+      "coverage_note": "the sblup oracle validates un-filtered artifacts; cli.cojo_cli pins that sblup does not accept the option"
     },
     {
       "id": "restrict+joint",
@@ -370,16 +376,17 @@
       "resolution": "joint does not offer --conditional-output-p",
       "oracle_tests": [
         "analysis.cojo_matrix.joint_only",
-        "analysis.cojo_matrix.conditional"
+        "analysis.cojo_matrix.conditional",
+        "cli.cojo_cli"
       ],
-      "coverage_note": "joint_only pins that joint writes no .cma.cojo; the conditional oracle pins that the threshold only restricts .cma content"
+      "coverage_note": "joint_only pins that joint writes no .cma.cojo; cli.cojo_cli pins that joint does not accept the option"
     },
     {
       "id": "gc+sblup",
       "legacy": "the sblup path passed genomic control as hard-off and never read collinearity or the p cutoff",
       "resolution": "sblup does not offer --genomic-control, --collinearity or --p-cutoff",
-      "oracle_tests": ["analysis.cojo_matrix.sblup"],
-      "coverage_note": "the sblup oracle validates statistics without genomic-control adjustment"
+      "oracle_tests": ["analysis.cojo_matrix.sblup", "cli.cojo_cli"],
+      "coverage_note": "the sblup oracle validates statistics without genomic-control adjustment; cli.cojo_cli pins that sblup accepts none of the options"
     }
   ]
 }

@@ -36,6 +36,7 @@
 #include "analysis/reml/SNPBLUPWorkflow.h"
 #include "analysis/reml/UnivariateREMLWorkflow.h"
 
+#include "cli/CojoCli.h"
 #include "cli/LegacyOptionSpec.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
@@ -44,8 +45,12 @@
 #include "data/individual/formats/RawIllumina.h"
 
 #include "infra/Logger.h"
+#include "infra/numeric_backend.h"
+
+#include <omp.h>
 
 #include <cstring>
+#include <iostream>
 #include <ostream>
 #include <sstream>
 #include <cstdlib>
@@ -479,11 +484,10 @@ void run_mlma_loco(const LegacyInvocation& invocation, GenotypeData& genotype_da
     workflow.run_loco();
 }
 
-void run_bfile_invocation(LegacyInvocation& invocation, GenotypeData& genotype_data) {
-    if (invocation.data_.bfile2_flag_) {
-        LOGGER << "There are two datasets specified (in PLINK binary PED format).\nReading dataset 1 ..." << std::endl;
-        if (invocation.data_.update_freq_file_.empty()) LOGGER.e(0, "since there are two datasets, you should update the allele frequencies calculated from the combined dataset.");
-    }
+// Reads the fam/bim/bed filesets and applies the shared keep/remove/extract/
+// update/maf chain. Shared verbatim by the legacy invocation and the new-CLI
+// COJO runner so both see the same data state and log order.
+void read_bfile_genotypes(LegacyInvocation& invocation, GenotypeData& genotype_data) {
     // Read the list, if there are multiple bfiles
     if (invocation.data_.bfile_flag_ == 2) invocation.data_.multi_bfiles_ = genotype_data.read_bfile_list(invocation.data_.bfile_list_);
     // Start to read the genotypes
@@ -518,6 +522,15 @@ void run_bfile_invocation(LegacyInvocation& invocation, GenotypeData& genotype_d
     if (invocation.data_.dose_rsq_cutoff_ > 0.0) genotype_data.filter_imp_rsq(invocation.data_.dose_rsq_cutoff_);
     if (invocation.data_.maf_ > 0) genotype_data.filter_snp_maf(invocation.data_.maf_);
     if (invocation.data_.max_maf_ > 0.0) genotype_data.filter_snp_max_maf(invocation.data_.max_maf_);
+}
+
+void run_bfile_invocation(LegacyInvocation& invocation, GenotypeData& genotype_data) {
+    if (invocation.data_.bfile2_flag_) {
+        LOGGER << "There are two datasets specified (in PLINK binary PED format).\nReading dataset 1 ..." << std::endl;
+        if (invocation.data_.update_freq_file_.empty()) LOGGER.e(0, "since there are two datasets, you should update the allele frequencies calculated from the combined dataset.");
+    }
+    read_bfile_genotypes(invocation, genotype_data);
+
     if (invocation.data_.out_freq_flag_) genotype_data.save_freq(invocation.data_.out_ssq_flag_);
     else if (!invocation.population_.paa_file_.empty()) run_population(invocation, genotype_data, PopulationWorkflow::Operation::Paa);
     else if (invocation.grm_.ibc_) run_population(invocation, genotype_data, PopulationWorkflow::Operation::Ibc);
@@ -778,6 +791,124 @@ void dispatch_legacy_invocation(LegacyInvocation& invocation) {
 }
 
 } // namespace
+
+int cli::run_next_cojo(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "cojo") {
+        LOGGER.m(0, "Error: next requires a cojo command: "
+                    "gcta64 next cojo select|joint [options] | gcta64 next cojo cond <snplist> "
+                    "[options] | gcta64 next cojo sblup <lambda> [options]");
+        return 2;
+    }
+    const cli::CojoParseResult parsed = cli::parse_cojo_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
+    int thread_num = parsed.command_.threads_;
+    if (thread_num <= 0) {
+        thread_num = 1;
+        char* thread_char = getenv("OMP_NUM_THREADS");
+        if (thread_char != nullptr) {
+            try {
+                const int env_threads = std::stoi(thread_char);
+                if (env_threads > 0) thread_num = env_threads;
+            } catch (std::invalid_argument&) {
+                ;
+            }
+        }
+    }
+    #ifdef _WIN32
+    _putenv_s("OMP_NUM_THREADS", std::to_string(thread_num).c_str());
+    #elif defined __linux__ || defined __APPLE__
+    setenv("OMP_NUM_THREADS", std::to_string(thread_num).c_str(), 1);
+    #else
+        #error Only Windows, Mac and Linux are supported.
+    #endif
+    omp_set_num_threads(thread_num);
+
+    // Help and usage errors returned above; from here on the run behaves like
+    // the legacy dispatch with the log beside the output prefix.
+    LOGGER.open(parsed.command_.out_ + ".log");
+    numeric_backend::initialize();
+    run_cojo_command(parsed.command_);
+    return 0;
+}
+
+void run_cojo_command(const cli::CojoCommand& command) {
+    LegacyInvocation invocation;
+    invocation.data_.out_ = command.out_;
+    if (!command.bfile_.empty()) {
+        invocation.data_.bfile_flag_ = 1;
+        invocation.data_.bfile_ = command.bfile_;
+    } else {
+        invocation.data_.bfile_flag_ = 2;
+        invocation.data_.bfile_list_ = command.mbfile_;
+    }
+    invocation.data_.keep_indi_file_ = command.keep_file_;
+    invocation.data_.remove_indi_file_ = command.remove_file_;
+    invocation.data_.extract_snp_file_ = command.extract_file_;
+    invocation.data_.exclude_snp_file_ = command.exclude_file_;
+    invocation.data_.extract_chr_start_ = invocation.data_.extract_chr_end_ = command.chr_;
+    invocation.data_.autosome_flag_ = command.autosome_;
+    invocation.data_.maf_ = command.maf_;
+    invocation.data_.max_maf_ = command.max_maf_;
+    invocation.data_.update_ref_a_file_ = command.update_ref_allele_file_;
+    invocation.data_.update_freq_file_ = command.update_freq_file_;
+
+    // The parser validates every option value; the loader only needs the
+    // autosome/chromosome interaction of the legacy validation.
+    if (invocation.data_.autosome_flag_) {
+        if (invocation.data_.extract_chr_start_ == invocation.data_.extract_chr_end_ &&
+            invocation.data_.extract_chr_start_ != 0) {
+            LOGGER << "Warning: --autosome option omitted. You have specified the chromosome to analysis." << std::endl;
+        } else {
+            invocation.data_.extract_chr_start_ = 1;
+            invocation.data_.extract_chr_end_ = invocation.data_.autosome_num_;
+        }
+    }
+
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_, invocation.data_.out_);
+    read_bfile_genotypes(invocation, genotype_data);
+
+    // The typed command maps straight onto the workflow options; no legacy
+    // argv or LegacyCojoOptions detour, and fields without a new-CLI option
+    // keep the workflow defaults.
+    COJOWorkflow::Options options;
+    switch (command.action_) {
+    case cli::CojoAction::Select:
+    case cli::CojoAction::Joint:
+        options.operation_ = COJOWorkflow::Operation::Select;
+        break;
+    case cli::CojoAction::Cond:
+        options.operation_ = COJOWorkflow::Operation::Conditional;
+        break;
+    case cli::CojoAction::Sblup:
+        options.operation_ = COJOWorkflow::Operation::Sblup;
+        break;
+    }
+    options.summary_file_ = command.summary_file_;
+    options.given_snplist_file_ = command.given_snplist_file_;
+    options.window_size_ = command.window_kb_ * 1000;
+    options.p_cutoff_ = command.p_cutoff_;
+    options.collinearity_ = command.collinearity_;
+    options.top_snps_ = command.top_snps_;
+    options.joint_only_ = command.action_ == cli::CojoAction::Joint;
+    options.genomic_control_ = command.genomic_control_;
+    options.genomic_control_value_ = command.genomic_control_value_;
+    options.selection_algorithm_ = command.selection_algorithm_;
+    options.conditional_output_threshold_ = command.conditional_output_threshold_;
+    options.sblup_lambda_ = command.sblup_lambda_;
+    options.frequency_threshold_ = FREQ_THRESH;
+    options.actual_genotypes_ = false;
+
+    COJOWorkflow workflow(std::move(genotype_data), std::move(options));
+    workflow.run();
+}
 
 void option(int option_num, char* option_str[]) {
     LegacyInvocation invocation = parse_legacy_invocation(option_num, option_str);

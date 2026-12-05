@@ -1,13 +1,19 @@
 # COJO — new CLI specification
 
-> **Status: specification only.** This page specifies the target new CLI for the
-> COJO family. It is **not wired into the implementation**: the shipped
-> `gcta64` binary and the legacy parser behave exactly as before, and the
-> legacy CLI stays byte-identical to the reference binary. Nothing in this file
-> changes scientific behavior; the analysis semantics described here are the
-> existing `COJOWorkflow` semantics surfaced under new names. The machine
-> readable companion record is `tests/cli_capability_ledger.json`, audited by
-> `tests/audit_cli_capability_ledger.py` (`ctest -R cli.capability_ledger.audit`).
+> **Status: implemented for the migration period.** The command tree specified
+> here is shipped as `gcta64 next cojo select|joint|cond|sblup ...`: the
+> migration-period entry point parses the new option names with its own parser
+> and runs the same `COJOWorkflow` directly. The target syntax stays the one
+> documented below; during the migration it is reached through the `next`
+> prefix. Every invocation without `next` keeps the legacy parser, diagnostics
+> and raw flags byte-identical to the reference binary — `cojo select ...`
+> without `next` still translates to the legacy `--cojo-slct` path. Nothing in
+> this file changes scientific behavior; the analysis semantics described here
+> are the existing `COJOWorkflow` semantics surfaced under new names, and the
+> new-CLI artifacts are byte-identical to the equivalent legacy runs. The
+> machine readable companion record is `tests/cli_capability_ledger.json`,
+> audited by `tests/audit_cli_capability_ledger.py`
+> (`ctest -R cli.capability_ledger.audit`).
 
 This is the first slice of the approved CLI redesign. It covers the four COJO
 actions only; every other analysis keeps its current interface until its own
@@ -15,10 +21,13 @@ slice is specified.
 
 ## Command syntax
 
-    gcta64 cojo select [options]
-    gcta64 cojo joint [options]
-    gcta64 cojo cond <snp-list> [options]
-    gcta64 cojo sblup <lambda> [options]
+    gcta64 next cojo select [options]
+    gcta64 next cojo joint [options]
+    gcta64 next cojo cond <snp-list> [options]
+    gcta64 next cojo sblup <lambda> [options]
+
+(The target post-migration spelling is `gcta64 cojo <action> [options]`; the
+`next` prefix marks the migration-period entry point.)
 
 - The action word is positional and mandatory; option names are
   lower-kebab-case.
@@ -28,6 +37,11 @@ slice is specified.
   Specifying both or neither is an error.
 - `cond` and `sblup` take one positional argument each (the conditional SNP
   list file, the SBLUP lambda); `select` and `joint` take none.
+
+Migration-period run contract: help exits 0, parse and usage errors exit 2
+before the log file is created or any data is read, and runtime analysis
+failures keep the legacy diagnostics with exit 1. Successful runs write the
+same artifacts as the equivalent legacy invocation, byte for byte.
 
 ## Shared options (first slice)
 
@@ -50,9 +64,10 @@ existing shared data-layer semantics, carried over as is.
 | `--update-ref-allele <file>` | allele file | set reference alleles from file |
 | `--update-freq <file>` | frequency file | set allele frequencies from file |
 | `--out <prefix>` | output prefix | required; all artifacts derive from it |
-| `--threads <n>` | positive integer | thread count; default `OMP_NUM_THREADS`, otherwise 1 |
+| `--threads <n>` | integer, `[1, 1000]` | thread count; default `OMP_NUM_THREADS`, otherwise 1 |
 
-`--threads` must be a positive integer; the default stays "take
+`--threads` must be an integer in `[1, 1000]`, the same range the legacy
+`--threads` option validates; the default stays "take
 `OMP_NUM_THREADS` from the environment, otherwise 1". The separate legacy
 `--thread-num` spelling is not carried into the new CLI.
 
@@ -292,6 +307,14 @@ later slices; this slice records the oracle surface only.
 `cli.legacy_commands.cojo-select`, `cli.legacy_commands.cojo-cond` and
 `cli.legacy_commands.cojo-sblup` are differential scenarios against the pinned
 reference binary; `analysis.cojo_matrix.*` and `analysis.cojo` are independent
-in-repo oracles. When the new CLI lands, each matrix row gains the new-CLI
-invocation and the ledger gains the corresponding test names; this slice adds
-no new test binaries.
+in-repo oracles. The implementation slice adds the new-CLI executions and the
+ledger's `implementation_tests` now lists them:
+
+| Implementation ctest | Pins |
+|---|---|
+| `cli.cojo_cli` | parser: defaults, typed mapping, shared options, help (exit 0), usage errors (exit 2) |
+| `cli.next_cojo.artifacts` | byte-identical primary artifacts vs the equivalent legacy invocations, including the direct `--cojo-backward --cojo-top-SNPs n` vs `select --method backward --p-cutoff 0.5` and `--cojo-joint --cojo-backward` vs `select --method backward` equivalences, plus the no-signal side effect |
+| `cli.next_cojo.errors` | help exits 0 without a log, usage errors exit 2 without a log, unknown options per action, runtime failures exit 1 |
+
+The old oracle tests stay unchanged; they keep pinning the legacy surface that
+the migration period preserves.

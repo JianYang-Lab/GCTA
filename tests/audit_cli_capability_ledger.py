@@ -6,7 +6,10 @@ of docs/development/cli_redesign/cojo.md: the four cojo actions, the mapping of
 every COJO legacy flag, the shared option slice, the key legacy interactions,
 and the existing oracle ctests that pin the underlying behavior. The audit
 reuses the parser inventory and ctest inventory of audit_cli_ledger.py so both
-ledgers share one source of truth.
+ledgers share one source of truth. Status "spec-only" requires the spec to
+declare its unimplemented state; status "migration" additionally requires the
+spec to declare the migration entry point and the ledger to list real
+implementation ctests that exist in the ctest inventory.
 """
 
 import argparse
@@ -210,16 +213,28 @@ def audit_references(ledger, tests, errors):
             errors.append(f"{owner}: mapped oracle ctest does not exist: {test}")
 
 
-def audit_spec(source, ledger, errors):
-    if ledger.get("status") != "spec-only":
-        errors.append("the slice is not implemented; status must be spec-only")
+def audit_spec(source, ledger, tests, errors):
+    status = ledger.get("status")
+    if status not in ("spec-only", "migration"):
+        errors.append("status must be spec-only or migration")
     spec = source / ledger.get("spec", "")
     if not spec.is_file():
         errors.append(f"spec file is missing: {ledger.get('spec')}")
         return
     text = spec.read_text(encoding="utf-8")
-    if "specification only" not in text:
-        errors.append("spec does not declare its spec-only status")
+    if status == "spec-only":
+        if "specification only" not in text:
+            errors.append("spec does not declare its spec-only status")
+    else:
+        implementation = ledger.get("implementation_tests")
+        if not isinstance(implementation, list) or not implementation:
+            errors.append("migration status needs a non-empty implementation_tests list")
+        else:
+            for test in implementation:
+                if test not in tests:
+                    errors.append(f"implementation ctest does not exist: {test}")
+        if "migration" not in text:
+            errors.append("spec does not declare its migration status")
     for command in COMMANDS:
         if f"cojo {command}" not in text:
             errors.append(f"spec does not mention the command 'cojo {command}'")
@@ -231,7 +246,8 @@ def audit(source, build):
         errors = [f"schema_version must be 1, got {ledger.get('schema_version')}"]
     else:
         errors = []
-        audit_spec(source, ledger, errors)
+        tests = available_tests(build)
+        audit_spec(source, ledger, tests, errors)
         input_rule = ledger.get("input_rule", {})
         if sorted(input_rule.get("exactly_one", [])) != sorted(("--bfile", "--mbfile")):
             errors.append("input_rule.exactly_one must be --bfile/--mbfile")
@@ -243,7 +259,6 @@ def audit(source, build):
         audit_commands(ledger, errors)
         audit_legacy_flags(source, ledger, errors)
         audit_interactions(ledger, errors)
-        tests = available_tests(build)
         audit_references(ledger, tests, errors)
         qc = ledger.get("qc_artifacts")
         if not isinstance(qc, list) or len(qc) != 2 or any(not item.get("condition") for item in qc):
@@ -274,7 +289,9 @@ def main():
     )
     print(
         f"COJO capability ledger passed: {len(ledger['commands'])} commands, {len(flags)} legacy flags "
-        f"({kinds}), {len(ledger['interactions'])} interactions, {len(tests)} oracle ctests"
+        f"({kinds}), {len(ledger['interactions'])} interactions, {len(tests)} oracle ctests, "
+        f"{len(ledger.get('implementation_tests', []))} implementation ctests, "
+        f"status={ledger['status']}"
     )
 
 
