@@ -80,14 +80,16 @@ void he_regression::run(const Input<Scalar>& input) {
 
     LOGGER << "Constructing ordinary least squares equations ..." << std::endl;
     Vector<Scalar> relationships(component_count);
+    // A cursor equal to the keep list length means every remaining individual
+    // is dropped, which must never be looked up.
     for (int i = 0, ii = 0; i < input.grm_individuals_; i++) {
-        if (i != input.grm_keep_[ii]) {
+        if (ii >= static_cast<int>(input.grm_keep_.size()) || i != input.grm_keep_[ii]) {
             for (int j = 0; j <= i; j++) {
                 for (int k = 0; k < component_count; k++) input.readers_[k]();
             }
         } else {
             for (int j = 0, jj = 0; j <= i; j++) {
-                if (j != input.grm_keep_[jj] || j == i) {
+                if (jj >= static_cast<int>(input.grm_keep_.size()) || j != input.grm_keep_[jj] || j == i) {
                     for (int k = 0; k < component_count; k++) input.readers_[k]();
                 } else {
                     for (int k = 0; k < component_count; k++) {

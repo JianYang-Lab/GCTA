@@ -71,6 +71,29 @@ bool test_precision(const std::filesystem::path& directory, const std::string& n
     return check(closed, "HE inputs were not closed") && check_output(prefix, 2e-5);
 }
 
+template <typename Scalar>
+bool test_skipped_rows_precision(const std::filesystem::path& directory, const std::string& name) {
+    he_regression::Vector<Scalar> phenotype(3);
+    phenotype << 1.0, 2.0, 3.0;
+    // GRM rows 2 and 4 are not kept: row 2 sits between kept rows and row 4
+    // trails the exhausted keep list, the shape that used to read past the end
+    // of grm_keep. The kept pairs 1-0, 3-0 and 3-1 carry the effective
+    // relationships, so the independent OLS solution is unchanged.
+    const std::vector<int> grm_keep{0, 1, 3};
+    const std::vector<float> grm_values{1.0f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 0.25f, 0.75f,
+                                        0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    std::size_t reads = 0;
+    const he_regression::Reader reader = [&] { return grm_values[reads++]; };
+    const std::vector<he_regression::Reader> readers{reader};
+    bool closed = false;
+    const he_regression::Finalize close_inputs = [&closed] { closed = true; };
+    const std::string prefix = (directory / name).string();
+    const he_regression::Input<Scalar> input{phenotype, grm_keep, 5, readers, close_inputs, prefix};
+    he_regression::run(input);
+    return check(closed, "HE inputs were not closed") && check(reads == 15, "HE GRM read count differs") &&
+           check_output(prefix, 2e-5);
+}
+
 std::vector<float> bivariate_grm(bool second) {
     std::vector<float> values;
     for (int i = 0; i < 6; i++) {
@@ -169,6 +192,8 @@ int main() {
                            ("gcta_he_regression_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);
     const bool passed = test_precision<float>(directory, "float") && test_precision<double>(directory, "double") &&
+                        test_skipped_rows_precision<float>(directory, "float_skipped") &&
+                        test_skipped_rows_precision<double>(directory, "double_skipped") &&
                         test_bivariate_precision<float>(directory, "float") && test_bivariate_precision<double>(directory, "double");
     std::filesystem::remove_all(directory);
     return passed ? 0 : 1;
