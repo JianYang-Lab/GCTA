@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cli/NextOptions.h"
+
 #include <string>
 
 namespace cli {
@@ -17,38 +19,25 @@ enum class CojoAction {
 
 // Typed configuration of one `next cojo` action. The parser fills it directly;
 // the runner maps it onto COJOWorkflow::Options without a legacy argv detour.
-// Defaults match the scientific defaults of COJOWorkflow::Options.
+// Defaults match the scientific defaults of COJOWorkflow::Options; runtime_
+// and input_ are the slices shared with the other `next` families.
 struct CojoCommand {
     CojoAction action_ = CojoAction::Select;
-    std::string out_;
+    RuntimeOptions runtime_;
+    GenotypeInputOptions input_;
     std::string summary_file_;
 
-    // Shared data-layer slice, mirroring LegacyDataOptions.
-    std::string bfile_;
-    std::string mbfile_;
-    std::string keep_file_;
-    std::string remove_file_;
-    std::string extract_file_;
-    std::string exclude_file_;
-    int chr_ = 0; // 0 = unset
-    bool autosome_ = false;
-    double maf_ = 0.0;
-    double max_maf_ = 0.0;
-    std::string update_ref_allele_file_;
-    std::string update_freq_file_;
-    int threads_ = 0; // 0 = default: OMP_NUM_THREADS, otherwise 1
-
     // COJO slice, mirroring COJOWorkflow::Options.
-    int selection_algorithm_ = 0;   // 0 stepwise, 1 forward, 2 backward
-    int top_snps_ = -1;             // --top-snps; workflow forces p_cutoff_ = 0.5 when >= 0
-    double p_cutoff_ = 5e-8;        // --p-cutoff
-    double collinearity_ = 0.9;     // --collinearity
-    int window_kb_ = 10000;         // --window-kb; the runner multiplies by 1000
+    int selection_algorithm_ = 0;                // 0 stepwise, 1 forward, 2 backward
+    int top_snps_ = -1;                          // --top-snps; workflow forces p_cutoff_ = 0.5 when >= 0
+    double p_cutoff_ = 5e-8;                     // --p-cutoff
+    double collinearity_ = 0.9;                  // --collinearity
+    int window_kb_ = 10000;                      // --window-kb; the runner multiplies by 1000
     double conditional_output_threshold_ = -1.0; // --conditional-output-p, -1 = no filter
-    bool genomic_control_ = false;  // --genomic-control
-    double genomic_control_value_ = -1.0; // -1 = auto
-    std::string given_snplist_file_; // cond <snp-list> positional
-    double sblup_lambda_ = -1.0;     // sblup <lambda> positional
+    bool genomic_control_ = false;               // --genomic-control
+    double genomic_control_value_ = -1.0;        // -1 = auto
+    std::string given_snplist_file_;             // cond <snp-list> positional
+    double sblup_lambda_ = -1.0;                 // sblup <lambda> positional
 };
 
 // Result of parsing one `next cojo` command line. should_run_ is false for

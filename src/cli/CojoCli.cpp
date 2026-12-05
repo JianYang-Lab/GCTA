@@ -25,38 +25,16 @@ struct SelectCounters {
     CLI::Option* conditional_output_p_ = nullptr;
 };
 
-// Options accepted by every action: the required output slice, the genotype
-// input rule (--bfile xor --mbfile) and the shared data-layer filters.
+// Options accepted by every action: the COJO summary file, the shared runtime
+// slice, the genotype input rule (--bfile xor --mbfile) and the shared
+// data-layer filters.
 void add_shared_options(CLI::App& sub, CojoCommand& command) {
     sub.add_option("--summary-file", command.summary_file_, "Summary statistics file (.ma format)")
         ->required()
         ->check(CLI::ExistingFile);
-    sub.add_option("--out", command.out_, "Output prefix")->required();
-
-    auto* input = sub.add_option_group("genotype input", "exactly one of --bfile or --mbfile");
-    input->add_option("--bfile", command.bfile_, "PLINK binary fileset prefix");
-    input->add_option("--mbfile", command.mbfile_, "File of PLINK binary fileset prefixes");
-    input->require_option(1);
-
-    sub.add_option("--keep", command.keep_file_, "File of individuals to keep")
-        ->check(CLI::ExistingFile);
-    sub.add_option("--remove", command.remove_file_, "File of individuals to remove")
-        ->check(CLI::ExistingFile);
-    sub.add_option("--extract", command.extract_file_, "File of SNPs to keep")
-        ->check(CLI::ExistingFile);
-    sub.add_option("--exclude", command.exclude_file_, "File of SNPs to remove")
-        ->check(CLI::ExistingFile);
-    sub.add_option("--chr", command.chr_, "Restrict to one chromosome")->check(CLI::Range(1, 100));
-    sub.add_flag("--autosome", command.autosome_, "Restrict to autosomes");
-    sub.add_option("--maf", command.maf_, "Filter SNPs below this MAF threshold")
-        ->check(CLI::Range(0.0, 0.5));
-    sub.add_option("--max-maf", command.max_maf_, "Filter SNPs above this MAF threshold");
-    sub.add_option("--update-ref-allele", command.update_ref_allele_file_,
-                   "File of reference alleles to update")
-        ->check(CLI::ExistingFile);
-    sub.add_option("--update-freq", command.update_freq_file_, "File of allele frequencies to update")
-        ->check(CLI::ExistingFile);
-    sub.add_option("--threads", command.threads_, "Number of threads")->check(CLI::Range(1, 1000));
+    add_out_option(sub, command.runtime_);
+    add_genotype_input_options(sub, command.input_);
+    add_threads_option(sub, command.runtime_);
 }
 
 // Genomic control takes exactly one value, the 'auto' spelling or a finite
@@ -110,7 +88,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
     SelectCounters select_counters;
     select_counters.top_snps_ = select->add_option("--top-snps", command.top_snps_,
                                                    "Keep at most this many SNPs")
-                                     ->check(CLI::Range(1, 10000));
+                                    ->check(CLI::Range(1, 10000));
     select_counters.p_cutoff_ = select->add_option("--p-cutoff", command.p_cutoff_,
                                                    "Significance cutoff for the selection step");
     select->add_option("--collinearity", command.collinearity_, "Collinearity cutoff")
@@ -220,11 +198,12 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
     if (error.empty() && used != sblup && !std::isfinite(command.collinearity_)) {
         error = "--collinearity must be a finite value in [0.01, 0.99]";
     }
-    if (error.empty() && used->get_option("--maf")->count() > 0 && !std::isfinite(command.maf_)) {
+    if (error.empty() && used->get_option("--maf")->count() > 0 &&
+        !std::isfinite(command.input_.maf_)) {
         error = "--maf must be a finite value in [0, 0.5]";
     }
     if (error.empty() && used->get_option("--max-maf")->count() > 0 &&
-        (!std::isfinite(command.max_maf_) || command.max_maf_ <= 0.0)) {
+        (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
         error = "--max-maf must be a finite value > 0";
     }
     if (error.empty() && (used == select || used == cond) &&

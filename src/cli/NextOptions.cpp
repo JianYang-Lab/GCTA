@@ -1,0 +1,48 @@
+// Shared typed option slices for the new `next` command families and their
+// CLI11 registration helpers. Pure registration: no logger, no thread state,
+// no data files; the legacy raw-flag path of gcta64 stays byte-identical and
+// untouched.
+
+#include "cli/NextOptions.h"
+
+#include <CLI/CLI.hpp>
+
+namespace cli {
+
+void add_out_option(CLI::App& app, RuntimeOptions& options) {
+    app.add_option("--out", options.out_, "Output prefix")->required();
+}
+
+void add_threads_option(CLI::App& app, RuntimeOptions& options) {
+    app.add_option("--threads", options.threads_, "Number of threads")
+        ->check(CLI::Range(1, 1000));
+}
+
+void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options) {
+    auto* input = app.add_option_group("genotype input", "exactly one of --bfile or --mbfile");
+    input->add_option("--bfile", options.bfile_, "PLINK binary fileset prefix");
+    input->add_option("--mbfile", options.mbfile_, "File of PLINK binary fileset prefixes");
+    input->require_option(1);
+
+    app.add_option("--keep", options.keep_file_, "File of individuals to keep")
+        ->check(CLI::ExistingFile);
+    app.add_option("--remove", options.remove_file_, "File of individuals to remove")
+        ->check(CLI::ExistingFile);
+    app.add_option("--extract", options.extract_file_, "File of SNPs to keep")
+        ->check(CLI::ExistingFile);
+    app.add_option("--exclude", options.exclude_file_, "File of SNPs to remove")
+        ->check(CLI::ExistingFile);
+    app.add_option("--chr", options.chr_, "Restrict to one chromosome")
+        ->check(CLI::Range(1, 100));
+    app.add_flag("--autosome", options.autosome_, "Restrict to autosomes");
+    app.add_option("--maf", options.maf_, "Filter SNPs below this MAF threshold")
+        ->check(CLI::Range(0.0, 0.5));
+    app.add_option("--max-maf", options.max_maf_, "Filter SNPs above this MAF threshold");
+    app.add_option("--update-ref-allele", options.update_ref_allele_file_,
+                   "File of reference alleles to update")
+        ->check(CLI::ExistingFile);
+    app.add_option("--update-freq", options.update_freq_file_, "File of allele frequencies to update")
+        ->check(CLI::ExistingFile);
+}
+
+} // namespace cli

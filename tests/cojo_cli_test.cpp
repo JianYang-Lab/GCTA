@@ -101,13 +101,15 @@ void check_select_defaults(const TempFiles& files) {
           "select defaults: conditional output threshold should be unset");
     check(!command.genomic_control_, "select defaults: genomic control should be off");
     check(command.genomic_control_value_ == -1.0, "select defaults: gc value should be unset");
-    check(command.threads_ == 0, "select defaults: threads should follow the environment");
-    check(command.bfile_ == "data", "select defaults: bfile");
-    check(command.mbfile_.empty(), "select defaults: mbfile should be empty");
-    check(command.out_ == "out", "select defaults: out");
+    check(command.runtime_.threads_ == 0, "select defaults: threads should follow the environment");
+    check(command.input_.bfile_ == "data", "select defaults: bfile");
+    check(command.input_.mbfile_.empty(), "select defaults: mbfile should be empty");
+    check(command.runtime_.out_ == "out", "select defaults: out");
     check(command.summary_file_ == path_text(files.summary_), "select defaults: summary file");
-    check(command.maf_ == 0.0 && command.max_maf_ == 0.0, "select defaults: maf filters unset");
-    check(command.chr_ == 0 && !command.autosome_, "select defaults: chromosome unset");
+    check(command.input_.maf_ == 0.0 && command.input_.max_maf_ == 0.0,
+          "select defaults: maf filters unset");
+    check(command.input_.chr_ == 0 && !command.input_.autosome_,
+          "select defaults: chromosome unset");
 }
 
 void check_select_explicit_mapping(const TempFiles& files) {
@@ -128,18 +130,20 @@ void check_select_explicit_mapping(const TempFiles& files) {
     check(command.window_kb_ == 5000, "select explicit: window kb");
     check(command.genomic_control_ && command.genomic_control_value_ == 2.5,
           "select explicit: genomic control value");
-    check(command.keep_file_ == path_text(files.keep_), "select explicit: keep");
-    check(command.remove_file_ == path_text(files.remove_), "select explicit: remove");
-    check(command.extract_file_ == path_text(files.extract_), "select explicit: extract");
-    check(command.exclude_file_ == path_text(files.exclude_), "select explicit: exclude");
-    check(command.chr_ == 5, "select explicit: chr");
-    check(command.autosome_, "select explicit: autosome");
-    check(command.maf_ == 0.05, "select explicit: maf");
-    check(command.max_maf_ == 0.4, "select explicit: max maf");
-    check(command.update_ref_allele_file_ == path_text(files.ref_allele_), "select explicit: update-ref-allele");
-    check(command.update_freq_file_ == path_text(files.freq_), "select explicit: update-freq");
-    check(command.threads_ == 8, "select explicit: threads");
-    check(command.mbfile_ == "files.list", "select explicit: mbfile");
+    check(command.input_.keep_file_ == path_text(files.keep_), "select explicit: keep");
+    check(command.input_.remove_file_ == path_text(files.remove_), "select explicit: remove");
+    check(command.input_.extract_file_ == path_text(files.extract_), "select explicit: extract");
+    check(command.input_.exclude_file_ == path_text(files.exclude_), "select explicit: exclude");
+    check(command.input_.chr_ == 5, "select explicit: chr");
+    check(command.input_.autosome_, "select explicit: autosome");
+    check(command.input_.maf_ == 0.05, "select explicit: maf");
+    check(command.input_.max_maf_ == 0.4, "select explicit: max maf");
+    check(command.input_.update_ref_allele_file_ == path_text(files.ref_allele_),
+          "select explicit: update-ref-allele");
+    check(command.input_.update_freq_file_ == path_text(files.freq_),
+          "select explicit: update-freq");
+    check(command.runtime_.threads_ == 8, "select explicit: threads");
+    check(command.input_.mbfile_ == "files.list", "select explicit: mbfile");
 }
 
 void check_method_and_flag_mapping(const TempFiles& files) {

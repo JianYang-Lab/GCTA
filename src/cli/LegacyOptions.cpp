@@ -38,6 +38,7 @@
 
 #include "cli/CojoCli.h"
 #include "cli/LegacyOptionSpec.h"
+#include "cli/NextOptions.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
 
@@ -790,26 +791,13 @@ void dispatch_legacy_invocation(LegacyInvocation& invocation) {
     delete pter_gcta;
 }
 
-} // namespace
-
-int cli::run_next_cojo(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "cojo") {
-        LOGGER.m(0, "Error: next requires a cojo command: "
-                    "gcta64 next cojo select|joint [options] | gcta64 next cojo cond <snplist> "
-                    "[options] | gcta64 next cojo sblup <lambda> [options]");
-        return 2;
-    }
-    const cli::CojoParseResult parsed = cli::parse_cojo_command(argc - 2, argv + 2);
-    if (!parsed.should_run_) {
-        if (parsed.exit_code_ == 0) {
-            std::cout << parsed.help_text_;
-            return 0;
-        }
-        LOGGER.m(0, "Error: " + parsed.error_message_);
-        return 2;
-    }
-
-    int thread_num = parsed.command_.threads_;
+// Prepares the process runtime for one new-CLI next run: the explicit
+// --threads value wins, else OMP_NUM_THREADS, else 1; the choice is pinned
+// into the environment before OpenMP reads it and the log opens beside the
+// output prefix. New next runners share this; the legacy option()/main path
+// keeps its own runtime setup.
+void prepare_next_runtime(const std::string& out, int threads) {
+    int thread_num = threads;
     if (thread_num <= 0) {
         thread_num = 1;
         char* thread_char = getenv("OMP_NUM_THREADS");
@@ -831,34 +819,63 @@ int cli::run_next_cojo(int argc, char* argv[]) {
     #endif
     omp_set_num_threads(thread_num);
 
+    LOGGER.open(out + ".log");
+    numeric_backend::initialize();
+}
+
+// Maps the typed next-CLI slices onto the shared data-layer state so the next
+// runners feed the same read_bfile_genotypes loader as the legacy path.
+void apply_next_input(const cli::GenotypeInputOptions& input, const cli::RuntimeOptions& runtime,
+                      cli::LegacyDataOptions& data) {
+    data.out_ = runtime.out_;
+    if (!input.bfile_.empty()) {
+        data.bfile_flag_ = 1;
+        data.bfile_ = input.bfile_;
+    } else {
+        data.bfile_flag_ = 2;
+        data.bfile_list_ = input.mbfile_;
+    }
+    data.keep_indi_file_ = input.keep_file_;
+    data.remove_indi_file_ = input.remove_file_;
+    data.extract_snp_file_ = input.extract_file_;
+    data.exclude_snp_file_ = input.exclude_file_;
+    data.extract_chr_start_ = data.extract_chr_end_ = input.chr_;
+    data.autosome_flag_ = input.autosome_;
+    data.maf_ = input.maf_;
+    data.max_maf_ = input.max_maf_;
+    data.update_ref_a_file_ = input.update_ref_allele_file_;
+    data.update_freq_file_ = input.update_freq_file_;
+}
+
+} // namespace
+
+int cli::run_next_cojo(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "cojo") {
+        LOGGER.m(0, "Error: next requires a cojo command: "
+                    "gcta64 next cojo select|joint [options] | gcta64 next cojo cond <snplist> "
+                    "[options] | gcta64 next cojo sblup <lambda> [options]");
+        return 2;
+    }
+    const cli::CojoParseResult parsed = cli::parse_cojo_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
     // Help and usage errors returned above; from here on the run behaves like
     // the legacy dispatch with the log beside the output prefix.
-    LOGGER.open(parsed.command_.out_ + ".log");
-    numeric_backend::initialize();
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
     run_cojo_command(parsed.command_);
     return 0;
 }
 
 void run_cojo_command(const cli::CojoCommand& command) {
     LegacyInvocation invocation;
-    invocation.data_.out_ = command.out_;
-    if (!command.bfile_.empty()) {
-        invocation.data_.bfile_flag_ = 1;
-        invocation.data_.bfile_ = command.bfile_;
-    } else {
-        invocation.data_.bfile_flag_ = 2;
-        invocation.data_.bfile_list_ = command.mbfile_;
-    }
-    invocation.data_.keep_indi_file_ = command.keep_file_;
-    invocation.data_.remove_indi_file_ = command.remove_file_;
-    invocation.data_.extract_snp_file_ = command.extract_file_;
-    invocation.data_.exclude_snp_file_ = command.exclude_file_;
-    invocation.data_.extract_chr_start_ = invocation.data_.extract_chr_end_ = command.chr_;
-    invocation.data_.autosome_flag_ = command.autosome_;
-    invocation.data_.maf_ = command.maf_;
-    invocation.data_.max_maf_ = command.max_maf_;
-    invocation.data_.update_ref_a_file_ = command.update_ref_allele_file_;
-    invocation.data_.update_freq_file_ = command.update_freq_file_;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
 
     // The parser validates every option value; the loader only needs the
     // autosome/chromosome interaction of the legacy validation.

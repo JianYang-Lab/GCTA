@@ -1,0 +1,46 @@
+#pragma once
+
+#include <string>
+
+namespace CLI {
+class App;
+}
+
+namespace cli {
+
+// Runtime slice shared by the new `next` command families: the required
+// output prefix and the OpenMP thread override (0 = follow OMP_NUM_THREADS,
+// otherwise 1).
+struct RuntimeOptions {
+    std::string out_;
+    int threads_ = 0; // 0 = default: OMP_NUM_THREADS, otherwise 1
+};
+
+// Genotype input slice shared by the new `next` command families, mirroring
+// the LegacyDataOptions fields that the next runners feed into the shared
+// PLINK loader.
+struct GenotypeInputOptions {
+    std::string bfile_;
+    std::string mbfile_;
+    std::string keep_file_;
+    std::string remove_file_;
+    std::string extract_file_;
+    std::string exclude_file_;
+    int chr_ = 0; // 0 = unset
+    bool autosome_ = false;
+    double maf_ = 0.0;
+    double max_maf_ = 0.0;
+    std::string update_ref_allele_file_;
+    std::string update_freq_file_;
+};
+
+// CLI11 registration helpers for the slices above; they bind the same flags,
+// validators and defaults as the COJO parser. The header only forward
+// declares CLI::App so callers never include CLI11. --out and --threads are
+// separate helpers so a command can keep the legacy option order in its help
+// output (out before the input slice, threads after it).
+void add_out_option(CLI::App& app, RuntimeOptions& options);
+void add_threads_option(CLI::App& app, RuntimeOptions& options);
+void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options);
+
+} // namespace cli
