@@ -6,6 +6,7 @@
 
 #include "cli/CojoCli.h"
 #include "cli/GrmCli.h"
+#include "cli/RemlCli.h"
 
 #include "infra/Logger.h"
 
@@ -18,15 +19,16 @@ int run_next(int argc, char* argv[]) {
         LOGGER.m(0, "Error: next requires a command: "
                     "gcta64 next cojo select|joint [options] | gcta64 next cojo cond <snplist> "
                     "[options] | gcta64 next cojo sblup <lambda> [options] | "
-                    "gcta64 next grm build [options]");
+                    "gcta64 next grm build [options] | gcta64 next reml univariate [options]");
         return 2;
     }
     const std::string command = argv[2];
     if (command == "cojo") return run_next_cojo(argc, argv);
     if (command == "grm") return run_next_grm(argc, argv);
-    LOGGER.m(0, "Error: next requires a cojo or grm command: "
+    if (command == "reml") return run_next_reml(argc, argv);
+    LOGGER.m(0, "Error: next requires a cojo, grm or reml command: "
                 "gcta64 next cojo select|joint|cond|sblup [options] | "
-                "gcta64 next grm build [options]");
+                "gcta64 next grm build [options] | gcta64 next reml univariate [options]");
     return 2;
 }
 

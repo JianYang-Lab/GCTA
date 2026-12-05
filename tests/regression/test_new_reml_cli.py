@@ -1,0 +1,629 @@
+#!/usr/bin/env python3
+
+"""Differential tests for the migration-period `next reml univariate` command.
+
+Every univariate scenario runs the legacy raw-flag invocation and the
+`gcta64 next reml univariate ...` invocation of the same analysis, comparing
+the primary artifacts byte for byte (.hsq, plus .indi.blp/.indi.cvblp when the
+scenario requests them). Logs and console output are not compared: the new
+entry point does not reproduce the legacy banner or option echo. The errors
+scenario pins the parse contract: help exits 0, usage errors exit 2 without
+creating a log file, and runtime analysis failures keep exit 1 with a log.
+"""
+
+import argparse
+from pathlib import Path
+
+from gcta_runner import run_gcta
+from test_new_cojo_cli import run_next
+from test_reml_matrix import make_fixture, make_subsets, write_sex, write_subset_lists
+
+SCENARIOS = (
+    "univariate",
+    "errors",
+)
+
+HSQ = (".hsq",)
+
+
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HSQ, threads=1):
+    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+    new_prefix = run_gcta(
+        gcta,
+        work,
+        f"{name}_next",
+        ["next", "reml", "univariate", *new_arguments],
+        threads=threads,
+        thread_flag="--threads",
+    )
+    for suffix in suffixes:
+        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    print(f"Passed next reml univariate equivalence: {name}")
+
+
+def make_disjoint_covariates(work, grm):
+    ids = [line.split()[:2] for line in Path(f"{grm}.grm.id").read_text(encoding="utf-8").splitlines()]
+    covar = Path(work) / "input" / "groups.txt"
+    covar.write_text(
+        "".join(f"{fid} {iid} {'A' if index % 2 else 'B'}\n" for index, (fid, iid) in enumerate(ids)),
+        encoding="utf-8",
+    )
+    return covar
+
+
+def make_weights(work, grm):
+    ids = [line.split()[:2] for line in Path(f"{grm}.grm.id").read_text(encoding="utf-8").splitlines()]
+    weights = Path(work) / "input" / "weights.txt"
+    weights.write_text("".join(f"{fid} {iid} 1.0\n" for fid, iid in ids), encoding="utf-8")
+    return weights
+
+
+def make_binary_pheno(work, pheno):
+    rows = [line.split() for line in Path(pheno).read_text(encoding="utf-8").splitlines()]
+    binary = Path(work) / "input" / "binary.phen"
+    binary.write_text(
+        "".join(f"{row[0]}\t{row[1]}\t{1 if float(row[2]) > 0 else 0}\n" for row in rows),
+        encoding="utf-8",
+    )
+    return binary
+
+
+def check_univariate(gcta, work):
+    prefix, pheno, grm = make_fixture(gcta, work)
+    qcovar = prefix.with_suffix(".qcovar")
+    keep, remove = write_subset_lists(work, grm)
+    sex = write_sex(work, grm)
+    covar = make_disjoint_covariates(work, grm)
+    weights = make_weights(work, grm)
+    binary = make_binary_pheno(work, pheno)
+    _, _, mgrm = make_subsets(gcta, work, prefix)
+
+    # Defaults: single GRM, likelihood-ratio test on, binary input, 4 threads.
+    check_pair(
+        gcta,
+        work,
+        "default",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-maxit", 100],
+        ["--grm", grm, "--pheno", pheno, "--maxit", 100],
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "no_lrt",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-maxit", 100],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--maxit", 100],
+    )
+
+    # The multi-GRM default turns the likelihood-ratio test off; --lrt
+    # re-enables it with an explicit component list.
+    check_pair(
+        gcta,
+        work,
+        "mgrm",
+        ["--mgrm", mgrm, "--pheno", pheno, "--reml", "--reml-maxit", 100],
+        ["--mgrm", mgrm, "--pheno", pheno, "--maxit", 100],
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "mgrm_lrt",
+        ["--mgrm", mgrm, "--pheno", pheno, "--reml", "--reml-lrt", 1, "--reml-maxit", 100],
+        ["--mgrm", mgrm, "--pheno", pheno, "--lrt", 1, "--maxit", 100],
+    )
+
+    # Solver algorithms and iteration handling.
+    check_pair(
+        gcta,
+        work,
+        "algorithm_fisher",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-alg", 1, "--reml-maxit", 100],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--algorithm", 1, "--maxit", 100],
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "algorithm_em",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-alg", 2, "--reml-maxit", 100],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--algorithm", 2, "--maxit", 100],
+    )
+    check_pair(
+        gcta,
+        work,
+        "maxit_short",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--reml",
+            "--reml-no-lrt",
+            "--reml-maxit",
+            2,
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+        ],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--maxit", 2, "--force-converge", "--allow-no-converge"],
+    )
+
+    # Inversion and diagonal handling.
+    check_pair(
+        gcta,
+        work,
+        "inversion_diag",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--reml",
+            "--reml-no-lrt",
+            "--reml-inv-mtd",
+            2,
+            "--reml-diagV-adj",
+            1,
+            "--reml-diag-mul",
+            0.05,
+            "--reml-diag-one",
+            "--reml-amzvc",
+            "--reml-maxit",
+            100,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--no-lrt",
+            "--inversion",
+            2,
+            "--diag-adj",
+            1,
+            "--diag-mul",
+            0.05,
+            "--diag-one",
+            "--amzvc",
+            "--maxit",
+            100,
+        ],
+    )
+    check_pair(
+        gcta,
+        work,
+        "bending",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-bending", "--reml-maxit", 100],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--bending", "--maxit", 100],
+    )
+
+    # Priors of the proportions and of the variance components.
+    check_pair(
+        gcta,
+        work,
+        "priors",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-priors", 0.5, "--reml-maxit", 100],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--priors", 0.5, "--maxit", 100],
+    )
+    check_pair(
+        gcta,
+        work,
+        "priors_var",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--reml",
+            "--reml-no-lrt",
+            "--reml-priors-var",
+            0.3,
+            0.3,
+            "--reml-maxit",
+            100,
+        ],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--priors-var", 0.3, 0.3, "--maxit", 100],
+    )
+
+    # Prediction outputs; the optional artifacts are compared as well.
+    check_pair(
+        gcta,
+        work,
+        "pred_rand",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-maxit", 100, "--reml-pred-rand"],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--maxit", 100, "--pred-rand"],
+        suffixes=(".hsq", ".indi.blp"),
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "cvblup",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-maxit", 100, "--cvblup"],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--maxit", 100, "--cvblup"],
+        suffixes=(".hsq", ".indi.cvblp"),
+    )
+
+    # Fixed-effect estimation; --est-fix-varcov implies --est-fix.
+    check_pair(
+        gcta,
+        work,
+        "est_fix",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-maxit", 100, "--reml-est-fix"],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--maxit", 100, "--est-fix"],
+    )
+    check_pair(
+        gcta,
+        work,
+        "est_fix_varcov",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-maxit", 100, "--reml-est-fix-varcov"],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--maxit", 100, "--est-fix-varcov"],
+    )
+
+    # Liability-scale prevalence on a binary trait, at fixed components.
+    check_pair(
+        gcta,
+        work,
+        "prevalence",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            binary,
+            "--reml",
+            "--reml-no-lrt",
+            "--reml-fixed-var",
+            0.5,
+            0.5,
+            "--prevalence",
+            0.2,
+            "--reml-force-converge",
+            "--reml-maxit",
+            100,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            binary,
+            "--no-lrt",
+            "--fixed-var",
+            0.5,
+            0.5,
+            "--prevalence",
+            0.2,
+            "--force-converge",
+            "--maxit",
+            100,
+        ],
+    )
+
+    # Shared GRM manipulation steps and sample filters.
+    check_pair(
+        gcta,
+        work,
+        "filters",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--keep",
+            keep,
+            "--remove",
+            remove,
+            "--update-sex",
+            sex,
+            "--grm-cutoff",
+            0.9,
+            "--grm-adj",
+            0.5,
+            "--dc",
+            0,
+            "--reml",
+            "--reml-maxit",
+            100,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--keep",
+            keep,
+            "--remove",
+            remove,
+            "--update-sex",
+            sex,
+            "--grm-cutoff",
+            0.9,
+            "--grm-adj",
+            0.5,
+            "--dc",
+            0,
+            "--maxit",
+            100,
+        ],
+        threads=4,
+    )
+
+    # Covariates and environmental interactions.
+    check_pair(
+        gcta,
+        work,
+        "covariates",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--qcovar",
+            qcovar,
+            "--covar",
+            covar,
+            "--reml",
+            "--reml-no-lrt",
+            "--reml-maxit",
+            100,
+        ],
+        ["--grm", grm, "--pheno", pheno, "--qcovar", qcovar, "--covar", covar, "--no-lrt", "--maxit", 100],
+    )
+    check_pair(
+        gcta,
+        work,
+        "gxe",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-priors", 0.5, 0.5, "--gxe", covar],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--priors", 0.5, 0.5, "--gxe", covar],
+    )
+    check_pair(
+        gcta,
+        work,
+        "gxqe",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--reml",
+            "--reml-no-lrt",
+            "--reml-priors",
+            0.3,
+            0.3,
+            0.3,
+            "--gxqe",
+            qcovar,
+        ],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--priors", 0.3, 0.3, 0.3, "--gxqe", qcovar],
+    )
+    check_pair(
+        gcta,
+        work,
+        "res_diag",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-priors", 0.5, "--reml-res-diag", weights],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--priors", 0.5, "--res-diag", weights],
+    )
+
+    # The gz GRM spelling maps onto --grm with --input-format gz.
+    gz_prefix = run_gcta(gcta, work, "grm_gz", ["--bfile", prefix, "--make-grm-gz"])
+    check_pair(
+        gcta,
+        work,
+        "grm_gz",
+        ["--grm-gz", gz_prefix, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-maxit", 100],
+        ["--grm", gz_prefix, "--input-format", "gz", "--pheno", pheno, "--no-lrt", "--maxit", 100],
+    )
+
+    check_pair(
+        gcta,
+        work,
+        "within_family",
+        ["--grm", grm, "--pheno", pheno, "--reml", "--reml-no-lrt", "--reml-wfam", "--reml-maxit", 100],
+        ["--grm", grm, "--pheno", pheno, "--no-lrt", "--within-family", "--maxit", 100],
+    )
+
+
+def check_errors(gcta, work):
+    prefix, pheno, grm = make_fixture(gcta, work)
+
+    reml = ["reml"]
+
+    help_code = run_next(gcta, work, "help_univariate", [*reml, "univariate", "--help"])
+    assert help_code == 0, f"univariate --help: expected exit 0, got {help_code}"
+    assert not (work / "univariate.log").exists(), "univariate --help must not create a log"
+    assert (work / "help_univariate.console").read_text(encoding="utf-8"), "univariate --help printed nothing"
+    help_code = run_next(gcta, work, "help_root", [*reml, "--help"])
+    assert help_code == 0, f"next reml --help: expected exit 0, got {help_code}"
+
+    def expect_error(name, arguments):
+        output = Path(work) / name
+        code = run_next(gcta, work, name, [*reml, *arguments])
+        assert code == 2, f"{name}: expected usage error exit 2, got {code}"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
+
+    expect_error("missing_out", ["univariate", "--grm", grm, "--pheno", pheno])
+    expect_error("missing_pheno", ["univariate", "--grm", grm, "--out", "missing_pheno"])
+    expect_error("missing_grm", ["univariate", "--pheno", pheno, "--out", "missing_grm"])
+    expect_error(
+        "both_grm_inputs",
+        ["univariate", "--grm", grm, "--mgrm", grm, "--pheno", pheno, "--out", "both_grm_inputs"],
+    )
+    expect_error("no_action", [])
+    expect_error("unknown_action", ["bivariate", "--grm", grm, "--pheno", pheno, "--out", "unknown_action"])
+    expect_error(
+        "unknown_option",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "unknown_option", "--nope"],
+    )
+    expect_error(
+        "legacy_trigger_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "legacy_trigger_rejected", "--reml"],
+    )
+    expect_error(
+        "legacy_bivariate_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "legacy_bivariate_rejected", "--reml-bivar", 1, 2],
+    )
+    expect_error(
+        "legacy_detail_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "legacy_detail_rejected", "--reml-detail"],
+    )
+    expect_error(
+        "legacy_bendv_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "legacy_bendv_rejected", "--reml-bendV"],
+    )
+    expect_error(
+        "legacy_blup_snp_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "legacy_blup_snp_rejected", "--blup-snp", "x.txt"],
+    )
+    expect_error(
+        "genotype_input_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "genotype_input_rejected", "--bfile", prefix],
+    )
+    expect_error(
+        "algorithm_out_of_range",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "algorithm_out_of_range", "--algorithm", 3],
+    )
+    expect_error(
+        "maxit_out_of_range",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "maxit_out_of_range", "--maxit", 10001],
+    )
+    expect_error(
+        "maxit_nan",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "maxit_nan", "--maxit", "nan"],
+    )
+    expect_error(
+        "dc_out_of_range", ["univariate", "--grm", grm, "--pheno", pheno, "--out", "dc_out_of_range", "--dc", 2]
+    )
+    expect_error(
+        "dc_without_sex",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "dc_without_sex", "--dc", 1],
+    )
+    expect_error(
+        "priors_var_with_fixed_var",
+        [
+            "univariate",
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--out",
+            "priors_var_with_fixed_var",
+            "--priors-var",
+            0.5,
+            0.5,
+            "--fixed-var",
+            1,
+            1,
+        ],
+    )
+    expect_error(
+        "no_lrt_with_lrt",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "no_lrt_with_lrt", "--no-lrt", "--lrt", 1],
+    )
+    expect_error(
+        "pred_rand_with_cvblup",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "pred_rand_with_cvblup", "--pred-rand", "--cvblup"],
+    )
+    expect_error("lrt_zero", ["univariate", "--grm", grm, "--pheno", pheno, "--out", "lrt_zero", "--lrt", 0])
+    expect_error(
+        "grm_cutoff_nan",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "grm_cutoff_nan", "--grm-cutoff", "nan"],
+    )
+    expect_error(
+        "grm_cutoff_out_of_range",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "grm_cutoff_out_of_range", "--grm-cutoff", 2.5],
+    )
+    expect_error(
+        "grm_adj_out_of_range",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "grm_adj_out_of_range", "--grm-adj", 1.5],
+    )
+    expect_error(
+        "grm_adj_nan",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "grm_adj_nan", "--grm-adj", "nan"],
+    )
+    expect_error(
+        "priors_nan",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "priors_nan", "--priors", "nan"],
+    )
+    expect_error(
+        "priors_above_one",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "priors_above_one", "--priors", 1.5],
+    )
+    expect_error(
+        "prevalence_zero",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "prevalence_zero", "--prevalence", 0],
+    )
+    expect_error(
+        "prevalence_one",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "prevalence_one", "--prevalence", 1],
+    )
+    expect_error(
+        "input_format_unknown",
+        [
+            "univariate",
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--out",
+            "input_format_unknown",
+            "--input-format",
+            "text",
+        ],
+    )
+    expect_error(
+        "inversion_out_of_range",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "inversion_out_of_range", "--inversion", 6],
+    )
+    expect_error("mpheno_zero", ["univariate", "--grm", grm, "--pheno", pheno, "--out", "mpheno_zero", "--mpheno", 0])
+    expect_error(
+        "threads_zero", ["univariate", "--grm", grm, "--pheno", pheno, "--out", "threads_zero", "--threads", 0]
+    )
+
+    # Runtime analysis failures keep the legacy diagnostics and exit code 1.
+    def expect_runtime_error(name, arguments, diagnostic):
+        output = Path(work) / name
+        code = run_next(gcta, work, name, [*reml, *arguments])
+        assert code == 1, f"{name}: expected runtime error exit 1, got {code}"
+        assert Path(f"{output}.log").exists(), f"{name}: runtime error did not create the log"
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert diagnostic in console, console
+
+    expect_runtime_error(
+        "runtime_missing_grm",
+        ["univariate", "--grm", Path(work) / "missing", "--pheno", pheno, "--out", "runtime_missing_grm"],
+        "cannot open the file",
+    )
+
+    disjoint = Path(work) / "input" / "disjoint.phen"
+    disjoint.write_text(
+        "".join(f"OTHER\tJ{index}\t{index / 7.0}\n" for index in range(64)),
+        encoding="utf-8",
+    )
+    expect_runtime_error(
+        "runtime_disjoint_samples",
+        ["univariate", "--grm", grm, "--pheno", disjoint, "--out", "runtime_disjoint_samples"],
+        "no individual is in common among the input files.",
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description="GCTA new-CLI REML univariate regression matrix")
+    parser.add_argument("--gcta", required=True)
+    parser.add_argument("--data")
+    parser.add_argument("--work", required=True)
+    parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    args = parser.parse_args()
+    work = Path(args.work) / args.scenario
+    work.mkdir(parents=True, exist_ok=True)
+
+    checks = {
+        "univariate": check_univariate,
+        "errors": check_errors,
+    }
+    checks[args.scenario](args.gcta, work)
+    print(f"Passed new-CLI REML scenario: {args.scenario}")
+
+
+if __name__ == "__main__":
+    main()

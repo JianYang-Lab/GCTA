@@ -1,0 +1,369 @@
+// Parser unit tests for the migration-period `next reml` command tree. The
+// tests only exercise cli::parse_reml_command: every usage error must come
+// back as exit code 2 without touching the logger, and help must come back as
+// exit code 0, both before any data file is read.
+
+#include "cli/RemlCli.h"
+
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+bool check(bool condition, const std::string& message) {
+    if (condition) return true;
+    std::cerr << "FAIL: " << message << std::endl;
+    ++failures;
+    return false;
+}
+
+std::vector<char*> make_argv(std::vector<std::string>& tokens) {
+    std::vector<char*> argv;
+    argv.reserve(tokens.size());
+    for (std::string& token : tokens) {
+        argv.push_back(token.data());
+    }
+    return argv;
+}
+
+cli::RemlParseResult parse(const std::vector<std::string>& arguments) {
+    std::vector<std::string> tokens = arguments;
+    std::vector<char*> argv = make_argv(tokens);
+    return cli::parse_reml_command(static_cast<int>(argv.size()), argv.data());
+}
+
+// The default arguments reference the phenotype file created by TempFiles;
+// the guard is constructed before any parse call, so the path is valid.
+std::string pheno_text;
+
+// The ExistingFile validators need real files; they live in a directory under
+// the ctest working directory (unique per build) and are removed when the
+// guard goes out of scope.
+struct TempFiles {
+    std::filesystem::path directory_;
+    std::filesystem::path pheno_;
+    std::filesystem::path qcovar_;
+    std::filesystem::path covar_;
+    std::filesystem::path gxqe_;
+    std::filesystem::path gxe_;
+    std::filesystem::path weights_;
+    std::filesystem::path sex_;
+    std::filesystem::path keep_;
+    std::filesystem::path remove_;
+
+    TempFiles() : directory_(std::filesystem::path("reml_cli_test_files")) {
+        std::filesystem::create_directories(directory_);
+        pheno_ = write("pheno.txt", "F1 I1 0.5\n");
+        qcovar_ = write("qcovar.txt", "F1 I1 0.5\n");
+        covar_ = write("covar.txt", "F1 I1 A\n");
+        gxqe_ = write("gxqe.txt", "F1 I1 0.5\n");
+        gxe_ = write("gxe.txt", "F1 I1 A\n");
+        weights_ = write("weights.txt", "F1 I1 1.0\n");
+        sex_ = write("sex.txt", "F1 I1 1\n");
+        keep_ = write("keep.txt", "F1 I1\n");
+        remove_ = write("remove.txt", "F1 I2\n");
+        pheno_text = pheno_.string();
+    }
+
+    ~TempFiles() {
+        std::error_code ignored;
+        std::filesystem::remove_all(directory_, ignored);
+    }
+
+    std::filesystem::path write(const std::string& name, const std::string& content) {
+        const std::filesystem::path path = directory_ / name;
+        std::ofstream stream(path);
+        stream << content;
+        return path;
+    }
+};
+
+std::string path_text(const std::filesystem::path& path) {
+    return path.string();
+}
+
+// The default arguments reference the phenotype file created by TempFiles;
+// the guard is constructed before any parse call, so the path is valid.
+std::vector<std::string> base_arguments() {
+    return {"reml", "univariate", "--grm", "grm", "--pheno", pheno_text, "--out", "out"};
+}
+
+std::vector<std::string> extend(std::vector<std::string> arguments,
+                                const std::vector<std::string>& extra) {
+    arguments.insert(arguments.end(), extra.begin(), extra.end());
+    return arguments;
+}
+
+void expect_usage_error(const std::string& label, const std::vector<std::string>& arguments) {
+    const cli::RemlParseResult result = parse(arguments);
+    check(!result.should_run_, label + ": unexpectedly parsed as a run");
+    check(result.exit_code_ == 2, label + ": exit code is " + std::to_string(result.exit_code_));
+    check(!result.error_message_.empty(), label + ": error message is empty");
+    check(result.help_text_.empty(), label + ": help text should be empty");
+}
+
+void check_defaults() {
+    const cli::RemlParseResult result = parse(base_arguments());
+    if (!check(result.should_run_, "defaults: parse unexpectedly failed: " + result.error_message_)) return;
+    const cli::RemlCommand& command = result.command_;
+    check(command.action_ == cli::RemlAction::Univariate, "defaults: wrong action");
+    check(command.grm_.grm_file_ == "grm", "defaults: grm prefix");
+    check(!command.grm_.multi_grm_, "defaults: single GRM");
+    check(command.grm_.input_binary_, "defaults: binary GRM input");
+    check(command.grm_.cutoff_ == -2.0, "defaults: grm-cutoff unset");
+    check(command.grm_.adjustment_factor_ == -2.0, "defaults: grm-adj unset");
+    check(command.grm_.dosage_compensation_ == -2, "defaults: dc unset");
+    check(command.grm_.sex_file_.empty(), "defaults: update-sex unset");
+    check(command.grm_.keep_file_.empty() && command.grm_.remove_file_.empty(),
+          "defaults: keep/remove unset");
+    check(command.pheno_.phenotype_file_ == pheno_text, "defaults: pheno");
+    check(command.pheno_.selected_trait_ == 1, "defaults: trait 1");
+    check(command.pheno_.quantitative_covariate_file_.empty(), "defaults: qcovar unset");
+    check(command.pheno_.covariate_file_.empty(), "defaults: covar unset");
+    check(command.solver_.algorithm_ == 0, "defaults: AI-REML algorithm");
+    check(command.solver_.max_iterations_ == 100, "defaults: 100 iterations");
+    check(command.solver_.prior_proportions_.empty(), "defaults: priors unset");
+    check(command.solver_.prior_variances_.empty(), "defaults: priors-var unset");
+    check(!command.solver_.fixed_variance_, "defaults: fixed variance off");
+    check(!command.solver_.no_constraint_, "defaults: constraint on");
+    check(command.solver_.inversion_method_ == 0, "defaults: inversion 0");
+    check(command.solver_.diagonal_adjustment_ == 0, "defaults: diag-adj 0");
+    check(command.solver_.diagonal_multiplier_ == 0.01, "defaults: diag-mul 0.01");
+    check(!command.solver_.no_likelihood_ratio_test_, "defaults: single-GRM LRT on");
+    check(command.solver_.reduced_component_drop_.size() == 1 && command.solver_.reduced_component_drop_[0] == 1,
+          "defaults: reduced model drops component 1");
+    check(!command.solver_.force_converge_ && !command.solver_.no_converge_ &&
+              !command.solver_.allow_constrained_run_ && !command.solver_.bending_ &&
+              !command.solver_.unit_diagonal_,
+          "defaults: convergence and diagonal flags off");
+    check(!command.solver_.predict_random_effects_ && !command.solver_.estimate_fixed_effects_ &&
+              !command.solver_.estimate_fixed_effect_variance_ && !command.solver_.cross_validation_ &&
+              !command.solver_.within_family_,
+          "defaults: output flags off");
+    check(command.quantitative_environment_file_.empty(), "defaults: gxqe unset");
+    check(command.environment_file_.empty(), "defaults: gxe unset");
+    check(command.weight_file_.empty(), "defaults: res-diag unset");
+    check(command.prevalence_ == -2.0, "defaults: prevalence unset");
+    check(command.runtime_.threads_ == 0, "defaults: threads follow the environment");
+    check(command.runtime_.out_ == "out", "defaults: out");
+}
+
+void check_explicit_mapping(const TempFiles& files) {
+    const std::vector<std::string> arguments = {
+        "reml", "univariate", "--mgrm", "grms.txt", "--input-format", "gz", "--pheno",
+        path_text(files.pheno_), "--mpheno", "2", "--qcovar", path_text(files.qcovar_),
+        "--covar", path_text(files.covar_), "--gxqe", path_text(files.gxqe_), "--gxe",
+        path_text(files.gxe_), "--res-diag", path_text(files.weights_), "--prevalence", "0.2",
+        "--grm-cutoff", "0.5", "--grm-adj", "0.5", "--dc", "1", "--update-sex",
+        path_text(files.sex_), "--keep", path_text(files.keep_), "--remove",
+        path_text(files.remove_), "--algorithm", "2", "--maxit", "50", "--priors", "0.3", "0.3",
+        "--priors-var", "0.5", "0.5", "0.5", "--no-constrain", "--inversion", "2", "--diag-adj",
+        "1", "--diag-mul", "0.05", "--lrt", "1", "2", "--force-converge", "--allow-no-converge",
+        "--amzvc", "--bending", "--diag-one", "--est-fix-varcov", "--within-family", "--out",
+        "out", "--threads", "8"};
+    const cli::RemlParseResult result = parse(arguments);
+    if (!check(result.should_run_, "explicit: parse unexpectedly failed: " + result.error_message_)) return;
+    const cli::RemlCommand& command = result.command_;
+    check(command.grm_.multi_grm_ && command.grm_.grm_file_ == "grms.txt", "explicit: mgrm list");
+    check(!command.grm_.input_binary_, "explicit: gz input format");
+    check(command.grm_.cutoff_ == 0.5, "explicit: grm-cutoff");
+    check(command.grm_.adjustment_factor_ == 0.5, "explicit: grm-adj");
+    check(command.grm_.dosage_compensation_ == 1, "explicit: dc");
+    check(command.grm_.sex_file_ == path_text(files.sex_), "explicit: update-sex");
+    check(command.grm_.keep_file_ == path_text(files.keep_), "explicit: keep");
+    check(command.grm_.remove_file_ == path_text(files.remove_), "explicit: remove");
+    check(command.pheno_.phenotype_file_ == path_text(files.pheno_), "explicit: pheno");
+    check(command.pheno_.selected_trait_ == 2, "explicit: mpheno");
+    check(command.pheno_.quantitative_covariate_file_ == path_text(files.qcovar_), "explicit: qcovar");
+    check(command.pheno_.covariate_file_ == path_text(files.covar_), "explicit: covar");
+    check(command.quantitative_environment_file_ == path_text(files.gxqe_), "explicit: gxqe");
+    check(command.environment_file_ == path_text(files.gxe_), "explicit: gxe");
+    check(command.weight_file_ == path_text(files.weights_), "explicit: res-diag");
+    check(command.prevalence_ == 0.2, "explicit: prevalence");
+    check(command.solver_.algorithm_ == 2, "explicit: EM algorithm");
+    check(command.solver_.max_iterations_ == 50, "explicit: maxit");
+    check(command.solver_.prior_proportions_.size() == 2, "explicit: priors list");
+    check(command.solver_.prior_variances_.size() == 3, "explicit: priors-var list");
+    check(!command.solver_.fixed_variance_, "explicit: fixed-var absent");
+    check(command.solver_.no_constraint_, "explicit: no-constrain");
+    check(command.solver_.inversion_method_ == 2, "explicit: inversion LU");
+    check(command.solver_.diagonal_adjustment_ == 1, "explicit: diag-adj");
+    check(command.solver_.diagonal_multiplier_ == 0.05, "explicit: diag-mul");
+    check(!command.solver_.no_likelihood_ratio_test_, "explicit: --lrt re-enables the LRT");
+    check(command.solver_.reduced_component_drop_.size() == 2 &&
+              command.solver_.reduced_component_drop_[0] == 1 &&
+              command.solver_.reduced_component_drop_[1] == 2,
+          "explicit: lrt drop list replaces the default");
+    check(command.solver_.force_converge_, "explicit: force-converge");
+    check(command.solver_.no_converge_, "explicit: allow-no-converge");
+    check(command.solver_.allow_constrained_run_, "explicit: amzvc");
+    check(command.solver_.bending_, "explicit: bending");
+    check(command.solver_.unit_diagonal_, "explicit: diag-one");
+    check(command.solver_.estimate_fixed_effects_ && command.solver_.estimate_fixed_effect_variance_,
+          "explicit: est-fix-varcov implies est-fix");
+    check(command.solver_.within_family_, "explicit: within-family");
+    check(command.runtime_.threads_ == 8, "explicit: threads");
+    check(command.runtime_.out_ == "out", "explicit: out");
+}
+
+void check_resolution_rules() {
+    // The multi-GRM default turns the likelihood-ratio test off; --lrt
+    // re-enables it with an explicit component list.
+    const cli::RemlParseResult mgrm =
+        parse({"reml", "univariate", "--mgrm", "grms.txt", "--pheno", pheno_text, "--out", "out"});
+    check(mgrm.should_run_ && mgrm.command_.solver_.no_likelihood_ratio_test_,
+          "mgrm defaults to no likelihood-ratio test");
+    check(mgrm.command_.solver_.reduced_component_drop_.size() == 1 &&
+              mgrm.command_.solver_.reduced_component_drop_[0] == 1,
+          "mgrm keeps the default reduced component");
+
+    const cli::RemlParseResult mgrm_lrt =
+        parse({"reml", "univariate", "--mgrm", "grms.txt", "--pheno", pheno_text, "--lrt", "2",
+               "--out", "out"});
+    check(mgrm_lrt.should_run_ && !mgrm_lrt.command_.solver_.no_likelihood_ratio_test_,
+          "mgrm with --lrt runs the test");
+    check(mgrm_lrt.command_.solver_.reduced_component_drop_.size() == 1 &&
+              mgrm_lrt.command_.solver_.reduced_component_drop_[0] == 2,
+          "mgrm --lrt replaces the drop list");
+
+    const cli::RemlParseResult no_lrt =
+        parse(extend(base_arguments(), {"--no-lrt"}));
+    check(no_lrt.should_run_ && no_lrt.command_.solver_.no_likelihood_ratio_test_,
+          "single-GRM --no-lrt disables the test");
+
+    const cli::RemlParseResult fixed_var =
+        parse(extend(base_arguments(), {"--fixed-var", "0.5", "0.5"}));
+    check(fixed_var.should_run_ && fixed_var.command_.solver_.fixed_variance_ &&
+              fixed_var.command_.solver_.prior_variances_.size() == 2,
+          "fixed-var fixes the components at its values");
+
+    // Negative initial variances stay accepted, as in the legacy path.
+    const cli::RemlParseResult negative_priors_var =
+        parse(extend(base_arguments(), {"--priors-var", "-0.5", "0.5"}));
+    check(negative_priors_var.should_run_, "negative priors-var values stay accepted");
+
+    const cli::RemlParseResult lower_prior =
+        parse(extend(base_arguments(), {"--priors", "-10", "1"}));
+    check(lower_prior.should_run_, "the legacy priors acceptance range [-10, 1] holds");
+}
+
+void check_non_finite_rejections() {
+    expect_usage_error("grm-cutoff nan", extend(base_arguments(), {"--grm-cutoff", "nan"}));
+    expect_usage_error("grm-cutoff inf", extend(base_arguments(), {"--grm-cutoff", "inf"}));
+    expect_usage_error("grm-cutoff above range", extend(base_arguments(), {"--grm-cutoff", "2.5"}));
+    expect_usage_error("grm-cutoff negative", extend(base_arguments(), {"--grm-cutoff", "-0.5"}));
+    expect_usage_error("grm-adj nan", extend(base_arguments(), {"--grm-adj", "nan"}));
+    expect_usage_error("grm-adj above range", extend(base_arguments(), {"--grm-adj", "1.5"}));
+    expect_usage_error("priors nan", extend(base_arguments(), {"--priors", "nan"}));
+    expect_usage_error("priors inf", extend(base_arguments(), {"--priors", "0.5", "inf"}));
+    expect_usage_error("priors-var inf", extend(base_arguments(), {"--priors-var", "inf"}));
+    expect_usage_error("fixed-var nan", extend(base_arguments(), {"--fixed-var", "nan"}));
+    expect_usage_error("diag-mul inf", extend(base_arguments(), {"--diag-mul", "inf"}));
+    expect_usage_error("prevalence nan", extend(base_arguments(), {"--prevalence", "nan"}));
+    expect_usage_error("prevalence inf", extend(base_arguments(), {"--prevalence", "inf"}));
+    expect_usage_error("priors above one", extend(base_arguments(), {"--priors", "1.5"}));
+    expect_usage_error("priors below floor", extend(base_arguments(), {"--priors", "-11"}));
+    expect_usage_error("lrt zero", extend(base_arguments(), {"--lrt", "0"}));
+    expect_usage_error("lrt not a number", extend(base_arguments(), {"--lrt", "x"}));
+    expect_usage_error("prevalence zero", extend(base_arguments(), {"--prevalence", "0"}));
+    expect_usage_error("prevalence one", extend(base_arguments(), {"--prevalence", "1"}));
+    expect_usage_error("prevalence above range", extend(base_arguments(), {"--prevalence", "1.5"}));
+}
+
+void check_usage_errors(const TempFiles& files) {
+    expect_usage_error("missing out", {"reml", "univariate", "--grm", "grm", "--pheno", "pheno.txt"});
+    expect_usage_error("missing pheno", {"reml", "univariate", "--grm", "grm", "--out", "out"});
+    expect_usage_error("no grm input", {"reml", "univariate", "--pheno", "pheno.txt", "--out", "out"});
+    expect_usage_error("both grm inputs",
+                       {"reml", "univariate", "--grm", "grm", "--mgrm", "grms.txt", "--pheno",
+                        "pheno.txt", "--out", "out"});
+    expect_usage_error("no action", {"reml", "--grm", "grm", "--pheno", "pheno.txt", "--out", "out"});
+    expect_usage_error("unknown action",
+                       {"reml", "bivariate", "--grm", "grm", "--pheno", "pheno.txt", "--out", "out"});
+    expect_usage_error("unknown option", extend(base_arguments(), {"--nope"}));
+    expect_usage_error("legacy trigger rejected", extend(base_arguments(), {"--reml"}));
+    expect_usage_error("legacy bivariate rejected", extend(base_arguments(), {"--reml-bivar", "1", "2"}));
+    expect_usage_error("legacy detail rejected", extend(base_arguments(), {"--reml-detail"}));
+    expect_usage_error("legacy bendV rejected", extend(base_arguments(), {"--reml-bendV"}));
+    expect_usage_error("legacy blup-snp rejected", extend(base_arguments(), {"--blup-snp", "x.txt"}));
+    expect_usage_error("genotype input rejected", extend(base_arguments(), {"--bfile", "data"}));
+    expect_usage_error("legacy mlma rejected", extend(base_arguments(), {"--mlma"}));
+    expect_usage_error("algorithm above range", extend(base_arguments(), {"--algorithm", "3"}));
+    expect_usage_error("algorithm negative", extend(base_arguments(), {"--algorithm", "-1"}));
+    expect_usage_error("algorithm not a number", extend(base_arguments(), {"--algorithm", "abc"}));
+    expect_usage_error("maxit zero", extend(base_arguments(), {"--maxit", "0"}));
+    expect_usage_error("maxit above range", extend(base_arguments(), {"--maxit", "10001"}));
+    expect_usage_error("maxit not a number", extend(base_arguments(), {"--maxit", "abc"}));
+    expect_usage_error("dc above range", extend(base_arguments(), {"--dc", "2"}));
+    expect_usage_error("mpheno zero", extend(base_arguments(), {"--mpheno", "0"}));
+    expect_usage_error("input format unknown", extend(base_arguments(), {"--input-format", "text"}));
+    expect_usage_error("inversion unknown", extend(base_arguments(), {"--inversion", "6"}));
+    expect_usage_error("diag-adj unknown", extend(base_arguments(), {"--diag-adj", "3"}));
+    expect_usage_error("dc without sex", extend(base_arguments(), {"--dc", "1"}));
+    expect_usage_error("priors-var with fixed-var",
+                       extend(base_arguments(), {"--priors-var", "0.5", "0.5", "--fixed-var", "1", "1"}));
+    expect_usage_error("no-lrt with lrt", extend(base_arguments(), {"--no-lrt", "--lrt", "1"}));
+    expect_usage_error("pred-rand with cvblup", extend(base_arguments(), {"--pred-rand", "--cvblup"}));
+    expect_usage_error("lrt empty", extend(base_arguments(), {"--lrt"}));
+    expect_usage_error("threads zero", extend(base_arguments(), {"--threads", "0"}));
+    expect_usage_error("threads above ceiling", extend(base_arguments(), {"--threads", "1001"}));
+    expect_usage_error("missing pheno file", extend({"reml", "univariate", "--grm", "grm", "--out", "out"},
+                                                    {"--pheno", "does_not_exist.txt"}));
+    expect_usage_error("missing update-sex file", extend(base_arguments(), {"--update-sex", "missing.txt"}));
+    expect_usage_error("positional junk", extend(base_arguments(), {"junk"}));
+
+    // --dc with its companion and the single-flag variants stay valid.
+    const cli::RemlParseResult dc_with_sex =
+        parse(extend(base_arguments(), {"--dc", "0", "--update-sex", path_text(files.sex_)}));
+    check(dc_with_sex.should_run_, "dc with update-sex must parse: " + dc_with_sex.error_message_);
+}
+
+void check_help() {
+    const cli::RemlParseResult root = parse({"reml", "--help"});
+    check(!root.should_run_ && root.exit_code_ == 0, "root help: exit code 0 expected");
+    check(!root.help_text_.empty(), "root help: help text expected");
+    check(root.help_text_.find("univariate") != std::string::npos, "root help: mentions the action");
+
+    const cli::RemlParseResult univariate = parse({"reml", "univariate", "--help"});
+    check(!univariate.should_run_ && univariate.exit_code_ == 0, "univariate help: exit code 0 expected");
+    check(univariate.help_text_.find("--algorithm") != std::string::npos,
+          "univariate help: lists --algorithm");
+    check(univariate.help_text_.find("--input-format") != std::string::npos,
+          "univariate help: lists --input-format");
+    check(univariate.help_text_.find("--reml") == std::string::npos,
+          "univariate help: no legacy --reml spellings");
+
+    const cli::RemlParseResult short_flag = parse({"reml", "univariate", "-h"});
+    check(!short_flag.should_run_ && short_flag.exit_code_ == 0, "univariate -h: exit code 0 expected");
+
+    // Help short-circuits the required options, the input rule and the
+    // cross-option conflicts.
+    const cli::RemlParseResult bare =
+        parse({"reml", "univariate", "--no-lrt", "--lrt", "1", "--help"});
+    check(!bare.should_run_ && bare.exit_code_ == 0,
+          "help wins over cross-option conflicts: exit code 0 expected");
+}
+
+} // namespace
+
+int main() {
+    TempFiles files;
+    check_defaults();
+    check_explicit_mapping(files);
+    check_resolution_rules();
+    check_non_finite_rejections();
+    check_usage_errors(files);
+    check_help();
+
+    if (failures != 0) {
+        std::cerr << failures << " reml CLI parser check(s) failed" << std::endl;
+        return 1;
+    }
+    std::cout << "reml CLI parser checks passed" << std::endl;
+    return 0;
+}

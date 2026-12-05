@@ -3,6 +3,7 @@
 namespace cli {
 struct CojoCommand;
 struct GrmCommand;
+struct RemlCommand;
 } // namespace cli
 
 // Parses the legacy (version 1) command line and runs the requested analysis.
@@ -18,3 +19,9 @@ void run_cojo_command(const cli::CojoCommand& command);
 // and GRMConstructionWorkflow the legacy path uses. Runtime errors keep the
 // legacy diagnostics and exit code; usage errors never reach this function.
 void run_grm_command(const cli::GrmCommand& command);
+
+// Runs one parsed new-CLI REML command through univariate_reml_workflow
+// directly; the REML workflows read their GRM inputs themselves, so no
+// bfile-based genotype loading happens on this path. Runtime errors keep the
+// legacy diagnostics and exit code; usage errors never reach this function.
+void run_reml_command(const cli::RemlCommand& command);

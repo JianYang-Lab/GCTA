@@ -1,0 +1,81 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace CLI {
+class App;
+}
+
+namespace cli {
+
+// GRM input slice shared by the REML families: a single GRM prefix or a
+// multi-GRM list (exactly one), the binary/gz format of the GRM files, the
+// shared GRM manipulation steps (relatedness pruning, sampling-error
+// adjustment, dosage compensation with its required sex file) and the sample
+// filters the workflows apply before aligning the phenotype. The sentinels
+// keep the workflow defaults: cutoff_, adjustment_factor_ and
+// dosage_compensation_ at -2 mean "not requested".
+struct GrmInputOptions {
+    std::string grm_file_; // the --grm prefix, or the --mgrm list when multi_grm_
+    bool multi_grm_ = false;
+    bool input_binary_ = true;
+    double cutoff_ = -2.0;
+    double adjustment_factor_ = -2.0;
+    int dosage_compensation_ = -2;
+    std::string sex_file_;
+    std::string keep_file_;
+    std::string remove_file_;
+};
+
+// Phenotype and covariate slice shared by the REML families. The phenotype
+// file is required on every REML command; selected_trait_ is the 1-based
+// column inside it.
+struct PhenoCovarOptions {
+    std::string phenotype_file_;
+    int selected_trait_ = 1;
+    std::string quantitative_covariate_file_;
+    std::string covariate_file_;
+};
+
+// Solver slice of the REML families, mirroring the fields the legacy
+// --reml-* modifiers set in univariate_reml_workflow::Options and
+// bivariate_reml_workflow::Options. no_likelihood_ratio_test_ holds the
+// effective value the command resolves (an explicit component list
+// re-enables the test that the multi-GRM default turns off);
+// reduced_component_drop_ keeps the legacy {1} default the reduced model
+// drops when the test runs without an explicit list.
+struct RemlSolverOptions {
+    int algorithm_ = 0;  // 0 AI-REML, 1 Fisher-scoring, 2 EM
+    int max_iterations_ = 100;
+    std::vector<double> prior_proportions_;
+    std::vector<double> prior_variances_; // --priors-var, or --fixed-var values
+    bool fixed_variance_ = false;
+    bool no_constraint_ = false;
+    int inversion_method_ = 0;
+    int diagonal_adjustment_ = 0;
+    double diagonal_multiplier_ = 0.01;
+    bool no_likelihood_ratio_test_ = false;
+    std::vector<int> reduced_component_drop_ = {1};
+    bool force_converge_ = false;
+    bool no_converge_ = false;
+    bool allow_constrained_run_ = false;
+    bool bending_ = false;
+    bool unit_diagonal_ = false;
+    bool predict_random_effects_ = false;
+    bool estimate_fixed_effects_ = false;
+    bool estimate_fixed_effect_variance_ = false;
+    bool cross_validation_ = false;
+    bool within_family_ = false;
+};
+
+// CLI11 registration helpers for the slices above; they bind the same flags,
+// validators and defaults for every REML command. The headers only forward
+// declare CLI::App so callers never include CLI11. The command parser owns
+// the cross-option rules (for example the multi-GRM default of the
+// likelihood-ratio test), so the helpers stay pure registration.
+void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format);
+void add_pheno_covar_options(CLI::App& app, PhenoCovarOptions& options);
+void add_reml_solver_options(CLI::App& app, RemlSolverOptions& options, std::vector<int>& lrt_drop);
+
+} // namespace cli

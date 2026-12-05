@@ -701,6 +701,565 @@
         "subpopu+algorithm1",
         "xchr+dominance"
       ]
+    },
+    "reml_univariate": {
+      "spec": "docs/development/cli_redesign/reml.md",
+      "status": "migration",
+      "command_root": "reml",
+      "implementation_tests": [
+        "cli.reml_cli",
+        "cli.next_reml.univariate",
+        "cli.next_reml.errors"
+      ],
+      "notes": [
+        "Third slice of the CLI redesign: only the univariate REML command is implemented, as `gcta64 next reml univariate ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
+        "Out of scope for this family, kept as later independent slices: the bivariate command (--reml-bivar and --reml-bivar-*), the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the SNP prediction role of --blup-snp, which consumes .indi.blp files and is not part of the REML fitting command.",
+        "--reml-detail is a fastGWA/FastFAM flag, not a REML flag, and is claimed by neither this family nor any other capability family yet.",
+        "The command is assembled from the reusable typed slices GrmInputOptions, PhenoCovarOptions and RemlSolverOptions (include/cli/RemlOptions.h); the bivariate and MLMA slices reuse them, so their legacy GRM-input and sample-slice spellings are declared in shared_legacy_flags instead of being claimed exclusively here.",
+        "--reml-pred-rand and --cvblup are mutually exclusive because the legacy path silently dropped --reml-pred-rand behind --cvblup; --cvblup writes the same random-effect estimates plus the cross-validation columns, so the suppression never changed the effective output.",
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is exclusively claimed by two families."
+      ],
+      "input_rule": {
+        "exactly_one": ["--grm", "--mgrm"],
+        "required_options": ["--out", "--pheno"]
+      },
+      "shared_options": [
+        "--covar",
+        "--dc",
+        "--grm",
+        "--grm-adj",
+        "--grm-cutoff",
+        "--input-format",
+        "--keep",
+        "--mgrm",
+        "--mpheno",
+        "--out",
+        "--pheno",
+        "--qcovar",
+        "--remove",
+        "--threads",
+        "--update-sex"
+      ],
+      "commands": {
+        "univariate": {
+          "syntax": "gcta64 reml univariate [options]",
+          "required_options": ["--out", "--pheno"],
+          "options": {
+            "--algorithm": {
+              "values": [0, 1, 2],
+              "default": 0,
+              "config": "reml_method_ (0 AI-REML, 1 Fisher-scoring, 2 EM)"
+            },
+            "--allow-no-converge": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_converge_"
+            },
+            "--amzvc": {
+              "values": [false, true],
+              "default": false,
+              "config": "allow_constrained_run_"
+            },
+            "--bending": {
+              "values": [false, true],
+              "default": false,
+              "config": "bending_"
+            },
+            "--cvblup": {
+              "values": [false, true],
+              "default": false,
+              "config": "cross_validation_"
+            },
+            "--covar": {
+          "values": ["<file>"],
+          "default": null,
+          "config": "covariate_file_"
+        },
+        "--dc": {
+          "values": [0, 1],
+          "default": null,
+          "config": "dosage_compensation_ (unset = -2); shared GrmInputOptions slice option, requires --update-sex"
+        },
+        "--diag-adj": {
+              "values": [0, 1, 2],
+              "default": 0,
+              "config": "inversion_.diagonal_adjustment_ (0 none, 1 diagonal value, 2 bending)"
+            },
+            "--diag-mul": {
+              "values": ["<finite real>"],
+              "default": 0.01,
+              "config": "inversion_.diagonal_multiplier_"
+            },
+            "--diag-one": {
+              "values": [false, true],
+              "default": false,
+              "config": "unit_diagonal_"
+            },
+            "--est-fix": {
+              "values": [false, true],
+              "default": false,
+              "config": "estimate_fixed_effects_"
+            },
+            "--est-fix-varcov": {
+              "values": [false, true],
+              "default": false,
+              "config": "estimate_fixed_effect_variance_; implies --est-fix"
+            },
+            "--fixed-var": {
+              "values": ["<one or more finite component values>"],
+              "default": null,
+              "config": "prior_variances_ with fixed_variance_=true; mutually exclusive with --priors-var"
+            },
+            "--force-converge": {
+              "values": [false, true],
+              "default": false,
+              "config": "force_converge_"
+            },
+            "--gxqe": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "quantitative_environment_file_"
+            },
+            "--gxe": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "environment_file_"
+            },
+            "--inversion": {
+              "values": [0, 1, 2, 3, 4, 5],
+              "default": 0,
+              "config": "inversion_.method_ (0 default LLT, 1 LLT, 2 LU, 3 QR, 4 fallback QR, 5 SVD)"
+            },
+            "--lrt": {
+              "values": ["<component positions, integers >= 1>"],
+              "default": null,
+              "config": "reduced_component_drop_ (replaces the {1} default); re-enables the likelihood-ratio test that --mgrm turns off by default; mutually exclusive with --no-lrt"
+            },
+            "--maxit": {
+              "range": {"max": 10000, "min": 1},
+              "default": 100,
+              "config": "max_iterations_"
+            },
+            "--no-constrain": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_constraint_"
+            },
+            "--no-lrt": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_likelihood_ratio_test_ (resolved on for --mgrm without --lrt)"
+            },
+            "--priors": {
+              "values": ["<one or more proportions in [-10, 1]>"],
+              "default": null,
+              "config": "prior_proportions_"
+            },
+            "--priors-var": {
+              "values": ["<one or more finite component values, negative allowed>"],
+              "default": null,
+              "config": "prior_variances_; mutually exclusive with --fixed-var"
+            },
+            "--pred-rand": {
+              "values": [false, true],
+              "default": false,
+              "config": "predict_random_effects_"
+            },
+            "--prevalence": {
+              "range": {"max": 1, "min": 0, "max_exclusive": true, "min_exclusive": true},
+              "default": null,
+              "config": "prevalence_ (unset = -2)"
+            },
+            "--res-diag": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "weight_file_"
+            },
+            "--update-sex": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "sex_file_ (shared GrmInputOptions slice option)"
+            },
+            "--within-family": {
+              "values": [false, true],
+              "default": false,
+              "config": "within_family_"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--dc": true},
+              "requires": ["--update-sex"],
+              "reason": "dosage compensation needs the individual sexes; the legacy path hard-errored at runtime and the new CLI rejects the missing companion at parse time"
+            }
+          ],
+          "mutually_exclusive": [
+            {"options": ["--priors-var", "--fixed-var"], "reason": "the legacy path appended both value lists into one; a fixed-component run is expressed by --fixed-var alone"},
+            {"options": ["--no-lrt", "--lrt"], "reason": "the legacy result depended on flag order; the explicit component list always means the test runs"},
+            {"options": ["--pred-rand", "--cvblup"], "reason": "the legacy path silently dropped --reml-pred-rand behind --cvblup"}
+          ],
+          "config": "association_only_ stays false; every other univariate_reml_workflow::Options field without a new-CLI option keeps its scientific default",
+          "artifacts": [
+            {"suffix": ".hsq", "condition": "every run; --est-fix/--est-fix-varcov extend it with the fixed-effect rows"},
+            {"suffix": ".indi.blp", "condition": "--pred-rand"},
+            {"suffix": ".indi.cvblp", "condition": "--cvblup"}
+          ],
+          "oracle_tests": [
+            "analysis.prevalence_oracle.univariate",
+            "analysis.reml_grid.allow_no_converge",
+            "analysis.reml_grid.no_constrain",
+            "analysis.reml_grid.univariate",
+            "analysis.reml_matrix.univariate_filters",
+            "analysis.reml_matrix.univariate_mgrm",
+            "cli.legacy_commands.reml-variants",
+            "cli.legacy_modifiers.reml_controls",
+            "cli.legacy_modifiers.reml_inputs"
+          ]
+        }
+      },
+      "error_oracle_tests": [
+        "cli.flag_error.reml"
+      ],
+      "legacy_flags": {
+        "--cvblup": {
+          "kind": "rename",
+          "new_cli": "--cvblup",
+          "commands": ["univariate"],
+          "notes": "same name; mutually exclusive with --pred-rand, replacing the legacy silent suppression"
+        },
+        "--gxe": {
+          "kind": "rename",
+          "new_cli": "--gxe",
+          "commands": ["univariate"],
+          "notes": "same name; the legacy ignore-without-GRM warning cannot trigger because the GRM input rule is mandatory"
+        },
+        "--gxqe": {
+          "kind": "rename",
+          "new_cli": "--gxqe",
+          "commands": ["univariate"],
+          "notes": "same name"
+        },
+        "--prevalence": {
+          "kind": "rename",
+          "new_cli": "--prevalence",
+          "commands": ["univariate"],
+          "notes": "same (0, 1) exclusive range; univariate only, exactly as the legacy --reml-bivar conflict already required"
+        },
+        "--reml": {
+          "kind": "command_alias",
+          "new_cli": "reml univariate",
+          "commands": ["univariate"],
+          "notes": "the trigger becomes the command word"
+        },
+        "--reml-alg": {
+          "kind": "rename",
+          "new_cli": "--algorithm",
+          "commands": ["univariate"],
+          "notes": "range {0, 1, 2} as in legacy"
+        },
+        "--reml-allow-no-converge": {
+          "kind": "rename",
+          "new_cli": "--allow-no-converge",
+          "commands": ["univariate"],
+          "notes": "combinable with --force-converge as in legacy"
+        },
+        "--reml-amzvc": {
+          "kind": "rename",
+          "new_cli": "--amzvc",
+          "commands": ["univariate"],
+          "notes": "constrained fallback after a failed unconstrained fit"
+        },
+        "--reml-bendV": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "the legacy handler only prints the flag name and no workflow field reads it; the new CLI omits it and passing it is a usage error, which is not a behavior change"
+        },
+        "--reml-bending": {
+          "kind": "rename",
+          "new_cli": "--bending",
+          "commands": ["univariate"],
+          "notes": "bends the components before the iteration, same workflow field"
+        },
+        "--reml-diag-mul": {
+          "kind": "rename",
+          "new_cli": "--diag-mul",
+          "commands": ["univariate"],
+          "notes": "default 0.01 kept; legacy had no range check, the new CLI requires a finite value"
+        },
+        "--reml-diag-one": {
+          "kind": "rename",
+          "new_cli": "--diag-one",
+          "commands": ["univariate"],
+          "notes": "unit-diagonal normalization of every GRM"
+        },
+        "--reml-diagV-adj": {
+          "kind": "rename",
+          "new_cli": "--diag-adj",
+          "commands": ["univariate"],
+          "notes": "values {0, 1, 2} as the workflow distinguishes; legacy accepted any integer and hit a runtime hard error for values outside"
+        },
+        "--reml-est-fix": {
+          "kind": "rename",
+          "new_cli": "--est-fix",
+          "commands": ["univariate"],
+          "notes": "fixed-effect rows inside .hsq"
+        },
+        "--reml-est-fix-varcov": {
+          "kind": "rename",
+          "new_cli": "--est-fix-varcov",
+          "commands": ["univariate"],
+          "notes": "implies --est-fix exactly as the legacy handler set both flags"
+        },
+        "--reml-fixed-var": {
+          "kind": "rename",
+          "new_cli": "--fixed-var",
+          "commands": ["univariate"],
+          "notes": "fixes the variance components at its values; negative values stay accepted as in legacy; mutually exclusive with --priors-var, whose combination legacy silently concatenated"
+        },
+        "--reml-force-converge": {
+          "kind": "rename",
+          "new_cli": "--force-converge",
+          "commands": ["univariate"],
+          "notes": "keeps the estimates past a non-invertible information matrix"
+        },
+        "--reml-inv-mtd": {
+          "kind": "rename",
+          "new_cli": "--inversion",
+          "commands": ["univariate"],
+          "notes": "values {0..5} of the inversion enum; legacy accepted any integer and cast it into the enum unchecked"
+        },
+        "--reml-lrt": {
+          "kind": "rename",
+          "new_cli": "--lrt",
+          "commands": ["univariate"],
+          "notes": "component positions >= 1 replace the {1} default drop list and re-enable the likelihood-ratio test; mutually exclusive with --no-lrt"
+        },
+        "--reml-maxit": {
+          "kind": "rename",
+          "new_cli": "--maxit",
+          "commands": ["univariate"],
+          "notes": "range [1, 10000] as in legacy"
+        },
+        "--reml-no-constrain": {
+          "kind": "rename",
+          "new_cli": "--no-constrain",
+          "commands": ["univariate"],
+          "notes": "drops the non-negative constraint; the legacy GRAMMAR-Gamma Vg fallback stays dead on both paths"
+        },
+        "--reml-no-lrt": {
+          "kind": "rename",
+          "new_cli": "--no-lrt",
+          "commands": ["univariate"],
+          "notes": "explicit spelling of the multi-GRM default; mutually exclusive with --lrt"
+        },
+        "--reml-pred-rand": {
+          "kind": "rename",
+          "new_cli": "--pred-rand",
+          "commands": ["univariate"],
+          "notes": "writes .indi.blp; mutually exclusive with --cvblup"
+        },
+        "--reml-priors": {
+          "kind": "rename",
+          "new_cli": "--priors",
+          "commands": ["univariate"],
+          "notes": "legacy acceptance range [-10, 1] kept and stated; the sum check stays a runtime check of the workflow"
+        },
+        "--reml-priors-var": {
+          "kind": "rename",
+          "new_cli": "--priors-var",
+          "commands": ["univariate"],
+          "notes": "negative initial variances stay accepted as in legacy; mutually exclusive with --fixed-var"
+        },
+        "--reml-res-diag": {
+          "kind": "rename",
+          "new_cli": "--res-diag",
+          "commands": ["univariate"],
+          "notes": "residual-diagonal weights"
+        },
+        "--reml-wfam": {
+          "kind": "rename",
+          "new_cli": "--within-family",
+          "commands": ["univariate"],
+          "notes": "within-family (WFAM) model"
+        }
+      },
+      "shared_legacy_flags": {
+        "--covar": {
+          "new_cli": "--covar",
+          "role": "discrete covariate slice shared with the bivariate, HE and MLMA families; claimed by none yet"
+        },
+        "--dc": {
+          "new_cli": "--dc",
+          "role": "GRM-input slice dosage compensation shared with the GRM-input/HE/MLMA families; requires --update-sex; claimed by none yet"
+        },
+        "--grm": {
+          "new_cli": "--grm",
+          "role": "GRM-input slice, binary default spelling, shared with the GRM-input/HE/bivariate/MLMA families; claimed by none yet"
+        },
+        "--grm-adj": {
+          "new_cli": "--grm-adj",
+          "role": "GRM-input slice sampling-error adjustment shared with the other GRM consumers; claimed by none yet"
+        },
+        "--grm-bin": {
+          "new_cli": "--grm",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --grm; claimed by none yet"
+        },
+        "--grm-cutoff": {
+          "new_cli": "--grm-cutoff",
+          "role": "GRM-input slice relatedness pruning shared with the other GRM consumers; claimed by none yet"
+        },
+        "--grm-cutoff-v1": {
+          "new_cli": "--grm-cutoff",
+          "role": "GRM-input slice, v1 alias spelling merged into --grm-cutoff; claimed by none yet"
+        },
+        "--grm-gz": {
+          "new_cli": "--grm --input-format gz",
+          "role": "GRM-input slice, gz spelling expressed through --input-format; claimed by none yet"
+        },
+        "--keep": {
+          "new_cli": "--keep",
+          "role": "sample filter slice shared with every data-layer family; claimed by none yet"
+        },
+        "--mgrm": {
+          "new_cli": "--mgrm",
+          "role": "GRM-input slice, multi-GRM list shared with the HE/bivariate families; claimed by none yet"
+        },
+        "--mgrm-bin": {
+          "new_cli": "--mgrm",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm; claimed by none yet"
+        },
+        "--mgrm-gz": {
+          "new_cli": "--mgrm --input-format gz",
+          "role": "GRM-input slice, gz spelling expressed through --input-format; claimed by none yet"
+        },
+        "--mpheno": {
+          "new_cli": "--mpheno",
+          "role": "phenotype slice trait column shared with the bivariate/HE/MLMA families; claimed by none yet"
+        },
+        "--pheno": {
+          "new_cli": "--pheno",
+          "role": "phenotype slice, required on every REML command; shared with the bivariate/HE/MLMA families; claimed by none yet"
+        },
+        "--qcovar": {
+          "new_cli": "--qcovar",
+          "role": "quantitative covariate slice shared with the bivariate/HE/MLMA families; claimed by none yet"
+        },
+        "--remove": {
+          "new_cli": "--remove",
+          "role": "sample filter slice shared with every data-layer family; claimed by none yet"
+        },
+        "--update-sex": {
+          "new_cli": "--update-sex",
+          "role": "sample slice sex update, exposed by the grm build and reml univariate families through the shared slices; claimed by none yet"
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": [
+        "--cvblup",
+        "--gxe",
+        "--gxqe",
+        "--prevalence",
+        "--reml",
+        "--reml-alg",
+        "--reml-allow-no-converge",
+        "--reml-amzvc",
+        "--reml-bendV",
+        "--reml-bending",
+        "--reml-diag-mul",
+        "--reml-diag-one",
+        "--reml-diagV-adj",
+        "--reml-est-fix",
+        "--reml-est-fix-varcov",
+        "--reml-fixed-var",
+        "--reml-force-converge",
+        "--reml-inv-mtd",
+        "--reml-lrt",
+        "--reml-maxit",
+        "--reml-no-constrain",
+        "--reml-no-lrt",
+        "--reml-pred-rand",
+        "--reml-priors",
+        "--reml-priors-var",
+        "--reml-res-diag",
+        "--reml-wfam"
+      ],
+      "expected_legacy_flag_count": 27,
+      "interactions": [
+        {
+          "id": "bendv-noop",
+          "legacy": "--reml-bendV only printed the flag name; no workflow field read it",
+          "resolution": "the new CLI omits the flag; passing it is a usage error, which changes no effective result",
+          "oracle_tests": ["cli.legacy_modifiers.reml_controls", "cli.reml_cli"],
+          "coverage_note": "reml_controls pins that legacy bendV behaves like its absence; cli.reml_cli pins that the spelling is rejected"
+        },
+        {
+          "id": "dc+update-sex",
+          "legacy": "the validation hard-errored at runtime (exit 1, after the log opened) when --dc came without --update-sex",
+          "resolution": "reject at parse time (exit 2, no log): dosage compensation needs the individual sexes",
+          "oracle_tests": ["analysis.reml_matrix.univariate_filters", "cli.next_reml.errors", "cli.reml_cli"],
+          "coverage_note": "univariate_filters pins the working dc+sex combination, cli.reml_cli pins the parser conflict and cli.next_reml.errors pins the exit-2-without-log contract"
+        },
+        {
+          "id": "est-fix-varcov-implies-est-fix",
+          "legacy": "the --reml-est-fix-varcov handler set both est_fix_eff_ and est_fix_eff_var_",
+          "resolution": "--est-fix-varcov implies --est-fix in the parser; the fixed-effect rows stay identical",
+          "oracle_tests": ["cli.legacy_modifiers.reml_controls", "cli.next_reml.univariate", "cli.reml_cli"],
+          "coverage_note": "reml_controls pins the legacy est-fix-varcov output; the est_fix_varcov scenario of cli.next_reml.univariate pins byte identity and cli.reml_cli pins the implication"
+        },
+        {
+          "id": "grm+mgrm",
+          "legacy": "the validation let --mgrm silently suppress --grm (with a warning) and also suppressed --grm-cutoff",
+          "resolution": "the GRM input is exactly one of --grm or --mgrm at parse time; the cutoff belongs to the same input rule and cannot be combined with the other spelling",
+          "oracle_tests": ["analysis.reml_matrix.univariate_mgrm", "cli.next_reml.errors", "cli.reml_cli"],
+          "coverage_note": "the mgrm oracle pins the multi-GRM path, cli.reml_cli pins both the both-inputs rejection and the single-input rule, cli.next_reml.errors pins the exit-2 contract"
+        },
+        {
+          "id": "grm-cutoff-range",
+          "legacy": "values outside [-1, 2] were silently reset to the unset sentinel; the pruning itself used cutoff > -1",
+          "resolution": "the new CLI enforces [0, 2] at parse time; the equivalent of an out-of-range value is omitting the option",
+          "oracle_tests": ["cli.next_reml.univariate", "cli.reml_cli"],
+          "coverage_note": "the filters scenario pins byte identity with a valid cutoff; cli.reml_cli pins the range and the NaN/Inf rejection"
+        },
+        {
+          "id": "mgrm+lrt-default",
+          "legacy": "--reml turned the likelihood-ratio test off only when --mgrm happened to be parsed first; the reverse flag order ran the test on the multi-GRM model with the default drop list",
+          "resolution": "order-independent rule: the test is off by default for --mgrm and an explicit --lrt list re-enables it with its components",
+          "oracle_tests": ["analysis.reml_matrix.univariate_mgrm", "cli.next_reml.univariate", "cli.reml_cli"],
+          "coverage_note": "the mgrm oracle and the mgrm/mgrm_lrt scenarios pin the natural --mgrm-first order the new default reproduces; cli.reml_cli pins the typed resolution"
+        },
+        {
+          "id": "no-lrt+lrt",
+          "legacy": "the two handlers wrote no_lrt_ in parse order, so the result depended on the flag order",
+          "resolution": "mutually exclusive; the explicit component list always means the test runs",
+          "oracle_tests": ["cli.reml_cli"],
+          "coverage_note": "no legacy oracle exercises the pair because its result was order-dependent; cli.reml_cli pins the parse-time rejection"
+        },
+        {
+          "id": "priors-var+fixed-var",
+          "legacy": "both handlers appended into the same prior-variance vector, silently concatenating the two lists",
+          "resolution": "mutually exclusive; a fixed-component run is expressed by --fixed-var alone",
+          "oracle_tests": ["cli.reml_cli"],
+          "coverage_note": "no legacy oracle exercises the pair; cli.reml_cli pins the parse-time rejection and cli.next_reml.univariate pins both singles"
+        },
+        {
+          "id": "pred-rand+cvblup",
+          "legacy": "--cvblup silently dropped --reml-pred-rand because the cross-validation output also contains the random-effect estimates",
+          "resolution": "mutually exclusive; --cvblup keeps writing the superset, so no effective output is lost",
+          "oracle_tests": ["cli.reml_cli", "cli.next_reml.univariate"],
+          "coverage_note": "cli.reml_cli pins the parse-time rejection; the pred_rand and cvblup scenarios pin both artifact sets separately"
+        }
+      ],
+      "required_interactions": [
+        "bendv-noop",
+        "dc+update-sex",
+        "est-fix-varcov-implies-est-fix",
+        "grm+mgrm",
+        "grm-cutoff-range",
+        "mgrm+lrt-default",
+        "no-lrt+lrt",
+        "priors-var+fixed-var",
+        "pred-rand+cvblup"
+      ]
     }
   }
 }

@@ -42,6 +42,7 @@
 #include "cli/NextOptions.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
+#include "cli/RemlCli.h"
 
 #include "data/individual/GenotypeData.h"
 #include "data/individual/formats/RawIllumina.h"
@@ -910,6 +911,28 @@ int cli::run_next_grm(int argc, char* argv[]) {
     return 0;
 }
 
+int cli::run_next_reml(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "reml") {
+        LOGGER.m(0, "Error: next requires a reml command: gcta64 next reml univariate [options]");
+        return 2;
+    }
+    const cli::RemlParseResult parsed = cli::parse_reml_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
+    // Help and usage errors returned above; from here on the run behaves like
+    // the legacy dispatch with the log beside the output prefix.
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_reml_command(parsed.command_);
+    return 0;
+}
+
 void run_cojo_command(const cli::CojoCommand& command) {
     LegacyInvocation invocation;
     apply_next_input(command.input_, command.runtime_, invocation.data_);
@@ -986,6 +1009,54 @@ void run_grm_command(const cli::GrmCommand& command) {
 
     GRMConstructionWorkflow workflow(std::move(genotype_data), std::move(options));
     workflow.run();
+}
+
+void run_reml_command(const cli::RemlCommand& command) {
+    // The typed command maps straight onto the workflow options; no legacy
+    // argv, no LegacyRemlOptions detour, and fields without a new-CLI option
+    // keep the workflow defaults (association_only_ stays false because the
+    // MLMA triggers are not part of the new command).
+    univariate_reml_workflow::Options options;
+    options.grm_file_ = command.grm_.grm_file_;
+    options.multi_grm_ = command.grm_.multi_grm_;
+    options.input_binary_ = command.grm_.input_binary_;
+    options.phenotype_file_ = command.pheno_.phenotype_file_;
+    options.selected_trait_ = command.pheno_.selected_trait_;
+    options.quantitative_covariate_file_ = command.pheno_.quantitative_covariate_file_;
+    options.covariate_file_ = command.pheno_.covariate_file_;
+    options.quantitative_environment_file_ = command.quantitative_environment_file_;
+    options.environment_file_ = command.environment_file_;
+    options.keep_file_ = command.grm_.keep_file_;
+    options.remove_file_ = command.grm_.remove_file_;
+    options.sex_file_ = command.grm_.sex_file_;
+    options.weight_file_ = command.weight_file_;
+    options.cutoff_ = command.grm_.cutoff_;
+    options.adjustment_factor_ = command.grm_.adjustment_factor_;
+    options.dosage_compensation_ = command.grm_.dosage_compensation_;
+    options.predict_random_effects_ = command.solver_.predict_random_effects_;
+    options.estimate_fixed_effects_ = command.solver_.estimate_fixed_effects_;
+    options.estimate_fixed_effect_variance_ = command.solver_.estimate_fixed_effect_variance_;
+    options.reml_method_ = command.solver_.algorithm_;
+    options.max_iterations_ = command.solver_.max_iterations_;
+    options.inversion_.method_ = command.solver_.inversion_method_;
+    options.inversion_.diagonal_adjustment_ = command.solver_.diagonal_adjustment_;
+    options.inversion_.diagonal_multiplier_ = command.solver_.diagonal_multiplier_;
+    options.prior_proportions_ = command.solver_.prior_proportions_;
+    options.prior_variances_ = command.solver_.prior_variances_;
+    options.reduced_component_drop_ = command.solver_.reduced_component_drop_;
+    options.no_likelihood_ratio_test_ = command.solver_.no_likelihood_ratio_test_;
+    options.prevalence_ = command.prevalence_;
+    options.no_constraint_ = command.solver_.no_constraint_;
+    options.within_family_ = command.solver_.within_family_;
+    options.bending_ = command.solver_.bending_;
+    options.unit_diagonal_ = command.solver_.unit_diagonal_;
+    options.fixed_variance_ = command.solver_.fixed_variance_;
+    options.force_converge_ = command.solver_.force_converge_;
+    options.no_converge_ = command.solver_.no_converge_;
+    options.allow_constrained_run_ = command.solver_.allow_constrained_run_;
+    options.cross_validation_ = command.solver_.cross_validation_;
+    options.output_prefix_ = command.runtime_.out_;
+    univariate_reml_workflow::run(options);
 }
 
 void option(int option_num, char* option_str[]) {

@@ -709,6 +709,8 @@ gcta_add_unit_test(cli.cojo_cli cojo_cli_test LIBRARIES cojocli)
 
 gcta_add_unit_test(cli.grm_cli grm_cli_test LIBRARIES grmcli)
 
+gcta_add_unit_test(cli.reml_cli reml_cli_test LIBRARIES remlcli)
+
 gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES logger Eigen3::Eigen MATH)
 
 gcta_add_unit_test(infra.logger logger_test LIBRARIES logger)
@@ -853,6 +855,11 @@ gcta_add_regression_test(cli.next_cojo.errors test_new_cojo_cli.py errors integr
 
 gcta_add_regression_test(cli.next_grm.artifacts test_new_grm_cli.py artifacts integration)
 gcta_add_regression_test(cli.next_grm.errors test_new_grm_cli.py errors integration)
+
+gcta_add_regression_test(cli.next_reml.univariate test_new_reml_cli.py univariate integration)
+gcta_add_regression_test(cli.next_reml.errors test_new_reml_cli.py errors integration)
+set_tests_properties(cli.next_reml.univariate PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_reml.errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(analysis.mlma_matrix.mgrm_covariates test_mlma_matrix.py mgrm_covariates integration)
 gcta_add_regression_test(analysis.mlma_matrix.subtract test_mlma_matrix.py subtract integration)

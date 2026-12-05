@@ -13,6 +13,13 @@ audit_cli_ledger.py so all ledgers share one source of truth. Status
 "migration" and "implemented" additionally require the spec to declare their
 status and the family to list real implementation ctests that exist in the
 ctest inventory.
+
+Legacy flags consumed through a shared slice (for example --grm/--mgrm reading
+or the sample filters) may belong to several families. Such a family lists
+them in `shared_legacy_flags` with the new-CLI option each legacy spelling
+maps to and the role it plays; exactly-one ownership stays reserved for
+`legacy_flags`, so a shared flag is either claimed by one owner family (the
+entry names it in `owner`) or claimed by none yet (a later slice adopts it).
 """
 
 import argparse
@@ -120,6 +127,9 @@ def audit_commands(name, family, errors):
             for option in conflict.get("rejects", []):
                 if option not in options:
                     errors.append(f"{name}: {cname}: conditional conflict rejects unknown option {option}")
+            for option in conflict.get("requires", []):
+                if option not in options:
+                    errors.append(f"{name}: {cname}: conditional conflict requires unknown option {option}")
         for exclusion in command.get("mutually_exclusive", []):
             listed = exclusion.get("options", [])
             if len(listed) < 2 or any(option not in options for option in listed):
@@ -221,6 +231,38 @@ def expected_legacy_flags(family, legacy):
     prefixes = family.get("legacy_flag_prefixes") or []
     extras = family.get("legacy_flag_extras") or []
     return {flag for flag in legacy if flag.startswith(tuple(prefixes))} | set(extras)
+
+
+def audit_shared_legacy_flags(name, family, legacy, families, errors):
+    """Audit the flags a family consumes through a shared slice.
+
+    Shared flags do not take part in the exactly-one ownership audit: they are
+    consumed by several families through the same slice, and each entry only
+    records the new-CLI mapping and, when one exists, the family that claims
+    the flag exclusively.
+    """
+    shared = family.get("shared_legacy_flags")
+    if shared is None:
+        return
+    if not isinstance(shared, dict):
+        errors.append(f"{name}: shared_legacy_flags must be an object")
+        return
+    universe = command_option_universe(family)
+    for flag, entry in sorted(shared.items()):
+        if flag not in legacy:
+            errors.append(f"{name}: shared_legacy_flags {flag} is not a legacy flag")
+            continue
+        if not isinstance(entry, dict) or not entry.get("new_cli") or not entry.get("role"):
+            errors.append(f"{name}: shared_legacy_flags {flag} needs a new_cli spelling and a shared role")
+            continue
+        target = entry["new_cli"].split()[0] if entry["new_cli"] else ""
+        if not target.startswith("--") or target not in universe:
+            errors.append(f"{name}: shared_legacy_flags {flag} maps to {target}, not a new-CLI option of this family")
+        owner = entry.get("owner")
+        if owner is not None:
+            owner_family = families.get(owner)
+            if not isinstance(owner_family, dict) or flag not in expected_legacy_flags(owner_family, legacy):
+                errors.append(f"{name}: shared_legacy_flags {flag} names owner {owner}, which does not claim it")
 
 
 def audit_flag_ownership(families, legacy, errors):
@@ -358,6 +400,7 @@ def audit(source, build):
         if not isinstance(family, dict):
             errors.append(f"{name}: family must be an object")
             continue
+        audit_shared_legacy_flags(name, family, legacy, families, errors)
         audit_family(source, name, family, legacy, tests, errors)
     if errors:
         raise AssertionError("CLI capability ledger audit failed:\n" + "\n".join(errors))
