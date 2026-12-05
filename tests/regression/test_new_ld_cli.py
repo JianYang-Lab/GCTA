@@ -367,6 +367,18 @@ def check_artifacts(gcta, work):
     check_pair(
         gcta,
         work,
+        "matrix_chr_autosome",
+        [*region_bfile, "--ld-matrix", "--chr", 1, "--autosome", *legacy_window],
+        ["matrix", *region_bfile, "--chr", 1, "--autosome", *new_window],
+        MATRIX_ARTIFACTS,
+        threads=4,
+    )
+    for side in ("legacy", "next"):
+        console = (work / f"matrix_chr_autosome_{side}.console").read_text(encoding="utf-8")
+        assert "overridden by --chr" in console, console
+    check_pair(
+        gcta,
+        work,
         "matrix_mbfile",
         ["--mbfile", mbfile, "--ld-matrix", *legacy_window],
         ["matrix", "--mbfile", mbfile, *new_window],

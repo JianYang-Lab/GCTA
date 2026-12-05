@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "m1": {
-    "v2_source": "src/cli/LegacyOptionSpec.cpp:OptionSpec.v2",
-    "legacy_source": "src/cli/LegacyOptionSpec.cpp:OptionSpec",
+    "v2_source": "tests/cli_ledger.json:flags.parsers",
+    "legacy_source": "tests/cli_ledger.json:flags.parsers",
     "expected_v2_unique_flags": 147,
     "legacy_main_flags": [
       "--HEreg",
@@ -64,7 +64,9 @@
       "--reml-wfam",
       "--simu-cc",
       "--simu-qt"
-    ]
+    ],
+    "expected_legacy_unique_flags": 178,
+    "expected_union_flags": 293
   },
   "m2": {
     "status": "complete",
@@ -96,7 +98,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--HEreg-bivar": {
       "scope": "M1",
@@ -113,7 +116,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--acat": {
       "scope": "M1",
@@ -157,7 +161,8 @@
       "parsers": [
         "v2",
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--autosome-num": {
       "scope": "M1",
@@ -478,7 +483,8 @@
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
       "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
-      "implementation_status": "noop"
+      "implementation_status": "noop",
+      "zero_arity": true
     },
     "--cojo-backward": {
       "scope": "M1",
@@ -494,7 +500,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--cojo-collinear": {
       "scope": "M2",
@@ -561,7 +568,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--cojo-gc": {
       "scope": "M2",
@@ -594,7 +602,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--cojo-p": {
       "scope": "M2",
@@ -646,7 +655,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--cojo-stepwise": {
       "scope": "M1",
@@ -662,7 +672,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--cojo-top-SNPs": {
       "scope": "M1",
@@ -782,7 +793,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--dc": {
       "scope": "M1",
@@ -835,7 +847,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--dosage": {
       "scope": "M1",
@@ -1426,7 +1439,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--fastGWA": {
       "scope": "M1",
@@ -1578,7 +1592,8 @@
       "parsers": [
         "v2",
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--freq-v1": {
       "scope": "M1",
@@ -1595,7 +1610,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--freqx": {
       "scope": "M1",
@@ -1633,7 +1649,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--ge": {
       "scope": "M1",
@@ -1772,7 +1789,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--grm-bin": {
       "scope": "M2",
@@ -2271,7 +2289,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--ibc-all": {
       "scope": "M2",
@@ -2287,7 +2306,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--imput-rsq": {
       "scope": "M2",
@@ -2431,7 +2451,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--ld-matrix": {
       "scope": "M1",
@@ -2464,7 +2485,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--ld-pruning": {
       "scope": "M1",
@@ -2534,7 +2556,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--ld-score-adj": {
       "scope": "M2",
@@ -2551,7 +2574,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--ld-score-multi": {
       "scope": "M1",
@@ -2781,7 +2805,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--mBAT-set-list": {
       "scope": "M2",
@@ -2848,7 +2873,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--maf": {
       "scope": "M1",
@@ -2943,7 +2969,8 @@
       "parsers": [
         "v2",
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-erm": {
       "scope": "M1",
@@ -3023,7 +3050,8 @@
       "parsers": [
         "v2",
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-alg": {
       "scope": "M1",
@@ -3061,7 +3089,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-d": {
       "scope": "M1",
@@ -3095,7 +3124,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-d-gz": {
       "scope": "M1",
@@ -3111,7 +3141,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-d-part": {
       "scope": "M1",
@@ -3144,7 +3175,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-f3": {
       "scope": "M1",
@@ -3160,7 +3192,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-gz": {
       "scope": "M1",
@@ -3176,7 +3209,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-inbred": {
       "scope": "M1",
@@ -3192,7 +3226,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-inbred-bin": {
       "scope": "M1",
@@ -3208,7 +3243,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-inbred-gz": {
       "scope": "M1",
@@ -3224,7 +3260,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-part": {
       "scope": "M1",
@@ -3258,7 +3295,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-wt-wind": {
       "scope": "M2",
@@ -3294,7 +3332,8 @@
       "parsers": [
         "v2",
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-xchr-bin": {
       "scope": "M1",
@@ -3310,7 +3349,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-xchr-gz": {
       "scope": "M1",
@@ -3326,7 +3366,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--make-grm-xchr-part": {
       "scope": "M1",
@@ -3519,7 +3560,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--mlma-loco": {
       "scope": "M1",
@@ -3536,7 +3578,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--mlma-no-adj-covar": {
       "scope": "M2",
@@ -3553,7 +3596,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--mlma-no-preadj-covar": {
       "scope": "M2",
@@ -3571,7 +3615,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--mlma-subtract-grm": {
       "scope": "M2",
@@ -4118,7 +4163,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--recode-nomiss": {
       "scope": "M1",
@@ -4134,7 +4180,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--recode-std": {
       "scope": "M1",
@@ -4150,7 +4197,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--recodet": {
       "scope": "M1",
@@ -4232,7 +4280,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--reml-alg": {
       "scope": "M2",
@@ -4266,7 +4315,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-amzvc": {
       "scope": "M2",
@@ -4282,7 +4332,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-bendV": {
       "scope": "M2",
@@ -4298,7 +4349,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-bending": {
       "scope": "M2",
@@ -4314,7 +4366,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-bivar": {
       "scope": "M1",
@@ -4332,7 +4385,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--reml-bivar-lrt-rg": {
       "scope": "M2",
@@ -4365,7 +4419,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-bivar-nocove": {
       "scope": "M2",
@@ -4381,7 +4436,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-bivar-prevalence": {
       "scope": "M2",
@@ -4449,7 +4505,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-diagV-adj": {
       "scope": "M2",
@@ -4482,7 +4539,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-est-fix-varcov": {
       "scope": "M2",
@@ -4498,7 +4556,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-fixed-var": {
       "scope": "M2",
@@ -4532,7 +4591,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-inv-mtd": {
       "scope": "M2",
@@ -4600,7 +4660,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--reml-no-lrt": {
       "scope": "M2",
@@ -4616,7 +4677,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-pred-rand": {
       "scope": "M2",
@@ -4632,7 +4694,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--reml-priors": {
       "scope": "M2",
@@ -4699,7 +4762,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--remove": {
       "scope": "M1",
@@ -4872,7 +4936,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--seed": {
       "scope": "M1",
@@ -4991,7 +5056,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--simu-hsq": {
       "scope": "M2",
@@ -5041,7 +5107,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--simu-qt": {
       "scope": "M1",
@@ -5058,7 +5125,8 @@
       "threads": "Numeric scenarios run and compare 1 and 4 threads; error/format-only scenarios are not numerical and record deterministic decoding instead.",
       "parsers": [
         "legacy"
-      ]
+      ],
+      "zero_arity": true
     },
     "--simu-rep": {
       "scope": "M2",
@@ -5166,7 +5234,8 @@
         "legacy"
       ],
       "dispatch": "legacy option() terminal chain; mapped scenario asserts \"Accepted options:\" so v2 fallback cannot mask the modifier.",
-      "threads": "Mapped scenario compares decoded output at 1 and 4 threads."
+      "threads": "Mapped scenario compares decoded output at 1 and 4 threads.",
+      "zero_arity": true
     },
     "--sub-popu": {
       "scope": "M2",

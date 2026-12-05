@@ -359,6 +359,15 @@ add_subdirectory(third_party)
 target_link_libraries(optionparser optionspec)
 target_link_libraries(legacyoptionspec optionspec)
 target_link_libraries(subcommand legacyoptionspec)
+target_link_libraries(sharedloader genotypedata nextoptions logger)
+target_link_libraries(typedrunners
+    batcli blupsnpcli cojocli datacli eqtlcli fastgwacli grmcli hapmapdistancecli hecli ldcli
+    mlmacli mrcli populationcli remlcli simulationcli nextoptions optionfile sharedloader
+    acat bivariateremlworkflow cojoworkflow covar ecojo erm fastfam geneticdistance geno
+    genotypedata gsmr grm grmalignment grmconstructionworkflow grmconversion grmmerge grmworkflow
+    gwassimulationworkflow heanalysis ld ldworkflow mbatworkflow mlmaworkflow mtcojo
+    pcadjustworkflow pcprojectworkflow populationworkflow rawillumina sbatworkflow snpblupworkflow
+    univariateremlworkflow marker pheno logger memory_info numeric_backend random_normal)
 target_link_libraries(cojocli CLI11::CLI11 nextoptions)
 target_link_libraries(datacli CLI11::CLI11 nextoptions remloptions)
 target_link_libraries(grmcli CLI11::CLI11 nextoptions remloptions)
@@ -375,9 +384,9 @@ target_link_libraries(mlmacli CLI11::CLI11 nextoptions remloptions)
 target_link_libraries(fastgwacli CLI11::CLI11 nextoptions remloptions)
 target_link_libraries(mrcli CLI11::CLI11 nextoptions mroptions)
 target_link_libraries(eqtlcli CLI11::CLI11 nextoptions erm ecojo)
-# run_next_* entry points are implemented in legacyoptions; the cli headers
+# run_next_* entry points are implemented in typedrunners; the cli headers
 # stay direct for what nextcli includes.
-target_link_libraries(nextcli cojocli datacli grmcli populationcli batcli remlcli hecli mlmacli fastgwacli ldcli simulationcli hapmapdistancecli mrcli eqtlcli blupsnpcli logger legacyoptions)
+target_link_libraries(nextcli cojocli datacli grmcli populationcli batcli remlcli hecli mlmacli fastgwacli ldcli simulationcli hapmapdistancecli mrcli eqtlcli blupsnpcli logger typedrunners)
 target_link_libraries(nextoptions CLI11::CLI11)
 target_link_libraries(legacygeneraloptions optionparser logger)
 target_link_libraries(legacydataoptions optionparser file_utils logger)
@@ -389,21 +398,17 @@ target_link_libraries(legacyremloptions optionparser file_utils logger statlib)
 target_link_libraries(legacymlmaoptions optionparser logger)
 target_link_libraries(legacycojooptions optionparser file_utils logger)
 target_link_libraries(legacybatoptions optionparser file_utils logger)
+# Raw-path only: legacy parse/validate/dispatch stays here, the typed families
+# moved to typedrunners, and the shared PLINK/dosage readers live in
+# sharedloader.
 target_link_libraries(legacyoptions
     legacybatoptions legacycojooptions legacymlmaoptions legacyremloptions legacysimulationoptions
     legacyldoptions legacypopulationoptions legacygrmoptions legacydataoptions legacyoptionspec
-    legacygeneraloptions subcommand optionparser optionspec optionfile cojocli datacli grmcli populationcli batcli ldcli simulationcli hapmapdistancecli numeric_backend Eigen3::Eigen dcdflib statlib
-    distributions rawillumina dosagemap geneticdistance population populationworkflow plinkwriter
-    genotypetextwriter genotypedata genotypegrm genotypemkl densegrm grmpruning grmalignment
-    grmconversion grmworkflow grmconstructionworkflow pca pcaloading projectloading
-    pcprojectworkflow grmbuilder grmmerge grmmanipulation bivariateremlworkflow
-    univariateremlworkflow mlmaworkflow linearregression ld ldworkflow ldmax ldmultiscore ldpruning
-    ldregion ldscore ldsearch cojoworkflow snpblupworkflow snpblup withinfamilyreml gwassimulation
-    gwassimulationworkflow random_normal hebivariate heregression heanalysis mlma cojo pcadjust
-    pcadjustworkflow associationsummary summaryfile sblup mbatworkflow mbat sbatworkflow sbat
-    snpset idlist famfile bimfile bedfile genotypevector genotypematrix snpfilter annotationfile
-    multifilemerge remlcli hecli mlmacli fastgwacli fastfam grm acat mrcli eqtlcli gsmr mtcojo mroptions erm ecojo
-    expressiondata geno marker pheno referencedata blupsnpcli memory_info)
+    legacygeneraloptions optionparser optionspec sharedloader rawillumina geneticdistance logger
+    genotypedata densegrm grmpruning grmalignment grmconversion grmworkflow grmconstructionworkflow
+    pca pcprojectworkflow grmmerge bivariateremlworkflow univariateremlworkflow mlmaworkflow
+    ldworkflow cojoworkflow snpblupworkflow gwassimulationworkflow heanalysis pcadjustworkflow
+    mbatworkflow sbatworkflow populationworkflow)
 target_link_libraries(mroptions logger)
 target_link_libraries(mtcojo mroptions summarydata referencedata distributions statlib zfstream)
 target_link_libraries(gsmr mroptions mtcojo zfstream)

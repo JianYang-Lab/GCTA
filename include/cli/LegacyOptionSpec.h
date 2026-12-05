@@ -2,6 +2,7 @@
 
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
+#include "cli/SharedLoaderOptions.h"
 
 #include <cmath>
 #include <cmath>
@@ -201,57 +202,11 @@ struct LegacyGeneralOptions {
     LegacyGeneralOptions();
 };
 
-struct LegacyDataOptions {
-    std::string bfile_;
-    std::string bfile2_;
-    std::string bfile_list_;
-    std::string update_sex_file_;
-    std::string update_freq_file_;
-    std::string update_ref_a_file_;
-    std::string keep_indi_file_;
-    std::string remove_indi_file_;
-    std::string extract_snp_file_;
-    std::string exclude_snp_file_;
-    std::string extract_snp_name_;
-    std::string exclude_snp_name_;
-    std::string out_ = "gcta";
-
-    bool snp_major_ = false;
-    bool make_bed_flag_ = false;
-    bool dose_mach_flag_ = false;
-    bool dose_mach_gz_flag_ = false;
-    bool dose_beagle_flag_ = false;
-    bool bfile2_flag_ = false;
-    bool out_freq_flag_ = false;
-    bool out_ssq_flag_ = false;
-    bool ref_a_ = false;
-    bool recode_ = false;
-    bool recode_nomiss_ = false;
-    bool recode_std_ = false;
-    bool save_ram_ = false;
-    bool autosome_flag_ = false;
-
-    int bfile_flag_ = 0;
-    int autosome_num_ = 22;
-    int extract_chr_start_ = 0;
-    int extract_chr_end_ = 0;
-    int extract_region_chr_ = 0;
-    int extract_region_bp_ = 0;
-    int extract_region_wind_ = 0;
-    int exclude_region_chr_ = 0;
-    int exclude_region_bp_ = 0;
-    int exclude_region_wind_ = 0;
-
-    std::string dose_file_;
-    std::string dose_info_file_;
-    std::string update_imp_rsq_file_;
-
-    double maf_ = 0.0;
-    double max_maf_ = 0.0;
-    double dose_rsq_cutoff_ = 0.0;
-
-    std::vector<std::string> multi_bfiles_;
-};
+// The loader fields of the legacy data slice live in the neutral
+// SharedLoaderOptions (src/cli/SharedLoader.cpp), which the typed runners fill
+// directly; the alias keeps the raw parser and its tests unchanged until the
+// legacy path is deleted.
+using LegacyDataOptions = SharedLoaderOptions;
 
 struct LegacyGrmOptions {
     bool ibc_ = false;

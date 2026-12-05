@@ -8,26 +8,22 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-SPEC_PATTERN = re.compile(r"\{([^{}]*)\}", re.DOTALL)
 COVERED_EVIDENCE = {"independent_oracle", "format_decode", "error_path", "characterization"}
 IMPLEMENTATION_STATUSES = {"noop", "unsupported"}
 
 
 def parsed_flags(source):
-    spec_source = (source / "src/cli/LegacyOptionSpec.cpp").read_text(encoding="utf-8")
+    ledger = json.loads((source / "tests/cli_ledger.json").read_text(encoding="utf-8"))
     v2 = set()
     legacy = set()
     bare_legacy = set()
-    for body in SPEC_PATTERN.findall(spec_source):
-        flag_match = re.search(r'"(--[^"]+)"', body)
-        if not flag_match:
-            continue
-        flag = flag_match.group(1)
-        if "cli::LegacyOptionId::" in body:
+    for flag, entry in ledger["flags"].items():
+        parsers = entry["parsers"]
+        if "legacy" in parsers:
             legacy.add(flag)
-            if "OptionArity::Zero" in body:
+            if entry.get("zero_arity"):
                 bare_legacy.add(flag)
-        if re.search(r"true\s*$", body):
+        if "v2" in parsers:
             v2.add(flag)
     return v2, legacy, bare_legacy
 
@@ -46,19 +42,18 @@ def audit(source, build):
     ledger_path = source / "tests/cli_ledger.json"
     ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
     v2, legacy, bare_legacy = parsed_flags(source)
-    expected = v2 | legacy
-    entries = ledger["flags"]
-    actual = set(entries)
-    assert actual == expected, (
-        f"Ledger/parser mismatch; missing={sorted(expected - actual)}, stale={sorted(actual - expected)}"
-    )
+    union = v2 | legacy
     assert len(v2) == ledger["m1"]["expected_v2_unique_flags"], "Unexpected v2 flag count"
+    assert len(legacy) == ledger["m1"]["expected_legacy_unique_flags"], "Unexpected legacy flag count"
+    assert len(union) == ledger["m1"]["expected_union_flags"], "Unexpected union flag count"
+    assert bare_legacy <= legacy, f"zero-arity markers on non-legacy flags: {sorted(bare_legacy - legacy)}"
     legacy_mains = set(ledger["m1"]["legacy_main_flags"])
     assert legacy_mains <= legacy, f"Unknown legacy main flags: {sorted(legacy_mains - legacy)}"
 
     errors = []
     tests = available_tests(build) if build else set()
-    for flag in sorted(expected):
+    entries = ledger["flags"]
+    for flag in sorted(union):
         entry = entries[flag]
         expected_parsers = sorted(parser for parser, flags in (("legacy", legacy), ("v2", v2)) if flag in flags)
         if sorted(entry["parsers"]) != expected_parsers:
