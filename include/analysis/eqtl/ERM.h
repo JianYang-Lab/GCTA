@@ -8,6 +8,15 @@
 #include <string>
 #include <vector>
 
+struct ErmOptions {
+    std::string out_;
+    std::string expression_file_;
+    // Presence is separate from the string so legacy empty-path diagnostics stay unchanged.
+    bool expression_file_given_ = false;
+    int algorithm_ = 1;
+    bool output_binary_ = true;
+};
+
 class ERM {
   public:
     ERM(const ExpressionData& initial_data, int initial_algorithm);
@@ -26,3 +35,5 @@ class ERM {
     void transform();
     void calculate();
 };
+
+void run_erm_analysis(const ErmOptions& options);

@@ -200,15 +200,26 @@ int ERM::register_option(std::map<std::string, std::vector<std::string>>& option
 
 void ERM::process_main() {
     if (options.find("efile") == options.end()) LOGGER.e(0, "please specify the expression data with --efile.");
-    int algorithm = 0;
+    ErmOptions typed;
+    typed.out_ = options["out"];
+    typed.expression_file_given_ = options.find("efile") != options.end();
+    if (typed.expression_file_given_) typed.expression_file_ = options["efile"];
+    typed.output_binary_ = output_binary;
+    typed.algorithm_ = 0;
     try {
-        if (options.find("algorithm") != options.end()) algorithm = std::stoi(options["algorithm"]);
+        if (options.find("algorithm") != options.end()) typed.algorithm_ = std::stoi(options["algorithm"]);
     } catch (std::invalid_argument&) {
         LOGGER.e(0, "--make-erm-alg should be 1, 2 or 3.");
     }
-    if (algorithm < 1 || algorithm > 3) LOGGER.e(0, "\n --make-erm-alg should be 1, 2 or 3.\n");
-    algorithm--;
-    ExpressionData data(options["efile"]);
-    ERM erm(data, algorithm);
-    erm.write(options["out"] + ".E", output_binary);
+    run_erm_analysis(typed);
+}
+
+void run_erm_analysis(const ErmOptions& options) {
+    if (!options.expression_file_given_) LOGGER.e(0, "please specify the expression data with --efile.");
+    if (options.algorithm_ < 1 || options.algorithm_ > 3) {
+        LOGGER.e(0, "\n --make-erm-alg should be 1, 2 or 3.\n");
+    }
+    ExpressionData data(options.expression_file_);
+    ERM erm(data, options.algorithm_ - 1);
+    erm.write(options.out_ + ".E", options.output_binary_);
 }

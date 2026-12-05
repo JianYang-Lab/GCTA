@@ -608,26 +608,16 @@ int GSMR::register_option(std::map<std::string, std::vector<std::string>>& optio
 }
 
 void GSMR::process_main() {
-    GSMR analysis(gsmr_options.out_);
-    analysis.read_gsmrfile(
-        gsmr_options.exposure_list_,
-        gsmr_options.outcome_list_,
-        gsmr_options.gwas_thresh_,
-        gsmr_options.nsnp_gsmr_,
-        gsmr_options.gsmr_so_alg_);
-    analysis.gsmr(
-        gsmr_options.gsmr_direction_,
-        gsmr_options.ref_ld_dir_,
-        gsmr_options.w_ld_dir_,
-        gsmr_options.freq_thresh_,
-        gsmr_options.gwas_thresh_,
-        gsmr_options.clump_wind_size_,
-        gsmr_options.clump_r2_thresh_,
-        gsmr_options.std_heidi_thresh_,
-        gsmr_options.global_heidi_thresh_,
-        gsmr_options.ld_fdr_thresh_,
-        gsmr_options.nsnp_gsmr_,
-        gsmr_options.effect_plot_,
-        gsmr_options.gsmr_so_alg_,
-        gsmr_options.gsmr_beta_version_);
+    run_gsmr_analysis(gsmr_options);
+}
+
+void run_gsmr_analysis(const MROptions& options) {
+    GSMR analysis(options.out_);
+    analysis.read_gsmrfile(options.exposure_list_, options.outcome_list_, options.gwas_thresh_,
+                           options.nsnp_gsmr_, options.gsmr_so_alg_);
+    analysis.gsmr(options.gsmr_direction_, options.ref_ld_dir_, options.w_ld_dir_, options.freq_thresh_,
+                  options.gwas_thresh_, options.clump_wind_size_, options.clump_r2_thresh_,
+                  options.std_heidi_thresh_, options.global_heidi_thresh_, options.ld_fdr_thresh_,
+                  options.nsnp_gsmr_, options.effect_plot_, options.gsmr_so_alg_,
+                  options.gsmr_beta_version_);
 }

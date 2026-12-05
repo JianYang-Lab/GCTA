@@ -3891,6 +3891,946 @@
         }
       ],
       "required_interactions": ["independent-bim-bypass"]
+    },
+    "mr": {
+      "spec": "docs/development/cli_redesign/mr.md",
+      "status": "migration",
+      "command_root": "next",
+      "implementation_tests": [
+        "cli.mr_cli",
+        "cli.next_mr.artifacts",
+        "cli.next_mr.errors"
+      ],
+      "notes": [
+        "Top-level next gsmr and next mtcojo use local MROptions and the existing V2ReferenceData loader; raw and v2 paths are unchanged.",
+        "The two actions share one family so their common v2-only scientific flags have exactly one ledger owner."
+      ],
+      "input_rule": {
+        "exactly_one": [
+          "--bfile",
+          "--mbfile"
+        ],
+        "required_options": [
+          "--out"
+        ]
+      },
+      "shared_options": [
+        "--autosome",
+        "--bfile",
+        "--chr",
+        "--exclude",
+        "--extract",
+        "--keep",
+        "--maf",
+        "--max-maf",
+        "--mbfile",
+        "--out",
+        "--remove",
+        "--threads",
+        "--update-freq",
+        "--update-ref-allele"
+      ],
+      "commands": {
+        "gsmr": {
+          "syntax": "gcta64 next gsmr <exposure-list> <outcome-list> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "positional": {
+            "name": "exposure-list",
+            "config": "exposure_list_ and outcome_list_"
+          },
+          "options": {
+            "--ref-ld-chr": {
+              "default": null,
+              "config": "ref_ld_dir_",
+              "range": "existing directory, required pair"
+            },
+            "--w-ld-chr": {
+              "default": null,
+              "config": "w_ld_dir_",
+              "range": "existing directory, required pair"
+            },
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "freq_thresh_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--gwas-thresh": {
+              "default": 5e-08,
+              "config": "gwas_thresh_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--heidi-thresh": {
+              "default": [
+                0.01,
+                0.01
+              ],
+              "config": "std_heidi_thresh_ and global_heidi_thresh_",
+              "range": {
+                "arity": [
+                  1,
+                  2
+                ],
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--gsmr-ld-fdr": {
+              "default": 0.05,
+              "config": "ld_fdr_thresh_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--clump-kb": {
+              "default": 10000,
+              "config": "clump_wind_size_",
+              "range": {
+                "min": 0,
+                "max": 1000000,
+                "finite": true
+              }
+            },
+            "--clump-r2": {
+              "default": 0.05,
+              "config": "clump_r2_thresh_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--snp-min": {
+              "default": 10,
+              "config": "nsnp_gsmr_",
+              "range": {
+                "min": 0,
+                "max": 1000000
+              }
+            },
+            "--gsmr2-beta": {
+              "default": false,
+              "config": "gsmr_beta_version_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--direction": {
+              "default": 0,
+              "config": "gsmr_direction_",
+              "values": [
+                0,
+                1,
+                2
+              ]
+            },
+            "--sample-overlap": {
+              "default": -9,
+              "config": "gsmr_so_alg_",
+              "values": [
+                0,
+                1
+              ]
+            },
+            "--effect-plot": {
+              "default": false,
+              "config": "effect_plot_",
+              "values": [
+                false,
+                true
+              ]
+            }
+          },
+          "artifacts": [
+            {
+              "suffix": ".gsmr",
+              "condition": "successful GSMR analysis"
+            },
+            {
+              "suffix": ".eff_plot.gz",
+              "condition": "--effect-plot and enough instruments"
+            },
+            {
+              "suffix": ".pleio_snps",
+              "condition": "HEIDI removes pleiotropic instruments"
+            },
+            {
+              "suffix": ".badsnps/.freq.badsnps/.mono.badsnps",
+              "condition": "corresponding QC removes SNPs"
+            }
+          ],
+          "oracle_tests": [
+            "workflow.gsmr",
+            "workflow.gsmr_compressed_flip",
+            "workflow.gsmr_heidi",
+            "workflow.gsmr_reverse",
+            "workflow.gsmr_qc",
+            "cli.next_mr.artifacts"
+          ]
+        },
+        "mtcojo": {
+          "syntax": "gcta64 next mtcojo <trait-list> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "positional": {
+            "name": "trait-list",
+            "config": "mtcojo_list_"
+          },
+          "options": {
+            "--ref-ld-chr": {
+              "default": null,
+              "config": "ref_ld_dir_",
+              "range": "existing directory, required pair"
+            },
+            "--w-ld-chr": {
+              "default": null,
+              "config": "w_ld_dir_",
+              "range": "existing directory, required pair"
+            },
+            "--diff-freq": {
+              "default": 0.2,
+              "config": "freq_thresh_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--gwas-thresh": {
+              "default": 5e-08,
+              "config": "gwas_thresh_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--heidi-thresh": {
+              "default": [
+                0.01,
+                0.01
+              ],
+              "config": "std_heidi_thresh_ and global_heidi_thresh_",
+              "range": {
+                "arity": [
+                  1,
+                  2
+                ],
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--gsmr-ld-fdr": {
+              "default": 0.05,
+              "config": "ld_fdr_thresh_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--clump-kb": {
+              "default": 10000,
+              "config": "clump_wind_size_",
+              "range": {
+                "min": 0,
+                "max": 1000000,
+                "finite": true
+              }
+            },
+            "--clump-r2": {
+              "default": 0.05,
+              "config": "clump_r2_thresh_",
+              "range": {
+                "min": 0,
+                "max": 1,
+                "finite": true
+              }
+            },
+            "--snp-min": {
+              "default": 10,
+              "config": "nsnp_gsmr_",
+              "range": {
+                "min": 0,
+                "max": 1000000
+              }
+            },
+            "--gsmr2-beta": {
+              "default": false,
+              "config": "gsmr_beta_version_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--bxy-file": {
+              "default": null,
+              "config": "mtcojo_bxy_file_",
+              "range": "existing file"
+            }
+          },
+          "artifacts": [
+            {
+              "suffix": ".mtcojo.cma",
+              "condition": "successful mtCOJO analysis"
+            },
+            {
+              "suffix": ".pleio_snps",
+              "condition": "internal GSMR HEIDI removes instruments"
+            },
+            {
+              "suffix": ".badsnps/.freq.badsnps/.mono.badsnps",
+              "condition": "corresponding QC removes SNPs"
+            }
+          ],
+          "oracle_tests": [
+            "workflow.mtcojo",
+            "workflow.mtcojo_compressed_flip",
+            "workflow.mtcojo_beta_heidi",
+            "workflow.mtcojo_clump_prune",
+            "workflow.mtcojo_reference_index_zero",
+            "workflow.mtcojo_qc_badsnps",
+            "cli.next_mr.artifacts"
+          ]
+        }
+      },
+      "legacy_flags": {
+        "--gsmr-file": {
+          "kind": "command_alias",
+          "new_cli": "next gsmr",
+          "commands": [
+            "gsmr"
+          ]
+        },
+        "--gsmr-direction": {
+          "kind": "rename",
+          "new_cli": "--direction",
+          "commands": [
+            "gsmr"
+          ]
+        },
+        "--gsmr-alg": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "obsolete; superseded by --direction"
+        },
+        "--gsmr-so": {
+          "kind": "rename",
+          "new_cli": "--sample-overlap",
+          "commands": [
+            "gsmr"
+          ]
+        },
+        "--gsmr2-beta": {
+          "kind": "rename",
+          "new_cli": "--gsmr2-beta",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--mtcojo-file": {
+          "kind": "command_alias",
+          "new_cli": "next mtcojo",
+          "commands": [
+            "mtcojo"
+          ]
+        },
+        "--mtcojo-bxy": {
+          "kind": "rename",
+          "new_cli": "--bxy-file",
+          "commands": [
+            "mtcojo"
+          ]
+        },
+        "--ref-ld-chr": {
+          "kind": "rename",
+          "new_cli": "--ref-ld-chr",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--w-ld-chr": {
+          "kind": "rename",
+          "new_cli": "--w-ld-chr",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--diff-freq": {
+          "kind": "rename",
+          "new_cli": "--diff-freq",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--gwas-thresh": {
+          "kind": "rename",
+          "new_cli": "--gwas-thresh",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--heidi-thresh": {
+          "kind": "rename",
+          "new_cli": "--heidi-thresh",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--heidi-snp": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "obsolete; use --snp-min"
+        },
+        "--gsmr-snp": {
+          "kind": "rename",
+          "new_cli": "--snp-min",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--gsmr-snp-min": {
+          "kind": "rename",
+          "new_cli": "--snp-min",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--gsmr-ld-fdr": {
+          "kind": "rename",
+          "new_cli": "--gsmr-ld-fdr",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--clump-p1": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "obsolete; use --gwas-thresh"
+        },
+        "--clump-kb": {
+          "kind": "rename",
+          "new_cli": "--clump-kb",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--clump-r2": {
+          "kind": "rename",
+          "new_cli": "--clump-r2",
+          "commands": [
+            "gsmr",
+            "mtcojo"
+          ]
+        },
+        "--effect-plot": {
+          "kind": "rename",
+          "new_cli": "--effect-plot",
+          "commands": [
+            "gsmr"
+          ]
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": [
+        "--gsmr-file",
+        "--gsmr-direction",
+        "--gsmr-alg",
+        "--gsmr-so",
+        "--gsmr2-beta",
+        "--mtcojo-file",
+        "--mtcojo-bxy",
+        "--ref-ld-chr",
+        "--w-ld-chr",
+        "--diff-freq",
+        "--gwas-thresh",
+        "--heidi-thresh",
+        "--heidi-snp",
+        "--gsmr-snp",
+        "--gsmr-snp-min",
+        "--gsmr-ld-fdr",
+        "--clump-p1",
+        "--clump-kb",
+        "--clump-r2",
+        "--effect-plot"
+      ],
+      "expected_legacy_flag_count": 20,
+      "interactions": [
+        {
+          "id": "ld-score-pair",
+          "legacy": "ref-ld-chr and w-ld-chr were paired by common registration; mtCOJO always needed LDSC",
+          "resolution": "GSMR LDSC requires the pair and rejects unread directories; mtCOJO requires both",
+          "oracle_tests": [
+            "cli.mr_cli",
+            "cli.next_mr.errors"
+          ],
+          "coverage_note": "Parser and binary tests pin missing, single and unused-directory usage errors."
+        },
+        {
+          "id": "snp-min-aliases",
+          "legacy": "gsmr-snp-min and gsmr-snp filled the same threshold",
+          "resolution": "both aliases merge into --snp-min",
+          "oracle_tests": [
+            "cli.mr_cli",
+            "workflow.gsmr"
+          ],
+          "coverage_note": "The old alias oracle remains and the parser pins the unified spelling."
+        },
+        {
+          "id": "obsolete-and-noop",
+          "legacy": "gsmr-alg/heidi-snp/clump-p1 were obsolete and mtCOJO accepted unread GSMR-only modifiers",
+          "resolution": "obsolete and inapplicable options are parse-time usage errors, never silent no-ops",
+          "oracle_tests": [
+            "cli.mr_cli",
+            "cli.next_mr.errors"
+          ],
+          "coverage_note": "The parser covers all three obsolete spellings and mtCOJO direction/overlap/effect-plot rejection."
+        },
+        {
+          "id": "finite-values",
+          "legacy": "legacy atof accepted NaN and range checks did not reject it",
+          "resolution": "every scalar and HEIDI list item rejects NaN, infinity and floating overflow with exit 2",
+          "oracle_tests": [
+            "cli.mr_cli",
+            "cli.next_mr.errors"
+          ],
+          "coverage_note": "Tests include mixed HEIDI lists and 1e999."
+        },
+        {
+          "id": "reference-loader",
+          "legacy": "V2ReferenceData constructed Pheno/Marker/Geno from registered options",
+          "resolution": "the next runner initializes the same loader from typed fields, preserving explicit zero MAF and round-trip precision",
+          "oracle_tests": [
+            "cli.mr_cli",
+            "cli.next_mr.artifacts",
+            "build.include_dependencies.audit"
+          ],
+          "coverage_note": "Byte differentials cover the shared reference at 1 and 4 threads; the include audit guards the DAG."
+        },
+        {
+          "id": "qc-side-effects",
+          "legacy": "QC wrote bad SNP, frequency, monomorphic and HEIDI side artifacts alongside primary results",
+          "resolution": "side effects stay in the analysis layer and are compared when present",
+          "oracle_tests": [
+            "workflow.gsmr_qc",
+            "workflow.mtcojo_qc_badsnps",
+            "workflow.mtcojo_reference_index_zero",
+            "cli.next_mr.artifacts"
+          ],
+          "coverage_note": "Compressed, HEIDI, clump, reference-index-zero and badsnps artifacts are byte-compared."
+        }
+      ],
+      "required_interactions": [
+        "ld-score-pair",
+        "snp-min-aliases",
+        "obsolete-and-noop",
+        "finite-values",
+        "reference-loader",
+        "qc-side-effects"
+      ],
+      "error_oracle_tests": [
+        "error.gsmr_option_matrix",
+        "error.mtcojo_ld_errors",
+        "cli.next_mr.errors"
+      ],
+      "qc_artifacts": [
+        {
+          "suffix": ".badsnps",
+          "condition": "missing or mismatched alleles"
+        },
+        {
+          "suffix": ".freq.badsnps",
+          "condition": "frequency QC"
+        },
+        {
+          "suffix": ".mono.badsnps",
+          "condition": "monomorphic reference SNPs"
+        },
+        {
+          "suffix": ".pleio_snps",
+          "condition": "HEIDI outliers"
+        }
+      ]
+    },
+    "erm": {
+      "spec": "docs/development/cli_redesign/erm.md",
+      "status": "migration",
+      "command_root": "next",
+      "implementation_tests": [
+        "cli.eqtl_cli",
+        "cli.next_eqtl.artifacts",
+        "cli.next_eqtl.errors"
+      ],
+      "notes": [
+        "next erm maps directly to local ErmOptions and run_erm_analysis; the scientific implementation is shared with v2."
+      ],
+      "input_rule": {
+        "exactly_one": [
+          "--efile"
+        ],
+        "required_options": [
+          "--out",
+          "--efile"
+        ]
+      },
+      "shared_options": [
+        "--efile",
+        "--out",
+        "--threads"
+      ],
+      "commands": {
+        "erm": {
+          "syntax": "gcta64 next erm --efile <expression-file> [options]",
+          "required_options": [
+            "--out",
+            "--efile"
+          ],
+          "options": {
+            "--algorithm": {
+              "default": 1,
+              "config": "algorithm_",
+              "values": [
+                1,
+                2,
+                3
+              ]
+            },
+            "--output-format": {
+              "default": "binary",
+              "config": "output_binary_",
+              "values": [
+                "binary",
+                "gz"
+              ]
+            }
+          },
+          "artifacts": [
+            {
+              "suffix": ".E.grm.bin/.E.grm.N.bin/.E.grm.id",
+              "condition": "binary output"
+            },
+            {
+              "suffix": ".E.grm.gz/.E.grm.id",
+              "condition": "gz output"
+            }
+          ],
+          "oracle_tests": [
+            "workflow.erm_std",
+            "workflow.erm_center",
+            "workflow.erm_individual",
+            "workflow.erm_gz",
+            "cli.next_eqtl.artifacts"
+          ]
+        }
+      },
+      "legacy_flags": {
+        "--efile": {
+          "kind": "rename",
+          "new_cli": "--efile",
+          "commands": [
+            "erm"
+          ]
+        },
+        "--make-erm": {
+          "kind": "command_alias",
+          "new_cli": "next erm",
+          "commands": [
+            "erm"
+          ]
+        },
+        "--make-erm-alg": {
+          "kind": "composed",
+          "new_cli": "next erm --algorithm",
+          "commands": [
+            "erm"
+          ],
+          "reason": "the action and algorithm modifier compose the legacy trigger"
+        },
+        "--make-erm-gz": {
+          "kind": "composed",
+          "new_cli": "next erm --output-format gz",
+          "commands": [
+            "erm"
+          ],
+          "reason": "the action and output format compose the legacy trigger"
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": [
+        "--efile",
+        "--make-erm",
+        "--make-erm-alg",
+        "--make-erm-gz"
+      ],
+      "expected_legacy_flag_count": 4,
+      "interactions": [
+        {
+          "id": "algorithm-and-format",
+          "legacy": "make-erm/make-erm-gz selected algorithm 1 and make-erm-alg selected 1/2/3",
+          "resolution": "--algorithm and --output-format expose the same combinations without trigger precedence",
+          "oracle_tests": [
+            "cli.eqtl_cli",
+            "workflow.erm_std",
+            "workflow.erm_gz",
+            "cli.next_eqtl.artifacts"
+          ],
+          "coverage_note": "All algorithms and gz are byte-compared at 1 and 4 threads."
+        },
+        {
+          "id": "exit-timing",
+          "legacy": "missing expression and invalid algorithms failed at runtime in v2",
+          "resolution": "the typed command rejects missing/invalid options before logs; expression and output errors remain runtime failures",
+          "oracle_tests": [
+            "cli.eqtl_cli",
+            "error.erm_invalid_algorithm",
+            "error.erm_gz_io",
+            "cli.next_eqtl.errors"
+          ],
+          "coverage_note": "Parser, legacy runtime oracle and next errors pin each side of the boundary."
+        }
+      ],
+      "required_interactions": [
+        "algorithm-and-format",
+        "exit-timing"
+      ],
+      "error_oracle_tests": [
+        "workflow.erm_shared_missing",
+        "error.erm_invalid_algorithm",
+        "error.erm_gz_io",
+        "cli.next_eqtl.errors"
+      ]
+    },
+    "ecojo": {
+      "spec": "docs/development/cli_redesign/ecojo.md",
+      "status": "migration",
+      "command_root": "ecojo",
+      "implementation_tests": [
+        "cli.eqtl_cli",
+        "cli.next_eqtl.artifacts",
+        "cli.next_eqtl.errors"
+      ],
+      "notes": [
+        "next ecojo select/blup maps to local EcojoOptions and run_ecojo_analysis; --efile ownership stays with ERM and is shared here."
+      ],
+      "input_rule": {
+        "exactly_one": [
+          "--efile",
+          "--e-cor"
+        ],
+        "required_options": [
+          "--out"
+        ]
+      },
+      "shared_options": [
+        "--e-cor",
+        "--efile",
+        "--out",
+        "--threads"
+      ],
+      "commands": {
+        "select": {
+          "syntax": "gcta64 next ecojo select <summary-file> --efile <expression-file> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "positional": {
+            "name": "summary-file",
+            "config": "summary_file_"
+          },
+          "options": {
+            "--p-cutoff": {
+              "default": 5e-06,
+              "config": "p_cutoff_",
+              "range": {
+                "min": 0,
+                "min_exclusive": true,
+                "max": 0.05,
+                "finite": true
+              }
+            },
+            "--collinearity": {
+              "default": 0.9,
+              "config": "collinear_",
+              "range": {
+                "min": 0.01,
+                "max": 1,
+                "finite": true
+              }
+            }
+          },
+          "artifacts": [
+            {
+              "suffix": ".slct.ecojo",
+              "condition": "at least one selected signal"
+            }
+          ],
+          "oracle_tests": [
+            "workflow.ecojo_select",
+            "workflow.ecojo_backward",
+            "workflow.ecojo_collinear_skip",
+            "cli.next_eqtl.artifacts"
+          ]
+        },
+        "blup": {
+          "syntax": "gcta64 next ecojo blup <summary-file> <lambda> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "positional": {
+            "name": "summary-file",
+            "config": "summary_file_; positional lambda maps to lambda_ in [0.01, 0.99]"
+          },
+          "options": {},
+          "artifacts": [
+            {
+              "suffix": ".blup.ecojo",
+              "condition": "successful BLUP analysis"
+            }
+          ],
+          "oracle_tests": [
+            "workflow.ecojo_blup",
+            "workflow.ecojo_blup_zero",
+            "workflow.ecojo_blup_lu",
+            "cli.next_eqtl.artifacts"
+          ]
+        }
+      },
+      "legacy_flags": {
+        "--ecojo": {
+          "kind": "composed",
+          "new_cli": "ecojo select|blup <summary-file>",
+          "commands": [
+            "select",
+            "blup"
+          ],
+          "reason": "the summary positional is shared by both actions"
+        },
+        "--ecojo-slct": {
+          "kind": "command_alias",
+          "new_cli": "ecojo select",
+          "commands": [
+            "select"
+          ]
+        },
+        "--ecojo-blup": {
+          "kind": "command_alias",
+          "new_cli": "ecojo blup",
+          "commands": [
+            "blup"
+          ]
+        },
+        "--ecojo-p": {
+          "kind": "rename",
+          "new_cli": "--p-cutoff",
+          "commands": [
+            "select"
+          ]
+        },
+        "--ecojo-collinear": {
+          "kind": "rename",
+          "new_cli": "--collinearity",
+          "commands": [
+            "select"
+          ]
+        },
+        "--e-cor": {
+          "kind": "rename",
+          "new_cli": "--e-cor",
+          "commands": [
+            "blup"
+          ]
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": [
+        "--ecojo",
+        "--ecojo-slct",
+        "--ecojo-blup",
+        "--ecojo-p",
+        "--ecojo-collinear",
+        "--e-cor"
+      ],
+      "expected_legacy_flag_count": 6,
+      "interactions": [
+        {
+          "id": "expression-input-choice",
+          "legacy": "efile silently won when both inputs were present and correlation-only select accidentally ran BLUP",
+          "resolution": "require exactly one input; select requires efile and correlation input is BLUP-only",
+          "oracle_tests": [
+            "cli.eqtl_cli",
+            "cli.next_eqtl.errors",
+            "cli.next_eqtl.artifacts"
+          ],
+          "coverage_note": "Parser and errors pin the rejection; BLUP differential covers both inputs."
+        },
+        {
+          "id": "selection-only-modifiers",
+          "legacy": "p and collinearity were parsed for BLUP but never used",
+          "resolution": "BLUP rejects selection-only modifiers instead of accepting no-ops",
+          "oracle_tests": [
+            "cli.eqtl_cli",
+            "cli.next_eqtl.errors"
+          ],
+          "coverage_note": "Both options are covered as usage errors on BLUP."
+        },
+        {
+          "id": "ranges-and-finite-values",
+          "legacy": "legacy runtime ranges accepted NaN and its collinearity diagnostic disagreed with the accepted upper bound",
+          "resolution": "finite p (0,0.05], collinearity [0.01,1] and lambda [0.01,0.99] are enforced at parse time",
+          "oracle_tests": [
+            "cli.eqtl_cli",
+            "cli.next_eqtl.errors"
+          ],
+          "coverage_note": "NaN, both infinities and floating overflow are covered."
+        },
+        {
+          "id": "runtime-failures",
+          "legacy": "unmatched probes and output failures were runtime errors",
+          "resolution": "valid typed invocations retain runtime exit 1 with logs and existing diagnostics",
+          "oracle_tests": [
+            "error.ecojo_too_many",
+            "error.ecojo_output_errors",
+            "cli.next_eqtl.errors"
+          ],
+          "coverage_note": "Existing failure scenarios remain and next errors adds an unmatched-probe case."
+        }
+      ],
+      "required_interactions": [
+        "expression-input-choice",
+        "selection-only-modifiers",
+        "ranges-and-finite-values",
+        "runtime-failures"
+      ],
+      "error_oracle_tests": [
+        "error.ecojo_too_many",
+        "error.ecojo_output_errors",
+        "cli.next_eqtl.errors"
+      ]
     }
   }
 }

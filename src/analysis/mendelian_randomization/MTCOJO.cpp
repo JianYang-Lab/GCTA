@@ -1864,19 +1864,14 @@ int MTCOJO::register_option(std::map<std::string, std::vector<std::string>>& opt
 }
 
 void MTCOJO::process_main() {
-    MTCOJO analysis(mtcojo_options.out_);
-    analysis.read_mtcojofile(mtcojo_options.mtcojo_list_, mtcojo_options.gwas_thresh_, mtcojo_options.nsnp_gsmr_);
-    analysis.mtcojo(
-        mtcojo_options.mtcojo_bxy_file_,
-        mtcojo_options.ref_ld_dir_,
-        mtcojo_options.w_ld_dir_,
-        mtcojo_options.freq_thresh_,
-        mtcojo_options.gwas_thresh_,
-        mtcojo_options.clump_wind_size_,
-        mtcojo_options.clump_r2_thresh_,
-        mtcojo_options.std_heidi_thresh_,
-        mtcojo_options.global_heidi_thresh_,
-        mtcojo_options.ld_fdr_thresh_,
-        mtcojo_options.nsnp_gsmr_,
-        mtcojo_options.gsmr_beta_version_);
+    run_mtcojo_analysis(mtcojo_options);
+}
+
+void run_mtcojo_analysis(const MROptions& options) {
+    MTCOJO analysis(options.out_);
+    analysis.read_mtcojofile(options.mtcojo_list_, options.gwas_thresh_, options.nsnp_gsmr_);
+    analysis.mtcojo(options.mtcojo_bxy_file_, options.ref_ld_dir_, options.w_ld_dir_, options.freq_thresh_,
+                    options.gwas_thresh_, options.clump_wind_size_, options.clump_r2_thresh_,
+                    options.std_heidi_thresh_, options.global_heidi_thresh_, options.ld_fdr_thresh_,
+                    options.nsnp_gsmr_, options.gsmr_beta_version_);
 }

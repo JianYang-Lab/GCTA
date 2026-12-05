@@ -409,30 +409,52 @@ int ECOJO::register_option(std::map<std::string, std::vector<std::string>>& opti
 }
 
 void ECOJO::process_main() {
-    double p_cutoff = atof(options["p"].c_str());
-    if (p_cutoff > 0.05 || p_cutoff <= 0.0) LOGGER.e(0, "\n  --ecojo-p should be within the range from 0 to 0.05.\n");
-    double collinear = atof(options["collinear"].c_str());
-    if (collinear > 1.0 || collinear < 0.01) LOGGER.e(0, "\n --ecojo-collinear should be within the range from 0.01 to 0.99.\n");
-    if (options.find("summary") == options.end()) LOGGER.e(0, "please specify the EWAS summary data with --ecojo.");
+    EcojoOptions typed;
+    typed.out_ = options["out"];
+    typed.p_cutoff_ = atof(options["p"].c_str());
+    typed.collinear_ = atof(options["collinear"].c_str());
+    typed.lambda_ = atof(options["lambda"].c_str());
+    typed.action_ = action == "select" ? EcojoAction::Select : EcojoAction::Blup;
+    typed.summary_file_given_ = options.find("summary") != options.end();
+    typed.expression_file_given_ = options.find("efile") != options.end();
+    typed.correlation_file_given_ = options.find("e-cor") != options.end();
+    if (typed.summary_file_given_) typed.summary_file_ = options["summary"];
+    if (typed.expression_file_given_) typed.expression_file_ = options["efile"];
+    if (typed.correlation_file_given_) typed.correlation_file_ = options["e-cor"];
+    run_ecojo_analysis(typed);
+}
 
-    ECOJO ecojo(options["out"]);
-    if (options.find("efile") != options.end()) {
-        ExpressionData data(options["efile"]);
+void run_ecojo_analysis(const EcojoOptions& options) {
+    if (options.p_cutoff_ > 0.05 || options.p_cutoff_ <= 0.0) {
+        LOGGER.e(0, "\n  --ecojo-p should be within the range from 0 to 0.05.\n");
+    }
+    if (options.collinear_ > 1.0 || options.collinear_ < 0.01) {
+        LOGGER.e(0, "\n --ecojo-collinear should be within the range from 0.01 to 0.99.\n");
+    }
+    if (!options.summary_file_given_) LOGGER.e(0, "please specify the EWAS summary data with --ecojo.");
+
+    ECOJO ecojo(options.out_);
+    if (options.expression_file_given_) {
+        ExpressionData data(options.expression_file_);
         ecojo.load_expression(data);
-        ecojo.read_summary(options["summary"]);
-        if (action == "select") {
-            ecojo.select(p_cutoff, collinear);
+        ecojo.read_summary(options.summary_file_);
+        if (options.action_ == EcojoAction::Select) {
+            ecojo.select(options.p_cutoff_, options.collinear_);
         } else {
-            double lambda = atof(options["lambda"].c_str());
-            if (lambda < 0.01 || lambda > 0.99) LOGGER.e(0, "\n --ecojo-blup should be within the range from 0.01 to 0.99.\n");
-            ecojo.blup(lambda);
+            if (options.lambda_ < 0.01 || options.lambda_ > 0.99) {
+                LOGGER.e(0, "\n --ecojo-blup should be within the range from 0.01 to 0.99.\n");
+            }
+            ecojo.blup(options.lambda_);
         }
         return;
     }
-    if (options.find("e-cor") == options.end()) LOGGER.e(0, "please specify expression data with --efile or --e-cor.");
-    ecojo.load_correlation(options["e-cor"]);
-    ecojo.read_summary(options["summary"]);
-    double lambda = atof(options["lambda"].c_str());
-    if (lambda < 0.01 || lambda > 0.99) LOGGER.e(0, "\n --ecojo-blup should be within the range from 0.01 to 0.99.\n");
-    ecojo.blup(lambda);
+    if (!options.correlation_file_given_) {
+        LOGGER.e(0, "please specify expression data with --efile or --e-cor.");
+    }
+    ecojo.load_correlation(options.correlation_file_);
+    ecojo.read_summary(options.summary_file_);
+    if (options.lambda_ < 0.01 || options.lambda_ > 0.99) {
+        LOGGER.e(0, "\n --ecojo-blup should be within the range from 0.01 to 0.99.\n");
+    }
+    ecojo.blup(options.lambda_);
 }

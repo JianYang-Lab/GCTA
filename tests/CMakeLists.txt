@@ -720,6 +720,8 @@ gcta_add_unit_test(cli.reml_cli reml_cli_test LIBRARIES remlcli)
 gcta_add_unit_test(cli.he_cli he_cli_test LIBRARIES hecli)
 
 gcta_add_unit_test(cli.mlma_cli mlma_cli_test LIBRARIES mlmacli)
+gcta_add_unit_test(cli.mr_cli mr_cli_test LIBRARIES mrcli)
+gcta_add_unit_test(cli.eqtl_cli eqtl_cli_test LIBRARIES eqtlcli)
 
 gcta_add_unit_test(cli.ld_cli ld_cli_test LIBRARIES ldcli)
 
@@ -917,6 +919,16 @@ gcta_add_regression_test(cli.next_hapmap_distance.artifacts test_new_hapmap_dist
 gcta_add_regression_test(cli.next_hapmap_distance.errors test_new_hapmap_distance_cli.py errors integration)
 set_tests_properties(cli.next_hapmap_distance.artifacts PROPERTIES TIMEOUT 300)
 set_tests_properties(cli.next_hapmap_distance.errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_mr.artifacts test_new_mr_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_mr.errors test_new_mr_cli.py errors integration)
+set_tests_properties(cli.next_mr.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_mr.errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_eqtl.artifacts test_new_eqtl_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_eqtl.errors test_new_eqtl_cli.py errors integration)
+set_tests_properties(cli.next_eqtl.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_eqtl.errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(analysis.mlma_matrix.mgrm_covariates test_mlma_matrix.py mgrm_covariates integration)
 gcta_add_regression_test(analysis.mlma_matrix.subtract test_mlma_matrix.py subtract integration)

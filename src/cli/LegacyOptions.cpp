@@ -30,6 +30,8 @@
 #include "analysis/fastbat/MBATWorkflow.h"
 #include "analysis/fastbat/acat.hpp"
 #include "analysis/mlma/MLMAWorkflow.h"
+#include "analysis/mendelian_randomization/GSMR.h"
+#include "analysis/mendelian_randomization/MTCOJO.h"
 #include "analysis/pca/PCA.h"
 #include "analysis/pca/PCAdjustWorkflow.h"
 #include "analysis/pca/PCProjectWorkflow.h"
@@ -40,12 +42,14 @@
 
 #include "cli/BatCli.h"
 #include "cli/CojoCli.h"
+#include "cli/EqtlCli.h"
 #include "cli/GrmCli.h"
 #include "cli/HapmapDistanceCli.h"
 #include "cli/HeCli.h"
 #include "cli/LdCli.h"
 #include "cli/LegacyOptionSpec.h"
 #include "cli/MlmaCli.h"
+#include "cli/MrCli.h"
 #include "cli/NextOptions.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
@@ -53,7 +57,10 @@
 #include "cli/RemlCli.h"
 #include "cli/SimulationCli.h"
 
+#include "data/individual/Geno.h"
 #include "data/individual/GenotypeData.h"
+#include "data/individual/Marker.h"
+#include "data/individual/Pheno.h"
 #include "data/individual/formats/RawIllumina.h"
 
 #include "infra/Logger.h"
@@ -61,8 +68,10 @@
 
 #include <omp.h>
 
+#include <charconv>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <ostream>
 #include <sstream>
 #include <cstdlib>
@@ -899,6 +908,41 @@ void read_next_genotypes(const cli::DosageInputOptions& dosage, LegacyInvocation
     read_bfile_genotypes(invocation, genotype_data);
 }
 
+std::string format_mr_filter(double value) {
+    char buffer[64];
+    const auto converted = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::general,
+                                         std::numeric_limits<double>::max_digits10);
+    if (converted.ec != std::errc()) LOGGER.e(0, "failed to format the MR genotype filter.");
+    return std::string(buffer, converted.ptr);
+}
+
+void configure_mr_reference(const cli::MrCommand& command) {
+    std::map<std::string, std::vector<std::string>> options;
+    options["--out"] = {command.runtime_.out_};
+    if (!command.input_.bfile_.empty()) options["--bfile"] = {command.input_.bfile_};
+    else options["--mbfile"] = {command.input_.mbfile_};
+    const std::pair<const char*, const std::string cli::GenotypeInputOptions::*> file_options[] = {
+        {"--keep", &cli::GenotypeInputOptions::keep_file_},
+        {"--remove", &cli::GenotypeInputOptions::remove_file_},
+        {"--extract", &cli::GenotypeInputOptions::extract_file_},
+        {"--exclude", &cli::GenotypeInputOptions::exclude_file_},
+        {"--update-ref-allele", &cli::GenotypeInputOptions::update_ref_allele_file_},
+        {"--update-freq", &cli::GenotypeInputOptions::update_freq_file_},
+    };
+    for (const auto& [flag, member] : file_options) {
+        const std::string& value = command.input_.*member;
+        if (!value.empty()) options[flag] = {value};
+    }
+    if (command.input_.chr_ != 0) options["--chr"] = {std::to_string(command.input_.chr_)};
+    if (command.input_.autosome_) options["--autosome"] = {};
+    if (command.maf_given_) options["--maf"] = {format_mr_filter(command.input_.maf_)};
+    if (command.max_maf_given_) options["--max-maf"] = {format_mr_filter(command.input_.max_maf_)};
+
+    Pheno::register_option(options);
+    Marker::register_option(options);
+    Geno::register_option(options);
+}
+
 } // namespace
 
 int cli::run_next_cojo(int argc, char* argv[]) {
@@ -1203,6 +1247,47 @@ int cli::run_next_hapmap_distance(int argc, char* argv[]) {
     }
     prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
     run_hapmap_distance_command(parsed.command_);
+    return 0;
+}
+
+int cli::run_next_mr(int argc, char* argv[]) {
+    if (argc < 3 || (std::string(argv[2]) != "gsmr" && std::string(argv[2]) != "mtcojo")) {
+        LOGGER.m(0, "Error: next requires a gsmr or mtcojo command");
+        return 2;
+    }
+    const cli::MrParseResult parsed = cli::parse_mr_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    configure_mr_reference(parsed.command_);
+    if (parsed.command_.action_ == cli::MrAction::Gsmr) run_gsmr_analysis(parsed.command_.options_);
+    else run_mtcojo_analysis(parsed.command_.options_);
+    return 0;
+}
+
+int cli::run_next_eqtl(int argc, char* argv[]) {
+    if (argc < 3 || (std::string(argv[2]) != "erm" && std::string(argv[2]) != "ecojo")) {
+        LOGGER.m(0, "Error: next requires an erm or ecojo command");
+        return 2;
+    }
+    const cli::EqtlParseResult parsed = cli::parse_eqtl_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    if (parsed.command_.action_ == cli::EqtlAction::Erm) run_erm_analysis(parsed.command_.erm_);
+    else run_ecojo_analysis(parsed.command_.ecojo_);
     return 0;
 }
 

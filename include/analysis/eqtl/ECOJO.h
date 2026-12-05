@@ -9,6 +9,26 @@
 #include <string>
 #include <vector>
 
+enum class EcojoAction {
+    Select,
+    Blup,
+};
+
+struct EcojoOptions {
+    std::string out_;
+    std::string expression_file_;
+    std::string correlation_file_;
+    std::string summary_file_;
+    // Legacy distinguished an absent option from a present but empty path.
+    bool expression_file_given_ = false;
+    bool correlation_file_given_ = false;
+    bool summary_file_given_ = false;
+    EcojoAction action_ = EcojoAction::Select;
+    double p_cutoff_ = 5e-6;
+    double collinear_ = 0.9;
+    double lambda_ = 0.0;
+};
+
 class ECOJO {
   public:
     explicit ECOJO(std::string initial_output);
@@ -53,3 +73,5 @@ class ECOJO {
     void invert_correlation();
     void write_selection(const std::vector<int>& selected, const Eigen::VectorXd& b_joint, const Eigen::VectorXd& se_joint, const Eigen::VectorXd& p_joint);
 };
+
+void run_ecojo_analysis(const EcojoOptions& options);

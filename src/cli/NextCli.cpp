@@ -6,11 +6,13 @@
 
 #include "cli/BatCli.h"
 #include "cli/CojoCli.h"
+#include "cli/EqtlCli.h"
 #include "cli/GrmCli.h"
 #include "cli/HapmapDistanceCli.h"
 #include "cli/HeCli.h"
 #include "cli/LdCli.h"
 #include "cli/MlmaCli.h"
+#include "cli/MrCli.h"
 #include "cli/PopulationCli.h"
 #include "cli/RemlCli.h"
 #include "cli/SimulationCli.h"
@@ -34,7 +36,10 @@ int run_next(int argc, char* argv[]) {
                     "gcta64 next fastbat gene|set|segment [options] | "
                     "gcta64 next mbat gene|set [options] | gcta64 next acat [options] | "
                     "gcta64 next ld blocks|prune|score|score-multi|score-region|max-rsq [options] | "
-                    "gcta64 next simu qt|cc [options] | gcta64 next hapmap-distance <map-prefix> [options]");
+                    "gcta64 next simu qt|cc [options] | gcta64 next hapmap-distance <map-prefix> [options] | "
+                    "gcta64 next gsmr <exposure-list> <outcome-list> [options] | "
+                    "gcta64 next mtcojo <trait-list> [options] | gcta64 next erm [options] | "
+                    "gcta64 next ecojo select|blup [options]");
         return 2;
     }
     const std::string command = argv[2];
@@ -51,6 +56,8 @@ int run_next(int argc, char* argv[]) {
     if (command == "ld") return run_next_ld(argc, argv);
     if (command == "simu") return run_next_simu(argc, argv);
     if (command == "hapmap-distance") return run_next_hapmap_distance(argc, argv);
+    if (command == "gsmr" || command == "mtcojo") return run_next_mr(argc, argv);
+    if (command == "erm" || command == "ecojo") return run_next_eqtl(argc, argv);
     LOGGER.m(0, "Error: next requires a known command family");
     return 2;
 }

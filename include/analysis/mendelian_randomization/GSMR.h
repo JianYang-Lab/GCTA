@@ -14,3 +14,5 @@ class GSMR : public MRAnalysis {
     static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
     static void process_main();
 };
+
+void run_gsmr_analysis(const MROptions& options);
