@@ -1,9 +1,11 @@
 # LD — new CLI specification
 
 > **Status: migration.** These commands are available only as `gcta64 next ld
-> ...`. They use CLI11 typed commands and call `LDWorkflow` directly through
-> the shared genotype loaders. Raw flags, legacy subcommands and v2 dispatch
-> are unchanged. No legacy argv translation is involved.
+> ...`. They use CLI11 typed commands: the six legacy LD analyses call
+> `LDWorkflow` directly through the shared genotype loaders, and `matrix`
+> calls the parameterized v2 `LD::process_main(const LD::Options&)`. Raw
+> flags, legacy subcommands and v2 dispatch are unchanged. No legacy argv
+> translation is involved.
 
 ## Command syntax
 
@@ -13,6 +15,7 @@
     gcta64 next ld score-multi <set-list> [options]
     gcta64 next ld score-region [size] [options]
     gcta64 next ld max-rsq [options]
+    gcta64 next ld matrix [options]
 
 `--out` is required. Help exits 0; help and usage errors return before a log
 is opened or data are read, and usage errors exit 2. Runtime analysis errors
@@ -23,13 +26,18 @@ Inf, including values that CLI11 range validators cannot reject by themselves.
 
 Every genotype-backed action accepts `--keep`, `--remove`, `--extract`,
 `--exclude`, `--chr`, `--autosome`, `--autosome-num`, `--maf`, `--max-maf`,
-`--update-ref-allele`, `--update-freq` and `--threads`. Their filtering order
-is the existing `GenotypeData` loader order. `--maf` is finite in `[0, 0.5]`;
-`--max-maf` is finite and greater than zero; `--autosome-num` is in `[1,100]`.
+`--update-ref-allele`, `--update-freq` and `--threads`. The six LDWorkflow
+actions filter through the existing `GenotypeData` loader order; `matrix`
+feeds the same flags through the v2 `Pheno`/`Marker`/`Geno` registration.
+`--maf` is finite in `[0, 0.5]`; `--max-maf` is finite and greater than zero;
+`--autosome-num` is in `[1,100]`. The typed command records whether `--maf`
+and `--max-maf` were given (`maf_given_`, `max_maf_given_`), because v2 `Geno`
+treats explicit `--maf 0` differently from omission and the default
+`max_maf_ = 0` must stay omitted; six-action runners ignore the flags.
 
 The source rules are action-specific:
 
-- `blocks` requires exactly one of `--bfile` or `--mbfile`.
+- `blocks` and `matrix` require exactly one of `--bfile` or `--mbfile`.
 - `prune`, `score`, `score-multi` and `max-rsq` require exactly one of
   `--bfile`, `--mbfile`, `--dosage-mach <dose> <info>`,
   `--dosage-mach-gz <dose> <info>` or `--dosage-beagle <dose> <info>`.
@@ -45,7 +53,8 @@ the legacy global validation rejected the same combination at runtime.
 
 ## Actions and typed mapping
 
-All window and region sizes are specified in kb in the typed command and are
+The six LDWorkflow actions below are unchanged by the matrix addition. All
+window and region sizes are specified in kb in the typed command and are
 multiplied by 1000 by the runner before entering `LDWorkflow::Options`.
 
 | Action | Action-specific options | Defaults and validation | Workflow operation |
@@ -62,6 +71,27 @@ cutoff fields. `--alpha` maps to `alpha_`, `--include-q` to `include_q_`,
 `--adjust` to `adjust_ld_score_`, and `--score-file` to `region_file_`.
 `step_` and `save_ram_` retain their workflow defaults and are not exposed.
 
+## LD matrix
+
+`matrix` does not go through `LDWorkflow`. The runner builds `LD::Options`
+directly and calls the overloaded v2 entry point after registering the shared
+v2 input modules (`Pheno`, `Marker`, `Geno`), with no legacy argv detour:
+
+| `LD::Options` | Typed source | Notes |
+|---|---|---|
+| `output_file_` | `--out` + `".zld"` | the full output filename, opened by the LD constructor |
+| `window_kb_` | `matrix_window_kb_` | integer, default 1000, CLI11 range `[0, 2147483]`; 0 selects the whole chromosome window, as the legacy `--ld-wind 0` |
+| `r2_` | `--r2` flag | stored by the LD module but never consumed |
+
+`--window-kb` is an integer on matrix: noninteger, NaN, Inf and negative
+values are usage errors. `--r` and `--r2` are flags in a CLI11 option group
+with `require_option(0, 1)`, so giving both is a usage error; neither given
+means r. Preserved legacy quirk: the v2 LD module never reads the r^2
+selector back, so `--r2` output is byte-identical to `--r` output. Dosage
+inputs and the six-action-only options (`--alpha`, `--rsq-cutoff`,
+`--adjust`, `--dominance`, `--score-file`) are not registered and are usage
+errors, as are the raw `--ld-matrix` and `--ld-wind` spellings.
+
 With `--score-file`, the workflow reads per-SNP scores instead of genotypes.
 Sample/marker filters, `--window-kb`, `--rsq-cutoff` and `--adjust` have no
 work in that branch and are usage errors. `--dominance` remains available
@@ -77,7 +107,9 @@ because it selects the `.d.score.ld` output name, matching the legacy writer.
 | `--ld-score-multi <set-list>` | `ld score-multi <set-list>` |
 | `--ld-score-region [size]` | `ld score-region [size]` |
 | `--ld-max-rsq` | `ld max-rsq` |
-| `--ld-wind`, `--ld-pruning-wind`, `--make-grm-wt-wind` | `--window-kb` |
+| `--ld-matrix` | `ld matrix` |
+| `--ld-wind` | `--window-kb` (workflow actions 1-20000, matrix integer 0-2147483) |
+| `--ld-pruning-wind`, `--make-grm-wt-wind` | `--window-kb` |
 | `--ld-sig` | `--alpha` |
 | `--ld-i` | `--include-q` |
 | `--ld-rsq-cutoff` | `--rsq-cutoff` |
@@ -94,7 +126,13 @@ dependent cannot be expressed: exactly one action is required.
 
 The new and current legacy implementations must write byte-identical primary
 artifacts at the same thread count. Representative cases run at 1 and 4
-threads; no numerical normalization or baseline rewrite is permitted.
+threads; no numerical normalization or baseline rewrite is permitted. The
+`matrix` cases compare the raw `--ld-matrix` path against `next ld matrix`,
+cover the default and explicit `--r`/`--r2` selectors, window 0 and a nonzero
+window, sample/marker filters and a single-entry `--mbfile` list, and assert
+that the same next configuration writes identical `.zld` bytes at 1 and 4
+threads; the next log must report `Generating LD matrix` and must not contain
+the legacy `Accepted options:` banner.
 
 | Action | Primary artifacts |
 |---|---|
@@ -104,8 +142,12 @@ threads; no numerical normalization or baseline rewrite is permitted.
 | `score-multi` | `.multi_score.ld`, or `.d.multi_score.ld` |
 | `score-region` | `.score.ld`, or `.d.score.ld` |
 | `max-rsq` | `.max_rsq.ld`, or `.d.max_rsq.ld` |
+| `matrix` | `.zld` |
 
 Implementation tests are `cli.ld_cli`, `cli.next_ld.artifacts` and
-`cli.next_ld.errors`. Existing oracle tests remain unchanged, including all
-failure scenarios. The machine-readable companion is the `ld` family in
-`tests/cli_capability_ledger.json`, checked by `cli.capability_ledger.audit`.
+`cli.next_ld.errors`. The existing six LDWorkflow actions keep their parser
+options, mapping, artifacts and error matrix unchanged; the matrix addition
+only extends the shared validation lists. Existing oracle tests remain
+unchanged, including all failure scenarios. The machine-readable companion is
+the `ld` family in `tests/cli_capability_ledger.json`, checked by
+`cli.capability_ledger.audit`.

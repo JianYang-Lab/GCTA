@@ -26,6 +26,7 @@
 #include "analysis/simulation/GWASSimulationWorkflow.h"
 #include "analysis/population/GeneticDistance.h"
 #include "analysis/he/HEAnalysis.h"
+#include "analysis/ld/LD.h"
 #include "analysis/ld/LDWorkflow.h"
 #include "analysis/fastbat/MBATWorkflow.h"
 #include "analysis/fastbat/acat.hpp"
@@ -41,6 +42,7 @@
 #include "analysis/reml/UnivariateREMLWorkflow.h"
 
 #include "cli/BatCli.h"
+#include "cli/BlupSnpCli.h"
 #include "cli/CojoCli.h"
 #include "cli/EqtlCli.h"
 #include "cli/GrmCli.h"
@@ -943,7 +945,63 @@ void configure_mr_reference(const cli::MrCommand& command) {
     Geno::register_option(options);
 }
 
+void configure_ld_matrix(const cli::LdCommand& command) {
+    std::map<std::string, std::vector<std::string>> options;
+    options["--out"] = {command.runtime_.out_};
+    if (!command.input_.bfile_.empty()) options["--bfile"] = {command.input_.bfile_};
+    else options["--mbfile"] = {command.input_.mbfile_};
+    const std::pair<const char*, const std::string cli::GenotypeInputOptions::*> file_options[] = {
+        {"--keep", &cli::GenotypeInputOptions::keep_file_},
+        {"--remove", &cli::GenotypeInputOptions::remove_file_},
+        {"--extract", &cli::GenotypeInputOptions::extract_file_},
+        {"--exclude", &cli::GenotypeInputOptions::exclude_file_},
+        {"--update-ref-allele", &cli::GenotypeInputOptions::update_ref_allele_file_},
+        {"--update-freq", &cli::GenotypeInputOptions::update_freq_file_},
+    };
+    for (const auto& [flag, member] : file_options) {
+        const std::string& value = command.input_.*member;
+        if (!value.empty()) options[flag] = {value};
+    }
+    if (command.input_.chr_ != 0) options["--chr"] = {std::to_string(command.input_.chr_)};
+    if (command.input_.autosome_) options["--autosome"] = {};
+    options["--autosome-num"] = {std::to_string(command.input_.autosome_num_)};
+    if (command.maf_given_) options["--maf"] = {format_mr_filter(command.input_.maf_)};
+    if (command.max_maf_given_) options["--max-maf"] = {format_mr_filter(command.input_.max_maf_)};
+
+    Pheno::register_option(options);
+    Marker::register_option(options);
+    Geno::register_option(options);
+}
+
+void run_ld_matrix_command(const cli::LdCommand& command) {
+    configure_ld_matrix(command);
+    LD::Options options;
+    options.output_file_ = command.runtime_.out_ + ".zld";
+    options.window_kb_ = command.matrix_window_kb_;
+    options.r2_ = command.r2_;
+    LD::process_main(options);
+}
+
 } // namespace
+
+int cli::run_next_blup_snp(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "blup-snp") {
+        LOGGER.m(0, "Error: next requires gcta64 next blup-snp <indi-blup-file> [options]");
+        return 2;
+    }
+    const cli::BlupSnpParseResult parsed = cli::parse_blup_snp_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_blup_snp_command(parsed.command_);
+    return 0;
+}
 
 int cli::run_next_cojo(int argc, char* argv[]) {
     if (argc < 3 || std::string(argv[2]) != "cojo") {
@@ -1208,7 +1266,8 @@ int cli::run_next_ld(int argc, char* argv[]) {
         return 2;
     }
     prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
-    run_ld_command(parsed.command_);
+    if (parsed.command_.action_ == cli::LdAction::Matrix) run_ld_matrix_command(parsed.command_);
+    else run_ld_command(parsed.command_);
     return 0;
 }
 
@@ -1289,6 +1348,22 @@ int cli::run_next_eqtl(int argc, char* argv[]) {
     if (parsed.command_.action_ == cli::EqtlAction::Erm) run_erm_analysis(parsed.command_.erm_);
     else run_ecojo_analysis(parsed.command_.ecojo_);
     return 0;
+}
+
+void run_blup_snp_command(const cli::BlupSnpCommand& command) {
+    LegacyInvocation invocation;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
+    invocation.reml_.blup_indi_file_ = command.indi_blup_file_;
+
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_,
+                               invocation.data_.out_);
+    read_next_genotypes(command.dosage_, invocation, genotype_data);
+
+    SNPBLUPWorkflow::Options options;
+    options.operation_ = command.dosage_.dose_file_.empty() ? SNPBLUPWorkflow::Operation::HardCalls
+                                                            : SNPBLUPWorkflow::Operation::Dosage;
+    SNPBLUPWorkflow workflow(std::move(genotype_data), std::move(options));
+    workflow.run();
 }
 
 void run_cojo_command(const cli::CojoCommand& command) {
@@ -1623,6 +1698,9 @@ void run_ld_command(const cli::LdCommand& command) {
 
     LDWorkflow::Options options;
     switch (command.action_) {
+    case cli::LdAction::Matrix:
+        LOGGER.e(0, "LD matrix must use the parameterized v2 process_main.");
+        break;
     case cli::LdAction::Blocks:
         options.operation_ = LDWorkflow::Operation::Blocks;
         break;

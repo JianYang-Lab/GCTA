@@ -46,27 +46,35 @@ struct LDInfoStart {
 
 class LD {
   public:
-    LD(Geno* initial_geno);
+    // Typed configuration of one LD matrix run: the full .zld output filename,
+    // the integer window in kb (0 selects the whole chromosome) and the r^2
+    // selector.
+    struct Options {
+        std::string output_file_;
+        int window_kb_ = 1000;
+        bool r2_ = false;
+    };
+
+    LD(Geno* initial_geno, const Options& options);
     ~LD();
     void read_geno(uint64_t* genobuf, int num_marker);
     void read_ld();
     static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
     static void process_main();
+    static void process_main(const Options& options);
 
   private:
     Geno* geno_;
     static uint32_t num_indi_;
-    static std::map<std::string, std::string> options_;
-    static std::map<std::string, int> options_i_;
-    static std::vector<std::string> process_functions_;
-
+    static Options config_;
     static bool chr_ends_;
     static std::unique_ptr<double[]> geno_buffer_[2];
     static int cur_buffer_;
     static uint64_t cur_buffer_offset_[2];
     void calc_ld();
-    uint32_t ld_window_;
-    bool is_r2_;
+    uint32_t window_; // number of bp
+    bool r2_;
+    std::string output_file_;
     uint32_t cur_process_marker_index_;
 
     FILE* h_ld_;

@@ -136,6 +136,25 @@ CLI::App* add_max_rsq(CLI::App& app, LdCommand& command, DosageOptionValues& val
     return max_rsq;
 }
 
+// Registration of one `ld matrix` action: the pairwise LD matrix of the v2 LD
+// module. The window is an integer kb with 0 selecting the whole chromosome;
+// --r and --r2 are mutually exclusive and default to r.
+CLI::App* add_matrix(CLI::App& app, LdCommand& command) {
+    auto* matrix = app.add_subcommand("matrix", "Write the pairwise LD matrix to <out>.zld");
+    add_out_option(*matrix, command.runtime_);
+    add_genotype_input_options(*matrix, command.input_);
+    add_autosome_num_option(*matrix, command.input_);
+    add_threads_option(*matrix, command.runtime_);
+    matrix->add_option("--window-kb", command.matrix_window_kb_,
+                       "LD window size in kb, 0 for the whole chromosome window")
+        ->check(CLI::Range(0, std::numeric_limits<int>::max() / 1000));
+    auto* value = matrix->add_option_group("output value", "at most one of --r or --r2; r is the default");
+    value->add_flag("--r", command.r_, "Output the correlation coefficient r (default)");
+    value->add_flag("--r2", command.r2_, "Output the squared correlation r^2");
+    value->require_option(0, 1);
+    return matrix;
+}
+
 // Finiteness re-checks for the given float options: the Range validators
 // cannot see through NaN, and --max-maf/--alpha only have a one-sided rule.
 std::string float_error(const CLI::App& used, const LdCommand& command) {
@@ -223,7 +242,7 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     LdParseResult result;
     LdCommand& command = result.command_;
 
-    CLI::App app{"LD structure analyses: blocks, pruning and LD scores", "gcta64 next ld"};
+    CLI::App app{"LD structure analyses: blocks, pruning, LD scores and the LD matrix", "gcta64 next ld"};
     app.require_subcommand(1);
 
     DosageOptionValues values;
@@ -233,6 +252,7 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     auto* score_multi = add_score_multi(app, command, values);
     auto* score_region = add_score_region(app, command);
     auto* max_rsq = add_max_rsq(app, command, values);
+    auto* matrix = add_matrix(app, command);
 
     try {
         app.parse(argc, argv);
@@ -247,7 +267,7 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
         // The help flag is inherited by every action; report the help of the
         // action that asked for it, or of the command tree itself.
         const CLI::App* helped = &app;
-        for (const CLI::App* sub : {blocks, prune, score, score_multi, score_region, max_rsq}) {
+        for (const CLI::App* sub : {blocks, prune, score, score_multi, score_region, max_rsq, matrix}) {
             if (sub->get_option("--help")->count() > 0) helped = sub;
         }
         result.help_text_ = helped->help();
@@ -258,7 +278,7 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     // CLI11 layer; this strict count is the typed-side backstop.
     CLI::App* used = nullptr;
     int parsed_actions = 0;
-    for (CLI::App* sub : {blocks, prune, score, score_multi, score_region, max_rsq}) {
+    for (CLI::App* sub : {blocks, prune, score, score_multi, score_region, max_rsq, matrix}) {
         if (sub->parsed()) {
             used = sub;
             ++parsed_actions;
@@ -267,7 +287,7 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     if (parsed_actions != 1 || used == nullptr) {
         result.exit_code_ = 2;
         result.error_message_ = "ld requires exactly one action: blocks <snp-list>, prune <rsq>, "
-                                "score, score-multi <set-list>, score-region [size] or max-rsq";
+                                "score, score-multi <set-list>, score-region [size], max-rsq or matrix";
         return result;
     }
 
@@ -281,12 +301,18 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
         return result;
     }
 
+    // v2 Geno treats explicit --maf 0 differently from omission, and matrix
+    // must not translate the default max_maf_=0 into an explicit option.
+    command.maf_given_ = given_count(*used, "--maf") > 0;
+    command.max_maf_given_ = given_count(*used, "--max-maf") > 0;
+
     command.action_ = used == blocks         ? LdAction::Blocks
                       : used == prune        ? LdAction::Prune
                       : used == score        ? LdAction::Score
                       : used == score_multi  ? LdAction::ScoreMulti
                       : used == score_region ? LdAction::ScoreRegion
-                                             : LdAction::MaxRsq;
+                      : used == max_rsq      ? LdAction::MaxRsq
+                                             : LdAction::Matrix;
     command.input_source_ = resolve_input_source(command, values);
     result.should_run_ = true;
     return result;

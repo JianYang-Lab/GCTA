@@ -2,6 +2,7 @@
 
 namespace cli {
 struct BatCommand;
+struct BlupSnpCommand;
 struct CojoCommand;
 struct GrmCommand;
 struct HeCommand;
@@ -21,6 +22,10 @@ void option(int option_num, char* option_str[]);
 // COJOWorkflow directly. Runtime errors keep the legacy diagnostics and exit
 // code; usage errors never reach this function.
 void run_cojo_command(const cli::CojoCommand& command);
+
+// Runs the independent SNP-prediction command through SNPBLUPWorkflow after
+// the shared PLINK/dosage loader; it never invokes REML or data conversion.
+void run_blup_snp_command(const cli::BlupSnpCommand& command);
 
 // Runs one parsed new-CLI GRM command through its existing construction,
 // manipulation or v2 input operation. Build uses the same shared loader as

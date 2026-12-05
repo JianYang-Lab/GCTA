@@ -6,11 +6,11 @@
 
 namespace cli {
 
-// The six LD actions of the new CLI. blocks covers the legacy --ld trigger,
+// The seven LD actions of the new CLI. blocks covers the legacy --ld trigger,
 // prune the --ld-pruning trigger, score the --ld-score trigger, score-multi
-// the --ld-score-multi trigger, score-region the --ld-score-region trigger and
-// max-rsq the --ld-max-rsq trigger; the old trigger spellings themselves are
-// not registered.
+// the --ld-score-multi trigger, score-region the --ld-score-region trigger,
+// max-rsq the --ld-max-rsq trigger and matrix the --ld-matrix trigger; the
+// old trigger spellings themselves are not registered.
 enum class LdAction {
     Blocks,
     Prune,
@@ -18,6 +18,7 @@ enum class LdAction {
     ScoreMulti,
     ScoreRegion,
     MaxRsq,
+    Matrix,
 };
 
 // Resolved genotype input of one `next ld` action, derived by the parser from
@@ -34,10 +35,12 @@ enum class LdInputSource {
 };
 
 // Typed configuration of one `next ld` action. The parser fills it directly;
-// the runner maps it onto LDWorkflow::Options without a legacy argv detour.
-// Window and segment sizes stay in kb; the runner multiplies them by 1000.
-// Defaults match the scientific defaults of LDWorkflow::Options; runtime_,
-// input_ and dosage_ are the slices shared with the other `next` families.
+// the six LDWorkflow actions map onto LDWorkflow::Options without a legacy
+// argv detour, and matrix calls the parameterized v2 LD::process_main. Window
+// and segment sizes stay in kb; the runner multiplies the workflow ones by
+// 1000 and passes matrix_window_kb_ through unchanged. Defaults match the
+// scientific defaults of LDWorkflow::Options; runtime_, input_ and dosage_
+// are the slices shared with the other `next` families.
 struct LdCommand {
     LdAction action_ = LdAction::Blocks;
     RuntimeOptions runtime_;
@@ -57,6 +60,20 @@ struct LdCommand {
     std::string snplist_file_;   // blocks <snp-list> positional
     std::string set_list_file_;  // score-multi <set-list> positional
     std::string score_file_;     // score-region --score-file (legacy --ld-file)
+
+    // Matrix slice, mirroring the v2 LD module. matrix_window_kb_ is the
+    // integer kb value passed straight to LD::Options; 0 selects the full
+    // chromosome window. r2_ preserves the v2 r^2 selector and r_ the default
+    // r selector; the parser rejects them together.
+    int matrix_window_kb_ = 1000; // matrix --window-kb
+    bool r_ = false;              // matrix --r
+    bool r2_ = false;             // matrix --r2; the v2 LD module never reads it back
+
+    // Whether the shared --maf / --max-maf filters were given. Matrix needs
+    // maf_given_ because v2 Geno treats explicit --maf 0 differently from
+    // omission. Six-action runners can ignore these fields.
+    bool maf_given_ = false;
+    bool max_maf_given_ = false;
 };
 
 // Result of parsing one `next ld` command line. should_run_ is false for

@@ -1483,7 +1483,7 @@
       ],
       "notes": [
         "Third slice of the CLI redesign: only the univariate REML command is implemented, as `gcta64 next reml univariate ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
-        "Out of scope for this family, kept as later independent slices: the bivariate command (--reml-bivar and --reml-bivar-*), the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the SNP prediction role of --blup-snp, which consumes .indi.blp files and is not part of the REML fitting command.",
+        "Out of scope for this family: the bivariate command (--reml-bivar and --reml-bivar-*), the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the independent next blup-snp family, which consumes .indi.blp files and is not part of the REML fitting command.",
         "--reml-detail is a fastGWA/FastFAM flag, not a REML flag, and is claimed by neither this family nor any other capability family yet.",
         "The command is assembled from the reusable typed slices GrmInputOptions, PhenoCovarOptions and RemlSolverOptions (include/cli/RemlOptions.h); the bivariate and MLMA slices reuse them, so their legacy GRM-input and sample-slice spellings are declared in shared_legacy_flags instead of being claimed exclusively here.",
         "--reml-pred-rand and --cvblup are mutually exclusive because the legacy path silently dropped --reml-pred-rand behind --cvblup; --cvblup writes the same random-effect estimates plus the cross-validation columns, so the suppression never changed the effective output.",
@@ -2052,7 +2052,7 @@
       ],
       "notes": [
         "Fourth slice of the CLI redesign: the bivariate REML command is implemented, as `gcta64 next reml bivariate [trait1 trait2] ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
-        "Out of scope for this family, kept as later independent slices: the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the SNP prediction role of --blup-snp.",
+        "Out of scope for this family: the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the independent next blup-snp family.",
         "The trait pair is positional: omitted means traits 1 and 2, exactly as bare --reml-bivar did; when given, exactly two integers >= 1 and different are accepted.",
         "The bivariate command exposes no likelihood-ratio options: the legacy entry point always ran without the test and bivariate_reml_workflow::Options has no matching fields.",
         "The legacy 'all zero or all non-zero' check of --reml-bivar-lrt-rg was dead code: have_zero is true exactly when the first value is zero, so neither branch of its error condition can fire, and any list of values in [-1, 1] was accepted. The new --fixed-correlation keeps accepting arbitrary lists (the workflow truncates to one value per GRM) and does not claim the check was effective.",
@@ -3590,8 +3590,9 @@
       "implementation_tests": ["cli.ld_cli", "cli.next_ld.artifacts", "cli.next_ld.errors"],
       "notes": [
         "Only gcta64 next ld uses this typed CLI11 surface; raw flags, legacy subcommands and v2 dispatch are unchanged.",
-        "Every action maps directly to LDWorkflow::Options and the shared PLINK/dosage loaders; no canonical legacy argv is constructed.",
-        "The --ld-step K15 dead flag is omitted. Dosage is limited to prune, score, score-multi and max-rsq; score-region --score-file is the independent legacy --ld-file branch."
+        "The six existing actions map directly to LDWorkflow::Options and the shared PLINK/dosage loaders; matrix calls the parameterized v2 LD::process_main directly after v2 PLINK/filter registration, with no canonical legacy argv.",
+        "The --ld-step K15 dead flag is omitted. Dosage is limited to prune, score, score-multi and max-rsq; score-region --score-file is the independent legacy --ld-file branch. Matrix preserves the v2 r2-is-unconsumed quirk, so --r2 and --r write identical values.",
+        "The --ld-matrix/--r/--r2 aliases are v2-only capability mappings listed through legacy_flag_extras; they are not additions to the legacy raw-flag parser inventory."
       ],
       "input_rule": {
         "exactly_one": ["--bfile", "--mbfile", "--dosage-mach", "--dosage-mach-gz", "--dosage-beagle", "--score-file"],
@@ -3603,6 +3604,21 @@
         "--mbfile", "--out", "--remove", "--threads", "--update-freq", "--update-imput-rsq", "--update-ref-allele"
       ],
       "commands": {
+        "matrix": {
+          "syntax": "gcta64 ld matrix [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--window-kb": {"range": {"min": 0, "max": 2147483, "unit": "kb", "integer": true}, "default": 1000, "config": "matrix_window_kb_ -> LD::Options::window_kb_"},
+            "--r": {"values": [false, true], "default": false, "config": "r_; selects the default r method"},
+            "--r2": {"values": [false, true], "default": false, "config": "r2_ -> LD::Options::r2_; preserved v2 no-op relative to r"}
+          },
+          "mutually_exclusive": [
+            {"options": ["--r", "--r2"], "reason": "the typed command requires one explicit method instead of v2 registration-order precedence"}
+          ],
+          "rejected_options": ["--dosage-beagle", "--dosage-mach", "--dosage-mach-gz", "--score-file"],
+          "artifacts": [{"suffix": ".zld", "condition": "banded LD matrix; window 0 selects the full chromosome"}],
+          "oracle_tests": ["analysis.ld", "cli.v2_flags.ld", "cli.next_ld.artifacts"]
+        },
         "blocks": {
           "syntax": "gcta64 ld blocks <snp-list> [options]",
           "required_options": ["--out"],
@@ -3686,6 +3702,7 @@
       "error_oracle_tests": ["error.ld_invalid_window", "error.ld_file_sparse", "error.ld_matrix_errors", "cli.flag_error.ld"],
       "legacy_flags": {
         "--ld": {"kind": "command_alias", "new_cli": "ld blocks <snp-list>", "commands": ["blocks"]},
+        "--ld-matrix": {"kind": "command_alias", "new_cli": "ld matrix", "commands": ["matrix"]},
         "--ld-file": {"kind": "rename", "new_cli": "--score-file", "commands": ["score-region"]},
         "--ld-i": {"kind": "rename", "new_cli": "--include-q", "commands": ["blocks"]},
         "--ld-max-rsq": {"kind": "command_alias", "new_cli": "ld max-rsq", "commands": ["max-rsq"]},
@@ -3698,12 +3715,14 @@
         "--ld-score-region": {"kind": "command_alias", "new_cli": "ld score-region [size]", "commands": ["score-region"]},
         "--ld-sig": {"kind": "rename", "new_cli": "--alpha", "commands": ["blocks"]},
         "--ld-step": {"kind": "noop", "commands": [], "reason": "K15: the legacy option sets ld_search_, which no dispatch reads"},
-        "--ld-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["blocks", "prune", "score", "score-multi", "score-region", "max-rsq"]},
-        "--make-grm-wt-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["blocks", "prune", "score", "score-multi", "score-region", "max-rsq"]}
+        "--ld-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["matrix", "blocks", "prune", "score", "score-multi", "score-region", "max-rsq"]},
+        "--make-grm-wt-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["blocks", "prune", "score", "score-multi", "score-region", "max-rsq"]},
+        "--r": {"kind": "rename", "new_cli": "--r", "commands": ["matrix"]},
+        "--r2": {"kind": "rename", "new_cli": "--r2", "commands": ["matrix"]}
       },
       "legacy_flag_prefixes": ["--ld"],
-      "legacy_flag_extras": ["--make-grm-wt-wind"],
-      "expected_legacy_flag_count": 15,
+      "legacy_flag_extras": ["--make-grm-wt-wind", "--ld-matrix", "--r", "--r2"],
+      "expected_legacy_flag_count": 18,
       "shared_legacy_flags": {
         "--dominance": {"new_cli": "--dominance", "role": "LD score/multi/region/max coding; owned as a construction flag by GRM", "owner": "grm_build"},
         "--dosage-mach": {"new_cli": "--dosage-mach", "role": "two-file dosage source on prune/score/score-multi/max-rsq"},
@@ -3713,6 +3732,18 @@
         "--update-imput-rsq": {"new_cli": "--update-imput-rsq", "role": "dosage imputation-quality update"}
       },
       "interactions": [
+        {
+          "id": "matrix-v2-delegation",
+          "legacy": "--ld-matrix is a v2 main using Pheno/Marker/Geno and the LD static configuration, not any of the six LDWorkflow terminal actions",
+          "resolution": "matrix registers the typed PLINK/filter slice with those v2 modules and calls parameterized LD::process_main; the old no-arg entry delegates to the same overload",
+          "oracle_tests": ["analysis.ld", "cli.v2_flags.ld", "cli.next_ld.artifacts", "cli.next_ld.errors"]
+        },
+        {
+          "id": "matrix-r2-quirk",
+          "legacy": "v2 --r2 sets is_r2_ but no calculation consumes it, so its .zld values equal --r",
+          "resolution": "the typed r2 selector is passed through without changing formulas; --r and --r2 are mutually exclusive only on the next surface",
+          "oracle_tests": ["cli.v2_flags.ld", "cli.ld_cli", "cli.next_ld.artifacts"]
+        },
         {
           "id": "region-score-file",
           "legacy": "--ld-file without genotype input took a separate regional-score path; genotype filters and LD calculation modifiers had no work in that branch",
@@ -3728,7 +3759,7 @@
         {
           "id": "window-aliases",
           "legacy": "--ld-wind, --ld-pruning-wind and --make-grm-wt-wind all wrote the same kb-to-bp LD window field",
-          "resolution": "one finite --window-kb option with default 10000 and range 1..20000 serves every action",
+          "resolution": "the six workflow actions share finite --window-kb default 10000 and range 1..20000; matrix separately preserves v2 integer windows with default 1000 and 0 for a full chromosome",
           "oracle_tests": ["error.ld_invalid_window", "cli.ld_cli", "cli.next_ld.artifacts"]
         },
         {
@@ -3738,7 +3769,78 @@
           "oracle_tests": ["cli.ld_cli"]
         }
       ],
-      "required_interactions": ["region-score-file", "dosage-scope", "window-aliases", "dead-step"]
+      "required_interactions": ["matrix-v2-delegation", "matrix-r2-quirk", "region-score-file", "dosage-scope", "window-aliases", "dead-step"]
+    },
+    "blup_snp": {
+      "spec": "docs/development/cli_redesign/blup_snp.md",
+      "status": "migration",
+      "command_root": "blup-snp",
+      "implementation_tests": ["cli.blup_snp_cli", "cli.next_blup_snp.artifacts", "cli.next_blup_snp.errors"],
+      "notes": [
+        "The actionless gcta64 next blup-snp command is independent of REML, HE and data conversion; raw flags, legacy subcommands and v2 dispatch are unchanged.",
+        "The runner uses the shared PLINK/dosage loader and calls SNPBLUPWorkflow directly, selecting HardCalls or Dosage from the resolved typed input; no legacy argv is constructed.",
+        "MACH, gzip MACH and BEAGLE inputs share the existing two-file readers. Inactive chromosome filters with dosage and imputation-RSQ options without dosage are usage errors."
+      ],
+      "input_rule": {
+        "exactly_one": ["--bfile", "--mbfile", "--dosage-mach", "--dosage-mach-gz", "--dosage-beagle"],
+        "required_options": ["--out"]
+      },
+      "shared_options": [
+        "--autosome", "--autosome-num", "--bfile", "--chr", "--dosage-beagle", "--dosage-mach",
+        "--dosage-mach-gz", "--exclude", "--extract", "--imput-rsq", "--keep", "--maf", "--max-maf",
+        "--mbfile", "--out", "--remove", "--threads", "--update-freq", "--update-imput-rsq",
+        "--update-ref-allele", "--update-sex"
+      ],
+      "commands": {
+        "run": {
+          "actionless": true,
+          "syntax": "gcta64 next blup-snp <indi-blup-file> [options]",
+          "required_options": ["--out"],
+          "positional": {"name": "indi-blup-file", "type": "file", "config": "indi_blup_file_; loaded before marker/genotype processing"},
+          "options": {
+            "--autosome-num": {"range": {"min": 1, "max": 100}, "default": 22, "config": "input_.autosome_num_"},
+            "--imput-rsq": {"range": {"min": 0, "max": 1, "finite": true}, "default": 0, "config": "dosage_.imput_rsq_; requires dosage input"}
+          },
+          "artifacts": [{"suffix": ".snp.blp", "condition": "SNP effects for every retained marker and individual-BLUP component"}],
+          "oracle_tests": ["analysis.snp_blup", "cli.legacy_commands.blup-snp", "cli.next_blup_snp.artifacts"]
+        }
+      },
+      "error_oracle_tests": ["cli.flag_error.reml", "cli.next_blup_snp.errors"],
+      "legacy_flags": {
+        "--blup-snp": {"kind": "command_alias", "new_cli": "blup-snp <indi-blup-file>", "commands": ["run"]}
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": ["--blup-snp"],
+      "expected_legacy_flag_count": 1,
+      "shared_legacy_flags": {
+        "--dosage-mach": {"new_cli": "--dosage-mach", "role": "MACH dosage and information files"},
+        "--dosage-mach-gz": {"new_cli": "--dosage-mach-gz", "role": "gzip MACH dosage and information files"},
+        "--dosage-beagle": {"new_cli": "--dosage-beagle", "role": "BEAGLE dosage and information files"},
+        "--imput-rsq": {"new_cli": "--imput-rsq", "role": "dosage imputation-quality filter"},
+        "--update-imput-rsq": {"new_cli": "--update-imput-rsq", "role": "dosage imputation-quality update"},
+        "--update-sex": {"new_cli": "--update-sex", "role": "shared per-sample sex update before workflow execution"}
+      },
+      "interactions": [
+        {
+          "id": "hard-calls-and-dosage",
+          "legacy": "--blup-snp dispatched HardCalls after PLINK input and Dosage after MACH/MACH-gz/BEAGLE input",
+          "resolution": "the resolved typed dosage source selects SNPBLUPWorkflow::Operation directly; both paths read the same positional individual-BLUP file through the shared loader",
+          "oracle_tests": ["cli.legacy_commands.blup-snp", "cli.blup_snp_cli", "cli.next_blup_snp.artifacts"]
+        },
+        {
+          "id": "inactive-dosage-chromosome-filters",
+          "legacy": "the dosage loader warned that --chr/--autosome were inactive; imputation-RSQ modifiers had no PLINK role",
+          "resolution": "these silent or warning-only combinations are parse-time usage errors on the next surface, while raw legacy behavior is unchanged",
+          "oracle_tests": ["cli.blup_snp_cli", "cli.next_blup_snp.errors"]
+        },
+        {
+          "id": "finite-real-options",
+          "legacy": "real-valued filters used legacy numeric conversion and range checks",
+          "resolution": "maf, max-maf and imput-rsq reject NaN, infinity and overflow before log creation or data access",
+          "oracle_tests": ["cli.blup_snp_cli", "cli.next_blup_snp.errors"]
+        }
+      ],
+      "required_interactions": ["hard-calls-and-dosage", "inactive-dosage-chromosome-filters", "finite-real-options"]
     },
     "simulation": {
       "spec": "docs/development/cli_redesign/simulation.md",

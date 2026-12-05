@@ -725,6 +725,8 @@ gcta_add_unit_test(cli.eqtl_cli eqtl_cli_test LIBRARIES eqtlcli)
 
 gcta_add_unit_test(cli.ld_cli ld_cli_test LIBRARIES ldcli)
 
+gcta_add_unit_test(cli.blup_snp_cli blup_snp_cli_test LIBRARIES blupsnpcli)
+
 gcta_add_unit_test(cli.simulation_cli simulation_cli_test LIBRARIES simulationcli)
 
 gcta_add_unit_test(cli.hapmap_distance_cli hapmap_distance_cli_test LIBRARIES hapmapdistancecli)
@@ -909,6 +911,11 @@ gcta_add_regression_test(cli.next_ld.artifacts test_new_ld_cli.py artifacts inte
 gcta_add_regression_test(cli.next_ld.errors test_new_ld_cli.py errors integration)
 set_tests_properties(cli.next_ld.artifacts PROPERTIES TIMEOUT 600)
 set_tests_properties(cli.next_ld.errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_blup_snp.artifacts test_new_blup_snp_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_blup_snp.errors test_new_blup_snp_cli.py errors integration)
+set_tests_properties(cli.next_blup_snp.artifacts PROPERTIES TIMEOUT 300)
+set_tests_properties(cli.next_blup_snp.errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(cli.next_simu.artifacts test_new_simulation_cli.py artifacts integration)
 gcta_add_regression_test(cli.next_simu.errors test_new_simulation_cli.py errors integration)

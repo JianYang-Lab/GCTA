@@ -20,10 +20,11 @@
 > (`ctest -R cli.capability_ledger.audit`).
 
 This is the third slice of the approved CLI redesign. It covers the
-univariate and bivariate REML commands. Later independent slices cover the
+univariate and bivariate REML commands. Independent families cover the
 HE regressions (specified in `he.md` and implemented as the `next he`
-family), MLMA, and the SNP prediction role of `--blup-snp` (which
-consumes `.indi.blp` files and is not part of the REML fitting command).
+family), MLMA, and the SNP prediction role of `--blup-snp` (implemented as
+`next blup-snp` in `blup_snp.md`, consuming `.indi.blp` files outside the
+REML fitting command).
 
 ## Command syntax
 
@@ -375,7 +376,7 @@ bivariate action.
 | `--reml-bivar-no-constrain` | `--no-correlation-constrain` | rename (bivariate command) |
 | `--reml-bendV` | *omitted* | no-op |
 | `--reml-detail` | *omitted* | unsupported |
-| `--blup-snp` | *omitted* | unsupported (SNP-prediction role, later slice) |
+| `--blup-snp` | `next blup-snp <indi-blup-file>` | command alias (independent SNP-prediction family) |
 | `--HEreg` / `--HEreg-bivar` | *omitted* | unsupported (HE slice) |
 | `--mlma` / `--mlma-*` | *omitted* | unsupported (MLMA slice) |
 

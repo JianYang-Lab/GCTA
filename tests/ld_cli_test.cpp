@@ -158,6 +158,18 @@ void check_defaults(const TempFiles& files) {
     check(max.command_.action_ == cli::LdAction::MaxRsq, "max defaults: wrong action");
     check(max.command_.rsq_cutoff_ == 0.0, "max defaults: rsq cutoff should be 0");
     check(max.command_.window_kb_ == 10000, "max defaults: window should be 10000 kb");
+
+    const cli::LdParseResult matrix = expect_ok("matrix defaults", {"ld", "matrix", "--bfile", "data", "--out", "out"});
+    const cli::LdCommand& m = matrix.command_;
+    check(m.action_ == cli::LdAction::Matrix, "matrix defaults: wrong action");
+    check(m.matrix_window_kb_ == 1000, "matrix defaults: window should be 1000 kb");
+    check(!m.r_ && !m.r2_, "matrix defaults: r and r2 should be off");
+    check(!m.maf_given_ && !m.max_maf_given_, "matrix defaults: maf flags should be unset");
+    check(m.input_source_ == cli::LdInputSource::Bfile, "matrix defaults: bfile source");
+    check(m.runtime_.threads_ == 0, "matrix defaults: threads should follow the environment");
+    check(m.runtime_.out_ == "out", "matrix defaults: out");
+    check(m.input_.autosome_num_ == 22, "matrix defaults: autosome number default");
+    check(m.window_kb_ == 10000 && m.segment_kb_ == 200, "matrix defaults: untouched slices keep the defaults");
 }
 
 void check_blocks_mapping(const TempFiles& files) {
@@ -186,6 +198,7 @@ void check_blocks_mapping(const TempFiles& files) {
           "blocks explicit: update-ref-allele");
     check(command.input_.update_freq_file_ == path_text(files.freq_), "blocks explicit: update-freq");
     check(command.input_.autosome_num_ == 30, "blocks explicit: autosome number");
+    check(command.maf_given_ && command.max_maf_given_, "blocks explicit: maf filters marked given");
     check(command.runtime_.threads_ == 4, "blocks explicit: threads");
 }
 
@@ -348,6 +361,63 @@ void check_non_finite_rejections(const TempFiles& files) {
     check(fractional_window.command_.window_kb_ == 10.5, "window-kb preserves real values");
 }
 
+void check_matrix(const TempFiles& files) {
+    const std::string dose = path_text(files.dose_);
+    const std::string info = path_text(files.info_);
+    const std::vector<std::string> matrix_base = {"ld", "matrix", "--bfile", "data", "--out", "out"};
+
+    const cli::LdParseResult explicit_r2 =
+        expect_ok("matrix explicit", {"ld", "matrix", "--mbfile", "sets.list", "--out", "out",
+                                      "--window-kb", "0", "--r2", "--threads", "3",
+                                      "--maf", "0", "--autosome-num", "25"});
+    const cli::LdCommand& command = explicit_r2.command_;
+    check(command.action_ == cli::LdAction::Matrix, "matrix explicit: wrong action");
+    check(command.matrix_window_kb_ == 0, "matrix explicit: window 0 selects the whole chromosome");
+    check(command.r2_ && !command.r_, "matrix explicit: r2 flag");
+    check(command.input_source_ == cli::LdInputSource::Mbfile, "matrix explicit: mbfile source");
+    check(command.input_.mbfile_ == "sets.list", "matrix explicit: mbfile");
+    check(command.runtime_.threads_ == 3, "matrix explicit: threads");
+    check(command.input_.autosome_num_ == 25, "matrix explicit: autosome number");
+    check(command.maf_given_ && command.input_.maf_ == 0.0, "matrix explicit: explicit --maf 0 marks the filter given");
+    check(!command.max_maf_given_, "matrix explicit: max-maf stays unset");
+
+    const cli::LdParseResult explicit_r =
+        expect_ok("matrix explicit r", extend(matrix_base, {"--r", "--window-kb", "2147483"}));
+    check(explicit_r.command_.r_ && !explicit_r.command_.r2_, "matrix explicit r: r flag");
+    check(explicit_r.command_.matrix_window_kb_ == 2147483, "matrix explicit r: window upper boundary");
+
+    const cli::LdParseResult max_maf = expect_ok("matrix max-maf given", extend(matrix_base, {"--max-maf", "0.4"}));
+    check(max_maf.command_.max_maf_given_ && !max_maf.command_.maf_given_, "matrix max-maf given: typed flags");
+    check(max_maf.command_.input_.max_maf_ == 0.4, "matrix max-maf given: value");
+
+    expect_usage_error("matrix r and r2", extend(matrix_base, {"--r", "--r2"}));
+    expect_usage_error("matrix window negative", extend(matrix_base, {"--window-kb", "-1"}));
+    expect_usage_error("matrix window above ceiling", extend(matrix_base, {"--window-kb", "2147484"}));
+    expect_usage_error("matrix window not a number", extend(matrix_base, {"--window-kb", "abc"}));
+    expect_usage_error("matrix window noninteger", extend(matrix_base, {"--window-kb", "10.5"}));
+    expect_usage_error("matrix window nan", extend(matrix_base, {"--window-kb", "nan"}));
+    expect_usage_error("matrix window inf", extend(matrix_base, {"--window-kb", "inf"}));
+    expect_usage_error("matrix both inputs", extend(matrix_base, {"--mbfile", "sets.list"}));
+    expect_usage_error("matrix no input", {"ld", "matrix", "--out", "out"});
+    expect_usage_error("matrix dosage input", {"ld", "matrix", "--dosage-mach", dose, info, "--out", "out"});
+    expect_usage_error("matrix extra positional", extend(matrix_base, {"junk"}));
+    expect_usage_error("matrix missing out", {"ld", "matrix", "--bfile", "data"});
+    expect_usage_error("matrix maf nan", extend(matrix_base, {"--maf", "nan"}));
+    expect_usage_error("matrix max-maf inf", extend(matrix_base, {"--max-maf", "inf"}));
+
+    // Options of the six LDWorkflow actions are unknown on matrix.
+    expect_usage_error("matrix rejects alpha", extend(matrix_base, {"--alpha", "0.1"}));
+    expect_usage_error("matrix rejects rsq-cutoff", extend(matrix_base, {"--rsq-cutoff", "0.1"}));
+    expect_usage_error("matrix rejects adjust", extend(matrix_base, {"--adjust"}));
+    expect_usage_error("matrix rejects dominance", extend(matrix_base, {"--dominance"}));
+    expect_usage_error("matrix rejects score-file",
+                       extend(matrix_base, {"--score-file", path_text(files.score_file_)}));
+
+    // The legacy trigger and window spellings stay rejected.
+    expect_usage_error("matrix legacy --ld-matrix", extend(matrix_base, {"--ld-matrix"}));
+    expect_usage_error("matrix legacy --ld-wind", extend(matrix_base, {"--ld-wind", "100"}));
+}
+
 void check_conflicts(const TempFiles& files) {
     const std::string dose = path_text(files.dose_);
     const std::string info = path_text(files.info_);
@@ -421,7 +491,7 @@ void check_help() {
     const cli::LdParseResult root = parse({"ld", "--help"});
     check(!root.should_run_ && root.exit_code_ == 0, "root help: exit code 0 expected");
     check(!root.help_text_.empty(), "root help: help text expected");
-    for (const std::string action : {"blocks", "prune", "score-multi", "score-region", "max-rsq"}) {
+    for (const std::string action : {"blocks", "prune", "score-multi", "score-region", "max-rsq", "matrix"}) {
         check(root.help_text_.find(action) != std::string::npos, "root help: mentions " + action);
     }
 
@@ -444,6 +514,12 @@ void check_help() {
     check(!region.should_run_ && region.exit_code_ == 0, "region help: exit code 0 expected");
     check(region.help_text_.find("--score-file") != std::string::npos, "region help: lists --score-file");
 
+    const cli::LdParseResult matrix = parse({"ld", "matrix", "--help"});
+    check(!matrix.should_run_ && matrix.exit_code_ == 0, "matrix help: exit code 0 expected");
+    check(matrix.help_text_.find("--window-kb") != std::string::npos, "matrix help: lists --window-kb");
+    check(matrix.help_text_.find("--r2") != std::string::npos, "matrix help: lists --r2");
+    check(matrix.help_text_.find("--bfile") != std::string::npos, "matrix help: lists --bfile");
+
     // Help short-circuits the required options, the input rule and the
     // cross-option conflicts.
     const cli::LdParseResult bare = parse({"ld", "score", "--help"});
@@ -463,6 +539,7 @@ int main() {
     check_positional_arguments(files);
     check_alias_rejections(files);
     check_non_finite_rejections(files);
+    check_matrix(files);
     check_conflicts(files);
     check_help();
 

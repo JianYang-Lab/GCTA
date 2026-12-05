@@ -21,28 +21,24 @@
 #include <string>
 #include <vector>
 
-std::map<std::string, std::string> LD::options_;
-std::map<std::string, int> LD::options_i_;
-std::vector<std::string> LD::process_functions_;
+LD::Options LD::config_;
 bool LD::chr_ends_ = false;
 std::unique_ptr<double[]> LD::geno_buffer_[2];
 int LD::cur_buffer_ = 0;
 uint64_t LD::cur_buffer_offset_[2] = {0, 0};
 uint32_t LD::num_indi_ = 0;
 
-LD::LD(Geno* initial_geno) {
+LD::LD(Geno* initial_geno, const Options& options) {
     this->geno_ = initial_geno;
     num_indi_ = geno_->pheno_->count_keep();
-    ld_window_ = options_i_["LD_window"] * 1000;
-    is_r2_ = false;
+    window_ = options.window_kb_ * 1000;
+    r2_ = options.r2_;
     cur_process_marker_index_ = 0;
-    if (options_["method"] == "r2") {
-        is_r2_ = true;
-    }
+    output_file_ = options.output_file_;
 
-    h_ld_ = fopen(options_["out"].c_str(), "wb");
+    h_ld_ = fopen(output_file_.c_str(), "wb");
     if (!h_ld_) {
-        LOGGER.e(0, "can't open " + options_["out"] + " for writing.");
+        LOGGER.e(0, "can't open " + output_file_ + " for writing.");
     }
 }
 
@@ -76,7 +72,7 @@ void LD::calc_ld() {
     // GWAS LD is a band: only markers within the physical window are written.
     std::vector<uint32_t> band_sizes(nc1);
     for (int i = 0; i < nc1; i++) {
-        band_sizes[i] = geno_->marker_->get_next_window_size(cur_process_marker_index_ + i, ld_window_);
+        band_sizes[i] = geno_->marker_->get_next_window_size(cur_process_marker_index_ + i, window_);
     }
 
     double* ptr2 = geno_buffer_[!cacl_index_buffer].get();
@@ -135,7 +131,7 @@ void LD::calc_ld() {
             }
             if (fwrite(&cur_size, sizeof(uint32_t), 1, h_ld_) != 1 ||
                 fwrite(row.data(), sizeof(float), cur_size, h_ld_) != cur_size) {
-                LOGGER.e(0, "can't write to " + options_["out"] + ".");
+                LOGGER.e(0, "can't write to " + output_file_ + ".");
             }
         }
     }
@@ -158,36 +154,34 @@ void LD::read_geno(uint64_t* genobuf, int num_marker) {
 
 int LD::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
     int ret_val = 0;
-    options_["out"] = options_in["out"][0] + ".zld";
+    config_.output_file_ = options_in["out"][0] + ".zld";
 
     std::string cur_flag = "--ld-matrix";
     if (options_in.find(cur_flag) != options_in.end()) {
-        process_functions_.emplace_back("ld_matrix");
         ret_val++;
         options_in.erase(cur_flag);
     }
 
     // get the calculation methods, defalut LD r;
-    options_["method"] = "r";
+    config_.r2_ = false;
     cur_flag = "--r";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["method"] = "r";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--r2";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["method"] = "r2";
+        config_.r2_ = true;
         options_in.erase(cur_flag);
     }
 
     // set the LD window size Kb
-    options_i_["LD_window"] = 1000;
+    config_.window_kb_ = 1000;
     cur_flag = "--ld-wind";
     if (options_in.find(cur_flag) != options_in.end()) {
         if (options_in[cur_flag].size() == 1) {
             try {
-                options_i_["LD_window"] = std::stoi(options_in[cur_flag][0]);
+                config_.window_kb_ = std::stoi(options_in[cur_flag][0]);
             } catch (std::invalid_argument&) {
                 LOGGER.e(0, "LD window is not an integer.");
             }
@@ -199,54 +193,54 @@ int LD::register_option(std::map<std::string, std::vector<std::string>>& options
 }
 
 void LD::process_main() {
+    process_main(config_);
+}
+
+void LD::process_main(const Options& options) {
     std::vector<std::function<void(uint64_t*, int)>> call_backs;
-    for (auto& process_function : process_functions_) {
-        if (process_function == "ld_matrix") {
-            Pheno pheno;
-            Marker marker;
-            Geno geno(&pheno, &marker);
-            geno.init_keep();
-            geno.a1_freq_.resize(marker.count_extract());
-            geno.count_markers_.resize(marker.count_extract());
-            geno.init_async_buffer();
-            if (!geno.filter_maf()) {
-                std::vector<std::function<void(uint64_t*, int)>> freq_call_backs;
-                freq_call_backs.emplace_back(std::bind(&Geno::freq64, &geno, std::placeholders::_1, std::placeholders::_2));
-                geno.loop_64block(marker.get_extract_index(), freq_call_backs);
-                geno.reset_loop();
-                geno.init_async_buffer();
-            }
+    Pheno pheno;
+    Marker marker;
+    Geno geno(&pheno, &marker);
+    geno.init_keep();
+    geno.a1_freq_.resize(marker.count_extract());
+    geno.count_markers_.resize(marker.count_extract());
+    geno.init_async_buffer();
+    if (!geno.filter_maf()) {
+        std::vector<std::function<void(uint64_t*, int)>> freq_call_backs;
+        freq_call_backs.emplace_back(std::bind(&Geno::freq64, &geno, std::placeholders::_1, std::placeholders::_2));
+        geno.loop_64block(marker.get_extract_index(), freq_call_backs);
+        geno.reset_loop();
+        geno.init_async_buffer();
+    }
 
-            LD ld(&geno);
+    LD ld(&geno, options);
 
-            LOGGER.i(0, "Generating LD matrix...");
-            uint32_t window = options_i_["LD_window"] * 1000;
-            uint32_t total_num_marker = marker.count_extract();
-            uint32_t cur_index_marker = 0;
-            call_backs.emplace_back(std::bind(&LD::read_geno, &ld, std::placeholders::_1, std::placeholders::_2));
+    LOGGER.i(0, "Generating LD matrix...");
+    uint32_t window = options.window_kb_ * 1000;
+    uint32_t total_num_marker = marker.count_extract();
+    uint32_t cur_index_marker = 0;
+    call_backs.emplace_back(std::bind(&LD::read_geno, &ld, std::placeholders::_1, std::placeholders::_2));
 
-            while (cur_index_marker < total_num_marker) {
-                cur_buffer_ = !cur_buffer_;
-                bool is_x;
-                std::vector<uint32_t> indices1 = marker.get_next_window_index(cur_index_marker, window, chr_ends_, is_x);
-                geno_buffer_[cur_buffer_].reset(new double[indices1.size() * num_indi_]);
-                cur_buffer_offset_[cur_buffer_] = 0;
-                geno.num_finished_markers_ = cur_index_marker;
-                geno.init_async_buffer();
-                geno.loop_64block(indices1, call_backs, false);
-                cur_index_marker += indices1.size();
+    while (cur_index_marker < total_num_marker) {
+        cur_buffer_ = !cur_buffer_;
+        bool is_x;
+        std::vector<uint32_t> indices1 = marker.get_next_window_index(cur_index_marker, window, chr_ends_, is_x);
+        geno_buffer_[cur_buffer_].reset(new double[indices1.size() * num_indi_]);
+        cur_buffer_offset_[cur_buffer_] = 0;
+        geno.num_finished_markers_ = cur_index_marker;
+        geno.init_async_buffer();
+        geno.loop_64block(indices1, call_backs, false);
+        cur_index_marker += indices1.size();
 
-                // if another buffer is NA,  not chr ends and still in range;
-                if ((!geno_buffer_[!cur_buffer_]) && (!chr_ends_)) {
-                    continue;
-                }
-                ld.calc_ld();
-                LOGGER.p(0, fixed_to_string(cur_index_marker * 100.0 / total_num_marker, 2) + "% finished.");
-            }
-            // last block if not chr ends;
-            if (geno_buffer_[cur_buffer_]) {
-                ld.calc_ld();
-            }
+        // if another buffer is NA,  not chr ends and still in range;
+        if ((!geno_buffer_[!cur_buffer_]) && (!chr_ends_)) {
+            continue;
         }
+        ld.calc_ld();
+        LOGGER.p(0, fixed_to_string(cur_index_marker * 100.0 / total_num_marker, 2) + "% finished.");
+    }
+    // last block if not chr ends;
+    if (geno_buffer_[cur_buffer_]) {
+        ld.calc_ld();
     }
 }

@@ -32,6 +32,7 @@ MULTI_ARTIFACTS = (".multi_score.ld",)
 DOMINANCE_MULTI_ARTIFACTS = (".d.multi_score.ld",)
 MAX_ARTIFACTS = (".max_rsq.ld",)
 DOMINANCE_MAX_ARTIFACTS = (".d.max_rsq.ld",)
+MATRIX_ARTIFACTS = (".zld",)
 
 
 def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
@@ -78,6 +79,14 @@ def write_extract(work):
     extract = Path(work) / "input" / "extracted.txt"
     extract.write_text("rs0\nrs2\n", encoding="utf-8")
     return extract
+
+
+def write_mbfile(work, prefix):
+    # Single-entry multi-file list; the legacy --mbfile reader accepts it and
+    # the LD matrix must not care where the prefixes come from.
+    mbfile = Path(work) / "input" / "mbfile.txt"
+    mbfile.write_text(f"{prefix.resolve()}\n", encoding="utf-8")
+    return mbfile
 
 
 def write_region_fixture(work):
@@ -144,6 +153,7 @@ def check_artifacts(gcta, work):
     region_bfile = ("--bfile", region_prefix)
     legacy_window = ("--ld-wind", 1000)
     new_window = ("--window-kb", 1000)
+    mbfile = write_mbfile(work, prefix)
 
     check_pair(
         gcta,
@@ -307,6 +317,88 @@ def check_artifacts(gcta, work):
         SCORE_ARTIFACTS,
     )
 
+    # `ld matrix` runs the parameterized v2 LD::process_main; the raw
+    # --ld-matrix path and the new action must write the same .zld bytes.
+    # The legacy default (1000 kb, r) and the new defaults must also agree.
+    check_pair(
+        gcta,
+        work,
+        "matrix_default",
+        [*bfile, "--ld-matrix"],
+        ["matrix", *bfile],
+        MATRIX_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "matrix_r",
+        [*bfile, "--ld-matrix", "--r", "--maf", 0, *legacy_window],
+        ["matrix", *bfile, "--r", "--maf", 0, *new_window],
+        MATRIX_ARTIFACTS,
+    )
+    # --r2 output equals --r output in the v2 module: the selector is stored
+    # but never consumed, and both sides must keep that quirk.
+    check_pair(
+        gcta,
+        work,
+        "matrix_r2",
+        [*bfile, "--ld-matrix", "--r2", *legacy_window],
+        ["matrix", *bfile, "--r2", *new_window],
+        MATRIX_ARTIFACTS,
+    )
+    # --window-kb 0 (legacy --ld-wind 0) selects the whole chromosome window.
+    check_pair(
+        gcta,
+        work,
+        "matrix_window_zero",
+        [*bfile, "--ld-matrix", "--ld-wind", 0],
+        ["matrix", *bfile, "--window-kb", 0],
+        MATRIX_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "matrix_filters",
+        [*bfile, "--ld-matrix", "--extract", extract, "--maf", 0.1, *legacy_window],
+        ["matrix", *bfile, "--extract", extract, "--maf", 0.1, *new_window],
+        MATRIX_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "matrix_mbfile",
+        ["--mbfile", mbfile, "--ld-matrix", *legacy_window],
+        ["matrix", "--mbfile", mbfile, *new_window],
+        MATRIX_ARTIFACTS,
+    )
+
+    # The same next configuration must write identical .zld bytes at 1 and 4
+    # threads, and the next log reports the matrix work without the legacy
+    # accepted-options banner.
+    next_prefix_one = run_gcta(
+        gcta,
+        work,
+        "matrix_threads_1",
+        ["next", "ld", "matrix", *bfile, "--window-kb", 1000],
+        threads=1,
+        thread_flag="--threads",
+    )
+    next_prefix_four = run_gcta(
+        gcta,
+        work,
+        "matrix_threads_4",
+        ["next", "ld", "matrix", *bfile, "--window-kb", 1000],
+        threads=4,
+        thread_flag="--threads",
+    )
+    assert Path(f"{next_prefix_one}.zld").read_bytes() == Path(f"{next_prefix_four}.zld").read_bytes(), (
+        "matrix: .zld differs between 1 and 4 threads"
+    )
+    log = Path(f"{next_prefix_one}.log").read_text(encoding="utf-8")
+    assert "Generating LD matrix" in log, log
+    assert "Accepted options:" not in log, log
+
 
 def check_errors(gcta, work):
     prefix = write_ld_fixture(work)
@@ -328,6 +420,10 @@ def check_errors(gcta, work):
     assert help_code == 0, f"score --help: expected exit 0, got {help_code}"
     assert not (work / "score.log").exists(), "score --help must not create a log"
     assert (work / "help_score.console").read_text(encoding="utf-8"), "score --help printed nothing"
+    help_code = run_next(gcta, work, "help_matrix", [*ld, "matrix", "--help"])
+    assert help_code == 0, f"matrix --help: expected exit 0, got {help_code}"
+    assert not (work / "matrix.log").exists(), "matrix --help must not create a log"
+    assert (work / "help_matrix.console").read_text(encoding="utf-8"), "matrix --help printed nothing"
 
     def expect_error(name, arguments, threads=1):
         output = Path(work) / name
@@ -502,6 +598,48 @@ def check_errors(gcta, work):
         ],
     )
 
+    # `ld matrix` usage errors: r and r2 are mutually exclusive, the integer
+    # window rejects out-of-range and noninteger values, the shared real
+    # filters stay finite-validated, and neither dosage inputs nor the legacy
+    # trigger and window spellings nor six-action options are registered.
+    expect_error(
+        "matrix_r_and_r2", ["matrix", "--bfile", prefix, "--r", "--r2", "--out", "matrix_r_and_r2", "--threads", 1]
+    )
+    expect_error(
+        "matrix_maf_nan", ["matrix", "--bfile", prefix, "--maf", "nan", "--out", "matrix_maf_nan", "--threads", 1]
+    )
+    expect_error(
+        "matrix_max_maf_inf",
+        ["matrix", "--bfile", prefix, "--max-maf", "inf", "--out", "matrix_max_maf_inf", "--threads", 1],
+    )
+    expect_error("matrix_no_input", ["matrix", "--out", "matrix_no_input", "--threads", 1])
+    expect_error(
+        "matrix_both_inputs",
+        ["matrix", "--bfile", prefix, "--mbfile", prefix, "--out", "matrix_both_inputs", "--threads", 1],
+    )
+    expect_error(
+        "matrix_window_above_ceiling",
+        ["matrix", "--bfile", prefix, "--window-kb", 2147484, "--out", "matrix_window_above_ceiling", "--threads", 1],
+    )
+    expect_error(
+        "matrix_window_not_integer",
+        ["matrix", "--bfile", prefix, "--window-kb", "1.5", "--out", "matrix_window_not_integer", "--threads", 1],
+    )
+    expect_error("matrix_dosage", ["matrix", "--dosage-mach", dose, info, "--out", "matrix_dosage", "--threads", 1])
+    expect_error(
+        "matrix_legacy_trigger",
+        ["matrix", "--bfile", prefix, "--ld-matrix", "--out", "matrix_legacy_trigger", "--threads", 1],
+    )
+    expect_error(
+        "matrix_legacy_window",
+        ["matrix", "--bfile", prefix, "--ld-wind", 1000, "--out", "matrix_legacy_window", "--threads", 1],
+    )
+    expect_error(
+        "matrix_six_action_option",
+        ["matrix", "--bfile", prefix, "--alpha", 0.1, "--out", "matrix_six_action_option", "--threads", 1],
+    )
+    expect_error("matrix_missing_out", ["matrix", "--bfile", prefix, "--threads", 1])
+
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_no_snp"
     code = run_next(
@@ -538,6 +676,57 @@ def check_errors(gcta, work):
     assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
     console = (work / "runtime_small_region.console").read_text(encoding="utf-8")
     assert "no region contains at least 3 SNPs" in console, console
+
+    # A directory named <out>.zld blocks the matrix output while <out>.log
+    # still opens: a runtime failure keeps exit 1 and the log beside the
+    # output prefix.
+    blocked = Path(work) / "runtime_blocked_dir"
+    blocked.mkdir(exist_ok=True)
+    (blocked / "runtime_unwritable.zld").mkdir(exist_ok=True)
+    code = run_next(
+        gcta,
+        work,
+        "runtime_unwritable",
+        [
+            *ld,
+            "matrix",
+            "--bfile",
+            prefix,
+            "--window-kb",
+            1000,
+            "--out",
+            blocked / "runtime_unwritable",
+            "--threads",
+            1,
+        ],
+    )
+    assert code == 1, f"unwritable .zld: expected exit 1, got {code}"
+    assert (blocked / "runtime_unwritable.log").exists(), "unwritable .zld did not create the log"
+    console = (work / "runtime_unwritable.console").read_text(encoding="utf-8")
+    assert "can't open" in console and ".zld" in console, console
+
+    runtime_out = Path(work) / "runtime_matrix_no_snp"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_matrix_no_snp",
+        [
+            *ld,
+            "matrix",
+            "--bfile",
+            prefix,
+            "--extract",
+            missing_snp,
+            "--out",
+            "runtime_matrix_no_snp",
+            "--threads",
+            1,
+        ],
+    )
+    assert code == 1, f"runtime error: expected exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
+    console = (work / "runtime_matrix_no_snp.console").read_text(encoding="utf-8")
+    assert "no SNP remains" in console, console
 
     print("Passed next ld error matrix")
 
