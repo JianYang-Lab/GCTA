@@ -56,8 +56,22 @@ class GRM {
     std::vector<uint32_t> divide_parts(uint32_t from, uint32_t to, uint32_t requested_parts);
     std::vector<uint32_t> divide_parts_mem(uint32_t n_sample, uint32_t requested_parts);
 
+    struct OperationOptions {
+        std::string grm_file_;
+        std::string grm_list_file_;
+        std::string output_prefix_;
+        std::string keep_file_;
+        std::string remove_file_;
+        double cutoff_ = 0.0;
+        bool no_grm_ = false;
+        bool cutoff_detail_ = false;
+    };
+
     static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
     static void process_main();
+    static void process_cutoff(const OperationOptions& options);
+    static void process_unify(const OperationOptions& options);
+    static void process_subtract(const OperationOptions& options);
     void process_make_grm();
     void process_make_grmx();
 
@@ -122,6 +136,8 @@ class GRM {
     static std::map<std::string, double> options_d_;
     static std::map<std::string, bool> options_b_;
     static std::vector<std::string> process_functions_;
+
+    static void set_operation_options(const OperationOptions& options);
 
     std::string grm_file_;
     int num_byte_buffer_;

@@ -418,7 +418,7 @@
       ],
       "notes": [
         "Second slice of the CLI redesign: only the core GRM construction action is implemented, as `gcta64 next grm build ...`; the legacy raw flags, the legacy subcommands and the v2 GRM path stay untouched and byte-identical to the reference binary.",
-        "Out of scope for this family, kept as later independent slices: GRM input and manipulation (--grm/--mgrm reading, --grm-cutoff, --grm-adj, --dc, --make-bK, --grm-align, --make-grm-part/--make-grm-d-part), the sparse GRM, merge/subtract/unify, PCA, REML/MLMA and the post-migration subcommand spelling.",
+        "Core GRM input, manipulation, merge/subtract/unify and PCA operations are implemented by the separate grm_input family. The v2 partition and sparse-construction capabilities remain deferred; REML/MLMA and the post-migration subcommand spelling are independent families.",
         "The bare --make-grm trigger is dual-registered as a v2 flag and dispatches to the separate v2 BLAS implementation, so the byte oracle of this family uses the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the ledger still records the bare trigger as the primary alias.",
         "Every capability maps onto the existing GRMConstructionWorkflow::Options fields and the shared GenotypeData constructor; no analysis-layer CLI types are added.",
         "--dominance also modifies other legacy analyses (for example LD); only its GRM construction role is mapped here.",
@@ -700,6 +700,776 @@
         "rm-high-ld+construction",
         "subpopu+algorithm1",
         "xchr+dominance"
+      ]
+    },
+    "grm_input": {
+      "spec": "docs/development/cli_redesign/grm_input.md",
+      "status": "migration",
+      "command_root": "grm",
+      "implementation_tests": [
+        "cli.grm_input_cli",
+        "cli.next_grm.operations",
+        "cli.next_grm.operation_errors"
+      ],
+      "notes": [
+        "Core GRM input operations under next; raw flags, old subcommands and v2 dispatch stay unchanged.",
+        "The typed runners call existing workflows/modules directly and never construct canonical legacy argv.",
+        "v2-only --grm-singleton/--cutoff-detail/--unify-grm/--subtract-grm are specified but are not legacy-parser inventory entries, so they are not falsely listed in legacy_flags.",
+        "Partitions, dominance-part, xchr-part, sparse-cutoff and v2 sparse/custom-value big-K are deferred; they need an independent typed v2 BLAS construction/configuration design."
+      ],
+      "input_rule": {
+        "exactly_one": [
+          "--grm",
+          "--mgrm"
+        ],
+        "required_options": [
+          "--out"
+        ]
+      },
+      "shared_options": [
+        "--grm",
+        "--grm-adj",
+        "--grm-cutoff",
+        "--cutoff-detail",
+        "--dc",
+        "--input-format",
+        "--keep",
+        "--mgrm",
+        "--out",
+        "--output-format",
+        "--remove",
+        "--threads",
+        "--threshold",
+        "--update-sex"
+      ],
+      "commands": {
+        "convert": {
+          "syntax": "gcta64 next grm convert --grm <prefix> --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {},
+          "rejected_options": [
+            "--cutoff-detail",
+            "--dc",
+            "--grm-adj",
+            "--grm-cutoff",
+            "--keep",
+            "--mgrm",
+            "--remove",
+            "--threshold",
+            "--update-sex"
+          ],
+          "rejection_reason": "a conversion reads exactly one GRM and applies no sample filters or manipulation; --input-format/--output-format carry the whole conversion",
+          "config": "grm_conversion::convert",
+          "artifacts": [
+            {
+              "suffix": ".grm.bin",
+              "condition": "binary output, with .grm.N.bin and .grm.id"
+            },
+            {
+              "suffix": ".grm.N.bin",
+              "condition": "binary output only"
+            },
+            {
+              "suffix": ".grm.id",
+              "condition": "binary and gzip output"
+            },
+            {
+              "suffix": ".grm.gz",
+              "condition": "gzip output instead of .grm.bin/.grm.N.bin"
+            }
+          ],
+          "oracle_tests": [
+            "cli.legacy_commands.grm-conversion",
+            "cli.next_grm.operations"
+          ]
+        },
+        "write": {
+          "syntax": "gcta64 next grm write (--grm <prefix> | --mgrm <list>) --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {
+            "--mgrm": {
+              "values": ["<list>"],
+              "default": null,
+              "config": "grm_.grm_file_ with multi_grm_=true (exactly one of --grm/--mgrm)"
+            },
+            "--grm-cutoff": {
+              "range": {
+                "min": 0,
+                "max": 2
+              },
+              "default": null,
+              "config": "grm_.cutoff_ (unset = -2 outside cutoff/singleton)"
+            },
+            "--grm-adj": {
+              "range": {
+                "min": 0,
+                "max": 1
+              },
+              "default": null,
+              "config": "grm_.adjustment_factor_ (unset = -2)"
+            },
+            "--dc": {
+              "values": [
+                0,
+                1
+              ],
+              "default": null,
+              "config": "grm_.dosage_compensation_ (unset = -2); requires --update-sex"
+            },
+            "--update-sex": {
+              "values": [
+                "<file>"
+              ],
+              "default": null,
+              "config": "grm_.sex_file_"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--mgrm": true},
+              "rejects": ["--grm-cutoff"],
+              "reason": "the legacy multi-GRM validation silently suppressed the requested cutoff; the new CLI rejects the combination at parse time instead of discarding it"
+            },
+            {
+              "when": {"--dc": true},
+              "requires": ["--update-sex"],
+              "reason": "dosage compensation needs the individual sexes; the legacy path hard-errored at runtime and the new CLI rejects the missing companion at parse time"
+            }
+          ],
+          "rejected_options": ["--cutoff-detail", "--threshold"],
+          "rejection_reason": "the detail pair belongs to the streaming v2 pruning commands and the big-K threshold to prune-big-k",
+          "config": "grm_workflow::Operation::Write; read/merge, keep, remove, cutoff, sex, adjust, dc, subset, write",
+          "artifacts": [
+            {
+              "suffix": ".grm.bin",
+              "condition": "binary output, with .grm.N.bin and .grm.id"
+            },
+            {
+              "suffix": ".grm.N.bin",
+              "condition": "binary output only"
+            },
+            {
+              "suffix": ".grm.id",
+              "condition": "binary and gzip output"
+            },
+            {
+              "suffix": ".grm.gz",
+              "condition": "gzip output instead of .grm.bin/.grm.N.bin"
+            }
+          ],
+          "oracle_tests": [
+            "cli.legacy_commands.grm-manipulate",
+            "cli.next_grm.operations"
+          ]
+        },
+        "merge": {
+          "syntax": "gcta64 next grm merge --mgrm <list> --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {},
+          "rejected_options": [
+            "--cutoff-detail",
+            "--dc",
+            "--grm",
+            "--grm-adj",
+            "--grm-cutoff",
+            "--keep",
+            "--remove",
+            "--threshold",
+            "--update-sex"
+          ],
+          "rejection_reason": "the pure merge takes the list only and applies no filters; a filtered or manipulated merge is grm write --mgrm",
+          "config": "grm_merge::merge",
+          "artifacts": [
+            {
+              "suffix": ".grm.bin",
+              "condition": "binary output, with .grm.N.bin and .grm.id"
+            },
+            {
+              "suffix": ".grm.N.bin",
+              "condition": "binary output only"
+            },
+            {
+              "suffix": ".grm.id",
+              "condition": "binary and gzip output"
+            },
+            {
+              "suffix": ".grm.gz",
+              "condition": "gzip output instead of .grm.bin/.grm.N.bin"
+            }
+          ],
+          "oracle_tests": [
+            "cli.legacy_commands.grm-merge",
+            "cli.next_grm.operations"
+          ]
+        },
+        "align": {
+          "syntax": "gcta64 next grm align --mgrm <list> --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {},
+          "rejected_options": [
+            "--cutoff-detail",
+            "--dc",
+            "--grm",
+            "--grm-adj",
+            "--grm-cutoff",
+            "--keep",
+            "--output-format",
+            "--remove",
+            "--threshold",
+            "--update-sex"
+          ],
+          "rejection_reason": "aligned matrices are written beside each input in binary, so the output format and every filter or manipulation spelling is rejected; --out names only the run log",
+          "config": "grm_alignment::align; output prefixes are <source>.aligned, while --out names the log",
+          "artifacts": [
+            {
+              "suffix": ".aligned.grm.bin",
+              "condition": "one binary matrix beside every input GRM"
+            },
+            {
+              "suffix": ".aligned.grm.N.bin",
+              "condition": "one count matrix beside every input GRM"
+            },
+            {
+              "suffix": ".aligned.grm.id",
+              "condition": "one common-ID file beside every input GRM"
+            }
+          ],
+          "oracle_tests": [
+            "cli.legacy_commands.grm-align",
+            "cli.next_grm.operations"
+          ]
+        },
+        "prune-big-k": {
+          "syntax": "gcta64 next grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {
+            "--threshold": {
+              "range": {
+                "min": 0,
+                "max": 1
+              },
+              "default": null,
+              "config": "big_k_threshold_ (required at parse time)"
+            }
+          },
+          "rejected_options": ["--cutoff-detail", "--dc", "--grm-adj", "--grm-cutoff", "--mgrm", "--update-sex"],
+          "rejection_reason": "the dense big-K path takes exactly one GRM and prunes matrix values, not samples",
+          "config": "grm_workflow::Operation::PruneBigK; dense legacy --save-ram semantics only",
+          "artifacts": [
+            {
+              "suffix": ".grm.bin",
+              "condition": "binary output, with .grm.N.bin and .grm.id"
+            },
+            {
+              "suffix": ".grm.N.bin",
+              "condition": "binary output only"
+            },
+            {
+              "suffix": ".grm.id",
+              "condition": "binary and gzip output"
+            },
+            {
+              "suffix": ".grm.gz",
+              "condition": "gzip output instead of .grm.bin/.grm.N.bin"
+            }
+          ],
+          "oracle_tests": [
+            "cli.legacy_commands.make-bk",
+            "cli.next_grm.operations"
+          ]
+        },
+        "pca": {
+          "syntax": "gcta64 next grm pca [pcs] (--grm <prefix> | --mgrm <list>) --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "positional": {
+            "name": "pcs",
+            "range": {"min": 1},
+            "config": "pc_count_ (default 20, positive integer, capped at the sample count when writing)"
+          },
+          "options": {
+            "--mgrm": {
+              "values": ["<list>"],
+              "default": null,
+              "config": "grm_.grm_file_ with multi_grm_=true (exactly one of --grm/--mgrm)"
+            },
+            "--grm-cutoff": {
+              "range": {
+                "min": 0,
+                "max": 2
+              },
+              "default": null,
+              "config": "grm_.cutoff_ (unset = -2 outside cutoff/singleton)"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--mgrm": true},
+              "rejects": ["--grm-cutoff"],
+              "reason": "the legacy multi-GRM PCA silently suppressed the requested cutoff; the new CLI rejects the combination at parse time instead of discarding it"
+            }
+          ],
+          "rejected_options": ["--cutoff-detail", "--dc", "--grm-adj", "--output-format", "--threshold", "--update-sex"],
+          "rejection_reason": "the legacy PCA mapping discarded the sampling-error adjustment, the dosage compensation and the sex input, wrote no GRM artifacts and had no sparse or detail outputs; cutoff/keep/remove keep their workflow mapping",
+          "config": "grm_workflow::Operation::Pca; reads no marker counts; multi-GRM rejects cutoff",
+          "artifacts": [
+            {
+              "suffix": ".eigenval",
+              "condition": "all eigenvalues in descending order"
+            },
+            {
+              "suffix": ".eigenvec",
+              "condition": "IDs and the requested leading eigenvectors; signs are not normalized in production"
+            }
+          ],
+          "oracle_tests": [
+            "cli.legacy_commands.grm-pca",
+            "analysis.pca_oracle",
+            "cli.next_grm.operations"
+          ]
+        },
+        "cutoff": {
+          "syntax": "gcta64 next grm cutoff --grm <prefix> --grm-cutoff <x> --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {
+            "--grm-cutoff": {
+              "range": {
+                "min": 0,
+                "max": 2
+              },
+              "default": null,
+              "config": "grm_.cutoff_ (required on cutoff; the unset -2 sentinel is write/pca's default)",
+              "required": true
+            },
+            "--cutoff-detail": {
+              "values": [
+                false,
+                true
+              ],
+              "default": false,
+              "config": "cutoff_detail_"
+            }
+          },
+          "rejected_options": ["--dc", "--grm-adj", "--input-format", "--mgrm", "--output-format", "--threshold", "--update-sex"],
+          "rejection_reason": "the streaming v2 module opens the binary .grm.bin directly, so no input-format spelling exists and no adjustment applies",
+          "config": "typed GRM::process_cutoff -> GRM::cut_rel; binary input",
+          "artifacts": [
+            {
+              "suffix": ".grm.bin",
+              "condition": "pruned binary matrix"
+            },
+            {
+              "suffix": ".grm.N.bin",
+              "condition": "copied when the input carries a count file; skipped with a warning when it does not"
+            },
+            {
+              "suffix": ".grm.id",
+              "condition": "retained IDs"
+            },
+            {
+              "suffix": ".family.txt",
+              "condition": "--cutoff-detail"
+            },
+            {
+              "suffix": ".singleton.txt",
+              "condition": "--cutoff-detail"
+            }
+          ],
+          "oracle_tests": [
+            "cli.v2_flags.pruning",
+            "grm.cutoff_without_counts",
+            "cli.next_grm.operations"
+          ]
+        },
+        "singleton": {
+          "syntax": "gcta64 next grm singleton --grm <prefix> <cutoff> --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "positional": {
+            "name": "cutoff",
+            "config": "grm_.cutoff_; no_grm_=true and cutoff_detail_=true",
+            "range": {
+              "min": 0,
+              "max": 2
+            }
+          },
+          "options": {},
+          "rejected_options": [
+            "--cutoff-detail",
+            "--dc",
+            "--grm-adj",
+            "--grm-cutoff",
+            "--input-format",
+            "--mgrm",
+            "--output-format",
+            "--threshold",
+            "--update-sex"
+          ],
+          "rejection_reason": "the detail pair is inherent to the no-GRM mode (family.txt and singleton.txt are always written) and the cutoff is the positional argument",
+          "config": "typed GRM::process_cutoff in no-GRM detailed mode; binary input",
+          "artifacts": [
+            {
+              "suffix": ".family.txt",
+              "condition": "related pairs above the cutoff"
+            },
+            {
+              "suffix": ".singleton.txt",
+              "condition": "retained singleton IDs; no GRM or .grm.id is written"
+            }
+          ],
+          "oracle_tests": [
+            "cli.v2_flags.pruning",
+            "cli.next_grm.operations"
+          ]
+        },
+        "unify": {
+          "syntax": "gcta64 next grm unify --mgrm <list> --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {},
+          "rejected_options": [
+            "--cutoff-detail",
+            "--dc",
+            "--grm",
+            "--grm-adj",
+            "--grm-cutoff",
+            "--input-format",
+            "--output-format",
+            "--threshold",
+            "--update-sex"
+          ],
+          "rejection_reason": "the streaming v2 module opens the binary .grm.bin files directly and produces no count or gzip output",
+          "config": "typed GRM::process_unify -> GRM::unify_grm; binary input, optional keep then remove",
+          "artifacts": [
+            {
+              "suffix": ".grm.id",
+              "condition": "one common-ID file per input, named <input-basename>_<out-basename> in the output directory"
+            },
+            {
+              "suffix": ".grm.bin",
+              "condition": "one unified binary matrix per input; no count file is produced"
+            }
+          ],
+          "oracle_tests": [
+            "cli.v2_flags.grm_merge",
+            "cli.next_grm.operations"
+          ]
+        },
+        "subtract": {
+          "syntax": "gcta64 next grm subtract --mgrm <list> --out <prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {},
+          "rejected_options": [
+            "--cutoff-detail",
+            "--dc",
+            "--grm",
+            "--grm-adj",
+            "--grm-cutoff",
+            "--input-format",
+            "--keep",
+            "--output-format",
+            "--remove",
+            "--threshold",
+            "--update-sex"
+          ],
+          "rejection_reason": "exactly two same-ID binary GRMs are subtracted whole; align the sample sets beforehand with grm unify or cut them with grm write",
+          "config": "typed GRM::process_subtract -> GRM::subtract_grm; exactly two binary GRMs with identical ordered IDs",
+          "artifacts": [
+            {
+              "suffix": ".grm.bin",
+              "condition": "difference of the two GRMs"
+            },
+            {
+              "suffix": ".grm.N.bin",
+              "condition": "difference of their counts"
+            },
+            {
+              "suffix": ".grm.id",
+              "condition": "the shared ordered IDs"
+            }
+          ],
+          "oracle_tests": [
+            "cli.v2_flags.grm_merge",
+            "analysis.grm_matrix.operations",
+            "cli.next_grm.operations"
+          ]
+        }
+      },
+      "error_oracle_tests": [
+        "analysis.grm_matrix.errors",
+        "analysis.grm_matrix.manipulation_errors",
+        "cli.flag_error.grm",
+        "cli.next_grm.operation_errors"
+      ],
+      "legacy_flags": {
+        "--grm": {
+          "kind": "rename",
+          "new_cli": "--grm",
+          "commands": [
+            "convert",
+            "write",
+            "prune-big-k",
+            "pca",
+            "cutoff",
+            "singleton"
+          ],
+          "notes": "shared typed GRM input; format aliases select --input-format where offered"
+        },
+        "--grm-bin": {
+          "kind": "rename",
+          "new_cli": "--grm",
+          "commands": [
+            "convert",
+            "write",
+            "prune-big-k",
+            "pca",
+            "cutoff",
+            "singleton"
+          ],
+          "notes": "shared typed GRM input; format aliases select --input-format where offered"
+        },
+        "--grm-gz": {
+          "kind": "composed",
+          "new_cli": "--grm --input-format gz",
+          "commands": [
+            "convert",
+            "write",
+            "prune-big-k",
+            "pca"
+          ],
+          "reason": "the legacy spelling carries the prefix and the gzip input format; cutoff/singleton/unify/subtract stream binary GRMs only and do not accept it",
+          "notes": "the two typed options replace the order-dependent legacy alias"
+        },
+        "--mgrm": {
+          "kind": "rename",
+          "new_cli": "--mgrm",
+          "commands": [
+            "write",
+            "merge",
+            "align",
+            "pca",
+            "unify",
+            "subtract"
+          ],
+          "notes": "shared typed GRM input; format aliases select --input-format where offered"
+        },
+        "--mgrm-bin": {
+          "kind": "rename",
+          "new_cli": "--mgrm",
+          "commands": [
+            "write",
+            "merge",
+            "align",
+            "pca",
+            "unify",
+            "subtract"
+          ],
+          "notes": "shared typed GRM input; format aliases select --input-format where offered"
+        },
+        "--mgrm-gz": {
+          "kind": "composed",
+          "new_cli": "--mgrm --input-format gz",
+          "commands": [
+            "write",
+            "merge",
+            "align",
+            "pca"
+          ],
+          "reason": "the legacy spelling carries the list and the gzip input format; unify/subtract stream binary GRMs only and do not accept it",
+          "notes": "the two typed options replace the order-dependent legacy alias"
+        },
+        "--grm-cutoff": {
+          "kind": "rename",
+          "new_cli": "--grm-cutoff",
+          "commands": [
+            "write",
+            "pca",
+            "cutoff"
+          ],
+          "notes": "finite [0,2]; multi-GRM suppression becomes a parse-time conflict"
+        },
+        "--grm-cutoff-v1": {
+          "kind": "rename",
+          "new_cli": "--grm-cutoff",
+          "commands": [
+            "write",
+            "pca"
+          ],
+          "notes": "legacy workflow alias; the separate v2 cutoff command uses the streaming GRM module"
+        },
+        "--grm-adj": {
+          "kind": "rename",
+          "new_cli": "--grm-adj",
+          "commands": [
+            "write"
+          ],
+          "notes": "finite [0,1] sampling-error adjustment"
+        },
+        "--dc": {
+          "kind": "rename",
+          "new_cli": "--dc",
+          "commands": [
+            "write"
+          ],
+          "notes": "0/1 dosage compensation; --update-sex is mandatory"
+        },
+        "--make-bK": {
+          "kind": "command_alias",
+          "new_cli": "grm prune-big-k --threshold <x>",
+          "commands": [
+            "prune-big-k"
+          ],
+          "notes": "dense legacy GRMWorkflow/--save-ram role only; the distinct v2 sparse/custom-value form is deferred"
+        },
+        "--grm-align": {
+          "kind": "command_alias",
+          "new_cli": "grm align",
+          "commands": [
+            "align"
+          ]
+        },
+        "--pca": {
+          "kind": "command_alias",
+          "new_cli": "grm pca [pcs]",
+          "commands": [
+            "pca"
+          ],
+          "notes": "optional count becomes a positional; default 20"
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": [
+        "--dc",
+        "--grm",
+        "--grm-adj",
+        "--grm-align",
+        "--grm-bin",
+        "--grm-cutoff",
+        "--grm-cutoff-v1",
+        "--grm-gz",
+        "--make-bK",
+        "--mgrm",
+        "--mgrm-bin",
+        "--mgrm-gz",
+        "--pca"
+      ],
+      "expected_legacy_flag_count": 13,
+      "shared_legacy_flags": {
+        "--keep": {
+          "new_cli": "--keep",
+          "role": "sample filter shared with other GRM consumers"
+        },
+        "--remove": {
+          "new_cli": "--remove",
+          "role": "sample filter shared with other GRM consumers"
+        },
+        "--update-sex": {
+          "new_cli": "--update-sex",
+          "role": "sex input shared with other GRM consumers; required by write --dc"
+        }
+      },
+      "interactions": [
+        {
+          "id": "manipulation-order",
+          "legacy": "GRMWorkflow applies keep, remove, cutoff, sex, adjustment, dc, then subset after read/merge",
+          "resolution": "write maps every field onto the same workflow and does not reorder operations",
+          "oracle_tests": [
+            "cli.legacy_commands.grm-manipulate",
+            "cli.next_grm.operations"
+          ]
+        },
+        {
+          "id": "dc+sex",
+          "legacy": "dc without update-sex failed at runtime after opening the log",
+          "resolution": "write rejects the missing sex file at parse time with exit 2 and no log",
+          "oracle_tests": [
+            "cli.grm_input_cli",
+            "cli.next_grm.operation_errors"
+          ]
+        },
+        {
+          "id": "mgrm+cutoff",
+          "legacy": "multi-GRM validation silently suppressed grm-cutoff",
+          "resolution": "write and pca reject the combination instead of discarding the requested cutoff",
+          "oracle_tests": [
+            "cli.grm_input_cli",
+            "cli.next_grm.operation_errors"
+          ]
+        },
+        {
+          "id": "pca+adj-dc",
+          "legacy": "the old PCA mapping suppressed --grm-adj and --dc (and one legacy warning even assigned the wrong field), so the modifiers silently changed nothing",
+          "resolution": "pca offers none of the ignored modifiers --grm-adj/--dc/--update-sex; the workflow mapping of the cutoff and the keep/remove filters is retained, and multi-GRM input keeps the parse-time cutoff conflict",
+          "oracle_tests": [
+            "cli.legacy_commands.grm-pca",
+            "cli.grm_input_cli",
+            "cli.next_grm.operations"
+          ],
+          "coverage_note": "grm-pca pins the legacy PCA artifacts without the suppressed modifiers, cli.grm_input_cli pins the parser-level rejection of the spellings, and cli.next_grm.operations pins the byte-identical eigenval/eigenvec runs"
+        },
+        {
+          "id": "pca-sign",
+          "legacy": "Eigen does not fix eigenvector column signs",
+          "resolution": "new/old artifacts are byte-compared at each thread count; only the separate cross-thread eigenvector check uses exact absolute-text sign normalization, while eigenvalues stay byte-exact",
+          "oracle_tests": [
+            "cli.next_grm.operations",
+            "analysis.pca_oracle"
+          ]
+        },
+        {
+          "id": "align-output-location",
+          "legacy": "alignment writes beside each input and ignores --out as an artifact prefix",
+          "resolution": "align keeps that location; --out names the log only",
+          "oracle_tests": [
+            "cli.legacy_commands.grm-align",
+            "cli.next_grm.operations"
+          ]
+        },
+        {
+          "id": "singleton-detail",
+          "legacy": "grm-singleton implies no GRM and detailed family/singleton output",
+          "resolution": "singleton sets no_grm and detail in the typed v2 operation; cutoff-detail is explicit only on cutoff",
+          "oracle_tests": [
+            "cli.v2_flags.pruning",
+            "cli.next_grm.operations"
+          ]
+        },
+        {
+          "id": "v2-deferred",
+          "legacy": "partitions/dominance-part/xchr-part/sparse-cutoff use the distinct v2 BLAS construction module and static configuration",
+          "resolution": "not exposed in this slice; a follow-up typed construction configuration must preserve v2 semantics and use its own 1/4-thread differential",
+          "oracle_tests": [
+            "cli.v2_flags.partitions"
+          ],
+          "coverage_note": "No partial commands or legacy-baseline substitution are introduced."
+        }
+      ],
+      "required_interactions": [
+        "manipulation-order",
+        "dc+sex",
+        "mgrm+cutoff",
+        "pca+adj-dc",
+        "pca-sign",
+        "align-output-location",
+        "singleton-detail",
+        "v2-deferred"
       ]
     },
     "reml_univariate": {
@@ -1090,31 +1860,38 @@
         },
         "--dc": {
           "new_cli": "--dc",
-          "role": "GRM-input slice dosage compensation shared with the GRM-input/HE/MLMA families; requires --update-sex; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice dosage compensation shared with the GRM-input/HE/MLMA families; requires --update-sex; owned by grm_input"
         },
         "--grm": {
           "new_cli": "--grm",
-          "role": "GRM-input slice, binary default spelling, shared with the GRM-input/HE/bivariate/MLMA families; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, binary default spelling, shared with the GRM-input/HE/bivariate/MLMA families; owned by grm_input"
         },
         "--grm-adj": {
           "new_cli": "--grm-adj",
-          "role": "GRM-input slice sampling-error adjustment shared with the other GRM consumers; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice sampling-error adjustment shared with the other GRM consumers; owned by grm_input"
         },
         "--grm-bin": {
           "new_cli": "--grm",
-          "role": "GRM-input slice, explicit binary alias spelling merged into --grm; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --grm; owned by grm_input"
         },
         "--grm-cutoff": {
           "new_cli": "--grm-cutoff",
-          "role": "GRM-input slice relatedness pruning shared with the other GRM consumers; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice relatedness pruning shared with the other GRM consumers; owned by grm_input"
         },
         "--grm-cutoff-v1": {
           "new_cli": "--grm-cutoff",
-          "role": "GRM-input slice, v1 alias spelling merged into --grm-cutoff; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, v1 alias spelling merged into --grm-cutoff; owned by grm_input"
         },
         "--grm-gz": {
           "new_cli": "--grm --input-format gz",
-          "role": "GRM-input slice, gz spelling expressed through --input-format; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, gz spelling expressed through --input-format; owned by grm_input"
         },
         "--keep": {
           "new_cli": "--keep",
@@ -1122,15 +1899,18 @@
         },
         "--mgrm": {
           "new_cli": "--mgrm",
-          "role": "GRM-input slice, multi-GRM list shared with the HE/bivariate families; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, multi-GRM list shared with the HE/bivariate families; owned by grm_input"
         },
         "--mgrm-bin": {
           "new_cli": "--mgrm",
-          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm; owned by grm_input"
         },
         "--mgrm-gz": {
           "new_cli": "--mgrm --input-format gz",
-          "role": "GRM-input slice, gz spelling expressed through --input-format; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, gz spelling expressed through --input-format; owned by grm_input"
         },
         "--mpheno": {
           "new_cli": "--mpheno",
@@ -1504,31 +2284,38 @@
         },
         "--dc": {
           "new_cli": "--dc",
-          "role": "GRM-input slice dosage compensation shared with the GRM-input/HE/MLMA families; requires --update-sex; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice dosage compensation shared with the GRM-input/HE/MLMA families; requires --update-sex; owned by grm_input"
         },
         "--grm": {
           "new_cli": "--grm",
-          "role": "GRM-input slice, binary default spelling, shared with the GRM-input/HE/univariate/MLMA families; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, binary default spelling, shared with the GRM-input/HE/univariate/MLMA families; owned by grm_input"
         },
         "--grm-adj": {
           "new_cli": "--grm-adj",
-          "role": "GRM-input slice sampling-error adjustment shared with the other GRM consumers; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice sampling-error adjustment shared with the other GRM consumers; owned by grm_input"
         },
         "--grm-bin": {
           "new_cli": "--grm",
-          "role": "GRM-input slice, explicit binary alias spelling merged into --grm; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --grm; owned by grm_input"
         },
         "--grm-cutoff": {
           "new_cli": "--grm-cutoff",
-          "role": "GRM-input slice relatedness pruning shared with the other GRM consumers; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice relatedness pruning shared with the other GRM consumers; owned by grm_input"
         },
         "--grm-cutoff-v1": {
           "new_cli": "--grm-cutoff",
-          "role": "GRM-input slice, v1 alias spelling merged into --grm-cutoff; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, v1 alias spelling merged into --grm-cutoff; owned by grm_input"
         },
         "--grm-gz": {
           "new_cli": "--grm --input-format gz",
-          "role": "GRM-input slice, gz spelling expressed through --input-format; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, gz spelling expressed through --input-format; owned by grm_input"
         },
         "--keep": {
           "new_cli": "--keep",
@@ -1536,15 +2323,18 @@
         },
         "--mgrm": {
           "new_cli": "--mgrm",
-          "role": "GRM-input slice, multi-GRM list shared with the HE/univariate families; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, multi-GRM list shared with the HE/univariate families; owned by grm_input"
         },
         "--mgrm-bin": {
           "new_cli": "--mgrm",
-          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm; owned by grm_input"
         },
         "--mgrm-gz": {
           "new_cli": "--mgrm --input-format gz",
-          "role": "GRM-input slice, gz spelling expressed through --input-format; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, gz spelling expressed through --input-format; owned by grm_input"
         },
         "--pheno": {
           "new_cli": "--pheno",
@@ -1804,11 +2594,13 @@
       "shared_legacy_flags": {
         "--grm": {
           "new_cli": "--grm",
-          "role": "GRM-input slice, binary default spelling, shared with the GRM-input/REML/MLMA families; the HE regressions read binary streams only; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, binary default spelling, shared with the GRM-input/REML/MLMA families; the HE regressions read binary streams only; owned by grm_input"
         },
         "--grm-bin": {
           "new_cli": "--grm",
-          "role": "GRM-input slice, explicit binary alias spelling merged into --grm (the only format the HE regressions read); claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --grm (the only format the HE regressions read); owned by grm_input"
         },
         "--keep": {
           "new_cli": "--keep",
@@ -1816,11 +2608,13 @@
         },
         "--mgrm": {
           "new_cli": "--mgrm",
-          "role": "GRM-input slice, multi-GRM list shared with the GRM-input/REML/MLMA families; binary streams only; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, multi-GRM list shared with the GRM-input/REML/MLMA families; binary streams only; owned by grm_input"
         },
         "--mgrm-bin": {
           "new_cli": "--mgrm",
-          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm (the only format the HE regressions read); claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm (the only format the HE regressions read); owned by grm_input"
         },
         "--mpheno": {
           "new_cli": "--mpheno",
@@ -2245,27 +3039,33 @@
         },
         "--grm": {
           "new_cli": "--grm",
-          "role": "GRM-input slice, binary default spelling, optional for MLMA because the workflow constructs the GRM from the genotypes; shared with the GRM-input/REML/HE families; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, binary default spelling, optional for MLMA because the workflow constructs the GRM from the genotypes; shared with the GRM-input/REML/HE families; owned by grm_input"
         },
         "--grm-bin": {
           "new_cli": "--grm",
-          "role": "GRM-input slice, explicit binary alias spelling merged into --grm; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --grm; owned by grm_input"
         },
         "--grm-gz": {
           "new_cli": "--grm --input-format gz",
-          "role": "GRM-input slice, gz spelling expressed through the unified --input-format; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, gz spelling expressed through the unified --input-format; owned by grm_input"
         },
         "--mgrm": {
           "new_cli": "--mgrm",
-          "role": "GRM-input slice, multi-GRM list, optional for MLMA and incompatible with --subtract-grm; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, multi-GRM list, optional for MLMA and incompatible with --subtract-grm; owned by grm_input"
         },
         "--mgrm-bin": {
           "new_cli": "--mgrm",
-          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm; owned by grm_input"
         },
         "--mgrm-gz": {
           "new_cli": "--mgrm --input-format gz",
-          "role": "GRM-input slice, gz spelling expressed through the unified --input-format; claimed by none yet"
+          "owner": "grm_input",
+          "role": "GRM-input slice, gz spelling expressed through the unified --input-format; owned by grm_input"
         },
         "--pheno": {
           "new_cli": "--pheno",

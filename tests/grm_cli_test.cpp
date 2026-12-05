@@ -220,7 +220,7 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("both inputs", extend(base_arguments(), {"--mbfile", "list"}));
     expect_usage_error("no input", {"grm", "build", "--out", "out"});
     expect_usage_error("no action", {"grm", "--bfile", "data", "--out", "out"});
-    expect_usage_error("unknown action", {"grm", "merge", "--bfile", "data", "--out", "out"});
+    expect_usage_error("unknown action", {"grm", "unknown", "--bfile", "data", "--out", "out"});
     // require_subcommand(1) rejects zero and multiple actions at the CLI11
     // layer; a second action word is an unexpected positional everywhere.
     expect_usage_error("multiple actions",

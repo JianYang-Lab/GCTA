@@ -68,7 +68,6 @@ struct TempFiles {
         stream << content;
         return path;
     }
-
 };
 
 std::string path_text(const std::filesystem::path& path) {

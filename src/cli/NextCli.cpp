@@ -21,7 +21,7 @@ int run_next(int argc, char* argv[]) {
         LOGGER.m(0, "Error: next requires a command: "
                     "gcta64 next cojo select|joint [options] | gcta64 next cojo cond <snplist> "
                     "[options] | gcta64 next cojo sblup <lambda> [options] | "
-                    "gcta64 next grm build [options] | gcta64 next reml univariate [options] | "
+                    "gcta64 next grm <command> [options] | gcta64 next reml univariate [options] | "
                     "gcta64 next he univariate [options] | gcta64 next mlma model [options]");
         return 2;
     }
@@ -33,7 +33,7 @@ int run_next(int argc, char* argv[]) {
     if (command == "mlma") return run_next_mlma(argc, argv);
     LOGGER.m(0, "Error: next requires a cojo, grm, reml, he or mlma command: "
                 "gcta64 next cojo select|joint|cond|sblup [options] | "
-                "gcta64 next grm build [options] | gcta64 next reml univariate [options] | "
+                "gcta64 next grm <command> [options] | gcta64 next reml univariate [options] | "
                 "gcta64 next he univariate [options] | gcta64 next mlma model [options]");
     return 2;
 }

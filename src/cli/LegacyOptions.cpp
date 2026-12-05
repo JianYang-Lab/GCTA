@@ -16,6 +16,7 @@
 #include "analysis/reml/BivariateREMLWorkflow.h"
 #include "analysis/cojo/COJOWorkflow.h"
 #include "analysis/grm/DenseGRM.h"
+#include "analysis/grm/GRM.h"
 #include "analysis/grm/GRMAlignment.h"
 #include "analysis/grm/GRMConstructionWorkflow.h"
 #include "analysis/grm/GRMConversion.h"
@@ -893,7 +894,7 @@ int cli::run_next_cojo(int argc, char* argv[]) {
 
 int cli::run_next_grm(int argc, char* argv[]) {
     if (argc < 3 || std::string(argv[2]) != "grm") {
-        LOGGER.m(0, "Error: next requires a grm command: gcta64 next grm build [options]");
+        LOGGER.m(0, "Error: next requires a grm command: gcta64 next grm <command> [options]");
         return 2;
     }
     const cli::GrmParseResult parsed = cli::parse_grm_command(argc - 2, argv + 2);
@@ -1031,6 +1032,73 @@ void run_cojo_command(const cli::CojoCommand& command) {
 }
 
 void run_grm_command(const cli::GrmCommand& command) {
+    if (command.action_ != cli::GrmAction::Build) {
+        grm_workflow::Options workflow_options;
+        workflow_options.grm_file_ = command.grm_.grm_file_;
+        workflow_options.multi_grm_ = command.grm_.multi_grm_;
+        workflow_options.keep_file_ = command.grm_.keep_file_;
+        workflow_options.remove_file_ = command.grm_.remove_file_;
+        workflow_options.input_binary_ = command.grm_.input_binary_;
+        workflow_options.output_binary_ = command.output_binary_;
+        workflow_options.output_prefix_ = command.runtime_.out_;
+
+        GRM::OperationOptions operation_options;
+        operation_options.grm_file_ = command.grm_.grm_file_;
+        operation_options.grm_list_file_ = command.grm_.grm_file_;
+        operation_options.output_prefix_ = command.runtime_.out_;
+        operation_options.keep_file_ = command.grm_.keep_file_;
+        operation_options.remove_file_ = command.grm_.remove_file_;
+        operation_options.cutoff_ = command.grm_.cutoff_;
+        operation_options.no_grm_ = command.action_ == cli::GrmAction::Singleton;
+        operation_options.cutoff_detail_ = command.cutoff_detail_ || operation_options.no_grm_;
+
+        switch (command.action_) {
+        case cli::GrmAction::Build:
+            return;
+        case cli::GrmAction::Convert:
+            grm_conversion::convert(command.grm_.grm_file_, command.grm_.input_binary_, command.runtime_.out_,
+                                    command.output_binary_);
+            return;
+        case cli::GrmAction::Write:
+            workflow_options.operation_ = grm_workflow::Operation::Write;
+            workflow_options.sex_file_ = command.grm_.sex_file_;
+            workflow_options.cutoff_ = command.grm_.cutoff_;
+            workflow_options.adjustment_factor_ = command.grm_.adjustment_factor_;
+            workflow_options.dosage_compensation_ = command.grm_.dosage_compensation_;
+            grm_workflow::run(workflow_options);
+            return;
+        case cli::GrmAction::Merge:
+            grm_merge::merge(command.grm_.grm_file_, command.grm_.input_binary_, command.runtime_.out_,
+                             command.output_binary_);
+            return;
+        case cli::GrmAction::Align:
+            grm_alignment::align(command.grm_.grm_file_, command.grm_.input_binary_);
+            return;
+        case cli::GrmAction::PruneBigK:
+            workflow_options.operation_ = grm_workflow::Operation::PruneBigK;
+            workflow_options.big_k_threshold_ = command.big_k_threshold_;
+            grm_workflow::run(workflow_options);
+            return;
+        case cli::GrmAction::Pca:
+            workflow_options.operation_ = grm_workflow::Operation::Pca;
+            workflow_options.cutoff_ = command.grm_.cutoff_;
+            workflow_options.pc_count_ = command.pc_count_;
+            grm_workflow::run(workflow_options);
+            return;
+        case cli::GrmAction::Cutoff:
+        case cli::GrmAction::Singleton:
+            GRM::process_cutoff(operation_options);
+            return;
+        case cli::GrmAction::Unify:
+            GRM::process_unify(operation_options);
+            return;
+        case cli::GrmAction::Subtract:
+            GRM::process_subtract(operation_options);
+            return;
+        }
+        return;
+    }
+
     LegacyInvocation invocation;
     apply_next_input(command.input_, command.runtime_, invocation.data_);
     invocation.grm_.rm_high_ld_cutoff_ = command.rm_high_ld_;

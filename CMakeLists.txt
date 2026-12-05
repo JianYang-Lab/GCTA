@@ -360,7 +360,7 @@ target_link_libraries(optionparser optionspec)
 target_link_libraries(legacyoptionspec optionspec)
 target_link_libraries(subcommand legacyoptionspec)
 target_link_libraries(cojocli CLI11::CLI11 nextoptions)
-target_link_libraries(grmcli CLI11::CLI11 nextoptions)
+target_link_libraries(grmcli CLI11::CLI11 nextoptions remloptions)
 target_link_libraries(remloptions CLI11::CLI11 nextoptions)
 target_link_libraries(remlcli CLI11::CLI11 nextoptions remloptions)
 target_link_libraries(hecli CLI11::CLI11 nextoptions remloptions)
@@ -393,7 +393,7 @@ target_link_libraries(legacyoptions
     gwassimulationworkflow random_normal hebivariate heregression heanalysis mlma cojo pcadjust
     pcadjustworkflow associationsummary summaryfile sblup mbatworkflow mbat sbatworkflow sbat
     snpset idlist famfile bimfile bedfile genotypevector genotypematrix snpfilter annotationfile
-    multifilemerge remlcli hecli mlmacli)
+    multifilemerge remlcli hecli mlmacli grm)
 target_link_libraries(mroptions logger)
 target_link_libraries(mtcojo mroptions summarydata referencedata distributions statlib zfstream)
 target_link_libraries(gsmr mroptions mtcojo zfstream)

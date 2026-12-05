@@ -1,4 +1,4 @@
-// Parser for the migration-period `next grm build` command. It builds a typed
+// Parser for the migration-period `next grm` command tree. It builds a typed
 // cli::GrmCommand with CLI11 and never serializes canonical legacy argv; the
 // legacy raw-flag path of gcta64 stays byte-identical and untouched.
 
@@ -20,14 +20,49 @@ std::string rm_high_ld_error(double rm_high_ld) {
     return "--rm-high-ld must be a finite value in (0, 1)";
 }
 
+std::string cutoff_error(double cutoff) {
+    if (std::isfinite(cutoff) && cutoff >= 0.0 && cutoff <= 2.0) return "";
+    return "GRM cutoff must be a finite value in [0, 2]";
+}
+
+std::string adjustment_error(double factor) {
+    if (std::isfinite(factor) && factor >= 0.0 && factor <= 1.0) return "";
+    return "--grm-adj must be a finite value in [0, 1]";
+}
+
+std::string big_k_threshold_error(double threshold) {
+    if (std::isfinite(threshold) && threshold >= 0.0 && threshold <= 1.0) return "";
+    return "--threshold must be a finite value in [0, 1]";
+}
+
+void add_input_format(CLI::App& app, std::string& input_format) {
+    app.add_option("--input-format", input_format, "GRM file format: binary or gz")
+        ->check(CLI::IsMember({"binary", "gz"}));
+}
+
+void add_output_format(CLI::App& app, std::string& output_format) {
+    app.add_option("--output-format", output_format, "GRM output format: binary or gz")
+        ->check(CLI::IsMember({"binary", "gz"}));
+}
+
+void add_single_grm(CLI::App& app, GrmInputOptions& options) {
+    app.add_option("--grm", options.grm_file_, "GRM file prefix")->required();
+}
+
+void add_multi_grm(CLI::App& app, GrmInputOptions& options) {
+    app.add_option("--mgrm", options.grm_file_, "File of GRM file prefixes")->required();
+}
+
 } // namespace
 
 GrmParseResult parse_grm_command(int argc, char* argv[]) {
     GrmParseResult result;
     GrmCommand& command = result.command_;
 
-    CLI::App app{"GRM construction from PLINK binary filesets", "gcta64 next grm"};
+    CLI::App app{"GRM construction and input operations", "gcta64 next grm"};
     app.require_subcommand(1);
+    std::string input_format = "binary";
+    std::string output_format = "binary";
 
     auto* build = app.add_subcommand("build", "Build a genetic relationship matrix (GRM)");
     add_out_option(*build, command.runtime_);
@@ -44,12 +79,92 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                       "File of FID, IID and subpopulation label rows to standardize within")
         ->check(CLI::ExistingFile);
     build->add_flag("--f3-diagonal", command.diagonal_f3_, "Use the F^3 estimator on the diagonal");
-    std::string output_format = "binary";
-    build->add_option("--output-format", output_format, "GRM output format: binary or gz")
-        ->check(CLI::IsMember({"binary", "gz"}));
+    add_output_format(*build, output_format);
     build->add_option("--rm-high-ld", command.rm_high_ld_,
                       "r^2 cutoff for the high-LD marker window, in (0, 1)");
 
+    auto* convert = app.add_subcommand("convert", "Convert one GRM between binary and gzip formats");
+    add_out_option(*convert, command.runtime_);
+    add_single_grm(*convert, command.grm_);
+    add_input_format(*convert, input_format);
+    add_output_format(*convert, output_format);
+    add_threads_option(*convert, command.runtime_);
+
+    auto* write = app.add_subcommand("write", "Manipulate and write one GRM or a merged GRM list");
+    add_out_option(*write, command.runtime_);
+    add_grm_input_options(*write, command.grm_, input_format);
+    add_output_format(*write, output_format);
+    add_threads_option(*write, command.runtime_);
+
+    auto* merge = app.add_subcommand("merge", "Merge a list of GRMs over their common individuals");
+    add_out_option(*merge, command.runtime_);
+    add_multi_grm(*merge, command.grm_);
+    add_input_format(*merge, input_format);
+    add_output_format(*merge, output_format);
+    add_threads_option(*merge, command.runtime_);
+
+    auto* align = app.add_subcommand("align", "Align a list of GRMs over their common individuals");
+    add_out_option(*align, command.runtime_);
+    add_multi_grm(*align, command.grm_);
+    add_input_format(*align, input_format);
+    add_threads_option(*align, command.runtime_);
+
+    auto* prune_big_k = app.add_subcommand("prune-big-k", "Zero small off-diagonal GRM values");
+    add_out_option(*prune_big_k, command.runtime_);
+    add_single_grm(*prune_big_k, command.grm_);
+    add_input_format(*prune_big_k, input_format);
+    add_output_format(*prune_big_k, output_format);
+    prune_big_k->add_option("--threshold", command.big_k_threshold_, "Off-diagonal pruning threshold")
+        ->required()
+        ->check(CLI::Range(0.0, 1.0));
+    add_sample_filter_options(*prune_big_k, command.grm_);
+    add_threads_option(*prune_big_k, command.runtime_);
+
+    auto* pca = app.add_subcommand("pca", "Principal component analysis of one GRM or a merged GRM list");
+    add_out_option(*pca, command.runtime_);
+    pca->add_option("pcs", command.pc_count_, "Number of principal components to write (default 20)");
+    add_grm_file_options(*pca, command.grm_);
+    add_input_format(*pca, input_format);
+    pca->add_option("--grm-cutoff", command.grm_.cutoff_,
+                    "Remove individuals with a relatedness above this cutoff")
+        ->check(CLI::Range(0.0, 2.0));
+    add_sample_filter_options(*pca, command.grm_);
+    add_threads_option(*pca, command.runtime_);
+
+    auto* cutoff = app.add_subcommand("cutoff", "Prune related individuals from a binary GRM");
+    add_out_option(*cutoff, command.runtime_);
+    add_single_grm(*cutoff, command.grm_);
+    cutoff->add_option("--grm-cutoff", command.grm_.cutoff_,
+                       "Remove individuals with a relatedness above this cutoff")
+        ->required()
+        ->check(CLI::Range(0.0, 2.0));
+    cutoff->add_flag("--cutoff-detail", command.cutoff_detail_,
+                     "Write related pairs and retained singleton IDs");
+    add_sample_filter_options(*cutoff, command.grm_);
+    add_threads_option(*cutoff, command.runtime_);
+
+    auto* singleton = app.add_subcommand("singleton", "Write singleton IDs after relatedness pruning");
+    add_out_option(*singleton, command.runtime_);
+    add_single_grm(*singleton, command.grm_);
+    singleton->add_option("cutoff", command.grm_.cutoff_, "Relatedness cutoff")
+        ->required()
+        ->check(CLI::Range(0.0, 2.0));
+    add_sample_filter_options(*singleton, command.grm_);
+    add_threads_option(*singleton, command.runtime_);
+
+    auto* unify = app.add_subcommand("unify", "Unify binary GRMs onto common sample IDs");
+    add_out_option(*unify, command.runtime_);
+    add_multi_grm(*unify, command.grm_);
+    add_sample_filter_options(*unify, command.grm_);
+    add_threads_option(*unify, command.runtime_);
+
+    auto* subtract = app.add_subcommand("subtract", "Subtract the second of two binary GRMs from the first");
+    add_out_option(*subtract, command.runtime_);
+    add_multi_grm(*subtract, command.grm_);
+    add_threads_option(*subtract, command.runtime_);
+
+    const std::vector<CLI::App*> actions = {build, convert, write, merge, align, prune_big_k,
+                                            pca, cutoff, singleton, unify, subtract};
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError& error) {
@@ -60,39 +175,98 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
             result.error_message_ = error.what();
             return result;
         }
-        result.help_text_ = app.help();
+        const CLI::App* helped = &app;
+        for (const CLI::App* action : actions) {
+            if (action->get_option("--help")->count() > 0) helped = action;
+        }
+        result.help_text_ = helped->help();
         return result;
     }
 
-    // require_subcommand(1) already rejects zero and multiple actions at the
-    // CLI11 layer; this strict count is the typed-side backstop.
+    CLI::App* used = nullptr;
     int parsed_actions = 0;
-    for (const CLI::App* sub : {build}) {
-        if (sub->parsed()) ++parsed_actions;
+    for (CLI::App* action : actions) {
+        if (action->parsed()) {
+            used = action;
+            ++parsed_actions;
+        }
     }
-    if (parsed_actions != 1) {
+    if (parsed_actions != 1 || used == nullptr) {
         result.exit_code_ = 2;
-        result.error_message_ = "grm requires exactly one action: build";
+        result.error_message_ = "grm requires exactly one action";
         return result;
     }
 
     command.output_binary_ = output_format == "binary";
+    command.grm_.input_binary_ = input_format == "binary";
+    if (used == write || used == pca) {
+        command.grm_.multi_grm_ = used->get_option("--mgrm")->count() > 0;
+    } else if (used == merge || used == align || used == unify || used == subtract) {
+        command.grm_.multi_grm_ = true;
+    }
 
-    // The Range validators cannot see through NaN, so the typed
-    // post-validation re-checks every given float for finiteness.
+    // Range validators cannot see through NaN, so every explicit real is also
+    // checked for finiteness before the runtime opens its log or reads data.
     std::string error;
-    if (command.xchr_ && command.dominance_) {
-        error = "--xchr is not valid with --dominance: the dominance matrix cannot be "
-                "computed for the X chromosome";
-    } else if (build->get_option("--rm-high-ld")->count() > 0) {
-        error = rm_high_ld_error(command.rm_high_ld_);
+    if (used == build) {
+        command.action_ = GrmAction::Build;
+        if (command.xchr_ && command.dominance_) {
+            error = "--xchr is not valid with --dominance: the dominance matrix cannot be "
+                    "computed for the X chromosome";
+        } else if (build->get_option("--rm-high-ld")->count() > 0) {
+            error = rm_high_ld_error(command.rm_high_ld_);
+        }
+        if (error.empty() && build->get_option("--maf")->count() > 0 && !std::isfinite(command.input_.maf_)) {
+            error = "--maf must be a finite value in [0, 0.5]";
+        }
+        if (error.empty() && build->get_option("--max-maf")->count() > 0 &&
+            (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
+            error = "--max-maf must be a finite value > 0";
+        }
+    } else if (used == convert) {
+        command.action_ = GrmAction::Convert;
+    } else if (used == write) {
+        command.action_ = GrmAction::Write;
+        if (command.grm_.multi_grm_ && write->get_option("--grm-cutoff")->count() > 0) {
+            error = "--grm-cutoff cannot be used in combination with --mgrm";
+        } else if (write->get_option("--grm-cutoff")->count() > 0) {
+            error = cutoff_error(command.grm_.cutoff_);
+        }
+        if (error.empty() && write->get_option("--grm-adj")->count() > 0) {
+            error = adjustment_error(command.grm_.adjustment_factor_);
+        }
+        if (error.empty() && write->get_option("--dc")->count() > 0 && command.grm_.sex_file_.empty()) {
+            error = "--dc requires the sex information of the individuals: pass --update-sex <file>";
+        }
+    } else if (used == merge) {
+        command.action_ = GrmAction::Merge;
+    } else if (used == align) {
+        command.action_ = GrmAction::Align;
+    } else if (used == prune_big_k) {
+        command.action_ = GrmAction::PruneBigK;
+        error = big_k_threshold_error(command.big_k_threshold_);
+    } else if (used == pca) {
+        command.action_ = GrmAction::Pca;
+        if (pca->get_option("pcs")->count() > 0 && command.pc_count_ < 1) {
+            error = "pcs must be an integer >= 1";
+        } else if (command.grm_.multi_grm_ && pca->get_option("--grm-cutoff")->count() > 0) {
+            error = "--grm-cutoff cannot be used in combination with --mgrm";
+        } else if (pca->get_option("--grm-cutoff")->count() > 0) {
+            error = cutoff_error(command.grm_.cutoff_);
+        }
+    } else if (used == cutoff) {
+        command.action_ = GrmAction::Cutoff;
+        error = cutoff_error(command.grm_.cutoff_);
+    } else if (used == singleton) {
+        command.action_ = GrmAction::Singleton;
+        error = cutoff_error(command.grm_.cutoff_);
+    } else if (used == unify) {
+        command.action_ = GrmAction::Unify;
+    } else if (used == subtract) {
+        command.action_ = GrmAction::Subtract;
     }
-    if (error.empty() && build->get_option("--maf")->count() > 0 && !std::isfinite(command.input_.maf_)) {
-        error = "--maf must be a finite value in [0, 0.5]";
-    }
-    if (error.empty() && build->get_option("--max-maf")->count() > 0 &&
-        (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
-        error = "--max-maf must be a finite value > 0";
+    if (error.empty() && (used == cutoff || used == singleton) && command.grm_.grm_file_ == command.runtime_.out_) {
+        error = "it is not allowed to have the same file name for the input and the output files.";
     }
     if (!error.empty()) {
         result.exit_code_ = 2;

@@ -17,9 +17,10 @@ void option(int option_num, char* option_str[]);
 // code; usage errors never reach this function.
 void run_cojo_command(const cli::CojoCommand& command);
 
-// Runs one parsed new-CLI GRM build command through the same shared loader
-// and GRMConstructionWorkflow the legacy path uses. Runtime errors keep the
-// legacy diagnostics and exit code; usage errors never reach this function.
+// Runs one parsed new-CLI GRM command through its existing construction,
+// manipulation or v2 input operation. Build uses the same shared loader as
+// the legacy path. Runtime errors keep their diagnostics and exit code;
+// usage errors never reach this function.
 void run_grm_command(const cli::GrmCommand& command);
 
 // Runs one parsed new-CLI REML command through univariate_reml_workflow

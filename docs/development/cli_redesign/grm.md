@@ -17,11 +17,10 @@
 > (`ctest -R cli.capability_ledger.audit`).
 
 This is the second slice of the approved CLI redesign. It covers the GRM
-construction action only. Later independent slices — not specified here and
-not implemented — cover the GRM input and manipulation roles
-(`--grm`/`--mgrm` reading, `--grm-cutoff`, `--grm-adj`, `--dc`, `--make-bK`,
-`--grm-align`, `--make-grm-part`), the sparse GRM, merge/subtract/unify, PCA,
-REML/MLMA and the post-migration subcommand spelling.
+construction action only. The core GRM input and manipulation operations are
+specified separately in [GRM input operations](grm_input.md). The v2 partition
+and sparse-construction capabilities remain deferred; REML/MLMA and the
+post-migration subcommand spelling are independent families.
 
 ## Command syntax
 
@@ -160,11 +159,9 @@ dual-registered v2 flags: given alone (or with other v2 flags) they dispatch
 to the separate v2 BLAS implementation of the `GRM` module. That path is not
 a byte oracle and is not changed by this slice; the differential tests pin
 the legacy-only trigger spellings instead. The GRM input and manipulation
-roles of the flag family (`--grm`, `--mgrm`, `--grm-cutoff`, `--grm-adj`,
-`--dc`, `--make-bK`, `--grm-align`, `--make-grm-part`, ...) stay legacy-only:
-`grm build` is construction from `--bfile`/`--mbfile` input only, and
-`--make-grm` given together with a GRM input keeps its legacy conversion or
-manipulation meaning.
+roles are covered by [GRM input operations](grm_input.md); `grm build` remains
+construction from `--bfile`/`--mbfile` input only, and `--make-grm` given
+together with a GRM input keeps its legacy conversion or manipulation meaning.
 
 ## Explicit changes to legacy quirks
 

@@ -1,28 +1,34 @@
 #pragma once
 
 #include "cli/NextOptions.h"
+#include "cli/RemlOptions.h"
 
 #include <string>
 
 namespace cli {
 
-// The GRM build action of the new CLI. It covers the legacy --make-grm
-// construction triggers only; the GRM input and manipulation roles of the
-// same legacy flag family (--grm/--mgrm reading, --make-grm-part, ...) stay
-// legacy-only and are not part of this action.
 enum class GrmAction {
     Build,
+    Convert,
+    Write,
+    Merge,
+    Align,
+    PruneBigK,
+    Pca,
+    Cutoff,
+    Singleton,
+    Unify,
+    Subtract,
 };
 
-// Typed configuration of one `next grm build` run. The parser fills it
-// directly; the runner maps it onto GRMConstructionWorkflow::Options without
-// a legacy argv detour. Defaults match the scientific defaults of
-// GRMConstructionWorkflow::Options; runtime_ and input_ are the slices shared
-// with the other `next` families.
+// Typed configuration of one `next grm` run. The parser fills it directly;
+// runners map its slices onto the existing construction, manipulation and v2
+// GRM operations without a legacy argv detour.
 struct GrmCommand {
     GrmAction action_ = GrmAction::Build;
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
+    GrmInputOptions grm_;
 
     // GRM build slice, mirroring GRMConstructionWorkflow::Options.
     int algorithm_ = 0;              // 0 VanRaden, 1 Yang
@@ -33,6 +39,10 @@ struct GrmCommand {
     bool diagonal_f3_ = false;       // --f3-diagonal
     std::string subpopulation_file_; // --subpopulation-file; empty = whole sample
     double rm_high_ld_ = -1.0;       // --rm-high-ld; GenotypeData construction cutoff, -1 = unset
+
+    double big_k_threshold_ = -1.0;
+    int pc_count_ = 20;
+    bool cutoff_detail_ = false;
 };
 
 // Result of parsing one `next grm` command line. should_run_ is false for

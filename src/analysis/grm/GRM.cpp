@@ -1452,6 +1452,43 @@ int GRM::register_option(std::map<std::string, std::vector<std::string>>& option
     return return_value;
 }
 
+void GRM::set_operation_options(const OperationOptions& options) {
+    // Typed next-CLI operations share the existing module state without
+    // serializing legacy flags; clear it so repeated in-process calls cannot
+    // inherit another operation's input or modifiers.
+    options_.clear();
+    options_d_.clear();
+    options_b_.clear();
+    process_functions_.clear();
+    options_["out"] = options.output_prefix_;
+    if (!options.keep_file_.empty()) options_["keep_file"] = options.keep_file_;
+    if (!options.remove_file_.empty()) options_["remove_file"] = options.remove_file_;
+}
+
+void GRM::process_cutoff(const OperationOptions& options) {
+    set_operation_options(options);
+    options_["grm_file"] = options.grm_file_;
+    options_d_["grm_cutoff"] = options.cutoff_;
+    if (options.no_grm_) options_["no_grm"] = "true";
+    if (options.cutoff_detail_) options_["cutoff_detail"] = "true";
+    GRM grm;
+    grm.cut_rel(static_cast<float>(options.cutoff_), options.no_grm_);
+}
+
+void GRM::process_unify(const OperationOptions& options) {
+    set_operation_options(options);
+    options_["mgrm"] = options.grm_list_file_;
+    GRM grm;
+    grm.unify_grm(options.grm_list_file_, options.output_prefix_);
+}
+
+void GRM::process_subtract(const OperationOptions& options) {
+    set_operation_options(options);
+    options_["mgrm"] = options.grm_list_file_;
+    GRM grm;
+    grm.subtract_grm(options.grm_list_file_, options.output_prefix_);
+}
+
 void GRM::process_make_grm() {
     n_marker_block_ = 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];

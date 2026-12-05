@@ -709,6 +709,8 @@ gcta_add_unit_test(cli.cojo_cli cojo_cli_test LIBRARIES cojocli)
 
 gcta_add_unit_test(cli.grm_cli grm_cli_test LIBRARIES grmcli)
 
+gcta_add_unit_test(cli.grm_input_cli grm_input_cli_test LIBRARIES grmcli)
+
 gcta_add_unit_test(cli.reml_cli reml_cli_test LIBRARIES remlcli)
 
 gcta_add_unit_test(cli.he_cli he_cli_test LIBRARIES hecli)
@@ -859,6 +861,10 @@ gcta_add_regression_test(cli.next_cojo.errors test_new_cojo_cli.py errors integr
 
 gcta_add_regression_test(cli.next_grm.artifacts test_new_grm_cli.py artifacts integration)
 gcta_add_regression_test(cli.next_grm.errors test_new_grm_cli.py errors integration)
+gcta_add_regression_test(cli.next_grm.operations test_new_grm_cli.py operations integration)
+gcta_add_regression_test(cli.next_grm.operation_errors test_new_grm_cli.py operation_errors integration)
+set_tests_properties(cli.next_grm.operations PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_grm.operation_errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(cli.next_reml.univariate test_new_reml_cli.py univariate integration)
 gcta_add_regression_test(cli.next_reml.bivariate test_new_reml_cli.py bivariate integration)
