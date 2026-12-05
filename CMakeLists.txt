@@ -364,9 +364,11 @@ target_link_libraries(grmcli CLI11::CLI11 nextoptions)
 target_link_libraries(remloptions CLI11::CLI11 nextoptions)
 target_link_libraries(remlcli CLI11::CLI11 nextoptions remloptions)
 target_link_libraries(hecli CLI11::CLI11 nextoptions remloptions)
-# run_next_cojo/run_next_grm/run_next_reml/run_next_he are implemented in
-# legacyoptions; the cli headers stay direct for what nextcli includes.
-target_link_libraries(nextcli cojocli grmcli remlcli hecli logger legacyoptions)
+target_link_libraries(mlmacli CLI11::CLI11 nextoptions remloptions)
+# run_next_cojo/run_next_grm/run_next_reml/run_next_he/run_next_mlma are
+# implemented in legacyoptions; the cli headers stay direct for what nextcli
+# includes.
+target_link_libraries(nextcli cojocli grmcli remlcli hecli mlmacli logger legacyoptions)
 target_link_libraries(nextoptions CLI11::CLI11)
 target_link_libraries(legacygeneraloptions optionparser logger)
 target_link_libraries(legacydataoptions optionparser file_utils logger)
@@ -391,7 +393,7 @@ target_link_libraries(legacyoptions
     gwassimulationworkflow random_normal hebivariate heregression heanalysis mlma cojo pcadjust
     pcadjustworkflow associationsummary summaryfile sblup mbatworkflow mbat sbatworkflow sbat
     snpset idlist famfile bimfile bedfile genotypevector genotypematrix snpfilter annotationfile
-    multifilemerge remlcli hecli)
+    multifilemerge remlcli hecli mlmacli)
 target_link_libraries(mroptions logger)
 target_link_libraries(mtcojo mroptions summarydata referencedata distributions statlib zfstream)
 target_link_libraries(gsmr mroptions mtcojo zfstream)

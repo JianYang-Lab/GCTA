@@ -19,6 +19,16 @@ void add_grm_file_options(CLI::App& app, GrmInputOptions& options) {
     input->require_option(1);
 }
 
+void add_optional_grm_file_options(CLI::App& app, GrmInputOptions& options) {
+    // The MLMA variant of the GRM input rule: none or exactly one of the two
+    // spellings. Without either, the workflow constructs the GRM from the
+    // PLINK genotypes, so grm_file_ stays empty and multi_grm_ stays false.
+    auto* input = app.add_option_group("grm input", "at most one of --grm or --mgrm");
+    input->add_option("--grm", options.grm_file_, "GRM file prefix");
+    input->add_option("--mgrm", options.grm_file_, "File of GRM file prefixes to analyse jointly");
+    input->require_option(0, 1);
+}
+
 void add_sample_filter_options(CLI::App& app, GrmInputOptions& options) {
     app.add_option("--keep", options.keep_file_, "File of individuals to keep")
         ->check(CLI::ExistingFile);
@@ -107,15 +117,17 @@ void add_reml_solver_options(CLI::App& app, RemlSolverOptions& options, std::vec
         app.add_flag("--diag-one", options.unit_diagonal_,
                      "Normalize every GRM to a unit diagonal before the fit");
     }
-    app.add_flag("--pred-rand", options.predict_random_effects_,
-                 "Write the individual random-effect estimates (.indi.blp)");
-    app.add_flag("--est-fix", options.estimate_fixed_effects_,
-                 "Estimate and report the fixed effects");
-    app.add_flag("--est-fix-varcov", options.estimate_fixed_effect_variance_,
-                 "Estimate the fixed effects and their covariance matrix (implies --est-fix)");
-    app.add_flag("--cvblup", options.cross_validation_,
-                 "Write the cross-validated BLUPs (.indi.cvblp)");
-    if (scope == RemlSolverScope::Univariate) {
+    if (scope != RemlSolverScope::Mlma) {
+        app.add_flag("--pred-rand", options.predict_random_effects_,
+                     "Write the individual random-effect estimates (.indi.blp)");
+        app.add_flag("--est-fix", options.estimate_fixed_effects_,
+                     "Estimate and report the fixed effects");
+        app.add_flag("--est-fix-varcov", options.estimate_fixed_effect_variance_,
+                     "Estimate the fixed effects and their covariance matrix (implies --est-fix)");
+        app.add_flag("--cvblup", options.cross_validation_,
+                     "Write the cross-validated BLUPs (.indi.cvblp)");
+    }
+    if (scope != RemlSolverScope::Bivariate) {
         app.add_flag("--within-family", options.within_family_, "Fit the within-family model");
     }
 }

@@ -93,6 +93,12 @@ void add_pheno_covar_options(CLI::App& app, PhenoCovarOptions& options);
 void add_grm_file_options(CLI::App& app, GrmInputOptions& options);
 void add_sample_filter_options(CLI::App& app, GrmInputOptions& options);
 
+// The same GRM input rule with the GRM itself optional: none or exactly one
+// of --grm/--mgrm, split out for the MLMA commands, whose workflow constructs
+// the GRM from the PLINK genotypes when neither spelling is given. The
+// multi_grm_ resolution and the empty grm_file_ stay with the command parser.
+void add_optional_grm_file_options(CLI::App& app, GrmInputOptions& options);
+
 // The trait column, split out of add_pheno_covar_options for the HE
 // univariate command, whose trait selection is --mpheno exactly as in the
 // REML univariate command; the HE bivariate command rejects it because its
@@ -104,10 +110,16 @@ void add_mpheno_option(CLI::App& app, PhenoCovarOptions& options);
 // algorithm/inversion/convergence/output flags in the same order, and the
 // univariate command alone adds the likelihood-ratio pair, the pre-iteration
 // bending/diag-one pair and the within-family model, which have no bivariate
-// workflow fields. lrt_drop is only bound under the Univariate scope.
+// workflow fields. lrt_drop is only bound under the Univariate scope. The
+// Mlma scope registers the solver fields the MLMA workflow reads
+// (algorithm/iterations/priors/fixed variance/constraint/inversion policy/
+// convergence handling plus --within-family); the likelihood-ratio pair, the
+// pre-iteration pair and the output-trigger flags are not MLMA workflow
+// fields and stay unregistered, exactly like the legacy MLMA dispatch.
 enum class RemlSolverScope {
     Univariate,
     Bivariate,
+    Mlma,
 };
 void add_reml_solver_options(CLI::App& app, RemlSolverOptions& options, std::vector<int>& lrt_drop,
                              RemlSolverScope scope = RemlSolverScope::Univariate);

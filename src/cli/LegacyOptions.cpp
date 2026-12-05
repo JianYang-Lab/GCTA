@@ -40,6 +40,7 @@
 #include "cli/GrmCli.h"
 #include "cli/HeCli.h"
 #include "cli/LegacyOptionSpec.h"
+#include "cli/MlmaCli.h"
 #include "cli/NextOptions.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
@@ -960,6 +961,29 @@ int cli::run_next_he(int argc, char* argv[]) {
     return 0;
 }
 
+int cli::run_next_mlma(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "mlma") {
+        LOGGER.m(0, "Error: next requires an mlma command: "
+                    "gcta64 next mlma model [options] | gcta64 next mlma loco [options]");
+        return 2;
+    }
+    const cli::MlmaParseResult parsed = cli::parse_mlma_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
+    // Help and usage errors returned above; from here on the run behaves like
+    // the legacy dispatch with the log beside the output prefix.
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_mlma_command(parsed.command_);
+    return 0;
+}
+
 void run_cojo_command(const cli::CojoCommand& command) {
     LegacyInvocation invocation;
     apply_next_input(command.input_, command.runtime_, invocation.data_);
@@ -1157,6 +1181,56 @@ void run_he_command(const cli::HeCommand& command) {
     options.output_prefix_ = command.runtime_.out_;
     if (command.action_ == cli::HeAction::Bivariate) he_analysis::run_bivariate(options);
     else he_analysis::run_univariate(options);
+}
+
+void run_mlma_command(const cli::MlmaCommand& command) {
+    // The typed command maps straight onto the workflow options; no legacy
+    // argv, no LegacyMlmaOptions detour, and fields without a new-CLI option
+    // keep the workflow defaults. The PLINK genotypes are required: the
+    // shared loader applies the keep/remove/marker filters, and the workflow
+    // constructs the GRM from them when no GRM input is given.
+    LegacyInvocation invocation;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
+
+    // The parser validates every option value; the loader only needs the
+    // autosome/chromosome interaction of the legacy validation.
+    apply_next_autosome(invocation.data_);
+
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_,
+                               invocation.data_.out_);
+    read_bfile_genotypes(invocation, genotype_data);
+
+    // The mapping mirrors the legacy mlma_options() field for field, with the
+    // subtraction pair, the internal-GRM construction mode and the covariate
+    // pre-adjustment switch coming from the MLMA slice.
+    MLMAWorkflow::Options options;
+    options.grm_file_ = command.grm_.grm_file_;
+    options.multi_grm_ = command.grm_.multi_grm_;
+    options.subtract_grm_file_ = command.subtract_grm_file_;
+    options.input_binary_ = command.grm_.input_binary_;
+    options.phenotype_file_ = command.pheno_.phenotype_file_;
+    options.quantitative_covariate_file_ = command.pheno_.quantitative_covariate_file_;
+    options.covariate_file_ = command.pheno_.covariate_file_;
+    options.selected_trait_ = command.pheno_.selected_trait_;
+    options.max_iterations_ = command.solver_.max_iterations_;
+    options.prior_proportions_ = command.solver_.prior_proportions_;
+    options.prior_variances_ = command.solver_.prior_variances_;
+    options.no_constraint_ = command.solver_.no_constraint_;
+    options.within_family_ = command.solver_.within_family_;
+    options.inbred_ = command.inbred_;
+    options.no_adjust_covariates_ = command.no_adjust_covariates_;
+    options.reml_method_ = command.solver_.algorithm_;
+    options.inversion_.method_ = command.solver_.inversion_method_;
+    options.inversion_.diagonal_adjustment_ = command.solver_.diagonal_adjustment_;
+    options.inversion_.diagonal_multiplier_ = command.solver_.diagonal_multiplier_;
+    options.fixed_variance_ = command.solver_.fixed_variance_;
+    options.force_converge_ = command.solver_.force_converge_;
+    options.no_converge_ = command.solver_.no_converge_;
+    options.allow_constrained_run_ = command.solver_.allow_constrained_run_;
+
+    MLMAWorkflow workflow(std::move(genotype_data), std::move(options));
+    if (command.action_ == cli::MlmaAction::Loco) workflow.run_loco();
+    else workflow.run();
 }
 
 void option(int option_num, char* option_str[]) {

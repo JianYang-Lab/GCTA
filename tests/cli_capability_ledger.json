@@ -1887,6 +1887,557 @@
         "univariate-trait-column",
         "unknown-option-rejection"
       ]
+    },
+    "mlma": {
+      "spec": "docs/development/cli_redesign/mlma.md",
+      "status": "migration",
+      "command_root": "mlma",
+      "implementation_tests": ["cli.mlma_cli", "cli.next_mlma.artifacts", "cli.next_mlma.errors"],
+      "notes": [
+        "Sixth slice of the CLI redesign: the MLMA triggers are implemented as `gcta64 next mlma model ...` and `gcta64 next mlma loco ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
+        "MLMA is the only genotype-data family of the migration period: --bfile xor --mbfile is required and feeds the shared loader (apply_next_input/read_bfile_genotypes), and the workflow constructs the GRM from those genotypes when no GRM input is given (--grm/--mgrm are optional, at most one).",
+        "The solver slice reuses RemlSolverOptions under the new Mlma scope: it registers exactly the fields MLMAWorkflow::Options reads (algorithm/iterations/priors/fixed variance/constraint/inversion policy/convergence handling plus --within-family); the likelihood-ratio pair, the pre-iteration bending/diag-one pair and the output-trigger flags are not offered. The Univariate and Bivariate registration and help output stay unchanged.",
+        "--no-adjust-covariates merges the legacy --mlma-no-adj-covar (deprecated echo) and --mlma-no-preadj-covar spellings, which set the same workflow field; both legacy runs are byte-identical to the new run.",
+        "The legacy MLMA warning surface is removed by omission: --gxe, --update-sex, --grm-adj, --dc, --grm-cutoff and the REML-only solver spellings are not registered, so every such option is a parse-time usage error instead of a disabled-option warning.",
+        "--inbred keeps MLMAWorkflow::Options.inbred_ reachable from the command line. The legacy dispatch always ran the GRM construction for --make-grm-inbred (that branch precedes the MLMA branch), so no legacy run reaches the field; the option is pinned by a next-side smoke run, not a byte comparison.",
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is exclusively claimed by two families."
+      ],
+      "input_rule": {
+        "exactly_one": ["--bfile", "--mbfile"],
+        "required_options": ["--out", "--pheno"]
+      },
+      "shared_options": [
+        "--autosome", "--bfile", "--chr", "--covar", "--exclude", "--extract", "--keep", "--max-maf",
+        "--maf", "--mbfile", "--out", "--pheno", "--qcovar", "--remove", "--threads",
+        "--update-freq", "--update-ref-allele"
+      ],
+      "commands": {
+        "model": {
+          "syntax": "gcta64 mlma model [options]",
+          "required_options": ["--out", "--pheno"],
+          "options": {
+            "--mpheno": {
+              "range": {"min": 1},
+              "default": 1,
+              "config": "selected_trait_ (1-based phenotype column; default 1, exactly like the bare legacy --mlma)"
+            },
+            "--grm": {
+              "values": ["<prefix>"],
+              "default": null,
+              "config": "grm_file_ (single-GRM input; at most one of --grm/--mgrm, none = construct the GRM from the genotypes)"
+            },
+            "--mgrm": {
+              "values": ["<list>"],
+              "default": null,
+              "config": "grm_file_ with multi_grm_=true (multi-GRM input; at most one of --grm/--mgrm; incompatible with --subtract-grm)"
+            },
+            "--input-format": {
+              "values": ["binary", "gz"],
+              "default": "binary",
+              "config": "input_binary_ (the legacy --grm-gz/--mgrm-gz spellings); requires a GRM input, so the constructed-GRM mode cannot carry a stale format spelling"
+            },
+            "--subtract-grm": {
+              "values": ["<prefix>"],
+              "default": null,
+              "config": "subtract_grm_file_ (secondary GRM the primary --grm subtracts); requires --grm and rejects --mgrm"
+            },
+            "--inbred": {
+              "values": [false, true],
+              "default": false,
+              "config": "inbred_ (inbred diagonal of the constructed GRM; the legacy --make-grm-inbred trigger always ran the GRM construction instead of MLMA, so no legacy run reaches this field); rejected beside --grm/--mgrm, because nothing is constructed when a GRM input is read"
+            },
+            "--no-adjust-covariates": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_adjust_covariates_ (merges the legacy --mlma-no-adj-covar and --mlma-no-preadj-covar spellings, which set one field)"
+            },
+            "--algorithm": {
+              "values": [0, 1, 2],
+              "default": 0,
+              "config": "reml_method_ (0 AI-REML, 1 Fisher-scoring, 2 EM)"
+            },
+            "--maxit": {
+              "range": {"min": 1, "max": 10000},
+              "default": 100,
+              "config": "max_iterations_"
+            },
+            "--priors": {
+              "values": ["<one or more proportions in [-10, 1]>"],
+              "default": null,
+              "config": "prior_proportions_"
+            },
+            "--priors-var": {
+              "values": ["<one or more finite component values, negative allowed>"],
+              "default": null,
+              "config": "prior_variances_; mutually exclusive with --fixed-var"
+            },
+            "--fixed-var": {
+              "values": ["<one or more finite component values>"],
+              "default": null,
+              "config": "prior_variances_ with fixed_variance_=true; mutually exclusive with --priors-var"
+            },
+            "--no-constrain": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_constraint_"
+            },
+            "--within-family": {
+              "values": [false, true],
+              "default": false,
+              "config": "within_family_"
+            },
+            "--inversion": {
+              "values": [0, 1, 2, 3, 4, 5],
+              "default": 0,
+              "config": "inversion_.method_ (0 default LLT, 1 LLT, 2 LU, 3 QR, 4 fallback QR, 5 SVD)"
+            },
+            "--diag-adj": {
+              "values": [0, 1, 2],
+              "default": 0,
+              "config": "inversion_.diagonal_adjustment_ (0 none, 1 diagonal value, 2 bending)"
+            },
+            "--diag-mul": {
+              "values": ["<finite real>"],
+              "default": 0.01,
+              "config": "inversion_.diagonal_multiplier_"
+            },
+            "--force-converge": {
+              "values": [false, true],
+              "default": false,
+              "config": "force_converge_"
+            },
+            "--allow-no-converge": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_converge_"
+            },
+            "--amzvc": {
+              "values": [false, true],
+              "default": false,
+              "config": "allow_constrained_run_"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--subtract-grm": true, "--mgrm": true},
+              "rejects": ["--mgrm"],
+              "reason": "the subtraction pair is --grm plus --subtract-grm; the legacy path hard-errored the --mgrm combination at runtime (exit 1, after the log opened) and the new CLI rejects it at parse time"
+            },
+            {
+              "when": {"--subtract-grm": true},
+              "requires": ["--grm"],
+              "reason": "a subtraction without the primary GRM cannot take effect; the legacy path failed at runtime opening the empty prefix and the new CLI rejects it at parse time"
+            },
+            {
+              "when": {"--input-format": true},
+              "requires": ["--grm"],
+              "reason": "the format spelling is only read when GRM files are opened; without --grm or --mgrm the workflow constructs the GRM from the genotypes, so the spelling must not silently do nothing"
+            },
+            {
+              "when": {"--inbred": true},
+              "rejects": ["--grm", "--mgrm"],
+              "reason": "the inbred diagonal spells how the constructed GRM is built; with a GRM input nothing is constructed, so the combination is a parse-time usage error instead of a silent no-op"
+            }
+          ],
+          "mutually_exclusive": [
+            {"options": ["--grm", "--mgrm"], "reason": "at most one GRM input; without either the workflow constructs the GRM from the PLINK genotypes"},
+            {"options": ["--priors-var", "--fixed-var"], "reason": "both spellings fill one component-value list, as in the REML command"}
+          ],
+          "config": "the phenotype fields come from the shared PhenoCovarOptions slice and the marker/sample filters from the shared GenotypeInputOptions slice; association_only_ and the actual-genotype mode stay unset",
+          "artifacts": [
+            {"suffix": ".mlma", "condition": "every run; the per-marker association table"}
+          ],
+          "oracle_tests": [
+            "analysis.mlma_oracle.mlma",
+            "analysis.mlma_internal_grm",
+            "analysis.mlma_matrix.mgrm_covariates",
+            "analysis.mlma_matrix.subtract",
+            "cli.next_mlma.artifacts"
+          ]
+        },
+        "loco": {
+          "syntax": "gcta64 mlma loco [options]",
+          "required_options": ["--out", "--pheno"],
+          "options": {
+            "--mpheno": {
+              "range": {"min": 1},
+              "default": 1,
+              "config": "selected_trait_ (1-based phenotype column; default 1, exactly like the bare legacy --mlma-loco)"
+            },
+            "--grm": {
+              "values": ["<prefix>"],
+              "default": null,
+              "config": "grm_file_ (single-GRM input; at most one of --grm/--mgrm, none = construct the leave-one-chromosome-out GRMs from the genotypes)"
+            },
+            "--mgrm": {
+              "values": ["<list>"],
+              "default": null,
+              "config": "grm_file_ with multi_grm_=true (multi-GRM input; at most one of --grm/--mgrm; incompatible with --subtract-grm)"
+            },
+            "--input-format": {
+              "values": ["binary", "gz"],
+              "default": "binary",
+              "config": "input_binary_ (the legacy --grm-gz/--mgrm-gz spellings); requires a GRM input, so the constructed-GRM mode cannot carry a stale format spelling"
+            },
+            "--subtract-grm": {
+              "values": ["<prefix>"],
+              "default": null,
+              "config": "subtract_grm_file_ (secondary GRM the primary --grm subtracts); requires --grm and rejects --mgrm"
+            },
+            "--inbred": {
+              "values": [false, true],
+              "default": false,
+              "config": "inbred_ (inbred diagonal of the constructed GRMs; no legacy run reaches this field); rejected beside --grm/--mgrm, because nothing is constructed when a GRM input is read"
+            },
+            "--no-adjust-covariates": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_adjust_covariates_ (merges the legacy --mlma-no-adj-covar and --mlma-no-preadj-covar spellings, which set one field)"
+            },
+            "--algorithm": {
+              "values": [0, 1, 2],
+              "default": 0,
+              "config": "reml_method_ (0 AI-REML, 1 Fisher-scoring, 2 EM)"
+            },
+            "--maxit": {
+              "range": {"min": 1, "max": 10000},
+              "default": 100,
+              "config": "max_iterations_"
+            },
+            "--priors": {
+              "values": ["<one or more proportions in [-10, 1]>"],
+              "default": null,
+              "config": "prior_proportions_"
+            },
+            "--priors-var": {
+              "values": ["<one or more finite component values, negative allowed>"],
+              "default": null,
+              "config": "prior_variances_; mutually exclusive with --fixed-var"
+            },
+            "--fixed-var": {
+              "values": ["<one or more finite component values>"],
+              "default": null,
+              "config": "prior_variances_ with fixed_variance_=true; mutually exclusive with --priors-var"
+            },
+            "--no-constrain": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_constraint_"
+            },
+            "--within-family": {
+              "values": [false, true],
+              "default": false,
+              "config": "within_family_"
+            },
+            "--inversion": {
+              "values": [0, 1, 2, 3, 4, 5],
+              "default": 0,
+              "config": "inversion_.method_ (0 default LLT, 1 LLT, 2 LU, 3 QR, 4 fallback QR, 5 SVD)"
+            },
+            "--diag-adj": {
+              "values": [0, 1, 2],
+              "default": 0,
+              "config": "inversion_.diagonal_adjustment_ (0 none, 1 diagonal value, 2 bending)"
+            },
+            "--diag-mul": {
+              "values": ["<finite real>"],
+              "default": 0.01,
+              "config": "inversion_.diagonal_multiplier_"
+            },
+            "--force-converge": {
+              "values": [false, true],
+              "default": false,
+              "config": "force_converge_"
+            },
+            "--allow-no-converge": {
+              "values": [false, true],
+              "default": false,
+              "config": "no_converge_"
+            },
+            "--amzvc": {
+              "values": [false, true],
+              "default": false,
+              "config": "allow_constrained_run_"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--subtract-grm": true, "--mgrm": true},
+              "rejects": ["--mgrm"],
+              "reason": "the subtraction pair is --grm plus --subtract-grm; the legacy path hard-errored the --mgrm combination at runtime (exit 1, after the log opened) and the new CLI rejects it at parse time"
+            },
+            {
+              "when": {"--subtract-grm": true},
+              "requires": ["--grm"],
+              "reason": "a subtraction without the primary GRM cannot take effect; the legacy path failed at runtime opening the empty prefix and the new CLI rejects it at parse time"
+            },
+            {
+              "when": {"--input-format": true},
+              "requires": ["--grm"],
+              "reason": "the format spelling is only read when GRM files are opened; without --grm or --mgrm the workflow constructs the GRM from the genotypes, so the spelling must not silently do nothing"
+            },
+            {
+              "when": {"--inbred": true},
+              "rejects": ["--grm", "--mgrm"],
+              "reason": "the inbred diagonal spells how the constructed GRM is built; with a GRM input nothing is constructed, so the combination is a parse-time usage error instead of a silent no-op"
+            }
+          ],
+          "mutually_exclusive": [
+            {"options": ["--grm", "--mgrm"], "reason": "at most one GRM input; without either the workflow constructs the leave-one-chromosome-out GRMs from the PLINK genotypes"},
+            {"options": ["--priors-var", "--fixed-var"], "reason": "both spellings fill one component-value list, as in the REML command"}
+          ],
+          "config": "the phenotype fields come from the shared PhenoCovarOptions slice and the marker/sample filters from the shared GenotypeInputOptions slice; association_only_ and the actual-genotype mode stay unset",
+          "artifacts": [
+            {"suffix": ".loco.mlma", "condition": "every run; the per-marker association table"}
+          ],
+          "oracle_tests": [
+            "analysis.mlma_loco_oracle",
+            "workflow.mlma_loco",
+            "analysis.mlma_matrix.loco_covariates",
+            "cli.next_mlma.artifacts"
+          ]
+        }
+      },
+      "error_oracle_tests": ["analysis.mlma_matrix.errors", "cli.flag_error.mlma"],
+      "legacy_flags": {
+        "--mlma": {
+          "kind": "command_alias",
+          "new_cli": "mlma model",
+          "commands": ["model"],
+          "notes": "the trigger becomes the command word; the constructed-GRM mode of the bare legacy trigger is the default when no GRM input is given"
+        },
+        "--mlma-loco": {
+          "kind": "command_alias",
+          "new_cli": "mlma loco",
+          "commands": ["loco"],
+          "notes": "the trigger becomes the command word; the leave-one-chromosome-out artifacts stay <out>.loco.mlma under the new command"
+        },
+        "--mlma-subtract-grm": {
+          "kind": "rename",
+          "new_cli": "--subtract-grm",
+          "commands": ["model", "loco"],
+          "notes": "the --mlma prefix drops; the pairing rules (--grm required, --mgrm rejected) become parse-time usage errors, where the legacy path failed at runtime"
+        },
+        "--mlma-no-adj-covar": {
+          "kind": "rename",
+          "new_cli": "--no-adjust-covariates",
+          "commands": ["model", "loco"],
+          "notes": "the deprecated legacy spelling whose echo asked for --mlma-no-preadj-covar; both set the same workflow field, so one new name replaces them"
+        },
+        "--mlma-no-preadj-covar": {
+          "kind": "rename",
+          "new_cli": "--no-adjust-covariates",
+          "commands": ["model", "loco"],
+          "notes": "both legacy spellings set mlma_no_adj_covar_; the new spelling merges them"
+        }
+      },
+      "legacy_flag_prefixes": ["--mlma"],
+      "legacy_flag_extras": [],
+      "expected_legacy_flag_count": 5,
+      "shared_legacy_flags": {
+        "--bfile": {
+          "new_cli": "--bfile",
+          "role": "genotype input slice, required on every MLMA command; shared with the GRM-input/COJO families; claimed by none yet"
+        },
+        "--mbfile": {
+          "new_cli": "--mbfile",
+          "role": "genotype input slice, PLINK fileset list; claimed by none yet"
+        },
+        "--grm": {
+          "new_cli": "--grm",
+          "role": "GRM-input slice, binary default spelling, optional for MLMA because the workflow constructs the GRM from the genotypes; shared with the GRM-input/REML/HE families; claimed by none yet"
+        },
+        "--grm-bin": {
+          "new_cli": "--grm",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --grm; claimed by none yet"
+        },
+        "--grm-gz": {
+          "new_cli": "--grm --input-format gz",
+          "role": "GRM-input slice, gz spelling expressed through the unified --input-format; claimed by none yet"
+        },
+        "--mgrm": {
+          "new_cli": "--mgrm",
+          "role": "GRM-input slice, multi-GRM list, optional for MLMA and incompatible with --subtract-grm; claimed by none yet"
+        },
+        "--mgrm-bin": {
+          "new_cli": "--mgrm",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm; claimed by none yet"
+        },
+        "--mgrm-gz": {
+          "new_cli": "--mgrm --input-format gz",
+          "role": "GRM-input slice, gz spelling expressed through the unified --input-format; claimed by none yet"
+        },
+        "--pheno": {
+          "new_cli": "--pheno",
+          "role": "phenotype slice, required on every MLMA command; shared with the REML/HE families; claimed by none yet"
+        },
+        "--mpheno": {
+          "new_cli": "--mpheno",
+          "role": "phenotype slice trait column (default 1); shared with the REML/HE univariate families; claimed by none yet"
+        },
+        "--qcovar": {
+          "new_cli": "--qcovar",
+          "role": "quantitative covariate slice shared with the REML/HE families; claimed by none yet"
+        },
+        "--covar": {
+          "new_cli": "--covar",
+          "role": "discrete covariate slice shared with the REML/HE families; claimed by none yet"
+        },
+        "--keep": {
+          "new_cli": "--keep",
+          "role": "sample filter slice of the shared loader; for MLMA the genotype-side spelling (the GrmInputOptions filter fields stay unset); claimed by none yet"
+        },
+        "--remove": {
+          "new_cli": "--remove",
+          "role": "sample filter slice of the shared loader; genotype-side spelling, as --keep; claimed by none yet"
+        },
+        "--make-grm-inbred": {
+          "new_cli": "--inbred",
+          "role": "GRM construction mode of the constructed GRM; the legacy dispatch always ran the GRM construction for this trigger, so no legacy MLMA run reaches the field and the new spelling is pinned by a next-side smoke run",
+          "owner": "grm_build"
+        },
+        "--reml-alg": {
+          "new_cli": "--algorithm",
+          "role": "solver slice algorithm shared with the REML univariate/bivariate families",
+          "owner": "reml_univariate"
+        },
+        "--reml-maxit": {
+          "new_cli": "--maxit",
+          "role": "solver slice iteration cap shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-priors": {
+          "new_cli": "--priors",
+          "role": "solver slice initial proportions shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-priors-var": {
+          "new_cli": "--priors-var",
+          "role": "solver slice initial component values shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-fixed-var": {
+          "new_cli": "--fixed-var",
+          "role": "solver slice fixed component values shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-no-constrain": {
+          "new_cli": "--no-constrain",
+          "role": "solver slice constraint switch shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-wfam": {
+          "new_cli": "--within-family",
+          "role": "within-family model shared with the REML univariate family",
+          "owner": "reml_univariate"
+        },
+        "--reml-inv-mtd": {
+          "new_cli": "--inversion",
+          "role": "solver slice inversion policy shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-diagV-adj": {
+          "new_cli": "--diag-adj",
+          "role": "solver slice diagonal adjustment shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-diag-mul": {
+          "new_cli": "--diag-mul",
+          "role": "solver slice diagonal factor shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-force-converge": {
+          "new_cli": "--force-converge",
+          "role": "solver slice convergence override shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-allow-no-converge": {
+          "new_cli": "--allow-no-converge",
+          "role": "solver slice no-converge reporting shared with the REML families",
+          "owner": "reml_univariate"
+        },
+        "--reml-amzvc": {
+          "new_cli": "--amzvc",
+          "role": "solver slice constrained fallback shared with the REML families",
+          "owner": "reml_univariate"
+        }
+      },
+      "interactions": [
+        {
+          "id": "internal-grm-construction",
+          "legacy": "the bare --mlma trigger read no GRM input and the workflow constructed the GRM from the loaded PLINK genotypes (make_grm_mkl)",
+          "resolution": "preserved: --grm/--mgrm are optional and at most one; without either, both actions construct the GRM from the genotypes, and --input-format requires a GRM input so the construction mode cannot carry a stale format spelling",
+          "oracle_tests": ["analysis.mlma_internal_grm", "workflow.mlma", "cli.mlma_cli", "cli.next_mlma.artifacts"],
+          "coverage_note": "analysis.mlma_internal_grm pins the constructed-GRM numerics on the shared oracle, workflow.mlma pins the legacy trigger, cli.mlma_cli pins the optional input rule and the --input-format rejection without a GRM, and the model_constructed scenario of cli.next_mlma.artifacts pins byte identity"
+        },
+        {
+          "id": "inbred-construction-mode",
+          "legacy": "--make-grm-inbred set the make-grm trigger, so the legacy dispatch always ran the GRM construction instead of MLMA; MLMAWorkflow::Options.inbred_ stayed unreachable from the legacy command line",
+          "resolution": "--inbred keeps the workflow capability reachable under mlma model/loco and is mode-exclusive: beside --grm/--mgrm it is a parse-time usage error (exit 2, no log), because nothing is constructed when a GRM input is read; without a GRM input it is pinned by a next-side smoke run instead of a byte comparison because no legacy equivalent exists",
+          "oracle_tests": ["cli.mlma_cli", "cli.next_mlma.artifacts"],
+          "coverage_note": "cli.mlma_cli pins the typed mapping, the default and the grm/mgrm rejections, cli.next_mlma.errors pins the exit-2-without-log contract of the inbred_with_grm combination, and the model_constructed_inbred_next smoke run of cli.next_mlma.artifacts pins that the option reaches the workflow and writes the full association table"
+        },
+        {
+          "id": "subtract-grm-pairing",
+          "legacy": "--mlma-subtract-grm subtracted a secondary GRM from the primary --grm; with --mgrm it hard-errored at runtime (exit 1, after the log opened) and without --grm it failed opening the empty prefix",
+          "resolution": "the pair rules move to parse time (exit 2, no log): --subtract-grm requires --grm and rejects --mgrm; the runtime subtraction itself is unchanged",
+          "oracle_tests": ["analysis.mlma_matrix.errors", "analysis.mlma_oracle.subtract", "analysis.mlma_matrix.subtract", "cli.mlma_cli", "cli.next_mlma.errors", "cli.next_mlma.artifacts"],
+          "coverage_note": "the subtract_with_mgrm oracle pins the legacy diagnostic on the legacy path, cli.mlma_cli and cli.next_mlma.errors pin the parse-time rejections, and the model_subtract scenario of cli.next_mlma.artifacts pins the subtraction byte for byte"
+        },
+        {
+          "id": "grm-format-spellings",
+          "legacy": "--grm-bin/--mgrm-bin spelled the binary default and --grm-gz/--mgrm-gz the gz readers of the shared GRM input",
+          "resolution": "one unified --input-format (binary default, gz) as in the REML commands; the alias spellings merge into --grm/--mgrm with the format spelling",
+          "oracle_tests": ["cli.mlma_cli", "cli.next_mlma.artifacts"],
+          "coverage_note": "cli.mlma_cli pins the typed values and the default, and the model_grm_gz scenario of cli.next_mlma.artifacts pins `--grm-gz` vs `--grm --input-format gz` byte for byte"
+        },
+        {
+          "id": "no-adjust-aliases",
+          "legacy": "--mlma-no-adj-covar (with a deprecation echo) and --mlma-no-preadj-covar set the same workflow field and only took effect with a covariate input",
+          "resolution": "one --no-adjust-covariates spelling replaces both; the covariate-only effect stays in the workflow, so both legacy spellings are byte-identical to the new run",
+          "oracle_tests": ["analysis.mlma_oracle.no_adjust", "analysis.mlma_oracle.no_preadj", "analysis.mlma_matrix.no_adjust", "cli.next_mlma.artifacts"],
+          "coverage_note": "the two legacy oracles pin both spellings against the numerical oracle, and the no_adjust scenario of cli.next_mlma.artifacts pins both legacy runs against the new one"
+        },
+        {
+          "id": "disabled-option-suppression",
+          "legacy": "the MLMA dispatch warned that --gxe, --update-sex, --grm-adj, --dc, --reml-est-fix, --reml-est-fix-varcov, --reml-pred-rand and --cvblup are disabled in this analysis, and --grm-cutoff beside --bfile hard-errored",
+          "resolution": "the whole warning surface is removed by omission: none of the spellings is registered, so every such option is a parse-time usage error (exit 2, no log) instead of a disabled-option warning or a silent no-op",
+          "oracle_tests": ["cli.mlma_cli", "cli.next_mlma.errors"],
+          "coverage_note": "cli.mlma_cli pins the parser-level rejections of the full surface and cli.next_mlma.errors pins the exit-2-without-log contract on the real binary"
+        },
+        {
+          "id": "reml-only-solver-fields",
+          "legacy": "the likelihood-ratio pair (--reml-lrt/--reml-no-lrt), the pre-iteration pair (--reml-bending/--reml-diag-one), --prevalence, --gxqe and --reml-res-diag have no MLMA workflow fields; the legacy parser still accepted most of them unread",
+          "resolution": "the RemlSolverScope::Mlma registration offers exactly the MLMA-readable solver fields and every other spelling is a parse-time usage error; the REML and HE registrations and help output stay unchanged",
+          "oracle_tests": ["cli.mlma_cli", "cli.next_mlma.errors", "cli.reml_cli", "cli.he_cli"],
+          "coverage_note": "cli.mlma_cli pins the rejections and the help absence, cli.next_mlma.errors pins the binary contract, and cli.reml_cli/cli.he_cli keep pinning the unchanged REML/HE registration the shared helper still provides"
+        },
+        {
+          "id": "shared-solver-slice",
+          "legacy": "the MLMA analysis read the same --reml-* modifiers as the REML fits (algorithm, iterations, priors, fixed variances, constraint, inversion policy, convergence handling, wfam)",
+          "resolution": "one RemlSolverOptions slice serves both families: the Mlma scope registers the shared subset in the same order, and the differential pins byte identity for algorithm/EM, priors, fixed variances, inversion, no-constrain, force-converge, allow-no-converge and wfam",
+          "oracle_tests": ["analysis.mlma_oracle.mlma", "cli.legacy.differential", "cli.mlma_cli", "cli.next_mlma.artifacts"],
+          "coverage_note": "analysis.mlma_oracle.mlma and cli.legacy.differential pin the legacy modifier semantics, cli.mlma_cli pins the typed mapping, and the model_solver/model_solver_flags/model_diagonal scenarios of cli.next_mlma.artifacts pin the renamed spellings byte for byte"
+        },
+        {
+          "id": "loco-single-chromosome",
+          "legacy": "--mlma-loco on a genotype set with a single chromosome hard-errored at runtime (exit 1) because the leave-one-chromosome-out analysis requires at least two",
+          "resolution": "unchanged workflow behavior: still a runtime error with the legacy diagnostic; no parse-time rule is added",
+          "oracle_tests": ["analysis.mlma_matrix.errors", "cli.next_mlma.errors"],
+          "coverage_note": "the loco_single_chromosome oracle pins the legacy diagnostic on the shared path and cli.next_mlma.errors pins the exit-1-with-log contract"
+        }
+      ],
+      "required_interactions": [
+        "internal-grm-construction",
+        "inbred-construction-mode",
+        "subtract-grm-pairing",
+        "grm-format-spellings",
+        "no-adjust-aliases",
+        "disabled-option-suppression",
+        "reml-only-solver-fields",
+        "shared-solver-slice",
+        "loco-single-chromosome"
+      ]
     }
   }
 }

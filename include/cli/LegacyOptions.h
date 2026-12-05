@@ -4,6 +4,7 @@ namespace cli {
 struct CojoCommand;
 struct GrmCommand;
 struct HeCommand;
+struct MlmaCommand;
 struct RemlCommand;
 } // namespace cli
 
@@ -33,3 +34,11 @@ void run_reml_command(const cli::RemlCommand& command);
 // keep the legacy diagnostics and exit code; usage errors never reach this
 // function.
 void run_he_command(const cli::HeCommand& command);
+
+// Runs one parsed new-CLI MLMA command through MLMAWorkflow::run or
+// run_loco directly, like the legacy --mlma/--mlma-loco dispatch; the PLINK
+// genotype input is loaded through the shared loader the legacy path uses,
+// and the workflow constructs the GRM itself when no GRM input is given.
+// Runtime errors keep the legacy diagnostics and exit code; usage errors
+// never reach this function.
+void run_mlma_command(const cli::MlmaCommand& command);

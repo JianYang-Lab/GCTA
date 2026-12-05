@@ -7,6 +7,7 @@
 #include "cli/CojoCli.h"
 #include "cli/GrmCli.h"
 #include "cli/HeCli.h"
+#include "cli/MlmaCli.h"
 #include "cli/RemlCli.h"
 
 #include "infra/Logger.h"
@@ -21,7 +22,7 @@ int run_next(int argc, char* argv[]) {
                     "gcta64 next cojo select|joint [options] | gcta64 next cojo cond <snplist> "
                     "[options] | gcta64 next cojo sblup <lambda> [options] | "
                     "gcta64 next grm build [options] | gcta64 next reml univariate [options] | "
-                    "gcta64 next he univariate [options]");
+                    "gcta64 next he univariate [options] | gcta64 next mlma model [options]");
         return 2;
     }
     const std::string command = argv[2];
@@ -29,10 +30,11 @@ int run_next(int argc, char* argv[]) {
     if (command == "grm") return run_next_grm(argc, argv);
     if (command == "reml") return run_next_reml(argc, argv);
     if (command == "he") return run_next_he(argc, argv);
-    LOGGER.m(0, "Error: next requires a cojo, grm, reml or he command: "
+    if (command == "mlma") return run_next_mlma(argc, argv);
+    LOGGER.m(0, "Error: next requires a cojo, grm, reml, he or mlma command: "
                 "gcta64 next cojo select|joint|cond|sblup [options] | "
                 "gcta64 next grm build [options] | gcta64 next reml univariate [options] | "
-                "gcta64 next he univariate [options]");
+                "gcta64 next he univariate [options] | gcta64 next mlma model [options]");
     return 2;
 }
 
