@@ -215,10 +215,4 @@ class GRM {
     int blas_num_n_sample_block_ = 0;
 
     GenoBufItem* gbufitems_ = nullptr;
-
-    // Just for testing
-#ifndef NDEBUG
-    FILE* o_geno0;
-    FILE* o_mask0;
-#endif
 };

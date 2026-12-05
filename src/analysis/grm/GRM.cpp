@@ -849,11 +849,6 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
     }
 
     output_id();
-
-#ifndef NDEBUG
-    o_geno0 = fopen("./test.bin", "wb");
-    o_mask0 = fopen("./test_mask.bin", "wb");
-#endif
 }
 
 void GRM::output_id() {
@@ -1043,11 +1038,6 @@ void GRM::deduce_grm() {
     } else {
         LOGGER.i(0, "Saving GRM...");
     }
-    // Just for test
-#ifndef NDEBUG
-    fclose(o_geno0);
-    fclose(o_mask0);
-#endif
 
     FILE *grm_out, *n_out;
     if (is_sparse) {
