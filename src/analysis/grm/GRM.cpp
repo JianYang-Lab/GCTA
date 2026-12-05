@@ -804,6 +804,14 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
 
     num_pair_entries_ = fill_n;
 
+    blas_num_part_ = static_cast<int>(num_individual_);
+    blas_num_total_ = static_cast<int>(part_keep_indices_.second) + 1;
+    blas_n_sample_ = blas_num_total_;
+    blas_s_n_ = blas_num_total_ - blas_num_part_;
+    blas_bytes_std_geno_ = static_cast<int>(sizeof(double)) * blas_n_sample_;
+    const int blas_marker_per_n = static_cast<int>(sizeof(uintptr_t)) * CHAR_BIT;
+    blas_num_n_sample_block_ = (blas_num_total_ + blas_marker_per_n - 1) / blas_marker_per_n;
+
     sub_miss_ = new uint32_t[index_keep_.size() + 64]();
 
     // calculate each index in pair thread;
@@ -902,11 +910,13 @@ uint32_t popcounts(uint64_t dw) {
 void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>& marker_index) {
     int num_marker = marker_index.size();
 
-    static int num_part = part_keep_indices_.second - part_keep_indices_.first + 1;
-    static int num_total = part_keep_indices_.second + 1;
-    static int n_sample = num_total;
-    static int s_n = num_total - num_part;
-    static int bytes_std_geno = sizeof(double) * n_sample;
+    // Local views of the instance geometry; the values used to be function-
+    // local statics, which would leak across in-process GRM instances.
+    const int num_part = blas_num_part_;
+    const int num_total = blas_num_total_;
+    const int n_sample = blas_n_sample_;
+    const int s_n = blas_s_n_;
+    const int bytes_std_geno = blas_bytes_std_geno_;
 
     #pragma omp parallel for
     for (int i = 0; i < num_marker; i++) {
@@ -957,7 +967,7 @@ void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
     if (!no_missing) {
         const int marker_per_n = sizeof(uintptr_t) * CHAR_BIT;
         int num_nblock = (cur_num_valid_markers + marker_per_n - 1) / marker_per_n;
-        static int num_n_sample_block = (num_total + marker_per_n - 1) / marker_per_n;
+        const int num_n_sample_block = blas_num_n_sample_block_;
         auto* sample_miss = new uintptr_t[num_n_sample_block * marker_per_n];
         for (int i = 0; i < num_nblock; i++) {
             int last_index = marker_per_n * (i + 1);
@@ -1489,6 +1499,111 @@ void GRM::process_subtract(const OperationOptions& options) {
     grm.subtract_grm(options.grm_list_file_, options.output_prefix_);
 }
 
+void GRM::set_construction_options(const ConstructionOptions& options) {
+    // Typed next-CLI construction shares the module state with the legacy
+    // entry; clear it so repeated in-process calls cannot inherit another
+    // operation's input or modifiers.
+    options_.clear();
+    options_d_.clear();
+    options_b_.clear();
+    process_functions_.clear();
+    options_["out"] = options.output_prefix_;
+    options_["num_parts"] = std::to_string(options.num_parts_);
+    options_["cur_part"] = std::to_string(options.part_);
+    options_["use_blas"] = "yes";
+    options_b_["isDominance"] = options.dominance_;
+    options_b_["isMtd"] = options.algorithm_ > 0;
+    if (options.sparse_) {
+        options_d_["sparse_cutoff"] = options.sparse_cutoff_;
+    }
+}
+
+void GRM::set_big_k_options(const BigKOptions& options) {
+    options_.clear();
+    options_d_.clear();
+    options_b_.clear();
+    process_functions_.clear();
+    options_["out"] = options.output_prefix_;
+    options_["grm_file"] = options.grm_file_;
+    if (!options.keep_file_.empty()) options_["keep_file"] = options.keep_file_;
+    if (!options.remove_file_.empty()) options_["remove_file"] = options.remove_file_;
+    options_d_["grm_cutoff"] = options.cutoff_;
+    options_b_["sparse"] = options.sparse_;
+    if (options.has_custom_value_) {
+        options_d_["grm_set_value"] = options.custom_value_;
+    }
+}
+
+void GRM::process_construction(const ConstructionOptions& options) {
+    // The typed loaders set the same static state the legacy registration
+    // builds from flags; the additive/dominance autosome forcing and the
+    // X-chromosome selection follow the legacy modifiers.
+    Pheno::InputOptions pheno_input;
+    pheno_input.bfile_ = options.bfile_;
+    pheno_input.mbfile_ = options.mbfile_;
+    pheno_input.keep_file_ = options.keep_file_;
+    pheno_input.remove_file_ = options.remove_file_;
+    pheno_input.update_sex_file_ = options.update_sex_file_;
+    Pheno::configure_input(pheno_input);
+
+    Marker::InputOptions marker_input;
+    marker_input.bfile_ = options.bfile_;
+    marker_input.mbfile_ = options.mbfile_;
+    marker_input.extract_file_ = options.extract_file_;
+    marker_input.exclude_file_ = options.exclude_file_;
+    marker_input.update_ref_allele_file_ = options.update_ref_allele_file_;
+    marker_input.autosome_num_ = options.autosome_num_;
+    marker_input.chromosome_ = options.chromosome_;
+    marker_input.autosome_ = options.xchr_ ? options.autosome_ : true;
+    Marker::configure_input(marker_input);
+
+    Geno::InputOptions geno_input;
+    geno_input.bfile_ = options.bfile_;
+    geno_input.mbfile_ = options.mbfile_;
+    geno_input.maf_ = options.maf_;
+    geno_input.max_maf_ = options.max_maf_;
+    geno_input.geno_rate_ = options.geno_rate_;
+    geno_input.dosage_compensation_ = options.dosage_compensation_;
+    geno_input.update_freq_file_ = options.update_freq_file_;
+    Geno::configure_input(geno_input);
+
+    set_construction_options(options);
+
+    if (options.xchr_) {
+        LOGGER.i(0, "Note: this function takes X chromosome as non-PAR region.");
+    } else {
+        LOGGER.i(0, "Note: GRM is computed using the SNPs on the autosomes.");
+    }
+    run_make_grm(options.xchr_);
+}
+
+void GRM::process_big_k(const BigKOptions& options) {
+    set_big_k_options(options);
+    run_make_fam();
+}
+
+void GRM::run_make_grm(bool xchr) {
+    Pheno pheno;
+    Marker marker;
+    GRM grm(&pheno, &marker);
+    if (xchr) {
+        grm.process_make_grmx();
+    } else {
+        grm.process_make_grm();
+    }
+}
+
+void GRM::run_make_fam() {
+    GRM grm;
+    float* grm_value = nullptr;
+    float value;
+    if (options_d_.find("grm_set_value") != options_d_.end()) {
+        value = options_d_["grm_set_value"];
+        grm_value = &value;
+    }
+    grm.prune_fam(options_d_["grm_cutoff"], options_b_["sparse"], grm_value);
+}
+
 void GRM::process_make_grm() {
     n_marker_block_ = 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
@@ -1552,20 +1667,13 @@ void GRM::process_main() {
     for (auto& process_function : process_functions_) {
         if (process_function == "make_grm") {
             LOGGER.i(0, "Note: GRM is computed using the SNPs on the autosomes.");
-            Pheno pheno;
-            Marker marker;
-            GRM grm(&pheno, &marker);
-            grm.process_make_grm();
+            run_make_grm(false);
             return;
         }
 
         if (process_function == "make_grmx") {
             LOGGER.i(0, "Note: this function takes X chromosome as non-PAR region.");
-
-            Pheno pheno;
-            Marker marker;
-            GRM grm(&pheno, &marker);
-            grm.process_make_grmx();
+            run_make_grm(true);
             return;
         }
 
@@ -1579,14 +1687,7 @@ void GRM::process_main() {
         }
 
         if (process_function == "make_fam") {
-            GRM grm;
-            float* grm_value = nullptr;
-            float value;
-            if (options_d_.find("grm_set_value") != options_d_.end()) {
-                value = options_d_["grm_set_value"];
-                grm_value = &value;
-            }
-            grm.prune_fam(options_d_["grm_cutoff"], options_b_["sparse"], grm_value);
+            run_make_fam();
         }
 
         if (process_function == "unify_grm") {

@@ -1394,3 +1394,51 @@ int Marker::register_option(std::map<std::string, std::vector<std::string>>& opt
 void Marker::process_main() {
     LOGGER.e(0, "marker has no main process this time.");
 }
+
+void Marker::configure_input(const InputOptions& options) {
+    // Clear the loader state first so repeated in-process runs cannot inherit
+    // input files or modifiers from a previous one.
+    options_.clear();
+    options_i_.clear();
+
+    if (!options.bfile_.empty()) {
+        options_["marker_file"] = options.bfile_ + ".bim";
+    }
+    if (!options.mbfile_.empty()) {
+        // The loader stores the multi-fileset list as one tab-joined string;
+        // reuse the shared list reader for identical parsing and dedup.
+        std::map<std::string, std::vector<std::string>> mbfile_option;
+        mbfile_option["--mbfile"] = {options.mbfile_};
+        add_m_file_lists_option("m_file", ".bim", "--mbfile", mbfile_option, options_);
+    }
+    if (!options.extract_file_.empty()) {
+        options_["extract_file"] = options.extract_file_;
+    }
+    if (!options.exclude_file_.empty()) {
+        options_["exclude_file"] = options.exclude_file_;
+    }
+    if (!options.update_ref_allele_file_.empty()) {
+        options_["update_ref_allele_file"] = options.update_ref_allele_file_;
+    }
+
+    options_i_["last_chr_autosome"] = options.autosome_num_;
+    // include the x y xy MT
+    options_i_["last_chr"] = options.autosome_num_ + 4;
+
+    if (options.chromosome_ != 0) {
+        if (options.chromosome_ < 0 || options.chromosome_ > options_i_["last_chr"]) {
+            LOGGER.e(0, "the value specified for --chr is out of the accepted range.");
+        }
+        if (options.autosome_ && (options.chromosome_ < 1 || options.chromosome_ > options.autosome_num_)) {
+            LOGGER.e(0, "the chromosome number specified for --chr is not within the range for the autosomes (i.e., 1 to 22)");
+        }
+        options_i_["start_chr"] = options.chromosome_;
+        options_i_["end_chr"] = options.chromosome_;
+    } else if (options.autosome_) {
+        options_i_["start_chr"] = 1;
+        options_i_["end_chr"] = options.autosome_num_;
+    } else {
+        options_i_["start_chr"] = 0;
+        options_i_["end_chr"] = options_i_["last_chr"];
+    }
+}

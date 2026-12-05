@@ -779,3 +779,29 @@ int Pheno::register_option(std::map<std::string, std::vector<std::string>>& opti
 void Pheno::process_main() {
     LOGGER.e(0, "phenotype has no main process this time.");
 }
+
+void Pheno::configure_input(const InputOptions& options) {
+    // Clear the loader state first so repeated in-process runs cannot inherit
+    // input files or modifiers from a previous one.
+    options_.clear();
+
+    if (!options.bfile_.empty()) {
+        options_["pheno_file"] = options.bfile_ + ".fam";
+    }
+    if (!options.mbfile_.empty()) {
+        // The loader stores the multi-fileset list as one tab-joined string;
+        // reuse the shared list reader for identical parsing and dedup.
+        std::map<std::string, std::vector<std::string>> mbfile_option;
+        mbfile_option["--mbfile"] = {options.mbfile_};
+        add_m_file_lists_option("mpheno_file", ".fam", "--mbfile", mbfile_option, options_);
+    }
+    if (!options.keep_file_.empty()) {
+        options_["keep_file"] = options.keep_file_;
+    }
+    if (!options.remove_file_.empty()) {
+        options_["remove_file"] = options.remove_file_;
+    }
+    if (!options.update_sex_file_.empty()) {
+        options_["sex_file"] = options.update_sex_file_;
+    }
+}

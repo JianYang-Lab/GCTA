@@ -128,7 +128,9 @@ diagonal is retained. It takes exactly one GRM (`--mgrm` is rejected) and
 writes the standard binary/gzip GRM artifacts.
 
 This command deliberately does not claim the distinct v2 `GRM::prune_fam`
-semantics of `--make-bK-sparse` or the two-value v2 `--make-bK` form.
+semantics of `--make-bK-sparse` or the two-value v2 `--make-bK` form; the
+[GRM v2 family](grm_v2.md) now implements them as `prune-big-k --sparse` and
+`--set-value` on the same command.
 
 ### `grm pca <pcs>`
 
@@ -222,49 +224,53 @@ is introduced: in particular, singleton detail is inherent, alignment never
 pretends to honour `--out` as an artifact prefix, and PCA does not accept
 options that its legacy mapping ignored.
 
-## Deferred v2 construction capabilities
+## Deferred v2 construction capabilities (now implemented)
 
 `--make-grm-part`, `--make-grm-d-part`, `--make-grm-xchr-part` and
-`--sparse-cutoff` remain unimplemented in `next`. They belong to the v2 BLAS
-construction pipeline, whose partition selection, dominance/X state and
-sparse output are configured through static module state; they are not GRM
-input operations and cannot be mapped to `GRMConstructionWorkflow` without
-changing the scientific implementation. `--make-grm-d` stays with the v2
-construction flag family for the same reason, and the v2 sparse/custom-value
-big-K form is deferred for its distinct semantics.
+`--sparse-cutoff` were unimplemented in `next` when this slice shipped. They
+belong to the v2 BLAS construction pipeline, whose partition selection,
+dominance/X state and sparse output were configured through static module
+state; they are not GRM input operations and could not be mapped to
+`GRMConstructionWorkflow` without changing the scientific implementation.
+`--make-grm-d` stayed with the v2 construction flag family for the same
+reason, and the v2 sparse/custom-value big-K form was deferred for its
+distinct semantics.
 
-A follow-up must first be a CLI-neutral v2 refactor: add typed configuration
-to `Pheno`/`Marker`/`Geno`/`GRM`, move partition geometry held in function-local
-static variables into the GRM instance, and let the existing registration path
-populate that configuration. Its acceptance gate is the unchanged v2/reference
-suite, including `grm.partitions`, `cli.v2_flags.partitions`, `grm.xchr`,
-`grm.sparse`, `error.grm_partitions` and the v2 flag errors.
+The [GRM v2 family](grm_v2.md) now implements these capabilities: it added
+the typed `GRM::ConstructionOptions`/`BigKOptions` configuration entry
+points, moved the partition geometry out of function-local static state, and
+exposes `next grm build --part/--sparse-cutoff` plus
+`prune-big-k --sparse/--set-value`. The runner resolves the `.part_N_M`
+output suffix before logger creation, initializes threads/BLAS through
+`prepare_next_runtime`, and calls the v2 engine without legacy flag maps or
+the GenotypeData construction loader. Construction-time X-chromosome dosage
+compensation is the distinct `--xchr-dc` option, separate from the
+`grm write --dc` manipulation role. Invalid numeric cutoffs and invalid
+partition combinations are pre-log usage errors instead of the legacy
+runtime diagnostics and overwrite quirks.
 
-Only after that refactor should typed commands add part count/index,
-dominance/X mode and optional sparse cutoff. The runner must resolve the
-`.part_N_M` output suffix before logger creation, initialize threads/BLAS
-through `prepare_next_runtime`, and call the v2 engine without legacy flag maps
-or the GenotypeData construction loader. Construction-time X-chromosome dosage
-compensation needs a distinct option from `grm write --dc`. Invalid numeric
-cutoffs become pre-log usage errors, and invalid partition combinations are
-explicit rather than reproducing overwrite quirks.
-
-The follow-up must compare against the v2 BLAS path at 1/4 threads and retain
-the independent partition/dominance/X oracles; it must not substitute the
-legacy construction baseline. No partial command for these capabilities is
-exposed by this slice.
+This slice still exposes no command for those capabilities; its acceptance
+gate remains the unchanged v2/reference suite, including `grm.partitions`,
+`cli.v2_flags.partitions`, `grm.xchr`, `grm.sparse`,
+`error.grm_partitions` and the v2 flag errors, now supplemented by the
+`grm_v2` differentials that compare the raw v2 flags against the typed
+commands at 1/4 threads without substituting the legacy construction
+baseline.
 
 ## Verification matrix
 
 `cli.grm_input_cli` covers typed defaults/mappings, help, missing inputs,
 conflicts (multi-GRM cutoff, dc without sex), invalid positional counts and
-NaN/Inf/range errors. `cli.next_grm.operations` compares every command's
+NaN/Inf/range errors, plus the v2 big-K modifier contracts (`--sparse`,
+`--set-value`). `cli.next_grm.operations` compares every command's
 primary artifacts against the equivalent existing raw invocation byte for
 byte, with representative 1/4-thread cases; only the separate cross-thread
 PCA eigenvector comparison uses the documented sign normalization.
 `cli.next_grm.operation_errors` checks help=0, pre-log/pre-data usage=2 and
-runtime=1 with logs and existing diagnostics. Existing build and failure
-scenarios remain intact.
+runtime=1 with logs and existing diagnostics. The v2-specific matrix of
+`grm build` and the v2 big-K pruner lives in the `grm_v2` family
+(`cli.next_grm.v2_artifacts`, `cli.next_grm.v2_errors`). Existing build and
+failure scenarios remain intact.
 
 Underlying behavior is also pinned by the existing
 `cli.legacy_commands.grm-conversion`, `grm-manipulate`, `grm-merge`,

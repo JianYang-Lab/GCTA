@@ -4,13 +4,17 @@
 
 Build artifacts use legacy-only construction triggers because bare
 --make-grm dispatches to the separate v2 BLAS path. Input operations select
-the matching legacy workflow or v2 module explicitly. Every primary artifact
-is compared byte for byte; logs and console output are not compared. PCA adds
+the matching legacy workflow or v2 module explicitly. The v2 scenarios run
+the opposite differential: the raw v2 trigger flags are the old side and the
+typed `next grm` commands are the new side. Every primary artifact is
+compared byte for byte; logs and console output are not compared. PCA adds
 only the documented cross-thread eigenvector-sign check. Help exits 0, usage
 errors exit 2 before log/data, and runtime analysis failures keep exit 1.
 """
 
 import argparse
+import functools
+import os
 import shutil
 import struct
 from pathlib import Path
@@ -27,6 +31,8 @@ SCENARIOS = (
     "errors",
     "operations",
     "operation_errors",
+    "v2_artifacts",
+    "v2_errors",
 )
 
 BINARY_ARTIFACTS = (".grm.bin", ".grm.N.bin", ".grm.id")
@@ -90,6 +96,46 @@ def write_extract(work, marker_count):
     extract = Path(work) / "input" / "extracted.txt"
     extract.write_text("".join(f"rs{index}\n" for index in range(0, marker_count, 2)), encoding="utf-8")
     return extract
+
+
+def part_artifacts(total, index, dominance=False):
+    """Primary artifact suffixes of one v2 partition run, with the zero-padded suffix stem."""
+    stem = f".part_{total}_{index:0{len(str(total))}d}" + (".d" if dominance else "")
+    return (f"{stem}.grm.bin", f"{stem}.grm.N.bin", f"{stem}.grm.id")
+
+
+def check_v2_pair(gcta, work, name, action, old_arguments, new_arguments, suffixes, threads=1, reference=None):
+    """One v2 differential row: raw trigger flags against the typed command.
+
+    The old side runs the in-tree binary, the new side runs `next grm`; when
+    `reference` is set, the same raw invocation also runs on the pinned legacy
+    reference binary and its primary artifacts must match the typed output
+    byte for byte as well, so the typed entry point stays identical to the
+    historical v2 implementation.
+    """
+    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+    new_prefix = run_gcta(
+        gcta,
+        work,
+        f"{name}_next",
+        ["next", "grm", action, *new_arguments],
+        threads=threads,
+        thread_flag="--threads",
+    )
+    ref_prefix = None
+    if reference:
+        ref_prefix = run_gcta(reference, work, f"{name}_reference", old_arguments, threads=threads)
+    for suffix in suffixes:
+        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+        assert old_bytes == new_bytes, f"Artifact mismatch for {action}{suffix}: {old_prefix} vs {new_prefix}"
+        if ref_prefix:
+            ref_bytes = Path(f"{ref_prefix}{suffix}").read_bytes()
+            assert new_bytes == ref_bytes, (
+                f"Pinned-reference mismatch for {action}{suffix}: {new_prefix} vs {ref_prefix}"
+            )
+    print(f"Passed next grm {action} v2 equivalence: {name}")
+    return old_prefix, new_prefix
 
 
 def check_artifacts(gcta, work):
@@ -346,6 +392,332 @@ def check_errors(gcta, work):
     assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
     console = (work / "runtime_no_snp.console").read_text(encoding="utf-8")
     assert "no SNP is retained for analysis" in console, console
+
+
+def check_v2_artifacts(gcta, work, reference=None):
+    """Differentials of the typed v2 builder and pruner against the raw v2 flags.
+
+    The old side is the raw v2 trigger spelling (`--make-grm-part`,
+    `--make-grm-d-part`, `--make-grm-xchr-part`, `--make-grm` with
+    `--sparse-cutoff`, `--make-bK-sparse`, the two-value `--make-bK`), the new
+    side is `next grm build --part/--sparse-cutoff` and
+    `next grm prune-big-k --sparse/--set-value`. Both sides run the same v2
+    module, so every primary artifact is byte-identical, including the
+    partition suffix the new parser appends to the output prefix before the
+    log opens. With `reference`, the raw side additionally runs on the pinned
+    legacy reference binary and must reproduce the typed artifacts exactly.
+    """
+    prefix = make_fixture(work)
+    file_list = make_split_fixtures(work)
+    extract = write_extract(work, len(synthetic_markers()))
+    remove = Path(work) / "input" / "v2_remove.txt"
+    remove.write_text("F1 I6\n", encoding="utf-8")
+
+    def pair(work_dir, name, action, old_arguments, new_arguments, suffixes, threads=1):
+        return check_v2_pair(gcta, work_dir, name, action, old_arguments, new_arguments, suffixes, threads, reference)
+
+    pair(
+        work,
+        "part_first",
+        "build",
+        ["--bfile", prefix, "--make-grm-part", 3, 1],
+        ["--bfile", prefix, "--part", 3, 1],
+        part_artifacts(3, 1),
+        threads=4,
+    )
+    pair(
+        work,
+        "part_last",
+        "build",
+        ["--bfile", prefix, "--make-grm-part", 3, 3],
+        ["--bfile", prefix, "--part", 3, 3],
+        part_artifacts(3, 3),
+    )
+    # The suffix pads the index to the decimal width of the total: 12/1 lands
+    # on .part_12_01 on both sides, log included.
+    pair(
+        work,
+        "part_zero_padded",
+        "build",
+        ["--bfile", prefix, "--make-grm-part", 12, 1],
+        ["--bfile", prefix, "--part", 12, 1],
+        part_artifacts(12, 1),
+    )
+    pair(
+        work,
+        "dominance_part",
+        "build",
+        ["--bfile", prefix, "--make-grm-d-part", 2, 1],
+        ["--bfile", prefix, "--part", 2, 1, "--dominance"],
+        part_artifacts(2, 1, dominance=True),
+    )
+    pair(
+        work,
+        "algorithm_part",
+        "build",
+        ["--bfile", prefix, "--make-grm-part", 2, 2, "--make-grm-alg", 1],
+        ["--bfile", prefix, "--part", 2, 2, "--algorithm", 1],
+        part_artifacts(2, 2),
+        threads=4,
+    )
+    pair(
+        work,
+        "shared_filters_part",
+        "build",
+        ["--bfile", prefix, "--make-grm-part", 3, 3, "--extract", extract, "--maf", 0.1, "--remove", remove],
+        ["--bfile", prefix, "--part", 3, 3, "--extract", extract, "--maf", 0.1, "--remove", remove],
+        part_artifacts(3, 3),
+    )
+    pair(
+        work,
+        "geno_part",
+        "build",
+        ["--bfile", prefix, "--geno", 0.8, "--make-grm-part", 2, 1],
+        ["--bfile", prefix, "--geno", 0.8, "--part", 2, 1],
+        part_artifacts(2, 1),
+    )
+    # The remaining shared slice entries feed the construction values, not
+    # only the sample/marker selection: --update-freq replaces the allele
+    # frequencies used for centering and --update-ref-allele flips the
+    # reference alleles the dominance coding reads.
+    markers = synthetic_markers()
+    frequency = Path(work) / "input" / "v2_frequencies.txt"
+    frequency.write_text(
+        "".join(f"rs{index} A {0.2 + 0.05 * (index % 12):.6g}\n" for index in range(len(markers))),
+        encoding="utf-8",
+    )
+    pair(
+        work,
+        "freq_update_part",
+        "build",
+        ["--bfile", prefix, "--update-freq", frequency, "--make-grm-part", 2, 2],
+        ["--bfile", prefix, "--update-freq", frequency, "--part", 2, 2],
+        part_artifacts(2, 2),
+        threads=4,
+    )
+    ref_allele = Path(work) / "input" / "v2_reference.txt"
+    ref_allele.write_text("rs0 G\nrs1 A\nrs2 A\nrs3 G\n", encoding="utf-8")
+    pair(
+        work,
+        "ref_allele_dominance_part",
+        "build",
+        ["--bfile", prefix, "--update-ref-allele", ref_allele, "--make-grm-d-part", 3, 2],
+        ["--bfile", prefix, "--update-ref-allele", ref_allele, "--part", 3, 2, "--dominance"],
+        part_artifacts(3, 2, dominance=True),
+    )
+    autos_prefix = Path(work) / "input" / "autos"
+    autos_markers = synthetic_markers()
+    write_plink(autos_prefix, autos_markers, chromosomes=[1 + index % 4 for index in range(len(autos_markers))])
+    pair(
+        work,
+        "autosome_num_part",
+        "build",
+        ["--bfile", autos_prefix, "--autosome-num", 2, "--autosome", "--make-grm-part", 2, 1],
+        ["--bfile", autos_prefix, "--autosome-num", 2, "--autosome", "--part", 2, 1],
+        part_artifacts(2, 1),
+        threads=4,
+    )
+
+    # The X-chromosome fixture needs complete sex information; the v2 dosage
+    # compensation level rides on the shared sex input, expressed by --dc on
+    # the raw path and by the distinct --xchr-dc spelling on the typed path.
+    x_work = Path(work) / "xchr"
+    x_prefix = make_x_fixture(x_work, 23)
+    sex_file = write_sex_file(x_work)
+    pair(
+        x_work,
+        "xchr_part",
+        "build",
+        ["--bfile", x_prefix, "--make-grm-xchr-part", 2, 1, "--update-sex", sex_file, "--dc", 0],
+        ["--bfile", x_prefix, "--part", 2, 1, "--xchr", "--update-sex", sex_file, "--xchr-dc", 0],
+        part_artifacts(2, 1),
+        threads=4,
+    )
+
+    sparse = (".grm.sp", ".grm.id")
+    pair(
+        work,
+        "sparse_default",
+        "build",
+        ["--bfile", prefix, "--make-grm", "--sparse-cutoff"],
+        ["--bfile", prefix, "--sparse-cutoff"],
+        sparse,
+    )
+    _, sparse_next = pair(
+        work,
+        "sparse_explicit",
+        "build",
+        ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.2],
+        ["--bfile", prefix, "--sparse-cutoff", 0.2],
+        sparse,
+        threads=4,
+    )
+    assert not Path(f"{sparse_next}.grm.bin").exists(), "sparse v2 build wrote dense artifacts"
+    pair(
+        work,
+        "part_sparse",
+        "build",
+        ["--bfile", prefix, "--make-grm-part", 2, 2, "--sparse-cutoff"],
+        ["--bfile", prefix, "--part", 2, 2, "--sparse-cutoff"],
+        (".part_2_2.grm.sp", ".part_2_2.grm.id"),
+    )
+    pair(
+        work,
+        "dominance_sparse_part",
+        "build",
+        ["--bfile", prefix, "--make-grm-d-part", 3, 1, "--sparse-cutoff", 0.1],
+        ["--bfile", prefix, "--part", 3, 1, "--dominance", "--sparse-cutoff", 0.1],
+        (".part_3_1.d.grm.sp", ".part_3_1.d.grm.id"),
+    )
+    pair(
+        work,
+        "mbfile_sparse",
+        "build",
+        ["--mbfile", file_list, "--make-grm", "--sparse-cutoff"],
+        ["--mbfile", file_list, "--sparse-cutoff"],
+        sparse,
+    )
+
+    big_work = Path(work) / "big_k"
+    big_ids = [0, 1, 2, 3, 4]
+    big_matrix = [[1.0 + 0.05 * row if row == column else 0.05 for column in big_ids] for row in big_ids]
+    for row, column, value in ((1, 0, 0.8), (3, 2, 0.7), (4, 0, 0.6)):
+        big_matrix[row][column] = big_matrix[column][row] = value
+    source = big_work / "input" / "source"
+    write_manual_grm(source, big_ids, big_matrix)
+    keep = big_work / "input" / "keep.txt"
+    keep.write_text("".join(f"F1 I{index}\n" for index in big_ids), encoding="utf-8")
+    big_remove = big_work / "input" / "remove.txt"
+    big_remove.write_text("F1 I4\n", encoding="utf-8")
+
+    pair(
+        big_work,
+        "big_k_sparse",
+        "prune-big-k",
+        ["--grm", source, "--make-bK-sparse", 0.25],
+        ["--grm", source, "--threshold", 0.25, "--sparse"],
+        sparse,
+    )
+    _, valued_sparse_next = pair(
+        big_work,
+        "big_k_sparse_custom",
+        "prune-big-k",
+        ["--grm", source, "--make-bK-sparse", 0.25, 0.9],
+        ["--grm", source, "--threshold", 0.25, "--sparse", "--set-value", 0.9],
+        sparse,
+        threads=4,
+    )
+    assert not Path(f"{valued_sparse_next}.grm.N.bin").exists(), "sparse big-K wrote a count matrix"
+    pair(
+        big_work,
+        "big_k_dense_custom",
+        "prune-big-k",
+        ["--grm", source, "--make-bK", 0.25, 0.5, "--keep", keep, "--remove", big_remove],
+        ["--grm", source, "--threshold", 0.25, "--set-value", 0.5, "--keep", keep, "--remove", big_remove],
+        (".grm.bin", ".grm.N.bin", ".grm.id"),
+    )
+
+
+def check_v2_errors(gcta, work):
+    """Contract of the typed v2 modifiers: help 0, usage 2 pre-log, runtime 1 with a log."""
+    prefix = make_fixture(work)
+    groups = write_groups(work)
+
+    grm = ["grm"]
+
+    for action in ("build", "prune-big-k"):
+        code = run_next(gcta, work, f"v2_help_{action}", [*grm, action, "--help"])
+        assert code == 0, f"{action} --help: expected exit 0, got {code}"
+        assert not (work / f"v2_help_{action}.log").exists(), f"{action} --help must not create a log"
+        assert (work / f"v2_help_{action}.console").read_text(encoding="utf-8"), f"{action} --help printed nothing"
+
+    def expect_usage(name, arguments):
+        output = Path(work) / name
+        code = run_next(gcta, work, name, [*grm, *arguments])
+        assert code == 2, f"{name}: expected usage exit 2, got {code}"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log"
+
+    build = ["build", "--bfile", prefix, "--out"]
+    expect_usage("part_missing_index", [*build, "part_missing_index", "--part", 2])
+    expect_usage("part_extra_value", [*build, "part_extra_value", "--part", 2, 1, 1])
+    expect_usage("part_zero_total", [*build, "part_zero_total", "--part", 0, 1])
+    expect_usage("part_zero_index", [*build, "part_zero_index", "--part", 2, 0])
+    expect_usage("part_negative_total", [*build, "part_negative_total", "--part", -2, 1])
+    expect_usage("part_non_integer", [*build, "part_non_integer", "--part", "2.5", 1])
+    expect_usage("part_index_above_total", [*build, "part_index_above_total", "--part", 2, 3])
+    for value in ("nan", "inf", "-inf"):
+        expect_usage(f"sparse_cutoff_{value}", [*build, f"sparse_cutoff_{value}", "--sparse-cutoff", value])
+    expect_usage("geno_nan", [*build, "geno_nan", "--part", 2, 1, "--geno", "nan"])
+    expect_usage("geno_above_range", [*build, "geno_above_range", "--part", 2, 1, "--geno", 1.1])
+    # The v2 builder has no legacy-workflow equivalent for these modifiers, so
+    # combining them with the v2 dispatchers is a usage error, not a warning.
+    expect_usage("v2_inbred", [*build, "v2_inbred", "--part", 2, 1, "--inbred"])
+    expect_usage("v2_f3_diagonal", [*build, "v2_f3_diagonal", "--part", 2, 1, "--f3-diagonal"])
+    expect_usage("v2_subpopulation", [*build, "v2_subpopulation", "--part", 2, 1, "--subpopulation-file", groups])
+    expect_usage("v2_rm_high_ld", [*build, "v2_rm_high_ld", "--part", 2, 1, "--rm-high-ld", 0.5])
+    expect_usage("v2_gz_output", [*build, "v2_gz_output", "--part", 2, 1, "--output-format", "gz"])
+    # The v2-only modifiers are silently ignored by the legacy construction
+    # workflow, so they are rejected unless --part or --sparse-cutoff is given.
+    expect_usage("geno_without_v2", [*build, "geno_without_v2", "--geno", 0.8])
+    expect_usage("autosome_num_without_v2", [*build, "autosome_num_without_v2", "--autosome-num", 22])
+    expect_usage("xchr_dc_without_v2", [*build, "xchr_dc_without_v2", "--xchr", "--xchr-dc", 0])
+    expect_usage("xchr_dc_without_xchr", [*build, "xchr_dc_without_xchr", "--part", 2, 1, "--xchr-dc", 0])
+    expect_usage(
+        "xchr_autosome_outside",
+        [*build, "xchr_autosome_outside", "--part", 2, 1, "--xchr", "--autosome", "--chr", 23],
+    )
+
+    prune = ["prune-big-k", "--grm", "missing", "--out"]
+    expect_usage(
+        "prune_sparse_binary",
+        [*prune, "prune_sparse_binary", "--threshold", 0.05, "--sparse", "--output-format", "binary"],
+    )
+    expect_usage(
+        "prune_sparse_gz", [*prune, "prune_sparse_gz", "--threshold", 0.05, "--sparse", "--output-format", "gz"]
+    )
+    expect_usage(
+        "prune_sparse_gz_input",
+        [*prune, "prune_sparse_gz_input", "--threshold", 0.05, "--sparse", "--input-format", "gz"],
+    )
+    expect_usage(
+        "prune_custom_gz",
+        [*prune, "prune_custom_gz", "--threshold", 0.05, "--set-value", 0.5, "--output-format", "gz"],
+    )
+    expect_usage(
+        "prune_custom_gz_input",
+        [*prune, "prune_custom_gz_input", "--threshold", 0.05, "--set-value", 0.5, "--input-format", "gz"],
+    )
+    expect_usage(
+        "prune_same_in_out", ["prune-big-k", "--grm", "same", "--threshold", 0.05, "--set-value", 0.5, "--out", "same"]
+    )
+    expect_usage("threshold_nan", [*prune, "threshold_nan", "--threshold", "nan"])
+    expect_usage("set_value_nan", [*prune, "set_value_nan", "--threshold", 0.05, "--set-value", "nan"])
+
+    # Runtime failures keep exit 1 with the diagnostics; the partition suffix
+    # is already part of the output prefix when the log opens.
+    absent_bed = work / "input" / "absent_bed"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_missing_bed",
+        [*grm, "build", "--bfile", absent_bed, "--part", 2, 1, "--out", "runtime_missing_bed"],
+    )
+    assert code == 1, f"runtime error: expected exit 1, got {code}"
+    assert Path(work / "runtime_missing_bed.part_2_1.log").exists(), "runtime error did not create the suffixed log"
+    console = (work / "runtime_missing_bed.console").read_text(encoding="utf-8")
+    assert "cannot open the file" in console, console
+
+    absent_grm = work / "input" / "absent_grm"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_missing_grm",
+        [*grm, "prune-big-k", "--grm", absent_grm, "--threshold", 0.5, "--sparse", "--out", "runtime_missing_grm"],
+    )
+    assert code == 1, f"runtime error: expected exit 1, got {code}"
+    assert Path(work / "runtime_missing_grm.log").exists(), "runtime error did not create the log"
+    console = (work / "runtime_missing_grm.console").read_text(encoding="utf-8")
+    assert "can't read" in console, console
 
 
 def write_manual_grm(prefix, ids, matrix, counts=None):
@@ -781,6 +1153,13 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--old-gcta",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary; the v2_artifacts scenario adds "
+        "its raw-v2 output to the byte differential when given "
+        "(defaults to GCTA_LEGACY_REFERENCE from the environment)",
+    )
     args = parser.parse_args()
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
@@ -790,6 +1169,8 @@ def main():
         "errors": check_errors,
         "operations": check_operations,
         "operation_errors": check_operation_errors,
+        "v2_artifacts": functools.partial(check_v2_artifacts, reference=args.old_gcta),
+        "v2_errors": check_v2_errors,
     }
     checks[args.scenario](args.gcta, work)
     print(f"Passed new-CLI GRM scenario: {args.scenario}")

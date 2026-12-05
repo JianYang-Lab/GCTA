@@ -30,9 +30,10 @@ void run_cojo_command(const cli::CojoCommand& command);
 void run_blup_snp_command(const cli::BlupSnpCommand& command);
 
 // Runs one parsed new-CLI GRM command through its existing construction,
-// manipulation or v2 input operation. Build uses the same shared loader as
-// the legacy path. Runtime errors keep their diagnostics and exit code;
-// usage errors never reach this function.
+// manipulation or v2 operation. Default build uses the same shared loader as
+// the legacy path; explicit partition/sparse modifiers select the typed v2
+// BLAS module. Runtime errors keep their diagnostics and exit code; usage
+// errors never reach this function.
 void run_grm_command(const cli::GrmCommand& command);
 
 // Runs one parsed new-CLI REML command through univariate_reml_workflow

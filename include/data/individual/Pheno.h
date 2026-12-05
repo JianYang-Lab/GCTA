@@ -66,6 +66,17 @@ class Pheno {
     static void process_main();
     static std::vector<std::string> read_sublist(std::string sublist_file, std::vector<std::vector<double>>* phenos = nullptr, std::vector<int>* keep_row = nullptr);
 
+    // CLI-neutral sample input for the v2 loaders; configure_input() replaces
+    // the static loader state that register_option() builds from legacy flags.
+    struct InputOptions {
+        std::string bfile_;
+        std::string mbfile_;
+        std::string keep_file_;
+        std::string remove_file_;
+        std::string update_sex_file_;
+    };
+    static void configure_input(const InputOptions& options);
+
   private:
     std::vector<std::string> fid_;
     std::vector<std::string> pid_;

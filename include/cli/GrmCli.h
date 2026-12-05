@@ -40,6 +40,20 @@ struct GrmCommand {
     std::string subpopulation_file_; // --subpopulation-file; empty = whole sample
     double rm_high_ld_ = -1.0;       // --rm-high-ld; GenotypeData construction cutoff, -1 = unset
 
+    // V2 construction and big-K capabilities. use_v2_module_ is set only by
+    // their explicit modifiers, so the original next commands keep their
+    // existing workflow dispatch.
+    bool use_v2_module_ = false;
+    int num_parts_ = 1;
+    int part_ = 1;
+    bool sparse_output_ = false;
+    double sparse_cutoff_ = 0.05;
+    double geno_rate_ = 1.0;
+    int xchr_dosage_compensation_ = -1;
+    bool big_k_sparse_ = false;
+    bool has_big_k_value_ = false;
+    double big_k_value_ = 0.0;
+
     double big_k_threshold_ = -1.0;
     int pc_count_ = 20;
     bool cutoff_detail_ = false;

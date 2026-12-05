@@ -113,6 +113,12 @@ void check_build_defaults() {
     check(command.output_binary_, "build defaults: output should be binary");
     check(command.subpopulation_file_.empty(), "build defaults: subpopulation should be unset");
     check(command.rm_high_ld_ == -1.0, "build defaults: rm-high-ld should be unset (-1)");
+    check(!command.use_v2_module_ && command.num_parts_ == 1 && command.part_ == 1,
+          "build defaults: v2 partition mode should be off");
+    check(!command.sparse_output_ && command.sparse_cutoff_ == 0.05,
+          "build defaults: sparse output should be off with its default cutoff ready");
+    check(command.geno_rate_ == 1.0 && command.xchr_dosage_compensation_ == -1,
+          "build defaults: v2 genotype and X-dosage settings");
     check(command.runtime_.threads_ == 0, "build defaults: threads should follow the environment");
     check(command.input_.bfile_ == "data", "build defaults: bfile");
     check(command.input_.mbfile_.empty(), "build defaults: mbfile should be empty");
@@ -201,6 +207,100 @@ void check_shared_flags(const TempFiles& files) {
     check(rm_ld_boundary_high.should_run_, "rm-high-ld just below one is accepted");
 }
 
+void check_v2_construction(const TempFiles& files) {
+    const cli::GrmParseResult part = parse(extend(base_arguments(), {"--part", "12", "1"}));
+    check(part.should_run_ && part.command_.use_v2_module_ && part.command_.num_parts_ == 12 &&
+              part.command_.part_ == 1 && part.command_.runtime_.out_ == "out.part_12_01" &&
+              !part.command_.sparse_output_,
+          "partition maps its typed geometry and pre-log suffix: " + part.error_message_);
+
+    const cli::GrmParseResult minimal = parse(extend(base_arguments(), {"--part", "1", "1"}));
+    check(minimal.should_run_ && minimal.command_.runtime_.out_ == "out.part_1_1",
+          "the minimal one-part geometry parses: " + minimal.error_message_);
+
+    const cli::GrmParseResult dominance_sparse = parse(extend(
+        base_arguments(),
+        {"--part", "2", "2", "--dominance", "--algorithm", "1", "--sparse-cutoff",
+         "--geno", "0.8", "--autosome-num", "22", "--threads", "4"}));
+    check(dominance_sparse.should_run_, "dominance sparse partition parses: " + dominance_sparse.error_message_);
+    check(dominance_sparse.command_.use_v2_module_ && dominance_sparse.command_.dominance_ &&
+              dominance_sparse.command_.algorithm_ == 1,
+          "dominance sparse partition selects v2 and its algorithm");
+    check(dominance_sparse.command_.sparse_output_ && dominance_sparse.command_.sparse_cutoff_ == 0.05,
+          "dominance sparse partition keeps the no-value cutoff default");
+    check(dominance_sparse.command_.geno_rate_ == 0.8 && dominance_sparse.command_.runtime_.threads_ == 4,
+          "dominance sparse partition maps genotype rate and threads");
+    check(dominance_sparse.command_.runtime_.out_ == "out.part_2_2",
+          "dominance sparse partition resolves its output suffix");
+
+    const cli::GrmParseResult sparse = parse(extend(base_arguments(), {"--sparse-cutoff", "-0.25"}));
+    check(sparse.should_run_ && sparse.command_.use_v2_module_ && sparse.command_.sparse_output_ &&
+              sparse.command_.sparse_cutoff_ == -0.25 && sparse.command_.runtime_.out_ == "out",
+          "an explicit finite sparse cutoff needs no partition: " + sparse.error_message_);
+
+    const cli::GrmParseResult scientific = parse(extend(base_arguments(), {"--sparse-cutoff", "1e-3"}));
+    check(scientific.should_run_ && scientific.command_.sparse_cutoff_ == 1e-3,
+          "a scientific sparse cutoff parses: " + scientific.error_message_);
+
+    const cli::GrmParseResult dominance_only_sparse = parse(
+        extend(base_arguments(), {"--dominance", "--sparse-cutoff", "0.3"}));
+    check(dominance_only_sparse.should_run_ && dominance_only_sparse.command_.dominance_ &&
+              dominance_only_sparse.command_.sparse_output_,
+          "dominance with a sparse cutoff and no partition parses: " + dominance_only_sparse.error_message_);
+
+    const cli::GrmParseResult chr_in_span =
+        parse(extend(base_arguments(), {"--part", "2", "1", "--chr", "5"}));
+    check(chr_in_span.should_run_ && chr_in_span.command_.input_.chr_ == 5,
+          "an additive v2 partition may pin one autosome: " + chr_in_span.error_message_);
+
+    // X mode never forces the autosome span, so the explicit chromosome and
+    // autosome selections survive; the mtd algorithm composes with X too.
+    const cli::GrmParseResult xchr_explicit_chr = parse(
+        extend(base_arguments(), {"--part", "2", "1", "--xchr", "--chr", "23"}));
+    check(xchr_explicit_chr.should_run_ && xchr_explicit_chr.command_.xchr_ &&
+              xchr_explicit_chr.command_.input_.chr_ == 23 &&
+              xchr_explicit_chr.command_.runtime_.out_ == "out.part_2_1",
+          "an X partition keeps an explicit chromosome: " + xchr_explicit_chr.error_message_);
+    const cli::GrmParseResult xchr_explicit_autosome =
+        parse(extend(base_arguments(), {"--part", "2", "1", "--xchr", "--autosome"}));
+    check(xchr_explicit_autosome.should_run_ && xchr_explicit_autosome.command_.xchr_ &&
+              xchr_explicit_autosome.command_.input_.autosome_,
+          "an X partition keeps the explicit autosome span: " + xchr_explicit_autosome.error_message_);
+    const cli::GrmParseResult xchr_autosome_inside = parse(
+        extend(base_arguments(), {"--part", "2", "1", "--xchr", "--autosome", "--chr", "5"}));
+    check(xchr_autosome_inside.should_run_ && xchr_autosome_inside.command_.input_.chr_ == 5,
+          "an X partition keeps an explicit chromosome inside the autosome span: " +
+              xchr_autosome_inside.error_message_);
+    expect_usage_error("xchr autosome with a chromosome outside the span",
+                       extend(base_arguments(), {"--part", "2", "1", "--xchr", "--autosome", "--chr", "23"}));
+    const cli::GrmParseResult xchr_algorithm = parse(
+        extend(base_arguments(), {"--part", "2", "1", "--xchr", "--algorithm", "1", "--sparse-cutoff"}));
+    check(xchr_algorithm.should_run_ && xchr_algorithm.command_.algorithm_ == 1 &&
+              xchr_algorithm.command_.sparse_output_,
+          "the mtd algorithm composes with an X partition: " + xchr_algorithm.error_message_);
+
+    const cli::GrmParseResult xchr = parse(extend(
+        base_arguments(),
+        {"--part", "2", "1", "--xchr", "--update-sex", path_text(files.sex_), "--xchr-dc", "0",
+         "--sparse-cutoff", "0.1"}));
+    check(xchr.should_run_ && xchr.command_.xchr_ && xchr.command_.xchr_dosage_compensation_ == 0 &&
+              xchr.command_.sparse_cutoff_ == 0.1 && xchr.command_.runtime_.out_ == "out.part_2_1",
+          "X partition, dosage compensation and sparse output compose: " + xchr.error_message_);
+}
+
+void check_v2_option_boundaries() {
+    expect_usage_error("autosome-num zero", extend(base_arguments(), {"--part", "2", "1", "--autosome-num", "0"}));
+    expect_usage_error("autosome-num above 100",
+                       extend(base_arguments(), {"--part", "2", "1", "--autosome-num", "101"}));
+    expect_usage_error("algorithm invalid", extend(base_arguments(), {"--part", "2", "1", "--algorithm", "2"}));
+    expect_usage_error("algorithm negative", extend(base_arguments(), {"--part", "2", "1", "--algorithm", "-1"}));
+    expect_usage_error("xchr-dc invalid", extend(base_arguments(), {"--part", "2", "1", "--xchr", "--xchr-dc", "2"}));
+    expect_usage_error("partition total overflow",
+                       extend(base_arguments(), {"--part", "99999999999999", "1"}));
+    expect_usage_error("partition junk value", extend(base_arguments(), {"--part", "abc", "1"}));
+    expect_usage_error("sparse-cutoff junk", extend(base_arguments(), {"--sparse-cutoff", "abc"}));
+}
+
 void check_non_finite_rejections() {
     expect_usage_error("rm-high-ld nan", extend(base_arguments(), {"--rm-high-ld", "nan"}));
     expect_usage_error("rm-high-ld inf", extend(base_arguments(), {"--rm-high-ld", "inf"}));
@@ -213,6 +313,12 @@ void check_non_finite_rejections() {
     expect_usage_error("maf inf", extend(base_arguments(), {"--maf", "inf"}));
     expect_usage_error("max-maf nan", extend(base_arguments(), {"--max-maf", "nan"}));
     expect_usage_error("max-maf inf", extend(base_arguments(), {"--max-maf", "inf"}));
+    for (const std::string& value : {"nan", "inf", "-inf"}) {
+        expect_usage_error("sparse-cutoff " + value,
+                           extend(base_arguments(), {"--sparse-cutoff", value}));
+        expect_usage_error("geno " + value,
+                           extend(base_arguments(), {"--part", "2", "1", "--geno", value}));
+    }
 }
 
 void check_usage_errors(const TempFiles& files) {
@@ -245,6 +351,27 @@ void check_usage_errors(const TempFiles& files) {
                        extend(base_arguments(), {"--update-sex", "does_not_exist.txt"}));
     expect_usage_error("missing keep file", extend(base_arguments(), {"--keep", "does_not_exist.txt"}));
     expect_usage_error("build positional junk", extend(base_arguments(), {"junk"}));
+    expect_usage_error("partition missing index", extend(base_arguments(), {"--part", "2"}));
+    expect_usage_error("partition extra index", extend(base_arguments(), {"--part", "2", "1", "1"}));
+    expect_usage_error("partition zero total", extend(base_arguments(), {"--part", "0", "1"}));
+    expect_usage_error("partition zero index", extend(base_arguments(), {"--part", "2", "0"}));
+    expect_usage_error("partition negative total", extend(base_arguments(), {"--part", "-2", "1"}));
+    expect_usage_error("partition non-integer", extend(base_arguments(), {"--part", "2.5", "1"}));
+    expect_usage_error("partition index above total", extend(base_arguments(), {"--part", "2", "3"}));
+    expect_usage_error("geno without v2", extend(base_arguments(), {"--geno", "0.8"}));
+    expect_usage_error("autosome-num without v2", extend(base_arguments(), {"--autosome-num", "22"}));
+    expect_usage_error("xchr-dc without v2", extend(base_arguments(), {"--xchr", "--xchr-dc", "0"}));
+    expect_usage_error("xchr-dc without xchr", extend(base_arguments(), {"--part", "2", "1", "--xchr-dc", "0"}));
+    expect_usage_error("geno below range", extend(base_arguments(), {"--part", "2", "1", "--geno", "-0.1"}));
+    expect_usage_error("geno above range", extend(base_arguments(), {"--part", "2", "1", "--geno", "1.1"}));
+    expect_usage_error("v2 with gzip", extend(base_arguments(), {"--part", "2", "1", "--output-format", "gz"}));
+    expect_usage_error("v2 with inbred", extend(base_arguments(), {"--part", "2", "1", "--inbred"}));
+    expect_usage_error("v2 with f3", extend(base_arguments(), {"--part", "2", "1", "--f3-diagonal"}));
+    expect_usage_error("v2 with subpopulation",
+                       extend(base_arguments(), {"--part", "2", "1", "--subpopulation-file", path_text(files.subpopulation_)}));
+    expect_usage_error("v2 with high-LD filter", extend(base_arguments(), {"--part", "2", "1", "--rm-high-ld", "0.5"}));
+    expect_usage_error("additive v2 chromosome outside autosomes",
+                       extend(base_arguments(), {"--part", "2", "1", "--chr", "23"}));
 
     // --dominance alone (without --xchr) stays valid, mirroring the legacy
     // --make-grm-d triggers; --xchr alone stays valid as well.
@@ -265,6 +392,11 @@ void check_help() {
           "build help: lists --output-format");
     check(build.help_text_.find("--subpopulation-file") != std::string::npos,
           "build help: lists --subpopulation-file");
+    check(build.help_text_.find("--part") != std::string::npos &&
+              build.help_text_.find("--sparse-cutoff") != std::string::npos &&
+              build.help_text_.find("--geno") != std::string::npos &&
+              build.help_text_.find("--xchr-dc") != std::string::npos,
+          "build help: lists the v2 construction modifiers");
 
     const cli::GrmParseResult short_flag = parse({"grm", "build", "-h"});
     check(!short_flag.should_run_ && short_flag.exit_code_ == 0, "build -h: exit code 0 expected");
@@ -283,6 +415,8 @@ int main() {
     check_build_defaults();
     check_explicit_mapping(files);
     check_shared_flags(files);
+    check_v2_construction(files);
+    check_v2_option_boundaries();
     check_non_finite_rejections();
     check_usage_errors(files);
     check_help();

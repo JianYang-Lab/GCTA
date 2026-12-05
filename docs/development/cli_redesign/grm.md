@@ -7,7 +7,8 @@
 > syntax stays the one documented below; during the migration it is reached
 > through the `next` prefix. Every invocation without `next` keeps the legacy
 > parser, diagnostics and raw flags byte-identical to the reference binary,
-> and the separate v2 GRM path of the bare `--make-grm` trigger is unchanged.
+> and the separate v2 GRM path of the bare `--make-grm` trigger is specified
+> by the separate [GRM v2 family](grm_v2.md).
 > Nothing in this file changes scientific behavior; the semantics described
 > here are the existing construction semantics surfaced under new names, and
 > the new-CLI artifacts are byte-identical to the equivalent legacy runs. The
@@ -18,9 +19,11 @@
 
 This is the second slice of the approved CLI redesign. It covers the GRM
 construction action only. The core GRM input and manipulation operations are
-specified separately in [GRM input operations](grm_input.md). The v2 partition
-and sparse-construction capabilities remain deferred; REML/MLMA and the
-post-migration subcommand spelling are independent families.
+specified separately in [GRM input operations](grm_input.md). The v2
+partition and sparse-construction capabilities, deferred when this slice
+shipped, are now implemented by the separate [GRM v2 family](grm_v2.md)
+(`next grm build --part/--sparse-cutoff`); REML/MLMA and the post-migration
+subcommand spelling are independent families.
 
 ## Command syntax
 
@@ -157,8 +160,9 @@ fields and the shared `GenotypeData` state; no analysis-layer types are added:
 The bare `--make-grm`, `--make-grm-xchr` and `--make-grm-alg` triggers are
 dual-registered v2 flags: given alone (or with other v2 flags) they dispatch
 to the separate v2 BLAS implementation of the `GRM` module. That path is not
-a byte oracle and is not changed by this slice; the differential tests pin
-the legacy-only trigger spellings instead. The GRM input and manipulation
+a byte oracle of this family; it is surfaced under new names by the [GRM v2
+family](grm_v2.md), whose differentials use these raw v2 triggers as the old
+side. The GRM input and manipulation
 roles are covered by [GRM input operations](grm_input.md); `grm build` remains
 construction from `--bfile`/`--mbfile` input only, and `--make-grm` given
 together with a GRM input keeps its legacy conversion or manipulation meaning.

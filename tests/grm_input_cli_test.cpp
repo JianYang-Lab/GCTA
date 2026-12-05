@@ -114,7 +114,9 @@ void check_actions(const TempFiles& files) {
          "--keep", keep, "--remove", remove, "--output-format", "gz"});
     check(prune.should_run_ && prune.command_.action_ == cli::GrmAction::PruneBigK &&
               prune.command_.big_k_threshold_ == 0.25 && prune.command_.grm_.keep_file_ == keep &&
-              prune.command_.grm_.remove_file_ == remove && !prune.command_.output_binary_,
+              prune.command_.grm_.remove_file_ == remove && !prune.command_.output_binary_ &&
+              !prune.command_.use_v2_module_ && !prune.command_.big_k_sparse_ &&
+              !prune.command_.has_big_k_value_,
           "prune-big-k mapping");
 
     const cli::GrmParseResult pca = parse(
@@ -148,6 +150,55 @@ void check_actions(const TempFiles& files) {
           "subtract mapping");
 }
 
+void check_big_k_v2(const TempFiles& files) {
+    const std::vector<std::string> base = {
+        "grm", "prune-big-k", "--grm", "source", "--threshold", "0.05", "--out", "out"};
+
+    const cli::GrmParseResult sparse = parse(extend(base, {"--sparse"}));
+    check(sparse.should_run_ && sparse.command_.use_v2_module_ && sparse.command_.big_k_sparse_ &&
+              !sparse.command_.has_big_k_value_,
+          "sparse big-K selects the v2 pruner: " + sparse.error_message_);
+
+    const cli::GrmParseResult valued = parse(extend(base, {"--set-value", "0.25"}));
+    check(valued.should_run_ && valued.command_.use_v2_module_ && !valued.command_.big_k_sparse_ &&
+              valued.command_.has_big_k_value_ && valued.command_.big_k_value_ == 0.25,
+          "custom-valued dense big-K selects the v2 pruner: " + valued.error_message_);
+
+    const cli::GrmParseResult sparse_valued = parse(extend(base, {"--sparse", "--set-value", "-0.5"}));
+    check(sparse_valued.should_run_ && sparse_valued.command_.use_v2_module_ &&
+              sparse_valued.command_.big_k_sparse_ && sparse_valued.command_.has_big_k_value_ &&
+              sparse_valued.command_.big_k_value_ == -0.5,
+          "sparse custom-valued big-K maps both modifiers: " + sparse_valued.error_message_);
+
+    // The threshold range endpoints stay valid; they are the v2 pruning
+    // cutoff, not only the dense threshold.
+    const std::vector<std::string> zero = {"grm", "prune-big-k", "--grm", "source", "--out", "out"};
+    const cli::GrmParseResult bounds = parse(extend(zero, {"--threshold", "0", "--sparse", "--set-value", "0"}));
+    check(bounds.should_run_ && bounds.command_.big_k_threshold_ == 0.0 && bounds.command_.big_k_value_ == 0.0,
+          "big-K threshold and custom value accept zero: " + bounds.error_message_);
+    const cli::GrmParseResult one = parse(extend(zero, {"--threshold", "1"}));
+    check(one.should_run_ && !one.command_.use_v2_module_,
+          "the dense big-K threshold accepts one and stays on the legacy workflow: " + one.error_message_);
+
+    // Sample filters ride along with the v2 pruner without changing its
+    // selection; the dense default stays on the legacy workflow.
+    const std::string keep = files.keep_.string();
+    const std::string remove = files.remove_.string();
+    const cli::GrmParseResult filtered =
+        parse(extend(base, {"--sparse", "--set-value", "0.9", "--keep", keep, "--remove", remove}));
+    check(filtered.should_run_ && filtered.command_.use_v2_module_ &&
+              filtered.command_.grm_.keep_file_ == keep && filtered.command_.grm_.remove_file_ == remove,
+          "the v2 pruner accepts the sample filters: " + filtered.error_message_);
+
+    expect_usage_error("big-K threshold below range", extend(base, {"--threshold", "-0.1"}));
+    expect_usage_error("big-K threshold above range", extend(base, {"--threshold", "1.5"}));
+    expect_usage_error("big-K threshold junk", extend(base, {"--threshold", "0.05junk"}));
+    expect_usage_error("big-K set-value junk", extend(base, {"--set-value", "0.5junk"}));
+    expect_usage_error("big-K set-value without a value", extend(base, {"--set-value"}));
+    expect_usage_error("custom big-K with gzip input",
+                       extend(base, {"--set-value", "0.5", "--input-format", "gz"}));
+}
+
 void check_real_errors() {
     const std::vector<std::vector<std::string>> bases = {
         {"grm", "write", "--grm", "source", "--out", "out"},
@@ -164,6 +215,8 @@ void check_real_errors() {
         expect_usage_error("pca cutoff " + value, extend(bases[2], {"--grm-cutoff", value}));
         expect_usage_error("cutoff " + value, extend(bases[3], {"--grm-cutoff", value}));
         expect_usage_error("singleton cutoff " + value, extend(bases[4], {value}));
+        expect_usage_error("big-K custom value " + value,
+                           extend(bases[1], {"--threshold", "0.05", "--set-value", value}));
     }
     expect_usage_error("write cutoff below range", extend(bases[0], {"--grm-cutoff", "-0.1"}));
     expect_usage_error("write cutoff above range", extend(bases[0], {"--grm-cutoff", "2.1"}));
@@ -197,6 +250,21 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("legacy singleton rejected", {"grm", "singleton", "--grm", "source", "--grm-singleton", "0.5", "--out", "out"});
     expect_usage_error("cutoff same input and output", {"grm", "cutoff", "--grm", "same", "--grm-cutoff", "0.5", "--out", "same"});
     expect_usage_error("singleton same input and output", {"grm", "singleton", "--grm", "same", "0.5", "--out", "same"});
+    expect_usage_error("sparse big-K with explicit binary output",
+                       {"grm", "prune-big-k", "--grm", "source", "--threshold", "0.05", "--sparse",
+                        "--output-format", "binary", "--out", "out"});
+    expect_usage_error("sparse big-K with gzip output",
+                       {"grm", "prune-big-k", "--grm", "source", "--threshold", "0.05", "--sparse",
+                        "--output-format", "gz", "--out", "out"});
+    expect_usage_error("custom big-K with gzip output",
+                       {"grm", "prune-big-k", "--grm", "source", "--threshold", "0.05", "--set-value", "0.5",
+                        "--output-format", "gz", "--out", "out"});
+    expect_usage_error("sparse big-K with gzip input",
+                       {"grm", "prune-big-k", "--grm", "source", "--threshold", "0.05", "--sparse",
+                        "--input-format", "gz", "--out", "out"});
+    expect_usage_error("custom big-K same input and output",
+                       {"grm", "prune-big-k", "--grm", "same", "--threshold", "0.05", "--set-value", "0.5",
+                        "--out", "same"});
 
     const cli::GrmParseResult write = parse(
         {"grm", "write", "--grm", "source", "--dc", "0", "--update-sex", files.sex_.string(), "--out", "out"});
@@ -212,6 +280,10 @@ void check_help() {
               action + " help exit contract");
         check(result.help_text_.find(action) != std::string::npos, action + " help names its action");
     }
+    const cli::GrmParseResult prune = parse({"grm", "prune-big-k", "--help"});
+    check(prune.help_text_.find("--sparse") != std::string::npos &&
+              prune.help_text_.find("--set-value") != std::string::npos,
+          "big-K help lists the v2 modifiers");
     const cli::GrmParseResult conflict = parse({"grm", "write", "--dc", "1", "--help"});
     check(!conflict.should_run_ && conflict.exit_code_ == 0, "help wins over the dc/sex conflict");
 }
@@ -221,6 +293,7 @@ void check_help() {
 int main() {
     TempFiles files;
     check_actions(files);
+    check_big_k_v2(files);
     check_real_errors();
     check_usage_errors(files);
     check_help();

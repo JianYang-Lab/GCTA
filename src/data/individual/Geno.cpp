@@ -2465,6 +2465,35 @@ void Geno::recode_func(uintptr_t* genobuf, const std::vector<uint32_t>& marker_i
     }
 }
 
+void Geno::configure_input(const InputOptions& options) {
+    // Clear the loader state first so repeated in-process runs cannot inherit
+    // input files or modifiers from a previous one.
+    options_.clear();
+    options_d_.clear();
+    process_functions_.clear();
+
+    if (!options.bfile_.empty()) {
+        options_["geno_file"] = options.bfile_ + ".bed";
+    }
+    if (!options.mbfile_.empty()) {
+        // The loader stores the multi-fileset list as one tab-joined string;
+        // reuse the shared list reader for identical parsing and dedup.
+        std::map<std::string, std::vector<std::string>> mbfile_option;
+        mbfile_option["--mbfile"] = {options.mbfile_};
+        add_m_file_lists_option("m_file", ".bed", "--mbfile", mbfile_option, options_);
+    }
+    options_d_["min_maf"] = options.maf_;
+    options_d_["max_maf"] = options.max_maf_;
+    options_d_["geno_rate"] = options.geno_rate_;
+    options_d_["dos_dc"] = options.dosage_compensation_;
+    // The hard-call threshold is not exposed as a typed field; keep the
+    // register_option default so dosage decoding sees the legacy value.
+    options_d_["hard_call_thresh"] = 0.9;
+    if (!options.update_freq_file_.empty()) {
+        options_["update_freq_file"] = options.update_freq_file_;
+    }
+}
+
 void Geno::process_main() {
     std::vector<std::function<void(uint64_t*, int)>> call_backs;
     for (auto& process_function : process_functions_) {

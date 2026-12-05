@@ -1273,7 +1273,7 @@
       ],
       "notes": [
         "Second slice of the CLI redesign: only the core GRM construction action is implemented, as `gcta64 next grm build ...`; the legacy raw flags, the legacy subcommands and the v2 GRM path stay untouched and byte-identical to the reference binary.",
-        "Core GRM input, manipulation, merge/subtract/unify and PCA operations are implemented by the separate grm_input family. The v2 partition and sparse-construction capabilities remain deferred; REML/MLMA and the post-migration subcommand spelling are independent families.",
+        "Core GRM input, manipulation, merge/subtract/unify and PCA operations are implemented by the separate grm_input family. The v2 partition and sparse-construction capabilities, deferred when this slice shipped, are now implemented by the separate grm_v2 family (docs/development/cli_redesign/grm_v2.md); REML/MLMA and the post-migration subcommand spelling are independent families.",
         "The bare --make-grm trigger is dual-registered as a v2 flag and dispatches to the separate v2 BLAS implementation, so the byte oracle of this family uses the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the ledger still records the bare trigger as the primary alias.",
         "Every capability maps onto the existing GRMConstructionWorkflow::Options fields and the shared GenotypeData constructor; no analysis-layer CLI types are added.",
         "--dominance also modifies other legacy analyses (for example LD); only its GRM construction role is mapped here.",
@@ -1516,9 +1516,9 @@
         {
           "id": "bare-make-grm+v2",
           "legacy": "the bare --make-grm/--make-grm-xchr/--make-grm-alg triggers are dual-registered v2 flags; given alone they dispatch to the v2 GRM module whose BLAS implementation is a different code path",
-          "resolution": "the byte oracle pins the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the new build command always runs GRMConstructionWorkflow",
+          "resolution": "the byte oracle pins the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the new build command runs GRMConstructionWorkflow unless --part/--sparse-cutoff selects the v2 builder, which is the separate grm_v2 family",
           "oracle_tests": ["cli.next_grm.artifacts", "cli.dispatch"],
-          "coverage_note": "cli.next_grm.artifacts compares against the non-v2 legacy triggers only; cli.dispatch pins that the bare trigger still takes the v2 path with different (close but not byte-compared) output"
+          "coverage_note": "cli.next_grm.artifacts compares against the non-v2 legacy triggers only; cli.dispatch pins that the bare trigger still takes the v2 path with different (close but not byte-compared) output, and the grm_v2 family pins the typed v2 dispatch"
         },
         {
           "id": "f3+gz",
@@ -1570,7 +1570,7 @@
         "Core GRM input operations under next; raw flags, old subcommands and v2 dispatch stay unchanged.",
         "The typed runners call existing workflows/modules directly and never construct canonical legacy argv.",
         "v2-only --grm-singleton/--cutoff-detail/--unify-grm/--subtract-grm are specified but are not legacy-parser inventory entries, so they are not falsely listed in legacy_flags.",
-        "Partitions, dominance-part, xchr-part, sparse-cutoff and v2 sparse/custom-value big-K are deferred; they need an independent typed v2 BLAS construction/configuration design."
+        "Partitions, dominance-part, xchr-part, sparse-cutoff and the v2 sparse/custom-value big-K were deferred here; they are implemented by the separate grm_v2 family (docs/development/cli_redesign/grm_v2.md) and stay out of this family's command surface and legacy flag ownership."
       ],
       "input_rule": {
         "exactly_one": [
@@ -2309,11 +2309,11 @@
         {
           "id": "v2-deferred",
           "legacy": "partitions/dominance-part/xchr-part/sparse-cutoff use the distinct v2 BLAS construction module and static configuration",
-          "resolution": "not exposed in this slice; a follow-up typed construction configuration must preserve v2 semantics and use its own 1/4-thread differential",
+          "resolution": "not exposed by this family; the grm_v2 family (docs/development/cli_redesign/grm_v2.md) now implements them as next grm build --part/--sparse-cutoff and prune-big-k --sparse/--set-value, with its own 1/4-thread v2 differentials",
           "oracle_tests": [
             "cli.v2_flags.partitions"
           ],
-          "coverage_note": "No partial commands or legacy-baseline substitution are introduced."
+          "coverage_note": "No partial commands for these capabilities are exposed by this family; cli.v2_flags.partitions keeps pinning the raw v2 flags."
         }
       ],
       "required_interactions": [
@@ -2325,6 +2325,398 @@
         "align-output-location",
         "singleton-detail",
         "v2-deferred"
+      ]
+    },
+    "grm_v2": {
+      "spec": "docs/development/cli_redesign/grm_v2.md",
+      "status": "migration",
+      "command_root": "grm",
+      "implementation_tests": [
+        "cli.grm_cli",
+        "cli.grm_input_cli",
+        "cli.next_grm.v2_artifacts",
+        "cli.next_grm.v2_errors"
+      ],
+      "notes": [
+        "Latest slice of the CLI redesign: the v2 BLAS construction and big-K pruner capabilities that grm_build and grm_input deferred are implemented, as `gcta64 next grm build --part/--sparse-cutoff ...` and `next grm prune-big-k --sparse/--set-value ...`.",
+        "Both commands keep their previous default dispatch: build still runs GRMConstructionWorkflow without a v2 dispatcher, and prune-big-k still runs the dense legacy workflow without --sparse/--set-value; the legacy raw flags stay byte-identical to the reference binary.",
+        "The runner drives GRM::process_construction/GRM::process_big_k through the typed ConstructionOptions/BigKOptions without canonical legacy argv; the .part_<total>_<index> output suffix is appended to the runtime prefix before the logger opens, matching the legacy register_option behavior.",
+        "--geno is a v2-parser-only inventory spelling and is specified in grm_v2.md instead of the legacy ledger, like the other v2-only spellings; --dc stays owned by grm_input (write role) and its construction X role is exposed as the distinct --xchr-dc.",
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is claimed by two families."
+      ],
+      "input_rule": {
+        "exactly_one": [],
+        "required_options": ["--out"]
+      },
+      "shared_options": [
+        "--autosome",
+        "--bfile",
+        "--chr",
+        "--exclude",
+        "--extract",
+        "--keep",
+        "--maf",
+        "--max-maf",
+        "--mbfile",
+        "--out",
+        "--remove",
+        "--threads",
+        "--update-freq",
+        "--update-ref-allele",
+        "--update-sex"
+      ],
+      "commands": {
+        "build": {
+          "syntax": "gcta64 next grm build (--bfile <prefix> | --mbfile <list>) --out <prefix> [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--algorithm": {
+              "values": [0, 1],
+              "default": 0,
+              "config": "algorithm_ (isMtd weighting for 1); shared with the legacy workflow dispatch"
+            },
+            "--autosome-num": {
+              "range": {"max": 100, "min": 1},
+              "default": 22,
+              "config": "GenotypeInputOptions::autosome_num_; v2-only on build, rejected without a v2 dispatcher"
+            },
+            "--dominance": {
+              "values": [false, true],
+              "default": false,
+              "config": "dominance_ (isDominance), writes the .part_<t>_<i>.d.grm set"
+            },
+            "--f3-diagonal": {
+              "values": [false, true],
+              "default": false,
+              "config": "diagonal_f3_; legacy workflow only, rejected in v2 mode"
+            },
+            "--geno": {
+              "range": {"max": 1, "min": 0},
+              "default": 1.0,
+              "config": "geno_rate_ (Geno module call-rate filter); v2-only, rejected without a v2 dispatcher"
+            },
+            "--inbred": {
+              "values": [false, true],
+              "default": false,
+              "config": "inbred_; legacy workflow only, rejected in v2 mode"
+            },
+            "--part": {
+              "values": ["<total> <index>"],
+              "default": null,
+              "config": "num_parts_ and part_ (two integers >= 1, index <= total); selects the v2 BLAS builder and appends .part_<total>_<zero-padded index> to the output prefix before the log opens"
+            },
+            "--rm-high-ld": {
+              "range": {"max": 1, "min": 0, "max_exclusive": true, "min_exclusive": true},
+              "default": null,
+              "config": "rm_high_ld_ (-1 unset); GenotypeData construction cutoff, legacy workflow only, rejected in v2 mode"
+            },
+            "--sparse-cutoff": {
+              "values": ["bare flag or one finite real"],
+              "default": 0.05,
+              "config": "sparse_output_=true and sparse_cutoff_ (bare flag keeps 0.05, explicit value only needs to be finite); selects the v2 BLAS builder"
+            },
+            "--subpopulation-file": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "subpopulation_file_; legacy workflow only, rejected in v2 mode"
+            },
+            "--output-format": {
+              "values": ["binary", "gz"],
+              "default": "binary",
+              "config": "output_binary_; gz is rejected in v2 mode"
+            },
+            "--xchr": {
+              "values": [false, true],
+              "default": false,
+              "config": "xchr_ (X-chromosome construction, needs --update-sex)"
+            },
+            "--xchr-dc": {
+              "values": [0, 1],
+              "default": null,
+              "config": "xchr_dosage_compensation_ (unset = -1); construction X dosage compensation, distinct from grm write --dc; v2-only and requires --xchr"
+            }
+          },
+          "mutually_exclusive": [
+            {"options": ["--xchr", "--dominance"], "reason": "the dominance matrix cannot be computed for the X chromosome"}
+          ],
+          "conditional_conflicts": [
+            {
+              "when": {"--part": true},
+              "rejects": ["--f3-diagonal", "--inbred", "--rm-high-ld", "--subpopulation-file"],
+              "reason": "the v2 BLAS builder has no legacy-workflow equivalent for these modifiers; the legacy path would silently ignore them, so v2 mode rejects them at parse time (gz output likewise)"
+            },
+            {
+              "when": {"--sparse-cutoff": true},
+              "rejects": ["--f3-diagonal", "--inbred", "--rm-high-ld", "--subpopulation-file"],
+              "reason": "the same v2 incompatibilities apply when --sparse-cutoff selects the v2 builder"
+            },
+            {
+              "when": {"--part": false, "--sparse-cutoff": false},
+              "rejects": ["--autosome-num", "--geno", "--xchr-dc"],
+              "reason": "the v2-only modifiers are silently ignored by the legacy construction workflow, so they are rejected unless --part or --sparse-cutoff selects the v2 builder"
+            },
+            {
+              "when": {"--xchr-dc": true},
+              "requires": ["--xchr"],
+              "reason": "construction X dosage compensation needs the X-chromosome selection"
+            }
+          ],
+          "config": "GRM::process_construction; the additive/dominance autosome forcing and the X-chromosome selection follow the legacy v2 modifiers",
+          "artifacts": [
+            {"suffix": ".part_<total>_<index>.grm.bin", "condition": "v2 --part additive run, with .grm.N.bin and .grm.id beside it; the suffix is zero-padded to the total's decimal width and appended before the log opens"},
+            {"suffix": ".part_<total>_<index>.grm.N.bin", "condition": "v2 --part additive run"},
+            {"suffix": ".part_<total>_<index>.grm.id", "condition": "every v2 --part run"},
+            {"suffix": ".part_<total>_<index>.d.grm.bin", "condition": "--part --dominance replaces the .grm stem with .part_<total>_<index>.d.grm (same .N.bin/.grm.id set)"},
+            {"suffix": ".grm.sp", "condition": "--sparse-cutoff runs (with or without --part) write the pairs text above the cutoff instead of dense artifacts; no .grm.bin/.grm.N.bin"},
+            {"suffix": ".grm.id", "condition": "--sparse-cutoff runs, beside the .grm.sp file"}
+          ],
+          "oracle_tests": [
+            "grm.partitions",
+            "cli.v2_flags.partitions",
+            "error.grm_partitions",
+            "grm.xchr",
+            "grm.sparse",
+            "cli.next_grm.v2_artifacts",
+            "cli.next_grm.v2_errors"
+          ]
+        },
+        "prune-big-k": {
+          "syntax": "gcta64 next grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--grm": {
+              "values": ["<prefix>"],
+              "default": null,
+              "config": "grm_.grm_file_ (required at parse time); binary input",
+              "required": true
+            },
+            "--input-format": {
+              "values": ["binary", "gz"],
+              "default": "binary",
+              "config": "grm_.input_binary_; the v2 pruner streams the binary .grm.bin directly, so gz is rejected in v2 mode"
+            },
+            "--output-format": {
+              "values": ["binary", "gz"],
+              "default": "binary",
+              "config": "output_binary_; the dense default keeps the legacy gzip capability, v2 pruner mode rejects it"
+            },
+            "--set-value": {
+              "values": ["<finite real>"],
+              "default": null,
+              "config": "big_k_value_ with has_custom_value_ (BigKOptions::custom_value_); retained pairs carry this value instead of their GRM value; selects the v2 pruner"
+            },
+            "--sparse": {
+              "values": [false, true],
+              "default": false,
+              "config": "big_k_sparse_ (BigKOptions::sparse_); writes retained pairs as id1, id2, value text; selects the v2 pruner"
+            },
+            "--threshold": {
+              "range": {"max": 1, "min": 0},
+              "default": null,
+              "config": "big_k_threshold_ (required at parse time); doubles as the v2 pruning cutoff, like the first value of the legacy --make-bK/--make-bK-sparse spellings",
+              "required": true
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--sparse": true},
+              "rejects": ["--output-format"],
+              "reason": "the sparse pruner writes .grm.sp and .grm.id only, so any explicit --output-format value (binary included) conflicts; v2 mode additionally rejects --input-format gz, and --set-value without --sparse rejects --output-format gz"
+            }
+          ],
+          "config": "GRM::process_big_k -> GRM::prune_fam; --sparse and --set-value compose (the legacy two-value --make-bK-sparse form)",
+          "artifacts": [
+            {"suffix": ".grm.sp", "condition": "--sparse: retained pairs above the threshold as id1, id2, value rows; --set-value replaces the values; no .grm.N.bin"},
+            {"suffix": ".grm.id", "condition": "kept IDs after --keep/--remove, in the sparse and custom-value dense forms"},
+            {"suffix": ".grm.bin", "condition": "--set-value without --sparse: pruned dense matrix with retained values replaced"},
+            {"suffix": ".grm.N.bin", "condition": "--set-value without --sparse: subset marker counts"}
+          ],
+          "oracle_tests": [
+            "grm.prune_value",
+            "grm.keep_remove",
+            "cli.legacy_commands.make-bk",
+            "analysis.grm_matrix.operations",
+            "cli.next_grm.v2_artifacts",
+            "cli.next_grm.v2_errors"
+          ]
+        }
+      },
+      "error_oracle_tests": [
+        "cli.next_grm.v2_errors",
+        "cli.grm_cli",
+        "cli.grm_input_cli",
+        "error.grm_partitions"
+      ],
+      "legacy_flags": {
+        "--make-bK-sparse": {
+          "kind": "composed",
+          "new_cli": "prune-big-k --threshold --sparse",
+          "commands": ["prune-big-k"],
+          "reason": "the legacy sparse big-K trigger spell carries the pruning cutoff; the sparse output form is expressed by --sparse and its optional second value by --set-value"
+        },
+        "--make-grm-d-part": {
+          "kind": "composed",
+          "new_cli": "build --part --dominance",
+          "commands": ["build"],
+          "reason": "the legacy d-part trigger spell carries the dominance mode and the partition geometry"
+        },
+        "--make-grm-part": {
+          "kind": "rename",
+          "new_cli": "--part",
+          "commands": ["build"],
+          "notes": "two integers >= 1 with index <= total at parse time; the legacy runtime diagnostics (stoi failure, values below 1, index above total) become pre-log usage errors"
+        },
+        "--make-grm-xchr-part": {
+          "kind": "composed",
+          "new_cli": "build --part --xchr",
+          "commands": ["build"],
+          "reason": "the legacy xchr-part trigger spell carries the X-chromosome mode and the partition geometry"
+        },
+        "--sparse-cutoff": {
+          "kind": "rename",
+          "new_cli": "--sparse-cutoff",
+          "commands": ["build"],
+          "notes": "same spelling; the bare flag keeps the 0.05 default and selects the v2 builder itself instead of riding on the bare --make-grm trigger; explicit values only need to be finite"
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": [
+        "--make-bK-sparse",
+        "--make-grm-d-part",
+        "--make-grm-part",
+        "--make-grm-xchr-part",
+        "--sparse-cutoff"
+      ],
+      "expected_legacy_flag_count": 5,
+      "shared_legacy_flags": {
+        "--autosome": {
+          "new_cli": "--autosome",
+          "role": "autosome-span filter of the shared genotype input slice; forced onto the additive/dominance v2 builder like the legacy trigger, and kept explicit in X mode"
+        },
+        "--autosome-num": {
+          "new_cli": "--autosome-num",
+          "role": "shared autosome-span spelling consumed through the genotype input slice; claimed by none yet"
+        },
+        "--bfile": {
+          "new_cli": "--bfile",
+          "role": "PLINK binary fileset of the shared genotype input slice"
+        },
+        "--chr": {
+          "new_cli": "--chr",
+          "role": "single-chromosome filter of the shared genotype input slice; additive v2 runs pin autosomes only, X mode keeps an explicit chromosome"
+        },
+        "--dc": {
+          "new_cli": "--xchr-dc",
+          "owner": "grm_input",
+          "role": "construction X dosage compensation carried by the grm_input-owned --dc spelling; the write/prune manipulation role stays with write --dc, so the typed builder exposes the distinct --xchr-dc"
+        },
+        "--exclude": {
+          "new_cli": "--exclude",
+          "role": "SNP exclusion of the shared genotype input slice"
+        },
+        "--extract": {
+          "new_cli": "--extract",
+          "role": "SNP extraction of the shared genotype input slice"
+        },
+        "--keep": {
+          "new_cli": "--keep",
+          "role": "sample filter shared with other GRM consumers"
+        },
+        "--maf": {
+          "new_cli": "--maf",
+          "role": "minor-allele-frequency filter of the shared genotype input slice"
+        },
+        "--make-bK": {
+          "new_cli": "--set-value",
+          "owner": "grm_input",
+          "role": "the two-value custom-value form of the grm_input-owned dense big-K spelling; the single-threshold dense role stays with prune-big-k --threshold"
+        },
+        "--make-grm-alg": {
+          "new_cli": "--algorithm",
+          "owner": "grm_build",
+          "role": "algorithm spelling claimed by grm_build; the v2 builder consumes the same typed algorithm slice"
+        },
+        "--max-maf": {
+          "new_cli": "--max-maf",
+          "role": "maximum minor-allele-frequency filter of the shared genotype input slice"
+        },
+        "--mbfile": {
+          "new_cli": "--mbfile",
+          "role": "PLINK binary fileset list of the shared genotype input slice"
+        },
+        "--remove": {
+          "new_cli": "--remove",
+          "role": "sample filter shared with other GRM consumers"
+        },
+        "--threads": {
+          "new_cli": "--threads",
+          "role": "thread count shared with every next family"
+        },
+        "--update-freq": {
+          "new_cli": "--update-freq",
+          "role": "allele-frequency update of the shared genotype input slice; feeds the v2 construction centering"
+        },
+        "--update-ref-allele": {
+          "new_cli": "--update-ref-allele",
+          "role": "reference-allele update of the shared genotype input slice; restricts the markers to the listed SNPs exactly like the raw path"
+        },
+        "--update-sex": {
+          "new_cli": "--update-sex",
+          "role": "sex input shared with other GRM consumers; needed by X-chromosome v2 runs"
+        }
+      },
+      "interactions": [
+        {
+          "id": "part-suffix-pre-log",
+          "legacy": "GRM::register_option appended .part_<total>_<zero-padded index> to the --out prefix before the logger opened, so logs and artifacts carry the suffix on both paths",
+          "resolution": "the typed parser appends the same suffix to the runtime output prefix before prepare_next_runtime opens the log; invalid partition geometry becomes a parse-time usage error instead of the legacy runtime diagnostics",
+          "oracle_tests": ["grm.partitions", "cli.next_grm.v2_artifacts", "cli.next_grm.v2_errors"]
+        },
+        {
+          "id": "v2-dispatch",
+          "legacy": "the bare --make-grm/--make-grm-xchr triggers and their companion v2 flags dispatched to the GRM module, while --make-grm-v1/-bin/-gz stayed on the legacy construction workflow",
+          "resolution": "build defaults to GRMConstructionWorkflow and selects the v2 builder only through --part or --sparse-cutoff; the v2-only modifiers --geno/--autosome-num/--xchr-dc are rejected without a dispatcher instead of being silently ignored",
+          "oracle_tests": ["cli.dispatch", "cli.grm_cli", "cli.next_grm.v2_artifacts", "cli.next_grm.v2_errors"]
+        },
+        {
+          "id": "sparse-cutoff-default",
+          "legacy": "--sparse-cutoff defaulted to 0.05 when given without a value and needed the bare --make-grm trigger; explicit values went through std::stod with no finiteness check (aborting on garbage)",
+          "resolution": "the bare flag keeps 0.05 and selects the v2 builder itself; explicit values only need to be finite, so negative and scientific cutoffs stay valid",
+          "oracle_tests": ["cli.grm_cli", "cli.next_grm.v2_artifacts", "cli.next_grm.v2_errors"]
+        },
+        {
+          "id": "bigk-sparse-dense-custom",
+          "legacy": "--make-bK-sparse <t>[ <v>] wrote .grm.sp pairs while the two-value --make-bK <t> <v> replaced retained values in the dense .grm.bin/.grm.N.bin set; the first value doubled as the cutoff",
+          "resolution": "prune-big-k --sparse and --set-value select the same v2 prune_fam and compose; sparse rejects any explicit --output-format, v2 mode rejects --input-format gz and the custom-value dense form rejects gz; the default dense threshold run is unchanged",
+          "oracle_tests": ["grm.prune_value", "grm.keep_remove", "cli.grm_input_cli", "cli.next_grm.v2_artifacts", "cli.next_grm.v2_errors"]
+        },
+        {
+          "id": "xchr-dc-construction",
+          "legacy": "construction X dosage compensation was the shared --dc spelling, whose write and prune roles are separate grm_input capabilities reading the same flag",
+          "resolution": "the typed builder exposes the construction role as --xchr-dc, restricted to X-chromosome v2 runs, so it cannot be confused with the grm write --dc manipulation role",
+          "oracle_tests": ["cli.grm_cli", "cli.next_grm.v2_artifacts", "cli.next_grm.v2_errors"]
+        },
+        {
+          "id": "xchr-autosome-chr",
+          "legacy": "the X-part trigger never registered --autosome itself, so an explicit --autosome or --chr stayed in effect, but combining --autosome with an --chr outside the autosomes depended on argv order (override warning, or the autosome range error)",
+          "resolution": "an X-chromosome v2 run keeps the explicit autosome span or chromosome; --autosome plus an --chr outside 1..--autosome-num is a parse-time usage error because the new CLI cannot see argv order",
+          "oracle_tests": ["cli.grm_cli", "cli.next_grm.v2_errors", "cli.next_grm.v2_artifacts"]
+        },
+        {
+          "id": "v2-shared-modifiers",
+          "legacy": "keep/remove/extract/exclude/chr/autosome/maf/max-maf/update-ref-allele/update-freq/update-sex/mbfile and the thread count fed the same module state in the legacy v2 path",
+          "resolution": "the same shared typed slices feed ConstructionOptions; byte-identical artifacts are pinned per representative (filters, mbfile, geno, autosome-num, update-sex, update-freq, update-ref-allele) instead of a full Cartesian matrix, and with the pinned reference configured the raw side also runs on the reference binary so the typed output matches the historical v2 implementation",
+          "oracle_tests": ["cli.v2_flags.partitions", "cli.next_grm.v2_artifacts"]
+        }
+      ],
+      "required_interactions": [
+        "bigk-sparse-dense-custom",
+        "part-suffix-pre-log",
+        "sparse-cutoff-default",
+        "v2-dispatch",
+        "v2-shared-modifiers",
+        "xchr-autosome-chr",
+        "xchr-dc-construction"
       ]
     },
     "reml_univariate": {

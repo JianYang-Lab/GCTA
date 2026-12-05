@@ -890,6 +890,18 @@ gcta_add_regression_test(cli.next_grm.operations test_new_grm_cli.py operations 
 gcta_add_regression_test(cli.next_grm.operation_errors test_new_grm_cli.py operation_errors integration)
 set_tests_properties(cli.next_grm.operations PROPERTIES TIMEOUT 600)
 set_tests_properties(cli.next_grm.operation_errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.next_grm.v2_artifacts test_new_grm_cli.py v2_artifacts integration)
+gcta_add_regression_test(cli.next_grm.v2_errors test_new_grm_cli.py v2_errors integration)
+set_tests_properties(cli.next_grm.v2_artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_grm.v2_errors PROPERTIES TIMEOUT 300)
+# The v2 rows add the pinned legacy reference to the byte differential: the
+# raw v2 trigger spellings run on the reference and must reproduce the typed
+# command's artifacts exactly.
+if(GCTA_LEGACY_REFERENCE)
+    set_property(TEST cli.next_grm.v2_artifacts APPEND PROPERTY ENVIRONMENT
+        "GCTA_LEGACY_REFERENCE=${GCTA_LEGACY_REFERENCE}"
+    )
+endif()
 
 gcta_add_regression_test(cli.next_population_pc.artifacts test_new_population_cli.py artifacts integration)
 gcta_add_regression_test(cli.next_population_pc.errors test_new_population_cli.py errors integration)

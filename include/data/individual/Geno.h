@@ -141,6 +141,21 @@ class Geno {
     bool filter_maf();
     static void set_sex_mode();
 
+    // CLI-neutral genotype input for the v2 loaders; configure_input()
+    // replaces the static loader state that register_option() builds from
+    // legacy flags. dosage_compensation_ follows --dc: -1 default equal
+    // variance, 0 none, 1 full.
+    struct InputOptions {
+        std::string bfile_;
+        std::string mbfile_;
+        double maf_ = 0.0;
+        double max_maf_ = 0.5;
+        double geno_rate_ = 1.0;
+        int dosage_compensation_ = -1;
+        std::string update_freq_file_;
+    };
+    static void configure_input(const InputOptions& options);
+
     // new loop subset manner
     void pre_geno_double(int num_marker_buf, bool new_make_geno, bool new_geno_center, bool new_geno_std, bool new_make_miss);
     void get_geno_double(uintptr_t* genobuf, int buf_index, GenoBufItem* gbuf);

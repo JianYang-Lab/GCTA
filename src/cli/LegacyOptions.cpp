@@ -1548,6 +1548,20 @@ void run_cojo_command(const cli::CojoCommand& command) {
 
 void run_grm_command(const cli::GrmCommand& command) {
     if (command.action_ != cli::GrmAction::Build) {
+        if (command.action_ == cli::GrmAction::PruneBigK && command.use_v2_module_) {
+            GRM::BigKOptions options;
+            options.grm_file_ = command.grm_.grm_file_;
+            options.output_prefix_ = command.runtime_.out_;
+            options.keep_file_ = command.grm_.keep_file_;
+            options.remove_file_ = command.grm_.remove_file_;
+            options.cutoff_ = command.big_k_threshold_;
+            options.sparse_ = command.big_k_sparse_;
+            options.has_custom_value_ = command.has_big_k_value_;
+            options.custom_value_ = command.big_k_value_;
+            GRM::process_big_k(options);
+            return;
+        }
+
         grm_workflow::Options workflow_options;
         workflow_options.grm_file_ = command.grm_.grm_file_;
         workflow_options.multi_grm_ = command.grm_.multi_grm_;
@@ -1611,6 +1625,36 @@ void run_grm_command(const cli::GrmCommand& command) {
             GRM::process_subtract(operation_options);
             return;
         }
+        return;
+    }
+
+    if (command.use_v2_module_) {
+        GRM::ConstructionOptions options;
+        options.bfile_ = command.input_.bfile_;
+        options.mbfile_ = command.input_.mbfile_;
+        options.output_prefix_ = command.runtime_.out_;
+        options.keep_file_ = command.input_.keep_file_;
+        options.remove_file_ = command.input_.remove_file_;
+        options.extract_file_ = command.input_.extract_file_;
+        options.exclude_file_ = command.input_.exclude_file_;
+        options.update_ref_allele_file_ = command.input_.update_ref_allele_file_;
+        options.update_freq_file_ = command.input_.update_freq_file_;
+        options.update_sex_file_ = command.input_.update_sex_file_;
+        options.chromosome_ = command.input_.chr_;
+        options.autosome_ = command.input_.autosome_;
+        options.autosome_num_ = command.input_.autosome_num_;
+        options.maf_ = command.input_.maf_;
+        options.max_maf_ = command.input_.max_maf_ > 0.0 ? command.input_.max_maf_ : 0.5;
+        options.geno_rate_ = command.geno_rate_;
+        options.algorithm_ = command.algorithm_;
+        options.num_parts_ = command.num_parts_;
+        options.part_ = command.part_;
+        options.dominance_ = command.dominance_;
+        options.xchr_ = command.xchr_;
+        options.sparse_ = command.sparse_output_;
+        options.sparse_cutoff_ = command.sparse_cutoff_;
+        options.dosage_compensation_ = command.xchr_dosage_compensation_;
+        GRM::process_construction(options);
         return;
     }
 

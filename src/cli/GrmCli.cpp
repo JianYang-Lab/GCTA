@@ -7,6 +7,7 @@
 #include <CLI/CLI.hpp>
 
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,17 @@ std::string adjustment_error(double factor) {
 std::string big_k_threshold_error(double threshold) {
     if (std::isfinite(threshold) && threshold >= 0.0 && threshold <= 1.0) return "";
     return "--threshold must be a finite value in [0, 1]";
+}
+
+std::string finite_option_error(const std::string& name, double value) {
+    if (std::isfinite(value)) return "";
+    return name + " must be a finite value";
+}
+
+std::string partition_output_prefix(const std::string& out, int num_parts, int part) {
+    const std::string total = std::to_string(num_parts);
+    const std::string current = std::to_string(part);
+    return out + ".part_" + total + "_" + std::string(total.length() - current.length(), '0') + current;
 }
 
 void add_input_format(CLI::App& app, std::string& input_format) {
@@ -63,6 +75,8 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     app.require_subcommand(1);
     std::string input_format = "binary";
     std::string output_format = "binary";
+    std::vector<int> partition;
+    std::vector<double> sparse_cutoff;
 
     auto* build = app.add_subcommand("build", "Build a genetic relationship matrix (GRM)");
     add_out_option(*build, command.runtime_);
@@ -82,6 +96,18 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     add_output_format(*build, output_format);
     build->add_option("--rm-high-ld", command.rm_high_ld_,
                       "r^2 cutoff for the high-LD marker window, in (0, 1)");
+    build->add_option("--part", partition, "Total partition count and 1-based partition index for the v2 BLAS builder")
+        ->expected(2)
+        ->check(CLI::Range(1, std::numeric_limits<int>::max()));
+    build->add_option("--sparse-cutoff", sparse_cutoff,
+                      "Write a sparse v2 GRM above this cutoff (default 0.05 when given without a value)")
+        ->expected(0, 1);
+    build->add_option("--geno", command.geno_rate_, "Genotype rate threshold for the v2 builder")
+        ->check(CLI::Range(0.0, 1.0));
+    add_autosome_num_option(*build, command.input_);
+    build->add_option("--xchr-dc", command.xchr_dosage_compensation_,
+                      "X-chromosome dosage compensation for the v2 builder: 0 none, 1 full")
+        ->check(CLI::IsMember({0, 1}));
 
     auto* convert = app.add_subcommand("convert", "Convert one GRM between binary and gzip formats");
     add_out_option(*convert, command.runtime_);
@@ -117,6 +143,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     prune_big_k->add_option("--threshold", command.big_k_threshold_, "Off-diagonal pruning threshold")
         ->required()
         ->check(CLI::Range(0.0, 1.0));
+    prune_big_k->add_flag("--sparse", command.big_k_sparse_, "Write retained pairs as sparse text with the v2 pruner");
+    prune_big_k->add_option("--set-value", command.big_k_value_,
+                            "Replace retained values instead of preserving them (selects the v2 pruner)");
     add_sample_filter_options(*prune_big_k, command.grm_);
     add_threads_option(*prune_big_k, command.runtime_);
 
@@ -210,11 +239,32 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     std::string error;
     if (used == build) {
         command.action_ = GrmAction::Build;
+        const bool has_partition = build->get_option("--part")->count() > 0;
+        const bool has_sparse_cutoff = build->get_option("--sparse-cutoff")->count() > 0;
+        command.use_v2_module_ = has_partition || has_sparse_cutoff;
+        command.sparse_output_ = has_sparse_cutoff;
+        if (has_partition) {
+            command.num_parts_ = partition[0];
+            command.part_ = partition[1];
+        }
+        if (has_sparse_cutoff && !build->get_option("--sparse-cutoff")->results().empty() &&
+            !build->get_option("--sparse-cutoff")->results()[0].empty()) {
+            command.sparse_cutoff_ = sparse_cutoff[0];
+        }
+
         if (command.xchr_ && command.dominance_) {
             error = "--xchr is not valid with --dominance: the dominance matrix cannot be "
                     "computed for the X chromosome";
+        } else if (has_partition && command.part_ > command.num_parts_) {
+            error = "--part requires the partition index not to exceed the total partition count";
         } else if (build->get_option("--rm-high-ld")->count() > 0) {
             error = rm_high_ld_error(command.rm_high_ld_);
+        }
+        if (error.empty() && has_sparse_cutoff) {
+            error = finite_option_error("--sparse-cutoff", command.sparse_cutoff_);
+        }
+        if (error.empty() && build->get_option("--geno")->count() > 0) {
+            error = finite_option_error("--geno", command.geno_rate_);
         }
         if (error.empty() && build->get_option("--maf")->count() > 0 && !std::isfinite(command.input_.maf_)) {
             error = "--maf must be a finite value in [0, 0.5]";
@@ -222,6 +272,37 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
         if (error.empty() && build->get_option("--max-maf")->count() > 0 &&
             (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
             error = "--max-maf must be a finite value > 0";
+        }
+        if (error.empty() && command.use_v2_module_) {
+            const std::vector<std::string> legacy_only_options = {
+                "--inbred", "--f3-diagonal", "--subpopulation-file", "--rm-high-ld"};
+            for (const std::string& name : legacy_only_options) {
+                if (build->get_option(name)->count() > 0) {
+                    error = name + " is not supported by the v2 BLAS builder";
+                    break;
+                }
+            }
+            if (error.empty() && !command.output_binary_) {
+                error = "--output-format gz is not supported by the v2 BLAS builder";
+            }
+            if (error.empty() && build->get_option("--xchr-dc")->count() > 0 && !command.xchr_) {
+                error = "--xchr-dc requires --xchr";
+            }
+            if (error.empty() && !command.xchr_ && command.input_.chr_ > command.input_.autosome_num_) {
+                error = "the chromosome for an additive v2 GRM must be within the autosomes";
+            }
+            if (error.empty() && command.xchr_ && command.input_.autosome_ &&
+                command.input_.chr_ > command.input_.autosome_num_) {
+                error = "--autosome requires the chromosome for an X-chromosome v2 GRM to be within the autosomes";
+            }
+        } else if (error.empty()) {
+            const std::vector<std::string> v2_only_options = {"--geno", "--autosome-num", "--xchr-dc"};
+            for (const std::string& name : v2_only_options) {
+                if (build->get_option(name)->count() > 0) {
+                    error = name + " requires --part or --sparse-cutoff";
+                    break;
+                }
+            }
         }
     } else if (used == convert) {
         command.action_ = GrmAction::Convert;
@@ -244,7 +325,21 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
         command.action_ = GrmAction::Align;
     } else if (used == prune_big_k) {
         command.action_ = GrmAction::PruneBigK;
+        command.has_big_k_value_ = prune_big_k->get_option("--set-value")->count() > 0;
+        command.use_v2_module_ = command.big_k_sparse_ || command.has_big_k_value_;
         error = big_k_threshold_error(command.big_k_threshold_);
+        if (error.empty() && command.has_big_k_value_) {
+            error = finite_option_error("--set-value", command.big_k_value_);
+        }
+        if (error.empty() && command.use_v2_module_ && !command.grm_.input_binary_) {
+            error = "the v2 big-K pruner requires --input-format binary";
+        }
+        if (error.empty() && command.big_k_sparse_ && prune_big_k->get_option("--output-format")->count() > 0) {
+            error = "--sparse writes .grm.sp and cannot be combined with --output-format";
+        }
+        if (error.empty() && command.use_v2_module_ && !command.output_binary_) {
+            error = "--output-format gz is not supported by the v2 big-K pruner";
+        }
     } else if (used == pca) {
         command.action_ = GrmAction::Pca;
         if (pca->get_option("pcs")->count() > 0 && command.pc_count_ < 1) {
@@ -265,7 +360,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     } else if (used == subtract) {
         command.action_ = GrmAction::Subtract;
     }
-    if (error.empty() && (used == cutoff || used == singleton) && command.grm_.grm_file_ == command.runtime_.out_) {
+    if (error.empty() &&
+        (used == cutoff || used == singleton || (used == prune_big_k && command.use_v2_module_)) &&
+        command.grm_.grm_file_ == command.runtime_.out_) {
         error = "it is not allowed to have the same file name for the input and the output files.";
     }
     if (!error.empty()) {
@@ -274,6 +371,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
         return result;
     }
 
+    if (used == build && command.use_v2_module_ && build->get_option("--part")->count() > 0) {
+        command.runtime_.out_ = partition_output_prefix(command.runtime_.out_, command.num_parts_, command.part_);
+    }
     result.should_run_ = true;
     return result;
 }

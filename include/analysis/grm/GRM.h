@@ -75,6 +75,52 @@ class GRM {
     void process_make_grm();
     void process_make_grmx();
 
+    // Typed entry for the v2 BLAS construction; reproduces the legacy
+    // --make-grm/--make-grm-d/--make-grm-xchr/--make-grm-part modifiers
+    // without a flag-map detour. output_prefix_ already carries any
+    // .part_N_M suffix resolved by the caller.
+    struct ConstructionOptions {
+        std::string bfile_;
+        std::string mbfile_;
+        std::string output_prefix_;
+        std::string keep_file_;
+        std::string remove_file_;
+        std::string extract_file_;
+        std::string exclude_file_;
+        std::string update_ref_allele_file_;
+        std::string update_freq_file_;
+        std::string update_sex_file_;
+        int chromosome_ = 0; // 0 = unset
+        bool autosome_ = false;
+        int autosome_num_ = 22;
+        double maf_ = 0.0;
+        double max_maf_ = 0.5;
+        double geno_rate_ = 1.0;
+        int algorithm_ = 0; // > 0 selects the non-standardized (mtd) mode
+        uint32_t num_parts_ = 1;
+        uint32_t part_ = 1;
+        bool dominance_ = false;
+        bool xchr_ = false;
+        bool sparse_ = false;
+        double sparse_cutoff_ = 0.05;
+        int dosage_compensation_ = -1; // -1 default, 0 none, 1 full
+    };
+    static void process_construction(const ConstructionOptions& options);
+
+    // Typed entry for --make-bK/--make-bK-sparse; keeps the original
+    // prune_fam outputs (sparse .grm.sp or dense .grm.bin/.grm.N.bin).
+    struct BigKOptions {
+        std::string grm_file_;
+        std::string output_prefix_;
+        std::string keep_file_;
+        std::string remove_file_;
+        double cutoff_ = 0.0;
+        bool sparse_ = false;
+        double custom_value_ = 0.0;
+        bool has_custom_value_ = false;
+    };
+    static void process_big_k(const BigKOptions& options);
+
     void loop_block(std::vector<std::function<void(double* grm_values, int num_block)>> callbacks = std::vector<std::function<void(double* grm_values, int num_block)>>());
     void cut_rel(float thresh, bool no_grm = false);
     void prune_fam(float thresh, bool is_sparse = true, float* val = nullptr);
@@ -138,6 +184,11 @@ class GRM {
     static std::vector<std::string> process_functions_;
 
     static void set_operation_options(const OperationOptions& options);
+    static void set_construction_options(const ConstructionOptions& options);
+    static void set_big_k_options(const BigKOptions& options);
+    // Shared execution paths behind process_main() and the typed entries.
+    static void run_make_grm(bool xchr);
+    static void run_make_fam();
 
     std::string grm_file_;
     int num_byte_buffer_;
@@ -153,6 +204,15 @@ class GRM {
     int n_marker_block_ = 128;
     std::vector<double> sd_;
     uint32_t num_valid_markers_ = 0;
+
+    // BLAS partition geometry, hoisted from calculate_grm_blas function-local
+    // statics so in-process GRM instances cannot share stale values.
+    int blas_num_part_ = 0;
+    int blas_num_total_ = 0;
+    int blas_n_sample_ = 0;
+    int blas_s_n_ = 0;
+    int blas_bytes_std_geno_ = 0;
+    int blas_num_n_sample_block_ = 0;
 
     GenoBufItem* gbufitems_ = nullptr;
 

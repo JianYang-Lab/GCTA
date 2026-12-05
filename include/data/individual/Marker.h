@@ -75,6 +75,24 @@ class Marker {
     std::string get_marker_str_extract(int extractindex, bool bflip = false);
     static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
     static void process_main();
+
+    // CLI-neutral marker input for the v2 loaders; configure_input() replaces
+    // the static loader state that register_option() builds from legacy flags.
+    // autosome_ forces the 1..autosome_num_ span; an explicit chromosome_
+    // survives that forcing but must stay within the autosome range, matching
+    // the legacy --chr/--autosome interaction.
+    struct InputOptions {
+        std::string bfile_;
+        std::string mbfile_;
+        std::string extract_file_;
+        std::string exclude_file_;
+        std::string update_ref_allele_file_;
+        int chromosome_ = 0; // 0 = unset
+        bool autosome_ = false;
+        int autosome_num_ = 22;
+    };
+    static void configure_input(const InputOptions& options);
+
     static MarkerInfo extract_bgen_marker_info(FILE* h_bgen, uint64_t& pos);
     static MarkerParam get_bgen_marker_param(FILE* h_bgen, std::string& outputs);
     void extract_marker(std::vector<std::string> markers, bool is_extract);
