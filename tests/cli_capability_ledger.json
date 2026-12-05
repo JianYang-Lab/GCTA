@@ -1,392 +1,411 @@
 {
-  "schema_version": 1,
-  "spec": "docs/development/cli_redesign/cojo.md",
-  "status": "migration",
-  "implementation_tests": [
-    "cli.cojo_cli",
-    "cli.next_cojo.artifacts",
-    "cli.next_cojo.errors"
-  ],
-  "notes": [
-    "First slice of the CLI redesign: the cojo action family, implemented for the migration period as `gcta64 next cojo select|joint|cond|sblup ...`; raw flags and the legacy `cojo` subcommand keep their legacy parser, diagnostics and byte-identical reference behavior.",
-    "The legacy binary stays byte-identical to the reference; no legacy trigger precedence is reproduced bug-for-bug.",
-    "Every capability maps onto the existing COJOWorkflow::Options fields; no analysis-layer CLI types are added.",
-    "Oracle ctest names reference existing tests only; new-CLI tests are added by the implementation slice, not invented here.",
-    "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the migration status additionally requires every implementation_tests entry to exist."
-  ],
-  "input_rule": {
-    "exactly_one": ["--bfile", "--mbfile"],
-    "required_options": ["--out", "--summary-file"]
-  },
-  "shared_options": [
-    "--autosome",
-    "--bfile",
-    "--chr",
-    "--exclude",
-    "--extract",
-    "--keep",
-    "--maf",
-    "--max-maf",
-    "--mbfile",
-    "--out",
-    "--remove",
-    "--threads",
-    "--update-freq",
-    "--update-ref-allele"
-  ],
-  "commands": {
-    "select": {
-      "syntax": "gcta64 cojo select [options]",
-      "required_options": ["--out", "--summary-file"],
-      "options": {
-        "--collinearity": {
-          "range": {"max": 0.99, "min": 0.01},
-          "default": 0.9,
-          "config": "collinearity_"
-        },
-        "--conditional-output-p": {
-          "range": {"max": 1, "min": 0},
-          "default": null,
-          "config": "conditional_output_threshold_ (unset = -1, no .cma filter)"
-        },
-        "--genomic-control": {
-          "values": ["auto"],
-          "value_range": {"max": 10, "min": 1},
-          "default": null,
-          "config": "genomic_control_=true and genomic_control_value_=-1 (auto) or the given value"
-        },
-        "--method": {
-          "values": ["stepwise", "forward", "backward"],
-          "default": "stepwise",
-          "config": "selection_algorithm_ = 0 / 1 / 2"
-        },
-        "--p-cutoff": {
-          "range": {"max": 0.05, "min": 0, "min_exclusive": true},
-          "conditional_ranges": [
+  "schema_version": 2,
+  "families": {
+    "cojo": {
+      "spec": "docs/development/cli_redesign/cojo.md",
+      "status": "migration",
+      "command_root": "cojo",
+      "implementation_tests": [
+        "cli.cojo_cli",
+        "cli.next_cojo.artifacts",
+        "cli.next_cojo.errors"
+      ],
+      "notes": [
+        "First slice of the CLI redesign: the cojo action family, implemented for the migration period as `gcta64 next cojo select|joint|cond|sblup ...`; raw flags and the legacy `cojo` subcommand keep their legacy parser, diagnostics and byte-identical reference behavior.",
+        "The legacy binary stays byte-identical to the reference; no legacy trigger precedence is reproduced bug-for-bug.",
+        "Every capability maps onto the existing COJOWorkflow::Options fields; no analysis-layer CLI types are added.",
+        "Oracle ctest names reference existing tests only; new-CLI tests are added by the implementation slice, not invented here.",
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the migration status additionally requires every implementation_tests entry to exist.",
+        "Schema 2 moves every action family under `families`, keyed by family name; each family carries its audit metadata (command_root, legacy_flag_prefixes/extras, expected_legacy_flag_count, required_interactions) so the auditor stays family-agnostic."
+      ],
+      "input_rule": {
+        "exactly_one": ["--bfile", "--mbfile"],
+        "required_options": ["--out", "--summary-file"]
+      },
+      "shared_options": [
+        "--autosome",
+        "--bfile",
+        "--chr",
+        "--exclude",
+        "--extract",
+        "--keep",
+        "--maf",
+        "--max-maf",
+        "--mbfile",
+        "--out",
+        "--remove",
+        "--threads",
+        "--update-freq",
+        "--update-ref-allele"
+      ],
+      "commands": {
+        "select": {
+          "syntax": "gcta64 cojo select [options]",
+          "required_options": ["--out", "--summary-file"],
+          "options": {
+            "--collinearity": {
+              "range": {"max": 0.99, "min": 0.01},
+              "default": 0.9,
+              "config": "collinearity_"
+            },
+            "--conditional-output-p": {
+              "range": {"max": 1, "min": 0},
+              "default": null,
+              "config": "conditional_output_threshold_ (unset = -1, no .cma filter)"
+            },
+            "--genomic-control": {
+              "values": ["auto"],
+              "value_range": {"max": 10, "min": 1},
+              "default": null,
+              "config": "genomic_control_=true and genomic_control_value_=-1 (auto) or the given value"
+            },
+            "--method": {
+              "values": ["stepwise", "forward", "backward"],
+              "default": "stepwise",
+              "config": "selection_algorithm_ = 0 / 1 / 2"
+            },
+            "--p-cutoff": {
+              "range": {"max": 0.05, "min": 0, "min_exclusive": true},
+              "conditional_ranges": [
+                {
+                  "when": {"--method": "backward"},
+                  "range": {"max": 1, "min": 0, "min_exclusive": true},
+                  "reason": "backward also covers the legacy top-SNPs+backward path, whose working p cutoff was forced to 0.5"
+                }
+              ],
+              "default": 5e-08,
+              "config": "p_cutoff_ (workflow forces 0.5 when top_snps_ >= 0)"
+            },
+            "--top-snps": {
+              "range": {"max": 10000, "min": 1},
+              "default": null,
+              "config": "top_snps_"
+            },
+            "--window-kb": {
+              "range": {"max": 100000, "min": 100, "unit": "kb"},
+              "default": 10000,
+              "config": "window_size_ = kb * 1000 bp"
+            }
+          },
+          "conditional_conflicts": [
             {
               "when": {"--method": "backward"},
-              "range": {"max": 1, "min": 0, "min_exclusive": true},
-              "reason": "backward also covers the legacy top-SNPs+backward path, whose working p cutoff was forced to 0.5"
+              "rejects": ["--conditional-output-p"],
+              "reason": "backward selection never writes .cma.cojo"
+            },
+            {
+              "when": {"--method": "backward"},
+              "rejects": ["--top-snps"],
+              "reason": "legacy top-SNPs+backward ignored the count and forced p=0.5; use --p-cutoff 0.5 explicitly"
             }
           ],
-          "default": 5e-08,
-          "config": "p_cutoff_ (workflow forces 0.5 when top_snps_ >= 0)"
+          "mutually_exclusive": [
+            {"options": ["--top-snps", "--p-cutoff"], "reason": "legacy --cojo-top-SNPs silently forced the working p cutoff to 0.5"}
+          ],
+          "artifacts": [
+            {"suffix": ".jma.cojo", "condition": "joint analysis of the selected signals; not written when the selection step selects no SNP"},
+            {"suffix": ".ldr.cojo", "condition": "LD structure of the selected signals; not written when the selection step selects no SNP"},
+            {"suffix": ".cma.cojo", "condition": "conditional results; stepwise and forward only, restricted by --conditional-output-p when given"}
+          ],
+          "side_effects": [
+            "no-signal stepwise/forward run logs 'No SNPs have been selected.' and returns early without writing .jma.cojo/.ldr.cojo/.cma.cojo"
+          ],
+          "oracle_tests": [
+            "analysis.cojo_matrix.select",
+            "analysis.cojo_matrix.forward",
+            "analysis.cojo_matrix.backward",
+            "analysis.cojo_matrix.top_snps",
+            "analysis.cojo_matrix.no_signal",
+            "analysis.cojo_matrix.genomic_control",
+            "cli.legacy_commands.cojo-select"
+          ]
         },
-        "--top-snps": {
-          "range": {"max": 10000, "min": 1},
-          "default": null,
-          "config": "top_snps_"
+        "joint": {
+          "syntax": "gcta64 cojo joint [options]",
+          "required_options": ["--out", "--summary-file"],
+          "options": {
+            "--collinearity": {
+              "range": {"max": 0.99, "min": 0.01},
+              "default": 0.9,
+              "config": "collinearity_"
+            },
+            "--genomic-control": {
+              "values": ["auto"],
+              "value_range": {"max": 10, "min": 1},
+              "default": null,
+              "config": "genomic_control_=true and genomic_control_value_=-1 (auto) or the given value"
+            },
+            "--window-kb": {
+              "range": {"max": 100000, "min": 100, "unit": "kb"},
+              "default": 10000,
+              "config": "window_size_ = kb * 1000 bp"
+            }
+          },
+          "config": "operation_=Select with joint_only_=true",
+          "rejected_options": ["--conditional-output-p", "--method", "--p-cutoff", "--top-snps"],
+          "artifacts": [
+            {"suffix": ".jma.cojo", "condition": "joint analysis of all summary SNPs"},
+            {"suffix": ".ldr.cojo", "condition": "LD structure of the joint SNPs"}
+          ],
+          "oracle_tests": [
+            "analysis.cojo_matrix.joint_only",
+            "workflow.cojo_joint",
+            "analysis.cojo_matrix.genomic_control"
+          ]
         },
-        "--window-kb": {
-          "range": {"max": 100000, "min": 100, "unit": "kb"},
-          "default": 10000,
-          "config": "window_size_ = kb * 1000 bp"
+        "cond": {
+          "syntax": "gcta64 cojo cond <snp-list> [options]",
+          "required_options": ["--out", "--summary-file"],
+          "positional": {
+            "name": "snp-list",
+            "type": "file",
+            "config": "given_snplist_file_"
+          },
+          "options": {
+            "--collinearity": {
+              "range": {"max": 0.99, "min": 0.01},
+              "default": 0.9,
+              "config": "collinearity_"
+            },
+            "--conditional-output-p": {
+              "range": {"max": 1, "min": 0},
+              "default": null,
+              "config": "conditional_output_threshold_ (unset = -1, no .cma filter)"
+            },
+            "--genomic-control": {
+              "values": ["auto"],
+              "value_range": {"max": 10, "min": 1},
+              "default": null,
+              "config": "genomic_control_=true and genomic_control_value_=-1 (auto) or the given value"
+            },
+            "--window-kb": {
+              "range": {"max": 100000, "min": 100, "unit": "kb"},
+              "default": 10000,
+              "config": "window_size_ = kb * 1000 bp"
+            }
+          },
+          "rejected_options": ["--method", "--p-cutoff", "--top-snps"],
+          "artifacts": [
+            {"suffix": ".given.cojo", "condition": "summary statistics of the given SNPs"},
+            {"suffix": ".cma.cojo", "condition": "conditional results of the remaining SNPs, restricted by --conditional-output-p when given"}
+          ],
+          "oracle_tests": [
+            "analysis.cojo_matrix.conditional",
+            "cli.legacy_commands.cojo-cond"
+          ]
+        },
+        "sblup": {
+          "syntax": "gcta64 cojo sblup <lambda> [options]",
+          "required_options": ["--out", "--summary-file"],
+          "positional": {
+            "name": "lambda",
+            "range": {"min": 0},
+            "config": "sblup_lambda_"
+          },
+          "options": {
+            "--window-kb": {
+              "range": {"max": 100000, "min": 100, "unit": "kb"},
+              "default": 10000,
+              "config": "window_size_ = kb * 1000 bp"
+            }
+          },
+          "config": "operation_=Sblup",
+          "rejected_options": [
+            "--collinearity",
+            "--conditional-output-p",
+            "--genomic-control",
+            "--method",
+            "--p-cutoff",
+            "--top-snps"
+          ],
+          "rejection_reason": "legacy sblup hard-dropped genomic control and never read collinearity, the p cutoff or the output threshold",
+          "artifacts": [
+            {"suffix": ".sblup.cojo", "condition": "SNP, allele, marginal beta and SBLUP effect per SNP, on Jacobi convergence"}
+          ],
+          "oracle_tests": [
+            "analysis.cojo_matrix.sblup",
+            "cli.legacy_commands.cojo-sblup"
+          ]
         }
       },
-      "conditional_conflicts": [
+      "qc_artifacts": [
+        {"suffix": ".badsnps", "condition": "written only when summary QC finds reference-allele mismatches"},
+        {"suffix": ".freq.badsnps", "condition": "written only when summary QC finds allele-frequency differences above the fixed 0.2 threshold"}
+      ],
+      "error_oracle_tests": [
+        "analysis.cojo_matrix.errors",
+        "analysis.cojo_matrix.output_errors",
+        "cli.flag_error.cojo",
+        "error.dosage_cojo_sblup"
+      ],
+      "legacy_flags": {
+        "--cojo-actual-geno": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "legacy hard-forces the flag off (massoc_actual_geno_flag_ = false) and only prints the deprecation line; the new CLI omits it and actual_genotypes_ stays false"
+        },
+        "--cojo-backward": {
+          "kind": "command_alias",
+          "new_cli": "cojo select --method backward",
+          "commands": ["select"]
+        },
+        "--cojo-collinear": {
+          "kind": "rename",
+          "new_cli": "--collinearity",
+          "commands": ["cond", "joint", "select"],
+          "notes": "range [0.01, 0.99] enforced as in legacy; no effect on sblup, which no longer offers it"
+        },
+        "--cojo-cond": {
+          "kind": "command_alias",
+          "new_cli": "cojo cond <snp-list>",
+          "commands": ["cond"],
+          "notes": "the snp-list file becomes the positional argument"
+        },
+        "--cojo-file": {
+          "kind": "rename",
+          "new_cli": "--summary-file",
+          "commands": ["cond", "joint", "select", "sblup"],
+          "notes": "now a required option on every action instead of an optional modifier"
+        },
+        "--cojo-forward": {
+          "kind": "command_alias",
+          "new_cli": "cojo select --method forward",
+          "commands": ["select"]
+        },
+        "--cojo-gc": {
+          "kind": "rename",
+          "new_cli": "--genomic-control",
+          "commands": ["cond", "joint", "select"],
+          "notes": "bare flag becomes 'auto' (genomic_control_value_ = -1); explicit value keeps the 1..10 range; sblup no longer offers it because the legacy sblup path hard-dropped GC"
+        },
+        "--cojo-joint": {
+          "kind": "command_alias",
+          "new_cli": "cojo joint",
+          "commands": ["joint"]
+        },
+        "--cojo-p": {
+          "kind": "rename",
+          "new_cli": "--p-cutoff",
+          "commands": ["select"],
+          "notes": "default 5e-8; range (0, 0.05] for stepwise/forward and (0, 1] for backward, which covers the legacy top-SNPs+backward p=0.5 path; mutually exclusive with --top-snps; legacy cond ignored it and cond no longer offers it"
+        },
+        "--cojo-sblup": {
+          "kind": "command_alias",
+          "new_cli": "cojo sblup <lambda>",
+          "commands": ["sblup"],
+          "notes": "lambda becomes the positional argument with the same >= 0 validation"
+        },
+        "--cojo-slct": {
+          "kind": "command_alias",
+          "new_cli": "cojo select",
+          "commands": ["select"],
+          "notes": "merged into the default stepwise method"
+        },
+        "--cojo-stepwise": {
+          "kind": "command_alias",
+          "new_cli": "cojo select --method stepwise",
+          "commands": ["select"],
+          "notes": "slct and stepwise set the same legacy algorithm 0; the explicit spelling stays available"
+        },
+        "--cojo-top-SNPs": {
+          "kind": "rename",
+          "new_cli": "--top-snps",
+          "commands": ["select"],
+          "notes": "range [1, 10000] as in legacy, for stepwise/forward only; the implicit p=0.5 override becomes a mutual exclusion with --p-cutoff, while legacy top-SNPs+backward maps to select --method backward --p-cutoff 0.5"
+        },
+        "--cojo-wind": {
+          "kind": "rename",
+          "new_cli": "--window-kb",
+          "commands": ["cond", "joint", "select", "sblup"],
+          "notes": "default 10000 kb; legacy enforced only the 100000 kb upper bound, the new CLI enforces [100, 100000] on both ends"
+        },
+        "--restrict-output-pC": {
+          "kind": "rename",
+          "new_cli": "--conditional-output-p",
+          "commands": ["cond", "select"],
+          "notes": "explicit [0, 1] range; legacy accepted any real value and had no effect on joint/backward/sblup, which no longer offer it"
+        }
+      },
+      "legacy_flag_prefixes": ["--cojo"],
+      "legacy_flag_extras": ["--restrict-output-pC"],
+      "expected_legacy_flag_count": 15,
+      "interactions": [
         {
-          "when": {"--method": "backward"},
-          "rejects": ["--conditional-output-p"],
-          "reason": "backward selection never writes .cma.cojo"
+          "id": "joint+cond",
+          "legacy": "the selection/joint trigger was checked first, so --cojo-cond with --cojo-joint silently ignored the conditional SNP list",
+          "resolution": "separate actions; one action per invocation, so the combination cannot be expressed",
+          "oracle_tests": ["cli.cojo_cli", "cli.next_cojo.errors"],
+          "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.next_cojo.errors pins unknown-option rejection"
         },
         {
-          "when": {"--method": "backward"},
-          "rejects": ["--top-snps"],
-          "reason": "legacy top-SNPs+backward ignored the count and forced p=0.5; use --p-cutoff 0.5 explicitly"
+          "id": "cond+sblup",
+          "legacy": "the conditional branch was checked before the sblup branch, so --cojo-cond with --cojo-sblup silently ignored sblup",
+          "resolution": "separate actions; one action per invocation, so the combination cannot be expressed",
+          "oracle_tests": ["cli.cojo_cli", "cli.next_cojo.errors"],
+          "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.next_cojo.errors pins unknown-option rejection"
+        },
+        {
+          "id": "top+p",
+          "legacy": "--cojo-top-SNPs forced the working p cutoff to 0.5 and silently overrode --cojo-p",
+          "resolution": "--top-snps and --p-cutoff are mutually exclusive on select; the workflow keeps forcing p_cutoff_ = 0.5 when top_snps_ >= 0",
+          "oracle_tests": ["analysis.cojo_matrix.top_snps", "cli.cojo_cli"],
+          "coverage_note": "the oracle asserts the exact forced-cutoff diagnostic and the selection result; cli.cojo_cli pins the parser-level mutual exclusion"
+        },
+        {
+          "id": "top+backward",
+          "legacy": "--cojo-backward with --cojo-top-SNPs ignored the top count but still forced the working p cutoff to 0.5 before backward elimination",
+          "resolution": "reject --top-snps with --method backward; express the same analysis as cojo select --method backward --p-cutoff 0.5, with backward accepting p in (0, 1]",
+          "oracle_tests": ["analysis.cojo_matrix.backward", "analysis.cojo_matrix.top_snps", "cli.next_cojo.artifacts"],
+          "coverage_note": "the two oracles pin backward elimination and the forced p=0.5 diagnostic separately; the direct equivalence case is the backward_top_snps scenario of cli.next_cojo.artifacts"
+        },
+        {
+          "id": "joint+backward",
+          "legacy": "--cojo-joint with --cojo-backward ran backward selection over all summary SNPs and wrote only the joint artifacts",
+          "resolution": "the equivalent invocation is 'cojo select --method backward'; joint does not accept --method",
+          "oracle_tests": [
+            "analysis.cojo_matrix.backward",
+            "analysis.cojo_matrix.joint_only",
+            "cli.legacy_commands.cojo-select",
+            "cli.next_cojo.artifacts"
+          ],
+          "coverage_note": "backward pins the selection-plus-joint artifact path, joint_only pins the joint-only artifact set; the direct differential check is the joint_backward scenario of cli.next_cojo.artifacts"
+        },
+        {
+          "id": "restrict+sblup",
+          "legacy": "--restrict-output-pC had no effect on sblup because only .cma.cojo writing reads the threshold",
+          "resolution": "sblup does not offer --conditional-output-p",
+          "oracle_tests": ["analysis.cojo_matrix.sblup", "cli.cojo_cli"],
+          "coverage_note": "the sblup oracle validates un-filtered artifacts; cli.cojo_cli pins that sblup does not accept the option"
+        },
+        {
+          "id": "restrict+joint",
+          "legacy": "--restrict-output-pC had no effect on joint because the joint path never writes .cma.cojo",
+          "resolution": "joint does not offer --conditional-output-p",
+          "oracle_tests": [
+            "analysis.cojo_matrix.joint_only",
+            "analysis.cojo_matrix.conditional",
+            "cli.cojo_cli"
+          ],
+          "coverage_note": "joint_only pins that joint writes no .cma.cojo; cli.cojo_cli pins that joint does not accept the option"
+        },
+        {
+          "id": "gc+sblup",
+          "legacy": "the sblup path passed genomic control as hard-off and never read collinearity or the p cutoff",
+          "resolution": "sblup does not offer --genomic-control, --collinearity or --p-cutoff",
+          "oracle_tests": ["analysis.cojo_matrix.sblup", "cli.cojo_cli"],
+          "coverage_note": "the sblup oracle validates statistics without genomic-control adjustment; cli.cojo_cli pins that sblup accepts none of the options"
         }
       ],
-      "mutually_exclusive": [
-        {"options": ["--top-snps", "--p-cutoff"], "reason": "legacy --cojo-top-SNPs silently forced the working p cutoff to 0.5"}
-      ],
-      "artifacts": [
-        {"suffix": ".jma.cojo", "condition": "joint analysis of the selected signals; not written when the selection step selects no SNP"},
-        {"suffix": ".ldr.cojo", "condition": "LD structure of the selected signals; not written when the selection step selects no SNP"},
-        {"suffix": ".cma.cojo", "condition": "conditional results; stepwise and forward only, restricted by --conditional-output-p when given"}
-      ],
-      "side_effects": [
-        "no-signal stepwise/forward run logs 'No SNPs have been selected.' and returns early without writing .jma.cojo/.ldr.cojo/.cma.cojo"
-      ],
-      "oracle_tests": [
-        "analysis.cojo_matrix.select",
-        "analysis.cojo_matrix.forward",
-        "analysis.cojo_matrix.backward",
-        "analysis.cojo_matrix.top_snps",
-        "analysis.cojo_matrix.no_signal",
-        "analysis.cojo_matrix.genomic_control",
-        "cli.legacy_commands.cojo-select"
-      ]
-    },
-    "joint": {
-      "syntax": "gcta64 cojo joint [options]",
-      "required_options": ["--out", "--summary-file"],
-      "options": {
-        "--collinearity": {
-          "range": {"max": 0.99, "min": 0.01},
-          "default": 0.9,
-          "config": "collinearity_"
-        },
-        "--genomic-control": {
-          "values": ["auto"],
-          "value_range": {"max": 10, "min": 1},
-          "default": null,
-          "config": "genomic_control_=true and genomic_control_value_=-1 (auto) or the given value"
-        },
-        "--window-kb": {
-          "range": {"max": 100000, "min": 100, "unit": "kb"},
-          "default": 10000,
-          "config": "window_size_ = kb * 1000 bp"
-        }
-      },
-      "config": "operation_=Select with joint_only_=true",
-      "rejected_options": ["--conditional-output-p", "--method", "--p-cutoff", "--top-snps"],
-      "artifacts": [
-        {"suffix": ".jma.cojo", "condition": "joint analysis of all summary SNPs"},
-        {"suffix": ".ldr.cojo", "condition": "LD structure of the joint SNPs"}
-      ],
-      "oracle_tests": [
-        "analysis.cojo_matrix.joint_only",
-        "workflow.cojo_joint",
-        "analysis.cojo_matrix.genomic_control"
-      ]
-    },
-    "cond": {
-      "syntax": "gcta64 cojo cond <snp-list> [options]",
-      "required_options": ["--out", "--summary-file"],
-      "positional": {
-        "name": "snp-list",
-        "type": "file",
-        "config": "given_snplist_file_"
-      },
-      "options": {
-        "--collinearity": {
-          "range": {"max": 0.99, "min": 0.01},
-          "default": 0.9,
-          "config": "collinearity_"
-        },
-        "--conditional-output-p": {
-          "range": {"max": 1, "min": 0},
-          "default": null,
-          "config": "conditional_output_threshold_ (unset = -1, no .cma filter)"
-        },
-        "--genomic-control": {
-          "values": ["auto"],
-          "value_range": {"max": 10, "min": 1},
-          "default": null,
-          "config": "genomic_control_=true and genomic_control_value_=-1 (auto) or the given value"
-        },
-        "--window-kb": {
-          "range": {"max": 100000, "min": 100, "unit": "kb"},
-          "default": 10000,
-          "config": "window_size_ = kb * 1000 bp"
-        }
-      },
-      "rejected_options": ["--method", "--p-cutoff", "--top-snps"],
-      "artifacts": [
-        {"suffix": ".given.cojo", "condition": "summary statistics of the given SNPs"},
-        {"suffix": ".cma.cojo", "condition": "conditional results of the remaining SNPs, restricted by --conditional-output-p when given"}
-      ],
-      "oracle_tests": [
-        "analysis.cojo_matrix.conditional",
-        "cli.legacy_commands.cojo-cond"
-      ]
-    },
-    "sblup": {
-      "syntax": "gcta64 cojo sblup <lambda> [options]",
-      "required_options": ["--out", "--summary-file"],
-      "positional": {
-        "name": "lambda",
-        "range": {"min": 0},
-        "config": "sblup_lambda_"
-      },
-      "options": {
-        "--window-kb": {
-          "range": {"max": 100000, "min": 100, "unit": "kb"},
-          "default": 10000,
-          "config": "window_size_ = kb * 1000 bp"
-        }
-      },
-      "config": "operation_=Sblup",
-      "rejected_options": [
-        "--collinearity",
-        "--conditional-output-p",
-        "--genomic-control",
-        "--method",
-        "--p-cutoff",
-        "--top-snps"
-      ],
-      "rejection_reason": "legacy sblup hard-dropped genomic control and never read collinearity, the p cutoff or the output threshold",
-      "artifacts": [
-        {"suffix": ".sblup.cojo", "condition": "SNP, allele, marginal beta and SBLUP effect per SNP, on Jacobi convergence"}
-      ],
-      "oracle_tests": [
-        "analysis.cojo_matrix.sblup",
-        "cli.legacy_commands.cojo-sblup"
+      "required_interactions": [
+        "cond+sblup",
+        "gc+sblup",
+        "joint+backward",
+        "joint+cond",
+        "restrict+joint",
+        "restrict+sblup",
+        "top+backward",
+        "top+p"
       ]
     }
-  },
-  "qc_artifacts": [
-    {"suffix": ".badsnps", "condition": "written only when summary QC finds reference-allele mismatches"},
-    {"suffix": ".freq.badsnps", "condition": "written only when summary QC finds allele-frequency differences above the fixed 0.2 threshold"}
-  ],
-  "error_oracle_tests": [
-    "analysis.cojo_matrix.errors",
-    "analysis.cojo_matrix.output_errors",
-    "cli.flag_error.cojo",
-    "error.dosage_cojo_sblup"
-  ],
-  "legacy_flags": {
-    "--cojo-actual-geno": {
-      "kind": "noop",
-      "commands": [],
-      "reason": "legacy hard-forces the flag off (massoc_actual_geno_flag_ = false) and only prints the deprecation line; the new CLI omits it and actual_genotypes_ stays false"
-    },
-    "--cojo-backward": {
-      "kind": "command_alias",
-      "new_cli": "cojo select --method backward",
-      "commands": ["select"]
-    },
-    "--cojo-collinear": {
-      "kind": "rename",
-      "new_cli": "--collinearity",
-      "commands": ["cond", "joint", "select"],
-      "notes": "range [0.01, 0.99] enforced as in legacy; no effect on sblup, which no longer offers it"
-    },
-    "--cojo-cond": {
-      "kind": "command_alias",
-      "new_cli": "cojo cond <snp-list>",
-      "commands": ["cond"],
-      "notes": "the snp-list file becomes the positional argument"
-    },
-    "--cojo-file": {
-      "kind": "rename",
-      "new_cli": "--summary-file",
-      "commands": ["cond", "joint", "select", "sblup"],
-      "notes": "now a required option on every action instead of an optional modifier"
-    },
-    "--cojo-forward": {
-      "kind": "command_alias",
-      "new_cli": "cojo select --method forward",
-      "commands": ["select"]
-    },
-    "--cojo-gc": {
-      "kind": "rename",
-      "new_cli": "--genomic-control",
-      "commands": ["cond", "joint", "select"],
-      "notes": "bare flag becomes 'auto' (genomic_control_value_ = -1); explicit value keeps the 1..10 range; sblup no longer offers it because the legacy sblup path hard-dropped GC"
-    },
-    "--cojo-joint": {
-      "kind": "command_alias",
-      "new_cli": "cojo joint",
-      "commands": ["joint"]
-    },
-    "--cojo-p": {
-      "kind": "rename",
-      "new_cli": "--p-cutoff",
-      "commands": ["select"],
-      "notes": "default 5e-8; range (0, 0.05] for stepwise/forward and (0, 1] for backward, which covers the legacy top-SNPs+backward p=0.5 path; mutually exclusive with --top-snps; legacy cond ignored it and cond no longer offers it"
-    },
-    "--cojo-sblup": {
-      "kind": "command_alias",
-      "new_cli": "cojo sblup <lambda>",
-      "commands": ["sblup"],
-      "notes": "lambda becomes the positional argument with the same >= 0 validation"
-    },
-    "--cojo-slct": {
-      "kind": "command_alias",
-      "new_cli": "cojo select",
-      "commands": ["select"],
-      "notes": "merged into the default stepwise method"
-    },
-    "--cojo-stepwise": {
-      "kind": "command_alias",
-      "new_cli": "cojo select --method stepwise",
-      "commands": ["select"],
-      "notes": "slct and stepwise set the same legacy algorithm 0; the explicit spelling stays available"
-    },
-    "--cojo-top-SNPs": {
-      "kind": "rename",
-      "new_cli": "--top-snps",
-      "commands": ["select"],
-      "notes": "range [1, 10000] as in legacy, for stepwise/forward only; the implicit p=0.5 override becomes a mutual exclusion with --p-cutoff, while legacy top-SNPs+backward maps to select --method backward --p-cutoff 0.5"
-    },
-    "--cojo-wind": {
-      "kind": "rename",
-      "new_cli": "--window-kb",
-      "commands": ["cond", "joint", "select", "sblup"],
-      "notes": "default 10000 kb; legacy enforced only the 100000 kb upper bound, the new CLI enforces [100, 100000] on both ends"
-    },
-    "--restrict-output-pC": {
-      "kind": "rename",
-      "new_cli": "--conditional-output-p",
-      "commands": ["cond", "select"],
-      "notes": "explicit [0, 1] range; legacy accepted any real value and had no effect on joint/backward/sblup, which no longer offer it"
-    }
-  },
-  "interactions": [
-    {
-      "id": "joint+cond",
-      "legacy": "the selection/joint trigger was checked first, so --cojo-cond with --cojo-joint silently ignored the conditional SNP list",
-      "resolution": "separate actions; one action per invocation, so the combination cannot be expressed",
-      "oracle_tests": ["cli.cojo_cli", "cli.next_cojo.errors"],
-      "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.next_cojo.errors pins unknown-option rejection"
-    },
-    {
-      "id": "cond+sblup",
-      "legacy": "the conditional branch was checked before the sblup branch, so --cojo-cond with --cojo-sblup silently ignored sblup",
-      "resolution": "separate actions; one action per invocation, so the combination cannot be expressed",
-      "oracle_tests": ["cli.cojo_cli", "cli.next_cojo.errors"],
-      "coverage_note": "separate actions cannot express the combination; cli.cojo_cli pins the one-action-per-command parse and cli.next_cojo.errors pins unknown-option rejection"
-    },
-    {
-      "id": "top+p",
-      "legacy": "--cojo-top-SNPs forced the working p cutoff to 0.5 and silently overrode --cojo-p",
-      "resolution": "--top-snps and --p-cutoff are mutually exclusive on select; the workflow keeps forcing p_cutoff_ = 0.5 when top_snps_ >= 0",
-      "oracle_tests": ["analysis.cojo_matrix.top_snps", "cli.cojo_cli"],
-      "coverage_note": "the oracle asserts the exact forced-cutoff diagnostic and the selection result; cli.cojo_cli pins the parser-level mutual exclusion"
-    },
-    {
-      "id": "top+backward",
-      "legacy": "--cojo-backward with --cojo-top-SNPs ignored the top count but still forced the working p cutoff to 0.5 before backward elimination",
-      "resolution": "reject --top-snps with --method backward; express the same analysis as cojo select --method backward --p-cutoff 0.5, with backward accepting p in (0, 1]",
-      "oracle_tests": ["analysis.cojo_matrix.backward", "analysis.cojo_matrix.top_snps", "cli.next_cojo.artifacts"],
-      "coverage_note": "the two oracles pin backward elimination and the forced p=0.5 diagnostic separately; the direct equivalence case is the backward_top_snps scenario of cli.next_cojo.artifacts"
-    },
-    {
-      "id": "joint+backward",
-      "legacy": "--cojo-joint with --cojo-backward ran backward selection over all summary SNPs and wrote only the joint artifacts",
-      "resolution": "the equivalent invocation is 'cojo select --method backward'; joint does not accept --method",
-      "oracle_tests": [
-        "analysis.cojo_matrix.backward",
-        "analysis.cojo_matrix.joint_only",
-        "cli.legacy_commands.cojo-select",
-        "cli.next_cojo.artifacts"
-      ],
-      "coverage_note": "backward pins the selection-plus-joint artifact path, joint_only pins the joint-only artifact set; the direct differential check is the joint_backward scenario of cli.next_cojo.artifacts"
-    },
-    {
-      "id": "restrict+sblup",
-      "legacy": "--restrict-output-pC had no effect on sblup because only .cma.cojo writing reads the threshold",
-      "resolution": "sblup does not offer --conditional-output-p",
-      "oracle_tests": ["analysis.cojo_matrix.sblup", "cli.cojo_cli"],
-      "coverage_note": "the sblup oracle validates un-filtered artifacts; cli.cojo_cli pins that sblup does not accept the option"
-    },
-    {
-      "id": "restrict+joint",
-      "legacy": "--restrict-output-pC had no effect on joint because the joint path never writes .cma.cojo",
-      "resolution": "joint does not offer --conditional-output-p",
-      "oracle_tests": [
-        "analysis.cojo_matrix.joint_only",
-        "analysis.cojo_matrix.conditional",
-        "cli.cojo_cli"
-      ],
-      "coverage_note": "joint_only pins that joint writes no .cma.cojo; cli.cojo_cli pins that joint does not accept the option"
-    },
-    {
-      "id": "gc+sblup",
-      "legacy": "the sblup path passed genomic control as hard-off and never read collinearity or the p cutoff",
-      "resolution": "sblup does not offer --genomic-control, --collinearity or --p-cutoff",
-      "oracle_tests": ["analysis.cojo_matrix.sblup", "cli.cojo_cli"],
-      "coverage_note": "the sblup oracle validates statistics without genomic-control adjustment; cli.cojo_cli pins that sblup accepts none of the options"
-    }
-  ]
+  }
 }

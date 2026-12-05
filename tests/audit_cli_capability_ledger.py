@@ -1,303 +1,388 @@
 #!/usr/bin/env python3
-"""Audit the new-CLI capability ledger for the COJO redesign slice.
+"""Audit the new-CLI capability ledger for every CLI action family.
 
 The ledger (tests/cli_capability_ledger.json) is the machine-readable companion
-of docs/development/cli_redesign/cojo.md: the four cojo actions, the mapping of
-every COJO legacy flag, the shared option slice, the key legacy interactions,
-and the existing oracle ctests that pin the underlying behavior. The audit
-reuses the parser inventory and ctest inventory of audit_cli_ledger.py so both
-ledgers share one source of truth. Status "spec-only" requires the spec to
-declare its unimplemented state; status "migration" additionally requires the
-spec to declare the migration entry point and the ledger to list real
-implementation ctests that exist in the ctest inventory.
+of the per-family spec docs under docs/development/cli_redesign/: every entry
+under `families` declares its commands, the mapping of its legacy flags, the
+shared option slice, the key legacy interactions, and the existing oracle
+ctests that pin the underlying behavior, plus the audit metadata (command
+root, legacy flag expectations, required interactions) that keeps this auditor
+family-agnostic. The audit reuses the parser inventory and ctest inventory of
+audit_cli_ledger.py so all ledgers share one source of truth. Status
+"spec-only" requires the spec to declare its unimplemented state; statuses
+"migration" and "implemented" additionally require the spec to declare their
+status and the family to list real implementation ctests that exist in the
+ctest inventory.
 """
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 from audit_cli_ledger import available_tests, parsed_flags
 
 LEDGER_PATH = Path("tests/cli_capability_ledger.json")
-SPEC_PATH = Path("docs/development/cli_redesign/cojo.md")
-COMMANDS = ("select", "joint", "cond", "sblup")
-POSITIONAL_COMMANDS = {"cond": "snp-list", "sblup": "lambda"}
-REQUIRED_OPTIONS = ("--out", "--summary-file")
-SHARED_OPTIONS = frozenset(
-    (
-        "--autosome",
-        "--bfile",
-        "--chr",
-        "--exclude",
-        "--extract",
-        "--keep",
-        "--maf",
-        "--max-maf",
-        "--mbfile",
-        "--out",
-        "--remove",
-        "--threads",
-        "--update-freq",
-        "--update-ref-allele",
-    )
-)
-COJO_FLAG_PREFIX = "--cojo"
-COJO_FAMILY_EXTRA_FLAGS = ("--restrict-output-pC",)
-EXPECTED_LEGACY_FLAG_COUNT = 15
-FLAG_KINDS = frozenset(("rename", "command_alias", "noop"))
-REQUIRED_INTERACTIONS = frozenset(
-    (
-        "cond+sblup",
-        "gc+sblup",
-        "joint+backward",
-        "joint+cond",
-        "restrict+joint",
-        "restrict+sblup",
-        "top+backward",
-        "top+p",
-    )
-)
+STATUS_MARKERS = {"spec-only": "specification only", "migration": "migration", "implemented": "implemented"}
+IMPLEMENTED_STATUSES = ("migration", "implemented")
+FLAG_KINDS = frozenset(("rename", "command_alias", "noop", "composed", "unsupported"))
 
 
-def command_option_universe(ledger):
-    """Every option name the new COJO CLI can accept, plus the required and shared slices."""
-    universe = set(SHARED_OPTIONS) | set(REQUIRED_OPTIONS)
-    for command in ledger["commands"].values():
+def command_option_universe(family):
+    """Every option name the family's new CLI can accept, plus the required and shared slices."""
+    universe = set(family.get("input_rule", {}).get("required_options", []))
+    universe |= set(family.get("shared_options", []))
+    for command in family.get("commands", {}).values():
         universe |= set(command.get("options", {}))
     return universe
 
 
-def audit_commands(ledger, errors):
-    commands = ledger.get("commands")
-    if not isinstance(commands, dict) or set(commands) != set(COMMANDS):
-        errors.append(f"commands must be exactly {sorted(COMMANDS)}, got {sorted(commands or {})}")
+def audit_input_rule(name, family, errors):
+    input_rule = family.get("input_rule")
+    if not isinstance(input_rule, dict):
+        errors.append(f"{name}: input_rule must be an object")
+        return {}
+    shared = set(family.get("shared_options", []))
+    accepted = shared | {
+        option for command in family.get("commands", {}).values() for option in command.get("options", {})
+    }
+    options = input_rule.get("exactly_one")
+    if not isinstance(options, list) or not options:
+        errors.append(f"{name}: input_rule.exactly_one must be a non-empty list")
+    for option in options or []:
+        if option not in accepted:
+            errors.append(f"{name}: input_rule.exactly_one option {option} is not a new-CLI option")
+    options = input_rule.get("required_options")
+    if not isinstance(options, list) or not options:
+        errors.append(f"{name}: input_rule.required_options must be a non-empty list")
+    for option in options or []:
+        if not option.startswith("--"):
+            errors.append(f"{name}: input_rule.required_options option '{option}' is not lower-kebab-case long form")
+    return input_rule
+
+
+def audit_shared_options(name, family, errors):
+    shared = family.get("shared_options")
+    if not isinstance(shared, list) or not shared:
+        errors.append(f"{name}: shared_options must be a non-empty list")
+        return set()
+    if len(set(shared)) != len(shared):
+        errors.append(f"{name}: shared_options contains duplicates")
+    for option in shared:
+        if not option.startswith("--"):
+            errors.append(f"{name}: shared option '{option}' is not lower-kebab-case long form")
+    return set(shared)
+
+
+def audit_commands(name, family, errors):
+    commands = family.get("commands")
+    if not isinstance(commands, dict) or not commands:
+        errors.append(f"{name}: commands must be a non-empty object")
         return
-    for name, command in sorted(commands.items()):
-        if command.get("required_options") != list(REQUIRED_OPTIONS):
-            errors.append(f"{name}: required_options must be {list(REQUIRED_OPTIONS)}")
+    input_rule = audit_input_rule(name, family, errors)
+    audit_shared_options(name, family, errors)
+    required = input_rule.get("required_options")
+    for cname, command in sorted(commands.items()):
+        if command.get("required_options") != required:
+            errors.append(f"{name}: {cname}: required_options must match input_rule.required_options")
         positional = command.get("positional")
-        if name in POSITIONAL_COMMANDS:
-            if not isinstance(positional, dict) or positional.get("name") != POSITIONAL_COMMANDS[name]:
-                errors.append(f"{name}: positional must name '{POSITIONAL_COMMANDS[name]}'")
+        if positional is not None:
+            if not isinstance(positional, dict) or not positional.get("name"):
+                errors.append(f"{name}: {cname}: positional must name its argument")
             elif not positional.get("config"):
-                errors.append(f"{name}: positional lacks its typed config mapping")
-        elif positional is not None:
-            errors.append(f"{name}: takes no positional argument but declares one")
+                errors.append(f"{name}: {cname}: positional lacks its typed config mapping")
         options = command.get("options")
         if not isinstance(options, dict) or not options:
-            errors.append(f"{name}: options table is missing")
+            errors.append(f"{name}: {cname}: options table is missing")
             options = {}
         for option, entry in sorted(options.items()):
             if not option.startswith("--"):
-                errors.append(f"{name}: option '{option}' is not lower-kebab-case long form")
+                errors.append(f"{name}: {cname}: option '{option}' is not lower-kebab-case long form")
             if "default" not in entry:
-                errors.append(f"{name}: {option} has no default (use null for unset)")
+                errors.append(f"{name}: {cname}: {option} has no default (use null for unset)")
             if not any(key in entry for key in ("range", "values", "value_range")):
-                errors.append(f"{name}: {option} needs a range, values or value_range")
+                errors.append(f"{name}: {cname}: {option} needs a range, values or value_range")
             if not entry.get("config"):
-                errors.append(f"{name}: {option} lacks its typed config mapping")
+                errors.append(f"{name}: {cname}: {option} lacks its typed config mapping")
             for conditional in entry.get("conditional_ranges", []):
                 if any(condition not in options for condition in conditional.get("when", {})):
-                    errors.append(f"{name}: {option} conditional range has an unknown condition")
+                    errors.append(f"{name}: {cname}: {option} conditional range has an unknown condition")
                 if not conditional.get("range") or not conditional.get("reason"):
-                    errors.append(f"{name}: {option} conditional range needs range and reason")
+                    errors.append(f"{name}: {cname}: {option} conditional range needs range and reason")
         for option in command.get("rejected_options", []):
             if option in options:
-                errors.append(f"{name}: {option} is both accepted and rejected")
+                errors.append(f"{name}: {cname}: {option} is both accepted and rejected")
         for conflict in command.get("conditional_conflicts", []):
             for option in conflict.get("when", {}):
                 if option not in options:
-                    errors.append(f"{name}: conditional conflict keys unknown option {option}")
+                    errors.append(f"{name}: {cname}: conditional conflict keys unknown option {option}")
             for option in conflict.get("rejects", []):
                 if option not in options:
-                    errors.append(f"{name}: conditional conflict rejects unknown option {option}")
+                    errors.append(f"{name}: {cname}: conditional conflict rejects unknown option {option}")
         for exclusion in command.get("mutually_exclusive", []):
             listed = exclusion.get("options", [])
             if len(listed) < 2 or any(option not in options for option in listed):
-                errors.append(f"{name}: mutually_exclusive must list two accepted options, got {listed}")
+                errors.append(f"{name}: {cname}: mutually_exclusive must list two accepted options, got {listed}")
         artifacts = command.get("artifacts")
         if not isinstance(artifacts, list) or not artifacts:
-            errors.append(f"{name}: artifacts are missing")
+            errors.append(f"{name}: {cname}: artifacts are missing")
         else:
             for artifact in artifacts:
                 if not artifact.get("suffix") or not artifact.get("condition"):
-                    errors.append(f"{name}: artifact needs suffix and condition: {artifact}")
+                    errors.append(f"{name}: {cname}: artifact needs suffix and condition: {artifact}")
         if not command.get("oracle_tests"):
-            errors.append(f"{name}: no oracle ctest mapping")
+            errors.append(f"{name}: {cname}: no oracle ctest mapping")
 
 
-def audit_legacy_flags(source, ledger, errors):
-    _, legacy, _ = parsed_flags(source)
-    expected = {flag for flag in legacy if flag.startswith(COJO_FLAG_PREFIX)} | set(COJO_FAMILY_EXTRA_FLAGS)
-    entries = ledger.get("legacy_flags")
+def audit_legacy_flags(name, family, legacy, errors):
+    prefixes = family.get("legacy_flag_prefixes")
+    if not isinstance(prefixes, list) or not prefixes:
+        errors.append(f"{name}: legacy_flag_prefixes must be a non-empty list")
+        prefixes = []
+    extras = family.get("legacy_flag_extras")
+    if not isinstance(extras, list):
+        errors.append(f"{name}: legacy_flag_extras must be a list")
+        extras = []
+    expected = {flag for flag in legacy if flag.startswith(tuple(prefixes))} | set(extras)
+    entries = family.get("legacy_flags")
     if not isinstance(entries, dict):
-        errors.append("legacy_flags must be an object")
+        errors.append(f"{name}: legacy_flags must be an object")
         return
     actual = set(entries)
     if actual != expected:
         errors.append(
-            f"COJO legacy flag mismatch; missing={sorted(expected - actual)}, stale={sorted(actual - expected)}"
+            f"{name}: legacy flag mismatch; missing={sorted(expected - actual)}, stale={sorted(actual - expected)}"
         )
-    if len(entries) != EXPECTED_LEGACY_FLAG_COUNT:
-        errors.append(f"expected {EXPECTED_LEGACY_FLAG_COUNT} COJO legacy flags, ledger has {len(entries)}")
-    universe = command_option_universe(ledger)
+    expected_count = family.get("expected_legacy_flag_count")
+    if not isinstance(expected_count, int) or isinstance(expected_count, bool):
+        errors.append(f"{name}: expected_legacy_flag_count must be an integer")
+    elif len(entries) != expected_count:
+        errors.append(f"{name}: expected {expected_count} legacy flags, ledger has {len(entries)}")
+    universe = command_option_universe(family)
+    shared = set(family.get("shared_options", []))
+    commands = family.get("commands", {})
+    command_root = family.get("command_root", "")
     for flag, entry in sorted(entries.items()):
         kind = entry.get("kind")
         if kind not in FLAG_KINDS:
-            errors.append(f"{flag}: unknown kind {kind}")
+            errors.append(f"{name}: {flag}: unknown kind {kind}")
             continue
         mapped = entry.get("commands")
-        if not isinstance(mapped, list) or any(command not in COMMANDS for command in mapped):
-            errors.append(f"{flag}: commands must be a subset of {list(COMMANDS)}")
+        if not isinstance(mapped, list) or any(command not in commands for command in mapped):
+            errors.append(f"{name}: {flag}: commands must be a subset of the family commands")
             continue
-        if kind == "noop":
+        if kind in ("noop", "unsupported"):
             if mapped:
-                errors.append(f"{flag}: noop must not map to commands")
+                errors.append(f"{name}: {flag}: {kind} must not map to commands")
             if not entry.get("reason"):
-                errors.append(f"{flag}: noop lacks its reason")
+                errors.append(f"{name}: {flag}: {kind} lacks its reason")
             continue
         if not mapped:
-            errors.append(f"{flag}: {kind} must map to at least one command")
+            errors.append(f"{name}: {flag}: {kind} must map to at least one command")
             continue
+        if kind == "composed" and not entry.get("reason"):
+            errors.append(f"{name}: {flag}: composed lacks its reason")
         new_cli = entry.get("new_cli", "")
         target = new_cli.split()[0] if new_cli else ""
         if not target:
-            errors.append(f"{flag}: {kind} lacks its new_cli spelling")
-        elif target == "cojo":
-            if kind != "command_alias" or not new_cli.startswith(f"cojo {mapped[0]}"):
-                errors.append(f"{flag}: command_alias must spell 'cojo <command>'")
+            errors.append(f"{name}: {flag}: {kind} lacks its new_cli spelling")
+        elif kind == "command_alias":
+            if not new_cli.startswith(f"{command_root} {mapped[0]}"):
+                errors.append(f"{name}: {flag}: command_alias must spell '{command_root} <command>'")
+        elif kind == "composed":
+            reachable = {
+                command: set(commands[command].get("options", {}))
+                | set(commands[command].get("required_options", []))
+                | shared
+                for command in mapped
+            }
+            for token in new_cli.split():
+                if token.startswith("--") and any(token not in options for options in reachable.values()):
+                    errors.append(f"{name}: {flag}: composed option {token} is not accepted by every mapped command")
         elif target not in universe:
-            errors.append(f"{flag}: new_cli target {target} is not a new-CLI option")
+            errors.append(f"{name}: {flag}: new_cli target {target} is not a new-CLI option")
         else:
             for command in mapped:
-                command_entry = ledger["commands"][command]
+                command_entry = commands[command]
                 reachable = set(command_entry.get("options", {})) | set(command_entry.get("required_options", []))
-                if target not in reachable and target not in SHARED_OPTIONS:
-                    errors.append(f"{flag}: {target} is not accepted by command {command}")
+                if target not in reachable and target not in shared:
+                    errors.append(f"{name}: {flag}: {target} is not accepted by command {command}")
 
 
-def audit_interactions(ledger, errors):
-    entries = ledger.get("interactions")
+def audit_interactions(name, family, errors):
+    entries = family.get("interactions")
     if not isinstance(entries, list):
-        errors.append("interactions must be a list")
+        errors.append(f"{name}: interactions must be a list")
         return
     ids = [entry.get("id") for entry in entries]
     if len(ids) != len(set(ids)):
-        errors.append("interaction ids are not unique")
-    missing = REQUIRED_INTERACTIONS - set(ids)
-    if missing:
-        errors.append(f"missing required interactions: {sorted(missing)}")
+        errors.append(f"{name}: interaction ids are not unique")
+    required = family.get("required_interactions")
+    if not isinstance(required, list):
+        errors.append(f"{name}: required_interactions must be a list")
+    else:
+        missing = set(required) - set(ids)
+        if missing:
+            errors.append(f"{name}: missing required interactions: {sorted(missing)}")
     for entry in entries:
         identifier = entry.get("id")
         if not entry.get("legacy") or not entry.get("resolution"):
-            errors.append(f"{identifier}: interaction needs legacy behavior and new-CLI resolution")
+            errors.append(f"{name}: {identifier}: interaction needs legacy behavior and new-CLI resolution")
         tests = entry.get("oracle_tests")
         note = entry.get("coverage_note")
         if not isinstance(tests, list) or (not tests and not note):
-            errors.append(f"{identifier}: interaction needs oracle_tests or a coverage_note")
+            errors.append(f"{name}: {identifier}: interaction needs oracle_tests or a coverage_note")
 
 
-def audit_references(ledger, tests, errors):
+def audit_references(name, family, tests, errors):
     referenced = set()
-    for name, command in ledger.get("commands", {}).items():
+    for cname, command in family.get("commands", {}).items():
         for test in command.get("oracle_tests", []):
-            referenced.add((name, test))
-    for entry in ledger.get("interactions", []):
+            referenced.add((cname, test))
+    for entry in family.get("interactions", []):
         for test in entry.get("oracle_tests", []):
             referenced.add((entry.get("id"), test))
-    for test in ledger.get("error_oracle_tests", []):
+    error_tests = family.get("error_oracle_tests", [])
+    if not isinstance(error_tests, list):
+        errors.append(f"{name}: error_oracle_tests must be a list")
+        error_tests = []
+    for test in error_tests:
         referenced.add(("error_oracle_tests", test))
     for owner, test in sorted(referenced):
         if test not in tests:
-            errors.append(f"{owner}: mapped oracle ctest does not exist: {test}")
+            errors.append(f"{name}: {owner}: mapped oracle ctest does not exist: {test}")
 
 
-def audit_spec(source, ledger, tests, errors):
-    status = ledger.get("status")
-    if status not in ("spec-only", "migration"):
-        errors.append("status must be spec-only or migration")
-    spec = source / ledger.get("spec", "")
+def audit_qc_artifacts(name, family, errors):
+    qc = family.get("qc_artifacts")
+    if qc is None:
+        return
+    if not isinstance(qc, list) or not qc:
+        errors.append(f"{name}: qc_artifacts must be a non-empty list when present")
+        return
+    suffixes = set()
+    for artifact in qc:
+        if not isinstance(artifact, dict) or not artifact.get("suffix") or not artifact.get("condition"):
+            errors.append(f"{name}: qc artifact needs suffix and condition: {artifact}")
+        elif artifact["suffix"] in suffixes:
+            errors.append(f"{name}: duplicate qc artifact suffix {artifact['suffix']}")
+        suffixes.add(artifact.get("suffix") if isinstance(artifact, dict) else None)
+
+
+def audit_spec(source, name, family, tests, errors):
+    status = family.get("status")
+    if status not in STATUS_MARKERS:
+        errors.append(f"{name}: status must be one of {sorted(STATUS_MARKERS)}, got {status}")
+    command_root = family.get("command_root")
+    if not isinstance(command_root, str) or not command_root or " " in command_root:
+        errors.append(f"{name}: command_root must be a single word, got {command_root}")
+    spec_path = family.get("spec")
+    if not isinstance(spec_path, str) or not spec_path:
+        errors.append(f"{name}: spec must name the family's spec document")
+        return
+    spec = source / spec_path
     if not spec.is_file():
-        errors.append(f"spec file is missing: {ledger.get('spec')}")
+        errors.append(f"{name}: spec file is missing: {spec_path}")
         return
     text = spec.read_text(encoding="utf-8")
-    if status == "spec-only":
-        if "specification only" not in text:
-            errors.append("spec does not declare its spec-only status")
-    else:
-        implementation = ledger.get("implementation_tests")
-        if not isinstance(implementation, list) or not implementation:
-            errors.append("migration status needs a non-empty implementation_tests list")
-        else:
-            for test in implementation:
-                if test not in tests:
-                    errors.append(f"implementation ctest does not exist: {test}")
-        if "migration" not in text:
-            errors.append("spec does not declare its migration status")
-    for command in COMMANDS:
-        if f"cojo {command}" not in text:
-            errors.append(f"spec does not mention the command 'cojo {command}'")
+    if status in STATUS_MARKERS and STATUS_MARKERS[status] not in text:
+        errors.append(f"{name}: spec does not declare its {status} status")
+    implementation = family.get("implementation_tests")
+    if status in IMPLEMENTED_STATUSES and (not isinstance(implementation, list) or not implementation):
+        errors.append(f"{name}: {status} status needs a non-empty implementation_tests list")
+    if isinstance(implementation, list):
+        for test in implementation:
+            if test not in tests:
+                errors.append(f"{name}: implementation ctest does not exist: {test}")
+    commands = family.get("commands", {})
+    if isinstance(command_root, str) and isinstance(commands, dict):
+        for cname, command in commands.items():
+            spelling = f"{command_root} {cname}"
+            positional = command.get("positional")
+            if isinstance(positional, dict) and positional.get("name"):
+                spelling = f"{spelling} <{positional['name']}>"
+            if spelling not in text:
+                errors.append(f"{name}: spec does not mention the command '{spelling}'")
+
+
+def audit_family(source, name, family, legacy, tests, errors):
+    audit_spec(source, name, family, tests, errors)
+    audit_commands(name, family, errors)
+    audit_legacy_flags(name, family, legacy, errors)
+    audit_interactions(name, family, errors)
+    audit_references(name, family, tests, errors)
+    audit_qc_artifacts(name, family, errors)
 
 
 def audit(source, build):
     ledger = json.loads((source / LEDGER_PATH).read_text(encoding="utf-8"))
-    if ledger.get("schema_version") != 1:
-        errors = [f"schema_version must be 1, got {ledger.get('schema_version')}"]
-    else:
-        errors = []
-        tests = available_tests(build)
-        audit_spec(source, ledger, tests, errors)
-        input_rule = ledger.get("input_rule", {})
-        if sorted(input_rule.get("exactly_one", [])) != sorted(("--bfile", "--mbfile")):
-            errors.append("input_rule.exactly_one must be --bfile/--mbfile")
-        if set(ledger.get("shared_options", [])) != set(SHARED_OPTIONS):
-            errors.append(
-                f"shared_options must be exactly {sorted(SHARED_OPTIONS)}, "
-                f"got {sorted(ledger.get('shared_options', []))}"
-            )
-        audit_commands(ledger, errors)
-        audit_legacy_flags(source, ledger, errors)
-        audit_interactions(ledger, errors)
-        audit_references(ledger, tests, errors)
-        qc = ledger.get("qc_artifacts")
-        if not isinstance(qc, list) or len(qc) != 2 or any(not item.get("condition") for item in qc):
-            errors.append("qc_artifacts must list both .badsnps and .freq.badsnps with conditions")
-        else:
-            suffixes = {item.get("suffix") for item in qc}
-            if suffixes != {".badsnps", ".freq.badsnps"}:
-                errors.append(f"qc_artifacts suffixes must be .badsnps/.freq.badsnps, got {sorted(suffixes)}")
+    errors = []
+    if ledger.get("schema_version") != 2:
+        errors.append(f"schema_version must be 2, got {ledger.get('schema_version')}")
+    families = ledger.get("families")
+    if not isinstance(families, dict) or not families:
+        errors.append("ledger must carry a non-empty top-level families object")
     if errors:
-        raise AssertionError("COJO capability ledger audit failed:\n" + "\n".join(errors))
+        raise AssertionError("CLI capability ledger audit failed:\n" + "\n".join(errors))
+    tests = available_tests(build)
+    _, legacy, _ = parsed_flags(source)
+    for name, family in families.items():
+        if not isinstance(family, dict):
+            errors.append(f"{name}: family must be an object")
+            continue
+        audit_family(source, name, family, legacy, tests, errors)
+    if errors:
+        raise AssertionError("CLI capability ledger audit failed:\n" + "\n".join(errors))
     return ledger
 
 
+def family_summary(family):
+    flags = family["legacy_flags"]
+    kinds = {}
+    for entry in flags.values():
+        kinds[entry["kind"]] = kinds.get(entry["kind"], 0) + 1
+    oracle_tests = sorted(
+        {test for command in family["commands"].values() for test in command["oracle_tests"]}
+        | {test for entry in family["interactions"] for test in entry["oracle_tests"]}
+        | set(family.get("error_oracle_tests", []))
+    )
+    return {
+        "commands": len(family["commands"]),
+        "legacy_flags": len(flags),
+        "interactions": len(family["interactions"]),
+        "oracle_tests": len(oracle_tests),
+        "implementation_tests": len(family.get("implementation_tests", [])),
+        "kinds": kinds,
+    }
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Audit the new-CLI COJO capability ledger")
+    parser = argparse.ArgumentParser(description="Audit the new-CLI capability ledger")
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--build", type=Path, required=True)
     args = parser.parse_args()
     ledger = audit(args.source.resolve(), args.build.resolve())
-    flags = ledger["legacy_flags"]
-    kinds = {}
-    for entry in flags.values():
-        kinds[entry["kind"]] = kinds.get(entry["kind"], 0) + 1
-    tests = sorted(
-        {test for command in ledger["commands"].values() for test in command["oracle_tests"]}
-        | {test for entry in ledger["interactions"] for test in entry["oracle_tests"]}
-        | set(ledger.get("error_oracle_tests", []))
-    )
+    totals = {"commands": 0, "legacy_flags": 0, "interactions": 0, "oracle_tests": 0, "implementation_tests": 0}
+    for name, family in ledger["families"].items():
+        summary = family_summary(family)
+        for key in totals:
+            totals[key] += summary[key]
+        print(
+            f"{name} family passed: status={family['status']}, {summary['commands']} commands, "
+            f"{summary['legacy_flags']} legacy flags ({summary['kinds']}), {summary['interactions']} interactions, "
+            f"{summary['oracle_tests']} oracle ctests, {summary['implementation_tests']} implementation ctests"
+        )
     print(
-        f"COJO capability ledger passed: {len(ledger['commands'])} commands, {len(flags)} legacy flags "
-        f"({kinds}), {len(ledger['interactions'])} interactions, {len(tests)} oracle ctests, "
-        f"{len(ledger.get('implementation_tests', []))} implementation ctests, "
-        f"status={ledger['status']}"
+        f"Capability ledger passed: {len(ledger['families'])} families, {totals['commands']} commands, "
+        f"{totals['legacy_flags']} legacy flags, {totals['interactions']} interactions, "
+        f"{totals['oracle_tests']} oracle ctests, {totals['implementation_tests']} implementation ctests"
     )
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (AssertionError, KeyError, ValueError) as error:
+    except (AssertionError, KeyError, ValueError, subprocess.CalledProcessError) as error:
         print(str(error), file=sys.stderr)
         sys.exit(1)
