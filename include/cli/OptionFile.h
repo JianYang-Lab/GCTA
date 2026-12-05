@@ -28,6 +28,11 @@
 void add_one_file_option(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options);
 void add_m_file_lists_option(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options);
 
+// Reads one name per line from a multi-file list, keeps the first occurrence of
+// every entry, appends append_string when an entry does not already end with it
+// and returns the names tab-joined; exits through the logger on an empty list.
+std::string read_multi_file_list(const std::string& list_filename, const std::string& append_string);
+
 // get the header of the text file; true: get success, false: only string start with #
 bool get_list_header_new(std::ifstream* input, bool& ioerr, int& ncol, std::vector<std::string>& head, int& n_header);
 bool read_txt_list(std::string file_name, int min_fields, std::vector<std::string>& head, int& n_header, std::map<int, std::vector<std::string>>& lists);

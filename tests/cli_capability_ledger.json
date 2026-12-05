@@ -407,6 +407,861 @@
         "top+p"
       ]
     },
+    "data": {
+      "spec": "docs/development/cli_redesign/data.md",
+      "status": "migration",
+      "command_root": "data",
+      "implementation_tests": ["cli.data_cli", "cli.next_data.artifacts", "cli.next_data.errors"],
+      "notes": [
+        "Only gcta64 next data uses this typed CLI11 surface; raw flags, legacy subcommands and v2 dispatch are unchanged.",
+        "Every action calls the Geno module (Geno::process_data), the shared GenotypeData loaders and writers, or raw_illumina::convert directly; no canonical legacy argv is constructed. freq, freq-x, recode-transposed, sum-geno-x and pure-PLINK make-bed are v2 actions; make-bed with a dosage source or a legacy single/region filter, freq-v1 and recode take the shared GenotypeData path.",
+        "freq writes the v2 .frq product; the legacy .freq artifact keeps its own freq-v1 action (not an alias), which also carries the dosage runs that freq does not accept. --bfile2 is not a merge (no loader reads it) and --ssq has no scientific effect (calcu_mu ignores its parameter), so neither is reproduced.",
+        "The v2 metadata slice (--bim/--fam/--pheno/--mpheno) is registered on the five v2-backed actions only: --mbfile with --bim/--fam is a usage error, make-bed rejects the slice once the legacy backend is forced, and the legacy freq-v1/recode actions never offer it.",
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the migration status additionally requires every implementation_tests entry to exist."
+      ],
+      "input_rule": {
+        "exactly_one": ["--bfile", "--mbfile", "--dosage-mach", "--dosage-mach-gz", "--dosage-beagle"],
+        "required_options": ["--out"]
+      },
+      "shared_options": [
+        "--autosome",
+        "--autosome-num",
+        "--bfile",
+        "--bim",
+        "--chr",
+        "--dosage-beagle",
+        "--dosage-mach",
+        "--dosage-mach-gz",
+        "--exclude",
+        "--extract",
+        "--fam",
+        "--imput-rsq",
+        "--keep",
+        "--maf",
+        "--max-maf",
+        "--mbfile",
+        "--mpheno",
+        "--out",
+        "--pheno",
+        "--remove",
+        "--threads",
+        "--update-freq",
+        "--update-imput-rsq",
+        "--update-ref-allele",
+        "--update-sex"
+      ],
+      "commands": {
+        "make-bed": {
+          "syntax": "gcta64 next data make-bed [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--bim": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.bim_file_ (overrides the .bim component of a single --bfile; v2 backend only)"
+            },
+            "--fam": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.fam_file_ (overrides the .fam component of a single --bfile; v2 backend only)"
+            },
+            "--pheno": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "pheno_.phenotype_file_ (shared PhenoCovarOptions slice; loads phenotypes and drops samples missing them; v2 backend only)"
+            },
+            "--mpheno": {
+              "range": {"min": 1},
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based phenotype column; requires --pheno; v2 backend only)"
+            },
+            "--extract-snp": {
+              "values": ["<snp>"],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (legacy single-SNP include; mutually exclusive with --extract-region-snp)"
+            },
+            "--exclude-snp": {
+              "values": ["<snp>"],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (legacy single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-snp": {
+              "values": ["<snp> <kb>"],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": ["<snp> <kb>"],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-bp": {
+              "values": ["<chr> <bp> <kb>"],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-bp": {
+              "values": ["<chr> <bp> <kb>"],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--mpheno": true},
+              "requires": ["--pheno"],
+              "reason": "a phenotype column selection without a phenotype file cannot take effect"
+            }
+          ],
+          "mutually_exclusive": [
+            {
+              "options": ["--extract-snp", "--extract-region-snp"],
+              "reason": "one include selection; the legacy layer would let the region window flag change how the single SNP is applied"
+            },
+            {
+              "options": ["--exclude-snp", "--exclude-region-snp"],
+              "reason": "one exclude selection, as the include pair"
+            }
+          ],
+          "rejected_options": [],
+          "artifacts": [
+            {"suffix": ".bed", "condition": "every run"},
+            {"suffix": ".bim", "condition": "every run"},
+            {"suffix": ".fam", "condition": "every run"}
+          ],
+          "oracle_tests": [
+            "cli.data_cli",
+            "cli.next_data.artifacts",
+            "format.make_bed",
+            "format.make_bed_dense",
+            "format.mbfile",
+            "format.mach_make_bed",
+            "format.mach_gz_make_bed"
+          ]
+        },
+        "freq": {
+          "syntax": "gcta64 next data freq [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--bim": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.bim_file_ (overrides the .bim component of a single --bfile; v2 backend only)"
+            },
+            "--fam": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.fam_file_ (overrides the .fam component of a single --bfile; v2 backend only)"
+            },
+            "--pheno": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "pheno_.phenotype_file_ (shared PhenoCovarOptions slice; loads phenotypes and drops samples missing them; v2 backend only)"
+            },
+            "--mpheno": {
+              "range": {"min": 1},
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based phenotype column; requires --pheno; v2 backend only)"
+            },
+            "--geno": {
+              "range": {"min": 0, "max": 1},
+              "default": 1.0,
+              "config": "geno_rate_ (minimum per-SNP call rate; NaN/Inf rejected beyond the CLI11 range)"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--mpheno": true},
+              "requires": ["--pheno"],
+              "reason": "a phenotype column selection without a phenotype file cannot take effect"
+            }
+          ],
+          "rejected_options": [
+            "--dosage-beagle",
+            "--dosage-mach",
+            "--dosage-mach-gz",
+            "--imput-rsq",
+            "--update-imput-rsq"
+          ],
+          "artifacts": [
+            {"suffix": ".frq", "condition": "every run"}
+          ],
+          "oracle_tests": [
+            "cli.data_cli",
+            "cli.next_data.artifacts",
+            "geno.decoding",
+            "geno.freqx",
+            "geno.freqx_maf",
+            "geno.freqx_max_maf"
+          ]
+        },
+        "freq-v1": {
+          "syntax": "gcta64 next data freq-v1 [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--extract-snp": {
+              "values": ["<snp>"],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (legacy single-SNP include; mutually exclusive with --extract-region-snp)"
+            },
+            "--exclude-snp": {
+              "values": ["<snp>"],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (legacy single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-snp": {
+              "values": ["<snp> <kb>"],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": ["<snp> <kb>"],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-bp": {
+              "values": ["<chr> <bp> <kb>"],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-bp": {
+              "values": ["<chr> <bp> <kb>"],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            }
+          },
+          "mutually_exclusive": [
+            {
+              "options": ["--extract-snp", "--extract-region-snp"],
+              "reason": "one include selection; the legacy layer would let the region window flag change how the single SNP is applied"
+            },
+            {
+              "options": ["--exclude-snp", "--exclude-region-snp"],
+              "reason": "one exclude selection, as the include pair"
+            }
+          ],
+          "rejected_options": ["--bim", "--fam", "--pheno", "--mpheno"],
+          "artifacts": [
+            {"suffix": ".freq", "condition": "every run; the legacy writer, not the v2 .frq"}
+          ],
+          "oracle_tests": ["cli.data_cli", "cli.next_data.artifacts", "legacy.freq_v1"]
+        },
+        "freq-x": {
+          "syntax": "gcta64 next data freq-x [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--bim": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.bim_file_ (overrides the .bim component of a single --bfile; v2 backend only)"
+            },
+            "--fam": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.fam_file_ (overrides the .fam component of a single --bfile; v2 backend only)"
+            },
+            "--pheno": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "pheno_.phenotype_file_ (shared PhenoCovarOptions slice; loads phenotypes and drops samples missing them; v2 backend only)"
+            },
+            "--mpheno": {
+              "range": {"min": 1},
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based phenotype column; requires --pheno; v2 backend only)"
+            },
+            "--geno": {
+              "range": {"min": 0, "max": 1},
+              "default": 1.0,
+              "config": "geno_rate_ (minimum per-SNP call rate; NaN/Inf rejected beyond the CLI11 range)"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--mpheno": true},
+              "requires": ["--pheno"],
+              "reason": "a phenotype column selection without a phenotype file cannot take effect"
+            }
+          ],
+          "rejected_options": [
+            "--autosome",
+            "--chr",
+            "--dosage-beagle",
+            "--dosage-mach",
+            "--dosage-mach-gz",
+            "--imput-rsq",
+            "--update-imput-rsq"
+          ],
+          "artifacts": [
+            {
+              "suffix": ".frq",
+              "condition": "X-chromosome frequencies; unknown-sex samples excluded"
+            }
+          ],
+          "oracle_tests": ["cli.data_cli", "cli.next_data.artifacts", "geno.freq_x_filtered"]
+        },
+        "recode": {
+          "syntax": "gcta64 next data recode [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--extract-snp": {
+              "values": ["<snp>"],
+              "default": null,
+              "config": "region_.extract_snp_ -> extract_snp_name_ (legacy single-SNP include; mutually exclusive with --extract-region-snp)"
+            },
+            "--exclude-snp": {
+              "values": ["<snp>"],
+              "default": null,
+              "config": "region_.exclude_snp_ -> exclude_snp_name_ (legacy single-SNP exclude; mutually exclusive with --exclude-region-snp)"
+            },
+            "--extract-region-snp": {
+              "values": ["<snp> <kb>"],
+              "default": null,
+              "config": "region_.extract_region_snp_/extract_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-snp": {
+              "values": ["<snp> <kb>"],
+              "default": null,
+              "config": "region_.exclude_region_snp_/exclude_region_snp_kb_ (window integer [1,100000] kb; every given region window must match)"
+            },
+            "--extract-region-bp": {
+              "values": ["<chr> <bp> <kb>"],
+              "default": null,
+              "config": "region_.extract_region_chr_/extract_region_bp_/extract_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--exclude-region-bp": {
+              "values": ["<chr> <bp> <kb>"],
+              "default": null,
+              "config": "region_.exclude_region_chr_/exclude_region_bp_/exclude_region_kb_ (chr [1,100]; window integer [1,100000] kb; every given region window must match)"
+            },
+            "--method": {
+              "values": ["raw", "nomiss", "std"],
+              "default": "raw",
+              "config": "recode_method_ -> GenotypeData::save_x_mat(nomiss, std); std with a dosage source is a usage error"
+            }
+          },
+          "mutually_exclusive": [
+            {
+              "options": ["--extract-snp", "--extract-region-snp"],
+              "reason": "one include selection; the legacy layer would let the region window flag change how the single SNP is applied"
+            },
+            {
+              "options": ["--exclude-snp", "--exclude-region-snp"],
+              "reason": "one exclude selection, as the include pair"
+            }
+          ],
+          "rejected_options": ["--bim", "--fam", "--pheno", "--mpheno"],
+          "artifacts": [
+            {"suffix": ".xmat.gz", "condition": "every run"}
+          ],
+          "oracle_tests": [
+            "cli.data_cli",
+            "cli.next_data.artifacts",
+            "cli.legacy_commands.recode",
+            "format.mach_recode"
+          ]
+        },
+        "recode-transposed": {
+          "syntax": "gcta64 next data recode-transposed [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--bim": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.bim_file_ (overrides the .bim component of a single --bfile; v2 backend only)"
+            },
+            "--fam": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.fam_file_ (overrides the .fam component of a single --bfile; v2 backend only)"
+            },
+            "--pheno": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "pheno_.phenotype_file_ (shared PhenoCovarOptions slice; loads phenotypes and drops samples missing them; v2 backend only)"
+            },
+            "--mpheno": {
+              "range": {"min": 1},
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based phenotype column; requires --pheno; v2 backend only)"
+            },
+            "--geno": {
+              "range": {"min": 0, "max": 1},
+              "default": 1.0,
+              "config": "geno_rate_ (minimum per-SNP call rate; NaN/Inf rejected beyond the CLI11 range)"
+            },
+            "--method": {
+              "values": ["raw", "nomiss", "std"],
+              "default": "nomiss",
+              "config": "recode_method_ (raw keeps missing genotypes, nomiss imputes them, std writes standardized values)"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--mpheno": true},
+              "requires": ["--pheno"],
+              "reason": "a phenotype column selection without a phenotype file cannot take effect"
+            }
+          ],
+          "rejected_options": [
+            "--dosage-beagle",
+            "--dosage-mach",
+            "--dosage-mach-gz",
+            "--imput-rsq",
+            "--update-imput-rsq"
+          ],
+          "artifacts": [
+            {"suffix": ".xmat", "condition": "every run"}
+          ],
+          "oracle_tests": ["cli.data_cli", "cli.next_data.artifacts", "geno.decoding"]
+        },
+        "sum-geno-x": {
+          "syntax": "gcta64 next data sum-geno-x [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--bim": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.bim_file_ (overrides the .bim component of a single --bfile; v2 backend only)"
+            },
+            "--fam": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "input_.fam_file_ (overrides the .fam component of a single --bfile; v2 backend only)"
+            },
+            "--pheno": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "pheno_.phenotype_file_ (shared PhenoCovarOptions slice; loads phenotypes and drops samples missing them; v2 backend only)"
+            },
+            "--mpheno": {
+              "range": {"min": 1},
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based phenotype column; requires --pheno; v2 backend only)"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--mpheno": true},
+              "requires": ["--pheno"],
+              "reason": "a phenotype column selection without a phenotype file cannot take effect"
+            }
+          ],
+          "rejected_options": [
+            "--autosome",
+            "--chr",
+            "--dosage-beagle",
+            "--dosage-mach",
+            "--dosage-mach-gz",
+            "--imput-rsq",
+            "--update-imput-rsq"
+          ],
+          "artifacts": [
+            {"suffix": ".sum", "condition": "per-SNP genotype sums by sex"}
+          ],
+          "oracle_tests": ["cli.data_cli", "cli.next_data.artifacts", "geno.sum_x"]
+        },
+        "raw-illumina": {
+          "syntax": "gcta64 next data raw-illumina <file-list> <summary> [options]",
+          "required_options": ["--out"],
+          "positionals": [
+            {
+              "name": "file-list",
+              "type": "file",
+              "config": "raw_file_list_ (file of raw Illumina report filenames; the legacy --raw-files)"
+            },
+            {
+              "name": "summary",
+              "type": "file",
+              "config": "raw_summary_file_ (SNP summary file; the legacy --raw-summary)"
+            }
+          ],
+          "options": {
+            "--gencall": {
+              "range": {"min": 0, "max": 1},
+              "default": 0.7,
+              "config": "gencall_ (minimum GenCall score; NaN/Inf rejected beyond the CLI11 range)"
+            }
+          },
+          "rejected_options": [
+            "--autosome",
+            "--autosome-num",
+            "--bfile",
+            "--bim",
+            "--chr",
+            "--dosage-beagle",
+            "--dosage-mach",
+            "--dosage-mach-gz",
+            "--exclude",
+            "--extract",
+            "--fam",
+            "--imput-rsq",
+            "--keep",
+            "--maf",
+            "--max-maf",
+            "--mbfile",
+            "--mpheno",
+            "--pheno",
+            "--remove",
+            "--update-freq",
+            "--update-imput-rsq",
+            "--update-ref-allele",
+            "--update-sex"
+          ],
+          "artifacts": [
+            {"suffix": ".map", "condition": "every run"},
+            {"suffix": ".ped", "condition": "every run"}
+          ],
+          "oracle_tests": [
+            "cli.data_cli",
+            "cli.next_data.artifacts",
+            "format.raw_modern",
+            "format.raw_old",
+            "cli.legacy_commands.raw-files"
+          ]
+        }
+      },
+      "error_oracle_tests": [
+        "error.freqx_no_x",
+        "error.geno_options",
+        "error.raw_snp_mismatch",
+        "error.truncated_bed",
+        "error.chr_filter",
+        "cli.flag_error.data"
+      ],
+      "legacy_flags": {
+        "--make-bed": {
+          "kind": "command_alias",
+          "new_cli": "data make-bed",
+          "commands": ["make-bed"],
+          "notes": "the trigger becomes the command word; pure PLINK input keeps the v2 Geno backend, a dosage source or a legacy single/region filter routes through the shared GenotypeData writer"
+        },
+        "--freq": {
+          "kind": "command_alias",
+          "new_cli": "data freq",
+          "commands": ["freq", "freq-v1"],
+          "notes": "pure PLINK runs map to freq and its v2 .frq product; runs that need the legacy .freq artifact (and every dosage run, which freq does not accept) are carried by freq-v1"
+        },
+        "--freq-v1": {
+          "kind": "command_alias",
+          "new_cli": "data freq-v1",
+          "commands": ["freq-v1"],
+          "notes": "the legacy .freq writer keeps a dedicated action; not a no-op alias of freq — the products differ (.freq versus .frq)"
+        },
+        "--freqx": {
+          "kind": "command_alias",
+          "new_cli": "data freq-x",
+          "commands": ["freq-x"],
+          "notes": "the compact legacy spelling becomes the kebab action; the X pinning and the unknown-sex exclusion are unchanged"
+        },
+        "--sum-geno-x": {
+          "kind": "command_alias",
+          "new_cli": "data sum-geno-x",
+          "commands": ["sum-geno-x"]
+        },
+        "--recode": {
+          "kind": "command_alias",
+          "new_cli": "data recode",
+          "commands": ["recode"],
+          "notes": "the legacy --recode is the raw method; --method raw is the default"
+        },
+        "--recode-nomiss": {
+          "kind": "rename",
+          "new_cli": "--method nomiss",
+          "commands": ["recode"]
+        },
+        "--recode-std": {
+          "kind": "rename",
+          "new_cli": "--method std",
+          "commands": ["recode"],
+          "notes": "std with a dosage source is now a parse-time usage error"
+        },
+        "--recodet": {
+          "kind": "command_alias",
+          "new_cli": "data recode-transposed",
+          "commands": ["recode-transposed"],
+          "notes": "the legacy optional method value (default nomiss) stays the --method option with the same default"
+        },
+        "--raw-files": {
+          "kind": "command_alias",
+          "new_cli": "data raw-illumina <file-list> <summary>",
+          "commands": ["raw-illumina"],
+          "notes": "the raw report list becomes the first positional"
+        },
+        "--raw-summary": {
+          "kind": "composed",
+          "new_cli": "<summary>",
+          "commands": ["raw-illumina"],
+          "reason": "the summary file becomes the required second positional; a missing summary is a parse-time usage error instead of a runtime failure after the log opened"
+        },
+        "--gencall": {
+          "kind": "rename",
+          "new_cli": "--gencall",
+          "commands": ["raw-illumina"],
+          "notes": "same spelling, finite [0,1], default 0.7"
+        },
+        "--bfile2": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "the value is only written to LegacyDataOptions (src/cli/LegacyDataOptions.cpp:31-35) and no loader reads bfile2_; it is not a two-dataset merge, so the new CLI does not reproduce it"
+        },
+        "--ssq": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "the flag sets out_ssq_flag_, but calcu_mu(bool ssq_flag) never reads the parameter (src/data/individual/GenotypeData.cpp:986-997); no scientific effect, so freq-v1 always writes the plain .freq"
+        },
+        "--dosage": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "an opaque parser entry (src/cli/LegacyOptionSpec.cpp:562) with no module consumer; dosage input is spelled --dosage-mach, --dosage-mach-gz or --dosage-beagle"
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": [
+        "--bfile2",
+        "--dosage",
+        "--freq",
+        "--freq-v1",
+        "--freqx",
+        "--gencall",
+        "--make-bed",
+        "--raw-files",
+        "--raw-summary",
+        "--recode",
+        "--recode-nomiss",
+        "--recode-std",
+        "--recodet",
+        "--ssq",
+        "--sum-geno-x"
+      ],
+      "expected_legacy_flag_count": 15,
+      "shared_legacy_flags": {
+        "--bfile": {
+          "new_cli": "--bfile",
+          "role": "PLINK binary fileset source of the shared loader; exactly one genotype source per genotype-backed action; shared with the MLMA/population families; claimed by none yet"
+        },
+        "--mbfile": {
+          "new_cli": "--mbfile",
+          "role": "PLINK multi-fileset list source; the v2-only --bim/--fam overrides are rejected beside it because the multi-file registration would overwrite them"
+        },
+        "--keep": {
+          "new_cli": "--keep",
+          "role": "sample filter of the shared loader; claimed by none yet"
+        },
+        "--remove": {
+          "new_cli": "--remove",
+          "role": "sample filter of the shared loader; claimed by none yet"
+        },
+        "--update-sex": {
+          "new_cli": "--update-sex",
+          "role": "per-sample sex update feeding the X-chromosome actions through the shared loader; claimed by none yet"
+        },
+        "--chr": {
+          "new_cli": "--chr",
+          "role": "chromosome selection in [1,100] with the upper end at most autosome-num+4 because raw main() prevalidates Marker before dispatch; one or two values on v2-backed actions, exactly one on legacy-backed actions; rejected with dosage and on the X-pinned actions; claimed by none yet"
+        },
+        "--autosome": {
+          "new_cli": "--autosome",
+          "role": "autosome restriction of the shared loader; rejected with dosage and on the X-pinned actions; claimed by none yet"
+        },
+        "--autosome-num": {
+          "new_cli": "--autosome-num",
+          "role": "autosome count in [1,100] (default 22) driving the autosome range and the X pinning; claimed by none yet"
+        },
+        "--extract": {
+          "new_cli": "--extract",
+          "role": "SNP-list include filter of the shared loader; claimed by none yet"
+        },
+        "--exclude": {
+          "new_cli": "--exclude",
+          "role": "SNP-list exclude filter of the shared loader; claimed by none yet"
+        },
+        "--extract-snp": {
+          "new_cli": "--extract-snp",
+          "role": "legacy single-SNP include filter on make-bed/freq-v1/recode; mutually exclusive with --extract-region-snp"
+        },
+        "--exclude-snp": {
+          "new_cli": "--exclude-snp",
+          "role": "legacy single-SNP exclude filter on make-bed/freq-v1/recode; mutually exclusive with --exclude-region-snp"
+        },
+        "--extract-region-snp": {
+          "new_cli": "--extract-region-snp",
+          "role": "legacy region include filter <snp> <kb>; window validated in [1,100000] kb and every given region window must match"
+        },
+        "--exclude-region-snp": {
+          "new_cli": "--exclude-region-snp",
+          "role": "legacy region exclude filter <snp> <kb>, as the include spelling"
+        },
+        "--extract-region-bp": {
+          "new_cli": "--extract-region-bp",
+          "role": "legacy position window <chr> <bp> <kb>; chromosome in [1,100]"
+        },
+        "--exclude-region-bp": {
+          "new_cli": "--exclude-region-bp",
+          "role": "legacy position window <chr> <bp> <kb>, as the include spelling"
+        },
+        "--maf": {
+          "new_cli": "--maf",
+          "role": "finite MAF filter [0,0.5] of the shared loader; claimed by none yet"
+        },
+        "--max-maf": {
+          "new_cli": "--max-maf",
+          "role": "finite upper MAF filter (0,0.5] of the shared loader; claimed by none yet"
+        },
+        "--update-freq": {
+          "new_cli": "--update-freq",
+          "role": "allele-frequency update file of the shared loader; claimed by none yet"
+        },
+        "--update-ref-allele": {
+          "new_cli": "--update-ref-allele",
+          "role": "reference-allele update file of the shared loader; claimed by none yet"
+        },
+        "--imput-rsq": {
+          "new_cli": "--imput-rsq",
+          "role": "dosage imputation-quality filter, finite [0,1]; usage error without a dosage source; shared with the LD family"
+        },
+        "--update-imput-rsq": {
+          "new_cli": "--update-imput-rsq",
+          "role": "dosage imputation-rsq update file; usage error without a dosage source; shared with the LD family"
+        },
+        "--dosage-mach": {
+          "new_cli": "--dosage-mach",
+          "role": "two-file MACH dosage source on make-bed/freq-v1/recode; shared with the LD family"
+        },
+        "--dosage-mach-gz": {
+          "new_cli": "--dosage-mach-gz",
+          "role": "gzip MACH dosage source on the same three actions; shared with the LD family"
+        },
+        "--dosage-beagle": {
+          "new_cli": "--dosage-beagle",
+          "role": "BEAGLE dosage source on the same three actions; shared with the LD family"
+        },
+        "--pheno": {
+          "new_cli": "--pheno",
+          "role": "phenotype slice of the five v2-backed actions; loads phenotypes and drops samples missing them; shared with the REML/HE/MLMA families; claimed by none yet"
+        },
+        "--mpheno": {
+          "new_cli": "--mpheno",
+          "role": "1-based phenotype column (default 1) beside --pheno; shared with the REML/HE/MLMA families; claimed by none yet"
+        }
+      },
+      "deferred_flags": [
+        {
+          "flag": "--save-ram",
+          "owner": "ld",
+          "evidence": "the only reader is the LD options mapping at src/cli/LegacyOptions.cpp:318; no data action consumes it and the data family does not claim it"
+        },
+        {
+          "flag": "--no-marker",
+          "owner": "fastgwa",
+          "evidence": "FastFAM accepts the flag without a consumer (src/analysis/fastgwa/FastFAM.cpp:3063-3066)"
+        },
+        {
+          "flag": "--save-pheno",
+          "owner": "fastgwa",
+          "evidence": "fastGWA owner (src/analysis/fastgwa/FastFAM.cpp:3154-3157); pinned by workflow.fastgwa_save_pheno"
+        },
+        {
+          "flag": "--nofilter",
+          "owner": "fastgwa",
+          "evidence": "fastGWA spelling (v2 registration at src/data/individual/Geno.cpp:2138/2171) with no data-loader consumer"
+        },
+        {
+          "flag": "--dosage-call",
+          "owner": "bgen-pgen",
+          "evidence": "BGEN/PGEN dosage-call threshold outside the PLINK/dosage input slice"
+        },
+        {
+          "flag": "--hard-call-thresh",
+          "owner": "bgen-pgen",
+          "evidence": "BGEN/PGEN hard-call threshold (default 0.9) outside the PLINK/dosage input slice"
+        },
+        {
+          "flag": "--info",
+          "owner": "bgen-pgen",
+          "evidence": "BGEN/PGEN INFO-score filter outside the PLINK/dosage input slice"
+        },
+        {
+          "flag": "--dc",
+          "owner": "grm_input",
+          "evidence": "claimed exclusively by the GRM-input family; no data action implements it"
+        }
+      ],
+      "interactions": [
+        {
+          "id": "freq-dual-path",
+          "legacy": "within the legacy parser --freq and --freq-v1 set the same trigger field; pure raw --freq is instead claimed by v2 and writes .frq, while --freq-v1 or legacy-only modifiers force the legacy .freq writer and dosage always uses that legacy writer",
+          "resolution": "freq writes the v2 .frq product for PLINK input; the legacy .freq artifact keeps its own freq-v1 action, which also carries every dosage run because freq does not accept dosage input",
+          "oracle_tests": ["legacy.freq_v1", "geno.freqx", "cli.next_data.artifacts"]
+        },
+        {
+          "id": "dosage-chr",
+          "legacy": "the dosage loaders printed a warning that --chr/--autosome were inactive and ignored them, and the region windows had no dosage reader",
+          "resolution": "--chr/--autosome and the four region windows are usage errors with a dosage source; the single-SNP spellings --extract-snp/--exclude-snp stay available",
+          "oracle_tests": ["cli.data_cli", "cli.next_data.errors"]
+        },
+        {
+          "id": "recode-std-dosage",
+          "legacy": "--recode-std with dosage reached GenotypeData::save_x_mat and failed with its explicit runtime error (src/data/individual/GenotypeData.cpp:1110-1115)",
+          "resolution": "--method std with a dosage source is a parse-time usage error; the raw and nomiss methods stay available",
+          "oracle_tests": ["cli.data_cli"]
+        },
+        {
+          "id": "region-shared-window",
+          "legacy": "the legacy layer keeps one shared extract_region_wind_ field, so the region spellings overwrite each other's window value in flag order",
+          "resolution": "windows are validated in [1,100000] kb and every region window given on a command must use the same kb value, a usage error otherwise; each single-SNP spelling and its region-snp alternative are mutually exclusive",
+          "oracle_tests": ["cli.data_cli", "cli.legacy_commands.recode"]
+        },
+        {
+          "id": "raw-summary-required",
+          "legacy": "--raw-files without --raw-summary failed at runtime after the log opened, asking for the summary information",
+          "resolution": "raw-illumina takes the summary as a required second positional, so the missing pair is a parse-time usage error before the log opens",
+          "oracle_tests": ["cli.data_cli", "cli.next_data.errors", "cli.flag_error.data"]
+        },
+        {
+          "id": "x-fixed-chromosome",
+          "legacy": "--freqx and --sum-geno-x forced the X chromosome and sex filtering through the v2 Pheno/Marker state, excluding unknown-sex samples; the X override could supersede an explicit chromosome selection",
+          "resolution": "freq-x and sum-geno-x pin the X chromosome (autosome-num+1) and exclude unknown-sex samples; explicit --chr/--autosome are usage errors on both actions",
+          "oracle_tests": ["geno.freq_x_filtered", "geno.sum_x", "cli.data_cli"]
+        },
+        {
+          "id": "legacy-trigger-precedence",
+          "legacy": "the dispatch order (frequency, then recode, then the analysis branches, make-bed late) made raw trigger combinations order-dependent",
+          "resolution": "next data requires exactly one action and every legacy trigger spelling is an unknown option, so no combination can be expressed",
+          "oracle_tests": ["cli.data_cli"]
+        },
+        {
+          "id": "make-bed-chr-range-filter",
+          "legacy": "the v2 Marker registration accepts one or two --chr values, but the legacy flag parser accepts only one once legacy-only single-SNP or region filters force the GenotypeData path",
+          "resolution": "make-bed accepts one or two --chr values; every backend enforces the raw pre-dispatch upper bound autosome-num+4, and a two-value range combined with any legacy single-SNP or region filter is a usage error",
+          "oracle_tests": ["cli.data_cli"]
+        },
+        {
+          "id": "metadata-backend-scope",
+          "legacy": "the v2 --bim/--fam/--pheno/--mpheno spellings only ever reached the PLINK v2 loaders; the legacy GenotypeData path had no override and an mbfile registration would overwrite the single-file values",
+          "resolution": "the metadata slice is registered on the five v2-backed actions only; --mbfile with --bim/--fam is a usage error, make-bed rejects the slice once dosage or a legacy single/region filter forces the legacy backend, freq-v1/recode never register it, and --mpheno requires --pheno",
+          "oracle_tests": ["cli.data_cli", "cli.next_data.errors"]
+        },
+        {
+          "id": "imput-dosage-only",
+          "legacy": "--imput-rsq and --update-imput-rsq silently did nothing on PLINK input",
+          "resolution": "both options are usage errors without a dosage source",
+          "oracle_tests": ["cli.data_cli"]
+        }
+      ],
+      "required_interactions": [
+        "freq-dual-path",
+        "dosage-chr",
+        "recode-std-dosage",
+        "region-shared-window",
+        "raw-summary-required",
+        "x-fixed-chromosome",
+        "legacy-trigger-precedence",
+        "make-bed-chr-range-filter",
+        "metadata-backend-scope",
+        "imput-dosage-only"
+      ]
+    },
     "grm_build": {
       "spec": "docs/development/cli_redesign/grm.md",
       "status": "migration",

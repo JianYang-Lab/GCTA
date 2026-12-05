@@ -4,6 +4,7 @@ namespace cli {
 struct BatCommand;
 struct BlupSnpCommand;
 struct CojoCommand;
+struct DataCommand;
 struct GrmCommand;
 struct HeCommand;
 struct HapmapDistanceCommand;
@@ -67,3 +68,7 @@ void run_ld_command(const cli::LdCommand& command);
 void run_simulation_command(const cli::SimulationCommand& command);
 
 void run_hapmap_distance_command(const cli::HapmapDistanceCommand& command);
+
+// Runs one parsed data command through the existing v2 module, shared legacy
+// loader/writers or raw Illumina converter. No legacy argv is constructed.
+void run_data_command(const cli::DataCommand& command);

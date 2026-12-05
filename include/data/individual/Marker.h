@@ -110,4 +110,6 @@ class Marker {
     void read_bgen_index(std::string bgen_file);
     std::map<std::string, uint8_t> chr_maps_;
     std::vector<MarkerParam> marker_params_;
+
+    friend class Geno;
 };

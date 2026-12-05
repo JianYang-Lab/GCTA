@@ -2488,3 +2488,106 @@ void Geno::process_main() {
         }
     }
 }
+
+void Geno::process_data(const DataOperationOptions& options) {
+    // Typed next-CLI operations share the existing module state without
+    // serializing legacy flags; clear it so repeated in-process calls cannot
+    // inherit another operation's input or modifiers.
+    options_.clear();
+    options_d_.clear();
+    process_functions_.clear();
+    Pheno::options_.clear();
+    Marker::options_.clear();
+    Marker::options_i_.clear();
+
+    options_["out"] = options.output_prefix_;
+
+    if (!options.bfile_.empty()) {
+        Pheno::options_["pheno_file"] = options.bfile_ + ".fam";
+        Marker::options_["marker_file"] = options.bfile_ + ".bim";
+        options_["geno_file"] = options.bfile_ + ".bed";
+    }
+    if (!options.mbfile_.empty()) {
+        // Each module reads the shared list with its own suffix, like the
+        // register_option loaders do.
+        Pheno::options_["mpheno_file"] = read_multi_file_list(options.mbfile_, ".fam");
+        Marker::options_["m_file"] = read_multi_file_list(options.mbfile_, ".bim");
+        options_["m_file"] = read_multi_file_list(options.mbfile_, ".bed");
+    }
+
+    // The bfile/mbfile default names can be overridden by explicit metadata
+    // files; --bim/--fam register without a suffix and so do these fields.
+    if (!options.bim_file_.empty()) Marker::options_["marker_file"] = options.bim_file_;
+    if (!options.fam_file_.empty()) Pheno::options_["pheno_file"] = options.fam_file_;
+    if (!options.phenotype_file_.empty()) {
+        Pheno::options_["qpheno_file"] = options.phenotype_file_;
+        // Column index of the trait; 1 matches the Pheno constructor default.
+        Pheno::options_["mpheno"] = std::to_string(options.selected_trait_);
+    }
+
+    if (!options.keep_file_.empty()) Pheno::options_["keep_file"] = options.keep_file_;
+    if (!options.remove_file_.empty()) Pheno::options_["remove_file"] = options.remove_file_;
+    if (!options.update_sex_file_.empty()) Pheno::options_["sex_file"] = options.update_sex_file_;
+
+    if (!options.extract_file_.empty()) Marker::options_["extract_file"] = options.extract_file_;
+    if (!options.exclude_file_.empty()) Marker::options_["exclude_file"] = options.exclude_file_;
+    if (!options.update_ref_allele_file_.empty()) Marker::options_["update_ref_allele_file"] = options.update_ref_allele_file_;
+    if (!options.update_freq_file_.empty()) options_["update_freq_file"] = options.update_freq_file_;
+
+    options_d_["min_maf"] = options.maf_;
+    options_d_["max_maf"] = options.max_maf_;
+    options_d_["geno_rate"] = options.geno_rate_;
+    options_d_["info_score"] = 0.0;
+    options_d_["dos_dc"] = -1.0;
+    options_d_["hard_call_thresh"] = 0.9;
+
+    Marker::options_i_["last_chr_autosome"] = options.autosome_num_;
+    Marker::options_i_["last_chr"] = options.autosome_num_ + 4;
+    Marker::options_i_["start_chr"] = 0;
+    Marker::options_i_["end_chr"] = Marker::options_i_["last_chr"];
+    if (options.autosome_) {
+        Marker::options_i_["start_chr"] = 1;
+        Marker::options_i_["end_chr"] = options.autosome_num_;
+    }
+    if (options.chr_start_ != 0) {
+        Marker::options_i_["start_chr"] = options.chr_start_;
+        Marker::options_i_["end_chr"] = options.chr_end_ == 0 ? options.chr_start_ : options.chr_end_;
+    }
+
+    switch (options.operation_) {
+    case DataOperation::MakeBed:
+        process_functions_.emplace_back("make_bed");
+        break;
+    case DataOperation::Frequency:
+        process_functions_.emplace_back("freq");
+        break;
+    case DataOperation::FrequencyX:
+        process_functions_.emplace_back("freq");
+        Pheno::options_["filter_sex"] = "yes";
+        Marker::options_i_["start_chr"] = options.autosome_num_ + 1;
+        Marker::options_i_["end_chr"] = options.autosome_num_ + 1;
+        options_["sex"] = "yes";
+        break;
+    case DataOperation::RecodeRaw:
+        process_functions_.emplace_back("recodet");
+        options_["recode_method"] = "raw";
+        break;
+    case DataOperation::RecodeNomiss:
+        process_functions_.emplace_back("recodet");
+        options_["recode_method"] = "nomiss";
+        break;
+    case DataOperation::RecodeStd:
+        process_functions_.emplace_back("recodet");
+        options_["recode_method"] = "std";
+        break;
+    case DataOperation::SumGenoX:
+        process_functions_.emplace_back("sum_geno_x");
+        Pheno::options_["filter_sex"] = "yes";
+        Marker::options_i_["start_chr"] = options.autosome_num_ + 1;
+        Marker::options_i_["end_chr"] = options.autosome_num_ + 1;
+        options_["sex"] = "yes";
+        break;
+    }
+
+    process_main();
+}

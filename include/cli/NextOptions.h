@@ -23,11 +23,15 @@ struct RuntimeOptions {
 struct GenotypeInputOptions {
     std::string bfile_;
     std::string mbfile_;
+    std::string bim_file_;
+    std::string fam_file_;
     std::string keep_file_;
     std::string remove_file_;
     std::string extract_file_;
     std::string exclude_file_;
-    int chr_ = 0; // 0 = unset
+    int chr_ = 0;     // 0 = unset
+    int chr_end_ = 0; // 0 = same as chr_; set by the optional two-value data filter
+    std::vector<int> chr_range_;
     bool autosome_ = false;
     double maf_ = 0.0;
     double max_maf_ = 0.0;
@@ -64,10 +68,13 @@ struct DosageOptionValues {
 // output (out before the input slice, threads after it).
 void add_out_option(CLI::App& app, RuntimeOptions& options);
 void add_threads_option(CLI::App& app, RuntimeOptions& options);
-void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options);
-void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options);
+void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options,
+                                bool allow_chr_range = false);
+void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options,
+                                 bool allow_chr_range = false);
 void add_dosage_input_options(CLI::App& app, GenotypeInputOptions& input,
-                              DosageInputOptions& dosage, DosageOptionValues& values);
+                              DosageInputOptions& dosage, DosageOptionValues& values,
+                              bool allow_chr_range = false);
 void resolve_dosage_input(const DosageOptionValues& values, DosageInputOptions& dosage);
 void add_autosome_num_option(CLI::App& app, GenotypeInputOptions& options);
 

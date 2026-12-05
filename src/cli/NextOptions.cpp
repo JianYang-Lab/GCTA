@@ -18,15 +18,15 @@ void add_threads_option(CLI::App& app, RuntimeOptions& options) {
         ->check(CLI::Range(1, 1000));
 }
 
-void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options) {
+void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options, bool allow_chr_range) {
     auto* input = app.add_option_group("genotype input", "exactly one of --bfile or --mbfile");
     input->add_option("--bfile", options.bfile_, "PLINK binary fileset prefix");
     input->add_option("--mbfile", options.mbfile_, "File of PLINK binary fileset prefixes");
     input->require_option(1);
-    add_genotype_filter_options(app, options);
+    add_genotype_filter_options(app, options, allow_chr_range);
 }
 
-void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options) {
+void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options, bool allow_chr_range) {
     app.add_option("--keep", options.keep_file_, "File of individuals to keep")
         ->check(CLI::ExistingFile);
     app.add_option("--remove", options.remove_file_, "File of individuals to remove")
@@ -35,8 +35,14 @@ void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options) {
         ->check(CLI::ExistingFile);
     app.add_option("--exclude", options.exclude_file_, "File of SNPs to remove")
         ->check(CLI::ExistingFile);
-    app.add_option("--chr", options.chr_, "Restrict to one chromosome")
-        ->check(CLI::Range(1, 100));
+    if (allow_chr_range) {
+        app.add_option("--chr", options.chr_range_, "Restrict to one chromosome or an inclusive range")
+            ->expected(1, 2)
+            ->check(CLI::Range(1, 100));
+    } else {
+        app.add_option("--chr", options.chr_, "Restrict to one chromosome")
+            ->check(CLI::Range(1, 100));
+    }
     app.add_flag("--autosome", options.autosome_, "Restrict to autosomes");
     app.add_option("--maf", options.maf_, "Filter SNPs below this MAF threshold")
         ->check(CLI::Range(0.0, 0.5));
@@ -49,7 +55,7 @@ void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options) {
 }
 
 void add_dosage_input_options(CLI::App& app, GenotypeInputOptions& input,
-                              DosageInputOptions& dosage, DosageOptionValues& values) {
+                              DosageInputOptions& dosage, DosageOptionValues& values, bool allow_chr_range) {
     auto* source = app.add_option_group(
         "genotype input", "exactly one of --bfile, --mbfile or a two-file dosage input");
     source->add_option("--bfile", input.bfile_, "PLINK binary fileset prefix");
@@ -64,7 +70,7 @@ void add_dosage_input_options(CLI::App& app, GenotypeInputOptions& input,
         ->expected(2)
         ->check(CLI::ExistingFile);
     source->require_option(1);
-    add_genotype_filter_options(app, input);
+    add_genotype_filter_options(app, input, allow_chr_range);
     app.add_option("--imput-rsq", dosage.imput_rsq_, "Filter dosage SNPs below this imputation r^2")
         ->check(CLI::Range(0.0, 1.0));
     app.add_option("--update-imput-rsq", dosage.update_imput_rsq_file_,

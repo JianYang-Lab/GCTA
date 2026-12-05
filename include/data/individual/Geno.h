@@ -76,6 +76,43 @@ class Geno {
                           uint32_t num_keep_sample, uint32_t num_marker, uint64_t* geno_buf);
     static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
     static void process_main();
+
+    enum class DataOperation { MakeBed,
+                               Frequency,
+                               FrequencyX,
+                               RecodeRaw,
+                               RecodeNomiss,
+                               RecodeStd,
+                               SumGenoX };
+
+    struct DataOperationOptions {
+        DataOperation operation_ = DataOperation::Frequency;
+        std::string output_prefix_;
+        std::string bfile_;
+        std::string mbfile_;
+        std::string bim_file_;
+        std::string fam_file_;
+        std::string phenotype_file_;
+        int selected_trait_ = 1;
+        std::string keep_file_;
+        std::string remove_file_;
+        std::string extract_file_;
+        std::string exclude_file_;
+        std::string update_ref_allele_file_;
+        std::string update_freq_file_;
+        std::string update_sex_file_;
+        int chr_start_ = 0;
+        int chr_end_ = 0;
+        bool autosome_ = false;
+        int autosome_num_ = 22;
+        double maf_ = 0.0;
+        double max_maf_ = 0.5;
+        double geno_rate_ = 1.0;
+    };
+
+    // Typed direct-call entry for the data operations; feeds the existing
+    // register_option internal keys and dispatches through process_main.
+    static void process_data(const DataOperationOptions& options);
     bool filter_maf();
     static void set_sex_mode();
 

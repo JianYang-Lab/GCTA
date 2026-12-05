@@ -44,6 +44,7 @@
 #include "cli/BatCli.h"
 #include "cli/BlupSnpCli.h"
 #include "cli/CojoCli.h"
+#include "cli/DataCli.h"
 #include "cli/EqtlCli.h"
 #include "cli/GrmCli.h"
 #include "cli/HapmapDistanceCli.h"
@@ -865,7 +866,8 @@ void apply_next_input(const cli::GenotypeInputOptions& input, const cli::Runtime
     data.remove_indi_file_ = input.remove_file_;
     data.extract_snp_file_ = input.extract_file_;
     data.exclude_snp_file_ = input.exclude_file_;
-    data.extract_chr_start_ = data.extract_chr_end_ = input.chr_;
+    data.extract_chr_start_ = input.chr_;
+    data.extract_chr_end_ = input.chr_end_ > 0 ? input.chr_end_ : input.chr_;
     data.autosome_flag_ = input.autosome_;
     data.maf_ = input.maf_;
     data.max_maf_ = input.max_maf_;
@@ -980,6 +982,86 @@ void run_ld_matrix_command(const cli::LdCommand& command) {
     options.window_kb_ = command.matrix_window_kb_;
     options.r2_ = command.r2_;
     LD::process_main(options);
+}
+
+void apply_next_regions(const cli::DataRegionOptions& region, cli::LegacyDataOptions& data) {
+    data.extract_snp_name_ = region.extract_snp_;
+    data.exclude_snp_name_ = region.exclude_snp_;
+    data.extract_region_chr_ = region.extract_region_chr_;
+    data.extract_region_bp_ = region.extract_region_bp_;
+    data.exclude_region_chr_ = region.exclude_region_chr_;
+    data.exclude_region_bp_ = region.exclude_region_bp_;
+    if (!region.extract_region_snp_.empty()) {
+        data.extract_snp_name_ = region.extract_region_snp_;
+        data.extract_region_wind_ = region.extract_region_snp_kb_ * 1000;
+    }
+    if (!region.exclude_region_snp_.empty()) {
+        data.exclude_snp_name_ = region.exclude_region_snp_;
+        data.extract_region_wind_ = region.exclude_region_snp_kb_ * 1000;
+    }
+    if (region.extract_region_kb_ > 0) data.extract_region_wind_ = region.extract_region_kb_ * 1000;
+    if (region.exclude_region_kb_ > 0) data.extract_region_wind_ = region.exclude_region_kb_ * 1000;
+}
+
+bool has_legacy_region_filter(const cli::DataRegionOptions& region) {
+    return !region.extract_snp_.empty() || !region.exclude_snp_.empty() ||
+           !region.extract_region_snp_.empty() || !region.exclude_region_snp_.empty() ||
+           region.extract_region_chr_ > 0 || region.exclude_region_chr_ > 0;
+}
+
+Geno::DataOperationOptions geno_data_options(const cli::DataCommand& command) {
+    Geno::DataOperationOptions options;
+    options.output_prefix_ = command.runtime_.out_;
+    options.bfile_ = command.input_.bfile_;
+    options.mbfile_ = command.input_.mbfile_;
+    options.bim_file_ = command.input_.bim_file_;
+    options.fam_file_ = command.input_.fam_file_;
+    options.phenotype_file_ = command.pheno_.phenotype_file_;
+    options.selected_trait_ = command.pheno_.selected_trait_;
+    options.keep_file_ = command.input_.keep_file_;
+    options.remove_file_ = command.input_.remove_file_;
+    options.extract_file_ = command.input_.extract_file_;
+    options.exclude_file_ = command.input_.exclude_file_;
+    options.update_ref_allele_file_ = command.input_.update_ref_allele_file_;
+    options.update_freq_file_ = command.input_.update_freq_file_;
+    options.update_sex_file_ = command.input_.update_sex_file_;
+    options.chr_start_ = command.input_.chr_;
+    options.chr_end_ = command.input_.chr_end_;
+    options.autosome_ = command.input_.autosome_;
+    options.autosome_num_ = command.input_.autosome_num_;
+    options.maf_ = command.input_.maf_;
+    options.max_maf_ = command.input_.max_maf_ > 0.0 ? command.input_.max_maf_ : 0.5;
+    options.geno_rate_ = command.geno_rate_;
+
+    switch (command.action_) {
+    case cli::DataAction::MakeBed:
+        options.operation_ = Geno::DataOperation::MakeBed;
+        break;
+    case cli::DataAction::Frequency:
+        options.operation_ = Geno::DataOperation::Frequency;
+        break;
+    case cli::DataAction::FrequencyX:
+        options.operation_ = Geno::DataOperation::FrequencyX;
+        break;
+    case cli::DataAction::RecodeTransposed:
+        if (command.recode_method_ == cli::DataRecodeMethod::Nomiss) {
+            options.operation_ = Geno::DataOperation::RecodeNomiss;
+        } else if (command.recode_method_ == cli::DataRecodeMethod::Std) {
+            options.operation_ = Geno::DataOperation::RecodeStd;
+        } else {
+            options.operation_ = Geno::DataOperation::RecodeRaw;
+        }
+        break;
+    case cli::DataAction::SumGenoX:
+        options.operation_ = Geno::DataOperation::SumGenoX;
+        break;
+    case cli::DataAction::FrequencyV1:
+    case cli::DataAction::Recode:
+    case cli::DataAction::RawIllumina:
+        LOGGER.e(0, "invalid v2 data operation");
+        break;
+    }
+    return options;
 }
 
 } // namespace
@@ -1364,6 +1446,25 @@ void run_blup_snp_command(const cli::BlupSnpCommand& command) {
                                                             : SNPBLUPWorkflow::Operation::Dosage;
     SNPBLUPWorkflow workflow(std::move(genotype_data), std::move(options));
     workflow.run();
+}
+
+int cli::run_next_data(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "data") {
+        LOGGER.m(0, "Error: next requires a data command");
+        return 2;
+    }
+    const cli::DataParseResult parsed = cli::parse_data_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_data_command(parsed.command_);
+    return 0;
 }
 
 void run_cojo_command(const cli::CojoCommand& command) {
@@ -1762,6 +1863,48 @@ void run_hapmap_distance_command(const cli::HapmapDistanceCommand& command) {
         genetic_distance::read_plink_bim(command.input_.bfile_ + ".bim");
     genetic_distance::write_hap_map(command.map_prefix_, command.input_.autosome_num_, markers,
                                     command.runtime_.out_);
+}
+
+void run_data_command(const cli::DataCommand& command) {
+    if (command.action_ == cli::DataAction::RawIllumina) {
+        raw_illumina::convert(command.raw_summary_file_, command.raw_file_list_, command.gencall_,
+                              command.runtime_.out_);
+        return;
+    }
+
+    const bool v2_action = command.action_ == cli::DataAction::Frequency ||
+                           command.action_ == cli::DataAction::FrequencyX ||
+                           command.action_ == cli::DataAction::RecodeTransposed ||
+                           command.action_ == cli::DataAction::SumGenoX;
+    const bool v2_make_bed = command.action_ == cli::DataAction::MakeBed &&
+                             command.dosage_.dose_file_.empty() &&
+                             !has_legacy_region_filter(command.region_);
+    if (v2_action || v2_make_bed) {
+        Geno::process_data(geno_data_options(command));
+        return;
+    }
+
+    LegacyInvocation invocation;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
+    apply_next_regions(command.region_, invocation.data_);
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_,
+                               invocation.data_.out_);
+    read_next_genotypes(command.dosage_, invocation, genotype_data);
+
+    if (command.action_ == cli::DataAction::MakeBed) {
+        genotype_data.save_plink();
+        return;
+    }
+    if (command.action_ == cli::DataAction::FrequencyV1) {
+        genotype_data.save_freq(false);
+        return;
+    }
+    if (command.action_ == cli::DataAction::Recode) {
+        genotype_data.save_x_mat(command.recode_method_ == cli::DataRecodeMethod::Nomiss,
+                                 command.recode_method_ == cli::DataRecodeMethod::Std);
+        return;
+    }
+    LOGGER.e(0, "invalid legacy data operation");
 }
 
 void option(int option_num, char* option_str[]) {

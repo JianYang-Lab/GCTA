@@ -707,6 +707,8 @@ gcta_add_unit_test(cli.subcommands subcommand_test LIBRARIES subcommand legacyop
 
 gcta_add_unit_test(cli.cojo_cli cojo_cli_test LIBRARIES cojocli)
 
+gcta_add_unit_test(cli.data_cli data_cli_test LIBRARIES datacli)
+
 gcta_add_unit_test(cli.grm_cli grm_cli_test LIBRARIES grmcli)
 
 gcta_add_unit_test(cli.grm_input_cli grm_input_cli_test LIBRARIES grmcli)
@@ -872,6 +874,11 @@ gcta_add_regression_test(analysis.cojo_matrix.output_errors test_cojo_matrix.py 
 
 gcta_add_regression_test(cli.next_cojo.artifacts test_new_cojo_cli.py artifacts integration)
 gcta_add_regression_test(cli.next_cojo.errors test_new_cojo_cli.py errors integration)
+
+gcta_add_regression_test(cli.next_data.artifacts test_new_data_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_data.errors test_new_data_cli.py errors integration)
+set_tests_properties(cli.next_data.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_data.errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(cli.next_grm.artifacts test_new_grm_cli.py artifacts integration)
 gcta_add_regression_test(cli.next_grm.errors test_new_grm_cli.py errors integration)

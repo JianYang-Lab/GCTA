@@ -33,6 +33,55 @@ void add_one_file_option(std::string key_store, std::string append_string, std::
     }
 }
 
+std::string read_multi_file_list(const std::string& list_filename, const std::string& append_string) {
+    std::vector<std::string> file_names;
+    std::ifstream list_file(list_filename);
+    std::string line;
+    while (std::getline(list_file, line)) {
+        std::istringstream iss(line);
+        std::string file_name;
+        if (!(iss >> file_name)) {
+            continue;
+        }
+        boost::replace_all(file_name, "\r", "");
+        file_names.push_back(file_name);
+    }
+    list_file.close();
+
+    if (file_names.size() == 0) {
+        LOGGER.e(0, "no item in [" + list_filename + "].");
+    }
+
+    std::set<std::string> unique_mfiles;
+    auto ends = std::remove_if(file_names.begin(), file_names.end(),
+                               [&unique_mfiles](const std::string& item) {
+                                   if (unique_mfiles.find(item) != unique_mfiles.end()) {
+                                       return true;
+                                   }
+                                   unique_mfiles.insert(item);
+                                   return false;
+                               });
+    file_names.erase(ends, file_names.end());
+
+    std::vector<std::string> mc_files;
+    for (auto& file_name : file_names) {
+        std::string t2_fname;
+        if (file_name.size() < append_string.size()) {
+            t2_fname = file_name + append_string;
+        } else {
+            std::string ext = file_name.substr(file_name.size() - append_string.size());
+            if (ext == append_string) {
+                t2_fname = file_name;
+            } else {
+                t2_fname = file_name + append_string;
+            }
+        }
+        mc_files.push_back(t2_fname);
+    }
+
+    return boost::algorithm::join(mc_files, "\t");
+}
+
 void add_m_file_lists_option(std::string key_store, std::string append_string, std::string key_name, std::map<std::string, std::vector<std::string>> options_in, std::map<std::string, std::string>& options) {
     std::string list_filename;
     if (options_in.find(key_name) != options_in.end()) {
@@ -45,52 +94,7 @@ void add_m_file_lists_option(std::string key_store, std::string append_string, s
             LOGGER.e(0, "no " + key_name + " parameter found");
         }
 
-        std::vector<std::string> file_names;
-        std::ifstream list_file(list_filename);
-        std::string line;
-        while (std::getline(list_file, line)) {
-            std::istringstream iss(line);
-            std::string file_name;
-            if (!(iss >> file_name)) {
-                continue;
-            }
-            boost::replace_all(file_name, "\r", "");
-            file_names.push_back(file_name);
-        }
-        list_file.close();
-
-        if (file_names.size() > 0) {
-            std::set<std::string> unique_mfiles;
-            auto ends = std::remove_if(file_names.begin(), file_names.end(),
-                                       [&unique_mfiles](const std::string& item) {
-                                           if (unique_mfiles.find(item) != unique_mfiles.end()) {
-                                               return true;
-                                           }
-                                           unique_mfiles.insert(item);
-                                           return false;
-                                       });
-            file_names.erase(ends, file_names.end());
-
-            std::vector<std::string> mc_files;
-            for (auto& file_name : file_names) {
-                std::string t2_fname;
-                if (file_name.size() < append_string.size()) {
-                    t2_fname = file_name + append_string;
-                } else {
-                    std::string ext = file_name.substr(file_name.size() - append_string.size());
-                    if (ext == append_string) {
-                        t2_fname = file_name;
-                    } else {
-                        t2_fname = file_name + append_string;
-                    }
-                }
-                mc_files.push_back(t2_fname);
-            }
-
-            options[key_store] = boost::algorithm::join(mc_files, "\t");
-        } else {
-            LOGGER.e(0, "no item in [" + list_filename + "].");
-        }
+        options[key_store] = read_multi_file_list(list_filename, append_string);
     }
 }
 

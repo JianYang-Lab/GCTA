@@ -7,6 +7,7 @@
 #include "cli/BatCli.h"
 #include "cli/BlupSnpCli.h"
 #include "cli/CojoCli.h"
+#include "cli/DataCli.h"
 #include "cli/EqtlCli.h"
 #include "cli/GrmCli.h"
 #include "cli/HapmapDistanceCli.h"
@@ -38,7 +39,8 @@ int run_next(int argc, char* argv[]) {
                     "gcta64 next mbat gene|set [options] | gcta64 next acat [options] | "
                     "gcta64 next ld matrix|blocks|prune|score|score-multi|score-region|max-rsq [options] | "
                     "gcta64 next blup-snp <indi-blup-file> [options] | "
-                    "gcta64 next simu qt|cc [options] | gcta64 next hapmap-distance <map-prefix> [options] | "
+                    "gcta64 next simu qt|cc [options] | gcta64 next data <command> [options] | "
+                    "gcta64 next hapmap-distance <map-prefix> [options] | "
                     "gcta64 next gsmr <exposure-list> <outcome-list> [options] | "
                     "gcta64 next mtcojo <trait-list> [options] | gcta64 next erm [options] | "
                     "gcta64 next ecojo select|blup [options]");
@@ -50,6 +52,7 @@ int run_next(int argc, char* argv[]) {
     if (command == "reml") return run_next_reml(argc, argv);
     if (command == "he") return run_next_he(argc, argv);
     if (command == "mlma") return run_next_mlma(argc, argv);
+    if (command == "data") return run_next_data(argc, argv);
     if (command == "paa" || command == "ibc" || command == "fst" || command == "pc" ||
         command == "gwas-adj-pc") {
         return run_next_population(argc, argv);

@@ -360,6 +360,7 @@ target_link_libraries(optionparser optionspec)
 target_link_libraries(legacyoptionspec optionspec)
 target_link_libraries(subcommand legacyoptionspec)
 target_link_libraries(cojocli CLI11::CLI11 nextoptions)
+target_link_libraries(datacli CLI11::CLI11 nextoptions remloptions)
 target_link_libraries(grmcli CLI11::CLI11 nextoptions remloptions)
 target_link_libraries(populationcli CLI11::CLI11 nextoptions)
 target_link_libraries(batcli CLI11::CLI11 nextoptions)
@@ -375,7 +376,7 @@ target_link_libraries(mrcli CLI11::CLI11 nextoptions mroptions)
 target_link_libraries(eqtlcli CLI11::CLI11 nextoptions erm ecojo)
 # run_next_* entry points are implemented in legacyoptions; the cli headers
 # stay direct for what nextcli includes.
-target_link_libraries(nextcli cojocli grmcli populationcli batcli remlcli hecli mlmacli ldcli simulationcli hapmapdistancecli mrcli eqtlcli blupsnpcli logger legacyoptions)
+target_link_libraries(nextcli cojocli datacli grmcli populationcli batcli remlcli hecli mlmacli ldcli simulationcli hapmapdistancecli mrcli eqtlcli blupsnpcli logger legacyoptions)
 target_link_libraries(nextoptions CLI11::CLI11)
 target_link_libraries(legacygeneraloptions optionparser logger)
 target_link_libraries(legacydataoptions optionparser file_utils logger)
@@ -390,7 +391,7 @@ target_link_libraries(legacybatoptions optionparser file_utils logger)
 target_link_libraries(legacyoptions
     legacybatoptions legacycojooptions legacymlmaoptions legacyremloptions legacysimulationoptions
     legacyldoptions legacypopulationoptions legacygrmoptions legacydataoptions legacyoptionspec
-    legacygeneraloptions subcommand optionparser optionspec cojocli grmcli populationcli batcli ldcli simulationcli hapmapdistancecli numeric_backend Eigen3::Eigen dcdflib statlib
+    legacygeneraloptions subcommand optionparser optionspec cojocli datacli grmcli populationcli batcli ldcli simulationcli hapmapdistancecli numeric_backend Eigen3::Eigen dcdflib statlib
     distributions rawillumina dosagemap geneticdistance population populationworkflow plinkwriter
     genotypetextwriter genotypedata genotypegrm genotypemkl densegrm grmpruning grmalignment
     grmconversion grmworkflow grmconstructionworkflow pca pcaloading projectloading
