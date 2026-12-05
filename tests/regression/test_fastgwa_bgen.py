@@ -31,14 +31,14 @@ def check_bgen_info(gcta, work, threads):
         gcta,
         work,
         "linear",
-        ["--fastGWA-lr", *arguments],
+        ["fastgwa", "lr", *arguments],
         threads=threads,
     )
     linear_binary = run_gcta(
         gcta,
         work,
         "linear_binary",
-        ["--fastGWA-lr", "--save-bin", *arguments],
+        ["fastgwa", "lr", "--save-bin", *arguments],
         threads=threads,
     )
     rows = read_table(f"{linear}.fastGWA")
@@ -57,14 +57,14 @@ def check_bgen_info(gcta, work, threads):
         gcta,
         work,
         "interaction",
-        ["--fastGWA-lr", "--envir", write_envir(prefix, len(markers[0])), *arguments],
+        ["fastgwa", "lr", "--envir", write_envir(prefix, len(markers[0])), *arguments],
         threads=threads,
     )
     interaction_binary = run_gcta(
         gcta,
         work,
         "interaction_binary",
-        ["--fastGWA-lr", "--envir", write_envir(prefix, len(markers[0])), "--save-bin", *arguments],
+        ["fastgwa", "lr", "--envir", write_envir(prefix, len(markers[0])), "--save-bin", *arguments],
         threads=threads,
     )
     interaction_rows = read_table(f"{interaction}.fastGWA")
@@ -88,6 +88,8 @@ def check_reml_detail(gcta, work, threads):
         work,
         "detail",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--pheno",
@@ -98,7 +100,6 @@ def check_reml_detail(gcta, work, threads):
             envir,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--reml-detail",
             "--h2-limit",
             1.2,
@@ -130,7 +131,7 @@ def check_empty_grm(gcta, work, threads):
         gcta,
         work,
         "fallback",
-        [*arguments, "--grm-sparse", empty, "--fastGWA-mlm", "--est-vg", "HE"],
+        ["fastgwa", "mlm", *arguments, "--grm-sparse", empty, "--est-vg", "HE"],
         threads=threads,
     )
     log = Path(f"{fallback}.log").read_text(encoding="utf-8")
@@ -141,7 +142,7 @@ def check_empty_grm(gcta, work, threads):
         gcta,
         work,
         "reference",
-        [*arguments, "--fastGWA-lr"],
+        ["fastgwa", "lr", *arguments],
         threads=threads,
     )
     assert_tables_close(fallback.with_suffix(".fastGWA"), reference.with_suffix(".fastGWA"))

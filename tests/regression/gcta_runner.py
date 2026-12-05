@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 
-def run_gcta(gcta, work_dir, name, arguments, threads=1, timeout=120, thread_flag="--thread-num"):
+def run_gcta(gcta, work_dir, name, arguments, threads=1, timeout=120, thread_flag="--threads"):
     work_dir = Path(work_dir).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     output = work_dir / name

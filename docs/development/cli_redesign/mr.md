@@ -1,6 +1,6 @@
 # MR — new CLI specification
 
-> **Status: migration — the gsmr and mtcojo commands are implemented.** The
+> **Status: implemented.** The
 > commands specified here are shipped as `gcta64 gsmr <exposure-list>
 > <outcome-list> ...` and `gcta64 mtcojo <trait-list> ...`: the
 > typed entry parses the new option names with its own
@@ -8,10 +8,10 @@
 > parameterized `run_gsmr_analysis`/`run_mtcojo_analysis` entry points with a
 > local `MROptions`, without a legacy argv detour and without going through
 > the v2 option map for the analysis options. The target syntax stays the one
-> documented below; since the Phase-1 entry switch the typed command is the
+> documented below; the typed command is the
 > top-level entry and the former `next` prefix is retired.
-> The legacy raw flags keep the legacy parser,
-> diagnostics and raw flags byte-identical to the reference binary, and the
+> The pinned legacy reference binary keeps the retired raw spellings byte-identical
+> as the historical oracle of the typed differential tests, and the
 > v2 module entry points (`GSMR::register_option`/`process_main`,
 > `MTCOJO::register_option`/`process_main`) are unchanged. Nothing in this
 > file changes scientific behavior; the semantics described here are the
@@ -77,7 +77,7 @@ the per-command cross-option rules live in the command parser
   legacy GSMR/mtCOJO runs do. `--update-sex` is not registered: the MR
   analyses never read individual sex, so the spelling could only ever be
   ignored. BGEN and PLINK2 reference panels (`--bgen`, `--pfile`, ...) are
-  outside the migration slice and are usage errors.
+  outside the implemented slice and are usage errors.
 - `MROptions` (`include/analysis/mendelian_randomization/MROptions.h`) — the
   analysis option struct of the GSMR/mtCOJO workflows. The parser fills it
   directly; its defaults are the scientific defaults of the legacy
@@ -222,7 +222,7 @@ Artifacts, with `<out>` the `--out` prefix:
 | `--clump-p1` | *omitted* | discontinued (the legacy path hard-errored; `--gwas-thresh` is the successor) |
 | `--gsmr-direction` / `--gsmr-so` / `--effect-plot` on mtcojo | *omitted* | accepted-but-ignored in the legacy parse; suppressed (see the mtcojo reference) |
 | `--pheno` / `--mpheno` / `--qcovar` / `--covar` / `--update-sex` / `--gxe` | *omitted* | disabled-option suppression (the summary-data family never reads them) |
-| `--bgen` / `--pfile` / `--mbgen` / ... | *omitted* | outside the migration slice (the reference panel is `--bfile`/`--mbfile`) |
+| `--bgen` / `--pfile` / `--mbgen` / ... | *omitted* | outside the implemented slice (the reference panel is `--bfile`/`--mbfile`) |
 
 ## Differential test matrix
 
@@ -232,27 +232,27 @@ below exist in `ctest --show-only` today.
 
 | New CLI capability | Legacy invocation under test | Oracle ctest |
 |---|---|---|
-| `gsmr` default with `--direction`, `--effect-plot` | `--gsmr-file ... --gsmr-direction 2 --effect-plot` | `workflow.gsmr`, `workflow.gsmr_effect_multi`, `cli.next_mr.artifacts` |
-| gz summary statistics | `--gsmr-file` with `.ma.gz` lists | `workflow.gsmr_compressed_flip`, `cli.next_mr.artifacts` |
-| HEIDI outliers and the pleio artifact | `--gsmr-snp-min` with HEIDI active | `workflow.gsmr_heidi`, `cli.next_mr.artifacts` |
-| LD pruning of correlated instruments | `--gsmr-snp-min --heidi-thresh 0` | `workflow.gsmr_correlated`, `cli.next_mr.artifacts` |
-| `mtcojo` default with the external bxy | `--mtcojo-file ... --mtcojo-bxy` | `workflow.mtcojo`, `cli.next_mr.artifacts` |
-| gz summary statistics (mtCOJO) | `--mtcojo-file` with `.ma.gz` lists | `workflow.mtcojo_compressed_flip`, `cli.next_mr.artifacts` |
-| beta-based multi-SNP HEIDI | `--gsmr2-beta --gsmr-snp-min 5 --heidi-thresh 0 0.3` | `workflow.mtcojo_beta_heidi`, `cli.next_mr.artifacts` |
-| clumping window | `--clump-kb 0 --gsmr-snp-min 9` | `workflow.mtcojo_clump_prune`, `cli.next_mr.artifacts` |
-| reference allele index zero | flipped first `--bfile` marker | `workflow.mtcojo_reference_index_zero`, `cli.next_mr.artifacts` |
-| QC side effects | missing values, allele mismatches | `workflow.mtcojo_qc_badsnps`, `workflow.mtcojo_qc`, `cli.next_mr.artifacts` |
-| legacy flag-value errors | `--gsmr-file`/`--mtcojo-file` with bad values | `error.gsmr_option_matrix`, `error.mtcojo_ld_errors`, `cli.next_mr.errors` |
+| `gsmr` default with `--direction`, `--effect-plot` | `--gsmr-file ... --gsmr-direction 2 --effect-plot` | `workflow.gsmr`, `workflow.gsmr_effect_multi`, `cli.typed_mr.artifacts` |
+| gz summary statistics | `--gsmr-file` with `.ma.gz` lists | `workflow.gsmr_compressed_flip`, `cli.typed_mr.artifacts` |
+| HEIDI outliers and the pleio artifact | `--gsmr-snp-min` with HEIDI active | `workflow.gsmr_heidi`, `cli.typed_mr.artifacts` |
+| LD pruning of correlated instruments | `--gsmr-snp-min --heidi-thresh 0` | `workflow.gsmr_correlated`, `cli.typed_mr.artifacts` |
+| `mtcojo` default with the external bxy | `--mtcojo-file ... --mtcojo-bxy` | `workflow.mtcojo`, `cli.typed_mr.artifacts` |
+| gz summary statistics (mtCOJO) | `--mtcojo-file` with `.ma.gz` lists | `workflow.mtcojo_compressed_flip`, `cli.typed_mr.artifacts` |
+| beta-based multi-SNP HEIDI | `--gsmr2-beta --gsmr-snp-min 5 --heidi-thresh 0 0.3` | `workflow.mtcojo_beta_heidi`, `cli.typed_mr.artifacts` |
+| clumping window | `--clump-kb 0 --gsmr-snp-min 9` | `workflow.mtcojo_clump_prune`, `cli.typed_mr.artifacts` |
+| reference allele index zero | flipped first `--bfile` marker | `workflow.mtcojo_reference_index_zero`, `cli.typed_mr.artifacts` |
+| QC side effects | missing values, allele mismatches | `workflow.mtcojo_qc_badsnps`, `workflow.mtcojo_qc`, `cli.typed_mr.artifacts` |
+| legacy flag-value errors | `--gsmr-file`/`--mtcojo-file` with bad values | `error.gsmr_option_matrix`, `error.mtcojo_ld_errors`, `cli.typed_mr.errors` |
 | implementation: parser contract | — | `cli.mr_cli` |
-| implementation: byte-identical artifacts | the equivalent legacy invocations | `cli.next_mr.artifacts` |
-| implementation: help/usage/runtime contract | — | `cli.next_mr.errors` |
+| implementation: byte-identical artifacts | the equivalent legacy invocations | `cli.typed_mr.artifacts` |
+| implementation: help/usage/runtime contract | — | `cli.typed_mr.errors` |
 
 The old oracle tests stay unchanged; they keep pinning the legacy surface
-that the migration period preserves. The implementation ctests added by
+of the typed command tree. The implementation ctests added by
 this slice:
 
 | Implementation ctest | Pins |
 |---|---|
 | `cli.mr_cli` | parser: defaults, typed mapping of every option and slice, both commands, the HEIDI threshold resolutions, the sample-overlap/LD-score interactions, the required LD pair of mtcojo, help (exit 0), usage errors (exit 2) including the legacy triggers, aliases and the obsolete/discontinued spellings, the disabled shared surface, range/NaN/Inf rejections and the cross-option conflicts |
-| `cli.next_mr.artifacts` | byte-identical `.gsmr`/`.eff_plot.gz`/`.pleio_snps` and `.mtcojo.cma`/`.badsnps` vs the equivalent legacy invocations: every scenario at 1 thread and default/HEIDI representatives of each command at 4 threads, across default, compressed, HEIDI, correlated/clump, beta-HEIDI, reference-index-zero and QC |
-| `cli.next_mr.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options and positionals, LD pair rules, sample-overlap rules, unknown/legacy/obsolete options, value ranges, NaN/Inf), runtime failures exit 1 with a log |
+| `cli.typed_mr.artifacts` | byte-identical `.gsmr`/`.eff_plot.gz`/`.pleio_snps` and `.mtcojo.cma`/`.badsnps` vs the equivalent legacy invocations: every scenario at 1 thread and default/HEIDI representatives of each command at 4 threads, across default, compressed, HEIDI, correlated/clump, beta-HEIDI, reference-index-zero and QC |
+| `cli.typed_mr.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options and positionals, LD pair rules, sample-overlap rules, unknown/legacy/obsolete options, value ranges, NaN/Inf), runtime failures exit 1 with a log |

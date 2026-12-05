@@ -16,6 +16,7 @@ enum class DataAction {
     RecodeTransposed,
     SumGenoX,
     RawIllumina,
+    TestCovar,
 };
 
 enum class DataRecodeMethod {
@@ -39,6 +40,21 @@ struct DataRegionOptions {
     int exclude_region_kb_ = 0;
 };
 
+// Standalone covariate diagnostic slice of `data test-covar`; independent of
+// the genotype/phenotype slices. The fields mirror Covar::Options one for one.
+struct DataTestCovarOptions {
+    std::string template_file_; // positional template of sample IDs
+    std::string qcovar_file_;   // --qcovar
+    std::string covar_file_;    // --covar
+    std::string rcovar_file_;   // --rcovar
+    std::string envir_file_;    // --envir
+    int max_level_ = 33;        // --covar-maxlevel
+};
+
+// Typed configuration of one `data` run. The genotype-driven actions share
+// the input/dosage/pheno slices; `raw-illumina` carries its raw-Illumina
+// pair and `test-covar` runs the standalone Covar diagnostic slice
+// (DataTestCovarOptions) without any genotype or phenotype input.
 struct DataCommand {
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
@@ -48,9 +64,17 @@ struct DataCommand {
     DataRecodeMethod recode_method_ = DataRecodeMethod::Raw;
     DataRegionOptions region_;
     double geno_rate_ = 1.0;
+    // Genotype calling and QC of the raw --dosage-call/--hard-call-thresh/
+    // --info/--dc flags; the v2 genotype loop consumes them for BGEN reading
+    // and the transposed recode.
+    bool dosage_call_ = false;      // --dosage-call
+    double hard_call_thresh_ = 0.9; // --hard-call-thresh
+    double info_score_ = 0.0;       // --info
+    int dos_dc_ = -1;               // --dc (-1 equal variance, 0 none, 1 full)
     double gencall_ = 0.7;
     std::string raw_file_list_;
     std::string raw_summary_file_;
+    DataTestCovarOptions test_covar_;
 };
 
 struct DataParseResult {

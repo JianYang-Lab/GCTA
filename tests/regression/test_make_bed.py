@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
 
+"""PLINK binary conversion regression through the typed data and grm commands.
+
+`data make-bed` converts a PLINK or BGEN source with keep/exclude filters and
+`grm build --part 1 1` rounds the converted fileset back to a GRM on the v2
+full-sample builder the bare --make-grm used; both products are checked
+against independent fixture expectations at 1 and 4 threads.
+"""
+
 import argparse
 import math
 from pathlib import Path
@@ -47,7 +55,7 @@ def check_conversion(gcta, work_dir, input_format, keep_samples, threads):
         gcta,
         work_dir,
         "converted",
-        [*arguments, "--make-bed"],
+        ["data", "make-bed", *arguments],
         threads=threads,
     )
     assert converted.with_suffix(".bed").read_bytes() == expected_bed.read_bytes()
@@ -62,15 +70,18 @@ def check_conversion(gcta, work_dir, input_format, keep_samples, threads):
         gcta,
         work_dir,
         "roundtrip",
-        ["--bfile", converted, "--make-grm"],
+        ["grm", "build", "--bfile", converted, "--part", 1, 1],
         threads=threads,
     )
+    # The bare --make-grm is the v2 full-sample builder; --part 1 1 keeps that
+    # route on the typed entry and suffixes the primary artifacts.
+    grm_prefix = f"{grm}.part_1_1"
     expected_values, expected_counts = expected_grm(expected_markers, 0)
-    assert_floats_close(read_floats(grm.with_suffix(".grm.bin")), expected_values, grm)
-    assert read_floats(grm.with_suffix(".grm.N.bin")) == expected_counts
+    assert_floats_close(read_floats(Path(f"{grm_prefix}.grm.bin")), expected_values, grm)
+    assert read_floats(Path(f"{grm_prefix}.grm.N.bin")) == expected_counts
     expected_ids = "".join(f"F1\tI{index}\n" for index in keep_samples)
-    assert grm.with_suffix(".grm.id").read_text(encoding="utf-8") == expected_ids
-    return converted, grm
+    assert Path(f"{grm_prefix}.grm.id").read_text(encoding="utf-8") == expected_ids
+    return converted, grm_prefix
 
 
 def main():

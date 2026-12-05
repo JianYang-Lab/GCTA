@@ -12,12 +12,10 @@ struct GenotypeInputOptions;
 struct DosageInputOptions;
 
 // CLI-neutral loader state for the PLINK/dosage readers of the legacy
-// GenotypeData layer. Both the raw legacy invocation (through an explicit
-// conversion) and the typed runners fill this one struct, so neither path
-// depends on the other's option types.
+// GenotypeData layer. The typed runners fill this one struct, so the readers
+// stay independent of the per-family option types.
 struct SharedLoaderOptions {
     std::string bfile_;
-    std::string bfile2_;
     std::string bfile_list_;
     std::string update_sex_file_;
     std::string update_freq_file_;
@@ -30,19 +28,9 @@ struct SharedLoaderOptions {
     std::string exclude_snp_name_;
     std::string out_ = "gcta";
 
-    bool snp_major_ = false;
-    bool make_bed_flag_ = false;
     bool dose_mach_flag_ = false;
     bool dose_mach_gz_flag_ = false;
     bool dose_beagle_flag_ = false;
-    bool bfile2_flag_ = false;
-    bool out_freq_flag_ = false;
-    bool out_ssq_flag_ = false;
-    bool ref_a_ = false;
-    bool recode_ = false;
-    bool recode_nomiss_ = false;
-    bool recode_std_ = false;
-    bool save_ram_ = false;
     bool autosome_flag_ = false;
 
     int bfile_flag_ = 0;
@@ -78,20 +66,20 @@ struct SharedLoaderOptions {
     double simu_seed_ = 0.0;
 };
 
-// Maps the typed CLI slices onto the neutral loader state so the typed
-// runners feed the same read_bfile_genotypes loader as the legacy path.
+// Maps the typed CLI slices onto the neutral loader state for the shared
+// read_bfile_genotypes loader.
 void apply_next_input(const GenotypeInputOptions& input, const RuntimeOptions& runtime,
                       SharedLoaderOptions& data);
 void apply_next_dosage_input(const DosageInputOptions& dosage, SharedLoaderOptions& data);
 
-// The legacy validation widens --autosome to the full autosome span, or keeps
-// an explicit --chr and warns that --autosome was dropped. Shared verbatim by
-// the typed runners; the X-chromosome override of a runner applies afterwards.
+// Widens --autosome to the full autosome span, or keeps an explicit --chr and
+// warns that --autosome was dropped. Shared verbatim by the typed runners;
+// the X-chromosome override of a runner applies afterwards.
 void apply_next_autosome(SharedLoaderOptions& data);
 
 // Reads the fam/bim/bed filesets and applies the shared keep/remove/extract/
-// update/maf chain. Shared verbatim by the legacy invocation and the typed
-// runners so both see the same data state and log order.
+// update/maf chain, so every typed family sees the same data state and log
+// order.
 void read_bfile_genotypes(SharedLoaderOptions& data, GenotypeData& genotype_data);
 void read_dosage_genotypes(SharedLoaderOptions& data, GenotypeData& genotype_data);
 

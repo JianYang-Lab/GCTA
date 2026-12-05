@@ -11,13 +11,16 @@ without creating a log file, and runtime analysis failures keep exit 1.
 """
 
 import argparse
+import os
 from pathlib import Path
 
 from gcta_runner import run_gcta
+from legacy_fixtures import LD_MARKERS
 from plink import synthetic_markers, write_plink
 from synthetic import family_markers
-from test_ld_legacy import MARKERS as LD_MARKERS
 from test_new_cojo_cli import run_next
+
+_REFERENCE = None
 
 SCENARIOS = (
     "artifacts",
@@ -35,8 +38,11 @@ DOMINANCE_MAX_ARTIFACTS = (".d.max_rsq.ld",)
 MATRIX_ARTIFACTS = (".zld",)
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1, reference=None):
+    reference = _REFERENCE if reference is None else reference
+    old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads) if reference else None
+    if old_prefix is None:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -45,10 +51,12 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         threads=threads,
         thread_flag="--threads",
     )
-    for suffix in suffixes:
-        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    if old_prefix:
+        for suffix in suffixes:
+            old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+            new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+            assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+
     print(f"Passed typed ld equivalence: {name}")
 
 
@@ -99,7 +107,13 @@ def write_region_fixture(work):
 
 
 def write_score_file(gcta, work, region_prefix):
-    score = run_gcta(gcta, work, "score_input", ["--bfile", region_prefix, "--ld-score", "--ld-wind", 1000])
+    score = run_gcta(
+        gcta,
+        work,
+        "score_input",
+        ["ld", "score", "--bfile", region_prefix, "--window-kb", 1000],
+        thread_flag="--threads",
+    )
     return Path(f"{score}.score.ld")
 
 
@@ -453,6 +467,17 @@ def check_errors(gcta, work):
     expect_error(
         "blocks_missing_snp_list", ["blocks", "--bfile", prefix, "--out", "blocks_missing_snp_list", "--threads", 1]
     )
+    # The pinned reference's BGEN/PGEN LD-matrix products are wrong, so the
+    # typed ld actions keep their PLINK/dosage inputs and reject the
+    # probability sources as usage errors.
+    expect_error(
+        "matrix_bgen_rejected",
+        ["matrix", "--bgen", prefix.with_suffix(".bgen"), "--out", "matrix_bgen_rejected", "--threads", 1],
+    )
+    expect_error(
+        "matrix_pfile_rejected",
+        ["matrix", "--pfile", prefix, "--out", "matrix_pfile_rejected", "--threads", 1],
+    )
     expect_error(
         "blocks_two_snp_lists",
         ["blocks", target, target, "--bfile", prefix, "--out", "blocks_two_snp_lists", "--threads", 1],
@@ -749,7 +774,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

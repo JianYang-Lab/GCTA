@@ -1,6 +1,6 @@
 # SNP BLUP — new CLI specification
 
-> **Status: migration.** The single actionless command is available only as
+> **Status: implemented.** The single actionless command is available only as The single actionless command is available only as
 > `gcta64 blup-snp ...`. It is an independent bypass: it is not a REML
 > slice, not a HE regression and not a data conversion, and it consumes
 > individual BLUP files written by any run (the REML `--blup` files or
@@ -89,8 +89,8 @@ cutoff covered where practical. No numerical normalization or baseline
 rewrite is permitted. The new log must reach the SNPBLUP workflow messages
 and must not contain the legacy `Accepted options:` echo.
 
-Implementation tests are `cli.blup_snp_cli`, `cli.next_blup_snp.artifacts`
-and `cli.next_blup_snp.errors`. Existing oracle tests remain unchanged,
+Implementation tests are `cli.blup_snp_cli`, `cli.typed_blup_snp.artifacts`
+and `cli.typed_blup_snp.errors`. Existing oracle tests remain unchanged,
 including the legacy `blup-snp` scenarios. The machine-readable companion is
 the `blup_snp` family in `tests/cli_capability_ledger.json`, checked by
 `cli.capability_ledger.audit`.

@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
 
+"""Numerical linkage audit over the typed command tree.
+
+The audit runs a GRM build, a REML fit, an MLMA scan and a GRM PCA under
+LD_DEBUG=bindings and requires every numerical symbol to resolve to MKL.
+All four analyses go through the typed commands; the retired raw spellings
+and the --thread-num alias are gone with the raw interface.
+"""
+
 import argparse
 import os
 import platform
@@ -17,7 +25,7 @@ def run_with_bindings(gcta, work_dir, name, arguments):
     environment["OMP_NUM_THREADS"] = "1"
     environment["MKL_NUM_THREADS"] = "1"
     output = work_dir / name
-    command = [str(Path(gcta).resolve()), *map(str, arguments), "--out", output, "--thread-num", "1"]
+    command = [str(Path(gcta).resolve()), *map(str, arguments), "--out", output, "--threads", "1"]
     result = subprocess.run(
         command,
         cwd=work_dir,
@@ -61,24 +69,30 @@ def main():
     with legacy.with_suffix(".fam").open(encoding="utf-8") as stream:
         keep.write_text("".join(stream.readlines()[:64]), encoding="utf-8")
     logs = []
-    logs.append(run_with_bindings(gcta, work, "grm", ["--bfile", legacy, "--keep", keep, "--make-grm"]))
-    grm = work / "grm"
+    # The original audit ran the bare `--make-grm` trigger — the v2 BLAS
+    # builder — so the typed row carries `--part 1 1` and the downstream GRM
+    # prefix keeps the `.part_1_1` stem.
+    logs.append(
+        run_with_bindings(gcta, work, "grm", ["grm", "build", "--bfile", legacy, "--keep", keep, "--part", "1", "1"])
+    )
+    grm = work / "grm.part_1_1"
     logs.append(
         run_with_bindings(
             gcta,
             work,
             "greml",
             [
+                "reml",
+                "univariate",
                 "--grm",
                 grm,
                 "--pheno",
                 legacy.with_suffix(".phen"),
-                "--reml",
-                "--reml-priors",
+                "--priors",
                 0.5,
-                "--reml-maxit",
+                "--maxit",
                 100,
-                "--reml-no-lrt",
+                "--no-lrt",
             ],
         )
     )
@@ -88,21 +102,22 @@ def main():
             work,
             "mlma",
             [
+                "mlma",
+                "model",
                 "--bfile",
                 legacy,
                 "--keep",
                 keep,
-                "--mlma",
                 "--pheno",
                 legacy.with_suffix(".phen"),
-                "--reml-priors",
+                "--priors",
                 0.5,
-                "--reml-maxit",
+                "--maxit",
                 100,
             ],
         )
     )
-    logs.append(run_with_bindings(gcta, work, "pca", ["--grm", grm, "--pca", 10]))
+    logs.append(run_with_bindings(gcta, work, "pca", ["grm", "pca", 10, "--grm", grm]))
     actual = providers("\n".join(logs))
     missing = [symbol for symbol in SYMBOLS if symbol not in actual]
     assert not missing, f"Symbols were not exercised by the linkage audit: {missing}"

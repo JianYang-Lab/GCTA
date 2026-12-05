@@ -15,6 +15,7 @@ struct SimulationCommand {
     SimulationAction action_ = SimulationAction::Qt;
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
+    DosageInputOptions dosage_;
     std::string causal_file_;
     int case_count_ = 0;
     int control_count_ = 0;

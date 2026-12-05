@@ -1,7 +1,7 @@
 # LD — new CLI specification
 
-> **Status: migration.** These commands are the top-level `gcta64 ld
-> ...` entry since the Phase-1 entry switch. They use CLI11 typed commands: the six legacy LD analyses call
+> **Status: implemented.** These commands are the top-level `gcta64 ld These commands are the top-level `gcta64 ld
+> ...` entry, and no other entry point remains. They use CLI11 typed commands: the six legacy LD analyses call
 > `LDWorkflow` directly through the shared genotype loaders, and `matrix`
 > calls the parameterized v2 `LD::process_main(const LD::Options&)`. Raw
 > flags, legacy subcommands and v2 dispatch are unchanged. No legacy argv
@@ -38,6 +38,9 @@ treats explicit `--maf 0` differently from omission and the default
 The source rules are action-specific:
 
 - `blocks` and `matrix` require exactly one of `--bfile` or `--mbfile`.
+  BGEN/PGEN sources are usage errors on `matrix`: the pinned reference's
+  BGEN/PGEN LD-matrix products are wrong, so the typed action keeps its
+  PLINK/dosage inputs (pinned by `cli.typed_ld.errors`).
 - `prune`, `score`, `score-multi` and `max-rsq` require exactly one of
   `--bfile`, `--mbfile`, `--dosage-mach <dose> <info>`,
   `--dosage-mach-gz <dose> <info>` or `--dosage-beagle <dose> <info>`.
@@ -144,8 +147,8 @@ the legacy `Accepted options:` banner.
 | `max-rsq` | `.max_rsq.ld`, or `.d.max_rsq.ld` |
 | `matrix` | `.zld` |
 
-Implementation tests are `cli.ld_cli`, `cli.next_ld.artifacts` and
-`cli.next_ld.errors`. The existing six LDWorkflow actions keep their parser
+Implementation tests are `cli.ld_cli`, `cli.typed_ld.artifacts` and
+`cli.typed_ld.errors`. The existing six LDWorkflow actions keep their parser
 options, mapping, artifacts and error matrix unchanged; the matrix addition
 only extends the shared validation lists. Existing oracle tests remain
 unchanged, including all failure scenarios. The machine-readable companion is

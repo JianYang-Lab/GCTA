@@ -1,12 +1,26 @@
 #!/usr/bin/env python3
 
+"""LD matrix regression test on the typed `ld matrix` command.
+
+Squared correlations are rebuilt independently from the genotype matrix and
+checked against the typed output at windows 0 and 1000 kb, with boundary and
+MAF-filter variants and a 1-vs-4-thread byte comparison. The retired raw
+`--ld-matrix` spelling runs on the pinned legacy reference binary when one is
+configured via --reference or GCTA_LEGACY_REFERENCE, and its .zld must match
+the typed run byte for byte; without a reference the legacy side is skipped
+with an explicit notice.
+"""
+
 import argparse
 import math
+import os
 import struct
 from pathlib import Path
 
 from gcta_runner import assert_floats_close, run_gcta
 from plink import synthetic_markers, write_plink
+
+_REFERENCE = None
 
 
 def expected_values(markers, window, positions=None, chromosomes=None):
@@ -54,13 +68,28 @@ def read_zld(path):
 
 
 def check_output(gcta, prefix, work_dir, window, threads, expected, extra=()):
+    if _REFERENCE:
+        legacy = run_gcta(
+            _REFERENCE,
+            work_dir,
+            "ld_legacy",
+            ["--bfile", prefix, "--ld-matrix", "--ld-wind", window, *extra],
+            threads=threads,
+        )
+    else:
+        print("SKIP: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     output = run_gcta(
         gcta,
         work_dir,
         "ld",
-        ["--bfile", prefix, "--ld-matrix", "--ld-wind", window, *extra],
+        ["ld", "matrix", "--bfile", prefix, "--window-kb", window, *extra],
         threads=threads,
+        thread_flag="--threads",
     )
+    if _REFERENCE:
+        assert Path(f"{legacy}.zld").read_bytes() == Path(f"{output}.zld").read_bytes(), (
+            f"LD matrix mismatch against the pinned reference: {legacy} vs {output}"
+        )
     actual = read_zld(output.with_suffix(".zld"))
     assert len(actual) == len(expected)
     for index, (actual_row, expected_row) in enumerate(zip(actual, expected, strict=False)):
@@ -128,7 +157,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", default="matrix", choices=("matrix",))
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work)
     prefix = work / "input" / "synthetic"
     write_plink(prefix, synthetic_markers())

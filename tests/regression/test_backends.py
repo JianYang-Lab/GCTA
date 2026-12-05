@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
 
+"""Numerical backend selection against the typed `grm build` command.
+
+The retired raw `--make-grm --make-grm-alg` spelling is gone from the binary;
+the typed `grm build --algorithm` run keeps the MKL/OpenBLAS runtime backend
+switch (Linux only) and the invalid-backend runtime error. Every GRM is
+checked against the independent VanRaden/Yang oracle.
+"""
+
 import argparse
 import ctypes.util
 import os
@@ -17,6 +25,11 @@ def main():
     parser.add_argument("--data", required=True)
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", default="grm", choices=("grm",))
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the backend oracle is typed-only",
+    )
     args = parser.parse_args()
     if platform.system() != "Linux":
         print("SKIP: runtime backend selection is currently implemented on Linux")
@@ -36,10 +49,11 @@ def main():
                     args.gcta,
                     work,
                     "grm",
-                    ["--bfile", prefix, "--make-grm", "--make-grm-alg", algorithm],
+                    ["grm", "build", "--bfile", prefix, "--algorithm", algorithm, "--part", "1", "1"],
                     threads=threads,
                 )
                 expected, counts = expected_grm(markers, algorithm)
+                output = Path(f"{output}.part_1_1")
                 assert_floats_close(read_floats(Path(f"{output}.grm.bin")), expected, output)
                 assert read_floats(Path(f"{output}.grm.N.bin")) == counts
                 expected_ids = "".join(f"{fid}\t{iid}\n" for fid, iid in sample_ids)
@@ -53,7 +67,7 @@ def main():
         args.gcta,
         invalid_work,
         "invalid_backend",
-        ["--bfile", prefix, "--make-grm", "--out", invalid_work / "result"],
+        ["grm", "build", "--bfile", prefix, "--out", invalid_work / "result"],
     )
     print("Passed numerical backend regression scenario: grm")
 

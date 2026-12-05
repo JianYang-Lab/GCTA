@@ -1221,237 +1221,6 @@ std::vector<uint32_t> GRM::divide_parts(uint32_t from, uint32_t to, uint32_t req
     return parts;
 }
 
-int GRM::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    int return_value = 0;
-    options_["out"] = options_in["out"][0];
-
-    if (options_in.find("--grm") != options_in.end()) {
-        if (options_in["--grm"].size() == 1) {
-            options_["grm_file"] = options_in["--grm"][0];
-        } else {
-            LOGGER.e(0, "can't handle multiple GRM files");
-        }
-        options_in.erase("--grm");
-        if (options_in.find("--grm-cutoff") != options_in.end() ||
-            options_in.find("--grm-singleton") != options_in.end() ||
-            options_in.find("--make-bK") != options_in.end()) {
-            if (options_["grm_file"] == options_["out"]) {
-                LOGGER.e(0, "it is not allowed to have the same file name for the input and the output files.");
-            }
-        }
-    }
-
-    add_one_file_option("keep_file", "", "--keep", options_in, options_);
-    add_one_file_option("remove_file", "", "--remove", options_in, options_);
-    add_one_file_option("mgrm", "", "--mgrm", options_in, options_);
-
-    int num_parts = 1;
-    int cur_part = 1;
-
-    std::string part_grm = "--make-grm-part";
-    std::string part_grm_d = "--make-grm-d-part";
-    std::string part_grm_xchr = "--make-grm-xchr-part";
-    bool bool_part_grm = options_in.find(part_grm) != options_in.end();
-    bool bool_part_grm_d = options_in.find(part_grm_d) != options_in.end();
-    bool bool_part_grm_xchr = options_in.find(part_grm_xchr) != options_in.end();
-    std::string part_grm_symbol = "";
-    bool is_dominance = false;
-    if (bool_part_grm) {
-        part_grm_symbol = part_grm;
-        is_dominance = false;
-    }
-    if (bool_part_grm_d) {
-        part_grm_symbol = part_grm_d;
-        is_dominance = true;
-    }
-    if (bool_part_grm_xchr) {
-        part_grm_symbol = part_grm_xchr;
-        is_dominance = false;
-    }
-    if (bool_part_grm && bool_part_grm_d && bool_part_grm_xchr) {
-        LOGGER.e(0, "can't specify --make-grm-part, --make-grm-d-part or --make-grm-xchr-part together.");
-    }
-
-    if (bool_part_grm || bool_part_grm_d || bool_part_grm_xchr) {
-        if (options_in[part_grm_symbol].size() == 2) {
-            try {
-                num_parts = std::stoi(options_in[part_grm_symbol][0]);
-                cur_part = std::stoi(options_in[part_grm_symbol][1]);
-            } catch (std::invalid_argument&) {
-                LOGGER.e(0, part_grm_symbol + " can only deal with integer value.");
-            }
-            if (num_parts <= 0 || cur_part <= 0) {
-                LOGGER.e(0, part_grm_symbol + " arguments should be >= 1");
-            }
-            if (num_parts < cur_part) {
-                LOGGER.e(0, part_grm_symbol + "the 1st parameter (number of parts) can't be smaller than the 2nd parameter");
-            }
-
-            std::string s_parts = std::to_string(num_parts);
-            std::string c_parts = std::to_string(cur_part);
-            options_["out"] = options_["out"] + ".part_" + s_parts + "_" + std::string(s_parts.length() - c_parts.length(), '0') + c_parts;
-            options_in["out"][0] = options_["out"];
-            options_in.erase(part_grm_symbol);
-            if (!bool_part_grm_xchr) {
-                std::map<std::string, std::vector<std::string>> t_option;
-                t_option["--autosome"] = {};
-                Marker::register_option(t_option);
-                process_functions_.emplace_back("make_grm");
-                return_value++;
-            } else {
-                options_in["--make-grm-xchr"] = {};
-            }
-
-        } else {
-            LOGGER.e(0, part_grm_symbol + " takes two arguments: the number of total parts and the part number to be calculated currently");
-        }
-    }
-
-    options_["num_parts"] = std::to_string(num_parts);
-    options_["cur_part"] = std::to_string(cur_part);
-
-    if (options_in.find("--grm-singleton") != options_in.end()) {
-        options_in["--make-grm"] = {};
-    }
-
-    std::string op_grmx = "--make-grm-xchr";
-    options_b_["xchr"] = false;
-    if (options_in.find(op_grmx) != options_in.end()) {
-        process_functions_.emplace_back("make_grmx");
-        options_b_["xchr"] = true;
-        options_in.erase(op_grmx);
-        return_value++;
-    }
-
-    std::string op_grm_d = "--make-grm-d";
-    if (options_in.find(op_grm_d) != options_in.end()) {
-        is_dominance = true;
-        process_functions_.emplace_back("make_grm");
-        options_in.erase(op_grm_d);
-
-        std::map<std::string, std::vector<std::string>> t_option;
-        t_option["--autosome"] = {};
-        Marker::register_option(t_option);
-
-        return_value++;
-    }
-
-    options_b_["isMtd"] = false;
-    std::string op_grm_mtd = "--make-grm-alg";
-    if (options_in.find(op_grm_mtd) != options_in.end()) {
-        if (options_in[op_grm_mtd].empty()) {
-            LOGGER.e(0, "no --make-grm-alg parameter found");
-        }
-        if (std::stoi(options_in[op_grm_mtd][0]) > 0)
-            options_b_["isMtd"] = true;
-    }
-
-    std::string op_grm_sparse = "--sparse-cutoff";
-    if (options_in.find(op_grm_sparse) != options_in.end()) {
-        if (options_in[op_grm_sparse].size() == 0) {
-            options_d_["sparse_cutoff"] = 0.05;
-        } else if (options_in[op_grm_sparse].size() >= 1) {
-            options_d_["sparse_cutoff"] = std::stod(options_in[op_grm_sparse][0]);
-        }
-    }
-
-    std::string op_grm_unify = "--unify-grm";
-    if (options_in.find(op_grm_unify) != options_in.end()) {
-        process_functions_.emplace_back("unify_grm");
-        options_in.erase(op_grm_unify);
-        return_value++;
-    }
-
-    std::string op_grm = "--subtract-grm";
-    if (options_in.find(op_grm) != options_in.end()) {
-        process_functions_.emplace_back("subtract_grm");
-        options_in.erase(op_grm);
-        return_value++;
-    }
-
-    if (options_in.find("--make-grm") != options_in.end()) {
-        is_dominance = false;
-        if (options_.find("grm_file") == options_.end()) {
-            process_functions_.emplace_back("make_grm");
-            options_in.erase("--make-grm");
-            std::map<std::string, std::vector<std::string>> t_option;
-            t_option["--autosome"] = {};
-            Marker::register_option(t_option);
-            return_value++;
-        } else {
-            if (options_in.find("--grm-cutoff") != options_in.end()) {
-                if (options_in["--grm-cutoff"].size() == 1) {
-                    options_d_["grm_cutoff"] = std::stod(options_in["--grm-cutoff"][0]);
-                } else {
-                    LOGGER.e(0, "--grm-cutoff can't deal with more than one value currently");
-                }
-                if (options_.find("grm_file") == options_.end()) {
-                    LOGGER.e(0, "can't find the --grm flag that is essential to --grm-cutoff");
-                }
-
-                process_functions_.emplace_back("grm_cutoff");
-                options_in.erase("--grm-cutoff");
-
-                return_value++;
-            }
-
-            std::string opitem = "--grm-singleton";
-
-            if (options_in.find(opitem) != options_in.end()) {
-                if (options_in[opitem].size() == 1) {
-                    options_d_["grm_cutoff"] = std::stod(options_in[opitem][0]);
-                } else {
-                    LOGGER.e(0, opitem + " can't deal with more than one value currently.");
-                }
-                if (options_.find("grm_file") == options_.end()) {
-                    LOGGER.e(0, "can't find the --grm flag that is essential to " + opitem);
-                }
-
-                process_functions_.emplace_back("grm_cutoff");
-                options_in.erase(opitem);
-                options_["no_grm"] = "true";
-                options_["cutoff_detail"] = "true";
-
-                return_value++;
-            }
-
-            if (options_in.find("--cutoff-detail") != options_in.end()) {
-                options_["cutoff_detail"] = "true";
-            }
-        }
-    }
-
-    std::vector<std::string> flags = {"--make-bK-sparse", "--make-bK"};
-    std::vector<bool> is_sparse = {true, false};
-    for (std::size_t index = 0; index != flags.size(); index++) {
-        std::string cur_flag = flags[index];
-        if (options_in.find(cur_flag) != options_in.end()) {
-            if (options_.find("grm_file") == options_.end()) {
-                LOGGER.e(0, "can't find the --grm flag that is essential to " + cur_flag);
-            }
-            if (options_in[cur_flag].size() == 1) {
-                options_d_["grm_cutoff"] = std::stod(options_in[cur_flag][0]);
-                options_b_["sparse"] = is_sparse[index];
-                process_functions_.emplace_back("make_fam");
-            } else if (options_in[cur_flag].size() == 2) {
-                options_d_["grm_cutoff"] = std::stod(options_in[cur_flag][0]);
-                options_b_["sparse"] = is_sparse[index];
-                options_d_["grm_set_value"] = std::stod(options_in[cur_flag][1]);
-                process_functions_.emplace_back("make_fam");
-            } else {
-                LOGGER.e(0, cur_flag + " can't deal with more than one value currently.");
-            }
-            return_value++;
-        }
-    }
-
-    options_b_["isDominance"] = is_dominance;
-
-    options_["use_blas"] = "yes";
-
-    return return_value;
-}
-
 void GRM::set_operation_options(const OperationOptions& options) {
     // Typed next-CLI operations share the existing module state without
     // serializing legacy flags; clear it so repeated in-process calls cannot
@@ -1525,12 +1294,17 @@ void GRM::set_big_k_options(const BigKOptions& options) {
 }
 
 void GRM::process_construction(const ConstructionOptions& options) {
-    // The typed loaders set the same static state the legacy registration
-    // builds from flags; the additive/dominance autosome forcing and the
-    // X-chromosome selection follow the legacy modifiers.
+    // The typed loaders set the same static state the raw flag registrations
+    // built; the additive/dominance autosome forcing and the X-chromosome
+    // selection follow the raw modifiers.
     Pheno::InputOptions pheno_input;
     pheno_input.bfile_ = options.bfile_;
     pheno_input.mbfile_ = options.mbfile_;
+    pheno_input.sample_file_ = options.sample_file_;
+    pheno_input.pfile_ = options.pfile_;
+    pheno_input.bpfile_ = options.bpfile_;
+    pheno_input.mpfile_ = options.mpfile_;
+    pheno_input.mbpfile_ = options.mbpfile_;
     pheno_input.keep_file_ = options.keep_file_;
     pheno_input.remove_file_ = options.remove_file_;
     pheno_input.update_sex_file_ = options.update_sex_file_;
@@ -1539,6 +1313,12 @@ void GRM::process_construction(const ConstructionOptions& options) {
     Marker::InputOptions marker_input;
     marker_input.bfile_ = options.bfile_;
     marker_input.mbfile_ = options.mbfile_;
+    marker_input.bgen_file_ = options.bgen_file_;
+    marker_input.mbgen_file_ = options.mbgen_file_;
+    marker_input.pfile_ = options.pfile_;
+    marker_input.bpfile_ = options.bpfile_;
+    marker_input.mpfile_ = options.mpfile_;
+    marker_input.mbpfile_ = options.mbpfile_;
     marker_input.extract_file_ = options.extract_file_;
     marker_input.exclude_file_ = options.exclude_file_;
     marker_input.update_ref_allele_file_ = options.update_ref_allele_file_;
@@ -1550,10 +1330,19 @@ void GRM::process_construction(const ConstructionOptions& options) {
     Geno::InputOptions geno_input;
     geno_input.bfile_ = options.bfile_;
     geno_input.mbfile_ = options.mbfile_;
+    geno_input.bgen_file_ = options.bgen_file_;
+    geno_input.mbgen_file_ = options.mbgen_file_;
+    geno_input.pfile_ = options.pfile_;
+    geno_input.bpfile_ = options.bpfile_;
+    geno_input.mpfile_ = options.mpfile_;
+    geno_input.mbpfile_ = options.mbpfile_;
     geno_input.maf_ = options.maf_;
     geno_input.max_maf_ = options.max_maf_;
     geno_input.geno_rate_ = options.geno_rate_;
+    geno_input.info_score_ = options.info_score_;
     geno_input.dosage_compensation_ = options.dosage_compensation_;
+    geno_input.hard_call_thresh_ = options.hard_call_thresh_;
+    geno_input.dosage_call_ = options.dosage_call_;
     geno_input.update_freq_file_ = options.update_freq_file_;
     Geno::configure_input(geno_input);
 
@@ -1650,43 +1439,4 @@ void GRM::process_make_grmx() {
     delete[] gbufitems_;
     posix_mem_free(std_geno_);
     geno_->set_grm_mode(false, false);
-}
-
-void GRM::process_main() {
-    std::vector<std::function<void(uint64_t*, int)>> call_backs;
-    for (auto& process_function : process_functions_) {
-        if (process_function == "make_grm") {
-            LOGGER.i(0, "Note: GRM is computed using the SNPs on the autosomes.");
-            run_make_grm(false);
-            return;
-        }
-
-        if (process_function == "make_grmx") {
-            LOGGER.i(0, "Note: this function takes X chromosome as non-PAR region.");
-            run_make_grm(true);
-            return;
-        }
-
-        if (process_function == "grm_cutoff") {
-            GRM grm;
-            bool no_grm = false;
-            if (options_.find("no_grm") != options_.end()) {
-                no_grm = true;
-            }
-            grm.cut_rel(options_d_["grm_cutoff"], no_grm);
-        }
-
-        if (process_function == "make_fam") {
-            run_make_fam();
-        }
-
-        if (process_function == "unify_grm") {
-            GRM grm;
-            grm.unify_grm(options_["mgrm"], options_["out"]);
-        }
-        if (process_function == "subtract_grm") {
-            GRM grm;
-            grm.subtract_grm(options_["mgrm"], options_["out"]);
-        }
-    }
 }

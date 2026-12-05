@@ -83,8 +83,7 @@ bool next_verbose_report = false;
 // Prepares the process runtime for one typed-CLI run: the explicit
 // --threads value wins, else OMP_NUM_THREADS, else 1; the choice is pinned
 // into the environment before OpenMP reads it and the log opens beside the
-// output prefix. The typed family runners share this; the legacy option()/main path
-// keeps its own runtime setup.
+// output prefix. The typed family runners share this runtime setup.
 void prepare_next_runtime(const std::string& out, int threads, bool verbose) {
     next_verbose_report = verbose;
     int thread_num = threads;
@@ -215,6 +214,17 @@ Geno::DataOperationOptions geno_data_options(const cli::DataCommand& command) {
     options.maf_ = command.input_.maf_;
     options.max_maf_ = command.input_.max_maf_ > 0.0 ? command.input_.max_maf_ : 0.5;
     options.geno_rate_ = command.geno_rate_;
+    options.bgen_file_ = command.input_.bgen_file_;
+    options.mbgen_file_ = command.input_.mbgen_file_;
+    options.sample_file_ = command.input_.sample_file_;
+    options.pfile_ = command.input_.pfile_;
+    options.bpfile_ = command.input_.bpfile_;
+    options.mpfile_ = command.input_.mpfile_;
+    options.mbpfile_ = command.input_.mbpfile_;
+    options.info_score_ = command.info_score_;
+    options.dos_dc_ = command.dos_dc_;
+    options.hard_call_thresh_ = command.hard_call_thresh_;
+    options.dosage_call_ = command.dosage_call_;
 
     switch (command.action_) {
     case cli::DataAction::MakeBed:
@@ -529,7 +539,18 @@ void run_population_command(const cli::PopulationCommand& command) {
     apply_next_autosome(loader);
 
     GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);
-    read_bfile_genotypes(loader, genotype_data);
+    if (command.action_ == cli::PopulationAction::Fst && !command.dosage_.dose_file_.empty()) {
+        // The raw --fst dispatch accepted the dosage sources, but the Fst
+        // statistics read the hard-call genotype matrix that dosage files do
+        // not provide (the raw path wrote an empty table). Report it instead
+        // of dereferencing the missing matrix.
+        LOGGER.e(0, "the Fst test needs hard-call genotypes; dosage input does not support it.");
+    }
+    if (!command.dosage_.dose_file_.empty()) {
+        read_next_genotypes(command.dosage_, loader, genotype_data);
+    } else {
+        read_bfile_genotypes(loader, genotype_data);
+    }
 
     if (command.action_ == cli::PopulationAction::Paa || command.action_ == cli::PopulationAction::Ibc ||
         command.action_ == cli::PopulationAction::Fst) {
@@ -882,10 +903,39 @@ void run_grm_command(const cli::GrmCommand& command) {
         return;
     }
 
+    // The dosage sources keep the GenotypeData-backed workflow of the raw
+    // --make-grm; the shared loader applies the dosage read chain.
+    if (!command.dosage_.dose_file_.empty()) {
+        cli::SharedLoaderOptions loader;
+        apply_next_input(command.input_, command.runtime_, loader);
+        GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);
+        read_next_genotypes(command.dosage_, loader, genotype_data);
+
+        GRMConstructionWorkflow::Options options;
+        options.dominance_ = command.dominance_;
+        options.xchr_ = command.xchr_;
+        options.inbred_ = command.inbred_;
+        options.output_binary_ = command.output_binary_;
+        options.method_ = command.algorithm_;
+        options.association_only_ = false;
+        options.diagonal_f3_ = command.diagonal_f3_;
+        options.subpopulation_file_ = command.subpopulation_file_;
+        GRMConstructionWorkflow workflow(std::move(genotype_data), std::move(options));
+        workflow.run();
+        return;
+    }
+
     if (command.use_v2_module_) {
         GRM::ConstructionOptions options;
         options.bfile_ = command.input_.bfile_;
         options.mbfile_ = command.input_.mbfile_;
+        options.bgen_file_ = command.input_.bgen_file_;
+        options.mbgen_file_ = command.input_.mbgen_file_;
+        options.sample_file_ = command.input_.sample_file_;
+        options.pfile_ = command.input_.pfile_;
+        options.bpfile_ = command.input_.bpfile_;
+        options.mpfile_ = command.input_.mpfile_;
+        options.mbpfile_ = command.input_.mbpfile_;
         options.output_prefix_ = command.runtime_.out_;
         options.keep_file_ = command.input_.keep_file_;
         options.remove_file_ = command.input_.remove_file_;
@@ -900,6 +950,10 @@ void run_grm_command(const cli::GrmCommand& command) {
         options.maf_ = command.input_.maf_;
         options.max_maf_ = command.input_.max_maf_ > 0.0 ? command.input_.max_maf_ : 0.5;
         options.geno_rate_ = command.geno_rate_;
+        options.info_score_ = command.info_score_;
+        options.dosage_compensation_ = command.dos_dc_;
+        options.hard_call_thresh_ = command.hard_call_thresh_;
+        options.dosage_call_ = command.dosage_call_;
         options.algorithm_ = command.algorithm_;
         options.num_parts_ = command.num_parts_;
         options.part_ = command.part_;
@@ -1030,6 +1084,13 @@ void run_mlma_command(const cli::MlmaCommand& command) {
     apply_next_autosome(loader);
 
     GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);
+    if (!command.dosage_.dose_file_.empty()) {
+        // The raw --mlma dispatch accepted the dosage sources, but the
+        // per-marker association tests read the hard-call genotype matrix
+        // that dosage files do not provide (the pinned reference crashed
+        // there). Report it instead of crashing.
+        LOGGER.e(0, "the MLM association test needs hard-call genotypes; dosage input does not support it.");
+    }
     read_bfile_genotypes(loader, genotype_data);
 
     // The mapping mirrors the legacy mlma_options() field for field, with the
@@ -1203,6 +1264,8 @@ void run_fastgwa_command(const cli::FastGwaCommand& command) {
         options.fixed_residual_variance_ = modifiers.ge_.at(1);
     }
     options.model_only_ = modifiers.model_only_;
+    options.burden_test_ = command.burden_test_;
+    options.set_list_ = command.set_list_file_;
     options.save_inverse_ = modifiers.save_inv_;
     options.save_residual_ = modifiers.save_residual_;
     options.save_binary_ = modifiers.save_bin_;
@@ -1284,7 +1347,13 @@ void run_simulation_command(const cli::SimulationCommand& command) {
     apply_next_input(command.input_, command.runtime_, loader);
     GenotypeData genotype_data(loader.autosome_num_, loader.rm_high_ld_cutoff_, loader.out_);
     apply_next_autosome(loader);
-    read_bfile_genotypes(loader, genotype_data);
+    if (!command.dosage_.dose_file_.empty()) {
+        // The raw simulation dispatch read the dosage sources through the
+        // shared data slice; --autosome is inactive for dosage data there.
+        read_next_genotypes(command.dosage_, loader, genotype_data);
+    } else {
+        read_bfile_genotypes(loader, genotype_data);
+    }
 
     GWASSimulationWorkflow::Options options;
     options.replicates_ = command.replicates_;
@@ -1312,6 +1381,21 @@ void run_hapmap_distance_command(const cli::HapmapDistanceCommand& command) {
 }
 
 void run_data_command(const cli::DataCommand& command) {
+    if (command.action_ == cli::DataAction::TestCovar) {
+        // The standalone covariate diagnostic: the raw --test-covar spelling
+        // ran entirely inside the Covar module, independent of any genotype
+        // or phenotype state; the matrices are only printed, never modified.
+        Covar::Options options;
+        options.test_covar_file_ = command.test_covar_.template_file_;
+        options.qcovar_file_ = command.test_covar_.qcovar_file_;
+        options.covar_file_ = command.test_covar_.covar_file_;
+        options.rcovar_file_ = command.test_covar_.rcovar_file_;
+        options.envir_file_ = command.test_covar_.envir_file_;
+        options.max_level_ = command.test_covar_.max_level_;
+        Covar::test_covar(options);
+        return;
+    }
+
     if (command.action_ == cli::DataAction::RawIllumina) {
         raw_illumina::convert(command.raw_summary_file_, command.raw_file_list_, command.gencall_,
                               command.runtime_.out_);
@@ -1325,7 +1409,12 @@ void run_data_command(const cli::DataCommand& command) {
     const bool v2_make_bed = command.action_ == cli::DataAction::MakeBed &&
                              command.dosage_.dose_file_.empty() &&
                              !has_legacy_region_filter(command.region_);
-    if (v2_action || v2_make_bed) {
+    // BGEN/PGEN input has no GenotypeData path; make-bed with a single BGEN
+    // file (with or without region filters) runs through the v2 converter
+    // exactly like the raw --bgen --make-bed invocation.
+    const bool bgen_make_bed = command.action_ == cli::DataAction::MakeBed &&
+                               command.input_.has_bgen_input();
+    if (v2_action || v2_make_bed || bgen_make_bed) {
         Geno::process_data(geno_data_options(command));
         return;
     }

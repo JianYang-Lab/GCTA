@@ -28,6 +28,7 @@ struct GrmCommand {
     GrmAction action_ = GrmAction::Build;
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
+    DosageInputOptions dosage_;
     GrmInputOptions grm_;
 
     // GRM build slice, mirroring GRMConstructionWorkflow::Options.
@@ -49,6 +50,13 @@ struct GrmCommand {
     bool sparse_output_ = false;
     double sparse_cutoff_ = 0.05;
     double geno_rate_ = 1.0;
+    // Genotype calling and QC of the raw --dosage-call/--hard-call-thresh/
+    // --info/--dc flags; consumed by the v2 BGEN reader and the GRM dosage
+    // compensation modes.
+    bool dosage_call_ = false;      // --dosage-call
+    double hard_call_thresh_ = 0.9; // --hard-call-thresh
+    double info_score_ = 0.0;       // --info
+    int dos_dc_ = -1;               // --dc (-1 equal variance, 0 none, 1 full)
     int xchr_dosage_compensation_ = -1;
     bool big_k_sparse_ = false;
     bool has_big_k_value_ = false;

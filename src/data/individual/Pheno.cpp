@@ -45,9 +45,9 @@ std::map<std::string, std::string> Pheno::options_;
 
 const uintptr_t k1_lu = (uintptr_t)1;
 
-// Legacy adapter: convert the static registration state written by
-// register_option into typed Options, then run the ordinary constructor.
-Pheno::Options Pheno::legacy_options() {
+// Typed view of the neutral loader state, feeding the default constructor
+// the way the typed configure_input()/data paths set it.
+Pheno::Options Pheno::state_options() {
     Options opts;
     if (options_.find("pheno_file") != options_.end()) {
         opts.fam_file_ = options_["pheno_file"];
@@ -88,7 +88,7 @@ Pheno::Options Pheno::legacy_options() {
     return opts;
 }
 
-Pheno::Pheno() : Pheno(legacy_options()) {
+Pheno::Pheno() : Pheno(state_options()) {
 }
 
 Pheno::Pheno(const Options& options) {
@@ -727,59 +727,6 @@ void Pheno::get_mask_bit(uint64_t* maskp) {
     }
 }
 
-bool contain_fast_gwa(const std::map<std::string, std::vector<std::string>>& options_in) {
-    for (const auto& [name, args] : options_in) {
-        if (name.rfind("--fastGWA", 0) == 0) return true;
-    }
-    return false;
-}
-
-int Pheno::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    add_one_file_option("pheno_file", ".fam", "--bfile", options_in, options_);
-    add_one_file_option("pheno_file", "", "--fam", options_in, options_);
-    options_in.erase("--fam");
-    add_one_file_option("sample_file", "", "--sample", options_in, options_);
-
-    add_one_file_option("pheno_file", ".fam", "--bpfile", options_in, options_);
-    add_one_file_option("psam_file", ".psam", "--pfile", options_in, options_);
-
-    add_m_file_lists_option("mpheno_file", ".fam", "--mbfile", options_in, options_);
-    add_m_file_lists_option("mpsam_file", ".psam", "--mpfile", options_in, options_);
-    add_m_file_lists_option("mpheno_file", ".fam", "--mbpfile", options_in, options_);
-
-    add_one_file_option("keep_file", "", "--keep", options_in, options_);
-    add_one_file_option("remove_file", "", "--remove", options_in, options_);
-
-    add_one_file_option("sex_file", "", "--update-sex", options_in, options_);
-
-    if (options_in.find("--pheno") != options_in.end()) {
-        add_one_file_option("qpheno_file", "", "--pheno", options_in, options_);
-        // Keep "--pheno" when it's used with fastGWA.
-        if (!contain_fast_gwa(options_in)) {
-            options_in.erase("--pheno");
-        }
-    }
-
-    if (options_in.find("--mpheno") != options_in.end()) {
-        if (options_.find("qpheno_file") == options_.end()) {
-            LOGGER.e(0, "--mpheno only works with --pheno");
-        }
-        options_["mpheno"] = options_in["--mpheno"][0];
-        options_in.erase("--mpheno");
-    }
-
-    if (options_in.find("--filter-sex") != options_in.end()) {
-        options_["filter_sex"] = "yes";
-    }
-
-    // no main
-    return 0;
-}
-
-void Pheno::process_main() {
-    LOGGER.e(0, "phenotype has no main process this time.");
-}
-
 void Pheno::configure_input(const InputOptions& options) {
     // Clear the loader state first so repeated in-process runs cannot inherit
     // input files or modifiers from a previous one.
@@ -803,5 +750,20 @@ void Pheno::configure_input(const InputOptions& options) {
     }
     if (!options.update_sex_file_.empty()) {
         options_["sex_file"] = options.update_sex_file_;
+    }
+    if (!options.sample_file_.empty()) {
+        options_["sample_file"] = options.sample_file_;
+    }
+    if (!options.pfile_.empty()) {
+        options_["psam_file"] = options.pfile_ + ".psam";
+    }
+    if (!options.bpfile_.empty()) {
+        options_["pheno_file"] = options.bpfile_ + ".fam";
+    }
+    if (!options.mpfile_.empty()) {
+        options_["mpsam_file"] = read_multi_file_list(options.mpfile_, ".psam");
+    }
+    if (!options.mbpfile_.empty()) {
+        options_["mpsam_file"] = read_multi_file_list(options.mbpfile_, ".psam");
     }
 }

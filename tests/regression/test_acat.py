@@ -1,11 +1,69 @@
 #!/usr/bin/env python3
 
+"""ACAT gene-based aggregation against the typed `acat` command.
+
+The retired raw `--acat` spelling is gone from the binary. The typed `acat`
+command keeps the exact-filename `--out`, takes no `--threads` and creates no
+log, so it is driven directly; every P value is checked against the
+independent ACAT oracle of the included SNPs.
+"""
+
 import argparse
 import math
+import os
+import subprocess
 from pathlib import Path
 
-from gcta_runner import read_table, run_gcta
-from test_errors import expect_error
+from gcta_runner import read_table
+
+
+def run_acat(gcta, work_dir, name, arguments):
+    """Runs the typed `acat` command; unlike run_gcta it appends no --threads
+    (ACAT exposes none) and writes no log, and `--out` is the exact file."""
+    work_dir = Path(work_dir).resolve()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    output = work_dir / name
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    command = [
+        str(Path(gcta).resolve()),
+        *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),
+        "--out",
+        str(output),
+    ]
+    result = subprocess.run(
+        command,
+        cwd=work_dir,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    (work_dir / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 0, f"ACAT failed with exit code {result.returncode}:\n{result.stdout}"
+    return output
+
+
+def expect_runtime_error(gcta, work_dir, name, arguments, diagnostic):
+    """A typed acat runtime failure: nonzero exit, no artifacts, the diagnostic
+    is retained from acat_func."""
+    work_dir = Path(work_dir)
+    output = work_dir / f"{name}.csv"
+    result = subprocess.run(
+        [str(Path(gcta).resolve()), *map(str, arguments), "--out", str(output)],
+        cwd=work_dir,
+        env=os.environ.copy(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work_dir / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode != 0, f"Invalid input unexpectedly succeeded: {name}"
+    assert diagnostic in result.stdout, f"Missing diagnostic {diagnostic!r}:\n{result.stdout}"
 
 
 def beta_density(value, first, second):
@@ -110,11 +168,11 @@ def run_filtering(gcta, work):
             snp_row(1, "rs_outside", 500, 0.02, 0.01),
         ],
     )
-    output = run_gcta(
+    output = run_acat(
         gcta,
         work,
         "filtering.csv",
-        ["--acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05, "--min-mac", 20],
+        ["acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05, "--min-mac", 20],
     )
     included = [(0.02, 0.05), (0.02, 0.2), (0.01, 0.3), (0.05, 0.4)]
     assert_acat_rows(output, [("1", "FILTER", 100, 200, included)])
@@ -133,10 +191,10 @@ def run_window(gcta, work):
             snp_row(1, "rs_beyond_window", 211, 0.02, 0.01),
         ],
     )
-    arguments = ["--acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05]
-    no_window = run_gcta(gcta, work, "window_0.csv", arguments)
+    arguments = ["acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05]
+    no_window = run_acat(gcta, work, "window_0.csv", arguments)
     assert_acat_rows(no_window, [("1", "WINDOW", 100, 200, [(0.02, 0.05)])])
-    with_window = run_gcta(gcta, work, "window_10.csv", [*arguments, "--wind", 10])
+    with_window = run_acat(gcta, work, "window_10.csv", [*arguments, "--wind", 10])
     included = [(0.02, 0.05), (0.03, 0.2), (0.04, 0.3)]
     assert_acat_rows(with_window, [("1", "WINDOW", 100, 200, included)])
 
@@ -171,9 +229,10 @@ def run_associations(gcta, work):
             snp_row(3, "rs_no_gene", 15, 0.02, 0.01),
         ],
     )
-    arguments = ["--acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05]
-    single = run_gcta(gcta, work, "associations_1thread.csv", arguments, threads=1)
-    multiple = run_gcta(gcta, work, "associations_4threads.csv", arguments, threads=4)
+    arguments = ["acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05]
+    # ACAT exposes no --threads; repeated runs pin the output determinism.
+    single = run_acat(gcta, work, "associations_run1.csv", arguments)
+    multiple = run_acat(gcta, work, "associations_run2.csv", arguments)
     expected = [
         ("1", "LONG", 100, 190, [(0.02, 0.05), (0.03, 0.2)]),
         ("1", "INNER", 150, 180, [(0.03, 0.2)]),
@@ -185,7 +244,7 @@ def run_associations(gcta, work):
     ]
     assert_acat_rows(single, expected)
     assert_acat_rows(multiple, expected)
-    assert single.read_bytes() == multiple.read_bytes(), "ACAT output differs between 1 and 4 threads"
+    assert single.read_bytes() == multiple.read_bytes(), "ACAT output differs between repeated runs"
 
 
 def main():
@@ -194,43 +253,45 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=("output", "missing_input"))
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the ACAT oracle is typed-only",
+    )
     args = parser.parse_args()
     work = Path(args.work).resolve()
     genes, snps, expected = write_inputs(work)
 
     if args.scenario == "missing_input":
-        expect_error(
+        expect_runtime_error(
             args.gcta,
             work,
             "missing_gene_list",
-            ["--acat", "--gene-list", work / "absent.genes", "--snp-list", snps, "--out", work / "missing.csv"],
+            ["acat", "--gene-list", work / "absent.genes", "--snp-list", snps],
+            "--gene-list: File does not exist",
         )
-        console = (work / "missing_gene_list.console").read_text(encoding="utf-8")
-        assert "error, open gene list file failed." in console
-        expect_error(
+        expect_runtime_error(
             args.gcta,
             work,
             "missing_snp_list",
-            ["--acat", "--gene-list", genes, "--snp-list", work / "absent.snps", "--out", work / "missing_snp.csv"],
+            ["acat", "--gene-list", genes, "--snp-list", work / "absent.snps"],
+            "--snp-list: File does not exist",
         )
-        console = (work / "missing_snp_list.console").read_text(encoding="utf-8")
-        assert "error, open snp list file failed." in console
         bad_genes = work / "input" / "bad_chrom_genes.txt"
         write_gene_list(bad_genes, [("M", 100, 200, "BAD")])
-        expect_error(
+        expect_runtime_error(
             args.gcta,
             work,
             "invalid_chromosome",
-            ["--acat", "--gene-list", bad_genes, "--snp-list", snps, "--out", work / "invalid_chromosome.csv"],
+            ["acat", "--gene-list", bad_genes, "--snp-list", snps],
+            "error, chrom M not recognized.",
         )
-        console = (work / "invalid_chromosome.console").read_text(encoding="utf-8")
-        assert "error, chrom M not recognized." in console
     else:
-        output = run_gcta(
+        output = run_acat(
             args.gcta,
             work,
             "acat.csv",
-            ["--acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05, "--min-mac", 20],
+            ["acat", "--gene-list", genes, "--snp-list", snps, "--max-maf", 0.05, "--min-mac", 20],
         )
         rows = read_table(output)
         assert rows[0] == ["CHR", "GENE", "START", "END", "SNP_NUM", "P_ACAT"]

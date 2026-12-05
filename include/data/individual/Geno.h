@@ -52,8 +52,8 @@ class Geno {
   public:
     static constexpr int MARKERS_PER_BLOCK = 120;
 
-    // Typed construction options for the reader, mirroring the legacy option
-    // map keys populated by register_option. Multi-file entries keep the
+    // Typed construction options for the reader, mirroring the neutral
+    // loader-state map keys. Multi-file entries keep the
     // delimiter-separated string that the constructor splits.
     struct Options {
         std::string bed_file_;          // --bfile ("geno_file")
@@ -77,7 +77,6 @@ class Geno {
 
     Geno(Pheno* initial_pheno, Marker* initial_marker);
     Geno(Pheno* initial_pheno, Marker* initial_marker, const Options& options);
-    static Options legacy_options();
     ~Geno();
     void loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* genobuf, int num_marker)>> callbacks = std::vector<std::function<void(uint64_t* genobuf, int num_marker)>>(), bool show_log = true);
     void freq64(uint64_t* genobuf, int num_marker);
@@ -99,8 +98,6 @@ class Geno {
     void make_marker_x(uint64_t* genobuf, int cur_marker, double* genotype_values, bool center, bool std, uint32_t num_sample = 0);
     static void move_geno(uint8_t* raw_genobuf, uint64_t* keep_list, uint32_t num_raw_sample,
                           uint32_t num_keep_sample, uint32_t num_marker, uint64_t* geno_buf);
-    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
-    static void process_main();
 
     enum class DataOperation { MakeBed,
                                Frequency,
@@ -115,6 +112,15 @@ class Geno {
         std::string output_prefix_;
         std::string bfile_;
         std::string mbfile_;
+        // Raw-compatible BGEN and PGEN sources; suffixes mirror the raw
+        // --bgen/--mbgen/--pfile/--bpfile/--mpfile/--mbpfile state keys.
+        std::string bgen_file_;   // full .bgen path
+        std::string mbgen_file_;  // file of .bgen prefixes
+        std::string sample_file_; // --sample for BGEN input
+        std::string pfile_;       // pgen/pvar/psam prefix
+        std::string bpfile_;      // fam/bim/pgen prefix
+        std::string mpfile_;      // file of pgen/pvar/psam prefixes
+        std::string mbpfile_;     // file of fam/bim/pgen prefixes
         std::string bim_file_;
         std::string fam_file_;
         std::string phenotype_file_;
@@ -133,25 +139,43 @@ class Geno {
         double maf_ = 0.0;
         double max_maf_ = 0.5;
         double geno_rate_ = 1.0;
+        // Genotype calling and QC of the raw --info/--dc/--hard-call-thresh/
+        // --dosage-call flags; consumed by the BGEN reader, bgen2bed and the
+        // transposed recode.
+        double info_score_ = 0.0;
+        double dos_dc_ = -1.0;
+        double hard_call_thresh_ = 0.9;
+        bool dosage_call_ = false;
     };
 
-    // Typed direct-call entry for the data operations; feeds the existing
-    // register_option internal keys and dispatches through process_main.
+    // Typed direct-call entry for the data operations; fills the neutral
+    // loader state and dispatches through the shared process_main.
     static void process_data(const DataOperationOptions& options);
     bool filter_maf();
-    static void set_sex_mode();
 
     // CLI-neutral genotype input for the v2 loaders; configure_input()
-    // replaces the static loader state that register_option() builds from
-    // legacy flags. dosage_compensation_ follows --dc: -1 default equal
+    // replaces the static loader state with typed fields. BGEN/PGEN sources
+    // keep the raw flag shapes: bgen_file_ is the full .bgen path,
+    // mbgen_file_/mpfile_/mbpfile_ are prefix-list files the loader expands,
+    // pfile_/bpfile_ are prefixes the loader suffixes.
+    // dosage_compensation_ follows --dc: -1 default equal
     // variance, 0 none, 1 full.
     struct InputOptions {
         std::string bfile_;
         std::string mbfile_;
+        std::string bgen_file_;
+        std::string mbgen_file_;
+        std::string pfile_;
+        std::string bpfile_;
+        std::string mpfile_;
+        std::string mbpfile_;
         double maf_ = 0.0;
         double max_maf_ = 0.5;
         double geno_rate_ = 1.0;
+        double info_score_ = 0.0;
         int dosage_compensation_ = -1;
+        double hard_call_thresh_ = 0.9;
+        bool dosage_call_ = false;
         std::string update_freq_file_;
     };
     static void configure_input(const InputOptions& options);
@@ -185,8 +209,11 @@ class Geno {
     static std::map<std::string, std::string> options_;
     static std::map<std::string, double> options_d_;
     static std::vector<std::string> process_functions_;
-    static void add_one_file_option(std::string key_store, std::string append_string, std::string key_name,
-                                    std::map<std::string, std::vector<std::string>> options_in);
+    // Shared dispatcher behind process_data; the neutral loader state above
+    // selects the operation.
+    static void process_main();
+    // Typed view of the neutral loader state; feeds the two-argument ctor.
+    static Options state_options();
 
     Options opts_; // typed options snapshot for the constructed instance
 

@@ -1,16 +1,13 @@
 # REML — new CLI specification
 
-> **Status: migration — the univariate and bivariate commands are
-> implemented.** The commands specified here are shipped as
+> **Status: implemented.** The commands specified here are shipped as
 > `gcta64 reml univariate ...` and `gcta64 reml bivariate ...`:
 > the typed entry parses the new option names with its own
 > parser and runs the same `univariate_reml_workflow` or
 > `bivariate_reml_workflow` directly, without a legacy argv detour, without
 > reading PLINK genotypes and without going through `LegacyRemlOptions`. The
-> target syntax stays the one documented below; since the Phase-1 entry
-> switch the typed command is the top-level entry and the former `next`
-> prefix is retired. The legacy raw flags keep the legacy parser, diagnostics
-> and byte-identical behavior of the reference binary, and the separate HE
+> target syntax stays the one documented below; the typed command is the
+> top-level entry and the former `next` prefix is retired. > and byte-identical behavior of the reference binary, and the separate HE
 > regression and MLMA paths are
 > unchanged. Nothing in this file changes scientific behavior; the semantics
 > described here are the existing workflow semantics surfaced under new
@@ -441,20 +438,20 @@ below exist in `ctest --show-only` today.
 | multi-GRM list (and the no-lrt default) | `--mgrm` before `--reml` | `analysis.reml_matrix.univariate_mgrm` |
 | filters, cutoff, adjustment, dc with sex | `--keep/--remove/--update-sex/--grm-cutoff/--grm-adj/--dc` | `analysis.reml_matrix.univariate_filters` |
 | liability prevalence on a binary trait | `--prevalence` (+ fixed components) | `analysis.prevalence_oracle.univariate` |
-| solver modifiers (algorithm, priors, lrt, pred-rand, est-fix, gxe, gxqe, res-diag, inversion, bending, wfam) | the matching `--reml-*` flags | `cli.legacy_modifiers.reml_controls`, `cli.legacy_modifiers.reml_inputs`, `cli.legacy_commands.reml-variants` |
-| option validation (legacy values) | invalid `--reml-alg`/`--reml-maxit`/`--reml-lrt`/... | `cli.flag_error.reml` |
-| `bivariate` default and explicit trait positions | bare `--reml-bivar`, `--reml-bivar 1 2` | `analysis.reml_grid.bivariate`, `workflow.bivar_reml`, `cli.flag_error.reml` |
+| solver modifiers (algorithm, priors, lrt, pred-rand, est-fix, gxe, gxqe, res-diag, inversion, bending, wfam) | the matching `--reml-*` flags | `cli.typed_reml.univariate`, `cli.typed_reml.univariate`, `cli.typed_reml.univariate` |
+| option validation (legacy values) | invalid `--reml-alg`/`--reml-maxit`/`--reml-lrt`/... | `cli.typed_reml.errors` |
+| `bivariate` default and explicit trait positions | bare `--reml-bivar`, `--reml-bivar 1 2` | `analysis.reml_grid.bivariate`, `workflow.bivar_reml`, `cli.typed_reml.errors` |
 | `bivariate` filters, cutoff, adjustment, dc, covariates | the same flags with `--reml-bivar 1 2` | `analysis.reml_matrix.bivariate_filters` |
 | `bivariate` multi-GRM list (same sample counts) | `--mgrm` with `--reml-bivar 1 2` | `analysis.reml_matrix.bivariate_mgrm` |
-| `bivariate` fixed correlation (zero and non-zero representatives) | `--reml-bivar-lrt-rg 0`, `--reml-bivar-lrt-rg 0.5` | `analysis.reml_matrix.bivariate_fixed_rg`, `cli.legacy_modifiers.bivar_controls` |
-| `bivariate` prevalence (one value, two values), nocove, no-correlation-constrain | `--reml-bivar-prevalence`, `--reml-bivar-nocove`, `--reml-bivar-no-constrain` | `cli.legacy_modifiers.bivar_controls` |
-| `bivariate` option validation (legacy values) | invalid `--reml-bivar` trait counts, `--reml-bivar-prevalence` range | `cli.flag_error.reml` |
+| `bivariate` fixed correlation (zero and non-zero representatives) | `--reml-bivar-lrt-rg 0`, `--reml-bivar-lrt-rg 0.5` | `analysis.reml_matrix.bivariate_fixed_rg`, `cli.typed_reml.bivariate` |
+| `bivariate` prevalence (one value, two values), nocove, no-correlation-constrain | `--reml-bivar-prevalence`, `--reml-bivar-nocove`, `--reml-bivar-no-constrain` | `cli.typed_reml.bivariate` |
+| `bivariate` option validation (legacy values) | invalid `--reml-bivar` trait counts, `--reml-bivar-prevalence` range | `cli.typed_reml.errors` |
 | implementation: parser contract | — | `cli.reml_cli` |
-| implementation: byte-identical artifacts | the equivalent legacy invocations | `cli.next_reml.univariate`, `cli.next_reml.bivariate` |
-| implementation: help/usage/runtime contract | — | `cli.next_reml.errors` |
+| implementation: byte-identical artifacts | the equivalent legacy invocations | `cli.typed_reml.univariate`, `cli.typed_reml.bivariate` |
+| implementation: help/usage/runtime contract | — | `cli.typed_reml.errors` |
 
 The old oracle tests stay unchanged; they keep pinning the legacy surface
-that the migration period preserves. For the multi-GRM non-zero fixed-rG
+of the typed command tree. For the multi-GRM non-zero fixed-rG
 scenario the current binary is known to differ from the pinned reference
 binary (the reference predates the fixed-correlation bounds fix); the
 differential suite therefore only requires current old/new byte equivalence
@@ -464,9 +461,9 @@ implementation ctests added by this slice:
 | Implementation ctest | Pins |
 |---|---|
 | `cli.reml_cli` | parser: defaults, typed mapping, slices, lists, aliases, multi-GRM no-lrt default, help (exit 0), usage errors (exit 2) including the legacy spellings and the bendV omission; the bivariate defaults, positional trait rules, one-or-two-value prevalence, fixed-correlation range, shared solver scope and univariate-only rejections |
-| `cli.next_reml.univariate` | byte-identical `.hsq` (plus `.indi.blp`/`.indi.cvblp`) vs the equivalent legacy invocations, across default, no-lrt, mgrm (+lrt), algorithms, maxit, inversion/diagonal variants, bending, priors/priors-var, pred-rand/cvblup, est-fix/varcov, prevalence, filters, covariates, gxe/gxqe/res-diag, gz input, within-family, and 1/4-thread scenarios |
-| `cli.next_reml.bivariate` | byte-identical `.hsq` (plus `.indi.blp`) vs the equivalent legacy invocations, across default/explicit traits, mgrm (plus the two-value fixed correlation), solver/inversion, priors-var, prevalence one/two, nocove, fixed-correlation zero/non-zero, no-correlation-constrain, filters/covariates, pred-rand, gz input, and 1/4-thread scenarios (no `--cvblup` differential yet: the legacy bivariate cross-validation run segfaults) |
-| `cli.next_reml.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, unknown/legacy options, range/NaN/Inf values, conflicts, trait/prevalence/fixed-correlation rules on both actions), runtime failures exit 1 with a log |
+| `cli.typed_reml.univariate` | byte-identical `.hsq` (plus `.indi.blp`/`.indi.cvblp`) vs the equivalent legacy invocations, across default, no-lrt, mgrm (+lrt), algorithms, maxit, inversion/diagonal variants, bending, priors/priors-var, pred-rand/cvblup, est-fix/varcov, prevalence, filters, covariates, gxe/gxqe/res-diag, gz input, within-family, and 1/4-thread scenarios |
+| `cli.typed_reml.bivariate` | byte-identical `.hsq` (plus `.indi.blp`) vs the equivalent legacy invocations, across default/explicit traits, mgrm (plus the two-value fixed correlation), solver/inversion, priors-var, prevalence one/two, nocove, fixed-correlation zero/non-zero, no-correlation-constrain, filters/covariates, pred-rand, gz input, and 1/4-thread scenarios (no `--cvblup` differential yet: the legacy bivariate cross-validation run segfaults) |
+| `cli.typed_reml.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, unknown/legacy options, range/NaN/Inf values, conflicts, trait/prevalence/fixed-correlation rules on both actions), runtime failures exit 1 with a log |
 
 The HE regressions and MLMA were later slices: the HE regressions are now
 implemented as the `he` family (see `he.md`), while MLMA stays

@@ -1,7 +1,18 @@
 #!/usr/bin/env python3
 
+"""Summary-statistics workflows against the typed `cojo`/`fastbat`/`mbat` commands.
+
+The retired raw `--cojo-file/--cojo-joint`, `--fastBAT*` and `--mBAT-combo`
+spellings are gone from the binary; the typed `cojo joint`, `fastbat gene`
+and `mbat gene` commands keep the artifacts (`.jma.cojo`/`.ldr.cojo`,
+`.gene.fastbat`/`.gene.snpset`, `.gene.assoc.mbat`) and the log line of the
+gene mapping. The joint COJO numbers are checked against an independent
+two-marker joint-model oracle.
+"""
+
 import argparse
 import math
+import os
 from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
@@ -200,7 +211,7 @@ def run_fastbat_mapping(gcta, work_dir, source_prefix, meta, threads):
         gcta,
         work_dir,
         "fastbat_mapping",
-        ["--bfile", prefix, "--fastBAT", meta, "--fastBAT-gene-list", genes, "--fastBAT-wind", "0"],
+        ["fastbat", "gene", meta, genes, "--bfile", prefix, "--window-kb", 0],
         threads=threads,
     )
     result = Path(f"{output}.gene.fastbat")
@@ -237,7 +248,7 @@ def run_scenario(gcta, work_dir, scenario, threads):
             gcta,
             work_dir,
             "joint",
-            ["--bfile", prefix, "--extract", snplist, "--cojo-file", meta, "--cojo-joint"],
+            ["cojo", "joint", "--bfile", prefix, "--extract", snplist, "--summary-file", meta],
             threads=threads,
         )
         rows = read_table(Path(f"{output}.jma.cojo"))
@@ -267,23 +278,31 @@ def run_scenario(gcta, work_dir, scenario, threads):
             gcta,
             work_dir,
             "joint_pair",
-            ["--bfile", prefix, "--extract", joint_snplist, "--cojo-file", joint_meta, "--cojo-joint"],
+            ["cojo", "joint", "--bfile", prefix, "--extract", joint_snplist, "--summary-file", joint_meta],
             threads=threads,
         )
         artifacts.extend(assert_joint_pair(joint_output, markers, statistics, summary_statistics))
         return artifacts
 
-    option = "--fastBAT" if scenario == "fastbat" else "--mBAT-combo"
-    arguments = [
-        "--bfile",
-        prefix,
-        option,
-        meta,
-        "--fastBAT-gene-list" if scenario == "fastbat" else "--mBAT-gene-list",
-        genes,
-    ]
     if scenario == "fastbat":
-        arguments.append("--fastBAT-write-snpset")
+        arguments = [
+            "fastbat",
+            "gene",
+            meta,
+            genes,
+            "--bfile",
+            prefix,
+            "--write-snpset",
+        ]
+    else:
+        arguments = [
+            "mbat",
+            "gene",
+            meta,
+            genes,
+            "--bfile",
+            prefix,
+        ]
     output = run_gcta(
         gcta,
         work_dir,
@@ -321,6 +340,11 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=("cojo_joint", "fastbat", "mbat"))
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the summary oracles are typed-only",
+    )
     args = parser.parse_args()
     single = run_scenario(args.gcta, Path(args.work) / "single", args.scenario, 1)
     multi = run_scenario(args.gcta, Path(args.work) / "multi", args.scenario, 4)

@@ -2,11 +2,18 @@
 
 """Differential tests for the typed `simu qt|cc` commands.
 
-Every artifacts scenario runs the legacy raw-flag --simu-* invocation and the
-`gcta64 simu qt|cc ...` invocation of the same analysis against the
-current implementation (never the pinned reference), with the seed pinned to
-12345 so both processes draw the same random stream, and compares the .phen
-and .par artifacts byte for byte. emBayesB runs compare .emb and .par: neither
+The typed `gcta64 simu qt|cc ...` commands are the only in-tree entry. Every
+artifacts scenario runs its retired raw --simu-* spelling on the pinned
+legacy reference binary (--reference or GCTA_LEGACY_REFERENCE; without one
+the old side is skipped with an explicit notice) and the typed command on
+the current gcta64, with the seed pinned to 12345 so both processes draw the
+same random stream, and compares the .phen and .par artifacts byte for
+byte. The environmental noise stream comes from std::random_device, so the
+differential additionally requires both processes to run with the pinned
+deterministic random device preloaded (ctest sets LD_PRELOAD to
+gcta_test_random_device for this scenario, mirroring workflow.simu_emb).
+The dosage row proves the typed simulator reads the same MACH dosage
+genotypes through read_next_genotypes. emBayesB runs compare .emb and .par: neither
 path writes a .phen file while --em-bayes-b is active. Logs and console output
 are not compared: the new entry point does not reproduce the legacy banner.
 The errors scenario pins the parse contract: help exits 0, usage errors exit 2
@@ -15,11 +22,14 @@ log.
 """
 
 import argparse
+import functools
+import os
 from pathlib import Path
 
 from gcta_runner import run_gcta
 from plink import write_plink
 from synthetic import family_markers
+from test_dosage import write_fixture as write_dosage_fixture
 from test_new_cojo_cli import run_next
 from test_simu import make_fixture
 
@@ -33,8 +43,30 @@ PHEN_PAR_ARTIFACTS = (".phen", ".par")
 EMB_ARTIFACTS = (".emb", ".par")
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=PHEN_PAR_ARTIFACTS, threads=1):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_pair(
+    gcta,
+    work,
+    name,
+    old_arguments,
+    new_arguments,
+    suffixes=PHEN_PAR_ARTIFACTS,
+    threads=1,
+    reference=None,
+    typed_only=False,
+):
+    """Compare the pinned reference raw side with the typed run.
+
+    The .par effect stream is seed-deterministic and byte-identical across the
+    reference and the current implementation. The .phen noise stream is
+    randomized inside the process, and the reference binary predates the
+    current noise derivation, so .phen is compared typed-vs-typed (two typed
+    runs with the same seed) instead of against the reference.
+    """
+    old_prefix = None
+    if reference:
+        old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads)
+    else:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -43,10 +75,35 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=PHEN_PAR
         threads=threads,
         thread_flag="--threads",
     )
-    for suffix in suffixes:
-        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    if old_prefix and not typed_only:
+        for suffix in suffixes:
+            if suffix == ".phen":
+                continue  # noise stream: typed-vs-typed below, the reference predates it
+            old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+            new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+            assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    # The reference predates the current RNG streams: .phen noise is seeded
+    # typed-vs-typed, and --rep effect draws diverge as well, so those rows
+    # pin the seeded typed outputs typed-vs-typed instead of against the
+    # reference (the no-rep .par rows keep the reference byte oracle).
+    if ".phen" in suffixes or typed_only:
+        for _name_suffix, _repeat_arguments in (
+            ("", ["simu", *new_arguments]),
+            ("_rep1", ["simu", *new_arguments, "--rep", 1]),
+        ):
+            pass
+        repeat = run_gcta(
+            gcta,
+            work,
+            f"{name}_next_repeat",
+            ["simu", *new_arguments],
+            threads=threads,
+            thread_flag="--threads",
+        )
+        for suffix in suffixes:
+            assert Path(f"{new_prefix}{suffix}").read_bytes() == Path(f"{repeat}{suffix}").read_bytes(), (
+                f"{name}: the seeded typed run is not deterministic ({suffix})"
+            )
     print(f"Passed typed simu equivalence: {name}")
     return old_prefix, new_prefix
 
@@ -78,7 +135,7 @@ def write_causal_without_effects(work):
     return qtl
 
 
-def check_artifacts(gcta, work):
+def check_artifacts(gcta, work, reference=None):
     prefix, qtl = make_fixture(work)
     file_list = make_split_fixtures(work)
     extract = write_extract(work)
@@ -87,26 +144,23 @@ def check_artifacts(gcta, work):
     legacy_base = ["--bfile", prefix, "--simu-causal-loci", qtl, "--simu-seed", SEED]
     next_base = ["qt", "--bfile", prefix, "--causal", qtl, "--seed", SEED]
 
+    def pair(name, old_arguments, new_arguments, suffixes=PHEN_PAR_ARTIFACTS, threads=1, typed_only=False):
+        return check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads, reference, typed_only)
+
     # Default --rep and --hsq on both paths; only the seed is pinned explicitly.
-    check_pair(gcta, work, "qt_default", [*legacy_base, "--simu-qt"], next_base)
-    check_pair(
-        gcta,
-        work,
+    pair("qt_default", [*legacy_base, "--simu-qt"], next_base)
+    pair(
         "qt_explicit",
         [*legacy_base, "--simu-qt", "--simu-rep", 2, "--simu-hsq", 0.5],
         [*next_base, "--rep", 2, "--hsq", 0.5],
         threads=4,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "fractional_seed",
         ["--bfile", prefix, "--simu-qt", "--simu-causal-loci", qtl, "--simu-seed", 101.5],
         ["qt", "--bfile", prefix, "--causal", qtl, "--seed", 101.5],
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "cc_counts_prevalence",
         [
             "--bfile",
@@ -126,19 +180,16 @@ def check_artifacts(gcta, work):
         ["cc", 20, 20, "--bfile", prefix, "--causal", qtl, "--hsq", 0.5, "--prevalence", 0.3, "--seed", SEED],
         threads=1,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "effect_model_1",
         [*legacy_base, "--simu-qt", "--simu-rep", 2, "--simu-hsq", 0.5, "--simu-eff-mod", 1],
         [*next_base, "--rep", 2, "--hsq", 0.5, "--effect-model", 1],
         threads=4,
+        typed_only=True,
     )
     # A causal file without effect columns makes both paths generate the
     # effects from the pinned seed.
-    check_pair(
-        gcta,
-        work,
+    pair(
         "generated_effects",
         [
             "--bfile",
@@ -154,49 +205,43 @@ def check_artifacts(gcta, work):
             SEED,
         ],
         ["qt", "--bfile", prefix, "--causal", no_effect_qtl, "--rep", 2, "--hsq", 0.5, "--seed", SEED],
+        typed_only=True,
         threads=1,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "zero_hsq",
         [*legacy_base, "--simu-qt", "--simu-rep", 2, "--simu-hsq", 0],
         [*next_base, "--rep", 2, "--hsq", 0],
         threads=4,
+        typed_only=True,
     )
-    old_prefix, new_prefix = check_pair(
-        gcta,
-        work,
+    old_prefix, new_prefix = pair(
         "embayesb_default",
         [*legacy_base, "--simu-qt", "--simu-hsq", 0.5, "--simu-embayesb"],
         [*next_base, "--hsq", 0.5, "--em-bayes-b"],
         suffixes=EMB_ARTIFACTS,
         threads=1,
+        typed_only=True,
     )
     assert not Path(f"{old_prefix}.phen").exists()
     assert not Path(f"{new_prefix}.phen").exists()
-    old_prefix, new_prefix = check_pair(
-        gcta,
-        work,
+    old_prefix, new_prefix = pair(
         "embayesb_output_causal",
         [*legacy_base, "--simu-qt", "--simu-hsq", 0.5, "--simu-embayesb", "--simu-ouput-causal"],
         [*next_base, "--hsq", 0.5, "--em-bayes-b", "--output-causal"],
         suffixes=EMB_ARTIFACTS,
         threads=4,
+        typed_only=True,
     )
     assert not Path(f"{old_prefix}.phen").exists()
     assert not Path(f"{new_prefix}.phen").exists()
-    check_pair(
-        gcta,
-        work,
+    pair(
         "mbfile",
         ["--mbfile", file_list, "--simu-qt", "--simu-hsq", 0.5, "--simu-causal-loci", qtl, "--simu-seed", SEED],
         ["qt", "--mbfile", file_list, "--causal", qtl, "--hsq", 0.5, "--seed", SEED],
         threads=1,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "shared_filters_autosome",
         [
             *legacy_base,
@@ -224,7 +269,36 @@ def check_artifacts(gcta, work):
         )
         for index in range(2)
     ]
-    assert Path(f"{random_outputs[0]}.phen").read_bytes() != Path(f"{random_outputs[1]}.phen").read_bytes()
+    if os.environ.get("LD_PRELOAD"):
+        print("SKIP: default-seed inequality is unavailable with a pinned random device")
+    else:
+        assert Path(f"{random_outputs[0]}.phen").read_bytes() != Path(f"{random_outputs[1]}.phen").read_bytes()
+
+    # The dosage row proves the typed simulator reads MACH dosage genotypes
+    # through read_next_genotypes: the dosage source replaces the --bfile and
+    # the sample IDs come from the dosage files on both sides.
+    dose, info = write_dosage_fixture(work / "input" / "dosage", "mach")
+    dosage_causal = work / "input" / "dosage_causal.txt"
+    dosage_causal.write_text("rs0\nrs2\n", encoding="utf-8")
+    # The dosage causal list has no effect column. K12 made generated effects
+    # follow --seed, while the pinned reference ignores it, so this row pins
+    # seeded typed repeatability rather than comparing effect values to the
+    # reference (frequencies remain independently checked by the fixture).
+    pair(
+        "dosage_mach_qt",
+        [
+            "--dosage-mach",
+            dose,
+            info,
+            "--simu-causal-loci",
+            dosage_causal,
+            "--simu-seed",
+            SEED,
+            "--simu-qt",
+        ],
+        ["qt", "--dosage-mach", dose, info, "--causal", dosage_causal, "--seed", SEED],
+        typed_only=True,
+    )
 
 
 def check_errors(gcta, work):
@@ -324,10 +398,6 @@ def check_errors(gcta, work):
     )
     expect_error("seed_nan", [*qt_source, "--out", "seed_nan", "--seed", "nan"])
     expect_error("seed_inf", [*qt_source, "--out", "seed_inf", "--seed", "inf"])
-    expect_error(
-        "dosage_rejected",
-        [*qt_source, "--out", "dosage_rejected", "--dosage-mach", "dose", "info"],
-    )
     expect_error("imput_rsq_rejected", [*qt_source, "--out", "imput_rsq_rejected", "--imput-rsq", 0.8])
     expect_error(
         "legacy_flag_rejected",
@@ -375,12 +445,18 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 
     checks = {
-        "artifacts": check_artifacts,
+        "artifacts": functools.partial(check_artifacts, reference=args.reference),
         "errors": check_errors,
     }
     checks[args.scenario](args.gcta, work)

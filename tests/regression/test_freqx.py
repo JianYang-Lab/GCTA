@@ -1,9 +1,20 @@
 #!/usr/bin/env python3
 
+"""X-chromosome frequency regression through the typed data actions.
+
+`data freq-x`, `data freq` and `data sum-geno-x` carry the X-chromosome
+products; every row is checked against independent per-marker formulas at 1
+and 4 threads. `sum-geno-x` stays PLINK-only, so the BGEN spelling is a typed
+usage rejection, and the autosome-only `no_x` row keeps its runtime failure.
+"""
+
 import argparse
 import math
+import os
+import subprocess
 from pathlib import Path
 
+from bgen import write_bgen
 from gcta_runner import read_table, run_gcta
 from plink import write_plink
 from test_errors import expect_error
@@ -15,6 +26,31 @@ MARKERS = [
     [None, 1, None, 0, 2, 1],
 ]
 SEXES = [1, 2, 1, 2, 0, 1]
+
+FREQ_X_HEADER = ["CHR", "SNP", "POS", "A1", "A2", "AF", "NCHROBS"]
+
+
+def expect_rejection(gcta, work, name, arguments):
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
 
 
 def make_fixture(work_dir):
@@ -61,7 +97,7 @@ def check_output(
     gcta,
     work_dir,
     threads,
-    option="--freqx",
+    action="freq-x",
     filter_arguments=(),
     include_unknown=False,
     minimum_maf=0.0,
@@ -72,11 +108,11 @@ def check_output(
         gcta,
         work_dir,
         "freq",
-        ["--bfile", prefix, option, *filter_arguments],
+        ["data", action, "--bfile", prefix, *filter_arguments],
         threads=threads,
     )
     rows = read_table(output.with_suffix(".frq"))
-    assert rows[0] == ["CHR", "SNP", "POS", "A1", "A2", "AF", "NCHROBS"]
+    assert rows[0] == FREQ_X_HEADER
     expected = expected_rows(include_unknown, minimum_maf, maximum_maf)
     assert len(rows) == len(expected) + 1
     for fields, (index, frequency, valid_alleles) in zip(rows[1:], expected, strict=False):
@@ -92,7 +128,7 @@ def check_sum_output(gcta, work_dir, threads):
         gcta,
         work_dir,
         "sum",
-        ["--bfile", prefix, "--sum-geno-x"],
+        ["data", "sum-geno-x", "--bfile", prefix],
         threads=threads,
     )
     rows = read_table(output.with_suffix(".sum"))
@@ -147,13 +183,32 @@ def main():
         "maf": {"filter_arguments": ("--maf", 0.4), "minimum_maf": 0.4},
         "max_maf": {"filter_arguments": ("--max-maf", 0.3), "maximum_maf": 0.3},
         "frequency_max_maf": {
-            "option": "--freq",
+            "action": "freq",
             "filter_arguments": ("--max-maf", 0.45),
             "include_unknown": True,
             "maximum_maf": 0.45,
         },
     }
     if args.scenario == "sum_geno":
+        # sum-geno-x keeps its PLINK-only input: the BGEN spelling is a
+        # typed usage rejection (the reference's BGEN product is wrong).
+        bgen_prefix = work / "input" / "sum_bgen"
+        write_bgen(bgen_prefix, MARKERS)
+        expect_rejection(
+            args.gcta,
+            work / "rejections",
+            "sum_geno_x_bgen_rejected",
+            [
+                "data",
+                "sum-geno-x",
+                "--bgen",
+                bgen_prefix.with_suffix(".bgen"),
+                "--sample",
+                bgen_prefix.with_suffix(".sample"),
+                "--out",
+                "sum_geno_x_bgen_rejected",
+            ],
+        )
         single = check_sum_output(args.gcta, work / "single", 1)
         multi = check_sum_output(args.gcta, work / "multi", 4)
         assert single.read_bytes() == multi.read_bytes()
@@ -167,7 +222,7 @@ def main():
             args.gcta,
             work,
             "no_x",
-            ["--bfile", prefix, "--freqx", "--out", work / "result"],
+            ["data", "freq-x", "--bfile", prefix, "--out", work / "result"],
         )
     print(f"Passed X-chromosome frequency scenario: {args.scenario}")
 

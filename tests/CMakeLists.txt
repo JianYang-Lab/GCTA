@@ -9,47 +9,24 @@ if(LINUX)
 endif()
 
 add_test(
-    NAME cli.legacy.differential.manifest
-    COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_REGRESSION}/test_legacy_differential.py" --list
-)
-set_tests_properties(cli.legacy.differential.manifest PROPERTIES
-    LABELS "audit" TIMEOUT 30 ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
-)
-if(GCTA_LEGACY_REFERENCE)
-    if(NOT EXISTS "${GCTA_LEGACY_REFERENCE}")
-        message(FATAL_ERROR "GCTA_LEGACY_REFERENCE does not exist: ${GCTA_LEGACY_REFERENCE}")
-    endif()
-    add_test(
-        NAME cli.legacy.differential.clean
-        COMMAND ${CMAKE_COMMAND} -E remove_directory
-            "${CMAKE_CURRENT_BINARY_DIR}/output/cli.legacy.differential"
-    )
-    set_tests_properties(cli.legacy.differential.clean PROPERTIES
-        LABELS "differential" FIXTURES_SETUP "legacy_differential_work"
-    )
-    add_test(
-        NAME cli.legacy.differential
-        COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_REGRESSION}/test_legacy_differential.py"
-            --old-gcta "${GCTA_LEGACY_REFERENCE}"
-            --new-gcta $<TARGET_FILE:gcta64>
-            --data "${GCTA_TEST_DATA}"
-            --work "${CMAKE_CURRENT_BINARY_DIR}/output/cli.legacy.differential"
-            $<$<BOOL:${LINUX}>:--preload>
-            $<$<BOOL:${LINUX}>:$<TARGET_FILE:gcta_test_random_device>>
-    )
-    set_tests_properties(cli.legacy.differential PROPERTIES
-        LABELS "differential" TIMEOUT 3700 ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
-        FIXTURES_REQUIRED "legacy_differential_work"
-    )
-endif()
-
-add_test(
     NAME data.integrity
     COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_DATA}/download.py" --check
 )
 set_tests_properties(data.integrity PROPERTIES LABELS "data" TIMEOUT 30)
 
+# Typed differential tests compare the typed command tree against the pinned
+# legacy reference binary: the reference carries the retired raw-spelling side
+# of every row. Without a configured reference the scripts skip the old-side
+# comparison with an explicit SKIP notice; the project gate always configures
+# one.
 function(gcta_add_regression_test test_name script scenario label)
+    set(GCTA_TEST_REFERENCE_ARGS)
+    if(GCTA_LEGACY_REFERENCE AND test_name MATCHES "^cli\\.typed_")
+        if(NOT EXISTS "${GCTA_LEGACY_REFERENCE}")
+            message(FATAL_ERROR "GCTA_LEGACY_REFERENCE does not exist: ${GCTA_LEGACY_REFERENCE}")
+        endif()
+        list(APPEND GCTA_TEST_REFERENCE_ARGS --reference "${GCTA_LEGACY_REFERENCE}")
+    endif()
     add_test(
         NAME ${test_name}
         COMMAND ${Python3_EXECUTABLE} "${GCTA_TEST_REGRESSION}/${script}"
@@ -57,6 +34,7 @@ function(gcta_add_regression_test test_name script scenario label)
             --data "${GCTA_TEST_DATA}"
             --work "${CMAKE_CURRENT_BINARY_DIR}/output/${test_name}"
             --scenario ${scenario}
+            ${GCTA_TEST_REFERENCE_ARGS}
     )
     set_tests_properties(${test_name} PROPERTIES
         LABELS "${label}"
@@ -200,7 +178,6 @@ gcta_add_regression_test(workflow.mlma test_workflows.py mlma integration)
 gcta_add_regression_test(workflow.fastgwa_exact test_workflows.py fastgwa_exact integration)
 gcta_add_regression_test(workflow.fastgwa_mlm test_workflows.py fastgwa_mlm integration)
 gcta_add_regression_test(workflow.fastgwa_glmm test_workflows.py fastgwa_glmm integration)
-gcta_add_regression_test(analysis.burden test_burden.py binary integration)
 gcta_add_regression_test(analysis.fastgwa_he_envir test_fastgwa_coverage.py
     he_envir_grid integration)
 gcta_add_regression_test(analysis.fastgwa_rare_spa test_fastgwa_coverage.py
@@ -304,52 +281,21 @@ gcta_add_regression_test(grm.subpopulation test_population.py subpop_grm integra
 gcta_add_regression_test(binary.fastgwa_lr test_binary.py fastgwa_lr_savebin integration)
 gcta_add_regression_test(binary.fastgwa_glmm test_binary.py fastgwa_glmm_savebin integration)
 gcta_add_regression_test(error.missing_input test_errors.py missing_input integration)
-gcta_add_regression_test(error.bad_magic test_errors.py bad_magic integration)
 gcta_add_regression_test(error.truncated_bed test_errors.py truncated_bed integration)
 gcta_add_regression_test(error.unwritable_output test_errors.py unwritable_output integration)
 gcta_add_regression_test(error.grm_short_write test_errors.py grm_short_write integration)
 set_tests_properties(error.grm_short_write PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
-gcta_add_regression_test(error.legacy_invalid_option test_errors.py
-    legacy_invalid_option integration)
-gcta_add_regression_test(error.main_options test_main.py errors integration)
-gcta_add_regression_test(error.geno_options test_errors.py geno_options integration)
-gcta_add_regression_test(legacy.grm_v1 test_legacy.py grm integration)
-gcta_add_regression_test(legacy.freq_v1 test_legacy.py frequency integration)
-gcta_add_regression_test(cli.threads_alias test_legacy.py threads_alias integration)
-gcta_add_regression_test(cli.dispatch test_dispatch.py dual_paths integration)
-gcta_add_regression_test(cli.subcommands.regression test_subcommands.py subcommands integration)
-gcta_add_regression_test(cli.subcommands.families test_subcommand_families.py families integration)
-set_tests_properties(cli.subcommands.families PROPERTIES TIMEOUT 300)
-foreach(scenario IN ITEMS
-    components filters pruning partitions multifile pgen_inputs bgen_dosage grm_merge ld
-    fastgwa_lr fastgwa_exact fastgwa_grammar fastgwa_binary fastgwa_ge inversion_errors
-    obsolete_errors gsmr gsmr_errors ecojo acat_wind allowlisted_noops)
-    gcta_add_regression_test(cli.v2_flags.${scenario} test_v2_flags.py ${scenario} integration)
-endforeach()
-foreach(scenario IN ITEMS
-    filters grm_controls ld_controls reml_controls reml_inputs bivar_controls mlma_controls
-    simu_controls dosage_controls misc_controls)
-    gcta_add_regression_test(cli.legacy_modifiers.${scenario} test_legacy_modifiers.py
-        ${scenario} integration)
-endforeach()
-foreach(scenario IN ITEMS
-    raw-files hapmap-genet-dst paa ibc make-grm-formats make-grm-d-formats make-grm-xchr-formats
-    make-grm-inbred-formats recode ld ld-file ld-score-multi ld-score-region ld-max-rsq blup-snp
-    cojo-select cojo-cond cojo-sblup fastbat-set fastbat-seg mbat-set gwas-adj-pc pc-loading
-    project-loading hereg-bivar reml-variants grm-manipulate grm-merge grm-conversion grm-align
-    make-bk grm-pca)
-    gcta_add_regression_test(cli.legacy_commands.${scenario} test_legacy_commands.py
-        ${scenario} integration)
-endforeach()
-gcta_add_regression_test(error.thread_conflict test_legacy.py thread_conflict integration)
+gcta_add_regression_test(cli.typed_entry.contract test_main.py contract integration)
 gcta_add_regression_test(error.ld_invalid_window test_errors.py ld_invalid_window integration)
 gcta_add_regression_test(error.ld_file_sparse test_errors.py ld_file_sparse integration)
 gcta_add_regression_test(analysis.ld test_ld.py matrix integration)
-gcta_add_regression_test(legacy.ld_score test_ld_legacy.py score integration)
-gcta_add_regression_test(legacy.ld_pruning test_ld_legacy.py pruning integration)
-gcta_add_regression_test(legacy.ld_large_split test_ld_blocks.py large_split integration)
-gcta_add_regression_test(legacy.ld_dominance_split test_ld_blocks.py dominance_split integration)
 gcta_add_regression_test(analysis.acat test_acat.py output integration)
+# The v2 module behaviors without a focused typed suite keep independent
+# numerical oracles here; their invocations drive the typed command tree.
+gcta_add_regression_test(cli.v2_flags.components test_v2_flags.py components integration)
+gcta_add_regression_test(cli.v2_flags.partitions test_v2_flags.py partitions integration)
+gcta_add_regression_test(cli.v2_flags.acat_wind test_v2_flags.py acat_wind integration)
+gcta_add_regression_test(cli.v2_flags.allowlisted_noops test_v2_flags.py allowlisted_noops integration)
 gcta_add_regression_test(error.acat_missing_input test_acat.py missing_input integration)
 gcta_add_regression_test(model.lr_roundtrip test_model.py model_lr integration)
 gcta_add_regression_test(model.lr_reordered_roundtrip test_model.py model_lr_reordered integration)
@@ -697,16 +643,6 @@ gcta_add_unit_test(infra.vector_utils vector_utils_test LIBRARIES vector_utils i
 
 gcta_add_unit_test(infra.memory_info memory_info_test LIBRARIES memory_info)
 
-gcta_add_unit_test(cli.option_parser option_parser_test
-    LIBRARIES optionparser legacyoptionspec optionspec)
-
-gcta_add_unit_test(cli.option_spec_edges option_spec_edges_test LIBRARIES optionspec)
-
-gcta_add_unit_test(cli.option_catalog option_catalog_test
-    LIBRARIES legacyoptionspec optionparser optionspec)
-
-gcta_add_unit_test(cli.subcommands subcommand_test LIBRARIES subcommand legacyoptionspec)
-
 gcta_add_unit_test(cli.cojo_cli cojo_cli_test LIBRARIES cojocli)
 
 gcta_add_unit_test(cli.data_cli data_cli_test LIBRARIES datacli)
@@ -758,11 +694,6 @@ gcta_add_unit_test(analysis.reml_workflow_edges reml_workflow_edges_test
 gcta_add_unit_test(infra.logger_edges logger_edges_test LIBRARIES logger)
 
 gcta_add_unit_test(cli.option_file_edges option_file_edges_test LIBRARIES optionfile logger)
-
-gcta_add_unit_test(cli.legacy_option_apply legacy_option_apply_test
-    LIBRARIES legacygeneraloptions legacysimulationoptions legacycojooptions legacybatoptions
-        legacyldoptions legacyremloptions legacydataoptions file_utils random_normal logger optionparser optionspec
-        OpenMP::OpenMP_CXX)
 
 add_executable(zfstream_test zfstream_test.cpp)
 gcta_enable_project_warnings(zfstream_test)
@@ -876,102 +807,105 @@ gcta_add_regression_test(analysis.cojo_matrix.sblup test_cojo_matrix.py sblup in
 gcta_add_regression_test(analysis.cojo_matrix.errors test_cojo_matrix.py errors integration)
 gcta_add_regression_test(analysis.cojo_matrix.output_errors test_cojo_matrix.py output_errors integration)
 
-gcta_add_regression_test(cli.next_cojo.artifacts test_new_cojo_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_cojo.errors test_new_cojo_cli.py errors integration)
+gcta_add_regression_test(cli.typed_cojo.artifacts test_new_cojo_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_cojo.errors test_new_cojo_cli.py errors integration)
 
-gcta_add_regression_test(cli.next_data.artifacts test_new_data_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_data.errors test_new_data_cli.py errors integration)
-set_tests_properties(cli.next_data.artifacts PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_data.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_data.artifacts test_new_data_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_data.errors test_new_data_cli.py errors integration)
+set_tests_properties(cli.typed_data.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_data.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_grm.artifacts test_new_grm_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_grm.errors test_new_grm_cli.py errors integration)
-gcta_add_regression_test(cli.next_grm.operations test_new_grm_cli.py operations integration)
-gcta_add_regression_test(cli.next_grm.operation_errors test_new_grm_cli.py operation_errors integration)
-set_tests_properties(cli.next_grm.operations PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_grm.operation_errors PROPERTIES TIMEOUT 300)
-gcta_add_regression_test(cli.next_grm.v2_artifacts test_new_grm_cli.py v2_artifacts integration)
-gcta_add_regression_test(cli.next_grm.v2_errors test_new_grm_cli.py v2_errors integration)
-set_tests_properties(cli.next_grm.v2_artifacts PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_grm.v2_errors PROPERTIES TIMEOUT 300)
-# The v2 rows add the pinned legacy reference to the byte differential: the
-# raw v2 trigger spellings run on the reference and must reproduce the typed
-# command's artifacts exactly.
-if(GCTA_LEGACY_REFERENCE)
-    set_property(TEST cli.next_grm.v2_artifacts APPEND PROPERTY ENVIRONMENT
-        "GCTA_LEGACY_REFERENCE=${GCTA_LEGACY_REFERENCE}"
-    )
-endif()
+gcta_add_regression_test(cli.typed_grm.artifacts test_new_grm_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_grm.errors test_new_grm_cli.py errors integration)
+gcta_add_regression_test(cli.typed_grm.operations test_new_grm_cli.py operations integration)
+gcta_add_regression_test(cli.typed_grm.operation_errors test_new_grm_cli.py operation_errors integration)
+set_tests_properties(cli.typed_grm.operations PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_grm.operation_errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_grm.v2_artifacts test_new_grm_cli.py v2_artifacts integration)
+gcta_add_regression_test(cli.typed_grm.v2_errors test_new_grm_cli.py v2_errors integration)
+set_tests_properties(cli.typed_grm.v2_artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_grm.v2_errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_population_pc.artifacts test_new_population_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_population_pc.errors test_new_population_cli.py errors integration)
-set_tests_properties(cli.next_population_pc.artifacts PROPERTIES TIMEOUT 300)
-set_tests_properties(cli.next_population_pc.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_population_pc.artifacts test_new_population_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_population_pc.errors test_new_population_cli.py errors integration)
+set_tests_properties(cli.typed_population_pc.artifacts PROPERTIES TIMEOUT 300)
+set_tests_properties(cli.typed_population_pc.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_bat.artifacts test_new_bat_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_bat.errors test_new_bat_cli.py errors integration)
-set_tests_properties(cli.next_bat.artifacts PROPERTIES TIMEOUT 300)
-set_tests_properties(cli.next_bat.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_bat.artifacts test_new_bat_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_bat.errors test_new_bat_cli.py errors integration)
+set_tests_properties(cli.typed_bat.artifacts PROPERTIES TIMEOUT 300)
+set_tests_properties(cli.typed_bat.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_reml.univariate test_new_reml_cli.py univariate integration)
-gcta_add_regression_test(cli.next_reml.bivariate test_new_reml_cli.py bivariate integration)
-gcta_add_regression_test(cli.next_reml.errors test_new_reml_cli.py errors integration)
-set_tests_properties(cli.next_reml.univariate PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_reml.bivariate PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_reml.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_reml.univariate test_new_reml_cli.py univariate integration)
+gcta_add_regression_test(cli.typed_reml.bivariate test_new_reml_cli.py bivariate integration)
+gcta_add_regression_test(cli.typed_reml.errors test_new_reml_cli.py errors integration)
+set_tests_properties(cli.typed_reml.univariate PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_reml.bivariate PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_reml.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_he.artifacts test_new_he_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_he.errors test_new_he_cli.py errors integration)
-set_tests_properties(cli.next_he.artifacts PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_he.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_he.artifacts test_new_he_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_he.errors test_new_he_cli.py errors integration)
+set_tests_properties(cli.typed_he.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_he.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_mlma.artifacts test_new_mlma_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_mlma.errors test_new_mlma_cli.py errors integration)
-set_tests_properties(cli.next_mlma.artifacts PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_mlma.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_mlma.artifacts test_new_mlma_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_mlma.errors test_new_mlma_cli.py errors integration)
+set_tests_properties(cli.typed_mlma.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_mlma.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_fastgwa.artifacts test_new_fastgwa_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_fastgwa.errors test_new_fastgwa_cli.py errors integration)
-set_tests_properties(cli.next_fastgwa.artifacts PROPERTIES TIMEOUT 1800)
-set_tests_properties(cli.next_fastgwa.errors PROPERTIES TIMEOUT 600)
+gcta_add_regression_test(cli.typed_fastgwa.artifacts test_new_fastgwa_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_fastgwa.errors test_new_fastgwa_cli.py errors integration)
+set_tests_properties(cli.typed_fastgwa.artifacts PROPERTIES TIMEOUT 1800)
+set_tests_properties(cli.typed_fastgwa.errors PROPERTIES TIMEOUT 600)
 if(LINUX)
     # MCREML seeds its Monte Carlo vectors from system_clock::now(). Pin that
     # external seed for genuine old/new byte differentials without changing it.
     # Pass the library path instead of overwriting LD_PRELOAD, which would
     # remove the ASan runtime under the sanitizer gate.
-    set_tests_properties(cli.next_fastgwa.artifacts PROPERTIES
+    set_tests_properties(cli.typed_fastgwa.artifacts PROPERTIES
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GCTA_TEST_SYSTEM_CLOCK_LIBRARY=$<TARGET_FILE:gcta_test_system_clock>")
 endif()
 
-gcta_add_regression_test(cli.next_ld.artifacts test_new_ld_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_ld.errors test_new_ld_cli.py errors integration)
-set_tests_properties(cli.next_ld.artifacts PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_ld.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_ld.artifacts test_new_ld_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_ld.errors test_new_ld_cli.py errors integration)
+set_tests_properties(cli.typed_ld.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_ld.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_blup_snp.artifacts test_new_blup_snp_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_blup_snp.errors test_new_blup_snp_cli.py errors integration)
-set_tests_properties(cli.next_blup_snp.artifacts PROPERTIES TIMEOUT 300)
-set_tests_properties(cli.next_blup_snp.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_blup_snp.artifacts test_new_blup_snp_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_blup_snp.errors test_new_blup_snp_cli.py errors integration)
+set_tests_properties(cli.typed_blup_snp.artifacts PROPERTIES TIMEOUT 300)
+set_tests_properties(cli.typed_blup_snp.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_simu.artifacts test_new_simulation_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_simu.errors test_new_simulation_cli.py errors integration)
-set_tests_properties(cli.next_simu.artifacts PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_simu.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_simu.artifacts test_new_simulation_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_simu.errors test_new_simulation_cli.py errors integration)
+set_tests_properties(cli.typed_simu.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_simu.errors PROPERTIES TIMEOUT 300)
+# The simulator draws its environmental noise from std::random_device, so the
+# reference-vs-typed differential needs the same pinned device on both sides
+# (the effects .par is seed-deterministic either way).
+set(GCTA_TEST_SIMU_PRELOAD "$<TARGET_FILE:gcta_test_random_device>")
+if(DEFINED ENV{LD_PRELOAD} AND NOT "$ENV{LD_PRELOAD}" STREQUAL "")
+    set(GCTA_TEST_SIMU_PRELOAD "$ENV{LD_PRELOAD}:$<TARGET_FILE:gcta_test_random_device>")
+endif()
+if(LINUX)
+    set_tests_properties(cli.typed_simu.artifacts PROPERTIES
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;LD_PRELOAD=${GCTA_TEST_SIMU_PRELOAD}")
+endif()
 
-gcta_add_regression_test(cli.next_hapmap_distance.artifacts test_new_hapmap_distance_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_hapmap_distance.errors test_new_hapmap_distance_cli.py errors integration)
-set_tests_properties(cli.next_hapmap_distance.artifacts PROPERTIES TIMEOUT 300)
-set_tests_properties(cli.next_hapmap_distance.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_hapmap_distance.artifacts test_new_hapmap_distance_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_hapmap_distance.errors test_new_hapmap_distance_cli.py errors integration)
+set_tests_properties(cli.typed_hapmap_distance.artifacts PROPERTIES TIMEOUT 300)
+set_tests_properties(cli.typed_hapmap_distance.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_mr.artifacts test_new_mr_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_mr.errors test_new_mr_cli.py errors integration)
-set_tests_properties(cli.next_mr.artifacts PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_mr.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_mr.artifacts test_new_mr_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_mr.errors test_new_mr_cli.py errors integration)
+set_tests_properties(cli.typed_mr.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_mr.errors PROPERTIES TIMEOUT 300)
 
-gcta_add_regression_test(cli.next_eqtl.artifacts test_new_eqtl_cli.py artifacts integration)
-gcta_add_regression_test(cli.next_eqtl.errors test_new_eqtl_cli.py errors integration)
-set_tests_properties(cli.next_eqtl.artifacts PROPERTIES TIMEOUT 600)
-set_tests_properties(cli.next_eqtl.errors PROPERTIES TIMEOUT 300)
+gcta_add_regression_test(cli.typed_eqtl.artifacts test_new_eqtl_cli.py artifacts integration)
+gcta_add_regression_test(cli.typed_eqtl.errors test_new_eqtl_cli.py errors integration)
+set_tests_properties(cli.typed_eqtl.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.typed_eqtl.errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(analysis.mlma_matrix.mgrm_covariates test_mlma_matrix.py mgrm_covariates integration)
 gcta_add_regression_test(analysis.mlma_matrix.subtract test_mlma_matrix.py subtract integration)
@@ -993,11 +927,6 @@ gcta_add_unit_test(analysis.reml_branch_edges reml_branch_edges_test
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
 foreach(scenario IN ITEMS
-    option_conflicts suppression_warnings legacy_filters dosage_filters two_datasets legacy_dispatch)
-    gcta_add_regression_test(cli.matrix.${scenario} test_cli_matrix.py ${scenario} integration)
-endforeach()
-
-foreach(scenario IN ITEMS
     psam_layouts pheno_errors sex_filter covar_errors covar_headers test_covar_without_data)
     gcta_add_regression_test(pheno.matrix.${scenario} test_pheno_covar_matrix.py ${scenario} integration)
 endforeach()
@@ -1005,6 +934,7 @@ endforeach()
 gcta_add_regression_test(workflow.pcadjust_qc test_pcadjust_matrix.py nonfatal_qc integration)
 gcta_add_regression_test(workflow.pcadjust_negative_variance test_pcadjust_matrix.py negative_variance integration)
 gcta_add_regression_test(error.pcadjust_missing_metafile test_pcadjust_matrix.py missing_metafile integration)
+gcta_add_regression_test(workflow.pcadjust.gz_inputs test_pcadjust_matrix.py gz_inputs integration)
 gcta_add_regression_test(workflow.pcadjust_repeatability test_pcadjust_matrix.py repeatability integration)
 
 gcta_add_regression_test(workflow.pca_loading_ref_allele test_pca_matrix.py pc_loading_ref_allele integration)
@@ -1058,6 +988,10 @@ foreach(scenario IN ITEMS
     vg_estimators grammar_features error_paths binary_features burden_features)
     gcta_add_regression_test(analysis.fastgwa_matrix.${scenario} test_fastgwa_matrix.py ${scenario} integration)
 endforeach()
+if(LINUX)
+    set_tests_properties(analysis.fastgwa_matrix.vg_estimators PROPERTIES
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GCTA_TEST_SYSTEM_CLOCK_LIBRARY=$<TARGET_FILE:gcta_test_system_clock>")
+endif()
 
 # Independent numerical oracles for flags that previously had only a baseline comparison.
 gcta_add_regression_test(analysis.pca_oracle test_pca_oracle.py pca unit)
@@ -1080,13 +1014,6 @@ gcta_add_regression_test(analysis.ld_oracle.score_adjusted test_ld_oracle.py sco
 gcta_add_regression_test(analysis.ld_oracle.pruning test_ld_oracle.py pruning unit)
 gcta_add_regression_test(analysis.ld_oracle.ld_i test_ld_oracle.py ld_i unit)
 gcta_add_regression_test(analysis.grm_cutoff_oracle test_grm_cutoff_oracle.py cutoff unit)
-
-# Exhaustive subcommand translation and flag error matrices.
-gcta_add_unit_test(cli.subcommand_matrix subcommand_matrix_test LIBRARIES subcommand legacyoptionspec optionspec)
-
-foreach(family IN ITEMS general data grm reml mlma cojo bat ld population simulation v2)
-    gcta_add_regression_test(cli.flag_error.${family} test_flag_error_matrix.py ${family} integration)
-endforeach()
 
 # Compressed output must not depend on how the data is chunked or scheduled.
 gcta_add_unit_test(infra.zfstream_determinism zfstream_determinism_test

@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
 
+"""Genotype decoding regression against the typed data actions.
+
+The v2 streaming writers are reached only through `gcta64 data freq` and
+`data recode-transposed`; the frequency and transposed-recode products are
+checked against independent per-marker formulas, at 1 and 4 threads.
+"""
+
 import argparse
 import math
 from pathlib import Path
@@ -69,7 +76,7 @@ def main():
             args.gcta,
             Path(args.work) / f"threads_{threads}",
             "freq",
-            ["--bfile", prefix, "--freq"],
+            ["data", "freq", "--bfile", prefix],
             threads=threads,
         )
         assert_frequencies(output.with_suffix(".frq"))
@@ -77,7 +84,7 @@ def main():
             args.gcta,
             Path(args.work) / f"threads_{threads}",
             "recode",
-            ["--bfile", prefix, "--recodet", "raw"],
+            ["data", "recode-transposed", "--bfile", prefix, "--method", "raw"],
             threads=threads,
         )
         assert_genotypes(recode.with_suffix(".xmat"))

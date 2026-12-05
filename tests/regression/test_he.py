@@ -89,7 +89,7 @@ def main():
     prefix = Path(args.work) / "input" / "family"
     write_plink(prefix, markers, chromosomes)
     pheno, _ = write_family_phenotypes(prefix, markers)
-    grm = run_gcta(args.gcta, args.work, "grm", ["--bfile", prefix, "--make-grm"])
+    grm = run_gcta(args.gcta, args.work, "grm", ["grm", "build", "--bfile", prefix])
     expected_cp, _ = solve_ols(grm, pheno)
 
     outputs = []
@@ -98,7 +98,7 @@ def main():
             args.gcta,
             Path(args.work) / f"threads_{threads}",
             "he",
-            ["--grm", grm, "--pheno", pheno, "--HEreg"],
+            ["he", "univariate", "--grm", grm, "--pheno", pheno],
             threads=threads,
         )
         sections = parse_output(output.with_suffix(".HEreg"))
@@ -125,7 +125,7 @@ def main():
             args.gcta,
             Path(args.work) / "subset" / f"threads_{threads}",
             "he",
-            ["--grm", grm, "--pheno", pheno, "--keep", keep, "--remove", remove, "--HEreg"],
+            ["he", "univariate", "--grm", grm, "--pheno", pheno, "--keep", keep, "--remove", remove],
             threads=threads,
         )
         result = output.with_suffix(".HEreg")

@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
 
+"""BGEN input with sample subsetting against the typed `grm build` command.
+
+The retired raw `--bgen ... --make-grm` spelling is gone from the binary;
+the typed `grm build` command keeps the BGEN input slice (--bgen/--sample)
+and the `--keep` subset. The run over kept samples must match the compact
+BGEN built from the same samples, and the pinned baseline stays the
+historical oracle.
+"""
+
 import argparse
+import os
 from pathlib import Path
 
 from bgen import write_bgen
@@ -32,13 +42,14 @@ def run_pair(gcta, work_dir, threads):
         work_dir,
         "subset",
         [
+            "grm",
+            "build",
             "--bgen",
             full_prefix.with_suffix(".bgen"),
             "--sample",
             full_prefix.with_suffix(".sample"),
             "--keep",
             keep,
-            "--make-grm",
         ],
         threads=threads,
     )
@@ -47,11 +58,12 @@ def run_pair(gcta, work_dir, threads):
         work_dir,
         "compact",
         [
+            "grm",
+            "build",
             "--bgen",
             compact_prefix.with_suffix(".bgen"),
             "--sample",
             compact_prefix.with_suffix(".sample"),
-            "--make-grm",
         ],
         threads=threads,
     )
@@ -66,6 +78,11 @@ def main():
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", default="bgen_subset", choices=("bgen_subset",))
     parser.add_argument("--update-baselines", action="store_true")
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the baseline stays the historical oracle",
+    )
     args = parser.parse_args()
     baseline = Path(args.data).parent / "baselines" / "bgen_subset"
     single = run_pair(args.gcta, Path(args.work) / "single", 1)

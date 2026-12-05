@@ -1,8 +1,19 @@
 #!/usr/bin/env python3
 
+"""Expression (ERM) and eCOJO regression on the typed command tree.
+
+`gcta64 erm` carries the standardized/centered/individual algorithms and gz
+output; `gcta64 ecojo select|blup` carries the selection and BLUP analyses.
+The ERM and eCOJO products keep their independent formulas; file-content and
+write failures keep the workflow diagnostics at runtime, while out-of-range
+algorithm values are parse-time usage rejections.
+"""
+
 import argparse
 import gzip
 import math
+import os
+import subprocess
 from pathlib import Path
 
 from gcta_runner import assert_floats_close, assert_grm_equal, assert_tables_close, read_floats, read_table, run_gcta
@@ -82,8 +93,8 @@ def run_erm(gcta, work_dir, scenario, threads, data=PROBE_DATA):
     expression = Path(work_dir) / "input" / "expression.txt"
     write_expression(expression, data)
     algorithm = {"erm_std": 0, "erm_center": 1, "erm_individual": 2}[scenario]
-    option = ["--make-erm"] if algorithm == 0 else ["--make-erm-alg", str(algorithm + 1)]
-    arguments = ["--efile", expression, *option]
+    option = [] if algorithm == 0 else ["--algorithm", str(algorithm + 1)]
+    arguments = ["erm", "--efile", expression, *option]
     output = run_gcta(gcta, work_dir, "erm", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     prefix = Path(f"{output}.E")
@@ -98,7 +109,7 @@ def run_erm(gcta, work_dir, scenario, threads, data=PROBE_DATA):
 def run_erm_gz(gcta, work_dir, threads, data=PROBE_DATA):
     expression = Path(work_dir) / "input" / "expression.txt"
     write_expression(expression, data)
-    arguments = ["--efile", expression, "--make-erm-gz"]
+    arguments = ["erm", "--efile", expression, "--output-format", "gz"]
     output = run_gcta(gcta, work_dir, "erm", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     result = Path(f"{output}.E.grm.gz")
@@ -140,12 +151,36 @@ def run_erm_shared_missing(gcta, work_dir):
     assert single_text == multi_text
 
 
+def expect_rejection(gcta, work, name, arguments):
+    """A typed parse rejection: exit 2, no log, no legacy fallback banner."""
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
+
+
 def expect_duplicate_probe(gcta, work_dir):
     expression = Path(work_dir) / "input" / "duplicate.txt"
     expression.parent.mkdir(parents=True, exist_ok=True)
     expression.write_text("FID IID P0 P0\nF0 I0 1 2\n", encoding="utf-8")
     output = Path(work_dir) / "duplicate"
-    expect_error(gcta, Path(work_dir), "duplicate", ["--efile", expression, "--make-erm", "--out", output])
+    expect_error(gcta, Path(work_dir), "duplicate", ["erm", "--efile", expression, "--out", output])
     console = (Path(work_dir) / "duplicate.console").read_text(encoding="utf-8")
     assert "duplicated probe names found" in console
 
@@ -156,7 +191,7 @@ def expect_duplicate_sample(gcta, work_dir):
     expression.parent.mkdir(parents=True, exist_ok=True)
     expression.write_text("FID IID P0\nF0 I0 1\nF0 I0 2\n", encoding="utf-8")
     output = work_dir / "duplicate"
-    expect_error(gcta, work_dir, "duplicate", ["--efile", expression, "--make-erm", "--out", output])
+    expect_error(gcta, work_dir, "duplicate", ["erm", "--efile", expression, "--out", output])
     console = (work_dir / "duplicate.console").read_text(encoding="utf-8")
     assert 'Duplicate individual ID found: "F0\tI0".' in console
     assert "Accepted options:" not in console
@@ -167,10 +202,15 @@ def expect_invalid_erm_algorithm(gcta, work_dir):
     expression = work_dir / "input" / "expression.txt"
     write_expression(expression)
     output = work_dir / "invalid"
-    arguments = ["--efile", expression, "--make-erm-alg", "invalid", "--out", output]
-    expect_error(gcta, work_dir, "invalid", arguments)
+    # Out-of-range algorithm values fail the typed validation before any
+    # data is read: exit 2 without a log.
+    expect_rejection(
+        gcta,
+        work_dir,
+        "invalid",
+        ["erm", "--efile", expression, "--algorithm", "invalid", "--out", output],
+    )
     console = (work_dir / "invalid.console").read_text(encoding="utf-8")
-    assert "--make-erm-alg should be 1, 2 or 3." in console
     assert "Accepted options:" not in console
 
 
@@ -186,7 +226,7 @@ def expect_erm_gz_io_error(gcta, work_dir):
     if result.is_symlink():
         result.unlink()
     result.symlink_to("/dev/full")
-    arguments = ["--efile", expression, "--make-erm-gz", "--out", output]
+    arguments = ["erm", "--efile", expression, "--output-format", "gz", "--out", output]
     expect_error(gcta, work_dir, "full", arguments)
     console = (work_dir / "full.console").read_text(encoding="utf-8")
     assert f"Error: failed to close [{result}]." in console
@@ -290,9 +330,9 @@ def check_ecojo_selection(result, expected):
 
 def run_ecojo_select(gcta, work_dir, threads, collinear=None):
     expression, summary, _ = write_ecojo_fixture(work_dir)
-    arguments = ["--efile", expression, "--ecojo", summary, "--ecojo-slct"]
+    arguments = ["ecojo", "select", summary, "--efile", expression]
     if collinear is not None:
-        arguments.extend(("--ecojo-collinear", collinear))
+        arguments.extend(("--collinearity", collinear))
     output = run_gcta(gcta, work_dir, "select", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     result = Path(f"{output}.slct.ecojo")
@@ -325,7 +365,7 @@ def run_ecojo_blup(gcta, work_dir, threads):
         ("blup_file", "--efile", expression),
         ("blup_cor", "--e-cor", correlation),
     ):
-        arguments = [option, data, "--ecojo", summary, "--ecojo-blup", ECOJO_LAMBDA]
+        arguments = ["ecojo", "blup", summary, option, data, ECOJO_LAMBDA]
         output = run_gcta(gcta, work_dir, name, arguments, threads=threads)
         assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
         outputs.append(Path(f"{output}.blup.ecojo"))
@@ -344,7 +384,7 @@ def run_ecojo_single_signal(gcta, work_dir, threads):
     z_values = [9, 0]
     n_values = [100, 100]
     write_ecojo_summary(summary, z_values, n_values)
-    arguments = ["--efile", expression, "--ecojo", summary, "--ecojo-slct"]
+    arguments = ["ecojo", "select", summary, "--efile", expression]
     output = run_gcta(gcta, work_dir, "single_signal", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     result = Path(f"{output}.slct.ecojo")
@@ -358,7 +398,7 @@ def run_ecojo_backward(gcta, work_dir, threads):
     z_values = [30, 30]
     n_values = [1, 100]
     write_ecojo_summary(summary, z_values, n_values)
-    arguments = ["--efile", expression, "--ecojo", summary, "--ecojo-slct", "--ecojo-p", 0.01]
+    arguments = ["ecojo", "select", summary, "--efile", expression, "--p-cutoff", 0.01]
     output = run_gcta(gcta, work_dir, "backward", arguments, threads=threads)
     console = Path(f"{output}.console").read_text(encoding="utf-8")
     assert "Accepted options:" not in console
@@ -387,7 +427,7 @@ def run_ecojo_many_signals(gcta, work_dir, threads):
     n_values = [100] * 6
     summary = work_dir / "ecojo.ma"
     write_ecojo_summary(summary, z_values, n_values)
-    arguments = ["--efile", expression, "--ecojo", summary, "--ecojo-slct"]
+    arguments = ["ecojo", "select", summary, "--efile", expression]
     output = run_gcta(gcta, work_dir, "many_signals", arguments, threads=threads)
     console = Path(f"{output}.console").read_text(encoding="utf-8")
     assert "Accepted options:" not in console
@@ -414,12 +454,12 @@ def run_ecojo_collinear_skip(gcta, work_dir, threads):
     summary = work_dir / "ecojo.ma"
     write_ecojo_summary(summary, z_values, n_values)
     arguments = [
+        "ecojo",
+        "select",
+        summary,
         "--efile",
         expression,
-        "--ecojo",
-        summary,
-        "--ecojo-slct",
-        "--ecojo-collinear",
+        "--collinearity",
         0.9,
     ]
     output = run_gcta(gcta, work_dir, "collinear_skip", arguments, threads=threads)
@@ -436,7 +476,7 @@ def run_ecojo_blup_zero(gcta, work_dir, threads):
     z_values = [0, 30]
     n_values = [0, 100]
     write_ecojo_summary(summary, z_values, n_values)
-    arguments = ["--efile", expression, "--ecojo", summary, "--ecojo-blup", ECOJO_LAMBDA]
+    arguments = ["ecojo", "blup", summary, "--efile", expression, ECOJO_LAMBDA]
     output = run_gcta(gcta, work_dir, "blup_zero", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     result = Path(f"{output}.blup.ecojo")
@@ -452,7 +492,7 @@ def run_ecojo_blup_zero(gcta, work_dir, threads):
 def run_ecojo_blup_lu(gcta, work_dir, threads):
     _, summary, correlation = write_ecojo_fixture(work_dir)
     correlation.write_text("P0 P1\n1 2\n2 1\n", encoding="utf-8")
-    arguments = ["--e-cor", correlation, "--ecojo", summary, "--ecojo-blup", ECOJO_LAMBDA]
+    arguments = ["ecojo", "blup", summary, "--e-cor", correlation, ECOJO_LAMBDA]
     output = run_gcta(gcta, work_dir, "blup_lu", arguments, threads=threads)
     console = Path(f"{output}.console").read_text(encoding="utf-8")
     assert "Accepted options:" not in console
@@ -472,7 +512,7 @@ def expect_ecojo_too_many(gcta, work_dir):
     summary = work_dir / "ecojo.ma"
     write_ecojo_summary(summary, [30], [100])
     output = work_dir / "too_many"
-    arguments = ["--efile", expression, "--ecojo", summary, "--ecojo-slct", "--out", output]
+    arguments = ["ecojo", "select", summary, "--efile", expression, "--out", output]
     expect_error(gcta, work_dir, "too_many", arguments)
     console = (work_dir / "too_many.console").read_text(encoding="utf-8")
     assert (
@@ -484,17 +524,18 @@ def expect_ecojo_too_many(gcta, work_dir):
 
 def expect_ecojo_output_errors(gcta, work_dir):
     work_dir = Path(work_dir)
-    for action in ("slct", "blup"):
+    for action, action_name in (("slct", "select"), ("blup", "blup")):
         case_work = work_dir / action
         expression, summary, _ = write_ecojo_fixture(case_work)
         output = case_work / "output"
         result = Path(f"{output}.{action}.ecojo")
         result.mkdir(parents=True, exist_ok=True)
-        arguments = ["--efile", expression, "--ecojo", summary]
+        arguments = ["ecojo", action_name, summary]
         if action == "slct":
-            arguments.append("--ecojo-slct")
+            arguments.append("--efile")
+            arguments.append(expression)
         else:
-            arguments.extend(("--ecojo-blup", ECOJO_LAMBDA))
+            arguments.extend(("--efile", expression, ECOJO_LAMBDA))
         expect_error(gcta, case_work, action, [*arguments, "--out", output])
         console = (case_work / f"{action}.console").read_text(encoding="utf-8")
         assert f"Error: cannot open file [{result}] to write." in console
@@ -504,7 +545,7 @@ def expect_ecojo_output_errors(gcta, work_dir):
 def run_ecojo_no_signal(gcta, work_dir, threads):
     expression, summary, _ = write_ecojo_fixture(work_dir)
     summary.write_text("Probe z N\nP0 0 100\nP1 0 100\n", encoding="utf-8")
-    arguments = ["--efile", expression, "--ecojo", summary, "--ecojo-slct"]
+    arguments = ["ecojo", "select", summary, "--efile", expression]
     output = run_gcta(gcta, work_dir, "no_signal", arguments, threads=threads)
     assert "Accepted options:" not in Path(f"{output}.console").read_text(encoding="utf-8")
     assert not Path(f"{output}.slct.ecojo").exists()

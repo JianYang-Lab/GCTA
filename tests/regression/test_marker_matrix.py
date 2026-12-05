@@ -1,8 +1,19 @@
 #!/usr/bin/env python3
 
+"""Additional marker parsing regression through the typed data actions.
+
+BGEN index/header corruption, format edges, reference-allele updates and
+chromosome filters ride `data freq` (or `data make-bed` for the legacy
+region filters, which `freq` does not offer); the reader diagnostics are
+preserved. Chromosome values outside the parse ranges are usage rejections
+of the typed actions.
+"""
+
 import argparse
+import os
 import sqlite3
 import struct
+import subprocess
 from pathlib import Path
 
 from bgen import write_bgen
@@ -26,13 +37,37 @@ MARKERS = [
 ]
 
 
-def expect_diagnostic(gcta, work, name, arguments, diagnostic, legacy=False):
+def expect_rejection(gcta, work, name, arguments):
     work = Path(work)
-    expect_error(gcta, work, name, [*arguments, "--out", work / name])
-    console = (work / f"{name}.console").read_text(encoding="utf-8")
-    assert diagnostic in console, f"Missing diagnostic {diagnostic!r} for {name}:\n{console}"
-    if not legacy:
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
+
+
+def expect_diagnostic(gcta, work, name, arguments, diagnostic):
+    work = Path(work)
+    try:
+        expect_error(gcta, work, name, [*arguments, "--out", work / name])
+    finally:
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
         assert "Accepted options:" not in console, f"Unexpected legacy fallback: {name}"
+    assert diagnostic in console, f"Missing diagnostic {diagnostic!r} for {name}:\n{console}"
 
 
 def run_bgen(gcta, work, name, prefix, extra=()):
@@ -41,11 +76,12 @@ def run_bgen(gcta, work, name, prefix, extra=()):
         work,
         name,
         [
+            "data",
+            "freq",
             "--bgen",
             prefix.with_suffix(".bgen"),
             "--sample",
             prefix.with_suffix(".sample"),
-            "--freq",
             *extra,
         ],
     )
@@ -118,7 +154,7 @@ def check_bgen_index_corrupt(gcta, work):
             gcta,
             work / "errors",
             name.replace(" ", "_"),
-            ["--bgen", prefix.with_suffix(".bgen"), "--sample", prefix.with_suffix(".sample"), "--freq"],
+            ["data", "freq", "--bgen", prefix.with_suffix(".bgen"), "--sample", prefix.with_suffix(".sample")],
             diagnostic,
         )
 
@@ -142,7 +178,7 @@ def check_bgen_index_corrupt(gcta, work):
         gcta,
         work / "errors",
         "empty_variant_table",
-        ["--bgen", bgen, "--sample", prefix.with_suffix(".sample"), "--freq"],
+        ["data", "freq", "--bgen", bgen, "--sample", prefix.with_suffix(".sample")],
         "no SNP remained.",
     )
     log = (work / "errors" / "empty_variant_table.console").read_text(encoding="utf-8")
@@ -155,7 +191,7 @@ def check_bgen_index_corrupt(gcta, work):
         gcta,
         work / "errors",
         "unknown_chromosome",
-        ["--bgen", prefix.with_suffix(".bgen"), "--sample", prefix.with_suffix(".sample"), "--freq"],
+        ["data", "freq", "--bgen", prefix.with_suffix(".bgen"), "--sample", prefix.with_suffix(".sample")],
         "no SNP remained.",
     )
     assert run_bgen_output is None
@@ -181,7 +217,7 @@ def check_bgen_header_variants(gcta, work):
             gcta,
             work / "errors",
             name,
-            ["--bgen", case.with_suffix(".bgen"), "--sample", case.with_suffix(".sample"), "--freq"],
+            ["data", "freq", "--bgen", case.with_suffix(".bgen"), "--sample", case.with_suffix(".sample")],
             diagnostic,
         )
 
@@ -207,11 +243,12 @@ def check_bgen_header_variants(gcta, work):
         work / "errors",
         "unknown_compression",
         [
+            "data",
+            "freq",
             "--bgen",
             unknown_compression.with_suffix(".bgen"),
             "--sample",
             unknown_compression.with_suffix(".sample"),
-            "--freq",
         ],
         "unknown",
     )
@@ -245,7 +282,7 @@ def check_format_edges(gcta, work):
     # A bim with Windows line endings and mixed whitespace is parsed.
     crlf = work / "input" / "crlf.bim"
     crlf.write_text("\r\n".join(row.replace("\t", " ") for row in bim_rows) + "\r\n", encoding="utf-8")
-    output = run_gcta(gcta, work, "crlf", ["--bfile", prefix, "--bim", crlf, "--freq"])
+    output = run_gcta(gcta, work, "crlf", ["data", "freq", "--bfile", prefix, "--bim", crlf])
     assert len(read_table(f"{output}.frq")) == len(markers) + 1
 
     # Chromosome aliases and the non-autosomal chromosomes are mapped.
@@ -260,7 +297,7 @@ def check_format_edges(gcta, work):
         gcta,
         work / "errors",
         "bad_chr_alias",
-        ["--bfile", prefix, "--bim", aliases.with_suffix(".bim"), "--freq"],
+        ["data", "freq", "--bfile", prefix, "--bim", aliases.with_suffix(".bim")],
         "contains illegal chr number",
     )
 
@@ -280,7 +317,7 @@ def check_format_edges(gcta, work):
             gcta,
             work / "errors",
             name,
-            ["--bfile", prefix, "--bim", bad, "--freq"],
+            ["data", "freq", "--bfile", prefix, "--bim", bad],
             diagnostic,
         )
 
@@ -290,7 +327,7 @@ def check_format_edges(gcta, work):
         gcta,
         work / "errors",
         "five_columns",
-        ["--bfile", prefix, "--bim", five_columns, "--freq"],
+        ["data", "freq", "--bfile", prefix, "--bim", five_columns],
         "has elements less than 6",
     )
 
@@ -303,13 +340,13 @@ def check_format_edges(gcta, work):
         fields[3] = "-10" if index == 1 else fields[3]
         odd_rows.append("\t".join(fields))
     odd.write_text("".join(f"{row}\n" for row in odd_rows), encoding="utf-8")
-    output = run_gcta(gcta, work, "odd", ["--bfile", prefix, "--bim", odd, "--freq"])
+    output = run_gcta(gcta, work, "odd", ["data", "freq", "--bfile", prefix, "--bim", odd])
     assert len(read_table(f"{output}.frq")) == len(markers) + 1
 
     # An extract list with a comment line, extra columns and duplicated names.
     extract = work / "extract.txt"
     extract.write_text("# comment\nrs2 extra\nrs0\nrs2\nrs99\n", encoding="utf-8")
-    output = run_gcta(gcta, work, "extract", ["--bfile", prefix, "--extract", extract, "--freq"])
+    output = run_gcta(gcta, work, "extract", ["data", "freq", "--bfile", prefix, "--extract", extract])
     rows = read_table(f"{output}.frq")
     assert [row[1] for row in rows[1:]] == ["rs0", "rs2"]
     log = Path(f"{output}.log").read_text(encoding="utf-8")
@@ -323,26 +360,25 @@ def check_format_edges(gcta, work):
         gcta,
         work / "errors",
         "exclude_all",
-        ["--bfile", prefix, "--exclude", exclude, "--freq"],
+        ["data", "freq", "--bfile", prefix, "--exclude", exclude],
         "no SNP remains.",
     )
 
-    # Region filters with an empty result and beyond the chromosome range.
+    # Region filters have no `data freq` form: they ride the legacy-backed
+    # make-bed, which keeps the loader diagnostics.
     expect_diagnostic(
         gcta,
         work / "errors",
         "empty_region",
-        ["--bfile", prefix, "--extract-region-snp", "rsmissing", 1, "--freq"],
+        ["data", "make-bed", "--bfile", prefix, "--extract-region-snp", "rsmissing", 1],
         "cannot find the SNP [rsmissing]",
-        legacy=True,
     )
     expect_diagnostic(
         gcta,
         work / "errors",
         "empty_bp_region",
-        ["--bfile", prefix, "--extract-region-bp", "1", "5000000", "1", "--freq"],
+        ["data", "make-bed", "--bfile", prefix, "--extract-region-bp", "1", "5000000", 1],
         "no SNP found in this region.",
-        legacy=True,
     )
 
 
@@ -361,7 +397,7 @@ def check_ref_allele_edges(gcta, work):
         gcta,
         work,
         "flipped",
-        ["--bfile", prefix, "--update-ref-allele", reference, "--freq"],
+        ["data", "freq", "--bfile", prefix, "--update-ref-allele", reference],
     )
     rows = read_table(f"{output}.frq")
     assert len(rows) == 6
@@ -372,7 +408,7 @@ def check_ref_allele_edges(gcta, work):
     # Extra columns after the allele are ignored.
     extra = work / "extra.txt"
     extra.write_text("rs0 G extra\n", encoding="utf-8")
-    output = run_gcta(gcta, work, "extra_columns", ["--bfile", prefix, "--update-ref-allele", extra, "--freq"])
+    output = run_gcta(gcta, work, "extra_columns", ["data", "freq", "--bfile", prefix, "--update-ref-allele", extra])
     assert len(read_table(f"{output}.frq")) == 2
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "5 SNPs are removed due to mismatched SNP IDs or alleles." in log
@@ -384,7 +420,7 @@ def check_ref_allele_edges(gcta, work):
         gcta,
         work / "errors",
         "reference_no_allele",
-        ["--bfile", prefix, "--update-ref-allele", no_allele, "--freq"],
+        ["data", "freq", "--bfile", prefix, "--update-ref-allele", no_allele],
         f"the file [{no_allele}], line 1 has elements less than 2",
     )
 
@@ -396,7 +432,7 @@ def check_chromosome_filters(gcta, work):
     write_plink(prefix, markers, chromosomes=[1, 1, 2, 23, 24, 25, 26, 1])
 
     def frequency(name, arguments, expected_counts):
-        output = run_gcta(gcta, work, name, ["--bfile", prefix, "--freq", *arguments])
+        output = run_gcta(gcta, work, name, ["data", "freq", "--bfile", prefix, *arguments])
         rows = read_table(f"{output}.frq")
         observed = [sum(1 for row in rows[1:] if row[0] == str(chromosome)) for chromosome in expected_counts]
         assert observed == list(expected_counts.values()), f"{name}: {rows}"
@@ -406,19 +442,19 @@ def check_chromosome_filters(gcta, work):
     frequency("remapped_autosome", ["--autosome-num", 25, "--autosome"], {1: 3, 25: 1})
     frequency("remapped_chr", ["--autosome-num", 25, "--chr", 25], {25: 1})
 
-    for name, arguments, diagnostic in (
-        ("chr_zero", ["--chr", 0], "no SNP remained"),
-        ("chrx_large", ["--chr", 30], "out of the accepted range"),
-        ("chr_range_large", ["--chr", 1, 30], "out of the accepted range"),
-        ("remapped_range_large", ["--autosome-num", 25, "--chr", 30], "out of the accepted range"),
-        ("autosome_num_zero", ["--autosome-num", 0], "illegal chr number"),
+    # Chromosome values outside the parse ranges are usage rejections.
+    for name, arguments in (
+        ("chr_zero", ["--chr", 0]),
+        ("chrx_large", ["--chr", 30]),
+        ("chr_range_large", ["--chr", 1, 30]),
+        ("remapped_range_large", ["--autosome-num", 25, "--chr", 30]),
+        ("autosome_num_zero", ["--autosome-num", 0]),
     ):
-        expect_diagnostic(
+        expect_rejection(
             gcta,
             work / "errors",
             name,
-            ["--bfile", prefix, "--freq", *arguments],
-            diagnostic,
+            ["data", "freq", "--bfile", prefix, *arguments, "--out", name],
         )
 
 
@@ -442,7 +478,7 @@ def check_pvar_edges(gcta, work):
         else:
             rows = "".join(f"1\th{index}\t7.5\t{200 + index}\ta\tg\textra\n" for index in range(len(markers)))
         prefix.with_suffix(".pvar").write_text(header + rows, encoding="utf-8")
-        output = run_gcta(gcta, work, name, ["--pfile", prefix, "--freq"])
+        output = run_gcta(gcta, work, name, ["data", "freq", "--pfile", prefix])
         assert len(read_table(f"{output}.frq")) == len(markers) + 1
 
     prefix = work / "input" / "duplicates"
@@ -451,7 +487,7 @@ def check_pvar_edges(gcta, work):
         "#CHROM\tID\tPOS\tREF\tALT\n" + "".join(f"1\trs0\t{1000 + index}\ta\tg\n" for index in range(len(markers))),
         encoding="utf-8",
     )
-    output = run_gcta(gcta, work, "duplicates", ["--pfile", prefix, "--freq"])
+    output = run_gcta(gcta, work, "duplicates", ["data", "freq", "--pfile", prefix])
     rows = read_table(f"{output}.frq")
     assert len(rows) == len(markers) + 1
     assert all(row[3:5] == ["A", "G"] or row[3:5] == ["G", "A"] for row in rows[1:])

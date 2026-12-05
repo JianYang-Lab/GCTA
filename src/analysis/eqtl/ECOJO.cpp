@@ -20,11 +20,6 @@
 #include <utility>
 #include <vector>
 
-namespace {
-std::map<std::string, std::string> options;
-std::string action;
-} // namespace
-
 ECOJO::ECOJO(std::string initial_output) : output_(std::move(initial_output)) {
 }
 
@@ -376,52 +371,6 @@ void ECOJO::blup(double lambda) {
         output_file << probe_names_[include_[index]] << "\t" << b_values_(index) << "\t" << se_values_(index)
                     << "\t" << z_values_(index) << "\t" << n_values_(index) << "\t" << b_blup(index) << std::endl;
     }
-}
-
-int ECOJO::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    options["out"] = options_in["out"][0];
-    options["p"] = "5e-6";
-    options["collinear"] = "0.9";
-    action.clear();
-    bool has_main = false;
-    if (options_in.find("--ecojo-slct") != options_in.end()) {
-        action = "select";
-        has_main = true;
-    }
-    if (options_in.find("--ecojo-blup") != options_in.end()) {
-        if (action.empty()) action = "blup";
-        if (options_in["--ecojo-blup"].size() == 1) options["lambda"] = options_in["--ecojo-blup"][0];
-        has_main = true;
-    }
-    if (!has_main) return 0;
-
-    if (options_in.find("--efile") != options_in.end()) options["efile"] = options_in["--efile"][0];
-    if (options_in.find("--e-cor") != options_in.end()) options["e-cor"] = options_in["--e-cor"][0];
-    if (options_in.find("--ecojo") != options_in.end()) options["summary"] = options_in["--ecojo"][0];
-    if (options_in.find("--ecojo-p") != options_in.end() && options_in["--ecojo-p"].size() == 1) options["p"] = options_in["--ecojo-p"][0];
-    if (options_in.find("--ecojo-collinear") != options_in.end() && options_in["--ecojo-collinear"].size() == 1) {
-        options["collinear"] = options_in["--ecojo-collinear"][0];
-    }
-    for (const std::string& flag : {std::string("--efile"), std::string("--e-cor"), std::string("--ecojo"), std::string("--ecojo-slct"), std::string("--ecojo-blup"), std::string("--ecojo-p"), std::string("--ecojo-collinear")}) {
-        options_in.erase(flag);
-    }
-    return 1;
-}
-
-void ECOJO::process_main() {
-    EcojoOptions typed;
-    typed.out_ = options["out"];
-    typed.p_cutoff_ = atof(options["p"].c_str());
-    typed.collinear_ = atof(options["collinear"].c_str());
-    typed.lambda_ = atof(options["lambda"].c_str());
-    typed.action_ = action == "select" ? EcojoAction::Select : EcojoAction::Blup;
-    typed.summary_file_given_ = options.find("summary") != options.end();
-    typed.expression_file_given_ = options.find("efile") != options.end();
-    typed.correlation_file_given_ = options.find("e-cor") != options.end();
-    if (typed.summary_file_given_) typed.summary_file_ = options["summary"];
-    if (typed.expression_file_given_) typed.expression_file_ = options["efile"];
-    if (typed.correlation_file_given_) typed.correlation_file_ = options["e-cor"];
-    run_ecojo_analysis(typed);
 }
 
 void run_ecojo_analysis(const EcojoOptions& options) {

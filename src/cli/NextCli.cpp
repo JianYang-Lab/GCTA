@@ -1,6 +1,6 @@
 // Router of the typed top-level entry. It dispatches on the command word in
-// argv[1] and never parses family options itself; the legacy raw-flag path of
-// gcta64 stays byte-identical and untouched.
+// argv[1] and never parses family options itself; each family router owns
+// its own option parsing.
 
 #include "cli/NextCli.h"
 
@@ -26,66 +26,6 @@
 #include <string>
 
 namespace cli {
-namespace {
-
-// The typed command families of Phase 1, in root-help order. The typed words
-// are the top-level entry of the new CLI; every word outside this list and
-// the unmigrated legacy list belongs to the raw-flag legacy path.
-constexpr const char* const TYPED_FAMILIES[] = {
-    "cojo",
-    "grm",
-    "reml",
-    "he",
-    "mlma",
-    "data",
-    "fastgwa",
-    "ld",
-    "blup-snp",
-    "simu",
-    "hapmap-distance",
-    "gsmr",
-    "mtcojo",
-    "erm",
-    "ecojo",
-    "paa",
-    "ibc",
-    "fst",
-    "pc",
-    "gwas-adj-pc",
-    "fastbat",
-    "mbat",
-    "acat",
-};
-
-// Legacy subcommand spellings whose families have not migrated to the typed
-// entry yet; they still translate to raw flags in the legacy path.
-constexpr const char* const UNMIGRATED_LEGACY_COMMANDS[] = {
-    "make-grm",
-    "greml",
-    "pca",
-    "pc-loading",
-    "project-loading",
-};
-
-} // namespace
-
-bool is_typed_family_command(int argc, char* argv[]) {
-    if (argc < 2 || argv[1] == nullptr) return false;
-    const std::string command(argv[1]);
-    for (const char* const family : TYPED_FAMILIES) {
-        if (command == family) return true;
-    }
-    return false;
-}
-
-bool is_unmigrated_legacy_command(const char* command) {
-    if (command == nullptr) return false;
-    const std::string word(command);
-    for (const char* const legacy : UNMIGRATED_LEGACY_COMMANDS) {
-        if (word == legacy) return true;
-    }
-    return false;
-}
 
 void print_root_help() {
     std::cout << "Usage: gcta64 <command> [options]\n"
@@ -115,8 +55,7 @@ void print_root_help() {
                  "  mbat gene|set [options]\n"
                  "  acat [options]\n"
                  "\n"
-                 "Legacy subcommands (make-grm, greml, pca, pc-loading, project-loading) and the raw\n"
-                 "--flag interface remain available; see https://yanglab.westlake.edu.cn/software/gcta/\n";
+                 "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
 }
 
 int run_next(int argc, char* argv[]) {

@@ -19,8 +19,8 @@ enum class MrAction {
 
 // Typed configuration of one `gsmr` or `mtcojo` run. The parser
 // fills it directly: options_ is the analysis-layer MROptions of the GSMR and
-// MTCOJO workflows (its defaults are the scientific defaults of
-// consume_common_mr_options), so the runner calls run_gsmr_analysis or
+// MTCOJO workflows (its defaults are the scientific defaults of the raw-flag
+// parser), so the runner calls run_gsmr_analysis or
 // run_mtcojo_analysis with it without a legacy argv detour. runtime_ and
 // input_ are the slices shared with the other typed families; the PLINK
 // input is the LD reference panel both analyses read through the shared v2
@@ -57,7 +57,7 @@ MrParseResult parse_mr_command(int argc, char* argv[]);
 // Runs the typed `gsmr`/`mtcojo` families. argv[1] must be "gsmr" or
 // "mtcojo"; help and usage errors return before
 // the log file is created, runtime failures keep the legacy diagnostics and
-// exit code 1. Implemented beside the other family runners in LegacyOptions.cpp.
+// exit code 1.
 int run_next_mr(int argc, char* argv[]);
 
 } // namespace cli

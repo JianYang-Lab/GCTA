@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 
-"""Phenotype, sample-file and covariate parsing matrix.
+"""Phenotype, sample-file and covariate parsing matrix on the typed tree.
 
-Targets the parsing branches that the focused phenotype/covariate suites do
-not reach: PSAM header layouts, phenotype selection diagnostics, sex filters,
-multi-file sample checks, save-pheno write failures and covariate factor
-limits/column diagnostics.
+PSAM layouts and phenotype/sex filters ride `data freq` (`--pfile` and the
+metadata slice); the standalone `data test-covar <template>` carries the
+diagnostic (the joint `fastgwa lr --test-covar` association diagnostics
+remain in the typed fastGWA suite). File
+-content failures keep the loader diagnostics at runtime, while option
+-value rejections (mpheno without a phenotype, missing list files) are
+parse-time usage errors of the typed actions.
 """
 
 import argparse
+import os
+import subprocess
 from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
@@ -49,6 +54,30 @@ def expect_failure(gcta, work, name, arguments, diagnostic, timeout=30):
     assert diagnostic in console, f"Missing diagnostic {diagnostic!r}:\n{console}"
 
 
+def expect_rejection(gcta, work, name, arguments):
+    """A typed parse rejection: exit 2, no log, no legacy fallback banner."""
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
+
+
 def write_phenotypes(path, rows):
     Path(path).write_text("\n".join(" ".join(map(str, row)) for row in rows) + "\n", encoding="utf-8")
 
@@ -65,7 +94,7 @@ def scenario_psam_layouts(gcta, work):
         + "".join(f"{fields[1]}\t0\t0\t{fields[4]}\n" for fields in (line.split("\t") for line in original[1:])),
         encoding="utf-8",
     )
-    output = run_gcta(gcta, work, "no_fid", ["--pfile", prefix, "--freq"])
+    output = run_gcta(gcta, work, "no_fid", ["data", "freq", "--pfile", prefix])
     assert len(read_table(output.with_suffix(".frq"))) == len(MARKERS) + 1
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "8 individuals to be included from the sample file." in log
@@ -77,7 +106,7 @@ def scenario_psam_layouts(gcta, work):
         + "".join(f"F1\tI{index}\tP{index}\tM{index}\t{index % 3}\n" for index in range(SAMPLE_COUNT)),
         encoding="utf-8",
     )
-    output = run_gcta(gcta, work, "pat_mat", ["--pfile", prefix, "--freq"])
+    output = run_gcta(gcta, work, "pat_mat", ["data", "freq", "--pfile", prefix])
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "3 males, 2 females, 3 unknown." in log
 
@@ -90,7 +119,7 @@ def scenario_psam_layouts(gcta, work):
         gcta,
         work,
         "missing_sex",
-        ["--pfile", prefix, "--freq"],
+        ["data", "freq", "--pfile", prefix],
         "the column for gender information is required in the PSAM file.",
     )
 
@@ -103,7 +132,7 @@ def scenario_psam_layouts(gcta, work):
         gcta,
         work,
         "missing_iid",
-        ["--pfile", prefix, "--freq"],
+        ["data", "freq", "--pfile", prefix],
         "can't find IID or #IID in the headers, which is invalid for a PSAM file.",
     )
 
@@ -126,60 +155,58 @@ def scenario_pheno_errors(gcta, work):
     sex_duplicate = Path(work) / "sex_duplicate.txt"
     write_phenotypes(sex_duplicate, [("F1", "I0" if index == 2 else f"I{index}", 1) for index in range(SAMPLE_COUNT)])
 
-    expect_failure(
+    expect_rejection(
         gcta,
         work,
         "mpheno_without_pheno",
-        ["--bfile", prefix, "--freq", "--mpheno", "1"],
-        "--mpheno only works with --pheno",
+        ["data", "freq", "--bfile", prefix, "--mpheno", "1", "--out", "mpheno_without_pheno"],
     )
-    expect_failure(
+    expect_rejection(
         gcta,
         work,
         "mpheno_zero",
-        ["--bfile", prefix, "--freq", "--pheno", pheno, "--mpheno", "0"],
-        "can't be less than 0 or larger than the total number of columns",
+        ["data", "freq", "--bfile", prefix, "--pheno", pheno, "--mpheno", "0", "--out", "mpheno_zero"],
     )
     expect_failure(
         gcta,
         work,
         "mpheno_high",
-        ["--bfile", prefix, "--freq", "--pheno", pheno, "--mpheno", "9"],
+        ["data", "freq", "--bfile", prefix, "--pheno", pheno, "--mpheno", "9"],
         "can't be less than 0 or larger than the total number of columns",
     )
     expect_failure(
         gcta,
         work,
         "pheno_duplicate",
-        ["--bfile", prefix, "--freq", "--pheno", duplicate],
+        ["data", "freq", "--bfile", prefix, "--pheno", duplicate],
         "duplicated IDs found in the phenotype data.",
     )
     expect_failure(
         gcta,
         work,
         "pheno_empty",
-        ["--bfile", prefix, "--freq", "--pheno", empty],
+        ["data", "freq", "--bfile", prefix, "--pheno", empty],
         "is empty.",
     )
     expect_failure(
         gcta,
         work,
         "pheno_two_columns",
-        ["--bfile", prefix, "--freq", "--pheno", two_columns],
+        ["data", "freq", "--bfile", prefix, "--pheno", two_columns],
         "has less than 3 columns",
     )
     expect_failure(
         gcta,
         work,
         "pheno_short_line",
-        ["--bfile", prefix, "--freq", "--pheno", short],
+        ["data", "freq", "--bfile", prefix, "--pheno", short],
         "has not enough elements",
     )
     expect_failure(
         gcta,
         work,
         "sex_duplicate",
-        ["--bfile", prefix, "--freq", "--update-sex", sex_duplicate],
+        ["data", "freq", "--bfile", prefix, "--update-sex", sex_duplicate],
         "duplicated IDs in the gender information.",
     )
 
@@ -192,7 +219,7 @@ def scenario_pheno_errors(gcta, work):
         gcta,
         work,
         "short_fam",
-        ["--bfile", prefix, "--fam", short_fam, "--freq"],
+        ["data", "freq", "--bfile", prefix, "--fam", short_fam],
         "has elements less than 6",
     )
 
@@ -208,7 +235,7 @@ def scenario_sex_filter(gcta, work):
         gcta,
         work,
         "updated",
-        ["--bfile", prefix, "--update-sex", sex, "--freq"],
+        ["data", "freq", "--bfile", prefix, "--update-sex", sex],
     )
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "3 males, 3 females, 2 unknown." in log
@@ -223,7 +250,7 @@ def write_covar(path, rows, header=None):
 
 def scenario_covar_errors(gcta, work):
     work = Path(work)
-    prefix, _ = make_fixture(work)
+    work.mkdir(parents=True, exist_ok=True)
     template = Path(work) / "template.txt"
     write_phenotypes(template, [("F1", f"I{index}") for index in range(SAMPLE_COUNT)])
 
@@ -241,7 +268,7 @@ def scenario_covar_errors(gcta, work):
             gcta,
             work,
             f"duplicate_{flag}",
-            ["--bfile", prefix, "--test-covar", template, f"--{flag}", duplicate],
+            ["data", "test-covar", template, f"--{flag}", duplicate],
             diagnostic,
         )
 
@@ -251,7 +278,7 @@ def scenario_covar_errors(gcta, work):
         gcta,
         work,
         "two_columns",
-        ["--bfile", prefix, "--test-covar", template, "--qcovar", two_columns],
+        ["data", "test-covar", template, "--qcovar", two_columns],
         "less than 3 columns in",
     )
 
@@ -264,7 +291,7 @@ def scenario_covar_errors(gcta, work):
         gcta,
         work,
         "short_line",
-        ["--bfile", prefix, "--test-covar", template, "--qcovar", short_line],
+        ["data", "test-covar", template, "--qcovar", short_line],
         "th column of line 6 from",
     )
 
@@ -278,11 +305,17 @@ def scenario_covar_errors(gcta, work):
         gcta,
         work,
         "extra_columns",
-        ["--bfile", prefix, "--test-covar", template, "--qcovar", extra_columns, "--freq"],
+        [
+            "data",
+            "test-covar",
+            template,
+            "--qcovar",
+            extra_columns,
+        ],
     )
     console = (work / "extra_columns.console").read_text(encoding="utf-8")
     assert "inconsistent column number in line 4" in console
-    assert Path(f"{output}.frq").exists()
+    assert Path(f"{output}.log").exists()
 
     levels = Path(work) / "levels.txt"
     write_covar(levels, [("F1", f"I{index}", "ABC"[index % 3]) for index in range(SAMPLE_COUNT)], "#FID IID C")
@@ -290,7 +323,15 @@ def scenario_covar_errors(gcta, work):
         gcta,
         work,
         "too_many_levels",
-        ["--bfile", prefix, "--test-covar", template, "--covar", levels, "--covar-maxlevel", "1"],
+        [
+            "data",
+            "test-covar",
+            template,
+            "--covar",
+            levels,
+            "--covar-maxlevel",
+            "1",
+        ],
         "too many levels in covariate #1.",
     )
 
@@ -300,14 +341,14 @@ def scenario_covar_errors(gcta, work):
         gcta,
         work,
         "non_numeric",
-        ["--bfile", prefix, "--test-covar", template, "--qcovar", non_numeric],
+        ["data", "test-covar", template, "--qcovar", non_numeric],
         "contains non-numeric values in",
     )
 
 
 def scenario_covar_headers(gcta, work):
     work = Path(work)
-    prefix, _ = make_fixture(work)
+    work.mkdir(parents=True, exist_ok=True)
     template = Path(work) / "template.txt"
     write_phenotypes(template, [("F1", f"I{index}") for index in range(SAMPLE_COUNT)])
     values = [0.5 * index for index in range(SAMPLE_COUNT)]
@@ -324,13 +365,19 @@ def scenario_covar_headers(gcta, work):
             gcta,
             work,
             f"header_{name}",
-            ["--bfile", prefix, "--test-covar", template, "--qcovar", qcovar, "--freq"],
+            [
+                "data",
+                "test-covar",
+                template,
+                "--qcovar",
+                qcovar,
+            ],
         )
         console = Path(f"{output}.console").read_text(encoding="utf-8")
         assert "template: 8" in console
         assert "samples 8" in console
         assert "X size: 8" in console
-        assert f"{values[0]} " in console
+        assert "0 0.5 1 1.5 2 2.5 3 3.5" in console
 
     factor = Path(work) / "factor.txt"
     write_covar(factor, [("F1", f"I{index}", "ABC"[index % 3]) for index in range(SAMPLE_COUNT)], "#FID IID C")
@@ -340,7 +387,15 @@ def scenario_covar_headers(gcta, work):
         gcta,
         work,
         "factory",
-        ["--bfile", prefix, "--test-covar", template, "--covar", factor, "--rcovar", ranked, "--freq"],
+        [
+            "data",
+            "test-covar",
+            template,
+            "--covar",
+            factor,
+            "--rcovar",
+            ranked,
+        ],
     )
     console = Path(f"{output}.console").read_text(encoding="utf-8")
     assert console.count("samples 8") == 2
@@ -350,13 +405,35 @@ def scenario_covar_headers(gcta, work):
 
 def scenario_test_covar_without_data(gcta, work):
     work = Path(work)
-    prefix, _ = make_fixture(work)
+    work.mkdir(parents=True, exist_ok=True)
     template = Path(work) / "template.txt"
     write_phenotypes(template, [("F1", f"I{index}") for index in range(SAMPLE_COUNT)])
-    output = run_gcta(gcta, work, "no_data", ["--bfile", prefix, "--test-covar", template, "--freq"])
-    console = (work / "no_data.console").read_text(encoding="utf-8")
-    assert "no covariate data is available for --test-covar." in console
-    assert Path(f"{output}.frq").exists()
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    result = subprocess.run(
+        [
+            str(Path(gcta).resolve()),
+            "data",
+            "test-covar",
+            str(template),
+            "--out",
+            str(work / "no_data"),
+            "--threads",
+            "1",
+        ],
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    console = result.stdout
+    assert "no covariate data is available for --test-covar." in console, console
+    # The standalone diagnostic is warning-only and succeeds with a log.
+    assert result.returncode == 0, f"no-data diagnostic exited with {result.returncode}:\n{console}"
+    assert (work / "no_data.log").exists()
 
 
 def main():

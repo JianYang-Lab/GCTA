@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 
-"""PC loading/projection edge cases.
+"""PC loading/projection edge cases on the typed `pc load`/`pc project`.
 
 The workflow suite covers the standard loadings and projections.  These
 scenarios cover ref-allele flips in the loading calculation, swapped A1/A2
 alleles in a projection weight file and requesting more PCs than the loading
-file provides.
+file provides. The retired raw spellings run on the pinned legacy reference
+binary when one is configured via --reference or GCTA_LEGACY_REFERENCE and
+their artifacts must match the typed run byte for byte, skipped with a notice
+otherwise.
 """
 
 import argparse
 import math
+import os
 from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
@@ -17,6 +21,8 @@ from plink import write_plink
 from test_errors import expect_error
 
 SCENARIOS = ("pc_loading_ref_allele", "project_allele_swap", "project_too_many")
+
+_REFERENCE = None
 MARKERS = [
     [0, 1, 2, 0, 1, 2, 1, 0],
     [2, 1, 0, 2, 1, 0, 2, 1],
@@ -59,12 +65,24 @@ def scenario_pc_loading_ref_allele(gcta, work):
     prefix, pcs = make_fixture(work)
     reference = work / "reference.txt"
     reference.write_text("rs0 G\nrs1 G\nrs2 G\nrs3 G\n", encoding="utf-8")
+    if _REFERENCE:
+        run_gcta(
+            _REFERENCE,
+            work,
+            "loading_legacy",
+            ["--bfile", prefix, "--pc-loading", pcs, "--update-ref-allele", reference],
+        )
     output = run_gcta(
         gcta,
         work,
         "loading",
-        ["--bfile", prefix, "--pc-loading", pcs, "--update-ref-allele", reference],
+        ["pc", "load", pcs, "--bfile", prefix, "--update-ref-allele", reference],
+        thread_flag="--threads",
     )
+    if _REFERENCE:
+        assert Path(f"{work / 'loading_legacy'}.pcl").read_bytes() == Path(f"{output}.pcl").read_bytes(), (
+            "PC loading artifact mismatch against the pinned reference"
+        )
     rows = read_table(f"{output}.pcl")
     assert rows[0] == ["SNP", "A1", "A2", "mu", "pc1_loading", "pc2_loading"]
     eigenvectors = [(math.cos(index + 1), math.sin(index + 1)) for index in range(SAMPLE_COUNT)]
@@ -92,12 +110,25 @@ def scenario_project_allele_swap(gcta, work):
     write_weights(swapped.with_suffix(".pcl"), loadings, swapped=True)
     outputs = {}
     for name, weight_prefix in (("plain", weights), ("swapped", swapped)):
+        if _REFERENCE:
+            run_gcta(
+                _REFERENCE,
+                work,
+                f"{name}_legacy",
+                ["--bfile", prefix, "--project-loading", weight_prefix, "2"],
+            )
         output = run_gcta(
             gcta,
             work,
             name,
-            ["--bfile", prefix, "--project-loading", weight_prefix, "2"],
+            ["pc", "project", weight_prefix, "2", "--bfile", prefix],
+            thread_flag="--threads",
         )
+        if _REFERENCE:
+            assert (
+                Path(f"{work / f'{name}_legacy'}.proj.eigenvec").read_bytes()
+                == Path(f"{output}.proj.eigenvec").read_bytes()
+            ), f"PC projection artifact mismatch against the pinned reference for {name}"
         assert not Path(f"{output}.proj.missnp").exists(), f"{name} unexpectedly reported missing SNPs"
         rows = read_table(f"{output}.proj.eigenvec")
         assert len(rows) == SAMPLE_COUNT
@@ -125,7 +156,7 @@ def scenario_project_too_many(gcta, work):
         gcta,
         work,
         "too_many",
-        ["--bfile", prefix, "--project-loading", weights, "3", "--out", work / "too_many"],
+        ["pc", "project", weights, "3", "--bfile", prefix, "--out", work / "too_many"],
     )
     console = (work / "too_many.console").read_text(encoding="utf-8")
     assert "only 2 vectors of PC loadings available, thus not able to project onto 3 PCs." in console
@@ -138,7 +169,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work).resolve()
     {
         "pc_loading_ref_allele": scenario_pc_loading_ref_allele,

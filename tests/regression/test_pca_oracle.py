@@ -5,10 +5,15 @@
 GCTA writes the GRM as float32 lower-triangle values; the scenario rebuilds the
 symmetric matrix from those files and runs a Jacobi eigendecomposition in plain
 Python.  Eigenvalues must match in descending order and eigenvectors up to sign.
+The GRM comes from the typed `grm build` entry and the decomposition from
+`grm pca`; the retired raw spellings run on the pinned legacy reference binary
+when one is configured via --reference or GCTA_LEGACY_REFERENCE and their
+artifacts must match byte for byte, skipped with a notice otherwise.
 """
 
 import argparse
 import math
+import os
 import random
 from pathlib import Path
 
@@ -17,6 +22,8 @@ from gcta_runner import read_table, run_gcta
 from plink import write_plink
 
 SCENARIOS = ("pca",)
+
+_REFERENCE = None
 SAMPLE_COUNT = 16
 MARKER_COUNT = 40
 PC_COUNT = 6
@@ -37,8 +44,22 @@ def make_fixture(work):
 
 def scenario_pca(gcta, work):
     prefix = make_fixture(work)
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm-bin"])
-    output = run_gcta(gcta, work, "pca", ["--grm", grm, "--pca", PC_COUNT])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix], thread_flag="--threads")
+    if _REFERENCE:
+        legacy_grm = run_gcta(_REFERENCE, work, "grm_legacy", ["--bfile", prefix, "--make-grm-bin"])
+        for suffix in ("grm.id", "grm.bin", "grm.N.bin"):
+            assert Path(f"{legacy_grm}.{suffix}").read_bytes() == Path(f"{grm}.{suffix}").read_bytes(), (
+                f"GRM artifact mismatch against the pinned reference for {suffix}"
+            )
+    else:
+        print("SKIP: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
+    output = run_gcta(gcta, work, "pca", ["grm", "pca", PC_COUNT, "--grm", grm], thread_flag="--threads")
+    if _REFERENCE:
+        legacy_pca = run_gcta(_REFERENCE, work, "pca_legacy", ["--grm", grm, "--pca", PC_COUNT])
+        for suffix in ("eigenval", "eigenvec"):
+            assert Path(f"{legacy_pca}.{suffix}").read_bytes() == Path(f"{output}.{suffix}").read_bytes(), (
+                f"PCA artifact mismatch against the pinned reference for {suffix}"
+            )
 
     _, matrix = numerical_oracles.read_dense_grm(grm)
     eigenvalues, eigenvectors = numerical_oracles.jacobi_eigh(matrix)
@@ -73,7 +94,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
     scenario_pca(args.gcta, work)

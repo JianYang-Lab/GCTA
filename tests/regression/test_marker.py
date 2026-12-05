@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
 
+"""Marker parsing and burden-test regression on the typed command tree.
+
+PVAR/BGEN marker reading rides `data freq`; the gene-set scenario drives the
+typed fastGWA family (`grm build --sparse-cutoff`, `fastgwa binary
+--model-only`, `fastgwa load-model --burden`). Reader diagnostics are
+preserved; the frequency products keep their independent formulas.
+"""
+
 import argparse
 import math
 import sqlite3
@@ -78,18 +86,19 @@ def make_gene_model(gcta, work):
         gcta,
         work,
         "sparse",
-        ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+        ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
     )
     model = run_gcta(
         gcta,
         work,
         "model",
         [
+            "fastgwa",
+            "binary",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-binary",
             "--pheno",
             pheno,
             "--qcovar",
@@ -148,10 +157,11 @@ def run_gene_sets(gcta, work):
         work,
         "burden",
         [
+            "fastgwa",
+            "load-model",
+            model,
             "--bfile",
             prefix,
-            "--load-model",
-            model,
             "--set-list",
             genes,
             "--burden",
@@ -189,10 +199,11 @@ def run_gene_sets(gcta, work):
             work,
             name,
             [
+                "fastgwa",
+                "load-model",
+                model,
                 "--bfile",
                 prefix,
-                "--load-model",
-                model,
                 "--set-list",
                 gene_file,
                 "--burden",
@@ -221,7 +232,7 @@ def run_pvar_layouts(gcta, work):
         gcta,
         work,
         "commented",
-        ["--pfile", commented, "--chr", 1, 2, "--freq"],
+        ["data", "freq", "--pfile", commented, "--chr", 1, 2],
     )
     check_frequencies(
         output.with_suffix(".frq"),
@@ -241,7 +252,7 @@ def run_pvar_layouts(gcta, work):
         else:
             contents = "".join(f"1\th{index}\t{300 + index}\ta\tg\n" for index in range(len(MARKERS)))
         prefix.with_suffix(".pvar").write_text(contents, encoding="utf-8")
-        output = run_gcta(gcta, work, layout, ["--pfile", prefix, "--freq"])
+        output = run_gcta(gcta, work, layout, ["data", "freq", "--pfile", prefix])
         check_frequencies(
             output.with_suffix(".frq"),
             MARKERS,
@@ -282,7 +293,7 @@ def run_pvar_errors(gcta, work):
             gcta,
             case_work,
             name,
-            ["--pfile", prefix, "--freq"],
+            ["data", "freq", "--pfile", prefix],
             diagnostic,
         )
 
@@ -295,11 +306,12 @@ def run_bgen_filters(gcta, work):
         work,
         "mixed",
         [
+            "data",
+            "freq",
             "--bgen",
             mixed.with_suffix(".bgen"),
             "--sample",
             mixed.with_suffix(".sample"),
-            "--freq",
         ],
     )
     check_frequencies(
@@ -325,13 +337,14 @@ def run_bgen_filters(gcta, work):
         work,
         "chromosome",
         [
+            "data",
+            "freq",
             "--bgen",
             selected.with_suffix(".bgen"),
             "--sample",
             selected.with_suffix(".sample"),
             "--chr",
             2,
-            "--freq",
         ],
     )
     check_frequencies(output.with_suffix(".frq"), MARKERS, [2], [(2, "rs2", 1002)], bgen=True)
@@ -345,13 +358,14 @@ def run_bgen_filters(gcta, work):
         work,
         "extract",
         [
+            "data",
+            "freq",
             "--bgen",
             extracted.with_suffix(".bgen"),
             "--sample",
             extracted.with_suffix(".sample"),
             "--extract",
             extract,
-            "--freq",
         ],
     )
     check_frequencies(
@@ -431,11 +445,12 @@ def run_bgen_index_errors(gcta, work):
             case_work,
             name,
             [
+                "data",
+                "freq",
                 "--bgen",
                 bgen,
                 "--sample",
                 prefix.with_suffix(".sample"),
-                "--freq",
             ],
             diagnostic,
         )

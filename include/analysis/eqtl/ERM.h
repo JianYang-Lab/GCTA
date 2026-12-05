@@ -4,7 +4,6 @@
 
 #include <Eigen/Dense>
 
-#include <map>
 #include <string>
 #include <vector>
 
@@ -21,8 +20,6 @@ class ERM {
   public:
     ERM(const ExpressionData& initial_data, int initial_algorithm);
 
-    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
-    static void process_main();
     void write(const std::string& prefix, bool binary) const;
 
   private:

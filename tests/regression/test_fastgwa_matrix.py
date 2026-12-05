@@ -2,6 +2,7 @@
 
 import argparse
 import math
+import os
 from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
@@ -9,6 +10,14 @@ from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 from test_errors import expect_error
 from test_fastgwa_2df import write_envir
+from test_new_cojo_cli import run_next
+
+# Keep MCREML's wall-clock-seeded Monte Carlo deterministic in both normal and
+# sanitizer test environments, without changing the production RNG.
+clock_library = os.environ.get("GCTA_TEST_SYSTEM_CLOCK_LIBRARY")
+if clock_library:
+    existing_preload = os.environ.get("LD_PRELOAD")
+    os.environ["LD_PRELOAD"] = (f"{existing_preload}:" if existing_preload else "") + clock_library
 
 SCENARIOS = ("vg_estimators", "grammar_features", "error_paths", "binary_features", "burden_features")
 
@@ -22,7 +31,7 @@ def make_family(work, marker_count=2049, case_fraction=0.5):
 
 
 def make_sparse(gcta, work, prefix):
-    return run_gcta(gcta, work, "sparse", ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05])
+    return run_gcta(gcta, work, "sparse", ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05])
 
 
 def expect_v2_error(gcta, work, name, arguments, diagnostic):
@@ -45,7 +54,7 @@ def check_vg_estimators(gcta, work):
         gcta,
         work,
         "reml",
-        ["--bfile", prefix, "--grm-sparse", sparse, "--fastGWA-mlm", "--pheno", pheno, "--est-vg", "REML"],
+        ["fastgwa", "mlm", "--bfile", prefix, "--grm-sparse", sparse, "--pheno", pheno, "--est-vg", "REML"],
     )
     log = Path(f"{reml}.log").read_text(encoding="utf-8")
     assert "fastGWA-REML converged." in log
@@ -61,11 +70,12 @@ def check_vg_estimators(gcta, work):
         work,
         "reml_detail",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--est-vg",
@@ -87,7 +97,7 @@ def check_vg_estimators(gcta, work):
         gcta,
         work,
         "fixed",
-        ["--bfile", prefix, "--grm-sparse", sparse, "--fastGWA-mlm", "--pheno", pheno, "--ge", 0.4, 0.6],
+        ["fastgwa", "mlm", "--bfile", prefix, "--grm-sparse", sparse, "--pheno", pheno, "--ge", 0.4, 0.6],
     )
     log = Path(f"{fixed}.log").read_text(encoding="utf-8")
     assert "Performing fastGWA mixed model association analysis..." in log
@@ -97,7 +107,7 @@ def check_vg_estimators(gcta, work):
         gcta,
         work,
         "mcreml",
-        ["--bfile", prefix, "--grm-sparse", sparse, "--fastGWA-mlm", "--pheno", pheno, "--est-vg", "MCREML"],
+        ["fastgwa", "mlm", "--bfile", prefix, "--grm-sparse", sparse, "--pheno", pheno, "--est-vg", "MCREML"],
     )
     log = Path(f"{mcreml}.log").read_text(encoding="utf-8")
     assert "Fitting MCREML" in log
@@ -111,7 +121,7 @@ def check_vg_estimators(gcta, work):
         gcta,
         work,
         "rel_only",
-        ["--bfile", prefix, "--grm-sparse", sparse, "--fastGWA-mlm", "--pheno", pheno, "--rel-only", "--est-vg", "HE"],
+        ["fastgwa", "mlm", "--bfile", prefix, "--grm-sparse", sparse, "--pheno", pheno, "--rel-only", "--est-vg", "HE"],
     )
     assert "Using related pairs only." in Path(f"{rel_only}.log").read_text(encoding="utf-8")
 
@@ -120,11 +130,12 @@ def check_vg_estimators(gcta, work):
         work,
         "grid",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--qcovar",
@@ -159,16 +170,17 @@ def check_grammar_features(gcta, work):
         work,
         "cinf",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--c-inf",
             "--c-inf-no-filter",
-            "--save-fastGWA-mlm-residual",
+            "--save-residual",
             "--seed",
             12345,
         ],
@@ -188,7 +200,7 @@ def check_grammar_features(gcta, work):
         gcta,
         work,
         "nofilter",
-        ["--bfile", prefix, "--grm-sparse", sparse, "--fastGWA-mlm", "--pheno", pheno, "--nofilter"],
+        ["fastgwa", "mlm", "--bfile", prefix, "--grm-sparse", sparse, "--pheno", pheno, "--nofilter"],
     )
     rows = read_table(f"{unfiltered}.fastGWA")
     assert len(rows) == len(markers) + 1
@@ -199,11 +211,12 @@ def check_grammar_features(gcta, work):
         work,
         "joint",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--qcovar",
@@ -226,13 +239,16 @@ def check_error_paths(gcta, work):
         work / "errors",
         "too_few_markers",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             small,
             "--grm-sparse",
             make_sparse(gcta, work / "small", small),
-            "--fastGWA-mlm",
             "--pheno",
             small_pheno,
+            "--out",
+            work / "errors" / "too_few_markers",
         ],
         "can't read 2000 SNPs from autosomes",
     )
@@ -243,7 +259,23 @@ def check_error_paths(gcta, work):
         gcta,
         work / "errors",
         "unknown_inverse",
-        ["--bfile", prefix, "--grm-sparse", sparse, "--fastGWA-mlm-exact", "--pheno", pheno, "--ge", 0.4, 0.6, "--cg"],
+        [
+            "fastgwa",
+            "exact",
+            "--bfile",
+            prefix,
+            "--grm-sparse",
+            sparse,
+            "--pheno",
+            pheno,
+            "--ge",
+            0.4,
+            0.6,
+            "--inverse",
+            "cg",
+            "--out",
+            work / "errors" / "unknown_inverse",
+        ],
         "unknown matrix inverse method.",
     )
     expect_v2_error(
@@ -251,17 +283,20 @@ def check_error_paths(gcta, work):
         work / "errors",
         "reml_upper_limit",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--est-vg",
             "REML",
             "--h2-limit",
             0,
+            "--out",
+            work / "errors" / "reml_upper_limit",
         ],
         "hit the upper limit",
     )
@@ -272,11 +307,12 @@ def check_error_paths(gcta, work):
         work / "errors",
         "reml_envir_upper_limit",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--envir",
@@ -285,6 +321,8 @@ def check_error_paths(gcta, work):
             "REML",
             "--h2-limit",
             0,
+            "--out",
+            work / "errors" / "reml_envir_upper_limit",
         ],
         "hit upper limit",
     )
@@ -296,7 +334,7 @@ def check_error_paths(gcta, work):
         (
             "residual",
             ".fastGWA.fastGWA.residual",
-            ["--save-fastGWA-mlm-residual"],
+            ["--save-residual"],
             "can't write fastGWA-MLM parameters",
         ),
     ):
@@ -307,11 +345,12 @@ def check_error_paths(gcta, work):
             work / "errors",
             name,
             [
+                "fastgwa",
+                "mlm",
                 "--bfile",
                 prefix,
                 "--grm-sparse",
                 sparse,
-                "--fastGWA-mlm",
                 "--pheno",
                 pheno,
                 *options,
@@ -329,14 +368,14 @@ def check_error_paths(gcta, work):
             "text",
             "case_text",
             "case_text.fastGWA",
-            lambda out: ["--fastGWA-lr", "--pheno", pheno],
+            lambda out: ["fastgwa", "lr", "--bfile", prefix, "--pheno", pheno],
             "can't open",
         ),
         (
             "snpinfo",
             "case_snpinfo",
             "case_snpinfo.fastGWA.snpinfo",
-            lambda out: ["--fastGWA-lr", "--pheno", pheno, "--save-bin"],
+            lambda out: ["fastgwa", "lr", "--bfile", prefix, "--pheno", pheno, "--save-bin"],
             "can't open",
         ),
         (
@@ -344,7 +383,10 @@ def check_error_paths(gcta, work):
             "case_cinf",
             "case_cinf.fastGWA.cinf",
             lambda out: [
-                "--fastGWA-mlm",
+                "fastgwa",
+                "mlm",
+                "--bfile",
+                prefix,
                 "--grm-sparse",
                 sparse,
                 "--pheno",
@@ -358,14 +400,14 @@ def check_error_paths(gcta, work):
             "cphen",
             "case_cphen",
             "case_cphen.fastGWA.cphen",
-            lambda out: ["--fastGWA-lr", "--pheno", pheno, "--qcovar", qcovar, "--save-pheno"],
+            lambda out: ["fastgwa", "lr", "--bfile", prefix, "--pheno", pheno, "--qcovar", qcovar, "--save-pheno"],
             "failed to write",
         ),
         (
             "model_id",
             "case_model",
             "case_model.fastGWA.mdl.id",
-            lambda out: ["--fastGWA-lr", "--pheno", pheno, "--model-only"],
+            lambda out: ["fastgwa", "lr", "--bfile", prefix, "--pheno", pheno, "--model-only"],
             "failed to write",
         ),
         (
@@ -373,7 +415,10 @@ def check_error_paths(gcta, work):
             "case_inverse",
             "case_inverse.fastGWA.grm.id",
             lambda out: [
-                "--fastGWA-mlm-exact",
+                "fastgwa",
+                "exact",
+                "--bfile",
+                prefix,
                 "--grm-sparse",
                 sparse,
                 "--pheno",
@@ -390,7 +435,10 @@ def check_error_paths(gcta, work):
             "case_values",
             "case_values.fastGWA.grm.inv",
             lambda out: [
-                "--fastGWA-mlm-exact",
+                "fastgwa",
+                "exact",
+                "--bfile",
+                prefix,
                 "--grm-sparse",
                 sparse,
                 "--pheno",
@@ -411,7 +459,7 @@ def check_error_paths(gcta, work):
             gcta,
             work / "errors",
             f"blocked_{name}",
-            ["--bfile", prefix, *arguments(output_prefix), "--out", output_prefix],
+            [*arguments(output_prefix), "--out", output_prefix],
             diagnostic,
         )
 
@@ -421,11 +469,12 @@ def check_error_paths(gcta, work):
         work,
         "saved_inverse",
         [
+            "fastgwa",
+            "exact",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-exact",
             "--pheno",
             pheno,
             "--est-vg",
@@ -442,11 +491,12 @@ def check_error_paths(gcta, work):
         work,
         "direct_exact",
         [
+            "fastgwa",
+            "exact",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-exact",
             "--pheno",
             pheno,
             "--est-vg",
@@ -461,11 +511,12 @@ def check_error_paths(gcta, work):
         work,
         "loaded_inverse",
         [
+            "fastgwa",
+            "exact",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-exact",
             "--pheno",
             pheno,
             "--load-inv",
@@ -487,7 +538,7 @@ def check_error_paths(gcta, work):
         gcta,
         work,
         "sentinel_load",
-        ["--bfile", prefix, "--grm-sparse", sparse, "--fastGWA-mlm", "--pheno", pheno, "--load-inv", sentinel],
+        ["fastgwa", "mlm", "--bfile", prefix, "--grm-sparse", sparse, "--pheno", pheno, "--load-inv", sentinel],
     )
     log = Path(f"{loaded}.log").read_text(encoding="utf-8")
     assert "Performing simple regression via removing --grm-sparse" in log
@@ -503,11 +554,12 @@ def check_binary_features(gcta, work):
         work,
         "binary_joint",
         [
+            "fastgwa",
+            "binary",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-binary",
             "--pheno",
             pheno,
             "--qcovar",
@@ -535,11 +587,12 @@ def check_binary_features(gcta, work):
         work,
         "exact_nofilter",
         [
+            "fastgwa",
+            "exact",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-exact",
             "--pheno",
             pheno,
             "--nofilter",
@@ -557,18 +610,19 @@ def check_binary_features(gcta, work):
         work,
         "binary_envir",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--envir",
             binary_envir,
             "--qcovar",
             qcovar,
-            "--noSandwich",
+            "--no-sandwich",
             "--seed",
             12345,
         ],
@@ -577,13 +631,52 @@ def check_binary_features(gcta, work):
     assert "BETA_G_by_E" in header
 
 
-def check_burden_features(gcta, work):
+def check_burden_features(gcta, work, reference=None):
+    """Typed GLMM burden chain, differential against the pinned reference.
+
+    The binary GLMM model step and the load-model burden step run on both
+    sides and compare the saved model files and the GENE table byte for byte.
+    The reference crashes on burden second steps built from the LR/MLM/exact
+    models (docs/development/known_issues.md), so the LR negative case is a
+    typed-only contract: the typed command must fail with a clean runtime
+    error instead of a crash.
+    """
     work = Path(work)
     prefix, pheno, qcovar, markers = make_family(work)
     sparse = make_sparse(gcta, work, prefix)
-    binary_model = run_gcta(
-        gcta,
-        work,
+
+    def run_both(name, old_arguments, new_arguments):
+        if reference:
+            old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments)
+        else:
+            old_prefix = None
+            print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
+        new_prefix = run_gcta(
+            gcta,
+            work,
+            f"{name}_next",
+            new_arguments,
+            thread_flag="--threads",
+        )
+        return old_prefix, new_prefix
+
+    model_common_typed = [
+        "--bfile",
+        prefix,
+        "--grm-sparse",
+        sparse,
+        "--pheno",
+        pheno,
+        "--qcovar",
+        qcovar,
+        "--joint-covar",
+        "--mpheno",
+        2,
+        "--model-only",
+        "--seed",
+        12345,
+    ]
+    old_prefix, new_prefix = run_both(
         "binary_model",
         [
             "--bfile",
@@ -602,24 +695,33 @@ def check_burden_features(gcta, work):
             "--seed",
             12345,
         ],
+        ["fastgwa", "binary", *model_common_typed],
     )
-    model = Path(f"{binary_model}.fastGWA")
+    if old_prefix:
+        for suffix in (".fastGWA.mdl.bin2", ".fastGWA.mdl.id"):
+            assert Path(f"{old_prefix}{suffix}").read_bytes() == Path(f"{new_prefix}{suffix}").read_bytes(), (
+                f"Model artifact mismatch for {suffix}"
+            )
+    model = Path(f"{new_prefix}.fastGWA")
     genes = work / "genes.txt"
     genes.write_text(
         "gene chr start end strand\nG0 1 1001 1003 +\nGEMPTY 1 5001 5003 -\nGFLIP 1 1007 1020 +\nGLAST 1 3001 3050 +\n",
         encoding="utf-8",
     )
-    output = run_gcta(
-        gcta,
-        work,
+    burden_old, burden_new = run_both(
         "burden",
         ["--bfile", prefix, "--load-model", model, "--set-list", genes, "--burden"],
+        ["fastgwa", "load-model", model, "--bfile", prefix, "--set-list", genes, "--burden"],
     )
-    rows = read_table(f"{output}.fastGWA")
+    rows = read_table(f"{burden_new}.fastGWA")
     assert rows[0][0] == "GENE"
     assert rows[0][-1] == "CONVERGE"
     names = [row[0] for row in rows[1:]]
     assert "G0" in names and "GEMPTY" not in names and "GFLIP" in names
+    if burden_old:
+        assert Path(f"{burden_old}.fastGWA").read_bytes() == Path(f"{burden_new}.fastGWA").read_bytes(), (
+            "Burden GENE table differs from the pinned reference"
+        )
 
     empty_genes = work / "empty_genes.txt"
     empty_genes.write_text("gene chr start end strand\nGONE 9 1 2 +\n", encoding="utf-8")
@@ -627,9 +729,52 @@ def check_burden_features(gcta, work):
         gcta,
         work / "errors",
         "empty_gene_set",
-        ["--bfile", prefix, "--load-model", model, "--set-list", empty_genes, "--burden"],
+        [
+            "fastgwa",
+            "load-model",
+            model,
+            "--bfile",
+            prefix,
+            "--set-list",
+            empty_genes,
+            "--burden",
+            "--out",
+            work / "errors" / "empty_gene_set",
+        ],
         "can't find a valid gene",
     )
+
+    # The reference crashes on burden second steps over LR/MLM/exact models;
+    # the typed command must keep that a clean runtime error, not a SIGSEGV.
+    lr_model = run_gcta(
+        gcta,
+        work,
+        "lr_model",
+        ["fastgwa", "lr", "--bfile", prefix, "--pheno", pheno, "--model-only", "--seed", 12345],
+        thread_flag="--threads",
+    )
+    output = Path(work) / "lr_burden"
+    code = run_next(
+        gcta,
+        work,
+        "lr_burden",
+        [
+            "fastgwa",
+            "load-model",
+            Path(f"{lr_model}.fastGWA"),
+            "--bfile",
+            prefix,
+            "--set-list",
+            genes,
+            "--burden",
+            "--out",
+            "lr_burden",
+        ],
+    )
+    assert code == 1, f"LR-model burden: expected runtime exit 1, got {code}"
+    assert Path(f"{output}.log").exists(), "LR-model burden error did not create a log"
+    console = (work / "lr_burden.console").read_text(encoding="utf-8")
+    assert "Error" in console, f"Missing runtime diagnostic:\n{console}"
 
 
 def main():
@@ -638,6 +783,12 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
     work = Path(args.work)
     if args.scenario == "vg_estimators":
@@ -649,7 +800,7 @@ def main():
     elif args.scenario == "binary_features":
         check_binary_features(args.gcta, work)
     else:
-        check_burden_features(args.gcta, work)
+        check_burden_features(args.gcta, work, args.reference)
     print(f"Passed fastGWA matrix scenario: {args.scenario}")
 
 

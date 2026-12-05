@@ -13,12 +13,15 @@ HEBivariate unchanged: both entry points run the same workflow.
 """
 
 import argparse
+import os
 from pathlib import Path
 
 from gcta_runner import run_gcta
 from test_he_matrix import make_fixture, make_subset_grm, write_mgrm
 from test_new_cojo_cli import run_next
 from test_reml_matrix import write_subset_lists, write_two_trait
+
+_REFERENCE = None
 
 SCENARIOS = (
     "artifacts",
@@ -28,8 +31,13 @@ SCENARIOS = (
 HEREG = (".HEreg",)
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HEREG, threads=1, action="univariate"):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_pair(
+    gcta, work, name, old_arguments, new_arguments, suffixes=HEREG, threads=1, action="univariate", reference=None
+):
+    reference = _REFERENCE if reference is None else reference
+    old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads) if reference else None
+    if old_prefix is None:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -38,10 +46,12 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HEREG, t
         threads=threads,
         thread_flag="--threads",
     )
-    for suffix in suffixes:
-        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    if old_prefix:
+        for suffix in suffixes:
+            old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+            new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+            assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+
     print(f"Passed typed he {action} equivalence: {name}")
 
 
@@ -333,7 +343,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

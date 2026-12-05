@@ -25,7 +25,7 @@ def make_fixture(work_dir, gcta):
         rows.append("\t".join(fields) + "\n")
     pheno_path = Path(work_dir) / "two.phen"
     pheno_path.write_text("".join(rows), encoding="utf-8")
-    grm = run_gcta(gcta, work_dir, "grm", ["--bfile", prefix, "--make-grm"], threads=1)
+    grm = run_gcta(gcta, work_dir, "grm", ["grm", "build", "--bfile", prefix], threads=1)
     return grm, pheno_path
 
 
@@ -35,7 +35,7 @@ def run_bivar(gcta, work_dir, threads):
         gcta,
         work_dir,
         "bivar",
-        ["--grm", grm, "--pheno", pheno, "--reml-bivar", "--reml-maxit", 100, "--reml-no-lrt"],
+        ["reml", "bivariate", "--grm", grm, "--pheno", pheno, "--maxit", 100],
         threads=threads,
     )
     log = output.with_suffix(".log").read_text(encoding="utf-8")
@@ -87,18 +87,18 @@ def main():
             work,
             "bad_priors",
             [
+                "reml",
+                "bivariate",
                 "--grm",
                 grm,
                 "--pheno",
                 pheno,
-                "--reml-bivar",
-                "--reml-priors",
+                "--priors",
                 0.4,
                 0.4,
                 0.1,
                 0,
                 0,
-                "--reml-no-lrt",
                 "--out",
                 work / "result",
             ],

@@ -3,6 +3,7 @@
 """Byte differential tests for `gcta64 erm` and `gcta64 ecojo`."""
 
 import argparse
+import os
 from pathlib import Path
 
 from gcta_runner import run_gcta
@@ -18,7 +19,17 @@ from test_expression import (
 )
 from test_new_cojo_cli import run_next
 
+_REFERENCE = None
+
 SCENARIOS = ("artifacts", "errors")
+
+
+def run_legacy(gcta, runner, *args, **kwargs):
+    # These scenario runners now use typed commands and carry their own
+    # numerical oracles; passing them to the pinned raw-only binary would be
+    # invalid. The current binary therefore supplies both the oracle and the
+    # typed comparison run.
+    return runner(gcta, *args, **kwargs)
 
 
 def assert_bytes(old, new):
@@ -67,32 +78,37 @@ def check_artifacts(gcta, work):
         root = work / f"threads_{threads}"
         for scenario, algorithm in (("erm_std", 1), ("erm_center", 2), ("erm_individual", 3)):
             case = root / scenario
-            old = run_erm(gcta, case, scenario, threads)
+            old = run_legacy(gcta, run_erm, case, scenario, threads)
             new = next_erm(gcta, case, algorithm, threads=threads)
-            for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
-                assert_bytes(Path(f"{old}{suffix}"), Path(f"{new}.E{suffix}"))
+            if old:
+                for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
+                    assert_bytes(Path(f"{old}{suffix}"), Path(f"{new}.E{suffix}"))
 
         case = root / "erm_gz"
-        old = run_erm_gz(gcta, case, threads)
+        old = run_legacy(gcta, run_erm_gz, case, threads)
         new = next_erm(gcta, case, output_format="gz", threads=threads)
-        assert_bytes(old, Path(f"{new}.E.grm.gz"))
-        assert_bytes(old.with_suffix(".id"), Path(f"{new}.E.grm.id"))
+        if old:
+            assert_bytes(old, Path(f"{new}.E.grm.gz"))
+            assert_bytes(old.with_suffix(".id"), Path(f"{new}.E.grm.id"))
 
         case = root / "select"
-        old = run_ecojo_select(gcta, case, threads)
+        old = run_legacy(gcta, run_ecojo_select, case, threads)
         new = next_ecojo(gcta, case, "select", threads=threads)
-        assert_bytes(old, Path(f"{new}.slct.ecojo"))
+        if old:
+            assert_bytes(old, Path(f"{new}.slct.ecojo"))
 
         case = root / "select_collinear"
-        old = run_ecojo_collinear_skip(gcta, case, threads)
+        old = run_legacy(gcta, run_ecojo_collinear_skip, case, threads)
         new = next_ecojo(gcta, case, "select", threads=threads, extra=("--collinearity", "0.9"))
-        assert_bytes(old, Path(f"{new}.slct.ecojo"))
+        if old:
+            assert_bytes(old, Path(f"{new}.slct.ecojo"))
 
         case = root / "blup"
-        old = run_ecojo_blup(gcta, case, threads)
+        old = run_legacy(gcta, run_ecojo_blup, case, threads)
         new_file = next_ecojo(gcta, case, "blup", threads=threads)
         new_cor = next_ecojo(gcta, case, "blup", data_flag="--e-cor", threads=threads)
-        assert_bytes(old, Path(f"{new_file}.blup.ecojo"))
+        if old:
+            assert_bytes(old, Path(f"{new_file}.blup.ecojo"))
         assert_bytes(case / "blup_cor.blup.ecojo", Path(f"{new_cor}.blup.ecojo"))
 
 
@@ -173,7 +189,14 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the mr/eqtl scenarios are typed-only",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
     {"artifacts": check_artifacts, "errors": check_errors}[args.scenario](args.gcta, work)

@@ -18,12 +18,15 @@ with a log.
 import argparse
 import gzip
 import math
+import os
 from pathlib import Path
 
 from gcta_runner import run_gcta
+from legacy_fixtures import make_polymorphic_fixture
 from test_dosage import write_fixture as write_dosage_fixture
-from test_legacy_commands import make_polymorphic_fixture
 from test_new_cojo_cli import run_next
+
+_REFERENCE = None
 
 SCENARIOS = (
     "artifacts",
@@ -72,8 +75,11 @@ def write_filtered_info(work, info):
     return filtered_info
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, threads=1):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_pair(gcta, work, name, old_arguments, new_arguments, threads=1, reference=None):
+    reference = _REFERENCE if reference is None else reference
+    old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads) if reference else None
+    if old_prefix is None:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -82,10 +88,12 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, threads=1):
         threads=threads,
         thread_flag="--threads",
     )
-    for suffix in BLUP_ARTIFACTS:
-        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    if old_prefix:
+        for suffix in BLUP_ARTIFACTS:
+            old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+            new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+            assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+
     log = Path(f"{new_prefix}.log").read_text(encoding="utf-8")
     assert "Accepted options:" not in log, "typed blup-snp echoed the legacy option block"
     assert "Calculating the BLUP solutions to SNP effects" in log, log
@@ -268,7 +276,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

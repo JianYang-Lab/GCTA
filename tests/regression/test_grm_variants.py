@@ -1,13 +1,26 @@
 #!/usr/bin/env python3
 
+"""GRM existing-file and partition edge scenarios on the typed commands.
+
+Happy paths run `grm build`, `grm prune-big-k` and `grm cutoff`; the retired
+raw spellings still run on the pinned legacy reference binary (configured via
+--reference or GCTA_LEGACY_REFERENCE) for a byte comparison of the primary
+artifacts, skipped with a notice when no reference is configured. The
+partition-error rows pin the typed usage contract: invalid combinations exit
+2 before a log exists instead of the retired raw-parser diagnostics.
+"""
+
 import argparse
+import os
+import subprocess
 from pathlib import Path
 
 from gcta_runner import run_gcta
 from plink import synthetic_markers, write_plink
-from test_errors import expect_error
 
 SCENARIOS = ("keep_remove", "partition_errors", "cutoff_without_counts", "prune_value")
+
+_REFERENCE = None
 
 
 def make_fixture(work, sample_count=8, marker_count=12):
@@ -17,19 +30,47 @@ def make_fixture(work, sample_count=8, marker_count=12):
 
 
 def make_grm(gcta, work, name="source"):
+    """Feeds the scenarios with the typed v2 builder: the original rows were
+    the bare `--make-grm` trigger, not a legacy-only construction spelling."""
     prefix, ids = make_fixture(work)
-    grm = run_gcta(gcta, work, name, ["--bfile", prefix, "--make-grm"])
-    return grm, ids
+    output = run_gcta(
+        gcta,
+        work,
+        name,
+        ["grm", "build", "--bfile", prefix, "--part", "1", "1"],
+        thread_flag="--threads",
+    )
+    if _REFERENCE:
+        legacy = run_gcta(_REFERENCE, work, f"{name}_legacy", ["--bfile", prefix, "--make-grm"])
+        for suffix in ("grm.id", "grm.bin", "grm.N.bin"):
+            assert Path(f"{legacy}.{suffix}").read_bytes() == Path(f"{output}.part_1_1.{suffix}").read_bytes(), (
+                f"Artifact mismatch for {name} {suffix}"
+            )
+    return Path(f"{output}.part_1_1"), ids
 
 
-def expect_v2_error(gcta, work, name, arguments, diagnostic):
+def expect_usage_error(gcta, work, name, arguments):
+    """Pins the typed usage contract: exit 2 before a log exists."""
     work = Path(work)
-    try:
-        expect_error(gcta, work, name, arguments)
-    finally:
-        console = (work / f"{name}.console").read_text(encoding="utf-8")
-        assert "Accepted options:" not in console, f"Unexpected legacy fallback: {name}"
-    assert diagnostic in console, f"Missing diagnostic {diagnostic!r} for {name}:\n{console}"
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments), "--threads", "1"]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage error exit 2, got {result.returncode}"
+    assert "error" in result.stdout.lower(), f"Missing error diagnostic: {name}"
+    assert not Path(work / f"{name}.log").exists(), f"{name}: usage error created a log file"
 
 
 def check_keep_remove(gcta, work):
@@ -49,11 +90,23 @@ def check_keep_remove(gcta, work):
         gcta,
         work,
         "subset",
-        ["--grm", grm, "--keep", keep, "--remove", remove, "--make-bK", 0.99],
+        ["grm", "prune-big-k", "--grm", grm, "--threshold", 0.99, "--keep", keep, "--remove", remove],
+        thread_flag="--threads",
     )
+    if _REFERENCE:
+        legacy = run_gcta(
+            _REFERENCE,
+            work,
+            "subset_legacy",
+            ["--grm", grm, "--keep", keep, "--remove", remove, "--make-bK", 0.99, "--save-ram"],
+        )
+        for suffix in ("grm.id", "grm.bin", "grm.N.bin"):
+            assert Path(f"{legacy}.{suffix}").read_bytes() == Path(f"{output}.{suffix}").read_bytes(), (
+                f"Artifact mismatch for subset {suffix}"
+            )
     log = Path(f"{output}.log").read_text(encoding="utf-8")
-    assert "Get 5 samples from list" in log
-    assert "Get 1 samples from list" in log
+    assert "5 individuals are kept from" in log
+    assert "1 individuals are removed from" in log
     assert "Accepted options:" not in log
 
     expected_ids = "".join(f"{id_rows[index][0]}\t{id_rows[index][1]}\n" for index in kept)
@@ -66,22 +119,17 @@ def check_partition_errors(gcta, work):
     work = Path(work)
     prefix, _ = make_fixture(work)
     cases = (
-        ("non_integer", ["--make-grm-part", "abc", 1], "can only deal with integer value."),
-        ("zero_parts", ["--make-grm-part", 0, 1], "arguments should be >= 1"),
-        ("part_before_total", ["--make-grm-part", 1, 2], "can't be smaller than the 2nd parameter"),
-        (
-            "missing_argument",
-            ["--make-grm-part", 2],
-            "takes two arguments: the number of total parts and the part number",
-        ),
+        ("non_integer", ["abc", 1]),
+        ("zero_parts", [0, 1]),
+        ("part_before_total", [1, 2]),
+        ("missing_argument", [2]),
     )
-    for name, arguments, diagnostic in cases:
-        expect_v2_error(
+    for name, part_arguments in cases:
+        expect_usage_error(
             gcta,
             work / "errors",
             name,
-            ["--bfile", prefix, *arguments],
-            diagnostic,
+            ["grm", "build", "--bfile", prefix, "--part", *part_arguments, "--out", work / "errors" / name],
         )
 
 
@@ -89,7 +137,19 @@ def check_cutoff_without_counts(gcta, work):
     work = Path(work)
     grm, _ = make_grm(gcta, work, "no_counts_source")
     Path(f"{grm}.grm.N.bin").unlink()
-    output = run_gcta(gcta, work, "pruned", ["--grm", grm, "--make-grm", "--grm-cutoff", 0.05])
+    output = run_gcta(
+        gcta,
+        work,
+        "pruned",
+        ["grm", "cutoff", "--grm", grm, "--grm-cutoff", 0.05],
+        thread_flag="--threads",
+    )
+    if _REFERENCE:
+        legacy = run_gcta(_REFERENCE, work, "pruned_legacy", ["--grm", grm, "--make-grm", "--grm-cutoff", 0.05])
+        for suffix in ("grm.id", "grm.bin"):
+            assert Path(f"{legacy}.{suffix}").read_bytes() == Path(f"{output}.{suffix}").read_bytes(), (
+                f"Artifact mismatch for pruned {suffix}"
+            )
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "There is no" in log
     assert Path(f"{output}.grm.bin").exists()
@@ -101,8 +161,30 @@ def check_cutoff_without_counts(gcta, work):
 def check_prune_value(gcta, work):
     work = Path(work)
     grm, _ = make_grm(gcta, work, "value_source")
-    direct = run_gcta(gcta, work, "direct", ["--grm", grm, "--make-bK-sparse", 0.05])
-    valued = run_gcta(gcta, work, "valued", ["--grm", grm, "--make-bK-sparse", 0.05, 0.5])
+    direct = run_gcta(
+        gcta,
+        work,
+        "direct",
+        ["grm", "prune-big-k", "--grm", grm, "--threshold", 0.05, "--sparse"],
+        thread_flag="--threads",
+    )
+    valued = run_gcta(
+        gcta,
+        work,
+        "valued",
+        ["grm", "prune-big-k", "--grm", grm, "--threshold", 0.05, "--sparse", "--set-value", 0.5],
+        thread_flag="--threads",
+    )
+    if _REFERENCE:
+        direct_legacy = run_gcta(_REFERENCE, work, "direct_legacy", ["--grm", grm, "--make-bK-sparse", 0.05])
+        valued_legacy = run_gcta(
+            _REFERENCE,
+            work,
+            "valued_legacy",
+            ["--grm", grm, "--make-bK-sparse", 0.05, 0.5],
+        )
+        assert Path(f"{direct_legacy}.grm.sp").read_bytes() == Path(f"{direct}.grm.sp").read_bytes()
+        assert Path(f"{valued_legacy}.grm.sp").read_bytes() == Path(f"{valued}.grm.sp").read_bytes()
     direct_rows = [line.split() for line in Path(f"{direct}.grm.sp").read_text().splitlines()]
     valued_rows = [line.split() for line in Path(f"{valued}.grm.sp").read_text().splitlines()]
     assert len(direct_rows) > 8
@@ -120,7 +202,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work)
     if args.scenario == "keep_remove":
         check_keep_remove(args.gcta, work)

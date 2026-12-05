@@ -12,9 +12,11 @@
 namespace cli {
 namespace {
 
-void add_shared_options(CLI::App& sub, SimulationCommand& command) {
+void add_shared_options(CLI::App& sub, SimulationCommand& command, DosageOptionValues& dosage_values) {
     add_out_option(sub, command.runtime_);
-    add_genotype_input_options(sub, command.input_);
+    // The raw simulation dispatch read the dosage sources through the shared
+    // data slice alongside the PLINK input.
+    add_dosage_input_options(sub, command.input_, command.dosage_, dosage_values);
     add_autosome_num_option(sub, command.input_);
     add_threads_option(sub, command.runtime_);
     sub.add_option("--causal", command.causal_file_, "File of causal loci and optional effects")
@@ -59,11 +61,12 @@ SimulationParseResult parse_simulation_command(int argc, char* argv[]) {
     CLI::App app{"GWAS simulation from real genotypes", "gcta64 simu"};
     app.require_subcommand(1);
 
+    DosageOptionValues dosage_values;
     auto* qt = app.add_subcommand("qt", "Simulate a quantitative trait");
-    add_shared_options(*qt, command);
+    add_shared_options(*qt, command, dosage_values);
 
     auto* cc = app.add_subcommand("cc", "Simulate a case-control trait");
-    add_shared_options(*cc, command);
+    add_shared_options(*cc, command, dosage_values);
     cc->add_option("cases", command.case_count_, "Number of cases")->required()->check(CLI::Range(10, std::numeric_limits<int>::max()));
     cc->add_option("controls", command.control_count_, "Number of controls")->required()->check(CLI::Range(10, std::numeric_limits<int>::max()));
     cc->add_option("--prevalence", command.prevalence_, "Disease prevalence")
@@ -102,8 +105,13 @@ SimulationParseResult parse_simulation_command(int argc, char* argv[]) {
 
     command.action_ = used == qt ? SimulationAction::Qt : SimulationAction::Cc;
     command.seed_set_ = used->get_option("--seed")->count() > 0;
+    resolve_dosage_input(dosage_values, command.dosage_);
 
     std::string error = shared_error(*used, command);
+    if (error.empty() && command.dosage_.dose_file_.empty() &&
+        (used->get_option("--imput-rsq")->count() > 0 || used->get_option("--update-imput-rsq")->count() > 0)) {
+        error = "--imput-rsq and --update-imput-rsq require dosage input";
+    }
     if (error.empty() && used == cc && !std::isfinite(command.prevalence_)) {
         error = "--prevalence must be a finite value in [0.0001, 0.5]";
     }

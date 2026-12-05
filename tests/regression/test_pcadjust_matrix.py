@@ -1,29 +1,74 @@
 #!/usr/bin/env python3
 
-"""PC-adjust (--gwas-adj-pc) quality-control matrix.
+"""PC-adjust quality-control matrix on the typed `gwas-adj-pc` command.
 
 The focused gwas-adj-pc scenario exercises the overlapping fixture and the
 5%-limit failures.  This matrix drives the non-fatal QC branches: one SNP
 without any allele frequency, one SNP with a large reference-frequency
 difference and one SNP with missing standard error, each below the legacy 5%
-limit, plus negative phenotypic-variance diagnostics.
+limit, plus negative phenotypic-variance diagnostics. The retired raw
+spelling runs on the pinned legacy reference binary when one is configured
+via --reference or GCTA_LEGACY_REFERENCE and its artifacts must match the
+typed run byte for byte, skipped with a notice otherwise.
 """
 
 import argparse
+import gzip
 import math
+import os
 from pathlib import Path
 
-from gcta_runner import read_table
-from plink import synthetic_markers, write_plink
-from test_legacy_commands import (
+from gcta_runner import read_table, run_gcta
+from legacy_fixtures import (
     PC_ADJUST_FREQUENCY_ERROR,
     PC_ADJUST_MISSING_FREQUENCY_ERROR,
     run_pc_adjust,
     run_pc_adjust_error,
     write_eigen_files,
 )
+from plink import synthetic_markers, write_plink
 
-SCENARIOS = ("nonfatal_qc", "negative_variance", "missing_metafile", "repeatability")
+_REFERENCE = None
+
+
+def run_legacy_pc_adjust(work, name, prefix, pcs, file_list_dir):
+    """One retired raw spelling on the pinned reference binary."""
+    return run_gcta(
+        _REFERENCE,
+        Path(work) / name,
+        "pcadj_legacy",
+        [
+            "--bfile",
+            prefix,
+            "--pc-loading",
+            pcs,
+            "--gwas-adj-pc",
+            Path(file_list_dir) / "pcadjust.txt",
+            "--gwas-adj-pc-wind",
+            10000,
+        ],
+    )
+
+
+def compare_pc_adjust_artifacts(legacy_prefix, typed_prefix):
+    """Byte-compares the QC side effects against the pinned reference.
+
+    This matrix deliberately feeds the NA-standard-error row, the NA-dependent
+    missing-ID case population_pc.md excludes from byte-pinning: the reference
+    shifts the adjusted .pcadj.cma values by one row on such input, while the
+    typed workflow keeps the summary alignment. The QC side effects still
+    match byte for byte."""
+    if legacy_prefix is None:
+        return
+    for suffix in (".badsnps", ".freq.badsnps", ".miss_freq.badsnps"):
+        legacy_path = Path(f"{legacy_prefix}{suffix}")
+        typed_path = Path(f"{typed_prefix}{suffix}")
+        assert legacy_path.exists() == typed_path.exists(), f"Artifact existence mismatch for {suffix}"
+        if legacy_path.exists():
+            assert legacy_path.read_bytes() == typed_path.read_bytes(), f"Artifact mismatch for {suffix}"
+
+
+SCENARIOS = ("nonfatal_qc", "negative_variance", "missing_metafile", "repeatability", "gz_inputs")
 SAMPLE_COUNT = 8
 MARKER_COUNT = 30
 
@@ -108,6 +153,11 @@ def scenario_nonfatal_qc(gcta, work):
     write_summary(covariate, covariate_rows)
 
     output = run_pc_adjust(gcta, work, "qc", prefix, pcs, target, covariate)
+    if _REFERENCE:
+        legacy = run_legacy_pc_adjust(work, "qc", prefix, pcs, work / "qc")
+        compare_pc_adjust_artifacts(legacy, output)
+    else:
+        print("SKIP: qc: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     assert Path(f"{output}.freq.badsnps").read_text(encoding="utf-8") == "rs0\n"
     assert Path(f"{output}.miss_freq.badsnps").read_text(encoding="utf-8") == "rsMissingFreq\n"
     bad_snp = f"rs{MARKER_COUNT - 1}"
@@ -147,11 +197,29 @@ def scenario_negative_variance(gcta, work):
     assert not Path(f"{output}.pcadj.cma").exists()
 
 
+def scenario_gz_inputs(gcta, work):
+    work = Path(work)
+    prefix, pcs, target, covariate, _, _ = make_fixture(work)
+    plain = run_pc_adjust(gcta, work, "plain", prefix, pcs, target, covariate)
+    gz_target = work / "target.ma.gz"
+    gz_covariate = work / "covariate.ma.gz"
+    gz_target.write_bytes(gzip.compress(target.read_bytes()))
+    gz_covariate.write_bytes(gzip.compress(covariate.read_bytes()))
+    compressed = run_pc_adjust(gcta, work, "compressed", prefix, pcs, gz_target, gz_covariate)
+    assert Path(f"{plain}.pcadj.cma").read_bytes() == Path(f"{compressed}.pcadj.cma").read_bytes()
+    print("Passed PC-adjust gzip input scenario")
+
+
 def scenario_repeatability(gcta, work):
     work = Path(work)
     prefix, pcs, target, covariate, _, _ = make_fixture(work)
     first = run_pc_adjust(gcta, work, "first", prefix, pcs, target, covariate)
     second = run_pc_adjust(gcta, work, "second", prefix, pcs, target, covariate)
+    if _REFERENCE:
+        legacy_first = run_legacy_pc_adjust(work, "first", prefix, pcs, work / "first")
+        compare_pc_adjust_artifacts(legacy_first, first)
+    else:
+        print("SKIP: repeatability: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     for suffix in (".pcadj.cma", ".badsnps", ".freq.badsnps", ".miss_freq.badsnps"):
         first_path = Path(f"{first}{suffix}")
         second_path = Path(f"{second}{suffix}")
@@ -181,13 +249,22 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work).resolve()
     {
         "nonfatal_qc": scenario_nonfatal_qc,
         "negative_variance": scenario_negative_variance,
         "missing_metafile": scenario_missing_metafile,
         "repeatability": scenario_repeatability,
+        "gz_inputs": scenario_gz_inputs,
     }[args.scenario](args.gcta, work)
     print(f"Passed PC-adjust matrix scenario: {args.scenario}")
 

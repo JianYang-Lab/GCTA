@@ -14,6 +14,7 @@ and a log.
 """
 
 import argparse
+import os
 from pathlib import Path
 
 from gcta_runner import run_gcta
@@ -24,6 +25,8 @@ from test_mtcojo import make_fixture as make_mtcojo_fixture
 from test_mtcojo import run_beta_heidi_global, run_clump_ld_prune, run_qc_badsnps, run_reference_index_zero
 from test_mtcojo import run_output as run_mtcojo_output
 from test_new_cojo_cli import run_next
+
+_REFERENCE = None
 
 SCENARIOS = ("artifacts", "errors")
 
@@ -292,7 +295,14 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the mr/eqtl scenarios are typed-only",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

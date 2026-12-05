@@ -1,14 +1,12 @@
 # GRM build — new CLI specification
 
-> **Status: migration — only the core build command is implemented.** The
+> **Status: implemented.** The The
 > command specified here is shipped as `gcta64 grm build ...`: the
 > typed entry parses the new option names with its own
 > parser and runs the same `GRMConstructionWorkflow` directly. The target
-> syntax stays the one documented below; since the Phase-1 entry
-> switch the typed command is the top-level entry and the former `next`
-> prefix is retired.
-> The legacy raw flags keep the legacy parser, diagnostics and
-> byte-identical behavior of the reference binary,
+> syntax stays the one documented below; the typed command is the
+> top-level entry and the former `next` prefix is retired.
+> > byte-identical behavior of the reference binary,
 > and the separate v2 GRM path of the bare `--make-grm` trigger is specified
 > by the separate [GRM v2 family](grm_v2.md).
 > Nothing in this file changes scientific behavior; the semantics described
@@ -24,7 +22,7 @@ construction action only. The core GRM input and manipulation operations are
 specified separately in [GRM input operations](grm_input.md). The v2
 partition and sparse-construction capabilities, deferred when this slice
 shipped, are now implemented by the separate [GRM v2 family](grm_v2.md)
-(`gcta64 grm build --part/--sparse-cutoff`); REML/MLMA and the post-migration
+(`gcta64 grm build --part/--sparse-cutoff`); REML/MLMA and the later
 subcommand spelling are independent families.
 
 ## Command syntax
@@ -203,28 +201,28 @@ below exist in `ctest --show-only` today.
 
 | New CLI capability | Legacy invocation under test | Oracle ctest |
 |---|---|---|
-| `build` binary (default, `-v1`/`-bin` spellings) | `--make-grm-v1` / `--make-grm-bin` | `grm.standard`, `cli.legacy_commands.make-grm-formats` |
-| `--algorithm 1` | `--make-grm-alg 1` | `grm.weighted`, `cli.legacy_commands.make-grm-formats` |
+| `build` binary (default, `-v1`/`-bin` spellings) | `--make-grm-v1` / `--make-grm-bin` | `grm.standard`, `cli.typed_grm.artifacts` |
+| `--algorithm 1` | `--make-grm-alg 1` | `grm.weighted`, `cli.typed_grm.artifacts` |
 | missing values, marker counts | same triggers on missing-data fixtures | `grm.missing` |
 | thread invariance | same triggers at 1/4 threads | `grm.threads` |
-| `--output-format gz` | `--make-grm-gz` | `cli.legacy_commands.make-grm-formats` |
-| `--dominance` (+ `.d.grm` set) | `--make-grm-d-bin` / `-d-v1` / `--dominance` | `grm.dominance`, `cli.legacy_commands.make-grm-d-formats` |
-| `--xchr` (+ `--update-sex`) | `--make-grm-xchr-bin` | `grm.xchr`, `cli.legacy_commands.make-grm-xchr-formats` |
-| `--inbred` | `--make-grm-inbred-bin` | `cli.legacy_commands.make-grm-inbred-formats` |
-| `--f3-diagonal` | `--make-grm-f3`, and both f3+gz orders | `cli.legacy_commands.make-grm-formats` |
+| `--output-format gz` | `--make-grm-gz` | `cli.typed_grm.artifacts` |
+| `--dominance` (+ `.d.grm` set) | `--make-grm-d-bin` / `-d-v1` / `--dominance` | `grm.dominance`, `cli.typed_grm.artifacts` |
+| `--xchr` (+ `--update-sex`) | `--make-grm-xchr-bin` | `grm.xchr`, `cli.typed_grm.artifacts` |
+| `--inbred` | `--make-grm-inbred-bin` | `cli.typed_grm.artifacts` |
+| `--f3-diagonal` | `--make-grm-f3`, and both f3+gz orders | `cli.typed_grm.artifacts` |
 | `--subpopulation-file` | `--sub-popu` | `grm.subpopulation`, `workflow.fst` |
 | shared filters (`--extract`, `--maf`, `--mbfile`, `--autosome`) | same flags with `--make-grm-v1` | `grm.keep_remove`, `format.mbfile` |
-| option validation (legacy values) | invalid `--make-grm-alg`/`--rm-high-ld` | `cli.flag_error.grm` |
+| option validation (legacy values) | invalid `--make-grm-alg`/`--rm-high-ld` | `cli.typed_grm.errors` |
 | implementation: parser contract | — | `cli.grm_cli` |
-| implementation: byte-identical artifacts | non-v2 triggers | `cli.next_grm.artifacts` |
-| implementation: help/usage/runtime contract | — | `cli.next_grm.errors` |
+| implementation: byte-identical artifacts | non-v2 triggers | `cli.typed_grm.artifacts` |
+| implementation: help/usage/runtime contract | — | `cli.typed_grm.errors` |
 
 The old oracle tests stay unchanged; they keep pinning the legacy surface
-that the migration period preserves. The implementation ctests added by this
+of the typed command tree. The implementation ctests added by this
 slice:
 
 | Implementation ctest | Pins |
 |---|---|
 | `cli.grm_cli` | parser: defaults, typed mapping, shared options (both f3+gz spellings included), help (exit 0), usage errors (exit 2) |
-| `cli.next_grm.artifacts` | byte-identical `grm.bin`/`grm.N.bin`/`grm.id`/`grm.gz` artifacts vs the equivalent non-v2 legacy invocations, across algorithm 0/1, gz, dominance, xchr, inbred, f3 (both f3+gz legacy orders), shared filters, subpopulation, rm-high-ld, and 1/4-thread scenarios |
-| `cli.next_grm.errors` | help exits 0 without a log, usage errors exit 2 without a log, unknown/legacy options rejected, runtime failures exit 1 with a log |
+| `cli.typed_grm.artifacts` | byte-identical `grm.bin`/`grm.N.bin`/`grm.id`/`grm.gz` artifacts vs the equivalent non-v2 legacy invocations, across algorithm 0/1, gz, dominance, xchr, inbred, f3 (both f3+gz legacy orders), shared filters, subpopulation, rm-high-ld, and 1/4-thread scenarios |
+| `cli.typed_grm.errors` | help exits 0 without a log, usage errors exit 2 without a log, unknown/legacy options rejected, runtime failures exit 1 with a log |

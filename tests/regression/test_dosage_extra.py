@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
 
+"""MACH dosage conversion regression through the typed data commands.
+
+`data make-bed` and `data recode` carry the MACH dosage sources (plain and
+gzip); the converted PLINK fileset and the individual-major matrix are
+checked against the dosage fixture at 1 and 4 threads.
+"""
+
 import argparse
 import gzip
 from pathlib import Path
@@ -24,7 +31,7 @@ def check_make_bed(gcta, work, threads, compress=False):
         gcta,
         work,
         "bed",
-        [option, dose, info, "--make-bed"],
+        ["data", "make-bed", option, dose, info],
         threads=threads,
     )
     expected = Path(work) / "expected" / "reference"
@@ -44,7 +51,7 @@ def check_recode(gcta, work, threads):
         gcta,
         work,
         "recode",
-        ["--dosage-mach", dose, info, "--recode"],
+        ["data", "recode", "--dosage-mach", dose, info, "--method", "raw"],
         threads=threads,
     )
     with gzip.open(output.with_suffix(".xmat.gz"), "rt", encoding="utf-8") as stream:

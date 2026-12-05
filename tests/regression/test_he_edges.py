@@ -27,7 +27,7 @@ def check_empty_grm(gcta, work):
     empty = work / "empty"
     empty.parent.mkdir(parents=True, exist_ok=True)
     write_empty_grm(empty)
-    output = run_gcta(gcta, work, "empty_grm", ["--grm", empty, "--pheno", pheno, "--HEreg"])
+    output = run_gcta(gcta, work, "empty_grm", ["he", "univariate", "--grm", empty, "--pheno", pheno])
     console = (work / "empty_grm.console").read_text(encoding="utf-8")
     assert "0 IDs are read from" in console, console
     assert "32 individuals are in common in these files." in console, console
@@ -43,7 +43,7 @@ def check_empty_grm(gcta, work):
             gcta,
             work,
             "duplicate_ids",
-            ["--grm", empty, "--pheno", duplicate, "--HEreg"],
+            ["he", "univariate", "--grm", empty, "--pheno", duplicate, "--out", work / "duplicate_ids"],
         )
     finally:
         console = (work / "duplicate_ids.console").read_text(encoding="utf-8")

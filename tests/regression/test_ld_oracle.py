@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 
-"""LD oracles for --ld-score, --ld-rsq-cutoff, --ld-score-adj, --ld-pruning-wind
-and --ld-i.
+"""LD numerical oracles for the typed score, prune and blocks commands.
 
 Squared correlations are computed directly from the genotype matrix (exact
 Pearson r^2 for the score paths).  The pruning path restates GCTA's legacy
 standardisation (x - mu) / sqrt(mu (1 - mu/2)) and the degree-based removal
-rule.  The --ld-i path checks that including the target SNP adds exactly one
-r^2 = 1 entry.
+rule.  The blocks path checks that including the target SNP (--include-q,
+the retired --ld-i) adds exactly one r^2 = 1 entry. The retired raw
+spellings run on the pinned legacy reference binary when one is configured
+via --reference or GCTA_LEGACY_REFERENCE and their artifacts must match the
+typed run byte for byte; without a reference the legacy side is skipped with
+a notice.
 """
 
 import argparse
 import math
+import os
 import random
 import statistics
 from pathlib import Path
@@ -22,6 +26,8 @@ from plink import write_plink
 
 SCENARIOS = ("score", "score_cutoff", "score_adjusted", "pruning", "ld_i")
 SEED = 20261210
+
+_REFERENCE = None
 
 
 def make_correlated_fixture(work, sample_count, marker_count, noise, prefix_name):
@@ -61,30 +67,57 @@ def check_score(rows, rsq, sample_count, cutoff, adjusted):
         assert_close(float(row[7]), 1.0 + mean * len(selected), f"rs{marker} ldscore")
 
 
+def run_ld(gcta, work, name, raw_arguments, typed_arguments, suffixes):
+    """Runs one retired raw row on the reference (if configured) and the typed
+    command on the current binary, comparing the named artifacts."""
+    if _REFERENCE:
+        legacy = run_gcta(_REFERENCE, work, f"{name}_legacy", raw_arguments)
+    else:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
+    output = run_gcta(gcta, work, name, ["ld", *typed_arguments], thread_flag="--threads")
+    if _REFERENCE:
+        for suffix in suffixes:
+            assert Path(f"{legacy}.{suffix}").read_bytes() == Path(f"{output}.{suffix}").read_bytes(), (
+                f"Artifact mismatch for {name} {suffix}"
+            )
+    return output
+
+
 def scenario_score(gcta, work):
     prefix, markers = make_correlated_fixture(work, 40, 12, 0.8, "score")
-    output = run_gcta(gcta, work, "score", ["--bfile", prefix, "--ld-score", "--ld-wind", 1000])
+    output = run_ld(
+        gcta,
+        work,
+        "score",
+        ["--bfile", prefix, "--ld-score", "--ld-wind", 1000],
+        ["score", "--bfile", prefix, "--window-kb", 1000],
+        ("score.ld",),
+    )
     check_score(score_rows(output), numerical_oracles.pairwise_rsq(markers), 40, 0.0, False)
 
 
 def scenario_score_cutoff(gcta, work):
     prefix, markers = make_correlated_fixture(work, 40, 12, 0.8, "cutoff")
-    output = run_gcta(
+    output = run_ld(
         gcta,
         work,
         "cutoff",
         ["--bfile", prefix, "--ld-score", "--ld-wind", 1000, "--ld-rsq-cutoff", 0.2],
+        ["score", "--bfile", prefix, "--window-kb", 1000, "--rsq-cutoff", 0.2],
+        ("score.ld",),
     )
     check_score(score_rows(output), numerical_oracles.pairwise_rsq(markers), 40, 0.2, False)
 
 
 def scenario_score_adjusted(gcta, work):
     prefix, markers = make_correlated_fixture(work, 40, 12, 0.8, "adjusted")
-    output = run_gcta(
+    output = run_ld(
         gcta,
         work,
         "adjusted",
         ["--bfile", prefix, "--ld-score", "--ld-score-adj", "--ld-wind", 1000],
+        ["score", "--bfile", prefix, "--adjust", "--window-kb", 1000],
+        ("score.ld",),
     )
     check_score(score_rows(output), numerical_oracles.pairwise_rsq(markers), 40, 0.0, True)
 
@@ -123,11 +156,13 @@ def pruning_kept(markers, cutoff):
 def scenario_pruning(gcta, work):
     prefix, markers = make_correlated_fixture(work, 40, 12, 0.9, "pruning")
     cutoff = 0.3
-    output = run_gcta(
+    output = run_ld(
         gcta,
         work,
         "pruning",
         ["--bfile", prefix, "--ld-pruning", cutoff, "--ld-pruning-wind", 1000],
+        ["prune", cutoff, "--bfile", prefix, "--window-kb", 1000],
+        ("prune.in",),
     )
     kept = pruning_kept(markers, cutoff)
     observed = Path(f"{output}.prune.in").read_text(encoding="utf-8").split()
@@ -176,18 +211,22 @@ def scenario_ld_i(gcta, work):
     prefix, markers = make_correlated_fixture(work, 60, 8, 0.5, "search")
     target = work / "target.txt"
     target.write_text("rs3\n", encoding="utf-8")
-    plain = run_gcta(
+    plain = run_ld(
         gcta,
         work,
         "plain",
         ["--bfile", prefix, "--ld", target, "--ld-wind", 1000],
+        ["blocks", target, "--bfile", prefix, "--window-kb", 1000],
+        ("rsq.ld", "snp.ld", "r.ld"),
     )
     check_ld_search(plain, markers, 3, include_self=False)
-    included = run_gcta(
+    included = run_ld(
         gcta,
         work,
         "included",
         ["--bfile", prefix, "--ld", target, "--ld-wind", 1000, "--ld-i"],
+        ["blocks", target, "--bfile", prefix, "--window-kb", 1000, "--include-q"],
+        ("rsq.ld", "snp.ld", "r.ld"),
     )
     check_ld_search(included, markers, 3, include_self=True)
 
@@ -198,7 +237,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
     checks = {

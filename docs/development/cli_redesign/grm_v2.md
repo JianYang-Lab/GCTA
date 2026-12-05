@@ -1,13 +1,16 @@
 # GRM v2 typed construction and big-K pruner — new CLI specification
 
-> **Status: migration — the v2 construction and big-K capabilities are
-> implemented.** The commands are shipped as the top-level `gcta64 grm ...`
-> entry since the Phase-1 entry switch: the typed entry parses the new
+> **Status: implemented.** The commands are shipped as the top-level `gcta64 grm ...`
+> entry and are the only way to drive the v2 construction and big-K
+> capabilities: the raw v2 trigger flags and the legacy dispatch have been
+> removed from the binary. The typed entry parses the new
 > option names with its own
 > parser and drives the existing v2 `GRM` module directly (`process_make_grm`
-> BLAS construction and `GRM::prune_fam`). They never construct canonical
-> legacy argv. Raw v2 flags, the legacy workflow paths and the reference
-> behavior stay unchanged. The machine-readable companion is the `grm_v2`
+> BLAS construction and `GRM::prune_fam`). It never constructs canonical
+> legacy argv. The pinned legacy reference binary (build-time
+> `GCTA_LEGACY_REFERENCE`) keeps the retired raw spellings and is used only
+> as the historical oracle of the typed differential tests. The
+> machine-readable companion is the `grm_v2`
 > family in `tests/cli_capability_ledger.json`, audited by
 > `tests/audit_cli_capability_ledger.py`
 > (`ctest -R cli.capability_ledger.audit`).
@@ -95,6 +98,14 @@ span, keeping an explicit `--chr` that stays inside `1..--autosome-num`
 (exclusive autosome span or one chromosome). The one ambiguous combination,
 `--autosome` plus an `--chr` outside the autosomes, is a parse-time usage
 error; the legacy parser resolved it differently depending on argv order.
+
+PGEN X-chromosome construction carries a documented scientific drift
+between HEAD and the pinned reference (known issue K22 in
+docs/development/known_issues.md): the typed builder reproduces HEAD raw,
+not the reference. The `pgen` X row of `cli.typed_grm.v2_artifacts` is
+therefore pinned by the independent numerical oracle instead of a pinned
+byte comparison; the BGEN X and all other BGEN/PGEN rows keep the normal
+reference-vs-typed differentials.
 
 Conflicts, all rejected at parse time (exit 2, no log):
 
@@ -238,7 +249,7 @@ the GRM values themselves. Errors are pinned separately:
 The underlying v2 behavior is additionally pinned by the existing
 `grm.partitions`, `grm.xchr`, `grm.sparse`, `grm.prune_value`,
 `grm.keep_remove`, `error.grm_partitions`, `cli.v2_flags.partitions` and
-`cli.legacy_commands.make-bk` tests. The implementation ctests of this
+`cli.typed_grm.operations` tests. The implementation ctests of this
 slice: `cli.grm_cli` and `cli.grm_input_cli` (parser contracts, including
-the typed v2 fields) plus `cli.next_grm.v2_artifacts` and
-`cli.next_grm.v2_errors` (the matrix above).
+the typed v2 fields) plus `cli.typed_grm.v2_artifacts` and
+`cli.typed_grm.v2_errors` (the matrix above).

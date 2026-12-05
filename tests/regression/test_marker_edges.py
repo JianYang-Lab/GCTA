@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
 
+"""Marker reader, chromosome-filter and LD edge cases on the typed tree.
+
+The BIM override rides `data make-bed` (its metadata slice), the chromosome
+value rejections are parse-time usage errors of `data freq`, the reference
+allele flip feeds `ld blocks`, and the zstd BGEN failures keep their runtime
+reader diagnostics under `data freq`.
+"""
+
 import argparse
 import ctypes
+import os
 import sqlite3
 import struct
+import subprocess
 from pathlib import Path
 
-from gcta_runner import read_floats, read_table, run_gcta
+from gcta_runner import read_table, run_gcta
 from plink import synthetic_markers, write_plink
 from test_errors import expect_error
 
@@ -19,20 +29,33 @@ def make_fixture(work, sample_count=8, marker_count=12):
     return prefix
 
 
-def expect_v2_error(gcta, work, name, arguments, diagnostic):
+def expect_rejection(gcta, work, name, arguments):
     work = Path(work)
-    try:
-        expect_error(gcta, work, name, arguments)
-    finally:
-        console = (work / f"{name}.console").read_text(encoding="utf-8")
-        assert "Accepted options:" not in console, f"Unexpected legacy fallback: {name}"
-    assert diagnostic in console, f"Missing diagnostic {diagnostic!r} for {name}:\n{console}"
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
 
 
 def check_bim_errors(gcta, work):
     work = Path(work)
     prefix = make_fixture(work)
-    reference = run_gcta(gcta, work, "reference", ["--bfile", prefix, "--make-grm"])
+    reference = run_gcta(gcta, work, "reference", ["data", "make-bed", "--bfile", prefix])
 
     bad = work / "bim"
     bad.mkdir(parents=True, exist_ok=True)
@@ -55,19 +78,23 @@ def check_bim_errors(gcta, work):
         ("illegal_distance", illegal_distance, "contains illegal distance value"),
     )
     for name, bim, diagnostic in cases:
-        expect_v2_error(
-            gcta,
-            work / "errors",
-            name,
-            ["--bfile", prefix, "--bim", bim, "--make-grm"],
-            diagnostic,
-        )
+        try:
+            expect_error(
+                gcta,
+                work / "errors",
+                name,
+                ["data", "make-bed", "--bfile", prefix, "--bim", bim, "--out", work / "errors" / name],
+            )
+        finally:
+            console = (work / "errors" / f"{name}.console").read_text(encoding="utf-8")
+            assert "Accepted options:" not in console, f"Unexpected legacy fallback: {name}"
+        assert diagnostic in console, f"Missing diagnostic {diagnostic!r} for {name}:\n{console}"
 
-    output = run_gcta(gcta, work, "mixed", ["--bfile", prefix, "--bim", mixed_width, "--make-grm"])
+    output = run_gcta(gcta, work, "mixed", ["data", "make-bed", "--bfile", prefix, "--bim", mixed_width])
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "have different elements, take care" in log
-    assert read_floats(f"{output}.grm.bin") == read_floats(f"{reference}.grm.bin")
-    assert read_floats(f"{output}.grm.N.bin") == read_floats(f"{reference}.grm.N.bin")
+    for suffix in (".bed", ".bim", ".fam"):
+        assert output.with_suffix(suffix).read_bytes() == reference.with_suffix(suffix).read_bytes(), suffix
     return output
 
 
@@ -75,39 +102,18 @@ def check_chromosome_errors(gcta, work):
     work = Path(work)
     prefix = make_fixture(work)
     cases = (
-        (
-            "autosome_numeric",
-            ["--autosome-num", "abc"],
-            "invalid autosome number",
-        ),
-        (
-            "autosome_multiple",
-            ["--autosome-num", 22, 23],
-            "multiple values in --autosome-num are not supported",
-        ),
-        (
-            "chr_numeric",
-            ["--chr", "abc"],
-            "non-numeric value specified for --chr",
-        ),
-        (
-            "chr_multiple",
-            ["--chr", "1", "2", "3"],
-            "multiple --chr flags are not supported",
-        ),
-        (
-            "chr_range",
-            ["--chr", 100],
-            "out of the accepted range",
-        ),
+        ("autosome_numeric", ["--autosome-num", "abc"]),
+        ("autosome_multiple", ["--autosome-num", 22, 23]),
+        ("chr_numeric", ["--chr", "abc"]),
+        ("chr_multiple", ["--chr", "1", "2", "3"]),
+        ("chr_range", ["--chr", 100]),
     )
-    for name, arguments, diagnostic in cases:
-        expect_v2_error(
+    for name, arguments in cases:
+        expect_rejection(
             gcta,
             work / "errors",
             name,
-            ["--bfile", prefix, "--freq", *arguments],
-            diagnostic,
+            ["data", "freq", "--bfile", prefix, *arguments, "--out", name],
         )
 
 
@@ -129,7 +135,19 @@ def check_ref_allele_ld(gcta, work):
         gcta,
         work,
         "flipped",
-        ["--bfile", prefix, "--update-ref-allele", references, "--ld", target, "--ld-wind", 1000, "--ld-sig", 1.0],
+        [
+            "ld",
+            "blocks",
+            target,
+            "--bfile",
+            prefix,
+            "--update-ref-allele",
+            references,
+            "--window-kb",
+            1000,
+            "--alpha",
+            1.0,
+        ],
     )
     log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert f"Reference alleles of {len(markers)} SNPs are updated" in log
@@ -239,13 +257,14 @@ def check_bgen_zstd_errors(gcta, work):
             work,
             "unknown_content_size",
             [
+                "data",
+                "freq",
                 "--bgen",
                 unknown.with_suffix(".bgen"),
                 "--sample",
                 unknown.with_suffix(".sample"),
                 "--out",
                 work / "unknown_content_size",
-                "--freq",
             ],
         )
     finally:
@@ -265,13 +284,14 @@ def check_bgen_zstd_errors(gcta, work):
             work,
             "truncated_frame",
             [
+                "data",
+                "freq",
                 "--bgen",
                 truncated.with_suffix(".bgen"),
                 "--sample",
                 truncated.with_suffix(".sample"),
                 "--out",
                 work / "truncated_frame",
-                "--freq",
             ],
         )
     finally:

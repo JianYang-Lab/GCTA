@@ -1,16 +1,14 @@
 # HE regression — new CLI specification
 
-> **Status: migration — the univariate and bivariate commands are
-> implemented.** The commands specified here are shipped as
+> **Status: implemented.** The commands specified here are shipped as
 > `gcta64 he univariate ...` and `gcta64 he bivariate ...`:
 > the typed entry parses the new option names with its own
 > parser and runs `he_analysis::run_univariate` or `he_analysis::run_bivariate`
 > directly, without a legacy argv detour, without reading PLINK genotypes and
 > without going through `LegacyRemlOptions`. The target syntax stays the one
-> documented below; since the Phase-1 entry switch the typed command is the
+> documented below; the typed command is the
 > top-level entry and the former `next` prefix is retired.
-> The legacy raw flags keep the legacy parser, diagnostics and
-> byte-identical behavior of the reference binary, and the separate REML
+> > byte-identical behavior of the reference binary, and the separate REML
 > and MLMA paths are unchanged. Nothing in this file changes scientific
 > behavior; the semantics described here are the existing workflow semantics
 > surfaced under new names, and the new-CLI artifacts are byte-identical to
@@ -189,26 +187,26 @@ below exist in `ctest --show-only` today.
 | New CLI capability | Legacy invocation under test | Oracle ctest |
 |---|---|---|
 | `univariate` default single-GRM fit | `--HEreg` | `analysis.he_matrix.regression_multigrm` |
-| `univariate` `--mpheno` trait column | `--mpheno 2 ... --HEreg` | `cli.next_he.artifacts` |
+| `univariate` `--mpheno` trait column | `--mpheno 2 ... --HEreg` | `cli.typed_he.artifacts` |
 | multi-GRM list | `--mgrm ... --HEreg` | `analysis.he_matrix.regression_multigrm` |
 | GRM sample-count mismatch | `--mgrm` with disagreeing GRMs | `analysis.he_matrix.grm_errors` |
-| `bivariate` default and explicit/swapped trait positions | bare `--HEreg-bivar`, `--HEreg-bivar 1 2`, `--HEreg-bivar 2 1` | `analysis.he_matrix.bivar_missing`, `cli.legacy_commands.hereg-bivar` |
-| `bivariate` trait validation (legacy values) | `--HEreg-bivar 1`, `--HEreg-bivar 2 2`, non-numeric | `cli.flag_error.reml` |
+| `bivariate` default and explicit/swapped trait positions | bare `--HEreg-bivar`, `--HEreg-bivar 1 2`, `--HEreg-bivar 2 1` | `analysis.he_matrix.bivar_missing`, `cli.typed_he.artifacts` |
+| `bivariate` trait validation (legacy values) | `--HEreg-bivar 1`, `--HEreg-bivar 2 2`, non-numeric | `cli.typed_reml.errors` |
 | `bivariate` multi-GRM list | `--mgrm ... --HEreg-bivar 1 2` | `analysis.he_matrix.bivar_multigrm` |
 | bivariate missing-trait handling | all-NA trait columns | `analysis.he_matrix.bivar_errors` |
 | implementation: parser contract | — | `cli.he_cli` |
-| implementation: byte-identical `.HEreg` | the equivalent legacy invocations | `cli.next_he.artifacts` |
-| implementation: help/usage/runtime contract | — | `cli.next_he.errors` |
+| implementation: byte-identical `.HEreg` | the equivalent legacy invocations | `cli.typed_he.artifacts` |
+| implementation: help/usage/runtime contract | — | `cli.typed_he.errors` |
 
 The old oracle tests stay unchanged; they keep pinning the legacy surface
-that the migration period preserves. The implementation ctests added by this
+of the typed command tree. The implementation ctests added by this
 slice:
 
 | Implementation ctest | Pins |
 |---|---|
 | `cli.he_cli` | parser: defaults, typed mapping (including the univariate `--mpheno` column), multi-GRM resolution, trait rules on both actions (bivariate rejects `--mpheno`), help (exit 0), usage errors (exit 2) including the legacy spellings and every unsupported option |
-| `cli.next_he.artifacts` | byte-identical `.HEreg` vs the equivalent legacy invocations, across univariate (default, `--mpheno 2`, threads, multi-GRM, keep/remove) and bivariate (default, explicit and swapped traits, multi-GRM, keep/remove) scenarios |
-| `cli.next_he.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, both GRM inputs, unknown/legacy/unsupported options, `--mpheno` rules on both actions, trait rules, thread and file checks), runtime failures exit 1 with a log |
+| `cli.typed_he.artifacts` | byte-identical `.HEreg` vs the equivalent legacy invocations, across univariate (default, `--mpheno 2`, threads, multi-GRM, keep/remove) and bivariate (default, explicit and swapped traits, multi-GRM, keep/remove) scenarios |
+| `cli.typed_he.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, both GRM inputs, unknown/legacy/unsupported options, `--mpheno` rules on both actions, trait rules, thread and file checks), runtime failures exit 1 with a log |
 
 MLMA and the remaining REML-family triggers are later slices: their legacy
 flags stay legacy-only, and no family claims them.

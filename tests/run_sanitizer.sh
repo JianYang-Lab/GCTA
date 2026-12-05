@@ -53,12 +53,11 @@ EOF
 chmod +x "${LSAN_WRAPPER}"
 
 echo "Running LSan on non-PGEN workflows, including BED genotype loading; the known PgenReader leak is not suppressed."
-python3 "${ROOT}/tests/regression/test_legacy_commands.py" \
+# Typed-only drivers: without --reference the differential scripts run the
+# typed side only (explicit SKIP notices), which is the leak-sensitive path.
+python3 "${ROOT}/tests/regression/test_new_ld_cli.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
-    --work "${LSAN_WORK}/ld-file" --scenario ld-file
-python3 "${ROOT}/tests/regression/test_ld_legacy.py" \
-    --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
-    --work "${LSAN_WORK}/ld-pruning" --scenario pruning
+    --work "${LSAN_WORK}/ld" --scenario artifacts
 python3 "${ROOT}/tests/regression/test_acat.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/acat" --scenario output

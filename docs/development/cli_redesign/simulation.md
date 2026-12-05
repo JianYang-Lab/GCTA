@@ -1,7 +1,7 @@
 # GWAS simulation — new CLI specification
 
-> **Status: migration.** The commands are the top-level `gcta64 simu
-> qt|cc ...` entry since the Phase-1 entry switch. CLI11 fills a typed `SimulationCommand`; the runner uses the
+> **Status: implemented.** The commands are the top-level `gcta64 simu
+> qt|cc ...` entry, and no other entry point remains. CLI11 fills a typed `SimulationCommand`; the runner uses the
 > shared PLINK loader and invokes `GWASSimulationWorkflow` directly.
 > Raw flags and v2 dispatch are unchanged; the former legacy `simu` subcommand
 spelling now routes to the typed entry.
@@ -86,7 +86,7 @@ simulation scenarios because the reference ignores the seed. That exception
 is not expanded and is not used by these new-versus-current differential
 tests. No scientific baseline or failure expectation is rewritten.
 
-Implementation tests are `cli.simulation_cli`, `cli.next_simu.artifacts` and
-`cli.next_simu.errors`; existing `workflow.simu_*` and error tests remain.
+Implementation tests are `cli.simulation_cli`, `cli.typed_simu.artifacts` and
+`cli.typed_simu.errors`; existing `workflow.simu_*` and error tests remain.
 The `simulation` family in `tests/cli_capability_ledger.json` is audited by
 `cli.capability_ledger.audit`.

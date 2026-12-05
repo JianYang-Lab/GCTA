@@ -1,10 +1,13 @@
 # Data — new CLI specification
 
-> **Status: migration.** These commands are the top-level `gcta64 data
-> ...` entry since the Phase-1 entry switch. They use CLI11 typed commands and call the `Geno` module, the shared
-> `GenotypeData` loaders and writers or `raw_illumina::convert` directly. Raw
-> flags, legacy subcommands and v2 dispatch are unchanged. No legacy argv
-> translation is involved.
+> **Status: implemented.** These commands are the top-level `gcta64 data
+> ...` entry and the only way to drive the data actions: the raw --flag
+> interface and the legacy subcommand spellings have been removed from the
+> binary. They use CLI11 typed commands and call the `Geno` module, the shared
+> `GenotypeData` loaders and writers or `raw_illumina::convert` directly. No
+> legacy argv translation is involved. The pinned legacy reference binary
+> (build-time `GCTA_LEGACY_REFERENCE`) keeps the retired raw spellings and is
+> used only as the historical oracle of the typed differential tests.
 
 ## Command syntax
 
@@ -16,6 +19,7 @@
     gcta64 data recode-transposed [options]
     gcta64 data sum-geno-x [options]
     gcta64 data raw-illumina <file-list> <summary> [options]
+    gcta64 data test-covar <template> [options]
 
 Exactly one action is required; the legacy trigger precedence that made raw
 combinations order-dependent cannot be expressed. `--out` is required. Help
@@ -27,15 +31,27 @@ reject by themselves. All spelling is lower-kebab-case.
 
 ## Shared input and filtering
 
-Every genotype-backed action (all actions except `raw-illumina`, which takes
-its two positional files instead and is the only exception to the source rule)
-requires exactly one genotype source:
+Every genotype-backed action requires exactly one genotype source:
 
-- `freq`, `freq-x`, `recode-transposed` and `sum-geno-x`: exactly one of
-  `--bfile` or `--mbfile`; dosage sources are rejected.
+- `freq`, `freq-x` and `recode-transposed`: exactly one of `--bfile`,
+  `--mbfile`, `--bgen <file>`, `--mbgen <list>`, `--pfile <prefix>` or
+  `--mbpfile <list>`. The MACH/BEAGLE dosage-file sources are rejected.
+- `sum-geno-x`: exactly one of `--bfile` or `--mbfile` (BGEN/PGEN rejected).
 - `make-bed`, `freq-v1` and `recode`: exactly one of `--bfile`, `--mbfile`,
-  `--dosage-mach <dose> <info>`, `--dosage-mach-gz <dose> <info>` or
-  `--dosage-beagle <dose> <info>`.
+  `--bgen <file>`, `--dosage-mach <dose> <info>`, `--dosage-mach-gz
+  <dose> <info>` or `--dosage-beagle <dose> <info>`. `--mbgen`, `--pfile`
+  and `--mbpfile` are usage errors on `make-bed` (see above).
+
+BGEN and PGEN sources select the v2 streaming readers on every action that
+accepts them. A BGEN source (`--bgen`) requires `--sample <file>`; PGEN
+sample sex comes from the `.psam`. Two boundaries are deliberate rejections
+rather than capabilities: `make-bed` accepts a single-file `--bgen` only
+(the pinned reference's `--mbgen` make-bed output is corrupt, and the raw
+PGEN make-bed runs produced no valid artifacts, so `--mbgen`, `--pfile` and
+`--mbpfile` are usage errors there), and `sum-geno-x` stays PLINK-only
+(`--bfile`/`--mbfile`) because the reference's BGEN/PGEN sum-geno-x products
+are wrong; both rejections are pinned in `cli.typed_data.artifacts` and
+`cli.typed_data.errors`.
 
 All genotype-backed actions accept `--keep`, `--remove`, `--extract`,
 `--exclude`, `--chr`, `--autosome`, `--autosome-num`, `--maf`,
@@ -54,6 +70,36 @@ dosage loaders have no chromosome or region handling, so `--chr`,
 `--autosome` and the four region windows are usage errors with a dosage
 source instead of silently ignored options; the single-SNP spellings
 `--extract-snp` and `--exclude-snp` stay available.
+
+## BGEN decoding and quality slice
+
+The BGEN-backed actions accept the decoding controls of the retired raw v2
+path: `--dosage-call` turns the per-SNP dosage into hard calls (with `d` the
+probability dosage in `[0,2]`, the call is 2 when `d > 1.5`, 0 when
+`d < 0.5`, otherwise 1), and `--hard-call-thresh <t>` (finite `[0,1]`,
+default 0.9) makes the probability-threshold hard calls it always made. `--geno <rate>` (finite
+`[0,1]`) and `--info <bound>` (finite `[0,1]`) are per-marker quality
+filters on the BGEN stream; `--max-maf`/`--maf` keep their shared-loader
+semantics. `make-bed` also routes a BGEN source through the v2 streaming
+writer, so BGEN input converts to PLINK with the same artifacts as a
+`--bfile` run.
+
+## Standalone covariate diagnostic
+
+    gcta64 data test-covar <template> [options]
+
+`test-covar` carries the standalone `--test-covar` diagnostic: it reads the
+template file (the sample-ID template that fixes the design rows) and the
+covariate slices `--qcovar`, `--covar`, `--rcovar`, `--envir` and
+`--covar-maxlevel`, prints the raw and mapped design matrices to the console
+and writes nothing but the log. `--out` is required and runtime failures
+(the loader diagnostics, "no covariate data is available for --test-covar."
+without any covariate slice) keep exit 1 with a log. It takes no genotype or
+phenotype input and no association is run; the joint
+`fastgwa lr --test-covar` association diagnostics stay on the fastGWA
+command and are pinned by `cli.typed_fastgwa.artifacts`. The matrix and
+failure diagnostics are pinned by the `covar.*` design-matrix scenarios
+(`tests/regression/test_covar.py`) and `pheno.matrix.*`.
 
 ## v2 metadata and phenotype options
 
@@ -90,14 +136,15 @@ single-SNP or region filter is a usage error.
 
 | Action | Backend | Action-specific options | Defaults and validation | Workflow operation |
 |---|---|---|---|---|
-| `make-bed` | v2 `Geno` for pure PLINK input; shared `GenotypeData` with a dosage source or a legacy single/region filter | metadata slice, legacy marker filters | `--geno` is not offered | `Geno::DataOperation::MakeBed` or `GenotypeData::save_plink` |
-| `freq` | v2 `Geno`, PLINK only | `--geno`, metadata slice | `--geno` finite `[0,1]`, default 1 | `Geno::DataOperation::Frequency` |
+| `make-bed` | v2 `Geno` for PLINK and BGEN/PGEN input; shared `GenotypeData` with a dosage source or a legacy single/region filter | metadata slice, legacy marker filters, BGEN decoding slice | `--geno` only with a BGEN source | `Geno::DataOperation::MakeBed` or `GenotypeData::save_plink` |
+| `freq` | v2 `Geno`, PLINK and BGEN/PGEN input | `--geno`, metadata slice, BGEN decoding slice | `--geno` finite `[0,1]`, default 1 | `Geno::DataOperation::Frequency` |
 | `freq-v1` | shared `GenotypeData`, all sources | legacy marker filters | none | `GenotypeData::save_freq(false)` |
-| `freq-x` | v2 `Geno`, PLINK only | `--geno`, metadata slice | `--geno` finite `[0,1]`, default 1 | `FrequencyX`: X chromosome pinned (`autosome-num+1`), unknown-sex samples excluded |
+| `freq-x` | v2 `Geno`, PLINK and BGEN input | `--geno`, metadata slice | `--geno` finite `[0,1]`, default 1 | `FrequencyX`: X chromosome pinned (`autosome-num+1`), unknown-sex samples excluded |
 | `recode` | shared `GenotypeData`, all sources | `--method`, legacy marker filters | `--method raw\|nomiss\|std`, default `raw`; `std` with dosage is a usage error | `GenotypeData::save_x_mat(nomiss, std)` |
-| `recode-transposed` | v2 `Geno`, PLINK only | `--method`, `--geno`, metadata slice | `--method` default `nomiss`; `--geno` finite `[0,1]`, default 1 | `RecodeRaw`/`RecodeNomiss`/`RecodeStd` |
+| `recode-transposed` | v2 `Geno`, PLINK and BGEN input | `--method`, `--geno`, metadata slice, BGEN decoding slice | `--method` default `nomiss`; `--geno` finite `[0,1]`, default 1 | `RecodeRaw`/`RecodeNomiss`/`RecodeStd` |
 | `sum-geno-x` | v2 `Geno`, PLINK only | metadata slice | `--geno` is not offered | `SumGenoX`: X chromosome pinned, genotypes summed by sex |
 | `raw-illumina` | `raw_illumina::convert` | `--gencall` | finite `[0,1]`, default 0.7 | raw report conversion |
+| `test-covar` | `Covar` module diagnostics | `--qcovar`, `--covar`, `--rcovar`, `--envir`, `--covar-maxlevel` | template positional; design matrices to console | `Covar::test_covar` |
 
 ## Legacy spellings and dead flags
 
@@ -115,6 +162,16 @@ single-SNP or region filter is a usage error.
 | `--raw-files <list>` | `data raw-illumina <file-list> <summary>` (first positional) |
 | `--raw-summary <file>` | `data raw-illumina <file-list> <summary>` (second positional; required) |
 | `--gencall` | `--gencall` on `raw-illumina` |
+| `--test-covar <template>` | `data test-covar <template>` (standalone diagnostic; the joint `fastgwa lr --test-covar` spelling is unchanged) |
+| `--bgen <file>` | `--bgen <file>` on `make-bed`/`freq`/`freq-x`/`recode-transposed` (requires `--sample`) |
+| `--mbgen <list>` | `--mbgen <list>` on `freq`/`freq-x`/`recode-transposed` (requires `--sample`); rejected on `make-bed` (corrupt reference output) |
+| `--pfile <prefix>` | `--pfile <prefix>` on `freq`/`freq-x`/`recode-transposed`; rejected on `make-bed` (no valid raw artifacts) |
+| `--mbpfile <list>` | `--mbpfile <list>` on the same actions; rejected on `make-bed` (no valid raw artifacts) |
+| `--sample <file>` | `--sample <file>` beside a BGEN source (rejected with every non-BGEN source) |
+| `--dosage-call` | `--dosage-call` on the BGEN-backed actions |
+| `--hard-call-thresh <t>` | `--hard-call-thresh <t>` on the BGEN-backed actions |
+| `--info <bound>` | `--info <bound>` BGEN quality filter |
+| `--geno <rate>` | `--geno <rate>` on `freq`/`freq-x`/`recode-transposed` and on `make-bed` with a BGEN source |
 | `--bfile2` | omitted |
 | `--ssq` | omitted |
 | `--dosage` | omitted; dosage input is spelled `--dosage-mach`, `--dosage-mach-gz` or `--dosage-beagle` |
@@ -153,9 +210,16 @@ threads; no numerical normalization or baseline rewrite is permitted.
 | `sum-geno-x` | `.sum` |
 | `raw-illumina` | `.map`, `.ped` |
 
-Implementation tests are `cli.data_cli`, `cli.next_data.artifacts` and
-`cli.next_data.errors`. Existing oracle tests remain unchanged, including all
-failure scenarios. The machine-readable companion is the `data` family in
+Implementation tests are `cli.data_cli`, `cli.typed_data.artifacts` and
+`cli.typed_data.errors`; the artifacts scenario carries the BGEN/PGEN
+reference-vs-typed differentials for `make-bed`/`freq`/`freq-x`/
+`recode-transposed` (soft-dosage default, `--dosage-call`,
+`--hard-call-thresh`, `--mbgen`/`--mbpfile` multi-file, compression and
+X-chromosome rows at representative thread counts) plus the missing-sample
+and invalid-sample-combination usage errors. Existing oracle tests remain
+unchanged, including all failure scenarios (`format.bgen_make_bed_dosage`
+and `format.pgen_hardcall` pin the same readers through the typed entry).
+The machine-readable companion is the `data` family in
 `tests/cli_capability_ledger.json`, checked by `cli.capability_ledger.audit`.
 
 ## Deferred capabilities

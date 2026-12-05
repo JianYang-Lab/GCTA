@@ -1,13 +1,24 @@
 #!/usr/bin/env python3
 
+"""GSMR regression on the typed `gsmr` command.
+
+`gcta64 gsmr <exposure-list> <outcome-list>` carries the direction, HEIDI,
+effect-plot and sample-overlap surface; the bxy tables, effect plots and
+pleiotropic-SNP artifacts keep their independent formulas. The absorbed
+`--gsmr-snp` alias and the invalid sample-overlap value are typed usage
+rejections, and the SNP-effect correlation mode no longer takes the LD score
+pair it never read.
+"""
+
 import argparse
 import gzip
 import math
+import os
+import subprocess
 from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
 from plink import write_plink
-from test_errors import expect_error
 from test_mtcojo import summary_statistics as overlap_summary_statistics
 from test_mtcojo import write_ld_scores
 
@@ -110,6 +121,30 @@ def compress_summary(source, destination, flip_index=None):
         stream.write("\n".join(lines) + "\n")
 
 
+def expect_rejection(gcta, work, name, arguments):
+    """A typed parse rejection: exit 2, no log, no legacy fallback banner."""
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
+
+
 def run_output(gcta, work_dir, threads, compressed_flip=False):
     prefix, exposures, outcomes = make_fixture(work_dir)
     if compressed_flip:
@@ -122,14 +157,14 @@ def run_output(gcta, work_dir, threads, compressed_flip=False):
         exposures.write_text(f"EXP {exposure_gz}\n", encoding="utf-8")
         outcomes.write_text(f"OUT {outcome_gz}\n", encoding="utf-8")
     arguments = [
-        "--bfile",
-        prefix,
-        "--gsmr-file",
+        "gsmr",
         exposures,
         outcomes,
-        "--gsmr-direction",
+        "--bfile",
+        prefix,
+        "--direction",
         2,
-        "--gsmr-snp-min",
+        "--snp-min",
         5,
         "--heidi-thresh",
         0,
@@ -172,17 +207,14 @@ def run_output(gcta, work_dir, threads, compressed_flip=False):
         )
 
     if not compressed_flip:
-        snp_min_index = arguments.index("--gsmr-snp-min")
-        alias_arguments = list(arguments)
-        alias_arguments[snp_min_index] = "--gsmr-snp"
-        alias_output = run_gcta(gcta, work_dir, "gsmr_alias", alias_arguments, threads=threads)
-        alias_console = Path(f"{alias_output}.console").read_text(encoding="utf-8")
-        assert "Accepted options:" not in alias_console
-        alias_log = Path(f"{alias_output}.log").read_text(encoding="utf-8")
-        assert "Options:" in alias_log
-        assert f"\n--gsmr-snp {arguments[snp_min_index + 1]}" in alias_log
-        assert "GSMR analyses completed." in alias_log
-        assert alias_output.with_suffix(".gsmr").read_bytes() == result.read_bytes()
+        # --snp-min absorbs the retired --gsmr-snp alias; the old spelling is
+        # a typed usage rejection now.
+        expect_rejection(
+            gcta,
+            work_dir,
+            "gsmr_alias_rejected",
+            [*arguments[: arguments.index("--snp-min")], "--gsmr-snp", 5, "--out", "gsmr_alias_rejected"],
+        )
     return result
 
 
@@ -227,7 +259,7 @@ def run_multi_trait(gcta, work_dir, threads):
         gcta,
         work_dir,
         "multi",
-        ["--bfile", prefix, "--gsmr-file", exposures, outcomes, "--gsmr-snp-min", 5, "--heidi-thresh", 0],
+        ["gsmr", exposures, outcomes, "--bfile", prefix, "--snp-min", 5, "--heidi-thresh", 0],
         threads=threads,
     )
     result = output.with_suffix(".gsmr")
@@ -268,7 +300,7 @@ def run_correlated(gcta, work_dir, threads):
         gcta,
         work_dir,
         "correlated",
-        ["--bfile", prefix, "--gsmr-file", exposures, outcomes, "--gsmr-snp-min", 5, "--heidi-thresh", 0],
+        ["gsmr", exposures, outcomes, "--bfile", prefix, "--snp-min", 5, "--heidi-thresh", 0],
         threads=threads,
     )
     result = output.with_suffix(".gsmr")
@@ -306,7 +338,7 @@ def run_heidi(gcta, work_dir, threads):
         gcta,
         work_dir,
         "heidi",
-        ["--bfile", prefix, "--gsmr-file", exposures, outcomes, "--gsmr-snp-min", 10],
+        ["gsmr", exposures, outcomes, "--bfile", prefix, "--snp-min", 10],
         threads=threads,
     )
     result = output.with_suffix(".gsmr")
@@ -371,27 +403,28 @@ def expected_overlap_result():
 
 def run_overlap(gcta, work_dir, algorithm, threads):
     prefix, exposures, outcomes, reference, weights = make_overlap_fixture(work_dir)
+    # The LD score pair is read by the LDSC sample-overlap mode only; the
+    # SNP-effect correlation mode rejects the pair it never read.
+    arguments = [
+        "gsmr",
+        exposures,
+        outcomes,
+        "--bfile",
+        prefix,
+        "--sample-overlap",
+        algorithm,
+        "--snp-min",
+        2,
+        "--heidi-thresh",
+        0,
+    ]
+    if algorithm == 0:
+        arguments.extend(("--ref-ld-chr", reference, "--w-ld-chr", weights))
     output = run_gcta(
         gcta,
         work_dir,
         "overlap",
-        [
-            "--bfile",
-            prefix,
-            "--gsmr-file",
-            exposures,
-            outcomes,
-            "--gsmr-so",
-            algorithm,
-            "--ref-ld-chr",
-            reference,
-            "--w-ld-chr",
-            weights,
-            "--gsmr-snp-min",
-            2,
-            "--heidi-thresh",
-            0,
-        ],
+        arguments,
         threads=threads,
     )
     result = output.with_suffix(".gsmr")
@@ -433,24 +466,24 @@ def expect_invalid_overlap(gcta, work_dir):
     work_dir = Path(work_dir)
     prefix, exposures, outcomes = make_fixture(work_dir)
     output = work_dir / "invalid"
-    expect_error(
+    # --sample-overlap is a typed 0/1 option: the invalid value fails the
+    # typed validation before any data is read.
+    expect_rejection(
         gcta,
         work_dir,
         "invalid",
         [
-            "--bfile",
-            prefix,
-            "--gsmr-file",
+            "gsmr",
             exposures,
             outcomes,
-            "--gsmr-so",
+            "--bfile",
+            prefix,
+            "--sample-overlap",
             2,
             "--out",
             output,
         ],
     )
-    console = (work_dir / "invalid.console").read_text(encoding="utf-8")
-    assert "--gsmr-so should be 0 (LD score regression) or 1" in console
 
 
 def main():

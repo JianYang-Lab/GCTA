@@ -33,9 +33,6 @@ class ECOJO {
   public:
     explicit ECOJO(std::string initial_output);
 
-    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
-    static void process_main();
-
     void load_expression(const ExpressionData& data);
     void load_correlation(const std::string& filename);
     void read_summary(const std::string& filename);

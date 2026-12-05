@@ -77,10 +77,14 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     std::string output_format = "binary";
     std::vector<int> partition;
     std::vector<double> sparse_cutoff;
+    DosageOptionValues dosage_values;
 
     auto* build = app.add_subcommand("build", "Build a genetic relationship matrix (GRM)");
     add_out_option(*build, command.runtime_);
-    add_genotype_input_options(*build, command.input_);
+    // The dosage sources run the GenotypeData-backed workflow like the raw
+    // --make-grm; BGEN/PGEN select the v2 BLAS builder automatically.
+    add_dosage_input_options(*build, command.input_, command.dosage_, dosage_values, false, true,
+                             true);
     add_update_sex_option(*build, command.input_);
     add_threads_option(*build, command.runtime_);
     build->add_option("--algorithm", command.algorithm_,
@@ -104,6 +108,14 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
         ->expected(0, 1);
     build->add_option("--geno", command.geno_rate_, "Genotype rate threshold for the v2 builder")
         ->check(CLI::Range(0.0, 1.0));
+    build->add_flag("--dosage-call", command.dosage_call_, "Use dosage calls for BGEN soft genotypes");
+    build->add_option("--hard-call-thresh", command.hard_call_thresh_,
+                      "BGEN hard-call probability threshold")
+        ->check(CLI::Range(0.0, 1.0));
+    build->add_option("--info", command.info_score_, "Filter SNPs below this imputation INFO score")
+        ->check(CLI::Range(0.0, 1.0));
+    build->add_option("--dc", command.dos_dc_, "Dosage compensation: -1 equal variance, 0 none, 1 full")
+        ->check(CLI::IsMember({-1, 0, 1}));
     add_autosome_num_option(*build, command.input_);
     build->add_option("--xchr-dc", command.xchr_dosage_compensation_,
                       "X-chromosome dosage compensation for the v2 builder: 0 none, 1 full")
@@ -237,12 +249,25 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     // Range validators cannot see through NaN, so every explicit real is also
     // checked for finiteness before the runtime opens its log or reads data.
     std::string error;
+    resolve_dosage_input(dosage_values, command.dosage_);
     if (used == build) {
         command.action_ = GrmAction::Build;
         const bool has_partition = build->get_option("--part")->count() > 0;
         const bool has_sparse_cutoff = build->get_option("--sparse-cutoff")->count() > 0;
         command.use_v2_module_ = has_partition || has_sparse_cutoff;
         command.sparse_output_ = has_sparse_cutoff;
+        // BGEN/PGEN input only exists in the v2 BLAS builder; select it
+        // automatically without a part suffix on the output prefix. The
+        // dosage sources keep the GenotypeData workflow.
+        const bool dosage_given = !command.dosage_.dose_file_.empty();
+        if (command.input_.has_bgen_input() || command.input_.has_pgen_input()) {
+            command.use_v2_module_ = true;
+        }
+        if (dosage_given && (command.input_.has_bgen_input() || command.input_.has_pgen_input())) {
+            // Reuse the group slot: the source flags are mutually exclusive,
+            // so this only fires on a future regression.
+            error = "dosage input is not valid with BGEN or PGEN input";
+        }
         if (has_partition) {
             command.num_parts_ = partition[0];
             command.part_ = partition[1];
@@ -282,6 +307,10 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                     break;
                 }
             }
+            if (error.empty() && command.input_.has_bgen_input() &&
+                command.input_.sample_file_.empty()) {
+                error = "--bgen and --mbgen require the sample information file: pass --sample <file>";
+            }
             if (error.empty() && !command.output_binary_) {
                 error = "--output-format gz is not supported by the v2 BLAS builder";
             }
@@ -296,10 +325,12 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                 error = "--autosome requires the chromosome for an X-chromosome v2 GRM to be within the autosomes";
             }
         } else if (error.empty()) {
-            const std::vector<std::string> v2_only_options = {"--geno", "--autosome-num", "--xchr-dc"};
+            const std::vector<std::string> v2_only_options = {"--geno", "--autosome-num", "--xchr-dc",
+                                                              "--dc", "--info", "--dosage-call",
+                                                              "--hard-call-thresh"};
             for (const std::string& name : v2_only_options) {
                 if (build->get_option(name)->count() > 0) {
-                    error = name + " requires --part or --sparse-cutoff";
+                    error = name + " requires --part, --sparse-cutoff or BGEN/PGEN input";
                     break;
                 }
             }

@@ -1,13 +1,13 @@
 # COJO — new CLI specification
 
-> **Status: implemented for the migration period.** The command tree specified
+> **Status: implemented.** The command tree specified The command tree specified
 > here is shipped as `gcta64 cojo select|joint|cond|sblup ...`: the
 > typed entry parses the new option names with its own parser
 > and runs the same `COJOWorkflow` directly. The target syntax stays the one
-> documented below; since the Phase-1 entry switch the typed command is the
+> documented below; the typed command is the
 > top-level entry and the former `next` prefix is retired. The legacy raw
-> `--cojo-*` flags keep the legacy parser, diagnostics and byte-identical
-> behavior of the reference binary. Nothing in
+> pinned legacy reference binary keeps the retired `--cojo-*` spellings as the
+> historical oracle of the typed differential tests. Nothing in
 > this file changes scientific behavior; the analysis semantics described here
 > are the existing `COJOWorkflow` semantics surfaced under new names, and the
 > new-CLI artifacts are byte-identical to the equivalent legacy runs. The
@@ -26,7 +26,7 @@ slice is specified.
     gcta64 cojo cond <snp-list> [options]
     gcta64 cojo sblup <lambda> [options]
 
-(The Phase-1 entry switch made `gcta64 cojo <action> [options]` the
+(`gcta64 cojo <action> [options]` is
 top-level spelling; the former `next` prefix is retired.)
 
 - The action word is positional and mandatory; option names are
@@ -288,24 +288,24 @@ later slices; this slice records the oracle surface only.
 
 | New CLI capability | Legacy invocation under test | Oracle ctest |
 |---|---|---|
-| `select` stepwise (default) | `--cojo-slct` / `--cojo-stepwise` | `analysis.cojo_matrix.select`, `cli.legacy_commands.cojo-select` |
-| `select --method forward` | `--cojo-forward` | `analysis.cojo_matrix.forward`, `cli.legacy_commands.cojo-select` |
-| `select --method backward` | `--cojo-backward` | `analysis.cojo_matrix.backward`, `cli.legacy_commands.cojo-select` |
-| `select --top-snps` (+ forced p=0.5) | `--cojo-top-SNPs` | `analysis.cojo_matrix.top_snps`, `cli.legacy_commands.cojo-select` |
+| `select` stepwise (default) | `--cojo-slct` / `--cojo-stepwise` | `analysis.cojo_matrix.select`, `cli.typed_cojo.artifacts` |
+| `select --method forward` | `--cojo-forward` | `analysis.cojo_matrix.forward`, `cli.typed_cojo.artifacts` |
+| `select --method backward` | `--cojo-backward` | `analysis.cojo_matrix.backward`, `cli.typed_cojo.artifacts` |
+| `select --top-snps` (+ forced p=0.5) | `--cojo-top-SNPs` | `analysis.cojo_matrix.top_snps`, `cli.typed_cojo.artifacts` |
 | `select` no signal (no artifacts) | `--cojo-slct --cojo-p 1e-5` | `analysis.cojo_matrix.no_signal` |
 | `select/joint --genomic-control` | `--cojo-gc` / `--cojo-gc 2.0` | `analysis.cojo_matrix.genomic_control` |
 | `joint` | `--cojo-joint` | `analysis.cojo_matrix.joint_only`, `workflow.cojo_joint` |
-| `cond` (+ given/cma artifacts, restrict) | `--cojo-cond` (+ `--restrict-output-pC`) | `analysis.cojo_matrix.conditional`, `cli.legacy_commands.cojo-cond` |
-| `sblup` (+ monomorphic error) | `--cojo-sblup 0.05` | `analysis.cojo_matrix.sblup`, `cli.legacy_commands.cojo-sblup` |
+| `cond` (+ given/cma artifacts, restrict) | `--cojo-cond` (+ `--restrict-output-pC`) | `analysis.cojo_matrix.conditional`, `cli.typed_cojo.artifacts` |
+| `sblup` (+ monomorphic error) | `--cojo-sblup 0.05` | `analysis.cojo_matrix.sblup`, `cli.typed_cojo.artifacts` |
 | analysis primitives (stepwise entry, backward elimination, conditional, joint math) | unit-level oracle | `analysis.cojo` |
 | error paths (too many SNPs, empty/unknown given list) | legacy combinations | `analysis.cojo_matrix.errors` |
 | output-write failures per artifact | blocked output files | `analysis.cojo_matrix.output_errors` |
-| option validation | invalid values | `cli.flag_error.cojo` |
+| option validation | invalid values | `cli.typed_cojo.errors` |
 | dosage + cojo rejection | `--dosage` + `--cojo-sblup` | `error.dosage_cojo_sblup` |
-| modifier equivalence (1/4 threads) | `--cojo-collinear`, `--cojo-wind`, `--cojo-gc`, `--cojo-actual-geno`, `--restrict-output-pC` | `cli.legacy_commands.cojo-select` |
+| modifier equivalence (1/4 threads) | `--cojo-collinear`, `--cojo-wind`, `--cojo-gc`, `--cojo-actual-geno`, `--restrict-output-pC` | `cli.typed_cojo.artifacts` |
 
-`cli.legacy_commands.cojo-select`, `cli.legacy_commands.cojo-cond` and
-`cli.legacy_commands.cojo-sblup` are differential scenarios against the pinned
+`cli.typed_cojo.artifacts`, `cli.typed_cojo.artifacts` and
+`cli.typed_cojo.artifacts` are differential scenarios against the pinned
 reference binary; `analysis.cojo_matrix.*` and `analysis.cojo` are independent
 in-repo oracles. The implementation slice adds the new-CLI executions and the
 ledger's `implementation_tests` now lists them:
@@ -313,8 +313,8 @@ ledger's `implementation_tests` now lists them:
 | Implementation ctest | Pins |
 |---|---|
 | `cli.cojo_cli` | parser: defaults, typed mapping, shared options, help (exit 0), usage errors (exit 2) |
-| `cli.next_cojo.artifacts` | byte-identical primary artifacts vs the equivalent legacy invocations, including the direct `--cojo-backward --cojo-top-SNPs n` vs `select --method backward --p-cutoff 0.5` and `--cojo-joint --cojo-backward` vs `select --method backward` equivalences, plus the no-signal side effect |
-| `cli.next_cojo.errors` | help exits 0 without a log, usage errors exit 2 without a log, unknown options per action, runtime failures exit 1 |
+| `cli.typed_cojo.artifacts` | byte-identical primary artifacts vs the equivalent legacy invocations, including the direct `--cojo-backward --cojo-top-SNPs n` vs `select --method backward --p-cutoff 0.5` and `--cojo-joint --cojo-backward` vs `select --method backward` equivalences, plus the no-signal side effect |
+| `cli.typed_cojo.errors` | help exits 0 without a log, usage errors exit 2 without a log, unknown options per action, runtime failures exit 1 |
 
 The old oracle tests stay unchanged; they keep pinning the legacy surface that
-the migration period preserves.
+the typed command tree preserves.

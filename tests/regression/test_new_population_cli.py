@@ -6,15 +6,17 @@ import subprocess
 from pathlib import Path
 
 from gcta_runner import run_gcta
-from plink import write_plink
-from test_fst import GROUPS, MARKERS
-from test_legacy_commands import (
+from legacy_fixtures import (
     make_basic_fixture,
     make_polymorphic_fixture,
     make_summary_fixture,
     normal_pvalue,
     write_eigen_files,
 )
+from plink import write_plink
+from test_fst import GROUPS, MARKERS
+
+_REFERENCE = None
 
 SCENARIOS = ("artifacts", "errors")
 
@@ -48,8 +50,11 @@ def assert_equal(old_prefix, new_prefix, suffixes):
         assert old_path.read_bytes() == new_path.read_bytes(), f"Artifact mismatch: {old_path} != {new_path}"
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1, reference=None):
+    reference = _REFERENCE if reference is None else reference
+    old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads) if reference else None
+    if old_prefix is None:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -58,7 +63,9 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         threads=threads,
         thread_flag="--threads",
     )
-    assert_equal(old_prefix, new_prefix, suffixes)
+    if old_prefix:
+        assert_equal(old_prefix, new_prefix, suffixes)
+
     print(f"Passed typed population/PC equivalence: {name}")
 
 
@@ -263,7 +270,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
     if args.scenario == "artifacts":

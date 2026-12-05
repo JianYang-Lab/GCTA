@@ -16,8 +16,6 @@
 using EigenMatrix = Eigen::MatrixXd;
 using EigenVector = Eigen::VectorXd;
 
-MROptions consume_common_mr_options(std::map<std::string, std::vector<std::string>>& options_in);
-
 namespace mr {
 void update_id_map_kp(const std::vector<std::string>& id_list, std::map<std::string, int>& id_map, std::vector<int>& keep);
 void update_id_map_rm(const std::vector<std::string>& id_list, std::map<std::string, int>& id_map, std::vector<int>& keep);

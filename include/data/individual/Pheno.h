@@ -23,8 +23,8 @@
 
 class Pheno {
   public:
-    // Typed construction options for the reader, mirroring the legacy option
-    // map keys populated by register_option.
+    // Typed construction options for the reader, mirroring the neutral
+    // loader-state map keys of the other data modules.
     struct Options {
         std::string fam_file_;                 // --bfile/--fam/--bpfile ("pheno_file")
         std::string sample_file_;              // --sample
@@ -42,7 +42,6 @@ class Pheno {
 
     Pheno();
     explicit Pheno(const Options& options);
-    static Options legacy_options();
     uint8_t get_mask(uint32_t ori_index);
     void filter_sex();
     uint32_t count_raw() const;
@@ -62,15 +61,21 @@ class Pheno {
     std::vector<uint32_t>& get_male_raw_index();
     std::vector<uint32_t>& get_male_extract_index();
 
-    static int register_option(std::map<std::string, std::vector<std::string>>& options);
-    static void process_main();
     static std::vector<std::string> read_sublist(std::string sublist_file, std::vector<std::vector<double>>* phenos = nullptr, std::vector<int>* keep_row = nullptr);
 
     // CLI-neutral sample input for the v2 loaders; configure_input() replaces
-    // the static loader state that register_option() builds from legacy flags.
+    // the static loader state with typed fields. The BGEN/PGEN sources keep
+    // the raw flag shapes: sample_file_ pairs with BGEN input, pfile_ is
+    // suffixed with .psam, bpfile_ with .fam and the mpfile_/mbpfile_ lists
+    // expand to .psam entries.
     struct InputOptions {
         std::string bfile_;
         std::string mbfile_;
+        std::string sample_file_;
+        std::string pfile_;
+        std::string bpfile_;
+        std::string mpfile_;
+        std::string mbpfile_;
         std::string keep_file_;
         std::string remove_file_;
         std::string update_sex_file_;
@@ -107,5 +112,8 @@ class Pheno {
     void reinit();
 
     static std::map<std::string, std::string> options_;
+    // Typed view of the neutral loader state above, feeding the default
+    // constructor the way the typed configure_input()/data paths set it.
+    static Options state_options();
     friend class Geno;
 };

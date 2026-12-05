@@ -67,8 +67,6 @@ class GRM {
         bool cutoff_detail_ = false;
     };
 
-    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
-    static void process_main();
     static void process_cutoff(const OperationOptions& options);
     static void process_unify(const OperationOptions& options);
     static void process_subtract(const OperationOptions& options);
@@ -82,6 +80,15 @@ class GRM {
     struct ConstructionOptions {
         std::string bfile_;
         std::string mbfile_;
+        // BGEN/PGEN sources in the raw flag shapes; configure_input()
+        // expands/suffixes them exactly like the raw registrations.
+        std::string bgen_file_;
+        std::string mbgen_file_;
+        std::string sample_file_;
+        std::string pfile_;
+        std::string bpfile_;
+        std::string mpfile_;
+        std::string mbpfile_;
         std::string output_prefix_;
         std::string keep_file_;
         std::string remove_file_;
@@ -96,14 +103,17 @@ class GRM {
         double maf_ = 0.0;
         double max_maf_ = 0.5;
         double geno_rate_ = 1.0;
-        int algorithm_ = 0; // > 0 selects the non-standardized (mtd) mode
+        double info_score_ = 0.0;
+        int algorithm_ = 0;            // > 0 selects the non-standardized (mtd) mode
+        int dosage_compensation_ = -1; // -1 default, 0 none, 1 full
+        double hard_call_thresh_ = 0.9;
+        bool dosage_call_ = false;
         uint32_t num_parts_ = 1;
         uint32_t part_ = 1;
         bool dominance_ = false;
         bool xchr_ = false;
         bool sparse_ = false;
         double sparse_cutoff_ = 0.05;
-        int dosage_compensation_ = -1; // -1 default, 0 none, 1 full
     };
     static void process_construction(const ConstructionOptions& options);
 
@@ -186,7 +196,7 @@ class GRM {
     static void set_operation_options(const OperationOptions& options);
     static void set_construction_options(const ConstructionOptions& options);
     static void set_big_k_options(const BigKOptions& options);
-    // Shared execution paths behind process_main() and the typed entries.
+    // Shared execution paths of the typed entries.
     static void run_make_grm(bool xchr);
     static void run_make_fam();
 

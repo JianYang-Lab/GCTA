@@ -2,10 +2,13 @@
 
 import argparse
 import math
+import os
+import subprocess
 from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
 from plink import write_plink
+from test_dosage import write_fixture as write_dosage_fixture
 
 MARKERS = [
     [0, 0, 0, 0, 2, 2, 2, 2],
@@ -32,7 +35,45 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", default="output", choices=("output",))
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the fst oracle is typed-only",
+    )
     args = parser.parse_args()
+
+    # The dosage FST path produces only an empty table in the pinned
+    # reference, so the typed fst keeps its PLINK-only input and rejects the
+    # dosage sources as usage errors.
+    dose, info = write_dosage_fixture(Path(args.work) / "input" / "dosage", "mach")
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    result = subprocess.run(
+        [
+            str(Path(args.gcta).resolve()),
+            "fst",
+            "--dosage-mach",
+            str(dose),
+            str(info),
+            "--sub-popu",
+            "x",
+            "--out",
+            str(Path(args.work) / "dosage_rejected"),
+            "--threads",
+            "1",
+        ],
+        cwd=args.work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (Path(args.work) / "dosage_rejected.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"dosage fst: expected usage rejection exit 2, got {result.returncode}"
+    print("Passed dosage-FST rejection pin")
+
     outputs = []
     for threads in (1, 4):
         work = Path(args.work) / f"threads_{threads}"
@@ -47,7 +88,7 @@ def main():
             args.gcta,
             work,
             "fst",
-            ["--bfile", prefix, "--fst", "--sub-popu", subpopu],
+            ["fst", "--sub-popu", subpopu, "--bfile", prefix],
             threads=threads,
         )
         rows = read_table(output.with_suffix(".fst"))

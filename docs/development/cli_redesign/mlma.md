@@ -1,15 +1,18 @@
 # MLMA — new CLI specification
 
-> **Status: migration — the model and loco commands are implemented.** The
+> **Status: implemented.** MLMA keeps its PLINK-only genotype input: the
+> dosage (MACH/BEAGLE) MLMA path segfaults inside the pinned reference, so
+> `--dosage-mach`/`--dosage-beagle` are usage errors on every MLMA command
+> (pinned by `cli.typed_mlma.errors`). The The
 > commands specified here are shipped as `gcta64 mlma model ...` and
 > `gcta64 mlma loco ...`: the typed entry parses the
 > new option names with its own parser and runs `MLMAWorkflow::run` or
 > `MLMAWorkflow::run_loco` directly, without a legacy argv detour and without
 > going through `LegacyMlmaOptions`. The target syntax stays the one
-> documented below; since the Phase-1 entry switch the typed command is the
+> documented below; the typed command is the
 > top-level entry and the former `next` prefix is retired.
-> The legacy raw flags keep the legacy parser,
-> diagnostics and byte-identical behavior of the reference binary, and the
+> The pinned legacy reference binary keeps the retired raw spellings as the
+> historical oracle of the typed differential tests, and the
 > separate REML and HE paths are unchanged. Nothing in this file changes
 > scientific behavior; the semantics described here are the existing workflow
 > semantics surfaced under new names, and the new-CLI artifacts are
@@ -37,7 +40,7 @@ REML-family triggers stay legacy-only and are not part of this command tree.
 - Every run requires `--out <prefix>`, `--pheno <file>` and exactly one of
   `--bfile <prefix>` or `--mbfile <list>`; a run without one of them is a
   usage error, not a default-output run.
-- MLMA is the only genotype-data family of the migration period: the PLINK
+- MLMA is the only genotype-data family entered through model construction: the PLINK
   genotypes are loaded through the shared loader the legacy path uses
   (`apply_next_input` and `read_bfile_genotypes`), and the workflow
   constructs the GRM from those genotypes when no GRM input is given. The
@@ -264,23 +267,23 @@ below exist in `ctest --show-only` today.
 | `model` constructed GRM (no GRM input) | `--bfile ... --mlma` | `analysis.mlma_internal_grm`, `workflow.mlma` |
 | `model` GRM list with covariates | `--mgrm ... --mlma` | `analysis.mlma_matrix.mgrm_covariates` |
 | `model` subtraction pair | `--mlma-subtract-grm` | `analysis.mlma_oracle.subtract`, `analysis.mlma_matrix.subtract` |
-| gz GRM input | `--grm-gz ... --mlma` | `cli.next_mlma.artifacts` |
-| solver: algorithm/maxit/priors/fixed-var/inversion | `--reml-alg`, `--reml-maxit`, `--reml-priors`, `--reml-fixed-var`, `--reml-inv-mtd` | `analysis.mlma_oracle.mlma`, `cli.next_mlma.artifacts` |
-| solver: no-constrain/force-converge/allow-no-converge/wfam | `--reml-no-constrain`, `--reml-force-converge`, `--reml-allow-no-converge`, `--reml-wfam` | `cli.legacy.differential`, `cli.next_mlma.artifacts` |
+| gz GRM input | `--grm-gz ... --mlma` | `cli.typed_mlma.artifacts` |
+| solver: algorithm/maxit/priors/fixed-var/inversion | `--reml-alg`, `--reml-maxit`, `--reml-priors`, `--reml-fixed-var`, `--reml-inv-mtd` | `analysis.mlma_oracle.mlma`, `cli.typed_mlma.artifacts` |
+| solver: no-constrain/force-converge/allow-no-converge/wfam | `--reml-no-constrain`, `--reml-force-converge`, `--reml-allow-no-converge`, `--reml-wfam` | `cli.typed_entry.contract`, `cli.typed_mlma.artifacts` |
 | covariates and `--no-adjust-covariates` | `--mlma-no-preadj-covar`, `--mlma-no-adj-covar` | `analysis.mlma_oracle.no_adjust`, `analysis.mlma_oracle.no_preadj`, `analysis.mlma_matrix.no_adjust` |
-| filters and trait column | `--keep/--remove/--mpheno` | `cli.next_mlma.artifacts` |
+| filters and trait column | `--keep/--remove/--mpheno` | `cli.typed_mlma.artifacts` |
 | `loco` default and with GRM/covariates | `--mlma-loco` | `analysis.mlma_loco_oracle`, `workflow.mlma_loco`, `analysis.mlma_matrix.loco_covariates` |
-| legacy flag-value errors | `--mlma` with bad values | `cli.flag_error.mlma` |
+| legacy flag-value errors | `--mlma` with bad values | `cli.typed_mlma.errors` |
 | implementation: parser contract | — | `cli.mlma_cli` |
-| implementation: byte-identical association artifacts | the equivalent legacy invocations | `cli.next_mlma.artifacts` |
-| implementation: help/usage/runtime contract | — | `cli.next_mlma.errors` |
+| implementation: byte-identical association artifacts | the equivalent legacy invocations | `cli.typed_mlma.artifacts` |
+| implementation: help/usage/runtime contract | — | `cli.typed_mlma.errors` |
 
 The old oracle tests stay unchanged; they keep pinning the legacy surface
-that the migration period preserves. The implementation ctests added by
+of the typed command tree. The implementation ctests added by
 this slice:
 
 | Implementation ctest | Pins |
 |---|---|
 | `cli.mlma_cli` | parser: defaults, typed mapping (constructed and read GRM modes, `--inbred`, `--subtract-grm` pairing, `--input-format`), both actions, help (exit 0), usage errors (exit 2) including the legacy triggers, the disabled-option surface and every unsupported solver field, range/NaN/Inf rejections and the cross-option conflicts |
-| `cli.next_mlma.artifacts` | byte-identical `.mlma`/`.loco.mlma` vs the equivalent legacy invocations, across constructed GRM, single GRM, gz GRM, mgrm, subtract, solver variants, covariates with `--no-adjust-covariates`, filters/`--mpheno` and the loco action, at 1 and 4 threads |
-| `cli.next_mlma.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, genotype/GRM input rules, subtract and format rules, unknown/legacy/unsupported options, value ranges, NaN/Inf), runtime failures exit 1 with a log |
+| `cli.typed_mlma.artifacts` | byte-identical `.mlma`/`.loco.mlma` vs the equivalent legacy invocations, across constructed GRM, single GRM, gz GRM, mgrm, subtract, solver variants, covariates with `--no-adjust-covariates`, filters/`--mpheno` and the loco action, at 1 and 4 threads |
+| `cli.typed_mlma.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, genotype/GRM input rules, subtract and format rules, unknown/legacy/unsupported options, value ranges, NaN/Inf), runtime failures exit 1 with a log |

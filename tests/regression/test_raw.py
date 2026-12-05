@@ -1,6 +1,19 @@
 #!/usr/bin/env python3
 
+"""Raw Illumina conversion against the typed `data raw-illumina` command.
+
+The retired raw `--raw-files/--raw-summary` spellings are gone from the
+binary: the typed command takes the file list and the SNP summary as
+positional arguments and keeps the `.ped`/`.map` artifacts, checked here
+against an independent expected-content oracle. The pinned legacy reference,
+when configured, replays the retired raw spelling as the historical oracle
+of the differential. Raw-spelling leftovers are pinned only as entry
+contract negatives: exit 2 with no log and no artifacts.
+"""
+
 import argparse
+import os
+import subprocess
 from pathlib import Path
 
 from gcta_runner import run_gcta
@@ -62,19 +75,35 @@ def expected_ped(version):
     return "".join(lines)
 
 
-def run_conversion(gcta, work_dir, version, threads):
+def run_conversion(gcta, work_dir, version, threads, reference=None):
     file_list, summary = make_fixture(work_dir, version)
     output = run_gcta(
         gcta,
         work_dir,
         "raw",
-        ["--raw-files", file_list, "--raw-summary", summary],
+        ["data", "raw-illumina", file_list, summary],
         threads=threads,
     )
     assert output.with_suffix(".ped").read_text(encoding="utf-8") == expected_ped(version)
     assert output.with_suffix(".map").read_text(encoding="utf-8") == (
         "1\trs0\t0\t1000\n1\trs1\t0\t2000\n1\trs2\t0\t3000\n"
     )
+    if reference:
+        legacy = run_gcta(
+            reference,
+            work_dir,
+            "raw_legacy",
+            ["--raw-files", file_list, "--raw-summary", summary],
+            threads=threads,
+        )
+        assert output.with_suffix(".ped").read_bytes() == legacy.with_suffix(".ped").read_bytes(), (
+            "Typed ped differs from the pinned reference run"
+        )
+        assert output.with_suffix(".map").read_bytes() == legacy.with_suffix(".map").read_bytes(), (
+            "Typed map differs from the pinned reference run"
+        )
+    else:
+        print("SKIP: raw_legacy_reference: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     return output
 
 
@@ -84,13 +113,28 @@ def conversion_products(directory):
     )
 
 
-def expect_routing_error(gcta, work, name, arguments, diagnostic):
+def expect_usage_error(gcta, work, name, arguments):
+    """A typed entry-contract rejection: exit 2 before any log or data read,
+    leaving no artifacts beside the console capture."""
     case = Path(work) / "routing" / name
-    expect_error(gcta, case, name, [*arguments, "--out", case / "result"])
-    console = (case / f"{name}.console").read_text(encoding="utf-8")
-    assert diagnostic in console, f"Missing diagnostic {diagnostic!r}:\n{console}"
+    case.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    result = subprocess.run(
+        [str(Path(gcta).resolve()), *map(str, arguments)],
+        cwd=case,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (case / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name} exited with {result.returncode}, expected 2:\n{result.stdout}"
+    logs = list(case.glob("*.log"))
+    assert not logs, f"{name} created log files: {logs}"
     assert not conversion_products(case), f"Unexpected conversion artifacts: {conversion_products(case)}"
-    assert "Reading summary information of the SNPs" not in console
 
 
 def main():
@@ -99,6 +143,12 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=("modern", "old", "mismatch"))
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spelling for the "
+        "historical ped/map differential; when omitted, that comparison is skipped with an explicit notice",
+    )
     args = parser.parse_args()
     if args.scenario == "mismatch":
         work = Path(args.work)
@@ -108,41 +158,24 @@ def main():
             args.gcta,
             work,
             "mismatch",
-            ["--raw-files", file_list, "--raw-summary", summary, "--out", output],
+            ["data", "raw-illumina", file_list, summary, "--out", output],
         )
         console = (work / "mismatch.console").read_text(encoding="utf-8")
         assert "Has the order of the SNPs been changed?" in console
-        expect_routing_error(
-            args.gcta,
-            work,
-            "missing_summary",
-            ["--raw-files", file_list],
-            "please input the summary information for the raw data files by the option --raw-summary.",
-        )
-        expect_routing_error(
+        # Retired-spelling leftovers are entry contract negatives now: the
+        # typed parser rejects them with exit 2, no log and no artifacts.
+        expect_usage_error(args.gcta, work, "missing_summary", ["data", "raw-illumina", file_list])
+        expect_usage_error(
             args.gcta,
             work,
             "invalid_after_raw",
-            ["--raw-files", file_list, "--raw-summary", summary, "--bogus-option"],
-            'invalid option "--bogus-option".',
+            ["data", "raw-illumina", file_list, summary, "--bogus-option"],
         )
-        expect_routing_error(
-            args.gcta,
-            work,
-            "bfile2_conflict",
-            ["--raw-files", file_list, "--raw-summary", summary, "--bfile2", work / "unused"],
-            "the option --bfile2 should always go with the option --bfile.",
-        )
-        expect_routing_error(
-            args.gcta,
-            work,
-            "summary_alone",
-            ["--raw-summary", summary],
-            "no analysis has been launched by the option(s).",
-        )
+        expect_usage_error(args.gcta, work, "bfile2_conflict", ["--bfile2", work / "unused"])
+        expect_usage_error(args.gcta, work, "summary_alone", ["data", "raw-illumina", summary])
     else:
-        single = run_conversion(args.gcta, Path(args.work) / "single", args.scenario, 1)
-        multi = run_conversion(args.gcta, Path(args.work) / "multi", args.scenario, 4)
+        single = run_conversion(args.gcta, Path(args.work) / "single", args.scenario, 1, args.reference)
+        multi = run_conversion(args.gcta, Path(args.work) / "multi", args.scenario, 4, args.reference)
         assert single.with_suffix(".ped").read_bytes() == multi.with_suffix(".ped").read_bytes()
         assert single.with_suffix(".map").read_bytes() == multi.with_suffix(".map").read_bytes()
     print(f"Passed raw genotype regression scenario: {args.scenario}")

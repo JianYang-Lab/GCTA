@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
 
+"""Live BGEN coverage regression through the typed data and grm commands.
+
+The BGEN (and PGEN) readers are reached only through the typed tree: `data
+make-bed`/`freq`/`freq-x`/`recode-transposed` and `grm build` with `--bgen`
+input, including the compression, update-frequency, dominance and
+X-chromosome slices. The bare --make-grm was the v2 full-sample builder, so
+the PLINK-sourced GRM row rides `grm build --part 1 1` (artifacts suffixed
+`.part_1_1`) while the BGEN/PGEN sources select the same builder
+automatically and stay unsuffixed. Every row is checked against independent
+fixture formulas (hard-call cutoffs, dominance coding, supplied-frequency
+selection and the X-chromosome statistics) at 1 and 4 threads; the exported
+fixture helpers are shared with the typed differential suites.
+"""
+
 import argparse
 import ctypes.util
 import math
@@ -216,7 +230,7 @@ def run_make_bed(gcta, work, dosage_call, threads, hard_call_thresh=None):
     prefix = work / "input" / "soft"
     write_probability_bgen(prefix, SOFT_MARKERS)
     name = "dosage_call" if dosage_call else "hardcall"
-    arguments = bgen_arguments(prefix) + ["--make-bed"]
+    arguments = ["data", "make-bed", *bgen_arguments(prefix)]
     if hard_call_thresh is not None:
         assert not dosage_call, "--dosage-call takes precedence over --hard-call-thresh"
         name = f"{name}_cutoff_{hard_call_cutoff(hard_call_thresh)}"
@@ -334,7 +348,7 @@ def run_dominance(gcta, work, threads):
         gcta,
         work,
         "grm",
-        [*bgen_arguments(prefix), "--update-ref-allele", references, "--make-grm-d"],
+        ["grm", "build", *bgen_arguments(prefix), "--update-ref-allele", references, "--dominance"],
         threads=threads,
     )
     expected, counts = expected_dominance_grm()
@@ -526,17 +540,26 @@ def write_update_frequency(work, format_name):
 def run_update_frequency(gcta, work, format_name, threads):
     arguments, frequencies = write_update_frequency(work, format_name)
     common = [*arguments, "--update-freq", frequencies, "--maf", "0.2", "--max-maf", "0.45"]
-    frequency = run_gcta(gcta, work, "freq", [*common, "--freq"], threads=threads)
+    frequency = run_gcta(gcta, work, "freq", ["data", "freq", *common], threads=threads)
     selected_rows = [row for row in frequency_rows(P4_MARKERS) if row[0] in P4_SELECTED]
     selected_rows = [
         (marker_index, P4_SELECTED[marker_index], valid_alleles, info)
         for marker_index, _, valid_alleles, info in selected_rows
     ]
     assert_frequency(frequency.with_suffix(".frq"), selected_rows, bgen=format_name == "bgen")
-    grm = run_gcta(gcta, work, "grm", [*common, "--make-grm"], threads=threads)
+    # The bare --make-grm is the v2 full-sample builder: the PLINK source
+    # keeps that route through --part 1 1 (artifacts suffixed .part_1_1),
+    # while the BGEN/PGEN sources select the same builder automatically and
+    # write unsuffixed artifacts.
+    if format_name == "bed":
+        grm = run_gcta(gcta, work, "grm", ["grm", "build", *common, "--part", 1, 1], threads=threads)
+        grm_prefix = f"{grm}.part_1_1"
+    else:
+        grm = run_gcta(gcta, work, "grm", ["grm", "build", *common], threads=threads)
+        grm_prefix = str(grm)
     expected, counts = expected_additive_grm(P4_MARKERS, supplied=P4_SELECTED)
-    assert_additive_grm(grm, expected, counts, len(P4_MARKERS[0]))
-    return frequency.with_suffix(".frq"), grm
+    assert_additive_grm(grm_prefix, expected, counts, len(P4_MARKERS[0]))
+    return frequency.with_suffix(".frq"), grm_prefix
 
 
 def check_update_frequency(gcta, work):
@@ -563,11 +586,11 @@ def run_compression(gcta, work, compression, threads):
     prefix = work / "input" / compression
     write_bgen(prefix, RECODE_MARKERS, compression=compression)
     common = bgen_arguments(prefix)
-    frequency = run_gcta(gcta, work, "freq", [*common, "--freq"], threads=threads)
+    frequency = run_gcta(gcta, work, "freq", ["data", "freq", *common], threads=threads)
     assert_frequency(frequency.with_suffix(".frq"), frequency_rows(RECODE_MARKERS))
-    recode = run_gcta(gcta, work, "recode", [*common, "--recodet", "std"], threads=threads)
+    recode = run_gcta(gcta, work, "recode", ["data", "recode-transposed", *common, "--method", "std"], threads=threads)
     assert_xmat(recode.with_suffix(".xmat"), recode_rows(RECODE_MARKERS, "std"), len(RECODE_MARKERS[0]))
-    grm = run_gcta(gcta, work, "grm", [*common, "--make-grm"], threads=threads)
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", *common], threads=threads)
     expected, counts = expected_additive_grm(RECODE_MARKERS)
     assert_additive_grm(grm, expected, counts, len(RECODE_MARKERS[0]))
     return frequency.with_suffix(".frq"), recode.with_suffix(".xmat"), grm
@@ -607,11 +630,13 @@ def run_recodet(gcta, work, threads):
     prefix = work / "input" / "source"
     write_bgen(prefix, RECODE_MARKERS)
     common = bgen_arguments(prefix)
-    standard = run_gcta(gcta, work, "std", [*common, "--recodet", "std"], threads=threads)
+    standard = run_gcta(gcta, work, "std", ["data", "recode-transposed", *common, "--method", "std"], threads=threads)
     assert_xmat(standard.with_suffix(".xmat"), recode_rows(RECODE_MARKERS, "std"), len(RECODE_MARKERS[0]))
-    nomiss = run_gcta(gcta, work, "nomiss", [*common, "--recodet"], threads=threads)
+    nomiss = run_gcta(gcta, work, "nomiss", ["data", "recode-transposed", *common], threads=threads)
     assert_xmat(nomiss.with_suffix(".xmat"), recode_rows(RECODE_MARKERS, "nomiss"), len(RECODE_MARKERS[0]))
-    explicit = run_gcta(gcta, work, "explicit", [*common, "--recodet", "nomiss"], threads=threads)
+    explicit = run_gcta(
+        gcta, work, "explicit", ["data", "recode-transposed", *common, "--method", "nomiss"], threads=threads
+    )
     assert explicit.with_suffix(".xmat").read_bytes() == nomiss.with_suffix(".xmat").read_bytes()
     return standard.with_suffix(".xmat"), nomiss.with_suffix(".xmat")
 
@@ -636,24 +661,30 @@ def write_x_fixture(work):
 def run_chrx(gcta, work, threads):
     prefix = write_x_fixture(work)
     common = bgen_arguments(prefix)
-    frequency_x = run_gcta(gcta, work, "freqx", [*common, "--freqx"], threads=threads)
+    frequency_x = run_gcta(gcta, work, "freqx", ["data", "freq-x", *common], threads=threads)
     expected_frequency = frequency_rows(X_MARKERS, X_SEXES)
     assert_frequency(frequency_x.with_suffix(".frq"), expected_frequency, chromosome=23)
-    frequency = run_gcta(gcta, work, "freq", [*common, "--freq"], threads=threads)
+    frequency = run_gcta(gcta, work, "freq", ["data", "freq", *common], threads=threads)
     assert_frequency(frequency.with_suffix(".frq"), expected_frequency, chromosome=23)
     assert frequency.with_suffix(".frq").read_bytes() == frequency_x.with_suffix(".frq").read_bytes()
-    recode = run_gcta(gcta, work, "recode", [*common, "--recodet", "std"], threads=threads)
+    recode = run_gcta(gcta, work, "recode", ["data", "recode-transposed", *common, "--method", "std"], threads=threads)
     assert_xmat(recode.with_suffix(".xmat"), recode_rows(X_MARKERS, "std", X_SEXES), len(X_SEXES), chromosome=23)
-    raw = run_gcta(gcta, work, "recode_raw", [*common, "--recodet", "raw"], threads=threads)
+    raw = run_gcta(gcta, work, "recode_raw", ["data", "recode-transposed", *common, "--method", "raw"], threads=threads)
     assert_xmat(raw.with_suffix(".xmat"), recode_rows(X_MARKERS, "raw", X_SEXES), len(X_SEXES), chromosome=23)
-    dc0 = run_gcta(gcta, work, "recode_raw_dc0", [*common, "--recodet", "raw", "--dc", "0"], threads=threads)
+    dc0 = run_gcta(
+        gcta,
+        work,
+        "recode_raw_dc0",
+        ["data", "recode-transposed", *common, "--method", "raw", "--dc", "0"],
+        threads=threads,
+    )
     assert_xmat(
         dc0.with_suffix(".xmat"),
         recode_rows(X_MARKERS, "raw", X_SEXES, male_weight=0.5),
         len(X_SEXES),
         chromosome=23,
     )
-    grm = run_gcta(gcta, work, "grm", [*common, "--make-grm-xchr"], threads=threads)
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", *common, "--xchr"], threads=threads)
     expected, counts = expected_additive_grm(X_MARKERS, x_sexes=X_SEXES)
     assert_additive_grm(grm, expected, counts, len(X_SEXES))
     return (

@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
 
+"""mtCOJO regression on the typed `mtcojo` command.
+
+`gcta64 mtcojo <trait-list>` carries the external and internal bxy, beta
+HEIDI, clumping, QC and compressed-LD-score surface; the conditional tables,
+intercept/genetic-correlation matrices and bad-SNP side effects keep their
+independent formulas. Missing LD directories and missing bxy files fail the
+typed option validation (exit 2, no log); malformed file contents keep the
+workflow diagnostics at runtime.
+"""
+
 import argparse
 import gzip
 import math
@@ -94,18 +104,19 @@ def make_fixture(work_dir):
 
 
 def mtcojo_arguments(prefix, trait_list, bxy, reference, weights):
-    return [
+    arguments = [
+        "mtcojo",
+        trait_list,
         "--bfile",
         prefix,
-        "--mtcojo-file",
-        trait_list,
-        "--mtcojo-bxy",
-        bxy,
         "--ref-ld-chr",
         reference,
         "--w-ld-chr",
         weights,
     ]
+    if bxy is not None:
+        arguments.extend(("--bxy-file", bxy))
+    return arguments
 
 
 def read_log_matrix(output, label, size):
@@ -249,10 +260,10 @@ def make_internal_fixture(work_dir, target_statistics=None, covariate_statistics
 
 def internal_mtcojo_arguments(prefix, trait_list, reference, weights):
     return [
+        "mtcojo",
+        trait_list,
         "--bfile",
         prefix,
-        "--mtcojo-file",
-        trait_list,
         "--ref-ld-chr",
         reference,
         "--w-ld-chr",
@@ -348,7 +359,7 @@ def run_beta_heidi_global(gcta, work_dir, threads):
     prefix, trait_list, reference, weights = make_internal_fixture(work_dir, target_statistics=target)
     arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + [
         "--gsmr2-beta",
-        "--gsmr-snp-min",
+        "--snp-min",
         "5",
         "--heidi-thresh",
         "0",
@@ -415,7 +426,7 @@ def run_multi_covar_external_bxy(gcta, work_dir, threads):
     )
     bxy = work_dir / "bxy.txt"
     bxy.write_text("X1 0.4\nX2 -0.2\n", encoding="utf-8")
-    arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + ["--mtcojo-bxy", bxy]
+    arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + ["--bxy-file", bxy]
     output = run_gcta(gcta, work_dir, "mtcojo", arguments, threads=threads)
     intercept = read_log_matrix(output, "Intercept:", 3)
     genetic_correlation = read_log_matrix(output, "rg:", 3)
@@ -539,7 +550,7 @@ def run_clump_ld_prune(gcta, work_dir, threads):
     arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + [
         "--clump-kb",
         "0",
-        "--gsmr-snp-min",
+        "--snp-min",
         "9",
         "--heidi-thresh",
         "0",
@@ -574,7 +585,7 @@ def run_gcta_failure(gcta, work_dir, name, arguments):
         *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),
         "--out",
         str(output),
-        "--thread-num",
+        "--threads",
         "1",
     ]
     result = subprocess.run(
@@ -595,6 +606,8 @@ def run_gcta_failure(gcta, work_dir, name, arguments):
 def expect_missing_ld(gcta, work_dir):
     work_dir = Path(work_dir)
     prefix, trait_list, bxy, _, _ = make_fixture(work_dir)
+    # Missing LD directories fail the typed ExistingDirectory validation
+    # before the log opens: exit 2 without a log.
     arguments = mtcojo_arguments(
         prefix,
         trait_list,
@@ -602,9 +615,24 @@ def expect_missing_ld(gcta, work_dir):
         work_dir / "absent_reference",
         work_dir / "absent_weights",
     )
-    _, console = run_gcta_failure(gcta, work_dir, "missing_ld", arguments)
-    assert "cannot open the file" in console
-    assert "1.l2.M_5_50" in console
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments), "--out", str(work_dir / "missing_ld")]
+    result = subprocess.run(
+        command,
+        cwd=work_dir,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work_dir / "missing_ld.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"missing_ld: expected usage rejection exit 2, got {result.returncode}"
+    assert not (work_dir / "missing_ld.log").exists(), "missing_ld: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout
 
 
 def expect_freq_overflow(gcta, work_dir):

@@ -27,7 +27,7 @@ def make_fixture(gcta, work):
     prefix = work / "input" / "family"
     write_plink(prefix, markers, chromosomes)
     pheno, _ = write_family_phenotypes(prefix, markers)
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm"])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     return prefix, pheno, grm
 
 
@@ -90,7 +90,7 @@ def check_bivar(gcta, work):
         gcta,
         work,
         "bivar_missing",
-        ["--grm", grm, "--pheno", two_trait, "--HEreg-bivar", 1, 2],
+        ["he", "bivariate", 1, 2, "--grm", grm, "--pheno", two_trait],
     )
     sections = parse_hereg(output.with_suffix(".HEreg"))
     assert set(sections) == {"HE-CP"}, sections
@@ -107,7 +107,7 @@ def check_bivar(gcta, work):
         gcta,
         work,
         "bivar_swapped",
-        ["--grm", grm, "--pheno", two_trait, "--HEreg-bivar", 2, 1],
+        ["he", "bivariate", 2, 1, "--grm", grm, "--pheno", two_trait],
     )
     swapped_sections = parse_hereg(swapped.with_suffix(".HEreg"))
     assert swapped_sections["HE-CP"]["N_tr1"] == [float(expected_second)]
@@ -121,7 +121,7 @@ def check_bivar(gcta, work):
         gcta,
         work,
         "bivar_subset",
-        ["--grm", grm, "--pheno", subset_pheno, "--HEreg-bivar", 1, 2],
+        ["he", "bivariate", 1, 2, "--grm", grm, "--pheno", subset_pheno],
     )
     subset_section = parse_hereg(subset.with_suffix(".HEreg"))["HE-CP"]
     assert subset_section["N_tr1"] == [float(len(subset_rows))]
@@ -137,7 +137,7 @@ def make_subset_grm(gcta, work, prefix, name, marker_indices):
         gcta,
         work,
         name,
-        ["--bfile", prefix, "--extract", extract, "--make-grm"],
+        ["grm", "build", "--bfile", prefix, "--extract", extract],
     )
 
 
@@ -159,7 +159,7 @@ def check_bivar_multigrm(gcta, work):
         gcta,
         work,
         "bivar_multigrm",
-        ["--mgrm", mgrm, "--pheno", two_trait, "--HEreg-bivar", 1, 2],
+        ["he", "bivariate", 1, 2, "--mgrm", mgrm, "--pheno", two_trait],
     )
     sections = parse_hereg(output.with_suffix(".HEreg"))
     names = set(sections["HE-CP"])
@@ -186,7 +186,7 @@ def check_regression_multigrm(gcta, work):
         gcta,
         work,
         "regression_multigrm",
-        ["--mgrm", mgrm, "--pheno", pheno, "--HEreg"],
+        ["he", "univariate", "--mgrm", mgrm, "--pheno", pheno],
     )
     sections = parse_hereg(output.with_suffix(".HEreg"))
     for name in ("HE-CP", "HE-SD"):
@@ -206,7 +206,7 @@ def check_grm_errors(gcta, work):
         gcta,
         work,
         "subset_grm",
-        ["--bfile", prefix, "--keep", keep, "--make-grm"],
+        ["grm", "build", "--bfile", prefix, "--keep", keep],
     )
     mgrm = Path(work) / "input" / "bad_mgrm.txt"
     write_mgrm(mgrm, [grm, subset])
@@ -214,7 +214,7 @@ def check_grm_errors(gcta, work):
         gcta,
         work,
         "different_sizes",
-        ["--mgrm", mgrm, "--pheno", pheno, "--HEreg"],
+        ["he", "univariate", "--mgrm", mgrm, "--pheno", pheno, "--out", work / "different_sizes"],
     )
     console = (work / "different_sizes.console").read_text(encoding="utf-8")
     assert "contains a different number of individuals from other GRM files." in console
@@ -227,7 +227,7 @@ def check_grm_errors(gcta, work):
         gcta,
         work,
         "blocked_output",
-        ["--grm", grm, "--pheno", pheno, "--HEreg", "--out", blocked / "result"],
+        ["he", "univariate", "--grm", grm, "--pheno", pheno, "--out", blocked / "result"],
     )
     console = (work / "blocked_output.console").read_text(encoding="utf-8")
     assert "cannot open the file" in console
@@ -242,7 +242,7 @@ def check_bivar_errors(gcta, work):
         gcta,
         work,
         "first_missing",
-        ["--grm", grm, "--pheno", missing_first, "--HEreg-bivar", 1, 2],
+        ["he", "bivariate", 1, 2, "--grm", grm, "--pheno", missing_first, "--out", work / "first_missing"],
     )
     console = (work / "first_missing.console").read_text(encoding="utf-8")
     assert "no non-missing phenotypes for trait 1." in console
@@ -253,7 +253,7 @@ def check_bivar_errors(gcta, work):
         gcta,
         work,
         "second_missing",
-        ["--grm", grm, "--pheno", missing_second, "--HEreg-bivar", 1, 2],
+        ["he", "bivariate", 1, 2, "--grm", grm, "--pheno", missing_second, "--out", work / "second_missing"],
     )
     console = (work / "second_missing.console").read_text(encoding="utf-8")
     assert "no non-missing phenotypes for trait 2." in console

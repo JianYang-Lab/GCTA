@@ -27,10 +27,12 @@ set(installed_gcta "${GCTA_INSTALL_TEST_WORK}/root${GCTA_INSTALL_TEST_PREFIX}/bi
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
         "${installed_gcta}"
-        --bfile "${GCTA_INSTALL_TEST_DATA}/gcta_legacy/toy"
-        --make-grm
+        grm
+        build
+        --bfile
+        "${GCTA_INSTALL_TEST_DATA}/gcta_legacy/toy"
         --out "${GCTA_INSTALL_TEST_WORK}/smoke"
-        --thread-num 1
+        --threads 1
     RESULT_VARIABLE smoke_result
     OUTPUT_VARIABLE smoke_output
     ERROR_VARIABLE smoke_error

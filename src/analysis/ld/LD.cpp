@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-LD::Options LD::config_;
 bool LD::chr_ends_ = false;
 std::unique_ptr<double[]> LD::geno_buffer_[2];
 int LD::cur_buffer_ = 0;
@@ -150,50 +149,6 @@ void LD::read_geno(uint64_t* genobuf, int num_marker) {
         geno_->make_marker_x(genobuf, i, ptr + i * num_indi_, true, true);
     }
     cur_buffer_offset_[cur_buffer_] += (uint64_t)num_marker * num_indi_;
-}
-
-int LD::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    int ret_val = 0;
-    config_.output_file_ = options_in["out"][0] + ".zld";
-
-    std::string cur_flag = "--ld-matrix";
-    if (options_in.find(cur_flag) != options_in.end()) {
-        ret_val++;
-        options_in.erase(cur_flag);
-    }
-
-    // get the calculation methods, defalut LD r;
-    config_.r2_ = false;
-    cur_flag = "--r";
-    if (options_in.find(cur_flag) != options_in.end()) {
-        options_in.erase(cur_flag);
-    }
-
-    cur_flag = "--r2";
-    if (options_in.find(cur_flag) != options_in.end()) {
-        config_.r2_ = true;
-        options_in.erase(cur_flag);
-    }
-
-    // set the LD window size Kb
-    config_.window_kb_ = 1000;
-    cur_flag = "--ld-wind";
-    if (options_in.find(cur_flag) != options_in.end()) {
-        if (options_in[cur_flag].size() == 1) {
-            try {
-                config_.window_kb_ = std::stoi(options_in[cur_flag][0]);
-            } catch (std::invalid_argument&) {
-                LOGGER.e(0, "LD window is not an integer.");
-            }
-        }
-        options_in.erase(cur_flag);
-    }
-
-    return ret_val;
-}
-
-void LD::process_main() {
-    process_main(config_);
 }
 
 void LD::process_main(const Options& options) {

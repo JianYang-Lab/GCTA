@@ -1,13 +1,60 @@
 #!/usr/bin/env python3
 
+"""COJO branch-coverage matrix on the typed `cojo` command tree.
+
+Every analysis runs the typed entry of the current binary with its scenario,
+log-text and artifact assertions unchanged; the retired raw spellings run on
+the pinned legacy reference binary when one is configured via --reference or
+GCTA_LEGACY_REFERENCE, and their primary artifacts must match the typed run
+byte for byte. Without a reference the legacy side is skipped with an
+explicit notice and only the typed side runs.
+"""
+
 import argparse
 import math
+import os
 import random
 from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
 from plink import write_plink
 from test_errors import expect_error
+
+_REFERENCE = None
+
+SELECT_ARTIFACTS = (".jma.cojo", ".cma.cojo", ".ldr.cojo")
+JOINT_ARTIFACTS = (".jma.cojo", ".ldr.cojo")
+COND_ARTIFACTS = (".given.cojo", ".cma.cojo")
+
+
+def set_reference(reference):
+    global _REFERENCE
+    _REFERENCE = reference
+
+
+def pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
+    """Runs the raw spelling on the pinned reference (if configured) and the
+    typed command on the current binary, comparing the primary artifacts byte
+    for byte; returns the typed output prefix."""
+    old_prefix = None
+    if _REFERENCE:
+        old_prefix = run_gcta(_REFERENCE, work, f"{name}_legacy", old_arguments, threads=threads)
+    else:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
+    output = run_gcta(gcta, work, name, ["cojo", *new_arguments], threads=threads, thread_flag="--threads")
+    if old_prefix:
+        for suffix in suffixes:
+            old_path = Path(f"{old_prefix}{suffix}")
+            new_path = Path(f"{output}{suffix}")
+            assert old_path.exists() == new_path.exists(), (
+                f"Artifact existence mismatch for {suffix}: {old_prefix} vs {output}"
+            )
+            if old_path.exists():
+                assert old_path.read_bytes() == new_path.read_bytes(), (
+                    f"Artifact mismatch for {suffix}: {old_prefix} vs {output}"
+                )
+    return output
+
 
 SCENARIOS = (
     "select",
@@ -106,11 +153,13 @@ def selected_names(output):
 def check_select(gcta, work):
     prefix, meta = simulate(work, "family")
 
-    stepwise = run_gcta(
+    stepwise = pair(
         gcta,
         work,
         "stepwise",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-slct", "--cojo-p", 0.002],
+        ["select", "--bfile", prefix, "--summary-file", meta, "--p-cutoff", 0.002],
+        SELECT_ARTIFACTS,
     )
     names, rows = selected_names(stepwise)
     assert len(names) >= len(CAUSAL), names
@@ -124,11 +173,13 @@ def check_select(gcta, work):
     assert Path(f"{stepwise}.cma.cojo").exists()
     assert Path(f"{stepwise}.ldr.cojo").exists()
 
-    strict = run_gcta(
+    strict = pair(
         gcta,
         work,
         "stepwise_strict",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-slct", "--cojo-p", 1e-4],
+        ["select", "--bfile", prefix, "--summary-file", meta, "--p-cutoff", 1e-4],
+        SELECT_ARTIFACTS,
     )
     strict_names, strict_rows = selected_names(strict)
     assert set(strict_names) <= {f"rs{marker}" for marker in CAUSAL}
@@ -142,11 +193,13 @@ def check_select(gcta, work):
 
 def check_backward(gcta, work):
     prefix, meta = simulate(work, "family")
-    output = run_gcta(
+    output = pair(
         gcta,
         work,
         "backward",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-backward", "--cojo-p", 0.002],
+        ["select", "--method", "backward", "--bfile", prefix, "--summary-file", meta, "--p-cutoff", 0.002],
+        JOINT_ARTIFACTS,
     )
     names, rows = selected_names(output)
     assert set(names) <= {f"rs{marker}" for marker in CAUSAL}, names
@@ -159,11 +212,13 @@ def check_backward(gcta, work):
 
 def check_forward(gcta, work):
     prefix, meta = simulate(work, "family")
-    output = run_gcta(
+    output = pair(
         gcta,
         work,
         "forward",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-forward", "--cojo-p", 0.002],
+        ["select", "--method", "forward", "--bfile", prefix, "--summary-file", meta, "--p-cutoff", 0.002],
+        SELECT_ARTIFACTS,
     )
     names, _ = selected_names(output)
     assert set(names) <= {f"rs{marker}" for marker in CAUSAL}
@@ -174,11 +229,13 @@ def check_forward(gcta, work):
 
 def check_joint_only(gcta, work):
     prefix, meta = simulate(work, "family")
-    output = run_gcta(
+    output = pair(
         gcta,
         work,
         "joint",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-joint"],
+        ["joint", "--bfile", prefix, "--summary-file", meta],
+        JOINT_ARTIFACTS,
     )
     names, rows = selected_names(output)
     assert len(names) == MARKER_COUNT
@@ -197,11 +254,13 @@ def check_joint_only(gcta, work):
 
 def check_top_snps(gcta, work):
     prefix, meta = simulate(work, "family")
-    output = run_gcta(
+    output = pair(
         gcta,
         work,
         "top",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-slct", "--cojo-top-SNPs", 2],
+        ["select", "--top-snps", 2, "--bfile", prefix, "--summary-file", meta],
+        SELECT_ARTIFACTS,
     )
     names, rows = selected_names(output)
     assert len(names) == 2, names
@@ -214,11 +273,13 @@ def check_top_snps(gcta, work):
 
 def check_no_signal(gcta, work):
     prefix, meta = simulate(work, "null", causal=())
-    output = run_gcta(
+    output = pair(
         gcta,
         work,
         "null",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-slct", "--cojo-p", 1e-5],
+        ["select", "--bfile", prefix, "--summary-file", meta, "--p-cutoff", 1e-5],
+        SELECT_ARTIFACTS,
     )
     log = output.with_suffix(".log").read_text(encoding="utf-8")
     assert "No SNPs have been selected." in log
@@ -230,11 +291,13 @@ def check_conditional(gcta, work):
     prefix, meta = simulate(work, "family")
     given = Path(work) / "input" / "given.txt"
     given.write_text(f"rs{CAUSAL[0]}\nrs{CAUSAL[1]}\n", encoding="utf-8")
-    output = run_gcta(
+    output = pair(
         gcta,
         work,
         "conditional",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", given],
+        ["cond", given, "--bfile", prefix, "--summary-file", meta],
+        COND_ARTIFACTS,
     )
     given_rows = read_table(Path(f"{output}.given.cojo"))
     assert given_rows[0] == ["Chr", "SNP", "bp", "refA", "freq", "b", "se", "p"]
@@ -248,29 +311,24 @@ def check_conditional(gcta, work):
 
     all_given = Path(work) / "input" / "all_given.txt"
     all_given.write_text("".join(f"rs{marker}\n" for marker in range(MARKER_COUNT)), encoding="utf-8")
-    empty_output = run_gcta(
+    empty_output = pair(
         gcta,
         work,
         "conditional_all",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", all_given],
+        ["cond", all_given, "--bfile", prefix, "--summary-file", meta],
+        COND_ARTIFACTS,
     )
     assert len(read_table(Path(f"{empty_output}.cma.cojo"))) == 1
     assert len(read_table(Path(f"{empty_output}.given.cojo"))) == MARKER_COUNT + 1
 
-    restricted = run_gcta(
+    restricted = pair(
         gcta,
         work,
         "conditional_restricted",
-        [
-            "--bfile",
-            prefix,
-            "--cojo-file",
-            meta,
-            "--cojo-cond",
-            given,
-            "--restrict-output-pC",
-            0.001,
-        ],
+        ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", given, "--restrict-output-pC", 0.001],
+        ["cond", given, "--conditional-output-p", 0.001, "--bfile", prefix, "--summary-file", meta],
+        COND_ARTIFACTS,
     )
     restricted_rows = read_table(Path(f"{restricted}.cma.cojo"))
     assert len(restricted_rows) >= 2
@@ -282,11 +340,13 @@ def check_conditional(gcta, work):
     duplicate_prefix, duplicate_meta = simulate(work, "duplicate", duplicate=(0, 1))
     duplicate_given = Path(work) / "input" / "duplicate_given.txt"
     duplicate_given.write_text("rs0\n", encoding="utf-8")
-    duplicate_output = run_gcta(
+    duplicate_output = pair(
         gcta,
         work,
         "conditional_collinear",
         ["--bfile", duplicate_prefix, "--cojo-file", duplicate_meta, "--cojo-cond", duplicate_given],
+        ["cond", duplicate_given, "--bfile", duplicate_prefix, "--summary-file", duplicate_meta],
+        COND_ARTIFACTS,
     )
     duplicate_rows = read_table(Path(f"{duplicate_output}.cma.cojo"))
     duplicate_by_name = {row[1]: row for row in duplicate_rows[1:]}
@@ -296,11 +356,13 @@ def check_conditional(gcta, work):
 
 def check_genomic_control(gcta, work):
     prefix, meta = simulate(work, "family")
-    fixed = run_gcta(
+    fixed = pair(
         gcta,
         work,
         "gc_fixed",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-joint", "--cojo-gc", 2.0],
+        ["joint", "--genomic-control", 2.0, "--bfile", prefix, "--summary-file", meta],
+        JOINT_ARTIFACTS,
     )
     rows = read_table(Path(f"{fixed}.jma.cojo"))
     assert "p_GC" in rows[0] and "pJ_GC" in rows[0]
@@ -309,11 +371,13 @@ def check_genomic_control(gcta, work):
         expected = math.erfc(math.sqrt(z * z / 2.0 / 2.0))
         assert math.isclose(float(row[7]), expected, rel_tol=2e-4, abs_tol=1e-12)
 
-    automatic = run_gcta(
+    automatic = pair(
         gcta,
         work,
         "gc_auto",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-joint", "--cojo-gc"],
+        ["joint", "--genomic-control", "auto", "--bfile", prefix, "--summary-file", meta],
+        JOINT_ARTIFACTS,
     )
     auto_rows = read_table(Path(f"{automatic}.jma.cojo"))
     assert "p_GC" in auto_rows[0]
@@ -325,11 +389,13 @@ def check_genomic_control(gcta, work):
 
 def check_sblup(gcta, work):
     prefix, meta = simulate(work, "family")
-    output = run_gcta(
+    output = pair(
         gcta,
         work,
         "sblup",
         ["--bfile", prefix, "--cojo-file", meta, "--cojo-sblup", 0.05],
+        ["sblup", 0.05, "--bfile", prefix, "--summary-file", meta],
+        (".sblup.cojo",),
     )
     rows = read_table(Path(f"{output}.sblup.cojo"))
     assert len(rows) == MARKER_COUNT
@@ -341,7 +407,17 @@ def check_sblup(gcta, work):
         gcta,
         work,
         "sblup_monomorphic",
-        ["--bfile", monomorphic_prefix, "--cojo-file", monomorphic_meta, "--cojo-sblup", 0.05],
+        [
+            "cojo",
+            "sblup",
+            0.05,
+            "--bfile",
+            monomorphic_prefix,
+            "--summary-file",
+            monomorphic_meta,
+            "--out",
+            work / "sblup_monomorphic",
+        ],
     )
     console = (work / "sblup_monomorphic.console").read_text(encoding="utf-8")
     assert "SNPs with MAF=0." in console
@@ -353,7 +429,7 @@ def check_errors(gcta, work):
         gcta,
         work,
         "too_many_snps",
-        ["--bfile", small_prefix, "--cojo-file", small_meta, "--cojo-joint"],
+        ["cojo", "joint", "--bfile", small_prefix, "--summary-file", small_meta, "--out", work / "too_many_snps"],
     )
     console = (work / "too_many_snps.console").read_text(encoding="utf-8")
     assert "too many SNPs. The number of SNPs in a joint analysis should not be larger than the sample size." in console
@@ -365,7 +441,7 @@ def check_errors(gcta, work):
         gcta,
         work,
         "empty_given",
-        ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", empty],
+        ["cojo", "cond", empty, "--bfile", prefix, "--summary-file", meta, "--out", work / "empty_given"],
     )
     console = (work / "empty_given.console").read_text(encoding="utf-8")
     assert "failed to read any SNP from the file" in console
@@ -376,7 +452,7 @@ def check_errors(gcta, work):
         gcta,
         work,
         "unknown_given",
-        ["--bfile", prefix, "--cojo-file", meta, "--cojo-cond", unknown],
+        ["cojo", "cond", unknown, "--bfile", prefix, "--summary-file", meta, "--out", work / "unknown_given"],
     )
     console = (work / "unknown_given.console").read_text(encoding="utf-8")
     assert "none of the given SNPs can be matched to the genotype and summary data." in console
@@ -387,11 +463,11 @@ def check_output_errors(gcta, work):
     given = Path(work) / "input" / "given.txt"
     given.write_text(f"rs{CAUSAL[0]}\n", encoding="utf-8")
     cases = (
-        ("jma_blocked", ["--cojo-slct"], "jma.cojo"),
-        ("ldr_blocked", ["--cojo-slct"], "ldr.cojo"),
-        ("given_blocked", ["--cojo-cond", given], "given.cojo"),
-        ("cma_blocked", ["--cojo-cond", given], "cma.cojo"),
-        ("sblup_blocked", ["--cojo-sblup", 0.05], "sblup.cojo"),
+        ("jma_blocked", ["select"], "jma.cojo"),
+        ("ldr_blocked", ["select"], "ldr.cojo"),
+        ("given_blocked", ["cond", given], "given.cojo"),
+        ("cma_blocked", ["cond", given], "cma.cojo"),
+        ("sblup_blocked", ["sblup", 0.05], "sblup.cojo"),
     )
     for name, extra, suffix in cases:
         output = work / name / "result"
@@ -402,7 +478,7 @@ def check_output_errors(gcta, work):
             gcta,
             work,
             name,
-            ["--bfile", prefix, "--cojo-file", meta, *extra, "--out", output],
+            ["cojo", *extra, "--bfile", prefix, "--summary-file", meta, "--out", output],
         )
         console = (work / f"{name}.console").read_text(encoding="utf-8")
         assert "cannot open the file" in console, console
@@ -415,7 +491,14 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    set_reference(args.reference)
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

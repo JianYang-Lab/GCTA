@@ -295,14 +295,16 @@ def audit_shared_legacy_flags(name, family, legacy, families, errors, v2=None):
     if shared is None:
         return
     declarations = legacy
-    legacy = family_flag_catalog(family, legacy, v2)
     if not isinstance(shared, dict):
         errors.append(f"{name}: shared_legacy_flags must be an object")
         return
     universe = command_option_universe(family)
     for flag, entry in sorted(shared.items()):
-        if flag not in legacy:
-            errors.append(f"{name}: shared_legacy_flags {flag} is not a legacy flag")
+        # Shared slices may consume retired spellings from either parser
+        # catalogue: a flag the v2 parser owned can still map onto a family
+        # whose exclusive claims use the legacy catalogue.
+        if flag not in legacy and flag not in (v2 or set()):
+            errors.append(f"{name}: shared_legacy_flags {flag} is not a parser flag")
             continue
         if not isinstance(entry, dict) or not entry.get("new_cli") or not entry.get("role"):
             errors.append(f"{name}: shared_legacy_flags {flag} needs a new_cli spelling and a shared role")

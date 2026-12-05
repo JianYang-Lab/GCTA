@@ -1,6 +1,17 @@
 #!/usr/bin/env python3
 
+"""Subpopulation-standardized GRM regression test.
+
+The typed `grm build --subpopulation-file` command (and its dosage spelling)
+runs the GenotypeData-backed construction; the oracle formulas are
+independent of GCTA. When the pinned legacy reference is configured, the
+retired raw spellings (`--make-grm-v1 --sub-popu`, `--make-grm
+--sub-popu` on dosage data) run on that binary as the historical oracle and
+are compared byte for byte against the typed artifacts.
+"""
+
 import argparse
+import os
 from pathlib import Path
 
 from gcta_runner import assert_floats_close, read_floats, run_gcta
@@ -104,7 +115,25 @@ def write_mach_dosage(prefix):
     return dose, info, groups
 
 
-def check(gcta, work, threads):
+def assert_subpopulation_log(output, expected_count):
+    log = Path(f"{output}.log").read_text(encoding="utf-8")
+    assert f"Sub-population information for {expected_count} individuals matched" in log, (
+        "The GenotypeData-backed subpopulation construction was not selected"
+    )
+
+
+def run_reference_grm(reference, work, name, arguments, threads):
+    """The retired raw spelling on the pinned reference binary, or None."""
+    if not reference:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
+        return None
+    output = run_gcta(reference, work, name, arguments, threads=threads)
+    console = Path(f"{output}.console").read_text(encoding="utf-8")
+    assert "Accepted options:" in console, "The legacy GRM path was not selected on the reference"
+    return output
+
+
+def check(gcta, work, threads, reference=None):
     prefix = Path(work) / "input" / "population"
     write_plink(prefix, MARKERS)
     groups = Path(work) / "groups.txt"
@@ -116,37 +145,53 @@ def check(gcta, work, threads):
         gcta,
         work,
         "grm",
-        ["--bfile", prefix, "--make-grm-v1", "--sub-popu", groups],
+        ["grm", "build", "--bfile", prefix, "--subpopulation-file", groups],
         threads=threads,
     )
-    console = Path(f"{output}.console").read_text(encoding="utf-8")
-    assert "Accepted options:" in console, "The legacy GRM path was not selected"
+    assert_subpopulation_log(output, len(GROUPS))
     expected_values, expected_counts = expected_subpopulation_grm()
     assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected_values, output)
     assert read_floats(output.with_suffix(".grm.N.bin")) == expected_counts
+
+    legacy_output = run_reference_grm(
+        reference,
+        work,
+        "grm_legacy",
+        ["--bfile", prefix, "--make-grm-v1", "--sub-popu", groups],
+        threads,
+    )
+    if legacy_output is not None:
+        for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
+            assert output.with_suffix(suffix).read_bytes() == legacy_output.with_suffix(suffix).read_bytes(), suffix
     return output
 
 
-def check_dosage(gcta, work, threads):
+def check_dosage(gcta, work, threads, reference=None):
     dose, info, groups = write_mach_dosage(Path(work) / "input" / "dosage")
     output = run_gcta(
         gcta,
         work,
         "grm",
-        ["--dosage-mach", dose, info, "--make-grm", "--sub-popu", groups],
+        ["grm", "build", "--dosage-mach", dose, info, "--subpopulation-file", groups],
         threads=threads,
     )
-    console = Path(f"{output}.console").read_text(encoding="utf-8")
-    assert "Accepted options:" in console, "The legacy GRM path was not selected"
-    log = output.with_suffix(".log").read_text(encoding="utf-8")
-    assert "Sub-population information for 4 individuals matched" in log, (
-        "The legacy subpopulation dosage path was not selected"
-    )
+    assert_subpopulation_log(output, len(DOSAGE_GROUPS))
     expected_values, expected_counts = expected_subpopulation_dosage_grm()
     assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected_values, output)
     assert read_floats(output.with_suffix(".grm.N.bin")) == expected_counts
     ids = output.with_suffix(".grm.id").read_text(encoding="utf-8").splitlines()
     assert ids == [f"F1:I{index}\tF1:I{index}" for index in range(len(DOSAGE_GROUPS))]
+
+    legacy_output = run_reference_grm(
+        reference,
+        work,
+        "grm_dosage_legacy",
+        ["--dosage-mach", dose, info, "--make-grm", "--sub-popu", groups],
+        threads,
+    )
+    if legacy_output is not None:
+        for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
+            assert output.with_suffix(suffix).read_bytes() == legacy_output.with_suffix(suffix).read_bytes(), suffix
     return output
 
 
@@ -156,13 +201,19 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted, that comparison is skipped with an explicit notice",
+    )
     args = parser.parse_args()
-    single = check(args.gcta, Path(args.work) / "single", 1)
-    multi = check(args.gcta, Path(args.work) / "multi", 4)
+    single = check(args.gcta, Path(args.work) / "single", 1, args.reference)
+    multi = check(args.gcta, Path(args.work) / "multi", 4, args.reference)
     assert single.with_suffix(".grm.bin").read_bytes() == multi.with_suffix(".grm.bin").read_bytes()
     assert single.with_suffix(".grm.N.bin").read_bytes() == multi.with_suffix(".grm.N.bin").read_bytes()
-    dosage_single = check_dosage(args.gcta, Path(args.work) / "dosage_single", 1)
-    dosage_multi = check_dosage(args.gcta, Path(args.work) / "dosage_multi", 4)
+    dosage_single = check_dosage(args.gcta, Path(args.work) / "dosage_single", 1, args.reference)
+    dosage_multi = check_dosage(args.gcta, Path(args.work) / "dosage_multi", 4, args.reference)
     for suffix in (".grm.bin", ".grm.N.bin", ".grm.id"):
         assert dosage_single.with_suffix(suffix).read_bytes() == dosage_multi.with_suffix(suffix).read_bytes()
     print("Passed subpopulation GRM regression scenarios")

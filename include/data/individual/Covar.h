@@ -23,8 +23,8 @@
 
 class Covar {
   public:
-    // Typed construction options for the reader, mirroring the legacy option
-    // map keys populated by register_option.
+    // Typed construction options for the reader, mirroring the neutral
+    // loader-state map keys of the other data modules.
     struct Options {
         std::string qcovar_file_;     // --qcovar
         std::string covar_file_;      // --covar
@@ -34,9 +34,7 @@ class Covar {
         std::string test_covar_file_; // optional --test-covar template for the diagnostic
     };
 
-    Covar();
     explicit Covar(const Options& options);
-    static Options legacy_options();
     bool get_common_sample_index(const std::vector<std::string>& sample_ids, std::vector<uint32_t>& keep_index, std::vector<uint32_t>& covar_index);
     bool has_covar();
     bool has_envir();
@@ -46,17 +44,17 @@ class Covar {
     bool set_covar_mapping(bool is_rcovar, std::vector<std::vector<std::string>>* map_order = nullptr);
 
     // Typed --test-covar diagnostic: reads the template file and prints the
-    // raw and mapped covariate matrices exactly like the legacy
-    // register_option block, without touching the static registration state.
-    // Returns false when no covariate data is available for the template.
+    // raw and mapped covariate matrices. Returns false when no covariate
+    // data is available for the template.
     static bool test_covar(const Options& options);
 
-    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
-    static void process_main();
+    // Neutral covariate-file parser kept from the legacy CLI: reads the
+    // keep_row-selected columns and dies on missing, short, or non-numeric
+    // input. The level cap stays at the typed default; the legacy static
+    // registration state (and its -1 fallback) is gone.
     static void read_covar(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar = nullptr, std::vector<std::map<std::string, int>>* labels = nullptr, std::vector<int>* keep_row_p = nullptr);
 
   private:
-    static std::map<std::string, std::string> options_;
     static void read_covar_with_level(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar, std::vector<std::map<std::string, int>>* labels, std::vector<int>* keep_row_p, int max_level);
     std::vector<std::string> sample_id_;
     std::vector<std::map<std::string, int>> labels_covar_;

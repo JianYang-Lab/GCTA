@@ -10,7 +10,6 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
-#include <map>
 #include <string>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -87,9 +86,9 @@ bool test_pheno_fam_and_filters() {
     write_fam(directory, {1, 2, 0, 1});
     return run_case(
         [&directory] {
-            std::map<std::string, std::vector<std::string>> options = {
-                {"--bfile", {(directory / "data").string()}}};
-            Pheno::register_option(options);
+            Pheno::InputOptions input;
+            input.bfile_ = (directory / "data").string();
+            Pheno::configure_input(input);
             Pheno pheno;
             check(pheno.count_keep() == 4, "unexpected phenotype sample count");
             std::vector<std::string> ids = pheno.get_id(0, 3);
@@ -104,7 +103,7 @@ bool test_pheno_fam_and_filters() {
                   "filter_keep_index indices differ");
 
             std::vector<uint32_t> full = {0, 1, 2, 3};
-            Pheno::register_option(options);
+            Pheno::configure_input(input);
             Pheno second;
             second.filter_keep_index(full);
             check(second.count_keep() == 4, "full filter_keep_index changed the sample count");
@@ -123,12 +122,14 @@ bool test_pheno_phenotypes() {
     const std::filesystem::path pheno = write_phenotypes(directory);
     return run_case(
         [&directory, &pheno] {
-            std::map<std::string, std::vector<std::string>> options = {
-                {"--bfile", {(directory / "data").string()}},
-                {"--pheno", {pheno.string()}},
-                {"--mpheno", {"1"}}};
-            Pheno::register_option(options);
-            Pheno instance;
+            // --pheno/--mpheno have no InputOptions equivalent; the typed
+            // Options ctor carries the external phenotype file and the
+            // 1-based trait column directly.
+            Pheno::Options options;
+            options.fam_file_ = (directory / "data").string() + ".fam";
+            options.external_pheno_file_ = pheno.string();
+            options.trait_column_ = 1;
+            Pheno instance(options);
             check(instance.count_keep() == 3, "missing phenotype sample count differs");
             std::vector<std::string> ids;
             std::vector<double> values;
@@ -147,9 +148,9 @@ bool test_pheno_save_failure() {
     write_fam(directory, {1, 1});
     return expect_death(
         [&directory] {
-            std::map<std::string, std::vector<std::string>> options = {
-                {"--bfile", {(directory / "data").string()}}};
-            Pheno::register_option(options);
+            Pheno::InputOptions input;
+            input.bfile_ = (directory / "data").string();
+            Pheno::configure_input(input);
             Pheno instance;
             instance.save_pheno((directory / "missing" / "nested" / "saved.fam").string());
         },
@@ -212,15 +213,9 @@ bool test_pheno_fatal_inputs() {
              },
              "missing selected phenotype column") &&
          ok;
-    ok = expect_death([] { Pheno::process_main(); }, "phenotype module main") && ok;
-    ok = expect_death(
-             [] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--mpheno", {"1"}}};
-                 Pheno::register_option(options);
-             },
-             "mpheno without phenotype") &&
-         ok;
+    // The legacy "--mpheno without --pheno" and module-main entries died in
+    // the deleted register_option/process_main paths, so they have no typed
+    // equivalent to cover.
     return ok;
 }
 
@@ -272,9 +267,9 @@ bool test_pheno_multi_sample_checks() {
     bool ok = true;
     ok = run_case(
              [&same_list] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--mpfile", {same_list.string()}}};
-                 Pheno::register_option(options);
+                 Pheno::InputOptions input;
+                 input.mpfile_ = same_list.string();
+                 Pheno::configure_input(input);
                  Pheno instance;
                  check(instance.count_keep() == 2, "multi-sample check count differs");
              },
@@ -290,27 +285,27 @@ bool test_pheno_fatal_readers() {
     bool ok = true;
     ok = expect_death(
              [&directory] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--bfile", {(directory / "absent").string()}}};
-                 Pheno::register_option(options);
+                 Pheno::InputOptions input;
+                 input.bfile_ = (directory / "absent").string();
+                 Pheno::configure_input(input);
                  Pheno instance;
              },
              "missing FAM file") &&
          ok;
     ok = expect_death(
              [&sample] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--sample", {sample.string()}}};
-                 Pheno::register_option(options);
+                 Pheno::InputOptions input;
+                 input.sample_file_ = sample.string();
+                 Pheno::configure_input(input);
                  Pheno instance;
              },
              "invalid Oxford sample header") &&
          ok;
     ok = expect_death(
              [&directory] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--sample", {(directory / "absent.sample").string()}}};
-                 Pheno::register_option(options);
+                 Pheno::InputOptions input;
+                 input.sample_file_ = (directory / "absent.sample").string();
+                 Pheno::configure_input(input);
                  Pheno instance;
              },
              "missing Oxford sample file") &&
@@ -319,12 +314,11 @@ bool test_pheno_fatal_readers() {
     const std::filesystem::path pheno = write_phenotypes(directory);
     ok = expect_death(
              [&directory, &pheno] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--bfile", {(directory / "absent").string()}},
-                     {"--pheno", {pheno.string()}},
-                     {"--mpheno", {"not-a-number"}}};
-                 Pheno::register_option(options);
-                 Pheno instance;
+                 Pheno::Options options;
+                 options.fam_file_ = (directory / "absent").string() + ".fam";
+                 options.external_pheno_file_ = pheno.string();
+                 options.legacy_trait_column_text_ = "not-a-number";
+                 Pheno instance(options);
              },
              "non-numeric mpheno") &&
          ok;
@@ -342,13 +336,12 @@ bool test_covar_combinations() {
     for (int mask = 1; mask < 16; mask++) {
         ok = run_case(
                  [&directory, mask] {
-                     std::map<std::string, std::vector<std::string>> options;
-                     if (mask & 1) options["--qcovar"] = {(directory / "qcovar.txt").string()};
-                     if (mask & 2) options["--covar"] = {(directory / "covar.txt").string()};
-                     if (mask & 4) options["--rcovar"] = {(directory / "rcovar.txt").string()};
-                     if (mask & 8) options["--envir"] = {(directory / "envir.txt").string()};
-                     Covar::register_option(options);
-                     Covar covar;
+                     Covar::Options options;
+                     if (mask & 1) options.qcovar_file_ = (directory / "qcovar.txt").string();
+                     if (mask & 2) options.covar_file_ = (directory / "covar.txt").string();
+                     if (mask & 4) options.rcovar_file_ = (directory / "rcovar.txt").string();
+                     if (mask & 8) options.envir_file_ = (directory / "envir.txt").string();
+                     Covar covar(options);
                      check(covar.has_covar(), "covariate combination has no covariates");
                      check(covar.has_envir() == ((mask & 8) != 0), "environment flag differs");
                      std::vector<double> values;
@@ -384,11 +377,10 @@ bool test_covar_mapping_and_reads() {
     bool ok = true;
     ok = run_case(
              [&directory] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--covar", {(directory / "covar.txt").string()}},
-                     {"--rcovar", {(directory / "rcovar.txt").string()}}};
-                 Covar::register_option(options);
-                 Covar covar;
+                 Covar::Options options;
+                 options.covar_file_ = (directory / "covar.txt").string();
+                 options.rcovar_file_ = (directory / "rcovar.txt").string();
+                 Covar covar(options);
                  std::vector<std::vector<std::string>> order = {{"B", "A"}};
                  check(covar.set_covar_mapping(false, &order), "covariate mapping failed");
                  std::vector<std::vector<std::string>> ranked_order = {{"H", "M", "L"}};
@@ -407,10 +399,9 @@ bool test_covar_mapping_and_reads() {
          ok;
     ok = expect_death(
              [&directory] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--covar", {(directory / "covar.txt").string()}}};
-                 Covar::register_option(options);
-                 Covar covar;
+                 Covar::Options options;
+                 options.covar_file_ = (directory / "covar.txt").string();
+                 Covar covar(options);
                  std::vector<std::vector<std::string>> order = {{"A", "B"}, {"A", "B"}};
                  covar.set_covar_mapping(false, &order);
              },
@@ -418,10 +409,9 @@ bool test_covar_mapping_and_reads() {
          ok;
     ok = expect_death(
              [&directory] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--covar", {(directory / "covar.txt").string()}}};
-                 Covar::register_option(options);
-                 Covar covar;
+                 Covar::Options options;
+                 options.covar_file_ = (directory / "covar.txt").string();
+                 Covar covar(options);
                  std::vector<std::vector<std::string>> order = {{"A", "C"}};
                  covar.set_covar_mapping(false, &order);
              },
@@ -446,7 +436,6 @@ bool test_covar_mapping_and_reads() {
              },
              "covariate two-column file") &&
          ok;
-    ok = expect_death([] { Covar::process_main(); }, "covariate module main") && ok;
     ok = expect_death(
              [&directory] {
                  std::vector<std::string> subjects;
@@ -460,11 +449,10 @@ bool test_covar_mapping_and_reads() {
     std::ofstream(levels) << "#FID IID C\nF1 I0 A\nF1 I1 B\nF1 I2 C\nF1 I3 A\n";
     ok = expect_death(
              [&directory, &levels] {
-                 std::map<std::string, std::vector<std::string>> options = {
-                     {"--covar", {levels.string()}},
-                     {"--covar-maxlevel", {"1"}}};
-                 Covar::register_option(options);
-                 Covar covar;
+                 Covar::Options options;
+                 options.covar_file_ = levels.string();
+                 options.max_level_ = 1;
+                 Covar covar(options);
              },
              "covariate level limit") &&
          ok;

@@ -1,11 +1,26 @@
 #!/usr/bin/env python3
 
+"""X-chromosome and dominance GRM regression scenarios on the typed commands.
+
+The GRM rows use `grm build --part 1 1` — the typed v2 builder that carries
+the bare `--make-grm-xchr`/`--make-grm-xchr-d` triggers — and the recode rows
+use `data recode-transposed`. The retired raw spellings only run on the
+pinned legacy reference binary when one is configured via --reference or
+GCTA_LEGACY_REFERENCE; their primary artifacts must match the typed run byte
+for byte, otherwise the legacy side is skipped with a notice. The independent
+numerical oracles (expected GRM values and counts, raw chrX coding) always
+check the typed output.
+"""
+
 import argparse
 import math
+import os
 from pathlib import Path
 
 from gcta_runner import assert_floats_close, assert_grm_equal, read_floats, read_table, run_gcta
 from plink import write_plink
+
+_REFERENCE = None
 
 MARKERS = [
     [0, 1, 2, 0, 1, 2],
@@ -107,14 +122,29 @@ def expected_grm(x_mode, dominance):
 def check_x_recode(gcta, work, threads):
     prefix = make_fixture(work, 23)
     outputs = []
-    for name, extra in (("default", ()), ("dc0", ("--dc", 0))):
+    for name, extra, typed_extra in (("default", (), ()), ("dc0", ("--dc", 0), ("--dc", "0"))):
+        if _REFERENCE:
+            legacy = run_gcta(
+                _REFERENCE,
+                work,
+                f"recode_{name}_legacy",
+                ["--bfile", prefix, "--recodet", "raw", *extra],
+                threads=threads,
+            )
+        else:
+            print(f"SKIP: recode_{name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
         output = run_gcta(
             gcta,
             work,
             f"recode_{name}",
-            ["--bfile", prefix, "--recodet", "raw", *extra],
+            ["data", "recode-transposed", "--method", "raw", "--bfile", prefix, *typed_extra],
             threads=threads,
+            thread_flag="--threads",
         )
+        if _REFERENCE:
+            assert Path(f"{legacy}.xmat").read_bytes() == Path(f"{output}.xmat").read_bytes(), (
+                f"chrX raw output mismatch against the pinned reference for {name}"
+            )
         rows = read_table(output.with_suffix(".xmat"))
         assert rows[0][:7] == ["CHR", "SNP", "POS", "A1", "A2", "AF", "NCHROBS"]
         assert rows[0][7:] == [f"F1|I{index}" for index in range(len(SEXES))]
@@ -151,20 +181,49 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=("x", "dominance"))
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     expected, expected_counts = expected_grm(args.scenario == "x", args.scenario == "dominance")
+    action = "--xchr" if args.scenario == "x" else "--dominance"
+    suffix = ".part_1_1.d.grm.bin" if args.scenario == "dominance" else ".part_1_1.grm.bin"
+    count_suffix = suffix.replace(".grm.bin", ".grm.N.bin")
     outputs = []
     recode_outputs = []
     for threads in (1, 4):
         work = Path(args.work) / f"threads_{threads}"
         prefix = make_fixture(work, 23 if args.scenario == "x" else 1)
-        option = "--make-grm-xchr" if args.scenario == "x" else "--make-grm-d"
-        output = run_gcta(args.gcta, work, "grm", ["--bfile", prefix, option], threads=threads)
-        suffix = ".d.grm.bin" if args.scenario == "dominance" else ".grm.bin"
-        assert_floats_close(read_floats(output.with_suffix(suffix)), expected, output)
-        assert_floats_close(
-            read_floats(output.with_suffix(suffix.replace(".grm.bin", ".grm.N.bin"))), expected_counts, output
+        if _REFERENCE:
+            legacy = run_gcta(
+                _REFERENCE,
+                work,
+                "grm_legacy",
+                ["--bfile", prefix, "--make-grm-xchr" if args.scenario == "x" else "--make-grm-d"],
+                threads=threads,
+            )
+        else:
+            print("SKIP: grm: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
+        output = run_gcta(
+            args.gcta,
+            work,
+            "grm",
+            ["grm", "build", "--bfile", prefix, "--part", "1", "1", action],
+            threads=threads,
+            thread_flag="--threads",
         )
+        if _REFERENCE:
+            legacy_bytes = Path(f"{legacy}{suffix.replace('.part_1_1', '')}").read_bytes()
+            assert legacy_bytes == Path(f"{output}{suffix}").read_bytes(), (
+                "GRM artifact mismatch against the pinned reference"
+            )
+        assert_floats_close(read_floats(Path(f"{output}{suffix}")), expected, f"{output}{suffix}")
+        assert_floats_close(read_floats(Path(f"{output}{count_suffix}")), expected_counts, f"{output}{count_suffix}")
         outputs.append(output)
         if args.scenario == "dominance":
             references = work / "input" / "reverse_ref.txt"
@@ -172,30 +231,42 @@ def main():
                 "".join(f"rs{index} G\n" for index in range(len(MARKERS))),
                 encoding="utf-8",
             )
+            if _REFERENCE:
+                run_gcta(
+                    _REFERENCE,
+                    work,
+                    "grm_reversed_legacy",
+                    ["--bfile", prefix, "--update-ref-allele", references, "--make-grm-d"],
+                    threads=threads,
+                )
             reversed_output = run_gcta(
                 args.gcta,
                 work,
                 "grm_reversed",
-                ["--bfile", prefix, "--update-ref-allele", references, option],
+                ["grm", "build", "--bfile", prefix, "--update-ref-allele", references, "--part", "1", "1", action],
                 threads=threads,
+                thread_flag="--threads",
             )
-            reversed_values = read_floats(reversed_output.with_suffix(suffix))
-            original_values = read_floats(output.with_suffix(suffix))
-            assert_floats_close(reversed_values, expected, reversed_output)
-            assert_floats_close(reversed_values, original_values, reversed_output)
+            reversed_values = read_floats(Path(f"{reversed_output}{suffix}"))
+            original_values = read_floats(Path(f"{output}{suffix}"))
+            assert_floats_close(reversed_values, expected, f"{reversed_output}{suffix}")
+            assert_floats_close(reversed_values, original_values, f"{reversed_output}{suffix}")
             assert_floats_close(
-                read_floats(reversed_output.with_suffix(suffix.replace(".grm.bin", ".grm.N.bin"))),
+                read_floats(Path(f"{reversed_output}{count_suffix}")),
                 expected_counts,
-                reversed_output,
+                f"{reversed_output}{count_suffix}",
             )
-            assert reversed_output.with_suffix(".d.grm.id").read_bytes() == output.with_suffix(".d.grm.id").read_bytes()
+            assert (
+                Path(f"{reversed_output}.part_1_1.d.grm.id").read_bytes()
+                == Path(f"{output}.part_1_1.d.grm.id").read_bytes()
+            )
         else:
             recode_outputs.append(check_x_recode(args.gcta, work, threads))
     if args.scenario == "dominance":
-        for suffix in (".d.grm.bin", ".d.grm.N.bin", ".d.grm.id"):
-            assert Path(f"{outputs[0]}{suffix}").read_bytes() == Path(f"{outputs[1]}{suffix}").read_bytes()
+        for name in (suffix, count_suffix, ".part_1_1.d.grm.id"):
+            assert Path(f"{outputs[0]}{name}").read_bytes() == Path(f"{outputs[1]}{name}").read_bytes()
     else:
-        assert_grm_equal(*outputs)
+        assert_grm_equal(f"{outputs[0]}.part_1_1", f"{outputs[1]}.part_1_1")
         for index, name in enumerate(("default", "dc0")):
             assert recode_outputs[0][index].read_bytes() == recode_outputs[1][index].read_bytes(), (
                 f"chrX raw output differs between thread counts for {name} dosage compensation"

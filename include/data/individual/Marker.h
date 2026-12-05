@@ -40,8 +40,8 @@ struct MarkerParam {
 class Marker {
 
   public:
-    // Typed construction options for the reader, mirroring the legacy option
-    // map keys populated by register_option. Multi-file entries keep the
+    // Typed construction options for the reader, mirroring the neutral loader
+    // state map keys. Multi-file entries keep the
     // delimiter-separated string that read_mbim/read_mpvar/read_mbgen split.
     struct Options {
         std::string bim_file_;               // --bfile/--bim/--bpfile ("marker_file")
@@ -60,7 +60,6 @@ class Marker {
 
     Marker();
     explicit Marker(const Options& options);
-    static Options legacy_options();
     uint32_t count_raw(int part = -1);
     uint32_t count_extract();
     uint32_t get_raw_index(uint32_t extracted_index);
@@ -73,17 +72,24 @@ class Marker {
     bool is_effec_rev_raw(uint32_t raw_index);
     std::string get_marker(int rawindex, bool bflip = false);
     std::string get_marker_str_extract(int extractindex, bool bflip = false);
-    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
-    static void process_main();
 
     // CLI-neutral marker input for the v2 loaders; configure_input() replaces
-    // the static loader state that register_option() builds from legacy flags.
+    // the static loader state with typed fields. BGEN/PGEN sources keep the
+    // raw flag shapes: bgen_file_ is the full .bgen path, mbgen_file_/
+    // mpfile_/mbpfile_ are prefix-list files the loader expands, pfile_ is
+    // suffixed with .pvar and bpfile_ with .bim.
     // autosome_ forces the 1..autosome_num_ span; an explicit chromosome_
     // survives that forcing but must stay within the autosome range, matching
     // the legacy --chr/--autosome interaction.
     struct InputOptions {
         std::string bfile_;
         std::string mbfile_;
+        std::string bgen_file_;
+        std::string mbgen_file_;
+        std::string pfile_;
+        std::string bpfile_;
+        std::string mpfile_;
+        std::string mbpfile_;
         std::string extract_file_;
         std::string exclude_file_;
         std::string update_ref_allele_file_;
@@ -142,8 +148,8 @@ class Marker {
 
     static std::map<std::string, std::string> options_;
     static std::map<std::string, int> options_i_;
-    static void add_one_file_option(std::string key_store, std::string append_string, std::string key_name,
-                                    std::map<std::string, std::vector<std::string>> options_in);
+    // Typed view of the neutral loader state above; feeds the default ctor.
+    static Options state_options();
     Options opts_; // typed options snapshot for the constructed instance
     std::vector<std::string> read_snplist(std::string snplist_file);
     void read_bgen_index(std::string bgen_file);

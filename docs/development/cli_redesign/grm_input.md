@@ -1,8 +1,8 @@
 # GRM input operations — new CLI specification
 
-> **Status: migration — the core GRM input operations are implemented.** The
+> **Status: implemented.** The The
 > commands are shipped as the top-level `gcta64 grm ...` entry since the
-> Phase-1 entry switch. Their CLI11 parsers fill
+> Their CLI11 parsers fill
 > typed option slices and call the existing workflows or modules directly;
 > they never construct canonical legacy argv. Raw flags, old subcommands and
 > v2 dispatch remain unchanged. The machine-readable companion is the
@@ -269,19 +269,19 @@ baseline.
 `cli.grm_input_cli` covers typed defaults/mappings, help, missing inputs,
 conflicts (multi-GRM cutoff, dc without sex), invalid positional counts and
 NaN/Inf/range errors, plus the v2 big-K modifier contracts (`--sparse`,
-`--set-value`). `cli.next_grm.operations` compares every command's
+`--set-value`). `cli.typed_grm.operations` compares every command's
 primary artifacts against the equivalent existing raw invocation byte for
 byte, with representative 1/4-thread cases; only the separate cross-thread
 PCA eigenvector comparison uses the documented sign normalization.
-`cli.next_grm.operation_errors` checks help=0, pre-log/pre-data usage=2 and
+`cli.typed_grm.operation_errors` checks help=0, pre-log/pre-data usage=2 and
 runtime=1 with logs and existing diagnostics. The v2-specific matrix of
 `grm build` and the v2 big-K pruner lives in the `grm_v2` family
-(`cli.next_grm.v2_artifacts`, `cli.next_grm.v2_errors`). Existing build and
+(`cli.typed_grm.v2_artifacts`, `cli.typed_grm.v2_errors`). Existing build and
 failure scenarios remain intact.
 
 Underlying behavior is also pinned by the existing
-`cli.legacy_commands.grm-conversion`, `grm-manipulate`, `grm-merge`,
-`grm-align`, `make-bk` and `grm-pca` tests, plus `cli.v2_flags.pruning`,
-`cli.v2_flags.grm_merge`, `cli.v2_flags.partitions`, `grm.cutoff_without_counts`
+`cli.typed_grm.operations`, `grm-manipulate`, `grm-merge`,
+`grm-align`, `make-bk` and `grm-pca` tests, plus `cli.typed_grm.operations`,
+`cli.typed_grm.operations`, `cli.v2_flags.partitions`, `grm.cutoff_without_counts`
 and `analysis.grm_matrix.*`. The ledger audit checks command metadata,
 artifact declarations, oracle names and exclusive legacy flag ownership.

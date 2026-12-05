@@ -128,12 +128,12 @@ std::map<std::string, double> Geno::options_d_;
 std::vector<std::string> Geno::process_functions_;
 
 // Legacy adapter: convert the static registration state written by
-// register_option into typed Options, then run the ordinary constructor.
-// register_option always seeds dos_dc (-1.0) and hard_call_thresh (0.9),
+// into typed Options, then run the ordinary constructor.
+// The loader state always seeds dos_dc (-1.0) and hard_call_thresh (0.9),
 // while min_maf/max_maf stay unset until given; every read below uses the
 // same operator[] fallback the old constructor used, so the legacy values
 // are unchanged either way.
-Geno::Options Geno::legacy_options() {
+Geno::Options Geno::state_options() {
     Options opts;
     if (options_.find("geno_file") != options_.end()) {
         opts.bed_file_ = options_["geno_file"];
@@ -169,7 +169,7 @@ Geno::Options Geno::legacy_options() {
     return opts;
 }
 
-Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) : Geno(initial_pheno, initial_marker, legacy_options()) {
+Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) : Geno(initial_pheno, initial_marker, state_options()) {
 }
 
 Geno::Geno(Pheno* initial_pheno, Marker* initial_marker, const Options& options) : opts_(options) {
@@ -324,15 +324,6 @@ void Geno::init_keep() {
             keep_male_mask_[male_index / 64] |= 1ULL << (male_index % 64);
         }
     }
-}
-
-void Geno::set_sex_mode() {
-    std::map<std::string, std::vector<std::string>> t_option;
-    t_option["--chrx"] = {};
-    t_option["--filter-sex"] = {};
-    Pheno::register_option(t_option);
-    Marker::register_option(t_option);
-    options_["sex"] = "yes";
 }
 
 //
@@ -2131,189 +2122,6 @@ void Geno::set_filter_miss(double val) {
     this->d_filter_miss_ = val;
 }
 
-void Geno::add_one_file_option(std::string key_store, std::string append_string, std::string key_name,
-                               std::map<std::string, std::vector<std::string>> options_in) {
-    if (options_in.find(key_name) != options_in.end()) {
-        if (options_in[key_name].size() == 1) {
-            options_[key_store] = options_in[key_name][0] + append_string;
-        } else if (options_in[key_name].size() > 1) {
-            options_[key_store] = options_in[key_name][0] + append_string;
-            LOGGER.w(0, "Geno: multiple " + key_name + ", use the first one only");
-        } else {
-            LOGGER.e(0, "no " + key_name + " parameter found");
-        }
-        std::ifstream file(options_[key_store].c_str());
-        if (!file.good()) {
-            LOGGER.e(0, key_name + " " + options_[key_store] + " not found");
-        }
-        file.close();
-    }
-}
-
-int Geno::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    int return_value = 0;
-    add_one_file_option("geno_file", ".bed", "--bfile", options_in);
-    add_one_file_option("bgen_file", "", "--bgen", options_in);
-    add_one_file_option("pgen_file", ".pgen", "--pfile", options_in);
-    add_one_file_option("pgen_file", ".pgen", "--bpfile", options_in);
-
-    add_m_file_lists_option("m_file", ".bed", "--mbfile", options_in, options_);
-    add_m_file_lists_option("mbgen_file", ".bgen", "--mbgen", options_in, options_);
-    add_m_file_lists_option("mpgen_file", ".pgen", "--mbpfile", options_in, options_);
-    add_m_file_lists_option("mpgen_file", ".pgen", "--mpfile", options_in, options_);
-
-    options_d_["min_maf"] = 0.0;
-    options_d_["max_maf"] = 0.5;
-    if (options_in.find("--maf") != options_in.end()) {
-        auto option = options_in["--maf"];
-        if (option.size() == 1) {
-            try {
-                options_d_["min_maf"] = std::stod(option[0]);
-            } catch (std::invalid_argument&) {
-                LOGGER.e(0, "invalid value for --maf");
-            }
-            if (options_d_["min_maf"] < 0.0 || options_d_["max_maf"] > 0.5) {
-                LOGGER.e(0, "value specified for--maf can't be smaller than 0 or larger than 0.5");
-            } else if (options_d_["min_maf"] == 0.0) {
-                options_in["--nofilter"] = {};
-            }
-
-        } else {
-            LOGGER.e(0, "GCTA does not support multiple values for --maf currently");
-        }
-        options_in.erase("--maf");
-    }
-
-    if (options_in.find("--max-maf") != options_in.end()) {
-        auto option = options_in["--max-maf"];
-        if (option.size() == 1) {
-            try {
-                options_d_["max_maf"] = std::stod(option[0]);
-            } catch (std::invalid_argument&) {
-                LOGGER.e(0, "invalid value for --maf");
-            }
-            if (options_d_["max_maf"] < 0.0 || options_d_["max_maf"] > 0.5) {
-                LOGGER.e(0, "the value specified for --max-maf can't be smaller than 0 or larger than 0.5");
-            }
-        } else {
-            LOGGER.e(0, " GCTA does not support multiple values for --maf currently ");
-        }
-        options_in.erase("--max-maf");
-    }
-
-    if (options_d_["min_maf"] > options_d_["max_maf"]) {
-        LOGGER.e(0, "value specified for --max-maf can't be smaller than that for --min-maf");
-    }
-
-    add_one_val_option<double>("geno_rate", "--geno", options_in, options_d_, 1.0, 0.0, 1.0);
-    if (options_in.find("--geno") != options_in.end()) {
-        if (options_d_["geno_rate"] == 0.0) {
-            options_in["--nofilter"] = {};
-        }
-    }
-
-    add_one_val_option<double>("info_score", "--info", options_in, options_d_, 0.0, 0.0, 1.0);
-    add_one_val_option<double>("dos_dc", "--dc", options_in, options_d_, -1.0, -1.0, 1.0);
-
-    options_d_["hard_call_thresh"] = 0.9;
-    std::string flag = "--hard-call-thresh";
-    if (options_in.find(flag) != options_in.end()) {
-        auto option = options_in[flag];
-        if (options_.size() == 1) {
-            try {
-                options_d_["hard_call_thresh"] = std::stod(option[0]);
-            } catch (std::invalid_argument&) {
-                LOGGER.e(0, "invalid value in " + flag);
-            }
-        } else {
-            LOGGER.e(0, " GCTA does not support multiple values for " + flag + " currently.");
-        }
-        options_in.erase(flag);
-    }
-
-    flag = "--dosage-call";
-    if (options_in.find(flag) != options_in.end()) {
-        options_["dosage_call"] = "true";
-        options_in.erase(flag);
-    }
-
-    if (options_in.find("--freq") != options_in.end()) {
-        process_functions_.emplace_back("freq");
-        if (options_in["--freq"].size() != 0) {
-            LOGGER.w(0, "--freq should not be followed by any parameter, if you want to calculate the allele frequencies in founders only, "
-                        "please specify by --founders option");
-        }
-        options_in.erase("--freq");
-
-        options_["out"] = options_in["--out"][0];
-
-        return_value++;
-    }
-
-    if (options_in.find("--freqx") != options_in.end()) {
-        process_functions_.emplace_back("freqx");
-        if (options_in["--freqx"].size() != 0) {
-            LOGGER.w(0, "--freq should not be followed by any other parameter, if you want to calculate the allele frequencies in founders only, "
-                        "please specify by --founders option");
-        }
-        options_in.erase("--freqx");
-
-        options_["out"] = options_in["--out"][0];
-
-        return_value++;
-    }
-
-    if (options_in.find("--make-bed") != options_in.end()) {
-        if (options_.find("bgen_file") == options_.end()) {
-            process_functions_.emplace_back("make_bed");
-        } else {
-            process_functions_.emplace_back("make_bed_bgen");
-        }
-
-        options_in.erase("--make-bed");
-        options_["out"] = options_in["--out"][0];
-
-        return_value++;
-    }
-
-    if (options_in.find("--recodet") != options_in.end()) {
-        process_functions_.emplace_back("recodet");
-        options_["recode_method"] = "nomiss";
-        if (options_in["--recodet"].size() > 0) {
-            std::string cop = options_in["--recodet"][0];
-            std::vector<std::string> ops = {"nomiss", "raw", "std"};
-            if (std::find(ops.begin(), ops.end(), cop) != ops.end()) {
-                options_["recode_method"] = cop;
-            } else {
-                LOGGER.e(0, "can't recognize recode method: " + options_in["--recodet"][0]);
-            }
-        }
-        options_in.erase("--recodet");
-        options_["out"] = options_in["--out"][0];
-        return_value++;
-    }
-
-    add_one_file_option("update_freq_file", "", "--update-freq", options_in);
-
-    if (options_in.find("--filter-sex") != options_in.end()) {
-        options_["sex"] = "yes";
-    }
-
-    if (options_in.find("--sum-geno-x") != options_in.end()) {
-        process_functions_.emplace_back("sum_geno_x");
-        options_["sex"] = "yes";
-        std::map<std::string, std::vector<std::string>> t_option;
-        t_option["--chrx"] = {};
-        t_option["--filter-sex"] = {};
-        Pheno::register_option(t_option);
-        Marker::register_option(t_option);
-        options_["out"] = options_in["--out"][0];
-        return_value++;
-    }
-
-    return return_value;
-}
-
 void Geno::process_freq() {
     std::string name_out = opts_.out_ + ".frq";
     int buf_size = 23068672;
@@ -2482,13 +2290,34 @@ void Geno::configure_input(const InputOptions& options) {
         mbfile_option["--mbfile"] = {options.mbfile_};
         add_m_file_lists_option("m_file", ".bed", "--mbfile", mbfile_option, options_);
     }
+    if (!options.bgen_file_.empty()) {
+        // The raw parser registered --bgen without a suffix.
+        options_["bgen_file"] = options.bgen_file_;
+    }
+    if (!options.mbgen_file_.empty()) {
+        options_["mbgen_file"] = read_multi_file_list(options.mbgen_file_, ".bgen");
+    }
+    if (!options.pfile_.empty()) {
+        options_["pgen_file"] = options.pfile_ + ".pgen";
+    }
+    if (!options.bpfile_.empty()) {
+        options_["pgen_file"] = options.bpfile_ + ".pgen";
+    }
+    if (!options.mpfile_.empty()) {
+        options_["mpgen_file"] = read_multi_file_list(options.mpfile_, ".pgen");
+    }
+    if (!options.mbpfile_.empty()) {
+        options_["mpgen_file"] = read_multi_file_list(options.mbpfile_, ".pgen");
+    }
     options_d_["min_maf"] = options.maf_;
     options_d_["max_maf"] = options.max_maf_;
     options_d_["geno_rate"] = options.geno_rate_;
     options_d_["dos_dc"] = options.dosage_compensation_;
-    // The hard-call threshold is not exposed as a typed field; keep the
-    // register_option default so dosage decoding sees the legacy value.
-    options_d_["hard_call_thresh"] = 0.9;
+    options_d_["info_score"] = options.info_score_;
+    options_d_["hard_call_thresh"] = options.hard_call_thresh_;
+    if (options.dosage_call_) {
+        options_["dosage_call"] = "true";
+    }
     if (!options.update_freq_file_.empty()) {
         options_["update_freq_file"] = options.update_freq_file_;
     }
@@ -2508,14 +2337,6 @@ void Geno::process_main() {
             Marker marker;
             Geno geno(&pheno, &marker);
             geno.process_recodet();
-        }
-
-        if (process_function == "freqx") {
-            Geno::set_sex_mode();
-            Pheno pheno;
-            Marker marker;
-            Geno geno(&pheno, &marker);
-            geno.process_freq();
         }
 
         if (process_function == "make_bed") {
@@ -2578,7 +2399,7 @@ void Geno::process_data(const DataOperationOptions& options) {
     }
     if (!options.mbfile_.empty()) {
         // Each module reads the shared list with its own suffix, like the
-        // register_option loaders do.
+        // typed loader paths do.
         Pheno::options_["mpheno_file"] = read_multi_file_list(options.mbfile_, ".fam");
         Marker::options_["m_file"] = read_multi_file_list(options.mbfile_, ".bim");
         options_["m_file"] = read_multi_file_list(options.mbfile_, ".bed");
@@ -2603,12 +2424,50 @@ void Geno::process_data(const DataOperationOptions& options) {
     if (!options.update_ref_allele_file_.empty()) Marker::options_["update_ref_allele_file"] = options.update_ref_allele_file_;
     if (!options.update_freq_file_.empty()) options_["update_freq_file"] = options.update_freq_file_;
 
+    // BGEN/PGEN sources, mirroring the raw --bgen/--mbgen/--pfile/--bpfile/
+    // --mpfile/--mbpfile registrations key for key: --bgen registered without
+    // a suffix, the list flags expanded each prefix with the reader's suffix.
+    if (!options.bgen_file_.empty()) {
+        options_["bgen_file"] = options.bgen_file_;
+        Marker::options_["bgen_file"] = options.bgen_file_;
+    }
+    if (!options.mbgen_file_.empty()) {
+        options_["mbgen_file"] = read_multi_file_list(options.mbgen_file_, ".bgen");
+        Marker::options_["mbgen_file"] = options_["mbgen_file"];
+    }
+    if (!options.sample_file_.empty()) {
+        Pheno::options_["sample_file"] = options.sample_file_;
+    }
+    if (!options.pfile_.empty()) {
+        options_["pgen_file"] = options.pfile_ + ".pgen";
+        Marker::options_["pvar_file"] = options.pfile_ + ".pvar";
+        Pheno::options_["psam_file"] = options.pfile_ + ".psam";
+    }
+    if (!options.bpfile_.empty()) {
+        options_["pgen_file"] = options.bpfile_ + ".pgen";
+        Marker::options_["marker_file"] = options.bpfile_ + ".bim";
+        Pheno::options_["pheno_file"] = options.bpfile_ + ".fam";
+    }
+    if (!options.mpfile_.empty()) {
+        options_["mpgen_file"] = read_multi_file_list(options.mpfile_, ".pgen");
+        Marker::options_["m_pvar"] = read_multi_file_list(options.mpfile_, ".pvar");
+        Pheno::options_["mpsam_file"] = read_multi_file_list(options.mpfile_, ".psam");
+    }
+    if (!options.mbpfile_.empty()) {
+        options_["mpgen_file"] = read_multi_file_list(options.mbpfile_, ".pgen");
+        Marker::options_["m_file"] = read_multi_file_list(options.mbpfile_, ".bim");
+        Pheno::options_["mpsam_file"] = read_multi_file_list(options.mbpfile_, ".psam");
+    }
+
     options_d_["min_maf"] = options.maf_;
     options_d_["max_maf"] = options.max_maf_;
     options_d_["geno_rate"] = options.geno_rate_;
-    options_d_["info_score"] = 0.0;
-    options_d_["dos_dc"] = -1.0;
-    options_d_["hard_call_thresh"] = 0.9;
+    options_d_["info_score"] = options.info_score_;
+    options_d_["dos_dc"] = options.dos_dc_;
+    options_d_["hard_call_thresh"] = options.hard_call_thresh_;
+    if (options.dosage_call_) {
+        options_["dosage_call"] = "true";
+    }
 
     Marker::options_i_["last_chr_autosome"] = options.autosome_num_;
     Marker::options_i_["last_chr"] = options.autosome_num_ + 4;
@@ -2625,7 +2484,13 @@ void Geno::process_data(const DataOperationOptions& options) {
 
     switch (options.operation_) {
     case DataOperation::MakeBed:
-        process_functions_.emplace_back("make_bed");
+        // The raw parser routed --bgen input to the bgen2bed converter and
+        // everything else to the BED block loop; keep that selection.
+        if (options_.find("bgen_file") != options_.end()) {
+            process_functions_.emplace_back("make_bed_bgen");
+        } else {
+            process_functions_.emplace_back("make_bed");
+        }
         break;
     case DataOperation::Frequency:
         process_functions_.emplace_back("freq");

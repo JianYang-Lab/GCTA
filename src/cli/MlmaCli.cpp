@@ -30,6 +30,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     app.require_subcommand(1);
 
     std::string input_format = "binary";
+    DosageOptionValues dosage_values;
     // Both actions share the full grammar: the required PLINK genotype input
     // with its keep/remove/marker filters, the optional GRM input with its
     // format spelling, the subtraction pair, the phenotype and covariate
@@ -40,7 +41,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     auto* loco = app.add_subcommand("loco", "Leave-one-chromosome-out MLM association analysis");
     for (CLI::App* action : {model, loco}) {
         add_out_option(*action, command.runtime_);
-        add_genotype_input_options(*action, command.input_);
+        add_dosage_input_options(*action, command.input_, command.dosage_, dosage_values);
         add_optional_grm_file_options(*action, command.grm_);
         action->add_option("--input-format", input_format, "GRM file format: binary or gz")
             ->check(CLI::IsMember({"binary", "gz"}));
@@ -179,6 +180,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     }
 
     command.action_ = used == loco ? MlmaAction::Loco : MlmaAction::Model;
+    resolve_dosage_input(dosage_values, command.dosage_);
     result.should_run_ = true;
     return result;
 }

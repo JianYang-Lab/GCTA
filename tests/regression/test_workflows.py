@@ -1,7 +1,18 @@
 #!/usr/bin/env python3
 
+"""Official workflows against the typed command tree.
+
+Every scenario drives the typed family of its retired raw trigger:
+`reml univariate` (--reml), `grm pca` (--pca), `fastgwa lr/mlm/exact/binary`
+(--fastGWA-*), `mlma model/loco` (--mlma/--mlma-loco), `grm build`
+(--make-grm, including the --sparse-cutoff v2 builder feeding --grm-sparse).
+The runtime log lines and primary artifacts are shared with the legacy
+workflows; the pinned baselines stay the historical oracle.
+"""
+
 import argparse
 import math
+import os
 from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
@@ -37,7 +48,7 @@ def make_grm(gcta, prefix, keep, work_dir, threads):
         gcta,
         work_dir,
         "grm",
-        ["--bfile", prefix, "--keep", keep, "--make-grm"],
+        ["grm", "build", "--bfile", prefix, "--keep", keep],
         threads=threads,
     )
 
@@ -63,16 +74,17 @@ def run_mlma_loco(gcta, work_dir, name, prefix, pheno, covariate_flag, covariate
         work_dir,
         name,
         [
+            "mlma",
+            "loco",
             "--bfile",
             prefix,
-            "--mlma-loco",
             "--pheno",
             pheno,
             covariate_flag,
             covariate,
-            "--reml-priors",
+            "--priors",
             0.5,
-            "--reml-maxit",
+            "--maxit",
             100,
         ],
         threads=threads,
@@ -97,9 +109,10 @@ def run_family_workflow(gcta, work_dir, scenario, threads):
             work_dir,
             "fastgwa",
             [
+                "fastgwa",
+                "lr",
                 "--bfile",
                 prefix,
-                "--fastGWA-lr",
                 "--pheno",
                 pheno,
                 "--qcovar",
@@ -144,20 +157,21 @@ def run_family_workflow(gcta, work_dir, scenario, threads):
         gcta,
         work_dir,
         "sparse",
-        ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+        ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
         threads=threads,
     )
-    option_by_scenario = {
-        "fastgwa_exact": "--fastGWA-mlm-exact",
-        "fastgwa_mlm": "--fastGWA-mlm",
-        "fastgwa_glmm": "--fastGWA-mlm-binary",
+    action_by_scenario = {
+        "fastgwa_exact": "exact",
+        "fastgwa_mlm": "mlm",
+        "fastgwa_glmm": "binary",
     }
     arguments = [
+        "fastgwa",
+        action_by_scenario[scenario],
         "--bfile",
         prefix,
         "--grm-sparse",
         sparse,
-        option_by_scenario[scenario],
         "--pheno",
         pheno,
         "--qcovar",
@@ -199,17 +213,18 @@ def run_workflow(gcta, data_dir, work_dir, scenario, threads):
             work_dir,
             "greml",
             [
+                "reml",
+                "univariate",
                 "--grm",
                 grm,
                 "--pheno",
                 pheno,
-                "--reml",
-                "--reml-priors",
+                "--priors",
                 0.5,
-                "--reml-maxit",
+                "--maxit",
                 100,
-                "--reml-no-lrt",
-                "--reml-est-fix",
+                "--no-lrt",
+                "--est-fix",
             ],
             threads=threads,
         )
@@ -217,7 +232,7 @@ def run_workflow(gcta, data_dir, work_dir, scenario, threads):
         return {"greml.hsq": output.with_suffix(".hsq")}
     if scenario == "pca":
         grm = make_grm(gcta, legacy, keep, work_dir, threads)
-        output = run_gcta(gcta, work_dir, "pca", ["--grm", grm, "--pca", 10], threads=threads)
+        output = run_gcta(gcta, work_dir, "pca", ["grm", "pca", 10, "--grm", grm], threads=threads)
         return {
             "pca.eigenval": output.with_suffix(".eigenval"),
             "pca.eigenvec": output.with_suffix(".eigenvec"),
@@ -227,7 +242,7 @@ def run_workflow(gcta, data_dir, work_dir, scenario, threads):
             gcta,
             work_dir,
             "fastgwa",
-            ["--bfile", legacy, "--keep", keep, "--fastGWA-lr", "--pheno", pheno, "--seed", 12345],
+            ["fastgwa", "lr", "--bfile", legacy, "--keep", keep, "--pheno", pheno, "--seed", 12345],
             threads=threads,
         )
         log = output.with_suffix(".log").read_text(encoding="utf-8")
@@ -239,16 +254,17 @@ def run_workflow(gcta, data_dir, work_dir, scenario, threads):
         work_dir,
         "mlma",
         [
+            "mlma",
+            "model",
             "--bfile",
             legacy,
             "--keep",
             keep,
-            "--mlma",
             "--pheno",
             pheno,
-            "--reml-priors",
+            "--priors",
             0.5,
-            "--reml-maxit",
+            "--maxit",
             100,
         ],
         threads=threads,
@@ -341,6 +357,11 @@ def main():
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
     parser.add_argument("--update-baselines", action="store_true")
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the baselines stay the historical oracle",
+    )
     args = parser.parse_args()
     baseline = Path(args.data).parent / "baselines"
     if args.update_baselines:

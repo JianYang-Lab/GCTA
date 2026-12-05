@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 
-"""GSMR/mtCOJO option, direction and QC matrix.
+"""GSMR/mtCOJO option, direction and QC matrix on the typed commands.
 
 Adds reverse-direction GSMR, GSMR quality-control removals, mtCOJO monomorphic
 and restored-trait SNPs, malformed external LD-score files and short LD-score
-regression inputs.  The focused MR suites cover the standard forward runs.
+regression inputs. The focused MR suites cover the standard forward runs.
+Option-value rejections (threshold ranges, retired spellings, the LD-pair and
+sample-overlap rules) are typed usage errors; malformed file contents keep the
+workflow diagnostics at runtime.
 """
 
 import argparse
 import gzip
 import math
+import os
+import subprocess
 from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
@@ -42,64 +47,60 @@ def expect_failure(gcta, work, name, arguments, diagnostic):
     assert diagnostic in console, f"Missing diagnostic {diagnostic!r}:\n{console}"
 
 
+def expect_rejection(gcta, work, name, arguments):
+    """A typed parse rejection: exit 2, no log, no legacy fallback banner."""
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
+
+
 def scenario_gsmr_options_errors(gcta, work):
     work = Path(work)
     prefix, exposures, outcomes = make_gsmr_fixture(work)
-    base = ["--bfile", prefix, "--gsmr-file", exposures, outcomes, "--gsmr-snp-min", "5"]
+    base = ["gsmr", exposures, outcomes, "--bfile", prefix, "--snp-min", "5"]
     cases = (
-        (
-            "missing_ref",
-            ["--w-ld-chr", work / "weights"],
-            "--w-ld-chr, please specify the directory of the LD scores for the regression weights.",
-        ),
-        (
-            "missing_w",
-            ["--ref-ld-chr", work / "reference"],
-            "--ref-ld-chr, please specify the directory of the LD score files.",
-        ),
-        (
-            "bad_freq",
-            ["--diff-freq", "1.5"],
-            "--diff-freq, Invalid threshold used to check allele frequency difference.",
-        ),
-        ("bad_gwas", ["--gwas-thresh", "-0.5"], "--gwas-thresh, Invalid GWAS p-value threshold."),
-        ("many_heidi", ["--heidi-thresh", "0.1", "0.2", "0.3"], "--heidi-thresh, please specify p-value threshold(s)"),
-        (
-            "bad_heidi",
-            ["--heidi-thresh", "-0.1"],
-            "--heidi-thresh, Invalid p-value threshold for single-SNP-based HEIDI-outlier test.",
-        ),
-        (
-            "bad_heidi_global",
-            ["--heidi-thresh", "0.1", "2"],
-            "--heidi-thresh, Invalid p-value threshold for multi-SNP-based HEIDI-outlier test.",
-        ),
-        ("bad_fdr", ["--gsmr-ld-fdr", "2"], "--gsmr-ld-fdr, Invalid FDR threshold for LD correlation matrix."),
-        ("bad_clump_kb", ["--clump-kb", "-1"], "--clump-kb, Invalid window size for the clumping analysis."),
-        ("bad_clump_r2", ["--clump-r2", "2"], "--clump-r2, Invalid LD r2 threshold for the clumping analysis."),
-        (
-            "bad_direction",
-            ["--gsmr-direction", "3"],
-            "--gsmr-direction should be 0 (forward-GSMR), 1 (reverse-GSMR) or 2 (bi-GSMR).",
-        ),
-        (
-            "bad_so",
-            ["--gsmr-so", "2"],
-            "--gsmr-so should be 0 (LD score regression) or 1 (correlation of SNP effects).",
-        ),
-        ("obsolete_alg", ["--gsmr-alg", "1"], "--gsmr-alg has been superseded by --gsmr-direction."),
-        ("obsolete_heidi", ["--heidi-snp", "1"], "--heidi-snp is discontinued. Please use --gsmr-snp-min"),
-        ("obsolete_clump", ["--clump-p1", "0.01"], "--clump-p1 is discontinued. Please use --gwas-thresh"),
+        ("missing_ref", ["--w-ld-chr", work / "weights"]),
+        ("missing_w", ["--ref-ld-chr", work / "reference"]),
+        ("bad_freq", ["--diff-freq", "1.5"]),
+        ("bad_gwas", ["--gwas-thresh", "-0.5"]),
+        ("many_heidi", ["--heidi-thresh", "0.1", "0.2", "0.3"]),
+        ("bad_heidi", ["--heidi-thresh", "-0.1"]),
+        ("bad_heidi_global", ["--heidi-thresh", "0.1", "2"]),
+        ("bad_fdr", ["--gsmr-ld-fdr", "2"]),
+        ("bad_clump_kb", ["--clump-kb", "-1"]),
+        ("bad_clump_r2", ["--clump-r2", "2"]),
+        ("bad_direction", ["--direction", "3"]),
+        ("bad_so", ["--sample-overlap", "2"]),
+        ("obsolete_alg", ["--gsmr-alg", "1"]),
+        ("obsolete_heidi", ["--heidi-snp", "1"]),
+        ("obsolete_clump", ["--clump-p1", "0.01"]),
     )
-    for name, extra, diagnostic in cases:
-        expect_failure(gcta, work, name, [*base, *extra], diagnostic)
+    for name, extra in cases:
+        expect_rejection(gcta, work, name, [*base, *extra, "--out", name])
 
-    expect_failure(
+    # One positional instead of two fails the typed arity.
+    expect_rejection(
         gcta,
         work,
         "one_file",
-        ["--bfile", prefix, "--gsmr-file", exposures],
-        "--gsmr-file, please specify the GWAS summary data for the exposure(s) and the outcome(s).",
+        ["gsmr", exposures, "--bfile", prefix, "--out", "one_file"],
     )
 
 
@@ -111,14 +112,14 @@ def scenario_gsmr_reverse(gcta, work):
         work,
         "reverse",
         [
-            "--bfile",
-            prefix,
-            "--gsmr-file",
+            "gsmr",
             exposures,
             outcomes,
-            "--gsmr-direction",
+            "--bfile",
+            prefix,
+            "--direction",
             1,
-            "--gsmr-snp-min",
+            "--snp-min",
             5,
             "--heidi-thresh",
             0,
@@ -189,12 +190,12 @@ def scenario_gsmr_qc(gcta, work):
         work,
         "qc",
         [
-            "--bfile",
-            prefix,
-            "--gsmr-file",
+            "gsmr",
             exposures,
             outcomes,
-            "--gsmr-snp-min",
+            "--bfile",
+            prefix,
+            "--snp-min",
             5,
             "--heidi-thresh",
             0,
@@ -309,10 +310,16 @@ def scenario_mtcojo_ld_errors(gcta, work):
         "cannot open the file",
     )
 
-    prefix, trait_list, bxy, reference, weights = make_mtcojo_fixture(work / "missing_bxy")
+    prefix, trait_list, _, reference, weights = make_mtcojo_fixture(work / "missing_bxy")
     absent = work / "missing_bxy" / "absent_bxy.txt"
-    arguments = mtcojo_arguments(prefix, trait_list, absent, reference, weights)
-    expect_failure(gcta, work / "missing_bxy", "missing_bxy", arguments, "cannot open the file")
+    # A missing bxy file fails the typed ExistingFile validation before the
+    # log opens: exit 2 without a log.
+    expect_rejection(
+        gcta,
+        work / "missing_bxy",
+        "missing_bxy",
+        [*mtcojo_arguments(prefix, trait_list, absent, reference, weights), "--out", "missing_bxy"],
+    )
 
 
 def truncate_summary(path, count):
@@ -322,12 +329,11 @@ def truncate_summary(path, count):
 
 def scenario_mtcojo_short_ldsc(gcta, work):
     work = Path(work)
-    prefix, trait_list, bxy, reference, weights = make_mtcojo_fixture(work)
+    prefix, trait_list, _, reference, weights = make_mtcojo_fixture(work)
     target, covariate = [Path(line.split()[1]) for line in trait_list.read_text(encoding="utf-8").splitlines()[:2]]
     truncate_summary(target, 5)
     truncate_summary(covariate, 5)
-    arguments = mtcojo_arguments(prefix, trait_list, bxy, reference, weights)
-    arguments = [argument for argument in arguments if argument != "--mtcojo-bxy" and str(argument) != str(bxy)]
+    arguments = mtcojo_arguments(prefix, trait_list, None, reference, weights)
     expect_failure(
         gcta,
         work,
@@ -337,15 +343,14 @@ def scenario_mtcojo_short_ldsc(gcta, work):
     )
 
     work2 = work / "bivariate"
-    prefix, trait_list, bxy, reference, weights = make_mtcojo_fixture(work2)
+    prefix, trait_list, _, reference, weights = make_mtcojo_fixture(work2)
     target, covariate = [Path(line.split()[1]) for line in trait_list.read_text(encoding="utf-8").splitlines()[:2]]
     truncate_summary(target, 5)
     truncate_summary(covariate, 5)
     second = work2 / "covariate2.ma"
     second.write_text(covariate.read_text(encoding="utf-8"), encoding="utf-8")
     trait_list.write_text(f"Y {target}\nX {covariate}\nZ {second}\n", encoding="utf-8")
-    arguments = mtcojo_arguments(prefix, trait_list, bxy, reference, weights)
-    arguments = [argument for argument in arguments if argument != "--mtcojo-bxy" and str(argument) != str(bxy)]
+    arguments = mtcojo_arguments(prefix, trait_list, None, reference, weights)
     expect_failure(
         gcta,
         work2,
@@ -393,12 +398,12 @@ def scenario_gsmr_effect_multi(gcta, work):
         work,
         "multi_effect",
         [
-            "--bfile",
-            prefix,
-            "--gsmr-file",
+            "gsmr",
             exposures,
             outcomes,
-            "--gsmr-snp-min",
+            "--bfile",
+            prefix,
+            "--snp-min",
             5,
             "--heidi-thresh",
             0,
@@ -438,12 +443,12 @@ def scenario_gsmr_short_instruments(gcta, work):
         work,
         "short",
         [
-            "--bfile",
-            prefix,
-            "--gsmr-file",
+            "gsmr",
             exposures,
             outcomes,
-            "--gsmr-snp-min",
+            "--bfile",
+            prefix,
+            "--snp-min",
             11,
             "--effect-plot",
         ],
@@ -458,7 +463,7 @@ def scenario_mtcojo_gsmr_short(gcta, work):
     work = Path(work)
     prefix, trait_list, reference, weights = make_internal_fixture(work)
     arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + [
-        "--gsmr-snp-min",
+        "--snp-min",
         "20",
         "--gwas-thresh",
         "0.001",
@@ -474,7 +479,7 @@ def scenario_mtcojo_gsmr_short(gcta, work):
     arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + [
         "--clump-kb",
         "0",
-        "--gsmr-snp-min",
+        "--snp-min",
         "12",
         "--heidi-thresh",
         "0",
@@ -505,14 +510,14 @@ def scenario_gsmr_reverse_heidi(gcta, work):
         work,
         "reverse_heidi",
         [
-            "--bfile",
-            prefix,
-            "--gsmr-file",
+            "gsmr",
             exposures,
             outcomes,
-            "--gsmr-direction",
+            "--bfile",
+            prefix,
+            "--direction",
             2,
-            "--gsmr-snp-min",
+            "--snp-min",
             5,
             "--heidi-thresh",
             "0.01",
@@ -542,7 +547,7 @@ def scenario_mtcojo_freq_qc(gcta, work):
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     bxy = work / "bxy.txt"
     bxy.write_text("X 0.4\n", encoding="utf-8")
-    arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + ["--mtcojo-bxy", bxy]
+    arguments = internal_mtcojo_arguments(prefix, trait_list, reference, weights) + ["--bxy-file", bxy]
     output = run_gcta(gcta, work, "mtcojo_freq", arguments, timeout=300)
     assert Path(f"{output}.freq.badsnps").read_text(encoding="utf-8") == "rs0\n"
     assert Path(f"{output}.mono.badsnps").read_text(encoding="utf-8") == "rs7\n"

@@ -53,7 +53,7 @@ def write_fixture(work):
 
 
 def make_grm(gcta, work, prefix, name, extract=None):
-    arguments = ["--bfile", prefix, "--make-grm"]
+    arguments = ["grm", "build", "--bfile", prefix]
     if extract is not None:
         snplist = Path(work) / "input" / f"{name}.snplist"
         snplist.write_text("".join(f"rs{index}\n" for index in extract), encoding="utf-8")
@@ -87,6 +87,8 @@ def check_mgrm_covariates(gcta, work):
         work,
         "mgrm",
         [
+            "mlma",
+            "model",
             "--bfile",
             prefix,
             "--mgrm",
@@ -97,7 +99,6 @@ def check_mgrm_covariates(gcta, work):
             qcovar,
             "--covar",
             covar,
-            "--mlma",
         ],
     )
     rows = parse_association(Path(f"{output}.mlma"))
@@ -121,13 +122,13 @@ def check_subtract(gcta, work):
         gcta,
         work,
         "subtract",
-        ["--bfile", prefix, "--grm", full, "--mlma-subtract-grm", removed, "--pheno", pheno, "--mlma"],
+        ["mlma", "model", "--bfile", prefix, "--grm", full, "--subtract-grm", removed, "--pheno", pheno],
     )
     expected = run_gcta(
         gcta,
         work,
         "rest",
-        ["--bfile", prefix, "--grm", rest, "--pheno", pheno, "--mlma"],
+        ["mlma", "model", "--bfile", prefix, "--grm", rest, "--pheno", pheno],
     )
     log = output.with_suffix(".log").read_text(encoding="utf-8")
     assert f"Reading the primary GRM from [{removed}]" in log
@@ -143,21 +144,22 @@ def check_no_adjust(gcta, work):
         gcta,
         work,
         "plain",
-        ["--bfile", prefix, "--pheno", pheno, "--mlma"],
+        ["mlma", "model", "--bfile", prefix, "--pheno", pheno],
     )
     adjusted = run_gcta(
         gcta,
         work,
         "no_adjust",
         [
+            "mlma",
+            "model",
             "--bfile",
             prefix,
             "--pheno",
             pheno,
             "--qcovar",
             qcovar,
-            "--mlma",
-            "--mlma-no-preadj-covar",
+            "--no-adjust-covariates",
         ],
     )
     plain_rows = parse_association(Path(f"{plain}.mlma"))
@@ -179,6 +181,8 @@ def check_loco_covariates(gcta, work):
         work,
         "loco",
         [
+            "mlma",
+            "loco",
             "--bfile",
             prefix,
             "--pheno",
@@ -187,8 +191,7 @@ def check_loco_covariates(gcta, work):
             qcovar,
             "--covar",
             covar,
-            "--mlma-loco",
-            "--mlma-no-preadj-covar",
+            "--no-adjust-covariates",
         ],
         timeout=300,
     )
@@ -205,9 +208,11 @@ def check_loco_covariates(gcta, work):
 
 def check_errors(gcta, work):
     prefix, pheno, _, _ = write_fixture(work)
-    expect_error(gcta, work, "missing_pheno", ["--bfile", prefix, "--mlma"])
+    # The typed command requires --pheno: the legacy runtime diagnostic became
+    # a parse-time usage error (exit 2, no log).
+    expect_error(gcta, work, "missing_pheno", ["mlma", "model", "--bfile", prefix, "--out", work / "missing_pheno"])
     console = (work / "missing_pheno.console").read_text(encoding="utf-8")
-    assert "no file name in --pheno." in console
+    assert "--pheno is required" in console, console
 
     disjoint = Path(work) / "input" / "disjoint.phen"
     disjoint.write_text(
@@ -218,7 +223,7 @@ def check_errors(gcta, work):
         gcta,
         work,
         "disjoint",
-        ["--bfile", prefix, "--pheno", disjoint, "--mlma"],
+        ["mlma", "model", "--bfile", prefix, "--pheno", disjoint, "--out", work / "disjoint"],
     )
     console = (work / "disjoint.console").read_text(encoding="utf-8")
     assert "no individual is in common among the input files." in console
@@ -227,24 +232,29 @@ def check_errors(gcta, work):
     subset = make_grm(gcta, work, prefix, "grm_subset", range(0, 8))
     mgrm = Path(work) / "input" / "mgrm.txt"
     write_mgrm(mgrm, [full, subset])
+    # The legacy runtime rejection of the subtraction pair moved to a
+    # parse-time usage error.
     expect_error(
         gcta,
         work,
         "subtract_with_mgrm",
         [
+            "mlma",
+            "model",
             "--bfile",
             prefix,
             "--pheno",
             pheno,
-            "--mlma",
-            "--mlma-subtract-grm",
+            "--subtract-grm",
             subset,
             "--mgrm",
             mgrm,
+            "--out",
+            work / "subtract_with_mgrm",
         ],
     )
     console = (work / "subtract_with_mgrm.console").read_text(encoding="utf-8")
-    assert "the --mlma-subtract-grm option cannot be used in combination with the --mgrm option." in console
+    assert "--subtract-grm cannot be used in combination with --mgrm" in console
 
     single_prefix = Path(work) / "input" / "single_chrom"
     single_markers = [
@@ -261,7 +271,7 @@ def check_errors(gcta, work):
         gcta,
         work,
         "loco_single_chromosome",
-        ["--bfile", single_prefix, "--pheno", single_pheno, "--mlma-loco"],
+        ["mlma", "loco", "--bfile", single_prefix, "--pheno", single_pheno, "--out", work / "loco_single_chromosome"],
     )
     console = (work / "loco_single_chromosome.console").read_text(encoding="utf-8")
     assert (
@@ -277,11 +287,12 @@ def check_errors(gcta, work):
         work,
         "unwritable_output",
         [
+            "mlma",
+            "model",
             "--bfile",
             prefix,
             "--pheno",
             pheno,
-            "--mlma",
             "--out",
             blocked / "result",
         ],

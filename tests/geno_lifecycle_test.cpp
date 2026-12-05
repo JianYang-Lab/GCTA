@@ -8,7 +8,6 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -148,13 +147,20 @@ int main(int argc, char** argv) {
     if (!check_layout(8) || !check_layout(16) || !check_layout(40)) return 1;
     if (!check_subset_edges()) return 1;
 
-    std::map<std::string, std::vector<std::string>> options;
-    options["--bfile"] = {argv[1]};
-    options["--out"] = {"geno_lifecycle"};
-    options["--make-bed"] = {};
-    Pheno::register_option(options);
-    Marker::register_option(options);
-    Geno::register_option(options);
+    Pheno::InputOptions pheno_input;
+    pheno_input.bfile_ = argv[1];
+    Pheno::configure_input(pheno_input);
+    Marker::InputOptions marker_input;
+    marker_input.bfile_ = argv[1];
+    Marker::configure_input(marker_input);
+    Geno::InputOptions geno_input;
+    geno_input.bfile_ = argv[1];
+    Geno::configure_input(geno_input);
+    // make-bed equivalent output state: the typed snapshot save_bed()/
+    // close_out() write through each round.
+    Geno::Options geno_options;
+    geno_options.bed_file_ = std::string(argv[1]) + ".bed";
+    geno_options.out_ = "geno_lifecycle";
 
     const size_t initial_files = open_file_count();
     for (int round = 0; round < 4; round++) {
@@ -163,7 +169,7 @@ int main(int argc, char** argv) {
         {
             Pheno pheno;
             Marker marker;
-            Geno geno(&pheno, &marker);
+            Geno geno(&pheno, &marker, geno_options);
             geno.init_keep();
             packed.assign((pheno.count_keep() + 31) / 32, 0x0123456789abcdefULL + round);
             genotype_bytes = (pheno.count_keep() + 3) / 4;

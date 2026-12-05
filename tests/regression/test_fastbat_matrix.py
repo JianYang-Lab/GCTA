@@ -27,7 +27,7 @@ def scenario_mbat_gene_snpset(gcta, work):
         gcta,
         work,
         "mbat",
-        ["--bfile", prefix, "--mBAT-combo", meta, "--mBAT-gene-list", genes, "--mBAT-write-snpset"],
+        ["mbat", "gene", meta, genes, "--bfile", prefix, "--write-snpset"],
         timeout=300,
     )
     rows = read_table(f"{output}.gene.assoc.mbat")
@@ -45,7 +45,7 @@ def scenario_mbat_gene_snpset(gcta, work):
         gcta,
         work,
         "mbat_unmatched",
-        ["--bfile", prefix, "--mBAT-combo", meta, "--mBAT-gene-list", unmatched, "--out", work / "mbat_unmatched"],
+        ["mbat", "gene", meta, unmatched, "--bfile", prefix, "--out", work / "mbat_unmatched"],
     )
     console = (work / "mbat_unmatched.console").read_text(encoding="utf-8")
     assert "no gene can be mapped to the SNP data." in console
@@ -75,7 +75,7 @@ def scenario_fastbat_large_skips(gcta, work):
         gcta,
         work,
         "gene",
-        ["--bfile", prefix, "--fastBAT", meta, "--fastBAT-gene-list", genes, "--fastBAT-wind", "0"],
+        ["fastbat", "gene", meta, genes, "--bfile", prefix, "--window-kb", "0"],
         timeout=300,
     )
     log = Path(f"{output}.log").read_text(encoding="utf-8")
@@ -90,7 +90,7 @@ def scenario_fastbat_large_skips(gcta, work):
         gcta,
         work,
         "set",
-        ["--bfile", prefix, "--fastBAT", meta, "--fastBAT-set-list", sets],
+        ["fastbat", "set", meta, sets, "--bfile", prefix],
         timeout=300,
     )
     log = Path(f"{output}.log").read_text(encoding="utf-8")
@@ -105,7 +105,7 @@ def scenario_fastbat_large_skips(gcta, work):
         gcta,
         work,
         "segment",
-        ["--bfile", prefix, "--fastBAT", meta, "--fastBAT-seg", 100],
+        ["fastbat", "segment", meta, 100, "--bfile", prefix],
         timeout=300,
     )
     log = Path(f"{output}.log").read_text(encoding="utf-8")

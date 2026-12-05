@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 
-"""LD score/max/multi-score edge cases.
+"""LD score/max/multi-score edge cases on the typed `ld` command tree.
 
 The focused LD suites use compact single-block fixtures.  These scenarios
 spread markers across many 10 Mb windows so the secondary (overlap) block
 accumulation runs for mean LD score, multi-set LD score, maximum r2 and the
-dominance-coded variants.
+dominance-coded variants. The retired raw spellings run on the pinned legacy
+reference binary when one is configured via --reference or
+GCTA_LEGACY_REFERENCE and their primary artifacts must match byte for byte;
+without a reference the legacy side is skipped with a notice. The raw
+--ld-step trigger had no consumer and is not carried over.
 """
 
 import argparse
 import math
+import os
 from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
 from plink import write_plink
 from test_errors import expect_error
+
+_REFERENCE = None
 
 SCENARIOS = ("spread_secondary", "ld_errors")
 SAMPLE_COUNT = 20
@@ -65,29 +72,57 @@ def check_score_rows(output, markers, dominance=False):
 def scenario_spread_secondary(gcta, work):
     work = Path(work)
     prefix, markers, set_list, _, _ = make_fixture(work)
-    for name, extra in (
-        ("score", ["--ld-score"]),
-        ("score_adj", ["--ld-score", "--ld-score-adj"]),
-        ("score_dominance", ["--ld-score", "--dominance"]),
+    for name, raw_extra, typed_extra in (
+        ("score", ("--ld-score",), ()),
+        ("score_adj", ("--ld-score", "--ld-score-adj"), ("--adjust",)),
+        ("score_dominance", ("--ld-score", "--dominance"), ("--dominance",)),
     ):
+        if _REFERENCE:
+            run_gcta(
+                _REFERENCE,
+                work,
+                f"{name}_legacy",
+                ["--bfile", prefix, *raw_extra, "--ld-wind", 10000],
+                timeout=300,
+            )
         output = run_gcta(
             gcta,
             work,
             name,
-            ["--bfile", prefix, *extra, "--ld-wind", 10000, "--ld-step", 10],
+            ["ld", "score", "--bfile", prefix, *typed_extra, "--window-kb", 10000],
             timeout=300,
+            thread_flag="--threads",
         )
+        if _REFERENCE:
+            suffix = ".d.score.ld" if name == "score_dominance" else ".score.ld"
+            assert Path(f"{work / f'{name}_legacy'}{suffix}").read_bytes() == Path(f"{output}{suffix}").read_bytes(), (
+                f"LD score artifact mismatch against the pinned reference for {name}"
+            )
         check_score_rows(output, markers, dominance=name == "score_dominance")
         log = Path(f"{output}.log").read_text(encoding="utf-8")
         assert "overlap of" in log
 
+    if _REFERENCE:
+        run_gcta(
+            _REFERENCE,
+            work,
+            "multi_legacy",
+            ["--bfile", prefix, "--ld-score-multi", set_list, "--ld-wind", 10000],
+            timeout=300,
+        )
     output = run_gcta(
         gcta,
         work,
         "multi",
-        ["--bfile", prefix, "--ld-score-multi", set_list, "--ld-wind", 10000],
+        ["ld", "score-multi", set_list, "--bfile", prefix, "--window-kb", 10000],
         timeout=300,
+        thread_flag="--threads",
     )
+    if _REFERENCE:
+        assert (
+            Path(f"{work / 'multi_legacy'}.multi_score.ld").read_bytes()
+            == Path(f"{output}.multi_score.ld").read_bytes()
+        ), "LD multi-score artifact mismatch against the pinned reference"
     rows = [row for row in read_table(output.with_suffix(".multi_score.ld")) if row]
     assert len(rows) == len(markers) + 1
     for index, row in enumerate(rows[1:]):
@@ -102,13 +137,26 @@ def scenario_spread_secondary(gcta, work):
             assert count >= 0.0
             assert maximum >= mean_rsq - 1e-6 or count == 0.0
 
+    if _REFERENCE:
+        run_gcta(
+            _REFERENCE,
+            work,
+            "max_legacy",
+            ["--bfile", prefix, "--ld-max-rsq", "--ld-wind", 10000],
+            timeout=300,
+        )
     output = run_gcta(
         gcta,
         work,
         "max",
-        ["--bfile", prefix, "--ld-max-rsq", "--ld-wind", 10000],
+        ["ld", "max-rsq", "--bfile", prefix, "--window-kb", 10000],
         timeout=300,
+        thread_flag="--threads",
     )
+    if _REFERENCE:
+        assert Path(f"{work / 'max_legacy'}.max_rsq.ld").read_bytes() == Path(f"{output}.max_rsq.ld").read_bytes(), (
+            "LD max-rsq artifact mismatch against the pinned reference"
+        )
     rows = [row for row in read_table(output.with_suffix(".max_rsq.ld")) if row]
     assert len(rows) == len(markers) + 1
     for index, row in enumerate(rows[1:]):
@@ -119,13 +167,27 @@ def scenario_spread_secondary(gcta, work):
         else:
             assert row[3].startswith("rs") or row[3] == "NA"
 
+    if _REFERENCE:
+        run_gcta(
+            _REFERENCE,
+            work,
+            "max_dominance_legacy",
+            ["--bfile", prefix, "--ld-max-rsq", "--dominance", "--ld-wind", 10000],
+            timeout=300,
+        )
     output = run_gcta(
         gcta,
         work,
         "max_dominance",
-        ["--bfile", prefix, "--ld-max-rsq", "--dominance", "--ld-wind", 10000],
+        ["ld", "max-rsq", "--bfile", prefix, "--dominance", "--window-kb", 10000],
         timeout=300,
+        thread_flag="--threads",
     )
+    if _REFERENCE:
+        assert (
+            Path(f"{work / 'max_dominance_legacy'}.d.max_rsq.ld").read_bytes()
+            == Path(f"{output}.d.max_rsq.ld").read_bytes()
+        ), "LD max-rsq dominance artifact mismatch against the pinned reference"
     rows = [row for row in read_table(output.with_suffix(".d.max_rsq.ld")) if row]
     assert len(rows) == len(markers) + 1
 
@@ -139,7 +201,7 @@ def scenario_ld_errors(gcta, work):
         gcta,
         work,
         "empty_sets",
-        ["--bfile", prefix, "--ld-score-multi", empty_sets, "--out", work / "empty_sets"],
+        ["ld", "score-multi", empty_sets, "--bfile", prefix, "--out", work / "empty_sets"],
     )
     console = (work / "empty_sets.console").read_text(encoding="utf-8")
     assert f"no filename found in [{empty_sets}]." in console
@@ -148,10 +210,12 @@ def scenario_ld_errors(gcta, work):
         gcta,
         work,
         "missing_sets",
-        ["--bfile", prefix, "--ld-score-multi", work / "absent.txt", "--out", work / "missing_sets"],
+        ["ld", "score-multi", work / "absent.txt", "--bfile", prefix, "--out", work / "missing_sets"],
     )
     console = (work / "missing_sets.console").read_text(encoding="utf-8")
-    assert "cannot open the file" in console
+    # The typed positional is an existing-file option, so the absent list is a
+    # parse-time rejection instead of the runtime open failure.
+    assert "does not exist" in console
 
     missing_member = work / "missing_member.txt"
     missing_member.write_text(f"{set_a}\n{work / 'absent_set.txt'}\n", encoding="utf-8")
@@ -159,7 +223,7 @@ def scenario_ld_errors(gcta, work):
         gcta,
         work,
         "missing_member",
-        ["--bfile", prefix, "--ld-score-multi", missing_member, "--out", work / "missing_member"],
+        ["ld", "score-multi", missing_member, "--bfile", prefix, "--out", work / "missing_member"],
     )
     console = (work / "missing_member.console").read_text(encoding="utf-8")
     assert "to read." in console
@@ -173,7 +237,7 @@ def scenario_ld_errors(gcta, work):
         gcta,
         work,
         "malformed_region",
-        ["--ld-file", malformed, "--ld-score-region", 10, "--out", work / "malformed_region"],
+        ["ld", "score-region", "10", "--score-file", malformed, "--out", work / "malformed_region"],
     )
     console = (work / "malformed_region.console").read_text(encoding="utf-8")
     assert f"in the file [{malformed}]." in console
@@ -185,7 +249,7 @@ def scenario_ld_errors(gcta, work):
         gcta,
         work,
         "unwritable_matrix",
-        ["--bfile", prefix, "--ld-matrix", "--out", blocked],
+        ["ld", "matrix", "--bfile", prefix, "--out", blocked],
     )
     console = (work / "unwritable_matrix.console").read_text(encoding="utf-8")
     assert "can't open" in console and "for writing." in console
@@ -197,7 +261,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work).resolve()
     {"spread_secondary": scenario_spread_secondary, "ld_errors": scenario_ld_errors}[args.scenario](args.gcta, work)
     print(f"Passed LD matrix scenario: {args.scenario}")

@@ -18,12 +18,22 @@ struct RuntimeOptions {
     bool verbose_ = false;
 };
 
-// Genotype input slice shared by the typed command families, mirroring
-// the LegacyDataOptions fields that the typed runners feed into the shared
+// Genotype input slice shared by the typed command families; the typed
+// runners feed these fields into the shared
 // PLINK loader.
 struct GenotypeInputOptions {
     std::string bfile_;
     std::string mbfile_;
+    // Raw-compatible BGEN and PGEN sources. Only the actions that register
+    // them (data make-bed|freq|freq-x|recode-transposed, grm build) accept
+    // them; sample_file_ pairs with BGEN input the way --sample did.
+    std::string bgen_file_;
+    std::string mbgen_file_;
+    std::string sample_file_;
+    std::string pfile_;
+    std::string bpfile_;
+    std::string mpfile_;
+    std::string mbpfile_;
     std::string bim_file_;
     std::string fam_file_;
     std::string keep_file_;
@@ -40,6 +50,15 @@ struct GenotypeInputOptions {
     std::string update_freq_file_;
     std::string update_sex_file_;
     int autosome_num_ = 22;
+
+    // True when a BGEN (--bgen/--mbgen) or PGEN (--pfile/--bpfile/--mpfile/
+    // --mbpfile) source is present.
+    bool has_bgen_input() const {
+        return !bgen_file_.empty() || !mbgen_file_.empty();
+    }
+    bool has_pgen_input() const {
+        return !pfile_.empty() || !bpfile_.empty() || !mpfile_.empty() || !mbpfile_.empty();
+    }
 };
 
 enum class DosageFormat {
@@ -72,12 +91,13 @@ struct DosageOptionValues {
 void add_out_option(CLI::App& app, RuntimeOptions& options);
 void add_threads_option(CLI::App& app, RuntimeOptions& options);
 void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options,
-                                bool allow_chr_range = false);
+                                bool allow_chr_range = false, bool allow_bgen_pgen = false);
 void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options,
                                  bool allow_chr_range = false);
 void add_dosage_input_options(CLI::App& app, GenotypeInputOptions& input,
                               DosageInputOptions& dosage, DosageOptionValues& values,
-                              bool allow_chr_range = false);
+                              bool allow_chr_range = false, bool allow_bgen = false,
+                              bool allow_pgen = false);
 void resolve_dosage_input(const DosageOptionValues& values, DosageInputOptions& dosage);
 void add_autosome_num_option(CLI::App& app, GenotypeInputOptions& options);
 

@@ -32,6 +32,7 @@ struct MlmaCommand {
     MlmaAction action_ = MlmaAction::Model;
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
+    DosageInputOptions dosage_;
     GrmInputOptions grm_;
     PhenoCovarOptions pheno_;
     RemlSolverOptions solver_;

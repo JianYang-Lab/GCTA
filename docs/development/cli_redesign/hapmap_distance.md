@@ -1,7 +1,7 @@
 # HapMap genetic distance — new CLI specification
 
-> **Status: migration.** The single action is the top-level `gcta64
-> hapmap-distance ...` entry since the Phase-1 entry switch. It is an independent bypass, not a `simu` action and
+> **Status: implemented.** The single action is the top-level `gcta64 The single action is the top-level `gcta64
+> hapmap-distance ...` entry, and no other entry point remains. It is an independent bypass, not a `simu` action and
 > not a genotype workflow. Raw flags, legacy subcommands and v2 dispatch are
 > unchanged.
 
@@ -39,6 +39,6 @@ thread settings. Existing missing-map and malformed-input failure scenarios
 remain unchanged.
 
 Implementation tests are `cli.hapmap_distance_cli`,
-`cli.next_hapmap_distance.artifacts` and `cli.next_hapmap_distance.errors`.
+`cli.typed_hapmap_distance.artifacts` and `cli.typed_hapmap_distance.errors`.
 The `hapmap_distance` family in `tests/cli_capability_ledger.json` records
 the one legacy flag and is checked by `cli.capability_ledger.audit`.

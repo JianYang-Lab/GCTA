@@ -7,6 +7,7 @@
 
 #include <charconv>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -46,14 +47,27 @@ void add_legacy_marker_options(CLI::App& app, DataCommand& command, RegionOption
 
 CLI::App* add_genotype_action(CLI::App& app, const std::string& name, const std::string& description,
                               DataCommand& command, DosageOptionValues& dosage_values,
-                              bool allow_dosage, bool allow_chr_range) {
+                              bool allow_dosage, bool allow_chr_range, bool allow_bgen_pgen = false) {
     CLI::App* action = app.add_subcommand(name, description);
     add_out_option(*action, command.runtime_);
     if (allow_dosage) {
         add_dosage_input_options(*action, command.input_, command.dosage_, dosage_values,
-                                 allow_chr_range);
+                                 allow_chr_range, allow_bgen_pgen);
     } else {
-        add_genotype_input_options(*action, command.input_, allow_chr_range);
+        add_genotype_input_options(*action, command.input_, allow_chr_range, allow_bgen_pgen);
+    }
+    if (allow_bgen_pgen) {
+        // Genotype calling and QC of the raw flags; consumed by the BGEN
+        // soft-call reader, bgen2bed and the transposed recode.
+        action->add_flag("--dosage-call", command.dosage_call_, "Use dosage calls for BGEN soft genotypes");
+        action->add_option("--hard-call-thresh", command.hard_call_thresh_,
+                           "BGEN hard-call probability threshold")
+            ->check(CLI::Range(0.0, 1.0));
+        action->add_option("--info", command.info_score_, "Filter SNPs below this imputation INFO score")
+            ->check(CLI::Range(0.0, 1.0));
+        action->add_option("--dc", command.dos_dc_,
+                           "Dosage compensation: -1 equal variance, 0 none, 1 full")
+            ->check(CLI::IsMember({-1, 0, 1}));
     }
     add_autosome_num_option(*action, command.input_);
     add_update_sex_option(*action, command.input_);
@@ -199,6 +213,23 @@ std::string validate_command(const CLI::App& used, DataCommand& command) {
     if (!error.empty()) return error;
 
     const bool dosage_given = !command.dosage_.dose_file_.empty();
+    const bool bgen_given = command.input_.has_bgen_input();
+    const bool pgen_given = command.input_.has_pgen_input();
+    if (!bgen_given && !command.input_.sample_file_.empty()) {
+        return "--sample requires a BGEN input: pass --bgen <file> or --mbgen <list>";
+    }
+    if (bgen_given && command.input_.sample_file_.empty()) {
+        return "--bgen and --mbgen require the sample information file: pass --sample <file>";
+    }
+    if (bgen_given && dosage_given) {
+        return "--bgen and --mbgen are not valid with dosage input";
+    }
+    if (command.action_ == DataAction::MakeBed && pgen_given) {
+        return "--pfile, --bpfile, --mpfile and --mbpfile do not support make-bed";
+    }
+    if (command.action_ == DataAction::MakeBed && !command.input_.mbgen_file_.empty()) {
+        return "--mbgen does not support make-bed: pass a single --bgen file";
+    }
     if (!dosage_given &&
         (given_count(used, "--imput-rsq") > 0 || given_count(used, "--update-imput-rsq") > 0)) {
         return "--imput-rsq and --update-imput-rsq require dosage input";
@@ -225,7 +256,7 @@ std::string validate_command(const CLI::App& used, DataCommand& command) {
     const bool metadata_given = given_count(used, "--bim") > 0 || given_count(used, "--fam") > 0 ||
                                 given_count(used, "--pheno") > 0 || given_count(used, "--mpheno") > 0;
     if (command.action_ == DataAction::MakeBed && metadata_given &&
-        (dosage_given || has_legacy_marker_filter(used))) {
+        (dosage_given || has_legacy_marker_filter(used) || bgen_given)) {
         return "--bim, --fam, --pheno and --mpheno require the v2 PLINK make-bed path";
     }
     // main() registers Marker before choosing v2 or legacy dispatch, so this
@@ -265,13 +296,13 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
     std::string transposed_method_name = "nomiss";
 
     CLI::App* make_bed = add_genotype_action(app, "make-bed", "Write PLINK binary genotypes", command,
-                                             dosage_values, true, true);
+                                             dosage_values, true, true, true);
     add_legacy_marker_options(*make_bed, command, region_values);
     add_v2_metadata_options(*make_bed, command);
     add_threads_option(*make_bed, command.runtime_);
 
     CLI::App* frequency = add_genotype_action(app, "freq", "Compute allele frequencies", command,
-                                              dosage_values, false, true);
+                                              dosage_values, false, true, true);
     add_geno_rate_option(*frequency, command);
     add_v2_metadata_options(*frequency, command);
     add_threads_option(*frequency, command.runtime_);
@@ -282,7 +313,7 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
     add_threads_option(*frequency_v1, command.runtime_);
 
     CLI::App* frequency_x = add_genotype_action(app, "freq-x", "Compute X-chromosome allele frequencies",
-                                                command, dosage_values, false, true);
+                                                command, dosage_values, false, true, true);
     add_geno_rate_option(*frequency_x, command);
     add_v2_metadata_options(*frequency_x, command);
     add_threads_option(*frequency_x, command.runtime_);
@@ -295,7 +326,7 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
 
     CLI::App* recode_transposed = add_genotype_action(
         app, "recode-transposed", "Write a marker-major genotype matrix", command,
-        dosage_values, false, true);
+        dosage_values, false, true, true);
     add_method_option(*recode_transposed, transposed_method_name);
     add_geno_rate_option(*recode_transposed, command);
     add_v2_metadata_options(*recode_transposed, command);
@@ -318,6 +349,28 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
         ->check(CLI::Range(0.0, 1.0));
     add_threads_option(*raw_illumina, command.runtime_);
 
+    // The standalone covariate diagnostic of the raw --test-covar spelling:
+    // template file plus the covariate slice only, no genotype/phenotype
+    // input, so the diagnostic can run before any genotype data exists.
+    CLI::App* test_covar = app.add_subcommand("test-covar", "Print the raw and mapped covariate matrices of a template file");
+    add_out_option(*test_covar, command.runtime_);
+    test_covar->add_option("template", command.test_covar_.template_file_, "File of FID/IID sample IDs to diagnose")
+        ->required()
+        ->check(CLI::ExistingFile);
+    test_covar->add_option("--qcovar", command.test_covar_.qcovar_file_, "File of quantitative covariates")
+        ->check(CLI::ExistingFile);
+    test_covar->add_option("--covar", command.test_covar_.covar_file_, "File of discrete covariates")
+        ->check(CLI::ExistingFile);
+    test_covar->add_option("--rcovar", command.test_covar_.rcovar_file_,
+                           "File of covariates modelled together with the marker")
+        ->check(CLI::ExistingFile);
+    test_covar->add_option("--envir", command.test_covar_.envir_file_, "File of environmental variables")
+        ->check(CLI::ExistingFile);
+    test_covar->add_option("--covar-maxlevel", command.test_covar_.max_level_,
+                           "Maximum number of levels of a discrete covariate")
+        ->check(CLI::Range(1, std::numeric_limits<int>::max()));
+    add_threads_option(*test_covar, command.runtime_);
+
     const std::vector<std::pair<CLI::App*, DataAction>> actions = {
         {make_bed, DataAction::MakeBed},
         {frequency, DataAction::Frequency},
@@ -327,6 +380,7 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
         {recode_transposed, DataAction::RecodeTransposed},
         {sum_geno_x, DataAction::SumGenoX},
         {raw_illumina, DataAction::RawIllumina},
+        {test_covar, DataAction::TestCovar},
     };
 
     try {

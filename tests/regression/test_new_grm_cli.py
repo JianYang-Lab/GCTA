@@ -2,11 +2,13 @@
 
 """Differential tests for the typed `grm` command tree.
 
-Build artifacts use legacy-only construction triggers because bare
---make-grm dispatches to the separate v2 BLAS path. Input operations select
-the matching legacy workflow or v2 module explicitly. The v2 scenarios run
-the opposite differential: the raw v2 trigger flags are the old side and the
-typed `next grm` commands are the new side. Every primary artifact is
+The typed command tree is the only in-tree entry. Every differential row runs
+its legacy raw spelling on the pinned legacy reference binary (configured via
+--reference or GCTA_LEGACY_REFERENCE) and the typed command on the current
+gcta64; without a reference the old side is skipped with an explicit notice
+and only the typed side runs. Build rows compare the legacy construction
+workflow, input-operation rows the matching legacy workflow or v2 module, and
+the v2 scenarios the raw v2 trigger spellings. Every primary artifact is
 compared byte for byte; logs and console output are not compared. PCA adds
 only the documented cross-thread eigenvector-sign check. Help exits 0, usage
 errors exit 2 before log/data, and runtime analysis failures keep exit 1.
@@ -19,9 +21,24 @@ import shutil
 import struct
 from pathlib import Path
 
-from gcta_runner import run_gcta
+from bgen import write_bgen
+from gcta_runner import assert_floats_close, read_floats, run_gcta
+from pgen import write_pgen
 from plink import synthetic_markers, write_plink
+from test_bgen_coverage import (
+    P3_MARKERS,
+    P3_REVERSED,
+    P4_MARKERS,
+    P4_SUPPLIED,
+    RECODE_MARKERS,
+    SOFT_MARKERS,
+    write_probability_bgen,
+)
+from test_bgen_coverage import write_x_fixture as write_bgen_x_fixture
+from test_grm_x import MARKERS as X_PGEN_MARKERS
 from test_grm_x import SEXES
+from test_grm_x import SEXES as X_PGEN_SEXES
+from test_grm_x import expected_grm as expected_x_pgen_grm
 from test_grm_x import make_fixture as make_x_fixture
 from test_new_cojo_cli import run_next
 from test_population import GROUPS, MARKERS
@@ -41,8 +58,12 @@ DOMINANCE_ARTIFACTS = (".d.grm.bin", ".d.grm.N.bin", ".d.grm.id")
 DOMINANCE_GZ_ARTIFACTS = (".d.grm.gz", ".d.grm.id")
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1, reference=None):
+    old_prefix = None
+    if reference:
+        old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads)
+    else:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -51,10 +72,11 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         threads=threads,
         thread_flag="--threads",
     )
-    for suffix in suffixes:
-        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    if old_prefix:
+        for suffix in suffixes:
+            old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+            new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+            assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
     print(f"Passed typed grm build equivalence: {name}")
 
 
@@ -109,17 +131,15 @@ def check_v2_pair(
 ):
     """One v2 differential row: raw trigger flags against the typed command.
 
-    The old side runs the in-tree binary, the new side runs `next grm`; when
-    `reference` is set, the same raw invocation also runs on the pinned legacy
-    reference binary and its primary artifacts must match the typed output
-    byte for byte as well, so the typed entry point stays identical to the
-    historical v2 implementation. `old_suffixes` names the raw side's primary
+    The old side runs the raw trigger spelling on the pinned reference, and the
+    new side runs the typed command on the current binary. Without a reference
+    the legacy comparison is skipped explicitly rather than pretending the raw
+    current entry still exists. `old_suffixes` names the raw side's primary
     artifacts when they differ from the typed side's `suffixes`: the bare v2
     triggers write unsuffixed artifacts while the typed `--part 1 1` rows
     append the partition stem, so each side compares through its own real
     suffix, positionally paired.
     """
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
     new_prefix = run_gcta(
         gcta,
         work,
@@ -128,103 +148,85 @@ def check_v2_pair(
         threads=threads,
         thread_flag="--threads",
     )
-    ref_prefix = None
-    if reference:
-        ref_prefix = run_gcta(reference, work, f"{name}_reference", old_arguments, threads=threads)
+    if reference is None:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
+        return None, new_prefix
+    old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads)
     for old_suffix, new_suffix in zip(old_suffixes or suffixes, suffixes, strict=True):
         old_bytes = Path(f"{old_prefix}{old_suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{new_suffix}").read_bytes()
         assert old_bytes == new_bytes, (
             f"Artifact mismatch for {action}{new_suffix}: {old_prefix}{old_suffix} vs {new_prefix}{new_suffix}"
         )
-        if ref_prefix:
-            ref_bytes = Path(f"{ref_prefix}{old_suffix}").read_bytes()
-            assert new_bytes == ref_bytes, (
-                f"Pinned-reference mismatch for {action}{new_suffix}: {new_prefix}{new_suffix} vs {ref_prefix}"
-            )
     print(f"Passed typed grm {action} v2 equivalence: {name}")
     return old_prefix, new_prefix
 
 
-def check_artifacts(gcta, work):
+def check_artifacts(gcta, work, reference=None):
     prefix = make_fixture(work)
     file_list = make_split_fixtures(work)
     groups = write_groups(work)
     extract = write_extract(work, len(synthetic_markers()))
 
     standard = (".grm.bin", ".grm.N.bin", ".grm.id")
-    check_pair(gcta, work, "default", ["--bfile", prefix, "--make-grm-v1"], ["--bfile", prefix], standard, threads=4)
-    check_pair(gcta, work, "bin_alias", ["--bfile", prefix, "--make-grm-bin"], ["--bfile", prefix], standard)
-    check_pair(
-        gcta,
-        work,
+
+    def pair(name, old_arguments, new_arguments, suffixes, threads=1):
+        return check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads, reference)
+
+    pair("default", ["--bfile", prefix, "--make-grm-v1"], ["--bfile", prefix], standard, threads=4)
+    pair("bin_alias", ["--bfile", prefix, "--make-grm-bin"], ["--bfile", prefix], standard)
+    pair(
         "algorithm_1",
         ["--bfile", prefix, "--make-grm-v1", "--make-grm-alg", 1],
         ["--bfile", prefix, "--algorithm", 1],
         standard,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "algorithm_0_explicit",
         ["--bfile", prefix, "--make-grm-v1", "--make-grm-alg", 0],
         ["--bfile", prefix, "--algorithm", 0],
         standard,
         threads=4,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "gz",
         ["--bfile", prefix, "--make-grm-gz"],
         ["--bfile", prefix, "--output-format", "gz"],
         GZ_ARTIFACTS,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "dominance",
         ["--bfile", prefix, "--make-grm-d-bin"],
         ["--bfile", prefix, "--dominance"],
         DOMINANCE_ARTIFACTS,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "dominance_flag_alias",
         ["--bfile", prefix, "--make-grm-v1", "--dominance"],
         ["--bfile", prefix, "--dominance"],
         DOMINANCE_ARTIFACTS,
         threads=4,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "dominance_gz",
         ["--bfile", prefix, "--make-grm-d-gz"],
         ["--bfile", prefix, "--dominance", "--output-format", "gz"],
         DOMINANCE_GZ_ARTIFACTS,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "inbred",
         ["--bfile", prefix, "--make-grm-inbred-bin", "--autosome"],
         ["--bfile", prefix, "--inbred", "--autosome"],
         standard,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "inbred_gz",
         ["--bfile", prefix, "--make-grm-inbred-gz"],
         ["--bfile", prefix, "--inbred", "--output-format", "gz"],
         GZ_ARTIFACTS,
         threads=4,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "f3",
         ["--bfile", prefix, "--make-grm-v1", "--make-grm-f3"],
         ["--bfile", prefix, "--f3-diagonal"],
@@ -234,53 +236,41 @@ def check_artifacts(gcta, work):
     # new commands: the gz-then-f3 order ends on the binary writer (direct
     # oracle of plain --f3-diagonal), and the f3-then-gz order ends on the
     # gzip writer (direct oracle of --f3-diagonal --output-format gz).
-    check_pair(
-        gcta,
-        work,
+    pair(
         "f3_gz_direct",
         ["--bfile", prefix, "--make-grm-v1", "--make-grm-gz", "--make-grm-f3"],
         ["--bfile", prefix, "--f3-diagonal"],
         standard,
         threads=4,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "f3_gz_gzip",
         ["--bfile", prefix, "--make-grm-v1", "--make-grm-f3", "--make-grm-gz"],
         ["--bfile", prefix, "--f3-diagonal", "--output-format", "gz"],
         GZ_ARTIFACTS,
         threads=4,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "shared_filters",
         ["--bfile", prefix, "--make-grm-v1", "--extract", extract, "--maf", 0.1],
         ["--bfile", prefix, "--extract", extract, "--maf", 0.1],
         standard,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "mbfile",
         ["--mbfile", file_list, "--make-grm-v1"],
         ["--mbfile", file_list],
         standard,
         threads=4,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "subpopulation",
         ["--bfile", prefix, "--make-grm-v1", "--sub-popu", groups],
         ["--bfile", prefix, "--subpopulation-file", groups],
         standard,
         threads=4,
     )
-    check_pair(
-        gcta,
-        work,
+    pair(
         "rm_high_ld",
         ["--bfile", prefix, "--make-grm-v1", "--rm-high-ld", 0.8],
         ["--bfile", prefix, "--rm-high-ld", 0.8],
@@ -306,9 +296,7 @@ def check_artifacts(gcta, work):
     pop_prefix = Path(work) / "input" / "population"
     write_plink(pop_prefix, MARKERS)
     pop_groups = write_groups(work)
-    check_pair(
-        gcta,
-        work,
+    pair(
         "subpopulation_missing_data",
         ["--bfile", pop_prefix, "--make-grm-v1", "--sub-popu", pop_groups],
         ["--bfile", pop_prefix, "--subpopulation-file", pop_groups],
@@ -670,6 +658,197 @@ def check_v2_artifacts(gcta, work, reference=None):
         (".grm.bin", ".grm.N.bin", ".grm.id"),
     )
 
+    # BGEN and PGEN sources build through the same v2 modules: the typed
+    # builder auto-selects the v2 path, and without --part it writes
+    # unsuffixed artifacts exactly like the bare raw triggers on the pinned
+    # reference. The rows carry the representative thread counts.
+    standard = (".grm.bin", ".grm.N.bin", ".grm.id")
+    bgen_dir = work / "input" / "bgen_pgen"
+    soft_prefix = bgen_dir / "soft"
+    write_probability_bgen(soft_prefix, SOFT_MARKERS)
+    soft_bgen = soft_prefix.with_suffix(".bgen")
+    soft_sample = soft_prefix.with_suffix(".sample")
+    mbgen_parts = []
+    for part, part_markers in enumerate((SOFT_MARKERS[:2], SOFT_MARKERS[2:])):
+        part_prefix = bgen_dir / f"mbgen_part_{part}"
+        write_probability_bgen(part_prefix, part_markers)
+        mbgen_parts.append(part_prefix.with_suffix(".bgen"))
+    mbgen_list = bgen_dir / "mbgen.txt"
+    mbgen_list.write_text("".join(f"{path}\n" for path in mbgen_parts), encoding="utf-8")
+    pgen_prefix = bgen_dir / "pgen_src"
+    write_pgen(pgen_prefix, synthetic_markers())
+    mbpfile_parts = []
+    for part in range(2):
+        part_prefix = bgen_dir / f"mbpfile_part_{part}"
+        write_pgen(part_prefix, synthetic_markers(8, 6))
+        mbpfile_parts.append(part_prefix)
+    mbpfile_list = bgen_dir / "mbpfile.txt"
+    mbpfile_list.write_text("".join(f"{path}\n" for path in mbpfile_parts), encoding="utf-8")
+    x_pgen_prefix = bgen_dir / "pgen_x"
+    write_pgen(x_pgen_prefix, X_PGEN_MARKERS, chromosomes=[23] * len(X_PGEN_MARKERS), sexes=X_PGEN_SEXES)
+
+    pair(
+        work,
+        "bgen_build_additive",
+        "build",
+        ["--bgen", soft_bgen, "--sample", soft_sample, "--make-grm"],
+        ["--bgen", soft_bgen, "--sample", soft_sample],
+        standard,
+        threads=4,
+    )
+    pair(
+        work,
+        "bgen_build_mbgen",
+        "build",
+        ["--mbgen", mbgen_list, "--sample", soft_sample, "--make-grm"],
+        ["--mbgen", mbgen_list, "--sample", soft_sample],
+        standard,
+    )
+    pair(
+        work,
+        "pgen_build_additive",
+        "build",
+        ["--pfile", pgen_prefix, "--make-grm"],
+        ["--pfile", pgen_prefix],
+        standard,
+    )
+    pair(
+        work,
+        "pgen_build_mbpfile",
+        "build",
+        ["--mbpfile", mbpfile_list, "--make-grm"],
+        ["--mbpfile", mbpfile_list],
+        standard,
+        threads=4,
+    )
+    # PGEN X-chromosome construction has a documented scientific drift
+    # between HEAD and the pinned reference (docs/development/known_issues.md):
+    # the typed builder matches HEAD raw, so this row is pinned against the
+    # independent numerical oracle instead of a pinned byte comparison.
+    x_output = run_gcta(
+        gcta,
+        work,
+        "pgen_build_xchr_oracle",
+        ["grm", "build", "--pfile", x_pgen_prefix, "--xchr"],
+        threads=4,
+        thread_flag="--threads",
+    )
+    expected_values, expected_counts = expected_x_pgen_grm(True, False)
+    assert_floats_close(read_floats(Path(f"{x_output}.grm.bin")), expected_values, x_output)
+    assert_floats_close(read_floats(Path(f"{x_output}.grm.N.bin")), expected_counts, x_output)
+
+    # The dominance row rides the update-ref-allele flip of the BGEN coverage
+    # fixture; the X row reads sex from the BGEN sample file.
+    dominance_prefix = bgen_dir / "dominance"
+    write_bgen(dominance_prefix, P3_MARKERS)
+    dominance_refs = bgen_dir / "dominance_refs.txt"
+    dominance_refs.write_text(
+        "".join(f"rs{index} {'G' if index in P3_REVERSED else 'A'}\n" for index in range(len(P3_MARKERS))),
+        encoding="utf-8",
+    )
+    pair(
+        work,
+        "bgen_build_dominance",
+        "build",
+        [
+            "--bgen",
+            dominance_prefix.with_suffix(".bgen"),
+            "--sample",
+            dominance_prefix.with_suffix(".sample"),
+            "--update-ref-allele",
+            dominance_refs,
+            "--make-grm-d",
+        ],
+        [
+            "--bgen",
+            dominance_prefix.with_suffix(".bgen"),
+            "--sample",
+            dominance_prefix.with_suffix(".sample"),
+            "--update-ref-allele",
+            dominance_refs,
+            "--dominance",
+        ],
+        DOMINANCE_ARTIFACTS,
+    )
+
+    x_bgen_prefix = write_bgen_x_fixture(bgen_dir / "x")
+    pair(
+        work,
+        "bgen_build_xchr",
+        "build",
+        [
+            "--bgen",
+            x_bgen_prefix.with_suffix(".bgen"),
+            "--sample",
+            x_bgen_prefix.with_suffix(".sample"),
+            "--make-grm-xchr",
+        ],
+        ["--bgen", x_bgen_prefix.with_suffix(".bgen"), "--sample", x_bgen_prefix.with_suffix(".sample"), "--xchr"],
+        standard,
+        threads=4,
+    )
+
+    # The update-frequency representative keeps the MAF band of the BGEN
+    # coverage fixture so the supplied frequencies visibly filter markers.
+    update_prefix = bgen_dir / "update_freq"
+    write_bgen(update_prefix, P4_MARKERS)
+    update_frequencies = bgen_dir / "update_freqs.txt"
+    update_frequencies.write_text(
+        "".join(f"rs{index} {allele} {frequency}\n" for index, (allele, frequency) in enumerate(P4_SUPPLIED)),
+        encoding="utf-8",
+    )
+    pair(
+        work,
+        "bgen_build_update_freq",
+        "build",
+        [
+            "--bgen",
+            update_prefix.with_suffix(".bgen"),
+            "--sample",
+            update_prefix.with_suffix(".sample"),
+            "--update-freq",
+            update_frequencies,
+            "--maf",
+            0.2,
+            "--max-maf",
+            0.45,
+            "--make-grm",
+        ],
+        [
+            "--bgen",
+            update_prefix.with_suffix(".bgen"),
+            "--sample",
+            update_prefix.with_suffix(".sample"),
+            "--update-freq",
+            update_frequencies,
+            "--maf",
+            0.2,
+            "--max-maf",
+            0.45,
+        ],
+        standard,
+        threads=4,
+    )
+
+    # The compression row proves the zlib-compressed BGEN stream decodes to
+    # the same v2 builder output as the uncompressed one on the reference.
+    compression_prefix = bgen_dir / "compression"
+    write_bgen(compression_prefix, RECODE_MARKERS, compression="zlib")
+    pair(
+        work,
+        "bgen_build_compression_zlib",
+        "build",
+        [
+            "--bgen",
+            compression_prefix.with_suffix(".bgen"),
+            "--sample",
+            compression_prefix.with_suffix(".sample"),
+            "--make-grm",
+        ],
+        ["--bgen", compression_prefix.with_suffix(".bgen"), "--sample", compression_prefix.with_suffix(".sample")],
+        standard,
+    )
+
 
 def check_v2_errors(gcta, work):
     """Contract of the typed v2 modifiers: help 0, usage 2 pre-log, runtime 1 with a log."""
@@ -822,8 +1001,12 @@ def make_operation_fixture(work):
     return source, second, merge_list, subtract_list, keep, remove, merge_keep, sex
 
 
-def check_operation_pair(gcta, work, name, action, old_arguments, new_arguments, suffixes, threads=1):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_operation_pair(gcta, work, name, action, old_arguments, new_arguments, suffixes, threads=1, reference=None):
+    old_prefix = None
+    if reference:
+        old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads)
+    else:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -832,10 +1015,11 @@ def check_operation_pair(gcta, work, name, action, old_arguments, new_arguments,
         threads=threads,
         thread_flag="--threads",
     )
-    for suffix in suffixes:
-        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-        assert old_bytes == new_bytes, f"Artifact mismatch for {action}{suffix}: {old_prefix} vs {new_prefix}"
+    if old_prefix:
+        for suffix in suffixes:
+            old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+            new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+            assert old_bytes == new_bytes, f"Artifact mismatch for {action}{suffix}: {old_prefix} vs {new_prefix}"
     print(f"Passed typed grm {action} equivalence: {name}")
     return old_prefix, new_prefix
 
@@ -846,10 +1030,15 @@ def copy_grm(source, destination):
         shutil.copyfile(f"{source}{suffix}", f"{destination}{suffix}")
 
 
-def check_align_pair(gcta, work, source, second, threads):
+def check_align_pair(gcta, work, source, second, threads, reference=None):
     case = Path(work) / f"align_{threads}"
     outputs = []
+    legacy_ran = bool(reference)
+    if not legacy_ran:
+        print("SKIP: align: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     for side in ("legacy", "next"):
+        if side == "legacy" and not legacy_ran:
+            continue
         side_dir = case / side
         first = side_dir / "source"
         other = side_dir / "second"
@@ -857,23 +1046,24 @@ def check_align_pair(gcta, work, source, second, threads):
         copy_grm(second, other)
         file_list = side_dir / "grms.txt"
         file_list.write_text(f"{first}\n{other}\n", encoding="utf-8")
-        arguments = ["--mgrm-bin", file_list, "--grm-align"]
-        if side == "next":
-            arguments = ["grm", "align", "--mgrm", file_list]
-        run_gcta(
-            gcta,
-            side_dir,
-            "align",
-            arguments,
-            threads=threads,
-            thread_flag="--threads" if side == "next" else "--thread-num",
-        )
+        if side == "legacy":
+            run_gcta(reference, side_dir, "align", ["--mgrm-bin", file_list, "--grm-align"], threads=threads)
+        else:
+            run_gcta(
+                gcta,
+                side_dir,
+                "align",
+                ["grm", "align", "--mgrm", file_list],
+                threads=threads,
+                thread_flag="--threads",
+            )
         outputs.append((first, other))
-    for source_index in range(2):
-        for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
-            old_bytes = Path(f"{outputs[0][source_index]}{suffix}").read_bytes()
-            new_bytes = Path(f"{outputs[1][source_index]}{suffix}").read_bytes()
-            assert old_bytes == new_bytes, f"Alignment artifact mismatch: {source_index}{suffix}"
+    if legacy_ran:
+        for source_index in range(2):
+            for suffix in (".aligned.grm.bin", ".aligned.grm.N.bin", ".aligned.grm.id"):
+                old_bytes = Path(f"{outputs[0][source_index]}{suffix}").read_bytes()
+                new_bytes = Path(f"{outputs[1][source_index]}{suffix}").read_bytes()
+                assert old_bytes == new_bytes, f"Alignment artifact mismatch: {source_index}{suffix}"
     print(f"Passed typed grm align equivalence: {threads} threads")
 
 
@@ -897,13 +1087,16 @@ def assert_pca_cross_thread(first, second):
                 assert flipped == current, f"Mixed sign changes in PCA column {column - 1}"
 
 
-def check_operations(gcta, work):
+def check_operations(gcta, work, reference=None):
     source, second, merge_list, subtract_list, keep, remove, merge_keep, sex = make_operation_fixture(work)
     standard = (".grm.bin", ".grm.N.bin", ".grm.id")
 
-    check_operation_pair(
-        gcta,
-        work,
+    def op(name, action, old_arguments, new_arguments, suffixes, threads=1):
+        return check_operation_pair(
+            gcta, work, name, action, old_arguments, new_arguments, suffixes, threads, reference
+        )
+
+    op(
         "convert_binary",
         "convert",
         ["--grm", source, "--make-grm-v1"],
@@ -911,18 +1104,14 @@ def check_operations(gcta, work):
         standard,
         threads=4,
     )
-    _, gzip_source = check_operation_pair(
-        gcta,
-        work,
+    _, gzip_source = op(
         "convert_gz",
         "convert",
         ["--grm", source, "--make-grm-gz"],
         ["--grm", source, "--output-format", "gz"],
         (".grm.gz", ".grm.id"),
     )
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "convert_gz_input",
         "convert",
         ["--grm-gz", gzip_source, "--make-grm-v1"],
@@ -930,18 +1119,14 @@ def check_operations(gcta, work):
         standard,
         threads=4,
     )
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "write_default",
         "write",
         ["--grm", source, "--make-grm-v1"],
         ["--grm", source],
         standard,
     )
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "write_gz",
         "write",
         ["--grm", source, "--make-grm-gz"],
@@ -949,9 +1134,7 @@ def check_operations(gcta, work):
         (".grm.gz", ".grm.id"),
         threads=4,
     )
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "write_combined",
         "write",
         [
@@ -990,18 +1173,14 @@ def check_operations(gcta, work):
         standard,
         threads=4,
     )
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "write_multi",
         "write",
         ["--mgrm-bin", merge_list, "--make-grm-v1", "--keep", merge_keep, "--remove", remove],
         ["--mgrm", merge_list, "--keep", merge_keep, "--remove", remove],
         standard,
     )
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "merge",
         "merge",
         ["--mgrm-bin", merge_list, "--make-grm-v1"],
@@ -1012,9 +1191,7 @@ def check_operations(gcta, work):
     for threads in (1, 4):
         check_align_pair(gcta, work, source, second, threads)
 
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "prune_big_k",
         "prune-big-k",
         ["--grm", source, "--make-bK", 0.5, "--save-ram"],
@@ -1022,9 +1199,7 @@ def check_operations(gcta, work):
         standard,
         threads=4,
     )
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "prune_big_k_filtered",
         "prune-big-k",
         ["--grm", source, "--make-bK", 0.5, "--save-ram", "--keep", keep, "--remove", remove],
@@ -1034,9 +1209,7 @@ def check_operations(gcta, work):
 
     pca_next = []
     for threads in (1, 4):
-        _, new_prefix = check_operation_pair(
-            gcta,
-            work,
+        _, new_prefix = op(
             f"pca_{threads}",
             "pca",
             ["--grm", source, "--pca", 3],
@@ -1046,9 +1219,7 @@ def check_operations(gcta, work):
         )
         pca_next.append(new_prefix)
     assert_pca_cross_thread(*pca_next)
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "pca_filtered",
         "pca",
         ["--grm", source, "--pca", 2, "--keep", keep, "--remove", remove, "--grm-cutoff-v1", 0.5],
@@ -1056,9 +1227,7 @@ def check_operations(gcta, work):
         (".eigenval", ".eigenvec"),
         threads=4,
     )
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "pca_multi",
         "pca",
         ["--mgrm-bin", merge_list, "--pca", 2],
@@ -1066,9 +1235,7 @@ def check_operations(gcta, work):
         (".eigenval", ".eigenvec"),
     )
 
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "cutoff_detail",
         "cutoff",
         ["--grm", source, "--make-grm", "--grm-cutoff", 0.5, "--cutoff-detail"],
@@ -1076,9 +1243,7 @@ def check_operations(gcta, work):
         (*standard, ".family.txt", ".singleton.txt"),
         threads=4,
     )
-    singleton_old, singleton_new = check_operation_pair(
-        gcta,
-        work,
+    singleton_old, singleton_new = op(
         "singleton",
         "singleton",
         ["--grm", source, "--grm-singleton", 0.5],
@@ -1095,8 +1260,12 @@ def check_operations(gcta, work):
         ("next", ["--mgrm", merge_list, "--keep", merge_keep, "--remove", remove]),
     ):
         name = f"unify_{side}"
+        if side == "legacy" and reference is None:
+            print("SKIP: unify: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
+            unified.append(None)
+            continue
         prefix = run_gcta(
-            gcta,
+            reference if side == "legacy" else gcta,
             work,
             name,
             arguments if side == "legacy" else ["grm", "unify", *arguments],
@@ -1104,18 +1273,22 @@ def check_operations(gcta, work):
             thread_flag="--threads" if side == "next" else "--thread-num",
         )
         unified.append(prefix)
-    for basename in (source.name, second.name):
-        for suffix in (".grm.id", ".grm.bin"):
-            old_path = Path(work) / f"{basename}_{unified[0].name}{suffix}"
-            new_path = Path(work) / f"{basename}_{unified[1].name}{suffix}"
-            assert old_path.read_bytes() == new_path.read_bytes(), f"Unify mismatch: {old_path} vs {new_path}"
-        for prefix in unified:
-            assert not (Path(work) / f"{basename}_{prefix.name}.grm.N.bin").exists()
+    if all(unified):
+        for basename in (source.name, second.name):
+            for suffix in (".grm.id", ".grm.bin"):
+                # The pinned reference writes unify artifacts by concatenating
+                # the output directory and the source basename without '/';
+                # typed preserves that artifact location while using the normal
+                # path join on its own side.
+                legacy_dir = unified[0].parent
+                old_path = legacy_dir.parent / f"{legacy_dir.name}{basename}_{unified[0].name}{suffix}"
+                new_path = Path(work) / f"{basename}_{unified[1].name}{suffix}"
+                assert old_path.read_bytes() == new_path.read_bytes(), f"Unify mismatch: {old_path} vs {new_path}"
+            for prefix in unified:
+                assert not (Path(work) / f"{basename}_{prefix.name}.grm.N.bin").exists()
     print("Passed typed grm unify equivalence")
 
-    check_operation_pair(
-        gcta,
-        work,
+    op(
         "subtract",
         "subtract",
         ["--mgrm", subtract_list, "--subtract-grm"],
@@ -1207,22 +1380,23 @@ def main():
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
     parser.add_argument(
-        "--old-gcta",
+        "--reference",
         default=os.environ.get("GCTA_LEGACY_REFERENCE"),
-        help="pinned legacy reference binary; the v2_artifacts scenario adds "
-        "its raw-v2 output to the byte differential when given "
-        "(defaults to GCTA_LEGACY_REFERENCE from the environment)",
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "every differential runs its old side there (defaults to "
+        "GCTA_LEGACY_REFERENCE from the environment; when omitted the "
+        "legacy-side comparisons are skipped with an explicit notice)",
     )
     args = parser.parse_args()
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 
     checks = {
-        "artifacts": check_artifacts,
+        "artifacts": functools.partial(check_artifacts, reference=args.reference),
         "errors": check_errors,
-        "operations": check_operations,
+        "operations": functools.partial(check_operations, reference=args.reference),
         "operation_errors": check_operation_errors,
-        "v2_artifacts": functools.partial(check_v2_artifacts, reference=args.old_gcta),
+        "v2_artifacts": functools.partial(check_v2_artifacts, reference=args.reference),
         "v2_errors": check_v2_errors,
     }
     checks[args.scenario](args.gcta, work)

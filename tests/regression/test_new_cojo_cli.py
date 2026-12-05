@@ -18,6 +18,8 @@ from pathlib import Path
 from gcta_runner import run_gcta
 from test_cojo_matrix import CAUSAL, MARKER_COUNT, simulate
 
+_REFERENCE = None
+
 SCENARIOS = (
     "artifacts",
     "errors",
@@ -61,8 +63,11 @@ def assert_artifacts_equal(old_prefix, new_prefix, suffixes):
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1, reference=None):
+    reference = _REFERENCE if reference is None else reference
+    old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads) if reference else None
+    if old_prefix is None:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -71,7 +76,9 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         threads=threads,
         thread_flag="--threads",
     )
-    assert_artifacts_equal(old_prefix, new_prefix, suffixes)
+    if old_prefix:
+        assert_artifacts_equal(old_prefix, new_prefix, suffixes)
+
     print(f"Passed typed cojo equivalence: {name}")
 
 
@@ -193,11 +200,15 @@ def check_artifacts(gcta, work):
     )
 
     # The no-signal run writes none of the primary artifacts on both paths.
-    null_legacy = run_gcta(
-        gcta,
-        work,
-        "no_signal_legacy",
-        ["--bfile", null_prefix, "--cojo-file", null_meta, "--cojo-slct", "--cojo-p", 1e-5],
+    null_legacy = (
+        run_gcta(
+            _REFERENCE,
+            work,
+            "no_signal_legacy",
+            ["--bfile", null_prefix, "--cojo-file", null_meta, "--cojo-slct", "--cojo-p", 1e-5],
+        )
+        if _REFERENCE
+        else None
     )
     null_next = run_gcta(
         gcta,
@@ -207,7 +218,8 @@ def check_artifacts(gcta, work):
         thread_flag="--threads",
     )
     for suffix in SELECT_ARTIFACTS:
-        assert not Path(f"{null_legacy}{suffix}").exists(), f"no-signal legacy wrote {suffix}"
+        if null_legacy:
+            assert not Path(f"{null_legacy}{suffix}").exists(), f"no-signal legacy wrote {suffix}"
         assert not Path(f"{null_next}{suffix}").exists(), f"no-signal next wrote {suffix}"
     print("Passed typed cojo equivalence: no_signal")
 
@@ -389,7 +401,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

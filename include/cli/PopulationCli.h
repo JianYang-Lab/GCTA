@@ -19,6 +19,7 @@ struct PopulationCommand {
     PopulationAction action_ = PopulationAction::Paa;
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
+    DosageInputOptions dosage_;
     std::string ancestral_allele_file_;
     bool include_all_ = false;
     std::string subpopulation_file_;

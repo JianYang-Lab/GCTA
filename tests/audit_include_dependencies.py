@@ -10,21 +10,8 @@ from pathlib import Path
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
 TARGET_LINK_RE = re.compile(r"\btarget_link_libraries\s*\(")
 
-LEGACY_OPTION_TARGETS = {
-    "legacybatoptions",
-    "legacycojooptions",
-    "legacydataoptions",
-    "legacygeneraloptions",
-    "legacygrmoptions",
-    "legacyldoptions",
-    "legacymlmaoptions",
-    "legacypopulationoptions",
-    "legacyremloptions",
-    "legacysimulationoptions",
-}
 HEADER_OWNERS = {
     "analysis/mendelian_randomization/MRAnalysis.h": {"mroptions", "mtcojo", "gsmr"},
-    "cli/LegacyOptionSpec.h": {"legacyoptionspec"} | LEGACY_OPTION_TARGETS,
 }
 
 # These headers also provide macros, templates, or type aliases that do not

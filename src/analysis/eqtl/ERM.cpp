@@ -8,16 +8,10 @@
 #include <Eigen/Dense>
 
 #include <cmath>
-#include <map>
 #include <ostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
-
-namespace {
-std::map<std::string, std::string> options;
-bool output_binary = true;
-} // namespace
 
 ERM::ERM(const ExpressionData& initial_data, int initial_algorithm) : data_(initial_data), algorithm_(initial_algorithm) {
     transform();
@@ -165,53 +159,6 @@ void ERM::calculate() {
 
 void ERM::write(const std::string& prefix, bool binary) const {
     relationship_io::write(prefix, data_.family_ids(), data_.individual_ids(), matrix_, denominators_, binary);
-}
-
-int ERM::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    int result = 0;
-    options["out"] = options_in["out"][0];
-    const std::string expression_flag = "--efile";
-    const std::string erm_flag = "--make-erm";
-    if (options_in.find(erm_flag) != options_in.end()) {
-        options["algorithm"] = "1";
-        output_binary = true;
-        result++;
-        options_in.erase(erm_flag);
-    }
-    const std::string gz_flag = "--make-erm-gz";
-    if (options_in.find(gz_flag) != options_in.end()) {
-        options["algorithm"] = "1";
-        output_binary = false;
-        result++;
-        options_in.erase(gz_flag);
-    }
-    const std::string algorithm_flag = "--make-erm-alg";
-    if (options_in.find(algorithm_flag) != options_in.end()) {
-        if (options_in[algorithm_flag].size() == 1) options["algorithm"] = options_in[algorithm_flag][0];
-        result++;
-        options_in.erase(algorithm_flag);
-    }
-    if (result > 0 && options_in.find(expression_flag) != options_in.end()) {
-        options["efile"] = options_in[expression_flag][0];
-        options_in.erase(expression_flag);
-    }
-    return result;
-}
-
-void ERM::process_main() {
-    if (options.find("efile") == options.end()) LOGGER.e(0, "please specify the expression data with --efile.");
-    ErmOptions typed;
-    typed.out_ = options["out"];
-    typed.expression_file_given_ = options.find("efile") != options.end();
-    if (typed.expression_file_given_) typed.expression_file_ = options["efile"];
-    typed.output_binary_ = output_binary;
-    typed.algorithm_ = 0;
-    try {
-        if (options.find("algorithm") != options.end()) typed.algorithm_ = std::stoi(options["algorithm"]);
-    } catch (std::invalid_argument&) {
-        LOGGER.e(0, "--make-erm-alg should be 1, 2 or 3.");
-    }
-    run_erm_analysis(typed);
 }
 
 void run_erm_analysis(const ErmOptions& options) {

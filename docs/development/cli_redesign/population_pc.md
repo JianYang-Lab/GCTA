@@ -1,7 +1,10 @@
 # Population genetics and PC — new CLI specification
 
-> **Status: migration.** These commands are the top-level `gcta64
-> paa|ibc|fst|pc|gwas-adj-pc` entries since the Phase-1 entry switch.
+> **Status: implemented.** `fst` keeps its PLINK-only input: the dosage FST
+> path produces only an empty table in the pinned reference, so
+> `--dosage-mach`/`--dosage-beagle` are usage errors (pinned by
+> `workflow.fst`). The These commands are the top-level `gcta64
+> paa|ibc|fst|pc|gwas-adj-pc` entries, and no other entry point remains.
 > They use CLI11 typed options and call `PopulationWorkflow`,
 > `PCProjectWorkflow`, or `PCAdjustWorkflow` directly. Raw flags, legacy
 > subcommands, and v2 dispatch are unchanged.
@@ -92,7 +95,7 @@ baseline or failure scenario is removed.
 
 `cli.population_cli` covers parser defaults, every positional and option,
 shared filters, help, usage errors, and NaN/Inf rejection.
-`cli.next_population_pc.artifacts` compares legacy and typed primary artifacts
-byte for byte with representative 1/4-thread runs. `cli.next_population_pc.errors`
+`cli.typed_population_pc.artifacts` compares legacy and typed primary artifacts
+byte for byte with representative 1/4-thread runs. `cli.typed_population_pc.errors`
 pins help 0, usage 2 without a log, and runtime 1 with a log. Existing numerical
 and legacy differential oracles remain unchanged.

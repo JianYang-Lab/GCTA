@@ -30,16 +30,11 @@ def check_quantitative_phenotypes(path):
 
 def check_qtl(gcta, work_dir, case_control, threads):
     prefix, qtl = make_fixture(work_dir)
-    arguments = [
-        "--bfile",
-        prefix,
-        "--simu-cc" if case_control else "--simu-qt",
-    ]
     if case_control:
-        arguments.extend((20, 20, "--simu-k", 0.5))
+        arguments = ["simu", "cc", 20, 20, "--bfile", prefix, "--prevalence", 0.5]
     else:
-        arguments.extend(("--simu-rep", 2))
-    arguments.extend(("--simu-hsq", 0.5, "--simu-causal-loci", qtl, "--simu-seed", 12345))
+        arguments = ["simu", "qt", "--bfile", prefix, "--rep", 2]
+    arguments.extend(("--hsq", 0.5, "--causal", qtl, "--seed", 12345))
     output = run_gcta(gcta, work_dir, "simulated", arguments, threads=threads)
     par_rows = read_table(output.with_suffix(".par"))
     assert par_rows[0] == ["QTL", "RefAllele", "Frequency", "Effect"]
@@ -62,16 +57,17 @@ def check_qtl_generated_effects(gcta, work_dir, threads):
     qtl = Path(work_dir) / "qtl_no_effect.txt"
     qtl.write_text("rs1\nrs2\n", encoding="utf-8")
     arguments = [
+        "simu",
+        "qt",
         "--bfile",
         prefix,
-        "--simu-qt",
-        "--simu-rep",
+        "--rep",
         2,
-        "--simu-hsq",
+        "--hsq",
         0.5,
-        "--simu-causal-loci",
+        "--causal",
         qtl,
-        "--simu-seed",
+        "--seed",
         12345,
     ]
     output = run_gcta(gcta, work_dir, "simulated_generated", arguments, threads=threads)
@@ -88,16 +84,17 @@ def check_qtl_generated_effects(gcta, work_dir, threads):
 def check_qtl_zero_heritability(gcta, work_dir, threads):
     prefix, qtl = make_fixture(work_dir)
     arguments = [
+        "simu",
+        "qt",
         "--bfile",
         prefix,
-        "--simu-qt",
-        "--simu-rep",
+        "--rep",
         2,
-        "--simu-hsq",
+        "--hsq",
         0,
-        "--simu-causal-loci",
+        "--causal",
         qtl,
-        "--simu-seed",
+        "--seed",
         12345,
     ]
     output = run_gcta(gcta, work_dir, "simulated_zero_hsq", arguments, threads=threads)
@@ -111,21 +108,22 @@ def check_qtl_zero_heritability(gcta, work_dir, threads):
 def check_emb(gcta, work_dir, output_causal, threads):
     prefix, qtl = make_fixture(work_dir)
     arguments = [
+        "simu",
+        "qt",
         "--bfile",
         prefix,
-        "--simu-qt",
-        "--simu-rep",
+        "--rep",
         1,
-        "--simu-hsq",
+        "--hsq",
         0.5,
-        "--simu-causal-loci",
+        "--causal",
         qtl,
-        "--simu-seed",
+        "--seed",
         12345,
-        "--simu-embayesb",
+        "--em-bayes-b",
     ]
     if output_causal:
-        arguments.append("--simu-ouput-causal")
+        arguments.append("--output-causal")
     output = run_gcta(gcta, work_dir, "simulated", arguments, threads=threads)
     rows = read_table(output.with_suffix(".emb"))
     assert len(rows) == 256
@@ -151,17 +149,19 @@ def main():
                 assert single.read_bytes() == multi.read_bytes()
     elif args.scenario == "bad_seed":
         prefix, qtl = make_fixture(Path(args.work))
+        # The typed --seed range is enforced at parse time: exit 2.
         expect_error(
             args.gcta,
             Path(args.work),
             "bad_seed",
             [
+                "simu",
+                "qt",
                 "--bfile",
                 prefix,
-                "--simu-qt",
-                "--simu-causal-loci",
+                "--causal",
                 qtl,
-                "--simu-seed",
+                "--seed",
                 100,
                 "--out",
                 Path(args.work) / "result",

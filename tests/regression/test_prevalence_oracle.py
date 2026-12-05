@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
-"""Liability-scale oracle for --prevalence and --reml-bivar-prevalence.
+"""Liability-scale oracle for `reml univariate --prevalence` and
+`reml bivariate --prevalence <v1> <v2>`.
 
 The documented transformation is independent of GCTA's implementation:
 
@@ -56,7 +57,7 @@ def assert_close(observed, expected, context, rel_tol=1e-4, abs_tol=1e-6):
 def scenario_univariate(gcta, work):
     sample_count = 60
     prefix = make_fixture(work, sample_count, 30)
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm-bin"])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     trait = binary_trait(sample_count, 5, 2)
     case_proportion = sum(trait) / sample_count
     phenotype = Path(work) / "binary.phen"
@@ -66,18 +67,19 @@ def scenario_univariate(gcta, work):
         work,
         "prevalence",
         [
+            "reml",
+            "univariate",
             "--grm",
             grm,
             "--pheno",
             phenotype,
-            "--reml",
-            "--reml-no-lrt",
-            "--reml-fixed-var",
+            "--no-lrt",
+            "--fixed-var",
             0.5,
             0.5,
             "--prevalence",
             0.2,
-            "--reml-force-converge",
+            "--force-converge",
         ],
     )
     values = numerical_oracles.read_hsq(output.with_suffix(".hsq"))
@@ -95,7 +97,7 @@ def scenario_univariate(gcta, work):
 def scenario_bivariate(gcta, work):
     sample_count = 40
     prefix = make_fixture(work, sample_count, 30)
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm-bin"])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     first = binary_trait(sample_count, 5, 2)
     second = [1 if (index * 11) % 7 < 3 else 0 for index in range(sample_count)]
     phenotype = Path(work) / "two.phen"
@@ -108,23 +110,23 @@ def scenario_bivariate(gcta, work):
         work,
         "bivariate",
         [
+            "reml",
+            "bivariate",
             "--grm",
             grm,
             "--pheno",
             phenotype,
-            "--reml-bivar",
-            "--reml-no-lrt",
-            "--reml-fixed-var",
+            "--fixed-var",
             0.5,
             0.5,
             0.2,
             0.5,
             0.5,
             0.1,
-            "--reml-bivar-prevalence",
+            "--prevalence",
             0.2,
             0.1,
-            "--reml-force-converge",
+            "--force-converge",
         ],
     )
     values = numerical_oracles.read_hsq(output.with_suffix(".hsq"))

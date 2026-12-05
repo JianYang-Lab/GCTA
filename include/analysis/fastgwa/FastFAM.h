@@ -99,7 +99,6 @@ class FastFAM {
         std::string set_list_;                 // --set-list ("geneset")
     };
 
-    FastFAM();
     explicit FastFAM(const Options& options);
     ~FastFAM();
 
@@ -126,8 +125,6 @@ class FastFAM {
     void condition_covar_reg(Eigen::Ref<Eigen::VectorXd> pheno);
     void condition_covar_bin_reg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno);
 
-    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
-    static void process_main();
     static void process_main(const Options& options);
     void process_fam(std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> call_backs);
 
@@ -202,14 +199,6 @@ class FastFAM {
     std::map<std::string, std::string> options_;
     std::map<std::string, double> options_d_;
 
-    // Legacy v2 registration adapter state, written by register_option and
-    // read only by legacy_options().
-    static std::map<std::string, std::string> s_legacy_options_;
-    static std::map<std::string, double> s_legacy_options_d_;
-    static std::vector<std::string> s_legacy_process_functions_;
-    static std::vector<Mode> s_legacy_modes_;
-    static bool s_legacy_model_bin2_;
-    static Options legacy_options();
     double fit_reml(double logdet, const SpMat& fam, const Eigen::VectorXd& pheno_values);
 
     // for BOLT reml

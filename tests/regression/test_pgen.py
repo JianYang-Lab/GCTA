@@ -1,7 +1,20 @@
 #!/usr/bin/env python3
 
+"""PGEN regression through the typed grm and data commands.
+
+`grm build` builds additive and X-chromosome GRMs from `--pfile` and `data
+freq`/`recode-transposed` carry the hard-call frequency and recode products;
+every product is checked against independent fixture formulas. The X-chromosome
+GRM row is pinned by its independent oracle only: PGEN X construction carries a
+documented drift between HEAD and the pinned reference (known issue K22), so
+there is no reference differential for it. The deliberate gaps stay rejections:
+`data make-bed` and `data sum-geno-x` have no PGEN form.
+"""
+
 import argparse
 import math
+import os
+import subprocess
 from pathlib import Path
 
 from gcta_runner import (
@@ -20,8 +33,31 @@ from test_grm_x import expected_grm as expected_x_grm
 from test_grm_x import marker_statistics as x_marker_statistics
 
 
+def expect_rejection(gcta, work, name, arguments):
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
+
+
 def check_grm(gcta, prefix, work_dir, markers, threads):
-    output = run_gcta(gcta, work_dir, "grm", ["--pfile", prefix, "--make-grm"], threads=threads)
+    output = run_gcta(gcta, work_dir, "grm", ["grm", "build", "--pfile", prefix], threads=threads)
     expected_values, expected_counts = expected_grm(markers, 0)
     assert_floats_close(read_floats(output.with_suffix(".grm.bin")), expected_values, output)
     assert read_floats(output.with_suffix(".grm.N.bin")) == expected_counts
@@ -32,9 +68,15 @@ def check_hardcall(gcta, work_dir, threads):
     prefix = Path(work_dir) / "input" / "synthetic"
     write_pgen(prefix, MARKERS)
     grm = check_grm(gcta, prefix, work_dir, MARKERS, threads)
-    freq = run_gcta(gcta, work_dir, "freq", ["--pfile", prefix, "--freq"], threads=threads)
+    freq = run_gcta(gcta, work_dir, "freq", ["data", "freq", "--pfile", prefix], threads=threads)
     assert_frequencies(freq.with_suffix(".frq"))
-    recode = run_gcta(gcta, work_dir, "recode", ["--pfile", prefix, "--recodet", "raw"], threads=threads)
+    recode = run_gcta(
+        gcta,
+        work_dir,
+        "recode",
+        ["data", "recode-transposed", "--pfile", prefix, "--method", "raw"],
+        threads=threads,
+    )
     assert_genotypes(recode.with_suffix(".xmat"))
     return grm, freq.with_suffix(".frq"), recode.with_suffix(".xmat")
 
@@ -47,7 +89,7 @@ def check_x(gcta, work_dir, threads):
     assert [int(fields[4]) for fields in psam[1:]] == X_SEXES
 
     expected_values, expected_counts = expected_x_grm(True, False)
-    grm = run_gcta(gcta, work_dir, "grm", ["--pfile", prefix, "--make-grm-xchr"], threads=threads)
+    grm = run_gcta(gcta, work_dir, "grm", ["grm", "build", "--pfile", prefix, "--xchr"], threads=threads)
     assert_floats_close(read_floats(grm.with_suffix(".grm.bin")), expected_values, grm)
     assert_floats_close(read_floats(grm.with_suffix(".grm.N.bin")), expected_counts, grm)
 
@@ -57,7 +99,7 @@ def check_x(gcta, work_dir, threads):
             gcta,
             work_dir,
             f"recode_{name}",
-            ["--pfile", prefix, "--recodet", "raw", *extra],
+            ["data", "recode-transposed", "--pfile", prefix, "--method", "raw", *extra],
             threads=threads,
         )
         rows = read_table(recode.with_suffix(".xmat"))
@@ -96,6 +138,15 @@ def main():
     args = parser.parse_args()
 
     if args.scenario == "hardcall":
+        # make-bed and sum-geno-x have no PGEN form: both spellings stay
+        # usage rejections on the typed data actions.
+        reject_prefix = Path(args.work) / "input" / "reject"
+        write_pgen(reject_prefix, MARKERS)
+        for name, arguments in (
+            ("make_bed_pfile_rejected", ["data", "make-bed", "--pfile", reject_prefix]),
+            ("sum_geno_x_pfile_rejected", ["data", "sum-geno-x", "--pfile", reject_prefix]),
+        ):
+            expect_rejection(args.gcta, Path(args.work) / "rejections", name, [*arguments, "--out", name])
         single = check_hardcall(args.gcta, Path(args.work) / "single", 1)
         multi = check_hardcall(args.gcta, Path(args.work) / "multi", 4)
         assert_grm_equal(single[0], multi[0])

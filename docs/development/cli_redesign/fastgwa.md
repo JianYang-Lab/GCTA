@@ -1,8 +1,8 @@
 # fastGWA — new CLI specification
 
-> **Status: migration — the LR, MLM, exact, binary and load-model commands are implemented.**
+> **Status: implemented.**
 > The commands are the top-level `gcta64 fastgwa ...` entry since the
-> Phase-1 entry switch. CLI11 fills a local typed command, which is mapped directly onto
+> CLI11 fills a local typed command, which is mapped directly onto
 > `FastFAM::Options` and the typed `Pheno`/`Marker`/`Geno`/`Covar` reader
 > options. Neither legacy argv nor the static v2 registration path is used by a
 > typed run. Raw flags, existing subcommands and v2 dispatch are unchanged.
@@ -38,11 +38,15 @@ interface, not valid modes, and have no typed command. GRAM remains implemented
 by `mlm`. `load-model` rejects phenotype, covariate, sparse-GRM, analysis-mode,
 variance and inverse controls that the model already embeds. `--model-only` is
 available on the four fitting commands and cannot be combined with model
-loading. The legacy `--load-model --burden/--set-list` second step is not a
-valid capability: the pinned reference crashes inside the set-based kernel
+loading. The GLMM (`binary`) burden second step is a valid capability:
+`fastgwa load-model <model> --bfile <prefix> --burden --set-list <genes>`
+reproduces the reference's per-gene table byte for byte
+(`analysis.fastgwa_matrix.burden_features`). Burden over the LR/MLM/exact
+models crashes inside the pinned reference's set-based kernel
 (`FastFAM::process_fam_reg` reads GLMM/SPA state that model loading never
-initializes) for every saved model flavor, so the typed parser rejects both spellings as
-unknown options with the other usage errors.
+initializes); the typed command keeps that a clean runtime error instead of a
+crash, and the reference crash is a recorded known issue, not a capability
+verdict (docs/development/known_issues.md).
 
 ## Typed genotype input
 
@@ -182,25 +186,26 @@ CINF, conditioned-phenotype and inverse side artifacts remain byte-compared.
 | `--noSandwich` | `--no-sandwich` | lower-kebab rename |
 | seven inverse flags | `--inverse <method>` | merged method option |
 | `--fastGWA`, `--fastGWA-gram` | none | unsupported obsolete errors |
-| `--burden`, `--set-list` | none | rejected: the pinned burden second step crashes for every saved model |
+| `--burden`, `--set-list` | `--burden`, `--set-list` on `load-model` | renames; GLMM chain is the valid oracle, LR/MLM/exact crash on the reference (known issue) |
 | `--no-marker`, `--gwa-no-constrain`, `--dosage` | none | accepted legacy no-ops, omitted |
 | `--noblas`, `--num-vec`, `--trace-exact` | none | no fastGWA capability; not claimed |
 
 ## Verification matrix
 
 `cli.fastgwa_cli` covers defaults, every action/source/modifier, finite values,
-aliases, ranges and interaction errors. `cli.next_fastgwa.artifacts` runs the
-legacy raw invocation and the typed invocation of the same analysis and compares
+aliases, ranges and interaction errors. `cli.typed_fastgwa.artifacts` runs the
+reference's retired raw invocation and the typed invocation of the same analysis and compares
 primary artifacts and deterministic residual/inverse side effects byte for
 byte, with model load roundtrips as described above. Its matrix includes every input spelling, BGEN none/zlib/zstd payloads,
 PGEN hard-call/dosage and multi-file input, all four fitting modes, model
 roundtrips, GRAM residual/confidence output, Vg estimators, joint/test
 covariates, GxE, save/load inverse and save-binary output, with
-representative 1- and 4-thread pairs. `cli.next_fastgwa.errors` pins help 0,
-usage 2 without a log and runtime 1 with a log, including the burden and
-exact-plus-environment rejections; neither combination runs, because the
-pinned reference crashes inside them and reproducing that crash is not a
-capability.
+representative 1- and 4-thread pairs. `cli.typed_fastgwa.errors` pins help 0,
+usage 2 without a log and runtime 1 with a log, including the
+exact-plus-environment rejection and the unknown `--inverse` method.
+`analysis.fastgwa_matrix.burden_features` carries the typed GLMM burden chain
+against the reference and the LR-model clean-runtime-error negative; the
+reference's LR/MLM/exact burden crash is not reproduced.
 
 MCREML seeds its Monte Carlo vectors from `system_clock::now()`, so a fixed
 `--seed` alone cannot make two processes byte-identical. On Linux the artifacts
@@ -212,9 +217,10 @@ byte comparison.
 Existing scientific oracles remain authoritative: `analysis.fastgwa_oracle.*`,
 `analysis.fastgwa_matrix.*`, `analysis.fastgwa_bgen_info`,
 `analysis.fastgwa_reml_detail`, `analysis.fastgwa_rare_spa`,
-`analysis.fastgwa_binary_diagnostics`, `workflow.fastgwa_*`,
-`binary.fastgwa_lr`, `binary.fastgwa_glmm`, `cli.v2_flags.fastgwa_*`,
-`cli.v2_flags.inversion_errors`, `format.bgen_compression`,
-`format.pgen_hardcall`, `format.pgen_dosage` and `format.mpfile`. The legacy
-reference differential and existing old-subcommand tests still guard the old
-entry points; no baseline is regenerated to conceal a difference.
+`analysis.fastgwa_binary_diagnostics`, `analysis.fastgwa_he_envir`,
+`model.envir_sandwich`, `model.envir_nosandwich`, `model.*_roundtrip`,
+`workflow.fastgwa_*`, `binary.fastgwa_lr`, `binary.fastgwa_glmm`,
+`format.bgen_compression`,
+`format.pgen_hardcall`, `format.pgen_dosage` and `format.mpfile`. The pinned
+legacy reference differentials guard the retired raw spellings; no baseline is
+regenerated to conceal a difference.

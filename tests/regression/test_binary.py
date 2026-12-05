@@ -1,7 +1,17 @@
 #!/usr/bin/env python3
 
+"""fastGWA binary association output against the typed `fastgwa lr/binary` commands.
+
+The retired raw `--fastGWA-lr`/`--fastGWA-mlm-binary` spellings are gone from
+the binary; the typed `fastgwa lr --save-bin` and `fastgwa binary --save-bin`
+runs keep the `.fastGWA` text, `.fastGWA.snpinfo` and `.fastGWA.bin` artifacts.
+The binary records are decoded against the text rows of the same run and the
+pinned baselines stay the historical oracle.
+"""
+
 import argparse
 import math
+import os
 import struct
 from pathlib import Path
 
@@ -21,11 +31,12 @@ def run_scenario(gcta, work_dir, scenario, threads):
     prefix = Path(work_dir) / "input" / "family"
     write_plink(prefix, markers, chromosomes)
     pheno, qcovar = write_family_phenotypes(prefix, markers)
-    option = "--fastGWA-lr" if scenario == "fastgwa_lr_savebin" else "--fastGWA-mlm-binary"
+    action = "lr" if scenario == "fastgwa_lr_savebin" else "binary"
     arguments = [
+        "fastgwa",
+        action,
         "--bfile",
         prefix,
-        option,
         "--pheno",
         pheno,
         "--qcovar",
@@ -38,7 +49,7 @@ def run_scenario(gcta, work_dir, scenario, threads):
             gcta,
             work_dir,
             "sparse",
-            ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+            ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
             threads=threads,
         )
         arguments.extend(("--grm-sparse", sparse, "--mpheno", 2))
@@ -98,6 +109,11 @@ def main():
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
     parser.add_argument("--update-baselines", action="store_true")
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the baselines stay the historical oracle",
+    )
     args = parser.parse_args()
     baseline = Path(args.data).parent / "baselines"
     if args.update_baselines:

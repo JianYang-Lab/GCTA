@@ -74,7 +74,7 @@ struct FastGwaGenotypeOptions {
     bool dosage_call_ = false;
 
     // Explicit --nofilter. implicit_no_filter_ records the legacy
-    // Geno::register_option injection: an explicitly supplied --maf 0 or
+    // Legacy loader behavior: an explicitly supplied --maf 0 or
     // --geno 0 injects --nofilter in the legacy path, and FastFAM then
     // writes NA rows instead of dropping the markers. The runner ORs
     // no_filter_ and implicit_no_filter_ into the FastFAM no-filter state;
@@ -160,10 +160,12 @@ struct FastGwaCommand {
     FastGwaCovariateOptions covar_;
     FastGwaModifierOptions modifiers_;
 
-    // The load-model slice: the saved-model prefix. The legacy burden second
-    // step (--burden/--set-list) crashes in the pinned implementation for
-    // every saved model, so those spellings are usage errors here.
+    // The load-model slice: the saved-model prefix and the burden second
+    // step. The GLMM (.mdl.bin2) flavor serves the burden test; the linear
+    // .mdl.bin flavor does not and FastFAM reports that explicitly.
     std::string model_prefix_;
+    bool burden_test_ = false;  // --burden ("regiontest")
+    std::string set_list_file_; // --set-list ("geneset")
 };
 
 // Result of parsing one `fastgwa` command line. should_run_ is false

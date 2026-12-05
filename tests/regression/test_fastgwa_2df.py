@@ -43,13 +43,13 @@ def make_arguments(gcta, work, scenario, markers, chromosomes):
             gcta,
             work,
             "sparse",
-            ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+            ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
         )
-        arguments.extend(("--grm-sparse", sparse, "--fastGWA-mlm"))
+        arguments = ["fastgwa", "mlm", "--grm-sparse", sparse, *arguments]
     else:
-        arguments.append("--fastGWA-lr")
+        arguments = ["fastgwa", "lr", *arguments]
     if scenario.endswith("nosandwich"):
-        arguments.append("--noSandwich")
+        arguments.append("--no-sandwich")
     return arguments
 
 

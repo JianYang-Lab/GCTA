@@ -74,7 +74,7 @@ def univariate_fixture(gcta, work):
         genetic = sum(effects[marker] * standardized[marker][sample] for marker in range(12))
         phenotypes.append(genetic + rng.gauss(0.0, 1.0))
     phenotype = write_phenotypes(work, "pheno.txt", [[value] for value in phenotypes])
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm-bin"])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     return phenotype, grm, phenotypes, markers
 
 
@@ -113,7 +113,7 @@ def scenario_univariate(gcta, work, flags=()):
         gcta,
         work,
         "reml",
-        ["--grm", grm, "--pheno", phenotype, "--reml", "--reml-no-lrt", "--reml-maxit", 100, *flags],
+        ["reml", "univariate", "--grm", grm, "--pheno", phenotype, "--no-lrt", "--maxit", 100, *flags],
     )
     assert "Log-likelihood ratio converged." in output.with_suffix(".log").read_text(encoding="utf-8")
     values = numerical_oracles.read_hsq(output.with_suffix(".hsq"))
@@ -143,7 +143,7 @@ def bivariate_fixture(gcta, work):
             sum(second_effects[marker] * standardized[marker][sample] for marker in range(20)) + rng.gauss(0.0, 1.4)
         )
     phenotype = write_phenotypes(work, "two.phen", [[first[index], second[index]] for index in range(32)])
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm-bin"])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     return phenotype, grm, first, second, markers
 
 
@@ -194,7 +194,7 @@ def scenario_bivariate(gcta, work):
         gcta,
         work,
         "bivar",
-        ["--grm", grm, "--pheno", phenotype, "--reml-bivar", "--reml-no-lrt", "--reml-maxit", 100],
+        ["reml", "bivariate", "--grm", grm, "--pheno", phenotype, "--maxit", 100],
     )
     values = numerical_oracles.read_hsq(output.with_suffix(".hsq"))
     names = ("V(G)_tr1", "V(G)_tr2", "C(G)_tr12", "V(e)_tr1", "V(e)_tr2", "C(e)_tr12")
@@ -223,22 +223,23 @@ def main():
     if args.scenario == "univariate":
         scenario_univariate(args.gcta, work)
     elif args.scenario == "no_constrain":
-        scenario_univariate(args.gcta, work, ["--reml-no-constrain"])
+        scenario_univariate(args.gcta, work, ["--no-constrain"])
     elif args.scenario == "allow_no_converge":
-        scenario_univariate(args.gcta, work, ["--reml-allow-no-converge"])
+        scenario_univariate(args.gcta, work, ["--allow-no-converge"])
         short = run_gcta(
             args.gcta,
             work,
             "short",
             [
+                "reml",
+                "univariate",
                 "--grm",
                 work / "grm",
                 "--pheno",
                 work / "pheno.txt",
-                "--reml",
-                "--reml-no-lrt",
-                "--reml-allow-no-converge",
-                "--reml-maxit",
+                "--no-lrt",
+                "--allow-no-converge",
+                "--maxit",
                 2,
             ],
         )

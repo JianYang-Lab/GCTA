@@ -221,13 +221,15 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
                       "V inversion method: ldlt, llt, cg, pardiso, tcg, lscg or inv-t1")
         ->check(CLI::IsMember({"ldlt", "llt", "cg", "pardiso", "tcg", "lscg", "inv-t1"}));
 
-    // The set-based test of the load-model second step is rejected: the
-    // pinned legacy implementation crashes inside the association kernel
-    // (process_fam_reg reads GLMM state that model loading never
-    // initializes) for every saved model, so the typed parser reports a usage error
-    // instead of reproducing the crash. --no-sandwich is allowed on
-    // load-model: the loaded GxE model embeds the environment and the
-    // spelling selects the association estimator.
+    // The burden second step of load-model: the GLMM (.mdl.bin2) flavor
+    // serves it; the linear .mdl.bin flavor does not and the runner reports
+    // that explicitly. --no-sandwich is allowed on load-model: the loaded
+    // GxE model embeds the environment and the spelling selects the
+    // association estimator.
+    load_model->add_flag("--burden", command.burden_test_,
+                         "Run the set-based burden test on the loaded GLMM model");
+    load_model->add_option("--set-list", command.set_list_file_, "File of gene start/end set lists")
+        ->check(CLI::ExistingFile);
     load_model->add_flag("--no-sandwich", command.modifiers_.no_sandwich_,
                          "Use the model-based variance estimator instead of the sandwich one");
 
@@ -323,7 +325,7 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
     if (error.empty() && dosage_call->count() > 0 && !bgen_input) {
         error = "--dosage-call requires a BGEN input: pass --bgen <file> or --mbgen <list>";
     }
-    // The legacy Geno::register_option injection: an explicitly supplied
+    // The legacy loader behavior: an explicitly supplied
     // --maf 0 or --geno 0 injects --nofilter in the legacy path, and FastFAM
     // then writes NA rows instead of dropping the markers. Record the
     // injection without confusing it with the unset defaults.
@@ -397,9 +399,14 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
             error = "--no-sandwich requires the --envir option";
         }
     }
-    // The set-based test pair is rejected outright: the legacy burden second
-    // step of --load-model crashes for every saved model, so the spellings
-    // are invalid capabilities, not pairwise requirements.
+    // The burden pair: --burden needs the gene set list, mirroring the
+    // FastFAM registration rule; --set-list without --burden stays allowed
+    // and is consumed by the region-test machinery only with --burden.
+    if (error.empty() && used == load_model) {
+        if (command.burden_test_ && command.set_list_file_.empty()) {
+            error = "set based test requires to load the set list by the --set-list flag.";
+        }
+    }
     if (!error.empty()) {
         result.exit_code_ = 2;
         result.error_message_ = error;

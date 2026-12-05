@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 
-"""Oracle for --grm-cutoff-v1 (substituted for --fastGWA-mlm-binary).
+"""Oracle for the GRM correlated-sample pruning cutoff.
 
 The legacy pruning decision is fully specified by the GRM values: every pair
 above the cutoff contributes its two sample indices, and for each correlated
 pair the sample with the higher correlation degree is removed.  The scenario
-rebuilds that decision and checks the retained IDs and the subset matrix.
+rebuilds that decision and checks the retained IDs and the subset matrix. The
+run goes through the typed `grm write --grm-cutoff` entry (the workflow cutoff
+owner); with a pinned legacy reference the retired `--grm-cutoff-v1` spelling
+runs beside it and its artifacts must match byte for byte.
 """
 
 import argparse
+import os
 import struct
 from pathlib import Path
 
@@ -73,14 +77,30 @@ def assert_matrix(actual, expected, path):
         )
 
 
-def scenario_cutoff(gcta, work):
+def scenario_cutoff(gcta, work, reference=None):
     prefix, matrix = build_fixture(work)
+    reference = reference or os.environ.get("GCTA_LEGACY_REFERENCE")
+    if reference:
+        legacy = run_gcta(
+            reference,
+            work,
+            "pruned_legacy",
+            ["--grm", prefix, "--make-grm", "--grm-cutoff-v1", CUTOFF],
+        )
+    else:
+        print("SKIP: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     output = run_gcta(
         gcta,
         work,
         "pruned",
-        ["--grm", prefix, "--make-grm", "--grm-cutoff-v1", CUTOFF],
+        ["grm", "write", "--grm", prefix, "--grm-cutoff", CUTOFF],
+        thread_flag="--threads",
     )
+    if reference:
+        for suffix in ("grm.id", "grm.bin", "grm.N.bin"):
+            assert Path(f"{legacy}.{suffix}").read_bytes() == Path(f"{output}.{suffix}").read_bytes(), (
+                f"Cutoff artifact mismatch for {suffix}: {legacy} vs {output}"
+            )
     kept = prune(matrix)
     expected_ids = "".join(f"F1\tI{index}\n" for index in kept)
     assert Path(f"{output}.grm.id").read_text(encoding="utf-8") == expected_ids
@@ -97,10 +117,16 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "enables the legacy-side artifact comparison, skipped with a notice otherwise",
+    )
     args = parser.parse_args()
     work = Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
-    scenario_cutoff(args.gcta, work)
+    scenario_cutoff(args.gcta, work, args.reference)
     print("Passed GRM cutoff numerical oracle")
 
 

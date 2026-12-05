@@ -1845,28 +1845,6 @@ void MRAnalysis::mtcojo(std::string mtcojo_bxy_file, std::string ref_ld_dirt, st
     mtcojo_cond_output(output_filename, meta_snp_name_, meta_remain_snp_, meta_snp_a1_, meta_snp_a2_, meta_snp_freq_, meta_snp_b_.col(0), meta_snp_se_.col(0), meta_snp_pval_.col(0), mtcojo_est, meta_snp_n_o_.col(0), nsnp);
 }
 
-static MROptions mtcojo_options;
-
-int MTCOJO::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    auto iter = options_in.find("--mtcojo-file");
-    if (iter == options_in.end()) return 0;
-    if (iter->second.size() != 1) LOGGER.e(0, "--mtcojo-file requires one trait-list file.");
-    std::string mtcojo_list = iter->second[0];
-    options_in.erase(iter);
-    mtcojo_options = consume_common_mr_options(options_in);
-    mtcojo_options.mtcojo_list_ = mtcojo_list;
-    iter = options_in.find("--mtcojo-bxy");
-    if (iter != options_in.end()) {
-        if (iter->second.size() == 1) mtcojo_options.mtcojo_bxy_file_ = iter->second[0];
-        options_in.erase(iter);
-    }
-    return 1;
-}
-
-void MTCOJO::process_main() {
-    run_mtcojo_analysis(mtcojo_options);
-}
-
 void run_mtcojo_analysis(const MROptions& options) {
     MTCOJO analysis(options.out_);
     analysis.read_mtcojofile(options.mtcojo_list_, options.gwas_thresh_, options.nsnp_gsmr_);

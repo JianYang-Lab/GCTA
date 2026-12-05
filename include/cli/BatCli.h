@@ -68,7 +68,7 @@ struct BatParseResult {
 BatParseResult parse_bat_command(int argc, char* argv[]);
 
 // Runs the typed `fastbat`/`mbat`/`acat` families; argv[1] is the family word.
-// It is implemented beside the other family runners in LegacyOptions.cpp. Help and usage errors return before the log
+// Help and usage errors return before the log
 // file is created; runtime failures keep the legacy diagnostics and exit
 // code 1.
 int run_next_bat(int argc, char* argv[]);

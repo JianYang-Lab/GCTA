@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 
-"""Top-level entry and option regression tests.
+"""Typed-entry contract regression tests.
 
-Phase 1 of the entry switch: the typed command families are the top-level
-entry, the root help exits 0 without a log, and unknown words (including the
-retired `next` prefix) exit 2 before any parsing. The unmigrated legacy
-subcommand words keep the legacy path, and raw --flag diagnostics are
-unchanged.
+The typed command tree is the only entry point: the root help exits 0
+without a log, and unknown words - retired subcommand words and every raw
+--flag spelling - exit 2 before any parsing, leaving no artifacts. A direct
+typed run must still produce the historical artifacts; when the pinned
+legacy reference is configured, its raw spelling of the smoke row is
+compared byte for byte as the historical oracle.
 """
 
 import argparse
@@ -14,10 +15,9 @@ import os
 import subprocess
 from pathlib import Path
 
-from bgen import write_bgen
 from gcta_runner import run_gcta
 
-SCENARIOS = ("errors",)
+SCENARIOS = ("contract",)
 
 
 def invoke(gcta, work, name, arguments):
@@ -71,8 +71,8 @@ def check_root_help(gcta, work):
         assert not logs, f"{flag} created log files: {logs}"
 
 
-def check_typed_smoke(gcta, work, toy):
-    """A direct top-level typed run must match the raw legacy artifacts."""
+def check_typed_smoke(gcta, work, toy, reference=None):
+    """A direct top-level typed run must produce the historical artifacts."""
     directory = work / "smoke_ibc"
     typed = run_gcta(
         gcta,
@@ -82,10 +82,13 @@ def check_typed_smoke(gcta, work, toy):
         threads=1,
         thread_flag="--threads",
     )
-    raw = run_gcta(gcta, directory, "ibc_raw", ["--bfile", toy, "--ibc"], threads=1)
-    assert typed.with_suffix(".ibc").read_bytes() == raw.with_suffix(".ibc").read_bytes(), (
-        "Typed ibc artifacts differ from the raw legacy run"
-    )
+    if reference:
+        raw = run_gcta(reference, directory, "ibc_raw", ["--bfile", toy, "--ibc"], threads=1)
+        assert typed.with_suffix(".ibc").read_bytes() == raw.with_suffix(".ibc").read_bytes(), (
+            "Typed ibc artifacts differ from the pinned reference run"
+        )
+    else:
+        print("SKIP: typed_ibc_reference: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
 
 
 def main():
@@ -94,6 +97,12 @@ def main():
     parser.add_argument("--data", required=True)
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary for the historical raw spelling of the smoke row; "
+        "when omitted, that comparison is skipped with an explicit notice",
+    )
     args = parser.parse_args()
     work = Path(args.work).resolve()
     toy = Path(args.data).resolve() / "gcta_legacy" / "toy"
@@ -105,7 +114,7 @@ def main():
         work,
         "no_arguments",
         [],
-        "Error: no analysis has been launched by the option(s)",
+        "Error: gcta64 requires a command; run gcta64 --help for the top-level commands",
     )
     expect_usage_error(args.gcta, work, "unknown_command", ["not-an-option"], "Error: unknown command 'not-an-option'")
     expect_usage_error(args.gcta, work, "retired_next", ["next"], "Error: unknown command 'next'")
@@ -116,48 +125,32 @@ def main():
         ["next", "cojo", "select"],
         "Error: unknown command 'next'",
     )
-    # The unmigrated legacy words keep the legacy path and its diagnostics.
-    result = invoke(args.gcta, work / "legacy_word", "greml_word", ["greml"])
-    assert result.returncode == 1, f"greml word exited with {result.returncode}, expected 1:\n{result.stdout}"
-    assert "unknown command" not in result.stdout, result.stdout
+    # Retired legacy subcommand words are unknown commands now: exit 2 with
+    # no artifacts (no log, no output files) beside the console capture.
+    for name, word in (("greml_word", "greml"), ("make_grm_word", "make-grm"), ("pca_word", "pca")):
+        expect_usage_error(args.gcta, work, name, [word], "unknown command")
 
-    check_typed_smoke(args.gcta, work, toy)
-
-    cases = (
-        ("duplicate_option", ["--freq", "--freq"], "invalid multiple options: --freq"),
-        ("empty_out", ["--out"], 'no output file name is specified in the "--out" option'),
-        (
-            "bad_thread_num",
-            ["--thread-num", "bad", "--out", output],
-            "can't get the thread number from the --thread-num option.",
-        ),
-        ("multiple_thread_num", ["--thread-num", "1", "2", "--out", output], "can't set the number of threads."),
-        (
-            "bad_threads",
-            ["--threads", "bad", "--out", output],
-            "can't get the number of threads from --threads option.",
-        ),
-        ("multiple_threads", ["--threads", "1", "2", "--out", output], "can't set the number of threads."),
-        (
-            "multiple_mains",
-            ["--bfile", toy, "--make-grm", "--freq", "--out", output],
-            "multiple main functions are not supported currently.",
-        ),
+    # Raw --flag spellings are rejected at the entry the same way: exit 2,
+    # before any parsing, with no log and no output files.
+    raw_cases = (
+        ("duplicate_option", ["--freq", "--freq"]),
+        ("empty_out", ["--out"]),
+        ("bad_thread_num", ["--thread-num", "bad", "--out", output]),
+        ("multiple_thread_num", ["--thread-num", "1", "2", "--out", output]),
+        ("bad_threads", ["--threads", "bad", "--out", output]),
+        ("multiple_threads", ["--threads", "1", "2", "--out", output]),
+        ("multiple_mains", ["--bfile", toy, "--make-grm", "--freq", "--out", output]),
     )
-    for name, arguments, diagnostic in cases:
-        expect_error(args.gcta, work, name, arguments, diagnostic)
+    for name, arguments in raw_cases:
+        directory = work / name
+        result = invoke(args.gcta, directory, name, arguments)
+        assert result.returncode == 2, f"{name} exited with {result.returncode}, expected 2:\n{result.stdout}"
+        logs = list(directory.glob("*.log"))
+        assert not logs, f"{name} created log files: {logs}"
 
-    bgen_prefix = work / "input" / "sample"
-    write_bgen(bgen_prefix, [[0, 1, 2, 0, 1, 2, 0, 1]])
-    expect_error(
-        args.gcta,
-        work,
-        "missing_sample",
-        ["--bgen", bgen_prefix.with_suffix(".bgen"), "--freq", "--out", output],
-        "the --sample option is required",
-    )
+    check_typed_smoke(args.gcta, work, toy, args.reference)
 
-    print("Passed top-level entry and option regression scenarios")
+    print("Passed typed-entry contract regression scenario")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
-# eCOJO new CLI — migration
+# eCOJO new CLI
 
-Status: **migration**. The implemented commands are `gcta64 ecojo select <summary-file>` and `gcta64 ecojo blup <summary-file> <lambda>`, the top-level entries since the Phase-1 entry switch. Legacy raw flags and v2 dispatch remain unchanged; the former legacy `ecojo` subcommand spelling now routes to the typed entry.
+Status: **implemented**. The implemented commands are `gcta64 ecojo select <summary-file>` and `gcta64 ecojo blup <summary-file> <lambda>`, the only entry points: the raw --flag interface and the legacy subcommand spellings have been removed from the binary. The pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`) keeps the retired raw spellings only as the historical oracle of the typed differential tests.
 
 Both actions require `--out` and exactly one expression input: `--efile` for individual-level expression data or `--e-cor` for a precomputed correlation matrix. `select` requires `--efile`; correlation-only selection is rejected rather than reproducing the old path's accidental BLUP fallback. `blup` accepts either input. `--threads` is in [1, 1000].
 
@@ -10,4 +10,4 @@ Both actions require `--out` and exactly one expression input: `--efile` for ind
 
 The parser fills local `EcojoOptions`; `ECOJO::process_main` and the typed runner call `run_ecojo_analysis`. The old anonymous static map/action remain only in legacy registration. No correlation, selection, joint or BLUP formula changes.
 
-Help returns 0, usage errors return 2 before log/data initialization, and analysis errors return 1 after logging starts. `cli.eqtl_cli` covers defaults, mappings, ranges, non-finite values, input/action interactions and help. `cli.next_eqtl.artifacts` compares `.slct.ecojo` and `.blup.ecojo` byte for byte at 1 and 4 threads, including collinearity and both expression/correlation BLUP inputs. Existing `workflow.ecojo_*` tests remain numerical and failure oracles; `cli.next_eqtl.errors` pins exit/log timing and unmatched-probe runtime failure.
+Help returns 0, usage errors return 2 before log/data initialization, and analysis errors return 1 after logging starts. `cli.eqtl_cli` covers defaults, mappings, ranges, non-finite values, input/action interactions and help. `cli.typed_eqtl.artifacts` compares `.slct.ecojo` and `.blup.ecojo` byte for byte at 1 and 4 threads, including collinearity and both expression/correlation BLUP inputs. Existing `workflow.ecojo_*` tests remain numerical and failure oracles; `cli.typed_eqtl.errors` pins exit/log timing and unmatched-probe runtime failure.

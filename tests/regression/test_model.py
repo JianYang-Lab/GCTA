@@ -31,18 +31,18 @@ def run_roundtrip(gcta, work_dir, scenario, threads):
             gcta,
             work_dir,
             "sparse",
-            ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+            ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
             threads=threads,
         )
         arguments.extend(("--grm-sparse", sparse))
-    option = {
-        "model_lr": "--fastGWA-lr",
-        "model_lr_reordered": "--fastGWA-lr",
-        "model_mlm": "--fastGWA-mlm",
-        "model_exact": "--fastGWA-mlm-exact",
-        "model_glmm": "--fastGWA-mlm-binary",
+    command = {
+        "model_lr": ["fastgwa", "lr"],
+        "model_lr_reordered": ["fastgwa", "lr"],
+        "model_mlm": ["fastgwa", "mlm"],
+        "model_exact": ["fastgwa", "exact"],
+        "model_glmm": ["fastgwa", "binary"],
     }[scenario]
-    arguments.append(option)
+    arguments = [*command, *arguments]
     if scenario == "model_glmm":
         arguments.extend(("--mpheno", 2))
     direct = run_gcta(gcta, work_dir, "direct", arguments, threads=threads)
@@ -64,7 +64,7 @@ def run_roundtrip(gcta, work_dir, scenario, threads):
             gcta,
             work_dir,
             "direct_reordered",
-            ["--bfile", load_prefix, *arguments[2:]],
+            ["fastgwa", "lr", "--bfile", load_prefix, *arguments[4:]],
             threads=threads,
         )
         assert_tables_close(Path(f"{direct}.fastGWA"), Path(f"{direct_reordered}.fastGWA"))
@@ -72,7 +72,7 @@ def run_roundtrip(gcta, work_dir, scenario, threads):
         gcta,
         work_dir,
         "loaded",
-        ["--bfile", load_prefix, "--load-model", Path(f"{model}.fastGWA")],
+        ["fastgwa", "load-model", Path(f"{model}.fastGWA"), "--bfile", load_prefix],
         threads=threads,
     )
     return Path(f"{direct}.fastGWA"), Path(f"{loaded}.fastGWA")

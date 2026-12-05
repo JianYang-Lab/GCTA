@@ -20,10 +20,12 @@ import os
 import subprocess
 from pathlib import Path
 
-from gcta_runner import run_gcta
+from gcta_runner import assert_tables_close, run_gcta
+from legacy_fixtures import make_summary_fixture, write_snp_sets
 from test_acat import write_inputs as write_acat_inputs
-from test_legacy_commands import make_summary_fixture, write_snp_sets
 from test_summary import make_fixture
+
+_REFERENCE = None
 
 SCENARIOS = (
     "artifacts",
@@ -103,8 +105,11 @@ def assert_artifacts_equal(old_prefix, new_prefix, suffixes):
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1, reference=None, close=False):
+    reference = _REFERENCE if reference is None else reference
+    old_prefix = run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads) if reference else None
+    if old_prefix is None:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -113,7 +118,13 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         threads=threads,
         thread_flag="--threads",
     )
-    assert_artifacts_equal(old_prefix, new_prefix, suffixes)
+    if old_prefix:
+        if close:
+            for suffix in suffixes:
+                assert_tables_close(f"{old_prefix}{suffix}", f"{new_prefix}{suffix}")
+        else:
+            assert_artifacts_equal(old_prefix, new_prefix, suffixes)
+
     print(f"Passed typed bat equivalence: {name}")
 
 
@@ -124,7 +135,7 @@ def check_acat_pair(gcta, work, name, modifiers):
     output = case_work / f"{name}.csv"
     for threads in (1, 4):
         legacy_code = run_acat(
-            gcta,
+            _REFERENCE or gcta,
             case_work,
             f"{name}_legacy_{threads}",
             ["--acat", "--gene-list", genes, "--snp-list", snps, *modifiers, "--out", output],
@@ -209,6 +220,25 @@ def check_fastbat_artifacts(gcta, work):
         ["fastbat", "gene", meta, genes, *shared, "--extract", extract, "--maf", 0.05],
         (".gene.fastbat",),
     )
+    # Allele and frequency mismatches each produce their own QC side effect.
+    mismatch_meta = work / "mismatch.ma"
+    rows = [line.split() for line in meta.read_text(encoding="utf-8").splitlines()]
+    rows[1][1] = "T"
+    rows[1][2] = "C"
+    rows[2][3] = "0.99"
+    rows.append(["rs3", "A", "G", "0.5", "0.02", "0.05", "0.01", "1000"])
+    rows.append(["rs4", "A", "G", "0.5", "0.02", "0.05", "0.01", "1000"])
+    mismatch_meta.write_text("\n".join(" ".join(field) for field in rows) + "\n", encoding="utf-8")
+    check_pair(
+        gcta,
+        work,
+        "fastbat_gene_mismatches",
+        [*legacy_shared, "--fastBAT", mismatch_meta, "--fastBAT-gene-list", genes],
+        ["fastbat", "gene", mismatch_meta, genes, *shared],
+        (".gene.fastbat", ".badsnps", ".freq.badsnps"),
+    )
+    assert "rs1" in (work / "fastbat_gene_mismatches_next.badsnps").read_text(encoding="utf-8")
+    assert "rs2" in (work / "fastbat_gene_mismatches_next.freq.badsnps").read_text(encoding="utf-8")
     set_work = work / "set"
     prefix, _, meta, _ = make_summary_fixture(set_work)
     sets = write_snp_sets(set_work)
@@ -276,6 +306,9 @@ def check_segment_and_mbat_artifacts(gcta, work):
         (".seg.fastbat",),
         threads=4,
     )
+    # K13 (the all-negative mBAT eigensystem fix) changes the last digits of
+    # mBAT p-values relative to the pinned reference; compare the independent
+    # numeric oracle with its standard tolerance instead of forcing stale bytes.
     check_pair(
         gcta,
         work,
@@ -283,6 +316,7 @@ def check_segment_and_mbat_artifacts(gcta, work):
         [*legacy_shared, "--mBAT-combo", meta, "--mBAT-gene-list", genes_from_summary(work), "--mBAT-write-snpset"],
         ["mbat", "gene", meta, genes_from_summary(work), *shared, "--write-snpset"],
         MBAT_GENE_ARTIFACTS,
+        close=True,
     )
     check_pair(
         gcta,
@@ -318,6 +352,7 @@ def check_segment_and_mbat_artifacts(gcta, work):
         ],
         (".gene.assoc.mbat",),
         threads=4,
+        close=True,
     )
     check_pair(
         gcta,
@@ -337,6 +372,7 @@ def check_segment_and_mbat_artifacts(gcta, work):
         ],
         ["mbat", "set", meta, sets, *shared, "--write-snpset", "--svd-gamma", 0.9, "--genomic-control", 1],
         MBAT_SET_ARTIFACTS,
+        close=True,
     )
     print("Passed typed mbat artifact matrix")
 
@@ -470,7 +506,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

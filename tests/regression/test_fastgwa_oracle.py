@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 
-"""fastGWA association oracles.
+"""fastGWA association oracles against the typed command tree.
 
-* --fastGWA-lr: ordinary least squares with an intercept; GCTA centers the
-  phenotype and genotypes, so beta = x'y / x'x and se follows from the residual
-  sum of squares.
-* --fastGWA-mlm: GRAMMAR-Gamma score with V = Vg A + Ve I.  The fitted gamma is
-  a nuisance parameter read from the .fastGWA.gamma file; beta and the
-  chi-square statistic are reconstructed from V and the genotype matrix.
-* --fastGWA-mlm-exact: the same V, but the exact mixed-model statistic
-  beta = x'V^-1 y / x'V^-1 x and se = 1/sqrt(x'V^-1 x).
+* `fastgwa lr` (legacy --fastGWA-lr): ordinary least squares with an intercept;
+  GCTA centers the phenotype and genotypes, so beta = x'y / x'x and se follows
+  from the residual sum of squares.
+* `fastgwa mlm` (legacy --fastGWA-mlm): GRAMMAR-Gamma score with V = Vg A + Ve I.
+  The fitted gamma is a nuisance parameter read from the .fastGWA.gamma file;
+  beta and the chi-square statistic are reconstructed from V and the genotype
+  matrix.
+* `fastgwa exact` (legacy --fastGWA-mlm-exact): the same V, but the exact
+  mixed-model statistic beta = x'V^-1 y / x'V^-1 x and se = 1/sqrt(x'V^-1 x).
 
---fastGWA-mlm-binary fits a generalized linear mixed model with SPA; an
-independent oracle would have to re-implement that fit, so it is substituted by
---grm-cutoff-v1 in test_grm_cutoff_oracle.py.
+`fastgwa binary` (legacy --fastGWA-mlm-binary) fits a generalized linear mixed
+model with SPA; an independent oracle would have to re-implement that fit, so it
+is substituted by --grm-cutoff-v1 in test_grm_cutoff_oracle.py.
 """
 
 import argparse
@@ -49,7 +50,7 @@ def make_fixture(work):
 
 
 def make_sparse(gcta, work, prefix):
-    return run_gcta(gcta, work, "sparse", ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05])
+    return run_gcta(gcta, work, "sparse", ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05])
 
 
 def sparse_covariance(sparse):
@@ -86,7 +87,7 @@ def check_rows(rows, expected):
 
 def scenario_lr(gcta, work):
     prefix, phenotype, markers, phenotypes = make_fixture(work)
-    output = run_gcta(gcta, work, "lr", ["--bfile", prefix, "--fastGWA-lr", "--pheno", phenotype])
+    output = run_gcta(gcta, work, "lr", ["fastgwa", "lr", "--bfile", prefix, "--pheno", phenotype])
     mean = sum(phenotypes) / SAMPLE_COUNT
     centered_phenotype = [value - mean for value in phenotypes]
     total = numerical_oracles.dot(centered_phenotype, centered_phenotype)
@@ -113,17 +114,18 @@ def scenario_mlm(gcta, work):
         work,
         "mlm",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--ge",
             GENETIC_VARIANCE,
             RESIDUAL_VARIANCE,
             "--pheno",
             phenotype,
-            "--save-fastGWA-mlm-residual",
+            "--save-residual",
         ],
     )
     gamma = float(Path(f"{output}.fastGWA.fastGWA.gamma").read_text(encoding="utf-8").split()[0])
@@ -156,11 +158,12 @@ def scenario_exact(gcta, work):
         work,
         "exact",
         [
+            "fastgwa",
+            "exact",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-exact",
             "--ge",
             GENETIC_VARIANCE,
             RESIDUAL_VARIANCE,

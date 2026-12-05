@@ -7,9 +7,9 @@ import math
 from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
+from legacy_fixtures import expected_paa, make_basic_fixture
 from plink import write_plink
 from test_errors import expect_error
-from test_legacy_commands import expected_paa, make_basic_fixture
 
 SCENARIOS = ("fst_three_populations", "paa_allele_table", "distance_edges")
 GROUPS = ["A", "A", "A", "A", "B", "B", "B", "B", "C", "C", "C", "C"]
@@ -57,7 +57,7 @@ def scenario_fst_three_populations(gcta, work):
         "".join(f"F1\tI{index}\t{group}\n" for index, group in enumerate(GROUPS)),
         encoding="utf-8",
     )
-    output = run_gcta(gcta, work, "fst", ["--bfile", prefix, "--fst", "--sub-popu", subpopu])
+    output = run_gcta(gcta, work, "fst", ["fst", "--sub-popu", subpopu, "--bfile", prefix])
     rows = read_table(f"{output}.fst")
     assert rows[0] == [
         "Chr",
@@ -93,7 +93,7 @@ def scenario_fst_three_populations(gcta, work):
         gcta,
         work,
         "unknown_group",
-        ["--bfile", prefix, "--fst", "--sub-popu", missing_groups, "--out", work / "unknown_group"],
+        ["fst", "--sub-popu", missing_groups, "--bfile", prefix, "--out", work / "unknown_group"],
     )
     console = (work / "unknown_group.console").read_text(encoding="utf-8")
     assert "not enough" in console.lower() or "sub-population" in console.lower() or "population" in console.lower()
@@ -109,7 +109,7 @@ def scenario_paa_allele_table(gcta, work):
     lines.append("rs0 .")
     lines.append(f"rs1 {ancestral[1]}")
     ancestral_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    output = run_gcta(gcta, work, "paa", ["--bfile", prefix, "--paa", ancestral_file])
+    output = run_gcta(gcta, work, "paa", ["paa", ancestral_file, "--bfile", prefix])
     rows = read_table(f"{output}.paa")
     expected = expected_paa(markers, ancestral)
     assert len(rows) == len(markers[0]) + 1
@@ -125,14 +125,16 @@ def scenario_paa_allele_table(gcta, work):
     )
     assert f"Ancestral alleles for {known} SNPs are included" in console
 
+    # The typed paa validates the ancestral file at parse time: exit 2
+    # without a log instead of the legacy runtime failure.
     expect_error(
         gcta,
         work,
         "missing_ancestral",
-        ["--bfile", prefix, "--paa", work / "absent.txt", "--out", work / "missing_ancestral"],
+        ["paa", work / "absent.txt", "--bfile", prefix, "--out", work / "missing_ancestral"],
     )
     console = (work / "missing_ancestral.console").read_text(encoding="utf-8")
-    assert "cannot open the file" in console
+    assert "ancestral-file: File does not exist" in console
 
 
 def scenario_distance_edges(gcta, work):
@@ -157,7 +159,7 @@ def scenario_distance_edges(gcta, work):
         gcta,
         work,
         "distance",
-        ["--bfile", prefix, "--hapmap-genet-dst", map_prefix, "--autosome-num", "2"],
+        ["hapmap-distance", map_prefix, "--bfile", prefix, "--autosome-num", "2"],
     )
     rows = read_table(f"{output}.genetdst")
     assert [row[:2] for row in rows] == [
@@ -176,10 +178,10 @@ def scenario_distance_edges(gcta, work):
         work,
         "missing_map",
         [
+            "hapmap-distance",
+            missing_prefix,
             "--bfile",
             prefix,
-            "--hapmap-genet-dst",
-            missing_prefix,
             "--autosome-num",
             "2",
             "--out",

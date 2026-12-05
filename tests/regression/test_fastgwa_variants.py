@@ -26,7 +26,7 @@ def make_sparse(gcta, work, prefix, threads=1):
         gcta,
         work,
         "sparse",
-        ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+        ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
         threads=threads,
     )
 
@@ -50,6 +50,8 @@ def check_option_errors(gcta, work, threads):
         work,
         "linear_model",
         [
+            "fastgwa",
+            "lr",
             "--bfile",
             prefix,
             "--pheno",
@@ -57,7 +59,6 @@ def check_option_errors(gcta, work, threads):
             "--qcovar",
             qcovar,
             "--joint-covar",
-            "--fastGWA-lr",
             "--model-only",
         ],
         threads=threads,
@@ -84,124 +85,127 @@ def check_option_errors(gcta, work, threads):
     cases = (
         (
             "no_genetic_data",
-            ["--fastGWA-lr", "--pheno", pheno],
-            "fastGWA requires genetic data to be specified",
+            ["fastgwa", "lr", "--pheno", pheno],
+            "Exactly 1 option from [--bfile,--mbfile,--bgen,--mbgen,--pfile,--bpfile,--mpfile,--mbpfile] is required",
         ),
         (
             "no_phenotype",
-            ["--fastGWA-lr", "--bfile", prefix],
-            "fastGWA requires a phenotype file",
+            ["fastgwa", "lr", "--bfile", prefix],
+            "--pheno is required",
         ),
         (
             "no_overlapping_covariate",
-            ["--bfile", prefix, "--pheno", pheno, "--qcovar", bad_covariate, "--fastGWA-lr"],
+            ["fastgwa", "lr", "--bfile", prefix, "--pheno", pheno, "--qcovar", bad_covariate],
             "no overlapping individual with non-missing data to be included from the covariate file(s).",
         ),
         (
             "constant_phenotype",
-            ["--bfile", prefix, "--pheno", constant_phenotype, "--fastGWA-lr"],
+            ["fastgwa", "lr", "--bfile", prefix, "--pheno", constant_phenotype],
             "the Vp is below 1e-5.",
         ),
-        ("mlm_without_grm", [*common, "--fastGWA-mlm"], "--fastGWA-mlm only works with --grm-sparse."),
+        ("mlm_without_grm", ["fastgwa", "mlm", *common], "--grm-sparse is required"),
         (
             "binary_without_grm",
-            [*common, "--fastGWA-mlm-binary", "--mpheno", 2],
-            "--fastGWA-mlm-binary only works with --grm-sparse.",
+            ["fastgwa", "binary", *common, "--mpheno", 2],
+            "--grm-sparse is required",
         ),
         (
             "exact_without_grm",
-            [*common, "--fastGWA-mlm-exact"],
-            "--fastGWA-mlm-exact only works with --grm-sparse.",
+            ["fastgwa", "exact", *common],
+            "--grm-sparse is required",
         ),
         (
             "linear_with_grm",
-            [*common, "--grm-sparse", sparse, "--fastGWA-lr"],
-            "--fastGWA-lr is incompatible with --grm-sparse.",
+            ["fastgwa", "lr", *common, "--grm-sparse", sparse],
+            "The following arguments were not expected: --grm-sparse",
         ),
         (
             "grm_sparse_multiple",
-            [*common, "--grm-sparse", sparse, sparse, "--fastGWA-mlm"],
-            "--grm-sparsecan't deal with 0 or > 1 files.",
+            ["fastgwa", "mlm", *common, "--grm-sparse", sparse, sparse],
+            "The following argument was not expected:",
         ),
         (
             "interaction_pair",
-            [*common, "--grm-sparse", sparse, "--fastGWA-mlm", "--ge", 0.5],
-            "--ge can't handle more than 2 values.",
+            ["fastgwa", "mlm", *common, "--grm-sparse", sparse, "--ge", 0.5],
+            "--ge: At least 2 required but received 1",
         ),
         (
             "residual_without_grammar",
-            [*common, "--fastGWA-lr", "--save-fastGWA-mlm-residual"],
-            "--save-fastGWA-mlm-residual can only work with --fastGWA-mlm.",
+            ["fastgwa", "lr", *common, "--save-residual"],
+            "The following argument was not expected: --save-residual",
         ),
         (
             "load_inverse_multiple",
-            [*common, "--grm-sparse", sparse, "--fastGWA-mlm", "--load-inv", "a", "b"],
-            "--load-inv can't load multiple files.",
+            ["fastgwa", "mlm", *common, "--grm-sparse", sparse, "--load-inv", "a", "b"],
+            "The following argument was not expected: b",
         ),
         (
             "load_model_multiple",
-            ["--bfile", prefix, "--load-model", "a", "b"],
-            "--load-model can't load multiple files.",
+            ["fastgwa", "load-model", "a", "b", "--bfile", prefix],
+            "The following argument was not expected: b",
         ),
         (
             "load_model_missing_id",
-            ["--bfile", prefix, "--load-model", missing_id],
+            ["fastgwa", "load-model", missing_id, "--bfile", prefix],
             "can't read",
         ),
         (
             "load_model_missing_binary",
-            ["--bfile", prefix, "--load-model", missing_binary],
+            ["fastgwa", "load-model", missing_binary, "--bfile", prefix],
             "can't read the model binary file.",
         ),
         (
             "model_only_with_load",
-            ["--bfile", prefix, "--load-model", model_prefix, "--model-only"],
-            "can't generate and load model at the same time.",
+            ["fastgwa", "load-model", model_prefix, "--bfile", prefix, "--model-only"],
+            "The following argument was not expected: --model-only",
         ),
         (
             "set_list_missing",
             [
+                "fastgwa",
+                "load-model",
+                model_prefix,
                 "--bfile",
                 prefix,
-                "--load-model",
-                model_prefix,
                 "--set-list",
                 work / "missing.genes",
                 "--burden",
             ],
-            "can't read",
+            "File does not exist",
         ),
         (
             "burden_without_set_list",
-            [*common, "--grm-sparse", sparse, "--fastGWA-mlm", "--burden"],
+            ["fastgwa", "load-model", model_prefix, "--bfile", prefix, "--burden"],
             "set based test requires to load the set list by the --set-list flag.",
         ),
         (
             "unknown_vg_method",
-            [*common, "--grm-sparse", sparse, "--fastGWA-mlm", "--est-vg", "BOGUS"],
-            "Unknown method to estimate the Vg",
+            ["fastgwa", "mlm", *common, "--grm-sparse", sparse, "--est-vg", "BOGUS"],
+            "BOGUS not in {REML,HE,MCREML}",
         ),
         (
             "environment_unknown_vg_method",
             [
+                "fastgwa",
+                "mlm",
                 *common,
                 "--grm-sparse",
                 sparse,
-                "--fastGWA-mlm",
                 "--envir",
                 environment,
                 "--est-vg",
                 "BOGUS",
             ],
-            "Unknown method to estimate the Vg",
+            "BOGUS not in {REML,HE,MCREML}",
         ),
         (
             "environment_mcreml",
             [
+                "fastgwa",
+                "mlm",
                 *common,
                 "--grm-sparse",
                 sparse,
-                "--fastGWA-mlm",
                 "--envir",
                 environment,
                 "--est-vg",
@@ -211,9 +215,9 @@ def check_option_errors(gcta, work, threads):
         ),
     )
     for name, arguments, diagnostic in cases:
-        expect_v2_error(gcta, work / "errors", name, arguments, diagnostic)
+        expect_v2_error(gcta, work / "errors", name, [*arguments, "--out", work / "errors" / name], diagnostic)
 
-    blocked_outputs = (("binary_is_directory", ".fastGWA.bin", ["--fastGWA-lr", "--save-bin"]),)
+    blocked_outputs = (("binary_is_directory", ".fastGWA.bin", ["fastgwa", "lr", "--save-bin"]),)
     for name, suffix, options in blocked_outputs:
         prefix_out = work / "blocked" / name
         blocked = Path(f"{prefix_out}{suffix}")
@@ -223,7 +227,7 @@ def check_option_errors(gcta, work, threads):
             gcta,
             work / "errors",
             name,
-            ["--bfile", prefix, "--pheno", pheno, *options, "--out", prefix_out],
+            [*options, "--bfile", prefix, "--pheno", pheno, "--out", prefix_out],
             "can't open",
         )
 
@@ -241,11 +245,12 @@ def check_inverse_errors(gcta, work, threads):
         work,
         "saved",
         [
+            "fastgwa",
+            "exact",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-exact",
             "--pheno",
             pheno,
             "--est-vg",
@@ -297,17 +302,20 @@ def check_inverse_errors(gcta, work, threads):
             work / "errors",
             name,
             [
+                "fastgwa",
+                "exact",
                 "--bfile",
                 prefix,
                 "--grm-sparse",
                 sparse,
-                "--fastGWA-mlm-exact",
                 "--pheno",
                 pheno,
                 "--load-inv",
                 inverse,
                 "--seed",
                 12345,
+                "--out",
+                work / "errors" / name,
             ],
             diagnostic,
         )
@@ -350,7 +358,7 @@ def check_linear_model_errors(gcta, work, threads):
         gcta,
         work,
         "linear",
-        ["--bfile", prefix, "--pheno", pheno, "--qcovar", qcovar, "--joint-covar", "--fastGWA-lr", "--model-only"],
+        ["fastgwa", "lr", "--bfile", prefix, "--pheno", pheno, "--qcovar", qcovar, "--joint-covar", "--model-only"],
         threads=threads,
     )
     linear_prefix = Path(f"{linear}.fastGWA")
@@ -384,7 +392,7 @@ def check_linear_model_errors(gcta, work, threads):
             gcta,
             work / "errors",
             f"linear_{name}",
-            ["--bfile", prefix, "--load-model", target],
+            ["fastgwa", "load-model", target, "--bfile", prefix, "--out", work / "errors" / f"linear_{name}"],
             diagnostic,
         )
 
@@ -394,7 +402,7 @@ def check_linear_model_errors(gcta, work, threads):
         gcta,
         work / "errors",
         "linear_blocked_model",
-        ["--bfile", prefix, "--pheno", pheno, "--fastGWA-lr", "--model-only", "--out", blocked_model],
+        ["fastgwa", "lr", "--bfile", prefix, "--pheno", pheno, "--model-only", "--out", blocked_model],
         "can't open",
     )
 
@@ -403,6 +411,8 @@ def check_linear_model_errors(gcta, work, threads):
         work,
         "environment",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
@@ -414,7 +424,6 @@ def check_linear_model_errors(gcta, work, threads):
             "--envir",
             envir,
             "--joint-covar",
-            "--fastGWA-mlm",
             "--model-only",
             "--seed",
             12345,
@@ -430,7 +439,7 @@ def check_linear_model_errors(gcta, work, threads):
         gcta,
         work / "errors",
         "linear_short_environment",
-        ["--bfile", prefix, "--load-model", target],
+        ["fastgwa", "load-model", target, "--bfile", prefix, "--out", work / "errors" / "linear_short_environment"],
         "failed to read the environment variable",
     )
 
@@ -439,13 +448,14 @@ def check_linear_model_errors(gcta, work, threads):
         work,
         "exact",
         [
+            "fastgwa",
+            "exact",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
             "--pheno",
             pheno,
-            "--fastGWA-mlm-exact",
             "--model-only",
             "--seed",
             12345,
@@ -461,7 +471,7 @@ def check_linear_model_errors(gcta, work, threads):
         gcta,
         work / "errors",
         "linear_short_inverse",
-        ["--bfile", prefix, "--load-model", target],
+        ["fastgwa", "load-model", target, "--bfile", prefix, "--out", work / "errors" / "linear_short_inverse"],
         "failed to read the V inverse",
     )
     return linear_prefix
@@ -487,11 +497,12 @@ def check_binary_model_errors(gcta, work, threads):
         work,
         "binary",
         [
+            "fastgwa",
+            "binary",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-binary",
             "--pheno",
             pheno,
             "--qcovar",
@@ -526,7 +537,7 @@ def check_binary_model_errors(gcta, work, threads):
         gcta,
         work,
         "binary_unfiltered",
-        ["--bfile", prefix, "--load-model", binary_prefix, "--nofilter"],
+        ["fastgwa", "load-model", binary_prefix, "--bfile", prefix, "--nofilter"],
         threads=threads,
     )
     unfiltered_rows = read_table(f"{unfiltered}.fastGWA")
@@ -565,7 +576,7 @@ def check_binary_model_errors(gcta, work, threads):
             gcta,
             work / "errors",
             f"binary_{name}",
-            ["--bfile", prefix, "--load-model", target],
+            ["fastgwa", "load-model", target, "--bfile", prefix, "--out", work / "errors" / f"binary_{name}"],
             diagnostic,
         )
     return binary_prefix

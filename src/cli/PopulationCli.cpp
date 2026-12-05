@@ -9,9 +9,11 @@
 namespace cli {
 namespace {
 
-void add_shared_options(CLI::App& app, PopulationCommand& command) {
+void add_shared_options(CLI::App& app, PopulationCommand& command, bool genotype_input = true) {
     add_out_option(app, command.runtime_);
-    add_genotype_input_options(app, command.input_);
+    if (genotype_input) {
+        add_genotype_input_options(app, command.input_);
+    }
     add_threads_option(app, command.runtime_);
 }
 
@@ -31,6 +33,7 @@ std::string shared_float_error(CLI::App& used, const PopulationCommand& command)
 PopulationParseResult parse_population_command(int argc, char* argv[]) {
     PopulationParseResult result;
     PopulationCommand& command = result.command_;
+    DosageOptionValues dosage_values;
     const std::string family = argc > 0 ? argv[0] : "";
     if (family != "paa" && family != "ibc" && family != "fst" && family != "pc" &&
         family != "gwas-adj-pc") {
@@ -54,7 +57,10 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
         app.add_flag("--all", command.include_all_, "Report all three inbreeding-coefficient estimators");
     } else if (family == "fst") {
         command.action_ = PopulationAction::Fst;
-        add_shared_options(app, command);
+        add_shared_options(app, command, false);
+        // The raw --fst dispatch accepted the dosage sources through the
+        // shared data slice; paa/ibc did not.
+        add_dosage_input_options(app, command.input_, command.dosage_, dosage_values);
         app.add_option("--sub-popu", command.subpopulation_file_, "File of FID, IID and subpopulation labels")
             ->required()
             ->check(CLI::ExistingFile);
@@ -120,6 +126,7 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
         return result;
     }
 
+    resolve_dosage_input(dosage_values, command.dosage_);
     result.should_run_ = true;
     return result;
 }

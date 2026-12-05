@@ -47,11 +47,11 @@ constexpr int NUM_BIM_COL = 6;
 std::map<std::string, std::string> Marker::options_;
 std::map<std::string, int> Marker::options_i_;
 
-// Legacy adapter: convert the static registration state written by
-// register_option into typed Options, then run the ordinary constructor.
+// Typed view of the neutral loader state, feeding the default constructor
+// the way the typed configure_input()/data paths set it.
 // The operator[] reads keep the never-registered defaults (0) identical to
 // the old constructor reads.
-Marker::Options Marker::legacy_options() {
+Marker::Options Marker::state_options() {
     Options opts;
     if (options_.find("marker_file") != options_.end()) {
         opts.bim_file_ = options_["marker_file"];
@@ -86,11 +86,11 @@ Marker::Options Marker::legacy_options() {
     return opts;
 }
 
-Marker::Marker() : Marker(legacy_options()) {
+Marker::Marker() : Marker(state_options()) {
 }
 
 Marker::Marker(const Options& options) : opts_(options) {
-    // register_option keeps options_i_["last_chr"] at last_chr_autosome + 4.
+    // The loader state keeps options_i_["last_chr"] at last_chr_autosome + 4.
     for (uint8_t index = 0; index <= opts_.last_chr_autosome_ + 4; index++) {
         chr_maps_[std::to_string(index)] = index;
     }
@@ -1261,140 +1261,6 @@ std::vector<std::string> Marker::read_snplist(std::string snplist_file) {
     return snplist;
 }
 
-void Marker::add_one_file_option(std::string key_store, std::string append_string, std::string key_name,
-                                 std::map<std::string, std::vector<std::string>> options_in) {
-    if (options_in.find(key_name) != options_in.end()) {
-        if (options_in[key_name].size() == 1) {
-            options_[key_store] = options_in[key_name][0] + append_string;
-        } else if (options_in[key_name].size() > 1) {
-            options_[key_store] = options_in[key_name][0] + append_string;
-            LOGGER.w(0, "Marker: multiple " + key_name + ", using the first one only");
-        } else {
-            LOGGER.e(0, "no " + key_name + " parameter found");
-        }
-        std::ifstream file(options_[key_store].c_str());
-        if (!file.good()) {
-            LOGGER.e(0, key_name + " " + options_[key_store] + " not found");
-        }
-        file.close();
-    }
-}
-
-int Marker::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    add_one_file_option("marker_file", ".bim", "--bfile", options_in);
-    add_one_file_option("marker_file", "", "--bim", options_in);
-    add_one_file_option("extract_file", "", "--extract", options_in);
-    add_one_file_option("exclude_file", "", "--exclude", options_in);
-    add_one_file_option("update_ref_allele_file", "", "--update-ref-allele", options_in);
-    add_one_file_option("bgen_file", "", "--bgen", options_in);
-
-    add_one_file_option("pvar_file", ".pvar", "--pfile", options_in);
-    add_one_file_option("marker_file", ".bim", "--bpfile", options_in);
-
-    add_m_file_lists_option("mbgen_file", ".bgen", "--mbgen", options_in, options_);
-    add_m_file_lists_option("m_pvar", ".pvar", "--mpfile", options_in, options_);
-    add_m_file_lists_option("m_file", ".bim", "--mbpfile", options_in, options_);
-    add_m_file_lists_option("m_file", ".bim", "--mbfile", options_in, options_);
-
-    if (options_in.find("--autosome-num") != options_in.end()) {
-        if (options_in["--autosome-num"].size() == 1) {
-            try {
-                options_i_["last_chr_autosome"] = std::stoi(options_in["--autosome-num"][0]);
-            } catch (std::invalid_argument&) {
-                LOGGER.e(0, "invalid autosome number: " + options_in["--autosome-num"][0]);
-            }
-        } else {
-            LOGGER.e(0, "multiple values in --autosome-num are not supported currently");
-        }
-    }
-    if (options_i_.find("last_chr_autosome") == options_i_.end()) {
-        options_i_["last_chr_autosome"] = 22;
-    }
-    // include the x y xy MT
-    options_i_["last_chr"] = options_i_["last_chr_autosome"] + 4;
-    if (options_i_.find("start_chr") == options_i_.end()) {
-        options_i_["start_chr"] = 0;
-        options_i_["end_chr"] = options_i_["last_chr"];
-    }
-
-    bool filter_chr_flag = false;
-
-    static bool specified_chr_flag = false;
-
-    if (options_in.find("--autosome") != options_in.end()) {
-        if (specified_chr_flag) {
-            if (options_i_["start_chr"] < 1 || options_i_["end_chr"] > options_i_["last_chr_autosome"]) {
-                LOGGER.e(0, "the chromosome number specified for --chr is not within the range for the autosomes (i.e., 1 to 22)");
-            }
-        } else {
-            options_i_["start_chr"] = 1;
-            options_i_["end_chr"] = options_i_["last_chr_autosome"];
-            filter_chr_flag = true;
-        }
-    }
-
-    if (options_in.find("--autosome-x-y") != options_in.end()) {
-        if (filter_chr_flag) {
-            LOGGER.w(0, "One of the chromosome filtering criteria has been applied, which has been overridden by --autosome-x-y");
-        }
-        if (specified_chr_flag) {
-            if (options_i_["start_chr"] < 1 || options_i_["end_chr"] > options_i_["last_chr_autosome"] + 2) {
-                LOGGER.e(0, "The chromosome number specified for --chr is not within the range for the autosomes (i.e., 1 to 22)");
-            }
-        } else {
-            options_i_["start_chr"] = 1;
-            options_i_["end_chr"] = options_i_["last_chr_autosome"] + 2;
-            filter_chr_flag = true;
-        }
-    }
-
-    if (options_in.find("--chr") != options_in.end()) {
-        specified_chr_flag = true;
-        if (filter_chr_flag) {
-            LOGGER.w(0, "One of the CHR filtering criteria has been applied, which has been overridden by --chr");
-        }
-        if (options_in["--chr"].size() == 1) {
-            try {
-                options_i_["start_chr"] = std::stoi(options_in["--chr"][0]);
-                options_i_["end_chr"] = options_i_["start_chr"];
-            } catch (std::invalid_argument&) {
-                LOGGER.e(0, "non-numeric value specified for --chr");
-            }
-
-        } else if (options_in["--chr"].size() == 2) {
-            try {
-                options_i_["start_chr"] = std::stoi(options_in["--chr"][0]);
-                options_i_["end_chr"] = std::stoi(options_in["--chr"][1]);
-            } catch (std::invalid_argument&) {
-                LOGGER.e(0, "non-numeric value specified for --chr");
-            }
-        } else {
-            LOGGER.e(0, "multiple --chr flags are not supported currently");
-        }
-
-        if (options_i_["start_chr"] < 0 || options_i_["end_chr"] > options_i_["last_chr"]) {
-            LOGGER.e(0, "the value specified for --chr is out of the accepted range.");
-        }
-        filter_chr_flag = true;
-    }
-
-    if (options_in.find("--chrx") != options_in.end()) {
-        specified_chr_flag = true;
-        if (filter_chr_flag) {
-            LOGGER.w(0, "One of the CHR filtering criteria has been applied, which has been overridden by --chrx");
-        }
-        options_i_["start_chr"] = options_i_["last_chr_autosome"] + 1;
-        options_i_["end_chr"] = options_i_["start_chr"];
-        filter_chr_flag = true;
-    }
-
-    return 0;
-}
-
-void Marker::process_main() {
-    LOGGER.e(0, "marker has no main process this time.");
-}
-
 void Marker::configure_input(const InputOptions& options) {
     // Clear the loader state first so repeated in-process runs cannot inherit
     // input files or modifiers from a previous one.
@@ -1419,6 +1285,25 @@ void Marker::configure_input(const InputOptions& options) {
     }
     if (!options.update_ref_allele_file_.empty()) {
         options_["update_ref_allele_file"] = options.update_ref_allele_file_;
+    }
+    if (!options.bgen_file_.empty()) {
+        // The raw parser registered --bgen without a suffix.
+        options_["bgen_file"] = options.bgen_file_;
+    }
+    if (!options.mbgen_file_.empty()) {
+        options_["mbgen_file"] = read_multi_file_list(options.mbgen_file_, ".bgen");
+    }
+    if (!options.pfile_.empty()) {
+        options_["pvar_file"] = options.pfile_ + ".pvar";
+    }
+    if (!options.bpfile_.empty()) {
+        options_["marker_file"] = options.bpfile_ + ".bim";
+    }
+    if (!options.mpfile_.empty()) {
+        options_["m_pvar"] = read_multi_file_list(options.mpfile_, ".pvar");
+    }
+    if (!options.mbpfile_.empty()) {
+        options_["m_file"] = read_multi_file_list(options.mbpfile_, ".bim");
     }
 
     options_i_["last_chr_autosome"] = options.autosome_num_;

@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
 
+"""fastGWA adjusted-phenotype output against the typed `fastgwa lr` command.
+
+The retired raw `--fastGWA-lr` spelling is gone from the binary; the typed
+command keeps the `.fastGWA.cphen` conditioned-phenotype artifact, checked
+here against an independent covariate-regression oracle.
+"""
+
 import argparse
 import math
+import os
 from pathlib import Path
 
 from gcta_runner import assert_tables_close, read_table, run_gcta
@@ -60,9 +68,10 @@ def check_output(gcta, work_dir, threads):
         work_dir,
         "fastgwa",
         [
+            "fastgwa",
+            "lr",
             "--bfile",
             prefix,
-            "--fastGWA-lr",
             "--pheno",
             pheno,
             "--qcovar",
@@ -88,6 +97,11 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", choices=("save_pheno",), default="save_pheno")
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="accepted for uniform typed-test interfaces; the conditioned-phenotype oracle is typed-only",
+    )
     args = parser.parse_args()
 
     single = check_output(args.gcta, Path(args.work) / "single", 1)

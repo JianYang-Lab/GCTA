@@ -356,9 +356,6 @@ add_executable(gcta64 ${MAIN_SOURCE})
 gcta_enable_project_warnings(gcta64)
 
 add_subdirectory(third_party)
-target_link_libraries(optionparser optionspec)
-target_link_libraries(legacyoptionspec optionspec)
-target_link_libraries(subcommand legacyoptionspec)
 target_link_libraries(sharedloader genotypedata nextoptions logger)
 target_link_libraries(typedrunners
     batcli blupsnpcli cojocli datacli eqtlcli fastgwacli grmcli hapmapdistancecli hecli ldcli
@@ -388,27 +385,6 @@ target_link_libraries(eqtlcli CLI11::CLI11 nextoptions erm ecojo)
 # stay direct for what nextcli includes.
 target_link_libraries(nextcli cojocli datacli grmcli populationcli batcli remlcli hecli mlmacli fastgwacli ldcli simulationcli hapmapdistancecli mrcli eqtlcli blupsnpcli logger typedrunners)
 target_link_libraries(nextoptions CLI11::CLI11)
-target_link_libraries(legacygeneraloptions optionparser logger)
-target_link_libraries(legacydataoptions optionparser file_utils logger)
-target_link_libraries(legacygrmoptions optionparser logger)
-target_link_libraries(legacypopulationoptions optionparser file_utils logger)
-target_link_libraries(legacyldoptions optionparser file_utils logger)
-target_link_libraries(legacysimulationoptions optionparser file_utils random_normal logger)
-target_link_libraries(legacyremloptions optionparser file_utils logger statlib)
-target_link_libraries(legacymlmaoptions optionparser logger)
-target_link_libraries(legacycojooptions optionparser file_utils logger)
-target_link_libraries(legacybatoptions optionparser file_utils logger)
-# Raw-path only: legacy parse/validate/dispatch stays here, the typed families
-# moved to typedrunners, and the shared PLINK/dosage readers live in
-# sharedloader.
-target_link_libraries(legacyoptions
-    legacybatoptions legacycojooptions legacymlmaoptions legacyremloptions legacysimulationoptions
-    legacyldoptions legacypopulationoptions legacygrmoptions legacydataoptions legacyoptionspec
-    legacygeneraloptions optionparser optionspec sharedloader rawillumina geneticdistance logger
-    genotypedata densegrm grmpruning grmalignment grmconversion grmworkflow grmconstructionworkflow
-    pca pcprojectworkflow grmmerge bivariateremlworkflow univariateremlworkflow mlmaworkflow
-    ldworkflow cojoworkflow snpblupworkflow gwassimulationworkflow heanalysis pcadjustworkflow
-    mbatworkflow sbatworkflow populationworkflow)
 target_link_libraries(mroptions logger)
 target_link_libraries(mtcojo mroptions summarydata referencedata distributions statlib zfstream)
 target_link_libraries(gsmr mroptions mtcojo zfstream)

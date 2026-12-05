@@ -593,24 +593,6 @@ std::vector<std::vector<double>> MRAnalysis::reverse_gsmr(std::stringstream& ss,
     return bxy_est;
 }
 
-static MROptions gsmr_options;
-
-int GSMR::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    auto iter = options_in.find("--gsmr-file");
-    if (iter == options_in.end()) return 0;
-    std::vector<std::string> files = iter->second;
-    options_in.erase(iter);
-    if (files.size() != 2) LOGGER.e(0, "--gsmr-file, please specify the GWAS summary data for the exposure(s) and the outcome(s).");
-    gsmr_options = consume_common_mr_options(options_in);
-    gsmr_options.exposure_list_ = files[0];
-    gsmr_options.outcome_list_ = files[1];
-    return 1;
-}
-
-void GSMR::process_main() {
-    run_gsmr_analysis(gsmr_options);
-}
-
 void run_gsmr_analysis(const MROptions& options) {
     GSMR analysis(options.out_);
     analysis.read_gsmrfile(options.exposure_list_, options.outcome_list_, options.gwas_thresh_,

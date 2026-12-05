@@ -27,7 +27,7 @@ def make_fixture(gcta, work):
     prefix = work / "input" / "family"
     write_plink(prefix, markers, chromosomes)
     pheno, _ = write_family_phenotypes(prefix, markers)
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm"])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     return prefix, pheno, grm
 
 
@@ -68,19 +68,13 @@ def make_subsets(gcta, work, prefix):
         gcta,
         work,
         "grm_first",
-        ["--bfile", prefix, "--extract", write_extract(work, "first", range(0, 32)), "--make-grm"],
+        ["grm", "build", "--bfile", prefix, "--extract", write_extract(work, "first", range(0, 32))],
     )
     second = run_gcta(
         gcta,
         work,
         "grm_second",
-        [
-            "--bfile",
-            prefix,
-            "--extract",
-            write_extract(work, "second", range(32, MARKER_COUNT)),
-            "--make-grm",
-        ],
+        ["grm", "build", "--bfile", prefix, "--extract", write_extract(work, "second", range(32, MARKER_COUNT))],
     )
     mgrm = Path(work) / "input" / "mgrm.txt"
     mgrm.write_text(f"{first}\n{second}\n", encoding="utf-8")
@@ -114,6 +108,8 @@ def check_univariate_filters(gcta, work):
         work,
         "filters",
         [
+            "reml",
+            "univariate",
             "--grm",
             grm,
             "--pheno",
@@ -130,8 +126,7 @@ def check_univariate_filters(gcta, work):
             0.5,
             "--dc",
             0,
-            "--reml",
-            "--reml-maxit",
+            "--maxit",
             100,
         ],
         timeout=300,
@@ -159,6 +154,8 @@ def check_univariate_mgrm(gcta, work):
         work,
         "mgrm",
         [
+            "reml",
+            "univariate",
             "--mgrm",
             mgrm,
             "--pheno",
@@ -169,15 +166,14 @@ def check_univariate_mgrm(gcta, work):
             0.5,
             "--dc",
             1,
-            "--reml",
-            "--reml-pred-rand",
-            "--reml-est-fix",
-            "--reml-lrt",
+            "--pred-rand",
+            "--est-fix",
+            "--lrt",
             1,
-            "--reml-no-constrain",
-            "--reml-force-converge",
-            "--reml-allow-no-converge",
-            "--reml-maxit",
+            "--no-constrain",
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
             20,
         ],
         timeout=300,
@@ -203,11 +199,17 @@ def check_bivariate_filters(gcta, work):
     two_trait = write_two_trait(pheno, Path(work) / "input" / "two.phen")
     keep, remove = write_subset_lists(work, grm)
     sex = write_sex(work, grm)
+    # The bivariate action has no likelihood-ratio spelling: the test is
+    # always off there, exactly like the legacy entry point forced it.
     output = run_gcta(
         gcta,
         work,
         "bivar_filters",
         [
+            "reml",
+            "bivariate",
+            1,
+            2,
             "--grm",
             grm,
             "--pheno",
@@ -224,14 +226,10 @@ def check_bivariate_filters(gcta, work):
             0.5,
             "--dc",
             0,
-            "--reml-bivar",
-            1,
-            2,
-            "--reml-force-converge",
-            "--reml-allow-no-converge",
-            "--reml-maxit",
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
             20,
-            "--reml-no-lrt",
         ],
         timeout=600,
     )
@@ -259,6 +257,10 @@ def check_bivariate_mgrm(gcta, work):
         work,
         "bivar_mgrm",
         [
+            "reml",
+            "bivariate",
+            1,
+            2,
             "--mgrm",
             mgrm,
             "--pheno",
@@ -269,14 +271,10 @@ def check_bivariate_mgrm(gcta, work):
             0.5,
             "--dc",
             1,
-            "--reml-bivar",
-            1,
-            2,
-            "--reml-force-converge",
-            "--reml-allow-no-converge",
-            "--reml-maxit",
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
             20,
-            "--reml-no-lrt",
         ],
         timeout=600,
     )
@@ -299,18 +297,19 @@ def check_bivariate_fixed_rg(gcta, work):
         work,
         "bivar_fixed_rg",
         [
+            "reml",
+            "bivariate",
+            1,
+            2,
             "--grm",
             grm,
             "--pheno",
             two_trait,
-            "--reml-bivar",
-            1,
-            2,
-            "--reml-bivar-lrt-rg",
+            "--fixed-correlation",
             0.5,
-            "--reml-force-converge",
-            "--reml-allow-no-converge",
-            "--reml-maxit",
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
             20,
         ],
         timeout=600,
@@ -329,34 +328,51 @@ def check_errors(gcta, work):
         gcta,
         work,
         "missing_grm",
-        ["--grm", Path(work) / "missing", "--pheno", pheno, "--reml"],
+        ["reml", "univariate", "--grm", Path(work) / "missing", "--pheno", pheno, "--out", work / "missing_grm"],
     )
     console = (work / "missing_grm.console").read_text(encoding="utf-8")
     assert "cannot open the file" in console
 
+    # The typed command validates the sex file at parse time: exit 2 without
+    # a log instead of the legacy runtime failure.
     expect_error(
         gcta,
         work,
         "missing_sex",
         [
+            "reml",
+            "univariate",
             "--grm",
             grm,
             "--pheno",
             pheno,
             "--update-sex",
             Path(work) / "missing.sex",
-            "--reml",
+            "--out",
+            work / "missing_sex",
         ],
     )
     console = (work / "missing_sex.console").read_text(encoding="utf-8")
-    assert "not found" in console
+    assert "--update-sex: File does not exist" in console
 
     _, _, mgrm = make_subsets(gcta, work, prefix)
     expect_error(
         gcta,
         work,
         "prior_sum",
-        ["--mgrm", mgrm, "--pheno", pheno, "--reml", "--reml-priors", 0.7, 0.7],
+        [
+            "reml",
+            "univariate",
+            "--mgrm",
+            mgrm,
+            "--pheno",
+            pheno,
+            "--priors",
+            0.7,
+            0.7,
+            "--out",
+            work / "prior_sum",
+        ],
     )
     console = (work / "prior_sum.console").read_text(encoding="utf-8")
     assert "--reml-priors. The sum of all prior values should not exceed 1.0." in console
@@ -365,7 +381,18 @@ def check_errors(gcta, work):
         gcta,
         work,
         "prior_count",
-        ["--mgrm", mgrm, "--pheno", pheno, "--reml", "--reml-priors", 0.5],
+        [
+            "reml",
+            "univariate",
+            "--mgrm",
+            mgrm,
+            "--pheno",
+            pheno,
+            "--priors",
+            0.5,
+            "--out",
+            work / "prior_count",
+        ],
     )
     console = (work / "prior_count.console").read_text(encoding="utf-8")
     assert "At least 2 prior values should be specified" in console
@@ -379,7 +406,18 @@ def check_errors(gcta, work):
         gcta,
         work,
         "disjoint_samples",
-        ["--grm", grm, "--pheno", disjoint, "--reml-bivar", 1, 2],
+        [
+            "reml",
+            "bivariate",
+            1,
+            2,
+            "--grm",
+            grm,
+            "--pheno",
+            disjoint,
+            "--out",
+            work / "disjoint_samples",
+        ],
     )
     console = (work / "disjoint_samples.console").read_text(encoding="utf-8")
     assert "no individuals are in common among the input files." in console
@@ -392,7 +430,7 @@ def check_errors(gcta, work):
         gcta,
         subset_work,
         "subset",
-        ["--bfile", prefix, "--keep", keep, "--make-grm"],
+        ["grm", "build", "--bfile", prefix, "--keep", keep],
         timeout=300,
     )
     bivariate_mgrm = Path(work) / "input" / "bivariate_mgrm.txt"
@@ -402,13 +440,16 @@ def check_errors(gcta, work):
         work,
         "bivariate_mgrm_sizes",
         [
+            "reml",
+            "bivariate",
+            1,
+            2,
             "--mgrm",
             bivariate_mgrm,
             "--pheno",
             write_two_trait(pheno, Path(work) / "input" / "two.phen"),
-            "--reml-bivar",
-            1,
-            2,
+            "--out",
+            work / "bivariate_mgrm_sizes",
         ],
     )
     console = (work / "bivariate_mgrm_sizes.console").read_text(encoding="utf-8")
@@ -421,14 +462,15 @@ def check_errors(gcta, work):
         work,
         "bivariate_prior_trait1",
         [
+            "reml",
+            "bivariate",
+            1,
+            2,
             "--mgrm",
             mgrm,
             "--pheno",
             two_trait,
-            "--reml-bivar",
-            1,
-            2,
-            "--reml-priors",
+            "--priors",
             0.7,
             0.1,
             0.1,
@@ -438,6 +480,8 @@ def check_errors(gcta, work):
             0.1,
             0.1,
             0.1,
+            "--out",
+            work / "bivariate_prior_trait1",
         ],
     )
     console = (work / "bivariate_prior_trait1.console").read_text(encoding="utf-8")
@@ -448,14 +492,15 @@ def check_errors(gcta, work):
         work,
         "bivariate_prior_trait2",
         [
+            "reml",
+            "bivariate",
+            1,
+            2,
             "--mgrm",
             mgrm,
             "--pheno",
             two_trait,
-            "--reml-bivar",
-            1,
-            2,
-            "--reml-priors",
+            "--priors",
             0.1,
             0.7,
             0.1,
@@ -465,6 +510,8 @@ def check_errors(gcta, work):
             0.1,
             0.1,
             0.1,
+            "--out",
+            work / "bivariate_prior_trait2",
         ],
     )
     console = (work / "bivariate_prior_trait2.console").read_text(encoding="utf-8")
@@ -483,7 +530,18 @@ def check_errors(gcta, work):
         gcta,
         work,
         "infinite_trait1",
-        ["--grm", grm, "--pheno", infinite, "--reml-bivar", 1, 2],
+        [
+            "reml",
+            "bivariate",
+            1,
+            2,
+            "--grm",
+            grm,
+            "--pheno",
+            infinite,
+            "--out",
+            work / "infinite_trait1",
+        ],
     )
     console = (work / "infinite_trait1.console").read_text(encoding="utf-8")
     assert "the phenotypic variance for trait 1 is infinite." in console
@@ -500,7 +558,18 @@ def check_errors(gcta, work):
         gcta,
         work,
         "infinite_trait2",
-        ["--grm", grm, "--pheno", infinite_second, "--reml-bivar", 1, 2],
+        [
+            "reml",
+            "bivariate",
+            1,
+            2,
+            "--grm",
+            grm,
+            "--pheno",
+            infinite_second,
+            "--out",
+            work / "infinite_trait2",
+        ],
     )
     console = (work / "infinite_trait2.console").read_text(encoding="utf-8")
     assert "the phenotypic variance for trait 2 is infinite." in console
@@ -516,7 +585,16 @@ def check_errors(gcta, work):
         gcta,
         work,
         "infinite_univariate",
-        ["--grm", grm, "--pheno", infinite_univariate, "--reml"],
+        [
+            "reml",
+            "univariate",
+            "--grm",
+            grm,
+            "--pheno",
+            infinite_univariate,
+            "--out",
+            work / "infinite_univariate",
+        ],
     )
     console = (work / "infinite_univariate.console").read_text(encoding="utf-8")
     assert "the phenotypic variance is infinite." in console
@@ -529,15 +607,16 @@ def check_errors(gcta, work):
         work,
         "blocked_output",
         [
+            "reml",
+            "univariate",
             "--grm",
             grm,
             "--pheno",
             pheno,
-            "--reml",
-            "--reml-maxit",
+            "--maxit",
             20,
-            "--reml-force-converge",
-            "--reml-allow-no-converge",
+            "--force-converge",
+            "--allow-no-converge",
             "--out",
             blocked / "result",
         ],

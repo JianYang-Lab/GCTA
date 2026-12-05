@@ -1,7 +1,17 @@
 #!/usr/bin/env python3
 
+"""Typed phenotype and sample parsing regression tests.
+
+Phenotype selection, sample files and BGEN sample handling ride `data
+make-bed` and `data freq`; file-content failures keep the v2 loader
+diagnostics at runtime, while missing list files are parse-time usage
+rejections of the typed actions.
+"""
+
 import argparse
 import math
+import os
+import subprocess
 from pathlib import Path
 
 from bgen import write_bgen
@@ -57,10 +67,10 @@ def input_arguments(prefix, input_format="plink"):
 
 
 def assert_v2(output):
+    """The typed run routed to the v2 writer: no legacy banner, log present."""
     console = Path(f"{output}.console").read_text(encoding="utf-8")
-    log = Path(f"{output}.log").read_text(encoding="utf-8")
     assert "Accepted options:" not in console, f"Unexpected legacy fallback: {output}"
-    assert "Options:" in log, f"Missing v2 option listing: {output}"
+    assert Path(f"{output}.log").exists(), f"Missing typed run log: {output}"
 
 
 def assert_fam(path, rows):
@@ -89,7 +99,7 @@ def assert_frequencies(path, sample_indices):
 
 
 def run_make_bed(gcta, work, name, arguments):
-    output = run_gcta(gcta, work, name, [*arguments, "--make-bed"], threads=1)
+    output = run_gcta(gcta, work, name, ["data", "make-bed", *arguments], threads=1)
     assert_v2(output)
     return output
 
@@ -151,7 +161,7 @@ def check_pheno_numeric_missing(gcta, work):
     retained = (0, 3, 6)
     phenotypes = {0: "1.25", 3: "-2.5", 6: "10"}
     assert_fam(output.with_suffix(".fam"), expected_fam(retained, phenotypes))
-    frequency = run_gcta(gcta, work, "frequency", [*arguments, "--freq"], threads=1)
+    frequency = run_gcta(gcta, work, "frequency", ["data", "freq", *arguments], threads=1)
     assert_v2(frequency)
     assert_frequencies(frequency.with_suffix(".frq"), retained)
 
@@ -190,9 +200,33 @@ def check_duplicate_keep_remove(gcta, work):
     console = Path(f"{output}.console").read_text(encoding="utf-8")
     assert "3 duplicated samples were ignored in the list." in console
     assert "1 duplicated samples were ignored in the list." in console
-    frequency = run_gcta(gcta, work, "frequency", [*arguments, "--freq"], threads=1)
+    frequency = run_gcta(gcta, work, "frequency", ["data", "freq", *arguments], threads=1)
     assert_v2(frequency)
     assert_frequencies(frequency.with_suffix(".frq"), retained)
+
+
+def expect_rejection(gcta, work, name, arguments):
+    """A typed parse rejection: exit 2, no log, no legacy fallback banner."""
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "1"
+    environment["MKL_NUM_THREADS"] = "1"
+    command = [str(Path(gcta).resolve()), *map(str, arguments)]
+    result = subprocess.run(
+        command,
+        cwd=work,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (work / f"{name}.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 2, f"{name}: expected usage rejection exit 2, got {result.returncode}:\n{result.stdout}"
+    assert not (work / f"{name}.log").exists(), f"{name}: usage rejection created a log file"
+    assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
 
 
 def check_error(gcta, work, scenario, arguments, diagnostic):
@@ -208,7 +242,7 @@ def check_error_scenario(gcta, work, scenario):
     input_format = "bgen" if scenario.startswith("bgen_") else "plink"
     prefix = make_fixture(work, input_format)
     arguments = input_arguments(prefix, input_format)
-    action = "--make-bed"
+    action = "make-bed"
     if scenario == "bgen_sample_bad_header":
         write_bgen_sample(prefix, bad_header=True)
         diagnostic = "invalid sample file"
@@ -244,20 +278,25 @@ def check_error_scenario(gcta, work, scenario):
         keep = work / "keep.txt"
         keep.write_text("I0\n", encoding="utf-8")
         arguments.extend(("--keep", keep))
-        action = "--freq"
+        action = "freq"
         diagnostic = "has less than 2 columns."
     elif scenario == "keep_missing_file":
-        keep = work / "absent.txt"
-        arguments.extend(("--keep", keep))
-        action = "--freq"
-        diagnostic = f"--keep {keep} not found"
+        # A missing list file fails the typed option validation before any
+        # data is read: exit 2 without a log.
+        expect_rejection(
+            gcta,
+            work,
+            "keep_missing_file",
+            ["data", "freq", *arguments, "--keep", work / "absent.txt", "--out", work / "keep_missing_file"],
+        )
+        return
     else:
         remove = work / "remove.txt"
         remove.write_text("".join(f"F1 I{index}\n" for index in range(SAMPLE_COUNT)), encoding="utf-8")
         arguments.extend(("--remove", remove))
-        action = "--freq"
+        action = "freq"
         diagnostic = "0 individual remains for further analysis."
-    check_error(gcta, work, scenario, [*arguments, action], diagnostic)
+    check_error(gcta, work, scenario, ["data", action, *arguments], diagnostic)
 
 
 def main():

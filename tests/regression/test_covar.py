@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
 
+"""Covariate design-matrix regression through the standalone diagnostic.
+
+`data test-covar <template>` carries the typed `--test-covar` diagnostic
+(the raw and mapped design matrices printed by the Covar module); the
+printed matrices are checked against independent encodings for every
+covariate combination, including NA filtering and the covariate-file
+failures. The joint `fastgwa lr --test-covar` association diagnostics are
+covered by the typed fastGWA suite.
+"""
+
 import argparse
 import math
 from pathlib import Path
@@ -131,7 +141,9 @@ def make_fixture(work):
         "FID IID\n" + "".join(f"F1 I{index}\n" for index in range(SAMPLE_COUNT)),
         encoding="utf-8",
     )
-    return prefix, template, paths
+    pheno = work / "pheno.txt"
+    pheno.write_text("".join(f"F1 I{index} {0.5 * index}\n" for index in range(SAMPLE_COUNT)), encoding="utf-8")
+    return prefix, template, paths, pheno
 
 
 def replace_value(path, sample, column, value):
@@ -148,8 +160,8 @@ def replace_value(path, sample, column, value):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def arguments_for(prefix, template, paths, flags):
-    arguments = ["--bfile", prefix, "--freq", "--test-covar", template]
+def arguments_for(prefix, template, paths, pheno, flags):
+    arguments = ["data", "test-covar", template]
     for flag in FLAGS:
         if flag in flags:
             arguments.extend((f"--{flag}", paths[flag]))
@@ -200,17 +212,14 @@ def assert_design(actual, expected, label):
         )
 
 
-def assert_v2_frequency(output, flags):
-    log = Path(f"{output}.log").read_text(encoding="utf-8")
+def assert_typed_run(output):
     console = Path(f"{output}.console").read_text(encoding="utf-8")
-    assert "Options:" in log and "Computing allele frequencies" in log
     assert "Accepted options:" not in console, f"Unexpected legacy fallback: {output}"
-    for flag in flags:
-        assert f"\n--{flag} " in log, f"Option not dispatched through v2: --{flag}"
+    assert Path(f"{output}.log").exists(), f"Missing typed run log: {output}"
 
 
 def check_combination(gcta, work, flags, indices=range(SAMPLE_COUNT), na_filtering=False):
-    prefix, template, paths = make_fixture(work)
+    prefix, template, paths, pheno = make_fixture(work)
     if na_filtering:
         replace_value(paths["qcovar"], 0, 0, "NA")
         replace_value(paths["covar"], 3, 0, "NaN")
@@ -220,10 +229,10 @@ def check_combination(gcta, work, flags, indices=range(SAMPLE_COUNT), na_filteri
         gcta,
         work,
         "covar",
-        arguments_for(prefix, template, paths, flags),
+        arguments_for(prefix, template, paths, pheno, flags),
         threads=1,
     )
-    assert_v2_frequency(output, flags)
+    assert_typed_run(output)
     actual_raw, actual_transformed = read_designs(output, len(indices))
     expected_raw, expected_transformed = expected_designs(flags, indices)
     assert_design(actual_raw, expected_raw, f"{output} raw design")
@@ -239,7 +248,7 @@ def expect_covar_error(gcta, work, scenario, arguments, diagnostic):
 
 
 def check_error(gcta, work, scenario):
-    prefix, template, paths = make_fixture(work)
+    prefix, template, paths, pheno = make_fixture(work)
     flags = ("qcovar",)
     if scenario == "duplicate_ids":
         with paths["qcovar"].open("a", encoding="utf-8") as stream:
@@ -267,7 +276,7 @@ def check_error(gcta, work, scenario):
         gcta,
         work,
         scenario,
-        arguments_for(prefix, template, paths, flags),
+        arguments_for(prefix, template, paths, pheno, flags),
         diagnostic,
     )
 

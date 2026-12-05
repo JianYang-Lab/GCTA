@@ -1,7 +1,7 @@
 # fastBAT, mBAT and ACAT — new CLI specification
 
-> **Status: migration.** The commands are the top-level entries `gcta64
-> fastbat`, `gcta64 mbat`, and `gcta64 acat` since the Phase-1 entry switch. Typed configurations call
+> **Status: implemented.** The commands are the top-level entries `gcta64 The commands are the top-level entries `gcta64
+> fastbat`, `gcta64 mbat`, and `gcta64 acat`, and no other entry point remains. Typed configurations call
 > `SBATWorkflow`, `MBATWorkflow`, and `acat_func` directly; there is no
 > canonical-legacy-argv translation. Legacy raw flags, old subcommands, and v2
 > dispatch remain unchanged.
@@ -70,9 +70,9 @@ diagnostics without adding normal log semantics.
 
 `cli.bat_cli` pins defaults, positional mapping, all action-specific and shared
 options, operation conflicts, help, usage errors, and non-finite rejection.
-`cli.next_bat.artifacts` compares every fastBAT/mBAT action and ACAT against its
+`cli.typed_bat.artifacts` compares every fastBAT/mBAT action and ACAT against its
 legacy invocation byte for byte, with representative 1/4-thread runs and exact
-ACAT output filenames. `cli.next_bat.errors` preserves help 0, usage 2 before
+ACAT output filenames. `cli.typed_bat.errors` preserves help 0, usage 2 before
 log/data, workflow runtime 1 with a log, and ACAT runtime 1 without one.
 Existing `workflow.fastbat`, `workflow.mbat`, `analysis.acat`, and legacy command
 oracles are not removed or rewritten.

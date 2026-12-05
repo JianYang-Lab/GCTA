@@ -14,13 +14,17 @@ both entry points run the same workflow.
 """
 
 import argparse
+import os
 from pathlib import Path
 
 from gcta_runner import read_table, run_gcta
 from plink import write_plink
+from test_dosage import write_fixture as write_dosage_fixture
 from test_mlma_matrix import CHROMOSOMES, MARKER_COUNT, make_grm, write_fixture, write_mgrm
 from test_new_cojo_cli import run_next
 from test_reml_matrix import write_subset_lists, write_two_trait
+
+_REFERENCE = None
 
 SCENARIOS = (
     "artifacts",
@@ -38,8 +42,16 @@ def check_pair(
     threads=1,
     action="model",
     timeout=120,
+    reference=None,
 ):
-    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads, timeout=timeout)
+    reference = _REFERENCE if reference is None else reference
+    old_prefix = (
+        run_gcta(reference, work, f"{name}_legacy", old_arguments, threads=threads, timeout=timeout)
+        if reference
+        else None
+    )
+    if old_prefix is None:
+        print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     new_prefix = run_gcta(
         gcta,
         work,
@@ -49,9 +61,10 @@ def check_pair(
         timeout=timeout,
         thread_flag="--threads",
     )
-    old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-    new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-    assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    if old_prefix:
+        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
     print(f"Passed typed mlma {action} equivalence: {name}")
 
 
@@ -65,7 +78,9 @@ def check_artifacts(gcta, work):
     write_mgrm(mgrm, [full, second])
     chromosome_one = [index for index, chromosome in enumerate(CHROMOSOMES) if chromosome == 1]
     removed = make_grm(gcta, work, prefix, "grm_chr1", chromosome_one)
-    gz_prefix = run_gcta(gcta, work, "grm_gz", ["--bfile", prefix, "--make-grm-gz"])
+    gz_prefix = run_gcta(
+        gcta, work, "grm_gz", ["grm", "build", "--bfile", prefix, "--output-format", "gz"], thread_flag="--threads"
+    )
 
     # The single-GRM model run: the default and the explicit threads.
     check_pair(
@@ -258,13 +273,20 @@ def check_artifacts(gcta, work):
         ("no_adjust_preadj_legacy", "--mlma-no-preadj-covar"),
         ("no_adjust_adj_legacy", "--mlma-no-adj-covar"),
     ):
-        old_prefix = run_gcta(
-            gcta,
-            work,
-            name,
-            ["--bfile", prefix, "--pheno", pheno, "--qcovar", qcovar, legacy_flag, "--mlma"],
+        old_prefix = (
+            run_gcta(
+                _REFERENCE,
+                work,
+                name,
+                ["--bfile", prefix, "--pheno", pheno, "--qcovar", qcovar, legacy_flag, "--mlma"],
+            )
+            if _REFERENCE
+            else None
         )
-        assert Path(f"{old_prefix}.mlma").read_bytes() == Path(f"{new_prefix}.mlma").read_bytes(), name
+        if old_prefix:
+            assert Path(f"{old_prefix}.mlma").read_bytes() == Path(f"{new_prefix}.mlma").read_bytes(), name
+        else:
+            print(f"SKIP: {name}: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
     print("Passed typed mlma model equivalence: no_adjust")
 
     # The sample filters and the trait column over the two-trait phenotype.
@@ -373,6 +395,21 @@ def check_errors(gcta, work):
         assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
 
     base = ["model", "--bfile", prefix, "--pheno", pheno]
+    # The dosage (MACH/BEAGLE) MLMA path segfaults inside the pinned
+    # reference; typed rejects it explicitly at runtime with a log instead of
+    # reproducing that crash.
+    dose, info = write_dosage_fixture(work / "input" / "dosage_errors", "mach")
+    dosage_out = work / "dosage_rejected"
+    dosage_code = run_next(
+        gcta,
+        work,
+        "dosage_rejected",
+        ["mlma", "model", "--dosage-mach", dose, info, "--pheno", pheno, "--out", dosage_out],
+    )
+    assert dosage_code == 1, f"dosage MLMA should be an explicit runtime error, got {dosage_code}"
+    assert Path(f"{dosage_out}.log").exists(), "dosage MLMA runtime error did not create a log"
+    dosage_console = (work / "dosage_rejected.console").read_text(encoding="utf-8")
+    assert "hard-call genotypes" in dosage_console, dosage_console
     expect_error("missing_out", ["model", "--bfile", prefix, "--pheno", pheno])
     expect_error("missing_pheno", ["model", "--bfile", prefix, "--out", "missing_pheno"])
     expect_error("missing_bfile", ["model", "--pheno", pheno, "--out", "missing_bfile"])
@@ -552,7 +589,15 @@ def main():
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
     parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    parser.add_argument(
+        "--reference",
+        default=os.environ.get("GCTA_LEGACY_REFERENCE"),
+        help="pinned legacy reference binary carrying the retired raw spellings; "
+        "when omitted the legacy-side comparisons are skipped with an explicit notice",
+    )
     args = parser.parse_args()
+    global _REFERENCE
+    _REFERENCE = args.reference
     work = Path(args.work) / args.scenario
     work.mkdir(parents=True, exist_ok=True)
 

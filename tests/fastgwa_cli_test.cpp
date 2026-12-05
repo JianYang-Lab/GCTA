@@ -599,11 +599,13 @@ void check_interaction_failures(const TempFiles& files) {
     expect_usage_error("grid-size below two",
                        extend(base_arguments("mlm"),
                               {"--envir", path_text(files.envir_), "--grid-size", "1"}));
-    // The set-based test pair is rejected on load-model: the legacy burden
-    // second step crashes for every saved model.
-    expect_usage_error("burden rejected", extend(base_arguments("load-model"), {"--burden"}));
-    expect_usage_error("set-list rejected",
-                       extend(base_arguments("load-model"), {"--set-list", path_text(files.set_list_)}));
+    // Burden requires --set-list. A set-list alone is accepted for the legacy
+    // no-op behavior; the GLMM load-model burden path is covered by artifacts.
+    expect_usage_error("burden missing set list", extend(base_arguments("load-model"), {"--burden"}));
+    const cli::FastGwaParseResult burden = parse(
+        extend(base_arguments("load-model"), {"--burden", "--set-list", path_text(files.set_list_)}));
+    check(burden.should_run_ && burden.command_.burden_test_, "load-model burden: valid GLMM grammar");
+    check(burden.command_.set_list_file_ == path_text(files.set_list_), "load-model burden: set list mapping");
     // Required options per action.
     expect_usage_error("missing out", {"fastgwa", "lr", "--bfile", "data", "--pheno", pheno_text});
     expect_usage_error("missing pheno", {"fastgwa", "lr", "--bfile", "data", "--out", "out"});
@@ -905,10 +907,10 @@ void check_help() {
           "load-model help: lists the model prefix");
     check(load_model.help_text_.find("--no-sandwich") != std::string::npos,
           "load-model help: lists --no-sandwich");
-    check(load_model.help_text_.find("--burden") == std::string::npos,
-          "load-model help: no --burden");
-    check(load_model.help_text_.find("--set-list") == std::string::npos,
-          "load-model help: no --set-list");
+    check(load_model.help_text_.find("--burden") != std::string::npos,
+          "load-model help: lists --burden");
+    check(load_model.help_text_.find("--set-list") != std::string::npos,
+          "load-model help: lists --set-list");
     check(load_model.help_text_.find("--seed") != std::string::npos, "load-model help: lists --seed");
     // The model-embedded options stay out of the help.
     check(load_model.help_text_.find("--pheno") == std::string::npos, "load-model help: no --pheno");

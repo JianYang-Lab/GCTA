@@ -4,12 +4,13 @@
 
 The association statistic is reconstructed directly from the genotype matrix:
 
-  * --mlma: V = Vg * GRM + Ve * I, the intercept is estimated by GLS, the
+  * mlma model: V = Vg * GRM + Ve * I, the intercept is estimated by GLS, the
     phenotype is pre-adjusted, and beta = (x'V^-1 y_adj) / (x'V^-1 x).
-  * --mlma-no-adj-covar / --mlma-no-preadj-covar: the SNP is fitted jointly
-    with the intercept and covariates, so beta and se are the last entries of
-    (X'V^-1 X)^-1 X'V^-1 y.
-  * --mlma-subtract-grm: the GRM of the remaining markers replaces the full
+  * --no-adjust-covariates (the typed merge of the legacy
+    --mlma-no-adj-covar / --mlma-no-preadj-covar pair): the SNP is fitted
+    jointly with the intercept and covariates, so beta and se are the last
+    entries of (X'V^-1 X)^-1 X'V^-1 y.
+  * --subtract-grm: the GRM of the remaining markers replaces the full
     GRM; the oracle builds that GRM from the genotypes, not from GCTA output.
 
 The leave-one-chromosome-out branch is covered by analysis.mlma_loco_oracle.
@@ -166,15 +167,16 @@ def run_mlma(gcta, work, prefix, phenotype, grm, extra):
         work,
         "mlma",
         [
+            "mlma",
+            "model",
             "--bfile",
             prefix,
             "--grm",
             grm,
             "--pheno",
             phenotype,
-            "--mlma",
             *extra,
-            "--reml-fixed-var",
+            "--fixed-var",
             GENETIC_VARIANCE,
             RESIDUAL_VARIANCE,
         ],
@@ -183,7 +185,7 @@ def run_mlma(gcta, work, prefix, phenotype, grm, extra):
 
 def scenario_mlma(gcta, work):
     prefix, phenotype, _, markers = make_fixture(work)
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm-bin"])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     output = run_mlma(gcta, work, prefix, phenotype, grm, [])
     expected = expected_unadjusted(
         markers, [float(row[2]) for row in read_phenotypes(phenotype)], genotype_relationship(markers)
@@ -197,7 +199,7 @@ def read_phenotypes(path):
 
 def scenario_covariates(gcta, work, flag):
     prefix, phenotype, qcovar, markers = make_fixture(work)
-    grm = run_gcta(gcta, work, "grm", ["--bfile", prefix, "--make-grm-bin"])
+    grm = run_gcta(gcta, work, "grm", ["grm", "build", "--bfile", prefix])
     output = run_mlma(gcta, work, prefix, phenotype, grm, ["--qcovar", qcovar, flag])
     covariate_rows = read_phenotypes(qcovar)
     covariates = [[float(row[2]), float(row[3])] for row in covariate_rows]
@@ -208,16 +210,18 @@ def scenario_covariates(gcta, work, flag):
 
 
 def scenario_no_adjust(gcta, work):
-    scenario_covariates(gcta, work, "--mlma-no-adj-covar")
+    # The legacy --mlma-no-adj-covar and --mlma-no-preadj-covar spellings set
+    # one workflow field, so both scenarios pin the same typed option.
+    scenario_covariates(gcta, work, "--no-adjust-covariates")
 
 
 def scenario_no_preadj(gcta, work):
-    return scenario_covariates(gcta, work, "--mlma-no-preadj-covar")
+    return scenario_covariates(gcta, work, "--no-adjust-covariates")
 
 
 def scenario_subtract(gcta, work):
     prefix, phenotype, _, markers = make_fixture(work)
-    full = run_gcta(gcta, work, "full", ["--bfile", prefix, "--make-grm-bin"])
+    full = run_gcta(gcta, work, "full", ["grm", "build", "--bfile", prefix])
     subset = Path(work) / "chr2.snplist"
     subset.write_text(
         "".join(f"rs{index}\n" for index in range(MARKER_COUNT) if CHROMOSOMES[index] == 2),
@@ -227,9 +231,9 @@ def scenario_subtract(gcta, work):
         gcta,
         work,
         "removed",
-        ["--bfile", prefix, "--make-grm-bin", "--extract", subset],
+        ["grm", "build", "--bfile", prefix, "--extract", subset],
     )
-    output = run_mlma(gcta, work, prefix, phenotype, full, ["--mlma-subtract-grm", removed])
+    output = run_mlma(gcta, work, prefix, phenotype, full, ["--subtract-grm", removed])
 
     remaining = [index for index in range(MARKER_COUNT) if CHROMOSOMES[index] != 2]
     relationship = genotype_relationship([markers[index] for index in remaining])

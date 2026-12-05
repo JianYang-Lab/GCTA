@@ -30,7 +30,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -38,8 +37,6 @@
 #include <ostream>
 #include <string>
 #include <vector>
-
-std::map<std::string, std::string> Covar::options_;
 
 bool common_3vector(std::vector<std::string>** id_list_p, std::vector<std::vector<double>>** value_p,
                     std::vector<std::string>* target_id, std::vector<std::vector<double>>** target_p) {
@@ -152,29 +149,6 @@ bool common_3vector(std::vector<std::string>** id_list_p, std::vector<std::vecto
     }
 
     return true;
-}
-
-// Legacy adapter: convert the static registration state written by
-// register_option into typed Options, then run the ordinary constructor.
-Covar::Options Covar::legacy_options() {
-    Options opts;
-    if (options_.find("qcovar") != options_.end()) {
-        opts.qcovar_file_ = options_["qcovar"];
-    }
-    if (options_.find("covar") != options_.end()) {
-        opts.covar_file_ = options_["covar"];
-    }
-    if (options_.find("rcovar") != options_.end()) {
-        opts.rcovar_file_ = options_["rcovar"];
-    }
-    if (options_.find("envir") != options_.end()) {
-        opts.envir_file_ = options_["envir"];
-    }
-    opts.max_level_ = std::atoi(options_["covar_maxlevel"].c_str());
-    return opts;
-}
-
-Covar::Covar() : Covar(legacy_options()) {
 }
 
 Covar::Covar(const Options& options) {
@@ -692,7 +666,7 @@ bool Covar::get_envir_x(const std::vector<std::string>& sample_ids, std::vector<
 }
 
 void Covar::read_covar(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar, std::vector<std::map<std::string, int>>* labels, std::vector<int>* keep_row_p) {
-    read_covar_with_level(filename, sub_list, covar, labels, keep_row_p, -1);
+    read_covar_with_level(filename, sub_list, covar, labels, keep_row_p, Options{}.max_level_);
 }
 
 void Covar::read_covar_with_level(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar, std::vector<std::map<std::string, int>>* labels, std::vector<int>* keep_row_p, int max_level) {
@@ -765,9 +739,7 @@ void Covar::read_covar_with_level(std::string filename, std::vector<std::string>
         }
     }
 
-    // A negative max_level keeps the legacy behavior of reading the level
-    // cap from the static registration state.
-    int n_item = (max_level >= 0) ? max_level : atoi(options_["covar_maxlevel"].c_str());
+    int n_item = max_level;
 
     while (std::getline(hcovar, line)) {
         line_number++;
@@ -827,8 +799,8 @@ void Covar::read_covar_with_level(std::string filename, std::vector<std::string>
     }
 }
 
-// Typed --test-covar diagnostic, matching the reads and prints of the legacy
-// register_option block while using only the typed options.
+// Typed --test-covar diagnostic, matching the reads and prints of the raw
+// --test-covar flag while using only the typed options.
 bool Covar::test_covar(const Options& options) {
     if (options.test_covar_file_.empty()) {
         LOGGER.e(0, "no --test-covar parameter found");
@@ -869,67 +841,4 @@ bool Covar::test_covar(const Options& options) {
         LOGGER << std::endl;
     }
     return true;
-}
-
-int Covar::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
-    add_one_file_option("qcovar", "", "--qcovar", options_in, options_);
-    add_one_file_option("covar", "", "--covar", options_in, options_);
-    add_one_file_option("rcovar", "", "--rcovar", options_in, options_);
-    add_one_file_option("envir", "", "--envir", options_in, options_);
-
-    std::string op = "--covar-maxlevel";
-    options_["covar_maxlevel"] = "33";
-    if (options_in.find(op) != options_in.end()) {
-        auto options_tmp = options_in[op];
-        if (options_tmp.size() >= 1) {
-            options_["covar_maxlevel"] = options_tmp[0];
-        }
-    }
-
-    if (options_in.find("--test-covar") != options_in.end()) {
-        if (options_in["--test-covar"].empty()) {
-            LOGGER.e(0, "no --test-covar parameter found");
-        }
-        std::string filename = options_in["--test-covar"][0];
-        std::vector<std::string> samples;
-        Covar::read_covar(filename, samples);
-        LOGGER << "template: " << samples.size() << std::endl;
-
-        Covar covar;
-        std::vector<double> covariates;
-        std::vector<uint32_t> sample_index;
-        if (!covar.get_covar_x_raw(samples, covariates, sample_index) || sample_index.empty()) {
-            LOGGER.w(0, "no covariate data is available for --test-covar.");
-            return 0;
-        }
-        LOGGER << "samples " << sample_index.size() << std::endl;
-        LOGGER << "X size: " << covariates.size() << std::endl;
-
-        for (std::size_t j = 0; j < covariates.size() / sample_index.size(); j++) {
-            for (std::size_t i = 0; i < sample_index.size(); i++) {
-                LOGGER << covariates[i + j * sample_index.size()] << " ";
-            }
-            LOGGER << std::endl;
-        }
-
-        if (!covar.get_covar_x(samples, covariates, sample_index) || sample_index.empty()) {
-            LOGGER.w(0, "no covariate data is available for --test-covar.");
-            return 0;
-        }
-        LOGGER << "samples " << sample_index.size() << std::endl;
-        LOGGER << "X size: " << covariates.size() << std::endl;
-
-        for (std::size_t j = 0; j < covariates.size() / sample_index.size(); j++) {
-            for (std::size_t i = 0; i < sample_index.size(); i++) {
-                LOGGER << covariates[i + j * sample_index.size()] << " ";
-            }
-            LOGGER << std::endl;
-        }
-    }
-
-    return 0;
-}
-
-void Covar::process_main() {
-    LOGGER.e(0, "no main function in covariate yet.");
 }

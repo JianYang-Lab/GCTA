@@ -30,7 +30,6 @@ def log_text(output):
 
 def assert_v2(output, marker):
     log = log_text(output)
-    assert "Options:" in log, f"Missing v2 option listing: {output}.log"
     assert marker in log, f"Missing diagnostic {marker!r}: {output}.log"
     console = Path(f"{output}.console").read_text(encoding="utf-8")
     assert "Accepted options:" not in console, f"Unexpected legacy fallback: {output}"
@@ -55,8 +54,9 @@ def make_sparse(gcta, work, prefix, threads):
         gcta,
         work,
         "sparse",
-        ["--bfile", prefix, "--make-grm", "--sparse-cutoff", 0.05],
+        ["grm", "build", "--bfile", prefix, "--sparse-cutoff", 0.05],
         threads=threads,
+        thread_flag="--threads",
     )
 
 
@@ -178,11 +178,12 @@ def run_he_envir_grid(gcta, work, threads):
         work,
         "he",
         [
+            "fastgwa",
+            "mlm",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--qcovar",
@@ -190,7 +191,7 @@ def run_he_envir_grid(gcta, work, threads):
             "--envir",
             envir,
             "--optimal-rho",
-            "--noSandwich",
+            "--no-sandwich",
             "--grid-size",
             3,
             "--est-vg",
@@ -321,11 +322,12 @@ def run_rare_variant_spa(gcta, work, threads):
     assert 0 < carrier_count / len(markers[7]) < 0.5
     sparse = make_sparse(gcta, work, prefix, threads)
     arguments = [
+        "fastgwa",
+        "binary",
         "--bfile",
         prefix,
         "--grm-sparse",
         sparse,
-        "--fastGWA-mlm-binary",
         "--pheno",
         pheno,
         "--qcovar",
@@ -387,11 +389,12 @@ def run_binary_glmm_diagnostics(gcta, work, threads):
         work,
         "binary",
         [
+            "fastgwa",
+            "binary",
             "--bfile",
             prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm-binary",
             "--pheno",
             pheno,
             "--mpheno",
@@ -446,15 +449,16 @@ def run_envir_model_roundtrip(gcta, work, threads, sandwich):
     prefix, pheno, qcovar, markers, chromosomes = make_family_fixture(work)
     envir = write_envir(prefix, len(markers[0]))
     sparse = make_sparse(gcta, work, prefix, threads)
-    estimator = [] if sandwich else ["--noSandwich"]
+    estimator = [] if sandwich else ["--no-sandwich"]
 
     def arguments(genotype_prefix):
         return [
+            "fastgwa",
+            "mlm",
             "--bfile",
             genotype_prefix,
             "--grm-sparse",
             sparse,
-            "--fastGWA-mlm",
             "--pheno",
             pheno,
             "--qcovar",
@@ -482,10 +486,11 @@ def run_envir_model_roundtrip(gcta, work, threads, sandwich):
         work,
         "loaded",
         [
+            "fastgwa",
+            "load-model",
+            Path(f"{model}.fastGWA"),
             "--bfile",
             reversed_prefix,
-            "--load-model",
-            Path(f"{model}.fastGWA"),
             *estimator,
         ],
         threads=threads,
@@ -523,11 +528,12 @@ def run_nonsignificant_vg_fallback(gcta, work, threads):
     write_independent_phenotype(pheno)
     sparse = make_sparse(gcta, work, prefix, threads)
     mixed = [
+        "fastgwa",
+        "exact",
         "--bfile",
         prefix,
         "--grm-sparse",
         sparse,
-        "--fastGWA-mlm-exact",
         "--pheno",
         pheno,
         "--qcovar",
@@ -557,9 +563,10 @@ def run_nonsignificant_vg_fallback(gcta, work, threads):
         work,
         "linear",
         [
+            "fastgwa",
+            "lr",
             "--bfile",
             prefix,
-            "--fastGWA-lr",
             "--pheno",
             pheno,
             "--qcovar",
@@ -650,9 +657,10 @@ def run_covariate_sanitation(gcta, work, threads):
             work,
             name,
             [
+                "fastgwa",
+                "lr",
                 "--bfile",
                 prefix,
-                "--fastGWA-lr",
                 "--pheno",
                 pheno,
                 "--qcovar",

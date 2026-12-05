@@ -59,14 +59,11 @@ class LD {
     ~LD();
     void read_geno(uint64_t* genobuf, int num_marker);
     void read_ld();
-    static int register_option(std::map<std::string, std::vector<std::string>>& options_in);
-    static void process_main();
     static void process_main(const Options& options);
 
   private:
     Geno* geno_;
     static uint32_t num_indi_;
-    static Options config_;
     static bool chr_ends_;
     static std::unique_ptr<double[]> geno_buffer_[2];
     static int cur_buffer_;
