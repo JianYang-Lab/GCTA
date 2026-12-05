@@ -1703,6 +1703,190 @@
         "prevalence-one-or-two",
         "trait-positions"
       ]
+    },
+    "he": {
+      "spec": "docs/development/cli_redesign/he.md",
+      "status": "migration",
+      "command_root": "he",
+      "implementation_tests": [
+        "cli.he_cli",
+        "cli.next_he.artifacts",
+        "cli.next_he.errors"
+      ],
+      "notes": [
+        "Fifth slice of the CLI redesign: the HE regression triggers of the legacy REML family are implemented, as `gcta64 next he univariate ...` and `gcta64 next he bivariate [trait1 trait2] ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
+        "The HE regressions read binary GRM streams only, so there is no --input-format spelling and the gz spellings are rejected; the GRM manipulation options (--grm-cutoff, --grm-adj, --dc, --update-sex), the covariate columns (--qcovar, --covar) and every REML solver field are not offered.",
+        "The univariate command analyses trait 1 by default, exactly like the bare legacy --HEreg, and keeps the legacy --mpheno modifier (integer >= 1) for another 1-based column; the bivariate trait pair is positional and rejects --mpheno.",
+        "The commands reuse the typed slices GrmInputOptions (reduced to the grm-file rule and the sample filters, split out of add_grm_input_options) and PhenoCovarOptions (--pheno, plus the --mpheno trait column on univariate) plus RuntimeOptions (include/cli/RemlOptions.h, include/cli/NextOptions.h); the REML registration order and help output stay unchanged.",
+        "The K9 cross-trait diagonal correction of the bivariate HE regression (known_issues.md) is preserved unchanged: both entry points run the same he_bivariate workflow, and the differential pins byte identity, not a fix.",
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is exclusively claimed by two families."
+      ],
+      "input_rule": {
+        "exactly_one": ["--grm", "--mgrm"],
+        "required_options": ["--out", "--pheno"]
+      },
+      "shared_options": [
+        "--grm",
+        "--keep",
+        "--mgrm",
+        "--mpheno",
+        "--out",
+        "--pheno",
+        "--remove",
+        "--threads"
+      ],
+      "commands": {
+        "univariate": {
+          "syntax": "gcta64 he univariate [options]",
+          "required_options": ["--out", "--pheno"],
+          "options": {
+            "--mpheno": {
+              "range": {"min": 1},
+              "values": ["<integer>"],
+              "default": 1,
+              "config": "selected_trait_ (1-based phenotype column; default 1, exactly like the bare legacy --HEreg)"
+            }
+          },
+          "config": "every other option comes from the shared slices; he_analysis::Options.second_trait_ stays 2 and is unused",
+          "artifacts": [
+            {"suffix": ".HEreg", "condition": "every run; the HE-CP and HE-SD proportion table"}
+          ],
+          "oracle_tests": [
+            "analysis.he_matrix.regression_multigrm",
+            "analysis.he_matrix.grm_errors",
+            "cli.legacy_commands.hereg-bivar"
+          ]
+        },
+        "bivariate": {
+          "syntax": "gcta64 he bivariate <traits> [options]",
+          "required_options": ["--out", "--pheno"],
+          "positional": {
+            "name": "traits",
+            "range": {"count": 2},
+            "config": "selected_trait_/second_trait_ (omitted = traits 1 and 2; exactly two integers >= 1 and different when given)"
+          },
+          "options": {},
+          "rejected_options": ["--mpheno"],
+          "rejection_reason": "the trait pair is the positional argument, exactly as bare --HEreg-bivar defaulted to traits 1 and 2",
+          "config": "every option comes from the shared slices; the K9 cross-trait correction of he_bivariate stays unchanged",
+          "artifacts": [
+            {"suffix": ".HEreg", "condition": "every run; the HE-CP cross-trait table"}
+          ],
+          "oracle_tests": [
+            "analysis.he_matrix.bivar_errors",
+            "analysis.he_matrix.bivar_missing",
+            "analysis.he_matrix.bivar_multigrm",
+            "cli.flag_error.reml"
+          ]
+        }
+      },
+      "error_oracle_tests": [
+        "analysis.he_matrix.bivar_errors",
+        "analysis.he_matrix.grm_errors"
+      ],
+      "legacy_flags": {
+        "--HEreg": {
+          "kind": "command_alias",
+          "new_cli": "he univariate",
+          "commands": ["univariate"],
+          "notes": "the trigger becomes the command word; the univariate trait defaults to column 1 and the legacy --mpheno modifier stays available for another column"
+        },
+        "--HEreg-bivar": {
+          "kind": "command_alias",
+          "new_cli": "he bivariate <traits>",
+          "commands": ["bivariate"],
+          "notes": "the trigger becomes the command word and the trait pair becomes the positional argument; omitted positions keep the bare-trigger default of traits 1 and 2, and the legacy parse-time rejections (one value, equal or non-positive values) stay parse-time usage errors"
+        }
+      },
+      "legacy_flag_prefixes": ["--HEreg"],
+      "legacy_flag_extras": [],
+      "expected_legacy_flag_count": 2,
+      "shared_legacy_flags": {
+        "--grm": {
+          "new_cli": "--grm",
+          "role": "GRM-input slice, binary default spelling, shared with the GRM-input/REML/MLMA families; the HE regressions read binary streams only; claimed by none yet"
+        },
+        "--grm-bin": {
+          "new_cli": "--grm",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --grm (the only format the HE regressions read); claimed by none yet"
+        },
+        "--keep": {
+          "new_cli": "--keep",
+          "role": "sample filter slice shared with every data-layer family; claimed by none yet"
+        },
+        "--mgrm": {
+          "new_cli": "--mgrm",
+          "role": "GRM-input slice, multi-GRM list shared with the GRM-input/REML/MLMA families; binary streams only; claimed by none yet"
+        },
+        "--mgrm-bin": {
+          "new_cli": "--mgrm",
+          "role": "GRM-input slice, explicit binary alias spelling merged into --mgrm (the only format the HE regressions read); claimed by none yet"
+        },
+        "--mpheno": {
+          "new_cli": "--mpheno",
+          "role": "phenotype slice trait column exposed by the univariate command (default 1) and rejected by the bivariate one, whose trait pair is positional; shared with the REML univariate family; claimed by none yet"
+        },
+        "--pheno": {
+          "new_cli": "--pheno",
+          "role": "phenotype slice, required on every HE command; shared with the REML/MLMA families; claimed by none yet"
+        },
+        "--remove": {
+          "new_cli": "--remove",
+          "role": "sample filter slice shared with every data-layer family; claimed by none yet"
+        }
+      },
+      "interactions": [
+        {
+          "id": "binary-grm-only",
+          "legacy": "the HE dispatch read binary GRM float streams directly; the --grm-gz/--mgrm-gz spellings changed the file names the streams were opened under, so a gz run failed at runtime, and --grm-bin/--mgrm-bin only toggled the unused genotype-loader flag",
+          "resolution": "no --input-format spelling: --grm/--mgrm always mean binary streams, the binary alias spellings merge into them, and the gz spellings are rejected as unknown options at parse time",
+          "oracle_tests": ["analysis.he_matrix.regression_multigrm", "cli.he_cli"],
+          "coverage_note": "the multigrm oracle pins the binary stream path the new command reproduces byte for byte; cli.he_cli pins the --input-format rejection and the absence of the gz spellings from the help"
+        },
+        {
+          "id": "k9-cross-trait-correction",
+          "legacy": "the bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction (K9, known_issues.md); pinned legacy behavior",
+          "resolution": "unchanged workflow behavior: the new command runs the same he_bivariate code, and the differential pins byte identity instead of a fix",
+          "oracle_tests": ["analysis.he_matrix.bivar_missing", "cli.legacy_commands.hereg-bivar", "cli.next_he.artifacts"],
+          "coverage_note": "bivar_missing and hereg-bivar pin the legacy correction on both entry points' shared oracle, and the swapped/multigrm scenarios of cli.next_he.artifacts pin byte identity including the correction"
+        },
+        {
+          "id": "mgrm-sample-count",
+          "legacy": "a --mgrm list whose GRMs disagree on sample count hard-errored at runtime (exit 1, after the log opened)",
+          "resolution": "unchanged workflow behavior: still a runtime error with the legacy diagnostic; no parse-time rule is added",
+          "oracle_tests": ["analysis.he_matrix.grm_errors", "cli.next_he.errors"],
+          "coverage_note": "grm_errors pins the legacy diagnostic on the shared path and cli.next_he.errors pins the exit-1-with-log contract of runtime failures"
+        },
+        {
+          "id": "trait-positions",
+          "legacy": "bare --HEreg-bivar defaulted to traits 1 and 2; one value hard-errored at parse and equal or non-positive values hard-errored with 'Invalid input parameters.'",
+          "resolution": "the trait pair is the positional argument of the bivariate action: omitted keeps traits 1 and 2, and exactly two integers >= 1 and different are required when given, rejected at parse time (exit 2)",
+          "oracle_tests": ["cli.flag_error.reml", "cli.next_he.artifacts", "cli.he_cli"],
+          "coverage_note": "cli.flag_error.reml pins the legacy diagnostics, cli.he_cli pins the typed defaults and every rejection, and the default/explicit_traits/swapped_traits scenarios of cli.next_he.artifacts pin all three spellings byte for byte"
+        },
+        {
+          "id": "univariate-trait-column",
+          "legacy": "--HEreg analysed trait 1 unless --mpheno named another 1-based column (integer >= 1; a non-positive value hit a runtime hard error)",
+          "resolution": "preserved: he univariate exposes --mpheno (integer >= 1, parse-time rejection otherwise) with the same trait-1 default; he bivariate rejects --mpheno because its trait pair is positional",
+          "oracle_tests": ["analysis.he_matrix.regression_multigrm", "cli.he_cli", "cli.next_he.artifacts"],
+          "coverage_note": "the multigrm oracle pins the trait-1 default path, cli.he_cli pins the typed mapping, the trait-1 default and the 0/negative/non-numeric rejections, and the univariate_mpheno scenario of cli.next_he.artifacts pins `--HEreg --mpheno 2` vs `he univariate --mpheno 2` byte for byte"
+        },
+        {
+          "id": "unknown-option-rejection",
+          "legacy": "the shared legacy option handlers silently accepted data-layer modifiers the HE dispatch never read (for example --grm-cutoff beside --HEreg changed nothing)",
+          "resolution": "the HE actions expose only the shared GRM-file, phenotype and trait-column (--mpheno on univariate), filter and runtime options; every other spelling, legacy trigger or REML solver option is a parse-time usage error (exit 2, no log)",
+          "oracle_tests": ["cli.next_he.errors", "cli.he_cli"],
+          "coverage_note": "cli.he_cli pins the parser-level rejections and cli.next_he.errors pins the exit-2-without-log contract on the real binary"
+        }
+      ],
+      "required_interactions": [
+        "binary-grm-only",
+        "k9-cross-trait-correction",
+        "mgrm-sample-count",
+        "trait-positions",
+        "univariate-trait-column",
+        "unknown-option-rejection"
+      ]
     }
   }
 }

@@ -100,9 +100,11 @@ def audit_commands(name, family, errors):
             elif not positional.get("config"):
                 errors.append(f"{name}: {cname}: positional lacks its typed config mapping")
         options = command.get("options")
-        if not isinstance(options, dict) or not options:
-            errors.append(f"{name}: {cname}: options table is missing")
+        if not isinstance(options, dict):
+            errors.append(f"{name}: {cname}: options table must be an object")
             options = {}
+        # An empty table is a fully shared-option command: every accepted
+        # option belongs to shared_options or the required options.
         for option, entry in sorted(options.items()):
             if not option.startswith("--"):
                 errors.append(f"{name}: {cname}: option '{option}' is not lower-kebab-case long form")

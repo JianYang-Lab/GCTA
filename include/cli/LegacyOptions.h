@@ -3,6 +3,7 @@
 namespace cli {
 struct CojoCommand;
 struct GrmCommand;
+struct HeCommand;
 struct RemlCommand;
 } // namespace cli
 
@@ -25,3 +26,10 @@ void run_grm_command(const cli::GrmCommand& command);
 // bfile-based genotype loading happens on this path. Runtime errors keep the
 // legacy diagnostics and exit code; usage errors never reach this function.
 void run_reml_command(const cli::RemlCommand& command);
+
+// Runs one parsed new-CLI HE command through he_analysis::run_univariate or
+// run_bivariate directly, like the legacy --HEreg/--HEreg-bivar dispatch; the
+// HE regressions read their binary GRM streams themselves. Runtime errors
+// keep the legacy diagnostics and exit code; usage errors never reach this
+// function.
+void run_he_command(const cli::HeCommand& command);

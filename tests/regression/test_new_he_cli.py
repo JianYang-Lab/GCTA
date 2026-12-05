@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+
+"""Differential tests for the migration-period `next he` command tree.
+
+Every artifacts scenario runs the legacy raw-flag invocation and the
+`gcta64 next he <action> ...` invocation of the same analysis, comparing the
+.HEreg artifact byte for byte. Logs and console output are not compared: the
+new entry point does not reproduce the legacy banner or option echo. The
+errors scenario pins the parse contract: help exits 0, usage errors exit 2
+without creating a log file, and runtime analysis failures keep exit 1 with a
+log. The bivariate scenarios inherit the known K9 cross-trait behavior of
+HEBivariate unchanged: both entry points run the same workflow.
+"""
+
+import argparse
+from pathlib import Path
+
+from gcta_runner import run_gcta
+from test_he_matrix import make_fixture, make_subset_grm, write_mgrm
+from test_new_cojo_cli import run_next
+from test_reml_matrix import write_subset_lists, write_two_trait
+
+SCENARIOS = (
+    "artifacts",
+    "errors",
+)
+
+HEREG = (".HEreg",)
+
+
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HEREG, threads=1, action="univariate"):
+    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+    new_prefix = run_gcta(
+        gcta,
+        work,
+        f"{name}_next",
+        ["next", "he", action, *new_arguments],
+        threads=threads,
+        thread_flag="--threads",
+    )
+    for suffix in suffixes:
+        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    print(f"Passed next he {action} equivalence: {name}")
+
+
+def check_artifacts(gcta, work):
+    prefix, pheno, grm = make_fixture(gcta, work)
+    two_trait = write_two_trait(pheno, Path(work) / "input" / "two.phen")
+    keep, remove = write_subset_lists(work, grm)
+    second = make_subset_grm(gcta, work, prefix, "grm_second", range(32, 65))
+    mgrm = Path(work) / "input" / "mgrm.txt"
+    write_mgrm(mgrm, [grm, second])
+
+    # The univariate HE regression: default, threads, multi-GRM and filters.
+    check_pair(
+        gcta,
+        work,
+        "univariate_default",
+        ["--grm", grm, "--pheno", pheno, "--HEreg"],
+        ["--grm", grm, "--pheno", pheno],
+    )
+    check_pair(
+        gcta,
+        work,
+        "univariate_threads",
+        ["--grm", grm, "--pheno", pheno, "--HEreg"],
+        ["--grm", grm, "--pheno", pheno],
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "univariate_mgrm",
+        ["--mgrm", mgrm, "--pheno", pheno, "--HEreg"],
+        ["--mgrm", mgrm, "--pheno", pheno],
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "univariate_keep_remove",
+        ["--grm", grm, "--pheno", pheno, "--keep", keep, "--remove", remove, "--HEreg"],
+        ["--grm", grm, "--pheno", pheno, "--keep", keep, "--remove", remove],
+    )
+    # The univariate trait column: --mpheno 2 over the two-trait phenotype,
+    # exactly like the legacy --HEreg modifier.
+    check_pair(
+        gcta,
+        work,
+        "univariate_mpheno",
+        ["--grm", grm, "--pheno", two_trait, "--mpheno", 2, "--HEreg"],
+        ["--grm", grm, "--pheno", two_trait, "--mpheno", 2],
+    )
+
+    # The bivariate HE regression: the trait pair is positional; omitted keeps
+    # the bare-legacy default of traits 1 and 2.
+    check_pair(
+        gcta,
+        work,
+        "bivariate_default",
+        ["--grm", grm, "--pheno", two_trait, "--HEreg-bivar"],
+        ["--grm", grm, "--pheno", two_trait],
+        threads=4,
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "bivariate_explicit_traits",
+        ["--grm", grm, "--pheno", two_trait, "--HEreg-bivar", 1, 2],
+        ["1", "2", "--grm", grm, "--pheno", two_trait],
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "bivariate_swapped_traits",
+        ["--grm", grm, "--pheno", two_trait, "--HEreg-bivar", 2, 1],
+        ["2", "1", "--grm", grm, "--pheno", two_trait],
+        threads=4,
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "bivariate_mgrm",
+        ["--mgrm", mgrm, "--pheno", two_trait, "--HEreg-bivar", 1, 2],
+        ["--mgrm", mgrm, "--pheno", two_trait],
+        threads=4,
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "bivariate_keep_remove",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--keep",
+            keep,
+            "--remove",
+            remove,
+            "--HEreg-bivar",
+            1,
+            2,
+        ],
+        ["1", "2", "--grm", grm, "--pheno", two_trait, "--keep", keep, "--remove", remove],
+        action="bivariate",
+    )
+
+
+def check_errors(gcta, work):
+    prefix, pheno, grm = make_fixture(gcta, work)
+
+    he = ["he"]
+
+    for action in ("univariate", "bivariate"):
+        help_code = run_next(gcta, work, f"help_{action}", [*he, action, "--help"])
+        assert help_code == 0, f"{action} --help: expected exit 0, got {help_code}"
+        assert not (work / f"{action}.log").exists(), f"{action} --help must not create a log"
+        console = (work / f"help_{action}.console").read_text(encoding="utf-8")
+        assert console, f"{action} --help printed nothing"
+    help_code = run_next(gcta, work, "help_root", [*he, "--help"])
+    assert help_code == 0, f"next he --help: expected exit 0, got {help_code}"
+
+    def expect_error(name, arguments):
+        output = Path(work) / name
+        code = run_next(gcta, work, name, [*he, *arguments])
+        assert code == 2, f"{name}: expected usage error exit 2, got {code}"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
+
+    expect_error("missing_out", ["univariate", "--grm", grm, "--pheno", pheno])
+    expect_error("missing_pheno", ["univariate", "--grm", grm, "--out", "missing_pheno"])
+    expect_error("missing_grm", ["univariate", "--pheno", pheno, "--out", "missing_grm"])
+    expect_error(
+        "both_grm_inputs",
+        ["univariate", "--grm", grm, "--mgrm", grm, "--pheno", pheno, "--out", "both_grm_inputs"],
+    )
+    expect_error("no_action", [])
+    expect_error(
+        "unknown_action",
+        ["trivariate", "--grm", grm, "--pheno", pheno, "--out", "unknown_action"],
+    )
+    expect_error(
+        "unknown_option",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "unknown_option", "--nope"],
+    )
+    expect_error(
+        "legacy_univariate_trigger_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "legacy_univariate_trigger_rejected", "--HEreg"],
+    )
+    expect_error(
+        "legacy_bivariate_trigger_rejected",
+        [
+            "univariate",
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--out",
+            "legacy_bivariate_trigger_rejected",
+            "--HEreg-bivar",
+            1,
+            2,
+        ],
+    )
+    expect_error(
+        "legacy_reml_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "legacy_reml_rejected", "--reml"],
+    )
+    expect_error(
+        "legacy_mlma_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "legacy_mlma_rejected", "--mlma"],
+    )
+    expect_error(
+        "genotype_input_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "genotype_input_rejected", "--bfile", prefix],
+    )
+    expect_error(
+        "input_format_rejected",
+        [
+            "univariate",
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--out",
+            "input_format_rejected",
+            "--input-format",
+            "gz",
+        ],
+    )
+    expect_error(
+        "grm_cutoff_rejected",
+        [
+            "univariate",
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--out",
+            "grm_cutoff_rejected",
+            "--grm-cutoff",
+            0.5,
+        ],
+    )
+    expect_error(
+        "qcovar_rejected",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "qcovar_rejected", "--qcovar", "x.txt"],
+    )
+    expect_error(
+        "threads_zero", ["univariate", "--grm", grm, "--pheno", pheno, "--out", "threads_zero", "--threads", 0]
+    )
+    expect_error(
+        "missing_keep_file",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "missing_keep_file", "--keep", "missing.txt"],
+    )
+
+    # The bivariate trait rules.
+    expect_error(
+        "bivariate_one_trait", ["bivariate", "2", "--grm", grm, "--pheno", pheno, "--out", "bivariate_one_trait"]
+    )
+    expect_error(
+        "bivariate_same_traits",
+        ["bivariate", 2, 2, "--grm", grm, "--pheno", pheno, "--out", "bivariate_same_traits"],
+    )
+    expect_error(
+        "bivariate_zero_trait",
+        ["bivariate", 0, 2, "--grm", grm, "--pheno", pheno, "--out", "bivariate_zero_trait"],
+    )
+    expect_error(
+        "bivariate_three_traits",
+        ["bivariate", 1, 2, 3, "--grm", grm, "--pheno", pheno, "--out", "bivariate_three_traits"],
+    )
+    expect_error(
+        "bivariate_unknown_option",
+        ["bivariate", "--grm", grm, "--pheno", pheno, "--out", "bivariate_unknown_option", "--nope"],
+    )
+    expect_error(
+        "bivariate_mpheno_rejected",
+        ["bivariate", "--grm", grm, "--pheno", pheno, "--out", "bivariate_mpheno_rejected", "--mpheno", 2],
+    )
+    expect_error(
+        "univariate_mpheno_zero",
+        ["univariate", "--grm", grm, "--pheno", pheno, "--out", "univariate_mpheno_zero", "--mpheno", 0],
+    )
+
+    # Runtime analysis failures keep the legacy diagnostics and exit code 1.
+    def expect_runtime_error(name, arguments, diagnostic):
+        output = Path(work) / name
+        code = run_next(gcta, work, name, [*he, *arguments])
+        assert code == 1, f"{name}: expected runtime error exit 1, got {code}"
+        assert Path(f"{output}.log").exists(), f"{name}: runtime error did not create the log"
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert diagnostic in console, console
+
+    expect_runtime_error(
+        "runtime_missing_grm",
+        ["univariate", "--grm", Path(work) / "missing", "--pheno", pheno, "--out", "runtime_missing_grm"],
+        "cannot open the file",
+    )
+
+    disjoint = Path(work) / "input" / "disjoint.phen"
+    disjoint.write_text(
+        "".join(f"OTHER\tJ{index}\t{index / 7.0}\n" for index in range(64)),
+        encoding="utf-8",
+    )
+    expect_runtime_error(
+        "runtime_disjoint_samples",
+        ["univariate", "--grm", grm, "--pheno", disjoint, "--out", "runtime_disjoint_samples"],
+        "no individual is in common among the input files.",
+    )
+
+    disjoint_two = Path(work) / "input" / "disjoint_two.phen"
+    disjoint_two.write_text(
+        "".join(f"OTHER\tJ{index}\t{index / 7.0}\t{index / 11.0}\n" for index in range(64)),
+        encoding="utf-8",
+    )
+    expect_runtime_error(
+        "bivariate_runtime_disjoint_samples",
+        ["bivariate", "--grm", grm, "--pheno", disjoint_two, "--out", "bivariate_runtime_disjoint_samples"],
+        "no individual is in common among the input files.",
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description="GCTA new-CLI HE differential matrix")
+    parser.add_argument("--gcta", required=True)
+    parser.add_argument("--data")
+    parser.add_argument("--work", required=True)
+    parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    args = parser.parse_args()
+    work = Path(args.work) / args.scenario
+    work.mkdir(parents=True, exist_ok=True)
+
+    checks = {
+        "artifacts": check_artifacts,
+        "errors": check_errors,
+    }
+    checks[args.scenario](args.gcta, work)
+    print(f"Passed new-CLI HE scenario: {args.scenario}")
+
+
+if __name__ == "__main__":
+    main()

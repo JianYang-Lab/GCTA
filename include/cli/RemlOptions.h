@@ -80,8 +80,25 @@ struct RemlSolverOptions {
 // likelihood-ratio test), so the helpers stay pure registration.
 void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format);
 void add_pheno_option(CLI::App& app, PhenoCovarOptions& options);
+void add_mpheno_option(CLI::App& app, PhenoCovarOptions& options);
 void add_covariate_options(CLI::App& app, PhenoCovarOptions& options);
 void add_pheno_covar_options(CLI::App& app, PhenoCovarOptions& options);
+
+// The GRM input rule and the sample filters, split out of
+// add_grm_input_options for the HE family, whose commands accept the shared
+// spellings without the manipulation options (the HE regressions read binary
+// GRM streams only and no REML solver fields). add_grm_input_options composes
+// them with the manipulation options in the same order as before the
+// extraction, so the REML registration order and help output stay unchanged.
+void add_grm_file_options(CLI::App& app, GrmInputOptions& options);
+void add_sample_filter_options(CLI::App& app, GrmInputOptions& options);
+
+// The trait column, split out of add_pheno_covar_options for the HE
+// univariate command, whose trait selection is --mpheno exactly as in the
+// REML univariate command; the HE bivariate command rejects it because its
+// trait pair is the positional argument. add_pheno_covar_options keeps the
+// registration order unchanged.
+void add_mpheno_option(CLI::App& app, PhenoCovarOptions& options);
 
 // Registration scope of the solver slice: both commands accept the shared
 // algorithm/inversion/convergence/output flags in the same order, and the

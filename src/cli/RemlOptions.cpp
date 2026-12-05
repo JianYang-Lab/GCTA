@@ -9,7 +9,7 @@
 
 namespace cli {
 
-void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format) {
+void add_grm_file_options(CLI::App& app, GrmInputOptions& options) {
     // The group fills grm_file_ with whichever spelling was given; exactly
     // one of the two is accepted and multi_grm_ is resolved by the command
     // parser from the option counts.
@@ -17,6 +17,17 @@ void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string&
     input->add_option("--grm", options.grm_file_, "GRM file prefix");
     input->add_option("--mgrm", options.grm_file_, "File of GRM file prefixes to analyse jointly");
     input->require_option(1);
+}
+
+void add_sample_filter_options(CLI::App& app, GrmInputOptions& options) {
+    app.add_option("--keep", options.keep_file_, "File of individuals to keep")
+        ->check(CLI::ExistingFile);
+    app.add_option("--remove", options.remove_file_, "File of individuals to remove")
+        ->check(CLI::ExistingFile);
+}
+
+void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format) {
+    add_grm_file_options(app, options);
 
     app.add_option("--input-format", input_format, "GRM file format: binary or gz")
         ->check(CLI::IsMember({"binary", "gz"}));
@@ -31,10 +42,7 @@ void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string&
         ->check(CLI::IsMember({0, 1}));
     app.add_option("--update-sex", options.sex_file_, "File of individual sexes to update")
         ->check(CLI::ExistingFile);
-    app.add_option("--keep", options.keep_file_, "File of individuals to keep")
-        ->check(CLI::ExistingFile);
-    app.add_option("--remove", options.remove_file_, "File of individuals to remove")
-        ->check(CLI::ExistingFile);
+    add_sample_filter_options(app, options);
 }
 
 void add_pheno_option(CLI::App& app, PhenoCovarOptions& options) {
@@ -49,9 +57,13 @@ void add_covariate_options(CLI::App& app, PhenoCovarOptions& options) {
         ->check(CLI::ExistingFile);
 }
 
+void add_mpheno_option(CLI::App& app, PhenoCovarOptions& options) {
+    app.add_option("--mpheno", options.selected_trait_, "Phenotype column to analyse (1-based)");
+}
+
 void add_pheno_covar_options(CLI::App& app, PhenoCovarOptions& options) {
     add_pheno_option(app, options);
-    app.add_option("--mpheno", options.selected_trait_, "Phenotype column to analyse (1-based)");
+    add_mpheno_option(app, options);
     add_covariate_options(app, options);
 }
 

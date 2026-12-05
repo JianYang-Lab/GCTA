@@ -38,6 +38,7 @@
 
 #include "cli/CojoCli.h"
 #include "cli/GrmCli.h"
+#include "cli/HeCli.h"
 #include "cli/LegacyOptionSpec.h"
 #include "cli/NextOptions.h"
 #include "cli/OptionParser.h"
@@ -935,6 +936,30 @@ int cli::run_next_reml(int argc, char* argv[]) {
     return 0;
 }
 
+int cli::run_next_he(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "he") {
+        LOGGER.m(0, "Error: next requires a he command: "
+                    "gcta64 next he univariate [options] | gcta64 next he bivariate "
+                    "[trait1 trait2] [options]");
+        return 2;
+    }
+    const cli::HeParseResult parsed = cli::parse_he_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
+    // Help and usage errors returned above; from here on the run behaves like
+    // the legacy dispatch with the log beside the output prefix.
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_he_command(parsed.command_);
+    return 0;
+}
+
 void run_cojo_command(const cli::CojoCommand& command) {
     LegacyInvocation invocation;
     apply_next_input(command.input_, command.runtime_, invocation.data_);
@@ -1113,6 +1138,25 @@ void run_reml_command(const cli::RemlCommand& command) {
     options.cross_validation_ = command.solver_.cross_validation_;
     options.output_prefix_ = command.runtime_.out_;
     univariate_reml_workflow::run(options);
+}
+
+void run_he_command(const cli::HeCommand& command) {
+    // The typed command maps straight onto the he_analysis options; no legacy
+    // argv, no LegacyRemlOptions detour. The mapping mirrors the legacy
+    // --HEreg/--HEreg-bivar dispatch field for field: the HE regressions read
+    // their binary GRM streams themselves, keep/remove are the only sample
+    // filters, and the univariate action analyses trait 1.
+    he_analysis::Options options;
+    options.grm_file_ = command.grm_.grm_file_;
+    options.multi_grm_ = command.grm_.multi_grm_;
+    options.phenotype_file_ = command.pheno_.phenotype_file_;
+    options.keep_file_ = command.grm_.keep_file_;
+    options.remove_file_ = command.grm_.remove_file_;
+    options.selected_trait_ = command.pheno_.selected_trait_;
+    options.second_trait_ = command.second_trait_;
+    options.output_prefix_ = command.runtime_.out_;
+    if (command.action_ == cli::HeAction::Bivariate) he_analysis::run_bivariate(options);
+    else he_analysis::run_univariate(options);
 }
 
 void option(int option_num, char* option_str[]) {

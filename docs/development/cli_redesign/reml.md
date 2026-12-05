@@ -20,9 +20,9 @@
 > (`ctest -R cli.capability_ledger.audit`).
 
 This is the third slice of the approved CLI redesign. It covers the
-univariate and bivariate REML commands. Later independent slices — not
-specified here and not implemented — cover the HE regressions (`--HEreg`,
-`--HEreg-bivar`), MLMA, and the SNP prediction role of `--blup-snp` (which
+univariate and bivariate REML commands. Later independent slices cover the
+HE regressions (specified in `he.md` and implemented as the `next he`
+family), MLMA, and the SNP prediction role of `--blup-snp` (which
 consumes `.indi.blp` files and is not part of the REML fitting command).
 
 ## Command syntax
@@ -466,5 +466,6 @@ implementation ctests added by this slice:
 | `cli.next_reml.bivariate` | byte-identical `.hsq` (plus `.indi.blp`) vs the equivalent legacy invocations, across default/explicit traits, mgrm (plus the two-value fixed correlation), solver/inversion, priors-var, prevalence one/two, nocove, fixed-correlation zero/non-zero, no-correlation-constrain, filters/covariates, pred-rand, gz input, and 1/4-thread scenarios (no `--cvblup` differential yet: the legacy bivariate cross-validation run segfaults) |
 | `cli.next_reml.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, unknown/legacy options, range/NaN/Inf values, conflicts, trait/prevalence/fixed-correlation rules on both actions), runtime failures exit 1 with a log |
 
-The HE regressions and MLMA are later slices: their legacy flags stay
-legacy-only, and no family claims them.
+The HE regressions and MLMA were later slices: the HE regressions are now
+implemented as the `next he` family (see `he.md`), while MLMA stays
+legacy-only, and no family claims it.
