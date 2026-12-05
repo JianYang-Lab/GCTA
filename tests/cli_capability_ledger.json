@@ -3238,6 +3238,350 @@
         "shared-solver-slice",
         "loco-single-chromosome"
       ]
+    },
+    "population_pc": {
+      "spec": "docs/development/cli_redesign/population_pc.md",
+      "status": "migration",
+      "command_root": "population",
+      "implementation_tests": [
+        "cli.population_cli",
+        "cli.next_population_pc.artifacts",
+        "cli.next_population_pc.errors"
+      ],
+      "notes": [
+        "Population and PC commands share the typed NextOptions loader and call their existing workflows directly.",
+        "Per-command spelling overrides represent actionless paa/ibc/fst/gwas-adj-pc and the pc load/project tree without inventing a population action prefix.",
+        "PC-adjust fixtures use deterministic complete IDs; the known NA/missing-ID nondeterminism is neither fixed nor normalized."
+      ],
+      "input_rule": {
+        "exactly_one": ["--bfile", "--mbfile"],
+        "required_options": ["--out"]
+      },
+      "shared_options": [
+        "--autosome", "--bfile", "--chr", "--exclude", "--extract", "--keep", "--maf",
+        "--max-maf", "--mbfile", "--out", "--remove", "--threads", "--update-freq", "--update-ref-allele"
+      ],
+      "commands": {
+        "paa": {
+          "spelling": "paa",
+          "syntax": "gcta64 next paa <ancestral-file> [options]",
+          "required_options": ["--out"],
+          "positional": {"name": "ancestral-file", "type": "file", "config": "ancestral_allele_file_"},
+          "options": {},
+          "artifacts": [{"suffix": ".paa", "condition": "every successful PAA run"}],
+          "oracle_tests": ["workflow.paa_allele_table", "cli.legacy_commands.paa", "cli.next_population_pc.artifacts"]
+        },
+        "ibc": {
+          "spelling": "ibc",
+          "syntax": "gcta64 next ibc [--all] [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--all": {"values": [false, true], "default": false, "config": "include_all_"}
+          },
+          "artifacts": [{"suffix": ".ibc", "condition": "every successful IBC run; --all extends the estimator columns"}],
+          "oracle_tests": ["cli.legacy_commands.ibc", "cli.next_population_pc.artifacts"]
+        },
+        "fst": {
+          "spelling": "fst",
+          "syntax": "gcta64 next fst --sub-popu <file> [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--sub-popu": {"values": ["<file>"], "default": null, "config": "subpopulation_file_; required"}
+          },
+          "artifacts": [{"suffix": ".fst", "condition": "every successful Fst run"}],
+          "oracle_tests": ["workflow.fst", "analysis.fst_three_populations", "cli.next_population_pc.artifacts"]
+        },
+        "load": {
+          "spelling": "pc load",
+          "syntax": "gcta64 next pc load <pc-file> [options]",
+          "required_options": ["--out"],
+          "positional": {"name": "pc-file", "type": "prefix", "config": "pc_file_ with Operation::PcLoading"},
+          "options": {},
+          "artifacts": [{"suffix": ".pcl", "condition": "every successful PC-loading run"}],
+          "oracle_tests": ["workflow.pca_loading_ref_allele", "cli.legacy_commands.pc-loading", "cli.next_population_pc.artifacts"]
+        },
+        "project": {
+          "spelling": "pc project",
+          "syntax": "gcta64 next pc project <project-file> <pc-count> [options]",
+          "required_options": ["--out"],
+          "positionals": [
+            {"name": "project-file", "type": "prefix", "config": "project_file_"},
+            {"name": "pc-count", "range": {"min": 1, "max": 1000}, "config": "project_n_"}
+          ],
+          "options": {},
+          "artifacts": [
+            {"suffix": ".proj.eigenvec", "condition": "every successful projection"},
+            {"suffix": ".proj.missnp", "condition": "projection writes the missing-loading SNP list, including an empty file"}
+          ],
+          "oracle_tests": ["workflow.project_loading_allele_swap", "error.project_loading_too_many", "cli.legacy_commands.project-loading", "cli.next_population_pc.artifacts"]
+        },
+        "adjust": {
+          "spelling": "gwas-adj-pc",
+          "syntax": "gcta64 next gwas-adj-pc <pc-file> <list-file> [options]",
+          "required_options": ["--out"],
+          "positionals": [
+            {"name": "pc-file", "type": "prefix", "config": "pc_file_"},
+            {"name": "list-file", "type": "file", "config": "list_file_"}
+          ],
+          "options": {
+            "--window-kb": {"range": {"min": 0}, "default": 10000, "config": "window_size_ in kb; workflow performs the only *1000 conversion"}
+          },
+          "config": "frequency_threshold_ fixed at 0.2",
+          "artifacts": [{"suffix": ".pcadj.cma", "condition": "every successful PC-adjust run"}],
+          "oracle_tests": ["workflow.pcadjust_qc", "workflow.pcadjust_repeatability", "cli.legacy_commands.gwas-adj-pc", "cli.next_population_pc.artifacts"]
+        }
+      },
+      "qc_artifacts": [
+        {"suffix": ".badsnps", "condition": "PC-adjust allele mismatches"},
+        {"suffix": ".freq.badsnps", "condition": "PC-adjust frequency differences above 0.2"},
+        {"suffix": ".miss_freq.badsnps", "condition": "PC-adjust missing frequencies"}
+      ],
+      "error_oracle_tests": ["cli.flag_error.population", "cli.next_population_pc.errors"],
+      "legacy_flags": {
+        "--paa": {"kind": "command_alias", "new_cli": "paa <ancestral-file>", "commands": ["paa"]},
+        "--ibc": {"kind": "command_alias", "new_cli": "ibc", "commands": ["ibc"]},
+        "--ibc-all": {"kind": "composed", "new_cli": "ibc --all", "commands": ["ibc"], "reason": "the legacy trigger combines IBC and all estimators"},
+        "--fst": {"kind": "command_alias", "new_cli": "fst", "commands": ["fst"]},
+        "--pc-loading": {
+          "kind": "composed",
+          "new_cli": "pc load <pc-file> | gwas-adj-pc <pc-file>",
+          "commands": ["load", "adjust"],
+          "reason": "one legacy prefix input serves both the loading action and the PC-adjust combination"
+        },
+        "--project-loading": {"kind": "command_alias", "new_cli": "pc project <project-file> <pc-count>", "commands": ["project"]},
+        "--gwas-adj-pc": {"kind": "command_alias", "new_cli": "gwas-adj-pc <pc-file> <list-file>", "commands": ["adjust"]},
+        "--gwas-adj-pc-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["adjust"], "notes": "default 10000 kb; passed without a second unit conversion"}
+      },
+      "shared_legacy_flags": {
+        "--sub-popu": {"new_cli": "--sub-popu", "role": "required Fst subpopulation labels; the same legacy spelling remains shared with GRM standardization", "owner": "grm_build"}
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": ["--paa", "--ibc", "--ibc-all", "--fst", "--pc-loading", "--project-loading", "--gwas-adj-pc", "--gwas-adj-pc-wind"],
+      "expected_legacy_flag_count": 8,
+      "interactions": [
+        {
+          "id": "ibc-all-trigger",
+          "legacy": "--ibc-all both triggered IBC and selected all estimators",
+          "resolution": "ibc --all carries both meanings; plain ibc retains the default estimator set",
+          "oracle_tests": ["cli.population_cli", "cli.next_population_pc.artifacts"]
+        },
+        {
+          "id": "pc-loading-dual-role",
+          "legacy": "--pc-loading alone calculated loadings, while --gwas-adj-pc changed it into the PC-adjust input",
+          "resolution": "separate pc load and gwas-adj-pc actions make the operation explicit and share only the prefix spelling",
+          "oracle_tests": ["cli.population_cli", "cli.next_population_pc.artifacts"]
+        },
+        {
+          "id": "fst-requires-groups",
+          "legacy": "Fst without --sub-popu failed only after genotype loading while trying to read an empty filename",
+          "resolution": "require --sub-popu at parse time; invalid contents remain workflow runtime failures",
+          "oracle_tests": ["cli.population_cli", "cli.next_population_pc.errors"]
+        },
+        {
+          "id": "pc-adjust-window-unit",
+          "legacy": "the option stores kb and PCAdjustWorkflow multiplies by 1000 internally",
+          "resolution": "the typed runner assigns window_size_ directly and never performs a second conversion",
+          "oracle_tests": ["cli.population_cli", "cli.next_population_pc.artifacts"]
+        },
+        {
+          "id": "pc-adjust-determinism",
+          "legacy": "NA-dependent missing-ID PC-adjust cases have known nondeterminism",
+          "resolution": "do not change the workflow; use complete deterministic IDs in byte-oracle fixtures",
+          "oracle_tests": ["workflow.pcadjust_repeatability", "cli.next_population_pc.artifacts"]
+        }
+      ],
+      "required_interactions": ["ibc-all-trigger", "pc-loading-dual-role", "fst-requires-groups", "pc-adjust-window-unit", "pc-adjust-determinism"]
+    },
+    "bat": {
+      "spec": "docs/development/cli_redesign/bat.md",
+      "status": "migration",
+      "command_root": "bat",
+      "implementation_tests": ["cli.bat_cli", "cli.next_bat.artifacts", "cli.next_bat.errors"],
+      "notes": [
+        "fastBAT and mBAT share one typed option family with explicit action spellings.",
+        "GC and LD cutoff are local BatCommand fields and never pass through LegacyCojoOptions.",
+        "Both runners set frequency_threshold_ to 0.2 and apply kb-to-bp conversion exactly once."
+      ],
+      "input_rule": {"exactly_one": ["--bfile", "--mbfile"], "required_options": ["--out"]},
+      "shared_options": [
+        "--autosome", "--bfile", "--chr", "--exclude", "--extract", "--keep", "--maf",
+        "--max-maf", "--mbfile", "--out", "--remove", "--threads", "--update-freq", "--update-ref-allele"
+      ],
+      "commands": {
+        "gene": {
+          "spelling": "fastbat gene",
+          "syntax": "gcta64 next fastbat gene <ma> <gene-list> [options]",
+          "required_options": ["--out"],
+          "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "gene-list", "config": "gene_annotation_file_"}],
+          "options": {
+            "--window-kb": {"range": {"min": 0, "max": 1000}, "default": 50, "config": "window_size_ = kb * 1000"},
+            "--ld-cutoff": {"values": ["<finite r^2 > 0.01>"], "default": 0.9, "config": "sqrt(value) into ld_cutoff_"},
+            "--genomic-control": {"values": ["auto"], "value_range": {"min": 1, "max": 10}, "default": null, "config": "genomic_control_ and genomic_control_value_ (-1 auto)"},
+            "--write-snpset": {"values": [false, true], "default": false, "config": "write_snpset_"}
+          },
+          "artifacts": [{"suffix": ".gene.fastbat", "condition": "every successful gene run"}, {"suffix": ".gene.snpset", "condition": "--write-snpset"}],
+          "oracle_tests": ["workflow.fastbat", "cli.next_bat.artifacts"]
+        },
+        "set": {
+          "spelling": "fastbat set",
+          "syntax": "gcta64 next fastbat set <ma> <set-list> [options]",
+          "required_options": ["--out"],
+          "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "set-list", "config": "snpset_file_"}],
+          "options": {
+            "--ld-cutoff": {"values": ["<finite r^2 > 0.01>"], "default": 0.9, "config": "sqrt(value) into ld_cutoff_"},
+            "--genomic-control": {"values": ["auto"], "value_range": {"min": 1, "max": 10}, "default": null, "config": "genomic_control_ and genomic_control_value_"},
+            "--write-snpset": {"values": [false, true], "default": false, "config": "write_snpset_"}
+          },
+          "artifacts": [{"suffix": ".fastbat", "condition": "every successful set run"}, {"suffix": ".snpset", "condition": "--write-snpset"}],
+          "oracle_tests": ["cli.legacy_commands.fastbat-set", "cli.next_bat.artifacts"]
+        },
+        "segment": {
+          "spelling": "fastbat segment",
+          "syntax": "gcta64 next fastbat segment <ma> [size] [options]",
+          "required_options": ["--out"],
+          "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "size", "optional": true, "range": {"min": 10, "max": 10000}, "config": "segment_size_kb_; default 100"}],
+          "options": {
+            "--ld-cutoff": {"values": ["<finite r^2 > 0.01>"], "default": 0.9, "config": "sqrt(value) into ld_cutoff_"},
+            "--genomic-control": {"values": ["auto"], "value_range": {"min": 1, "max": 10}, "default": null, "config": "genomic_control_ and genomic_control_value_"},
+            "--write-snpset": {"values": [false, true], "default": false, "config": "write_snpset_"}
+          },
+          "artifacts": [{"suffix": ".seg.fastbat", "condition": "every successful segment run"}, {"suffix": ".seg.snpset", "condition": "--write-snpset"}],
+          "oracle_tests": ["cli.legacy_commands.fastbat-seg", "cli.next_bat.artifacts"]
+        },
+        "mbat-gene": {
+          "spelling": "mbat gene",
+          "syntax": "gcta64 next mbat gene <ma> <gene-list> [options]",
+          "required_options": ["--out"],
+          "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "gene-list", "config": "gene_annotation_file_"}],
+          "options": {
+            "--window-kb": {"range": {"min": 0, "max": 1000}, "default": 50, "config": "window_size_ = kb * 1000"},
+            "--ld-cutoff": {"values": ["<finite r^2 > 0.01>"], "default": 0.9, "config": "sqrt(value) into ld_cutoff_"},
+            "--genomic-control": {"values": ["auto"], "value_range": {"min": 1, "max": 10}, "default": null, "config": "genomic_control_ and genomic_control_value_"},
+            "--write-snpset": {"values": [false, true], "default": false, "config": "write_snpset_"},
+            "--svd-gamma": {"values": ["<finite real > 0.8>"], "default": 0.9, "config": "svd_gamma_"},
+            "--print-all-p": {"values": [false, true], "default": false, "config": "print_all_p_"}
+          },
+          "artifacts": [{"suffix": ".gene.assoc.mbat", "condition": "every successful mBAT gene run"}, {"suffix": ".gene.snpset.mbat", "condition": "--write-snpset"}],
+          "oracle_tests": ["workflow.mbat", "cli.next_bat.artifacts"]
+        },
+        "mbat-set": {
+          "spelling": "mbat set",
+          "syntax": "gcta64 next mbat set <ma> <set-list> [options]",
+          "required_options": ["--out"],
+          "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "set-list", "config": "snpset_file_"}],
+          "options": {
+            "--ld-cutoff": {"values": ["<finite r^2 > 0.01>"], "default": 0.9, "config": "sqrt(value) into ld_cutoff_"},
+            "--genomic-control": {"values": ["auto"], "value_range": {"min": 1, "max": 10}, "default": null, "config": "genomic_control_ and genomic_control_value_"},
+            "--write-snpset": {"values": [false, true], "default": false, "config": "write_snpset_"},
+            "--svd-gamma": {"values": ["<finite real > 0.8>"], "default": 0.9, "config": "svd_gamma_"},
+            "--print-all-p": {"values": [false, true], "default": false, "config": "print_all_p_"}
+          },
+          "artifacts": [{"suffix": ".set.assoc.mbat", "condition": "every successful mBAT set run"}, {"suffix": ".set.snpset.mbat", "condition": "--write-snpset"}],
+          "oracle_tests": ["cli.legacy_commands.mbat-set", "cli.next_bat.artifacts"]
+        }
+      },
+      "error_oracle_tests": ["cli.next_bat.errors"],
+      "legacy_flags": {
+        "--fastBAT": {"kind": "composed", "new_cli": "fastbat gene|set|segment", "commands": ["gene", "set", "segment"], "reason": "the summary positional is shared and the companion option selects the action"},
+        "--fastBAT-gene-list": {"kind": "composed", "new_cli": "fastbat gene <ma> <gene-list>", "commands": ["gene"], "reason": "gene annotation becomes positional"},
+        "--fastBAT-set-list": {"kind": "composed", "new_cli": "fastbat set <ma> <set-list>", "commands": ["set"], "reason": "SNP set becomes positional"},
+        "--fastBAT-seg": {"kind": "composed", "new_cli": "fastbat segment <ma> [size]", "commands": ["segment"], "reason": "the trigger and optional size become the segment action"},
+        "--fastBAT-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["gene"]},
+        "--fastBAT-ld-cutoff": {"kind": "rename", "new_cli": "--ld-cutoff", "commands": ["gene", "set", "segment", "mbat-gene", "mbat-set"], "notes": "shared legacy r-squared modifier, transformed locally with sqrt"},
+        "--fastBAT-write-snpset": {"kind": "rename", "new_cli": "--write-snpset", "commands": ["gene", "set", "segment"]},
+        "--mBAT-combo": {"kind": "composed", "new_cli": "mbat gene|set", "commands": ["mbat-gene", "mbat-set"], "reason": "the summary positional is shared and the companion option selects the action"},
+        "--mBAT-gene-list": {"kind": "composed", "new_cli": "mbat gene <ma> <gene-list>", "commands": ["mbat-gene"], "reason": "gene annotation becomes positional"},
+        "--mBAT-set-list": {"kind": "composed", "new_cli": "mbat set <ma> <set-list>", "commands": ["mbat-set"], "reason": "SNP set becomes positional"},
+        "--mBAT-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["mbat-gene"]},
+        "--mBAT-svd-gamma": {"kind": "rename", "new_cli": "--svd-gamma", "commands": ["mbat-gene", "mbat-set"]},
+        "--mBAT-write-snpset": {"kind": "rename", "new_cli": "--write-snpset", "commands": ["mbat-gene", "mbat-set"]},
+        "--mBAT-print-all-p": {"kind": "rename", "new_cli": "--print-all-p", "commands": ["mbat-gene", "mbat-set"]}
+      },
+      "shared_legacy_flags": {
+        "--cojo-gc": {"new_cli": "--genomic-control", "role": "BAT genomic control mapped to local typed fields rather than LegacyCojoOptions", "owner": "cojo"}
+      },
+      "legacy_flag_prefixes": ["--fastBAT", "--mBAT"],
+      "legacy_flag_extras": [],
+      "expected_legacy_flag_count": 14,
+      "interactions": [
+        {
+          "id": "gene-set-segment-precedence",
+          "legacy": "gene, set, and segment triggers shared one summary option and dispatch silently preferred gene then set then segment",
+          "resolution": "one explicit action per invocation; companion files are positional and cannot be combined across actions",
+          "oracle_tests": ["cli.bat_cli", "cli.next_bat.artifacts"]
+        },
+        {
+          "id": "local-gc-and-ld",
+          "legacy": "GC came through COJO fields and mBAT read fastBAT's LD cutoff",
+          "resolution": "local typed GC and LD values feed both workflows directly; the legacy shared-flag capability remains byte-comparable",
+          "oracle_tests": ["cli.bat_cli", "cli.next_bat.artifacts"]
+        },
+        {
+          "id": "segment-size-default",
+          "legacy": "bare --fastBAT-seg selected 100 kb and an explicit size used [10,10000] kb",
+          "resolution": "optional segment positional has the same default and range",
+          "oracle_tests": ["cli.bat_cli", "cli.next_bat.artifacts"]
+        },
+        {
+          "id": "window-action-scope",
+          "legacy": "the gene workflows read their window fields; set/segment operations did not use them",
+          "resolution": "offer --window-kb only on gene actions and reject it elsewhere instead of accepting a no-op",
+          "oracle_tests": ["cli.bat_cli", "cli.next_bat.errors"]
+        }
+      ],
+      "required_interactions": ["gene-set-segment-precedence", "local-gc-and-ld", "segment-size-default", "window-action-scope"]
+    },
+    "acat": {
+      "spec": "docs/development/cli_redesign/bat.md",
+      "status": "migration",
+      "command_root": "acat",
+      "implementation_tests": ["cli.bat_cli", "cli.next_bat.artifacts", "cli.next_bat.errors"],
+      "notes": ["ACAT calls acat_func directly; --out is the complete filename and no normal log or genotype runtime is initialized."],
+      "input_rule": {"exactly_one": [], "required_options": ["--out", "--gene-list", "--snp-list"]},
+      "shared_options": ["--out"],
+      "commands": {
+        "run": {
+          "spelling": "acat",
+          "syntax": "gcta64 next acat --gene-list <file> --snp-list <file> --out <filename> [options]",
+          "required_options": ["--out", "--gene-list", "--snp-list"],
+          "options": {
+            "--max-maf": {"range": {"min": 0, "max": 0.5, "min_exclusive": true}, "default": 0.01, "config": "acat_func max_af"},
+            "--min-mac": {"range": {"min": 0}, "default": 20, "config": "acat_func min_sample"},
+            "--wind": {"range": {"min": 0}, "default": 0, "config": "acat_func extend_len in bp"}
+          },
+          "artifacts": [{"suffix": "(exact --out filename)", "condition": "every successful ACAT run; no suffix is appended and no normal log is written"}],
+          "oracle_tests": ["analysis.acat", "cli.next_bat.artifacts"]
+        }
+      },
+      "error_oracle_tests": ["error.acat_missing_input", "cli.next_bat.errors"],
+      "legacy_flags": {
+        "--acat": {"kind": "command_alias", "new_cli": "acat", "commands": ["run"]},
+        "--gene-list": {"kind": "rename", "new_cli": "--gene-list", "commands": ["run"]},
+        "--snp-list": {"kind": "rename", "new_cli": "--snp-list", "commands": ["run"]},
+        "--min-mac": {"kind": "rename", "new_cli": "--min-mac", "commands": ["run"]},
+        "--wind": {"kind": "rename", "new_cli": "--wind", "commands": ["run"]}
+      },
+      "shared_legacy_flags": {
+        "--max-maf": {"new_cli": "--max-maf", "role": "ACAT folded-MAF filter with an independent 0.01 default"}
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": ["--acat", "--gene-list", "--snp-list", "--min-mac", "--wind"],
+      "expected_legacy_flag_count": 5,
+      "interactions": [
+        {
+          "id": "complete-output-name",
+          "legacy": "the ACAT pre-scan treated --out as a complete filename and bypassed normal logger setup",
+          "resolution": "the typed ACAT runner calls acat_func before prepare_next_runtime, so no .log suffix or genotype log is introduced",
+          "oracle_tests": ["cli.bat_cli", "cli.next_bat.artifacts", "cli.next_bat.errors"]
+        },
+        {
+          "id": "acat-filter-defaults",
+          "legacy": "ACAT used max-maf 0.01, min-mac 20, and wind 0 independently of genotype filters",
+          "resolution": "typed defaults match those values and reject negative/non-finite inputs before calling acat_func",
+          "oracle_tests": ["analysis.acat", "cli.bat_cli", "cli.next_bat.artifacts"]
+        }
+      ],
+      "required_interactions": ["complete-output-name", "acat-filter-defaults"]
     }
   }
 }

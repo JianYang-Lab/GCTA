@@ -7,7 +7,10 @@ under `families` declares its commands, the mapping of its legacy flags, the
 shared option slice, the key legacy interactions, and the existing oracle
 ctests that pin the underlying behavior, plus the audit metadata (command
 root, legacy flag expectations, required interactions) that keeps this auditor
-family-agnostic. The audit reuses the parser inventory and ctest inventory of
+family-agnostic. A command may override its target `spelling` for actionless or
+multi-root families and use `positionals` when it takes more than one argument;
+an empty `exactly_one` list represents commands without an exclusive input pair.
+The audit reuses the parser inventory and ctest inventory of
 audit_cli_ledger.py so all ledgers share one source of truth. Status
 "spec-only" requires the spec to declare its unimplemented state; statuses
 "migration" and "implemented" additionally require the spec to declare their
@@ -54,9 +57,9 @@ def audit_input_rule(name, family, errors):
     accepted = shared | {
         option for command in family.get("commands", {}).values() for option in command.get("options", {})
     }
-    options = input_rule.get("exactly_one")
-    if not isinstance(options, list) or not options:
-        errors.append(f"{name}: input_rule.exactly_one must be a non-empty list")
+    options = input_rule.get("exactly_one", [])
+    if not isinstance(options, list):
+        errors.append(f"{name}: input_rule.exactly_one must be a list")
     for option in options or []:
         if option not in accepted:
             errors.append(f"{name}: input_rule.exactly_one option {option} is not a new-CLI option")
@@ -93,12 +96,15 @@ def audit_commands(name, family, errors):
     for cname, command in sorted(commands.items()):
         if command.get("required_options") != required:
             errors.append(f"{name}: {cname}: required_options must match input_rule.required_options")
-        positional = command.get("positional")
-        if positional is not None:
+        if "positional" in command and "positionals" in command:
+            errors.append(f"{name}: {cname}: positional and positionals are mutually exclusive")
+        if "positionals" in command and not isinstance(command["positionals"], list):
+            errors.append(f"{name}: {cname}: positionals must be a list")
+        for positional in command_positionals(command):
             if not isinstance(positional, dict) or not positional.get("name"):
-                errors.append(f"{name}: {cname}: positional must name its argument")
+                errors.append(f"{name}: {cname}: every positional must name its argument")
             elif not positional.get("config"):
-                errors.append(f"{name}: {cname}: positional lacks its typed config mapping")
+                errors.append(f"{name}: {cname}: positional {positional.get('name')} lacks its typed config mapping")
         options = command.get("options")
         if not isinstance(options, dict):
             errors.append(f"{name}: {cname}: options table must be an object")
@@ -147,6 +153,20 @@ def audit_commands(name, family, errors):
             errors.append(f"{name}: {cname}: no oracle ctest mapping")
 
 
+def command_positionals(command):
+    """Normalize the legacy single-positional spelling and the multi-positional form."""
+    if "positionals" in command:
+        positionals = command["positionals"]
+        return positionals if isinstance(positionals, list) else []
+    positional = command.get("positional")
+    return [positional] if positional is not None else []
+
+
+def command_spelling(family, name, command):
+    """Target command spelling; the override covers actionless and multi-root families."""
+    return command.get("spelling", f"{family.get('command_root', '')} {name}".strip())
+
+
 def audit_legacy_flags(name, family, legacy, errors):
     # A family either matches its legacy flags by prefix or, when the shared
     # prefix would over-claim (for example --make-grm also matches the part,
@@ -180,7 +200,6 @@ def audit_legacy_flags(name, family, legacy, errors):
     universe = command_option_universe(family)
     shared = set(family.get("shared_options", []))
     commands = family.get("commands", {})
-    command_root = family.get("command_root", "")
     for flag, entry in sorted(entries.items()):
         kind = entry.get("kind")
         if kind not in FLAG_KINDS:
@@ -206,8 +225,9 @@ def audit_legacy_flags(name, family, legacy, errors):
         if not target:
             errors.append(f"{name}: {flag}: {kind} lacks its new_cli spelling")
         elif kind == "command_alias":
-            if not new_cli.startswith(f"{command_root} {mapped[0]}"):
-                errors.append(f"{name}: {flag}: command_alias must spell '{command_root} <command>'")
+            expected = command_spelling(family, mapped[0], commands[mapped[0]])
+            if not new_cli.startswith(expected):
+                errors.append(f"{name}: {flag}: command_alias must spell '{expected}'")
         elif kind == "composed":
             reachable = {
                 command: set(commands[command].get("options", {}))
@@ -368,10 +388,11 @@ def audit_spec(source, name, family, tests, errors):
     commands = family.get("commands", {})
     if isinstance(command_root, str) and isinstance(commands, dict):
         for cname, command in commands.items():
-            spelling = f"{command_root} {cname}"
-            positional = command.get("positional")
-            if isinstance(positional, dict) and positional.get("name"):
-                spelling = f"{spelling} <{positional['name']}>"
+            spelling = command_spelling(family, cname, command)
+            for positional in command_positionals(command):
+                if isinstance(positional, dict) and positional.get("name"):
+                    argument = positional["name"]
+                    spelling = f"{spelling} [{argument}]" if positional.get("optional") else f"{spelling} <{argument}>"
             if spelling not in text:
                 errors.append(f"{name}: spec does not mention the command '{spelling}'")
 

@@ -28,6 +28,7 @@
 #include "analysis/he/HEAnalysis.h"
 #include "analysis/ld/LDWorkflow.h"
 #include "analysis/fastbat/MBATWorkflow.h"
+#include "analysis/fastbat/acat.hpp"
 #include "analysis/mlma/MLMAWorkflow.h"
 #include "analysis/pca/PCA.h"
 #include "analysis/pca/PCAdjustWorkflow.h"
@@ -37,6 +38,7 @@
 #include "analysis/reml/SNPBLUPWorkflow.h"
 #include "analysis/reml/UnivariateREMLWorkflow.h"
 
+#include "cli/BatCli.h"
 #include "cli/CojoCli.h"
 #include "cli/GrmCli.h"
 #include "cli/HeCli.h"
@@ -45,6 +47,7 @@
 #include "cli/NextOptions.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
+#include "cli/PopulationCli.h"
 #include "cli/RemlCli.h"
 
 #include "data/individual/GenotypeData.h"
@@ -983,6 +986,137 @@ int cli::run_next_mlma(int argc, char* argv[]) {
     prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
     run_mlma_command(parsed.command_);
     return 0;
+}
+
+int cli::run_next_population(int argc, char* argv[]) {
+    const cli::PopulationParseResult parsed = cli::parse_population_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_population_command(parsed.command_);
+    return 0;
+}
+
+int cli::run_next_bat(int argc, char* argv[]) {
+    const cli::BatParseResult parsed = cli::parse_bat_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
+    if (parsed.command_.action_ == cli::BatAction::Acat) {
+        acat_func(parsed.command_.gene_list_file_.c_str(), parsed.command_.snp_list_file_.c_str(),
+                  parsed.command_.max_maf_, parsed.command_.min_mac_, parsed.command_.window_size_,
+                  parsed.command_.runtime_.out_.c_str());
+        return 0;
+    }
+
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_bat_command(parsed.command_);
+    return 0;
+}
+
+void run_population_command(const cli::PopulationCommand& command) {
+    LegacyInvocation invocation;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
+    apply_next_autosome(invocation.data_);
+
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_, invocation.data_.out_);
+    read_bfile_genotypes(invocation, genotype_data);
+
+    if (command.action_ == cli::PopulationAction::Paa || command.action_ == cli::PopulationAction::Ibc ||
+        command.action_ == cli::PopulationAction::Fst) {
+        PopulationWorkflow::Options options;
+        options.operation_ = command.action_ == cli::PopulationAction::Paa   ? PopulationWorkflow::Operation::Paa
+                             : command.action_ == cli::PopulationAction::Ibc ? PopulationWorkflow::Operation::Ibc
+                                                                             : PopulationWorkflow::Operation::Fst;
+        options.ancestral_allele_file_ = command.ancestral_allele_file_;
+        options.include_all_ = command.include_all_;
+        options.subpopulation_file_ = command.subpopulation_file_;
+        PopulationWorkflow workflow(std::move(genotype_data), std::move(options));
+        workflow.run();
+        return;
+    }
+
+    if (command.action_ == cli::PopulationAction::GwasAdjustPc) {
+        PCAdjustWorkflow::Options options;
+        options.list_file_ = command.list_file_;
+        options.pc_file_ = command.pc_file_;
+        options.frequency_threshold_ = FREQ_THRESH;
+        options.window_size_ = command.window_kb_;
+        PCAdjustWorkflow workflow(std::move(genotype_data), std::move(options));
+        workflow.run();
+        return;
+    }
+
+    PCProjectWorkflow::Options options;
+    options.operation_ = command.action_ == cli::PopulationAction::PcLoad ? PCProjectWorkflow::Operation::PcLoading
+                                                                          : PCProjectWorkflow::Operation::Project;
+    options.pc_file_ = command.pc_file_;
+    options.project_file_ = command.project_file_;
+    options.project_n_ = command.project_n_;
+    PCProjectWorkflow workflow(std::move(genotype_data), std::move(options));
+    workflow.run();
+}
+
+void run_bat_command(const cli::BatCommand& command) {
+    LegacyInvocation invocation;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
+    apply_next_autosome(invocation.data_);
+
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_, invocation.data_.out_);
+    read_bfile_genotypes(invocation, genotype_data);
+
+    if (command.action_ == cli::BatAction::FastBatGene || command.action_ == cli::BatAction::FastBatSet ||
+        command.action_ == cli::BatAction::FastBatSegment) {
+        SBATWorkflow::Options options;
+        options.operation_ = command.action_ == cli::BatAction::FastBatGene  ? SBATWorkflow::Operation::Gene
+                             : command.action_ == cli::BatAction::FastBatSet ? SBATWorkflow::Operation::Set
+                                                                             : SBATWorkflow::Operation::Segment;
+        options.summary_file_ = command.summary_file_;
+        options.gene_annotation_file_ = command.gene_annotation_file_;
+        options.snpset_file_ = command.snpset_file_;
+        options.window_size_ = command.window_kb_ * 1000;
+        options.segment_size_ = command.segment_size_kb_ * 1000;
+        options.ld_cutoff_ = std::sqrt(command.ld_rsq_cutoff_);
+        options.write_snpset_ = command.write_snpset_;
+        options.genomic_control_ = command.genomic_control_;
+        options.genomic_control_value_ = command.genomic_control_value_;
+        options.frequency_threshold_ = FREQ_THRESH;
+        SBATWorkflow workflow(std::move(genotype_data), std::move(options));
+        workflow.run();
+        return;
+    }
+
+    if (command.action_ == cli::BatAction::Acat) LOGGER.e(0, "ACAT does not use the genotype workflow runner");
+
+    MBATWorkflow::Options options;
+    options.operation_ = command.action_ == cli::BatAction::MBatGene ? MBATWorkflow::Operation::Gene
+                                                                     : MBATWorkflow::Operation::Set;
+    options.summary_file_ = command.summary_file_;
+    options.gene_annotation_file_ = command.gene_annotation_file_;
+    options.snpset_file_ = command.snpset_file_;
+    options.window_size_ = command.window_kb_ * 1000;
+    options.svd_gamma_ = command.svd_gamma_;
+    options.ld_cutoff_ = std::sqrt(command.ld_rsq_cutoff_);
+    options.write_snpset_ = command.write_snpset_;
+    options.print_all_p_ = command.print_all_p_;
+    options.genomic_control_ = command.genomic_control_;
+    options.genomic_control_value_ = command.genomic_control_value_;
+    options.frequency_threshold_ = FREQ_THRESH;
+    MBATWorkflow workflow(std::move(genotype_data), std::move(options));
+    workflow.run();
 }
 
 void run_cojo_command(const cli::CojoCommand& command) {

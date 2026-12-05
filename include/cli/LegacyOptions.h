@@ -1,10 +1,12 @@
 #pragma once
 
 namespace cli {
+struct BatCommand;
 struct CojoCommand;
 struct GrmCommand;
 struct HeCommand;
 struct MlmaCommand;
+struct PopulationCommand;
 struct RemlCommand;
 } // namespace cli
 
@@ -43,3 +45,11 @@ void run_he_command(const cli::HeCommand& command);
 // Runtime errors keep the legacy diagnostics and exit code; usage errors
 // never reach this function.
 void run_mlma_command(const cli::MlmaCommand& command);
+
+// Runs one parsed population/PC command through the shared PLINK loader and
+// its existing workflow. Usage errors never reach this function.
+void run_population_command(const cli::PopulationCommand& command);
+
+// Runs one parsed fastBAT/mBAT command through the shared PLINK loader and its
+// existing workflow; ACAT is dispatched directly by run_next_bat instead.
+void run_bat_command(const cli::BatCommand& command);

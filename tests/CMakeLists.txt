@@ -711,6 +711,10 @@ gcta_add_unit_test(cli.grm_cli grm_cli_test LIBRARIES grmcli)
 
 gcta_add_unit_test(cli.grm_input_cli grm_input_cli_test LIBRARIES grmcli)
 
+gcta_add_unit_test(cli.population_cli population_cli_test LIBRARIES populationcli)
+
+gcta_add_unit_test(cli.bat_cli bat_cli_test LIBRARIES batcli)
+
 gcta_add_unit_test(cli.reml_cli reml_cli_test LIBRARIES remlcli)
 
 gcta_add_unit_test(cli.he_cli he_cli_test LIBRARIES hecli)
@@ -865,6 +869,16 @@ gcta_add_regression_test(cli.next_grm.operations test_new_grm_cli.py operations 
 gcta_add_regression_test(cli.next_grm.operation_errors test_new_grm_cli.py operation_errors integration)
 set_tests_properties(cli.next_grm.operations PROPERTIES TIMEOUT 600)
 set_tests_properties(cli.next_grm.operation_errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_population_pc.artifacts test_new_population_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_population_pc.errors test_new_population_cli.py errors integration)
+set_tests_properties(cli.next_population_pc.artifacts PROPERTIES TIMEOUT 300)
+set_tests_properties(cli.next_population_pc.errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_bat.artifacts test_new_bat_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_bat.errors test_new_bat_cli.py errors integration)
+set_tests_properties(cli.next_bat.artifacts PROPERTIES TIMEOUT 300)
+set_tests_properties(cli.next_bat.errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(cli.next_reml.univariate test_new_reml_cli.py univariate integration)
 gcta_add_regression_test(cli.next_reml.bivariate test_new_reml_cli.py bivariate integration)
