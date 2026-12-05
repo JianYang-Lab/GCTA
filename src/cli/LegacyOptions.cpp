@@ -70,11 +70,13 @@
 #include "data/individual/formats/RawIllumina.h"
 
 #include "infra/Logger.h"
+#include "infra/memory_info.h"
 #include "infra/numeric_backend.h"
 
 #include <omp.h>
 
 #include <charconv>
+#include <cmath>
 #include <cstring>
 #include <iostream>
 #include <limits>
@@ -821,12 +823,18 @@ void dispatch_legacy_invocation(LegacyInvocation& invocation) {
     delete pter_gcta;
 }
 
+// Whether the current next run passed --verbose. prepare_next_runtime records
+// it and cli::finish_next consumes it, because the runner signatures carry
+// only the typed commands.
+bool next_verbose_report = false;
+
 // Prepares the process runtime for one new-CLI next run: the explicit
 // --threads value wins, else OMP_NUM_THREADS, else 1; the choice is pinned
 // into the environment before OpenMP reads it and the log opens beside the
 // output prefix. New next runners share this; the legacy option()/main path
 // keeps its own runtime setup.
-void prepare_next_runtime(const std::string& out, int threads) {
+void prepare_next_runtime(const std::string& out, int threads, bool verbose) {
+    next_verbose_report = verbose;
     int thread_num = threads;
     if (thread_num <= 0) {
         thread_num = 1;
@@ -1077,6 +1085,22 @@ std::string expand_fastgwa_file_list(const std::string& flag, const std::string&
 
 } // namespace
 
+// Closes one successful next-family run: with --verbose it prints the same
+// peak and virtual memory report as the legacy main path, then returns the
+// run's exit code. Help output, usage errors and the independent ACAT
+// early-exit return before this point, so they never print the report.
+int cli::finish_next(int exit_code) {
+    #ifdef __linux__
+    if (next_verbose_report) {
+        float vmem = roundf(1000.0 * get_vm_peak_kb() / 1024 / 1024) / 1000.0;
+        float mem = roundf(1000.0 * get_mem_peak_kb() / 1024 / 1024) / 1000.0;
+        LOGGER.setprecision(3);
+        LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
+    }
+    #endif
+    return exit_code;
+}
+
 int cli::run_next_blup_snp(int argc, char* argv[]) {
     if (argc < 3 || std::string(argv[2]) != "blup-snp") {
         LOGGER.m(0, "Error: next requires gcta64 next blup-snp <indi-blup-file> [options]");
@@ -1091,9 +1115,10 @@ int cli::run_next_blup_snp(int argc, char* argv[]) {
         LOGGER.m(0, "Error: " + parsed.error_message_);
         return 2;
     }
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_blup_snp_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_cojo(int argc, char* argv[]) {
@@ -1115,9 +1140,10 @@ int cli::run_next_cojo(int argc, char* argv[]) {
 
     // Help and usage errors returned above; from here on the run behaves like
     // the legacy dispatch with the log beside the output prefix.
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_cojo_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_grm(int argc, char* argv[]) {
@@ -1137,9 +1163,10 @@ int cli::run_next_grm(int argc, char* argv[]) {
 
     // Help and usage errors returned above; from here on the run behaves like
     // the legacy dispatch with the log beside the output prefix.
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_grm_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_reml(int argc, char* argv[]) {
@@ -1161,9 +1188,10 @@ int cli::run_next_reml(int argc, char* argv[]) {
 
     // Help and usage errors returned above; from here on the run behaves like
     // the legacy dispatch with the log beside the output prefix.
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_reml_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_he(int argc, char* argv[]) {
@@ -1185,9 +1213,10 @@ int cli::run_next_he(int argc, char* argv[]) {
 
     // Help and usage errors returned above; from here on the run behaves like
     // the legacy dispatch with the log beside the output prefix.
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_he_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_mlma(int argc, char* argv[]) {
@@ -1208,9 +1237,10 @@ int cli::run_next_mlma(int argc, char* argv[]) {
 
     // Help and usage errors returned above; from here on the run behaves like
     // the legacy dispatch with the log beside the output prefix.
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_mlma_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_fastgwa(int argc, char* argv[]) {
@@ -1230,9 +1260,10 @@ int cli::run_next_fastgwa(int argc, char* argv[]) {
         return 2;
     }
 
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_fastgwa_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_population(int argc, char* argv[]) {
@@ -1246,9 +1277,10 @@ int cli::run_next_population(int argc, char* argv[]) {
         return 2;
     }
 
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_population_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_bat(int argc, char* argv[]) {
@@ -1269,9 +1301,10 @@ int cli::run_next_bat(int argc, char* argv[]) {
         return 0;
     }
 
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_bat_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 void run_population_command(const cli::PopulationCommand& command) {
@@ -1380,10 +1413,11 @@ int cli::run_next_ld(int argc, char* argv[]) {
         LOGGER.m(0, "Error: " + parsed.error_message_);
         return 2;
     }
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     if (parsed.command_.action_ == cli::LdAction::Matrix) run_ld_matrix_command(parsed.command_);
     else run_ld_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_simu(int argc, char* argv[]) {
@@ -1400,9 +1434,10 @@ int cli::run_next_simu(int argc, char* argv[]) {
         LOGGER.m(0, "Error: " + parsed.error_message_);
         return 2;
     }
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_simulation_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_hapmap_distance(int argc, char* argv[]) {
@@ -1419,9 +1454,10 @@ int cli::run_next_hapmap_distance(int argc, char* argv[]) {
         LOGGER.m(0, "Error: " + parsed.error_message_);
         return 2;
     }
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_hapmap_distance_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_mr(int argc, char* argv[]) {
@@ -1438,11 +1474,12 @@ int cli::run_next_mr(int argc, char* argv[]) {
         LOGGER.m(0, "Error: " + parsed.error_message_);
         return 2;
     }
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     configure_mr_reference(parsed.command_);
     if (parsed.command_.action_ == cli::MrAction::Gsmr) run_gsmr_analysis(parsed.command_.options_);
     else run_mtcojo_analysis(parsed.command_.options_);
-    return 0;
+    return finish_next(0);
 }
 
 int cli::run_next_eqtl(int argc, char* argv[]) {
@@ -1459,10 +1496,11 @@ int cli::run_next_eqtl(int argc, char* argv[]) {
         LOGGER.m(0, "Error: " + parsed.error_message_);
         return 2;
     }
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     if (parsed.command_.action_ == cli::EqtlAction::Erm) run_erm_analysis(parsed.command_.erm_);
     else run_ecojo_analysis(parsed.command_.ecojo_);
-    return 0;
+    return finish_next(0);
 }
 
 void run_blup_snp_command(const cli::BlupSnpCommand& command) {
@@ -1495,9 +1533,10 @@ int cli::run_next_data(int argc, char* argv[]) {
         LOGGER.m(0, "Error: " + parsed.error_message_);
         return 2;
     }
-    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_,
+                         parsed.command_.runtime_.verbose_);
     run_data_command(parsed.command_);
-    return 0;
+    return finish_next(0);
 }
 
 void run_cojo_command(const cli::CojoCommand& command) {

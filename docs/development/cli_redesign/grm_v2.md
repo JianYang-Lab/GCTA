@@ -24,7 +24,11 @@ data. Runtime analysis failures retain the existing diagnostics and exit 1
 with a log. Every explicit real, including `--sparse-cutoff`, `--geno` and
 `--set-value`, must be finite; NaN and Inf are usage errors. `--out <prefix>`
 and `--threads <1..1000>` are accepted by both commands, with `--out`
-required.
+required. `--verbose` rides with the shared runtime slice: after a successful
+runner it prints the same "Peak memory: <mem> GB; Virtual memory: <vmem> GB."
+report as the legacy main path, stays off by default, and help output and
+usage errors never print it (pinned by the `bare_additive`/`bare_dominance`
+differential rows).
 
 ## v2 mode selection
 
@@ -159,9 +163,18 @@ additive/dominance autosome forcing and the X-chromosome selection.
 
 Legacy flag ownership in the ledger:
 
-- `grm_v2` exclusively claims the five previously unclaimed spellings
-  `--make-grm-part`, `--make-grm-d-part`, `--make-grm-xchr-part`,
-  `--make-bK-sparse` and `--sparse-cutoff`.
+- `grm_v2` exclusively claims the nine parser spellings `--make-grm-part`,
+  `--make-grm-d-part`, `--make-grm-xchr-part`, `--make-bK-sparse`,
+  `--sparse-cutoff`, `--make-grm-d`, `--noblas`, `--num-vec` and
+  `--trace-exact`. `--make-grm-d` is the bare dense dominance trigger,
+  expressed as `build --dominance --part 1 1`; `--noblas`, `--num-vec` and
+  `--trace-exact` are evidenced no-ops (the v2 parser lists them, no v2 code
+  consumes them, and `cli.v2_flags.allowlisted_noops` pins the identical
+  output with and without each flag).
+- The bare `--make-grm` and `--make-grm-xchr` construction triggers stay
+  owned by `grm_build`; this family records their dense v2 roles in
+  `shared_legacy_flags`: the bare additive trigger is the full-sample
+  `--part 1 1` run, and the bare X trigger is `--xchr --part 1 1`.
 - `--make-bK` stays owned by `grm_input` (dense threshold role); its
   two-value custom-value form is consumed here through `--set-value`.
 - `--make-grm-alg` stays owned by `grm_build`; the v2 builder consumes the
@@ -183,12 +196,15 @@ construction workflow is never used as a baseline for the v2 paths.
 |---|---|---|
 | `--part 3 1` / `3 3` (first/last index) | `--make-grm-part` | `part_first`, `part_last` |
 | zero-padded suffix (12/1 → `.part_12_01`) | `--make-grm-part 12 1` | `part_zero_padded` |
+| bare `--make-grm` (dense full sample, `--part 1 1`) + `--verbose` report | bare `--make-grm` | `bare_additive` |
+| bare `--make-grm-d` (dense dominance, `--part 1 1 --dominance`) | bare `--make-grm-d` | `bare_dominance` |
 | `--part` + `--dominance` | `--make-grm-d-part` | `dominance_part` |
 | `--part` + `--algorithm 1` | `--make-grm-part` + `--make-grm-alg` | `algorithm_part` |
 | shared filters (`--extract`, `--maf`, `--remove`) | same flags with `--make-grm-part` | `shared_filters_part` |
 | `--geno` | `--geno` with `--make-grm-part` | `geno_part` |
 | `--autosome-num` + `--autosome` | same flags with `--make-grm-part` | `autosome_num_part` |
 | `--part` + `--xchr` + `--xchr-dc 0` + `--update-sex` | `--make-grm-xchr-part` + `--dc 0` | `xchr_part` |
+| bare `--make-grm-xchr` + `--update-sex` + `--dc 0` (`--part 1 1 --xchr`) | bare `--make-grm-xchr` + `--dc 0` | `bare_xchr` |
 | bare `--sparse-cutoff` (default 0.05) | `--make-grm --sparse-cutoff` | `sparse_default` |
 | explicit `--sparse-cutoff 0.2` | `--make-grm --sparse-cutoff 0.2` | `sparse_explicit` |
 | `--part` + `--sparse-cutoff` | `--make-grm-part` + `--sparse-cutoff` | `part_sparse` |

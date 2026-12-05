@@ -16,6 +16,7 @@ void add_out_option(CLI::App& app, RuntimeOptions& options) {
 void add_threads_option(CLI::App& app, RuntimeOptions& options) {
     app.add_option("--threads", options.threads_, "Number of threads")
         ->check(CLI::Range(1, 1000));
+    app.add_flag("--verbose", options.verbose_, "Print the peak and virtual memory after a successful run");
 }
 
 void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options, bool allow_chr_range) {

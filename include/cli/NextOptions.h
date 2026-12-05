@@ -10,11 +10,12 @@ class App;
 namespace cli {
 
 // Runtime slice shared by the new `next` command families: the required
-// output prefix and the OpenMP thread override (0 = follow OMP_NUM_THREADS,
-// otherwise 1).
+// output prefix, the OpenMP thread override (0 = follow OMP_NUM_THREADS,
+// otherwise 1) and the --verbose peak-memory report of the shared runner.
 struct RuntimeOptions {
     std::string out_;
     int threads_ = 0; // 0 = default: OMP_NUM_THREADS, otherwise 1
+    bool verbose_ = false;
 };
 
 // Genotype input slice shared by the new `next` command families, mirroring
@@ -65,7 +66,9 @@ struct DosageOptionValues {
 // validators and defaults as the COJO parser. The header only forward
 // declares CLI::App so callers never include CLI11. --out and --threads are
 // separate helpers so a command can keep the legacy option order in its help
-// output (out before the input slice, threads after it).
+// output (out before the input slice, threads after it). --verbose rides with
+// the threads helper, so the independent ACAT early-exit — which registers
+// neither — never accepts it and never prints the memory report.
 void add_out_option(CLI::App& app, RuntimeOptions& options);
 void add_threads_option(CLI::App& app, RuntimeOptions& options);
 void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options,

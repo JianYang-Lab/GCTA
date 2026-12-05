@@ -104,14 +104,20 @@ def part_artifacts(total, index, dominance=False):
     return (f"{stem}.grm.bin", f"{stem}.grm.N.bin", f"{stem}.grm.id")
 
 
-def check_v2_pair(gcta, work, name, action, old_arguments, new_arguments, suffixes, threads=1, reference=None):
+def check_v2_pair(
+    gcta, work, name, action, old_arguments, new_arguments, suffixes, threads=1, reference=None, old_suffixes=None
+):
     """One v2 differential row: raw trigger flags against the typed command.
 
     The old side runs the in-tree binary, the new side runs `next grm`; when
     `reference` is set, the same raw invocation also runs on the pinned legacy
     reference binary and its primary artifacts must match the typed output
     byte for byte as well, so the typed entry point stays identical to the
-    historical v2 implementation.
+    historical v2 implementation. `old_suffixes` names the raw side's primary
+    artifacts when they differ from the typed side's `suffixes`: the bare v2
+    triggers write unsuffixed artifacts while the typed `--part 1 1` rows
+    append the partition stem, so each side compares through its own real
+    suffix, positionally paired.
     """
     old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
     new_prefix = run_gcta(
@@ -125,14 +131,16 @@ def check_v2_pair(gcta, work, name, action, old_arguments, new_arguments, suffix
     ref_prefix = None
     if reference:
         ref_prefix = run_gcta(reference, work, f"{name}_reference", old_arguments, threads=threads)
-    for suffix in suffixes:
-        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
-        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
-        assert old_bytes == new_bytes, f"Artifact mismatch for {action}{suffix}: {old_prefix} vs {new_prefix}"
+    for old_suffix, new_suffix in zip(old_suffixes or suffixes, suffixes, strict=True):
+        old_bytes = Path(f"{old_prefix}{old_suffix}").read_bytes()
+        new_bytes = Path(f"{new_prefix}{new_suffix}").read_bytes()
+        assert old_bytes == new_bytes, (
+            f"Artifact mismatch for {action}{new_suffix}: {old_prefix}{old_suffix} vs {new_prefix}{new_suffix}"
+        )
         if ref_prefix:
-            ref_bytes = Path(f"{ref_prefix}{suffix}").read_bytes()
+            ref_bytes = Path(f"{ref_prefix}{old_suffix}").read_bytes()
             assert new_bytes == ref_bytes, (
-                f"Pinned-reference mismatch for {action}{suffix}: {new_prefix} vs {ref_prefix}"
+                f"Pinned-reference mismatch for {action}{new_suffix}: {new_prefix}{new_suffix} vs {ref_prefix}"
             )
     print(f"Passed next grm {action} v2 equivalence: {name}")
     return old_prefix, new_prefix
@@ -398,14 +406,19 @@ def check_v2_artifacts(gcta, work, reference=None):
     """Differentials of the typed v2 builder and pruner against the raw v2 flags.
 
     The old side is the raw v2 trigger spelling (`--make-grm-part`,
-    `--make-grm-d-part`, `--make-grm-xchr-part`, `--make-grm` with
+    `--make-grm-d-part`, `--make-grm-xchr-part`, the bare `--make-grm`,
+    `--make-grm-d` and `--make-grm-xchr` dense triggers, `--make-grm` with
     `--sparse-cutoff`, `--make-bK-sparse`, the two-value `--make-bK`), the new
     side is `next grm build --part/--sparse-cutoff` and
     `next grm prune-big-k --sparse/--set-value`. Both sides run the same v2
     module, so every primary artifact is byte-identical, including the
     partition suffix the new parser appends to the output prefix before the
-    log opens. With `reference`, the raw side additionally runs on the pinned
-    legacy reference binary and must reproduce the typed artifacts exactly.
+    log opens; the bare-trigger rows compare each side's own real suffix
+    through `old_suffixes`. The `bare_additive` row also carries `--verbose`
+    and pins the shared peak-memory report; the `bare_dominance` row pins the
+    default-off behavior. With `reference`, the raw side additionally runs on
+    the pinned legacy reference binary and must reproduce the typed artifacts
+    exactly.
     """
     prefix = make_fixture(work)
     file_list = make_split_fixtures(work)
@@ -413,8 +426,10 @@ def check_v2_artifacts(gcta, work, reference=None):
     remove = Path(work) / "input" / "v2_remove.txt"
     remove.write_text("F1 I6\n", encoding="utf-8")
 
-    def pair(work_dir, name, action, old_arguments, new_arguments, suffixes, threads=1):
-        return check_v2_pair(gcta, work_dir, name, action, old_arguments, new_arguments, suffixes, threads, reference)
+    def pair(work_dir, name, action, old_arguments, new_arguments, suffixes, threads=1, old_suffixes=None):
+        return check_v2_pair(
+            gcta, work_dir, name, action, old_arguments, new_arguments, suffixes, threads, reference, old_suffixes
+        )
 
     pair(
         work,
@@ -443,6 +458,33 @@ def check_v2_artifacts(gcta, work, reference=None):
         ["--bfile", prefix, "--part", 12, 1],
         part_artifacts(12, 1),
     )
+    # The bare v2 triggers are the dense full-sample rows of the same builder:
+    # the raw side writes unsuffixed artifacts while `--part 1 1` appends the
+    # partition stem, so each side compares through its own real suffix. The
+    # additive row carries --verbose and pins the shared peak-memory report;
+    # the dominance row keeps the flag off and pins the default behavior.
+    pair(
+        work,
+        "bare_additive",
+        "build",
+        ["--bfile", prefix, "--make-grm"],
+        ["--bfile", prefix, "--part", 1, 1, "--verbose"],
+        part_artifacts(1, 1),
+        old_suffixes=(".grm.bin", ".grm.N.bin", ".grm.id"),
+    )
+    console = (work / "bare_additive_next.console").read_text(encoding="utf-8")
+    assert "Peak memory:" in console and "; Virtual memory: " in console, console
+    pair(
+        work,
+        "bare_dominance",
+        "build",
+        ["--bfile", prefix, "--make-grm-d"],
+        ["--bfile", prefix, "--part", 1, 1, "--dominance"],
+        part_artifacts(1, 1, dominance=True),
+        old_suffixes=(".d.grm.bin", ".d.grm.N.bin", ".d.grm.id"),
+    )
+    console = (work / "bare_dominance_next.console").read_text(encoding="utf-8")
+    assert "Peak memory" not in console, "--verbose must stay off by default"
     pair(
         work,
         "dominance_part",
@@ -531,6 +573,17 @@ def check_v2_artifacts(gcta, work, reference=None):
         ["--bfile", x_prefix, "--make-grm-xchr-part", 2, 1, "--update-sex", sex_file, "--dc", 0],
         ["--bfile", x_prefix, "--part", 2, 1, "--xchr", "--update-sex", sex_file, "--xchr-dc", 0],
         part_artifacts(2, 1),
+        threads=4,
+    )
+    # The bare X trigger with the same sex and dosage-compensation input.
+    pair(
+        x_work,
+        "bare_xchr",
+        "build",
+        ["--bfile", x_prefix, "--make-grm-xchr", "--update-sex", sex_file, "--dc", 0],
+        ["--bfile", x_prefix, "--part", 1, 1, "--xchr", "--update-sex", sex_file, "--xchr-dc", 0],
+        part_artifacts(1, 1),
+        old_suffixes=(".grm.bin", ".grm.N.bin", ".grm.id"),
         threads=4,
     )
 

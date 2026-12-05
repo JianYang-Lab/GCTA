@@ -24,6 +24,16 @@ maps to and the role it plays; exactly-one ownership stays reserved for
 `legacy_flags`, so a shared flag is either claimed by one owner family (the
 entry names it in `owner`) or claimed by none yet (a later slice adopts it).
 
+Some runtime capabilities are mounted by every family that registers the
+shared next runtime slice and belong to no single family: the top-level
+`shared_runtime_flags` object names each such parser flag, the families that
+carry it and the oracle ctests that pin the behavior. Such an entry must not
+duplicate a family-exclusive `legacy_flags` claim. The audit also closes the
+inventory: the union of the family `legacy_flags` and `shared_legacy_flags`
+sets plus `shared_runtime_flags` must cover every flag of the combined
+v2/legacy parser catalogue exactly, so no parser spelling is silently
+unreferenced and no ledger entry names a flag that no parser accepts.
+
 Most families use the legacy-driver flag catalogue. A family implemented by the
 v2 modules instead declares `legacy_flag_catalog: "v2"`; its exclusive and
 shared flags are then checked against the opaque v2 declarations without
@@ -325,6 +335,74 @@ def audit_flag_ownership(families, legacy, errors, v2=None):
             errors.append(f"legacy flag {flag} is claimed by multiple families: {', '.join(claiming)}")
 
 
+def audit_shared_runtime_flags(ledger, families, legacy, v2, union_flags, tests, errors):
+    """Audit the top-level runtime capabilities shared by every runtime family.
+
+    A flag registered by the shared next runtime slice of every family that
+    mounts it (for example --verbose) belongs to no single family catalogue,
+    so the ledger records it top level: the parser spelling, the new-CLI
+    mapping, the families that carry it and the oracle ctests that pin the
+    behavior. Entries must not duplicate a family-exclusive legacy_flags
+    claim. Returns the covered flags for the inventory audit.
+    """
+    entries = ledger.get("shared_runtime_flags")
+    if not isinstance(entries, dict) or not entries:
+        errors.append("shared_runtime_flags must be a non-empty object")
+        return set()
+    covered = set()
+    for flag, entry in sorted(entries.items()):
+        covered.add(flag)
+        if flag not in union_flags:
+            errors.append(f"shared_runtime_flags {flag} is not a parser flag")
+        if not isinstance(entry, dict):
+            errors.append(f"shared_runtime_flags {flag}: entry must be an object")
+            continue
+        if not str(entry.get("new_cli", "")).startswith("--"):
+            errors.append(f"shared_runtime_flags {flag} needs a --spelled new_cli mapping")
+        if not entry.get("role"):
+            errors.append(f"shared_runtime_flags {flag} needs its shared role")
+        mapped = entry.get("families")
+        if not isinstance(mapped, list) or not mapped:
+            errors.append(f"shared_runtime_flags {flag}: families must be a non-empty list")
+        else:
+            for name in mapped:
+                if name not in families:
+                    errors.append(f"shared_runtime_flags {flag}: unknown family {name}")
+        oracle = entry.get("oracle_tests")
+        if not isinstance(oracle, list) or not oracle:
+            errors.append(f"shared_runtime_flags {flag}: oracle_tests must be a non-empty list")
+        else:
+            for test in oracle:
+                if test not in tests:
+                    errors.append(f"shared_runtime_flags {flag}: mapped oracle ctest does not exist: {test}")
+        for name, family in sorted(families.items()):
+            if not isinstance(family, dict):
+                continue
+            catalog = family_flag_catalog(family, legacy, v2)
+            if flag in expected_legacy_flags(family, catalog):
+                errors.append(f"shared_runtime_flags {flag} duplicates the exclusive claim of family {name}")
+    return covered
+
+
+def audit_flag_coverage(families, legacy, v2, union_flags, shared_runtime, errors):
+    """The family ledgers plus the shared runtime flags must cover the parser inventory exactly."""
+    covered = set(shared_runtime)
+    for family in families.values():
+        if not isinstance(family, dict):
+            continue
+        catalog = family_flag_catalog(family, legacy, v2)
+        covered |= expected_legacy_flags(family, catalog)
+        shared = family.get("shared_legacy_flags")
+        if isinstance(shared, dict):
+            covered |= set(shared)
+    missing = sorted(union_flags - covered)
+    stale = sorted(covered - union_flags)
+    if missing:
+        errors.append(f"{len(missing)} parser flags are referenced by no family ledger: {missing}")
+    if stale:
+        errors.append(f"{len(stale)} ledger flag references are not parser flags: {stale}")
+
+
 def audit_interactions(name, family, errors):
     entries = family.get("interactions")
     if not isinstance(entries, list):
@@ -443,6 +521,7 @@ def audit(source, build):
         raise AssertionError("CLI capability ledger audit failed:\n" + "\n".join(errors))
     tests = available_tests(build)
     v2, legacy, _ = parsed_flags(source)
+    union_flags = v2 | legacy
     audit_flag_ownership(families, legacy, errors, v2)
     for name, family in families.items():
         if not isinstance(family, dict):
@@ -451,6 +530,8 @@ def audit(source, build):
         catalog = family_flag_catalog(family, legacy, v2)
         audit_shared_legacy_flags(name, family, legacy, families, errors, v2)
         audit_family(source, name, family, catalog, tests, errors)
+    shared_runtime = audit_shared_runtime_flags(ledger, families, legacy, v2, union_flags, tests, errors)
+    audit_flag_coverage(families, legacy, v2, union_flags, shared_runtime, errors)
     if errors:
         raise AssertionError("CLI capability ledger audit failed:\n" + "\n".join(errors))
     return ledger
@@ -494,7 +575,8 @@ def main():
         )
     print(
         f"Capability ledger passed: {len(ledger['families'])} families, {totals['commands']} commands, "
-        f"{totals['legacy_flags']} legacy flags, {totals['interactions']} interactions, "
+        f"{totals['legacy_flags']} legacy flags, {len(ledger.get('shared_runtime_flags', {}))} shared runtime flags, "
+        f"{totals['interactions']} interactions, "
         f"{totals['oracle_tests']} oracle ctests, {totals['implementation_tests']} implementation ctests"
     )
 

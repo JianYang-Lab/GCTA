@@ -200,24 +200,30 @@ inputs with `grm write`.
 
 ## Legacy ownership and aliases
 
-The capability ledger exclusively owns the thirteen legacy-parser spellings
+The capability ledger exclusively owns the eighteen parser spellings
 `--grm`, `--grm-bin`, `--grm-gz`, `--mgrm`, `--mgrm-bin`, `--mgrm-gz`,
 `--grm-cutoff`, `--grm-cutoff-v1`, `--grm-adj`, `--dc`, `--make-bK`,
-`--grm-align` and `--pca`. The binary aliases merge into `--grm`/`--mgrm`;
-the gz spellings compose with `--input-format gz`; `--grm-cutoff-v1` is the
-workflow cutoff alias behind `write`/`pca`; `--make-bK` is
-`grm prune-big-k --threshold` in its dense legacy `--save-ram` role only.
-The `--make-grm*` construction triggers remain owned by `grm_build`; their
-GRM-input role is contextual (the trigger decides whether a legacy run with
-`--grm` converts, manipulates or constructs) and is not a second ownership
-claim here.
+`--grm-align`, `--pca`, `--cutoff-detail`, `--grm-singleton`, `--unify-grm`,
+`--subtract-grm` and `--save-ram`. The binary aliases merge into
+`--grm`/`--mgrm`; the gz spellings compose with `--input-format gz`;
+`--grm-cutoff-v1` is the workflow cutoff alias behind `write`/`pca`;
+`--make-bK` is `grm prune-big-k --threshold` in its dense legacy `--save-ram`
+role only. `--save-ram` itself maps onto the same dense pruning capability:
+the legacy dense prune path carries it beside `--make-bK`, and the LD mapping
+keeps its workflow default without exposing the flag, so the role belongs
+here and not to LD. The `--make-grm*` construction triggers remain owned by
+`grm_build`; their GRM-input role is contextual (the trigger decides whether a
+legacy run with `--grm` converts, manipulates or constructs) and is not a
+second ownership claim here.
 
-The v2-only spellings are not legacy-parser inventory entries and therefore
-are specified here rather than falsely entered in the legacy ledger:
-`--grm-singleton <x>` maps to `grm singleton <x>`; `--cutoff-detail` maps to
-the same flag on `grm cutoff`; `--unify-grm` and `--subtract-grm` map to
-their respective commands with `--mgrm`. Their typed entry points reuse the
-existing v2 module state without serializing legacy flags.
+The v2-parser spellings `--grm-singleton <x>`, `--cutoff-detail`,
+`--unify-grm` and `--subtract-grm` are entered in the ledger beside the
+legacy-parser inventory (as exact extras, because the parser coverage audit
+requires every parser spelling to be claimed somewhere): `--grm-singleton <x>`
+maps to `grm singleton <x>`; `--cutoff-detail` maps to the same flag on
+`grm cutoff`; `--unify-grm` and `--subtract-grm` map to their respective
+commands with `--mgrm`. Their typed entry points reuse the existing v2 module
+state without serializing legacy flags.
 
 Unknown legacy-spelled options remain usage errors under `next`. No noop flag
 is introduced: in particular, singleton detail is inherent, alignment never
@@ -232,9 +238,9 @@ belong to the v2 BLAS construction pipeline, whose partition selection,
 dominance/X state and sparse output were configured through static module
 state; they are not GRM input operations and could not be mapped to
 `GRMConstructionWorkflow` without changing the scientific implementation.
-`--make-grm-d` stayed with the v2 construction flag family for the same
-reason, and the v2 sparse/custom-value big-K form was deferred for its
-distinct semantics.
+`--make-grm-d` (the bare dense dominance trigger) stayed with the v2
+construction flag family for the same reason, and the v2 sparse/custom-value
+big-K form was deferred for its distinct semantics.
 
 The [GRM v2 family](grm_v2.md) now implements these capabilities: it added
 the typed `GRM::ConstructionOptions`/`BigKOptions` configuration entry

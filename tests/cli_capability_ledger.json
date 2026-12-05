@@ -1005,6 +1005,23 @@
           "commands": [],
           "reason": "the value is only written to LegacyDataOptions (src/cli/LegacyDataOptions.cpp:31-35) and no loader reads bfile2_; it is not a two-dataset merge, so the new CLI does not reproduce it"
         },
+        "--bed": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "the v2 parser lists --bed but provides no BED loader: the raw path fails with its explicit 'no genotype file is specified' diagnostic, so the new CLI has no capability to carry (pinned by cli.v2_flags.allowlisted_noops bed_loader)"
+        },
+        "--bim": {
+          "kind": "rename",
+          "new_cli": "--bim",
+          "commands": ["make-bed", "freq", "freq-x", "recode-transposed", "sum-geno-x"],
+          "notes": "same spelling on the five v2-backed actions: overrides the .bim component of a single --bfile and is rejected beside --mbfile (pinned by cli.v2_flags.components and cli.next_data.artifacts)"
+        },
+        "--fam": {
+          "kind": "rename",
+          "new_cli": "--fam",
+          "commands": ["make-bed", "freq", "freq-x", "recode-transposed", "sum-geno-x"],
+          "notes": "same spelling on the five v2-backed actions: overrides the .fam component of a single --bfile and is rejected beside --mbfile (pinned by cli.v2_flags.components and cli.next_data.artifacts)"
+        },
         "--ssq": {
           "kind": "noop",
           "commands": [],
@@ -1018,8 +1035,11 @@
       },
       "legacy_flag_prefixes": [],
       "legacy_flag_extras": [
+        "--bed",
         "--bfile2",
+        "--bim",
         "--dosage",
+        "--fam",
         "--freq",
         "--freq-v1",
         "--freqx",
@@ -1034,7 +1054,7 @@
         "--ssq",
         "--sum-geno-x"
       ],
-      "expected_legacy_flag_count": 15,
+      "expected_legacy_flag_count": 18,
       "shared_legacy_flags": {
         "--bfile": {
           "new_cli": "--bfile",
@@ -1148,8 +1168,8 @@
       "deferred_flags": [
         {
           "flag": "--save-ram",
-          "owner": "ld",
-          "evidence": "the only reader is the LD options mapping at src/cli/LegacyOptions.cpp:318; no data action consumes it and the data family does not claim it"
+          "owner": "grm_input",
+          "evidence": "the dense GRM pruning role: the legacy big-K prune path carries --save-ram beside --make-bK (src/cli/LegacyOptions.cpp:306-320) and the dense next command prune-big-k --threshold owns that role; the LD mapping keeps its workflow default and does not expose it"
         },
         {
           "flag": "--no-marker",
@@ -2207,10 +2227,51 @@
             "pca"
           ],
           "notes": "optional count becomes a positional; default 20"
+        },
+        "--cutoff-detail": {
+          "kind": "rename",
+          "new_cli": "--cutoff-detail",
+          "commands": [
+            "cutoff"
+          ],
+          "notes": "same spelling; additionally writes <out>.family.txt and <out>.singleton.txt (pinned by cli.v2_flags.pruning and cli.next_grm.operations cutoff_detail)"
+        },
+        "--grm-singleton": {
+          "kind": "command_alias",
+          "new_cli": "grm singleton",
+          "commands": [
+            "singleton"
+          ],
+          "notes": "the flag value becomes the required positional cutoff and the detail output is inherent there (pinned by cli.v2_flags.pruning and cli.next_grm.operations singleton)"
+        },
+        "--unify-grm": {
+          "kind": "command_alias",
+          "new_cli": "grm unify",
+          "commands": [
+            "unify"
+          ],
+          "notes": "the --mgrm list carries the inputs; per-input <name>_<out-basename> artifacts without count files (pinned by cli.v2_flags.grm_merge and cli.next_grm.operations unify)"
+        },
+        "--subtract-grm": {
+          "kind": "command_alias",
+          "new_cli": "grm subtract",
+          "commands": [
+            "subtract"
+          ],
+          "notes": "the --mgrm list must hold exactly two binary GRMs with identical ordered IDs (pinned by cli.v2_flags.grm_merge and cli.next_grm.operations subtract)"
+        },
+        "--save-ram": {
+          "kind": "rename",
+          "new_cli": "--threshold",
+          "commands": [
+            "prune-big-k"
+          ],
+          "notes": "the dense big-K pruning role: the legacy dense prune path behind --save-ram is exactly prune-big-k --threshold, pinned with the flag present by cli.next_grm.operations prune_big_k/prune_big_k_filtered; the LD mapping keeps its workflow default and does not expose it"
         }
       },
       "legacy_flag_prefixes": [],
       "legacy_flag_extras": [
+        "--cutoff-detail",
         "--dc",
         "--grm",
         "--grm-adj",
@@ -2219,13 +2280,17 @@
         "--grm-cutoff",
         "--grm-cutoff-v1",
         "--grm-gz",
+        "--grm-singleton",
         "--make-bK",
         "--mgrm",
         "--mgrm-bin",
         "--mgrm-gz",
-        "--pca"
+        "--pca",
+        "--save-ram",
+        "--subtract-grm",
+        "--unify-grm"
       ],
-      "expected_legacy_flag_count": 13,
+      "expected_legacy_flag_count": 18,
       "shared_legacy_flags": {
         "--keep": {
           "new_cli": "--keep",
@@ -2577,17 +2642,42 @@
           "new_cli": "--sparse-cutoff",
           "commands": ["build"],
           "notes": "same spelling; the bare flag keeps the 0.05 default and selects the v2 builder itself instead of riding on the bare --make-grm trigger; explicit values only need to be finite"
+        },
+        "--make-grm-d": {
+          "kind": "composed",
+          "new_cli": "--dominance --part 1 1",
+          "commands": ["build"],
+          "reason": "the bare dominance v2 trigger writes the dense .d.grm set over the full sample without a partition; the typed builder expresses it as the dominance flag with the full-sample partition --part 1 1 (pinned by grm.dominance and cli.next_grm.v2_artifacts bare_dominance)"
+        },
+        "--noblas": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "the v2 parser lists the spelling but no v2 code consumes it: the construction is byte-identical with and without the flag (characterized by cli.v2_flags.allowlisted_noops noblas)"
+        },
+        "--num-vec": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "the v2 parser lists the spelling but no v2 code consumes its value: the construction is byte-identical with and without it (characterized by cli.v2_flags.allowlisted_noops num_vec)"
+        },
+        "--trace-exact": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "the v2 parser lists the spelling but no v2 code consumes it: the construction is byte-identical with and without the flag (characterized by cli.v2_flags.allowlisted_noops trace_exact)"
         }
       },
       "legacy_flag_prefixes": [],
       "legacy_flag_extras": [
         "--make-bK-sparse",
+        "--make-grm-d",
         "--make-grm-d-part",
         "--make-grm-part",
         "--make-grm-xchr-part",
-        "--sparse-cutoff"
+        "--noblas",
+        "--num-vec",
+        "--sparse-cutoff",
+        "--trace-exact"
       ],
-      "expected_legacy_flag_count": 5,
+      "expected_legacy_flag_count": 9,
       "shared_legacy_flags": {
         "--autosome": {
           "new_cli": "--autosome",
@@ -2631,10 +2721,20 @@
           "owner": "grm_input",
           "role": "the two-value custom-value form of the grm_input-owned dense big-K spelling; the single-threshold dense role stays with prune-big-k --threshold"
         },
+        "--make-grm": {
+          "new_cli": "--part 1 1",
+          "owner": "grm_build",
+          "role": "the v2 bare additive dense role of the grm_build-owned construction trigger: no partition and no sparsity is the full-sample --part 1 1 run of the typed builder (pinned by cli.next_grm.v2_artifacts bare_additive)"
+        },
         "--make-grm-alg": {
           "new_cli": "--algorithm",
           "owner": "grm_build",
           "role": "algorithm spelling claimed by grm_build; the v2 builder consumes the same typed algorithm slice"
+        },
+        "--make-grm-xchr": {
+          "new_cli": "--xchr --part 1 1",
+          "owner": "grm_build",
+          "role": "the v2 bare X-chromosome dense role of the grm_build-owned construction trigger: the typed builder expresses it as the X flag with the full-sample partition, sex input riding on --update-sex (pinned by cli.next_grm.v2_artifacts bare_xchr)"
         },
         "--max-maf": {
           "new_cli": "--max-maf",
@@ -7726,6 +7826,34 @@
         "error.ecojo_output_errors",
         "cli.next_eqtl.errors"
       ]
+    }
+  },
+  "shared_runtime_flags": {
+    "--verbose": {
+      "new_cli": "--verbose",
+      "role": "shared runtime capability registered beside --threads by every next family that mounts the shared runtime slice: after a successful runner it prints the same 'Peak memory: <mem> GB; Virtual memory: <vmem> GB.' report as the legacy main path (cli::finish_next), default off, and help, usage errors and the independent acat early-exit never print it",
+      "families": [
+        "cojo",
+        "data",
+        "grm_build",
+        "grm_input",
+        "grm_v2",
+        "reml_univariate",
+        "reml_bivariate",
+        "he",
+        "mlma",
+        "population_pc",
+        "bat",
+        "ld",
+        "blup_snp",
+        "simulation",
+        "hapmap_distance",
+        "mr",
+        "erm",
+        "fastgwa",
+        "ecojo"
+      ],
+      "oracle_tests": ["cli.next_grm.v2_artifacts"]
     }
   }
 }

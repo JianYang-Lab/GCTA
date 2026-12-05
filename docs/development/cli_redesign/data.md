@@ -119,6 +119,12 @@ single-SNP or region filter is a usage error.
 | `--ssq` | omitted |
 | `--dosage` | omitted; dosage input is spelled `--dosage-mach`, `--dosage-mach-gz` or `--dosage-beagle` |
 
+The data family also claims the v2-parser spellings `--bim` and `--fam`
+(their five v2-backed actions are the mapping above) and records `--bed` as
+unsupported, because the v2 parser lists it without providing a BED loader:
+the raw path fails with its explicit "no genotype file is specified"
+diagnostic, so there is no capability to carry.
+
 The omitted spellings are dead flags, not hidden capabilities: `--bfile2`
 only writes its value into `LegacyDataOptions` (src/cli/LegacyDataOptions.cpp:31-35)
 and no loader reads it — it is not a two-dataset merge; `--ssq` feeds
@@ -155,10 +161,13 @@ failure scenarios. The machine-readable companion is the `data` family in
 ## Deferred capabilities
 
 Not part of this slice and not claimed by the `data` family: BGEN and PGEN
-inputs (they keep their own slice); `--save-ram` (its only reader is the LD
-options mapping, src/cli/LegacyOptions.cpp:318); `--no-marker` (FastFAM
+inputs (they keep their own slice); `--no-marker` (FastFAM
 accepts it without a consumer, src/analysis/fastgwa/FastFAM.cpp:3063-3066);
 `--save-pheno` (fastGWA owner, src/analysis/fastgwa/FastFAM.cpp:3154-3157,
 pinned by `workflow.fastgwa_save_pheno`); `--nofilter` (fastGWA spelling with
 no data-loader consumer); `--dosage-call`, `--hard-call-thresh` and `--info`
-(BGEN/PGEN input options); `--dc` (owned by the GRM-input family).
+(BGEN/PGEN input options); `--dc` (owned by the GRM-input family). The
+`--save-ram` spelling was deferred here before its role was understood: the
+dense GRM pruning path behind `--save-ram` belongs to the GRM-input family
+(`grm prune-big-k --threshold`), not to LD, whose mapping keeps its workflow
+default and does not expose the flag.

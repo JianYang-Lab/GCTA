@@ -1,6 +1,14 @@
 #pragma once
 
 namespace cli {
+
+// Closes one successful new-CLI next run and returns its exit code: with the
+// shared --verbose runtime option it prints the same peak and virtual memory
+// report as the legacy main path. Every run_next_* family route calls it
+// after its runner; help output, usage errors and the independent ACAT
+// early-exit return before it, so they never print the report.
+int finish_next(int exit_code);
+
 struct BatCommand;
 struct BlupSnpCommand;
 struct CojoCommand;
