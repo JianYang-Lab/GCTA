@@ -857,8 +857,10 @@ gcta_add_regression_test(cli.next_grm.artifacts test_new_grm_cli.py artifacts in
 gcta_add_regression_test(cli.next_grm.errors test_new_grm_cli.py errors integration)
 
 gcta_add_regression_test(cli.next_reml.univariate test_new_reml_cli.py univariate integration)
+gcta_add_regression_test(cli.next_reml.bivariate test_new_reml_cli.py bivariate integration)
 gcta_add_regression_test(cli.next_reml.errors test_new_reml_cli.py errors integration)
 set_tests_properties(cli.next_reml.univariate PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_reml.bivariate PROPERTIES TIMEOUT 600)
 set_tests_properties(cli.next_reml.errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(analysis.mlma_matrix.mgrm_covariates test_mlma_matrix.py mgrm_covariates integration)

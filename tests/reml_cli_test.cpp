@@ -93,6 +93,10 @@ std::vector<std::string> base_arguments() {
     return {"reml", "univariate", "--grm", "grm", "--pheno", pheno_text, "--out", "out"};
 }
 
+std::vector<std::string> bivariate_base_arguments() {
+    return {"reml", "bivariate", "--grm", "grm", "--pheno", pheno_text, "--out", "out"};
+}
+
 std::vector<std::string> extend(std::vector<std::string> arguments,
                                 const std::vector<std::string>& extra) {
     arguments.insert(arguments.end(), extra.begin(), extra.end());
@@ -349,6 +353,211 @@ void check_help() {
           "help wins over cross-option conflicts: exit code 0 expected");
 }
 
+void check_bivariate_defaults() {
+    const cli::RemlParseResult result = parse(bivariate_base_arguments());
+    if (!check(result.should_run_, "bivariate defaults: parse unexpectedly failed: " + result.error_message_))
+        return;
+    const cli::RemlCommand& command = result.command_;
+    check(command.action_ == cli::RemlAction::Bivariate, "bivariate defaults: wrong action");
+    check(command.grm_.grm_file_ == "grm", "bivariate defaults: grm prefix");
+    check(!command.grm_.multi_grm_ && command.grm_.input_binary_, "bivariate defaults: single binary GRM");
+    check(command.grm_.cutoff_ == -2.0 && command.grm_.adjustment_factor_ == -2.0 &&
+              command.grm_.dosage_compensation_ == -2,
+          "bivariate defaults: GRM manipulation unset");
+    check(command.grm_.sex_file_.empty() && command.grm_.keep_file_.empty() && command.grm_.remove_file_.empty(),
+          "bivariate defaults: sample inputs unset");
+    check(command.pheno_.phenotype_file_ == pheno_text, "bivariate defaults: pheno");
+    check(command.pheno_.selected_trait_ == 1 && command.second_trait_ == 2,
+          "bivariate defaults: traits 1 and 2");
+    check(command.pheno_.quantitative_covariate_file_.empty() && command.pheno_.covariate_file_.empty(),
+          "bivariate defaults: covariates unset");
+    check(command.solver_.algorithm_ == 0 && command.solver_.max_iterations_ == 100,
+          "bivariate defaults: AI-REML with 100 iterations");
+    check(command.solver_.prior_proportions_.empty() && command.solver_.prior_variances_.empty() &&
+              !command.solver_.fixed_variance_ && !command.solver_.no_constraint_,
+          "bivariate defaults: priors and constraint unset");
+    check(command.solver_.inversion_method_ == 0 && command.solver_.diagonal_adjustment_ == 0 &&
+              command.solver_.diagonal_multiplier_ == 0.01,
+          "bivariate defaults: inversion policy defaults");
+    check(!command.solver_.force_converge_ && !command.solver_.no_converge_ &&
+              !command.solver_.allow_constrained_run_,
+          "bivariate defaults: convergence flags off");
+    check(!command.solver_.predict_random_effects_ && !command.solver_.estimate_fixed_effects_ &&
+              !command.solver_.estimate_fixed_effect_variance_ && !command.solver_.cross_validation_,
+          "bivariate defaults: output flags off");
+    check(command.prevalence_ == -2.0 && command.second_prevalence_ == -2.0,
+          "bivariate defaults: prevalences unset");
+    check(!command.ignore_residual_covariance_ && command.fixed_correlation_values_.empty() &&
+              !command.no_correlation_constraint_,
+          "bivariate defaults: bivariate modifiers off");
+    check(command.runtime_.threads_ == 0, "bivariate defaults: threads follow the environment");
+    check(command.runtime_.out_ == "out", "bivariate defaults: out");
+}
+
+void check_bivariate_explicit_mapping(const TempFiles& files) {
+    const std::vector<std::string> arguments = {
+        "reml", "bivariate", "3", "2", "--mgrm", "grms.txt", "--input-format", "gz", "--pheno",
+        path_text(files.pheno_), "--qcovar", path_text(files.qcovar_), "--covar", path_text(files.covar_),
+        "--prevalence", "0.1", "0.4", "--grm-cutoff", "0.5", "--grm-adj", "0.5", "--dc", "1", "--update-sex",
+        path_text(files.sex_), "--keep", path_text(files.keep_), "--remove", path_text(files.remove_),
+        "--algorithm", "1", "--maxit", "20", "--priors-var", "0.5", "0.5", "--no-constrain", "--inversion",
+        "2", "--diag-adj", "1", "--diag-mul", "0.05", "--force-converge", "--allow-no-converge", "--amzvc",
+        "--est-fix-varcov", "--ignore-residual-covariance", "--fixed-correlation", "0.5", "-0.5",
+        "--no-correlation-constrain", "--out", "out", "--threads", "4"};
+    const cli::RemlParseResult result = parse(arguments);
+    if (!check(result.should_run_,
+               "bivariate explicit: parse unexpectedly failed: " + result.error_message_))
+        return;
+    const cli::RemlCommand& command = result.command_;
+    check(command.action_ == cli::RemlAction::Bivariate, "bivariate explicit: wrong action");
+    check(command.pheno_.selected_trait_ == 3 && command.second_trait_ == 2,
+          "bivariate explicit: positional trait pair");
+    check(command.grm_.multi_grm_ && command.grm_.grm_file_ == "grms.txt" && !command.grm_.input_binary_,
+          "bivariate explicit: gz multi-GRM input");
+    check(command.grm_.cutoff_ == 0.5 && command.grm_.adjustment_factor_ == 0.5 &&
+              command.grm_.dosage_compensation_ == 1,
+          "bivariate explicit: GRM manipulation");
+    check(command.grm_.sex_file_ == path_text(files.sex_) &&
+              command.grm_.keep_file_ == path_text(files.keep_) &&
+              command.grm_.remove_file_ == path_text(files.remove_),
+          "bivariate explicit: sample inputs");
+    check(command.pheno_.phenotype_file_ == path_text(files.pheno_) &&
+              command.pheno_.quantitative_covariate_file_ == path_text(files.qcovar_) &&
+              command.pheno_.covariate_file_ == path_text(files.covar_),
+          "bivariate explicit: pheno and covariates");
+    check(command.prevalence_ == 0.1 && command.second_prevalence_ == 0.4,
+          "bivariate explicit: two prevalences fill the traits separately");
+    check(command.solver_.algorithm_ == 1 && command.solver_.max_iterations_ == 20,
+          "bivariate explicit: shared solver values");
+    check(command.solver_.prior_variances_.size() == 2 && !command.solver_.fixed_variance_ &&
+              command.solver_.no_constraint_,
+          "bivariate explicit: shared priors");
+    check(command.solver_.inversion_method_ == 2 && command.solver_.diagonal_adjustment_ == 1 &&
+              command.solver_.diagonal_multiplier_ == 0.05,
+          "bivariate explicit: shared inversion policy");
+    check(command.solver_.force_converge_ && command.solver_.no_converge_ &&
+              command.solver_.allow_constrained_run_,
+          "bivariate explicit: shared convergence flags");
+    check(command.solver_.estimate_fixed_effects_ && command.solver_.estimate_fixed_effect_variance_,
+          "bivariate explicit: est-fix-varcov implies est-fix");
+    check(command.ignore_residual_covariance_, "bivariate explicit: ignore-residual-covariance");
+    check(command.fixed_correlation_values_.size() == 2 && command.fixed_correlation_values_[0] == 0.5 &&
+              command.fixed_correlation_values_[1] == -0.5,
+          "bivariate explicit: mixed fixed-correlation list stays accepted");
+    check(command.no_correlation_constraint_, "bivariate explicit: no-correlation-constrain");
+    check(command.runtime_.threads_ == 4, "bivariate explicit: threads");
+    check(command.runtime_.out_ == "out", "bivariate explicit: out");
+
+    // One prevalence value covers both traits; the boundary values 0 and 1
+    // stay inside the inclusive legacy bivariate range.
+    const cli::RemlParseResult one_prevalence =
+        parse(extend(bivariate_base_arguments(), {"--prevalence", "0.3"}));
+    check(one_prevalence.should_run_ && one_prevalence.command_.prevalence_ == 0.3 &&
+              one_prevalence.command_.second_prevalence_ == 0.3,
+          "bivariate prevalence: one value fills both traits");
+    const cli::RemlParseResult bounds =
+        parse(extend(bivariate_base_arguments(), {"--prevalence", "0", "1"}));
+    check(bounds.should_run_ && bounds.command_.prevalence_ == 0.0 && bounds.command_.second_prevalence_ == 1.0,
+          "bivariate prevalence: the inclusive [0, 1] range holds");
+}
+
+void check_bivariate_non_finite_rejections() {
+    expect_usage_error("bivariate prevalence nan",
+                       extend(bivariate_base_arguments(), {"--prevalence", "nan"}));
+    expect_usage_error("bivariate prevalence inf",
+                       extend(bivariate_base_arguments(), {"--prevalence", "inf", "0.5"}));
+    expect_usage_error("bivariate prevalence above range",
+                       extend(bivariate_base_arguments(), {"--prevalence", "0.5", "1.5"}));
+    expect_usage_error("bivariate fixed-correlation nan",
+                       extend(bivariate_base_arguments(), {"--fixed-correlation", "nan"}));
+    expect_usage_error("bivariate fixed-correlation inf",
+                       extend(bivariate_base_arguments(), {"--fixed-correlation", "inf"}));
+    expect_usage_error("bivariate fixed-correlation above range",
+                       extend(bivariate_base_arguments(), {"--fixed-correlation", "1.5"}));
+    expect_usage_error("bivariate fixed-correlation below range",
+                       extend(bivariate_base_arguments(), {"--fixed-correlation", "-1.5"}));
+    expect_usage_error("bivariate grm-cutoff nan",
+                       extend(bivariate_base_arguments(), {"--grm-cutoff", "nan"}));
+    expect_usage_error("bivariate priors inf", extend(bivariate_base_arguments(), {"--priors", "0.5", "inf"}));
+    expect_usage_error("bivariate priors-var nan",
+                       extend(bivariate_base_arguments(), {"--priors-var", "nan"}));
+    expect_usage_error("bivariate fixed-var nan",
+                       extend(bivariate_base_arguments(), {"--fixed-var", "nan"}));
+    expect_usage_error("bivariate diag-mul inf", extend(bivariate_base_arguments(), {"--diag-mul", "inf"}));
+}
+
+void check_bivariate_usage_errors(const TempFiles& files) {
+    expect_usage_error("bivariate missing out",
+                       {"reml", "bivariate", "--grm", "grm", "--pheno", "pheno.txt"});
+    expect_usage_error("bivariate missing pheno", {"reml", "bivariate", "--grm", "grm", "--out", "out"});
+    expect_usage_error("bivariate no grm input", {"reml", "bivariate", "--pheno", "pheno.txt", "--out", "out"});
+    expect_usage_error("bivariate both grm inputs",
+                       {"reml", "bivariate", "--grm", "grm", "--mgrm", "grms.txt", "--pheno", "pheno.txt",
+                        "--out", "out"});
+    // The trait positions: exactly two, integers >= 1 and different.
+    expect_usage_error("bivariate one trait", extend(bivariate_base_arguments(), {"2"}));
+    expect_usage_error("bivariate same traits", extend(bivariate_base_arguments(), {"2", "2"}));
+    expect_usage_error("bivariate zero trait", extend(bivariate_base_arguments(), {"0", "2"}));
+    expect_usage_error("bivariate negative trait", extend(bivariate_base_arguments(), {"1", "-2"}));
+    expect_usage_error("bivariate trait not a number", extend(bivariate_base_arguments(), {"x", "2"}));
+    expect_usage_error("bivariate three traits", extend(bivariate_base_arguments(), {"1", "2", "3"}));
+    // The univariate-only options have no bivariate workflow fields and are
+    // rejected as unknown, including the legacy spellings.
+    expect_usage_error("bivariate no-lrt rejected", extend(bivariate_base_arguments(), {"--no-lrt"}));
+    expect_usage_error("bivariate lrt rejected", extend(bivariate_base_arguments(), {"--lrt", "1"}));
+    expect_usage_error("bivariate bending rejected", extend(bivariate_base_arguments(), {"--bending"}));
+    expect_usage_error("bivariate diag-one rejected", extend(bivariate_base_arguments(), {"--diag-one"}));
+    expect_usage_error("bivariate within-family rejected",
+                       extend(bivariate_base_arguments(), {"--within-family"}));
+    expect_usage_error("bivariate mpheno rejected", extend(bivariate_base_arguments(), {"--mpheno", "2"}));
+    expect_usage_error("bivariate gxe rejected", extend(bivariate_base_arguments(), {"--gxe", "x.txt"}));
+    expect_usage_error("bivariate gxqe rejected", extend(bivariate_base_arguments(), {"--gxqe", "x.txt"}));
+    expect_usage_error("bivariate res-diag rejected", extend(bivariate_base_arguments(), {"--res-diag", "x.txt"}));
+    expect_usage_error("bivariate legacy trigger rejected",
+                       extend(bivariate_base_arguments(), {"--reml-bivar", "1", "2"}));
+    expect_usage_error("bivariate legacy nocove rejected",
+                       extend(bivariate_base_arguments(), {"--reml-bivar-nocove"}));
+    // The shared solver conflicts carry over from the univariate rules.
+    expect_usage_error("bivariate dc without sex", extend(bivariate_base_arguments(), {"--dc", "1"}));
+    expect_usage_error("bivariate priors-var with fixed-var",
+                       extend(bivariate_base_arguments(), {"--priors-var", "0.5", "0.5", "--fixed-var", "1", "1"}));
+    expect_usage_error("bivariate pred-rand with cvblup",
+                       extend(bivariate_base_arguments(), {"--pred-rand", "--cvblup"}));
+    expect_usage_error("bivariate prevalence empty", extend(bivariate_base_arguments(), {"--prevalence"}));
+    expect_usage_error("bivariate fixed-correlation empty",
+                       extend(bivariate_base_arguments(), {"--fixed-correlation"}));
+    expect_usage_error("bivariate algorithm above range",
+                       extend(bivariate_base_arguments(), {"--algorithm", "3"}));
+    expect_usage_error("bivariate inversion unknown", extend(bivariate_base_arguments(), {"--inversion", "6"}));
+
+    // --dc with its companion stays valid.
+    const cli::RemlParseResult dc_with_sex =
+        parse(extend(bivariate_base_arguments(), {"--dc", "0", "--update-sex", path_text(files.sex_)}));
+    check(dc_with_sex.should_run_, "bivariate dc with update-sex must parse: " + dc_with_sex.error_message_);
+}
+
+void check_bivariate_help() {
+    const cli::RemlParseResult bivariate = parse({"reml", "bivariate", "--help"});
+    check(!bivariate.should_run_ && bivariate.exit_code_ == 0, "bivariate help: exit code 0 expected");
+    check(bivariate.help_text_.find("--fixed-correlation") != std::string::npos,
+          "bivariate help: lists --fixed-correlation");
+    check(bivariate.help_text_.find("--ignore-residual-covariance") != std::string::npos,
+          "bivariate help: lists --ignore-residual-covariance");
+    check(bivariate.help_text_.find("--no-correlation-constrain") != std::string::npos,
+          "bivariate help: lists --no-correlation-constrain");
+    check(bivariate.help_text_.find("--algorithm") != std::string::npos,
+          "bivariate help: lists the shared solver options");
+    check(bivariate.help_text_.find("--lrt") == std::string::npos,
+          "bivariate help: no univariate-only likelihood-ratio options");
+    check(bivariate.help_text_.find("--within-family") == std::string::npos,
+          "bivariate help: no univariate-only within-family option");
+    check(bivariate.help_text_.find("--reml") == std::string::npos,
+          "bivariate help: no legacy spellings");
+
+    const cli::RemlParseResult root = parse({"reml", "--help"});
+    check(root.help_text_.find("bivariate") != std::string::npos, "root help: mentions both actions");
+}
+
 } // namespace
 
 int main() {
@@ -359,6 +568,11 @@ int main() {
     check_non_finite_rejections();
     check_usage_errors(files);
     check_help();
+    check_bivariate_defaults();
+    check_bivariate_explicit_mapping(files);
+    check_bivariate_non_finite_rejections();
+    check_bivariate_usage_errors(files);
+    check_bivariate_help();
 
     if (failures != 0) {
         std::cerr << failures << " reml CLI parser check(s) failed" << std::endl;

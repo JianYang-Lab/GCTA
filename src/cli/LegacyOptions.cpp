@@ -913,7 +913,9 @@ int cli::run_next_grm(int argc, char* argv[]) {
 
 int cli::run_next_reml(int argc, char* argv[]) {
     if (argc < 3 || std::string(argv[2]) != "reml") {
-        LOGGER.m(0, "Error: next requires a reml command: gcta64 next reml univariate [options]");
+        LOGGER.m(0, "Error: next requires a reml command: "
+                    "gcta64 next reml univariate [options] | gcta64 next reml bivariate "
+                    "[trait1 trait2] [options]");
         return 2;
     }
     const cli::RemlParseResult parsed = cli::parse_reml_command(argc - 2, argv + 2);
@@ -1011,11 +1013,65 @@ void run_grm_command(const cli::GrmCommand& command) {
     workflow.run();
 }
 
+namespace {
+
+// The bivariate mapping mirrors the legacy --reml-bivar dispatch field for
+// field; the likelihood-ratio test has no bivariate workflow fields and the
+// legacy entry point always ran without it.
+void run_bivariate_reml_command(const cli::RemlCommand& command) {
+    bivariate_reml_workflow::Options options;
+    options.grm_file_ = command.grm_.grm_file_;
+    options.multi_grm_ = command.grm_.multi_grm_;
+    options.input_binary_ = command.grm_.input_binary_;
+    options.phenotype_file_ = command.pheno_.phenotype_file_;
+    options.selected_trait_ = command.pheno_.selected_trait_;
+    options.second_trait_ = command.second_trait_;
+    options.quantitative_covariate_file_ = command.pheno_.quantitative_covariate_file_;
+    options.covariate_file_ = command.pheno_.covariate_file_;
+    options.keep_file_ = command.grm_.keep_file_;
+    options.remove_file_ = command.grm_.remove_file_;
+    options.sex_file_ = command.grm_.sex_file_;
+    options.cutoff_ = command.grm_.cutoff_;
+    options.adjustment_factor_ = command.grm_.adjustment_factor_;
+    options.dosage_compensation_ = command.grm_.dosage_compensation_;
+    options.predict_random_effects_ = command.solver_.predict_random_effects_;
+    options.estimate_fixed_effects_ = command.solver_.estimate_fixed_effects_;
+    options.estimate_fixed_effect_variance_ = command.solver_.estimate_fixed_effect_variance_;
+    options.reml_method_ = command.solver_.algorithm_;
+    options.max_iterations_ = command.solver_.max_iterations_;
+    options.inversion_.method_ = command.solver_.inversion_method_;
+    options.inversion_.diagonal_adjustment_ = command.solver_.diagonal_adjustment_;
+    options.inversion_.diagonal_multiplier_ = command.solver_.diagonal_multiplier_;
+    options.prior_proportions_ = command.solver_.prior_proportions_;
+    options.prior_variances_ = command.solver_.prior_variances_;
+    options.prevalence_ = command.prevalence_;
+    options.second_prevalence_ = command.second_prevalence_;
+    options.no_constraint_ = command.solver_.no_constraint_;
+    options.ignore_residual_covariance_ = command.ignore_residual_covariance_;
+    options.fixed_correlation_values_ = command.fixed_correlation_values_;
+    options.no_correlation_constraint_ = command.no_correlation_constraint_;
+    options.fixed_variance_ = command.solver_.fixed_variance_;
+    options.force_converge_ = command.solver_.force_converge_;
+    options.no_converge_ = command.solver_.no_converge_;
+    options.allow_constrained_run_ = command.solver_.allow_constrained_run_;
+    options.cross_validation_ = command.solver_.cross_validation_;
+    options.output_prefix_ = command.runtime_.out_;
+    bivariate_reml_workflow::run(options);
+}
+
+} // namespace
+
 void run_reml_command(const cli::RemlCommand& command) {
     // The typed command maps straight onto the workflow options; no legacy
     // argv, no LegacyRemlOptions detour, and fields without a new-CLI option
-    // keep the workflow defaults (association_only_ stays false because the
-    // MLMA triggers are not part of the new command).
+    // keep the workflow defaults.
+    if (command.action_ == cli::RemlAction::Bivariate) {
+        run_bivariate_reml_command(command);
+        return;
+    }
+    // The univariate mapping runs univariate_reml_workflow directly
+    // (association_only_ stays false because the MLMA triggers are not part
+    // of the new command).
     univariate_reml_workflow::Options options;
     options.grm_file_ = command.grm_.grm_file_;
     options.multi_grm_ = command.grm_.multi_grm_;

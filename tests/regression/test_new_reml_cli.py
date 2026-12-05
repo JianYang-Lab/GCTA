@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next reml univariate` command.
+"""Differential tests for the migration-period `next reml` command tree.
 
-Every univariate scenario runs the legacy raw-flag invocation and the
-`gcta64 next reml univariate ...` invocation of the same analysis, comparing
-the primary artifacts byte for byte (.hsq, plus .indi.blp/.indi.cvblp when the
-scenario requests them). Logs and console output are not compared: the new
-entry point does not reproduce the legacy banner or option echo. The errors
-scenario pins the parse contract: help exits 0, usage errors exit 2 without
-creating a log file, and runtime analysis failures keep exit 1 with a log.
+Every univariate and bivariate scenario runs the legacy raw-flag invocation
+and the `gcta64 next reml <action> ...` invocation of the same analysis,
+comparing the primary artifacts byte for byte (.hsq, plus .indi.blp/
+.indi.cvblp when the scenario requests them). Logs and console output are not
+compared: the new entry point does not reproduce the legacy banner or option
+echo. The errors scenario pins the parse contract: help exits 0, usage errors
+exit 2 without creating a log file, and runtime analysis failures keep exit 1
+with a log.
 """
 
 import argparse
@@ -16,23 +17,24 @@ from pathlib import Path
 
 from gcta_runner import run_gcta
 from test_new_cojo_cli import run_next
-from test_reml_matrix import make_fixture, make_subsets, write_sex, write_subset_lists
+from test_reml_matrix import make_fixture, make_subsets, write_sex, write_subset_lists, write_two_trait
 
 SCENARIOS = (
     "univariate",
+    "bivariate",
     "errors",
 )
 
 HSQ = (".hsq",)
 
 
-def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HSQ, threads=1):
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HSQ, threads=1, action="univariate"):
     old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
     new_prefix = run_gcta(
         gcta,
         work,
         f"{name}_next",
-        ["next", "reml", "univariate", *new_arguments],
+        ["next", "reml", action, *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -40,7 +42,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HSQ, thr
         old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
-    print(f"Passed next reml univariate equivalence: {name}")
+    print(f"Passed next reml {action} equivalence: {name}")
 
 
 def make_disjoint_covariates(work, grm):
@@ -68,6 +70,614 @@ def make_binary_pheno(work, pheno):
         encoding="utf-8",
     )
     return binary
+
+
+def make_binary_two_trait(work, pheno):
+    rows = [line.split() for line in Path(pheno).read_text(encoding="utf-8").splitlines()]
+    binary = Path(work) / "input" / "binary_two.phen"
+    binary.write_text(
+        "".join(
+            f"{row[0]}\t{row[1]}\t{1 if float(row[2]) > 0 else 0}\t{1 if float(row[3]) > 0 else 0}\n" for row in rows
+        ),
+        encoding="utf-8",
+    )
+    return binary
+
+
+def check_bivariate(gcta, work):
+    prefix, pheno, grm = make_fixture(gcta, work)
+    two_trait = write_two_trait(pheno, Path(work) / "input" / "two.phen")
+    qcovar = prefix.with_suffix(".qcovar")
+    keep, remove = write_subset_lists(work, grm)
+    sex = write_sex(work, grm)
+    covar = make_disjoint_covariates(work, grm)
+    binary = make_binary_two_trait(work, pheno)
+    _, _, mgrm = make_subsets(gcta, work, prefix)
+
+    # Defaults: the trait positions are omitted, which the legacy trigger
+    # spells as bare --reml-bivar. The short fixture needs the non-convergence
+    # handling, exactly like the legacy bivariate oracles.
+    check_pair(
+        gcta,
+        work,
+        "default",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        threads=4,
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "explicit_traits",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "1",
+            "2",
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        action="bivariate",
+    )
+
+    # The multi-GRM list; the likelihood-ratio test has no bivariate fields on
+    # either path, so no LRT spelling is needed.
+    check_pair(
+        gcta,
+        work,
+        "mgrm",
+        [
+            "--mgrm",
+            mgrm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--mgrm",
+            mgrm,
+            "--pheno",
+            two_trait,
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        threads=4,
+        action="bivariate",
+    )
+
+    # Shared solver and inversion policy.
+    check_pair(
+        gcta,
+        work,
+        "solver_inversion",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-alg",
+            2,
+            "--reml-inv-mtd",
+            2,
+            "--reml-diagV-adj",
+            1,
+            "--reml-diag-mul",
+            0.05,
+            "--reml-amzvc",
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--algorithm",
+            2,
+            "--inversion",
+            2,
+            "--diag-adj",
+            1,
+            "--diag-mul",
+            0.05,
+            "--amzvc",
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "priors",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-priors-var",
+            0.4,
+            0.4,
+            0.1,
+            0.6,
+            0.6,
+            0.1,
+            "--reml-force-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--priors-var",
+            0.4,
+            0.4,
+            0.1,
+            0.6,
+            0.6,
+            0.1,
+            "--force-converge",
+            "--maxit",
+            20,
+        ],
+        action="bivariate",
+    )
+
+    # The bivariate prevalence: one value covers both traits, two values fill
+    # them separately. The traits are case/control so the liability transform
+    # engages, at fixed components like the legacy prevalence oracle.
+    check_pair(
+        gcta,
+        work,
+        "prevalence_one",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            binary,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-fixed-var",
+            0.3,
+            0.3,
+            0.1,
+            0.7,
+            0.7,
+            0.1,
+            "--reml-bivar-prevalence",
+            0.1,
+            "--reml-force-converge",
+            "--reml-maxit",
+            100,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            binary,
+            "--fixed-var",
+            0.3,
+            0.3,
+            0.1,
+            0.7,
+            0.7,
+            0.1,
+            "--prevalence",
+            0.1,
+            "--force-converge",
+            "--maxit",
+            100,
+        ],
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "prevalence_two",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            binary,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-fixed-var",
+            0.3,
+            0.3,
+            0.1,
+            0.7,
+            0.7,
+            0.1,
+            "--reml-bivar-prevalence",
+            0.1,
+            0.4,
+            "--reml-force-converge",
+            "--reml-maxit",
+            100,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            binary,
+            "--fixed-var",
+            0.3,
+            0.3,
+            0.1,
+            0.7,
+            0.7,
+            0.1,
+            "--prevalence",
+            0.1,
+            0.4,
+            "--force-converge",
+            "--maxit",
+            100,
+        ],
+        threads=4,
+        action="bivariate",
+    )
+
+    # The bivariate-specific modifiers.
+    check_pair(
+        gcta,
+        work,
+        "nocove",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-bivar-nocove",
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--ignore-residual-covariance",
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        action="bivariate",
+    )
+    # The zero and non-zero representatives of the fixed correlation. The
+    # legacy 'all zero or all non-zero' check never fired, so both spellings
+    # are plain fixed-correlation runs on either path.
+    check_pair(
+        gcta,
+        work,
+        "fixed_rg_zero",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-bivar-lrt-rg",
+            0,
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--fixed-correlation",
+            0,
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "fixed_rg_nonzero",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-bivar-lrt-rg",
+            0.5,
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--fixed-correlation",
+            0.5,
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        action="bivariate",
+    )
+    check_pair(
+        gcta,
+        work,
+        "no_correlation_constrain",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-bivar-no-constrain",
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--no-correlation-constrain",
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        action="bivariate",
+    )
+    # Two fixed correlations over the multi-GRM list exercise the per-GRM
+    # truncation path; only current old/new equivalence is required here, the
+    # pinned reference predates the fixed-correlation bounds fix.
+    check_pair(
+        gcta,
+        work,
+        "mgrm_fixed_rg",
+        [
+            "--mgrm",
+            mgrm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-bivar-lrt-rg",
+            0.4,
+            0.3,
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--mgrm",
+            mgrm,
+            "--pheno",
+            two_trait,
+            "--fixed-correlation",
+            0.4,
+            0.3,
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        action="bivariate",
+    )
+
+    # Shared GRM manipulation steps, sample filters and covariates.
+    check_pair(
+        gcta,
+        work,
+        "filters_covar",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--qcovar",
+            qcovar,
+            "--covar",
+            covar,
+            "--keep",
+            keep,
+            "--remove",
+            remove,
+            "--update-sex",
+            sex,
+            "--grm-cutoff",
+            0.9,
+            "--grm-adj",
+            0.5,
+            "--dc",
+            0,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-force-converge",
+            "--reml-allow-no-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--qcovar",
+            qcovar,
+            "--covar",
+            covar,
+            "--keep",
+            keep,
+            "--remove",
+            remove,
+            "--update-sex",
+            sex,
+            "--grm-cutoff",
+            0.9,
+            "--grm-adj",
+            0.5,
+            "--dc",
+            0,
+            "--force-converge",
+            "--allow-no-converge",
+            "--maxit",
+            20,
+        ],
+        threads=4,
+        action="bivariate",
+    )
+
+    # Prediction output; the optional artifact is compared as well. --cvblup
+    # has no differential: the legacy bivariate cross-validation run segfaults
+    # in reml_inversion::invert_v on the current binary (pre-existing, also on
+    # the 256-sample fixture), so no legacy artifacts exist to compare.
+    check_pair(
+        gcta,
+        work,
+        "pred_rand",
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-pred-rand",
+            "--reml-force-converge",
+            "--reml-maxit",
+            20,
+        ],
+        [
+            "--grm",
+            grm,
+            "--pheno",
+            two_trait,
+            "--pred-rand",
+            "--force-converge",
+            "--maxit",
+            20,
+        ],
+        suffixes=(".hsq", ".indi.blp"),
+        action="bivariate",
+    )
+
+    # The gz GRM spelling maps onto --grm with --input-format gz.
+    gz_prefix = run_gcta(gcta, work, "bivar_grm_gz", ["--bfile", prefix, "--make-grm-gz"])
+    check_pair(
+        gcta,
+        work,
+        "grm_gz",
+        [
+            "--grm-gz",
+            gz_prefix,
+            "--pheno",
+            two_trait,
+            "--reml-bivar",
+            1,
+            2,
+            "--reml-maxit",
+            20,
+            "--reml-force-converge",
+        ],
+        [
+            "--grm",
+            gz_prefix,
+            "--input-format",
+            "gz",
+            "--pheno",
+            two_trait,
+            "--maxit",
+            20,
+            "--force-converge",
+        ],
+        action="bivariate",
+    )
 
 
 def check_univariate(gcta, work):
@@ -450,7 +1060,7 @@ def check_errors(gcta, work):
         ["univariate", "--grm", grm, "--mgrm", grm, "--pheno", pheno, "--out", "both_grm_inputs"],
     )
     expect_error("no_action", [])
-    expect_error("unknown_action", ["bivariate", "--grm", grm, "--pheno", pheno, "--out", "unknown_action"])
+    expect_error("unknown_action", ["trivariate", "--grm", grm, "--pheno", pheno, "--out", "unknown_action"])
     expect_error(
         "unknown_option",
         ["univariate", "--grm", grm, "--pheno", pheno, "--out", "unknown_option", "--nope"],
@@ -606,9 +1216,115 @@ def check_errors(gcta, work):
         "no individual is in common among the input files.",
     )
 
+    # The bivariate action shares the parse contract: help exits 0 without a
+    # log, usage errors exit 2 without a log, runtime failures exit 1 with a
+    # log and the legacy diagnostic.
+    bivariate = ["bivariate"]
+
+    help_code = run_next(gcta, work, "help_bivariate", [*reml, *bivariate, "--help"])
+    assert help_code == 0, f"bivariate --help: expected exit 0, got {help_code}"
+    assert not (work / "bivariate.log").exists(), "bivariate --help must not create a log"
+    assert (work / "help_bivariate.console").read_text(encoding="utf-8"), "bivariate --help printed nothing"
+
+    def expect_bivariate_error(name, arguments):
+        output = Path(work) / name
+        code = run_next(gcta, work, name, [*reml, *arguments])
+        assert code == 2, f"{name}: expected usage error exit 2, got {code}"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
+
+    expect_bivariate_error("bivariate_missing_out", [*bivariate, "--grm", grm, "--pheno", pheno])
+    expect_bivariate_error("bivariate_missing_pheno", [*bivariate, "--grm", grm, "--out", "bivariate_missing_pheno"])
+    expect_bivariate_error(
+        "bivariate_single_trait", [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_single_trait", "2"]
+    )
+    expect_bivariate_error(
+        "bivariate_same_traits", [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_same_traits", 2, 2]
+    )
+    expect_bivariate_error(
+        "bivariate_zero_trait", [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_zero_trait", 0, 2]
+    )
+    expect_bivariate_error(
+        "bivariate_prevalence_nan",
+        [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_prevalence_nan", "--prevalence", "nan"],
+    )
+    expect_bivariate_error(
+        "bivariate_prevalence_above_range",
+        [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_prevalence_above_range", "--prevalence", 1.5],
+    )
+    expect_bivariate_error(
+        "bivariate_fixed_correlation_out_of_range",
+        [
+            *bivariate,
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--out",
+            "bivariate_fixed_correlation_out_of_range",
+            "--fixed-correlation",
+            1.5,
+        ],
+    )
+    expect_bivariate_error(
+        "bivariate_no_lrt_rejected",
+        [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_no_lrt_rejected", "--no-lrt"],
+    )
+    expect_bivariate_error(
+        "bivariate_mpheno_rejected",
+        [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_mpheno_rejected", "--mpheno", 2],
+    )
+    expect_bivariate_error(
+        "bivariate_legacy_trigger_rejected",
+        [
+            *bivariate,
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--out",
+            "bivariate_legacy_trigger_rejected",
+            "--reml-bivar",
+            1,
+            2,
+        ],
+    )
+    expect_bivariate_error(
+        "bivariate_dc_without_sex",
+        [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_dc_without_sex", "--dc", 1],
+    )
+    expect_bivariate_error(
+        "bivariate_pred_rand_with_cvblup",
+        [
+            *bivariate,
+            "--grm",
+            grm,
+            "--pheno",
+            pheno,
+            "--out",
+            "bivariate_pred_rand_with_cvblup",
+            "--pred-rand",
+            "--cvblup",
+        ],
+    )
+    expect_bivariate_error(
+        "bivariate_unknown_option",
+        [*bivariate, "--grm", grm, "--pheno", pheno, "--out", "bivariate_unknown_option", "--nope"],
+    )
+
+    disjoint_two = Path(work) / "input" / "disjoint_two.phen"
+    disjoint_two.write_text(
+        "".join(f"OTHER\tJ{index}\t{index / 7.0}\t{index / 11.0}\n" for index in range(64)),
+        encoding="utf-8",
+    )
+    expect_runtime_error(
+        "bivariate_runtime_disjoint_samples",
+        [*bivariate, "--grm", grm, "--pheno", disjoint_two, "--out", "bivariate_runtime_disjoint_samples"],
+        "no individuals are in common among the input files.",
+    )
+
 
 def main():
-    parser = argparse.ArgumentParser(description="GCTA new-CLI REML univariate regression matrix")
+    parser = argparse.ArgumentParser(description="GCTA new-CLI REML differential matrix")
     parser.add_argument("--gcta", required=True)
     parser.add_argument("--data")
     parser.add_argument("--work", required=True)
@@ -619,6 +1335,7 @@ def main():
 
     checks = {
         "univariate": check_univariate,
+        "bivariate": check_bivariate,
         "errors": check_errors,
     }
     checks[args.scenario](args.gcta, work)

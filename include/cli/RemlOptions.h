@@ -30,7 +30,8 @@ struct GrmInputOptions {
 
 // Phenotype and covariate slice shared by the REML families. The phenotype
 // file is required on every REML command; selected_trait_ is the 1-based
-// column inside it.
+// column inside it, given through --mpheno on the univariate command and
+// through the positional trait pair on the bivariate command.
 struct PhenoCovarOptions {
     std::string phenotype_file_;
     int selected_trait_ = 1;
@@ -41,12 +42,15 @@ struct PhenoCovarOptions {
 // Solver slice of the REML families, mirroring the fields the legacy
 // --reml-* modifiers set in univariate_reml_workflow::Options and
 // bivariate_reml_workflow::Options. no_likelihood_ratio_test_ holds the
-// effective value the command resolves (an explicit component list
-// re-enables the test that the multi-GRM default turns off);
-// reduced_component_drop_ keeps the legacy {1} default the reduced model
-// drops when the test runs without an explicit list.
+// effective value the univariate command resolves (an explicit component
+// list re-enables the test that the multi-GRM default turns off); the
+// bivariate workflow always runs without the test and has no matching
+// fields. reduced_component_drop_ keeps the legacy {1} default the reduced
+// model drops when the test runs without an explicit list. The bending,
+// unit-diagonal and within-family fields exist only in the univariate
+// workflow.
 struct RemlSolverOptions {
-    int algorithm_ = 0;  // 0 AI-REML, 1 Fisher-scoring, 2 EM
+    int algorithm_ = 0; // 0 AI-REML, 1 Fisher-scoring, 2 EM
     int max_iterations_ = 100;
     std::vector<double> prior_proportions_;
     std::vector<double> prior_variances_; // --priors-var, or --fixed-var values
@@ -75,7 +79,20 @@ struct RemlSolverOptions {
 // the cross-option rules (for example the multi-GRM default of the
 // likelihood-ratio test), so the helpers stay pure registration.
 void add_grm_input_options(CLI::App& app, GrmInputOptions& options, std::string& input_format);
+void add_pheno_option(CLI::App& app, PhenoCovarOptions& options);
+void add_covariate_options(CLI::App& app, PhenoCovarOptions& options);
 void add_pheno_covar_options(CLI::App& app, PhenoCovarOptions& options);
-void add_reml_solver_options(CLI::App& app, RemlSolverOptions& options, std::vector<int>& lrt_drop);
+
+// Registration scope of the solver slice: both commands accept the shared
+// algorithm/inversion/convergence/output flags in the same order, and the
+// univariate command alone adds the likelihood-ratio pair, the pre-iteration
+// bending/diag-one pair and the within-family model, which have no bivariate
+// workflow fields. lrt_drop is only bound under the Univariate scope.
+enum class RemlSolverScope {
+    Univariate,
+    Bivariate,
+};
+void add_reml_solver_options(CLI::App& app, RemlSolverOptions& options, std::vector<int>& lrt_drop,
+                             RemlSolverScope scope = RemlSolverScope::Univariate);
 
 } // namespace cli
