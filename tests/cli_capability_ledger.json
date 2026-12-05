@@ -5582,6 +5582,1552 @@
         "cli.next_eqtl.errors"
       ]
     },
+    "fastgwa":     {
+      "spec": "docs/development/cli_redesign/fastgwa.md",
+      "status": "migration",
+      "command_root": "fastgwa",
+      "implementation_tests": [
+        "cli.fastgwa_cli",
+        "cli.next_fastgwa.artifacts",
+        "cli.next_fastgwa.errors"
+      ],
+      "notes": [
+        "Typed CLI11 commands call FastFAM::process_main(const Options&) and explicit typed Pheno/Marker/Geno/Covar constructors; next never serializes canonical legacy argv or uses static v2 registration.",
+        "Exactly one BED/BGEN/PGEN source is required; BGEN compressed payload and PGEN hard-call/dosage readers are reused without scientific changes or PgenReader leak suppression.",
+        "Raw flags, old subcommands and v2 dispatch remain untouched; the legacy registration maps survive only as the old-path compatibility adapter.",
+        "Sparse/partition GRM construction and traditional PLINK/MACH/BEAGLE/raw data conversion are outside this family.",
+        "Every primary artifact and deterministic residual/inverse side effect is compared byte for byte between legacy and next, with representative 1/4-thread scenarios; model containers use magic checks plus loaded-primary differentials because legacy MDLHeader padding/uninitialized fields are nondeterministic even across legacy-only writes; no baselines are rewritten."
+      ],
+      "input_rule": {
+        "exactly_one": [
+          "--bfile",
+          "--mbfile",
+          "--bgen",
+          "--mbgen",
+          "--pfile",
+          "--bpfile",
+          "--mpfile",
+          "--mbpfile"
+        ],
+        "required_options": [
+          "--out"
+        ]
+      },
+      "shared_options": [
+        "--autosome",
+        "--autosome-num",
+        "--bfile",
+        "--bgen",
+        "--bpfile",
+        "--chr",
+        "--dc",
+        "--dosage-call",
+        "--exclude",
+        "--extract",
+        "--geno",
+        "--hard-call-thresh",
+        "--info",
+        "--keep",
+        "--maf",
+        "--max-maf",
+        "--mbfile",
+        "--mbgen",
+        "--mbpfile",
+        "--mpfile",
+        "--nofilter",
+        "--out",
+        "--pfile",
+        "--remove",
+        "--sample",
+        "--save-bin",
+        "--seed",
+        "--threads",
+        "--update-freq",
+        "--update-ref-allele",
+        "--update-sex"
+      ],
+      "commands": {
+        "lr": {
+          "syntax": "gcta64 next fastgwa lr [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {
+            "--pheno": {
+              "default": null,
+              "config": "pheno_.phenotype_file_; required on every fitting command",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--mpheno": {
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based)",
+              "range": {
+                "min": 1
+              }
+            },
+            "--qcovar": {
+              "default": null,
+              "config": "covar_input_.qcovar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--covar": {
+              "default": null,
+              "config": "covar_input_.covar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--rcovar": {
+              "default": null,
+              "config": "covar_input_.rcovar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--covar-maxlevel": {
+              "default": 33,
+              "config": "covar_input_.covar_maxlevel_",
+              "range": {
+                "min": 1
+              }
+            },
+            "--joint-covar": {
+              "default": false,
+              "config": "joint_covariates_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--save-pheno": {
+              "default": false,
+              "config": "save_conditioned_phenotype_; writes .cphen when covariates are present",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--test-covar": {
+              "default": null,
+              "config": "covar_input_.test_covar_file_; diagnostic only",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--model-only": {
+              "default": false,
+              "config": "model_only_; save the fitted model and skip association",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--envir": {
+              "default": null,
+              "config": "covar_input_.envir_file_; enables G+GxE 2df",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--grid-size": {
+              "default": 11,
+              "config": "grid_size_; requires --envir",
+              "range": {
+                "min": 2
+              }
+            },
+            "--optimal-rho": {
+              "default": false,
+              "config": "write_optimal_rho_; requires --envir and writes .optimalrho when a mixed fit runs",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--no-sandwich": {
+              "default": false,
+              "config": "model_based_variance_; legacy --noSandwich, requires --envir on fitting commands",
+              "values": [
+                false,
+                true
+              ]
+            }
+          },
+          "rejected_options": [
+            "--grm-sparse",
+            "--save-residual",
+            "--save-inv",
+            "--load-inv"
+          ],
+          "conditional_conflicts": [
+            {
+              "when": {
+                "--grid-size": true
+              },
+              "requires": [
+                "--envir"
+              ],
+              "reason": "the rho grid exists only for G+GxE"
+            },
+            {
+              "when": {
+                "--optimal-rho": true
+              },
+              "requires": [
+                "--envir"
+              ],
+              "reason": "rho is estimated only for G+GxE"
+            },
+            {
+              "when": {
+                "--no-sandwich": true
+              },
+              "requires": [
+                "--envir"
+              ],
+              "reason": "the estimator choice is meaningful only for G+GxE"
+            }
+          ],
+          "artifacts": [
+            {
+              "suffix": ".fastGWA",
+              "condition": "ordinary LR association"
+            },
+            {
+              "suffix": ".fastGWA.snpinfo",
+              "condition": "with --save-bin"
+            },
+            {
+              "suffix": ".fastGWA.bin",
+              "condition": "with --save-bin"
+            }
+          ],
+          "oracle_tests": [
+            "analysis.fastgwa_oracle.lr",
+            "workflow.fastgwa_lr",
+            "cli.next_fastgwa.artifacts"
+          ]
+        },
+        "mlm": {
+          "syntax": "gcta64 next fastgwa mlm [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {
+            "--pheno": {
+              "default": null,
+              "config": "pheno_.phenotype_file_; required on every fitting command",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--mpheno": {
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based)",
+              "range": {
+                "min": 1
+              }
+            },
+            "--qcovar": {
+              "default": null,
+              "config": "covar_input_.qcovar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--covar": {
+              "default": null,
+              "config": "covar_input_.covar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--rcovar": {
+              "default": null,
+              "config": "covar_input_.rcovar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--covar-maxlevel": {
+              "default": 33,
+              "config": "covar_input_.covar_maxlevel_",
+              "range": {
+                "min": 1
+              }
+            },
+            "--joint-covar": {
+              "default": false,
+              "config": "joint_covariates_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--save-pheno": {
+              "default": false,
+              "config": "save_conditioned_phenotype_; writes .cphen when covariates are present",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--test-covar": {
+              "default": null,
+              "config": "covar_input_.test_covar_file_; diagnostic only",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--model-only": {
+              "default": false,
+              "config": "model_only_; save the fitted model and skip association",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--envir": {
+              "default": null,
+              "config": "covar_input_.envir_file_; enables G+GxE 2df",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--grid-size": {
+              "default": 11,
+              "config": "grid_size_; requires --envir",
+              "range": {
+                "min": 2
+              }
+            },
+            "--optimal-rho": {
+              "default": false,
+              "config": "write_optimal_rho_; requires --envir and writes .optimalrho when a mixed fit runs",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--no-sandwich": {
+              "default": false,
+              "config": "model_based_variance_; legacy --noSandwich, requires --envir on fitting commands",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--grm-sparse": {
+              "default": null,
+              "config": "sparse_grm_file_; required",
+              "values": [
+                "<prefix>"
+              ]
+            },
+            "--est-vg": {
+              "default": "REML",
+              "config": "variance_estimator_; MCREML with --envir remains a runtime error",
+              "values": [
+                "REML",
+                "HE",
+                "MCREML"
+              ]
+            },
+            "--ge": {
+              "default": null,
+              "config": "optional fixed variance_genetic_/variance_residual_ pair; exactly two finite reals",
+              "values": [
+                "<G>",
+                "<E>"
+              ]
+            },
+            "--force-gwa": {
+              "default": false,
+              "config": "force_gwa_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--h2-limit": {
+              "default": 1.6,
+              "config": "h2_limit_; finite REML upper limit",
+              "values": [
+                "<finite real>"
+              ]
+            },
+            "--rel-only": {
+              "default": false,
+              "config": "related_pairs_only_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--load-inv": {
+              "default": null,
+              "config": "load_inverse_prefix_; reads .grm.id/.grm.inv including the LR sentinel",
+              "values": [
+                "<prefix>"
+              ]
+            },
+            "--c-inf": {
+              "default": false,
+              "config": "write_confidence_; writes .cinf",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--c-inf-no-filter": {
+              "default": false,
+              "config": "tuning_no_filter_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--save-residual": {
+              "default": false,
+              "config": "save_residual_; legacy --save-fastGWA-mlm-residual",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--reml-detail": {
+              "default": false,
+              "config": "reml_detail_; writes .reml when REML runs",
+              "values": [
+                false,
+                true
+              ]
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {
+                "--grid-size": true
+              },
+              "requires": [
+                "--envir"
+              ],
+              "reason": "the rho grid exists only for G+GxE"
+            },
+            {
+              "when": {
+                "--optimal-rho": true
+              },
+              "requires": [
+                "--envir"
+              ],
+              "reason": "rho is estimated only for G+GxE"
+            },
+            {
+              "when": {
+                "--no-sandwich": true
+              },
+              "requires": [
+                "--envir"
+              ],
+              "reason": "the estimator choice is meaningful only for G+GxE"
+            }
+          ],
+          "artifacts": [
+            {
+              "suffix": ".fastGWA",
+              "condition": "ordinary GRAM association"
+            },
+            {
+              "suffix": ".fastGWA.fastGWA.residual",
+              "condition": "with --save-residual"
+            },
+            {
+              "suffix": ".fastGWA.fastGWA.gamma",
+              "condition": "with --save-residual"
+            },
+            {
+              "suffix": ".fastGWA.reml",
+              "condition": "with --reml-detail when REML runs"
+            }
+          ],
+          "oracle_tests": [
+            "analysis.fastgwa_oracle.mlm",
+            "workflow.fastgwa_mlm",
+            "cli.next_fastgwa.artifacts"
+          ]
+        },
+        "exact": {
+          "syntax": "gcta64 next fastgwa exact [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {
+            "--pheno": {
+              "default": null,
+              "config": "pheno_.phenotype_file_; required on every fitting command",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--mpheno": {
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based)",
+              "range": {
+                "min": 1
+              }
+            },
+            "--qcovar": {
+              "default": null,
+              "config": "covar_input_.qcovar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--covar": {
+              "default": null,
+              "config": "covar_input_.covar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--rcovar": {
+              "default": null,
+              "config": "covar_input_.rcovar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--covar-maxlevel": {
+              "default": 33,
+              "config": "covar_input_.covar_maxlevel_",
+              "range": {
+                "min": 1
+              }
+            },
+            "--joint-covar": {
+              "default": false,
+              "config": "joint_covariates_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--save-pheno": {
+              "default": false,
+              "config": "save_conditioned_phenotype_; writes .cphen when covariates are present",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--test-covar": {
+              "default": null,
+              "config": "covar_input_.test_covar_file_; diagnostic only",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--model-only": {
+              "default": false,
+              "config": "model_only_; save the fitted model and skip association",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--grm-sparse": {
+              "default": null,
+              "config": "sparse_grm_file_; required",
+              "values": [
+                "<prefix>"
+              ]
+            },
+            "--est-vg": {
+              "default": "REML",
+              "config": "variance_estimator_; MCREML with --envir remains a runtime error",
+              "values": [
+                "REML",
+                "HE",
+                "MCREML"
+              ]
+            },
+            "--ge": {
+              "default": null,
+              "config": "optional fixed variance_genetic_/variance_residual_ pair; exactly two finite reals",
+              "values": [
+                "<G>",
+                "<E>"
+              ]
+            },
+            "--force-gwa": {
+              "default": false,
+              "config": "force_gwa_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--h2-limit": {
+              "default": 1.6,
+              "config": "h2_limit_; finite REML upper limit",
+              "values": [
+                "<finite real>"
+              ]
+            },
+            "--rel-only": {
+              "default": false,
+              "config": "related_pairs_only_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--load-inv": {
+              "default": null,
+              "config": "load_inverse_prefix_; reads .grm.id/.grm.inv including the LR sentinel",
+              "values": [
+                "<prefix>"
+              ]
+            },
+            "--reml-detail": {
+              "default": false,
+              "config": "reml_detail_; writes .reml when REML runs",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--inverse": {
+              "default": "ldlt",
+              "config": "inverse_method_; only ldlt is implemented, other names retain runtime failure",
+              "values": [
+                "ldlt",
+                "llt",
+                "cg",
+                "pardiso",
+                "tcg",
+                "lscg",
+                "inv-t1"
+              ]
+            },
+            "--save-inv": {
+              "default": false,
+              "config": "save_inverse_; writes .grm.id/.grm.inv and skips association",
+              "values": [
+                false,
+                true
+              ]
+            }
+          },
+          "artifacts": [
+            {
+              "suffix": ".fastGWA",
+              "condition": "ordinary exact association or --load-inv"
+            },
+            {
+              "suffix": ".fastGWA.grm.id",
+              "condition": "with --save-inv"
+            },
+            {
+              "suffix": ".fastGWA.grm.inv",
+              "condition": "with --save-inv"
+            }
+          ],
+          "oracle_tests": [
+            "analysis.fastgwa_oracle.exact",
+            "workflow.fastgwa_exact",
+            "cli.next_fastgwa.artifacts"
+          ],
+          "rejected_options": [
+            "--envir",
+            "--grid-size",
+            "--optimal-rho",
+            "--no-sandwich"
+          ]
+        },
+        "binary": {
+          "syntax": "gcta64 next fastgwa binary [options]",
+          "required_options": [
+            "--out"
+          ],
+          "options": {
+            "--pheno": {
+              "default": null,
+              "config": "pheno_.phenotype_file_; required on every fitting command",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--mpheno": {
+              "default": 1,
+              "config": "pheno_.selected_trait_ (1-based)",
+              "range": {
+                "min": 1
+              }
+            },
+            "--qcovar": {
+              "default": null,
+              "config": "covar_input_.qcovar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--covar": {
+              "default": null,
+              "config": "covar_input_.covar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--rcovar": {
+              "default": null,
+              "config": "covar_input_.rcovar_file_",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--covar-maxlevel": {
+              "default": 33,
+              "config": "covar_input_.covar_maxlevel_",
+              "range": {
+                "min": 1
+              }
+            },
+            "--joint-covar": {
+              "default": false,
+              "config": "joint_covariates_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--save-pheno": {
+              "default": false,
+              "config": "save_conditioned_phenotype_; writes .cphen when covariates are present",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--test-covar": {
+              "default": null,
+              "config": "covar_input_.test_covar_file_; diagnostic only",
+              "values": [
+                "<file>"
+              ]
+            },
+            "--model-only": {
+              "default": false,
+              "config": "model_only_; save the fitted model and skip association",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--c-inf": {
+              "default": false,
+              "config": "write_confidence_; writes .cinf",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--c-inf-no-filter": {
+              "default": false,
+              "config": "tuning_no_filter_",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--grm-sparse": {
+              "default": null,
+              "config": "sparse_grm_file_; required",
+              "values": [
+                "<prefix>"
+              ]
+            },
+            "--reml-detail": {
+              "default": false,
+              "config": "reml_detail_; writes .reml when binary REML runs",
+              "values": [
+                false,
+                true
+              ]
+            },
+            "--cv-threshold": {
+              "default": 0.1,
+              "config": "cv_threshold_; finite >0",
+              "values": [
+                "<finite real>"
+              ]
+            },
+            "--tao-start": {
+              "default": 0.0,
+              "config": "tao_start_; finite >=0",
+              "values": [
+                "<finite real>"
+              ]
+            }
+          },
+          "rejected_options": [
+            "--envir",
+            "--est-vg",
+            "--ge",
+            "--save-residual",
+            "--save-inv",
+            "--load-inv"
+          ],
+          "artifacts": [
+            {
+              "suffix": ".fastGWA",
+              "condition": "ordinary GLMM+SPA association"
+            },
+            {
+              "suffix": ".fastGWA.reml",
+              "condition": "with --reml-detail"
+            },
+            {
+              "suffix": ".fastGWA.cinf",
+              "condition": "with --c-inf"
+            }
+          ],
+          "oracle_tests": [
+            "workflow.fastgwa_glmm",
+            "analysis.fastgwa_rare_spa",
+            "cli.next_fastgwa.artifacts"
+          ]
+        },
+        "load-model": {
+          "syntax": "gcta64 next fastgwa load-model <model-prefix> [options]",
+          "required_options": [
+            "--out"
+          ],
+          "positionals": [
+            {
+              "name": "model-prefix",
+              "config": "model_file_; .mdl.bin vs .mdl.bin2 detected at runtime"
+            }
+          ],
+          "options": {
+            "--no-sandwich": {
+              "default": false,
+              "config": "model_based_variance_ for a loaded GxE model",
+              "values": [
+                false,
+                true
+              ]
+            }
+          },
+          "rejected_options": [
+            "--pheno",
+            "--grm-sparse",
+            "--model-only",
+            "--est-vg",
+            "--ge",
+            "--save-residual",
+            "--save-inv",
+            "--load-inv",
+            "--burden",
+            "--set-list"
+          ],
+          "artifacts": [
+            {
+              "suffix": ".fastGWA",
+              "condition": "loaded association result"
+            }
+          ],
+          "oracle_tests": [
+            "model.envir_sandwich",
+            "model.envir_nosandwich",
+            "analysis.fastgwa_matrix.burden_features",
+            "cli.next_fastgwa.artifacts"
+          ]
+        }
+      },
+      "error_oracle_tests": [
+        "analysis.fastgwa_variant_errors",
+        "analysis.fastgwa_inverse_errors",
+        "cli.v2_flags.obsolete_errors",
+        "cli.next_fastgwa.errors"
+      ],
+      "legacy_flags": {
+        "--fastGWA": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "obsolete legacy runtime error; no valid next mode"
+        },
+        "--fastGWA-gram": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "obsolete legacy runtime error; GRAM is reachable only as fastgwa mlm"
+        },
+        "--fastGWA-lr": {
+          "kind": "command_alias",
+          "new_cli": "fastgwa lr",
+          "commands": [
+            "lr"
+          ],
+          "notes": "ordinary linear regression"
+        },
+        "--fastGWA-mlm": {
+          "kind": "command_alias",
+          "new_cli": "fastgwa mlm",
+          "commands": [
+            "mlm"
+          ],
+          "notes": "quantitative GRAMMAR-Gamma approximation"
+        },
+        "--fastGWA-mlm-exact": {
+          "kind": "command_alias",
+          "new_cli": "fastgwa exact",
+          "commands": [
+            "exact"
+          ],
+          "notes": "exact V-inverse association"
+        },
+        "--fastGWA-mlm-binary": {
+          "kind": "command_alias",
+          "new_cli": "fastgwa binary",
+          "commands": [
+            "binary"
+          ],
+          "notes": "binary GLMM with SPA"
+        },
+        "--save-fastGWA-mlm-residual": {
+          "kind": "rename",
+          "new_cli": "--save-residual",
+          "commands": [
+            "mlm"
+          ],
+          "notes": "lower-kebab rename, MLM only"
+        },
+        "--grm-sparse": {
+          "kind": "rename",
+          "new_cli": "--grm-sparse",
+          "commands": [
+            "mlm",
+            "exact"
+          ],
+          "notes": "sparse GRM input only; sparse construction stays in the GRM package"
+        },
+        "--ge": {
+          "kind": "rename",
+          "new_cli": "--ge",
+          "commands": [
+            "mlm",
+            "exact"
+          ],
+          "notes": "two finite fixed variance components"
+        },
+        "--ldlt": {
+          "kind": "rename",
+          "new_cli": "--inverse ldlt",
+          "commands": [
+            "exact"
+          ],
+          "notes": "merged inverse method"
+        },
+        "--llt": {
+          "kind": "rename",
+          "new_cli": "--inverse llt",
+          "commands": [
+            "exact"
+          ],
+          "notes": "accepted by the old parser but fails at runtime in the existing workflow"
+        },
+        "--cg": {
+          "kind": "rename",
+          "new_cli": "--inverse cg",
+          "commands": [
+            "exact"
+          ],
+          "notes": "accepted by the old parser but fails at runtime in the existing workflow"
+        },
+        "--pardiso": {
+          "kind": "rename",
+          "new_cli": "--inverse pardiso",
+          "commands": [
+            "exact"
+          ],
+          "notes": "accepted by the old parser but fails at runtime in the existing workflow"
+        },
+        "--tcg": {
+          "kind": "rename",
+          "new_cli": "--inverse tcg",
+          "commands": [
+            "exact"
+          ],
+          "notes": "accepted by the old parser but fails at runtime in the existing workflow"
+        },
+        "--lscg": {
+          "kind": "rename",
+          "new_cli": "--inverse lscg",
+          "commands": [
+            "exact"
+          ],
+          "notes": "accepted by the old parser but fails at runtime in the existing workflow"
+        },
+        "--inv-t1": {
+          "kind": "rename",
+          "new_cli": "--inverse inv-t1",
+          "commands": [
+            "exact"
+          ],
+          "notes": "accepted by the old parser but fails at runtime in the existing workflow"
+        },
+        "--save-inv": {
+          "kind": "rename",
+          "new_cli": "--save-inv",
+          "commands": [
+            "exact"
+          ],
+          "notes": "save V inverse and skip association"
+        },
+        "--load-inv": {
+          "kind": "rename",
+          "new_cli": "--load-inv",
+          "commands": [
+            "mlm",
+            "exact"
+          ],
+          "notes": "load V inverse, including the LR sentinel"
+        },
+        "--est-vg": {
+          "kind": "rename",
+          "new_cli": "--est-vg",
+          "commands": [
+            "mlm",
+            "exact"
+          ],
+          "notes": "REML/HE/MCREML estimator"
+        },
+        "--force-gwa": {
+          "kind": "rename",
+          "new_cli": "--force-gwa",
+          "commands": [
+            "mlm",
+            "exact"
+          ],
+          "notes": "force MLM after a nonsignificant or negative Vg estimate"
+        },
+        "--reml-detail": {
+          "kind": "rename",
+          "new_cli": "--reml-detail",
+          "commands": [
+            "mlm",
+            "exact",
+            "binary"
+          ],
+          "notes": "REML trace output"
+        },
+        "--h2-limit": {
+          "kind": "rename",
+          "new_cli": "--h2-limit",
+          "commands": [
+            "mlm",
+            "exact"
+          ],
+          "notes": "finite REML upper limit, default 1.6"
+        },
+        "--gwa-no-constrain": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "FastFAM sets no_constrain unconditionally, so the flag cannot change behavior"
+        },
+        "--c-inf": {
+          "kind": "rename",
+          "new_cli": "--c-inf",
+          "commands": [
+            "mlm",
+            "binary"
+          ],
+          "notes": "confidence output"
+        },
+        "--c-inf-no-filter": {
+          "kind": "rename",
+          "new_cli": "--c-inf-no-filter",
+          "commands": [
+            "mlm",
+            "binary"
+          ],
+          "notes": "tuning filter policy"
+        },
+        "--save-pheno": {
+          "kind": "rename",
+          "new_cli": "--save-pheno",
+          "commands": [
+            "lr",
+            "mlm",
+            "exact",
+            "binary"
+          ],
+          "notes": "conditioned phenotype side effect"
+        },
+        "--save-bin": {
+          "kind": "rename",
+          "new_cli": "--save-bin",
+          "commands": [
+            "lr",
+            "mlm",
+            "exact",
+            "binary",
+            "load-model"
+          ],
+          "notes": "binary association output"
+        },
+        "--no-marker": {
+          "kind": "noop",
+          "commands": [],
+          "reason": "stored by legacy registration but never read by FastFAM"
+        },
+        "--joint-covar": {
+          "kind": "rename",
+          "new_cli": "--joint-covar",
+          "commands": [
+            "lr",
+            "mlm",
+            "exact",
+            "binary"
+          ],
+          "notes": "joint covariate fitting"
+        },
+        "--rel-only": {
+          "kind": "rename",
+          "new_cli": "--rel-only",
+          "commands": [
+            "mlm",
+            "exact"
+          ],
+          "notes": "related-pair HE estimation"
+        },
+        "--set-list": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "the pinned load-model burden second step crashes for every saved model; rejected instead of reproduced"
+        },
+        "--burden": {
+          "kind": "unsupported",
+          "commands": [],
+          "reason": "the pinned load-model burden second step crashes for every saved model; rejected instead of reproduced"
+        },
+        "--model-only": {
+          "kind": "rename",
+          "new_cli": "--model-only",
+          "commands": [
+            "lr",
+            "mlm",
+            "exact",
+            "binary"
+          ],
+          "notes": "save model and skip association"
+        },
+        "--load-model": {
+          "kind": "command_alias",
+          "new_cli": "fastgwa load-model <model-prefix>",
+          "commands": [
+            "load-model"
+          ],
+          "notes": "detect linear vs binary model at runtime"
+        },
+        "--cv-threshold": {
+          "kind": "rename",
+          "new_cli": "--cv-threshold",
+          "commands": [
+            "binary"
+          ],
+          "notes": "finite positive binary tuning threshold"
+        },
+        "--tao-start": {
+          "kind": "rename",
+          "new_cli": "--tao-start",
+          "commands": [
+            "binary"
+          ],
+          "notes": "finite nonnegative binary tao start"
+        },
+        "--optimal-rho": {
+          "kind": "rename",
+          "new_cli": "--optimal-rho",
+          "commands": [
+            "lr",
+            "mlm"
+          ],
+          "notes": "write selected rho for G+GxE"
+        },
+        "--noSandwich": {
+          "kind": "rename",
+          "new_cli": "--no-sandwich",
+          "commands": [
+            "lr",
+            "mlm",
+            "load-model"
+          ],
+          "notes": "lower-kebab rename; fitting commands require --envir"
+        },
+        "--grid-size": {
+          "kind": "rename",
+          "new_cli": "--grid-size",
+          "commands": [
+            "lr",
+            "mlm"
+          ],
+          "notes": "rho grid size >=2"
+        },
+        "--envir": {
+          "kind": "rename",
+          "new_cli": "--envir",
+          "commands": [
+            "lr",
+            "mlm"
+          ],
+          "notes": "G+GxE environmental covariate"
+        },
+        "--nofilter": {
+          "kind": "rename",
+          "new_cli": "--nofilter",
+          "commands": [
+            "lr",
+            "mlm",
+            "exact",
+            "binary",
+            "load-model"
+          ],
+          "notes": "write NA rows; explicit --maf 0/--geno 0 implies this"
+        }
+      },
+      "legacy_flag_prefixes": [
+        "--fastGWA"
+      ],
+      "legacy_flag_catalog": "v2",
+      "legacy_flag_extras": [
+        "--burden",
+        "--c-inf",
+        "--c-inf-no-filter",
+        "--cg",
+        "--cv-threshold",
+        "--envir",
+        "--est-vg",
+        "--force-gwa",
+        "--ge",
+        "--grid-size",
+        "--grm-sparse",
+        "--gwa-no-constrain",
+        "--h2-limit",
+        "--inv-t1",
+        "--joint-covar",
+        "--ldlt",
+        "--llt",
+        "--load-inv",
+        "--load-model",
+        "--lscg",
+        "--model-only",
+        "--no-marker",
+        "--noSandwich",
+        "--nofilter",
+        "--optimal-rho",
+        "--pardiso",
+        "--rel-only",
+        "--reml-detail",
+        "--save-bin",
+        "--save-fastGWA-mlm-residual",
+        "--save-inv",
+        "--save-pheno",
+        "--set-list",
+        "--tao-start",
+        "--tcg"
+      ],
+      "expected_legacy_flag_count": 41,
+      "shared_legacy_flags": {
+        "--autosome": {
+          "new_cli": "--autosome",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--autosome-num": {
+          "new_cli": "--autosome-num",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--bfile": {
+          "new_cli": "--bfile",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--bgen": {
+          "new_cli": "--bgen",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--bpfile": {
+          "new_cli": "--bpfile",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--chr": {
+          "new_cli": "--chr",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--dc": {
+          "new_cli": "--dc",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--dosage-call": {
+          "new_cli": "--dosage-call",
+          "role": "BGEN compatibility input; legacy precedence without hard-call association conversion"
+        },
+        "--exclude": {
+          "new_cli": "--exclude",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--extract": {
+          "new_cli": "--extract",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--geno": {
+          "new_cli": "--geno",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--hard-call-thresh": {
+          "new_cli": "--hard-call-thresh",
+          "role": "BGEN compatibility input; association decoding remains dosage-based"
+        },
+        "--info": {
+          "new_cli": "--info",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--keep": {
+          "new_cli": "--keep",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--maf": {
+          "new_cli": "--maf",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--max-maf": {
+          "new_cli": "--max-maf",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--mbfile": {
+          "new_cli": "--mbfile",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--mbgen": {
+          "new_cli": "--mbgen",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--mbpfile": {
+          "new_cli": "--mbpfile",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--mpfile": {
+          "new_cli": "--mpfile",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--out": {
+          "new_cli": "--out",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--pfile": {
+          "new_cli": "--pfile",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--remove": {
+          "new_cli": "--remove",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--sample": {
+          "new_cli": "--sample",
+          "role": "required only for BGEN/mbgen and rejected for every other source"
+        },
+        "--update-freq": {
+          "new_cli": "--update-freq",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--update-ref-allele": {
+          "new_cli": "--update-ref-allele",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--update-sex": {
+          "new_cli": "--update-sex",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--pheno": {
+          "new_cli": "--pheno",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--mpheno": {
+          "new_cli": "--mpheno",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--qcovar": {
+          "new_cli": "--qcovar",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--covar": {
+          "new_cli": "--covar",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--rcovar": {
+          "new_cli": "--rcovar",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--covar-maxlevel": {
+          "new_cli": "--covar-maxlevel",
+          "role": "typed fastGWA input/phenotype/covariate/runtime slice; semantics stay in the existing v2 readers"
+        },
+        "--test-covar": {
+          "new_cli": "--test-covar",
+          "role": "diagnostic covariate read on fitting commands; not an analysis-mode input"
+        },
+        "--seed": {
+          "new_cli": "--seed",
+          "role": "fastGWA seed semantics (0 derives from sample IDs), independent of simulation seed constraints"
+        },
+        "--threads": {
+          "new_cli": "--threads",
+          "role": "shared runtime thread count"
+        },
+        "--thread-num": {
+          "new_cli": "--threads",
+          "role": "legacy thread spelling unified with --threads"
+        }
+      },
+      "interactions": [
+        {
+          "id": "typed-local-direct-entry",
+          "legacy": "FastFAM and the BGEN/PGEN readers consumed process-wide static option maps",
+          "resolution": "next fills local typed command and FastFAM/reader Options; old registration remains only a compatibility adapter and no next run reads or mutates it",
+          "oracle_tests": [
+            "cli.fastgwa_cli",
+            "cli.next_fastgwa.artifacts"
+          ]
+        },
+        {
+          "id": "input-sources-and-samples",
+          "legacy": "eight source spellings shared the v2 readers and BGEN required --sample",
+          "resolution": "exactly one source is required on every action; sample is BGEN-only; none/zlib/zstd BGEN and PGEN hard-call/dosage/multi-file inputs use the same readers",
+          "oracle_tests": [
+            "format.bgen_compression",
+            "format.pgen_hardcall",
+            "format.pgen_dosage",
+            "format.mpfile",
+            "cli.next_fastgwa.artifacts"
+          ]
+        },
+        {
+          "id": "mode-sparse-contract",
+          "legacy": "mlm/exact/binary required sparse GRM and lr rejected it; obsolete fastGWA/gram triggers errored",
+          "resolution": "the command word selects exactly one valid mode and enforces the same sparse rules at usage time; obsolete triggers are unsupported",
+          "oracle_tests": [
+            "analysis.fastgwa_variant_errors",
+            "cli.v2_flags.obsolete_errors",
+            "cli.fastgwa_cli",
+            "cli.next_fastgwa.errors"
+          ]
+        },
+        {
+          "id": "implicit-no-filter",
+          "legacy": "explicit --maf 0 or --geno 0 injected --nofilter before FastFAM registration",
+          "resolution": "typed explicit-given state preserves that distinction from unset defaults; --nofilter and save-bin keep their original output paths",
+          "oracle_tests": [
+            "workflow.fastgwa_lr_nofilter",
+            "binary.fastgwa_lr",
+            "cli.next_fastgwa.artifacts"
+          ]
+        },
+        {
+          "id": "gram-residual-and-confidence",
+          "legacy": "MLM selected GRAMMAR-Gamma and save-fastGWA-mlm-residual/c-inf options wrote residual/gamma/cinf",
+          "resolution": "fastgwa mlm is the only GRAM command; --save-residual is MLM-only and c-inf options are shared with binary tuning",
+          "oracle_tests": [
+            "analysis.fastgwa_matrix.grammar_features",
+            "cli.v2_flags.fastgwa_grammar",
+            "cli.next_fastgwa.artifacts"
+          ]
+        },
+        {
+          "id": "variance-estimators-and-environment",
+          "legacy": "REML/HE/MCREML, fixed G/E, force-gwa and related-only estimation combined with envir grid and sandwich choices; MCREML+envir failed",
+          "resolution": "the same options are action-scoped and finite-checked; grid-size >=2, MCREML+envir stays runtime exit 1, and no-sandwich uses lower-kebab spelling; exact+envir is rejected because the pinned legacy association kernel crashes, while lr/mlm retain valid GxE runs",
+          "oracle_tests": [
+            "analysis.fastgwa_matrix.vg_estimators",
+            "analysis.fastgwa_he_envir",
+            "workflow.fastgwa_2df",
+            "cli.next_fastgwa.errors"
+          ]
+        },
+        {
+          "id": "model-roundtrip-and-burden",
+          "legacy": "model-only wrote fGWA/fGLM models, load-model detected their binary payloads and burden required a set list",
+          "resolution": "four fitting actions expose model-only; load-model has a model-prefix positional and rejects embedded controls; burden/set-list are rejected because the pinned burden second step crashes for every saved model",
+          "oracle_tests": [
+            "model.linear_model_errors",
+            "model.binary_model_errors",
+            "model.envir_sandwich",
+            "model.envir_nosandwich",
+            "analysis.fastgwa_matrix.burden_features",
+            "cli.next_fastgwa.errors"
+          ]
+        },
+        {
+          "id": "inverse-roundtrip-and-runtime-errors",
+          "legacy": "exact save-inv/load-inv wrote/read V inverses and only ldlt was implemented despite seven accepted inverse spellings",
+          "resolution": "--inverse merges the spellings, save-inv is exact-only and load-inv is mlm/exact; non-ldlt exact fits keep runtime exit 1 and the LR sentinel remains supported",
+          "oracle_tests": [
+            "analysis.fastgwa_inverse_errors",
+            "cli.v2_flags.inversion_errors",
+            "analysis.fastgwa_matrix.error_paths",
+            "cli.next_fastgwa.errors"
+          ]
+        },
+        {
+          "id": "side-effects-and-binary-artifacts",
+          "legacy": "save-bin, reml-detail, save-pheno, optimal-rho and c-inf produced format-specific side artifacts",
+          "resolution": "each deterministic side effect is declared per scenario and compared byte for byte without inventing a text primary for model-only/save-inv/save-bin runs; model containers instead use magic checks and complete loaded-primary roundtrips because their legacy uninitialized header bytes are nondeterministic",
+          "oracle_tests": [
+            "binary.fastgwa_lr",
+            "binary.fastgwa_glmm",
+            "analysis.fastgwa_reml_detail",
+            "workflow.fastgwa_save_pheno",
+            "cli.next_fastgwa.artifacts"
+          ]
+        },
+        {
+          "id": "usage-runtime-contract-and-noops",
+          "legacy": "registration accepted several noops and used LOGGER.e for runtime failures",
+          "resolution": "help=0 and usage=2 before log/data; runtime=1 with log; NaN/Inf are rejected; no-marker/gwa-no-constrain/dosage are omitted and obsolete triggers unsupported",
+          "oracle_tests": [
+            "cli.fastgwa_cli",
+            "cli.next_fastgwa.errors",
+            "cli.v2_flags.allowlisted_noops"
+          ]
+        },
+        {
+          "id": "legacy-entry-preservation",
+          "legacy": "raw flags, old subcommands and v2 dispatch shared the static registration path",
+          "resolution": "that path is retained as an adapter with its ordering/diagnostics; only the next router is extended and no legacy catalogue or baseline changes",
+          "oracle_tests": [
+            "cli.legacy.differential",
+            "cli.subcommands.regression",
+            "cli.v2_flags.fastgwa_lr"
+          ]
+        }
+      ],
+      "required_interactions": [
+        "typed-local-direct-entry",
+        "input-sources-and-samples",
+        "mode-sparse-contract",
+        "implicit-no-filter",
+        "gram-residual-and-confidence",
+        "variance-estimators-and-environment",
+        "model-roundtrip-and-burden",
+        "inverse-roundtrip-and-runtime-errors",
+        "side-effects-and-binary-artifacts",
+        "usage-runtime-contract-and-noops",
+        "legacy-entry-preservation"
+      ]
+    },
     "ecojo": {
       "spec": "docs/development/cli_redesign/ecojo.md",
       "status": "migration",

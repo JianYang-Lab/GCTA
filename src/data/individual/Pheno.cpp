@@ -45,66 +45,107 @@ std::map<std::string, std::string> Pheno::options_;
 
 const uintptr_t k1_lu = (uintptr_t)1;
 
-Pheno::Pheno() {
-    if (options_.find("m_file") != options_.end()) {
-    }
-
-    bool has_pheno = false;
+// Legacy adapter: convert the static registration state written by
+// register_option into typed Options, then run the ordinary constructor.
+Pheno::Options Pheno::legacy_options() {
+    Options opts;
     if (options_.find("pheno_file") != options_.end()) {
-        this->read_fam(options_["pheno_file"]);
-        has_pheno = true;
+        opts.fam_file_ = options_["pheno_file"];
     }
-
     if (options_.find("sample_file") != options_.end()) {
-        has_pheno = true;
-        this->read_sample(options_["sample_file"]);
+        opts.sample_file_ = options_["sample_file"];
     }
-
     if (options_.find("psam_file") != options_.end()) {
-        has_pheno = true;
-        read_psam(options_["psam_file"]);
+        opts.psam_file_ = options_["psam_file"];
     }
-
     if (options_.find("mpsam_file") != options_.end()) {
+        opts.multi_psam_file_ = options_["mpsam_file"];
+    }
+    if (options_.find("mpheno_file") != options_.end()) {
+        opts.multi_fam_file_ = options_["mpheno_file"];
+    }
+    if (options_.find("keep_file") != options_.end()) {
+        opts.keep_file_ = options_["keep_file"];
+    }
+    if (options_.find("remove_file") != options_.end()) {
+        opts.remove_file_ = options_["remove_file"];
+    }
+    if (options_.find("qpheno_file") != options_.end()) {
+        opts.external_pheno_file_ = options_["qpheno_file"];
+    }
+    if (options_.find("sex_file") != options_.end()) {
+        opts.sex_file_ = options_["sex_file"];
+    }
+    if (options_.find("filter_sex") != options_.end()) {
+        opts.filter_sex_ = true;
+    }
+    // The raw --mpheno text is carried as-is and parsed at the original point
+    // in the constructor, keeping the legacy diagnostic order; direct typed
+    // calls leave it empty and use trait_column_ only.
+    if (options_.find("mpheno") != options_.end()) {
+        opts.legacy_trait_column_text_ = options_["mpheno"];
+    }
+    return opts;
+}
+
+Pheno::Pheno() : Pheno(legacy_options()) {
+}
+
+Pheno::Pheno(const Options& options) {
+    bool has_pheno = false;
+    if (!options.fam_file_.empty()) {
+        this->read_fam(options.fam_file_);
         has_pheno = true;
-        std::string mpsam_file = options_["mpsam_file"];
-        read_check_mp_sample(mpsam_file);
     }
 
-    if (options_.find("mpheno_file") != options_.end()) {
+    if (!options.sample_file_.empty()) {
         has_pheno = true;
-        std::string mpsam_file = options_["mpheno_file"];
-        read_check_mp_sample(mpsam_file);
+        this->read_sample(options.sample_file_);
+    }
+
+    if (!options.psam_file_.empty()) {
+        has_pheno = true;
+        read_psam(options.psam_file_);
+    }
+
+    if (!options.multi_psam_file_.empty()) {
+        has_pheno = true;
+        read_check_mp_sample(options.multi_psam_file_);
+    }
+
+    if (!options.multi_fam_file_.empty()) {
+        has_pheno = true;
+        read_check_mp_sample(options.multi_fam_file_);
     }
 
     if (!has_pheno) {
         LOGGER.e(0, "no phenotype file found.");
     }
 
-    if (options_.find("keep_file") != options_.end()) {
-        std::vector<std::string> keep_subjects = read_sublist(options_["keep_file"]);
-        LOGGER << "Get " << keep_subjects.size() << " samples from list [" << options_["keep_file"] << "]." << std::endl;
+    if (!options.keep_file_.empty()) {
+        std::vector<std::string> keep_subjects = read_sublist(options.keep_file_);
+        LOGGER << "Get " << keep_subjects.size() << " samples from list [" << options.keep_file_ << "]." << std::endl;
         set_keep(keep_subjects, mark_, index_keep_, true);
     }
 
-    if (options_.find("remove_file") != options_.end()) {
-        std::vector<std::string> remove_subjects = read_sublist(options_["remove_file"]);
-        LOGGER << "Get " << remove_subjects.size() << " samples from list [" << options_["remove_file"] << "]." << std::endl;
+    if (!options.remove_file_.empty()) {
+        std::vector<std::string> remove_subjects = read_sublist(options.remove_file_);
+        LOGGER << "Get " << remove_subjects.size() << " samples from list [" << options.remove_file_ << "]." << std::endl;
         set_keep(remove_subjects, mark_, index_keep_, false);
     }
 
-    if (options_.find("qpheno_file") != options_.end()) {
+    if (!options.external_pheno_file_.empty()) {
         std::vector<std::vector<double>> phenos;
-        LOGGER.i(0, "Reading phenotype data from [" + options_["qpheno_file"] + "]...");
-        std::vector<std::string> pheno_subjects = read_sublist(options_["qpheno_file"], &phenos);
+        LOGGER.i(0, "Reading phenotype data from [" + options.external_pheno_file_ + "]...");
+        std::vector<std::string> pheno_subjects = read_sublist(options.external_pheno_file_, &phenos);
         if (has_duplicate(pheno_subjects)) {
             LOGGER.e(0, " duplicated IDs found in the phenotype data.");
         }
 
-        int cur_pheno = 1;
-        if (options_.find("mpheno") != options_.end()) {
+        int cur_pheno = options.trait_column_;
+        if (!options.legacy_trait_column_text_.empty()) {
             try {
-                cur_pheno = std::stoi(options_["mpheno"]);
+                cur_pheno = std::stoi(options.legacy_trait_column_text_);
             } catch (std::invalid_argument&) {
                 LOGGER.e(0, "non-numberic value specified for –mpheno.");
             }
@@ -121,10 +162,10 @@ Pheno::Pheno() {
         LOGGER.i(0, std::to_string(index_keep_.size()) + " overlapping individuals with non-missing data to be included from the phenotype file.");
     }
 
-    if (options_.find("sex_file") != options_.end()) {
+    if (!options.sex_file_.empty()) {
         std::vector<std::vector<double>> phenos;
-        LOGGER.i(0, "Reading gender information from [" + options_["sex_file"] + "]...");
-        std::vector<std::string> subjects = read_sublist(options_["sex_file"], &phenos);
+        LOGGER.i(0, "Reading gender information from [" + options.sex_file_ + "]...");
+        std::vector<std::string> subjects = read_sublist(options.sex_file_, &phenos);
         if (has_duplicate(subjects)) {
             LOGGER.e(0, "duplicated IDs in the gender information.");
         }
@@ -133,7 +174,7 @@ Pheno::Pheno() {
         LOGGER.i(0, std::to_string(index_keep_.size()) + " individuals with valid sex information to be included from the phenotype file.");
     }
 
-    if (options_.find("filter_sex") != options_.end()) {
+    if (options.filter_sex_) {
         filter_sex();
     }
 

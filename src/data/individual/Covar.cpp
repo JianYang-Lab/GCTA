@@ -154,44 +154,67 @@ bool common_3vector(std::vector<std::string>** id_list_p, std::vector<std::vecto
     return true;
 }
 
-Covar::Covar() {
+// Legacy adapter: convert the static registration state written by
+// register_option into typed Options, then run the ordinary constructor.
+Covar::Options Covar::legacy_options() {
+    Options opts;
+    if (options_.find("qcovar") != options_.end()) {
+        opts.qcovar_file_ = options_["qcovar"];
+    }
+    if (options_.find("covar") != options_.end()) {
+        opts.covar_file_ = options_["covar"];
+    }
+    if (options_.find("rcovar") != options_.end()) {
+        opts.rcovar_file_ = options_["rcovar"];
+    }
+    if (options_.find("envir") != options_.end()) {
+        opts.envir_file_ = options_["envir"];
+    }
+    opts.max_level_ = std::atoi(options_["covar_maxlevel"].c_str());
+    return opts;
+}
+
+Covar::Covar() : Covar(legacy_options()) {
+}
+
+Covar::Covar(const Options& options) {
     std::vector<std::string> samples_qcovar, samples_covar, samples_rcovar, samples_envir;
     std::vector<std::vector<double>> qcovar_values, covar_values, rcovar_values, envir_values;
 
-    if (options_.find("qcovar") != options_.end()) {
-        std::string filename = options_["qcovar"];
+    if (!options.qcovar_file_.empty()) {
+        std::string filename = options.qcovar_file_;
         LOGGER.i(0, "Reading quantitative covariates from [" + filename + "].");
-        read_covar(filename, samples_qcovar, &qcovar_values, nullptr, nullptr);
+        read_covar_with_level(filename, samples_qcovar, &qcovar_values, nullptr, nullptr, options.max_level_);
         if (has_duplicate(samples_qcovar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(qcovar_values.size()) + " covariates of " + std::to_string(samples_qcovar.size()) + " samples to be included.");
     }
 
-    if (options_.find("covar") != options_.end()) {
-        std::string filename = options_["covar"];
+    if (!options.covar_file_.empty()) {
+        std::string filename = options.covar_file_;
         LOGGER.i(0, "Reading discrete covariates from [" + filename + "].");
-        read_covar(filename, samples_covar, &covar_values, &labels_covar_, nullptr);
+        read_covar_with_level(filename, samples_covar, &covar_values, &labels_covar_, nullptr, options.max_level_);
         if (has_duplicate(samples_covar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(covar_values.size()) + " covariates of " + std::to_string(samples_covar.size()) + " samples to be included.");
     }
 
-    if (options_.find("rcovar") != options_.end()) {
-        std::string filename = options_["rcovar"];
+    if (!options.rcovar_file_.empty()) {
+        std::string filename = options.rcovar_file_;
         LOGGER.i(0, "Reading ranked covariates from [" + filename + "].");
-        read_covar(filename, samples_rcovar, &rcovar_values, &labels_rcovar_, nullptr);
+        read_covar_with_level(filename, samples_rcovar, &rcovar_values, &labels_rcovar_, nullptr, options.max_level_);
         if (has_duplicate(samples_rcovar)) {
             LOGGER.e(0, "duplicated FID+IID in the covariate file.");
         }
         LOGGER.i(0, std::to_string(rcovar_values.size()) + " covariates of " + std::to_string(samples_rcovar.size()) + " samples to be included.");
     }
 
-    if (options_.find("envir") != options_.end()) {
-        std::string filename = options_["envir"];
+    if (!options.envir_file_.empty()) {
+        std::string filename = options.envir_file_;
         LOGGER.i(0, "Reading environment variable from [" + filename + "].");
-        read_covar(filename, samples_envir, &envir_values, nullptr, nullptr);
+        read_covar_with_level(filename, samples_envir, &envir_values, nullptr, nullptr, options.max_level_);
         if (has_duplicate(samples_envir)) {
             LOGGER.e(0, "environment variable can't have duplicate FID+IID.");
         }
@@ -669,6 +692,10 @@ bool Covar::get_envir_x(const std::vector<std::string>& sample_ids, std::vector<
 }
 
 void Covar::read_covar(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar, std::vector<std::map<std::string, int>>* labels, std::vector<int>* keep_row_p) {
+    read_covar_with_level(filename, sub_list, covar, labels, keep_row_p, -1);
+}
+
+void Covar::read_covar_with_level(std::string filename, std::vector<std::string>& sub_list, std::vector<std::vector<double>>* covar, std::vector<std::map<std::string, int>>* labels, std::vector<int>* keep_row_p, int max_level) {
     std::string err_string = "[" + filename + "].";
     std::ifstream hcovar(filename.c_str());
     if (!hcovar.good()) {
@@ -738,7 +765,9 @@ void Covar::read_covar(std::string filename, std::vector<std::string>& sub_list,
         }
     }
 
-    int n_item = atoi(options_["covar_maxlevel"].c_str());
+    // A negative max_level keeps the legacy behavior of reading the level
+    // cap from the static registration state.
+    int n_item = (max_level >= 0) ? max_level : atoi(options_["covar_maxlevel"].c_str());
 
     while (std::getline(hcovar, line)) {
         line_number++;
@@ -796,6 +825,50 @@ void Covar::read_covar(std::string filename, std::vector<std::string>& sub_list,
             }
         }
     }
+}
+
+// Typed --test-covar diagnostic, matching the reads and prints of the legacy
+// register_option block while using only the typed options.
+bool Covar::test_covar(const Options& options) {
+    if (options.test_covar_file_.empty()) {
+        LOGGER.e(0, "no --test-covar parameter found");
+    }
+    const std::string filename = options.test_covar_file_;
+    std::vector<std::string> samples;
+    Covar::read_covar_with_level(filename, samples, nullptr, nullptr, nullptr, options.max_level_);
+    LOGGER << "template: " << samples.size() << std::endl;
+
+    Covar covar(options);
+    std::vector<double> covariates;
+    std::vector<uint32_t> sample_index;
+    if (!covar.get_covar_x_raw(samples, covariates, sample_index) || sample_index.empty()) {
+        LOGGER.w(0, "no covariate data is available for --test-covar.");
+        return false;
+    }
+    LOGGER << "samples " << sample_index.size() << std::endl;
+    LOGGER << "X size: " << covariates.size() << std::endl;
+
+    for (std::size_t j = 0; j < covariates.size() / sample_index.size(); j++) {
+        for (std::size_t i = 0; i < sample_index.size(); i++) {
+            LOGGER << covariates[i + j * sample_index.size()] << " ";
+        }
+        LOGGER << std::endl;
+    }
+
+    if (!covar.get_covar_x(samples, covariates, sample_index) || sample_index.empty()) {
+        LOGGER.w(0, "no covariate data is available for --test-covar.");
+        return false;
+    }
+    LOGGER << "samples " << sample_index.size() << std::endl;
+    LOGGER << "X size: " << covariates.size() << std::endl;
+
+    for (std::size_t j = 0; j < covariates.size() / sample_index.size(); j++) {
+        for (std::size_t i = 0; i < sample_index.size(); i++) {
+            LOGGER << covariates[i + j * sample_index.size()] << " ";
+        }
+        LOGGER << std::endl;
+    }
+    return true;
 }
 
 int Covar::register_option(std::map<std::string, std::vector<std::string>>& options_in) {

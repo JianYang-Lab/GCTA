@@ -127,48 +127,93 @@ std::map<std::string, std::string> Geno::options_;
 std::map<std::string, double> Geno::options_d_;
 std::vector<std::string> Geno::process_functions_;
 
-Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) {
+// Legacy adapter: convert the static registration state written by
+// register_option into typed Options, then run the ordinary constructor.
+// register_option always seeds dos_dc (-1.0) and hard_call_thresh (0.9),
+// while min_maf/max_maf stay unset until given; every read below uses the
+// same operator[] fallback the old constructor used, so the legacy values
+// are unchanged either way.
+Geno::Options Geno::legacy_options() {
+    Options opts;
+    if (options_.find("geno_file") != options_.end()) {
+        opts.bed_file_ = options_["geno_file"];
+    }
+    if (options_.find("m_file") != options_.end()) {
+        opts.multi_bed_file_ = options_["m_file"];
+    }
+    if (options_.find("pgen_file") != options_.end()) {
+        opts.pgen_file_ = options_["pgen_file"];
+    }
+    if (options_.find("mpgen_file") != options_.end()) {
+        opts.multi_pgen_file_ = options_["mpgen_file"];
+    }
+    if (options_.find("bgen_file") != options_.end()) {
+        opts.bgen_file_ = options_["bgen_file"];
+    }
+    if (options_.find("mbgen_file") != options_.end()) {
+        opts.multi_bgen_file_ = options_["mbgen_file"];
+    }
+    if (options_.find("update_freq_file") != options_.end()) {
+        opts.update_freq_file_ = options_["update_freq_file"];
+    }
+    opts.out_ = options_["out"];
+    opts.recode_method_ = options_["recode_method"];
+    opts.min_maf_ = options_d_["min_maf"];
+    opts.max_maf_ = options_d_["max_maf"];
+    opts.geno_rate_ = options_d_["geno_rate"];
+    opts.info_score_ = options_d_["info_score"];
+    opts.dos_dc_ = options_d_["dos_dc"];
+    opts.hard_call_thresh_ = options_d_["hard_call_thresh"];
+    opts.dosage_call_ = options_.find("dosage_call") != options_.end();
+    opts.sex_mode_ = options_.find("sex") != options_.end();
+    return opts;
+}
+
+Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) : Geno(initial_pheno, initial_marker, legacy_options()) {
+}
+
+Geno::Geno(Pheno* initial_pheno, Marker* initial_marker, const Options& options) : opts_(options) {
     geno_files_.clear();
     int num_geno = 0;
-    if (options_.find("geno_file") != options_.end()) {
+    if (!options.bed_file_.empty()) {
         geno_format_ = "BED";
-        geno_files_.push_back(options_["geno_file"]);
+        geno_files_.push_back(options.bed_file_);
         num_geno++;
         has_info_ = false;
     }
 
-    if (options_.find("m_file") != options_.end()) {
+    if (!options.multi_bed_file_.empty()) {
         geno_format_ = "BED";
-        boost::split(geno_files_, options_["m_file"], boost::is_any_of("\t "));
+        boost::split(geno_files_, options.multi_bed_file_, boost::is_any_of("\t "));
         num_geno++;
         has_info_ = false;
     }
 
-    if (options_.find("pgen_file") != options_.end()) {
+    if (!options.pgen_file_.empty()) {
         geno_format_ = "PGEN";
-        geno_files_.push_back(options_["pgen_file"]);
-        boost::split(geno_files_, options_["pgen_file"], boost::is_any_of("\t "));
+        geno_files_.push_back(options.pgen_file_);
+        boost::split(geno_files_, options.pgen_file_, boost::is_any_of("\t "));
         num_geno++;
         has_info_ = false;
     }
 
-    if (options_.find("mpgen_file") != options_.end()) {
+    if (!options.multi_pgen_file_.empty()) {
         geno_format_ = "PGEN";
-        boost::split(geno_files_, options_["mpgen_file"], boost::is_any_of("\t "));
+        boost::split(geno_files_, options.multi_pgen_file_, boost::is_any_of("\t "));
         num_geno++;
         has_info_ = false;
     }
 
-    if (options_.find("bgen_file") != options_.end()) {
+    if (!options.bgen_file_.empty()) {
         geno_format_ = "BGEN";
-        geno_files_.push_back(options_["bgen_file"]);
+        geno_files_.push_back(options.bgen_file_);
         num_geno++;
         has_info_ = true;
     }
 
-    if (options_.find("mbgen_file") != options_.end()) {
+    if (!options.multi_bgen_file_.empty()) {
         geno_format_ = "BGEN";
-        boost::split(geno_files_, options_["mbgen_file"], boost::is_any_of("\t "));
+        boost::split(geno_files_, options.multi_bgen_file_, boost::is_any_of("\t "));
         num_geno++;
         has_info_ = true;
     }
@@ -205,43 +250,38 @@ Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) {
     num_byte_per_marker_ = (num_raw_sample_ + 3) / 4;
     num_byte_buffer_ = num_byte_per_marker_ * Geno::MARKERS_PER_BLOCK;
 
-    std::string allele_file_name = "";
-    if (options_.find("update_freq_file") != options_.end()) {
-        allele_file_name = options_["update_freq_file"];
-    }
-
-    set_maf(options_d_["min_maf"]);
-    set_max_maf(options_d_["max_maf"]);
-    set_filter_info(options_d_["info_score"]);
-    set_filter_miss(1.0 - options_d_["geno_rate"]);
+    set_maf(options.min_maf_);
+    set_max_maf(options.max_maf_);
+    set_filter_info(options.info_score_);
+    set_filter_miss(1.0 - options.geno_rate_);
 
     std::string filterprompt = "Threshold to filter variants:";
     bool out_filter_prompt = false;
-    if (options_d_["min_maf"] != 0.0) {
-        filterprompt += " MAF > " + std::to_string(options_d_["min_maf"]);
+    if (options.min_maf_ != 0.0) {
+        filterprompt += " MAF > " + std::to_string(options.min_maf_);
         out_filter_prompt = true;
     }
-    if (options_d_["max_maf"] != 0.5) {
-        filterprompt += std::string(out_filter_prompt ? "," : "") + " MAF < " + std::to_string(options_d_["max_maf"]);
+    if (options.max_maf_ != 0.5) {
+        filterprompt += std::string(out_filter_prompt ? "," : "") + " MAF < " + std::to_string(options.max_maf_);
         out_filter_prompt = true;
     }
-    if (options_d_["info_score"] != 0.0) {
-        filterprompt += std::string(out_filter_prompt ? "," : "") + " imputation INFO score > " + std::to_string(options_d_["info_score"]);
+    if (options.info_score_ != 0.0) {
+        filterprompt += std::string(out_filter_prompt ? "," : "") + " imputation INFO score > " + std::to_string(options.info_score_);
         out_filter_prompt = true;
     }
 
-    if (options_d_["geno_rate"] != 1.0) {
-        filterprompt += std::string(out_filter_prompt ? "," : "") + " missingness rate < " + std::to_string(options_d_["geno_rate"]);
+    if (options.geno_rate_ != 1.0) {
+        filterprompt += std::string(out_filter_prompt ? "," : "") + " missingness rate < " + std::to_string(options.geno_rate_);
         out_filter_prompt = true;
     }
     if (out_filter_prompt) {
         LOGGER << filterprompt << "." << std::endl;
     }
-    if (options_d_["dos_dc"] == 1.0) {
+    if (options.dos_dc_ == 1.0) {
         i_grm_dc_ = 1;
         i_dc_ = 1;
         LOGGER << "Switch to the full dosage compensation mode." << std::endl;
-    } else if (options_d_["dos_dc"] == 0.0) {
+    } else if (options.dos_dc_ == 0.0) {
         i_grm_dc_ = 0;
         i_dc_ = 0;
         LOGGER << "Switch to the no dosage compensation mode." << std::endl;
@@ -252,7 +292,7 @@ Geno::Geno(Pheno* initial_pheno, Marker* initial_marker) {
         i_dc_ = 1;
     }
 
-    init_af(allele_file_name);
+    init_af(options.update_freq_file_);
 }
 
 Geno::~Geno() {
@@ -275,7 +315,7 @@ void Geno::init_keep() {
 
     is_x_ = false;
     if (keep_male_mask_) delete[] keep_male_mask_;
-    if (options_.find("sex") != options_.end()) {
+    if (opts_.sex_mode_) {
         is_x_ = true;
         num_male_keep_sample_ = pheno_->count_male();
         total_markers_ -= pheno_->count_male();
@@ -298,14 +338,14 @@ void Geno::set_sex_mode() {
 //
 // true:  filtered; flase: not neccesory to filter
 bool Geno::filter_maf() {
-    if ((options_d_["min_maf"] != 0.0) || (options_d_["max_maf"] != 0.5)) {
+    if ((opts_.min_maf_ != 0.0) || (opts_.max_maf_ != 0.5)) {
         LOGGER.i(0, "Computing allele frequencies...");
         std::vector<std::function<void(uint64_t*, int)>> call_backs;
         call_backs.emplace_back(std::bind(&Geno::freq64, this, std::placeholders::_1, std::placeholders::_2));
         loop_64block(this->marker_->get_extract_index(), call_backs);
         // We adopt the EPSILON from plink, because the double value may have some precision issue;
-        double maf_min_threshold = options_d_["min_maf"] * (1.0 - MAF_EPSILON);
-        double maf_max_threshold = options_d_["max_maf"] * (1.0 + MAF_EPSILON);
+        double maf_min_threshold = opts_.min_maf_ * (1.0 - MAF_EPSILON);
+        double maf_max_threshold = opts_.max_maf_ * (1.0 + MAF_EPSILON);
         std::vector<uint32_t> extract_index;
         double current_allele_frequency;
         const int num_allele_frequencies = static_cast<int>(a1_freq_.size());
@@ -1345,9 +1385,9 @@ void Geno::close_g_files() {
 
 void Geno::sum_geno_x(uint64_t* genobuf, int num_marker) {
     if (!os_out_.is_open()) {
-        os_out_.open((options_["out"] + ".sum").c_str());
+        os_out_.open((opts_.out_ + ".sum").c_str());
         if (!os_out_) {
-            LOGGER.e(0, "failed to open the file [" + options_["out"] + ".sum" + "] to write");
+            LOGGER.e(0, "failed to open the file [" + opts_.out_ + ".sum" + "] to write");
         }
         os_out_ << "CHR\tSNP\tPOS\tA1\tA2\tAAm\tABm\tBBm\tMm\tAAf\tABf\tBBf\tMf" << std::endl;
     }
@@ -1470,7 +1510,7 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
     LOGGER << "samples: " << num_raw_sample_ << ", keep_sample: " << index_keep.size() << std::endl;
     LOGGER << "Markers: " << num_markers << std::endl;
 
-    FILE* h_bgen = fopen(options_["bgen_file"].c_str(), "rb");
+    FILE* h_bgen = fopen(opts_.bgen_file_.c_str(), "rb");
     #pragma omp parallel for schedule(static) ordered
     for (std::size_t index = 0; index < num_markers; index++) {
         auto raw_index = raw_marker_index[index];
@@ -1534,8 +1574,8 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
         uint32_t base_value = (1 << bits_prob) - 1;
 
         uint8_t* buf_ptr = (uint8_t*)packed_genotypes;
-        if (options_.find("dosage_call") == options_.end()) {
-            uint32_t cut_value = ceil(base_value * options_d_["hard_call_thresh"]);
+        if (!opts_.dosage_call_) {
+            uint32_t cut_value = ceil(base_value * opts_.hard_call_thresh_);
             for (uint32_t i = 0; i < num_keep_sample_; i++) {
                 uint32_t item_byte = i >> 2;
                 uint32_t move_byte = (i & 3) << 1;
@@ -1639,9 +1679,9 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
 }
 
 void Geno::save_bed(uint64_t* genobuf, int num_marker) {
-    const std::string err_string = "can't write to [" + options_["out"] + ".bed].";
+    const std::string err_string = "can't write to [" + opts_.out_ + ".bed].";
     if (h_out_ == nullptr) {
-        h_out_ = fopen((options_["out"] + ".bed").c_str(), "wb");
+        h_out_ = fopen((opts_.out_ + ".bed").c_str(), "wb");
         if (h_out_ == nullptr) {
             LOGGER.e(0, err_string);
         }
@@ -2275,7 +2315,7 @@ int Geno::register_option(std::map<std::string, std::vector<std::string>>& optio
 }
 
 void Geno::process_freq() {
-    std::string name_out = options_["out"] + ".frq";
+    std::string name_out = opts_.out_ + ".frq";
     int buf_size = 23068672;
     os_buf_.resize(buf_size);
     os_out_.rdbuf()->pubsetbuf(&os_buf_[0], buf_size);
@@ -2308,7 +2348,7 @@ void Geno::process_freq() {
 }
 
 void Geno::process_recodet() {
-    std::string name_out = options_["out"] + ".xmat";
+    std::string name_out = opts_.out_ + ".xmat";
     int buf_size = 23068672;
     os_buf_.resize(buf_size);
     os_out_.rdbuf()->pubsetbuf(&os_buf_[0], buf_size);
@@ -2333,15 +2373,15 @@ void Geno::process_recodet() {
 
     int n_marker = 128;
     bool center, std, save_miss;
-    if (options_["recode_method"] == "std") {
+    if (opts_.recode_method_ == "std") {
         center = true;
         std = true;
         save_miss = false;
-    } else if (options_["recode_method"] == "nomiss") {
+    } else if (opts_.recode_method_ == "nomiss") {
         center = false;
         std = false;
         save_miss = false;
-    } else if (options_["recode_method"] == "raw") {
+    } else if (opts_.recode_method_ == "raw") {
         center = false;
         std = false;
         save_miss = true;

@@ -23,6 +23,11 @@ them in `shared_legacy_flags` with the new-CLI option each legacy spelling
 maps to and the role it plays; exactly-one ownership stays reserved for
 `legacy_flags`, so a shared flag is either claimed by one owner family (the
 entry names it in `owner`) or claimed by none yet (a later slice adopts it).
+
+Most families use the legacy-driver flag catalogue. A family implemented by the
+v2 modules instead declares `legacy_flag_catalog: "v2"`; its exclusive and
+shared flags are then checked against the opaque v2 declarations without
+changing the catalogue used by the older families.
 """
 
 import argparse
@@ -258,7 +263,17 @@ def expected_legacy_flags(family, legacy):
     return {flag for flag in legacy if flag.startswith(tuple(prefixes))} | set(extras)
 
 
-def audit_shared_legacy_flags(name, family, legacy, families, errors):
+def family_flag_catalog(family, legacy, v2):
+    """Select this family's declaration catalogue without widening other families."""
+    catalog = family.get("legacy_flag_catalog", "legacy")
+    if catalog == "legacy":
+        return legacy
+    if catalog == "v2" and v2 is not None:
+        return v2
+    raise ValueError(f"unknown or unavailable legacy flag catalogue: {catalog}")
+
+
+def audit_shared_legacy_flags(name, family, legacy, families, errors, v2=None):
     """Audit the flags a family consumes through a shared slice.
 
     Shared flags do not take part in the exactly-one ownership audit: they are
@@ -269,6 +284,8 @@ def audit_shared_legacy_flags(name, family, legacy, families, errors):
     shared = family.get("shared_legacy_flags")
     if shared is None:
         return
+    declarations = legacy
+    legacy = family_flag_catalog(family, legacy, v2)
     if not isinstance(shared, dict):
         errors.append(f"{name}: shared_legacy_flags must be an object")
         return
@@ -286,17 +303,22 @@ def audit_shared_legacy_flags(name, family, legacy, families, errors):
         owner = entry.get("owner")
         if owner is not None:
             owner_family = families.get(owner)
-            if not isinstance(owner_family, dict) or flag not in expected_legacy_flags(owner_family, legacy):
+            if not isinstance(owner_family, dict):
+                errors.append(f"{name}: shared_legacy_flags {flag} names unknown owner {owner}")
+                continue
+            owner_catalog = family_flag_catalog(owner_family, declarations, v2)
+            if flag not in expected_legacy_flags(owner_family, owner_catalog):
                 errors.append(f"{name}: shared_legacy_flags {flag} names owner {owner}, which does not claim it")
 
 
-def audit_flag_ownership(families, legacy, errors):
+def audit_flag_ownership(families, legacy, errors, v2=None):
     """No legacy flag may be claimed by two families."""
     owners = {}
     for name, family in sorted(families.items()):
         if not isinstance(family, dict):
             continue
-        for flag in sorted(expected_legacy_flags(family, legacy)):
+        catalog = family_flag_catalog(family, legacy, v2)
+        for flag in sorted(expected_legacy_flags(family, catalog)):
             owners.setdefault(flag, []).append(name)
     for flag, claiming in sorted(owners.items()):
         if len(claiming) > 1:
@@ -420,14 +442,15 @@ def audit(source, build):
     if errors:
         raise AssertionError("CLI capability ledger audit failed:\n" + "\n".join(errors))
     tests = available_tests(build)
-    _, legacy, _ = parsed_flags(source)
-    audit_flag_ownership(families, legacy, errors)
+    v2, legacy, _ = parsed_flags(source)
+    audit_flag_ownership(families, legacy, errors, v2)
     for name, family in families.items():
         if not isinstance(family, dict):
             errors.append(f"{name}: family must be an object")
             continue
-        audit_shared_legacy_flags(name, family, legacy, families, errors)
-        audit_family(source, name, family, legacy, tests, errors)
+        catalog = family_flag_catalog(family, legacy, v2)
+        audit_shared_legacy_flags(name, family, legacy, families, errors, v2)
+        audit_family(source, name, family, catalog, tests, errors)
     if errors:
         raise AssertionError("CLI capability ledger audit failed:\n" + "\n".join(errors))
     return ledger

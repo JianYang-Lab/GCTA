@@ -52,7 +52,32 @@ class Geno {
   public:
     static constexpr int MARKERS_PER_BLOCK = 120;
 
+    // Typed construction options for the reader, mirroring the legacy option
+    // map keys populated by register_option. Multi-file entries keep the
+    // delimiter-separated string that the constructor splits.
+    struct Options {
+        std::string bed_file_;          // --bfile ("geno_file")
+        std::string multi_bed_file_;    // --mbfile ("m_file")
+        std::string pgen_file_;         // --pfile/--bpfile
+        std::string multi_pgen_file_;   // --mpfile/--mbpfile ("mpgen_file")
+        std::string bgen_file_;         // --bgen
+        std::string multi_bgen_file_;   // --mbgen ("mbgen_file")
+        std::string update_freq_file_;  // --update-freq
+        std::string out_;               // --out prefix used by freq/recode/sum outputs
+        std::string recode_method_;     // --recodet method: nomiss, raw or std
+        double min_maf_ = 0.0;          // --maf
+        double max_maf_ = 0.5;          // --max-maf
+        double geno_rate_ = 1.0;        // --geno
+        double info_score_ = 0.0;       // --info
+        double dos_dc_ = -1.0;          // --dc (-1 equal variance, 0 no, 1 full compensation)
+        double hard_call_thresh_ = 0.9; // --hard-call-thresh
+        bool dosage_call_ = false;      // --dosage-call
+        bool sex_mode_ = false;         // --filter-sex/--sum-geno-x ("sex")
+    };
+
     Geno(Pheno* initial_pheno, Marker* initial_marker);
+    Geno(Pheno* initial_pheno, Marker* initial_marker, const Options& options);
+    static Options legacy_options();
     ~Geno();
     void loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* genobuf, int num_marker)>> callbacks = std::vector<std::function<void(uint64_t* genobuf, int num_marker)>>(), bool show_log = true);
     void freq64(uint64_t* genobuf, int num_marker);
@@ -147,6 +172,8 @@ class Geno {
     static std::vector<std::string> process_functions_;
     static void add_one_file_option(std::string key_store, std::string append_string, std::string key_name,
                                     std::map<std::string, std::vector<std::string>> options_in);
+
+    Options opts_; // typed options snapshot for the constructed instance
 
     void read_bed(const std::vector<uint32_t>& raw_marker_index);
 

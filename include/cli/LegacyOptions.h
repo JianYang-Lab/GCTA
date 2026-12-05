@@ -5,6 +5,7 @@ struct BatCommand;
 struct BlupSnpCommand;
 struct CojoCommand;
 struct DataCommand;
+struct FastGwaCommand;
 struct GrmCommand;
 struct HeCommand;
 struct HapmapDistanceCommand;
@@ -54,6 +55,10 @@ void run_he_command(const cli::HeCommand& command);
 // Runtime errors keep the legacy diagnostics and exit code; usage errors
 // never reach this function.
 void run_mlma_command(const cli::MlmaCommand& command);
+
+// Runs one parsed fastGWA command through FastFAM and its typed v2 readers.
+// Usage errors never reach this function; runtime failures keep exit code 1.
+void run_fastgwa_command(const cli::FastGwaCommand& command);
 
 // Runs one parsed population/PC command through the shared PLINK loader and
 // its existing workflow. Usage errors never reach this function.

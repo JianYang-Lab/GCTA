@@ -40,7 +40,27 @@ struct MarkerParam {
 class Marker {
 
   public:
+    // Typed construction options for the reader, mirroring the legacy option
+    // map keys populated by register_option. Multi-file entries keep the
+    // delimiter-separated string that read_mbim/read_mpvar/read_mbgen split.
+    struct Options {
+        std::string bim_file_;               // --bfile/--bim/--bpfile ("marker_file")
+        std::string multi_bim_file_;         // --mbfile/--mbpfile ("m_file")
+        std::string pvar_file_;              // --pfile ("pvar_file")
+        std::string multi_pvar_file_;        // --mpfile ("m_pvar")
+        std::string bgen_file_;              // --bgen
+        std::string multi_bgen_file_;        // --mbgen ("mbgen_file")
+        std::string extract_file_;           // --extract
+        std::string exclude_file_;           // --exclude
+        std::string update_ref_allele_file_; // --update-ref-allele
+        int start_chr_ = 0;                  // lower chromosome bound ("start_chr")
+        int end_chr_ = 26;                   // upper chromosome bound ("end_chr"; last_chr_autosome_ + 4 by default)
+        int last_chr_autosome_ = 22;         // --autosome-num ("last_chr_autosome")
+    };
+
     Marker();
+    explicit Marker(const Options& options);
+    static Options legacy_options();
     uint32_t count_raw(int part = -1);
     uint32_t count_extract();
     uint32_t get_raw_index(uint32_t extracted_index);
@@ -106,6 +126,7 @@ class Marker {
     static std::map<std::string, int> options_i_;
     static void add_one_file_option(std::string key_store, std::string append_string, std::string key_name,
                                     std::map<std::string, std::vector<std::string>> options_in);
+    Options opts_; // typed options snapshot for the constructed instance
     std::vector<std::string> read_snplist(std::string snplist_file);
     void read_bgen_index(std::string bgen_file);
     std::map<std::string, uint8_t> chr_maps_;

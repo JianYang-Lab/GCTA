@@ -92,9 +92,11 @@ struct MDLHeader {
     uint64_t envir_vec_start_;
 };
 
-std::map<std::string, std::string> FastFAM::options_;
-std::map<std::string, double> FastFAM::options_d_;
-std::vector<std::string> FastFAM::process_functions_;
+std::map<std::string, std::string> FastFAM::s_legacy_options_;
+std::map<std::string, double> FastFAM::s_legacy_options_d_;
+std::vector<std::string> FastFAM::s_legacy_process_functions_;
+std::vector<FastFAM::Mode> FastFAM::s_legacy_modes_;
+bool FastFAM::s_legacy_model_bin2_ = false;
 
 void FastFAM::load_bin_model() {
     LOGGER << "Loading saved GLM model file prefixed with [" << options_["model_file"] << "]..." << std::endl;
@@ -381,11 +383,135 @@ void FastFAM::load_model() {
     LOGGER << "  loaded successfully." << std::endl;
 }
 
-FastFAM::FastFAM() {
+FastFAM::FastFAM() : FastFAM(legacy_options()) {
+}
 
-    pheno_ = new Pheno();
-    marker_ = new Marker();
-    this->geno_ = new Geno(pheno_, marker_);
+FastFAM::FastFAM(const Options& options) {
+    // Registration diagnostics for the direct path, in the legacy registration
+    // order; the adapter performs the same checks on the raw flags. Arity
+    // checks on the raw option map stay adapter-only.
+    if (options.mode_ == Mode::Grammar && options.grm_sparse_prefix_.empty()) {
+        LOGGER.e(0, "--fastGWA-mlm only works with --grm-sparse.");
+    }
+    if (options.mode_ == Mode::Binary && options.grm_sparse_prefix_.empty()) {
+        LOGGER.e(0, "--fastGWA-mlm-binary only works with --grm-sparse.");
+    }
+    if (options.save_residual_ && options.mode_ != Mode::Grammar) {
+        LOGGER.e(0, "--save-fastGWA-mlm-residual can only work with --fastGWA-mlm.");
+    }
+    if (options.mode_ == Mode::Exact && options.grm_sparse_prefix_.empty()) {
+        LOGGER.e(0, "--fastGWA-mlm-exact only works with --grm-sparse.");
+    }
+    if (options.mode_ == Mode::LR && !options.grm_sparse_prefix_.empty()) {
+        LOGGER.e(0, "--fastGWA-lr is incompatible with --grm-sparse.");
+    }
+
+    // Instance view of the typed options under the legacy keys. Doubles are
+    // copied straight through; no value is ever reformatted.
+    options_["out"] = options.out_prefix_;
+    options_["model_file"] = options.load_model_prefix_;
+    options_["inv_method"] = options.inverse_method_;
+    options_["VgEstMethod"] = options.vg_estimator_;
+    // no-constrain always on, matching the legacy default.
+    options_["no_constrain"] = "yes";
+    options_["rel_only"] = options.rel_only_ ? "yes" : "no";
+    if (options.mode_ == Mode::Grammar) {
+        options_["grammar"] = "true";
+    }
+    if (options.mode_ == Mode::Binary) {
+        options_["binary"] = "true";
+    }
+    if (!options.grm_sparse_prefix_.empty()) {
+        options_["grmsparse_file"] = options.grm_sparse_prefix_;
+    }
+    if (options.save_residual_) {
+        options_["save_resi"] = "true";
+    }
+    if (options.save_inverse_) {
+        options_["save_inv"] = "yes";
+    }
+    if (options.save_binary_) {
+        options_["save_bin"] = "yes";
+    }
+    if (options.no_filter_) {
+        options_["no_filter"] = "yes";
+    }
+    if (options.c_inf_) {
+        options_["c-inf"] = "yes";
+    }
+    if (options.c_inf_no_filter_) {
+        options_["c-inf-no-filter"] = "yes";
+    }
+    if (!options.load_inv_prefix_.empty()) {
+        options_["inv_file"] = options.load_inv_prefix_;
+    }
+    if (options.model_only_) {
+        options_["model_only"] = "yes";
+    }
+    if (options.burden_test_) {
+        options_["regiontest"] = "burden";
+    }
+    if (!options.set_list_.empty()) {
+        options_["geneset"] = options.set_list_;
+    }
+    if (options.save_pheno_) {
+        options_["save_pheno"] = "yes";
+    }
+    if (options.joint_covar_) {
+        options_["adj_covar"] = "yes";
+    }
+    if (options.force_gwa_) {
+        options_["force_gwa"] = "yes";
+    }
+    if (options.reml_detail_) {
+        options_["reml_detail"] = "yes";
+    }
+    if (options.optimal_rho_) {
+        options_["optimal-rho"] = "yes";
+    }
+    if (options.envir_) {
+        options_["envir"] = "yes";
+    }
+    if (options.no_sandwich_) {
+        options_["noSandwich"] = "yes";
+    }
+    options_d_["h2_limit"] = options.h2_limit_;
+    options_d_["seed"] = options.seed_;
+    options_d_["cv_threshold"] = options.cv_threshold_;
+    options_d_["tao_start"] = options.tao_start_;
+    options_d_["grid_size"] = options.grid_size_;
+
+    // Saved-model flavor detection, matching the legacy registration behavior:
+    // a .mdl.bin2 model is a saved GLMM (binary) model, a .mdl.bin model keeps
+    // the default path, anything else is an error.
+    if (!options.load_model_prefix_.empty()) {
+        if (!check_file_readable(options.load_model_prefix_ + ".mdl.id")) {
+            LOGGER.e(0, "can't read " + options.load_model_prefix_ + ".mdl.id.");
+        }
+        if (options_.find("binary") == options_.end()) {
+            if (!check_file_readable(options.load_model_prefix_ + ".mdl.bin")) {
+                if (check_file_readable(options.load_model_prefix_ + ".mdl.bin2")) {
+                    options_["binary"] = "yes";
+                } else {
+                    LOGGER.e(0, "can't read the model binary file.");
+                }
+            }
+        }
+    }
+
+    if (options.model_only_ && !options.load_model_prefix_.empty()) {
+        LOGGER.e(0, "can't generate and load model at the same time.");
+    }
+    if (!options.set_list_.empty() && !check_file_readable(options.set_list_)) {
+        LOGGER.e(0, "can't read " + options.set_list_);
+    }
+    if (options.burden_test_ && options.set_list_.empty()) {
+        LOGGER.e(0, "set based test requires to load the set list by the --set-list flag.");
+    }
+
+    pheno_ = new Pheno(options.pheno_input_);
+    marker_ = new Marker(options.marker_input_);
+    this->geno_ = new Geno(pheno_, marker_, options.geno_input_);
     has_info_ = geno_->get_geno_has_info();
 
     num_indi_ = pheno_->count_keep();
@@ -417,9 +543,9 @@ FastFAM::FastFAM() {
     double variance_genetic;
     double variance_residual;
     bool flag_est_ge = true;
-    if (options_.find("G") != options_.end()) {
-        variance_genetic = std::stod(options_["G"]);
-        variance_residual = std::stod(options_["E"]);
+    if (options.has_fixed_ge_) {
+        variance_genetic = options.fixed_genetic_variance_;
+        variance_residual = options.fixed_residual_variance_;
         flag_est_ge = false;
     }
 
@@ -432,7 +558,7 @@ FastFAM::FastFAM() {
     // read covar
     std::vector<uint32_t> remain_index, remain_index_covar;
     bool has_covar = false;
-    Covar covariate_source;
+    Covar covariate_source(options.covar_input_);
     if (covariate_source.get_common_sample_index(ids, remain_index, remain_index_covar)) {
         has_covar = true;
         LOGGER.i(0, std::to_string(remain_index.size()) + " overlapping individuals with non-missing data to be included from the covariate file(s).");
@@ -1863,8 +1989,10 @@ void FastFAM::inverse_fam(SpMat& fam, double variance_genetic, double variance_r
 
 void FastFAM::calculate_gwa_marker(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
 
-    static double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 1.0);
-    static double s_sy = pheno_vec_.dot(pheno_vec_);
+    // Recomputed per call so a run cannot inherit another instance's cached
+    // phenotype/covariate state.
+    const double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 1.0);
+    const double s_sy = pheno_vec_.dot(pheno_vec_);
 
     int marker_count = marker_index.size();
     std::vector<uint8_t> is_valids(marker_count);
@@ -1910,8 +2038,10 @@ void FastFAM::calculate_gwa(uintptr_t* genobuf, const std::vector<uint32_t>& mar
         return;
     }
 
-    static double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 1.0);
-    static double s_sy = pheno_vec_.dot(pheno_vec_);
+    // Recomputed per call so a run cannot inherit another instance's cached
+    // phenotype/covariate state.
+    const double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 1.0);
+    const double s_sy = pheno_vec_.dot(pheno_vec_);
 
     int marker_count = marker_index.size();
     std::vector<uint8_t> is_valids(marker_count);
@@ -2002,8 +2132,10 @@ void FastFAM::calculate_gwa_2df(uintptr_t* genobuf, const std::vector<uint32_t>&
         return;
     }
 
-    static double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 2.0);
-    static double s_sy = pheno_vec_.dot(pheno_vec_);
+    // Recomputed per call so a run cannot inherit another instance's cached
+    // phenotype/covariate state.
+    const double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 2.0);
+    const double s_sy = pheno_vec_.dot(pheno_vec_);
 
     int marker_count = marker_index.size();
     std::vector<uint8_t> is_valids(marker_count);
@@ -2087,8 +2219,10 @@ void FastFAM::calculate_gwa_2df(uintptr_t* genobuf, const std::vector<uint32_t>&
 }
 
 void FastFAM::calculate_gwa_2df_marker(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
-    static double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 2.0);
-    static double s_sy = pheno_vec_.dot(pheno_vec_);
+    // Recomputed per call so a run cannot inherit another instance's cached
+    // phenotype/covariate state.
+    const double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 2.0);
+    const double s_sy = pheno_vec_.dot(pheno_vec_);
 
     int marker_count = marker_index.size();
     std::vector<uint8_t> is_valids(marker_count);
@@ -2908,7 +3042,7 @@ void FastFAM::process_fam(std::vector<std::function<void(uintptr_t*, const std::
 int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& options_in) {
     int return_value = 0;
     // DEBUG: change to .fastFAM
-    options_["out"] = options_in["out"][0] + ".fastGWA";
+    s_legacy_options_["out"] = options_in["out"][0] + ".fastGWA";
 
     // Check for genetic data dependency for all fastGWA options
     std::vector<std::string> fast_gwa_options = {"--fastGWA", "--fastGWA-mlm", "--fastGWA-mlm-binary",
@@ -2943,7 +3077,7 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
 
     std::string cur_flag = "--fastGWA";
     if (options_in.find(cur_flag) != options_in.end()) {
-        process_functions_.emplace_back("fast_fam");
+        s_legacy_process_functions_.emplace_back("fast_fam");
         return_value++;
         options_in.erase(cur_flag);
         LOGGER.e(0, "obsoleted flag. Try --fastGWA-mlm or --fastGWA-mlm-exact.");
@@ -2951,8 +3085,8 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
 
     cur_flag = "--fastGWA-gram";
     if (options_in.find(cur_flag) != options_in.end()) {
-        process_functions_.emplace_back("fast_fam");
-        options_["grammar"] = "true";
+        s_legacy_process_functions_.emplace_back("fast_fam");
+        s_legacy_options_["grammar"] = "true";
         return_value++;
         options_in.erase(cur_flag);
         LOGGER.e(0, "obsoleted flag. Try --fastGWA-mlm or --fastGWA-mlm-exact.");
@@ -2961,7 +3095,7 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
     cur_flag = "--grm-sparse";
     if (options_in.find(cur_flag) != options_in.end()) {
         if (options_in[cur_flag].size() == 1) {
-            options_["grmsparse_file"] = options_in[cur_flag][0];
+            s_legacy_options_["grmsparse_file"] = options_in[cur_flag][0];
         } else {
             LOGGER.e(0, cur_flag + "can't deal with 0 or > 1 files.");
         }
@@ -2970,9 +3104,10 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
 
     cur_flag = "--fastGWA-mlm";
     if (options_in.find(cur_flag) != options_in.end()) {
-        process_functions_.emplace_back("fast_fam");
-        options_["grammar"] = "true";
-        if (options_.find("grmsparse_file") == options_.end()) {
+        s_legacy_process_functions_.emplace_back("fast_fam");
+        s_legacy_modes_.emplace_back(Mode::Grammar);
+        s_legacy_options_["grammar"] = "true";
+        if (s_legacy_options_.find("grmsparse_file") == s_legacy_options_.end()) {
             LOGGER.e(0, "--fastGWA-mlm only works with --grm-sparse.");
         }
         return_value++;
@@ -2981,9 +3116,10 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
 
     cur_flag = "--fastGWA-mlm-binary";
     if (options_in.find(cur_flag) != options_in.end()) {
-        process_functions_.emplace_back("fast_fam");
-        options_["binary"] = "true";
-        if (options_.find("grmsparse_file") == options_.end()) {
+        s_legacy_process_functions_.emplace_back("fast_fam");
+        s_legacy_modes_.emplace_back(Mode::Binary);
+        s_legacy_options_["binary"] = "true";
+        if (s_legacy_options_.find("grmsparse_file") == s_legacy_options_.end()) {
             LOGGER.e(0, "--fastGWA-mlm-binary only works with --grm-sparse.");
         }
         return_value++;
@@ -2992,17 +3128,18 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
 
     cur_flag = "--save-fastGWA-mlm-residual";
     if (options_in.find(cur_flag) != options_in.end()) {
-        if (options_.find("grammar") == options_.end()) {
+        if (s_legacy_options_.find("grammar") == s_legacy_options_.end()) {
             LOGGER.e(0, cur_flag + " can only work with --fastGWA-mlm.");
         }
-        options_["save_resi"] = "true";
+        s_legacy_options_["save_resi"] = "true";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--fastGWA-mlm-exact";
     if (options_in.find(cur_flag) != options_in.end()) {
-        process_functions_.emplace_back("fast_fam");
-        if (options_.find("grmsparse_file") == options_.end()) {
+        s_legacy_process_functions_.emplace_back("fast_fam");
+        s_legacy_modes_.emplace_back(Mode::Exact);
+        if (s_legacy_options_.find("grmsparse_file") == s_legacy_options_.end()) {
             LOGGER.e(0, "--fastGWA-mlm-exact only works with --grm-sparse.");
         }
         return_value++;
@@ -3011,8 +3148,9 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
 
     cur_flag = "--fastGWA-lr";
     if (options_in.find(cur_flag) != options_in.end()) {
-        process_functions_.emplace_back("fast_fam");
-        if (options_.find("grmsparse_file") != options_.end()) {
+        s_legacy_process_functions_.emplace_back("fast_fam");
+        s_legacy_modes_.emplace_back(Mode::LR);
+        if (s_legacy_options_.find("grmsparse_file") != s_legacy_options_.end()) {
             LOGGER.e(0, "--fastGWA-lr is incompatible with --grm-sparse.");
         }
         return_value++;
@@ -3022,70 +3160,70 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
     cur_flag = "--ge";
     if (options_in.find(cur_flag) != options_in.end()) {
         if (options_in[cur_flag].size() == 2) {
-            options_["G"] = options_in[cur_flag][0];
-            options_["E"] = options_in[cur_flag][1];
+            s_legacy_options_["G"] = options_in[cur_flag][0];
+            s_legacy_options_["E"] = options_in[cur_flag][1];
         } else {
             LOGGER.e(0, cur_flag + " can't handle more than 2 values.");
         }
         options_in.erase(cur_flag);
     }
 
-    options_["inv_method"] = "ldlt";
+    s_legacy_options_["inv_method"] = "ldlt";
     std::vector<std::string> flags = {"--cg", "--ldlt", "--llt", "--pardiso", "--tcg", "--lscg", "--inv-t1"};
     for (auto inv_method_flag : flags) {
         if (options_in.find(inv_method_flag) != options_in.end()) {
             boost::erase_all(inv_method_flag, "--");
-            options_["inv_method"] = inv_method_flag;
+            s_legacy_options_["inv_method"] = inv_method_flag;
             options_in.erase(inv_method_flag);
         }
     }
 
-    options_["VgEstMethod"] = "REML";
+    s_legacy_options_["VgEstMethod"] = "REML";
     cur_flag = "--est-vg";
     if (options_in.find(cur_flag) != options_in.end()) {
         auto cur_option = options_in[cur_flag];
         if (cur_option.size() >= 1) {
-            options_["VgEstMethod"] = cur_option[0];
+            s_legacy_options_["VgEstMethod"] = cur_option[0];
         }
     }
 
     cur_flag = "--save-inv";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["save_inv"] = "yes";
+        s_legacy_options_["save_inv"] = "yes";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--save-bin";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["save_bin"] = "yes";
+        s_legacy_options_["save_bin"] = "yes";
     }
 
     cur_flag = "--no-marker";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["no_marker"] = "yes";
+        s_legacy_options_["no_marker"] = "yes";
     }
 
     cur_flag = "--nofilter";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["no_filter"] = "yes";
+        s_legacy_options_["no_filter"] = "yes";
     }
 
     cur_flag = "--c-inf";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["c-inf"] = "yes";
+        s_legacy_options_["c-inf"] = "yes";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--c-inf-no-filter";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["c-inf-no-filter"] = "yes";
+        s_legacy_options_["c-inf-no-filter"] = "yes";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--load-inv";
     if (options_in.find(cur_flag) != options_in.end()) {
         if (options_in[cur_flag].size() == 1) {
-            options_["inv_file"] = options_in[cur_flag][0];
+            s_legacy_options_["inv_file"] = options_in[cur_flag][0];
         } else {
             LOGGER.e(0, "--load-inv can't load multiple files.");
         }
@@ -3095,24 +3233,27 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
     cur_flag = "--model-only";
     bool model_only = false;
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["model_only"] = "yes";
+        s_legacy_options_["model_only"] = "yes";
         model_only = true;
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--load-model";
-    options_["model_file"] = "";
+    s_legacy_options_["model_file"] = "";
     if (options_in.find(cur_flag) != options_in.end()) {
         if (options_in[cur_flag].size() == 1) {
-            options_["model_file"] = options_in[cur_flag][0];
-            if (!check_file_readable(options_["model_file"] + ".mdl.id")) {
-                LOGGER.e(0, "can't read " + options_["model_file"] + ".mdl.id.");
+            s_legacy_options_["model_file"] = options_in[cur_flag][0];
+            if (!check_file_readable(s_legacy_options_["model_file"] + ".mdl.id")) {
+                LOGGER.e(0, "can't read " + s_legacy_options_["model_file"] + ".mdl.id.");
             }
-            if (check_file_readable(options_["model_file"] + ".mdl.bin")) {
-                process_functions_.emplace_back("fast_fam");
-            } else if (check_file_readable(options_["model_file"] + ".mdl.bin2")) {
-                process_functions_.emplace_back("fast_fam");
-                options_["binary"] = "yes";
+            if (check_file_readable(s_legacy_options_["model_file"] + ".mdl.bin")) {
+                s_legacy_process_functions_.emplace_back("fast_fam");
+                s_legacy_modes_.emplace_back(Mode::LoadModel);
+            } else if (check_file_readable(s_legacy_options_["model_file"] + ".mdl.bin2")) {
+                s_legacy_process_functions_.emplace_back("fast_fam");
+                s_legacy_modes_.emplace_back(Mode::LoadModel);
+                s_legacy_options_["binary"] = "yes";
+                s_legacy_model_bin2_ = true;
             } else {
                 LOGGER.e(0, "can't read the model binary file.");
             }
@@ -3123,63 +3264,63 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
         options_in.erase(cur_flag);
     }
 
-    if (model_only && options_["model_file"] != "") {
+    if (model_only && s_legacy_options_["model_file"] != "") {
         LOGGER.e(0, "can't generate and load model at the same time.");
     }
 
     cur_flag = "--burden";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["regiontest"] = "burden";
+        s_legacy_options_["regiontest"] = "burden";
     }
 
     cur_flag = "--set-list";
     if (options_in.find(cur_flag) != options_in.end()) {
         if (options_in[cur_flag].size() >= 1) {
-            options_["geneset"] = options_in[cur_flag][0];
-            if (!check_file_readable(options_["geneset"])) {
-                LOGGER.e(0, "can't read " + options_["geneset"]);
+            s_legacy_options_["geneset"] = options_in[cur_flag][0];
+            if (!check_file_readable(s_legacy_options_["geneset"])) {
+                LOGGER.e(0, "can't read " + s_legacy_options_["geneset"]);
             }
         }
     }
 
-    if (options_.find("regiontest") != options_.end()) {
-        if (options_.find("model_file") == options_.end()) {
+    if (s_legacy_options_.find("regiontest") != s_legacy_options_.end()) {
+        if (s_legacy_options_.find("model_file") == s_legacy_options_.end()) {
             LOGGER.e(0, "set based test can only be applied to the 2nd step with the --load-model flag.");
         }
-        if (options_.find("geneset") == options_.end()) {
+        if (s_legacy_options_.find("geneset") == s_legacy_options_.end()) {
             LOGGER.e(0, "set based test requires to load the set list by the --set-list flag.");
         }
     }
 
     cur_flag = "--save-pheno";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["save_pheno"] = "yes";
+        s_legacy_options_["save_pheno"] = "yes";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--joint-covar";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["adj_covar"] = "yes";
+        s_legacy_options_["adj_covar"] = "yes";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--force-gwa";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["force_gwa"] = "yes";
+        s_legacy_options_["force_gwa"] = "yes";
         options_in.erase(cur_flag);
     }
 
     // no contrain by default
-    options_["no_constrain"] = "yes";
+    s_legacy_options_["no_constrain"] = "yes";
     cur_flag = "--gwa-no-constrain";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["no_constrain"] = "yes";
+        s_legacy_options_["no_constrain"] = "yes";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--reml-detail";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["reml_detail"] = "yes";
+        s_legacy_options_["reml_detail"] = "yes";
         options_in.erase(cur_flag);
     }
 
@@ -3187,11 +3328,11 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
     if (options_in.find(cur_flag) != options_in.end()) {
         auto cur_option = options_in[cur_flag];
         if (cur_option.size() >= 1) {
-            options_d_["h2_limit"] = stod(cur_option[0]);
+            s_legacy_options_d_["h2_limit"] = stod(cur_option[0]);
         }
     } else {
         // default value 1.6
-        options_d_["h2_limit"] = 1.6;
+        s_legacy_options_d_["h2_limit"] = 1.6;
     }
 
     // random seed
@@ -3199,55 +3340,55 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
     if (options_in.find(cur_flag) != options_in.end()) {
         auto cur_option = options_in[cur_flag];
         if (cur_option.size() >= 1) {
-            options_d_["seed"] = stod(cur_option[0]);
+            s_legacy_options_d_["seed"] = stod(cur_option[0]);
         }
     } else {
-        options_d_["seed"] = 0;
+        s_legacy_options_d_["seed"] = 0;
     }
 
     cur_flag = "--rel-only";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["rel_only"] = "yes";
+        s_legacy_options_["rel_only"] = "yes";
         options_in.erase(cur_flag);
     } else {
-        options_["rel_only"] = "no";
+        s_legacy_options_["rel_only"] = "no";
     }
 
     cur_flag = "--cv-threshold";
     if (options_in.find(cur_flag) != options_in.end()) {
         auto cur_option = options_in[cur_flag];
         if (cur_option.size() >= 1) {
-            options_d_["cv_threshold"] = stod(cur_option[0]);
+            s_legacy_options_d_["cv_threshold"] = stod(cur_option[0]);
         }
     } else {
-        options_d_["cv_threshold"] = 0.1;
+        s_legacy_options_d_["cv_threshold"] = 0.1;
     }
 
     cur_flag = "--tao-start";
     if (options_in.find(cur_flag) != options_in.end()) {
         auto cur_option = options_in[cur_flag];
         if (cur_option.size() >= 1) {
-            options_d_["tao_start"] = stod(cur_option[0]);
+            s_legacy_options_d_["tao_start"] = stod(cur_option[0]);
         }
     } else {
-        options_d_["tao_start"] = 0.0;
+        s_legacy_options_d_["tao_start"] = 0.0;
     }
 
     cur_flag = "--optimal-rho";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["optimal-rho"] = "yes";
+        s_legacy_options_["optimal-rho"] = "yes";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--envir";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["envir"] = "yes";
+        s_legacy_options_["envir"] = "yes";
         options_in.erase(cur_flag);
     }
 
     cur_flag = "--noSandwich";
     if (options_in.find(cur_flag) != options_in.end()) {
-        options_["noSandwich"] = "yes";
+        s_legacy_options_["noSandwich"] = "yes";
         options_in.erase(cur_flag);
     }
 
@@ -3255,78 +3396,197 @@ int FastFAM::register_option(std::map<std::string, std::vector<std::string>>& op
     if (options_in.find(cur_flag) != options_in.end()) {
         auto cur_option = options_in[cur_flag];
         if (cur_option.size() >= 1) {
-            options_d_["grid_size"] = stod(cur_option[0]);
+            s_legacy_options_d_["grid_size"] = stod(cur_option[0]);
         }
     } else {
         // default value 11
-        options_d_["grid_size"] = 11;
+        s_legacy_options_d_["grid_size"] = 11;
     }
 
     return return_value;
 }
 
+FastFAM::Options FastFAM::legacy_options() {
+    Options options;
+
+    // Action mode: the first registered action flag decides the typed mode;
+    // the legacy static process_main replays the registered action count over
+    // the same converted options. A .mdl.bin2 detection stays constructor-time,
+    // so it must not upgrade the mode here.
+    if (!s_legacy_modes_.empty()) {
+        options.mode_ = s_legacy_modes_.front();
+    }
+    if (options.mode_ != Mode::LoadModel && !s_legacy_model_bin2_ &&
+        s_legacy_options_.find("binary") != s_legacy_options_.end()) {
+        options.mode_ = Mode::Binary;
+    }
+
+    options.pheno_input_ = Pheno::legacy_options();
+    options.marker_input_ = Marker::legacy_options();
+    options.geno_input_ = Geno::legacy_options();
+    options.covar_input_ = Covar::legacy_options();
+
+    options.out_prefix_ = s_legacy_options_.at("out");
+    if (s_legacy_options_.find("grmsparse_file") != s_legacy_options_.end()) {
+        options.grm_sparse_prefix_ = s_legacy_options_.at("grmsparse_file");
+    }
+    if (s_legacy_options_.find("model_file") != s_legacy_options_.end()) {
+        options.load_model_prefix_ = s_legacy_options_.at("model_file");
+    }
+    if (s_legacy_options_.find("inv_file") != s_legacy_options_.end()) {
+        options.load_inv_prefix_ = s_legacy_options_.at("inv_file");
+    }
+    options.inverse_method_ = s_legacy_options_.at("inv_method");
+    options.vg_estimator_ = s_legacy_options_.at("VgEstMethod");
+    if (s_legacy_options_.find("G") != s_legacy_options_.end()) {
+        // Parse exactly like the legacy constructor did: one std::stod on the
+        // original flag string, kept as the double thereafter.
+        options.has_fixed_ge_ = true;
+        options.fixed_genetic_variance_ = std::stod(s_legacy_options_.at("G"));
+        options.fixed_residual_variance_ = std::stod(s_legacy_options_.at("E"));
+    }
+    if (s_legacy_options_.find("envir") != s_legacy_options_.end()) {
+        options.envir_ = true;
+    }
+    if (s_legacy_options_.find("model_only") != s_legacy_options_.end()) {
+        options.model_only_ = true;
+    }
+    if (s_legacy_options_.find("save_inv") != s_legacy_options_.end()) {
+        options.save_inverse_ = true;
+    }
+    if (s_legacy_options_.find("save_resi") != s_legacy_options_.end()) {
+        options.save_residual_ = true;
+    }
+    if (s_legacy_options_.find("save_bin") != s_legacy_options_.end()) {
+        options.save_binary_ = true;
+    }
+    if (s_legacy_options_.find("no_filter") != s_legacy_options_.end()) {
+        options.no_filter_ = true;
+    }
+    if (s_legacy_options_.find("save_pheno") != s_legacy_options_.end()) {
+        options.save_pheno_ = true;
+    }
+    if (s_legacy_options_.find("adj_covar") != s_legacy_options_.end()) {
+        options.joint_covar_ = true;
+    }
+    if (s_legacy_options_.find("force_gwa") != s_legacy_options_.end()) {
+        options.force_gwa_ = true;
+    }
+    if (s_legacy_options_.find("reml_detail") != s_legacy_options_.end()) {
+        options.reml_detail_ = true;
+    }
+    if (s_legacy_options_.find("rel_only") != s_legacy_options_.end()) {
+        options.rel_only_ = s_legacy_options_.at("rel_only") == "yes";
+    }
+    if (s_legacy_options_.find("optimal-rho") != s_legacy_options_.end()) {
+        options.optimal_rho_ = true;
+    }
+    if (s_legacy_options_.find("noSandwich") != s_legacy_options_.end()) {
+        options.no_sandwich_ = true;
+    }
+    if (s_legacy_options_.find("c-inf") != s_legacy_options_.end()) {
+        options.c_inf_ = true;
+    }
+    if (s_legacy_options_.find("c-inf-no-filter") != s_legacy_options_.end()) {
+        options.c_inf_no_filter_ = true;
+    }
+    if (s_legacy_options_.find("regiontest") != s_legacy_options_.end()) {
+        options.burden_test_ = true;
+    }
+    if (s_legacy_options_.find("geneset") != s_legacy_options_.end()) {
+        options.set_list_ = s_legacy_options_.at("geneset");
+    }
+
+    // Doubles are copied bit-for-bit from the registration state; no string
+    // formatting intervenes between parsing and the analysis.
+    if (s_legacy_options_d_.find("h2_limit") != s_legacy_options_d_.end()) {
+        options.h2_limit_ = s_legacy_options_d_.at("h2_limit");
+    }
+    if (s_legacy_options_d_.find("seed") != s_legacy_options_d_.end()) {
+        options.seed_ = s_legacy_options_d_.at("seed");
+    }
+    if (s_legacy_options_d_.find("cv_threshold") != s_legacy_options_d_.end()) {
+        options.cv_threshold_ = s_legacy_options_d_.at("cv_threshold");
+    }
+    if (s_legacy_options_d_.find("tao_start") != s_legacy_options_d_.end()) {
+        options.tao_start_ = s_legacy_options_d_.at("tao_start");
+    }
+    if (s_legacy_options_d_.find("grid_size") != s_legacy_options_d_.end()) {
+        options.grid_size_ = s_legacy_options_d_.at("grid_size");
+    }
+
+    return options;
+}
+
 void FastFAM::process_main() {
+    Options options = legacy_options();
+    // Every registered action entry ran against the same accumulated options
+    // state, so replay the registered action count over the typed options.
+    const int num_actions = static_cast<int>(std::count(s_legacy_process_functions_.begin(), s_legacy_process_functions_.end(), "fast_fam"));
+    for (int action = 0; action < num_actions; action++) {
+        process_main(options);
+    }
+}
+
+void FastFAM::process_main(const Options& options) {
+    if (options.mode_ == Mode::None) {
+        return;
+    }
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> call_backs;
-    for (auto& process_function : process_functions_) {
-        if (process_function == "fast_fam") {
-            FastFAM ffam;
-            if (options_.find("save_inv") != options_.end()) {
-                LOGGER.i(0, "Use --load-inv to load the V inverse file for fastGWA");
-                return;
-            }
-            if (options_.find("model_only") != options_.end()) {
-                LOGGER.i(0, "Use \"--load-model " + options_["out"] + "\" to load the model file for further analysis.");
-                LOGGER << "Note: the sample IDs (FID IID) in the model file must also present in the genotype file for further association step." << std::endl;
-                return;
-            }
-            bool b_binary = false;
-            if (options_.find("binary") != options_.end()) {
-                b_binary = true;
-            }
-            if (options_.find("grmsparse_file") != options_.end() && ffam.fam_flag_) {
-                if (options_.find("envir") != options_.end()) {
-                    if (options_.find("noSandwich") != options_.end()) {
-                        LOGGER.i(0, "\nPerforming fastGWA-GE mixed model association analysis using model-based variance estimator...");
-                        call_backs.emplace_back(std::bind(&FastFAM::calculate_mixed_2df, &ffam, std::placeholders::_1, std::placeholders::_2));
-                    } else {
-                        LOGGER.i(0, "\nPerforming fastGWA-GE mixed model association analysis using model-robust (sandwich) variance estimator...");
-                        call_backs.emplace_back(std::bind(&FastFAM::calculate_mixed_2df_sandwich, &ffam, std::placeholders::_1, std::placeholders::_2));
-                    }
-                } else {
-                    if (b_binary) {
-                        LOGGER.i(0, "\nPerforming fastGWA generalized linear mixed model association analysis...");
-                        call_backs.emplace_back(std::bind(&FastFAM::calculate_spa, &ffam, std::placeholders::_1, std::placeholders::_2));
-                    } else {
-                        if (options_.find("grammar") == options_.end()) {
-                            LOGGER.i(0, "\nPerforming fastGWA mixed model association analysis (exact test)...");
-                            call_backs.emplace_back(std::bind(&FastFAM::calculate_fam, &ffam, std::placeholders::_1, std::placeholders::_2));
-                        } else {
-                            LOGGER.i(0, "\nPerforming fastGWA mixed model association analysis...");
-                            call_backs.emplace_back(std::bind(&FastFAM::calculate_grammar, &ffam, std::placeholders::_1, std::placeholders::_2));
-                        }
-                    }
-                }
+    FastFAM ffam(options);
+    // Model loading may raise model-embedded flags (sparse GRM, grammar, envir)
+    // on the instance view; the choice below reads that runtime state.
+    if (ffam.options_.find("save_inv") != ffam.options_.end()) {
+        LOGGER.i(0, "Use --load-inv to load the V inverse file for fastGWA");
+        return;
+    }
+    if (ffam.options_.find("model_only") != ffam.options_.end()) {
+        LOGGER.i(0, "Use \"--load-model " + ffam.options_["out"] + "\" to load the model file for further analysis.");
+        LOGGER << "Note: the sample IDs (FID IID) in the model file must also present in the genotype file for further association step." << std::endl;
+        return;
+    }
+    bool b_binary = ffam.options_.find("binary") != ffam.options_.end();
+    if (ffam.options_.find("grmsparse_file") != ffam.options_.end() && ffam.fam_flag_) {
+        if (ffam.options_.find("envir") != ffam.options_.end()) {
+            if (ffam.options_.find("noSandwich") != ffam.options_.end()) {
+                LOGGER.i(0, "\nPerforming fastGWA-GE mixed model association analysis using model-based variance estimator...");
+                call_backs.emplace_back(std::bind(&FastFAM::calculate_mixed_2df, &ffam, std::placeholders::_1, std::placeholders::_2));
             } else {
-                if (options_.find("envir") != options_.end()) {
-                    if (options_.find("noSandwich") != options_.end()) {
-                        LOGGER.i(0, "\nPerforming fastGWA-GE linear regression analysis using model-based variance estimator...");
-                        call_backs.emplace_back(std::bind(&FastFAM::calculate_gwa_2df, &ffam, std::placeholders::_1, std::placeholders::_2));
-                    } else {
-                        LOGGER.i(0, "\nPerforming fastGWA-GE linear regression analysis using model-robust (sandwich) variance estimator...");
-                        call_backs.emplace_back(std::bind(&FastFAM::calculate_gwa_2df_sandwich, &ffam, std::placeholders::_1, std::placeholders::_2));
-                    }
+                LOGGER.i(0, "\nPerforming fastGWA-GE mixed model association analysis using model-robust (sandwich) variance estimator...");
+                call_backs.emplace_back(std::bind(&FastFAM::calculate_mixed_2df_sandwich, &ffam, std::placeholders::_1, std::placeholders::_2));
+            }
+        } else {
+            if (b_binary) {
+                LOGGER.i(0, "\nPerforming fastGWA generalized linear mixed model association analysis...");
+                call_backs.emplace_back(std::bind(&FastFAM::calculate_spa, &ffam, std::placeholders::_1, std::placeholders::_2));
+            } else {
+                if (ffam.options_.find("grammar") == ffam.options_.end()) {
+                    LOGGER.i(0, "\nPerforming fastGWA mixed model association analysis (exact test)...");
+                    call_backs.emplace_back(std::bind(&FastFAM::calculate_fam, &ffam, std::placeholders::_1, std::placeholders::_2));
                 } else {
-                    LOGGER.i(0, "\nPerforming fastGWA linear regression analysis...");
-                    call_backs.emplace_back(std::bind(&FastFAM::calculate_gwa, &ffam, std::placeholders::_1, std::placeholders::_2));
+                    LOGGER.i(0, "\nPerforming fastGWA mixed model association analysis...");
+                    call_backs.emplace_back(std::bind(&FastFAM::calculate_grammar, &ffam, std::placeholders::_1, std::placeholders::_2));
                 }
             }
-            if (options_.find("regiontest") != options_.end()) {
-                ffam.process_fam_reg();
-            } else {
-                ffam.process_fam(call_backs);
-            }
-            call_backs.clear();
         }
+    } else {
+        if (ffam.options_.find("envir") != ffam.options_.end()) {
+            if (ffam.options_.find("noSandwich") != ffam.options_.end()) {
+                LOGGER.i(0, "\nPerforming fastGWA-GE linear regression analysis using model-based variance estimator...");
+                call_backs.emplace_back(std::bind(&FastFAM::calculate_gwa_2df, &ffam, std::placeholders::_1, std::placeholders::_2));
+            } else {
+                LOGGER.i(0, "\nPerforming fastGWA-GE linear regression analysis using model-robust (sandwich) variance estimator...");
+                call_backs.emplace_back(std::bind(&FastFAM::calculate_gwa_2df_sandwich, &ffam, std::placeholders::_1, std::placeholders::_2));
+            }
+        } else {
+            LOGGER.i(0, "\nPerforming fastGWA linear regression analysis...");
+            call_backs.emplace_back(std::bind(&FastFAM::calculate_gwa, &ffam, std::placeholders::_1, std::placeholders::_2));
+        }
+    }
+    if (ffam.options_.find("regiontest") != ffam.options_.end()) {
+        ffam.process_fam_reg();
+    } else {
+        ffam.process_fam(call_backs);
     }
 }
 

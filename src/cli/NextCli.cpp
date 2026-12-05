@@ -9,6 +9,7 @@
 #include "cli/CojoCli.h"
 #include "cli/DataCli.h"
 #include "cli/EqtlCli.h"
+#include "cli/FastGwaCli.h"
 #include "cli/GrmCli.h"
 #include "cli/HapmapDistanceCli.h"
 #include "cli/HeCli.h"
@@ -32,6 +33,7 @@ int run_next(int argc, char* argv[]) {
                     "[options] | gcta64 next cojo sblup <lambda> [options] | "
                     "gcta64 next grm <command> [options] | gcta64 next reml univariate [options] | "
                     "gcta64 next he univariate [options] | gcta64 next mlma model [options] | "
+                    "gcta64 next fastgwa lr|mlm|exact|binary|load-model [options] | "
                     "gcta64 next paa <ancestral-file> [options] | gcta64 next ibc [options] | "
                     "gcta64 next fst [options] | gcta64 next pc load|project [options] | "
                     "gcta64 next gwas-adj-pc <pc-file> <list-file> [options] | "
@@ -53,6 +55,7 @@ int run_next(int argc, char* argv[]) {
     if (command == "he") return run_next_he(argc, argv);
     if (command == "mlma") return run_next_mlma(argc, argv);
     if (command == "data") return run_next_data(argc, argv);
+    if (command == "fastgwa") return run_next_fastgwa(argc, argv);
     if (command == "paa" || command == "ibc" || command == "fst" || command == "pc" ||
         command == "gwas-adj-pc") {
         return run_next_population(argc, argv);

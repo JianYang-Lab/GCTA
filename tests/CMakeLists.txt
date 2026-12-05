@@ -4,6 +4,8 @@ set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Reference gcta64 for differential t
 if(LINUX)
     add_library(gcta_test_random_device SHARED random_device_determinism.cpp)
     gcta_enable_project_warnings(gcta_test_random_device)
+    add_library(gcta_test_system_clock SHARED system_clock_determinism.cpp)
+    gcta_enable_project_warnings(gcta_test_system_clock)
 endif()
 
 add_test(
@@ -725,6 +727,8 @@ gcta_add_unit_test(cli.mlma_cli mlma_cli_test LIBRARIES mlmacli)
 gcta_add_unit_test(cli.mr_cli mr_cli_test LIBRARIES mrcli)
 gcta_add_unit_test(cli.eqtl_cli eqtl_cli_test LIBRARIES eqtlcli)
 
+gcta_add_unit_test(cli.fastgwa_cli fastgwa_cli_test LIBRARIES fastgwacli)
+
 gcta_add_unit_test(cli.ld_cli ld_cli_test LIBRARIES ldcli)
 
 gcta_add_unit_test(cli.blup_snp_cli blup_snp_cli_test LIBRARIES blupsnpcli)
@@ -913,6 +917,19 @@ gcta_add_regression_test(cli.next_mlma.artifacts test_new_mlma_cli.py artifacts 
 gcta_add_regression_test(cli.next_mlma.errors test_new_mlma_cli.py errors integration)
 set_tests_properties(cli.next_mlma.artifacts PROPERTIES TIMEOUT 600)
 set_tests_properties(cli.next_mlma.errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_fastgwa.artifacts test_new_fastgwa_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_fastgwa.errors test_new_fastgwa_cli.py errors integration)
+set_tests_properties(cli.next_fastgwa.artifacts PROPERTIES TIMEOUT 1800)
+set_tests_properties(cli.next_fastgwa.errors PROPERTIES TIMEOUT 600)
+if(LINUX)
+    # MCREML seeds its Monte Carlo vectors from system_clock::now(). Pin that
+    # external seed for genuine old/new byte differentials without changing it.
+    # Pass the library path instead of overwriting LD_PRELOAD, which would
+    # remove the ASan runtime under the sanitizer gate.
+    set_tests_properties(cli.next_fastgwa.artifacts PROPERTIES
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GCTA_TEST_SYSTEM_CLOCK_LIBRARY=$<TARGET_FILE:gcta_test_system_clock>")
+endif()
 
 gcta_add_regression_test(cli.next_ld.artifacts test_new_ld_cli.py artifacts integration)
 gcta_add_regression_test(cli.next_ld.errors test_new_ld_cli.py errors integration)

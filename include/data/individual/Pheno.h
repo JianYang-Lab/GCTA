@@ -23,7 +23,26 @@
 
 class Pheno {
   public:
+    // Typed construction options for the reader, mirroring the legacy option
+    // map keys populated by register_option.
+    struct Options {
+        std::string fam_file_;                 // --bfile/--fam/--bpfile ("pheno_file")
+        std::string sample_file_;              // --sample
+        std::string psam_file_;                // --pfile
+        std::string multi_fam_file_;           // --mbfile/--mbpfile ("mpheno_file")
+        std::string multi_psam_file_;          // --mpfile ("mpsam_file")
+        std::string keep_file_;                // --keep
+        std::string remove_file_;              // --remove
+        std::string external_pheno_file_;      // --pheno ("qpheno_file")
+        int trait_column_ = 1;                 // --mpheno, 1-based column in the external phenotype file
+        std::string legacy_trait_column_text_; // raw legacy --mpheno text; parsed at the original constructor point
+        std::string sex_file_;                 // --update-sex
+        bool filter_sex_ = false;              // --filter-sex
+    };
+
     Pheno();
+    explicit Pheno(const Options& options);
+    static Options legacy_options();
     uint8_t get_mask(uint32_t ori_index);
     void filter_sex();
     uint32_t count_raw() const;

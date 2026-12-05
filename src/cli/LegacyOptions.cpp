@@ -30,6 +30,7 @@
 #include "analysis/ld/LDWorkflow.h"
 #include "analysis/fastbat/MBATWorkflow.h"
 #include "analysis/fastbat/acat.hpp"
+#include "analysis/fastgwa/FastFAM.h"
 #include "analysis/mlma/MLMAWorkflow.h"
 #include "analysis/mendelian_randomization/GSMR.h"
 #include "analysis/mendelian_randomization/MTCOJO.h"
@@ -46,6 +47,7 @@
 #include "cli/CojoCli.h"
 #include "cli/DataCli.h"
 #include "cli/EqtlCli.h"
+#include "cli/FastGwaCli.h"
 #include "cli/GrmCli.h"
 #include "cli/HapmapDistanceCli.h"
 #include "cli/HeCli.h"
@@ -54,6 +56,7 @@
 #include "cli/MlmaCli.h"
 #include "cli/MrCli.h"
 #include "cli/NextOptions.h"
+#include "cli/OptionFile.h"
 #include "cli/OptionParser.h"
 #include "cli/OptionSpec.h"
 #include "cli/PopulationCli.h"
@@ -1064,6 +1067,14 @@ Geno::DataOperationOptions geno_data_options(const cli::DataCommand& command) {
     return options;
 }
 
+std::string expand_fastgwa_file_list(const std::string& flag, const std::string& list_file,
+                                     const std::string& suffix) {
+    std::map<std::string, std::vector<std::string>> input{{flag, {list_file}}};
+    std::map<std::string, std::string> expanded;
+    add_m_file_lists_option("files", suffix, flag, input, expanded);
+    return expanded.at("files");
+}
+
 } // namespace
 
 int cli::run_next_blup_snp(int argc, char* argv[]) {
@@ -1199,6 +1210,28 @@ int cli::run_next_mlma(int argc, char* argv[]) {
     // the legacy dispatch with the log beside the output prefix.
     prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
     run_mlma_command(parsed.command_);
+    return 0;
+}
+
+int cli::run_next_fastgwa(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "fastgwa") {
+        LOGGER.m(0, "Error: next requires a fastgwa command: "
+                    "gcta64 next fastgwa lr|mlm|exact|binary [options] | "
+                    "gcta64 next fastgwa load-model <model-prefix> [options]");
+        return 2;
+    }
+    const cli::FastGwaParseResult parsed = cli::parse_fastgwa_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_fastgwa_command(parsed.command_);
     return 0;
 }
 
@@ -1781,6 +1814,169 @@ void run_mlma_command(const cli::MlmaCommand& command) {
     MLMAWorkflow workflow(std::move(genotype_data), std::move(options));
     if (command.action_ == cli::MlmaAction::Loco) workflow.run_loco();
     else workflow.run();
+}
+
+void run_fastgwa_command(const cli::FastGwaCommand& command) {
+    FastFAM::Options options;
+    switch (command.action_) {
+    case cli::FastGwaAction::Lr:
+        options.mode_ = FastFAM::Mode::LR;
+        break;
+    case cli::FastGwaAction::Mlm:
+        options.mode_ = FastFAM::Mode::Grammar;
+        break;
+    case cli::FastGwaAction::Exact:
+        options.mode_ = FastFAM::Mode::Exact;
+        break;
+    case cli::FastGwaAction::Binary:
+        options.mode_ = FastFAM::Mode::Binary;
+        break;
+    case cli::FastGwaAction::LoadModel:
+        options.mode_ = FastFAM::Mode::LoadModel;
+        break;
+    }
+    options.out_prefix_ = command.runtime_.out_ + ".fastGWA";
+
+    const cli::GenotypeInputOptions& input = command.input_;
+    const cli::FastGwaGenotypeOptions& genotype = command.genotype_;
+    options.pheno_input_.keep_file_ = input.keep_file_;
+    options.pheno_input_.remove_file_ = input.remove_file_;
+    options.pheno_input_.external_pheno_file_ = command.pheno_.phenotype_file_;
+    options.pheno_input_.trait_column_ = command.pheno_.selected_trait_;
+    options.pheno_input_.sex_file_ = input.update_sex_file_;
+    options.marker_input_.extract_file_ = input.extract_file_;
+    options.marker_input_.exclude_file_ = input.exclude_file_;
+    options.marker_input_.update_ref_allele_file_ = input.update_ref_allele_file_;
+    options.marker_input_.last_chr_autosome_ = input.autosome_num_;
+    options.marker_input_.end_chr_ = input.autosome_num_ + 4;
+    if (input.chr_ != 0) {
+        options.marker_input_.start_chr_ = input.chr_;
+        options.marker_input_.end_chr_ = input.chr_;
+    } else if (input.autosome_) {
+        options.marker_input_.start_chr_ = 1;
+        options.marker_input_.end_chr_ = input.autosome_num_;
+    }
+    options.geno_input_.update_freq_file_ = input.update_freq_file_;
+    options.geno_input_.min_maf_ = input.maf_;
+    options.geno_input_.max_maf_ = input.max_maf_;
+    options.geno_input_.geno_rate_ = genotype.geno_;
+    options.geno_input_.info_score_ = genotype.info_;
+    options.geno_input_.dos_dc_ = genotype.dc_;
+    options.geno_input_.hard_call_thresh_ = genotype.hard_call_thresh_;
+    options.geno_input_.dosage_call_ = genotype.dosage_call_;
+
+    if (!input.bfile_.empty()) {
+        options.pheno_input_.fam_file_ = input.bfile_ + ".fam";
+        options.marker_input_.bim_file_ = input.bfile_ + ".bim";
+        options.geno_input_.bed_file_ = input.bfile_ + ".bed";
+    } else if (!input.mbfile_.empty()) {
+        options.pheno_input_.multi_fam_file_ = expand_fastgwa_file_list("--mbfile", input.mbfile_, ".fam");
+        options.marker_input_.multi_bim_file_ = expand_fastgwa_file_list("--mbfile", input.mbfile_, ".bim");
+        options.geno_input_.multi_bed_file_ = expand_fastgwa_file_list("--mbfile", input.mbfile_, ".bed");
+    } else if (!genotype.bgen_file_.empty()) {
+        options.pheno_input_.sample_file_ = genotype.sample_file_;
+        options.marker_input_.bgen_file_ = genotype.bgen_file_;
+        options.geno_input_.bgen_file_ = genotype.bgen_file_;
+    } else if (!genotype.mbgen_file_.empty()) {
+        const std::string files = expand_fastgwa_file_list("--mbgen", genotype.mbgen_file_, ".bgen");
+        options.pheno_input_.sample_file_ = genotype.sample_file_;
+        options.marker_input_.multi_bgen_file_ = files;
+        options.geno_input_.multi_bgen_file_ = files;
+    } else if (!genotype.pfile_.empty()) {
+        options.pheno_input_.psam_file_ = genotype.pfile_ + ".psam";
+        options.marker_input_.pvar_file_ = genotype.pfile_ + ".pvar";
+        options.geno_input_.pgen_file_ = genotype.pfile_ + ".pgen";
+    } else if (!genotype.bpfile_.empty()) {
+        options.pheno_input_.fam_file_ = genotype.bpfile_ + ".fam";
+        options.marker_input_.bim_file_ = genotype.bpfile_ + ".bim";
+        options.geno_input_.pgen_file_ = genotype.bpfile_ + ".pgen";
+    } else if (!genotype.mpfile_.empty()) {
+        options.pheno_input_.multi_psam_file_ = expand_fastgwa_file_list("--mpfile", genotype.mpfile_, ".psam");
+        options.marker_input_.multi_pvar_file_ = expand_fastgwa_file_list("--mpfile", genotype.mpfile_, ".pvar");
+        options.geno_input_.multi_pgen_file_ = expand_fastgwa_file_list("--mpfile", genotype.mpfile_, ".pgen");
+    } else if (!genotype.mbpfile_.empty()) {
+        options.pheno_input_.multi_fam_file_ = expand_fastgwa_file_list("--mbpfile", genotype.mbpfile_, ".fam");
+        options.marker_input_.multi_bim_file_ = expand_fastgwa_file_list("--mbpfile", genotype.mbpfile_, ".bim");
+        options.geno_input_.multi_pgen_file_ = expand_fastgwa_file_list("--mbpfile", genotype.mbpfile_, ".pgen");
+    } else {
+        LOGGER.e(0, "fastGWA requires one genotype input.");
+    }
+
+    options.covar_input_.qcovar_file_ = command.pheno_.quantitative_covariate_file_;
+    options.covar_input_.covar_file_ = command.pheno_.covariate_file_;
+    options.covar_input_.rcovar_file_ = command.covar_.rcovar_file_;
+    options.covar_input_.envir_file_ = command.covar_.envir_file_;
+    options.covar_input_.max_level_ = command.covar_.covar_maxlevel_;
+    options.covar_input_.test_covar_file_ = command.covar_.test_covar_file_;
+    options.envir_ = !command.covar_.envir_file_.empty();
+
+    const cli::FastGwaModifierOptions& modifiers = command.modifiers_;
+    options.grm_sparse_prefix_ = modifiers.grm_sparse_file_;
+    options.load_model_prefix_ = command.model_prefix_;
+    options.load_inv_prefix_ = modifiers.load_inv_file_;
+    switch (modifiers.inverse_) {
+    case cli::FastGwaInverseMethod::Ldlt:
+        options.inverse_method_ = "ldlt";
+        break;
+    case cli::FastGwaInverseMethod::Llt:
+        options.inverse_method_ = "llt";
+        break;
+    case cli::FastGwaInverseMethod::Cg:
+        options.inverse_method_ = "cg";
+        break;
+    case cli::FastGwaInverseMethod::Pardiso:
+        options.inverse_method_ = "pardiso";
+        break;
+    case cli::FastGwaInverseMethod::Tcg:
+        options.inverse_method_ = "tcg";
+        break;
+    case cli::FastGwaInverseMethod::Lscg:
+        options.inverse_method_ = "lscg";
+        break;
+    case cli::FastGwaInverseMethod::InvT1:
+        options.inverse_method_ = "inv-t1";
+        break;
+    }
+    switch (modifiers.est_vg_) {
+    case cli::FastGwaVgEstimator::Reml:
+        options.vg_estimator_ = "REML";
+        break;
+    case cli::FastGwaVgEstimator::He:
+        options.vg_estimator_ = "HE";
+        break;
+    case cli::FastGwaVgEstimator::Mcreml:
+        options.vg_estimator_ = "MCREML";
+        break;
+    }
+    options.has_fixed_ge_ = !modifiers.ge_.empty();
+    if (options.has_fixed_ge_) {
+        options.fixed_genetic_variance_ = modifiers.ge_.at(0);
+        options.fixed_residual_variance_ = modifiers.ge_.at(1);
+    }
+    options.model_only_ = modifiers.model_only_;
+    options.save_inverse_ = modifiers.save_inv_;
+    options.save_residual_ = modifiers.save_residual_;
+    options.save_binary_ = modifiers.save_bin_;
+    options.no_filter_ = genotype.no_filter_ || genotype.implicit_no_filter_;
+    options.save_pheno_ = modifiers.save_pheno_;
+    options.joint_covar_ = modifiers.joint_covar_;
+    options.force_gwa_ = modifiers.force_gwa_;
+    options.reml_detail_ = modifiers.reml_detail_;
+    options.h2_limit_ = modifiers.h2_limit_;
+    options.seed_ = modifiers.seed_;
+    options.rel_only_ = modifiers.rel_only_;
+    options.cv_threshold_ = modifiers.cv_threshold_;
+    options.tao_start_ = modifiers.tao_start_;
+    options.optimal_rho_ = modifiers.optimal_rho_;
+    options.no_sandwich_ = modifiers.no_sandwich_;
+    options.grid_size_ = static_cast<double>(modifiers.grid_size_);
+    options.c_inf_ = modifiers.c_inf_;
+    options.c_inf_no_filter_ = modifiers.c_inf_no_filter_;
+
+    if (!options.covar_input_.test_covar_file_.empty()) {
+        Covar::test_covar(options.covar_input_);
+    }
+    FastFAM::process_main(options);
 }
 
 void run_ld_command(const cli::LdCommand& command) {

@@ -47,11 +47,54 @@ constexpr int NUM_BIM_COL = 6;
 std::map<std::string, std::string> Marker::options_;
 std::map<std::string, int> Marker::options_i_;
 
-Marker::Marker() {
-    for (uint8_t index = 0; index <= options_i_["last_chr"]; index++) {
+// Legacy adapter: convert the static registration state written by
+// register_option into typed Options, then run the ordinary constructor.
+// The operator[] reads keep the never-registered defaults (0) identical to
+// the old constructor reads.
+Marker::Options Marker::legacy_options() {
+    Options opts;
+    if (options_.find("marker_file") != options_.end()) {
+        opts.bim_file_ = options_["marker_file"];
+    }
+    if (options_.find("m_file") != options_.end()) {
+        opts.multi_bim_file_ = options_["m_file"];
+    }
+    if (options_.find("pvar_file") != options_.end()) {
+        opts.pvar_file_ = options_["pvar_file"];
+    }
+    if (options_.find("m_pvar") != options_.end()) {
+        opts.multi_pvar_file_ = options_["m_pvar"];
+    }
+    if (options_.find("bgen_file") != options_.end()) {
+        opts.bgen_file_ = options_["bgen_file"];
+    }
+    if (options_.find("mbgen_file") != options_.end()) {
+        opts.multi_bgen_file_ = options_["mbgen_file"];
+    }
+    if (options_.find("extract_file") != options_.end()) {
+        opts.extract_file_ = options_["extract_file"];
+    }
+    if (options_.find("exclude_file") != options_.end()) {
+        opts.exclude_file_ = options_["exclude_file"];
+    }
+    if (options_.find("update_ref_allele_file") != options_.end()) {
+        opts.update_ref_allele_file_ = options_["update_ref_allele_file"];
+    }
+    opts.last_chr_autosome_ = options_i_["last_chr_autosome"];
+    opts.start_chr_ = options_i_["start_chr"];
+    opts.end_chr_ = options_i_["end_chr"];
+    return opts;
+}
+
+Marker::Marker() : Marker(legacy_options()) {
+}
+
+Marker::Marker(const Options& options) : opts_(options) {
+    // register_option keeps options_i_["last_chr"] at last_chr_autosome + 4.
+    for (uint8_t index = 0; index <= opts_.last_chr_autosome_ + 4; index++) {
         chr_maps_[std::to_string(index)] = index;
     }
-    int last_chr_autosome = options_i_["last_chr_autosome"];
+    int last_chr_autosome = opts_.last_chr_autosome_;
     chr_maps_["X"] = last_chr_autosome + 1;
     chr_maps_["x"] = last_chr_autosome + 1;
     chr_maps_["Y"] = last_chr_autosome + 2;
@@ -63,64 +106,64 @@ Marker::Marker() {
 
     bool has_marker = false;
 
-    if (options_.find("marker_file") != options_.end()) {
-        read_bim(options_["marker_file"]);
+    if (!opts_.bim_file_.empty()) {
+        read_bim(opts_.bim_file_);
         has_marker = true;
         raw_limits_.push_back(num_marker_);
     }
 
-    if (options_.find("m_file") != options_.end()) {
+    if (!opts_.multi_bim_file_.empty()) {
         has_marker = true;
-        read_mbim(options_["m_file"]);
+        read_mbim(opts_.multi_bim_file_);
     }
 
-    if (options_.find("pvar_file") != options_.end()) {
+    if (!opts_.pvar_file_.empty()) {
         has_marker = true;
-        read_pvar(options_["pvar_file"]);
+        read_pvar(opts_.pvar_file_);
         raw_limits_.push_back(num_marker_);
     }
 
-    if (options_.find("m_pvar") != options_.end()) {
+    if (!opts_.multi_pvar_file_.empty()) {
         has_marker = true;
-        read_mpvar(options_["m_pvar"]);
+        read_mpvar(opts_.multi_pvar_file_);
     }
 
-    if (options_.find("bgen_file") != options_.end()) {
+    if (!opts_.bgen_file_.empty()) {
         has_marker = true;
-        read_bgen_index(options_["bgen_file"]);
+        read_bgen_index(opts_.bgen_file_);
         raw_limits_.push_back(num_marker_);
         index_extract_.resize(num_marker_);
         std::iota(index_extract_.begin(), index_extract_.end(), 0);
     }
 
-    if (options_.find("mbgen_file") != options_.end()) {
+    if (!opts_.multi_bgen_file_.empty()) {
         has_marker = true;
-        read_mbgen(options_["mbgen_file"]);
+        read_mbgen(opts_.multi_bgen_file_);
     }
 
     if (!has_marker) {
         LOGGER.e(0, "no marker found.");
     }
 
-    if (options_.find("extract_file") != options_.end()) {
-        std::vector<std::string> extractlist = read_snplist(options_["extract_file"]);
-        LOGGER << "Get " << extractlist.size() << " SNPs from list [" << options_["extract_file"] << "]." << std::endl;
+    if (!opts_.extract_file_.empty()) {
+        std::vector<std::string> extractlist = read_snplist(opts_.extract_file_);
+        LOGGER << "Get " << extractlist.size() << " SNPs from list [" << opts_.extract_file_ << "]." << std::endl;
         extract_marker(extractlist, true);
     }
 
-    if (options_.find("exclude_file") != options_.end()) {
-        std::vector<std::string> excludelist = read_snplist(options_["exclude_file"]);
-        LOGGER << "Get " << excludelist.size() << " SNPs from list [" << options_["exclude_file"] << "]." << std::endl;
+    if (!opts_.exclude_file_.empty()) {
+        std::vector<std::string> excludelist = read_snplist(opts_.exclude_file_);
+        LOGGER << "Get " << excludelist.size() << " SNPs from list [" << opts_.exclude_file_ << "]." << std::endl;
         extract_marker(excludelist, false);
     }
     reset_exclude();
 
-    if (options_.find("update_ref_allele_file") != options_.end()) {
-        LOGGER.i(0, "Reading reference alleles of SNPs from [" + options_["update_ref_allele_file"] + "]...");
+    if (!opts_.update_ref_allele_file_.empty()) {
+        LOGGER.i(0, "Reading reference alleles of SNPs from [" + opts_.update_ref_allele_file_ + "]...");
         std::vector<int> field_return;
         std::vector<std::string> fields;
         std::vector<bool> a_rev;
-        match_snp_list_file(options_["update_ref_allele_file"], 2, field_return, fields, a_rev, true);
+        match_snp_list_file(opts_.update_ref_allele_file_, 2, field_return, fields, a_rev, true);
 
         LOGGER.i(0, std::to_string(index_extract_.size()) + " reference alleles are updated.");
     }
@@ -564,7 +607,7 @@ void Marker::read_bim(std::string bim_file) {
         // TODO refractor the code.
         byte_start_.push_back(1);
         last_length = line_elements.size();
-        if (chr_item >= options_i_["start_chr"] && chr_item <= options_i_["end_chr"]) {
+        if (chr_item >= opts_.start_chr_ && chr_item <= opts_.end_chr_) {
             index_extract_.push_back(line_number - 1);
         }
     }
@@ -913,7 +956,7 @@ void Marker::read_bgen_index(std::string bgen_file) {
             }
         }
 
-        if (chr_item < options_i_["start_chr"] || chr_item > options_i_["end_chr"]) {
+        if (chr_item < opts_.start_chr_ || chr_item > opts_.end_chr_) {
             count_chr_error++;
             keep_snp = false;
         }
@@ -1051,7 +1094,7 @@ uint8_t Marker::map_chr(std::string chr_str, bool& success) {
         }
     }
 
-    if (chr_item < options_i_["start_chr"] || chr_item > options_i_["end_chr"]) {
+    if (chr_item < opts_.start_chr_ || chr_item > opts_.end_chr_) {
         keep_snp = false;
     }
     success = keep_snp;
@@ -1075,8 +1118,8 @@ std::vector<uint32_t>& Marker::get_extract_index() { // raw index
 }
 
 std::vector<uint32_t> Marker::get_extract_index_autosome() { // returns the index in keep list not raw
-    uint8_t last_auto_chr = options_i_["last_chr_autosome"] + 1;
-    uint8_t xy_chr = options_i_["last_chr_autosome"] + 3;
+    uint8_t last_auto_chr = opts_.last_chr_autosome_ + 1;
+    uint8_t xy_chr = opts_.last_chr_autosome_ + 3;
     std::vector<uint32_t> auto_index;
     const int num_extracted = static_cast<int>(index_extract_.size());
     for (int i = 0; i < num_extracted; i++) {
@@ -1089,7 +1132,7 @@ std::vector<uint32_t> Marker::get_extract_index_autosome() { // returns the inde
 }
 
 std::vector<uint32_t> Marker::get_extract_index_x() {
-    uint8_t chrx = options_i_["last_chr_autosome"] + 1;
+    uint8_t chrx = opts_.last_chr_autosome_ + 1;
     std::vector<uint32_t> auto_index;
     const int num_extracted = static_cast<int>(index_extract_.size());
     for (int i = 0; i < num_extracted; i++) {
