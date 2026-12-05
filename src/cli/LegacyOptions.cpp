@@ -41,7 +41,9 @@
 #include "cli/BatCli.h"
 #include "cli/CojoCli.h"
 #include "cli/GrmCli.h"
+#include "cli/HapmapDistanceCli.h"
 #include "cli/HeCli.h"
+#include "cli/LdCli.h"
 #include "cli/LegacyOptionSpec.h"
 #include "cli/MlmaCli.h"
 #include "cli/NextOptions.h"
@@ -49,6 +51,7 @@
 #include "cli/OptionSpec.h"
 #include "cli/PopulationCli.h"
 #include "cli/RemlCli.h"
+#include "cli/SimulationCli.h"
 
 #include "data/individual/GenotypeData.h"
 #include "data/individual/formats/RawIllumina.h"
@@ -600,8 +603,7 @@ void run_bfile_invocation(LegacyInvocation& invocation, GenotypeData& genotype_d
     else if (invocation.population_.project_flag_) run_pc_project(invocation, genotype_data, PCProjectWorkflow::Operation::Project);
 }
 
-void run_dosage_invocation(LegacyInvocation& invocation, GenotypeData& genotype_data) {
-    if (invocation.cojo_.massoc_slct_flag_ | invocation.cojo_.massoc_joint_flag_ | !invocation.cojo_.massoc_cond_snplist_.empty() | invocation.cojo_.massoc_sblup_flag_) LOGGER.e(0, "the --dosage option can't be used in combination with the --cojo options.");
+void read_dosage_genotypes(LegacyInvocation& invocation, GenotypeData& genotype_data) {
     if (invocation.data_.dose_mach_flag_) genotype_data.read_imp_info_mach(invocation.data_.dose_info_file_);
     else if (invocation.data_.dose_mach_gz_flag_) genotype_data.read_imp_info_mach_gz(invocation.data_.dose_info_file_);
     else if (invocation.data_.dose_beagle_flag_) genotype_data.read_imp_info_beagle(invocation.data_.dose_info_file_);
@@ -620,6 +622,11 @@ void run_dosage_invocation(LegacyInvocation& invocation, GenotypeData& genotype_
     if (invocation.data_.dose_rsq_cutoff_ > 0.0) genotype_data.filter_imp_rsq(invocation.data_.dose_rsq_cutoff_);
     if (invocation.data_.maf_ > 0.0) genotype_data.filter_snp_maf(invocation.data_.maf_);
     if (invocation.data_.max_maf_ > 0.0) genotype_data.filter_snp_max_maf(invocation.data_.max_maf_);
+}
+
+void run_dosage_invocation(LegacyInvocation& invocation, GenotypeData& genotype_data) {
+    if (invocation.cojo_.massoc_slct_flag_ | invocation.cojo_.massoc_joint_flag_ | !invocation.cojo_.massoc_cond_snplist_.empty() | invocation.cojo_.massoc_sblup_flag_) LOGGER.e(0, "the --dosage option can't be used in combination with the --cojo options.");
+    read_dosage_genotypes(invocation, genotype_data);
     if (invocation.data_.out_freq_flag_) genotype_data.save_freq(invocation.data_.out_ssq_flag_);
     else if (invocation.grm_.make_grm_flag_) run_grm_construction(invocation, genotype_data);
     else if (invocation.data_.recode_ || invocation.data_.recode_nomiss_ || invocation.data_.recode_std_) genotype_data.save_x_mat(invocation.data_.recode_nomiss_, invocation.data_.recode_std_);
@@ -839,7 +846,7 @@ void apply_next_input(const cli::GenotypeInputOptions& input, const cli::Runtime
     if (!input.bfile_.empty()) {
         data.bfile_flag_ = 1;
         data.bfile_ = input.bfile_;
-    } else {
+    } else if (!input.mbfile_.empty()) {
         data.bfile_flag_ = 2;
         data.bfile_list_ = input.mbfile_;
     }
@@ -854,6 +861,18 @@ void apply_next_input(const cli::GenotypeInputOptions& input, const cli::Runtime
     data.update_ref_a_file_ = input.update_ref_allele_file_;
     data.update_freq_file_ = input.update_freq_file_;
     data.update_sex_file_ = input.update_sex_file_;
+    data.autosome_num_ = input.autosome_num_;
+}
+
+void apply_next_dosage_input(const cli::DosageInputOptions& dosage, cli::LegacyDataOptions& data) {
+    if (dosage.dose_file_.empty()) return;
+    data.dose_file_ = dosage.dose_file_;
+    data.dose_info_file_ = dosage.info_file_;
+    data.dose_mach_flag_ = dosage.format_ == cli::DosageFormat::Mach;
+    data.dose_mach_gz_flag_ = dosage.format_ == cli::DosageFormat::MachGz;
+    data.dose_beagle_flag_ = dosage.format_ == cli::DosageFormat::Beagle;
+    data.dose_rsq_cutoff_ = dosage.imput_rsq_;
+    data.update_imp_rsq_file_ = dosage.update_imput_rsq_file_;
 }
 
 // The legacy validation widens --autosome to the full autosome span, or keeps
@@ -867,6 +886,17 @@ void apply_next_autosome(cli::LegacyDataOptions& data) {
         data.extract_chr_start_ = 1;
         data.extract_chr_end_ = data.autosome_num_;
     }
+}
+
+void read_next_genotypes(const cli::DosageInputOptions& dosage, LegacyInvocation& invocation,
+                         GenotypeData& genotype_data) {
+    apply_next_dosage_input(dosage, invocation.data_);
+    if (!invocation.data_.dose_file_.empty()) {
+        read_dosage_genotypes(invocation, genotype_data);
+        return;
+    }
+    apply_next_autosome(invocation.data_);
+    read_bfile_genotypes(invocation, genotype_data);
 }
 
 } // namespace
@@ -1117,6 +1147,63 @@ void run_bat_command(const cli::BatCommand& command) {
     options.frequency_threshold_ = FREQ_THRESH;
     MBATWorkflow workflow(std::move(genotype_data), std::move(options));
     workflow.run();
+}
+
+int cli::run_next_ld(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "ld") {
+        LOGGER.m(0, "Error: next requires an ld command");
+        return 2;
+    }
+    const cli::LdParseResult parsed = cli::parse_ld_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_ld_command(parsed.command_);
+    return 0;
+}
+
+int cli::run_next_simu(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "simu") {
+        LOGGER.m(0, "Error: next requires a simu command: gcta64 next simu qt|cc [options]");
+        return 2;
+    }
+    const cli::SimulationParseResult parsed = cli::parse_simulation_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_simulation_command(parsed.command_);
+    return 0;
+}
+
+int cli::run_next_hapmap_distance(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "hapmap-distance") {
+        LOGGER.m(0, "Error: next requires a hapmap-distance command");
+        return 2;
+    }
+    const cli::HapmapDistanceParseResult parsed = cli::parse_hapmap_distance_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_hapmap_distance_command(parsed.command_);
+    return 0;
 }
 
 void run_cojo_command(const cli::CojoCommand& command) {
@@ -1433,6 +1520,85 @@ void run_mlma_command(const cli::MlmaCommand& command) {
     MLMAWorkflow workflow(std::move(genotype_data), std::move(options));
     if (command.action_ == cli::MlmaAction::Loco) workflow.run_loco();
     else workflow.run();
+}
+
+void run_ld_command(const cli::LdCommand& command) {
+    LegacyInvocation invocation;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
+    if (command.action_ == cli::LdAction::Blocks) {
+        invocation.ld_.ld_ = true;
+        invocation.ld_.ld_file_ = command.snplist_file_;
+    }
+
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_,
+                               invocation.data_.out_);
+    if (command.action_ != cli::LdAction::ScoreRegion || command.score_file_.empty()) {
+        read_next_genotypes(command.dosage_, invocation, genotype_data);
+    }
+
+    LDWorkflow::Options options;
+    switch (command.action_) {
+    case cli::LdAction::Blocks:
+        options.operation_ = LDWorkflow::Operation::Blocks;
+        break;
+    case cli::LdAction::Prune:
+        options.operation_ = LDWorkflow::Operation::Prune;
+        break;
+    case cli::LdAction::Score:
+        options.operation_ = LDWorkflow::Operation::MeanRsq;
+        break;
+    case cli::LdAction::ScoreMulti:
+        options.operation_ = LDWorkflow::Operation::MultiSet;
+        break;
+    case cli::LdAction::ScoreRegion:
+        options.operation_ = LDWorkflow::Operation::Region;
+        break;
+    case cli::LdAction::MaxRsq:
+        options.operation_ = LDWorkflow::Operation::MaxRsq;
+        break;
+    }
+    options.window_size_ = command.window_kb_ * 1000.0;
+    options.alpha_ = command.alpha_;
+    options.include_q_ = command.include_q_;
+    options.rsq_cutoff_ = command.rsq_cutoff_;
+    options.dominance_ = command.dominance_;
+    options.multi_set_file_ = command.set_list_file_;
+    options.region_file_ = command.score_file_;
+    options.segment_size_ = command.segment_kb_ * 1000;
+    options.pruning_cutoff_ = command.prune_rsq_;
+    options.adjust_ld_score_ = command.adjust_;
+    LDWorkflow workflow(std::move(genotype_data), std::move(options));
+    workflow.run();
+}
+
+void run_simulation_command(const cli::SimulationCommand& command) {
+    LegacyInvocation invocation;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_,
+                               invocation.data_.out_);
+    apply_next_autosome(invocation.data_);
+    read_bfile_genotypes(invocation, genotype_data);
+
+    GWASSimulationWorkflow::Options options;
+    options.replicates_ = command.replicates_;
+    options.qtl_file_ = command.causal_file_;
+    options.case_count_ = command.case_count_;
+    options.control_count_ = command.control_count_;
+    options.heritability_ = command.heritability_;
+    options.prevalence_ = command.prevalence_;
+    options.seed_ = command.seed_set_ ? static_cast<int>(command.seed_) : invocation.simulation_.simu_seed_;
+    options.output_causal_ = command.output_causal_;
+    options.em_bayes_b_ = command.em_bayes_b_;
+    options.effect_model_ = command.effect_model_;
+    GWASSimulationWorkflow workflow(std::move(genotype_data), std::move(options));
+    workflow.run();
+}
+
+void run_hapmap_distance_command(const cli::HapmapDistanceCommand& command) {
+    std::vector<genetic_distance::Marker> markers =
+        genetic_distance::read_plink_bim(command.input_.bfile_ + ".bim");
+    genetic_distance::write_hap_map(command.map_prefix_, command.input_.autosome_num_, markers,
+                                    command.runtime_.out_);
 }
 
 void option(int option_num, char* option_str[]) {

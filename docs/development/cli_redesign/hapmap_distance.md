@@ -1,0 +1,44 @@
+# HapMap genetic distance — new CLI specification
+
+> **Status: migration.** The single action is available only as `gcta64 next
+> hapmap-distance ...`. It is an independent bypass, not a `simu` action and
+> not a genotype workflow. Raw flags, legacy subcommands and v2 dispatch are
+> unchanged.
+
+## Syntax
+
+    gcta64 next hapmap-distance <map-prefix> --bfile <prefix> --out <prefix> [options]
+
+| Option | Type / range | Default | Typed mapping |
+|---|---|---|---|
+| `<map-prefix>` | positional HapMap filename prefix | required | `map_prefix_` |
+| `--bfile` | PLINK binary prefix; only `.bim` is read | required | `input_.bfile_` |
+| `--out` | output prefix | required | `runtime_.out_` |
+| `--autosome-num` | integer `[1,100]` | 22 | `input_.autosome_num_` |
+| `--threads` | integer `[1,1000]` | `OMP_NUM_THREADS`, otherwise 1 | `runtime_.threads_` |
+
+`--mbfile`, dosage inputs, genotype filters and the legacy
+`--hapmap-genet-dst` spelling are not accepted. Help exits 0; usage errors
+exit 2 before a log or data file is opened. Runtime reader/writer failures
+keep their diagnostics and exit 1 with a log.
+
+## Direct bypass
+
+After parsing and runtime setup, the runner calls
+`genetic_distance::read_plink_bim(<bfile>.bim)` and then
+`genetic_distance::write_hap_map(map_prefix, autosome_num, markers, out)`.
+It does not construct `GenotypeData`, read FAM/BED data, apply genotype
+filters, instantiate `GWASSimulationWorkflow`, or translate to legacy argv.
+This is the same direct algorithm and file naming as the legacy early return.
+
+## Artifact and tests
+
+The primary artifact is `<out>.genetdst`, compared byte for byte with the
+current legacy `--hapmap-genet-dst` invocation at representative 1 and 4
+thread settings. Existing missing-map and malformed-input failure scenarios
+remain unchanged.
+
+Implementation tests are `cli.hapmap_distance_cli`,
+`cli.next_hapmap_distance.artifacts` and `cli.next_hapmap_distance.errors`.
+The `hapmap_distance` family in `tests/cli_capability_ledger.json` records
+the one legacy flag and is checked by `cli.capability_ledger.audit`.

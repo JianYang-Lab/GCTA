@@ -3582,6 +3582,315 @@
         }
       ],
       "required_interactions": ["complete-output-name", "acat-filter-defaults"]
+    },
+    "ld": {
+      "spec": "docs/development/cli_redesign/ld.md",
+      "status": "migration",
+      "command_root": "ld",
+      "implementation_tests": ["cli.ld_cli", "cli.next_ld.artifacts", "cli.next_ld.errors"],
+      "notes": [
+        "Only gcta64 next ld uses this typed CLI11 surface; raw flags, legacy subcommands and v2 dispatch are unchanged.",
+        "Every action maps directly to LDWorkflow::Options and the shared PLINK/dosage loaders; no canonical legacy argv is constructed.",
+        "The --ld-step K15 dead flag is omitted. Dosage is limited to prune, score, score-multi and max-rsq; score-region --score-file is the independent legacy --ld-file branch."
+      ],
+      "input_rule": {
+        "exactly_one": ["--bfile", "--mbfile", "--dosage-mach", "--dosage-mach-gz", "--dosage-beagle", "--score-file"],
+        "required_options": ["--out"]
+      },
+      "shared_options": [
+        "--autosome", "--autosome-num", "--bfile", "--chr", "--dosage-beagle", "--dosage-mach",
+        "--dosage-mach-gz", "--exclude", "--extract", "--imput-rsq", "--keep", "--maf", "--max-maf",
+        "--mbfile", "--out", "--remove", "--threads", "--update-freq", "--update-imput-rsq", "--update-ref-allele"
+      ],
+      "commands": {
+        "blocks": {
+          "syntax": "gcta64 ld blocks <snp-list> [options]",
+          "required_options": ["--out"],
+          "positional": {"name": "snp-list", "type": "file", "config": "snplist_file_"},
+          "options": {
+            "--window-kb": {"range": {"min": 1, "max": 20000}, "default": 10000, "config": "window_kb_ * 1000 -> window_size_"},
+            "--alpha": {"range": {"min": 0, "min_exclusive": true}, "default": 0.05, "config": "alpha_"},
+            "--include-q": {"values": [false, true], "default": false, "config": "include_q_"}
+          },
+          "artifacts": [
+            {"suffix": ".rsq.ld", "condition": "block summary"},
+            {"suffix": ".r.ld", "condition": "block correlations"},
+            {"suffix": ".snp.ld", "condition": "block SNP names"}
+          ],
+          "oracle_tests": ["cli.legacy_commands.ld"]
+        },
+        "prune": {
+          "syntax": "gcta64 ld prune <rsq> [options]",
+          "required_options": ["--out"],
+          "positional": {"name": "rsq", "range": {"min": 0.0001, "max": 0.9999}, "config": "prune_rsq_ -> pruning_cutoff_"},
+          "options": {
+            "--window-kb": {"range": {"min": 1, "max": 20000}, "default": 10000, "config": "window_kb_ * 1000 -> window_size_"}
+          },
+          "artifacts": [
+            {"suffix": ".prune.in", "condition": "retained SNP IDs"}
+          ],
+          "oracle_tests": ["cli.legacy_commands.ld", "legacy.ld_pruning"]
+        },
+        "score": {
+          "syntax": "gcta64 ld score [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--window-kb": {"range": {"min": 1, "max": 20000}, "default": 10000, "config": "window_kb_ * 1000 -> window_size_"},
+            "--rsq-cutoff": {"range": {"min": 0, "max": 1}, "default": 0, "config": "rsq_cutoff_"},
+            "--adjust": {"values": [false, true], "default": false, "config": "adjust_ld_score_"},
+            "--dominance": {"values": [false, true], "default": false, "config": "dominance_"}
+          },
+          "artifacts": [{"suffix": ".score.ld", "condition": "per-SNP scores; .d.score.ld with dominance"}],
+          "oracle_tests": ["legacy.ld_score", "legacy.ld_large_split", "analysis.ld_secondary_blocks"]
+        },
+        "score-multi": {
+          "syntax": "gcta64 ld score-multi <set-list> [options]",
+          "required_options": ["--out"],
+          "positional": {"name": "set-list", "type": "file", "config": "set_list_file_"},
+          "options": {
+            "--window-kb": {"range": {"min": 1, "max": 20000}, "default": 10000, "config": "window_kb_ * 1000 -> window_size_"},
+            "--rsq-cutoff": {"range": {"min": 0, "max": 1}, "default": 0, "config": "rsq_cutoff_"},
+            "--adjust": {"values": [false, true], "default": false, "config": "adjust_ld_score_"},
+            "--dominance": {"values": [false, true], "default": false, "config": "dominance_"}
+          },
+          "artifacts": [{"suffix": ".multi_score.ld", "condition": "multi-set scores; .d.multi_score.ld with dominance"}],
+          "oracle_tests": ["cli.legacy_commands.ld-score-multi", "legacy.ld_dominance_split"]
+        },
+        "score-region": {
+          "syntax": "gcta64 ld score-region [size] [options]",
+          "required_options": ["--out"],
+          "positional": {"name": "size", "optional": true, "range": {"min": 10, "max": 2147483}, "default": 200, "config": "segment_kb_ * 1000 -> segment_size_"},
+          "options": {
+            "--window-kb": {"range": {"min": 1, "max": 20000}, "default": 10000, "config": "window_kb_ * 1000 -> window_size_"},
+            "--rsq-cutoff": {"range": {"min": 0, "max": 1}, "default": 0, "config": "rsq_cutoff_"},
+            "--adjust": {"values": [false, true], "default": false, "config": "adjust_ld_score_"},
+            "--dominance": {"values": [false, true], "default": false, "config": "dominance_"},
+            "--score-file": {"values": ["<file>"], "default": null, "config": "region_file_; alternative to genotype input"}
+          },
+          "artifacts": [{"suffix": ".score.ld", "condition": "regional scores; .d.score.ld with dominance"}],
+          "oracle_tests": ["cli.legacy_commands.ld-score-region", "cli.legacy_commands.ld-file"]
+        },
+        "max-rsq": {
+          "syntax": "gcta64 ld max-rsq [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--window-kb": {"range": {"min": 1, "max": 20000}, "default": 10000, "config": "window_kb_ * 1000 -> window_size_"},
+            "--rsq-cutoff": {"range": {"min": 0, "max": 1}, "default": 0, "config": "rsq_cutoff_"},
+            "--adjust": {"values": [false, true], "default": false, "config": "adjust_ld_score_"},
+            "--dominance": {"values": [false, true], "default": false, "config": "dominance_"}
+          },
+          "artifacts": [{"suffix": ".max_rsq.ld", "condition": "maximum pairwise scores; .d.max_rsq.ld with dominance"}],
+          "oracle_tests": ["cli.legacy_commands.ld-max-rsq", "analysis.ld_secondary_blocks"]
+        }
+      },
+      "error_oracle_tests": ["error.ld_invalid_window", "error.ld_file_sparse", "error.ld_matrix_errors", "cli.flag_error.ld"],
+      "legacy_flags": {
+        "--ld": {"kind": "command_alias", "new_cli": "ld blocks <snp-list>", "commands": ["blocks"]},
+        "--ld-file": {"kind": "rename", "new_cli": "--score-file", "commands": ["score-region"]},
+        "--ld-i": {"kind": "rename", "new_cli": "--include-q", "commands": ["blocks"]},
+        "--ld-max-rsq": {"kind": "command_alias", "new_cli": "ld max-rsq", "commands": ["max-rsq"]},
+        "--ld-pruning": {"kind": "command_alias", "new_cli": "ld prune <rsq>", "commands": ["prune"]},
+        "--ld-pruning-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["blocks", "prune", "score", "score-multi", "score-region", "max-rsq"]},
+        "--ld-rsq-cutoff": {"kind": "rename", "new_cli": "--rsq-cutoff", "commands": ["score", "score-multi", "score-region", "max-rsq"]},
+        "--ld-score": {"kind": "command_alias", "new_cli": "ld score", "commands": ["score"]},
+        "--ld-score-adj": {"kind": "rename", "new_cli": "--adjust", "commands": ["score", "score-multi", "score-region", "max-rsq"]},
+        "--ld-score-multi": {"kind": "command_alias", "new_cli": "ld score-multi <set-list>", "commands": ["score-multi"]},
+        "--ld-score-region": {"kind": "command_alias", "new_cli": "ld score-region [size]", "commands": ["score-region"]},
+        "--ld-sig": {"kind": "rename", "new_cli": "--alpha", "commands": ["blocks"]},
+        "--ld-step": {"kind": "noop", "commands": [], "reason": "K15: the legacy option sets ld_search_, which no dispatch reads"},
+        "--ld-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["blocks", "prune", "score", "score-multi", "score-region", "max-rsq"]},
+        "--make-grm-wt-wind": {"kind": "rename", "new_cli": "--window-kb", "commands": ["blocks", "prune", "score", "score-multi", "score-region", "max-rsq"]}
+      },
+      "legacy_flag_prefixes": ["--ld"],
+      "legacy_flag_extras": ["--make-grm-wt-wind"],
+      "expected_legacy_flag_count": 15,
+      "shared_legacy_flags": {
+        "--dominance": {"new_cli": "--dominance", "role": "LD score/multi/region/max coding; owned as a construction flag by GRM", "owner": "grm_build"},
+        "--dosage-mach": {"new_cli": "--dosage-mach", "role": "two-file dosage source on prune/score/score-multi/max-rsq"},
+        "--dosage-mach-gz": {"new_cli": "--dosage-mach-gz", "role": "gzip two-file dosage source on supported actions"},
+        "--dosage-beagle": {"new_cli": "--dosage-beagle", "role": "BEAGLE two-file dosage source on supported actions"},
+        "--imput-rsq": {"new_cli": "--imput-rsq", "role": "dosage imputation-quality filter"},
+        "--update-imput-rsq": {"new_cli": "--update-imput-rsq", "role": "dosage imputation-quality update"}
+      },
+      "interactions": [
+        {
+          "id": "region-score-file",
+          "legacy": "--ld-file without genotype input took a separate regional-score path; genotype filters and LD calculation modifiers had no work in that branch",
+          "resolution": "--score-file is exactly one alternative source and inactive filters/window/rsq/adjust options are usage errors; dominance remains because it selects the output suffix",
+          "oracle_tests": ["cli.legacy_commands.ld-file", "cli.ld_cli", "cli.next_ld.artifacts"]
+        },
+        {
+          "id": "dosage-scope",
+          "legacy": "dosage dispatched pruning, single/multi scores and max-rsq, while blocks and regional scores were not dosage actions; dominance with dosage hard-errored",
+          "resolution": "only the four effective actions register dosage; dosage+dominance, inactive chromosome selection and imputation-RSQ options without dosage are parse-time usage errors",
+          "oracle_tests": ["cli.legacy_commands.ld", "cli.ld_cli", "cli.next_ld.errors"]
+        },
+        {
+          "id": "window-aliases",
+          "legacy": "--ld-wind, --ld-pruning-wind and --make-grm-wt-wind all wrote the same kb-to-bp LD window field",
+          "resolution": "one finite --window-kb option with default 10000 and range 1..20000 serves every action",
+          "oracle_tests": ["error.ld_invalid_window", "cli.ld_cli", "cli.next_ld.artifacts"]
+        },
+        {
+          "id": "dead-step",
+          "legacy": "--ld-step validated and stored a value but K15 records that no dispatch reads it",
+          "resolution": "omitted rather than exposed as a misleading no-op",
+          "oracle_tests": ["cli.ld_cli"]
+        }
+      ],
+      "required_interactions": ["region-score-file", "dosage-scope", "window-aliases", "dead-step"]
+    },
+    "simulation": {
+      "spec": "docs/development/cli_redesign/simulation.md",
+      "status": "migration",
+      "command_root": "simu",
+      "implementation_tests": ["cli.simulation_cli", "cli.next_simu.artifacts", "cli.next_simu.errors"],
+      "notes": [
+        "Only gcta64 next simu uses this typed surface; raw flags and legacy subcommand translation are unchanged.",
+        "The runner directly fills GWASSimulationWorkflow::Options after using the shared PLINK loader; dosage simulation remains legacy-only in this slice.",
+        "Explicit seeds retain K12 semantics for both QTL effects and phenotypes. New-versus-current tests compare .phen, .par and .emb; the pinned-reference .par-only exception is not expanded."
+      ],
+      "input_rule": {
+        "exactly_one": ["--bfile", "--mbfile"],
+        "required_options": ["--out", "--causal"]
+      },
+      "shared_options": [
+        "--autosome", "--autosome-num", "--bfile", "--causal", "--chr", "--exclude", "--extract",
+        "--keep", "--maf", "--max-maf", "--mbfile", "--out", "--remove", "--threads", "--update-freq",
+        "--update-ref-allele"
+      ],
+      "commands": {
+        "qt": {
+          "syntax": "gcta64 simu qt [options]",
+          "required_options": ["--out", "--causal"],
+          "options": {
+            "--rep": {"range": {"min": 1, "max": 10000}, "default": 1, "config": "replicates_"},
+            "--hsq": {"range": {"min": 0, "max": 1}, "default": 0.1, "config": "heritability_"},
+            "--seed": {"range": {"min": 100, "max": 2147483647, "min_exclusive": true}, "default": null, "config": "static_cast<int>(seed_) when seed_set_; otherwise current random negative default"},
+            "--effect-model": {"values": [0, 1], "default": 0, "config": "effect_model_"},
+            "--em-bayes-b": {"values": [false, true], "default": false, "config": "em_bayes_b_"},
+            "--output-causal": {"values": [false, true], "default": false, "config": "output_causal_"}
+          },
+          "conditional_conflicts": [
+            {"when": {"--em-bayes-b": false}, "rejects": ["--output-causal"], "reason": "output-causal has no effect outside emBayesB"}
+          ],
+          "artifacts": [
+            {"suffix": ".phen", "condition": "simulated quantitative phenotypes"},
+            {"suffix": ".par", "condition": "QTL parameters"},
+            {"suffix": ".emb", "condition": "emBayesB output only"}
+          ],
+          "oracle_tests": ["workflow.simu_qt", "workflow.simu_emb"]
+        },
+        "cc": {
+          "syntax": "gcta64 simu cc <cases> <controls> [options]",
+          "required_options": ["--out", "--causal"],
+          "positional": {"name": "cases", "range": {"min": 10}, "config": "case_count_ and the following controls positional -> control_count_"},
+          "options": {
+            "--rep": {"range": {"min": 1, "max": 10000}, "default": 1, "config": "replicates_"},
+            "--hsq": {"range": {"min": 0, "max": 1}, "default": 0.1, "config": "heritability_"},
+            "--prevalence": {"range": {"min": 0.0001, "max": 0.5}, "default": 0.1, "config": "prevalence_"},
+            "--seed": {"range": {"min": 100, "max": 2147483647, "min_exclusive": true}, "default": null, "config": "static_cast<int>(seed_) when seed_set_; otherwise current random negative default"},
+            "--effect-model": {"values": [0, 1], "default": 0, "config": "effect_model_"},
+            "--em-bayes-b": {"values": [false, true], "default": false, "config": "em_bayes_b_"},
+            "--output-causal": {"values": [false, true], "default": false, "config": "output_causal_"}
+          },
+          "conditional_conflicts": [
+            {"when": {"--em-bayes-b": false}, "rejects": ["--output-causal"], "reason": "output-causal has no effect outside emBayesB"}
+          ],
+          "artifacts": [
+            {"suffix": ".phen", "condition": "case/control phenotypes"},
+            {"suffix": ".par", "condition": "QTL parameters"},
+            {"suffix": ".emb", "condition": "emBayesB output only"}
+          ],
+          "oracle_tests": ["workflow.simu_cc"]
+        }
+      },
+      "error_oracle_tests": ["error.simu_seed", "cli.flag_error.simulation"],
+      "legacy_flags": {
+        "--simu-causal-loci": {"kind": "rename", "new_cli": "--causal", "commands": ["qt", "cc"]},
+        "--simu-cc": {"kind": "command_alias", "new_cli": "simu cc <cases> <controls>", "commands": ["cc"]},
+        "--simu-eff-mod": {"kind": "rename", "new_cli": "--effect-model", "commands": ["qt", "cc"]},
+        "--simu-embayesb": {"kind": "rename", "new_cli": "--em-bayes-b", "commands": ["qt", "cc"]},
+        "--simu-hsq": {"kind": "rename", "new_cli": "--hsq", "commands": ["qt", "cc"]},
+        "--simu-k": {"kind": "rename", "new_cli": "--prevalence", "commands": ["cc"]},
+        "--simu-ouput-causal": {"kind": "rename", "new_cli": "--output-causal", "commands": ["qt", "cc"], "notes": "legacy misspelling is replaced by the corrected spelling"},
+        "--simu-qt": {"kind": "command_alias", "new_cli": "simu qt", "commands": ["qt"]},
+        "--simu-rep": {"kind": "rename", "new_cli": "--rep", "commands": ["qt", "cc"]},
+        "--simu-seed": {"kind": "rename", "new_cli": "--seed", "commands": ["qt", "cc"]}
+      },
+      "legacy_flag_prefixes": ["--simu"],
+      "legacy_flag_extras": [],
+      "expected_legacy_flag_count": 10,
+      "interactions": [
+        {
+          "id": "seed-default-and-repeatability",
+          "legacy": "K12 changed the current implementation so an explicit seed drives QTL effects and phenotypes; an unset seed starts as a random negative value",
+          "resolution": "seed_set_ distinguishes explicit values and the runner reuses the existing random negative default; explicit-seed artifacts are compared in full",
+          "oracle_tests": ["workflow.simu_qt", "workflow.simu_cc", "cli.simulation_cli", "cli.next_simu.artifacts"]
+        },
+        {
+          "id": "output-causal-emb",
+          "legacy": "--simu-ouput-causal only affected emBayesB output and causal-SNP retention",
+          "resolution": "--output-causal requires --em-bayes-b at parse time; both emBayesB modes compare .emb and .par and assert that .phen is absent",
+          "oracle_tests": ["workflow.simu_emb", "cli.simulation_cli", "cli.next_simu.artifacts"]
+        },
+        {
+          "id": "cc-prevalence-and-counts",
+          "legacy": "case/control counts had a minimum of 10 and --simu-k applied to liability-scale simulation",
+          "resolution": "counts are positional integers >=10 and --prevalence is registered only on cc",
+          "oracle_tests": ["workflow.simu_cc", "cli.simulation_cli", "cli.next_simu.artifacts"]
+        }
+      ],
+      "required_interactions": ["seed-default-and-repeatability", "output-causal-emb", "cc-prevalence-and-counts"]
+    },
+    "hapmap_distance": {
+      "spec": "docs/development/cli_redesign/hapmap_distance.md",
+      "status": "migration",
+      "command_root": "hapmap-distance",
+      "implementation_tests": [
+        "cli.hapmap_distance_cli",
+        "cli.next_hapmap_distance.artifacts",
+        "cli.next_hapmap_distance.errors"
+      ],
+      "notes": [
+        "This actionless typed command is independent of the simulation family and is visible only below gcta64 next.",
+        "The runner directly calls genetic_distance::read_plink_bim and write_hap_map without constructing GenotypeData or reading FAM/BED data."
+      ],
+      "input_rule": {"exactly_one": ["--bfile"], "required_options": ["--bfile", "--out"]},
+      "shared_options": ["--autosome-num", "--bfile", "--out", "--threads"],
+      "commands": {
+        "distance": {
+          "actionless": true,
+          "syntax": "gcta64 hapmap-distance <map-prefix> [options]",
+          "required_options": ["--bfile", "--out"],
+          "positional": {"name": "map-prefix", "type": "prefix", "config": "map_prefix_"},
+          "options": {
+            "--autosome-num": {"range": {"min": 1, "max": 100}, "default": 22, "config": "input_.autosome_num_"}
+          },
+          "artifacts": [{"suffix": ".genetdst", "condition": "genetic distance for every BIM marker"}],
+          "oracle_tests": ["cli.legacy_commands.hapmap-genet-dst", "workflow.hapmap_distance_edges"]
+        }
+      },
+      "error_oracle_tests": ["workflow.hapmap_distance_edges"],
+      "legacy_flags": {
+        "--hapmap-genet-dst": {
+          "kind": "command_alias",
+          "new_cli": "hapmap-distance <map-prefix>",
+          "commands": ["distance"]
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": ["--hapmap-genet-dst"],
+      "expected_legacy_flag_count": 1,
+      "interactions": [
+        {
+          "id": "independent-bim-bypass",
+          "legacy": "the hapmap early return read only the BIM and map files before genotype dispatch",
+          "resolution": "the next command calls the same two genetic_distance functions directly and does not expose genotype-only inputs or filters",
+          "oracle_tests": ["workflow.hapmap_distance_edges", "cli.hapmap_distance_cli", "cli.next_hapmap_distance.artifacts"]
+        }
+      ],
+      "required_interactions": ["independent-bim-bypass"]
     }
   }
 }

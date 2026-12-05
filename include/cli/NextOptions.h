@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace CLI {
 class App;
@@ -33,6 +34,27 @@ struct GenotypeInputOptions {
     std::string update_ref_allele_file_;
     std::string update_freq_file_;
     std::string update_sex_file_;
+    int autosome_num_ = 22;
+};
+
+enum class DosageFormat {
+    Mach,
+    MachGz,
+    Beagle,
+};
+
+struct DosageInputOptions {
+    DosageFormat format_ = DosageFormat::Mach;
+    std::string dose_file_;
+    std::string info_file_;
+    std::string update_imput_rsq_file_;
+    double imput_rsq_ = 0.0;
+};
+
+struct DosageOptionValues {
+    std::vector<std::string> mach_;
+    std::vector<std::string> mach_gz_;
+    std::vector<std::string> beagle_;
 };
 
 // CLI11 registration helpers for the slices above; they bind the same flags,
@@ -43,6 +65,11 @@ struct GenotypeInputOptions {
 void add_out_option(CLI::App& app, RuntimeOptions& options);
 void add_threads_option(CLI::App& app, RuntimeOptions& options);
 void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options);
+void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options);
+void add_dosage_input_options(CLI::App& app, GenotypeInputOptions& input,
+                              DosageInputOptions& dosage, DosageOptionValues& values);
+void resolve_dosage_input(const DosageOptionValues& values, DosageInputOptions& dosage);
+void add_autosome_num_option(CLI::App& app, GenotypeInputOptions& options);
 
 // --update-sex is a separate helper because only some families expose it (the
 // GRM build needs per-sample sex for the X chromosome and dominance slices);

@@ -721,6 +721,12 @@ gcta_add_unit_test(cli.he_cli he_cli_test LIBRARIES hecli)
 
 gcta_add_unit_test(cli.mlma_cli mlma_cli_test LIBRARIES mlmacli)
 
+gcta_add_unit_test(cli.ld_cli ld_cli_test LIBRARIES ldcli)
+
+gcta_add_unit_test(cli.simulation_cli simulation_cli_test LIBRARIES simulationcli)
+
+gcta_add_unit_test(cli.hapmap_distance_cli hapmap_distance_cli_test LIBRARIES hapmapdistancecli)
+
 gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES logger Eigen3::Eigen MATH)
 
 gcta_add_unit_test(infra.logger logger_test LIBRARIES logger)
@@ -896,6 +902,21 @@ gcta_add_regression_test(cli.next_mlma.artifacts test_new_mlma_cli.py artifacts 
 gcta_add_regression_test(cli.next_mlma.errors test_new_mlma_cli.py errors integration)
 set_tests_properties(cli.next_mlma.artifacts PROPERTIES TIMEOUT 600)
 set_tests_properties(cli.next_mlma.errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_ld.artifacts test_new_ld_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_ld.errors test_new_ld_cli.py errors integration)
+set_tests_properties(cli.next_ld.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_ld.errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_simu.artifacts test_new_simulation_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_simu.errors test_new_simulation_cli.py errors integration)
+set_tests_properties(cli.next_simu.artifacts PROPERTIES TIMEOUT 600)
+set_tests_properties(cli.next_simu.errors PROPERTIES TIMEOUT 300)
+
+gcta_add_regression_test(cli.next_hapmap_distance.artifacts test_new_hapmap_distance_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_hapmap_distance.errors test_new_hapmap_distance_cli.py errors integration)
+set_tests_properties(cli.next_hapmap_distance.artifacts PROPERTIES TIMEOUT 300)
+set_tests_properties(cli.next_hapmap_distance.errors PROPERTIES TIMEOUT 300)
 
 gcta_add_regression_test(analysis.mlma_matrix.mgrm_covariates test_mlma_matrix.py mgrm_covariates integration)
 gcta_add_regression_test(analysis.mlma_matrix.subtract test_mlma_matrix.py subtract integration)

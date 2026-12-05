@@ -5,9 +5,12 @@ struct BatCommand;
 struct CojoCommand;
 struct GrmCommand;
 struct HeCommand;
+struct HapmapDistanceCommand;
+struct LdCommand;
 struct MlmaCommand;
 struct PopulationCommand;
 struct RemlCommand;
+struct SimulationCommand;
 } // namespace cli
 
 // Parses the legacy (version 1) command line and runs the requested analysis.
@@ -53,3 +56,9 @@ void run_population_command(const cli::PopulationCommand& command);
 // Runs one parsed fastBAT/mBAT command through the shared PLINK loader and its
 // existing workflow; ACAT is dispatched directly by run_next_bat instead.
 void run_bat_command(const cli::BatCommand& command);
+
+void run_ld_command(const cli::LdCommand& command);
+
+void run_simulation_command(const cli::SimulationCommand& command);
+
+void run_hapmap_distance_command(const cli::HapmapDistanceCommand& command);

@@ -163,8 +163,11 @@ def command_positionals(command):
 
 
 def command_spelling(family, name, command):
-    """Target command spelling; the override covers actionless and multi-root families."""
-    return command.get("spelling", f"{family.get('command_root', '')} {name}".strip())
+    """Target command spelling; overrides and actionless commands use the family root."""
+    if command.get("spelling"):
+        return command["spelling"]
+    root = family.get("command_root", "")
+    return root if command.get("actionless", False) else f"{root} {name}".strip()
 
 
 def audit_legacy_flags(name, family, legacy, errors):

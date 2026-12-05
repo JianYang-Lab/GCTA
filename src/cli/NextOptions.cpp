@@ -23,7 +23,10 @@ void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options) {
     input->add_option("--bfile", options.bfile_, "PLINK binary fileset prefix");
     input->add_option("--mbfile", options.mbfile_, "File of PLINK binary fileset prefixes");
     input->require_option(1);
+    add_genotype_filter_options(app, options);
+}
 
+void add_genotype_filter_options(CLI::App& app, GenotypeInputOptions& options) {
     app.add_option("--keep", options.keep_file_, "File of individuals to keep")
         ->check(CLI::ExistingFile);
     app.add_option("--remove", options.remove_file_, "File of individuals to remove")
@@ -43,6 +46,52 @@ void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options) {
         ->check(CLI::ExistingFile);
     app.add_option("--update-freq", options.update_freq_file_, "File of allele frequencies to update")
         ->check(CLI::ExistingFile);
+}
+
+void add_dosage_input_options(CLI::App& app, GenotypeInputOptions& input,
+                              DosageInputOptions& dosage, DosageOptionValues& values) {
+    auto* source = app.add_option_group(
+        "genotype input", "exactly one of --bfile, --mbfile or a two-file dosage input");
+    source->add_option("--bfile", input.bfile_, "PLINK binary fileset prefix");
+    source->add_option("--mbfile", input.mbfile_, "File of PLINK binary fileset prefixes");
+    source->add_option("--dosage-mach", values.mach_, "MACH dosage and information files")
+        ->expected(2)
+        ->check(CLI::ExistingFile);
+    source->add_option("--dosage-mach-gz", values.mach_gz_, "Gzip MACH dosage and information files")
+        ->expected(2)
+        ->check(CLI::ExistingFile);
+    source->add_option("--dosage-beagle", values.beagle_, "BEAGLE dosage and information files")
+        ->expected(2)
+        ->check(CLI::ExistingFile);
+    source->require_option(1);
+    add_genotype_filter_options(app, input);
+    app.add_option("--imput-rsq", dosage.imput_rsq_, "Filter dosage SNPs below this imputation r^2")
+        ->check(CLI::Range(0.0, 1.0));
+    app.add_option("--update-imput-rsq", dosage.update_imput_rsq_file_,
+                   "File of imputation r^2 values to update")
+        ->check(CLI::ExistingFile);
+}
+
+void resolve_dosage_input(const DosageOptionValues& values, DosageInputOptions& dosage) {
+    const std::vector<std::string>* files = nullptr;
+    if (!values.mach_.empty()) {
+        dosage.format_ = DosageFormat::Mach;
+        files = &values.mach_;
+    } else if (!values.mach_gz_.empty()) {
+        dosage.format_ = DosageFormat::MachGz;
+        files = &values.mach_gz_;
+    } else if (!values.beagle_.empty()) {
+        dosage.format_ = DosageFormat::Beagle;
+        files = &values.beagle_;
+    }
+    if (files == nullptr) return;
+    dosage.dose_file_ = files->at(0);
+    dosage.info_file_ = files->at(1);
+}
+
+void add_autosome_num_option(CLI::App& app, GenotypeInputOptions& options) {
+    app.add_option("--autosome-num", options.autosome_num_, "Number of autosomes")
+        ->check(CLI::Range(1, 100));
 }
 
 void add_update_sex_option(CLI::App& app, GenotypeInputOptions& options) {

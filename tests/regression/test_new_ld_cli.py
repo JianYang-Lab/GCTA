@@ -1,0 +1,564 @@
+#!/usr/bin/env python3
+
+"""Differential tests for the migration-period `next ld` command tree.
+
+Every artifacts scenario runs the legacy raw-flag invocation and the
+`gcta64 next ld ...` invocation of the same analysis and compares the
+primary artifacts byte for byte. Logs and console output are not compared:
+the new entry point does not reproduce the legacy banner or footer. The
+errors scenario pins the parse contract: help exits 0, usage errors exit 2
+without creating a log file, and runtime analysis failures keep exit 1.
+"""
+
+import argparse
+from pathlib import Path
+
+from gcta_runner import run_gcta
+from plink import synthetic_markers, write_plink
+from synthetic import family_markers
+from test_ld_legacy import MARKERS as LD_MARKERS
+from test_new_cojo_cli import run_next
+
+SCENARIOS = (
+    "artifacts",
+    "errors",
+)
+
+BLOCK_ARTIFACTS = (".rsq.ld", ".r.ld", ".snp.ld")
+PRUNE_ARTIFACTS = (".prune.in",)
+SCORE_ARTIFACTS = (".score.ld",)
+DOMINANCE_SCORE_ARTIFACTS = (".d.score.ld",)
+MULTI_ARTIFACTS = (".multi_score.ld",)
+DOMINANCE_MULTI_ARTIFACTS = (".d.multi_score.ld",)
+MAX_ARTIFACTS = (".max_rsq.ld",)
+DOMINANCE_MAX_ARTIFACTS = (".d.max_rsq.ld",)
+
+
+def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads=1):
+    old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
+    new_prefix = run_gcta(
+        gcta,
+        work,
+        f"{name}_next",
+        ["next", "ld", *new_arguments],
+        threads=threads,
+        thread_flag="--threads",
+    )
+    for suffix in suffixes:
+        old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
+        new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
+        assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
+    print(f"Passed next ld equivalence: {name}")
+
+
+def write_ld_fixture(work):
+    prefix = Path(work) / "input" / "ld"
+    write_plink(prefix, LD_MARKERS)
+    return prefix
+
+
+def write_target(work):
+    target = Path(work) / "input" / "target.txt"
+    target.write_text("rs1\n", encoding="utf-8")
+    return target
+
+
+def write_sets(work):
+    filenames = []
+    for set_index, group in enumerate(((0, 1), (2, 3))):
+        filename = Path(work) / "input" / f"set{set_index}.txt"
+        filename.write_text("".join(f"rs{index}\n" for index in group), encoding="utf-8")
+        filenames.append(filename)
+    sets = Path(work) / "input" / "sets.txt"
+    sets.write_text("".join(f"{filename.resolve()}\n" for filename in filenames), encoding="utf-8")
+    return sets
+
+
+def write_extract(work):
+    extract = Path(work) / "input" / "extracted.txt"
+    extract.write_text("rs0\nrs2\n", encoding="utf-8")
+    return extract
+
+
+def write_region_fixture(work):
+    # Several chromosomes with enough SNPs per region; a single small
+    # chromosome would fail with "no region contains at least 3 SNPs".
+    markers, chromosomes = family_markers(32, 99)
+    prefix = Path(work) / "input" / "region"
+    write_plink(prefix, markers, chromosomes)
+    return prefix
+
+
+def write_score_file(gcta, work, region_prefix):
+    score = run_gcta(gcta, work, "score_input", ["--bfile", region_prefix, "--ld-score", "--ld-wind", 1000])
+    return Path(f"{score}.score.ld")
+
+
+def write_max_fixture(work):
+    # max-rsq needs more SNPs and samples than the tiny LD fixture: the block
+    # cap is 0.3 * sample count and the 4-SNP 8-sample fixture is below the
+    # working minimum of the legacy oracle.
+    prefix = Path(work) / "input" / "max"
+    write_plink(prefix, synthetic_markers(40, 9))
+    return prefix
+
+
+def write_tiny_fixture(work):
+    prefix = Path(work) / "input" / "tiny"
+    write_plink(prefix, LD_MARKERS[:2])
+    return prefix
+
+
+def write_dosage_fixture(work):
+    # MACH dosage fixture over the LD markers; the LD-pruning oracle runs on
+    # it because the legacy dosage score reader is not exercised anywhere.
+    directory = Path(work) / "input" / "dosage"
+    directory.mkdir(parents=True, exist_ok=True)
+    dose = directory / "mach.dose"
+    info = directory / "mach.info"
+    dose.write_text(
+        "".join(
+            f"F1:I{sample} DOSE " + " ".join(str(marker[sample]) for marker in LD_MARKERS) + "\n"
+            for sample in range(len(LD_MARKERS[0]))
+        ),
+        encoding="utf-8",
+    )
+    info.write_text(
+        "SNP A1 A2 0 0 0 Rsq\n" + "".join(f"rs{index} A G 0 0 0 0.9\n" for index in range(len(LD_MARKERS))),
+        encoding="utf-8",
+    )
+    return dose, info
+
+
+def check_artifacts(gcta, work):
+    prefix = write_ld_fixture(work)
+    target = write_target(work)
+    sets = write_sets(work)
+    extract = write_extract(work)
+    region_prefix = write_region_fixture(work)
+    score_file = write_score_file(gcta, work, region_prefix)
+    dose, info = write_dosage_fixture(work)
+    max_prefix = write_max_fixture(work)
+
+    bfile = ("--bfile", prefix)
+    region_bfile = ("--bfile", region_prefix)
+    legacy_window = ("--ld-wind", 1000)
+    new_window = ("--window-kb", 1000)
+
+    check_pair(
+        gcta,
+        work,
+        "blocks_default",
+        [*bfile, "--ld", target, *legacy_window],
+        ["blocks", target, *bfile, *new_window],
+        BLOCK_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "blocks_alpha",
+        [*bfile, "--ld", target, *legacy_window, "--ld-sig", 1.0],
+        ["blocks", target, *bfile, *new_window, "--alpha", 1.0],
+        BLOCK_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "blocks_include_q",
+        [*bfile, "--ld", target, *legacy_window, "--ld-i"],
+        ["blocks", target, *bfile, *new_window, "--include-q"],
+        BLOCK_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "prune_default",
+        [*bfile, "--ld-pruning", 0.5, *legacy_window],
+        ["prune", 0.5, *bfile, *new_window],
+        PRUNE_ARTIFACTS,
+    )
+    # The legacy pruning window has its own flag spelling; the shared sample
+    # and marker filters are spelled identically on both sides.
+    check_pair(
+        gcta,
+        work,
+        "prune_filters",
+        [*bfile, "--ld-pruning", 0.5, "--ld-pruning-wind", 1000, "--extract", extract, "--maf", 0.1],
+        ["prune", 0.5, *bfile, *new_window, "--extract", extract, "--maf", 0.1],
+        PRUNE_ARTIFACTS,
+        threads=4,
+    )
+    # Neither side passes a window flag: the legacy default (10 Mb) and the
+    # new --window-kb default (10000 kb) must produce identical scores.
+    check_pair(gcta, work, "score_default", [*bfile, "--ld-score"], ["score", *bfile], SCORE_ARTIFACTS)
+    # --make-grm-wt-wind is the third legacy alias of --window-kb.
+    check_pair(
+        gcta,
+        work,
+        "score_rsq_cutoff",
+        [*bfile, "--ld-score", "--ld-rsq-cutoff", 0.2, "--make-grm-wt-wind", 1000],
+        ["score", *bfile, "--rsq-cutoff", 0.2, *new_window],
+        SCORE_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "score_adjust",
+        [*bfile, "--ld-score", "--ld-score-adj", *legacy_window],
+        ["score", *bfile, "--adjust", *new_window],
+        SCORE_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "score_dominance",
+        [*bfile, "--ld-score", "--dominance", *legacy_window],
+        ["score", *bfile, "--dominance", *new_window],
+        DOMINANCE_SCORE_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "multi_default",
+        [*bfile, "--ld-score-multi", sets, *legacy_window],
+        ["score-multi", sets, *bfile, *new_window],
+        MULTI_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "multi_dominance",
+        [*bfile, "--ld-score-multi", sets, "--dominance", *legacy_window],
+        ["score-multi", sets, *bfile, "--dominance", *new_window],
+        DOMINANCE_MULTI_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "region_default_size",
+        [*region_bfile, "--ld-score-region", *legacy_window],
+        ["score-region", *region_bfile, *new_window],
+        SCORE_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "region_explicit_size",
+        [*region_bfile, "--ld-score-region", 10, *legacy_window],
+        ["score-region", 10, *region_bfile, *new_window],
+        SCORE_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "region_dominance",
+        [*region_bfile, "--ld-score-region", 10, *legacy_window, "--dominance"],
+        ["score-region", 10, *region_bfile, "--dominance", *new_window],
+        DOMINANCE_SCORE_ARTIFACTS,
+    )
+    # The legacy --ld-file branch reads per-SNP scores without any genotype
+    # input; --score-file is its rename on score-region.
+    check_pair(
+        gcta,
+        work,
+        "region_score_file",
+        ["--ld-file", score_file, "--ld-score-region", 10],
+        ["score-region", 10, "--score-file", score_file],
+        SCORE_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "max_rsq_default",
+        ("--bfile", max_prefix, "--ld-max-rsq", *legacy_window),
+        ["max-rsq", "--bfile", max_prefix, *new_window],
+        MAX_ARTIFACTS,
+        threads=4,
+    )
+    check_pair(
+        gcta,
+        work,
+        "max_rsq_dominance",
+        ("--bfile", max_prefix, "--ld-max-rsq", "--dominance", *legacy_window),
+        ["max-rsq", "--bfile", max_prefix, "--dominance", *new_window],
+        DOMINANCE_MAX_ARTIFACTS,
+    )
+    check_pair(
+        gcta,
+        work,
+        "dosage_prune",
+        ["--dosage-mach", dose, info, "--ld-pruning", 0.5, *legacy_window],
+        ["prune", 0.5, "--dosage-mach", dose, info, *new_window],
+        PRUNE_ARTIFACTS,
+        threads=4,
+    )
+    # --autosome-num drives the --autosome span; on the multi-chromosome
+    # fixture both paths must retain the same chromosome-1 SNPs.
+    check_pair(
+        gcta,
+        work,
+        "autosome_num",
+        [*region_bfile, "--autosome", "--autosome-num", 1, "--ld-score", *legacy_window],
+        ["score", *region_bfile, "--autosome", "--autosome-num", 1, *new_window],
+        SCORE_ARTIFACTS,
+    )
+
+
+def check_errors(gcta, work):
+    prefix = write_ld_fixture(work)
+    target = write_target(work)
+    region_prefix = write_region_fixture(work)
+    score_file = write_score_file(gcta, work, region_prefix)
+    tiny_prefix = write_tiny_fixture(work)
+    extract = write_extract(work)
+    missing_snp = Path(work) / "input" / "missing_snp.txt"
+    missing_snp.write_text("rs9999\n", encoding="utf-8")
+    dose, info = write_dosage_fixture(work)
+
+    ld = ["ld"]
+
+    help_code = run_next(gcta, work, "help_root", [*ld, "--help"])
+    assert help_code == 0, f"next ld --help: expected exit 0, got {help_code}"
+    assert not (work / "ld.log").exists(), "next ld --help must not create a log"
+    help_code = run_next(gcta, work, "help_score", [*ld, "score", "--help"])
+    assert help_code == 0, f"score --help: expected exit 0, got {help_code}"
+    assert not (work / "score.log").exists(), "score --help must not create a log"
+    assert (work / "help_score.console").read_text(encoding="utf-8"), "score --help printed nothing"
+
+    def expect_error(name, arguments, threads=1):
+        output = Path(work) / name
+        code = run_next(gcta, work, name, [*ld, *arguments], threads=threads)
+        assert code == 2, f"{name}: expected usage error exit 2, got {code}"
+        assert not Path(f"{output}.log").exists(), f"{name}: usage error created a log file"
+
+    expect_error("no_action", [])
+    expect_error("unknown_action", ["explode", "--bfile", prefix, "--out", "unknown_action"])
+    expect_error("missing_out", ["score", "--bfile", prefix, "--threads", 1])
+    expect_error("missing_input", ["score", "--out", "missing_input", "--threads", 1])
+    expect_error(
+        "both_inputs", ["score", "--bfile", prefix, "--mbfile", prefix, "--out", "both_inputs", "--threads", 1]
+    )
+    expect_error(
+        "blocks_missing_snp_list", ["blocks", "--bfile", prefix, "--out", "blocks_missing_snp_list", "--threads", 1]
+    )
+    expect_error(
+        "blocks_two_snp_lists",
+        ["blocks", target, target, "--bfile", prefix, "--out", "blocks_two_snp_lists", "--threads", 1],
+    )
+    expect_error(
+        "blocks_dosage", ["blocks", target, "--dosage-mach", dose, info, "--out", "blocks_dosage", "--threads", 1]
+    )
+    expect_error("prune_missing_rsq", ["prune", "--bfile", prefix, "--out", "prune_missing_rsq", "--threads", 1])
+    expect_error("prune_not_numeric", ["prune", "abc", "--bfile", prefix, "--out", "prune_not_numeric", "--threads", 1])
+    expect_error(
+        "prune_above_ceiling", ["prune", 1.5, "--bfile", prefix, "--out", "prune_above_ceiling", "--threads", 1]
+    )
+    expect_error(
+        "prune_below_floor", ["prune", 0.00005, "--bfile", prefix, "--out", "prune_below_floor", "--threads", 1]
+    )
+    expect_error(
+        "multi_missing_set_list",
+        ["score-multi", "--bfile", prefix, "--out", "multi_missing_set_list", "--threads", 1],
+    )
+    expect_error(
+        "region_size_below_floor",
+        ["score-region", 5, "--bfile", region_prefix, "--out", "region_size_below_floor", "--threads", 1],
+    )
+    expect_error(
+        "region_dosage",
+        ["score-region", 10, "--dosage-mach", dose, info, "--out", "region_dosage", "--threads", 1],
+    )
+    expect_error(
+        "window_above_ceiling",
+        ["score", "--bfile", prefix, "--out", "window_above_ceiling", "--window-kb", 20001, "--threads", 1],
+    )
+    expect_error(
+        "window_nan", ["score", "--bfile", prefix, "--out", "window_nan", "--window-kb", "nan", "--threads", 1]
+    )
+    expect_error(
+        "rsq_cutoff_inf",
+        ["score", "--bfile", prefix, "--out", "rsq_cutoff_inf", "--rsq-cutoff", "inf", "--threads", 1],
+    )
+    expect_error(
+        "alpha_nan", ["blocks", target, "--bfile", prefix, "--out", "alpha_nan", "--alpha", "nan", "--threads", 1]
+    )
+    expect_error("maf_nan", ["score", "--bfile", prefix, "--out", "maf_nan", "--maf", "nan", "--threads", 1])
+    expect_error(
+        "max_maf_inf", ["score", "--bfile", prefix, "--out", "max_maf_inf", "--max-maf", "inf", "--threads", 1]
+    )
+    expect_error(
+        "imput_rsq_nan",
+        ["score", "--dosage-mach", dose, info, "--out", "imput_rsq_nan", "--imput-rsq", "nan", "--threads", 1],
+    )
+    expect_error(
+        "autosome_num_out_of_range",
+        ["score", "--bfile", prefix, "--out", "autosome_num_out_of_range", "--autosome-num", 101, "--threads", 1],
+    )
+    expect_error("threads_zero", ["score", "--bfile", prefix, "--out", "threads_zero", "--threads", 0])
+    expect_error(
+        "unknown_flag_rejected",
+        ["score", "--bfile", prefix, "--out", "unknown_flag_rejected", "--output-format", "gz", "--threads", 1],
+    )
+    expect_error(
+        "legacy_flag_rejected",
+        ["score", "--bfile", prefix, "--out", "legacy_flag_rejected", "--ld-score", "--threads", 1],
+    )
+    expect_error(
+        "legacy_option_rejected",
+        ["score", "--bfile", prefix, "--out", "legacy_option_rejected", "--ld-wind", 1000, "--threads", 1],
+    )
+    expect_error(
+        "legacy_step_rejected",
+        ["score", "--bfile", prefix, "--out", "legacy_step_rejected", "--ld-step", 10, "--threads", 1],
+    )
+    expect_error(
+        "legacy_ld_file_rejected",
+        [
+            "score-region",
+            10,
+            "--score-file",
+            score_file,
+            "--out",
+            "legacy_ld_file_rejected",
+            "--ld-file",
+            score_file,
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "dosage_dominance",
+        ["score", "--dosage-mach", dose, info, "--dominance", "--out", "dosage_dominance", "--threads", 1],
+    )
+    expect_error(
+        "dosage_chr", ["score", "--dosage-mach", dose, info, "--chr", 1, "--out", "dosage_chr", "--threads", 1]
+    )
+    expect_error(
+        "dosage_autosome",
+        ["score", "--dosage-mach", dose, info, "--autosome", "--out", "dosage_autosome", "--threads", 1],
+    )
+    expect_error(
+        "score_file_with_bfile",
+        [
+            "score-region",
+            "--score-file",
+            score_file,
+            "--bfile",
+            prefix,
+            "--out",
+            "score_file_with_bfile",
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "score_file_with_window",
+        [
+            "score-region",
+            "--score-file",
+            score_file,
+            "--window-kb",
+            1000,
+            "--out",
+            "score_file_with_window",
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "score_file_with_rsq_cutoff",
+        [
+            "score-region",
+            "--score-file",
+            score_file,
+            "--rsq-cutoff",
+            0.2,
+            "--out",
+            "score_file_with_rsq_cutoff",
+            "--threads",
+            1,
+        ],
+    )
+    expect_error(
+        "score_file_with_adjust",
+        ["score-region", "--score-file", score_file, "--adjust", "--out", "score_file_with_adjust", "--threads", 1],
+    )
+    expect_error(
+        "score_file_with_extract",
+        [
+            "score-region",
+            "--score-file",
+            score_file,
+            "--extract",
+            extract,
+            "--out",
+            "score_file_with_extract",
+            "--threads",
+            1,
+        ],
+    )
+
+    # Runtime analysis failures keep the legacy diagnostics and exit code 1.
+    runtime_out = Path(work) / "runtime_no_snp"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_no_snp",
+        [*ld, "score", "--bfile", prefix, "--extract", missing_snp, "--out", "runtime_no_snp", "--threads", 1],
+    )
+    assert code == 1, f"runtime error: expected exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
+    console = (work / "runtime_no_snp.console").read_text(encoding="utf-8")
+    assert "no SNP is retained for analysis" in console, console
+
+    runtime_out = Path(work) / "runtime_small_region"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_small_region",
+        [
+            *ld,
+            "score-region",
+            10,
+            "--bfile",
+            tiny_prefix,
+            "--window-kb",
+            1000,
+            "--out",
+            "runtime_small_region",
+            "--threads",
+            1,
+        ],
+    )
+    assert code == 1, f"runtime error: expected exit 1, got {code}"
+    assert Path(f"{runtime_out}.log").exists(), "runtime error did not create the log"
+    console = (work / "runtime_small_region.console").read_text(encoding="utf-8")
+    assert "no region contains at least 3 SNPs" in console, console
+
+    print("Passed next ld error matrix")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="GCTA new-CLI LD regression matrix")
+    parser.add_argument("--gcta", required=True)
+    parser.add_argument("--data")
+    parser.add_argument("--work", required=True)
+    parser.add_argument("--scenario", required=True, choices=SCENARIOS)
+    args = parser.parse_args()
+    work = Path(args.work) / args.scenario
+    work.mkdir(parents=True, exist_ok=True)
+
+    checks = {
+        "artifacts": check_artifacts,
+        "errors": check_errors,
+    }
+    checks[args.scenario](args.gcta, work)
+    print(f"Passed new-CLI LD scenario: {args.scenario}")
+
+
+if __name__ == "__main__":
+    main()

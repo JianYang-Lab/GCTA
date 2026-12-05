@@ -7,10 +7,13 @@
 #include "cli/BatCli.h"
 #include "cli/CojoCli.h"
 #include "cli/GrmCli.h"
+#include "cli/HapmapDistanceCli.h"
 #include "cli/HeCli.h"
+#include "cli/LdCli.h"
 #include "cli/MlmaCli.h"
 #include "cli/PopulationCli.h"
 #include "cli/RemlCli.h"
+#include "cli/SimulationCli.h"
 
 #include "infra/Logger.h"
 
@@ -29,7 +32,9 @@ int run_next(int argc, char* argv[]) {
                     "gcta64 next fst [options] | gcta64 next pc load|project [options] | "
                     "gcta64 next gwas-adj-pc <pc-file> <list-file> [options] | "
                     "gcta64 next fastbat gene|set|segment [options] | "
-                    "gcta64 next mbat gene|set [options] | gcta64 next acat [options]");
+                    "gcta64 next mbat gene|set [options] | gcta64 next acat [options] | "
+                    "gcta64 next ld blocks|prune|score|score-multi|score-region|max-rsq [options] | "
+                    "gcta64 next simu qt|cc [options] | gcta64 next hapmap-distance <map-prefix> [options]");
         return 2;
     }
     const std::string command = argv[2];
@@ -43,14 +48,10 @@ int run_next(int argc, char* argv[]) {
         return run_next_population(argc, argv);
     }
     if (command == "fastbat" || command == "mbat" || command == "acat") return run_next_bat(argc, argv);
-    LOGGER.m(0, "Error: next requires a cojo, grm, reml, he, mlma, population/PC or BAT/ACAT command: "
-                "gcta64 next cojo select|joint|cond|sblup [options] | "
-                "gcta64 next grm <command> [options] | gcta64 next reml univariate [options] | "
-                "gcta64 next he univariate [options] | gcta64 next mlma model [options] | "
-                "gcta64 next paa|ibc|fst [options] | gcta64 next pc load|project [options] | "
-                "gcta64 next gwas-adj-pc <pc-file> <list-file> [options] | "
-                "gcta64 next fastbat gene|set|segment [options] | "
-                "gcta64 next mbat gene|set [options] | gcta64 next acat [options]");
+    if (command == "ld") return run_next_ld(argc, argv);
+    if (command == "simu") return run_next_simu(argc, argv);
+    if (command == "hapmap-distance") return run_next_hapmap_distance(argc, argv);
+    LOGGER.m(0, "Error: next requires a known command family");
     return 2;
 }
 
