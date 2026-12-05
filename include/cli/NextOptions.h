@@ -32,6 +32,7 @@ struct GenotypeInputOptions {
     double max_maf_ = 0.0;
     std::string update_ref_allele_file_;
     std::string update_freq_file_;
+    std::string update_sex_file_;
 };
 
 // CLI11 registration helpers for the slices above; they bind the same flags,
@@ -42,5 +43,10 @@ struct GenotypeInputOptions {
 void add_out_option(CLI::App& app, RuntimeOptions& options);
 void add_threads_option(CLI::App& app, RuntimeOptions& options);
 void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options);
+
+// --update-sex is a separate helper because only some families expose it (the
+// GRM build needs per-sample sex for the X chromosome and dominance slices);
+// families that skip it keep update_sex_file_ empty, which the runner ignores.
+void add_update_sex_option(CLI::App& app, GenotypeInputOptions& options);
 
 } // namespace cli

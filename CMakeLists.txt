@@ -83,7 +83,7 @@ endif()
 CPMAddPackage("gh:eigen-mirror/eigen#3.4.0")
 CPMAddPackage("gh:yixuan/spectra@1.1.0")
 
-# Header-only parser for the migration-period `next cojo` entry point.
+# Header-only parser for the migration-period `next` entry point.
 CPMAddPackage(
     NAME CLI11
     GITHUB_REPOSITORY CLIUtils/CLI11
@@ -360,6 +360,10 @@ target_link_libraries(optionparser optionspec)
 target_link_libraries(legacyoptionspec optionspec)
 target_link_libraries(subcommand legacyoptionspec)
 target_link_libraries(cojocli CLI11::CLI11 nextoptions)
+target_link_libraries(grmcli CLI11::CLI11 nextoptions)
+# run_next_cojo/run_next_grm are implemented in legacyoptions; cojocli/grmcli/
+# logger stay direct for the headers nextcli includes.
+target_link_libraries(nextcli cojocli grmcli logger legacyoptions)
 target_link_libraries(nextoptions CLI11::CLI11)
 target_link_libraries(legacygeneraloptions optionparser logger)
 target_link_libraries(legacydataoptions optionparser file_utils logger)
@@ -374,7 +378,7 @@ target_link_libraries(legacybatoptions optionparser file_utils logger)
 target_link_libraries(legacyoptions
     legacybatoptions legacycojooptions legacymlmaoptions legacyremloptions legacysimulationoptions
     legacyldoptions legacypopulationoptions legacygrmoptions legacydataoptions legacyoptionspec
-    legacygeneraloptions subcommand optionparser optionspec cojocli numeric_backend Eigen3::Eigen dcdflib statlib
+    legacygeneraloptions subcommand optionparser optionspec cojocli grmcli numeric_backend Eigen3::Eigen dcdflib statlib
     distributions rawillumina dosagemap geneticdistance population populationworkflow plinkwriter
     genotypetextwriter genotypedata genotypegrm genotypemkl densegrm grmpruning grmalignment
     grmconversion grmworkflow grmconstructionworkflow pca pcaloading projectloading

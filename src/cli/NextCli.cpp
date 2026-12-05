@@ -1,0 +1,33 @@
+// Router of the migration-period `next` entry point. It dispatches on the
+// command word and never parses family options itself; the legacy raw-flag
+// path of gcta64 stays byte-identical and untouched.
+
+#include "cli/NextCli.h"
+
+#include "cli/CojoCli.h"
+#include "cli/GrmCli.h"
+
+#include "infra/Logger.h"
+
+#include <string>
+
+namespace cli {
+
+int run_next(int argc, char* argv[]) {
+    if (argc < 3) {
+        LOGGER.m(0, "Error: next requires a command: "
+                    "gcta64 next cojo select|joint [options] | gcta64 next cojo cond <snplist> "
+                    "[options] | gcta64 next cojo sblup <lambda> [options] | "
+                    "gcta64 next grm build [options]");
+        return 2;
+    }
+    const std::string command = argv[2];
+    if (command == "cojo") return run_next_cojo(argc, argv);
+    if (command == "grm") return run_next_grm(argc, argv);
+    LOGGER.m(0, "Error: next requires a cojo or grm command: "
+                "gcta64 next cojo select|joint|cond|sblup [options] | "
+                "gcta64 next grm build [options]");
+    return 2;
+}
+
+} // namespace cli

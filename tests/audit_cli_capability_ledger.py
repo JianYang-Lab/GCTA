@@ -136,15 +136,21 @@ def audit_commands(name, family, errors):
 
 
 def audit_legacy_flags(name, family, legacy, errors):
+    # A family either matches its legacy flags by prefix or, when the shared
+    # prefix would over-claim (for example --make-grm also matches the part,
+    # wt and sparse triggers of other slices), lists the exact flag set in
+    # legacy_flag_extras with an empty prefix list.
     prefixes = family.get("legacy_flag_prefixes")
-    if not isinstance(prefixes, list) or not prefixes:
-        errors.append(f"{name}: legacy_flag_prefixes must be a non-empty list")
+    if not isinstance(prefixes, list):
+        errors.append(f"{name}: legacy_flag_prefixes must be a list")
         prefixes = []
     extras = family.get("legacy_flag_extras")
     if not isinstance(extras, list):
         errors.append(f"{name}: legacy_flag_extras must be a list")
         extras = []
-    expected = {flag for flag in legacy if flag.startswith(tuple(prefixes))} | set(extras)
+    if not prefixes and not extras:
+        errors.append(f"{name}: one of legacy_flag_prefixes and legacy_flag_extras must be non-empty")
+    expected = expected_legacy_flags(family, legacy)
     entries = family.get("legacy_flags")
     if not isinstance(entries, dict):
         errors.append(f"{name}: legacy_flags must be an object")
@@ -208,6 +214,26 @@ def audit_legacy_flags(name, family, legacy, errors):
                 reachable = set(command_entry.get("options", {})) | set(command_entry.get("required_options", []))
                 if target not in reachable and target not in shared:
                     errors.append(f"{name}: {flag}: {target} is not accepted by command {command}")
+
+
+def expected_legacy_flags(family, legacy):
+    """The legacy flag set a family claims: prefix matches plus the exact extras."""
+    prefixes = family.get("legacy_flag_prefixes") or []
+    extras = family.get("legacy_flag_extras") or []
+    return {flag for flag in legacy if flag.startswith(tuple(prefixes))} | set(extras)
+
+
+def audit_flag_ownership(families, legacy, errors):
+    """No legacy flag may be claimed by two families."""
+    owners = {}
+    for name, family in sorted(families.items()):
+        if not isinstance(family, dict):
+            continue
+        for flag in sorted(expected_legacy_flags(family, legacy)):
+            owners.setdefault(flag, []).append(name)
+    for flag, claiming in sorted(owners.items()):
+        if len(claiming) > 1:
+            errors.append(f"legacy flag {flag} is claimed by multiple families: {', '.join(claiming)}")
 
 
 def audit_interactions(name, family, errors):
@@ -327,6 +353,7 @@ def audit(source, build):
         raise AssertionError("CLI capability ledger audit failed:\n" + "\n".join(errors))
     tests = available_tests(build)
     _, legacy, _ = parsed_flags(source)
+    audit_flag_ownership(families, legacy, errors)
     for name, family in families.items():
         if not isinstance(family, dict):
             errors.append(f"{name}: family must be an object")

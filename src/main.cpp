@@ -25,9 +25,9 @@
 #include "analysis/mendelian_randomization/GSMR.h"
 #include "analysis/mendelian_randomization/MTCOJO.h"
 
-#include "cli/CojoCli.h"
 #include "cli/LegacyOptionSpec.h"
 #include "cli/LegacyOptions.h"
+#include "cli/NextCli.h"
 #include "cli/OptionParser.h"
 #include "cli/Subcommand.h"
 
@@ -92,7 +92,7 @@ int main(int argc, char* argv[]) {
     // The migration-period `next` family bypasses the legacy parser entirely;
     // every other invocation keeps the legacy path and diagnostics untouched.
     if (argc >= 2 && std::string(argv[1]) == "next") {
-        return cli::run_next_cojo(argc, argv);
+        return cli::run_next(argc, argv);
     }
     const std::vector<std::string> supported_flags_v2 = cli::v2_supported_flags();
     std::map<std::string, std::vector<std::string>> options;

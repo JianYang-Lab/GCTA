@@ -707,6 +707,8 @@ gcta_add_unit_test(cli.subcommands subcommand_test LIBRARIES subcommand legacyop
 
 gcta_add_unit_test(cli.cojo_cli cojo_cli_test LIBRARIES cojocli)
 
+gcta_add_unit_test(cli.grm_cli grm_cli_test LIBRARIES grmcli)
+
 gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES logger Eigen3::Eigen MATH)
 
 gcta_add_unit_test(infra.logger logger_test LIBRARIES logger)
@@ -848,6 +850,9 @@ gcta_add_regression_test(analysis.cojo_matrix.output_errors test_cojo_matrix.py 
 
 gcta_add_regression_test(cli.next_cojo.artifacts test_new_cojo_cli.py artifacts integration)
 gcta_add_regression_test(cli.next_cojo.errors test_new_cojo_cli.py errors integration)
+
+gcta_add_regression_test(cli.next_grm.artifacts test_new_grm_cli.py artifacts integration)
+gcta_add_regression_test(cli.next_grm.errors test_new_grm_cli.py errors integration)
 
 gcta_add_regression_test(analysis.mlma_matrix.mgrm_covariates test_mlma_matrix.py mgrm_covariates integration)
 gcta_add_regression_test(analysis.mlma_matrix.subtract test_mlma_matrix.py subtract integration)

@@ -354,7 +354,9 @@ def check_errors(gcta, work):
     expect_error("threads_zero", ["select", "--bfile", prefix, *summary, "--out", "threads_zero", "--threads", 0])
     expect_error("unknown_action", ["merge", "--bfile", prefix, *summary, "--out", "unknown_action"])
 
-    # `next` only implements the cojo family during the migration.
+    # `next` requires a family and only implements known families during migration.
+    code = run_next(gcta, work, "next_without_family", [])
+    assert code == 2, f"next without family: expected exit 2, got {code}"
     code = run_next(gcta, work, "next_without_cojo", ["greml"])
     assert code == 2, f"next without cojo: expected exit 2, got {code}"
 

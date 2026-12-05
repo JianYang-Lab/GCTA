@@ -45,4 +45,9 @@ void add_genotype_input_options(CLI::App& app, GenotypeInputOptions& options) {
         ->check(CLI::ExistingFile);
 }
 
+void add_update_sex_option(CLI::App& app, GenotypeInputOptions& options) {
+    app.add_option("--update-sex", options.update_sex_file_, "File of individual sexes to update")
+        ->check(CLI::ExistingFile);
+}
+
 } // namespace cli

@@ -406,6 +406,301 @@
         "top+backward",
         "top+p"
       ]
+    },
+    "grm_build": {
+      "spec": "docs/development/cli_redesign/grm.md",
+      "status": "migration",
+      "command_root": "grm",
+      "implementation_tests": [
+        "cli.grm_cli",
+        "cli.next_grm.artifacts",
+        "cli.next_grm.errors"
+      ],
+      "notes": [
+        "Second slice of the CLI redesign: only the core GRM construction action is implemented, as `gcta64 next grm build ...`; the legacy raw flags, the legacy subcommands and the v2 GRM path stay untouched and byte-identical to the reference binary.",
+        "Out of scope for this family, kept as later independent slices: GRM input and manipulation (--grm/--mgrm reading, --grm-cutoff, --grm-adj, --dc, --make-bK, --grm-align, --make-grm-part/--make-grm-d-part), the sparse GRM, merge/subtract/unify, PCA, REML/MLMA and the post-migration subcommand spelling.",
+        "The bare --make-grm trigger is dual-registered as a v2 flag and dispatches to the separate v2 BLAS implementation, so the byte oracle of this family uses the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the ledger still records the bare trigger as the primary alias.",
+        "Every capability maps onto the existing GRMConstructionWorkflow::Options fields and the shared GenotypeData constructor; no analysis-layer CLI types are added.",
+        "--dominance also modifies other legacy analyses (for example LD); only its GRM construction role is mapped here.",
+        "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is claimed by two families."
+      ],
+      "input_rule": {
+        "exactly_one": ["--bfile", "--mbfile"],
+        "required_options": ["--out"]
+      },
+      "shared_options": [
+        "--autosome",
+        "--bfile",
+        "--chr",
+        "--exclude",
+        "--extract",
+        "--keep",
+        "--maf",
+        "--max-maf",
+        "--mbfile",
+        "--out",
+        "--remove",
+        "--threads",
+        "--update-freq",
+        "--update-ref-allele",
+        "--update-sex"
+      ],
+      "commands": {
+        "build": {
+          "syntax": "gcta64 grm build [options]",
+          "required_options": ["--out"],
+          "options": {
+            "--algorithm": {
+              "values": [0, 1],
+              "default": 0,
+              "config": "method_ (0 VanRaden, 1 Yang et al.)"
+            },
+            "--dominance": {
+              "values": [false, true],
+              "default": false,
+              "config": "dominance_"
+            },
+            "--f3-diagonal": {
+              "values": [false, true],
+              "default": false,
+              "config": "diagonal_f3_"
+            },
+            "--inbred": {
+              "values": [false, true],
+              "default": false,
+              "config": "inbred_"
+            },
+            "--output-format": {
+              "values": ["binary", "gz"],
+              "default": "binary",
+              "config": "output_binary_ = (format == binary)"
+            },
+            "--rm-high-ld": {
+              "range": {"max": 1, "min": 0, "max_exclusive": true, "min_exclusive": true},
+              "default": null,
+              "config": "GenotypeData construction cutoff, like the legacy invocation (unset = -1)"
+            },
+            "--xchr": {
+              "values": [false, true],
+              "default": false,
+              "config": "xchr_"
+            },
+            "--subpopulation-file": {
+              "values": ["<file>"],
+              "default": null,
+              "config": "subpopulation_file_ (FID, IID, label rows); empty standardizes on the whole sample"
+            }
+          },
+          "conditional_conflicts": [
+            {
+              "when": {"--xchr": true},
+              "rejects": ["--dominance"],
+              "reason": "the legacy path hard-errors 'unable to calculate the GRM for dominance effect for the X chromosome'; the new CLI rejects the combination at parse time"
+            }
+          ],
+          "config": "association_only_ stays false; every other GRMConstructionWorkflow::Options field without a new-CLI option keeps its scientific default",
+          "artifacts": [
+            {"suffix": ".grm.bin", "condition": "binary output (default), plus .grm.N.bin marker counts and .grm.id sample IDs"},
+            {"suffix": ".grm.N.bin", "condition": "binary output only"},
+            {"suffix": ".grm.id", "condition": "every run, both formats"},
+            {"suffix": ".grm.gz", "condition": "--output-format gz (with or without --f3-diagonal) instead of .grm.bin/.grm.N.bin"},
+            {"suffix": ".d.grm.bin", "condition": "--dominance runs replace the .grm stem with .d.grm (same .N/.id/gz pattern)"}
+          ],
+          "oracle_tests": [
+            "grm.standard",
+            "grm.weighted",
+            "grm.missing",
+            "grm.threads",
+            "grm.xchr",
+            "grm.dominance",
+            "grm.subpopulation",
+            "cli.legacy_commands.make-grm-formats",
+            "cli.legacy_commands.make-grm-d-formats",
+            "cli.legacy_commands.make-grm-xchr-formats",
+            "cli.legacy_commands.make-grm-inbred-formats",
+            "workflow.fst"
+          ]
+        }
+      },
+      "error_oracle_tests": [
+        "cli.flag_error.grm"
+      ],
+      "legacy_flags": {
+        "--dominance": {
+          "kind": "rename",
+          "new_cli": "--dominance",
+          "commands": ["build"],
+          "notes": "only the GRM construction role; the LD/other-analysis modifier role belongs to a later slice"
+        },
+        "--make-grm": {
+          "kind": "command_alias",
+          "new_cli": "grm build",
+          "commands": ["build"],
+          "notes": "primary trigger spelling; dual-registered as a v2 flag, so given alone it dispatches to the separate v2 BLAS path and is not a byte oracle"
+        },
+        "--make-grm-alg": {
+          "kind": "rename",
+          "new_cli": "--algorithm",
+          "commands": ["build"],
+          "notes": "range {0, 1} as in legacy; also a dual-registered v2 flag, so the byte oracle combines it with the legacy-only trigger spellings"
+        },
+        "--make-grm-bin": {
+          "kind": "command_alias",
+          "new_cli": "grm build",
+          "commands": ["build"],
+          "notes": "legacy-only spelling of the default binary output"
+        },
+        "--make-grm-d-bin": {
+          "kind": "composed",
+          "new_cli": "grm build --dominance",
+          "commands": ["build"],
+          "reason": "the legacy d-bin trigger spell carries the dominance mode and the binary output default"
+        },
+        "--make-grm-d-gz": {
+          "kind": "composed",
+          "new_cli": "grm build --dominance --output-format gz",
+          "commands": ["build"],
+          "reason": "the legacy d-gz trigger spell carries the dominance mode and the gzip output format"
+        },
+        "--make-grm-d-v1": {
+          "kind": "composed",
+          "new_cli": "grm build --dominance",
+          "commands": ["build"],
+          "reason": "the legacy d-v1 trigger spell carries the dominance mode and the binary output default"
+        },
+        "--make-grm-f3": {
+          "kind": "rename",
+          "new_cli": "--f3-diagonal",
+          "commands": ["build"],
+          "notes": "the gz-then-f3 legacy order ends on the binary writer, so plain --f3-diagonal is its direct mapping; the f3-then-gz order maps to --f3-diagonal --output-format gz"
+        },
+        "--make-grm-gz": {
+          "kind": "composed",
+          "new_cli": "grm build --output-format gz",
+          "commands": ["build"],
+          "reason": "the legacy gz trigger spell carries the gzip output format"
+        },
+        "--make-grm-inbred": {
+          "kind": "composed",
+          "new_cli": "grm build --inbred",
+          "commands": ["build"],
+          "reason": "the legacy inbred trigger spell carries the inbred diagonal mode"
+        },
+        "--make-grm-inbred-bin": {
+          "kind": "composed",
+          "new_cli": "grm build --inbred",
+          "commands": ["build"],
+          "reason": "alias spelling of the inbred trigger with the binary output default"
+        },
+        "--make-grm-inbred-gz": {
+          "kind": "composed",
+          "new_cli": "grm build --inbred --output-format gz",
+          "commands": ["build"],
+          "reason": "the legacy inbred-gz trigger spell carries the inbred mode and the gzip output format"
+        },
+        "--make-grm-v1": {
+          "kind": "command_alias",
+          "new_cli": "grm build",
+          "commands": ["build"],
+          "notes": "legacy-only spelling of the default binary output; the byte oracle of the differential tests"
+        },
+        "--make-grm-xchr": {
+          "kind": "composed",
+          "new_cli": "grm build --xchr",
+          "commands": ["build"],
+          "reason": "the legacy xchr trigger spell carries the X-chromosome mode; also dual-registered as a v2 flag, so the byte oracle uses --make-grm-xchr-bin"
+        },
+        "--make-grm-xchr-bin": {
+          "kind": "composed",
+          "new_cli": "grm build --xchr",
+          "commands": ["build"],
+          "reason": "legacy-only spelling of the xchr trigger with the binary output default"
+        },
+        "--make-grm-xchr-gz": {
+          "kind": "composed",
+          "new_cli": "grm build --xchr --output-format gz",
+          "commands": ["build"],
+          "reason": "the legacy xchr-gz trigger spell carries the X-chromosome mode and the gzip output format"
+        },
+        "--rm-high-ld": {
+          "kind": "rename",
+          "new_cli": "--rm-high-ld",
+          "commands": ["build"],
+          "notes": "same name and (0, 1) exclusive range; feeds the GenotypeData construction cutoff like the legacy invocation"
+        },
+        "--sub-popu": {
+          "kind": "rename",
+          "new_cli": "--subpopulation-file",
+          "commands": ["build"],
+          "notes": "subpopulation standardization of algorithm 0 only, exactly as in the legacy construction path"
+        }
+      },
+      "legacy_flag_prefixes": [],
+      "legacy_flag_extras": [
+        "--dominance",
+        "--make-grm",
+        "--make-grm-alg",
+        "--make-grm-bin",
+        "--make-grm-d-bin",
+        "--make-grm-d-gz",
+        "--make-grm-d-v1",
+        "--make-grm-f3",
+        "--make-grm-gz",
+        "--make-grm-inbred",
+        "--make-grm-inbred-bin",
+        "--make-grm-inbred-gz",
+        "--make-grm-v1",
+        "--make-grm-xchr",
+        "--make-grm-xchr-bin",
+        "--make-grm-xchr-gz",
+        "--rm-high-ld",
+        "--sub-popu"
+      ],
+      "expected_legacy_flag_count": 18,
+      "interactions": [
+        {
+          "id": "bare-make-grm+v2",
+          "legacy": "the bare --make-grm/--make-grm-xchr/--make-grm-alg triggers are dual-registered v2 flags; given alone they dispatch to the v2 GRM module whose BLAS implementation is a different code path",
+          "resolution": "the byte oracle pins the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the new build command always runs GRMConstructionWorkflow",
+          "oracle_tests": ["cli.next_grm.artifacts", "cli.dispatch"],
+          "coverage_note": "cli.next_grm.artifacts compares against the non-v2 legacy triggers only; cli.dispatch pins that the bare trigger still takes the v2 path with different (close but not byte-compared) output"
+        },
+        {
+          "id": "f3+gz",
+          "legacy": "--make-grm-f3 hard-forced the binary writer when it fired, so the output format depended on flag order: gz-then-f3 ended binary, f3-then-gz ended gz; both are valid capabilities",
+          "resolution": "two explicit commands cover the two orders: grm build --f3-diagonal (binary writer) and grm build --f3-diagonal --output-format gz (gzip writer); no order dependence remains",
+          "oracle_tests": ["cli.legacy_commands.make-grm-formats", "cli.next_grm.artifacts", "cli.grm_cli"],
+          "coverage_note": "make-grm-formats pins the f3 binary values; the f3_gz_direct and f3_gz_gzip scenarios of cli.next_grm.artifacts pin both order equivalences byte for byte and cli.grm_cli pins that both spellings parse with diagonal_f3_ set"
+        },
+        {
+          "id": "rm-high-ld+construction",
+          "legacy": "--rm-high-ld validated (0, 1) exclusive and fed the cutoff into the shared GenotypeData state of the construction path",
+          "resolution": "same name, same range, same constructor argument; the differential keeps byte-identical artifacts with the cutoff given",
+          "oracle_tests": ["cli.flag_error.grm", "cli.next_grm.artifacts", "cli.grm_cli"],
+          "coverage_note": "cli.flag_error.grm pins the legacy range diagnostic, the rm_high_ld scenario of cli.next_grm.artifacts pins artifact identity, cli.grm_cli pins the new range and NaN/Inf rejection"
+        },
+        {
+          "id": "subpopu+algorithm1",
+          "legacy": "--sub-popu only standardized within subpopulations for algorithm 0; algorithm 1 silently used the whole-sample standardization",
+          "resolution": "the same shared GRMConstructionWorkflow keeps the same scientific behavior; nothing is rejected and the mapping is documented",
+          "oracle_tests": ["grm.subpopulation", "cli.next_grm.artifacts"],
+          "coverage_note": "grm.subpopulation pins the algorithm-0 subpopulation oracle; cli.next_grm.artifacts pins byte-identical subpopulation artifacts on both paths"
+        },
+        {
+          "id": "xchr+dominance",
+          "legacy": "the validation hard-errored at runtime (exit 1, after the log opened)",
+          "resolution": "reject at parse time (exit 2, no log): the dominance matrix cannot be computed for the X chromosome",
+          "oracle_tests": ["grm.xchr", "cli.grm_cli", "cli.next_grm.errors"],
+          "coverage_note": "grm.xchr pins the X-chromosome values themselves; cli.grm_cli pins the parser conflict and cli.next_grm.errors pins the exit-2-without-log contract"
+        }
+      ],
+      "required_interactions": [
+        "bare-make-grm+v2",
+        "f3+gz",
+        "rm-high-ld+construction",
+        "subpopu+algorithm1",
+        "xchr+dominance"
+      ]
     }
   }
 }

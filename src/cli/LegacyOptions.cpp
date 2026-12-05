@@ -37,6 +37,7 @@
 #include "analysis/reml/UnivariateREMLWorkflow.h"
 
 #include "cli/CojoCli.h"
+#include "cli/GrmCli.h"
 #include "cli/LegacyOptionSpec.h"
 #include "cli/NextOptions.h"
 #include "cli/OptionParser.h"
@@ -845,6 +846,20 @@ void apply_next_input(const cli::GenotypeInputOptions& input, const cli::Runtime
     data.max_maf_ = input.max_maf_;
     data.update_ref_a_file_ = input.update_ref_allele_file_;
     data.update_freq_file_ = input.update_freq_file_;
+    data.update_sex_file_ = input.update_sex_file_;
+}
+
+// The legacy validation widens --autosome to the full autosome span, or keeps
+// an explicit --chr and warns that --autosome was dropped. Shared verbatim by
+// the next runners; the X-chromosome override of a runner applies afterwards.
+void apply_next_autosome(cli::LegacyDataOptions& data) {
+    if (!data.autosome_flag_) return;
+    if (data.extract_chr_start_ == data.extract_chr_end_ && data.extract_chr_start_ != 0) {
+        LOGGER << "Warning: --autosome option omitted. You have specified the chromosome to analysis." << std::endl;
+    } else {
+        data.extract_chr_start_ = 1;
+        data.extract_chr_end_ = data.autosome_num_;
+    }
 }
 
 } // namespace
@@ -873,21 +888,35 @@ int cli::run_next_cojo(int argc, char* argv[]) {
     return 0;
 }
 
+int cli::run_next_grm(int argc, char* argv[]) {
+    if (argc < 3 || std::string(argv[2]) != "grm") {
+        LOGGER.m(0, "Error: next requires a grm command: gcta64 next grm build [options]");
+        return 2;
+    }
+    const cli::GrmParseResult parsed = cli::parse_grm_command(argc - 2, argv + 2);
+    if (!parsed.should_run_) {
+        if (parsed.exit_code_ == 0) {
+            std::cout << parsed.help_text_;
+            return 0;
+        }
+        LOGGER.m(0, "Error: " + parsed.error_message_);
+        return 2;
+    }
+
+    // Help and usage errors returned above; from here on the run behaves like
+    // the legacy dispatch with the log beside the output prefix.
+    prepare_next_runtime(parsed.command_.runtime_.out_, parsed.command_.runtime_.threads_);
+    run_grm_command(parsed.command_);
+    return 0;
+}
+
 void run_cojo_command(const cli::CojoCommand& command) {
     LegacyInvocation invocation;
     apply_next_input(command.input_, command.runtime_, invocation.data_);
 
     // The parser validates every option value; the loader only needs the
     // autosome/chromosome interaction of the legacy validation.
-    if (invocation.data_.autosome_flag_) {
-        if (invocation.data_.extract_chr_start_ == invocation.data_.extract_chr_end_ &&
-            invocation.data_.extract_chr_start_ != 0) {
-            LOGGER << "Warning: --autosome option omitted. You have specified the chromosome to analysis." << std::endl;
-        } else {
-            invocation.data_.extract_chr_start_ = 1;
-            invocation.data_.extract_chr_end_ = invocation.data_.autosome_num_;
-        }
-    }
+    apply_next_autosome(invocation.data_);
 
     GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_, invocation.data_.out_);
     read_bfile_genotypes(invocation, genotype_data);
@@ -924,6 +953,38 @@ void run_cojo_command(const cli::CojoCommand& command) {
     options.actual_genotypes_ = false;
 
     COJOWorkflow workflow(std::move(genotype_data), std::move(options));
+    workflow.run();
+}
+
+void run_grm_command(const cli::GrmCommand& command) {
+    LegacyInvocation invocation;
+    apply_next_input(command.input_, command.runtime_, invocation.data_);
+    invocation.grm_.rm_high_ld_cutoff_ = command.rm_high_ld_;
+
+    // The parser validates every option value; the loader only needs the
+    // autosome/chromosome interaction of the legacy validation. The
+    // X-chromosome selection overrides any autosome span like the legacy
+    // validation does.
+    apply_next_autosome(invocation.data_);
+    if (command.xchr_) invocation.data_.extract_chr_start_ = invocation.data_.extract_chr_end_ = invocation.data_.autosome_num_ + 1;
+
+    GenotypeData genotype_data(invocation.data_.autosome_num_, invocation.grm_.rm_high_ld_cutoff_, invocation.data_.out_);
+    read_bfile_genotypes(invocation, genotype_data);
+
+    // The typed command maps straight onto the workflow options; no legacy
+    // argv or LegacyGrmOptions detour, and fields without a new-CLI option
+    // keep the workflow defaults.
+    GRMConstructionWorkflow::Options options;
+    options.dominance_ = command.dominance_;
+    options.xchr_ = command.xchr_;
+    options.inbred_ = command.inbred_;
+    options.output_binary_ = command.output_binary_;
+    options.method_ = command.algorithm_;
+    options.association_only_ = false;
+    options.diagonal_f3_ = command.diagonal_f3_;
+    options.subpopulation_file_ = command.subpopulation_file_;
+
+    GRMConstructionWorkflow workflow(std::move(genotype_data), std::move(options));
     workflow.run();
 }
 
