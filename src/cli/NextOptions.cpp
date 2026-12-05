@@ -1,4 +1,4 @@
-// Shared typed option slices for the new `next` command families and their
+// Shared typed option slices for the typed command families and their
 // CLI11 registration helpers. Pure registration: no logger, no thread state,
 // no data files; the legacy raw-flag path of gcta64 stays byte-identical and
 // untouched.

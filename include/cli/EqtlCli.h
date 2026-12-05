@@ -37,7 +37,7 @@ struct EqtlParseResult {
 // Pure CLI11 parsing: argv[0] is "erm" or "ecojo".
 EqtlParseResult parse_eqtl_command(int argc, char* argv[]);
 
-// Runtime wrapper implemented beside the other next runners in LegacyOptions.cpp.
+// Runtime wrapper implemented beside the other family runners in LegacyOptions.cpp.
 int run_next_eqtl(int argc, char* argv[]);
 
 } // namespace cli

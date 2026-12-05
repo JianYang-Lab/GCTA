@@ -1,4 +1,4 @@
-// Parser for the migration-period `next ld` command tree. It builds a typed
+// Parser for the typed `ld` command tree. It builds a typed
 // cli::LdCommand with CLI11 and never serializes canonical legacy argv; the
 // legacy raw-flag path of gcta64 stays byte-identical and untouched.
 
@@ -242,7 +242,7 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     LdParseResult result;
     LdCommand& command = result.command_;
 
-    CLI::App app{"LD structure analyses: blocks, pruning, LD scores and the LD matrix", "gcta64 next ld"};
+    CLI::App app{"LD structure analyses: blocks, pruning, LD scores and the LD matrix", "gcta64 ld"};
     app.require_subcommand(1);
 
     DosageOptionValues values;

@@ -140,7 +140,7 @@ struct FastGwaModifierOptions {
     double tao_start_ = 0.0;
 };
 
-// Typed configuration of one `next fastgwa <action>` run. The parser fills it
+// Typed configuration of one `fastgwa <action>` run. The parser fills it
 // directly; the runner maps it onto the FastFAM workflow without a legacy
 // argv detour. Every action accepts exactly one genotype source composed of
 // the shared PLINK spellings and this family's own ones; a BGEN source needs
@@ -166,7 +166,7 @@ struct FastGwaCommand {
     std::string model_prefix_;
 };
 
-// Result of parsing one `next fastgwa` command line. should_run_ is false
+// Result of parsing one `fastgwa` command line. should_run_ is false
 // for --help (exit_code_ = 0, help_text_ set) and usage errors
 // (exit_code_ = 2, error_message_ set); both come back before the log file
 // is created or any data is read.
@@ -179,13 +179,13 @@ struct FastGwaParseResult {
 };
 
 // Parses `fastgwa <action> ...` (argv[0] is the command word, as in
-// parse_fastgwa_command(argc - 2, argv + 2) for `gcta64 next fastgwa ...`).
+// parse_fastgwa_command(argc - 1, argv + 1) for `gcta64 fastgwa ...`).
 // Pure parsing: it never touches the logger, the thread state or the data
 // files.
 FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]);
 
-// Runs the migration-period `next fastgwa` family. argv[1] must be "next"
-// and argv[2] "fastgwa"; help and usage errors return before the log file is
+// Runs the typed `fastgwa` family. argv[1] must be "fastgwa"; help and usage
+// errors return before the log file is
 // created, runtime failures keep the legacy diagnostics and exit code 1.
 int run_next_fastgwa(int argc, char* argv[]);
 

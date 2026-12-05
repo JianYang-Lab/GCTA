@@ -13,7 +13,7 @@ enum class HeAction {
     Bivariate,
 };
 
-// Typed configuration of one `next he univariate` or `next he bivariate`
+// Typed configuration of one `he univariate` or `he bivariate`
 // run. The parser fills it directly; the runner maps it onto
 // he_analysis::Options without a legacy argv detour. The HE regressions read
 // binary GRM streams only, so the GRM input is exactly one of --grm or
@@ -34,7 +34,7 @@ struct HeCommand {
     int second_trait_ = 2;
 };
 
-// Result of parsing one `next he` command line. should_run_ is false for
+// Result of parsing one `he` command line. should_run_ is false for
 // --help (exit_code_ = 0, help_text_ set) and usage errors (exit_code_ = 2,
 // error_message_ set); both come back before the log file is created or any
 // data is read.
@@ -47,12 +47,12 @@ struct HeParseResult {
 };
 
 // Parses `he <action> ...` (argv[0] is the command word, as in
-// parse_he_command(argc - 2, argv + 2) for `gcta64 next he ...`). Pure
+// parse_he_command(argc - 1, argv + 1) for `gcta64 he ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 HeParseResult parse_he_command(int argc, char* argv[]);
 
-// Runs the migration-period `next he` family. argv[1] must be "next" and
-// argv[2] "he"; help and usage errors return before the log file is created,
+// Runs the typed `he` family. argv[1] must be "he"; help and usage errors
+// return before the log file is created,
 // runtime failures keep the legacy diagnostics and exit code 1.
 int run_next_he(int argc, char* argv[]);
 

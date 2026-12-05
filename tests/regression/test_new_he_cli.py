@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next he` command tree.
+"""Differential tests for the typed `he` command tree.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 next he <action> ...` invocation of the same analysis, comparing the
+`gcta64 he <action> ...` invocation of the same analysis, comparing the
 .HEreg artifact byte for byte. Logs and console output are not compared: the
 new entry point does not reproduce the legacy banner or option echo. The
 errors scenario pins the parse contract: help exits 0, usage errors exit 2
@@ -34,7 +34,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HEREG, t
         gcta,
         work,
         f"{name}_next",
-        ["next", "he", action, *new_arguments],
+        ["he", action, *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -42,7 +42,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HEREG, t
         old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
-    print(f"Passed next he {action} equivalence: {name}")
+    print(f"Passed typed he {action} equivalence: {name}")
 
 
 def check_artifacts(gcta, work):
@@ -165,7 +165,7 @@ def check_errors(gcta, work):
         console = (work / f"help_{action}.console").read_text(encoding="utf-8")
         assert console, f"{action} --help printed nothing"
     help_code = run_next(gcta, work, "help_root", [*he, "--help"])
-    assert help_code == 0, f"next he --help: expected exit 0, got {help_code}"
+    assert help_code == 0, f"he --help: expected exit 0, got {help_code}"
 
     def expect_error(name, arguments):
         output = Path(work) / name

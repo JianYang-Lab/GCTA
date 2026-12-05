@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next grm` command tree.
+"""Differential tests for the typed `grm` command tree.
 
 Build artifacts use legacy-only construction triggers because bare
 --make-grm dispatches to the separate v2 BLAS path. Input operations select
@@ -47,7 +47,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         gcta,
         work,
         f"{name}_next",
-        ["next", "grm", "build", *new_arguments],
+        ["grm", "build", *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -55,7 +55,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
-    print(f"Passed next grm build equivalence: {name}")
+    print(f"Passed typed grm build equivalence: {name}")
 
 
 def make_fixture(work):
@@ -124,7 +124,7 @@ def check_v2_pair(
         gcta,
         work,
         f"{name}_next",
-        ["next", "grm", action, *new_arguments],
+        ["grm", action, *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -142,7 +142,7 @@ def check_v2_pair(
             assert new_bytes == ref_bytes, (
                 f"Pinned-reference mismatch for {action}{new_suffix}: {new_prefix}{new_suffix} vs {ref_prefix}"
             )
-    print(f"Passed next grm {action} v2 equivalence: {name}")
+    print(f"Passed typed grm {action} v2 equivalence: {name}")
     return old_prefix, new_prefix
 
 
@@ -328,7 +328,7 @@ def check_errors(gcta, work):
     assert not (work / "build.log").exists(), "build --help must not create a log"
     assert (work / "help_build.console").read_text(encoding="utf-8"), "build --help printed nothing"
     help_code = run_next(gcta, work, "help_root", [*grm, "--help"])
-    assert help_code == 0, f"next grm --help: expected exit 0, got {help_code}"
+    assert help_code == 0, f"grm --help: expected exit 0, got {help_code}"
 
     def expect_error(name, arguments, threads=1):
         output = Path(work) / name
@@ -410,7 +410,7 @@ def check_v2_artifacts(gcta, work, reference=None):
     `--make-grm-d` and `--make-grm-xchr` dense triggers, `--make-grm` with
     `--sparse-cutoff`, `--make-bK-sparse`, the two-value `--make-bK`), the new
     side is `next grm build --part/--sparse-cutoff` and
-    `next grm prune-big-k --sparse/--set-value`. Both sides run the same v2
+    `gcta64 grm prune-big-k --sparse/--set-value`. Both sides run the same v2
     module, so every primary artifact is byte-identical, including the
     partition suffix the new parser appends to the output prefix before the
     log opens; the bare-trigger rows compare each side's own real suffix
@@ -828,7 +828,7 @@ def check_operation_pair(gcta, work, name, action, old_arguments, new_arguments,
         gcta,
         work,
         f"{name}_next",
-        ["next", "grm", action, *new_arguments],
+        ["grm", action, *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -836,7 +836,7 @@ def check_operation_pair(gcta, work, name, action, old_arguments, new_arguments,
         old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {action}{suffix}: {old_prefix} vs {new_prefix}"
-    print(f"Passed next grm {action} equivalence: {name}")
+    print(f"Passed typed grm {action} equivalence: {name}")
     return old_prefix, new_prefix
 
 
@@ -859,7 +859,7 @@ def check_align_pair(gcta, work, source, second, threads):
         file_list.write_text(f"{first}\n{other}\n", encoding="utf-8")
         arguments = ["--mgrm-bin", file_list, "--grm-align"]
         if side == "next":
-            arguments = ["next", "grm", "align", "--mgrm", file_list]
+            arguments = ["grm", "align", "--mgrm", file_list]
         run_gcta(
             gcta,
             side_dir,
@@ -874,7 +874,7 @@ def check_align_pair(gcta, work, source, second, threads):
             old_bytes = Path(f"{outputs[0][source_index]}{suffix}").read_bytes()
             new_bytes = Path(f"{outputs[1][source_index]}{suffix}").read_bytes()
             assert old_bytes == new_bytes, f"Alignment artifact mismatch: {source_index}{suffix}"
-    print(f"Passed next grm align equivalence: {threads} threads")
+    print(f"Passed typed grm align equivalence: {threads} threads")
 
 
 def assert_pca_cross_thread(first, second):
@@ -1099,7 +1099,7 @@ def check_operations(gcta, work):
             gcta,
             work,
             name,
-            arguments if side == "legacy" else ["next", "grm", "unify", *arguments],
+            arguments if side == "legacy" else ["grm", "unify", *arguments],
             threads=4,
             thread_flag="--threads" if side == "next" else "--thread-num",
         )
@@ -1111,7 +1111,7 @@ def check_operations(gcta, work):
             assert old_path.read_bytes() == new_path.read_bytes(), f"Unify mismatch: {old_path} vs {new_path}"
         for prefix in unified:
             assert not (Path(work) / f"{basename}_{prefix.name}.grm.N.bin").exists()
-    print("Passed next grm unify equivalence")
+    print("Passed typed grm unify equivalence")
 
     check_operation_pair(
         gcta,

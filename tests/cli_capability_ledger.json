@@ -11,7 +11,7 @@
         "cli.next_cojo.errors"
       ],
       "notes": [
-        "First slice of the CLI redesign: the cojo action family, implemented for the migration period as `gcta64 next cojo select|joint|cond|sblup ...`; raw flags and the legacy `cojo` subcommand keep their legacy parser, diagnostics and byte-identical reference behavior.",
+        "First slice of the CLI redesign: the cojo action family, implemented as `gcta64 cojo select|joint|cond|sblup ...`, the top-level entry since the Phase-1 entry switch; raw flags keep their legacy parser, diagnostics and byte-identical reference behavior, and the former legacy `cojo` subcommand spelling now routes to the typed entry.",
         "The legacy binary stays byte-identical to the reference; no legacy trigger precedence is reproduced bug-for-bug.",
         "Every capability maps onto the existing COJOWorkflow::Options fields; no analysis-layer CLI types are added.",
         "Oracle ctest names reference existing tests only; new-CLI tests are added by the implementation slice, not invented here.",
@@ -413,7 +413,7 @@
       "command_root": "data",
       "implementation_tests": ["cli.data_cli", "cli.next_data.artifacts", "cli.next_data.errors"],
       "notes": [
-        "Only gcta64 next data uses this typed CLI11 surface; raw flags, legacy subcommands and v2 dispatch are unchanged.",
+        "Only gcta64 data uses this typed CLI11 surface; raw flags and v2 dispatch are unchanged.",
         "Every action calls the Geno module (Geno::process_data), the shared GenotypeData loaders and writers, or raw_illumina::convert directly; no canonical legacy argv is constructed. freq, freq-x, recode-transposed, sum-geno-x and pure-PLINK make-bed are v2 actions; make-bed with a dosage source or a legacy single/region filter, freq-v1 and recode take the shared GenotypeData path.",
         "freq writes the v2 .frq product; the legacy .freq artifact keeps its own freq-v1 action (not an alias), which also carries the dosage runs that freq does not accept. --bfile2 is not a merge (no loader reads it) and --ssq has no scientific effect (calcu_mu ignores its parameter), so neither is reproduced.",
         "The v2 metadata slice (--bim/--fam/--pheno/--mpheno) is registered on the five v2-backed actions only: --mbfile with --bim/--fam is a usage error, make-bed rejects the slice once the legacy backend is forced, and the legacy freq-v1/recode actions never offer it.",
@@ -452,7 +452,7 @@
       ],
       "commands": {
         "make-bed": {
-          "syntax": "gcta64 next data make-bed [options]",
+          "syntax": "gcta64 data make-bed [options]",
           "required_options": ["--out"],
           "options": {
             "--bim": {
@@ -540,7 +540,7 @@
           ]
         },
         "freq": {
-          "syntax": "gcta64 next data freq [options]",
+          "syntax": "gcta64 data freq [options]",
           "required_options": ["--out"],
           "options": {
             "--bim": {
@@ -596,7 +596,7 @@
           ]
         },
         "freq-v1": {
-          "syntax": "gcta64 next data freq-v1 [options]",
+          "syntax": "gcta64 data freq-v1 [options]",
           "required_options": ["--out"],
           "options": {
             "--extract-snp": {
@@ -647,7 +647,7 @@
           "oracle_tests": ["cli.data_cli", "cli.next_data.artifacts", "legacy.freq_v1"]
         },
         "freq-x": {
-          "syntax": "gcta64 next data freq-x [options]",
+          "syntax": "gcta64 data freq-x [options]",
           "required_options": ["--out"],
           "options": {
             "--bim": {
@@ -701,7 +701,7 @@
           "oracle_tests": ["cli.data_cli", "cli.next_data.artifacts", "geno.freq_x_filtered"]
         },
         "recode": {
-          "syntax": "gcta64 next data recode [options]",
+          "syntax": "gcta64 data recode [options]",
           "required_options": ["--out"],
           "options": {
             "--extract-snp": {
@@ -762,7 +762,7 @@
           ]
         },
         "recode-transposed": {
-          "syntax": "gcta64 next data recode-transposed [options]",
+          "syntax": "gcta64 data recode-transposed [options]",
           "required_options": ["--out"],
           "options": {
             "--bim": {
@@ -816,7 +816,7 @@
           "oracle_tests": ["cli.data_cli", "cli.next_data.artifacts", "geno.decoding"]
         },
         "sum-geno-x": {
-          "syntax": "gcta64 next data sum-geno-x [options]",
+          "syntax": "gcta64 data sum-geno-x [options]",
           "required_options": ["--out"],
           "options": {
             "--bim": {
@@ -862,7 +862,7 @@
           "oracle_tests": ["cli.data_cli", "cli.next_data.artifacts", "geno.sum_x"]
         },
         "raw-illumina": {
-          "syntax": "gcta64 next data raw-illumina <file-list> <summary> [options]",
+          "syntax": "gcta64 data raw-illumina <file-list> <summary> [options]",
           "required_options": ["--out"],
           "positionals": [
             {
@@ -1169,7 +1169,7 @@
         {
           "flag": "--save-ram",
           "owner": "grm_input",
-          "evidence": "the dense GRM pruning role: the legacy big-K prune path carries --save-ram beside --make-bK (src/cli/LegacyOptions.cpp:306-320) and the dense next command prune-big-k --threshold owns that role; the LD mapping keeps its workflow default and does not expose it"
+          "evidence": "the dense GRM pruning role: the legacy big-K prune path carries --save-ram beside --make-bK (src/cli/LegacyOptions.cpp:306-320) and the dense typed command prune-big-k --threshold owns that role; the LD mapping keeps its workflow default and does not expose it"
         },
         {
           "flag": "--no-marker",
@@ -1247,7 +1247,7 @@
         {
           "id": "legacy-trigger-precedence",
           "legacy": "the dispatch order (frequency, then recode, then the analysis branches, make-bed late) made raw trigger combinations order-dependent",
-          "resolution": "next data requires exactly one action and every legacy trigger spelling is an unknown option, so no combination can be expressed",
+          "resolution": "gcta64 data requires exactly one action and every legacy trigger spelling is an unknown option, so no combination can be expressed",
           "oracle_tests": ["cli.data_cli"]
         },
         {
@@ -1292,7 +1292,7 @@
         "cli.next_grm.errors"
       ],
       "notes": [
-        "Second slice of the CLI redesign: only the core GRM construction action is implemented, as `gcta64 next grm build ...`; the legacy raw flags, the legacy subcommands and the v2 GRM path stay untouched and byte-identical to the reference binary.",
+        "Second slice of the CLI redesign: only the core GRM construction action is implemented, as `gcta64 grm build ...`, the top-level entry since the Phase-1 entry switch; the legacy raw flags and the v2 GRM path stay untouched and byte-identical to the reference binary.",
         "Core GRM input, manipulation, merge/subtract/unify and PCA operations are implemented by the separate grm_input family. The v2 partition and sparse-construction capabilities, deferred when this slice shipped, are now implemented by the separate grm_v2 family (docs/development/cli_redesign/grm_v2.md); REML/MLMA and the post-migration subcommand spelling are independent families.",
         "The bare --make-grm trigger is dual-registered as a v2 flag and dispatches to the separate v2 BLAS implementation, so the byte oracle of this family uses the legacy-only trigger spellings (--make-grm-v1/-bin/-gz, --make-grm-xchr-bin, ...); the ledger still records the bare trigger as the primary alias.",
         "Every capability maps onto the existing GRMConstructionWorkflow::Options fields and the shared GenotypeData constructor; no analysis-layer CLI types are added.",
@@ -1587,7 +1587,7 @@
         "cli.next_grm.operation_errors"
       ],
       "notes": [
-        "Core GRM input operations under next; raw flags, old subcommands and v2 dispatch stay unchanged.",
+        "Core GRM input operations under the typed top-level entry; raw flags and v2 dispatch stay unchanged.",
         "The typed runners call existing workflows/modules directly and never construct canonical legacy argv.",
         "v2-only --grm-singleton/--cutoff-detail/--unify-grm/--subtract-grm are specified but are not legacy-parser inventory entries, so they are not falsely listed in legacy_flags.",
         "Partitions, dominance-part, xchr-part, sparse-cutoff and the v2 sparse/custom-value big-K were deferred here; they are implemented by the separate grm_v2 family (docs/development/cli_redesign/grm_v2.md) and stay out of this family's command surface and legacy flag ownership."
@@ -1619,7 +1619,7 @@
       ],
       "commands": {
         "convert": {
-          "syntax": "gcta64 next grm convert --grm <prefix> --out <prefix> [options]",
+          "syntax": "gcta64 grm convert --grm <prefix> --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -1661,7 +1661,7 @@
           ]
         },
         "write": {
-          "syntax": "gcta64 next grm write (--grm <prefix> | --mgrm <list>) --out <prefix> [options]",
+          "syntax": "gcta64 grm write (--grm <prefix> | --mgrm <list>) --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -1742,7 +1742,7 @@
           ]
         },
         "merge": {
-          "syntax": "gcta64 next grm merge --mgrm <list> --out <prefix> [options]",
+          "syntax": "gcta64 grm merge --mgrm <list> --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -1784,7 +1784,7 @@
           ]
         },
         "align": {
-          "syntax": "gcta64 next grm align --mgrm <list> --out <prefix> [options]",
+          "syntax": "gcta64 grm align --mgrm <list> --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -1823,7 +1823,7 @@
           ]
         },
         "prune-big-k": {
-          "syntax": "gcta64 next grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]",
+          "syntax": "gcta64 grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -1864,7 +1864,7 @@
           ]
         },
         "pca": {
-          "syntax": "gcta64 next grm pca [pcs] (--grm <prefix> | --mgrm <list>) --out <prefix> [options]",
+          "syntax": "gcta64 grm pca [pcs] (--grm <prefix> | --mgrm <list>) --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -1915,7 +1915,7 @@
           ]
         },
         "cutoff": {
-          "syntax": "gcta64 next grm cutoff --grm <prefix> --grm-cutoff <x> --out <prefix> [options]",
+          "syntax": "gcta64 grm cutoff --grm <prefix> --grm-cutoff <x> --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -1970,7 +1970,7 @@
           ]
         },
         "singleton": {
-          "syntax": "gcta64 next grm singleton --grm <prefix> <cutoff> --out <prefix> [options]",
+          "syntax": "gcta64 grm singleton --grm <prefix> <cutoff> --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -2012,7 +2012,7 @@
           ]
         },
         "unify": {
-          "syntax": "gcta64 next grm unify --mgrm <list> --out <prefix> [options]",
+          "syntax": "gcta64 grm unify --mgrm <list> --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -2046,7 +2046,7 @@
           ]
         },
         "subtract": {
-          "syntax": "gcta64 next grm subtract --mgrm <list> --out <prefix> [options]",
+          "syntax": "gcta64 grm subtract --mgrm <list> --out <prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -2374,7 +2374,7 @@
         {
           "id": "v2-deferred",
           "legacy": "partitions/dominance-part/xchr-part/sparse-cutoff use the distinct v2 BLAS construction module and static configuration",
-          "resolution": "not exposed by this family; the grm_v2 family (docs/development/cli_redesign/grm_v2.md) now implements them as next grm build --part/--sparse-cutoff and prune-big-k --sparse/--set-value, with its own 1/4-thread v2 differentials",
+          "resolution": "not exposed by this family; the grm_v2 family (docs/development/cli_redesign/grm_v2.md) now implements them as gcta64 grm build --part/--sparse-cutoff and gcta64 grm prune-big-k --sparse/--set-value, with its own 1/4-thread v2 differentials",
           "oracle_tests": [
             "cli.v2_flags.partitions"
           ],
@@ -2403,7 +2403,7 @@
         "cli.next_grm.v2_errors"
       ],
       "notes": [
-        "Latest slice of the CLI redesign: the v2 BLAS construction and big-K pruner capabilities that grm_build and grm_input deferred are implemented, as `gcta64 next grm build --part/--sparse-cutoff ...` and `next grm prune-big-k --sparse/--set-value ...`.",
+        "Latest slice of the CLI redesign: the v2 BLAS construction and big-K pruner capabilities that grm_build and grm_input deferred are implemented, as `gcta64 grm build --part/--sparse-cutoff ...` and `gcta64 grm prune-big-k --sparse/--set-value ...`.",
         "Both commands keep their previous default dispatch: build still runs GRMConstructionWorkflow without a v2 dispatcher, and prune-big-k still runs the dense legacy workflow without --sparse/--set-value; the legacy raw flags stay byte-identical to the reference binary.",
         "The runner drives GRM::process_construction/GRM::process_big_k through the typed ConstructionOptions/BigKOptions without canonical legacy argv; the .part_<total>_<index> output suffix is appended to the runtime prefix before the logger opens, matching the legacy register_option behavior.",
         "--geno is a v2-parser-only inventory spelling and is specified in grm_v2.md instead of the legacy ledger, like the other v2-only spellings; --dc stays owned by grm_input (write role) and its construction X role is exposed as the distinct --xchr-dc.",
@@ -2432,7 +2432,7 @@
       ],
       "commands": {
         "build": {
-          "syntax": "gcta64 next grm build (--bfile <prefix> | --mbfile <list>) --out <prefix> [options]",
+          "syntax": "gcta64 grm build (--bfile <prefix> | --mbfile <list>) --out <prefix> [options]",
           "required_options": ["--out"],
           "options": {
             "--algorithm": {
@@ -2546,7 +2546,7 @@
           ]
         },
         "prune-big-k": {
-          "syntax": "gcta64 next grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]",
+          "syntax": "gcta64 grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]",
           "required_options": ["--out"],
           "options": {
             "--grm": {
@@ -2750,7 +2750,7 @@
         },
         "--threads": {
           "new_cli": "--threads",
-          "role": "thread count shared with every next family"
+          "role": "thread count shared with every typed family"
         },
         "--update-freq": {
           "new_cli": "--update-freq",
@@ -2829,8 +2829,8 @@
         "cli.next_reml.errors"
       ],
       "notes": [
-        "Third slice of the CLI redesign: only the univariate REML command is implemented, as `gcta64 next reml univariate ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
-        "Out of scope for this family: the bivariate command (--reml-bivar and --reml-bivar-*), the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the independent next blup-snp family, which consumes .indi.blp files and is not part of the REML fitting command.",
+        "Third slice of the CLI redesign: only the univariate REML command is implemented, as `gcta64 reml univariate ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
+        "Out of scope for this family: the bivariate command (--reml-bivar and --reml-bivar-*), the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the independent gcta64 blup-snp family, which consumes .indi.blp files and is not part of the REML fitting command.",
         "--reml-detail is a fastGWA/FastFAM flag, not a REML flag, and is claimed by neither this family nor any other capability family yet.",
         "The command is assembled from the reusable typed slices GrmInputOptions, PhenoCovarOptions and RemlSolverOptions (include/cli/RemlOptions.h); the bivariate and MLMA slices reuse them, so their legacy GRM-input and sample-slice spellings are declared in shared_legacy_flags instead of being claimed exclusively here.",
         "--reml-pred-rand and --cvblup are mutually exclusive because the legacy path silently dropped --reml-pred-rand behind --cvblup; --cvblup writes the same random-effect estimates plus the cross-validation columns, so the suppression never changed the effective output.",
@@ -3398,8 +3398,8 @@
         "cli.next_reml.errors"
       ],
       "notes": [
-        "Fourth slice of the CLI redesign: the bivariate REML command is implemented, as `gcta64 next reml bivariate [trait1 trait2] ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
-        "Out of scope for this family: the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the independent next blup-snp family.",
+        "Fourth slice of the CLI redesign: the bivariate REML command is implemented, as `gcta64 reml bivariate [trait1 trait2] ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
+        "Out of scope for this family: the HE regressions (--HEreg/--HEreg-bivar), MLMA (--mlma*), and the independent gcta64 blup-snp family.",
         "The trait pair is positional: omitted means traits 1 and 2, exactly as bare --reml-bivar did; when given, exactly two integers >= 1 and different are accepted.",
         "The bivariate command exposes no likelihood-ratio options: the legacy entry point always ran without the test and bivariate_reml_workflow::Options has no matching fields.",
         "The legacy 'all zero or all non-zero' check of --reml-bivar-lrt-rg was dead code: have_zero is true exactly when the first value is zero, so neither branch of its error condition can fire, and any list of values in [-1, 1] was accepted. The new --fixed-correlation keeps accepting arbitrary lists (the workflow truncates to one value per GRM) and does not claim the check was effective.",
@@ -3851,7 +3851,7 @@
         "cli.next_he.errors"
       ],
       "notes": [
-        "Fifth slice of the CLI redesign: the HE regression triggers of the legacy REML family are implemented, as `gcta64 next he univariate ...` and `gcta64 next he bivariate [trait1 trait2] ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
+        "Fifth slice of the CLI redesign: the HE regression triggers of the legacy REML family are implemented, as `gcta64 he univariate ...` and `gcta64 he bivariate [trait1 trait2] ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
         "The HE regressions read binary GRM streams only, so there is no --input-format spelling and the gz spellings are rejected; the GRM manipulation options (--grm-cutoff, --grm-adj, --dc, --update-sex), the covariate columns (--qcovar, --covar) and every REML solver field are not offered.",
         "The univariate command analyses trait 1 by default, exactly like the bare legacy --HEreg, and keeps the legacy --mpheno modifier (integer >= 1) for another 1-based column; the bivariate trait pair is positional and rejects --mpheno.",
         "The commands reuse the typed slices GrmInputOptions (reduced to the grm-file rule and the sample filters, split out of add_grm_input_options) and PhenoCovarOptions (--pheno, plus the --mpheno trait column on univariate) plus RuntimeOptions (include/cli/RemlOptions.h, include/cli/NextOptions.h); the REML registration order and help output stay unchanged.",
@@ -4035,12 +4035,12 @@
       "command_root": "mlma",
       "implementation_tests": ["cli.mlma_cli", "cli.next_mlma.artifacts", "cli.next_mlma.errors"],
       "notes": [
-        "Sixth slice of the CLI redesign: the MLMA triggers are implemented as `gcta64 next mlma model ...` and `gcta64 next mlma loco ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
+        "Sixth slice of the CLI redesign: the MLMA triggers are implemented as `gcta64 mlma model ...` and `gcta64 mlma loco ...`; the legacy raw flags stay untouched and byte-identical to the reference binary.",
         "MLMA is the only genotype-data family of the migration period: --bfile xor --mbfile is required and feeds the shared loader (apply_next_input/read_bfile_genotypes), and the workflow constructs the GRM from those genotypes when no GRM input is given (--grm/--mgrm are optional, at most one).",
         "The solver slice reuses RemlSolverOptions under the new Mlma scope: it registers exactly the fields MLMAWorkflow::Options reads (algorithm/iterations/priors/fixed variance/constraint/inversion policy/convergence handling plus --within-family); the likelihood-ratio pair, the pre-iteration bending/diag-one pair and the output-trigger flags are not offered. The Univariate and Bivariate registration and help output stay unchanged.",
         "--no-adjust-covariates merges the legacy --mlma-no-adj-covar (deprecated echo) and --mlma-no-preadj-covar spellings, which set the same workflow field; both legacy runs are byte-identical to the new run.",
         "The legacy MLMA warning surface is removed by omission: --gxe, --update-sex, --grm-adj, --dc, --grm-cutoff and the REML-only solver spellings are not registered, so every such option is a parse-time usage error instead of a disabled-option warning.",
-        "--inbred keeps MLMAWorkflow::Options.inbred_ reachable from the command line. The legacy dispatch always ran the GRM construction for --make-grm-inbred (that branch precedes the MLMA branch), so no legacy run reaches the field; the option is pinned by a next-side smoke run, not a byte comparison.",
+        "--inbred keeps MLMAWorkflow::Options.inbred_ reachable from the command line. The legacy dispatch always ran the GRM construction for --make-grm-inbred (that branch precedes the MLMA branch), so no legacy run reaches the field; the option is pinned by a typed-side smoke run, not a byte comparison.",
         "This ledger is audited by tests/audit_cli_capability_ledger.py (ctest -R cli.capability_ledger.audit); the audit checks that no legacy flag is exclusively claimed by two families."
       ],
       "input_rule": {
@@ -4440,7 +4440,7 @@
         },
         "--make-grm-inbred": {
           "new_cli": "--inbred",
-          "role": "GRM construction mode of the constructed GRM; the legacy dispatch always ran the GRM construction for this trigger, so no legacy MLMA run reaches the field and the new spelling is pinned by a next-side smoke run",
+          "role": "GRM construction mode of the constructed GRM; the legacy dispatch always ran the GRM construction for this trigger, so no legacy MLMA run reaches the field and the new spelling is pinned by a typed-side smoke run",
           "owner": "grm_build"
         },
         "--reml-alg": {
@@ -4520,7 +4520,7 @@
         {
           "id": "inbred-construction-mode",
           "legacy": "--make-grm-inbred set the make-grm trigger, so the legacy dispatch always ran the GRM construction instead of MLMA; MLMAWorkflow::Options.inbred_ stayed unreachable from the legacy command line",
-          "resolution": "--inbred keeps the workflow capability reachable under mlma model/loco and is mode-exclusive: beside --grm/--mgrm it is a parse-time usage error (exit 2, no log), because nothing is constructed when a GRM input is read; without a GRM input it is pinned by a next-side smoke run instead of a byte comparison because no legacy equivalent exists",
+          "resolution": "--inbred keeps the workflow capability reachable under mlma model/loco and is mode-exclusive: beside --grm/--mgrm it is a parse-time usage error (exit 2, no log), because nothing is constructed when a GRM input is read; without a GRM input it is pinned by a typed-side smoke run instead of a byte comparison because no legacy equivalent exists",
           "oracle_tests": ["cli.mlma_cli", "cli.next_mlma.artifacts"],
           "coverage_note": "cli.mlma_cli pins the typed mapping, the default and the grm/mgrm rejections, cli.next_mlma.errors pins the exit-2-without-log contract of the inbred_with_grm combination, and the model_constructed_inbred_next smoke run of cli.next_mlma.artifacts pins that the option reaches the workflow and writes the full association table"
         },
@@ -4611,7 +4611,7 @@
       "commands": {
         "paa": {
           "spelling": "paa",
-          "syntax": "gcta64 next paa <ancestral-file> [options]",
+          "syntax": "gcta64 paa <ancestral-file> [options]",
           "required_options": ["--out"],
           "positional": {"name": "ancestral-file", "type": "file", "config": "ancestral_allele_file_"},
           "options": {},
@@ -4620,7 +4620,7 @@
         },
         "ibc": {
           "spelling": "ibc",
-          "syntax": "gcta64 next ibc [--all] [options]",
+          "syntax": "gcta64 ibc [--all] [options]",
           "required_options": ["--out"],
           "options": {
             "--all": {"values": [false, true], "default": false, "config": "include_all_"}
@@ -4630,7 +4630,7 @@
         },
         "fst": {
           "spelling": "fst",
-          "syntax": "gcta64 next fst --sub-popu <file> [options]",
+          "syntax": "gcta64 fst --sub-popu <file> [options]",
           "required_options": ["--out"],
           "options": {
             "--sub-popu": {"values": ["<file>"], "default": null, "config": "subpopulation_file_; required"}
@@ -4640,7 +4640,7 @@
         },
         "load": {
           "spelling": "pc load",
-          "syntax": "gcta64 next pc load <pc-file> [options]",
+          "syntax": "gcta64 pc load <pc-file> [options]",
           "required_options": ["--out"],
           "positional": {"name": "pc-file", "type": "prefix", "config": "pc_file_ with Operation::PcLoading"},
           "options": {},
@@ -4649,7 +4649,7 @@
         },
         "project": {
           "spelling": "pc project",
-          "syntax": "gcta64 next pc project <project-file> <pc-count> [options]",
+          "syntax": "gcta64 pc project <project-file> <pc-count> [options]",
           "required_options": ["--out"],
           "positionals": [
             {"name": "project-file", "type": "prefix", "config": "project_file_"},
@@ -4664,7 +4664,7 @@
         },
         "adjust": {
           "spelling": "gwas-adj-pc",
-          "syntax": "gcta64 next gwas-adj-pc <pc-file> <list-file> [options]",
+          "syntax": "gcta64 gwas-adj-pc <pc-file> <list-file> [options]",
           "required_options": ["--out"],
           "positionals": [
             {"name": "pc-file", "type": "prefix", "config": "pc_file_"},
@@ -4757,7 +4757,7 @@
       "commands": {
         "gene": {
           "spelling": "fastbat gene",
-          "syntax": "gcta64 next fastbat gene <ma> <gene-list> [options]",
+          "syntax": "gcta64 fastbat gene <ma> <gene-list> [options]",
           "required_options": ["--out"],
           "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "gene-list", "config": "gene_annotation_file_"}],
           "options": {
@@ -4771,7 +4771,7 @@
         },
         "set": {
           "spelling": "fastbat set",
-          "syntax": "gcta64 next fastbat set <ma> <set-list> [options]",
+          "syntax": "gcta64 fastbat set <ma> <set-list> [options]",
           "required_options": ["--out"],
           "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "set-list", "config": "snpset_file_"}],
           "options": {
@@ -4784,7 +4784,7 @@
         },
         "segment": {
           "spelling": "fastbat segment",
-          "syntax": "gcta64 next fastbat segment <ma> [size] [options]",
+          "syntax": "gcta64 fastbat segment <ma> [size] [options]",
           "required_options": ["--out"],
           "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "size", "optional": true, "range": {"min": 10, "max": 10000}, "config": "segment_size_kb_; default 100"}],
           "options": {
@@ -4797,7 +4797,7 @@
         },
         "mbat-gene": {
           "spelling": "mbat gene",
-          "syntax": "gcta64 next mbat gene <ma> <gene-list> [options]",
+          "syntax": "gcta64 mbat gene <ma> <gene-list> [options]",
           "required_options": ["--out"],
           "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "gene-list", "config": "gene_annotation_file_"}],
           "options": {
@@ -4813,7 +4813,7 @@
         },
         "mbat-set": {
           "spelling": "mbat set",
-          "syntax": "gcta64 next mbat set <ma> <set-list> [options]",
+          "syntax": "gcta64 mbat set <ma> <set-list> [options]",
           "required_options": ["--out"],
           "positionals": [{"name": "ma", "config": "summary_file_"}, {"name": "set-list", "config": "snpset_file_"}],
           "options": {
@@ -4889,7 +4889,7 @@
       "commands": {
         "run": {
           "spelling": "acat",
-          "syntax": "gcta64 next acat --gene-list <file> --snp-list <file> --out <filename> [options]",
+          "syntax": "gcta64 acat --gene-list <file> --snp-list <file> --out <filename> [options]",
           "required_options": ["--out", "--gene-list", "--snp-list"],
           "options": {
             "--max-maf": {"range": {"min": 0, "max": 0.5, "min_exclusive": true}, "default": 0.01, "config": "acat_func max_af"},
@@ -4936,7 +4936,7 @@
       "command_root": "ld",
       "implementation_tests": ["cli.ld_cli", "cli.next_ld.artifacts", "cli.next_ld.errors"],
       "notes": [
-        "Only gcta64 next ld uses this typed CLI11 surface; raw flags, legacy subcommands and v2 dispatch are unchanged.",
+        "Only gcta64 ld uses this typed CLI11 surface; raw flags and v2 dispatch are unchanged.",
         "The six existing actions map directly to LDWorkflow::Options and the shared PLINK/dosage loaders; matrix calls the parameterized v2 LD::process_main directly after v2 PLINK/filter registration, with no canonical legacy argv.",
         "The --ld-step K15 dead flag is omitted. Dosage is limited to prune, score, score-multi and max-rsq; score-region --score-file is the independent legacy --ld-file branch. Matrix preserves the v2 r2-is-unconsumed quirk, so --r2 and --r write identical values.",
         "The --ld-matrix/--r/--r2 aliases are v2-only capability mappings listed through legacy_flag_extras; they are not additions to the legacy raw-flag parser inventory."
@@ -5088,7 +5088,7 @@
         {
           "id": "matrix-r2-quirk",
           "legacy": "v2 --r2 sets is_r2_ but no calculation consumes it, so its .zld values equal --r",
-          "resolution": "the typed r2 selector is passed through without changing formulas; --r and --r2 are mutually exclusive only on the next surface",
+          "resolution": "the typed r2 selector is passed through without changing formulas; --r and --r2 are mutually exclusive only on the typed surface",
           "oracle_tests": ["cli.v2_flags.ld", "cli.ld_cli", "cli.next_ld.artifacts"]
         },
         {
@@ -5124,7 +5124,7 @@
       "command_root": "blup-snp",
       "implementation_tests": ["cli.blup_snp_cli", "cli.next_blup_snp.artifacts", "cli.next_blup_snp.errors"],
       "notes": [
-        "The actionless gcta64 next blup-snp command is independent of REML, HE and data conversion; raw flags, legacy subcommands and v2 dispatch are unchanged.",
+        "The actionless gcta64 blup-snp command is independent of REML, HE and data conversion; raw flags, legacy subcommands and v2 dispatch are unchanged.",
         "The runner uses the shared PLINK/dosage loader and calls SNPBLUPWorkflow directly, selecting HardCalls or Dosage from the resolved typed input; no legacy argv is constructed.",
         "MACH, gzip MACH and BEAGLE inputs share the existing two-file readers. Inactive chromosome filters with dosage and imputation-RSQ options without dosage are usage errors."
       ],
@@ -5141,7 +5141,7 @@
       "commands": {
         "run": {
           "actionless": true,
-          "syntax": "gcta64 next blup-snp <indi-blup-file> [options]",
+          "syntax": "gcta64 blup-snp <indi-blup-file> [options]",
           "required_options": ["--out"],
           "positional": {"name": "indi-blup-file", "type": "file", "config": "indi_blup_file_; loaded before marker/genotype processing"},
           "options": {
@@ -5177,7 +5177,7 @@
         {
           "id": "inactive-dosage-chromosome-filters",
           "legacy": "the dosage loader warned that --chr/--autosome were inactive; imputation-RSQ modifiers had no PLINK role",
-          "resolution": "these silent or warning-only combinations are parse-time usage errors on the next surface, while raw legacy behavior is unchanged",
+          "resolution": "these silent or warning-only combinations are parse-time usage errors on the typed surface, while raw legacy behavior is unchanged",
           "oracle_tests": ["cli.blup_snp_cli", "cli.next_blup_snp.errors"]
         },
         {
@@ -5195,7 +5195,7 @@
       "command_root": "simu",
       "implementation_tests": ["cli.simulation_cli", "cli.next_simu.artifacts", "cli.next_simu.errors"],
       "notes": [
-        "Only gcta64 next simu uses this typed surface; raw flags and legacy subcommand translation are unchanged.",
+        "Only gcta64 simu uses this typed surface; raw flags and v2 dispatch are unchanged, and the former legacy `simu` subcommand spelling now routes to the typed entry.",
         "The runner directly fills GWASSimulationWorkflow::Options after using the shared PLINK loader; dosage simulation remains legacy-only in this slice.",
         "Explicit seeds retain K12 semantics for both QTL effects and phenotypes. New-versus-current tests compare .phen, .par and .emb; the pinned-reference .par-only exception is not expanded."
       ],
@@ -5302,7 +5302,7 @@
         "cli.next_hapmap_distance.errors"
       ],
       "notes": [
-        "This actionless typed command is independent of the simulation family and is visible only below gcta64 next.",
+        "This actionless typed command is independent of the simulation family and is visible only as the top-level gcta64 hapmap-distance entry.",
         "The runner directly calls genetic_distance::read_plink_bim and write_hap_map without constructing GenotypeData or reading FAM/BED data."
       ],
       "input_rule": {"exactly_one": ["--bfile"], "required_options": ["--bfile", "--out"]},
@@ -5335,7 +5335,7 @@
         {
           "id": "independent-bim-bypass",
           "legacy": "the hapmap early return read only the BIM and map files before genotype dispatch",
-          "resolution": "the next command calls the same two genetic_distance functions directly and does not expose genotype-only inputs or filters",
+          "resolution": "the typed command calls the same two genetic_distance functions directly and does not expose genotype-only inputs or filters",
           "oracle_tests": ["workflow.hapmap_distance_edges", "cli.hapmap_distance_cli", "cli.next_hapmap_distance.artifacts"]
         }
       ],
@@ -5344,14 +5344,14 @@
     "mr": {
       "spec": "docs/development/cli_redesign/mr.md",
       "status": "migration",
-      "command_root": "next",
+      "command_root": "gsmr",
       "implementation_tests": [
         "cli.mr_cli",
         "cli.next_mr.artifacts",
         "cli.next_mr.errors"
       ],
       "notes": [
-        "Top-level next gsmr and next mtcojo use local MROptions and the existing V2ReferenceData loader; raw and v2 paths are unchanged.",
+        "Top-level gcta64 gsmr and gcta64 mtcojo use local MROptions and the existing V2ReferenceData loader; raw and v2 paths are unchanged.",
         "The two actions share one family so their common v2-only scientific flags have exactly one ledger owner."
       ],
       "input_rule": {
@@ -5381,7 +5381,8 @@
       ],
       "commands": {
         "gsmr": {
-          "syntax": "gcta64 next gsmr <exposure-list> <outcome-list> [options]",
+          "spelling": "gsmr",
+          "syntax": "gcta64 gsmr <exposure-list> <outcome-list> [options]",
           "required_options": [
             "--out"
           ],
@@ -5531,7 +5532,8 @@
           ]
         },
         "mtcojo": {
-          "syntax": "gcta64 next mtcojo <trait-list> [options]",
+          "spelling": "mtcojo",
+          "syntax": "gcta64 mtcojo <trait-list> [options]",
           "required_options": [
             "--out"
           ],
@@ -5661,7 +5663,7 @@
       "legacy_flags": {
         "--gsmr-file": {
           "kind": "command_alias",
-          "new_cli": "next gsmr",
+          "new_cli": "gsmr",
           "commands": [
             "gsmr"
           ]
@@ -5695,7 +5697,7 @@
         },
         "--mtcojo-file": {
           "kind": "command_alias",
-          "new_cli": "next mtcojo",
+          "new_cli": "mtcojo",
           "commands": [
             "mtcojo"
           ]
@@ -5873,7 +5875,7 @@
         {
           "id": "reference-loader",
           "legacy": "V2ReferenceData constructed Pheno/Marker/Geno from registered options",
-          "resolution": "the next runner initializes the same loader from typed fields, preserving explicit zero MAF and round-trip precision",
+          "resolution": "the typed runner initializes the same loader from typed fields, preserving explicit zero MAF and round-trip precision",
           "oracle_tests": [
             "cli.mr_cli",
             "cli.next_mr.artifacts",
@@ -5929,14 +5931,14 @@
     "erm": {
       "spec": "docs/development/cli_redesign/erm.md",
       "status": "migration",
-      "command_root": "next",
+      "command_root": "erm",
       "implementation_tests": [
         "cli.eqtl_cli",
         "cli.next_eqtl.artifacts",
         "cli.next_eqtl.errors"
       ],
       "notes": [
-        "next erm maps directly to local ErmOptions and run_erm_analysis; the scientific implementation is shared with v2."
+        "gcta64 erm maps directly to local ErmOptions and run_erm_analysis; the scientific implementation is shared with v2."
       ],
       "input_rule": {
         "exactly_one": [
@@ -5954,7 +5956,8 @@
       ],
       "commands": {
         "erm": {
-          "syntax": "gcta64 next erm --efile <expression-file> [options]",
+          "spelling": "erm",
+          "syntax": "gcta64 erm --efile <expression-file> [options]",
           "required_options": [
             "--out",
             "--efile"
@@ -6007,14 +6010,14 @@
         },
         "--make-erm": {
           "kind": "command_alias",
-          "new_cli": "next erm",
+          "new_cli": "erm",
           "commands": [
             "erm"
           ]
         },
         "--make-erm-alg": {
           "kind": "composed",
-          "new_cli": "next erm --algorithm",
+          "new_cli": "erm --algorithm",
           "commands": [
             "erm"
           ],
@@ -6022,7 +6025,7 @@
         },
         "--make-erm-gz": {
           "kind": "composed",
-          "new_cli": "next erm --output-format gz",
+          "new_cli": "erm --output-format gz",
           "commands": [
             "erm"
           ],
@@ -6060,7 +6063,7 @@
             "error.erm_gz_io",
             "cli.next_eqtl.errors"
           ],
-          "coverage_note": "Parser, legacy runtime oracle and next errors pin each side of the boundary."
+          "coverage_note": "Parser, legacy runtime oracle and typed errors pin each side of the boundary."
         }
       ],
       "required_interactions": [
@@ -6084,11 +6087,11 @@
         "cli.next_fastgwa.errors"
       ],
       "notes": [
-        "Typed CLI11 commands call FastFAM::process_main(const Options&) and explicit typed Pheno/Marker/Geno/Covar constructors; next never serializes canonical legacy argv or uses static v2 registration.",
+        "Typed CLI11 commands call FastFAM::process_main(const Options&) and explicit typed Pheno/Marker/Geno/Covar constructors; the typed entry never serializes canonical legacy argv or uses static v2 registration.",
         "Exactly one BED/BGEN/PGEN source is required; BGEN compressed payload and PGEN hard-call/dosage readers are reused without scientific changes or PgenReader leak suppression.",
         "Raw flags, old subcommands and v2 dispatch remain untouched; the legacy registration maps survive only as the old-path compatibility adapter.",
         "Sparse/partition GRM construction and traditional PLINK/MACH/BEAGLE/raw data conversion are outside this family.",
-        "Every primary artifact and deterministic residual/inverse side effect is compared byte for byte between legacy and next, with representative 1/4-thread scenarios; model containers use magic checks plus loaded-primary differentials because legacy MDLHeader padding/uninitialized fields are nondeterministic even across legacy-only writes; no baselines are rewritten."
+        "Every primary artifact and deterministic residual/inverse side effect is compared byte for byte between legacy and typed runs, with representative 1/4-thread scenarios; model containers use magic checks plus loaded-primary differentials because legacy MDLHeader padding/uninitialized fields are nondeterministic even across legacy-only writes; no baselines are rewritten."
       ],
       "input_rule": {
         "exactly_one": [
@@ -6140,7 +6143,7 @@
       ],
       "commands": {
         "lr": {
-          "syntax": "gcta64 next fastgwa lr [options]",
+          "syntax": "gcta64 fastgwa lr [options]",
           "required_options": [
             "--out"
           ],
@@ -6305,7 +6308,7 @@
           ]
         },
         "mlm": {
-          "syntax": "gcta64 next fastgwa mlm [options]",
+          "syntax": "gcta64 fastgwa mlm [options]",
           "required_options": [
             "--out"
           ],
@@ -6554,7 +6557,7 @@
           ]
         },
         "exact": {
-          "syntax": "gcta64 next fastgwa exact [options]",
+          "syntax": "gcta64 fastgwa exact [options]",
           "required_options": [
             "--out"
           ],
@@ -6743,7 +6746,7 @@
           ]
         },
         "binary": {
-          "syntax": "gcta64 next fastgwa binary [options]",
+          "syntax": "gcta64 fastgwa binary [options]",
           "required_options": [
             "--out"
           ],
@@ -6896,7 +6899,7 @@
           ]
         },
         "load-model": {
-          "syntax": "gcta64 next fastgwa load-model <model-prefix> [options]",
+          "syntax": "gcta64 fastgwa load-model <model-prefix> [options]",
           "required_options": [
             "--out"
           ],
@@ -6952,7 +6955,7 @@
         "--fastGWA": {
           "kind": "unsupported",
           "commands": [],
-          "reason": "obsolete legacy runtime error; no valid next mode"
+          "reason": "obsolete legacy runtime error; no valid typed mode"
         },
         "--fastGWA-gram": {
           "kind": "unsupported",
@@ -7489,7 +7492,7 @@
         {
           "id": "typed-local-direct-entry",
           "legacy": "FastFAM and the BGEN/PGEN readers consumed process-wide static option maps",
-          "resolution": "next fills local typed command and FastFAM/reader Options; old registration remains only a compatibility adapter and no next run reads or mutates it",
+          "resolution": "the typed entry fills local typed command and FastFAM/reader Options; old registration remains only a compatibility adapter and no typed run reads or mutates it",
           "oracle_tests": [
             "cli.fastgwa_cli",
             "cli.next_fastgwa.artifacts"
@@ -7598,7 +7601,7 @@
         {
           "id": "legacy-entry-preservation",
           "legacy": "raw flags, old subcommands and v2 dispatch shared the static registration path",
-          "resolution": "that path is retained as an adapter with its ordering/diagnostics; only the next router is extended and no legacy catalogue or baseline changes",
+          "resolution": "that path is retained as an adapter with its ordering/diagnostics; only the typed router is extended and no legacy catalogue or baseline changes",
           "oracle_tests": [
             "cli.legacy.differential",
             "cli.subcommands.regression",
@@ -7630,7 +7633,7 @@
         "cli.next_eqtl.errors"
       ],
       "notes": [
-        "next ecojo select/blup maps to local EcojoOptions and run_ecojo_analysis; --efile ownership stays with ERM and is shared here."
+        "gcta64 ecojo select/blup maps to local EcojoOptions and run_ecojo_analysis; --efile ownership stays with ERM and is shared here."
       ],
       "input_rule": {
         "exactly_one": [
@@ -7649,7 +7652,7 @@
       ],
       "commands": {
         "select": {
-          "syntax": "gcta64 next ecojo select <summary-file> --efile <expression-file> [options]",
+          "syntax": "gcta64 ecojo select <summary-file> --efile <expression-file> [options]",
           "required_options": [
             "--out"
           ],
@@ -7692,7 +7695,7 @@
           ]
         },
         "blup": {
-          "syntax": "gcta64 next ecojo blup <summary-file> <lambda> [options]",
+          "syntax": "gcta64 ecojo blup <summary-file> <lambda> [options]",
           "required_options": [
             "--out"
           ],
@@ -7812,7 +7815,7 @@
             "error.ecojo_output_errors",
             "cli.next_eqtl.errors"
           ],
-          "coverage_note": "Existing failure scenarios remain and next errors adds an unmatched-probe case."
+          "coverage_note": "Existing failure scenarios remain and typed errors adds an unmatched-probe case."
         }
       ],
       "required_interactions": [
@@ -7831,7 +7834,7 @@
   "shared_runtime_flags": {
     "--verbose": {
       "new_cli": "--verbose",
-      "role": "shared runtime capability registered beside --threads by every next family that mounts the shared runtime slice: after a successful runner it prints the same 'Peak memory: <mem> GB; Virtual memory: <vmem> GB.' report as the legacy main path (cli::finish_next), default off, and help, usage errors and the independent acat early-exit never print it",
+      "role": "shared runtime capability registered beside --threads by every typed family that mounts the shared runtime slice: after a successful runner it prints the same 'Peak memory: <mem> GB; Virtual memory: <vmem> GB.' report as the legacy main path (cli::finish_next), default off, and help, usage errors and the independent acat early-exit never print it",
       "families": [
         "cojo",
         "data",

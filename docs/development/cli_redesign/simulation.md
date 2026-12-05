@@ -1,14 +1,15 @@
 # GWAS simulation — new CLI specification
 
-> **Status: migration.** The commands are available only as `gcta64 next simu
-> qt|cc ...`. CLI11 fills a typed `SimulationCommand`; the runner uses the
+> **Status: migration.** The commands are the top-level `gcta64 simu
+> qt|cc ...` entry since the Phase-1 entry switch. CLI11 fills a typed `SimulationCommand`; the runner uses the
 > shared PLINK loader and invokes `GWASSimulationWorkflow` directly.
-> Raw flags, legacy `simu` translation and v2 dispatch are unchanged.
+> Raw flags and v2 dispatch are unchanged; the former legacy `simu` subcommand
+spelling now routes to the typed entry.
 
 ## Syntax and run contract
 
-    gcta64 next simu qt [options]
-    gcta64 next simu cc <cases> <controls> [options]
+    gcta64 simu qt [options]
+    gcta64 simu cc <cases> <controls> [options]
 
 `--out` and `--causal <file>` are required. Exactly one of `--bfile` or
 `--mbfile` is required. Dosage simulation remains available through the
@@ -69,7 +70,7 @@ a usage error in the new interface.
 | `--simu-ouput-causal` | `--output-causal` (legacy misspelling intentionally not carried over) |
 
 The independent HapMap conversion is not a simulation action; see
-`hapmap_distance.md` for `next hapmap-distance`.
+`hapmap_distance.md` for `gcta64 hapmap-distance`.
 
 ## Artifacts and differential coverage
 

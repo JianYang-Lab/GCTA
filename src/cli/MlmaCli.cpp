@@ -1,4 +1,4 @@
-// Parser for the migration-period `next mlma` command tree. It builds a
+// Parser for the typed `mlma` command tree. It builds a
 // typed cli::MlmaCommand with CLI11 and never serializes canonical legacy
 // argv; the legacy raw-flag path of gcta64 stays byte-identical and untouched.
 
@@ -26,7 +26,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     MlmaParseResult result;
     MlmaCommand& command = result.command_;
 
-    CLI::App app{"Mixed model association analyses", "gcta64 next mlma"};
+    CLI::App app{"Mixed model association analyses", "gcta64 mlma"};
     app.require_subcommand(1);
 
     std::string input_format = "binary";

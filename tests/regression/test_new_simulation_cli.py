@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next simu qt|cc` commands.
+"""Differential tests for the typed `simu qt|cc` commands.
 
 Every artifacts scenario runs the legacy raw-flag --simu-* invocation and the
-`gcta64 next simu qt|cc ...` invocation of the same analysis against the
+`gcta64 simu qt|cc ...` invocation of the same analysis against the
 current implementation (never the pinned reference), with the seed pinned to
 12345 so both processes draw the same random stream, and compares the .phen
 and .par artifacts byte for byte. emBayesB runs compare .emb and .par: neither
@@ -39,7 +39,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=PHEN_PAR
         gcta,
         work,
         f"{name}_next",
-        ["next", "simu", *new_arguments],
+        ["simu", *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -47,7 +47,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=PHEN_PAR
         old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
-    print(f"Passed next simu equivalence: {name}")
+    print(f"Passed typed simu equivalence: {name}")
     return old_prefix, new_prefix
 
 
@@ -219,7 +219,7 @@ def check_artifacts(gcta, work):
             gcta,
             work,
             f"random_default_{index}",
-            ["next", "simu", "qt", "--bfile", prefix, "--causal", qtl],
+            ["simu", "qt", "--bfile", prefix, "--causal", qtl],
             thread_flag="--threads",
         )
         for index in range(2)
@@ -366,7 +366,7 @@ def check_errors(gcta, work):
     console = (work / "runtime_duplicate_causal.console").read_text(encoding="utf-8")
     assert "there are duplicated SNP IDs." in console, console
 
-    print("Passed next simu error matrix")
+    print("Passed typed simu error matrix")
 
 
 def main():

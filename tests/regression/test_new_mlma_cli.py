@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next mlma` command tree.
+"""Differential tests for the typed `mlma` command tree.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 next mlma <action> ...` invocation of the same analysis, comparing
+`gcta64 mlma <action> ...` invocation of the same analysis, comparing
 the association artifact byte for byte (.mlma, or .loco.mlma for the loco
 action). Logs and console output are not compared: the new entry point does
 not reproduce the legacy banner or option echo. The errors scenario pins the
@@ -44,7 +44,7 @@ def check_pair(
         gcta,
         work,
         f"{name}_next",
-        ["next", "mlma", action, *new_arguments],
+        ["mlma", action, *new_arguments],
         threads=threads,
         timeout=timeout,
         thread_flag="--threads",
@@ -52,7 +52,7 @@ def check_pair(
     old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
     new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
     assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
-    print(f"Passed next mlma {action} equivalence: {name}")
+    print(f"Passed typed mlma {action} equivalence: {name}")
 
 
 def check_artifacts(gcta, work):
@@ -99,12 +99,12 @@ def check_artifacts(gcta, work):
         gcta,
         work,
         "model_constructed_inbred_next",
-        ["next", "mlma", "model", "--bfile", prefix, "--pheno", pheno, "--inbred"],
+        ["mlma", "model", "--bfile", prefix, "--pheno", pheno, "--inbred"],
         thread_flag="--threads",
     )
     inbred_rows = read_table(Path(f"{inbred_prefix}.mlma"))
     assert len(inbred_rows) == MARKER_COUNT + 1, "the inbred constructed run must analyse every marker"
-    print("Passed next mlma model constructed-inbred smoke: model")
+    print("Passed typed mlma model constructed-inbred smoke: model")
 
     # The genotype list spelling: --mbfile behaves like the single --bfile.
     mbfile = Path(work) / "input" / "mbfiles.txt"
@@ -242,7 +242,6 @@ def check_artifacts(gcta, work):
         work,
         "no_adjust_next",
         [
-            "next",
             "mlma",
             "model",
             "--bfile",
@@ -266,7 +265,7 @@ def check_artifacts(gcta, work):
             ["--bfile", prefix, "--pheno", pheno, "--qcovar", qcovar, legacy_flag, "--mlma"],
         )
         assert Path(f"{old_prefix}.mlma").read_bytes() == Path(f"{new_prefix}.mlma").read_bytes(), name
-    print("Passed next mlma model equivalence: no_adjust")
+    print("Passed typed mlma model equivalence: no_adjust")
 
     # The sample filters and the trait column over the two-trait phenotype.
     check_pair(
@@ -365,7 +364,7 @@ def check_errors(gcta, work):
         assert console, f"{action} --help printed nothing"
         assert "--subtract-grm" in console and "--no-adjust-covariates" in console
     help_code = run_next(gcta, work, "help_root", ["mlma", "--help"])
-    assert help_code == 0, f"next mlma --help: expected exit 0, got {help_code}"
+    assert help_code == 0, f"mlma --help: expected exit 0, got {help_code}"
 
     def expect_error(name, arguments):
         output = Path(work) / name

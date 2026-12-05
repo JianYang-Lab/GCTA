@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next cojo` command tree.
+"""Differential tests for the typed `gcta64 cojo` command tree.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 next cojo ...` invocation of the same analysis and compares the
+`gcta64 cojo ...` invocation of the same analysis and compares the
 primary artifacts byte for byte. Logs and console output are not compared:
 the new entry point does not reproduce the legacy banner or footer. The
 errors scenario pins the parse contract: help exits 0, usage errors exit 2
@@ -28,7 +28,7 @@ JOINT_ARTIFACTS = (".jma.cojo", ".ldr.cojo")
 
 
 def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
-    """Runs `gcta64 next ...` and returns the process return code."""
+    """Runs a typed `gcta64 <family> ...` invocation and returns the exit code."""
     work_dir = Path(work_dir).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()
@@ -38,7 +38,6 @@ def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
     environment["MKL_DYNAMIC"] = "FALSE"
     command = [
         str(Path(gcta).resolve()),
-        "next",
         *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),
     ]
     result = subprocess.run(
@@ -68,12 +67,12 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         gcta,
         work,
         f"{name}_next",
-        ["next", "cojo", *new_arguments],
+        ["cojo", *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
     assert_artifacts_equal(old_prefix, new_prefix, suffixes)
-    print(f"Passed next cojo equivalence: {name}")
+    print(f"Passed typed cojo equivalence: {name}")
 
 
 def check_artifacts(gcta, work):
@@ -204,13 +203,13 @@ def check_artifacts(gcta, work):
         gcta,
         work,
         "no_signal_next",
-        ["next", "cojo", "select", "--bfile", null_prefix, "--summary-file", null_meta, "--p-cutoff", 1e-5],
+        ["cojo", "select", "--bfile", null_prefix, "--summary-file", null_meta, "--p-cutoff", 1e-5],
         thread_flag="--threads",
     )
     for suffix in SELECT_ARTIFACTS:
         assert not Path(f"{null_legacy}{suffix}").exists(), f"no-signal legacy wrote {suffix}"
         assert not Path(f"{null_next}{suffix}").exists(), f"no-signal next wrote {suffix}"
-    print("Passed next cojo equivalence: no_signal")
+    print("Passed typed cojo equivalence: no_signal")
 
 
 def check_errors(gcta, work):
@@ -227,7 +226,7 @@ def check_errors(gcta, work):
     assert not (work / "select.log").exists(), "select --help must not create a log"
     assert (work / "help_select.console").read_text(encoding="utf-8"), "select --help printed nothing"
     help_code = run_next(gcta, work, "help_root", [*cojo, "--help"])
-    assert help_code == 0, f"next cojo --help: expected exit 0, got {help_code}"
+    assert help_code == 0, f"cojo --help: expected exit 0, got {help_code}"
 
     def expect_error(name, arguments, threads=1):
         output = Path(work) / name
@@ -354,11 +353,19 @@ def check_errors(gcta, work):
     expect_error("threads_zero", ["select", "--bfile", prefix, *summary, "--out", "threads_zero", "--threads", 0])
     expect_error("unknown_action", ["merge", "--bfile", prefix, *summary, "--out", "unknown_action"])
 
-    # `next` requires a family and only implements known families during migration.
-    code = run_next(gcta, work, "next_without_family", [])
-    assert code == 2, f"next without family: expected exit 2, got {code}"
-    code = run_next(gcta, work, "next_without_cojo", ["greml"])
-    assert code == 2, f"next without cojo: expected exit 2, got {code}"
+    # Typed entry root behavior: no command and the retired `next` prefix
+    # both fail with exit 2 and no log.
+    code = run_next(gcta, work, "no_command", [])
+    assert code == 2, f"no command: expected exit 2, got {code}"
+    assert not (work / "no_command.log").exists(), "no command created a log file"
+    code = run_next(
+        gcta,
+        work,
+        "retired_next_prefix",
+        ["next", "cojo", "select", "--bfile", prefix, *summary, "--out", "retired_next_prefix", "--threads", 1],
+    )
+    assert code == 2, f"retired next prefix: expected exit 2, got {code}"
+    assert not Path(f"{work}/retired_next_prefix.log").exists(), "retired prefix created a log file"
 
     # Runtime analysis failures keep the legacy diagnostics and exit code 1.
     runtime_out = Path(work) / "runtime_empty_given"
@@ -373,7 +380,7 @@ def check_errors(gcta, work):
     console = (work / "runtime_empty_given.console").read_text(encoding="utf-8")
     assert "failed to read any SNP from the file" in console, console
 
-    print("Passed next cojo error matrix")
+    print("Passed typed cojo error matrix")
 
 
 def main():

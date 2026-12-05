@@ -1,18 +1,19 @@
 # Population genetics and PC — new CLI specification
 
-> **Status: migration.** These commands are available only through `gcta64 next`.
+> **Status: migration.** These commands are the top-level `gcta64
+> paa|ibc|fst|pc|gwas-adj-pc` entries since the Phase-1 entry switch.
 > They use CLI11 typed options and call `PopulationWorkflow`,
 > `PCProjectWorkflow`, or `PCAdjustWorkflow` directly. Raw flags, legacy
 > subcommands, and v2 dispatch are unchanged.
 
 ## Syntax and run contract
 
-    gcta64 next paa <ancestral-file> [options]
-    gcta64 next ibc [--all] [options]
-    gcta64 next fst --sub-popu <file> [options]
-    gcta64 next pc load <pc-file> [options]
-    gcta64 next pc project <project-file> <pc-count> [options]
-    gcta64 next gwas-adj-pc <pc-file> <list-file> [options]
+    gcta64 paa <ancestral-file> [options]
+    gcta64 ibc [--all] [options]
+    gcta64 fst --sub-popu <file> [options]
+    gcta64 pc load <pc-file> [options]
+    gcta64 pc project <project-file> <pc-count> [options]
+    gcta64 gwas-adj-pc <pc-file> <list-file> [options]
 
 The target spellings recorded in the capability ledger are `paa
 <ancestral-file>`, `ibc`, `fst`, `pc load <pc-file>`, `pc project <project-file>
@@ -91,7 +92,7 @@ baseline or failure scenario is removed.
 
 `cli.population_cli` covers parser defaults, every positional and option,
 shared filters, help, usage errors, and NaN/Inf rejection.
-`cli.next_population_pc.artifacts` compares legacy and next primary artifacts
+`cli.next_population_pc.artifacts` compares legacy and typed primary artifacts
 byte for byte with representative 1/4-thread runs. `cli.next_population_pc.errors`
 pins help 0, usage 2 without a log, and runtime 1 with a log. Existing numerical
 and legacy differential oracles remain unchanged.

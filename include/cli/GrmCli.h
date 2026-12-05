@@ -21,7 +21,7 @@ enum class GrmAction {
     Subtract,
 };
 
-// Typed configuration of one `next grm` run. The parser fills it directly;
+// Typed configuration of one `grm` run. The parser fills it directly;
 // runners map its slices onto the existing construction, manipulation and v2
 // GRM operations without a legacy argv detour.
 struct GrmCommand {
@@ -41,7 +41,7 @@ struct GrmCommand {
     double rm_high_ld_ = -1.0;       // --rm-high-ld; GenotypeData construction cutoff, -1 = unset
 
     // V2 construction and big-K capabilities. use_v2_module_ is set only by
-    // their explicit modifiers, so the original next commands keep their
+    // their explicit modifiers, so the original typed commands keep their
     // existing workflow dispatch.
     bool use_v2_module_ = false;
     int num_parts_ = 1;
@@ -59,7 +59,7 @@ struct GrmCommand {
     bool cutoff_detail_ = false;
 };
 
-// Result of parsing one `next grm` command line. should_run_ is false for
+// Result of parsing one `grm` command line. should_run_ is false for
 // --help (exit_code_ = 0, help_text_ set) and usage errors (exit_code_ = 2,
 // error_message_ set); both come back before the log file is created or any
 // data is read.
@@ -72,12 +72,12 @@ struct GrmParseResult {
 };
 
 // Parses `grm <action> ...` (argv[0] is the command word, as in
-// parse_grm_command(argc - 2, argv + 2) for `gcta64 next grm ...`). Pure
+// parse_grm_command(argc - 1, argv + 1) for `gcta64 grm ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 GrmParseResult parse_grm_command(int argc, char* argv[]);
 
-// Runs the migration-period `next grm` family. argv[1] must be "next" and
-// argv[2] "grm"; help and usage errors return before the log file is created,
+// Runs the typed `grm` family. argv[1] must be "grm"; help and usage errors
+// return before the log file is created,
 // runtime failures keep the legacy diagnostics and exit code 1.
 int run_next_grm(int argc, char* argv[]);
 

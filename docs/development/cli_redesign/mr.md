@@ -1,15 +1,16 @@
 # MR — new CLI specification
 
 > **Status: migration — the gsmr and mtcojo commands are implemented.** The
-> commands specified here are shipped as `gcta64 next gsmr <exposure-list>
-> <outcome-list> ...` and `gcta64 next mtcojo <trait-list> ...`: the
-> migration-period entry point parses the new option names with its own
+> commands specified here are shipped as `gcta64 gsmr <exposure-list>
+> <outcome-list> ...` and `gcta64 mtcojo <trait-list> ...`: the
+> typed entry parses the new option names with its own
 > parser and runs the GSMR and mtCOJO analyses directly through the
 > parameterized `run_gsmr_analysis`/`run_mtcojo_analysis` entry points with a
 > local `MROptions`, without a legacy argv detour and without going through
 > the v2 option map for the analysis options. The target syntax stays the one
-> documented below; during the migration it is reached through the `next`
-> prefix. Every invocation without `next` keeps the legacy parser,
+> documented below; since the Phase-1 entry switch the typed command is the
+> top-level entry and the former `next` prefix is retired.
+> The legacy raw flags keep the legacy parser,
 > diagnostics and raw flags byte-identical to the reference binary, and the
 > v2 module entry points (`GSMR::register_option`/`process_main`,
 > `MTCOJO::register_option`/`process_main`) are unchanged. Nothing in this
@@ -30,8 +31,8 @@ called, not changed.
 
 ## Command syntax
 
-    gcta64 next gsmr <exposure-list> <outcome-list> [options]
-    gcta64 next mtcojo <trait-list> [options]
+    gcta64 gsmr <exposure-list> <outcome-list> [options]
+    gcta64 mtcojo <trait-list> [options]
 
 - The command word is positional and mandatory; option names are
   lower-kebab-case. The command word carries the family, so the legacy
@@ -61,12 +62,12 @@ same artifacts as the equivalent legacy invocation, byte for byte.
 
 ## Reusable option slices
 
-The commands assemble three typed slices shared with the other `next`
+The commands assemble three typed slices shared with the other typed
 families plus the analysis-layer `MROptions`. The headers never leak CLI11;
 the per-command cross-option rules live in the command parser
 (`src/cli/MrCli.cpp`).
 
-- `RuntimeOptions` (`--out`, `--threads`) — shared with the other `next`
+- `RuntimeOptions` (`--out`, `--threads`) — shared with the other typed
   families.
 - `GenotypeInputOptions` — the PLINK LD reference panel slice (`--bfile` xor
   `--mbfile`, `--keep`, `--remove`, `--extract`, `--exclude`, `--chr`,

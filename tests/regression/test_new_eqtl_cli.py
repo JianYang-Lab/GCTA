@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Byte differential tests for `next erm` and `next ecojo`."""
+"""Byte differential tests for `gcta64 erm` and `gcta64 ecojo`."""
 
 import argparse
 from pathlib import Path
@@ -33,7 +33,6 @@ def next_erm(gcta, work, algorithm=1, output_format="binary", threads=1):
         work,
         "next",
         [
-            "next",
             "erm",
             "--efile",
             work / "input" / "expression.txt",
@@ -49,7 +48,7 @@ def next_erm(gcta, work, algorithm=1, output_format="binary", threads=1):
 
 def next_ecojo(gcta, work, action, data_flag="--efile", threads=1, extra=()):
     data = work / "input" / "ecojo.txt" if data_flag == "--efile" else work / "ecojo.cor"
-    arguments = ["next", "ecojo", action, work / "ecojo.ma"]
+    arguments = ["ecojo", action, work / "ecojo.ma"]
     if action == "blup":
         arguments.append(str(ECOJO_LAMBDA))
     arguments.extend((data_flag, data, *extra))

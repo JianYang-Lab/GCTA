@@ -1,4 +1,4 @@
-// Parser for the migration-period `next grm` command tree. It builds a typed
+// Parser for the typed `grm` command tree. It builds a typed
 // cli::GrmCommand with CLI11 and never serializes canonical legacy argv; the
 // legacy raw-flag path of gcta64 stays byte-identical and untouched.
 
@@ -71,7 +71,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     GrmParseResult result;
     GrmCommand& command = result.command_;
 
-    CLI::App app{"GRM construction and input operations", "gcta64 next grm"};
+    CLI::App app{"GRM construction and input operations", "gcta64 grm"};
     app.require_subcommand(1);
     std::string input_format = "binary";
     std::string output_format = "binary";

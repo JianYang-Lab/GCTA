@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Byte differentials for the migration-period `next fastgwa` command tree.
+"""Byte differentials for the typed `fastgwa` command tree.
 
 Primary association and requested residual/inverse/side artifacts are compared
 byte for byte. Model containers are exercised by magic checks and complete
@@ -69,7 +69,7 @@ def compare(
         gcta,
         work,
         f"{name}_next",
-        ["next", "fastgwa", action, *new_positionals, *new_arguments],
+        ["fastgwa", action, *new_positionals, *new_arguments],
         threads=threads,
         timeout=300,
         thread_flag="--threads",
@@ -78,7 +78,7 @@ def compare(
         old_bytes = Path(f"{old}{suffix}").read_bytes()
         new_bytes = Path(f"{new}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {name}{suffix}: {old} vs {new}"
-    print(f"Passed next fastgwa {action} byte equivalence: {name} ({threads} threads)")
+    print(f"Passed typed fastgwa {action} byte equivalence: {name} ({threads} threads)")
     return old, new
 
 
@@ -819,7 +819,7 @@ def check_errors(gcta, work):
     }
     # The set-based second step is not a valid capability: the pinned legacy
     # implementation crashes inside the association kernel for every saved
-    # model, so next rejects the spellings at parse time.
+    # model, so the typed parser rejects the spellings at parse time.
     genes = work / "input" / "genes.txt"
     genes.write_text("gene chr start end strand\nGENE1 1 1000 1100 +\n", encoding="utf-8")
     usage_cases["burden_rejected"] = ["load-model", prefix, "--bfile", prefix, "--burden", "--set-list", genes]
@@ -886,7 +886,7 @@ def check_errors(gcta, work):
         assert Path(f"{output}.log").exists(), f"Runtime case {name} did not open a log"
         console = Path(work / f"{name}.console").read_text(encoding="utf-8")
         assert diagnostic in console, f"Missing {diagnostic!r} for {name}:\n{console}"
-        print(f"Passed next fastgwa runtime error contract: {name}")
+        print(f"Passed typed fastgwa runtime error contract: {name}")
 
 
 def main():
@@ -900,7 +900,7 @@ def main():
         check_artifacts(args.gcta, Path(args.work))
     else:
         check_errors(args.gcta, Path(args.work))
-    print(f"Passed next fastgwa scenario: {args.scenario}")
+    print(f"Passed typed fastgwa scenario: {args.scenario}")
 
 
 if __name__ == "__main__":

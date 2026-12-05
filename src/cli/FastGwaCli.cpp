@@ -1,4 +1,4 @@
-// Parser for the migration-period `next fastgwa` command tree. It builds a
+// Parser for the typed `fastgwa` command tree. It builds a
 // typed cli::FastGwaCommand with CLI11 and never serializes canonical legacy
 // argv; the legacy raw-flag path of gcta64 stays byte-identical and untouched.
 
@@ -101,7 +101,7 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
     // explicit spellings are value-checked below.
     command.input_.max_maf_ = 0.5;
 
-    CLI::App app{"fastGWA genome-wide association analyses", "gcta64 next fastgwa"};
+    CLI::App app{"fastGWA genome-wide association analyses", "gcta64 fastgwa"};
     app.require_subcommand(1);
 
     auto* lr = app.add_subcommand("lr", "fastGWA linear regression association analysis");
@@ -224,7 +224,7 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
     // The set-based test of the load-model second step is rejected: the
     // pinned legacy implementation crashes inside the association kernel
     // (process_fam_reg reads GLMM state that model loading never
-    // initializes) for every saved model, so next reports a usage error
+    // initializes) for every saved model, so the typed parser reports a usage error
     // instead of reproducing the crash. --no-sandwich is allowed on
     // load-model: the loaded GxE model embeds the environment and the
     // spelling selects the association estimator.

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next hapmap-distance` command.
+"""Differential tests for the typed `hapmap-distance` command.
 
 The command is a direct bypass that reads only the PLINK .bim file and writes
 the .genetdst artifact. Every artifacts scenario runs the legacy raw-flag
---hapmap-genet-dst invocation and the `gcta64 next hapmap-distance ...`
+--hapmap-genet-dst invocation and the `gcta64 hapmap-distance ...`
 invocation of the same analysis against the current implementation, comparing
 the .genetdst artifact byte for byte at representative 1 and 4 thread
 settings. The fixtures keep placeholder .fam and .bed files alongside the
@@ -62,7 +62,7 @@ def write_maps(work, name, chromosome_contents):
 
 def check_pair(gcta, work, name, prefix, map_prefix, arguments, threads=1):
     old_arguments = ["--bfile", prefix, "--hapmap-genet-dst", map_prefix, *arguments]
-    new_arguments = ["next", "hapmap-distance", map_prefix, "--bfile", prefix, *arguments]
+    new_arguments = ["hapmap-distance", map_prefix, "--bfile", prefix, *arguments]
     old_prefix = run_gcta(gcta, work, f"{name}_legacy", old_arguments, threads=threads)
     new_prefix = run_gcta(
         gcta,
@@ -75,7 +75,7 @@ def check_pair(gcta, work, name, prefix, map_prefix, arguments, threads=1):
     old_bytes = Path(f"{old_prefix}.genetdst").read_bytes()
     new_bytes = Path(f"{new_prefix}.genetdst").read_bytes()
     assert old_bytes == new_bytes, f"genetdst mismatch: {old_prefix} vs {new_prefix}"
-    print(f"Passed next hapmap-distance equivalence: {name}")
+    print(f"Passed typed hapmap-distance equivalence: {name}")
     return old_prefix, new_prefix
 
 
@@ -162,7 +162,7 @@ def check_errors(gcta, work):
     console = (work / "runtime_missing_map.console").read_text(encoding="utf-8")
     assert f"cannot open the HAPMAP genetic map file {partial_map}2_CEU_b36.txt." in console, console
 
-    print("Passed next hapmap-distance error matrix")
+    print("Passed typed hapmap-distance error matrix")
 
 
 def main():

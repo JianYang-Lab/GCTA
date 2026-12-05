@@ -13,10 +13,10 @@ enum class MlmaAction {
     Loco,
 };
 
-// Typed configuration of one `next mlma model` or `next mlma loco` run. The
+// Typed configuration of one `mlma model` or `mlma loco` run. The
 // parser fills it directly; the runner maps it onto MLMAWorkflow::Options
 // without a legacy argv detour. MLMA is the only genotype-data family of the
-// `next` period: the PLINK genotype input (--bfile xor --mbfile, the shared
+// typed families: the PLINK genotype input (--bfile xor --mbfile, the shared
 // keep/remove/marker filters applied by the shared loader) is required,
 // because without a GRM the workflow constructs it from those genotypes. The
 // GRM input (--grm xor --mgrm) is therefore optional; --input-format spells
@@ -44,7 +44,7 @@ struct MlmaCommand {
     bool no_adjust_covariates_ = false;
 };
 
-// Result of parsing one `next mlma` command line. should_run_ is false for
+// Result of parsing one `mlma` command line. should_run_ is false for
 // --help (exit_code_ = 0, help_text_ set) and usage errors (exit_code_ = 2,
 // error_message_ set); both come back before the log file is created or any
 // data is read.
@@ -57,12 +57,12 @@ struct MlmaParseResult {
 };
 
 // Parses `mlma <action> ...` (argv[0] is the command word, as in
-// parse_mlma_command(argc - 2, argv + 2) for `gcta64 next mlma ...`). Pure
+// parse_mlma_command(argc - 1, argv + 1) for `gcta64 mlma ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 MlmaParseResult parse_mlma_command(int argc, char* argv[]);
 
-// Runs the migration-period `next mlma` family. argv[1] must be "next" and
-// argv[2] "mlma"; help and usage errors return before the log file is
+// Runs the typed `mlma` family. argv[1] must be "mlma"; help and usage errors
+// return before the log file is
 // created, runtime failures keep the legacy diagnostics and exit code 1.
 int run_next_mlma(int argc, char* argv[]);
 

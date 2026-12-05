@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next ld` command tree.
+"""Differential tests for the typed `ld` command tree.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 next ld ...` invocation of the same analysis and compares the
+`gcta64 ld ...` invocation of the same analysis and compares the
 primary artifacts byte for byte. Logs and console output are not compared:
 the new entry point does not reproduce the legacy banner or footer. The
 errors scenario pins the parse contract: help exits 0, usage errors exit 2
@@ -41,7 +41,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         gcta,
         work,
         f"{name}_next",
-        ["next", "ld", *new_arguments],
+        ["ld", *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -49,7 +49,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
-    print(f"Passed next ld equivalence: {name}")
+    print(f"Passed typed ld equivalence: {name}")
 
 
 def write_ld_fixture(work):
@@ -373,14 +373,14 @@ def check_artifacts(gcta, work):
         MATRIX_ARTIFACTS,
     )
 
-    # The same next configuration must write identical .zld bytes at 1 and 4
-    # threads, and the next log reports the matrix work without the legacy
+    # The same typed configuration must write identical .zld bytes at 1 and 4
+    # threads, and the typed log reports the matrix work without the legacy
     # accepted-options banner.
     next_prefix_one = run_gcta(
         gcta,
         work,
         "matrix_threads_1",
-        ["next", "ld", "matrix", *bfile, "--window-kb", 1000],
+        ["ld", "matrix", *bfile, "--window-kb", 1000],
         threads=1,
         thread_flag="--threads",
     )
@@ -388,7 +388,7 @@ def check_artifacts(gcta, work):
         gcta,
         work,
         "matrix_threads_4",
-        ["next", "ld", "matrix", *bfile, "--window-kb", 1000],
+        ["ld", "matrix", *bfile, "--window-kb", 1000],
         threads=4,
         thread_flag="--threads",
     )
@@ -414,8 +414,8 @@ def check_errors(gcta, work):
     ld = ["ld"]
 
     help_code = run_next(gcta, work, "help_root", [*ld, "--help"])
-    assert help_code == 0, f"next ld --help: expected exit 0, got {help_code}"
-    assert not (work / "ld.log").exists(), "next ld --help must not create a log"
+    assert help_code == 0, f"ld --help: expected exit 0, got {help_code}"
+    assert not (work / "ld.log").exists(), "ld --help must not create a log"
     help_code = run_next(gcta, work, "help_score", [*ld, "score", "--help"])
     assert help_code == 0, f"score --help: expected exit 0, got {help_code}"
     assert not (work / "score.log").exists(), "score --help must not create a log"
@@ -728,7 +728,7 @@ def check_errors(gcta, work):
     console = (work / "runtime_matrix_no_snp.console").read_text(encoding="utf-8")
     assert "no SNP remains" in console, console
 
-    print("Passed next ld error matrix")
+    print("Passed typed ld error matrix")
 
 
 def main():

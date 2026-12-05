@@ -1,21 +1,21 @@
 # Data — new CLI specification
 
-> **Status: migration.** These commands are available only as `gcta64 next data
-> ...`. They use CLI11 typed commands and call the `Geno` module, the shared
+> **Status: migration.** These commands are the top-level `gcta64 data
+> ...` entry since the Phase-1 entry switch. They use CLI11 typed commands and call the `Geno` module, the shared
 > `GenotypeData` loaders and writers or `raw_illumina::convert` directly. Raw
 > flags, legacy subcommands and v2 dispatch are unchanged. No legacy argv
 > translation is involved.
 
 ## Command syntax
 
-    gcta64 next data make-bed [options]
-    gcta64 next data freq [options]
-    gcta64 next data freq-v1 [options]
-    gcta64 next data freq-x [options]
-    gcta64 next data recode [options]
-    gcta64 next data recode-transposed [options]
-    gcta64 next data sum-geno-x [options]
-    gcta64 next data raw-illumina <file-list> <summary> [options]
+    gcta64 data make-bed [options]
+    gcta64 data freq [options]
+    gcta64 data freq-v1 [options]
+    gcta64 data freq-x [options]
+    gcta64 data recode [options]
+    gcta64 data recode-transposed [options]
+    gcta64 data sum-geno-x [options]
+    gcta64 data raw-illumina <file-list> <summary> [options]
 
 Exactly one action is required; the legacy trigger precedence that made raw
 combinations order-dependent cannot be expressed. `--out` is required. Help
@@ -132,7 +132,7 @@ and no loader reads it — it is not a two-dataset merge; `--ssq` feeds
 (src/data/individual/GenotypeData.cpp:986-997), so it has no scientific
 effect and `freq-v1` always writes the plain `.freq`; `--dosage` is an opaque
 parser entry (src/cli/LegacyOptionSpec.cpp:562) without a module consumer.
-Legacy trigger spellings on a `next data` command are unknown options and
+Legacy trigger spellings on a `gcta64 data` command are unknown options and
 usage errors. The products of `freq` and `freq-v1` differ by design
 (`.frq` versus `.freq`); neither fakes the other.
 

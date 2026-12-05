@@ -1,4 +1,4 @@
-// Parser for the migration-period `next blup-snp` command. It builds a typed
+// Parser for the typed `blup-snp` command. It builds a typed
 // cli::BlupSnpCommand with CLI11 and never serializes canonical legacy argv;
 // the legacy raw-flag path of gcta64 stays byte-identical and untouched.
 
@@ -64,7 +64,7 @@ BlupSnpParseResult parse_blup_snp_command(int argc, char* argv[]) {
     BlupSnpParseResult result;
     BlupSnpCommand& command = result.command_;
 
-    CLI::App app{"Predict SNP effects from individual BLUP solutions", "gcta64 next blup-snp"};
+    CLI::App app{"Predict SNP effects from individual BLUP solutions", "gcta64 blup-snp"};
     app.add_option("indi-blup-file", command.indi_blup_file_, "File of individual BLUP solutions")
         ->required()
         ->check(CLI::ExistingFile);

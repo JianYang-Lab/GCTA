@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next blup-snp` command.
+"""Differential tests for the typed `blup-snp` command.
 
 Every artifacts scenario runs the legacy raw-flag invocation
-(`--blup-snp <indi-blup-file>`) and the `gcta64 next blup-snp ...` invocation
+(`--blup-snp <indi-blup-file>`) and the `gcta64 blup-snp ...` invocation
 of the same analysis and compares the `.snp.blp` artifact byte for byte, for
 PLINK, MACH, gzip MACH and BEAGLE inputs plus the shared filters and the
 dosage imputation-rsq cutoff, at representative 1 and 4 thread settings.
@@ -78,7 +78,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, threads=1):
         gcta,
         work,
         f"{name}_next",
-        ["next", "blup-snp", *new_arguments],
+        ["blup-snp", *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -87,9 +87,9 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, threads=1):
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
     log = Path(f"{new_prefix}.log").read_text(encoding="utf-8")
-    assert "Accepted options:" not in log, "next blup-snp echoed the legacy option block"
+    assert "Accepted options:" not in log, "typed blup-snp echoed the legacy option block"
     assert "Calculating the BLUP solutions to SNP effects" in log, log
-    print(f"Passed next blup-snp equivalence: {name}")
+    print(f"Passed typed blup-snp equivalence: {name}")
     return new_prefix
 
 
@@ -259,7 +259,7 @@ def check_errors(gcta, work):
     console = (work / "runtime_no_snp.console").read_text(encoding="utf-8")
     assert "no SNP is retained for analysis" in console, console
 
-    print("Passed next blup-snp error matrix")
+    print("Passed typed blup-snp error matrix")
 
 
 def main():

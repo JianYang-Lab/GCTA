@@ -1,4 +1,4 @@
-// Parser for the migration-period `next reml` command tree. It builds a
+// Parser for the typed `reml` command tree. It builds a
 // typed cli::RemlCommand with CLI11 and never serializes canonical legacy
 // argv; the legacy raw-flag path of gcta64 stays byte-identical and untouched.
 
@@ -26,7 +26,7 @@ RemlParseResult parse_reml_command(int argc, char* argv[]) {
     RemlParseResult result;
     RemlCommand& command = result.command_;
 
-    CLI::App app{"REML variance-component estimation", "gcta64 next reml"};
+    CLI::App app{"REML variance-component estimation", "gcta64 reml"};
     app.require_subcommand(1);
 
     auto* univariate = app.add_subcommand("univariate", "Univariate REML on one GRM or a GRM list");

@@ -1,4 +1,4 @@
-// Typed parser for `next simu`; runtime seed initialization stays in the
+// Typed parser for `simu`; runtime seed initialization stays in the
 // runner so parsing remains deterministic and free of data or logger state.
 
 #include "cli/SimulationCli.h"
@@ -56,7 +56,7 @@ SimulationParseResult parse_simulation_command(int argc, char* argv[]) {
     SimulationParseResult result;
     SimulationCommand& command = result.command_;
 
-    CLI::App app{"GWAS simulation from real genotypes", "gcta64 next simu"};
+    CLI::App app{"GWAS simulation from real genotypes", "gcta64 simu"};
     app.require_subcommand(1);
 
     auto* qt = app.add_subcommand("qt", "Simulate a quantitative trait");

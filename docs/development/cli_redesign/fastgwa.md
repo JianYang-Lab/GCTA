@@ -1,13 +1,13 @@
 # fastGWA — new CLI specification
 
 > **Status: migration — the LR, MLM, exact, binary and load-model commands are implemented.**
-> The commands are visible only as `gcta64 next fastgwa ...` during the
-> migration. CLI11 fills a local typed command, which is mapped directly onto
+> The commands are the top-level `gcta64 fastgwa ...` entry since the
+> Phase-1 entry switch. CLI11 fills a local typed command, which is mapped directly onto
 > `FastFAM::Options` and the typed `Pheno`/`Marker`/`Geno`/`Covar` reader
 > options. Neither legacy argv nor the static v2 registration path is used by a
-> next run. Raw flags, existing subcommands and v2 dispatch are unchanged.
+> typed run. Raw flags, existing subcommands and v2 dispatch are unchanged.
 > Scientific formulas, output formats and baselines are unchanged; equivalent
-> legacy and next runs must produce byte-identical primary artifacts. The
+> legacy and typed runs must produce byte-identical primary artifacts. The
 > machine-readable companion is the `fastgwa` family in
 > `tests/cli_capability_ledger.json`.
 
@@ -19,11 +19,11 @@ usage errors.
 
 ## Commands and mode rules
 
-    gcta64 next fastgwa lr [options]
-    gcta64 next fastgwa mlm [options]
-    gcta64 next fastgwa exact [options]
-    gcta64 next fastgwa binary [options]
-    gcta64 next fastgwa load-model <model-prefix> [options]
+    gcta64 fastgwa lr [options]
+    gcta64 fastgwa mlm [options]
+    gcta64 fastgwa exact [options]
+    gcta64 fastgwa binary [options]
+    gcta64 fastgwa load-model <model-prefix> [options]
 
 | Command | Existing implementation | Phenotype | Sparse GRM |
 |---|---|---|---|
@@ -34,14 +34,14 @@ usage errors.
 | `load-model` | `--load-model`, using `.mdl.bin` or `.mdl.bin2` detected at runtime | embedded in the model | embedded in the model |
 
 `--fastGWA` and `--fastGWA-gram` are obsolete runtime errors in the old
-interface, not valid modes, and have no next command. GRAM remains implemented
+interface, not valid modes, and have no typed command. GRAM remains implemented
 by `mlm`. `load-model` rejects phenotype, covariate, sparse-GRM, analysis-mode,
 variance and inverse controls that the model already embeds. `--model-only` is
 available on the four fitting commands and cannot be combined with model
 loading. The legacy `--load-model --burden/--set-list` second step is not a
 valid capability: the pinned reference crashes inside the set-based kernel
 (`FastFAM::process_fam_reg` reads GLMM/SPA state that model loading never
-initializes) for every saved model flavor, so next rejects both spellings as
+initializes) for every saved model flavor, so the typed parser rejects both spellings as
 unknown options with the other usage errors.
 
 ## Typed genotype input
@@ -91,7 +91,7 @@ are `--qcovar`, `--covar`, `--rcovar`, `--covar-maxlevel` (default 33),
 `--envir <file>` enables the G+GxE two-degree-of-freedom analysis on
 `lr`/`mlm`; it is rejected on `exact` and `binary`. The exact-plus-environment
 combination is not a valid legacy capability: the pinned reference crashes
-inside the association kernel, so next reports a usage error instead of
+inside the association kernel, so the typed parser reports a usage error instead of
 reproducing that crash. Covariates and model inputs are not repeated on
 `load-model`.
 
@@ -133,7 +133,7 @@ different solver.
 `--no-marker` is stored but never read by FastFAM and is omitted.
 `--gwa-no-constrain` is omitted because the legacy implementation already sets
 `no_constrain` unconditionally. The obsolete triggers and all legacy-spelled
-options are unknown options under `next`, not aliases that enter the old
+options are unknown options under the typed command, not aliases that enter the old
 parser.
 
 ## Artifacts and side effects
@@ -190,7 +190,7 @@ CINF, conditioned-phenotype and inverse side artifacts remain byte-compared.
 
 `cli.fastgwa_cli` covers defaults, every action/source/modifier, finite values,
 aliases, ranges and interaction errors. `cli.next_fastgwa.artifacts` runs the
-legacy raw invocation and the next invocation of the same analysis and compares
+legacy raw invocation and the typed invocation of the same analysis and compares
 primary artifacts and deterministic residual/inverse side effects byte for
 byte, with model load roundtrips as described above. Its matrix includes every input spelling, BGEN none/zlib/zstd payloads,
 PGEN hard-call/dosage and multi-file input, all four fitting modes, model

@@ -89,9 +89,16 @@ void out_ver(bool flag_out_file) {
 int main(int argc, char* argv[]) {
     out_ver(false);
     LOGGER.ts("main");
-    // The migration-period `next` family bypasses the legacy parser entirely;
-    // every other invocation keeps the legacy path and diagnostics untouched.
-    if (argc >= 2 && std::string(argv[1]) == "next") {
+    // Root help of the typed entry: concise command list, exit 0, no log file.
+    if (argc >= 2 && (std::string(argv[1]) == "--help" || std::string(argv[1]) == "-h")) {
+        cli::print_root_help();
+        return 0;
+    }
+    // Phase 1 of the two-stage entry switch: typed family words run the new
+    // CLI; raw flags and the unmigrated legacy subcommands keep the legacy
+    // path and diagnostics untouched, and the retired "next" prefix fails
+    // like any other unknown word.
+    if (cli::is_typed_family_command(argc, argv)) {
         return cli::run_next(argc, argv);
     }
     const std::vector<std::string> supported_flags_v2 = cli::v2_supported_flags();
@@ -100,51 +107,26 @@ int main(int argc, char* argv[]) {
     if (argc == 1) {
         LOGGER.m(0, "Error: no analysis has been launched by the option(s)");
         LOGGER.m(0, "Please see online documentation at https://yanglab.westlake.edu.cn/software/gcta/");
-        return 1;
+        return 2;
+    }
+    if (argv[1][0] != '-' && !cli::is_unmigrated_legacy_command(argv[1])) {
+        LOGGER.m(0, "Error: unknown command '" + std::string(argv[1]) + "'");
+        LOGGER.m(0, "Run gcta64 --help for the top-level commands.");
+        return 2;
     }
     std::vector<std::string> subcommand_arguments;
     std::string subcommand_error;
     if (!cli::translate_subcommand(argc, argv, subcommand_arguments, subcommand_error)) {
         LOGGER.m(0, "Error: " + subcommand_error);
         const std::string command(argv[1]);
-        if (command == "cojo") {
-            LOGGER.m(0, "Usage: gcta64 cojo select|joint [options] | cojo cond <snplist> [options] | cojo sblup <lambda> [options]");
-        } else if (command == "fastbat") {
-            LOGGER.m(0, "Usage: gcta64 fastbat gene <ma> <gene-list> [options] | fastbat set <ma> <set-list> [options] | fastbat segment <ma> [size] [options]");
-        } else if (command == "greml") {
+        if (command == "greml") {
             LOGGER.m(0, "Usage: gcta64 greml [options] | greml bivar [trait1 trait2] [options]");
-        } else if (command == "mlma") {
-            LOGGER.m(0, "Usage: gcta64 mlma [options] | mlma loco [options]");
-        } else if (command == "he") {
-            LOGGER.m(0, "Usage: gcta64 he [options] | he bivar [trait1 trait2] [options]");
         } else if (command == "pca") {
             LOGGER.m(0, "Usage: gcta64 pca [pc-count] [options]");
         } else if (command == "pc-loading") {
             LOGGER.m(0, "Usage: gcta64 pc-loading <pc-file> [options]");
         } else if (command == "project-loading") {
             LOGGER.m(0, "Usage: gcta64 project-loading <pc-file> <pc-count> [options]");
-        } else if (command == "gwas-adj-pc") {
-            LOGGER.m(0, "Usage: gcta64 gwas-adj-pc <pc-file> <list-file> [options]");
-        } else if (command == "fst") {
-            LOGGER.m(0, "Usage: gcta64 fst [options]");
-        } else if (command == "paa") {
-            LOGGER.m(0, "Usage: gcta64 paa <ancestral-file> [options]");
-        } else if (command == "ibc") {
-            LOGGER.m(0, "Usage: gcta64 ibc [options]");
-        } else if (command == "blup-snp") {
-            LOGGER.m(0, "Usage: gcta64 blup-snp <indi-blup-file> [options]");
-        } else if (command == "ld") {
-            LOGGER.m(0, "Usage: gcta64 ld blocks <snplist> [options] | ld prune <rsq> [options] | ld score [options] | ld score-multi <set-list> [options] | ld score-region [size] [options] | ld max-rsq [options]");
-        } else if (command == "gsmr") {
-            LOGGER.m(0, "Usage: gcta64 gsmr <exposure-list> <outcome-list> [options]");
-        } else if (command == "mtcojo") {
-            LOGGER.m(0, "Usage: gcta64 mtcojo <trait-list> [options]");
-        } else if (command == "ecojo") {
-            LOGGER.m(0, "Usage: gcta64 ecojo select <ma> [options] | ecojo blup <ma> <lambda> [options]");
-        } else if (command == "erm") {
-            LOGGER.m(0, "Usage: gcta64 erm <expression-file> [options] | erm gz <expression-file> [options] | erm alg <1|2|3> <expression-file> [options]");
-        } else if (command == "simu") {
-            LOGGER.m(0, "Usage: gcta64 simu qt [options] | simu cc <cases> <controls> [options]");
         } else {
             LOGGER.m(0, "Usage: gcta64 <command> [options]");
         }

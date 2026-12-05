@@ -828,10 +828,10 @@ void dispatch_legacy_invocation(LegacyInvocation& invocation) {
 // only the typed commands.
 bool next_verbose_report = false;
 
-// Prepares the process runtime for one new-CLI next run: the explicit
+// Prepares the process runtime for one typed-CLI run: the explicit
 // --threads value wins, else OMP_NUM_THREADS, else 1; the choice is pinned
 // into the environment before OpenMP reads it and the log opens beside the
-// output prefix. New next runners share this; the legacy option()/main path
+// output prefix. The typed family runners share this; the legacy option()/main path
 // keeps its own runtime setup.
 void prepare_next_runtime(const std::string& out, int threads, bool verbose) {
     next_verbose_report = verbose;
@@ -861,7 +861,7 @@ void prepare_next_runtime(const std::string& out, int threads, bool verbose) {
     numeric_backend::initialize();
 }
 
-// Maps the typed next-CLI slices onto the shared data-layer state so the next
+// Maps the typed CLI slices onto the shared data-layer state so the typed
 // runners feed the same read_bfile_genotypes loader as the legacy path.
 void apply_next_input(const cli::GenotypeInputOptions& input, const cli::RuntimeOptions& runtime,
                       cli::LegacyDataOptions& data) {
@@ -901,7 +901,7 @@ void apply_next_dosage_input(const cli::DosageInputOptions& dosage, cli::LegacyD
 
 // The legacy validation widens --autosome to the full autosome span, or keeps
 // an explicit --chr and warns that --autosome was dropped. Shared verbatim by
-// the next runners; the X-chromosome override of a runner applies afterwards.
+// the typed runners; the X-chromosome override of a runner applies afterwards.
 void apply_next_autosome(cli::LegacyDataOptions& data) {
     if (!data.autosome_flag_) return;
     if (data.extract_chr_start_ == data.extract_chr_end_ && data.extract_chr_start_ != 0) {
@@ -1085,7 +1085,7 @@ std::string expand_fastgwa_file_list(const std::string& flag, const std::string&
 
 } // namespace
 
-// Closes one successful next-family run: with --verbose it prints the same
+// Closes one successful typed-family run: with --verbose it prints the same
 // peak and virtual memory report as the legacy main path, then returns the
 // run's exit code. Help output, usage errors and the independent ACAT
 // early-exit return before this point, so they never print the report.
@@ -1102,11 +1102,11 @@ int cli::finish_next(int exit_code) {
 }
 
 int cli::run_next_blup_snp(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "blup-snp") {
-        LOGGER.m(0, "Error: next requires gcta64 next blup-snp <indi-blup-file> [options]");
+    if (argc < 2 || std::string(argv[1]) != "blup-snp") {
+        LOGGER.m(0, "Error: blup-snp requires gcta64 blup-snp <indi-blup-file> [options]");
         return 2;
     }
-    const cli::BlupSnpParseResult parsed = cli::parse_blup_snp_command(argc - 2, argv + 2);
+    const cli::BlupSnpParseResult parsed = cli::parse_blup_snp_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1122,13 +1122,13 @@ int cli::run_next_blup_snp(int argc, char* argv[]) {
 }
 
 int cli::run_next_cojo(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "cojo") {
-        LOGGER.m(0, "Error: next requires a cojo command: "
-                    "gcta64 next cojo select|joint [options] | gcta64 next cojo cond <snplist> "
-                    "[options] | gcta64 next cojo sblup <lambda> [options]");
+    if (argc < 2 || std::string(argv[1]) != "cojo") {
+        LOGGER.m(0, "Error: cojo requires a command: "
+                    "gcta64 cojo select|joint [options] | gcta64 cojo cond <snplist> "
+                    "[options] | gcta64 cojo sblup <lambda> [options]");
         return 2;
     }
-    const cli::CojoParseResult parsed = cli::parse_cojo_command(argc - 2, argv + 2);
+    const cli::CojoParseResult parsed = cli::parse_cojo_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1147,11 +1147,11 @@ int cli::run_next_cojo(int argc, char* argv[]) {
 }
 
 int cli::run_next_grm(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "grm") {
-        LOGGER.m(0, "Error: next requires a grm command: gcta64 next grm <command> [options]");
+    if (argc < 2 || std::string(argv[1]) != "grm") {
+        LOGGER.m(0, "Error: grm requires a command: gcta64 grm <command> [options]");
         return 2;
     }
-    const cli::GrmParseResult parsed = cli::parse_grm_command(argc - 2, argv + 2);
+    const cli::GrmParseResult parsed = cli::parse_grm_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1170,13 +1170,13 @@ int cli::run_next_grm(int argc, char* argv[]) {
 }
 
 int cli::run_next_reml(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "reml") {
-        LOGGER.m(0, "Error: next requires a reml command: "
-                    "gcta64 next reml univariate [options] | gcta64 next reml bivariate "
+    if (argc < 2 || std::string(argv[1]) != "reml") {
+        LOGGER.m(0, "Error: reml requires a command: "
+                    "gcta64 reml univariate [options] | gcta64 reml bivariate "
                     "[trait1 trait2] [options]");
         return 2;
     }
-    const cli::RemlParseResult parsed = cli::parse_reml_command(argc - 2, argv + 2);
+    const cli::RemlParseResult parsed = cli::parse_reml_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1195,13 +1195,13 @@ int cli::run_next_reml(int argc, char* argv[]) {
 }
 
 int cli::run_next_he(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "he") {
-        LOGGER.m(0, "Error: next requires a he command: "
-                    "gcta64 next he univariate [options] | gcta64 next he bivariate "
+    if (argc < 2 || std::string(argv[1]) != "he") {
+        LOGGER.m(0, "Error: he requires a command: "
+                    "gcta64 he univariate [options] | gcta64 he bivariate "
                     "[trait1 trait2] [options]");
         return 2;
     }
-    const cli::HeParseResult parsed = cli::parse_he_command(argc - 2, argv + 2);
+    const cli::HeParseResult parsed = cli::parse_he_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1220,12 +1220,12 @@ int cli::run_next_he(int argc, char* argv[]) {
 }
 
 int cli::run_next_mlma(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "mlma") {
-        LOGGER.m(0, "Error: next requires an mlma command: "
-                    "gcta64 next mlma model [options] | gcta64 next mlma loco [options]");
+    if (argc < 2 || std::string(argv[1]) != "mlma") {
+        LOGGER.m(0, "Error: mlma requires a command: "
+                    "gcta64 mlma model [options] | gcta64 mlma loco [options]");
         return 2;
     }
-    const cli::MlmaParseResult parsed = cli::parse_mlma_command(argc - 2, argv + 2);
+    const cli::MlmaParseResult parsed = cli::parse_mlma_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1244,13 +1244,13 @@ int cli::run_next_mlma(int argc, char* argv[]) {
 }
 
 int cli::run_next_fastgwa(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "fastgwa") {
-        LOGGER.m(0, "Error: next requires a fastgwa command: "
-                    "gcta64 next fastgwa lr|mlm|exact|binary [options] | "
-                    "gcta64 next fastgwa load-model <model-prefix> [options]");
+    if (argc < 2 || std::string(argv[1]) != "fastgwa") {
+        LOGGER.m(0, "Error: fastgwa requires a command: "
+                    "gcta64 fastgwa lr|mlm|exact|binary [options] | "
+                    "gcta64 fastgwa load-model <model-prefix> [options]");
         return 2;
     }
-    const cli::FastGwaParseResult parsed = cli::parse_fastgwa_command(argc - 2, argv + 2);
+    const cli::FastGwaParseResult parsed = cli::parse_fastgwa_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1267,7 +1267,7 @@ int cli::run_next_fastgwa(int argc, char* argv[]) {
 }
 
 int cli::run_next_population(int argc, char* argv[]) {
-    const cli::PopulationParseResult parsed = cli::parse_population_command(argc - 2, argv + 2);
+    const cli::PopulationParseResult parsed = cli::parse_population_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1284,7 +1284,7 @@ int cli::run_next_population(int argc, char* argv[]) {
 }
 
 int cli::run_next_bat(int argc, char* argv[]) {
-    const cli::BatParseResult parsed = cli::parse_bat_command(argc - 2, argv + 2);
+    const cli::BatParseResult parsed = cli::parse_bat_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1400,11 +1400,11 @@ void run_bat_command(const cli::BatCommand& command) {
 }
 
 int cli::run_next_ld(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "ld") {
-        LOGGER.m(0, "Error: next requires an ld command");
+    if (argc < 2 || std::string(argv[1]) != "ld") {
+        LOGGER.m(0, "Error: ld requires a command");
         return 2;
     }
-    const cli::LdParseResult parsed = cli::parse_ld_command(argc - 2, argv + 2);
+    const cli::LdParseResult parsed = cli::parse_ld_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1421,11 +1421,11 @@ int cli::run_next_ld(int argc, char* argv[]) {
 }
 
 int cli::run_next_simu(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "simu") {
-        LOGGER.m(0, "Error: next requires a simu command: gcta64 next simu qt|cc [options]");
+    if (argc < 2 || std::string(argv[1]) != "simu") {
+        LOGGER.m(0, "Error: simu requires a command: gcta64 simu qt|cc [options]");
         return 2;
     }
-    const cli::SimulationParseResult parsed = cli::parse_simulation_command(argc - 2, argv + 2);
+    const cli::SimulationParseResult parsed = cli::parse_simulation_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1441,11 +1441,11 @@ int cli::run_next_simu(int argc, char* argv[]) {
 }
 
 int cli::run_next_hapmap_distance(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "hapmap-distance") {
-        LOGGER.m(0, "Error: next requires a hapmap-distance command");
+    if (argc < 2 || std::string(argv[1]) != "hapmap-distance") {
+        LOGGER.m(0, "Error: hapmap-distance requires a command");
         return 2;
     }
-    const cli::HapmapDistanceParseResult parsed = cli::parse_hapmap_distance_command(argc - 2, argv + 2);
+    const cli::HapmapDistanceParseResult parsed = cli::parse_hapmap_distance_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1461,11 +1461,11 @@ int cli::run_next_hapmap_distance(int argc, char* argv[]) {
 }
 
 int cli::run_next_mr(int argc, char* argv[]) {
-    if (argc < 3 || (std::string(argv[2]) != "gsmr" && std::string(argv[2]) != "mtcojo")) {
-        LOGGER.m(0, "Error: next requires a gsmr or mtcojo command");
+    if (argc < 2 || (std::string(argv[1]) != "gsmr" && std::string(argv[1]) != "mtcojo")) {
+        LOGGER.m(0, "Error: gsmr/mtcojo requires a gsmr or mtcojo command");
         return 2;
     }
-    const cli::MrParseResult parsed = cli::parse_mr_command(argc - 2, argv + 2);
+    const cli::MrParseResult parsed = cli::parse_mr_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1483,11 +1483,11 @@ int cli::run_next_mr(int argc, char* argv[]) {
 }
 
 int cli::run_next_eqtl(int argc, char* argv[]) {
-    if (argc < 3 || (std::string(argv[2]) != "erm" && std::string(argv[2]) != "ecojo")) {
-        LOGGER.m(0, "Error: next requires an erm or ecojo command");
+    if (argc < 2 || (std::string(argv[1]) != "erm" && std::string(argv[1]) != "ecojo")) {
+        LOGGER.m(0, "Error: erm/ecojo requires an erm or ecojo command");
         return 2;
     }
-    const cli::EqtlParseResult parsed = cli::parse_eqtl_command(argc - 2, argv + 2);
+    const cli::EqtlParseResult parsed = cli::parse_eqtl_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;
@@ -1520,11 +1520,11 @@ void run_blup_snp_command(const cli::BlupSnpCommand& command) {
 }
 
 int cli::run_next_data(int argc, char* argv[]) {
-    if (argc < 3 || std::string(argv[2]) != "data") {
-        LOGGER.m(0, "Error: next requires a data command");
+    if (argc < 2 || std::string(argv[1]) != "data") {
+        LOGGER.m(0, "Error: data requires a command");
         return 2;
     }
-    const cli::DataParseResult parsed = cli::parse_data_command(argc - 2, argv + 2);
+    const cli::DataParseResult parsed = cli::parse_data_command(argc - 1, argv + 1);
     if (!parsed.should_run_) {
         if (parsed.exit_code_ == 0) {
             std::cout << parsed.help_text_;

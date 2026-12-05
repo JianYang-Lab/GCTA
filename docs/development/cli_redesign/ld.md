@@ -1,7 +1,7 @@
 # LD — new CLI specification
 
-> **Status: migration.** These commands are available only as `gcta64 next ld
-> ...`. They use CLI11 typed commands: the six legacy LD analyses call
+> **Status: migration.** These commands are the top-level `gcta64 ld
+> ...` entry since the Phase-1 entry switch. They use CLI11 typed commands: the six legacy LD analyses call
 > `LDWorkflow` directly through the shared genotype loaders, and `matrix`
 > calls the parameterized v2 `LD::process_main(const LD::Options&)`. Raw
 > flags, legacy subcommands and v2 dispatch are unchanged. No legacy argv
@@ -9,13 +9,13 @@
 
 ## Command syntax
 
-    gcta64 next ld blocks <snp-list> [options]
-    gcta64 next ld prune <rsq> [options]
-    gcta64 next ld score [options]
-    gcta64 next ld score-multi <set-list> [options]
-    gcta64 next ld score-region [size] [options]
-    gcta64 next ld max-rsq [options]
-    gcta64 next ld matrix [options]
+    gcta64 ld blocks <snp-list> [options]
+    gcta64 ld prune <rsq> [options]
+    gcta64 ld score [options]
+    gcta64 ld score-multi <set-list> [options]
+    gcta64 ld score-region [size] [options]
+    gcta64 ld max-rsq [options]
+    gcta64 ld matrix [options]
 
 `--out` is required. Help exits 0; help and usage errors return before a log
 is opened or data are read, and usage errors exit 2. Runtime analysis errors
@@ -118,7 +118,7 @@ because it selects the `.d.score.ld` output name, matching the legacy writer.
 | `--dominance` | `--dominance` on score, multi-score, region and max-r² |
 | `--ld-step` | omitted; K15 records that no dispatch reads it |
 
-Legacy trigger spellings on a `next ld` command are unknown options and usage
+Legacy trigger spellings on a `gcta64 ld` command are unknown options and usage
 errors. Action combinations that legacy trigger precedence made order-
 dependent cannot be expressed: exactly one action is required.
 
@@ -127,11 +127,11 @@ dependent cannot be expressed: exactly one action is required.
 The new and current legacy implementations must write byte-identical primary
 artifacts at the same thread count. Representative cases run at 1 and 4
 threads; no numerical normalization or baseline rewrite is permitted. The
-`matrix` cases compare the raw `--ld-matrix` path against `next ld matrix`,
+`matrix` cases compare the raw `--ld-matrix` path against `gcta64 ld matrix`,
 cover the default and explicit `--r`/`--r2` selectors, window 0 and a nonzero
 window, sample/marker filters and a single-entry `--mbfile` list, and assert
-that the same next configuration writes identical `.zld` bytes at 1 and 4
-threads; the next log must report `Generating LD matrix` and must not contain
+that the same typed configuration writes identical `.zld` bytes at 1 and 4
+threads; the typed log must report `Generating LD matrix` and must not contain
 the legacy `Accepted options:` banner.
 
 | Action | Primary artifacts |

@@ -9,7 +9,7 @@ class App;
 
 namespace cli {
 
-// Runtime slice shared by the new `next` command families: the required
+// Runtime slice shared by the typed command families: the required
 // output prefix, the OpenMP thread override (0 = follow OMP_NUM_THREADS,
 // otherwise 1) and the --verbose peak-memory report of the shared runner.
 struct RuntimeOptions {
@@ -18,8 +18,8 @@ struct RuntimeOptions {
     bool verbose_ = false;
 };
 
-// Genotype input slice shared by the new `next` command families, mirroring
-// the LegacyDataOptions fields that the next runners feed into the shared
+// Genotype input slice shared by the typed command families, mirroring
+// the LegacyDataOptions fields that the typed runners feed into the shared
 // PLINK loader.
 struct GenotypeInputOptions {
     std::string bfile_;

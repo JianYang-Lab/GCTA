@@ -28,7 +28,7 @@ def run_next(gcta, work, name, arguments, threads=1):
     environment["MKL_NUM_THREADS"] = str(threads)
     environment["MKL_DYNAMIC"] = "FALSE"
     result = subprocess.run(
-        [str(Path(gcta).resolve()), "next", *(str(argument) for argument in arguments)],
+        [str(Path(gcta).resolve()), *(str(argument) for argument in arguments)],
         cwd=work,
         env=environment,
         stdout=subprocess.PIPE,
@@ -54,12 +54,12 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         gcta,
         work,
         f"{name}_next",
-        ["next", *new_arguments],
+        [*new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
     assert_equal(old_prefix, new_prefix, suffixes)
-    print(f"Passed next population/PC equivalence: {name}")
+    print(f"Passed typed population/PC equivalence: {name}")
 
 
 def check_population(gcta, work):
@@ -254,7 +254,7 @@ def check_errors(gcta, work):
     console = (work / "runtime" / "missing_eigen.console").read_text(encoding="utf-8")
     assert "cannot open the file" in console, console
 
-    print("Passed next population/PC error matrix")
+    print("Passed typed population/PC error matrix")
 
 
 def main():

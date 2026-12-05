@@ -1,7 +1,8 @@
 # GRM input operations — new CLI specification
 
 > **Status: migration — the core GRM input operations are implemented.** The
-> commands are shipped below `gcta64 next grm ...`. Their CLI11 parsers fill
+> commands are shipped as the top-level `gcta64 grm ...` entry since the
+> Phase-1 entry switch. Their CLI11 parsers fill
 > typed option slices and call the existing workflows or modules directly;
 > they never construct canonical legacy argv. Raw flags, old subcommands and
 > v2 dispatch remain unchanged. The machine-readable companion is the
@@ -69,7 +70,7 @@ because its artifacts are always binary.
 
 ### `grm convert`
 
-    gcta64 next grm convert --grm <prefix> --out <prefix> [options]
+    gcta64 grm convert --grm <prefix> --out <prefix> [options]
 
 Converts exactly one GRM through `grm_conversion::convert`. It accepts
 `--input-format` and `--output-format`, but no sample filter or manipulation.
@@ -78,7 +79,7 @@ output is `<out>.grm.gz` and `<out>.grm.id`.
 
 ### `grm write`
 
-    gcta64 next grm write (--grm <prefix> | --mgrm <list>) --out <prefix> [options]
+    gcta64 grm write (--grm <prefix> | --mgrm <list>) --out <prefix> [options]
 
 Maps directly onto `grm_workflow::Operation::Write`. It accepts
 `--input-format`, `--output-format`, `--keep`, `--remove`, `--grm-cutoff`,
@@ -98,7 +99,7 @@ across the final subset. Primary artifacts have the same binary/gzip sets as
 
 ### `grm merge`
 
-    gcta64 next grm merge --mgrm <list> --out <prefix> [options]
+    gcta64 grm merge --mgrm <list> --out <prefix> [options]
 
 Calls `grm_merge::merge` directly and accepts only the input/output format and
 runtime options. It writes the common-sample weighted GRM in the usual
@@ -107,7 +108,7 @@ otherwise manipulated merge is `grm write --mgrm` instead.
 
 ### `grm align`
 
-    gcta64 next grm align --mgrm <list> --out <prefix> [options]
+    gcta64 grm align --mgrm <list> --out <prefix> [options]
 
 Calls `grm_alignment::align` with `--input-format`. For every input prefix
 `<source>`, it writes `<source>.aligned.grm.bin`,
@@ -118,7 +119,7 @@ for a list with no common individual and for duplicate IDs inside one input.
 
 ### `grm prune-big-k`
 
-    gcta64 next grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]
+    gcta64 grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]
 
 Maps to `grm_workflow::Operation::PruneBigK`, with the required threshold in
 `[0, 1]`, input/output formats and optional `--keep`/`--remove`. This is the
@@ -136,7 +137,7 @@ semantics of `--make-bK-sparse` or the two-value v2 `--make-bK` form; the
 
 The positional target form is `grm pca <pcs>`; the count remains optional.
 
-    gcta64 next grm pca [pcs] (--grm <prefix> | --mgrm <list>) --out <prefix> [options]
+    gcta64 grm pca [pcs] (--grm <prefix> | --mgrm <list>) --out <prefix> [options]
 
 Calls `grm_workflow::Operation::Pca`. The optional positional `pcs` is a
 positive integer and defaults to 20, capped at the sample count when writing.
@@ -155,7 +156,7 @@ eigenvalues remain byte-exact.
 
 ### `grm cutoff`
 
-    gcta64 next grm cutoff --grm <prefix> --grm-cutoff <x> --out <prefix> [options]
+    gcta64 grm cutoff --grm <prefix> --grm-cutoff <x> --out <prefix> [options]
 
 Uses the existing v2 `GRM::cut_rel` implementation through a typed operation
 entry point. The input is binary, `--grm-cutoff` is required in `[0, 2]`, and
@@ -169,7 +170,7 @@ and `<out>.grm.id`. Input and output prefixes must differ.
 
 The positional target form is `grm singleton <cutoff>`.
 
-    gcta64 next grm singleton --grm <prefix> <cutoff> --out <prefix> [options]
+    gcta64 grm singleton --grm <prefix> <cutoff> --out <prefix> [options]
 
 Uses the same typed `GRM::cut_rel` operation in no-GRM, detailed mode,
 matching the v2 `--grm-singleton` spelling. The positional cutoff is required
@@ -180,7 +181,7 @@ option here, and input and output prefixes must differ.
 
 ### `grm unify`
 
-    gcta64 next grm unify --mgrm <list> --out <prefix> [options]
+    gcta64 grm unify --mgrm <list> --out <prefix> [options]
 
 Calls the v2 `GRM::unify_grm` through its typed entry point. Inputs are
 binary; optional `--keep` then `--remove` filter the common IDs. For each
@@ -189,7 +190,7 @@ input `<dir>/<name>`, output is `<out-dir>/<name>_<out-basename>.grm.id` and
 
 ### `grm subtract`
 
-    gcta64 next grm subtract --mgrm <list> --out <prefix> [options]
+    gcta64 grm subtract --mgrm <list> --out <prefix> [options]
 
 Calls the v2 `GRM::subtract_grm` through its typed entry point. The list must
 contain exactly two binary GRMs with identical ordered IDs and count files.
@@ -225,7 +226,7 @@ maps to `grm singleton <x>`; `--cutoff-detail` maps to the same flag on
 commands with `--mgrm`. Their typed entry points reuse the existing v2 module
 state without serializing legacy flags.
 
-Unknown legacy-spelled options remain usage errors under `next`. No noop flag
+Unknown legacy-spelled options remain usage errors under the typed entry. No noop flag
 is introduced: in particular, singleton detail is inherent, alignment never
 pretends to honour `--out` as an artifact prefix, and PCA does not accept
 options that its legacy mapping ignored.
@@ -233,7 +234,7 @@ options that its legacy mapping ignored.
 ## Deferred v2 construction capabilities (now implemented)
 
 `--make-grm-part`, `--make-grm-d-part`, `--make-grm-xchr-part` and
-`--sparse-cutoff` were unimplemented in `next` when this slice shipped. They
+`--sparse-cutoff` were unimplemented in the typed family when this slice shipped. They
 belong to the v2 BLAS construction pipeline, whose partition selection,
 dominance/X state and sparse output were configured through static module
 state; they are not GRM input operations and could not be mapped to
@@ -245,7 +246,7 @@ big-K form was deferred for its distinct semantics.
 The [GRM v2 family](grm_v2.md) now implements these capabilities: it added
 the typed `GRM::ConstructionOptions`/`BigKOptions` configuration entry
 points, moved the partition geometry out of function-local static state, and
-exposes `next grm build --part/--sparse-cutoff` plus
+exposes `gcta64 grm build --part/--sparse-cutoff` plus
 `prune-big-k --sparse/--set-value`. The runner resolves the `.part_N_M`
 output suffix before logger creation, initializes threads/BLAS through
 `prepare_next_runtime`, and calls the v2 engine without legacy flag maps or

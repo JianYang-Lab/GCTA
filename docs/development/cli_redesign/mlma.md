@@ -1,14 +1,15 @@
 # MLMA — new CLI specification
 
 > **Status: migration — the model and loco commands are implemented.** The
-> commands specified here are shipped as `gcta64 next mlma model ...` and
-> `gcta64 next mlma loco ...`: the migration-period entry point parses the
+> commands specified here are shipped as `gcta64 mlma model ...` and
+> `gcta64 mlma loco ...`: the typed entry parses the
 > new option names with its own parser and runs `MLMAWorkflow::run` or
 > `MLMAWorkflow::run_loco` directly, without a legacy argv detour and without
 > going through `LegacyMlmaOptions`. The target syntax stays the one
-> documented below; during the migration it is reached through the `next`
-> prefix. Every invocation without `next` keeps the legacy parser,
-> diagnostics and raw flags byte-identical to the reference binary, and the
+> documented below; since the Phase-1 entry switch the typed command is the
+> top-level entry and the former `next` prefix is retired.
+> The legacy raw flags keep the legacy parser,
+> diagnostics and byte-identical behavior of the reference binary, and the
 > separate REML and HE paths are unchanged. Nothing in this file changes
 > scientific behavior; the semantics described here are the existing workflow
 > semantics surfaced under new names, and the new-CLI artifacts are
@@ -25,8 +26,8 @@ REML-family triggers stay legacy-only and are not part of this command tree.
 
 ## Command syntax
 
-    gcta64 next mlma model [options]
-    gcta64 next mlma loco [options]
+    gcta64 mlma model [options]
+    gcta64 mlma loco [options]
 
 - The action word is positional and mandatory; option names are
   lower-kebab-case. The `--mlma` prefix of the legacy triggers and modifiers
@@ -50,12 +51,12 @@ same artifacts as the equivalent legacy invocation, byte for byte.
 
 ## Reusable option slices
 
-The commands assemble five typed slices shared by the `next` families. The
+The commands assemble five typed slices shared by the typed families. The
 headers never leak CLI11; the slices never depend on `Legacy*Options`, and
 the per-command cross-option rules live in the command parser
 (`src/cli/MlmaCli.cpp`).
 
-- `RuntimeOptions` (`--out`, `--threads`) — shared with the other `next`
+- `RuntimeOptions` (`--out`, `--threads`) — shared with the other typed
   families.
 - `GenotypeInputOptions` — the PLINK genotype slice (`--bfile` xor
   `--mbfile`, `--keep`, `--remove`, `--extract`, `--exclude`, `--chr`,
@@ -213,7 +214,7 @@ Artifacts, with `<out>` the `--out` prefix:
   `MLMAWorkflow::Options.inbred_`. The new `--inbred` keeps the workflow
   capability reachable from the command line and is rejected beside
   `--grm`/`--mgrm`, so it can only spell the construction mode it names;
-  it has no legacy MLMA equivalent and is pinned by a next-side smoke run
+  it has no legacy MLMA equivalent and is pinned by a typed-side smoke run
   instead of a byte comparison.
 - **no-adjust alias echo** — the legacy `--mlma-no-adj-covar` spelling
   printed a deprecation note and set the same field as

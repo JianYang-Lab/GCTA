@@ -1,4 +1,4 @@
-// Parser for the migration-period `next erm` and `next ecojo` commands.
+// Parser for the typed `erm` and `ecojo` commands.
 // It fills typed analysis configurations directly and never serializes legacy argv.
 
 #include "cli/EqtlCli.h"
@@ -28,7 +28,7 @@ EqtlParseResult parse_eqtl_command(int argc, char* argv[]) {
     }
 
     CLI::App app{is_erm ? "Expression relationship matrix construction" : "Expression conditional and joint analysis",
-                 is_erm ? "gcta64 next erm" : "gcta64 next ecojo"};
+                 is_erm ? "gcta64 erm" : "gcta64 ecojo"};
     std::string format = "binary";
     CLI::App* select = nullptr;
     CLI::App* blup = nullptr;

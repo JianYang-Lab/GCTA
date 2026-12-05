@@ -1,4 +1,4 @@
-// Parser for the migration-period `next data` command tree. It builds typed
+// Parser for the typed `data` command tree. It builds typed
 // data commands directly; no legacy argv or legacy option map is constructed.
 
 #include "cli/DataCli.h"
@@ -256,7 +256,7 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
     DataParseResult result;
     DataCommand& command = result.command_;
 
-    CLI::App app{"Genotype conversion, frequency and raw-data tools", "gcta64 next data"};
+    CLI::App app{"Genotype conversion, frequency and raw-data tools", "gcta64 data"};
     app.require_subcommand(1);
 
     DosageOptionValues dosage_values;

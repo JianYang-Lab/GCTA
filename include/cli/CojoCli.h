@@ -17,10 +17,10 @@ enum class CojoAction {
     Sblup,
 };
 
-// Typed configuration of one `next cojo` action. The parser fills it directly;
+// Typed configuration of one `cojo` action. The parser fills it directly;
 // the runner maps it onto COJOWorkflow::Options without a legacy argv detour.
 // Defaults match the scientific defaults of COJOWorkflow::Options; runtime_
-// and input_ are the slices shared with the other `next` families.
+// and input_ are the slices shared with the other typed families.
 struct CojoCommand {
     CojoAction action_ = CojoAction::Select;
     RuntimeOptions runtime_;
@@ -40,7 +40,7 @@ struct CojoCommand {
     double sblup_lambda_ = -1.0;                 // sblup <lambda> positional
 };
 
-// Result of parsing one `next cojo` command line. should_run_ is false for
+// Result of parsing one `cojo` command line. should_run_ is false for
 // --help (exit_code_ = 0, help_text_ set) and usage errors (exit_code_ = 2,
 // error_message_ set); both come back before the log file is created or any
 // data is read.
@@ -53,12 +53,11 @@ struct CojoParseResult {
 };
 
 // Parses `cojo <action> ...` (argv[0] is the command word, as in
-// parse_cojo_command(argc - 2, argv + 2) for `gcta64 next cojo ...`). Pure
+// parse_cojo_command(argc - 1, argv + 1) for `gcta64 cojo ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 CojoParseResult parse_cojo_command(int argc, char* argv[]);
 
-// Entry point of the migration-period `next` family. argv[1] must be "next";
-// only the cojo family is implemented. Help and usage errors return before the
+// Runs the typed `cojo` family. argv[1] must be "cojo"; Help and usage errors return before the
 // log file is created; runtime failures keep the legacy diagnostics and exit
 // code 1.
 int run_next_cojo(int argc, char* argv[]);

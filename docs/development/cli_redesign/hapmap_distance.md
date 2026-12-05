@@ -1,13 +1,13 @@
 # HapMap genetic distance — new CLI specification
 
-> **Status: migration.** The single action is available only as `gcta64 next
-> hapmap-distance ...`. It is an independent bypass, not a `simu` action and
+> **Status: migration.** The single action is the top-level `gcta64
+> hapmap-distance ...` entry since the Phase-1 entry switch. It is an independent bypass, not a `simu` action and
 > not a genotype workflow. Raw flags, legacy subcommands and v2 dispatch are
 > unchanged.
 
 ## Syntax
 
-    gcta64 next hapmap-distance <map-prefix> --bfile <prefix> --out <prefix> [options]
+    gcta64 hapmap-distance <map-prefix> --bfile <prefix> --out <prefix> [options]
 
 | Option | Type / range | Default | Typed mapping |
 |---|---|---|---|

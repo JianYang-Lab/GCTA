@@ -21,7 +21,7 @@ enum class LdAction {
     Matrix,
 };
 
-// Resolved genotype input of one `next ld` action, derived by the parser from
+// Resolved genotype input of one `ld` action, derived by the parser from
 // the raw input slices so the runner can switch on a single typed value.
 // ScoreFile is the score-region-only path that reads per-SNP LD scores and no
 // genotypes at all.
@@ -34,13 +34,13 @@ enum class LdInputSource {
     ScoreFile,
 };
 
-// Typed configuration of one `next ld` action. The parser fills it directly;
+// Typed configuration of one `ld` action. The parser fills it directly;
 // the six LDWorkflow actions map onto LDWorkflow::Options without a legacy
 // argv detour, and matrix calls the parameterized v2 LD::process_main. Window
 // and segment sizes stay in kb; the runner multiplies the workflow ones by
 // 1000 and passes matrix_window_kb_ through unchanged. Defaults match the
 // scientific defaults of LDWorkflow::Options; runtime_, input_ and dosage_
-// are the slices shared with the other `next` families.
+// are the slices shared with the other typed families.
 struct LdCommand {
     LdAction action_ = LdAction::Blocks;
     RuntimeOptions runtime_;
@@ -76,7 +76,7 @@ struct LdCommand {
     bool max_maf_given_ = false;
 };
 
-// Result of parsing one `next ld` command line. should_run_ is false for
+// Result of parsing one `ld` command line. should_run_ is false for
 // --help (exit_code_ = 0, help_text_ set) and usage errors (exit_code_ = 2,
 // error_message_ set); both come back before the log file is created or any
 // data is read.
@@ -89,7 +89,7 @@ struct LdParseResult {
 };
 
 // Parses `ld <action> ...` (argv[0] is the command word, as in
-// parse_ld_command(argc - 2, argv + 2) for `gcta64 next ld ...`). Pure
+// parse_ld_command(argc - 1, argv + 1) for `gcta64 ld ...`). Pure
 // parsing: it never touches the logger, the thread state or the data files.
 LdParseResult parse_ld_command(int argc, char* argv[]);
 

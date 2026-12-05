@@ -2,15 +2,16 @@
 
 > **Status: migration — the univariate and bivariate commands are
 > implemented.** The commands specified here are shipped as
-> `gcta64 next reml univariate ...` and `gcta64 next reml bivariate ...`:
-> the migration-period entry point parses the new option names with its own
+> `gcta64 reml univariate ...` and `gcta64 reml bivariate ...`:
+> the typed entry parses the new option names with its own
 > parser and runs the same `univariate_reml_workflow` or
 > `bivariate_reml_workflow` directly, without a legacy argv detour, without
 > reading PLINK genotypes and without going through `LegacyRemlOptions`. The
-> target syntax stays the one documented below; during the migration it is
-> reached through the `next` prefix. Every invocation without `next` keeps
-> the legacy parser, diagnostics and raw flags byte-identical to the
-> reference binary, and the separate HE regression and MLMA paths are
+> target syntax stays the one documented below; since the Phase-1 entry
+> switch the typed command is the top-level entry and the former `next`
+> prefix is retired. The legacy raw flags keep the legacy parser, diagnostics
+> and byte-identical behavior of the reference binary, and the separate HE
+> regression and MLMA paths are
 > unchanged. Nothing in this file changes scientific behavior; the semantics
 > described here are the existing workflow semantics surfaced under new
 > names, and the new-CLI artifacts are byte-identical to the equivalent
@@ -21,15 +22,15 @@
 
 This is the third slice of the approved CLI redesign. It covers the
 univariate and bivariate REML commands. Independent families cover the
-HE regressions (specified in `he.md` and implemented as the `next he`
+HE regressions (specified in `he.md` and implemented as the `he`
 family), MLMA, and the SNP prediction role of `--blup-snp` (implemented as
-`next blup-snp` in `blup_snp.md`, consuming `.indi.blp` files outside the
+`gcta64 blup-snp` in `blup_snp.md`, consuming `.indi.blp` files outside the
 REML fitting command).
 
 ## Command syntax
 
-    gcta64 next reml univariate [options]
-    gcta64 next reml bivariate [trait1 trait2] [options]
+    gcta64 reml univariate [options]
+    gcta64 reml bivariate [trait1 trait2] [options]
 
 - The action word is positional and mandatory; option names are
   lower-kebab-case. The `--reml` prefix of the legacy modifiers is dropped
@@ -74,7 +75,7 @@ per-command cross-option rules live in the command parser
   scope: the bivariate workflow has no matching fields and always runs
   without the likelihood-ratio test.
 
-`RuntimeOptions` (`--out`, `--threads`) is shared with the other `next`
+`RuntimeOptions` (`--out`, `--threads`) is shared with the other typed
 families. The environment/weight inputs are univariate capabilities; the
 prevalence name exists on both actions with different semantics; the trait
 pair, the residual-covariance switch and the fixed correlations are
@@ -271,7 +272,7 @@ Bivariate quirks carried over and recorded:
 
 All new CLI options map onto the existing workflow option structs; no
 analysis-layer types are added. The runner lives in `src/cli/LegacyOptions.cpp`
-beside the other `next` runners and feeds the workflow directly.
+beside the other typed runners and feeds the workflow directly.
 
 Univariate (`univariate_reml_workflow::Options`):
 
@@ -376,7 +377,7 @@ bivariate action.
 | `--reml-bivar-no-constrain` | `--no-correlation-constrain` | rename (bivariate command) |
 | `--reml-bendV` | *omitted* | no-op |
 | `--reml-detail` | *omitted* | unsupported |
-| `--blup-snp` | `next blup-snp <indi-blup-file>` | command alias (independent SNP-prediction family) |
+| `--blup-snp` | `gcta64 blup-snp <indi-blup-file>` | command alias (independent SNP-prediction family) |
 | `--HEreg` / `--HEreg-bivar` | *omitted* | unsupported (HE slice) |
 | `--mlma` / `--mlma-*` | *omitted* | unsupported (MLMA slice) |
 
@@ -468,5 +469,5 @@ implementation ctests added by this slice:
 | `cli.next_reml.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, unknown/legacy options, range/NaN/Inf values, conflicts, trait/prevalence/fixed-correlation rules on both actions), runtime failures exit 1 with a log |
 
 The HE regressions and MLMA were later slices: the HE regressions are now
-implemented as the `next he` family (see `he.md`), while MLMA stays
+implemented as the `he` family (see `he.md`), while MLMA stays
 legacy-only, and no family claims it.

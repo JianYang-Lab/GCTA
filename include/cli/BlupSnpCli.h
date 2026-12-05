@@ -6,12 +6,12 @@
 
 namespace cli {
 
-// Typed configuration of one `next blup-snp` run. The parser fills it
+// Typed configuration of one `blup-snp` run. The parser fills it
 // directly; the runner feeds the shared genotype loaders and calls
 // SNPBLUPWorkflow without a legacy argv detour, selecting the HardCalls
 // operation when dosage_.dose_file_ is empty and the Dosage operation
 // otherwise. runtime_, input_ and dosage_ are the slices shared with the
-// other `next` families.
+// other typed families.
 struct BlupSnpCommand {
     RuntimeOptions runtime_;
     GenotypeInputOptions input_;
@@ -21,7 +21,7 @@ struct BlupSnpCommand {
     std::string indi_blup_file_; // <indi-blup-file> positional
 };
 
-// Result of parsing one `next blup-snp` command line. should_run_ is false
+// Result of parsing one `blup-snp` command line. should_run_ is false
 // for --help (exit_code_ = 0, help_text_ set) and usage errors (exit_code_ =
 // 2, error_message_ set); both come back before the log file is created or
 // any data is read.
@@ -34,7 +34,7 @@ struct BlupSnpParseResult {
 };
 
 // Parses `blup-snp <indi-blup-file> ...` (argv[0] is the command word, as in
-// parse_blup_snp_command(argc - 2, argv + 2) for `gcta64 next blup-snp ...`).
+// parse_blup_snp_command(argc - 1, argv + 1) for `gcta64 blup-snp ...`).
 // Pure parsing: it never touches the logger, the thread state or the data
 // files.
 BlupSnpParseResult parse_blup_snp_command(int argc, char* argv[]);

@@ -39,7 +39,7 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
         return result;
     }
 
-    CLI::App app{"Population genetics and principal-component analysis", "gcta64 next " + family};
+    CLI::App app{"Population genetics and principal-component analysis", "gcta64 " + family};
     CLI::App* load = nullptr;
     CLI::App* project = nullptr;
     if (family == "paa") {

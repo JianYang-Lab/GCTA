@@ -1,7 +1,7 @@
 # SNP BLUP — new CLI specification
 
 > **Status: migration.** The single actionless command is available only as
-> `gcta64 next blup-snp ...`. It is an independent bypass: it is not a REML
+> `gcta64 blup-snp ...`. It is an independent bypass: it is not a REML
 > slice, not a HE regression and not a data conversion, and it consumes
 > individual BLUP files written by any run (the REML `--blup` files or
 > user-supplied ones). Raw flags, legacy subcommands and v2 dispatch are
@@ -9,7 +9,7 @@
 
 ## Syntax
 
-    gcta64 next blup-snp <indi-blup-file> --out <prefix> (--bfile <prefix> | --mbfile <list>
+    gcta64 blup-snp <indi-blup-file> --out <prefix> (--bfile <prefix> | --mbfile <list>
         | --dosage-mach <dose> <info> | --dosage-mach-gz <dose> <info> | --dosage-beagle <dose> <info>)
         [options]
 
@@ -77,7 +77,7 @@ The raw `--blup-snp` trigger, the legacy `blup-snp <indi-blup-file>`
 subcommand translation and the v2 dispatch keep their existing behavior
 byte-identical to the pinned reference binary. Legacy REML and HE flags
 (`--reml`, `--reml-bivar`, `--cvblup`, ...) are not options of the new
-command; on `next blup-snp` they are unknown options and usage errors.
+command; on `gcta64 blup-snp` they are unknown options and usage errors.
 
 ## Artifacts and differential coverage
 

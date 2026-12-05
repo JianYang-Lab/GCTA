@@ -1,4 +1,4 @@
-// Parser for the migration-period `next gsmr`/`next mtcojo` command tree. It
+// Parser for the typed `gsmr`/`mtcojo` command tree. It
 // builds a typed cli::MrCommand (the shared slices plus the analysis-layer
 // MROptions) with CLI11 and never serializes canonical legacy argv; the legacy
 // raw-flag path of gcta64 stays byte-identical and untouched.
@@ -122,7 +122,7 @@ MrParseResult parse_mr_command(int argc, char* argv[]) {
     const bool is_gsmr = command.action_ == MrAction::Gsmr;
     CLI::App app{is_gsmr ? "Generalized summary-data-based Mendelian randomization"
                          : "Multi-trait conditional and joint analysis of GWAS summary data",
-                 is_gsmr ? "gcta64 next gsmr" : "gcta64 next mtcojo"};
+                 is_gsmr ? "gcta64 gsmr" : "gcta64 mtcojo"};
     add_out_option(app, command.runtime_);
     add_genotype_input_options(app, command.input_);
     if (is_gsmr) {

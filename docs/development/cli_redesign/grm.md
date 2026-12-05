@@ -1,12 +1,14 @@
 # GRM build — new CLI specification
 
 > **Status: migration — only the core build command is implemented.** The
-> command specified here is shipped as `gcta64 next grm build ...`: the
-> migration-period entry point parses the new option names with its own
+> command specified here is shipped as `gcta64 grm build ...`: the
+> typed entry parses the new option names with its own
 > parser and runs the same `GRMConstructionWorkflow` directly. The target
-> syntax stays the one documented below; during the migration it is reached
-> through the `next` prefix. Every invocation without `next` keeps the legacy
-> parser, diagnostics and raw flags byte-identical to the reference binary,
+> syntax stays the one documented below; since the Phase-1 entry
+> switch the typed command is the top-level entry and the former `next`
+> prefix is retired.
+> The legacy raw flags keep the legacy parser, diagnostics and
+> byte-identical behavior of the reference binary,
 > and the separate v2 GRM path of the bare `--make-grm` trigger is specified
 > by the separate [GRM v2 family](grm_v2.md).
 > Nothing in this file changes scientific behavior; the semantics described
@@ -22,12 +24,12 @@ construction action only. The core GRM input and manipulation operations are
 specified separately in [GRM input operations](grm_input.md). The v2
 partition and sparse-construction capabilities, deferred when this slice
 shipped, are now implemented by the separate [GRM v2 family](grm_v2.md)
-(`next grm build --part/--sparse-cutoff`); REML/MLMA and the post-migration
+(`gcta64 grm build --part/--sparse-cutoff`); REML/MLMA and the post-migration
 subcommand spelling are independent families.
 
 ## Command syntax
 
-    gcta64 next grm build [options]
+    gcta64 grm build [options]
 
 - The action word `build` is positional and mandatory; option names are
   lower-kebab-case.
@@ -65,7 +67,7 @@ the existing shared data-layer semantics, carried over as is:
 | `--out <prefix>` | output prefix | required; all artifacts derive from it |
 | `--threads <n>` | integer, `[1, 1000]` | thread count; default `OMP_NUM_THREADS`, otherwise 1 |
 
-`--update-sex` is currently exposed by this family only; the other `next`
+`--update-sex` is currently exposed by this family only; the other typed
 families keep their previous option surface unchanged.
 
 ## `grm build` reference

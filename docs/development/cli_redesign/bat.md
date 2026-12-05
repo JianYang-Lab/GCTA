@@ -1,22 +1,22 @@
 # fastBAT, mBAT and ACAT — new CLI specification
 
-> **Status: migration.** The commands are available only as `gcta64 next
-> fastbat`, `gcta64 next mbat`, and `gcta64 next acat`. Typed configurations call
+> **Status: migration.** The commands are the top-level entries `gcta64
+> fastbat`, `gcta64 mbat`, and `gcta64 acat` since the Phase-1 entry switch. Typed configurations call
 > `SBATWorkflow`, `MBATWorkflow`, and `acat_func` directly; there is no
 > canonical-legacy-argv translation. Legacy raw flags, old subcommands, and v2
 > dispatch remain unchanged.
 
 ## fastBAT and mBAT syntax
 
-    gcta64 next fastbat gene <ma> <gene-list> [options]
-    gcta64 next fastbat set <ma> <set-list> [options]
-    gcta64 next fastbat segment <ma> [size] [options]
-    gcta64 next mbat gene <ma> <gene-list> [options]
-    gcta64 next mbat set <ma> <set-list> [options]
+    gcta64 fastbat gene <ma> <gene-list> [options]
+    gcta64 fastbat set <ma> <set-list> [options]
+    gcta64 fastbat segment <ma> [size] [options]
+    gcta64 mbat gene <ma> <gene-list> [options]
+    gcta64 mbat set <ma> <set-list> [options]
 
 Every action requires `--out <prefix>` and exactly one of `--bfile` or
 `--mbfile`. The shared sample, marker, frequency-update, and thread options are
-the `NextOptions` slice used by the other next families. `<ma>`, `<gene-list>`,
+the `NextOptions` slice used by the other typed families. `<ma>`, `<gene-list>`,
 and `<set-list>` are existing files. Help exits 0; usage errors exit 2 before a
 log or data read; workflow failures exit 1 after opening `<out>.log`.
 
@@ -53,14 +53,14 @@ legacy gene-before-set-before-segment trigger precedence.
 
 ## ACAT syntax and output semantics
 
-    gcta64 next acat --gene-list <file> --snp-list <file> --out <filename> [options]
+    gcta64 acat --gene-list <file> --snp-list <file> --out <filename> [options]
 
 ACAT requires existing gene/SNP list files. `--max-maf` is finite and in
 `(0, 0.5]`, default 0.01; `--min-mac` is a nonnegative integer, default 20;
 `--wind` is a nonnegative integer bp extension, default 0. The runner calls
 `acat_func` directly with those values.
 
-Unlike every genotype-based next command, ACAT `--out` is the complete output
+Unlike every genotype-based typed command, ACAT `--out` is the complete output
 filename, not a prefix. It creates no `<out>.log`, opens no normal GCTA log, and
 does not expose `--threads` or genotype filters. Help/usage/runtime exit codes
 remain 0/2/1, respectively; runtime failures from `acat_func` retain their

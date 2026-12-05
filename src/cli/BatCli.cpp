@@ -1,4 +1,4 @@
-// Parser for the migration-period `next fastbat|mbat|acat` command trees. It
+// Parser for the typed `fastbat|mbat|acat` command trees. It
 // builds a typed cli::BatCommand with CLI11 and never serializes canonical
 // legacy argv; the legacy raw-flag path of gcta64 stays byte-identical and
 // untouched.
@@ -96,7 +96,7 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
     CLI::App app{fastbat ? "fastBAT gene-based and set-based association tests"
                  : mbat  ? "mBAT-combo gene-based and set-based association tests"
                          : "ACAT gene-based aggregation of summary-statistic p-values",
-                 "gcta64 next " + family};
+                 "gcta64 " + family};
     CLI::App* gene = nullptr;
     CLI::App* set = nullptr;
     CLI::App* segment = nullptr;

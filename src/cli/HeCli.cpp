@@ -1,4 +1,4 @@
-// Parser for the migration-period `next he` command tree. It builds a typed
+// Parser for the typed `he` command tree. It builds a typed
 // cli::HeCommand with CLI11 and never serializes canonical legacy argv; the
 // legacy raw-flag path of gcta64 stays byte-identical and untouched.
 
@@ -15,7 +15,7 @@ HeParseResult parse_he_command(int argc, char* argv[]) {
     HeParseResult result;
     HeCommand& command = result.command_;
 
-    CLI::App app{"HE regression estimation of the variance explained", "gcta64 next he"};
+    CLI::App app{"HE regression estimation of the variance explained", "gcta64 he"};
     app.require_subcommand(1);
 
     // The HE regressions read binary GRM streams only: no --input-format, no

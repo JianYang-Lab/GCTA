@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next fastbat|mbat|acat` trees.
+"""Differential tests for the typed `fastbat|mbat|acat` trees.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 next ...` invocation of the same BAT/ACAT analysis and compares the
+`gcta64 ...` invocation of the same BAT/ACAT analysis and compares the
 primary artifacts byte for byte, with representative 1 and 4 thread pairs.
 Logs and console output are not compared: the new entry point does not
 reproduce the legacy banner or footer. Legacy fastBAT/mBAT read genomic
@@ -38,7 +38,7 @@ MBAT_SET_ARTIFACTS = (".set.assoc.mbat", ".set.snpset.mbat")
 
 
 def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
-    """Runs `gcta64 next ...` and returns the process return code."""
+    """Runs a typed `gcta64 <family> ...` invocation and returns the exit code."""
     work_dir = Path(work_dir).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()
@@ -48,7 +48,6 @@ def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
     environment["MKL_DYNAMIC"] = "FALSE"
     command = [
         str(Path(gcta).resolve()),
-        "next",
         *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),
     ]
     result = subprocess.run(
@@ -110,16 +109,16 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         gcta,
         work,
         f"{name}_next",
-        ["next", *new_arguments],
+        [*new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
     assert_artifacts_equal(old_prefix, new_prefix, suffixes)
-    print(f"Passed next bat equivalence: {name}")
+    print(f"Passed typed bat equivalence: {name}")
 
 
 def check_acat_pair(gcta, work, name, modifiers):
-    """Byte-compares the exact ACAT output file between legacy and next at env 1/4 threads."""
+    """Byte-compares the exact ACAT output file between legacy and typed runs at env 1/4 threads."""
     case_work = work / name
     genes, snps, _ = write_acat_inputs(case_work)
     output = case_work / f"{name}.csv"
@@ -141,10 +140,10 @@ def check_acat_pair(gcta, work, name, modifiers):
             ["acat", "--gene-list", genes, "--snp-list", snps, *modifiers, "--out", output],
             threads=threads,
         )
-        assert next_code == 0, f"{name}: next ACAT failed with exit {next_code}"
+        assert next_code == 0, f"{name}: typed ACAT failed with exit {next_code}"
         assert output.read_bytes() == legacy_bytes, f"{name}: ACAT output differs at {threads} threads"
         assert not Path(f"{output}.log").exists(), f"{name}: ACAT wrote a log file"
-    print(f"Passed next acat equivalence: {name}")
+    print(f"Passed typed acat equivalence: {name}")
 
 
 def check_fastbat_artifacts(gcta, work):
@@ -243,7 +242,7 @@ def check_fastbat_artifacts(gcta, work):
         ["fastbat", "set", meta, sets, *shared, "--ld-cutoff", 0.1],
         (".fastbat",),
     )
-    print("Passed next fastbat artifact matrix")
+    print("Passed typed fastbat artifact matrix")
 
 
 def check_segment_and_mbat_artifacts(gcta, work):
@@ -339,7 +338,7 @@ def check_segment_and_mbat_artifacts(gcta, work):
         ["mbat", "set", meta, sets, *shared, "--write-snpset", "--svd-gamma", 0.9, "--genomic-control", 1],
         MBAT_SET_ARTIFACTS,
     )
-    print("Passed next mbat artifact matrix")
+    print("Passed typed mbat artifact matrix")
 
 
 def genes_from_summary(work):
@@ -359,7 +358,7 @@ def check_artifacts(gcta, work):
     check_fastbat_artifacts(gcta, work / "fastbat")
     check_segment_and_mbat_artifacts(gcta, work / "mbat")
     check_acat_artifacts(gcta, work / "acat")
-    print("Passed next bat equivalence matrix")
+    print("Passed typed bat equivalence matrix")
 
 
 def check_errors(gcta, work):
@@ -426,7 +425,7 @@ def check_errors(gcta, work):
     expect_error("acat_wind_negative", [*acat, "--wind", -1])
     expect_error("acat_missing_snp_list", ["acat", "--gene-list", acat_genes])
 
-    # `next` requires a family and only routes known BAT/ACAT families.
+    # Unknown words and unknown BAT/ACAT families fail with exit 2.
     code = run_next(gcta, work, "unknown_family", ["fastbatt", "gene", meta, genes])
     assert code == 2, f"unknown family: expected exit 2, got {code}"
 
@@ -462,7 +461,7 @@ def check_errors(gcta, work):
     console = (work / "acat_invalid_chromosome.console").read_text(encoding="utf-8")
     assert "error, chrom M not recognized." in console, console
 
-    print("Passed next bat error matrix")
+    print("Passed typed bat error matrix")
 
 
 def main():

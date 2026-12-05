@@ -2,14 +2,15 @@
 
 > **Status: migration — the univariate and bivariate commands are
 > implemented.** The commands specified here are shipped as
-> `gcta64 next he univariate ...` and `gcta64 next he bivariate ...`:
-> the migration-period entry point parses the new option names with its own
+> `gcta64 he univariate ...` and `gcta64 he bivariate ...`:
+> the typed entry parses the new option names with its own
 > parser and runs `he_analysis::run_univariate` or `he_analysis::run_bivariate`
 > directly, without a legacy argv detour, without reading PLINK genotypes and
 > without going through `LegacyRemlOptions`. The target syntax stays the one
-> documented below; during the migration it is reached through the `next`
-> prefix. Every invocation without `next` keeps the legacy parser, diagnostics
-> and raw flags byte-identical to the reference binary, and the separate REML
+> documented below; since the Phase-1 entry switch the typed command is the
+> top-level entry and the former `next` prefix is retired.
+> The legacy raw flags keep the legacy parser, diagnostics and
+> byte-identical behavior of the reference binary, and the separate REML
 > and MLMA paths are unchanged. Nothing in this file changes scientific
 > behavior; the semantics described here are the existing workflow semantics
 > surfaced under new names, and the new-CLI artifacts are byte-identical to
@@ -26,8 +27,8 @@ not part of this command tree.
 
 ## Command syntax
 
-    gcta64 next he univariate [options]
-    gcta64 next he bivariate [trait1 trait2] [options]
+    gcta64 he univariate [options]
+    gcta64 he bivariate [trait1 trait2] [options]
 
 - The action word is positional and mandatory; option names are
   lower-kebab-case. The HE regression has no modifiers of its own in the
@@ -67,7 +68,7 @@ never depend on `Legacy*Options`.
   command, the `--mpheno` trait column (`add_mpheno_option`, split out of
   `add_pheno_covar_options` with the REML registration order unchanged).
   No `--qcovar`/`--covar`: the HE regressions have no covariate inputs.
-- `RuntimeOptions` (`--out`, `--threads`) — shared with the other `next`
+- `RuntimeOptions` (`--out`, `--threads`) — shared with the other typed
   families.
 
 ## Shared options

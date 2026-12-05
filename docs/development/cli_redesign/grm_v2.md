@@ -1,8 +1,9 @@
 # GRM v2 typed construction and big-K pruner — new CLI specification
 
 > **Status: migration — the v2 construction and big-K capabilities are
-> implemented.** The commands are shipped below `gcta64 next grm ...`: the
-> migration-period entry point parses the new option names with its own
+> implemented.** The commands are shipped as the top-level `gcta64 grm ...`
+> entry since the Phase-1 entry switch: the typed entry parses the new
+> option names with its own
 > parser and drives the existing v2 `GRM` module directly (`process_make_grm`
 > BLAS construction and `GRM::prune_fam`). They never construct canonical
 > legacy argv. Raw v2 flags, the legacy workflow paths and the reference
@@ -32,10 +33,10 @@ differential rows).
 
 ## v2 mode selection
 
-- `next grm build` defaults to the unchanged legacy `GRMConstructionWorkflow`
+- `gcta64 grm build` defaults to the unchanged legacy `GRMConstructionWorkflow`
   of the `grm_build` family. It enters the v2 typed BLAS builder only when
   `--part <total> <index>` or `--sparse-cutoff [<cutoff>]` is given.
-- `next grm prune-big-k` defaults to the unchanged dense legacy
+- `gcta64 grm prune-big-k` defaults to the unchanged dense legacy
   `GRMWorkflow` capability of the `grm_input` family. It enters the v2
   `GRM::prune_fam` pruner only when `--sparse` or `--set-value <value>` is
   given.
@@ -54,13 +55,13 @@ index is zero-padded to the decimal width of `<total>` (12/1 runs write
 the same suffix inside `GRM::register_option` before its log opens, so both
 sides name logs and artifacts identically. Invalid partition geometry (non
 integers, values below 1, index above total) is rejected at parse time; the
-legacy runtime diagnostics for those cases never fire under `next`.
+legacy runtime diagnostics for those cases never fire under the typed entry.
 
 ## Command syntax
 
-    gcta64 next grm build (--bfile <prefix> | --mbfile <list>) --out <prefix> [options]
+    gcta64 grm build (--bfile <prefix> | --mbfile <list>) --out <prefix> [options]
 
-    gcta64 next grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]
+    gcta64 grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]
 
 ## `grm build` v2 options
 

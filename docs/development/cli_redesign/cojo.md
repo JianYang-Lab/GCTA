@@ -1,13 +1,13 @@
 # COJO — new CLI specification
 
 > **Status: implemented for the migration period.** The command tree specified
-> here is shipped as `gcta64 next cojo select|joint|cond|sblup ...`: the
-> migration-period entry point parses the new option names with its own parser
+> here is shipped as `gcta64 cojo select|joint|cond|sblup ...`: the
+> typed entry parses the new option names with its own parser
 > and runs the same `COJOWorkflow` directly. The target syntax stays the one
-> documented below; during the migration it is reached through the `next`
-> prefix. Every invocation without `next` keeps the legacy parser, diagnostics
-> and raw flags byte-identical to the reference binary — `cojo select ...`
-> without `next` still translates to the legacy `--cojo-slct` path. Nothing in
+> documented below; since the Phase-1 entry switch the typed command is the
+> top-level entry and the former `next` prefix is retired. The legacy raw
+> `--cojo-*` flags keep the legacy parser, diagnostics and byte-identical
+> behavior of the reference binary. Nothing in
 > this file changes scientific behavior; the analysis semantics described here
 > are the existing `COJOWorkflow` semantics surfaced under new names, and the
 > new-CLI artifacts are byte-identical to the equivalent legacy runs. The
@@ -21,13 +21,13 @@ slice is specified.
 
 ## Command syntax
 
-    gcta64 next cojo select [options]
-    gcta64 next cojo joint [options]
-    gcta64 next cojo cond <snp-list> [options]
-    gcta64 next cojo sblup <lambda> [options]
+    gcta64 cojo select [options]
+    gcta64 cojo joint [options]
+    gcta64 cojo cond <snp-list> [options]
+    gcta64 cojo sblup <lambda> [options]
 
-(The target post-migration spelling is `gcta64 cojo <action> [options]`; the
-`next` prefix marks the migration-period entry point.)
+(The Phase-1 entry switch made `gcta64 cojo <action> [options]` the
+top-level spelling; the former `next` prefix is retired.)
 
 - The action word is positional and mandatory; option names are
   lower-kebab-case.

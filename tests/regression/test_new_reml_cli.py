@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next reml` command tree.
+"""Differential tests for the typed `reml` command tree.
 
 Every univariate and bivariate scenario runs the legacy raw-flag invocation
-and the `gcta64 next reml <action> ...` invocation of the same analysis,
+and the `gcta64 reml <action> ...` invocation of the same analysis,
 comparing the primary artifacts byte for byte (.hsq, plus .indi.blp/
 .indi.cvblp when the scenario requests them). Logs and console output are not
 compared: the new entry point does not reproduce the legacy banner or option
@@ -34,7 +34,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HSQ, thr
         gcta,
         work,
         f"{name}_next",
-        ["next", "reml", action, *new_arguments],
+        ["reml", action, *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -42,7 +42,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes=HSQ, thr
         old_bytes = Path(f"{old_prefix}{suffix}").read_bytes()
         new_bytes = Path(f"{new_prefix}{suffix}").read_bytes()
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
-    print(f"Passed next reml {action} equivalence: {name}")
+    print(f"Passed typed reml {action} equivalence: {name}")
 
 
 def make_disjoint_covariates(work, grm):
@@ -1044,7 +1044,7 @@ def check_errors(gcta, work):
     assert not (work / "univariate.log").exists(), "univariate --help must not create a log"
     assert (work / "help_univariate.console").read_text(encoding="utf-8"), "univariate --help printed nothing"
     help_code = run_next(gcta, work, "help_root", [*reml, "--help"])
-    assert help_code == 0, f"next reml --help: expected exit 0, got {help_code}"
+    assert help_code == 0, f"reml --help: expected exit 0, got {help_code}"
 
     def expect_error(name, arguments):
         output = Path(work) / name

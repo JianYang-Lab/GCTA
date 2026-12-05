@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
-"""Differential tests for the migration-period `next data` command tree.
+"""Differential tests for the typed `data` command tree.
 
 Every artifacts scenario runs the legacy raw-flag invocation and the
-`gcta64 next data ...` invocation of the same analysis and compares the
+`gcta64 data ...` invocation of the same analysis and compares the
 primary artifacts byte for byte, gzip outputs included. Logs and console
 output are not compared, but key pairs additionally assert that the new run
 routed to the expected legacy or v2 output writer. The errors scenario pins
@@ -77,7 +77,7 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         gcta,
         work,
         f"{name}_next",
-        ["next", "data", *new_arguments],
+        ["data", *new_arguments],
         threads=threads,
         thread_flag="--threads",
     )
@@ -87,8 +87,8 @@ def check_pair(gcta, work, name, old_arguments, new_arguments, suffixes, threads
         assert old_bytes == new_bytes, f"Artifact mismatch for {suffix}: {old_prefix} vs {new_prefix}"
     if new_writer_line is not None:
         console = (work / f"{name}_next.console").read_text(encoding="utf-8")
-        assert new_writer_line in console, f"{name}: next run missed the writer line {new_writer_line!r}:\n{console}"
-    print(f"Passed next data equivalence: {name}")
+        assert new_writer_line in console, f"{name}: typed run missed the writer line {new_writer_line!r}:\n{console}"
+    print(f"Passed typed data equivalence: {name}")
 
 
 def assert_outputs_differ(work, first_name, second_name, suffix):
@@ -863,7 +863,7 @@ def check_artifacts(gcta, work):
         threads=4,
     )
 
-    print("Passed next data artifact matrix")
+    print("Passed typed data artifact matrix")
 
 
 def check_errors(gcta, work):
@@ -879,9 +879,9 @@ def check_errors(gcta, work):
     data = ["data"]
 
     help_code = run_next(gcta, work, "help_root", [*data, "--help"])
-    assert help_code == 0, f"next data --help: expected exit 0, got {help_code}"
-    assert not (work / "data.log").exists(), "next data --help must not create a log"
-    assert (work / "help_root.console").read_text(encoding="utf-8"), "next data --help printed nothing"
+    assert help_code == 0, f"data --help: expected exit 0, got {help_code}"
+    assert not (work / "data.log").exists(), "data --help must not create a log"
+    assert (work / "help_root.console").read_text(encoding="utf-8"), "data --help printed nothing"
     for action in ACTIONS:
         help_code = run_next(gcta, work, f"help_{action}", [*data, action, "--help"])
         assert help_code == 0, f"{action} --help: expected exit 0, got {help_code}"
@@ -1118,7 +1118,7 @@ def check_errors(gcta, work):
     console = (work / "runtime_raw_snp_mismatch.console").read_text(encoding="utf-8")
     assert "Has the order of the SNPs been changed?" in console, console
 
-    print("Passed next data error matrix")
+    print("Passed typed data error matrix")
 
 
 def main():
