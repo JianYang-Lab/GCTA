@@ -202,8 +202,6 @@ before consumers (GRM, FastFAM, LD).
 ## Threading
 
 - OpenMP is used throughout (`#pragma omp parallel`, `omp_set_num_threads`).
-- `src/infra/ThreadPool.cpp` provides a custom thread pool for task-based
-  parallelism.
 - Thread count is read from `OMP_NUM_THREADS` env var or `--thread-num` /
   `--threads` CLI flags.
 - On macOS, OpenMP requires libomp from Homebrew (`/opt/homebrew/opt/libomp`).

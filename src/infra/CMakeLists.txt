@@ -13,7 +13,6 @@ gcta_add_module(gcta_infra SOURCES
     random_normal.cpp
     string_utils.cpp
     system_info.cpp
-    ThreadPool.cpp
     vector_utils.cpp
     zfstream.cpp)
 

@@ -15,10 +15,6 @@ gcta_add_unit_test(data.snp_set snp_set_test LIBRARIES gcta_data)
 
 gcta_add_unit_test(async.buffer async_buffer_test LIBRARIES Threads::Threads)
 
-gcta_add_unit_test(thread.pool thread_pool_test LIBRARIES gcta_infra Threads::Threads)
-
-gcta_add_unit_test(thread.pool_edges thread_pool_edges_test LIBRARIES gcta_infra Threads::Threads)
-
 gcta_add_unit_test(geno.lifecycle geno_lifecycle_test
     LIBRARIES geno Pgenlib sqlite3 libzstd Threads::Threads zlib OpenMP::OpenMP_CXX
         ${CMAKE_DL_LIBS}

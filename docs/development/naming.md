@@ -94,8 +94,7 @@ this list.
   legacy `Logger::Log`/`Logger::GetLogger` API, the platform-detecting
   `GCTA_ARCH_*`/`GCTA_CPU_*` macros, the POSIX compatibility macro in
   `include/infra/aligned_memory.hpp`, the zlib-contrib `gz*` stream types in
-  `zfstream.h`, the ABI interposition symbol in
-  `tests/random_device_determinism.cpp`, and the deliberate
-  `#define private public` test hack in `tests/thread_pool_edges_test.cpp`.
+  `zfstream.h` and the ABI interposition symbol in
+  `tests/random_device_determinism.cpp`.
 - Python files follow the same snake_case convention, formatted and linted by
   `ruff` with the root `ruff.toml`.

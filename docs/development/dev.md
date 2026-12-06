@@ -36,7 +36,7 @@ Module groups (each group compiles into the module target of the same architectu
 - `analysis/eqtl` (`gcta_analysis_eqtl`): expression input, ERM, and eCOJO.
 - `analysis/simulation` (`gcta_analysis_simulation`): GWAS and trait simulation.
 - `analysis/stat` (`gcta_stat`): shared statistical helpers (`stat_lib`, `distributions`, `liability_scale`).
-- `infra` (`gcta_infra`): the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion, threading and the zlib stream wrapper.
+- `infra` (`gcta_infra`): the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion and the zlib stream wrapper.
 - `linalg` (`gcta_linalg`, `gcta_linalg_cpu`): the backend-independent operator layer and the CPU backend kernels, selected at link time by the final composition.
 
 The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string helpers in `infra/string_utils.h` have not been consolidated with the v2 modules; do not replace them merely for architectural symmetry.
