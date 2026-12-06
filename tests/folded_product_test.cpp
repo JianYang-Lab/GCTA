@@ -1,10 +1,16 @@
 // Compare folded multiplication with a dense FP64 reference across odd/even sizes,
 // 128-row boundaries and an empty final bottom panel, in both precisions, and
-// check that a right-hand side expression is accepted.
+// check that a right-hand side expression is accepted. The context overload
+// must route to the same kernel: the default context, explicit one- and
+// four-thread contexts produce bit-identical panels, and negative thread
+// counts fail loudly.
+#include "linalg/ExecutionContext.hpp"
 #include "linalg/MakeSymmetric.h"
 #include <Eigen/Dense>
 
+#include <cstring>
 #include <iostream>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 
@@ -28,6 +34,15 @@ void store_folded(int num_samples, int half, const Eigen::MatrixXf& dense, Packe
         }
     }
     diagonal = dense.diagonal().template cast<typename std::decay_t<Diagonal>::Scalar>();
+}
+
+/// Bitwise equality of two same-shaped dense matrices: the panel decomposition
+/// of the folded kernel does not depend on the thread count.
+template <typename Matrix>
+bool bitwise_equal(const Matrix& first, const Matrix& second) {
+    return first.size() == second.size() && first.rows() == second.rows() && first.cols() == second.cols() &&
+           std::memcmp(first.data(), second.data(),
+                       static_cast<std::size_t>(first.size()) * sizeof(typename Matrix::Scalar)) == 0;
 }
 
 } // namespace
@@ -57,6 +72,22 @@ int main() {
             return 1;
         }
 
+        // Default, one- and four-thread contexts multiply identically.
+        const Eigen::MatrixXf single_thread =
+            folded_operator->apply(gcta_linalg::ExecutionContext{1}, vectors);
+        const Eigen::MatrixXf four_threads =
+            folded_operator->apply(gcta_linalg::ExecutionContext{4}, vectors);
+        if (!bitwise_equal(product, single_thread) || !bitwise_equal(product, four_threads)) {
+            std::cerr << "num_samples=" << num_samples << " float context products differ\n";
+            return 7;
+        }
+        try {
+            (void)folded_operator->apply(gcta_linalg::ExecutionContext{-1}, vectors);
+            std::cerr << "num_samples=" << num_samples << " negative float threads accepted\n";
+            return 8;
+        } catch (const std::invalid_argument&) {
+        }
+
         // The double instantiation reaches the same dense product in double precision.
         Eigen::MatrixXd packed_double = Eigen::MatrixXd::Zero(half, half);
         Eigen::MatrixXd cross_double = Eigen::MatrixXd::Zero(half, half);
@@ -76,14 +107,42 @@ int main() {
             std::cerr << "num_samples=" << num_samples << " double relative error=" << error_double << '\n';
             return 4;
         }
+        if (!bitwise_equal(product_double,
+                           wide_operator->apply(gcta_linalg::ExecutionContext{1}, wide)) ||
+            !bitwise_equal(product_double,
+                           wide_operator->apply(gcta_linalg::ExecutionContext{4}, wide))) {
+            std::cerr << "num_samples=" << num_samples << " double context products differ\n";
+            return 9;
+        }
 
-        // An Eigen expression on the right is accepted and evaluated once.
+        // An Eigen expression on the right is accepted and evaluated once,
+        // with and without an explicit context.
         product_double = wide_operator->apply(2.0 * wide.leftCols(5));
         const Eigen::MatrixXd reference_scaled = dense.cast<double>() * (2.0 * wide.leftCols(5).cast<double>());
         const double error_scaled = (product_double - reference_scaled).norm() / reference_scaled.norm();
         if (!(error_scaled < 1e-12)) {
             std::cerr << "num_samples=" << num_samples << " expression relative error=" << error_scaled << '\n';
             return 5;
+        }
+        if (!bitwise_equal(product_double,
+                           wide_operator->apply(gcta_linalg::ExecutionContext{4}, 2.0 * wide.leftCols(5)))) {
+            std::cerr << "num_samples=" << num_samples << " context expression products differ\n";
+            return 10;
+        }
+
+        // Negative thread counts fail for the double operator on matrices and
+        // expressions alike.
+        try {
+            (void)wide_operator->apply(gcta_linalg::ExecutionContext{-1}, wide);
+            std::cerr << "num_samples=" << num_samples << " negative double matrix threads accepted\n";
+            return 11;
+        } catch (const std::invalid_argument&) {
+        }
+        try {
+            (void)wide_operator->apply(gcta_linalg::ExecutionContext{-1}, 2.0 * wide.leftCols(5));
+            std::cerr << "num_samples=" << num_samples << " negative double expression threads accepted\n";
+            return 12;
+        } catch (const std::invalid_argument&) {
         }
     }
     return 0;

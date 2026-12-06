@@ -1,6 +1,7 @@
 #pragma once
 
 // Host implementation of the folded symmetric operator.
+#include "linalg/ExecutionContext.hpp"
 #include "linalg/SymmetricOperator.hpp"
 
 #include <utility>
@@ -42,6 +43,16 @@ class HostFolded final : public SymmetricOperator<Scalar> {
     /// @param[in] mat Matrix $X$ with $n$ rows and any number of independent columns.
     /// @return The $n \times k$ product $AX$.
     Matrix apply_matrix(const Matrix& mat) const override;
+
+    /// Context-aware multiply: a positive context.num_threads pins the OpenMP
+    /// panel loop to that many threads and 0 keeps the omp_get_max_threads
+    /// default; the public apply rejects negative counts before reaching the
+    /// backend. The panel decomposition never depends on the thread count, so
+    /// results are identical across thread configurations.
+    /// @param[in] context Execution parameters for this call.
+    /// @param[in] mat Matrix $X$ with $n$ rows and any number of independent columns.
+    /// @return The $n \times k$ product $AX$.
+    Matrix apply_matrix(const ExecutionContext& context, const Matrix& mat) const override;
 
     Matrix packed_triangles_;
     Matrix cross_block_;

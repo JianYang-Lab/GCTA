@@ -1,6 +1,8 @@
 // Check the batched CG against a dense FP64 solve, that columns converging
 // early leave the operator product while their solutions stay frozen, and that
-// nonpositive or nonfinite curvature and the iteration budget fail loudly.
+// nonpositive or nonfinite curvature and the iteration budget fail loudly. A
+// context-free operator must reject negative thread counts at the public
+// context-aware entry and ignore a valid context.
 #include "linalg/BatchCG.h"
 #include "linalg/CovariateProjector.h"
 #include "linalg/Projected.hpp"
@@ -12,6 +14,7 @@
 #include <cmath>
 #include <iostream>
 #include <numeric>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -291,6 +294,54 @@ int main() {
     if (!rejected) {
         std::cerr << "nonfinite curvature was not rejected\n";
         return 5;
+    }
+
+    // An operator that only overrides the context-free hook still rejects a
+    // negative thread count at the public context-aware entry.
+    bool rejected_context = false;
+    try {
+        (void)op.apply(gcta_linalg::ExecutionContext{-1}, rhs.cast<float>());
+    } catch (const std::invalid_argument&) {
+        rejected_context = true;
+    }
+    if (!rejected_context) {
+        std::cerr << "negative context threads were accepted by a context-free operator\n";
+        return 10;
+    }
+
+    // A valid explicit context reaches the default hook of a context-free
+    // operator and must return the same values as the context-free route,
+    // for a matrix and for an expression right-hand side.
+    const Eigen::MatrixXf contextual_expression = op.apply(gcta_linalg::ExecutionContext{2}, rhs.cast<float>());
+    const Eigen::MatrixXf contextual_matrix =
+        op.apply(gcta_linalg::ExecutionContext{}, Eigen::MatrixXf(rhs.cast<float>()));
+    const Eigen::MatrixXf context_free = op.apply(rhs.cast<float>());
+    if (contextual_expression != context_free || contextual_matrix != context_free) {
+        std::cerr << "context-free operator returned different values under a context\n";
+        return 11;
+    }
+
+    // The double instantiation of a context-free operator routes identically.
+    const Eigen::MatrixXd contextual_expression_double =
+        dense_double.apply(gcta_linalg::ExecutionContext{2}, rhs_double * 1.0);
+    const Eigen::MatrixXd contextual_matrix_double =
+        dense_double.apply(gcta_linalg::ExecutionContext{}, Eigen::MatrixXd(rhs_double));
+    const Eigen::MatrixXd context_free_double = dense_double.apply(rhs_double);
+    if (contextual_expression_double != context_free_double || contextual_matrix_double != context_free_double) {
+        std::cerr << "context-free double operator returned different values under a context\n";
+        return 12;
+    }
+    try {
+        (void)dense_double.apply(gcta_linalg::ExecutionContext{-1}, rhs_double);
+        std::cerr << "negative context threads were accepted by a context-free double operator\n";
+        return 13;
+    } catch (const std::invalid_argument&) {
+    }
+    try {
+        (void)dense_double.apply(gcta_linalg::ExecutionContext{-1}, rhs_double * 1.0);
+        std::cerr << "negative context threads were accepted by a context-free double operator\n";
+        return 13;
+    } catch (const std::invalid_argument&) {
     }
 
     // A double diagonal SPD system with more than 128 distinct eigenvalues and a

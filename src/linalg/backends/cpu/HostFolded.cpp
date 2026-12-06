@@ -1,4 +1,5 @@
 #include "HostFolded.h"
+#include <omp.h>
 
 #include <algorithm>
 
@@ -6,6 +7,11 @@ namespace gcta_linalg {
 
 template <typename Scalar>
 auto HostFolded<Scalar>::apply_matrix(const Matrix& mat) const -> Matrix {
+    return apply_matrix(ExecutionContext{}, mat);
+}
+
+template <typename Scalar>
+auto HostFolded<Scalar>::apply_matrix(const ExecutionContext& context, const Matrix& mat) const -> Matrix {
     const Eigen::Index top_count = packed_triangles_.rows();
     const Eigen::Index bottom_count = mat.rows() - top_count;
     const auto top = mat.topRows(top_count);
@@ -15,7 +21,9 @@ auto HostFolded<Scalar>::apply_matrix(const Matrix& mat) const -> Matrix {
     // Each panel owns disjoint output rows; selfadjointView supplies the unstored triangle.
     constexpr Eigen::Index PANEL_WIDTH = 128;
     const Eigen::Index panel_count = (top_count + PANEL_WIDTH - 1) / PANEL_WIDTH;
-    #pragma omp parallel for schedule(static)
+    // Operator-owned threading only: the vendor BLAS configuration is untouched.
+    const int panel_threads = context.num_threads > 0 ? context.num_threads : omp_get_max_threads();
+    #pragma omp parallel for schedule(static) num_threads(panel_threads)
     for (Eigen::Index panel = 0; panel < panel_count; ++panel) {
         const Eigen::Index first = panel * PANEL_WIDTH;
         const Eigen::Index top_rows = std::min(PANEL_WIDTH, top_count - first);
