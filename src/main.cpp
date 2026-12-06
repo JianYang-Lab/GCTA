@@ -22,36 +22,26 @@
 #include "infra/system_info.h"
 #include "infra/version.h"
 
-#include <functional>
-#include <iostream>
-#include <sstream>
+#include <fmt/format.h>
+
 #include <string>
 
 void out_ver(bool flag_out_file) {
-    std::function<void(int, const std::string&, const std::string&)> log;
-    if (flag_out_file) {
-        log = std::bind(&Logger::l, LOGGER_P, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
-    } else {
-        log = std::bind(&Logger::m, LOGGER_P, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3);
-    }
+    Logger* const logger = LOGGER_P;
+    const auto log = flag_out_file ? &Logger::l : &Logger::m;
 
-    log(0, "*******************************************************************", "");
-    log(0, "* Genome-wide Complex Trait Analysis (GCTA)", "");
-    log(0, std::string("* version ") + std::string(GCTA_VERSION) + std::string(" ") + get_os_name(), "");
+    (logger->*log)(0, "*******************************************************************", "");
+    (logger->*log)(0, "* Genome-wide Complex Trait Analysis (GCTA)", "");
+    (logger->*log)(0, fmt::format("* version {} {}", GCTA_VERSION, get_os_name()), "");
 #if (defined __linux__ || defined __linux) && defined __GNUC__
-    std::string compile_info("");
-    std::ostringstream outstring;
-    outstring << "* Built at " << __DATE__ << " " << __TIME__ << ", "
-              << "by GCC " << __GNUC__ << "." << __GNUC_MINOR__;
-    compile_info = outstring.str();
-    log(0, compile_info, "");
+    (logger->*log)(0, fmt::format("* Built at {} {}, by GCC {}.{}", __DATE__, __TIME__, __GNUC__, __GNUC_MINOR__), "");
 #endif
-    log(0, "* (C) 2010-present, Yang Lab, Westlake University", "");
-    log(0, "* Please report bugs to Jian Yang <jian.yang@westlake.edu.cn>", "");
-    log(0, "*******************************************************************", "");
-    log(0, std::string("at ") + get_local_time() + ".", "Analysis started");
-    log(0, "Hostname: " + get_host_name(), "");
-    log(0, "", "");
+    (logger->*log)(0, "* (C) 2010-present, Yang Lab, Westlake University", "");
+    (logger->*log)(0, "* Please report bugs to Jian Yang <jian.yang@westlake.edu.cn>", "");
+    (logger->*log)(0, "*******************************************************************", "");
+    (logger->*log)(0, fmt::format("at {}.", get_local_time()), "Analysis started");
+    (logger->*log)(0, fmt::format("Hostname: {}", get_host_name()), "");
+    (logger->*log)(0, "", "");
 }
 
 int main(int argc, char* argv[]) {

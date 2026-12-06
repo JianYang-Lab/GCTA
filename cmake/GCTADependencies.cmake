@@ -50,6 +50,17 @@ CPMAddPackage(
     "CLI11_BUILD_DOCS OFF"
     "CLI11_INSTALL OFF")
 
+# main.cpp uses fmt directly; match the version bundled by spdlog below.
+CPMAddPackage(
+    NAME fmt
+    GITHUB_REPOSITORY fmtlib/fmt
+    GIT_TAG 11.2.0
+    EXCLUDE_FROM_ALL YES
+    OPTIONS
+    "FMT_DOC OFF"
+    "FMT_TEST OFF"
+    "FMT_INSTALL OFF")
+
 CPMAddPackage(
     NAME spdlog
     GITHUB_REPOSITORY gabime/spdlog

@@ -42,7 +42,8 @@ target_include_directories(gcta64 PRIVATE
 # only with a fresh differential run.
 target_link_libraries(gcta64
     gcta_cli gcta_analysis_fastgwa gcta_infra
-    Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS})
+    Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS}
+    fmt::fmt-header-only)
 
 if(NOT APPLE)
     target_link_libraries(gcta64 gcta::math_abi)
