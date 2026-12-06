@@ -53,7 +53,8 @@ endif()
 option(GCTA_GRM_SYRK "Use lower-triangular SYRK for the typed GRM product; low-bit accumulation may differ" OFF)
 
 # Shared warning policy for every project target. Defined here because it is
-# applied by GCTATargets.cmake, GCTALinalg.cmake and tests/CMakeLists.txt.
+# applied by cmake/GCTAModule.cmake, src/linalg/CMakeLists.txt and
+# tests/CMakeLists.txt.
 # The compiler check above already rejects everything but GNU/Clang, so the
 # flags are safe for both C and CXX in one interface target.
 add_library(gcta_config INTERFACE)

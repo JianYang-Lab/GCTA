@@ -1,5 +1,10 @@
 # Installation and RPATH rules, per platform. Included from the root
-# CMakeLists.txt last; the rules and destination layout are unchanged.
+# CMakeLists.txt last; the rules and destination layout are unchanged. The
+# installed library set is the registered module list (all module archives
+# plus the seven legacy per-source targets; the linalg layer is not installed,
+# matching the former GCTA_LIBS scope). Stage 4 will narrow this list.
+
+get_property(GCTA_LIBS GLOBAL PROPERTY GCTA_MODULE_TARGETS)
 
 # Installation
 if(LINUX)

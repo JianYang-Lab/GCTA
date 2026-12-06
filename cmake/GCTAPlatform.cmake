@@ -2,8 +2,9 @@
 # Apple/Windows flag overrides. Included from the root CMakeLists.txt before
 # any target is created, in the statement order of the original file. The
 # variables computed here (MKL_INCLUDE, VECLIB_INCLUDE_DIR,
-# OPENBLAS_INCLUDE_DIR, ACCELERATE_LIBRARY) are read by GCTATargets.cmake,
-# GCTALinalg.cmake and tests/CMakeLists.txt, so they stay in the root scope.
+# OPENBLAS_INCLUDE_DIR, ACCELERATE_LIBRARY) are read by src/linalg/
+# CMakeLists.txt, cmake/GCTAModule.cmake consumers and tests/CMakeLists.txt,
+# so they stay in the root scope.
 
 if(APPLE)
     # Use manual flags for OpenMP with Apple Clang
@@ -76,22 +77,17 @@ else()
     target_link_libraries(gcta_math_abi INTERFACE ${ACCELERATE_LIBRARY})
 endif()
 
-# Applied from GCTATargets.cmake once every project target exists; mirrors the
-# original post-target Apple block statement for statement, with the direct
-# Accelerate links routed through gcta::math_abi. Reads
+# Applied from the root CMakeLists.txt once every project target exists;
+# mirrors the original post-target Apple block statement for statement, with
+# the direct Accelerate links routed through gcta::math_abi. Reads
 # VECLIB_INCLUDE_DIR, OPENBLAS_INCLUDE_DIR and ACCELERATE_LIBRARY from the
 # calling (root) scope, and ${targets} is passed by name like targets_includes.
 function(gcta_platform_apple_post_targets targets)
     targets_includes(${targets} ${VECLIB_INCLUDE_DIR})
     targets_includes(${targets} ${OPENBLAS_INCLUDE_DIR})
 
-    target_link_libraries(gcta64 OpenMP::OpenMP_CXX)
-    foreach(gcta_lib ${GCTA_LIBS})
-        target_link_libraries(${gcta_lib} OpenMP::OpenMP_CXX)
-    endforeach()
-
-    target_link_libraries(gcta64 gcta::math_abi)
-    foreach(gcta_lib ${GCTA_LIBS})
-        target_link_libraries(${gcta_lib} gcta::math_abi)
+    foreach(target IN LISTS ${targets})
+        target_link_libraries(${target} OpenMP::OpenMP_CXX)
+        target_link_libraries(${target} gcta::math_abi)
     endforeach()
 endfunction()

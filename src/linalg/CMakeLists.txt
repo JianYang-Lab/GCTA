@@ -1,17 +1,18 @@
-# The linalg operator library is layered instead of one library per source:
-# gcta_linalg is backend independent, and gcta_linalg_cpu adds the CPU kernels
-# (folded product, GEMM, SYRK) and their factories. Eigen sees the same backend
-# selection as every other translation unit through gcta::math_abi, so the
-# weakly linked Eigen kernels stay consistent; OpenMP belongs only to the
-# CPU backend source.
+# The linalg operator library is layered instead of folded into a module:
+# gcta_linalg is backend independent, and gcta_linalg_cpu adds the CPU
+# kernels (folded product, GEMM, SYRK) and their factories. Eigen sees the
+# same backend selection as every other translation unit through
+# gcta::math_abi, so the weakly linked Eigen kernels stay consistent; OpenMP
+# belongs only to the CPU backend source.
+
 add_library(gcta_linalg STATIC
-    src/linalg/BatchCG.cpp
-    src/linalg/CovariateProjector.cpp)
+    BatchCG.cpp
+    CovariateProjector.cpp)
 add_library(gcta_linalg_cpu STATIC
-    src/linalg/backends/cpu/BackendCpu.cpp
-    src/linalg/backends/cpu/GemmCpu.cpp
-    src/linalg/backends/cpu/HostFolded.cpp
-    src/linalg/backends/cpu/SyrkCpu.cpp)
+    backends/cpu/BackendCpu.cpp
+    backends/cpu/GemmCpu.cpp
+    backends/cpu/HostFolded.cpp
+    backends/cpu/SyrkCpu.cpp)
 foreach(linalg_target gcta_linalg gcta_linalg_cpu)
     gcta_enable_project_warnings(${linalg_target})
     target_include_directories(${linalg_target} PUBLIC ${COMMON_INCLUDES} ${MKL_INCLUDE})
@@ -31,3 +32,6 @@ target_link_libraries(gcta_linalg_cpu PUBLIC gcta_linalg)
 target_link_libraries(gcta_linalg_cpu PRIVATE OpenMP::OpenMP_CXX)
 # The folded header is private to the CPU backend.
 target_include_directories(gcta_linalg_cpu PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cpu")
+
+add_library(gcta::linalg ALIAS gcta_linalg)
+add_library(gcta::backend_cpu ALIAS gcta_linalg_cpu)

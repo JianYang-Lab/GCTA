@@ -22,21 +22,22 @@ The intentional file-level exceptions are:
 - `MROptions.cpp` implements the option helpers declared in `include/analysis/mendelian_randomization/MRAnalysis.h`.
 - `main.cpp` is the executable entry point and has no corresponding header.
 
-Module groups:
+Module groups (each group compiles into the module target of the same architecture layer; see Build rules for the exact target list):
 
-- `cli`: the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, option-file readers (`OptionFile.cpp`), subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parse_legacy_invocation`, `validate_legacy_invocation`, `dispatch_legacy_invocation`).
-- `data/individual`: individual-level phenotype, marker, genotype and covariate processing, reference-genotype access, and the shared `GenotypeData` state used by the legacy drivers; `data/individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
-- `data/summary`: summary-level association statistics and association summary output.
-- `analysis/reml`: the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
-- `analysis/he`: HE regression on sparse relationships and vectorized pair products.
-- `analysis/grm`: GRM construction, manipulation, sparse GRM input and relationship I/O.
-- `analysis/mlma`, `analysis/fastgwa`, `analysis/cojo`, `analysis/fastbat`: the association analyses, including the saddlepoint approximation shared by fastGWA and fastBAT.
-- `analysis/ld`, `analysis/pca`, `analysis/population`: LD scores and pruning, PC adjustment and projection, and Fst/PAA/IBC.
-- `analysis/mendelian_randomization`: GSMR and mtCOJO.
-- `analysis/eqtl`: expression input, ERM, and eCOJO.
-- `analysis/simulation`: GWAS and trait simulation.
-- `analysis/stat`: shared statistical helpers (`stat_lib`, `distributions`, `liability_scale`).
-- `infra`: the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion, threading and the zlib stream wrapper.
+- `cli` (`gcta_cli`, with `OptionFile.cpp` retained as the legacy `optionfile` target): the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parse_legacy_invocation`, `validate_legacy_invocation`, `dispatch_legacy_invocation`).
+- `data/individual` (`gcta_data`, plus the legacy `geno`/`referencedata`/`genotypedata`/`genotypegrm`/`genotypemkl`/`genotypesummary` targets): individual-level phenotype, marker, genotype and covariate processing, reference-genotype access, and the shared `GenotypeData` state used by the legacy drivers; `data/individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
+- `data/summary` (`gcta_data`): summary-level association statistics and association summary output.
+- `analysis/reml` (`gcta_analysis_reml`, workflows in `gcta_workflows`): the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
+- `analysis/he` (`gcta_analysis_he`): HE regression on sparse relationships and vectorized pair products.
+- `analysis/grm` (`gcta_analysis_grm`): GRM construction, manipulation, sparse GRM input and relationship I/O.
+- `analysis/mlma`, `analysis/fastgwa`, `analysis/cojo`, `analysis/fastbat` (`gcta_analysis_mlma`/`_fastgwa`/`_cojo`/`_fastbat`): the association analyses, including the saddlepoint approximation shared by fastGWA and fastBAT.
+- `analysis/ld`, `analysis/pca`, `analysis/population` (`gcta_analysis_ld`/`_pca`/`_population`): LD scores and pruning, PC adjustment and projection, and Fst/PAA/IBC.
+- `analysis/mendelian_randomization` (`gcta_analysis_mendelian_randomization`): GSMR and mtCOJO.
+- `analysis/eqtl` (`gcta_analysis_eqtl`): expression input, ERM, and eCOJO.
+- `analysis/simulation` (`gcta_analysis_simulation`): GWAS and trait simulation.
+- `analysis/stat` (`gcta_stat`): shared statistical helpers (`stat_lib`, `distributions`, `liability_scale`).
+- `infra` (`gcta_infra`): the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion, threading and the zlib stream wrapper.
+- `linalg` (`gcta_linalg`, `gcta_linalg_cpu`): the backend-independent operator layer and the CPU backend kernels, selected at link time by the final composition.
 
 The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string helpers in `infra/string_utils.h` have not been consolidated with the v2 modules; do not replace them merely for architectural symmetry.
 
@@ -55,11 +56,29 @@ Use `Pheno`, `Marker`, and `Geno` for v2 genotype input. `Geno::loop_double()` a
 
 ## Build rules
 
-CMake discovers sources recursively with `CONFIGURE_DEPENDS` and creates a library name from each source basename (lowercased), so moving a file between directories does not change its library. Keep basenames unique across directories and declare inter-library dependencies explicitly. A new directory does not by itself prevent target-name collisions.
+Module targets are architecture-owned: all sources of one module compile into one static library (`src/**/CMakeLists.txt`), and every project module is created through `gcta_add_module` (`cmake/GCTAModule.cmake`), which applies the common include directories, the shared external usage requirements (`Boost`, `Eigen`, `Spectra`, `sqlite3`, Linux `gcta::math_abi`) and the warning policy. Intra-project dependencies are stated as explicit `target_link_libraries` calls in the module's own file, so the link graph stays greppable. Do not add new source files with globs and do not bypass `gcta_add_module` for project-owned libraries.
 
-Project-owned libraries, `gcta64` and the test executables enable `-Wshadow` through `gcta_enable_project_warnings`; third-party dependencies stay exempt. Unit tests are registered with `gcta_add_unit_test` and regression scripts with `gcta_add_regression_test` in `tests/CMakeLists.txt`; never reorder `target_link_libraries` argument lists.
+The module targets are:
 
-The Linux install rule sets `gcta64`'s install RPATH directly on the target. It contains `$ORIGIN/../lib` and external link directories, including the configured MKL path.
+| Target | Sources |
+|---|---|
+| `gcta_infra` | all of `src/infra` |
+| `gcta_linalg`, `gcta_linalg_cpu` | the operator layer and the CPU backend (`src/linalg`) |
+| `gcta_data` | `src/data/individual` formats and helpers, `Pheno`/`Marker`/`Covar`, `src/data/summary` |
+| `gcta_stat` | `src/analysis/stat` |
+| `gcta_workflows` | every `*Workflow.cpp` orchestration source |
+| `gcta_cli` | all of `src/cli` except `OptionFile.cpp` |
+| `gcta_analysis_<family>` | `src/analysis/<family>` minus workflow sources (reml, he, grm, mlma, fastgwa, cojo, fastbat, ld, pca, population, mendelian_randomization, eqtl, simulation) |
+
+Seven legacy per-source targets stay out of the folded modules because their upward or native edges would drag unrelated members into every consumer or would close a cycle: `genotypedata`, `genotypegrm`, `genotypemkl`, `genotypesummary`, `geno`, `referencedata`, `optionfile`. `ReferenceData` constructs `Geno`, and `Geno` consumes `Pheno`/`Marker` from the data module; folding `ReferenceData` into `gcta_data` would therefore close a `gcta_data <-> geno` cycle, so `referencedata` is its own target sitting above both (`referencedata -> geno -> gcta_data`, nothing depends on it downward), keeping the declared module graph acyclic without relying on repeated static archives.
+
+Analysis modules must not link `gcta_linalg_cpu`. They see only the operator/front-end layer (or no linalg target at all): `GRMBuilder.cpp` calls the backend-selection points declared in `linalg/Gemm.h`/`linalg/Syrk.h`, so `gcta_analysis_grm` records its frontend dependency with `gcta_linalg`. The CPU backend is linked once, after the application graph, through the `gcta_linalg_cpu` dependency carried by `gcta_cli` — the final application graph, not the individual analysis libraries, owns backend selection. The `gcta64` composition links the application root (`gcta_cli`, `gcta_infra`) plus the native surfaces (`Pgenlib`, `sqlite3`, `libzstd`, `Threads`, `zlib`, `dl`, `GSL`). It also pins `gcta_analysis_fastgwa` immediately after `gcta_cli`: the former per-source link order selects FastFAM's `PartialPivLU<MatrixXd>` instantiation rather than ECOJO's different per-TU instantiation, which is required for byte-identical REML results. This preserves link-time backend selection: no analysis archive hard-codes a backend. `GCTA_GRM_SYRK` stays a PRIVATE definition of `gcta_analysis_grm` (`GRMBuilder.cpp` is its sole user).
+
+Namespaced aliases (`gcta::infra`, `gcta::data`, `gcta::stat`, `gcta::linalg`, `gcta::backend_cpu`, `gcta::analysis_<family>`, `gcta::workflows`, `gcta::cli`) exist for consumers outside the source tree.
+
+Project-owned libraries, `gcta64` and the test executables enable `-Wshadow` through `gcta_enable_project_warnings`; third-party dependencies stay exempt. Unit tests are registered with `gcta_add_unit_test` and regression scripts with `gcta_add_regression_test` in `tests/CMakeLists.txt`; never reorder `target_link_libraries` argument lists. Focused tests link module archives, and static archives pull only the members a test references, so a focused test does not build or link unrelated module code.
+
+The Linux install rule sets `gcta64`'s install RPATH directly on the target. It contains `$ORIGIN/../lib` and external link directories, including the configured MKL path. `cmake/GCTAInstall.cmake` installs the registered module archives (`GCTA_MODULE_TARGETS` global property); stage 4 will narrow the installed set.
 
 ## Regression requirements
 
