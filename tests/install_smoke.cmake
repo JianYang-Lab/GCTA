@@ -11,7 +11,11 @@ if(NOT DEFINED GCTA_INSTALL_TEST_DATA)
     message(FATAL_ERROR "GCTA_INSTALL_TEST_DATA is required")
 endif()
 
-set(ENV{DESTDIR} "${GCTA_INSTALL_TEST_WORK}/root")
+# Install into a clean root: the archive check below must reflect this
+# installation, not leftovers from older install rules.
+set(install_root "${GCTA_INSTALL_TEST_WORK}/root")
+file(REMOVE_RECURSE "${install_root}")
+set(ENV{DESTDIR} "${install_root}")
 execute_process(
     COMMAND "${CMAKE_COMMAND}" --install "${GCTA_INSTALL_TEST_BINARY_DIR}" --config Release
     RESULT_VARIABLE install_result
@@ -23,7 +27,17 @@ if(NOT install_result EQUAL 0)
     message(FATAL_ERROR "Installation failed:\n${install_output}\n${install_error}")
 endif()
 
-set(installed_gcta "${GCTA_INSTALL_TEST_WORK}/root${GCTA_INSTALL_TEST_PREFIX}/bin/gcta64")
+# The install contract is runtime-only: no static archive may appear under
+# the installed prefix's lib directory.
+file(GLOB_RECURSE installed_archives
+    LIST_DIRECTORIES FALSE
+    "${install_root}${GCTA_INSTALL_TEST_PREFIX}/lib/*.a"
+    "${install_root}${GCTA_INSTALL_TEST_PREFIX}/lib/*.lib")
+if(installed_archives)
+    message(FATAL_ERROR "Static archives installed under lib:\n${installed_archives}")
+endif()
+
+set(installed_gcta "${install_root}${GCTA_INSTALL_TEST_PREFIX}/bin/gcta64")
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
         "${installed_gcta}"
@@ -45,4 +59,4 @@ foreach(suffix IN ITEMS grm.bin grm.N.bin grm.id)
         message(FATAL_ERROR "Missing installed-run output: smoke.${suffix}")
     endif()
 endforeach()
-message(STATUS "Installed GCTA ran without LD_LIBRARY_PATH")
+message(STATUS "Installed GCTA ran without LD_LIBRARY_PATH (no static archives under lib)")

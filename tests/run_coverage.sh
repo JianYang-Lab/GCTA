@@ -32,10 +32,17 @@ if ! command -v "${GCOVR}" >/dev/null 2>&1; then
 fi
 
 cmake -E remove_directory "${BUILD}"
-cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
-    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-    -DGCTA_COVERAGE=ON \
-    "${CMAKE_ARGS[@]}"
+if [[ -n "${1:-}" ]]; then
+    cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DGCTA_COVERAGE=ON \
+        "${CMAKE_ARGS[@]}"
+else
+    # Default directory: configure through the coverage preset so the script
+    # cannot drift from the manual preset configuration. The script may be
+    # invoked from anywhere, so run it from the source root.
+    cmake -E chdir "${ROOT}" cmake --preset coverage
+fi
 cmake --build "${BUILD}" -j "${BUILD_JOBS}"
 
 # Drop counters from any previous run so the report reflects this test run only.

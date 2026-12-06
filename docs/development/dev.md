@@ -78,16 +78,19 @@ Namespaced aliases (`gcta::infra`, `gcta::data`, `gcta::stat`, `gcta::linalg`, `
 
 Project-owned libraries, `gcta64` and the test executables enable `-Wshadow` through `gcta_enable_project_warnings`; third-party dependencies stay exempt. Unit tests are registered with `gcta_add_unit_test` and regression scripts with `gcta_add_regression_test` in `tests/CMakeLists.txt`; never reorder `target_link_libraries` argument lists. Focused tests link module archives, and static archives pull only the members a test references, so a focused test does not build or link unrelated module code.
 
-The Linux install rule sets `gcta64`'s install RPATH directly on the target. It contains `$ORIGIN/../lib` and external link directories, including the configured MKL path. `cmake/GCTAInstall.cmake` installs the registered module archives (`GCTA_MODULE_TARGETS` global property); stage 4 will narrow the installed set.
+The Linux install rule sets `gcta64`'s install RPATH directly on the target. It contains `$ORIGIN/../lib` and external link directories, including the configured MKL path. `cmake/GCTAInstall.cmake` installs the runtime only: the `gcta64` executable plus the existing platform runtime libraries and resources. No static archives are installed (`dcdflib` and the module targets stay build-only), so every platform's `install(TARGETS)` names `RUNTIME` only, which cannot pull an archive. Linux and macOS still create an empty `lib` directory (`install(DIRECTORY DESTINATION lib)`) because `scripts/hpc/build.sh` copies MKL runtime libraries into the installed `usr/lib` and `scripts/mac/build.sh` passes the installed `lib` to dylibbundler; `tests/install_smoke.cmake` fails `install.runtime` if any `*.a`/`*.lib` shows up under the installed `lib`.
 
 ## Regression requirements
 
 Run tests after each change:
 
 ```sh
+cmake --preset release
 cmake --build build/Release -j 4
 ctest --test-dir build/Release --output-on-failure -j 4
 ```
+
+`cmake --preset release|coverage|sanitizer` configures `build/Release`, `build/Coverage` and `build/Sanitizer` respectively, taking `MKL_DIR` and `GCTA_LEGACY_REFERENCE` from the environment. `tests/run_coverage.sh` and `tests/run_sanitizer.sh` configure their default build directories through the same `coverage` and `sanitizer` presets, so script-driven and manual configurations cannot drift; a positional BUILD directory argument still configures explicitly.
 
 For a clean validation build, configure a separate Release directory and run the same tests plus `install.runtime`. The full gate additionally consists of:
 

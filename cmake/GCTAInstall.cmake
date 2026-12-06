@@ -1,10 +1,8 @@
 # Installation and RPATH rules, per platform. Included from the root
-# CMakeLists.txt last; the rules and destination layout are unchanged. The
-# installed library set is the registered module list (all module archives
-# plus the seven legacy per-source targets; the linalg layer is not installed,
-# matching the former GCTA_LIBS scope). Stage 4 will narrow this list.
-
-get_property(GCTA_LIBS GLOBAL PROPERTY GCTA_MODULE_TARGETS)
+# CMakeLists.txt last. Runtime-only contract: gcta64 plus the platform
+# runtime libraries and resources are installed. The static archives
+# (dcdflib and the GCTA_MODULE_TARGETS modules) stay build-only, so every
+# install(TARGETS) names RUNTIME, which cannot pull an archive.
 
 # Installation
 if(LINUX)
@@ -12,11 +10,14 @@ if(LINUX)
         INSTALL_RPATH "$ORIGIN/../lib"
         INSTALL_RPATH_USE_LINK_PATH TRUE)
 
-    # Targets
-    install(TARGETS gcta64 dcdflib ${GCTA_LIBS}
-        RUNTIME DESTINATION bin
-        LIBRARY DESTINATION lib
-        ARCHIVE DESTINATION lib)
+    # Target
+    install(TARGETS gcta64
+        RUNTIME DESTINATION bin)
+
+    # Packaging scripts copy runtime libraries into this directory by hand
+    # (scripts/hpc/build.sh), so it must exist even though CMake installs
+    # nothing into it.
+    install(DIRECTORY DESTINATION lib)
 
     # Resource
     install(FILES ${CMAKE_SOURCE_DIR}/resources/gcta64.desktop
@@ -26,7 +27,7 @@ if(LINUX)
     install(FILES ${CMAKE_SOURCE_DIR}/resources/gcta64.svg
         DESTINATION share/icons/hicolor/scalable/apps)
 elseif(WIN32)
-    install(TARGETS gcta64 dcdflib ${GCTA_LIBS} DESTINATION bin)
+    install(TARGETS gcta64 RUNTIME DESTINATION bin)
 
     file(GLOB RUNTIME_DLLS "${CMAKE_BINARY_DIR}/*.dll")
     install(FILES
@@ -43,14 +44,11 @@ elseif(APPLE)
     set(CMAKE_BUILD_WITH_INSTALL_RPATH OFF)
     set(CMAKE_INSTALL_RPATH_USE_LINK_PATH OFF)
 
-    # 安装目标可执行文件和库
-    install(TARGETS gcta64 dcdflib ${GCTA_LIBS}
-        RUNTIME DESTINATION bin
-        LIBRARY DESTINATION lib
-        ARCHIVE DESTINATION lib)
+    install(TARGETS gcta64
+        RUNTIME DESTINATION bin)
 
-    install(DIRECTORY ${zlib_BINARY_DIR}/
-        DESTINATION lib
-        FILES_MATCHING
-        PATTERN "libz.*.dylib")
+    # dylibbundler (scripts/mac/build.sh) fills this directory with the
+    # bundled dylibs, so it must exist even though CMake installs nothing
+    # into it.
+    install(DIRECTORY DESTINATION lib)
 endif()

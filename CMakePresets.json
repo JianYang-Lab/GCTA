@@ -1,0 +1,50 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "common",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "MKL_DIR": "$env{MKL_DIR}"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release",
+      "inherits": "common",
+      "binaryDir": "${sourceDir}/build/Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "coverage",
+      "displayName": "Coverage",
+      "inherits": "common",
+      "binaryDir": "${sourceDir}/build/Coverage",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "GCTA_COVERAGE": "ON",
+        "GCTA_LEGACY_REFERENCE": "$env{GCTA_LEGACY_REFERENCE}"
+      }
+    },
+    {
+      "name": "sanitizer",
+      "displayName": "Sanitizer",
+      "inherits": "common",
+      "binaryDir": "${sourceDir}/build/Sanitizer",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "GCTA_SANITIZE": "address,undefined",
+        "CMAKE_CXX_FLAGS": "-D_GLIBCXX_ASSERTIONS",
+        "GCTA_LEGACY_REFERENCE": "$env{GCTA_LEGACY_REFERENCE}"
+      }
+    }
+  ]
+}
