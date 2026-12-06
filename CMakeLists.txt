@@ -45,6 +45,11 @@ if(GCTA_COVERAGE)
     add_compile_options(--coverage -fprofile-abs-path -O1 -g)
     add_link_options(--coverage)
 endif()
+# Opt-in SYRK for the typed GRM product: builds the lower triangle with
+# cblas_*syrk instead of GEMM. The default GEMM path stays bit-pinned to the
+# legacy artifacts; the SYRK path writes only the lower triangle and low-bit
+# accumulation may differ from the GEMM result.
+option(GCTA_GRM_SYRK "Use lower-triangular SYRK for the typed GRM product; low-bit accumulation may differ" OFF)
 # Dependency projects share BUILD_TESTING; keep their test suites disabled.
 set(BUILD_TESTING OFF CACHE BOOL "Build dependency tests" FORCE)
 
@@ -275,6 +280,9 @@ target_link_libraries(univariateremlworkflow
 target_link_libraries(grmpruning logger)
 target_link_libraries(grmalignment logger densegrm grmmerge idmap string_utils)
 target_link_libraries(grmbuilder logger densegrm gcta_linalg_cpu)
+# The SYRK product is a build-time choice of the GRM builder alone: the
+# definition stays PRIVATE so no other target, legacy or typed, sees it.
+target_compile_definitions(grmbuilder PRIVATE $<$<BOOL:${GCTA_GRM_SYRK}>:GCTA_GRM_SYRK>)
 target_link_libraries(grmconstructionworkflow genotypedata grmbuilder logger)
 target_link_libraries(grmmanipulation Eigen3::Eigen)
 target_link_libraries(grmworkflow
@@ -444,7 +452,8 @@ add_library(gcta_linalg STATIC
 add_library(gcta_linalg_cpu STATIC
     src/linalg/backends/cpu/BackendCpu.cpp
     src/linalg/backends/cpu/GemmCpu.cpp
-    src/linalg/backends/cpu/HostFolded.cpp)
+    src/linalg/backends/cpu/HostFolded.cpp
+    src/linalg/backends/cpu/SyrkCpu.cpp)
 foreach(linalg_target gcta_linalg gcta_linalg_cpu)
     gcta_enable_project_warnings(${linalg_target})
     target_include_directories(${linalg_target} PUBLIC ${COMMON_INCLUDES} ${MKL_INCLUDE})

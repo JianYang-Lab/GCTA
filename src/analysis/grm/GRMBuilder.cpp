@@ -10,6 +10,7 @@
 
 #include "linalg/Buffer.hpp"
 #include "linalg/Gemm.h"
+#include "linalg/Syrk.h"
 
 #include <cmath>
 #include <ostream>
@@ -85,9 +86,21 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
     // product (and the pinned downstream artifacts) always cover the full matrix.
     const Eigen::Index product_dim = input.genotypes_.rows();
     gcta_linalg::Buffer<float> product(product_dim, product_dim);
+#ifdef GCTA_GRM_SYRK
+    // Opt-in SYRK path: the symmetric update writes only the lower triangle,
+    // while the full cast reads every entry, so the upper triangle must be
+    // defined as zero before the cast instead of reading uninitialized
+    // storage. Normalization overwrites the upper from the lower before any
+    // consumer sees the matrix.
+    product.view().map().setZero();
+    gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
+#else
+    // Default GEMM path: writes the full square and stays bit-pinned to the
+    // legacy artifacts, so it must not gain a zero fill it never needed.
     gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_),
                       gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view(), gcta_linalg::Transpose::No,
                       gcta_linalg::Transpose::Yes);
+#endif
     input.matrix_ = product.view().map().cast<double>();
     if (input.method_ == 1) input.counts_ = input.counts_.array() * input.marker_sd_.mean();
 

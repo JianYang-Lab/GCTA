@@ -1058,6 +1058,18 @@ add_test(NAME linalg.gemm.threads COMMAND gemm_test)
 set_tests_properties(linalg.gemm.threads PROPERTIES
     LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1")
 
+# The SYRK backend: the same link-time selection as GEMM. The threads variant
+# runs the identical binary with four actual MKL threads: every check,
+# including the bitwise thread-context self-consistency, must hold under a
+# threaded BLAS configuration.
+gcta_add_unit_test(linalg.syrk syrk_test
+    LIBRARIES gcta_linalg gcta_linalg_cpu
+    MATH
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+add_test(NAME linalg.syrk.threads COMMAND syrk_test)
+set_tests_properties(linalg.syrk.threads PROPERTIES
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=4")
+
 # The linalg micro-benchmark runs only through tests/benchmark/linalg_micro.py;
 # EXCLUDE_FROM_ALL keeps the timing-sensitive binary out of the default build
 # and out of CTest.
