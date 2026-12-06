@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "regression"))
-from run import ALLOCATOR_ENVIRONMENT, cpu_model, measure, prepare_scenario, sha256, source_state
+from run import ALLOCATOR_ENVIRONMENT, cpu_model, measure, prepare_scenario, sha256, source_state, thread_option
 
 DEFAULT_SCENARIOS = (
     "grm_legacy",
@@ -57,7 +57,7 @@ def run_once(binary, arguments, work_dir, name, threads, cpus=None):
         *arguments,
         "--out",
         output,
-        "--thread-num",
+        thread_option(arguments),
         threads,
     ]
     return measure(command, work_dir, name, threads, cpus)

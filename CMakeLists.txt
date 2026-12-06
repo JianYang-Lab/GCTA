@@ -274,7 +274,7 @@ target_link_libraries(univariateremlworkflow
     remlreducedmodel remlresidual remlsamplelayout withinfamilyreml string_utils logger)
 target_link_libraries(grmpruning logger)
 target_link_libraries(grmalignment logger densegrm grmmerge idmap string_utils)
-target_link_libraries(grmbuilder logger densegrm)
+target_link_libraries(grmbuilder logger densegrm gcta_linalg_cpu)
 target_link_libraries(grmconstructionworkflow genotypedata grmbuilder logger)
 target_link_libraries(grmmanipulation Eigen3::Eigen)
 target_link_libraries(grmworkflow

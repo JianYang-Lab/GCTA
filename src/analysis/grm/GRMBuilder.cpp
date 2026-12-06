@@ -8,6 +8,9 @@
 
 #include <Eigen/Dense>
 
+#include "linalg/Buffer.hpp"
+#include "linalg/Gemm.h"
+
 #include <cmath>
 #include <ostream>
 #include <vector>
@@ -31,7 +34,7 @@ void summarize(const Eigen::MatrixXd& matrix, int num_indi, double& diag_mean, d
 
 } // namespace
 
-void grm_builder::build(Input& input) {
+void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& input) {
     const int num_indi = input.keep_.size();
     const int num_marker = input.include_.size();
     if (!input.mlma_) {
@@ -77,11 +80,15 @@ void grm_builder::build(Input& input) {
         input.counts_ = Eigen::MatrixXf::Constant(num_indi, num_indi, num_marker);
     }
 
-    #ifdef SINGLE_PRECISION
-    input.matrix = input.genotypes * input.genotypes.transpose();
-    #else
-    input.matrix_ = (input.genotypes_ * input.genotypes_.transpose()).cast<double>();
-    #endif
+    // The product follows genotypes_, not the retained-sample count: subpopulation
+    // matching can shrink keep_ to empty after recoding, while the legacy Eigen
+    // product (and the pinned downstream artifacts) always cover the full matrix.
+    const Eigen::Index product_dim = input.genotypes_.rows();
+    gcta_linalg::Buffer<float> product(product_dim, product_dim);
+    gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_),
+                      gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view(), gcta_linalg::Transpose::No,
+                      gcta_linalg::Transpose::Yes);
+    input.matrix_ = product.view().map().cast<double>();
     if (input.method_ == 1) input.counts_ = input.counts_.array() * input.marker_sd_.mean();
 
     #pragma omp parallel for

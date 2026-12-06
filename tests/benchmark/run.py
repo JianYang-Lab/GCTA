@@ -264,6 +264,14 @@ def prepare_scenario(gcta, data, work, scenario):
         prefix = work / "input" / "synthetic"
         write_synthetic_plink(prefix, profile="missing")
         return ["--bfile", prefix, "--make-grm"], 2048, 8193
+    if scenario == "grm_typed":
+        prefix = work / "input" / "synthetic"
+        write_synthetic_plink(prefix)
+        return ["grm", "build", "--bfile", prefix], 2048, 8193
+    if scenario == "grm_typed_missing":
+        prefix = work / "input" / "synthetic"
+        write_synthetic_plink(prefix, profile="missing")
+        return ["grm", "build", "--bfile", prefix], 2048, 8193
     if scenario == "greml_legacy":
         return prepare_greml(gcta, data, work)
     if scenario in ("fastgwa_lr_binary", "fastgwa_glmm_binary"):
@@ -285,6 +293,12 @@ def prepare_scenario(gcta, data, work, scenario):
     if scenario == "ld_matrix_narrow":
         return prepare_ld_matrix(work, window=50)
     return prepare_fastgwa(gcta, work, scenario)
+
+
+def thread_option(arguments):
+    # The typed grm build grammar spells the thread count --threads; the
+    # legacy raw spellings keep their historical --thread-num.
+    return "--threads" if arguments[:2] == ["grm", "build"] else "--thread-num"
 
 
 def sha256(path):
@@ -402,6 +416,8 @@ def main():
             "grm_synthetic",
             "grm_large",
             "grm_missing",
+            "grm_typed",
+            "grm_typed_missing",
             "greml_legacy",
             "fastgwa_lr",
             "fastgwa_mlm",
@@ -462,7 +478,7 @@ def main():
             *arguments,
             "--out",
             output,
-            "--thread-num",
+            thread_option(arguments),
             threads,
         ]
         measure(command, thread_work, "warmup", threads, cpus)

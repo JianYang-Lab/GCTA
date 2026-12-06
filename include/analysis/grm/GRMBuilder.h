@@ -2,6 +2,8 @@
 
 #include <Eigen/Dense>
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <string>
 #include <vector>
 
@@ -28,5 +30,5 @@ struct Input {
     const std::string& output_prefix_;
 };
 
-void build(Input& input);
+void build(const gcta_linalg::ExecutionContext& context, Input& input);
 } // namespace grm_builder
