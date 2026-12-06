@@ -1018,3 +1018,26 @@ gcta_add_regression_test(analysis.grm_cutoff_oracle test_grm_cutoff_oracle.py cu
 # Compressed output must not depend on how the data is chunked or scheduled.
 gcta_add_unit_test(infra.zfstream_determinism zfstream_determinism_test
     LIBRARIES zfstream Threads::Threads)
+
+# The migrated fastGREML operator library: backend-independent solvers and the
+# CPU folded product. The folded kernel parallelizes over OpenMP panels with
+# disjoint output rows, so the results must not depend on the thread count.
+# The environment entries stay unquoted: the helper's quoted re-expansion would
+# escape the separator of a single quoted list into one variable name.
+gcta_add_unit_test(linalg.batch_cg batch_cg_test
+    LIBRARIES gcta_linalg gcta_linalg_cpu
+    MATH
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+
+gcta_add_unit_test(linalg.folded_product folded_product_test
+    LIBRARIES gcta_linalg gcta_linalg_cpu
+    MATH
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+add_test(NAME linalg.folded_product.threads COMMAND folded_product_test)
+set_tests_properties(linalg.folded_product.threads PROPERTIES
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1")
+
+gcta_add_unit_test(linalg.covariate_projector covariate_projector_test
+    LIBRARIES gcta_linalg gcta_linalg_cpu
+    MATH
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)

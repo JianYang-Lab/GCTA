@@ -196,6 +196,9 @@ set(MAIN_SOURCE "${CMAKE_SOURCE_DIR}/src/main.cpp")
 
 file(GLOB_RECURSE SRCS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
 list(REMOVE_ITEM SRCS "${MAIN_SOURCE}")
+# The linalg operator sources build as the explicit gcta_linalg and
+# gcta_linalg_cpu targets below instead of one library per source file.
+list(FILTER SRCS EXCLUDE REGEX "${CMAKE_SOURCE_DIR}/src/linalg/")
 list(APPEND SRCS "${CMAKE_SOURCE_DIR}/src/analysis/fastbat/acat.c")
 
 set(GCTA_LIBS "")
@@ -428,6 +431,33 @@ if(APPLE)
         target_link_libraries(${gcta_lib} ${ACCELERATE_LIBRARY})
     endforeach()
 endif()
+
+# The linalg operator library is layered instead of one library per source:
+# gcta_linalg is backend independent, and gcta_linalg_cpu adds the CPU folded
+# product and its factory. Eigen sees the same backend selection as every other
+# translation unit through the global definitions, so the weakly linked Eigen
+# kernels stay consistent; OpenMP belongs only to the CPU backend source.
+add_library(gcta_linalg STATIC
+    src/linalg/BatchCG.cpp
+    src/linalg/CovariateProjector.cpp)
+add_library(gcta_linalg_cpu STATIC
+    src/linalg/backends/cpu/BackendCpu.cpp
+    src/linalg/backends/cpu/HostFolded.cpp)
+foreach(linalg_target gcta_linalg gcta_linalg_cpu)
+    gcta_enable_project_warnings(${linalg_target})
+    target_include_directories(${linalg_target} PUBLIC ${COMMON_INCLUDES} ${MKL_INCLUDE})
+    target_link_libraries(${linalg_target} PUBLIC Eigen3::Eigen)
+    if(NOT APPLE)
+        target_link_libraries(${linalg_target} PUBLIC MKL::MKL)
+    else()
+        target_link_libraries(${linalg_target} PUBLIC ${ACCELERATE_LIBRARY})
+    endif()
+endforeach()
+# HostFolded multiplies in OpenMP panels, so its consumers must compile and link
+# with OpenMP on every platform.
+target_link_libraries(gcta_linalg_cpu PUBLIC gcta_linalg OpenMP::OpenMP_CXX)
+# The folded header is private to the CPU backend.
+target_include_directories(gcta_linalg_cpu PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cpu")
 
 target_include_directories(gcta64 PRIVATE
     ${COMMON_INCLUDES}
