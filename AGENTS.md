@@ -5,7 +5,7 @@ Test: `ctest --test-dir build/Release -j8`
 Full gate before every commit: `tests/run_coverage.sh build/Coverage`, then `tests/run_sanitizer.sh build/Sanitizer`.
 Differential reference (never replace): `/home/kai/.cache/gcta-reference-2357c4a/gcta64` via `GCTA_LEGACY_REFERENCE` at configure time.
 
-The legacy CLI must stay byte-identical to the reference binary; invalid inputs get explicit errors.
+Pinned-reference differential scenarios must stay byte-identical; invalid inputs get explicit errors.
 Never touch `third_party/` or `cmake/CPM.cmake`.
 
 Rules and layout: `docs/development/naming.md` and `docs/development/dev.md`.

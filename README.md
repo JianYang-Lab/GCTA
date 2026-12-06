@@ -110,40 +110,35 @@ On Linux, the installed executable locates bundled libraries through `$ORIGIN/..
 
 ## Command line
 
-GCTA accepts the historical `--flag` invocations unchanged. It also accepts a subcommand form that is translated to the same flags before parsing, so both forms produce identical output:
+GCTA uses a typed command tree:
 
-```sh
-gcta64 make-grm    --bfile toy --out toy
-gcta64 greml       --grm toy --pheno toy.pheno          # greml bivar [trait1 trait2] for the bivariate model
-gcta64 mlma        --bfile toy --grm toy --pheno toy.pheno   # or: mlma loco
-gcta64 he          --grm toy --pheno toy.pheno          # or: he bivar [trait1 trait2]
-gcta64 pca         --grm toy [pc-count]
-gcta64 cojo        select|joint [options] | cond <snplist> | sblup <lambda>   --bfile ref --cojo-file study.ma
-gcta64 fastbat     gene <ma> <gene-list> | set <ma> <set-list> | segment <ma> [size]
-gcta64 ld          blocks <snplist> | prune <rsq> | score | score-multi <sets> | score-region [size] | max-rsq
-gcta64 gsmr        <exposure-list> <outcome-list>       --bfile ref
-gcta64 mtcojo      <trait-list>                         --bfile ref
-gcta64 ecojo       select <ma> | blup <ma> <lambda>     --bfile ref
-gcta64 erm         [gz | alg <1|2|3>] <expression-file>
-gcta64 simu        qt | cc <cases> <controls>
-gcta64 fst | ibc | paa <ancestral-file> | blup-snp <indi-blup-file>   --bfile toy
-gcta64 pc-loading <pc-file> | project-loading <pc-file> <pc-count> | gwas-adj-pc <pc-file> <list-file>   --bfile toy
+```text
+gcta64 <command> [options]
 ```
 
-The subcommand must be the first argument; the remaining options are passed through in order, and a malformed subcommand fails with a usage line. The complete flag catalogue (178 legacy flags, 147 v2 flags, 293 unique) is declared once in `src/cli/LegacyOptionSpec.cpp`.
+For example:
+
+```sh
+gcta64 grm build --bfile toy --out toy
+gcta64 reml univariate --grm toy --pheno toy.pheno --out reml
+gcta64 data freq --bfile toy --out toy
+```
+
+Run `gcta64 --help` for the available commands and `gcta64 <command> --help`
+for family-specific syntax. Commands and options are validated by the typed
+parsers; malformed invocations and the retired raw `--flag` entry fail with an
+explicit error instead of falling back to a legacy dispatcher.
 
 ## Development overview
 
-Sources and headers use mirrored module directories under `src/` and `include/`.
-Implementation-only files such as the legacy option-family sources and the `GenotypeData` implementation slices do not each have a same-named header:
+Sources and headers use mirrored module directories under `src/` and
+`include/`. The code is organized into CLI, data, analysis/workflow, linear
+algebra, and infrastructure layers, with module-owned CMake definitions.
 
-- `cli/`: the flag catalogue, safe typed option parsing, option-file readers, subcommand translation, and the legacy validation and dispatch (`LegacyOptions.cpp`).
-- `data/individual/`: individual-level phenotype, marker, genotype and covariate processing, reference-genotype access, and the shared `GenotypeData` state; `data/individual/formats/` holds the PLINK, BGEN, dosage and text-format readers and writers.
-- `data/summary/`: summary-level GWAS statistics and association output.
-- `analysis/<family>/`: the analyses grouped by family (`reml`, `he`, `grm`, `mlma`, `fastgwa`, `cojo`, `fastbat`, `ld`, `pca`, `population`, `mendelian_randomization`, `eqtl`, `simulation`, `stat`), including the CLI workflow drivers.
-- `infra/`: the spdlog-backed `Logger`, string/vector/file utilities, system and memory information, the numeric backend (MKL/OpenBLAS selection) with matrix inversion, threading and the zlib stream wrapper.
-
-v2 modules expose `registerOption` and `processMain`; a module claims the main analysis only when every flag is in the v2 catalogue, otherwise the legacy dispatcher in `src/cli/LegacyOptions.cpp` runs. See `docs/development/dev.md` for the module boundaries and verification requirements, `docs/development/naming.md` for the coding style, `docs/development/known_issues.md` for documented defects and preserved legacy quirks, and `AGENTS.md` for the build and gate entry points.
+See `docs/development/dev.md` for the architecture, typed dispatch, build and
+verification rules, `docs/development/naming.md` for coding style,
+`docs/development/known_issues.md` for documented defects and preserved legacy
+quirks, and `AGENTS.md` for the build and gate entry points.
 
 ## MCP Server
 

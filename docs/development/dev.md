@@ -12,20 +12,21 @@ src/data/individual/            include/data/individual/
 src/data/individual/formats/    include/data/individual/formats/
 src/data/summary/               include/data/summary/
 src/analysis/<family>/          include/analysis/<family>/
+src/linalg/                     include/linalg/
 src/infra/                      include/infra/
 ```
 
 The intentional file-level exceptions are:
 
 - `GenotypeGRM.cpp`, `GenotypeMKL.cpp`, and `GenotypeSummary.cpp` implement `GenotypeData` members declared in `include/data/individual/GenotypeData.h`.
-- The `src/cli/Legacy*Options.cpp` option-family translation units share the CLI catalogue and parser headers instead of defining one header per source file.
+- `SharedLoader.cpp` implements the shared loader operations declared in `include/cli/SharedLoaderOptions.h`.
 - `MROptions.cpp` implements the option helpers declared in `include/analysis/mendelian_randomization/MRAnalysis.h`.
 - `main.cpp` is the executable entry point and has no corresponding header.
 
-Module groups (each group compiles into the module target of the same architecture layer; see Build rules for the exact target list):
+Module groups (see Build rules for the target list):
 
-- `cli` (`gcta_cli`, with `OptionFile.cpp` retained as the legacy `optionfile` target): the authoritative flag catalogue (`LegacyOptionSpec.cpp`), safe typed option parsing, subcommand translation (`Subcommand.cpp`), and the legacy validation and dispatch (`LegacyOptions.cpp`: `parse_legacy_invocation`, `validate_legacy_invocation`, `dispatch_legacy_invocation`).
-- `data/individual` (`gcta_data`, plus the legacy `geno`/`referencedata`/`genotypedata`/`genotypegrm`/`genotypemkl`/`genotypesummary` targets): individual-level phenotype, marker, genotype and covariate processing, reference-genotype access, and the shared `GenotypeData` state used by the legacy drivers; `data/individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
+- `cli` (`gcta_cli`, plus the separate `optionfile` target): the root and family routers, CLI11 option registration and validation, typed command values, shared loaders, and typed runners.
+- `data/individual` (`gcta_data`, plus the separate `geno`/`referencedata`/`genotypedata`/`genotypegrm`/`genotypemkl`/`genotypesummary` targets): individual-level phenotype, marker, genotype and covariate processing, reference-genotype access, and the shared `GenotypeData` state used by workflows; `data/individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
 - `data/summary` (`gcta_data`): summary-level association statistics and association summary output.
 - `analysis/reml` (`gcta_analysis_reml`, workflows in `gcta_workflows`): the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
 - `analysis/he` (`gcta_analysis_he`): HE regression on sparse relationships and vectorized pair products.
@@ -39,24 +40,43 @@ Module groups (each group compiles into the module target of the same architectu
 - `infra` (`gcta_infra`): the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion and the zlib stream wrapper.
 - `linalg` (`gcta_linalg`, `gcta_linalg_cpu`): the backend-independent operator layer and the CPU backend kernels, selected at link time by the final composition.
 
-The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string helpers in `infra/string_utils.h` have not been consolidated with the v2 modules; do not replace them merely for architectural symmetry.
+The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string helpers in `infra/string_utils.h` have not been consolidated with the shared data modules; do not replace them merely for architectural symmetry.
 
-## Option dispatch
+## Typed command dispatch
 
-`src/main.cpp` registers modules in a fixed order. A module implements:
+`src/main.cpp` prints the version banner, handles root help, and passes every
+other invocation to `cli::run_next`. The dispatch path is:
 
-- `register_option(options)`: consumes its options and returns whether it claims the main analysis slot.
-- `process_main()`: constructs its data objects and runs the analysis.
+```text
+main()
+  -> cli::run_next                         (src/cli/NextCli.cpp)
+  -> the family run_next_* router          (src/cli/TypedRunners.cpp)
+  -> the family CLI11 parser               (src/cli/<Family>Cli.cpp)
+  -> typed loading and analysis/workflow execution
+```
 
-Only one main module may run. A main module is selected only when every command-line flag is listed in `supported_flags_v2`, which is generated from the same catalogue as the legacy parser (`src/cli/LegacyOptionSpec.cpp`); otherwise the command falls back to the legacy dispatcher in `src/cli/LegacyOptions.cpp`. When two modules share an input flag, only the module that actually runs should consume it. Preserve existing CLI flags and fallback behavior when adding a module.
+Each family parser produces typed command values plus an explicit help, error,
+or run result. Valid commands prepare the log, thread count and numeric backend,
+then use the shared option and loader code in `NextOptions.cpp`,
+`SharedLoader.cpp` and `TypedRunners.cpp` before calling the owning analysis or
+workflow. A new command or option must be wired through its family parser and
+runner, with focused parser tests and the applicable regression or capability
+ledger coverage.
 
-Subcommands (`gcta64 greml ...`, `cojo select ...`, `fastbat gene ...` and so on) are translated into the canonical legacy flags by `cli::translate_subcommand` before the ACAT pre-scan; raw `--flag` invocations pass through unchanged.
+There is no raw-flag parser, canonical legacy-flag translation, supported-v2
+flag gate, or fallback dispatcher. Missing and unknown commands, retired raw
+`--flag` invocations, and invalid typed options fail explicitly; root and family
+help exit without opening a log.
 
-Use `Pheno`, `Marker`, and `Geno` for v2 genotype input. `Geno::loop_double()` accepts extracted-marker indices, while marker-management functions may use raw BIM indices; do not mix these index spaces. For ordinary BED input, centered and standardized `GenoBufItem::geno_` values use allele-frequency scaling, matching the legacy GSMR convention.
+Use `Pheno`, `Marker`, and `Geno` for the shared streaming genotype path.
+`Geno::loop_double()` accepts extracted-marker indices, while marker-management
+functions may use raw BIM indices; do not mix these index spaces. For ordinary
+BED input, centered and standardized `GenoBufItem::geno_` values use
+allele-frequency scaling, matching the legacy GSMR convention.
 
 ## Build rules
 
-Module targets are architecture-owned: all sources of one module compile into one static library (`src/**/CMakeLists.txt`), and every project module is created through `gcta_add_module` (`cmake/GCTAModule.cmake`), which applies the common include directories, the shared external usage requirements (`Boost`, `Eigen`, `Spectra`, `sqlite3`, Linux `gcta::math_abi`) and the warning policy. Intra-project dependencies are stated as explicit `target_link_libraries` calls in the module's own file, so the link graph stays greppable. Do not add new source files with globs and do not bypass `gcta_add_module` for project-owned libraries.
+Module targets are architecture-owned: all sources of one module compile into one static library (`src/**/CMakeLists.txt`). The CLI, data, analysis, workflow and infrastructure modules are created through `gcta_add_module` (`cmake/GCTAModule.cmake`), which applies the common include directories, the shared external usage requirements (`Boost`, `Eigen`, `Spectra`, `sqlite3`, Linux `gcta::math_abi`) and the warning policy. The two linear-algebra targets are declared explicitly in `src/linalg/CMakeLists.txt` to keep the frontend/backend composition separate. Intra-project dependencies are stated as explicit `target_link_libraries` calls in the module's own file, so the link graph stays greppable. Do not add new source files with globs or add further bypasses of the module helpers.
 
 The module targets are:
 
@@ -96,7 +116,7 @@ For a clean validation build, configure a separate Release directory and run the
 
 - `tests/run_coverage.sh`: the complete suite under gcov instrumentation; fails below 90% total line coverage, below 90% line coverage in any source file, or below 70% branch coverage (compiler-generated exception edges excluded).
 - `tests/run_sanitizer.sh`: the integration tests under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer.
-- `cli.legacy.differential`: the legacy CLI against the pinned reference binary, configured with `GCTA_LEGACY_REFERENCE`; artifacts must match byte-for-byte without normalization.
+- Reference-aware regression tests: current typed commands against the pinned reference binary, configured with `GCTA_LEGACY_REFERENCE`; covered artifacts must match byte-for-byte without normalization.
 - `style.audit`: `clang-format`, `ruff`, include-group order, `#pragma` rules and the naming rules in `docs/development/naming.md`.
 
 ### Differential reference binary
@@ -112,13 +132,13 @@ It was rebuilt on 2026-12-03 after a reboot deleted the previous copy (sha256 `b
 
 The reference must resolve the host `libz` at run time: the commit `2357c4a` build bundles the CPM-fetched zlib through its RUNPATH, whose deflate output differs from the host library's, so a rebuilt reference has to be compared with the differential suite while its `_deps/zlib-build` directory is absent (or stripped from its RUNPATH). The current build links the host `libz` on Unix for the same reason.
 
-When migrating a workflow:
+When changing a workflow or its typed command:
 
-1. Add regression tests against the legacy implementation first. Use independent numerical oracles where practical; exit-code-only tests are insufficient for statistical code.
+1. Add regression tests against the existing implementation first. Use independent numerical oracles where practical; exit-code-only tests are insufficient for statistical code.
 2. Cover primary outputs, errors, exit status, input subsets, and 1/4-thread agreement. Every source file must stay above the per-file coverage floor, so cover the error and edge paths of new code as well.
-3. Move the implementation without changing formulas or output formats, then compare v1/v2 results while both paths exist.
-4. Confirm that tests enter the intended v2 path rather than silently falling back to the legacy dispatcher.
-5. Delete the legacy implementation in a separate commit only after compatibility is established. Do not rewrite baselines to hide differences.
+3. Preserve formulas and output formats during an orchestration change, and use the pinned reference or independent oracles to compare the results.
+4. Confirm that tests exercise the intended typed command and implementation rather than another family router or a test-only substitute.
+5. Remove obsolete implementations in a separate commit only after compatibility is established. Do not rewrite baselines to hide differences.
 
 Deterministic binary outputs should match byte-for-byte. Text results should be compared at their written precision, with documented handling for known nondeterministic fields.
 
@@ -141,10 +161,10 @@ cmake --build build/Sanitizer --target gcta64
 env LD_PRELOAD="$(gcc -print-file-name=libasan.so.8)" \
     ASAN_OPTIONS='detect_leaks=1:halt_on_error=1' \
     build/Sanitizer/gcta64 \
+    data freq \
     --bfile tests/data/gcta_legacy/toy \
-    --freq \
-    --out /tmp/gcta-pgenreader-leak \
-    --thread-num 1
+    --out /tmp/opencode/gcta-pgenreader-leak \
+    --threads 1
 ```
 
 The analysis itself completes, after which LeakSanitizer reports `64 byte(s) leaked in 1 allocation(s)` with `PgenReader::Load()` in the allocation stack.
