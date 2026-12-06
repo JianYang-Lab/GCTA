@@ -77,16 +77,27 @@ def header_owners(source, targets):
     return owners, headers
 
 
+def project_cmake_files(source):
+    # The link graph may be split between the root and extracted modules.
+    # Scan every project-owned CMake file; third_party and build trees are
+    # excluded by construction.
+    cmake_files = [source / "CMakeLists.txt"]
+    cmake_files.extend(sorted((source / "cmake").glob("*.cmake")))
+    cmake_files.extend(sorted(path for path in (source / "src").rglob("CMakeLists.txt")))
+    return cmake_files
+
+
 def direct_links(source, targets):
     library_targets = {target for target in targets.values() if target != "gcta64"}
     project_targets = library_targets | {"gcta64"}
     links = {target: set() for target in project_targets}
-    cmake = (source / "CMakeLists.txt").read_text(encoding="utf-8")
-    for body in target_link_bodies(cmake):
-        tokens = [token for token in re.split(r"[\s;]+", body.strip()) if token]
-        if not tokens or tokens[0] not in project_targets:
-            continue
-        links[tokens[0]].update(token for token in tokens[1:] if token in project_targets)
+    for path in project_cmake_files(source):
+        cmake = path.read_text(encoding="utf-8")
+        for body in target_link_bodies(cmake):
+            tokens = [token for token in re.split(r"[\s;]+", body.strip()) if token]
+            if not tokens or tokens[0] not in project_targets:
+                continue
+            links[tokens[0]].update(token for token in tokens[1:] if token in project_targets)
     links["gcta64"].update(library_targets)
     return links
 

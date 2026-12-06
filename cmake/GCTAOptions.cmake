@@ -1,0 +1,61 @@
+# Compiler, build type, and instrumentation options. Included from the root
+# CMakeLists.txt right after project(); everything here runs in the root
+# directory scope so add_compile_options/add_compile_definitions reach the
+# whole tree.
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_C_STANDARD 17)
+
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(CMAKE_COMPILER_IS_GNUCC)
+    message("Compiling by GCC ${CMAKE_CXX_COMPILER_VERSION}")
+    if(NOT (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 6.0))
+        message(FATAL_ERROR "GCTA can't build without GCC version >= 6.1")
+    endif()
+elseif("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang")
+    message("Compiling by Clang ${CMAKE_CXX_COMPILER_VERSION}")
+    if(NOT (CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 8.0))
+        message(FATAL_ERROR "GCTA can't build without Clang version >= 8.0")
+    endif()
+else()
+    message(FATAL_ERROR "GCTA can only compile with GCC or Clang")
+endif()
+
+if(UNIX AND NOT APPLE)
+    set(LINUX TRUE)
+endif()
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE RELEASE)
+    message("Setting to release build")
+endif()
+
+option(GCTA_BUILD_TESTING "Build GCTA regression tests" ON)
+set(GCTA_SANITIZE "" CACHE STRING "Enable sanitizers, e.g. address,undefined")
+if(GCTA_SANITIZE)
+    add_compile_options(-fsanitize=${GCTA_SANITIZE} -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=${GCTA_SANITIZE})
+endif()
+option(GCTA_COVERAGE "Enable GCC gcov coverage instrumentation" OFF)
+if(GCTA_COVERAGE)
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        message(FATAL_ERROR "GCTA_COVERAGE currently requires GCC")
+    endif()
+    add_compile_options(--coverage -fprofile-abs-path -O1 -g)
+    add_link_options(--coverage)
+endif()
+# Opt-in SYRK for the typed GRM product: builds the lower triangle with
+# cblas_*syrk instead of GEMM. The default GEMM path stays bit-pinned to the
+# legacy artifacts; the SYRK path writes only the lower triangle and low-bit
+# accumulation may differ from the GEMM result.
+option(GCTA_GRM_SYRK "Use lower-triangular SYRK for the typed GRM product; low-bit accumulation may differ" OFF)
+
+# Shared warning policy for every project target. Defined here because it is
+# applied by GCTATargets.cmake, GCTALinalg.cmake and tests/CMakeLists.txt.
+function(gcta_enable_project_warnings target)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID STREQUAL Clang)
+        target_compile_options(${target} PRIVATE -Wshadow -Wsign-compare)
+    endif()
+endfunction()
