@@ -25,14 +25,6 @@ if(LINUX)
     find_package(MKL REQUIRED)
 endif()
 
-if(LINUX)
-    # Select the MKL backend for Eigen in every translation unit. Weak template
-    # instantiations are shared across objects at link time, so a translation
-    # unit compiled without the backend can supply a non-MKL copy of an Eigen
-    # kernel to the whole binary and make the numerics depend on link order.
-    add_compile_definitions(EIGEN_USE_MKL_ALL)
-endif()
-
 if(WIN32)
     set(OpenMP_omp_LIBRARY "${LLVM_ROOT}/lib/libomp.lib")
     set(OpenMP_C_FLAGS "-fopenmp")
@@ -63,8 +55,30 @@ if(APPLE)
     find_library(ACCELERATE_LIBRARY Accelerate)
 endif()
 
+# The math backend ABI as one link-time seam. Every target that can
+# instantiate an Eigen kernel links gcta::math_abi so the backend choice is
+# consistent across the whole binary: weak template instantiations are shared
+# across objects at link time, and a translation unit compiled without the
+# backend can supply a non-MKL copy of an Eigen kernel and make the numerics
+# depend on link order. Linux pins Eigen to MKL through the definition;
+# Windows leaves the selector in numeric_backend.h and only links MKL; Apple
+# links Accelerate. MKL::MKL carries the MKL include directories itself;
+# Eigen3::Eigen, OpenMP and the Apple VECLIB/OpenBLAS include directories
+# stay explicit at the consumers.
+add_library(gcta_math_abi INTERFACE)
+add_library(gcta::math_abi ALIAS gcta_math_abi)
+if(LINUX)
+    target_compile_definitions(gcta_math_abi INTERFACE EIGEN_USE_MKL_ALL)
+endif()
+if(NOT APPLE)
+    target_link_libraries(gcta_math_abi INTERFACE MKL::MKL)
+else()
+    target_link_libraries(gcta_math_abi INTERFACE ${ACCELERATE_LIBRARY})
+endif()
+
 # Applied from GCTATargets.cmake once every project target exists; mirrors the
-# original post-target Apple block statement for statement. Reads
+# original post-target Apple block statement for statement, with the direct
+# Accelerate links routed through gcta::math_abi. Reads
 # VECLIB_INCLUDE_DIR, OPENBLAS_INCLUDE_DIR and ACCELERATE_LIBRARY from the
 # calling (root) scope, and ${targets} is passed by name like targets_includes.
 function(gcta_platform_apple_post_targets targets)
@@ -76,8 +90,8 @@ function(gcta_platform_apple_post_targets targets)
         target_link_libraries(${gcta_lib} OpenMP::OpenMP_CXX)
     endforeach()
 
-    target_link_libraries(gcta64 ${ACCELERATE_LIBRARY})
+    target_link_libraries(gcta64 gcta::math_abi)
     foreach(gcta_lib ${GCTA_LIBS})
-        target_link_libraries(${gcta_lib} ${ACCELERATE_LIBRARY})
+        target_link_libraries(${gcta_lib} gcta::math_abi)
     endforeach()
 endfunction()

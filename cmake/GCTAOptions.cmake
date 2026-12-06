@@ -54,8 +54,21 @@ option(GCTA_GRM_SYRK "Use lower-triangular SYRK for the typed GRM product; low-b
 
 # Shared warning policy for every project target. Defined here because it is
 # applied by GCTATargets.cmake, GCTALinalg.cmake and tests/CMakeLists.txt.
+# The compiler check above already rejects everything but GNU/Clang, so the
+# flags are safe for both C and CXX in one interface target.
+add_library(gcta_config INTERFACE)
+add_library(gcta::config ALIAS gcta_config)
+target_compile_options(gcta_config INTERFACE -Wshadow -Wsign-compare)
+
+# PRIVATE link of gcta::config. The append goes through the LINK_LIBRARIES
+# property instead of target_link_libraries because most project and test
+# targets use the legacy plain signature of target_link_libraries, and CMake
+# forbids mixing the two signatures on one target (CMP0023). A property entry
+# carries exactly PRIVATE semantics: the options apply to this target's own
+# sources and do not propagate to consumers, matching the former
+# target_compile_options(... PRIVATE).
 function(gcta_enable_project_warnings target)
     if(CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID STREQUAL Clang)
-        target_compile_options(${target} PRIVATE -Wshadow -Wsign-compare)
+        set_property(TARGET ${target} APPEND PROPERTY LINK_LIBRARIES gcta_config)
     endif()
 endfunction()

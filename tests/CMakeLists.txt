@@ -52,10 +52,8 @@ endfunction()
 function(gcta_link_math target)
     if(APPLE)
         target_include_directories(${target} PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-        target_link_libraries(${target} ${ACCELERATE_LIBRARY})
-    else()
-        target_link_libraries(${target} MKL::MKL)
     endif()
+    target_link_libraries(${target} gcta::math_abi)
 endfunction()
 
 # Every unit test target is a single .cpp of the same name. The helper keeps

@@ -34,7 +34,7 @@ foreach(lib_src ${SRCS})
         sqlite3)
 
     if(LINUX)
-        target_link_libraries(${lib_name} MKL::MKL)
+        target_link_libraries(${lib_name} gcta::math_abi)
     endif()
 
     list(APPEND GCTA_LIBS ${lib_name})
@@ -236,7 +236,7 @@ target_link_libraries(gcta64
     ${GCTA_LIBS} Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS})
 
 if(NOT APPLE)
-    target_link_libraries(gcta64 MKL::MKL)
+    target_link_libraries(gcta64 gcta::math_abi)
 endif()
 
 if(NOT WIN32)
