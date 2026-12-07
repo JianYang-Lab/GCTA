@@ -1,7 +1,7 @@
 #include "data/individual/formats/GenotypeTextWriter.h"
 
 #include "infra/Logger.h"
-#include "infra/zfstream.h"
+#include "infra/GzipOutputStream.h"
 
 #include <cmath>
 #include <fstream>
@@ -25,16 +25,16 @@ void genotype_text_writer::write_x_mat(bool miss_with_mu, bool standardize, cons
     }
 
     const std::string output_file = output_prefix + ".xmat.gz";
-    gzofstream output;
+    GzipOutputStream output;
     output.open(output_file.c_str());
     if (!output.is_open()) LOGGER.e(0, "cannot open the file [" + output_file + "] to write.");
     LOGGER << "Saving the recoded genotype matrix to the file [" + output_file + "]." << std::endl;
     output << "FID IID ";
     for (int j = 0; j < marker_count; j++) output << input.snp_names_[input.include_[j]] << " ";
-    output << std::endl;
+    output << '\n';
     output << "Reference Allele ";
     for (int j = 0; j < marker_count; j++) output << input.reference_alleles_[input.include_[j]] << " ";
-    output << std::endl;
+    output << '\n';
 
     for (std::size_t i = 0; i < input.keep_.size(); i++) {
         const int sample = input.keep_[i];
@@ -62,7 +62,7 @@ void genotype_text_writer::write_x_mat(bool miss_with_mu, bool standardize, cons
                 output << "NA ";
             }
         }
-        output << std::endl;
+        output << '\n';
     }
     output.close();
     LOGGER << "The recoded genotype matrix has been saved in the file [" + output_file + "] (in compressed text format)." << std::endl;

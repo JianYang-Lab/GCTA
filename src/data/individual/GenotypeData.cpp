@@ -36,7 +36,7 @@
 #include "infra/Logger.h"
 #include "infra/string_utils.h"
 #include "infra/vector_utils.h"
-#include "infra/zfstream.h"
+#include "infra/GzipInputStream.h"
 
 #include <Eigen/Dense>
 
@@ -520,7 +520,7 @@ void GenotypeData::read_multi_bedfiles(std::vector<std::string> multi_bfiles) {
 void GenotypeData::read_imp_info_mach_gz(std::string zinfofile) {
     dosage_flag_ = true;
 
-    gzifstream zinf;
+    GzipInputStream zinf;
     zinf.open(zinfofile.c_str());
     if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + zinfofile + "] to read.");
 
@@ -577,7 +577,7 @@ void GenotypeData::read_imp_dose_mach_gz(std::string zdosefile, std::string kp_i
     std::vector<int> rsnp;
     get_rsnp(rsnp);
 
-    gzifstream zinf;
+    GzipInputStream zinf;
     zinf.open(zdosefile.c_str());
     if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + zdosefile + "] to read.");
 
@@ -677,7 +677,7 @@ void GenotypeData::read_imp_dose_mach(std::string dosefile, std::string kp_indi_
 void GenotypeData::read_imp_info_beagle(std::string zinfofile) {
     dosage_flag_ = true;
 
-    gzifstream zinf;
+    GzipInputStream zinf;
     zinf.open(zinfofile.c_str());
     if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + zinfofile + "] to read.");
     LOGGER << "Reading summary information of the imputed SNPs (BEAGLE output) ..." << std::endl;
@@ -705,7 +705,7 @@ void GenotypeData::read_imp_dose_beagle(std::string zdosefile, std::string kp_in
     std::vector<int> rsnp;
     get_rsnp(rsnp);
 
-    gzifstream zinf;
+    GzipInputStream zinf;
     zinf.open(zdosefile.c_str());
     if (!zinf.is_open()) LOGGER.e(0, "cannot open the file [" + zdosefile + "] to read.");
     LOGGER << "Reading imputed dosage scores (BEAGLE output) ..." << std::endl;

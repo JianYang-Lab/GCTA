@@ -8,7 +8,7 @@
 #include "data/summary/SummaryFile.h"
 
 #include "infra/Logger.h"
-#include "infra/zfstream.h"
+#include "infra/GzipInputStream.h"
 
 #include <Eigen/Dense>
 
@@ -35,7 +35,7 @@ std::vector<std::string> read_snp_metafile_txt(std::string metafile, std::map<st
 }
 
 std::vector<std::string> read_snp_metafile_gz(std::string metafile, std::map<std::string, int>& gws_snp_name_map, double thresh) {
-    gzifstream meta_snp(metafile.c_str());
+    GzipInputStream meta_snp(metafile.c_str());
     if (!meta_snp)
         LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
 
@@ -65,7 +65,7 @@ double read_single_metafile_gz(std::string metafile, std::map<std::string, int> 
                                EigenVector& snp_freq, EigenVector& snp_b,
                                EigenVector& snp_se, EigenVector& snp_pval,
                                EigenVector& snp_n, std::vector<bool>& snp_flag) {
-    gzifstream meta_raw(metafile.c_str());
+    GzipInputStream meta_raw(metafile.c_str());
     if (!meta_raw)
         LOGGER.e(0, "cannot open the file [" + metafile + "] to read.");
 

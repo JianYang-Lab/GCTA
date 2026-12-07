@@ -361,6 +361,11 @@ gcta_add_unit_test(infra.logger_edges logger_edges_test LIBRARIES gcta_infra)
 
 gcta_add_unit_test(cli.option_file_edges option_file_edges_test LIBRARIES optionfile gcta_infra)
 
+gcta_add_unit_test(infra.gzip_stream gzip_stream_test LIBRARIES gcta_infra)
+
+# Temporary migration oracle: compare the original and zstr-backed gzip bytes.
+gcta_add_unit_test(infra.gzip_stream_migration gzip_stream_migration_test LIBRARIES gcta_infra)
+
 add_executable(zfstream_test zfstream_test.cpp)
 gcta_enable_project_warnings(zfstream_test)
 target_include_directories(zfstream_test PRIVATE

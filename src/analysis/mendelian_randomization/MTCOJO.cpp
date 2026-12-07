@@ -7,7 +7,7 @@
 #include "data/summary/SummaryData.h"
 
 #include "infra/Logger.h"
-#include "infra/zfstream.h"
+#include "infra/GzipInputStream.h"
 
 #include <Eigen/Dense>
 
@@ -1154,7 +1154,7 @@ std::vector<std::string> read_ld_score_gz(std::string filestr, std::map<std::str
 
     const int max_line_length = 1024;
     char strbuf[max_line_length];
-    gzifstream ldsc_marker(filestr.c_str());
+    GzipInputStream ldsc_marker(filestr.c_str());
     while (1) {
         ldsc_marker.getline(strbuf, max_line_length, '\n');
         if (ldsc_marker.fail() || !ldsc_marker.good()) break;

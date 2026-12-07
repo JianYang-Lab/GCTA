@@ -1,7 +1,8 @@
 #include "analysis/grm/DenseGRM.h"
 
 #include "infra/Logger.h"
-#include "infra/zfstream.h"
+#include "infra/GzipInputStream.h"
+#include "infra/GzipOutputStream.h"
 
 #include <fstream>
 #include <ios>
@@ -54,7 +55,7 @@ dense_grm::MatrixData read_binary(const std::string& input_prefix, int sample_co
 
 dense_grm::MatrixData read_gzip(const std::string& input_prefix, int sample_count, bool within_family) {
     const std::string matrix_filename = input_prefix + ".grm.gz";
-    gzifstream matrix_file;
+    GzipInputStream matrix_file;
     matrix_file.open(matrix_filename.c_str());
     if (!matrix_file.is_open()) LOGGER.e(0, "cannot open the file [" + matrix_filename + "] to read.");
 
@@ -136,7 +137,7 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
         LOGGER << "Number of SNPs to calculate the genetic relationship between each pair of individuals has been saved in the file [" + count_file + "] (in binary format)." << std::endl;
     } else {
         grm_file = output_prefix + ".grm.gz";
-        gzofstream matrix_file;
+        GzipOutputStream matrix_file;
         matrix_file.open(grm_file.c_str());
         if (!matrix_file.is_open()) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
         LOGGER << "Saving the genetic relationship matrix to the file [" + grm_file + "] (in compressed text format)." << std::endl;
@@ -148,11 +149,11 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
                 matrix_file.precision(6);
                 for (int j = 0; j <= i; j++) {
                     matrix_file << i + 1 << '\t' << j + 1 << '\t' << output.counts_(i, j) << '\t'
-                                << output.matrix_(i, j) << std::endl;
+                                << output.matrix_(i, j) << '\n';
                 }
             } else {
                 for (int j = 0; j <= i; j++) {
-                    matrix_file << i + 1 << '\t' << j + 1 << "\t0\t" << output.matrix_(i, j) << std::endl;
+                    matrix_file << i + 1 << '\t' << j + 1 << "\t0\t" << output.matrix_(i, j) << '\n';
                 }
             }
         }

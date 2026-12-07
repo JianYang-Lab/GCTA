@@ -36,6 +36,18 @@ else()
     target_link_libraries(zlib INTERFACE ${GCTA_ZLIB_RUNTIME})
 endif()
 
+# zstr is header-only; keep it on the same zlib target as the legacy streams
+# instead of letting its upstream CMake find a different runtime.
+CPMAddPackage(
+    NAME zstr
+    GITHUB_REPOSITORY mateidavid/zstr
+    GIT_TAG v1.2.0
+    DOWNLOAD_ONLY YES)
+add_library(zstr INTERFACE)
+add_library(zstr::zstr ALIAS zstr)
+target_include_directories(zstr SYSTEM INTERFACE ${zstr_SOURCE_DIR}/src)
+target_link_libraries(zstr INTERFACE zlib)
+
 CPMAddPackage("gh:eigen-mirror/eigen#3.4.0")
 CPMAddPackage("gh:yixuan/spectra@1.1.0")
 

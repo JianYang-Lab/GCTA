@@ -6,6 +6,8 @@
 
 gcta_add_module(gcta_infra SOURCES
     file_utils.cpp
+    GzipInputStream.cpp
+    GzipOutputStream.cpp
     Logger.cpp
     matrix_inverse.cpp
     memory_info.cpp
@@ -16,6 +18,6 @@ gcta_add_module(gcta_infra SOURCES
     vector_utils.cpp
     zfstream.cpp)
 
-target_link_libraries(gcta_infra spdlog::spdlog_header_only zlib)
+target_link_libraries(gcta_infra spdlog::spdlog_header_only zstr::zstr zlib)
 
 add_library(gcta::infra ALIAS gcta_infra)

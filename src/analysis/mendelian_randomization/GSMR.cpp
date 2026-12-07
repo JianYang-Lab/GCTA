@@ -5,7 +5,7 @@
 #include "data/summary/SummaryData.h"
 
 #include "infra/Logger.h"
-#include "infra/zfstream.h"
+#include "infra/GzipOutputStream.h"
 
 #include <Eigen/Dense>
 
@@ -499,11 +499,11 @@ void MRAnalysis::gsmr(int gsmr_alg_flag, std::string ref_ld_dirt, std::string w_
             collect_snp_instru_effect(ss_effect, snp_val_flag_, snp_instru_map, meta_snp_name_map_, meta_snp_a1_, meta_snp_a2_, meta_snp_freq_, meta_snp_b_, meta_snp_se_);
             std::string output_filename = out_ + ".eff_plot.gz";
             LOGGER.i(0, "Saving the SNP instruments for the GSMR plots to [" + output_filename + "] ...");
-            gzofstream zofile(output_filename.c_str());
+            GzipOutputStream zofile(output_filename.c_str());
             if (!zofile) LOGGER.e(0, "cannot open the file [" + output_filename + "] to write.");
-            zofile << ss_pheno.str() << "#gsmr_begin" << std::endl
+            zofile << ss_pheno.str() << "#gsmr_begin" << '\n'
                    << ss_gsmr.str()
-                   << "#gsmr_end" << std::endl
+                   << "#gsmr_end" << '\n'
                    << ss_effect.str() << ss.str();
             zofile.close();
         } else {
