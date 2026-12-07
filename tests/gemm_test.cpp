@@ -293,11 +293,23 @@ int main() {
         gcta_linalg::Buffer<float> grm(GRM_SAMPLES, GRM_SAMPLES);
         gcta_linalg::gemm(gcta_linalg::ExecutionContext{}, gcta_linalg::ConstMatrixView<float>(markers),
                           gcta_linalg::ConstMatrixView<float>(markers), grm.view(), Transpose::No, Transpose::Yes);
+#if defined(__APPLE__)
+        // Accelerate's float kernel and Eigen's expression accumulate in a
+        // different order, so the geometry is compared at float precision.
+        const Eigen::Map<const Eigen::MatrixXf> actual_grm(grm.view().data(), GRM_SAMPLES, GRM_SAMPLES);
+        const double relative_error = (actual_grm - expected_grm).norm() / expected_grm.norm();
+        if (!(relative_error < 1e-4)) {
+            std::cerr << "float GRM geometry differs from the Eigen expression, relative error=" << relative_error
+                      << '\n';
+            return 6;
+        }
+#else
         if (std::memcmp(grm.view().data(), expected_grm.data(),
                         static_cast<std::size_t>(GRM_SAMPLES * GRM_SAMPLES) * sizeof(float)) != 0) {
             std::cerr << "float GRM geometry differs bitwise from the Eigen expression\n";
             return 6;
         }
+#endif
 
         const Eigen::MatrixXd markers_double = Eigen::MatrixXd::Random(GRM_SAMPLES, GRM_MARKERS);
         const Eigen::MatrixXd expected_grm_double = markers_double * markers_double.transpose();
@@ -305,11 +317,23 @@ int main() {
         gcta_linalg::gemm(gcta_linalg::ExecutionContext{}, gcta_linalg::ConstMatrixView<double>(markers_double),
                           gcta_linalg::ConstMatrixView<double>(markers_double), grm_double.view(), Transpose::No,
                           Transpose::Yes);
+#if defined(__APPLE__)
+        // Same as the float geometry above: Accelerate's syrk and gemm kernels
+        // accumulate differently, so compare at double precision instead.
+        const Eigen::Map<const Eigen::MatrixXd> actual_grm_double(grm_double.view().data(), GRM_SAMPLES, GRM_SAMPLES);
+        const double relative_error_double = (actual_grm_double - expected_grm_double).norm() / expected_grm_double.norm();
+        if (!(relative_error_double < 1e-9)) {
+            std::cerr << "double GRM geometry differs from the Eigen expression, relative error=" << relative_error_double
+                      << '\n';
+            return 7;
+        }
+#else
         if (std::memcmp(grm_double.view().data(), expected_grm_double.data(),
                         static_cast<std::size_t>(GRM_SAMPLES * GRM_SAMPLES) * sizeof(double)) != 0) {
             std::cerr << "double GRM geometry differs bitwise from the Eigen expression\n";
             return 7;
         }
+#endif
     }
 
     std::cout << "gemm_test: all checks passed\n";
