@@ -417,7 +417,10 @@ void cojo::joint(const Input<Scalar>& input, const std::vector<int>& indices,
     effects.resize(num_snp);
     standard_errors.resize(num_snp);
     pvalues.resize(num_snp);
-    effects = input.inverse_sample_size_weighted_ld_ * input.genotype_variance_sample_size_.asDiagonal() * marginal;
+    // Only the selected SNPs take part in the product: Eigen reads the dense
+    // right-hand side up to the diagonal's length, so a longer variance vector
+    // would read past marginal.
+    effects = input.inverse_sample_size_weighted_ld_ * input.genotype_variance_sample_size_.head(num_snp).asDiagonal() * marginal;
     standard_errors = input.inverse_sample_size_weighted_ld_.diagonal();
     pvalues = Vector<Scalar>::Ones(num_snp);
     if (input.actual_genotypes_) input.residual_variance_ = residual_variance(input, indices, effects, marginal);
@@ -454,7 +457,9 @@ void cojo::conditional(const Input<Scalar>& input, const std::vector<int>& selec
         marginal[i] = input.beta_[selected[i]];
         marginal_se[i] = input.beta_se_[selected[i]];
     }
-    const Vector<Scalar> joint_effects = input.inverse_sample_size_weighted_ld_ * input.genotype_variance_sample_size_.asDiagonal() * marginal;
+    // Restrict the diagonal to the selected SNPs as in joint(): a longer
+    // variance vector would make Eigen read past marginal.
+    const Vector<Scalar> joint_effects = input.inverse_sample_size_weighted_ld_ * input.genotype_variance_sample_size_.head(num_snp).asDiagonal() * marginal;
     if (input.actual_genotypes_) input.residual_variance_ = residual_variance(input, selected, joint_effects, marginal);
 
     double diagonal_weight = 0.0;
