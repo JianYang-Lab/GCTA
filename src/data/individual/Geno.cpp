@@ -436,6 +436,9 @@ void Geno::init_async_buffer() {
         delete async_buffer_;
     }
     async_buffer_ = new AsyncBuffer<uint8_t>(num_byte_buffer_);
+    if (!async_buffer_->init_status()) {
+        LOGGER.e(0, "can't allocate enough memory to read genotype.");
+    }
 }
 
 void Geno::read_bed(const std::vector<uint32_t>& raw_marker_index) {

@@ -2,9 +2,25 @@
 
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <thread>
 
 int main() {
+    {
+        AsyncBuffer<uint64_t> overflowing(std::numeric_limits<uint64_t>::max());
+        if (overflowing.init_status()) {
+            std::cerr << "overflowing buffer allocation succeeded" << std::endl;
+            return 1;
+        }
+    }
+    {
+        AsyncBuffer<uint8_t> oversized(std::numeric_limits<uint64_t>::max());
+        if (oversized.init_status()) {
+            std::cerr << "impossible buffer allocation succeeded" << std::endl;
+            return 1;
+        }
+    }
+
     const uint64_t block_count = 200;
     const uint64_t block_size = 8;
     for (int round = 0; round < 3; round++) {

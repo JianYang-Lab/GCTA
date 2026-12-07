@@ -15,8 +15,9 @@
 
 #include "infra/aligned_memory.hpp"
 
-#include <chrono>
 #include <condition_variable>
+#include <cstddef>
+#include <limits>
 #include <mutex>
 #include <tuple>
 
@@ -33,7 +34,8 @@ template <typename T>
 class AsyncBuffer {
   public:
     AsyncBuffer(uint64_t buffer_size) {
-        uint64_t buffer_raw_size = buffer_size * sizeof(T);
+        if (buffer_size > std::numeric_limits<std::size_t>::max() / sizeof(T)) return;
+        const std::size_t buffer_raw_size = static_cast<std::size_t>(buffer_size) * sizeof(T);
         int ret1 = posix_memalign((void**)&(buffer_[0]), 64, buffer_raw_size);
         int ret2 = posix_memalign((void**)&(buffer_[1]), 64, buffer_raw_size);
         int ret3 = posix_memalign((void**)&(buffer_[2]), 64, buffer_raw_size);
@@ -56,20 +58,18 @@ class AsyncBuffer {
 
     T* start_write() {
         std::unique_lock<std::mutex> lock(mut_);
-        uint8_t cur_buffer_write = buffer_stat_.next_buffer_write_;
-        if (buffer_stat_.accessed_[cur_buffer_write] &&
-            buffer_stat_.write_count_[cur_buffer_write] == 0 &&
-            buffer_stat_.read_count_[cur_buffer_write] == 0 &&
-            (!buffer_stat_.eof_[cur_buffer_write])) {
-            buffer_stat_.write_count_[cur_buffer_write] += 1;
-            buffer_stat_.accessed_[cur_buffer_write] = false;
+        while (true) {
+            const uint8_t cur_buffer_write = buffer_stat_.next_buffer_write_;
+            if (buffer_stat_.accessed_[cur_buffer_write] &&
+                buffer_stat_.write_count_[cur_buffer_write] == 0 &&
+                buffer_stat_.read_count_[cur_buffer_write] == 0 &&
+                (!buffer_stat_.eof_[cur_buffer_write])) {
+                buffer_stat_.write_count_[cur_buffer_write] += 1;
+                buffer_stat_.accessed_[cur_buffer_write] = false;
 
-            return buffer_[cur_buffer_write];
-        } else {
-            wcv_.wait_for(lock, std::chrono::milliseconds(20000));
-            lock.unlock();
-
-            return start_write();
+                return buffer_[cur_buffer_write];
+            }
+            wcv_.wait(lock);
         }
     }
 
@@ -93,15 +93,13 @@ class AsyncBuffer {
 
     std::tuple<T*, bool> start_read() {
         std::unique_lock<std::mutex> lock(mut_);
-        uint8_t cur_buffer_read = buffer_stat_.next_buffer_read_;
-        if (buffer_stat_.write_count_[cur_buffer_read] == 0 && !buffer_stat_.accessed_[cur_buffer_read]) {
-            buffer_stat_.read_count_[cur_buffer_read] += 1;
-            return std::tuple<T*, bool>{buffer_[cur_buffer_read], buffer_stat_.eof_[cur_buffer_read]};
-        } else {
-            rcv_.wait_for(lock, std::chrono::milliseconds(5000));
-            lock.unlock();
-
-            return start_read();
+        while (true) {
+            const uint8_t cur_buffer_read = buffer_stat_.next_buffer_read_;
+            if (buffer_stat_.write_count_[cur_buffer_read] == 0 && !buffer_stat_.accessed_[cur_buffer_read]) {
+                buffer_stat_.read_count_[cur_buffer_read] += 1;
+                return std::tuple<T*, bool>{buffer_[cur_buffer_read], buffer_stat_.eof_[cur_buffer_read]};
+            }
+            rcv_.wait(lock);
         }
     }
 
@@ -120,6 +118,6 @@ class AsyncBuffer {
     std::mutex mut_;
     BufferStat buffer_stat_;
     std::condition_variable rcv_, wcv_;
-    T* buffer_[3];
-    bool init_status_;
+    T* buffer_[3] = {nullptr, nullptr, nullptr};
+    bool init_status_ = false;
 };
