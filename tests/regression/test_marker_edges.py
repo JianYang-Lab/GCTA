@@ -10,6 +10,7 @@ reader diagnostics under `data freq`.
 
 import argparse
 import ctypes
+import ctypes.util
 import os
 import sqlite3
 import struct
@@ -163,7 +164,12 @@ def check_ref_allele_ld(gcta, work):
 
 
 def zstd_compress(payload, content_size):
-    library = ctypes.CDLL("libzstd.so.1")
+    # Match bgen.py: resolve the library by platform instead of the Linux
+    # soname, which does not exist on macOS.
+    library_name = ctypes.util.find_library("zstd")
+    if library_name is None:
+        raise RuntimeError("zstd is unavailable")
+    library = ctypes.CDLL(library_name)
     library.ZSTD_createCCtx.restype = ctypes.c_void_p
     library.ZSTD_freeCCtx.argtypes = [ctypes.c_void_p]
     library.ZSTD_CCtx_setParameter.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
