@@ -318,10 +318,18 @@ void run_bivariate_reml_command(const cli::RemlCommand& command) {
 int cli::finish_next(int exit_code) {
     #ifdef __linux__
     if (next_verbose_report) {
-        float vmem = roundf(1000.0 * get_vm_peak_kb() / 1024 / 1024) / 1000.0;
-        float mem = roundf(1000.0 * get_mem_peak_kb() / 1024 / 1024) / 1000.0;
-        LOGGER.setprecision(3);
-        LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
+        const int vm_peak = get_vm_peak_kb();
+        const int mem_peak = get_mem_peak_kb();
+        if (vm_peak < 0 || mem_peak < 0) {
+            const std::string mem_text = mem_peak < 0 ? "unavailable" : std::to_string(mem_peak) + " KiB";
+            const std::string vm_text = vm_peak < 0 ? "unavailable" : std::to_string(vm_peak) + " KiB";
+            LOGGER.w(0, "Peak memory: " + mem_text + "; Virtual memory: " + vm_text + ".");
+        } else {
+            float vmem = roundf(1000.0 * vm_peak / 1024 / 1024) / 1000.0;
+            float mem = roundf(1000.0 * mem_peak / 1024 / 1024) / 1000.0;
+            LOGGER.setprecision(3);
+            LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
+        }
     }
     #endif
     return exit_code;

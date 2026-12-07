@@ -16,7 +16,7 @@
 
 #pragma once
 
-// These functions are only for test purpose, don't forget to remove calls
+// Return memory usage in KiB, or -1 when the process status is unavailable or malformed.
 int get_v_mem_kb();
 int get_mem_kb();
 
