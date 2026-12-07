@@ -21,6 +21,10 @@
 #include <cstring>
 #include <limits>
 
+#if defined(__APPLE__)
+#include <sys/resource.h>
+#endif
+
 int parse_line(char* line) {
     if (line == nullptr) return -1;
     const char* cursor = line;
@@ -64,7 +68,17 @@ int get_mem_kb() {
 }
 
 int get_mem_peak_kb() {
+#if defined(__APPLE__)
+    // macOS has no /proc/self/status: getrusage carries the peak resident size
+    // in bytes, where Linux's VmHWM is in KiB.
+    struct rusage usage = {};
+    if (getrusage(RUSAGE_SELF, &usage) != 0) return -1;
+    const long peak_kb = usage.ru_maxrss / 1024;
+    if (peak_kb > std::numeric_limits<int>::max()) return -1;
+    return static_cast<int>(peak_kb);
+#else
     return read_memory_counter("VmHWM:");
+#endif
 }
 
 int get_vm_peak_kb() {

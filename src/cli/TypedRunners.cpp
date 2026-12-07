@@ -316,7 +316,7 @@ void run_bivariate_reml_command(const cli::RemlCommand& command) {
 // run's exit code. Help output, usage errors and the independent ACAT
 // early-exit return before this point, so they never print the report.
 int cli::finish_next(int exit_code) {
-    #ifdef __linux__
+    #if defined(__linux__) || defined(__APPLE__)
     if (next_verbose_report) {
         const int vm_peak = get_vm_peak_kb();
         const int mem_peak = get_mem_peak_kb();
