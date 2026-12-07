@@ -316,8 +316,10 @@ void run_bivariate_reml_command(const cli::RemlCommand& command) {
 // run's exit code. Help output, usage errors and the independent ACAT
 // early-exit return before this point, so they never print the report.
 int cli::finish_next(int exit_code) {
-    #if defined(__linux__) || defined(__APPLE__)
-    if (next_verbose_report) {
+    // The platform-specific counters live in infra/memory_info.cpp; here the
+    // report simply depends on the peak resident size being readable, which
+    // keeps platform checks out of the command layer.
+    if (next_verbose_report && get_mem_peak_kb() >= 0) {
         const int vm_peak = get_vm_peak_kb();
         const int mem_peak = get_mem_peak_kb();
         if (vm_peak < 0 || mem_peak < 0) {
@@ -331,7 +333,6 @@ int cli::finish_next(int exit_code) {
             LOGGER << "Peak memory: " << mem << " GB; Virtual memory: " << vmem << " GB." << std::endl;
         }
     }
-    #endif
     return exit_code;
 }
 
