@@ -42,14 +42,23 @@ The installed executable finds bundled libraries through `$ORIGIN/../lib`. MKL a
 
 ## macOS
 
-The build uses Apple Clang and OpenMP. The current configuration expects Homebrew `libomp` under `/opt/homebrew/opt/libomp`; adjust the OpenMP settings for other installations.
+The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. The configuration expects Homebrew `libomp` under `/opt/homebrew/opt/libomp` and the OpenBLAS headers under `/opt/homebrew/opt/openblas`; adjust those paths for other installations.
 
 ```sh
-cmake -DCMAKE_BUILD_TYPE=Release -G Ninja -B build/Release -S .
-cmake --build build/Release
+brew install cmake ninja libomp openblas gsl
+export CPM_SOURCE_CACHE="$HOME/.cache/CPM"   # optional: reuse the CPM package cache
+cmake --preset release
+cmake --build build/Release -j8
+ctest --test-dir build/Release --output-on-failure -j8
 ```
 
-macOS is not covered by the current Linux regression validation.
+Regression status on macOS arm64 (Apple Clang 21):
+
+- The suite runs on macOS. BLAS-dependent scenarios read per-platform baselines from `tests/baselines/<sys.platform>/` and fall back to the shared baselines when no override exists, and a few unit assertions have Apple-specific forms. `cli.typed_*` differential scenarios skip the legacy side unless `GCTA_LEGACY_REFERENCE` names a reference binary.
+- Apple builds evaluate the folded operator's panel products through the linked GEMM backend (Accelerate), because Eigen's own vectorized kernels miscompute them with Apple Clang 21; see K23 in `docs/development/known_issues.md`. Non-Apple builds keep the original Eigen expressions.
+- Not available on macOS: the coverage gate (`tests/run_coverage.sh` requires GCC), the sanitizer gate script (`tests/run_sanitizer.sh` requires GCC's libasan and `LD_PRELOAD`), the differential against the pinned Linux reference binary, and the Linux-only `install.runtime` and `analysis.he.perturbed` tests. `style.audit` registers only when `clang-format` and `ruff` are on `PATH`.
+
+`scripts/mac/build.sh` packages the release with the same Ninja generator as the release preset and bundles the runtime libraries with `dylibbundler`.
 
 ## Windows
 

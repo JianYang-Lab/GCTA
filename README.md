@@ -43,7 +43,7 @@ git submodule update --init
 
 Most dependencies are fetched by CPM. The current source configuration uses Eigen 3.4.0, Boost 1.86.0, Spectra 1.1.0, the zlib 1.3.1 headers, zstd 1.5.6, spdlog 1.15.3, and the SQLite 3.46.0 amalgamation. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference; GSL and Intel MKL must be installed separately when required by the target platform. OpenBLAS is used on AArch64; the runtime backend can also be selected with `GCTA_NUMERIC_BACKEND`.
 
-The build files cover Linux, macOS, and Windows. The regression suite in this checkout is validated on Linux x86-64; other platforms require separate validation.
+The build files cover Linux, macOS, and Windows. The regression suite in this checkout is validated on Linux x86-64. macOS arm64 also builds and runs it, with per-platform baselines and the limitations listed in `docs/build/build.md`; Windows requires separate validation.
 
 #### Configure and build
 
