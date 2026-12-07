@@ -212,8 +212,13 @@ uint64_t get_file_size(FILE* file) {
     if (file == nullptr) {
         return 0;
     }
-    fseek(file, 0, SEEK_END);
-    uint64_t f_size = ftell(file);
+#ifdef _WIN32
+    _fseeki64(file, 0, SEEK_END);
+    uint64_t f_size = _ftelli64(file);
+#else
+    fseeko(file, 0, SEEK_END);
+    uint64_t f_size = ftello(file);
+#endif
     rewind(file);
     return f_size;
 }

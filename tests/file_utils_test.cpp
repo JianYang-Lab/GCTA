@@ -45,6 +45,16 @@ int main() {
 
     const std::filesystem::path directory = std::filesystem::current_path() / "infra_utils_output";
     std::filesystem::create_directories(directory);
+    const auto large_path = directory / "large-sparse.bin";
+    std::ofstream(large_path, std::ios::binary).put('\0');
+    const uint64_t large_file_size = static_cast<uint64_t>(3) << 30;
+    std::filesystem::resize_file(large_path, large_file_size);
+    FILE* large_stream = fopen(large_path.string().c_str(), "rb");
+    if (!large_stream) return fail("large sparse file creation failed");
+    if (get_file_size(large_stream) != large_file_size) return fail("64-bit file size helper failed");
+    if (get_file_byte_size(large_stream) != large_file_size) return fail("64-bit file byte-size helper failed");
+    fclose(large_stream);
+
     const auto input_path = directory / "options.txt";
     const auto first_path = directory / "first.bed";
     const auto second_path = directory / "second.bed";

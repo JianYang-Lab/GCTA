@@ -59,8 +59,13 @@ std::string join_path(const std::string& dir, const std::string& path) {
 
 uint64_t get_file_byte_size(FILE* file) {
     uint64_t f_size;
-    fseek(file, 0, SEEK_END);
-    f_size = ftell(file);
+#ifdef _WIN32
+    _fseeki64(file, 0, SEEK_END);
+    f_size = _ftelli64(file);
+#else
+    fseeko(file, 0, SEEK_END);
+    f_size = ftello(file);
+#endif
     rewind(file);
     return f_size;
 }
