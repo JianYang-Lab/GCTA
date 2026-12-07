@@ -20,6 +20,13 @@ namespace numeric_backend {
 DsyrkFunc dsyrk = &::dsyrk;
 DgemmFunc dgemm = &::dgemm;
 static std::string current_name = "MKL";
+#elif defined(__APPLE__)
+// The Apple prototypes return int like Eigen's declarations, but the
+// Accelerate entry points are Fortran subroutines, so the DsyrkFunc and
+// DgemmFunc types describe the real calling convention.
+DsyrkFunc dsyrk = reinterpret_cast<DsyrkFunc>(&::dsyrk_);
+DgemmFunc dgemm = reinterpret_cast<DgemmFunc>(&::dgemm_);
+static std::string current_name = "SYSTEM";
 #else
 DsyrkFunc dsyrk = &::dsyrk_;
 DgemmFunc dgemm = &::dgemm_;

@@ -764,7 +764,7 @@ reml_analysis::Input<Scalar> make_input(Harness<Scalar>& harness) {
 
 template <typename Scalar>
 Eigen::MatrixXd dense_sparse(const reml_analysis::Sparse<Scalar>& sparse) {
-    return Eigen::MatrixXd(sparse.template toDense().template cast<double>());
+    return Eigen::MatrixXd(sparse.toDense().template cast<double>());
 }
 
 SparseD to_sparse(const Eigen::MatrixXd& dense) {
