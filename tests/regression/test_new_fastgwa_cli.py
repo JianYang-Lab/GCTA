@@ -52,6 +52,8 @@ MODEL_MAGIC = {
 def check_model_magic(outputs, kind):
     suffix, magic = MODEL_MAGIC[kind]
     for output in outputs:
+        if output is None:
+            continue
         assert Path(f"{output}{suffix}").read_bytes()[:4] == magic
 
 

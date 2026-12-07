@@ -117,6 +117,11 @@ def check_pair(
     print(f"Passed typed data equivalence: {name}")
 
 
+def differential_prefix(reference, name):
+    """Artifact prefix of the side that exists: legacy with a reference, typed otherwise."""
+    return f"{name}_legacy" if reference else f"{name}_next"
+
+
 def assert_outputs_differ(work, first_name, second_name, suffix):
     first_bytes = (Path(work) / f"{first_name}{suffix}").read_bytes()
     second_bytes = (Path(work) / f"{second_name}{suffix}").read_bytes()
@@ -532,7 +537,9 @@ def check_artifacts(gcta, work, reference=None):
         threads=4,
     )
     for filtered in ("freq_maf", "freq_max_maf", "freq_geno", "freq_pheno_missing"):
-        assert_outputs_differ(work, "freq_default_legacy", f"{filtered}_legacy", ".frq")
+        assert_outputs_differ(
+            work, differential_prefix(reference, "freq_default"), differential_prefix(reference, filtered), ".frq"
+        )
 
     pair(
         "freq_v1_default",
@@ -594,7 +601,12 @@ def check_artifacts(gcta, work, reference=None):
         FREQ_V1_ARTIFACTS,
         threads=4,
     )
-    assert_outputs_differ(work, "freq_v1_default_legacy", "freq_v1_imput_rsq_legacy", ".freq")
+    assert_outputs_differ(
+        work,
+        differential_prefix(reference, "freq_v1_default"),
+        differential_prefix(reference, "freq_v1_imput_rsq"),
+        ".freq",
+    )
 
     pair(
         "freq_x_default",
@@ -637,7 +649,9 @@ def check_artifacts(gcta, work, reference=None):
         FREQ_ARTIFACTS,
     )
     for filtered in ("freq_x_update_sex", "freq_x_geno", "freq_x_maf", "freq_x_max_maf", "freq_x_pheno"):
-        assert_outputs_differ(work, "freq_x_default_legacy", f"{filtered}_legacy", ".frq")
+        assert_outputs_differ(
+            work, differential_prefix(reference, "freq_x_default"), differential_prefix(reference, filtered), ".frq"
+        )
 
     pair(
         "sum_geno_x_default",
@@ -675,7 +689,9 @@ def check_artifacts(gcta, work, reference=None):
         SUM_ARTIFACTS,
     )
     for filtered in ("sum_geno_x_pheno",):
-        assert_outputs_differ(work, "sum_geno_x_default_legacy", f"{filtered}_legacy", ".sum")
+        assert_outputs_differ(
+            work, differential_prefix(reference, "sum_geno_x_default"), differential_prefix(reference, filtered), ".sum"
+        )
 
     pair(
         "recode_raw",
@@ -765,7 +781,12 @@ def check_artifacts(gcta, work, reference=None):
         ["recode-transposed", "--bfile", prefix, "--pheno", pheno, "--mpheno", 1],
         XMAT_ARTIFACTS,
     )
-    assert_outputs_differ(work, "recodet_default_legacy", "recodet_geno_filters_legacy", ".xmat")
+    assert_outputs_differ(
+        work,
+        differential_prefix(reference, "recodet_default"),
+        differential_prefix(reference, "recodet_geno_filters"),
+        ".xmat",
+    )
 
     pair(
         "raw_illumina_modern_default",

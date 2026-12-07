@@ -387,7 +387,7 @@ def check_artifacts(gcta, work):
         MATRIX_ARTIFACTS,
         threads=4,
     )
-    for side in ("legacy", "next"):
+    for side in ("legacy", "next") if _REFERENCE else ("next",):
         console = (work / f"matrix_chr_autosome_{side}.console").read_text(encoding="utf-8")
         assert "overridden by --chr" in console, console
     check_pair(

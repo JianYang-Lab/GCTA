@@ -105,8 +105,11 @@ def check_artifacts(gcta, work):
         )
         for threads in (1, 4)
     )
-    for prefix in single + multi:
-        assert Path(f"{prefix}.genetdst").read_bytes() == Path(f"{single[0]}.genetdst").read_bytes(), (
+    baseline = single[0] if single[0] is not None else single[1]
+    for prefix in (*single, *multi):
+        if prefix is None:
+            continue
+        assert Path(f"{prefix}.genetdst").read_bytes() == Path(f"{baseline}.genetdst").read_bytes(), (
             f"Thread settings changed the artifact: {prefix}"
         )
     check_pair(gcta, work, "autosome_default", simple_prefix, simple_map, [], threads=4)
