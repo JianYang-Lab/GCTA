@@ -100,6 +100,34 @@ Project-owned libraries, `gcta64` and the test executables enable `-Wshadow` thr
 
 The Linux install rule sets `gcta64`'s install RPATH directly on the target. It contains `$ORIGIN/../lib` and external link directories, including the configured MKL path. `cmake/GCTAInstall.cmake` installs the runtime only: the `gcta64` executable plus the existing platform runtime libraries and resources. No static archives are installed (`dcdflib` and the module targets stay build-only), so every platform's `install(TARGETS)` names `RUNTIME` only, which cannot pull an archive. Linux and macOS still create an empty `lib` directory (`install(DIRECTORY DESTINATION lib)`) because `scripts/hpc/build.sh` copies MKL runtime libraries into the installed `usr/lib` and `scripts/mac/build.sh` passes the installed `lib` to dylibbundler; `tests/install_smoke.cmake` fails `install.runtime` if any `*.a`/`*.lib` shows up under the installed `lib`.
 
+## Platform-specific code
+
+Platform-dependent implementations are encapsulated behind the same interface the rest
+of the tree already calls, so conditional compilation stays in a small set of files:
+
+- `include/infra/numeric_backend.h` and `include/infra/fortran_blas.h`: architecture
+  detection and the BLAS/LAPACK declarations of the selected backend. On Apple the
+  Fortran-style `dsyrk_`/`dgemm_` entry points are declared there instead of including
+  OpenBLAS headers, and `src/infra/numeric_backend.cpp` binds them; callers use
+  `numeric_backend::dsyrk`/`dgemm`.
+- `src/infra/memory_info.cpp`: the process memory counters (`/proc/self/status` on
+  Linux, `getrusage` on Apple). The command layer only asks whether the peak counter
+  is readable (`cli::finish_next`), so no platform check appears above infra.
+- `src/linalg/backends/cpu/`: the CPU kernels. On Apple the folded operator's panel
+  products go through `gcta_linalg::gemm` (Accelerate), because Eigen's own vectorized
+  kernels miscompute them (K23); the public `SymmetricOperator::apply` interface is
+  unchanged.
+
+New platform conditionals belong in those implementation files, not in CLI, workflow,
+analysis, data or the backend-neutral operator layer. Legacy direct BLAS/LAPACK and
+OpenMP calls in analysis and data are the documented exception until their Operator is
+ported (ADR 0001); do not add new ones.
+
+Tests express platform differences without adding platform code to the library:
+per-platform baselines under `tests/baselines/<sys.platform>/` (see `baseline_path` in
+`tests/regression/gcta_runner.py`) and narrowly scoped platform assertions in the
+affected unit tests.
+
 ## Regression requirements
 
 Run tests after each change:
