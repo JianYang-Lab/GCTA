@@ -363,26 +363,6 @@ gcta_add_unit_test(cli.option_file_edges option_file_edges_test LIBRARIES option
 
 gcta_add_unit_test(infra.gzip_stream gzip_stream_test LIBRARIES gcta_infra)
 
-# Temporary migration oracle: compare the original and zstr-backed gzip bytes.
-gcta_add_unit_test(infra.gzip_stream_migration gzip_stream_migration_test LIBRARIES gcta_infra)
-
-add_executable(zfstream_test zfstream_test.cpp)
-gcta_enable_project_warnings(zfstream_test)
-target_include_directories(zfstream_test PRIVATE
-
-    "${CMAKE_SOURCE_DIR}" ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
-target_link_libraries(zfstream_test gcta_infra)
-add_test(NAME infra.zfstream COMMAND zfstream_test)
-set_tests_properties(infra.zfstream PROPERTIES LABELS "unit" TIMEOUT 120)
-
-add_executable(zfstream_edges_test zfstream_edges_test.cpp)
-gcta_enable_project_warnings(zfstream_edges_test)
-target_include_directories(zfstream_edges_test PRIVATE
-    "${CMAKE_SOURCE_DIR}" ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
-target_link_libraries(zfstream_edges_test gcta_infra)
-add_test(NAME infra.zfstream_edges COMMAND zfstream_edges_test)
-set_tests_properties(infra.zfstream_edges PROPERTIES LABELS "unit" TIMEOUT 120)
-
 gcta_add_unit_test(analysis.math_utils math_utils_test
     LIBRARIES gcta_infra dcdflib gcta_stat Eigen3::Eigen Boost::math
     MATH)
@@ -419,10 +399,6 @@ gcta_add_unit_test(data.pheno_covar_internal pheno_covar_internal_test
     LIBRARIES gcta_data optionfile gcta_infra gcta_stat
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
-
-# Compressed output must not depend on how the data is chunked or scheduled.
-gcta_add_unit_test(infra.zfstream_determinism zfstream_determinism_test
-    LIBRARIES gcta_infra Threads::Threads)
 
 # The migrated fastGREML operator library: backend-independent solvers and the
 # CPU folded product. The folded kernel parallelizes over OpenMP panels with

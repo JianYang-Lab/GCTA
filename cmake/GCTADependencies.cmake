@@ -36,8 +36,8 @@ else()
     target_link_libraries(zlib INTERFACE ${GCTA_ZLIB_RUNTIME})
 endif()
 
-# zstr is header-only; keep it on the same zlib target as the legacy streams
-# instead of letting its upstream CMake find a different runtime.
+# zstr is header-only; keep it on the project's zlib target instead of
+# letting its upstream CMake find a different runtime.
 CPMAddPackage(
     NAME zstr
     GITHUB_REPOSITORY mateidavid/zstr

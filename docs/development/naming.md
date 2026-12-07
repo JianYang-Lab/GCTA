@@ -93,8 +93,7 @@ this list.
   findings. The configuration excludes third-party headers and preserves the
   legacy `Logger::Log`/`Logger::GetLogger` API, the platform-detecting
   `GCTA_ARCH_*`/`GCTA_CPU_*` macros, the POSIX compatibility macro in
-  `include/infra/aligned_memory.hpp`, the zlib-contrib `gz*` stream types in
-  `zfstream.h` and the ABI interposition symbol in
+  `include/infra/aligned_memory.hpp` and the ABI interposition symbol in
   `tests/random_device_determinism.cpp`.
 - Python files follow the same snake_case convention, formatted and linted by
   `ruff` with the root `ruff.toml`.
