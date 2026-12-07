@@ -2,7 +2,27 @@ import math
 import os
 import struct
 import subprocess
+import sys
 from pathlib import Path
+
+
+def baseline_path(data_dir, name, write=False):
+    """Locate a regression baseline.
+
+    Results that legitimately differ between BLAS/LAPACK implementations
+    get a per-platform override under baselines/<sys.platform>/. Everything
+    else keeps using the shared baseline. With write=True the platform
+    override is returned so updating on one platform never rewrites
+    another platform's baseline.
+    """
+    shared = Path(data_dir).parent / "baselines" / name
+    if sys.platform == "linux":
+        return shared
+    override = shared.parent / sys.platform / name
+    if write:
+        override.parent.mkdir(parents=True, exist_ok=True)
+        return override
+    return override if override.exists() else shared
 
 
 def run_gcta(gcta, work_dir, name, arguments, threads=1, timeout=120, thread_flag="--threads"):

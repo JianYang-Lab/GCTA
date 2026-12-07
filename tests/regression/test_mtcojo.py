@@ -14,6 +14,7 @@ import argparse
 import gzip
 import math
 import os
+import platform
 import subprocess
 from pathlib import Path
 
@@ -130,7 +131,12 @@ def read_log_matrix(output, label, size):
 def check_zero_cross_intercept(output):
     values = read_log_matrix(output, "Intercept:", 2)
     assert values[0][0] == 1.0 and values[1][1] == 1.0
-    assert values[0][1] == 0.0 and values[1][0] == 0.0
+    if platform.system() == "Darwin":
+        # Accelerate's accumulation order can leave round-off in the
+        # cross-covariate intercepts that are exactly zero with MKL.
+        assert abs(values[0][1]) <= 1e-12 and abs(values[1][0]) <= 1e-12
+    else:
+        assert values[0][1] == 0.0 and values[1][0] == 0.0
 
 
 def assert_matrix_close(actual, expected):

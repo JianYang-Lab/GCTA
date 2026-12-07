@@ -15,7 +15,7 @@ import os
 import struct
 from pathlib import Path
 
-from gcta_runner import read_table, run_gcta
+from gcta_runner import baseline_path, read_table, run_gcta
 from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 
@@ -94,9 +94,9 @@ def run_scenario(gcta, work_dir, scenario, threads):
     return binary_path, snpinfo_path
 
 
-def compare_baseline(binary, snpinfo, baseline, scenario):
+def compare_baseline(binary, snpinfo, data_dir, scenario):
     for actual, name in ((binary, "bin"), (snpinfo, "snpinfo")):
-        expected = Path(baseline) / f"{scenario}.{name}"
+        expected = baseline_path(data_dir, f"{scenario}.{name}")
         actual_data = actual.read_bytes()
         expected_data = expected.read_bytes()
         assert actual_data == expected_data, f"Output differs from baseline: {actual}"
@@ -121,10 +121,10 @@ def main():
     single = run_scenario(args.gcta, Path(args.work) / "single", args.scenario, 1)
     if args.update_baselines:
         for path in single:
-            (baseline / f"{args.scenario}.{path.suffix[1:]}").write_bytes(path.read_bytes())
+            baseline_path(args.data, f"{args.scenario}.{path.suffix[1:]}", write=True).write_bytes(path.read_bytes())
     multi = run_scenario(args.gcta, Path(args.work) / "multi", args.scenario, 4)
-    compare_baseline(*single, baseline, args.scenario)
-    compare_baseline(*multi, baseline, args.scenario)
+    compare_baseline(*single, args.data, args.scenario)
+    compare_baseline(*multi, args.data, args.scenario)
     print(f"Passed binary output regression scenario: {args.scenario}")
 
 

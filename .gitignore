@@ -33,5 +33,5 @@ compile_commands.json
 *.db
 *.tar
 *.zip
-!tests/baselines/*.bin
-!tests/baselines/*.id
+!tests/baselines/**/*.bin
+!tests/baselines/**/*.id

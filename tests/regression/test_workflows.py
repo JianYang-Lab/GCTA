@@ -15,7 +15,7 @@ import math
 import os
 from pathlib import Path
 
-from gcta_runner import assert_tables_close, read_table, run_gcta
+from gcta_runner import assert_tables_close, baseline_path, read_table, run_gcta
 from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 
@@ -330,16 +330,16 @@ def assert_nofilter_close(actual, expected):
     assert_tables_close(actual_temporary, expected_temporary)
 
 
-def compare_outputs(actual, baseline, scenario):
+def compare_outputs(actual, data_dir, scenario):
     for name, actual_path in actual.items():
-        baseline_path = Path(baseline) / name
-        assert baseline_path.exists(), f"Missing baseline: {baseline_path}"
+        expected = baseline_path(data_dir, name)
+        assert expected.exists(), f"Missing baseline: {expected}"
         if scenario == "pca" and name.endswith(".eigenvec"):
-            assert_eigenvectors_close(actual_path, baseline_path)
+            assert_eigenvectors_close(actual_path, expected)
         elif scenario == "fastgwa_lr_nofilter":
-            assert_nofilter_close(actual_path, baseline_path)
+            assert_nofilter_close(actual_path, expected)
         else:
-            assert_tables_close(actual_path, baseline_path)
+            assert_tables_close(actual_path, expected)
 
 
 def assert_mlma_loco_covar_parity(work_dir):
@@ -370,12 +370,12 @@ def main():
     single = run_workflow(args.gcta, args.data, Path(args.work) / "single", args.scenario, 1)
     if args.update_baselines:
         for name, path in single.items():
-            (baseline / name).write_bytes(path.read_bytes())
+            baseline_path(args.data, name, write=True).write_bytes(path.read_bytes())
     multi = run_workflow(args.gcta, args.data, Path(args.work) / "multi", args.scenario, 4)
     if args.scenario == "mlma_loco":
         assert_mlma_loco_covar_parity(args.work)
-    compare_outputs(single, baseline, args.scenario)
-    compare_outputs(multi, baseline, args.scenario)
+    compare_outputs(single, args.data, args.scenario)
+    compare_outputs(multi, args.data, args.scenario)
     print(f"Passed workflow regression scenario: {args.scenario}")
 
 

@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from gcta_runner import assert_tables_close, run_gcta
+from gcta_runner import assert_tables_close, baseline_path, run_gcta
 from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 
@@ -87,7 +87,7 @@ def main():
     parser.add_argument("--update-baselines", action="store_true")
     args = parser.parse_args()
     baseline_scenario = "model_lr" if args.scenario == "model_lr_reordered" else args.scenario
-    baseline = Path(args.data).parent / "baselines" / f"{baseline_scenario}.fastGWA"
+    baseline = baseline_path(args.data, f"{baseline_scenario}.fastGWA", write=args.update_baselines)
     single = run_roundtrip(args.gcta, Path(args.work) / "single", args.scenario, 1)
     if args.update_baselines:
         baseline.write_bytes(single[0].read_bytes())
