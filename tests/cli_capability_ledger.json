@@ -6276,12 +6276,19 @@
         },
         "fst": {
           "spelling": "fst",
-          "syntax": "gcta64 fst --sub-popu <file> [options]",
+          "syntax": "gcta64 fst --subpopulation-file <file> [options]",
           "required_options": [
             "--out"
           ],
           "options": {
             "--sub-popu": {
+              "values": [
+                "<file>"
+              ],
+              "default": null,
+              "config": "alias of --subpopulation-file"
+            },
+            "--subpopulation-file": {
               "values": [
                 "<file>"
               ],
@@ -6527,7 +6534,7 @@
         {
           "id": "fst-requires-groups",
           "legacy": "Fst without --sub-popu failed only after genotype loading while trying to read an empty filename",
-          "resolution": "require --sub-popu at parse time; invalid contents remain workflow runtime failures",
+          "resolution": "require --subpopulation-file (alias --sub-popu) at parse time; invalid contents remain workflow runtime failures",
           "oracle_tests": [
             "cli.population_cli",
             "cli.typed_population_pc.errors"
@@ -7177,7 +7184,21 @@
               "default": 20,
               "config": "acat_func min_sample"
             },
+            "--out-file": {
+              "values": [
+                "<filename>"
+              ],
+              "default": null,
+              "config": "alias of --out (runtime_.out_, exact file name)"
+            },
             "--wind": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "alias of --window-bp (acat_func extend_len in bp)"
+            },
+            "--window-bp": {
               "range": {
                 "min": 0
               },

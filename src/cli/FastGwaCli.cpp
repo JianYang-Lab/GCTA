@@ -66,7 +66,8 @@ void add_fastgwa_input_options(CLI::App& app, FastGwaCommand& command) {
         ->check(CLI::Range(0.0, 1.0));
     app.add_option("--info", command.genotype_.info_, "Filter SNPs below this imputation info score")
         ->check(CLI::Range(0.0, 1.0));
-    app.add_option("--dc", command.genotype_.dc_, "Dosage compensation: -1 equal variance, 0 none, 1 full")
+    app.add_option("--dc", command.genotype_.dc_,
+                   "Dosage compensation factor in [-1, 1] (-1 equal variance, 0 none, 1 full)")
         ->check(CLI::Range(-1.0, 1.0));
     app.add_option("--hard-call-thresh", command.genotype_.hard_call_thresh_,
                    "Dosage-to-hard-call threshold of the BGEN input")
@@ -252,7 +253,6 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
     const bool has_envir_options = used == lr || used == mlm;
     const CLI::Option* sample = used->get_option("--sample");
     const CLI::Option* maf = used->get_option("--maf");
-    const CLI::Option* max_maf = used->get_option("--max-maf");
     const CLI::Option* geno = used->get_option("--geno");
     const CLI::Option* info = used->get_option("--info");
     const CLI::Option* dc = used->get_option("--dc");
@@ -306,14 +306,7 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
     if (error.empty()) {
         error = non_finite_error(maf, "--maf must be a finite value in [0, 0.5]", command.input_.maf_);
     }
-    if (error.empty() && max_maf->count() > 0) {
-        if (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ < 0.0 ||
-            command.input_.max_maf_ > 0.5) {
-            error = "--max-maf must be a finite value in [0, 0.5]";
-        } else if (command.input_.maf_ > command.input_.max_maf_) {
-            error = "--max-maf must not be smaller than --maf";
-        }
-    }
+    if (error.empty()) error = validate_maf_options(*used, command.input_);
     if (error.empty()) {
         error = non_finite_error(geno, "--geno must be a finite value in [0, 1]", command.genotype_.geno_);
     }

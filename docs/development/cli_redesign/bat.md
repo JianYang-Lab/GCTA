@@ -62,14 +62,15 @@ legacy gene-before-set-before-segment trigger precedence.
 
 ACAT requires existing gene/SNP list files. `--max-maf` is finite and in
 `(0, 0.5]`, default 0.01; `--min-mac` is a nonnegative integer, default 20;
-`--wind` is a nonnegative integer bp extension, default 0. The runner calls
-`acat_func` directly with those values.
+`--window-bp` (alias `--wind`) is a nonnegative integer bp extension, default
+0. `--out` has the explicit `--out-file` alias; both name the exact output
+file. The runner calls `acat_func` directly with those values.
 
-Unlike every genotype-based typed command, ACAT `--out` is the complete output
-filename, not a prefix. It creates no `<out>.log`, opens no normal GCTA log, and
-does not expose `--threads` or genotype filters. Help/usage/runtime exit codes
-remain 0/2/1, respectively; runtime failures from `acat_func` retain their
-diagnostics without adding normal log semantics.
+Unlike every genotype-based typed command, ACAT `--out` (or `--out-file`) is
+the complete output filename, not a prefix. It creates no `<out>.log`, opens no
+normal GCTA log, and does not expose `--threads` or genotype filters.
+Help/usage/runtime exit codes remain 0/2/1, respectively; runtime failures
+from `acat_func` retain their diagnostics without adding normal log semantics.
 
 ## Verification
 

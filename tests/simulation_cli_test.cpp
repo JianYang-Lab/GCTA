@@ -172,6 +172,9 @@ void check_non_finite(const TempFiles& files) {
         expect_usage_error("max-maf " + value, extend(qt_base(files), {"--max-maf", value}));
         expect_usage_error("seed " + value, extend(qt_base(files), {"--seed", value}));
     }
+    expect_usage_error("max-maf above half", extend(qt_base(files), {"--max-maf", "0.6"}));
+    expect_usage_error("maf above max-maf",
+                       extend(qt_base(files), {"--maf", "0.4", "--max-maf", "0.2"}));
 }
 
 void check_help() {

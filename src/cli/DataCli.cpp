@@ -172,7 +172,7 @@ bool has_legacy_marker_filter(const CLI::App& used) {
 }
 
 std::string float_error(const CLI::App& used, const DataCommand& command) {
-    std::string error = validate_maf_options(used, command.input_, true);
+    std::string error = validate_maf_options(used, command.input_);
     if (!error.empty()) return error;
     if (given_count(used, "--geno") > 0 &&
         (!std::isfinite(command.geno_rate_) || command.geno_rate_ < 0.0 ||
@@ -246,7 +246,7 @@ std::string validate_command(const CLI::App& used, DataCommand& command) {
                                 given_count(used, "--pheno") > 0 || given_count(used, "--mpheno") > 0;
     if (command.action_ == DataAction::MakeBed && metadata_given &&
         (dosage_given || has_legacy_marker_filter(used) || bgen_given)) {
-        return "--bim, --fam, --pheno and --mpheno require the v2 PLINK make-bed path";
+        return "--bim, --fam, --pheno and --mpheno cannot be combined with dosage or region filters";
     }
     // main() registers Marker before choosing v2 or legacy dispatch, so this
     // dynamic chromosome bound applies even when a data action later uses the
@@ -372,13 +372,11 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
         {test_covar, DataAction::TestCovar},
     };
     std::vector<CLI::App*> action_apps;
-    std::vector<const CLI::App*> action_help;
     for (const auto& entry : actions) {
         action_apps.push_back(entry.first);
-        action_help.push_back(entry.first);
     }
 
-    if (!parse_app_with_help(app, argc, argv, action_help, result.exit_code_,
+    if (!parse_app_with_help(app, argc, argv, action_apps, result.exit_code_,
                              result.help_text_, result.error_message_)) {
         return result;
     }

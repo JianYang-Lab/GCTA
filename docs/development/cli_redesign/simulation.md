@@ -30,8 +30,8 @@ accepted inside the new command.
 The commands use the established `--keep`, `--remove`, `--extract`,
 `--exclude`, `--chr`, `--autosome`, `--autosome-num`, `--maf`, `--max-maf`,
 `--update-ref-allele`, `--update-freq` and `--threads` options with the shared
-loader semantics. `--maf` is finite in `[0,0.5]`, `--max-maf` is finite and
-positive, and `--autosome-num` is in `[1,100]`.
+loader semantics. `--maf` is finite in `[0,0.5]`, `--max-maf` is finite in
+`(0,0.5]`, `--maf` cannot exceed `--max-maf`, and `--autosome-num` is in `[1,100]`.
 
 ## Simulation options
 

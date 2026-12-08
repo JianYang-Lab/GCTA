@@ -74,8 +74,8 @@ not hidden or repaired by this CLI work.
 The shared filter slice is `--keep`, `--remove`, `--extract`, `--exclude`,
 `--chr`, `--autosome`, `--autosome-num`, `--update-ref-allele`, `--update-freq`
 and `--update-sex`. Defaults and file semantics are those of the
-v2 readers. `--maf` and `--max-maf` are finite values in `[0, 0.5]`, with
-`min <= max`; their defaults are 0 and 0.5. `--geno` and `--info` are in
+v2 readers. `--maf` is finite in `[0, 0.5]` and `--max-maf` is finite in
+`(0, 0.5]`, with `--maf <= --max-maf`; their defaults are 0 and 0.5. `--geno` and `--info` are in
 `[0, 1]` and default to 1 and 0. `--dc` is in `[-1, 1]` and defaults to -1.
 Explicit `--maf 0` or `--geno 0` has the legacy side effect of enabling
 `--nofilter`; an unset zero default does not.

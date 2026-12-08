@@ -15,7 +15,7 @@
 
     gcta64 paa <ancestral-file> [options]
     gcta64 ibc [--all] [options]
-    gcta64 fst --sub-popu <file> [options]
+    gcta64 fst --subpopulation-file <file> [options]
     gcta64 pc load <pc-file> [options]
     gcta64 pc project <project-file> <pc-count> [options]
     gcta64 gwas-adj-pc <pc-file> <list-file> [options]
@@ -48,8 +48,9 @@ legacy `--ibc-all` trigger. Both forms write `<out>.ibc`.
 
 ### `fst`
 
-`--sub-popu <file>` is required and maps to `subpopulation_file_`. Moving the
-legacy empty-file runtime failure to a usage error makes the required grouping
+`--subpopulation-file <file>` is required and maps to `subpopulation_file_`;
+`--sub-popu` remains its backward-compatible alias. Moving the legacy
+empty-file runtime failure to a usage error makes the required grouping
 explicit. The primary artifact is `<out>.fst`.
 
 ### `pc load`
@@ -84,7 +85,7 @@ case. The known nondeterminism is not fixed or normalized by this CLI slice.
 | `--paa <file>` | `paa <file>` |
 | `--ibc` | `ibc` |
 | `--ibc-all` | `ibc --all` |
-| `--fst --sub-popu <file>` | `fst --sub-popu <file>` |
+| `--fst --sub-popu <file>` | `fst --subpopulation-file <file>` (alias `--sub-popu`) |
 | `--pc-loading <prefix>` | `pc load <prefix>`; also the PC prefix of `gwas-adj-pc` |
 | `--project-loading <prefix> <n>` | `pc project <prefix> <n>` |
 | `--gwas-adj-pc <list>` | `gwas-adj-pc <pc-prefix> <list>` |

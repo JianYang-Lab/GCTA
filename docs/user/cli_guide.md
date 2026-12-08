@@ -13,19 +13,62 @@ gcta64 <command> [subcommand] [positionals] [options]
 gcta64 --help
 gcta64 <command> --help
 gcta64 <command> <subcommand> --help
+gcta64 <command> [subcommand] <positionals> --config <file>
 ```
 
 - Command words and option names are lower-kebab-case (`load-model`,
   `--window-kb`).
+- `--config <file>` loads options from a TOML or INI-style file on every
+  command family. The option may appear before or after the action; keys
+  without a section apply to the selected action, while explicit
+  `[section]` headers address a nested command. Command-line options always
+  override config values; a missing or unreadable file and an unknown key are
+  usage errors (exit 2).
 - Help exits 0 without creating a log.
 - Parse and usage errors exit 2 before a log is created or data is read.
 - Runtime analysis failures exit 1 and keep the existing diagnostics in
   `<out>.log`.
 - Every command that writes results requires `--out <prefix>`. The standalone
-  ACAT command is the exception: its `--out` is the complete output filename.
+  ACAT command is the exception: its `--out` (alias `--out-file`) is the
+  complete output filename.
 - `--threads <n>` accepts `[1, 1000]`. When omitted, `OMP_NUM_THREADS` is
   used, otherwise 1. ACAT has no `--threads` option. `--verbose` prints the
   peak and virtual memory report after a successful run.
+
+## Configuration files and shell completion
+
+Options can be stored in a TOML file (or an INI-style `key = value` file) and
+loaded with `--config <file>`:
+
+```toml
+# reml.toml -- keys without a section apply to the selected action
+grm = "out/grm"
+pheno = "data/pheno.txt"
+out = "out/reml"
+threads = 4
+```
+
+```sh
+gcta64 reml univariate --config reml.toml
+gcta64 reml --config reml.toml univariate   # same file, option before the action
+gcta64 reml univariate --config reml.toml --threads 8  # CLI overrides the file
+```
+
+A file may also group keys under the action that owns them, for example
+`[univariate]` or `[build]`. Configuration keys are option names without the
+leading `--`; flags take `true`/`false`.
+
+Shell completion definitions for Bash and Zsh live in
+`scripts/completions/gcta64.bash` and `scripts/completions/gcta64.zsh`:
+
+```sh
+source scripts/completions/gcta64.bash
+```
+
+```zsh
+autoload -Uz compinit && compinit
+source scripts/completions/gcta64.zsh
+```
 
 ## Command tree
 
@@ -46,7 +89,7 @@ parsers in `src/cli/*Cli.cpp`.
 | `ld` | `matrix`, `blocks <snp-list>`, `prune <rsq>`, `score`, `score-multi <set-list>`, `score-region [size]`, `max-rsq` | LD matrix, LD blocks, pruning, LD scores and maximum pairwise r² |
 | `paa` | *(no subcommand)* | Proportion of ancestral alleles from an ancestral-allele file |
 | `ibc` | *(no subcommand)* | Inbreeding coefficients (`--all` for every estimator) |
-| `fst` | *(no subcommand)* | Fst from `--sub-popu` groups |
+| `fst` | *(no subcommand)* | Fst from `--subpopulation-file` groups (`--sub-popu` remains an alias) |
 | `pc` | `load <pc-file>`, `project <project-file> <pc-count>` | SNP loadings from PCs and sample projection |
 | `gwas-adj-pc` | *(no subcommand)* | PC adjustment of GWAS summary statistics |
 | `gsmr` | *(no subcommand)* | GSMR over `<exposure-list> <outcome-list>` |
@@ -137,7 +180,7 @@ binary accepts the left column; the typed binary accepts the right column.
 | `--fastBAT-wind`, `--fastBAT-ld-cutoff`, `--fastBAT-write-snpset` | `--window-kb`, `--ld-cutoff`, `--write-snpset` |
 | `--mBAT-combo` + `--mBAT-gene-list` / `--mBAT-set-list` | `mbat gene <ma> <gene-list>` / `mbat set <ma> <set-list>` |
 | `--mBAT-wind`, `--mBAT-ld-cutoff`, `--mBAT-svd-gamma`, `--mBAT-print-all-p`, `--mBAT-write-snpset` | `--window-kb`, `--ld-cutoff`, `--svd-gamma`, `--print-all-p`, `--write-snpset` |
-| `--acat` | `acat --gene-list <file> --snp-list <file> --out <file>` |
+| `--acat` | `acat --gene-list <file> --snp-list <file> --out <file>` (or `--out-file`) |
 | `--gsmr-file <exposure> <outcome>` | `gsmr <exposure-list> <outcome-list>` |
 | `--mtcojo-file <traits>` | `mtcojo <trait-list>` |
 | `--gsmr-direction`, `--gsmr-so`, `--gsmr-snp-min`, `--mtcojo-bxy` | `--direction`, `--sample-overlap`, `--snp-min`, `--bxy-file` |
@@ -146,7 +189,7 @@ binary accepts the left column; the typed binary accepts the right column.
 | `--project-loading <prefix> <n>` | `pc project <project-file> <pc-count>` |
 | `--gwas-adj-pc <list>` | `gwas-adj-pc <pc-file> <list-file>` |
 | `--gwas-adj-pc-wind <kb>` | `gwas-adj-pc --window-kb <kb>` |
-| `--paa <file>`, `--ibc`, `--ibc-all`, `--fst` | `paa <file>`, `ibc`, `ibc --all`, `fst --sub-popu <file>` |
+| `--paa <file>`, `--ibc`, `--ibc-all`, `--fst` | `paa <file>`, `ibc`, `ibc --all`, `fst --subpopulation-file <file>` |
 | `--ld <snp-list>` | `ld blocks <snp-list>` |
 | `--ld-pruning <rsq>` | `ld prune <rsq>` |
 | `--ld-score`, `--ld-score-multi <list>`, `--ld-score-region [size]`, `--ld-max-rsq` | `ld score`, `ld score-multi <set-list>`, `ld score-region [size]`, `ld max-rsq` |
@@ -187,9 +230,8 @@ parser and are not carried over.
   the single conversion to bp.
 - `--chr` is in `[1, 100]` on the shared slice; `--autosome-num` is in
   `[1, 100]` and defaults to 22.
-- `--maf` is in `[0, 0.5]`; `--max-maf` is finite and greater than zero. The
-  exact upper bounds differ slightly by family and are listed in the family
-  specifications under `docs/development/cli_redesign/`.
+- `--maf` is in `[0, 0.5]`; `--max-maf` is finite and in `(0, 0.5]` on every
+  family that accepts both, and `--maf` may not exceed `--max-maf`.
 - The family specification pages in `docs/development/cli_redesign/` are the
   complete per-command reference for options, defaults, artifacts and error
   contracts.
@@ -211,6 +253,6 @@ gcta64 cojo select --bfile data/geno --summary-file data/summary.ma --out out/co
 # BGEN to PLINK
 gcta64 data make-bed --bgen data/chr1.bgen --sample data/chr1.sample --out out/chr1
 
-# ACAT over gene and SNP lists; --out is the exact output file
+# ACAT over gene and SNP lists; --out/--out-file is the exact output file
 gcta64 acat --gene-list data/genes.txt --snp-list data/snps.txt --out out/acat.csv
 ```

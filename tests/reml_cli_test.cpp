@@ -327,11 +327,41 @@ void check_usage_errors(const TempFiles& files) {
     check(dc_with_sex.should_run_, "dc with update-sex must parse: " + dc_with_sex.error_message_);
 }
 
+void check_config_file(const TempFiles& files) {
+    const std::filesystem::path config = files.directory_ / "reml_config.toml";
+    {
+        std::ofstream stream(config);
+        stream << "grm = \"grm\"\n"
+               << "pheno = \"" << path_text(files.pheno_) << "\"\n"
+               << "out = \"config_out\"\n"
+               << "threads = 2\n";
+    }
+
+    const cli::RemlParseResult after_action =
+        parse({"reml", "univariate", "--config", path_text(config)});
+    check(after_action.should_run_, "config after action: " + after_action.error_message_);
+    check(after_action.command_.grm_.grm_file_ == "grm", "config after action: grm");
+    check(after_action.command_.runtime_.out_ == "config_out", "config after action: out");
+    check(after_action.command_.runtime_.threads_ == 2, "config after action: threads");
+
+    const cli::RemlParseResult before_action =
+        parse({"reml", "--config", path_text(config), "univariate"});
+    check(before_action.should_run_, "config before action: " + before_action.error_message_);
+    check(before_action.command_.runtime_.out_ == "config_out", "config before action: out");
+
+    const cli::RemlParseResult overridden = parse(
+        {"reml", "univariate", "--config", path_text(config), "--out", "cli_out", "--threads", "4"});
+    check(overridden.should_run_, "config CLI override: " + overridden.error_message_);
+    check(overridden.command_.runtime_.out_ == "cli_out", "config CLI override: out");
+    check(overridden.command_.runtime_.threads_ == 4, "config CLI override: threads");
+}
+
 void check_help() {
     const cli::RemlParseResult root = parse({"reml", "--help"});
     check(!root.should_run_ && root.exit_code_ == 0, "root help: exit code 0 expected");
     check(!root.help_text_.empty(), "root help: help text expected");
     check(root.help_text_.find("univariate") != std::string::npos, "root help: mentions the action");
+    check(root.help_text_.find("--config") != std::string::npos, "root help: lists --config");
 
     const cli::RemlParseResult univariate = parse({"reml", "univariate", "--help"});
     check(!univariate.should_run_ && univariate.exit_code_ == 0, "univariate help: exit code 0 expected");
@@ -567,6 +597,7 @@ int main() {
     check_resolution_rules();
     check_non_finite_rejections();
     check_usage_errors(files);
+    check_config_file(files);
     check_help();
     check_bivariate_defaults();
     check_bivariate_explicit_mapping(files);

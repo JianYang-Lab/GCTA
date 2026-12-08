@@ -2,9 +2,8 @@
 
 """Additional `data freq`/`recode-transposed` option-error branches.
 
-The value-range and spelling rejections of the shared loader options are
-parse-time usage errors on the typed actions (exit 2, no log); the crossed
-MAF band stays a runtime loader failure with the legacy diagnostic.
+The value-range, spelling and crossed MAF-band rejections of the shared loader
+options are parse-time usage errors on the typed actions (exit 2, no log).
 """
 
 import argparse
@@ -13,7 +12,6 @@ import subprocess
 from pathlib import Path
 
 from plink import synthetic_markers, write_plink
-from test_errors import expect_error
 
 SCENARIOS = ("option_errors",)
 
@@ -48,17 +46,6 @@ def expect_rejection(gcta, work, name, arguments):
     assert "Accepted options:" not in result.stdout, f"{name}: unexpected legacy fallback"
 
 
-def expect_runtime_error(gcta, work, name, arguments, diagnostic):
-    """A runtime loader failure: nonzero exit with the legacy diagnostic."""
-    work = Path(work)
-    try:
-        expect_error(gcta, work, name, [*arguments, "--out", work / name])
-    finally:
-        console = (work / f"{name}.console").read_text(encoding="utf-8")
-        assert "Accepted options:" not in console, f"Unexpected legacy fallback: {name}"
-    assert diagnostic in console, f"Missing diagnostic {diagnostic!r} for {name}:\n{console}"
-
-
 def check_option_errors(gcta, work):
     work = Path(work)
     prefix = make_fixture(work)
@@ -85,14 +72,12 @@ def check_option_errors(gcta, work):
         "recodet_unknown",
         ["data", "recode-transposed", "--bfile", prefix, "--method", "bogus", "--out", "recodet_unknown"],
     )
-    # The crossed MAF band is not a parse rule of the data actions; the
-    # shared loader keeps its runtime diagnostic.
-    expect_runtime_error(
+    # The crossed MAF band is a parse rule shared by every family.
+    expect_rejection(
         gcta,
         work / "errors",
         "maf_crossed",
-        ["data", "freq", "--bfile", prefix, "--maf", 0.4, "--max-maf", 0.2],
-        "--max-maf can't be smaller than that for --min-maf",
+        ["data", "freq", "--bfile", prefix, "--maf", 0.4, "--max-maf", 0.2, "--out", "maf_crossed"],
     )
 
 

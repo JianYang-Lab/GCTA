@@ -280,7 +280,7 @@ void run_ld_command(const cli::LdCommand& command) {
     LDWorkflow::Options options;
     switch (command.action_) {
     case cli::LdAction::Matrix:
-        LOGGER.e(0, "LD matrix must use the parameterized v2 process_main.");
+        LOGGER.e(0, "LD matrix must use the dedicated LD matrix runner.");
         break;
     case cli::LdAction::Blocks:
         options.operation_ = LDWorkflow::Operation::Blocks;

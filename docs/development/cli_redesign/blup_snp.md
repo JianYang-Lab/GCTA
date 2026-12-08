@@ -28,7 +28,7 @@
 | `--extract`, `--exclude` | SNP ID files | off | `input_.extract_file_`, `input_.exclude_file_` |
 | `--chr`, `--autosome` | chromosome selection | off | `input_.chr_`, `input_.autosome_` |
 | `--maf` | real, finite `[0, 0.5]` | 0 | `input_.maf_` |
-| `--max-maf` | real, finite `> 0` | 0 (off) | `input_.max_maf_` |
+| `--max-maf` | real, finite `(0, 0.5]` | 0 (off) | `input_.max_maf_` |
 | `--update-ref-allele`, `--update-freq` | marker update files | off | `input_.update_ref_allele_file_`, `input_.update_freq_file_` |
 | `--update-sex` | sample sex update file | off | `input_.update_sex_file_` |
 | `--autosome-num` | integer `[1,100]` | 22 | `input_.autosome_num_` |
@@ -42,8 +42,8 @@ Help exits 0; help and usage errors return before a log file is created or
 any data is read, and usage errors exit 2. Runtime analysis errors keep the
 workflow diagnostics and exit 1 with a log. Real-valued options reject NaN,
 Inf and overflow, including values that the CLI11 range validators cannot
-reject by themselves (`--max-maf` additionally rejects values that are not
-greater than zero).
+reject by themselves (`--max-maf` additionally rejects values outside
+`(0, 0.5]`, and `--maf` cannot exceed `--max-maf`).
 
 ## Dosage rules
 

@@ -87,7 +87,7 @@ std::string validate_common(const CLI::App& app, MrCommand& command,
     if (!finite(options.ld_fdr_thresh_)) return "--gsmr-ld-fdr must be a finite value in [0, 1]";
     if (!finite(options.clump_wind_size_)) return "--clump-kb must be a finite value in [0, 1000000]";
     if (!finite(options.clump_r2_thresh_)) return "--clump-r2 must be a finite value in [0, 1]";
-    return validate_maf_options(app, command.input_, true, true);
+    return validate_maf_options(app, command.input_);
 }
 
 } // namespace

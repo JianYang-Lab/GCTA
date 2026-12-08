@@ -51,7 +51,8 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
         // The raw --fst dispatch accepted the dosage sources through the
         // shared data slice; paa/ibc did not.
         add_dosage_input_options(app, command.input_, command.dosage_, dosage_values);
-        app.add_option("--sub-popu", command.subpopulation_file_, "File of FID, IID and subpopulation labels")
+        app.add_option("--subpopulation-file,--sub-popu", command.subpopulation_file_,
+                       "File of FID, IID and subpopulation labels")
             ->required()
             ->check(CLI::ExistingFile);
     } else if (family == "gwas-adj-pc") {

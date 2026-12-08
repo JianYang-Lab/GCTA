@@ -315,6 +315,9 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("max-maf nan", extend(base_arguments(), {"--max-maf", "nan"}));
     expect_usage_error("max-maf inf", extend(base_arguments(), {"--max-maf", "inf"}));
     expect_usage_error("max-maf zero", extend(base_arguments(), {"--max-maf", "0"}));
+    expect_usage_error("max-maf above half", extend(base_arguments(), {"--max-maf", "0.6"}));
+    expect_usage_error("maf above max-maf",
+                       extend(base_arguments(), {"--maf", "0.4", "--max-maf", "0.2"}));
     expect_usage_error("chr zero", extend(base_arguments(), {"--chr", "0"}));
     expect_usage_error("missing pheno file",
                        extend({"mlma", "model", "--bfile", "data", "--out", "out"},

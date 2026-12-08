@@ -58,6 +58,8 @@ void check_root_help() {
     expect_contains(help, "test-covar");
     expect_contains(help, "-h, --help");
     expect_contains(help, "-V, --version");
+    expect_contains(help, "--config <file>");
+    expect_contains(help, "INI/TOML configuration file");
     expect_contains(help, "Genotype data and relationship matrices:");
     expect_contains(help, "Association analysis:");
     expect_contains(help, "Heritability and variance components:");
@@ -116,6 +118,20 @@ void check_typo_suggestions() {
     check(unknown_command_hint_for("", {""}).empty(), "empty command unexpectedly got a hint");
 }
 
+std::vector<char*> make_argv(std::vector<std::string>& tokens) {
+    std::vector<char*> argv;
+    argv.reserve(tokens.size());
+    for (std::string& token : tokens) argv.push_back(token.data());
+    return argv;
+}
+
+void check_config_without_command() {
+    std::vector<std::string> tokens = {"gcta64", "--config", "cfg.toml"};
+    std::vector<char*> argv = make_argv(tokens);
+    check(cli::run_next(static_cast<int>(argv.size()), argv.data()) == 2,
+          "--config without a command must exit 2");
+}
+
 } // namespace
 
 int main() {
@@ -123,5 +139,6 @@ int main() {
     check_version();
     check_retired_flag_hints();
     check_typo_suggestions();
+    check_config_without_command();
     return failures == 0 ? 0 : 1;
 }

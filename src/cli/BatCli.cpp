@@ -65,12 +65,14 @@ BatParseResult parse_bat_command(int argc, char* argv[]) {
         app.add_option("--snp-list", command.snp_list_file_, "Summary SNP list file")
             ->required()
             ->check(CLI::ExistingFile);
-        app.add_option("--out", command.runtime_.out_, "Exact output CSV file name, not a prefix")
+        app.add_option("--out,--out-file", command.runtime_.out_,
+                       "Exact output CSV file name, not a prefix")
             ->required();
         app.add_option("--max-maf", command.max_maf_, "Aggregate only SNPs with AF at or below this threshold");
         app.add_option("--min-mac", command.min_mac_, "Aggregate only SNPs with at least this minor allele count")
             ->check(CLI::Range(0, std::numeric_limits<int>::max()));
-        app.add_option("--wind", command.window_size_, "Extend every gene by this many base pairs on each side")
+        app.add_option("--window-bp,--wind", command.window_size_,
+                       "Extend every gene by this many base pairs on each side")
             ->check(CLI::Range(0, std::numeric_limits<int>::max()));
     } else {
         app.require_subcommand(1);

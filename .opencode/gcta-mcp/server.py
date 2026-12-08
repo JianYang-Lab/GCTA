@@ -1517,7 +1517,7 @@ def gcta_fst(
     Args:
         bfile: PLINK binary file prefix.
         sub_popu: Subpopulation assignment file (FID, IID, pop ID)
-                  (``--sub-popu``).
+                  (``--subpopulation-file``; ``--sub-popu`` is its alias).
         out: Output file prefix.
         threads: Number of CPU threads (``--threads``).
         maf: Minor allele frequency filter.
@@ -2535,11 +2535,13 @@ Fst measures population differentiation.  GCTA computes pairwise Fst between
 subpopulations.
 
 BASIC COMMAND:
-  fst --bfile <prefix> --sub-popu <file> --out <prefix>
+  fst --bfile <prefix> --subpopulation-file <file> --out <prefix>
 
 REQUIRED INPUT:
   --bfile <prefix>       PLINK binary file prefix
-  --sub-popu <file>      Subpopulation file (FID, IID, pop ID)
+  --subpopulation-file <file>
+                         Subpopulation file (FID, IID, pop ID); the
+                         --sub-popu spelling remains an alias
   --out <prefix>         Output file prefix
 
 OPTIONS:
@@ -2593,13 +2595,15 @@ BASIC COMMAND:
 REQUIRED INPUT:
   --gene-list <file>     Gene list file (chr, start, end, gene)
   --snp-list <file>      Summary SNP list file with p-values
-  --out <file>           Exact output CSV file name, not a prefix
+  --out <file>           Exact output CSV file name, not a prefix;
+                         --out-file is an alias
 
 OPTIONS:
   --max-maf <val>        Aggregate only SNPs with AF at or below this
                          threshold (default 0.01)
   --min-mac <num>        Minimum minor allele count (default 20)
-  --wind <num>           Extend every gene by this many bp on each side
+  --window-bp <num>      Extend every gene by this many bp on each side;
+                         --wind is an alias
 
 OUTPUT FILE:
   {out}                  - ACAT gene-based test results
@@ -2710,9 +2714,9 @@ LD:
   --rsq-cutoff <val> --adjust --dominance
 
 FST / ACAT:
-  fst --bfile <prefix> --sub-popu <file> --out <prefix>
+  fst --bfile <prefix> --subpopulation-file <file> --out <prefix>
   acat --gene-list <file> --snp-list <file> --out <file>
-  --max-maf <val> --min-mac <num> --wind <num>
+  --max-maf <val> --min-mac <num> --window-bp <num>
 
 THREADING:
   --threads <num>          Number of threads (replaces the retired

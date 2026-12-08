@@ -224,6 +224,8 @@ void check_non_finite_rejections(const TempFiles& files) {
     expect_usage_error("max-maf overflow to inf", extend(base, {"--max-maf", "1e309"}));
     expect_usage_error("max-maf zero", extend(base, {"--max-maf", "0"}));
     expect_usage_error("max-maf negative", extend(base, {"--max-maf", "-0.1"}));
+    expect_usage_error("max-maf above half", extend(base, {"--max-maf", "0.6"}));
+    expect_usage_error("maf above max-maf", extend(base, {"--maf", "0.4", "--max-maf", "0.2"}));
     expect_usage_error("imput-rsq nan", extend(dosage_base, {"--imput-rsq", "nan"}));
     expect_usage_error("imput-rsq inf", extend(dosage_base, {"--imput-rsq", "inf"}));
     expect_usage_error("imput-rsq above range", extend(dosage_base, {"--imput-rsq", "1.5"}));

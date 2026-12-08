@@ -59,7 +59,7 @@ existing shared data-layer semantics, carried over as is.
 | `--chr <chr>` | chromosome number | restrict to one chromosome |
 | `--autosome` | flag | restrict to autosomes |
 | `--maf <x>` | real, `[0, 0.5]` | drop SNPs below the MAF threshold |
-| `--max-maf <x>` | real, `> 0` | drop SNPs above the MAF threshold |
+| `--max-maf <x>` | real, `(0, 0.5]` | drop SNPs above the MAF threshold |
 | `--update-ref-allele <file>` | allele file | set reference alleles from file |
 | `--update-freq <file>` | frequency file | set allele frequencies from file |
 | `--out <prefix>` | output prefix | required; all artifacts derive from it |

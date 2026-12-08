@@ -8,13 +8,102 @@
 
 #include <charconv>
 #include <cmath>
+#include <filesystem>
+#include <memory>
 #include <system_error>
+#include <utility>
 
 namespace cli {
+namespace {
+
+// CLI11 only processes a configuration file on the root app, so --config is
+// registered there and every action falls through to it. Keys without a
+// section belong to the selected action; explicit [section] headers are kept
+// so one file can also address the command tree directly.
+class ActionScopedConfig : public CLI::ConfigTOML {
+  public:
+    explicit ActionScopedConfig(std::string action) : action_(std::move(action)) {
+    }
+
+    std::vector<CLI::ConfigItem> from_config(std::istream& input) const override {
+        std::vector<CLI::ConfigItem> config_items = CLI::ConfigTOML::from_config(input);
+        if (action_.empty()) return config_items;
+        for (CLI::ConfigItem& item : config_items) {
+            if (item.parents.empty()) item.parents.push_back(action_);
+        }
+        return config_items;
+    }
+
+  private:
+    std::string action_;
+};
+
+bool help_requested(int argc, char* argv[]) {
+    for (int index = 1; index < argc; ++index) {
+        const std::string token = argv[index];
+        if (token == "--help" || token == "-h") return true;
+    }
+    return false;
+}
+
+std::string config_path_from_argv(int argc, char* argv[]) {
+    for (int index = 1; index < argc; ++index) {
+        const std::string token = argv[index];
+        if (token == "--config") {
+            return index + 1 < argc ? std::string(argv[index + 1]) : "";
+        }
+        if (token.rfind("--config=", 0) == 0) return token.substr(9);
+    }
+    return "";
+}
+
+// The action word of the family, or empty for an actionless family and for
+// help. Only the family app owns options before the action (--config), so the
+// first non-option token after it is the action word.
+std::string selected_action(int argc, char* argv[], const std::vector<CLI::App*>& subcommands) {
+    for (int index = 1; index < argc; ++index) {
+        const std::string token = argv[index];
+        if (token == "--config") {
+            ++index;
+            continue;
+        }
+        if (token.rfind("--config=", 0) == 0) continue;
+        if (!token.empty() && token.front() == '-') continue;
+        for (const CLI::App* sub : subcommands) {
+            if (sub != nullptr && sub->get_name() == token) return token;
+        }
+        break;
+    }
+    return "";
+}
+
+} // namespace
 
 bool parse_app_with_help(CLI::App& app, int argc, char* argv[],
-                         const std::vector<const CLI::App*>& subcommands, int& exit_code,
+                         const std::vector<CLI::App*>& subcommands, int& exit_code,
                          std::string& help_text, std::string& error_message) {
+    app.config_formatter(std::make_shared<ActionScopedConfig>(selected_action(argc, argv, subcommands)));
+    app.set_config("--config", "", "Read options from an INI/TOML configuration file");
+    app.allow_config_extras(CLI::ConfigExtrasMode::Error);
+    for (CLI::App* sub : subcommands) {
+        if (sub == nullptr) continue;
+        sub->fallthrough(true);
+        sub->footer("Options may also be read from a file with --config <file>.");
+    }
+
+    // CLI11 defers a missing config file behind its required-option errors, so
+    // the first diagnostic would name an unrelated option; check the path up
+    // front while keeping help the highest-priority outcome.
+    const std::string config_path = config_path_from_argv(argc, argv);
+    std::error_code path_error;
+    const bool config_is_file =
+        !config_path.empty() && std::filesystem::is_regular_file(config_path, path_error);
+    if (!help_requested(argc, argv) && !config_path.empty() && !config_is_file) {
+        exit_code = 2;
+        error_message = config_path + " was not readable (missing?)";
+        return false;
+    }
+
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError& error) {
@@ -72,19 +161,16 @@ std::string non_finite_list_error(const std::string& flag, const std::vector<dou
     return "";
 }
 
-std::string validate_maf_options(const CLI::App& app, const GenotypeInputOptions& input,
-                                 bool bound_max_maf_half, bool check_maf_order) {
+std::string validate_maf_options(const CLI::App& app, const GenotypeInputOptions& input) {
     if (given_count(app, "--maf") > 0 &&
         (!std::isfinite(input.maf_) || input.maf_ < 0.0 || input.maf_ > 0.5)) {
         return "--maf must be a finite value in [0, 0.5]";
     }
     if (given_count(app, "--max-maf") > 0 &&
-        (!std::isfinite(input.max_maf_) || input.max_maf_ <= 0.0 ||
-         (bound_max_maf_half && input.max_maf_ > 0.5))) {
-        return bound_max_maf_half ? "--max-maf must be a finite value in (0, 0.5]"
-                                  : "--max-maf must be a finite value > 0";
+        (!std::isfinite(input.max_maf_) || input.max_maf_ <= 0.0 || input.max_maf_ > 0.5)) {
+        return "--max-maf must be a finite value in (0, 0.5]";
     }
-    if (check_maf_order && input.max_maf_ > 0.0 && input.maf_ > input.max_maf_) {
+    if (input.max_maf_ > 0.0 && input.maf_ > input.max_maf_) {
         return "--maf cannot exceed --max-maf";
     }
     return "";

@@ -288,6 +288,13 @@ void check_acat(const TempFiles& files) {
 
     const cli::BatParseResult boundary = parse(extend(base, {"--max-maf", "0.5", "--min-mac", "0", "--wind", "0"}));
     check(boundary.should_run_, "acat boundary values must be accepted: " + boundary.error_message_);
+
+    const cli::BatParseResult aliases =
+        parse({"acat", "--gene-list", path_text(files.acat_genes_), "--snp-list",
+               path_text(files.acat_snps_), "--out-file", "alias.csv", "--window-bp", "25"});
+    check(aliases.should_run_, "acat aliases: " + aliases.error_message_);
+    check(aliases.command_.runtime_.out_ == "alias.csv", "acat --out-file: exact output file name");
+    check(aliases.command_.window_size_ == 25, "acat --window-bp: window size");
 }
 
 void check_genomic_control_forms(const TempFiles& files) {
@@ -345,6 +352,7 @@ void check_non_finite_rejections(const TempFiles& files) {
     expect_usage_error("shared max maf inf", extend(gene, {"--max-maf", "inf"}));
     expect_usage_error("shared max maf nan", extend(set, {"--max-maf", "nan"}));
     expect_usage_error("shared max maf zero", extend(set, {"--max-maf", "0"}));
+    expect_usage_error("shared maf order", extend(set, {"--maf", "0.4", "--max-maf", "0.2"}));
 
     expect_usage_error("acat max maf nan", extend(acat, {"--max-maf", "nan"}));
     expect_usage_error("acat max maf inf", extend(acat, {"--max-maf", "inf"}));
@@ -490,7 +498,8 @@ void check_help(const TempFiles& files) {
     const cli::BatParseResult acat = parse({"acat", "--help"});
     check(!acat.should_run_ && acat.exit_code_ == 0, "acat help: exit code 0 expected");
     check(acat.help_text_.find("--gene-list") != std::string::npos, "acat help: lists --gene-list");
-    check(acat.help_text_.find("--wind") != std::string::npos, "acat help: lists --wind");
+    check(acat.help_text_.find("--wind") != std::string::npos, "acat help: lists the --window-bp alias --wind");
+    check(acat.help_text_.find("--out-file") != std::string::npos, "acat help: lists the --out alias --out-file");
 
     // Help short-circuits the required options and the input rule.
     const cli::BatParseResult bare_gene = parse({"mbat", "gene", "--help"});

@@ -32,8 +32,8 @@ Every genotype-backed action accepts `--keep`, `--remove`, `--extract`,
 `--update-ref-allele`, `--update-freq` and `--threads`. The six LDWorkflow
 actions filter through the existing `GenotypeData` loader order; `matrix`
 feeds the same flags through the v2 `Pheno`/`Marker`/`Geno` registration.
-`--maf` is finite in `[0, 0.5]`; `--max-maf` is finite and greater than zero;
-`--autosome-num` is in `[1,100]`. The typed command records whether `--maf`
+`--maf` is finite in `[0, 0.5]`; `--max-maf` is finite in `(0, 0.5]`;
+`--maf` cannot exceed `--max-maf`; `--autosome-num` is in `[1,100]`. The typed command records whether `--maf`
 and `--max-maf` were given (`maf_given_`, `max_maf_given_`), because v2 `Geno`
 treats explicit `--maf 0` differently from omission and the default
 `max_maf_ = 0` must stay omitted; six-action runners ignore the flags.

@@ -149,7 +149,7 @@ CLI::App* add_matrix(CLI::App& app, LdCommand& command) {
 }
 
 // Finiteness re-checks for the given float options: the Range validators
-// cannot see through NaN, and --max-maf/--alpha only have a one-sided rule.
+// cannot see through NaN.
 std::string float_error(const CLI::App& used, const LdCommand& command) {
     std::string error = non_finite_error(used.get_option_no_throw("--window-kb"),
                                          "--window-kb must be a finite value in [1, 20000]",

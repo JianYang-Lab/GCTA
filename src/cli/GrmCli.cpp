@@ -101,13 +101,13 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     add_output_format(*build, output_format);
     build->add_option("--rm-high-ld", command.rm_high_ld_,
                       "r^2 cutoff for the high-LD marker window, in (0, 1)");
-    build->add_option("--part", partition, "Total partition count and 1-based partition index for the v2 BLAS builder")
+    build->add_option("--part", partition, "Total partition count and 1-based partition index for partitioned GRM construction")
         ->expected(2)
         ->check(CLI::Range(1, std::numeric_limits<int>::max()));
     build->add_option("--sparse-cutoff", sparse_cutoff,
-                      "Write a sparse v2 GRM above this cutoff (default 0.05 when given without a value)")
+                      "Write a sparse GRM above this cutoff (default 0.05 when given without a value)")
         ->expected(0, 1);
-    build->add_option("--geno", command.geno_rate_, "Genotype rate threshold for the v2 builder")
+    build->add_option("--geno", command.geno_rate_, "Genotype missingness threshold (with --part, --sparse-cutoff, BGEN or PGEN)")
         ->check(CLI::Range(0.0, 1.0));
     build->add_flag("--dosage-call", command.dosage_call_, "Use dosage calls for BGEN soft genotypes");
     build->add_option("--hard-call-thresh", command.hard_call_thresh_,
@@ -119,7 +119,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
         ->check(CLI::IsMember({-1, 0, 1}));
     add_autosome_num_option(*build, command.input_);
     build->add_option("--xchr-dc", command.xchr_dosage_compensation_,
-                      "X-chromosome dosage compensation for the v2 builder: 0 none, 1 full")
+                      "X-chromosome dosage compensation: 0 none, 1 full")
         ->check(CLI::IsMember({0, 1}));
 
     auto* convert = app.add_subcommand("convert", "Convert one GRM between binary and gzip formats");
@@ -156,9 +156,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     prune_big_k->add_option("--threshold", command.big_k_threshold_, "Off-diagonal pruning threshold")
         ->required()
         ->check(CLI::Range(0.0, 1.0));
-    prune_big_k->add_flag("--sparse", command.big_k_sparse_, "Write retained pairs as sparse text with the v2 pruner");
+    prune_big_k->add_flag("--sparse", command.big_k_sparse_, "Write retained pairs as sparse text (.grm.sp)");
     prune_big_k->add_option("--set-value", command.big_k_value_,
-                            "Replace retained values instead of preserving them (selects the v2 pruner)");
+                            "Replace retained values instead of preserving them");
     add_sample_filter_options(*prune_big_k, command.grm_);
     add_threads_option(*prune_big_k, command.runtime_);
 
@@ -207,8 +207,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
 
     const std::vector<CLI::App*> actions = {build, convert, write, merge, align, prune_big_k,
                                             pca, cutoff, singleton, unify, subtract};
-    const std::vector<const CLI::App*> action_help(actions.begin(), actions.end());
-    if (!parse_app_with_help(app, argc, argv, action_help, result.exit_code_, result.help_text_,
+    if (!parse_app_with_help(app, argc, argv, actions, result.exit_code_, result.help_text_,
                              result.error_message_)) {
         return result;
     }
@@ -279,7 +278,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                 "--inbred", "--f3-diagonal", "--subpopulation-file", "--rm-high-ld"};
             for (const std::string& name : legacy_only_options) {
                 if (build->get_option(name)->count() > 0) {
-                    error = name + " is not supported by the v2 BLAS builder";
+                    error = name + " is not supported with --part, --sparse-cutoff, BGEN or PGEN input";
                     break;
                 }
             }
@@ -288,17 +287,17 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                 error = "--bgen and --mbgen require the sample information file: pass --sample <file>";
             }
             if (error.empty() && !command.output_binary_) {
-                error = "--output-format gz is not supported by the v2 BLAS builder";
+                error = "--output-format gz is not supported with --part, --sparse-cutoff, BGEN or PGEN input";
             }
             if (error.empty() && build->get_option("--xchr-dc")->count() > 0 && !command.xchr_) {
                 error = "--xchr-dc requires --xchr";
             }
             if (error.empty() && !command.xchr_ && command.input_.chr_ > command.input_.autosome_num_) {
-                error = "the chromosome for an additive v2 GRM must be within the autosomes";
+                error = "the chromosome for an additive partitioned/BGEN/PGEN GRM must be within the autosomes";
             }
             if (error.empty() && command.xchr_ && command.input_.autosome_ &&
                 command.input_.chr_ > command.input_.autosome_num_) {
-                error = "--autosome requires the chromosome for an X-chromosome v2 GRM to be within the autosomes";
+                error = "--autosome requires the chromosome for an X-chromosome GRM to be within the autosomes";
             }
         } else if (error.empty()) {
             const std::vector<std::string> v2_only_options = {"--geno", "--autosome-num", "--xchr-dc",
@@ -339,13 +338,13 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
             error = finite_option_error("--set-value", command.big_k_value_);
         }
         if (error.empty() && command.use_v2_module_ && !command.grm_.input_binary_) {
-            error = "the v2 big-K pruner requires --input-format binary";
+            error = "--sparse and --set-value require --input-format binary";
         }
         if (error.empty() && command.big_k_sparse_ && prune_big_k->get_option("--output-format")->count() > 0) {
             error = "--sparse writes .grm.sp and cannot be combined with --output-format";
         }
         if (error.empty() && command.use_v2_module_ && !command.output_binary_) {
-            error = "--output-format gz is not supported by the v2 big-K pruner";
+            error = "--output-format gz is not supported with --sparse or --set-value";
         }
     } else if (used == pca) {
         command.action_ = GrmAction::Pca;

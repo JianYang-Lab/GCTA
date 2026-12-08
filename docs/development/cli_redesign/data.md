@@ -62,8 +62,8 @@ All genotype-backed actions accept `--keep`, `--remove`, `--extract`,
 `--max-maf`, `--update-ref-allele`, `--update-freq`, `--update-sex` and
 `--threads` (integer `[1,1000]`; 0 keeps `OMP_NUM_THREADS`). Their filtering
 order is the existing `GenotypeData` loader order. `--maf` is finite in
-`[0, 0.5]`; `--max-maf` is finite in `(0, 0.5]`; `--autosome-num` is in
-`[1,100]` (default 22). `--chr` is in `[1,100]` and its upper end must also be
+`[0, 0.5]`; `--max-maf` is finite in `(0, 0.5]`; `--maf` cannot exceed
+`--max-maf`; `--autosome-num` is in `[1,100]` (default 22). `--chr` is in `[1,100]` and its upper end must also be
 at most `autosome-num + 4`: the typed parser performs the same `Marker`
 registration check before dispatch. `make-bed`, `freq`, `freq-x` and
 `recode-transposed` accept one or two values (an inclusive chromosome range);

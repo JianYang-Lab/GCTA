@@ -359,6 +359,9 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("genomic control not a number",
                        extend(select_base, out, {"--genomic-control", "abc"}));
     expect_usage_error("max maf zero", extend(select_base, out, {"--max-maf", "0"}));
+    expect_usage_error("max maf above half", extend(select_base, out, {"--max-maf", "0.6"}));
+    expect_usage_error("maf above max maf",
+                       extend(select_base, out, {"--maf", "0.4", "--max-maf", "0.2"}));
     expect_usage_error("maf above half", extend(select_base, out, {"--maf", "0.6"}));
     expect_usage_error("window below floor", extend(select_base, out, {"--window-kb", "50"}));
     expect_usage_error("window above ceiling", extend(select_base, out, {"--window-kb", "100001"}));

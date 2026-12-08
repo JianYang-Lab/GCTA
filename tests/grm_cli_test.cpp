@@ -339,6 +339,9 @@ void check_usage_errors(const TempFiles& files) {
     expect_usage_error("dominance with xchr", extend(base_arguments(), {"--dominance", "--xchr"}));
     expect_usage_error("maf above half", extend(base_arguments(), {"--maf", "0.6"}));
     expect_usage_error("max-maf zero", extend(base_arguments(), {"--max-maf", "0"}));
+    expect_usage_error("max-maf above half", extend(base_arguments(), {"--max-maf", "0.6"}));
+    expect_usage_error("maf above max-maf",
+                       extend(base_arguments(), {"--maf", "0.4", "--max-maf", "0.2"}));
     expect_usage_error("chr above ceiling", extend(base_arguments(), {"--chr", "101"}));
     expect_usage_error("threads zero", extend(base_arguments(), {"--threads", "0"}));
     expect_usage_error("threads above ceiling", extend(base_arguments(), {"--threads", "1001"}));
@@ -379,11 +382,54 @@ void check_usage_errors(const TempFiles& files) {
     check(dominance.should_run_, "dominance alone must parse: " + dominance.error_message_);
 }
 
+void check_config_file(const TempFiles& files) {
+    const std::filesystem::path config = files.directory_ / "grm_config.ini";
+    {
+        std::ofstream stream(config);
+        stream << "bfile = data\nout = config_out\nmaf = 0.1\n";
+    }
+
+    const cli::GrmParseResult after_action =
+        parse({"grm", "build", "--config", path_text(config)});
+    check(after_action.should_run_, "config after action: " + after_action.error_message_);
+    check(after_action.command_.input_.bfile_ == "data", "config after action: bfile");
+    check(after_action.command_.runtime_.out_ == "config_out", "config after action: out");
+    check(after_action.command_.input_.maf_ == 0.1, "config after action: maf");
+
+    const cli::GrmParseResult before_action =
+        parse({"grm", "--config", path_text(config), "build"});
+    check(before_action.should_run_, "config before action: " + before_action.error_message_);
+    check(before_action.command_.runtime_.out_ == "config_out", "config before action: out");
+
+    const cli::GrmParseResult overridden = parse(
+        {"grm", "build", "--config", path_text(config), "--out", "cli_out", "--maf", "0.2"});
+    check(overridden.should_run_, "config CLI override: " + overridden.error_message_);
+    check(overridden.command_.runtime_.out_ == "cli_out", "config CLI override: out");
+    check(overridden.command_.input_.maf_ == 0.2, "config CLI override: maf");
+
+    const cli::GrmParseResult missing =
+        parse({"grm", "build", "--config", path_text(files.directory_ / "missing.ini")});
+    check(!missing.should_run_ && missing.exit_code_ == 2, "missing config: exit code 2");
+    check(missing.error_message_.find("was not readable") != std::string::npos,
+          "missing config: diagnostic names the unreadable file");
+
+    const cli::GrmParseResult equals_form =
+        parse({"grm", "build", "--config=" + path_text(config)});
+    check(equals_form.should_run_, "config equals form: " + equals_form.error_message_);
+    check(equals_form.command_.runtime_.out_ == "config_out", "config equals form: out");
+
+    const cli::GrmParseResult help_wins =
+        parse({"grm", "build", "--config", path_text(files.directory_ / "missing.ini"), "--help"});
+    check(!help_wins.should_run_ && help_wins.exit_code_ == 0, "missing config with help: exit 0");
+    check(!help_wins.help_text_.empty(), "missing config with help: help text");
+}
+
 void check_help() {
     const cli::GrmParseResult root = parse({"grm", "--help"});
     check(!root.should_run_ && root.exit_code_ == 0, "root help: exit code 0 expected");
     check(!root.help_text_.empty(), "root help: help text expected");
     check(root.help_text_.find("build") != std::string::npos, "root help: mentions the actions");
+    check(root.help_text_.find("--config") != std::string::npos, "root help: lists --config");
 
     const cli::GrmParseResult build = parse({"grm", "build", "--help"});
     check(!build.should_run_ && build.exit_code_ == 0, "build help: exit code 0 expected");
@@ -396,7 +442,9 @@ void check_help() {
               build.help_text_.find("--sparse-cutoff") != std::string::npos &&
               build.help_text_.find("--geno") != std::string::npos &&
               build.help_text_.find("--xchr-dc") != std::string::npos,
-          "build help: lists the v2 construction modifiers");
+          "build help: lists the partition and dosage modifiers");
+    check(build.help_text_.find("v2") == std::string::npos,
+          "build help: no internal implementation jargon");
 
     const cli::GrmParseResult short_flag = parse({"grm", "build", "-h"});
     check(!short_flag.should_run_ && short_flag.exit_code_ == 0, "build -h: exit code 0 expected");
@@ -419,6 +467,7 @@ int main() {
     check_v2_option_boundaries();
     check_non_finite_rejections();
     check_usage_errors(files);
+    check_config_file(files);
     check_help();
 
     if (failures != 0) {

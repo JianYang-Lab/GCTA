@@ -16,11 +16,14 @@ namespace cli {
 // Parses one family command tree and turns the CLI11 help and parse-error
 // exceptions into the shared typed parse-result contract: help exits 0 with
 // the help of the action that asked for it, usage errors exit 2 before any
-// log or data access. Returns true when parsing succeeded and the caller
-// should run its post-validation; false when the help or the usage error was
-// handled (exit_code, help_text and error_message are filled in).
+// log or data access. Registers --config on the family app; every subcommand
+// falls through to it, so the option is accepted before or after the action
+// and its keys without a section apply to that action. Returns true when
+// parsing succeeded and the caller should run its post-validation; false when
+// the help or the usage error was handled (exit_code, help_text and
+// error_message are filled in).
 bool parse_app_with_help(CLI::App& app, int argc, char* argv[],
-                         const std::vector<const CLI::App*>& subcommands, int& exit_code,
+                         const std::vector<CLI::App*>& subcommands, int& exit_code,
                          std::string& help_text, std::string& error_message);
 
 // Finds the single parsed action of a command tree. require_subcommand already
@@ -44,11 +47,9 @@ std::string non_finite_error(const CLI::Option* option, const std::string& messa
 // Finiteness re-check of one explicitly given real list.
 std::string non_finite_list_error(const std::string& flag, const std::vector<double>& values);
 
-// Shared --maf/--max-maf rules. bound_max_maf_half adds the (0, 0.5] ceiling
-// of the families whose loader takes the upper bound; check_maf_order enforces
-// the --maf <= --max-maf pair rule when a maximum is set.
-std::string validate_maf_options(const CLI::App& app, const GenotypeInputOptions& input,
-                                 bool bound_max_maf_half = false, bool check_maf_order = false);
+// Shared --maf/--max-maf rules: --maf is finite in [0, 0.5], --max-maf is
+// finite in (0, 0.5], and an explicit maximum may not fall below --maf.
+std::string validate_maf_options(const CLI::App& app, const GenotypeInputOptions& input);
 
 // Genomic control takes exactly one value: the 'auto' spelling or a finite
 // number in [1, 10]. The parser stores the raw spelling and resolves it after

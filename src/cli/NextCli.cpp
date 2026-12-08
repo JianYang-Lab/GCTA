@@ -215,8 +215,10 @@ void print_root_help() {
                  "  simu qt [options] | simu cc <cases> <controls> [options]\n"
                  "\n"
                  "Options:\n"
-                 "  -h, --help     Show this command list and exit\n"
-                 "  -V, --version  Print the version and exit\n"
+                 "  -h, --help      Show this command list and exit\n"
+                 "  -V, --version   Print the version and exit\n"
+                 "  --config <file> Read options from an INI/TOML configuration file; pass it\n"
+                 "                  after the command and, when present, the action\n"
                  "\n"
                  "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
 }
@@ -240,6 +242,11 @@ int run_next(int argc, char* argv[]) {
         return 2;
     }
     const std::string command = argv[1];
+    if (command == "--config" || command.rfind("--config=", 0) == 0) {
+        LOGGER.m(0, "Error: --config requires a command and action; for example "
+                    "'gcta64 grm build --config cfg.toml'");
+        return 2;
+    }
     if (command == "cojo") return run_next_cojo(argc, argv);
     if (command == "grm") return run_next_grm(argc, argv);
     if (command == "reml") return run_next_reml(argc, argv);

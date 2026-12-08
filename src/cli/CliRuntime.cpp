@@ -185,7 +185,7 @@ Geno::DataOperationOptions geno_data_options(const DataCommand& command) {
     case DataAction::FrequencyV1:
     case DataAction::Recode:
     case DataAction::RawIllumina:
-        LOGGER.e(0, "invalid v2 data operation");
+        LOGGER.e(0, "invalid data operation for the selected action");
         break;
     }
     return options;

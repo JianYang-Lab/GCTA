@@ -342,6 +342,9 @@ void check_non_finite_rejections(const TempFiles& files) {
     expect_usage_error("max-maf inf", extend(score_base, {"--max-maf", "inf"}));
     expect_usage_error("max-maf zero", extend(score_base, {"--max-maf", "0"}));
     expect_usage_error("max-maf negative", extend(score_base, {"--max-maf", "-0.1"}));
+    expect_usage_error("max-maf above half", extend(score_base, {"--max-maf", "0.6"}));
+    expect_usage_error("maf above max-maf",
+                       extend(score_base, {"--maf", "0.4", "--max-maf", "0.2"}));
     expect_usage_error("imput-rsq nan", extend(prune_base, {"--imput-rsq", "nan"}));
     expect_usage_error("imput-rsq inf", extend(prune_base, {"--imput-rsq", "inf"}));
     expect_usage_error("alpha nan", extend(blocks_base, {"--alpha", "nan"}));

@@ -104,6 +104,25 @@ void check_population(const TempFiles& files) {
         parse({"fst", "--sub-popu", text(files.subpopulation_), "--bfile", "data", "--out", "fst-out"});
     check(fst.should_run_ && fst.command_.action_ == cli::PopulationAction::Fst, "fst action");
     check(fst.command_.subpopulation_file_ == text(files.subpopulation_), "fst subpopulation");
+
+    const cli::PopulationParseResult fst_canonical =
+        parse({"fst", "--subpopulation-file", text(files.subpopulation_), "--bfile", "data",
+               "--out", "fst-out"});
+    check(fst_canonical.should_run_, "fst canonical subpopulation: " + fst_canonical.error_message_);
+    check(fst_canonical.command_.subpopulation_file_ == text(files.subpopulation_),
+          "fst canonical subpopulation value");
+
+    const std::filesystem::path config = files.directory_ / "fst_config.ini";
+    {
+        std::ofstream stream(config);
+        stream << "subpopulation-file = " << text(files.subpopulation_) << "\n"
+               << "bfile = data\nout = fst_config_out\n";
+    }
+    const cli::PopulationParseResult fst_config = parse({"fst", "--config", text(config)});
+    check(fst_config.should_run_, "fst config: " + fst_config.error_message_);
+    check(fst_config.command_.subpopulation_file_ == text(files.subpopulation_),
+          "fst config: subpopulation");
+    check(fst_config.command_.runtime_.out_ == "fst_config_out", "fst config: out");
 }
 
 void check_pc(const TempFiles& files) {
@@ -197,6 +216,8 @@ void check_non_finite(const TempFiles& files) {
         expect_usage_error("max maf " + value, extend(load, {"--max-maf", value}));
         expect_usage_error("adjust max maf " + value, extend(adjust, {"--max-maf", value}));
     }
+    expect_usage_error("maf above max maf", extend(load, {"--maf", "0.4", "--max-maf", "0.2"}));
+    expect_usage_error("max maf above half", extend(adjust, {"--max-maf", "0.6"}));
 }
 
 void check_help(const TempFiles& files) {
