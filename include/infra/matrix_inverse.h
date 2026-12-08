@@ -1,7 +1,7 @@
 #pragma once
 
 #include "infra/Logger.h"
-#include "infra/fortran_blas.h"
+#include "infra/numeric_backend.h"
 
 #include <Eigen/Dense>
 
@@ -28,18 +28,10 @@ bool inverse_by_cholesky(MatrixType& matrix, double& logdet) {
     int info, cols = (int)matrix.cols();
     char uplo = 'L';
     LOGGER.ts("LLT");
-#if GCTA_CPU_x86
-    dpotrf(&uplo, &cols, vi, &cols, &info);
-#else
-    dpotrf_(&uplo, &cols, vi, &cols, &info);
-#endif
+    numeric_backend::potrf(&uplo, &cols, vi, &cols, &info);
     if (info == 0) {
         logdet = matrix.diagonal().array().square().log().sum();
-#if GCTA_CPU_x86
-        dpotri(&uplo, &cols, vi, &cols, &info);
-#else
-        dpotri_(&uplo, &cols, vi, &cols, &info);
-#endif
+        numeric_backend::potri(&uplo, &cols, vi, &cols, &info);
         if (info == 0) {
             matrix.template triangularView<Eigen::Upper>() = matrix.transpose();
             return true;

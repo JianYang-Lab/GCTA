@@ -11,9 +11,16 @@
 #
 # The combination table at the end of this file is the single place that knows
 # which OS x backend pairs are valid and what each one compiles, links and
-# includes. OpenMP, zlib, GSL and the install rules depend on the operating
-# system alone and stay keyed on APPLE/WIN32/LINUX where they live; nothing
-# outside the table may derive a math-library decision from an OS test.
+# includes: the Eigen definitions, link libraries and include directories
+# carried by gcta::math_abi and the module targets, and the implementation
+# files of the pieces that need both axes (the numeric-backend binding, the
+# folded-operator variant and the OpenBLAS runtime override). Shared headers
+# reach the selected backend's private header through the generated
+# infra/backend_selection.h under GCTA_GENERATED_INCLUDE_DIR.
+#
+# OpenMP, zlib, GSL and the install rules depend on the operating system alone
+# and stay keyed on APPLE/WIN32/LINUX where they live; nothing outside the
+# table may derive a math-library decision from an OS test.
 
 if(APPLE)
     set(GCTA_OS "macos")
@@ -107,32 +114,64 @@ elseif(GCTA_MATH_BACKEND STREQUAL "accelerate")
 endif()
 
 # The combination table. One row per supported pair; each row states what the
-# pair compiles, links and includes, relative to the directory that owns the
-# sources (src/infra for the numeric backend, src/linalg for the folded
-# operator). A pair listed in GCTA_COMBINATIONS must have a row here.
+# pair compiles, links and includes. The source variables name files relative
+# to the directory that owns them: src/infra for the numeric-backend binding
+# and the OpenBLAS runtime override, src/linalg for the folded operator. A pair
+# listed in GCTA_COMBINATIONS must have a row here.
+include(CheckCXXSourceCompiles)
 if(GCTA_COMBINATION STREQUAL "linux+mkl")
     set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
     set(GCTA_MATH_LINK_LIBRARIES MKL::MKL)
     set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
-    set(GCTA_FOLDED_SOURCE backends/cpu/HostFolded.cpp)
+    set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
+    # The OpenBLAS runtime override (GCTA_NUMERIC_BACKEND=openblas) reads
+    # CPUID and dlopens libopenblaso, so it exists for x86 CPUs only. The
+    # architecture comes from the compiler, like the GCTA_CPU_x86 macro the
+    # legacy callers test; the result is cached like any check_* result.
+    set(CMAKE_REQUIRED_INCLUDES "${CMAKE_SOURCE_DIR}/include")
+    check_cxx_source_compiles([[
+        #include "infra/architecture.h"
+        #if GCTA_CPU_x86
+        int main() { return 0; }
+        #else
+        #error "not an x86 target"
+        #endif
+    ]] GCTA_TARGET_IS_X86)
+    unset(CMAKE_REQUIRED_INCLUDES)
+    if(GCTA_TARGET_IS_X86)
+        set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/runtime_loader.cpp)
+    else()
+        set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/no_override.cpp)
+    endif()
 elseif(GCTA_COMBINATION STREQUAL "windows+mkl")
     set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
     set(GCTA_MATH_LINK_LIBRARIES MKL::MKL)
     set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
-    set(GCTA_FOLDED_SOURCE backends/cpu/HostFolded.cpp)
+    set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
+    set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/no_override.cpp)
 elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
     set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_BLAS)
     set(GCTA_MATH_LINK_LIBRARIES ${ACCELERATE_LIBRARY})
     set(GCTA_MATH_INCLUDE_DIRS ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    set(GCTA_NUMERIC_BACKEND_SOURCE backends/apple/numeric_backend.cpp)
+    set(GCTA_NUMERIC_BACKEND_SOURCE backends/accelerate/numeric_backend.cpp)
     # K23 (docs/development/known_issues.md): Eigen's own kernels miscompute
     # the folded panel products with Apple Clang, so they go through the BLAS.
-    set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedApple.cpp)
+    set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedBlas.cpp)
+    set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/no_override.cpp)
 else()
     message(FATAL_ERROR "${GCTA_COMBINATION} has no row in the combination table (cmake/GCTAPlatform.cmake)")
 endif()
+
+# The shared headers reach the private header of the selected backend through
+# a generated forwarding header, never through include-directory ordering.
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/include/infra/backends/${GCTA_MATH_BACKEND}/blas.h")
+    message(FATAL_ERROR "${GCTA_COMBINATION}: missing backend header include/infra/backends/${GCTA_MATH_BACKEND}/blas.h")
+endif()
+set(GCTA_GENERATED_INCLUDE_DIR "${CMAKE_BINARY_DIR}/generated/include")
+configure_file("${CMAKE_SOURCE_DIR}/include/infra/backend_selection.h.in"
+    "${GCTA_GENERATED_INCLUDE_DIR}/infra/backend_selection.h" @ONLY)
 
 # Resolves implementation files selected by a platform axis, given relative to
 # base_dir, and fails at configure time when one is missing, so a gap surfaces

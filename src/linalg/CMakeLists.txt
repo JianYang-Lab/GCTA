@@ -8,9 +8,10 @@
 add_library(gcta_linalg STATIC
     BatchCG.cpp
     CovariateProjector.cpp)
-# The folded operator has one implementation per platform combination; CMake
-# compiles only the file the combination table selects, so neither file needs
-# a platform preprocessor branch.
+# The folded operator has one implementation per platform combination: the
+# combination table names the variant after what provides its panel products,
+# the BLAS (HostFoldedBlas.cpp) or Eigen (HostFoldedEigen.cpp), and CMake
+# compiles only that file, so neither needs a platform preprocessor branch.
 gcta_axis_sources(gcta_host_folded_sources "${CMAKE_CURRENT_SOURCE_DIR}" ${GCTA_FOLDED_SOURCE})
 add_library(gcta_linalg_cpu STATIC
     backends/cpu/BackendCpu.cpp

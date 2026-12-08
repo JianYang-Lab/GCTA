@@ -1,11 +1,6 @@
 #pragma once
 
+// Kept for the legacy direct BLAS callers under src/analysis (ADR 0001). The
+// Fortran-style entry points of the selected backend are declared by its
+// private header, which infra/numeric_backend.h brings in.
 #include "infra/numeric_backend.h"
-
-#if !GCTA_CPU_x86
-  #if defined(__APPLE__)
-    #include "infra/backends/apple/fortran_blas.h"
-  #else
-    #include <f77blas.h>
-  #endif
-#endif

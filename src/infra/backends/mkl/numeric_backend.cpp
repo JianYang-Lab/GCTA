@@ -2,11 +2,6 @@
 
 #include <string>
 
-#if GCTA_CPU_x86
-#include <mkl.h>
-
-#endif
-
 namespace numeric_backend {
 
 DsyrkFunc dsyrk = &::dsyrk;

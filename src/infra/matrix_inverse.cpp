@@ -18,11 +18,7 @@ bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet) {
 
     int info = 0;
     char uplo = 'L';
-#if GCTA_CPU_x86
-    dpotrf(&uplo, &size, values.data(), &size, &info);
-#else
-    dpotrf_(&uplo, &size, values.data(), &size, &info);
-#endif
+    numeric_backend::potrf(&uplo, &size, values.data(), &size, &info);
     if (info < 0) LOGGER.e(0, "Cholesky decomposition failed. Invalid values found in the matrix.\n");
     if (info > 0) return false;
 
@@ -31,11 +27,7 @@ bool inverse_llt(Eigen::MatrixXd& matrix, double& logdet) {
         double diagonal = values[index * size + index];
         logdet += log(diagonal * diagonal);
     }
-#if GCTA_CPU_x86
-    dpotri(&uplo, &size, values.data(), &size, &info);
-#else
-    dpotri_(&uplo, &size, values.data(), &size, &info);
-#endif
+    numeric_backend::potri(&uplo, &size, values.data(), &size, &info);
     if (info < 0) LOGGER.e(0, "invalid values found in the variance-covariance (V) matrix.\n");
     if (info > 0) return false;
 

@@ -10,12 +10,8 @@
 namespace gcta_linalg {
 namespace {
 
-#if GCTA_CPU_x86
-// MKL's LP64 interface indexes with MKL_INT; the OpenBLAS fallback uses int.
-using BlasIndex = MKL_INT;
-#else
-using BlasIndex = int;
-#endif
+// The index type of the selected BLAS backend; everything is LP64.
+using BlasIndex = numeric_backend::BlasIndex;
 
 /// Narrow a validated nonnegative size to the BLAS index type, refusing to
 /// wrap around on LP64 overflow.

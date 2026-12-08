@@ -8,7 +8,9 @@
 # install). External dependencies that only one module uses are linked by
 # that module's own CMakeLists.txt.
 
-set(COMMON_INCLUDES ${CMAKE_SOURCE_DIR}/include)
+# The common include directories: the project headers and the headers CMake
+# generates, such as the backend forwarding header infra/backend_selection.h.
+set(COMMON_INCLUDES ${CMAKE_SOURCE_DIR}/include ${GCTA_GENERATED_INCLUDE_DIR})
 
 # Create one static module library with the project-wide compile interface.
 # Intra-project dependencies are NOT passed here: each module file states its

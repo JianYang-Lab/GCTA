@@ -1,6 +1,7 @@
+#include "infra/numeric_backend.h"
+
 #include "HostFolded.h"
 
-#include <cblas.h>
 #include <omp.h>
 
 #include "linalg/Gemm.h"
@@ -15,7 +16,7 @@ namespace {
 
 // K23: Eigen's own vectorized kernels miscompute these panel products with
 // Apple Clang, so evaluate them through the linked GEMM backend (Accelerate on
-// Apple). The views borrow the existing blocks, strides included, and the
+// macOS). The views borrow the existing blocks, strides included, and the
 // symmetric diagonal blocks go through symm without being materialized.
 template <typename Scalar, typename Lhs, typename Rhs>
 void panel_gemm(const Lhs& lhs, const Rhs& rhs, MatrixView<Scalar> output, Transpose transpose_lhs,
