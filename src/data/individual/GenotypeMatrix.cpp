@@ -123,15 +123,24 @@ void standardize(const Input& input, Eigen::MatrixXf& genotypes,
         }
     }
 
+    // MatrixXf is column-major, so the samples of one marker are consecutive
+    // in memory. The previous sample-major loop visited a different page (and
+    // TLB entry) for every element; walking marker by marker is contiguous.
+    // The store is unconditional so the loop vectorizes: a missing value
+    // keeps its bits unless miss_with_mu replaces it, exactly as before.
     #pragma omp parallel for
-    for (unsigned long i = 0; i < num_samples; i++) {
-        for (unsigned long j = 0; j < num_markers; j++) {
-            if (genotypes(i, j) < 1e5) {
-                genotypes(i, j) -= input.mu_[input.include_[j]];
-                if (divid_by_std) genotypes(i, j) *= sd_snp[j];
-            } else if (miss_with_mu) {
-                genotypes(i, j) = 0.0;
-            }
+    for (unsigned long j = 0; j < num_markers; j++) {
+        const double mu = input.mu_[input.include_[j]];
+        const double sd = sd_snp[j];
+        float* column = genotypes.col(j).data();
+        for (unsigned long i = 0; i < num_samples; i++) {
+            const float value = column[i];
+            // Both operations run in double and round to float, as the
+            // compound assignments they replace did.
+            const float centered = static_cast<float>(static_cast<double>(value) - mu);
+            const float scaled = static_cast<float>(static_cast<double>(centered) * sd);
+            const float missing = miss_with_mu ? 0.0f : value;
+            column[i] = value < 1e5 ? (divid_by_std ? scaled : centered) : missing;
         }
     }
 }
