@@ -6,9 +6,25 @@
 #include <vector>
 
 namespace genotype_matrix {
+namespace {
+
+// Whether each marker's counted allele is the reference allele. The check
+// depends on the marker alone, so evaluate it once per marker instead of
+// once per sample inside the OpenMP loops below.
+std::vector<char> reference_matches(const Input& input) {
+    std::vector<char> matches(input.allele1_.size());
+    for (std::size_t marker = 0; marker < matches.size(); marker++) {
+        matches[marker] = marker < input.ref_a_.size() && input.allele1_[marker] == input.ref_a_[marker];
+    }
+    return matches;
+}
+
+} // namespace
+
 bool make(const Input& input, Eigen::MatrixXf& genotypes) {
     bool have_mis = false;
     const unsigned long num_samples = input.keep_.size(), num_markers = input.include_.size();
+    const std::vector<char> matches = reference_matches(input);
 
     genotypes.resize(0, 0);
     genotypes.resize(num_samples, num_markers);
@@ -18,7 +34,7 @@ bool make(const Input& input, Eigen::MatrixXf& genotypes) {
             for (unsigned long j = 0; j < num_markers; j++) {
                 const int marker = input.include_[j];
                 if (input.geno_dose_[input.keep_[i]][marker] < 1e5) {
-                    if (input.allele1_[marker] == input.ref_a_[marker]) genotypes(i, j) = input.geno_dose_[input.keep_[i]][marker];
+                    if (matches[marker]) genotypes(i, j) = input.geno_dose_[input.keep_[i]][marker];
                     else genotypes(i, j) = 2.0 - input.geno_dose_[input.keep_[i]][marker];
                 } else {
                     genotypes(i, j) = 1e6;
@@ -31,7 +47,7 @@ bool make(const Input& input, Eigen::MatrixXf& genotypes) {
                 const int marker = input.include_[j];
                 const int sample = input.keep_[i];
                 if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
-                    if (input.allele1_[marker] == input.ref_a_[marker]) genotypes(i, j) = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                    if (matches[marker]) genotypes(i, j) = input.snp1_[marker][sample] + input.snp2_[marker][sample];
                     else genotypes(i, j) = 2.0 - (input.snp1_[marker][sample] + input.snp2_[marker][sample]);
                 } else {
                     genotypes(i, j) = 1e6;
@@ -46,6 +62,7 @@ bool make(const Input& input, Eigen::MatrixXf& genotypes) {
 bool make_dominance(const Input& input, Eigen::MatrixXf& genotypes) {
     bool have_mis = false;
     const unsigned long num_samples = input.keep_.size(), num_markers = input.include_.size();
+    const std::vector<char> matches = reference_matches(input);
 
     genotypes.resize(0, 0);
     genotypes.resize(num_samples, num_markers);
@@ -55,7 +72,7 @@ bool make_dominance(const Input& input, Eigen::MatrixXf& genotypes) {
             for (unsigned long j = 0; j < num_markers; j++) {
                 const int marker = input.include_[j];
                 if (input.geno_dose_[input.keep_[i]][marker] < 1e5) {
-                    if (input.allele1_[marker] == input.ref_a_[marker]) genotypes(i, j) = input.geno_dose_[input.keep_[i]][marker];
+                    if (matches[marker]) genotypes(i, j) = input.geno_dose_[input.keep_[i]][marker];
                     else genotypes(i, j) = 2.0 - input.geno_dose_[input.keep_[i]][marker];
                     if (genotypes(i, j) < 0.5) genotypes(i, j) = 0.0;
                     else if (genotypes(i, j) < 1.5) genotypes(i, j) = input.mu_[marker];
@@ -71,7 +88,7 @@ bool make_dominance(const Input& input, Eigen::MatrixXf& genotypes) {
                 const int marker = input.include_[j];
                 const int sample = input.keep_[i];
                 if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
-                    if (input.allele1_[marker] == input.ref_a_[marker]) genotypes(i, j) = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                    if (matches[marker]) genotypes(i, j) = input.snp1_[marker][sample] + input.snp2_[marker][sample];
                     else genotypes(i, j) = 2.0 - (input.snp1_[marker][sample] + input.snp2_[marker][sample]);
                     if (genotypes(i, j) < 0.5) genotypes(i, j) = 0.0;
                     else if (genotypes(i, j) < 1.5) genotypes(i, j) = input.mu_[marker];
@@ -183,13 +200,14 @@ bool make_subset(const Input& input, const std::vector<int>& snp_indices,
     const int num_samples = input.keep_.size(), num_markers = snp_indices.size();
 
     genotypes.resize(num_samples, num_markers);
+    const std::vector<char> matches = reference_matches(input);
     #pragma omp parallel for
     for (int i = 0; i < num_samples; i++) {
         for (int j = 0; j < num_markers; j++) {
             const int marker_index = input.include_[snp_indices[j]];
             const int sample = input.keep_[i];
             if (!input.snp1_[marker_index][sample] || input.snp2_[marker_index][sample]) {
-                if (input.allele1_[marker_index] == input.ref_a_[marker_index]) genotypes(i, j) = input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample];
+                if (matches[marker_index]) genotypes(i, j) = input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample];
                 else genotypes(i, j) = 2.0 - (input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample]);
                 genotypes(i, j) -= input.mu_[marker_index];
             } else {
@@ -217,13 +235,14 @@ bool make_dominance_subset(const Input& input, const std::vector<int>& snp_indic
     const int num_samples = input.keep_.size(), num_markers = snp_indices.size();
 
     genotypes.resize(num_samples, num_markers);
+    const std::vector<char> matches = reference_matches(input);
     #pragma omp parallel for
     for (int i = 0; i < num_samples; i++) {
         for (int j = 0; j < num_markers; j++) {
             const int marker_index = input.include_[snp_indices[j]];
             const int sample = input.keep_[i];
             if (!input.snp1_[marker_index][sample] || input.snp2_[marker_index][sample]) {
-                if (input.allele1_[marker_index] == input.ref_a_[marker_index]) genotypes(i, j) = input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample];
+                if (matches[marker_index]) genotypes(i, j) = input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample];
                 else genotypes(i, j) = 2.0 - (input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample]);
                 if (genotypes(i, j) < 0.5) genotypes(i, j) = 0.0;
                 else if (genotypes(i, j) < 1.5) genotypes(i, j) = input.mu_[marker_index];
