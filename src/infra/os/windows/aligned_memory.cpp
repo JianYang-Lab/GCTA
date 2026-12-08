@@ -1,9 +1,7 @@
 /*
    GCTA: a tool for Genome-wide Complex Trait Analysis
 
-   Cross-platform aligned memory allocation macros.
-
-   Developed by Zhili Zheng<zhilizheng@outlook.com>
+   Aligned memory allocation.
 
    This file is distributed in the hope that it will be useful,
    but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -14,17 +12,20 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#pragma once
+#include "infra/aligned_memory.h"
 
-#ifdef _WIN32
+#include <cerrno>
 #include <malloc.h>
 
-#define posix_memalign(p, a, s) (((*(p)) = _aligned_malloc((s), (a))), *(p) ? 0 : errno)
-#define posix_mem_free _aligned_free
-#else
-#include <cstdio>
+namespace infra {
 
-#include <cstdlib>
+int aligned_alloc(void** block, std::size_t alignment, std::size_t size) {
+    *block = _aligned_malloc(size, alignment);
+    return *block ? 0 : errno;
+}
 
-#define posix_mem_free free
-#endif
+void aligned_free(void* block) {
+    _aligned_free(block);
+}
+
+} // namespace infra

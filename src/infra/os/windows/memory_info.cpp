@@ -16,15 +16,19 @@
 
 #include "infra/memory_info.h"
 
-#include <limits>
-#include <sys/resource.h>
+// Windows has no /proc/self/status, so every counter reads as unavailable.
+int get_v_mem_kb() {
+    return -1;
+}
 
-// macOS has no /proc/self/status: getrusage carries the peak resident size
-// in bytes, where Linux's VmHWM is in KiB.
+int get_mem_kb() {
+    return -1;
+}
+
+int get_vm_peak_kb() {
+    return -1;
+}
+
 int get_mem_peak_kb() {
-    struct rusage usage = {};
-    if (getrusage(RUSAGE_SELF, &usage) != 0) return -1;
-    const long peak_kb = usage.ru_maxrss / 1024;
-    if (peak_kb > std::numeric_limits<int>::max()) return -1;
-    return static_cast<int>(peak_kb);
+    return -1;
 }

@@ -1,9 +1,7 @@
 /*
    GCTA: a tool for Genome-wide Complex Trait Analysis
 
-   Process memory information helpers.
-
-   Developed by Zhili Zheng<zhilizheng@outlook.com>
+   Process environment variables.
 
    This file is distributed in the hope that it will be useful,
    but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -14,15 +12,14 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "infra/memory_info.h"
+#include "infra/environment.h"
 
-namespace gcta_memory_detail {
+#include <cstdlib>
 
-// Defined in src/infra/memory_info.cpp; the /proc status counters share it.
-int read_memory_counter(const char* label);
+namespace infra {
 
-} // namespace gcta_memory_detail
-
-int get_mem_peak_kb() {
-    return gcta_memory_detail::read_memory_counter("VmHWM:");
+void set_environment(const std::string& name, const std::string& value) {
+    setenv(name.c_str(), value.c_str(), 1);
 }
+
+} // namespace infra

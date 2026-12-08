@@ -16,9 +16,7 @@
 
 #include "infra/memory_info.h"
 
-#include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <limits>
 
 int parse_line(char* line) {
@@ -31,40 +29,4 @@ int parse_line(char* line) {
     const long value = std::strtol(cursor, &end, 10);
     if (end == cursor || value > std::numeric_limits<int>::max()) return -1;
     return static_cast<int>(value);
-}
-
-namespace gcta_memory_detail {
-
-// Shared with src/infra/backends/generic/memory_info.cpp, which reads the
-// peak counter from the same status file.
-int read_memory_counter(const char* label) {
-    FILE* file = fopen("/proc/self/status", "r");
-    if (file == nullptr) return -1;
-
-    int result = -1;
-    char line[128];
-    const size_t label_length = strlen(label);
-    while (fgets(line, 128, file) != nullptr) {
-        if (strncmp(line, label, label_length) == 0) {
-            result = parse_line(line);
-            break;
-        }
-    }
-    fclose(file);
-    return result;
-}
-
-} // namespace gcta_memory_detail
-
-// limit to 2TB
-int get_v_mem_kb() { // Note: this value is in KB!
-    return gcta_memory_detail::read_memory_counter("VmSize:");
-}
-
-int get_mem_kb() {
-    return gcta_memory_detail::read_memory_counter("VmRSS:");
-}
-
-int get_vm_peak_kb() {
-    return gcta_memory_detail::read_memory_counter("VmPeak:");
 }

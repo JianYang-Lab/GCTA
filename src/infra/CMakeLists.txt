@@ -6,15 +6,16 @@
 
 # Platform implementations are separate files with one shared interface; the
 # source list below selects exactly one implementation of each. The two
-# platform axes are selected independently (both resolved in
-# cmake/GCTAPlatform.cmake): the operating system picks the memory peak
-# counter and the math library the numeric backend binding.
-if(GCTA_OS STREQUAL "macos")
-    set(gcta_memory_peak_source backends/apple/memory_info.cpp)
-else()
-    set(gcta_memory_peak_source backends/generic/memory_info.cpp)
-endif()
-
+# platform axes are selected independently (both are resolved in
+# cmake/GCTAPlatform.cmake): the operating system picks the files under
+# os/<os>/ and the math library the numeric backend binding.
+gcta_axis_sources(gcta_os_sources "${CMAKE_CURRENT_SOURCE_DIR}"
+    os/${GCTA_OS}/aligned_memory.cpp
+    os/${GCTA_OS}/environment.cpp
+    os/${GCTA_OS}/file_utils.cpp
+    os/${GCTA_OS}/memory_info.cpp
+    os/${GCTA_OS}/system_info.cpp
+    os/${GCTA_OS}/terminal.cpp)
 gcta_axis_sources(gcta_numeric_backend_sources "${CMAKE_CURRENT_SOURCE_DIR}" ${GCTA_NUMERIC_BACKEND_SOURCE})
 
 gcta_add_module(gcta_infra SOURCES
@@ -24,9 +25,9 @@ gcta_add_module(gcta_infra SOURCES
     Logger.cpp
     matrix_inverse.cpp
     memory_info.cpp
-    ${gcta_memory_peak_source}
     numeric_backend.cpp
     ${gcta_numeric_backend_sources}
+    ${gcta_os_sources}
     random_normal.cpp
     string_utils.cpp
     system_info.cpp

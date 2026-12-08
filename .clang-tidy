@@ -17,6 +17,6 @@ CheckOptions:
   readability-identifier-naming.MemberCase: lower_case
   readability-identifier-naming.MemberSuffix: '_'
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
-  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^(private|posix_mem_free|GCTA_(ARCH|CPU)_.*)$'
+  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^(private|GCTA_(ARCH|CPU)_.*)$'
   readability-identifier-naming.ConstexprVariableCase: UPPER_CASE
   readability-identifier-naming.IgnoreMainLikeFunctions: true

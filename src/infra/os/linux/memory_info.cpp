@@ -1,0 +1,61 @@
+/*
+   GCTA: a tool for Genome-wide Complex Trait Analysis
+
+   Process memory information helpers.
+
+   Developed by Zhili Zheng<zhilizheng@outlook.com>
+
+   This file is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU General Public License for more details.
+
+   A copy of the GNU General Public License is attached along with this program.
+   If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#include "infra/memory_info.h"
+
+#include <cstdio>
+#include <cstring>
+
+// Defined in src/infra/memory_info.cpp; the /proc status counters share it.
+int parse_line(char* line);
+
+namespace gcta_memory_detail {
+
+int read_memory_counter(const char* label) {
+    FILE* file = fopen("/proc/self/status", "r");
+    if (file == nullptr) return -1;
+
+    int result = -1;
+    char line[128];
+    const size_t label_length = strlen(label);
+    while (fgets(line, 128, file) != nullptr) {
+        if (strncmp(line, label, label_length) == 0) {
+            result = parse_line(line);
+            break;
+        }
+    }
+    fclose(file);
+    return result;
+}
+
+} // namespace gcta_memory_detail
+
+// limit to 2TB
+int get_v_mem_kb() { // Note: this value is in KB!
+    return gcta_memory_detail::read_memory_counter("VmSize:");
+}
+
+int get_mem_kb() {
+    return gcta_memory_detail::read_memory_counter("VmRSS:");
+}
+
+int get_vm_peak_kb() {
+    return gcta_memory_detail::read_memory_counter("VmPeak:");
+}
+
+int get_mem_peak_kb() {
+    return gcta_memory_detail::read_memory_counter("VmHWM:");
+}

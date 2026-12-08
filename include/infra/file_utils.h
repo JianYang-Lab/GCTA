@@ -49,6 +49,18 @@ bool check_file_readable(std::string filename);
 
 uint64_t get_file_size(FILE* file);
 
+namespace infra {
+
+// The separator join_path inserts between a directory and a path.
+char path_separator();
+
+// Seeks to the end of the file and returns its size in bytes, leaving the
+// stream there for the caller to rewind. Both functions are implemented per
+// operating system in src/infra/os/<os>/file_utils.cpp.
+uint64_t end_position(FILE* file);
+
+} // namespace infra
+
 template <typename T>
 void read_bytes(FILE* file, int num_item, T* destination) {
     const std::size_t num_items = static_cast<std::size_t>(num_item);

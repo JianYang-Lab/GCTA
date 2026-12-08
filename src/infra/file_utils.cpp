@@ -53,11 +53,7 @@ std::string get_path_name(const std::string& path) {
 }
 
 std::string join_path(const std::string& dir, const std::string& path) {
-    #ifdef WIN32
-    std::string sep = "\\";
-    #else
-    std::string sep = "/";
-    #endif
+    const std::string sep(1, infra::path_separator());
     if (dir.empty()) {
         return path;
     } else if (dir.back() == '/' || dir.back() == '\\') {
@@ -68,14 +64,7 @@ std::string join_path(const std::string& dir, const std::string& path) {
 }
 
 uint64_t get_file_byte_size(FILE* file) {
-    uint64_t f_size;
-#ifdef _WIN32
-    _fseeki64(file, 0, SEEK_END);
-    f_size = _ftelli64(file);
-#else
-    fseeko(file, 0, SEEK_END);
-    f_size = ftello(file);
-#endif
+    uint64_t f_size = infra::end_position(file);
     rewind(file);
     return f_size;
 }
@@ -280,13 +269,7 @@ uint64_t get_file_size(FILE* file) {
     if (file == nullptr) {
         return 0;
     }
-#ifdef _WIN32
-    _fseeki64(file, 0, SEEK_END);
-    uint64_t f_size = _ftelli64(file);
-#else
-    fseeko(file, 0, SEEK_END);
-    uint64_t f_size = ftello(file);
-#endif
+    uint64_t f_size = infra::end_position(file);
     rewind(file);
     return f_size;
 }

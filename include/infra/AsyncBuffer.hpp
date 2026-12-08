@@ -13,10 +13,11 @@
 */
 #pragma once
 
-#include "infra/aligned_memory.hpp"
+#include "infra/aligned_memory.h"
 
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <mutex>
 #include <tuple>
@@ -36,9 +37,9 @@ class AsyncBuffer {
     AsyncBuffer(uint64_t buffer_size) {
         if (buffer_size > std::numeric_limits<std::size_t>::max() / sizeof(T)) return;
         const std::size_t buffer_raw_size = static_cast<std::size_t>(buffer_size) * sizeof(T);
-        int ret1 = posix_memalign((void**)&(buffer_[0]), 64, buffer_raw_size);
-        int ret2 = posix_memalign((void**)&(buffer_[1]), 64, buffer_raw_size);
-        int ret3 = posix_memalign((void**)&(buffer_[2]), 64, buffer_raw_size);
+        int ret1 = infra::aligned_alloc((void**)&(buffer_[0]), 64, buffer_raw_size);
+        int ret2 = infra::aligned_alloc((void**)&(buffer_[1]), 64, buffer_raw_size);
+        int ret3 = infra::aligned_alloc((void**)&(buffer_[2]), 64, buffer_raw_size);
         if (ret1 != 0 || ret2 != 0 || ret3 != 0) {
             init_status_ = false;
         } else {
@@ -47,9 +48,9 @@ class AsyncBuffer {
     }
 
     ~AsyncBuffer() {
-        posix_mem_free(buffer_[0]);
-        posix_mem_free(buffer_[1]);
-        posix_mem_free(buffer_[2]);
+        infra::aligned_free(buffer_[0]);
+        infra::aligned_free(buffer_[1]);
+        infra::aligned_free(buffer_[2]);
     }
 
     bool init_status() {

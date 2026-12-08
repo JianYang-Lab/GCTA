@@ -25,9 +25,6 @@
 */
 
 #pragma once
-#if !defined(_DEBUG) && defined(_WIN32)
-#define NDEBUG
-#endif
 #include <mutex>
 
 #include <chrono>

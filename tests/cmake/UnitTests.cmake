@@ -13,7 +13,9 @@ gcta_add_unit_test(data.association_summary association_summary_test
 
 gcta_add_unit_test(data.snp_set snp_set_test LIBRARIES gcta_data)
 
-gcta_add_unit_test(async.buffer async_buffer_test LIBRARIES Threads::Threads)
+# AsyncBuffer allocates through infra::aligned_alloc, whose per-OS
+# implementation lives in gcta_infra.
+gcta_add_unit_test(async.buffer async_buffer_test LIBRARIES Threads::Threads gcta_infra)
 
 gcta_add_unit_test(geno.lifecycle geno_lifecycle_test
     LIBRARIES geno Pgenlib sqlite3 libzstd Threads::Threads zlib OpenMP::OpenMP_CXX

@@ -8,6 +8,7 @@
 #include "data/individual/Marker.h"
 #include "data/individual/Pheno.h"
 
+#include "infra/environment.h"
 #include "infra/Logger.h"
 #include "infra/memory_info.h"
 #include "infra/numeric_backend.h"
@@ -36,13 +37,7 @@ RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.ver
             }
         }
     }
-    #ifdef _WIN32
-    _putenv_s("OMP_NUM_THREADS", std::to_string(thread_num).c_str());
-    #elif defined __linux__ || defined __APPLE__
-    setenv("OMP_NUM_THREADS", std::to_string(thread_num).c_str(), 1);
-    #else
-        #error Only Windows, Mac and Linux are supported.
-    #endif
+    infra::set_environment("OMP_NUM_THREADS", std::to_string(thread_num));
     omp_set_num_threads(thread_num);
 
     LOGGER.open(runtime.out_ + ".log");

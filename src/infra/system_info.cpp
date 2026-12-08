@@ -17,52 +17,10 @@
 #include "infra/system_info.h"
 
 #include <chrono>
-#include <cstdlib>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
 #include <string>
-
-#if defined(__unix__) || defined(__APPLE__)
-#include <unistd.h>
-
-#endif
-
-std::string get_host_name() {
-    char* env_value = nullptr;
-    std::string computer_name;
-
-#if defined(WIN32) || defined(_WIN32) || defined(_WIN64)
-    env_value = getenv("COMPUTERNAME");
-    if (env_value != nullptr) {
-        computer_name = env_value;
-    }
-#else
-    env_value = getenv("HOSTNAME");
-    if (env_value != nullptr) {
-        computer_name = env_value;
-    } else {
-        env_value = new char[512];
-        if (gethostname(env_value, 512) == 0) {
-            computer_name = env_value;
-        }
-        delete[] env_value;
-    }
-#endif
-    return computer_name;
-}
-
-std::string get_os_name() {
-    #ifdef _WIN64
-    return "Windows";
-    #elif __linux__
-    return "Linux";
-    #elif __APPLE__ || __MACH__
-    return "Mac";
-    #else
-    return "Other";
-    #endif
-}
 
 std::string get_ss_evar() {
     #ifdef __AVX512F__

@@ -25,7 +25,7 @@ every project rename must keep behavior byte-identical.
 | Namespaces | lowercase | `cli`, `reml_analysis`, `genotype_matrix` |
 | Files that define a class | `UpperCamelCase`, matching the class | `GenotypeData.cpp`, `FastFAM.h` |
 | Function/macro-only headers under `infra/` | lowercase snake_case | `string_utils.h`, `numeric_backend.h` |
-| Header extensions | `.h` when a matching `.cpp` exists, `.hpp` for header-only headers | `file_utils.h`, `aligned_memory.hpp` |
+| Header extensions | `.h` when a matching `.cpp` exists, `.hpp` for header-only headers | `file_utils.h`, `AsyncBuffer.hpp` |
 | C files, `main.cpp`, tests | lowercase; tests are `snake_case_test.cpp` | `main.cpp`, `reml_report_test.cpp` |
 | CMake module targets | `gcta_` + the architecture layer; analysis families are `gcta_analysis_<family>` | `gcta_infra`, `gcta_data`, `gcta_analysis_reml` |
 | CMake legacy per-source targets | the file stem, lowercased (the six preserved exceptions only) | `genotypedata`, `genotypesummary` |
@@ -91,9 +91,8 @@ this list.
   `.clang-tidy` (`readability-identifier-naming`): verify a translation unit
   with `clang-tidy -p build/Release <file.cpp>`; it must report no naming
   findings. The configuration excludes third-party headers and preserves the
-  legacy `Logger::Log`/`Logger::GetLogger` API, the platform-detecting
-  `GCTA_ARCH_*`/`GCTA_CPU_*` macros, the POSIX compatibility macro in
-  `include/infra/aligned_memory.hpp` and the ABI interposition symbol in
+  legacy `Logger::Log`/`Logger::GetLogger` API, the architecture-detecting
+  `GCTA_ARCH_*`/`GCTA_CPU_*` macros and the ABI interposition symbol in
   `tests/random_device_determinism.cpp`.
 - Python files follow the same snake_case convention, formatted and linted by
   `ruff` with the root `ruff.toml`.

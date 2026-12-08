@@ -26,6 +26,8 @@
 
 #include "infra/Logger.h"
 
+#include "infra/terminal.h"
+
 #include <spdlog/logger.h>
 #include <spdlog/pattern_formatter.h>
 #include <spdlog/sinks/basic_file_sink.h>
@@ -41,16 +43,6 @@
 #include <memory>
 #include <mutex>
 #include <string>
-
-#ifdef _WIN32
-#include <io.h>
-
-#define ISATTY(x) _isatty(_fileno(x))
-#else
-#include <unistd.h>
-
-#define ISATTY(x) isatty(fileno(x))
-#endif
 
 namespace {
 
@@ -73,11 +65,9 @@ struct Logger::Impl {
 std::recursive_mutex Logger::log_mutex_;
 std::string Logger::empty_ = {};
 std::map<std::string, std::chrono::time_point<std::chrono::steady_clock>> Logger::time_map_;
-#ifdef _WIN32
-std::map<Logger::Type, std::string> Logger::style_map_ = {{Logger::Type::Info, ""}, {Logger::Type::Prompt, ""}, {Logger::Type::Progress, "\r"}, {Logger::Type::Warn, ""}, {Logger::Type::Error, ""}, {Logger::Type::Debug, ""}};
-#else
-std::map<Logger::Type, std::string> Logger::style_map_ = {{Logger::Type::Info, "\033[0m"}, {Logger::Type::Prompt, "\033[0;32m"}, {Logger::Type::Progress, "\r"}, {Logger::Type::Warn, "\033[0;33m"}, {Logger::Type::Error, "\033[0;31m"}, {Logger::Type::Debug, "\033[0;34m"}};
-#endif
+// The styles of an interactive terminal on this system; the constructor
+// replaces them when the standard output is redirected.
+std::map<Logger::Type, std::string> Logger::style_map_ = infra::terminal_styles();
 Logger* Logger::instance_ = nullptr;
 Logger::Type Logger::stat_ = Logger::Type::Info;
 std::ostringstream Logger::stream_;
@@ -85,7 +75,7 @@ std::string Logger::file_name_ = "";
 
 Logger::Logger()
     : impl_(new Impl()) {
-    if (!ISATTY(stdout)) {
+    if (!infra::stdout_is_terminal()) {
         Logger::style_map_ = {{Logger::Type::Info, ""}, {Logger::Type::Prompt, ""}, {Logger::Type::Progress, "\n"}, {Logger::Type::Warn, ""}, {Logger::Type::Error, ""}, {Logger::Type::Debug, ""}};
     }
     auto console_sink = std::make_shared<spdlog::sinks::ostream_sink_mt>(std::cout);

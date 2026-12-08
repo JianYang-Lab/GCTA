@@ -21,7 +21,7 @@
 #include "data/individual/Marker.h"
 #include "data/individual/Pheno.h"
 
-#include "infra/aligned_memory.hpp"
+#include "infra/aligned_memory.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -38,9 +38,9 @@ class GRM {
     GRM(const GRM&) = delete;
     GRM& operator=(const GRM&) = delete;
     ~GRM() {
-        posix_mem_free(grm_);
-        posix_mem_free(pair_snp_counts_);
-        posix_mem_free(std_geno_);
+        infra::aligned_free(grm_);
+        infra::aligned_free(pair_snp_counts_);
+        infra::aligned_free(std_geno_);
         if (sub_miss_) delete[] sub_miss_;
         if (geno_) delete geno_;
     };

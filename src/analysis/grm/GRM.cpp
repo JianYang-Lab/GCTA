@@ -25,7 +25,7 @@
 #include "data/individual/Pheno.h"
 
 #include "infra/Logger.h"
-#include "infra/aligned_memory.hpp"
+#include "infra/aligned_memory.h"
 #include "infra/file_utils.h"
 #include "infra/numeric_backend.h"
 #include "infra/vector_utils.h"
@@ -790,7 +790,7 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
         fill_grm = (uint64_t)num_individual_ * (part_keep_indices_.second + 1);
     }
 
-    int ret_grm = posix_memalign((void**)&grm_, 32, fill_grm * sizeof(double));
+    int ret_grm = infra::aligned_alloc((void**)&grm_, 32, fill_grm * sizeof(double));
     if (ret_grm) {
         LOGGER.e(0, "can't allocate enough memory to store the (parted) GRM: " + std::to_string(fill_grm * sizeof(double) / 1024.0 / 1024 / 1024) + "GB required.");
     }
@@ -1130,7 +1130,7 @@ void GRM::allocate_n() {
     if (pair_snp_counts_) {
         return;
     }
-    int ret = posix_memalign((void**)&pair_snp_counts_, 32, num_pair_entries_ * sizeof(uint32_t));
+    int ret = infra::aligned_alloc((void**)&pair_snp_counts_, 32, num_pair_entries_ * sizeof(uint32_t));
     if (ret) {
         LOGGER.e(0, "can't allocate enough memory to store (parted) N: " + std::to_string(num_pair_entries_ * sizeof(uint32_t) / 1024.0 / 1024 / 1024) + "GB required.");
     }
@@ -1376,7 +1376,7 @@ void GRM::process_make_grm() {
     n_marker_block_ = 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
-    int ret = posix_memalign((void**)&std_geno_, 32, num_byte_geno_);
+    int ret = infra::aligned_alloc((void**)&std_geno_, 32, num_byte_geno_);
     if (ret != 0) {
         LOGGER.e(0, "can't allocate enough memory for the genotype buffer.");
     }
@@ -1397,7 +1397,7 @@ void GRM::process_make_grm() {
     LOGGER << "  Used " << num_valid_markers_ << " valid SNPs." << std::endl;
     deduce_grm();
     delete[] gbufitems_;
-    posix_mem_free(std_geno_);
+    infra::aligned_free(std_geno_);
     std_geno_ = nullptr;
     geno_->set_grm_mode(false, false);
 }
@@ -1406,7 +1406,7 @@ void GRM::process_make_grmx() {
     n_marker_block_ = 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
-    int ret = posix_memalign((void**)&std_geno_, 32, num_byte_geno_);
+    int ret = infra::aligned_alloc((void**)&std_geno_, 32, num_byte_geno_);
     if (ret != 0) {
         LOGGER.e(0, "can't allocate enough memory for the genotype buffer.");
     }
@@ -1427,7 +1427,7 @@ void GRM::process_make_grmx() {
     LOGGER << num_valid_markers_ << " valid SNPs are included." << std::endl;
     deduce_grm();
     delete[] gbufitems_;
-    posix_mem_free(std_geno_);
+    infra::aligned_free(std_geno_);
     std_geno_ = nullptr;
     geno_->set_grm_mode(false, false);
 }
