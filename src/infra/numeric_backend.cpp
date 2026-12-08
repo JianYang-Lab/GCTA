@@ -1,7 +1,6 @@
 #include "infra/numeric_backend.h"
 
 #include "infra/Logger.h"
-#include "infra/fortran_blas.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -16,22 +15,9 @@
 
 namespace numeric_backend {
 
-#if GCTA_CPU_x86
-DsyrkFunc dsyrk = &::dsyrk;
-DgemmFunc dgemm = &::dgemm;
-static std::string current_name = "MKL";
-#elif defined(__APPLE__)
-// The Apple prototypes return int like Eigen's declarations, but the
-// Accelerate entry points are Fortran subroutines, so the DsyrkFunc and
-// DgemmFunc types describe the real calling convention.
-DsyrkFunc dsyrk = reinterpret_cast<DsyrkFunc>(&::dsyrk_);
-DgemmFunc dgemm = reinterpret_cast<DgemmFunc>(&::dgemm_);
-static std::string current_name = "SYSTEM";
-#else
-DsyrkFunc dsyrk = &::dsyrk_;
-DgemmFunc dgemm = &::dgemm_;
-static std::string current_name = "SYSTEM";
-#endif
+// Defined once by the selected src/infra/backends/<platform>/numeric_backend.cpp;
+// initialize() logs it from here, so the definition keeps external linkage.
+extern std::string current_name;
 
 #if defined(__linux__) && GCTA_CPU_x86
 static void* openblas_handle = nullptr;

@@ -4,6 +4,19 @@
 # both are stated here because they are not part of the common external set
 # applied by gcta_add_module.
 
+# Platform implementations are separate files with one shared interface; the
+# source list below selects exactly one implementation of each.
+if(APPLE)
+    set(gcta_numeric_backend_source backends/apple/numeric_backend.cpp)
+    set(gcta_memory_peak_source backends/apple/memory_info.cpp)
+elseif(LINUX OR WIN32)
+    set(gcta_numeric_backend_source backends/mkl/numeric_backend.cpp)
+    set(gcta_memory_peak_source backends/generic/memory_info.cpp)
+else()
+    set(gcta_numeric_backend_source backends/generic/numeric_backend.cpp)
+    set(gcta_memory_peak_source backends/generic/memory_info.cpp)
+endif()
+
 gcta_add_module(gcta_infra SOURCES
     file_utils.cpp
     GzipInputStream.cpp
@@ -11,7 +24,9 @@ gcta_add_module(gcta_infra SOURCES
     Logger.cpp
     matrix_inverse.cpp
     memory_info.cpp
+    ${gcta_memory_peak_source}
     numeric_backend.cpp
+    ${gcta_numeric_backend_source}
     random_normal.cpp
     string_utils.cpp
     system_info.cpp

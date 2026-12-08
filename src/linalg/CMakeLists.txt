@@ -8,10 +8,17 @@
 add_library(gcta_linalg STATIC
     BatchCG.cpp
     CovariateProjector.cpp)
+# The folded operator has one implementation per platform; CMake compiles only
+# the selected file, so neither file needs a platform preprocessor branch.
+if(APPLE)
+    set(gcta_host_folded_source backends/cpu/HostFoldedApple.cpp)
+else()
+    set(gcta_host_folded_source backends/cpu/HostFolded.cpp)
+endif()
 add_library(gcta_linalg_cpu STATIC
     backends/cpu/BackendCpu.cpp
     backends/cpu/GemmCpu.cpp
-    backends/cpu/HostFolded.cpp
+    ${gcta_host_folded_source}
     backends/cpu/SyrkCpu.cpp)
 foreach(linalg_target gcta_linalg gcta_linalg_cpu)
     gcta_enable_project_warnings(${linalg_target})

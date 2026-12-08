@@ -119,10 +119,11 @@ of the tree already calls, so conditional compilation stays in a small set of fi
   kernels miscompute them (K23); the public `SymmetricOperator::apply` interface is
   unchanged.
 
-New platform conditionals belong in those implementation files, not in CLI, workflow,
-analysis, data or the backend-neutral operator layer. Legacy direct BLAS/LAPACK and
-OpenMP calls in analysis and data are the documented exception until their Operator is
-ported (ADR 0001); do not add new ones.
+New platform implementations belong in a new file selected by the owning
+`CMakeLists.txt`, not in CLI, workflow, analysis, data or the backend-neutral
+operator layer. Legacy direct BLAS/LAPACK and OpenMP calls in analysis and data are
+the documented exception until their Operator is ported (ADR 0001); do not add new
+ones.
 
 Tests express platform differences without adding platform code to the library:
 per-platform baselines under `tests/baselines/<sys.platform>/` (see `baseline_path` in

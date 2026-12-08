@@ -21,10 +21,6 @@
 #include <cstring>
 #include <limits>
 
-#if defined(__APPLE__)
-#include <sys/resource.h>
-#endif
-
 int parse_line(char* line) {
     if (line == nullptr) return -1;
     const char* cursor = line;
@@ -37,8 +33,10 @@ int parse_line(char* line) {
     return static_cast<int>(value);
 }
 
-namespace {
+namespace gcta_memory_detail {
 
+// Shared with src/infra/backends/generic/memory_info.cpp, which reads the
+// peak counter from the same status file.
 int read_memory_counter(const char* label) {
     FILE* file = fopen("/proc/self/status", "r");
     if (file == nullptr) return -1;
@@ -56,31 +54,17 @@ int read_memory_counter(const char* label) {
     return result;
 }
 
-} // namespace
+} // namespace gcta_memory_detail
 
 // limit to 2TB
 int get_v_mem_kb() { // Note: this value is in KB!
-    return read_memory_counter("VmSize:");
+    return gcta_memory_detail::read_memory_counter("VmSize:");
 }
 
 int get_mem_kb() {
-    return read_memory_counter("VmRSS:");
-}
-
-int get_mem_peak_kb() {
-#if defined(__APPLE__)
-    // macOS has no /proc/self/status: getrusage carries the peak resident size
-    // in bytes, where Linux's VmHWM is in KiB.
-    struct rusage usage = {};
-    if (getrusage(RUSAGE_SELF, &usage) != 0) return -1;
-    const long peak_kb = usage.ru_maxrss / 1024;
-    if (peak_kb > std::numeric_limits<int>::max()) return -1;
-    return static_cast<int>(peak_kb);
-#else
-    return read_memory_counter("VmHWM:");
-#endif
+    return gcta_memory_detail::read_memory_counter("VmRSS:");
 }
 
 int get_vm_peak_kb() {
-    return read_memory_counter("VmPeak:");
+    return gcta_memory_detail::read_memory_counter("VmPeak:");
 }
