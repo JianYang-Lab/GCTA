@@ -39,6 +39,7 @@
 #include <cerrno>
 #include <climits>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <ctime>
@@ -1060,6 +1061,7 @@ void Geno::get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
     BgenVariant variant(
         compress_formats_[file_index],
         reinterpret_cast<const uint8_t*>(cur_buf),
+        static_cast<std::size_t>(bgen_raw_geno_buf1_ptr_size_) * sizeof(uintptr_t),
         error_promp,
         raw_count_samples_[file_index]);
     const uint8_t* sample_ploidy = variant.ploidy();
@@ -1527,7 +1529,11 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
 
         {
             Marker::extract_bgen_marker_info(h_bgen, byte_pos);
-            len_comp = read1_byte<uint32_t>(h_bgen) - 4;
+            const uint32_t raw_len_comp = read1_byte<uint32_t>(h_bgen);
+            if (raw_len_comp < sizeof(uint32_t)) {
+                LOGGER.e(0, "malformed data in " + std::to_string(raw_index) + "th SNP.");
+            }
+            len_comp = raw_len_comp - sizeof(uint32_t);
             len_decomp = read1_byte<uint32_t>(h_bgen);
             snp_data = new char[len_comp];
             read_bytes(h_bgen, len_comp, snp_data);
@@ -1537,8 +1543,11 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
         auto* dec_data = new char[len_decomp];
         int z_result = uncompress((Bytef*)dec_data, &dec_size, (Bytef*)snp_data, len_comp);
         delete[] snp_data;
-        if (z_result == Z_MEM_ERROR || z_result == Z_BUF_ERROR || dec_size != len_decomp) {
+        if (z_result != Z_OK || dec_size != len_decomp) {
             LOGGER.e(0, "decompressing genotype data error in " + std::to_string(raw_index) + "th SNP.");
+        }
+        if (static_cast<uint64_t>(len_decomp) < static_cast<uint64_t>(num_raw_sample_) + 10) {
+            LOGGER.e(0, "malformed data in " + std::to_string(raw_index) + "th SNP.");
         }
 
         uint32_t n_sample;

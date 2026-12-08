@@ -1780,32 +1780,41 @@ double FastFAM::sp_reml_2df(const Eigen::Ref<const SpMat> fam, const Eigen::Ref<
     return variance_genetic;
 }
 
-void FastFAM::grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
+void FastFAM::grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index, const SpMat& fam) {
     int n_marker = marker_index.size();
     static thread_local GenoBufItem item;
-    #pragma omp parallel for schedule(dynamic)
-    for (int i = 0; i < n_marker; i++) {
-        int index_cur_marker = num_grammar_markers_ + i;
-        item.valid_ = false;
-        item.extracted_marker_index_ = marker_index[i];
-        geno_->get_geno_double(genobuf, i, &item);
-        b_valids_[index_cur_marker] = item.valid_;
-        if (item.valid_) {
-            Eigen::Map<Eigen::VectorXd> cur_geno(item.geno_.data(), num_indi_);
-            condition_covar_reg(cur_geno);
-            Eigen::VectorXd inverse_variance_genotype = solver_.solve(cur_geno);
-            double genotype_inverse_variance_genotype = cur_geno.dot(inverse_variance_genotype);
-            double genotype_inverse_variance_phenotype = cur_geno.dot(inverse_variance_phenotype_);
-            double chisq_statistic = genotype_inverse_variance_phenotype * genotype_inverse_variance_phenotype / genotype_inverse_variance_genotype;
+    // IterativeSolverBase::solve() mutates the solver's error and info state, so
+    // the shared solver_ would race here. Each thread builds its own solver from
+    // the same matrix; compute() only stores it and extracts the diagonal, and
+    // the solves stay bit-identical to the shared-solver version.
+    #pragma omp parallel
+    {
+        Eigen::ConjugateGradient<SpMat, Eigen::Lower | Eigen::Upper> solver;
+        solver.compute(fam);
+        #pragma omp for schedule(dynamic)
+        for (int i = 0; i < n_marker; i++) {
+            int index_cur_marker = num_grammar_markers_ + i;
+            item.valid_ = false;
+            item.extracted_marker_index_ = marker_index[i];
+            geno_->get_geno_double(genobuf, i, &item);
+            b_valids_[index_cur_marker] = item.valid_;
+            if (item.valid_) {
+                Eigen::Map<Eigen::VectorXd> cur_geno(item.geno_.data(), num_indi_);
+                condition_covar_reg(cur_geno);
+                Eigen::VectorXd inverse_variance_genotype = solver.solve(cur_geno);
+                double genotype_inverse_variance_genotype = cur_geno.dot(inverse_variance_genotype);
+                double genotype_inverse_variance_phenotype = cur_geno.dot(inverse_variance_phenotype_);
+                double chisq_statistic = genotype_inverse_variance_phenotype * genotype_inverse_variance_phenotype / genotype_inverse_variance_genotype;
 
-            v_chisq_[index_cur_marker] = chisq_statistic;
+                v_chisq_[index_cur_marker] = chisq_statistic;
 
-            if (chisq_statistic < 5) {
-                double genotype_squared_norm = cur_geno.dot(cur_geno);
-                double grammar_gamma_sum = genotype_inverse_variance_genotype / genotype_squared_norm;
-                grammar_gamma_estimates_[index_cur_marker] = grammar_gamma_sum;
-            } else {
-                b_valids_[index_cur_marker] = false;
+                if (chisq_statistic < 5) {
+                    double genotype_squared_norm = cur_geno.dot(cur_geno);
+                    double grammar_gamma_sum = genotype_inverse_variance_genotype / genotype_squared_norm;
+                    grammar_gamma_estimates_[index_cur_marker] = grammar_gamma_sum;
+                } else {
+                    b_valids_[index_cur_marker] = false;
+                }
             }
         }
     }
@@ -1885,7 +1894,7 @@ void FastFAM::grammar(SpMat& fam, double variance_genetic, double variance_resid
 
     LOGGER << "  reading genotypes..." << std::endl;
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> call_backs;
-    call_backs.emplace_back(std::bind(&FastFAM::grammar_func, this, std::placeholders::_1, std::placeholders::_2));
+    call_backs.emplace_back(std::bind(&FastFAM::grammar_func, this, std::placeholders::_1, std::placeholders::_2, std::cref(fam)));
     geno_->loop_double(marker_index, n_marker, true, true, false, false, call_backs);
 
     if (num_marker_rand != num_grammar_markers_) {

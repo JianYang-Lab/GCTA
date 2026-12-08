@@ -117,6 +117,22 @@ def check_bgen_index_corrupt(gcta, work):
     connection.close()
     cases.append((prefix, "no Metadata table", "bad index file:"))
 
+    prefix = work / "empty_metadata" / "input" / "source"
+    write_bgen(prefix, MARKERS[:3])
+    connection = sqlite3.connect(prefix.with_suffix(".bgen.bgi"))
+    with connection:
+        connection.execute("DELETE FROM Metadata")
+    connection.close()
+    cases.append((prefix, "empty Metadata table", "bad index file: missing Metadata row."))
+
+    prefix = work / "null_metadata_blob" / "input" / "source"
+    write_bgen(prefix, MARKERS[:3])
+    connection = sqlite3.connect(prefix.with_suffix(".bgen.bgi"))
+    with connection:
+        connection.execute("UPDATE Metadata SET first_1000_bytes=NULL")
+    connection.close()
+    cases.append((prefix, "null Metadata blob", "bad index file: missing Metadata row."))
+
     prefix = work / "missing_variant" / "input" / "source"
     write_bgen(prefix, MARKERS[:3])
     connection = sqlite3.connect(prefix.with_suffix(".bgen.bgi"))

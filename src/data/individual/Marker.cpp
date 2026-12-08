@@ -826,15 +826,26 @@ void Marker::read_bgen_index(std::string bgen_file) {
                         "\nTry to regenerate the index by " + prompt_index + ".");
     }
     std::string filename;
-    uint64_t file_size;
-    const char* first1000bytes;
+    uint64_t file_size = 0;
+    const char* first1000bytes = nullptr;
 
     rc = sqlite3_step(stmt);
-    if (rc == SQLITE_ROW) {
-        filename = RCSTR(sqlite3_column_text(stmt, 0));
-        file_size = sqlite3_column_int64(stmt, 1);
-        first1000bytes = reinterpret_cast<const char*>(sqlite3_column_blob(stmt, 3));
+    if (rc != SQLITE_ROW) {
+        LOGGER.e(0, "bad index file: missing Metadata row."
+                    "\nTry to regenerate the index by " +
+                        prompt_index + ".");
     }
+    const unsigned char* metadata_filename = sqlite3_column_text(stmt, 0);
+    const void* metadata_first_bytes = sqlite3_column_blob(stmt, 3);
+    const int metadata_first_bytes_size = sqlite3_column_bytes(stmt, 3);
+    if (metadata_filename == nullptr || metadata_first_bytes == nullptr) {
+        LOGGER.e(0, "bad index file: missing Metadata row."
+                    "\nTry to regenerate the index by " +
+                        prompt_index + ".");
+    }
+    filename = RCSTR(metadata_filename);
+    file_size = static_cast<uint64_t>(sqlite3_column_int64(stmt, 1));
+    first1000bytes = static_cast<const char*>(metadata_first_bytes);
 
     // check 1000 bytes and file size;
     std::size_t num_first_nbytes = file_size < 1000 ? file_size : 1000;
@@ -849,7 +860,8 @@ void Marker::read_bgen_index(std::string bgen_file) {
         LOGGER.e(0, "can't read the bgen file [" + bgen_file + "], " + std::string(strerror(errno)));
     }
 
-    if (strncmp(first1000bytes, geno_first1000bytes, num_first_nbytes) != 0) {
+    if (metadata_first_bytes_size < static_cast<int>(num_first_nbytes) ||
+        std::memcmp(first1000bytes, geno_first1000bytes, num_first_nbytes) != 0) {
         LOGGER.e(0, "bad index file, the first 1000 bytes aren't consistent."
                     "\nTry to regenerate the index by " +
                         prompt_index + ".");
@@ -876,10 +888,13 @@ void Marker::read_bgen_index(std::string bgen_file) {
     }
     rc = sqlite3_step(stmt);
 
-    int n_variants_total_index;
-    if (rc == SQLITE_ROW) {
-        n_variants_total_index = sqlite3_column_int(stmt, 0);
+    int n_variants_total_index = 0;
+    if (rc != SQLITE_ROW) {
+        LOGGER.e(0, "bad index file: missing Variant count."
+                    "\nTry to regenerate the index by " +
+                        prompt_index + ".");
     }
+    n_variants_total_index = sqlite3_column_int(stmt, 0);
     rc = sqlite3_finalize(stmt);
 
     std::string outputs;

@@ -3,6 +3,7 @@
 #include "data/individual/formats/BgenPayload.h"
 
 #include <climits>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -14,9 +15,12 @@ struct BgenDosage {
 
 class BgenVariant {
   public:
+    // variant_bytes bounds the whole variant record, so a truncated header or
+    // payload cannot read past the caller's buffer.
     BgenVariant(
         int compression,
         const uint8_t* variant_data,
+        std::size_t variant_bytes,
         const std::string& context,
         uint32_t expected_samples);
 

@@ -16,6 +16,7 @@
  * A copy of the GNU General Public License is attached along with this program.
  * If not, see <http://www.gnu.org/licenses/>.
 */
+#include "cli/CliGuard.h"
 #include "cli/NextCli.h"
 
 #include "infra/Logger.h"
@@ -53,6 +54,7 @@ int main(int argc, char* argv[]) {
         return 0;
     }
     // Every invocation is routed by the typed top-level CLI; missing and
-    // unknown command words fail there with exit code 2.
-    return cli::run_next(argc, argv);
+    // unknown command words fail there with exit code 2. The guard keeps an
+    // escaping exception from terminating the process.
+    return cli::run_guarded([argc, argv] { return cli::run_next(argc, argv); });
 }

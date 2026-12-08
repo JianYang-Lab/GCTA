@@ -123,7 +123,7 @@ bool check_variant(bool phased) {
     const auto probabilities = std::vector<uint8_t>{0, 255, 255, 0, 128, 127};
     const auto ploidy = std::vector<uint8_t>{2, 2, 0x82};
     const auto record = variant_record(payload, phased ? 1 : 0);
-    BgenVariant variant(phased ? 1 : 0, record.data(), "test SNP.", 3);
+    BgenVariant variant(phased ? 1 : 0, record.data(), record.size(), "test SNP.", 3);
     BgenVariant moved = std::move(variant);
     if (!check(moved.samples() == 3, "variant sample count differs") ||
         !check(moved.phased() == phased, "variant phase differs") ||
@@ -196,7 +196,7 @@ bool check_dosages(uint8_t bits, bool phased, const std::vector<std::pair<uint32
                    int compression, std::vector<BgenDosage>& observed) {
     const DosageFixture fixture = dosage_fixture(bits, phased, probabilities);
     const auto record = variant_record(fixture.payload, compression);
-    BgenVariant variant(compression, record.data(), "test SNP.", static_cast<uint32_t>(probabilities.size()));
+    BgenVariant variant(compression, record.data(), record.size(), "test SNP.", static_cast<uint32_t>(probabilities.size()));
     if (!check(variant.samples() == probabilities.size(), "dosage fixture sample count differs") ||
         !check(variant.probability_bits() == bits, "dosage fixture probability width differs") ||
         !check(variant.probability_bytes() == fixture.probabilities.size(), "dosage fixture probability size differs") ||
@@ -292,6 +292,75 @@ bool expect_fatal(const std::function<void()>& action, const std::string& diagno
     return check(WIFEXITED(status) && WEXITSTATUS(status) != 0, "invalid input was accepted") &&
            check(contents.find(diagnostic) != std::string::npos, ("error diagnostic differs: " + contents).c_str());
 }
+
+// Truncated records must be rejected from their sizes alone. The buffers are
+// sized exactly, so an out-of-bounds read would also trip the sanitizer gate.
+bool check_truncated_records() {
+    const std::vector<uint8_t> expected{1, 2, 3, 4, 5};
+    const auto raw_record = uncompressed_record(expected);
+    if (!expect_fatal([&] { BgenPayload payload(0, raw_record.data(), 2, "test SNP."); },
+                      "truncated genotype data in test SNP.")) return false;
+
+    auto short_raw = raw_record;
+    short_raw.resize(short_raw.size() - 2);
+    if (!expect_fatal([&] { BgenPayload payload(0, short_raw.data(), short_raw.size(), "test SNP."); },
+                      "truncated genotype data in test SNP.")) return false;
+
+    // A compressed record states at least the four-byte decompressed size; the
+    // old subtraction would have underflowed here.
+    const std::vector<uint8_t> short_length{2, 0, 0, 0, 1, 2};
+    if (!expect_fatal([&] { BgenPayload payload(1, short_length.data(), short_length.size(), "test SNP."); },
+                      "truncated genotype data in test SNP.")) return false;
+
+    auto short_zlib = compressed_record(expected, zlib_compress(expected));
+    short_zlib.resize(short_zlib.size() - 2);
+    if (!expect_fatal([&] { BgenPayload payload(1, short_zlib.data(), short_zlib.size(), "test SNP."); },
+                      "truncated genotype data in test SNP.")) return false;
+
+    const auto valid_variant = variant_record(sample_payload(false), 0);
+    // Inside the first length field, its text, the position, the allele count,
+    // an allele size and the last allele string.
+    for (const std::size_t bytes :
+         {std::size_t{1}, std::size_t{4}, std::size_t{12}, std::size_t{15}, std::size_t{17}, std::size_t{25}}) {
+        if (!expect_fatal(
+                [&] { BgenVariant variant(0, valid_variant.data(), bytes, "test SNP.", 3); },
+                "truncated variant header in test SNP.")) {
+            return false;
+        }
+    }
+
+    const std::vector<uint8_t> short_payload(4, 0);
+    const auto short_payload_record = variant_record(short_payload, 0);
+    if (!expect_fatal(
+            [&] { BgenVariant variant(0, short_payload_record.data(), short_payload_record.size(), "test SNP.", 3); },
+            "truncated variant payload in test SNP.")) return false;
+
+    auto missing_probability_header = sample_payload(false);
+    missing_probability_header.resize(12);
+    const auto missing_header_record = variant_record(missing_probability_header, 0);
+    if (!expect_fatal(
+            [&] { BgenVariant variant(0, missing_header_record.data(), missing_header_record.size(), "test SNP.", 3); },
+            "truncated variant payload in test SNP.")) return false;
+
+    auto missing_probabilities = sample_payload(false);
+    missing_probabilities.resize(13);
+    const auto missing_probabilities_record = variant_record(missing_probabilities, 0);
+    if (!expect_fatal(
+            [&] { BgenVariant variant(0, missing_probabilities_record.data(), missing_probabilities_record.size(), "test SNP.", 3); },
+            "truncated probability data in test SNP.")) return false;
+
+    for (const uint8_t bits : {uint8_t{0}, uint8_t{33}}) {
+        auto invalid_bits = sample_payload(false);
+        invalid_bits[12] = bits;
+        const auto invalid_bits_record = variant_record(invalid_bits, 0);
+        if (!expect_fatal(
+                [&] { BgenVariant variant(0, invalid_bits_record.data(), invalid_bits_record.size(), "test SNP.", 3); },
+                "unsupported probability bits in test SNP.")) {
+            return false;
+        }
+    }
+    return true;
+}
 #endif
 
 } // namespace
@@ -302,24 +371,24 @@ int main() {
         for (size_t index = 0; index < size; index++) expected[index] = static_cast<uint8_t>(index * 37 + 11);
 
         auto raw = uncompressed_record(expected);
-        BgenPayload raw_payload(0, raw.data(), "test SNP.");
+        BgenPayload raw_payload(0, raw.data(), raw.size(), "test SNP.");
         if (!check(raw_payload.data() == raw.data() + sizeof(uint32_t), "uncompressed payload was copied") ||
             !check_contents(raw_payload, expected)) return 1;
 
         auto zlib = compressed_record(expected, zlib_compress(expected));
-        BgenPayload zlib_payload(1, zlib.data(), "test SNP.");
+        BgenPayload zlib_payload(1, zlib.data(), zlib.size(), "test SNP.");
         BgenPayload moved_zlib = std::move(zlib_payload);
         if (!check_contents(moved_zlib, expected)) return 1;
 
         auto zstd = compressed_record(expected, zstd_compress(expected));
-        BgenPayload zstd_payload(2, zstd.data(), "test SNP.");
+        BgenPayload zstd_payload(2, zstd.data(), zstd.size(), "test SNP.");
         BgenPayload moved_zstd = std::move(zstd_payload);
         if (!check_contents(moved_zstd, expected)) return 1;
     }
 
     const std::vector<uint8_t> empty;
     auto empty_record = uncompressed_record(empty);
-    BgenPayload empty_payload(0, empty_record.data(), "empty SNP.");
+    BgenPayload empty_payload(0, empty_record.data(), empty_record.size(), "empty SNP.");
     if (!check_contents(empty_payload, empty)) return 1;
     if (!check_variant(false) || !check_variant(true)) return 1;
     if (!check_unaligned_dosages()) return 1;
@@ -329,35 +398,36 @@ int main() {
 #ifndef _WIN32
     const std::vector<uint8_t> expected{1, 2, 3, 4, 5};
     const auto zlib_record = compressed_record(expected, zlib_compress(expected));
-    if (!expect_fatal([&] { BgenPayload payload(3, zlib_record.data(), "test SNP."); },
+    if (!expect_fatal([&] { BgenPayload payload(3, zlib_record.data(), zlib_record.size(), "test SNP."); },
                       "unknown compress format in test SNP.")) return 1;
     auto wrong_zlib_size = zlib_record;
     const uint32_t wrong_size = expected.size() + 1;
     std::memcpy(wrong_zlib_size.data() + sizeof(uint32_t), &wrong_size, sizeof(wrong_size));
-    if (!expect_fatal([&] { BgenPayload payload(1, wrong_zlib_size.data(), "test SNP."); },
+    if (!expect_fatal([&] { BgenPayload payload(1, wrong_zlib_size.data(), wrong_zlib_size.size(), "test SNP."); },
                       "decompressing genotype data error in test SNP.")) return 1;
 
     const auto raw_record = uncompressed_record(expected);
-    if (!expect_fatal([&] { BgenPayload payload(2, raw_record.data(), "test SNP."); },
+    if (!expect_fatal([&] { BgenPayload payload(2, raw_record.data(), raw_record.size(), "test SNP."); },
                       "not compressed by zstd in test SNP.")) return 1;
     auto wrong_zstd_size = compressed_record(expected, zstd_compress(expected));
     std::memcpy(wrong_zstd_size.data() + sizeof(uint32_t), &wrong_size, sizeof(wrong_size));
-    if (!expect_fatal([&] { BgenPayload payload(2, wrong_zstd_size.data(), "test SNP."); },
+    if (!expect_fatal([&] { BgenPayload payload(2, wrong_zstd_size.data(), wrong_zstd_size.size(), "test SNP."); },
                       "size stated in the compressed file is different from test SNP.")) return 1;
 
     const auto valid_variant = variant_record(sample_payload(false), 0);
-    if (!expect_fatal([&] { BgenVariant variant(0, valid_variant.data(), "test SNP.", 4); },
+    if (!expect_fatal([&] { BgenVariant variant(0, valid_variant.data(), valid_variant.size(), "test SNP.", 4); },
                       "inconsistent number of individuals in test SNP.")) return 1;
     auto multiple_alleles = sample_payload(false);
     multiple_alleles[4] = 3;
     const auto allele_record = variant_record(multiple_alleles, 0);
-    if (!expect_fatal([&] { BgenVariant variant(0, allele_record.data(), "test SNP.", 3); },
+    if (!expect_fatal([&] { BgenVariant variant(0, allele_record.data(), allele_record.size(), "test SNP.", 3); },
                       "multi-allelic SNPs detected in test SNP.")) return 1;
     auto bad_ploidy = sample_payload(false);
     bad_ploidy[6] = 1;
     const auto ploidy_record = variant_record(bad_ploidy, 0);
-    if (!expect_fatal([&] { BgenVariant variant(0, ploidy_record.data(), "test SNP.", 3); },
+    if (!expect_fatal([&] { BgenVariant variant(0, ploidy_record.data(), ploidy_record.size(), "test SNP.", 3); },
                       "multiploidy detected in test SNP.")) return 1;
+    if (!check_truncated_records()) return 1;
 #endif
     return 0;
 }

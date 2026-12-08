@@ -5,26 +5,36 @@
 #include <zlib.h>
 #include <zstd.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
 
-BgenPayload::BgenPayload(int compression, const uint8_t* length_prefixed_data, const std::string& context) {
+BgenPayload::BgenPayload(int compression, const uint8_t* length_prefixed_data, std::size_t max_bytes, const std::string& context) {
+    if (max_bytes < sizeof(uint32_t)) {
+        LOGGER.e(0, "truncated genotype data in " + context);
+    }
     uint32_t len_comp;
     std::memcpy(&len_comp, length_prefixed_data, sizeof(len_comp));
     length_prefixed_data += sizeof(len_comp);
 
     if (compression == 0) {
+        if (len_comp > max_bytes - sizeof(uint32_t)) {
+            LOGGER.e(0, "truncated genotype data in " + context);
+        }
         payload_size_ = len_comp;
         uncompressed_ = length_prefixed_data;
         return;
     }
 
-    len_comp -= 4;
+    if (len_comp < sizeof(uint32_t) || len_comp > max_bytes - sizeof(uint32_t)) {
+        LOGGER.e(0, "truncated genotype data in " + context);
+    }
+    len_comp -= sizeof(uint32_t);
     std::memcpy(&payload_size_, length_prefixed_data, sizeof(payload_size_));
     length_prefixed_data += sizeof(payload_size_);
 
-    decoded_.resize(static_cast<size_t>(payload_size_) + 8);
+    decoded_.resize(static_cast<std::size_t>(payload_size_) + 8);
     if (compression == 1) {
         uLongf decompressed_size = payload_size_;
         int result = uncompress(

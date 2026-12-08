@@ -97,14 +97,14 @@ bool test_zstd_errors() {
     if (!check(ZSTD_getFrameContentSize(unknown.data(), unknown.size()) == ZSTD_CONTENTSIZE_UNKNOWN,
                "zstd frame content size is unexpectedly known")) return false;
     const std::vector<uint8_t> unknown_record = compressed_record(payload, unknown);
-    if (!expect_fatal([&] { BgenPayload decoded(2, unknown_record.data(), "edge SNP"); },
+    if (!expect_fatal([&] { BgenPayload decoded(2, unknown_record.data(), unknown_record.size(), "edge SNP"); },
                       "original size unknown in edge SNP")) return false;
 
     std::vector<uint8_t> corrupted = zstd_compress(payload);
     if (!check(corrupted.size() > 6, "compressed zstd frame is too short")) return false;
     corrupted.resize(corrupted.size() - 1);
     const std::vector<uint8_t> corrupted_record = compressed_record(payload, corrupted);
-    return expect_fatal([&] { BgenPayload decoded(2, corrupted_record.data(), "edge SNP"); },
+    return expect_fatal([&] { BgenPayload decoded(2, corrupted_record.data(), corrupted_record.size(), "edge SNP"); },
                         "decompressing genotype error");
 }
 
