@@ -46,9 +46,14 @@ void out_ver(bool flag_out_file) {
 }
 
 int main(int argc, char* argv[]) {
+    // Script-friendly version line: a single stdout line, no banner and no log.
+    if (argc >= 2 && (std::string(argv[1]) == "--version" || std::string(argv[1]) == "-V")) {
+        cli::print_version();
+        return 0;
+    }
     out_ver(false);
     LOGGER.ts("main");
-    // Root help of the typed entry: concise command list, exit 0, no log file.
+    // Root help of the typed entry: grouped command list, exit 0, no log file.
     if (argc >= 2 && (std::string(argv[1]) == "--help" || std::string(argv[1]) == "-h")) {
         cli::print_root_help();
         return 0;

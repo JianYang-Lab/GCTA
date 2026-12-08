@@ -21,41 +21,217 @@
 #include "cli/SimulationCli.h"
 
 #include "infra/Logger.h"
+#include "infra/version.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace cli {
+namespace {
+
+// One retired raw spelling and the typed command that replaces it. An empty
+// replacement marks the flag-only rename handled by the shared thread hint.
+struct RetiredFlagMapping {
+    const char* spelling_;
+    const char* replacement_;
+};
+
+// Common legacy spellings that would otherwise be reported only as an unknown
+// command. The full flag table stays in the CLI ledgers; this compact map
+// covers the spellings users most often carry over from the raw CLI.
+constexpr RetiredFlagMapping RETIRED_FLAG_MAPPINGS[] = {
+    {"--make-grm", "grm build"},
+    {"--make-grm-d", "grm build"},
+    {"--make-grm-xchr", "grm build"},
+    {"--make-grm-inbred", "grm build"},
+    {"make-grm", "grm build"},
+    {"--reml", "reml univariate"},
+    {"greml", "reml univariate"},
+    {"--reml-bivar", "reml bivariate"},
+    {"--HEreg", "he univariate"},
+    {"--HEreg-bivar", "he bivariate"},
+    {"--pca", "grm pca"},
+    {"pca", "grm pca"},
+    {"--mlma", "mlma model"},
+    {"--mlma-loco", "mlma loco"},
+    {"fastGWA", "fastgwa lr"},
+    {"--fastGWA-lr", "fastgwa lr"},
+    {"--fastGWA-mlm", "fastgwa mlm"},
+    {"--fastGWA-mlm-exact", "fastgwa exact"},
+    {"--fastGWA-mlm-binary", "fastgwa binary"},
+    {"--cojo-slct", "cojo select"},
+    {"--cojo-joint", "cojo joint"},
+    {"--cojo-cond", "cojo cond"},
+    {"--cojo-sblup", "cojo sblup"},
+    {"--fastBAT", "fastbat gene"},
+    {"fastBAT", "fastbat gene"},
+    {"--mBAT-combo", "mbat gene"},
+    {"mBAT", "mbat gene"},
+    {"--acat", "acat"},
+    {"--gsmr-direction", "gsmr"},
+    {"--exposure", "gsmr"},
+    {"--mtcojo-file", "mtcojo"},
+    {"--make-bed", "data make-bed"},
+    {"--freq", "data freq"},
+    {"--ld-score", "ld score"},
+    {"--ld-pruning", "ld prune"},
+    {"--simu-qt", "simu qt"},
+    {"--simu-cc", "simu cc"},
+    {"--fst", "fst"},
+    {"--ibc", "ibc"},
+    {"--blup-snp", "blup-snp"},
+    {"--make-erm", "erm"},
+    {"--ecojo", "ecojo select"},
+    {"--thread-num", ""},
+};
+
+// Every word the root router accepts; the typo suggestion distances against
+// this list.
+constexpr const char* TOP_LEVEL_COMMANDS[] = {
+    "cojo",
+    "grm",
+    "reml",
+    "he",
+    "mlma",
+    "data",
+    "fastgwa",
+    "ld",
+    "blup-snp",
+    "simu",
+    "hapmap-distance",
+    "gsmr",
+    "mtcojo",
+    "erm",
+    "ecojo",
+    "paa",
+    "ibc",
+    "fst",
+    "pc",
+    "gwas-adj-pc",
+    "fastbat",
+    "mbat",
+    "acat",
+};
+
+std::size_t edit_distance(const std::string& first, const std::string& second) {
+    std::vector<std::size_t> previous(second.size() + 1);
+    std::vector<std::size_t> current(second.size() + 1);
+    for (std::size_t index = 0; index <= second.size(); ++index) previous[index] = index;
+    for (std::size_t first_index = 1; first_index <= first.size(); ++first_index) {
+        current[0] = first_index;
+        for (std::size_t second_index = 1; second_index <= second.size(); ++second_index) {
+            const std::size_t substitution =
+                previous[second_index - 1] + (first[first_index - 1] == second[second_index - 1] ? 0 : 1);
+            current[second_index] =
+                std::min({previous[second_index] + 1, current[second_index - 1] + 1, substitution});
+        }
+        previous.swap(current);
+    }
+    return previous[second.size()];
+}
+
+// The nearest valid command within two edits; a word as short as the distance
+// is excluded because every command would then be equally close to it.
+std::string typo_suggestion(const std::string& command) {
+    std::size_t best_distance = command.size() + 1;
+    const char* best_command = nullptr;
+    for (const char* candidate : TOP_LEVEL_COMMANDS) {
+        const std::size_t distance = edit_distance(command, candidate);
+        if (distance < best_distance) {
+            best_distance = distance;
+            best_command = candidate;
+        }
+    }
+    if (best_command == nullptr || best_distance > 2 || best_distance >= command.size()) return "";
+    return "\nDid you mean 'gcta64 " + std::string(best_command) + "'?";
+}
+
+// One hint for the first retired command spelling, plus the flag-only
+// --thread-num rename whenever it appears.
+std::string retired_flag_hint(const std::vector<std::string>& tokens) {
+    std::string hint;
+    bool thread_num_given = false;
+    for (const std::string& token : tokens) {
+        for (const RetiredFlagMapping& mapping : RETIRED_FLAG_MAPPINGS) {
+            if (token != mapping.spelling_) continue;
+            if (mapping.replacement_[0] == '\0') {
+                thread_num_given = true;
+                continue;
+            }
+            if (hint.empty()) {
+                const std::string replacement(mapping.replacement_);
+                hint = "\nHint: raw flag '" + token + "' was retired; use 'gcta64 " + replacement +
+                       "' (see 'gcta64 " + replacement + " --help').";
+            }
+        }
+    }
+    if (thread_num_given) hint += "\nHint: raw flag '--thread-num' was retired; use '--threads'.";
+    return hint;
+}
+
+} // namespace
 
 void print_root_help() {
     std::cout << "Usage: gcta64 <command> [options]\n"
                  "\n"
-                 "Typed commands:\n"
-                 "  cojo select|joint [options] | cojo cond <snplist> [options] | cojo sblup <lambda> [options]\n"
-                 "  grm build|convert|write|merge|align|prune-big-k|pca|cutoff|singleton|unify|subtract [options]\n"
+                 "Genotype data and relationship matrices:\n"
+                 "  grm build|convert|write|merge|align|prune-big-k|pca [pcs]|cutoff|singleton <cutoff>|unify|subtract [options]\n"
+                 "  data make-bed|freq|freq-v1|freq-x|recode|recode-transposed|sum-geno-x|raw-illumina|test-covar [options]\n"
+                 "  ld matrix|blocks <snp-list>|prune <rsq>|score|score-multi <set-list>|score-region [size]|max-rsq [options]\n"
+                 "  blup-snp <indi-blup-file> [options]\n"
+                 "\n"
+                 "Association analysis:\n"
+                 "  cojo select|joint [options] | cojo cond <snp-list> [options] | cojo sblup <lambda> [options]\n"
+                 "  mlma model [options] | mlma loco [options]\n"
+                 "  fastgwa lr|mlm|exact|binary [options] | fastgwa load-model <model-prefix> [options]\n"
+                 "  fastbat gene <ma> <gene-list> [options] | fastbat set <ma> <set-list> [options] | fastbat segment <ma> [size] [options]\n"
+                 "  mbat gene <ma> <gene-list> [options] | mbat set <ma> <set-list> [options]\n"
+                 "  acat [options]\n"
+                 "\n"
+                 "Heritability and variance components:\n"
                  "  reml univariate [options] | reml bivariate [trait1 trait2] [options]\n"
                  "  he univariate [options] | he bivariate [trait1 trait2] [options]\n"
-                 "  mlma model [options] | mlma loco [options]\n"
-                 "  data make-bed|freq|freq-v1|freq-x|recode|recode-transposed|sum-geno-x|raw-illumina [options]\n"
-                 "  fastgwa lr|mlm|exact|binary [options] | fastgwa load-model <model-prefix> [options]\n"
-                 "  ld matrix|blocks <snplist>|prune <rsq>|score|score-multi <set-list>|score-region [size]|max-rsq [options]\n"
-                 "  blup-snp <indi-blup-file> [options]\n"
-                 "  simu qt [options] | simu cc <cases> <controls> [options]\n"
-                 "  hapmap-distance <map-prefix> [options]\n"
-                 "  gsmr <exposure-list> <outcome-list> [options]\n"
-                 "  mtcojo <trait-list> [options]\n"
-                 "  erm <expression-file> [options] | erm gz <expression-file> [options] | erm alg <1|2|3> <expression-file> [options]\n"
-                 "  ecojo select <ma> [options] | ecojo blup <ma> <lambda> [options]\n"
-                 "  paa <ancestral-file> [options]\n"
                  "  ibc [options]\n"
+                 "\n"
+                 "Population genetics:\n"
+                 "  paa <ancestral-file> [options]\n"
                  "  fst [options]\n"
                  "  pc load <pc-file> [options] | pc project <project-file> <pc-count> [options]\n"
                  "  gwas-adj-pc <pc-file> <list-file> [options]\n"
-                 "  fastbat gene|set|segment [options]\n"
-                 "  mbat gene|set [options]\n"
-                 "  acat [options]\n"
+                 "  hapmap-distance <map-prefix> [options]\n"
+                 "\n"
+                 "Expression analysis:\n"
+                 "  erm --efile <expression-file> [--algorithm 1|2|3] [--output-format binary|gz] --out <prefix> [options]\n"
+                 "  ecojo select <summary-file> [options] | ecojo blup <summary-file> <lambda> [options]\n"
+                 "\n"
+                 "Mendelian randomization:\n"
+                 "  gsmr <exposure-list> <outcome-list> [options]\n"
+                 "  mtcojo <trait-list> [options]\n"
+                 "\n"
+                 "Simulation:\n"
+                 "  simu qt [options] | simu cc <cases> <controls> [options]\n"
+                 "\n"
+                 "Options:\n"
+                 "  -h, --help     Show this command list and exit\n"
+                 "  -V, --version  Print the version and exit\n"
                  "\n"
                  "See https://yanglab.westlake.edu.cn/software/gcta/ for the full documentation.\n";
+}
+
+void print_version() {
+    std::cout << "gcta64 " << GCTA_VERSION << "\n";
+}
+
+std::string unknown_command_hint(const std::string& command, int argc, char* argv[]) {
+    std::vector<std::string> tokens;
+    for (int index = 1; index < argc; ++index) tokens.emplace_back(argv[index]);
+    const std::string retired = retired_flag_hint(tokens);
+    if (!retired.empty()) return retired;
+    if (command.empty() || command.front() == '-') return "";
+    return typo_suggestion(command);
 }
 
 int run_next(int argc, char* argv[]) {
@@ -82,7 +258,9 @@ int run_next(int argc, char* argv[]) {
     if (command == "hapmap-distance") return run_next_hapmap_distance(argc, argv);
     if (command == "gsmr" || command == "mtcojo") return run_next_mr(argc, argv);
     if (command == "erm" || command == "ecojo") return run_next_eqtl(argc, argv);
-    LOGGER.m(0, "Error: unknown command '" + command + "'; run gcta64 --help for the top-level commands");
+    LOGGER.m(0, "Error: unknown command '" + command +
+                    "'; run gcta64 --help for the top-level commands" +
+                    unknown_command_hint(command, argc, argv));
     return 2;
 }
 

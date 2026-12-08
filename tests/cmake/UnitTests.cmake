@@ -342,6 +342,13 @@ gcta_add_unit_test(cli.hapmap_distance_cli hapmap_distance_cli_test LIBRARIES gc
 
 gcta_add_unit_test(cli.guard cli_guard_test LIBRARIES gcta_cli)
 
+gcta_add_unit_test(cli.next_cli next_cli_test LIBRARIES gcta_cli)
+if(NOT WIN32)
+    # run_next pulls the ACAT kernel through gcta_cli; the application root
+    # links GSL for the same reason.
+    target_link_libraries(next_cli_test GSL::gsl)
+endif()
+
 gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES gcta_infra Eigen3::Eigen MATH)
 
 gcta_add_unit_test(infra.logger logger_test LIBRARIES gcta_infra)

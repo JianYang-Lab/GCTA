@@ -67,8 +67,55 @@ def check_root_help(gcta, work):
         assert "Usage: gcta64 <command> [options]" in result.stdout, result.stdout
         assert "cojo select|joint" in result.stdout, result.stdout
         assert "reml univariate" in result.stdout, result.stdout
+        assert "erm --efile <expression-file>" in result.stdout, result.stdout
+        assert "erm gz" not in result.stdout, result.stdout
+        assert "test-covar" in result.stdout, result.stdout
+        assert "-V, --version" in result.stdout, result.stdout
         logs = list(directory.glob("*.log"))
         assert not logs, f"{flag} created log files: {logs}"
+
+
+def check_version(gcta, work):
+    """--version and -V print one script-friendly line, without banner or log."""
+    for name, flag in (("version", "--version"), ("version_short", "-V")):
+        directory = work / name
+        result = invoke(gcta, directory, name, [flag])
+        assert result.returncode == 0, f"{flag}: expected exit 0, got {result.returncode}:\n{result.stdout}"
+        lines = result.stdout.splitlines()
+        assert len(lines) == 1, f"{flag}: expected exactly one line:\n{result.stdout}"
+        assert lines[0].startswith("gcta64 ") and len(lines[0].split()) == 2, (
+            f"{flag}: unexpected version line: {lines[0]}"
+        )
+        assert "Genome-wide Complex Trait Analysis" not in result.stdout, f"{flag} printed the banner"
+        logs = list(directory.glob("*.log"))
+        assert not logs, f"{flag} created log files: {logs}"
+
+
+def check_legacy_hints(gcta, work, toy):
+    """Retired spellings and near-miss command words earn a migration hint."""
+    directory = work / "legacy_flag_hint"
+    result = invoke(gcta, directory, "legacy_flag_hint", ["--bfile", toy, "--make-grm"])
+    assert result.returncode == 2, f"legacy flag hint exited with {result.returncode}:\n{result.stdout}"
+    assert "Error: unknown command '--bfile'" in result.stdout, result.stdout
+    assert "Hint: raw flag '--make-grm' was retired; use 'gcta64 grm build'" in result.stdout, result.stdout
+    assert "(see 'gcta64 grm build --help')." in result.stdout, result.stdout
+    logs = list(directory.glob("*.log"))
+    assert not logs, f"legacy flag hint created log files: {logs}"
+
+    directory = work / "thread_num_hint"
+    result = invoke(gcta, directory, "thread_num_hint", ["--thread-num", "1"])
+    assert result.returncode == 2, f"thread hint exited with {result.returncode}:\n{result.stdout}"
+    assert "Hint: raw flag '--thread-num' was retired; use '--threads'." in result.stdout, result.stdout
+    logs = list(directory.glob("*.log"))
+    assert not logs, f"thread hint created log files: {logs}"
+
+    directory = work / "typo_hint"
+    result = invoke(gcta, directory, "typo_hint", ["fastgaw", "lr", "--bfile", toy])
+    assert result.returncode == 2, f"typo hint exited with {result.returncode}:\n{result.stdout}"
+    assert "Error: unknown command 'fastgaw'" in result.stdout, result.stdout
+    assert "Did you mean 'gcta64 fastgwa'?" in result.stdout, result.stdout
+    logs = list(directory.glob("*.log"))
+    assert not logs, f"typo hint created log files: {logs}"
 
 
 def check_typed_smoke(gcta, work, toy, reference=None):
@@ -109,6 +156,7 @@ def main():
     output = work / "result"
 
     check_root_help(args.gcta, work)
+    check_version(args.gcta, work)
     expect_usage_error(
         args.gcta,
         work,
@@ -129,6 +177,8 @@ def main():
     # no artifacts (no log, no output files) beside the console capture.
     for name, word in (("greml_word", "greml"), ("make_grm_word", "make-grm"), ("pca_word", "pca")):
         expect_usage_error(args.gcta, work, name, [word], "unknown command")
+
+    check_legacy_hints(args.gcta, work, toy)
 
     # Raw --flag spellings are rejected at the entry the same way: exit 2,
     # before any parsing, with no log and no output files.
