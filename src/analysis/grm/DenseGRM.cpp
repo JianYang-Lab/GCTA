@@ -109,29 +109,38 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
     std::string grm_file;
     const int num_kept = static_cast<int>(output.keep_.size());
     if (binary) {
+        // One 4-byte stream write per element paid a sentry and a virtual
+        // call for every value; buffer a block and write it whole instead.
+        // The float values keep their order and representation, so the byte
+        // sequence is unchanged.
+        const auto write_triangle = [](std::ostream& stream, const auto& matrix, int rows) {
+            std::vector<float> block;
+            block.reserve(1 << 18);
+            const auto flush = [&]() {
+                stream.write(reinterpret_cast<const char*>(block.data()),
+                             static_cast<std::streamsize>(block.size() * sizeof(float)));
+                block.clear();
+            };
+            for (int i = 0; i < rows; i++) {
+                for (int j = 0; j <= i; j++) {
+                    block.push_back(static_cast<float>(matrix(i, j)));
+                    if (block.size() == block.capacity()) flush();
+                }
+            }
+            if (!block.empty()) flush();
+        };
+
         grm_file = output_prefix + ".grm.bin";
         std::fstream matrix_file(grm_file, std::ios::out | std::ios::binary);
         if (!matrix_file) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
-        float value = 0.0;
-        for (int i = 0; i < num_kept; i++) {
-            for (int j = 0; j <= i; j++) {
-                value = static_cast<float>(output.matrix_(i, j));
-                matrix_file.write(reinterpret_cast<char*>(&value), sizeof(float));
-            }
-        }
+        write_triangle(matrix_file, output.matrix_, num_kept);
         matrix_file.close();
         LOGGER << "GRM of " << output.keep_.size() << " individuals has been saved in the file [" + grm_file + "] (in binary format)." << std::endl;
 
         const std::string count_file = output_prefix + ".grm.N.bin";
         std::fstream count_stream(count_file, std::ios::out | std::ios::binary);
         if (!count_stream) LOGGER.e(0, "cannot open the file [" + count_file + "] to write.");
-        value = 0.0;
-        for (int i = 0; i < num_kept; i++) {
-            for (int j = 0; j <= i; j++) {
-                value = static_cast<float>(output.counts_(i, j));
-                count_stream.write(reinterpret_cast<char*>(&value), sizeof(float));
-            }
-        }
+        write_triangle(count_stream, output.counts_, num_kept);
         count_stream.close();
         LOGGER << "Number of SNPs to calculate the genetic relationship between each pair of individuals has been saved in the file [" + count_file + "] (in binary format)." << std::endl;
     } else {
