@@ -28,20 +28,8 @@ target_include_directories(gcta64 PRIVATE
 # GEMM/SYRK symbols resolve while the operator layer stays the only linalg
 # interface the analysis modules see. gcta_infra serves main.cpp directly.
 # No blanket all-source library list.
-#
-# The gcta_analysis_fastgwa entry between the root and the closure is an
-# ordering pin, not a new dependency surface: several members instantiate
-# Eigen kernels with per-TU code (proven case: FastFAM.cpp.o and
-# ECOJO.cpp.o emit different-sized PartialPivLU<MatrixXd>::compute), and
-# the linker keeps the first scanned definition. CMake's computed closure
-# scans gcta_analysis_eqtl before fastgwa, which selected the eqtl
-# instance in sanitizer/RelWithDebInfo builds and drifted the
-# ill-conditioned no_correlation_constrain REML scenario from the
-# reference. Scanning fastgwa immediately after the CLI restores the
-# reference selection in the verified Release and sanitizer builds. Move it
-# only with a fresh differential run.
 target_link_libraries(gcta64
-    gcta_cli gcta_analysis_fastgwa gcta_infra
+    gcta_cli gcta_infra
     Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS}
     fmt::fmt-header-only)
 

@@ -36,7 +36,7 @@ function(gcta_add_module target)
         Spectra
         sqlite3)
 
-    if(LINUX)
+    if(NOT APPLE)
         target_link_libraries(${target} gcta::math_abi)
     endif()
 

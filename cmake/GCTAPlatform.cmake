@@ -60,16 +60,24 @@ endif()
 # instantiate an Eigen kernel links gcta::math_abi so the backend choice is
 # consistent across the whole binary: weak template instantiations are shared
 # across objects at link time, and a translation unit compiled without the
-# backend can supply a non-MKL copy of an Eigen kernel and make the numerics
-# depend on link order. Linux pins Eigen to MKL through the definition;
-# Windows leaves the selector in numeric_backend.h and only links MKL; Apple
-# links Accelerate. MKL::MKL carries the MKL include directories itself;
-# Eigen3::Eigen, OpenMP and the Apple VECLIB/OpenBLAS include directories
-# stay explicit at the consumers.
+# backend can supply a different copy of an Eigen kernel and make the numerics
+# depend on link order.
+#
+# Defining EIGEN_MKL_NO_DIRECT_CALL alongside EIGEN_USE_MKL_ALL prevents a
+# subtle include-order ODR split: Eigen's MKL_support.h defines MKL_DIRECT_CALL
+# before including <mkl.h>, whereas files that include numeric_backend.h first
+# include <mkl.h> without MKL_DIRECT_CALL, producing two different
+# PartialPivLU<MatrixXd>::compute definitions in the same binary. Keeping
+# direct-call disabled matches the pinned reference binary (whose FastFAM.cpp
+# included <mkl.h> before Eigen) uniformly across every TU.
 add_library(gcta_math_abi INTERFACE)
 add_library(gcta::math_abi ALIAS gcta_math_abi)
 if(LINUX)
-    target_compile_definitions(gcta_math_abi INTERFACE EIGEN_USE_MKL_ALL)
+    target_compile_definitions(gcta_math_abi INTERFACE EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
+elseif(WIN32)
+    target_compile_definitions(gcta_math_abi INTERFACE EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
+else()
+    target_compile_definitions(gcta_math_abi INTERFACE EIGEN_USE_BLAS)
 endif()
 if(NOT APPLE)
     target_link_libraries(gcta_math_abi INTERFACE MKL::MKL)
