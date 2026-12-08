@@ -1,20 +1,22 @@
 # REML — new CLI specification
 
 > **Status: implemented.** The commands specified here are shipped as
-> `gcta64 reml univariate ...` and `gcta64 reml bivariate ...`:
-> the typed entry parses the new option names with its own
-> parser and runs the same `univariate_reml_workflow` or
-> `bivariate_reml_workflow` directly, without a legacy argv detour, without
-> reading PLINK genotypes and without going through `LegacyRemlOptions`. The
-> target syntax stays the one documented below; the typed command is the
-> top-level entry and the former `next` prefix is retired. > and byte-identical behavior of the reference binary, and the separate HE
-> regression and MLMA paths are
-> unchanged. Nothing in this file changes scientific behavior; the semantics
-> described here are the existing workflow semantics surfaced under new
-> names, and the new-CLI artifacts are byte-identical to the equivalent
-> legacy runs. The machine readable companion record is the `reml_univariate`
-> and `reml_bivariate` families of `tests/cli_capability_ledger.json`,
-> audited by `tests/audit_cli_capability_ledger.py`
+> `gcta64 reml univariate ...` and `gcta64 reml bivariate ...`: the typed
+> entry parses the new option names with its own parser and runs the same
+> `univariate_reml_workflow` or `bivariate_reml_workflow` directly, without a
+> legacy argv detour, without reading PLINK genotypes and without the deleted
+> `LegacyRemlOptions` layer. The typed command is the top-level entry and the
+> former `next` prefix is retired; the raw `--reml*` flags have been removed
+> from the binary. The pinned legacy reference binary (build-time
+> `GCTA_LEGACY_REFERENCE`) keeps the retired spellings as the historical
+> oracle of the typed differential tests, and the separate HE and MLMA
+> families have their own specifications. Nothing in this file changes
+> scientific behavior; the semantics described here are the existing workflow
+> semantics surfaced under new names, and the typed artifacts are
+> byte-identical to the equivalent reference runs. The machine readable
+> companion record is the `reml_univariate` and `reml_bivariate` families of
+> `tests/cli_capability_ledger.json`, audited by
+> `tests/audit_cli_capability_ledger.py`
 > (`ctest -R cli.capability_ledger.audit`).
 
 This is the third slice of the approved CLI redesign. It covers the
@@ -42,18 +44,18 @@ REML fitting command).
 - Neither run reads PLINK genotype data: the GRM files are the only data
   input beside the phenotype-derived files.
 
-Migration-period run contract: help exits 0, parse and usage errors exit 2
+Run contract: help exits 0, parse and usage errors exit 2
 before the log file is created or any data is read, and runtime analysis
 failures keep the legacy diagnostics with exit 1. Successful runs write the
-same artifacts as the equivalent legacy invocation, byte for byte.
+same artifacts as the equivalent invocation on the pinned reference, byte for byte.
 
 ## Reusable option slices
 
 The commands are assembled from three typed slices shared by the REML
 families (bivariate, HE, MLMA), declared in `include/cli/RemlOptions.h` with
 their CLI11 registration helpers in `src/cli/RemlOptions.cpp`. The headers
-never leak CLI11; the slices never depend on `Legacy*Options`, and the
-per-command cross-option rules live in the command parser
+never leak CLI11; the slices have no dependency on the deleted raw-flag
+option layer, and the per-command cross-option rules live in the command parser
 (`src/cli/RemlCli.cpp`).
 
 - `GrmInputOptions` — the GRM input and manipulation slice: `--grm` xor
@@ -268,7 +270,7 @@ Bivariate quirks carried over and recorded:
 ## Typed config mapping
 
 All new CLI options map onto the existing workflow option structs; no
-analysis-layer types are added. The runner lives in `src/cli/LegacyOptions.cpp`
+analysis-layer types are added. The runner lives in `src/cli/TypedRunners.cpp`
 beside the other typed runners and feeds the workflow directly.
 
 Univariate (`univariate_reml_workflow::Options`):
@@ -465,6 +467,5 @@ implementation ctests added by this slice:
 | `cli.typed_reml.bivariate` | byte-identical `.hsq` (plus `.indi.blp`) vs the equivalent legacy invocations, across default/explicit traits, mgrm (plus the two-value fixed correlation), solver/inversion, priors-var, prevalence one/two, nocove, fixed-correlation zero/non-zero, no-correlation-constrain, filters/covariates, pred-rand, gz input, and 1/4-thread scenarios (no `--cvblup` differential yet: the legacy bivariate cross-validation run segfaults) |
 | `cli.typed_reml.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, unknown/legacy options, range/NaN/Inf values, conflicts, trait/prevalence/fixed-correlation rules on both actions), runtime failures exit 1 with a log |
 
-The HE regressions and MLMA were later slices: the HE regressions are now
-implemented as the `he` family (see `he.md`), while MLMA stays
-legacy-only, and no family claims it.
+The HE regressions and MLMA were later slices: they are now implemented as
+the `he` family (see `he.md`) and the `mlma` family (see `mlma.md`).

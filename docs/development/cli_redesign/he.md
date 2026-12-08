@@ -1,27 +1,29 @@
 # HE regression — new CLI specification
 
 > **Status: implemented.** The commands specified here are shipped as
-> `gcta64 he univariate ...` and `gcta64 he bivariate ...`:
-> the typed entry parses the new option names with its own
-> parser and runs `he_analysis::run_univariate` or `he_analysis::run_bivariate`
-> directly, without a legacy argv detour, without reading PLINK genotypes and
-> without going through `LegacyRemlOptions`. The target syntax stays the one
-> documented below; the typed command is the
-> top-level entry and the former `next` prefix is retired.
-> > byte-identical behavior of the reference binary, and the separate REML
-> and MLMA paths are unchanged. Nothing in this file changes scientific
-> behavior; the semantics described here are the existing workflow semantics
-> surfaced under new names, and the new-CLI artifacts are byte-identical to
-> the equivalent legacy runs. The machine readable companion record is the
-> `he` family of `tests/cli_capability_ledger.json`, audited by
+> `gcta64 he univariate ...` and `gcta64 he bivariate ...`: the typed entry
+> parses the new option names with its own parser and runs
+> `he_analysis::run_univariate` or `he_analysis::run_bivariate` directly,
+> without a legacy argv detour, without reading PLINK genotypes and without
+> the deleted `LegacyRemlOptions` layer. The typed command is the top-level
+> entry and the former `next` prefix is retired; the raw `--HEreg*` flags have
+> been removed from the binary. The pinned legacy reference binary (build-time
+> `GCTA_LEGACY_REFERENCE`) keeps the retired spellings as the historical
+> oracle of the typed differential tests, and the separate REML and MLMA
+> families have their own specifications. Nothing in this file changes
+> scientific behavior; the semantics described here are the existing workflow
+> semantics surfaced under new names, and the typed artifacts are
+> byte-identical to the equivalent reference runs. The machine readable
+> companion record is the `he` family of
+> `tests/cli_capability_ledger.json`, audited by
 > `tests/audit_cli_capability_ledger.py`
 > (`ctest -R cli.capability_ledger.audit`).
 
 This slice covers the HE regression triggers of the legacy REML option family:
 `--HEreg` becomes the univariate command and `--HEreg-bivar` the bivariate
-command. The REML commands themselves are specified in `reml.md`; MLMA
-(`--mlma*`) and the remaining REML-family triggers stay legacy-only and are
-not part of this command tree.
+command. The REML commands themselves are specified in `reml.md`; MLMA is
+specified in `mlma.md`. The remaining REML-family triggers stay with the REML
+family and are not part of this command tree.
 
 ## Command syntax
 
@@ -41,10 +43,10 @@ not part of this command tree.
   binary GRM files directly, so no `--input-format` spelling exists and the
   gz GRM spellings are rejected as unknown options.
 
-Migration-period run contract: help exits 0, parse and usage errors exit 2
+Run contract: help exits 0, parse and usage errors exit 2
 before the log file is created or any data is read, and runtime analysis
 failures keep the legacy diagnostics with exit 1. Successful runs write the
-same artifacts as the equivalent legacy invocation, byte for byte.
+same artifacts as the equivalent invocation on the pinned reference, byte for byte.
 
 ## Reusable option slices
 
@@ -54,8 +56,9 @@ and `include/cli/NextOptions.h` with their CLI11 registration helpers. The
 `add_grm_input_options` into `add_grm_file_options` and
 `add_sample_filter_options`, which the REML commands keep composing in the
 same order as before the extraction; the HE commands register only those two
-helpers plus `add_pheno_option`. The headers never leak CLI11; the slices
-never depend on `Legacy*Options`.
+helpers plus `add_pheno_option` (`add_mpheno_option` as well on the
+univariate command). The headers never leak CLI11; the slices have no
+dependency on the deleted raw-flag option layer.
 
 - `GrmInputOptions` — reduced to the GRM file rule (`--grm` xor `--mgrm`)
   and the sample filters (`--keep`, `--remove`). The manipulation fields
@@ -208,5 +211,5 @@ slice:
 | `cli.typed_he.artifacts` | byte-identical `.HEreg` vs the equivalent legacy invocations, across univariate (default, `--mpheno 2`, threads, multi-GRM, keep/remove) and bivariate (default, explicit and swapped traits, multi-GRM, keep/remove) scenarios |
 | `cli.typed_he.errors` | help exits 0 without a log, usage errors exit 2 without a log (missing required options, both GRM inputs, unknown/legacy/unsupported options, `--mpheno` rules on both actions, trait rules, thread and file checks), runtime failures exit 1 with a log |
 
-MLMA and the remaining REML-family triggers are later slices: their legacy
-flags stay legacy-only, and no family claims them.
+MLMA is implemented as the `mlma` family (see [MLMA](mlma.md)); the remaining
+REML-family triggers are covered by [REML](reml.md).

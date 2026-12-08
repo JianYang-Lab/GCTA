@@ -1,23 +1,22 @@
 # COJO — new CLI specification
 
-> **Status: implemented.** The command tree specified The command tree specified
-> here is shipped as `gcta64 cojo select|joint|cond|sblup ...`: the
-> typed entry parses the new option names with its own parser
-> and runs the same `COJOWorkflow` directly. The target syntax stays the one
-> documented below; the typed command is the
-> top-level entry and the former `next` prefix is retired. The legacy raw
-> pinned legacy reference binary keeps the retired `--cojo-*` spellings as the
-> historical oracle of the typed differential tests. Nothing in
-> this file changes scientific behavior; the analysis semantics described here
-> are the existing `COJOWorkflow` semantics surfaced under new names, and the
-> new-CLI artifacts are byte-identical to the equivalent legacy runs. The
-> machine readable companion record is `tests/cli_capability_ledger.json`,
-> audited by `tests/audit_cli_capability_ledger.py`
-> (`ctest -R cli.capability_ledger.audit`).
+> **Status: implemented.** The command tree specified here is shipped as
+> `gcta64 cojo select|joint|cond|sblup ...`: the typed entry parses the new
+> option names with its own parser and runs the same `COJOWorkflow` directly.
+> The typed command is the top-level entry, the former `next` prefix is
+> retired, and the raw `--cojo-*` spellings have been removed from the binary.
+> The pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`)
+> keeps those retired spellings as the historical oracle of the typed
+> differential tests. Nothing in this file changes scientific behavior; the
+> analysis semantics described here are the existing `COJOWorkflow` semantics
+> surfaced under new names, and the typed artifacts are byte-identical to the
+> equivalent reference runs. The machine readable companion record is
+> `tests/cli_capability_ledger.json`, audited by
+> `tests/audit_cli_capability_ledger.py` (`ctest -R cli.capability_ledger.audit`).
 
-This is the first slice of the approved CLI redesign. It covers the four COJO
-actions only; every other analysis keeps its current interface until its own
-slice is specified.
+This was the first slice of the approved CLI redesign and covers the four COJO
+actions. Every other family now has its own implemented specification in this
+directory.
 
 ## Command syntax
 
@@ -27,7 +26,7 @@ slice is specified.
     gcta64 cojo sblup <lambda> [options]
 
 (`gcta64 cojo <action> [options]` is
-top-level spelling; the former `next` prefix is retired.)
+the top-level spelling; the former `next` prefix is retired.)
 
 - The action word is positional and mandatory; option names are
   lower-kebab-case.
@@ -38,10 +37,10 @@ top-level spelling; the former `next` prefix is retired.)
 - `cond` and `sblup` take one positional argument each (the conditional SNP
   list file, the SBLUP lambda); `select` and `joint` take none.
 
-Migration-period run contract: help exits 0, parse and usage errors exit 2
+Run contract: help exits 0, parse and usage errors exit 2
 before the log file is created or any data is read, and runtime analysis
 failures keep the legacy diagnostics with exit 1. Successful runs write the
-same artifacts as the equivalent legacy invocation, byte for byte.
+same artifacts as the equivalent invocation on the pinned reference, byte for byte.
 
 ## Shared options (first slice)
 
@@ -283,8 +282,9 @@ exposed. The ledger records each of these explicitly:
 
 Every row maps a new-CLI capability to legacy behavior that existing oracle
 tests already cover; the ledger references the same ctest names. All names
-below exist in `ctest --show-only` today. New-CLI executions are added by
-later slices; this slice records the oracle surface only.
+below exist in `ctest --show-only` today. The typed executions are pinned by
+the implementation ctests at the end of this file; the table records the
+oracle surface.
 
 | New CLI capability | Legacy invocation under test | Oracle ctest |
 |---|---|---|
@@ -316,5 +316,5 @@ ledger's `implementation_tests` now lists them:
 | `cli.typed_cojo.artifacts` | byte-identical primary artifacts vs the equivalent legacy invocations, including the direct `--cojo-backward --cojo-top-SNPs n` vs `select --method backward --p-cutoff 0.5` and `--cojo-joint --cojo-backward` vs `select --method backward` equivalences, plus the no-signal side effect |
 | `cli.typed_cojo.errors` | help exits 0 without a log, usage errors exit 2 without a log, unknown options per action, runtime failures exit 1 |
 
-The old oracle tests stay unchanged; they keep pinning the legacy surface that
-the typed command tree preserves.
+The old oracle tests stay unchanged; they keep pinning the historical behavior
+that the typed command must reproduce.

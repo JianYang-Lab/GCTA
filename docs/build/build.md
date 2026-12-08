@@ -2,15 +2,24 @@
 
 ## Requirements
 
-Use CMake 3.16 or later and a C++17 compiler. Initialize the plink-ng submodule before configuring:
+Prerequisites:
+
+- CMake 3.16 or later for a manual configure; CMake 3.21 or later for `cmake --preset` (`CMakePresets.json` declares `cmakeMinimumRequired` 3.21).
+- Ninja.
+- A C++17 compiler: GCC 6.1 or later, or Clang 8.0 or later (`cmake/GCTAOptions.cmake` rejects anything else).
+- Intel MKL on Linux and Windows (`cmake/GCTAPlatform.cmake` calls `find_package(MKL REQUIRED)` on both).
+- GSL on every non-Windows platform (`cmake/GCTADependencies.cmake` calls `find_package(GSL REQUIRED)`).
+- Python 3 when the tests are built (the default; `find_package(Python3 REQUIRED COMPONENTS Interpreter)` runs when `GCTA_BUILD_TESTING` is on).
+
+Initialize the plink-ng submodule before configuring:
 
 ```sh
 git submodule update --init
 ```
 
-CPM fetches Eigen 3.4.0, Boost 1.86.0, Spectra 1.1.0, the zlib 1.3.1 headers, zstd 1.5.6, and the SQLite 3.46.0 amalgamation. On Linux and macOS the executable links the system `libz` at run time (see the README for why); install GSL and Intel MKL separately when required by the target platform. OpenBLAS is used on AArch64.
+CPM fetches Eigen 3.4.0, Boost 1.86.0, Spectra 1.1.0, the zlib 1.3.1 headers, zstd 1.5.6, and the SQLite 3.46.0 amalgamation. On Linux and macOS the executable links the system `libz` at run time (see the README for why). Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a Linux backend. On macOS the build uses Apple's Accelerate framework and only takes the OpenBLAS headers from Homebrew.
 
-The regression suite is currently validated on Linux x86-64. Other platforms require separate validation.
+The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation.
 
 ## Linux
 
@@ -28,7 +37,7 @@ Run the regression tests:
 ctest --test-dir build/Release --output-on-failure -j 4
 ```
 
-Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates are available on Linux: `tests/run_coverage.sh` (gcov coverage with per-file and branch floors) and `tests/run_sanitizer.sh` (AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer over the integration tests). Both rebuild their own `build/Coverage` or `build/Sanitizer` directory.
+Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates are available on Linux: `tests/run_coverage.sh` (gcov coverage with per-file and branch floors; requires GCC, `gcovr` and `gcov`) and `tests/run_sanitizer.sh` (AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer over the integration tests; requires GCC's libasan). Both rebuild their own `build/Coverage` or `build/Sanitizer` directory.
 
 Install to the configured prefix, or stage the installation with `DESTDIR`:
 

@@ -1,11 +1,13 @@
 # SNP BLUP — new CLI specification
 
-> **Status: implemented.** The single actionless command is available only as The single actionless command is available only as
-> `gcta64 blup-snp ...`. It is an independent bypass: it is not a REML
-> slice, not a HE regression and not a data conversion, and it consumes
-> individual BLUP files written by any run (the REML `--blup` files or
-> user-supplied ones). Raw flags, legacy subcommands and v2 dispatch are
-> unchanged.
+> **Status: implemented.** The single actionless command is available only as
+> `gcta64 blup-snp ...`, and the raw `--blup-snp` flag has been removed from
+> the binary. It is an independent bypass: it is not a REML slice, not a HE
+> regression and not a data conversion, and it consumes individual BLUP files
+> written by any run (the REML `--blup` files or user-supplied ones). The
+> pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`) keeps
+> the retired raw spelling only as the historical oracle of the typed
+> differential tests.
 
 ## Syntax
 
@@ -73,16 +75,16 @@ translate to legacy argv.
 |---|---|
 | `--blup-snp <indi-blup-file>` | `blup-snp <indi-blup-file>` positional |
 
-The raw `--blup-snp` trigger, the legacy `blup-snp <indi-blup-file>`
-subcommand translation and the v2 dispatch keep their existing behavior
-byte-identical to the pinned reference binary. Legacy REML and HE flags
+The raw `--blup-snp` trigger no longer exists at HEAD; the pinned legacy
+reference binary is the only place where it can still be run, and the typed
+differential suite uses it as the historical oracle. Legacy REML and HE flags
 (`--reml`, `--reml-bivar`, `--cvblup`, ...) are not options of the new
 command; on `gcta64 blup-snp` they are unknown options and usage errors.
 
 ## Artifacts and differential coverage
 
-The primary artifact is `<out>.snp.blp`. The new and current legacy
-implementations must write it byte for byte at the same thread count;
+The primary artifact is `<out>.snp.blp`. The typed implementation and the
+pinned reference must write it byte for byte at the same thread count;
 representative PLINK, MACH and BEAGLE cases run at 1 and 4 threads, with
 gzip MACH, the shared sample/marker filters and the dosage `--imput-rsq`
 cutoff covered where practical. No numerical normalization or baseline

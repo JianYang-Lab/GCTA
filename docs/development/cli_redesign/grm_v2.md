@@ -36,18 +36,20 @@ differential rows).
 
 ## v2 mode selection
 
-- `gcta64 grm build` defaults to the unchanged legacy `GRMConstructionWorkflow`
-  of the `grm_build` family. It enters the v2 typed BLAS builder only when
-  `--part <total> <index>` or `--sparse-cutoff [<cutoff>]` is given.
+- `gcta64 grm build` defaults to the unchanged `GRMConstructionWorkflow` of
+  the `grm_build` family for PLINK and dosage input. BGEN/PGEN input selects
+  the v2 typed BLAS builder automatically; `--part <total> <index>` or
+  `--sparse-cutoff [<cutoff>]` select it for any input.
 - `gcta64 grm prune-big-k` defaults to the unchanged dense legacy
   `GRMWorkflow` capability of the `grm_input` family. It enters the v2
   `GRM::prune_fam` pruner only when `--sparse` or `--set-value <value>` is
   given.
-- `--geno`, `--autosome-num` and `--xchr-dc` are v2-only modifiers: given
-  without a v2 dispatcher they are usage errors instead of being silently
-  ignored by the legacy workflow. Conversely, the legacy-only modifiers
-  `--inbred`, `--f3-diagonal`, `--subpopulation-file` and `--rm-high-ld`,
-  and `--output-format gz`, are usage errors in v2 mode.
+- `--geno`, `--autosome-num`, `--xchr-dc`, `--dc`, `--info`, `--dosage-call`
+  and `--hard-call-thresh` are v2-only modifiers: given without a v2
+  dispatcher they are usage errors instead of being silently ignored by the
+  workflow. Conversely, the legacy-only modifiers `--inbred`, `--f3-diagonal`,
+  `--subpopulation-file` and `--rm-high-ld`, and `--output-format gz`, are
+  usage errors in v2 mode.
 
 ## Partition output suffix (pre-log)
 
@@ -62,17 +64,20 @@ legacy runtime diagnostics for those cases never fire under the typed entry.
 
 ## Command syntax
 
-    gcta64 grm build (--bfile <prefix> | --mbfile <list>) --out <prefix> [options]
+    gcta64 grm build <one genotype source> --out <prefix> [options]
 
     gcta64 grm prune-big-k --grm <prefix> --threshold <x> --out <prefix> [options]
 
 ## `grm build` v2 options
 
-The shared genotype input (exactly one of `--bfile`/`--mbfile`), the shared
-filters (`--keep`, `--remove`, `--extract`, `--exclude`, `--chr`,
-`--autosome`, `--maf`, `--max-maf`, `--update-ref-allele`,
-`--update-freq`), `--update-sex` and `--threads` are accepted and passed to
-the v2 loader state exactly like the legacy v2 path. Build-specific options:
+The shared genotype input (exactly one source: `--bfile`, `--mbfile`, a
+MACH/BEAGLE dosage pair, `--bgen`/`--mbgen` with `--sample`, or a
+PGEN prefix/list as listed in [GRM build](grm.md)), the shared filters
+(`--keep`, `--remove`, `--extract`, `--exclude`, `--chr`, `--autosome`,
+`--maf`, `--max-maf`, `--update-ref-allele`, `--update-freq`), `--update-sex`
+and `--threads` are accepted and passed to the v2 loader state exactly like
+the legacy v2 path. The dosage sources keep the workflow path; BGEN/PGEN and
+the explicit v2 modifiers use this builder. Build-specific options:
 
 | Option | Type / range | Default | Typed config (`GRM::ConstructionOptions`) |
 |---|---|---|---|
@@ -114,7 +119,8 @@ Conflicts, all rejected at parse time (exit 2, no log):
 - v2 mode (any `--part`/`--sparse-cutoff`) rejects `--inbred`,
   `--f3-diagonal`, `--subpopulation-file`, `--rm-high-ld` and
   `--output-format gz`.
-- `--geno`, `--autosome-num`, `--xchr-dc` without v2 mode.
+- `--geno`, `--autosome-num`, `--xchr-dc`, `--dc`, `--info`, `--dosage-call`
+  and `--hard-call-thresh` without v2 mode.
 
 Artifacts, with `<out>` the suffixed output prefix:
 
@@ -169,9 +175,9 @@ re-specified here.
 The runner maps the typed options straight onto `GRM::ConstructionOptions`
 or `GRM::BigKOptions` and calls `GRM::process_construction` /
 `GRM::process_big_k`; it does not build canonical legacy argv and does not go
-through the legacy flag-map registration. The construction loader sets the
-same module state the legacy registration builds from flags, including the
-additive/dominance autosome forcing and the X-chromosome selection.
+through a flag map. The construction loader sets the same module state the
+retired raw-flag registration built, including the additive/dominance autosome
+forcing and the X-chromosome selection.
 
 Legacy flag ownership in the ledger:
 

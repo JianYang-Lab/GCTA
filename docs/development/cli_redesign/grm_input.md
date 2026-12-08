@@ -1,11 +1,12 @@
 # GRM input operations — new CLI specification
 
-> **Status: implemented.** The The
-> commands are shipped as the top-level `gcta64 grm ...` entry since the
-> Their CLI11 parsers fill
-> typed option slices and call the existing workflows or modules directly;
-> they never construct canonical legacy argv. Raw flags, old subcommands and
-> v2 dispatch remain unchanged. The machine-readable companion is the
+> **Status: implemented.** The commands are shipped as the top-level
+> `gcta64 grm ...` entry. Their CLI11 parsers fill typed option slices and
+> call the existing workflows or modules directly; they never construct
+> canonical legacy argv. The raw `--grm*`, `--make-bK*` and manipulation
+> flags have been removed from the binary; the pinned legacy reference binary
+> (build-time `GCTA_LEGACY_REFERENCE`) keeps them as the historical oracle of
+> the typed differential tests. The machine-readable companion is the
 > `grm_input` family in `tests/cli_capability_ledger.json`, audited by
 > `tests/audit_cli_capability_ledger.py`
 > (`ctest -R cli.capability_ledger.audit`).
@@ -199,9 +200,10 @@ the separate MLMA `--mlma-subtract-grm` capability, and it applies no sample
 filters; align the sample sets beforehand with `grm unify` or subset earlier
 inputs with `grm write`.
 
-## Legacy ownership and aliases
+## Legacy ownership and aliases (historical ledger)
 
-The capability ledger exclusively owns the eighteen parser spellings
+These are historical mappings of retired spellings, kept so the capability
+ledger stays complete. The capability ledger exclusively owns the eighteen parser spellings
 `--grm`, `--grm-bin`, `--grm-gz`, `--mgrm`, `--mgrm-bin`, `--mgrm-gz`,
 `--grm-cutoff`, `--grm-cutoff-v1`, `--grm-adj`, `--dc`, `--make-bK`,
 `--grm-align`, `--pca`, `--cutoff-detail`, `--grm-singleton`, `--unify-grm`,
@@ -212,15 +214,16 @@ The capability ledger exclusively owns the eighteen parser spellings
 role only. `--save-ram` itself maps onto the same dense pruning capability:
 the legacy dense prune path carries it beside `--make-bK`, and the LD mapping
 keeps its workflow default without exposing the flag, so the role belongs
-here and not to LD. The `--make-grm*` construction triggers remain owned by
-`grm_build`; their GRM-input role is contextual (the trigger decides whether a
-legacy run with `--grm` converts, manipulates or constructs) and is not a
-second ownership claim here.
+here and not to LD. The `--make-grm*` construction triggers stay recorded
+under `grm_build` in the historical ledger; their GRM-input role was
+contextual (the trigger decided whether a legacy run with `--grm` converted,
+manipulated or constructed) and is not a second ownership claim here.
 
 The v2-parser spellings `--grm-singleton <x>`, `--cutoff-detail`,
 `--unify-grm` and `--subtract-grm` are entered in the ledger beside the
-legacy-parser inventory (as exact extras, because the parser coverage audit
-requires every parser spelling to be claimed somewhere): `--grm-singleton <x>`
+historical parser inventory in `tests/cli_ledger.json` (as exact extras,
+because the coverage audit requires every inventoried spelling to be claimed
+somewhere): `--grm-singleton <x>`
 maps to `grm singleton <x>`; `--cutoff-detail` maps to the same flag on
 `grm cutoff`; `--unify-grm` and `--subtract-grm` map to their respective
 commands with `--mgrm`. Their typed entry points reuse the existing v2 module
@@ -256,13 +259,13 @@ compensation is the distinct `--xchr-dc` option, separate from the
 partition combinations are pre-log usage errors instead of the legacy
 runtime diagnostics and overwrite quirks.
 
-This slice still exposes no command for those capabilities; its acceptance
-gate remains the unchanged v2/reference suite, including `grm.partitions`,
-`cli.v2_flags.partitions`, `grm.xchr`, `grm.sparse`,
-`error.grm_partitions` and the v2 flag errors, now supplemented by the
-`grm_v2` differentials that compare the raw v2 flags against the typed
-commands at 1/4 threads without substituting the legacy construction
-baseline.
+These capabilities live on the same `grm build` and `grm prune-big-k`
+commands described in [GRM v2](grm_v2.md); this slice adds no separate
+command for them. Its acceptance gate remains the unchanged v2/reference
+suite, including `grm.partitions`, `cli.v2_flags.partitions`, `grm.xchr`,
+`grm.sparse`, `error.grm_partitions` and the v2 flag errors, supplemented by
+the `grm_v2` differentials that run the retired raw flags on the reference
+binary and compare them against the typed commands at 1/4 threads.
 
 ## Verification matrix
 

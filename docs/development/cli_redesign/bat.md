@@ -1,10 +1,13 @@
 # fastBAT, mBAT and ACAT — new CLI specification
 
-> **Status: implemented.** The commands are the top-level entries `gcta64 The commands are the top-level entries `gcta64
-> fastbat`, `gcta64 mbat`, and `gcta64 acat`, and no other entry point remains. Typed configurations call
-> `SBATWorkflow`, `MBATWorkflow`, and `acat_func` directly; there is no
-> canonical-legacy-argv translation. Legacy raw flags, old subcommands, and v2
-> dispatch remain unchanged.
+> **Status: implemented.** The commands are the top-level entries `gcta64
+> fastbat`, `gcta64 mbat`, and `gcta64 acat`, and no other entry point
+> remains: the raw flags and the old subcommand spellings have been removed
+> from the binary. Typed configurations call `SBATWorkflow`,
+> `MBATWorkflow`, and `acat_func` directly; there is no
+> canonical-legacy-argv translation. The pinned legacy reference binary
+> (build-time `GCTA_LEGACY_REFERENCE`) keeps the retired raw spellings only as
+> the historical oracle of the typed differential tests.
 
 ## fastBAT and mBAT syntax
 
@@ -27,7 +30,9 @@ optional size in kb, default 100, range `[10, 10000]`. All actions accept
 option is the legacy r-squared value, finite and greater than 0.01, default 0.9;
 the typed runner locally applies `sqrt` before setting the workflow field.
 Genomic control is unset by default and accepts `auto` or a finite value in
-`[1, 10]`. These values never pass through `LegacyCojoOptions` or COJO fields.
+`[1, 10]`. The parser sets them directly on the fastBAT/mBAT workflow options;
+they never pass through COJO fields (the old COJO raw-flag layer has been
+deleted).
 
 mBAT additionally accepts `--svd-gamma` (finite, greater than 0.8, default 0.9)
 and `--print-all-p`. Both workflows receive `frequency_threshold_ = 0.2`.

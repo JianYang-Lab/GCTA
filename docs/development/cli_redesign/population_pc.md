@@ -1,13 +1,15 @@
 # Population genetics and PC — new CLI specification
 
-> **Status: implemented.** `fst` keeps its PLINK-only input: the dosage FST
-> path produces only an empty table in the pinned reference, so
-> `--dosage-mach`/`--dosage-beagle` are usage errors (pinned by
-> `workflow.fst`). The These commands are the top-level `gcta64
-> paa|ibc|fst|pc|gwas-adj-pc` entries, and no other entry point remains.
-> They use CLI11 typed options and call `PopulationWorkflow`,
-> `PCProjectWorkflow`, or `PCAdjustWorkflow` directly. Raw flags, legacy
-> subcommands, and v2 dispatch are unchanged.
+> **Status: implemented.** `fst` accepts the PLINK and MACH/BEAGLE dosage
+> sources registered by the shared dosage slice; `paa` and `ibc` stay
+> PLINK-only. The commands are the top-level `gcta64
+> paa|ibc|fst|pc|gwas-adj-pc` entries, and no other entry point remains: the
+> raw `--paa`, `--ibc*`, `--fst`, `--pc-loading`, `--project-loading` and
+> `--gwas-adj-pc*` flags have been removed from the binary. They use CLI11
+> typed options and call `PopulationWorkflow`, `PCProjectWorkflow`, or
+> `PCAdjustWorkflow` directly. The pinned legacy reference binary (build-time
+> `GCTA_LEGACY_REFERENCE`) keeps the retired spellings only as the historical
+> oracle of the typed differential tests.
 
 ## Syntax and run contract
 
@@ -24,11 +26,12 @@ The target spellings recorded in the capability ledger are `paa
 
 Help exits 0. Usage errors exit 2 before opening a log or reading data; runtime
 failures retain the workflow diagnostic and exit 1 after opening `<out>.log`.
-Every command requires `--out <prefix>` and exactly one of `--bfile` or
-`--mbfile`. All commands accept `--keep`, `--remove`, `--extract`, `--exclude`,
-`--chr`, `--autosome`, `--maf`, `--max-maf`, `--update-ref-allele`,
-`--update-freq`, and `--threads`, with the shared `NextOptions` semantics.
-Real-valued options reject NaN and infinity.
+Every command requires `--out <prefix>` and exactly one genotype source:
+`--bfile` or `--mbfile`, or a MACH/BEAGLE dosage pair on `fst`. All commands
+accept `--keep`, `--remove`, `--extract`, `--exclude`, `--chr`, `--autosome`,
+`--maf`, `--max-maf`, `--update-ref-allele`, `--update-freq`, and `--threads`,
+with the shared `NextOptions` semantics. Real-valued options reject NaN and
+infinity.
 
 ## Actions
 

@@ -34,21 +34,25 @@ reject by themselves. All spelling is lower-kebab-case.
 Every genotype-backed action requires exactly one genotype source:
 
 - `freq`, `freq-x` and `recode-transposed`: exactly one of `--bfile`,
-  `--mbfile`, `--bgen <file>`, `--mbgen <list>`, `--pfile <prefix>` or
-  `--mbpfile <list>`. The MACH/BEAGLE dosage-file sources are rejected.
+  `--mbfile`, `--bgen <file>`, `--mbgen <list>`, `--pfile <prefix>`,
+  `--bpfile <prefix>`, `--mpfile <list>` or `--mbpfile <list>`. The
+  MACH/BEAGLE dosage-file sources are rejected.
 - `sum-geno-x`: exactly one of `--bfile` or `--mbfile` (BGEN/PGEN rejected).
-- `make-bed`, `freq-v1` and `recode`: exactly one of `--bfile`, `--mbfile`,
-  `--bgen <file>`, `--dosage-mach <dose> <info>`, `--dosage-mach-gz
-  <dose> <info>` or `--dosage-beagle <dose> <info>`. `--mbgen`, `--pfile`
-  and `--mbpfile` are usage errors on `make-bed` (see above).
+- `make-bed`: exactly one of `--bfile`, `--mbfile`, `--bgen <file>`,
+  `--dosage-mach <dose> <info>`, `--dosage-mach-gz <dose> <info>` or
+  `--dosage-beagle <dose> <info>`. `--mbgen`, `--pfile` and `--mbpfile` are
+  usage errors on `make-bed` (see above).
+- `freq-v1` and `recode`: exactly one of `--bfile`, `--mbfile`,
+  `--dosage-mach <dose> <info>`, `--dosage-mach-gz <dose> <info>` or
+  `--dosage-beagle <dose> <info>`; BGEN/PGEN sources are usage errors.
 
 BGEN and PGEN sources select the v2 streaming readers on every action that
 accepts them. A BGEN source (`--bgen`) requires `--sample <file>`; PGEN
 sample sex comes from the `.psam`. Two boundaries are deliberate rejections
 rather than capabilities: `make-bed` accepts a single-file `--bgen` only
 (the pinned reference's `--mbgen` make-bed output is corrupt, and the raw
-PGEN make-bed runs produced no valid artifacts, so `--mbgen`, `--pfile` and
-`--mbpfile` are usage errors there), and `sum-geno-x` stays PLINK-only
+PGEN make-bed runs produced no valid artifacts, so `--mbgen`, `--pfile`,
+`--bpfile`, `--mpfile` and `--mbpfile` are usage errors there), and `sum-geno-x` stays PLINK-only
 (`--bfile`/`--mbfile`) because the reference's BGEN/PGEN sum-geno-x products
 are wrong; both rejections are pinned in `cli.typed_data.artifacts` and
 `cli.typed_data.errors`.
@@ -60,9 +64,10 @@ All genotype-backed actions accept `--keep`, `--remove`, `--extract`,
 order is the existing `GenotypeData` loader order. `--maf` is finite in
 `[0, 0.5]`; `--max-maf` is finite in `(0, 0.5]`; `--autosome-num` is in
 `[1,100]` (default 22). `--chr` is in `[1,100]` and its upper end must also be
-at most `autosome-num + 4`: raw `main()` performs this `Marker` registration
-check before choosing v2 or legacy dispatch. The v2-backed actions accept one
-or two values (an inclusive chromosome range), the legacy-backed actions one.
+at most `autosome-num + 4`: the typed parser performs the same `Marker`
+registration check before dispatch. `make-bed`, `freq`, `freq-x` and
+`recode-transposed` accept one or two values (an inclusive chromosome range);
+the other actions accept one.
 
 Dosage sources additionally accept `--imput-rsq` (finite, `[0,1]`) and
 `--update-imput-rsq`; either option with PLINK input is a usage error. The
@@ -77,9 +82,10 @@ The BGEN-backed actions accept the decoding controls of the retired raw v2
 path: `--dosage-call` turns the per-SNP dosage into hard calls (with `d` the
 probability dosage in `[0,2]`, the call is 2 when `d > 1.5`, 0 when
 `d < 0.5`, otherwise 1), and `--hard-call-thresh <t>` (finite `[0,1]`,
-default 0.9) makes the probability-threshold hard calls it always made. `--geno <rate>` (finite
-`[0,1]`) and `--info <bound>` (finite `[0,1]`) are per-marker quality
-filters on the BGEN stream; `--max-maf`/`--maf` keep their shared-loader
+default 0.9) makes the probability-threshold hard calls it always made.
+`--info <bound>` (finite `[0,1]`) is a per-marker quality filter on the BGEN
+stream; `--geno <rate>` (finite `[0,1]`) is the equivalent filter on `freq`,
+`freq-x` and `recode-transposed`. `--max-maf`/`--maf` keep their shared-loader
 semantics. `make-bed` also routes a BGEN source through the v2 streaming
 writer, so BGEN input converts to PLINK with the same artifacts as a
 `--bfile` run.
@@ -114,9 +120,9 @@ The five v2-backed actions (`make-bed`, `freq`, `freq-x`,
 - `--mpheno <column>`: 1-based phenotype column, default 1; requires
   `--pheno`.
 
-`make-bed` rejects all four once a dosage source or a legacy single-SNP or
-region filter forces the legacy backend. The legacy-backed `freq-v1` and
-`recode` do not offer them at all.
+`make-bed` rejects all four once a dosage source, a BGEN source or a legacy
+single-SNP or region filter selects the non-metadata path. The legacy-backed
+`freq-v1` and `recode` do not offer them at all.
 
 ## Legacy single-SNP and region filters
 
@@ -136,12 +142,12 @@ single-SNP or region filter is a usage error.
 
 | Action | Backend | Action-specific options | Defaults and validation | Workflow operation |
 |---|---|---|---|---|
-| `make-bed` | v2 `Geno` for PLINK and BGEN/PGEN input; shared `GenotypeData` with a dosage source or a legacy single/region filter | metadata slice, legacy marker filters, BGEN decoding slice | `--geno` only with a BGEN source | `Geno::DataOperation::MakeBed` or `GenotypeData::save_plink` |
+| `make-bed` | v2 `Geno` for PLINK and single-file BGEN input; shared `GenotypeData` with a dosage source or a legacy single/region filter | metadata slice, legacy marker filters, BGEN decoding slice (`--dosage-call`, `--hard-call-thresh`, `--info`, `--dc`) | no `--geno` | `Geno::DataOperation::MakeBed` or `GenotypeData::save_plink` |
 | `freq` | v2 `Geno`, PLINK and BGEN/PGEN input | `--geno`, metadata slice, BGEN decoding slice | `--geno` finite `[0,1]`, default 1 | `Geno::DataOperation::Frequency` |
-| `freq-v1` | shared `GenotypeData`, all sources | legacy marker filters | none | `GenotypeData::save_freq(false)` |
-| `freq-x` | v2 `Geno`, PLINK and BGEN input | `--geno`, metadata slice | `--geno` finite `[0,1]`, default 1 | `FrequencyX`: X chromosome pinned (`autosome-num+1`), unknown-sex samples excluded |
-| `recode` | shared `GenotypeData`, all sources | `--method`, legacy marker filters | `--method raw\|nomiss\|std`, default `raw`; `std` with dosage is a usage error | `GenotypeData::save_x_mat(nomiss, std)` |
-| `recode-transposed` | v2 `Geno`, PLINK and BGEN input | `--method`, `--geno`, metadata slice, BGEN decoding slice | `--method` default `nomiss`; `--geno` finite `[0,1]`, default 1 | `RecodeRaw`/`RecodeNomiss`/`RecodeStd` |
+| `freq-v1` | shared `GenotypeData`, PLINK and dosage sources | legacy marker filters | none | `GenotypeData::save_freq(false)` |
+| `freq-x` | v2 `Geno`, PLINK, BGEN and PGEN input | `--geno`, metadata slice | `--geno` finite `[0,1]`, default 1 | `FrequencyX`: X chromosome pinned (`autosome-num+1`), unknown-sex samples excluded |
+| `recode` | shared `GenotypeData`, PLINK and dosage sources | `--method`, legacy marker filters | `--method raw\|nomiss\|std`, default `raw`; `std` with dosage is a usage error | `GenotypeData::save_x_mat(nomiss, std)` |
+| `recode-transposed` | v2 `Geno`, PLINK, BGEN and PGEN input | `--method`, `--geno`, metadata slice, BGEN decoding slice | `--method` default `nomiss`; `--geno` finite `[0,1]`, default 1 | `RecodeRaw`/`RecodeNomiss`/`RecodeStd` |
 | `sum-geno-x` | v2 `Geno`, PLINK only | metadata slice | `--geno` is not offered | `SumGenoX`: X chromosome pinned, genotypes summed by sex |
 | `raw-illumina` | `raw_illumina::convert` | `--gencall` | finite `[0,1]`, default 0.7 | raw report conversion |
 | `test-covar` | `Covar` module diagnostics | `--qcovar`, `--covar`, `--rcovar`, `--envir`, `--covar-maxlevel` | template positional; design matrices to console | `Covar::test_covar` |
@@ -171,7 +177,7 @@ single-SNP or region filter is a usage error.
 | `--dosage-call` | `--dosage-call` on the BGEN-backed actions |
 | `--hard-call-thresh <t>` | `--hard-call-thresh <t>` on the BGEN-backed actions |
 | `--info <bound>` | `--info <bound>` BGEN quality filter |
-| `--geno <rate>` | `--geno <rate>` on `freq`/`freq-x`/`recode-transposed` and on `make-bed` with a BGEN source |
+| `--geno <rate>` | `--geno <rate>` on `freq`/`freq-x`/`recode-transposed` (not on `make-bed`) |
 | `--bfile2` | omitted |
 | `--ssq` | omitted |
 | `--dosage` | omitted; dosage input is spelled `--dosage-mach`, `--dosage-mach-gz` or `--dosage-beagle` |
@@ -182,21 +188,22 @@ unsupported, because the v2 parser lists it without providing a BED loader:
 the raw path fails with its explicit "no genotype file is specified"
 diagnostic, so there is no capability to carry.
 
-The omitted spellings are dead flags, not hidden capabilities: `--bfile2`
-only writes its value into `LegacyDataOptions` (src/cli/LegacyDataOptions.cpp:31-35)
-and no loader reads it — it is not a two-dataset merge; `--ssq` feeds
-`calcu_mu(bool ssq_flag)`, whose parameter is never read
-(src/data/individual/GenotypeData.cpp:986-997), so it has no scientific
-effect and `freq-v1` always writes the plain `.freq`; `--dosage` is an opaque
-parser entry (src/cli/LegacyOptionSpec.cpp:562) without a module consumer.
-Legacy trigger spellings on a `gcta64 data` command are unknown options and
-usage errors. The products of `freq` and `freq-v1` differ by design
-(`.frq` versus `.freq`); neither fakes the other.
+The omitted spellings are dead flags, not hidden capabilities. Historical
+design notes: in the deleted raw-flag parser `--bfile2` only wrote a field
+(former `src/cli/LegacyDataOptions.cpp`) that no loader read — it was not a
+two-dataset merge; `--ssq` fed `calcu_mu(bool ssq_flag)`, whose parameter is
+still never read (`src/data/individual/GenotypeData.cpp`), so it had no
+scientific effect and `freq-v1` always writes the plain `.freq`; `--dosage`
+was an opaque parser entry (former `src/cli/LegacyOptionSpec.cpp`) without a
+module consumer. Nothing at HEAD accepts these spellings: legacy trigger
+spellings on a `gcta64 data` command are unknown options and usage errors.
+The products of `freq` and `freq-v1` differ by design (`.frq` versus
+`.freq`); neither fakes the other.
 
 ## Artifacts and differential coverage
 
-The new and current legacy implementations must write byte-identical primary
-artifacts at the same thread count. Representative cases run at 1 and 4
+The typed implementation must write primary artifacts byte-identical to the
+pinned reference binary at the same thread count. Representative cases run at 1 and 4
 threads; no numerical normalization or baseline rewrite is permitted.
 
 | Action | Primary artifacts |
@@ -222,16 +229,19 @@ and `format.pgen_hardcall` pin the same readers through the typed entry).
 The machine-readable companion is the `data` family in
 `tests/cli_capability_ledger.json`, checked by `cli.capability_ledger.audit`.
 
-## Deferred capabilities
+## Other-family capabilities and intentional omissions
 
-Not part of this slice and not claimed by the `data` family: BGEN and PGEN
-inputs (they keep their own slice); `--no-marker` (FastFAM
-accepts it without a consumer, src/analysis/fastgwa/FastFAM.cpp:3063-3066);
-`--save-pheno` (fastGWA owner, src/analysis/fastgwa/FastFAM.cpp:3154-3157,
-pinned by `workflow.fastgwa_save_pheno`); `--nofilter` (fastGWA spelling with
-no data-loader consumer); `--dosage-call`, `--hard-call-thresh` and `--info`
-(BGEN/PGEN input options); `--dc` (owned by the GRM-input family). The
-`--save-ram` spelling was deferred here before its role was understood: the
-dense GRM pruning path behind `--save-ram` belongs to the GRM-input family
-(`grm prune-big-k --threshold`), not to LD, whose mapping keeps its workflow
-default and does not expose the flag.
+BGEN and PGEN input are implemented on the actions listed above. `make-bed`
+deliberately stays single-file BGEN only and rejects PGEN, and `sum-geno-x`
+stays PLINK-only. The BGEN decoding controls (`--dosage-call`,
+`--hard-call-thresh`, `--info`) are offered on the BGEN-backed actions as
+described in the decoding slice.
+
+Spellings owned by other families are not claimed here: `--save-pheno` is the
+fastGWA output control (`src/cli/FastGwaCli.cpp`; pinned by
+`workflow.fastgwa_save_pheno`), and `--nofilter` is a fastGWA spelling with no
+data-loader role. `--no-marker` no longer exists in the source tree and is not
+carried. The `--save-ram` spelling belongs to the dense GRM pruning path
+(`grm prune-big-k --threshold`), not to LD. The data actions carry their own
+BGEN `--dc` dosage-compensation control; the GRM manipulation `--dc` belongs
+to `grm write`.

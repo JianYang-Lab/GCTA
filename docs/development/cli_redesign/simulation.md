@@ -1,19 +1,24 @@
 # GWAS simulation — new CLI specification
 
 > **Status: implemented.** The commands are the top-level `gcta64 simu
-> qt|cc ...` entry, and no other entry point remains. CLI11 fills a typed `SimulationCommand`; the runner uses the
-> shared PLINK loader and invokes `GWASSimulationWorkflow` directly.
-> Raw flags and v2 dispatch are unchanged; the former legacy `simu` subcommand
-spelling now routes to the typed entry.
+> qt|cc ...` entry, and no other entry point remains: the raw `--simu-*` flags
+> and the former `simu` subcommand spelling have been removed from the binary.
+> CLI11 fills a typed `SimulationCommand`; the runner uses the shared PLINK or
+> dosage loader and invokes `GWASSimulationWorkflow` directly. The pinned
+> legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`) keeps the
+> retired spellings only as the historical oracle of the typed differential
+> tests.
 
 ## Syntax and run contract
 
     gcta64 simu qt [options]
     gcta64 simu cc <cases> <controls> [options]
 
-`--out` and `--causal <file>` are required. Exactly one of `--bfile` or
-`--mbfile` is required. Dosage simulation remains available through the
-legacy CLI but is outside this new-CLI slice.
+`--out` and `--causal <file>` are required. Exactly one genotype source is
+required: `--bfile`, `--mbfile`, `--dosage-mach <dose> <info>`,
+`--dosage-mach-gz <dose> <info>` or `--dosage-beagle <dose> <info>`. Dosage
+input goes through the shared `GenotypeData` loader, like the retired raw
+path; BGEN/PGEN input is not part of this family.
 
 Help exits 0. Usage errors exit 2 before opening a log or reading data;
 runtime workflow errors exit 1 with the existing diagnostics and log. Every
@@ -49,8 +54,8 @@ the existing workflow distinguishes quantitative from case-control output.
 The current K12 seed semantics are preserved. An explicit seed drives both
 unspecified QTL effects and phenotype generation; like the legacy real-to-int
 assignment, a fractional value is truncated after validation. When `--seed` is absent,
-the runner uses the same random negative default initialized by
-`LegacySimulationOptions`; the parser itself performs no random or I/O work.
+the runner uses the same time-derived random negative default the retired raw
+path used; the parser itself performs no random or I/O work.
 `--output-causal` without emBayesB was ineffective in legacy and is therefore
 a usage error in the new interface.
 
@@ -74,8 +79,8 @@ The independent HapMap conversion is not a simulation action; see
 
 ## Artifacts and differential coverage
 
-For the same explicit seed and thread count, new and current legacy runs must
-match `.phen` and `.par` byte for byte. emBayesB runs compare `.emb` and
+For the same explicit seed and thread count, typed and pinned-reference runs
+must match `.phen` and `.par` byte for byte. emBayesB runs compare `.emb` and
 `.par` (they do not write `.phen`), both with default causal-SNP removal and
 with `--output-causal`.
 Generated effects, zero heritability and effect model 1 have explicit pairs,
@@ -83,7 +88,7 @@ with representative 1/4-thread runs.
 
 The pinned-reference manifest already compares only `.par` for its three
 simulation scenarios because the reference ignores the seed. That exception
-is not expanded and is not used by these new-versus-current differential
+is not expanded and is not used by these typed-versus-reference differential
 tests. No scientific baseline or failure expectation is rewritten.
 
 Implementation tests are `cli.simulation_cli`, `cli.typed_simu.artifacts` and

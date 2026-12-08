@@ -1,9 +1,12 @@
 # HapMap genetic distance — new CLI specification
 
-> **Status: implemented.** The single action is the top-level `gcta64 The single action is the top-level `gcta64
-> hapmap-distance ...` entry, and no other entry point remains. It is an independent bypass, not a `simu` action and
-> not a genotype workflow. Raw flags, legacy subcommands and v2 dispatch are
-> unchanged.
+> **Status: implemented.** The single action is the top-level `gcta64
+> hapmap-distance ...` entry, and no other entry point remains: the raw
+> `--hapmap-genet-dst` flag has been removed from the binary. It is an
+> independent bypass, not a `simu` action and not a genotype workflow. The
+> pinned legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`) keeps the
+> retired spelling only as the historical oracle of the typed differential
+> tests.
 
 ## Syntax
 
@@ -34,8 +37,8 @@ This is the same direct algorithm and file naming as the legacy early return.
 ## Artifact and tests
 
 The primary artifact is `<out>.genetdst`, compared byte for byte with the
-current legacy `--hapmap-genet-dst` invocation at representative 1 and 4
-thread settings. Existing missing-map and malformed-input failure scenarios
+retired `--hapmap-genet-dst` invocation on the pinned reference binary at
+representative 1 and 4 thread settings. Existing missing-map and malformed-input failure scenarios
 remain unchanged.
 
 Implementation tests are `cli.hapmap_distance_cli`,

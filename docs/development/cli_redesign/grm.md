@@ -1,18 +1,19 @@
 # GRM build — new CLI specification
 
-> **Status: implemented.** The The
-> command specified here is shipped as `gcta64 grm build ...`: the
-> typed entry parses the new option names with its own
-> parser and runs the same `GRMConstructionWorkflow` directly. The target
-> syntax stays the one documented below; the typed command is the
-> top-level entry and the former `next` prefix is retired.
-> > byte-identical behavior of the reference binary,
-> and the separate v2 GRM path of the bare `--make-grm` trigger is specified
-> by the separate [GRM v2 family](grm_v2.md).
-> Nothing in this file changes scientific behavior; the semantics described
-> here are the existing construction semantics surfaced under new names, and
-> the new-CLI artifacts are byte-identical to the equivalent legacy runs. The
-> machine readable companion record is the `grm_build` family of
+> **Status: implemented.** The command specified here is shipped as
+> `gcta64 grm build ...`: the typed entry parses the new option names with its
+> own parser and runs the same `GRMConstructionWorkflow` directly, or the v2
+> BLAS builder for BGEN/PGEN input and the `--part`/`--sparse-cutoff`
+> modifiers. The typed command is the top-level entry and the former `next`
+> prefix is retired; the raw `--make-grm*` construction triggers have been
+> removed from the binary. The pinned legacy reference binary (build-time
+> `GCTA_LEGACY_REFERENCE`) keeps the retired spellings as the historical
+> oracle of the typed differential tests; the v2 construction path is
+> specified by the separate [GRM v2 family](grm_v2.md). Nothing in this file
+> changes scientific behavior; the semantics described here are the existing
+> construction semantics surfaced under new names, and the typed artifacts are
+> byte-identical to the equivalent reference runs. The machine readable
+> companion record is the `grm_build` family of
 > `tests/cli_capability_ledger.json`, audited by
 > `tests/audit_cli_capability_ledger.py`
 > (`ctest -R cli.capability_ledger.audit`).
@@ -33,13 +34,20 @@ subcommand spelling are independent families.
   lower-kebab-case.
 - The run requires `--out <prefix>`; a run without it is a usage error, not a
   default-output run.
-- The input is exactly one of `--bfile <prefix>` or `--mbfile <list>`.
-  Specifying both or neither is an error.
+- The input is exactly one genotype source: `--bfile <prefix>`,
+  `--mbfile <list>`, one of the MACH/BEAGLE dosage pairs (`--dosage-mach
+  <dose> <info>`, `--dosage-mach-gz <dose> <info>`, `--dosage-beagle
+  <dose> <info>`), `--bgen <file>`/`--mbgen <list>` together with `--sample
+  <file>`, or one of `--pfile <prefix>`, `--bpfile <prefix>`, `--mpfile
+  <list>` and `--mbpfile <list>`. Specifying more than one source is an
+  error. PLINK and dosage inputs run `GRMConstructionWorkflow` (the legacy
+  construction path); BGEN and PGEN inputs, and any `--part`/`--sparse-cutoff`
+  modifier, run the v2 BLAS builder described in [GRM v2](grm_v2.md).
 
-Migration-period run contract: help exits 0, parse and usage errors exit 2
+Run contract: help exits 0, parse and usage errors exit 2
 before the log file is created or any data is read, and runtime analysis
 failures keep the legacy diagnostics with exit 1. Successful runs write the
-same artifacts as the equivalent legacy invocation, byte for byte.
+same artifacts as the equivalent reference invocation, byte for byte.
 
 ## Shared options
 
@@ -49,8 +57,15 @@ the existing shared data-layer semantics, carried over as is:
 
 | Option | Argument | Established behavior |
 |---|---|---|
-| `--bfile <prefix>` | PLINK binary prefix | genotype input; exactly one of `--bfile`/`--mbfile` |
-| `--mbfile <list>` | file of bfile prefixes | genotype input; exactly one of `--bfile`/`--mbfile` |
+| `--bfile <prefix>` | PLINK binary prefix | genotype input; exactly one source |
+| `--mbfile <list>` | file of bfile prefixes | genotype input; exactly one source |
+| `--dosage-mach <dose> <info>` | MACH dosage and information files | genotype input; exactly one source |
+| `--dosage-mach-gz <dose> <info>` | gzip MACH dosage and information files | genotype input; exactly one source |
+| `--dosage-beagle <dose> <info>` | BEAGLE dosage and information files | genotype input; exactly one source |
+| `--bgen <file>` / `--mbgen <list>` | BGEN file or list of prefixes | v2 input; requires `--sample` |
+| `--pfile <prefix>` / `--bpfile <prefix>` | PGEN filesets with PVAR/PSAM or BIM/FAM companions | v2 input; exactly one source |
+| `--mpfile <list>` / `--mbpfile <list>` | lists of PGEN prefixes | v2 input; exactly one source |
+| `--sample <file>` | sample information file | required with `--bgen`/`--mbgen`; has no role with the other sources |
 | `--keep <file>` | sample ID file | keep listed individuals |
 | `--remove <file>` | sample ID file | remove listed individuals |
 | `--extract <file>` | SNP ID file | keep listed SNPs |
@@ -62,11 +77,14 @@ the existing shared data-layer semantics, carried over as is:
 | `--update-ref-allele <file>` | allele file | set reference alleles from file |
 | `--update-freq <file>` | frequency file | set allele frequencies from file |
 | `--update-sex <file>` | sex file | set sample sexes from file (needed for `--xchr`) |
+| `--imput-rsq <x>` | real, `[0, 1]` | imputation-r² filter read by the dosage loaders |
+| `--update-imput-rsq <file>` | imputation-r² file | imputation-r² update read by the dosage loaders |
 | `--out <prefix>` | output prefix | required; all artifacts derive from it |
 | `--threads <n>` | integer, `[1, 1000]` | thread count; default `OMP_NUM_THREADS`, otherwise 1 |
 
-`--update-sex` is currently exposed by this family only; the other typed
-families keep their previous option surface unchanged.
+`--update-sex` is exposed by the families that need per-sample sex (the
+`data` actions, this command, `grm write`, REML, fastGWA and `blup-snp`);
+each maps it to its own loader slice.
 
 ## `grm build` reference
 
@@ -89,13 +107,21 @@ triggers `--make-grm`/`--make-grm-v1`/`--make-grm-bin`/`--make-grm-gz`,
 | `--subpopulation-file <file>` | file | unset | `subpopulation_file_`; empty standardizes on the whole sample |
 | `--rm-high-ld <x>` | real, `(0, 1)` exclusive | unset | the shared `GenotypeData` construction cutoff, exactly like the legacy invocation |
 
+The v2 builder adds `--part`, `--sparse-cutoff`, `--geno`, `--autosome-num`,
+`--xchr-dc` and the BGEN decoding controls (`--dc`, `--dosage-call`,
+`--hard-call-thresh`, `--info`); they are specified in [GRM v2](grm_v2.md).
+BGEN/PGEN input and any `--part`/`--sparse-cutoff` modifier select that builder
+automatically, and it rejects `--inbred`, `--f3-diagonal`,
+`--subpopulation-file`, `--rm-high-ld` and `--output-format gz`.
+
 `association_only_` stays false and every other workflow field keeps its
 scientific default; the actual-genotypes behavior of the construction path is
 unchanged.
 
 Combination and conflict rules:
 
-- `--bfile` xor `--mbfile`; `--out` required.
+- Exactly one genotype source; `--out` required. `--bgen`/`--mbgen` require
+  `--sample`.
 - `--xchr` and `--dominance` are mutually exclusive. The legacy path
   hard-errored at runtime ("unable to calculate the GRM for dominance effect
   for the X chromosome."); the new CLI rejects the combination at parse time.
@@ -120,6 +146,10 @@ Artifacts, with `<out>` the `--out` prefix:
 | `--output-format gz` (with or without `--f3-diagonal`) | `<out>.grm.gz`, `<out>.grm.id` |
 | `--dominance` | the same set with the `.grm` stem replaced by `.d.grm` |
 
+Dosage sources write the same binary/gzip sets. BGEN/PGEN output, including
+the partition suffix and the sparse `.grm.sp` set, is specified in
+[GRM v2](grm_v2.md).
+
 ## Typed config mapping
 
 All new CLI options map onto the existing `GRMConstructionWorkflow::Options`
@@ -142,34 +172,34 @@ fields and the shared `GenotypeData` state; no analysis-layer types are added:
 
 | Legacy flag | New CLI | Kind |
 |---|---|---|
-| `--make-grm` | `grm build` | command alias (dual-registered v2 trigger: given alone it still dispatches to the v2 path) |
-| `--make-grm-v1` / `--make-grm-bin` | `grm build` | command alias (legacy-only spellings, the byte oracle) |
+| `--make-grm` | `grm build` | command alias (in the retired parser the bare trigger also selected the v2 builder) |
+| `--make-grm-v1` / `--make-grm-bin` | `grm build` | command alias (retired spellings; the reference binary is the byte oracle) |
 | `--make-grm-gz` | `grm build --output-format gz` | composed |
 | `--make-grm-alg <0\|1>` | `grm build --algorithm <0\|1>` | rename |
 | `--make-grm-f3` | `grm build --f3-diagonal` | rename (the gz-then-f3 legacy order, binary writer) |
 | `--make-grm-d-v1` / `--make-grm-d-bin` | `grm build --dominance` | composed |
 | `--make-grm-d-gz` | `grm build --dominance --output-format gz` | composed |
 | `--dominance` | `grm build --dominance` | rename (construction role only) |
-| `--make-grm-xchr` / `--make-grm-xchr-bin` | `grm build --xchr` | composed |
+| `--make-grm-xchr` | `grm build --xchr` (legacy workflow) or `grm build --xchr --part 1 1` (the reference v2 path) | composed |
+| `--make-grm-xchr-bin` | `grm build --xchr` | composed |
 | `--make-grm-xchr-gz` | `grm build --xchr --output-format gz` | composed |
 | `--make-grm-inbred` / `--make-grm-inbred-bin` | `grm build --inbred` | composed |
 | `--make-grm-inbred-gz` | `grm build --inbred --output-format gz` | composed |
 | `--sub-popu <file>` | `grm build --subpopulation-file <file>` | rename |
 | `--rm-high-ld <x>` | `grm build --rm-high-ld <x>` | rename, same range |
 
-The bare `--make-grm`, `--make-grm-xchr` and `--make-grm-alg` triggers are
-dual-registered v2 flags: given alone (or with other v2 flags) they dispatch
-to the separate v2 BLAS implementation of the `GRM` module. That path is not
-a byte oracle of this family; it is surfaced under new names by the [GRM v2
-family](grm_v2.md), whose differentials use these raw v2 triggers as the old
-side. The GRM input and manipulation
-roles are covered by [GRM input operations](grm_input.md); `grm build` remains
-construction from `--bfile`/`--mbfile` input only, and `--make-grm` given
-together with a GRM input keeps its legacy conversion or manipulation meaning.
+The bare `--make-grm` and `--make-grm-xchr` raw triggers (and the
+`--make-grm-alg` modifier when combined with them) no longer exist at HEAD. In
+the pinned reference they also selected the separate v2 BLAS implementation of
+the `GRM` module; that behavior is surfaced under new names by the
+[GRM v2 family](grm_v2.md), whose differentials run those raw spellings on the
+reference binary as the old side. The GRM input and
+manipulation roles are covered by [GRM input operations](grm_input.md);
+`grm build` is construction from a genotype source only.
 
 ## Explicit changes to legacy quirks
 
-The new CLI does not reproduce legacy quirks bug-for-bug; each is recorded in
+The typed CLI does not reproduce legacy quirks bug-for-bug; each is recorded in
 the ledger:
 
 - **xchr + dominance** — legacy hard-errored at runtime with exit 1 after the
@@ -183,12 +213,14 @@ the ledger:
 - **sub-popu + algorithm 1** — legacy (and the new CLI, through the same
   workflow) silently standardizes algorithm 1 on the whole sample. Kept as
   scientific behavior, documented, not rejected.
-- **bare trigger dual registration** — bare `--make-grm` remains a v2
-  trigger; the new command's equivalence chain uses the legacy-only
-  spellings.
-- **dosage inputs** — legacy rejected dominance on dosage data after reading
-  it; the new input rule (`--bfile` xor `--mbfile` only) makes the
-  combination impossible to express.
+- **bare trigger behavior (retired)** — the reference's bare `--make-grm`
+  also selected the v2 builder. The typed equivalent is the
+  explicit full-sample v2 run `grm build --part 1 1` ([GRM v2](grm_v2.md));
+  the ordinary `grm build` command keeps the legacy workflow.
+- **dosage inputs** — the reference rejected dominance on dosage data after
+  reading it. The typed command routes dosage construction through the same
+  `GRMConstructionWorkflow`, so that validation is unchanged; BGEN/PGEN input
+  takes the v2 builder, which has no dominance-on-dosage combination.
 - **`--rm-high-ld` range** — legacy accepted the value with a (0, 1) check at
   parse time; the new CLI enforces the same range and additionally rejects
   NaN/Inf spellings.

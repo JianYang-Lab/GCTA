@@ -1,13 +1,15 @@
 # fastGWA — new CLI specification
 
 > **Status: implemented.**
-> The commands are the top-level `gcta64 fastgwa ...` entry since the
-> CLI11 fills a local typed command, which is mapped directly onto
-> `FastFAM::Options` and the typed `Pheno`/`Marker`/`Geno`/`Covar` reader
-> options. Neither legacy argv nor the static v2 registration path is used by a
-> typed run. Raw flags, existing subcommands and v2 dispatch are unchanged.
-> Scientific formulas, output formats and baselines are unchanged; equivalent
-> legacy and typed runs must produce byte-identical primary artifacts. The
+> The commands are the top-level `gcta64 fastgwa ...` entry. CLI11 fills a
+> local typed command, which is mapped directly onto `FastFAM::Options` and
+> the typed `Pheno`/`Marker`/`Geno`/`Covar` reader options. Neither legacy
+> argv nor the removed static v2 registration path is used by a typed run.
+> The raw `--fastGWA-*` flags have been removed from the binary; the pinned
+> legacy reference binary (build-time `GCTA_LEGACY_REFERENCE`) keeps them only
+> as the historical oracle of the typed differential tests. Scientific
+> formulas, output formats and baselines are unchanged; typed runs must
+> reproduce the reference's primary artifacts byte for byte. The
 > machine-readable companion is the `fastgwa` family in
 > `tests/cli_capability_ledger.json`.
 
@@ -119,7 +121,7 @@ existing workflow gives them a role:
 | `--h2-limit <x>` | 1.6 | `mlm`/`exact`; finite REML upper limit |
 | `--reml-detail` | off | `mlm`/`exact`/`binary`; writes the REML trace when estimation runs |
 | `--rel-only` | off | `mlm`/`exact`; related-pair HE estimation |
-| `--inverse <method>` | `ldlt` | `ldlt`, `llt`, `cg`, `pardiso`, `tcg`, `lscg`, `inv-t1`; non-LDLT exact fits retain the runtime unknown-method error |
+| `--inverse <method>` | `ldlt` | `exact`; accepts `ldlt`, `llt`, `cg`, `pardiso`, `tcg`, `lscg`, `inv-t1`; non-LDLT exact fits retain the runtime unknown-method error |
 | `--save-inv` | off | `exact`; saves the V inverse and skips association |
 | `--load-inv <prefix>` | unset | `mlm`/`exact`; loads `.grm.id/.grm.inv`, including the legacy LR sentinel |
 | `--grid-size <n>` | 11 | integer >=2 with `--envir` |
@@ -135,10 +137,10 @@ their existing runtime failure into a parse success story or silently select a
 different solver.
 
 `--no-marker` is stored but never read by FastFAM and is omitted.
-`--gwa-no-constrain` is omitted because the legacy implementation already sets
+`--gwa-no-constrain` is omitted because the implementation already sets
 `no_constrain` unconditionally. The obsolete triggers and all legacy-spelled
-options are unknown options under the typed command, not aliases that enter the old
-parser.
+options are unknown options under the typed command, not aliases into the
+removed raw-flag parser.
 
 ## Artifacts and side effects
 

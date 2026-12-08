@@ -1,6 +1,6 @@
 # Layer the numerical core: CLI → Workflow → Analysis → Operator → Backend/Kernel
 
-The GCTA v2 rebuild must modernize numerical computation while keeping the legacy CLI pinned byte-identical to the reference binary. We place command execution and numerical work on a five-layer path — CLI → **Workflow** → **Analysis** → **Operator** → **Backend**/**Kernel** (see `GLOSSARY.md`) — with strict inward-only dependency direction for new code, and we port legacy code incrementally rather than rewriting it wholesale.
+The GCTA v2 rebuild must modernize numerical computation while keeping the typed CLI byte-identical to the pinned legacy reference binary. We place command execution and numerical work on a five-layer path — CLI → **Workflow** → **Analysis** → **Operator** → **Backend**/**Kernel** (see `GLOSSARY.md`) — with strict inward-only dependency direction for new code, and we port legacy code incrementally rather than rewriting it wholesale.
 
 ## Decisions
 

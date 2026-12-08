@@ -1,11 +1,14 @@
 # LD — new CLI specification
 
-> **Status: implemented.** These commands are the top-level `gcta64 ld These commands are the top-level `gcta64 ld
-> ...` entry, and no other entry point remains. They use CLI11 typed commands: the six legacy LD analyses call
-> `LDWorkflow` directly through the shared genotype loaders, and `matrix`
-> calls the parameterized v2 `LD::process_main(const LD::Options&)`. Raw
-> flags, legacy subcommands and v2 dispatch are unchanged. No legacy argv
-> translation is involved.
+> **Status: implemented.** These commands are the top-level `gcta64 ld ...`
+> entry, and no other entry point remains: the raw `--ld-*` flags and the old
+> subcommand spellings have been removed from the binary. They use CLI11 typed
+> commands: the six `LDWorkflow` analyses call the workflow directly through
+> the shared genotype loaders, and `matrix` calls the parameterized v2
+> `LD::process_main(const LD::Options&)`. No legacy argv translation is
+> involved. The pinned legacy reference binary (build-time
+> `GCTA_LEGACY_REFERENCE`) keeps the retired spellings only as the historical
+> oracle of the typed differential tests.
 
 ## Command syntax
 
@@ -119,7 +122,7 @@ because it selects the `.d.score.ld` output name, matching the legacy writer.
 | `--ld-score-adj` | `--adjust` |
 | `--ld-file` | `--score-file` |
 | `--dominance` | `--dominance` on score, multi-score, region and max-r² |
-| `--ld-step` | omitted; K15 records that no dispatch reads it |
+| `--ld-step` | omitted; the retired parser validated a value that no dispatch read (K15, resolved) |
 
 Legacy trigger spellings on a `gcta64 ld` command are unknown options and usage
 errors. Action combinations that legacy trigger precedence made order-
@@ -127,8 +130,8 @@ dependent cannot be expressed: exactly one action is required.
 
 ## Artifacts and differential coverage
 
-The new and current legacy implementations must write byte-identical primary
-artifacts at the same thread count. Representative cases run at 1 and 4
+The typed implementation must write primary artifacts byte-identical to the
+pinned reference binary at the same thread count. Representative cases run at 1 and 4
 threads; no numerical normalization or baseline rewrite is permitted. The
 `matrix` cases compare the raw `--ld-matrix` path against `gcta64 ld matrix`,
 cover the default and explicit `--r`/`--r2` selectors, window 0 and a nonzero

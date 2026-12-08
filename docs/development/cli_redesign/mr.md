@@ -10,14 +10,13 @@
 > the v2 option map for the analysis options. The target syntax stays the one
 > documented below; the typed command is the
 > top-level entry and the former `next` prefix is retired.
-> The pinned legacy reference binary keeps the retired raw spellings byte-identical
-> as the historical oracle of the typed differential tests, and the
-> v2 module entry points (`GSMR::register_option`/`process_main`,
-> `MTCOJO::register_option`/`process_main`) are unchanged. Nothing in this
-> file changes scientific behavior; the semantics described here are the
-> existing analysis semantics surfaced under new names, and the new-CLI
-> artifacts are byte-identical to the equivalent legacy runs. The machine
-> readable companion record is the `mr` family of
+> The pinned legacy reference binary keeps the retired raw spellings as the
+> historical oracle of the typed differential tests; the shared analysis entry
+> points `run_gsmr_analysis` and `run_mtcojo_analysis` are used by every typed
+> run and are unchanged. Nothing in this file changes scientific behavior; the
+> semantics described here are the existing analysis semantics surfaced under
+> new names, and the typed artifacts are byte-identical to the equivalent
+> reference runs. The machine readable companion record is the `mr` family of
 > `tests/cli_capability_ledger.json`, audited by
 > `tests/audit_cli_capability_ledger.py`
 > (`ctest -R cli.capability_ledger.audit`).
@@ -55,10 +54,10 @@ called, not changed.
   pair hard-errored. The gsmr command takes the pair only together with
   `--sample-overlap 0` (see the sample-overlap rules below).
 
-Migration-period run contract: help exits 0, parse and usage errors exit 2
+Run contract: help exits 0, parse and usage errors exit 2
 before the log file is created or any data is read, and runtime analysis
 failures keep the legacy diagnostics with exit 1. Successful runs write the
-same artifacts as the equivalent legacy invocation, byte for byte.
+same artifacts as the equivalent invocation on the pinned reference, byte for byte.
 
 ## Reusable option slices
 
@@ -80,15 +79,15 @@ the per-command cross-option rules live in the command parser
   outside the implemented slice and are usage errors.
 - `MROptions` (`include/analysis/mendelian_randomization/MROptions.h`) — the
   analysis option struct of the GSMR/mtCOJO workflows. The parser fills it
-  directly; its defaults are the scientific defaults of the legacy
-  `consume_common_mr_options` parser. The legacy v2 raw-flag path keeps its
-  own `register_option`/`process_main` behavior unchanged.
+  directly; its defaults are the scientific defaults of the retired
+  `consume_common_mr_options` parser. The deleted raw-flag layer is not
+  involved.
 
 ## Shared options
 
 These established domain names are kept unchanged. Their argument grammar,
-ranges and defaults are the existing semantics of
-`consume_common_mr_options`, carried over as is:
+ranges and defaults are the existing semantics of the retired
+`consume_common_mr_options` parser, carried over as is:
 
 | Option | Argument / range | Default | Typed config (`MROptions`) |
 |---|---|---|---|
@@ -191,8 +190,8 @@ Artifacts, with `<out>` the `--out` prefix:
 - **`--gsmr-ld-fdr` and `--gsmr2-beta` keep their names.** They are the
   published GSMR2 option names and are shared by both commands, so the
   family prefix stays although the command word does not carry it.
-- **`--heidi-thresh 0` alone disables both HEIDI thresholds**, exactly as in
-  `consume_common_mr_options`; `--heidi-thresh 0 <global>` keeps the explicit
+- **`--heidi-thresh 0` alone disables both HEIDI thresholds**, exactly as in the retired
+  `consume_common_mr_options` parser; `--heidi-thresh 0 <global>` keeps the explicit
   global value.
 - **The mtCOJO path without the LD score pair died in the legacy run**
   (runtime error, exit 1, after the log opened). The new CLI requires the

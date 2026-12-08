@@ -1,31 +1,31 @@
 # MLMA — new CLI specification
 
-> **Status: implemented.** MLMA keeps its PLINK-only genotype input: the
-> dosage (MACH/BEAGLE) MLMA path segfaults inside the pinned reference, so
-> `--dosage-mach`/`--dosage-beagle` are usage errors on every MLMA command
-> (pinned by `cli.typed_mlma.errors`). The The
-> commands specified here are shipped as `gcta64 mlma model ...` and
-> `gcta64 mlma loco ...`: the typed entry parses the
-> new option names with its own parser and runs `MLMAWorkflow::run` or
-> `MLMAWorkflow::run_loco` directly, without a legacy argv detour and without
-> going through `LegacyMlmaOptions`. The target syntax stays the one
-> documented below; the typed command is the
-> top-level entry and the former `next` prefix is retired.
-> The pinned legacy reference binary keeps the retired raw spellings as the
-> historical oracle of the typed differential tests, and the
-> separate REML and HE paths are unchanged. Nothing in this file changes
-> scientific behavior; the semantics described here are the existing workflow
-> semantics surfaced under new names, and the new-CLI artifacts are
-> byte-identical to the equivalent legacy runs. The machine readable
-> companion record is the `mlma` family of
-> `tests/cli_capability_ledger.json`, audited by
+> **Status: implemented.** MLMA needs hard-call genotypes. The parser accepts
+> the shared genotype input group (`--bfile`, `--mbfile` or a MACH/BEAGLE
+> dosage pair), but a dosage source fails at runtime with the explicit
+> hard-call diagnostic (the pinned reference crashed there; pinned by
+> `cli.typed_mlma.errors`). The commands specified here are shipped
+> as `gcta64 mlma model ...` and `gcta64 mlma loco ...`: the typed entry
+> parses the new option names with its own parser and runs `MLMAWorkflow::run`
+> or `MLMAWorkflow::run_loco` directly, without a legacy argv detour and
+> without the deleted `LegacyMlmaOptions` layer. The typed command is the
+> top-level entry and the former `next` prefix is retired; the raw `--mlma*`
+> flags have been removed from the binary. The pinned legacy reference binary
+> keeps the retired raw spellings as the historical oracle of the typed
+> differential tests, and the separate REML and HE families have their own
+> specifications. Nothing in this file changes scientific behavior; the
+> semantics described here are the existing workflow semantics surfaced under
+> new names, and the typed artifacts are byte-identical to the equivalent
+> reference runs. The machine readable companion record is the `mlma` family
+> of `tests/cli_capability_ledger.json`, audited by
 > `tests/audit_cli_capability_ledger.py`
 > (`ctest -R cli.capability_ledger.audit`).
 
 This slice covers the MLMA triggers of the legacy option space: `--mlma`
 becomes the model command and `--mlma-loco` the loco command. The REML fits
 are specified in `reml.md`, the HE regressions in `he.md`; the remaining
-REML-family triggers stay legacy-only and are not part of this command tree.
+REML-family triggers stay with the REML family and are not part of this
+command tree.
 
 ## Command syntax
 
@@ -47,24 +47,26 @@ REML-family triggers stay legacy-only and are not part of this command tree.
   GRM input is therefore optional: at most one of `--grm <prefix>` or
   `--mgrm <list>`.
 
-Migration-period run contract: help exits 0, parse and usage errors exit 2
+Run contract: help exits 0, parse and usage errors exit 2
 before the log file is created or any data is read, and runtime analysis
 failures keep the legacy diagnostics with exit 1. Successful runs write the
-same artifacts as the equivalent legacy invocation, byte for byte.
+same artifacts as the equivalent invocation on the pinned reference, byte for byte.
 
 ## Reusable option slices
 
 The commands assemble five typed slices shared by the typed families. The
-headers never leak CLI11; the slices never depend on `Legacy*Options`, and
-the per-command cross-option rules live in the command parser
-(`src/cli/MlmaCli.cpp`).
+headers never leak CLI11; the slices have no dependency on the deleted
+raw-flag option layer, and the per-command cross-option rules live in the
+command parser (`src/cli/MlmaCli.cpp`).
 
 - `RuntimeOptions` (`--out`, `--threads`) — shared with the other typed
   families.
-- `GenotypeInputOptions` — the PLINK genotype slice (`--bfile` xor
-  `--mbfile`, `--keep`, `--remove`, `--extract`, `--exclude`, `--chr`,
-  `--autosome`, `--maf`, `--max-maf`, `--update-ref-allele`,
-  `--update-freq`), registered by `add_genotype_input_options`. The
+- The genotype input and filter slice: exactly one of `--bfile`, `--mbfile`
+  or a MACH/BEAGLE dosage pair, plus `--keep`, `--remove`, `--extract`,
+  `--exclude`, `--chr`, `--autosome`, `--maf`, `--max-maf`,
+  `--update-ref-allele` and `--update-freq`, registered by
+  `add_dosage_input_options`. Dosage input is parsed but cannot run the MLM
+  test; the runner reports the explicit hard-call diagnostic at runtime. The
   `--keep`/`--remove` filters are the genotype-side ones (they feed the
   shared loader exactly like the legacy `--mlma` runs) and are therefore
   registered exactly once per command: `GrmInputOptions` keeps its own
@@ -101,8 +103,9 @@ carried over as is:
 
 | Option | Argument | Established behavior |
 |---|---|---|
-| `--bfile <prefix>` | PLINK binary fileset prefix | required genotype input; exactly one of `--bfile`/`--mbfile` |
-| `--mbfile <list>` | file of PLINK prefixes | required genotype input; exactly one of `--bfile`/`--mbfile` |
+| `--bfile <prefix>` | PLINK binary fileset prefix | required genotype input; exactly one of `--bfile`/`--mbfile` or a dosage pair |
+| `--mbfile <list>` | file of PLINK prefixes | required genotype input; exactly one of `--bfile`/`--mbfile` or a dosage pair |
+| `--dosage-mach <dose> <info>` / `--dosage-mach-gz <dose> <info>` / `--dosage-beagle <dose> <info>` | two-file dosage input | accepted by the input group; fails at runtime because the MLM test needs hard calls |
 | `--grm <prefix>` | GRM file prefix | optional single-GRM input; at most one of `--grm`/`--mgrm` |
 | `--mgrm <list>` | file of GRM prefixes | optional multi-GRM input; at most one of `--grm`/`--mgrm`; incompatible with `--subtract-grm` |
 | `--input-format <f>` | `binary` \| `gz` | format of the GRM files; default `binary` (legacy `--grm`/`--grm-bin`/`--mgrm` vs `--grm-gz`/`--mgrm-gz`); requires a GRM input |
@@ -158,7 +161,8 @@ association artifact is `<out>.mlma`.
 
 Combination and conflict rules:
 
-- `--bfile` xor `--mbfile`; `--out` and `--pheno` are required.
+- Exactly one genotype source (`--bfile`, `--mbfile` or a dosage pair);
+  `--out` and `--pheno` are required.
 - At most one of `--grm`/`--mgrm`; both together or a `--mgrm` list with
   disagreeing GRMs are errors (the list case at runtime, exit 1, as in the
   legacy path).

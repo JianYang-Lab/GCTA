@@ -3,16 +3,18 @@
 Defects and deliberate quirks that are documented rather than fixed. Most of
 them were found by the coverage campaign of December 2026 (commits `81dba9e`
 to `0c4d0e8`). Keep this list current when an item is fixed, and do not
-"fix" a preserved legacy quirk without an explicit decision: the legacy CLI
-must stay byte-identical to the pinned reference binary.
+"fix" a preserved legacy quirk without an explicit decision: the typed
+commands must stay byte-identical to the pinned legacy reference binary.
+There is no raw-flag parser at HEAD; the pinned reference binary (built from
+commit `2357c4a`) is the only place where the retired raw spellings still
+exist, and it is used only for differential verification.
 
 ## Unfixed defects
 
 | ID | Symptom | Location | Found by |
 |---|---|---|---|
 | K9 | The bivariate HE regression compares list positions, not GRM individuals, in its cross-trait diagonal correction; this is pinned legacy behavior that the `hereg-bivar` oracle reproduces | `src/analysis/he/HEBivariate.cpp` | `tests/regression/test_he_matrix.py` |
-| K14 | A PgenReader leak is known and not suppressed; the LSan check only runs workflows that do not load genotype data | `tests/run_sanitizer.sh` | Sanitizer gate |
-| K15 | `--ld-step` sets `ld_search_`, which no dispatch reads | `src/cli/LegacyLdOptions.cpp` | subcommand work, 2026-12 |
+| K14 | A PgenReader leak is known and not suppressed; the LSan step covers only non-PGEN workflows (including BED genotype loading) and excludes every PGEN workflow | `tests/run_sanitizer.sh` | Sanitizer gate |
 | K19 | `SummaryFile.cpp` uses the same `snp_indx > 0` test fixed in MTCOJO (K8), so a reference SNP at index 0 is treated as not found | `src/data/summary/SummaryFile.cpp` | code review during the K8 fix, 2026-12 |
 | K20 | The `.mdl.bin2` stream is opened without a null check (pre-existing TODO) | `src/analysis/fastgwa/FastFAM.cpp` | code review during the K5 fix, 2026-12 |
 | K21 | The pinned legacy reference crashes (SIGSEGV in `FastFAM::process_fam_reg`, reading GLMM/SPA state that model loading never initializes) on the burden second step (`--load-model --burden --set-list`) built from an LR/MLM/exact `--model-only` save; the GLMM (`binary`) chain is valid and is the oracle. The typed command fails those models with a clean runtime error instead of reproducing the crash | `src/analysis/fastgwa/FastFAM.cpp` (reference build `2357c4a`) | burden adjudication, 2026-12; pinned by `analysis.fastgwa_matrix.burden_features` |
@@ -22,22 +24,24 @@ must stay byte-identical to the pinned reference binary.
 
 These are intentional for compatibility with the pinned reference binary.
 
-- The `exclude_region_wind` alias refers to `options.extract_region_wind_`, so
-  `--exclude-region-bp` uses the extraction window.
-- `--bfile` without an analysis exits with status 0; the "no analysis has been
-  launched" error is unreachable on that path.
-- `--make-grm` is also a v2 main: together with v2 flags such as
-  `--grm-cutoff` the v2 GRM path runs and the legacy validation is skipped.
-- mBAT reads its LD cutoff from `sbat_ld_cutoff`, and fastBAT/mBAT read the
-  genomic-control values from the COJO fields.
-- `--cojo-actual-geno` is hard-forced off and only prints a deprecation note.
-- `--reml-bivar-prevalence` does not set `prevalence_flag_`, so the univariate
-  conflict check stays inactive for that spelling.
-- Dead branches kept for byte-identical behavior: the GRAMMAR-Gamma
-  `Vg = 0.99 * Vp` fallback (`no_constrain` is always set at registration), the
-  non-BLAS `divide_parts` fallback (`use_blas` is always set), and the
-  `--autosome-x-y`/`--chrx` registration branches (the v2 modules consume or
-  reject those flags first).
+- The shared loader keeps a single region window, `extract_region_wind_`
+  (`include/cli/SharedLoaderOptions.h`), and the exclusion path reads it too
+  (`src/cli/SharedLoader.cpp`). An exclusion window therefore shares the kb
+  value of an extraction window; the typed data parser rejects differing
+  windows instead of letting the last one win.
+- Dead branches kept for byte-identical behavior: the fastGWA GRAMMAR-Gamma
+  `Vg = 0.99 * Vp` fallback (`src/analysis/fastgwa/FastFAM.cpp`) because the
+  instance option map always records `no_constrain`, and the non-BLAS
+  `divide_parts` fallback in the GRM constructor
+  (`src/analysis/grm/GRM.cpp`) because `GRM::set_construction_options` always
+  sets `use_blas`.
+- MCREML seeds its Monte Carlo vectors from
+  `std::chrono::system_clock::now()` (`src/analysis/fastgwa/FastFAM.cpp:1196-1200`,
+  `generate_random`), so a fixed `--seed` alone does not make two processes
+  byte-identical. The Linux differential tests therefore preload
+  `tests/system_clock_determinism.cpp`, which returns one fixed clock value,
+  and other platforms report that the interposition is unavailable instead of
+  claiming a byte comparison.
 
 ## Platform caveats
 
@@ -50,6 +54,12 @@ These are intentional for compatibility with the pinned reference binary.
   abstract `ReferenceData` base, which gcov reports as an artifact.
 
 ## Recently fixed
+
+- K15: the retired raw `--ld-step` option set an `ld_search_` field that no
+  dispatch read. The file that defined it (`src/cli/LegacyLdOptions.cpp`) was
+  deleted with the raw-flag parser, and `gcta64 ld` now rejects `--ld-step` as
+  a usage error (`tests/ld_cli_test.cpp`,
+  `tests/regression/test_new_ld_cli.py`). Nothing is left to fix.
 
 - K23: the folded symmetric operator's panel products are evaluated through the linked GEMM backend on Apple (`HostFolded.cpp`), because Eigen's own vectorized kernels intermittently miscomputed them with Apple Clang 21. The single-thread result could differ from the multi-threaded one by up to 22% while the default context still matched the dense reference, and a naive dense sweep over 1800 size/padding cases showed the panel arithmetic itself was correct. The bitwise thread-agreement assertion is unchanged and now passes; non-Apple builds keep the original Eigen expressions. The evidence localizes the wrong results to Eigen's vectorized evaluation in this build (`EIGEN_DONT_VECTORIZE` also avoided them, `-O0` did not), but no minimal Eigen-only reproducer was isolated, so an upstream Eigen defect is not proven: Apple Clang's code generation and the mixed per-TU Eigen configuration in one binary remain possible causes. Publicly similar reports include Eigen #2747 (Arm64 dsyrk wrong results, fixed by disabling vectorization) and the ARM64 GEBP `nr=8` fix in Eigen !2938, neither confirmed to be the same bug.
 
