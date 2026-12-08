@@ -35,13 +35,19 @@ If you have any bug reports or questions please send an email to Jian Yang at <j
 
 #### Requirements
 
-The build requires CMake >= 3.16 and a C++17 compiler. Install the plink-ng submodule before configuring:
+- CMake 3.16 or later for a manual configure; CMake 3.21 or later for `cmake --preset`.
+- Ninja.
+- A C++17 compiler: GCC 7.0 or later, or Clang 8.0 or later.
+- Intel MKL on Linux and Windows; GSL on every non-Windows platform.
+- Python 3 when the tests are built (the default).
+
+Install the plink-ng submodule before configuring:
 
 ```sh
 git submodule update --init
 ```
 
-Most dependencies are fetched by CPM. The current source configuration uses Eigen 3.4.0, Boost 1.86.0, Spectra 1.1.0, the zlib 1.3.1 headers, zstd 1.5.6, spdlog 1.15.3, and the SQLite 3.46.0 amalgamation. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference; GSL and Intel MKL must be installed separately when required by the target platform. OpenBLAS is used on AArch64; the runtime backend can also be selected with `GCTA_NUMERIC_BACKEND`.
+Most dependencies are fetched by CPM. The current source configuration uses Eigen 3.4.0, Boost 1.86.0, fmt 11.2.0, the zlib 1.3.1 headers, zstd 1.5.6, spdlog 1.15.3, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a Linux backend. On macOS the build uses Apple's Accelerate framework and only takes the OpenBLAS headers from Homebrew.
 
 The build files cover Linux, macOS, and Windows. The regression suite in this checkout is validated on Linux x86-64. macOS arm64 also builds and runs it, with per-platform baselines and the limitations listed in `docs/build/build.md`; Windows requires separate validation.
 
@@ -127,7 +133,9 @@ gcta64 data freq --bfile toy --out toy
 Run `gcta64 --help` for the available commands and `gcta64 <command> --help`
 for family-specific syntax. Commands and options are validated by the typed
 parsers; malformed invocations and the retired raw `--flag` entry fail with an
-explicit error instead of falling back to a legacy dispatcher.
+explicit error instead of falling back to a legacy dispatcher. See
+[`docs/user/cli_guide.md`](docs/user/cli_guide.md) for the complete command
+tree and option reference.
 
 ## Development overview
 
@@ -136,9 +144,15 @@ Sources and headers use mirrored module directories under `src/` and
 algebra, and infrastructure layers, with module-owned CMake definitions.
 
 See `docs/development/dev.md` for the architecture, typed dispatch, build and
-verification rules, `docs/development/naming.md` for coding style,
+verification rules, `docs/development/naming.md` for coding style, and
 `docs/development/known_issues.md` for documented defects and preserved legacy
-quirks, and `AGENTS.md` for the build and gate entry points.
+quirks. `AGENTS.md` is the build and gate entry point.
+[`GLOSSARY.md`](GLOSSARY.md) defines the layer vocabulary,
+[`CONTRIBUTING.md`](CONTRIBUTING.md) collects the contribution workflow,
+[`docs/user/cli_guide.md`](docs/user/cli_guide.md) documents the typed command
+line, and
+[`docs/adr/0001-layered-numerical-computation.md`](docs/adr/0001-layered-numerical-computation.md)
+records the numerical-layer decision.
 
 ## MCP Server
 

@@ -69,7 +69,6 @@
 std::map<std::string, std::string> GRM::options_;
 std::map<std::string, double> GRM::options_d_;
 std::map<std::string, bool> GRM::options_b_;
-std::vector<std::string> GRM::process_functions_;
 
 GRM::GRM() {
     bool has_single_grm = false;
@@ -161,7 +160,7 @@ void GRM::subtract_grm(std::string mgrm_file, std::string out_file) {
     LOGGER.i(0, "Reading [" + files[1] + ".grm.id]...");
     std::vector<std::string> common_id2 = Pheno::read_sublist(files[1] + ".grm.id");
     if (common_id != common_id2) {
-        LOGGER.e(0, "The sample IDs in the two GRMs are not same. You may try --unify-grm first.");
+        LOGGER.e(0, "The sample IDs in the two GRMs are not same. You may try the grm unify command first.");
     }
     std::ofstream o_id(out_file + ".grm.id");
     if (!o_id) LOGGER.e(0, "can't write to [" + options_["out"] + ".grm.id]");
@@ -778,11 +777,8 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
 
     // init the geno buffers
 
-    reg_bit_width_ = 64;
-    this->num_grm_handle_ = reg_bit_width_ / 64;
-    this->num_count_handle_ = reg_bit_width_ / 32;
-    this->num_block_handle_ = reg_bit_width_ / 16;
-    this->num_marker_process_block_ = this->num_marker_block_ * this->num_block_handle_;
+    constexpr int reg_bit_width = 64;
+    constexpr int num_count_handle = reg_bit_width / 32;
 
     // init the count mask buffer;
 
@@ -790,7 +786,7 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
     num_individual_ = part_keep_indices_.second - part_keep_indices_.first + 1;
     num_grm_ = ((uint64_t)part_keep_indices_.first + part_keep_indices_.second + 2) * num_individual_ / 2;
 
-    uint64_t fill_grm = (num_grm_ + num_count_handle_ - 1) / num_count_handle_ * num_count_handle_;
+    uint64_t fill_grm = (num_grm_ + num_count_handle - 1) / num_count_handle * num_count_handle;
     uint64_t fill_n = fill_grm;
     if (b_blas_) {
         fill_grm = (uint64_t)num_individual_ * (part_keep_indices_.second + 1);
@@ -994,8 +990,6 @@ void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
         }
         delete[] sample_miss;
     }
-
-    finished_marker_ += num_marker;
 
     num_valid_markers_ += cur_num_valid_markers;
 }
@@ -1228,7 +1222,6 @@ void GRM::set_operation_options(const OperationOptions& options) {
     options_.clear();
     options_d_.clear();
     options_b_.clear();
-    process_functions_.clear();
     options_["out"] = options.output_prefix_;
     if (!options.keep_file_.empty()) options_["keep_file"] = options.keep_file_;
     if (!options.remove_file_.empty()) options_["remove_file"] = options.remove_file_;
@@ -1265,7 +1258,6 @@ void GRM::set_construction_options(const ConstructionOptions& options) {
     options_.clear();
     options_d_.clear();
     options_b_.clear();
-    process_functions_.clear();
     options_["out"] = options.output_prefix_;
     options_["num_parts"] = std::to_string(options.num_parts_);
     options_["cur_part"] = std::to_string(options.part_);
@@ -1281,7 +1273,6 @@ void GRM::set_big_k_options(const BigKOptions& options) {
     options_.clear();
     options_d_.clear();
     options_b_.clear();
-    process_functions_.clear();
     options_["out"] = options.output_prefix_;
     options_["grm_file"] = options.grm_file_;
     if (!options.keep_file_.empty()) options_["keep_file"] = options.keep_file_;

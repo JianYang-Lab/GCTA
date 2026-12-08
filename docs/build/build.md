@@ -6,7 +6,7 @@ Prerequisites:
 
 - CMake 3.16 or later for a manual configure; CMake 3.21 or later for `cmake --preset` (`CMakePresets.json` declares `cmakeMinimumRequired` 3.21).
 - Ninja.
-- A C++17 compiler: GCC 6.1 or later, or Clang 8.0 or later (`cmake/GCTAOptions.cmake` rejects anything else).
+- A C++17 compiler: GCC 7.0 or later, or Clang 8.0 or later (`cmake/GCTAOptions.cmake` rejects anything else).
 - Intel MKL on Linux and Windows (`cmake/GCTAPlatform.cmake` calls `find_package(MKL REQUIRED)` on both).
 - GSL on every non-Windows platform (`cmake/GCTADependencies.cmake` calls `find_package(GSL REQUIRED)`).
 - Python 3 when the tests are built (the default; `find_package(Python3 REQUIRED COMPONENTS Interpreter)` runs when `GCTA_BUILD_TESTING` is on).
@@ -17,7 +17,7 @@ Initialize the plink-ng submodule before configuring:
 git submodule update --init
 ```
 
-CPM fetches Eigen 3.4.0, Boost 1.86.0, Spectra 1.1.0, the zlib 1.3.1 headers, zstd 1.5.6, and the SQLite 3.46.0 amalgamation. On Linux and macOS the executable links the system `libz` at run time (see the README for why). Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a Linux backend. On macOS the build uses Apple's Accelerate framework and only takes the OpenBLAS headers from Homebrew.
+CPM fetches Eigen 3.4.0, Boost 1.86.0, fmt 11.2.0, the zlib 1.3.1 headers, zstd 1.5.6, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time (see the README for why). Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a Linux backend. On macOS the build uses Apple's Accelerate framework and only takes the OpenBLAS headers from Homebrew.
 
 The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation.
 

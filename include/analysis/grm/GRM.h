@@ -26,7 +26,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -36,18 +35,15 @@ class GRM {
   public:
     GRM(Pheno* initial_pheno, Marker* initial_marker);
     GRM();
+    GRM(const GRM&) = delete;
+    GRM& operator=(const GRM&) = delete;
     ~GRM() {
         posix_mem_free(grm_);
         posix_mem_free(pair_snp_counts_);
-        posix_mem_free(cmask_buf_);
-        if (lookup_grm_table_) delete[] lookup_grm_table_;
         if (sub_miss_) delete[] sub_miss_;
-        if (geno_buf_) posix_mem_free(geno_buf_);
-        if (mask_buf_) posix_mem_free(mask_buf_);
         if (geno_) delete geno_;
     };
 
-    void calculate_grm(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
     void calculate_grm_blas(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
 
     void n_thread(int grm_index_from, int grm_index_to, const uintptr_t* cmask);
@@ -131,7 +127,6 @@ class GRM {
     };
     static void process_big_k(const BigKOptions& options);
 
-    void loop_block(std::vector<std::function<void(double* grm_values, int num_block)>> callbacks = std::vector<std::function<void(double* grm_values, int num_block)>>());
     void cut_rel(float thresh, bool no_grm = false);
     void prune_fam(float thresh, bool is_sparse = true, float* val = nullptr);
     void unify_grm(std::string mgrm_file, std::string out_file);
@@ -155,34 +150,9 @@ class GRM {
     bool has_missing_ = false;
     uint32_t* sub_miss_ = nullptr; // sample miss in all markers
 
-    //========
-    // for byte style calculation
-    uint16_t* geno_buf_ = nullptr;  // genotype buffer tranpose
-    uint16_t* mask_buf_ = nullptr;  // mask of genotype
-    uint64_t* cmask_buf_ = nullptr; // sample count mask //used in both byte or blas
-    int cur_num_block_ = 0;
-    int finished_marker_ = 0;
-    const static int num_marker_block_ = 5;
-    const static int num_lookup_table_ = 8 * 8 * 8 * 8 * 8;
-
-    const static int num_cmask_block_ = 60;
-
-    double grm_table_[Geno::MARKERS_PER_BLOCK][8];
-    double (*lookup_grm_table_)[num_lookup_table_] = nullptr;
-
-    std::vector<uint16_t> elements_ = {0, 2, 3, 4, 5, 6, 7};
-    uint64_t num_byte_geno_;
-    uint64_t num_byte_cmask_;
-    int reg_bit_width_;
-    int num_grm_handle_;
-    int num_count_handle_;
-    int num_block_handle_;
-    int num_marker_process_block_;
-    //====
-    // end for byte style calculation
-
     bool b_blas_;
     double* std_geno_ = nullptr;
+    uint64_t num_byte_geno_ = 0;
 
     void output_id();
 
@@ -191,7 +161,6 @@ class GRM {
     static std::map<std::string, std::string> options_;
     static std::map<std::string, double> options_d_;
     static std::map<std::string, bool> options_b_;
-    static std::vector<std::string> process_functions_;
 
     static void set_operation_options(const OperationOptions& options);
     static void set_construction_options(const ConstructionOptions& options);

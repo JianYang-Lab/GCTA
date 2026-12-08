@@ -1,5 +1,5 @@
 # Third-party dependencies via CPM. Included from the root CMakeLists.txt
-# after GCTAOptions.cmake; package order, versions and options are unchanged.
+# after GCTAOptions.cmake; each package pins its version and build options.
 
 # Dependency projects share BUILD_TESTING; keep their test suites disabled.
 set(BUILD_TESTING OFF CACHE BOOL "Build dependency tests" FORCE)
@@ -49,7 +49,6 @@ target_include_directories(zstr SYSTEM INTERFACE ${zstr_SOURCE_DIR}/src)
 target_link_libraries(zstr INTERFACE zlib)
 
 CPMAddPackage("gh:eigen-mirror/eigen#3.4.0")
-CPMAddPackage("gh:yixuan/spectra@1.1.0")
 
 # Header-only parser for the migration-period `next` entry point.
 CPMAddPackage(
@@ -62,7 +61,8 @@ CPMAddPackage(
     "CLI11_BUILD_DOCS OFF"
     "CLI11_INSTALL OFF")
 
-# main.cpp uses fmt directly; match the version bundled by spdlog below.
+# main.cpp uses fmt directly; spdlog below reuses this header-only target
+# instead of compiling its bundled copy.
 CPMAddPackage(
     NAME fmt
     GITHUB_REPOSITORY fmtlib/fmt
@@ -82,7 +82,8 @@ CPMAddPackage(
     "SPDLOG_BUILD_EXAMPLE OFF"
     "SPDLOG_BUILD_TESTS OFF"
     "SPDLOG_BUILD_BENCH OFF"
-    "SPDLOG_SYSTEM_INCLUDES ON")
+    "SPDLOG_SYSTEM_INCLUDES ON"
+    "SPDLOG_FMT_EXTERNAL_HO ON")
 
 CPMAddPackage(
     NAME zstd
@@ -93,7 +94,7 @@ CPMAddPackage(
     OPTIONS
     "ZSTD_BUILD_PROGRAMS OFF"
     "ZSTD_BUILD_TESTS OFF"
-    "ZSTD_BUILD_SHARED ON")
+    "ZSTD_BUILD_SHARED OFF")
 
 CPMAddPackage(
     NAME Boost
@@ -103,7 +104,6 @@ CPMAddPackage(
     OPTIONS "BOOST_ENABLE_CMAKE ON"
     "BUILD_SHARED_LIBS OFF"
     "BOOST_INCLUDE_LIBRARIES algorithm\\\;math\\\;crc")
-set(CMAKE_TLS_VERIFY OFF)
 
 CPMAddPackage(
     NAME sqlite

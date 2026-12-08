@@ -36,12 +36,20 @@ gcta_add_module(gcta_data SOURCES
     summary/SummaryData.cpp
     summary/SummaryFile.cpp)
 
-target_link_libraries(gcta_data gcta_infra gcta_stat optionfile zlib libzstd)
+target_link_libraries(gcta_data gcta_infra gcta_stat optionfile zlib libzstd
+    Boost::crc sqlite3)
 
 add_library(gcta::data ALIAS gcta_data)
 
 # Legacy per-source targets kept out of gcta_data (see comment above).
 gcta_add_module(geno SOURCES individual/Geno.cpp)
+# Geno.cpp includes PgenReader.h through its source-root-relative path and
+# the PLINK2 headers the reader pulls in; keep that reader surface private to
+# this target instead of exposing it to every module consumer.
+target_include_directories(geno PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    "${CMAKE_SOURCE_DIR}/third_party/plink-ng/2.0/include"
+    "${CMAKE_SOURCE_DIR}/third_party/plink-ng/2.0/simde")
 # PgenReader symbols are referenced only here; declaring the dependency on
 # geno places the static Pgenlib archive after geno's members on every link
 # line, as the former per-source layout did.

@@ -77,6 +77,8 @@ class Geno {
 
     Geno(Pheno* initial_pheno, Marker* initial_marker);
     Geno(Pheno* initial_pheno, Marker* initial_marker, const Options& options);
+    Geno(const Geno&) = delete;
+    Geno& operator=(const Geno&) = delete;
     ~Geno();
     void loop_64block(const std::vector<uint32_t>& raw_marker_index, std::vector<std::function<void(uint64_t* genobuf, int num_marker)>> callbacks = std::vector<std::function<void(uint64_t* genobuf, int num_marker)>>(), bool show_log = true);
     void freq64(uint64_t* genobuf, int num_marker);

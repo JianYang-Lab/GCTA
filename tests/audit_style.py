@@ -62,8 +62,6 @@ THIRD_PARTY_PREFIXES = (
     "boost/",
     "third_party/",
     "gsl/",
-    "Spectra/",
-    "spectra/",
     "pgenlib",
     "pgenlib_ffi",
     "mkl_",

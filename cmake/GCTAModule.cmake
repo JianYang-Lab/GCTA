@@ -2,10 +2,11 @@
 # the seven legacy per-source targets. Included from the root CMakeLists.txt
 # before any module is defined; the functions run in whatever scope calls
 # them. Every project module is created through gcta_add_module so warning
-# policy, include directories and the common external usage requirements stay
-# identical to the former per-source loop, and each target registers itself
-# in the GCTA_MODULE_TARGETS global property for the root post-target
-# composition (zstd/zlib/GSL includes, Apple behavior, install).
+# policy and the common include directories are applied consistently, and
+# each target registers itself in the GCTA_MODULE_TARGETS global property for
+# the root post-target composition (zstd/zlib/GSL includes, Apple behavior,
+# install). External dependencies that only one module uses are linked by
+# that module's own CMakeLists.txt.
 
 set(COMMON_INCLUDES ${CMAKE_SOURCE_DIR}/include)
 
@@ -20,21 +21,11 @@ function(gcta_add_module target)
 
     target_include_directories(${target} PUBLIC
         ${COMMON_INCLUDES}
-        ${MKL_INCLUDE}
-        # PLINK2.0 pgen library.
-        "${CMAKE_SOURCE_DIR}/third_party/plink-ng/2.0/include"
-        "${CMAKE_SOURCE_DIR}/third_party/plink-ng/2.0/simde")
-    # The former per-source targets were defined in the root scope, where
-    # CMAKE_INCLUDE_CURRENT_DIR put the source root on the include path for
-    # the root-relative third_party includes (Geno.cpp's PgenReader.h).
-    # PRIVATE keeps the consumer-visible interface unchanged.
-    target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR})
+        ${MKL_INCLUDE})
 
     target_link_libraries(${target}
-        Boost::algorithm Boost::math Boost::crc
-        Eigen3::Eigen
-        Spectra
-        sqlite3)
+        Boost::algorithm Boost::math
+        Eigen3::Eigen)
 
     if(NOT APPLE)
         target_link_libraries(${target} gcta::math_abi)

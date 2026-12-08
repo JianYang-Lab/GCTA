@@ -100,6 +100,8 @@ class FastFAM {
     };
 
     explicit FastFAM(const Options& options);
+    FastFAM(const FastFAM&) = delete;
+    FastFAM& operator=(const FastFAM&) = delete;
     ~FastFAM();
 
     void calculate_fam(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
