@@ -3,8 +3,8 @@
 # unit registration order relative to the regression groups carries no
 # behavior, so the groups are kept whole. Former per-source library names are
 # folded to their module targets (gcta_infra, gcta_data, gcta_stat,
-# gcta_analysis_<family>, gcta_workflows, gcta_cli); the seven legacy targets
-# (geno, referencedata, genotypedata, genotypegrm, genotypemkl, genotypesummary, optionfile)
+# gcta_analysis_<family>, gcta_workflows, gcta_cli); the six legacy targets
+# (geno, referencedata, genotypedata, genotypegrm, genotypemkl, genotypesummary)
 # and the third-party targets keep their names. Static archives still pull
 # only the members a focused test references.
 
@@ -302,7 +302,7 @@ gcta_add_unit_test(analysis.summary_data summary_data_test
 
 gcta_add_unit_test(infra.system_info system_info_test LIBRARIES gcta_infra)
 
-gcta_add_unit_test(infra.file_utils file_utils_test LIBRARIES gcta_infra optionfile)
+gcta_add_unit_test(infra.file_utils file_utils_test LIBRARIES gcta_infra)
 
 gcta_add_unit_test(infra.string_utils string_utils_test LIBRARIES gcta_infra)
 
@@ -346,6 +346,8 @@ gcta_add_unit_test(matrix.inverse matrix_inverse_test LIBRARIES gcta_infra Eigen
 
 gcta_add_unit_test(infra.logger logger_test LIBRARIES gcta_infra)
 
+gcta_add_unit_test(infra.random_normal random_normal_test LIBRARIES gcta_infra)
+
 gcta_add_unit_test(analysis.reml_optimizer_edges reml_optimizer_edges_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
     MATH)
@@ -361,7 +363,7 @@ gcta_add_unit_test(analysis.reml_workflow_edges reml_workflow_edges_test
 
 gcta_add_unit_test(infra.logger_edges logger_edges_test LIBRARIES gcta_infra)
 
-gcta_add_unit_test(cli.option_file_edges option_file_edges_test LIBRARIES optionfile gcta_infra)
+gcta_add_unit_test(cli.option_file_edges option_file_edges_test LIBRARIES gcta_infra)
 
 gcta_add_unit_test(infra.gzip_stream gzip_stream_test LIBRARIES gcta_infra)
 
@@ -398,7 +400,7 @@ gcta_add_unit_test(analysis.reml_branch_edges reml_branch_edges_test
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
 gcta_add_unit_test(data.pheno_covar_internal pheno_covar_internal_test
-    LIBRARIES gcta_data optionfile gcta_infra gcta_stat
+    LIBRARIES gcta_data gcta_infra gcta_stat
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
 

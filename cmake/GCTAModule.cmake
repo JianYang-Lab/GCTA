@@ -1,5 +1,5 @@
 # Shared definition policy for the architecture-owned module libraries and
-# the seven legacy per-source targets. Included from the root CMakeLists.txt
+# the six legacy per-source targets. Included from the root CMakeLists.txt
 # before any module is defined; the functions run in whatever scope calls
 # them. Every project module is created through gcta_add_module so warning
 # policy and the common include directories are applied consistently, and

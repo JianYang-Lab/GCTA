@@ -93,12 +93,14 @@ Matrix<Scalar> stack_design(const Matrix<Scalar>& design,
                             int n1, int n2);
 
 // Bends each 2x2 variance-covariance matrix whose smallest eigenvalue is
-// non-positive. The legacy note is emitted once per instantiation.
+// non-positive. The legacy note is emitted at most once per run; note_emitted
+// carries the run state so repeated runs keep the same first note.
 template <typename Scalar>
 void constrain_correlation(Vector<Scalar>& varcmp,
                            const CorrelationLayout& layout,
                            bool ignore_residual_covariance,
-                           double diagonal_scale);
+                           double diagonal_scale,
+                           bool& note_emitted);
 
 // Computes genetic correlations and their variances from the genetic
 // variance components and the information matrix.
@@ -175,9 +177,9 @@ extern template void update_fixed_correlation_components<double>(
     const Components<double>&, Components<double>&);
 
 extern template void constrain_correlation<float>(Vector<float>&,
-                                                  const CorrelationLayout&, bool, double);
+                                                  const CorrelationLayout&, bool, double, bool&);
 extern template void constrain_correlation<double>(Vector<double>&,
-                                                   const CorrelationLayout&, bool, double);
+                                                   const CorrelationLayout&, bool, double, bool&);
 
 extern template void calculate_correlation<float>(const Vector<float>&,
                                                   const Matrix<float>&, const CorrelationLayout&, Vector<float>&,

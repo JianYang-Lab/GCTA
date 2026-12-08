@@ -1,4 +1,4 @@
-#include "analysis/grm/RelationshipIO.h"
+#include "data/individual/RelationshipIO.h"
 
 #include "infra/Logger.h"
 

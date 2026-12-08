@@ -125,21 +125,20 @@ std::vector<std::string> summary_file::read_snp_list_gz(std::istream& input,
     std::string token, value;
     std::vector<std::string> snp_list;
     int line_number = 0;
-    const int max_line_length = 1024;
-    char line_buffer[max_line_length];
+    std::string line;
 
     const std::string error_message = "Failed to read [" + filename + "]. An error occurs in line ";
 
-    while (1) {
-        input.getline(line_buffer, max_line_length, '\n');
-        if (input.fail() || !input.good()) break;
+    while (std::getline(input, line)) {
+        // The legacy bounded getline dropped a final line without a newline.
+        if (input.eof()) break;
         line_number++;
         if (line_number == 1) continue;
-        std::stringstream row(line_buffer);
-        if (!(row >> token)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        std::stringstream row(line);
+        if (!(row >> token)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         snp_list.push_back(token);
         for (int i = 0; i < 6; i++)
-            if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+            if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         double p_value = 1.0;
         if (value != "." && value != "NA" && value != "NAN") p_value = atof(value.c_str());
         if (p_value < threshold && snp_name_map.find(token) == snp_name_map.end()) {
@@ -360,44 +359,43 @@ double summary_file::read_single_trait_gz(std::istream& input, const std::string
                                           Eigen::Matrix<Scalar, Eigen::Dynamic, 1>& snp_pval,
                                           Eigen::Matrix<Scalar, Eigen::Dynamic, 1>& snp_n,
                                           std::vector<bool>& snp_flag) {
-    const int max_line_length = 1024;
-    char line_buffer[max_line_length];
+    std::string line;
     std::vector<double> variances;
     int line_number = 0;
 
     const std::string error_message = "Failed to read [" + filename + "]. An error occurs in line ";
 
-    while (1) {
-        input.getline(line_buffer, max_line_length, '\n');
-        if (input.fail() || !input.good()) break;
+    while (std::getline(input, line)) {
+        // The legacy bounded getline dropped a final line without a newline.
+        if (input.eof()) break;
         line_number++;
         if (line_number == 1) continue;
 
-        std::istringstream row(line_buffer);
+        std::istringstream row(line);
         std::string snp_name, a1, a2;
-        if (!(row >> snp_name)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        if (!(row >> snp_name)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         const auto iter = id_map.find(snp_name);
         if (iter == id_map.end()) continue;
 
         const int index = iter->second;
-        if (!(row >> a1)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        if (!(row >> a1)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         to_upper(a1);
         snp_a1[index] = a1;
-        if (!(row >> a2)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        if (!(row >> a2)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         to_upper(a2);
         snp_a2[index] = a2;
 
         bool missing = false;
         std::string value;
-        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         assign_summary_value(value, snp_freq(index), missing);
-        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         assign_summary_value(value, snp_b(index), missing);
-        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         assign_summary_value(value, snp_se(index), missing);
-        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         assign_summary_value(value, snp_pval(index), missing);
-        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line_buffer);
+        if (!(row >> value)) LOGGER.e(0, error_message + std::to_string(line_number) + "," + line);
         assign_summary_value(value, snp_n(index), missing);
         snp_flag[index] = true;
 

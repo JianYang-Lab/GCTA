@@ -41,7 +41,6 @@
 #include "cli/MlmaCli.h"
 #include "cli/MrCli.h"
 #include "cli/NextOptions.h"
-#include "cli/OptionFile.h"
 #include "cli/PopulationCli.h"
 #include "cli/RemlCli.h"
 #include "cli/SharedLoaderOptions.h"
@@ -53,6 +52,7 @@
 #include "data/individual/Pheno.h"
 #include "data/individual/formats/RawIllumina.h"
 
+#include "infra/file_utils.h"
 #include "infra/Logger.h"
 #include "infra/memory_info.h"
 #include "infra/numeric_backend.h"

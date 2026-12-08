@@ -1,7 +1,6 @@
 # gcta_cli: the command-line layer — option parsing, subcommand translation,
-# shared loaders and the typed runners. OptionFile.cpp stays the legacy
-# per-source target (optionfile) because data-, geno- and pheno-level
-# consumers link it directly without pulling the CLI tree.
+# shared loaders and the typed runners. The data-level file and option helpers
+# it and the data modules share live in gcta_infra's file_utils.
 
 gcta_add_module(gcta_cli SOURCES
     BatCli.cpp
@@ -36,11 +35,8 @@ target_link_libraries(gcta_cli
     gcta_analysis_eqtl gcta_analysis_fastbat gcta_analysis_fastgwa gcta_analysis_grm
     gcta_analysis_he gcta_analysis_ld gcta_analysis_mendelian_randomization
     gcta_analysis_population
-    geno genotypedata optionfile gcta_data gcta_infra
+    geno genotypedata gcta_data gcta_infra
     gcta_linalg_cpu
     CLI11::CLI11)
 
 add_library(gcta::cli ALIAS gcta_cli)
-
-gcta_add_module(optionfile SOURCES OptionFile.cpp)
-target_link_libraries(optionfile gcta_infra)

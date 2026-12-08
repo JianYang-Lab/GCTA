@@ -72,6 +72,7 @@ reml_optimizer::UnivariateResult run_iteration(
 
     int constraint_count = 0;
     int iteration = 0;
+    [[maybe_unused]] bool correlation_note_emitted = false;
     const int original_method = options.method_;
     int method = options.method_;
     double logdet = 0.0;
@@ -208,7 +209,7 @@ reml_optimizer::UnivariateResult run_iteration(
             if (!input.no_correlation_constraint_) {
                 bivariate_reml::constrain_correlation(
                     variance, input.layout_, input.ignore_residual_covariance_,
-                    options.inversion_.diagonal_multiplier_);
+                    options.inversion_.diagonal_multiplier_, correlation_note_emitted);
             }
         }
         if (iteration > 0) {

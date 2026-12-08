@@ -195,8 +195,8 @@ template <typename Scalar>
 void bivariate_reml::constrain_correlation(Vector<Scalar>& varcmp,
                                            const CorrelationLayout& layout,
                                            bool ignore_residual_covariance,
-                                           double diagonal_scale) {
-    static int count = 0;
+                                           double diagonal_scale,
+                                           bool& note_emitted) {
     const auto covariance_count = static_cast<int>(layout.covariance_.size());
     int variance_offset = static_cast<int>(layout.trait1_.size()) - covariance_count;
     if (ignore_residual_covariance) variance_offset--;
@@ -211,9 +211,9 @@ void bivariate_reml::constrain_correlation(Vector<Scalar>& varcmp,
         Eigen::SelfAdjointEigenSolver<Matrix<Scalar>> eigensolver(covariance_matrix);
         Vector<Scalar> eval = eigensolver.eigenvalues();
         if (eval.minCoeff() <= static_cast<Scalar>(0.0)) {
-            if (count == 0) {
+            if (!note_emitted) {
                 LOGGER << "Note: to constrain the correlation being from -1 to 1, a genetic (or residual) variance-covariance matrix is bended to be positive definite. In this case, the SE is unreliable." << std::endl;
-                count++;
+                note_emitted = true;
             }
             reml_bending::bend_eigenvalues(eval, diagonal_scale);
             covariance_matrix = eigensolver.eigenvectors() * eval.asDiagonal() *
@@ -450,9 +450,9 @@ template void bivariate_reml::update_fixed_correlation_components<double>(
     Components<double>&);
 
 template void bivariate_reml::constrain_correlation<float>(Vector<float>&,
-                                                           const CorrelationLayout&, bool, double);
+                                                           const CorrelationLayout&, bool, double, bool&);
 template void bivariate_reml::constrain_correlation<double>(Vector<double>&,
-                                                            const CorrelationLayout&, bool, double);
+                                                            const CorrelationLayout&, bool, double, bool&);
 
 template void bivariate_reml::calculate_correlation<float>(const Vector<float>&,
                                                            const Matrix<float>&, const CorrelationLayout&, Vector<float>&,

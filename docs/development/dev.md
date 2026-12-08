@@ -25,18 +25,18 @@ The intentional file-level exceptions are:
 
 Module groups (see Build rules for the target list):
 
-- `cli` (`gcta_cli`, plus the separate `optionfile` target): the root and family routers, CLI11 option registration and validation, typed command values, shared loaders, and typed runners.
-- `data/individual` (`gcta_data`, plus the separate `geno`/`referencedata`/`genotypedata`/`genotypegrm`/`genotypemkl`/`genotypesummary` targets): individual-level phenotype, marker, genotype and covariate processing, reference-genotype access, and the shared `GenotypeData` state used by workflows; `data/individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
+- `cli` (`gcta_cli`): the root and family routers, CLI11 option registration and validation, typed command values, shared loaders, and typed runners.
+- `data/individual` (`gcta_data`, plus the separate `geno`/`referencedata`/`genotypedata`/`genotypegrm`/`genotypemkl`/`genotypesummary` targets): individual-level phenotype, marker, genotype, covariate and relationship I/O processing, reference-genotype access, and the shared `GenotypeData` state used by workflows; `data/individual/formats` holds BGEN variant metadata, compressed payload, dosage decoding, and the PLINK/BGEN readers and writers.
 - `data/summary` (`gcta_data`): summary-level association statistics and association summary output.
 - `analysis/reml` (`gcta_analysis_reml`, workflows in `gcta_workflows`): the REML optimizer, report, sample layout and the univariate, bivariate and within-family workflows.
 - `analysis/he` (`gcta_analysis_he`): HE regression on sparse relationships and vectorized pair products.
-- `analysis/grm` (`gcta_analysis_grm`): GRM construction, manipulation, sparse GRM input and relationship I/O.
+- `analysis/grm` (`gcta_analysis_grm`): GRM construction, manipulation and sparse GRM input.
 - `analysis/mlma`, `analysis/fastgwa`, `analysis/cojo`, `analysis/fastbat` (`gcta_analysis_mlma`/`_fastgwa`/`_cojo`/`_fastbat`): the association analyses, including the saddlepoint approximation shared by fastGWA and fastBAT.
 - `analysis/ld`, `analysis/pca`, `analysis/population` (`gcta_analysis_ld`/`_pca`/`_population`): LD scores and pruning, PC adjustment and projection, and Fst/PAA/IBC.
 - `analysis/mendelian_randomization` (`gcta_analysis_mendelian_randomization`): GSMR and mtCOJO.
 - `analysis/eqtl` (`gcta_analysis_eqtl`): expression input, ERM, and eCOJO.
 - `analysis/simulation` (`gcta_analysis_simulation`): GWAS and trait simulation.
-- `analysis/stat` (`gcta_stat`): shared statistical helpers (`stat_lib`, `distributions`, `liability_scale`).
+- `analysis/stat` (`gcta_stat`): shared statistical helpers (`stat_lib`, `distributions`, `linear_regression`, `liability_scale`).
 - `infra` (`gcta_infra`): the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion and the zlib stream wrapper.
 - `linalg` (`gcta_linalg`, `gcta_linalg_cpu`): the backend-independent operator layer and the CPU backend kernels, selected at link time by the final composition.
 
@@ -87,10 +87,10 @@ The module targets are:
 | `gcta_data` | `src/data/individual` formats and helpers, `Pheno`/`Marker`/`Covar`, `src/data/summary` |
 | `gcta_stat` | `src/analysis/stat` |
 | `gcta_workflows` | every `*Workflow.cpp` orchestration source |
-| `gcta_cli` | all of `src/cli` except `OptionFile.cpp` |
+| `gcta_cli` | all of `src/cli` |
 | `gcta_analysis_<family>` | `src/analysis/<family>` minus workflow sources (reml, he, grm, mlma, fastgwa, cojo, fastbat, ld, pca, population, mendelian_randomization, eqtl, simulation) |
 
-Seven legacy per-source targets stay out of the folded modules because their upward or native edges would drag unrelated members into every consumer or would close a cycle: `genotypedata`, `genotypegrm`, `genotypemkl`, `genotypesummary`, `geno`, `referencedata`, `optionfile`. `ReferenceData` constructs `Geno`, and `Geno` consumes `Pheno`/`Marker` from the data module; folding `ReferenceData` into `gcta_data` would therefore close a `gcta_data <-> geno` cycle, so `referencedata` is its own target sitting above both (`referencedata -> geno -> gcta_data`, nothing depends on it downward), keeping the declared module graph acyclic without relying on repeated static archives.
+Six legacy per-source targets stay out of the folded modules because their upward or native edges would drag unrelated members into every consumer or would close a cycle: `genotypedata`, `genotypegrm`, `genotypemkl`, `genotypesummary`, `geno`, `referencedata`. `ReferenceData` constructs `Geno`, and `Geno` consumes `Pheno`/`Marker` from the data module; folding `ReferenceData` into `gcta_data` would therefore close a `gcta_data <-> geno` cycle, so `referencedata` is its own target sitting above both (`referencedata -> geno -> gcta_data`, nothing depends on it downward), keeping the declared module graph acyclic without relying on repeated static archives.
 
 Analysis modules must not link `gcta_linalg_cpu`. They see only the operator/front-end layer (or no linalg target at all): `GRMBuilder.cpp` calls the backend-selection points declared in `linalg/Gemm.h`/`linalg/Syrk.h`, so `gcta_analysis_grm` records its frontend dependency with `gcta_linalg`. The CPU backend is linked once, after the application graph, through the `gcta_linalg_cpu` dependency carried by `gcta_cli` — the final application graph, not the individual analysis libraries, owns backend selection. The `gcta64` composition links the application root (`gcta_cli`, `gcta_infra`) plus the native surfaces (`Pgenlib`, `sqlite3`, `libzstd`, `Threads`, `zlib`, `dl`, `GSL`). Uniform `EIGEN_USE_MKL_ALL` + `EIGEN_MKL_NO_DIRECT_CALL` on `gcta::math_abi` keeps Eigen's `PartialPivLU` and other MKL-backed instantiations identical across translation units without needing a link-order pin on `gcta_analysis_fastgwa`. This preserves link-time backend selection: no analysis archive hard-codes a backend. `GCTA_GRM_SYRK` stays a PRIVATE definition of `gcta_analysis_grm` (`GRMBuilder.cpp` is its sole user).
 

@@ -59,8 +59,7 @@ dense_grm::MatrixData read_gzip(const std::string& input_prefix, int sample_coun
     matrix_file.open(matrix_filename.c_str());
     if (!matrix_file.is_open()) LOGGER.e(0, "cannot open the file [" + matrix_filename + "] to read.");
 
-    const int max_line_length = 1000;
-    char line_buffer[max_line_length];
+    std::string line;
     long first = 0;
     long second = 0;
     long line_count = 0;
@@ -71,21 +70,21 @@ dense_grm::MatrixData read_gzip(const std::string& input_prefix, int sample_coun
     dense_grm::MatrixData data;
     data.matrix_.resize(sample_count, sample_count);
     data.counts_.resize(sample_count, sample_count);
-    while (true) {
-        matrix_file.getline(line_buffer, max_line_length, '\n');
-        if (matrix_file.fail() || !matrix_file.good()) break;
-        std::stringstream line(line_buffer);
-        if (!(line >> first)) LOGGER.e(0, error + line_buffer);
-        if (!(line >> second)) LOGGER.e(0, error + line_buffer);
-        if (!(line >> count)) LOGGER.e(0, error + line_buffer);
-        if (!(line >> value)) LOGGER.e(0, error + line_buffer);
-        if (first < second || first > sample_count || second > sample_count) LOGGER.e(0, error + line_buffer);
-        if (count == 0) LOGGER << "Warning: " << line_buffer << std::endl;
+    while (std::getline(matrix_file, line)) {
+        // The legacy bounded getline dropped a final line without a newline.
+        if (matrix_file.eof()) break;
+        std::stringstream line_stream(line);
+        if (!(line_stream >> first)) LOGGER.e(0, error + line);
+        if (!(line_stream >> second)) LOGGER.e(0, error + line);
+        if (!(line_stream >> count)) LOGGER.e(0, error + line);
+        if (!(line_stream >> value)) LOGGER.e(0, error + line);
+        if (first < second || first > sample_count || second > sample_count) LOGGER.e(0, error + line);
+        if (count == 0) LOGGER << "Warning: " << line << std::endl;
         data.counts_(first - 1, second - 1) = data.counts_(second - 1, first - 1) = count;
         data.matrix_(first - 1, second - 1) = data.matrix_(second - 1, first - 1) = value;
         line_count++;
         std::string extra;
-        if (line >> extra) LOGGER.e(0, error + line_buffer);
+        if (line_stream >> extra) LOGGER.e(0, error + line);
     }
     matrix_file.close();
     if (!within_family && line_count != static_cast<long>(sample_count) * (sample_count + 1) * 0.5) {

@@ -420,9 +420,5 @@ void run_impl(const univariate_reml_workflow::Options& options) {
 } // namespace
 
 void univariate_reml_workflow::run(const Options& options) {
-#ifdef SINGLE_PRECISION
-    run_impl<float>(options);
-#else
     run_impl<double>(options);
-#endif
 }

@@ -1151,7 +1151,9 @@ bool test_constrain_single(double tolerance) {
         varcmp[i] = static_cast<Scalar>(input[i]);
     }
 
-    bivariate_reml::constrain_correlation(varcmp, layout, false, diagonal_scale);
+    bool note_emitted = false;
+    bivariate_reml::constrain_correlation(varcmp, layout, false, diagonal_scale,
+                                          note_emitted);
 
     if (!check(std::abs(expected[0] - input[0]) > 1e-6,
                "single non-PD constrain fixture did not bend")) return false;
@@ -1178,7 +1180,8 @@ bool test_constrain_positive_definite(double tolerance) {
         static_cast<Scalar>(0.35), static_cast<Scalar>(0.7),
         static_cast<Scalar>(0.8), static_cast<Scalar>(0.2);
 
-    bivariate_reml::constrain_correlation(varcmp, layout, false, 0.01);
+    bool note_emitted = false;
+    bivariate_reml::constrain_correlation(varcmp, layout, false, 0.01, note_emitted);
 
     return check(varcmp[0] == static_cast<Scalar>(0.9),
                  "positive-definite trait 1 variance was modified") &&
@@ -1216,7 +1219,9 @@ bool test_constrain_ignore_residual(double tolerance) {
         varcmp[i] = static_cast<Scalar>(input[i]);
     }
 
-    bivariate_reml::constrain_correlation(varcmp, layout, true, diagonal_scale);
+    bool note_emitted = false;
+    bivariate_reml::constrain_correlation(varcmp, layout, true, diagonal_scale,
+                                          note_emitted);
 
     if (!check(std::abs(expected[0] - input[0]) > 1e-6,
                "ignored-residual fixture did not bend the first component")) {
@@ -1266,7 +1271,9 @@ bool test_constrain_backward_order(double tolerance) {
     for (std::size_t i = 0; i < input.size(); i++) {
         varcmp[i] = static_cast<Scalar>(input[i]);
     }
-    bivariate_reml::constrain_correlation(varcmp, layout, false, diagonal_scale);
+    bool note_emitted = false;
+    bivariate_reml::constrain_correlation(varcmp, layout, false, diagonal_scale,
+                                          note_emitted);
 
     for (std::size_t i = 0; i < input.size(); i++) {
         if (!check_close(static_cast<double>(varcmp[i]), expected[i], tolerance,

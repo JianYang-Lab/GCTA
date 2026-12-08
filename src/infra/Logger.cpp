@@ -99,9 +99,8 @@ Logger::~Logger() {
 }
 
 Logger* Logger::GetLogger() {
-    if (instance_ == nullptr) {
-        instance_ = new Logger();
-    }
+    static std::once_flag init_flag;
+    std::call_once(init_flag, []() { instance_ = new Logger(); });
     return instance_;
 }
 
@@ -260,14 +259,17 @@ void Logger::l(int level, const std::string& message, const std::string& title) 
 }
 
 void Logger::ts(std::string key) {
+    std::lock_guard<std::recursive_mutex> lock(log_mutex_);
     time_map_[key] = std::chrono::steady_clock::now();
 }
 
 float Logger::tp(std::string key) {
-    auto end = std::chrono::steady_clock::now();
+    const auto end = std::chrono::steady_clock::now();
     float secs = 0.0;
-    if (time_map_.find(key) != time_map_.end()) {
-        auto duration = end - time_map_[key];
+    std::lock_guard<std::recursive_mutex> lock(log_mutex_);
+    const auto iter = time_map_.find(key);
+    if (iter != time_map_.end()) {
+        const auto duration = end - iter->second;
         secs = std::chrono::duration_cast<std::chrono::duration<float>>(duration).count();
     } else {
         instance_->w(2, "can't find key of time start");

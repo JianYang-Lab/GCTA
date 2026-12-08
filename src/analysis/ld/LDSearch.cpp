@@ -1,6 +1,6 @@
 #include "analysis/ld/LDSearch.h"
 
-#include "analysis/fastgwa/LinearRegression.h"
+#include "analysis/stat/LinearRegression.h"
 #include "analysis/stat/StatLib.h"
 
 #include "infra/Logger.h"

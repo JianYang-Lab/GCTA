@@ -325,18 +325,20 @@ bool test_gz_skips_unterminated_final_row() {
            check_map(snp_name_map, {{"rs1", 0}}, "gz unterminated SNP map");
 }
 
-bool test_gz_overlong_row_stops_silently() {
+bool test_gz_overlong_row_is_read() {
+    const std::string long_name = "rs2" + std::string(1200, 'x');
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
-        "rs1 A G 0.1 0.2 0.3 0.01 100\n"
-        "rs2 " +
-        std::string(1200, 'x') + "\n"
-                                 "rs3 A G 0.3 0.2 0.3 0.02 100\n";
+        "rs1 A G 0.1 0.2 0.3 0.01 100\n" +
+        long_name + " A G 0.2 0.2 0.3 0.02 100\n"
+                    "rs3 A G 0.3 0.2 0.3 0.02 100\n";
     std::map<std::string, int> snp_name_map;
     const std::vector<std::string> snp_list = read_gz(contents, snp_name_map, 0.05);
 
-    return check_strings(snp_list, {"rs1"}, "gz overlong SNP list") &&
-           check_map(snp_name_map, {{"rs1", 0}}, "gz overlong SNP map");
+    return check_strings(snp_list, {"rs1", long_name, "rs3"},
+                         "gz overlong SNP list") &&
+           check_map(snp_name_map, {{"rs1", 0}, {long_name, 1}, {"rs3", 2}},
+                     "gz overlong SNP map");
 }
 
 bool test_gz_header_only() {
@@ -501,22 +503,23 @@ bool test_single_trait_gz_skips_unterminated_final_row(const std::string& precis
 }
 
 template <typename Scalar>
-bool test_single_trait_gz_overlong_row_stops_silently(const std::string& precision) {
+bool test_single_trait_gz_overlong_row_is_read(const std::string& precision) {
+    const std::string long_name = "rs2" + std::string(1200, 'x');
     const std::string contents =
         "SNP A1 A2 freq b se p N\n"
-        "rs1 A G 0.25 0.5 0.125 0.01 64\n"
-        "rs2 " +
-        std::string(1200, 'x') + "\n"
-                                 "rs3 A G 0.125 0.5 0.0625 0.02 128\n";
-    const std::map<std::string, int> id_map = {{"rs1", 0}, {"rs2", 1}, {"rs3", 2}};
+        "rs1 A G 0.25 0.5 0.125 0.01 64\n" +
+        long_name + " A G 0.5 0.25 0.25 0.03 32\n"
+                    "rs3 A G 0.125 0.5 0.0625 0.02 128\n";
+    const std::map<std::string, int> id_map = {
+        {"rs1", 0}, {long_name, 1}, {"rs3", 2}};
     auto columns = make_single_trait_columns<Scalar>(3);
     const double median = read_single_gz(contents, id_map, columns);
 
     return check_single_trait_result(columns, median, 0.46875,
-                                     {"A", "a1-1", "a1-2"}, {"G", "a2-1", "a2-2"},
-                                     {0.25, -7, -7}, {0.5, -7, -7},
-                                     {0.125, -7, -7}, {0.01, -7, -7},
-                                     {64, -7, -7}, {true, false, false},
+                                     {"A", "A", "A"}, {"G", "G", "G"},
+                                     {0.25, 0.5, 0.125}, {0.5, 0.25, 0.5},
+                                     {0.125, 0.25, 0.0625}, {0.01, 0.03, 0.02},
+                                     {64, 32, 128}, {true, true, true},
                                      "single-trait gz overlong row " + precision);
 }
 
@@ -559,7 +562,7 @@ bool test_single_trait_readers(const std::string& precision) {
     ok = test_single_trait_sentinels<Scalar>(precision) && ok;
     ok = test_single_trait_gz_trailing_columns<Scalar>(precision) && ok;
     ok = test_single_trait_gz_skips_unterminated_final_row<Scalar>(precision) && ok;
-    ok = test_single_trait_gz_overlong_row_stops_silently<Scalar>(precision) && ok;
+    ok = test_single_trait_gz_overlong_row_is_read<Scalar>(precision) && ok;
     ok = test_single_trait_no_known_snps<Scalar>(precision) && ok;
     return ok;
 }
@@ -1185,7 +1188,7 @@ int main() {
     ok = test_txt_header_only() && ok;
     ok = test_gz_rows() && ok;
     ok = test_gz_skips_unterminated_final_row() && ok;
-    ok = test_gz_overlong_row_stops_silently() && ok;
+    ok = test_gz_overlong_row_is_read() && ok;
     ok = test_gz_header_only() && ok;
     ok = test_single_trait_readers<double>("double") && ok;
     ok = test_single_trait_readers<float>("float") && ok;

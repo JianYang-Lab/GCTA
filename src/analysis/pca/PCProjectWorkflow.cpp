@@ -66,9 +66,5 @@ void PCProjectWorkflow::run_pc_loading() {
 // This function changes the original geno_, include_, never use genotype variable after it!!
 void PCProjectWorkflow::run_project() {
     project_loading::Input input{keep_, snp_1_, snp_2_, include_, snp_name_, allele1_, allele2_, ref_a_, fid_, pid_};
-    #ifdef SINGLE_PRECISION
-    project_loading::project<float>(options_.project_file_, out_, options_.project_n_, input);
-    #else
     project_loading::project<double>(options_.project_file_, out_, options_.project_n_, input);
-    #endif
 }

@@ -24,13 +24,12 @@
 #include "analysis/he/HE.h"
 #include "analysis/stat/StatLib.h"
 
-#include "cli/OptionFile.h"
-
 #include "data/individual/Covar.h"
 #include "data/individual/Geno.h"
 #include "data/individual/Marker.h"
 #include "data/individual/Pheno.h"
 
+#include "infra/file_utils.h"
 #include "infra/Logger.h"
 #include "infra/matrix_inverse.h"
 #include "infra/vector_utils.h"
@@ -511,9 +510,9 @@ FastFAM::FastFAM(const Options& options) {
         }
     }
 
-    pheno_ = new Pheno(options.pheno_input_);
-    marker_ = new Marker(options.marker_input_);
-    this->geno_ = new Geno(pheno_, marker_, options.geno_input_);
+    pheno_ = std::make_unique<Pheno>(options.pheno_input_);
+    marker_ = std::make_unique<Marker>(options.marker_input_);
+    geno_ = std::make_unique<Geno>(pheno_.get(), marker_.get(), options.geno_input_);
     has_info_ = geno_->get_geno_has_info();
 
     num_indi_ = pheno_->count_keep();
@@ -1151,11 +1150,7 @@ save_res:
     }
 }
 
-FastFAM::~FastFAM() {
-    delete pheno_;
-    delete marker_;
-    delete geno_;
-}
+FastFAM::~FastFAM() = default;
 
 void FastFAM::make_ih(Eigen::MatrixXd& covariate_matrix) {
     Eigen::MatrixXd ctc = covariate_matrix.transpose() * covariate_matrix;
@@ -1263,7 +1258,7 @@ double FastFAM::fit_reml(double logdet, const SpMat& fam, const Eigen::VectorXd&
     finished_rand_marker_ = 0;
     std::vector<std::function<void(uint64_t*, int)>> call_backs;
     if (!geno_->filter_maf()) {
-        call_backs.emplace_back(std::bind(&Geno::freq64, geno_, std::placeholders::_1, std::placeholders::_2));
+        call_backs.emplace_back(std::bind(&Geno::freq64, geno_.get(), std::placeholders::_1, std::placeholders::_2));
     }
     call_backs.emplace_back(std::bind(&FastFAM::gen_rand_y, this, std::placeholders::_1, std::placeholders::_2));
     geno_->loop_64block(marker_index, call_backs, true);
@@ -1284,7 +1279,7 @@ double FastFAM::fit_reml(double logdet, const SpMat& fam, const Eigen::VectorXd&
     finished_rand_marker_ = 0;
     std::vector<std::function<void(uint64_t*, int)>> call_backs2;
     if (!geno_->filter_maf()) {
-        call_backs2.emplace_back(std::bind(&Geno::freq64, geno_, std::placeholders::_1, std::placeholders::_2));
+        call_backs2.emplace_back(std::bind(&Geno::freq64, geno_.get(), std::placeholders::_1, std::placeholders::_2));
     }
     call_backs2.emplace_back(std::bind(&FastFAM::est_beta, this, std::placeholders::_1, std::placeholders::_2));
     geno_->loop_64block(marker_index, call_backs2, true);
@@ -2985,34 +2980,34 @@ void FastFAM::process_fam(std::vector<std::function<void(uintptr_t*, const std::
 
     int n_marker = 1024;
 
-    beta_ = new float[n_marker];
-    se_ = new float[n_marker];
-    pval_ = new double[n_marker];
+    beta_ = std::make_unique<float[]>(n_marker);
+    se_ = std::make_unique<float[]>(n_marker);
+    pval_ = std::make_unique<double[]>(n_marker);
 
-    count_markers_ = new uint32_t[n_marker];
-    af_ = new float[n_marker];
-    info_ = new float[n_marker];
+    count_markers_ = std::make_unique<uint32_t[]>(n_marker);
+    af_ = std::make_unique<float[]>(n_marker);
+    info_ = std::make_unique<float[]>(n_marker);
 
     num_marker_output_ = 0;
 
     bool b_center = true;
     if (b_binary_) {
-        test_statistic_ = new float[n_marker];
-        test_standard_error_ = new float[n_marker];
-        padj_ = new double[n_marker];
-        r_converge_ = new uint8_t[n_marker];
+        test_statistic_ = std::make_unique<float[]>(n_marker);
+        test_standard_error_ = std::make_unique<float[]>(n_marker);
+        padj_ = std::make_unique<double[]>(n_marker);
+        r_converge_ = std::make_unique<uint8_t[]>(n_marker);
     }
     if (has_envir_) {
-        beta_geno_ = new float[n_marker];
-        beta_interaction_ = new float[n_marker];
-        se_geno_ = new float[n_marker];
-        se_interaction_ = new float[n_marker];
-        cov_geno_interaction_ = new float[n_marker];
-        score_geno_ = new float[n_marker];
-        score_interaction_ = new float[n_marker];
-        score_ = new float[n_marker];
-        p_geno_ = new double[n_marker];
-        p_interaction_ = new double[n_marker];
+        beta_geno_ = std::make_unique<float[]>(n_marker);
+        beta_interaction_ = std::make_unique<float[]>(n_marker);
+        se_geno_ = std::make_unique<float[]>(n_marker);
+        se_interaction_ = std::make_unique<float[]>(n_marker);
+        cov_geno_interaction_ = std::make_unique<float[]>(n_marker);
+        score_geno_ = std::make_unique<float[]>(n_marker);
+        score_interaction_ = std::make_unique<float[]>(n_marker);
+        score_ = std::make_unique<float[]>(n_marker);
+        p_geno_ = std::make_unique<double[]>(n_marker);
+        p_interaction_ = std::make_unique<double[]>(n_marker);
     }
     geno_->loop_double(extract_index, n_marker, true, b_center, false, false, call_backs);
 
@@ -3024,29 +3019,29 @@ void FastFAM::process_fam(std::vector<std::function<void(uintptr_t*, const std::
     }
     LOGGER << "Saved " << num_marker_output_ << " SNPs." << std::endl;
 
-    delete[] beta_;
-    delete[] se_;
-    delete[] pval_;
-    delete[] count_markers_;
-    delete[] af_;
-    delete[] info_;
+    beta_.reset();
+    se_.reset();
+    pval_.reset();
+    count_markers_.reset();
+    af_.reset();
+    info_.reset();
     if (b_binary_) {
-        delete[] padj_;
-        delete[] r_converge_;
-        delete[] test_statistic_;
-        delete[] test_standard_error_;
+        padj_.reset();
+        r_converge_.reset();
+        test_statistic_.reset();
+        test_standard_error_.reset();
     }
     if (has_envir_) {
-        delete[] beta_geno_;
-        delete[] beta_interaction_;
-        delete[] se_geno_;
-        delete[] se_interaction_;
-        delete[] cov_geno_interaction_;
-        delete[] score_geno_;
-        delete[] score_interaction_;
-        delete[] score_;
-        delete[] p_geno_;
-        delete[] p_interaction_;
+        beta_geno_.reset();
+        beta_interaction_.reset();
+        se_geno_.reset();
+        se_interaction_.reset();
+        cov_geno_interaction_.reset();
+        score_geno_.reset();
+        score_interaction_.reset();
+        score_.reset();
+        p_geno_.reset();
+        p_interaction_.reset();
     }
 }
 

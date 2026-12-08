@@ -7,13 +7,8 @@
 #include <string>
 #include <vector>
 
-#ifdef SINGLE_PRECISION
-using EigenMatrix = Eigen::MatrixXf;
-using EigenVector = Eigen::VectorXf;
-#else
 using EigenMatrix = Eigen::MatrixXd;
 using EigenVector = Eigen::VectorXd;
-#endif
 
 // Owns the legacy PLINK and dosage sample/marker state and the operations that
 // read, filter, recode and write it. Analysis workflows share this implementation

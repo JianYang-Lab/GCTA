@@ -19,13 +19,12 @@
 #define NOMINMAX
 #include "data/individual/Geno.h"
 
-#include "cli/OptionFile.h"
-
 #include "data/individual/Marker.h"
 #include "data/individual/Pheno.h"
 #include "data/individual/formats/BgenVariant.h"
 
 #include "infra/AsyncBuffer.hpp"
+#include "infra/file_utils.h"
 #include "infra/Logger.h"
 #include "infra/numeric_backend.h"
 
@@ -36,6 +35,8 @@
 #include "zlib.h"
 
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <cerrno>
 #include <climits>
 #include <cmath>
@@ -71,6 +72,7 @@
 #endif
 
 constexpr double MAF_EPSILON = 0.00000000000005684341886080801486968994140625; // 2^-44
+constexpr int MAX_MOVE_MARKERS = 4;
 
 #ifdef _WIN64
   #include <intrin.h>
@@ -1071,7 +1073,7 @@ void Geno::get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
 
     uint8_t is_sex_xy = is_markers_sex_xys_[cur_buffer_index_];
 
-    uint64_t mask = (1U << variant.probability_bits()) - 1;
+    uint64_t mask = (1ULL << variant.probability_bits()) - 1;
     uint64_t dosage_sum = 0, fij_sum = 0, dosage2_sum = 0;
     uint32_t valid_n = 0;
     uint32_t valid_allele = 0;
@@ -1173,7 +1175,8 @@ void Geno::get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
                     return;
                 }
 
-                auto* dos_lookup = new double[max_dos + 2];
+                static thread_local std::vector<double> dos_lookup;
+                dos_lookup.resize(static_cast<std::size_t>(max_dos) + 1);
                 double center_value = 0.0;
                 double rdev = 1.0;
                 if (!b_grm_dom_) {
@@ -1225,7 +1228,6 @@ void Geno::get_geno_double_bgen(uintptr_t* genobuf, int idx, GenoBufItem* gbuf) 
                 for (std::size_t j = 0; j < cur_sample_ct; j++) {
                     gbuf->geno_[j] = dos_lookup[dosages[j]];
                 }
-                delete[] dos_lookup;
                 // adjust for chr X;
                 if (is_sex_xy == 1) {
                     double weight;
@@ -1584,7 +1586,7 @@ void Geno::bgen2bed(const std::vector<uint32_t>& raw_marker_index) {
             LOGGER.e(0, "malformed data in " + std::to_string(raw_index) + "th SNP.");
         }
 
-        uint32_t base_value = (1 << bits_prob) - 1;
+        uint32_t base_value = static_cast<uint32_t>((1ULL << bits_prob) - 1);
 
         uint8_t* buf_ptr = (uint8_t*)packed_genotypes;
         if (!opts_.dosage_call_) {
@@ -1788,11 +1790,12 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
     // cases re: iterating past the end of arrays.
     static const uint32_t k_bits_per_word_d2 = 32;
 
-    uint64_t cur_output_word[num_marker];
-    memset(cur_output_word, 0, num_marker * 8);
+    assert(num_marker <= MAX_MOVE_MARKERS);
+    std::array<uint64_t, MAX_MOVE_MARKERS> cur_output_word;
+    memset(cur_output_word.data(), 0, num_marker * sizeof(uint64_t));
 
-    uint64_t* output_quaterarr_iter[num_marker];
-    uint64_t* output_quaterarr_last[num_marker];
+    std::array<uint64_t*, MAX_MOVE_MARKERS> output_quaterarr_iter;
+    std::array<uint64_t*, MAX_MOVE_MARKERS> output_quaterarr_last;
     for (int i = 0; i != num_marker; i++) {
         output_quaterarr_iter[i] = output_quaterarr[i];
         output_quaterarr_last[i] = &(output_quaterarr[i][subset_entry_ct / k_bits_per_word_d2]);
@@ -1810,7 +1813,7 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                 uint32_t cur_include_halfword = (Halfword)cur_include_word;
                 while (1) {
                     if (cur_include_halfword) {
-                        uint64_t raw_quaterarr_word[num_marker];
+                        std::array<uint64_t, MAX_MOVE_MARKERS> raw_quaterarr_word;
                         uint32_t word_index = subset_mask_widx * 2 + wordhalf_idx;
                         for (int i = 0; i != num_marker; i++) {
                             const uint8_t* raw_data = reinterpret_cast<const uint8_t*>(raw_quaterarr[i]) + word_index * sizeof(uint64_t);
@@ -1828,7 +1831,7 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                                     *(output_quaterarr_iter[i])++ = cur_output_word[i];
                                 }
                                 word_write_halfshift = 0;
-                                memset(cur_output_word, 0, num_marker * 8);
+                                memset(cur_output_word.data(), 0, num_marker * sizeof(uint64_t));
                             }
                             cur_include_halfword &= cur_include_halfword - 1;
                         } while (cur_include_halfword);
@@ -1854,7 +1857,7 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
         }
     }
 
-    const uint8_t* raw_quaterarr_iter[num_marker];
+    std::array<const uint8_t*, MAX_MOVE_MARKERS> raw_quaterarr_iter;
     for (int i = 0; i != num_marker; i++) {
         raw_quaterarr_iter[i] = reinterpret_cast<const uint8_t*>(raw_quaterarr[i]);
     }
@@ -1864,7 +1867,7 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
         uint64_t cur_include_halfword = (Halfword)cur_include_word;
         while (1) {
             if (cur_include_halfword) {
-                uint64_t raw_quaterarr_word[num_marker];
+                std::array<uint64_t, MAX_MOVE_MARKERS> raw_quaterarr_word;
                 for (int i = 0; i != num_marker; i++) {
                     memcpy(&raw_quaterarr_word[i], raw_quaterarr_iter[i], sizeof(uint64_t));
                     raw_quaterarr_iter[i] += sizeof(uint64_t);
@@ -1872,7 +1875,7 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                 while (cur_include_halfword) {
                     uint32_t rqa_idx_lowbits = ctz64u(cur_include_halfword); // tailing zero
                     uint64_t halfword_invshifted = (~cur_include_halfword) >> rqa_idx_lowbits;
-                    uint64_t raw_quaterarr_curblock_unmasked[num_marker];
+                    std::array<uint64_t, MAX_MOVE_MARKERS> raw_quaterarr_curblock_unmasked;
                     int bit_shift = rqa_idx_lowbits * 2;
                     for (int i = 0; i != num_marker; i++) {
                         raw_quaterarr_curblock_unmasked[i] = raw_quaterarr_word[i] >> bit_shift;
@@ -1903,7 +1906,7 @@ void copy_quaterarr_nonempty_subset(uint64_t* raw_quaterarr[], const uint64_t* s
                             }
                         } else {
                             // avoid potential right-shift-[word length]
-                            memset(cur_output_word, 0, num_marker * 8);
+                            memset(cur_output_word.data(), 0, num_marker * sizeof(uint64_t));
                         }
                     }
                     cur_include_halfword &= (~(k1_lu << (rqa_block_len + rqa_idx_lowbits))) + k1_lu;
@@ -1938,13 +1941,14 @@ void Geno::move_geno(uint8_t* genobuf, uint64_t* keep_list, uint32_t num_raw_sam
     const bool needs_padding = (num_byte_per_marker % 8) != 0;
     static thread_local std::vector<uint64_t> padded;
 
-    const int move_markers = 4;
+    const int move_markers = MAX_MOVE_MARKERS;
     #pragma omp parallel for schedule(dynamic)
     for (uint32_t index = 0; index < num_marker; index += move_markers) {
         if (needs_padding && padded.size() != move_markers * padded_words) {
             padded.resize(move_markers * padded_words);
         }
-        uint64_t *pbuf[move_markers], *gbuf[move_markers];
+        std::array<uint64_t*, MAX_MOVE_MARKERS> pbuf;
+        std::array<uint64_t*, MAX_MOVE_MARKERS> gbuf;
         int num_marker_move = 0;
         for (uint32_t i = 0; i < move_markers; i++) {
             uint32_t start_index = index + i;
@@ -1961,7 +1965,7 @@ void Geno::move_geno(uint8_t* genobuf, uint64_t* keep_list, uint32_t num_raw_sam
                 num_marker_move++;
             }
         }
-        copy_quaterarr_nonempty_subset(pbuf, keep_list, num_raw_sample, num_keep_sample, gbuf, num_marker_move);
+        copy_quaterarr_nonempty_subset(pbuf.data(), keep_list, num_raw_sample, num_keep_sample, gbuf.data(), num_marker_move);
     }
 }
 

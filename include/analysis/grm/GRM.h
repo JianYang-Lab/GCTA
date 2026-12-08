@@ -40,6 +40,7 @@ class GRM {
     ~GRM() {
         posix_mem_free(grm_);
         posix_mem_free(pair_snp_counts_);
+        posix_mem_free(std_geno_);
         if (sub_miss_) delete[] sub_miss_;
         if (geno_) delete geno_;
     };

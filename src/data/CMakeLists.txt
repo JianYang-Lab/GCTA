@@ -30,13 +30,14 @@ gcta_add_module(gcta_data SOURCES
     individual/Marker.cpp
     individual/MultiFileMerge.cpp
     individual/Pheno.cpp
+    individual/RelationshipIO.cpp
     individual/SnpFilter.cpp
     individual/SnpSet.cpp
     summary/AssociationSummary.cpp
     summary/SummaryData.cpp
     summary/SummaryFile.cpp)
 
-target_link_libraries(gcta_data gcta_infra gcta_stat optionfile zlib libzstd
+target_link_libraries(gcta_data gcta_infra gcta_stat zlib libzstd
     Boost::crc sqlite3)
 
 add_library(gcta::data ALIAS gcta_data)
@@ -53,7 +54,7 @@ target_include_directories(geno PRIVATE
 # PgenReader symbols are referenced only here; declaring the dependency on
 # geno places the static Pgenlib archive after geno's members on every link
 # line, as the former per-source layout did.
-target_link_libraries(geno gcta_data optionfile gcta_infra Pgenlib)
+target_link_libraries(geno gcta_data gcta_infra Pgenlib)
 
 gcta_add_module(referencedata SOURCES individual/ReferenceData.cpp)
 # ReferenceData constructs Geno and reads Pheno/Marker, so it sits above

@@ -41,6 +41,10 @@ void GWASSimulationWorkflow::run() {
     const auto qtl_num = static_cast<int>(qtl_pos.size());
     update_id_map_kp(qtl_name, snp_name_map_, include_);
 
+    // Restart the stream so that a repeated in-process run with the same seed
+    // cannot inherit the previous run's generator position or cached pair.
+    random_normal::seed_random_normal(options_.seed_);
+
     // Generate QTL effects
     if (options_.heritability_ > 0.0) {
         int generated = 0;

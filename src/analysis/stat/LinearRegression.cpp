@@ -1,4 +1,4 @@
-#include "analysis/fastgwa/LinearRegression.h"
+#include "analysis/stat/LinearRegression.h"
 
 #include "analysis/stat/Distributions.h"
 

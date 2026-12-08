@@ -28,7 +28,7 @@ every project rename must keep behavior byte-identical.
 | Header extensions | `.h` when a matching `.cpp` exists, `.hpp` for header-only headers | `file_utils.h`, `aligned_memory.hpp` |
 | C files, `main.cpp`, tests | lowercase; tests are `snake_case_test.cpp` | `main.cpp`, `reml_report_test.cpp` |
 | CMake module targets | `gcta_` + the architecture layer; analysis families are `gcta_analysis_<family>` | `gcta_infra`, `gcta_data`, `gcta_analysis_reml` |
-| CMake legacy per-source targets | the file stem, lowercased (the seven preserved exceptions only) | `genotypedata`, `optionfile` |
+| CMake legacy per-source targets | the file stem, lowercased (the six preserved exceptions only) | `genotypedata`, `genotypesummary` |
 
 ### Meaning over brevity
 

@@ -2,7 +2,7 @@
 """Check that direct project includes are covered by transitive target links.
 
 Source paths map to the architecture-owned module targets by directory,
-family, workflow membership, the seven legacy per-source targets and the
+family, workflow membership, the six legacy per-source targets and the
 linalg layer -- not by basename. The declared link graph is read from every
 project-owned CMake file, including the real gcta64 composition, so
 main.cpp is checked like any other translation unit.
@@ -40,7 +40,6 @@ LEGACY_SOURCES = {
     "src/data/individual/GenotypeSummary.cpp": "genotypesummary",
     "src/data/individual/Geno.cpp": "geno",
     "src/data/individual/ReferenceData.cpp": "referencedata",
-    "src/cli/OptionFile.cpp": "optionfile",
 }
 
 ANALYSIS_FAMILIES = (

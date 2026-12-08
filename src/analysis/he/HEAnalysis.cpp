@@ -189,17 +189,9 @@ void run_bivariate_impl(const he_analysis::Options& options) {
 } // namespace
 
 void he_analysis::run_univariate(const Options& options) {
-#ifdef SINGLE_PRECISION
-    run_univariate_impl<float>(options);
-#else
     run_univariate_impl<double>(options);
-#endif
 }
 
 void he_analysis::run_bivariate(const Options& options) {
-#ifdef SINGLE_PRECISION
-    run_bivariate_impl<float>(options);
-#else
     run_bivariate_impl<double>(options);
-#endif
 }

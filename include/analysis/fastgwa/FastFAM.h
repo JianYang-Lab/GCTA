@@ -37,6 +37,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -131,33 +132,33 @@ class FastFAM {
     void process_fam(std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> call_backs);
 
   private:
-    Pheno* pheno_;
-    Marker* marker_;
-    Geno* geno_;
+    std::unique_ptr<Pheno> pheno_;
+    std::unique_ptr<Marker> marker_;
+    std::unique_ptr<Geno> geno_;
     uint32_t num_indi_;
     int num_covar_;
     int numi_indi_;
     uint32_t num_marker_;
     uint32_t num_finished_marker_ = 0;
-    float* beta_ = nullptr;
-    float* se_ = nullptr;
-    double* pval_ = nullptr;
-    double* padj_ = nullptr;
-    uint8_t* r_converge_ = nullptr;
-    uint32_t* count_markers_ = nullptr;
-    float* af_ = nullptr;
-    float* info_ = nullptr;
+    std::unique_ptr<float[]> beta_;
+    std::unique_ptr<float[]> se_;
+    std::unique_ptr<double[]> pval_;
+    std::unique_ptr<double[]> padj_;
+    std::unique_ptr<uint8_t[]> r_converge_;
+    std::unique_ptr<uint32_t[]> count_markers_;
+    std::unique_ptr<float[]> af_;
+    std::unique_ptr<float[]> info_;
     bool b_out_res_all_ = false;
-    double* p_geno_ = nullptr;
-    double* p_interaction_ = nullptr;
-    float* beta_geno_ = nullptr;
-    float* beta_interaction_ = nullptr;
-    float* se_geno_ = nullptr;
-    float* se_interaction_ = nullptr;
-    float* cov_geno_interaction_ = nullptr;
-    float* score_geno_ = nullptr;
-    float* score_interaction_ = nullptr;
-    float* score_ = nullptr;
+    std::unique_ptr<double[]> p_geno_;
+    std::unique_ptr<double[]> p_interaction_;
+    std::unique_ptr<float[]> beta_geno_;
+    std::unique_ptr<float[]> beta_interaction_;
+    std::unique_ptr<float[]> se_geno_;
+    std::unique_ptr<float[]> se_interaction_;
+    std::unique_ptr<float[]> cov_geno_interaction_;
+    std::unique_ptr<float[]> score_geno_;
+    std::unique_ptr<float[]> score_interaction_;
+    std::unique_ptr<float[]> score_;
 
     bool fam_flag_;
     Eigen::MatrixXd covariate_pseudo_inverse_, covar_;
@@ -255,9 +256,8 @@ class FastFAM {
     double bin_log_l(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix);
 
     void output_res_spa(const std::vector<uint8_t>& is_valids, const std::vector<uint32_t> marker_index);
-    float* test_statistic_ = nullptr;
-    float* test_standard_error_ = nullptr;
-
+    std::unique_ptr<float[]> test_statistic_;
+    std::unique_ptr<float[]> test_standard_error_;
     void init_var();
     bool b_precise_covar_ = false;
 

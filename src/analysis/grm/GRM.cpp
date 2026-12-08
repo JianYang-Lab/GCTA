@@ -20,8 +20,6 @@
 
 #include "analysis/grm/GRM.h"
 
-#include "cli/OptionFile.h"
-
 #include "data/individual/Geno.h"
 #include "data/individual/Marker.h"
 #include "data/individual/Pheno.h"
@@ -1400,6 +1398,7 @@ void GRM::process_make_grm() {
     deduce_grm();
     delete[] gbufitems_;
     posix_mem_free(std_geno_);
+    std_geno_ = nullptr;
     geno_->set_grm_mode(false, false);
 }
 
@@ -1429,5 +1428,6 @@ void GRM::process_make_grmx() {
     deduce_grm();
     delete[] gbufitems_;
     posix_mem_free(std_geno_);
+    std_geno_ = nullptr;
     geno_->set_grm_mode(false, false);
 }

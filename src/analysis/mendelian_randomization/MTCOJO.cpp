@@ -1152,12 +1152,11 @@ std::vector<std::string> read_ld_score_gz(std::string filestr, std::map<std::str
 
     std::string err_msg = "Failed to read [" + filestr + "]. An error occurs in line ";
 
-    const int max_line_length = 1024;
-    char strbuf[max_line_length];
+    std::string strbuf = "";
     GzipInputStream ldsc_marker(filestr.c_str());
-    while (1) {
-        ldsc_marker.getline(strbuf, max_line_length, '\n');
-        if (ldsc_marker.fail() || !ldsc_marker.good()) break;
+    while (std::getline(ldsc_marker, strbuf)) {
+        // The legacy bounded getline dropped a final line without a newline.
+        if (ldsc_marker.eof()) break;
         line_number++;
         std::istringstream linebuf(strbuf);
         std::istream_iterator<std::string> begin(linebuf), end;
