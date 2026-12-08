@@ -476,7 +476,7 @@ void cojo::conditional(const Input<Scalar>& input, const std::vector<int>& selec
             weighted_reference_ld_inverse_product = input.sample_size_weighted_reference_ld_.col(j).transpose() * input.inverse_sample_size_weighted_ld_;
             reference_ld_inverse_product = input.reference_ld_.col(j).transpose() * input.inverse_ld_;
             if (input.reference_ld_.col(j).dot(reference_ld_inverse_product) / input.reference_genotype_variance_[j] < input.collinear_) {
-                effects[i] = input.beta_[j] - weighted_reference_ld_inverse_product.cwiseProduct(input.genotype_variance_sample_size_).dot(marginal) / diagonal_weight;
+                effects[i] = input.beta_[j] - weighted_reference_ld_inverse_product.cwiseProduct(input.genotype_variance_sample_size_.head(num_snp)).dot(marginal) / diagonal_weight;
                 standard_errors[i] = 1 / diagonal_weight;
             }
         }
