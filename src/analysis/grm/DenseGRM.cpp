@@ -140,22 +140,33 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
         matrix_file.open(grm_file.c_str());
         if (!matrix_file.is_open()) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
         LOGGER << "Saving the genetic relationship matrix to the file [" + grm_file + "] (in compressed text format)." << std::endl;
-        matrix_file.setf(std::ios::scientific);
-        matrix_file.precision(6);
+        // Buffer and format whole chunks instead of inserting every element
+        // through the stream: the text stays byte-identical to iostream's
+        // scientific precision(6), but the per-element sentry and virtual
+        // stream overhead disappears.
+        std::string text;
+        text.reserve(1 << 20);
+        char line[256];
+        const auto flush = [&]() {
+            if (!text.empty()) {
+                matrix_file.write(text.data(), static_cast<std::streamsize>(text.size()));
+                text.clear();
+            }
+        };
         for (int i = 0; i < num_kept; i++) {
-            if (output.counts_.rows() > 0) {
-                matrix_file.setf(std::ios::scientific);
-                matrix_file.precision(6);
-                for (int j = 0; j <= i; j++) {
-                    matrix_file << i + 1 << '\t' << j + 1 << '\t' << output.counts_(i, j) << '\t'
-                                << output.matrix_(i, j) << '\n';
+            for (int j = 0; j <= i; j++) {
+                int length;
+                if (output.counts_.rows() > 0) {
+                    length = snprintf(line, sizeof(line), "%d\t%d\t%.6e\t%.6e\n", i + 1, j + 1,
+                                      static_cast<double>(output.counts_(i, j)), output.matrix_(i, j));
+                } else {
+                    length = snprintf(line, sizeof(line), "%d\t%d\t0\t%.6e\n", i + 1, j + 1, output.matrix_(i, j));
                 }
-            } else {
-                for (int j = 0; j <= i; j++) {
-                    matrix_file << i + 1 << '\t' << j + 1 << "\t0\t" << output.matrix_(i, j) << '\n';
-                }
+                text.append(line, static_cast<std::size_t>(length));
+                if (text.size() >= (1 << 20) - 256) flush();
             }
         }
+        flush();
         matrix_file.close();
         LOGGER << "The genetic relationship matrix has been saved in the file [" + grm_file + "] (in compressed text format)." << std::endl;
     }
