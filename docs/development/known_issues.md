@@ -47,9 +47,13 @@ These are intentional for compatibility with the pinned reference binary.
 ## Platform caveats
 
 - ARM-only `#else` branches of `#if GCTA_CPU_x86` and Windows-only branches
-  are never compiled on the x86 Linux development host. They are audited
-  statically after every rename; commit `44984f9` fixed one such regression
-  that left pre-rename names in those branches.
+  are never compiled on the x86 Linux development host, and the per-OS files
+  under `src/infra/os/<os>/` of the two systems a host does not run are
+  compiled nowhere else. They are audited statically after every rename;
+  commit `44984f9` fixed one such regression that left pre-rename names in
+  those branches. `gcta_axis_sources` checks at configure time that every
+  selected implementation file exists, which catches a missing file but not
+  a stale identifier inside one.
 - Coverage excludes compiler-generated exception edges from branch coverage
   (about 31% of all branches) and exempts the deleting destructor of the
   abstract `ReferenceData` base, which gcov reports as an artifact.
@@ -62,7 +66,7 @@ These are intentional for compatibility with the pinned reference binary.
   a usage error (`tests/ld_cli_test.cpp`,
   `tests/regression/test_new_ld_cli.py`). Nothing is left to fix.
 
-- K23: the folded symmetric operator's panel products are evaluated through the linked GEMM backend on Apple (`HostFolded.cpp`), because Eigen's own vectorized kernels intermittently miscomputed them with Apple Clang 21. The single-thread result could differ from the multi-threaded one by up to 22% while the default context still matched the dense reference, and a naive dense sweep over 1800 size/padding cases showed the panel arithmetic itself was correct. The bitwise thread-agreement assertion is unchanged and now passes; non-Apple builds keep the original Eigen expressions. The evidence localizes the wrong results to Eigen's vectorized evaluation in this build (`EIGEN_DONT_VECTORIZE` also avoided them, `-O0` did not), but no minimal Eigen-only reproducer was isolated, so an upstream Eigen defect is not proven: Apple Clang's code generation and the mixed per-TU Eigen configuration in one binary remain possible causes. Publicly similar reports include Eigen #2747 (Arm64 dsyrk wrong results, fixed by disabling vectorization) and the ARM64 GEBP `nr=8` fix in Eigen !2938, neither confirmed to be the same bug.
+- K23: the folded symmetric operator's panel products are evaluated through the linked GEMM backend on macOS + Accelerate (`HostFoldedBlas.cpp`), because Eigen's own vectorized kernels intermittently miscomputed them with Apple Clang 21. The single-thread result could differ from the multi-threaded one by up to 22% while the default context still matched the dense reference, and a naive dense sweep over 1800 size/padding cases showed the panel arithmetic itself was correct. The bitwise thread-agreement assertion is unchanged and now passes; the other platform combinations keep the original Eigen expressions (`HostFoldedEigen.cpp`). The evidence localizes the wrong results to Eigen's vectorized evaluation in this build (`EIGEN_DONT_VECTORIZE` also avoided them, `-O0` did not), but no minimal Eigen-only reproducer was isolated, so an upstream Eigen defect is not proven: Apple Clang's code generation and the mixed per-TU Eigen configuration in one binary remain possible causes. Publicly similar reports include Eigen #2747 (Arm64 dsyrk wrong results, fixed by disabling vectorization) and the ARM64 GEBP `nr=8` fix in Eigen !2938, neither confirmed to be the same bug.
 
 - K1, K5, K8, K10, K11, K12, K13: the analysis fix batch from December 2026
   (MCREML frequency storage, unchecked fastGWA output streams, MTCOJO

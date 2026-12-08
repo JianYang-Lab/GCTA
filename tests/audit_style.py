@@ -81,6 +81,18 @@ THIRD_PARTY_HEADERS = {
     "pgenlib_ffi_support.h",
 }
 MKL_ORDER_PREINCLUDES = {"infra/numeric_backend.h", "infra/fortran_blas.h"}
+# Operating-system macros and the macros that select a math library have no
+# place in the shared platform code: CMake selects one implementation per axis
+# value from the axis directories. The CPU detection header may only define
+# its macros; testing one there would be a selection like anywhere else.
+PLATFORM_MACRO_RE = re.compile(
+    r"\b(__APPLE__|__MACH__|__linux__|__linux|__unix__|_WIN32|_WIN64|WIN32|"
+    r"GCTA_CPU_x86|GCTA_CPU_ARM|EIGEN_USE_MKL_ALL|EIGEN_USE_BLAS|EIGEN_USE_MKL)\b"
+)
+PLATFORM_ROOTS = ("src/infra/", "include/infra/", "src/linalg/", "include/linalg/")
+AXIS_DIRECTORY_RE = re.compile(r"^(src/infra/os/[^/]+/|src/infra/backends/[^/]+/|include/infra/backends/[^/]+/)")
+ARCHITECTURE_HEADER = "include/infra/architecture.h"
+CPU_DEFINITION_RE = re.compile(r"^\s*#\s*define\s+GCTA_CPU_(x86|ARM)\b")
 
 
 def run_git(args):
@@ -489,6 +501,24 @@ def check_file_names(files):
         report(path, 1, f"naming rule: lowercase file stem '{stem}' is not an allowed utility file")
 
 
+def check_platform_macros(files):
+    for path in files:
+        if not path.startswith(PLATFORM_ROOTS) or AXIS_DIRECTORY_RE.match(path):
+            continue
+        lines = strip_cpp(pathlib.Path(path).read_text(errors="replace"))
+        for index, line in enumerate(lines, 1):
+            if path == ARCHITECTURE_HEADER and CPU_DEFINITION_RE.match(line):
+                continue
+            match = PLATFORM_MACRO_RE.search(line)
+            if match:
+                report(
+                    path,
+                    index,
+                    f"{match.group(1)} selects a platform axis outside the axis directories; "
+                    "CMake selects the implementation (docs/development/dev.md)",
+                )
+
+
 def check_include_groups(files):
     for path in files:
         lines = pathlib.Path(path).read_text(errors="replace").splitlines()
@@ -558,6 +588,7 @@ def main():
     check_names(cxx_files)
     check_loop_condition_casts(cxx_files)
     check_file_names(cxx_files)
+    check_platform_macros(cxx_files)
     check_include_groups(cxx_files)
     return 1 if VIOLATIONS else 0
 

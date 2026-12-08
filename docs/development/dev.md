@@ -38,7 +38,7 @@ Module groups (see Build rules for the target list):
 - `analysis/eqtl` (`gcta_analysis_eqtl`): expression input, ERM, and eCOJO.
 - `analysis/simulation` (`gcta_analysis_simulation`): GWAS and trait simulation.
 - `analysis/stat` (`gcta_stat`): shared statistical helpers (`stat_lib`, `distributions`, `linear_regression`, `liability_scale`).
-- `infra` (`gcta_infra`): the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (MKL/OpenBLAS selection, `numeric_backend.h`) with matrix inversion and the zlib stream wrapper.
+- `infra` (`gcta_infra`): the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (`numeric_backend.h`, with the per-OS and per-backend implementations described under Platform-specific code), matrix inversion and the zlib stream wrapper.
 - `linalg` (`gcta_linalg`, `gcta_linalg_cpu`): the backend-independent operator layer and the CPU backend kernels, selected at link time by the final composition.
 
 The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string helpers in `infra/string_utils.h` have not been consolidated with the shared data modules; do not replace them merely for architectural symmetry.
@@ -77,7 +77,7 @@ allele-frequency scaling, matching the legacy GSMR convention.
 
 ## Build rules
 
-Module targets are architecture-owned: all sources of one module compile into one static library (`src/**/CMakeLists.txt`). The CLI, data, analysis, workflow and infrastructure modules are created through `gcta_add_module` (`cmake/GCTAModule.cmake`), which applies the common include directories, the shared external usage requirements (`Boost::algorithm`, `Boost::math`, `Eigen`, Linux `gcta::math_abi`) and the warning policy. Dependencies used by a single module (`Boost::crc` and `sqlite3` in `gcta_data`, the PLINK2 reader headers in `geno`, `spdlog` in `gcta_infra`) are linked by that module's own file. The two linear-algebra targets are declared explicitly in `src/linalg/CMakeLists.txt` to keep the frontend/backend composition separate. Intra-project dependencies are stated as explicit `target_link_libraries` calls in the module's own file, so the link graph stays greppable. Do not add new source files with globs or add further bypasses of the module helpers.
+Module targets are architecture-owned: all sources of one module compile into one static library (`src/**/CMakeLists.txt`). The CLI, data, analysis, workflow and infrastructure modules are created through `gcta_add_module` (`cmake/GCTAModule.cmake`), which applies the common include directories, the shared external usage requirements (`Boost::algorithm`, `Boost::math`, `Eigen`, `gcta::math_abi`) and the warning policy. Dependencies used by a single module (`Boost::crc` and `sqlite3` in `gcta_data`, the PLINK2 reader headers in `geno`, `spdlog` in `gcta_infra`) are linked by that module's own file. The two linear-algebra targets are declared explicitly in `src/linalg/CMakeLists.txt` to keep the frontend/backend composition separate. Intra-project dependencies are stated as explicit `target_link_libraries` calls in the module's own file, so the link graph stays greppable. Do not add new source files with globs or add further bypasses of the module helpers.
 
 The module targets are:
 
@@ -103,27 +103,95 @@ The Linux install rule sets `gcta64`'s install RPATH directly on the target. It 
 
 ## Platform-specific code
 
-Platform-dependent implementations are encapsulated behind the same interface the rest
-of the tree already calls, so conditional compilation stays in a small set of files:
+Two independent axes select the platform implementations, and the shared code
+carries no conditional compilation over either: the operating system
+(`linux`, `windows`, `macos`) and the math-library backend (`mkl`,
+`accelerate`, `openblas`). The CPU architecture (x86 or arm64) is a fact of
+the build, not a selection axis; only the OpenBLAS runtime override below
+depends on it.
 
-- `include/infra/numeric_backend.h` and `include/infra/fortran_blas.h`: architecture
-  detection and the BLAS/LAPACK declarations of the selected backend. On Apple the
-  Fortran-style `dsyrk_`/`dgemm_` entry points are declared there instead of including
-  OpenBLAS headers, and `src/infra/numeric_backend.cpp` binds them; callers use
-  `numeric_backend::dsyrk`/`dgemm`.
-- `src/infra/memory_info.cpp`: the process memory counters (`/proc/self/status` on
-  Linux, `getrusage` on Apple). The command layer only asks whether the peak counter
-  is readable (`cli::RuntimeScope`), so no platform check appears above infra.
-- `src/linalg/backends/cpu/`: the CPU kernels. On Apple the folded operator's panel
-  products go through `gcta_linalg::gemm` (Accelerate), because Eigen's own vectorized
-  kernels miscompute them (K23); the public `SymmetricOperator::apply` interface is
-  unchanged.
+`cmake/GCTAPlatform.cmake` resolves both before any target exists:
 
-New platform implementations belong in a new file selected by the owning
-`CMakeLists.txt`, not in CLI, workflow, analysis, data or the backend-neutral
-operator layer. Legacy direct BLAS/LAPACK and OpenMP calls in analysis and data are
-the documented exception until their Operator is ported (ADR 0001); do not add new
-ones.
+- `GCTA_OS` comes from CMake's own variables.
+- `GCTA_BLAS_BACKEND` is the cache entry that selects the backend: `mkl`,
+  `accelerate` or `openblas`, empty for the platform default (`mkl` on Linux
+  and Windows, `accelerate` on macOS). It is a build-time choice and unrelated
+  to `GCTA_NUMERIC_BACKEND`, the environment variable that switches the GRM
+  BLAS at run time.
+- The combination table is the single place that knows which OS x backend
+  pairs are valid and what each one compiles, links and includes: the Eigen
+  definitions and the library carried by `gcta::math_abi`, the backend's
+  include directories, the numeric-backend binding, the folded-operator
+  variant and the OpenBLAS runtime override. The supported pairs are
+  `linux+mkl`, `windows+mkl` and `macos+accelerate`; any other pair, or an
+  unknown backend name, fails at configure time with `message(FATAL_ERROR)`
+  instead of falling back.
+
+Where a piece of code lives follows from what makes it necessary:
+
+| Depends on | Lives in | Selected by |
+|---|---|---|
+| the operating system only | `src/infra/os/<os>/` | `GCTA_OS` |
+| the math library only | `src/infra/backends/<backend>/`, with private headers in `include/infra/backends/<backend>/` | the backend of the pair |
+| both | the backend directory, with an entry in the combination table | the pair's row |
+| neither | the shared code of `src/infra`, `include/infra`, `src/linalg` and `include/linalg` | nothing |
+
+The rules that keep it that way:
+
+- Shared code carries no operating-system or math-library `#if`, and
+  `style.audit` (`tests/audit_style.py`) fails on the OS macros and on
+  `GCTA_CPU_x86` used as a backend selector outside the axis directories.
+  `include/infra/architecture.h` is the one shared header that names
+  `GCTA_CPU_x86`, and only to define it: the legacy callers under
+  `src/analysis` still test the macro (ADR 0001), so `numeric_backend.h`
+  keeps including that header for them.
+- Every interface has one implementation in each OS directory and one per
+  backend. `gcta_axis_sources` resolves the selected files and fails at
+  configure time when one is missing, so a gap surfaces before link time on a
+  platform nobody can test.
+- A shared header never chooses a backend through include-directory ordering.
+  `include/infra/numeric_backend.h` includes the generated
+  `infra/backend_selection.h`, which forwards to the selected backend's
+  private header. The generated directory is part of `COMMON_INCLUDES`, so
+  every target that can include `infra/numeric_backend.h` can include it.
+- Build logic that depends on the OS alone (OpenMP flags, zlib, GSL, the
+  install rules) stays keyed on the OS where it lives; a math-library
+  decision never reads an OS test.
+
+What sits behind the interfaces:
+
+- `include/infra/numeric_backend.h`: `numeric_backend::dsyrk`, `dgemm` and
+  `initialize`, plus the declarations of the selected backend: its BLAS/LAPACK
+  headers, the index type `numeric_backend::BlasIndex` (everything is LP64)
+  and `numeric_backend::potrf`/`potri` over the library's LAPACK names.
+  Legacy callers under `src/analysis` include it, or `infra/fortran_blas.h`,
+  first and still test `GCTA_CPU_x86` for the entry points they call directly.
+- The OpenBLAS runtime override (`GCTA_NUMERIC_BACKEND=openblas`: the CPUID
+  vendor check and the `dlopen` of libopenblaso) is the one piece that needs
+  both axes. It lives in `src/infra/backends/openblas/runtime_loader.cpp`, is
+  compiled only for Linux + MKL on x86, contains no `#if`, and is reached from
+  `numeric_backend::initialize()` through a hook that
+  `backends/openblas/no_override.cpp` leaves empty in every other build.
+- `include/infra/memory_info.h`, `system_info.h`, `aligned_memory.h`,
+  `environment.h`, `terminal.h` and the `infra::` helpers of `file_utils.h`
+  (`path_separator`, `end_position`): one interface and one implementation per
+  OS under `src/infra/os/<os>/`. On macOS `getrusage` supplies the peak
+  resident size and the other memory counters read as unavailable; the command
+  layer only asks whether the peak counter is readable (`cli::RuntimeScope`),
+  so no platform check appears above infra.
+- `src/linalg/backends/cpu/`: the CPU kernels. `HostFoldedBlas.cpp` and
+  `HostFoldedEigen.cpp` differ in what provides the folded operator's panel
+  products, the BLAS or Eigen's own expressions. `macos+accelerate` keeps the
+  BLAS panels because Eigen's vectorized kernels miscompute them with Apple
+  Clang (K23); the MKL pairs keep Eigen. `HostFolded.h` is the shared private
+  interface, and the public `SymmetricOperator::apply` interface is unchanged.
+
+New platform implementations belong in a new file of the axis directory they
+depend on, selected by the owning `CMakeLists.txt` or by a row of the
+combination table, not in CLI, workflow, analysis, data or the backend-neutral
+operator layer. Legacy direct BLAS/LAPACK and OpenMP calls in analysis and data
+are the documented exception until their Operator is ported (ADR 0001); do not
+add new ones.
 
 Tests express platform differences without adding platform code to the library:
 per-platform baselines under `tests/baselines/<sys.platform>/` (see `baseline_path` in
@@ -147,7 +215,7 @@ For a clean validation build, configure a separate Release directory and run the
 - `tests/run_coverage.sh`: the complete suite under gcov instrumentation; fails below 90% total line coverage, below 90% line coverage in any source file, or below 70% branch coverage (compiler-generated exception edges excluded).
 - `tests/run_sanitizer.sh`: the integration tests under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer.
 - Reference-aware regression tests: current typed commands against the pinned reference binary, configured with `GCTA_LEGACY_REFERENCE`; covered artifacts must match byte-for-byte without normalization.
-- `style.audit`: `clang-format`, `ruff`, include-group order, `#pragma` rules and the naming rules in `docs/development/naming.md`.
+- `style.audit`: `clang-format`, `ruff`, include-group order, `#pragma` rules, the naming rules in `docs/development/naming.md` and the platform-macro rule of the previous section.
 
 ### Differential reference binary
 
