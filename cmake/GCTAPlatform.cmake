@@ -52,8 +52,6 @@ if(WIN32)
     set(OpenMP_CXX_INCLUDE_DIR "${LLVM_ROOT}/lib/clang/20/include")
 endif()
 
-find_package(OpenMP REQUIRED)
-
 # The math-library backend. An empty GCTA_BLAS_BACKEND selects the platform
 # default; any other value must name a known backend and pair with the OS
 # through a row of the combination table below, so an unsupported pair fails
@@ -84,6 +82,8 @@ if(NOT GCTA_COMBINATION IN_LIST GCTA_COMBINATIONS)
         "${GCTA_OS}+${GCTA_DEFAULT_BACKEND}.")
 endif()
 
+# The lookups keep their former place in the statement order: MKL is found
+# before OpenMP, Accelerate after it.
 if(GCTA_MATH_BACKEND STREQUAL "mkl")
     # Every BLAS and LAPACK call passes int indexes, which is MKL's LP64 interface.
     set(MKL_INTERFACE "lp64")
@@ -99,7 +99,11 @@ if(GCTA_MATH_BACKEND STREQUAL "mkl")
         endif()
     endif()
     find_package(MKL REQUIRED)
-elseif(GCTA_MATH_BACKEND STREQUAL "accelerate")
+endif()
+
+find_package(OpenMP REQUIRED)
+
+if(GCTA_MATH_BACKEND STREQUAL "accelerate")
     # Get macOS SDK path: the Accelerate headers live inside it.
     execute_process(
         COMMAND xcrun --sdk macosx --show-sdk-path
