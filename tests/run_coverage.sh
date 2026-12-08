@@ -31,6 +31,38 @@ if ! command -v "${GCOVR}" >/dev/null 2>&1; then
     exit 1
 fi
 
+# The build path comes from an argument or the environment, so validate it
+# before removing the tree: a typo such as BUILD=/ or BUILD=${ROOT} must not
+# delete the source checkout or a home directory.
+validate_build_directory() {
+    local build="$1"
+    if [[ -z "${build}" ]]; then
+        echo "Refusing to remove an empty build path" >&2
+        exit 1
+    fi
+    local resolved resolved_root resolved_home
+    resolved="$(realpath -m "${build}")"
+    resolved_root="$(realpath -m "${ROOT}")"
+    resolved_home="$(realpath -m "${HOME}")"
+    case "${resolved}" in
+        / | "${resolved_home}" | "${resolved_root}")
+            echo "Refusing to remove protected path: ${resolved}" >&2
+            exit 1
+            ;;
+        "${resolved_root}/.git" | "${resolved_root}/.git/"* | \
+        "${resolved_root}/cmake" | "${resolved_root}/cmake/"* | \
+        "${resolved_root}/docs" | "${resolved_root}/docs/"* | \
+        "${resolved_root}/include" | "${resolved_root}/include/"* | \
+        "${resolved_root}/src" | "${resolved_root}/src/"* | \
+        "${resolved_root}/tests" | "${resolved_root}/tests/"* | \
+        "${resolved_root}/third_party" | "${resolved_root}/third_party/"*)
+            echo "Refusing to remove source path: ${resolved}" >&2
+            exit 1
+            ;;
+    esac
+}
+validate_build_directory "${BUILD}"
+
 cmake -E remove_directory "${BUILD}"
 if [[ -n "${1:-}" ]]; then
     cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
@@ -69,6 +101,7 @@ mkdir -p "${REPORT_DIR}"
 # Per-file line coverage and the total branch coverage floor.
 python3 "${ROOT}/tests/audit_coverage.py" \
     --summary "${REPORT_DIR}/coverage.json" \
+    --source "${ROOT}" \
     --min-file-line "${MIN_FILE_LINE_COVERAGE}" \
     --min-branch "${MIN_BRANCH_COVERAGE}"
 

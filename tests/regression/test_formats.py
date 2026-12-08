@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 from bgen import write_bgen
-from gcta_runner import assert_grm_equal, baseline_path, run_gcta
+from gcta_runner import assert_grm_equal, baseline_path, remind_baseline_checksums, run_gcta
 from plink import synthetic_markers
 
 
@@ -89,6 +89,7 @@ def main():
     if args.update_baselines:
         for suffix in ("grm.bin", "grm.N.bin", "grm.id"):
             Path(f"{baseline}.{suffix}").write_bytes(Path(f"{single}.{suffix}").read_bytes())
+        remind_baseline_checksums()
     multi = run_pair(args.gcta, Path(args.work) / "multi", 4)
     for output in (single, multi):
         assert_grm_equal(output, baseline)

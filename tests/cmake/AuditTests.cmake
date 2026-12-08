@@ -1,6 +1,18 @@
 # Audit tests: source-tree consistency checks that run without building
 # fixtures. Included from tests/CMakeLists.txt.
 
+option(GCTA_REQUIRE_STYLE_TOOLS "Fail configure when clang-format or ruff is missing" OFF)
+
+add_test(
+    NAME baselines.integrity
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_baselines.py" --source "${CMAKE_SOURCE_DIR}"
+)
+set_tests_properties(baselines.integrity PROPERTIES
+    LABELS "audit"
+    TIMEOUT 30
+    ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+)
+
 add_test(
     NAME cli.ledger.audit
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/audit_cli_ledger.py"
@@ -51,6 +63,8 @@ if(CLANG_FORMAT_EXECUTABLE AND RUFF_EXECUTABLE)
         TIMEOUT 900
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
     )
+elseif(GCTA_REQUIRE_STYLE_TOOLS)
+    message(FATAL_ERROR "GCTA_REQUIRE_STYLE_TOOLS is ON but clang-format or ruff was not found")
 else()
     message(STATUS "style.audit skipped: clang-format/ruff not found")
 endif()

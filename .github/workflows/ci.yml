@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fast, MKL-free gate: style, audits and test-data checks run on every push
+  # and pull request, so a formatting error never waits for a full build.
+  style-and-audits:
+    name: Style and audits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install style tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clang-format
+          python -m pip install --upgrade pip
+          python -m pip install ruff
+      - name: Ruff format and lint
+        run: |
+          ruff format --check .
+          ruff check .
+      - name: Repository style rules
+        run: python tests/audit_style.py --source . --clang-format clang-format --ruff ruff
+      - name: Include dependency audit
+        run: python tests/audit_include_dependencies.py --source .
+      - name: Baseline checksums
+        run: python tests/audit_baselines.py --source .
+      - name: Test data integrity
+        run: python tests/data/download.py --check
+
+  linux-release:
+    name: Linux release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MKL_DIR: /opt/intel/oneapi/mkl/latest/lib/cmake/mkl
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build dependencies and MKL
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang-format gpg libgsl-dev ninja-build wget
+          python -m pip install --upgrade pip
+          python -m pip install ruff
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
+            gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" |
+            sudo tee /etc/apt/sources.list.d/oneAPI.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y intel-oneapi-mkl-devel
+      - name: Configure
+        # GCTA_REQUIRE_STYLE_TOOLS makes the style.audit test mandatory instead
+        # of silently skipping when clang-format or ruff is missing.
+        run: >
+          cmake -S . -B build/Release -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DMKL_DIR="${MKL_DIR}"
+          -DGCTA_REQUIRE_STYLE_TOOLS=ON
+      - name: Build
+        run: cmake --build build/Release -j "$(nproc)"
+      - name: Test
+        run: ctest --test-dir build/Release --output-on-failure -j 4
+      - name: Install runtime smoke test
+        run: ctest --test-dir build/Release --output-on-failure -R '^install\.runtime$'
+
+  linux-sanitizer:
+    name: Linux sanitizer
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      MKL_DIR: /opt/intel/oneapi/mkl/latest/lib/cmake/mkl
+      JOBS: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install build dependencies and MKL
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential gpg libgsl-dev ninja-build wget
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
+            gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" |
+            sudo tee /etc/apt/sources.list.d/oneAPI.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y intel-oneapi-mkl-devel
+      - name: ASan, UBSan and LSan gates
+        run: tests/run_sanitizer.sh
+
+  macos-arm64:
+    name: macOS arm64
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install dependencies
+        run: brew install gsl libomp ninja openblas
+      - name: Configure
+        # The release preset takes MKL_DIR and GCTA_LEGACY_REFERENCE from the
+        # environment; both are unset here, so macOS uses Accelerate/OpenBLAS
+        # and the typed differentials skip their legacy side.
+        run: cmake --preset release
+      - name: Build
+        run: cmake --build build/Release -j "$(sysctl -n hw.ncpu)"
+      - name: Test
+        run: ctest --test-dir build/Release --output-on-failure -j 4

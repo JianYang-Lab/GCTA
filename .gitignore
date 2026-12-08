@@ -1,12 +1,14 @@
 .*/
-.*
 !.gitignore
 !.gitmodules
 !.gitattributes
 !.clang-format
 !.clang-tidy
 !.git-blame-ignore-revs
+!.github/
 !.opencode/
+__pycache__/
+*.pyc
 compile_commands.json
 *[Bb]uild*/
 *[Rr]elease*/

@@ -6,6 +6,30 @@
 set(GCTA_TEST_DATA "${CMAKE_CURRENT_SOURCE_DIR}/data")
 set(GCTA_TEST_REGRESSION "${CMAKE_CURRENT_SOURCE_DIR}/regression")
 set(GCTA_LEGACY_REFERENCE "" CACHE FILEPATH "Reference gcta64 for differential tests")
+option(GCTA_REQUIRE_REFERENCE "Fail configure when GCTA_LEGACY_REFERENCE is unset or missing" OFF)
+set(GCTA_REFERENCE_SHA256 "" CACHE STRING "Expected SHA256 of GCTA_LEGACY_REFERENCE (empty disables verification)")
+
+if(GCTA_LEGACY_REFERENCE)
+    if(NOT EXISTS "${GCTA_LEGACY_REFERENCE}")
+        message(FATAL_ERROR "GCTA_LEGACY_REFERENCE does not exist: ${GCTA_LEGACY_REFERENCE}")
+    endif()
+elseif(GCTA_REQUIRE_REFERENCE)
+    message(FATAL_ERROR "GCTA_REQUIRE_REFERENCE is ON but GCTA_LEGACY_REFERENCE is unset")
+endif()
+
+if(GCTA_REFERENCE_SHA256)
+    if(NOT GCTA_LEGACY_REFERENCE)
+        message(FATAL_ERROR "GCTA_REFERENCE_SHA256 requires GCTA_LEGACY_REFERENCE")
+    endif()
+    file(SHA256 "${GCTA_LEGACY_REFERENCE}" gcta_reference_actual_sha256)
+    string(TOLOWER "${GCTA_REFERENCE_SHA256}" gcta_reference_expected_sha256)
+    if(NOT gcta_reference_actual_sha256 STREQUAL gcta_reference_expected_sha256)
+        message(FATAL_ERROR
+            "GCTA_LEGACY_REFERENCE SHA256 mismatch: expected ${gcta_reference_expected_sha256}, "
+            "got ${gcta_reference_actual_sha256}")
+    endif()
+endif()
+
 if(LINUX)
     add_library(gcta_test_random_device SHARED random_device_determinism.cpp)
     gcta_enable_project_warnings(gcta_test_random_device)
@@ -26,11 +50,16 @@ set_tests_properties(data.integrity PROPERTIES LABELS "data" TIMEOUT 30)
 # one.
 function(gcta_add_regression_test test_name script scenario label)
     set(GCTA_TEST_REFERENCE_ARGS)
-    if(GCTA_LEGACY_REFERENCE AND test_name MATCHES "^cli\\.typed_")
-        if(NOT EXISTS "${GCTA_LEGACY_REFERENCE}")
-            message(FATAL_ERROR "GCTA_LEGACY_REFERENCE does not exist: ${GCTA_LEGACY_REFERENCE}")
+    set(GCTA_TEST_ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    if(GCTA_LEGACY_REFERENCE)
+        # Typed differentials take the reference explicitly; the other scripts
+        # read it from the environment. Exporting the configured path keeps
+        # preset- and script-driven builds consistent with a developer shell
+        # that exports GCTA_LEGACY_REFERENCE.
+        if(test_name MATCHES "^cli\\.typed_")
+            list(APPEND GCTA_TEST_REFERENCE_ARGS --reference "${GCTA_LEGACY_REFERENCE}")
         endif()
-        list(APPEND GCTA_TEST_REFERENCE_ARGS --reference "${GCTA_LEGACY_REFERENCE}")
+        list(APPEND GCTA_TEST_ENVIRONMENT "GCTA_LEGACY_REFERENCE=${GCTA_LEGACY_REFERENCE}")
     endif()
     add_test(
         NAME ${test_name}
@@ -44,7 +73,7 @@ function(gcta_add_regression_test test_name script scenario label)
     set_tests_properties(${test_name} PROPERTIES
         LABELS "${label}"
         TIMEOUT 120
-        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"
+        ENVIRONMENT "${GCTA_TEST_ENVIRONMENT}"
     )
     set_property(GLOBAL APPEND PROPERTY GCTA_LEDGER_TESTS ${test_name})
 endfunction()

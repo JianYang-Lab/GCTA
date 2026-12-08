@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from gcta_runner import assert_tables_close, baseline_path, run_gcta
+from gcta_runner import assert_tables_close, baseline_path, remind_baseline_checksums, run_gcta
 from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 
@@ -91,6 +91,7 @@ def main():
     single = run_roundtrip(args.gcta, Path(args.work) / "single", args.scenario, 1)
     if args.update_baselines:
         baseline.write_bytes(single[0].read_bytes())
+        remind_baseline_checksums()
     multi = run_roundtrip(args.gcta, Path(args.work) / "multi", args.scenario, 4)
     for direct, loaded in (single, multi):
         assert_tables_close(direct, loaded)

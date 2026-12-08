@@ -15,7 +15,7 @@ import os
 import struct
 from pathlib import Path
 
-from gcta_runner import baseline_path, read_table, run_gcta
+from gcta_runner import baseline_path, read_table, remind_baseline_checksums, run_gcta
 from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 
@@ -122,6 +122,7 @@ def main():
     if args.update_baselines:
         for path in single:
             baseline_path(args.data, f"{args.scenario}.{path.suffix[1:]}", write=True).write_bytes(path.read_bytes())
+        remind_baseline_checksums()
     multi = run_scenario(args.gcta, Path(args.work) / "multi", args.scenario, 4)
     compare_baseline(*single, args.data, args.scenario)
     compare_baseline(*multi, args.data, args.scenario)

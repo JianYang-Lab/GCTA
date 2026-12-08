@@ -15,7 +15,7 @@ import math
 import os
 from pathlib import Path
 
-from gcta_runner import assert_tables_close, baseline_path, read_table, run_gcta
+from gcta_runner import assert_tables_close, baseline_path, read_table, remind_baseline_checksums, run_gcta
 from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 
@@ -371,6 +371,7 @@ def main():
     if args.update_baselines:
         for name, path in single.items():
             baseline_path(args.data, name, write=True).write_bytes(path.read_bytes())
+        remind_baseline_checksums()
     multi = run_workflow(args.gcta, args.data, Path(args.work) / "multi", args.scenario, 4)
     if args.scenario == "mlma_loco":
         assert_mlma_loco_covar_parity(args.work)

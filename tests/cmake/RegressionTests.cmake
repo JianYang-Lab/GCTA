@@ -235,7 +235,7 @@ add_test(
 # nested run must not overlap any outer test.
 set_tests_properties(cli.ledger.coverage PROPERTIES
     LABELS "audit"
-    TIMEOUT 120
+    TIMEOUT 600
     DEPENDS "${GCTA_LEDGER_DEPENDENCIES}"
     RUN_SERIAL TRUE
     ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1"

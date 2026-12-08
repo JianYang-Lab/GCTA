@@ -3,8 +3,10 @@
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -28,13 +30,36 @@ def parsed_flags(source):
     return v2, legacy, bare_legacy
 
 
+def shadow_test_directory(build):
+    """Create a CTest directory that reuses the real tests without touching its log.
+
+    ctest writes Testing/Temporary/LastTest.log and CTestCostData.txt next to
+    the CTestTestfile.cmake it loads, even for --show-only and --output-log.
+    Running a nested selection in the build tree would therefore truncate the
+    log of the outer ctest run that is executing this audit. The shadow file
+    includes the real tests directory by absolute path, so every test keeps its
+    normal command and work directory while the bookkeeping stays in a unique
+    shadow directory.
+    """
+    work = build / "tests" / "output" / "cli.ledger.coverage"
+    work.mkdir(parents=True, exist_ok=True)
+    shadow = Path(tempfile.mkdtemp(prefix="ctest-shadow-", dir=work))
+    tests_directory = (build / "tests").as_posix().replace('"', '\\"')
+    (shadow / "CTestTestfile.cmake").write_text(f'subdirs("{tests_directory}")\n', encoding="utf-8")
+    return shadow
+
+
 def available_tests(build):
-    result = subprocess.run(
-        ["ctest", "--test-dir", str(build), "--show-only=json-v1"],
-        check=True,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
+    shadow = shadow_test_directory(build)
+    try:
+        result = subprocess.run(
+            ["ctest", "--test-dir", str(shadow), "--show-only=json-v1"],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+    finally:
+        shutil.rmtree(shadow, ignore_errors=True)
     return {test["name"] for test in json.loads(result.stdout)["tests"]}
 
 
@@ -124,17 +149,31 @@ def run_covered(build, ledger):
     )
     assert mapped, "No covered tests mapped"
     expression = "^(" + "|".join(re.escape(test) for test in mapped) + ")$"
+    shadow = shadow_test_directory(build)
+    log_path = shadow / "LastTest.log"
     result = subprocess.run(
-        ["ctest", "--test-dir", str(build), "--output-on-failure", "-j4", "-R", expression],
+        [
+            "ctest",
+            "--test-dir",
+            str(shadow),
+            "--output-on-failure",
+            "--no-tests=error",
+            "--output-log",
+            str(log_path),
+            "-j4",
+            "-R",
+            expression,
+        ],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
     )
     print(result.stdout, end="")
     if result.returncode:
-        raise AssertionError(f"Covered ctest command failed with exit code {result.returncode}")
+        raise AssertionError(f"Covered ctest command failed with exit code {result.returncode}; log: {log_path}")
     if "Not Run" in result.stdout or "***Skipped" in result.stdout:
-        raise AssertionError("A covered ctest was skipped or not run")
+        raise AssertionError(f"A covered ctest was skipped or not run; log: {log_path}")
+    shutil.rmtree(shadow, ignore_errors=True)
 
 
 def main():

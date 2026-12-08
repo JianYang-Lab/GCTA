@@ -6,6 +6,13 @@ import sys
 from pathlib import Path
 
 
+def remind_baseline_checksums():
+    print(
+        "Baselines updated; refresh tests/baselines/manifest.json from the repository root with: "
+        "python3 tests/audit_baselines.py --write"
+    )
+
+
 def baseline_path(data_dir, name, write=False):
     """Locate a regression baseline.
 
