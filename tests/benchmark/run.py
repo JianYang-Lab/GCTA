@@ -310,6 +310,10 @@ def sha256(path):
 
 
 def cpu_model():
+    if platform.system() == "Darwin":
+        return subprocess.run(
+            ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True, check=True
+        ).stdout.strip()
     for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
         if line.startswith("model name"):
             return line.split(":", 1)[1].strip()
@@ -353,7 +357,7 @@ with open(result_path, "w", encoding="utf-8") as stream:
         "elapsed_seconds": elapsed,
         "user_cpu_seconds": usage.ru_utime,
         "system_cpu_seconds": usage.ru_stime,
-        "max_rss_kb": usage.ru_maxrss,
+        "max_rss_kb": usage.ru_maxrss // 1024 if sys.platform == "darwin" else usage.ru_maxrss,
     }, stream)
 """
 
