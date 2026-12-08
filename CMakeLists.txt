@@ -19,7 +19,7 @@ gcta_enable_project_warnings(gcta64)
 
 target_include_directories(gcta64 PRIVATE
     ${COMMON_INCLUDES}
-    ${MKL_INCLUDE})
+    ${GCTA_MATH_INCLUDE_DIRS})
 
 # The application root plus the selected backend: gcta_cli carries the whole
 # CLI/workflow/analysis graph transitively and, as its last project
@@ -33,17 +33,16 @@ target_link_libraries(gcta64
     Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS}
     fmt::fmt-header-only)
 
-if(NOT APPLE)
-    target_link_libraries(gcta64 gcta::math_abi)
-endif()
+# The math backend of the combination table travels with gcta64 on every OS.
+target_link_libraries(gcta64 gcta::math_abi)
 
 if(NOT WIN32)
     target_link_libraries(gcta64 GSL::gsl)
 endif()
 
 # Post-target composition over every project module, mirroring the former
-# per-source loop: the CPM include directories and the Apple OpenMP/math
-# behavior apply to gcta64 and all module targets.
+# per-source loop: the CPM include directories and the Apple OpenMP behavior
+# apply to gcta64 and all module targets.
 get_property(GCTA_TARGETS GLOBAL PROPERTY GCTA_MODULE_TARGETS)
 list(APPEND GCTA_TARGETS gcta64)
 

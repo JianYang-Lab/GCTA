@@ -78,10 +78,10 @@ function(gcta_add_regression_test test_name script scenario label)
     set_property(GLOBAL APPEND PROPERTY GCTA_LEDGER_TESTS ${test_name})
 endfunction()
 
+# The Eigen backend and the math-library headers of the selected combination
+# (cmake/GCTAPlatform.cmake) for the tests that instantiate Eigen kernels.
 function(gcta_link_math target)
-    if(APPLE)
-        target_include_directories(${target} PRIVATE ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
-    endif()
+    target_include_directories(${target} PRIVATE ${GCTA_MATH_INCLUDE_DIRS})
     target_link_libraries(${target} gcta::math_abi)
 endfunction()
 

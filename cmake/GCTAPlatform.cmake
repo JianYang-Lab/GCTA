@@ -1,10 +1,29 @@
-# Platform math/backend selection: OpenMP, MKL, Eigen backend and the
-# Apple/Windows flag overrides. Included from the root CMakeLists.txt before
-# any target is created, in the statement order of the original file. The
-# variables computed here (MKL_INCLUDE, VECLIB_INCLUDE_DIR,
-# OPENBLAS_INCLUDE_DIR, ACCELERATE_LIBRARY) are read by src/linalg/
-# CMakeLists.txt, cmake/GCTAModule.cmake consumers and tests/CMakeLists.txt,
-# so they stay in the root scope.
+# Platform selection, included from the root CMakeLists.txt before any target
+# is created. Two independent axes are resolved here and read everywhere else
+# through the variables they set (normal variables in the root scope, so every
+# subdirectory sees them):
+#
+#   GCTA_OS             linux | windows | macos, from CMake's own variables
+#   GCTA_BLAS_BACKEND   the cache entry: mkl | accelerate | openblas, or empty
+#                       for the platform default (mkl on Linux and Windows,
+#                       accelerate on macOS)
+#   GCTA_MATH_BACKEND   the resolved backend, never empty
+#
+# The combination table at the end of this file is the single place that knows
+# which OS x backend pairs are valid and what each one compiles, links and
+# includes. OpenMP, zlib, GSL and the install rules depend on the operating
+# system alone and stay keyed on APPLE/WIN32/LINUX where they live; nothing
+# outside the table may derive a math-library decision from an OS test.
+
+if(APPLE)
+    set(GCTA_OS "macos")
+elseif(WIN32)
+    set(GCTA_OS "windows")
+elseif(LINUX)
+    set(GCTA_OS "linux")
+else()
+    message(FATAL_ERROR "GCTA supports Linux, Windows and macOS; CMAKE_SYSTEM_NAME is '${CMAKE_SYSTEM_NAME}'")
+endif()
 
 if(APPLE)
     # Use manual flags for OpenMP with Apple Clang
@@ -17,15 +36,6 @@ if(APPLE)
     set(OpenMP_omp_LIBRARY "/opt/homebrew/opt/libomp/lib/libomp.dylib")
 endif()
 
-if(LINUX)
-    if(NOT MKL_DIR)
-        set(MKL_DIR "/opt/intel/mkl/lib/intel64/cmake/mkl")
-    endif()
-    set(MKL_INTERFACE "lp64")
-    set(MKL_THREADING "gnu_thread")
-    find_package(MKL REQUIRED)
-endif()
-
 if(WIN32)
     set(OpenMP_omp_LIBRARY "${LLVM_ROOT}/lib/libomp.lib")
     set(OpenMP_C_FLAGS "-fopenmp")
@@ -33,28 +43,110 @@ if(WIN32)
     set(OpenMP_CXX_FLAGS "-fopenmp")
     set(OpenMP_CXX_LIB_NAMES "omp")
     set(OpenMP_CXX_INCLUDE_DIR "${LLVM_ROOT}/lib/clang/20/include")
-
-    if(NOT MKL_DIR)
-        set(MKL_DIR "C:/Program Files (x86)/Intel/oneAPI/mkl/latest")
-    endif()
-    set(MKL_INTERFACE "lp64")
-    find_package(MKL REQUIRED)
 endif()
 
 find_package(OpenMP REQUIRED)
 
-if(APPLE)
-    # For Eigen backend, OpenBLAS, LAPACK
-    # Get macOS SDK path
+# The math-library backend. An empty GCTA_BLAS_BACKEND selects the platform
+# default; any other value must name a known backend and pair with the OS
+# through a row of the combination table below, so an unsupported pair fails
+# here instead of falling back to another backend silently.
+set(GCTA_BLAS_BACKEND "" CACHE STRING "Math library backend: mkl, accelerate or openblas; empty selects the platform default")
+set_property(CACHE GCTA_BLAS_BACKEND PROPERTY STRINGS mkl accelerate openblas)
+if(GCTA_OS STREQUAL "macos")
+    set(GCTA_DEFAULT_BACKEND "accelerate")
+else()
+    set(GCTA_DEFAULT_BACKEND "mkl")
+endif()
+if(NOT GCTA_BLAS_BACKEND)
+    set(GCTA_MATH_BACKEND "${GCTA_DEFAULT_BACKEND}")
+elseif(GCTA_BLAS_BACKEND MATCHES "^(mkl|accelerate|openblas)$")
+    set(GCTA_MATH_BACKEND "${GCTA_BLAS_BACKEND}")
+else()
+    message(FATAL_ERROR "unknown GCTA_BLAS_BACKEND '${GCTA_BLAS_BACKEND}'; expected mkl, accelerate or openblas, or empty for the platform default")
+endif()
+
+set(GCTA_COMBINATIONS linux+mkl windows+mkl macos+accelerate)
+set(GCTA_COMBINATION "${GCTA_OS}+${GCTA_MATH_BACKEND}")
+if(NOT GCTA_COMBINATION IN_LIST GCTA_COMBINATIONS)
+    string(REPLACE ";" ", " GCTA_SUPPORTED_COMBINATIONS "${GCTA_COMBINATIONS}")
+    message(FATAL_ERROR
+        "unsupported platform combination ${GCTA_COMBINATION}: GCTA_BLAS_BACKEND='${GCTA_BLAS_BACKEND}' on ${GCTA_OS}. "
+        "Supported combinations (<os>+<backend>) are ${GCTA_SUPPORTED_COMBINATIONS}. "
+        "Leave GCTA_BLAS_BACKEND empty to build the default for ${GCTA_OS}, "
+        "${GCTA_OS}+${GCTA_DEFAULT_BACKEND}.")
+endif()
+
+if(GCTA_MATH_BACKEND STREQUAL "mkl")
+    # Every BLAS and LAPACK call passes int indexes, which is MKL's LP64 interface.
+    set(MKL_INTERFACE "lp64")
+    if(GCTA_OS STREQUAL "linux")
+        if(NOT MKL_DIR)
+            set(MKL_DIR "/opt/intel/mkl/lib/intel64/cmake/mkl")
+        endif()
+        # The GCC-built Linux binaries pair MKL with the GNU OpenMP threading layer.
+        set(MKL_THREADING "gnu_thread")
+    elseif(GCTA_OS STREQUAL "windows")
+        if(NOT MKL_DIR)
+            set(MKL_DIR "C:/Program Files (x86)/Intel/oneAPI/mkl/latest")
+        endif()
+    endif()
+    find_package(MKL REQUIRED)
+elseif(GCTA_MATH_BACKEND STREQUAL "accelerate")
+    # Get macOS SDK path: the Accelerate headers live inside it.
     execute_process(
         COMMAND xcrun --sdk macosx --show-sdk-path
         OUTPUT_VARIABLE MACOSX_SDK_PATH
         OUTPUT_STRIP_TRAILING_WHITESPACE)
     set(VECLIB_INCLUDE_DIR "${MACOSX_SDK_PATH}/System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/Headers")
     set(OPENBLAS_INCLUDE_DIR "/opt/homebrew/opt/openblas/include")
-
     find_library(ACCELERATE_LIBRARY Accelerate)
+    if(NOT ACCELERATE_LIBRARY)
+        message(FATAL_ERROR "the Accelerate framework was not found")
+    endif()
 endif()
+
+# The combination table. One row per supported pair; each row states what the
+# pair compiles, links and includes, relative to the directory that owns the
+# sources (src/infra for the numeric backend, src/linalg for the folded
+# operator). A pair listed in GCTA_COMBINATIONS must have a row here.
+if(GCTA_COMBINATION STREQUAL "linux+mkl")
+    set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
+    set(GCTA_MATH_LINK_LIBRARIES MKL::MKL)
+    set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
+    set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
+    set(GCTA_FOLDED_SOURCE backends/cpu/HostFolded.cpp)
+elseif(GCTA_COMBINATION STREQUAL "windows+mkl")
+    set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
+    set(GCTA_MATH_LINK_LIBRARIES MKL::MKL)
+    set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
+    set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
+    set(GCTA_FOLDED_SOURCE backends/cpu/HostFolded.cpp)
+elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
+    set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_BLAS)
+    set(GCTA_MATH_LINK_LIBRARIES ${ACCELERATE_LIBRARY})
+    set(GCTA_MATH_INCLUDE_DIRS ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
+    set(GCTA_NUMERIC_BACKEND_SOURCE backends/apple/numeric_backend.cpp)
+    # K23 (docs/development/known_issues.md): Eigen's own kernels miscompute
+    # the folded panel products with Apple Clang, so they go through the BLAS.
+    set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedApple.cpp)
+else()
+    message(FATAL_ERROR "${GCTA_COMBINATION} has no row in the combination table (cmake/GCTAPlatform.cmake)")
+endif()
+
+# Resolves implementation files selected by a platform axis, given relative to
+# base_dir, and fails at configure time when one is missing, so a gap surfaces
+# before link time on a platform nobody can test.
+function(gcta_axis_sources out_var base_dir)
+    set(sources)
+    foreach(source ${ARGN})
+        if(NOT EXISTS "${base_dir}/${source}")
+            message(FATAL_ERROR "${GCTA_COMBINATION}: missing implementation file ${base_dir}/${source}")
+        endif()
+        list(APPEND sources ${source})
+    endforeach()
+    set(${out_var} "${sources}" PARENT_SCOPE)
+endfunction()
 
 # The math backend ABI as one link-time seam. Every target that can
 # instantiate an Eigen kernel links gcta::math_abi so the backend choice is
@@ -72,30 +164,15 @@ endif()
 # included <mkl.h> before Eigen) uniformly across every TU.
 add_library(gcta_math_abi INTERFACE)
 add_library(gcta::math_abi ALIAS gcta_math_abi)
-if(LINUX)
-    target_compile_definitions(gcta_math_abi INTERFACE EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
-elseif(WIN32)
-    target_compile_definitions(gcta_math_abi INTERFACE EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
-else()
-    target_compile_definitions(gcta_math_abi INTERFACE EIGEN_USE_BLAS)
-endif()
-if(NOT APPLE)
-    target_link_libraries(gcta_math_abi INTERFACE MKL::MKL)
-else()
-    target_link_libraries(gcta_math_abi INTERFACE ${ACCELERATE_LIBRARY})
-endif()
+target_compile_definitions(gcta_math_abi INTERFACE ${GCTA_MATH_EIGEN_DEFINITIONS})
+target_link_libraries(gcta_math_abi INTERFACE ${GCTA_MATH_LINK_LIBRARIES})
 
-# Applied from the root CMakeLists.txt once every project target exists;
-# mirrors the original post-target Apple block statement for statement, with
-# the direct Accelerate links routed through gcta::math_abi. Reads
-# VECLIB_INCLUDE_DIR, OPENBLAS_INCLUDE_DIR and ACCELERATE_LIBRARY from the
-# calling (root) scope, and ${targets} is passed by name like targets_includes.
+# Applied from the root CMakeLists.txt once every project target exists.
+# Apple Clang needs every target to link the Homebrew OpenMP runtime; the math
+# backend itself travels through gcta::math_abi on every OS. ${targets} is
+# passed by name, like targets_includes.
 function(gcta_platform_apple_post_targets targets)
-    targets_includes(${targets} ${VECLIB_INCLUDE_DIR})
-    targets_includes(${targets} ${OPENBLAS_INCLUDE_DIR})
-
     foreach(target IN LISTS ${targets})
         target_link_libraries(${target} OpenMP::OpenMP_CXX)
-        target_link_libraries(${target} gcta::math_abi)
     endforeach()
 endfunction()

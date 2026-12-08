@@ -4,7 +4,7 @@
 # them. Every project module is created through gcta_add_module so warning
 # policy and the common include directories are applied consistently, and
 # each target registers itself in the GCTA_MODULE_TARGETS global property for
-# the root post-target composition (zstd/zlib/GSL includes, Apple behavior,
+# the root post-target composition (zstd/zlib/GSL includes, Apple OpenMP,
 # install). External dependencies that only one module uses are linked by
 # that module's own CMakeLists.txt.
 
@@ -21,15 +21,12 @@ function(gcta_add_module target)
 
     target_include_directories(${target} PUBLIC
         ${COMMON_INCLUDES}
-        ${MKL_INCLUDE})
+        ${GCTA_MATH_INCLUDE_DIRS})
 
     target_link_libraries(${target}
         Boost::algorithm Boost::math
-        Eigen3::Eigen)
-
-    if(NOT APPLE)
-        target_link_libraries(${target} gcta::math_abi)
-    endif()
+        Eigen3::Eigen
+        gcta::math_abi)
 
     set_property(GLOBAL APPEND PROPERTY GCTA_MODULE_TARGETS ${target})
 endfunction()
