@@ -375,7 +375,7 @@ def check_errors(gcta, work):
         ],
     )
     console = (work / "prior_sum.console").read_text(encoding="utf-8")
-    assert "--reml-priors. The sum of all prior values should not exceed 1.0." in console
+    assert "--priors. The sum of all prior values should not exceed 1.0." in console
 
     expect_error(
         gcta,

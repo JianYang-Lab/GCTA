@@ -68,14 +68,14 @@ reml_analysis::Result<Scalar> reml_analysis::run(const Input<Scalar>& input) {
         input.component_indices_.size() - (input.bivariate_ ? 0 : 1);
     if (prior_proportions_given && input.prior_proportions_.size() < required_priors) {
         std::stringstream errmsg;
-        errmsg << "in option --reml-priors. There are "
+        errmsg << "in option --priors. There are "
                << input.component_indices_.size() << " variance components. At least "
                << required_priors << " prior values should be specified.";
         LOGGER.e(0, errmsg.str());
     }
     if (prior_variances_given && input.prior_variances_.size() < required_priors) {
         std::stringstream errmsg;
-        errmsg << "in option --reml-priors-var. There are "
+        errmsg << "in option --priors-var. There are "
                << input.component_indices_.size() << " variance components. At least "
                << required_priors << " prior values should be specified.";
         LOGGER.e(0, errmsg.str());

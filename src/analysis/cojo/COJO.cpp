@@ -406,7 +406,7 @@ void cojo::joint(const Input<Scalar>& input, const std::vector<int>& indices,
                  Vector<Scalar>& effects, Vector<Scalar>& standard_errors, Vector<Scalar>& pvalues) {
     if (input.sample_size_weighted_ld_.cols() < 1) {
         if (!input.initialize_b_(indices)) {
-            LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
+            LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the cojo select command to remove one of each pair of highly correlated SNPs.");
         }
     }
 
@@ -445,7 +445,7 @@ void cojo::conditional(const Input<Scalar>& input, const std::vector<int>& selec
     if (selected.size() < 1) LOGGER.e(0, "Warning, this should not happend");
     if (input.sample_size_weighted_ld_.cols() < 1) {
         if (!input.initialize_b_(selected)) {
-            LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
+            LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the cojo select command to remove one of each pair of highly correlated SNPs.");
         }
     }
     if (input.sample_size_weighted_reference_ld_.cols() < 1) input.initialize_z_(selected);

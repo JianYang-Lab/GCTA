@@ -29,7 +29,7 @@ std::vector<int> reml_reduced_model::select_components(
         reduced.erase(reduced.begin() + drop[i] - 1);
     }
     if (full_indices.size() == reduced.size()) {
-        LOGGER.e(0, "no component has been dropped from the model. Please check the --reml-lrt option.");
+        LOGGER.e(0, "no component has been dropped from the model. Please check the --lrt option.");
     }
     return reduced;
 }

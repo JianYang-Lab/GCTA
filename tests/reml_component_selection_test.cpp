@@ -234,7 +234,7 @@ bool test_fatal_drops(const std::filesystem::path& directory) {
         std::vector<int> drop;
         const std::string expected =
             "Error: no component has been dropped from the model. Please check "
-            "the --reml-lrt option.\n"
+            "the --lrt option.\n"
             "An error occurs, please check the options or data\n";
         return expect_fatal(directory, [&]() { reml_reduced_model::select_components(full, drop); }, expected, "empty drop");
     }

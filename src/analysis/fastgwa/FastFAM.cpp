@@ -382,19 +382,19 @@ FastFAM::FastFAM(const Options& options) {
     // order; the adapter performs the same checks on the raw flags. Arity
     // checks on the raw option map stay adapter-only.
     if (options.mode_ == Mode::Grammar && options.grm_sparse_prefix_.empty()) {
-        LOGGER.e(0, "--fastGWA-mlm only works with --grm-sparse.");
+        LOGGER.e(0, "the fastgwa mlm command only works with --grm-sparse.");
     }
     if (options.mode_ == Mode::Binary && options.grm_sparse_prefix_.empty()) {
-        LOGGER.e(0, "--fastGWA-mlm-binary only works with --grm-sparse.");
+        LOGGER.e(0, "the fastgwa binary command only works with --grm-sparse.");
     }
     if (options.save_residual_ && options.mode_ != Mode::Grammar) {
-        LOGGER.e(0, "--save-fastGWA-mlm-residual can only work with --fastGWA-mlm.");
+        LOGGER.e(0, "--save-residual can only work with the fastgwa mlm command.");
     }
     if (options.mode_ == Mode::Exact && options.grm_sparse_prefix_.empty()) {
-        LOGGER.e(0, "--fastGWA-mlm-exact only works with --grm-sparse.");
+        LOGGER.e(0, "the fastgwa exact command only works with --grm-sparse.");
     }
     if (options.mode_ == Mode::LR && !options.grm_sparse_prefix_.empty()) {
-        LOGGER.e(0, "--fastGWA-lr is incompatible with --grm-sparse.");
+        LOGGER.e(0, "the fastgwa lr command is incompatible with --grm-sparse.");
     }
 
     // Instance view of the typed options under the legacy keys. Doubles are
@@ -501,7 +501,7 @@ FastFAM::FastFAM(const Options& options) {
     }
     if (options_.find("regiontest") != options_.end()) {
         if (options_["model_file"] == "") {
-            LOGGER.e(0, "set based test can only be applied to the 2nd step with the --load-model flag.");
+            LOGGER.e(0, "set based test can only be applied to the 2nd step with the fastgwa load-model command.");
         }
         // The burden test reads the saved GLMM state; the linear-model
         // .mdl.bin flavor cannot serve it, and the pinned reference crashed
@@ -3063,7 +3063,7 @@ void FastFAM::process_main(const Options& options) {
         return;
     }
     if (ffam.options_.find("model_only") != ffam.options_.end()) {
-        LOGGER.i(0, "Use \"--load-model " + ffam.options_["out"] + "\" to load the model file for further analysis.");
+        LOGGER.i(0, "Use \"gcta64 fastgwa load-model " + ffam.options_["out"] + "\" to load the model file for further analysis.");
         LOGGER << "Note: the sample IDs (FID IID) in the model file must also present in the genotype file for further association step." << std::endl;
         return;
     }

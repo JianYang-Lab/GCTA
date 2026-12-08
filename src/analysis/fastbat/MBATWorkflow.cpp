@@ -100,9 +100,9 @@ void MBATWorkflow::run_gene() {
     LOGGER << "\nRunning mBAT-combo analysis for " << mapped << " gene(s) ..." << std::endl;
 
     LOGGER << "For computing fastBAT test statistics, SNPs are pruned with LD rsq cutoff of = " << options_.ld_cutoff_ * options_.ld_cutoff_
-           << " (set by --fastBAT-ld-cutoff 0.9 as default)." << std::endl;
+           << " (set by --ld-cutoff 0.9 as default)." << std::endl;
     LOGGER << "For computing mBAT test statistics, top principal components are selected to explain at least " << options_.svd_gamma_ * 100
-           << "% of variance in LD (set by --mBAT-svd-gamma 0.9 as default)." << std::endl;
+           << "% of variance in LD (set by --svd-gamma 0.9 as default)." << std::endl;
     std::vector<std::string> min_snp_name(mapped);
     std::vector<double> min_snp_pval(mapped);
     std::vector<int> snp_num_in_gene(mapped);
@@ -298,9 +298,9 @@ void MBATWorkflow::run_set() {
     LOGGER << "\nRunning mBAT-combo analysis for " << set_num << " gene(s) ..." << std::endl;
 
     LOGGER << "For computing fastBAT test statistics, SNPs are pruned with LD rsq cutoff of = " << options_.ld_cutoff_ * options_.ld_cutoff_
-           << " (set by --fastBAT-ld-cutoff 0.9 as default)." << std::endl;
+           << " (set by --ld-cutoff 0.9 as default)." << std::endl;
     LOGGER << "For computing mBAT test statistics, top principal components are selected to explain at least " << options_.svd_gamma_ * 100
-           << "% of variance in LD (set by --mBAT-svd-gamma 0.9 as default)." << std::endl;
+           << "% of variance in LD (set by --svd-gamma 0.9 as default)." << std::endl;
 
     std::vector<std::string> min_snp_name(set_num);
     std::vector<double> min_snp_pval(set_num);

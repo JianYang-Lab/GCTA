@@ -375,12 +375,12 @@ void ECOJO::blup(double lambda) {
 
 void run_ecojo_analysis(const EcojoOptions& options) {
     if (options.p_cutoff_ > 0.05 || options.p_cutoff_ <= 0.0) {
-        LOGGER.e(0, "\n  --ecojo-p should be within the range from 0 to 0.05.\n");
+        LOGGER.e(0, "\n  --p-cutoff should be within the range from 0 to 0.05.\n");
     }
     if (options.collinear_ > 1.0 || options.collinear_ < 0.01) {
-        LOGGER.e(0, "\n --ecojo-collinear should be within the range from 0.01 to 0.99.\n");
+        LOGGER.e(0, "\n --collinearity should be within the range from 0.01 to 0.99.\n");
     }
-    if (!options.summary_file_given_) LOGGER.e(0, "please specify the EWAS summary data with --ecojo.");
+    if (!options.summary_file_given_) LOGGER.e(0, "please specify the EWAS summary data as the summary-file argument.");
 
     ECOJO ecojo(options.out_);
     if (options.expression_file_given_) {
@@ -391,7 +391,7 @@ void run_ecojo_analysis(const EcojoOptions& options) {
             ecojo.select(options.p_cutoff_, options.collinear_);
         } else {
             if (options.lambda_ < 0.01 || options.lambda_ > 0.99) {
-                LOGGER.e(0, "\n --ecojo-blup should be within the range from 0.01 to 0.99.\n");
+                LOGGER.e(0, "\n lambda should be within the range from 0.01 to 0.99.\n");
             }
             ecojo.blup(options.lambda_);
         }
@@ -403,7 +403,7 @@ void run_ecojo_analysis(const EcojoOptions& options) {
     ecojo.load_correlation(options.correlation_file_);
     ecojo.read_summary(options.summary_file_);
     if (options.lambda_ < 0.01 || options.lambda_ > 0.99) {
-        LOGGER.e(0, "\n --ecojo-blup should be within the range from 0.01 to 0.99.\n");
+        LOGGER.e(0, "\n lambda should be within the range from 0.01 to 0.99.\n");
     }
     ecojo.blup(options.lambda_);
 }

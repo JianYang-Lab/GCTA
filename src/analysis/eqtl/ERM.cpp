@@ -164,7 +164,7 @@ void ERM::write(const std::string& prefix, bool binary) const {
 void run_erm_analysis(const ErmOptions& options) {
     if (!options.expression_file_given_) LOGGER.e(0, "please specify the expression data with --efile.");
     if (options.algorithm_ < 1 || options.algorithm_ > 3) {
-        LOGGER.e(0, "\n --make-erm-alg should be 1, 2 or 3.\n");
+        LOGGER.e(0, "\n --algorithm should be 1, 2 or 3.\n");
     }
     ExpressionData data(options.expression_file_);
     ERM erm(data, options.algorithm_ - 1);

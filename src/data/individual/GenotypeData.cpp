@@ -1108,7 +1108,7 @@ void GenotypeData::makex_eigen_vector_std(int j, EigenVector& snp_genotypes, boo
 }
 
 void GenotypeData::save_x_mat(bool miss_with_mu, bool std) {
-    if (std && dosage_flag_) LOGGER.e(0, "the --recode-std is invalid for dosage data.");
+    if (std && dosage_flag_) LOGGER.e(0, "the data recode --method std action is invalid for dosage data.");
     if ((miss_with_mu || std) && mu_.empty()) calcu_mu();
     genotype_text_writer::Input input{include_, keep_, snp_1_, snp_2_, geno_dose_, fid_, pid_,
                                       snp_name_, allele1_, ref_a_, mu_, dosage_flag_};

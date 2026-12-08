@@ -32,7 +32,7 @@ void initialize_impl(const std::vector<double>& prior_variances,
                 prior_sum += prior_proportions[pos];
             }
             if (prior_sum > 1.0) {
-                LOGGER.e(0, "\n  --reml-priors. The sum of all prior values for trait 1 should not exceed 1.0.");
+                LOGGER.e(0, "\n  --priors. The sum of all prior values for trait 1 should not exceed 1.0.");
             }
             varcmp[layout.trait1_.back()] = static_cast<Scalar>((1.0 - prior_sum) * trait1_variance);
 
@@ -44,7 +44,7 @@ void initialize_impl(const std::vector<double>& prior_variances,
                 prior_sum += prior_proportions[pos];
             }
             if (prior_sum > 1.0) {
-                LOGGER.e(0, "\n  --reml-priors. The sum of all prior values for trait 2 should not exceed 1.0.");
+                LOGGER.e(0, "\n  --priors. The sum of all prior values for trait 2 should not exceed 1.0.");
             }
             varcmp[layout.trait2_.back()] = static_cast<Scalar>((1.0 - prior_sum) * trait2_variance);
 
@@ -88,7 +88,7 @@ void initialize_impl(const std::vector<double>& prior_variances,
             prior_sum += prior_proportions[i];
         }
         if (prior_sum > 1.0) {
-            LOGGER.e(0, "\n  --reml-priors. The sum of all prior values should not exceed 1.0.");
+            LOGGER.e(0, "\n  --priors. The sum of all prior values should not exceed 1.0.");
         }
         varcmp[layout.component_count_ - 1] = static_cast<Scalar>((1.0 - prior_sum) * trait1_variance);
     } else {

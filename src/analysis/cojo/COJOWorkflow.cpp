@@ -41,7 +41,7 @@ void COJOWorkflow::run_massoc_slct() {
     if (top_snps < 0) top_snps = 1e10;
     else {
         p_cutoff_ = 0.5;
-        LOGGER << "The threshold p-value has been set to 0.5 because of the --cojo-top-SNPs option." << std::endl;
+        LOGGER << "The threshold p-value has been set to 0.5 because of the --top-snps option." << std::endl;
     }
     int i = 0, j = 0;
     std::vector<int> slct, remain;
@@ -268,7 +268,7 @@ bool COJOWorkflow::slct_entry(std::vector<int>& slct, std::vector<int>& remain, 
 
 void COJOWorkflow::slct_stay(std::vector<int>& slct, EigenVector& joint_beta, EigenVector& joint_se, EigenVector& joint_p) {
     if (sample_size_weighted_ld_.cols() < 1) {
-        if (!init_b(slct)) LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the option --cojo-slct to remove one of each pair of highly correlated SNPs.");
+        if (!init_b(slct)) LOGGER.e(0, "there is a collinearity problem of the given list of SNPs.\nYou can try the cojo select command to remove one of each pair of highly correlated SNPs.");
     }
 
     const cojo::BackwardJoint<EigenVector::Scalar> joint_callback =
@@ -486,7 +486,7 @@ void COJOWorkflow::run_massoc_sblup() {
             ofile << snp_name_[include_[j]] << "\t" << ref_a_[include_[j]] << "\t" << statistics_.beta_[j] << "\t" << joint_beta[j] / sqrt(statistics_.genotype_variance_[j]) << std::endl;
         }
         ofile.close();
-    } else LOGGER.e(0, "Jacobi iteration cannot converge. You can increase the maximum number of iterations by the option --massoc-sblup-maxit.");
+    } else LOGGER.e(0, "Jacobi iteration cannot converge.");
 }
 
 bool COJOWorkflow::massoc_sblup(double lambda, EigenVector& joint_beta) {

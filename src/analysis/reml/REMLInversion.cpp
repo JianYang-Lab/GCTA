@@ -57,7 +57,7 @@ bool reml_inversion::invert_v(const std::vector<Matrix<Scalar>>& components,
             for (int j = 0; j < sample_count; j++) inverse(j, j) += diagonal_adjustment;
             // Reuse the method left by the failed attempt, as the legacy retry does.
             if (!invert_square(inverse, logdet, rank, method)) {
-                LOGGER << "Still can't be inverted. Try --reml-alg-inv 2 " << std::endl;
+                LOGGER << "Still can't be inverted. Try --diag-adj 2 " << std::endl;
                 return false;
             }
         } else if (policy.diagonal_adjustment_ == 2) {
@@ -70,7 +70,7 @@ bool reml_inversion::invert_v(const std::vector<Matrix<Scalar>>& components,
         } else if (policy.diagonal_adjustment_ == 0) {
             return false;
         } else {
-            LOGGER.e(0, "the variance-covariance matrix V is not invertible.\nWe may try --reml-alg-inv 1 to add a small constant value to the diagonals or --reml-alg-inv 2 to bend the matrix V.");
+            LOGGER.e(0, "the variance-covariance matrix V is not invertible.\nWe may try --diag-adj 1 to add a small constant value to the diagonals or --diag-adj 2 to bend the matrix V.");
         }
     }
     return true;

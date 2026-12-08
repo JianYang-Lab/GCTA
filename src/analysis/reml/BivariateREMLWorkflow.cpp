@@ -270,7 +270,7 @@ void run_impl(const bivariate_reml_workflow::Options& options) {
     if (case_control2) LOGGER << "for trait #2" << std::endl;
     else prevalence2 = -1.0;
     if ((case_control1 && prevalence1 < -1) || (case_control2 && prevalence2 < -1)) {
-        LOGGER << "Note: we can specify the disease prevalence by the option --reml-bivar-prevalence so that GCTA can transform the variance explained to the underlying liability scale." << std::endl;
+        LOGGER << "Note: we can specify the disease prevalence by the option --prevalence so that GCTA can transform the variance explained to the underlying liability scale." << std::endl;
     }
 
     int pos = 0;

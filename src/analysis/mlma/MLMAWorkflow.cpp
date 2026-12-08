@@ -49,7 +49,7 @@ void MLMAWorkflow::run() {
     if (options_.multi_grm_) grm_flag = false;
     const bool subtract_grm_flag = !options_.subtract_grm_file_.empty();
     if (subtract_grm_flag && options_.multi_grm_) {
-        LOGGER.e(0, "the --mlma-subtract-grm option cannot be used in combination with the --mgrm option.");
+        LOGGER.e(0, "the --subtract-grm option cannot be used in combination with the --mgrm option.");
     }
 
     int quantitative_covariate_count = 0;

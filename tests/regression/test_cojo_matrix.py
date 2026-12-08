@@ -266,7 +266,7 @@ def check_top_snps(gcta, work):
     assert len(names) == 2, names
     assert set(names) <= {f"rs{marker}" for marker in CAUSAL}
     log = output.with_suffix(".log").read_text(encoding="utf-8")
-    assert "The threshold p-value has been set to 0.5 because of the --cojo-top-SNPs option." in log
+    assert "The threshold p-value has been set to 0.5 because of the --top-snps option." in log
     assert "Finally, 2 associated SNPs are selected." in log
     assert all(float(row[12]) < 0.05 for row in rows[1:])
 

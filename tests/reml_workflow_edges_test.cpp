@@ -494,7 +494,7 @@ bool test_bivariate_prevalence_note(const Fixture& fixture) {
     const Run run = capture_run([&]() { bivariate_reml_workflow::run(options); });
     return expect_contains(
         run.console_,
-        "Note: we can specify the disease prevalence by the option --reml-bivar-prevalence",
+        "Note: we can specify the disease prevalence by the option --prevalence",
         "bivariate prevalence note");
 }
 

@@ -237,7 +237,7 @@ reml_optimizer::UnivariateResult run_iteration(
             if (options.allow_constrained_run_) {
                 LOGGER.w(0, "more than half of the variance components are constrained.");
             } else {
-                LOGGER.e(0, "analysis stopped because more than half of the variance components are constrained. The result would be unreliable.\n You may have a try of the option --reml-no-constrain.");
+                LOGGER.e(0, "analysis stopped because more than half of the variance components are constrained. The result would be unreliable.\n You may have a try of the option --no-constrain.");
             }
         }
         if ((options.force_converge_ || options.no_converge_) && previous_log_likelihood > log_likelihood) {
@@ -274,7 +274,7 @@ reml_optimizer::UnivariateResult run_iteration(
             } else if (iteration == options.max_iterations_) {
                 std::stringstream errmsg;
                 errmsg << "Log-likelihood not converged (stop after " << options.max_iterations_
-                       << " iteractions). \nYou can specify the option --reml-maxit to allow for more iterations." << std::endl;
+                       << " iteractions). \nYou can specify the option --maxit to allow for more iterations." << std::endl;
                 if (options.max_iterations_ > 1) LOGGER.e(0, errmsg.str());
             }
         }
