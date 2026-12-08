@@ -3,6 +3,8 @@
 
    Terminal detection and console styles for the logger.
 
+   Developed by Zhili Zheng<zhilizheng@outlook.com>
+
    This file is distributed in the hope that it will be useful,
    but WITHOUT ANY WARRANTY; without even the implied warranty of
    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
