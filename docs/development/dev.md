@@ -20,6 +20,7 @@ The intentional file-level exceptions are:
 
 - `GenotypeGRM.cpp`, `GenotypeMKL.cpp`, and `GenotypeSummary.cpp` implement `GenotypeData` members declared in `include/data/individual/GenotypeData.h`.
 - `SharedLoader.cpp` implements the shared loader operations declared in `include/cli/SharedLoaderOptions.h`.
+- `AssociationRunners.cpp`, `VarianceRunners.cpp`, `GeneticsRunners.cpp`, and `SummaryAndDataRunners.cpp` implement the per-domain typed runners declared in `include/cli/TypedRunners.h` and the family CLI headers.
 - `MROptions.cpp` implements the option helpers declared in `include/analysis/mendelian_randomization/MRAnalysis.h`.
 - `main.cpp` is the executable entry point and has no corresponding header.
 
@@ -50,7 +51,7 @@ other invocation to `cli::run_next`. The dispatch path is:
 ```text
 main()
   -> cli::run_next                         (src/cli/NextCli.cpp)
-  -> the family run_next_* router          (src/cli/TypedRunners.cpp)
+  -> the family run_next_* router          (src/cli/*Runners.cpp)
   -> the family CLI11 parser               (src/cli/<Family>Cli.cpp)
   -> typed loading and analysis/workflow execution
 ```
@@ -58,7 +59,7 @@ main()
 Each family parser produces typed command values plus an explicit help, error,
 or run result. Valid commands prepare the log, thread count and numeric backend,
 then use the shared option and loader code in `NextOptions.cpp`,
-`SharedLoader.cpp` and `TypedRunners.cpp` before calling the owning analysis or
+`SharedLoader.cpp` and `CliRuntime.cpp` before calling the owning analysis or
 workflow. A new command or option must be wired through its family parser and
 runner, with focused parser tests and the applicable regression or capability
 ledger coverage.
@@ -112,7 +113,7 @@ of the tree already calls, so conditional compilation stays in a small set of fi
   `numeric_backend::dsyrk`/`dgemm`.
 - `src/infra/memory_info.cpp`: the process memory counters (`/proc/self/status` on
   Linux, `getrusage` on Apple). The command layer only asks whether the peak counter
-  is readable (`cli::finish_next`), so no platform check appears above infra.
+  is readable (`cli::RuntimeScope`), so no platform check appears above infra.
 - `src/linalg/backends/cpu/`: the CPU kernels. On Apple the folded operator's panel
   products go through `gcta_linalg::gemm` (Accelerate), because Eigen's own vectorized
   kernels miscompute them (K23); the public `SymmetricOperator::apply` interface is

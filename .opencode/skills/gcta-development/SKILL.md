@@ -24,7 +24,7 @@ instructions, naming rules, or API inventories into this file.
 
 | Task | Primary locations to inspect |
 |---|---|
-| Typed command or option | `src/main.cpp`, `src/cli/NextCli.cpp`, the family `*Cli.cpp`, `TypedRunners.cpp`, and the command's tests and ledgers |
+| Typed command or option | `src/main.cpp`, `src/cli/NextCli.cpp`, the family `*Cli.cpp`, the `*Runners.cpp` files and `src/cli/CliRuntime.cpp`, and the command's tests and ledgers |
 | Analysis or workflow | The matching `src/analysis/<family>/` sources, `gcta_workflows`, and numerical or regression tests |
 | Genotype or summary data | `src/data/individual/`, `src/data/summary/`, the matching format readers, and differential tests |
 | Linear algebra | `src/linalg/`, its backend boundary, and numerical or thread-agreement tests |

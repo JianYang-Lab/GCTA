@@ -11101,7 +11101,7 @@
   "shared_runtime_flags": {
     "--verbose": {
       "new_cli": "--verbose",
-      "role": "shared runtime capability registered beside --threads by every typed family that mounts the shared runtime slice: after a successful runner it prints the same 'Peak memory: <mem> GB; Virtual memory: <vmem> GB.' report as the legacy main path (cli::finish_next), default off, and help, usage errors and the independent acat early-exit never print it",
+      "role": "shared runtime capability registered beside --threads by every typed family that mounts the shared runtime slice: after a successful runner it prints the same 'Peak memory: <mem> GB; Virtual memory: <vmem> GB.' report as the legacy main path (cli::RuntimeScope), default off, and help, usage errors and the independent acat early-exit never print it",
       "families": [
         "cojo",
         "data",

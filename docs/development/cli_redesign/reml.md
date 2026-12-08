@@ -270,7 +270,7 @@ Bivariate quirks carried over and recorded:
 ## Typed config mapping
 
 All new CLI options map onto the existing workflow option structs; no
-analysis-layer types are added. The runner lives in `src/cli/TypedRunners.cpp`
+analysis-layer types are added. The runner lives in `src/cli/VarianceRunners.cpp`
 beside the other typed runners and feeds the workflow directly.
 
 Univariate (`univariate_reml_workflow::Options`):

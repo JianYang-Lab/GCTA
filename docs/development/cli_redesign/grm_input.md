@@ -252,7 +252,7 @@ points, moved the partition geometry out of function-local static state, and
 exposes `gcta64 grm build --part/--sparse-cutoff` plus
 `prune-big-k --sparse/--set-value`. The runner resolves the `.part_N_M`
 output suffix before logger creation, initializes threads/BLAS through
-`prepare_next_runtime`, and calls the v2 engine without legacy flag maps or
+`cli::RuntimeScope`, and calls the v2 engine without legacy flag maps or
 the GenotypeData construction loader. Construction-time X-chromosome dosage
 compensation is the distinct `--xchr-dc` option, separate from the
 `grm write --dc` manipulation role. Invalid numeric cutoffs and invalid

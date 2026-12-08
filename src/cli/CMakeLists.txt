@@ -3,14 +3,17 @@
 # it and the data modules share live in gcta_infra's file_utils.
 
 gcta_add_module(gcta_cli SOURCES
+    AssociationRunners.cpp
     BatCli.cpp
     BlupSnpCli.cpp
     CliGuard.cpp
     CliParseUtils.cpp
+    CliRuntime.cpp
     CojoCli.cpp
     DataCli.cpp
     EqtlCli.cpp
     FastGwaCli.cpp
+    GeneticsRunners.cpp
     GrmCli.cpp
     HapmapDistanceCli.cpp
     HeCli.cpp
@@ -24,7 +27,8 @@ gcta_add_module(gcta_cli SOURCES
     RemlOptions.cpp
     SharedLoader.cpp
     SimulationCli.cpp
-    TypedRunners.cpp)
+    SummaryAndDataRunners.cpp
+    VarianceRunners.cpp)
 
 # The gcta_linalg_cpu entry at the end carries the link-time backend
 # selection through the application root: CMake places it in the computed
