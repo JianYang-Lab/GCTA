@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 from bgen import write_bgen
-from gcta_runner import assert_grm_equal, run_gcta
+from gcta_runner import assert_grm_equal, baseline_path, run_gcta
 from plink import synthetic_markers
 
 
@@ -84,7 +84,7 @@ def main():
         help="accepted for uniform typed-test interfaces; the baseline stays the historical oracle",
     )
     args = parser.parse_args()
-    baseline = Path(args.data).parent / "baselines" / "bgen_subset"
+    baseline = baseline_path(args.data, "bgen_subset", write=args.update_baselines)
     single = run_pair(args.gcta, Path(args.work) / "single", 1)
     if args.update_baselines:
         for suffix in ("grm.bin", "grm.N.bin", "grm.id"):
