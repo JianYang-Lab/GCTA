@@ -1,5 +1,7 @@
 #include "cli/HapmapDistanceCli.h"
 
+#include "cli/CliParseUtils.h"
+
 #include <CLI/CLI.hpp>
 
 #include <string>
@@ -17,16 +19,8 @@ HapmapDistanceParseResult parse_hapmap_distance_command(int argc, char* argv[]) 
     add_autosome_num_option(app, command.input_);
     add_threads_option(app, command.runtime_);
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        result.help_text_ = app.help();
+    if (!parse_app_with_help(app, argc, argv, {}, result.exit_code_, result.help_text_,
+                             result.error_message_)) {
         return result;
     }
 

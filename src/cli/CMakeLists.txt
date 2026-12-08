@@ -6,6 +6,7 @@ gcta_add_module(gcta_cli SOURCES
     BatCli.cpp
     BlupSnpCli.cpp
     CliGuard.cpp
+    CliParseUtils.cpp
     CojoCli.cpp
     DataCli.cpp
     EqtlCli.cpp

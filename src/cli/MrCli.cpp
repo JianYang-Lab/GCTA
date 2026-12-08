@@ -1,9 +1,10 @@
-// Parser for the typed `gsmr`/`mtcojo` command tree. It
-// builds a typed cli::MrCommand (the shared slices plus the analysis-layer
-// MROptions) with CLI11 and never serializes canonical legacy argv; the legacy
-// raw-flag path of gcta64 stays byte-identical and untouched.
+// Parser for the typed `gsmr`/`mtcojo` command tree. It builds a typed
+// cli::MrCommand (the shared slices plus the analysis-layer MROptions) with
+// CLI11 and never serializes canonical legacy argv.
 
 #include "cli/MrCli.h"
+
+#include "cli/CliParseUtils.h"
 
 #include <CLI/CLI.hpp>
 
@@ -86,18 +87,7 @@ std::string validate_common(const CLI::App& app, MrCommand& command,
     if (!finite(options.ld_fdr_thresh_)) return "--gsmr-ld-fdr must be a finite value in [0, 1]";
     if (!finite(options.clump_wind_size_)) return "--clump-kb must be a finite value in [0, 1000000]";
     if (!finite(options.clump_r2_thresh_)) return "--clump-r2 must be a finite value in [0, 1]";
-    if (app.get_option("--maf")->count() > 0 && !finite(command.input_.maf_)) {
-        return "--maf must be a finite value in [0, 0.5]";
-    }
-    if (app.get_option("--max-maf")->count() > 0 &&
-        (!finite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0 ||
-         command.input_.max_maf_ > 0.5)) {
-        return "--max-maf must be a finite value in (0, 0.5]";
-    }
-    if (command.input_.max_maf_ > 0.0 && command.input_.maf_ > command.input_.max_maf_) {
-        return "--maf cannot exceed --max-maf";
-    }
-    return "";
+    return validate_maf_options(app, command.input_, true, true);
 }
 
 } // namespace
@@ -158,15 +148,8 @@ MrParseResult parse_mr_command(int argc, char* argv[]) {
     }
     add_threads_option(app, command.runtime_);
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ == 0) result.help_text_ = app.help();
-        else {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-        }
+    if (!parse_app_with_help(app, argc, argv, {}, result.exit_code_, result.help_text_,
+                             result.error_message_)) {
         return result;
     }
 

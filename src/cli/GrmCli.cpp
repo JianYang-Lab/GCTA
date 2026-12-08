@@ -1,8 +1,9 @@
 // Parser for the typed `grm` command tree. It builds a typed
-// cli::GrmCommand with CLI11 and never serializes canonical legacy argv; the
-// legacy raw-flag path of gcta64 stays byte-identical and untouched.
+// cli::GrmCommand with CLI11 and never serializes canonical legacy argv.
 
 #include "cli/GrmCli.h"
+
+#include "cli/CliParseUtils.h"
 
 #include <CLI/CLI.hpp>
 
@@ -206,35 +207,16 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
 
     const std::vector<CLI::App*> actions = {build, convert, write, merge, align, prune_big_k,
                                             pca, cutoff, singleton, unify, subtract};
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.should_run_ = false;
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        const CLI::App* helped = &app;
-        for (const CLI::App* action : actions) {
-            if (action->get_option("--help")->count() > 0) helped = action;
-        }
-        result.help_text_ = helped->help();
+    const std::vector<const CLI::App*> action_help(actions.begin(), actions.end());
+    if (!parse_app_with_help(app, argc, argv, action_help, result.exit_code_, result.help_text_,
+                             result.error_message_)) {
         return result;
     }
 
     CLI::App* used = nullptr;
-    int parsed_actions = 0;
-    for (CLI::App* action : actions) {
-        if (action->parsed()) {
-            used = action;
-            ++parsed_actions;
-        }
-    }
-    if (parsed_actions != 1 || used == nullptr) {
+    if (!find_parsed_subcommand(actions, "grm requires exactly one action", used,
+                                result.error_message_)) {
         result.exit_code_ = 2;
-        result.error_message_ = "grm requires exactly one action";
         return result;
     }
 
@@ -291,13 +273,7 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
         if (error.empty() && build->get_option("--geno")->count() > 0) {
             error = finite_option_error("--geno", command.geno_rate_);
         }
-        if (error.empty() && build->get_option("--maf")->count() > 0 && !std::isfinite(command.input_.maf_)) {
-            error = "--maf must be a finite value in [0, 0.5]";
-        }
-        if (error.empty() && build->get_option("--max-maf")->count() > 0 &&
-            (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
-            error = "--max-maf must be a finite value > 0";
-        }
+        if (error.empty()) error = validate_maf_options(*build, command.input_);
         if (error.empty() && command.use_v2_module_) {
             const std::vector<std::string> legacy_only_options = {
                 "--inbred", "--f3-diagonal", "--subpopulation-file", "--rm-high-ld"};

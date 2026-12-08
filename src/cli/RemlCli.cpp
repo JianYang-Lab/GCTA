@@ -1,8 +1,9 @@
-// Parser for the typed `reml` command tree. It builds a
-// typed cli::RemlCommand with CLI11 and never serializes canonical legacy
-// argv; the legacy raw-flag path of gcta64 stays byte-identical and untouched.
+// Parser for the typed `reml` command tree. It builds a typed
+// cli::RemlCommand with CLI11 and never serializes canonical legacy argv.
 
 #include "cli/RemlCli.h"
+
+#include "cli/CliParseUtils.h"
 
 #include <CLI/CLI.hpp>
 
@@ -11,16 +12,6 @@
 #include <vector>
 
 namespace cli {
-namespace {
-
-std::string non_finite_list_error(const std::string& flag, const std::vector<double>& values) {
-    for (const double value : values) {
-        if (!std::isfinite(value)) return flag + " values must be finite numbers";
-    }
-    return "";
-}
-
-} // namespace
 
 RemlParseResult parse_reml_command(int argc, char* argv[]) {
     RemlParseResult result;
@@ -72,39 +63,16 @@ RemlParseResult parse_reml_command(int argc, char* argv[]) {
                         "Drop the 2x2 positive-definite constraint on the trait correlations");
     add_threads_option(*bivariate, command.runtime_);
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.should_run_ = false;
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        // The help flag is inherited by every action; report the help of the
-        // action that asked for it, or of the command tree itself.
-        const CLI::App* helped = &app;
-        for (const CLI::App* sub : {univariate, bivariate}) {
-            if (sub->get_option("--help")->count() > 0) helped = sub;
-        }
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, {univariate, bivariate}, result.exit_code_,
+                             result.help_text_, result.error_message_)) {
         return result;
     }
 
-    // require_subcommand(1) already rejects zero and multiple actions at the
-    // CLI11 layer; this strict count is the typed-side backstop.
     CLI::App* used = nullptr;
-    int parsed_actions = 0;
-    for (CLI::App* sub : {univariate, bivariate}) {
-        if (sub->parsed()) {
-            used = sub;
-            ++parsed_actions;
-        }
-    }
-    if (parsed_actions != 1 || used == nullptr) {
+    if (!find_parsed_subcommand({univariate, bivariate},
+                                "reml requires exactly one action: univariate or bivariate", used,
+                                result.error_message_)) {
         result.exit_code_ = 2;
-        result.error_message_ = "reml requires exactly one action: univariate or bivariate";
         return result;
     }
 

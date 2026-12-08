@@ -1,26 +1,19 @@
-// Parser for the typed `ld` command tree. It builds a typed
-// cli::LdCommand with CLI11 and never serializes canonical legacy argv; the
-// legacy raw-flag path of gcta64 stays byte-identical and untouched.
+// Parser for the typed `ld` command tree. It builds a typed cli::LdCommand
+// with CLI11 and never serializes canonical legacy argv.
 
 #include "cli/LdCli.h"
+
+#include "cli/CliParseUtils.h"
 
 #include <CLI/CLI.hpp>
 
 #include <cmath>
-#include <cstddef>
 #include <limits>
 #include <string>
 #include <vector>
 
 namespace cli {
 namespace {
-
-// Option counts the cross-option rules need; actions that do not register an
-// option report count 0 so one check list covers every action.
-std::size_t given_count(const CLI::App& app, const std::string& name) {
-    const CLI::Option* option = app.get_option_no_throw(name);
-    return option == nullptr ? 0 : option->count();
-}
 
 // Registration of one `ld blocks` action: the snplist positional plus the
 // bfile-xor-mbfile input rule; dosage inputs are not accepted.
@@ -158,54 +151,30 @@ CLI::App* add_matrix(CLI::App& app, LdCommand& command) {
 // Finiteness re-checks for the given float options: the Range validators
 // cannot see through NaN, and --max-maf/--alpha only have a one-sided rule.
 std::string float_error(const CLI::App& used, const LdCommand& command) {
-    if (given_count(used, "--window-kb") > 0 && !std::isfinite(command.window_kb_)) {
-        return "--window-kb must be a finite value in [1, 20000]";
+    std::string error = non_finite_error(used.get_option_no_throw("--window-kb"),
+                                         "--window-kb must be a finite value in [1, 20000]",
+                                         command.window_kb_);
+    if (error.empty() && given_count(used, "--alpha") > 0 &&
+        (!std::isfinite(command.alpha_) || command.alpha_ <= 0.0)) {
+        error = "--alpha must be a finite value > 0";
     }
-    if (given_count(used, "--alpha") > 0 && (!std::isfinite(command.alpha_) || command.alpha_ <= 0.0)) {
-        return "--alpha must be a finite value > 0";
+    if (error.empty()) {
+        error = non_finite_error(used.get_option_no_throw("--rsq-cutoff"),
+                                 "--rsq-cutoff must be a finite value in [0, 1]",
+                                 command.rsq_cutoff_);
     }
-    if (given_count(used, "--rsq-cutoff") > 0 && !std::isfinite(command.rsq_cutoff_)) {
-        return "--rsq-cutoff must be a finite value in [0, 1]";
+    if (error.empty()) error = validate_maf_options(used, command.input_);
+    if (error.empty()) {
+        error = non_finite_error(used.get_option_no_throw("--imput-rsq"),
+                                 "--imput-rsq must be a finite value in [0, 1]",
+                                 command.dosage_.imput_rsq_);
     }
-    if (given_count(used, "--maf") > 0 && !std::isfinite(command.input_.maf_)) {
-        return "--maf must be a finite value in [0, 0.5]";
+    if (error.empty()) {
+        error = non_finite_error(used.get_option_no_throw("rsq"),
+                                 "prune: <rsq> must be a finite value in [0.0001, 0.9999]",
+                                 command.prune_rsq_);
     }
-    if (given_count(used, "--max-maf") > 0 &&
-        (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
-        return "--max-maf must be a finite value > 0";
-    }
-    if (given_count(used, "--imput-rsq") > 0 && !std::isfinite(command.dosage_.imput_rsq_)) {
-        return "--imput-rsq must be a finite value in [0, 1]";
-    }
-    if (given_count(used, "rsq") > 0 && !std::isfinite(command.prune_rsq_)) {
-        return "prune: <rsq> must be a finite value in [0.0001, 0.9999]";
-    }
-    return "";
-}
-
-// The legacy dosage readers ignore the chromosome filters and cannot serve
-// the dominance coding, so those combinations are usage errors up front.
-std::string dosage_error(const CLI::App& used, const DosageOptionValues& values) {
-    const bool dosage_given = !values.mach_.empty() || !values.mach_gz_.empty() || !values.beagle_.empty();
-    if (!dosage_given) {
-        if (given_count(used, "--imput-rsq") > 0 || given_count(used, "--update-imput-rsq") > 0) {
-            return "--imput-rsq and --update-imput-rsq require dosage input";
-        }
-        return "";
-    }
-    if (given_count(used, "--chr") > 0) {
-        return "--chr is not valid with dosage input: the chromosome filters are inactive "
-               "for dosage data";
-    }
-    if (given_count(used, "--autosome") > 0) {
-        return "--autosome is not valid with dosage input: the chromosome filters are "
-               "inactive for dosage data";
-    }
-    if (given_count(used, "--dominance") > 0) {
-        return "--dominance is not valid with dosage input: the dominance coding needs "
-               "hard-call genotypes";
-    }
-    return "";
+    return error;
 }
 
 // With --score-file the per-SNP LD scores replace the genotype data, so every
@@ -254,46 +223,24 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     auto* max_rsq = add_max_rsq(app, command, values);
     auto* matrix = add_matrix(app, command);
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.should_run_ = false;
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        // The help flag is inherited by every action; report the help of the
-        // action that asked for it, or of the command tree itself.
-        const CLI::App* helped = &app;
-        for (const CLI::App* sub : {blocks, prune, score, score_multi, score_region, max_rsq, matrix}) {
-            if (sub->get_option("--help")->count() > 0) helped = sub;
-        }
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, {blocks, prune, score, score_multi, score_region, max_rsq, matrix},
+                             result.exit_code_, result.help_text_, result.error_message_)) {
         return result;
     }
 
-    // require_subcommand(1) already rejects zero and multiple actions at the
-    // CLI11 layer; this strict count is the typed-side backstop.
     CLI::App* used = nullptr;
-    int parsed_actions = 0;
-    for (CLI::App* sub : {blocks, prune, score, score_multi, score_region, max_rsq, matrix}) {
-        if (sub->parsed()) {
-            used = sub;
-            ++parsed_actions;
-        }
-    }
-    if (parsed_actions != 1 || used == nullptr) {
+    if (!find_parsed_subcommand(
+            {blocks, prune, score, score_multi, score_region, max_rsq, matrix},
+            "ld requires exactly one action: blocks <snp-list>, prune <rsq>, "
+            "score, score-multi <set-list>, score-region [size], max-rsq or matrix",
+            used, result.error_message_)) {
         result.exit_code_ = 2;
-        result.error_message_ = "ld requires exactly one action: blocks <snp-list>, prune <rsq>, "
-                                "score, score-multi <set-list>, score-region [size], max-rsq or matrix";
         return result;
     }
 
     resolve_dosage_input(values, command.dosage_);
     std::string error = float_error(*used, command);
-    if (error.empty()) error = dosage_error(*used, values);
+    if (error.empty()) error = validate_dosage_filters(*used, values);
     if (error.empty()) error = score_file_error(*used);
     if (!error.empty()) {
         result.exit_code_ = 2;

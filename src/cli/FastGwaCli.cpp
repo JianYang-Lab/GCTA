@@ -1,8 +1,9 @@
-// Parser for the typed `fastgwa` command tree. It builds a
-// typed cli::FastGwaCommand with CLI11 and never serializes canonical legacy
-// argv; the legacy raw-flag path of gcta64 stays byte-identical and untouched.
+// Parser for the typed `fastgwa` command tree. It builds a typed
+// cli::FastGwaCommand with CLI11 and never serializes canonical legacy argv.
 
 #include "cli/FastGwaCli.h"
+
+#include "cli/CliParseUtils.h"
 
 #include <CLI/CLI.hpp>
 
@@ -12,21 +13,6 @@
 
 namespace cli {
 namespace {
-
-std::string non_finite_list_error(const std::string& flag, const std::vector<double>& values) {
-    for (const double value : values) {
-        if (!std::isfinite(value)) return flag + " values must be finite numbers";
-    }
-    return "";
-}
-
-// The Range validators cannot see through NaN, so every explicitly given real
-// is re-checked for finiteness; the message names the range the CLI11 check
-// already enforces for finite inputs.
-std::string non_finite_error(const CLI::Option* option, const std::string& message, double value) {
-    if (option->count() > 0 && !std::isfinite(value)) return message;
-    return "";
-}
 
 FastGwaInverseMethod inverse_method_value(const std::string& name) {
     if (name == "llt") return FastGwaInverseMethod::Llt;
@@ -243,39 +229,17 @@ FastGwaParseResult parse_fastgwa_command(int argc, char* argv[]) {
         add_threads_option(*action, command.runtime_);
     }
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.should_run_ = false;
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        // The help flag is inherited by every action; report the help of the
-        // action that asked for it, or of the command tree itself.
-        const CLI::App* helped = &app;
-        for (const CLI::App* sub : {lr, mlm, exact, binary, load_model}) {
-            if (sub->get_option("--help")->count() > 0) helped = sub;
-        }
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, {lr, mlm, exact, binary, load_model},
+                             result.exit_code_, result.help_text_, result.error_message_)) {
         return result;
     }
 
-    // require_subcommand(1) already rejects zero and multiple actions at the
-    // CLI11 layer; this strict count is the typed-side backstop.
     CLI::App* used = nullptr;
-    int parsed_actions = 0;
-    for (CLI::App* sub : {lr, mlm, exact, binary, load_model}) {
-        if (sub->parsed()) {
-            used = sub;
-            ++parsed_actions;
-        }
-    }
-    if (parsed_actions != 1 || used == nullptr) {
+    if (!find_parsed_subcommand(
+            {lr, mlm, exact, binary, load_model},
+            "fastgwa requires exactly one action: lr, mlm, exact, binary or load-model", used,
+            result.error_message_)) {
         result.exit_code_ = 2;
-        result.error_message_ = "fastgwa requires exactly one action: lr, mlm, exact, binary or load-model";
         return result;
     }
 

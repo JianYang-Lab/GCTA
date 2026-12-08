@@ -1,8 +1,9 @@
 #include "cli/PopulationCli.h"
 
+#include "cli/CliParseUtils.h"
+
 #include <CLI/CLI.hpp>
 
-#include <cmath>
 #include <limits>
 #include <string>
 
@@ -15,17 +16,6 @@ void add_shared_options(CLI::App& app, PopulationCommand& command, bool genotype
         add_genotype_input_options(app, command.input_);
     }
     add_threads_option(app, command.runtime_);
-}
-
-std::string shared_float_error(CLI::App& used, const PopulationCommand& command) {
-    if (used.get_option("--maf")->count() > 0 && !std::isfinite(command.input_.maf_)) {
-        return "--maf must be a finite value in [0, 0.5]";
-    }
-    if (used.get_option("--max-maf")->count() > 0 &&
-        (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
-        return "--max-maf must be a finite value > 0";
-    }
-    return "";
 }
 
 } // namespace
@@ -87,39 +77,24 @@ PopulationParseResult parse_population_command(int argc, char* argv[]) {
         add_shared_options(*project, command);
     }
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        const CLI::App* helped = &app;
-        if (load != nullptr && load->get_option("--help")->count() > 0) helped = load;
-        if (project != nullptr && project->get_option("--help")->count() > 0) helped = project;
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, {load, project}, result.exit_code_,
+                             result.help_text_, result.error_message_)) {
         return result;
     }
 
     CLI::App* used = &app;
     if (family == "pc") {
-        if (load->parsed() == project->parsed()) {
+        if (!find_parsed_subcommand(
+                {load, project},
+                "pc requires exactly one action: load <pc-file> or project <project-file> <pc-count>",
+                used, result.error_message_)) {
             result.exit_code_ = 2;
-            result.error_message_ = "pc requires exactly one action: load <pc-file> or project <project-file> <pc-count>";
             return result;
         }
-        if (load->parsed()) {
-            command.action_ = PopulationAction::PcLoad;
-            used = load;
-        } else {
-            command.action_ = PopulationAction::PcProject;
-            used = project;
-        }
+        command.action_ = used == load ? PopulationAction::PcLoad : PopulationAction::PcProject;
     }
 
-    const std::string error = shared_float_error(*used, command);
+    const std::string error = validate_maf_options(*used, command.input_);
     if (!error.empty()) {
         result.exit_code_ = 2;
         result.error_message_ = error;

@@ -3,6 +3,8 @@
 
 #include "cli/EqtlCli.h"
 
+#include "cli/CliParseUtils.h"
+
 #include <CLI/CLI.hpp>
 
 #include <cmath>
@@ -68,19 +70,8 @@ EqtlParseResult parse_eqtl_command(int argc, char* argv[]) {
             ->check(CLI::Range(0.01, 0.99));
     }
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        const CLI::App* helped = &app;
-        if (select != nullptr && select->get_option("--help")->count() > 0) helped = select;
-        if (blup != nullptr && blup->get_option("--help")->count() > 0) helped = blup;
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, {select, blup}, result.exit_code_,
+                             result.help_text_, result.error_message_)) {
         return result;
     }
 
@@ -92,16 +83,9 @@ EqtlParseResult parse_eqtl_command(int argc, char* argv[]) {
         command.erm_.output_binary_ = format == "binary";
     } else {
         CLI::App* used = nullptr;
-        int parsed_actions = 0;
-        for (CLI::App* action : {select, blup}) {
-            if (action->parsed()) {
-                used = action;
-                ++parsed_actions;
-            }
-        }
-        if (parsed_actions != 1 || used == nullptr) {
-            error = "ecojo requires exactly one action: select or blup";
-        } else {
+        if (find_parsed_subcommand({select, blup},
+                                   "ecojo requires exactly one action: select or blup", used,
+                                   error)) {
             command.action_ = used == select ? EqtlAction::EcojoSelect : EqtlAction::EcojoBlup;
             command.ecojo_.action_ = used == select ? EcojoAction::Select : EcojoAction::Blup;
             command.ecojo_.out_ = command.runtime_.out_;

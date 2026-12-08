@@ -3,6 +3,8 @@
 
 #include "cli/DataCli.h"
 
+#include "cli/CliParseUtils.h"
+
 #include <CLI/CLI.hpp>
 
 #include <charconv>
@@ -22,11 +24,6 @@ struct RegionOptionValues {
     std::vector<int> extract_region_bp_;
     std::vector<int> exclude_region_bp_;
 };
-
-std::size_t given_count(const CLI::App& app, const std::string& name) {
-    const CLI::Option* option = app.get_option_no_throw(name);
-    return option == nullptr ? 0 : option->count();
-}
 
 void add_legacy_marker_options(CLI::App& app, DataCommand& command, RegionOptionValues& values) {
     app.add_option("--extract-snp", command.region_.extract_snp_, "Include only this SNP");
@@ -175,16 +172,8 @@ bool has_legacy_marker_filter(const CLI::App& used) {
 }
 
 std::string float_error(const CLI::App& used, const DataCommand& command) {
-    if (given_count(used, "--maf") > 0 &&
-        (!std::isfinite(command.input_.maf_) || command.input_.maf_ < 0.0 ||
-         command.input_.maf_ > 0.5)) {
-        return "--maf must be a finite value in [0, 0.5]";
-    }
-    if (given_count(used, "--max-maf") > 0 &&
-        (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0 ||
-         command.input_.max_maf_ > 0.5)) {
-        return "--max-maf must be a finite value in (0, 0.5]";
-    }
+    std::string error = validate_maf_options(used, command.input_, true);
+    if (!error.empty()) return error;
     if (given_count(used, "--geno") > 0 &&
         (!std::isfinite(command.geno_rate_) || command.geno_rate_ < 0.0 ||
          command.geno_rate_ > 1.0)) {
@@ -382,36 +371,26 @@ DataParseResult parse_data_command(int argc, char* argv[]) {
         {raw_illumina, DataAction::RawIllumina},
         {test_covar, DataAction::TestCovar},
     };
+    std::vector<CLI::App*> action_apps;
+    std::vector<const CLI::App*> action_help;
+    for (const auto& entry : actions) {
+        action_apps.push_back(entry.first);
+        action_help.push_back(entry.first);
+    }
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        const CLI::App* helped = &app;
-        for (const auto& [action, action_id] : actions) {
-            if (action->get_option("--help")->count() > 0) helped = action;
-        }
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, action_help, result.exit_code_,
+                             result.help_text_, result.error_message_)) {
         return result;
     }
 
     CLI::App* used = nullptr;
-    int parsed_actions = 0;
-    for (const auto& [action, action_id] : actions) {
-        if (!action->parsed()) continue;
-        used = action;
-        command.action_ = action_id;
-        ++parsed_actions;
-    }
-    if (parsed_actions != 1 || used == nullptr) {
+    if (!find_parsed_subcommand(action_apps, "data requires exactly one action", used,
+                                result.error_message_)) {
         result.exit_code_ = 2;
-        result.error_message_ = "data requires exactly one action";
         return result;
+    }
+    for (const auto& [action, action_id] : actions) {
+        if (action == used) command.action_ = action_id;
     }
 
     resolve_dosage_input(dosage_values, command.dosage_);

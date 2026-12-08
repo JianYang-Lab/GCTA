@@ -1,12 +1,12 @@
 // Parser for the typed `cojo` command tree. It builds a typed
-// cli::CojoCommand with CLI11 and never serializes canonical legacy argv; the
-// legacy raw-flag path of gcta64 stays byte-identical and untouched.
+// cli::CojoCommand with CLI11 and never serializes canonical legacy argv.
 
 #include "cli/CojoCli.h"
 
+#include "cli/CliParseUtils.h"
+
 #include <CLI/CLI.hpp>
 
-#include <charconv>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -35,39 +35,6 @@ void add_shared_options(CLI::App& sub, CojoCommand& command) {
     add_out_option(sub, command.runtime_);
     add_genotype_input_options(sub, command.input_);
     add_threads_option(sub, command.runtime_);
-}
-
-// Genomic control takes exactly one value, the 'auto' spelling or a finite
-// number in [1, 10]; a bare flag is a usage error like any other missing
-// argument.
-void add_genomic_control(CLI::App& sub, std::vector<std::string>& genomic_control) {
-    sub.add_option("--genomic-control", genomic_control,
-                   "Genomic control: 'auto' or a finite value in [1, 10]")
-        ->expected(1);
-}
-
-std::string genomic_control_error(const std::vector<std::string>& genomic_control,
-                                  CojoCommand& command) {
-    if (genomic_control.empty()) return "";
-    const std::string& value = genomic_control.front();
-    if (value == "auto") {
-        command.genomic_control_ = true;
-        command.genomic_control_value_ = -1.0;
-        return "";
-    }
-    // from_chars with full consumption: unlike std::stod it has no locale
-    // detour, and the finite check rejects the NaN/Inf spellings it accepts.
-    double parsed = 0.0;
-    const char* first = value.data();
-    const char* last = first + value.size();
-    const std::from_chars_result result = std::from_chars(first, last, parsed);
-    if (result.ec != std::errc() || result.ptr != last || !std::isfinite(parsed) ||
-        parsed < 1.0 || parsed > 10.0) {
-        return "--genomic-control must be 'auto' or a finite value in [1, 10]";
-    }
-    command.genomic_control_ = true;
-    command.genomic_control_value_ = parsed;
-    return "";
 }
 
 } // namespace
@@ -99,7 +66,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
         select->add_option("--conditional-output-p", command.conditional_output_threshold_,
                            "Restrict the .cma.cojo output to p-values below this threshold")
             ->check(CLI::Range(0.0, 1.0));
-    add_genomic_control(*select, select_genomic_control);
+    add_genomic_control_option(*select, select_genomic_control);
 
     auto* joint = app.add_subcommand("joint", "Joint analysis of all SNPs in the summary file");
     std::vector<std::string> joint_genomic_control;
@@ -108,7 +75,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
         ->check(CLI::Range(0.01, 0.99));
     joint->add_option("--window-kb", command.window_kb_, "LD window size in Kb")
         ->check(CLI::Range(100, 100000));
-    add_genomic_control(*joint, joint_genomic_control);
+    add_genomic_control_option(*joint, joint_genomic_control);
 
     auto* cond = app.add_subcommand("cond", "Single-SNP association conditional on a given SNP list");
     std::vector<std::string> cond_genomic_control;
@@ -122,7 +89,7 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
     cond->add_option("--conditional-output-p", command.conditional_output_threshold_,
                      "Restrict the .cma.cojo output to p-values below this threshold")
         ->check(CLI::Range(0.0, 1.0));
-    add_genomic_control(*cond, cond_genomic_control);
+    add_genomic_control_option(*cond, cond_genomic_control);
 
     auto* sblup = app.add_subcommand("sblup", "SBLUP effect estimation");
     add_shared_options(*sblup, command);
@@ -130,40 +97,17 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
     sblup->add_option("--window-kb", command.window_kb_, "LD window size in Kb")
         ->check(CLI::Range(100, 100000));
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.should_run_ = false;
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        // The help flag is inherited by every action; report the help of the
-        // action that asked for it, or of the command tree itself.
-        const CLI::App* helped = &app;
-        for (const CLI::App* sub : {select, joint, cond, sblup}) {
-            if (sub->get_option("--help")->count() > 0) helped = sub;
-        }
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, {select, joint, cond, sblup}, result.exit_code_,
+                             result.help_text_, result.error_message_)) {
         return result;
     }
 
-    // require_subcommand(1) already rejects zero and multiple actions at the
-    // CLI11 layer; this strict count is the typed-side backstop.
     CLI::App* used = nullptr;
-    int parsed_actions = 0;
-    for (CLI::App* sub : {select, joint, cond, sblup}) {
-        if (sub->parsed()) {
-            used = sub;
-            ++parsed_actions;
-        }
-    }
-    if (parsed_actions != 1 || used == nullptr) {
+    if (!find_parsed_subcommand(
+            {select, joint, cond, sblup},
+            "cojo requires exactly one action: select, joint, cond <snp-list> or sblup <lambda>",
+            used, result.error_message_)) {
         result.exit_code_ = 2;
-        result.error_message_ =
-            "cojo requires exactly one action: select, joint, cond <snp-list> or sblup <lambda>";
         return result;
     }
 
@@ -198,23 +142,23 @@ CojoParseResult parse_cojo_command(int argc, char* argv[]) {
     if (error.empty() && used != sblup && !std::isfinite(command.collinearity_)) {
         error = "--collinearity must be a finite value in [0.01, 0.99]";
     }
-    if (error.empty() && used->get_option("--maf")->count() > 0 &&
-        !std::isfinite(command.input_.maf_)) {
-        error = "--maf must be a finite value in [0, 0.5]";
-    }
-    if (error.empty() && used->get_option("--max-maf")->count() > 0 &&
-        (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
-        error = "--max-maf must be a finite value > 0";
-    }
+    if (error.empty()) error = validate_maf_options(*used, command.input_);
     if (error.empty() && (used == select || used == cond) &&
         used->get_option("--conditional-output-p")->count() > 0 &&
         !std::isfinite(command.conditional_output_threshold_)) {
         error = "--conditional-output-p must be a finite value in [0, 1]";
     }
     if (error.empty() && used != sblup) {
-        if (used == select) error = genomic_control_error(select_genomic_control, command);
-        else if (used == joint) error = genomic_control_error(joint_genomic_control, command);
-        else error = genomic_control_error(cond_genomic_control, command);
+        if (used == select) {
+            error = parse_genomic_control_option(select_genomic_control, command.genomic_control_,
+                                                 command.genomic_control_value_);
+        } else if (used == joint) {
+            error = parse_genomic_control_option(joint_genomic_control, command.genomic_control_,
+                                                 command.genomic_control_value_);
+        } else {
+            error = parse_genomic_control_option(cond_genomic_control, command.genomic_control_,
+                                                 command.genomic_control_value_);
+        }
     }
     if (!error.empty()) {
         result.exit_code_ = 2;

@@ -1,8 +1,9 @@
-// Parser for the typed `mlma` command tree. It builds a
-// typed cli::MlmaCommand with CLI11 and never serializes canonical legacy
-// argv; the legacy raw-flag path of gcta64 stays byte-identical and untouched.
+// Parser for the typed `mlma` command tree. It builds a typed
+// cli::MlmaCommand with CLI11 and never serializes canonical legacy argv.
 
 #include "cli/MlmaCli.h"
+
+#include "cli/CliParseUtils.h"
 
 #include <CLI/CLI.hpp>
 
@@ -11,16 +12,6 @@
 #include <vector>
 
 namespace cli {
-namespace {
-
-std::string non_finite_list_error(const std::string& flag, const std::vector<double>& values) {
-    for (const double value : values) {
-        if (!std::isfinite(value)) return flag + " values must be finite numbers";
-    }
-    return "";
-}
-
-} // namespace
 
 MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
     MlmaParseResult result;
@@ -59,39 +50,16 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
         add_threads_option(*action, command.runtime_);
     }
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.should_run_ = false;
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        // The help flag is inherited by every action; report the help of the
-        // action that asked for it, or of the command tree itself.
-        const CLI::App* helped = &app;
-        for (const CLI::App* sub : {model, loco}) {
-            if (sub->get_option("--help")->count() > 0) helped = sub;
-        }
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, {model, loco}, result.exit_code_,
+                             result.help_text_, result.error_message_)) {
         return result;
     }
 
-    // require_subcommand(1) already rejects zero and multiple actions at the
-    // CLI11 layer; this strict count is the typed-side backstop.
     CLI::App* used = nullptr;
-    int parsed_actions = 0;
-    for (CLI::App* sub : {model, loco}) {
-        if (sub->parsed()) {
-            used = sub;
-            ++parsed_actions;
-        }
-    }
-    if (parsed_actions != 1 || used == nullptr) {
+    if (!find_parsed_subcommand({model, loco},
+                                "mlma requires exactly one action: model or loco", used,
+                                result.error_message_)) {
         result.exit_code_ = 2;
-        result.error_message_ = "mlma requires exactly one action: model or loco";
         return result;
     }
 
@@ -138,13 +106,7 @@ MlmaParseResult parse_mlma_command(int argc, char* argv[]) {
         // must not silently do nothing.
         error = "--input-format requires a GRM input: pass --grm <prefix> or --mgrm <list>";
     }
-    if (error.empty() && used->get_option("--maf")->count() > 0 && !std::isfinite(command.input_.maf_)) {
-        error = "--maf must be a finite value in [0, 0.5]";
-    }
-    if (error.empty() && used->get_option("--max-maf")->count() > 0 &&
-        (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
-        error = "--max-maf must be a finite value > 0";
-    }
+    if (error.empty()) error = validate_maf_options(*used, command.input_);
     if (error.empty() && priors_var->count() > 0 && fixed_var->count() > 0) {
         // Both spellings fill one value list; the combination is rejected
         // instead of silently concatenated, as in the REML command.

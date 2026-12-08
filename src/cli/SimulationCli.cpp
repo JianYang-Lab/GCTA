@@ -3,6 +3,8 @@
 
 #include "cli/SimulationCli.h"
 
+#include "cli/CliParseUtils.h"
+
 #include <CLI/CLI.hpp>
 
 #include <cmath>
@@ -33,23 +35,19 @@ void add_shared_options(CLI::App& sub, SimulationCommand& command, DosageOptionV
 }
 
 std::string shared_error(const CLI::App& used, const SimulationCommand& command) {
-    if (!std::isfinite(command.heritability_)) return "--hsq must be a finite value in [0, 1]";
-    if (used.get_option("--maf")->count() > 0 && !std::isfinite(command.input_.maf_)) {
-        return "--maf must be a finite value in [0, 0.5]";
-    }
-    if (used.get_option("--max-maf")->count() > 0 &&
-        (!std::isfinite(command.input_.max_maf_) || command.input_.max_maf_ <= 0.0)) {
-        return "--max-maf must be a finite value > 0";
-    }
-    if (command.seed_set_ &&
+    std::string error = non_finite_error(used.get_option("--hsq"),
+                                         "--hsq must be a finite value in [0, 1]",
+                                         command.heritability_);
+    if (error.empty()) error = validate_maf_options(used, command.input_);
+    if (error.empty() && command.seed_set_ &&
         (!std::isfinite(command.seed_) || command.seed_ <= 100.0 ||
          command.seed_ > static_cast<double>(std::numeric_limits<int>::max()))) {
         return "--seed must be a finite value in (100, INT_MAX]";
     }
-    if (command.output_causal_ && !command.em_bayes_b_) {
+    if (error.empty() && command.output_causal_ && !command.em_bayes_b_) {
         return "--output-causal requires --em-bayes-b";
     }
-    return "";
+    return error;
 }
 
 } // namespace
@@ -72,34 +70,16 @@ SimulationParseResult parse_simulation_command(int argc, char* argv[]) {
     cc->add_option("--prevalence", command.prevalence_, "Disease prevalence")
         ->check(CLI::Range(0.0001, 0.5));
 
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& error) {
-        result.exit_code_ = error.get_exit_code();
-        if (result.exit_code_ != 0) {
-            result.exit_code_ = 2;
-            result.error_message_ = error.what();
-            return result;
-        }
-        const CLI::App* helped = &app;
-        for (const CLI::App* sub : {qt, cc}) {
-            if (sub->get_option("--help")->count() > 0) helped = sub;
-        }
-        result.help_text_ = helped->help();
+    if (!parse_app_with_help(app, argc, argv, {qt, cc}, result.exit_code_, result.help_text_,
+                             result.error_message_)) {
         return result;
     }
 
     CLI::App* used = nullptr;
-    int parsed_actions = 0;
-    for (CLI::App* sub : {qt, cc}) {
-        if (sub->parsed()) {
-            used = sub;
-            ++parsed_actions;
-        }
-    }
-    if (parsed_actions != 1 || used == nullptr) {
+    if (!find_parsed_subcommand({qt, cc},
+                                "simu requires exactly one action: qt or cc <cases> <controls>", used,
+                                result.error_message_)) {
         result.exit_code_ = 2;
-        result.error_message_ = "simu requires exactly one action: qt or cc <cases> <controls>";
         return result;
     }
 

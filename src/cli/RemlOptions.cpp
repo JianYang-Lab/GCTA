@@ -1,7 +1,6 @@
 // Shared typed option slices for the new REML commands and their CLI11
 // registration helpers. Pure registration: no logger, no thread state, no
-// data files; the legacy raw-flag path of gcta64 stays byte-identical and
-// untouched.
+// data files.
 
 #include "cli/RemlOptions.h"
 
