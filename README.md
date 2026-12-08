@@ -142,11 +142,15 @@ quirks, and `AGENTS.md` for the build and gate entry points.
 
 ## MCP Server
 
-GCTA provides an MCP (Model Context Protocol) server that exposes all GCTA functionality as tools, allowing AI assistants (Claude, Codex, opencode, etc.) to run GCTA analyses via natural language.
+GCTA provides an MCP (Model Context Protocol) server that exposes all GCTA functionality as tools, allowing AI assistants (Claude, Codex, opencode, etc.) to run GCTA analyses via natural language. Every tool drives the typed CLI (`gcta64 <command> [options]`); the retired raw-flag spelling is no longer accepted.
 
 ### Quick Start
 
+Most system Python installations are externally managed (PEP 668), so install the dependencies in a virtual environment instead of system Python:
+
 ```bash
+python3 -m venv .venv
+. .venv/bin/activate
 python3 -m pip install -r .opencode/gcta-mcp/requirements.txt
 python3 .opencode/gcta-mcp/server.py
 ```
@@ -154,16 +158,18 @@ python3 .opencode/gcta-mcp/server.py
 In a source checkout, the server defaults to `build/Release/gcta64` and the
 source root. Release-package layouts and custom paths are described in the
 MCP README; `GCTA_BINARY_PATH` and `GCTA_WORK_DIR` override the defaults.
+`gcta_check` runs `gcta64 --help` to confirm the binary exposes the typed
+command tree.
 
 ### Configuration
 
-Add the following to your AI tool's MCP configuration, replacing `<GCTA_DIR>` with the full path to the GCTA source checkout:
+Add the following to your AI tool's MCP configuration, replacing `<GCTA_DIR>` with the full path to the GCTA source checkout. Point `command` at the virtual environment's interpreter (or activate the environment in the shell that starts the client):
 
 ```json
 {
   "mcpServers": {
     "gcta": {
-      "command": "python3",
+      "command": "<GCTA_DIR>/.venv/bin/python",
       "args": ["<GCTA_DIR>/.opencode/gcta-mcp/server.py"]
     }
   }
@@ -172,31 +178,31 @@ Add the following to your AI tool's MCP configuration, replacing `<GCTA_DIR>` wi
 
 ### Available Tools
 
-| Tool | Function |
-|------|----------|
-| `gcta_run` | Execute GCTA with arbitrary CLI arguments |
-| `gcta_help` | Get GCTA documentation |
-| `gcta_check` | Check GCTA configuration |
-| `gcta_make_grm` | Construct GRM (Genetic Relationship Matrix) |
-| `gcta_reml` | REML analysis (estimate heritability) |
-| `gcta_bivariate_reml` | Bivariate REML (estimate genetic correlation) |
-| `gcta_hereg` | Haseman-Elston regression |
-| `gcta_pca` | Principal component analysis |
-| `gcta_mlma` | Mixed linear model association |
-| `gcta_cojo` | Conditional and joint analysis |
-| `gcta_gsmr` | GSMR Mendelian randomization |
-| `gcta_mtcojo` | Multi-trait COJO analysis |
-| `gcta_fastgwa` | fastGWA genome-wide association |
-| `gcta_fastbat` | fastBAT gene-based test |
-| `gcta_simu_qt` | Simulate quantitative trait |
-| `gcta_simu_cc` | Simulate case-control phenotype |
-| `gcta_fst` | Fst population differentiation |
-| `gcta_make_bed` | Data management (format conversion, filtering) |
-| `gcta_ld_pruning` | LD pruning |
-| `gcta_ld_score` | LD score calculation |
-| `gcta_acat` | ACAT gene-based test |
-| `gcta_list_files` | List files in working directory |
-| `gcta_read_file` | Read file content |
+| Tool | Typed command | Function |
+|------|---------------|----------|
+| `gcta_run` | any | Execute GCTA with arbitrary typed arguments |
+| `gcta_help` | - | Get GCTA documentation |
+| `gcta_check` | `gcta64 --help` | Check GCTA configuration and the typed command tree |
+| `gcta_make_grm` | `grm build` | Construct GRM (Genetic Relationship Matrix) |
+| `gcta_reml` | `reml univariate` | REML analysis (estimate heritability) |
+| `gcta_bivariate_reml` | `reml bivariate` | Bivariate REML (estimate genetic correlation) |
+| `gcta_hereg` | `he univariate` | Haseman-Elston regression |
+| `gcta_pca` | `grm pca` | Principal component analysis |
+| `gcta_mlma` | `mlma model` / `mlma loco` | Mixed linear model association |
+| `gcta_cojo` | `cojo select` / `joint` / `cond` / `sblup` | Conditional and joint analysis |
+| `gcta_gsmr` | `gsmr` | GSMR Mendelian randomization |
+| `gcta_mtcojo` | `mtcojo` | Multi-trait COJO analysis |
+| `gcta_fastgwa` | `fastgwa lr` / `mlm` / `exact` / `binary` | fastGWA genome-wide association |
+| `gcta_fastbat` | `fastbat gene` / `fastbat set` | fastBAT gene-based test |
+| `gcta_simu_qt` | `simu qt` | Simulate quantitative trait |
+| `gcta_simu_cc` | `simu cc` | Simulate case-control phenotype |
+| `gcta_fst` | `fst` | Fst population differentiation |
+| `gcta_make_bed` | `data make-bed` | Data management (format conversion, filtering) |
+| `gcta_ld_pruning` | `ld prune` | LD pruning |
+| `gcta_ld_score` | `ld score` | LD score calculation |
+| `gcta_acat` | `acat` | ACAT gene-based test |
+| `gcta_list_files` | - | List files in working directory |
+| `gcta_read_file` | - | Read file content |
 
 See `.opencode/gcta-mcp/README.md` for detailed documentation.
 

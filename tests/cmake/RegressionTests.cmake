@@ -469,3 +469,8 @@ gcta_add_regression_test(analysis.ld_oracle.score_adjusted test_ld_oracle.py sco
 gcta_add_regression_test(analysis.ld_oracle.pruning test_ld_oracle.py pruning unit)
 gcta_add_regression_test(analysis.ld_oracle.ld_i test_ld_oracle.py ld_i unit)
 gcta_add_regression_test(analysis.grm_cutoff_oracle test_grm_cutoff_oracle.py cutoff unit)
+
+# The MCP server translates every tool into the typed CLI; the smoke test
+# captures each tool's argv and runs representative families end to end.
+gcta_add_regression_test(mcp.server test_mcp_server.py smoke integration)
+set_tests_properties(mcp.server PROPERTIES TIMEOUT 300)
