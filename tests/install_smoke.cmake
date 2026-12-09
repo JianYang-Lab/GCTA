@@ -39,7 +39,7 @@ endif()
 
 set(installed_gcta "${install_root}${GCTA_INSTALL_TEST_PREFIX}/bin/gcta64")
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
+    COMMAND "${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH --unset=DYLD_LIBRARY_PATH
         "${installed_gcta}"
         grm
         build
@@ -60,3 +60,10 @@ foreach(suffix IN ITEMS grm.bin grm.N.bin grm.id)
     endif()
 endforeach()
 message(STATUS "Installed GCTA ran without LD_LIBRARY_PATH (no static archives under lib)")
+if(APPLE)
+    # The run above only proves that the tree works where it was built: the
+    # executable still names its Homebrew dylibs by absolute path. Making the
+    # tree portable is the work of scripts/mac/build.sh, which is not run
+    # here.
+    message(STATUS "On macOS the installed tree is not self-contained; scripts/mac/build.sh bundles the dylibs into the package")
+endif()

@@ -40,10 +40,10 @@ elseif(WIN32)
         ${MKL_ROOT}/../../compiler/latest/bin/libiomp5md.dll
         DESTINATION bin)
 elseif(APPLE)
-    set(CMAKE_INSTALL_RPATH "@executable_path/../lib")
-    set(CMAKE_BUILD_WITH_INSTALL_RPATH OFF)
-    set(CMAKE_INSTALL_RPATH_USE_LINK_PATH OFF)
-
+    # No install rpath: the executable has none to change, because its
+    # Homebrew dependencies are linked by absolute path, and
+    # scripts/mac/build.sh rewrites them to @executable_path paths inside
+    # the package.
     install(TARGETS gcta64
         RUNTIME DESTINATION bin)
 

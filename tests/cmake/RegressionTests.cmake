@@ -210,7 +210,9 @@ set_tests_properties(linkage.numeric_symbols PROPERTIES SKIP_REGULAR_EXPRESSION 
 gcta_add_regression_test(backend.grm test_backends.py grm integration)
 set_tests_properties(backend.grm PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 
-if(LINUX)
+# Linux and macOS share the runtime-only install contract; the smoke test
+# runs wherever it is registered and says on macOS what it cannot prove.
+if(UNIX)
     add_test(
         NAME install.runtime
         COMMAND ${CMAKE_COMMAND}
