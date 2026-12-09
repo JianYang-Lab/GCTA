@@ -109,6 +109,29 @@ bool test_make_dosage_missing() {
            check_matrix(genotypes, {{1e6f, 0.5f}}, "make dosage missing");
 }
 
+bool test_make_reordered() {
+    Fixture fixture;
+    fixture.include_ = {1, 0};
+    fixture.keep_ = {1, 0};
+    fixture.ref_a_[1] = "G";
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = genotype_matrix::make(fixture.input(), genotypes);
+    return check(have_mis, "reordered missing value was not reported") &&
+           check_matrix(genotypes, {{0.0f, 1.0f}, {1.0f, 1e6f}}, "make reordered genotypes");
+}
+
+bool test_make_dosage_allele_flip() {
+    Fixture fixture;
+    fixture.keep_ = {0};
+    fixture.dosage_ = true;
+    fixture.geno_dose_ = {{0.25f, 1.5f}};
+    fixture.ref_a_[1] = "G";
+    Eigen::MatrixXf genotypes;
+    genotype_matrix::make(fixture.input(), genotypes);
+    return check_matrix(genotypes, {{0.25f, 0.5f}}, "make dosage flipped") &&
+           check(fixture.geno_dose_[0].empty(), "dosage row was not cleared");
+}
+
 bool test_dominance() {
     Fixture fixture;
     Eigen::MatrixXf genotypes;
@@ -135,6 +158,16 @@ bool test_dominance_dosage() {
     return check(!have_mis, "dominance dosage missing value reported") &&
            check_matrix(genotypes, {{0.0f, -1.5f}}, "dominance dosage coding") &&
            check(fixture.geno_dose_[0].empty(), "dominance dosage row was not cleared");
+}
+
+bool test_dominance_reordered() {
+    Fixture fixture;
+    fixture.include_ = {1, 0};
+    fixture.keep_ = {1, 0};
+    fixture.ref_a_[1] = "G";
+    Eigen::MatrixXf genotypes;
+    genotype_matrix::make_dominance(fixture.input(), genotypes);
+    return check_matrix(genotypes, {{0.0f, 0.25f}, {0.25f, 1e6f}}, "dominance reordered genotypes");
 }
 
 } // namespace
@@ -170,6 +203,21 @@ bool test_standardize_dosage() {
                              "standardize dosage values");
 }
 
+bool test_standardize_missing_values() {
+    Fixture fixture;
+    const double scale = std::sqrt(1.0 / (0.25 * (1.0 - 0.5 * 0.25)));
+    Eigen::MatrixXf genotypes(2, 2);
+    genotypes << 1e6f, 2.0f, 0.0f, 1e6f;
+    Eigen::VectorXd sd;
+    genotype_matrix::standardize(fixture.input(), genotypes, sd, false, true);
+    bool ok = check_matrix_near(genotypes, {{1e6, 1.75 * scale}, {-0.25 * scale, 1e6}}, 1e-5,
+                                "standardize keeps a missing value");
+    genotypes << 1e6f, 2.0f, 0.0f, 1e6f;
+    genotype_matrix::standardize(fixture.input(), genotypes, sd, true, true);
+    return ok && check_matrix_near(genotypes, {{0.0, 1.75 * scale}, {-0.25 * scale, 0.0}}, 1e-5,
+                                   "standardize scaled missing values");
+}
+
 bool test_scale_xchr() {
     Fixture fixture;
     Eigen::MatrixXf genotypes(2, 2);
@@ -180,6 +228,20 @@ bool test_scale_xchr() {
     const double scale = std::sqrt(0.5);
     return check_matrix_near(genotypes, {{(1.0 - 0.25) * scale, 0.0}, {-0.25, 0.75}}, 1e-6,
                              "xchr scaling");
+}
+
+bool test_scale_xchr_missing_values() {
+    Fixture fixture;
+    Eigen::MatrixXf genotypes(2, 2);
+    genotypes << 1e6f, 1.0f, 1e6f, 1.0f;
+    genotype_matrix::scale_xchr(fixture.input(), genotypes, false);
+    bool ok = check_matrix_near(genotypes, {{1e6, std::sqrt(0.5)}, {1e6, 1.0}}, 1e-6,
+                                "xchr keeps a missing value");
+    genotypes << 1e6f, 1.0f, 1e6f, 1.0f;
+    genotype_matrix::scale_xchr(fixture.input(), genotypes, true);
+    // Only the male row is touched; the missing value of the other row stays.
+    return ok && check_matrix_near(genotypes, {{0.0, std::sqrt(0.5)}, {1e6, 1.0}}, 1e-6,
+                                   "xchr missing values as zero");
 }
 
 bool test_standardize_dominance() {
@@ -266,12 +328,17 @@ int main() {
     ok = test_make_allele_flip() && ok;
     ok = test_make_dosage_clears_rows() && ok;
     ok = test_make_dosage_missing() && ok;
+    ok = test_make_reordered() && ok;
+    ok = test_make_dosage_allele_flip() && ok;
     ok = test_dominance() && ok;
     ok = test_dominance_observed_zero() && ok;
     ok = test_dominance_dosage() && ok;
+    ok = test_dominance_reordered() && ok;
     ok = test_standardize() && ok;
     ok = test_standardize_dosage() && ok;
+    ok = test_standardize_missing_values() && ok;
     ok = test_scale_xchr() && ok;
+    ok = test_scale_xchr_missing_values() && ok;
     ok = test_standardize_dominance() && ok;
     ok = test_standardize_dominance_accumulates_sd() && ok;
     ok = test_subset() && ok;
