@@ -47,7 +47,7 @@ Install the plink-ng submodule before configuring:
 git submodule update --init
 ```
 
-Most dependencies are fetched by CPM. The current source configuration uses Eigen 3.4.0, Boost 1.86.0, fmt 11.2.0, the zlib 1.3.1 headers, zstd 1.5.6, spdlog 1.15.3, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a Linux backend. On macOS the build uses Apple's Accelerate framework and only takes the OpenBLAS headers from Homebrew.
+Most dependencies are fetched by CPM. The current source configuration uses Eigen 3.4.0, Boost 1.86.0, fmt 11.2.0, the zlib 1.3.1 headers, zstd 1.5.6, spdlog 1.15.3, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework.
 
 The build files cover Linux, macOS, and Windows. The regression suite in this checkout is validated on Linux x86-64. macOS arm64 also builds and runs it, with per-platform baselines and the limitations listed in `docs/build/build.md`; Windows requires separate validation.
 
@@ -144,9 +144,12 @@ Sources and headers use mirrored module directories under `src/` and
 algebra, and infrastructure layers, with module-owned CMake definitions.
 
 See `docs/development/dev.md` for the architecture, typed dispatch, build and
-verification rules, `docs/development/naming.md` for coding style, and
-`docs/development/known_issues.md` for documented defects and preserved legacy
-quirks. `AGENTS.md` is the build and gate entry point.
+verification rules,
+[`docs/development/cli_specs.md`](docs/development/cli_specs.md) for the
+contract of every typed command family, `docs/development/naming.md` for
+coding style, and `docs/development/known_issues.md` for documented defects
+and preserved legacy quirks. [`docs/README.md`](docs/README.md) indexes all
+documentation. `AGENTS.md` is the build and gate entry point.
 [`GLOSSARY.md`](GLOSSARY.md) defines the layer vocabulary,
 [`CONTRIBUTING.md`](CONTRIBUTING.md) collects the contribution workflow,
 [`docs/user/cli_guide.md`](docs/user/cli_guide.md) documents the typed command

@@ -37,7 +37,7 @@ These are intentional for compatibility with the pinned reference binary.
   (`src/analysis/grm/GRM.cpp`) because `GRM::set_construction_options` always
   sets `use_blas`.
 - MCREML seeds its Monte Carlo vectors from
-  `std::chrono::system_clock::now()` (`src/analysis/fastgwa/FastFAM.cpp:1196-1200`,
+  `std::chrono::system_clock::now()` (`src/analysis/fastgwa/FastFAM.cpp:1188-1192`,
   `generate_random`), so a fixed `--seed` alone does not make two processes
   byte-identical. The Linux differential tests therefore preload
   `tests/system_clock_determinism.cpp`, which returns one fixed clock value,

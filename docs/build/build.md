@@ -17,7 +17,7 @@ Initialize the plink-ng submodule before configuring:
 git submodule update --init
 ```
 
-CPM fetches Eigen 3.4.0, Boost 1.86.0, fmt 11.2.0, the zlib 1.3.1 headers, zstd 1.5.6, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time (see the README for why). Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a Linux backend. On macOS the build uses Apple's Accelerate framework and only takes the OpenBLAS headers from Homebrew.
+CPM fetches Eigen 3.4.0, Boost 1.86.0, fmt 11.2.0, the zlib 1.3.1 headers, zstd 1.5.6, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time (see the README for why). Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework.
 
 The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation.
 
@@ -51,10 +51,10 @@ The installed executable finds bundled libraries through `$ORIGIN/../lib`. MKL a
 
 ## macOS
 
-The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. The configuration expects Homebrew `libomp` under `/opt/homebrew/opt/libomp` and the OpenBLAS headers under `/opt/homebrew/opt/openblas`; adjust those paths for other installations.
+The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. The configuration expects Homebrew `libomp` under `/opt/homebrew/opt/libomp`; adjust that path for other installations.
 
 ```sh
-brew install cmake ninja libomp openblas gsl
+brew install cmake ninja libomp gsl
 export CPM_SOURCE_CACHE="$HOME/.cache/CPM"   # optional: reuse the CPM package cache
 cmake --preset release
 cmake --build build/Release -j8
