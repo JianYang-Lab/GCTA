@@ -45,7 +45,7 @@ RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.ver
 }
 
 RuntimeScope::~RuntimeScope() {
-    // The platform-specific counters live in infra/memory_info.cpp; here the
+    // The platform-specific counters live in src/infra/os/<os>/memory_info.cpp; here the
     // report simply depends on the peak resident size being readable, which
     // keeps platform checks out of the command layer.
     if (verbose_ && get_mem_peak_kb() >= 0) {

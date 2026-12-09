@@ -37,7 +37,7 @@ class HostFolded final : public SymmetricOperator<Scalar> {
 
   private:
     /// Multiply the folded matrix by $X=[X_T;X_B]$ without reconstructing $A$.
-    /// The two output blocks are $TX_T+C^TX_B$ and $CX_T+BX_B$. Each 128-row
+    /// The two output blocks are $TX_T+C^TX_B$ and $CX_T+BX_B$. Each 512-row
     /// panel owns disjoint output rows, so OpenMP writes do not race;
     /// selfadjointView supplies the triangle not stored explicitly.
     /// @param[in] mat Matrix $X$ with $n$ rows and any number of independent columns.
