@@ -15,10 +15,12 @@ instructions, naming rules, or API inventories into this file.
    [development guide](../../../docs/development/dev.md).
 2. Before changing code, read the [naming conventions](../../../docs/development/naming.md)
    and [known issues](../../../docs/development/known_issues.md).
-3. For a typed-command change, also read the matching design document under
-   [cli_redesign](../../../docs/development/cli_redesign/) when one exists.
-   Check the design against current source and tests; report any conflict
+3. For a typed-command change, also read the family's section of the
+   [typed CLI family specifications](../../../docs/development/cli_specs.md).
+   Check the specification against current source and tests; report any conflict
    instead of silently choosing between them.
+
+The [documentation index](../../../docs/README.md) lists every page.
 
 ## Task map
 

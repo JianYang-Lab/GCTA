@@ -60,9 +60,11 @@ Each family parser produces typed command values plus an explicit help, error,
 or run result. Valid commands prepare the log, thread count and numeric backend,
 then use the shared option and loader code in `NextOptions.cpp`,
 `SharedLoader.cpp` and `CliRuntime.cpp` before calling the owning analysis or
-workflow. A new command or option must be wired through its family parser and
-runner, with focused parser tests and the applicable regression or capability
-ledger coverage.
+workflow. The contract of every family (inputs, options, artifacts, exit
+codes and test anchors) is in the [typed CLI family specifications](cli_specs.md).
+A new command or option must be wired through its family parser and
+runner, with focused parser tests, the applicable regression or capability
+ledger coverage, and an update of its section there.
 
 There is no raw-flag parser, canonical legacy-flag translation, supported-v2
 flag gate, or fallback dispatcher. Missing and unknown commands, retired raw
@@ -106,22 +108,22 @@ The Linux install rule sets `gcta64`'s install RPATH directly on the target. It 
 Two independent axes select the platform implementations, and the shared code
 carries no conditional compilation over either: the operating system
 (`linux`, `windows`, `macos`) and the math-library backend (`mkl`,
-`accelerate`, `openblas`). The CPU architecture (x86 or arm64) is a fact of
-the build, not a selection axis; only the OpenBLAS runtime override below
-depends on it.
+`accelerate`). The CPU architecture (x86 or arm64) is a fact of the build,
+not a selection axis; only the OpenBLAS runtime override below depends on
+it.
 
 `cmake/GCTAPlatform.cmake` resolves both before any target exists:
 
 - `GCTA_OS` comes from CMake's own variables.
-- `GCTA_BLAS_BACKEND` is the cache entry that selects the backend: `mkl`,
-  `accelerate` or `openblas`, empty for the platform default (`mkl` on Linux
-  and Windows, `accelerate` on macOS). It is a build-time choice and unrelated
-  to `GCTA_NUMERIC_BACKEND`, the environment variable that switches the GRM
-  BLAS at run time.
-- `cmake/GCTAPlatform.cmake` is the single file that knows which OS x
-  backend pairs are valid: `GCTA_COMBINATIONS` lists them, and the combination
-  table holds one row per pair that states what it compiles, links and
-  includes: the Eigen
+- `GCTA_BLAS_BACKEND` is the cache entry that selects the backend, `mkl` or
+  `accelerate`; empty selects the platform default (`mkl` on Linux and
+  Windows, `accelerate` on macOS). It is a build-time choice and unrelated to
+  `GCTA_NUMERIC_BACKEND`, the environment variable whose `openblas` value
+  rebinds the GRM BLAS at run time; `openblas` is a runtime override only,
+  never a build backend.
+- The same file is the single place that knows which OS x backend pairs are
+  valid: `GCTA_COMBINATIONS` lists them, and the combination table holds one
+  row per pair stating what it compiles, links and includes: the Eigen
   definitions and the library carried by `gcta::math_abi`, the backend's
   include directories, the numeric-backend binding, the folded-operator
   variant and the OpenBLAS runtime override. The supported pairs are
@@ -140,14 +142,16 @@ Where a piece of code lives follows from what makes it necessary:
 
 The rules that keep it that way:
 
-- Shared code carries no operating-system or math-library `#if`.
-  `style.audit` (`tests/audit_style.py`) fails on the OS macros, on
-  `GCTA_CPU_x86` and on any `GCTA_ARCH_*` macro in the shared code of
-  `src/infra`, `include/infra`, `src/linalg` and `include/linalg`, that is,
-  outside the axis directories. It does not scan the rest of the tree, where
-  `Geno.cpp` and `GRM.cpp` still gate x86 `popcnt` intrinsics on
-  `GCTA_CPU_x86`. `include/infra/architecture.h` is the one shared header that
-  names `GCTA_CPU_x86`, and only to define it for those callers:
+- Shared code carries no operating-system, architecture or math-library
+  `#if`. `style.audit` (`tests/audit_style.py`) fails on the OS macros, on
+  the raw architecture macros (`__x86_64__`, `__aarch64__` and the other
+  compiler spellings), on `GCTA_CPU_x86` and on any `GCTA_ARCH_*` macro in
+  the shared code of `src/infra`, `include/infra`, `src/linalg` and
+  `include/linalg`, that is, outside the axis directories. It does not scan
+  the rest of the tree, where `Geno.cpp` and `GRM.cpp` still gate x86
+  `popcnt` intrinsics on `GCTA_CPU_x86`. `include/infra/architecture.h` is
+  the one shared header allowed to test the raw architecture macros: it
+  derives `GCTA_ARCH_*` and `GCTA_CPU_x86` from them for those callers, and
   `numeric_backend.h` keeps including that header for them.
 - Every interface has one implementation in each OS directory and one per
   backend. `gcta_axis_sources` resolves the selected files and fails at

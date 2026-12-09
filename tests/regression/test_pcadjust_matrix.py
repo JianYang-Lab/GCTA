@@ -54,7 +54,8 @@ def compare_pc_adjust_artifacts(legacy_prefix, typed_prefix):
     """Byte-compares the QC side effects against the pinned reference.
 
     This matrix deliberately feeds the NA-standard-error row, the NA-dependent
-    missing-ID case population_pc.md excludes from byte-pinning: the reference
+    missing-ID case the population genetics and PC section of
+    docs/development/cli_specs.md excludes from byte-pinning: the reference
     shifts the adjusted .pcadj.cma values by one row on such input, while the
     typed workflow keeps the summary alignment. The QC side effects still
     match byte for byte."""

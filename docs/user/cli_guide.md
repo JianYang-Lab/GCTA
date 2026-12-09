@@ -232,7 +232,7 @@ parser and are not carried over.
   `[1, 100]` and defaults to 22.
 - `--maf` is in `[0, 0.5]`; `--max-maf` is finite and in `(0, 0.5]` on every
   family that accepts both, and `--maf` may not exceed `--max-maf`.
-- The family specification pages in `docs/development/cli_redesign/` are the
+- The [typed CLI family specifications](../development/cli_specs.md) are the
   complete per-command reference for options, defaults, artifacts and error
   contracts.
 

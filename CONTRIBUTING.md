@@ -5,7 +5,8 @@
 Read [`AGENTS.md`](AGENTS.md), [`docs/development/dev.md`](docs/development/dev.md)
 and [`docs/development/naming.md`](docs/development/naming.md). They define the
 build graph, the typed command architecture, the verification gates, and the
-identifier and file rules.
+identifier and file rules. [`docs/README.md`](docs/README.md) indexes all
+documentation.
 
 ## Build prerequisites
 
@@ -97,7 +98,8 @@ require separate validation.
   commits.
 - In the pull request, state what changed, why, which commands ran, and the
   result. Call out anything that could not be verified and why.
-- Update the family specification under `docs/development/cli_redesign/` when a
+- Update the family's section in
+  [`docs/development/cli_specs.md`](docs/development/cli_specs.md) when a
   typed command or option changes, and update
   [`docs/development/known_issues.md`](docs/development/known_issues.md) when a
   documented defect is fixed or a preserved quirk is intentionally changed.

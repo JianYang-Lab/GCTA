@@ -2,14 +2,15 @@
 """Audit the new-CLI capability ledger for every CLI action family.
 
 The ledger (tests/cli_capability_ledger.json) is the machine-readable companion
-of the per-family spec docs under docs/development/cli_redesign/: every entry
-under `families` declares its commands, the mapping of its legacy flags, the
-shared option slice, the key legacy interactions, and the existing oracle
-ctests that pin the underlying behavior, plus the audit metadata (command
-root, legacy flag expectations, required interactions) that keeps this auditor
-family-agnostic. A command may override its target `spelling` for actionless or
-multi-root families and use `positionals` when it takes more than one argument;
-an empty `exactly_one` list represents commands without an exclusive input pair.
+of the family specification docs/development/cli_specs.md, which several
+families may share: every entry under `families` declares its commands, the
+mapping of its legacy flags, the shared option slice, the key legacy
+interactions, and the existing oracle ctests that pin the underlying behavior,
+plus the audit metadata (command root, legacy flag expectations, required
+interactions) that keeps this auditor family-agnostic. A command may override
+its target `spelling` for actionless or multi-root families and use
+`positionals` when it takes more than one argument; an empty `exactly_one` list
+represents commands without an exclusive input pair.
 The audit reuses the parser inventory and ctest inventory of
 audit_cli_ledger.py so all ledgers share one source of truth. Status
 "spec-only" requires the spec to declare its unimplemented state; statuses
