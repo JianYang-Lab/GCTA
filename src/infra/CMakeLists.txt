@@ -16,6 +16,7 @@ gcta_axis_sources(gcta_os_sources "${CMAKE_CURRENT_SOURCE_DIR}"
     os/${GCTA_OS}/environment.cpp
     os/${GCTA_OS}/file_utils.cpp
     os/${GCTA_OS}/memory_info.cpp
+    os/${GCTA_OS}/number_parsing.cpp
     os/${GCTA_OS}/system_info.cpp
     os/${GCTA_OS}/terminal.cpp)
 gcta_axis_sources(gcta_backend_sources "${CMAKE_CURRENT_SOURCE_DIR}"

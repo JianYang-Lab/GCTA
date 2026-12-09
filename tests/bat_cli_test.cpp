@@ -315,6 +315,20 @@ void check_genomic_control_forms(const TempFiles& files) {
               auto_spelling.command_.genomic_control_value_ == -1.0,
           "genomic control: auto spelling");
 
+    // The value is read like std::from_chars: an exponent or a trailing
+    // decimal point is a number, while a leading plus sign or space, a
+    // hexadecimal form, a magnitude out of range and the NaN and infinity
+    // spellings are usage errors.
+    const cli::BatParseResult exponent_form = parse(extend(base, {"--genomic-control", "1e0"}));
+    check(exponent_form.should_run_ && exponent_form.command_.genomic_control_value_ == 1.0,
+          "genomic control: exponent form");
+    const cli::BatParseResult trailing_point = parse(extend(base, {"--genomic-control", "2."}));
+    check(trailing_point.should_run_ && trailing_point.command_.genomic_control_value_ == 2.0,
+          "genomic control: trailing decimal point");
+    for (const std::string& spelling : {"+1.5", " 1.5", "0x1.4p0", "10.0001", "1e400", "inf", "nan", "1,5"}) {
+        expect_usage_error("genomic control value " + spelling, extend(base, {"--genomic-control", spelling}));
+    }
+
     // The new spec takes exactly one value; the legacy bare flag spelling is
     // not carried over.
     expect_usage_error("genomic control bare flag", extend(base, {"--genomic-control"}));

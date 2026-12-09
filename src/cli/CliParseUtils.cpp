@@ -4,13 +4,13 @@
 
 #include "cli/CliParseUtils.h"
 
+#include "infra/number_parsing.h"
+
 #include <CLI/CLI.hpp>
 
-#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <memory>
-#include <system_error>
 #include <utility>
 
 namespace cli {
@@ -191,13 +191,12 @@ std::string parse_genomic_control_option(const std::vector<std::string>& storage
         value = -1.0;
         return "";
     }
-    // from_chars with full consumption: unlike std::stod it has no locale
-    // detour, and the finite check rejects the NaN/Inf spellings it accepts.
+    // Full consumption and no locale detour; the finite check rejects the
+    // NaN/Inf spellings the parser accepts.
     double parsed = 0.0;
     const char* first = text.data();
     const char* last = first + text.size();
-    const std::from_chars_result result = std::from_chars(first, last, parsed);
-    if (result.ec != std::errc() || result.ptr != last || !std::isfinite(parsed) ||
+    if (!infra::parse_double(first, last, parsed) || !std::isfinite(parsed) ||
         parsed < 1.0 || parsed > 10.0) {
         return "--genomic-control must be 'auto' or a finite value in [1, 10]";
     }

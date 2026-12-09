@@ -17,6 +17,8 @@ gcta_add_unit_test(data.snp_set snp_set_test LIBRARIES gcta_data)
 # implementation lives in gcta_infra.
 gcta_add_unit_test(async.buffer async_buffer_test LIBRARIES Threads::Threads gcta_infra)
 
+gcta_add_unit_test(infra.number_parsing number_parsing_test LIBRARIES gcta_infra)
+
 gcta_add_unit_test(geno.lifecycle geno_lifecycle_test
     LIBRARIES geno Pgenlib sqlite3 libzstd Threads::Threads zlib OpenMP::OpenMP_CXX
         ${CMAKE_DL_LIBS}
