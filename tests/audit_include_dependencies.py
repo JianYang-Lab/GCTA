@@ -6,6 +6,10 @@ family, workflow membership, the six legacy per-source targets and the
 linalg layer -- not by basename. The declared link graph is read from every
 project-owned CMake file, including the real gcta64 composition, so
 main.cpp is checked like any other translation unit.
+
+Calls into the inline wrappers of the math backend are held to the same
+standard: the translation unit's target must link gcta::math_abi, which
+carries the backend's headers, definitions and library.
 """
 
 import argparse
@@ -16,6 +20,8 @@ from pathlib import Path
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
 TARGET_LINK_RE = re.compile(r"\btarget_link_libraries\s*\(")
+MODULE_CALL_RE = re.compile(r"^\s*gcta_add_module\(\s*(\w+)", re.MULTILINE)
+FOREACH_RE = re.compile(r"^\s*foreach\(\s*(\w+)\s+([^)]*)\)", re.MULTILINE)
 
 # Headers whose only same-stem sources live in more than one module, or
 # whose implementation is split across sources, state their owner here.
@@ -23,11 +29,33 @@ HEADER_OWNERS = {
     "analysis/mendelian_randomization/MRAnalysis.h": {"gcta_analysis_mendelian_randomization"},
 }
 
+# The link seam of the math backend (cmake/GCTAPlatform.cmake) and the
+# module helper whose targets link it.
+MATH_ABI = "gcta::math_abi"
+MODULE_HELPER = "gcta_add_module"
+
+# The inline wrappers of infra/numeric_backend.h call the selected backend's
+# BLAS/LAPACK routines directly. A translation unit that calls one needs what
+# gcta::math_abi carries, not gcta_infra, whose archive holds only the
+# out-of-line entry points. The wrappers also arrive through other headers,
+# so the calls are read from the translation unit, not from an include line.
+INLINE_BACKEND_SYMBOLS = (
+    "numeric_backend::potrf",
+    "numeric_backend::potri",
+    "numeric_backend::getrf",
+    "numeric_backend::getri",
+    "numeric_backend::geqrf",
+    "numeric_backend::ormqr",
+    "numeric_backend::gemv",
+    "numeric_backend::gemm_call",
+    "numeric_backend::syrk_call",
+)
+
 # These headers also provide macros, templates, or type aliases that do not
 # require their implementation library. Only out-of-line symbol uses do.
 HEADER_LINK_SYMBOLS = {
-    # BlasIndex is an alias and potrf/potri/getrf/getri/geqrf/ormqr/gemv/gemm_call/syrk_call
-    # are inline wrappers of the selected backend.
+    # BlasIndex is an alias and the INLINE_BACKEND_SYMBOLS wrappers are inline,
+    # so only the entry points of gcta_infra tie a caller to that archive.
     "infra/numeric_backend.h": ("numeric_backend::dsyrk", "numeric_backend::dgemm", "numeric_backend::initialize"),
     "infra/matrix_inverse.h": ("matrix_operations::",),
     "analysis/grm/SparseGRM.h": ("read_sparse_grm",),
@@ -125,6 +153,22 @@ def target_link_bodies(text):
         yield body
 
 
+def function_body(text, name):
+    """The body of the CMake function <name>, or None when it is not defined."""
+    match = re.search(rf"^\s*function\(\s*{name}\b[^)]*\)(.*?)^\s*endfunction\(\s*\)", text, re.DOTALL | re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def foreach_lists(text):
+    """Map each foreach() variable of a CMake file to its literal list."""
+    lists = {}
+    for match in FOREACH_RE.finditer(text):
+        items = [item for item in re.split(r"[\s;]+", match.group(2).strip()) if item]
+        if items and items[0] != "IN" and all("$" not in item for item in items):
+            lists[match.group(1)] = items
+    return lists
+
+
 def source_targets(source):
     library_sources = sorted(path for path in (source / "src").rglob("*") if path.suffix in (".cpp", ".c"))
 
@@ -178,6 +222,39 @@ def direct_links(source, targets):
     return links
 
 
+def math_abi_targets(source):
+    """The targets that compile their sources against gcta::math_abi.
+
+    Every module gets it from gcta_add_module, whose definition must still
+    link it. The other targets name it in their own target_link_libraries
+    call, where the target may be the variable of a foreach() loop over a
+    literal list, as for the linalg pair.
+    """
+    targets = set()
+    for path in project_cmake_files(source):
+        cmake = path.read_text(encoding="utf-8")
+        helper = function_body(cmake, MODULE_HELPER)
+        if helper is not None:
+            if not any(MATH_ABI in body.split() for body in target_link_bodies(helper)):
+                raise ValueError(f"{MODULE_HELPER} no longer links {MATH_ABI}")
+            cmake = cmake.replace(helper, "")
+        targets.update(MODULE_CALL_RE.findall(cmake))
+        lists = foreach_lists(cmake)
+        for body in target_link_bodies(cmake):
+            tokens = [token for token in re.split(r"[\s;]+", body.strip()) if token]
+            if MATH_ABI not in tokens:
+                continue
+            variable = re.fullmatch(r"\$\{(\w+)\}", tokens[0])
+            if variable:
+                names = lists.get(variable.group(1))
+                if names is None:
+                    raise ValueError(f"cannot resolve the target '{tokens[0]}' that links {MATH_ABI} in {path.name}")
+            else:
+                names = [tokens[0]]
+            targets.update(names)
+    return targets
+
+
 def link_closure(target, links):
     seen = set()
     pending = list(links[target])
@@ -195,10 +272,22 @@ def audit(source):
     owners, headers = header_owners(source, targets)
     links = direct_links(source, targets)
     closures = {target: link_closure(target, links) for target in links}
+    math_abi = math_abi_targets(source)
     violations = []
 
     for path, target in targets.items():
+        relative = path.relative_to(source)
         text = path.read_text(encoding="utf-8")
+        wrapper = next((symbol for symbol in INLINE_BACKEND_SYMBOLS if symbol in text), None)
+        if wrapper and target not in math_abi:
+            violations.append(
+                (
+                    relative,
+                    text.count("\n", 0, text.index(wrapper)) + 1,
+                    f"target '{target}' calls {wrapper}, but does not link {MATH_ABI}, "
+                    "which carries the backend's headers, definitions and library",
+                )
+            )
         for line_number, line in enumerate(text.splitlines(), start=1):
             match = INCLUDE_RE.match(line)
             if not match:
@@ -214,7 +303,14 @@ def audit(source):
             if not required_targets or target in required_targets:
                 continue
             if required_targets.isdisjoint(closures[target]):
-                violations.append((path, line_number, target, include, sorted(required_targets)))
+                violations.append(
+                    (
+                        relative,
+                        line_number,
+                        f"target '{target}' includes '{include}', but its link closure contains none of: "
+                        f"{', '.join(required_targets)}",
+                    )
+                )
     return violations, len(targets), len(headers)
 
 
@@ -228,12 +324,8 @@ def main():
     except ValueError as error:
         print(f"Include dependency audit failed: {error}", file=sys.stderr)
         return 1
-    for path, line_number, target, include, required_targets in violations:
-        print(
-            f"{path.relative_to(source)}:{line_number}: target '{target}' includes '{include}', "
-            f"but its link closure contains none of: {', '.join(required_targets)}",
-            file=sys.stderr,
-        )
+    for relative, line_number, message in violations:
+        print(f"{relative}:{line_number}: {message}", file=sys.stderr)
     if violations:
         print(f"Include dependency audit failed: {len(violations)} violation(s)", file=sys.stderr)
         return 1
