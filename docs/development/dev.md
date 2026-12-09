@@ -118,8 +118,10 @@ depends on it.
   and Windows, `accelerate` on macOS). It is a build-time choice and unrelated
   to `GCTA_NUMERIC_BACKEND`, the environment variable that switches the GRM
   BLAS at run time.
-- The combination table is the single place that knows which OS x backend
-  pairs are valid and what each one compiles, links and includes: the Eigen
+- `cmake/GCTAPlatform.cmake` is the single file that knows which OS x
+  backend pairs are valid: `GCTA_COMBINATIONS` lists them, and the combination
+  table holds one row per pair that states what it compiles, links and
+  includes: the Eigen
   definitions and the library carried by `gcta::math_abi`, the backend's
   include directories, the numeric-backend binding, the folded-operator
   variant and the OpenBLAS runtime override. The supported pairs are
@@ -138,13 +140,15 @@ Where a piece of code lives follows from what makes it necessary:
 
 The rules that keep it that way:
 
-- Shared code carries no operating-system or math-library `#if`, and
-  `style.audit` (`tests/audit_style.py`) fails on the OS macros and on
-  `GCTA_CPU_x86` used as a backend selector outside the axis directories.
-  `include/infra/architecture.h` is the one shared header that names
-  `GCTA_CPU_x86`, and only to define it: the legacy callers under
-  `src/analysis` still test the macro (ADR 0001), so `numeric_backend.h`
-  keeps including that header for them.
+- Shared code carries no operating-system or math-library `#if`.
+  `style.audit` (`tests/audit_style.py`) fails on the OS macros, on
+  `GCTA_CPU_x86` and on any `GCTA_ARCH_*` macro in the shared code of
+  `src/infra`, `include/infra`, `src/linalg` and `include/linalg`, that is,
+  outside the axis directories. It does not scan the rest of the tree, where
+  the legacy callers under `src/analysis` still test `GCTA_CPU_x86`
+  (ADR 0001). `include/infra/architecture.h` is the one shared header that
+  names `GCTA_CPU_x86`, and only to define it for those callers:
+  `numeric_backend.h` keeps including that header for them.
 - Every interface has one implementation in each OS directory and one per
   backend. `gcta_axis_sources` resolves the selected files and fails at
   configure time when one is missing, so a gap surfaces before link time on a
@@ -171,7 +175,9 @@ What sits behind the interfaces:
   both axes. It lives in `src/infra/backends/openblas/runtime_loader.cpp`, is
   compiled only for Linux + MKL on x86, contains no `#if`, and is reached from
   `numeric_backend::initialize()` through a hook that
-  `backends/openblas/no_override.cpp` leaves empty in every other build.
+  `backends/openblas/no_override.cpp` leaves empty in every other build. The
+  hook is declared in `backends/openblas/runtime_override.h`, which the
+  caller and both definitions include.
 - `include/infra/memory_info.h`, `system_info.h`, `aligned_memory.h`,
   `environment.h`, `terminal.h` and the `infra::` helpers of `file_utils.h`
   (`path_separator`, `end_position`): one interface and one implementation per

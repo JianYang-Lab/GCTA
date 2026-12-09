@@ -54,6 +54,18 @@ These are intentional for compatibility with the pinned reference binary.
   those branches. `gcta_axis_sources` checks at configure time that every
   selected implementation file exists, which catches a missing file but not
   a stale identifier inside one.
+- The macOS build uses Accelerate's LP64 C interface, which the SDK marks
+  deprecated since macOS 13.3: the `cblas_*` calls of the linalg backend ("an
+  updated CBLAS interface supporting ILP64 is available"), the Fortran-style
+  `dsyrk_`/`dgemm_` binding and the CLAPACK `dpotrf_`/`dpotri_` ("the CLAPACK
+  interface is deprecated"). The SDK points to `-DACCELERATE_NEW_LAPACK` for
+  the replacement headers. The project stays on the LP64 interface because
+  the MKL pairs pass the same 32-bit indexes (`numeric_backend::BlasIndex`)
+  and the legacy callers under `src/analysis` use these names. The
+  deprecation warning is suppressed only around the inline
+  `numeric_backend::potrf`/`potri` wrappers in
+  `include/infra/backends/accelerate/blas.h`; the linalg backend and the
+  legacy callers still emit it.
 - Coverage excludes compiler-generated exception edges from branch coverage
   (about 31% of all branches) and exempts the deleting destructor of the
   abstract `ReferenceData` base, which gcov reports as an artifact.

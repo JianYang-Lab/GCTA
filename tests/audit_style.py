@@ -83,15 +83,18 @@ THIRD_PARTY_HEADERS = {
 MKL_ORDER_PREINCLUDES = {"infra/numeric_backend.h", "infra/fortran_blas.h"}
 # Operating-system macros and the macros that select a math library have no
 # place in the shared platform code: CMake selects one implementation per axis
-# value from the axis directories. The CPU detection header may only define
-# its macros; testing one there would be a selection like anywhere else.
+# value from the axis directories. The architecture header may only define
+# GCTA_CPU_x86 (the legacy callers under src/analysis still test it) and use
+# its own GCTA_ARCH_* detection macros; testing a CPU macro there would be a
+# selection like anywhere else.
 PLATFORM_MACRO_RE = re.compile(
     r"\b(__APPLE__|__MACH__|__linux__|__linux|__unix__|_WIN32|_WIN64|WIN32|"
-    r"GCTA_CPU_x86|GCTA_CPU_ARM|EIGEN_USE_MKL_ALL|EIGEN_USE_BLAS|EIGEN_USE_MKL)\b"
+    r"GCTA_CPU_x86|GCTA_CPU_ARM|GCTA_ARCH_\w+|EIGEN_USE_MKL_ALL|EIGEN_USE_BLAS|EIGEN_USE_MKL)\b"
 )
 PLATFORM_ROOTS = ("src/infra/", "include/infra/", "src/linalg/", "include/linalg/")
 AXIS_DIRECTORY_RE = re.compile(r"^(src/infra/os/[^/]+/|src/infra/backends/[^/]+/|include/infra/backends/[^/]+/)")
 ARCHITECTURE_HEADER = "include/infra/architecture.h"
+ARCHITECTURE_MACRO_RE = re.compile(r"\bGCTA_ARCH_\w+\b")
 CPU_DEFINITION_RE = re.compile(r"^\s*#\s*define\s+GCTA_CPU_(x86|ARM)\b")
 
 
@@ -506,8 +509,9 @@ def check_platform_macros(files):
         if not path.startswith(PLATFORM_ROOTS) or AXIS_DIRECTORY_RE.match(path):
             continue
         lines = strip_cpp(pathlib.Path(path).read_text(errors="replace"))
+        detection_header = path == ARCHITECTURE_HEADER
         for index, line in enumerate(lines, 1):
-            if path == ARCHITECTURE_HEADER and CPU_DEFINITION_RE.match(line):
+            if detection_header and (CPU_DEFINITION_RE.match(line) or ARCHITECTURE_MACRO_RE.search(line)):
                 continue
             match = PLATFORM_MACRO_RE.search(line)
             if match:
