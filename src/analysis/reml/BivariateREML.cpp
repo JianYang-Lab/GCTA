@@ -33,11 +33,7 @@ bool comput_inverse_logdet_ldlt(bivariate_reml::Matrix<Scalar>& matrix, double& 
     // MKL's Cholesky decomposition
     int info = 0, int_n = (int)dimension;
     char uplo = 'L';
-#if GCTA_CPU_x86
-    dpotrf(&uplo, &int_n, matrix_mkl, &int_n, &info);
-#else
-    dpotrf_(&uplo, &int_n, matrix_mkl, &int_n, &info);
-#endif
+    numeric_backend::potrf(&uplo, &int_n, matrix_mkl, &int_n, &info);
     if (info < 0) {
         LOGGER.e(0, "Cholesky decomposition failed. Invalid values found in the matrix.\n");
     } else if (info > 0) {
@@ -51,11 +47,7 @@ bool comput_inverse_logdet_ldlt(bivariate_reml::Matrix<Scalar>& matrix, double& 
         }
 
         // Calculate V inverse
-#if GCTA_CPU_x86
-        dpotri(&uplo, &int_n, matrix_mkl, &int_n, &info);
-#else
-        dpotri_(&uplo, &int_n, matrix_mkl, &int_n, &info);
-#endif
+        numeric_backend::potri(&uplo, &int_n, matrix_mkl, &int_n, &info);
         if (info < 0) {
             LOGGER.e(0, "invalid values found in the variance-covariance (V) matrix.\n");
         } else if (info > 0) {
@@ -91,11 +83,7 @@ bool comput_inverse_logdet_lu(bivariate_reml::Matrix<Scalar>& matrix, double& lo
     int lwork = lapack_dimension * lapack_dimension;
     auto* work = new double[dimension * dimension];
     int info;
-#if GCTA_CPU_x86
-    dgetrf(&lapack_dimension, &lapack_dimension, matrix_mkl, &lapack_dimension, ipiv, &info);
-#else
-    dgetrf_(&lapack_dimension, &lapack_dimension, matrix_mkl, &lapack_dimension, ipiv, &info);
-#endif
+    numeric_backend::getrf(&lapack_dimension, &lapack_dimension, matrix_mkl, &lapack_dimension, ipiv, &info);
     if (info < 0) LOGGER.e(0, "LU decomposition failed. Invalid values found in the matrix.\n");
     else if (info > 0) {
         delete[] matrix_mkl;
@@ -110,11 +98,7 @@ bool comput_inverse_logdet_lu(bivariate_reml::Matrix<Scalar>& matrix, double& lo
         }
 
         // Calculate V inverse
-#if GCTA_CPU_x86
-        dgetri(&lapack_dimension, matrix_mkl, &lapack_dimension, ipiv, work, &lwork, &info);
-#else
-        dgetri_(&lapack_dimension, matrix_mkl, &lapack_dimension, ipiv, work, &lwork, &info);
-#endif
+        numeric_backend::getri(&lapack_dimension, matrix_mkl, &lapack_dimension, ipiv, work, &lwork, &info);
         if (info < 0) {
             LOGGER.e(0, "invalid values found in the variance-covariance (V) matrix.\n");
         } else if (info > 0) {

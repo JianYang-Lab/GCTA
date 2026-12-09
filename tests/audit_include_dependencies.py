@@ -26,7 +26,8 @@ HEADER_OWNERS = {
 # These headers also provide macros, templates, or type aliases that do not
 # require their implementation library. Only out-of-line symbol uses do.
 HEADER_LINK_SYMBOLS = {
-    # BlasIndex is an alias and potrf/potri are inline wrappers of the selected backend.
+    # BlasIndex is an alias and potrf/potri/getrf/getri/geqrf/ormqr/gemv/gemm_call/syrk_call
+    # are inline wrappers of the selected backend.
     "infra/numeric_backend.h": ("numeric_backend::dsyrk", "numeric_backend::dgemm", "numeric_backend::initialize"),
     "infra/matrix_inverse.h": ("matrix_operations::",),
     "analysis/grm/SparseGRM.h": ("read_sparse_grm",),

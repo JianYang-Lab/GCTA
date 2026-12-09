@@ -2,9 +2,8 @@
 
 // CPU architecture detection as compile-time macros. Architecture is a fact
 // of the build, not a platform axis: nothing under src/infra or src/linalg
-// branches on these macros. They stay here for the legacy callers under
-// src/analysis that still select BLAS entry points by architecture (ADR 0001),
-// and numeric_backend.h keeps including this header for them.
+// branches on these macros. They stay here for the x86 popcnt/CPUID paths in
+// Geno.cpp and GRM.cpp, and numeric_backend.h keeps including this header.
 
 #if defined(__x86_64__) || (defined(_M_X64) && !defined(_M_ARM64EC)) || defined(__amd64)
   #define GCTA_ARCH_x86_64 1

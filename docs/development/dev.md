@@ -145,8 +145,8 @@ The rules that keep it that way:
   `GCTA_CPU_x86` and on any `GCTA_ARCH_*` macro in the shared code of
   `src/infra`, `include/infra`, `src/linalg` and `include/linalg`, that is,
   outside the axis directories. It does not scan the rest of the tree, where
-  the legacy callers under `src/analysis` still test `GCTA_CPU_x86`
-  (ADR 0001). `include/infra/architecture.h` is the one shared header that
+  `Geno.cpp` and `GRM.cpp` still gate x86 `popcnt` intrinsics on
+  `GCTA_CPU_x86`. `include/infra/architecture.h` is the one shared header that
   names `GCTA_CPU_x86`, and only to define it for those callers:
   `numeric_backend.h` keeps including that header for them.
 - Every interface has one implementation in each OS directory and one per
@@ -167,9 +167,10 @@ What sits behind the interfaces:
 - `include/infra/numeric_backend.h`: `numeric_backend::dsyrk`, `dgemm` and
   `initialize`, plus the declarations of the selected backend: its BLAS/LAPACK
   headers, the index type `numeric_backend::BlasIndex` (everything is LP64)
-  and `numeric_backend::potrf`/`potri` over the library's LAPACK names.
-  Legacy callers under `src/analysis` include it, or `infra/fortran_blas.h`,
-  first and still test `GCTA_CPU_x86` for the entry points they call directly.
+  and backend-neutral wrappers (`potrf`, `potri`, `getrf`, `getri`, `geqrf`,
+  `ormqr`, `gemv`, `gemm_call`, `syrk_call`) over the library's BLAS/LAPACK
+  names, so legacy callers under `src/analysis` never dispatch math symbols by
+  `GCTA_CPU_x86`.
 - The OpenBLAS runtime override (`GCTA_NUMERIC_BACKEND=openblas`: the CPUID
   vendor check and the `dlopen` of libopenblaso) is the one piece that needs
   both axes. It lives in `src/infra/backends/openblas/runtime_loader.cpp`, is

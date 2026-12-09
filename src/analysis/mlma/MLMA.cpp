@@ -53,11 +53,8 @@ bool mlma::invert_flat_lu(int dimension, float* matrix, double& logdet) {
     int lwork = lapack_dimension * lapack_dimension;
     auto* work = new double[dimension * dimension];
     int info;
-#if GCTA_CPU_x86
-    dgetrf(&lapack_dimension, &lapack_dimension, inverse_variance_buffer, &lapack_dimension, ipiv, &info);
-#else
-    dgetrf_(&lapack_dimension, &lapack_dimension, inverse_variance_buffer, &lapack_dimension, ipiv, &info);
-#endif
+    numeric_backend::getrf(&lapack_dimension, &lapack_dimension, inverse_variance_buffer, &lapack_dimension, ipiv,
+                           &info);
     if (info < 0) LOGGER.e(0, "LU decomposition failed. Invalid values found in the matrix.\n");
     else if (info > 0) {
         // free memory
@@ -74,11 +71,8 @@ bool mlma::invert_flat_lu(int dimension, float* matrix, double& logdet) {
         }
 
         // Calcualte V inverse
-#if GCTA_CPU_x86
-        dgetri(&lapack_dimension, inverse_variance_buffer, &lapack_dimension, ipiv, work, &lwork, &info);
-#else
-        dgetri_(&lapack_dimension, inverse_variance_buffer, &lapack_dimension, ipiv, work, &lwork, &info);
-#endif
+        numeric_backend::getri(&lapack_dimension, inverse_variance_buffer, &lapack_dimension, ipiv, work, &lwork,
+                               &info);
         if (info < 0) LOGGER.e(0, "invalid values found in the variance-covariance (V) matrix.\n");
         else if (info > 0) {
             // free memory

@@ -82,21 +82,14 @@ void LD::calc_ld() {
     std::vector<float> row;
     auto multiply = [&](int rows, int cols, const double* left, const double* right,
                         double* result, int stride) {
-#if GCTA_CPU_x86
-        dgemm(&trans, &notrans, &rows, &cols, &nr, &alpha, left, &nr, right, &nr, &zero, result, &stride);
-#else
-        dgemm_(&trans, &notrans, &rows, &cols, &nr, &alpha, left, &nr, right, &nr, &zero, result, &stride);
-#endif
+        numeric_backend::gemm_call(&trans, &notrans, &rows, &cols, &nr, &alpha, left, &nr, right, &nr, &zero, result,
+                                   &stride);
     };
     for (int r0 = 0; r0 < nc1; r0 += row_block) {
         const int br = std::min(row_block, nc1 - r0);
         const int stride = nc1 - r0;
         const double* strip_geno = ptr1 + static_cast<size_t>(r0) * nr;
-#if GCTA_CPU_x86
-        dsyrk(&uplo, &trans, &br, &nr, &alpha, strip_geno, &nr, &zero, within.data(), &stride);
-#else
-        dsyrk_(&uplo, &trans, &br, &nr, &alpha, strip_geno, &nr, &zero, within.data(), &stride);
-#endif
+        numeric_backend::syrk_call(&uplo, &trans, &br, &nr, &alpha, strip_geno, &nr, &zero, within.data(), &stride);
         if (stride > br) {
             multiply(stride - br, br, strip_geno + static_cast<size_t>(br) * nr,
                      strip_geno, within.data() + br, stride);

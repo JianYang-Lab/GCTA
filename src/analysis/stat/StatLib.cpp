@@ -194,11 +194,7 @@ bool rank_contrast(int dimension, double* contrast_matrix) {
     int info = 0;
     int lda = dimension;
     int lwork = dimension;
-#if GCTA_CPU_x86
-    dgeqrf(&dimension, &dimension, qr_matrix, &lda, tau, work, &lwork, &info);
-#else
-    dgeqrf_(&dimension, &dimension, qr_matrix, &lda, tau, work, &lwork, &info);
-#endif
+    numeric_backend::geqrf(&dimension, &dimension, qr_matrix, &lda, tau, work, &lwork, &info);
     if (info != 0) {
         return false;
     }
@@ -218,13 +214,8 @@ bool rank_contrast(int dimension, double* contrast_matrix) {
 
     char side = 'L';
     char transpose_flag = 'N';
-#if GCTA_CPU_x86
-    dormqr(&side, &transpose_flag, &dimension, &dimension, &dimension, qr_matrix, &lda, tau, contrast_out,
-           &lda, work, &lwork, &info);
-#else
-    dormqr_(&side, &transpose_flag, &dimension, &dimension, &dimension, qr_matrix, &lda, tau, contrast_out,
-            &lda, work, &lwork, &info);
-#endif
+    numeric_backend::ormqr(&side, &transpose_flag, &dimension, &dimension, &dimension, qr_matrix, &lda, tau,
+                           contrast_out, &lda, work, &lwork, &info);
     if (info != 0) {
         return false;
     }

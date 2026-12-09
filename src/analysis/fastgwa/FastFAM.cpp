@@ -1171,13 +1171,10 @@ void FastFAM::condition_covar_bin_reg(Eigen::Ref<Eigen::VectorXd> adjusted_pheno
     const double b1 = 0;
     const double b2 = 1.0;
     const int incr = 1;
-#if GCTA_CPU_x86
-    dgemv(&n_t, &num_covar_, &numi_indi_, &a1, covariate_pseudo_inverse_.data(), &num_covar_, adjusted_pheno.data(), &incr, &b1, hy, &incr);
-    dgemv(&n_t, &numi_indi_, &num_covar_, &a2, covar_.data(), &numi_indi_, hy, &incr, &b2, adjusted_pheno.data(), &incr);
-#else
-    dgemv_(&n_t, &num_covar_, &numi_indi_, &a1, covariate_pseudo_inverse_.data(), &num_covar_, adjusted_pheno.data(), &incr, &b1, hy, &incr);
-    dgemv_(&n_t, &numi_indi_, &num_covar_, &a2, covar_.data(), &numi_indi_, hy, &incr, &b2, adjusted_pheno.data(), &incr);
-#endif
+    numeric_backend::gemv(&n_t, &num_covar_, &numi_indi_, &a1, covariate_pseudo_inverse_.data(), &num_covar_,
+                          adjusted_pheno.data(), &incr, &b1, hy, &incr);
+    numeric_backend::gemv(&n_t, &numi_indi_, &num_covar_, &a2, covar_.data(), &numi_indi_, hy, &incr, &b2,
+                          adjusted_pheno.data(), &incr);
     delete[] hy;
 }
 
