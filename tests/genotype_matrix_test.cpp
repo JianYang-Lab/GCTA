@@ -170,6 +170,172 @@ bool test_dominance_reordered() {
     return check_matrix(genotypes, {{0.0f, 0.25f}, {0.25f, 1e6f}}, "dominance reordered genotypes");
 }
 
+bool test_dominance_dosage_missing() {
+    // A missing dosage keeps the 1e6 sentinel and is never dominance-coded.
+    Fixture fixture;
+    fixture.keep_ = {0};
+    fixture.dosage_ = true;
+    fixture.geno_dose_ = {{1e6f, 1.5f}};
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = genotype_matrix::make_dominance(fixture.input(), genotypes);
+    return check(have_mis, "dominance dosage missing value was not reported") &&
+           check_matrix(genotypes, {{1e6f, -1.5f}}, "dominance dosage missing") &&
+           check(fixture.geno_dose_[0].empty(), "dominance dosage row with a missing value was not cleared");
+}
+
+bool test_dominance_dosage_allele_flip() {
+    // A flipped marker is complemented before the dominance coding: dosages
+    // 1.75, 1.0 and 0.0 are the calls 0.25, 1.0 and 2.0.
+    Fixture fixture;
+    fixture.keep_ = {0};
+    fixture.dosage_ = true;
+    fixture.geno_dose_ = {{1.75f, 1.0f}};
+    fixture.ref_a_ = {"G", "G"};
+    Eigen::MatrixXf genotypes;
+    genotype_matrix::make_dominance(fixture.input(), genotypes);
+    bool ok = check_matrix(genotypes, {{0.0f, 0.25f}}, "dominance dosage flipped");
+    fixture.include_ = {0};
+    fixture.geno_dose_ = {{0.0f}};
+    genotype_matrix::make_dominance(fixture.input(), genotypes);
+    return ok && check_matrix(genotypes, {{-1.5f}}, "dominance dosage flipped homozygote");
+}
+
+bool test_make_empty() {
+    // An empty dimension leaves the matrix with the requested shape, and a
+    // single individual reads only its own calls.
+    Fixture fixture;
+    fixture.keep_.clear();
+    Eigen::MatrixXf genotypes(3, 3);
+    bool ok = check(!genotype_matrix::make(fixture.input(), genotypes), "make without individuals reported a missing value") &&
+              check_matrix(genotypes, {}, "make without individuals");
+    fixture.keep_ = {0, 1};
+    fixture.include_.clear();
+    ok = check(!genotype_matrix::make(fixture.input(), genotypes), "make without markers reported a missing value") && ok &&
+         check_matrix(genotypes, {{}, {}}, "make without markers");
+    fixture.include_ = {0, 1};
+    fixture.keep_ = {1};
+    return ok && check(!genotype_matrix::make(fixture.input(), genotypes), "single-individual make reported a missing value") &&
+           check_matrix(genotypes, {{1.0f, 2.0f}}, "single-individual make");
+}
+
+bool test_make_dosage_empty() {
+    // Dosage rows are indexed by sample: without a marker nothing is read,
+    // and without an individual no row is touched at all.
+    Fixture fixture;
+    fixture.include_.clear();
+    fixture.dosage_ = true;
+    fixture.geno_dose_ = {{0.5f, 1.5f}, {0.0f, 2.0f}};
+    Eigen::MatrixXf genotypes(3, 3);
+    bool ok = check(!genotype_matrix::make(fixture.input(), genotypes), "dosage make without markers reported a missing value") &&
+              check_matrix(genotypes, {{}, {}}, "dosage make without markers");
+    fixture.geno_dose_ = {{0.5f, 1.5f}, {0.0f, 2.0f}};
+    fixture.keep_.clear();
+    ok = check(!genotype_matrix::make(fixture.input(), genotypes), "dosage make without individuals reported a missing value") &&
+         ok && check_matrix(genotypes, {}, "dosage make without individuals") &&
+         check(!fixture.geno_dose_[0].empty() && !fixture.geno_dose_[1].empty(), "dosage rows were cleared without individuals");
+    fixture.include_ = {0, 1};
+    fixture.keep_ = {1};
+    ok = check(!genotype_matrix::make(fixture.input(), genotypes), "single-individual dosage make reported a missing value") && ok &&
+         check_matrix(genotypes, {{0.0f, 2.0f}}, "single-individual dosage make");
+    return ok && check(fixture.geno_dose_[1].empty(), "single-individual dosage row was not cleared") &&
+           check(!fixture.geno_dose_[0].empty(), "unread dosage row was wiped");
+}
+
+bool test_dominance_empty() {
+    // The dominance coding takes the same empty shapes as make.
+    Fixture fixture;
+    fixture.keep_.clear();
+    Eigen::MatrixXf genotypes(3, 3);
+    bool ok = check(!genotype_matrix::make_dominance(fixture.input(), genotypes), "dominance without individuals reported a missing value") &&
+              check_matrix(genotypes, {}, "dominance without individuals");
+    fixture.keep_ = {0, 1};
+    fixture.include_.clear();
+    ok = check(!genotype_matrix::make_dominance(fixture.input(), genotypes), "dominance without markers reported a missing value") && ok &&
+         check_matrix(genotypes, {{}, {}}, "dominance without markers");
+    fixture.include_ = {0, 1};
+    fixture.keep_ = {1};
+    return ok && check(!genotype_matrix::make_dominance(fixture.input(), genotypes), "single-individual dominance reported a missing value") &&
+           check_matrix(genotypes, {{0.25f, -1.5f}}, "single-individual dominance");
+}
+
+bool test_make_dosage_non_prefix_keep() {
+    // keep_ = {2, 0} over three stored rows: the rows are read out of order
+    // and row 1 is never read, so it must survive while rows 0 and 2 are
+    // cleared.
+    Fixture fixture;
+    fixture.keep_ = {2, 0};
+    fixture.dosage_ = true;
+    fixture.geno_dose_ = {{0.0f, 2.0f}, {9.0f, 9.0f}, {0.5f, 1.5f}};
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = genotype_matrix::make(fixture.input(), genotypes);
+    return check(!have_mis, "non-prefix dosage make reported a missing value") &&
+           check_matrix(genotypes, {{0.5f, 1.5f}, {0.0f, 2.0f}}, "non-prefix dosage make") &&
+           check(fixture.geno_dose_[2].empty() && fixture.geno_dose_[0].empty(), "read dosage rows were not cleared") &&
+           check(!fixture.geno_dose_[1].empty() && fixture.geno_dose_[1][1] == 9.0f, "unread dosage row was wiped");
+}
+
+bool test_dominance_dosage_non_prefix_keep() {
+    // The dominance builder clears the same rows it read, with the missing
+    // call of a read row left as the sentinel.
+    Fixture fixture;
+    fixture.keep_ = {2, 0};
+    fixture.dosage_ = true;
+    fixture.geno_dose_ = {{0.0f, 2.0f}, {9.0f, 9.0f}, {1e6f, 1.5f}};
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = genotype_matrix::make_dominance(fixture.input(), genotypes);
+    return check(have_mis, "non-prefix dominance dosage missing value was not reported") &&
+           check_matrix(genotypes, {{1e6f, -1.5f}, {0.0f, -1.5f}}, "non-prefix dominance dosage") &&
+           check(fixture.geno_dose_[2].empty() && fixture.geno_dose_[0].empty(), "read dominance dosage rows were not cleared") &&
+           check(!fixture.geno_dose_[1].empty() && fixture.geno_dose_[1][0] == 9.0f, "unread dominance dosage row was wiped");
+}
+
+bool test_standardize_empty() {
+    // The scales take the shape of the request, and a single individual is
+    // centered on mu like any other.
+    Fixture fixture;
+    fixture.keep_.clear();
+    Eigen::MatrixXf genotypes(0, 2);
+    Eigen::VectorXd sd(5);
+    genotype_matrix::standardize(fixture.input(), genotypes, sd, false, true);
+    const double scale = std::sqrt(1.0 / (0.25 * (1.0 - 0.5 * 0.25)));
+    bool ok = check_sd(sd, {scale, scale}, "standardize without individuals") &&
+              check_matrix(genotypes, {}, "standardize without individuals");
+    fixture.keep_ = {0, 1};
+    fixture.include_.clear();
+    genotypes.resize(2, 0);
+    genotype_matrix::standardize(fixture.input(), genotypes, sd, false, true);
+    ok = check_sd(sd, {}, "standardize without markers") && ok &&
+         check_matrix(genotypes, {{}, {}}, "standardize without markers");
+    fixture.include_ = {0};
+    fixture.keep_ = {1};
+    Eigen::MatrixXf single(1, 1);
+    single << 2.0f;
+    genotype_matrix::standardize(fixture.input(), single, sd, false, true);
+    return ok && check_sd(sd, {scale}, "single-individual standardize sd") &&
+           check_matrix_near(single, {{(2.0 - 0.25) * scale}}, 1e-6, "single-individual standardize values");
+}
+
+bool test_standardize_dosage_empty() {
+    // With dosages the variance comes from the data: the squared deviations of
+    // an empty column sum to zero, so the scale is zero.
+    Fixture fixture;
+    fixture.include_ = {0};
+    fixture.keep_.clear();
+    fixture.dosage_ = true;
+    fixture.mu_ = {1.0, 1.0};
+    Eigen::MatrixXf genotypes(0, 1);
+    Eigen::VectorXd sd(1);
+    sd << -3.5;
+    genotype_matrix::standardize(fixture.input(), genotypes, sd, false, true);
+    bool ok = check_sd(sd, {0.0}, "standardize dosage without individuals") &&
+              check_matrix(genotypes, {}, "standardize dosage without individuals");
+    genotype_matrix::standardize(fixture.input(), genotypes, sd, false, false);
+    ok = check_sd(sd, {0.0}, "unscaled standardize dosage without individuals") && ok;
+    fixture.include_.clear();
+    genotype_matrix::standardize(fixture.input(), genotypes, sd, true, true);
+    return ok && check_sd(sd, {}, "standardize dosage without markers");
+}
+
 } // namespace
 
 bool test_standardize() {
@@ -343,6 +509,15 @@ int main() {
     ok = test_dominance_observed_zero() && ok;
     ok = test_dominance_dosage() && ok;
     ok = test_dominance_reordered() && ok;
+    ok = test_dominance_dosage_missing() && ok;
+    ok = test_dominance_dosage_allele_flip() && ok;
+    ok = test_make_empty() && ok;
+    ok = test_make_dosage_empty() && ok;
+    ok = test_dominance_empty() && ok;
+    ok = test_make_dosage_non_prefix_keep() && ok;
+    ok = test_dominance_dosage_non_prefix_keep() && ok;
+    ok = test_standardize_empty() && ok;
+    ok = test_standardize_dosage_empty() && ok;
     ok = test_standardize() && ok;
     ok = test_standardize_dosage() && ok;
     ok = test_standardize_missing_values() && ok;

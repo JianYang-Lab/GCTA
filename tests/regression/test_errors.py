@@ -15,6 +15,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from gcta_runner import run_gcta
+
 SCENARIOS = (
     "missing_input",
     "truncated_bed",
@@ -47,6 +49,39 @@ def expect_error(gcta, work_dir, name, arguments, threads=1):
     (work_dir / f"{name}.console").write_text(result.stdout, encoding="utf-8")
     assert result.returncode != 0, f"Invalid input unexpectedly succeeded: {name}"
     assert "error" in result.stdout.lower(), f"Missing error diagnostic: {name}"
+
+
+def link_to_full(path):
+    """Points path at /dev/full, which opens for writing but fails every write."""
+    if path.exists() or path.is_symlink():
+        path.unlink()
+    path.symlink_to("/dev/full")
+
+
+def check_dense_short_writes(gcta, work, legacy):
+    """The dense GRM writer behind a plain build fails as loudly as the partition writer.
+
+    A large GRM fails while a block is written. The two-individual toy GRM fits
+    in the stream buffers and first fails when they are flushed at close, for
+    the binary counts and for the gzip conversion alike.
+    """
+    for name, suffix, prefix in (
+        ("short_write_matrix", ".grm.bin", legacy / "test"),
+        ("short_write_counts", ".grm.N.bin", legacy / "toy"),
+    ):
+        link_to_full(work / f"{name}{suffix}")
+        expect_error(gcta, work, name, ["grm", "build", "--bfile", prefix, "--out", work / name])
+    source = run_gcta(gcta, work, "short_write_source", ["grm", "build", "--bfile", legacy / "toy"])
+    link_to_full(work / "short_write_text.grm.gz")
+    expect_error(
+        gcta,
+        work,
+        "short_write_text",
+        ["grm", "convert", "--grm", source, "--output-format", "gz", "--out", work / "short_write_text"],
+    )
+    for name in ("short_write_matrix", "short_write_counts", "short_write_text"):
+        console = (work / f"{name}.console").read_text(encoding="utf-8")
+        assert "cannot write to the file" in console, f"Missing write diagnostic for {name}:\n{console}"
 
 
 def prepare_bed(data_dir, work_dir, scenario):
@@ -95,10 +130,7 @@ def main():
             return
         work.mkdir(parents=True, exist_ok=True)
         for suffix in (".part_1_1.grm.bin", ".part_1_1.grm.N.bin"):
-            link = Path(f"{output}{suffix}")
-            if link.exists() or link.is_symlink():
-                link.unlink()
-            link.symlink_to("/dev/full")
+            link_to_full(Path(f"{output}{suffix}"))
         prefix = Path(args.data).resolve() / "gcta_legacy" / "test"
         arguments = ["grm", "build", "--bfile", prefix, "--part", "1", "1", "--out", output]
     else:
@@ -108,6 +140,8 @@ def main():
     if args.scenario == "ld_file_sparse":
         console = (work / f"{args.scenario}.console").read_text(encoding="utf-8")
         assert "at least 3 SNPs" in console, "Missing sparse-region diagnostic"
+    if args.scenario == "grm_short_write":
+        check_dense_short_writes(args.gcta, work, Path(args.data).resolve() / "gcta_legacy")
     print(f"Passed I/O error regression scenario: {args.scenario}")
 
 

@@ -20,6 +20,16 @@ int main() {
             return 1;
         }
     }
+    // A zero-size buffer must not report success: its buffers hold nothing
+    // for a reader to fill.
+    {
+        AsyncBuffer<uint8_t> empty_bytes(0);
+        AsyncBuffer<uint64_t> empty_words(0);
+        if (empty_bytes.init_status() || empty_words.init_status()) {
+            std::cerr << "zero-size buffer allocation succeeded" << std::endl;
+            return 1;
+        }
+    }
 
     const uint64_t block_count = 200;
     const uint64_t block_size = 8;

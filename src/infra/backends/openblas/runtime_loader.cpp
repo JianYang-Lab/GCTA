@@ -13,7 +13,7 @@
 
 namespace numeric_backend {
 
-// Defined in src/infra/numeric_backend.cpp.
+// Defined by the selected src/infra/backends/<backend>/numeric_backend.cpp.
 extern std::string current_name;
 
 namespace detail {

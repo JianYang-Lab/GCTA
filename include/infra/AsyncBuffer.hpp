@@ -35,7 +35,10 @@ template <typename T>
 class AsyncBuffer {
   public:
     AsyncBuffer(uint64_t buffer_size) {
-        if (buffer_size > std::numeric_limits<std::size_t>::max() / sizeof(T)) return;
+        // A zero-size request is refused like an oversized one: the aligned
+        // allocation may answer it with null, and the reader would then write
+        // through a buffer that holds nothing.
+        if (buffer_size == 0 || buffer_size > std::numeric_limits<std::size_t>::max() / sizeof(T)) return;
         const std::size_t buffer_raw_size = static_cast<std::size_t>(buffer_size) * sizeof(T);
         int ret1 = infra::aligned_alloc((void**)&(buffer_[0]), 64, buffer_raw_size);
         int ret2 = infra::aligned_alloc((void**)&(buffer_[1]), 64, buffer_raw_size);

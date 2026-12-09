@@ -27,13 +27,21 @@ void panel_gemm(const Lhs& lhs, const Rhs& rhs, MatrixView<Scalar> output, Trans
 }
 
 // The diagonal blocks are stored as a single triangle, so BLAS consumes them in
-// place through symm and no dense symmetric copy is needed. Index narrowing
-// stays checked, as in the GEMM backend.
+// place through symm and no dense symmetric copy is needed. The shapes are
+// validated as in the GEMM backend, and the index narrowing stays checked.
 template <typename Scalar, typename DiagonalBlock, typename Rhs>
 void panel_symm(const DiagonalBlock& diagonal_block, const Rhs& rhs, MatrixView<Scalar> output, CBLAS_UPLO uplo,
                 Scalar beta) {
     const Eigen::Index output_rows = output.rows();
     const Eigen::Index output_cols = output.cols();
+    // symm multiplies from the left, so the block has to be square with one
+    // row per output row, and rhs has to supply a row per output row.
+    if (diagonal_block.rows() != diagonal_block.cols() || diagonal_block.rows() != output_rows) {
+        throw std::invalid_argument("symm: diagonal block must be square and match the output rows");
+    }
+    if (rhs.rows() != output_rows) {
+        throw std::invalid_argument("symm: rhs rows do not match the output rows");
+    }
     if (output_rows > std::numeric_limits<int>::max() || output_cols > std::numeric_limits<int>::max() ||
         diagonal_block.outerStride() > std::numeric_limits<int>::max() ||
         rhs.outerStride() > std::numeric_limits<int>::max() || output.outer_stride() > std::numeric_limits<int>::max()) {

@@ -1,9 +1,10 @@
-// Compare folded multiplication with a dense FP64 reference across odd/even sizes,
-// 128-row boundaries and an empty final bottom panel, in both precisions, and
-// check that a right-hand side expression is accepted. The context overload
-// must route to the same kernel: the default context, explicit one- and
-// four-thread contexts produce bit-identical panels, and negative thread
-// counts fail loudly.
+// Compare folded multiplication with a dense FP64 reference across odd/even sizes, in both precisions, and
+// check that a right-hand side expression is accepted. The sizes start at one
+// row, which has no bottom block, and cross the 512-row panel boundaries,
+// including an empty final bottom panel (1025). The context overload must
+// route to the same kernel: the default context, explicit one- and four-thread
+// contexts produce bit-identical panels, and negative thread counts fail
+// loudly.
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/MakeSymmetric.h"
 #include <Eigen/Dense>
@@ -48,7 +49,9 @@ bool bitwise_equal(const Matrix& first, const Matrix& second) {
 } // namespace
 
 int main() {
-    for (const int num_samples : {5, 255, 256, 257, 259, 512, 513}) {
+    // 1023 and 1024 fill one panel, 1025 adds a second one without bottom
+    // rows and 1027 a second one with them.
+    for (const int num_samples : {1, 2, 5, 255, 256, 257, 259, 512, 513, 1023, 1024, 1025, 1027}) {
         const int half = (num_samples + 1) / 2;
         Eigen::MatrixXf dense = Eigen::MatrixXf::Random(num_samples, num_samples);
         dense = dense.selfadjointView<Eigen::Lower>().toDenseMatrix();
