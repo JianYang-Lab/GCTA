@@ -4,10 +4,14 @@
 # subdirectory sees them):
 #
 #   GCTA_OS             linux | windows | macos, from CMake's own variables
-#   GCTA_BLAS_BACKEND   the cache entry: mkl | accelerate | openblas, or empty
-#                       for the platform default (mkl on Linux and Windows,
+#   GCTA_BLAS_BACKEND   the cache entry: mkl | accelerate, or empty for the
+#                       platform default (mkl on Linux and Windows,
 #                       accelerate on macOS)
 #   GCTA_MATH_BACKEND   the resolved backend, never empty
+#
+# OpenBLAS is not a backend of this table: it is the run-time override that
+# GCTA_NUMERIC_BACKEND=openblas selects, and the linux+mkl row decides
+# whether the build carries it.
 #
 # The combination table in this file is the single place that knows
 # which OS x backend pairs are valid and what each one compiles, links and
@@ -56,8 +60,8 @@ endif()
 # default; any other value must name a known backend and pair with the OS
 # through a row of the combination table below, so an unsupported pair fails
 # here instead of falling back to another backend silently.
-set(GCTA_BLAS_BACKEND "" CACHE STRING "Math library backend: mkl, accelerate or openblas; empty selects the platform default")
-set_property(CACHE GCTA_BLAS_BACKEND PROPERTY STRINGS mkl accelerate openblas)
+set(GCTA_BLAS_BACKEND "" CACHE STRING "Math library backend: mkl or accelerate; empty selects the platform default")
+set_property(CACHE GCTA_BLAS_BACKEND PROPERTY STRINGS mkl accelerate)
 if(GCTA_OS STREQUAL "macos")
     set(GCTA_DEFAULT_BACKEND "accelerate")
 else()
@@ -65,10 +69,16 @@ else()
 endif()
 if(NOT GCTA_BLAS_BACKEND)
     set(GCTA_MATH_BACKEND "${GCTA_DEFAULT_BACKEND}")
-elseif(GCTA_BLAS_BACKEND MATCHES "^(mkl|accelerate|openblas)$")
+elseif(GCTA_BLAS_BACKEND MATCHES "^(mkl|accelerate)$")
     set(GCTA_MATH_BACKEND "${GCTA_BLAS_BACKEND}")
+elseif(GCTA_BLAS_BACKEND STREQUAL "openblas")
+    # The run-time override carries this name, so it is not read as a typo.
+    message(FATAL_ERROR
+        "GCTA_BLAS_BACKEND=openblas names no build-time backend: OpenBLAS is the run-time override "
+        "GCTA_NUMERIC_BACKEND=openblas of the linux+mkl x86 build. "
+        "Leave GCTA_BLAS_BACKEND empty for the platform default, or set it to mkl or accelerate.")
 else()
-    message(FATAL_ERROR "unknown GCTA_BLAS_BACKEND '${GCTA_BLAS_BACKEND}'; expected mkl, accelerate or openblas, or empty for the platform default")
+    message(FATAL_ERROR "unknown GCTA_BLAS_BACKEND '${GCTA_BLAS_BACKEND}'; expected mkl or accelerate, or empty for the platform default")
 endif()
 
 set(GCTA_COMBINATIONS linux+mkl windows+mkl macos+accelerate)
