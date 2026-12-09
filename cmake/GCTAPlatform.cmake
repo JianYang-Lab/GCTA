@@ -16,11 +16,11 @@
 # The combination table in this file is the single place that knows
 # which OS x backend pairs are valid and what each one compiles, links and
 # includes: the Eigen definitions, link libraries and include directories
-# carried by gcta::math_abi and the module targets, and the implementation
-# files of the pieces that need both axes (the numeric-backend binding, the
-# folded-operator variant and the OpenBLAS runtime override). Shared headers
-# reach the selected backend's private header through the generated
-# infra/backend_selection.h under GCTA_GENERATED_INCLUDE_DIR.
+# carried by gcta::math_abi to every target that links it, and the
+# implementation files of the pieces that need both axes (the numeric-backend
+# binding, the folded-operator variant and the OpenBLAS runtime override).
+# Shared headers reach the selected backend's private header through the
+# generated infra/backend_selection.h under GCTA_GENERATED_INCLUDE_DIR.
 #
 # OpenMP, zlib, GSL and the install rules depend on the operating system alone
 # and stay keyed on APPLE/WIN32/LINUX where they live; nothing outside the
@@ -222,9 +222,15 @@ endfunction()
 # PartialPivLU<MatrixXd>::compute definitions in the same binary. Keeping
 # direct-call disabled matches the pinned reference binary (whose FastFAM.cpp
 # included <mkl.h> before Eigen) uniformly across every TU.
+#
+# The backend's include directories travel the same way: a translation unit
+# that calls the inline wrappers of numeric_backend.h includes the selected
+# backend's private header, so the headers come with the definitions and the
+# library, and no target adds GCTA_MATH_INCLUDE_DIRS itself.
 add_library(gcta_math_abi INTERFACE)
 add_library(gcta::math_abi ALIAS gcta_math_abi)
 target_compile_definitions(gcta_math_abi INTERFACE ${GCTA_MATH_EIGEN_DEFINITIONS})
+target_include_directories(gcta_math_abi INTERFACE ${GCTA_MATH_INCLUDE_DIRS})
 target_link_libraries(gcta_math_abi INTERFACE ${GCTA_MATH_LINK_LIBRARIES})
 
 # Applied from the root CMakeLists.txt once every project target exists.

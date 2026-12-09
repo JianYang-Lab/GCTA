@@ -17,9 +17,7 @@ add_subdirectory(src)
 add_executable(gcta64 src/main.cpp)
 gcta_enable_project_warnings(gcta64)
 
-target_include_directories(gcta64 PRIVATE
-    ${COMMON_INCLUDES}
-    ${GCTA_MATH_INCLUDE_DIRS})
+target_include_directories(gcta64 PRIVATE ${COMMON_INCLUDES})
 
 # The application root plus the selected backend: gcta_cli carries the whole
 # CLI/workflow/analysis graph transitively and, as its last project

@@ -15,15 +15,14 @@ set(COMMON_INCLUDES ${CMAKE_SOURCE_DIR}/include ${GCTA_GENERATED_INCLUDE_DIR})
 # Create one static module library with the project-wide compile interface.
 # Intra-project dependencies are NOT passed here: each module file states its
 # own target_link_libraries calls so the link graph stays explicit and
-# greppable in the file that owns the module.
+# greppable in the file that owns the module. The math backend's definitions,
+# headers and library arrive through gcta::math_abi.
 function(gcta_add_module target)
     cmake_parse_arguments(ARG "" "" "SOURCES" ${ARGN})
     add_library(${target} STATIC ${ARG_SOURCES})
     gcta_enable_project_warnings(${target})
 
-    target_include_directories(${target} PUBLIC
-        ${COMMON_INCLUDES}
-        ${GCTA_MATH_INCLUDE_DIRS})
+    target_include_directories(${target} PUBLIC ${COMMON_INCLUDES})
 
     target_link_libraries(${target}
         Boost::algorithm Boost::math

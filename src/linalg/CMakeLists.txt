@@ -20,7 +20,7 @@ add_library(gcta_linalg_cpu STATIC
     backends/cpu/SyrkCpu.cpp)
 foreach(linalg_target gcta_linalg gcta_linalg_cpu)
     gcta_enable_project_warnings(${linalg_target})
-    target_include_directories(${linalg_target} PUBLIC ${COMMON_INCLUDES} ${GCTA_MATH_INCLUDE_DIRS})
+    target_include_directories(${linalg_target} PUBLIC ${COMMON_INCLUDES})
     target_link_libraries(${linalg_target} PUBLIC Eigen3::Eigen)
     target_link_libraries(${linalg_target} PUBLIC gcta::math_abi)
 endforeach()
