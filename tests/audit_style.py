@@ -81,21 +81,45 @@ THIRD_PARTY_HEADERS = {
     "pgenlib_ffi_support.h",
 }
 MKL_ORDER_PREINCLUDES = {"infra/numeric_backend.h", "infra/fortran_blas.h"}
-# Operating-system macros and the macros that select a math library have no
-# place in the shared platform code: CMake selects one implementation per axis
-# value from the axis directories. The architecture header may only define
-# GCTA_CPU_x86 (the legacy callers under src/analysis still test it) and use
-# its own GCTA_ARCH_* detection macros; testing a CPU macro there would be a
+# The compiler's architecture macros, in the spellings of GCC, Clang and MSVC,
+# for the two families the project distinguishes.
+COMPILER_ARCHITECTURE_MACROS = (
+    "__x86_64__",
+    "__x86_64",
+    "__amd64__",
+    "__amd64",
+    "_M_X64",
+    "__i386__",
+    "__i386",
+    "_M_IX86",
+    "_X86_",
+    "__aarch64__",
+    "__arm64__",
+    "_M_ARM64EC",
+    "_M_ARM64",
+    "__arm__",
+)
+# Operating-system macros, the macros that select a math library and the
+# compiler's architecture macros have no place in the shared platform code:
+# CMake selects one implementation per axis value from the axis directories,
+# and the architecture is a fact of the build, not an axis. The architecture
+# header may only define GCTA_CPU_x86 (the legacy callers under src/analysis
+# still test it), use its own GCTA_ARCH_* detection macros and test the
+# compiler's macros through defined(); testing a CPU macro there would be a
 # selection like anywhere else.
 PLATFORM_MACRO_RE = re.compile(
     r"\b(__APPLE__|__MACH__|__linux__|__linux|__unix__|_WIN32|_WIN64|WIN32|"
-    r"GCTA_CPU_x86|GCTA_CPU_ARM|GCTA_ARCH_\w+|EIGEN_USE_MKL_ALL|EIGEN_USE_BLAS|EIGEN_USE_MKL)\b"
+    r"GCTA_CPU_x86|GCTA_CPU_ARM|GCTA_ARCH_\w+|EIGEN_USE_MKL_ALL|EIGEN_USE_BLAS|EIGEN_USE_MKL|"
+    r"(?P<compiler_architecture>" + "|".join(COMPILER_ARCHITECTURE_MACROS) + r"))\b"
 )
 PLATFORM_ROOTS = ("src/infra/", "include/infra/", "src/linalg/", "include/linalg/")
 AXIS_DIRECTORY_RE = re.compile(r"^(src/infra/os/[^/]+/|src/infra/backends/[^/]+/|include/infra/backends/[^/]+/)")
 ARCHITECTURE_HEADER = "include/infra/architecture.h"
 ARCHITECTURE_MACRO_RE = re.compile(r"\bGCTA_ARCH_\w+\b")
 CPU_DEFINITION_RE = re.compile(r"^\s*#\s*define\s+GCTA_CPU_(x86|ARM)\b")
+# defined(<compiler architecture macro>): the only use the architecture header
+# makes of them.
+ARCHITECTURE_TEST_RE = re.compile(r"\bdefined\s*\(\s*(?:" + "|".join(COMPILER_ARCHITECTURE_MACROS) + r")\s*\)")
 
 
 def run_git(args):
@@ -509,12 +533,24 @@ def check_platform_macros(files):
         if not path.startswith(PLATFORM_ROOTS) or AXIS_DIRECTORY_RE.match(path):
             continue
         lines = strip_cpp(pathlib.Path(path).read_text(errors="replace"))
-        detection_header = path == ARCHITECTURE_HEADER
         for index, line in enumerate(lines, 1):
-            if detection_header and (CPU_DEFINITION_RE.match(line) or ARCHITECTURE_MACRO_RE.search(line)):
-                continue
+            if path == ARCHITECTURE_HEADER:
+                # The header that detects the architecture: blank out what it
+                # is allowed to contain, then check what remains like any file.
+                line = ARCHITECTURE_TEST_RE.sub("defined()", line)
+                line = CPU_DEFINITION_RE.sub("#define", line)
+                line = ARCHITECTURE_MACRO_RE.sub("architecture", line)
             match = PLATFORM_MACRO_RE.search(line)
-            if match:
+            if not match:
+                continue
+            if match.group("compiler_architecture"):
+                report(
+                    path,
+                    index,
+                    f"{match.group(1)} tests the CPU architecture outside {ARCHITECTURE_HEADER}, "
+                    "the one header that detects it (docs/development/dev.md)",
+                )
+            else:
                 report(
                     path,
                     index,
