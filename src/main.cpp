@@ -29,16 +29,17 @@ int main(int argc, char* argv[]) {
         cli::print_version();
         return 0;
     }
+    cli::print_version_banner();
     LOGGER.ts("main");
-    // Root help of the typed entry: grouped command list, exit 0, no banner and
-    // no log file.
+    // Root help of the typed entry: grouped command list, exit 0, no log file.
     if (argc >= 2 && (std::string(argv[1]) == "--help" || std::string(argv[1]) == "-h")) {
         cli::print_root_help();
         return 0;
     }
     // Every invocation is routed by the typed top-level CLI; missing and
     // unknown command words fail there with exit code 2. The guard keeps an
-    // escaping exception from terminating the process. The version banner is
-    // printed by cli::RuntimeScope once a valid command starts its run.
+    // escaping exception from terminating the process. The run-start lines
+    // wait for cli::RuntimeScope, once a valid command starts its run, so
+    // help and usage errors never announce an analysis.
     return cli::run_guarded([argc, argv] { return cli::run_next(argc, argv); });
 }

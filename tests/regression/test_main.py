@@ -2,12 +2,13 @@
 
 """Typed-entry contract regression tests.
 
-The typed command tree is the only entry point: the root help exits 0
-without a banner or a log, and unknown words - retired subcommand words and
-every raw --flag spelling - exit 2 before any parsing, leaving no artifacts.
-A direct typed run must still produce the historical artifacts; when the
-pinned legacy reference is configured, its raw spelling of the smoke row is
-compared byte for byte as the historical oracle.
+The typed command tree is the only entry point: the root help exits 0 with
+the version banner but without starting an analysis or a log, and unknown
+words - retired subcommand words and every raw --flag spelling - exit 2
+before any parsing, leaving no artifacts. A direct typed run must still
+produce the historical artifacts; when the pinned legacy reference is
+configured, its raw spelling of the smoke row is compared byte for byte as
+the historical oracle.
 """
 
 import argparse
@@ -50,12 +51,14 @@ def expect_error(gcta, work, name, arguments, diagnostic, expected_code=None):
 
 
 def expect_usage_error(gcta, work, name, arguments, diagnostic):
-    """A top-level usage error: exit 2, no banner and no log file."""
+    """A top-level usage error: exit 2 with the version banner, but no analysis start and no log file."""
     directory = work / name
     result = invoke(gcta, directory, name, arguments)
     assert result.returncode == 2, f"{name} exited with {result.returncode}, expected 2:\n{result.stdout}"
     assert diagnostic in result.stdout, f"Missing diagnostic {diagnostic!r}:\n{result.stdout}"
+    assert result.stdout.startswith("*"), f"{name} lost the version banner:\n{result.stdout}"
     assert "Analysis started" not in result.stdout, f"{name} printed the analysis banner:\n{result.stdout}"
+    assert "Hostname:" not in result.stdout, f"{name} printed the analysis hostname:\n{result.stdout}"
     logs = list(directory.glob("*.log"))
     assert not logs, f"{name} created log files: {logs}"
 
@@ -73,7 +76,10 @@ def check_root_help(gcta, work):
         assert "test-covar" in result.stdout, result.stdout
         assert "-V, --version" in result.stdout, result.stdout
         assert "Analysis started" not in result.stdout, f"{flag} printed the analysis banner:\n{result.stdout}"
-        assert "Genome-wide Complex Trait Analysis" not in result.stdout, f"{flag} printed the banner:\n{result.stdout}"
+        assert "Hostname:" not in result.stdout, f"{flag} printed the analysis hostname:\n{result.stdout}"
+        assert "Genome-wide Complex Trait Analysis (GCTA)" in result.stdout, (
+            f"{flag} lost the version banner:\n{result.stdout}"
+        )
         logs = list(directory.glob("*.log"))
         assert not logs, f"{flag} created log files: {logs}"
 

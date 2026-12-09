@@ -61,7 +61,7 @@ CPMAddPackage(
     "CLI11_BUILD_DOCS OFF"
     "CLI11_INSTALL OFF")
 
-# gcta_cli's run banner uses fmt directly; spdlog below reuses this header-only target
+# gcta_cli's version banner uses fmt directly; spdlog below reuses this header-only target
 # instead of compiling its bundled copy.
 CPMAddPackage(
     NAME fmt

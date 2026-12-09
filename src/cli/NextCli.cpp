@@ -21,7 +21,10 @@
 #include "cli/SimulationCli.h"
 
 #include "infra/Logger.h"
+#include "infra/system_info.h"
 #include "infra/version.h"
+
+#include <fmt/format.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -173,6 +176,18 @@ std::string retired_flag_hint(const std::vector<std::string>& tokens) {
 }
 
 } // namespace
+
+void print_version_banner() {
+    LOGGER.m(0, "*******************************************************************");
+    LOGGER.m(0, "* Genome-wide Complex Trait Analysis (GCTA)");
+    LOGGER.m(0, fmt::format("* version {} {}", GCTA_VERSION, get_os_name()));
+#if (defined __linux__ || defined __linux) && defined __GNUC__
+    LOGGER.m(0, fmt::format("* Built at {} {}, by GCC {}.{}", __DATE__, __TIME__, __GNUC__, __GNUC_MINOR__));
+#endif
+    LOGGER.m(0, "* (C) 2010-present, Yang Lab, Westlake University");
+    LOGGER.m(0, "* Please report bugs to Jian Yang <jian.yang@westlake.edu.cn>");
+    LOGGER.m(0, "*******************************************************************");
+}
 
 void print_root_help() {
     std::cout << "Usage: gcta64 <command> [options]\n"

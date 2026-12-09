@@ -13,7 +13,6 @@
 #include "infra/memory_info.h"
 #include "infra/numeric_backend.h"
 #include "infra/system_info.h"
-#include "infra/version.h"
 
 #include <fmt/format.h>
 #include <omp.h>
@@ -28,18 +27,9 @@ namespace {
 
 // Printed where a valid command starts its run rather than at the top of
 // main, so help and usage errors never announce an analysis that never
-// starts. Terminal only, as the legacy out_ver(false) was: the log keeps
-// its content.
-void print_run_banner() {
-    LOGGER.m(0, "*******************************************************************");
-    LOGGER.m(0, "* Genome-wide Complex Trait Analysis (GCTA)");
-    LOGGER.m(0, fmt::format("* version {} {}", GCTA_VERSION, get_os_name()));
-#if (defined __linux__ || defined __linux) && defined __GNUC__
-    LOGGER.m(0, fmt::format("* Built at {} {}, by GCC {}.{}", __DATE__, __TIME__, __GNUC__, __GNUC_MINOR__));
-#endif
-    LOGGER.m(0, "* (C) 2010-present, Yang Lab, Westlake University");
-    LOGGER.m(0, "* Please report bugs to Jian Yang <jian.yang@westlake.edu.cn>");
-    LOGGER.m(0, "*******************************************************************");
+// starts. Terminal only, as the legacy lines were: the log keeps its
+// content.
+void print_run_start() {
     LOGGER.m(0, fmt::format("at {}.", get_local_time()), "Analysis started");
     LOGGER.m(0, fmt::format("Hostname: {}", get_host_name()));
     LOGGER.m(0, "");
@@ -50,7 +40,7 @@ void print_run_banner() {
 namespace cli {
 
 RuntimeScope::RuntimeScope(const RuntimeOptions& runtime) : verbose_(runtime.verbose_) {
-    print_run_banner();
+    print_run_start();
     int thread_num = runtime.threads_;
     if (thread_num <= 0) {
         thread_num = 1;
