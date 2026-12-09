@@ -4,6 +4,8 @@
 #include "infra/GzipInputStream.h"
 #include "infra/GzipOutputStream.h"
 
+#include <cstddef>
+#include <cstdio>
 #include <fstream>
 #include <ios>
 #include <ostream>
@@ -12,6 +14,27 @@
 #include <vector>
 
 namespace {
+
+// The stream types used for the GRM files set failbit or badbit on a failed
+// write and on a failed close, so one state test after each covers both.
+void require_writable(const std::ostream& stream, const std::string& filename) {
+    if (!stream) LOGGER.e(0, "cannot write to the file [" + filename + "].");
+}
+
+// Writes one buffered block. An unchecked write would leave a truncated GRM
+// behind without any diagnostic when the disk is full.
+void write_block(std::ostream& stream, const char* data, std::size_t size, const std::string& filename) {
+    stream.write(data, static_cast<std::streamsize>(size));
+    require_writable(stream, filename);
+}
+
+// Closes the stream and reports a failure of its final flush: a file small
+// enough to sit in the stream buffer is first written here.
+template <typename Stream>
+void close_file(Stream& stream, const std::string& filename) {
+    stream.close();
+    require_writable(stream, filename);
+}
 
 dense_grm::MatrixData read_binary(const std::string& input_prefix, int sample_count, bool skip_counts) {
     const std::string matrix_filename = input_prefix + ".grm.bin";
@@ -113,12 +136,11 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
         // call for every value; buffer a block and write it whole instead.
         // The float values keep their order and representation, so the byte
         // sequence is unchanged.
-        const auto write_triangle = [](std::ostream& stream, const auto& matrix, int rows) {
+        const auto write_triangle = [](std::ostream& stream, const std::string& filename, const auto& matrix, int rows) {
             std::vector<float> block;
             block.reserve(1 << 18);
             const auto flush = [&]() {
-                stream.write(reinterpret_cast<const char*>(block.data()),
-                             static_cast<std::streamsize>(block.size() * sizeof(float)));
+                write_block(stream, reinterpret_cast<const char*>(block.data()), block.size() * sizeof(float), filename);
                 block.clear();
             };
             for (int i = 0; i < rows; i++) {
@@ -133,15 +155,15 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
         grm_file = output_prefix + ".grm.bin";
         std::fstream matrix_file(grm_file, std::ios::out | std::ios::binary);
         if (!matrix_file) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
-        write_triangle(matrix_file, output.matrix_, num_kept);
-        matrix_file.close();
+        write_triangle(matrix_file, grm_file, output.matrix_, num_kept);
+        close_file(matrix_file, grm_file);
         LOGGER << "GRM of " << output.keep_.size() << " individuals has been saved in the file [" + grm_file + "] (in binary format)." << std::endl;
 
         const std::string count_file = output_prefix + ".grm.N.bin";
         std::fstream count_stream(count_file, std::ios::out | std::ios::binary);
         if (!count_stream) LOGGER.e(0, "cannot open the file [" + count_file + "] to write.");
-        write_triangle(count_stream, output.counts_, num_kept);
-        count_stream.close();
+        write_triangle(count_stream, count_file, output.counts_, num_kept);
+        close_file(count_stream, count_file);
         LOGGER << "Number of SNPs to calculate the genetic relationship between each pair of individuals has been saved in the file [" + count_file + "] (in binary format)." << std::endl;
     } else {
         grm_file = output_prefix + ".grm.gz";
@@ -158,25 +180,30 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
         char line[256];
         const auto flush = [&]() {
             if (!text.empty()) {
-                matrix_file.write(text.data(), static_cast<std::streamsize>(text.size()));
+                write_block(matrix_file, text.data(), text.size(), grm_file);
                 text.clear();
             }
         };
         for (int i = 0; i < num_kept; i++) {
             for (int j = 0; j <= i; j++) {
-                int length;
+                int written;
                 if (output.counts_.rows() > 0) {
-                    length = snprintf(line, sizeof(line), "%d\t%d\t%.6e\t%.6e\n", i + 1, j + 1,
-                                      static_cast<double>(output.counts_(i, j)), output.matrix_(i, j));
+                    written = std::snprintf(line, sizeof(line), "%d\t%d\t%.6e\t%.6e\n", i + 1, j + 1,
+                                            static_cast<double>(output.counts_(i, j)), output.matrix_(i, j));
                 } else {
-                    length = snprintf(line, sizeof(line), "%d\t%d\t0\t%.6e\n", i + 1, j + 1, output.matrix_(i, j));
+                    written = std::snprintf(line, sizeof(line), "%d\t%d\t0\t%.6e\n", i + 1, j + 1, output.matrix_(i, j));
                 }
-                text.append(line, static_cast<std::size_t>(length));
+                // The formats cannot fill the buffer, but a failed or truncated
+                // conversion would otherwise corrupt the file silently.
+                if (written < 0 || static_cast<std::size_t>(written) >= sizeof(line)) {
+                    LOGGER.e(0, "cannot format a line of the file [" + grm_file + "].");
+                }
+                text.append(line, static_cast<std::size_t>(written));
                 if (text.size() >= (1 << 20) - 256) flush();
             }
         }
         flush();
-        matrix_file.close();
+        close_file(matrix_file, grm_file);
         LOGGER << "The genetic relationship matrix has been saved in the file [" + grm_file + "] (in compressed text format)." << std::endl;
     }
 
@@ -184,6 +211,6 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
     std::ofstream ids(id_file);
     if (!ids) LOGGER.e(0, "cannot open the file [" + id_file + "] to write.");
     for (int sample : output.keep_) ids << output.family_ids_[sample] + "\t" + output.individual_ids_[sample] << std::endl;
-    ids.close();
+    close_file(ids, id_file);
     LOGGER << "IDs for the GRM file [" + grm_file + "] have been saved in the file [" + id_file + "]." << std::endl;
 }
