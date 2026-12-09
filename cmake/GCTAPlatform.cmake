@@ -119,8 +119,11 @@ if(GCTA_MATH_BACKEND STREQUAL "accelerate")
         COMMAND xcrun --sdk macosx --show-sdk-path
         OUTPUT_VARIABLE MACOSX_SDK_PATH
         OUTPUT_STRIP_TRAILING_WHITESPACE)
+    # The backend includes only <cblas.h> and <clapack.h> from these headers
+    # (include/infra/backends/accelerate/blas.h). The Homebrew OpenBLAS
+    # headers stay off the include path: nothing includes them, and their
+    # own <cblas.h> would take vecLib's place whenever they come first.
     set(VECLIB_INCLUDE_DIR "${MACOSX_SDK_PATH}/System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/Headers")
-    set(OPENBLAS_INCLUDE_DIR "/opt/homebrew/opt/openblas/include")
     find_library(ACCELERATE_LIBRARY Accelerate)
     if(NOT ACCELERATE_LIBRARY)
         message(FATAL_ERROR "the Accelerate framework was not found")
@@ -172,7 +175,7 @@ elseif(GCTA_COMBINATION STREQUAL "windows+mkl")
 elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
     set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_BLAS)
     set(GCTA_MATH_LINK_LIBRARIES ${ACCELERATE_LIBRARY})
-    set(GCTA_MATH_INCLUDE_DIRS ${VECLIB_INCLUDE_DIR} ${OPENBLAS_INCLUDE_DIR})
+    set(GCTA_MATH_INCLUDE_DIRS ${VECLIB_INCLUDE_DIR})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/accelerate/numeric_backend.cpp)
     # K23 (docs/development/known_issues.md): Eigen's own kernels miscompute
     # the folded panel products with Apple Clang, so they go through the BLAS.
