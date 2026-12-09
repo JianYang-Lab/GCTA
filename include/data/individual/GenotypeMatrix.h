@@ -20,8 +20,10 @@ struct Input {
 };
 
 // Fills genotypes with observed calls in allele1/refA orientation and 1e6 for
-// missing values, returning whether any missing value was seen. Dosage
-// rows are cleared after use, matching the legacy destructive behavior.
+// missing values, returning whether any missing value was seen. Dosage rows
+// are indexed by sample and the rows of the kept samples are cleared after
+// use, matching the legacy destructive behavior; with a non-prefix keep_ the
+// rows of the other samples stay untouched.
 bool make(const Input& input, Eigen::MatrixXf& genotypes);
 // Dominance coding: below 0.5 becomes 0, below 1.5 becomes mu, otherwise
 // 2*mu - 2; missing values stay 1e6.

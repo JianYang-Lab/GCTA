@@ -3,6 +3,8 @@
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace genotype_matrix {
@@ -10,9 +12,12 @@ namespace {
 
 // Whether each marker's counted allele is the reference allele. The check
 // depends on the marker alone, so evaluate it once per marker instead of
-// once per sample inside the OpenMP loops below.
-std::vector<char> reference_matches(const Input& input) {
-    std::vector<char> matches(input.allele1_.size());
+// once per sample inside the OpenMP loops below. One byte per marker rather
+// than std::vector<bool>: the bit-packed specialization hands out proxy
+// references, so every element costs a shift and a mask and writes to
+// different elements of one word race between threads.
+std::vector<uint8_t> reference_matches(const Input& input) {
+    std::vector<uint8_t> matches(input.allele1_.size());
     for (std::size_t marker = 0; marker < matches.size(); marker++) {
         matches[marker] = marker < input.ref_a_.size() && input.allele1_[marker] == input.ref_a_[marker];
     }
@@ -26,129 +31,109 @@ inline float oriented_call(float dosage, bool counted_is_reference) {
 }
 
 // Dominance coding of an observed call: below 0.5 becomes 0, below 1.5 the
-// allele frequency, otherwise 2 * frequency - 2.
-inline float dominance_code(float value, double frequency) {
+// allele frequency, otherwise 2 * freq - 2.
+inline float dominance_code(float value, double freq) {
     if (value < 0.5) return 0.0f;
-    if (value < 1.5) return static_cast<float>(frequency);
-    return static_cast<float>(2.0 * frequency - 2.0);
+    if (value < 1.5) return static_cast<float>(freq);
+    return static_cast<float>(2.0 * freq - 2.0);
+}
+
+// Clears the dosage rows after use, the legacy destructive behavior. The
+// rows are indexed by sample exactly as they are read, so only the rows that
+// were read are cleared: clearing the first keep_.size() rows instead wiped
+// rows that a non-prefix keep_ had not read and left the read rows in place.
+void clear_dosage_rows(const Input& input) {
+    for (const int sample : input.keep_) input.geno_dose_[sample].clear();
+}
+
+// Fills genotypes with the observed calls and with 1e6 for a missing call;
+// returns whether a missing call was seen. make and make_dominance share this
+// walk: with Dominance set, an oriented call is stored as its dominance
+// coding, otherwise as it is. It goes marker by marker because MatrixXf is
+// column-major: a marker's samples are then consecutive in memory and each
+// bit plane is read in order, where the former sample-major loop touched a
+// different page for every element written. The two input kinds are separate
+// OpenMP regions so that each keeps its own walk.
+template <bool Dominance>
+bool make_calls(const Input& input, Eigen::MatrixXf& genotypes) {
+    bool have_mis = false;
+    const std::size_t num_samples = input.keep_.size();
+    const Eigen::Index num_markers = static_cast<Eigen::Index>(input.include_.size());
+    const std::vector<uint8_t> matches = reference_matches(input);
+
+    genotypes.resize(0, 0);
+    genotypes.resize(static_cast<Eigen::Index>(num_samples), num_markers);
+    if (input.dosage_) {
+        #pragma omp parallel for reduction(|| : have_mis)
+        for (Eigen::Index j = 0; j < num_markers; j++) {
+            const int marker = input.include_[j];
+            const bool counted_is_reference = matches[marker] != 0;
+            // Only the dominance coding reads the allele frequency, and it
+            // reads it once per marker.
+            const double freq = Dominance ? input.mu_[marker] : 0.0;
+            float* column = genotypes.col(j).data();
+            for (std::size_t i = 0; i < num_samples; i++) {
+                const float dose = input.geno_dose_[input.keep_[i]][marker];
+                if (dose < 1e5) {
+                    const float call = oriented_call(dose, counted_is_reference);
+                    column[i] = Dominance ? dominance_code(call, freq) : call;
+                } else {
+                    column[i] = 1e6;
+                    have_mis = true;
+                }
+            }
+        }
+        clear_dosage_rows(input);
+    } else {
+        #pragma omp parallel for reduction(|| : have_mis)
+        for (Eigen::Index j = 0; j < num_markers; j++) {
+            const int marker = input.include_[j];
+            const bool counted_is_reference = matches[marker] != 0;
+            const double freq = Dominance ? input.mu_[marker] : 0.0;
+            const std::vector<bool>& first = input.snp1_[marker];
+            const std::vector<bool>& second = input.snp2_[marker];
+            float* column = genotypes.col(j).data();
+            for (std::size_t i = 0; i < num_samples; i++) {
+                const int sample = input.keep_[i];
+                if (!first[sample] || second[sample]) {
+                    const float call = oriented_call(static_cast<float>(first[sample] + second[sample]), counted_is_reference);
+                    column[i] = Dominance ? dominance_code(call, freq) : call;
+                } else {
+                    column[i] = 1e6;
+                    have_mis = true;
+                }
+            }
+        }
+    }
+    return have_mis;
 }
 
 } // namespace
 
 bool make(const Input& input, Eigen::MatrixXf& genotypes) {
-    bool have_mis = false;
-    const unsigned long num_samples = input.keep_.size(), num_markers = input.include_.size();
-    const std::vector<char> matches = reference_matches(input);
-
-    genotypes.resize(0, 0);
-    genotypes.resize(num_samples, num_markers);
-    // MatrixXf is column-major, so a marker's samples are consecutive in
-    // memory and each bit plane is read in order; the former sample-major
-    // loop touched a different page for every element written. The two
-    // branches are separate OpenMP regions so that each keeps its own walk.
-    if (input.dosage_) {
-        #pragma omp parallel for reduction(|| : have_mis)
-        for (unsigned long j = 0; j < num_markers; j++) {
-            const int marker = input.include_[j];
-            const bool counted_is_reference = matches[marker];
-            float* column = genotypes.col(j).data();
-            for (unsigned long i = 0; i < num_samples; i++) {
-                const float dose = input.geno_dose_[input.keep_[i]][marker];
-                if (dose < 1e5) {
-                    column[i] = oriented_call(dose, counted_is_reference);
-                } else {
-                    column[i] = 1e6;
-                    have_mis = true;
-                }
-            }
-        }
-        for (unsigned long i = 0; i < num_samples; i++) input.geno_dose_[i].clear();
-    } else {
-        #pragma omp parallel for reduction(|| : have_mis)
-        for (unsigned long j = 0; j < num_markers; j++) {
-            const int marker = input.include_[j];
-            const bool counted_is_reference = matches[marker];
-            const std::vector<bool>& first = input.snp1_[marker];
-            const std::vector<bool>& second = input.snp2_[marker];
-            float* column = genotypes.col(j).data();
-            for (unsigned long i = 0; i < num_samples; i++) {
-                const int sample = input.keep_[i];
-                if (!first[sample] || second[sample]) {
-                    column[i] = oriented_call(static_cast<float>(first[sample] + second[sample]), counted_is_reference);
-                } else {
-                    column[i] = 1e6;
-                    have_mis = true;
-                }
-            }
-        }
-    }
-    return have_mis;
+    return make_calls<false>(input, genotypes);
 }
 
 bool make_dominance(const Input& input, Eigen::MatrixXf& genotypes) {
-    bool have_mis = false;
-    const unsigned long num_samples = input.keep_.size(), num_markers = input.include_.size();
-    const std::vector<char> matches = reference_matches(input);
-
-    genotypes.resize(0, 0);
-    genotypes.resize(num_samples, num_markers);
-    if (input.dosage_) {
-        #pragma omp parallel for reduction(|| : have_mis)
-        for (unsigned long j = 0; j < num_markers; j++) {
-            const int marker = input.include_[j];
-            const bool counted_is_reference = matches[marker];
-            const double frequency = input.mu_[marker];
-            float* column = genotypes.col(j).data();
-            for (unsigned long i = 0; i < num_samples; i++) {
-                const float dose = input.geno_dose_[input.keep_[i]][marker];
-                if (dose < 1e5) {
-                    column[i] = dominance_code(oriented_call(dose, counted_is_reference), frequency);
-                } else {
-                    column[i] = 1e6;
-                    have_mis = true;
-                }
-            }
-        }
-        for (unsigned long i = 0; i < num_samples; i++) input.geno_dose_[i].clear();
-    } else {
-        #pragma omp parallel for reduction(|| : have_mis)
-        for (unsigned long j = 0; j < num_markers; j++) {
-            const int marker = input.include_[j];
-            const bool counted_is_reference = matches[marker];
-            const double frequency = input.mu_[marker];
-            const std::vector<bool>& first = input.snp1_[marker];
-            const std::vector<bool>& second = input.snp2_[marker];
-            float* column = genotypes.col(j).data();
-            for (unsigned long i = 0; i < num_samples; i++) {
-                const int sample = input.keep_[i];
-                if (!first[sample] || second[sample]) {
-                    column[i] = dominance_code(oriented_call(static_cast<float>(first[sample] + second[sample]), counted_is_reference),
-                                               frequency);
-                } else {
-                    column[i] = 1e6;
-                    have_mis = true;
-                }
-            }
-        }
-    }
-    return have_mis;
+    return make_calls<true>(input, genotypes);
 }
 
 void standardize(const Input& input, Eigen::MatrixXf& genotypes,
                  Eigen::VectorXd& sd_snp, bool miss_with_mu, bool divid_by_std) {
-    const unsigned long num_samples = input.keep_.size(), num_markers = input.include_.size();
+    const Eigen::Index num_samples = static_cast<Eigen::Index>(input.keep_.size());
+    const Eigen::Index num_markers = static_cast<Eigen::Index>(input.include_.size());
     sd_snp.resize(num_markers);
     if (input.dosage_) {
-        for (unsigned long j = 0; j < num_markers; j++) {
+        for (Eigen::Index j = 0; j < num_markers; j++) {
             sd_snp[j] = (genotypes.col(j) - Eigen::VectorXf::Constant(num_samples, input.mu_[input.include_[j]])).squaredNorm() / (num_samples - 1.0);
         }
     } else {
-        for (unsigned long j = 0; j < num_markers; j++) {
+        for (Eigen::Index j = 0; j < num_markers; j++) {
             sd_snp[j] = input.mu_[input.include_[j]] * (1.0 - 0.5 * input.mu_[input.include_[j]]);
         }
     }
     if (divid_by_std) {
-        for (unsigned long j = 0; j < num_markers; j++) {
+        for (Eigen::Index j = 0; j < num_markers; j++) {
             if (std::fabs(sd_snp[j]) < 1.0e-50) sd_snp[j] = 0.0;
             else sd_snp[j] = std::sqrt(1.0 / sd_snp[j]);
         }
@@ -160,11 +145,11 @@ void standardize(const Input& input, Eigen::MatrixXf& genotypes,
     // The store is unconditional so the loop vectorizes: a missing value
     // keeps its bits unless miss_with_mu replaces it, exactly as before.
     #pragma omp parallel for
-    for (unsigned long j = 0; j < num_markers; j++) {
+    for (Eigen::Index j = 0; j < num_markers; j++) {
         const double mu = input.mu_[input.include_[j]];
         const double sd = sd_snp[j];
         float* column = genotypes.col(j).data();
-        for (unsigned long i = 0; i < num_samples; i++) {
+        for (Eigen::Index i = 0; i < num_samples; i++) {
             const float value = column[i];
             // Both operations run in double and round to float, as the
             // compound assignments they replace did.
@@ -178,15 +163,17 @@ void standardize(const Input& input, Eigen::MatrixXf& genotypes,
 
 void scale_xchr(const Input& input, Eigen::MatrixXf& genotypes, bool miss_with_mu) {
     const double male_scale = std::sqrt(0.5);
-    const unsigned long num_samples = input.keep_.size(), num_markers = input.include_.size();
-    // The walk is marker-major (see make), so each sample's sex is resolved
-    // once instead of once per marker.
-    std::vector<char> is_male(num_samples);
-    for (unsigned long i = 0; i < num_samples; i++) is_male[i] = input.sex_[input.keep_[i]] == 1;
+    const std::size_t num_samples = input.keep_.size();
+    const Eigen::Index num_markers = static_cast<Eigen::Index>(input.include_.size());
+    // The walk is marker-major (see make_calls), so each sample's sex is
+    // resolved once instead of once per marker. A byte mask like
+    // reference_matches.
+    std::vector<uint8_t> is_male(num_samples);
+    for (std::size_t i = 0; i < num_samples; i++) is_male[i] = input.sex_[input.keep_[i]] == 1;
     #pragma omp parallel for
-    for (unsigned long j = 0; j < num_markers; j++) {
+    for (Eigen::Index j = 0; j < num_markers; j++) {
         float* column = genotypes.col(j).data();
-        for (unsigned long i = 0; i < num_samples; i++) {
+        for (std::size_t i = 0; i < num_samples; i++) {
             if (!is_male[i]) continue;
             const float value = column[i];
             if (value < 1e5) column[i] = static_cast<float>(static_cast<double>(value) * male_scale);
@@ -197,7 +184,8 @@ void scale_xchr(const Input& input, Eigen::MatrixXf& genotypes, bool miss_with_m
 
 void standardize_dominance(const Input& input, Eigen::MatrixXf& genotypes,
                            Eigen::VectorXd& sd_snp, bool miss_with_mu, bool divid_by_std) {
-    const unsigned long num_samples = input.keep_.size(), num_markers = input.include_.size();
+    const Eigen::Index num_samples = static_cast<Eigen::Index>(input.keep_.size());
+    const Eigen::Index num_markers = static_cast<Eigen::Index>(input.include_.size());
     sd_snp.resize(num_markers);
     if (input.dosage_) {
         // The caller passes an empty vector and resize leaves its coefficients
@@ -205,37 +193,37 @@ void standardize_dominance(const Input& input, Eigen::MatrixXf& genotypes,
         // from whatever the allocator returned.
         sd_snp.setZero();
         #pragma omp parallel for
-        for (unsigned long j = 0; j < num_markers; j++) {
-            for (unsigned long i = 0; i < num_samples; i++) {
+        for (Eigen::Index j = 0; j < num_markers; j++) {
+            for (Eigen::Index i = 0; i < num_samples; i++) {
                 const double centered_value = genotypes(i, j) - input.mu_[input.include_[j]];
                 sd_snp[j] += centered_value * centered_value;
             }
             sd_snp[j] /= (num_samples - 1.0);
         }
     } else {
-        for (unsigned long j = 0; j < num_markers; j++) {
+        for (Eigen::Index j = 0; j < num_markers; j++) {
             sd_snp[j] = input.mu_[input.include_[j]] * (1.0 - 0.5 * input.mu_[input.include_[j]]);
         }
     }
     if (divid_by_std) {
-        for (unsigned long j = 0; j < num_markers; j++) {
+        for (Eigen::Index j = 0; j < num_markers; j++) {
             if (std::fabs(sd_snp[j]) < 1.0e-50) sd_snp[j] = 0.0;
             else sd_snp[j] = 1.0 / sd_snp[j];
         }
     } else {
-        for (unsigned long j = 0; j < num_markers; j++) sd_snp[j] = sd_snp[j] * sd_snp[j];
+        for (Eigen::Index j = 0; j < num_markers; j++) sd_snp[j] = sd_snp[j] * sd_snp[j];
     }
     std::vector<double> psq(num_markers);
-    for (unsigned long j = 0; j < num_markers; j++) {
+    for (Eigen::Index j = 0; j < num_markers; j++) {
         psq[j] = 0.5 * input.mu_[input.include_[j]] * input.mu_[input.include_[j]];
     }
 
     #pragma omp parallel for
-    for (unsigned long j = 0; j < num_markers; j++) {
+    for (Eigen::Index j = 0; j < num_markers; j++) {
         const double shift = psq[j];
         const double scale = sd_snp[j];
         float* column = genotypes.col(j).data();
-        for (unsigned long i = 0; i < num_samples; i++) {
+        for (Eigen::Index i = 0; i < num_samples; i++) {
             const float value = column[i];
             if (value < 1e5) {
                 const float shifted = static_cast<float>(static_cast<double>(value) - shift);
@@ -253,7 +241,7 @@ bool make_subset(const Input& input, const std::vector<int>& snp_indices,
     const int num_samples = input.keep_.size(), num_markers = snp_indices.size();
 
     genotypes.resize(num_samples, num_markers);
-    const std::vector<char> matches = reference_matches(input);
+    const std::vector<uint8_t> matches = reference_matches(input);
     #pragma omp parallel for
     for (int i = 0; i < num_samples; i++) {
         for (int j = 0; j < num_markers; j++) {
@@ -288,7 +276,7 @@ bool make_dominance_subset(const Input& input, const std::vector<int>& snp_indic
     const int num_samples = input.keep_.size(), num_markers = snp_indices.size();
 
     genotypes.resize(num_samples, num_markers);
-    const std::vector<char> matches = reference_matches(input);
+    const std::vector<uint8_t> matches = reference_matches(input);
     #pragma omp parallel for
     for (int i = 0; i < num_samples; i++) {
         for (int j = 0; j < num_markers; j++) {
