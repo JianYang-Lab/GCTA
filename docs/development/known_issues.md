@@ -72,6 +72,15 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K25: the dosage branch of `genotype_matrix::standardize_dominance`
+  accumulated each SNP's variance into `sd_snp` right after `resize`, so the
+  dominance GRM of a dosage input (BGEN with `--dominance`) started from
+  whatever the allocator returned; a probe on macOS read NaN from such a
+  vector. The only caller passes an empty vector. The variance now starts
+  from zero (`src/data/individual/GenotypeMatrix.cpp`,
+  `tests/genotype_matrix_test.cpp`). BED input was never affected, and a
+  20-command differential shows that the recorded runs had all received
+  cleared memory, so no baseline moves.
 - K15: the retired raw `--ld-step` option set an `ld_search_` field that no
   dispatch read. The file that defined it (`src/cli/LegacyLdOptions.cpp`) was
   deleted with the raw-flag parser, and `gcta64 ld` now rejects `--ld-step` as

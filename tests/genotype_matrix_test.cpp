@@ -262,7 +262,11 @@ bool test_standardize_dominance() {
                              "dominance unscaled values");
 }
 
-bool test_standardize_dominance_accumulates_sd() {
+bool test_standardize_dominance_dosage() {
+    // The variance starts from zero whatever sd_snp held before: the caller
+    // passes an empty vector, and resize alone leaves the new coefficients
+    // uninitialised. Centered values of -0.5 and 0.5 give a variance of 0.5
+    // and therefore a scale of 2.
     Fixture fixture;
     fixture.include_ = {0};
     fixture.dosage_ = true;
@@ -272,8 +276,13 @@ bool test_standardize_dominance_accumulates_sd() {
     Eigen::VectorXd sd(1);
     sd << 1.0;
     genotype_matrix::standardize_dominance(fixture.input(), genotypes, sd, false, true);
-    return check_sd(sd, {2.0 / 3.0}, "dominance accumulated sd") &&
-           check_matrix_near(genotypes, {{0.0}, {2.0 / 3.0}}, 1e-6, "dominance accumulated values");
+    bool ok = check_sd(sd, {2.0}, "dominance dosage sd") &&
+              check_matrix_near(genotypes, {{0.0}, {2.0}}, 1e-6, "dominance dosage values");
+    genotypes << 0.5f, 1.5f;
+    sd << -3.5;
+    genotype_matrix::standardize_dominance(fixture.input(), genotypes, sd, false, true);
+    return ok && check_sd(sd, {2.0}, "dominance dosage sd ignores the previous content") &&
+           check_matrix_near(genotypes, {{0.0}, {2.0}}, 1e-6, "dominance dosage values on reuse");
 }
 
 bool test_subset() {
@@ -340,7 +349,7 @@ int main() {
     ok = test_scale_xchr() && ok;
     ok = test_scale_xchr_missing_values() && ok;
     ok = test_standardize_dominance() && ok;
-    ok = test_standardize_dominance_accumulates_sd() && ok;
+    ok = test_standardize_dominance_dosage() && ok;
     ok = test_subset() && ok;
     ok = test_subset_scaled() && ok;
     ok = test_subset_empty() && ok;

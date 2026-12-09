@@ -34,7 +34,8 @@ void standardize(const Input& input, Eigen::MatrixXf& genotypes,
 // Scales male rows by sqrt(0.5) for the X-chromosome GRM.
 void scale_xchr(const Input& input, Eigen::MatrixXf& genotypes, bool miss_with_mu);
 // Dominance standardization: subtracts mu^2/2 and applies the reciprocal
-// (or squared) sd. sd_snp is resized, not zeroed, before accumulation.
+// (or squared) sd. With dosages, sd_snp is resized and zeroed before the
+// variance accumulates; with bit planes every entry is assigned.
 void standardize_dominance(const Input& input, Eigen::MatrixXf& genotypes,
                            Eigen::VectorXd& sd_snp, bool miss_with_mu, bool divid_by_std);
 

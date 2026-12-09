@@ -200,6 +200,10 @@ void standardize_dominance(const Input& input, Eigen::MatrixXf& genotypes,
     const unsigned long num_samples = input.keep_.size(), num_markers = input.include_.size();
     sd_snp.resize(num_markers);
     if (input.dosage_) {
+        // The caller passes an empty vector and resize leaves its coefficients
+        // uninitialised, so accumulating without this started the variance
+        // from whatever the allocator returned.
+        sd_snp.setZero();
         #pragma omp parallel for
         for (unsigned long j = 0; j < num_markers; j++) {
             for (unsigned long i = 0; i < num_samples; i++) {
