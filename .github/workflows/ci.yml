@@ -117,11 +117,11 @@ jobs:
         with:
           submodules: recursive
       - name: Install dependencies
-        run: brew install gsl libomp ninja openblas
+        run: brew install gsl libomp ninja
       - name: Configure
         # The release preset takes MKL_DIR and GCTA_LEGACY_REFERENCE from the
-        # environment; both are unset here, so macOS uses Accelerate/OpenBLAS
-        # and the typed differentials skip their legacy side.
+        # environment; both are unset here, so macOS uses Accelerate and the
+        # typed differentials skip their legacy side.
         run: cmake --preset release
       - name: Build
         run: cmake --build build/Release -j "$(sysctl -n hw.ncpu)"
