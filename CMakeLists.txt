@@ -39,8 +39,7 @@ target_include_directories(gcta64 PRIVATE ${COMMON_INCLUDES})
 # No blanket all-source library list.
 target_link_libraries(gcta64
     gcta_cli gcta_infra
-    Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS}
-    fmt::fmt-header-only)
+    Pgenlib sqlite3 libzstd Threads::Threads zlib ${CMAKE_DL_LIBS})
 
 # The math backend of the combination table travels with gcta64 on every OS.
 target_link_libraries(gcta64 gcta::math_abi)

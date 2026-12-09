@@ -3,10 +3,10 @@
 """Typed-entry contract regression tests.
 
 The typed command tree is the only entry point: the root help exits 0
-without a log, and unknown words - retired subcommand words and every raw
---flag spelling - exit 2 before any parsing, leaving no artifacts. A direct
-typed run must still produce the historical artifacts; when the pinned
-legacy reference is configured, its raw spelling of the smoke row is
+without a banner or a log, and unknown words - retired subcommand words and
+every raw --flag spelling - exit 2 before any parsing, leaving no artifacts.
+A direct typed run must still produce the historical artifacts; when the
+pinned legacy reference is configured, its raw spelling of the smoke row is
 compared byte for byte as the historical oracle.
 """
 
@@ -50,11 +50,12 @@ def expect_error(gcta, work, name, arguments, diagnostic, expected_code=None):
 
 
 def expect_usage_error(gcta, work, name, arguments, diagnostic):
-    """A top-level usage error: exit 2 and no log file."""
+    """A top-level usage error: exit 2, no banner and no log file."""
     directory = work / name
     result = invoke(gcta, directory, name, arguments)
     assert result.returncode == 2, f"{name} exited with {result.returncode}, expected 2:\n{result.stdout}"
     assert diagnostic in result.stdout, f"Missing diagnostic {diagnostic!r}:\n{result.stdout}"
+    assert "Analysis started" not in result.stdout, f"{name} printed the analysis banner:\n{result.stdout}"
     logs = list(directory.glob("*.log"))
     assert not logs, f"{name} created log files: {logs}"
 
@@ -71,6 +72,8 @@ def check_root_help(gcta, work):
         assert "erm gz" not in result.stdout, result.stdout
         assert "test-covar" in result.stdout, result.stdout
         assert "-V, --version" in result.stdout, result.stdout
+        assert "Analysis started" not in result.stdout, f"{flag} printed the analysis banner:\n{result.stdout}"
+        assert "Genome-wide Complex Trait Analysis" not in result.stdout, f"{flag} printed the banner:\n{result.stdout}"
         logs = list(directory.glob("*.log"))
         assert not logs, f"{flag} created log files: {logs}"
 
@@ -129,6 +132,12 @@ def check_typed_smoke(gcta, work, toy, reference=None):
         threads=1,
         thread_flag="--threads",
     )
+    console = typed.with_suffix(".console").read_text(encoding="utf-8")
+    assert console.splitlines()[0].startswith("*"), f"the run banner must open the console:\n{console}"
+    assert "Analysis started" in console, f"the run banner is missing from the console:\n{console}"
+    assert "Genome-wide Complex Trait Analysis (GCTA)" in console, f"the run banner is missing:\n{console}"
+    log = typed.with_suffix(".log").read_text(encoding="utf-8")
+    assert "Genome-wide Complex Trait Analysis" not in log, f"the banner reached {typed}.log"
     if reference:
         raw = run_gcta(reference, directory, "ibc_raw", ["--bfile", toy, "--ibc"], threads=1)
         assert typed.with_suffix(".ibc").read_bytes() == raw.with_suffix(".ibc").read_bytes(), (

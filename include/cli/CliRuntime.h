@@ -17,12 +17,14 @@ constexpr double FREQ_THRESH = 0.2;
 // Prepares the process runtime of one typed-CLI run and, when that run passed
 // --verbose, prints the legacy peak/virtual memory report when the scope ends.
 //
-// Construction pins the thread count the way the legacy main path did: the
-// explicit --threads value wins, else OMP_NUM_THREADS, else 1; the choice is
-// written into the environment before OpenMP reads it, and the log opens
-// beside the output prefix. The typed family runners share this runtime
-// setup, and its report replaces the file-global verbose flag of the old
-// manual prepare/finish pairing.
+// Construction first prints the version banner to the terminal (never into the
+// log), which is why help and usage errors, returning before a scope exists,
+// print none. It then pins the thread count the way the legacy main path did:
+// the explicit --threads value wins, else OMP_NUM_THREADS, else 1; the choice
+// is written into the environment before OpenMP reads it, and the log opens
+// beside the output prefix. The typed family runners share this runtime setup,
+// and its report replaces the file-global verbose flag of the old manual
+// prepare/finish pairing.
 class RuntimeScope {
   public:
     explicit RuntimeScope(const RuntimeOptions& runtime);

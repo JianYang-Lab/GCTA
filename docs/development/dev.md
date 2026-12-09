@@ -45,8 +45,10 @@ The PC-adjustment workflow still shares the legacy summary-statistics support, a
 
 ## Typed command dispatch
 
-`src/main.cpp` prints the version banner, handles root help, and passes every
-other invocation to `cli::run_next`. The dispatch path is:
+`src/main.cpp` handles root help and `--version` and passes every other
+invocation to `cli::run_next`; the version banner is printed to the terminal
+when a valid command opens its log (`cli::RuntimeScope`), never for help or a
+usage error. The dispatch path is:
 
 ```text
 main()

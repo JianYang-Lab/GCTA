@@ -42,6 +42,6 @@ target_link_libraries(gcta_cli
     gcta_analysis_population
     geno genotypedata gcta_data gcta_infra
     gcta_linalg_cpu
-    CLI11::CLI11)
+    CLI11::CLI11 fmt::fmt-header-only)
 
 add_library(gcta::cli ALIAS gcta_cli)

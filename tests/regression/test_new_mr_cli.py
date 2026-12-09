@@ -158,6 +158,7 @@ def check_errors(gcta, work):
         assert not (work / f"{command}.log").exists(), f"{command} --help must not create a log"
         console = (work / f"help_{command}.console").read_text(encoding="utf-8")
         assert console, f"{command} --help printed nothing"
+        assert "Analysis started" not in console, f"{command} --help printed the analysis banner"
         assert "--ref-ld-chr" in console and "--heidi-thresh" in console
     assert "--direction" in (work / "help_gsmr.console").read_text(encoding="utf-8")
     assert "--direction" not in (work / "help_mtcojo.console").read_text(encoding="utf-8")

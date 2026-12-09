@@ -6,11 +6,12 @@
 namespace cli {
 
 // Grouped top-level command list of the typed entry, printed by
-// `gcta64 --help`/`-h` before any log file is opened.
+// `gcta64 --help`/`-h` without the run banner and before any log file is
+// opened.
 void print_root_help();
 
-// Script-friendly version line, printed by `gcta64 --version`/`-V` before the
-// banner and before any log file is opened.
+// Script-friendly version line, printed by `gcta64 --version`/`-V` without
+// the run banner and before any log file is opened.
 void print_version();
 
 // Hint appended to the unknown-command diagnostic: the first retired raw-flag
