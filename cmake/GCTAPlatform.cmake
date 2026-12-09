@@ -145,8 +145,24 @@ if(GCTA_COMBINATION STREQUAL "linux+mkl")
     # The OpenBLAS runtime override (GCTA_NUMERIC_BACKEND=openblas) reads
     # CPUID and dlopens libopenblaso, so it exists for x86 CPUs only. The
     # architecture comes from the compiler, like the GCTA_CPU_x86 macro the
-    # legacy callers test; the result is cached like any check_* result.
-    set(gcta_saved_required_includes "${CMAKE_REQUIRED_INCLUDES}")
+    # legacy callers test; the result is cached like any check_* result, and
+    # check_* never repeats a cached test. The compiler and the target
+    # processor it answered for are cached beside it, so a reused build
+    # directory runs the probe again when either changes.
+    set(gcta_x86_probe_key "${CMAKE_CXX_COMPILER};${CMAKE_SYSTEM_PROCESSOR}")
+    if(NOT GCTA_TARGET_IS_X86_KEY STREQUAL gcta_x86_probe_key)
+        unset(GCTA_TARGET_IS_X86 CACHE)
+    endif()
+    set(GCTA_TARGET_IS_X86_KEY "${gcta_x86_probe_key}" CACHE INTERNAL
+        "Compiler and target processor the GCTA_TARGET_IS_X86 probe ran for")
+    unset(gcta_x86_probe_key)
+    # The probe compiles a translation unit that includes the project's
+    # architecture header, so it needs the project's include directory.
+    # CMAKE_REQUIRED_INCLUDES returns to its former state, undefined
+    # included: an empty value is not the same as no value.
+    if(DEFINED CMAKE_REQUIRED_INCLUDES)
+        set(gcta_saved_required_includes "${CMAKE_REQUIRED_INCLUDES}")
+    endif()
     set(CMAKE_REQUIRED_INCLUDES "${CMAKE_SOURCE_DIR}/include")
     check_cxx_source_compiles([[
         #include "infra/architecture.h"
@@ -156,7 +172,11 @@ if(GCTA_COMBINATION STREQUAL "linux+mkl")
         #error "not an x86 target"
         #endif
     ]] GCTA_TARGET_IS_X86)
-    set(CMAKE_REQUIRED_INCLUDES "${gcta_saved_required_includes}")
+    if(DEFINED gcta_saved_required_includes)
+        set(CMAKE_REQUIRED_INCLUDES "${gcta_saved_required_includes}")
+    else()
+        unset(CMAKE_REQUIRED_INCLUDES)
+    endif()
     unset(gcta_saved_required_includes)
     if(GCTA_TARGET_IS_X86)
         message(STATUS "OpenBLAS runtime override (GCTA_NUMERIC_BACKEND=openblas): compiled for this x86 target")
