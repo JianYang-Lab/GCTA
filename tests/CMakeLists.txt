@@ -35,6 +35,8 @@ if(LINUX)
     gcta_enable_project_warnings(gcta_test_random_device)
     add_library(gcta_test_system_clock SHARED system_clock_determinism.cpp)
     gcta_enable_project_warnings(gcta_test_system_clock)
+    add_library(gcta_test_dlopen_openblas_unavailable SHARED dlopen_openblas_unavailable.cpp)
+    gcta_enable_project_warnings(gcta_test_dlopen_openblas_unavailable)
 endif()
 
 add_test(

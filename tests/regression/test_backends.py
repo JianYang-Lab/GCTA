@@ -4,8 +4,9 @@
 
 The retired raw `--make-grm --make-grm-alg` spelling is gone from the binary;
 the typed `grm build --algorithm` run keeps the MKL/OpenBLAS runtime backend
-switch (Linux only) and the invalid-backend runtime error. Every GRM is
-checked against the independent VanRaden/Yang oracle.
+switch (Linux only), the invalid-backend runtime error, and the
+unavailable-library error. Every GRM is checked against the independent
+VanRaden/Yang oracle.
 """
 
 import argparse
@@ -69,6 +70,25 @@ def main():
         "invalid_backend",
         ["grm", "build", "--bfile", prefix, "--out", invalid_work / "result"],
     )
+    # The "OpenBLAS unavailable" diagnostic needs a host without libopenblaso;
+    # the preloaded shim hides the library from dlopen instead, appended after
+    # any sanitizer runtime already in LD_PRELOAD.
+    shim = os.environ.get("GCTA_TEST_DLOPEN_OPENBLAS_UNAVAILABLE_LIBRARY")
+    if not shim:
+        print("SKIP: the dlopen shim is not configured")
+        return
+    os.environ["GCTA_NUMERIC_BACKEND"] = "openblas"
+    existing_preload = os.environ.get("LD_PRELOAD")
+    os.environ["LD_PRELOAD"] = (f"{existing_preload}:" if existing_preload else "") + shim
+    unavailable_work = Path(args.work) / "unavailable"
+    expect_error(
+        args.gcta,
+        unavailable_work,
+        "openblas_unavailable",
+        ["grm", "build", "--bfile", prefix, "--out", unavailable_work / "result"],
+    )
+    console = (unavailable_work / "openblas_unavailable.console").read_text(encoding="utf-8")
+    assert "OpenBLAS was requested but libopenblaso with dsyrk/dgemm is unavailable." in console, console
     print("Passed numerical backend regression scenario: grm")
 
 

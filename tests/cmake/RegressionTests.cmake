@@ -209,6 +209,15 @@ gcta_add_regression_test(linkage.numeric_symbols test_linkage.py numeric_symbols
 set_tests_properties(linkage.numeric_symbols PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 gcta_add_regression_test(backend.grm test_backends.py grm integration)
 set_tests_properties(backend.grm PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+if(LINUX AND GCTA_TARGET_IS_X86)
+    # The OpenBLAS runtime override exists on x86 targets only, and its
+    # "OpenBLAS unavailable" branch cannot run on a host that has libopenblaso,
+    # so the shim hides the library from dlopen. Pass the library path instead
+    # of overwriting LD_PRELOAD, which would remove the ASan runtime under the
+    # sanitizer gate.
+    set_tests_properties(backend.grm PROPERTIES
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GCTA_TEST_DLOPEN_OPENBLAS_UNAVAILABLE_LIBRARY=$<TARGET_FILE:gcta_test_dlopen_openblas_unavailable>")
+endif()
 
 # Linux and macOS share the runtime-only install contract; the smoke test
 # runs wherever it is registered and says on macOS what it cannot prove.
