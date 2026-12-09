@@ -9,7 +9,7 @@
 #                       accelerate on macOS)
 #   GCTA_MATH_BACKEND   the resolved backend, never empty
 #
-# The combination table at the end of this file is the single place that knows
+# The combination table in this file is the single place that knows
 # which OS x backend pairs are valid and what each one compiles, links and
 # includes: the Eigen definitions, link libraries and include directories
 # carried by gcta::math_abi and the module targets, and the implementation
@@ -133,6 +133,7 @@ if(GCTA_COMBINATION STREQUAL "linux+mkl")
     # CPUID and dlopens libopenblaso, so it exists for x86 CPUs only. The
     # architecture comes from the compiler, like the GCTA_CPU_x86 macro the
     # legacy callers test; the result is cached like any check_* result.
+    set(gcta_saved_required_includes "${CMAKE_REQUIRED_INCLUDES}")
     set(CMAKE_REQUIRED_INCLUDES "${CMAKE_SOURCE_DIR}/include")
     check_cxx_source_compiles([[
         #include "infra/architecture.h"
@@ -142,10 +143,13 @@ if(GCTA_COMBINATION STREQUAL "linux+mkl")
         #error "not an x86 target"
         #endif
     ]] GCTA_TARGET_IS_X86)
-    unset(CMAKE_REQUIRED_INCLUDES)
+    set(CMAKE_REQUIRED_INCLUDES "${gcta_saved_required_includes}")
+    unset(gcta_saved_required_includes)
     if(GCTA_TARGET_IS_X86)
+        message(STATUS "OpenBLAS runtime override (GCTA_NUMERIC_BACKEND=openblas): compiled for this x86 target")
         set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/runtime_loader.cpp)
     else()
+        message(STATUS "OpenBLAS runtime override (GCTA_NUMERIC_BACKEND=openblas): not compiled, the target is not x86")
         set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/no_override.cpp)
     endif()
 elseif(GCTA_COMBINATION STREQUAL "windows+mkl")

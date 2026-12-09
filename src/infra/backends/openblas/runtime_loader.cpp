@@ -2,6 +2,8 @@
 
 #include "infra/Logger.h"
 
+#include "runtime_override.h"
+
 #include <cpuid.h>
 #include <dlfcn.h>
 
