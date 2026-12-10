@@ -5,8 +5,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
 #include <initializer_list>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -502,6 +505,241 @@ bool test_mu_word_layout() {
                                       "mu word layout with non-identity keep");
 }
 
+struct IbcReference {
+    std::vector<double> no_miss;
+    std::vector<double> f1;
+    std::vector<double> f2;
+    std::vector<double> f3;
+    std::vector<double> f1_weighted;
+    std::vector<double> f2_weighted;
+    std::vector<double> f4;
+    std::vector<double> f5;
+    std::vector<double> f6;
+    std::vector<double> f7;
+    std::vector<double> rare_hom;
+    std::vector<double> common_hom;
+};
+
+// The estimators written out as the per-sample scalar sums they are, so the
+// word-block and keep-fallback paths of write_ibc have a reference that is
+// independent of them.
+IbcReference reference_ibc(const population::IbcInput& input, bool all_estimators) {
+    const int marker_count = static_cast<int>(input.include_.size());
+    const int sample_count = static_cast<int>(input.keep_.size());
+    std::vector<double> heterozygosity(marker_count), h_inverse(marker_count), weight(marker_count);
+    std::vector<double> allele_freq(marker_count), p_over_q(marker_count), q_over_p(marker_count);
+    for (int j = 0; j < marker_count; j++) {
+        const int marker = input.include_[j];
+        allele_freq[j] = 0.5 * input.mu_[marker];
+        heterozygosity[j] = 2.0 * allele_freq[j] * (1.0 - allele_freq[j]);
+        p_over_q[j] = allele_freq[j] / (1.0 - allele_freq[j]);
+        if (std::fabs(p_over_q[j]) < 1.0e-50) q_over_p[j] = 0.0;
+        else q_over_p[j] = 1.0 / p_over_q[j];
+        weight[j] = heterozygosity[j] / (1.0 - heterozygosity[j]);
+        if (std::fabs(heterozygosity[j]) < 1.0e-50) h_inverse[j] = 0.0;
+        else h_inverse[j] = 1.0 / heterozygosity[j];
+    }
+
+    IbcReference result;
+    result.no_miss.assign(sample_count, 0.0);
+    result.f1.assign(sample_count, 0.0);
+    result.f2.assign(sample_count, 0.0);
+    result.f3.assign(sample_count, 0.0);
+    if (all_estimators) {
+        result.f1_weighted.assign(sample_count, 0.0);
+        result.f2_weighted.assign(sample_count, 0.0);
+        result.f4.assign(sample_count, 0.0);
+        result.f5.assign(sample_count, 0.0);
+        result.f6.assign(sample_count, 0.0);
+        result.f7.assign(sample_count, 0.0);
+        result.rare_hom.assign(sample_count, 0.0);
+        result.common_hom.assign(sample_count, 0.0);
+    }
+    for (int i = 0; i < sample_count; i++) {
+        double sum_weight = 0.0;
+        double sum_h = 0.0;
+        for (int k = 0; k < marker_count; k++) {
+            const int marker = input.include_[k];
+            const int sample = input.keep_[i];
+            if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
+                double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                if (input.second_alleles_[marker] == input.reference_alleles_[marker]) value = 2.0 - value;
+                double term = (value - input.mu_[marker]) * (value - input.mu_[marker]);
+                if (all_estimators) result.f4[i] += term;
+                term *= h_inverse[k];
+                result.f1[i] += term;
+                if (all_estimators) result.f1_weighted[i] += term * weight[k];
+                term = heterozygosity[k] - value * (2.0 - value);
+                if (all_estimators) result.f6[i] += term;
+                term *= h_inverse[k];
+                result.f2[i] += term;
+                if (all_estimators) result.f2_weighted[i] += term * weight[k];
+                term = value * (value - 1.0 - input.mu_[marker]) + input.mu_[marker] * allele_freq[k];
+                result.f3[i] += term * h_inverse[k];
+                if (all_estimators) {
+                    result.f5[i] += term;
+                    sum_weight += weight[k];
+                    sum_h += heterozygosity[k];
+                    if (value < 0.1) result.f7[i] += p_over_q[k];
+                    else if (value > 1.9) result.f7[i] += q_over_p[k];
+                    if (value < 0.1) {
+                        if (allele_freq[k] > 0.5) result.rare_hom[i] += 1.0;
+                        else result.common_hom[i] += 1.0;
+                    } else if (value > 1.9) {
+                        if (allele_freq[k] < 0.5) result.rare_hom[i] += 1.0;
+                        else result.common_hom[i] += 1.0;
+                    }
+                }
+                result.no_miss[i] += 1.0;
+            }
+        }
+        result.f1[i] /= result.no_miss[i];
+        result.f2[i] /= result.no_miss[i];
+        result.f3[i] /= result.no_miss[i];
+        if (all_estimators) {
+            result.f1_weighted[i] /= sum_weight;
+            result.f2_weighted[i] /= sum_weight;
+            result.f4[i] /= sum_h;
+            result.f5[i] /= sum_h;
+            result.f6[i] /= sum_h;
+            result.rare_hom[i] /= result.no_miss[i];
+            result.common_hom[i] /= result.no_miss[i];
+            result.f7[i] /= result.no_miss[i];
+        }
+    }
+    return result;
+}
+
+std::string format_ibc(const population::IbcInput& input, bool all_estimators) {
+    const IbcReference result = reference_ibc(input, all_estimators);
+    const int sample_count = static_cast<int>(input.keep_.size());
+    std::ostringstream output;
+    if (all_estimators) {
+        output << "FID\tIID\tNOMISS\tP_RARE_HOM\tP_COMM_HOM\tFhat1\tFhat1_w\tFhat2\tFhat2_w\tFhat3\tFhat4\tFhat5\tFhat6\tFhat7" << std::endl;
+        for (int i = 0; i < sample_count; i++) {
+            const int sample = input.keep_[i];
+            output << input.family_ids_[sample] << "\t" << input.individual_ids_[sample] << "\t" << result.no_miss[i]
+                   << "\t" << result.rare_hom[i] << "\t" << result.common_hom[i] << "\t" << result.f1[i] - 1.0
+                   << "\t" << result.f1_weighted[i] - 1.0 << "\t" << result.f2[i] << "\t" << result.f2_weighted[i]
+                   << "\t" << result.f3[i] << "\t" << result.f4[i] - 1.0 << "\t" << result.f5[i] << "\t" << result.f6[i]
+                   << "\t" << result.f7[i] << std::endl;
+        }
+    } else {
+        output << "FID\tIID\tNOMISS\tFhat1\tFhat2\tFhat3" << std::endl;
+        for (int i = 0; i < sample_count; i++) {
+            const int sample = input.keep_[i];
+            output << input.family_ids_[sample] << "\t" << input.individual_ids_[sample] << "\t" << result.no_miss[i]
+                   << "\t" << result.f1[i] - 1.0 << "\t" << result.f2[i] << "\t" << result.f3[i] << std::endl;
+        }
+    }
+    return output.str();
+}
+
+std::filesystem::path ibc_output_prefix(const std::string& name) {
+    static int case_index = 0;
+    return std::filesystem::temp_directory_path() /
+           ("gcta_population_ibc_" + std::to_string(case_index++) + "_" + name);
+}
+
+std::string read_file_text(const std::filesystem::path& path) {
+    std::ifstream input(path, std::ios::binary);
+    std::ostringstream contents;
+    contents << input.rdbuf();
+    return contents.str();
+}
+
+bool check_ibc_output(const population::IbcInput& input, bool all_estimators,
+                      const std::string& name, const char* message) {
+    const std::filesystem::path prefix = ibc_output_prefix(name);
+    population::write_ibc(all_estimators, input, prefix.string());
+    const std::string actual = read_file_text(prefix.string() + ".ibc");
+    std::error_code error;
+    std::filesystem::remove(prefix.string() + ".ibc", error);
+
+    const std::string expected = format_ibc(input, all_estimators);
+    if (actual == expected) return true;
+    std::istringstream actual_stream(actual);
+    std::istringstream expected_stream(expected);
+    std::string actual_line;
+    std::string expected_line;
+    int line = 0;
+    while (std::getline(actual_stream, actual_line) && std::getline(expected_stream, expected_line)) {
+        line++;
+        if (actual_line != expected_line) {
+            std::cerr << message << " at line " << line << ":\n"
+                      << "  actual:   " << actual_line << "\n"
+                      << "  expected: " << expected_line << std::endl;
+            return false;
+        }
+    }
+    std::cerr << message << " after line " << line << std::endl;
+    return false;
+}
+
+bool test_ibc_estimators() {
+    const std::size_t sample_count = 150;
+    std::vector<std::vector<int>> codes;
+    for (int shift = 0; shift < 6; shift++) codes.push_back(make_genotype_codes(sample_count, shift));
+    codes.push_back(std::vector<int>(sample_count, -1));
+
+    // Missing, heterozygous and both homozygous calls next to the boundaries
+    // of the first, second and last words. Sample 147 is missing everywhere
+    // and leaves no observed call for the final division.
+    codes[0][62] = -1;
+    codes[0][63] = 0;
+    codes[0][64] = 1;
+    codes[0][65] = 2;
+    codes[1][62] = 2;
+    codes[1][63] = 1;
+    codes[1][64] = 0;
+    codes[1][65] = -1;
+    codes[2][126] = -1;
+    codes[2][127] = 2;
+    codes[2][128] = 0;
+    codes[2][129] = 1;
+    codes[3][126] = 2;
+    codes[3][127] = -1;
+    codes[3][128] = 1;
+    codes[3][129] = 0;
+    codes[4][148] = -1;
+    codes[4][149] = 2;
+    codes[5][148] = 2;
+    codes[5][149] = -1;
+    for (std::vector<int>& marker_codes : codes) marker_codes[147] = -1;
+
+    const std::pair<BitRows, BitRows> planes = make_planes(codes);
+    const std::vector<std::string> second_alleles(7, "A");
+    const std::vector<std::string> reference_alleles{"A", "G", "A", "G", "A", "G", "A"};
+    const std::vector<int> include{2, 0, 5, 1, 4, 3, 6};
+    const std::vector<double> mu{0.25, 1.25, 1.0, 0.5, 1.75, 0.0, 2.0};
+    std::vector<std::string> family_ids(sample_count);
+    std::vector<std::string> individual_ids(sample_count);
+    for (std::size_t i = 0; i < sample_count; i++) {
+        family_ids[i] = "F" + std::to_string(i);
+        individual_ids[i] = "I" + std::to_string(i);
+    }
+    std::vector<int> identity_keep(sample_count);
+    for (std::size_t i = 0; i < sample_count; i++) identity_keep[i] = static_cast<int>(i);
+    std::vector<int> scrambled_keep;
+    for (std::size_t i = 0; i < 100; i++) {
+        scrambled_keep.push_back(static_cast<int>((37 * i) % sample_count));
+    }
+
+    const population::IbcInput identity_input{include, identity_keep, planes.first, planes.second,
+                                              second_alleles, reference_alleles, mu, family_ids,
+                                              individual_ids};
+    bool passed = true;
+    if (!check_ibc_output(identity_input, false, "identity", "ibc identity estimators differ")) passed = false;
+    if (!check_ibc_output(identity_input, true, "identity_all", "ibc identity all estimators differ")) passed = false;
+
+    const population::IbcInput scrambled_input{include, scrambled_keep, planes.first, planes.second,
+                                               second_alleles, reference_alleles, mu, family_ids,
+                                               individual_ids};
+    if (!check_ibc_output(scrambled_input, false, "scrambled", "ibc non-identity estimators differ")) passed = false;
+    if (!check_ibc_output(scrambled_input, true, "scrambled_all", "ibc non-identity all estimators differ")) passed = false;
+    return passed;
+}
+
 bool test_chromosome_x_scaling() {
     population::Matrix<float> genotypes = make_matrix<float>({{2.0, 100000.0},
                                                               {6.0, 8.0},
@@ -621,6 +859,7 @@ int main() {
     if (!test_mu_other_chromosome_weight()) return 1;
     if (!test_mu_dosage_missing_values()) return 1;
     if (!test_mu_word_layout()) return 1;
+    if (!test_ibc_estimators()) return 1;
     if (!test_chromosome_x_scaling()) return 1;
     if (!test_chromosome_x_keep_mapping()) return 1;
     if (!test_noncontiguous_keep_with_unknown_ids()) return 1;

@@ -1,5 +1,7 @@
 #include "analysis/population/Population.h"
 
+#include "data/individual/GenotypeWordDecoder.hpp"
+
 #include "infra/Logger.h"
 
 #include <Eigen/Dense>
@@ -29,6 +31,12 @@ std::uint64_t popcount64(std::uint64_t word) {
     return static_cast<std::uint64_t>(__builtin_popcountll(word));
 }
 #endif
+
+// One block owns one word of the bit planes, so a block holds 64 samples and
+// walks the markers once. The block loop then reads each plane row a word at a
+// time instead of a bit at a time, which is what the row layout is for.
+constexpr int IBC_SAMPLE_BLOCK = 64;
+static_assert(IBC_SAMPLE_BLOCK == 64, "a block must own exactly one bit-plane word");
 
 } // namespace
 
@@ -286,6 +294,7 @@ void population::write_ibc(bool all_estimators, const IbcInput& input,
 
     std::vector<double> f1(sample_count), f2(sample_count), f3(sample_count), no_miss(sample_count);
     std::vector<double> f1_weighted, f2_weighted, f4, f5, f6, f7, rare_hom, common_hom;
+    std::vector<double> weight_sum, h_sum;
     if (all_estimators) {
         f4.resize(sample_count);
         f5.resize(sample_count);
@@ -295,56 +304,160 @@ void population::write_ibc(bool all_estimators, const IbcInput& input,
         f2_weighted.resize(sample_count);
         rare_hom.resize(sample_count);
         common_hom.resize(sample_count);
+        weight_sum.resize(sample_count);
+        h_sum.resize(sample_count);
     }
 
-    #pragma omp parallel for
-    for (int i = 0; i < sample_count; i++) {
-        double sum_weight = 0.0;
-        double sum_h = 0.0;
-        for (int k = 0; k < marker_count; k++) {
-            const int marker = input.include_[k];
-            const int sample = input.keep_[i];
-            if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
-                double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
-                if (input.second_alleles_[marker] == input.reference_alleles_[marker]) value = 2.0 - value;
-                double term = (value - input.mu_[marker]) * (value - input.mu_[marker]);
-                if (all_estimators) f4[i] += term;
-                term *= h_inverse[k];
-                f1[i] += term;
-                if (all_estimators) f1_weighted[i] += term * weight[k];
-                term = heterozygosity[k] - value * (2.0 - value);
-                if (all_estimators) f6[i] += term;
-                term *= h_inverse[k];
-                f2[i] += term;
-                if (all_estimators) f2_weighted[i] += term * weight[k];
-                term = value * (value - 1.0 - input.mu_[marker]) + input.mu_[marker] * allele_freq[k];
-                f3[i] += term * h_inverse[k];
-                if (all_estimators) {
-                    f5[i] += term;
-                    sum_weight += weight[k];
-                    sum_h += heterozygosity[k];
-                    if (value < 0.1) f7[i] += p_over_q[k];
-                    else if (value > 1.9) f7[i] += q_over_p[k];
-                    if (value < 0.1) {
-                        if (allele_freq[k] > 0.5) rare_hom[i] += 1.0;
-                        else common_hom[i] += 1.0;
-                    } else if (value > 1.9) {
-                        if (allele_freq[k] < 0.5) rare_hom[i] += 1.0;
-                        else common_hom[i] += 1.0;
+    // The counted allele depends on the marker alone; evaluate it once per
+    // included marker instead of once per sample and marker.
+    std::vector<std::uint8_t> second_is_reference(marker_count);
+    for (int k = 0; k < marker_count; k++) {
+        const int marker = input.include_[k];
+        second_is_reference[k] = input.second_alleles_[marker] == input.reference_alleles_[marker];
+    }
+
+    if (genotype_word::keep_is_identity(input.keep_)) {
+        // Every block owns its accumulators and visits the markers in order,
+        // so each sample still receives its terms in marker order through the
+        // same expressions as the scalar loop below.
+        const int block_count = (sample_count + IBC_SAMPLE_BLOCK - 1) / IBC_SAMPLE_BLOCK;
+        #pragma omp parallel for
+        for (int block = 0; block < block_count; block++) {
+            const int block_start = block * IBC_SAMPLE_BLOCK;
+            const int block_size = std::min(IBC_SAMPLE_BLOCK, sample_count - block_start);
+            double block_f1[IBC_SAMPLE_BLOCK] = {};
+            double block_f2[IBC_SAMPLE_BLOCK] = {};
+            double block_f3[IBC_SAMPLE_BLOCK] = {};
+            double block_no_miss[IBC_SAMPLE_BLOCK] = {};
+            double block_f4[IBC_SAMPLE_BLOCK] = {};
+            double block_f5[IBC_SAMPLE_BLOCK] = {};
+            double block_f6[IBC_SAMPLE_BLOCK] = {};
+            double block_f7[IBC_SAMPLE_BLOCK] = {};
+            double block_f1_weighted[IBC_SAMPLE_BLOCK] = {};
+            double block_f2_weighted[IBC_SAMPLE_BLOCK] = {};
+            double block_rare_hom[IBC_SAMPLE_BLOCK] = {};
+            double block_common_hom[IBC_SAMPLE_BLOCK] = {};
+            double block_sum_weight[IBC_SAMPLE_BLOCK] = {};
+            double block_sum_h[IBC_SAMPLE_BLOCK] = {};
+            for (int k = 0; k < marker_count; k++) {
+                const int marker = input.include_[k];
+                std::uint8_t codes[IBC_SAMPLE_BLOCK];
+                genotype_word::decode_word(input.snp1_[marker].data()[block],
+                                           input.snp2_[marker].data()[block], codes);
+                for (int lane = 0; lane < block_size; lane++) {
+                    const std::uint8_t code = codes[lane];
+                    if (code != genotype_word::MISSING_CODE) {
+                        double value = static_cast<double>(code);
+                        if (second_is_reference[k]) value = 2.0 - value;
+                        double term = (value - input.mu_[marker]) * (value - input.mu_[marker]);
+                        if (all_estimators) block_f4[lane] += term;
+                        term *= h_inverse[k];
+                        block_f1[lane] += term;
+                        if (all_estimators) block_f1_weighted[lane] += term * weight[k];
+                        term = heterozygosity[k] - value * (2.0 - value);
+                        if (all_estimators) block_f6[lane] += term;
+                        term *= h_inverse[k];
+                        block_f2[lane] += term;
+                        if (all_estimators) block_f2_weighted[lane] += term * weight[k];
+                        term = value * (value - 1.0 - input.mu_[marker]) + input.mu_[marker] * allele_freq[k];
+                        block_f3[lane] += term * h_inverse[k];
+                        if (all_estimators) {
+                            block_f5[lane] += term;
+                            block_sum_weight[lane] += weight[k];
+                            block_sum_h[lane] += heterozygosity[k];
+                            if (value < 0.1) block_f7[lane] += p_over_q[k];
+                            else if (value > 1.9) block_f7[lane] += q_over_p[k];
+                            if (value < 0.1) {
+                                if (allele_freq[k] > 0.5) block_rare_hom[lane] += 1.0;
+                                else block_common_hom[lane] += 1.0;
+                            } else if (value > 1.9) {
+                                if (allele_freq[k] < 0.5) block_rare_hom[lane] += 1.0;
+                                else block_common_hom[lane] += 1.0;
+                            }
+                        }
+                        block_no_miss[lane] += 1.0;
                     }
                 }
-                no_miss[i] += 1.0;
+            }
+            for (int lane = 0; lane < block_size; lane++) {
+                const int i = block_start + lane;
+                f1[i] = block_f1[lane];
+                f2[i] = block_f2[lane];
+                f3[i] = block_f3[lane];
+                no_miss[i] = block_no_miss[lane];
+                if (all_estimators) {
+                    f1_weighted[i] = block_f1_weighted[lane];
+                    f2_weighted[i] = block_f2_weighted[lane];
+                    f4[i] = block_f4[lane];
+                    f5[i] = block_f5[lane];
+                    f6[i] = block_f6[lane];
+                    f7[i] = block_f7[lane];
+                    rare_hom[i] = block_rare_hom[lane];
+                    common_hom[i] = block_common_hom[lane];
+                    weight_sum[i] = block_sum_weight[lane];
+                    h_sum[i] = block_sum_h[lane];
+                }
             }
         }
+    } else {
+        // A keep list that reorders or drops samples cannot read one word per
+        // block, so every sample walks the markers as before.
+        #pragma omp parallel for
+        for (int i = 0; i < sample_count; i++) {
+            double sum_weight = 0.0;
+            double sum_h = 0.0;
+            for (int k = 0; k < marker_count; k++) {
+                const int marker = input.include_[k];
+                const int sample = input.keep_[i];
+                if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
+                    double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
+                    if (second_is_reference[k]) value = 2.0 - value;
+                    double term = (value - input.mu_[marker]) * (value - input.mu_[marker]);
+                    if (all_estimators) f4[i] += term;
+                    term *= h_inverse[k];
+                    f1[i] += term;
+                    if (all_estimators) f1_weighted[i] += term * weight[k];
+                    term = heterozygosity[k] - value * (2.0 - value);
+                    if (all_estimators) f6[i] += term;
+                    term *= h_inverse[k];
+                    f2[i] += term;
+                    if (all_estimators) f2_weighted[i] += term * weight[k];
+                    term = value * (value - 1.0 - input.mu_[marker]) + input.mu_[marker] * allele_freq[k];
+                    f3[i] += term * h_inverse[k];
+                    if (all_estimators) {
+                        f5[i] += term;
+                        sum_weight += weight[k];
+                        sum_h += heterozygosity[k];
+                        if (value < 0.1) f7[i] += p_over_q[k];
+                        else if (value > 1.9) f7[i] += q_over_p[k];
+                        if (value < 0.1) {
+                            if (allele_freq[k] > 0.5) rare_hom[i] += 1.0;
+                            else common_hom[i] += 1.0;
+                        } else if (value > 1.9) {
+                            if (allele_freq[k] < 0.5) rare_hom[i] += 1.0;
+                            else common_hom[i] += 1.0;
+                        }
+                    }
+                    no_miss[i] += 1.0;
+                }
+            }
+            if (all_estimators) {
+                weight_sum[i] = sum_weight;
+                h_sum[i] = sum_h;
+            }
+        }
+    }
+
+    for (int i = 0; i < sample_count; i++) {
         f1[i] /= no_miss[i];
         f2[i] /= no_miss[i];
         f3[i] /= no_miss[i];
         if (all_estimators) {
-            f1_weighted[i] /= sum_weight;
-            f2_weighted[i] /= sum_weight;
-            f4[i] /= sum_h;
-            f5[i] /= sum_h;
-            f6[i] /= sum_h;
+            f1_weighted[i] /= weight_sum[i];
+            f2_weighted[i] /= weight_sum[i];
+            f4[i] /= h_sum[i];
+            f5[i] /= h_sum[i];
+            f6[i] /= h_sum[i];
             rare_hom[i] /= no_miss[i];
             common_hom[i] /= no_miss[i];
             f7[i] /= no_miss[i];
