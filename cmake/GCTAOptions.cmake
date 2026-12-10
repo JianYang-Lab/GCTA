@@ -38,13 +38,20 @@ if(GCTA_SANITIZE)
     add_compile_options(-fsanitize=${GCTA_SANITIZE} -fno-omit-frame-pointer)
     add_link_options(-fsanitize=${GCTA_SANITIZE})
 endif()
-option(GCTA_COVERAGE "Enable GCC gcov coverage instrumentation" OFF)
+option(GCTA_COVERAGE "Enable coverage instrumentation" OFF)
 if(GCTA_COVERAGE)
-    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        message(FATAL_ERROR "GCTA_COVERAGE currently requires GCC")
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options(--coverage -fprofile-abs-path -O1 -g)
+        add_link_options(--coverage)
+    elseif(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        # Apple Clang writes LLVM source-based profiles instead of gcov
+        # counters, so the report side reads them with llvm-profdata and
+        # llvm-cov. The Linux gate still drives gcov through gcovr.
+        add_compile_options(-fprofile-instr-generate -fcoverage-mapping -O1 -g)
+        add_link_options(-fprofile-instr-generate)
+    else()
+        message(FATAL_ERROR "GCTA_COVERAGE requires GCC, or Apple Clang on macOS")
     endif()
-    add_compile_options(--coverage -fprofile-abs-path -O1 -g)
-    add_link_options(--coverage)
 endif()
 # Opt-in SYRK for the typed GRM product: builds the lower triangle with
 # cblas_*syrk instead of GEMM. The default GEMM path stays bit-pinned to the

@@ -10,11 +10,17 @@ BUILD_JOBS="${BUILD_JOBS:-8}"
 TEST_JOBS="${TEST_JOBS:-${JOBS:-8}}"
 GCOVR="${GCOVR:-gcovr}"
 GCOV="${GCOV:-gcov}"
+# Apple Clang writes LLVM source-based profiles, which gcovr cannot read, so
+# macOS uses the llvm-profdata and llvm-cov of the Command Line Tools instead.
+PLATFORM="$(uname -s)"
+LLVM_COV="${LLVM_COV:-}"
+LLVM_PROFDATA="${LLVM_PROFDATA:-}"
 MIN_LINE_COVERAGE="${MIN_LINE_COVERAGE:-90}"
 MIN_FILE_LINE_COVERAGE="${MIN_FILE_LINE_COVERAGE:-90}"
 # Branch coverage excludes compiler-generated exception-handling edges: they
 # are only coverable by deliberately throwing through library code and would
 # otherwise dominate the metric (about 31% of all branches in this project).
+# llvm-cov, the macOS reporter, counts no exception edges to begin with.
 MIN_BRANCH_COVERAGE="${MIN_BRANCH_COVERAGE:-70}"
 
 CMAKE_ARGS=()
@@ -26,7 +32,16 @@ if [[ -n "${GCTA_LEGACY_REFERENCE:-}" ]]; then
 fi
 
 # Coverage is only meaningful when the report tool is actually installed.
-if ! command -v "${GCOVR}" >/dev/null 2>&1; then
+if [[ "${PLATFORM}" == "Darwin" ]]; then
+    LLVM_COV="${LLVM_COV:-$(xcrun --find llvm-cov)}"
+    LLVM_PROFDATA="${LLVM_PROFDATA:-$(xcrun --find llvm-profdata)}"
+    for tool in "${LLVM_COV}" "${LLVM_PROFDATA}"; do
+        if ! command -v "${tool}" >/dev/null 2>&1; then
+            echo "llvm-cov and llvm-profdata are required; set LLVM_COV and LLVM_PROFDATA to their paths" >&2
+            exit 1
+        fi
+    done
+elif ! command -v "${GCOVR}" >/dev/null 2>&1; then
     echo "gcovr is required; set GCOVR to its executable path" >&2
     exit 1
 fi
@@ -79,24 +94,70 @@ cmake --build "${BUILD}" -j "${BUILD_JOBS}"
 
 # Drop counters from any previous run so the report reflects this test run only.
 find "${BUILD}" -name '*.gcda' -delete
-ctest --test-dir "${BUILD}" --output-on-failure -j "${TEST_JOBS}"
 
 REPORT_DIR="${BUILD}/coverage"
-mkdir -p "${REPORT_DIR}"
-"${GCOVR}" \
-    --root "${ROOT}" \
-    --gcov-executable "${GCOV}" \
-    --filter "${ROOT}/src/" \
-    --filter "${ROOT}/include/" \
-    --txt "${REPORT_DIR}/coverage.txt" \
-    --cobertura "${REPORT_DIR}/coverage.xml" \
-    --json-summary-pretty \
-    --json-summary "${REPORT_DIR}/coverage.json" \
-    --html-details "${REPORT_DIR}/coverage.html" \
-    --exclude-throw-branches \
-    --print-summary \
-    --fail-under-line "${MIN_LINE_COVERAGE}" \
-    "${BUILD}"
+if [[ "${PLATFORM}" == "Darwin" ]]; then
+    # One profile per process: the pid keeps the parallel tests from
+    # overwriting each other's counters, and a fresh build tree cannot hold
+    # profiles of an earlier run.
+    PROFILE_DIR="${BUILD}/profiles"
+    cmake -E remove_directory "${PROFILE_DIR}"
+    mkdir -p "${PROFILE_DIR}"
+    LLVM_PROFILE_FILE="${PROFILE_DIR}/%p.profraw" \
+        ctest --test-dir "${BUILD}" --output-on-failure -j "${TEST_JOBS}"
+    if ! compgen -G "${PROFILE_DIR}/*.profraw" >/dev/null; then
+        echo "No LLVM profiles were written under ${PROFILE_DIR}" >&2
+        exit 1
+    fi
+    "${LLVM_PROFDATA}" merge -sparse "${PROFILE_DIR}"/*.profraw -o "${BUILD}/coverage.profdata"
+
+    # llvm-cov needs every binary whose mappings the profile covers. All
+    # instrumented project executables and test shims are Mach-O files in the
+    # build tree; llvm-cov ignores Mach-O inputs without coverage mapping.
+    # Only the first binary is positional: any further positional argument is
+    # treated as a source filter, so the others must be passed with --object.
+    COVERAGE_OBJECTS=("${BUILD}/gcta64")
+    while IFS= read -r candidate; do
+        if [[ "${candidate}" != "${BUILD}/gcta64" ]] && [[ "$(file -b "${candidate}")" == Mach-O* ]]; then
+            COVERAGE_OBJECTS+=("${candidate}")
+        fi
+    done < <(find "${BUILD}" -type f -perm -100)
+    COVERAGE_EXPORT_ARGS=("${COVERAGE_OBJECTS[0]}")
+    for object in "${COVERAGE_OBJECTS[@]:1}"; do
+        COVERAGE_EXPORT_ARGS+=("--object=${object}")
+    done
+    "${LLVM_COV}" export \
+        -instr-profile="${BUILD}/coverage.profdata" \
+        --summary-only \
+        -format=text \
+        "${COVERAGE_EXPORT_ARGS[@]}" > "${BUILD}/coverage-export.json"
+
+    mkdir -p "${REPORT_DIR}"
+    python3 "${ROOT}/tests/llvm_cov_summary.py" \
+        --export "${BUILD}/coverage-export.json" \
+        --summary "${REPORT_DIR}/coverage.json" \
+        --txt "${REPORT_DIR}/coverage.txt" \
+        --source "${ROOT}" \
+        --fail-under-line "${MIN_LINE_COVERAGE}"
+else
+    ctest --test-dir "${BUILD}" --output-on-failure -j "${TEST_JOBS}"
+
+    mkdir -p "${REPORT_DIR}"
+    "${GCOVR}" \
+        --root "${ROOT}" \
+        --gcov-executable "${GCOV}" \
+        --filter "${ROOT}/src/" \
+        --filter "${ROOT}/include/" \
+        --txt "${REPORT_DIR}/coverage.txt" \
+        --cobertura "${REPORT_DIR}/coverage.xml" \
+        --json-summary-pretty \
+        --json-summary "${REPORT_DIR}/coverage.json" \
+        --html-details "${REPORT_DIR}/coverage.html" \
+        --exclude-throw-branches \
+        --print-summary \
+        --fail-under-line "${MIN_LINE_COVERAGE}" \
+        "${BUILD}"
+fi
 
 # Per-file line coverage and the total branch coverage floor.
 python3 "${ROOT}/tests/audit_coverage.py" \
