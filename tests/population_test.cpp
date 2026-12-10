@@ -360,6 +360,148 @@ bool test_mu_dosage_missing_values() {
                     "mu dosage missing values");
 }
 
+bool check_mu_exact(const population::MuResult& actual, const std::vector<double>& expected,
+                    bool expected_missing_sex_on_x, const char* message) {
+    if (!check(actual.missing_sex_on_x_ == expected_missing_sex_on_x, message)) return false;
+    if (!check(actual.mu_.size() == expected.size(), "mu dimensions differ")) return false;
+    for (std::size_t i = 0; i < expected.size(); i++) {
+        if (actual.mu_[i] != expected[i]) {
+            std::cerr << message << " at position " << i << ": " << actual.mu_[i]
+                      << " != " << expected[i] << std::endl;
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<int> make_genotype_codes(std::size_t size, int shift) {
+    std::vector<int> codes(size);
+    for (std::size_t i = 0; i < size; i++) {
+        codes[i] = static_cast<int>((i + static_cast<std::size_t>(shift)) % 4) - 1;
+    }
+    return codes;
+}
+
+std::pair<BitRows, BitRows> make_planes(const std::vector<std::vector<int>>& codes) {
+    BitRows first;
+    BitRows second;
+    first.reserve(codes.size());
+    second.reserve(codes.size());
+    for (const std::vector<int>& marker_codes : codes) {
+        BitRow first_row(marker_codes.size());
+        BitRow second_row(marker_codes.size());
+        for (std::size_t i = 0; i < marker_codes.size(); i++) {
+            const int code = marker_codes[i];
+            first_row[i] = code == 2 || code == -1;
+            second_row[i] = code == 1 || code == 2;
+        }
+        first.push_back(std::move(first_row));
+        second.push_back(std::move(second_row));
+    }
+    return {std::move(first), std::move(second)};
+}
+
+std::vector<double> reference_mu(const std::vector<int>& keep, const std::vector<int>& include,
+                                 const std::vector<int>& sex, const std::vector<int>& chromosomes,
+                                 int autosome_count, const BitRows& snp1, const BitRows& snp2,
+                                 const std::vector<std::string>& second_alleles,
+                                 const std::vector<std::string>& reference_alleles,
+                                 std::size_t snp_count) {
+    std::vector<double> mu(snp_count, 0.0);
+    for (int marker : include) {
+        double weighted_sum = 0.0;
+        double weight_sum = 0.0;
+        for (std::size_t i = 0; i < keep.size(); i++) {
+            const int sample = keep[i];
+            double weight = 1.0;
+            if (chromosomes[marker] == autosome_count + 1) {
+                weight = sex[sample] == 1 ? 0.5 : 1.0;
+            } else if (chromosomes[marker] > autosome_count + 1) {
+                weight = 0.5;
+            }
+            if (!snp1[marker][sample] || snp2[marker][sample]) {
+                const int value = (snp1[marker][sample] ? 1 : 0) + (snp2[marker][sample] ? 1 : 0);
+                const double coded = second_alleles[marker] == reference_alleles[marker]
+                                         ? 2.0 - static_cast<double>(value)
+                                         : static_cast<double>(value);
+                weighted_sum += weight * coded;
+                weight_sum += weight;
+            }
+        }
+        if (weight_sum > 0.0) mu[marker] = weighted_sum / weight_sum;
+    }
+    return mu;
+}
+
+bool check_mu_against_reference(const std::vector<int>& keep, const std::vector<int>& include,
+                                const std::vector<int>& sex, const std::vector<int>& chromosomes,
+                                const BitRows& snp1, const BitRows& snp2,
+                                const std::vector<std::string>& second_alleles,
+                                const std::vector<std::string>& reference_alleles,
+                                std::size_t snp_count, bool expected_missing_sex_on_x,
+                                const char* message) {
+    const int autosome_count = 22;
+    const std::vector<std::vector<float>> geno_dose;
+    population::MuInput input{keep, include, sex, chromosomes, autosome_count, false, snp1, snp2,
+                              geno_dose, second_alleles, reference_alleles, static_cast<int>(snp_count)};
+    const std::vector<double> expected = reference_mu(keep, include, sex, chromosomes, autosome_count,
+                                                      snp1, snp2, second_alleles, reference_alleles,
+                                                      snp_count);
+    return check_mu_exact(population::calculate_mu(input), expected, expected_missing_sex_on_x, message);
+}
+
+bool test_mu_word_layout() {
+    const std::size_t sample_count = 70;
+    std::vector<std::vector<int>> codes;
+    codes.push_back(make_genotype_codes(sample_count, 0));
+    codes.push_back(make_genotype_codes(sample_count, 1));
+    codes.push_back(make_genotype_codes(sample_count, 2));
+    codes.push_back(make_genotype_codes(sample_count, 3));
+    codes.push_back(make_genotype_codes(sample_count, 0));
+    codes.push_back(make_genotype_codes(sample_count, 1));
+    codes.push_back(std::vector<int>(sample_count, -1));
+
+    // Missing, heterozygous and both homozygous genotypes on both sides of
+    // the 64-bit word boundary, in the second word and in its used tail.
+    codes[0][62] = 0;
+    codes[0][63] = -1;
+    codes[0][64] = 1;
+    codes[0][65] = 2;
+    codes[0][66] = 0;
+    codes[0][69] = 1;
+    codes[1][62] = 1;
+    codes[1][63] = 2;
+    codes[1][64] = 0;
+    codes[1][65] = -1;
+    codes[1][66] = 2;
+    codes[1][69] = 0;
+
+    const std::pair<BitRows, BitRows> planes = make_planes(codes);
+    const std::vector<int> chromosomes{1, 1, 23, 23, 24, 24, 1};
+    const std::vector<std::string> second_alleles{"A", "A", "A", "A", "A", "A", "A"};
+    const std::vector<std::string> reference_alleles{"A", "G", "G", "A", "G", "A", "G"};
+    std::vector<int> sex(sample_count);
+    for (std::size_t i = 0; i < sample_count; i++) sex[i] = static_cast<int>(i % 3);
+    std::vector<int> include;
+    for (std::size_t i = 0; i < codes.size(); i++) include.push_back(static_cast<int>(i));
+
+    std::vector<int> keep(sample_count);
+    for (std::size_t i = 0; i < sample_count; i++) keep[i] = static_cast<int>(i);
+    if (!check_mu_against_reference(keep, include, sex, chromosomes, planes.first, planes.second,
+                                    second_alleles, reference_alleles, codes.size(), true,
+                                    "mu word layout with identity keep")) return false;
+
+    // A scrambled subset: the order and the holes exercise the kept mask and
+    // the per-sample weight positions.
+    std::vector<int> scrambled;
+    for (std::size_t i = 0; i < sample_count; i += 2) {
+        scrambled.push_back(static_cast<int>((i * 37) % sample_count));
+    }
+    return check_mu_against_reference(scrambled, include, sex, chromosomes, planes.first, planes.second,
+                                      second_alleles, reference_alleles, codes.size(), true,
+                                      "mu word layout with non-identity keep");
+}
+
 bool test_chromosome_x_scaling() {
     population::Matrix<float> genotypes = make_matrix<float>({{2.0, 100000.0},
                                                               {6.0, 8.0},
@@ -478,6 +620,7 @@ int main() {
     if (!test_mu_chromosome_x_without_missing_sex()) return 1;
     if (!test_mu_other_chromosome_weight()) return 1;
     if (!test_mu_dosage_missing_values()) return 1;
+    if (!test_mu_word_layout()) return 1;
     if (!test_chromosome_x_scaling()) return 1;
     if (!test_chromosome_x_keep_mapping()) return 1;
     if (!test_noncontiguous_keep_with_unknown_ids()) return 1;

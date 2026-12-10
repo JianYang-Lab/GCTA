@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <map>
 #include <ostream>
@@ -13,14 +14,35 @@
 #include <utility>
 #include <vector>
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
+namespace {
+
+#if defined(_MSC_VER)
+std::uint64_t popcount64(std::uint64_t word) {
+    return static_cast<std::uint64_t>(__popcnt64(word));
+}
+#else
+std::uint64_t popcount64(std::uint64_t word) {
+    return static_cast<std::uint64_t>(__builtin_popcountll(word));
+}
+#endif
+
+} // namespace
+
 population::MuResult population::calculate_mu(const MuInput& input) {
-    std::vector<double> auto_fac(input.keep_.size(), 1.0);
-    std::vector<double> x_fac(input.keep_.size(), 1.0);
-    std::vector<double> fac(input.keep_.size(), 0.5);
+    const std::size_t sample_count = input.keep_.size();
+    std::vector<double> auto_fac(sample_count, 1.0);
+    std::vector<double> x_fac(sample_count, 1.0);
+    std::vector<double> fac(sample_count, 0.5);
     bool no_sex_info = false;
-    for (std::size_t i = 0; i < input.keep_.size(); i++) {
+    int male_count = 0;
+    for (std::size_t i = 0; i < sample_count; i++) {
         if (input.sex_[input.keep_[i]] == 1) {
             x_fac[i] = 0.5;
+            male_count++;
         } else if (input.sex_[input.keep_[i]] == 2) {
             x_fac[i] = 1.0;
         } else {
@@ -28,6 +50,29 @@ population::MuResult population::calculate_mu(const MuInput& input) {
             no_sex_info = true;
         }
     }
+
+    // The non-dosage loop reads the bit planes by sample position, so the
+    // kept positions and the male positions are packed into masks once per
+    // call instead of once per marker.
+    std::size_t max_sample = 0;
+    for (std::size_t i = 0; i < sample_count; i++) {
+        max_sample = std::max(max_sample, static_cast<std::size_t>(input.keep_[i]));
+    }
+    const std::size_t mask_word_count = sample_count == 0 ? 0 : max_sample / 64 + 1;
+    std::vector<std::uint64_t> kept_mask(mask_word_count, 0);
+    std::vector<std::uint64_t> male_mask(mask_word_count, 0);
+    for (std::size_t i = 0; i < sample_count; i++) {
+        const std::size_t sample = static_cast<std::size_t>(input.keep_[i]);
+        kept_mask[sample / 64] |= std::uint64_t{1} << (sample % 64);
+        if (input.sex_[sample] == 1) male_mask[sample / 64] |= std::uint64_t{1} << (sample % 64);
+    }
+    std::uint64_t kept_total = 0;
+    std::uint64_t male_total = 0;
+    for (std::size_t word_idx = 0; word_idx < mask_word_count; word_idx++) {
+        kept_total += popcount64(kept_mask[word_idx]);
+        male_total += popcount64(male_mask[word_idx]);
+    }
+    const bool mixed_x_weights = male_count > 0 && male_count < static_cast<int>(sample_count);
 
     MuResult result;
     result.mu_.resize(input.snp_count_);
@@ -54,16 +99,69 @@ population::MuResult population::calculate_mu(const MuInput& input) {
             // The comparison depends on the marker alone and was executed
             // once per sample inside the loop.
             const bool second_is_reference = input.second_alleles_[marker] == input.reference_alleles_[marker];
-            for (std::size_t i = 0; i < input.keep_.size(); i++) {
-                const int sample = input.keep_[i];
-                if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
-                    double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
-                    if (second_is_reference) {
-                        value = 2.0 - value;
-                    }
-                    result.mu_[marker] += (*weights)[i] * value;
-                    fcount += (*weights)[i];
+            const bool on_x = input.chromosomes_[marker] == input.autosome_count_ + 1;
+            // Every genotype is 0, 1 or 2 and every weight is 1.0 or 0.5,
+            // so every term and every partial sum is a multiple of 0.5 and
+            // exactly representable. The sums below may therefore add the
+            // same terms in a different order without changing the result.
+            //
+            // auto_fac is 1.0, fac is 0.5 and x_fac is 0.5 for males and 1.0
+            // otherwise, so each marker's weight is a base value with a
+            // discount for males on X; popcounts of the class words and of
+            // their intersection with the male mask give the exact weight
+            // sums without visiting the samples one by one.
+            double base_weight = 1.0;
+            double male_weight_discount = 0.0;
+            if (on_x) {
+                base_weight = male_count == static_cast<int>(sample_count) ? 0.5 : 1.0;
+                if (mixed_x_weights) male_weight_discount = 0.5;
+            } else if (input.chromosomes_[marker] > input.autosome_count_ + 1) {
+                base_weight = 0.5;
+            }
+
+            const BitRow& first_row = input.snp1_[marker];
+            const BitRow& second_row = input.snp2_[marker];
+            const std::uint64_t* first_bits = first_row.data();
+            const std::uint64_t* second_bits = second_row.data();
+            const std::size_t last_word = std::min(std::min(first_row.word_count(), second_row.word_count()),
+                                                   mask_word_count);
+            std::uint64_t count01 = 0;
+            std::uint64_t count11 = 0;
+            std::uint64_t count_missing = 0;
+            std::uint64_t male01 = 0;
+            std::uint64_t male11 = 0;
+            std::uint64_t male_missing = 0;
+            for (std::size_t word_idx = 0; word_idx < last_word; word_idx++) {
+                const std::uint64_t kept = kept_mask[word_idx];
+                const std::uint64_t first = first_bits[word_idx] & kept;
+                const std::uint64_t second = second_bits[word_idx] & kept;
+                const std::uint64_t hetero = ~first & second;
+                const std::uint64_t homo = first & second;
+                const std::uint64_t missing = first & ~second;
+                count01 += popcount64(hetero);
+                count11 += popcount64(homo);
+                count_missing += popcount64(missing);
+                if (male_weight_discount > 0.0) {
+                    const std::uint64_t male = male_mask[word_idx];
+                    male01 += popcount64(hetero & male);
+                    male11 += popcount64(homo & male);
+                    male_missing += popcount64(missing & male);
                 }
+            }
+            const double weight01 = base_weight * static_cast<double>(count01) -
+                                    male_weight_discount * static_cast<double>(male01);
+            const double weight11 = base_weight * static_cast<double>(count11) -
+                                    male_weight_discount * static_cast<double>(male11);
+            const double kept_weight = base_weight * static_cast<double>(kept_total) -
+                                       male_weight_discount * static_cast<double>(male_total);
+            const double missing_weight = base_weight * static_cast<double>(count_missing) -
+                                          male_weight_discount * static_cast<double>(male_missing);
+            fcount = kept_weight - missing_weight;
+            if (second_is_reference) {
+                const double weight00 = fcount - weight01 - weight11;
+                result.mu_[marker] += 2.0 * weight00 + weight01;
+            } else {
+                result.mu_[marker] += weight01 + 2.0 * weight11;
             }
         }
         if (fcount > 0.0) result.mu_[marker] /= fcount;
