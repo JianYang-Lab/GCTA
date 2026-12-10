@@ -18,7 +18,8 @@
 # includes: the Eigen definitions, link libraries and include directories
 # carried by gcta::math_abi to every target that links it, and the
 # implementation files of the pieces that need both axes (the numeric-backend
-# binding, the folded-operator variant and the OpenBLAS runtime override).
+# binding, the symmetric eigendecomposition, the folded-operator variant and
+# the OpenBLAS runtime override).
 # Shared headers reach the selected backend's private header through the
 # generated infra/backend_selection.h under GCTA_GENERATED_INCLUDE_DIR.
 #
@@ -155,15 +156,17 @@ endif()
 
 # The combination table. One row per supported pair; each row states what the
 # pair compiles, links and includes. The source variables name files relative
-# to the directory that owns them: src/infra for the numeric-backend binding
-# and the OpenBLAS runtime override, src/linalg for the folded operator. A pair
-# listed in GCTA_COMBINATIONS must have a row here.
+# to the directory that owns them: src/infra for the numeric-backend binding,
+# the symmetric eigendecomposition and the OpenBLAS runtime override, src/linalg
+# for the folded operator. A pair listed in GCTA_COMBINATIONS must have a row
+# here.
 include(CheckCXXSourceCompiles)
 if(GCTA_COMBINATION STREQUAL "linux+mkl")
     set(GCTA_MATH_EIGEN_DEFINITIONS EIGEN_USE_MKL_ALL EIGEN_MKL_NO_DIRECT_CALL)
     set(GCTA_MATH_LINK_LIBRARIES MKL::MKL)
     set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
+    set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/mkl/symmetric_eigen.cpp)
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
     # The OpenBLAS runtime override (GCTA_NUMERIC_BACKEND=openblas) reads
     # CPUID and dlopens libopenblaso, so it exists for x86 CPUs only. The
@@ -213,6 +216,7 @@ elseif(GCTA_COMBINATION STREQUAL "windows+mkl")
     set(GCTA_MATH_LINK_LIBRARIES MKL::MKL)
     set(GCTA_MATH_INCLUDE_DIRS ${MKL_INCLUDE})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/mkl/numeric_backend.cpp)
+    set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/mkl/symmetric_eigen.cpp)
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedEigen.cpp)
     set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/no_override.cpp)
 elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
@@ -220,6 +224,10 @@ elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
     set(GCTA_MATH_LINK_LIBRARIES ${ACCELERATE_LIBRARY})
     set(GCTA_MATH_INCLUDE_DIRS ${VECLIB_INCLUDE_DIR})
     set(GCTA_NUMERIC_BACKEND_SOURCE backends/accelerate/numeric_backend.cpp)
+    # Accelerate exports no LAPACKE entry point, so Eigen's solver cannot reach
+    # a vendor divide-and-conquer routine through EIGEN_USE_LAPACKE; the
+    # backend calls Accelerate's dsyevd directly instead.
+    set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/accelerate/symmetric_eigen.cpp)
     # K23 (docs/development/known_issues.md): Eigen's own kernels miscompute
     # the folded panel products with Apple Clang, so they go through the BLAS.
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedBlas.cpp)

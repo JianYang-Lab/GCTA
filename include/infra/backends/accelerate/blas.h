@@ -56,6 +56,11 @@ inline void ormqr(char* side, char* trans, BlasIndex* rows, BlasIndex* cols, Bla
                   double* work, BlasIndex* lwork, BlasIndex* info) {
     ::dormqr_(side, trans, rows, cols, reflectors, matrix, lda, tau, output, ldc, work, lwork, info);
 }
+
+inline void syevd(char* jobz, char* uplo, BlasIndex* order, double* matrix, BlasIndex* lda, double* eigenvalues,
+                  double* work, BlasIndex* lwork, BlasIndex* iwork, BlasIndex* liwork, BlasIndex* info) {
+    ::dsyevd_(jobz, uplo, order, matrix, lda, eigenvalues, work, lwork, iwork, liwork, info);
+}
 #pragma clang diagnostic pop
 
 inline void gemv(const char* trans, const BlasIndex* rows, const BlasIndex* cols, const double* alpha,

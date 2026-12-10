@@ -1,0 +1,38 @@
+/*
+   GCTA: a tool for Genome-wide Complex Trait Analysis
+
+   Eigendecomposition of a dense symmetric matrix.
+
+   Developed by Zhili Zheng<zhilizheng@outlook.com>
+
+   This file is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU General Public License for more details.
+
+   A copy of the GNU General Public License is attached along with this program.
+   If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include <Eigen/Dense>
+
+namespace infra {
+
+// The full eigendecomposition of a dense symmetric matrix: the eigenvalues in
+// ascending order and the eigenvectors as a matrix whose column j belongs to
+// eigenvalues_[j].
+struct SymmetricEigen {
+    Eigen::VectorXd eigenvalues_;
+    Eigen::MatrixXd eigenvectors_;
+};
+
+// Only the lower triangle of matrix is read, as with
+// Eigen::SelfAdjointEigenSolver's default option. Implemented per math library
+// in src/infra/backends/<backend>/symmetric_eigen.cpp: the MKL pairs keep
+// Eigen's solver, whose numerics the pinned reference defines, while Accelerate
+// uses its divide-and-conquer LAPACK routine dsyevd.
+SymmetricEigen symmetric_eigen(const Eigen::MatrixXd& matrix);
+
+} // namespace infra

@@ -178,6 +178,12 @@ What sits behind the interfaces:
   `ormqr`, `gemv`, `gemm_call`, `syrk_call`) over the library's BLAS/LAPACK
   names, so legacy callers under `src/analysis` never dispatch math symbols by
   `GCTA_CPU_x86`.
+- `include/infra/symmetric_eigen.h`: `infra::symmetric_eigen`, the full
+  eigendecomposition of a dense symmetric matrix. The MKL pairs keep Eigen's
+  `SelfAdjointEigenSolver`, whose `LAPACKE_dsyev` path preserves the pinned
+  reference's numerics; `macos+accelerate` calls Accelerate's `dsyevd`
+  directly, because Accelerate exports no `LAPACKE_*` entry point and its
+  divide-and-conquer routine is about five times faster than Eigen's solver.
 - The OpenBLAS runtime override (`GCTA_NUMERIC_BACKEND=openblas`: the CPUID
   vendor check and the `dlopen` of libopenblaso) is the one piece that needs
   both axes. It lives in `src/infra/backends/openblas/runtime_loader.cpp`, is

@@ -1,10 +1,7 @@
-#include "infra/numeric_backend.h"
-
 #include "analysis/pca/PCA.h"
 
 #include "infra/Logger.h"
-
-#include <Eigen/Eigenvalues>
+#include "infra/symmetric_eigen.h"
 
 #include <fstream>
 #include <ostream>
@@ -18,9 +15,9 @@ void pca::write(const Eigen::MatrixXd& matrix,
                 int output_count) {
     const int num_indi = keep.size();
     LOGGER << "\nPerforming principal component analysis ..." << std::endl;
-    const Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(matrix.cast<double>());
-    const Eigen::MatrixXd eigenvectors = solver.eigenvectors();
-    const Eigen::VectorXd eigenvalues = solver.eigenvalues();
+    const infra::SymmetricEigen decomposition = infra::symmetric_eigen(matrix);
+    const Eigen::MatrixXd& eigenvectors = decomposition.eigenvectors_;
+    const Eigen::VectorXd& eigenvalues = decomposition.eigenvalues_;
 
     const std::string value_file = output_prefix + ".eigenval";
     std::ofstream values(value_file);

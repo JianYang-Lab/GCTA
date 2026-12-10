@@ -8,9 +8,9 @@
 # source list below selects exactly one implementation of each. The two
 # platform axes are selected independently (both are resolved in
 # cmake/GCTAPlatform.cmake): the operating system picks the files under
-# os/<os>/ and the math library the numeric backend binding. The OpenBLAS
-# runtime override needs both axes and is the one entry the combination table
-# decides for them together.
+# os/<os>/ and the math library the numeric backend binding and the symmetric
+# eigendecomposition. The OpenBLAS runtime override needs both axes and is the
+# one entry the combination table decides for them together.
 gcta_axis_sources(gcta_os_sources "${CMAKE_CURRENT_SOURCE_DIR}"
     os/${GCTA_OS}/aligned_memory.cpp
     os/${GCTA_OS}/environment.cpp
@@ -21,6 +21,7 @@ gcta_axis_sources(gcta_os_sources "${CMAKE_CURRENT_SOURCE_DIR}"
     os/${GCTA_OS}/terminal.cpp)
 gcta_axis_sources(gcta_backend_sources "${CMAKE_CURRENT_SOURCE_DIR}"
     ${GCTA_NUMERIC_BACKEND_SOURCE}
+    ${GCTA_SYMMETRIC_EIGEN_SOURCE}
     ${GCTA_RUNTIME_OVERRIDE_SOURCE})
 
 gcta_add_module(gcta_infra SOURCES

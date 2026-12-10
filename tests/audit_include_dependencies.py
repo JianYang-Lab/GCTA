@@ -46,6 +46,7 @@ INLINE_BACKEND_SYMBOLS = (
     "numeric_backend::getri",
     "numeric_backend::geqrf",
     "numeric_backend::ormqr",
+    "numeric_backend::syevd",
     "numeric_backend::gemv",
     "numeric_backend::gemm_call",
     "numeric_backend::syrk_call",
