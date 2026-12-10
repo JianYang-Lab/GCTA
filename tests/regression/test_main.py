@@ -153,6 +153,28 @@ def check_typed_smoke(gcta, work, toy, reference=None):
         print("SKIP: typed_ibc_reference: no GCTA_LEGACY_REFERENCE; legacy-side comparison not run")
 
 
+def check_thread_fallback(gcta, work, toy):
+    """Without --threads a run takes OMP_NUM_THREADS; a value that is not a number falls back to one thread."""
+    directory = work / "non_numeric_threads"
+    directory.mkdir(parents=True, exist_ok=True)
+    output = directory / "ibc"
+    environment = os.environ.copy()
+    environment["OMP_NUM_THREADS"] = "not-a-number"
+    result = subprocess.run(
+        [str(Path(gcta).resolve()), "ibc", "--bfile", str(toy), "--out", str(output)],
+        cwd=directory,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    (directory / "non_numeric_threads.console").write_text(result.stdout, encoding="utf-8")
+    assert result.returncode == 0, f"non-numeric OMP_NUM_THREADS ended the run:\n{result.stdout}"
+    assert Path(f"{output}.ibc").exists(), f"non-numeric OMP_NUM_THREADS left no result:\n{result.stdout}"
+
+
 def main():
     parser = argparse.ArgumentParser(description="GCTA top-level option regression tests")
     parser.add_argument("--gcta", required=True)
@@ -214,6 +236,7 @@ def main():
         assert not logs, f"{name} created log files: {logs}"
 
     check_typed_smoke(args.gcta, work, toy, args.reference)
+    check_thread_fallback(args.gcta, work, toy)
 
     print("Passed typed-entry contract regression scenario")
 
