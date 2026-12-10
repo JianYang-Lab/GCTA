@@ -30,11 +30,17 @@ if(GCTA_REFERENCE_SHA256)
     endif()
 endif()
 
+# The clock shim pins the wall-clock seed of MCREML on macOS too: libc++
+# exports system_clock::now(), which dyld rebinds through the shim's
+# interposing entry. The other two shims replace libstdc++ and glibc
+# behavior that only the Linux test drivers preload.
+if(LINUX OR APPLE)
+    add_library(gcta_test_system_clock SHARED system_clock_determinism.cpp)
+    gcta_enable_project_warnings(gcta_test_system_clock)
+endif()
 if(LINUX)
     add_library(gcta_test_random_device SHARED random_device_determinism.cpp)
     gcta_enable_project_warnings(gcta_test_random_device)
-    add_library(gcta_test_system_clock SHARED system_clock_determinism.cpp)
-    gcta_enable_project_warnings(gcta_test_system_clock)
     add_library(gcta_test_dlopen_openblas_unavailable SHARED dlopen_openblas_unavailable.cpp)
     gcta_enable_project_warnings(gcta_test_dlopen_openblas_unavailable)
 endif()

@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 
 from bgen import write_bgen
-from gcta_runner import run_gcta
+from gcta_runner import preload_library, run_gcta
 from pgen import write_pgen
 from test_fastgwa_2df import write_envir
 from test_fastgwa_coverage import make_family_fixture, make_sparse
@@ -27,8 +27,7 @@ from test_new_cojo_cli import run_next
 # replacing the sanitizer runtime or changing the production RNG.
 clock_library = os.environ.get("GCTA_TEST_SYSTEM_CLOCK_LIBRARY")
 if clock_library:
-    existing_preload = os.environ.get("LD_PRELOAD")
-    os.environ["LD_PRELOAD"] = (f"{existing_preload}:" if existing_preload else "") + clock_library
+    preload_library(clock_library)
 
 _REFERENCE = None
 

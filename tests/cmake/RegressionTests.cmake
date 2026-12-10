@@ -334,11 +334,13 @@ gcta_add_regression_test(cli.typed_fastgwa.artifacts test_new_fastgwa_cli.py art
 gcta_add_regression_test(cli.typed_fastgwa.errors test_new_fastgwa_cli.py errors integration)
 set_tests_properties(cli.typed_fastgwa.artifacts PROPERTIES TIMEOUT 1800)
 set_tests_properties(cli.typed_fastgwa.errors PROPERTIES TIMEOUT 600)
-if(LINUX)
+if(LINUX OR APPLE)
     # MCREML seeds its Monte Carlo vectors from system_clock::now(). Pin that
     # external seed for genuine old/new byte differentials without changing it.
-    # Pass the library path instead of overwriting LD_PRELOAD, which would
-    # remove the ASan runtime under the sanitizer gate.
+    # The drivers preload the library through LD_PRELOAD, or through
+    # DYLD_INSERT_LIBRARIES on macOS. The library path is passed instead of
+    # overwriting the preload variable, which would remove the ASan runtime
+    # under the sanitizer gate.
     set_tests_properties(cli.typed_fastgwa.artifacts PROPERTIES
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GCTA_TEST_SYSTEM_CLOCK_LIBRARY=$<TARGET_FILE:gcta_test_system_clock>")
 endif()
@@ -454,7 +456,9 @@ foreach(scenario IN ITEMS
     vg_estimators grammar_features error_paths binary_features burden_features)
     gcta_add_regression_test(analysis.fastgwa_matrix.${scenario} test_fastgwa_matrix.py ${scenario} integration)
 endforeach()
-if(LINUX)
+# The only scenario of the matrix that runs MCREML: without the pinned clock
+# its Monte Carlo seed follows the wall clock and the oracle becomes flaky.
+if(LINUX OR APPLE)
     set_tests_properties(analysis.fastgwa_matrix.vg_estimators PROPERTIES
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GCTA_TEST_SYSTEM_CLOCK_LIBRARY=$<TARGET_FILE:gcta_test_system_clock>")
 endif()

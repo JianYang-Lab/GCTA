@@ -19,7 +19,6 @@ exist, and it is used only for differential verification.
 | K20 | The `.mdl.bin2` stream is opened without a null check (pre-existing TODO) | `src/analysis/fastgwa/FastFAM.cpp` | code review during the K5 fix, 2026-12 |
 | K21 | The pinned legacy reference crashes (SIGSEGV in `FastFAM::process_fam_reg`, reading GLMM/SPA state that model loading never initializes) on the burden second step (`--load-model --burden --set-list`) built from an LR/MLM/exact `--model-only` save; the GLMM (`binary`) chain is valid and is the oracle. The typed command fails those models with a clean runtime error instead of reproducing the crash | `src/analysis/fastgwa/FastFAM.cpp` (reference build `2357c4a`) | burden adjudication, 2026-12; pinned by `analysis.fastgwa_matrix.burden_features` |
 | K22 | PGEN X-chromosome GRM construction drifted scientifically between HEAD and the pinned reference: the typed `grm build --pfile ... --xchr` matches HEAD raw, not the reference. The X scenario is pinned by the independent numerical oracle and must not be forced to a pinned byte comparison; BGEN X and the other BGEN/PGEN builds keep the normal reference differentials | X-chromosome GRM construction (reference build `2357c4a`) | production adjudication of the BGEN/PGEN typed inputs, 2026-12; pinned by `cli.typed_grm.v2_artifacts` pgen X oracle row |
-| K24 | `analysis.fastgwa_matrix.vg_estimators` is nondeterministic on macOS: MCREML seeds its Monte Carlo vectors from `std::chrono::system_clock::now()`, and the test shim that pins that clock only works on Linux, where the symbol is interposable through `LD_PRELOAD`. Apple's libc++ keeps `system_clock::now()` inline and exports no symbol for it, so `DYLD_INSERT_LIBRARIES` cannot replace it; about 1 in 52 runs produced a non-finite variance estimate | `tests/system_clock_determinism.cpp`, `tests/cmake/RegressionTests.cmake` | macOS port verification, 2026-12 |
 
 ## Preserved legacy quirks
 
@@ -40,9 +39,9 @@ These are intentional for compatibility with the pinned reference binary.
   `std::chrono::system_clock::now()` (`src/analysis/fastgwa/FastFAM.cpp:1188-1192`,
   `generate_random`), so a fixed `--seed` alone does not make two processes
   byte-identical. The Linux differential tests therefore preload
-  `tests/system_clock_determinism.cpp`, which returns one fixed clock value,
-  and other platforms report that the interposition is unavailable instead of
-  claiming a byte comparison.
+  `tests/system_clock_determinism.cpp`, which returns one fixed clock value.
+  macOS pins the clock the same way, through `DYLD_INSERT_LIBRARIES`; only
+  the byte comparison against the pinned Linux reference stays Linux-only.
 
 ## Platform caveats
 
@@ -72,6 +71,16 @@ These are intentional for compatibility with the pinned reference binary.
 
 ## Recently fixed
 
+- K24: `analysis.fastgwa_matrix.vg_estimators` failed about once in 52 runs
+  on macOS. MCREML seeds its Monte Carlo vectors from the wall clock (see the
+  preserved quirks above), and `tests/system_clock_determinism.cpp` was built
+  and preloaded on Linux only. The recorded cause was wrong: Apple's libc++
+  does export `std::chrono::system_clock::now()` from `libc++.1.dylib`. A
+  duplicate definition of that symbol is not enough under dyld's two-level
+  namespace, but the shim's `__DATA,__interpose` entry is: the shim now also
+  builds on macOS and the test drivers load it through
+  `DYLD_INSERT_LIBRARIES` (`tests/CMakeLists.txt`,
+  `tests/cmake/RegressionTests.cmake`).
 - K25: the dosage branch of `genotype_matrix::standardize_dominance`
   accumulated each SNP's variance into `sd_snp` right after `resize`, so the
   dominance GRM of a dosage input (BGEN with `--dominance`) started from

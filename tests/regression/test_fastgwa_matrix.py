@@ -5,7 +5,7 @@ import math
 import os
 from pathlib import Path
 
-from gcta_runner import read_table, run_gcta
+from gcta_runner import preload_library, read_table, run_gcta
 from plink import write_plink
 from synthetic import family_markers, write_family_phenotypes
 from test_errors import expect_error
@@ -16,8 +16,7 @@ from test_new_cojo_cli import run_next
 # sanitizer test environments, without changing the production RNG.
 clock_library = os.environ.get("GCTA_TEST_SYSTEM_CLOCK_LIBRARY")
 if clock_library:
-    existing_preload = os.environ.get("LD_PRELOAD")
-    os.environ["LD_PRELOAD"] = (f"{existing_preload}:" if existing_preload else "") + clock_library
+    preload_library(clock_library)
 
 SCENARIOS = ("vg_estimators", "grammar_features", "error_paths", "binary_features", "burden_features")
 

@@ -32,6 +32,19 @@ def baseline_path(data_dir, name, write=False):
     return override if override.exists() else shared
 
 
+def preload_library(path):
+    """Append a test-only interposition library to the preload variable.
+
+    run_gcta copies this environment into every gcta child process. macOS has
+    no LD_PRELOAD: dyld applies the shim only when DYLD_INSERT_LIBRARIES
+    names it. The library is appended rather than substituted so that a
+    sanitizer runtime, which must stay first, keeps its position.
+    """
+    variable = "DYLD_INSERT_LIBRARIES" if sys.platform == "darwin" else "LD_PRELOAD"
+    existing = os.environ.get(variable)
+    os.environ[variable] = (f"{existing}:" if existing else "") + path
+
+
 def run_gcta(gcta, work_dir, name, arguments, threads=1, timeout=120, thread_flag="--threads"):
     work_dir = Path(work_dir).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
