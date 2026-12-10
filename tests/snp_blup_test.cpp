@@ -1,16 +1,21 @@
 #include "analysis/reml/REMLSampleLayout.h"
 #include "analysis/reml/SNPBLUP.h"
 
+#include "data/individual/BitRow.hpp"
+
 #include <Eigen/Dense>
 
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iostream>
 #include <map>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -19,6 +24,18 @@ bool check(bool condition, const std::string& message) {
     if (condition) return true;
     std::cerr << message << std::endl;
     return false;
+}
+
+BitRows make_bits(std::initializer_list<std::initializer_list<bool>> rows) {
+    BitRows bits;
+    bits.reserve(rows.size());
+    for (const auto& row_bits : rows) {
+        BitRow row(row_bits.size());
+        std::size_t i = 0;
+        for (bool bit : row_bits) row[i++] = bit;
+        bits.push_back(std::move(row));
+    }
+    return bits;
 }
 
 template <typename Scalar>
@@ -208,14 +225,14 @@ bool test_precision(const std::filesystem::path& directory, const std::string& n
     const std::vector<int> keep{0, 1, 2, 3};
     const std::vector<double> hard_mu{1.0, 0.0};
     const snp_blup::Input hard_input{include, keep, hard_mu};
-    const std::vector<std::vector<bool>> snp1{
+    const BitRows snp1 = make_bits({
         {false, false, true, true},
         {false, false, true, false},
-    };
-    const std::vector<std::vector<bool>> snp2{
+    });
+    const BitRows snp2 = make_bits({
         {false, true, true, false},
         {false, true, true, true},
-    };
+    });
     snp_blup::Matrix<Scalar> genetic(4, 2);
     genetic << 1.0, 2.0, 2.0, 0.0, 3.0, -1.0, 4.0, 1.0;
     const snp_blup::Matrix<Scalar> hard = snp_blup::hard_calls(

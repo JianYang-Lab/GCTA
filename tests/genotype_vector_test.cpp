@@ -1,10 +1,13 @@
+#include "data/individual/BitRow.hpp"
 #include "data/individual/GenotypeVector.h"
 
 #include <Eigen/Dense>
 
 #include <cstddef>
+#include <initializer_list>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -13,6 +16,18 @@ bool check(bool condition, const std::string& message) {
     if (condition) return true;
     std::cerr << message << std::endl;
     return false;
+}
+
+BitRows make_bits(std::initializer_list<std::initializer_list<bool>> rows) {
+    BitRows bits;
+    bits.reserve(rows.size());
+    for (const auto& row_bits : rows) {
+        BitRow row(row_bits.size());
+        std::size_t i = 0;
+        for (bool bit : row_bits) row[i++] = bit;
+        bits.push_back(std::move(row));
+    }
+    return bits;
 }
 
 bool check_vector(const Eigen::VectorXd& actual,
@@ -28,8 +43,8 @@ bool check_vector(const Eigen::VectorXd& actual,
 struct Fixture {
     std::vector<int> include_{0};
     std::vector<int> keep_{0, 1, 2};
-    std::vector<std::vector<bool>> snp1_{{true, false, true}};
-    std::vector<std::vector<bool>> snp2_{{false, true, true}};
+    BitRows snp1_ = make_bits({{true, false, true}});
+    BitRows snp2_ = make_bits({{false, true, true}});
     std::vector<std::string> allele1_{"A"};
     std::vector<std::string> ref_a_{"A"};
     std::vector<double> mu_{0.5};
@@ -58,7 +73,7 @@ bool test_allele_flip() {
 
 bool test_missing_uses_mu() {
     Fixture fixture;
-    fixture.snp2_ = {{false, false, true}};
+    fixture.snp2_ = make_bits({{false, false, true}});
     Eigen::VectorXd genotypes;
     genotype_vector::make(fixture.input(), 0, true, true, genotypes);
     return check_vector(genotypes, {0.0, -0.5, 1.5}, "missing uses mu");
@@ -73,7 +88,7 @@ bool test_standardized() {
 
 bool test_standardized_missing_is_zero() {
     Fixture fixture;
-    fixture.snp2_ = {{false, false, true}};
+    fixture.snp2_ = make_bits({{false, false, true}});
     Eigen::VectorXd genotypes;
     genotype_vector::make_standardized(fixture.input(), 0, true, 2.0, genotypes);
     return check_vector(genotypes, {0.0, -0.25, 0.75}, "standardized missing is zero");

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <string>
 #include <vector>
 
@@ -25,8 +27,8 @@ struct Marker {
 struct Input {
     const std::vector<Sample>& samples_;
     const std::vector<Marker>& markers_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     const std::vector<int>& include_;
     const std::vector<int>& keep_;
 };
@@ -37,8 +39,8 @@ struct DosageInput {
     const std::vector<int>& keep_;
     int snp_count_;
     int individual_count_;
-    std::vector<std::vector<bool>>& snp1_;
-    std::vector<std::vector<bool>>& snp2_;
+    BitRows& snp1_;
+    BitRows& snp2_;
 };
 
 void write(const Input& input, const std::string& output_prefix);

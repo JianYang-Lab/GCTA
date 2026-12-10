@@ -1,13 +1,15 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <string>
 #include <vector>
 
 namespace project_loading {
 struct Input {
     const std::vector<int>& keep_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     std::vector<int>& include_;
     const std::vector<std::string>& snp_names_;
     const std::vector<std::string>& first_alleles_;

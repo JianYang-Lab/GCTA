@@ -1,5 +1,7 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <Eigen/Dense>
 
 #include <map>
@@ -20,8 +22,8 @@ struct MuInput {
     const std::vector<int>& chromosomes_;
     int autosome_count_;
     bool dosage_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     const std::vector<std::vector<float>>& geno_dose_;
     const std::vector<std::string>& second_alleles_;
     const std::vector<std::string>& reference_alleles_;
@@ -38,8 +40,8 @@ MuResult calculate_mu(const MuInput& input);
 struct PaaInput {
     const std::vector<int>& include_;
     const std::vector<int>& keep_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     const std::map<std::string, int>& snp_name_map_;
     const std::vector<std::string>& reference_alleles_;
     const std::vector<double>& mu_;
@@ -50,8 +52,8 @@ struct PaaInput {
 struct IbcInput {
     const std::vector<int>& include_;
     const std::vector<int>& keep_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     const std::vector<std::string>& second_alleles_;
     const std::vector<std::string>& reference_alleles_;
     const std::vector<double>& mu_;
@@ -67,8 +69,8 @@ struct SubpopulationMapping {
 struct FstInput {
     const std::vector<int>& include_;
     const std::vector<int>& keep_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     const std::vector<std::string>& first_alleles_;
     const std::vector<std::string>& reference_alleles_;
     const std::vector<double>& mu_;

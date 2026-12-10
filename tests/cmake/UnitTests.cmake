@@ -282,6 +282,8 @@ gcta_add_unit_test(analysis.bim_file bim_file_test LIBRARIES gcta_data)
 
 gcta_add_unit_test(analysis.bed_file bed_file_test LIBRARIES gcta_data)
 
+gcta_add_unit_test(data.bit_row bit_row_test)
+
 gcta_add_unit_test(analysis.genotype_vector genotype_vector_test
     LIBRARIES gcta_data Eigen3::Eigen
     MATH

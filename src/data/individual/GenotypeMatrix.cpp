@@ -93,8 +93,8 @@ bool make_calls(const Input& input, Eigen::MatrixXf& genotypes) {
             const int marker = input.include_[j];
             const bool counted_is_reference = matches[j] != 0;
             const double freq = Dominance ? input.mu_[marker] : 0.0;
-            const std::vector<bool>& first = input.snp1_[marker];
-            const std::vector<bool>& second = input.snp2_[marker];
+            const BitRow& first = input.snp1_[marker];
+            const BitRow& second = input.snp2_[marker];
             float* column = genotypes.col(j).data();
             for (std::size_t i = 0; i < num_samples; i++) {
                 const int sample = input.keep_[i];

@@ -1,11 +1,14 @@
+#include "data/individual/BitRow.hpp"
 #include "data/individual/GenotypeMatrix.h"
 
 #include <Eigen/Dense>
 
 #include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -14,6 +17,18 @@ bool check(bool condition, const std::string& message) {
     if (condition) return true;
     std::cerr << message << std::endl;
     return false;
+}
+
+BitRows make_bits(std::initializer_list<std::initializer_list<bool>> rows) {
+    BitRows bits;
+    bits.reserve(rows.size());
+    for (const auto& row_bits : rows) {
+        BitRow row(row_bits.size());
+        std::size_t i = 0;
+        for (bool bit : row_bits) row[i++] = bit;
+        bits.push_back(std::move(row));
+    }
+    return bits;
 }
 
 bool check_matrix(const Eigen::MatrixXf& actual,
@@ -56,8 +71,8 @@ bool check_sd(const Eigen::VectorXd& actual,
 struct Fixture {
     std::vector<int> include_{0, 1};
     std::vector<int> keep_{0, 1};
-    std::vector<std::vector<bool>> snp1_{{true, false}, {false, true}};
-    std::vector<std::vector<bool>> snp2_{{false, true}, {true, true}};
+    BitRows snp1_ = make_bits({{true, false}, {false, true}});
+    BitRows snp2_ = make_bits({{false, true}, {true, true}});
     std::vector<std::vector<float>> geno_dose_;
     std::vector<std::string> allele1_{"A", "A"};
     std::vector<std::string> ref_a_{"A", "A"};

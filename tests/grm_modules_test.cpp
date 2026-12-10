@@ -4,18 +4,23 @@
 #include "analysis/grm/GRMPruning.h"
 #include "analysis/pca/ProjectLoading.h"
 
+#include "data/individual/BitRow.hpp"
+
 #include "linalg/ExecutionContext.hpp"
 
 #include <Eigen/Dense>
 
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <initializer_list>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -24,6 +29,18 @@ bool check(bool condition, const char* message) {
     if (condition) return true;
     std::cerr << message << std::endl;
     return false;
+}
+
+BitRows make_bits(std::initializer_list<std::initializer_list<bool>> rows) {
+    BitRows bits;
+    bits.reserve(rows.size());
+    for (const auto& row_bits : rows) {
+        BitRow row(row_bits.size());
+        std::size_t i = 0;
+        for (bool bit : row_bits) row[i++] = bit;
+        bits.push_back(std::move(row));
+    }
+    return bits;
 }
 
 bool test_file_names() {
@@ -142,14 +159,14 @@ bool test_projection(const std::filesystem::path& directory, const std::string& 
 
     std::vector<int> include{0, 1};
     std::vector<std::string> reference_alleles{"A", "A"};
-    const std::vector<std::vector<bool>> snp1{
+    const BitRows snp1 = make_bits({
         {true, true, false},
         {true, false, false},
-    };
-    const std::vector<std::vector<bool>> snp2{
+    });
+    const BitRows snp2 = make_bits({
         {true, false, false},
         {true, true, false},
-    };
+    });
     const project_loading::Input input{
         {0, 1, 2},
         snp1,

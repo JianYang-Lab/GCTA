@@ -1,11 +1,14 @@
 #include "analysis/population/Population.h"
 
+#include "data/individual/BitRow.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -14,6 +17,18 @@ bool check(bool condition, const char* message) {
     if (condition) return true;
     std::cerr << message << std::endl;
     return false;
+}
+
+BitRows make_bits(std::initializer_list<std::initializer_list<bool>> rows) {
+    BitRows bits;
+    bits.reserve(rows.size());
+    for (const auto& row_bits : rows) {
+        BitRow row(row_bits.size());
+        std::size_t i = 0;
+        for (bool bit : row_bits) row[i++] = bit;
+        bits.push_back(std::move(row));
+    }
+    return bits;
 }
 
 template <typename Scalar>
@@ -243,16 +258,14 @@ bool test_mu_noncontiguous_include_and_keep() {
     const std::vector<int> include{2, 0};
     const std::vector<int> sex{0, 0, 0, 0};
     const std::vector<int> chromosomes{1, 1, 1, 1};
-    const std::vector<std::vector<bool>> snp1{
-        {false, false, false, false},
-        {false, false, false, false},
-        {false, true, false, false},
-        {false, false, false, true}};
-    const std::vector<std::vector<bool>> snp2{
-        {false, true, false, true},
-        {false, false, false, true},
-        {false, true, false, true},
-        {false, false, false, false}};
+    const BitRows snp1 = make_bits({{false, false, false, false},
+                                    {false, false, false, false},
+                                    {false, true, false, false},
+                                    {false, false, false, true}});
+    const BitRows snp2 = make_bits({{false, true, false, true},
+                                    {false, false, false, true},
+                                    {false, true, false, true},
+                                    {false, false, false, false}});
     const std::vector<std::vector<float>> geno_dose;
     const std::vector<std::string> second_alleles{"A", "A", "A", "A"};
     const std::vector<std::string> reference_alleles{"G", "G", "G", "G"};
@@ -267,12 +280,10 @@ bool test_mu_hardcall_missing_flip_and_empty_weight() {
     const std::vector<int> include{0, 1};
     const std::vector<int> sex{2, 2, 2};
     const std::vector<int> chromosomes{1, 1};
-    const std::vector<std::vector<bool>> snp1{
-        {true, false, true},
-        {true, true, true}};
-    const std::vector<std::vector<bool>> snp2{
-        {false, true, true},
-        {false, false, false}};
+    const BitRows snp1 = make_bits({{true, false, true},
+                                    {true, true, true}});
+    const BitRows snp2 = make_bits({{false, true, true},
+                                    {false, false, false}});
     const std::vector<std::vector<float>> geno_dose;
     const std::vector<std::string> second_alleles{"A", "A"};
     const std::vector<std::string> reference_alleles{"A", "G"};
@@ -287,10 +298,8 @@ bool test_mu_chromosome_x_sex_weights() {
     const std::vector<int> include{0};
     const std::vector<int> sex{1, 2, 0};
     const std::vector<int> chromosomes{23};
-    const std::vector<std::vector<bool>> snp1{
-        {true, false, true}};
-    const std::vector<std::vector<bool>> snp2{
-        {true, true, true}};
+    const BitRows snp1 = make_bits({{true, false, true}});
+    const BitRows snp2 = make_bits({{true, true, true}});
     const std::vector<std::vector<float>> geno_dose;
     const std::vector<std::string> second_alleles{"A"};
     const std::vector<std::string> reference_alleles{"G"};
@@ -305,10 +314,8 @@ bool test_mu_chromosome_x_without_missing_sex() {
     const std::vector<int> include{0};
     const std::vector<int> sex{2, 2, 2};
     const std::vector<int> chromosomes{23};
-    const std::vector<std::vector<bool>> snp1{
-        {true, false, true}};
-    const std::vector<std::vector<bool>> snp2{
-        {true, true, true}};
+    const BitRows snp1 = make_bits({{true, false, true}});
+    const BitRows snp2 = make_bits({{true, true, true}});
     const std::vector<std::vector<float>> geno_dose;
     const std::vector<std::string> second_alleles{"A"};
     const std::vector<std::string> reference_alleles{"G"};
@@ -323,10 +330,8 @@ bool test_mu_other_chromosome_weight() {
     const std::vector<int> include{0};
     const std::vector<int> sex{1, 2};
     const std::vector<int> chromosomes{24};
-    const std::vector<std::vector<bool>> snp1{
-        {true, false}};
-    const std::vector<std::vector<bool>> snp2{
-        {true, true}};
+    const BitRows snp1 = make_bits({{true, false}});
+    const BitRows snp2 = make_bits({{true, true}});
     const std::vector<std::vector<float>> geno_dose;
     const std::vector<std::string> second_alleles{"A"};
     const std::vector<std::string> reference_alleles{"G"};
@@ -341,8 +346,8 @@ bool test_mu_dosage_missing_values() {
     const std::vector<int> include{0, 1, 2};
     const std::vector<int> sex{2, 2, 2};
     const std::vector<int> chromosomes{1, 1, 1};
-    const std::vector<std::vector<bool>> snp1;
-    const std::vector<std::vector<bool>> snp2;
+    const BitRows snp1;
+    const BitRows snp2;
     const std::vector<std::vector<float>> geno_dose{
         {0.0f, 100000.0f, 0.25f},
         {1.0f, 100001.0f, 100001.0f},

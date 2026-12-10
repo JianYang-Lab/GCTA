@@ -1,5 +1,7 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <Eigen/Dense>
 
 #include <functional>
@@ -35,8 +37,8 @@ struct Input {
     const std::vector<std::string>& family_ids_;
     const std::vector<std::string>& individual_ids_;
     const std::vector<double>& mu_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     const NormalGenerator& normal_;
     const std::string& output_prefix_;
 };

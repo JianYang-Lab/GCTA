@@ -1,13 +1,15 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <istream>
 #include <utility>
 #include <vector>
 
 namespace bed_file {
 struct Planes {
-    std::vector<std::vector<bool>> first_;
-    std::vector<std::vector<bool>> second_;
+    BitRows first_;
+    BitRows second_;
 };
 
 // Decodes a SNP-major BED payload after the 3-byte header into two PLINK
@@ -26,6 +28,6 @@ bool read_snp_major(std::istream& input, int snp_count, int individual_count,
 bool read_snp_major_indexed(std::istream& input,
                             const std::vector<std::pair<int, int>>& snp_pairs,
                             const std::vector<int>& individual_mask,
-                            std::vector<std::vector<bool>>& first,
-                            std::vector<std::vector<bool>>& second);
+                            BitRows& first,
+                            BitRows& second);
 } // namespace bed_file

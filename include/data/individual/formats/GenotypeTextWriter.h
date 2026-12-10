@@ -1,5 +1,7 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <string>
 #include <vector>
 
@@ -7,8 +9,8 @@ namespace genotype_text_writer {
 struct Input {
     const std::vector<int>& include_;
     const std::vector<int>& keep_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     const std::vector<std::vector<float>>& dosage_;
     const std::vector<std::string>& family_ids_;
     const std::vector<std::string>& individual_ids_;

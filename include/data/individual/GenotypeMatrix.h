@@ -1,5 +1,7 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <Eigen/Dense>
 
 #include <string>
@@ -9,8 +11,8 @@ namespace genotype_matrix {
 struct Input {
     const std::vector<int>& include_;
     const std::vector<int>& keep_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     std::vector<std::vector<float>>& geno_dose_;
     const std::vector<std::string>& allele1_;
     const std::vector<std::string>& ref_a_;

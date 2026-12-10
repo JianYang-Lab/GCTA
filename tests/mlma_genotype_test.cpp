@@ -1,10 +1,14 @@
 #include "analysis/mlma/MLMAGenotype.h"
 
+#include "data/individual/BitRow.hpp"
+
 #include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -13,6 +17,18 @@ bool check(bool condition, const char* message) {
     if (condition) return true;
     std::cerr << message << std::endl;
     return false;
+}
+
+BitRows make_bits(std::initializer_list<std::initializer_list<bool>> rows) {
+    BitRows bits;
+    bits.reserve(rows.size());
+    for (const auto& row_bits : rows) {
+        BitRow row(row_bits.size());
+        std::size_t i = 0;
+        for (bool bit : row_bits) row[i++] = bit;
+        bits.push_back(std::move(row));
+    }
+    return bits;
 }
 
 class Capture {
@@ -69,12 +85,16 @@ bool test_hard_recode() {
     const std::vector<std::string> ref_a{"A", "T", "G"};
 
     // Marker 0 keeps the reference allele, marker 1 is flipped and marker 2 is monomorphic.
-    std::vector<std::vector<bool>> snp1(3, std::vector<bool>(4, false));
-    std::vector<std::vector<bool>> snp2(3, std::vector<bool>(4, false));
-    snp1[0] = {true, true, false, false};
-    snp2[0] = {true, false, true, false};
-    snp1[1] = {false, false, true, true};
-    snp2[1] = {false, true, false, true};
+    const BitRows snp1 = make_bits({
+        {true, true, false, false},
+        {false, false, true, true},
+        {false, false, false, false},
+    });
+    const BitRows snp2 = make_bits({
+        {true, false, true, false},
+        {false, true, false, true},
+        {false, false, false, false},
+    });
 
     std::vector<float> genotypes(9, -123.0f);
     std::vector<std::vector<float>> geno_dose;
@@ -170,8 +190,8 @@ bool test_dosage_recode() {
         {0.25f, 1e6f},
         {1.5f, 2.75f},
     };
-    const std::vector<std::vector<bool>> snp1;
-    const std::vector<std::vector<bool>> snp2;
+    const BitRows snp1;
+    const BitRows snp2;
 
     std::vector<float> genotypes(4, -123.0f);
     const std::string log = capture_stdout([&]() {

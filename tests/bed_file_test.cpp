@@ -1,14 +1,13 @@
+#include "data/individual/BitRow.hpp"
 #include "data/individual/formats/BedFile.h"
 
+#include <cstddef>
+#include <initializer_list>
 #include <iostream>
 #include <sstream>
 #include <string>
-#include <vector>
 
 namespace {
-
-using Bits = std::vector<bool>;
-using Plane = std::vector<Bits>;
 
 bool check(bool condition, const std::string& message) {
     if (condition) return true;
@@ -16,11 +15,22 @@ bool check(bool condition, const std::string& message) {
     return false;
 }
 
-bool check_planes(const bed_file::Planes& planes,
-                  const Plane& first, const Plane& second,
-                  const std::string& label) {
-    return check(planes.first_ == first, label + ": first plane differs") &&
-           check(planes.second_ == second, label + ": second plane differs");
+BitRow make_row(std::initializer_list<bool> bits) {
+    BitRow row(bits.size());
+    std::size_t i = 0;
+    for (bool bit : bits) row[i++] = bit;
+    return row;
+}
+
+bool row_equals(const BitRow& row, std::initializer_list<bool> expected,
+                const std::string& label) {
+    if (!check(row.size() == expected.size(), label + " size differs")) return false;
+    std::size_t i = 0;
+    for (bool bit : expected) {
+        if (!check(row[i] == bit, label + " bit " + std::to_string(i) + " differs")) return false;
+        i++;
+    }
+    return true;
 }
 
 bool test_decode() {
@@ -29,8 +39,10 @@ bool test_decode() {
     bed_file::Planes planes;
     bool ok = bed_file::read_snp_major(input, 1, 4, {1}, {1, 1, 1, 1}, 1, 4, planes);
     return check(ok, "single SNP read failed") &&
-           check_planes(planes, {{false, false, true, true}}, {{false, true, false, true}},
-                        "single SNP");
+           check(planes.first_.size() == 1 && planes.second_.size() == 1,
+                 "single SNP plane count differs") &&
+           row_equals(planes.first_[0], {false, false, true, true}, "single SNP first") &&
+           row_equals(planes.second_[0], {false, true, false, true}, "single SNP second");
 }
 
 bool test_skipped_snp() {
@@ -39,8 +51,10 @@ bool test_skipped_snp() {
     bed_file::Planes planes;
     bool ok = bed_file::read_snp_major(input, 2, 4, {0, 1}, {1, 1, 1, 1}, 1, 4, planes);
     return check(ok, "skipped SNP read failed") &&
-           check_planes(planes, {{false, false, true, true}}, {{false, true, false, true}},
-                        "skipped SNP");
+           check(planes.first_.size() == 1 && planes.second_.size() == 1,
+                 "skipped SNP plane count differs") &&
+           row_equals(planes.first_[0], {false, false, true, true}, "skipped SNP first") &&
+           row_equals(planes.second_[0], {false, true, false, true}, "skipped SNP second");
 }
 
 bool test_skipped_individuals() {
@@ -49,7 +63,10 @@ bool test_skipped_individuals() {
     bed_file::Planes planes;
     bool ok = bed_file::read_snp_major(input, 1, 4, {1}, {1, 0, 1, 0}, 1, 2, planes);
     return check(ok, "individual subset read failed") &&
-           check_planes(planes, {{true, false}}, {{true, true}}, "individual subset");
+           check(planes.first_.size() == 1 && planes.second_.size() == 1,
+                 "individual subset plane count differs") &&
+           row_equals(planes.first_[0], {true, false}, "individual subset first") &&
+           row_equals(planes.second_[0], {true, true}, "individual subset second");
 }
 
 bool test_second_byte() {
@@ -58,8 +75,12 @@ bool test_second_byte() {
     bed_file::Planes planes;
     bool ok = bed_file::read_snp_major(input, 1, 5, {1}, {1, 1, 1, 1, 1}, 1, 5, planes);
     return check(ok, "five individuals read failed") &&
-           check_planes(planes, {{false, false, true, true, false}},
-                        {{false, true, false, true, false}}, "five individuals");
+           check(planes.first_.size() == 1 && planes.second_.size() == 1,
+                 "five individuals plane count differs") &&
+           row_equals(planes.first_[0], {false, false, true, true, false},
+                      "five individuals first") &&
+           row_equals(planes.second_[0], {false, true, false, true, false},
+                      "five individuals second");
 }
 
 bool test_skipped_trailing_snp() {
@@ -68,8 +89,12 @@ bool test_skipped_trailing_snp() {
     bed_file::Planes planes;
     bool ok = bed_file::read_snp_major(input, 2, 4, {1, 0}, {1, 1, 1, 1}, 1, 4, planes);
     return check(ok, "trailing skipped SNP read failed") &&
-           check_planes(planes, {{false, false, true, true}}, {{false, true, false, true}},
-                        "trailing skipped SNP");
+           check(planes.first_.size() == 1 && planes.second_.size() == 1,
+                 "trailing skipped SNP plane count differs") &&
+           row_equals(planes.first_[0], {false, false, true, true},
+                      "trailing skipped SNP first") &&
+           row_equals(planes.second_[0], {false, true, false, true},
+                      "trailing skipped SNP second");
 }
 
 bool test_truncated_input() {
@@ -84,45 +109,50 @@ bool test_skipped_snp_does_not_fail_on_truncation() {
     bed_file::Planes planes;
     bool ok = bed_file::read_snp_major(input, 1, 4, {0}, {1, 1, 1, 1}, 0, 4, planes);
     return check(ok, "skipped SNP truncation reported an error") &&
-           check_planes(planes, {}, {}, "skipped SNP truncation");
+           check(planes.first_.empty() && planes.second_.empty(),
+                 "skipped SNP truncation produced planes");
 }
 
 bool test_indexed_pairs() {
     const std::string bytes("\x1b\xaa\xe4", 3);
     std::istringstream input(bytes);
-    Plane first(2, Bits(4)), second(2, Bits(4));
+    BitRows first{make_row({false, false, false, false}),
+                  make_row({false, false, false, false})};
+    BitRows second{make_row({false, false, false, false}),
+                   make_row({false, false, false, false})};
     bool ok = bed_file::read_snp_major_indexed(input, {{0, 0}, {2, 1}}, {1, 1, 1, 1}, first, second);
     return check(ok, "indexed read failed") &&
-           check(first[0] == Bits({false, false, true, true}) &&
-                     second[0] == Bits({false, true, false, true}),
-                 "indexed first SNP differs") &&
-           check(first[1] == Bits({true, true, false, false}) &&
-                     second[1] == Bits({true, false, true, false}),
-                 "indexed second SNP differs");
+           row_equals(first[0], {false, false, true, true}, "indexed first SNP first") &&
+           row_equals(second[0], {false, true, false, true}, "indexed first SNP second") &&
+           row_equals(first[1], {true, true, false, false}, "indexed second SNP first") &&
+           row_equals(second[1], {true, false, true, false}, "indexed second SNP second");
 }
 
 bool test_indexed_individual_subset() {
     const std::string bytes("\x1b\xe4", 2);
     std::istringstream input(bytes);
-    Plane first(2, Bits(2)), second(2, Bits(2));
+    BitRows first{make_row({false, false}), make_row({false, false})};
+    BitRows second{make_row({false, false}), make_row({false, false})};
     bool ok = bed_file::read_snp_major_indexed(input, {{0, 0}, {1, 1}}, {1, 0, 1, 0}, first, second);
     return check(ok, "indexed subset read failed") &&
-           check(first[0] == Bits({false, true}) && second[0] == Bits({false, false}),
-                 "indexed subset first SNP differs") &&
-           check(first[1] == Bits({true, false}) && second[1] == Bits({true, true}),
-                 "indexed subset second SNP differs");
+           row_equals(first[0], {false, true}, "indexed subset first SNP first") &&
+           row_equals(second[0], {false, false}, "indexed subset first SNP second") &&
+           row_equals(first[1], {true, false}, "indexed subset second SNP first") &&
+           row_equals(second[1], {true, true}, "indexed subset second SNP second");
 }
 
 bool test_indexed_empty_pairs() {
     std::istringstream input;
-    Plane first, second;
+    BitRows first;
+    BitRows second;
     bool ok = bed_file::read_snp_major_indexed(input, {}, {1, 1, 1, 1}, first, second);
     return check(ok && first.empty() && second.empty(), "empty pair list was not a no-op");
 }
 
 bool test_indexed_truncated() {
     std::istringstream input;
-    Plane first(1, Bits(4)), second(1, Bits(4));
+    BitRows first{make_row({false, false, false, false})};
+    BitRows second{make_row({false, false, false, false})};
     bool ok = bed_file::read_snp_major_indexed(input, {{0, 0}}, {1, 1, 1, 1}, first, second);
     return check(!ok, "truncated indexed BED was accepted");
 }

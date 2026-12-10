@@ -1,5 +1,7 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <Eigen/Dense>
 
 #include <fstream>
@@ -11,8 +13,8 @@ namespace pca_loading {
 struct Input {
     const std::vector<int>& include_;
     const std::vector<int>& keep_;
-    const std::vector<std::vector<bool>>& snp1_;
-    const std::vector<std::vector<bool>>& snp2_;
+    const BitRows& snp1_;
+    const BitRows& snp2_;
     const std::vector<std::string>& first_alleles_;
     const std::vector<std::string>& reference_alleles_;
     const std::vector<std::string>& other_alleles_;

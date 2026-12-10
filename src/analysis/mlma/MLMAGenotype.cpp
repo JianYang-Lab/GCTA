@@ -9,7 +9,7 @@
 
 void mlma_genotype::recode(float* genotypes, const std::vector<int>& keep, const std::vector<int>& include,
                            bool dosage_flag, std::vector<std::vector<float>>& geno_dose,
-                           const std::vector<std::vector<bool>>& snp1, const std::vector<std::vector<bool>>& snp2,
+                           const BitRows& snp1, const BitRows& snp2,
                            const std::vector<std::string>& allele1, const std::vector<std::string>& ref_a) {
     LOGGER << "Recoding genotypes (individual major mode) ..." << std::endl;
     unsigned long i = 0, j = 0, num_indi = keep.size(), num_snp = include.size();

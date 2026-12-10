@@ -11,8 +11,8 @@ bool read_snp_major(std::istream& input, int snp_count, int individual_count,
                     const std::vector<int>& individual_mask,
                     int retained_snp_count, int retained_individual_count,
                     Planes& planes) {
-    planes.first_.assign(retained_snp_count, std::vector<bool>(retained_individual_count));
-    planes.second_.assign(retained_snp_count, std::vector<bool>(retained_individual_count));
+    planes.first_.assign(retained_snp_count, BitRow(retained_individual_count));
+    planes.second_.assign(retained_snp_count, BitRow(retained_individual_count));
 
     char ch;
     std::bitset<8> bits;
@@ -47,8 +47,8 @@ bool read_snp_major(std::istream& input, int snp_count, int individual_count,
 bool read_snp_major_indexed(std::istream& input,
                             const std::vector<std::pair<int, int>>& snp_pairs,
                             const std::vector<int>& individual_mask,
-                            std::vector<std::vector<bool>>& first,
-                            std::vector<std::vector<bool>>& second) {
+                            BitRows& first,
+                            BitRows& second) {
     char ch;
     std::bitset<8> bits;
     const int pair_count = snp_pairs.size();

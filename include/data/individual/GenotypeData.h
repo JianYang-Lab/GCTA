@@ -1,5 +1,7 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <Eigen/Dense>
 
 #include <fstream>
@@ -153,8 +155,8 @@ class GenotypeData {
     std::vector<int> keep_;
     EigenMatrix varcmp_py_;
 
-    std::vector<std::vector<bool>> snp_1_;
-    std::vector<std::vector<bool>> snp_2_;
+    BitRows snp_1_;
+    BitRows snp_2_;
 
     bool dosage_flag_;
     std::vector<std::vector<float>> geno_dose_;

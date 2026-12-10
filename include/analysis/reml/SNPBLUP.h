@@ -1,5 +1,7 @@
 #pragma once
 
+#include "data/individual/BitRow.hpp"
+
 #include <Eigen/Dense>
 
 #include <fstream>
@@ -31,8 +33,8 @@ GeneticValues read_genetic_values(std::ifstream& input);
 
 template <typename Scalar>
 Matrix<Scalar> hard_calls(const Input& input,
-                          const std::vector<std::vector<bool>>& snp1,
-                          const std::vector<std::vector<bool>>& snp2,
+                          const BitRows& snp1,
+                          const BitRows& snp2,
                           const std::vector<std::string>& first_alleles,
                           const std::vector<std::string>& reference_alleles,
                           const Matrix<Scalar>& genetic_values);
@@ -60,10 +62,10 @@ void write(const Matrix<Scalar>& effects, const std::vector<int>& include,
            const std::string& output_prefix);
 
 extern template Matrix<float> hard_calls<float>(const Input&,
-                                                const std::vector<std::vector<bool>>&, const std::vector<std::vector<bool>>&,
+                                                const BitRows&, const BitRows&,
                                                 const std::vector<std::string>&, const std::vector<std::string>&, const Matrix<float>&);
 extern template Matrix<double> hard_calls<double>(const Input&,
-                                                  const std::vector<std::vector<bool>>&, const std::vector<std::vector<bool>>&,
+                                                  const BitRows&, const BitRows&,
                                                   const std::vector<std::string>&, const std::vector<std::string>&, const Matrix<double>&);
 extern template Matrix<float> dosage<float>(const Input&, std::vector<std::vector<float>>&,
                                             const Matrix<float>&);

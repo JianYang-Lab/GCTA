@@ -15,8 +15,8 @@
 
 template <typename Scalar>
 snp_blup::Matrix<Scalar> snp_blup::hard_calls(const Input& input,
-                                              const std::vector<std::vector<bool>>& snp1,
-                                              const std::vector<std::vector<bool>>& snp2,
+                                              const BitRows& snp1,
+                                              const BitRows& snp2,
                                               const std::vector<std::string>& first_alleles,
                                               const std::vector<std::string>& reference_alleles,
                                               const Matrix<Scalar>& genetic_values) {
@@ -143,10 +143,10 @@ void snp_blup::write(const Matrix<Scalar>& effects, const std::vector<int>& incl
 }
 
 template snp_blup::Matrix<float> snp_blup::hard_calls<float>(const Input&,
-                                                             const std::vector<std::vector<bool>>&, const std::vector<std::vector<bool>>&,
+                                                             const BitRows&, const BitRows&,
                                                              const std::vector<std::string>&, const std::vector<std::string>&, const Matrix<float>&);
 template snp_blup::Matrix<double> snp_blup::hard_calls<double>(const Input&,
-                                                               const std::vector<std::vector<bool>>&, const std::vector<std::vector<bool>>&,
+                                                               const BitRows&, const BitRows&,
                                                                const std::vector<std::string>&, const std::vector<std::string>&, const Matrix<double>&);
 template snp_blup::Matrix<float> snp_blup::dosage<float>(const Input&, std::vector<std::vector<float>>&,
                                                          const Matrix<float>&);

@@ -453,7 +453,7 @@ void retrieve_snp(std::map<std::string, std::string> snp_chr_map, std::map<std::
     multi_file_merge::retrieve_snp(snp_chr_map, snp_id_map, rsnp, nbfiles);
 }
 
-void read_single_bedfile(std::string bedfile, std::vector<std::pair<int, int>> rsnp, std::vector<int> rindi, std::vector<std::vector<bool>>& snp1, std::vector<std::vector<bool>>& snp2, bool msg_flag) {
+void read_single_bedfile(std::string bedfile, std::vector<std::pair<int, int>> rsnp, std::vector<int> rindi, BitRows& snp1, BitRows& snp2, bool msg_flag) {
     int nsnp_chr = rsnp.size(), nindi_chr = rindi.size();
 
     // Read bed file
