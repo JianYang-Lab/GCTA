@@ -174,12 +174,16 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
         const std::size_t tile_lhs_bytes = checked_byte_count<Scalar>(tile_rows * inner_lhs, "gemm(cuda)");
         const std::size_t tile_rhs_bytes = checked_byte_count<Scalar>(tile_cols * inner_lhs, "gemm(cuda)");
         const std::size_t tile_out_bytes = checked_byte_count<Scalar>(tile_rows * tile_cols, "gemm(cuda)");
-        if (tile_lhs_bytes + tile_rhs_bytes + tile_out_bytes <= budget_bytes) break;
+        if (tile_lhs_bytes <= budget_bytes && tile_rhs_bytes <= budget_bytes - tile_lhs_bytes &&
+            tile_out_bytes <= budget_bytes - tile_lhs_bytes - tile_rhs_bytes) {
+            break;
+        }
         if (tile_rows >= tile_cols && tile_rows > 1) {
             tile_rows = (tile_rows + 1) / 2;
         } else if (tile_cols > 1) {
             tile_cols = (tile_cols + 1) / 2;
         } else {
+            tile_rows = 0;
             break;
         }
     }

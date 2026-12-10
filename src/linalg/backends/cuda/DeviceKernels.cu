@@ -1,6 +1,8 @@
 #include "CudaRuntime.h"
 
 #include <cstdint>
+#include <limits>
+#include <stdexcept>
 
 namespace gcta_linalg {
 namespace cuda {
@@ -26,6 +28,9 @@ void launch_add_diagonal_scaled(const Scalar* diagonal, const Scalar* rhs, Scala
     const std::int64_t total = static_cast<std::int64_t>(rows) * static_cast<std::int64_t>(cols);
     constexpr int BLOCK_SIZE = 256;
     const std::int64_t grid_size = (total + BLOCK_SIZE - 1) / BLOCK_SIZE;
+    if (grid_size > static_cast<std::int64_t>(std::numeric_limits<unsigned int>::max())) {
+        throw std::overflow_error("DeviceFolded(cuda): kernel grid size exceeds 32-bit CUDA launch limit");
+    }
     add_diagonal_scaled_kernel<Scalar><<<static_cast<unsigned int>(grid_size), BLOCK_SIZE>>>(
         diagonal, rhs, output, static_cast<std::int64_t>(rows), total);
     check_cuda(cudaGetLastError(), "DeviceFolded(cuda): add_diagonal_scaled kernel");

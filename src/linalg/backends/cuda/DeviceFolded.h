@@ -38,6 +38,12 @@ class DeviceFolded final : public SymmetricOperator<Scalar> {
     DeviceBuffer<Scalar> device_packed_;
     DeviceBuffer<Scalar> device_cross_;
     DeviceBuffer<Scalar> device_diagonal_;
+    // Reusable per-apply scratch buffers kept on the device so iterative
+    // solvers such as BatchCG avoid cudaMalloc/cudaFree on every iteration.
+    mutable DeviceBuffer<Scalar> scratch_x_top_;
+    mutable DeviceBuffer<Scalar> scratch_y_top_;
+    mutable DeviceBuffer<Scalar> scratch_x_bottom_;
+    mutable DeviceBuffer<Scalar> scratch_y_bottom_;
 };
 
 } // namespace cuda

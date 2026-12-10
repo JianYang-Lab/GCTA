@@ -98,53 +98,59 @@ auto DeviceFolded<Scalar>::apply_matrix(const ExecutionContext& context, const M
 
     cublasHandle_t handle = thread_cublas_handle(device_id_);
 
-    // Split host X = [X_T; X_B] into two contiguous device buffers so both
-    // symm/gemm calls and the diagonal kernel operate on tightly packed memory.
-    DeviceBuffer<Scalar> device_x_top(top_count_ * rhs_cols, "DeviceFolded(cuda)");
-    DeviceBuffer<Scalar> device_y_top(top_count_ * rhs_cols, "DeviceFolded(cuda)");
-    copy_host_to_device_2d(mat.data(), mat.outerStride(), device_x_top.data(), top_count_, rhs_cols,
+    // Split host X = [X_T; X_B] into reusable contiguous device scratch buffers
+    // so iterative solves (e.g. BatchCG) avoid cudaMalloc/cudaFree per step.
+    const Eigen::Index top_elements = top_count_ * rhs_cols;
+    if (scratch_x_top_.size() < top_elements) {
+        scratch_x_top_ = DeviceBuffer<Scalar>(top_elements, "DeviceFolded(cuda)");
+        scratch_y_top_ = DeviceBuffer<Scalar>(top_elements, "DeviceFolded(cuda)");
+    }
+    copy_host_to_device_2d(mat.data(), mat.outerStride(), scratch_x_top_.data(), top_count_, rhs_cols,
                            "DeviceFolded(cuda)");
 
     // Top block: Y_T = T_lower_sym * X_T + C^T * X_B + diag_T .* X_T.
     // packed_triangles stores T in its strict lower triangle with zero diagonal,
     // so CUBLAS_FILL_MODE_LOWER evaluates the off-diagonal symmetric part of T.
     cublas_symm_left<Scalar>(handle, CUBLAS_FILL_MODE_LOWER, blas_top, blas_cols, Scalar(1), device_packed_.data(),
-                             blas_top, device_x_top.data(), blas_top, Scalar(0), device_y_top.data(), blas_top);
+                             blas_top, scratch_x_top_.data(), blas_top, Scalar(0), scratch_y_top_.data(), blas_top);
 
     if (bottom_count_ > 0) {
-        DeviceBuffer<Scalar> device_x_bottom(bottom_count_ * rhs_cols, "DeviceFolded(cuda)");
-        DeviceBuffer<Scalar> device_y_bottom(bottom_count_ * rhs_cols, "DeviceFolded(cuda)");
-        copy_host_to_device_2d(mat.data() + top_count_, mat.outerStride(), device_x_bottom.data(), bottom_count_,
+        const Eigen::Index bottom_elements = bottom_count_ * rhs_cols;
+        if (scratch_x_bottom_.size() < bottom_elements) {
+            scratch_x_bottom_ = DeviceBuffer<Scalar>(bottom_elements, "DeviceFolded(cuda)");
+            scratch_y_bottom_ = DeviceBuffer<Scalar>(bottom_elements, "DeviceFolded(cuda)");
+        }
+        copy_host_to_device_2d(mat.data() + top_count_, mat.outerStride(), scratch_x_bottom_.data(), bottom_count_,
                                rhs_cols, "DeviceFolded(cuda)");
 
         // Y_T += C^T * X_B (C occupies the top bottom_count_ rows of cross_block_).
         cublas_gemm_folded<Scalar>(handle, CUBLAS_OP_T, CUBLAS_OP_N, blas_top, blas_cols, blas_bottom, Scalar(1),
-                                   device_cross_.data(), blas_top, device_x_bottom.data(), blas_bottom, Scalar(1),
-                                   device_y_top.data(), blas_top);
+                                   device_cross_.data(), blas_top, scratch_x_bottom_.data(), blas_bottom, Scalar(1),
+                                   scratch_y_top_.data(), blas_top);
 
         // Bottom block: Y_B = B_upper_sym * X_B + C * X_T + diag_B .* X_B.
         // packed_triangles stores B in its strict upper triangle (leading
         // bottom_count_ x bottom_count_ submatrix with zero diagonal).
         cublas_symm_left<Scalar>(handle, CUBLAS_FILL_MODE_UPPER, blas_bottom, blas_cols, Scalar(1),
-                                 device_packed_.data(), blas_top, device_x_bottom.data(), blas_bottom, Scalar(0),
-                                 device_y_bottom.data(), blas_bottom);
+                                 device_packed_.data(), blas_top, scratch_x_bottom_.data(), blas_bottom, Scalar(0),
+                                 scratch_y_bottom_.data(), blas_bottom);
         cublas_gemm_folded<Scalar>(handle, CUBLAS_OP_N, CUBLAS_OP_N, blas_bottom, blas_cols, blas_top, Scalar(1),
-                                   device_cross_.data(), blas_top, device_x_top.data(), blas_top, Scalar(1),
-                                   device_y_bottom.data(), blas_bottom);
+                                   device_cross_.data(), blas_top, scratch_x_top_.data(), blas_top, Scalar(1),
+                                   scratch_y_bottom_.data(), blas_bottom);
 
-        launch_add_diagonal_scaled<Scalar>(device_diagonal_.data(), device_x_top.data(), device_y_top.data(),
+        launch_add_diagonal_scaled<Scalar>(device_diagonal_.data(), scratch_x_top_.data(), scratch_y_top_.data(),
                                            top_count_, rhs_cols);
-        launch_add_diagonal_scaled<Scalar>(device_diagonal_.data() + top_count_, device_x_bottom.data(),
-                                           device_y_bottom.data(), bottom_count_, rhs_cols);
+        launch_add_diagonal_scaled<Scalar>(device_diagonal_.data() + top_count_, scratch_x_bottom_.data(),
+                                           scratch_y_bottom_.data(), bottom_count_, rhs_cols);
 
-        copy_device_to_host_2d(device_y_top.data(), product.data(), product.outerStride(), top_count_, rhs_cols,
+        copy_device_to_host_2d(scratch_y_top_.data(), product.data(), product.outerStride(), top_count_, rhs_cols,
                                "DeviceFolded(cuda)");
-        copy_device_to_host_2d(device_y_bottom.data(), product.data() + top_count_, product.outerStride(),
+        copy_device_to_host_2d(scratch_y_bottom_.data(), product.data() + top_count_, product.outerStride(),
                                bottom_count_, rhs_cols, "DeviceFolded(cuda)");
     } else {
-        launch_add_diagonal_scaled<Scalar>(device_diagonal_.data(), device_x_top.data(), device_y_top.data(),
+        launch_add_diagonal_scaled<Scalar>(device_diagonal_.data(), scratch_x_top_.data(), scratch_y_top_.data(),
                                            top_count_, rhs_cols);
-        copy_device_to_host_2d(device_y_top.data(), product.data(), product.outerStride(), top_count_, rhs_cols,
+        copy_device_to_host_2d(scratch_y_top_.data(), product.data(), product.outerStride(), top_count_, rhs_cols,
                                "DeviceFolded(cuda)");
     }
 

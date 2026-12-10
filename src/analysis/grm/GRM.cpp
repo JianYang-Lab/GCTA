@@ -1378,12 +1378,22 @@ void GRM::process_make_grm() {
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
     int ret = infra::aligned_alloc((void**)&std_geno_, 32, num_byte_geno_);
     if (ret != 0) {
+        delete[] gbufitems_;
+        gbufitems_ = nullptr;
         LOGGER.e(0, "can't allocate enough memory for the genotype buffer.");
     }
 
     gcta_linalg::MatrixView<double> grm_view(grm_, blas_num_part_, blas_num_total_, blas_num_part_);
-    grm_accumulator_ = gcta_linalg::make_partitioned_grm_accumulator(execution_context_, part_keep_indices_.first,
-                                                                     blas_num_part_, grm_view);
+    try {
+        grm_accumulator_ = gcta_linalg::make_partitioned_grm_accumulator(execution_context_, part_keep_indices_.first,
+                                                                         blas_num_part_, grm_view);
+    } catch (...) {
+        delete[] gbufitems_;
+        gbufitems_ = nullptr;
+        infra::aligned_free(std_geno_);
+        std_geno_ = nullptr;
+        throw;
+    }
 
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> call_backs;
     if (options_.find("use_blas") != options_.end()) {
@@ -1414,12 +1424,22 @@ void GRM::process_make_grmx() {
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
     int ret = infra::aligned_alloc((void**)&std_geno_, 32, num_byte_geno_);
     if (ret != 0) {
+        delete[] gbufitems_;
+        gbufitems_ = nullptr;
         LOGGER.e(0, "can't allocate enough memory for the genotype buffer.");
     }
 
     gcta_linalg::MatrixView<double> grm_view(grm_, blas_num_part_, blas_num_total_, blas_num_part_);
-    grm_accumulator_ = gcta_linalg::make_partitioned_grm_accumulator(execution_context_, part_keep_indices_.first,
-                                                                     blas_num_part_, grm_view);
+    try {
+        grm_accumulator_ = gcta_linalg::make_partitioned_grm_accumulator(execution_context_, part_keep_indices_.first,
+                                                                         blas_num_part_, grm_view);
+    } catch (...) {
+        delete[] gbufitems_;
+        gbufitems_ = nullptr;
+        infra::aligned_free(std_geno_);
+        std_geno_ = nullptr;
+        throw;
+    }
 
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> call_backs;
     if (options_.find("use_blas") != options_.end()) {
