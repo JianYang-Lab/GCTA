@@ -25,12 +25,6 @@
 #include <string>
 #include <vector>
 
-bool LD::chr_ends_ = false;
-std::unique_ptr<double[]> LD::geno_buffer_[2];
-int LD::cur_buffer_ = 0;
-uint64_t LD::cur_buffer_offset_[2] = {0, 0};
-uint32_t LD::num_indi_ = 0;
-
 namespace {
 
 void write_ld_rows(const double* within, const double* cross, int r0, int br, int nc1, int stride, int need,
@@ -61,15 +55,13 @@ void write_ld_rows(const double* within, const double* cross, int r0, int br, in
 
 } // namespace
 
-LD::LD(Geno* initial_geno, const Options& options) {
-    this->geno_ = initial_geno;
-    num_indi_ = geno_->pheno_->count_keep();
-    window_ = options.window_kb_ * 1000;
-    r2_ = options.r2_;
-    cur_process_marker_index_ = 0;
-    output_file_ = options.output_file_;
-    execution_context_ = options.execution_context_;
-
+LD::LD(Geno* initial_geno, const Options& options)
+    : geno_(initial_geno),
+      num_indi_(initial_geno->pheno_->count_keep()),
+      window_(options.window_kb_ * 1000),
+      r2_(options.r2_),
+      output_file_(options.output_file_),
+      execution_context_(options.execution_context_) {
     h_ld_ = fopen(output_file_.c_str(), "wb");
     if (!h_ld_) {
         LOGGER.e(0, "can't open " + output_file_ + " for writing.");
@@ -82,16 +74,11 @@ LD::~LD() {
 
 void LD::calc_ld() {
     // the current buffer
-    int cacl_index_buffer;
-    if (geno_buffer_[!cur_buffer_]) {
-        cacl_index_buffer = !cur_buffer_;
-    } else {
-        cacl_index_buffer = cur_buffer_;
-    }
+    const int calc_buf_idx = geno_buf_[!cur_buf_] ? !cur_buf_ : cur_buf_;
     int nr = num_indi_;
-    int nc1 = cur_buffer_offset_[cacl_index_buffer] / nr;
+    int nc1 = cur_buf_offset_[calc_buf_idx] / nr;
     double alpha = 1.0 / (nr - 1);
-    double* ptr1 = geno_buffer_[cacl_index_buffer].get();
+    double* ptr1 = geno_buf_[calc_buf_idx].get();
 
     // GWAS LD is a band: only markers within the physical window are written.
     std::vector<uint32_t> band_sizes(nc1);
@@ -99,8 +86,8 @@ void LD::calc_ld() {
         band_sizes[i] = geno_->marker_->get_next_window_size(cur_process_marker_index_ + i, window_);
     }
 
-    double* ptr2 = geno_buffer_[!cacl_index_buffer].get();
-    const int nc2 = ptr2 ? cur_buffer_offset_[!cacl_index_buffer] / nr : 0;
+    double* ptr2 = geno_buf_[!calc_buf_idx].get();
+    const int nc2 = ptr2 ? cur_buf_offset_[!calc_buf_idx] / nr : 0;
     const bool use_cuda = execution_context_.backend == gcta_linalg::BackendKind::Cuda;
     const int row_block = use_cuda ? 1024 : 64;
     std::vector<double> within(static_cast<std::size_t>(std::min(row_block, nc1)) * nc1);
@@ -148,24 +135,23 @@ void LD::calc_ld() {
                       output_file_);
     }
     cur_process_marker_index_ += nc1;
-    geno_buffer_[cacl_index_buffer].reset(nullptr);
+    geno_buf_[calc_buf_idx].reset(nullptr);
     fflush(h_ld_);
 }
 
 void LD::read_geno(uint64_t* genobuf, int num_marker) {
-    double* ptr = geno_buffer_[cur_buffer_].get();
-    uint64_t cur_offset = cur_buffer_offset_[cur_buffer_];
+    double* ptr = geno_buf_[cur_buf_].get();
+    uint64_t cur_offset = cur_buf_offset_[cur_buf_];
     ptr += cur_offset;
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < num_marker; i++) {
         geno_->make_marker_x(genobuf, i, ptr + i * num_indi_, true, true);
     }
-    cur_buffer_offset_[cur_buffer_] += (uint64_t)num_marker * num_indi_;
+    cur_buf_offset_[cur_buf_] += (uint64_t)num_marker * num_indi_;
 }
 
 void LD::process_main(const Options& options) {
-    std::vector<std::function<void(uint64_t*, int)>> call_backs;
     Pheno pheno;
     Marker marker;
     Geno geno(&pheno, &marker);
@@ -184,31 +170,35 @@ void LD::process_main(const Options& options) {
     LD ld(&geno, options);
 
     LOGGER.i(0, "Generating LD matrix...");
-    uint32_t window = options.window_kb_ * 1000;
-    uint32_t total_num_marker = marker.count_extract();
+    ld.run(geno, marker);
+}
+
+void LD::run(Geno& geno, Marker& marker) {
+    std::vector<std::function<void(uint64_t*, int)>> call_backs;
+    call_backs.emplace_back(std::bind(&LD::read_geno, this, std::placeholders::_1, std::placeholders::_2));
+    const uint32_t total_num_marker = marker.count_extract();
     uint32_t cur_index_marker = 0;
-    call_backs.emplace_back(std::bind(&LD::read_geno, &ld, std::placeholders::_1, std::placeholders::_2));
 
     while (cur_index_marker < total_num_marker) {
-        cur_buffer_ = !cur_buffer_;
+        cur_buf_ = !cur_buf_;
         bool is_x;
-        std::vector<uint32_t> indices1 = marker.get_next_window_index(cur_index_marker, window, chr_ends_, is_x);
-        geno_buffer_[cur_buffer_].reset(new double[indices1.size() * num_indi_]);
-        cur_buffer_offset_[cur_buffer_] = 0;
+        std::vector<uint32_t> indices1 = marker.get_next_window_index(cur_index_marker, window_, chr_ends_, is_x);
+        geno_buf_[cur_buf_].reset(new double[indices1.size() * num_indi_]);
+        cur_buf_offset_[cur_buf_] = 0;
         geno.num_finished_markers_ = cur_index_marker;
         geno.init_async_buffer();
         geno.loop_64block(indices1, call_backs, false);
         cur_index_marker += indices1.size();
 
-        // if another buffer is NA,  not chr ends and still in range;
-        if ((!geno_buffer_[!cur_buffer_]) && (!chr_ends_)) {
+        // if another buffer is NA, not chr ends and still in range;
+        if ((!geno_buf_[!cur_buf_]) && (!chr_ends_)) {
             continue;
         }
-        ld.calc_ld();
+        calc_ld();
         LOGGER.p(0, fixed_to_string(cur_index_marker * 100.0 / total_num_marker, 2) + "% finished.");
     }
     // last block if not chr ends;
-    if (geno_buffer_[cur_buffer_]) {
-        ld.calc_ld();
+    if (geno_buf_[cur_buf_]) {
+        calc_ld();
     }
 }

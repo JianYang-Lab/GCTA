@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -26,7 +27,7 @@ namespace {
 struct GrmFiles {
     std::vector<std::string> ids_;
     int individuals_ = 0;
-    std::vector<std::ifstream*> streams_;
+    std::vector<std::unique_ptr<std::ifstream>> streams_;
 };
 
 // Mirrors the legacy GRM staging: IDs come from every component in list order,
@@ -130,10 +131,11 @@ struct GrmValueBlock {
 };
 
 std::vector<he_regression::Reader> make_readers(
-    const std::vector<std::ifstream*>& streams) {
+    const std::vector<std::unique_ptr<std::ifstream>>& streams) {
     std::vector<he_regression::Reader> readers;
-    for (std::ifstream* stream : streams) {
-        readers.emplace_back([stream, block = GrmValueBlock()]() mutable { return block.next(*stream); });
+    for (const std::unique_ptr<std::ifstream>& stream : streams) {
+        readers.emplace_back(
+            [stream = stream.get(), block = GrmValueBlock()]() mutable { return block.next(*stream); });
     }
     return readers;
 }
@@ -163,7 +165,7 @@ void run_univariate_impl(const he_analysis::Options& options) {
 
     const std::vector<he_regression::Reader> readers = make_readers(grm.streams_);
     const he_regression::Finalize close_inputs = [&grm]() {
-        for (std::ifstream* stream : grm.streams_) stream->close();
+        for (const std::unique_ptr<std::ifstream>& stream : grm.streams_) stream->close();
     };
     const he_regression::Input<Scalar> input{
         phenotype, grm_keep, grm.individuals_, readers, close_inputs, options.output_prefix_};
@@ -198,7 +200,7 @@ void run_bivariate_impl(const he_analysis::Options& options) {
 
     const std::vector<he_regression::Reader> readers = make_readers(grm.streams_);
     const he_regression::Finalize close_inputs = [&grm]() {
-        for (std::ifstream* stream : grm.streams_) stream->close();
+        for (const std::unique_ptr<std::ifstream>& stream : grm.streams_) stream->close();
     };
     const he_bivariate::Input<Scalar> input{
         layout.first_phenotype_, layout.second_phenotype_, layout.first_grm_keep_,

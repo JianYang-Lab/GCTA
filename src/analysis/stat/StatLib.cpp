@@ -181,7 +181,7 @@ bool rank_contrast(int dimension, double* contrast_matrix) {
     double mean = 1.0 - (1.0 + dimension) / 2.0;
 
     // outer op
-    auto* qr_matrix = new double[dimension * dimension];
+    std::vector<double> qr_matrix(static_cast<std::size_t>(dimension) * static_cast<std::size_t>(dimension));
     for (int i = 0; i < dimension; i++) {
         int base_index = i * dimension;
         for (int j = 0; j < dimension; j++) {
@@ -189,12 +189,12 @@ bool rank_contrast(int dimension, double* contrast_matrix) {
         }
     }
 
-    auto* tau = new double[dimension];
-    auto* work = new double[dimension];
+    std::vector<double> tau(static_cast<std::size_t>(dimension));
+    std::vector<double> work(static_cast<std::size_t>(dimension));
     int info = 0;
     int lda = dimension;
     int lwork = dimension;
-    numeric_backend::geqrf(&dimension, &dimension, qr_matrix, &lda, tau, work, &lwork, &info);
+    numeric_backend::geqrf(&dimension, &dimension, qr_matrix.data(), &lda, tau.data(), work.data(), &lwork, &info);
     if (info != 0) {
         return false;
     }
@@ -214,8 +214,8 @@ bool rank_contrast(int dimension, double* contrast_matrix) {
 
     char side = 'L';
     char transpose_flag = 'N';
-    numeric_backend::ormqr(&side, &transpose_flag, &dimension, &dimension, &dimension, qr_matrix, &lda, tau,
-                           contrast_out, &lda, work, &lwork, &info);
+    numeric_backend::ormqr(&side, &transpose_flag, &dimension, &dimension, &dimension, qr_matrix.data(), &lda,
+                           tau.data(), contrast_out, &lda, work.data(), &lwork, &info);
     if (info != 0) {
         return false;
     }

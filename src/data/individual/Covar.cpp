@@ -199,191 +199,69 @@ Covar::Covar(const Options& options) {
     this->qcovar_.resize(qcovar_values.size());
     this->envir_.resize(envir_values.size());
 
-    int flags_samples = (samples_qcovar.size() != 0) + (samples_covar.size() != 0) * 10 +
-                        (samples_rcovar.size() != 0) * 100 + (samples_envir.size() != 0) * 1000;
+    struct CovarColumn {
+        std::vector<std::string>* samples_;
+        std::vector<std::vector<double>>* values_;
+        std::vector<std::vector<double>>* target_;
+    };
+    CovarColumn columns[] = {
+        {&samples_qcovar, &qcovar_values, &qcovar_},
+        {&samples_covar, &covar_values, &covar_},
+        {&samples_rcovar, &rcovar_values, &rcovar_},
+        {&samples_envir, &envir_values, &envir_},
+    };
+    const bool present[] = {
+        !samples_qcovar.empty(),
+        !samples_covar.empty(),
+        !samples_rcovar.empty(),
+        !samples_envir.empty(),
+    };
 
+    // The legacy branches intersect the files in a fixed order: qcovar leads
+    // when present, ranked covariates otherwise lead, and envir always comes
+    // last. The first file decides the order of the common individuals.
+    int order[4];
+    int num_order = 0;
+    if (present[0]) {
+        order[num_order++] = 0;
+        for (int i = 1; i < 4; i++) {
+            if (present[i]) order[num_order++] = i;
+        }
+    } else {
+        if (present[2]) order[num_order++] = 2;
+        if (present[1]) order[num_order++] = 1;
+        if (present[3]) order[num_order++] = 3;
+    }
+
+    if (num_order == 0) {
+        return;
+    }
+    if (num_order == 1) {
+        const CovarColumn& column = columns[order[0]];
+        sample_id_ = *column.samples_;
+        *column.target_ = *column.values_;
+        if (order[0] == 1) set_covar_mapping(false);
+        if (order[0] == 2) set_covar_mapping(true);
+        return;
+    }
+
+    std::vector<std::string> empty_samples;
+    std::vector<std::vector<double>> empty_values;
     std::vector<std::string>* id_list[4];
     std::vector<std::vector<double>>* values[4];
     std::vector<std::vector<double>>* targets[4];
-
-    switch (flags_samples) {
-    case 0:
-        return;
-    case 1:
-        sample_id_ = samples_qcovar;
-        this->qcovar_ = qcovar_values;
-        return;
-    case 10:
-        sample_id_ = samples_covar;
-        this->covar_ = covar_values;
-        set_covar_mapping(false);
-        return;
-    case 100:
-        sample_id_ = samples_rcovar;
-        this->rcovar_ = rcovar_values;
-        set_covar_mapping(true);
-        return;
-    case 1000:
-        sample_id_ = samples_envir;
-        this->envir_ = envir_values;
-        return;
-    case 11:
-        id_list[0] = &samples_qcovar;
-        id_list[1] = &samples_covar;
-        id_list[2] = &samples_rcovar;
-        id_list[3] = &samples_envir;
-        values[0] = &qcovar_values;
-        values[1] = &covar_values;
-        values[2] = &rcovar_values;
-        values[3] = &envir_values;
-        targets[0] = &(this->qcovar_);
-        targets[1] = &(this->covar_);
-        targets[2] = &(this->rcovar_);
-        targets[3] = &(this->envir_);
-        break;
-    case 101:
-        id_list[0] = &samples_qcovar;
-        id_list[2] = &samples_covar;
-        id_list[1] = &samples_rcovar;
-        id_list[3] = &samples_envir;
-        values[0] = &qcovar_values;
-        values[2] = &covar_values;
-        values[1] = &rcovar_values;
-        values[3] = &envir_values;
-        targets[0] = &(this->qcovar_);
-        targets[2] = &(this->covar_);
-        targets[1] = &(this->rcovar_);
-        targets[3] = &(this->envir_);
-        break;
-    case 110:
-        id_list[2] = &samples_qcovar;
-        id_list[1] = &samples_covar;
-        id_list[0] = &samples_rcovar;
-        id_list[3] = &samples_envir;
-        values[2] = &qcovar_values;
-        values[1] = &covar_values;
-        values[0] = &rcovar_values;
-        values[3] = &envir_values;
-        targets[2] = &(this->qcovar_);
-        targets[1] = &(this->covar_);
-        targets[0] = &(this->rcovar_);
-        targets[3] = &(this->envir_);
-        break;
-    case 1001:
-        id_list[0] = &samples_qcovar;
-        id_list[2] = &samples_covar;
-        id_list[3] = &samples_rcovar;
-        id_list[1] = &samples_envir;
-        values[0] = &qcovar_values;
-        values[2] = &covar_values;
-        values[3] = &rcovar_values;
-        values[1] = &envir_values;
-        targets[0] = &(this->qcovar_);
-        targets[2] = &(this->covar_);
-        targets[3] = &(this->rcovar_);
-        targets[1] = &(this->envir_);
-        break;
-    case 1010:
-        id_list[2] = &samples_qcovar;
-        id_list[0] = &samples_covar;
-        id_list[3] = &samples_rcovar;
-        id_list[1] = &samples_envir;
-        values[2] = &qcovar_values;
-        values[0] = &covar_values;
-        values[3] = &rcovar_values;
-        values[1] = &envir_values;
-        targets[2] = &(this->qcovar_);
-        targets[0] = &(this->covar_);
-        targets[3] = &(this->rcovar_);
-        targets[1] = &(this->envir_);
-        break;
-    case 1100:
-        id_list[2] = &samples_qcovar;
-        id_list[3] = &samples_covar;
-        id_list[0] = &samples_rcovar;
-        id_list[1] = &samples_envir;
-        values[2] = &qcovar_values;
-        values[3] = &covar_values;
-        values[0] = &rcovar_values;
-        values[1] = &envir_values;
-        targets[2] = &(this->qcovar_);
-        targets[3] = &(this->covar_);
-        targets[0] = &(this->rcovar_);
-        targets[1] = &(this->envir_);
-        break;
-    case 111:
-        id_list[0] = &samples_qcovar;
-        id_list[1] = &samples_covar;
-        id_list[2] = &samples_rcovar;
-        id_list[3] = &samples_envir;
-        values[0] = &qcovar_values;
-        values[1] = &covar_values;
-        values[2] = &rcovar_values;
-        values[3] = &envir_values;
-        targets[0] = &(this->qcovar_);
-        targets[1] = &(this->covar_);
-        targets[2] = &(this->rcovar_);
-        targets[3] = &(this->envir_);
-        break;
-    case 1011:
-        id_list[0] = &samples_qcovar;
-        id_list[1] = &samples_covar;
-        id_list[3] = &samples_rcovar;
-        id_list[2] = &samples_envir;
-        values[0] = &qcovar_values;
-        values[1] = &covar_values;
-        values[3] = &rcovar_values;
-        values[2] = &envir_values;
-        targets[0] = &(this->qcovar_);
-        targets[1] = &(this->covar_);
-        targets[3] = &(this->rcovar_);
-        targets[2] = &(this->envir_);
-        break;
-    case 1101:
-        id_list[0] = &samples_qcovar;
-        id_list[3] = &samples_covar;
-        id_list[1] = &samples_rcovar;
-        id_list[2] = &samples_envir;
-        values[0] = &qcovar_values;
-        values[3] = &covar_values;
-        values[1] = &rcovar_values;
-        values[2] = &envir_values;
-        targets[0] = &(this->qcovar_);
-        targets[3] = &(this->covar_);
-        targets[1] = &(this->rcovar_);
-        targets[2] = &(this->envir_);
-        break;
-    case 1110:
-        id_list[3] = &samples_qcovar;
-        id_list[1] = &samples_covar;
-        id_list[0] = &samples_rcovar;
-        id_list[2] = &samples_envir;
-        values[3] = &qcovar_values;
-        values[1] = &covar_values;
-        values[0] = &rcovar_values;
-        values[2] = &envir_values;
-        targets[3] = &(this->qcovar_);
-        targets[1] = &(this->covar_);
-        targets[0] = &(this->rcovar_);
-        targets[2] = &(this->envir_);
-        break;
-    case 1111:
-        id_list[0] = &samples_qcovar;
-        id_list[1] = &samples_covar;
-        id_list[2] = &samples_rcovar;
-        id_list[3] = &samples_envir;
-        values[0] = &qcovar_values;
-        values[1] = &covar_values;
-        values[2] = &rcovar_values;
-        values[3] = &envir_values;
-        targets[0] = &(this->qcovar_);
-        targets[1] = &(this->covar_);
-        targets[2] = &(this->rcovar_);
-        targets[3] = &(this->envir_);
-        break;
-    default:
-        LOGGER.e(0, "unexpected error in the covariate file. Please check.");
+    for (int i = 0; i < 4; i++) {
+        id_list[i] = &empty_samples;
+        values[i] = &empty_values;
+        targets[i] = &empty_values;
     }
+    for (int slot = 0; slot < num_order; slot++) {
+        const CovarColumn& column = columns[order[slot]];
+        id_list[slot] = column.samples_;
+        values[slot] = column.values_;
+        targets[slot] = column.target_;
+    }
+
     if (common_3vector(id_list, values, &sample_id_, targets)) {
         LOGGER.i(0, std::to_string(qcovar_values.size()) + " qcovar, " + std::to_string(covar_values.size()) + " covar and " + std::to_string(rcovar_values.size()) + " rcovar to be included.");
         set_covar_mapping(false);

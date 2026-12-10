@@ -14,6 +14,7 @@
 #include <functional>
 #include <iomanip>
 #include <ios>
+#include <memory>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -22,7 +23,7 @@
 he_regression::GrmInputs he_regression::open_grm_inputs(
     const std::vector<std::string>& prefixes, std::vector<std::string>& ids,
     const std::function<int(const std::string&, std::vector<std::string>&)>& read_ids) {
-    GrmInputs inputs{0, std::vector<std::ifstream*>(prefixes.size())};
+    GrmInputs inputs{0, std::vector<std::unique_ptr<std::ifstream>>(prefixes.size())};
     for (std::size_t i = 0; i < prefixes.size(); i++) {
         const int individuals = read_ids(prefixes[i], ids);
         if (i == 0) {
@@ -31,8 +32,8 @@ he_regression::GrmInputs he_regression::open_grm_inputs(
             LOGGER.e(0, "file [" + prefixes[i] + "] contains a different number of individuals from other GRM files.");
         }
         const std::string filename = prefixes[i] + ".grm.bin";
-        inputs.streams_[i] = new std::ifstream(filename.c_str(), std::ios::in | std::ios::binary);
-        if ((*inputs.streams_[i]).bad()) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
+        inputs.streams_[i] = std::make_unique<std::ifstream>(filename.c_str(), std::ios::in | std::ios::binary);
+        if (inputs.streams_[i]->bad()) LOGGER.e(0, "cannot open the file [" + filename + "] to read.");
     }
     return inputs;
 }

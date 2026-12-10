@@ -625,7 +625,7 @@ void GenotypeData::read_imp_dose_mach_gz(std::string zdosefile, std::string kp_i
 
 void GenotypeData::read_imp_dose_mach(std::string dosefile, std::string kp_indi_file, std::string rm_indi_file, std::string blup_indi_file) {
     if (include_.size() == 0) LOGGER.e(0, "no SNP is retained for analysis.");
-    if (dosefile.substr(dosefile.length() - 3, 3) == ".gz") LOGGER.e(0, "the --dosage-mach option doesn't support .gz file any more. Please check the --dosage-mach-gz option.");
+    if (dosefile.length() >= 3 && dosefile.substr(dosefile.length() - 3, 3) == ".gz") LOGGER.e(0, "the --dosage-mach option doesn't support .gz file any more. Please check the --dosage-mach-gz option.");
 
     int i = 0;
     std::vector<int> rsnp;

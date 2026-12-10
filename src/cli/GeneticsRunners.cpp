@@ -40,6 +40,31 @@ gcta_linalg::ExecutionContext grm_execution_context(const cli::GrmCommand& comma
     return context;
 }
 
+grm_workflow::Options make_workflow_options(const cli::GrmCommand& command) {
+    grm_workflow::Options options;
+    options.grm_file_ = command.grm_.grm_file_;
+    options.multi_grm_ = command.grm_.multi_grm_;
+    options.keep_file_ = command.grm_.keep_file_;
+    options.remove_file_ = command.grm_.remove_file_;
+    options.input_binary_ = command.grm_.input_binary_;
+    options.output_binary_ = command.output_binary_;
+    options.output_prefix_ = command.runtime_.out_;
+    return options;
+}
+
+GRM::OperationOptions make_operation_options(const cli::GrmCommand& command) {
+    GRM::OperationOptions options;
+    options.grm_file_ = command.grm_.grm_file_;
+    options.grm_list_file_ = command.grm_.grm_file_;
+    options.output_prefix_ = command.runtime_.out_;
+    options.keep_file_ = command.grm_.keep_file_;
+    options.remove_file_ = command.grm_.remove_file_;
+    options.cutoff_ = command.grm_.cutoff_;
+    options.no_grm_ = command.action_ == cli::GrmAction::Singleton;
+    options.cutoff_detail_ = command.cutoff_detail_ || options.no_grm_;
+    return options;
+}
+
 void configure_ld_matrix(const cli::LdCommand& command) {
     configure_reference_input(command.input_, command.maf_given_ ? command.input_.maf_ : 0.0,
                               command.max_maf_given_ ? command.input_.max_maf_ : 0.5);
@@ -101,25 +126,6 @@ void run_grm_command(const cli::GrmCommand& command) {
             return;
         }
 
-        grm_workflow::Options workflow_options;
-        workflow_options.grm_file_ = command.grm_.grm_file_;
-        workflow_options.multi_grm_ = command.grm_.multi_grm_;
-        workflow_options.keep_file_ = command.grm_.keep_file_;
-        workflow_options.remove_file_ = command.grm_.remove_file_;
-        workflow_options.input_binary_ = command.grm_.input_binary_;
-        workflow_options.output_binary_ = command.output_binary_;
-        workflow_options.output_prefix_ = command.runtime_.out_;
-
-        GRM::OperationOptions operation_options;
-        operation_options.grm_file_ = command.grm_.grm_file_;
-        operation_options.grm_list_file_ = command.grm_.grm_file_;
-        operation_options.output_prefix_ = command.runtime_.out_;
-        operation_options.keep_file_ = command.grm_.keep_file_;
-        operation_options.remove_file_ = command.grm_.remove_file_;
-        operation_options.cutoff_ = command.grm_.cutoff_;
-        operation_options.no_grm_ = command.action_ == cli::GrmAction::Singleton;
-        operation_options.cutoff_detail_ = command.cutoff_detail_ || operation_options.no_grm_;
-
         switch (command.action_) {
         case cli::GrmAction::Build:
             return;
@@ -127,7 +133,8 @@ void run_grm_command(const cli::GrmCommand& command) {
             grm_conversion::convert(command.grm_.grm_file_, command.grm_.input_binary_, command.runtime_.out_,
                                     command.output_binary_);
             return;
-        case cli::GrmAction::Write:
+        case cli::GrmAction::Write: {
+            grm_workflow::Options workflow_options = make_workflow_options(command);
             workflow_options.operation_ = grm_workflow::Operation::Write;
             workflow_options.sex_file_ = command.grm_.sex_file_;
             workflow_options.cutoff_ = command.grm_.cutoff_;
@@ -135,6 +142,7 @@ void run_grm_command(const cli::GrmCommand& command) {
             workflow_options.dosage_compensation_ = command.grm_.dosage_compensation_;
             grm_workflow::run(workflow_options);
             return;
+        }
         case cli::GrmAction::Merge:
             grm_merge::merge(command.grm_.grm_file_, command.grm_.input_binary_, command.runtime_.out_,
                              command.output_binary_);
@@ -142,12 +150,15 @@ void run_grm_command(const cli::GrmCommand& command) {
         case cli::GrmAction::Align:
             grm_alignment::align(command.grm_.grm_file_, command.grm_.input_binary_);
             return;
-        case cli::GrmAction::PruneBigK:
+        case cli::GrmAction::PruneBigK: {
+            grm_workflow::Options workflow_options = make_workflow_options(command);
             workflow_options.operation_ = grm_workflow::Operation::PruneBigK;
             workflow_options.big_k_threshold_ = command.big_k_threshold_;
             grm_workflow::run(workflow_options);
             return;
-        case cli::GrmAction::Pca:
+        }
+        case cli::GrmAction::Pca: {
+            grm_workflow::Options workflow_options = make_workflow_options(command);
             workflow_options.operation_ = grm_workflow::Operation::Pca;
             workflow_options.cutoff_ = command.grm_.cutoff_;
             workflow_options.pc_count_ = command.pc_count_;
@@ -158,15 +169,16 @@ void run_grm_command(const cli::GrmCommand& command) {
                 LOGGER.e(0, error.what());
             }
             return;
+        }
         case cli::GrmAction::Cutoff:
         case cli::GrmAction::Singleton:
-            GRM::process_cutoff(operation_options);
+            GRM::process_cutoff(make_operation_options(command));
             return;
         case cli::GrmAction::Unify:
-            GRM::process_unify(operation_options);
+            GRM::process_unify(make_operation_options(command));
             return;
         case cli::GrmAction::Subtract:
-            GRM::process_subtract(operation_options);
+            GRM::process_subtract(make_operation_options(command));
             return;
         }
         return;

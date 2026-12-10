@@ -4,6 +4,7 @@
 
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,7 +18,7 @@ using Finalize = std::function<void()>;
 
 struct GrmInputs {
     int individuals_;
-    std::vector<std::ifstream*> streams_;
+    std::vector<std::unique_ptr<std::ifstream>> streams_;
 };
 
 GrmInputs open_grm_inputs(const std::vector<std::string>& prefixes,

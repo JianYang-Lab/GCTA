@@ -9,6 +9,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <cstdlib>
 #include <string>
 #include <sys/types.h>
@@ -135,7 +136,7 @@ bool test_open_grm_inputs(const std::filesystem::path& directory) {
 
     const std::size_t common = std::min(inputs.streams_.size(), prefixes.size());
     for (std::size_t i = 0; i < common; i++) {
-        std::ifstream* stream = inputs.streams_[i];
+        std::ifstream* stream = inputs.streams_[i].get();
         if (!check(stream != nullptr, "GRM stream is null") ||
             !check(stream->is_open(), "GRM stream is not open")) {
             ok = false;
@@ -152,10 +153,9 @@ bool test_open_grm_inputs(const std::filesystem::path& directory) {
                    "GRM stream has unread values") &&
              ok;
     }
-    for (std::ifstream* stream : inputs.streams_) {
-        if (stream == nullptr) continue;
+    for (const std::unique_ptr<std::ifstream>& stream : inputs.streams_) {
+        if (!stream) continue;
         stream->close();
-        delete stream;
     }
     return ok;
 }

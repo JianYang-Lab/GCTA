@@ -66,7 +66,7 @@ bool reml_inversion::invert_v(const std::vector<Matrix<Scalar>>& components,
     INVmethod method = (policy.method_ == 0) ? INVmethod::InvLlt : static_cast<INVmethod>(policy.method_);
     int rank = 0;
     if (!invert_square(inverse, logdet, rank, method, policy.execution_context_)) {
-        LOGGER << "Warning: the variance-covaraince matrix V is invertible." << std::endl;
+        LOGGER << "Warning: the variance-covariance matrix V is not invertible." << std::endl;
         if (policy.diagonal_adjustment_ == 1) {
             LOGGER << "A small positive value is added to the diagonals. The results might not be reliable!" << std::endl;
             double diagonal_adjustment = inverse.diagonal().mean() * policy.diagonal_multiplier_;
