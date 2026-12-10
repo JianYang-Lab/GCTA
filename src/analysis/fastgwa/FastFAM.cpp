@@ -51,7 +51,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <functional>
@@ -1990,7 +1989,7 @@ void FastFAM::inverse_fam(SpMat& fam, double variance_genetic, double variance_r
     LOGGER.i(0, "The V matrix inverted in " + std::to_string(LOGGER.tp("INVERSE_FAM")) + " sec.");
 }
 
-void FastFAM::calculate_gwa_marker(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
+void FastFAM::calculate_gwa(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
 
     // Recomputed per call so a run cannot inherit another instance's cached
     // phenotype/covariate state.
@@ -2033,75 +2032,6 @@ void FastFAM::calculate_gwa_marker(uintptr_t* genobuf, const std::vector<uint32_
     output_res(is_valids, marker_index);
 }
 
-void FastFAM::calculate_gwa(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
-
-    if (b_save_bin_) {
-        // Keep the byte-for-byte save-bin output on the original per-marker path.
-        calculate_gwa_marker(genobuf, marker_index);
-        return;
-    }
-
-    // Recomputed per call so a run cannot inherit another instance's cached
-    // phenotype/covariate state.
-    const double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 1.0);
-    const double s_sy = pheno_vec_.dot(pheno_vec_);
-
-    int marker_count = marker_index.size();
-    std::vector<uint8_t> is_valids(marker_count);
-    static thread_local GenoBufItem item;
-    // Bound the decoded genotype block to roughly 8 MB.
-    const int batch_size = std::max(1, std::min(64, (int)(8 * 1024 * 1024 / (num_indi_ * sizeof(double)))));
-    Eigen::MatrixXd genotype_matrix(num_indi_, std::min(batch_size, marker_count));
-
-    for (int start = 0; start < marker_count; start += batch_size) {
-        int cur_size = std::min(batch_size, marker_count - start);
-        auto xcur = genotype_matrix.leftCols(cur_size);
-
-        #pragma omp parallel for schedule(static)
-        for (int j = 0; j < cur_size; j++) {
-            int i = start + j;
-            item.valid_ = false;
-            item.extracted_marker_index_ = marker_index[i];
-            geno_->get_geno_double(genobuf, i, &item);
-
-            af_[i] = (float)item.af_;
-            count_markers_[i] = item.n_valid_n_;
-            info_[i] = item.info_;
-            is_valids[i] = item.valid_;
-            if (item.valid_) {
-                memcpy(xcur.col(j).data(), item.geno_.data(), num_indi_ * sizeof(double));
-            } else {
-                xcur.col(j).setZero();
-            }
-        }
-
-        if (covar_flag_) {
-            Eigen::MatrixXd projected = covar_ * (covariate_pseudo_inverse_ * xcur);
-            xcur -= projected;
-        }
-
-        Eigen::VectorXd x2 = xcur.colwise().squaredNorm();
-        Eigen::VectorXd xp = xcur.transpose() * pheno_vec_;
-        for (int j = 0; j < cur_size; j++) {
-            int i = start + j;
-            if (!is_valids[i]) {
-                continue;
-            }
-            double inverse_effect_information = 1.0 / x2[j];
-            double beta_estimate = inverse_effect_information * xp[j];
-            double sse = (s_sy - beta_estimate * xp[j]) * i_n;
-            double se_estimate = sqrt(sse * inverse_effect_information);
-            double z_statistic = beta_estimate / se_estimate;
-
-            beta_[i] = (float)beta_estimate;
-            se_[i] = (float)se_estimate;
-            pval_[i] = stat_lib::pchisqd1(z_statistic * z_statistic);
-        }
-    }
-
-    output_res(is_valids, marker_index);
-}
-
 void FastFAM::decode_geno_block(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index, int start, int count,
                                 Eigen::MatrixXd& genotype_matrix, std::vector<uint8_t>& is_valids) {
     static thread_local GenoBufItem item;
@@ -2125,103 +2055,6 @@ void FastFAM::decode_geno_block(uintptr_t* genobuf, const std::vector<uint32_t>&
 }
 
 void FastFAM::calculate_gwa_2df(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
-    const char* omp_threads = std::getenv("OMP_NUM_THREADS");
-    const bool multi_threaded = omp_threads != nullptr && std::atoi(omp_threads) > 1;
-    if (b_save_bin_ || multi_threaded) {
-        // Keep the byte-for-byte save-bin output on the original per-marker
-        // path. The model-based 2df path also falls back when several BLAS
-        // threads make the small block projections cost more than they save.
-        calculate_gwa_2df_marker(genobuf, marker_index);
-        return;
-    }
-
-    // Recomputed per call so a run cannot inherit another instance's cached
-    // phenotype/covariate state.
-    const double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 2.0);
-    const double s_sy = pheno_vec_.dot(pheno_vec_);
-
-    int marker_count = marker_index.size();
-    std::vector<uint8_t> is_valids(marker_count);
-    const int batch_size = std::max(1, std::min(16, (int)(8 * 1024 * 1024 / (num_indi_ * sizeof(double)))));
-    const int block_cap = std::min(batch_size, marker_count);
-    Eigen::MatrixXd genotype_matrix(num_indi_, block_cap);
-    static thread_local Eigen::VectorXd g_times_envir;
-
-    for (int start = 0; start < marker_count; start += batch_size) {
-        int cur_size = std::min(batch_size, marker_count - start);
-        auto xcur = genotype_matrix.leftCols(cur_size);
-
-        decode_geno_block(genobuf, marker_index, start, cur_size, genotype_matrix, is_valids);
-
-        if (covar_flag_) {
-            // Project once per block; the small covariate_pseudo_inverse_ * genotype_matrix product lets the
-            // subtraction accumulate directly into genotype_matrix.
-            Eigen::MatrixXd hx = covariate_pseudo_inverse_ * xcur;
-            xcur.noalias() -= covar_ * hx;
-        }
-
-        #pragma omp parallel for schedule(static)
-        for (int j = 0; j < cur_size; j++) {
-            int i = start + j;
-            if (!is_valids[i]) {
-                continue;
-            }
-
-            Eigen::Map<const Eigen::VectorXd> x_mat(xcur.col(j).data(), num_indi_);
-            double x_x = x_mat.dot(x_mat);
-            double x_p = x_mat.dot(pheno_vec_);
-
-            g_times_envir.resize(num_indi_);
-            g_times_envir = x_mat.cwiseProduct(envir_vec_scaled_);
-            const double g_mean = g_times_envir.mean();
-            g_times_envir.array() -= g_mean;
-
-            double xenvir_x = g_times_envir.dot(x_mat);
-            double xenvir_xenvir = g_times_envir.dot(g_times_envir);
-            double xenvir_p = g_times_envir.dot(pheno_vec_);
-
-            Eigen::Matrix2d ngtv_2nd_deri;
-            ngtv_2nd_deri(0, 0) = x_x;
-            ngtv_2nd_deri(0, 1) = ngtv_2nd_deri(1, 0) = xenvir_x;
-            ngtv_2nd_deri(1, 1) = xenvir_xenvir;
-
-            Eigen::Matrix2d ngtv_2nd_deri_inv = ngtv_2nd_deri.inverse();
-
-            Eigen::Vector2d first_deri;
-            first_deri(0) = x_p;
-            first_deri(1) = xenvir_p;
-
-            Eigen::Vector2d beta_estimate = ngtv_2nd_deri_inv * first_deri;
-            double sse = (s_sy - beta_estimate[0] * x_p - beta_estimate[1] * xenvir_p) * i_n;
-
-            double se_geno_value = sqrt(sse * ngtv_2nd_deri_inv(0, 0));
-            double se_interaction_value = sqrt(sse * ngtv_2nd_deri_inv(1, 1));
-
-            double chisq_statistic = first_deri.dot(ngtv_2nd_deri_inv * first_deri) / sse;
-            double chisq_geno = pow(beta_estimate[0] / se_geno_value, 2);
-            double chisq_interaction = pow(beta_estimate[1] / se_interaction_value, 2);
-
-            beta_geno_[i] = (float)beta_estimate(0);
-            se_geno_[i] = (float)se_geno_value;
-            score_geno_[i] = (float)chisq_geno;
-            p_geno_[i] = chisq_geno > 0 ? stat_lib::pchisqd1(chisq_geno) : 1;
-
-            beta_interaction_[i] = (float)beta_estimate[1];
-            se_interaction_[i] = (float)se_interaction_value;
-            score_interaction_[i] = (float)chisq_interaction;
-            p_interaction_[i] = chisq_interaction > 0 ? stat_lib::pchisqd1(chisq_interaction) : 1;
-
-            cov_geno_interaction_[i] = (float)(sse * ngtv_2nd_deri_inv(0, 1));
-
-            score_[i] = (float)chisq_statistic;
-            pval_[i] = chisq_statistic > 0 ? stat_lib::pchisqd2(chisq_statistic) : 1;
-        }
-    }
-
-    output_res_2df(is_valids, marker_index);
-}
-
-void FastFAM::calculate_gwa_2df_marker(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
     // Recomputed per call so a run cannot inherit another instance's cached
     // phenotype/covariate state.
     const double i_n = 1.0 / (num_indi_ - (covar_flag_ ? covar_.cols() : 1.0) - 2.0);
@@ -3913,142 +3746,6 @@ void FastFAM::est_bin_gamma() {
 }
 
 void FastFAM::calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
-    if (b_save_bin_) {
-        // Keep the byte-for-byte save-bin output on the original per-marker path.
-        calculate_spa_marker(genobuf, marker_index);
-        return;
-    }
-
-    int marker_count = marker_index.size();
-    std::vector<uint8_t> is_valids(marker_count);
-    const int batch_size = std::max(1, std::min(64, (int)(8 * 1024 * 1024 / (num_indi_ * sizeof(double)))));
-    const int block_cap = std::min(batch_size, marker_count);
-    Eigen::MatrixXd genotype_matrix(num_indi_, block_cap);
-    Eigen::MatrixXd x_raw;
-    if (b_precise_covar_) {
-        x_raw.resize(num_indi_, block_cap);
-    }
-    std::vector<double> means(block_cap);
-    static thread_local GenoBufItem item;
-    static thread_local Eigen::VectorXd conditioned;
-    static thread_local std::vector<uint32_t> index0;
-
-    for (int start = 0; start < marker_count; start += batch_size) {
-        int cur_size = std::min(batch_size, marker_count - start);
-        auto xcur = genotype_matrix.leftCols(cur_size);
-
-        #pragma omp parallel for schedule(static)
-        for (int j = 0; j < cur_size; j++) {
-            int i = start + j;
-            item.valid_ = false;
-            item.extracted_marker_index_ = marker_index[i];
-            geno_->get_geno_double(genobuf, i, &item);
-
-            af_[i] = (float)item.af_;
-            count_markers_[i] = item.n_valid_n_;
-            info_[i] = item.info_;
-            is_valids[i] = item.valid_;
-            means[j] = item.mean_;
-            if (item.valid_) {
-                memcpy(xcur.col(j).data(), item.geno_.data(), num_indi_ * sizeof(double));
-            } else {
-                xcur.col(j).setZero();
-            }
-        }
-
-        if (b_precise_covar_) {
-            x_raw.leftCols(cur_size) = xcur;
-            Eigen::MatrixXd projected = covar_ * (covariate_pseudo_inverse_ * xcur);
-            xcur -= projected;
-        }
-
-        #pragma omp parallel for schedule(static)
-        for (int j = 0; j < cur_size; j++) {
-            int i = start + j;
-            if (!is_valids[i]) {
-                continue;
-            }
-
-            // One pass over the marker computes the score and the variance
-            // denominator used by the null and the saddlepoint paths.
-            const double* x_col = xcur.col(j).data();
-            double score_value = 0, weighted = 0;
-            for (uint32_t row = 0; row < num_indi_; row++) {
-                const double x_value = x_col[row];
-                score_value += x_value * pheno_vec_mu_[row];
-                weighted += x_value * x_value * d_wp_[row];
-            }
-            double var_snp = sqrt(weighted * grammar_gamma_);
-            double chisq = std::abs(score_value) / var_snp;
-            if (chisq < spa_cut_off_) {
-                double p_value = stat_lib::pchisqd1(chisq * chisq);
-                test_statistic_[i] = (float)score_value;
-                test_standard_error_[i] = (float)var_snp;
-                pval_[i] = p_value;
-                padj_[i] = p_value;
-                r_converge_[i] = 1;
-                double beta_estimate = score_value / (var_snp * var_snp);
-                beta_[i] = (float)beta_estimate;
-                // qchisqd1(pchisqd1(chisq^2)) is chisq^2, so the standard
-                // error is the same without the inverse-CDF round trip.
-                // Keep the original expression at the distribution tails,
-                // where the round trip saturates (P = 0 or 1).
-                if (p_value > 0 && p_value < 1 && chisq > 0) {
-                    se_[i] = std::abs(beta_estimate) / chisq;
-                } else {
-                    se_[i] = std::abs(beta_estimate) / sqrt(stat_lib::qchisqd1(p_value));
-                }
-                continue;
-            }
-
-            // The score and variance are computed before the extra covariate
-            // conditioning that the saddlepoint approximation needs.
-            const double* raw_ptr = b_precise_covar_ ? x_raw.col(j).data() : x_col;
-            Eigen::Map<const Eigen::VectorXd> xvec2(raw_ptr, num_indi_);
-            Eigen::Map<const Eigen::VectorXd> xscore(x_col, num_indi_);
-            if (!b_precise_covar_) {
-                conditioned.resize(num_indi_);
-                conditioned = xvec2;
-                condition_covar_bin_reg(conditioned);
-                x_col = conditioned.data();
-            }
-            Eigen::Map<const Eigen::VectorXd> xvec(x_col, num_indi_);
-
-            var_snp = std::sqrt(xscore.dot(d_wp_.cwiseProduct(xscore)) * grammar_gamma_);
-            SPARes res;
-            res.score_ = xscore.dot(pheno_vec_mu_);
-            chisq = std::abs(res.score_) / var_snp;
-            res.pval_ = stat_lib::pchisqd1(chisq * chisq);
-            res.b_converge_ = true;
-
-            index0.clear();
-            double thresh = -means[j] + 1e-6;
-            for (uint32_t row = 0; row < num_indi_; row++) {
-                if (xvec2[row] > thresh) {
-                    index0.push_back(row);
-                }
-            }
-
-            double dot_product = xvec.dot(pheno_vec_);
-            double qinv = dot_product - res.score_ - res.score_;
-            SPA spa(mu_, dot_product, qinv, xvec, index0);
-            spa.saddle_prob(&res);
-
-            test_statistic_[i] = (float)res.score_;
-            test_standard_error_[i] = (float)var_snp;
-            pval_[i] = res.pval_;
-            padj_[i] = res.adjusted_pvalue_;
-            r_converge_[i] = res.b_converge_;
-            double beta_estimate = res.score_ / (var_snp * var_snp);
-            beta_[i] = (float)beta_estimate;
-            se_[i] = std::abs(beta_estimate) / sqrt(stat_lib::qchisqd1(res.adjusted_pvalue_));
-        }
-    }
-
-    output_res_spa(is_valids, marker_index);
-}
-
-void FastFAM::calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index) {
     int marker_count = marker_index.size();
     std::vector<uint8_t> is_valids(marker_count);
     static thread_local GenoBufItem item;

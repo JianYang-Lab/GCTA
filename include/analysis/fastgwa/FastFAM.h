@@ -108,9 +108,7 @@ class FastFAM {
     void calculate_fam(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
     void calculate_grammar(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
     void calculate_gwa(uintptr_t* geno, const std::vector<uint32_t>& marker_index);
-    void calculate_gwa_marker(uintptr_t* geno, const std::vector<uint32_t>& marker_index);
     void calculate_gwa_2df(uintptr_t* geno, const std::vector<uint32_t>& marker_index);
-    void calculate_gwa_2df_marker(uintptr_t* geno, const std::vector<uint32_t>& marker_index);
     void calculate_gwa_2df_sandwich(uintptr_t* geno, const std::vector<uint32_t>& marker_index);
     void calculate_gwa_2df_sandwich_marker(uintptr_t* geno, const std::vector<uint32_t>& marker_index);
     void calculate_mixed_2df(uintptr_t* geno, const std::vector<uint32_t>& marker_index);
@@ -250,7 +248,6 @@ class FastFAM {
     void est_bin_gamma();
     void bin_grammar_func(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
     void calculate_spa(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
-    void calculate_spa_marker(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
     void get_x(uintptr_t* genobuf, const std::vector<uint32_t>& marker_index);
     bool bin_grid_reml(const SpMat& fam, Eigen::Ref<Eigen::VectorXd> fixed_effects, int max_iter, double threshold);
     double bin_log_l(double cur_tao, const SpMat& fam, const SpMat& weight_matrix, const Eigen::Ref<Eigen::VectorXd> response, const Eigen::Ref<Eigen::MatrixXd> design_matrix);
