@@ -96,7 +96,31 @@ These are intentional for compatibility with the pinned reference binary.
   a usage error (`tests/ld_cli_test.cpp`,
   `tests/regression/test_new_ld_cli.py`). Nothing is left to fix.
 
-- K23: the folded symmetric operator's panel products are evaluated through the linked GEMM backend on macOS + Accelerate (`HostFoldedBlas.cpp`), because Eigen's own vectorized kernels intermittently miscomputed them with Apple Clang 21. The single-thread result could differ from the multi-threaded one by up to 22% while the default context still matched the dense reference, and a naive dense sweep over 1800 size/padding cases showed the panel arithmetic itself was correct. The bitwise thread-agreement assertion is unchanged and now passes; the other platform combinations keep the original Eigen expressions (`HostFoldedEigen.cpp`). The evidence localizes the wrong results to Eigen's vectorized evaluation in this build (`EIGEN_DONT_VECTORIZE` also avoided them, `-O0` did not), but no minimal Eigen-only reproducer was isolated, so an upstream Eigen defect is not proven: Apple Clang's code generation and the mixed per-TU Eigen configuration in one binary remain possible causes. Publicly similar reports include Eigen #2747 (Arm64 dsyrk wrong results, fixed by disabling vectorization) and the ARM64 GEBP `nr=8` fix in Eigen !2938, neither confirmed to be the same bug.
+- K23: the folded symmetric operator's panel products disagreed between
+  thread configurations on macOS, and the macos+accelerate row compiles
+  `HostFoldedBlas.cpp` for that reason. The macOS build defined no Eigen math
+  backend at the time, so the products ran through Eigen's own blocked GEMM,
+  which derives its k-panel size from the OpenMP thread count
+  (`evaluateProductBlockingSizesHeuristic`: kc = 136 for vectorized double at
+  one thread, 200 at more). A call with `num_threads(1)` also enters
+  `parallelize_gemm`'s parallel session, which recomputes the blocking for
+  three threads, while a call inside a wider region returns early at
+  `omp_get_num_threads() > 1` with the default blocking, so the k = 256 sum
+  splits differently. Reproduced deterministically at ff172af and on the
+  current kernel built without `EIGEN_USE_BLAS` (n = 512: 4607 of 6656 doubles
+  differ at ff172af, 4705 with the current kernel, at most 1.1e-12 per
+  element, both within 8e-16 of the dense reference), so the panel arithmetic
+  was never wrong, the mismatch is a last-bit reordering, and it is neither
+  intermittent nor specific to Apple Clang. Since 397178c defines
+  `EIGEN_USE_BLAS` on macOS, every Eigen product goes to Accelerate, which is
+  bit-reproducible: `HostFoldedEigen.cpp` and `HostFoldedBlas.cpp` produce
+  bit-identical products (n = 512, 1024 and 1027 with 13 columns, 1, 4 and 10
+  threads), so the row's choice no longer changes the numerics.
+  `EIGEN_DONT_VECTORIZE` (constant kc) and `EIGEN_DONT_PARALLELIZE` (no
+  parallel session) each removed the mismatch. The recorded "up to 22%"
+  deviation was not reproduced; one historical run recorded 0.140151 for the
+  single-thread comparison. Switching the row back is therefore a maintenance
+  and performance choice, not a correctness one.
 
 - K1, K5, K8, K10, K11, K12, K13: the analysis fix batch from December 2026
   (MCREML frequency storage, unchecked fastGWA output streams, MTCOJO
