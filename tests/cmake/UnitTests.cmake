@@ -39,7 +39,7 @@ gcta_add_unit_test(analysis.spa spa_test LIBRARIES gcta_analysis_fastbat MATH)
 gcta_add_unit_test(analysis.sparse_grm sparse_grm_test LIBRARIES gcta_analysis_grm)
 
 gcta_add_unit_test(analysis.grm_modules grm_modules_test
-    LIBRARIES gcta_analysis_pca gcta_analysis_grm gcta_infra Eigen3::Eigen
+    LIBRARIES gcta_analysis_pca gcta_analysis_grm gcta_infra gcta_linalg gcta_linalg_cpu Eigen3::Eigen
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
@@ -297,6 +297,8 @@ gcta_add_unit_test(analysis.snp_filter snp_filter_test LIBRARIES gcta_data)
 gcta_add_unit_test(analysis.annotation_file annotation_file_test LIBRARIES gcta_data gcta_infra)
 
 gcta_add_unit_test(analysis.multi_file_merge multi_file_merge_test LIBRARIES gcta_data)
+
+gcta_add_unit_test(data.relationship_io relationship_io_test LIBRARIES gcta_data gcta_infra Eigen3::Eigen)
 
 gcta_add_unit_test(analysis.summary_file summary_file_test LIBRARIES gcta_data gcta_infra MATH)
 

@@ -1,7 +1,10 @@
 #include "analysis/grm/GRMManipulation.h"
+#include "analysis/grm/GRMBuilder.h"
 #include "analysis/grm/GRMMerge.h"
 #include "analysis/grm/GRMPruning.h"
 #include "analysis/pca/ProjectLoading.h"
+
+#include "linalg/ExecutionContext.hpp"
 
 #include <Eigen/Dense>
 
@@ -197,12 +200,44 @@ bool test_projection(const std::filesystem::path& directory, const std::string& 
     return true;
 }
 
+// Association-only builds (the mlma path) standardize the marker standard
+// deviations and genotypes in place and must not write a GRM file.
+bool test_grm_builder_association_only() {
+    Eigen::MatrixXf genotypes(3, 2);
+    genotypes << 0.0f, 1.0f,
+        2.0f, 0.5f,
+        -1.0f, 0.0f;
+    Eigen::MatrixXd matrix = Eigen::MatrixXd::Zero(3, 3);
+    Eigen::MatrixXf counts = Eigen::MatrixXf::Zero(3, 3);
+    const std::vector<int> include{0, 1};
+    const std::vector<int> keep{0, 1, 2};
+    const std::vector<double> mu{0.5, 0.5};
+    Eigen::VectorXd marker_sd = Eigen::VectorXd::Constant(2, 2.0);
+    const std::vector<std::string> family_ids{"F1", "F1", "F1"};
+    const std::vector<std::string> individual_ids{"I0", "I1", "I2"};
+    const auto directory = std::filesystem::temp_directory_path() / "gcta_grm_builder_association_only";
+    std::filesystem::remove_all(directory);
+    std::filesystem::create_directories(directory);
+    const std::string output_prefix = (directory / "grm").string();
+    grm_builder::Input input{genotypes, matrix, counts, include, keep, mu, marker_sd,
+                             false, false, false, true, 0, true, false, false, false,
+                             family_ids, individual_ids, output_prefix};
+    grm_builder::build(gcta_linalg::ExecutionContext{}, input);
+    const bool passed = check(marker_sd[0] == 0.5 && genotypes(0, 1) == 0.5f,
+                              "association-only build did not standardize the genotypes") &&
+                        check(!std::filesystem::exists(output_prefix + ".grm.bin"),
+                              "association-only build wrote a GRM file");
+    std::filesystem::remove_all(directory);
+    return passed;
+}
+
 } // namespace
 
 int main() {
     if (!test_file_names()) return 1;
     if (!test_pruning()) return 1;
     if (!test_subset()) return 1;
+    if (!test_grm_builder_association_only()) return 1;
     const auto directory = std::filesystem::temp_directory_path() /
                            ("gcta_grm_modules_" + std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);

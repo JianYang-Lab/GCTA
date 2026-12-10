@@ -53,5 +53,14 @@ int main() {
                   << " bConverge=" << fallback.b_converge_ << std::endl;
         return 1;
     }
+
+    // A statistic outside the genotype sum range has no root and is reported as
+    // a converged fit with a zero probability, so the root search takes the
+    // infinite-root branch for both the observed and the inverse statistic.
+    SPARes outside{0.0, 1.0, 0.0, false};
+    SPA outside_spa(mu, 2.0, -2.0, geno, dense);
+    outside_spa.saddle_prob(&outside);
+    if (!check(outside.b_converge_ && outside.adjusted_pvalue_ == 0.0,
+               "SPA outside the genotype range did not report a converged fit")) return 1;
     return 0;
 }

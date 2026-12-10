@@ -6,6 +6,12 @@
 #include <utility>
 #include <vector>
 
+#ifndef _WIN32
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
 namespace {
 
 bool check(bool condition, const std::string& message) {
@@ -13,6 +19,28 @@ bool check(bool condition, const std::string& message) {
     std::cerr << message << std::endl;
     return false;
 }
+
+#ifndef _WIN32
+// update_keep reports an inconsistent fam file through LOGGER.e, which exits
+// the process, so each rejection runs in a child process.
+template <typename Callable>
+bool rejected_in_child(Callable action, const char* message) {
+    const pid_t child = fork();
+    if (child < 0) {
+        std::cerr << message << std::endl;
+        return false;
+    }
+    if (child == 0) {
+        action();
+        _exit(0);
+    }
+    int status = 0;
+    const bool rejected =
+        waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) != 0;
+    if (!rejected) std::cerr << message << std::endl;
+    return rejected;
+}
+#endif
 
 multi_file_merge::FamRecords make_fam(const std::vector<std::string>& fid,
                                       const std::vector<std::string>& fa,
@@ -111,6 +139,56 @@ bool test_retrieve_snp_empty() {
     return check(rsnp.size() == 1 && rsnp[0].empty(), "empty retrieval is not a no-op");
 }
 
+#ifndef _WIN32
+template <typename Mutate>
+bool second_pass_rejected(Mutate mutate, const char* message) {
+    return rejected_in_child([mutate] {
+        auto records = make_fam({"F1", "F1"}, {"0", "0"}, {1, 2}, {1.0, 2.0});
+        auto merged = make_fam({"F1", "F1"}, {"0", "0"}, {1, 2}, {1.0, 2.0});
+        std::map<std::string, int> id_map{{"F1:I0", 0}, {"F1:I1", 1}};
+        std::vector<int> keep{0, 1};
+        mutate(records, merged);
+        multi_file_merge::update_keep(records, "b.fam", merged, id_map, keep);
+    },
+                             message);
+}
+
+bool test_update_keep_rejects_inconsistent_files() {
+    bool ok = rejected_in_child([] {
+        auto records = make_fam({"F1", "F1"}, {"0", "0"}, {1, 2}, {1.0, 2.0});
+        records.pid_ = {"I0", "I0"};
+        multi_file_merge::FamRecords merged;
+        std::map<std::string, int> id_map;
+        std::vector<int> keep;
+        multi_file_merge::update_keep(records, "a.fam", merged, id_map, keep);
+    },
+                                "duplicated individual IDs were accepted");
+    ok = second_pass_rejected([](auto& records, auto&) { records.fa_id_[0] = "9"; },
+                              "inconsistent paternal ID was accepted") &&
+         ok;
+    ok = second_pass_rejected([](auto& records, auto&) { records.mo_id_[0] = "9"; },
+                              "inconsistent maternal ID was accepted") &&
+         ok;
+    ok = second_pass_rejected([](auto& records, auto&) { records.sex_[0] = 4; },
+                              "inconsistent gender was accepted") &&
+         ok;
+    ok = second_pass_rejected([](auto& records, auto&) { records.pheno_[0] = 9.0; },
+                              "inconsistent phenotype was accepted") &&
+         ok;
+    ok = second_pass_rejected([](auto& records, auto&) {
+             records.pid_ = {"I1", "I0"};
+             records.sex_ = {2, 1};
+             records.pheno_ = {2.0, 1.0};
+         },
+                              "reordered individuals were accepted") &&
+         ok;
+    ok = second_pass_rejected([](auto& records, auto&) { records.pid_ = {"I9", "I1"}; },
+                              "an unexpected individual ID was accepted") &&
+         ok;
+    return ok;
+}
+#endif
+
 } // namespace
 
 int main() {
@@ -122,6 +200,9 @@ int main() {
     ok = test_prune_chr_map() && ok;
     ok = test_retrieve_snp() && ok;
     ok = test_retrieve_snp_empty() && ok;
+#ifndef _WIN32
+    ok = test_update_keep_rejects_inconsistent_files() && ok;
+#endif
     if (!ok) return 1;
     std::cout << "multi_file_merge tests passed" << std::endl;
     return 0;

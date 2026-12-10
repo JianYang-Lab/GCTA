@@ -365,5 +365,13 @@ int main() {
         std::cerr << "exhausting the iteration budget was not reported\n";
         return 6;
     }
+
+    // The string overload lets a caller build the failure message dynamically;
+    // the solver itself only throws the literal overload.
+    const std::string dynamic_message = "CG failed with a dynamic message";
+    if (std::string(gcta_linalg::IterativeSolveFailure(dynamic_message).what()) != dynamic_message) {
+        std::cerr << "the string failure constructor did not keep its message\n";
+        return 14;
+    }
     return 0;
 }
