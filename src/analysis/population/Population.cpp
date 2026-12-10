@@ -51,11 +51,14 @@ population::MuResult population::calculate_mu(const MuInput& input) {
                 }
             }
         } else {
+            // The comparison depends on the marker alone and was executed
+            // once per sample inside the loop.
+            const bool second_is_reference = input.second_alleles_[marker] == input.reference_alleles_[marker];
             for (std::size_t i = 0; i < input.keep_.size(); i++) {
                 const int sample = input.keep_[i];
                 if (!input.snp1_[marker][sample] || input.snp2_[marker][sample]) {
                     double value = input.snp1_[marker][sample] + input.snp2_[marker][sample];
-                    if (input.second_alleles_[marker] == input.reference_alleles_[marker]) {
+                    if (second_is_reference) {
                         value = 2.0 - value;
                     }
                     result.mu_[marker] += (*weights)[i] * value;
