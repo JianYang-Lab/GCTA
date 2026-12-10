@@ -18,6 +18,7 @@ add_library(gcta_linalg STATIC
 gcta_axis_sources(gcta_host_folded_sources "${CMAKE_CURRENT_SOURCE_DIR}" ${GCTA_FOLDED_SOURCE})
 add_library(gcta_linalg_cpu STATIC
     backends/cpu/BackendCpu.cpp
+    backends/cpu/DenseSolversCpu.cpp
     backends/cpu/GemmCpu.cpp
     ${gcta_host_folded_sources}
     backends/cpu/PartitionedGrmCpu.cpp
@@ -28,13 +29,14 @@ add_library(gcta_linalg_cpu STATIC
 if(GCTA_ENABLE_CUDA)
     add_library(gcta_linalg_cuda STATIC
         backends/cuda/CudaRuntime.cpp
+        backends/cuda/DenseSolversCuda.cpp
         backends/cuda/DeviceFolded.cpp
         backends/cuda/DeviceKernels.cu
         backends/cuda/GemmCuda.cpp
         backends/cuda/PartitionedGrmCuda.cpp
         backends/cuda/SyrkCuda.cpp)
     target_include_directories(gcta_linalg_cuda PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cuda")
-    target_link_libraries(gcta_linalg_cuda PRIVATE CUDA::cudart CUDA::cublas)
+    target_link_libraries(gcta_linalg_cuda PRIVATE CUDA::cudart CUDA::cublas CUDA::cusolver)
 else()
     add_library(gcta_linalg_cuda STATIC
         backends/cuda/CudaStub.cpp)

@@ -9,6 +9,7 @@
 // - BatchCG solving a shifted SPD folded operator directly on GPU
 #include "linalg/BatchCG.h"
 #include "linalg/Buffer.hpp"
+#include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
 #include "linalg/MakeSymmetric.h"
@@ -432,6 +433,73 @@ bool check_cuda_partitioned_grm() {
     return true;
 }
 
+bool check_cuda_dense_solvers() {
+    const auto ctx = cuda_context();
+    const auto cpu_ctx = gcta_linalg::ExecutionContext{};
+
+    // 1. Cholesky inverse + logdet on SPD matrix matches CPU and satisfies A * A^-1 = I.
+    {
+        const Eigen::Index dim = 96;
+        const Eigen::MatrixXd factor = Eigen::MatrixXd::Random(dim, dim);
+        const Eigen::MatrixXd spd = factor * factor.transpose() + 2.0 * Eigen::MatrixXd::Identity(dim, dim);
+
+        Eigen::MatrixXd gpu_inv = spd;
+        double gpu_logdet = 0.0;
+        if (!gcta_linalg::cholesky_inverse(ctx, gpu_inv, gpu_logdet)) {
+            std::cerr << "CUDA cholesky_inverse failed on SPD matrix\n";
+            return false;
+        }
+        Eigen::MatrixXd cpu_inv = spd;
+        double cpu_logdet = 0.0;
+        if (!gcta_linalg::cholesky_inverse(cpu_ctx, cpu_inv, cpu_logdet)) {
+            std::cerr << "CPU cholesky_inverse failed on SPD matrix\n";
+            return false;
+        }
+        const double inv_err = (gpu_inv - cpu_inv).norm() / cpu_inv.norm();
+        const double id_err = (spd * gpu_inv - Eigen::MatrixXd::Identity(dim, dim)).norm();
+        const double logdet_err = std::abs(gpu_logdet - cpu_logdet) / (1.0 + std::abs(cpu_logdet));
+        if (!(inv_err < 1e-11 && id_err < 1e-10 && logdet_err < 1e-12)) {
+            std::cerr << "CUDA cholesky_inverse mismatch: inv_err=" << inv_err << " id_err=" << id_err
+                      << " logdet_err=" << logdet_err << "\n";
+            return false;
+        }
+        // Non-SPD matrix returns false and leaves input untouched.
+        Eigen::MatrixXd non_spd = -Eigen::MatrixXd::Identity(8, 8);
+        const Eigen::MatrixXd saved = non_spd;
+        double dummy_logdet = 0.0;
+        if (gcta_linalg::cholesky_inverse(ctx, non_spd, dummy_logdet) || non_spd != saved) {
+            std::cerr << "CUDA cholesky_inverse did not return false cleanly on non-SPD matrix\n";
+            return false;
+        }
+    }
+
+    // 2. Symmetric eigendecomposition matches CPU eigenvalues, orthonormality, and A*V = V*Lambda.
+    {
+        const Eigen::Index dim = 96;
+        const Eigen::MatrixXd raw = Eigen::MatrixXd::Random(dim, dim);
+        const Eigen::MatrixXd sym = 0.5 * (raw + raw.transpose());
+        const auto gpu_eig = gcta_linalg::symmetric_eigen(ctx, sym);
+        const auto cpu_eig = gcta_linalg::symmetric_eigen(cpu_ctx, sym);
+        if (gpu_eig.eigenvalues_.size() != dim || gpu_eig.eigenvectors_.rows() != dim ||
+            gpu_eig.eigenvectors_.cols() != dim) {
+            std::cerr << "CUDA symmetric_eigen output shape mismatch\n";
+            return false;
+        }
+        const double val_err = (gpu_eig.eigenvalues_ - cpu_eig.eigenvalues_).norm() / cpu_eig.eigenvalues_.norm();
+        const double ortho_err =
+            (gpu_eig.eigenvectors_.transpose() * gpu_eig.eigenvectors_ - Eigen::MatrixXd::Identity(dim, dim)).norm();
+        const double recon_err =
+            (sym * gpu_eig.eigenvectors_ - gpu_eig.eigenvectors_ * gpu_eig.eigenvalues_.asDiagonal()).norm() /
+            sym.norm();
+        if (!(val_err < 1e-11 && ortho_err < 1e-11 && recon_err < 1e-11)) {
+            std::cerr << "CUDA symmetric_eigen mismatch: val_err=" << val_err << " ortho_err=" << ortho_err
+                      << " recon_err=" << recon_err << "\n";
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -439,7 +507,8 @@ int main() {
     if (!check_cuda_syrk<float>() || !check_cuda_syrk<double>()) return 2;
     if (!check_cuda_folded_and_batch_cg()) return 3;
     if (!check_cuda_partitioned_grm()) return 4;
-    if (!check_cuda_error_paths()) return 5;
+    if (!check_cuda_dense_solvers()) return 5;
+    if (!check_cuda_error_paths()) return 6;
     std::cout << "linalg_cuda_test: all checks passed\n";
     return 0;
 }

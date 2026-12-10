@@ -4,6 +4,7 @@
 // Keeping the CPU and CUDA declarations in separate namespaces lets CMake
 // link CPU unconditionally alongside either the real CUDA backend or the
 // loud-failure CUDA stub, with zero backend #ifdefs in shared code.
+#include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
 #include "linalg/MatrixView.hpp"
@@ -35,6 +36,10 @@ std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(cons
                                                                             Eigen::Index part_rows,
                                                                             MatrixView<double> host_grm);
 
+bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, double& logdet);
+
+SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eigen::MatrixXd& matrix);
+
 } // namespace cpu
 
 namespace cuda {
@@ -59,6 +64,10 @@ std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(cons
                                                                             Eigen::Index part_rows,
                                                                             MatrixView<double> host_grm,
                                                                             bool use_fp64);
+
+bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, double& logdet);
+
+SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eigen::MatrixXd& matrix);
 
 } // namespace cuda
 

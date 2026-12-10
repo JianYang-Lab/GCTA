@@ -81,6 +81,7 @@ THIRD_PARTY_HEADERS = {
     "pgenlib_ffi_support.h",
     "cuda_runtime.h",
     "cublas_v2.h",
+    "cusolverDn.h",
 }
 MKL_ORDER_PREINCLUDES = {"infra/numeric_backend.h", "infra/fortran_blas.h"}
 # The compiler's architecture macros, in the spellings of GCC, Clang and MSVC,

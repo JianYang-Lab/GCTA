@@ -1,5 +1,6 @@
 #include "BackendHooks.h"
 
+#include "linalg/DenseSolvers.h"
 #include "linalg/Gemm.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
@@ -90,6 +91,38 @@ std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(
         return cuda::make_partitioned_grm_accumulator(context, part_first, part_rows, host_grm, use_fp64_on_cuda);
     }
     throw std::invalid_argument("make_partitioned_grm_accumulator: unknown backend");
+}
+
+bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, double& logdet) {
+    if (context.num_threads < 0) {
+        throw std::invalid_argument("cholesky_inverse: context.num_threads must not be negative");
+    }
+    if (matrix.rows() != matrix.cols()) {
+        throw std::invalid_argument("cholesky_inverse: matrix must be square");
+    }
+    switch (context.backend) {
+    case BackendKind::Cpu:
+        return cpu::cholesky_inverse(context, matrix, logdet);
+    case BackendKind::Cuda:
+        return cuda::cholesky_inverse(context, matrix, logdet);
+    }
+    throw std::invalid_argument("cholesky_inverse: unknown backend");
+}
+
+SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eigen::MatrixXd& matrix) {
+    if (context.num_threads < 0) {
+        throw std::invalid_argument("symmetric_eigen: context.num_threads must not be negative");
+    }
+    if (matrix.rows() != matrix.cols()) {
+        throw std::invalid_argument("symmetric_eigen: matrix must be square");
+    }
+    switch (context.backend) {
+    case BackendKind::Cpu:
+        return cpu::symmetric_eigen(context, matrix);
+    case BackendKind::Cuda:
+        return cuda::symmetric_eigen(context, matrix);
+    }
+    throw std::invalid_argument("symmetric_eigen: unknown backend");
 }
 
 template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(

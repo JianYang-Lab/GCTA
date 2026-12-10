@@ -38,6 +38,14 @@ std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(cons
     throw_cuda_disabled("make_partitioned_grm_accumulator");
 }
 
+bool cholesky_inverse(const ExecutionContext&, Eigen::MatrixXd&, double&) {
+    throw_cuda_disabled("cholesky_inverse");
+}
+
+SymmetricEigenResult symmetric_eigen(const ExecutionContext&, const Eigen::MatrixXd&) {
+    throw_cuda_disabled("symmetric_eigen");
+}
+
 template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(
     const ExecutionContext&, Eigen::MatrixXf&&, Eigen::MatrixXf&&, Eigen::VectorXf&&);
 template std::unique_ptr<const SymmetricOperator<double>> make_symmetric<double>(

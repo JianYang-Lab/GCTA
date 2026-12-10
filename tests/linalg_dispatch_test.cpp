@@ -3,6 +3,7 @@
 // BackendKind::Cuda throws std::runtime_error instead of silently falling back
 // to CPU.
 #include "linalg/Buffer.hpp"
+#include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
 #include "linalg/MakeSymmetric.h"
@@ -101,9 +102,57 @@ int main() {
             }) ||
             !throws<std::invalid_argument>([&] {
                 (void)gcta_linalg::make_partitioned_grm_accumulator(invalid_backend, 0, 2, out_d.view());
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                Eigen::MatrixXd spd = Eigen::MatrixXd::Identity(2, 2);
+                double logdet = 0.0;
+                (void)gcta_linalg::cholesky_inverse(invalid_backend, spd, logdet);
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                Eigen::MatrixXd sym = Eigen::MatrixXd::Identity(2, 2);
+                (void)gcta_linalg::symmetric_eigen(invalid_backend, sym);
             })) {
             std::cerr << "unknown BackendKind was not rejected\n";
             return 2;
+        }
+    }
+
+    // Dense solvers validate thread count, square shape, and run on CPU.
+    {
+        gcta_linalg::ExecutionContext bad_threads;
+        bad_threads.num_threads = -1;
+        Eigen::MatrixXd rect(2, 3);
+        rect.setZero();
+        Eigen::MatrixXd spd = Eigen::MatrixXd::Identity(3, 3) * 2.0;
+        double logdet = 0.0;
+        if (!throws<std::invalid_argument>([&] { (void)gcta_linalg::cholesky_inverse(bad_threads, spd, logdet); }) ||
+            !throws<std::invalid_argument>([&] { (void)gcta_linalg::cholesky_inverse(gcta_linalg::ExecutionContext{}, rect, logdet); }) ||
+            !throws<std::invalid_argument>([&] { (void)gcta_linalg::symmetric_eigen(bad_threads, spd); }) ||
+            !throws<std::invalid_argument>([&] { (void)gcta_linalg::symmetric_eigen(gcta_linalg::ExecutionContext{}, rect); })) {
+            std::cerr << "dense solvers did not validate arguments\n";
+            return 8;
+        }
+        Eigen::MatrixXd empty(0, 0);
+        if (!gcta_linalg::cholesky_inverse(gcta_linalg::ExecutionContext{}, empty, logdet) || logdet != 0.0) {
+            std::cerr << "CPU cholesky_inverse failed on empty matrix\n";
+            return 9;
+        }
+        if (!gcta_linalg::cholesky_inverse(gcta_linalg::ExecutionContext{}, spd, logdet) ||
+            std::abs(spd(0, 0) - 0.5) > 1e-12 || std::abs(logdet - 3.0 * std::log(2.0)) > 1e-12) {
+            std::cerr << "CPU cholesky_inverse mismatch on 2*I\n";
+            return 10;
+        }
+        const auto empty_eig = gcta_linalg::symmetric_eigen(gcta_linalg::ExecutionContext{}, empty);
+        if (empty_eig.eigenvalues_.size() != 0 || empty_eig.eigenvectors_.size() != 0) {
+            std::cerr << "CPU symmetric_eigen failed on empty matrix\n";
+            return 11;
+        }
+        Eigen::MatrixXd diag = Eigen::Vector3d(1.0, 3.0, 2.0).asDiagonal();
+        const auto eig = gcta_linalg::symmetric_eigen(gcta_linalg::ExecutionContext{}, diag);
+        if (eig.eigenvalues_.size() != 3 || std::abs(eig.eigenvalues_(0) - 1.0) > 1e-12 ||
+            std::abs(eig.eigenvalues_(1) - 2.0) > 1e-12 || std::abs(eig.eigenvalues_(2) - 3.0) > 1e-12) {
+            std::cerr << "CPU symmetric_eigen mismatch on diagonal matrix\n";
+            return 12;
         }
     }
 
@@ -219,6 +268,15 @@ int main() {
             }) &&
             throws<std::runtime_error>([&] {
                 (void)gcta_linalg::make_partitioned_grm_accumulator(cuda_ctx, 0, 2, out_d.view());
+            }) &&
+            throws<std::runtime_error>([&] {
+                Eigen::MatrixXd spd = Eigen::MatrixXd::Identity(2, 2);
+                double logdet = 0.0;
+                (void)gcta_linalg::cholesky_inverse(cuda_ctx, spd, logdet);
+            }) &&
+            throws<std::runtime_error>([&] {
+                Eigen::MatrixXd sym = Eigen::MatrixXd::Identity(2, 2);
+                (void)gcta_linalg::symmetric_eigen(cuda_ctx, sym);
             });
         if (!ok) {
             std::cerr << "CPU-only build did not reject CUDA backend requests loudly\n";
