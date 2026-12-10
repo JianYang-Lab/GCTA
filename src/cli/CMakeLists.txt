@@ -30,11 +30,10 @@ gcta_add_module(gcta_cli SOURCES
     SummaryAndDataRunners.cpp
     VarianceRunners.cpp)
 
-# The gcta_linalg_cpu entry at the end carries the link-time backend
-# selection through the application root: CMake places it in the computed
-# closure after the analysis archives, so GRMBuilder's GEMM/SYRK symbols
-# resolve while the operator layer stays the only linalg interface the
-# analysis modules see.
+# The gcta_linalg_cpu entry at the end places the CPU backend archive after
+# the analysis archives on the computed link line, so GRMBuilder's GEMM/SYRK
+# symbols resolve while the operator layer stays the only linalg interface the
+# analysis modules see; BackendDispatch.cpp picks CPU or CUDA at run time.
 target_link_libraries(gcta_cli
     gcta_workflows
     gcta_analysis_eqtl gcta_analysis_fastbat gcta_analysis_fastgwa gcta_analysis_grm

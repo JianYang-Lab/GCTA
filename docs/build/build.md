@@ -6,7 +6,7 @@ Prerequisites:
 
 - CMake 3.16 or later for a manual configure; CMake 3.21 or later for `cmake --preset` (`CMakePresets.json` declares `cmakeMinimumRequired` 3.21).
 - Ninja.
-- A C++17 compiler: GCC 7.0 or later, or Clang 8.0 or later (`cmake/GCTAOptions.cmake` rejects anything else).
+- A C++17 compiler: GCC later than 7.0, or Clang later than 8.0 (`cmake/GCTAOptions.cmake` rejects anything else with `VERSION_GREATER`).
 - Intel MKL on Linux and Windows (`cmake/GCTAPlatform.cmake` calls `find_package(MKL REQUIRED)` on both).
 - GSL on every non-Windows platform (`cmake/GCTADependencies.cmake` calls `find_package(GSL REQUIRED)`).
 - Python 3.10 or later when the tests are built (the default; `find_package(Python3 REQUIRED COMPONENTS Interpreter)` runs when `GCTA_BUILD_TESTING` is on; the style audit and the regression drivers use syntax that older interpreters reject).
@@ -17,7 +17,7 @@ Initialize the plink-ng submodule before configuring:
 git submodule update --init
 ```
 
-CPM fetches Eigen 3.4.0, Boost 1.86.0, fmt 11.2.0, the zlib 1.3.1 headers, zstd 1.5.6, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time (see the README for why). Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework.
+CPM fetches Eigen 3.4.0, Boost 1.86.0, CLI11 2.7.2, fmt 11.2.0, spdlog 1.15.3, the zlib 1.3.1 headers, zstr 1.2.0, zstd 1.5.6, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time (see the README for why). Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework.
 
 The regression suite is validated on Linux x86-64 and macOS arm64 (Apple Clang 21). Windows and MinGW64 are not covered by that validation.
 
@@ -37,9 +37,9 @@ Run the regression tests:
 ctest --test-dir build/Release --output-on-failure -j 4
 ```
 
-Configure with `-DGCTA_ENABLE_CUDA=ON` (Linux/Windows with CUDA Toolkit and `cuBLAS`) to compile the optional GPU backend for `gcta::linalg` (selectable at run time with `--device cuda`, e.g. on `gcta64 grm build`). The default remains `GCTA_ENABLE_CUDA=OFF` with zero CUDA dependencies.
+Configure with `-DGCTA_ENABLE_CUDA=ON` (Linux/Windows with the CUDA Toolkit, `cuBLAS` and `cuSOLVER`) to compile the optional GPU backend for `gcta::linalg` (selectable at run time with `--device cuda`, e.g. on `gcta64 grm build`). The default remains `GCTA_ENABLE_CUDA=OFF` with zero CUDA dependencies; macOS rejects `GCTA_ENABLE_CUDA=ON` at configure time.
 
-Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates exist: `tests/run_coverage.sh` (coverage with per-file and branch floors; GCC with `gcovr` and `gcov` on Linux, Apple Clang with the `llvm-profdata` and `llvm-cov` of the Command Line Tools on macOS) and `tests/run_sanitizer.sh` (AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer over the integration tests; GCC's libasan on Linux). On macOS the sanitizer gate runs with Apple Clang, whose linked runtime provides AddressSanitizer and UndefinedBehaviorSanitizer but no LeakSanitizer, and the coverage gate reports llvm-cov's line and branch counts, which are not the same metric as gcovr's. Both rebuild their own `build/Coverage` or `build/Sanitizer` directory.
+Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates exist: `tests/run_coverage.sh` (coverage with per-file and branch floors; GCC with `gcovr` and `gcov` on Linux, Apple Clang with the `llvm-profdata` and `llvm-cov` of the Command Line Tools on macOS) and `tests/run_sanitizer.sh` (AddressSanitizer and UndefinedBehaviorSanitizer over the integration tests and every unit test except the two documented exclusions, plus the LeakSanitizer drivers; GCC's libasan on Linux). On macOS the sanitizer gate runs with Apple Clang, whose linked runtime provides AddressSanitizer and UndefinedBehaviorSanitizer but no LeakSanitizer, and the coverage gate reports llvm-cov's line and branch counts, which are not the same metric as gcovr's. Both rebuild their own `build/Coverage` or `build/Sanitizer` directory.
 
 Install to the configured prefix, or stage the installation with `DESTDIR`:
 

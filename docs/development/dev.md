@@ -82,7 +82,7 @@ allele-frequency scaling, matching the legacy GSMR convention.
 
 ## Build rules
 
-Module targets are architecture-owned: all sources of one module compile into one static library (`src/**/CMakeLists.txt`). The CLI, data, analysis, workflow and infrastructure modules are created through `gcta_add_module` (`cmake/GCTAModule.cmake`), which applies the common include directories, the shared external usage requirements (`Boost::algorithm`, `Boost::math`, `Eigen`, `gcta::math_abi`) and the warning policy. Dependencies used by a single module (`Boost::crc` and `sqlite3` in `gcta_data`, the PLINK2 reader headers in `geno`, `spdlog` in `gcta_infra`) are linked by that module's own file. The two linear-algebra targets are declared explicitly in `src/linalg/CMakeLists.txt` to keep the frontend/backend composition separate. Intra-project dependencies are stated as explicit `target_link_libraries` calls in the module's own file, so the link graph stays greppable. Do not add new source files with globs or add further bypasses of the module helpers.
+Module targets are architecture-owned: all sources of one module compile into one static library (`src/**/CMakeLists.txt`). The CLI, data, analysis, workflow and infrastructure modules are created through `gcta_add_module` (`cmake/GCTAModule.cmake`), which applies the common include directories, the shared external usage requirements (`Boost::algorithm`, `Boost::math`, `Eigen`, `gcta::math_abi`) and the warning policy. Dependencies used by a single module (`Boost::crc` and `sqlite3` in `gcta_data`, the PLINK2 reader headers in `geno`, `spdlog` in `gcta_infra`) are linked by that module's own file. The three linear-algebra targets (`gcta_linalg`, `gcta_linalg_cpu`, `gcta_linalg_cuda`) are declared explicitly in `src/linalg/CMakeLists.txt` to keep the frontend/backend composition separate. Intra-project dependencies are stated as explicit `target_link_libraries` calls in the module's own file, so the link graph stays greppable. Do not add new source files with globs or add further bypasses of the module helpers.
 
 The module targets are:
 
@@ -98,7 +98,7 @@ The module targets are:
 
 Six legacy per-source targets stay out of the folded modules because their upward or native edges would drag unrelated members into every consumer or would close a cycle: `genotypedata`, `genotypegrm`, `genotypemkl`, `genotypesummary`, `geno`, `referencedata`. `ReferenceData` constructs `Geno`, and `Geno` consumes `Pheno`/`Marker` from the data module; folding `ReferenceData` into `gcta_data` would therefore close a `gcta_data <-> geno` cycle, so `referencedata` is its own target sitting above both (`referencedata -> geno -> gcta_data`, nothing depends on it downward), keeping the declared module graph acyclic without relying on repeated static archives.
 
-Analysis modules must not link `gcta_linalg_cpu`. They see only the operator/front-end layer (or no linalg target at all): `GRMBuilder.cpp` calls the backend-selection points declared in `linalg/Gemm.h`/`linalg/Syrk.h`, so `gcta_analysis_grm` records its frontend dependency with `gcta_linalg`. The CPU backend is linked once, after the application graph, through the `gcta_linalg_cpu` dependency carried by `gcta_cli` — the final application graph, not the individual analysis libraries, owns backend selection. The `gcta64` composition links the application root (`gcta_cli`, `gcta_infra`) plus the native surfaces (`Pgenlib`, `sqlite3`, `libzstd`, `Threads`, `zlib`, `dl`, `GSL`). Uniform `EIGEN_USE_MKL_ALL` + `EIGEN_MKL_NO_DIRECT_CALL` on `gcta::math_abi` keeps Eigen's `PartialPivLU` and other MKL-backed instantiations identical across translation units without needing a link-order pin on `gcta_analysis_fastgwa`. This preserves link-time backend selection: no analysis archive hard-codes a backend. `GCTA_GRM_SYRK` stays a PRIVATE definition of `gcta_analysis_grm` (`GRMBuilder.cpp` is its sole user).
+Analysis modules must not link `gcta_linalg_cpu`. They see only the operator/front-end layer (or no linalg target at all): `GRMBuilder.cpp` calls the backend-selection points declared in `linalg/Gemm.h`/`linalg/Syrk.h`, so `gcta_analysis_grm` records its frontend dependency with `gcta_linalg`. The backend archives are linked behind `gcta_linalg` (`gcta_linalg_cpu` always, `gcta_linalg_cuda` as the real CUDA backend or its `CudaStub.cpp`), and `src/linalg/BackendDispatch.cpp` chooses between `gcta_linalg::cpu::*` and `gcta_linalg::cuda::*` at run time from `ExecutionContext::backend` (ADR 0002). `gcta_cli` also names `gcta_linalg_cpu` last so the computed link line places the CPU backend archive after the analysis archives, keeping `GRMBuilder`'s GEMM/SYRK symbols resolved. The `gcta64` composition links the application root (`gcta_cli`, `gcta_infra`) plus the native surfaces (`Pgenlib`, `sqlite3`, `libzstd`, `Threads`, `zlib`, `dl`, `GSL`). Uniform `EIGEN_USE_MKL_ALL` + `EIGEN_MKL_NO_DIRECT_CALL` on `gcta::math_abi` keeps Eigen's `PartialPivLU` and other MKL-backed instantiations identical across translation units without needing a link-order pin on `gcta_analysis_fastgwa`. No analysis archive hard-codes a backend; the run-time choice stays in `BackendDispatch.cpp` with no silent fallback. `GCTA_GRM_SYRK` stays a PRIVATE definition of `gcta_analysis_grm` (`GRMBuilder.cpp` is its sole user).
 
 Namespaced aliases (`gcta::infra`, `gcta::data`, `gcta::stat`, `gcta::linalg`, `gcta::backend_cpu`, `gcta::analysis_<family>`, `gcta::workflows`, `gcta::cli`) exist for consumers outside the source tree.
 
@@ -231,25 +231,24 @@ cmake --build build/Release -j 4
 ctest --test-dir build/Release --output-on-failure -j 4
 ```
 
-`cmake --preset release|coverage|sanitizer` configures `build/Release`, `build/Coverage` and `build/Sanitizer` respectively, taking `MKL_DIR` and `GCTA_LEGACY_REFERENCE` from the environment. `tests/run_coverage.sh` and `tests/run_sanitizer.sh` configure their default build directories through the same `coverage` and `sanitizer` presets, so script-driven and manual configurations cannot drift; a positional BUILD directory argument still configures explicitly.
+`cmake --preset release|coverage|sanitizer` configures `build/Release`, `build/Coverage` and `build/Sanitizer` respectively, taking `MKL_DIR`, `GCTA_LEGACY_REFERENCE` and `GCTA_REQUIRE_REFERENCE` from the environment. `GCTA_REQUIRE_REFERENCE=ON` turns a missing or nonexistent reference binary into a configure error instead of a typed-only run, and the optional `GCTA_REFERENCE_SHA256` cache entry verifies the reference binary's checksum in `tests/CMakeLists.txt`. `tests/run_coverage.sh` and `tests/run_sanitizer.sh` configure their default build directories through the same `coverage` and `sanitizer` presets, so script-driven and manual configurations cannot drift; a positional BUILD directory argument still configures explicitly.
 
 For a clean validation build, configure a separate Release directory and run the same tests plus `install.runtime`. The full gate additionally consists of:
 
 - `tests/run_coverage.sh`: the complete suite under gcov instrumentation; fails below 90% total line coverage, below 90% line coverage in any source file, or below 70% branch coverage (compiler-generated exception edges excluded).
-- `tests/run_sanitizer.sh`: the integration tests under AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer.
+- `tests/run_sanitizer.sh`: the integration tests and every unit test except `analysis.cojo` and `infra.memory_info` under AddressSanitizer and UndefinedBehaviorSanitizer, plus the LeakSanitizer drivers over the non-PGEN scenarios.
 - Reference-aware regression tests: current typed commands against the pinned reference binary, configured with `GCTA_LEGACY_REFERENCE`; covered artifacts must match byte-for-byte without normalization.
 - `style.audit`: `clang-format`, `ruff`, include-group order, `#pragma` rules, the naming rules in `docs/development/naming.md` and the platform-macro rule of the previous section.
 
 ### Differential reference binary
 
-The reference binary is built from commit `2357c4a` (Release, Linux x86-64, GCC 16.2) and lives outside the repository and outside `/tmp`, which is a tmpfs that is wiped on reboot:
+The reference binary is built from commit `2357c4a` (Release, Linux x86-64, GCC 16.2) and lives outside the repository in a persistent cache, not in `/tmp`, which is a tmpfs that is wiped on reboot:
 
 ```text
 /home/kai/.cache/gcta-reference-2357c4a/gcta64
-sha256 e0093ccbae36a23dcbf436d03616ca2eac4643170992db96e9bc887203ac46cc
 ```
 
-It was rebuilt on 2026-12-03 after a reboot deleted the previous copy (sha256 `b2fbbaec...`). The hashes differ only because the binary embeds its build timestamp, so a bit-identical rebuild is impossible; the rebuilt binary reproduced all 58 differential scenarios byte-for-byte against the then-current code before it was adopted. To rebuild it, check out `2357c4a` in a separate worktree, configure with `-DGCTA_BUILD_TESTING=OFF`, build the `gcta64` target and confirm that the differential suite passes. Do not replace it with a binary from any other commit.
+A rebuild is not bit-identical because the binary embeds its build timestamp, so a fixed checksum cannot identify it; compare it through the differential suite instead, or pass a local copy's SHA256 through `GCTA_REFERENCE_SHA256` when a specific artifact must be verified. To rebuild it, check out `2357c4a` in a separate worktree, configure with `-DGCTA_BUILD_TESTING=OFF`, build the `gcta64` target and confirm that the differential suite passes. Do not replace it with a binary from any other commit.
 
 The reference must resolve the host `libz` at run time: the commit `2357c4a` build bundles the CPM-fetched zlib through its RUNPATH, whose deflate output differs from the host library's, so a rebuilt reference has to be compared with the differential suite while its `_deps/zlib-build` directory is absent (or stripped from its RUNPATH). The current build links the host `libz` on Unix for the same reason.
 
@@ -275,7 +274,7 @@ Deferred by the user on 2026-11-18; do not suppress the leak report or patch `th
 
 LeakSanitizer reports a 64-byte allocation from `third_party/Pgenlib/PgenReader.cpp:131` in `PgenReader::Load()`. The allocation is held by the local `pgfi_alloc` pointer, while `PgenReader::Close()` has no access to that pointer and cannot release it safely through the existing public interface. Resolving the issue requires permission to patch or update the third-party reader, or approval to redesign the first-party genotype reader.
 
-The current reproduction log is `/tmp/opencode/pgenreader-current-lsan.log`. To reproduce in the configured Linux sanitizer environment:
+To reproduce in the configured Linux sanitizer environment:
 
 ```sh
 cmake --build build/Sanitizer --target gcta64

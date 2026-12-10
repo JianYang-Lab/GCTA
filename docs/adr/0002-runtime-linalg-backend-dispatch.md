@@ -13,16 +13,24 @@ selecting the `gcta::linalg` backend at run time.
   alongside `num_threads`. CPU remains the default for every call site and CLI
   command so all legacy-pinned regression gates stay byte-identical.
 - **No silent fallback**: `src/linalg/BackendDispatch.cpp` dispatches every
-  operator entry point (`gemm`, `syrk_lower`, `make_symmetric`) to either
-  `gcta_linalg::cpu::*` or `gcta_linalg::cuda::*`. CMake always links CPU and
-  selects either the real CUDA backend (`GCTA_ENABLE_CUDA=ON`) or
+  operator entry point (`gemm`, `syrk_lower`, `make_symmetric`,
+  `make_partitioned_grm_accumulator`, `cholesky_inverse`, `symmetric_eigen`) to
+  either `gcta_linalg::cpu::*` or `gcta_linalg::cuda::*`. The real CUDA backend
+  runs BLAS products through cuBLAS and the dense solvers through cuSOLVER
+  (`cusolverDnDpotrf`/`cusolverDnDpotri` for `cholesky_inverse`,
+  `cusolverDnDsyevd` for `symmetric_eigen`). CMake always links CPU and selects
+  either the real CUDA backend (`GCTA_ENABLE_CUDA=ON`) or
   `src/linalg/backends/cuda/CudaStub.cpp` (`GCTA_ENABLE_CUDA=OFF`), with zero
   backend `#ifdef`s in shared code. Requesting `BackendKind::Cuda` in a
   CPU-only build, on a host without a matching CUDA device, or from a command
   path not yet ported to `gcta::linalg` fails loudly with an explicit error.
-- **Strict IEEE FP32**: CUDA BLAS handles use `CUBLAS_PEDANTIC_MATH` (disabling
-  TF32 / automatic precision reduction) so float operators satisfy the same
-  numerical tolerances as CPU operators.
+- **Precision policy**: strict IEEE FP32 CUDA math (`CUBLAS_PEDANTIC_MATH`,
+  disabling TF32 and automatic precision reduction) applies to the FP32
+  kernels, such as the dense and partitioned FP32 accumulation in `grm build`,
+  so they satisfy the same numerical tolerances as the CPU operators. The FP64
+  operators (`ld matrix` GEMM, `cholesky_inverse`, `symmetric_eigen`) run in
+  double precision on CUDA through cuBLAS/cuSOLVER rather than a reduced
+  precision path.
 - **Validation**: Because GPU floating-point reduction order differs from host
   MKL, CUDA paths are validated by per-operator and workflow numerical
   tolerances rather than byte-identity against the CPU reference binary.

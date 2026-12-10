@@ -281,10 +281,10 @@ int main() {
         return 5;
     }
 
-    // The GRM geometry: fastGREML forms the relationship matrix as $XX^T$ over
-    // the standardized marker matrix $X$ with an odd sample count and a wide
-    // marker count. The same product through the linked backend must match the
-    // existing Eigen expression bit-for-bit.
+    // The GRM geometry: the relationship matrix is $XX^T$ over the standardized
+    // marker matrix $X$ with an odd sample count and a wide marker count. The
+    // same product through the linked backend must match the existing Eigen
+    // expression bit-for-bit.
     {
         const Eigen::Index GRM_SAMPLES = 257;
         const Eigen::Index GRM_MARKERS = 96;

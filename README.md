@@ -37,9 +37,9 @@ If you have any bug reports or questions please send an email to Jian Yang at <j
 
 - CMake 3.16 or later for a manual configure; CMake 3.21 or later for `cmake --preset`.
 - Ninja.
-- A C++17 compiler: GCC 7.0 or later, or Clang 8.0 or later.
+- A C++17 compiler: GCC later than 7.0, or Clang later than 8.0.
 - Intel MKL on Linux and Windows; GSL on every non-Windows platform.
-- Python 3 when the tests are built (the default).
+- Python 3.10+ when the tests are built (the default).
 
 Install the plink-ng submodule before configuring:
 
@@ -47,7 +47,7 @@ Install the plink-ng submodule before configuring:
 git submodule update --init
 ```
 
-Most dependencies are fetched by CPM. The current source configuration uses Eigen 3.4.0, Boost 1.86.0, fmt 11.2.0, the zlib 1.3.1 headers, zstd 1.5.6, spdlog 1.15.3, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework.
+Most dependencies are fetched by CPM. The current source configuration uses Eigen 3.4.0, Boost 1.86.0, CLI11 2.7.2, fmt 11.2.0, the zlib 1.3.1 headers, zstr 1.2.0, zstd 1.5.6, spdlog 1.15.3, and the SQLite 3.46.0 amalgamation; spdlog reuses the fetched header-only fmt. On Linux and macOS the executable links the system `libz` at run time instead of the fetched copy, because deflate output differs between zlib implementations and gzip artifacts must stay byte-identical to the differential reference. Linux always requires Intel MKL, including on AArch64; OpenBLAS is not wired as a build backend. On macOS the build uses Apple's Accelerate framework. An optional CUDA backend for `gcta::linalg` is available with `-DGCTA_ENABLE_CUDA=ON` on Linux and Windows with the CUDA Toolkit, `cuBLAS` and `cuSOLVER`, and selected per invocation with `--device cuda`; it is unsupported on macOS.
 
 The build files cover Linux, macOS, and Windows. The regression suite in this checkout is validated on Linux x86-64. macOS arm64 also builds and runs it, with per-platform baselines and the limitations listed in `docs/build/build.md`; Windows requires separate validation.
 
@@ -72,7 +72,7 @@ The executable is generated as `build/Release/gcta64`.
 
 #### Test
 
-Regression tests are enabled by default with `GCTA_BUILD_TESTING=ON` and require Python 3:
+Regression tests are enabled by default with `GCTA_BUILD_TESTING=ON` and require Python 3.10+:
 
 ```sh
 ctest --test-dir build/Release --output-on-failure -j 4
@@ -92,7 +92,7 @@ The script rebuilds `build/Coverage`, runs the complete suite, and writes text, 
 
 The outputs of passed tests are removed when a gate finishes; failed tests keep theirs for debugging. After a plain `ctest` run, `cmake --build build/Release --target test-output-clean` (or `tests/clean_test_output.py --build build/Release`) does the same.
 
-For the AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer run over the integration tests:
+For the AddressSanitizer and UndefinedBehaviorSanitizer run over the integration tests and the unit tests (minus two documented exclusions), plus the LeakSanitizer drivers:
 
 ```sh
 tests/run_sanitizer.sh
@@ -134,8 +134,10 @@ Run `gcta64 --help` for the available commands and `gcta64 <command> --help`
 for family-specific syntax. Commands and options are validated by the typed
 parsers; malformed invocations and the retired raw `--flag` entry fail with an
 explicit error instead of falling back to a legacy dispatcher. See
-[`docs/user/cli_guide.md`](docs/user/cli_guide.md) for the complete command
-tree and option reference.
+[`docs/user/cli_guide.md`](docs/user/cli_guide.md) for the user guide and
+shared option slices, and
+[`docs/development/cli_specs.md`](docs/development/cli_specs.md) for the
+complete per-command option reference.
 
 ## Development overview
 

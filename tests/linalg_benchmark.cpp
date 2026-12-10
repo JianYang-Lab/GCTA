@@ -58,7 +58,7 @@ double run_gemm(Eigen::Index rows, Eigen::Index inner, Eigen::Index cols, const 
 }
 
 /// Benchmark the folded symmetric operator apply on an implicitly built
-/// symmetric matrix of the shared pattern, mirroring the fastGREML storage.
+/// symmetric matrix of the shared pattern in the folded storage layout.
 /// repeats > 1 amortizes one-time operator construction (device upload on CUDA)
 /// across multiple apply calls, matching iterative solves such as BatchCG.
 template <typename Scalar>

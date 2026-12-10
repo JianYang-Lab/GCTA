@@ -1,6 +1,8 @@
 #pragma once
 
-// Device-resident CUDA implementation of the folded symmetric operator.
+// Device-resident CUDA folded symmetric operator for memory-constrained
+// large-sample iterative solves such as BatchCG, not the direct Cholesky REML
+// paths that factor the full matrix when RAM/VRAM suffices.
 #include "CudaRuntime.h"
 
 #include "linalg/ExecutionContext.hpp"

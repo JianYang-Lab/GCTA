@@ -15,7 +15,7 @@
 ## Decisions
 
 - [ADR 0001: layered numerical computation](adr/0001-layered-numerical-computation.md): the CLI → Workflow → Analysis → Operator → Backend/Kernel layering of the numerical core.
-- [ADR 0002: runtime linalg backend dispatch](adr/0002-runtime-linalg-backend-dispatch.md): runtime CPU/CUDA selection on `ExecutionContext` with `GCTA_ENABLE_CUDA`, no silent fallback and strict IEEE FP32.
+- [ADR 0002: runtime linalg backend dispatch](adr/0002-runtime-linalg-backend-dispatch.md): runtime CPU/CUDA selection on `ExecutionContext` across cuBLAS and cuSOLVER with `GCTA_ENABLE_CUDA`, no silent fallback and strict IEEE FP32; it supersedes ADR 0001's link-time backend rule.
 
 ## Repository entry points
 

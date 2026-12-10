@@ -419,8 +419,8 @@ gcta_add_unit_test(data.pheno_covar_internal pheno_covar_internal_test
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
-# The migrated fastGREML operator library: backend-independent solvers and the
-# CPU folded product. The folded kernel parallelizes over OpenMP panels with
+# The linalg operator library: backend-independent solvers and the CPU folded
+# product. The folded kernel parallelizes over OpenMP panels with
 # disjoint output rows, so the results must not depend on the thread count.
 # The environment entries stay unquoted: the helper's quoted re-expansion would
 # escape the separator of a single quoted list into one variable name.
@@ -461,7 +461,7 @@ add_test(NAME linalg.gemm.threads COMMAND gemm_test)
 set_tests_properties(linalg.gemm.threads PROPERTIES
     LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
 
-# The SYRK backend: the same link-time selection as GEMM. The threads variant
+# The SYRK backend: the same run-time backend dispatch as GEMM. The threads variant
 # runs the identical binary with four actual BLAS threads: every check,
 # including the bitwise thread-context self-consistency, must hold under a
 # threaded BLAS configuration.

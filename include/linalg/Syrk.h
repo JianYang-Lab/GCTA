@@ -11,9 +11,9 @@ namespace gcta_linalg {
 /// +\beta\,\mathrm{lower}(\mathrm{output})$, with the input stored $N\times K$
 /// and entered untransposed. The upper triangle of output is never read or
 /// written: the caller decides what it holds. The function is declared here
-/// and defined, instantiated for float and double only, by the linked backend
-/// — the same link-time selection as gemm — so callers never branch on the
-/// backend.
+/// and defined, instantiated for float and double only, by the backend selected
+/// at run time from the ExecutionContext — the same dispatch as gemm — so
+/// callers never branch on the backend.
 ///
 /// All views are column-major host views with padded outer strides allowed.
 /// The output must be square with the input's row count; a mismatch or a

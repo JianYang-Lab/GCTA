@@ -125,6 +125,12 @@ The family parsers reuse the slices in `src/cli/NextOptions.cpp` and
 - **Phenotype input.** `--pheno <file>` and the 1-based `--mpheno <n>` column
   for the phenotype-based analyses.
 - **Runtime.** `--out <prefix>` (required) and `--threads <n>`.
+- **Accelerator.** `--device <cpu|cuda>` (default `cpu`) and `--gpu-id <n>`
+  (default `0`, requires `--device cuda`) select run-time CUDA execution on the
+  commands that support it: `grm build`, `grm pca`, `ld matrix`,
+  `reml univariate` and `reml bivariate`. CUDA requires a build configured with
+  `-DGCTA_ENABLE_CUDA=ON`; a CPU-only build, an unknown device or an invalid
+  GPU id fails loudly instead of falling back to the CPU.
 
 ## Legacy flag to typed command
 

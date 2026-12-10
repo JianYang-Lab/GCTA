@@ -251,12 +251,12 @@ int main() {
         return 1;
     }
 
-    // The GRM geometry: fastGREML forms the relationship matrix as $XX^T$ over
-    // the standardized marker matrix X. The lower triangle through the linked
-    // SYRK must match the existing Eigen expression and the already validated
-    // GEMM within the GEMM test's tolerance, per column tail, across odd, even
-    // and 128-panel shapes; the bitwise invariant is the thread-context
-    // self-consistency checked below.
+    // The GRM geometry: the relationship matrix is $XX^T$ over the standardized
+    // marker matrix X. The lower triangle through the linked SYRK must match
+    // the existing Eigen expression and the already validated GEMM within the
+    // GEMM test's tolerance, per column tail, across odd, even and 128-panel
+    // shapes; the bitwise invariant is the thread-context self-consistency
+    // checked below.
     {
         const gcta_linalg::ExecutionContext context;
         const std::vector<std::pair<Eigen::Index, Eigen::Index>> shapes{{257, 96}, {128, 128}, {129, 65}, {64, 63}};

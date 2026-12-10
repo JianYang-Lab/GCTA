@@ -14,9 +14,9 @@ enum class Transpose { No,
 /// $\mathrm{output}=\alpha\,\mathrm{op}(\mathrm{lhs})\,\mathrm{op}(\mathrm{rhs})
 /// +\beta\,\mathrm{output}$, where op is the identity or the transpose
 /// selected by the Transpose flags. The function is declared here and defined,
-/// instantiated for float and double only, by the linked backend — the same
-/// link-time selection as make_symmetric — so callers never branch on the
-/// backend.
+/// instantiated for float and double only, by the backend selected at run time
+/// from the ExecutionContext — the same dispatch as make_symmetric — so callers
+/// never branch on the backend.
 ///
 /// All views are column-major host views with padded outer strides allowed.
 /// The shapes must satisfy $\mathrm{op}(\mathrm{lhs})\in\mathbb{R}^{m\times k}$,
