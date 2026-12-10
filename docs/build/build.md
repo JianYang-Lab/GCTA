@@ -51,7 +51,7 @@ The installed executable finds bundled libraries through `$ORIGIN/../lib`. MKL a
 
 ## macOS
 
-The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. The configuration expects Homebrew `libomp` under `/opt/homebrew/opt/libomp`; adjust that path for other installations.
+The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. The configuration searches Homebrew `libomp` under `/opt/homebrew/opt/libomp` and `/usr/local/opt/libomp`; set `GCTA_LIBOMP_ROOT` to the prefix of another installation.
 
 ```sh
 brew install cmake ninja libomp gsl clang-format ruff
