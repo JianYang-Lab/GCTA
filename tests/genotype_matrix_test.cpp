@@ -85,6 +85,204 @@ struct Fixture {
     }
 };
 
+// Genotype codes of one marker: -1 is missing and 0, 1, 2 are the hard calls.
+std::vector<int> make_genotype_codes(std::size_t size, int shift) {
+    std::vector<int> codes(size);
+    for (std::size_t i = 0; i < size; i++) {
+        codes[i] = static_cast<int>((i + static_cast<std::size_t>(shift)) % 4) - 1;
+    }
+    return codes;
+}
+
+std::pair<BitRows, BitRows> make_planes(const std::vector<std::vector<int>>& codes) {
+    BitRows first;
+    BitRows second;
+    first.reserve(codes.size());
+    second.reserve(codes.size());
+    for (const std::vector<int>& marker_codes : codes) {
+        BitRow first_row(marker_codes.size());
+        BitRow second_row(marker_codes.size());
+        for (std::size_t i = 0; i < marker_codes.size(); i++) {
+            const int code = marker_codes[i];
+            first_row[i] = code == 2 || code == -1;
+            second_row[i] = code == 1 || code == 2;
+        }
+        first.push_back(std::move(first_row));
+        second.push_back(std::move(second_row));
+    }
+    return {std::move(first), std::move(second)};
+}
+
+// 130 samples: the second word ends at 127, bits 128 and 129 are the used tail
+// of the third word, and the codes at 63, 64 and 65 straddle a word boundary.
+struct WordData {
+    std::vector<int> include_{0, 1, 2, 3};
+    std::vector<int> keep_;
+    std::vector<std::vector<int>> codes_;
+    BitRows snp1_;
+    BitRows snp2_;
+    std::vector<std::vector<float>> geno_dose_;
+    std::vector<std::string> allele1_{"A", "A", "A", "A"};
+    std::vector<std::string> ref_a_{"A", "G", "G", "A"};
+    std::vector<double> mu_{0.25, 0.5, 0.125, 0.75};
+    std::vector<int> sex_;
+    bool dosage_ = false;
+
+    genotype_matrix::Input input() {
+        return {include_, keep_, snp1_, snp2_, geno_dose_, allele1_, ref_a_, mu_, sex_, dosage_};
+    }
+};
+
+WordData make_word_data() {
+    const std::size_t sample_count = 130;
+    WordData data;
+    data.codes_.push_back(make_genotype_codes(sample_count, 0));
+    data.codes_.push_back(make_genotype_codes(sample_count, 1));
+    data.codes_.push_back(make_genotype_codes(sample_count, 2));
+    data.codes_.push_back(std::vector<int>(sample_count, -1));
+    // Missing, heterozygous and both homozygous genotypes on both sides of the
+    // word boundary and in the tail of the last used word.
+    data.codes_[0][62] = 0;
+    data.codes_[0][63] = -1;
+    data.codes_[0][64] = 1;
+    data.codes_[0][65] = 2;
+    data.codes_[0][66] = 0;
+    data.codes_[0][129] = 2;
+    data.codes_[1][62] = 1;
+    data.codes_[1][63] = 2;
+    data.codes_[1][64] = 0;
+    data.codes_[1][65] = -1;
+    data.codes_[1][66] = 2;
+    data.codes_[1][129] = 0;
+    data.codes_[2][63] = 2;
+    data.codes_[2][64] = -1;
+    data.codes_[2][65] = 0;
+    data.codes_[2][66] = 1;
+    std::pair<BitRows, BitRows> planes = make_planes(data.codes_);
+    data.snp1_ = std::move(planes.first);
+    data.snp2_ = std::move(planes.second);
+    data.keep_.resize(sample_count);
+    for (std::size_t i = 0; i < sample_count; i++) data.keep_[i] = static_cast<int>(i);
+    data.sex_.assign(sample_count, 0);
+    return data;
+}
+
+float stored_call(int code, bool counted_is_reference) {
+    return counted_is_reference ? static_cast<float>(code)
+                                : static_cast<float>(2.0 - static_cast<double>(code));
+}
+
+float expected_make_value(int code, bool counted_is_reference, double mu, bool dominance) {
+    if (code < 0) return 1e6f;
+    const float call = stored_call(code, counted_is_reference);
+    if (!dominance) return call;
+    if (call < 0.5) return 0.0f;
+    if (call < 1.5) return static_cast<float>(mu);
+    return static_cast<float>(2.0 * mu - 2.0);
+}
+
+float expected_subset_value(int code, bool counted_is_reference, double mu) {
+    if (code < 0) return 0.0f;
+    const float call = stored_call(code, counted_is_reference);
+    return static_cast<float>(static_cast<double>(call) - mu);
+}
+
+float expected_dominance_subset_value(int code, bool counted_is_reference, double mu) {
+    if (code < 0) return 0.0f;
+    const float call = stored_call(code, counted_is_reference);
+    float value = call;
+    if (value < 0.5) value = 0.0f;
+    else if (value < 1.5) value = static_cast<float>(mu);
+    else value = static_cast<float>(2.0 * mu - 2.0);
+    return static_cast<float>(static_cast<double>(value) - (0.5 * mu * mu));
+}
+
+std::vector<std::vector<float>> expected_make_matrix(const WordData& data, bool dominance) {
+    std::vector<std::vector<float>> expected(data.keep_.size());
+    for (std::size_t i = 0; i < data.keep_.size(); i++) expected[i].resize(data.include_.size());
+    for (std::size_t j = 0; j < data.include_.size(); j++) {
+        const int marker = data.include_[j];
+        const bool counted_is_reference = data.allele1_[marker] == data.ref_a_[marker];
+        const double mu = data.mu_[marker];
+        for (std::size_t i = 0; i < data.keep_.size(); i++) {
+            const int code = data.codes_[marker][data.keep_[i]];
+            expected[i][j] = expected_make_value(code, counted_is_reference, mu, dominance);
+        }
+    }
+    return expected;
+}
+
+std::vector<std::vector<float>> expected_subset_matrix(const WordData& data,
+                                                       const std::vector<int>& snp_indices,
+                                                       bool dominance) {
+    std::vector<std::vector<float>> expected(data.keep_.size());
+    for (std::size_t i = 0; i < data.keep_.size(); i++) expected[i].resize(snp_indices.size());
+    for (std::size_t j = 0; j < snp_indices.size(); j++) {
+        const int marker = data.include_[snp_indices[j]];
+        const bool counted_is_reference = data.allele1_[marker] == data.ref_a_[marker];
+        const double mu = data.mu_[marker];
+        for (std::size_t i = 0; i < data.keep_.size(); i++) {
+            const int code = data.codes_[marker][data.keep_[i]];
+            expected[i][j] = dominance
+                                 ? expected_dominance_subset_value(code, counted_is_reference, mu)
+                                 : expected_subset_value(code, counted_is_reference, mu);
+        }
+    }
+    return expected;
+}
+
+bool test_make_word_layout() {
+    WordData data = make_word_data();
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = genotype_matrix::make(data.input(), genotypes);
+    bool ok = check(have_mis, "word layout make did not report a missing value") &&
+              check_matrix(genotypes, expected_make_matrix(data, false), "word layout make");
+    genotype_matrix::make_dominance(data.input(), genotypes);
+    return ok && check_matrix(genotypes, expected_make_matrix(data, true),
+                              "word layout dominance make");
+}
+
+bool test_make_non_identity_keep() {
+    WordData data = make_word_data();
+    for (std::size_t i = 0; i < data.keep_.size(); i++) {
+        data.keep_[i] = static_cast<int>((i * 37) % data.keep_.size());
+    }
+    Eigen::MatrixXf genotypes;
+    const bool have_mis = genotype_matrix::make(data.input(), genotypes);
+    bool ok = check(have_mis, "non-identity make did not report a missing value") &&
+              check_matrix(genotypes, expected_make_matrix(data, false), "non-identity make");
+    genotype_matrix::make_dominance(data.input(), genotypes);
+    return ok && check_matrix(genotypes, expected_make_matrix(data, true),
+                              "non-identity dominance make");
+}
+
+bool test_subset_word_layout() {
+    WordData data = make_word_data();
+    const std::vector<int> indices{0, 1, 2, 3};
+    Eigen::MatrixXf genotypes;
+    const bool made = genotype_matrix::make_subset(data.input(), indices, false, genotypes);
+    bool ok = check(made, "word layout subset was not built") &&
+              check_matrix(genotypes, expected_subset_matrix(data, indices, false), "word layout subset");
+    genotype_matrix::make_dominance_subset(data.input(), indices, false, genotypes);
+    return ok && check_matrix(genotypes, expected_subset_matrix(data, indices, true),
+                              "word layout dominance subset");
+}
+
+bool test_subset_non_identity_keep() {
+    WordData data = make_word_data();
+    for (std::size_t i = 0; i < data.keep_.size(); i++) {
+        data.keep_[i] = static_cast<int>((i * 37) % data.keep_.size());
+    }
+    const std::vector<int> indices{0, 1, 2, 3};
+    Eigen::MatrixXf genotypes;
+    const bool made = genotype_matrix::make_subset(data.input(), indices, false, genotypes);
+    bool ok = check(made, "non-identity subset was not built") &&
+              check_matrix(genotypes, expected_subset_matrix(data, indices, false), "non-identity subset");
+    genotype_matrix::make_dominance_subset(data.input(), indices, false, genotypes);
+    return ok && check_matrix(genotypes, expected_subset_matrix(data, indices, true),
+                              "non-identity dominance subset");
+}
+
 bool test_make() {
     Fixture fixture;
     Eigen::MatrixXf genotypes;
@@ -545,6 +743,10 @@ int main() {
     ok = test_subset_empty() && ok;
     ok = test_dominance_subset() && ok;
     ok = test_dominance_subset_scaled() && ok;
+    ok = test_make_word_layout() && ok;
+    ok = test_make_non_identity_keep() && ok;
+    ok = test_subset_word_layout() && ok;
+    ok = test_subset_non_identity_keep() && ok;
     if (!ok) return 1;
     std::cout << "genotype_matrix tests passed" << std::endl;
     return 0;

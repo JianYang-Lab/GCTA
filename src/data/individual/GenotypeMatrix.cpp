@@ -1,7 +1,10 @@
 #include "data/individual/GenotypeMatrix.h"
 
+#include "data/individual/GenotypeWordDecoder.hpp"
+
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -88,6 +91,7 @@ bool make_calls(const Input& input, Eigen::MatrixXf& genotypes) {
         }
         clear_dosage_rows(input);
     } else {
+        const bool identity_keep = genotype_word::keep_is_identity(input.keep_);
         #pragma omp parallel for reduction(|| : have_mis)
         for (Eigen::Index j = 0; j < num_markers; j++) {
             const int marker = input.include_[j];
@@ -96,14 +100,37 @@ bool make_calls(const Input& input, Eigen::MatrixXf& genotypes) {
             const BitRow& first = input.snp1_[marker];
             const BitRow& second = input.snp2_[marker];
             float* column = genotypes.col(j).data();
-            for (std::size_t i = 0; i < num_samples; i++) {
-                const int sample = input.keep_[i];
-                if (!first[sample] || second[sample]) {
-                    const float call = oriented_call(static_cast<float>(first[sample] + second[sample]), counted_is_reference);
-                    column[i] = Dominance ? dominance_code(call, freq) : call;
-                } else {
-                    column[i] = 1e6;
-                    have_mis = true;
+            if (identity_keep) {
+                // keep is the identity, so output row i reads bit i: decode one
+                // word of both planes into 64 codes and write the column.
+                const std::size_t last_word = std::min((num_samples + 63) / 64,
+                                                       std::min(first.word_count(), second.word_count()));
+                std::uint8_t codes[64];
+                for (std::size_t word_idx = 0; word_idx < last_word; word_idx++) {
+                    genotype_word::decode_word(first.data()[word_idx], second.data()[word_idx], codes);
+                    const std::size_t base = 64 * word_idx;
+                    const std::size_t count = std::min<std::size_t>(64, num_samples - base);
+                    for (std::size_t lane = 0; lane < count; lane++) {
+                        const std::uint8_t code = codes[lane];
+                        if (code != genotype_word::MISSING_CODE) {
+                            const float call = oriented_call(static_cast<float>(code), counted_is_reference);
+                            column[base + lane] = Dominance ? dominance_code(call, freq) : call;
+                        } else {
+                            column[base + lane] = 1e6f;
+                            have_mis = true;
+                        }
+                    }
+                }
+            } else {
+                for (std::size_t i = 0; i < num_samples; i++) {
+                    const int sample = input.keep_[i];
+                    if (!first[sample] || second[sample]) {
+                        const float call = oriented_call(static_cast<float>(first[sample] + second[sample]), counted_is_reference);
+                        column[i] = Dominance ? dominance_code(call, freq) : call;
+                    } else {
+                        column[i] = 1e6;
+                        have_mis = true;
+                    }
                 }
             }
         }
@@ -248,17 +275,49 @@ bool make_subset(const Input& input, const std::vector<int>& snp_indices,
     for (int j = 0; j < num_markers; j++) {
         matches[j] = reference_matches(input, input.include_[snp_indices[j]]);
     }
-    #pragma omp parallel for
-    for (int i = 0; i < num_samples; i++) {
+    if (genotype_word::keep_is_identity(input.keep_)) {
+        const std::size_t num_stored = input.keep_.size();
+        #pragma omp parallel for
         for (int j = 0; j < num_markers; j++) {
             const int marker_index = input.include_[snp_indices[j]];
-            const int sample = input.keep_[i];
-            if (!input.snp1_[marker_index][sample] || input.snp2_[marker_index][sample]) {
-                if (matches[j]) genotypes(i, j) = input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample];
-                else genotypes(i, j) = 2.0 - (input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample]);
-                genotypes(i, j) -= input.mu_[marker_index];
-            } else {
-                genotypes(i, j) = 0.0;
+            const BitRow& first = input.snp1_[marker_index];
+            const BitRow& second = input.snp2_[marker_index];
+            const double mu = input.mu_[marker_index];
+            const bool counted_is_reference = matches[j] != 0;
+            float* column = genotypes.col(j).data();
+            const std::size_t last_word = std::min((num_stored + 63) / 64,
+                                                   std::min(first.word_count(), second.word_count()));
+            std::uint8_t codes[64];
+            for (std::size_t word_idx = 0; word_idx < last_word; word_idx++) {
+                genotype_word::decode_word(first.data()[word_idx], second.data()[word_idx], codes);
+                const std::size_t base = 64 * word_idx;
+                const std::size_t count = std::min<std::size_t>(64, num_stored - base);
+                for (std::size_t lane = 0; lane < count; lane++) {
+                    const std::uint8_t code = codes[lane];
+                    if (code == genotype_word::MISSING_CODE) {
+                        column[base + lane] = 0.0f;
+                    } else {
+                        const float call = counted_is_reference
+                                               ? static_cast<float>(code)
+                                               : static_cast<float>(2.0 - static_cast<double>(code));
+                        column[base + lane] = static_cast<float>(static_cast<double>(call) - mu);
+                    }
+                }
+            }
+        }
+    } else {
+        #pragma omp parallel for
+        for (int i = 0; i < num_samples; i++) {
+            for (int j = 0; j < num_markers; j++) {
+                const int marker_index = input.include_[snp_indices[j]];
+                const int sample = input.keep_[i];
+                if (!input.snp1_[marker_index][sample] || input.snp2_[marker_index][sample]) {
+                    if (matches[j]) genotypes(i, j) = input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample];
+                    else genotypes(i, j) = 2.0 - (input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample]);
+                    genotypes(i, j) -= input.mu_[marker_index];
+                } else {
+                    genotypes(i, j) = 0.0;
+                }
             }
         }
     }
@@ -286,20 +345,57 @@ bool make_dominance_subset(const Input& input, const std::vector<int>& snp_indic
     for (int j = 0; j < num_markers; j++) {
         matches[j] = reference_matches(input, input.include_[snp_indices[j]]);
     }
-    #pragma omp parallel for
-    for (int i = 0; i < num_samples; i++) {
+    if (genotype_word::keep_is_identity(input.keep_)) {
+        const std::size_t num_stored = input.keep_.size();
+        #pragma omp parallel for
         for (int j = 0; j < num_markers; j++) {
             const int marker_index = input.include_[snp_indices[j]];
-            const int sample = input.keep_[i];
-            if (!input.snp1_[marker_index][sample] || input.snp2_[marker_index][sample]) {
-                if (matches[j]) genotypes(i, j) = input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample];
-                else genotypes(i, j) = 2.0 - (input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample]);
-                if (genotypes(i, j) < 0.5) genotypes(i, j) = 0.0;
-                else if (genotypes(i, j) < 1.5) genotypes(i, j) = input.mu_[marker_index];
-                else genotypes(i, j) = 2.0 * input.mu_[marker_index] - 2.0;
-                genotypes(i, j) -= 0.5 * input.mu_[marker_index] * input.mu_[marker_index];
-            } else {
-                genotypes(i, j) = 0.0;
+            const BitRow& first = input.snp1_[marker_index];
+            const BitRow& second = input.snp2_[marker_index];
+            const double mu = input.mu_[marker_index];
+            const double psq = 0.5 * mu * mu;
+            const bool counted_is_reference = matches[j] != 0;
+            float* column = genotypes.col(j).data();
+            const std::size_t last_word = std::min((num_stored + 63) / 64,
+                                                   std::min(first.word_count(), second.word_count()));
+            std::uint8_t codes[64];
+            for (std::size_t word_idx = 0; word_idx < last_word; word_idx++) {
+                genotype_word::decode_word(first.data()[word_idx], second.data()[word_idx], codes);
+                const std::size_t base = 64 * word_idx;
+                const std::size_t count = std::min<std::size_t>(64, num_stored - base);
+                for (std::size_t lane = 0; lane < count; lane++) {
+                    const std::uint8_t code = codes[lane];
+                    if (code == genotype_word::MISSING_CODE) {
+                        column[base + lane] = 0.0f;
+                        continue;
+                    }
+                    const float call = counted_is_reference
+                                           ? static_cast<float>(code)
+                                           : static_cast<float>(2.0 - static_cast<double>(code));
+                    float value = call;
+                    if (value < 0.5) value = 0.0f;
+                    else if (value < 1.5) value = static_cast<float>(mu);
+                    else value = static_cast<float>(2.0 * mu - 2.0);
+                    column[base + lane] = static_cast<float>(static_cast<double>(value) - psq);
+                }
+            }
+        }
+    } else {
+        #pragma omp parallel for
+        for (int i = 0; i < num_samples; i++) {
+            for (int j = 0; j < num_markers; j++) {
+                const int marker_index = input.include_[snp_indices[j]];
+                const int sample = input.keep_[i];
+                if (!input.snp1_[marker_index][sample] || input.snp2_[marker_index][sample]) {
+                    if (matches[j]) genotypes(i, j) = input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample];
+                    else genotypes(i, j) = 2.0 - (input.snp1_[marker_index][sample] + input.snp2_[marker_index][sample]);
+                    if (genotypes(i, j) < 0.5) genotypes(i, j) = 0.0;
+                    else if (genotypes(i, j) < 1.5) genotypes(i, j) = input.mu_[marker_index];
+                    else genotypes(i, j) = 2.0 * input.mu_[marker_index] - 2.0;
+                    genotypes(i, j) -= 0.5 * input.mu_[marker_index] * input.mu_[marker_index];
+                } else {
+                    genotypes(i, j) = 0.0;
+                }
             }
         }
     }

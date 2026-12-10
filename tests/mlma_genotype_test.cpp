@@ -120,6 +120,89 @@ bool test_hard_recode() {
     return equals(genotypes, expected, "MLMA genotype hard recode buffer differs");
 }
 
+// Genotype codes of one marker: -1 is missing and 0, 1, 2 are the hard calls.
+std::vector<int> make_genotype_codes(std::size_t size, int shift) {
+    std::vector<int> codes(size);
+    for (std::size_t i = 0; i < size; i++) {
+        codes[i] = static_cast<int>((i + static_cast<std::size_t>(shift)) % 4) - 1;
+    }
+    return codes;
+}
+
+std::pair<BitRows, BitRows> make_planes(const std::vector<std::vector<int>>& codes) {
+    BitRows first;
+    BitRows second;
+    first.reserve(codes.size());
+    second.reserve(codes.size());
+    for (const std::vector<int>& marker_codes : codes) {
+        BitRow first_row(marker_codes.size());
+        BitRow second_row(marker_codes.size());
+        for (std::size_t i = 0; i < marker_codes.size(); i++) {
+            const int code = marker_codes[i];
+            first_row[i] = code == 2 || code == -1;
+            second_row[i] = code == 1 || code == 2;
+        }
+        first.push_back(std::move(first_row));
+        second.push_back(std::move(second_row));
+    }
+    return {std::move(first), std::move(second)};
+}
+
+float expected_recode_value(int code, bool counted_is_reference) {
+    if (code < 0) return 1e6f;
+    return counted_is_reference ? static_cast<float>(code)
+                                : static_cast<float>(2.0 - static_cast<double>(code));
+}
+
+bool test_hard_recode_tiles() {
+    // 600 individuals span a full 512-individual tile and a partial one: the
+    // codes at 511, 512 and 513 cross the tile boundary, and 63, 64 and 65
+    // cross a word boundary; 599 is the last stored bit.
+    const std::size_t sample_count = 600;
+    std::vector<std::vector<int>> codes;
+    for (int shift = 0; shift < 5; shift++) codes.push_back(make_genotype_codes(sample_count, shift));
+    codes[0][63] = -1;
+    codes[0][64] = 1;
+    codes[0][65] = 2;
+    codes[0][511] = 0;
+    codes[0][512] = 2;
+    codes[0][513] = -1;
+    codes[0][599] = 1;
+    codes[1][63] = 2;
+    codes[1][64] = 0;
+    codes[1][65] = -1;
+    codes[1][511] = 2;
+    codes[1][512] = -1;
+    codes[1][513] = 1;
+    codes[1][599] = 0;
+
+    const std::pair<BitRows, BitRows> planes = make_planes(codes);
+    std::vector<int> keep(sample_count);
+    for (std::size_t i = 0; i < sample_count; i++) keep[i] = static_cast<int>(i);
+    const std::vector<int> include{0, 1, 2, 3, 4};
+    const std::vector<std::string> allele1{"A", "A", "A", "A", "A"};
+    const std::vector<std::string> ref_a{"A", "G", "A", "G", "A"};
+    std::vector<float> genotypes(sample_count * include.size(), -123.0f);
+    std::vector<std::vector<float>> geno_dose;
+    const std::string log = capture_stdout([&]() {
+        mlma_genotype::recode(genotypes.data(), keep, include, false, geno_dose, planes.first, planes.second,
+                              allele1, ref_a);
+    });
+    if (!check(log == "Recoding genotypes (individual major mode) ...\n",
+               "MLMA genotype tiled recode log differs")) return false;
+
+    std::vector<float> expected(sample_count * include.size());
+    for (std::size_t i = 0; i < sample_count; i++) {
+        for (std::size_t j = 0; j < include.size(); j++) {
+            const int marker = include[j];
+            const bool counted_is_reference = allele1[marker] == ref_a[marker];
+            expected[i * include.size() + j] =
+                expected_recode_value(codes[marker][keep[i]], counted_is_reference);
+        }
+    }
+    return equals(genotypes, expected, "MLMA genotype tiled recode buffer differs");
+}
+
 bool test_hard_standardize() {
     const std::vector<int> keep{3, 0, 2};
     const std::vector<int> include{2, 0, 1};
@@ -255,5 +338,11 @@ bool test_dosage_standardize() {
 } // namespace
 
 int main() {
-    return test_hard_recode() && test_hard_standardize() && test_dosage_recode() && test_dosage_standardize() ? 0 : 1;
+    bool ok = true;
+    ok = test_hard_recode() && ok;
+    ok = test_hard_recode_tiles() && ok;
+    ok = test_hard_standardize() && ok;
+    ok = test_dosage_recode() && ok;
+    ok = test_dosage_standardize() && ok;
+    return ok ? 0 : 1;
 }
