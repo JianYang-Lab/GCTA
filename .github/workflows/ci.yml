@@ -117,12 +117,14 @@ jobs:
         with:
           submodules: recursive
       - name: Install dependencies
-        run: brew install gsl libomp ninja
+        # clang-format and ruff let style.audit register on macOS too.
+        run: brew install clang-format gsl libomp ninja ruff
       - name: Configure
         # The release preset takes MKL_DIR and GCTA_LEGACY_REFERENCE from the
         # environment; both are unset here, so macOS uses Accelerate and the
-        # typed differentials skip their legacy side.
-        run: cmake --preset release
+        # typed differentials skip their legacy side. GCTA_REQUIRE_STYLE_TOOLS
+        # fails the configure when the style tools are missing.
+        run: cmake --preset release -DGCTA_REQUIRE_STYLE_TOOLS=ON
       - name: Build
         run: cmake --build build/Release -j "$(sysctl -n hw.ncpu)"
       - name: Test

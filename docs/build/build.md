@@ -54,7 +54,7 @@ The installed executable finds bundled libraries through `$ORIGIN/../lib`. MKL a
 The build uses Apple Clang and OpenMP. Install the toolchain and the native dependencies with Homebrew, plus `dylibbundler` if you want to package a release. The configuration expects Homebrew `libomp` under `/opt/homebrew/opt/libomp`; adjust that path for other installations.
 
 ```sh
-brew install cmake ninja libomp gsl
+brew install cmake ninja libomp gsl clang-format ruff
 export CPM_SOURCE_CACHE="$HOME/.cache/CPM"   # optional: reuse the CPM package cache
 cmake --preset release
 cmake --build build/Release -j8
@@ -65,7 +65,7 @@ Regression status on macOS arm64 (Apple Clang 21):
 
 - The suite runs on macOS. BLAS-dependent scenarios read per-platform baselines from `tests/baselines/<sys.platform>/` and fall back to the shared baselines when no override exists, and a few unit assertions have Apple-specific forms. `cli.typed_*` differential scenarios skip the legacy side unless `GCTA_LEGACY_REFERENCE` names a reference binary. The test drivers and the benchmark pin the BLAS thread count with `MKL_NUM_THREADS` and, because Accelerate reads neither it nor `OMP_NUM_THREADS`, with `VECLIB_MAXIMUM_THREADS`.
 - Apple builds evaluate the folded operator's panel products through the linked GEMM backend (Accelerate), because Eigen's own vectorized kernels miscompute them with Apple Clang 21; see K23 in `docs/development/known_issues.md`. Non-Apple builds keep the original Eigen expressions.
-- Not available on macOS: the coverage gate (`tests/run_coverage.sh` requires GCC), the sanitizer gate script (`tests/run_sanitizer.sh` requires GCC's libasan and `LD_PRELOAD`), the differential against the pinned Linux reference binary, and the Linux-only `install.runtime` and `analysis.he.perturbed` tests. `style.audit` registers only when `clang-format` and `ruff` are on `PATH`.
+- Not available on macOS: the coverage gate (`tests/run_coverage.sh` requires GCC), the sanitizer gate script (`tests/run_sanitizer.sh` requires GCC's libasan and `LD_PRELOAD`), the differential against the pinned Linux reference binary, and the Linux-only `install.runtime` and `analysis.he.perturbed` tests. `style.audit` registers only when `clang-format` and `ruff` are on `PATH`: install the Homebrew `clang-format`, because the one bundled with the Command Line Tools cannot read `.clang-format`, and configure with `-DGCTA_REQUIRE_STYLE_TOOLS=ON` to fail instead of skipping when they are missing.
 
 `scripts/mac/build.sh` packages the release through the release preset: it stages the installation with `cmake --install --prefix`, so the build directory keeps the configuration the developer gave it, and bundles the runtime libraries with `dylibbundler`. It refuses to archive a package whose bundled libraries require a newer macOS than the executable's deployment target, because the linker only warns about such libraries; build the release package on the oldest supported macOS, or set `GCTA_PACKAGE_MIN_MACOS` to state a higher floor.
 
