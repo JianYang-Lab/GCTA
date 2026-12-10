@@ -22,18 +22,37 @@ add_library(gcta_linalg_cpu STATIC
     ${gcta_host_folded_sources}
     backends/cpu/SyrkCpu.cpp)
 
-# Placeholder CUDA backend target: in Step 1 both OFF and ON use the stub until
-# Step 2 replaces the ON branch with real cuBLAS/CUDA kernels.
-add_library(gcta_linalg_cuda STATIC
-    backends/cuda/CudaStub.cpp)
+# CUDA backend target: real cuBLAS/CUDA kernels when GCTA_ENABLE_CUDA=ON,
+# or the zero-dependency loud-failure stub when OFF.
+if(GCTA_ENABLE_CUDA)
+    add_library(gcta_linalg_cuda STATIC
+        backends/cuda/CudaRuntime.cpp
+        backends/cuda/DeviceFolded.cpp
+        backends/cuda/DeviceKernels.cu
+        backends/cuda/GemmCuda.cpp
+        backends/cuda/SyrkCuda.cpp)
+    target_include_directories(gcta_linalg_cuda PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cuda")
+    target_link_libraries(gcta_linalg_cuda PRIVATE CUDA::cudart CUDA::cublas)
+else()
+    add_library(gcta_linalg_cuda STATIC
+        backends/cuda/CudaStub.cpp)
+endif()
 
 foreach(linalg_target gcta_linalg gcta_linalg_cpu gcta_linalg_cuda)
-    gcta_enable_project_warnings(${linalg_target})
+    if(NOT (GCTA_ENABLE_CUDA AND linalg_target STREQUAL "gcta_linalg_cuda"))
+        gcta_enable_project_warnings(${linalg_target})
+    endif()
     target_include_directories(${linalg_target} PUBLIC ${COMMON_INCLUDES})
     target_include_directories(${linalg_target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(${linalg_target} PUBLIC Eigen3::Eigen)
     target_link_libraries(${linalg_target} PUBLIC gcta::math_abi)
 endforeach()
+if(GCTA_ENABLE_CUDA)
+    # Apply C++ warning flags only to C++ translation units of gcta_linalg_cuda
+    # (nvcc rejects raw -Wshadow/-Wsign-compare without -Xcompiler).
+    target_compile_options(gcta_linalg_cuda PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wshadow -Wsign-compare>)
+endif()
 
 # BackendDispatch.cpp in gcta_linalg calls gcta_linalg::cpu::* and
 # gcta_linalg::cuda::*. Placing both backend archives behind gcta_linalg keeps

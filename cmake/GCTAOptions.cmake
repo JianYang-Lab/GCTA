@@ -63,6 +63,19 @@ option(GCTA_GRM_SYRK "Use lower-triangular SYRK for the typed GRM product; low-b
 # the default; when OFF, requesting BackendKind::Cuda fails loudly through
 # CudaStub.cpp with zero CUDA dependency.
 option(GCTA_ENABLE_CUDA "Build the optional CUDA backend for gcta::linalg (Linux/Windows with CUDA Toolkit)" OFF)
+if(GCTA_ENABLE_CUDA)
+    if(APPLE)
+        message(FATAL_ERROR "GCTA_ENABLE_CUDA is not supported on macOS")
+    endif()
+    # Default to the local GPU architecture when the user did not specify one.
+    if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+        set(CMAKE_CUDA_ARCHITECTURES native CACHE STRING "Target CUDA architectures")
+    endif()
+    set(CMAKE_CUDA_STANDARD 17)
+    set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+    enable_language(CUDA)
+    find_package(CUDAToolkit REQUIRED)
+endif()
 
 # Shared warning policy for every project target. Defined here because it is
 # applied by cmake/GCTAModule.cmake, src/linalg/CMakeLists.txt and

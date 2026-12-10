@@ -479,3 +479,14 @@ gcta_add_unit_test(linalg.dispatch linalg_dispatch_test
     LIBRARIES gcta_linalg
     MATH
     ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+if(GCTA_ENABLE_CUDA)
+    target_compile_definitions(linalg_dispatch_test PRIVATE GCTA_CUDA_ENABLED=1)
+
+    # CUDA backend operator suite: validates strict-FP32/FP64 GEMM, SYRK (with
+    # upper-triangle sentinel protection), device-resident folded apply and
+    # BatchCG convergence on an actual CUDA device.
+    gcta_add_unit_test(linalg.cuda.operators linalg_cuda_test
+        LIBRARIES gcta_linalg
+        MATH
+        ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+endif()
