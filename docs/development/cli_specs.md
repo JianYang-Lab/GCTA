@@ -18,7 +18,7 @@ The contract is the same for every family unless a section says otherwise.
 - An option that cannot take effect on an action is a usage error, never a warning or a silent no-op; legacy no-ops are not carried.
 - Option names are lower-kebab-case. A legacy family prefix is dropped when the command word already carries it (`--reml-alg` → `--algorithm`, `--mlma-subtract-grm` → `--subtract-grm`); established names without a prefix (`--pheno`, `--grm`, `--dc`) stay unchanged.
 - Every explicit real value, including positional cutoffs and every member of a list option, must be finite: NaN and either infinity are usage errors.
-- `--threads <n>` is an integer in `[1, 1000]`, default `OMP_NUM_THREADS`, otherwise 1. `--verbose` prints the `Peak memory: <mem> GB; Virtual memory: <vmem> GB.` report after a successful run, never for help or a usage error.
+- `--threads <n>` is an integer in `[1, 1000]`, default `OMP_NUM_THREADS`, otherwise 1. It bounds the OpenMP threads; the Accelerate BLAS of the macOS build follows `VECLIB_MAXIMUM_THREADS` instead. `--verbose` prints the `Peak memory: <mem> GB; Virtual memory: <vmem> GB.` report after a successful run, never for help or a usage error.
 - A window named `--window-kb` is given in kb; the runner performs the single multiplication to bp.
 
 ## Shared option slices
