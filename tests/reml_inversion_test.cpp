@@ -1,12 +1,18 @@
 #include "analysis/reml/REMLInversion.h"
 
+#include "infra/Logger.h"
+
 #include <Eigen/Dense>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
 #include <initializer_list>
 #include <iostream>
+#include <iterator>
+#include <string>
 #include <vector>
 
 namespace {
@@ -370,6 +376,27 @@ bool run_all(double tolerance) {
            test_projections<Scalar>(tolerance);
 }
 
+// A CUDA run leaves the device in exactly one step: a V that is not positive
+// definite is inverted with LU on the CPU. That step must reach the log, and
+// the CPU backend has nothing to report.
+bool check_lu_fallback_note() {
+    const std::filesystem::path log_path = std::filesystem::temp_directory_path() / "gcta_reml_lu_fallback_note.log";
+    std::filesystem::remove(log_path);
+    LOGGER.open(log_path.string());
+    reml_inversion::note_lu_fallback(gcta_linalg::ExecutionContext{});
+    gcta_linalg::ExecutionContext cuda_context;
+    cuda_context.backend = gcta_linalg::BackendKind::Cuda;
+    reml_inversion::note_lu_fallback(cuda_context);
+    LOGGER.close();
+    std::ifstream stream(log_path);
+    const std::string contents((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    std::filesystem::remove(log_path);
+    const std::string note = "the CUDA backend inverts V with Cholesky only, so this LU inversion runs on the CPU.";
+    const auto first = contents.find(note);
+    return check(first != std::string::npos, "LU fallback note is missing for the CUDA backend") &&
+           check(contents.find(note, first + 1) == std::string::npos, "LU fallback note count differs");
+}
+
 } // namespace
 
 int main() {
@@ -382,5 +409,7 @@ int main() {
         std::cerr << "double REML inversion checks failed" << std::endl;
         passed = false;
     }
+    // Opens and closes the shared log, so it runs after every other check.
+    if (!check_lu_fallback_note()) passed = false;
     return passed ? 0 : 1;
 }

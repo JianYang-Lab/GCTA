@@ -24,6 +24,10 @@ selecting the `gcta::linalg` backend at run time.
   backend `#ifdef`s in shared code. Requesting `BackendKind::Cuda` in a
   CPU-only build, on a host without a matching CUDA device, or from a command
   path not yet ported to `gcta::linalg` fails loudly with an explicit error.
+  One host detour is logged instead of rejected: REML inverts V with Cholesky
+  on the device, and a V that is not positive definite takes the LU sequence,
+  which only the CPU implements (`reml_inversion::note_lu_fallback` writes a
+  warning for every such inversion).
 - **Precision policy**: strict IEEE FP32 CUDA math (`CUBLAS_PEDANTIC_MATH`,
   disabling TF32 and automatic precision reduction) applies to the FP32
   kernels, such as the dense and partitioned FP32 accumulation in `grm build`,

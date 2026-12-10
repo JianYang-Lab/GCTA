@@ -255,7 +255,7 @@ Solver options (`RemlSolverOptions`, both actions):
 | `--force-converge`, `--allow-no-converge`, `--amzvc` | flags | off | `force_converge_`, `no_converge_`, `allow_constrained_run_` |
 | `--pred-rand`, `--cvblup` | flags | off | `predict_random_effects_`, `cross_validation_` |
 | `--est-fix`, `--est-fix-varcov` | flags | off | `estimate_fixed_effects_`, `estimate_fixed_effect_variance_` |
-| `--device <cpu\|cuda>` | `cpu`, `cuda` | `cpu` | `inversion_.execution_context_.backend` (`cuda` runs Cholesky $V^{-1}$ through cuSOLVER; rejected with `--within-family` or `--inversion > 1`) |
+| `--device <cpu\|cuda>` | `cpu`, `cuda` | `cpu` | `inversion_.execution_context_.backend` (`cuda` runs Cholesky $V^{-1}$ through cuSOLVER; rejected with `--within-family` or `--inversion > 1`; a V that is not positive definite is inverted with LU on the CPU and each such inversion logs a warning) |
 | `--gpu-id <n>` | integer ≥ 0 | `0` | `inversion_.execution_context_.device_id` (requires `--device cuda`) |
 
 Univariate-only options:

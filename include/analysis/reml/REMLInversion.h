@@ -19,6 +19,11 @@ struct Policy {
     gcta_linalg::ExecutionContext execution_context_;
 };
 
+// Logs the one step of a CUDA run that leaves the device: the backend inverts
+// V with Cholesky only, so a V that is not positive definite (or a method that
+// selects LU) is inverted on the CPU. The CPU backend has nothing to report.
+void note_lu_fallback(const gcta_linalg::ExecutionContext& execution_context);
+
 template <typename Scalar>
 bool invert_v(const std::vector<Matrix<Scalar>>& components,
               const std::vector<int>& component_indices, int sample_count,

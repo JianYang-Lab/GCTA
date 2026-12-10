@@ -32,6 +32,8 @@ bool invert_square(reml_inversion::Matrix<Scalar>& matrix, double& logdet, int& 
             }
             method = INVmethod::InvLu;
         }
+        // Reached with a method other than Cholesky: on CUDA this runs on the CPU.
+        reml_inversion::note_lu_fallback(execution_context);
         return square_matrix_inverse(target, logdet, rank, method);
     };
 
@@ -46,6 +48,11 @@ bool invert_square(reml_inversion::Matrix<Scalar>& matrix, double& logdet, int& 
 }
 
 } // namespace
+
+void reml_inversion::note_lu_fallback(const gcta_linalg::ExecutionContext& execution_context) {
+    if (execution_context.backend != gcta_linalg::BackendKind::Cuda) return;
+    LOGGER.w(0, "the CUDA backend inverts V with Cholesky only, so this LU inversion runs on the CPU.");
+}
 
 template <typename Scalar>
 bool reml_inversion::invert_v(const std::vector<Matrix<Scalar>>& components,

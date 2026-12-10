@@ -3,6 +3,7 @@
 #include "analysis/reml/BivariateREML.h"
 
 #include "analysis/reml/REMLBending.h"
+#include "analysis/reml/REMLInversion.h"
 
 #include "infra/Logger.h"
 
@@ -399,6 +400,8 @@ bool bivariate_reml::invert_v(const Components<Scalar>& sparse_components,
         }
     }
     if (method == 1) {
+        // Cholesky failed above or the method selected LU, which only the CPU implements.
+        reml_inversion::note_lu_fallback(execution_context);
         if (!comput_inverse_logdet_lu(inverse, logdet)) LOGGER.e(0, "the variance-covariance matrix V is not invertible.");
     }
     return true;
