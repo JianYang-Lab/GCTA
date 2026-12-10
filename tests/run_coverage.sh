@@ -4,6 +4,13 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="${1:-${ROOT}/build/Coverage}"
+# An absolute path: on macOS the profile directory reaches every test process
+# through LLVM_PROFILE_FILE, and each test runs in its own working directory,
+# so a relative BUILD would scatter the profiles under the test outputs.
+case "${BUILD}" in
+    /*) ;;
+    *) BUILD="${PWD}/${BUILD}" ;;
+esac
 BUILD_JOBS="${BUILD_JOBS:-8}"
 # Correctness tests are independent and use one work directory per test, so they
 # run in parallel; performance measurements must never run in parallel.
@@ -49,6 +56,14 @@ fi
 # The build path comes from an argument or the environment, so validate it
 # before removing the tree: a typo such as BUILD=/ or BUILD=${ROOT} must not
 # delete the source checkout or a home directory.
+
+# The canonical absolute path of $1, which need not exist yet: what GNU
+# realpath -m returns. macOS ships a realpath without -m, so the gate cannot
+# rely on the GNU one being first on PATH.
+resolve_path() {
+    python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"
+}
+
 validate_build_directory() {
     local build="$1"
     if [[ -z "${build}" ]]; then
@@ -56,9 +71,9 @@ validate_build_directory() {
         exit 1
     fi
     local resolved resolved_root resolved_home
-    resolved="$(realpath -m "${build}")"
-    resolved_root="$(realpath -m "${ROOT}")"
-    resolved_home="$(realpath -m "${HOME}")"
+    resolved="$(resolve_path "${build}")"
+    resolved_root="$(resolve_path "${ROOT}")"
+    resolved_home="$(resolve_path "${HOME}")"
     case "${resolved}" in
         / | "${resolved_home}" | "${resolved_root}")
             echo "Refusing to remove protected path: ${resolved}" >&2
@@ -80,10 +95,12 @@ validate_build_directory "${BUILD}"
 
 cmake -E remove_directory "${BUILD}"
 if [[ -n "${1:-}" ]]; then
+    # The ${name+...} guard keeps an empty CMAKE_ARGS (no MKL_DIR, no reference)
+    # legal under set -u: Apple's bash 3.2 reports an empty array as unbound.
     cmake -S "${ROOT}" -B "${BUILD}" -G Ninja \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
         -DGCTA_COVERAGE=ON \
-        "${CMAKE_ARGS[@]}"
+        ${CMAKE_ARGS[@]+"${CMAKE_ARGS[@]}"}
 else
     # Default directory: configure through the coverage preset so the script
     # cannot drift from the manual preset configuration. The script may be
