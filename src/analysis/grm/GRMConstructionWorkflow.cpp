@@ -38,7 +38,6 @@ void GRMConstructionWorkflow::run() {
     grm_builder::Input input{geno_, grm_, grm_n_, include_, keep_, mu_, sd_snp,
                              options_.dominance_, options_.xchr_, options_.inbred_, options_.output_binary_, options_.method_,
                              options_.association_only_, options_.diagonal_f3_, have_mis, dosage_flag_, fid_, pid_, out_};
-    const gcta_linalg::ExecutionContext context;
-    grm_builder::build(context, input);
+    grm_builder::build(options_.execution_context_, input);
     out_ = out_buf;
 }

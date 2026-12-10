@@ -22,13 +22,23 @@
 
 #include "infra/Logger.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <iostream>
 #include <ostream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace {
+
+gcta_linalg::ExecutionContext grm_execution_context(const cli::GrmCommand& command) {
+    gcta_linalg::ExecutionContext context;
+    context.backend = command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    context.device_id = command.gpu_id_;
+    return context;
+}
 
 void configure_ld_matrix(const cli::LdCommand& command) {
     configure_reference_input(command.input_, command.maf_given_ ? command.input_.maf_ : 0.0,
@@ -167,8 +177,13 @@ void run_grm_command(const cli::GrmCommand& command) {
         options.association_only_ = false;
         options.diagonal_f3_ = command.diagonal_f3_;
         options.subpopulation_file_ = command.subpopulation_file_;
-        GRMConstructionWorkflow workflow(std::move(genotype_data), std::move(options));
-        workflow.run();
+        options.execution_context_ = grm_execution_context(command);
+        try {
+            GRMConstructionWorkflow workflow(std::move(genotype_data), std::move(options));
+            workflow.run();
+        } catch (const std::exception& error) {
+            LOGGER.e(0, error.what());
+        }
         return;
     }
 
@@ -239,9 +254,14 @@ void run_grm_command(const cli::GrmCommand& command) {
     options.association_only_ = false;
     options.diagonal_f3_ = command.diagonal_f3_;
     options.subpopulation_file_ = command.subpopulation_file_;
+    options.execution_context_ = grm_execution_context(command);
 
-    GRMConstructionWorkflow workflow(std::move(genotype_data), std::move(options));
-    workflow.run();
+    try {
+        GRMConstructionWorkflow workflow(std::move(genotype_data), std::move(options));
+        workflow.run();
+    } catch (const std::exception& error) {
+        LOGGER.e(0, error.what());
+    }
 }
 
 int cli::run_next_ld(int argc, char* argv[]) {

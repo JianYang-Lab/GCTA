@@ -2002,6 +2002,21 @@
               ],
               "default": null,
               "config": "subpopulation_file_ (FID, IID, label rows); empty standardizes on the whole sample"
+            },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda"
+              ],
+              "default": "cpu",
+              "config": "device_ -> ExecutionContext::backend; cpu stays default and cuda runs on the CUDA backend (loud error when GCTA_ENABLE_CUDA is off or in v2 mode)"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "gpu_id_ -> ExecutionContext::device_id; requires --device cuda"
             }
           },
           "conditional_conflicts": [
@@ -3268,6 +3283,21 @@
               ],
               "default": null,
               "config": "subpopulation_file_; legacy workflow only, rejected in v2 mode"
+            },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda"
+              ],
+              "default": "cpu",
+              "config": "device_; dense workflow only, --device cuda is rejected in v2 mode"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "gpu_id_; requires --device cuda"
             },
             "--output-format": {
               "values": [

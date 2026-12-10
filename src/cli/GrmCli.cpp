@@ -121,6 +121,10 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
     build->add_option("--xchr-dc", command.xchr_dosage_compensation_,
                       "X-chromosome dosage compensation: 0 none, 1 full")
         ->check(CLI::IsMember({0, 1}));
+    build->add_option("--device", command.device_, "Compute device for dense GRM construction: cpu or cuda")
+        ->check(CLI::IsMember({"cpu", "cuda"}));
+    build->add_option("--gpu-id", command.gpu_id_, "CUDA device index (used with --device cuda)")
+        ->check(CLI::NonNegativeNumber);
 
     auto* convert = app.add_subcommand("convert", "Convert one GRM between binary and gzip formats");
     add_out_option(*convert, command.runtime_);
@@ -282,6 +286,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                     break;
                 }
             }
+            if (error.empty() && command.device_ == "cuda") {
+                error = "--device cuda is not yet supported with --part, --sparse-cutoff, BGEN or PGEN input";
+            }
             if (error.empty() && command.input_.has_bgen_input() &&
                 command.input_.sample_file_.empty()) {
                 error = "--bgen and --mbgen require the sample information file: pass --sample <file>";
@@ -309,6 +316,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
                     break;
                 }
             }
+        }
+        if (error.empty() && build->get_option("--gpu-id")->count() > 0 && command.device_ != "cuda") {
+            error = "--gpu-id requires --device cuda";
         }
     } else if (used == convert) {
         command.action_ = GrmAction::Convert;

@@ -39,7 +39,7 @@ Module groups (see Build rules for the target list):
 - `analysis/simulation` (`gcta_analysis_simulation`): GWAS and trait simulation.
 - `analysis/stat` (`gcta_stat`): shared statistical helpers (`stat_lib`, `distributions`, `linear_regression`, `liability_scale`).
 - `infra` (`gcta_infra`): the spdlog-backed `Logger`, string/vector/file utilities (`string_utils`, `vector_utils`, `file_utils`), system and memory information, the numeric backend (`numeric_backend.h`, with the per-OS and per-backend implementations described under Platform-specific code), matrix inversion and the zlib stream wrapper.
-- `linalg` (`gcta_linalg`, `gcta_linalg_cpu`): the backend-independent operator layer and the CPU backend kernels, selected at link time by the final composition.
+- `linalg` (`gcta_linalg`, `gcta_linalg_cpu`, `gcta_linalg_cuda`): the backend-independent operator layer and runtime dispatcher plus the CPU backend (always linked) and the optional CUDA backend (`GCTA_ENABLE_CUDA=ON`, or loud-failure stub when `OFF`; see ADR 0002).
 
 The PC-adjustment workflow still shares the legacy summary-statistics support, and the statistical helpers in `analysis/stat` and the string helpers in `infra/string_utils.h` have not been consolidated with the shared data modules; do not replace them merely for architectural symmetry.
 
@@ -89,7 +89,7 @@ The module targets are:
 | Target | Sources |
 |---|---|
 | `gcta_infra` | all of `src/infra` |
-| `gcta_linalg`, `gcta_linalg_cpu` | the operator layer and the CPU backend (`src/linalg`) |
+| `gcta_linalg`, `gcta_linalg_cpu`, `gcta_linalg_cuda` | the operator layer/dispatcher, CPU backend and optional CUDA backend (`src/linalg`) |
 | `gcta_data` | `src/data/individual` formats and helpers, `Pheno`/`Marker`/`Covar`, `src/data/summary` |
 | `gcta_stat` | `src/analysis/stat` |
 | `gcta_workflows` | every `*Workflow.cpp` orchestration source |

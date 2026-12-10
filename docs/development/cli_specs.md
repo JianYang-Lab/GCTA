@@ -161,6 +161,8 @@ Input is exactly one genotype source: `--bfile`, `--mbfile`, a MACH/BEAGLE dosag
 | `--output-format <f>` | `binary` \| `gz` | `binary` | `output_binary_` | workflow |
 | `--subpopulation-file <file>` | file | unset | `subpopulation_file_` | workflow |
 | `--rm-high-ld <x>` | real, `(0, 1)` exclusive | unset (−1) | `GenotypeData` construction cutoff | workflow |
+| `--device <cpu\|cuda>` | `cpu`, `cuda` | `cpu` | `ExecutionContext::backend` (`cuda` requires a `GCTA_ENABLE_CUDA=ON` build; rejected in v2 mode) | workflow |
+| `--gpu-id <n>` | integer ≥ 0 | `0` | `ExecutionContext::device_id` (requires `--device cuda`) | workflow |
 | `--part <total> <index>` | two integers `>= 1`, `index <= total` | unset | `num_parts_`, `part_` | v2 |
 | `--sparse-cutoff [<x>]` | bare flag or one finite real | `0.05` (bare) | `sparse_`, `sparse_cutoff_` | v2 |
 | `--geno <rate>` | finite `[0, 1]` | `1.0` | `geno_rate_` | v2 |
@@ -170,7 +172,7 @@ Input is exactly one genotype source: `--bfile`, `--mbfile`, a MACH/BEAGLE dosag
 - `--xchr` and `--dominance` are mutually exclusive; legacy hard-errored at runtime after the log opened.
 - `--f3-diagonal` keeps the binary writer and `--f3-diagonal --output-format gz` selects the gzip writer; legacy resolved the pair by trigger order.
 - `--subpopulation-file` standardizes within subpopulations for algorithm 0 only; algorithm 1 silently keeps the whole-sample standardization, as in legacy.
-- v2 mode (`--part` or `--sparse-cutoff`) rejects `--inbred`, `--f3-diagonal`, `--subpopulation-file`, `--rm-high-ld` and `--output-format gz`; `--geno`, `--autosome-num` and `--xchr-dc` are usage errors without v2 mode. Invalid partition geometry is rejected at parse time.
+- v2 mode (`--part` or `--sparse-cutoff`) rejects `--inbred`, `--f3-diagonal`, `--subpopulation-file`, `--rm-high-ld`, `--device cuda` and `--output-format gz`; `--geno`, `--autosome-num` and `--xchr-dc` are usage errors without v2 mode; `--gpu-id` requires `--device cuda`. Invalid partition geometry is rejected at parse time.
 - v2 chromosome rule: an additive or dominance run pins the autosome span and keeps an explicit `--chr` only inside `1..--autosome-num`; an X-chromosome run keeps the explicit selections; `--autosome` with an `--chr` outside the autosomes is a usage error (legacy resolved it by argv order).
 - `--sparse-cutoff` has no range beyond finiteness: the legacy spelling compares raw GRM values against it.
 

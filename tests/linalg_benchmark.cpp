@@ -34,11 +34,11 @@ double checksum_of(const gcta_linalg::MatrixView<const Scalar>& view) {
     return total;
 }
 
-/// Benchmark output = lhs * rhs through the linked GEMM backend on Buffer/View
-/// storage. The context pins the Operator-owned thread count; vendor BLAS
-/// threading follows the process environment set by the driver.
+/// Benchmark output = lhs * rhs through the selected GEMM backend on Buffer/View
+/// storage. The context pins the backend, device and Operator-owned thread count;
+/// vendor BLAS threading follows the process environment set by the driver.
 template <typename Scalar>
-double run_gemm(Eigen::Index rows, Eigen::Index inner, Eigen::Index cols, int context_threads) {
+double run_gemm(Eigen::Index rows, Eigen::Index inner, Eigen::Index cols, const gcta_linalg::ExecutionContext& context) {
     gcta_linalg::Buffer<Scalar> lhs(rows, inner);
     gcta_linalg::Buffer<Scalar> rhs(inner, cols);
     gcta_linalg::Buffer<Scalar> output(rows, cols);
@@ -52,7 +52,6 @@ double run_gemm(Eigen::Index rows, Eigen::Index inner, Eigen::Index cols, int co
             rhs.view()(row, col) = pattern_value<Scalar>(row, col + rows);
         }
     }
-    const gcta_linalg::ExecutionContext context{context_threads};
     gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<Scalar>(lhs.view()),
                       gcta_linalg::ConstMatrixView<Scalar>(rhs.view()), output.view());
     return checksum_of(gcta_linalg::ConstMatrixView<Scalar>(output.view()));
@@ -60,8 +59,11 @@ double run_gemm(Eigen::Index rows, Eigen::Index inner, Eigen::Index cols, int co
 
 /// Benchmark the folded symmetric operator apply on an implicitly built
 /// symmetric matrix of the shared pattern, mirroring the fastGREML storage.
+/// repeats > 1 amortizes one-time operator construction (device upload on CUDA)
+/// across multiple apply calls, matching iterative solves such as BatchCG.
 template <typename Scalar>
-double run_folded_apply(Eigen::Index num_samples, Eigen::Index rhs_cols, int context_threads) {
+double run_folded_apply(Eigen::Index num_samples, Eigen::Index rhs_cols, const gcta_linalg::ExecutionContext& context,
+                        int repeats) {
     const Eigen::Index half = (num_samples + 1) / 2;
     Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> packed = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Zero(half, half);
     Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> cross = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Zero(half, half);
@@ -88,21 +90,25 @@ double run_folded_apply(Eigen::Index num_samples, Eigen::Index rhs_cols, int con
         }
     }
     const auto folded_operator =
-        gcta_linalg::make_symmetric(std::move(packed), std::move(cross), std::move(diagonal));
-    const gcta_linalg::ExecutionContext context{context_threads};
-    const auto product = folded_operator->apply(context, rhs);
+        gcta_linalg::make_symmetric(context, std::move(packed), std::move(cross), std::move(diagonal));
     double total = 0.0;
-    for (Eigen::Index col = 0; col < product.cols(); ++col) {
-        for (Eigen::Index row = 0; row < product.rows(); ++row) {
-            total += static_cast<double>(product(row, col));
+    for (int iter = 0; iter < repeats; ++iter) {
+        const auto product = folded_operator->apply(context, rhs);
+        if (iter == repeats - 1) {
+            for (Eigen::Index col = 0; col < product.cols(); ++col) {
+                for (Eigen::Index row = 0; row < product.rows(); ++row) {
+                    total += static_cast<double>(product(row, col));
+                }
+            }
         }
     }
     return total;
 }
 
 /// Parse the fixed keyword/value command line of a one-operation run.
-bool parse_options(int argc, char** argv, std::string* operator_name, std::string* precision, Eigen::Index* rows,
-                   Eigen::Index* inner, Eigen::Index* cols, int* context_threads) {
+bool parse_options(int argc, char** argv, std::string* operator_name, std::string* precision, std::string* backend,
+                   int* device_id, Eigen::Index* rows, Eigen::Index* inner, Eigen::Index* cols, int* context_threads,
+                   int* repeats) {
     for (int arg = 1; arg < argc; arg += 2) {
         if (arg + 1 >= argc) {
             std::cerr << "missing value for " << argv[arg] << '\n';
@@ -115,6 +121,10 @@ bool parse_options(int argc, char** argv, std::string* operator_name, std::strin
                 *operator_name = value;
             } else if (key == "--precision") {
                 *precision = value;
+            } else if (key == "--backend") {
+                *backend = value;
+            } else if (key == "--device-id") {
+                *device_id = std::stoi(value);
             } else if (key == "--rows") {
                 *rows = std::stoll(value);
             } else if (key == "--inner") {
@@ -123,6 +133,8 @@ bool parse_options(int argc, char** argv, std::string* operator_name, std::strin
                 *cols = std::stoll(value);
             } else if (key == "--context-threads") {
                 *context_threads = std::stoi(value);
+            } else if (key == "--repeats") {
+                *repeats = std::stoi(value);
             } else {
                 std::cerr << "unknown option " << key << '\n';
                 return false;
@@ -140,11 +152,15 @@ bool parse_options(int argc, char** argv, std::string* operator_name, std::strin
 int main(int argc, char** argv) {
     std::string operator_name = "gemm";
     std::string precision = "float";
+    std::string backend = "cpu";
+    int device_id = 0;
     Eigen::Index rows = 1024;
     Eigen::Index inner = 1024;
     Eigen::Index cols = 256;
     int context_threads = 0;
-    if (!parse_options(argc, argv, &operator_name, &precision, &rows, &inner, &cols, &context_threads)) {
+    int repeats = 1;
+    if (!parse_options(argc, argv, &operator_name, &precision, &backend, &device_id, &rows, &inner, &cols,
+                       &context_threads, &repeats)) {
         return 2;
     }
     if (operator_name != "gemm" && operator_name != "folded_apply") {
@@ -155,24 +171,33 @@ int main(int argc, char** argv) {
         std::cerr << "unknown precision: " << precision << '\n';
         return 2;
     }
-    if (rows < 1 || inner < 1 || cols < 1) {
-        std::cerr << "dimensions must be positive\n";
+    if (backend != "cpu" && backend != "cuda") {
+        std::cerr << "unknown backend: " << backend << '\n';
         return 2;
     }
-    if (context_threads < 0) {
-        std::cerr << "context threads must not be negative\n";
+    if (rows < 1 || inner < 1 || cols < 1 || repeats < 1) {
+        std::cerr << "dimensions and repeats must be positive\n";
         return 2;
     }
+    if (context_threads < 0 || device_id < 0) {
+        std::cerr << "context threads and device_id must not be negative\n";
+        return 2;
+    }
+    gcta_linalg::ExecutionContext context;
+    context.num_threads = context_threads;
+    context.backend = backend == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    context.device_id = device_id;
+
     double checksum = 0.0;
     if (precision == "float") {
-        checksum = operator_name == "gemm" ? run_gemm<float>(rows, inner, cols, context_threads)
-                                           : run_folded_apply<float>(rows, cols, context_threads);
+        checksum = operator_name == "gemm" ? run_gemm<float>(rows, inner, cols, context)
+                                           : run_folded_apply<float>(rows, cols, context, repeats);
     } else {
-        checksum = operator_name == "gemm" ? run_gemm<double>(rows, inner, cols, context_threads)
-                                           : run_folded_apply<double>(rows, cols, context_threads);
+        checksum = operator_name == "gemm" ? run_gemm<double>(rows, inner, cols, context)
+                                           : run_folded_apply<double>(rows, cols, context, repeats);
     }
-    std::cout << "linalg_benchmark operator=" << operator_name << " precision=" << precision << " rows=" << rows
-              << " inner=" << inner << " cols=" << cols << " context_threads=" << context_threads
-              << " checksum=" << std::setprecision(9) << checksum << '\n';
+    std::cout << "linalg_benchmark operator=" << operator_name << " precision=" << precision << " backend=" << backend
+              << " rows=" << rows << " inner=" << inner << " cols=" << cols << " repeats=" << repeats
+              << " context_threads=" << context_threads << " checksum=" << std::setprecision(9) << checksum << '\n';
     return 0;
 }

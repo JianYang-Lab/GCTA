@@ -2,6 +2,8 @@
 
 #include "data/individual/GenotypeData.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <string>
 
 // Terminal driver for building a GRM from the loaded genotype data. It takes
@@ -18,6 +20,7 @@ class GRMConstructionWorkflow : public GenotypeData {
         bool association_only_ = false;
         bool diagonal_f3_ = false;
         std::string subpopulation_file_;
+        gcta_linalg::ExecutionContext execution_context_;
     };
 
     GRMConstructionWorkflow(GenotypeData&& data, Options options);

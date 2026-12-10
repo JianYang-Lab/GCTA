@@ -37,6 +37,8 @@ Run the regression tests:
 ctest --test-dir build/Release --output-on-failure -j 4
 ```
 
+Configure with `-DGCTA_ENABLE_CUDA=ON` (Linux/Windows with CUDA Toolkit and `cuBLAS`) to compile the optional GPU backend for `gcta::linalg` (selectable at run time with `--device cuda`, e.g. on `gcta64 grm build`). The default remains `GCTA_ENABLE_CUDA=OFF` with zero CUDA dependencies.
+
 Configure with `-DGCTA_LEGACY_REFERENCE=<pinned gcta64>` to also register the differential tests against a reference binary. Two further gates exist: `tests/run_coverage.sh` (coverage with per-file and branch floors; GCC with `gcovr` and `gcov` on Linux, Apple Clang with the `llvm-profdata` and `llvm-cov` of the Command Line Tools on macOS) and `tests/run_sanitizer.sh` (AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer over the integration tests; GCC's libasan on Linux). On macOS the sanitizer gate runs with Apple Clang, whose linked runtime provides AddressSanitizer and UndefinedBehaviorSanitizer but no LeakSanitizer, and the coverage gate reports llvm-cov's line and branch counts, which are not the same metric as gcovr's. Both rebuild their own `build/Coverage` or `build/Sanitizer` directory.
 
 Install to the configured prefix, or stage the installation with `DESTDIR`:

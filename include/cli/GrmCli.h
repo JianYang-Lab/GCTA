@@ -40,6 +40,8 @@ struct GrmCommand {
     bool diagonal_f3_ = false;       // --f3-diagonal
     std::string subpopulation_file_; // --subpopulation-file; empty = whole sample
     double rm_high_ld_ = -1.0;       // --rm-high-ld; GenotypeData construction cutoff, -1 = unset
+    std::string device_ = "cpu";     // --device cpu|cuda
+    int gpu_id_ = 0;                 // --gpu-id <index>
 
     // V2 construction and big-K capabilities. use_v2_module_ is set only by
     // their explicit modifiers, so the original typed commands keep their

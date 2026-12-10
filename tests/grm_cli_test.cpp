@@ -438,6 +438,9 @@ void check_help() {
           "build help: lists --output-format");
     check(build.help_text_.find("--subpopulation-file") != std::string::npos,
           "build help: lists --subpopulation-file");
+    check(build.help_text_.find("--device") != std::string::npos &&
+              build.help_text_.find("--gpu-id") != std::string::npos,
+          "build help: lists --device and --gpu-id");
     check(build.help_text_.find("--part") != std::string::npos &&
               build.help_text_.find("--sparse-cutoff") != std::string::npos &&
               build.help_text_.find("--geno") != std::string::npos &&
@@ -456,6 +459,32 @@ void check_help() {
           "help wins over cross-option conflicts: exit code 0 expected");
 }
 
+void check_device_options() {
+    const cli::GrmParseResult cuda_build =
+        parse({"grm", "build", "--bfile", "sample", "--out", "out", "--device", "cuda", "--gpu-id", "1"});
+    check(cuda_build.should_run_, "cuda build parses: " + cuda_build.error_message_);
+    check(cuda_build.command_.device_ == "cuda" && cuda_build.command_.gpu_id_ == 1,
+          "cuda build records device and gpu_id");
+
+    const cli::GrmParseResult bad_device =
+        parse({"grm", "build", "--bfile", "sample", "--out", "out", "--device", "tpu"});
+    check(!bad_device.should_run_ && bad_device.exit_code_ == 2, "unknown device rejected");
+
+    const cli::GrmParseResult gpu_without_cuda =
+        parse({"grm", "build", "--bfile", "sample", "--out", "out", "--gpu-id", "0"});
+    check(!gpu_without_cuda.should_run_ && gpu_without_cuda.exit_code_ == 2,
+          "--gpu-id without --device cuda rejected");
+
+    const cli::GrmParseResult negative_gpu =
+        parse({"grm", "build", "--bfile", "sample", "--out", "out", "--device", "cuda", "--gpu-id", "-1"});
+    check(!negative_gpu.should_run_ && negative_gpu.exit_code_ == 2, "negative --gpu-id rejected");
+
+    const cli::GrmParseResult cuda_with_part =
+        parse({"grm", "build", "--bfile", "sample", "--out", "out", "--part", "1", "1", "--device", "cuda"});
+    check(!cuda_with_part.should_run_ && cuda_with_part.exit_code_ == 2,
+          "--device cuda rejected with --part (v2 builder not ported yet)");
+}
+
 } // namespace
 
 int main() {
@@ -469,6 +498,7 @@ int main() {
     check_usage_errors(files);
     check_config_file(files);
     check_help();
+    check_device_options();
 
     if (failures != 0) {
         std::cerr << failures << " grm CLI parser check(s) failed" << std::endl;
