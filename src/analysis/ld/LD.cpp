@@ -5,6 +5,7 @@
 #include "data/individual/Pheno.h"
 
 #include "infra/Logger.h"
+#include "infra/aligned_memory.h"
 #include "infra/fortran_blas.h"
 #include "infra/string_utils.h"
 #include "infra/vector_utils.h"
@@ -18,6 +19,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <memory>
@@ -26,6 +28,23 @@
 #include <vector>
 
 namespace {
+
+// One window read into the batch: offset_ is its first genotype column in the
+// batch buffer (in doubles), end_index_ the extract index just past it.
+struct WindowSpan {
+    std::size_t offset_;
+    int num_marker_;
+    bool chr_ends_;
+    uint32_t end_index_;
+};
+
+struct AlignedFree {
+    void operator()(double* data) const {
+        infra::aligned_free(data);
+    }
+};
+
+using AlignedDoubles = std::unique_ptr<double, AlignedFree>;
 
 void write_ld_rows(const double* within, const double* cross, int r0, int br, int nc1, int stride, int need,
                    bool has_next, const std::vector<uint32_t>& band_sizes, std::vector<float>& row, FILE* h_ld,
@@ -61,6 +80,7 @@ LD::LD(Geno* initial_geno, const Options& options)
       window_(options.window_kb_ * 1000),
       r2_(options.r2_),
       output_file_(options.output_file_),
+      batch_bytes_(options.batch_bytes_),
       execution_context_(options.execution_context_) {
     h_ld_ = fopen(output_file_.c_str(), "wb");
     if (!h_ld_) {
@@ -72,13 +92,11 @@ LD::~LD() {
     fclose(h_ld_);
 }
 
-void LD::calc_ld() {
-    // the current buffer
-    const int calc_buf_idx = geno_buf_[!cur_buf_] ? !cur_buf_ : cur_buf_;
+void LD::calc_ld(const double* window_geno, int num_window_marker, const double* next_geno, int num_next_marker) {
     int nr = num_indi_;
-    int nc1 = cur_buf_offset_[calc_buf_idx] / nr;
+    int nc1 = num_window_marker;
     double alpha = 1.0 / (nr - 1);
-    double* ptr1 = geno_buf_[calc_buf_idx].get();
+    const double* ptr1 = window_geno;
 
     // GWAS LD is a band: only markers within the physical window are written.
     std::vector<uint32_t> band_sizes(nc1);
@@ -86,8 +104,8 @@ void LD::calc_ld() {
         band_sizes[i] = geno_->marker_->get_next_window_size(cur_process_marker_index_ + i, window_);
     }
 
-    double* ptr2 = geno_buf_[!calc_buf_idx].get();
-    const int nc2 = ptr2 ? cur_buf_offset_[!calc_buf_idx] / nr : 0;
+    const double* ptr2 = next_geno;
+    const int nc2 = ptr2 ? num_next_marker : 0;
     const bool use_cuda = execution_context_.backend == gcta_linalg::BackendKind::Cuda;
     const int row_block = use_cuda ? 1024 : 64;
     std::vector<double> within(static_cast<std::size_t>(std::min(row_block, nc1)) * nc1);
@@ -135,20 +153,17 @@ void LD::calc_ld() {
                       output_file_);
     }
     cur_process_marker_index_ += nc1;
-    geno_buf_[calc_buf_idx].reset(nullptr);
     fflush(h_ld_);
 }
 
 void LD::read_geno(uint64_t* genobuf, int num_marker) {
-    double* ptr = geno_buf_[cur_buf_].get();
-    uint64_t cur_offset = cur_buf_offset_[cur_buf_];
-    ptr += cur_offset;
+    double* ptr = batch_buf_ + batch_offset_;
 
     #pragma omp parallel for schedule(dynamic)
     for (int i = 0; i < num_marker; i++) {
         geno_->make_marker_x(genobuf, i, ptr + i * num_indi_, true, true);
     }
-    cur_buf_offset_[cur_buf_] += (uint64_t)num_marker * num_indi_;
+    batch_offset_ += (uint64_t)num_marker * num_indi_;
 }
 
 void LD::process_main(const Options& options) {
@@ -178,27 +193,91 @@ void LD::run(Geno& geno, Marker& marker) {
     call_backs.emplace_back(std::bind(&LD::read_geno, this, std::placeholders::_1, std::placeholders::_2));
     const uint32_t total_num_marker = marker.count_extract();
     uint32_t cur_index_marker = 0;
+    // Windows are never split, so a batch ends past the budget at the latest
+    // with the window that crossed it; always keep room for one marker.
+    const std::size_t markers_per_batch =
+        std::max<std::size_t>(1, batch_bytes_ / (static_cast<std::size_t>(num_indi_) * sizeof(double)));
+
+    // The last window read in a batch but not processed yet. It stays in the
+    // batch buffer and is moved to its front before the next read, where it
+    // plays the part of the already-buffered previous window.
+    int carry_num_marker = 0;
+    std::size_t carry_offset = 0;
+    bool is_x = false;
+    // Reused across batches: freeing and re-faulting a budget-sized buffer on
+    // every batch costs more than the batch's own work at several threads.
+    AlignedDoubles batch_geno;
+    std::size_t batch_capacity = 0;
 
     while (cur_index_marker < total_num_marker) {
-        cur_buf_ = !cur_buf_;
-        bool is_x;
-        std::vector<uint32_t> indices1 = marker.get_next_window_index(cur_index_marker, window_, chr_ends_, is_x);
-        geno_buf_[cur_buf_].reset(new double[indices1.size() * num_indi_]);
-        cur_buf_offset_[cur_buf_] = 0;
-        geno.num_finished_markers_ = cur_index_marker;
-        geno.init_async_buffer();
-        geno.loop_64block(indices1, call_backs, false);
-        cur_index_marker += indices1.size();
-
-        // if another buffer is NA, not chr ends and still in range;
-        if ((!geno_buf_[!cur_buf_]) && (!chr_ends_)) {
-            continue;
+        const uint32_t batch_start = cur_index_marker;
+        std::vector<uint32_t> batch_indices;
+        std::vector<WindowSpan> windows;
+        std::size_t num_batch_marker = static_cast<std::size_t>(carry_num_marker);
+        while (cur_index_marker < total_num_marker) {
+            std::vector<uint32_t> indices = marker.get_next_window_index(cur_index_marker, window_, chr_ends_, is_x);
+            const std::size_t window_offset =
+                (static_cast<std::size_t>(carry_num_marker) + batch_indices.size()) * num_indi_;
+            batch_indices.insert(batch_indices.end(), indices.begin(), indices.end());
+            cur_index_marker += static_cast<uint32_t>(indices.size());
+            windows.push_back(WindowSpan{window_offset, static_cast<int>(indices.size()), chr_ends_, cur_index_marker});
+            num_batch_marker += indices.size();
+            if (num_batch_marker >= markers_per_batch) break;
         }
-        calc_ld();
-        LOGGER.p(0, fixed_to_string(cur_index_marker * 100.0 / total_num_marker, 2) + "% finished.");
-    }
-    // last block if not chr ends;
-    if (geno_buf_[cur_buf_]) {
-        calc_ld();
+
+        const std::size_t batch_marker_count = static_cast<std::size_t>(carry_num_marker) + batch_indices.size();
+        const std::size_t batch_size = batch_marker_count * num_indi_;
+        const std::size_t carry_size = static_cast<std::size_t>(carry_num_marker) * num_indi_;
+        if (batch_size > batch_capacity) {
+            double* allocated = nullptr;
+            if (infra::aligned_alloc(reinterpret_cast<void**>(&allocated), 64, batch_size * sizeof(double)) != 0) {
+                LOGGER.e(0, "can't allocate enough memory to read genotype.");
+            }
+            AlignedDoubles grown(allocated);
+            if (carry_size > 0) std::copy(batch_geno.get() + carry_offset, batch_geno.get() + carry_offset + carry_size,
+                                          grown.get());
+            batch_geno = std::move(grown);
+            batch_capacity = batch_size;
+        } else if (carry_size > 0 && carry_offset != 0) {
+            std::memmove(batch_geno.get(), batch_geno.get() + carry_offset, carry_size * sizeof(double));
+        }
+        double* batch = batch_geno.get();
+        int prev_num_marker = carry_num_marker;
+        const double* prev_geno = prev_num_marker > 0 ? batch : nullptr;
+
+        geno.num_finished_markers_ = static_cast<int>(batch_start);
+        batch_buf_ = batch;
+        batch_offset_ = static_cast<uint64_t>(prev_num_marker) * num_indi_;
+        geno.loop_64block(batch_indices, call_backs, false);
+
+        // The per-window order of the original reader is preserved inside the
+        // batch: a window is processed with its successor as cross-window
+        // partner, alone when it ends its chromosome and no window is buffered,
+        // and the last window of a non-final batch is carried over. Progress
+        // lines therefore stay at the same points; do not reorder this.
+        for (const WindowSpan& span : windows) {
+            const double* window_geno = batch + span.offset_;
+            if (prev_geno) {
+                calc_ld(prev_geno, prev_num_marker, window_geno, span.num_marker_);
+                LOGGER.p(0, fixed_to_string(span.end_index_ * 100.0 / total_num_marker, 2) + "% finished.");
+                prev_geno = window_geno;
+                prev_num_marker = span.num_marker_;
+            } else if (span.chr_ends_) {
+                calc_ld(window_geno, span.num_marker_, nullptr, 0);
+                LOGGER.p(0, fixed_to_string(span.end_index_ * 100.0 / total_num_marker, 2) + "% finished.");
+            } else {
+                prev_geno = window_geno;
+                prev_num_marker = span.num_marker_;
+            }
+        }
+        if (prev_geno) {
+            if (cur_index_marker < total_num_marker) {
+                carry_num_marker = prev_num_marker;
+                carry_offset = static_cast<std::size_t>(prev_geno - batch);
+            } else {
+                calc_ld(prev_geno, prev_num_marker, nullptr, 0);
+            }
+        }
+        batch_buf_ = nullptr;
     }
 }

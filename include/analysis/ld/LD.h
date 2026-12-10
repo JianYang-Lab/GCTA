@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <map>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -45,6 +44,15 @@ struct LDInfoStart {
     uint64_t decompress_size_;           // decompressed size;
 };
 
+// Genotype columns (doubles) read by one loop_64block call. The windows of a
+// batch are concatenated, and one window is never split, so a batch holds
+// about this many bytes. The budget is small on purpose: the LD step reads a
+// batch back right after it was decoded, so a batch that stays in the caches
+// runs faster than a large one (4 MiB was the fastest of 256 KiB to 256 MiB
+// with 10,000 samples). Tests lower the effective budget through
+// LD::Options::batch_bytes_ to reach the batch boundaries with small inputs.
+constexpr std::size_t LD_BATCH_BYTES = 4 * 1024 * 1024;
+
 class LD {
   public:
     // Typed configuration of one LD matrix run: the full .zld output filename,
@@ -55,6 +63,7 @@ class LD {
         int window_kb_ = 1000;
         bool r2_ = false;
         gcta_linalg::ExecutionContext execution_context_;
+        std::size_t batch_bytes_ = LD_BATCH_BYTES;
     };
 
     LD(Geno* initial_geno, const Options& options);
@@ -64,17 +73,17 @@ class LD {
 
   private:
     void read_geno(uint64_t* genobuf, int num_marker);
-    void calc_ld();
+    void calc_ld(const double* window_geno, int num_window_marker, const double* next_geno, int num_next_marker);
 
     Geno* geno_;
     uint32_t num_indi_ = 0;
     bool chr_ends_ = false;
-    std::unique_ptr<double[]> geno_buf_[2];
-    int cur_buf_ = 0;
-    uint64_t cur_buf_offset_[2] = {0, 0};
+    double* batch_buf_ = nullptr;
+    uint64_t batch_offset_ = 0;
     uint32_t window_; // number of bp
     bool r2_;
     std::string output_file_;
+    std::size_t batch_bytes_;
     uint32_t cur_process_marker_index_ = 0;
     gcta_linalg::ExecutionContext execution_context_;
 

@@ -73,6 +73,11 @@ gcta_add_unit_test(analysis.ld_pruning_legacy ld_pruning_legacy_test
     MATH
     ENVIRONMENT "OMP_NUM_THREADS=1")
 
+gcta_add_unit_test(analysis.ld_batch ld_batch_test
+    LIBRARIES gcta_analysis_ld geno Pgenlib sqlite3 libzstd Threads::Threads zlib OpenMP::OpenMP_CXX
+        ${CMAKE_DL_LIBS}
+    ENVIRONMENT "OMP_NUM_THREADS=1")
+
 gcta_add_unit_test(analysis.within_family_reml within_family_reml_test
     LIBRARIES gcta_analysis_reml gcta_infra Eigen3::Eigen
     MATH
