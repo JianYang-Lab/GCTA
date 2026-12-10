@@ -69,7 +69,7 @@ target_compile_options(gcta_config INTERFACE -Wshadow -Wsign-compare)
 # sources and do not propagate to consumers, matching the former
 # target_compile_options(... PRIVATE).
 function(gcta_enable_project_warnings target)
-    if(CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID STREQUAL Clang)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL GNU OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         set_property(TARGET ${target} APPEND PROPERTY LINK_LIBRARIES gcta_config)
     endif()
 endfunction()
