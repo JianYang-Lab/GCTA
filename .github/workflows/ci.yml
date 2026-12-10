@@ -109,16 +109,28 @@ jobs:
         run: tests/run_sanitizer.sh
 
   macos-arm64:
-    name: macOS arm64
-    runs-on: macos-14
+    name: macOS arm64 (${{ matrix.image }})
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-14 is the deployment target of CMakeLists.txt: its Homebrew
+        # libraries load on every supported macOS, so the release package is
+        # built there. The newest image covers the current Apple Clang.
+        image: [macos-14, macos-latest]
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Cache CPM sources
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/CPM
+          key: cpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/GCTADependencies.cmake', 'cmake/CPM.cmake') }}
       - name: Install dependencies
         # clang-format and ruff let style.audit register on macOS too.
-        run: brew install clang-format gsl libomp ninja ruff
+        run: brew install clang-format dylibbundler gsl libomp ninja ruff
       - name: Configure
         # The release preset takes MKL_DIR and GCTA_LEGACY_REFERENCE from the
         # environment; both are unset here, so macOS uses Accelerate and the
@@ -129,3 +141,15 @@ jobs:
         run: cmake --build build/Release -j "$(sysctl -n hw.ncpu)"
       - name: Test
         run: ctest --test-dir build/Release --output-on-failure -j 4
+      - name: Package
+        # Built on the oldest supported image only: its Homebrew libraries
+        # satisfy the version floor that scripts/mac/build.sh checks.
+        if: matrix.image == 'macos-14'
+        run: scripts/mac/build.sh
+      - name: Upload package
+        if: matrix.image == 'macos-14'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gcta64-macos-arm64
+          path: build/gcta64-macos-arm64.tar.gz
+          if-no-files-found: error
