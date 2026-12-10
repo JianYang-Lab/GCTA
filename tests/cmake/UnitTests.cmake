@@ -489,4 +489,7 @@ if(GCTA_ENABLE_CUDA)
         LIBRARIES gcta_linalg
         MATH
         ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
+    # 77 is the test's own report of a CUDA-enabled build on a host without a
+    # device (the compile-only CI image): a skip, not a failure.
+    set_tests_properties(linalg.cuda.operators PROPERTIES SKIP_RETURN_CODE 77)
 endif()

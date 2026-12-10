@@ -503,6 +503,16 @@ bool check_cuda_dense_solvers() {
 } // namespace
 
 int main() {
+    // A CUDA-enabled build on a host without a device (the compile-only CI
+    // image) has nothing to verify: report a skip instead of a failure.
+    gcta_linalg::ExecutionContext context;
+    context.backend = gcta_linalg::BackendKind::Cuda;
+    try {
+        gcta_linalg::require_backend(context);
+    } catch (const std::runtime_error& error) {
+        std::cout << "linalg_cuda_test: " << error.what() << "; skipped\n";
+        return 77;
+    }
     if (!check_cuda_gemm<float>() || !check_cuda_gemm<double>()) return 1;
     if (!check_cuda_syrk<float>() || !check_cuda_syrk<double>()) return 2;
     if (!check_cuda_folded_and_batch_cg()) return 3;

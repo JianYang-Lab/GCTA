@@ -108,6 +108,51 @@ jobs:
       - name: ASan, UBSan and LSan gates
         run: tests/run_sanitizer.sh
 
+  linux-cuda-build:
+    name: Linux CUDA build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      # The devel image carries nvcc. The runner has no GPU, so this job
+      # compiles the CUDA backend and runs the tests that need no device;
+      # linalg.cuda.operators reports a skip there.
+      image: nvidia/cuda:12.6.3-devel-ubuntu24.04
+    env:
+      MKL_DIR: /opt/intel/oneapi/mkl/latest/lib/cmake/mkl
+    steps:
+      - name: Install git for the checkout
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y git ca-certificates
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install build dependencies and MKL
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y build-essential cmake libgsl-dev ninja-build python3 wget gpg
+          wget -qO- https://apt.repos.intel.com/intel-oneapi/gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
+            gpg --dearmor > /usr/share/keyrings/oneapi-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" >
+            /etc/apt/sources.list.d/oneAPI.list
+          apt-get update
+          apt-get install -y intel-oneapi-mkl-devel
+      - name: Configure
+        # Without a GPU nvcc cannot detect an architecture, so the target is
+        # named explicitly. The style tools are absent: style.audit skips.
+        run: >
+          cmake -S . -B build/Release -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DMKL_DIR="${MKL_DIR}"
+          -DGCTA_ENABLE_CUDA=ON
+          -DCMAKE_CUDA_ARCHITECTURES=80
+      - name: Build
+        run: cmake --build build/Release -j "$(nproc)"
+      - name: Test
+        run: ctest --test-dir build/Release --output-on-failure -j 4
+
   macos-arm64:
     name: macOS arm64 (${{ matrix.image }})
     runs-on: ${{ matrix.image }}
