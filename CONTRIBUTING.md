@@ -15,7 +15,7 @@ The full list is in [`docs/build/build.md`](docs/build/build.md). In short:
 - CMake 3.16+ for a manual configure, or 3.21+ for `cmake --preset`.
 - Ninja and a C++17 compiler (GCC 7.0+ or Clang 8.0+).
 - Intel MKL on Linux and Windows; GSL on every non-Windows platform.
-- Python 3 for the test suite.
+- Python 3.10 or later for the test suite.
 - The plink-ng submodule: `git submodule update --init`.
 
 ## Configure and build

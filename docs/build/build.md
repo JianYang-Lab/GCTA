@@ -9,7 +9,7 @@ Prerequisites:
 - A C++17 compiler: GCC 7.0 or later, or Clang 8.0 or later (`cmake/GCTAOptions.cmake` rejects anything else).
 - Intel MKL on Linux and Windows (`cmake/GCTAPlatform.cmake` calls `find_package(MKL REQUIRED)` on both).
 - GSL on every non-Windows platform (`cmake/GCTADependencies.cmake` calls `find_package(GSL REQUIRED)`).
-- Python 3 when the tests are built (the default; `find_package(Python3 REQUIRED COMPONENTS Interpreter)` runs when `GCTA_BUILD_TESTING` is on).
+- Python 3.10 or later when the tests are built (the default; `find_package(Python3 REQUIRED COMPONENTS Interpreter)` runs when `GCTA_BUILD_TESTING` is on; the style audit and the regression drivers use syntax that older interpreters reject).
 
 Initialize the plink-ng submodule before configuring:
 
