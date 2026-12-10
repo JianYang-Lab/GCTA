@@ -18,53 +18,28 @@ namespace {
 
 // SquareMatrixInverse uses double-precision LAPACK entry points. Promote the
 // float instantiation so the same inversion engine serves both precisions.
-// When the caller selects CUDA and requests Cholesky inversion (the default),
-// run Cholesky through gcta_linalg::cholesky_inverse (cuSOLVER) first; if the
-// matrix is not positive definite, fall back to the standard LU/QR sequence
-// identically to the CPU path. Non-Cholesky explicit methods on CUDA fail
-// loudly instead of silently running on CPU.
+// Cholesky (InvLlt) runs through gcta_linalg::cholesky_inverse (CPU LAPACK or
+// CUDA cuSOLVER); if the matrix is not positive definite, fall through to the
+// standard LU/QR sequence identically to square_matrix_inverse.
 template <typename Scalar>
 bool invert_square(reml_inversion::Matrix<Scalar>& matrix, double& logdet, int& rank, INVmethod& method,
                    const gcta_linalg::ExecutionContext& execution_context) {
-    if (execution_context.backend == gcta_linalg::BackendKind::Cuda) {
-        if (method != INVmethod::InvLlt) {
-            throw std::runtime_error(
-                "reml_inversion: --device cuda supports Cholesky (--inversion 0 or 1) only");
-        }
-        if constexpr (std::is_same<Scalar, double>::value) {
-            if (gcta_linalg::cholesky_inverse(execution_context, matrix, logdet)) {
+    auto run_double = [&](Eigen::MatrixXd& target) -> bool {
+        if (method == INVmethod::InvLlt) {
+            if (gcta_linalg::cholesky_inverse(execution_context, target, logdet)) {
                 method = INVmethod::InvLlt;
                 return true;
             }
-        } else {
-            reml_inversion::Matrix<double> promoted = matrix.template cast<double>();
-            if (gcta_linalg::cholesky_inverse(execution_context, promoted, logdet)) {
-                matrix = promoted.template cast<Scalar>();
-                method = INVmethod::InvLlt;
-                return true;
-            }
+            method = INVmethod::InvLu;
         }
-        // Matrix was not SPD under cuSOLVER Cholesky; continue through LU/QR
-        // fallback matching square_matrix_inverse's fallthrough from InvLlt.
-        INVmethod fallback = INVmethod::InvLu;
-        if constexpr (std::is_same<Scalar, double>::value) {
-            const bool ok = square_matrix_inverse(matrix, logdet, rank, fallback);
-            method = fallback;
-            return ok;
-        } else {
-            reml_inversion::Matrix<double> promoted = matrix.template cast<double>();
-            const bool ok = square_matrix_inverse(promoted, logdet, rank, fallback);
-            matrix = promoted.template cast<Scalar>();
-            method = fallback;
-            return ok;
-        }
-    }
+        return square_matrix_inverse(target, logdet, rank, method);
+    };
 
     if constexpr (std::is_same<Scalar, double>::value) {
-        return square_matrix_inverse(matrix, logdet, rank, method);
+        return run_double(matrix);
     } else {
         reml_inversion::Matrix<double> promoted = matrix.template cast<double>();
-        const bool success = square_matrix_inverse(promoted, logdet, rank, method);
+        const bool success = run_double(promoted);
         matrix = promoted.template cast<Scalar>();
         return success;
     }
