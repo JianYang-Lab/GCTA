@@ -61,10 +61,10 @@ These are intentional for compatibility with the pinned reference binary.
   the replacement headers. The project stays on the LP64 interface because
   the MKL pairs pass the same 32-bit indexes (`numeric_backend::BlasIndex`)
   and the legacy callers under `src/analysis` use these names. The
-  deprecation warning is suppressed only around the inline
-  `numeric_backend::potrf`/`potri` wrappers in
-  `include/infra/backends/accelerate/blas.h`; the linalg backend and the
-  legacy callers still emit it.
+  deprecation warning is suppressed only around the inline wrappers of
+  `include/infra/backends/accelerate/blas.h` (`numeric_backend::potrf`,
+  `potri`, `getrf`, `getri`, `geqrf`, `ormqr` and `syevd`); the linalg
+  backend and the legacy callers still emit it.
 - Coverage excludes compiler-generated exception edges from branch coverage
   (about 31% of all branches) and exempts the deleting destructor of the
   abstract `ReferenceData` base, which gcov reports as an artifact.
