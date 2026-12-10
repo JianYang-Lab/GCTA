@@ -191,7 +191,8 @@ What sits behind the interfaces:
   (`path_separator`, `end_position`): one interface and one implementation per
   OS under `src/infra/os/<os>/`. On macOS `getrusage` supplies the peak
   resident size and the other memory counters read as unavailable; the command
-  layer only asks whether the peak counter is readable (`cli::RuntimeScope`),
+  layer asks which counters are readable (`cli::RuntimeScope`) and reports a
+  missing peak virtual size in the verbose memory report instead of warning,
   so no platform check appears above infra.
 - `src/linalg/backends/cpu/`: the CPU kernels. `HostFoldedBlas.cpp` and
   `HostFoldedEigen.cpp` differ in what provides the folded operator's panel
