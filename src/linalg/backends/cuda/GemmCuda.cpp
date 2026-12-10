@@ -34,11 +34,9 @@ void cublas_gemm_call(cublasHandle_t handle, cublasOperation_t op_lhs, cublasOpe
 // Compute the number of output rows/columns per tile when the full operands do
 // not fit in free VRAM. Keeps a headroom margin for cuBLAS workspace.
 template <typename Scalar>
-Eigen::Index choose_tile_extent(Eigen::Index total_extent, Eigen::Index other_extent, Eigen::Index inner,
-                                std::size_t budget_bytes) {
+Eigen::Index choose_tile_extent(Eigen::Index total_extent, Eigen::Index inner, std::size_t budget_bytes) {
     const std::size_t scalar_bytes = sizeof(Scalar);
-    const std::size_t per_slice_elements =
-        static_cast<std::size_t>(inner) + static_cast<std::size_t>(other_extent);
+    const std::size_t per_slice_elements = static_cast<std::size_t>(inner);
     if (per_slice_elements == 0) return total_extent;
     const std::size_t max_slices = budget_bytes / (per_slice_elements * scalar_bytes);
     if (max_slices == 0) return 0;
@@ -164,10 +162,8 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
     Eigen::Index tile_cols = product_cols;
     // Start with a square-ish tile budget bounded by budget_bytes / 3 per buffer.
     const std::size_t per_buffer_budget = budget_bytes / 3;
-    const Eigen::Index max_rows_for_lhs =
-        choose_tile_extent<Scalar>(product_rows, 0, inner_lhs, per_buffer_budget);
-    const Eigen::Index max_cols_for_rhs =
-        choose_tile_extent<Scalar>(product_cols, 0, inner_lhs, per_buffer_budget);
+    const Eigen::Index max_rows_for_lhs = choose_tile_extent<Scalar>(product_rows, inner_lhs, per_buffer_budget);
+    const Eigen::Index max_cols_for_rhs = choose_tile_extent<Scalar>(product_cols, inner_lhs, per_buffer_budget);
     tile_rows = std::min(tile_rows, max_rows_for_lhs);
     tile_cols = std::min(tile_cols, max_cols_for_rhs);
     while (tile_rows > 0 && tile_cols > 0) {

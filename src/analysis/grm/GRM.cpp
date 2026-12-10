@@ -802,7 +802,6 @@ GRM::GRM(Pheno* initial_pheno, Marker* initial_marker, gcta_linalg::ExecutionCon
     blas_num_part_ = static_cast<int>(num_individual_);
     blas_num_total_ = static_cast<int>(part_keep_indices_.second) + 1;
     blas_n_sample_ = blas_num_total_;
-    blas_s_n_ = blas_num_total_ - blas_num_part_;
     blas_bytes_std_geno_ = static_cast<int>(sizeof(double)) * blas_n_sample_;
     const int blas_marker_per_n = static_cast<int>(sizeof(uintptr_t)) * CHAR_BIT;
     blas_num_n_sample_block_ = (blas_num_total_ + blas_marker_per_n - 1) / blas_marker_per_n;
@@ -902,11 +901,9 @@ void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
 
     // Local views of the instance geometry; the values used to be function-
     // local statics, which would leak across in-process GRM instances.
-    const int num_part = blas_num_part_;
     const int num_total = blas_num_total_;
     const int n_sample = blas_n_sample_;
     const int bytes_std_geno = blas_bytes_std_geno_;
-    (void)num_part;
 
     #pragma omp parallel for
     for (int i = 0; i < num_marker; i++) {

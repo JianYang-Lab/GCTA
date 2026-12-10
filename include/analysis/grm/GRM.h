@@ -196,7 +196,6 @@ class GRM {
     int blas_num_part_ = 0;
     int blas_num_total_ = 0;
     int blas_n_sample_ = 0;
-    int blas_s_n_ = 0;
     int blas_bytes_std_geno_ = 0;
     int blas_num_n_sample_block_ = 0;
 
