@@ -105,14 +105,35 @@ void require_samples(const grm_merge::Samples& samples) {
     LOGGER << count << " individuals are in common in these files." << std::endl;
 }
 
+// Serves the values of one GRM stream a block at a time. The regression asks
+// for one value per pair, and one stream call per value spent more time in
+// the stream bookkeeping than in the regression itself. A read past the end
+// of the file keeps returning the last value, which is what the per-value
+// read left in its variable when it failed.
+struct GrmValueBlock {
+    float next(std::ifstream& stream) {
+        if (position_ == filled_) {
+            stream.read(reinterpret_cast<char*>(values_.data()),
+                        static_cast<std::streamsize>(values_.size() * sizeof(float)));
+            filled_ = static_cast<std::size_t>(stream.gcount() / sizeof(float));
+            position_ = 0;
+        }
+        if (position_ == filled_) return last_;
+        last_ = values_[position_++];
+        return last_;
+    }
+
+    std::vector<float> values_ = std::vector<float>(1 << 16);
+    std::size_t position_ = 0;
+    std::size_t filled_ = 0;
+    float last_ = 0.0f;
+};
+
 std::vector<he_regression::Reader> make_readers(
     const std::vector<std::ifstream*>& streams) {
     std::vector<he_regression::Reader> readers;
     for (std::ifstream* stream : streams) {
-        readers.emplace_back([stream, read_value = 0.0f]() mutable {
-            stream->read(reinterpret_cast<char*>(&read_value), sizeof(float));
-            return read_value;
-        });
+        readers.emplace_back([stream, block = GrmValueBlock()]() mutable { return block.next(*stream); });
     }
     return readers;
 }
