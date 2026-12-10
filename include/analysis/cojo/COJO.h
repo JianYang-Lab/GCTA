@@ -3,10 +3,16 @@
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <iosfwd>
+#include <mutex>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace cojo {
@@ -107,6 +113,55 @@ struct Input {
 
 template <typename Scalar>
 using GenotypeReader = std::function<Vector<Scalar>(int)>;
+
+constexpr std::size_t GENOTYPE_CACHE_BUDGET_BYTES = 256 * 1024 * 1024;
+
+// The LD loops ask for the same SNP once per partner, so a FIFO cache turns the
+// repeated decodes into copies. The access pattern is sequential, which makes
+// evicting the oldest entry sufficient. The mutex covers the OpenMP-parallel
+// SBLUP LD loop, whose threads share the reader.
+template <typename Scalar>
+class GenotypeCache {
+  public:
+    GenotypeCache(const GenotypeReader<Scalar>& reader, int sample_count,
+                  std::size_t budget_bytes = GENOTYPE_CACHE_BUDGET_BYTES)
+        : reader_(reader),
+          capacity_(capacity_for(sample_count, budget_bytes)) {
+    }
+
+    Vector<Scalar> read(int index) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto entry = entries_.find(index);
+        if (entry != entries_.end()) return entry->second;
+        Vector<Scalar> values = reader_(index);
+        if (entries_.size() >= capacity_) {
+            entries_.erase(order_.front());
+            order_.pop_front();
+        }
+        order_.push_back(index);
+        const auto inserted = entries_.emplace(index, std::move(values));
+        return inserted.first->second;
+    }
+
+    // A reader that goes through this cache, for the inputs that take one.
+    GenotypeReader<Scalar> reader() {
+        return [this](int index) { return read(index); };
+    }
+
+  private:
+    static std::size_t capacity_for(int sample_count, std::size_t budget_bytes) {
+        const std::size_t bytes_per_vector =
+            std::max<std::size_t>(1, static_cast<std::size_t>(sample_count) * sizeof(Scalar));
+        const std::size_t capacity = budget_bytes / bytes_per_vector;
+        return capacity < 1 ? 1 : capacity;
+    }
+
+    GenotypeReader<Scalar> reader_;
+    std::size_t capacity_;
+    std::unordered_map<int, Vector<Scalar>> entries_;
+    std::deque<int> order_;
+    std::mutex mutex_;
+};
 
 template <typename Scalar>
 struct SparseInput {

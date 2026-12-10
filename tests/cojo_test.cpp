@@ -250,6 +250,35 @@ bool test_write_ld() {
 }
 
 template <typename Scalar>
+bool test_genotype_cache() {
+    int decode_count = 0;
+    const cojo::GenotypeReader<Scalar> reader = [&decode_count](int index) {
+        decode_count++;
+        return cojo::Vector<Scalar>::Constant(4, Scalar(index));
+    };
+    cojo::GenotypeCache<Scalar> cache(reader, 4, 2 * 4 * sizeof(Scalar));
+    if (!check(cache.read(3)[0] == Scalar(3.0) && decode_count == 1,
+               "COJO genotype cache decoded its first request incorrectly")) return false;
+    if (!check(cache.read(3)[0] == Scalar(3.0) && decode_count == 1,
+               "COJO genotype cache re-decoded a repeated index")) return false;
+    if (!check(cache.read(5)[0] == Scalar(5.0) && decode_count == 2,
+               "COJO genotype cache did not decode a different index")) return false;
+    if (!check(cache.read(7)[0] == Scalar(7.0) && decode_count == 3,
+               "COJO genotype cache did not decode a new index after filling")) return false;
+    if (!check(cache.read(7)[0] == Scalar(7.0) && decode_count == 3,
+               "COJO genotype cache re-decoded the newest index")) return false;
+    if (!check(cache.read(3)[0] == Scalar(3.0) && decode_count == 4,
+               "COJO genotype cache did not decode an evicted index again")) return false;
+    cojo::GenotypeCache<Scalar> single(reader, 4, 0);
+    if (!check(single.read(1)[0] == Scalar(1.0) && decode_count == 5,
+               "COJO genotype cache did not keep a minimum capacity of one")) return false;
+    if (!check(single.read(1)[0] == Scalar(1.0) && decode_count == 5,
+               "COJO genotype cache re-decoded its only entry")) return false;
+    return check(single.read(2)[0] == Scalar(2.0) && decode_count == 6,
+                 "COJO genotype cache did not decode after evicting its only entry");
+}
+
+template <typename Scalar>
 bool matches(const cojo::Sparse<Scalar>& matrix, const cojo::Matrix<Scalar>& expected, bool lower) {
     if (matrix.rows() != expected.rows() || matrix.cols() != expected.cols()) return false;
     const int num_columns = static_cast<int>(expected.cols());
@@ -1761,6 +1790,7 @@ int main() {
     return test_partition_given() && test_write_given() && test_write_conditional() && test_write_joint() &&
                    test_summary_moments<float>() && test_summary_moments<double>() &&
                    test_write_ld<float>() && test_write_ld<double>() &&
+                   test_genotype_cache<float>() && test_genotype_cache<double>() &&
                    test_ld<float>() && test_ld<double>() && test_precision<float>() && test_precision<double>() &&
                    test_joint_zero_b_ni_diagonal<float>() && test_joint_zero_b_ni_diagonal<double>() &&
                    test_select_entry<float>() && test_select_entry<double>() &&

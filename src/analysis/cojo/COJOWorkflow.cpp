@@ -353,6 +353,8 @@ bool COJOWorkflow::init_b(const std::vector<int>& indx) {
         makex_eigen_vector(index, genotypes, false, true);
         return genotypes;
     };
+    cojo::GenotypeCache<EigenVector::Scalar> cache(reader, static_cast<int>(keep_.size()));
+    const cojo::GenotypeReader<EigenVector::Scalar> cached_reader = cache.reader();
     cojo::SparseInput<EigenVector::Scalar> input{
         statistics_.nd_,
         statistics_.genotype_variance_,
@@ -364,7 +366,7 @@ bool COJOWorkflow::init_b(const std::vector<int>& indx) {
         window_size_,
         actual_geno_,
         collinear_,
-        reader,
+        cached_reader,
     };
     return cojo::initialize_b(input, indx, ld_matrix_, sample_size_weighted_ld_, inverse_ld_, inverse_sample_size_weighted_ld_, genotype_variance_sample_size_);
 }
@@ -380,6 +382,8 @@ void COJOWorkflow::init_z(const std::vector<int>& indx) {
         makex_eigen_vector(index, genotypes, false, true);
         return genotypes;
     };
+    cojo::GenotypeCache<EigenVector::Scalar> cache(reader, static_cast<int>(keep_.size()));
+    const cojo::GenotypeReader<EigenVector::Scalar> cached_reader = cache.reader();
     cojo::SparseInput<EigenVector::Scalar> input{
         statistics_.nd_,
         statistics_.genotype_variance_,
@@ -391,7 +395,7 @@ void COJOWorkflow::init_z(const std::vector<int>& indx) {
         window_size_,
         actual_geno_,
         collinear_,
-        reader,
+        cached_reader,
     };
     cojo::initialize_z(input, indx, reference_ld_, sample_size_weighted_reference_ld_);
 }
@@ -407,6 +411,8 @@ bool COJOWorkflow::insert_b_and_z(const std::vector<int>& indx, int insert_indx)
         makex_eigen_vector(index, genotypes, false, true);
         return genotypes;
     };
+    cojo::GenotypeCache<EigenVector::Scalar> cache(reader, static_cast<int>(keep_.size()));
+    const cojo::GenotypeReader<EigenVector::Scalar> cached_reader = cache.reader();
     cojo::SparseInput<EigenVector::Scalar> input{
         statistics_.nd_,
         statistics_.genotype_variance_,
@@ -418,7 +424,7 @@ bool COJOWorkflow::insert_b_and_z(const std::vector<int>& indx, int insert_indx)
         window_size_,
         actual_geno_,
         collinear_,
-        reader,
+        cached_reader,
     };
     cojo::SparseInsertionState<EigenVector::Scalar> state{
         ld_matrix_,
@@ -495,6 +501,8 @@ bool COJOWorkflow::massoc_sblup(double lambda, EigenVector& joint_beta) {
         makex_eigen_vector_std(index, genotypes, false, sqrt(statistics_.reference_genotype_variance_[index]));
         return genotypes;
     };
+    cojo::GenotypeCache<EigenVector::Scalar> cache(reader, static_cast<int>(keep_.size()));
+    const sblup::StandardizedReader<EigenVector::Scalar> cached_reader = cache.reader();
     sblup::Input<EigenVector::Scalar> input{
         statistics_.genotype_variance_,
         statistics_.nd_,
@@ -507,7 +515,7 @@ bool COJOWorkflow::massoc_sblup(double lambda, EigenVector& joint_beta) {
         static_cast<int>(keep_.size()),
         window_size_,
         lambda,
-        reader,
+        cached_reader,
     };
     joint_beta = sblup::estimate(input);
     return true;

@@ -259,18 +259,18 @@ bool cojo::insert_b_and_z(const SparseInput<Scalar>& input, const std::vector<in
     state.reference_ld_.resize(ix.size(), input.include_.size());
     state.sample_size_weighted_reference_ld_.resize(ix.size(), input.include_.size());
     const int num_include_snps = static_cast<int>(input.include_.size());
+    x_i = input.read_genotype_(insert_index);
     for (int j = 0; j < num_include_snps; j++) {
         state.reference_ld_.startVec(j);
         state.sample_size_weighted_reference_ld_.startVec(j);
         get_insert_row = false;
-        x_j = input.read_genotype_(j);
         for (int i = 0; i < num_ix; i++) {
             if (insert_index == ix[i]) {
                 if (input.actual_genotypes_ ||
                     (ix[i] != j &&
                      input.chromosomes_[input.include_[ix[i]]] == input.chromosomes_[input.include_[j]] &&
                      std::abs(input.positions_[input.include_[ix[i]]] - input.positions_[input.include_[j]]) < input.window_size_)) {
-                    x_i = input.read_genotype_(ix[i]);
+                    x_j = input.read_genotype_(j);
                     ld_value = x_j.dot(x_i) / static_cast<double>(num_samples);
                     state.reference_ld_.insertBack(i, j) = ld_value;
                     state.sample_size_weighted_reference_ld_.insertBack(i, j) = ld_value * std::min(input.nd_[ix[i]], input.nd_[j]) *
