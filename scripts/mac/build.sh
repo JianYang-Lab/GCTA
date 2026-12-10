@@ -15,14 +15,12 @@ ARCHIVE="build/${APP_NAME}-macos-$(uname -m).tar.gz"
 EXECUTABLE_PATH="${INSTALL_DIR}/usr/bin/${APP_NAME}"
 
 echo "[1/5] CMake 构建..."
-# Match the release preset's generator: an existing build/Release configured by
-# `cmake --preset release` uses Ninja, and the default Makefiles generator
-# cannot reuse that directory.
-cmake -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}/usr" \
-    -G Ninja \
-    -B "${BUILD_DIR}" -S .
-cmake --build "${BUILD_DIR}" --target install
+# The release preset leaves the build directory as the developer configured
+# it: the install prefix is passed at install time, so a package build never
+# writes its own prefix into the cache of the day-to-day build.
+cmake --preset release
+cmake --build "${BUILD_DIR}" --target "${APP_NAME}"
+cmake --install "${BUILD_DIR}" --prefix "${INSTALL_DIR}/usr"
 
 echo "[2/5] 准备打包目录..."
 rm -rf "${PACKAGE_DIR}"

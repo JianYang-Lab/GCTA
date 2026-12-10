@@ -67,7 +67,7 @@ Regression status on macOS arm64 (Apple Clang 21):
 - Apple builds evaluate the folded operator's panel products through the linked GEMM backend (Accelerate), because Eigen's own vectorized kernels miscompute them with Apple Clang 21; see K23 in `docs/development/known_issues.md`. Non-Apple builds keep the original Eigen expressions.
 - Not available on macOS: the coverage gate (`tests/run_coverage.sh` requires GCC), the sanitizer gate script (`tests/run_sanitizer.sh` requires GCC's libasan and `LD_PRELOAD`), the differential against the pinned Linux reference binary, and the Linux-only `install.runtime` and `analysis.he.perturbed` tests. `style.audit` registers only when `clang-format` and `ruff` are on `PATH`.
 
-`scripts/mac/build.sh` packages the release with the same Ninja generator as the release preset and bundles the runtime libraries with `dylibbundler`.
+`scripts/mac/build.sh` packages the release through the release preset: it stages the installation with `cmake --install --prefix`, so the build directory keeps the configuration the developer gave it, and bundles the runtime libraries with `dylibbundler`.
 
 ## Windows
 
