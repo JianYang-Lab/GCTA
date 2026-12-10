@@ -3,6 +3,7 @@
 Build: `cmake -DMKL_DIR=<mkl_cmake_path> -G Ninja -B build/Release -S . && cmake --build build/Release -j8`
 Test: `ctest --test-dir build/Release -j8`
 Full gate before every commit: `tests/run_coverage.sh build/Coverage`, then `tests/run_sanitizer.sh build/Sanitizer`.
+Both gates also run on macOS arm64 (Apple Clang): coverage through `llvm-cov`, sanitizers without LeakSanitizer.
 Differential reference (never replace): pass `GCTA_LEGACY_REFERENCE=<pinned gcta64>` at configure time. The local cache is `/home/kai/.cache/gcta-reference-2357c4a/gcta64`; `docs/development/dev.md` explains how to rebuild it from commit `2357c4a` when that path does not exist.
 
 Pinned-reference differential scenarios must stay byte-identical; invalid inputs get explicit errors.

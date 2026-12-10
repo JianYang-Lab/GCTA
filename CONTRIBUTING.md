@@ -54,8 +54,10 @@ tests/run_coverage.sh build/Coverage
 tests/run_sanitizer.sh build/Sanitizer
 ```
 
-- `tests/run_coverage.sh` requires GCC, `gcovr`, and `gcov`, and enforces the
-  line and branch floors.
+- `tests/run_coverage.sh` enforces the line and branch floors. It requires GCC
+  with `gcovr` and `gcov` on Linux, and the `llvm-profdata` and `llvm-cov` of
+  the Command Line Tools on macOS, where the branch figures come from llvm-cov
+  and are not comparable with gcovr's.
 - `tests/run_sanitizer.sh` requires GCC's libasan on Linux and runs the
   integration suite under ASan/UBSan plus the leak-sensitive non-PGEN
   scenarios under LSan. It also runs on macOS with Apple Clang, whose runtime
