@@ -1,6 +1,6 @@
 #include "infra/numeric_backend.h"
 
-#include "linalg/Gemm.h"
+#include "BackendHooks.h"
 
 #include <limits>
 #include <stdexcept>
@@ -8,6 +8,7 @@
 #include <type_traits>
 
 namespace gcta_linalg {
+namespace cpu {
 namespace {
 
 // The index type of the selected BLAS backend; everything is LP64.
@@ -74,4 +75,5 @@ template void gemm<float>(const ExecutionContext&, ConstMatrixView<float>, Const
 template void gemm<double>(const ExecutionContext&, ConstMatrixView<double>, ConstMatrixView<double>,
                            MatrixView<double>, Transpose, Transpose, double, double);
 
+} // namespace cpu
 } // namespace gcta_linalg

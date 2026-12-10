@@ -1,0 +1,50 @@
+#include "BackendHooks.h"
+
+#include <stdexcept>
+
+namespace gcta_linalg {
+namespace cuda {
+namespace {
+
+[[noreturn]] void throw_cuda_disabled(const char* operation) {
+    throw std::runtime_error(std::string(operation) +
+                             ": CUDA backend requested, but GCTA was built without GCTA_ENABLE_CUDA");
+}
+
+} // namespace
+
+template <typename Scalar>
+std::unique_ptr<const SymmetricOperator<Scalar>> make_symmetric(
+    const ExecutionContext&,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>&&,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>&&,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1>&&) {
+    throw_cuda_disabled("make_symmetric");
+}
+
+template <typename Scalar>
+void gemm(const ExecutionContext&, ConstMatrixView<Scalar>, ConstMatrixView<Scalar>, MatrixView<Scalar>, Transpose,
+          Transpose, Scalar, Scalar) {
+    throw_cuda_disabled("gemm");
+}
+
+template <typename Scalar>
+void syrk_lower(const ExecutionContext&, ConstMatrixView<Scalar>, MatrixView<Scalar>, Scalar, Scalar) {
+    throw_cuda_disabled("syrk_lower");
+}
+
+template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(
+    const ExecutionContext&, Eigen::MatrixXf&&, Eigen::MatrixXf&&, Eigen::VectorXf&&);
+template std::unique_ptr<const SymmetricOperator<double>> make_symmetric<double>(
+    const ExecutionContext&, Eigen::MatrixXd&&, Eigen::MatrixXd&&, Eigen::VectorXd&&);
+
+template void gemm<float>(const ExecutionContext&, ConstMatrixView<float>, ConstMatrixView<float>, MatrixView<float>,
+                          Transpose, Transpose, float, float);
+template void gemm<double>(const ExecutionContext&, ConstMatrixView<double>, ConstMatrixView<double>,
+                           MatrixView<double>, Transpose, Transpose, double, double);
+
+template void syrk_lower<float>(const ExecutionContext&, ConstMatrixView<float>, MatrixView<float>, float, float);
+template void syrk_lower<double>(const ExecutionContext&, ConstMatrixView<double>, MatrixView<double>, double, double);
+
+} // namespace cuda
+} // namespace gcta_linalg

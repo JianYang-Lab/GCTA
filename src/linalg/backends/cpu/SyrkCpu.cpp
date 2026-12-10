@@ -1,6 +1,6 @@
 #include "infra/numeric_backend.h"
 
-#include "linalg/Syrk.h"
+#include "BackendHooks.h"
 
 #include <limits>
 #include <stdexcept>
@@ -8,6 +8,7 @@
 #include <type_traits>
 
 namespace gcta_linalg {
+namespace cpu {
 namespace {
 
 // The index type of the selected BLAS backend; everything is LP64.
@@ -55,4 +56,5 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
 template void syrk_lower<float>(const ExecutionContext&, ConstMatrixView<float>, MatrixView<float>, float, float);
 template void syrk_lower<double>(const ExecutionContext&, ConstMatrixView<double>, MatrixView<double>, double, double);
 
+} // namespace cpu
 } // namespace gcta_linalg

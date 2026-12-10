@@ -472,3 +472,10 @@ gcta_add_unit_test(linalg.syrk syrk_test
 add_test(NAME linalg.syrk.threads COMMAND syrk_test)
 set_tests_properties(linalg.syrk.threads PROPERTIES
     LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=4;VECLIB_MAXIMUM_THREADS=4")
+
+# Runtime backend dispatch: validates ExecutionContext error paths and ensures
+# CPU-only builds fail loudly on BackendKind::Cuda without silent fallback.
+gcta_add_unit_test(linalg.dispatch linalg_dispatch_test
+    LIBRARIES gcta_linalg
+    MATH
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)

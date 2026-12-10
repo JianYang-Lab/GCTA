@@ -79,6 +79,8 @@ THIRD_PARTY_HEADERS = {
     "dcdflib.h",
     "lapacke.h",
     "pgenlib_ffi_support.h",
+    "cuda_runtime.h",
+    "cublas_v2.h",
 }
 MKL_ORDER_PREINCLUDES = {"infra/numeric_backend.h", "infra/fortran_blas.h"}
 # The compiler's architecture macros, in the spellings of GCC, Clang and MSVC,
@@ -113,7 +115,9 @@ PLATFORM_MACRO_RE = re.compile(
     r"(?P<compiler_architecture>" + "|".join(COMPILER_ARCHITECTURE_MACROS) + r"))\b"
 )
 PLATFORM_ROOTS = ("src/infra/", "include/infra/", "src/linalg/", "include/linalg/")
-AXIS_DIRECTORY_RE = re.compile(r"^(src/infra/os/[^/]+/|src/infra/backends/[^/]+/|include/infra/backends/[^/]+/)")
+AXIS_DIRECTORY_RE = re.compile(
+    r"^(src/infra/os/[^/]+/|src/infra/backends/[^/]+/|include/infra/backends/[^/]+/|src/linalg/backends/[^/]+/)"
+)
 ARCHITECTURE_HEADER = "include/infra/architecture.h"
 ARCHITECTURE_MACRO_RE = re.compile(r"\bGCTA_ARCH_\w+\b")
 CPU_DEFINITION_RE = re.compile(r"^\s*#\s*define\s+GCTA_CPU_(x86|ARM)\b")

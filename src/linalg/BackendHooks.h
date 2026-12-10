@@ -1,0 +1,53 @@
+#pragma once
+
+// Internal backend entry points called only by BackendDispatch.cpp.
+// Keeping the CPU and CUDA declarations in separate namespaces lets CMake
+// link CPU unconditionally alongside either the real CUDA backend or the
+// loud-failure CUDA stub, with zero backend #ifdefs in shared code.
+#include "linalg/ExecutionContext.hpp"
+#include "linalg/Gemm.h"
+#include "linalg/MatrixView.hpp"
+#include "linalg/SymmetricOperator.hpp"
+
+#include <memory>
+
+namespace gcta_linalg {
+
+namespace cpu {
+
+template <typename Scalar>
+std::unique_ptr<const SymmetricOperator<Scalar>> make_symmetric(
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>&& packed_triangles,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>&& cross_block,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1>&& diagonal);
+
+template <typename Scalar>
+void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMatrixView<Scalar> rhs,
+          MatrixView<Scalar> output, Transpose transpose_lhs, Transpose transpose_rhs, Scalar alpha, Scalar beta);
+
+template <typename Scalar>
+void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, MatrixView<Scalar> output,
+                Scalar alpha, Scalar beta);
+
+} // namespace cpu
+
+namespace cuda {
+
+template <typename Scalar>
+std::unique_ptr<const SymmetricOperator<Scalar>> make_symmetric(
+    const ExecutionContext& context,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>&& packed_triangles,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>&& cross_block,
+    Eigen::Matrix<Scalar, Eigen::Dynamic, 1>&& diagonal);
+
+template <typename Scalar>
+void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMatrixView<Scalar> rhs,
+          MatrixView<Scalar> output, Transpose transpose_lhs, Transpose transpose_rhs, Scalar alpha, Scalar beta);
+
+template <typename Scalar>
+void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, MatrixView<Scalar> output,
+                Scalar alpha, Scalar beta);
+
+} // namespace cuda
+
+} // namespace gcta_linalg

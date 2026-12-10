@@ -108,7 +108,11 @@ WORKFLOW_SOURCES = {
     "src/analysis/simulation/GWASSimulationWorkflow.cpp",
 }
 
-LINALG_OPERATORS = {"src/linalg/BatchCG.cpp", "src/linalg/CovariateProjector.cpp"}
+LINALG_OPERATORS = {
+    "src/linalg/BackendDispatch.cpp",
+    "src/linalg/BatchCG.cpp",
+    "src/linalg/CovariateProjector.cpp",
+}
 
 
 def module_for_source(relative):
@@ -120,6 +124,8 @@ def module_for_source(relative):
         return "gcta_workflows"
     if relative in LINALG_OPERATORS:
         return "gcta_linalg"
+    if relative.startswith("src/linalg/backends/cuda/"):
+        return "gcta_linalg_cuda"
     if relative.startswith("src/linalg/"):
         return "gcta_linalg_cpu"
     if relative.startswith("src/infra/"):
@@ -171,7 +177,7 @@ def foreach_lists(text):
 
 
 def source_targets(source):
-    library_sources = sorted(path for path in (source / "src").rglob("*") if path.suffix in (".cpp", ".c"))
+    library_sources = sorted(path for path in (source / "src").rglob("*") if path.suffix in (".cpp", ".c", ".cu"))
 
     targets = {}
     for path in library_sources:

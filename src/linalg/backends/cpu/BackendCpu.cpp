@@ -1,9 +1,11 @@
-#include "linalg/MakeSymmetric.h"
+#include "BackendHooks.h"
+
 #include "HostFolded.h"
 
 #include <utility>
 
 namespace gcta_linalg {
+namespace cpu {
 
 template <typename Scalar>
 std::unique_ptr<const SymmetricOperator<Scalar>> make_symmetric(
@@ -19,4 +21,5 @@ template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(
 template std::unique_ptr<const SymmetricOperator<double>> make_symmetric<double>(
     Eigen::MatrixXd&&, Eigen::MatrixXd&&, Eigen::VectorXd&&);
 
+} // namespace cpu
 } // namespace gcta_linalg

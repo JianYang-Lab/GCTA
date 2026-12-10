@@ -4,8 +4,16 @@
 
 namespace gcta_linalg {
 
-/// Threading parameters for one operator or kernel call. The struct carries no
-/// state beyond the requested thread count so it stays cheap to pass by value.
+/// Compute backend selected for one operator or kernel call. CPU is always
+/// linked and remains the default; CUDA is compiled in when GCTA_ENABLE_CUDA
+/// is enabled and fails loudly otherwise (never falling back silently).
+enum class BackendKind {
+    Cpu,
+    Cuda,
+};
+
+/// Execution parameters for one operator or kernel call. The struct carries no
+/// owned state so it stays cheap to pass by value.
 struct ExecutionContext {
     /// Thread count for Operator-owned OpenMP regions: a positive value uses
     /// exactly that many threads; 0 uses the backend default (the
@@ -15,6 +23,14 @@ struct ExecutionContext {
     /// process configuration and is not changed by this field: the field
     /// controls Operator-owned OpenMP only.
     int num_threads = 0;
+
+    /// Backend that executes the operator or kernel. Defaults to CPU so
+    /// existing call sites stay bit-pinned to the CPU reference path.
+    BackendKind backend = BackendKind::Cpu;
+
+    /// Device index for GPU backends (ignored on CPU; a negative value on a
+    /// GPU backend throws std::invalid_argument before any runtime call).
+    int device_id = 0;
 };
 
 } // namespace gcta_linalg

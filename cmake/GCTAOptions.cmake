@@ -59,6 +59,11 @@ endif()
 # accumulation may differ from the GEMM result.
 option(GCTA_GRM_SYRK "Use lower-triangular SYRK for the typed GRM product; low-bit accumulation may differ" OFF)
 
+# Optional CUDA compute backend for gcta::linalg. CPU stays always linked as
+# the default; when OFF, requesting BackendKind::Cuda fails loudly through
+# CudaStub.cpp with zero CUDA dependency.
+option(GCTA_ENABLE_CUDA "Build the optional CUDA backend for gcta::linalg (Linux/Windows with CUDA Toolkit)" OFF)
+
 # Shared warning policy for every project target. Defined here because it is
 # applied by cmake/GCTAModule.cmake, src/linalg/CMakeLists.txt and
 # tests/CMakeLists.txt.

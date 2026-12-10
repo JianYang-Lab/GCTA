@@ -1,10 +1,9 @@
 #include "infra/numeric_backend.h"
 
+#include "BackendHooks.h"
 #include "HostFolded.h"
 
 #include <omp.h>
-
-#include "linalg/Gemm.h"
 
 #include <algorithm>
 #include <limits>
@@ -15,7 +14,7 @@ namespace gcta_linalg {
 namespace {
 
 // K23 (docs/development/known_issues.md): evaluate the panel products through
-// the linked GEMM backend (Accelerate on macOS), which is bit-stable across
+// the CPU GEMM backend (Accelerate on macOS), which is bit-stable across
 // thread counts. With EIGEN_USE_BLAS the Eigen variant issues the same calls;
 // the K23 measurements found bit-identical products. This variant calls the
 // backend directly. The views borrow the existing blocks, strides included, and
@@ -23,9 +22,9 @@ namespace {
 template <typename Scalar, typename Lhs, typename Rhs>
 void panel_gemm(const Lhs& lhs, const Rhs& rhs, MatrixView<Scalar> output, Transpose transpose_lhs,
                 Transpose transpose_rhs, Scalar beta) {
-    gemm(ExecutionContext{}, ConstMatrixView<Scalar>(lhs.data(), lhs.rows(), lhs.cols(), lhs.outerStride()),
-         ConstMatrixView<Scalar>(rhs.data(), rhs.rows(), rhs.cols(), rhs.outerStride()), output, transpose_lhs,
-         transpose_rhs, Scalar(1), beta);
+    cpu::gemm(ExecutionContext{}, ConstMatrixView<Scalar>(lhs.data(), lhs.rows(), lhs.cols(), lhs.outerStride()),
+              ConstMatrixView<Scalar>(rhs.data(), rhs.rows(), rhs.cols(), rhs.outerStride()), output, transpose_lhs,
+              transpose_rhs, Scalar(1), beta);
 }
 
 // The diagonal blocks are stored as a single triangle, so BLAS consumes them in
