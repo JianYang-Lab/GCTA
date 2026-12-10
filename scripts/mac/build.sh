@@ -14,7 +14,24 @@ PACKAGE_DIR="${APP_NAME}-package"
 ARCHIVE="build/${APP_NAME}-macos-$(uname -m).tar.gz"
 EXECUTABLE_PATH="${INSTALL_DIR}/usr/bin/${APP_NAME}"
 
-echo "[1/5] CMake 构建..."
+# The oldest macOS a Mach-O file loads on, as LC_BUILD_VERSION states it.
+build_version() {
+    vtool -show-build "$1" | awk '$1 == "minos" { print $2 }'
+}
+
+# Succeeds when the dotted version $1 is not newer than $2.
+version_at_most() {
+    awk -v left="$1" -v right="$2" 'BEGIN {
+        split(left, left_parts, "."); split(right, right_parts, ".")
+        for (i = 1; i <= 3; i++) {
+            if ((left_parts[i] + 0) < (right_parts[i] + 0)) exit 0
+            if ((left_parts[i] + 0) > (right_parts[i] + 0)) exit 1
+        }
+        exit 0
+    }'
+}
+
+echo "[1/6] CMake 构建..."
 # The release preset leaves the build directory as the developer configured
 # it: the install prefix is passed at install time, so a package build never
 # writes its own prefix into the cache of the day-to-day build.
@@ -22,19 +39,49 @@ cmake --preset release
 cmake --build "${BUILD_DIR}" --target "${APP_NAME}"
 cmake --install "${BUILD_DIR}" --prefix "${INSTALL_DIR}/usr"
 
-echo "[2/5] 准备打包目录..."
+echo "[2/6] 准备打包目录..."
 rm -rf "${PACKAGE_DIR}"
 mkdir -p "${PACKAGE_DIR}/bin"
 cp "${EXECUTABLE_PATH}" "${PACKAGE_DIR}/bin/${APP_NAME}"
 
-echo "[3/5] 修复 dylib 路径..."
+echo "[3/6] 修复 dylib 路径..."
 dylibbundler -od -b \
     -x "${PACKAGE_DIR}/bin/${APP_NAME}" \
     -d "${PACKAGE_DIR}/lib" \
     -p @executable_path/../lib \
     -s "${INSTALL_DIR}/usr/lib"
 
-echo "[4/5] 创建运行脚本..."
+echo "[4/6] 检查 macOS 版本下限..."
+# The deployment target in CMakeLists.txt is the oldest macOS the executable
+# supports. A bundled library built for a newer system may not load there, and
+# the linker only warns about it, so such a package is not archived.
+# GCTA_PACKAGE_MIN_MACOS states a higher floor when the libraries cannot be
+# rebuilt for the executable's own one.
+EXECUTABLE_MIN_MACOS="$(build_version "${PACKAGE_DIR}/bin/${APP_NAME}")"
+if [ -z "${EXECUTABLE_MIN_MACOS}" ]; then
+    echo "无法读取 ${APP_NAME} 的构建版本" >&2
+    exit 1
+fi
+MIN_MACOS="${GCTA_PACKAGE_MIN_MACOS:-${EXECUTABLE_MIN_MACOS}}"
+TOO_NEW=""
+while IFS= read -r LIBRARY; do
+    LIBRARY_MIN_MACOS="$(build_version "${LIBRARY}")"
+    if [ -z "${LIBRARY_MIN_MACOS}" ]; then
+        echo "无法读取 ${LIBRARY} 的构建版本" >&2
+        exit 1
+    fi
+    if ! version_at_most "${LIBRARY_MIN_MACOS}" "${MIN_MACOS}"; then
+        TOO_NEW="${TOO_NEW}
+  ${LIBRARY}（要求 macOS ${LIBRARY_MIN_MACOS}）"
+    fi
+done < <(find "${PACKAGE_DIR}/lib" -name '*.dylib' | sort)
+if [ -n "${TOO_NEW}" ]; then
+    echo "以下打包库要求的 macOS 比下限 ${MIN_MACOS} 更新，在更旧的系统上可能无法加载：${TOO_NEW}" >&2
+    echo "请在 macOS ${MIN_MACOS} 上打包，或按该部署目标重新构建这些库；确实要提高下限时设置 GCTA_PACKAGE_MIN_MACOS。" >&2
+    exit 1
+fi
+
+echo "[5/6] 创建运行脚本..."
 cat > "${PACKAGE_DIR}/run.sh" <<EOF
 #!/bin/bash
 DIR=\$(cd "\$(dirname "\$0")"; pwd)
@@ -44,7 +91,7 @@ EOF
 
 chmod +x "${PACKAGE_DIR}/run.sh"
 
-echo "[5/5] 自检并归档..."
+echo "[6/6] 自检并归档..."
 # The bundle is complete only when nothing outside it and the system is left
 # among the executable's dependencies.
 OUTSIDE="$(otool -L "${PACKAGE_DIR}/bin/${APP_NAME}" | tail -n +2 | awk '{print $1}' \
