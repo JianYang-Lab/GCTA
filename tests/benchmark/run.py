@@ -384,6 +384,8 @@ def measure(command, work_dir, name, threads, cpus=None):
     environment["OMP_DYNAMIC"] = "FALSE"
     environment["MKL_NUM_THREADS"] = str(threads)
     environment["MKL_DYNAMIC"] = "FALSE"
+    # Accelerate, the BLAS of the macOS build, reads neither of the two above.
+    environment["VECLIB_MAXIMUM_THREADS"] = str(threads)
     # glibc raises its mmap threshold after large frees, which makes peak RSS
     # jump between two allocator modes on otherwise identical runs.
     environment.update(ALLOCATOR_ENVIRONMENT)

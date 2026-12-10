@@ -29,6 +29,7 @@ def run_next(gcta, work, name, arguments, threads=1):
     environment["OMP_DYNAMIC"] = "FALSE"
     environment["MKL_NUM_THREADS"] = str(threads)
     environment["MKL_DYNAMIC"] = "FALSE"
+    environment["VECLIB_MAXIMUM_THREADS"] = str(threads)
     result = subprocess.run(
         [str(Path(gcta).resolve()), *(str(argument) for argument in arguments)],
         cwd=work,

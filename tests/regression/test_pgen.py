@@ -39,6 +39,7 @@ def expect_rejection(gcta, work, name, arguments):
     environment = os.environ.copy()
     environment["OMP_NUM_THREADS"] = "1"
     environment["MKL_NUM_THREADS"] = "1"
+    environment["VECLIB_MAXIMUM_THREADS"] = "1"
     command = [str(Path(gcta).resolve()), *map(str, arguments)]
     result = subprocess.run(
         command,

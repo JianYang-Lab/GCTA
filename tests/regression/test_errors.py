@@ -32,6 +32,7 @@ def expect_error(gcta, work_dir, name, arguments, threads=1):
     environment = os.environ.copy()
     environment["OMP_NUM_THREADS"] = str(threads)
     environment["MKL_NUM_THREADS"] = str(threads)
+    environment["VECLIB_MAXIMUM_THREADS"] = str(threads)
     command = [str(Path(gcta).resolve()), *map(str, arguments), "--threads", str(threads)]
     try:
         result = subprocess.run(

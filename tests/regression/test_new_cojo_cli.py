@@ -38,6 +38,7 @@ def run_next(gcta, work_dir, name, arguments, threads=1, timeout=120):
     environment["OMP_DYNAMIC"] = "FALSE"
     environment["MKL_NUM_THREADS"] = str(threads)
     environment["MKL_DYNAMIC"] = "FALSE"
+    environment["VECLIB_MAXIMUM_THREADS"] = str(threads)
     command = [
         str(Path(gcta).resolve()),
         *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),

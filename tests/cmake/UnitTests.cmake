@@ -420,23 +420,26 @@ gcta_add_unit_test(data.pheno_covar_internal pheno_covar_internal_test
 # disjoint output rows, so the results must not depend on the thread count.
 # The environment entries stay unquoted: the helper's quoted re-expansion would
 # escape the separator of a single quoted list into one variable name.
+# MKL_NUM_THREADS pins the BLAS thread count on the MKL pairs; macOS needs
+# VECLIB_MAXIMUM_THREADS beside it, because Accelerate reads neither it nor
+# OMP_NUM_THREADS.
 gcta_add_unit_test(linalg.batch_cg batch_cg_test
     LIBRARIES gcta_linalg gcta_linalg_cpu
     MATH
-    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 
 gcta_add_unit_test(linalg.folded_product folded_product_test
     LIBRARIES gcta_linalg gcta_linalg_cpu
     MATH
-    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 add_test(NAME linalg.folded_product.threads COMMAND folded_product_test)
 set_tests_properties(linalg.folded_product.threads PROPERTIES
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1")
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
 
 gcta_add_unit_test(linalg.covariate_projector covariate_projector_test
     LIBRARIES gcta_linalg gcta_linalg_cpu
     MATH
-    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 
 # The view/buffer plumbing and the GEMM backend: header-only storage helpers
 # plus the link-time GEMM selection, registered against the CPU backend like
@@ -444,24 +447,24 @@ gcta_add_unit_test(linalg.covariate_projector covariate_projector_test
 gcta_add_unit_test(linalg.buffer_view buffer_view_test
     LIBRARIES gcta_linalg gcta_linalg_cpu
     MATH
-    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 
 gcta_add_unit_test(linalg.gemm gemm_test
     LIBRARIES gcta_linalg gcta_linalg_cpu
     MATH
-    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 add_test(NAME linalg.gemm.threads COMMAND gemm_test)
 set_tests_properties(linalg.gemm.threads PROPERTIES
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1")
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=1;VECLIB_MAXIMUM_THREADS=1")
 
 # The SYRK backend: the same link-time selection as GEMM. The threads variant
-# runs the identical binary with four actual MKL threads: every check,
+# runs the identical binary with four actual BLAS threads: every check,
 # including the bitwise thread-context self-consistency, must hold under a
 # threaded BLAS configuration.
 gcta_add_unit_test(linalg.syrk syrk_test
     LIBRARIES gcta_linalg gcta_linalg_cpu
     MATH
-    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1)
+    ENVIRONMENT OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1)
 add_test(NAME linalg.syrk.threads COMMAND syrk_test)
 set_tests_properties(linalg.syrk.threads PROPERTIES
-    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=4")
+    LABELS "unit" TIMEOUT 120 ENVIRONMENT "OMP_NUM_THREADS=4;MKL_NUM_THREADS=4;VECLIB_MAXIMUM_THREADS=4")

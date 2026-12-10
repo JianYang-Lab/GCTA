@@ -32,8 +32,10 @@ gcta64 <command> [subcommand] <positionals> --config <file>
   ACAT command is the exception: its `--out` (alias `--out-file`) is the
   complete output filename.
 - `--threads <n>` accepts `[1, 1000]`. When omitted, `OMP_NUM_THREADS` is
-  used, otherwise 1. ACAT has no `--threads` option. `--verbose` prints the
-  peak and virtual memory report after a successful run.
+  used, otherwise 1. It bounds the OpenMP threads; on macOS the Accelerate
+  BLAS reads neither and follows `VECLIB_MAXIMUM_THREADS` instead. ACAT has
+  no `--threads` option. `--verbose` prints the peak and virtual memory
+  report after a successful run.
 
 ## Configuration files and shell completion
 

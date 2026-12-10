@@ -210,7 +210,8 @@ add new ones.
 Tests express platform differences without adding platform code to the library:
 per-platform baselines under `tests/baselines/<sys.platform>/` (see `baseline_path` in
 `tests/regression/gcta_runner.py`) and narrowly scoped platform assertions in the
-affected unit tests.
+affected unit tests. A test run pins its BLAS thread count with `MKL_NUM_THREADS`
+and with `VECLIB_MAXIMUM_THREADS`, the only thread control Accelerate reads.
 
 ## Regression requirements
 

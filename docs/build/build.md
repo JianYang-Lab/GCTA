@@ -63,7 +63,7 @@ ctest --test-dir build/Release --output-on-failure -j8
 
 Regression status on macOS arm64 (Apple Clang 21):
 
-- The suite runs on macOS. BLAS-dependent scenarios read per-platform baselines from `tests/baselines/<sys.platform>/` and fall back to the shared baselines when no override exists, and a few unit assertions have Apple-specific forms. `cli.typed_*` differential scenarios skip the legacy side unless `GCTA_LEGACY_REFERENCE` names a reference binary.
+- The suite runs on macOS. BLAS-dependent scenarios read per-platform baselines from `tests/baselines/<sys.platform>/` and fall back to the shared baselines when no override exists, and a few unit assertions have Apple-specific forms. `cli.typed_*` differential scenarios skip the legacy side unless `GCTA_LEGACY_REFERENCE` names a reference binary. The test drivers and the benchmark pin the BLAS thread count with `MKL_NUM_THREADS` and, because Accelerate reads neither it nor `OMP_NUM_THREADS`, with `VECLIB_MAXIMUM_THREADS`.
 - Apple builds evaluate the folded operator's panel products through the linked GEMM backend (Accelerate), because Eigen's own vectorized kernels miscompute them with Apple Clang 21; see K23 in `docs/development/known_issues.md`. Non-Apple builds keep the original Eigen expressions.
 - Not available on macOS: the coverage gate (`tests/run_coverage.sh` requires GCC), the sanitizer gate script (`tests/run_sanitizer.sh` requires GCC's libasan and `LD_PRELOAD`), the differential against the pinned Linux reference binary, and the Linux-only `install.runtime` and `analysis.he.perturbed` tests. `style.audit` registers only when `clang-format` and `ruff` are on `PATH`.
 

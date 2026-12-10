@@ -24,6 +24,7 @@ def run_with_bindings(gcta, work_dir, name, arguments):
     environment["LD_DEBUG"] = "bindings"
     environment["OMP_NUM_THREADS"] = "1"
     environment["MKL_NUM_THREADS"] = "1"
+    environment["VECLIB_MAXIMUM_THREADS"] = "1"
     output = work_dir / name
     command = [str(Path(gcta).resolve()), *map(str, arguments), "--out", output, "--threads", "1"]
     result = subprocess.run(

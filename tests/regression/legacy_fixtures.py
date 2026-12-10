@@ -227,6 +227,7 @@ def run_pc_adjust_error(
     environment = os.environ.copy()
     environment["OMP_NUM_THREADS"] = str(threads)
     environment["MKL_NUM_THREADS"] = str(threads)
+    environment["VECLIB_MAXIMUM_THREADS"] = str(threads)
     command = [
         str(Path(gcta).resolve()),
         "gwas-adj-pc",

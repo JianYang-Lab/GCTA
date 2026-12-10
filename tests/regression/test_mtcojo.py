@@ -586,6 +586,7 @@ def run_gcta_failure(gcta, work_dir, name, arguments):
     environment = os.environ.copy()
     environment["OMP_NUM_THREADS"] = "1"
     environment["MKL_NUM_THREADS"] = "1"
+    environment["VECLIB_MAXIMUM_THREADS"] = "1"
     command = [
         str(Path(gcta).resolve()),
         *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),
@@ -624,6 +625,7 @@ def expect_missing_ld(gcta, work_dir):
     environment = os.environ.copy()
     environment["OMP_NUM_THREADS"] = "1"
     environment["MKL_NUM_THREADS"] = "1"
+    environment["VECLIB_MAXIMUM_THREADS"] = "1"
     command = [str(Path(gcta).resolve()), *map(str, arguments), "--out", str(work_dir / "missing_ld")]
     result = subprocess.run(
         command,

@@ -54,6 +54,9 @@ def run_gcta(gcta, work_dir, name, arguments, threads=1, timeout=120, thread_fla
     environment["OMP_DYNAMIC"] = "FALSE"
     environment["MKL_NUM_THREADS"] = str(threads)
     environment["MKL_DYNAMIC"] = "FALSE"
+    # Accelerate, the BLAS of the macOS build, reads neither OMP_NUM_THREADS
+    # nor MKL_NUM_THREADS: this is what keeps it within the thread count.
+    environment["VECLIB_MAXIMUM_THREADS"] = str(threads)
     command = [
         str(Path(gcta).resolve()),
         *(str(argument.resolve() if isinstance(argument, Path) else argument) for argument in arguments),
