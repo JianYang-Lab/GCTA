@@ -393,6 +393,14 @@ void check_matrix(const TempFiles& files) {
     check(max_maf.command_.max_maf_given_ && !max_maf.command_.maf_given_, "matrix max-maf given: typed flags");
     check(max_maf.command_.input_.max_maf_ == 0.4, "matrix max-maf given: value");
 
+    const cli::LdParseResult cuda_matrix =
+        expect_ok("matrix cuda device", extend(matrix_base, {"--device", "cuda", "--gpu-id", "1"}));
+    check(cuda_matrix.command_.device_ == "cuda" && cuda_matrix.command_.gpu_id_ == 1,
+          "matrix cuda device: records device and gpu_id");
+    expect_usage_error("matrix unknown device", extend(matrix_base, {"--device", "tpu"}));
+    expect_usage_error("matrix gpu-id without cuda", extend(matrix_base, {"--gpu-id", "0"}));
+    expect_usage_error("matrix negative gpu-id", extend(matrix_base, {"--device", "cuda", "--gpu-id", "-1"}));
+
     expect_usage_error("matrix r and r2", extend(matrix_base, {"--r", "--r2"}));
     expect_usage_error("matrix window negative", extend(matrix_base, {"--window-kb", "-1"}));
     expect_usage_error("matrix window above ceiling", extend(matrix_base, {"--window-kb", "2147484"}));

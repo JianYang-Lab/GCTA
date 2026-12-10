@@ -2,6 +2,8 @@
 #pragma once
 #include "data/individual/Geno.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -53,6 +55,7 @@ class LD {
         std::string output_file_;
         int window_kb_ = 1000;
         bool r2_ = false;
+        gcta_linalg::ExecutionContext execution_context_;
     };
 
     LD(Geno* initial_geno, const Options& options);
@@ -73,6 +76,7 @@ class LD {
     bool r2_;
     std::string output_file_;
     uint32_t cur_process_marker_index_;
+    gcta_linalg::ExecutionContext execution_context_;
 
     FILE* h_ld_;
 };

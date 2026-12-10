@@ -145,6 +145,10 @@ CLI::App* add_matrix(CLI::App& app, LdCommand& command) {
     value->add_flag("--r", command.r_, "Output the correlation coefficient r (default)");
     value->add_flag("--r2", command.r2_, "Output the squared correlation r^2");
     value->require_option(0, 1);
+    matrix->add_option("--device", command.device_, "Compute device for LD matrix construction: cpu or cuda")
+        ->check(CLI::IsMember({"cpu", "cuda"}));
+    matrix->add_option("--gpu-id", command.gpu_id_, "CUDA device index (used with --device cuda)")
+        ->check(CLI::NonNegativeNumber);
     return matrix;
 }
 
@@ -242,6 +246,9 @@ LdParseResult parse_ld_command(int argc, char* argv[]) {
     std::string error = float_error(*used, command);
     if (error.empty()) error = validate_dosage_filters(*used, values);
     if (error.empty()) error = score_file_error(*used);
+    if (error.empty() && used == matrix && given_count(*used, "--gpu-id") > 0 && command.device_ != "cuda") {
+        error = "--gpu-id requires --device cuda";
+    }
     if (!error.empty()) {
         result.exit_code_ = 2;
         result.error_message_ = error;

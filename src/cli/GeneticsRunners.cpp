@@ -51,7 +51,14 @@ void run_ld_matrix_command(const cli::LdCommand& command) {
     options.output_file_ = command.runtime_.out_ + ".zld";
     options.window_kb_ = command.matrix_window_kb_;
     options.r2_ = command.r2_;
-    LD::process_main(options);
+    options.execution_context_.backend =
+        command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    options.execution_context_.device_id = command.gpu_id_;
+    try {
+        LD::process_main(options);
+    } catch (const std::exception& error) {
+        LOGGER.e(0, error.what());
+    }
 }
 
 } // namespace

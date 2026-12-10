@@ -421,7 +421,7 @@ Tests: `cli.fastgwa_cli`, `cli.typed_fastgwa.artifacts`, `cli.typed_fastgwa.erro
 | `score-multi` | PLINK or a dosage pair | `<set-list>` | as `score` | `MultiSet` | `.multi_score.ld`, or `.d.multi_score.ld` |
 | `score-region` | `--bfile`, `--mbfile` or `--score-file <file>` | `[size]`: integer `[10, 2147483]` kb, default 200 | as `score`, plus `--score-file` | `Region` | `.score.ld`, or `.d.score.ld` |
 | `max-rsq` | PLINK or a dosage pair | none | as `score` | `MaxRsq` | `.max_rsq.ld`, or `.d.max_rsq.ld` |
-| `matrix` | `--bfile`, `--mbfile` | none | `--window-kb` (integer `[0, 2147483]`, default 1000; 0 is the whole chromosome), `--r`, `--r2` | v2 `LD::process_main` | `<out>.zld` |
+| `matrix` | `--bfile`, `--mbfile` | none | `--window-kb` (integer `[0, 2147483]`, default 1000; 0 is the whole chromosome), `--r`, `--r2`, `--device` (`cpu`\|`cuda`, default `cpu`), `--gpu-id` (integer ≥ 0, default `0`, requires `--device cuda`) | v2 `LD::process_main` | `<out>.zld` |
 
 - `--alpha` is `alpha_`, `--include-q` is `include_q_`, `--adjust` is `adjust_ld_score_` and `--score-file` is `region_file_`; `step_` and `save_ram_` keep their defaults.
 - Dosage sources additionally accept `--imput-rsq`/`--update-imput-rsq`. `--chr`, `--autosome` and `--dominance` with a dosage source are usage errors (legacy rejected the last at runtime).
