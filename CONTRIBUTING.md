@@ -56,8 +56,10 @@ tests/run_sanitizer.sh build/Sanitizer
 
 - `tests/run_coverage.sh` requires GCC, `gcovr`, and `gcov`, and enforces the
   line and branch floors.
-- `tests/run_sanitizer.sh` requires GCC's libasan and runs the integration
-  suite under ASan/UBSan plus the leak-sensitive non-PGEN scenarios under LSan.
+- `tests/run_sanitizer.sh` requires GCC's libasan on Linux and runs the
+  integration suite under ASan/UBSan plus the leak-sensitive non-PGEN
+  scenarios under LSan. It also runs on macOS with Apple Clang, whose runtime
+  has no LeakSanitizer.
 - `style.audit` (`ctest -R style.audit`) checks clang-format, ruff, include
   order, `#pragma` rules, and the naming rules. It registers only when
   `clang-format` and `ruff` are on `PATH`.

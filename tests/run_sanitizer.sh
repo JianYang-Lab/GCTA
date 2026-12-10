@@ -19,17 +19,29 @@ if [[ -n "${GCTA_LEGACY_REFERENCE:-}" && ! -x "${GCTA_LEGACY_REFERENCE}" ]]; the
     exit 1
 fi
 
-# ASan aborts when its runtime is not first in the preload list. Configure with
-# it exported so tests that capture LD_PRELOAD append their own libraries after
-# it; keep it out of the build tools, whose leak reports would fail the build.
-ASAN_LIBRARY="$(gcc -print-file-name=libasan.so.8)"
-if [[ ! -e "${ASAN_LIBRARY}" ]]; then
-    ASAN_LIBRARY="$(gcc -print-file-name=libasan.so)"
-fi
 # async.buffer probes impossible allocation sizes and expects the constructor
 # to report failure; let the allocator return null instead of having ASan abort
 # before the probe can observe it.
 export ASAN_OPTIONS="detect_leaks=0:abort_on_error=1:allocator_may_return_null=1"
+if [[ "$(uname -s)" == "Darwin" ]]; then
+    # Apple Clang links the sanitizer runtimes into the executable, so there is
+    # nothing to preload and the LD_PRELOAD assignments below stay empty.
+    ASAN_LIBRARY=""
+    # Apple's runtime aborts on detect_leaks=1 ("detect_leaks is not supported
+    # on this platform") and ships no LeakSanitizer, so the scenarios below can
+    # only run without leak checking.
+    DETECT_LEAKS=0
+else
+    # ASan aborts when its runtime is not first in the preload list. Configure
+    # with it exported so tests that capture LD_PRELOAD append their own
+    # libraries after it; keep it out of the build tools, whose leak reports
+    # would fail the build.
+    ASAN_LIBRARY="$(gcc -print-file-name=libasan.so.8)"
+    if [[ ! -e "${ASAN_LIBRARY}" ]]; then
+        ASAN_LIBRARY="$(gcc -print-file-name=libasan.so)"
+    fi
+    DETECT_LEAKS=1
+fi
 export LD_PRELOAD="${ASAN_LIBRARY}"
 
 CMAKE_ARGS=()
@@ -81,26 +93,38 @@ mkdir -p "${LSAN_WORK}"
 LSAN_WRAPPER="${BUILD}/gcta64-lsan"
 cat > "${LSAN_WRAPPER}" <<EOF
 #!/bin/sh
-LD_PRELOAD="${ASAN_LIBRARY}" ASAN_OPTIONS="detect_leaks=1:abort_on_error=1:allocator_may_return_null=1" exec "${BUILD}/gcta64" "\$@"
+LD_PRELOAD="${ASAN_LIBRARY}" ASAN_OPTIONS="detect_leaks=${DETECT_LEAKS}:abort_on_error=1:allocator_may_return_null=1" exec "${BUILD}/gcta64" "\$@"
 EOF
 chmod +x "${LSAN_WRAPPER}"
 
-echo "Running LSan on non-PGEN workflows, including BED genotype loading; the known PgenReader leak is not suppressed."
+if [[ "${DETECT_LEAKS}" == "1" ]]; then
+    echo "Running LSan on non-PGEN workflows, including BED genotype loading; the known PgenReader leak is not suppressed."
+else
+    echo "Apple Clang's sanitizer runtime has no LeakSanitizer; running the non-PGEN scenarios under ASan and UBSan only."
+fi
+# Run the drivers under the interpreter CMake selected for the tests, as ctest
+# does: the system python3 on macOS is 3.9, too old for the strict= keyword
+# the drivers use.
+PYTHON="$(sed -n 's/^_*Python3_EXECUTABLE:[A-Z]*=//p' "${BUILD}/CMakeCache.txt" | head -n 1)"
+if [[ ! -x "${PYTHON}" ]]; then
+    echo "Cannot read Python3_EXECUTABLE from ${BUILD}/CMakeCache.txt" >&2
+    exit 1
+fi
 # Typed-only drivers: without --reference the differential scripts run the
 # typed side only (explicit SKIP notices), which is the leak-sensitive path.
-python3 "${ROOT}/tests/regression/test_new_ld_cli.py" \
+"${PYTHON}" "${ROOT}/tests/regression/test_new_ld_cli.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/ld" --scenario artifacts
-python3 "${ROOT}/tests/regression/test_acat.py" \
+"${PYTHON}" "${ROOT}/tests/regression/test_acat.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/acat" --scenario output
 # BED-only GRM and REML paths: these scenarios do not open a PGEN file, so any
 # leak report belongs to the workflow under test rather than to the known
 # PgenReader leak.
-python3 "${ROOT}/tests/regression/test_new_grm_cli.py" \
+"${PYTHON}" "${ROOT}/tests/regression/test_new_grm_cli.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/grm" --scenario artifacts
-python3 "${ROOT}/tests/regression/test_new_reml_cli.py" \
+"${PYTHON}" "${ROOT}/tests/regression/test_new_reml_cli.py" \
     --gcta "${LSAN_WRAPPER}" --data "${ROOT}/tests/data" \
     --work "${LSAN_WORK}/reml" --scenario univariate
 # fastGWA stays out of the LSan set: every BED fastGWA run reports the deferred
