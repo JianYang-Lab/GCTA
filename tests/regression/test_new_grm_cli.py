@@ -951,6 +951,20 @@ def check_v2_errors(gcta, work):
     console = (work / "runtime_missing_grm.console").read_text(encoding="utf-8")
     assert "can't read" in console, console
 
+    # A device that cannot run is rejected before the partition files are
+    # created: the failed run leaves the log and no .grm.id. On a build with a
+    # usable CUDA device the run succeeds and writes the partition.
+    code = run_next(
+        gcta,
+        work,
+        "runtime_device_cuda",
+        [*grm, "build", "--bfile", prefix, "--part", 2, 1, "--out", "runtime_device_cuda", "--device", "cuda"],
+    )
+    if code != 0:
+        assert code == 1, f"runtime error: expected exit 1, got {code}"
+        assert (work / "runtime_device_cuda.part_2_1.log").exists(), "the rejected device did not create the log"
+        assert not (work / "runtime_device_cuda.part_2_1.grm.id").exists(), "the rejected device left a .grm.id behind"
+
 
 def write_manual_grm(prefix, ids, matrix, counts=None):
     prefix = Path(prefix)

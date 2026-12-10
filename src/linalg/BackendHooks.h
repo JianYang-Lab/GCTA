@@ -69,6 +69,8 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
 
 SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eigen::MatrixXd& matrix);
 
+void require_backend(const ExecutionContext& context);
+
 } // namespace cuda
 
 } // namespace gcta_linalg

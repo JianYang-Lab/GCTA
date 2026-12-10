@@ -115,5 +115,9 @@ std::size_t available_device_bytes(const char* operation) {
     return free_bytes;
 }
 
+void require_backend(const ExecutionContext& context) {
+    select_device(context, "--device cuda");
+}
+
 } // namespace cuda
 } // namespace gcta_linalg

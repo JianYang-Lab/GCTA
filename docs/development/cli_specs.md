@@ -173,6 +173,7 @@ Input is exactly one genotype source: `--bfile`, `--mbfile`, a MACH/BEAGLE dosag
 - `--f3-diagonal` keeps the binary writer and `--f3-diagonal --output-format gz` selects the gzip writer; legacy resolved the pair by trigger order.
 - `--subpopulation-file` standardizes within subpopulations for algorithm 0 only; algorithm 1 silently keeps the whole-sample standardization, as in legacy.
 - v2 mode (`--part` or `--sparse-cutoff`) rejects `--inbred`, `--f3-diagonal`, `--subpopulation-file`, `--rm-high-ld` and `--output-format gz`; `--geno`, `--autosome-num` and `--xchr-dc` are usage errors without v2 mode; `--gpu-id` requires `--device cuda`. Invalid partition geometry is rejected at parse time.
+- `--device cuda` is checked when the command starts, before any output file exists; `grm pca`, `ld matrix` and `reml` run the same check. A build without `GCTA_ENABLE_CUDA`, a host without a device or an out-of-range `--gpu-id` exits 1 with the log only.
 - v2 chromosome rule: an additive or dominance run pins the autosome span and keeps an explicit `--chr` only inside `1..--autosome-num`; an X-chromosome run keeps the explicit selections; `--autosome` with an `--chr` outside the autosomes is a usage error (legacy resolved it by argv order).
 - `--sparse-cutoff` has no range beyond finiteness: the legacy spelling compares raw GRM values against it.
 

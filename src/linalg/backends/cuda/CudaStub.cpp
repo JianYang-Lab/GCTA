@@ -46,6 +46,10 @@ SymmetricEigenResult symmetric_eigen(const ExecutionContext&, const Eigen::Matri
     throw_cuda_disabled("symmetric_eigen");
 }
 
+void require_backend(const ExecutionContext&) {
+    throw_cuda_disabled("--device cuda");
+}
+
 template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(
     const ExecutionContext&, Eigen::MatrixXf&&, Eigen::MatrixXf&&, Eigen::VectorXf&&);
 template std::unique_ptr<const SymmetricOperator<double>> make_symmetric<double>(

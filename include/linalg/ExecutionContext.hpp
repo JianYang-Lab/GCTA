@@ -33,4 +33,11 @@ struct ExecutionContext {
     int device_id = 0;
 };
 
+/// Checks that the backend of @p context can run, for a command to call before
+/// it creates any output file: a request that fails here leaves only the log.
+/// The CPU backend always passes. The CUDA backend throws when the build has
+/// no CUDA support, when the host has no device or when the device id is out
+/// of range.
+void require_backend(const ExecutionContext& context);
+
 } // namespace gcta_linalg

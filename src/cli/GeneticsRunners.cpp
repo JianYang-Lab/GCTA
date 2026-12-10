@@ -37,6 +37,9 @@ gcta_linalg::ExecutionContext grm_execution_context(const cli::GrmCommand& comma
     gcta_linalg::ExecutionContext context;
     context.backend = command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
     context.device_id = command.gpu_id_;
+    // Rejecting the device here keeps every runner ahead of its output files:
+    // a rejection inside the construction left a .grm.id without a GRM.
+    gcta_linalg::require_backend(context);
     return context;
 }
 
@@ -80,6 +83,8 @@ void run_ld_matrix_command(const cli::LdCommand& command) {
         command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
     options.execution_context_.device_id = command.gpu_id_;
     try {
+        // LD truncates <out>.zld in its constructor, so the device is checked first.
+        gcta_linalg::require_backend(options.execution_context_);
         LD::process_main(options);
     } catch (const std::exception& error) {
         LOGGER.e(0, error.what());

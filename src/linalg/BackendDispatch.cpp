@@ -125,6 +125,17 @@ SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eige
     throw std::invalid_argument("symmetric_eigen: unknown backend");
 }
 
+void require_backend(const ExecutionContext& context) {
+    switch (context.backend) {
+    case BackendKind::Cpu:
+        return;
+    case BackendKind::Cuda:
+        cuda::require_backend(context);
+        return;
+    }
+    throw std::invalid_argument("require_backend: unknown backend");
+}
+
 template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(
     const ExecutionContext&, Eigen::MatrixXf&&, Eigen::MatrixXf&&, Eigen::VectorXf&&);
 template std::unique_ptr<const SymmetricOperator<double>> make_symmetric<double>(

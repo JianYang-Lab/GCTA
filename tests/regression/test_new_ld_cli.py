@@ -714,6 +714,21 @@ def check_errors(gcta, work):
     console = (work / "runtime_small_region.console").read_text(encoding="utf-8")
     assert "no region contains at least 3 SNPs" in console, console
 
+    # A device that cannot run is rejected before the matrix output is
+    # created: the failed run leaves the log and no .zld. On a build with a
+    # usable CUDA device the run succeeds and writes the matrix.
+    device_out = Path(work) / "runtime_device_cuda"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_device_cuda",
+        [*ld, "matrix", "--bfile", prefix, "--out", "runtime_device_cuda", "--threads", 1, "--device", "cuda"],
+    )
+    if code != 0:
+        assert code == 1, f"runtime error: expected exit 1, got {code}"
+        assert Path(f"{device_out}.log").exists(), "the rejected device did not create the log"
+        assert not Path(f"{device_out}.zld").exists(), "the rejected device left a .zld behind"
+
     # A directory named <out>.zld blocks the matrix output while <out>.log
     # still opens: a runtime failure keeps exit 1 and the log beside the
     # output prefix.

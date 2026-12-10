@@ -130,7 +130,8 @@ The family parsers reuse the slices in `src/cli/NextOptions.cpp` and
   commands that support it: `grm build`, `grm pca`, `ld matrix`,
   `reml univariate` and `reml bivariate`. CUDA requires a build configured with
   `-DGCTA_ENABLE_CUDA=ON`; a CPU-only build, an unknown device or an invalid
-  GPU id fails loudly instead of falling back to the CPU.
+  GPU id fails loudly instead of falling back to the CPU, and it fails before
+  the command creates an output file, so only the log is left.
 
 ## Legacy flag to typed command
 

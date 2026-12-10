@@ -28,6 +28,9 @@ gcta_linalg::ExecutionContext reml_execution_context(const cli::RemlSolverOption
     gcta_linalg::ExecutionContext context;
     context.backend = solver.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
     context.device_id = solver.gpu_id_;
+    // The inversion reaches its backend only after the GRM is read; a device
+    // that cannot run is reported before that work starts.
+    gcta_linalg::require_backend(context);
     return context;
 }
 

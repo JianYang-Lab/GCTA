@@ -45,6 +45,18 @@ int main() {
     rhs_d.view().map().setIdentity();
     out_d.view().map().setZero();
 
+    // require_backend is what a command calls before creating its output: the
+    // CPU backend always passes and an unknown backend fails loudly.
+    {
+        gcta_linalg::require_backend(gcta_linalg::ExecutionContext{});
+        gcta_linalg::ExecutionContext invalid_backend;
+        invalid_backend.backend = static_cast<gcta_linalg::BackendKind>(99);
+        if (!throws<std::invalid_argument>([&] { gcta_linalg::require_backend(invalid_backend); })) {
+            std::cerr << "require_backend accepted an unknown backend\n";
+            return 13;
+        }
+    }
+
     // Negative num_threads is rejected by make_symmetric before dispatching (both precisions).
     {
         gcta_linalg::ExecutionContext bad_threads;
@@ -277,7 +289,8 @@ int main() {
             throws<std::runtime_error>([&] {
                 Eigen::MatrixXd sym = Eigen::MatrixXd::Identity(2, 2);
                 (void)gcta_linalg::symmetric_eigen(cuda_ctx, sym);
-            });
+            }) &&
+            throws<std::runtime_error>([&] { gcta_linalg::require_backend(cuda_ctx); });
         if (!ok) {
             std::cerr << "CPU-only build did not reject CUDA backend requests loudly\n";
             return 3;
