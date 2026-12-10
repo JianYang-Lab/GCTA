@@ -564,6 +564,28 @@ void check_bivariate_usage_errors(const TempFiles& files) {
     const cli::RemlParseResult dc_with_sex =
         parse(extend(bivariate_base_arguments(), {"--dc", "0", "--update-sex", path_text(files.sex_)}));
     check(dc_with_sex.should_run_, "bivariate dc with update-sex must parse: " + dc_with_sex.error_message_);
+
+    // --device and --gpu-id rules on univariate and bivariate REML.
+    const cli::RemlParseResult uni_cuda =
+        parse(extend(base_arguments(), {"--device", "cuda", "--gpu-id", "1"}));
+    check(uni_cuda.should_run_, "univariate cuda parses: " + uni_cuda.error_message_);
+    check(uni_cuda.command_.solver_.device_ == "cuda" && uni_cuda.command_.solver_.gpu_id_ == 1,
+          "univariate cuda records device and gpu_id");
+
+    const cli::RemlParseResult bivar_cuda =
+        parse(extend(bivariate_base_arguments(), {"--device", "cuda", "--gpu-id", "0"}));
+    check(bivar_cuda.should_run_, "bivariate cuda parses: " + bivar_cuda.error_message_);
+    check(bivar_cuda.command_.solver_.device_ == "cuda" && bivar_cuda.command_.solver_.gpu_id_ == 0,
+          "bivariate cuda records device and gpu_id");
+
+    expect_usage_error("univariate gpu-id without cuda", extend(base_arguments(), {"--gpu-id", "0"}));
+    expect_usage_error("univariate cuda with within-family",
+                       extend(base_arguments(), {"--device", "cuda", "--within-family"}));
+    expect_usage_error("univariate cuda with LU inversion",
+                       extend(base_arguments(), {"--device", "cuda", "--inversion", "2"}));
+    expect_usage_error("bivariate gpu-id without cuda", extend(bivariate_base_arguments(), {"--gpu-id", "0"}));
+    expect_usage_error("bivariate cuda with LU inversion",
+                       extend(bivariate_base_arguments(), {"--device", "cuda", "--inversion", "2"}));
 }
 
 void check_bivariate_help() {

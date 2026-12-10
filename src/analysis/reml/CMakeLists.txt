@@ -28,6 +28,6 @@ gcta_add_module(gcta_analysis_reml SOURCES
     SNPBLUP.cpp
     WithinFamilyREML.cpp)
 
-target_link_libraries(gcta_analysis_reml gcta_infra gcta_stat)
+target_link_libraries(gcta_analysis_reml gcta_infra gcta_stat gcta_linalg)
 
 add_library(gcta::analysis_reml ALIAS gcta_analysis_reml)

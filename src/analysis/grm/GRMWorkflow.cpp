@@ -184,7 +184,7 @@ void run_pca(const grm_workflow::Options& options, State& state) {
     manipulate(options, true, state);
     state.counts_.resize(0, 0);
     pca::write(state.matrix_, state.samples_.family_ids_, state.samples_.individual_ids_,
-               state.samples_.keep_, options.output_prefix_, options.pc_count_);
+               state.samples_.keep_, options.output_prefix_, options.pc_count_, options.execution_context_);
 }
 
 } // namespace

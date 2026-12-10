@@ -208,7 +208,7 @@ The partition suffix is appended to the output prefix before the logger opens, s
 - `merge` applies no sample filters; a filtered or manipulated merge is `grm write --mgrm`.
 - `align` output is always binary and `--out` names the run log only. The module errors on a list with no common individual and on duplicate IDs inside one input.
 - `prune-big-k` without `--sparse`/`--set-value` is the dense single-threshold `GRMWorkflow` capability of the legacy `--save-ram` path: off-diagonal values below the threshold become zero and the diagonal is retained.
-- `pca`: `pcs` is a positive integer, default 20, capped at the sample count when writing. A multi-GRM input rejects `--grm-cutoff` at parse time. `--grm-adj`, `--dc`, `--update-sex` and `--output-format` are rejected because the legacy PCA mapping discarded them. Production does not normalize eigenvector signs: new and old files are byte-exact at each thread count, and only the cross-thread eigenvector comparison normalizes whole-column signs.
+- `pca`: `pcs` is a positive integer, default 20, capped at the sample count when writing. A multi-GRM input rejects `--grm-cutoff` at parse time. `--device cpu|cuda` (default `cpu`) and `--gpu-id <n>` (requires `--device cuda`) select CPU (`infra::symmetric_eigen`) or cuSOLVER (`cusolverDnDsyevd`) eigendecomposition. `--grm-adj`, `--dc`, `--update-sex` and `--output-format` are rejected because the legacy PCA mapping discarded them. Production does not normalize eigenvector signs: new and old files are byte-exact at each thread count, and only the cross-thread eigenvector comparison normalizes whole-column signs.
 - `cutoff` and `singleton` use the v2 `GRM::cut_rel`; `cutoff` copies `<out>.grm.N.bin` only when the input carries a count file (skipped with a warning otherwise). The input and output prefixes must differ for both.
 - `unify` and `subtract` use the v2 `GRM::unify_grm` and `GRM::subtract_grm`. `subtract` requires identical ordered IDs and count files and is not the MLMA `--subtract-grm`; align the sample sets beforehand with `grm unify` or subset them with `grm write`.
 
@@ -254,6 +254,8 @@ Solver options (`RemlSolverOptions`, both actions):
 | `--force-converge`, `--allow-no-converge`, `--amzvc` | flags | off | `force_converge_`, `no_converge_`, `allow_constrained_run_` |
 | `--pred-rand`, `--cvblup` | flags | off | `predict_random_effects_`, `cross_validation_` |
 | `--est-fix`, `--est-fix-varcov` | flags | off | `estimate_fixed_effects_`, `estimate_fixed_effect_variance_` |
+| `--device <cpu\|cuda>` | `cpu`, `cuda` | `cpu` | `inversion_.execution_context_.backend` (`cuda` runs Cholesky $V^{-1}$ through cuSOLVER; rejected with `--within-family` or `--inversion > 1`) |
+| `--gpu-id <n>` | integer ≥ 0 | `0` | `inversion_.execution_context_.device_id` (requires `--device cuda`) |
 
 Univariate-only options:
 

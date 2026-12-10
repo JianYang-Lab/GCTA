@@ -1,7 +1,8 @@
 #include "analysis/pca/PCA.h"
 
 #include "infra/Logger.h"
-#include "infra/symmetric_eigen.h"
+
+#include "linalg/DenseSolvers.h"
 
 #include <fstream>
 #include <ostream>
@@ -12,10 +13,11 @@ void pca::write(const Eigen::MatrixXd& matrix,
                 const std::vector<std::string>& family_ids,
                 const std::vector<std::string>& individual_ids,
                 const std::vector<int>& keep, const std::string& output_prefix,
-                int output_count) {
+                int output_count,
+                const gcta_linalg::ExecutionContext& execution_context) {
     const int num_indi = keep.size();
     LOGGER << "\nPerforming principal component analysis ..." << std::endl;
-    const infra::SymmetricEigen decomposition = infra::symmetric_eigen(matrix);
+    const gcta_linalg::SymmetricEigenResult decomposition = gcta_linalg::symmetric_eigen(execution_context, matrix);
     const Eigen::MatrixXd& eigenvectors = decomposition.eigenvectors_;
     const Eigen::VectorXd& eigenvalues = decomposition.eigenvalues_;
 

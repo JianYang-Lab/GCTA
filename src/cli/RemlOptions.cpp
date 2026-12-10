@@ -125,6 +125,10 @@ void add_reml_solver_options(CLI::App& app, RemlSolverOptions& options, std::vec
                      "Estimate the fixed effects and their covariance matrix (implies --est-fix)");
         app.add_flag("--cvblup", options.cross_validation_,
                      "Write the cross-validated BLUPs (.indi.cvblp)");
+        app.add_option("--device", options.device_, "Compute device for dense REML inversion: cpu or cuda")
+            ->check(CLI::IsMember({"cpu", "cuda"}));
+        app.add_option("--gpu-id", options.gpu_id_, "CUDA device index (used with --device cuda)")
+            ->check(CLI::NonNegativeNumber);
     }
     if (scope != RemlSolverScope::Bivariate) {
         app.add_flag("--within-family", options.within_family_, "Fit the within-family model");

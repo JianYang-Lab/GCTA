@@ -14,12 +14,22 @@
 
 #include "infra/Logger.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <iostream>
 #include <ostream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
 namespace {
+
+gcta_linalg::ExecutionContext reml_execution_context(const cli::RemlSolverOptions& solver) {
+    gcta_linalg::ExecutionContext context;
+    context.backend = solver.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    context.device_id = solver.gpu_id_;
+    return context;
+}
 
 // The bivariate mapping mirrors the legacy --reml-bivar dispatch field for
 // field; the likelihood-ratio test has no bivariate workflow fields and the
@@ -48,6 +58,7 @@ void run_bivariate_reml_command(const cli::RemlCommand& command) {
     options.inversion_.method_ = command.solver_.inversion_method_;
     options.inversion_.diagonal_adjustment_ = command.solver_.diagonal_adjustment_;
     options.inversion_.diagonal_multiplier_ = command.solver_.diagonal_multiplier_;
+    options.inversion_.execution_context_ = reml_execution_context(command.solver_);
     options.prior_proportions_ = command.solver_.prior_proportions_;
     options.prior_variances_ = command.solver_.prior_variances_;
     options.prevalence_ = command.prevalence_;
@@ -62,7 +73,11 @@ void run_bivariate_reml_command(const cli::RemlCommand& command) {
     options.allow_constrained_run_ = command.solver_.allow_constrained_run_;
     options.cross_validation_ = command.solver_.cross_validation_;
     options.output_prefix_ = command.runtime_.out_;
-    bivariate_reml_workflow::run(options);
+    try {
+        bivariate_reml_workflow::run(options);
+    } catch (const std::exception& error) {
+        LOGGER.e(0, error.what());
+    }
 }
 
 } // namespace
@@ -127,6 +142,7 @@ void run_reml_command(const cli::RemlCommand& command) {
     options.inversion_.method_ = command.solver_.inversion_method_;
     options.inversion_.diagonal_adjustment_ = command.solver_.diagonal_adjustment_;
     options.inversion_.diagonal_multiplier_ = command.solver_.diagonal_multiplier_;
+    options.inversion_.execution_context_ = reml_execution_context(command.solver_);
     options.prior_proportions_ = command.solver_.prior_proportions_;
     options.prior_variances_ = command.solver_.prior_variances_;
     options.reduced_component_drop_ = command.solver_.reduced_component_drop_;
@@ -142,7 +158,11 @@ void run_reml_command(const cli::RemlCommand& command) {
     options.allow_constrained_run_ = command.solver_.allow_constrained_run_;
     options.cross_validation_ = command.solver_.cross_validation_;
     options.output_prefix_ = command.runtime_.out_;
-    univariate_reml_workflow::run(options);
+    try {
+        univariate_reml_workflow::run(options);
+    } catch (const std::exception& error) {
+        LOGGER.e(0, error.what());
+    }
 }
 
 int cli::run_next_he(int argc, char* argv[]) {

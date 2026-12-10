@@ -71,6 +71,8 @@ struct RemlSolverOptions {
     bool estimate_fixed_effect_variance_ = false;
     bool cross_validation_ = false;
     bool within_family_ = false;
+    std::string device_ = "cpu"; // --device cpu|cuda
+    int gpu_id_ = 0;             // --gpu-id <index>
 };
 
 // CLI11 registration helpers for the slices above; they bind the same flags,

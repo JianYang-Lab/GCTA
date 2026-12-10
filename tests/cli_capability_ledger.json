@@ -2633,6 +2633,21 @@
               },
               "default": null,
               "config": "grm_.cutoff_ (unset = -2 outside cutoff/singleton)"
+            },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda"
+              ],
+              "default": "cpu",
+              "config": "device_ -> grm_workflow::Options::execution_context_.backend; cpu stays default and cuda runs symmetric eigendecomposition via cuSOLVER"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "gpu_id_ -> grm_workflow::Options::execution_context_.device_id; requires --device cuda"
             }
           },
           "conditional_conflicts": [
@@ -3914,6 +3929,21 @@
               "default": 0.01,
               "config": "inversion_.diagonal_multiplier_"
             },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda"
+              ],
+              "default": "cpu",
+              "config": "inversion_.execution_context_.backend; cpu stays default and cuda runs Cholesky V^-1 through cuSOLVER (rejected with --within-family or --inversion > 1)"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "inversion_.execution_context_.device_id; requires --device cuda"
+            },
             "--diag-one": {
               "values": [
                 false,
@@ -4683,6 +4713,21 @@
               ],
               "default": 0.01,
               "config": "inversion_.diagonal_multiplier_"
+            },
+            "--device": {
+              "values": [
+                "cpu",
+                "cuda"
+              ],
+              "default": "cpu",
+              "config": "inversion_.execution_context_.backend; cpu stays default and cuda runs Cholesky V^-1 through cuSOLVER (rejected with --inversion > 1)"
+            },
+            "--gpu-id": {
+              "range": {
+                "min": 0
+              },
+              "default": 0,
+              "config": "inversion_.execution_context_.device_id; requires --device cuda"
             },
             "--est-fix": {
               "values": [

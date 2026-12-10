@@ -1,5 +1,7 @@
 #pragma once
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <Eigen/Dense>
 
 #include <vector>
@@ -14,6 +16,7 @@ struct Policy {
     int method_ = 0;
     int diagonal_adjustment_ = 0;
     double diagonal_multiplier_ = 0.01;
+    gcta_linalg::ExecutionContext execution_context_;
 };
 
 template <typename Scalar>

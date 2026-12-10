@@ -176,6 +176,10 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
         ->check(CLI::Range(0.0, 2.0));
     add_sample_filter_options(*pca, command.grm_);
     add_threads_option(*pca, command.runtime_);
+    pca->add_option("--device", command.device_, "Compute device for PCA eigendecomposition: cpu or cuda")
+        ->check(CLI::IsMember({"cpu", "cuda"}));
+    pca->add_option("--gpu-id", command.gpu_id_, "CUDA device index (used with --device cuda)")
+        ->check(CLI::NonNegativeNumber);
 
     auto* cutoff = app.add_subcommand("cutoff", "Prune related individuals from a binary GRM");
     add_out_option(*cutoff, command.runtime_);
@@ -361,6 +365,9 @@ GrmParseResult parse_grm_command(int argc, char* argv[]) {
             error = "--grm-cutoff cannot be used in combination with --mgrm";
         } else if (pca->get_option("--grm-cutoff")->count() > 0) {
             error = cutoff_error(command.grm_.cutoff_);
+        }
+        if (error.empty() && pca->get_option("--gpu-id")->count() > 0 && command.device_ != "cuda") {
+            error = "--gpu-id requires --device cuda";
         }
     } else if (used == cutoff) {
         command.action_ = GrmAction::Cutoff;

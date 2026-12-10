@@ -151,7 +151,12 @@ void run_grm_command(const cli::GrmCommand& command) {
             workflow_options.operation_ = grm_workflow::Operation::Pca;
             workflow_options.cutoff_ = command.grm_.cutoff_;
             workflow_options.pc_count_ = command.pc_count_;
-            grm_workflow::run(workflow_options);
+            workflow_options.execution_context_ = grm_execution_context(command);
+            try {
+                grm_workflow::run(workflow_options);
+            } catch (const std::exception& error) {
+                LOGGER.e(0, error.what());
+            }
             return;
         case cli::GrmAction::Cutoff:
         case cli::GrmAction::Singleton:

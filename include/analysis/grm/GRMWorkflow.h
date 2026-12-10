@@ -1,5 +1,7 @@
 #pragma once
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <string>
 
 namespace grm_workflow {
@@ -24,6 +26,7 @@ struct Options {
     double big_k_threshold_ = -1.0;
     int pc_count_ = 20;
     std::string output_prefix_;
+    gcta_linalg::ExecutionContext execution_context_;
 };
 
 void run(const Options& options);

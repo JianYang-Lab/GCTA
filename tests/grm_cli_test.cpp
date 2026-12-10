@@ -485,6 +485,18 @@ void check_device_options() {
     check(cuda_with_part.command_.use_v2_module_ && cuda_with_part.command_.device_ == "cuda" &&
               cuda_with_part.command_.gpu_id_ == 1,
           "--device cuda with --part records v2 mode, device and gpu_id");
+
+    const cli::GrmParseResult cuda_pca =
+        parse({"grm", "pca", "10", "--grm", "sample", "--out", "out", "--device", "cuda", "--gpu-id", "2"});
+    check(cuda_pca.should_run_, "cuda pca parses: " + cuda_pca.error_message_);
+    check(cuda_pca.command_.action_ == cli::GrmAction::Pca && cuda_pca.command_.device_ == "cuda" &&
+              cuda_pca.command_.gpu_id_ == 2,
+          "cuda pca records device and gpu_id");
+
+    const cli::GrmParseResult pca_gpu_without_cuda =
+        parse({"grm", "pca", "10", "--grm", "sample", "--out", "out", "--gpu-id", "0"});
+    check(!pca_gpu_without_cuda.should_run_ && pca_gpu_without_cuda.exit_code_ == 2,
+          "pca --gpu-id without --device cuda rejected");
 }
 
 } // namespace

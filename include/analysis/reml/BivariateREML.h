@@ -2,6 +2,8 @@
 
 #include "analysis/grm/SparseComponents.h"
 
+#include "linalg/ExecutionContext.hpp"
+
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 
@@ -130,7 +132,8 @@ template <typename Scalar>
 bool invert_v(const Components<Scalar>& sparse_components,
               const std::vector<int>& component_indices, int sample_count,
               const Vector<Scalar>& previous_variance,
-              Matrix<Scalar>& inverse, double& logdet, int& method);
+              Matrix<Scalar>& inverse, double& logdet, int& method,
+              const gcta_linalg::ExecutionContext& execution_context = gcta_linalg::ExecutionContext{});
 
 extern template void fill_genetic_components<float>(
     const Matrix<float>&, const std::vector<int>&, const std::vector<int>&,
@@ -162,10 +165,10 @@ extern template Matrix<double> stack_design<double>(
 
 extern template bool invert_v<float>(const Components<float>&,
                                      const std::vector<int>&, int, const Vector<float>&,
-                                     Matrix<float>&, double&, int&);
+                                     Matrix<float>&, double&, int&, const gcta_linalg::ExecutionContext&);
 extern template bool invert_v<double>(const Components<double>&,
                                       const std::vector<int>&, int, const Vector<double>&,
-                                      Matrix<double>&, double&, int&);
+                                      Matrix<double>&, double&, int&, const gcta_linalg::ExecutionContext&);
 
 extern template void update_fixed_correlation_components<float>(
     const Vector<float>&, const CorrelationLayout&,

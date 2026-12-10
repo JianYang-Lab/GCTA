@@ -6,6 +6,8 @@
 
 #include "infra/Logger.h"
 
+#include "linalg/DenseSolvers.h"
+
 #include <Eigen/Dense>
 
 #include <algorithm>
@@ -366,7 +368,8 @@ template <typename Scalar>
 bool bivariate_reml::invert_v(const Components<Scalar>& sparse_components,
                               const std::vector<int>& component_indices, int sample_count,
                               const Vector<Scalar>& previous_variance,
-                              Matrix<Scalar>& inverse, double& logdet, int& method) {
+                              Matrix<Scalar>& inverse, double& logdet, int& method,
+                              const gcta_linalg::ExecutionContext& execution_context) {
     logdet = 0.0;
     inverse = Matrix<Scalar>::Zero(sample_count, sample_count);
 
@@ -381,7 +384,17 @@ bool bivariate_reml::invert_v(const Components<Scalar>& sparse_components,
     }
 
     if (method == 0) {
-        if (!comput_inverse_logdet_ldlt(inverse, logdet)) {
+        if (execution_context.backend == gcta_linalg::BackendKind::Cuda) {
+            bool ok = false;
+            if constexpr (std::is_same<Scalar, double>::value) {
+                ok = gcta_linalg::cholesky_inverse(execution_context, inverse, logdet);
+            } else {
+                Eigen::MatrixXd promoted = inverse.template cast<double>();
+                ok = gcta_linalg::cholesky_inverse(execution_context, promoted, logdet);
+                if (ok) inverse = promoted.template cast<Scalar>();
+            }
+            if (!ok) method = 1;
+        } else if (!comput_inverse_logdet_ldlt(inverse, logdet)) {
             method = 1;
         }
     }
@@ -392,9 +405,11 @@ bool bivariate_reml::invert_v(const Components<Scalar>& sparse_components,
 }
 
 template bool bivariate_reml::invert_v<float>(const Components<float>&,
-                                              const std::vector<int>&, int, const Vector<float>&, Matrix<float>&, double&, int&);
+                                              const std::vector<int>&, int, const Vector<float>&, Matrix<float>&, double&, int&,
+                                              const gcta_linalg::ExecutionContext&);
 template bool bivariate_reml::invert_v<double>(const Components<double>&,
-                                               const std::vector<int>&, int, const Vector<double>&, Matrix<double>&, double&, int&);
+                                               const std::vector<int>&, int, const Vector<double>&, Matrix<double>&, double&, int&,
+                                               const gcta_linalg::ExecutionContext&);
 
 template void bivariate_reml::fill_genetic_components<float>(
     const Matrix<float>&, const std::vector<int>&, const std::vector<int>&,

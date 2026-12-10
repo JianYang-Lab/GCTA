@@ -125,7 +125,7 @@ reml_optimizer::UnivariateResult run_iteration(
             // always continues, as calcu_Vi_bivar did.
             bivariate_reml::invert_v(input.components_, component_indices, sample_count,
                                      previous_variance, inverse_v, logdet,
-                                     input.v_inverse_method_);
+                                     input.v_inverse_method_, options.inversion_.execution_context_);
         } else if constexpr (model == ModelKind::WithinFamily) {
             // The legacy loop ignored the within-family inversion return value.
             within_family_reml::invert(component_indices, input.components_, sample_count,

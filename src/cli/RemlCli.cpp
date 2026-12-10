@@ -225,6 +225,15 @@ RemlParseResult parse_reml_command(int argc, char* argv[]) {
             }
         }
     }
+    if (error.empty() && used->get_option("--gpu-id")->count() > 0 && command.solver_.device_ != "cuda") {
+        error = "--gpu-id requires --device cuda";
+    }
+    if (error.empty() && command.solver_.device_ == "cuda" && command.solver_.within_family_) {
+        error = "--device cuda is not supported with --within-family (sparse LDLT runs on CPU)";
+    }
+    if (error.empty() && command.solver_.device_ == "cuda" && command.solver_.inversion_method_ > 1) {
+        error = "--device cuda supports Cholesky inversion (--inversion 0 or 1) only";
+    }
     if (!error.empty()) {
         result.exit_code_ = 2;
         result.error_message_ = error;

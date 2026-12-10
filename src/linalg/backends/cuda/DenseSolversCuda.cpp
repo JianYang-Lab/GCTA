@@ -90,8 +90,8 @@ int read_device_info(const DeviceBuffer<int>& dev_info, const char* operation) {
 bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, double& logdet) {
     select_device(context, "cholesky_inverse(cuda)");
     const Eigen::Index dim = matrix.rows();
-    const int n = narrow_cublas_index(dim, "cholesky_inverse(cuda)", "dimension");
-    if (n == 0) {
+    const int order = narrow_cublas_index(dim, "cholesky_inverse(cuda)", "dimension");
+    if (order == 0) {
         logdet = 0.0;
         return true;
     }
@@ -104,16 +104,18 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
                            "cholesky_inverse(cuda)");
 
     int potrf_lwork = 0;
-    check_cusolver(cusolverDnDpotrf_bufferSize(handle, CUBLAS_FILL_MODE_LOWER, n, device_matrix.data(), n, &potrf_lwork),
-                   "cholesky_inverse(cuda): potrf_bufferSize");
+    check_cusolver(
+        cusolverDnDpotrf_bufferSize(handle, CUBLAS_FILL_MODE_LOWER, order, device_matrix.data(), order, &potrf_lwork),
+        "cholesky_inverse(cuda): potrf_bufferSize");
     int potri_lwork = 0;
-    check_cusolver(cusolverDnDpotri_bufferSize(handle, CUBLAS_FILL_MODE_LOWER, n, device_matrix.data(), n, &potri_lwork),
-                   "cholesky_inverse(cuda): potri_bufferSize");
+    check_cusolver(
+        cusolverDnDpotri_bufferSize(handle, CUBLAS_FILL_MODE_LOWER, order, device_matrix.data(), order, &potri_lwork),
+        "cholesky_inverse(cuda): potri_bufferSize");
 
     const int lwork = potrf_lwork > potri_lwork ? potrf_lwork : potri_lwork;
     DeviceBuffer<double> workspace(lwork > 0 ? lwork : 1, "cholesky_inverse(cuda)");
 
-    check_cusolver(cusolverDnDpotrf(handle, CUBLAS_FILL_MODE_LOWER, n, device_matrix.data(), n, workspace.data(),
+    check_cusolver(cusolverDnDpotrf(handle, CUBLAS_FILL_MODE_LOWER, order, device_matrix.data(), order, workspace.data(),
                                     potrf_lwork, device_info.data()),
                    "cholesky_inverse(cuda): potrf");
     const int potrf_info = read_device_info(device_info, "cholesky_inverse(cuda): potrf info");
@@ -134,7 +136,7 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
                "cholesky_inverse(cuda): copy diagonal");
     logdet = diag_l.array().square().log().sum();
 
-    check_cusolver(cusolverDnDpotri(handle, CUBLAS_FILL_MODE_LOWER, n, device_matrix.data(), n, workspace.data(),
+    check_cusolver(cusolverDnDpotri(handle, CUBLAS_FILL_MODE_LOWER, order, device_matrix.data(), order, workspace.data(),
                                     potri_lwork, device_info.data()),
                    "cholesky_inverse(cuda): potri");
     const int potri_info = read_device_info(device_info, "cholesky_inverse(cuda): potri info");
@@ -155,9 +157,9 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
 SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eigen::MatrixXd& matrix) {
     select_device(context, "symmetric_eigen(cuda)");
     const Eigen::Index dim = matrix.rows();
-    const int n = narrow_cublas_index(dim, "symmetric_eigen(cuda)", "dimension");
+    const int order = narrow_cublas_index(dim, "symmetric_eigen(cuda)", "dimension");
     SymmetricEigenResult result;
-    if (n == 0) return result;
+    if (order == 0) return result;
 
     cusolverDnHandle_t handle = thread_cusolver_handle(context.device_id);
     DeviceBuffer<double> device_vectors(dim * dim, "symmetric_eigen(cuda)");
@@ -168,13 +170,14 @@ SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eige
                            "symmetric_eigen(cuda)");
 
     int lwork = 0;
-    check_cusolver(cusolverDnDsyevd_bufferSize(handle, CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_LOWER, n,
-                                               device_vectors.data(), n, device_values.data(), &lwork),
+    check_cusolver(cusolverDnDsyevd_bufferSize(handle, CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_LOWER, order,
+                                               device_vectors.data(), order, device_values.data(), &lwork),
                    "symmetric_eigen(cuda): syevd_bufferSize");
     DeviceBuffer<double> workspace(lwork > 0 ? lwork : 1, "symmetric_eigen(cuda)");
 
-    check_cusolver(cusolverDnDsyevd(handle, CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_LOWER, n, device_vectors.data(),
-                                    n, device_values.data(), workspace.data(), lwork, device_info.data()),
+    check_cusolver(cusolverDnDsyevd(handle, CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_LOWER, order,
+                                    device_vectors.data(), order, device_values.data(), workspace.data(), lwork,
+                                    device_info.data()),
                    "symmetric_eigen(cuda): syevd");
     const int syevd_info = read_device_info(device_info, "symmetric_eigen(cuda): syevd info");
     if (syevd_info != 0) {
