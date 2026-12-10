@@ -43,7 +43,7 @@ int main() {
     rhs_d.view().map().setIdentity();
     out_d.view().map().setZero();
 
-    // Negative num_threads is rejected by make_symmetric before dispatching.
+    // Negative num_threads is rejected by make_symmetric before dispatching (both precisions).
     {
         gcta_linalg::ExecutionContext bad_threads;
         bad_threads.num_threads = -1;
@@ -52,13 +52,19 @@ int main() {
                 Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(1, 1);
                 Eigen::VectorXf diag = Eigen::VectorXf::Ones(1);
                 (void)gcta_linalg::make_symmetric(bad_threads, std::move(packed), std::move(cross), std::move(diag));
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                Eigen::MatrixXd packed = Eigen::MatrixXd::Zero(1, 1);
+                Eigen::MatrixXd cross = Eigen::MatrixXd::Zero(1, 1);
+                Eigen::VectorXd diag = Eigen::VectorXd::Ones(1);
+                (void)gcta_linalg::make_symmetric(bad_threads, std::move(packed), std::move(cross), std::move(diag));
             })) {
             std::cerr << "make_symmetric accepted negative num_threads\n";
             return 1;
         }
     }
 
-    // Invalid BackendKind values fail loudly for all three operators.
+    // Invalid BackendKind values fail loudly for all three operators in both precisions.
     {
         gcta_linalg::ExecutionContext invalid_backend;
         invalid_backend.backend = static_cast<gcta_linalg::BackendKind>(99);
@@ -67,13 +73,28 @@ int main() {
                                   gcta_linalg::ConstMatrixView<float>(rhs_f.view()), out_f.view());
             }) ||
             !throws<std::invalid_argument>([&] {
+                gcta_linalg::gemm(invalid_backend, gcta_linalg::ConstMatrixView<double>(lhs_d.view()),
+                                  gcta_linalg::ConstMatrixView<double>(rhs_d.view()), out_d.view());
+            }) ||
+            !throws<std::invalid_argument>([&] {
                 gcta_linalg::syrk_lower(invalid_backend, gcta_linalg::ConstMatrixView<float>(lhs_f.view()),
                                         out_f.view());
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                gcta_linalg::syrk_lower(invalid_backend, gcta_linalg::ConstMatrixView<double>(lhs_d.view()),
+                                        out_d.view());
             }) ||
             !throws<std::invalid_argument>([&] {
                 Eigen::MatrixXf packed = Eigen::MatrixXf::Zero(1, 1);
                 Eigen::MatrixXf cross = Eigen::MatrixXf::Zero(1, 1);
                 Eigen::VectorXf diag = Eigen::VectorXf::Ones(1);
+                (void)gcta_linalg::make_symmetric(invalid_backend, std::move(packed), std::move(cross),
+                                                  std::move(diag));
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                Eigen::MatrixXd packed = Eigen::MatrixXd::Zero(1, 1);
+                Eigen::MatrixXd cross = Eigen::MatrixXd::Zero(1, 1);
+                Eigen::VectorXd diag = Eigen::VectorXd::Ones(1);
                 (void)gcta_linalg::make_symmetric(invalid_backend, std::move(packed), std::move(cross),
                                                   std::move(diag));
             })) {
