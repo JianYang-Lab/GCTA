@@ -3,7 +3,13 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD="$(realpath "${1:-${ROOT}/build/Sanitizer}")"
+# An absolute path, made without realpath: the default names a directory that
+# does not exist before the first run, and realpath fails on a missing path.
+BUILD="${1:-${ROOT}/build/Sanitizer}"
+case "${BUILD}" in
+    /*) ;;
+    *) BUILD="${PWD}/${BUILD}" ;;
+esac
 JOBS="${JOBS:-4}"
 
 # A gate run that believes it is comparing against the pinned reference must
@@ -24,8 +30,9 @@ fi
 # before the probe can observe it.
 export ASAN_OPTIONS="detect_leaks=0:abort_on_error=1:allocator_may_return_null=1"
 if [[ "$(uname -s)" == "Darwin" ]]; then
-    # Apple Clang links the sanitizer runtimes into the executable, so there is
-    # nothing to preload and the LD_PRELOAD assignments below stay empty.
+    # Apple Clang links the executable against its sanitizer runtime, which
+    # dyld loads by itself, so there is nothing to preload and the LD_PRELOAD
+    # assignments below stay empty.
     ASAN_LIBRARY=""
     # Apple's runtime aborts on detect_leaks=1 ("detect_leaks is not supported
     # on this platform") and ships no LeakSanitizer, so the scenarios below can
