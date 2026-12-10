@@ -36,6 +36,20 @@ void close_file(Stream& stream, const std::string& filename) {
     require_writable(stream, filename);
 }
 
+// The in-memory and streaming writers share the ID file and its log line,
+// which names the matrix file both of them produced.
+void write_ids(const std::string& output_prefix, const std::string& grm_file,
+               const std::vector<std::string>& family_ids,
+               const std::vector<std::string>& individual_ids,
+               const std::vector<int>& keep) {
+    const std::string id_file = output_prefix + ".grm.id";
+    std::ofstream ids(id_file);
+    if (!ids) LOGGER.e(0, "cannot open the file [" + id_file + "] to write.");
+    for (int sample : keep) ids << family_ids[sample] + "\t" + individual_ids[sample] << std::endl;
+    close_file(ids, id_file);
+    LOGGER << "IDs for the GRM file [" + grm_file + "] have been saved in the file [" + id_file + "]." << std::endl;
+}
+
 dense_grm::MatrixData read_binary(const std::string& input_prefix, int sample_count, bool skip_counts) {
     const std::string matrix_filename = input_prefix + ".grm.bin";
     std::ifstream matrix_file(matrix_filename, std::ios::in | std::ios::binary);
@@ -207,10 +221,83 @@ void dense_grm::write(const Output& output, const std::string& output_prefix, bo
         LOGGER << "The genetic relationship matrix has been saved in the file [" + grm_file + "] (in compressed text format)." << std::endl;
     }
 
-    const std::string id_file = output_prefix + ".grm.id";
-    std::ofstream ids(id_file);
-    if (!ids) LOGGER.e(0, "cannot open the file [" + id_file + "] to write.");
-    for (int sample : output.keep_) ids << output.family_ids_[sample] + "\t" + output.individual_ids_[sample] << std::endl;
-    close_file(ids, id_file);
-    LOGGER << "IDs for the GRM file [" + grm_file + "] have been saved in the file [" + id_file + "]." << std::endl;
+    write_ids(output_prefix, grm_file, output.family_ids_, output.individual_ids_, output.keep_);
+}
+
+void dense_grm::prune_binary(const std::string& input_prefix, const std::string& output_prefix,
+                             const std::vector<std::string>& family_ids,
+                             const std::vector<std::string>& individual_ids,
+                             const std::vector<int>& keep, double threshold) {
+    const std::string matrix_filename = input_prefix + ".grm.bin";
+    std::ifstream matrix_file(matrix_filename, std::ios::in | std::ios::binary);
+    if (!matrix_file.is_open()) LOGGER.e(0, "cannot open the file [" + matrix_filename + "] to read.");
+    // The read lines bracket the two opens as read_binary prints them: the
+    // matrix line precedes a missing count file, the count line does not.
+    LOGGER << "Reading the GRM from [" + matrix_filename + "]." << std::endl;
+    const std::string count_filename = input_prefix + ".grm.N.bin";
+    std::ifstream count_file(count_filename, std::ios::in | std::ios::binary);
+    if (!count_file.is_open()) LOGGER.e(0, "cannot open the file [" + count_filename + "] to read.");
+    LOGGER << "Reading the number of SNPs for the GRM from [" + count_filename + "]." << std::endl;
+
+    const std::string grm_file = output_prefix + ".grm.bin";
+    std::fstream matrix_out(grm_file, std::ios::out | std::ios::binary);
+    if (!matrix_out) LOGGER.e(0, "cannot open the file [" + grm_file + "] to write.");
+    const std::string count_out_file = output_prefix + ".grm.N.bin";
+    std::fstream count_out(count_out_file, std::ios::out | std::ios::binary);
+    if (!count_out) LOGGER.e(0, "cannot open the file [" + count_out_file + "] to write.");
+
+    // The old path created the outputs only after reading both inputs
+    // completely; a truncated input must not leave these two behind.
+    const auto fail_read = [&](const std::string& filename) {
+        matrix_out.close();
+        count_out.close();
+        std::remove(grm_file.c_str());
+        std::remove(count_out_file.c_str());
+        LOGGER.e(0, "Is the size of the [" + filename + "] file incorrect?");
+    };
+
+    const int sample_count = static_cast<int>(family_ids.size());
+    std::vector<float> values(sample_count);
+    std::vector<float> counts(sample_count);
+    std::vector<float> value_block;
+    std::vector<float> count_block;
+    value_block.reserve(1 << 18);
+    count_block.reserve(1 << 18);
+    const auto flush = [&]() {
+        write_block(matrix_out, reinterpret_cast<const char*>(value_block.data()),
+                    value_block.size() * sizeof(float), grm_file);
+        write_block(count_out, reinterpret_cast<const char*>(count_block.data()),
+                    count_block.size() * sizeof(float), count_out_file);
+        value_block.clear();
+        count_block.clear();
+    };
+
+    const int num_kept = static_cast<int>(keep.size());
+    int out_row = 0;
+    for (int i = 0; i < sample_count; i++) {
+        const auto row_size = static_cast<std::streamsize>((i + 1) * sizeof(float));
+        if (!matrix_file.read(reinterpret_cast<char*>(values.data()), row_size)) fail_read(matrix_filename);
+        if (!count_file.read(reinterpret_cast<char*>(counts.data()), row_size)) fail_read(count_filename);
+        if (out_row >= num_kept || keep[out_row] != i) continue;
+        // keep is ascending, so output row out_row comes from this input row
+        // and its columns are the entries read into values and counts.
+        for (int j = 0; j <= out_row; j++) {
+            const float value = values[keep[j]];
+            value_block.push_back(out_row != j && static_cast<double>(value) < threshold ? 0.0f : value);
+            count_block.push_back(counts[keep[j]]);
+            if (value_block.size() == value_block.capacity()) flush();
+        }
+        out_row++;
+    }
+    if (!value_block.empty()) flush();
+    close_file(matrix_out, grm_file);
+    LOGGER << "GRM for " << sample_count << " individuals are included from [" + matrix_filename + "]." << std::endl;
+
+    LOGGER << "\nThe off-diagonals that are < " << threshold << " are set to zero.\n"
+           << std::endl;
+    LOGGER << "GRM of " << keep.size() << " individuals has been saved in the file [" + grm_file + "] (in binary format)." << std::endl;
+    close_file(count_out, count_out_file);
+    LOGGER << "Number of SNPs to calculate the genetic relationship between each pair of individuals has been saved in the file [" + count_out_file + "] (in binary format)." << std::endl;
+
+    write_ids(output_prefix, grm_file, family_ids, individual_ids, keep);
 }

@@ -158,6 +158,20 @@ void write_grm(const grm_workflow::Options& options, const State& state) {
 }
 
 void prune_big_k(const grm_workflow::Options& options, State& state) {
+    // A binary single GRM can be pruned while it streams: keep is ascending,
+    // so each output row comes from the matching input row. A gzip source and
+    // an output prefix equal to the input prefix (which must read everything
+    // before it truncates the input) keep the whole-matrix path.
+    if (options.input_binary_ && options.output_binary_ && !options.multi_grm_ &&
+        options.grm_file_ != options.output_prefix_) {
+        read_ids(options.grm_file_, true, state);
+        if (!options.keep_file_.empty()) keep_individuals(options.keep_file_, state);
+        if (!options.remove_file_.empty()) remove_individuals(options.remove_file_, state);
+        dense_grm::prune_binary(options.grm_file_, options.output_prefix_, state.samples_.family_ids_,
+                                state.samples_.individual_ids_, state.samples_.keep_,
+                                options.big_k_threshold_);
+        return;
+    }
     read_grm_file(options, options.grm_file_, true, false, state);
     if (!options.keep_file_.empty()) keep_individuals(options.keep_file_, state);
     if (!options.remove_file_.empty()) remove_individuals(options.remove_file_, state);
