@@ -14,10 +14,12 @@
 namespace gcta_linalg {
 namespace {
 
-// K23: Eigen's own vectorized kernels miscompute these panel products with
-// Apple Clang, so evaluate them through the linked GEMM backend (Accelerate on
-// macOS). The views borrow the existing blocks, strides included, and the
-// symmetric diagonal blocks go through symm without being materialized.
+// K23 (docs/development/known_issues.md): evaluate the panel products through
+// the linked GEMM backend (Accelerate on macOS), which is bit-stable across
+// thread counts. With EIGEN_USE_BLAS the Eigen variant issues the same calls;
+// the K23 measurements found bit-identical products. This variant calls the
+// backend directly. The views borrow the existing blocks, strides included, and
+// the symmetric diagonal blocks go through symm without being materialized.
 template <typename Scalar, typename Lhs, typename Rhs>
 void panel_gemm(const Lhs& lhs, const Rhs& rhs, MatrixView<Scalar> output, Transpose transpose_lhs,
                 Transpose transpose_rhs, Scalar beta) {

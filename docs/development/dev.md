@@ -203,8 +203,9 @@ What sits behind the interfaces:
 - `src/linalg/backends/cpu/`: the CPU kernels. `HostFoldedBlas.cpp` and
   `HostFoldedEigen.cpp` differ in what provides the folded operator's panel
   products, the BLAS or Eigen's own expressions. `macos+accelerate` keeps the
-  BLAS panels because Eigen's vectorized kernels miscompute them with Apple
-  Clang (K23); the MKL pairs keep Eigen. `HostFolded.h` is the shared private
+  BLAS panels (K23: before the row defined `EIGEN_USE_BLAS`, Eigen's own GEMM
+  split the k sum differently in every OpenMP context); the MKL pairs keep
+  Eigen. `HostFolded.h` is the shared private
   interface, and the public `SymmetricOperator::apply` interface is unchanged.
 
 New platform implementations belong in a new file of the axis directory they

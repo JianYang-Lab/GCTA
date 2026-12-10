@@ -228,8 +228,10 @@ elseif(GCTA_COMBINATION STREQUAL "macos+accelerate")
     # a vendor divide-and-conquer routine through EIGEN_USE_LAPACKE; the
     # backend calls Accelerate's dsyevd directly instead.
     set(GCTA_SYMMETRIC_EIGEN_SOURCE backends/accelerate/symmetric_eigen.cpp)
-    # K23 (docs/development/known_issues.md): Eigen's own kernels miscompute
-    # the folded panel products with Apple Clang, so they go through the BLAS.
+    # K23 (docs/development/known_issues.md): the panel products go through
+    # the BLAS, which is bit-stable across thread counts. Eigen's own GEMM,
+    # used before this row defined EIGEN_USE_BLAS, split the k sum differently
+    # in every OpenMP context.
     set(GCTA_FOLDED_SOURCE backends/cpu/HostFoldedBlas.cpp)
     set(GCTA_RUNTIME_OVERRIDE_SOURCE backends/openblas/no_override.cpp)
 else()

@@ -109,9 +109,10 @@ These are intentional for compatibility with the pinned reference binary.
   splits differently. Reproduced deterministically at ff172af and on the
   current kernel built without `EIGEN_USE_BLAS` (n = 512: 4607 of 6656 doubles
   differ at ff172af, 4705 with the current kernel, at most 1.1e-12 per
-  element, both within 8e-16 of the dense reference), so the panel arithmetic
-  was never wrong, the mismatch is a last-bit reordering, and it is neither
-  intermittent nor specific to Apple Clang. Since 397178c defines
+  element, both within 8e-16 of the dense reference), so in every run that
+  reproduces today the panel arithmetic is correct, the mismatch is a
+  last-bit reordering, and it is neither intermittent nor specific to Apple
+  Clang. Since 397178c defines
   `EIGEN_USE_BLAS` on macOS, every Eigen product goes to Accelerate, which is
   bit-reproducible: `HostFoldedEigen.cpp` and `HostFoldedBlas.cpp` produce
   bit-identical products (n = 512, 1024 and 1027 with 13 columns, 1, 4 and 10
