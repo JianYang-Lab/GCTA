@@ -7,6 +7,7 @@
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
+#include "linalg/LdWindow.h"
 #include "linalg/MatrixView.hpp"
 #include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/SymmetricOperator.hpp"
@@ -40,6 +41,9 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
 
 SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eigen::MatrixXd& matrix);
 
+void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> current, ConstMatrixView<double> next,
+                       double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip);
+
 } // namespace cpu
 
 namespace cuda {
@@ -70,6 +74,9 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
 SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eigen::MatrixXd& matrix);
 
 void require_backend(const ExecutionContext& context);
+
+void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> current, ConstMatrixView<double> next,
+                       double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip);
 
 } // namespace cuda
 

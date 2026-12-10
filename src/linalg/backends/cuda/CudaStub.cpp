@@ -50,6 +50,10 @@ void require_backend(const ExecutionContext&) {
     throw_cuda_disabled("--device cuda");
 }
 
+void compute_ld_window(const ExecutionContext&, ConstMatrixView<double>, ConstMatrixView<double>, double,
+                       const std::vector<uint32_t>&, const LdStripConsumer&) {
+    throw_cuda_disabled("compute_ld_window");
+}
 template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(
     const ExecutionContext&, Eigen::MatrixXf&&, Eigen::MatrixXf&&, Eigen::VectorXf&&);
 template std::unique_ptr<const SymmetricOperator<double>> make_symmetric<double>(

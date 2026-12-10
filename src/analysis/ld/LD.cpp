@@ -6,13 +6,11 @@
 
 #include "infra/Logger.h"
 #include "infra/aligned_memory.h"
-#include "infra/fortran_blas.h"
 #include "infra/string_utils.h"
 #include "infra/vector_utils.h"
 
-#include "linalg/Gemm.h"
+#include "linalg/LdWindow.h"
 #include "linalg/MatrixView.hpp"
-#include "linalg/Syrk.h"
 
 #include <omp.h>
 
@@ -46,7 +44,7 @@ struct AlignedFree {
 
 using AlignedDoubles = std::unique_ptr<double, AlignedFree>;
 
-void write_ld_rows(const double* within, const double* cross, int r0, int br, int nc1, int stride, int need,
+void write_ld_rows(const float* within, const float* cross, int r0, int br, int nc1, int stride, int need,
                    bool has_next, const std::vector<uint32_t>& band_sizes, std::vector<float>& row, FILE* h_ld,
                    const std::string& output_file) {
     for (int j = 0; j < br; j++) {
@@ -57,13 +55,11 @@ void write_ld_rows(const double* within, const double* cross, int r0, int br, in
             LOGGER.e(0, "inconsistent LD window boundaries.");
         }
         row.resize(cur_size);
-        const double* in = within + static_cast<std::size_t>(j) * stride + j;
-        for (uint32_t idx = 0; idx < inside; ++idx) row[idx] = static_cast<float>(in[idx]);
+        const float* in = within + static_cast<std::size_t>(j) * stride + j;
+        std::copy(in, in + inside, row.data());
         if (cur_size > inside) {
-            const double* outside = cross + static_cast<std::size_t>(j) * need;
-            for (uint32_t idx = 0; idx < cur_size - inside; ++idx) {
-                row[inside + idx] = static_cast<float>(outside[idx]);
-            }
+            const float* outside = cross + static_cast<std::size_t>(j) * need;
+            std::copy(outside, outside + (cur_size - inside), row.data() + inside);
         }
         if (fwrite(&cur_size, sizeof(uint32_t), 1, h_ld) != 1 ||
             fwrite(row.data(), sizeof(float), cur_size, h_ld) != cur_size) {
@@ -110,52 +106,15 @@ void LD::calc_ld(const double* window_geno, int num_window_marker, const double*
 
     const double* ptr2 = next_geno;
     const int nc2 = ptr2 ? num_next_marker : 0;
-    const bool use_cuda = execution_context_.backend == gcta_linalg::BackendKind::Cuda;
-    const int row_block = use_cuda ? 1024 : 64;
-    std::vector<double> within(static_cast<std::size_t>(std::min(row_block, nc1)) * nc1);
-    std::vector<double> cross;
+    const gcta_linalg::ConstMatrixView<double> cur_view(ptr1, nr, nc1, nr);
+    const gcta_linalg::ConstMatrixView<double> next_view(ptr2, ptr2 ? nr : 0, nc2, ptr2 ? nr : 0);
     std::vector<float> row;
-    char trans = 'T', notrans = 'N', uplo = 'L';
-    double zero = 0.0;
-
-    for (int r0 = 0; r0 < nc1; r0 += row_block) {
-        const int br = std::min(row_block, nc1 - r0);
-        const int stride = nc1 - r0;
-        const double* strip_geno = ptr1 + static_cast<std::size_t>(r0) * nr;
-        const gcta_linalg::ConstMatrixView<double> strip_view(strip_geno, nr, br, nr);
-        if (use_cuda) {
-            const gcta_linalg::ConstMatrixView<double> full_view(strip_geno, nr, stride, nr);
-            const gcta_linalg::MatrixView<double> within_view(within.data(), stride, br, stride);
-            gcta_linalg::gemm(execution_context_, full_view, strip_view, within_view, gcta_linalg::Transpose::Yes,
-                              gcta_linalg::Transpose::No, alpha, 0.0);
-        } else {
-            numeric_backend::syrk_call(&uplo, &trans, &br, &nr, &alpha, strip_geno, &nr, &zero, within.data(), &stride);
-            if (stride > br) {
-                int tail = stride - br;
-                numeric_backend::gemm_call(&trans, &notrans, &tail, &br, &nr, &alpha,
-                                           strip_geno + static_cast<std::size_t>(br) * nr, &nr, strip_geno, &nr, &zero,
-                                           within.data() + br, &stride);
-            }
-        }
-        int need = 0;
-        if (ptr2) {
-            for (int i = r0; i < r0 + br; i++) {
-                const uint32_t inside = nc1 - i;
-                if (band_sizes[i] > inside) {
-                    need = std::max(need, static_cast<int>(std::min<uint32_t>(band_sizes[i] - inside, nc2)));
-                }
-            }
-        }
-        if (need) {
-            cross.resize(static_cast<std::size_t>(need) * br);
-            const gcta_linalg::ConstMatrixView<double> next_view(ptr2, nr, need, nr);
-            const gcta_linalg::MatrixView<double> cross_view(cross.data(), need, br, need);
-            gcta_linalg::gemm(execution_context_, next_view, strip_view, cross_view, gcta_linalg::Transpose::Yes,
-                              gcta_linalg::Transpose::No, alpha, 0.0);
-        }
-        write_ld_rows(within.data(), cross.data(), r0, br, nc1, stride, need, ptr2 != nullptr, band_sizes, row, h_ld_,
-                      output_file_);
-    }
+    gcta_linalg::compute_ld_window(
+        execution_context_, cur_view, next_view, alpha, band_sizes,
+        [&](int r0, int br, int stride, int need, const float* within, const float* cross) {
+            write_ld_rows(within, cross, r0, br, nc1, stride, need, ptr2 != nullptr, band_sizes, row, h_ld_,
+                          output_file_);
+        });
     cur_process_marker_index_ += nc1;
     fflush(h_ld_);
 }

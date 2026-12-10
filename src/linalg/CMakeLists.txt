@@ -21,6 +21,7 @@ add_library(gcta_linalg_cpu STATIC
     backends/cpu/DenseSolversCpu.cpp
     backends/cpu/GemmCpu.cpp
     ${gcta_host_folded_sources}
+    backends/cpu/LdWindowCpu.cpp
     backends/cpu/PartitionedGrmCpu.cpp
     backends/cpu/SyrkCpu.cpp)
 
@@ -33,6 +34,7 @@ if(GCTA_ENABLE_CUDA)
         backends/cuda/DeviceFolded.cpp
         backends/cuda/DeviceKernels.cu
         backends/cuda/GemmCuda.cpp
+        backends/cuda/LdWindowCuda.cpp
         backends/cuda/PartitionedGrmCuda.cpp
         backends/cuda/SyrkCuda.cpp)
     target_include_directories(gcta_linalg_cuda PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cuda")

@@ -8526,7 +8526,7 @@
                 "cuda"
               ],
               "default": "cpu",
-              "config": "device_ -> LD::Options::execution_context_.backend; cpu stays default and cuda runs correlation GEMM on CUDA"
+              "config": "device_ -> LD::Options::execution_context_.backend; cpu stays default and cuda runs FP32 sliding-window correlation SYRK/GEMM via compute_ld_window"
             },
             "--gpu-id": {
               "range": {

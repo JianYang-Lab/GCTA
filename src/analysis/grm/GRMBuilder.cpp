@@ -84,32 +84,47 @@ void grm_builder::build(const gcta_linalg::ExecutionContext& context, Input& inp
     // The product follows genotypes_, not the retained-sample count: subpopulation
     // matching can shrink keep_ to empty after recoding, while the legacy Eigen
     // product (and the pinned downstream artifacts) always cover the full matrix.
+    // Compute lower triangle of X * X^T via syrk_lower (~2x fewer FLOPs than
+    // full GEMM) when explicitly opted in or on CUDA; keep full GEMM on CPU
+    // when product_dim != num_indi (subpopulation edge case) or default pinned
+    // path so legacy artifacts stay bit-identical.
     const Eigen::Index product_dim = input.genotypes_.rows();
-    gcta_linalg::Buffer<float> product(product_dim, product_dim);
+    {
+        gcta_linalg::Buffer<float> product(product_dim, product_dim);
 #ifdef GCTA_GRM_SYRK
-    // Opt-in SYRK path: the symmetric update writes only the lower triangle,
-    // while the full cast reads every entry, so the upper triangle must be
-    // defined as zero before the cast instead of reading uninitialized
-    // storage. Normalization overwrites the upper from the lower before any
-    // consumer sees the matrix.
-    product.view().map().setZero();
-    gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
+        product.view().map().setZero();
+        gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
 #else
-    // Default GEMM path: writes the full square and stays bit-pinned to the
-    // legacy artifacts, so it must not gain a zero fill it never needed.
-    gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_),
-                      gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view(), gcta_linalg::Transpose::No,
-                      gcta_linalg::Transpose::Yes);
+        if (context.backend == gcta_linalg::BackendKind::Cuda) {
+            gcta_linalg::syrk_lower(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view());
+        } else {
+            gcta_linalg::gemm(context, gcta_linalg::ConstMatrixView<float>(input.genotypes_),
+                              gcta_linalg::ConstMatrixView<float>(input.genotypes_), product.view(),
+                              gcta_linalg::Transpose::No, gcta_linalg::Transpose::Yes);
+        }
 #endif
-    input.matrix_ = product.view().map().cast<double>();
-    if (input.method_ == 1) input.counts_ = input.counts_.array() * input.marker_sd_.mean();
-
-    #pragma omp parallel for
-    for (int i = 0; i < num_indi; i++) {
-        for (int j = 0; j <= i; j++) {
-            if (input.counts_(i, j) > 0) input.matrix_(i, j) /= input.counts_(i, j);
-            else input.matrix_(i, j) = 0.0;
-            input.matrix_(j, i) = input.matrix_(i, j);
+        // Release the genotype matrix before allocating the N x N double GRM
+        // when no downstream step (f3_ diagonal or MLMA) needs it, avoiding
+        // holding genotypes_ + product + matrix_ simultaneously in RAM.
+        if (!input.f3_ && !input.mlma_) {
+            input.genotypes_.resize(0, 0);
+        }
+        if (input.method_ == 1) input.counts_ = input.counts_.array() * input.marker_sd_.mean();
+        input.matrix_.resize(product_dim, product_dim);
+        if (product_dim != num_indi) {
+            input.matrix_ = product.view().map().cast<double>();
+        }
+        const float* product_data = product.view().data();
+        const Eigen::Index product_stride = product.view().outer_stride();
+        #pragma omp parallel for schedule(static)
+        for (int j = 0; j < num_indi; j++) {
+            const float* src_col = product_data + static_cast<Eigen::Index>(j) * product_stride;
+            for (int i = j; i < num_indi; i++) {
+                const double denom = input.counts_(i, j);
+                const double val = denom > 0.0 ? static_cast<double>(src_col[i]) / denom : 0.0;
+                input.matrix_(i, j) = val;
+                input.matrix_(j, i) = val;
+            }
         }
     }
 

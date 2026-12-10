@@ -2,6 +2,7 @@
 
 #include "linalg/DenseSolvers.h"
 #include "linalg/Gemm.h"
+#include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/Syrk.h"
@@ -136,6 +137,27 @@ void require_backend(const ExecutionContext& context) {
     throw std::invalid_argument("require_backend: unknown backend");
 }
 
+void compute_ld_window(const ExecutionContext& context, ConstMatrixView<double> current, ConstMatrixView<double> next,
+                       double alpha, const std::vector<uint32_t>& band_sizes, const LdStripConsumer& on_strip) {
+    if (context.num_threads < 0) {
+        throw std::invalid_argument("compute_ld_window: context.num_threads must not be negative");
+    }
+    if (next.cols() > 0 && next.rows() != current.rows()) {
+        throw std::invalid_argument("compute_ld_window: next window sample count disagrees with current window");
+    }
+    if (static_cast<Eigen::Index>(band_sizes.size()) != current.cols()) {
+        throw std::invalid_argument("compute_ld_window: band_sizes length must match current window marker count");
+    }
+    switch (context.backend) {
+    case BackendKind::Cpu:
+        cpu::compute_ld_window(context, current, next, alpha, band_sizes, on_strip);
+        return;
+    case BackendKind::Cuda:
+        cuda::compute_ld_window(context, current, next, alpha, band_sizes, on_strip);
+        return;
+    }
+    throw std::invalid_argument("compute_ld_window: unknown backend");
+}
 template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(
     const ExecutionContext&, Eigen::MatrixXf&&, Eigen::MatrixXf&&, Eigen::VectorXf&&);
 template std::unique_ptr<const SymmetricOperator<double>> make_symmetric<double>(

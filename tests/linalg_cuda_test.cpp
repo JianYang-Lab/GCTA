@@ -12,6 +12,7 @@
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
+#include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/Shifted.hpp"
@@ -500,6 +501,66 @@ bool check_cuda_dense_solvers() {
     return true;
 }
 
+bool check_cuda_ld_window() {
+    const auto ctx = cuda_context();
+    const auto cpu_ctx = gcta_linalg::ExecutionContext{};
+
+    const Eigen::Index nr = 257;
+    const Eigen::Index nc1 = 130;
+    const Eigen::Index nc2 = 80;
+    const Eigen::MatrixXd cur = Eigen::MatrixXd::Random(nr, nc1);
+    const Eigen::MatrixXd next = Eigen::MatrixXd::Random(nr, nc2);
+    const double alpha = 1.0 / static_cast<double>(nr - 1);
+
+    std::vector<uint32_t> bands(static_cast<std::size_t>(nc1));
+    for (Eigen::Index i = 0; i < nc1; ++i) {
+        const uint32_t inside = static_cast<uint32_t>(nc1 - i);
+        bands[static_cast<std::size_t>(i)] = inside + static_cast<uint32_t>((i * 7) % 60);
+    }
+
+    auto collect = [&](const gcta_linalg::ExecutionContext& exec) {
+        std::vector<std::vector<float>> rows(static_cast<std::size_t>(nc1));
+        gcta_linalg::compute_ld_window(
+            exec, gcta_linalg::ConstMatrixView<double>(cur), gcta_linalg::ConstMatrixView<double>(next), alpha, bands,
+            [&](int r0, int br, int stride, int need, const float* within, const float* cross) {
+                for (int j = 0; j < br; ++j) {
+                    const int i = r0 + j;
+                    const uint32_t inside = static_cast<uint32_t>(nc1 - i);
+                    const uint32_t cur_size = bands[static_cast<std::size_t>(i)];
+                    auto& out = rows[static_cast<std::size_t>(i)];
+                    out.resize(cur_size);
+                    const float* in = within + static_cast<std::size_t>(j) * stride + j;
+                    std::copy(in, in + inside, out.data());
+                    if (cur_size > inside) {
+                        const float* outside = cross + static_cast<std::size_t>(j) * need;
+                        std::copy(outside, outside + (cur_size - inside), out.data() + inside);
+                    }
+                }
+            });
+        return rows;
+    };
+
+    const auto cpu_rows = collect(cpu_ctx);
+    const auto gpu_rows = collect(ctx);
+    float max_err = 0.0f;
+    for (Eigen::Index i = 0; i < nc1; ++i) {
+        const auto& cpu_row = cpu_rows[static_cast<std::size_t>(i)];
+        const auto& gpu_row = gpu_rows[static_cast<std::size_t>(i)];
+        if (cpu_row.size() != gpu_row.size()) {
+            std::cerr << "CUDA compute_ld_window row size mismatch at i=" << i << "\n";
+            return false;
+        }
+        for (std::size_t k = 0; k < cpu_row.size(); ++k) {
+            max_err = std::max(max_err, std::abs(cpu_row[k] - gpu_row[k]));
+        }
+    }
+    if (!(max_err < 1e-5f)) {
+        std::cerr << "CUDA compute_ld_window max_err too large: " << max_err << "\n";
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -518,7 +579,8 @@ int main() {
     if (!check_cuda_folded_and_batch_cg()) return 3;
     if (!check_cuda_partitioned_grm()) return 4;
     if (!check_cuda_dense_solvers()) return 5;
-    if (!check_cuda_error_paths()) return 6;
+    if (!check_cuda_ld_window()) return 6;
+    if (!check_cuda_error_paths()) return 7;
     std::cout << "linalg_cuda_test: all checks passed\n";
     return 0;
 }

@@ -6,6 +6,7 @@
 #include "linalg/DenseSolvers.h"
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
+#include "linalg/LdWindow.h"
 #include "linalg/MakeSymmetric.h"
 #include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/Syrk.h"
@@ -123,9 +124,56 @@ int main() {
             !throws<std::invalid_argument>([&] {
                 Eigen::MatrixXd sym = Eigen::MatrixXd::Identity(2, 2);
                 (void)gcta_linalg::symmetric_eigen(invalid_backend, sym);
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                Eigen::MatrixXd win = Eigen::MatrixXd::Identity(2, 2);
+                std::vector<uint32_t> bands = {2, 1};
+                gcta_linalg::compute_ld_window(
+                    invalid_backend, gcta_linalg::ConstMatrixView<double>(win),
+                    gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0), 1.0, bands,
+                    [](int, int, int, int, const float*, const float*) {});
             })) {
             std::cerr << "unknown BackendKind was not rejected\n";
             return 2;
+        }
+    }
+
+    // compute_ld_window argument validation and CPU execution.
+    {
+        gcta_linalg::ExecutionContext bad_threads;
+        bad_threads.num_threads = -1;
+        Eigen::MatrixXd win = Eigen::MatrixXd::Identity(3, 2);
+        Eigen::MatrixXd bad_next = Eigen::MatrixXd::Identity(2, 2);
+        std::vector<uint32_t> bands = {2, 1};
+        std::vector<uint32_t> bad_bands = {2};
+        auto noop = [](int, int, int, int, const float*, const float*) {};
+        if (!throws<std::invalid_argument>([&] {
+                gcta_linalg::compute_ld_window(bad_threads, gcta_linalg::ConstMatrixView<double>(win),
+                                               gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0), 1.0, bands,
+                                               noop);
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                gcta_linalg::compute_ld_window(gcta_linalg::ExecutionContext{},
+                                               gcta_linalg::ConstMatrixView<double>(win),
+                                               gcta_linalg::ConstMatrixView<double>(bad_next), 1.0, bands, noop);
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                gcta_linalg::compute_ld_window(gcta_linalg::ExecutionContext{},
+                                               gcta_linalg::ConstMatrixView<double>(win),
+                                               gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0), 1.0, bad_bands,
+                                               noop);
+            })) {
+            std::cerr << "compute_ld_window did not validate arguments\n";
+            return 14;
+        }
+        int strip_calls = 0;
+        gcta_linalg::compute_ld_window(gcta_linalg::ExecutionContext{},
+                                       gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0),
+                                       gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0), 1.0, {},
+                                       [&](int, int, int, int, const float*, const float*) { ++strip_calls; });
+        if (strip_calls != 0) {
+            std::cerr << "compute_ld_window invoked callback on empty window\n";
+            return 15;
         }
     }
 
@@ -290,7 +338,15 @@ int main() {
                 Eigen::MatrixXd sym = Eigen::MatrixXd::Identity(2, 2);
                 (void)gcta_linalg::symmetric_eigen(cuda_ctx, sym);
             }) &&
-            throws<std::runtime_error>([&] { gcta_linalg::require_backend(cuda_ctx); });
+            throws<std::runtime_error>([&] { gcta_linalg::require_backend(cuda_ctx); }) &&
+            throws<std::runtime_error>([&] {
+                Eigen::MatrixXd win = Eigen::MatrixXd::Identity(2, 2);
+                std::vector<uint32_t> bands = {2, 1};
+                gcta_linalg::compute_ld_window(
+                    cuda_ctx, gcta_linalg::ConstMatrixView<double>(win),
+                    gcta_linalg::ConstMatrixView<double>(nullptr, 0, 0, 0), 1.0, bands,
+                    [](int, int, int, int, const float*, const float*) {});
+            });
         if (!ok) {
             std::cerr << "CPU-only build did not reject CUDA backend requests loudly\n";
             return 3;

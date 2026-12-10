@@ -51,30 +51,41 @@ void check_cusolver(cusolverStatus_t status, const char* operation) {
 
 class ThreadCusolverCache {
   public:
+    struct Scratch {
+        cusolverDnHandle_t handle_ = nullptr;
+        DeviceBuffer<double> matrix_;
+        DeviceBuffer<double> workspace_;
+        DeviceBuffer<int> info_;
+    };
+
     ~ThreadCusolverCache() {
-        for (const auto& entry : handles_) {
-            if (entry.second != nullptr) {
-                (void)cusolverDnDestroy(entry.second);
+        for (auto& entry : entries_) {
+            entry.second.matrix_ = DeviceBuffer<double>{};
+            entry.second.workspace_ = DeviceBuffer<double>{};
+            entry.second.info_ = DeviceBuffer<int>{};
+            if (entry.second.handle_ != nullptr) {
+                (void)cusolverDnDestroy(entry.second.handle_);
             }
         }
     }
 
-    cusolverDnHandle_t get(int device_id) {
-        auto found = handles_.find(device_id);
-        if (found != handles_.end()) {
+    Scratch& get(int device_id) {
+        auto found = entries_.find(device_id);
+        if (found != entries_.end()) {
             return found->second;
         }
-        cusolverDnHandle_t handle = nullptr;
-        check_cusolver(cusolverDnCreate(&handle), "cusolverDnCreate");
-        handles_.emplace(device_id, handle);
-        return handle;
+        Scratch scratch;
+        check_cusolver(cusolverDnCreate(&scratch.handle_), "cusolverDnCreate");
+        scratch.info_ = DeviceBuffer<int>(1, "cusolverDnCreate: info");
+        auto inserted = entries_.emplace(device_id, std::move(scratch));
+        return inserted.first->second;
     }
 
   private:
-    std::unordered_map<int, cusolverDnHandle_t> handles_;
+    std::unordered_map<int, Scratch> entries_;
 };
 
-cusolverDnHandle_t thread_cusolver_handle(int device_id) {
+ThreadCusolverCache::Scratch& thread_cusolver_scratch(int device_id) {
     thread_local ThreadCusolverCache cache;
     return cache.get(device_id);
 }
@@ -96,10 +107,15 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
         return true;
     }
 
-    cusolverDnHandle_t handle = thread_cusolver_handle(context.device_id);
+    auto& scratch = thread_cusolver_scratch(context.device_id);
+    cusolverDnHandle_t handle = scratch.handle_;
 
-    DeviceBuffer<double> device_matrix(dim * dim, "cholesky_inverse(cuda)");
-    DeviceBuffer<int> device_info(1, "cholesky_inverse(cuda)");
+    const DeviceIndex matrix_elems = dim * dim;
+    if (scratch.matrix_.size() < matrix_elems) {
+        scratch.matrix_ = DeviceBuffer<double>(matrix_elems, "cholesky_inverse(cuda)");
+    }
+    DeviceBuffer<double>& device_matrix = scratch.matrix_;
+    DeviceBuffer<int>& device_info = scratch.info_;
     copy_host_to_device_2d(matrix.data(), matrix.outerStride(), device_matrix.data(), dim, dim,
                            "cholesky_inverse(cuda)");
 
@@ -112,8 +128,12 @@ bool cholesky_inverse(const ExecutionContext& context, Eigen::MatrixXd& matrix, 
         cusolverDnDpotri_bufferSize(handle, CUBLAS_FILL_MODE_LOWER, order, device_matrix.data(), order, &potri_lwork),
         "cholesky_inverse(cuda): potri_bufferSize");
 
-    const int lwork = potrf_lwork > potri_lwork ? potrf_lwork : potri_lwork;
-    DeviceBuffer<double> workspace(lwork > 0 ? lwork : 1, "cholesky_inverse(cuda)");
+    const DeviceIndex lwork = potrf_lwork > potri_lwork ? potrf_lwork : potri_lwork;
+    const DeviceIndex needed_work = lwork > 0 ? lwork : 1;
+    if (scratch.workspace_.size() < needed_work) {
+        scratch.workspace_ = DeviceBuffer<double>(needed_work, "cholesky_inverse(cuda)");
+    }
+    DeviceBuffer<double>& workspace = scratch.workspace_;
 
     check_cusolver(cusolverDnDpotrf(handle, CUBLAS_FILL_MODE_LOWER, order, device_matrix.data(), order, workspace.data(),
                                     potrf_lwork, device_info.data()),
@@ -161,10 +181,15 @@ SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eige
     SymmetricEigenResult result;
     if (order == 0) return result;
 
-    cusolverDnHandle_t handle = thread_cusolver_handle(context.device_id);
-    DeviceBuffer<double> device_vectors(dim * dim, "symmetric_eigen(cuda)");
+    auto& scratch = thread_cusolver_scratch(context.device_id);
+    cusolverDnHandle_t handle = scratch.handle_;
+    const DeviceIndex matrix_elems = dim * dim;
+    if (scratch.matrix_.size() < matrix_elems) {
+        scratch.matrix_ = DeviceBuffer<double>(matrix_elems, "symmetric_eigen(cuda)");
+    }
+    DeviceBuffer<double>& device_vectors = scratch.matrix_;
     DeviceBuffer<double> device_values(dim, "symmetric_eigen(cuda)");
-    DeviceBuffer<int> device_info(1, "symmetric_eigen(cuda)");
+    DeviceBuffer<int>& device_info = scratch.info_;
 
     copy_host_to_device_2d(matrix.data(), matrix.outerStride(), device_vectors.data(), dim, dim,
                            "symmetric_eigen(cuda)");
@@ -173,7 +198,11 @@ SymmetricEigenResult symmetric_eigen(const ExecutionContext& context, const Eige
     check_cusolver(cusolverDnDsyevd_bufferSize(handle, CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_LOWER, order,
                                                device_vectors.data(), order, device_values.data(), &lwork),
                    "symmetric_eigen(cuda): syevd_bufferSize");
-    DeviceBuffer<double> workspace(lwork > 0 ? lwork : 1, "symmetric_eigen(cuda)");
+    const DeviceIndex needed_work = lwork > 0 ? lwork : 1;
+    if (scratch.workspace_.size() < needed_work) {
+        scratch.workspace_ = DeviceBuffer<double>(needed_work, "symmetric_eigen(cuda)");
+    }
+    DeviceBuffer<double>& workspace = scratch.workspace_;
 
     check_cusolver(cusolverDnDsyevd(handle, CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_LOWER, order,
                                     device_vectors.data(), order, device_values.data(), workspace.data(), lwork,
