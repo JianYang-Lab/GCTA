@@ -20,6 +20,7 @@ add_library(gcta_linalg_cpu STATIC
     backends/cpu/BackendCpu.cpp
     backends/cpu/GemmCpu.cpp
     ${gcta_host_folded_sources}
+    backends/cpu/PartitionedGrmCpu.cpp
     backends/cpu/SyrkCpu.cpp)
 
 # CUDA backend target: real cuBLAS/CUDA kernels when GCTA_ENABLE_CUDA=ON,
@@ -30,6 +31,7 @@ if(GCTA_ENABLE_CUDA)
         backends/cuda/DeviceFolded.cpp
         backends/cuda/DeviceKernels.cu
         backends/cuda/GemmCuda.cpp
+        backends/cuda/PartitionedGrmCuda.cpp
         backends/cuda/SyrkCuda.cpp)
     target_include_directories(gcta_linalg_cuda PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cuda")
     target_link_libraries(gcta_linalg_cuda PRIVATE CUDA::cudart CUDA::cublas)
@@ -59,7 +61,7 @@ endif()
 # consumers linking only gcta_linalg (or keeping existing gcta_linalg_cpu
 # references harmless) without symbol-order surprises.
 target_link_libraries(gcta_linalg PRIVATE gcta_linalg_cpu gcta_linalg_cuda)
-target_link_libraries(gcta_linalg_cpu PRIVATE OpenMP::OpenMP_CXX)
+target_link_libraries(gcta_linalg_cpu PRIVATE gcta_infra OpenMP::OpenMP_CXX)
 # The folded header is private to the CPU backend.
 target_include_directories(gcta_linalg_cpu PRIVATE "${CMAKE_SOURCE_DIR}/src/linalg/backends/cpu")
 

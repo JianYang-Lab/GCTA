@@ -2,12 +2,15 @@
 
 #include "linalg/Gemm.h"
 #include "linalg/MakeSymmetric.h"
+#include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/Syrk.h"
 
 #include <stdexcept>
 #include <utility>
 
 namespace gcta_linalg {
+
+PartitionedGrmAccumulator::~PartitionedGrmAccumulator() = default;
 
 template <typename Scalar>
 std::unique_ptr<const SymmetricOperator<Scalar>> make_symmetric(
@@ -65,6 +68,28 @@ void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, 
         return;
     }
     throw std::invalid_argument("syrk_lower: unknown backend");
+}
+
+std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(
+    const ExecutionContext& context, Eigen::Index part_first, Eigen::Index part_rows, MatrixView<double> host_grm,
+    bool use_fp64_on_cuda) {
+    if (context.num_threads < 0) {
+        throw std::invalid_argument("make_partitioned_grm_accumulator: context.num_threads must not be negative");
+    }
+    if (part_first < 0 || part_rows < 0) {
+        throw std::invalid_argument("make_partitioned_grm_accumulator: partition bounds must not be negative");
+    }
+    const Eigen::Index total_samples = part_first + part_rows;
+    if (host_grm.rows() != part_rows || host_grm.cols() != total_samples) {
+        throw std::invalid_argument("make_partitioned_grm_accumulator: host_grm shape does not match partition");
+    }
+    switch (context.backend) {
+    case BackendKind::Cpu:
+        return cpu::make_partitioned_grm_accumulator(context, part_first, part_rows, host_grm);
+    case BackendKind::Cuda:
+        return cuda::make_partitioned_grm_accumulator(context, part_first, part_rows, host_grm, use_fp64_on_cuda);
+    }
+    throw std::invalid_argument("make_partitioned_grm_accumulator: unknown backend");
 }
 
 template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(

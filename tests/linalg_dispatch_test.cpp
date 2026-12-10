@@ -6,6 +6,7 @@
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
 #include "linalg/MakeSymmetric.h"
+#include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/Syrk.h"
 #include <Eigen/Dense>
 
@@ -97,9 +98,89 @@ int main() {
                 Eigen::VectorXd diag = Eigen::VectorXd::Ones(1);
                 (void)gcta_linalg::make_symmetric(invalid_backend, std::move(packed), std::move(cross),
                                                   std::move(diag));
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(invalid_backend, 0, 2, out_d.view());
             })) {
             std::cerr << "unknown BackendKind was not rejected\n";
             return 2;
+        }
+    }
+
+    // PartitionedGrmAccumulator rejects negative bounds and mismatched host shapes.
+    {
+        gcta_linalg::ExecutionContext bad_threads;
+        bad_threads.num_threads = -1;
+        if (!throws<std::invalid_argument>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(bad_threads, 0, 2, out_d.view());
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(gcta_linalg::ExecutionContext{}, -1, 2,
+                                                                    out_d.view());
+            }) ||
+            !throws<std::invalid_argument>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(gcta_linalg::ExecutionContext{}, 1, 2,
+                                                                    out_d.view());
+            })) {
+            std::cerr << "make_partitioned_grm_accumulator did not validate arguments\n";
+            return 4;
+        }
+    }
+
+    // CPU PartitionedGrmAccumulator matches dense XX^T across multiple marker blocks
+    // for both first partition (part_first == 0) and trailing partition (part_first > 0).
+    {
+        const Eigen::Index total = 9;
+        const Eigen::MatrixXd markers = Eigen::MatrixXd::Random(total, 15);
+        const Eigen::MatrixXd expected = markers * markers.transpose();
+
+        // First partition: rows [0, 5)
+        {
+            gcta_linalg::Buffer<double> grm(5, 5);
+            grm.view().map().setZero();
+            auto acc = gcta_linalg::make_partitioned_grm_accumulator(gcta_linalg::ExecutionContext{}, 0, 5, grm.view());
+            const Eigen::MatrixXd block1 = markers.topLeftCorner(5, 7);
+            const Eigen::MatrixXd block2 = markers.topRightCorner(5, 8);
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(block1));
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(block2));
+            acc->finish(grm.view());
+            // Mismatched marker row count fails loudly; empty marker block is a no-op.
+            const Eigen::MatrixXd wrong_rows = Eigen::MatrixXd::Zero(3, 2);
+            const Eigen::MatrixXd empty_cols(5, 0);
+            if (!throws<std::invalid_argument>([&] {
+                    acc->accumulate(gcta_linalg::ConstMatrixView<double>(wrong_rows));
+                })) {
+                std::cerr << "CPU PartitionedGrmAccumulator accepted wrong marker row count\n";
+                return 7;
+            }
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(empty_cols));
+            for (Eigen::Index col = 0; col < 5; ++col) {
+                for (Eigen::Index row = col; row < 5; ++row) {
+                    if (std::abs(grm.view()(row, col) - expected(row, col)) > 1e-11) {
+                        std::cerr << "CPU PartitionedGrmAccumulator first partition mismatch\n";
+                        return 5;
+                    }
+                }
+            }
+        }
+        // Second partition: rows [5, 9), part_first = 5, part_rows = 4
+        {
+            gcta_linalg::Buffer<double> grm(4, total);
+            grm.view().map().setZero();
+            auto acc = gcta_linalg::make_partitioned_grm_accumulator(gcta_linalg::ExecutionContext{}, 5, 4, grm.view());
+            const Eigen::MatrixXd block1 = markers.leftCols(6);
+            const Eigen::MatrixXd block2 = markers.rightCols(9);
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(block1));
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(block2));
+            acc->finish(grm.view());
+            for (Eigen::Index row = 0; row < 4; ++row) {
+                for (Eigen::Index col = 0; col <= 5 + row; ++col) {
+                    if (std::abs(grm.view()(row, col) - expected(5 + row, col)) > 1e-11) {
+                        std::cerr << "CPU PartitionedGrmAccumulator trailing partition mismatch\n";
+                        return 6;
+                    }
+                }
+            }
         }
     }
 
@@ -135,6 +216,9 @@ int main() {
                 Eigen::MatrixXd cross = Eigen::MatrixXd::Zero(1, 1);
                 Eigen::VectorXd diag = Eigen::VectorXd::Ones(1);
                 (void)gcta_linalg::make_symmetric(cuda_ctx, std::move(packed), std::move(cross), std::move(diag));
+            }) &&
+            throws<std::runtime_error>([&] {
+                (void)gcta_linalg::make_partitioned_grm_accumulator(cuda_ctx, 0, 2, out_d.view());
             });
         if (!ok) {
             std::cerr << "CPU-only build did not reject CUDA backend requests loudly\n";

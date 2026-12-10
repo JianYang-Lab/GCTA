@@ -16,8 +16,6 @@
    If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "infra/fortran_blas.h"
-
 #include "analysis/grm/GRM.h"
 
 #include "data/individual/Geno.h"
@@ -27,8 +25,10 @@
 #include "infra/Logger.h"
 #include "infra/aligned_memory.h"
 #include "infra/file_utils.h"
-#include "infra/numeric_backend.h"
 #include "infra/vector_utils.h"
+
+#include "linalg/MatrixView.hpp"
+#include "linalg/PartitionedGrmAccumulator.h"
 
 #include <boost/algorithm/string.hpp>
 #include <boost/algorithm/string/join.hpp>
@@ -739,7 +739,8 @@ void GRM::out_bin_file(FILE* s_file, FILE* d_file) {
     delete[] grm_out_buffer;
 }
 
-GRM::GRM(Pheno* initial_pheno, Marker* initial_marker) {
+GRM::GRM(Pheno* initial_pheno, Marker* initial_marker, gcta_linalg::ExecutionContext execution_context)
+    : execution_context_(execution_context) {
     this->pheno_ = initial_pheno;
     this->marker_ = initial_marker;
     this->geno_ = new Geno(initial_pheno, initial_marker);
@@ -904,8 +905,8 @@ void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
     const int num_part = blas_num_part_;
     const int num_total = blas_num_total_;
     const int n_sample = blas_n_sample_;
-    const int s_n = blas_s_n_;
     const int bytes_std_geno = blas_bytes_std_geno_;
+    (void)num_part;
 
     #pragma omp parallel for
     for (int i = 0; i < num_marker; i++) {
@@ -930,16 +931,13 @@ void GRM::calculate_grm_blas(uintptr_t* grm_values, const std::vector<uint32_t>&
         sd_.push_back(gbufitems_[cur_index].sd_);
     }
 
-    static char notrans = 'N', trans = 'T';
-    static double alpha = 1.0, beta = 1.0;
-    static char uplo = 'L';
-    // A * At
-    if (part_keep_indices_.first == 0) {
-        numeric_backend::dsyrk(&uplo, &notrans, &num_total, &cur_num_valid_markers, &alpha, std_geno_, &n_sample, &beta, grm_, &num_part);
-    } else {
-        numeric_backend::dgemm(&notrans, &trans, &num_part, &s_n, &cur_num_valid_markers, &alpha, std_geno_ + part_keep_indices_.first, &n_sample, std_geno_, &n_sample, &beta, grm_, &num_part);
-        double* grm_start = grm_ + ((uint64_t)s_n) * num_part;
-        numeric_backend::dsyrk(&uplo, &notrans, &num_part, &cur_num_valid_markers, &alpha, std_geno_ + part_keep_indices_.first, &n_sample, &beta, grm_start, &num_part);
+    // Accumulate A * A^T for this marker block through gcta::linalg. On CPU
+    // this writes directly into grm_ (via numeric_backend::dsyrk/dgemm,
+    // staying byte-identical to legacy GRM v2); on CUDA it stays resident in
+    // VRAM across all marker blocks until finish().
+    if (cur_num_valid_markers > 0) {
+        const gcta_linalg::ConstMatrixView<double> marker_view(std_geno_, num_total, cur_num_valid_markers, n_sample);
+        grm_accumulator_->accumulate(marker_view);
     }
 
     bool no_missing = true;
@@ -1342,7 +1340,7 @@ void GRM::process_construction(const ConstructionOptions& options) {
     } else {
         LOGGER.i(0, "Note: GRM is computed using the SNPs on the autosomes.");
     }
-    run_make_grm(options.xchr_);
+    run_make_grm(options.xchr_, options.execution_context_);
 }
 
 void GRM::process_big_k(const BigKOptions& options) {
@@ -1350,10 +1348,10 @@ void GRM::process_big_k(const BigKOptions& options) {
     run_make_fam();
 }
 
-void GRM::run_make_grm(bool xchr) {
+void GRM::run_make_grm(bool xchr, const gcta_linalg::ExecutionContext& execution_context) {
     Pheno pheno;
     Marker marker;
-    GRM grm(&pheno, &marker);
+    GRM grm(&pheno, &marker, execution_context);
     if (xchr) {
         grm.process_make_grmx();
     } else {
@@ -1373,13 +1371,19 @@ void GRM::run_make_fam() {
 }
 
 void GRM::process_make_grm() {
-    n_marker_block_ = 128;
+    // Larger marker blocks amortize CUDA launch/upload overhead while keeping
+    // CPU memory and exact BLAS block boundaries unchanged.
+    n_marker_block_ = execution_context_.backend == gcta_linalg::BackendKind::Cuda ? 1024 : 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
     int ret = infra::aligned_alloc((void**)&std_geno_, 32, num_byte_geno_);
     if (ret != 0) {
         LOGGER.e(0, "can't allocate enough memory for the genotype buffer.");
     }
+
+    gcta_linalg::MatrixView<double> grm_view(grm_, blas_num_part_, blas_num_total_, blas_num_part_);
+    grm_accumulator_ = gcta_linalg::make_partitioned_grm_accumulator(execution_context_, part_keep_indices_.first,
+                                                                     blas_num_part_, grm_view);
 
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> call_backs;
     if (options_.find("use_blas") != options_.end()) {
@@ -1394,6 +1398,8 @@ void GRM::process_make_grm() {
     sd_.reserve(process_index.size());
     LOGGER << "Computing GRM..." << std::endl;
     geno_->loop_double(process_index, n_marker_block_, true, true, is_std, true, call_backs);
+    grm_accumulator_->finish(grm_view);
+    grm_accumulator_.reset();
     LOGGER << "  Used " << num_valid_markers_ << " valid SNPs." << std::endl;
     deduce_grm();
     delete[] gbufitems_;
@@ -1403,13 +1409,17 @@ void GRM::process_make_grm() {
 }
 
 void GRM::process_make_grmx() {
-    n_marker_block_ = 128;
+    n_marker_block_ = execution_context_.backend == gcta_linalg::BackendKind::Cuda ? 1024 : 128;
     gbufitems_ = new GenoBufItem[n_marker_block_];
     this->num_byte_geno_ = sizeof(double) * n_marker_block_ * (part_keep_indices_.second + 1);
     int ret = infra::aligned_alloc((void**)&std_geno_, 32, num_byte_geno_);
     if (ret != 0) {
         LOGGER.e(0, "can't allocate enough memory for the genotype buffer.");
     }
+
+    gcta_linalg::MatrixView<double> grm_view(grm_, blas_num_part_, blas_num_total_, blas_num_part_);
+    grm_accumulator_ = gcta_linalg::make_partitioned_grm_accumulator(execution_context_, part_keep_indices_.first,
+                                                                     blas_num_part_, grm_view);
 
     std::vector<std::function<void(uintptr_t*, const std::vector<uint32_t>&)>> call_backs;
     if (options_.find("use_blas") != options_.end()) {
@@ -1424,6 +1434,8 @@ void GRM::process_make_grmx() {
     sd_.reserve(process_index.size());
     LOGGER << "Computing GRM..." << std::endl;
     geno_->loop_double(process_index, n_marker_block_, true, true, is_std, true, call_backs);
+    grm_accumulator_->finish(grm_view);
+    grm_accumulator_.reset();
     LOGGER << num_valid_markers_ << " valid SNPs are included." << std::endl;
     deduce_grm();
     delete[] gbufitems_;

@@ -7,6 +7,7 @@
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
 #include "linalg/MatrixView.hpp"
+#include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/SymmetricOperator.hpp"
 
 #include <memory>
@@ -29,6 +30,11 @@ template <typename Scalar>
 void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, MatrixView<Scalar> output,
                 Scalar alpha, Scalar beta);
 
+std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(const ExecutionContext& context,
+                                                                            Eigen::Index part_first,
+                                                                            Eigen::Index part_rows,
+                                                                            MatrixView<double> host_grm);
+
 } // namespace cpu
 
 namespace cuda {
@@ -47,6 +53,12 @@ void gemm(const ExecutionContext& context, ConstMatrixView<Scalar> lhs, ConstMat
 template <typename Scalar>
 void syrk_lower(const ExecutionContext& context, ConstMatrixView<Scalar> input, MatrixView<Scalar> output,
                 Scalar alpha, Scalar beta);
+
+std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(const ExecutionContext& context,
+                                                                            Eigen::Index part_first,
+                                                                            Eigen::Index part_rows,
+                                                                            MatrixView<double> host_grm,
+                                                                            bool use_fp64);
 
 } // namespace cuda
 

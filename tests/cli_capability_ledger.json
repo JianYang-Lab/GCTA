@@ -2009,7 +2009,7 @@
                 "cuda"
               ],
               "default": "cpu",
-              "config": "device_ -> ExecutionContext::backend; cpu stays default and cuda runs on the CUDA backend (loud error when GCTA_ENABLE_CUDA is off or in v2 mode)"
+              "config": "device_ -> ExecutionContext::backend; cpu stays default and cuda runs on the CUDA backend (loud error when GCTA_ENABLE_CUDA is off)"
             },
             "--gpu-id": {
               "range": {
@@ -3290,7 +3290,7 @@
                 "cuda"
               ],
               "default": "cpu",
-              "config": "device_; dense workflow only, --device cuda is rejected in v2 mode"
+              "config": "device_ -> ExecutionContext::backend; routes partitioned/BGEN/PGEN GRM accumulation through gcta_linalg::PartitionedGrmAccumulator"
             },
             "--gpu-id": {
               "range": {

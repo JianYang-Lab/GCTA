@@ -33,6 +33,11 @@ void syrk_lower(const ExecutionContext&, ConstMatrixView<Scalar>, MatrixView<Sca
     throw_cuda_disabled("syrk_lower");
 }
 
+std::unique_ptr<PartitionedGrmAccumulator> make_partitioned_grm_accumulator(const ExecutionContext&, Eigen::Index,
+                                                                            Eigen::Index, MatrixView<double>, bool) {
+    throw_cuda_disabled("make_partitioned_grm_accumulator");
+}
+
 template std::unique_ptr<const SymmetricOperator<float>> make_symmetric<float>(
     const ExecutionContext&, Eigen::MatrixXf&&, Eigen::MatrixXf&&, Eigen::VectorXf&&);
 template std::unique_ptr<const SymmetricOperator<double>> make_symmetric<double>(

@@ -480,9 +480,11 @@ void check_device_options() {
     check(!negative_gpu.should_run_ && negative_gpu.exit_code_ == 2, "negative --gpu-id rejected");
 
     const cli::GrmParseResult cuda_with_part =
-        parse({"grm", "build", "--bfile", "sample", "--out", "out", "--part", "1", "1", "--device", "cuda"});
-    check(!cuda_with_part.should_run_ && cuda_with_part.exit_code_ == 2,
-          "--device cuda rejected with --part (v2 builder not ported yet)");
+        parse({"grm", "build", "--bfile", "sample", "--out", "out", "--part", "3", "2", "--device", "cuda", "--gpu-id", "1"});
+    check(cuda_with_part.should_run_, "--device cuda accepted with --part: " + cuda_with_part.error_message_);
+    check(cuda_with_part.command_.use_v2_module_ && cuda_with_part.command_.device_ == "cuda" &&
+              cuda_with_part.command_.gpu_id_ == 1,
+          "--device cuda with --part records v2 mode, device and gpu_id");
 }
 
 } // namespace

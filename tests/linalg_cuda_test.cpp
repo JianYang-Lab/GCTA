@@ -12,6 +12,7 @@
 #include "linalg/ExecutionContext.hpp"
 #include "linalg/Gemm.h"
 #include "linalg/MakeSymmetric.h"
+#include "linalg/PartitionedGrmAccumulator.h"
 #include "linalg/Shifted.hpp"
 #include "linalg/Syrk.h"
 #include <Eigen/Dense>
@@ -377,13 +378,68 @@ bool check_cuda_error_paths() {
     return true;
 }
 
+bool check_cuda_partitioned_grm() {
+    const auto ctx = cuda_context();
+    const Eigen::Index total = 97;
+    const Eigen::Index num_markers = 160;
+    const Eigen::MatrixXd markers = Eigen::MatrixXd::Random(total, num_markers);
+    const Eigen::MatrixXd expected = markers * markers.transpose();
+
+    for (const bool use_fp64 : {false, true}) {
+        const double tol = use_fp64 ? 1e-11 : 1e-4;
+        // Partition 1: rows [0, 40)
+        {
+            gcta_linalg::Buffer<double> grm(40, 40);
+            grm.view().map().setZero();
+            auto acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, 0, 40, grm.view(), use_fp64);
+            const Eigen::MatrixXd b1 = markers.topLeftCorner(40, 64);
+            const Eigen::MatrixXd b2 = markers.topRightCorner(40, num_markers - 64);
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(b1));
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(b2));
+            acc->finish(grm.view());
+            for (Eigen::Index col = 0; col < 40; ++col) {
+                for (Eigen::Index row = col; row < 40; ++row) {
+                    if (std::abs(grm.view()(row, col) - expected(row, col)) > tol * (1.0 + std::abs(expected(row, col)))) {
+                        std::cerr << "CUDA PartitionedGrmAccumulator part 1 mismatch (fp64=" << use_fp64 << ")\n";
+                        return false;
+                    }
+                }
+            }
+        }
+        // Partition 2: rows [40, 97), part_first = 40, part_rows = 57
+        {
+            gcta_linalg::Buffer<double> grm(57, total);
+            grm.view().map().setZero();
+            auto acc = gcta_linalg::make_partitioned_grm_accumulator(ctx, 40, 57, grm.view(), use_fp64);
+            const Eigen::MatrixXd b1 = markers.leftCols(50);
+            const Eigen::MatrixXd b2 = markers.middleCols(50, 60);
+            const Eigen::MatrixXd b3 = markers.rightCols(num_markers - 110);
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(b1));
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(b2));
+            acc->accumulate(gcta_linalg::ConstMatrixView<double>(b3));
+            acc->finish(grm.view());
+            for (Eigen::Index row = 0; row < 57; ++row) {
+                for (Eigen::Index col = 0; col <= 40 + row; ++col) {
+                    const double ref = expected(40 + row, col);
+                    if (std::abs(grm.view()(row, col) - ref) > tol * (1.0 + std::abs(ref))) {
+                        std::cerr << "CUDA PartitionedGrmAccumulator part 2 mismatch (fp64=" << use_fp64 << ")\n";
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
     if (!check_cuda_gemm<float>() || !check_cuda_gemm<double>()) return 1;
     if (!check_cuda_syrk<float>() || !check_cuda_syrk<double>()) return 2;
     if (!check_cuda_folded_and_batch_cg()) return 3;
-    if (!check_cuda_error_paths()) return 4;
+    if (!check_cuda_partitioned_grm()) return 4;
+    if (!check_cuda_error_paths()) return 5;
     std::cout << "linalg_cuda_test: all checks passed\n";
     return 0;
 }

@@ -23,17 +23,22 @@
 
 #include "infra/aligned_memory.h"
 
+#include "linalg/ExecutionContext.hpp"
+#include "linalg/PartitionedGrmAccumulator.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 class GRM {
   public:
-    GRM(Pheno* initial_pheno, Marker* initial_marker);
+    GRM(Pheno* initial_pheno, Marker* initial_marker,
+        gcta_linalg::ExecutionContext execution_context = gcta_linalg::ExecutionContext{});
     GRM();
     GRM(const GRM&) = delete;
     GRM& operator=(const GRM&) = delete;
@@ -111,6 +116,7 @@ class GRM {
         bool xchr_ = false;
         bool sparse_ = false;
         double sparse_cutoff_ = 0.05;
+        gcta_linalg::ExecutionContext execution_context_;
     };
     static void process_construction(const ConstructionOptions& options);
 
@@ -167,7 +173,7 @@ class GRM {
     static void set_construction_options(const ConstructionOptions& options);
     static void set_big_k_options(const BigKOptions& options);
     // Shared execution paths of the typed entries.
-    static void run_make_grm(bool xchr);
+    static void run_make_grm(bool xchr, const gcta_linalg::ExecutionContext& execution_context);
     static void run_make_fam();
 
     std::string grm_file_;
@@ -193,6 +199,9 @@ class GRM {
     int blas_s_n_ = 0;
     int blas_bytes_std_geno_ = 0;
     int blas_num_n_sample_block_ = 0;
+
+    gcta_linalg::ExecutionContext execution_context_;
+    std::unique_ptr<gcta_linalg::PartitionedGrmAccumulator> grm_accumulator_;
 
     GenoBufItem* gbufitems_ = nullptr;
 };

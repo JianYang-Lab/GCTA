@@ -224,7 +224,12 @@ void run_grm_command(const cli::GrmCommand& command) {
         options.sparse_ = command.sparse_output_;
         options.sparse_cutoff_ = command.sparse_cutoff_;
         options.dosage_compensation_ = command.xchr_dosage_compensation_;
-        GRM::process_construction(options);
+        options.execution_context_ = grm_execution_context(command);
+        try {
+            GRM::process_construction(options);
+        } catch (const std::exception& error) {
+            LOGGER.e(0, error.what());
+        }
         return;
     }
 
