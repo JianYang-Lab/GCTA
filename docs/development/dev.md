@@ -213,7 +213,9 @@ depend on, selected by the owning `CMakeLists.txt` or by a row of the
 combination table, not in CLI, workflow, analysis, data or the backend-neutral
 operator layer. Legacy direct BLAS/LAPACK and OpenMP calls in analysis and data
 are the documented exception until their Operator is ported (ADR 0001); do not
-add new ones.
+add new ones. Splitting such a legacy parallel loop into mutually exclusive
+specialized paths, one of which runs per call, keeps that exception; making
+serial work parallel does not.
 
 Tests express platform differences without adding platform code to the library:
 per-platform baselines under `tests/baselines/<sys.platform>/` (see `baseline_path` in

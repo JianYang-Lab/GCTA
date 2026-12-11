@@ -11,6 +11,7 @@ The GCTA v2 rebuild must modernize numerical computation while keeping the typed
 - **Memory**: **Buffer** owns storage, **View** borrows from a Buffer, and **ExecutionContext** is created above the numerical core and passed down to Kernels; none of them call back upward.
 - **Compatibility rule**: replacing a Legacy Path requires byte-identical output against the reference binary. Genuinely new implementations (not pinned to the reference CLI) are validated instead with per-operator tolerances.
 - **Legacy BLAS/LAPACK/OpenMP**: old code may keep its direct calls until its Operator is ported; each port removes them. New direct BLAS/LAPACK calls belong in Backend, new OpenMP belongs only in Operator/Backend, and neither may be added to higher layers.
+- **Specializing a legacy parallel loop**: a legacy OpenMP loop in the data or analysis layer may be split into mutually exclusive specialized paths of which one call executes exactly one. That keeps the parallel work the loop already had and is not new OpenMP, although the number of `#pragma omp` lines rises; work that the legacy loop did in serial stays serial there, and a port still removes the regions it replaces.
 
 ## Import order
 
