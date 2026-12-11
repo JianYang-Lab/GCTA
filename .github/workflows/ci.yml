@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y build-essential gpg libgsl-dev ninja-build wget
+          sudo apt-get install -y build-essential ccache gpg libgsl-dev ninja-build wget
           python -m pip install --upgrade pip
           python -m pip install "clang-format==${CLANG_FORMAT_VERSION}" "ruff==${RUFF_VERSION}"
           wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
@@ -90,6 +90,16 @@ jobs:
             sudo tee /etc/apt/sources.list.d/oneAPI.list > /dev/null
           sudo apt-get update
           sudo apt-get install -y intel-oneapi-mkl-devel
+      # /usr/lib/ccache holds gcc and g++ links that run ccache, so the
+      # configure commands and presets stay unchanged.
+      - name: Compile through ccache
+        run: echo "PATH=/usr/lib/ccache:$PATH" >> "$GITHUB_ENV"
+      - name: Cache compiler output
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-${{ github.job }}-
       - name: Configure
         # GCTA_REQUIRE_STYLE_TOOLS makes the style.audit test mandatory instead
         # of silently skipping when clang-format or ruff is missing.
@@ -127,13 +137,21 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y build-essential gpg libgsl-dev ninja-build wget
+          sudo apt-get install -y build-essential ccache gpg libgsl-dev ninja-build wget
           wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
             gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
           echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" |
             sudo tee /etc/apt/sources.list.d/oneAPI.list > /dev/null
           sudo apt-get update
           sudo apt-get install -y intel-oneapi-mkl-devel
+      - name: Compile through ccache
+        run: echo "PATH=/usr/lib/ccache:$PATH" >> "$GITHUB_ENV"
+      - name: Cache compiler output
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-${{ github.job }}-
       - name: ASan, UBSan and LSan gates
         run: tests/run_sanitizer.sh
 
@@ -168,13 +186,21 @@ jobs:
         run: |
           set -euo pipefail
           apt-get update
-          apt-get install -y build-essential cmake libgsl-dev ninja-build python3 wget gpg
+          apt-get install -y build-essential ccache cmake libgsl-dev ninja-build python3 wget gpg
           wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB |
             gpg --dearmor > /usr/share/keyrings/oneapi-archive-keyring.gpg
           echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" >
             /etc/apt/sources.list.d/oneAPI.list
           apt-get update
           apt-get install -y intel-oneapi-mkl-devel
+      - name: Compile through ccache
+        run: echo "PATH=/usr/lib/ccache:$PATH" >> "$GITHUB_ENV"
+      - name: Cache compiler output
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-${{ github.job }}-
       - name: Configure
         # Without a GPU nvcc cannot detect an architecture, so the target is
         # named explicitly. The style tools are absent: style.audit skips.
