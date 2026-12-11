@@ -1460,6 +1460,21 @@ def check_errors(gcta, work):
         "cannot open the file",
     )
 
+    # A device that cannot run is rejected before the REML output exists: the
+    # failed run leaves the log and no .hsq. On a build with a usable CUDA
+    # device the run succeeds and writes the .hsq.
+    device_out = work / "runtime_device_cuda"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_device_cuda",
+        [*reml, "univariate", "--grm", grm, "--pheno", pheno, "--out", device_out, "--device", "cuda"],
+    )
+    if code != 0:
+        assert code == 1, f"runtime error: expected exit 1, got {code}"
+        assert Path(f"{device_out}.log").exists(), "the rejected device did not create the log"
+        assert not Path(f"{device_out}.hsq").exists(), "the rejected device left a .hsq behind"
+
     disjoint = Path(work) / "input" / "disjoint.phen"
     disjoint.write_text(
         "".join(f"OTHER\tJ{index}\t{index / 7.0}\n" for index in range(64)),

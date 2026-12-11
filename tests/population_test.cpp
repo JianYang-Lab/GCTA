@@ -328,6 +328,25 @@ bool test_mu_chromosome_x_without_missing_sex() {
                     "mu chromosome X without missing sex");
 }
 
+bool test_mu_chromosome_x_all_male() {
+    // Calls 0, 1 and 2 with every sample male: each counts half, so the
+    // allele count 3 over the weight 1.5 is the mean 1 of the three calls.
+    // A weight that every sample shares cancels in the mean, so this case
+    // covers the all-male branch without being able to tell 0.5 from 1.0.
+    const std::vector<int> keep{0, 1, 2};
+    const std::vector<int> include{0};
+    const std::vector<int> sex{1, 1, 1};
+    const std::vector<int> chromosomes{23};
+    const BitRows snp1 = make_bits({{false, false, true}});
+    const BitRows snp2 = make_bits({{false, true, true}});
+    const std::vector<std::vector<float>> geno_dose;
+    const std::vector<std::string> second_alleles{"A"};
+    const std::vector<std::string> reference_alleles{"A"};
+    population::MuInput input{keep, include, sex, chromosomes, 22, false, snp1, snp2,
+                              geno_dose, second_alleles, reference_alleles, 1};
+    return check_mu(population::calculate_mu(input), {1.0}, false, "mu chromosome X all male");
+}
+
 bool test_mu_other_chromosome_weight() {
     const std::vector<int> keep{0, 1};
     const std::vector<int> include{0};
@@ -856,6 +875,7 @@ int main() {
     if (!test_mu_hardcall_missing_flip_and_empty_weight()) return 1;
     if (!test_mu_chromosome_x_sex_weights()) return 1;
     if (!test_mu_chromosome_x_without_missing_sex()) return 1;
+    if (!test_mu_chromosome_x_all_male()) return 1;
     if (!test_mu_other_chromosome_weight()) return 1;
     if (!test_mu_dosage_missing_values()) return 1;
     if (!test_mu_word_layout()) return 1;

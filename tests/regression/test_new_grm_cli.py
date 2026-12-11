@@ -1620,6 +1620,24 @@ def check_operation_errors(gcta, work):
         "mismatched_subtract", ["subtract", "--mgrm", mismatch_list, "--out", "mismatched_subtract"], "not same"
     )
 
+    # A device that cannot run is rejected before the PCA outputs exist: the
+    # failed run leaves the log and no .eigenval or .eigenvec. On a build with
+    # a usable CUDA device the run succeeds and writes them.
+    device_grm = work / "input" / "device"
+    write_manual_grm(device_grm, [0, 1, 2], [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+    device_out = work / "runtime_device_cuda"
+    code = run_next(
+        gcta,
+        work,
+        "runtime_device_cuda",
+        ["grm", "pca", 1, "--grm", device_grm, "--out", device_out, "--device", "cuda", "--threads", 1],
+    )
+    if code != 0:
+        assert code == 1, f"runtime error: expected exit 1, got {code}"
+        assert Path(f"{device_out}.log").exists(), "the rejected device did not create the log"
+        assert not Path(f"{device_out}.eigenval").exists(), "the rejected device left a .eigenval behind"
+        assert not Path(f"{device_out}.eigenvec").exists(), "the rejected device left a .eigenvec behind"
+
 
 def main():
     parser = argparse.ArgumentParser(description="GCTA new-CLI GRM regression matrix")
