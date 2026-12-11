@@ -200,7 +200,11 @@ void LDWorkflow::run_prune() {
     std::vector<int> brk_pnt1, brk_pnt2, brk_pnt3;
     get_ld_block_points(brk_pnt1, brk_pnt2, brk_pnt3, static_cast<int>(options_.window_size_) * 2);
 
-    ld_pruning::run_legacy(genotypes.data(), static_cast<int>(num_indi), static_cast<int>(num_snp), brk_pnt1, brk_pnt2, include_, chr_, options_.pruning_cutoff_, snp_name_, include_, out_, [this](const std::vector<std::string>& rm_snp_name) { update_id_map_rm(rm_snp_name, snp_name_map_, include_); }, options_.execution_context_);
+    ld_pruning::run_legacy(
+        genotypes.data(), static_cast<int>(num_indi), static_cast<int>(num_snp), brk_pnt1, brk_pnt2, include_, chr_,
+        options_.pruning_cutoff_, snp_name_, include_, out_,
+        [this](const std::vector<std::string>& rm_snp_name) { update_id_map_rm(rm_snp_name, snp_name_map_, include_); },
+        options_.execution_context_);
 }
 
 Eigen::MatrixXf LDWorkflow::read_genotype_matrix(std::vector<int>& indices, bool dominance) {

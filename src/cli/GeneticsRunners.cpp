@@ -321,6 +321,17 @@ int cli::run_next_ld(int argc, char* argv[]) {
 }
 
 void run_ld_command(const cli::LdCommand& command) {
+    gcta_linalg::ExecutionContext execution_context;
+    execution_context.backend =
+        command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
+    execution_context.device_id = command.gpu_id_;
+    try {
+        // Reject an unusable device before loading genotypes or opening outputs.
+        gcta_linalg::require_backend(execution_context);
+    } catch (const std::exception& error) {
+        LOGGER.e(0, error.what());
+    }
+
     cli::SharedLoaderOptions loader;
     apply_next_input(command.input_, command.runtime_, loader);
     apply_next_regions(command.region_, loader);
@@ -368,9 +379,7 @@ void run_ld_command(const cli::LdCommand& command) {
     options.segment_size_ = command.segment_kb_ * 1000;
     options.pruning_cutoff_ = command.prune_rsq_;
     options.adjust_ld_score_ = command.adjust_;
-    options.execution_context_.backend =
-        command.device_ == "cuda" ? gcta_linalg::BackendKind::Cuda : gcta_linalg::BackendKind::Cpu;
-    options.execution_context_.device_id = command.gpu_id_;
+    options.execution_context_ = execution_context;
     try {
         LDWorkflow workflow(std::move(genotype_data), std::move(options));
         workflow.run();
